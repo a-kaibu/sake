@@ -22,6 +22,24 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - ゲスト (i686 PE) のビルドには sake-testkit が要る: `cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest`
   (SAKE_LLVM_BIN 環境変数で LLVM を指定。clang は `C:\Users\kota\llvm-xz\clang+llvm-20.1.8-x86_64-pc-windows-msvc\bin` にもある)
 
+## COM の種類混線の設計決定 (2026-02)
+
+種類の違うオブジェクト (IDirectDrawSurface7 の方法に DD 本体を渡す等) は、実機では
+検証を**通って**中身のゴミを読む — comkind.islost_dd は成功し、getdm_surf は AV、
+islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**決定的に E_INVALIDARG**
+とする設計決定を取った — ゲームは種類を違えないので実害は無く、不定動作の再現は
+原理的に不可能。実装は calls.rs の `kind_matches` で中央検証 (this のみ)。
+**オブジェクトの引数** (Blt の転送元の面など) は中央検証を通らないので、引数を取る
+方法 (~20) には「種類の違う DirectDraw のオブジェクト」の台帳エントリが真実として残る。
+
+## ファイル名のコロン・DOS デバイス (2026-02 手動プローブで確定)
+
+- 代替データストリーム (`file:stream`) は実機では普通に開ける — 作成もできる。
+  membad の cf.stream が失敗したのは `` が C のエスケープで formfeed になるプローブの罠
+  (多重層のエスケープに注意 — python 経由で書くときは chr(92) かフォワードスラッシュを使う)
+- NUL・CON・COM1 は実機では開ける — デバイスの意味論が要るので実装は深い
+- このクラスタ (7+7) は正直な unsupported 債務として残す — ゲームは使わない
+
 ## BITMAPINFO・矩形の入力検証 (2026-02 membad 測定)
 
 - 読めない BITMAPINFO は一族で access violation — SetDIBits/GetDIBits/StretchDIBits で実測。

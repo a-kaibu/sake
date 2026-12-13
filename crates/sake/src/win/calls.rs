@@ -16,6 +16,41 @@ impl Windows {
         if self.dsound.services.contains_key(&thread) { dsound::notify::service(self, env, thread) } else { winmm::api::service(self, env, thread) }
     }
 
+    /// オブジェクトの種類がインターフェイスに合うか。
+    ///
+    /// 種類の違うオブジェクト — 実機は検証を通して中身のゴミを読む (成功したり AV したり
+    /// 規則無く、再現は不可能)。sake は決定的に E_INVALIDARG とする — ゲームは種類を
+    /// 違えないので実害は無い (membad プローブの comkind 系・AGENTS.md 参照)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: インターフェイスに対応する種類なら TRUE
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn kind_matches(&self, interface: usize, ddraw_kind: Option<&crate::win::ddraw::Kind>) -> bool {
+        use crate::win::ddraw::Kind;
+        let interface_name = com::INTERFACES[interface].name;
+        match ddraw_kind {
+            Some(kind) => {
+                let device_family = matches!(kind, Kind::Device(_) | Kind::Legacy { .. } | Kind::LegacyVersioned { .. });
+                match interface_name {
+                    "IDirectDrawSurface7" | "IDirectDrawSurface" => matches!(kind, Kind::Surface(_)),
+                    "IDirectDrawPalette" => matches!(kind, Kind::Palette(_)),
+                    "IDirectDrawClipper" => matches!(kind, Kind::Clipper(_)),
+                    "IDirect3DDevice7" => matches!(kind, Kind::Device7(_)),
+                    "IDirect3DVertexBuffer7" => matches!(kind, Kind::VertexBuffer7(_)),
+                    "IDirect3D7" => matches!(kind, Kind::D3d7 { .. }),
+                    _ => device_family,
+                }
+            }
+            None => {
+                // DirectSound のオブジェクト — DirectSound のインターフェイスだけ通す
+                com::INTERFACES[interface].module == "dsound"
+            }
+        }
+    }
+
     /// 実行器が境界の `addr` で止まった。関数を処理するか、スレッドを終わらせる。
     ///
     /// # 契約
@@ -112,8 +147,14 @@ impl Windows {
             // DirectDraw の方法に渡しても検証は通り、中身のゴミとして進む
             // (membad プローブの comkind.islost_ds は DDERR_SURFACELOST を返した)。
             let _ = com::INTERFACES[interface].module;
-            let known = self.ddraw.objects.contains_key(&this) || self.dsound.objects.contains_key(&this);
+            let ddraw_kind = self.ddraw.objects.get(&this).map(|object| &object.kind);
+            let in_dsound = self.dsound.objects.contains_key(&this);
+            let known = ddraw_kind.is_some() || in_dsound;
             if !known {
+                const E_INVALIDARG: u32 = 0x80070057;
+                return self.reply(env, thread, frame, Reply::Return(E_INVALIDARG));
+            }
+            if !self.kind_matches(interface, ddraw_kind) {
                 const E_INVALIDARG: u32 = 0x80070057;
                 return self.reply(env, thread, frame, Reply::Return(E_INVALIDARG));
             }

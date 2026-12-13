@@ -527,6 +527,17 @@ static void body(void) {
         call_result = (DWORD)CreateMutexA((void *)call_args[0], 0, NULL);
         break;
     }
+    case 242: {
+        /* CreateFileA — 新規作成で成功か失敗かだけ見る。後始末はいらない (ffdir は使い捨て) */
+        HANDLE hf = CreateFileA((LPCSTR)call_args[0], 0x40000000, 0, NULL, 2, 0x80, NULL);
+        if (hf != (HANDLE)-1) {
+            CloseHandle(hf);
+            call_result = 1;
+        } else {
+            call_result = 0;
+        }
+        break;
+    }
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
     case 211: {
         /* DirectDrawCreateEx with outer */
@@ -1093,6 +1104,22 @@ void entry(void) {
                 }
             }
         }
+        {
+            /* コロンとデバイスの名前 — pages + 0xc00 以降 */
+            static const char stream_name[] = "ffdir\f.txt:str";
+            static const char nul_name[] = "NUL";
+            static const char con_name[] = "CON";
+            static const char com1_name[] = "COM1";
+            static const char lpt9_name[] = "lpt9.txt";
+            static const char nultxt_name[] = "nul.txt";
+            int ci;
+            for (ci = 0; ci < (int)sizeof(stream_name); ci = ci + 1) pages[0xc00 + ci] = stream_name[ci];
+            for (ci = 0; ci < (int)sizeof(nul_name); ci = ci + 1) pages[0xc20 + ci] = nul_name[ci];
+            for (ci = 0; ci < (int)sizeof(con_name); ci = ci + 1) pages[0xc40 + ci] = con_name[ci];
+            for (ci = 0; ci < (int)sizeof(com1_name); ci = ci + 1) pages[0xc60 + ci] = com1_name[ci];
+            for (ci = 0; ci < (int)sizeof(lpt9_name); ci = ci + 1) pages[0xc80 + ci] = lpt9_name[ci];
+            for (ci = 0; ci < (int)sizeof(nultxt_name); ci = ci + 1) pages[0xca0 + ci] = nultxt_name[ci];
+        }
         /* pages + 0x40 に矩形 (0,0)-(8,8) */
         {
             DWORD *rc = (DWORD *)(pages + 0x40);
@@ -1450,6 +1477,12 @@ void entry(void) {
     measure("vk.neg1", 238, 0xffffffff, 0, 0);
     measure("secattr.valid", 239, (DWORD)(pages + 0x600), 0, 0);
     measure("secattr.null_ptr", 239, 0, 0, 0);
+    measure("cf.stream", 242, (DWORD)(pages + 0xc00), 0, 0);
+    measure("cf.nul", 242, (DWORD)(pages + 0xc20), 0, 0);
+    measure("cf.con", 242, (DWORD)(pages + 0xc40), 0, 0);
+    measure("cf.com1", 242, (DWORD)(pages + 0xc60), 0, 0);
+    measure("cf.lpt9txt", 242, (DWORD)(pages + 0xc80), 0, 0);
+    measure("cf.nultxt", 242, (DWORD)(pages + 0xca0), 0, 0);
     /* GetRegionData — 小さい入れ物の意味論 */
     measure("grd.control", 210, 256, (DWORD)pages, 0);
     measure("grd.small", 210, 8, (DWORD)pages, 0);

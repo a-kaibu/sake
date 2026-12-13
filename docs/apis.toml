@@ -2172,7 +2172,7 @@ module = "ddraw"
 name = "IDirect3DDevice7::SetRenderTarget"
 args = 3
 contract = "描画先を差し替える。NULL なら 0x88760082、DDSCAPS_3DDEVICE の無い面なら DDERR_INVALIDSURFACETYPE (0x88760064)。フラグは見ない (実機は 1 でも 99 でも DD_OK)。新しい面に参照を一つ足し、古い面の参照を落とす。"
-unsupported = ["面でないオブジェクト"]
+unsupported = ["面でないオブジェクト", "種類の違う DirectDraw のオブジェクト"]
 verified = ["d3d7rt.golden: setrt-null, setrt-plain, setrt-ok, getrt, getrt-is-rt2, setrt-flags1, setrt-flags99"]
 
 [[api]]
@@ -2204,7 +2204,7 @@ module = "ddraw"
 name = "IDirect3DDevice7::SetTexture"
 args = 3
 contract = "段にテクスチャを据える — 実機は検査しないので NULL も面でないものも段 99 も DD_OK (d3d7tex.golden)。NULL は段を空にする @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)"
-unsupported = []
+unsupported = ["種類の違う DirectDraw のオブジェクト"]
 verified = ["d3d7tex.golden: settex-null, settex-nontexture, settex-stage99, settex-ok"]
 
 [[api]]
@@ -2308,7 +2308,7 @@ module = "ddraw"
 name = "IDirect3DDevice7::Load"
 args = 6
 contract = "転送元のテクスチャの矩形を同じ大きさで転送先の点へ写す。どちらかがテクスチャでない、上の面の大きさが違う、転送元の矩形が空か外、転送先が外なら DDERR_INVALIDPARAMS。point/rect が NULL なら原点と面全体。flags は立体テクスチャでない面では検査しない。"
-unsupported = ["形式の違うテクスチャの間の Load"]
+unsupported = ["形式の違うテクスチャの間の Load", "種類の違う DirectDraw のオブジェクト"]
 verified = ["d3d7load.golden: (Load の各行)"]
 
 [[api]]
@@ -2639,7 +2639,7 @@ module = "ddraw"
 name = "IDirectDraw7::CreateClipper"
 args = 4
 contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
-unsupported = ["0 以外のフラグか集約 (pUnkOuter)", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["0 以外のフラグか集約 (pUnkOuter)"]
 verified = ["ddraw.golden: clipper"]
 
 [[api]]
@@ -2647,7 +2647,7 @@ module = "ddraw"
 name = "IDirectDraw7::CreatePalette"
 args = 5
 contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: palette", "ddpal.golden: pal8bit, bad.nodepth, bad.twodepth, bad.primary, bad.allow1bit, bad.8entries8bit", "ddpal.golden: pal8bit.edge, pal8allow.edge"]
 
 [[api]]
@@ -2655,7 +2655,7 @@ module = "ddraw"
 name = "IDirectDraw7::CreateSurface"
 args = 4
 contract = "主面 (DDSD_CAPS と DDSCAPS_PRIMARYSURFACE だけ): 協調レベルの前は DDERR_NOCOOPERATIVELEVELSET、既にあれば DDERR_PRIMARYSURFACEALREADYEXISTS、画面の大きさ 1024×768 の 32 ビット RGB で caps 0x1000C200。オフスクリーン面 (DDSD_CAPS・WIDTH・HEIGHT、任意で PIXELFORMAT。DDSCAPS_OFFSCREENPLAIN、任意で SYSTEMMEMORY): 画素の形式は 32 ビット RGB か 8 ビットの色表 (指定しなければ 32 ビット RGB)、行の幅は一行のバイト数を 8 の倍数に切り上げた数、内容は 0、caps はシステムメモリなら 0x840、そうでなければ 0x10004040。Flip の連鎖 (DDSCAPS_FLIP | DDSCAPS_COMPLEX と DDSD_BACKBUFFERCOUNT): 先頭と裏の面を輪につなぎ、それぞれ画素のメモリを持つ。種類 (主面・オフスクリーン・テクスチャ) が無いか DDSCAPS_3DDEVICE だけなら DDERR_INVALIDCAPS。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE、既に主面があれば DDERR_PRIMARYSURFACEALREADYEXISTS。DD_OK。z の面 (DDSCAPS_ZBUFFER か DDPF_ZBUFFER) はどの深さ・記憶域でも E_INVALIDARG — このマシンはハードウェアの 3D が無く z を作れない。"
-unsupported = ["DDSURFACEDESC2 でない大きさ", "幅か高さが 0 の面か、大きすぎる面", "種類の違う DirectDraw のオブジェクト", "DDSCAPS2 の caps2・caps3・caps4", "主面とオフスクリーン面以外の DDSURFACEDESC2 のフラグ", "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_TEXTURE と DDSCAPS_3DDEVICE 以外の面の性質", "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式", "裏の面の数の無い連鎖", "主面の連鎖以外の DDSURFACEDESC2 のフラグ", "連鎖以外の DDSURFACEDESC2 のフラグ", "連鎖の性質として知らない caps"]
+unsupported = ["DDSURFACEDESC2 でない大きさ", "幅か高さが 0 の面か、大きすぎる面", "DDSCAPS2 の caps2・caps3・caps4", "主面とオフスクリーン面以外の DDSURFACEDESC2 のフラグ", "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_TEXTURE と DDSCAPS_3DDEVICE 以外の面の性質", "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式", "裏の面の数の無い連鎖", "主面の連鎖以外の DDSURFACEDESC2 のフラグ", "連鎖以外の DDSURFACEDESC2 のフラグ", "連鎖の性質として知らない caps"]
 verified = ["ddraw.golden: primary.before_level, primary, primary.second, image, odd32, odd8, plain, video, copy, indexed, indexed.copy", "ddflip.golden: chain1, chain2, chain.notype, chain.3donly, chain.primary.normal, chain.primary.exclusive, plain.create"]
 
 [[api]]
@@ -2663,7 +2663,7 @@ module = "ddraw"
 name = "IDirectDraw7::EnumDisplayModes"
 args = 5
 contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
-unsupported = ["旗か絞り込みの記述のある列挙", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["旗か絞り込みの記述のある列挙"]
 verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
 
 [[api]]
@@ -2671,7 +2671,7 @@ module = "ddraw"
 name = "IDirectDraw7::GetAvailableVidMem"
 args = 4
 contract = "caps に 0x1000 (DDSCAPS_TEXTURE) があれば total 0xffff0000・free 0xff1e0000、なければ total 0xc0000000・free 0xbf1f0000 を書いて DD_OK (参照機の答え)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddenum.golden: vidmem, vidmem0"]
 
 [[api]]
@@ -2679,7 +2679,7 @@ module = "ddraw"
 name = "IDirectDraw7::GetScanLine"
 args = 2
 contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddenum.golden: scanline"]
 
 [[api]]
@@ -2687,7 +2687,7 @@ module = "ddraw"
 name = "IDirectDraw7::GetVerticalBlankStatus"
 args = 2
 contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddenum.golden: vblank"]
 
 [[api]]
@@ -2695,7 +2695,7 @@ module = "ddraw"
 name = "IDirectDraw7::EnumSurfaces"
 args = 5
 contract = "探索の旗 (DDENUMSURFACES_ALL など) と実在の旗 (DDENUMSURFACES_CANBECREATED か DDENUMSURFACES_DOESEXIST) の組み合わせで、面を作ったのと逆の順にひとつずつ呼び返しを呼ぶ。呼び返しが 0 を返すか面を使い切ると DD_OK。呼び返しが NULL か、組み合わせでない旗なら E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddcaps.golden: enum-all, enum-n, enum-caps, enum-null"]
 
 [[api]]
@@ -2703,7 +2703,7 @@ module = "ddraw"
 name = "IDirectDraw7::GetCaps"
 args = 3
 contract = "DDCAPS の大きさが 0x13c・0x16c・0x17c のとき、参照機の能力の表 (装置側と HEL 側で別) を大きさに収まる欄まで書いて DD_OK。両方 NULL か大きさの合わない構造なら E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddcaps.golden: caps-ok-size=0x0000013c, caps-ok-size=0x0000016c, caps-ok-size=0x0000017c, caps-null, caps-nosize, caps7, caps7-hel"]
 
 [[api]]
@@ -2711,7 +2711,7 @@ module = "ddraw"
 name = "IDirectDraw7::GetDisplayMode"
 args = 2
 contract = "参照機の表示 (2560×1440・32 ビット RGB) を構造に書いて DD_OK。dwFlags は 0x4100e。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddcaps.golden: mode"]
 
 [[api]]
@@ -2719,7 +2719,7 @@ module = "ddraw"
 name = "IDirectDraw7::GetFourCCCodes"
 args = 3
 contract = "実機どおり DD_OK を返すだけで個数を変えない。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddcaps.golden: fourcc, fourcc-n"]
 
 [[api]]
@@ -2727,7 +2727,7 @@ module = "ddraw"
 name = "IDirectDraw7::FlipToGDISurface"
 args = 1
 contract = "主面の無い・排他でない状態では 0x887600ff (実機の測定どおり)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddquery.golden: flipgdi"]
 
 [[api]]
@@ -2735,7 +2735,7 @@ module = "ddraw"
 name = "IDirectDraw7::GetDeviceIdentifier"
 args = 3
 contract = "大きさの欄を検査せず、参照機の識別 (nvldumd.dll・NVIDIA GeForce RTX 2080 Ti) を大きさに収まる欄まで書いて DD_OK。NULL なら E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddquery.golden: did, did-null, did-scan-done"]
 
 [[api]]
@@ -2743,7 +2743,7 @@ module = "ddraw"
 name = "IDirectDraw7::GetGDISurface"
 args = 2
 contract = "主面の無い・排他でない状態では 0x887600ff で面を書かない (実機の測定どおり)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddquery.golden: gdisurf, gdisurf-null"]
 
 [[api]]
@@ -2751,7 +2751,7 @@ module = "ddraw"
 name = "IDirectDraw7::GetMonitorFrequency"
 args = 2
 contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddquery.golden: freq"]
 
 [[api]]
@@ -2759,7 +2759,7 @@ module = "ddraw"
 name = "IDirectDraw7::GetSurfaceFromDC"
 args = 3
 contract = "NULL の DC では 0x887600ff で面を書かない (実機の測定どおり)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddquery.golden: fromdc"]
 
 [[api]]
@@ -2767,7 +2767,7 @@ module = "ddraw"
 name = "IDirectDraw7::QueryInterface"
 args = 3
 contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして返す。IID_IDirectDraw は参照の数を別に数える古い IDirectDraw を作って返す。DD_OK。"
-unsupported = ["古い IDirectDraw を二度目に問い合わせる", "IDirect3D7 を二度目に問い合わせる", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["古い IDirectDraw を二度目に問い合わせる", "IDirect3D7 を二度目に問い合わせる"]
 verified = ["ddraw.golden: query.old, query.old.release"]
 
 [[api]]
@@ -2783,7 +2783,7 @@ module = "ddraw"
 name = "IDirectDraw7::RestoreAllSurfaces"
 args = 1
 contract = "表示の形式を変えないので失われた面は無く、DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: restore_all"]
 
 [[api]]
@@ -2791,7 +2791,7 @@ module = "ddraw"
 name = "IDirectDraw7::Initialize"
 args = 2
 contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: init-null, init-guid, init-bogus"]
 
 [[api]]
@@ -2799,7 +2799,7 @@ module = "ddraw"
 name = "IDirectDraw7::Compact"
 args = 1
 contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: compact"]
 
 [[api]]
@@ -2807,7 +2807,7 @@ module = "ddraw"
 name = "IDirectDraw7::DuplicateSurface"
 args = 3
 contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
 
 [[api]]
@@ -2815,7 +2815,7 @@ module = "ddraw"
 name = "IDirectDraw7::StartModeTest"
 args = 4
 contract = "排他でなければ 0x887602b4。"
-unsupported = ["排他でのモードの試験", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["排他でのモードの試験"]
 verified = ["ddrest.golden: smt-null, smt-flag"]
 
 [[api]]
@@ -2823,7 +2823,7 @@ module = "ddraw"
 name = "IDirectDraw7::EvaluateMode"
 args = 3
 contract = "排他でなければ E_INVALIDARG で timeout を変えない。"
-unsupported = ["排他での評価", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["排他での評価"]
 verified = ["ddrest.golden: em0, em0-t, em1, em1-t, em-null, em-flag"]
 
 [[api]]
@@ -2831,7 +2831,7 @@ module = "ddraw"
 name = "IDirectDraw7::RestoreDisplayMode"
 args = 1
 contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddmode.golden: rdm-normal, rdm, rdm2"]
 
 [[api]]
@@ -2839,7 +2839,7 @@ module = "ddraw"
 name = "IDirectDraw7::SetDisplayMode"
 args = 6
 contract = "列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG。STANDARDVGAMODE (1) は通る。"
-unsupported = ["refresh のあるモード", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["refresh のあるモード"]
 verified = ["ddmode.golden: sdm-normal, sdm-w0, sdm-h0, sdm-bpp0, sdm-bpp12, sdm-huge, sdm-bogus, sdm-same, sdm-flag1, sdm-flagx, mode-after"]
 
 [[api]]
@@ -2847,7 +2847,7 @@ module = "ddraw"
 name = "IDirectDraw7::SetCooperativeLevel"
 args = 3
 contract = "DDSCL_NORMAL か DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN でウィンドウを決めて DD_OK。何度でも決め直せる。DDSCL_NORMAL なら hWnd は NULL でよい。排他レベルは主面の連鎖を作って Flip できる。"
-unsupported = ["DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル", "ウィンドウでない hWnd", "排他レベルの NULL の hWnd", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル", "ウィンドウでない hWnd", "排他レベルの NULL の hWnd"]
 verified = ["ddraw.golden: level.normal", "ddflip.golden: coop, coop.exclusive", "ddpal.golden: create"]
 
 [[api]]
@@ -2855,7 +2855,7 @@ module = "ddraw"
 name = "IDirectDraw7::TestCooperativeLevel"
 args = 1
 contract = "協調レベルを決めた後は DD_OK。"
-unsupported = ["協調レベルを決める前の問い合わせ", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["協調レベルを決める前の問い合わせ"]
 verified = ["ddraw.golden: test_level"]
 
 [[api]]
@@ -2895,7 +2895,7 @@ module = "ddraw"
 name = "IDirectDrawClipper::GetClipList"
 args = 4
 contract = "出力が NULL なら必要な大きさを、そうでなければ RGNDATA を書いて DD_OK。頭の全体を囲む矩形は 0 で、矩形は決めたとおりの並び。リストを決めていなければ DDERR_NOCLIPLIST (0x887600cd) を返す (実機: ddclip.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddclip.golden: getsize, getlist.hr, getlist.count, getlist.empty"]
 
 [[api]]
@@ -2903,7 +2903,7 @@ module = "ddraw"
 name = "IDirectDrawClipper::GetHWnd"
 args = 2
 contract = "決めたウィンドウ (無ければ NULL) を書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: clipper.hwnd.none, clipper.get_hwnd, clipper.same"]
 
 [[api]]
@@ -2919,7 +2919,7 @@ module = "ddraw"
 name = "IDirectDrawClipper::SetClipList"
 args = 3
 contract = "クリッパの矩形を RGNDATA のリストのものにして DD_OK (実機: ddclip.golden)。"
-unsupported = ["0 以外のフラグ", "RGNDATAHEADER でない大きさか RECTANGLES でない種類のリスト", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["0 以外のフラグ", "RGNDATAHEADER でない大きさか RECTANGLES でない種類のリスト"]
 verified = ["ddclip.golden: setcliplist"]
 
 [[api]]
@@ -2927,7 +2927,7 @@ module = "ddraw"
 name = "IDirectDrawClipper::SetHWnd"
 args = 3
 contract = "ウィンドウを決めて DD_OK。"
-unsupported = ["0 以外のフラグか、ウィンドウでない hWnd", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["0 以外のフラグか、ウィンドウでない hWnd"]
 verified = ["ddraw.golden: clipper.set_hwnd"]
 
 [[api]]
@@ -2943,7 +2943,7 @@ module = "ddraw"
 name = "IDirectDrawPalette::GetCaps"
 args = 2
 contract = "作ったときの DDPCAPS_* (INITIALIZE と ALPHA は落ちる) を書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddpal.golden: pal1bit.caps, pal8alpha.caps, pal4init.caps, pal8allow.caps"]
 
 [[api]]
@@ -2951,7 +2951,7 @@ module = "ddraw"
 name = "IDirectDrawPalette::GetEntries"
 args = 5
 contract = "色 dwBase から dwNumEntries 個の PALETTEENTRY を書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト", "0 以外のフラグか、空の範囲"]
+unsupported = ["0 以外のフラグか、空の範囲"]
 verified = ["ddraw.golden: palette.get, palette.read", "ddpal.golden: pal1bit.all2, pal1bit.over, pal4bit.over"]
 
 [[api]]
@@ -2967,7 +2967,7 @@ module = "ddraw"
 name = "IDirectDrawPalette::SetEntries"
 args = 5
 contract = "色 dwStartingEntry から dwCount 個を置き換えて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト", "0 以外のフラグか、空の範囲"]
+unsupported = ["0 以外のフラグか、空の範囲"]
 verified = ["ddraw.golden: palette.set", "ddpal.golden: palset.set, palset.over"]
 
 [[api]]
@@ -2975,7 +2975,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::AddOverlayDirtyRect"
 args = 2
 contract = "オーバレイでない面なので E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: aodr"]
 
 [[api]]
@@ -2983,7 +2983,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::BltBatch"
 args = 4
 contract = "実機は E_NOTIMPL — 古い規格の名残。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: bb-null0, bb-flag"]
 
 [[api]]
@@ -2991,7 +2991,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::EnumOverlayZOrders"
 args = 4
 contract = "呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: eoz-null, eoz-cb, eoz-flag"]
 
 [[api]]
@@ -2999,7 +2999,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetOverlayPosition"
 args = 3
 contract = "オーバレイでない面なので 0x88760244。x と y には 0 を書く。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: gop, gop-xy"]
 
 [[api]]
@@ -3007,7 +3007,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::Initialize"
 args = 3
 contract = "作ってある面なので DDERR_ALREADYINITIALIZED。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: sinit-null, sinit-dd"]
 
 [[api]]
@@ -3015,7 +3015,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::SetOverlayPosition"
 args = 3
 contract = "オーバレイでない面なので 0x88760244。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: sop"]
 
 [[api]]
@@ -3023,7 +3023,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::SetSurfaceDesc"
 args = 3
 contract = "NULL か flags のある引数は E_INVALIDARG。"
-unsupported = ["記述の差し替え", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["記述の差し替え"]
 verified = ["ddrest.golden: ssd-null, ssd-flag"]
 
 [[api]]
@@ -3039,7 +3039,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::UpdateOverlayDisplay"
 args = 2
 contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: uod, uod-flag"]
 
 [[api]]
@@ -3055,7 +3055,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::ChangeUniquenessValue"
 args = 1
 contract = "面の一意さの数をひとつ増やして DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: uniqchg, uniqchg2"]
 
 [[api]]
@@ -3071,7 +3071,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::EnumAttachedSurfaces"
 args = 3
 contract = "呼び返しが NULL なら E_INVALIDARG。付けた面が無ければ DD_OK。"
-unsupported = ["付けた面のある列挙", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["付けた面のある列挙"]
 verified = ["ddsurfq.golden: enumattach"]
 
 [[api]]
@@ -3079,7 +3079,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::FreePrivateData"
 args = 2
 contract = "鍵のデータを外して DD_OK。無ければ 0x887600ff。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: pd-free, pd-free2"]
 
 [[api]]
@@ -3087,7 +3087,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetBltStatus"
 args = 2
 contract = "転送は同期なので flags 1 か 2 なら DD_OK。0 なら E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: bltstat1, bltstat2, bltstat0"]
 
 [[api]]
@@ -3095,7 +3095,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetCaps"
 args = 2
 contract = "面の caps を書いて DD_OK。オフスクリーンのシステムメモリの面は 0x10004040。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: scaps"]
 
 [[api]]
@@ -3103,7 +3103,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetDDInterface"
 args = 2
 contract = "面を作った DirectDraw のオブジェクトを書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: ddiface, ddiface-dd"]
 
 [[api]]
@@ -3111,7 +3111,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetLOD"
 args = 2
 contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: getlod, tex-getlod"]
 
 [[api]]
@@ -3119,7 +3119,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetPixelFormat"
 args = 2
 contract = "面の画素の形式を DDPIXELFORMAT に書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: pixfmt"]
 
 [[api]]
@@ -3127,7 +3127,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetPriority"
 args = 2
 contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: getpri, tex-getpri"]
 
 [[api]]
@@ -3135,7 +3135,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetPrivateData"
 args = 4
 contract = "鍵のデータを写して DD_OK。無ければ 0x887600ff。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: pd-get, pd-get2, pd-v, pd-size"]
 
 [[api]]
@@ -3143,7 +3143,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetUniquenessValue"
 args = 2
 contract = "面の一意さの数 (1 から) を書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: uniq, uniq2, uniq3"]
 
 [[api]]
@@ -3151,7 +3151,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::PageLock"
 args = 2
 contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: pglock, pglock1"]
 
 [[api]]
@@ -3159,7 +3159,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::PageUnlock"
 args = 2
 contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: pgunlock"]
 
 [[api]]
@@ -3167,7 +3167,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::QueryInterface"
 args = 3
 contract = "IID_IDirectDrawSurface7・IID_IDirectDrawSurface (v1) なら自身の参照を増やして返し DD_OK。v2・v3・v4 の面の IID や未知なら E_NOINTERFACE (実機: ddver.golden の s-qi1/2/3/4/7)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: qi-self, qi-same, qi-dd, qi-bogus", "ddver.golden: dd4s-qi1, dd4s-qi2, dd4s-qi3, dd4s-qi4, dd4s-qi7, dd4s-qibog"]
 
 [[api]]
@@ -3175,7 +3175,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::SetLOD"
 args = 2
 contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: tex-setlod"]
 
 [[api]]
@@ -3183,7 +3183,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::SetPriority"
 args = 2
 contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: tex-setpri"]
 
 [[api]]
@@ -3191,7 +3191,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::SetPrivateData"
 args = 5
 contract = "ユーザーのデータを鍵に貼り付けて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: pd-set"]
 
 [[api]]
@@ -3207,7 +3207,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::Blt"
 args = 6
 contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、大きさの違う矩形は拡大か縮小をする: 縮小は整数の商と剰余の誤差拡散 (実機: ddstretch.golden)、整数倍の拡大は画素を繰り返す (実機: ddstretch.golden)。非整数倍の拡大は実機の描画基盤で結果が変わるので、kikizake の計測機 (windows-2025) の規則 ((2x+1)×元 − 1) ÷ (2×先) の切り捨てに従う。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。 DDBLT_KEYSRC は転送元の面のキーと同じ画素を写さず、キーを決めていなければ DDERR_INVALIDPARAMS。DDBLT_KEYDEST は DDERR_INVALIDPARAMS (宛先のキーは決められない)。 転送先にクリッパを付けていればその矩形の中だけに写し、クリッパにリストを決めていなければ DDERR_NOCLIPLIST (実機: ddclip.golden)。重なる矩形の並びの正規化は測っていない。"
-unsupported = ["DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ", "DDBLTFX を伴う転送", "32 ビットの面から 8 ビットの面への転送", "16 ビットの面と違う形式の面の間の転送", "空か面の外へ出る転送元の矩形", "空か面の外へ出る転送先の矩形", "Lock した面への転送か、Lock した面からの転送", "種類の違う DirectDraw のオブジェクト", "上の 8 ビットが 0 でない画素の色のキーでの転送", "主面の画素への直のアクセス", "クリッパの無い主面への転送", "ウィンドウを決めていないクリッパの主面への転送", "壊したウィンドウのクリッパの主面への転送", "枠のあるウィンドウのクリッパの主面への転送", "転送元のある塗りつぶしか、DDBLTFX の無い塗りつぶし", "DDBLTFX でない大きさ", "面の画素に収まらない塗りの色"]
+unsupported = ["DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ", "DDBLTFX を伴う転送", "32 ビットの面から 8 ビットの面への転送", "16 ビットの面と違う形式の面の間の転送", "空か面の外へ出る転送元の矩形", "空か面の外へ出る転送先の矩形", "Lock した面への転送か、Lock した面からの転送", "上の 8 ビットが 0 でない画素の色のキーでの転送", "主面の画素への直のアクセス", "クリッパの無い主面への転送", "ウィンドウを決めていないクリッパの主面への転送", "壊したウィンドウのクリッパの主面への転送", "枠のあるウィンドウのクリッパの主面への転送", "転送元のある塗りつぶしか、DDBLTFX の無い塗りつぶし", "DDBLTFX でない大きさ", "面の画素に収まらない塗りの色", "種類の違う DirectDraw のオブジェクト"]
 verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag", "ddstretch.golden: x, y, xy"]
 
 [[api]]
@@ -3215,7 +3215,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::BltFast"
 args = 6
 contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY は転送元の面のキーと同じ画素を写さない。DDBLTFAST_DESTCOLORKEY は DDERR_INVALIDPARAMS (宛先のキーは決められない)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
-unsupported = ["DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ", "形式の違う面の間の BltFast", "空か面の外へ出る転送元の矩形", "色のキーを決めていない転送元", "主面の画素への直のアクセス", "Lock した面への転送か、Lock した面からの転送", "種類の違う DirectDraw のオブジェクト", "上の 8 ビットが 0 でない画素の色のキーでの転送"]
+unsupported = ["DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ", "形式の違う面の間の BltFast", "空か面の外へ出る転送元の矩形", "色のキーを決めていない転送元", "主面の画素への直のアクセス", "Lock した面への転送か、Lock した面からの転送", "上の 8 ビットが 0 でない画素の色のキーでの転送", "種類の違う DirectDraw のオブジェクト"]
 verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
 
 [[api]]
@@ -3223,7 +3223,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::Flip"
 args = 3
 contract = "連鎖の先頭の面で、連鎖の画素の記憶を輪に沿って一つ (目標を指定すればその面まで) 回す: 先頭は最初の裏の面の画素を見せ、各面は次の面の画素を受け取り、最後の裏の面は先頭の画素を受け取る。連鎖でない面・裏の面・目標に先頭自身や連鎖の外の面を指定すれば DDERR_NOTFLIPPABLE。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE。DD_OK。"
-unsupported = ["DDFLIP_* 以外のフラグ"]
+unsupported = ["DDFLIP_* 以外のフラグ", "種類の違う DirectDraw のオブジェクト"]
 verified = ["ddflip.golden: flip, flip.again, flip2, flip.target, flip.self, flip.back, plain.flip, flip.primary"]
 
 [[api]]
@@ -3239,7 +3239,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetClipper"
 args = 2
 contract = "付けたクリッパの番地を書いて DD_OK。付けていなければ DDERR_NOCLIPPERATTACHED (0x88760238) を返す (実機: ddclip.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddclip.golden: getclipper.none"]
 
 [[api]]
@@ -3247,7 +3247,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetColorKey"
 args = 3
 contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。それ以外のフラグは DDERR_INVALIDPARAMS、キーを決めていなければ DDERR_NOCOLORKEY (0x887600d7) を返す (実機: ddkey.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: color_key.get, color_key.low", "ddkey.golden: getkey.set, getkey.low, getkey.high, getkey.none, getkey.flags"]
 
 [[api]]
@@ -3255,7 +3255,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetDC"
 args = 2
 contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を写す。もう DC を開いていれば DDERR_DCALREADYCREATED。"
-unsupported = ["主面の画素への直のアクセス", "色表を付けていない 8 ビットの面の DC", "16 ビットの面の DC", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["主面の画素への直のアクセス", "色表を付けていない 8 ビットの面の DC", "16 ビットの面の DC"]
 verified = ["dddc.golden: getdc, getdc.nonnull, pix.ret, pix.get, fill, twice, getdc8, q.pixel, q.mem"]
 
 [[api]]
@@ -3271,7 +3271,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetPalette"
 args = 2
 contract = "付けた色表の参照を一つ増やして書き、DD_OK。付けていなければ DDERR_NOPALETTEATTACHED。"
-unsupported = ["8 ビットでない面の色表", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["8 ビットでない面の色表"]
 verified = ["ddraw.golden: indexed.get_palette.none, indexed.get_palette, indexed.same_palette, indexed.got.release"]
 
 [[api]]
@@ -3279,7 +3279,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetSurfaceDesc"
 args = 2
 contract = "DDSURFACEDESC2 を書く: フラグ 0x100F (CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)、大きさ、行の幅、画素の形式、caps。DD_OK。"
-unsupported = ["DDSURFACEDESC2・DDSURFACEDESC でない大きさ", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["DDSURFACEDESC2・DDSURFACEDESC でない大きさ"]
 verified = ["ddraw.golden: primary.desc, image.desc, plain.desc, video.desc, indexed.desc, primary.size, primary.pitch", "ddver.golden: dd4s-getdesc"]
 
 [[api]]
@@ -3287,7 +3287,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::IsLost"
 args = 1
 contract = "表示の形式を変えないので失われず、DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: primary.lost, video.lost, image.lost"]
 
 [[api]]
@@ -3295,7 +3295,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::Lock"
 args = 5
 contract = "DDSURFACEDESC2 を GetSurfaceDesc と同じに書き、lpSurface に矩形 (NULL は全体) の左上の画素の番地を書いて DD_OK。重ならない矩形は同時に Lock できる。重なる Lock か GetDC の DC を開いている面の Lock は DDERR_SURFACEBUSY。裏返し・負・面の外へ出る矩形は DDERR_INVALIDPARAMS (空は通る)。ピッチは 8 バイトにそろえる。"
-unsupported = ["DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent", "DDSURFACEDESC2・DDSURFACEDESC でない大きさ", "種類の違う DirectDraw のオブジェクト", "主面の画素への直のアクセス"]
+unsupported = ["DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent", "DDSURFACEDESC2・DDSURFACEDESC でない大きさ", "主面の画素への直のアクセス"]
 verified = ["ddraw.golden: image.new, lock.first, lock.twice, lock.rect, lock.rect.first, lock.rect.size", "dddc.golden: busy.lock, after.lock", "ddlock.golden: p8x13.pitch, p32x5.pitch, p8x3.pitch, lockA, lockB, lockB.minusA, lockOverlap, lockAllBusy, lockEmpty, lockInv, lockNeg, lockOut, lockNull, lockSub", "ddver.golden: dd4s-lock, dd4s-lockother, dd4s1-lock7c, dd4s7-lock6c, dd4s-lockpitch"]
 
 [[api]]
@@ -3311,7 +3311,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::ReleaseDC"
 args = 2
 contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
-unsupported = ["面の DC でないハンドル", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["面の DC でないハンドル"]
 verified = ["dddc.golden: reldc, reldc.again, reldc.wrong, reldc8"]
 
 [[api]]
@@ -3319,7 +3319,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::Restore"
 args = 1
 contract = "失われないので DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: image.restore"]
 
 [[api]]
@@ -3335,7 +3335,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::SetColorKey"
 args = 3
 contract = "転送元の色のキーを決めて DD_OK。キーに NULL ならキーを外して DD_OK。DDCKEY_DESTBLT は 0x887600dc を返す。"
-unsupported = ["DDCKEY_SRCBLT 以外の色のキー", "色に使わないビットのある色のキー", "種類の違う DirectDraw のオブジェクト", "主面の画素への直のアクセス"]
+unsupported = ["DDCKEY_SRCBLT 以外の色のキー", "色に使わないビットのある色のキー", "主面の画素への直のアクセス"]
 verified = ["ddkey.golden: setkey.src, setkey.dest"]
 
 [[api]]
@@ -3351,7 +3351,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::Unlock"
 args = 2
 contract = "Lock を外して DD_OK。矩形に NULL なら全部の Lock を外す。矩形なら Lock と同じもの (面いっぱいの矩形は NULL で Lock した全体にも合う) だけ外す。Lock していなければ、どの Lock にも合わなければ DDERR_NOTLOCKED。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: image.new", "ddlock.golden: unWrong, unA, unB, unAgain, unFullRect, unNull, un"]
 
 [[api]]
@@ -5375,9 +5375,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::AddAttachedSurface"
 args = 2
 contract = "深度面を描画先の面へ貼り付け、参照の数を増やして DD_OK"
-unsupported = [
-    "深度でない面の貼り付け"
-, "DirectDraw のオブジェクトでないポインタ"]
+unsupported = ["深度でない面の貼り付け", "DirectDraw のオブジェクトでないポインタ", "種類の違う DirectDraw のオブジェクト"]
 verified = ["d3d7zbuf.golden: attach"]
 
 [[api]]
@@ -5385,7 +5383,7 @@ module = "ddraw"
 name = "IDirectDraw::Compact"
 args = 1
 contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: compact"]
 
 [[api]]
@@ -5393,7 +5391,7 @@ module = "ddraw"
 name = "IDirectDraw::CreateClipper"
 args = 4
 contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
-unsupported = ["0 以外のフラグか集約 (pUnkOuter)", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["0 以外のフラグか集約 (pUnkOuter)"]
 verified = ["ddraw.golden: clipper"]
 
 [[api]]
@@ -5401,7 +5399,7 @@ module = "ddraw"
 name = "IDirectDraw::CreatePalette"
 args = 5
 contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: palette", "ddpal.golden: pal8bit, bad.nodepth, bad.twodepth, bad.primary, bad.allow1bit, bad.8entries8bit", "ddpal.golden: pal8bit.edge, pal8allow.edge"]
 
 [[api]]
@@ -5409,7 +5407,7 @@ module = "ddraw"
 name = "IDirectDraw::DuplicateSurface"
 args = 3
 contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
 
 [[api]]
@@ -5417,7 +5415,7 @@ module = "ddraw"
 name = "IDirectDraw::EnumDisplayModes"
 args = 5
 contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
-unsupported = ["旗か絞り込みの記述のある列挙", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["旗か絞り込みの記述のある列挙"]
 verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
 
 [[api]]
@@ -5425,7 +5423,7 @@ module = "ddraw"
 name = "IDirectDraw::EnumSurfaces"
 args = 5
 contract = "探索の旗 (DDENUMSURFACES_ALL など) と実在の旗 (DDENUMSURFACES_CANBECREATED か DDENUMSURFACES_DOESEXIST) の組み合わせで、面を作ったのと逆の順にひとつずつ呼び返しを呼ぶ。呼び返しが 0 を返すか面を使い切ると DD_OK。呼び返しが NULL か、組み合わせでない旗なら E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddcaps.golden: enum-all, enum-n, enum-caps, enum-null"]
 
 [[api]]
@@ -5433,7 +5431,7 @@ module = "ddraw"
 name = "IDirectDraw::FlipToGDISurface"
 args = 1
 contract = "主面の無い・排他でない状態では 0x887600ff (実機の測定どおり)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddquery.golden: flipgdi"]
 
 [[api]]
@@ -5441,7 +5439,7 @@ module = "ddraw"
 name = "IDirectDraw::GetCaps"
 args = 3
 contract = "DDCAPS の大きさが 0x13c・0x16c・0x17c のとき、参照機の能力の表 (装置側と HEL 側で別) を大きさに収まる欄まで書いて DD_OK。両方 NULL か大きさの合わない構造なら E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddcaps.golden: caps-ok-size=0x0000013c, caps-ok-size=0x0000016c, caps-ok-size=0x0000017c, caps-null, caps-nosize, caps7, caps7-hel"]
 
 [[api]]
@@ -5449,7 +5447,7 @@ module = "ddraw"
 name = "IDirectDraw::GetFourCCCodes"
 args = 3
 contract = "実機どおり DD_OK を返すだけで個数を変えない。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddcaps.golden: fourcc, fourcc-n"]
 
 [[api]]
@@ -5457,7 +5455,7 @@ module = "ddraw"
 name = "IDirectDraw::GetGDISurface"
 args = 2
 contract = "主面の無い・排他でない状態では 0x887600ff で面を書かない (実機の測定どおり)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddquery.golden: gdisurf, gdisurf-null"]
 
 [[api]]
@@ -5465,7 +5463,7 @@ module = "ddraw"
 name = "IDirectDraw::GetMonitorFrequency"
 args = 2
 contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddquery.golden: freq"]
 
 [[api]]
@@ -5473,7 +5471,7 @@ module = "ddraw"
 name = "IDirectDraw::GetScanLine"
 args = 2
 contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddenum.golden: scanline"]
 
 [[api]]
@@ -5481,7 +5479,7 @@ module = "ddraw"
 name = "IDirectDraw::GetVerticalBlankStatus"
 args = 2
 contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddenum.golden: vblank"]
 
 [[api]]
@@ -5489,7 +5487,7 @@ module = "ddraw"
 name = "IDirectDraw::Initialize"
 args = 2
 contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: init-null, init-guid, init-bogus"]
 
 [[api]]
@@ -5497,7 +5495,7 @@ module = "ddraw"
 name = "IDirectDraw::RestoreDisplayMode"
 args = 1
 contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddmode.golden: rdm-normal, rdm, rdm2"]
 
 [[api]]
@@ -5505,7 +5503,7 @@ module = "ddraw"
 name = "IDirectDraw::SetCooperativeLevel"
 args = 3
 contract = "DDSCL_NORMAL か DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN でウィンドウを決めて DD_OK。何度でも決め直せる。DDSCL_NORMAL なら hWnd は NULL でよい。排他レベルは主面の連鎖を作って Flip できる。"
-unsupported = ["DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル", "ウィンドウでない hWnd", "排他レベルの NULL の hWnd", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル", "ウィンドウでない hWnd", "排他レベルの NULL の hWnd"]
 verified = ["ddraw.golden: level.normal", "ddflip.golden: coop, coop.exclusive", "ddpal.golden: create"]
 
 [[api]]
@@ -5530,7 +5528,7 @@ module = "ddraw"
 name = "IDirectDraw2::Compact"
 args = 1
 contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd2-compact"]
 
 [[api]]
@@ -5538,7 +5536,7 @@ module = "ddraw"
 name = "IDirectDraw2::CreateClipper"
 args = 4
 contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
-unsupported = ["0 以外のフラグか集約 (pUnkOuter)", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["0 以外のフラグか集約 (pUnkOuter)"]
 verified = ["ddver.golden: dd2-mkclip, dd2-mkclip-out"]
 
 [[api]]
@@ -5546,7 +5544,7 @@ module = "ddraw"
 name = "IDirectDraw2::CreatePalette"
 args = 5
 contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd2-mkpal, dd2-mkpal-out"]
 
 [[api]]
@@ -5570,7 +5568,7 @@ module = "ddraw"
 name = "IDirectDraw2::EnumDisplayModes"
 args = 5
 contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
-unsupported = ["旗か絞り込みの記述のある列挙", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["旗か絞り込みの記述のある列挙"]
 verified = ["ddver.golden: dd2-edm, dd2-edm-n"]
 
 [[api]]
@@ -5594,7 +5592,7 @@ module = "ddraw"
 name = "IDirectDraw2::GetCaps"
 args = 3
 contract = "DDCAPS の大きさが 0x13c・0x16c・0x17c のとき、参照機の能力の表 (装置側と HEL 側で別) を大きさに収まる欄まで書いて DD_OK。両方 NULL か大きさの合わない構造なら E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd2-getcaps"]
 
 [[api]]
@@ -5610,7 +5608,7 @@ module = "ddraw"
 name = "IDirectDraw2::GetFourCCCodes"
 args = 3
 contract = "実機どおり DD_OK を返すだけで個数を変えない。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd2-fourcc, dd2-fourcc-n"]
 
 [[api]]
@@ -5626,7 +5624,7 @@ module = "ddraw"
 name = "IDirectDraw2::GetMonitorFrequency"
 args = 2
 contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd2-monfreq"]
 
 [[api]]
@@ -5634,7 +5632,7 @@ module = "ddraw"
 name = "IDirectDraw2::GetScanLine"
 args = 2
 contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd2-scanline"]
 
 [[api]]
@@ -5642,7 +5640,7 @@ module = "ddraw"
 name = "IDirectDraw2::GetVerticalBlankStatus"
 args = 2
 contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd2-vblank"]
 
 [[api]]
@@ -5650,7 +5648,7 @@ module = "ddraw"
 name = "IDirectDraw2::Initialize"
 args = 2
 contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd2-init"]
 
 [[api]]
@@ -5674,7 +5672,7 @@ module = "ddraw"
 name = "IDirectDraw2::RestoreDisplayMode"
 args = 1
 contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd2-restoremode"]
 
 [[api]]
@@ -5682,7 +5680,7 @@ module = "ddraw"
 name = "IDirectDraw2::SetCooperativeLevel"
 args = 3
 contract = "DDSCL_NORMAL か DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN でウィンドウを決めて DD_OK。何度でも決め直せる。DDSCL_NORMAL なら hWnd は NULL でよい。排他レベルは主面の連鎖を作って Flip できる。"
-unsupported = ["DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル", "ウィンドウでない hWnd", "排他レベルの NULL の hWnd", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル", "ウィンドウでない hWnd", "排他レベルの NULL の hWnd"]
 verified = ["ddver.golden: dd2-coop"]
 
 [[api]]
@@ -5714,7 +5712,7 @@ module = "ddraw"
 name = "IDirectDraw4::Compact"
 args = 1
 contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd4-compact"]
 
 [[api]]
@@ -5722,7 +5720,7 @@ module = "ddraw"
 name = "IDirectDraw4::CreateClipper"
 args = 4
 contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
-unsupported = ["0 以外のフラグか集約 (pUnkOuter)", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["0 以外のフラグか集約 (pUnkOuter)"]
 verified = ["ddver.golden: dd4-mkclip, dd4-mkclip-out"]
 
 [[api]]
@@ -5730,7 +5728,7 @@ module = "ddraw"
 name = "IDirectDraw4::CreatePalette"
 args = 5
 contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd4-mkpal, dd4-mkpal-out"]
 
 [[api]]
@@ -5754,7 +5752,7 @@ module = "ddraw"
 name = "IDirectDraw4::EnumDisplayModes"
 args = 5
 contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
-unsupported = ["旗か絞り込みの記述のある列挙", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["旗か絞り込みの記述のある列挙"]
 verified = ["ddver.golden: dd4-edm, dd4-edm-n"]
 
 [[api]]
@@ -5778,7 +5776,7 @@ module = "ddraw"
 name = "IDirectDraw4::GetCaps"
 args = 3
 contract = "DDCAPS の大きさが 0x13c・0x16c・0x17c のとき、参照機の能力の表 (装置側と HEL 側で別) を大きさに収まる欄まで書いて DD_OK。両方 NULL か大きさの合わない構造なら E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd4-getcaps"]
 
 [[api]]
@@ -5794,7 +5792,7 @@ module = "ddraw"
 name = "IDirectDraw4::GetFourCCCodes"
 args = 3
 contract = "実機どおり DD_OK を返すだけで個数を変えない。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd4-fourcc, dd4-fourcc-n"]
 
 [[api]]
@@ -5810,7 +5808,7 @@ module = "ddraw"
 name = "IDirectDraw4::GetMonitorFrequency"
 args = 2
 contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd4-monfreq"]
 
 [[api]]
@@ -5818,7 +5816,7 @@ module = "ddraw"
 name = "IDirectDraw4::GetScanLine"
 args = 2
 contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd4-scanline"]
 
 [[api]]
@@ -5826,7 +5824,7 @@ module = "ddraw"
 name = "IDirectDraw4::GetVerticalBlankStatus"
 args = 2
 contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は時刻で変わる)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd4-vblank"]
 
 [[api]]
@@ -5834,7 +5832,7 @@ module = "ddraw"
 name = "IDirectDraw4::Initialize"
 args = 2
 contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd4-init"]
 
 [[api]]
@@ -5858,7 +5856,7 @@ module = "ddraw"
 name = "IDirectDraw4::RestoreDisplayMode"
 args = 1
 contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddver.golden: dd4-restoremode"]
 
 [[api]]
@@ -5866,7 +5864,7 @@ module = "ddraw"
 name = "IDirectDraw4::SetCooperativeLevel"
 args = 3
 contract = "DDSCL_NORMAL か DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN でウィンドウを決めて DD_OK。何度でも決め直せる。DDSCL_NORMAL なら hWnd は NULL でよい。排他レベルは主面の連鎖を作って Flip できる。"
-unsupported = ["DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル", "ウィンドウでない hWnd", "排他レベルの NULL の hWnd", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル", "ウィンドウでない hWnd", "排他レベルの NULL の hWnd"]
 verified = ["ddver.golden: dd4-coop"]
 
 [[api]]
@@ -5905,9 +5903,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::AddAttachedSurface"
 args = 2
 contract = "深度面を描画先の面へ貼り付け、参照の数を増やして DD_OK"
-unsupported = [
-    "深度でない面の貼り付け"
-]
+unsupported = ["深度でない面の貼り付け", "種類の違う DirectDraw のオブジェクト"]
 verified = ["d3d7zbuf.golden: attach"]
 
 [[api]]
@@ -5915,7 +5911,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::BltFast"
 args = 6
 contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY は転送元の面のキーと同じ画素を写さない。DDBLTFAST_DESTCOLORKEY は DDERR_INVALIDPARAMS (宛先のキーは決められない)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
-unsupported = ["DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ", "形式の違う面の間の BltFast", "空か面の外へ出る転送元の矩形", "色のキーを決めていない転送元", "主面の画素への直のアクセス", "Lock した面への転送か、Lock した面からの転送", "種類の違う DirectDraw のオブジェクト", "上の 8 ビットが 0 でない画素の色のキーでの転送"]
+unsupported = ["DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ", "形式の違う面の間の BltFast", "空か面の外へ出る転送元の矩形", "色のキーを決めていない転送元", "主面の画素への直のアクセス", "Lock した面への転送か、Lock した面からの転送", "上の 8 ビットが 0 でない画素の色のキーでの転送", "種類の違う DirectDraw のオブジェクト"]
 verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
 
 [[api]]
@@ -5931,7 +5927,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::Flip"
 args = 3
 contract = "連鎖の先頭の面で、連鎖の画素の記憶を輪に沿って一つ (目標を指定すればその面まで) 回す: 先頭は最初の裏の面の画素を見せ、各面は次の面の画素を受け取り、最後の裏の面は先頭の画素を受け取る。連鎖でない面・裏の面・目標に先頭自身や連鎖の外の面を指定すれば DDERR_NOTFLIPPABLE。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE。DD_OK。"
-unsupported = ["DDFLIP_* 以外のフラグ"]
+unsupported = ["DDFLIP_* 以外のフラグ", "種類の違う DirectDraw のオブジェクト"]
 verified = ["ddflip.golden: flip, flip.again, flip2, flip.target, flip.self, flip.back, plain.flip, flip.primary"]
 
 [[api]]
@@ -5947,7 +5943,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::GetBltStatus"
 args = 2
 contract = "転送は同期なので flags 1 か 2 なら DD_OK。0 なら E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: bltstat1, bltstat2, bltstat0"]
 
 [[api]]
@@ -5955,7 +5951,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::GetClipper"
 args = 2
 contract = "付けたクリッパの番地を書いて DD_OK。付けていなければ DDERR_NOCLIPPERATTACHED (0x88760238) を返す (実機: ddclip.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddclip.golden: getclipper.none"]
 
 [[api]]
@@ -5963,7 +5959,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::GetColorKey"
 args = 3
 contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。それ以外のフラグは DDERR_INVALIDPARAMS、キーを決めていなければ DDERR_NOCOLORKEY (0x887600d7) を返す (実機: ddkey.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: color_key.get, color_key.low", "ddkey.golden: getkey.set, getkey.low, getkey.high, getkey.none, getkey.flags"]
 
 [[api]]
@@ -5971,7 +5967,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::GetDC"
 args = 2
 contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を写す。もう DC を開いていれば DDERR_DCALREADYCREATED。"
-unsupported = ["主面の画素への直のアクセス", "色表を付けていない 8 ビットの面の DC", "16 ビットの面の DC", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["主面の画素への直のアクセス", "色表を付けていない 8 ビットの面の DC", "16 ビットの面の DC"]
 verified = ["dddc.golden: getdc, getdc.nonnull, pix.ret, pix.get, fill, twice, getdc8, q.pixel, q.mem"]
 
 [[api]]
@@ -5987,7 +5983,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::GetPalette"
 args = 2
 contract = "付けた色表の参照を一つ増やして書き、DD_OK。付けていなければ DDERR_NOPALETTEATTACHED。"
-unsupported = ["8 ビットでない面の色表", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["8 ビットでない面の色表"]
 verified = ["ddraw.golden: indexed.get_palette.none, indexed.get_palette, indexed.same_palette, indexed.got.release"]
 
 [[api]]
@@ -5995,7 +5991,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::GetPixelFormat"
 args = 2
 contract = "面の画素の形式を DDPIXELFORMAT に書いて DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: pixfmt"]
 
 [[api]]
@@ -6003,7 +5999,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::IsLost"
 args = 1
 contract = "表示の形式を変えないので失われず、DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: primary.lost, video.lost, image.lost"]
 
 [[api]]
@@ -6011,7 +6007,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::ReleaseDC"
 args = 2
 contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
-unsupported = ["面の DC でないハンドル", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["面の DC でないハンドル"]
 verified = ["dddc.golden: reldc, reldc.again, reldc.wrong, reldc8"]
 
 [[api]]
@@ -6019,7 +6015,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::Restore"
 args = 1
 contract = "失われないので DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: image.restore"]
 
 [[api]]
@@ -6035,7 +6031,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::SetColorKey"
 args = 3
 contract = "転送元の色のキーを決めて DD_OK。キーに NULL ならキーを外して DD_OK。DDCKEY_DESTBLT は 0x887600dc を返す。"
-unsupported = ["DDCKEY_SRCBLT 以外の色のキー", "色に使わないビットのある色のキー", "種類の違う DirectDraw のオブジェクト", "主面の画素への直のアクセス"]
+unsupported = ["DDCKEY_SRCBLT 以外の色のキー", "色に使わないビットのある色のキー", "主面の画素への直のアクセス"]
 verified = ["ddkey.golden: setkey.src, setkey.dest"]
 
 [[api]]
@@ -6051,7 +6047,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::Unlock"
 args = 2
 contract = "Lock を外して DD_OK。矩形に NULL なら全部の Lock を外す。矩形なら Lock と同じもの (面いっぱいの矩形は NULL で Lock した全体にも合う) だけ外す。Lock していなければ、どの Lock にも合わなければ DDERR_NOTLOCKED。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddraw.golden: image.new", "ddlock.golden: unWrong, unA, unB, unAgain, unFullRect, unNull, un"]
 
 [[api]]
@@ -6123,7 +6119,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::Blt"
 args = 6
 contract = "塗りつぶしでないのに転送元が NULL なら E_INVALIDARG。他は v7 と同じ (実機: ddlegacy.golden の surf-blt-null)。"
-unsupported = ["DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ", "DDBLTFX を伴う転送"]
+unsupported = ["DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ", "DDBLTFX を伴う転送", "種類の違う DirectDraw のオブジェクト"]
 verified = ["ddlegacy.golden: surf-blt-null"]
 
 [[api]]
@@ -6131,7 +6127,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::AddOverlayDirtyRect"
 args = 2
 contract = "オーバレイでない面なので E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: aodr"]
 
 [[api]]
@@ -6139,7 +6135,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::BltBatch"
 args = 4
 contract = "実機は E_NOTIMPL — 古い規格の名残。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: bb-null0, bb-flag"]
 
 [[api]]
@@ -6147,7 +6143,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::EnumAttachedSurfaces"
 args = 3
 contract = "呼び返しが NULL なら E_INVALIDARG。付けた面が無ければ DD_OK。"
-unsupported = ["付けた面のある列挙", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["付けた面のある列挙"]
 verified = ["ddsurfq.golden: enumattach"]
 
 [[api]]
@@ -6155,7 +6151,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::EnumOverlayZOrders"
 args = 4
 contract = "呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: eoz-null, eoz-cb, eoz-flag"]
 
 [[api]]
@@ -6163,7 +6159,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::GetCaps"
 args = 2
 contract = "面の caps を書いて DD_OK。オフスクリーンのシステムメモリの面は 0x10004040。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddsurfq.golden: scaps"]
 
 [[api]]
@@ -6171,7 +6167,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::GetOverlayPosition"
 args = 3
 contract = "オーバレイでない面なので 0x88760244。x と y には 0 を書く。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: gop, gop-xy"]
 
 [[api]]
@@ -6179,7 +6175,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::Initialize"
 args = 3
 contract = "作ってある面なので DDERR_ALREADYINITIALIZED。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: sinit-null, sinit-dd"]
 
 [[api]]
@@ -6187,7 +6183,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::SetOverlayPosition"
 args = 3
 contract = "オーバレイでない面なので 0x88760244。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: sop"]
 
 [[api]]
@@ -6203,7 +6199,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::UpdateOverlayDisplay"
 args = 2
 contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: uod, uod-flag"]
 
 [[api]]
@@ -6211,7 +6207,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::UpdateOverlayZOrder"
 args = 3
 contract = "オーバレイでない面なので 0x88760244。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddrest.golden: uoz, uoz-null"]
 
 [[api]]
@@ -6219,7 +6215,7 @@ module = "ddraw"
 name = "IDirectDrawClipper::QueryInterface"
 args = 3
 contract = "出力先が NULL なら E_INVALIDARG。IDirectDrawClipper か IUnknown なら参照を増やして自らを返し DD_OK、他は E_NOINTERFACE (実機: ddobj.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddobj.golden: clip-qi-self, clip-qi-same, clip-qi-bogus, clip-qi-null, clip-qi-iunknown"]
 
 [[api]]
@@ -6227,7 +6223,7 @@ module = "ddraw"
 name = "IDirectDrawClipper::Initialize"
 args = 3
 contract = "作ってあるクリッパなので DDERR_ALREADYINITIALIZED (0x88760005) — 引数に関わらず (実機: ddobj.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddobj.golden: clip-init-null, clip-init-dd"]
 
 [[api]]
@@ -6235,7 +6231,7 @@ module = "ddraw"
 name = "IDirectDrawClipper::IsClipListChanged"
 args = 2
 contract = "出力先が NULL なら E_INVALIDARG。1 を書いて DD_OK — リストの無い新しいクリッパでも 1 (実機: ddobj.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddobj.golden: clip-changed0, clip-changed0-val, clip-changed1, clip-changed1-val, clip-changed-null"]
 
 [[api]]
@@ -6243,7 +6239,7 @@ module = "ddraw"
 name = "IDirectDrawPalette::QueryInterface"
 args = 3
 contract = "IDirectDrawPalette か IUnknown なら参照を増やして自らを返し DD_OK、他は E_FAIL (実機の癖 — E_NOINTERFACE でない。正しい IID に NULL の出力先は実機でクラッシュするので測っていない) (実機: ddobj.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddobj.golden: pal-qi-self, pal-qi-same, pal-qi-bogus, pal-qi-iunknown"]
 
 [[api]]
@@ -6251,7 +6247,7 @@ module = "ddraw"
 name = "IDirectDrawPalette::Initialize"
 args = 4
 contract = "作ってあるパレットなので DDERR_ALREADYINITIALIZED (0x88760005) — 引数に関わらず (実機: ddobj.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = []
 verified = ["ddobj.golden: pal-init-null"]
 
 [[api]]
