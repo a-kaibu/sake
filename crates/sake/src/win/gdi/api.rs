@@ -204,9 +204,6 @@ pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
 /// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
 fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, usage, bits_out, section, _offset]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
-    if usage != DIB_RGB_COLORS {
-        return Err(unsupported(API, "DIB_PAL_COLORS"));
-    }
     if section != 0 {
         return Err(unsupported(API, "ファイルの写像の指定"));
     }
@@ -214,7 +211,8 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, 
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-    if header_word(&header, 0) != 40 {
+    // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (membad プローブの cdibsect.v4)。
+    if !matches!(header_word(&header, 0), 40 | 108 | 124) {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
     let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
@@ -246,6 +244,10 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, 
     let width = header_word(&header, 4).cast_signed();
     let height = header_word(&header, 8).cast_signed();
     let layout = Layout::new(width, height, depth).ok_or(unsupported(API, "幅が正でないか高さが 0 か大きすぎる DIB"))?;
+    // 実機: DIB_PAL_COLORS は色表の無い形式ではそのまま成功する (membad プローブの cdibsect.palcolors)。番号の形式での翻訳は測っていない。
+    if usage != DIB_RGB_COLORS && matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
+        return Err(unsupported(API, "番号の形式での DIB_PAL_COLORS"));
+    }
     let palette = match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
@@ -254,7 +256,7 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, 
             if count > cap {
                 return Err(unsupported(API, "色数がビット数の色表を超える"));
             }
-            let table = info.wrapping_add(40);
+            let table = info.wrapping_add(header_word(&header, 0));
             let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
                 Ok(bytes) => bytes,
                 Err(reply) => return Ok(reply),
@@ -521,9 +523,6 @@ fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) ->
 /// - 失敗: 変えうる env — 見出しと画素を読むために借りる
 fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [packed, usage]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "CreateDIBPatternBrushPt";
-    if usage != DIB_RGB_COLORS {
-        return Err(unsupported(API, "DIB_PAL_COLORS"));
-    }
     if packed == 0 {
         return Ok(Reply::Return(0));
     }
@@ -531,7 +530,8 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [pa
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-    if header_word(&header, 0) != 40 {
+    // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (SetDIBits で測った規則 — membad プローブの setdib.v4/v5)。
+    if !matches!(header_word(&header, 0), 40 | 108 | 124) {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
     let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
@@ -539,6 +539,10 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [pa
         return Err(unsupported(API, "planes が 1 でない"));
     }
     let depth = Depth::from_bits(u16::from_le_bytes([bits_low, bits_high])).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?;
+    // 実機: DIB_PAL_COLORS は色表の無い形式では色表に関わらない。番号の形式での翻訳は測っていない。
+    if usage != DIB_RGB_COLORS && matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
+        return Err(unsupported(API, "番号の形式での DIB_PAL_COLORS"));
+    }
     if header_word(&header, 16) != BI_RGB {
         return Err(unsupported(API, "BI_RGB 以外の圧縮"));
     }
@@ -550,7 +554,7 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [pa
             let used = header_word(&header, 32);
             let cap = 1u32 << depth.bits();
             let count = if used == 0 { cap } else { used };
-            let table = packed.wrapping_add(40);
+            let table = packed.wrapping_add(header_word(&header, 0));
             let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
                 Ok(bytes) => bytes,
                 Err(reply) => return Ok(reply),

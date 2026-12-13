@@ -113,7 +113,10 @@ fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'stat
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
     };
-    if header_word(&header, 0) != 40 {
+    // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (membad プローブの setdib.v4/v5)。
+    // 先の 40 バイトは同じ並びで、マスクと色表は見出しの大きさの分だけ後ろへずれる。
+    let header_len = header_word(&header, 0);
+    if !matches!(header_len, 40 | 108 | 124) {
         return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
     }
     let width = header_word(&header, 4);
@@ -127,7 +130,7 @@ fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'stat
     if height == 0 {
         return Err(unsupported(api, "高さが 0 の形"));
     }
-    let table = info.wrapping_add(40);
+    let table = info.wrapping_add(header_len);
     let depth = match (compression, u16::try_from(format >> 16).unwrap_or(0)) {
         (BI_RGB, bits) => Depth::from_bits(bits),
         (BI_BITFIELDS, 16) if direction == Direction::Read => {
@@ -218,13 +221,15 @@ impl Plane<'_> {
 /// - 順序: GetDIBits は見出しに続く色表またはマスクを書いてから画素を写す
 pub(super) fn copy(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, dib: &Dib, direction: Direction, [start, lines, bits, info, usage]: [u32; 5]) -> Result<Reply, End> {
     let api = match direction { Direction::Read => "GetDIBits", Direction::Write => "SetDIBits" };
-    if usage != DIB_RGB_COLORS {
-        return Err(unsupported(api, "DIB_PAL_COLORS"));
-    }
     let (layout, colors) = match buffer(win, env, at, api, dib, direction, info)? {
         Ok(pair) => pair,
         Err(reply) => return Ok(reply),
     };
+    // 実機: DIB_PAL_COLORS は色表の無い形式 (16 ビット以上) では色表に関わらないのでそのまま成功する
+    // (membad プローブの setdib.palcolors/strdib.palcolors は 32 ビットで成功)。番号の形式での翻訳は測っていない。
+    if usage != DIB_RGB_COLORS && layout.depth().bits() <= 8 {
+        return Err(unsupported(api, "番号の形式での DIB_PAL_COLORS"));
+    }
     let (count, rows) = transfer_rows(direction, layout, dib.layout.height(), start, lines);
     let section = Plane { bits: dib.bits.get(), layout: dib.layout, palette: &dib.palette, rows: dib.layout.height(), start };
     let memory = Plane { bits, layout, palette: &colors, rows, start: 0 };

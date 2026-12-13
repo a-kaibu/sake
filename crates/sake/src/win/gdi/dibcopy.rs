@@ -63,20 +63,24 @@ pub(super) fn copy_lines(win: &mut Windows, env: &mut Env<'_>, at: crate::win::a
     let _ = at;
     use super::surface::{Depth, Quad};
     let CopyJob { api, dib, start, lines, bits, info, usage, direction, life: _ } = *job;
-    if usage != DIB_RGB_COLORS {
-        return Err(unsupported(api, "DIB_PAL_COLORS"));
-    }
+    // 実機: DIB_PAL_COLORS は色表の無い形式 (16 ビット以上) では色表に関わらないのでそのまま成功する
+    // (membad プローブの setdib.palcolors/strdib.palcolors は 32 ビットで成功)。番号の形式での翻訳は測っていない。
     let first = match crate::win::api::read_vec(win, env, at, info, HEADER_LEN)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    if usize::try_from(header_word(&first, 0)) != Ok(HEADER_LEN) {
-        return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
-    }
+    // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (membad プローブの setdib.v4/v5)。
+    // 先の 40 バイトは同じ並びで、マスクと色表は見出しの大きさの分だけ後ろへずれる。
+    let header_len = match usize::try_from(header_word(&first, 0)) {
+        Ok(40) => 40usize,
+        Ok(108) => 108usize,
+        Ok(124) => 124usize,
+        _ => return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し")),
+    };
     // 見出しの先にマスクと色表が続くことがあるので、必要な分だけ読み足す。
     let bit_count_first = header_word(&first, 12) >> 16;
     let compression_first = header_word(&first, 16);
-    let extra = (if compression_first == BI_BITFIELDS { 12 } else { 0 }) + if bit_count_first <= 8 { (1usize << bit_count_first) * 4 } else { 0 };
+    let extra = (header_len - 40) + (if compression_first == BI_BITFIELDS { 12 } else { 0 }) + if bit_count_first <= 8 { (1usize << bit_count_first) * 4 } else { 0 };
     let rest = if extra > 0 { read_guest(win, env, info.wrapping_add(40), extra)?.unwrap_or_default() } else { Vec::new() };
     let mut header = first;
     header.extend_from_slice(&rest);
@@ -101,6 +105,9 @@ pub(super) fn copy_lines(win: &mut Windows, env: &mut Env<'_>, at: crate::win::a
         }
         _ => return Err(unsupported(api, "BI_RGB でも BI_BITFIELDS でもない圧縮")),
     };
+    if usage != DIB_RGB_COLORS && bit_count <= 8 {
+        return Err(unsupported(api, "番号の形式での DIB_PAL_COLORS"));
+    }
     let depth = match bit_count {
         1 => Depth::Indexed1,
         4 => Depth::Indexed4,
@@ -111,7 +118,7 @@ pub(super) fn copy_lines(win: &mut Windows, env: &mut Env<'_>, at: crate::win::a
         _ => return Err(unsupported(api, "1・4・8・16・24・32 以外のビット数")),
     };
     // 色表は見出し (とマスク) の後。番号の形式ではビット数の分だけ並ぶ。
-    let table_at = if compression == BI_BITFIELDS { 52 } else { 40 };
+    let table_at = header_len + if compression == BI_BITFIELDS { 12 } else { 0 };
     let mut palette = Vec::new();
     if bit_count <= 8 {
         for i in 0..(1usize << bit_count) {

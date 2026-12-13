@@ -1412,7 +1412,8 @@ fn read_dib_header(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
             Err(reply) => return Ok(Err(reply)),
         };
     let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
-    if usize::try_from(word(0)) != Ok(40) {
+    // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (membad プローブの strdib.v4)。
+    if !matches!(usize::try_from(word(0)), Ok(40 | 108 | 124)) {
         return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
     }
     let depth = word(12) >> 16;
@@ -1420,9 +1421,8 @@ fn read_dib_header(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     if depth != 32 || compression != 0 {
         return Err(unsupported(api, "32 ビットの BI_RGB 以外の形"));
     }
-    if usage != 0 {
-        return Err(unsupported(api, "DIB_PAL_COLORS"));
-    }
+    // 実機: DIB_PAL_COLORS は 32 ビットでは色表に関わらないのでそのまま成功する (membad プローブの strdib.palcolors)。
+    let _ = usage;
     Ok(Ok((word(4), word(8).cast_signed())))
 }
 

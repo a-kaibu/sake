@@ -426,7 +426,8 @@ module = "gdi32"
 name = "CreateDIBPatternBrushPt"
 args = 2
 contract = "ビットマップ全体 (見た目の行順) を写した模様のブラシを作る。ブラシは写しなので元のビットマップを消しても残る。NULL なら 0。塗るときはビットマップ自身の幅と高さで並び (8x8 より小さくても大きくてもその大きさ — kikizake gdi)、ブラシの原点の分だけずれる。色は描く先の形式へ変える。"
-unsupported = ["DIB_PAL_COLORS", "BITMAPINFOHEADER 以外の見出し", "planes が 1 でない", "1・4・8・16・24・32 以外のビット数", "BI_RGB 以外の圧縮", "色表の外の番号の画素", "読めない画素", "幅が正でないか高さが 0 か大きすぎる DIB", "大きすぎるビットマップ"]
+unsupported = [
+    "番号の形式での DIB_PAL_COLORS","DIB_PAL_COLORS", "BITMAPINFOHEADER 以外の見出し", "planes が 1 でない", "1・4・8・16・24・32 以外のビット数", "BI_RGB 以外の圧縮", "色表の外の番号の画素", "読めない画素", "幅が正でないか高さが 0 か大きすぎる DIB", "大きすぎるビットマップ"]
 verified = ["gdipat.golden: brush, brush.nullbits, null"]
 
 [[api]]
@@ -434,7 +435,8 @@ module = "gdi32"
 name = "CreateDIBSection"
 args = 6
 contract = "BI_RGB の 1・4・8・16・24・32 ビットと、5-6-5 のマスクの BI_BITFIELDS の 16 ビットの DIB を作り、0 で埋めた画素のメモリをプロセスの中に置いて *ppvBits へ書く。高さが負なら上から下。行の幅は 4 バイトの境へ揃える。1・4・8 ビットの色表は biClrUsed 個 (0 ならビット数の色数まで)。1・4 ビットの画素はバイトの上のビットから詰まり、ROP は画素ごとに効いて行の詰めていないビットは変わらない。"
-unsupported = ["DIB_PAL_COLORS", "ファイルの写像の指定", "BITMAPINFOHEADER 以外の見出し", "planes が 1 でない", "1・4・8・16・24・32 以外のビット数", "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮", "5-6-5 でないマスク", "幅が正でないか高さが 0 か大きすぎる DIB", "色数がビット数の色表を超える", "書けない ppvBits"]
+unsupported = [
+    "番号の形式での DIB_PAL_COLORS","DIB_PAL_COLORS", "ファイルの写像の指定", "BITMAPINFOHEADER 以外の見出し", "planes が 1 でない", "1・4・8・16・24・32 以外のビット数", "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮", "5-6-5 でないマスク", "幅が正でないか高さが 0 か大きすぎる DIB", "色数がビット数の色表を超える", "書けない ppvBits"]
 verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows, dib1.ok, dib1.rows, dib1.whiteness.rows, dib1.dstinvert.rows, dib4.rows, dib4.whiteness.rows, dib565.ok, dib565.raw, dib565.getpixel"]
 
 [[api]]
@@ -1280,7 +1282,8 @@ module = "gdi32"
 name = "GetDIBits"
 args = 7
 contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): DIB セクションと同じ幅なら行走用を写し、形式の違いは画素ごとに色へ翻訳する (kikizake pixel-32 の 56 件 — 同じ形式はビットの写し、16 ビットの書き込みは BI_BITFIELDS の 5-6-5 を求めても 5-5-5 の並び、番号の形式への変換は色表も書き換える: 同じ形式なら写す側の表の写し、違う形式なら Windows の既定の表。8 ビットへの変換は各チャンネル上 5 ビットに量子化した色を既定の 256 色の表への逆引きの表で引き、1・4 ビットは書いた色表への最も近い色)。幅の外の詰め物のビットは転送先の行の元の値のまま。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。戻り値は写した行の数 (高さまで)。DC かビットマップが NULL なら 0。"
-unsupported = ["画面と同じ形式の装置のビットマップ以外", "0 以外の始めの行", "DIB_PAL_COLORS", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO", "画素を読むのは DIB セクション以外", "幅が違う形", "高さが 0 の形", "5-6-5 でないマスク", "BI_RGB でも BI_BITFIELDS でもない圧縮", "1・4・8・16・24・32 以外のビット数", "書けない色表", "形の作れない大きさ", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ", "幅かビット数か圧縮が違う形", "色表の外の番号の画素", "色数がビット数の色表を超える", "真の色から 8 ビット色表への変換"]
+unsupported = [
+    "番号の形式での DIB_PAL_COLORS","画面と同じ形式の装置のビットマップ以外", "0 以外の始めの行", "DIB_PAL_COLORS", "BITMAPINFOHEADER 以外の見出し", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO", "画素を読むのは DIB セクション以外", "幅が違う形", "高さが 0 の形", "5-6-5 でないマスク", "BI_RGB でも BI_BITFIELDS でもない圧縮", "1・4・8・16・24・32 以外のビット数", "書けない色表", "形の作れない大きさ", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ", "幅かビット数か圧縮が違う形", "色表の外の番号の画素", "色数がビット数の色表を超える", "真の色から 8 ビット色表への変換"]
 verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get"]
 
 [[api]]
@@ -4462,7 +4465,8 @@ module = "gdi32"
 name = "SetDIBitsToDevice"
 args = 12
 contract = "メモリの DIB を伸縮せず DC に写す。走査線は画像の下から数え、写す行走用は [ys, ys+高さ) と [start, start+行数) の両方に入るもの。バッファのメモリの行 j は走査線 start+j を持つ。戻り値は min(start+行数, ys+高さ) - start (0 未満なら 0)。DC が NULL なら 0。"
-unsupported = ["BITMAPINFOHEADER 以外の見出し", "32 ビットの BI_RGB 以外の形", "DIB_PAL_COLORS", "読めない画素"]
+unsupported = [
+    "番号の形式での DIB_PAL_COLORS","BITMAPINFOHEADER 以外の見出し", "32 ビットの BI_RGB 以外の形", "DIB_PAL_COLORS", "読めない画素"]
 verified = ["gditodev.golden: copy, part, start, null.dc, zero.w"]
 
 [[api]]
@@ -4810,7 +4814,8 @@ module = "gdi32"
 name = "StretchDIBits"
 args = 13
 contract = "メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ (拡大は真ん中にいちばん近い 1 つ、縮小は伸縮のモードで畳む — 既定の BLACKONWHITE は AND)。走査線は画像の下から数え、転送元のメモリの並びは高さの符号に従う。成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功。"
-unsupported = ["BITMAPINFOHEADER 以外の見出し", "32 ビットの BI_RGB 以外の形", "DIB_PAL_COLORS", "読めない画素", "4 より大きい伸縮の形", "白黒と色の混ざった転送"]
+unsupported = [
+    "番号の形式での DIB_PAL_COLORS","BITMAPINFOHEADER 以外の見出し", "32 ビットの BI_RGB 以外の形", "DIB_PAL_COLORS", "読めない画素", "4 より大きい伸縮の形", "白黒と色の混ざった転送"]
 verified = ["gdistretch.golden: copy, expand, shrink, part, topdown, hshrink, hexpand, vshrink, ret.sh2, null.dc, zero.dw, neg.dw"]
 
 [[api]]

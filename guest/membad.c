@@ -208,6 +208,7 @@ IMPORT int WINAPI CloseHandle(HANDLE h);
 IMPORT int WINAPI FindClose(HANDLE h);
 IMPORT int WINAPI SystemParametersInfoA(DWORD action, DWORD param, void *out, DWORD winini);
 
+IMPORT HANDLE WINAPI CreateDIBSection(HANDLE dc, const void *info, DWORD usage, void **bits, HANDLE section, DWORD offset);
 IMPORT int WINAPI SetDIBits(HANDLE dc, HANDLE bmp, DWORD start, DWORD lines, const void *bits, const void *info, DWORD usage);
 IMPORT int WINAPI GetDIBits(HANDLE dc, HANDLE bmp, DWORD start, DWORD lines, void *bits, void *info, DWORD usage);
 IMPORT DWORD WINAPI GetDIBColorTable(HANDLE dc, DWORD first, DWORD count, void *out);
@@ -231,6 +232,8 @@ static char *pages;
 static char *guarded_page_end;
 static char *guarded_page_end2;
 static void *bmp;
+static void *dibsec;
+static void *colordc;
 static void *hpal;
 static void *dc;
 static void *brush;
@@ -541,6 +544,23 @@ static void body(void) {
     case 236: {
         /* StretchDIBits — info=args1 */
         call_result = (DWORD)StretchDIBits((HANDLE)dc, 0, 0, 2, 2, 0, 0, 2, 2, (const void *)(pages + 0x300), (const void *)call_args[1], 0, 0xcc0020);
+        break;
+    }
+    case 277: {
+        /* SetDIBits — usage=args2 */
+        call_result = (DWORD)SetDIBits((HANDLE)dc, (HANDLE)dibsec, 0, 1, (const void *)(pages + 0x300), (const void *)call_args[1], (unsigned int)call_args[2]);
+        break;
+    }
+    case 278: {
+        /* StretchDIBits — usage=args2 */
+        call_result = (DWORD)StretchDIBits((HANDLE)colordc, 0, 0, 2, 2, 0, 0, 2, 2, (const void *)(pages + 0x300), (const void *)call_args[1], (unsigned int)call_args[2], 0xcc0020);
+        break;
+    }
+    case 279: {
+        /* CreateDIBSection — info=args1・usage=args2 */
+        void *bits_out[1];
+        bits_out[0] = 0;
+        call_result = (DWORD)CreateDIBSection((HANDLE)colordc, (const void *)call_args[1], (unsigned int)call_args[2], bits_out, 0, 0);
         break;
     }
     case 238: call_result = (DWORD)(short)GetKeyState((int)call_args[0]); break;
@@ -1219,11 +1239,26 @@ void entry(void) {
     bmp = CreateCompatibleBitmap(dc, 16, 16);
     SelectObject(dc, bmp);
     {
+        /* DIB セクション — 32 ビット 16x16 (bmih は後で pages に仕込むが、ここでは静的なものを使う) */
+        static const unsigned char bmih32[40] = { 40, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        void *bits_out[1];
+        bits_out[0] = 0;
+        dibsec = (void *)CreateDIBSection((HANDLE)dc, (const void *)bmih32, 0, bits_out, 0, 0);
+        colordc = (void *)CreateCompatibleDC(NULL);
+        SelectObject((HANDLE)colordc, (HANDLE)dibsec);
+    }
+    {
         /* BITMAPINFOHEADER: 大きさ 40・幅 2・高さ 2・1 面・32 ビット */
         static const unsigned char bmih[40] = { 40, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
         int bi;
         for (bi = 0; bi < 40; bi = bi + 1) pages[0xd00 + bi] = (char)bmih[bi];
+        /* BITMAPV4HEADER (大きさ 108) と BITMAPV5HEADER (124) — 40 バイトの見出しと同じ内容で */
+        for (bi = 0; bi < 40; bi = bi + 1) pages[0xd40 + bi] = (char)bmih[bi];
+        pages[0xd40] = 108;
+        for (bi = 0; bi < 40; bi = bi + 1) pages[0xd80 + bi] = (char)bmih[bi];
+        pages[0xd80] = 124;
     }
     {
         /* LOGPALETTE: 版 0x300・1 項目 */
@@ -2160,6 +2195,16 @@ void entry(void) {
     measure("cstream.outnull", 276, 0, 0, 0);
     measure("cstream.outwild", 276, 0x400000, 0, 0);
     measure("cstream.control", 276, (DWORD)(pages + 0x600), 0, 0);
+    measure("setdib.palcolors", 277, 0, (DWORD)(pages + 0xd00), 1);
+    measure("setdib.v4", 277, 0, (DWORD)(pages + 0xd40), 0);
+    measure("setdib.v5", 277, 0, (DWORD)(pages + 0xd80), 0);
+    measure("setdib.rgb", 277, 0, (DWORD)(pages + 0xd00), 0);
+    measure("strdib.palcolors", 278, 0, (DWORD)(pages + 0xd00), 1);
+    measure("strdib.v4", 278, 0, (DWORD)(pages + 0xd40), 0);
+    measure("strdib.rgb", 278, 0, (DWORD)(pages + 0xd00), 0);
+    measure("cdibsect.rgb", 279, 0, (DWORD)(pages + 0xd00), 0);
+    measure("cdibsect.palcolors", 279, 0, (DWORD)(pages + 0xd00), 1);
+    measure("cdibsect.v4", 279, 0, (DWORD)(pages + 0xd40), 0);
     measure("comarg.flip_null", 230, 0, 0, 0);
     measure("comarg.blt_dd", 240, (DWORD)dd7, 0, 0);
     measure("comarg.blt_null", 240, 0, 0, 0);
