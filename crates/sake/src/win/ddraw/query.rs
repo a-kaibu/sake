@@ -127,7 +127,9 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, drive
     for (target, table, size) in sides {
         let mut out = vec![0u8; usize::try_from(size).unwrap_or(0)];
         fill_caps(&mut out, size, table);
-        write_out(win, env, API_CAPS, target, &out)?;
+        if !write_out(win, env, API_CAPS, target, &out)? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
     }
     Ok(Reply::Return(DD_OK))
 }
@@ -151,7 +153,9 @@ pub(super) fn get_display_mode(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
     out[0x48..0x4c].copy_from_slice(&0x20u32.to_le_bytes());
     out[0x4c..0x50].copy_from_slice(&0x40u32.to_le_bytes());
     out[0x54..0x58].copy_from_slice(&bpp.to_le_bytes());
-    write_out(win, env, API, desc, &out)?;
+    if !write_out(win, env, API, desc, &out)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -332,8 +336,12 @@ pub(super) fn get_available_vid_mem(win: &mut Windows, env: &mut Env<'_>, _: At,
     let caps_word = read_word(win, env, API, caps)?;
     // 実機 (ddenum.golden): free は total よりちょうど 0xe10000 少ない。
     let (total_v, free_v) = if caps_word & 0x1000 != 0 { (0xffff0000u32, 0xff1e0000u32) } else { (0xc0000000u32, 0xbf1f0000u32) };
-    write_out(win, env, API, total, &total_v.to_le_bytes())?;
-    write_out(win, env, API, free, &free_v.to_le_bytes())?;
+    if !write_out(win, env, API, total, &total_v.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !write_out(win, env, API, free, &free_v.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -346,7 +354,9 @@ pub(super) fn get_available_vid_mem(win: &mut Windows, env: &mut Env<'_>, _: At,
 pub(super) fn get_scan_line(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetScanLine";
     device(win, API, this)?;
-    write_out(win, env, API, out, &0u32.to_le_bytes())?;
+    if !write_out(win, env, API, out, &0u32.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -359,7 +369,9 @@ pub(super) fn get_scan_line(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
 pub(super) fn get_vertical_blank_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetVerticalBlankStatus";
     device(win, API, this)?;
-    write_out(win, env, API, out, &0u32.to_le_bytes())?;
+    if !write_out(win, env, API, out, &0u32.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -416,7 +428,9 @@ const DEVICE_IDENTIFIER: &[(usize, u32)] = &[
 pub(super) fn get_monitor_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetMonitorFrequency";
     device(win, API, this)?;
-    write_out(win, env, API, out, &0x64u32.to_le_bytes())?;
+    if !write_out(win, env, API, out, &0x64u32.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -470,7 +484,9 @@ pub(super) fn get_device_identifier(win: &mut Windows, env: &mut Env<'_>, _: At,
     let size = read_word(win, env, API, out)?;
     let mut bytes = vec![0u8; usize::try_from(size).unwrap_or(0)];
     fill_caps(&mut bytes, size, DEVICE_IDENTIFIER);
-    write_out(win, env, API, out, &bytes)?;
+    if !write_out(win, env, API, out, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -558,7 +574,9 @@ pub(super) fn duplicate_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [th
     let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(cloned))?;
     let children = device(win, API, this)?.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
     device_mut(win, API, this)?.children = children;
-    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    if !write_out(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 

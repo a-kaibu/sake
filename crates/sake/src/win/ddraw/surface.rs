@@ -77,7 +77,9 @@ pub(super) fn get_surface_desc(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
     let bytes = describe(surface(win, API, this)?, 0);
     let len = usize::try_from(size).map_err(|_| state("記述の大きさ"))?;
     let part = bytes.get(..len).ok_or(state("記述の大きさ"))?;
-    write_out(win, env, API, desc, part)?;
+    if !write_out(win, env, API, desc, part)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -215,7 +217,9 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, des
         LockResult::Locked(bytes) => {
             let len = usize::try_from(size).map_err(|_| state("記述の大きさ"))?;
             let part = bytes.get(..len).ok_or(state("記述の大きさ"))?;
-            write_out(win, env, API, desc, part)?;
+            if !write_out(win, env, API, desc, part)? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             Ok(Reply::Return(DD_OK))
         }
     }
@@ -300,7 +304,9 @@ pub(super) fn get_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
     let Some(value) = surface(win, API, this)?.key else {
         return Ok(Reply::Return(DDERR_NOCOLORKEY));
     };
-    write_out(win, env, API, key, &ColorKey { low: value, high: value }.bytes())?;
+    if !write_out(win, env, API, key, &ColorKey { low: value, high: value }.bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -339,7 +345,9 @@ pub(super) fn get_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ou
     let Some(palette) = current.palette else { return Ok(Reply::Return(DDERR_NOPALETTEATTACHED)) };
     // 渡す色表は参照を一つ増やす (実機: 受け取った色表の Release が 2 を返す)。
     retain(win, API, palette)?;
-    write_out(win, env, API, out, &palette.to_le_bytes())?;
+    if !write_out(win, env, API, out, &palette.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -683,7 +691,9 @@ fn entry_range(api: &'static str, flags: u32, first: u32, count: u32, colors: u3
 pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::GetCaps";
     let caps = palette_mut(win, API, this)?.caps;
-    write_out(win, env, API, out, &caps.to_le_bytes())?;
+    if !write_out(win, env, API, out, &caps.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -701,7 +711,9 @@ pub(super) fn get_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, fl
         Err(hr) => return Ok(Reply::Return(hr)),
     };
     let colors = palette_mut(win, API, this)?.entries.get(range).ok_or(state("色表の範囲"))?.concat();
-    write_out(win, env, API, entries, &colors)?;
+    if !write_out(win, env, API, entries, &colors)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -735,7 +747,9 @@ pub(super) fn get_hwnd(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]:
     const API: &str = "IDirectDrawClipper::GetHWnd";
     // 実機: ウィンドウを決めていなければ NULL を書いて DD_OK。
     let hwnd = clipper_mut(win, API, this)?.hwnd.map_or(0, |hwnd| hwnd.0);
-    write_out(win, env, API, out, &hwnd.to_le_bytes())?;
+    if !write_out(win, env, API, out, &hwnd.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -810,7 +824,9 @@ pub(super) fn query_interface_clipper(win: &mut Windows, env: &mut Env<'_>, _: A
         return Ok(Reply::Return(E_NOINTERFACE));
     }
     retain(win, API, this)?;
-    write_out(win, env, API, out, &this.to_le_bytes())?;
+    if !write_out(win, env, API, out, &this.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -839,7 +855,9 @@ pub(super) fn is_clip_list_changed(win: &mut Windows, env: &mut Env<'_>, _: At, 
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    write_out(win, env, API, out, &1u32.to_le_bytes())?;
+    if !write_out(win, env, API, out, &1u32.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -859,7 +877,9 @@ pub(super) fn query_interface_palette(win: &mut Windows, env: &mut Env<'_>, _: A
         return Ok(Reply::Return(E_FAIL));
     }
     retain(win, API, this)?;
-    write_out(win, env, API, out, &this.to_le_bytes())?;
+    if !write_out(win, env, API, out, &this.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -889,7 +909,9 @@ pub(super) fn get_clip_list(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
     };
     let needed = u32::try_from(rects.len()).map_err(|_| state("矩形の数"))?.checked_mul(16).and_then(|bytes| bytes.checked_add(32)).ok_or(state("リストの大きさ"))?;
     if out == 0 {
-        write_out(win, env, API, size, &needed.to_le_bytes())?;
+        if !write_out(win, env, API, size, &needed.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(DD_OK));
     }
     // 実機: 全体を囲む矩形には 0 を書く (ddclip.golden)。
@@ -911,8 +933,12 @@ pub(super) fn get_clip_list(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
         pushi(&mut bytes, rect.right);
         pushi(&mut bytes, rect.bottom);
     }
-    write_out(win, env, API, out, &bytes)?;
-    write_out(win, env, API, size, &needed.to_le_bytes())?;
+    if !write_out(win, env, API, out, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !write_out(win, env, API, size, &needed.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -927,7 +953,9 @@ pub(super) fn get_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ou
     let Some(clipper) = surface(win, API, this)?.clipper else {
         return Ok(Reply::Return(DDERR_NOCLIPPERATTACHED));
     };
-    write_out(win, env, API, out, &clipper.to_le_bytes())?;
+    if !write_out(win, env, API, out, &clipper.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -999,19 +1027,27 @@ pub(super) fn get_attached_surface(win: &mut Windows, env: &mut Env<'_>, _: At, 
     if wanted == DDSCAPS_ZBUFFER {
         if let Some(zbuf) = surface(win, API, this)?.zbuf {
             retain(win, API, zbuf)?;
-            write_out(win, env, API, out, &zbuf.to_le_bytes())?;
+            if !write_out(win, env, API, out, &zbuf.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             return Ok(Reply::Return(DD_OK));
         }
-        write_out(win, env, API, out, &0u32.to_le_bytes())?;
+        if !write_out(win, env, API, out, &0u32.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(super::api::DDERR_NOTFOUND));
     }
     // 実機: 連鎖の面は DDSCAPS_FLIP で次の面を返す (先頭は最初の裏の面、最後の裏の面は先頭)。
     if wanted == super::DDSCAPS_FLIP && let Some(next) = chain_next(win, API, this)? {
         retain(win, API, next)?;
-        write_out(win, env, API, out, &next.to_le_bytes())?;
+        if !write_out(win, env, API, out, &next.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(DD_OK));
     }
-    write_out(win, env, API, out, &0u32.to_le_bytes())?;
+    if !write_out(win, env, API, out, &0u32.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(super::api::DDERR_NOTFOUND))
 }
 
@@ -1026,7 +1062,7 @@ pub(super) fn get_attached_surface(win: &mut Windows, env: &mut Env<'_>, _: At, 
 /// - 順序: 連鎖とレベルを確かめてから画素の記憶を回す
 pub(super) fn flip(win: &mut Windows, _: &mut Env<'_>, _: At, [this, target, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Flip";
-    use super::api::{DDERR_NOEXCLUSIVEMODE, DDERR_NOTFLIPPABLE, DDFLIP_EVEN, DDFLIP_INTERVAL2, DDFLIP_NOVSYNC, DDFLIP_ODD, DDFLIP_WAIT};
+    use super::api::{E_INVALIDARG, DDERR_NOEXCLUSIVEMODE, DDERR_NOTFLIPPABLE, DDFLIP_EVEN, DDFLIP_INTERVAL2, DDFLIP_NOVSYNC, DDFLIP_ODD, DDFLIP_WAIT};
     // 実機: DDFLIP_* の組み合わせは待ちや同期の制御で、描画の意味は変わらない。
     let known = DDFLIP_WAIT | DDFLIP_EVEN | DDFLIP_ODD | DDFLIP_NOVSYNC | DDFLIP_INTERVAL2;
     if flags & !known != 0 {
@@ -1142,7 +1178,9 @@ pub(super) fn get_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [
         win.gdi.remove(bitmap);
         return Err(End::Limit(Resource::Objects));
     };
-    write_out(win, env, API, out, &dc.0.to_le_bytes())?;
+    if !write_out(win, env, API, out, &dc.0.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     surface_mut(win, API, this)?.dc = Some(dc.0);
     Ok(Reply::Return(DD_OK))
 }
@@ -1227,7 +1265,9 @@ pub(super) fn get_pixel_format(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
     pf[0x10..0x14].copy_from_slice(&red.to_le_bytes());
     pf[0x14..0x18].copy_from_slice(&green.to_le_bytes());
     pf[0x18..0x1c].copy_from_slice(&blue.to_le_bytes());
-    write_out(win, env, API, out, &pf)?;
+    if !write_out(win, env, API, out, &pf)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1242,7 +1282,9 @@ pub(super) fn surface_get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
     let surface = surface(win, API, this)?;
     // 実機: 作ったときの caps にビデオメモリ等の実態のビットが足される (ddsurfq.golden — 0x40 で作って 0x10004040)。
     let caps = if surface.texture { 0x1000u32 } else { 0x1000_4040u32 };
-    write_out(win, env, API, out, &caps.to_le_bytes())?;
+    if !write_out(win, env, API, out, &caps.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1268,7 +1310,9 @@ pub(super) fn get_blt_status(win: &mut Windows, _: &mut Env<'_>, _: At, [this, f
 pub(super) fn get_uniqueness_value(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetUniquenessValue";
     let uniqueness = surface(win, API, this)?.uniqueness;
-    write_out(win, env, API, out, &uniqueness.to_le_bytes())?;
+    if !write_out(win, env, API, out, &uniqueness.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1371,7 +1415,9 @@ pub(super) fn set_priority(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _pr
 pub(super) fn get_dd_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetDDInterface";
     let device = surface(win, API, this)?.device;
-    write_out(win, env, API, out, &device.to_le_bytes())?;
+    if !write_out(win, env, API, out, &device.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1416,8 +1462,12 @@ pub(super) fn get_private_data(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
         return Ok(Reply::Return(DDERR_NOTFOUND));
     };
     let bytes = bytes.clone();
-    write_out(win, env, API, out, &bytes)?;
-    write_out(win, env, API, size, &u32::try_from(bytes.len()).unwrap_or(0).to_le_bytes())?;
+    if !write_out(win, env, API, out, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !write_out(win, env, API, size, &u32::try_from(bytes.len()).unwrap_or(0).to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1488,7 +1538,9 @@ pub(super) fn query_interface_surface(win: &mut Windows, env: &mut Env<'_>, _: A
         return Ok(Reply::Return(E_NOINTERFACE));
     }
     retain(win, API, this)?;
-    write_out(win, env, API, out, &this.to_le_bytes())?;
+    if !write_out(win, env, API, out, &this.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1554,8 +1606,12 @@ pub(super) fn get_overlay_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
     const API: &str = "IDirectDrawSurface7::GetOverlayPosition";
     surface(win, API, this)?;
     // 実機: 失敗でも x と y に 0 を書く (ddrest.golden の gop-xy)。
-    write_out(win, env, API, x, &0u32.to_le_bytes())?;
-    write_out(win, env, API, y, &0u32.to_le_bytes())?;
+    if !write_out(win, env, API, x, &0u32.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !write_out(win, env, API, y, &0u32.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(0x8876_0244))
 }
 

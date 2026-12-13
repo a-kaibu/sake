@@ -2,7 +2,7 @@
 //! ステート (SetTextureStageState・GetTextureStageState)。実機はどちらも検査しない
 //! (d3d7tex.golden・d3d7tss.golden)。
 
-use super::api::{DD_OK, drop_ref, retain, write_out};
+use super::api::{E_INVALIDARG, DD_OK, drop_ref, retain, write_out};
 use super::d3d::{device7, device7_mut};
 use crate::end::End;
 use crate::win::api::{At, unsupported};
@@ -21,7 +21,9 @@ pub(super) fn get_texture(win: &mut Windows, env: &mut Env<'_>, _: At, [this, st
     if texture != 0 && win.ddraw.objects.contains_key(&texture) {
         retain(win, API, texture)?;
     }
-    write_out(win, env, API, out, &texture.to_le_bytes())?;
+    if !write_out(win, env, API, out, &texture.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -71,7 +73,9 @@ pub(super) fn get_texture_stage_state(win: &mut Windows, env: &mut Env<'_>, _: A
         .find(|(at, st, _)| *at == stage && *st == index)
         .map(|(_, _, v)| *v)
         .unwrap_or_else(|| super::texstate_default(stage, index));
-    write_out(win, env, API, out, &value.to_le_bytes())?;
+    if !write_out(win, env, API, out, &value.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 

@@ -83,7 +83,9 @@ pub(super) fn direct_draw_create(win: &mut Windows, env: &mut Env<'_>, _: At, [d
     if let Some(object) = win.ddraw.objects.get_mut(&device) {
         object.refs = 0;
     }
-    write_out(win, env, API, out, &legacy.to_le_bytes())?;
+    if !write_out(win, env, API, out, &legacy.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -103,13 +105,17 @@ pub(super) fn query_interface_legacy(win: &mut Windows, env: &mut Env<'_>, _: At
     let wanted = read_in(win, env, API, iid, 16)?;
     if wanted == IID_V1 {
         retain(win, API, this)?;
-        write_out(win, env, API, out, &this.to_le_bytes())?;
+        if !write_out(win, env, API, out, &this.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(DD_OK));
     }
     if wanted == IID_V7 {
         // 実機: v1 のオブジェクトに v7 を問い合わせると通る (ddlegacy.golden の qi-v7)。
         retain(win, API, device)?;
-        write_out(win, env, API, out, &device.to_le_bytes())?;
+        if !write_out(win, env, API, out, &device.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(DD_OK));
     }
     Err(unsupported(API, "IDirectDraw・IDirectDraw7 以外のインターフェイスを問い合わせる"))
@@ -189,7 +195,9 @@ pub(super) fn get_display_mode_legacy(win: &mut Windows, env: &mut Env<'_>, _: A
     bytes.extend_from_slice(&0x0000_ff00u32.to_le_bytes());
     bytes.extend_from_slice(&0x0000_00ffu32.to_le_bytes());
     bytes.resize(len, 0);
-    write_out(win, env, API, out, &bytes)?;
+    if !write_out(win, env, API, out, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -247,7 +255,9 @@ pub(super) fn query_interface_surface1(win: &mut Windows, env: &mut Env<'_>, _: 
     // E_INVALIDARG (ddlegacy.golden の surf-qi-v7)。v1 自身なら参照を増やして返す。
     if wanted == IID_SURF1 {
         retain(win, API, this)?;
-        write_out(win, env, API, out, &this.to_le_bytes())?;
+        if !write_out(win, env, API, out, &this.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(DD_OK));
     }
     Ok(Reply::Return(E_INVALIDARG))
@@ -266,7 +276,9 @@ pub(super) fn get_surface_desc1(win: &mut Windows, env: &mut Env<'_>, _: At, [th
     let wide = super::surface::describe(current, 0);
     let len = usize::try_from(DESC1_LEN).map_err(|_| state("記述の大きさ"))?;
     let small = wide.get(..len).ok_or(state("記述の大きさ"))?;
-    write_out(win, env, API, out, small)?;
+    if !write_out(win, env, API, out, small)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -289,7 +301,9 @@ pub(super) fn lock1(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, de
         super::surface::LockResult::Locked(bytes) => {
             let len = usize::try_from(DESC1_LEN).map_err(|_| state("記述の大きさ"))?;
             let small = bytes.get(..len).ok_or(state("記述の大きさ"))?;
-            write_out(win, env, API, desc, small)?;
+            if !write_out(win, env, API, desc, small)? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             Ok(Reply::Return(DD_OK))
         }
     }
@@ -358,7 +372,9 @@ pub(super) fn query_interface_versioned(win: &mut Windows, env: &mut Env<'_>, _:
     } else {
         return Ok(Reply::Return(E_NOINTERFACE));
     };
-    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    if !write_out(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 

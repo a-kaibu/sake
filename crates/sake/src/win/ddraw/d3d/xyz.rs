@@ -1,6 +1,6 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
-use super::super::api::{DD_OK, read_in, write_out};
+use super::super::api::{DD_OK, E_INVALIDARG, read_in, write_out};
 use super::super::Device7 as Device7State;
 use super::super::raster;
 use super::clip::{ClipVertex, clip_project};
@@ -505,7 +505,9 @@ pub(in crate::win::ddraw) fn get_material(win: &mut Windows, env: &mut Env<'_>, 
     for bits in material {
         bytes.extend_from_slice(&bits.to_le_bytes());
     }
-    write_out(win, env, API, data, &bytes)?;
+    if !write_out(win, env, API, data, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -560,7 +562,9 @@ pub(in crate::win::ddraw) fn get_light(win: &mut Windows, env: &mut Env<'_>, _: 
     for bits in found {
         bytes.extend_from_slice(&bits.to_le_bytes());
     }
-    write_out(win, env, API, data, &bytes)?;
+    if !write_out(win, env, API, data, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -592,7 +596,9 @@ pub(in crate::win::ddraw) fn get_light_enable(win: &mut Windows, env: &mut Env<'
     const API: &str = "IDirect3DDevice7::GetLightEnable";
     let dev = device7(win, API, this)?;
     let enabled = dev.lights.iter().any(|(number, _, lit)| *number == idx && *lit);
-    write_out(win, env, API, out, &u32::from(enabled).checked_mul(0x80).unwrap_or(0).to_le_bytes())?;
+    if !write_out(win, env, API, out, &u32::from(enabled).checked_mul(0x80).unwrap_or(0).to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 /// # 契約
@@ -657,7 +663,9 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(win: &mut Windows, env: &
         results.push(dword);
     }
     for (at, dword) in results.iter().enumerate() {
-        write_out(win, env, API, out.checked_add(u32::try_from(at).unwrap_or(0).checked_mul(4).unwrap_or(0)).unwrap_or(0), &dword.to_le_bytes())?;
+        if !write_out(win, env, API, out.checked_add(u32::try_from(at).unwrap_or(0).checked_mul(4).unwrap_or(0)).unwrap_or(0), &dword.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
     }
     Ok(Reply::Return(DD_OK))
 }

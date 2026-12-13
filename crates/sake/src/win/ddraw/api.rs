@@ -135,11 +135,11 @@ pub(super) fn read_in(win: &Windows, env: &mut Env<'_>, api: &'static str, addr:
 /// - 後: `addr` へ `bytes` を全て書いた
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn write_out(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    match env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))? {
-        Ok(()) => Ok(()),
-        Err(_) => Err(unsupported(api, "書けない出力先")),
-    }
+pub(super) fn write_out(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<bool, End> {
+    // 実機は書けない出力先 (NULL・読み取り専用・野性・頁の縁) を access violation にせず
+    // E_INVALIDARG で返す — 書く前に全部の範囲を検証する (membad プローブの comdd.gm_out*/qi_out*)。
+    let _ = api;
+    Ok(env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.is_ok())
 }
 
 /// ゲストの 32 ビットの語を読む。
@@ -488,7 +488,9 @@ fn direct_draw_create_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [driver, o
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let addr = new_object(win, env, &IDIRECTDRAW7, Kind::Device(Device::default()))?;
-    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    if !write_out(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -513,7 +515,9 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
             return Err(unsupported(API, "IDirect3D7 に IID_IDirect3D7 以外のインターフェイスを問い合わせる"));
         }
         retain(win, API, this)?;
-        write_out(win, env, API, out, &this.to_le_bytes())?;
+        if !write_out(win, env, API, out, &this.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(DD_OK));
     }
     // 実機: 装置に IID_IDirect3DDevice7 を問い合わせると同じオブジェクトを返し、
@@ -525,7 +529,9 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
             return Ok(Reply::Return(E_NOINTERFACE));
         }
         retain(win, API, this)?;
-        write_out(win, env, API, out, &this.to_le_bytes())?;
+        if !write_out(win, env, API, out, &this.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(DD_OK));
     }
     // 実機: 頂点バッファに IID_IDirect3DVertexBuffer7 を問い合わせると同じオブジェクトを返し、
@@ -537,7 +543,9 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
             return Ok(Reply::Return(E_NOINTERFACE));
         }
         retain(win, API, this)?;
-        write_out(win, env, API, out, &this.to_le_bytes())?;
+        if !write_out(win, env, API, out, &this.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(DD_OK));
     }
     let legacy = device(win, API, this)?.legacy;
@@ -574,7 +582,9 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
         // 実機: 未知の IID は E_NOINTERFACE (ddver.golden の dd7-qi-bogus・dd4-qi-bogus)。
         return Ok(Reply::Return(E_NOINTERFACE_DD));
     };
-    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    if !write_out(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -646,7 +656,9 @@ pub(super) fn create_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     }
     let addr = new_object(win, env, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { device: this, hwnd: None, rects: None }))?;
     adopt(win, API, this)?;
-    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    if !write_out(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -695,7 +707,9 @@ pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     let caps = flags & !(DDPCAPS_INITIALIZE | DDPCAPS_ALPHA);
     let addr = new_object(win, env, &IDIRECTDRAWPALETTE, Kind::Palette(Palette { device: this, caps, entries }))?;
     adopt(win, API, this)?;
-    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    if !write_out(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -929,7 +943,9 @@ pub(super) fn create_surface_inner(win: &mut Windows, env: &mut Env<'_>, api: &'
             if is_primary {
                 device_mut(win, api, this)?.primary = Some(addr);
             }
-            write_out(win, env, api, out, &addr.to_le_bytes())?;
+            if !write_out(win, env, api, out, &addr.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             Ok(Reply::Return(DD_OK))
         }
     }
@@ -990,7 +1006,9 @@ fn create_chain(win: &mut Windows, env: &mut Env<'_>, this: u32, spec: ChainSpec
         device_mut(win, API, this)?.primary = addrs.first().copied();
     }
     let front = *addrs.first().ok_or(state("連鎖の先頭"))?;
-    write_out(win, env, API, out, &front.to_le_bytes())?;
+    if !write_out(win, env, API, out, &front.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 

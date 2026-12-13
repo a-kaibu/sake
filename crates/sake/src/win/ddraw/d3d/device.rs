@@ -56,7 +56,9 @@ pub(in crate::win::ddraw) fn create_device(win: &mut Windows, env: &mut Env<'_>,
     let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01fff000, [0x45000000, 0, 0x45000000, 0]), clip_planes: Vec::new() }));
     let addr = new_object(win, env, &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
     adopt(win, API, device)?;
-    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    if !write_out(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -113,7 +115,9 @@ pub(in crate::win::ddraw) fn get_render_state(win: &mut Windows, env: &mut Env<'
     if index == 7 && surface(win, API, dev.surface)?.zbuf.is_none() {
         value = 0;
     }
-    write_out(win, env, API, out, &value.to_le_bytes())?;
+    if !write_out(win, env, API, out, &value.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -163,7 +167,9 @@ pub(in crate::win::ddraw) fn get_render_target(win: &mut Windows, env: &mut Env<
     const API: &str = "IDirect3DDevice7::GetRenderTarget";
     let target = device7(win, API, this)?.surface;
     retain(win, API, target)?;
-    write_out(win, env, API, out, &target.to_le_bytes())?;
+    if !write_out(win, env, API, out, &target.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -178,7 +184,9 @@ pub(in crate::win::ddraw) fn get_render_target(win: &mut Windows, env: &mut Env<
 pub(in crate::win::ddraw) fn get_device_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetCaps";
     let _ = device7(win, API, this)?;
-    write_out(win, env, API, caps, super::super::tables::RGB_CAPS)?;
+    if !write_out(win, env, API, caps, super::super::tables::RGB_CAPS)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -229,7 +237,9 @@ pub(in crate::win::ddraw) fn get_viewport(win: &mut Windows, env: &mut Env<'_>, 
     for value in viewport {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
-    write_out(win, env, API, out, &bytes)?;
+    if !write_out(win, env, API, out, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -305,7 +315,9 @@ pub(in crate::win::ddraw) fn get_transform(win: &mut Windows, env: &mut Env<'_>,
     for value in values {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
-    write_out(win, env, API, matrix, &bytes)?;
+    if !write_out(win, env, API, matrix, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -387,7 +399,9 @@ pub(in crate::win::ddraw) fn set_render_target(win: &mut Windows, env: &mut Env<
 pub(in crate::win::ddraw) fn validate_device(win: &mut Windows, env: &mut Env<'_>, _: At, [this, passes]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::ValidateDevice";
     let _ = device7(win, API, this)?;
-    write_out(win, env, API, passes, &1u32.to_le_bytes())?;
+    if !write_out(win, env, API, passes, &1u32.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -401,7 +415,9 @@ pub(in crate::win::ddraw) fn get_direct3d(win: &mut Windows, env: &mut Env<'_>, 
     const API: &str = "IDirect3DDevice7::GetDirect3D";
     let dev = device7(win, API, this)?;
     let d3d = dev.d3d;
-    write_out(win, env, API, out, &d3d.to_le_bytes())?;
+    if !write_out(win, env, API, out, &d3d.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -496,7 +512,9 @@ pub(in crate::win::ddraw) fn get_clip_status(win: &mut Windows, env: &mut Env<'_
     for value in extents {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
-    write_out(win, env, API, out, &bytes)?;
+    if !write_out(win, env, API, out, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -518,7 +536,9 @@ pub(in crate::win::ddraw) fn get_info(win: &mut Windows, env: &mut Env<'_>, _: A
         return Ok(Reply::Return(DDERR_INVALIDPARAMS_82));
     }
     let zeros = vec![0u8; usize::try_from(size).unwrap_or(0)];
-    write_out(win, env, API, out, &zeros)?;
+    if !write_out(win, env, API, out, &zeros)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     if (1..=3).contains(&info) {
         Ok(Reply::Return(1))
     } else {
@@ -604,6 +624,8 @@ pub(in crate::win::ddraw) fn get_clip_plane(win: &mut Windows, env: &mut Env<'_>
     for value in plane {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
-    write_out(win, env, API, out, &bytes)?;
+    if !write_out(win, env, API, out, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }

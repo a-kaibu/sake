@@ -330,6 +330,24 @@ static void body(void) {
         call_result = (DWORD)fn((void *)call_args[0], (const void *)(pages + 0xc00), (void **)(pages + 0xc10));
         break;
     }
+    case 174: {
+        /* get_display_mode — this=args0・出力=args1 */
+        DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))ddvt[12];
+        call_result = (DWORD)fn((void *)call_args[0], (void *)call_args[1]);
+        break;
+    }
+    case 175: {
+        /* surface の get_caps — vtable[14]? — this=args0・出力=args1 */
+        DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))surfvt[call_args[2]];
+        call_result = (DWORD)fn((void *)call_args[0], (void *)call_args[1]);
+        break;
+    }
+    case 176: {
+        /* query_interface — this=args0・出力=args1 (iid は DD7) */
+        DWORD(WINAPI *fn)(void *, const void *, void *) = (DWORD(WINAPI *)(void *, const void *, void *))ddvt[0];
+        call_result = (DWORD)fn((void *)call_args[0], (const void *)(pages + 0xc00), (void *)call_args[1]);
+        break;
+    }
     case 84: {
         /* get_display_mode — vtable[12] (IDirectDraw7) */
         DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))ddvt[12];
@@ -1124,6 +1142,13 @@ void entry(void) {
     measure("comdd.addref_control", 82, (DWORD)dd7, 0, 0);
     measure("comdd.qi_null", 83, 0, 0, 0);
     measure("comdd.qi_control", 83, (DWORD)dd7, 0, 0);
+    measure("comdd.gm_outnull", 174, (DWORD)dd7, 0, 0);
+    measure("comdd.gm_outro", 174, (DWORD)dd7, (DWORD)readonly_page, 0);
+    measure("comdd.gm_outwild", 174, (DWORD)dd7, 1, 0);
+    measure("comdd.gm_outedge", 174, (DWORD)dd7, (DWORD)(guarded_page_end - 4), 0);
+    measure("comdd.qi_outnull", 176, (DWORD)dd7, 0, 0);
+    measure("comdd.qi_outro", 176, (DWORD)dd7, (DWORD)readonly_page, 0);
+    measure("comdd.qi_outwild", 176, (DWORD)dd7, 1, 0);
     measure("comdd.getmode_null", 84, 0, 0, 0);
     measure("comdd.getmode_control", 84, (DWORD)dd7, 0, 0);
     measure("comsurf.addref_null", 85, 0, 0, 0);

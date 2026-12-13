@@ -41,28 +41,38 @@ pub(super) fn query_interface_notify(win: &mut Windows, env: &mut Env<'_>, this:
     if matches!(dobject(win, API, this)?, Kind::Notify { .. }) {
         if wanted == IID_IDIRECTSOUNDNOTIFY {
             dretain(win, API, this)?;
-            dwrite(win, env, API, out, &this.to_le_bytes())?;
+            if !dwrite(win, env, API, out, &this.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             return Ok(Reply::Return(DS_OK));
         }
         if wanted == IID_IUNKNOWN {
             let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN, Kind::NotifyUnknown { notify: this })?;
-            dwrite(win, env, API, out, &addr.to_le_bytes())?;
+            if !dwrite(win, env, API, out, &addr.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             return Ok(Reply::Return(DS_OK));
         }
     } else if let Kind::NotifyUnknown { notify } = dobject(win, API, this)? {
         let notify = *notify;
         if wanted == IID_IUNKNOWN {
             dretain(win, API, this)?;
-            dwrite(win, env, API, out, &this.to_le_bytes())?;
+            if !dwrite(win, env, API, out, &this.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             return Ok(Reply::Return(DS_OK));
         }
         if wanted == IID_IDIRECTSOUNDNOTIFY {
             dretain(win, API, notify)?;
-            dwrite(win, env, API, out, &notify.to_le_bytes())?;
+            if !dwrite(win, env, API, out, &notify.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             return Ok(Reply::Return(DS_OK));
         }
     }
-    dwrite(win, env, API, out, &0u32.to_le_bytes())?;
+    if !dwrite(win, env, API, out, &0u32.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(E_NOINTERFACE))
 }
 

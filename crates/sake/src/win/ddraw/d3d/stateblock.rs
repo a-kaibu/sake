@@ -113,7 +113,9 @@ pub(in crate::win::ddraw) fn end_state_block(win: &mut Windows, env: &mut Env<'_
     };
     dev.state_blocks.push(Some(super::super::StateBlock(0, recorded)));
     let token = u32::try_from(dev.state_blocks.len()).unwrap_or(0);
-    write_out(win, env, API, out, &token.to_le_bytes())?;
+    if !write_out(win, env, API, out, &token.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -135,7 +137,9 @@ pub(in crate::win::ddraw) fn create_state_block(win: &mut Windows, env: &mut Env
     let captured = capture_states(&dev.states, kind);
     dev.state_blocks.push(Some(super::super::StateBlock(kind, captured)));
     let token = u32::try_from(dev.state_blocks.len()).unwrap_or(0);
-    write_out(win, env, API, out, &token.to_le_bytes())?;
+    if !write_out(win, env, API, out, &token.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 

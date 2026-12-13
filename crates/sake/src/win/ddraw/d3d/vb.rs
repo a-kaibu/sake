@@ -1,6 +1,6 @@
 //! IDirect3DVertexBuffer7 の生成・ロックと、頂点バッファからの描画。
 
-use super::super::api::{DD_OK, adopt, new_object, read_in, write_out};
+use super::super::api::{DD_OK, E_INVALIDARG, adopt, new_object, read_in, write_out};
 use super::super::Kind;
 use super::render::{parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
@@ -34,7 +34,9 @@ pub(in crate::win::ddraw) fn create_vertex_buffer(win: &mut Windows, env: &mut E
     let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { device, fvf, numverts, memory: base.get() });
     let addr = new_object(win, env, &super::super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;
     adopt(win, API, device)?;
-    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    if !write_out(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     let _ = unused;
     Ok(Reply::Return(DD_OK))
 }
@@ -53,8 +55,12 @@ pub(in crate::win::ddraw) fn vb_lock(win: &mut Windows, env: &mut Env<'_>, _: At
     let vb = vertex_buffer(win, API, this)?;
     let memory = vb.memory;
     let total = fvf_stride(vb.fvf).saturating_mul(vb.numverts);
-    write_out(win, env, API, data, &memory.to_le_bytes())?;
-    write_out(win, env, API, size, &total.to_le_bytes())?;
+    if !write_out(win, env, API, data, &memory.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !write_out(win, env, API, size, &total.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     let _ = flags;
     Ok(Reply::Return(DD_OK))
 }
@@ -87,7 +93,9 @@ pub(in crate::win::ddraw) fn vb_get_desc(win: &mut Windows, env: &mut Env<'_>, _
         chunk.copy_from_slice(&value.to_le_bytes());
     }
     let addr = desc.checked_add(4).ok_or(state("desc の番地"))?;
-    write_out(win, env, API, addr, &bytes)?;
+    if !write_out(win, env, API, addr, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DD_OK))
 }
 
@@ -279,7 +287,9 @@ fn process_vertices_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str
         for word in words {
             bytes.extend_from_slice(&word.to_le_bytes());
         }
-        write_out(win, env, api, address, &bytes)?;
+        if !write_out(win, env, api, address, &bytes)? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
     }
     Ok(Reply::Return(DD_OK))
 }

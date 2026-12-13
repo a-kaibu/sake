@@ -71,11 +71,11 @@ pub(super) fn dread(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u
 /// - 後: `addr` へ `bytes` を全て書いた
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn dwrite(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    match env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))? {
-        Ok(()) => Ok(()),
-        Err(_) => Err(unsupported(api, "書けない出力先")),
-    }
+pub(super) fn dwrite(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<bool, End> {
+    // COM のメソッドは出力を書く前に検証して書けなければ E_INVALIDARG — DirectDraw と同じ族
+    // (membad プローブの comdd.gm_out*/qi_out* — DirectSound 自体は未測定)。
+    let _ = api;
+    Ok(env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.is_ok())
 }
 
 /// バイト列の `at` からの小さい端の 16 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
@@ -268,7 +268,9 @@ fn direct_sound_create(win: &mut Windows, env: &mut Env<'_>, _: At, [guid, out, 
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUND, Kind::Device(Device { coop_level: 0, coop_hwnd: 0 }))?;
-    dwrite(win, env, API, out, &addr.to_le_bytes())?;
+    if !dwrite(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -372,14 +374,20 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
         Kind::Device(_) => {
             if wanted == IID_IDIRECTSOUND {
                 dretain(win, API, this)?;
-                dwrite(win, env, API, out, &this.to_le_bytes())?;
+                if !dwrite(win, env, API, out, &this.to_le_bytes())? {
+                    return Ok(Reply::Return(E_INVALIDARG));
+                }
                 Ok(Reply::Return(DS_OK))
             } else if wanted == IID_IUNKNOWN {
                 let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUND_UNKNOWN, Kind::DeviceUnknown { device: this })?;
-                dwrite(win, env, API, out, &addr.to_le_bytes())?;
+                if !dwrite(win, env, API, out, &addr.to_le_bytes())? {
+                    return Ok(Reply::Return(E_INVALIDARG));
+                }
                 Ok(Reply::Return(DS_OK))
             } else {
-                dwrite(win, env, API, out, &0u32.to_le_bytes())?;
+                if !dwrite(win, env, API, out, &0u32.to_le_bytes())? {
+                    return Ok(Reply::Return(E_INVALIDARG));
+                }
                 Ok(Reply::Return(E_NOINTERFACE))
             }
         }
@@ -387,14 +395,20 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
             let device = *device;
             if wanted == IID_IUNKNOWN {
                 dretain(win, API, this)?;
-                dwrite(win, env, API, out, &this.to_le_bytes())?;
+                if !dwrite(win, env, API, out, &this.to_le_bytes())? {
+                    return Ok(Reply::Return(E_INVALIDARG));
+                }
                 Ok(Reply::Return(DS_OK))
             } else if wanted == IID_IDIRECTSOUND {
                 dretain(win, API, device)?;
-                dwrite(win, env, API, out, &device.to_le_bytes())?;
+                if !dwrite(win, env, API, out, &device.to_le_bytes())? {
+                    return Ok(Reply::Return(E_INVALIDARG));
+                }
                 Ok(Reply::Return(DS_OK))
             } else {
-                dwrite(win, env, API, out, &0u32.to_le_bytes())?;
+                if !dwrite(win, env, API, out, &0u32.to_le_bytes())? {
+                    return Ok(Reply::Return(E_INVALIDARG));
+                }
                 Ok(Reply::Return(E_NOINTERFACE))
             }
         }
@@ -473,7 +487,9 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps]
         bytes.extend_from_slice(&value.to_le_bytes());
     }
     bytes.resize(0x60, 0);
-    dwrite(win, env, API, caps, &bytes)?;
+    if !dwrite(win, env, API, caps, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -544,7 +560,9 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
         wfx == 0 || bytes == 0
     };
     if invalid {
-        dwrite(win, env, API, out, &0u32.to_le_bytes())?;
+        if !dwrite(win, env, API, out, &0u32.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let (rate, channels, bits, align) = if primary {
@@ -571,7 +589,9 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
     };
     let buffer = new_buffer(flags, bytes, (rate, channels, bits, align), memory);
     let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(buffer))?;
-    dwrite(win, env, API, out, &addr.to_le_bytes())?;
+    if !dwrite(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -616,7 +636,9 @@ pub(super) fn get_speaker_config(win: &mut Windows, env: &mut Env<'_>, _: At, [t
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    dwrite(win, env, API, out, &SPEAKER_CONFIG.to_le_bytes())?;
+    if !dwrite(win, env, API, out, &SPEAKER_CONFIG.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -648,7 +670,9 @@ pub(super) fn duplicate_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if buf == 0 {
-        dwrite(win, env, API, out, &0u32.to_le_bytes())?;
+        if !dwrite(win, env, API, out, &0u32.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let target = resolve_buffer(win, API, buf)?;
@@ -662,6 +686,8 @@ pub(super) fn duplicate_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At
         ..new_buffer(buffer.flags, buffer.bytes, format, buffer.memory)
     };
     let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(copied))?;
-    dwrite(win, env, API, out, &addr.to_le_bytes())?;
+    if !dwrite(win, env, API, out, &addr.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }

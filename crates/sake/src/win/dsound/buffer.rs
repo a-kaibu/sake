@@ -54,12 +54,16 @@ pub(super) fn query_interface_buffer(win: &mut Windows, env: &mut Env<'_>, this:
     if is_buffer {
         if wanted == IID_IDIRECTSOUNDBUFFER {
             dretain(win, API, this)?;
-            dwrite(win, env, API, out, &this.to_le_bytes())?;
+            if !dwrite(win, env, API, out, &this.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             return Ok(Reply::Return(DS_OK));
         }
         if wanted == IID_IUNKNOWN {
             let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER_UNKNOWN, Kind::BufferUnknown { buffer: this })?;
-            dwrite(win, env, API, out, &addr.to_le_bytes())?;
+            if !dwrite(win, env, API, out, &addr.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             return Ok(Reply::Return(DS_OK));
         }
         if wanted == IID_IDIRECTSOUNDNOTIFY && matches!(dobject(win, API, this)?, Kind::Buffer(buffer) if buffer.flags & 0x100 != 0) {
@@ -77,23 +81,31 @@ pub(super) fn query_interface_buffer(win: &mut Windows, env: &mut Env<'_>, this:
                 buffer.notify_hold = true;
                 addr
             };
-            dwrite(win, env, API, out, &addr.to_le_bytes())?;
+            if !dwrite(win, env, API, out, &addr.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             return Ok(Reply::Return(DS_OK));
         }
     } else if let Kind::BufferUnknown { buffer: target } = dobject(win, API, this)? {
         let target = *target;
         if wanted == IID_IUNKNOWN {
             dretain(win, API, this)?;
-            dwrite(win, env, API, out, &this.to_le_bytes())?;
+            if !dwrite(win, env, API, out, &this.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             return Ok(Reply::Return(DS_OK));
         }
         if wanted == IID_IDIRECTSOUNDBUFFER {
             dretain(win, API, target)?;
-            dwrite(win, env, API, out, &target.to_le_bytes())?;
+            if !dwrite(win, env, API, out, &target.to_le_bytes())? {
+                return Ok(Reply::Return(E_INVALIDARG));
+            }
             return Ok(Reply::Return(DS_OK));
         }
     }
-    dwrite(win, env, API, out, &0u32.to_le_bytes())?;
+    if !dwrite(win, env, API, out, &0u32.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(E_NOINTERFACE))
 }
 
@@ -112,7 +124,9 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps]
     bytes[0..4].copy_from_slice(&20u32.to_le_bytes());
     bytes[4..8].copy_from_slice(&(buffer.flags | 0x8).to_le_bytes());
     bytes[8..12].copy_from_slice(&buffer.bytes.to_le_bytes());
-    dwrite(win, env, API, caps, &bytes)?;
+    if !dwrite(win, env, API, caps, &bytes)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -136,10 +150,14 @@ pub(super) fn get_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
         pos
     };
     if play != 0 {
-        dwrite(win, env, API, play, &pos.to_le_bytes())?;
+        if !dwrite(win, env, API, play, &pos.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
     }
     if write != 0 {
-        dwrite(win, env, API, write, &write_pos.to_le_bytes())?;
+        if !dwrite(win, env, API, write, &write_pos.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
     }
     Ok(Reply::Return(DS_OK))
 }
@@ -163,9 +181,13 @@ pub(super) fn get_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx
     format.extend_from_slice(&buffer.bits.to_le_bytes());
     format.extend_from_slice(&0u16.to_le_bytes());
     format.truncate(usize::try_from(size.min(18)).unwrap_or(0));
-    dwrite(win, env, API, wfx, &format)?;
+    if !dwrite(win, env, API, wfx, &format)? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     if written != 0 {
-        dwrite(win, env, API, written, &18u32.to_le_bytes())?;
+        if !dwrite(win, env, API, written, &18u32.to_le_bytes())? {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
     }
     Ok(Reply::Return(DS_OK))
 }
@@ -188,7 +210,9 @@ pub(super) fn get_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, sta
             value |= 4;
         }
     }
-    dwrite(win, env, API, status, &value.to_le_bytes())?;
+    if !dwrite(win, env, API, status, &value.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -202,7 +226,9 @@ pub(super) fn get_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, sta
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn get_volume(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     let buffer = buffer(win, API, this)?;
-    dwrite(win, env, API, out, &u32::from_le_bytes(buffer.volume.to_le_bytes()).to_le_bytes())?;
+    if !dwrite(win, env, API, out, &u32::from_le_bytes(buffer.volume.to_le_bytes()).to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -234,7 +260,9 @@ pub(super) fn set_volume(win: &mut Windows, env: &mut Env<'_>, _: At, [this, vol
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn get_pan(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     let buffer = buffer(win, API, this)?;
-    dwrite(win, env, API, out, &u32::from_le_bytes(buffer.pan.to_le_bytes()).to_le_bytes())?;
+    if !dwrite(win, env, API, out, &u32::from_le_bytes(buffer.pan.to_le_bytes()).to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -266,7 +294,9 @@ pub(super) fn set_pan(win: &mut Windows, env: &mut Env<'_>, _: At, [this, pan]: 
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn get_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     let buffer = buffer(win, API, this)?;
-    dwrite(win, env, API, out, &buffer.frequency().to_le_bytes())?;
+    if !dwrite(win, env, API, out, &buffer.frequency().to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -337,10 +367,18 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, offset, b
     for addr in pending {
         playback::advance(win, env, addr)?;
     }
-    dwrite(win, env, API, p1, &first.to_le_bytes())?;
-    dwrite(win, env, API, b1, &first_len.to_le_bytes())?;
-    dwrite(win, env, API, p2, &second.to_le_bytes())?;
-    dwrite(win, env, API, b2, &second_len.to_le_bytes())?;
+    if !dwrite(win, env, API, p1, &first.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !dwrite(win, env, API, b1, &first_len.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !dwrite(win, env, API, p2, &second.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !dwrite(win, env, API, b2, &second_len.to_le_bytes())? {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     Ok(Reply::Return(DS_OK))
 }
 
