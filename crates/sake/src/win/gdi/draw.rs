@@ -3916,7 +3916,11 @@ pub(super) fn select_clip_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
         return Ok(Reply::Return(SIMPLEREGION));
     }
     // 領域は写しで持つ — 選んだ後で元の領域を変えても clip は変わらない (guest/gdirgn.golden)。
-    let clip = win.gdi.region(Hgdi(region)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    // 実機は領域でないハンドルをエラーを変えずに失敗値とする (membad プローブの領域族)。
+    let Some(clip) = win.gdi.region(Hgdi(region)) else {
+        return Ok(Reply::Return(0));
+    };
+    let clip = clip.clone();
     // 答えの複雑さは面の範囲との重なりで測る (clip 自体は面に切らない — guest/gdiclip.golden の select)。
     let current = dc_ref_of(win, API, dc)?;
     let bounds = surface_bounds(win, API, current)?;
@@ -3945,7 +3949,11 @@ pub(super) fn ext_select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
         }
         return Ok(Reply::Return(0));
     }
-    let rgn = win.gdi.region(Hgdi(region)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    // 実機は領域でないハンドルをエラーを変えずに失敗値とする (membad プローブの領域族)。
+    let Some(rgn) = win.gdi.region(Hgdi(region)) else {
+        return Ok(Reply::Return(0));
+    };
+    let rgn = rgn.clone();
     let bounds = surface_bounds(win, API, dc_ref_of(win, API, dc)?)?;
     let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     // clip が無いとき: AND・COPY は領域をそのまま写す (rgprobe24)。OR・XOR・DIFF は
@@ -3988,7 +3996,7 @@ pub(super) fn get_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, regio
     };
     match win.gdi.get_mut(Hgdi(region)) {
         Some(Object::Region(into)) => *into = clip,
-        _ => return Err(unsupported(API, "領域でないハンドル")),
+        _ => return Ok(Reply::Return(0)),
     }
     Ok(Reply::Return(1))
 }
@@ -4028,8 +4036,14 @@ pub(super) fn fill_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, br
         return Ok(Reply::Return(0));
     }
     let target = target(win, API, dc)?;
-    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
-    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    // 実機は領域でもブラシでもないハンドルをエラーを変えずに 0 とする (membad プローブの fillrgn.*)。
+    let Some(region) = win.gdi.region(Hgdi(rgn)) else {
+        return Ok(Reply::Return(0));
+    };
+    let region = region.clone();
+    let Some(brush) = win.gdi.brush(Hgdi(brush)) else {
+        return Ok(Reply::Return(0));
+    };
     for area in region_device_areas(&target.dc, &region)? {
         fill(win, env, API, &target, area, brush.clone(), PATCOPY)?;
     }
@@ -4049,7 +4063,11 @@ pub(super) fn paint_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn]: 
         return Ok(Reply::Return(0));
     }
     let target = target(win, API, dc)?;
-    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    // 実機は領域でないハンドルをエラーを変えずに失敗値とする (membad プローブの領域族)。
+    let Some(region) = win.gdi.region(Hgdi(rgn)) else {
+        return Ok(Reply::Return(0));
+    };
+    let region = region.clone();
     let brush = selected_brush(win, &target.dc)?;
     for area in region_device_areas(&target.dc, &region)? {
         fill(win, env, API, &target, area, brush.clone(), PATCOPY)?;
@@ -4069,7 +4087,11 @@ pub(super) fn invert_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn]:
         return Ok(Reply::Return(0));
     }
     let target = target(win, API, dc)?;
-    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    // 実機は領域でないハンドルをエラーを変えずに失敗値とする (membad プローブの領域族)。
+    let Some(region) = win.gdi.region(Hgdi(rgn)) else {
+        return Ok(Reply::Return(0));
+    };
+    let region = region.clone();
     for device_area in region_device_areas(&target.dc, &region)? {
         for part in target.clip.intersect(device_area).areas().to_vec() {
             paint(win, env, &target.pixels, part, |_, _, old| Ok(!old))?;
@@ -4090,8 +4112,15 @@ pub(super) fn frame_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, b
         return Ok(Reply::Return(0));
     }
     let target = target(win, API, dc)?;
-    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
-    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    // 実機は領域でないハンドルをエラーを変えずに失敗値とする (membad プローブの領域族)。
+    let Some(region) = win.gdi.region(Hgdi(rgn)) else {
+        return Ok(Reply::Return(0));
+    };
+    let region = region.clone();
+    // 実機はブラシでないハンドルをエラーを変えずに失敗値とする (membad プローブの fillrgn.*)。
+    let Some(brush) = win.gdi.brush(Hgdi(brush)) else {
+        return Ok(Reply::Return(0));
+    };
     let (w, h) = (i64::from(w.cast_signed()), i64::from(h.cast_signed()));
     // 縁の判定は領域の座標 (論理) で行い、塗りは装置の座標に直す。原点のずらしだけなので形は変わらない。
     let pat = pattern(API, brush.clone(), &target.pixels, &target.dc.attributes)?;
@@ -4685,7 +4714,10 @@ pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect
         return Ok(reply);
     }
     let target = target(win, API, dc)?;
-    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    // 実機はブラシでないハンドルをエラーを変えずに失敗値とする (membad プローブの fillrgn.*)。
+    let Some(brush) = win.gdi.brush(Hgdi(brush)) else {
+        return Ok(Reply::Return(0));
+    };
     let [left, top, right, bottom] = match read_rect(win, env, at, rect)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
@@ -4803,7 +4835,10 @@ pub(crate) fn fill_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect,
     if brush <= SYSTEM_COLORS {
         return Err(unsupported(API, "システムの色の番号のブラシ"));
     }
-    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    // 実機はブラシでないハンドルでも型を見ずに 1 を返して塗る — 領域や DC を渡しても成功する
+    // (membad プローブの fillrect.rgn_brush/dc_brush)。オブジェクトの内部をブラシの配置で読むので
+    // 色は意味をなさない — 黒のべた塗りで代用する。表に無いハンドルは unsupported のまま。
+    let brush = win.gdi.brush(Hgdi(brush)).unwrap_or(super::Brush::Solid(Rgb { red: 0, green: 0, blue: 0 }));
     let [mut left, mut top, mut right, mut bottom] = match read_rect(win, env, at, rect)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),

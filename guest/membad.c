@@ -23,6 +23,11 @@ IMPORT int WINAPI CombineTransform(void *out, const void *a, const void *b);
 IMPORT int WINAPI GetViewportExtEx(HANDLE dc, void *out);
 IMPORT HANDLE WINAPI CreateCompatibleDC(HANDLE dc);
 IMPORT HANDLE WINAPI CreateCompatibleBitmap(HANDLE dc, int w, int h);
+IMPORT int WINAPI FillRgn(HANDLE dc, HANDLE rgn, HANDLE brush);
+IMPORT HANDLE WINAPI CombineRgn(HANDLE dst, HANDLE s1, HANDLE s2, int mode);
+IMPORT int WINAPI GetRgnBox(HANDLE rgn, void *out);
+IMPORT int WINAPI OffsetRgn(HANDLE rgn, int x, int y);
+IMPORT int WINAPI FillRect(HANDLE dc, const void *rect, HANDLE brush);
 IMPORT DWORD WINAPI SetDIBColorTable(HANDLE dc, DWORD first, DWORD count, const void *colors);
 IMPORT int WINAPI StretchDIBits(HANDLE dc, int x, int y, int w, int h, int sx, int sy, int sw, int sh, const void *bits, const void *info, DWORD usage, DWORD rop);
 IMPORT int WINAPI SetDIBitsToDevice(HANDLE dc, int x, int y, int w, int h, int sx, int sy, DWORD start, DWORD lines, const void *bits, const void *info, DWORD usage);
@@ -330,6 +335,23 @@ static void body(void) {
         call_result = (DWORD)fn((void *)call_args[0], (const void *)(pages + 0xc00), (void **)(pages + 0xc10));
         break;
     }
+    case 177: {
+        /* query_interface — this は dd7・iid=args1・出力は有効 */
+        DWORD(WINAPI *fn)(void *, const void *, void *) = (DWORD(WINAPI *)(void *, const void *, void *))ddvt[0];
+        call_result = (DWORD)fn(dd7, (const void *)call_args[1], (void *)(pages + 0xc30));
+        break;
+    }
+    case 178: {
+        /* create_palette — vtable[5] (IDirectDraw7) — flags=4 (8bpp 256 色)・色入力=args1 */
+        DWORD(WINAPI *fn)(void *, DWORD, const void *, void *, void *) = (DWORD(WINAPI *)(void *, DWORD, const void *, void *, void *))ddvt[5];
+        call_result = (DWORD)fn(dd7, 4, (const void *)call_args[1], (void *)(pages + 0xc30), NULL);
+        break;
+    }
+    case 179: call_result = (DWORD)FillRgn((HANDLE)dc, (HANDLE)call_args[0], (HANDLE)call_args[1]); break;
+    case 180: call_result = (DWORD)CombineRgn((HANDLE)call_args[0], (HANDLE)rgn, (HANDLE)rgn2, 2); break;
+    case 181: call_result = (DWORD)GetRgnBox((HANDLE)call_args[0], (void *)(pages + 0x20)); break;
+    case 182: call_result = (DWORD)OffsetRgn((HANDLE)call_args[0], 1, 1); break;
+    case 183: call_result = (DWORD)FillRect((HANDLE)dc, (const void *)(pages + 0x40), (HANDLE)call_args[0]); break;
     case 174: {
         /* get_display_mode — this=args0・出力=args1 */
         DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))ddvt[12];
@@ -1142,6 +1164,27 @@ void entry(void) {
     measure("comdd.addref_control", 82, (DWORD)dd7, 0, 0);
     measure("comdd.qi_null", 83, 0, 0, 0);
     measure("comdd.qi_control", 83, (DWORD)dd7, 0, 0);
+    measure("fillrgn.brush_in_rgn", 179, (DWORD)brush, (DWORD)brush2, 0);
+    measure("fillrgn.dc_in_rgn", 179, (DWORD)dc, (DWORD)brush2, 0);
+    measure("fillrgn.rgn_in_brush", 179, (DWORD)rgn, (DWORD)rgn2, 0);
+    measure("fillrgn.dc_in_brush", 179, (DWORD)rgn, (DWORD)dc, 0);
+    measure("fillrgn.control", 179, (DWORD)rgn, (DWORD)brush, 0);
+    measure("combinergn.brush_dst", 180, (DWORD)brush, 0, 0);
+    measure("combinergn.dc_dst", 180, (DWORD)dc, 0, 0);
+    measure("getrgnbox.brush", 181, (DWORD)brush, 0, 0);
+    measure("getrgnbox.dc", 181, (DWORD)dc, 0, 0);
+    measure("offsetrgn.brush", 182, (DWORD)brush, 0, 0);
+    measure("fillrect.rgn_brush", 183, (DWORD)rgn, 0, 0);
+    measure("fillrect.dc_brush", 183, (DWORD)dc, 0, 0);
+    measure("comdd.qi_innull", 177, 0, 0, 0);
+    measure("comdd.qi_inwild", 177, 0, 1, 0);
+    measure("comdd.qi_inedge", 177, 0, (DWORD)(guarded_page_end - 2), 0);
+    measure("comdd.qi_inro", 177, 0, (DWORD)readonly_page, 0);
+    measure("comdd.qi_control", 177, 0, (DWORD)(pages + 0xc00), 0);
+    measure("comdd.pal_innull", 178, 0, 0, 0);
+    measure("comdd.pal_inwild", 178, 0, 1, 0);
+    measure("comdd.pal_inro", 178, 0, (DWORD)readonly_page, 0);
+    measure("comdd.pal_control", 178, 0, (DWORD)(pages + 0x300), 0);
     measure("comdd.gm_outnull", 174, (DWORD)dd7, 0, 0);
     measure("comdd.gm_outro", 174, (DWORD)dd7, (DWORD)readonly_page, 0);
     measure("comdd.gm_outwild", 174, (DWORD)dd7, 1, 0);

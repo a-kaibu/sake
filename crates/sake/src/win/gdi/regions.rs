@@ -269,8 +269,8 @@ fn create_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: [u32
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 領域でないハンドルなら `End`
-/// - 後: 領域を矩形に据え直す (逆転は正規化する)。NULL なら 0、他は 1
+/// - 拒む: なし
+/// - 後: 領域を矩形に据え直す (逆転は正規化する)。NULL か領域でないハンドルなら 0、他は 1
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 fn set_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, l, t, r, b]: [u32; 5]) -> Result<Reply, End> {
@@ -284,7 +284,7 @@ fn set_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, l, t, r, b]: [u
             *region = Region::rect(area);
             Ok(Reply::Return(1))
         }
-        _ => Err(unsupported(API, "領域でないハンドル")),
+        _ => Ok(Reply::Return(0)),
     }
 }
 
@@ -308,7 +308,7 @@ fn create_rect_rgn_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 領域でないハンドルなら `End`
+/// - 拒む: なし
 /// - 後: 2 つの領域をモードで組み合わせて dst に入れ、結果の複雑さを返す。COPY は第二の入力を見ない。必要なハンドルが NULL か知らないモードなら 0
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
@@ -322,24 +322,29 @@ fn combine_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dst, a, b, mode]: [u3
     if dst == 0 || a == 0 || (mode != Mode::Copy && b == 0) {
         return Ok(Reply::Return(0));
     }
-    let ra = win.gdi.region(Hgdi(a)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    // 実機は領域でないハンドルをエラーを変えずに 0 とする (membad プローブの combinergn.brush_dst/dc_dst)。
+    let Some(ra) = win.gdi.region(Hgdi(a)) else {
+        return Ok(Reply::Return(0));
+    };
     let combined = if mode == Mode::Copy {
         ra.clone()
     } else {
-        let rb = win.gdi.region(Hgdi(b)).ok_or(unsupported(API, "領域でないハンドル"))?;
+        let Some(rb) = win.gdi.region(Hgdi(b)) else {
+            return Ok(Reply::Return(0));
+        };
         combine_scanline(ra.areas(), rb.areas(), mode)
     };
     let complexity = complexity(&combined);
     match win.gdi.get_mut(Hgdi(dst)) {
         Some(Object::Region(region)) => *region = combined,
-        _ => return Err(unsupported(API, "領域でないハンドル")),
+        _ => return Ok(Reply::Return(0)),
     }
     Ok(Reply::Return(complexity))
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 領域でないハンドルなら `End`
+/// - 拒む: なし
 /// - 後: 点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
@@ -347,7 +352,10 @@ fn pt_in_region(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, x, y]: [u32; 3]
     if rgn == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported("PtInRegion", "領域でないハンドル"))?;
+    // 実機は領域でないハンドルをエラーを変えずに失敗値とする (membad プローブの領域族)。
+    let Some(region) = win.gdi.region(Hgdi(rgn)) else {
+        return Ok(Reply::Return(0));
+    };
     let inside = region.contains(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
     Ok(Reply::Return(if inside { 1 } else { 0 }))
 }
@@ -363,7 +371,10 @@ fn rect_in_region(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u3
     if rgn == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    // 実機は領域でないハンドルをエラーを変えずに失敗値とする (membad プローブの領域族)。
+    let Some(region) = win.gdi.region(Hgdi(rgn)) else {
+        return Ok(Reply::Return(0));
+    };
     // 実機は矩形を検証しない — NULL・野性・縁のどれでも access violation (membad プローブの rectinrgn.*)。
     let area = match read_rect_16(win, env, at, rect)? {
         Ok(words) => ordered_box(words),
@@ -378,7 +389,7 @@ fn rect_in_region(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u3
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 領域でないハンドルなら `End`
+/// - 拒む: なし
 /// - 後: 領域をずらして複雑さを返す。NULL なら 0
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
@@ -388,18 +399,19 @@ fn offset_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, dx, dy]: [u32; 3]
         return Ok(Reply::Return(0));
     }
     let (dx, dy) = (i64::from(dx.cast_signed()), i64::from(dy.cast_signed()));
+    // 実機は領域でないハンドルをエラーを変えずに 0 とする (membad プローブの offsetrgn.brush)。
     match win.gdi.get_mut(Hgdi(rgn)) {
         Some(Object::Region(region)) => {
             *region = region.offset(dx, dy);
             Ok(Reply::Return(complexity(region)))
         }
-        _ => Err(unsupported(API, "領域でないハンドル")),
+        _ => Ok(Reply::Return(0)),
     }
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 領域でないハンドルなら `End`
+/// - 拒む: なし
 /// - 後: 2 つの領域が同じ点を持てば 1。NULL なら 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
@@ -408,8 +420,14 @@ fn equal_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [a, b]: [u32; 2]) -> Res
     if a == 0 || b == 0 {
         return Ok(Reply::Return(0));
     }
-    let ra = win.gdi.region(Hgdi(a)).ok_or(unsupported(API, "領域でないハンドル"))?;
-    let rb = win.gdi.region(Hgdi(b)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    // 実機は領域でないハンドルをエラーを変えずに失敗値とする (membad プローブの領域族)。
+    let Some(ra) = win.gdi.region(Hgdi(a)) else {
+        return Ok(Reply::Return(0));
+    };
+    // 実機は領域でないハンドルをエラーを変えずに失敗値とする (membad プローブの領域族)。
+    let Some(rb) = win.gdi.region(Hgdi(b)) else {
+        return Ok(Reply::Return(0));
+    };
     // 領域は常に正規の形で持つので、並びの比較で点の一致になる。
     Ok(Reply::Return(if ra == rb { 1 } else { 0 }))
 }
@@ -428,7 +446,11 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
     if rgn == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    // 実機は領域でないハンドルをエラーを変えずに失敗値とする (membad プローブの領域族)。
+    let Some(region) = win.gdi.region(Hgdi(rgn)) else {
+        return Ok(Reply::Return(0));
+    };
+    let region = region.clone();
     let rects = u32::try_from(region.areas().len()).unwrap_or(u32::MAX);
     let size = RGNDATA_HEADER.saturating_add(rects.saturating_mul(16));
     if count == 0 || data == 0 {
@@ -469,7 +491,11 @@ fn get_rgn_box(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 
     if rgn == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    // 実機は領域でないハンドルをエラーを変えずに 0 とする (membad プローブの getrgnbox.brush/dc)。
+    let Some(region) = win.gdi.region(Hgdi(rgn)) else {
+        return Ok(Reply::Return(0));
+    };
+    let region = region.clone();
     let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
     let mut bytes = Vec::with_capacity(16);
     for word in [bound.left, bound.top, bound.right, bound.bottom] {
