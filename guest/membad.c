@@ -138,6 +138,7 @@ IMPORT HANDLE WINAPI CreateMutexA(void *sec, int owner, LPCSTR name);
 IMPORT HANDLE WINAPI OpenMutexA(DWORD access, int inherit, LPCSTR name);
 IMPORT LONG WINAPI RegOpenKeyExA(DWORD key, LPCSTR sub, DWORD opts, DWORD access, void *out);
 IMPORT LONG WINAPI RegQueryValueExA(DWORD key, LPCSTR name, void *res, void *type, void *data, void *size);
+IMPORT LONG WINAPI RegCloseKey(DWORD key);
 IMPORT LONG WINAPI RegSetValueExA(DWORD key, LPCSTR name, DWORD res, DWORD type, const void *data, DWORD len);
 IMPORT LONG WINAPI RegEnumKeyExA(DWORD key, DWORD index, void *out, void *size, void *res, void *cls, void *clssz, void *time);
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *data, DWORD len, void *res, DWORD *count);
@@ -227,6 +228,7 @@ IMPORT int WINAPI ToAsciiEx(DWORD vk, DWORD scan, const void *state, void *buf, 
 IMPORT HANDLE WINAPI GetForegroundWindow(void);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT long WINAPI DirectDrawCreateEx(void *guid, void **out, const void *iid, void *outer);
+IMPORT DWORD WINAPI GetRegionData(void *rgn, DWORD size, void *data);
 
 #define MEM_COMMIT 0x1000u
 #define MEM_RESERVE 0x2000u
@@ -369,8 +371,45 @@ static void body(void) {
         call_result = (DWORD)fn(dd7, 4, (const void *)call_args[1], (void *)(pages + 0xc30), NULL);
         break;
     }
+    case 214: {
+        /* create_palette — outer=args0 (集約の検証) */
+        DWORD(WINAPI *fn)(void *, DWORD, const void *, void *, void *) = (DWORD(WINAPI *)(void *, DWORD, const void *, void *, void *))ddvt[5];
+        call_result = (DWORD)fn(dd7, 4, NULL, (void *)(pages + 0xc30), (void *)call_args[0]);
+        break;
+    }
+    case 215: {
+        /* create_surface — vtable[6] — outer=args0 */
+        DWORD(WINAPI *fn)(void *, const void *, void *, void *) = (DWORD(WINAPI *)(void *, const void *, void *, void *))ddvt[6];
+        static unsigned char desc[0x6c];
+        desc[0] = 0x6c;
+        desc[4] = 7;
+        *(DWORD *)(desc + 8) = 64;
+        *(DWORD *)(desc + 12) = 64;
+        call_result = (DWORD)fn(dd7, desc, (void *)(pages + 0xc30), (void *)call_args[0]);
+        break;
+    }
     case 199: call_result = (DWORD)CloseHandle((HANDLE)call_args[0]); break;
     case 200: call_result = (DWORD)ReleaseMutex((HANDLE)call_args[0]); break;
+    case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
+    case 211: {
+        /* DirectDrawCreateEx with outer */
+        static const unsigned char iid7[16] = {0xc0, 0x5e, 0xe6, 0x15, 0x9c, 0x3b, 0xd2, 0x11, 0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b};
+        void *outp = NULL;
+        call_result = (DWORD)DirectDrawCreateEx(NULL, &outp, iid7, (void *)call_args[0]);
+        break;
+    }
+    case 212: {
+        /* RegOpenKeyExA with predefined key handle args1 */
+        DWORD outk = 0;
+        call_result = (DWORD)RegOpenKeyExA(call_args[0], "Environment", 0, 0x20019, &outk);
+        break;
+    }
+    case 213: {
+        /* RegQueryValueExA on handle args1 (closed key test) */
+        DWORD type = 0, size = 0;
+        call_result = (DWORD)RegQueryValueExA(call_args[0], "Path", NULL, &type, NULL, &size);
+        break;
+    }
     case 204: call_result = (DWORD)SetMenu((void *)call_args[0], NULL); break;
     case 205: call_result = (DWORD)DrawMenuBar((void *)call_args[0]); break;
     case 201: call_result = (DWORD)SetWindowPos((void *)call_args[0], NULL, 0, 0, 10, 10, 0x16); break;
@@ -1210,6 +1249,19 @@ void entry(void) {
     measure("closeh.pseudo_thread", 199, 0xfffffffe, 0, 0);
     measure("closeh.regkey", 199, (DWORD)regkey, 0, 0);
     measure("relmutex.pseudo", 200, 0xffffffff, 0, 0);
+    /* GetRegionData — 小さい入れ物の意味論 */
+    measure("grd.control", 210, 256, (DWORD)pages, 0);
+    measure("grd.small", 210, 8, (DWORD)pages, 0);
+    measure("grd.zero", 210, 0, (DWORD)pages, 0);
+    measure("grd.null_buf", 210, 256, 0, 0);
+    /* COM 集約 — outer に有効なポインタ */
+    measure("agg.ddcreate", 211, (DWORD)dd7, 0, 0);
+    measure("agg.palette", 214, (DWORD)dd7, 0, 0);
+    measure("agg.surface", 215, (DWORD)dd7, 0, 0);
+    /* レジストリ — 予め決まったキー */
+    measure("regopen.hkcr", 212, 0x80000000, 0, 0);
+    measure("regopen.hkcc", 212, 0x80000005, 0, 0);
+
     measure("setmenu.brush", 204, (DWORD)brush, 0, 0);
     measure("drawmenubar.brush", 205, (DWORD)brush, 0, 0);
     measure("setwinpos.brush", 201, (DWORD)brush, 0, 0);
@@ -1352,9 +1404,6 @@ void entry(void) {
     measure("gunlock.interior", 189, (DWORD)gptr, 0, 0);
     measure("gsize.brush", 190, (DWORD)brush, 0, 0);
     measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
-    measure("regopen.null", 40, 0, 0, 0);
-    measure("regopen.in_one", 40, 1, 0, 0);
-    measure("regopen.valid", 40, (DWORD)(pages + 0x9d0), 0, 0);
 
     measure("fillr.null", 13, (DWORD)dc, 0, (DWORD)GetStockObject(4));
     measure("fillr.edge", 13, (DWORD)dc, (DWORD)(guarded_page_end - 8), (DWORD)GetStockObject(4));
@@ -1395,6 +1444,20 @@ void entry(void) {
     measure("comdd.pal_inwild", 178, 0, 1, 0);
     measure("comdd.pal_inro", 178, 0, (DWORD)readonly_page, 0);
     measure("comdd.pal_control", 178, 0, (DWORD)(pages + 0x300), 0);
+    measure("agg.palette_null", 214, 0, 0, 0);
+    measure("regopen.hkcu", 212, 0x80000001, 0, 0);
+    {
+        /* 消したキーの再利用 — 開いて閉じてから照会 */
+        DWORD k = 0;
+        long rc = RegOpenKeyExA(0x80000001u, "Software", 0, 0x20019, &k);
+        if (rc == 0 && k) {
+            RegCloseKey(k);
+            measure("regclosed.query", 213, k, 0, 0);
+        }
+    }
+    measure("regopen.null", 40, 0, 0, 0);
+    measure("regopen.valid", 40, (DWORD)(pages + 0x9d0), 0, 0);
+    measure("regopen.in_one", 40, 1, 0, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

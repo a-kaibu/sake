@@ -26,6 +26,7 @@ pub static APIS: [Api; 2] = [
 pub(super) const DD_OK: u32 = 0;
 pub(super) const E_NOTIMPL: u32 = 0x8000_4001;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
+pub(super) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 pub(super) const DDERR_INVALIDPARAMS: u32 = 0x8007_0057;
 pub(super) const DDERR_INVALIDRECT: u32 = 0x8876_0096;
 pub(super) const DDERR_SURFACEBUSY: u32 = 0x8876_01AE;
@@ -482,7 +483,8 @@ fn direct_draw_create_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [driver, o
         return Err(unsupported(API, "既定以外の表示装置"));
     }
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        // 実機は集約を CLASS_E_NOAGGREGATION で返す (membad プローブの agg.*)。
+        return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
     }
     if read_in(win, env, API, iid, 16)? != IID_IDIRECTDRAW7 {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -675,7 +677,8 @@ pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     const API: &str = "IDirectDraw7::CreatePalette";
     device(win, API, this)?;
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        // 実機は集約を CLASS_E_NOAGGREGATION で返す (membad プローブの agg.*)。
+        return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
     }
     const DEPTHS: u32 = DDPCAPS_1BIT | DDPCAPS_2BIT | DDPCAPS_4BIT | DDPCAPS_8BIT;
     // 実機 (ddpal.golden): 深さは 1 つだけ要る。PRIMARY は常に、ALLOW256 は 8 ビット以外で、
@@ -853,7 +856,8 @@ pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
     const API: &str = "IDirectDraw7::CreateSurface";
     device(win, API, this)?;
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        // 実機は集約を CLASS_E_NOAGGREGATION で返す (membad プローブの agg.*)。
+        return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
     }
     if read_word(win, env, API, desc)? != DESC_LEN {
         return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));

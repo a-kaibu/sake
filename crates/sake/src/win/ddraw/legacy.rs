@@ -73,7 +73,8 @@ pub(super) fn direct_draw_create(win: &mut Windows, env: &mut Env<'_>, _: At, [d
         return Err(unsupported(API, "既定以外の表示装置"));
     }
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        // 実機は集約を CLASS_E_NOAGGREGATION で返す (membad プローブの agg.*)。
+        return Ok(Reply::Return(super::api::CLASS_E_NOAGGREGATION));
     }
     let device = new_object(win, env, &IDIRECTDRAW7, Kind::Device(Device::default()))?;
     let legacy = new_object(win, env, &IDIRECTDRAW, Kind::Legacy { device })?;
@@ -212,7 +213,8 @@ pub(super) fn create_surface_legacy(win: &mut Windows, env: &mut Env<'_>, _: At,
     const API: &str = "IDirectDraw::CreateSurface";
     let device_addr = legacy_device(win, API, this)?;
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        // 実機は集約を CLASS_E_NOAGGREGATION で返す (membad プローブの agg.*)。
+        return Ok(Reply::Return(super::api::CLASS_E_NOAGGREGATION));
     }
     // 実機: 大きさが 0x6c でなければ E_INVALIDARG (ddlegacy.golden の surf-bigsize)。
     if read_word(win, env, API, desc)? != DESC1_LEN {
@@ -388,7 +390,8 @@ pub(super) fn create_surface4(win: &mut Windows, env: &mut Env<'_>, at: At, [thi
     const API: &str = "IDirectDraw4::CreateSurface";
     let (device, _) = versioned_device(win, API, this)?;
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        // 実機は集約を CLASS_E_NOAGGREGATION で返す (membad プローブの agg.*)。
+        return Ok(Reply::Return(super::api::CLASS_E_NOAGGREGATION));
     }
     // 実機: v4 の記述は v7 と同じ 0x7c で、他の大きさは E_INVALIDARG (ddver.golden — 0x6c/0x68/4 は失敗)。
     if read_word(win, env, API, desc)? != super::desc::SurfaceDesc::LEN {
@@ -407,7 +410,8 @@ pub(super) fn create_surface2(win: &mut Windows, env: &mut Env<'_>, _: At, [this
     const API: &str = "IDirectDraw2::CreateSurface";
     let (device, _) = versioned_device(win, API, this)?;
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        // 実機は集約を CLASS_E_NOAGGREGATION で返す (membad プローブの agg.*)。
+        return Ok(Reply::Return(super::api::CLASS_E_NOAGGREGATION));
     }
     // 実機: v2 の記述は 0x6c (ddver.golden — 0x7c は失敗) — v1 と同じく小さい記述を広げる。
     if read_word(win, env, API, desc)? != DESC1_LEN {

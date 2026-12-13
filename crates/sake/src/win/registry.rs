@@ -39,12 +39,24 @@ pub static APIS: [Api; 9] = [
     api!("advapi32", "RegDeleteValueA", reg_delete_value_a, 2),
 ];
 
+/// HKEY_CLASSES_ROOT
+const HKEY_CLASSES_ROOT: u32 = 0x8000_0000;
 /// HKEY_CURRENT_USER
 const HKEY_CURRENT_USER: u32 = 0x8000_0001;
 /// HKEY_LOCAL_MACHINE
 const HKEY_LOCAL_MACHINE: u32 = 0x8000_0002;
+/// HKEY_USERS
+const HKEY_USERS: u32 = 0x8000_0003;
+/// HKEY_PERFORMANCE_DATA
+const HKEY_PERFORMANCE_DATA: u32 = 0x8000_0004;
+/// HKEY_CURRENT_CONFIG
+const HKEY_CURRENT_CONFIG: u32 = 0x8000_0005;
+/// HKEY_DYN_DATA
+const HKEY_DYN_DATA: u32 = 0x8000_0006;
 /// 予め決まったキーの範囲の始め (HKEY_CLASSES_ROOT)。
 const PREDEFINED_FIRST: u32 = 0x8000_0000;
+/// 予め決まったキーの範囲の終わり (HKEY_DYN_DATA を含む)。
+const PREDEFINED_LAST: u32 = 0x8000_0006;
 /// REG_SZ
 const REG_SZ: u32 = 1;
 /// REG_BINARY
@@ -79,6 +91,16 @@ pub struct KeyId(u64);
 const USER_ROOT: KeyId = KeyId(1);
 /// HKEY_LOCAL_MACHINE のキーの番号。
 const MACHINE_ROOT: KeyId = KeyId(2);
+/// HKEY_CLASSES_ROOT のキーの番号。
+const CLASSES_ROOT: KeyId = KeyId(3);
+/// HKEY_USERS のキーの番号。
+const USERS_ROOT: KeyId = KeyId(4);
+/// HKEY_PERFORMANCE_DATA のキーの番号。
+const PERF_ROOT: KeyId = KeyId(5);
+/// HKEY_CURRENT_CONFIG のキーの番号。
+const CONFIG_ROOT: KeyId = KeyId(6);
+/// HKEY_DYN_DATA のキーの番号。
+const DYN_ROOT: KeyId = KeyId(7);
 
 /// キーについて sake が知っていること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,13 +160,18 @@ pub(super) struct Registry {
 
 impl Default for Registry {
     fn default() -> Registry {
-        let mut registry = Registry { nodes: BTreeMap::new(), next: MACHINE_ROOT.0 };
+        let mut registry = Registry { nodes: BTreeMap::new(), next: DYN_ROOT.0 };
         for (root, name, vendors) in [(USER_ROOT, "HKEY_CURRENT_USER", &USER_VENDORS[..]), (MACHINE_ROOT, "HKEY_LOCAL_MACHINE", &MACHINE_VENDORS[..])] {
             registry.nodes.insert(root, Node { name: name.to_owned(), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new() });
             let software = registry.add(root, "Software", Known::Names);
             for vendor in vendors {
                 registry.add(software, vendor, Known::Partial);
             }
+        }
+        // 他の予め決まったキーは中身を持たない空の根 — 無い子を開くと実機どおり ERROR_FILE_NOT_FOUND になる (membad プローブの regopen.hkcr/hkcc)。
+        // 子の名前は空で尽きている (Known::Names) — 実機に在る子は開けないが、unsupported で止めるよりは答えを返す方が近い。
+        for (root, name) in [(CLASSES_ROOT, "HKEY_CLASSES_ROOT"), (USERS_ROOT, "HKEY_USERS"), (PERF_ROOT, "HKEY_PERFORMANCE_DATA"), (CONFIG_ROOT, "HKEY_CURRENT_CONFIG"), (DYN_ROOT, "HKEY_DYN_DATA")] {
+            registry.nodes.insert(root, Node { name: name.to_owned(), parent: None, known: Known::Names, children: BTreeMap::new(), values: Vec::new() });
         }
         registry
     }
@@ -271,18 +298,23 @@ fn read_arg(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> R
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー、消したキーのハンドルなら `End`
-/// - 後: キーの番号。開いていないハンドルとキーでないハンドルは `None`
+/// - 拒む: なし
+/// - 後: キーの番号。開いていないハンドルとキーでないハンドルと消したキーは `None`
 fn resolve(win: &Windows, api: &'static str, handle: u32) -> Result<Option<KeyId>, End> {
     match handle {
+        HKEY_CLASSES_ROOT => return Ok(Some(CLASSES_ROOT)),
         HKEY_CURRENT_USER => return Ok(Some(USER_ROOT)),
         HKEY_LOCAL_MACHINE => return Ok(Some(MACHINE_ROOT)),
-        _ if handle >= PREDEFINED_FIRST => return Err(unsupported(api, "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー")),
+        HKEY_USERS => return Ok(Some(USERS_ROOT)),
+        HKEY_PERFORMANCE_DATA => return Ok(Some(PERF_ROOT)),
+        HKEY_CURRENT_CONFIG => return Ok(Some(CONFIG_ROOT)),
+        HKEY_DYN_DATA => return Ok(Some(DYN_ROOT)),
         _ => {}
     }
     match win.handles.get(Handle(handle)) {
         Some(Object::Key(id)) if win.registry.node(id).is_some() => Ok(Some(id)),
-        Some(Object::Key(_)) => Err(unsupported(api, "消したキーのハンドル")),
+        // 実機は消したキーを ERROR_INVALID_HANDLE とする (membad プローブの regclosed.query)。
+        Some(Object::Key(_)) => Ok(None),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
     }
 }
@@ -506,16 +538,14 @@ fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name,
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキーなら `End`
+/// - 拒む: なし
 /// - 後: 予め決まったキーは何もせず 0。開いたキーのハンドルは閉じて 0。他は ERROR_INVALID_HANDLE (最後のエラーは変えない) @test(sake::registry registry::the_default_host_matches_windows)
 /// - 変える: win.handles
 /// - 失敗: 何も変えない
 fn reg_close_key(win: &mut Windows, _: &mut Env<'_>, _: At, [key]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "RegCloseKey";
-    match key {
-        HKEY_CURRENT_USER | HKEY_LOCAL_MACHINE => return Ok(Reply::Return(SUCCESS)),
-        _ if key >= PREDEFINED_FIRST => return Err(unsupported(API, "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー")),
-        _ => {}
+    if (PREDEFINED_FIRST..=PREDEFINED_LAST).contains(&key) {
+        return Ok(Reply::Return(SUCCESS));
     }
     match win.handles.get(Handle(key)) {
         Some(Object::Key(_)) => {

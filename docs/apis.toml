@@ -348,7 +348,7 @@ module = "gdi32"
 name = "CombineRgn"
 args = 4
 contract = "2 つの領域をモードで組み合わせる。領域は走査線の分解で正規の形 (帯ごとに x の区間を演算し、同じ区間の続く帯は縦に繋げる)。結果の複雑さを返す。NULL か知らないモードなら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: or, and, xor, diff, copy, bad.mode, null.dst, null.a, data.or, data.and, data.xor, data.diff, data.copy"]
 
 [[api]]
@@ -601,7 +601,7 @@ module = "gdi32"
 name = "CreateRectRgn"
 args = 4
 contract = "矩形の領域を作る。幅か高さが 0 か負なら空の領域 (ハンドルはできる)。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: createrect, empty.w0"]
 
 [[api]]
@@ -609,7 +609,7 @@ module = "gdi32"
 name = "CreateRectRgnIndirect"
 args = 1
 contract = "RECT から矩形の領域を作る。NULL なら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: createrect"]
 
 [[api]]
@@ -774,11 +774,7 @@ module = "ddraw"
 name = "DirectDrawCreateEx"
 args = 4
 contract = "既定の表示装置 (lpGUID が NULL) の IDirectDraw7 を作り、参照の数 1 で *lplpDD に書いて DD_OK。IID_IDirectDraw7 以外の IID は E_INVALIDARG。"
-unsupported = [
-    "既定以外の表示装置",
-    "集約 (pUnkOuter)",
-    "読めない引数"
-]
+unsupported = ["既定以外の表示装置", "読めない引数"]
 verified = ["ddraw.golden: create, create.bad_iid"]
 
 [[api]]
@@ -878,7 +874,7 @@ module = "gdi32"
 name = "EqualRgn"
 args = 2
 contract = "2 つの領域が同じ点を持てば 1。NULL なら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: equal.self, equal.other, equal.after"]
 
 [[api]]
@@ -918,7 +914,7 @@ module = "gdi32"
 name = "ExtSelectClipRgn"
 args = 3
 contract = "clip と領域をモードで組み合わせて clip にし、複雑さを返す。NULL なら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: extselect.or, ext:"]
 
 [[api]]
@@ -966,7 +962,7 @@ module = "gdi32"
 name = "FillRgn"
 args = 3
 contract = "領域をブラシで PATCOPY する (clip の内側)。NULL なら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: fillrgn, f:, null.fillrgn, null.rgn.fill"]
 
 [[api]]
@@ -1209,7 +1205,7 @@ module = "gdi32"
 name = "GetClipRgn"
 args = 2
 contract = "clip を領域に写して 1。clip が無ければ 0。NULL なら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: getclip, gc"]
 
 [[api]]
@@ -1725,7 +1721,7 @@ module = "gdi32"
 name = "GetRegionData"
 args = 3
 contract = "RGNDATAHEADER と矩形の並びを書く。nRgnSize は矩形の並びだけの大きさ。0 か NULL なら必要な大きさ。NULL の領域なら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: data.rect, got, hdr, null.data"]
 
 [[api]]
@@ -1733,7 +1729,7 @@ module = "gdi32"
 name = "GetRgnBox"
 args = 2
 contract = "囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: box, rb, empty.box, eb, null.box"]
 
 [[api]]
@@ -2878,12 +2874,7 @@ module = "ddraw"
 name = "IDirectDraw7::CreatePalette"
 args = 5
 contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
-unsupported = [
-    "集約 (pUnkOuter)",
-    "読めない引数",
-    "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ"
-]
+unsupported = ["読めない引数", "種類の違う DirectDraw のオブジェクト", "DirectDraw のオブジェクトでないポインタ"]
 verified = ["ddraw.golden: palette", "ddpal.golden: pal8bit, bad.nodepth, bad.twodepth, bad.primary, bad.allow1bit, bad.8entries8bit", "ddpal.golden: pal8bit.edge, pal8allow.edge"]
 
 [[api]]
@@ -2891,22 +2882,7 @@ module = "ddraw"
 name = "IDirectDraw7::CreateSurface"
 args = 4
 contract = "主面 (DDSD_CAPS と DDSCAPS_PRIMARYSURFACE だけ): 協調レベルの前は DDERR_NOCOOPERATIVELEVELSET、既にあれば DDERR_PRIMARYSURFACEALREADYEXISTS、画面の大きさ 1024×768 の 32 ビット RGB で caps 0x1000C200。オフスクリーン面 (DDSD_CAPS・WIDTH・HEIGHT、任意で PIXELFORMAT。DDSCAPS_OFFSCREENPLAIN、任意で SYSTEMMEMORY): 画素の形式は 32 ビット RGB か 8 ビットの色表 (指定しなければ 32 ビット RGB)、行の幅は一行のバイト数を 8 の倍数に切り上げた数、内容は 0、caps はシステムメモリなら 0x840、そうでなければ 0x10004040。Flip の連鎖 (DDSCAPS_FLIP | DDSCAPS_COMPLEX と DDSD_BACKBUFFERCOUNT): 先頭と裏の面を輪につなぎ、それぞれ画素のメモリを持つ。種類 (主面・オフスクリーン・テクスチャ) が無いか DDSCAPS_3DDEVICE だけなら DDERR_INVALIDCAPS。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE、既に主面があれば DDERR_PRIMARYSURFACEALREADYEXISTS。DD_OK。z の面 (DDSCAPS_ZBUFFER か DDPF_ZBUFFER) はどの深さ・記憶域でも E_INVALIDARG — このマシンはハードウェアの 3D が無く z を作れない。"
-unsupported = [
-    "集約 (pUnkOuter)",
-    "DDSURFACEDESC2 でない大きさ",
-    "幅か高さが 0 の面か、大きすぎる面",
-    "読めない引数",
-    "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
-    "DDSCAPS2 の caps2・caps3・caps4",
-    "主面とオフスクリーン面以外の DDSURFACEDESC2 のフラグ",
-    "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_TEXTURE と DDSCAPS_3DDEVICE 以外の面の性質",
-    "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式",
-    "裏の面の数の無い連鎖",
-    "主面の連鎖以外の DDSURFACEDESC2 のフラグ",
-    "連鎖以外の DDSURFACEDESC2 のフラグ",
-    "連鎖の性質として知らない caps"
-]
+unsupported = ["DDSURFACEDESC2 でない大きさ", "幅か高さが 0 の面か、大きすぎる面", "読めない引数", "種類の違う DirectDraw のオブジェクト", "DirectDraw のオブジェクトでないポインタ", "DDSCAPS2 の caps2・caps3・caps4", "主面とオフスクリーン面以外の DDSURFACEDESC2 のフラグ", "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_TEXTURE と DDSCAPS_3DDEVICE 以外の面の性質", "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式", "裏の面の数の無い連鎖", "主面の連鎖以外の DDSURFACEDESC2 のフラグ", "連鎖以外の DDSURFACEDESC2 のフラグ", "連鎖の性質として知らない caps"]
 verified = ["ddraw.golden: primary.before_level, primary, primary.second, image, odd32, odd8, plain, video, copy, indexed, indexed.copy", "ddflip.golden: chain1, chain2, chain.notype, chain.3donly, chain.primary.normal, chain.primary.exclusive, plain.create"]
 
 [[api]]
@@ -4470,7 +4446,7 @@ module = "gdi32"
 name = "OffsetRgn"
 args = 3
 contract = "領域をずらして複雑さを返す。NULL なら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: offset, ob, null.offset"]
 
 [[api]]
@@ -4606,7 +4582,7 @@ module = "gdi32"
 name = "PtInRegion"
 args = 3
 contract = "点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: pt.in, pt.edge, pt.left, pt.out, empty.pt, null.pt"]
 
 [[api]]
@@ -4646,7 +4622,7 @@ module = "gdi32"
 name = "RectInRegion"
 args = 2
 contract = "矩形が領域と少しでも重なれば 1。NULL なら 0。"
-unsupported = ["足りない大きさ", "ハンドルの番号が尽きた"]
+unsupported = ["ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: rin.in, rin.part, rin.out"]
 
 [[api]]
@@ -4678,7 +4654,7 @@ module = "advapi32"
 name = "RegCloseKey"
 args = 1
 contract = "開いたキーのハンドルを閉じて 0。HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE は何もせず 0。閉じたハンドルとキーでないハンドルは ERROR_INVALID_HANDLE (6)。最後のエラーは変えない。"
-unsupported = ["HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー"]
+unsupported = []
 verified = ["registry.golden: close.again, close, close.closed"]
 
 [[api]]
@@ -4686,7 +4662,7 @@ module = "advapi32"
 name = "RegCreateKeyExA"
 args = 9
 contract = "名前の先のキーを (無ければ途中も) 作って開き、*result にハンドル、*disposition に REG_CREATED_NEW_KEY (1) か REG_OPENED_EXISTING_KEY (2) を書いて 0。同じキーを開くたびに別のハンドル。最後のエラーは変えない。"
-unsupported = ["0 でない reserved・options", "クラスの名前", "セキュリティ属性", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
+unsupported = ["0 でない reserved・options", "クラスの名前", "セキュリティ属性", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の名前", "255 バイトを超える名前", "ASCII でない名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
 verified = ["registry.golden: create, create.disposition, create.again, create.again.disposition, create.again.distinct, order"]
 
 [[api]]
@@ -4694,7 +4670,7 @@ module = "advapi32"
 name = "RegDeleteKeyA"
 args = 2
 contract = "名前の先のキーを消して 0。無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED (5)。最後のエラーは変えない。"
-unsupported = ["空の名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "Windows の持つキーの値と並び"]
+unsupported = ["空の名前", "255 バイトを超える名前", "ASCII でない名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "Windows の持つキーの値と並び"]
 verified = ["registry.golden: delete.parent, delete.inner, delete.outer, delete.gone"]
 
 [[api]]
@@ -4702,7 +4678,7 @@ module = "advapi32"
 name = "RegDeleteValueA"
 args = 2
 contract = "値を消して 0。無ければ ERROR_FILE_NOT_FOUND。最後のエラーは変えない。"
-unsupported = ["255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び"]
+unsupported = ["255 バイトを超える名前", "ASCII でない名前", "Windows の持つキーの値と並び"]
 verified = ["registry.golden: delete.value, delete.value.missing"]
 
 [[api]]
@@ -4710,7 +4686,7 @@ module = "advapi32"
 name = "RegEnumKeyExA"
 args = 8
 contract = "index 番目の子のキー (大文字にした名前の順) の名前と 0 を書き、*len に名前の長さを書いて 0。名前と 0 が *len に入らなければ ERROR_MORE_DATA で何も書かない。子が尽きたら ERROR_NO_MORE_ITEMS (259)。最後のエラーは変えない。"
-unsupported = ["reserved・クラス・時刻の受け取り先", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
+unsupported = ["reserved・クラス・時刻の受け取り先", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
 verified = ["registry.golden: enum.small, enum.small.len, enum.exact, enum.exact.len, order"]
 
 [[api]]
@@ -4718,7 +4694,7 @@ module = "advapi32"
 name = "RegFlushKey"
 args = 1
 contract = "キーなら 0 (sake のレジストリはプロセスの中だけにある)。キーでないハンドルは ERROR_INVALID_HANDLE。最後のエラーは変えない。"
-unsupported = ["HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル"]
+unsupported = []
 verified = ["registry.golden: flush"]
 
 [[api]]
@@ -4726,7 +4702,7 @@ module = "advapi32"
 name = "RegOpenKeyExA"
 args = 5
 contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。"
-unsupported = ["0 でない options", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
+unsupported = ["0 でない options", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "255 バイトを超える名前", "ASCII でない名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
 verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order"]
 
 [[api]]
@@ -4734,7 +4710,7 @@ module = "advapi32"
 name = "RegQueryValueExA"
 args = 6
 contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (*size は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。"
-unsupported = ["reserved", "大きさの無い受け取り先", "ASCII でない文字列の値", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
+unsupported = ["reserved", "大きさの無い受け取り先", "ASCII でない文字列の値", "255 バイトを超える名前", "ASCII でない名前", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
 verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary, query.size_only, query.size_only_open, query.small, query.exact, query.between, query.wide, query.open_exact, query.open_wide, query.dword_small, query.missing, query.default, query.case, query.deleted, open.created.value"]
 
 [[api]]
@@ -4742,7 +4718,7 @@ module = "advapi32"
 name = "RegSetValueExA"
 args = 6
 contract = "値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は size バイトを UTF-16 にして持つ (0 で終わらなくてもそのまま)。最後のエラーは変えない。"
-unsupported = ["reserved", "ASCII でない文字列", "4 バイトでない REG_DWORD", "REG_SZ・REG_DWORD・REG_BINARY 以外の種類", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "読めない引数"]
+unsupported = ["reserved", "ASCII でない文字列", "4 バイトでない REG_DWORD", "REG_SZ・REG_DWORD・REG_BINARY 以外の種類", "255 バイトを超える名前", "ASCII でない名前", "Windows の持つキーの値と並び", "読めない引数"]
 verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
 
 [[api]]
@@ -6022,12 +5998,7 @@ module = "ddraw"
 name = "IDirectDraw::CreatePalette"
 args = 5
 contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
-unsupported = [
-    "集約 (pUnkOuter)",
-    "読めない引数",
-    "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ"
-]
+unsupported = ["読めない引数", "種類の違う DirectDraw のオブジェクト", "DirectDraw のオブジェクトでないポインタ"]
 verified = ["ddraw.golden: palette", "ddpal.golden: pal8bit, bad.nodepth, bad.twodepth, bad.primary, bad.allow1bit, bad.8entries8bit", "ddpal.golden: pal8bit.edge, pal8allow.edge"]
 
 [[api]]
@@ -6227,12 +6198,7 @@ module = "ddraw"
 name = "IDirectDraw2::CreatePalette"
 args = 5
 contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
-unsupported = [
-    "集約 (pUnkOuter)",
-    "読めない引数",
-    "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ"
-]
+unsupported = ["読めない引数", "種類の違う DirectDraw のオブジェクト", "DirectDraw のオブジェクトでないポインタ"]
 verified = ["ddver.golden: dd2-mkpal, dd2-mkpal-out"]
 
 [[api]]
@@ -6240,11 +6206,7 @@ module = "ddraw"
 name = "IDirectDraw2::CreateSurface"
 args = 4
 contract = "記述の大きさが 0x6c でなければ E_INVALIDARG — 0x7c は失敗 (実機: ddver.golden)。v1 と同じく小さい記述を広げて読み、v7 と同じ規則で面を作る。"
-unsupported = [
-    "集約 (pUnkOuter)",
-    "読めない引数",
-    "DirectDraw のオブジェクトでないポインタ"
-]
+unsupported = ["読めない引数", "DirectDraw のオブジェクトでないポインタ"]
 verified = ["ddver.golden: cs0x0000006c"]
 
 [[api]]
@@ -6480,12 +6442,7 @@ module = "ddraw"
 name = "IDirectDraw4::CreatePalette"
 args = 5
 contract = "深さ (1・2・4・8 ビット) に応じた色数の色表を PALETTEENTRY の配列から作り、参照の数 1 で書いて DD_OK。8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。深さが 1 つでない、PRIMARYSURFACE、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS。GetCaps が返す caps から INITIALIZE と ALPHA は落ちる。"
-unsupported = [
-    "集約 (pUnkOuter)",
-    "読めない引数",
-    "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ"
-]
+unsupported = ["読めない引数", "種類の違う DirectDraw のオブジェクト", "DirectDraw のオブジェクトでないポインタ"]
 verified = ["ddver.golden: dd4-mkpal, dd4-mkpal-out"]
 
 [[api]]
@@ -6493,11 +6450,7 @@ module = "ddraw"
 name = "IDirectDraw4::CreateSurface"
 args = 4
 contract = "記述の大きさが 0x7c (v7 と同じ) でなければ E_INVALIDARG — 0x6c や 0x68 は失敗 (実機: ddver.golden)。v7 と同じ規則で面を作る。"
-unsupported = [
-    "集約 (pUnkOuter)",
-    "読めない引数",
-    "DirectDraw のオブジェクトでないポインタ"
-]
+unsupported = ["読めない引数", "DirectDraw のオブジェクトでないポインタ"]
 verified = ["ddver.golden: cs0x0000007c"]
 
 [[api]]
@@ -6945,10 +6898,7 @@ module = "ddraw"
 name = "DirectDrawCreate"
 args = 3
 contract = "新しい DirectDraw 本体と古い (v1) インターフェイスを作り、古い方の番地を書いて DD_OK。v7 のインターフェイスは QueryInterface で初めて外に出る (実機: ddlegacy.golden)。"
-unsupported = [
-    "既定以外の表示装置",
-    "集約 (pUnkOuter)"
-]
+unsupported = ["既定以外の表示装置"]
 verified = ["ddlegacy.golden: create, create-out"]
 
 [[api]]
@@ -6968,11 +6918,7 @@ module = "ddraw"
 name = "IDirectDraw::CreateSurface"
 args = 4
 contract = "記述の大きさが 0x6c (v1) でなければ E_INVALIDARG。v1 の記述を v2 に広げて読み、v7 と同じ規則で面を作る — 面は古い vtable を持つ (実機: ddlegacy.golden)。"
-unsupported = [
-    "集約 (pUnkOuter)",
-    "読めない引数",
-    "DirectDraw のオブジェクトでないポインタ"
-]
+unsupported = ["読めない引数", "DirectDraw のオブジェクトでないポインタ"]
 verified = ["ddlegacy.golden: surf-v1, surf-v1-out, surf-bigsize"]
 
 [[api]]

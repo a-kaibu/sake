@@ -437,8 +437,8 @@ const RGNDATA_HEADER: u32 = 32;
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 領域でないハンドル、足りない大きさ、書けない出力先なら `End`
-/// - 後: 0 か NULL なら必要な大きさ。他は RGNDATAHEADER と矩形の並びを書いて書いた大きさ。NULL の領域なら 0
+/// - 拒む: 書けない出力先なら `End`
+/// - 後: NULL の入れ物なら必要な大きさ。大きさが足りなければ 0。他は RGNDATAHEADER と矩形の並びを書いて書いた大きさ。NULL の領域なら 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, data]: [u32; 3]) -> Result<Reply, End> {
@@ -453,11 +453,12 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
     let region = region.clone();
     let rects = u32::try_from(region.areas().len()).unwrap_or(u32::MAX);
     let size = RGNDATA_HEADER.saturating_add(rects.saturating_mul(16));
-    if count == 0 || data == 0 {
+    // 実機は NULL の入れ物なら大きさだけを返し、他で大きさが足りなければエラーを変えずに 0 とする (membad プローブの grd.* と guest/gdirgn.golden の data.rect)。
+    if data == 0 {
         return Ok(Reply::Return(size));
     }
     if count < size {
-        return Err(unsupported(API, "足りない大きさ"));
+        return Ok(Reply::Return(0));
     }
     let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or(0));
     let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
