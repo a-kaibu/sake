@@ -52,7 +52,7 @@ module = "gdi32"
 name = "Arc"
 args = 9
 contract = "楕円の弧をペンで引く。弧は矩形に内接する楕円を、中心から始点・終点への方向で切った列。偶数の高さでは中心が画素の境界に来るため上へ 1 行寄り、浅い上端は左へ 1 画素伸びる。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル", "破線のペンの枠"]
+unsupported = ["実線でないペン", "色表が空の DIB", "破線のペンの枠"]
 verified = ["gdiarc.golden: arc, arc.small, null.arc"]
 
 [[api]]
@@ -75,7 +75,7 @@ module = "gdi32"
 name = "Chord"
 args = 9
 contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル", "破線のペンの枠"]
+unsupported = ["実線でないペン", "色表が空の DIB", "破線のペンの枠"]
 verified = ["gdiarc.golden: chord, null.chord"]
 
 [[api]]
@@ -98,7 +98,7 @@ module = "gdi32"
 name = "DPtoLP"
 args = 3
 contract = "装置の座標を論理の座標に直す — ビューポートの原点を引き伸幅の逆比でスケールしウィンドウの原点を足し、世界の変換の逆行列を掛ける。途中で丸めず最後に一度だけ半は上への最近接に丸める。数が 0 なら TRUE、点を読めなければ FALSE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: null.lptodp"]
 
 [[api]]
@@ -135,7 +135,7 @@ module = "gdi32"
 name = "GetMapMode"
 args = 1
 contract = "マッピングモードを返す。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: map.default, null.getmapmode"]
 
 [[api]]
@@ -197,7 +197,7 @@ module = "gdi32"
 name = "LPtoDP"
 args = 3
 contract = "論理の座標を装置の座標に直す — 世界の変換を掛け、ウィンドウの原点を引き、伸幅の比でスケールし、ビューポートの原点を足す。途中で丸めず最後に一度だけ半は上への最近接に丸める。世界の変換は GM_COMPATIBLE でも掛かる。数が 0 なら TRUE、点を読めなければ FALSE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: lptodp.p0, lptodp.p1, lptodp.p2, lptodp.p3, world.compatlptodp, null.lptodp"]
 
 [[api]]
@@ -236,7 +236,7 @@ module = "gdi32"
 name = "Pie"
 args = 9
 contract = "楕円の弧と中心への半径で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。半径は指定した起点・終点へ向かい、1 画素のペンは論理の線の左上の画素列に乗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル", "破線のペンの枠"]
+unsupported = ["実線でないペン", "色表が空の DIB", "破線のペンの枠"]
 verified = ["gdiarc.golden: pie, null.pie"]
 
 [[api]]
@@ -252,7 +252,7 @@ module = "gdi32"
 name = "BitBlt"
 args = 9
 contract = "転送元の DC の論理の点からの矩形を、三項の ROP で転送先へ描いて TRUE。転送元は先に全て読む (同じ DIB の中で重なっても)。同じ形式 (8 ビットは同じ色表) なら生の画素のまま、違えば色を通し、8 ビットの転送先は最も近い色の番号にする。転送元を使わない ROP は PatBlt と同じ。"
-unsupported = ["既定の 1 ビットのビットマップへの描画", "画面の DC への描画", "DC でないハンドル", "転送元を使う ROP で転送元の DC が NULL", "色表の外の番号の画素", "色表が空の DIB", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "PALETTEINDEX・PALETTERGB の背景の色", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"]
+unsupported = ["既定の 1 ビットのビットマップへの描画", "画面の DC への描画", "転送元を使う ROP で転送元の DC が NULL", "色表の外の番号の画素", "色表が空の DIB", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "PALETTEINDEX・PALETTERGB の背景の色", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"]
 verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows"]
 
 [[api]]
@@ -1132,7 +1132,7 @@ module = "gdi32"
 name = "GetBkColor"
 args = 1
 contract = "背景の色を返す (既定は白)。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
-unsupported = ["DC でないハンドル", "画面の DC"]
+unsupported = ["画面の DC"]
 verified = ["gdiget.golden: bkcolor.def, bkcolor.set, bkcolor.null"]
 
 [[api]]
@@ -1140,7 +1140,7 @@ module = "gdi32"
 name = "GetBkMode"
 args = 1
 contract = "背景の形を返す (既定は OPAQUE の 2)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "画面の DC"]
+unsupported = ["画面の DC"]
 verified = ["gdiget.golden: bkmode.def, bkmode.get"]
 
 [[api]]
@@ -1148,7 +1148,7 @@ module = "gdi32"
 name = "GetBrushOrgEx"
 args = 2
 contract = "ブラシの原点を書いて TRUE。最後のエラーは変えない。"
-unsupported = ["DC でないハンドル", "NULL の出力先"]
+unsupported = ["NULL の出力先"]
 verified = ["dcstate.golden: brushorg.get.first, brushorg.get"]
 
 [[api]]
@@ -1700,7 +1700,7 @@ module = "gdi32"
 name = "GetPolyFillMode"
 args = 1
 contract = "多角形の塗りの形を返す (既定は ALTERNATE の 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "画面の DC"]
+unsupported = ["画面の DC"]
 verified = ["gdiget.golden: polyfill.def, polyfill.get"]
 
 [[api]]
@@ -1740,7 +1740,7 @@ module = "gdi32"
 name = "GetROP2"
 args = 1
 contract = "ペンの混ぜ方を返す (既定は R2_COPYPEN の 13)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "画面の DC"]
+unsupported = ["画面の DC"]
 verified = ["gdiget.golden: rop2.def, rop2.get, rop2.null"]
 
 [[api]]
@@ -1791,7 +1791,7 @@ module = "gdi32"
 name = "GetStretchBltMode"
 args = 1
 contract = "伸縮のモードを返す (既定は BLACKONWHITE の 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "画面の DC"]
+unsupported = ["画面の DC"]
 verified = ["gdiget.golden: stretch.def, stretch.get"]
 
 [[api]]
@@ -1863,7 +1863,7 @@ module = "gdi32"
 name = "GetTextAlign"
 args = 1
 contract = "文字の揃えを返す (既定は 0)。NULL の DC は ERROR_INVALID_HANDLE で 0xffffffff。"
-unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: align.default, align.now, align.now2, align.ucp, align.nullget"]
 
 [[api]]
@@ -1879,7 +1879,7 @@ module = "gdi32"
 name = "GetTextColor"
 args = 1
 contract = "文字の色を返す (既定は黒)。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
-unsupported = ["DC でないハンドル", "画面の DC"]
+unsupported = ["画面の DC"]
 verified = ["gdiget.golden: textcolor.def, textcolor.set"]
 
 [[api]]
@@ -1911,7 +1911,7 @@ module = "gdi32"
 name = "GetTextFaceA"
 args = 3
 contract = "フォントの名前 (既定は System) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "0 の大きさ", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["既定でないフォント", "0 の大きさ", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: face.len, face.short, face.null"]
 
 [[api]]
@@ -4236,7 +4236,7 @@ module = "gdi32"
 name = "LineTo"
 args = 3
 contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。主な方向に 1 ずつ進め、従う方向の座標は有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2) — kikizake lines-32 の line-out・line-in の全 578 本で一致)。DC が NULL なら FALSE。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。消灯は CreatePen の破線なら OPAQUE で背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE は塗らない (kikizake lines-32 の style-7/8 群)。TRANSPARENT なら描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["幾何のペン", "色表が空の DIB"]
 verified = ["gdiline.golden: horz, pos, null.dc", "gdiline.golden: horz, t0x000000020x00000001, dgap.n, dgap.e, agap.e, pos, null.dc"]
 
 [[api]]
@@ -4635,7 +4635,7 @@ module = "gdi32"
 name = "PatBlt"
 args = 6
 contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。装置のビットマップ (CreateCompatibleBitmap) は 32 ビットの面として塗る。白黒のものへは黒と白のブラシはその色、0x7F7F7F と 0x808080 の灰色のブラシは装置の座標の x + y が偶数なら白、奇数なら黒の市松で塗る。"
-unsupported = ["既定の 1 ビットのビットマップへの描画", "画面の DC への描画", "DC でないハンドル", "色表が空の DIB", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "PALETTEINDEX・PALETTERGB の背景の色", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ"]
+unsupported = ["既定の 1 ビットのビットマップへの描画", "画面の DC への描画", "色表が空の DIB", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "PALETTEINDEX・PALETTERGB の背景の色", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ"]
 verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert"]
 
 [[api]]
@@ -5113,7 +5113,7 @@ module = "gdi32"
 name = "SetBkColor"
 args = 2
 contract = "背景の色を (PALETTEINDEX も確かめずに) 替えて前の色を返す (作ったときは白)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["dcstate.golden: bkcolor.first, bkcolor.second, bkcolor.palette_index, bkcolor.null_dc"]
 
 [[api]]
@@ -5121,7 +5121,7 @@ module = "gdi32"
 name = "SetBkMode"
 args = 2
 contract = "背景の形を (0 や 3 も確かめずに) 替えて前の形を返す (作ったときは OPAQUE)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["dcstate.golden: bkmode.first, bkmode.second, bkmode.zero, bkmode.three, bkmode.after, bkmode.null_dc"]
 
 [[api]]
@@ -5301,7 +5301,7 @@ module = "gdi32"
 name = "SetMapMode"
 args = 2
 contract = "マッピングモードを据えて前のモードを返す。固定モードでは伸幅が画面の画素と DPI から決まる値に据え直される。1 から 8 以外は 0。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: map.default, map.set2, map.bad, map.text, null.setmapmode"]
 
 [[api]]
@@ -5358,7 +5358,7 @@ module = "gdi32"
 name = "SetPolyFillMode"
 args = 2
 contract = "多角形の塗りの形を確かめずに替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0。作ったときは ALTERNATE = 1。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdipoly.golden: wind"]
 
 [[api]]
@@ -5374,7 +5374,7 @@ module = "gdi32"
 name = "SetROP2"
 args = 2
 contract = "ペンの混ぜ方を確かめずに替えて前の形。混ぜ方は 2 項の真理値表 (1 BLACK から 16 WHITE) で、0 も覚えて白として効く (kikizake lines-32 の rop2-zero)。作ったときは R2_COPYPEN = 13。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdiline.golden: x0x00000001, x0x00000006, x0x00000007, x0x00000009, x0x0000000d, x0x0000000f", "gdiline.golden: x0x00000000, x0x00000001, x0x00000006, x0x00000007, x0x00000009, x0x0000000d, x0x0000000f"]
 
 [[api]]
@@ -5398,7 +5398,7 @@ module = "gdi32"
 name = "SetStretchBltMode"
 args = 2
 contract = "伸縮の形を確かめずに替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0。作ったときは BLACKONWHITE = 1。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdistr.golden: shrink42"]
 
 [[api]]
@@ -5414,7 +5414,7 @@ module = "gdi32"
 name = "SetTextAlign"
 args = 2
 contract = "文字の揃えを (確かめずに) 替えて前の揃えを返す。NULL の DC は ERROR_INVALID_HANDLE で 0xffffffff。"
-unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: align.prev, align.prev2, align.null"]
 
 [[api]]
@@ -5430,7 +5430,7 @@ module = "gdi32"
 name = "SetTextColor"
 args = 2
 contract = "文字の色を (確かめずに) 替えて前の色を返す (作ったときは黒)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["dcstate.golden: textcolor.first, textcolor.second, textcolor.null_dc"]
 
 [[api]]

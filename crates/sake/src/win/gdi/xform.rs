@@ -5,7 +5,7 @@ use super::api::{read_guest, write_guest};
 use crate::win::api::write_guest as write_guest_raising;
 use super::{DcState, Hgdi, Xform};
 use crate::win::api::{At, TRUE};
-use crate::win::{Env, Reply, Windows, state};
+use crate::win::{Env, Reply, Windows, WinError, state};
 use crate::end::End;
 
 /// MM_TEXT。
@@ -48,15 +48,16 @@ fn round_div(num: i64, den: i64) -> Option<i64> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でないハンドルなら `End`
-/// - 後: 1 から 8 の形なら前の形を返して形を変える。他は 0 を返して変えない。
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 1 から 8 の形なら前の形を返して形を変える。他は 0 を返して変えない。DC でないハンドルなら ERROR_INVALID_PARAMETER で 0。
 ///   固定モード (2-7) では伸幅は画面から決まる値に、MM_TEXT では (1,1) に戻る (kikizake xform mapmode-*)
-/// - 変える: win.gdi
-/// - 失敗: 何も変えない
-pub(super) fn set_map_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, mode]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+pub(super) fn set_map_mode(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, mode]: [u32; 2]) -> Result<Reply, End> {
     let mode = mode.cast_signed();
+    // 実機は DC でないハンドルを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの setmapmode.brush)。
     let Some(previous_state) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     };
     let previous = previous_state.mapping.mode;
     if !(1..=8).contains(&mode) {
@@ -80,12 +81,14 @@ pub(super) fn set_map_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, mode]
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: なし
-/// - 後: 対応付けの形を返す。DC でないハンドルなら 0
-/// - 変える: なし
-pub(super) fn get_map_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 対応付けの形を返す。DC でないハンドルなら ERROR_INVALID_PARAMETER で 0
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+pub(super) fn get_map_mode(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+    // 実機は DC でないハンドルを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの mapmode.brush)。
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     };
     Ok(Reply::Return(current.mapping.mode.cast_unsigned()))
 }
@@ -566,8 +569,8 @@ pub(super) fn combine_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [ou
 /// - 後: 点の列を論理の座標から装置の座標に写して TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn lp_to_dp(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
-    convert_points(win, env, "LPtoDP", args, true)
+pub(super) fn lp_to_dp(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
+    convert_points(win, env, at, "LPtoDP", args, true)
 }
 
 /// # 契約
@@ -576,8 +579,8 @@ pub(super) fn lp_to_dp(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
 /// - 後: 点の列を装置の座標から論理の座標に写して TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn dp_to_lp(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
-    convert_points(win, env, "DPtoLP", args, false)
+pub(super) fn dp_to_lp(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
+    convert_points(win, env, at, "DPtoLP", args, false)
 }
 
 /// # 契約
@@ -586,9 +589,10 @@ pub(super) fn dp_to_lp(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
 /// - 後: 点の列を写して TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn convert_points(win: &mut Windows, env: &mut Env<'_>, _api: &'static str, [dc, points, count]: [u32; 3], forward: bool) -> Result<Reply, End> {
+fn convert_points(win: &mut Windows, env: &mut Env<'_>, at: At, _api: &'static str, [dc, points, count]: [u32; 3], forward: bool) -> Result<Reply, End> {
+    // 実機は DC でないハンドルを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの dptolp.brush)。
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     };
     let state_copy = current.clone();
     let count = usize::try_from(count).unwrap_or(0);

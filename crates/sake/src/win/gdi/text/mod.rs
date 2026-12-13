@@ -373,6 +373,10 @@ fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
+    // 実機は DC でないハンドルをエラーを変えずに 0 とする (membad プローブの textface.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return Ok(Reply::Return(0));
+    }
     default_font(win, API, dc)?;
     if size == 0 {
         return Err(unsupported(API, "0 の大きさ"));

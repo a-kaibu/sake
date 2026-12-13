@@ -107,7 +107,10 @@ fn set_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
     }
-    dc_ref_of(win, api, dc)?;
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で失敗の値とする (membad プローブの settextcolor.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
+    }
     let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let slot = value_of(&mut current.attributes, which);
     let previous = *slot;
@@ -137,7 +140,10 @@ fn get_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
     }
-    let current = dc_ref_of(win, api, dc)?;
+    // 実機は DC でないハンドル (ブラシなど型の違う本物のハンドル) をエラーを変えずに失敗の値とする (membad プローブの textcolor.brush・rop2.brush)。
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(fail));
+    };
     Ok(Reply::Return(*value_of_readonly(&current.attributes, which)))
 }
 
@@ -309,7 +315,11 @@ fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [dc, out]: [u32; 2], which: Point) -> Result<Reply, End> {
-    let mut attributes = dc_ref_of(win, api, dc)?.attributes;
+    // 実機は DC でないハンドルを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの curpos.brush・brushorg.brush)。
+    let Some(state_ref) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    };
+    let mut attributes = state_ref.attributes.clone();
     if out == 0 {
         return Err(unsupported(api, "NULL の出力先"));
     }

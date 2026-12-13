@@ -62,6 +62,21 @@ pub(super) struct Target {
     pub clip: Region,
 }
 
+/// DC でないハンドルなら ERROR_INVALID_HANDLE で FALSE (か `value`) の返り。DC なら `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: DC でないハンドルなら最後のエラーを ERROR_INVALID_HANDLE にして `Some` の返り、DC なら `None`
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+pub(super) fn not_dc(win: &Windows, env: &mut Env<'_>, thread: crate::win::ThreadId, handle: u32, value: u32) -> Result<Option<Reply>, End> {
+    if win.gdi.dc_ref(Hgdi(handle)).is_none() {
+        return win.fail(env, thread, WinError::INVALID_HANDLE, value).map(Some);
+    }
+    Ok(None)
+}
+
 /// DC と、その DC が描く画素。
 ///
 /// # 契約
@@ -468,12 +483,16 @@ pub(super) fn selected_brush(win: &Windows, dc: &DcState) -> Result<Brush, End> 
 /// - 後: 論理の矩形を選んだブラシと ROP で塗って TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `fill` に従う
-pub(super) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, width, height, rop]: [u32; 6]) -> Result<Reply, End> {
+pub(super) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, width, height, rop]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "PatBlt";
     let code = rop_code(rop);
     // 転送元を使う ROP は失敗して FALSE を返し、何も書かない (pbprobe3)。
     if uses_source(code) {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの patblt.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     }
     let target = target(win, API, dc)?;
     let area = area(&target.dc, x, y, width, height);
@@ -559,9 +578,13 @@ fn blit_input(win: &Windows, api: &'static str, args: [u32; 8], use_pattern: boo
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
-pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
+pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 9]) -> Result<Reply, End> {
     const API: &str = "BitBlt";
     let [dc, x, y, width, height, source_dc, source_x, source_y, rop] = args;
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの bitblt.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    }
     let Some((code, input)) = blit_entry(win, env, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
         return Ok(Reply::Return(TRUE));
     };
@@ -1903,11 +1926,15 @@ fn draw_styled_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, dc: u
 /// - 後: 測った規則で線を引き位置を終点にして TRUE。DC が NULL なら FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "LineTo";
     let [dc, x, y] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの lineto.brush/rgn)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     if super::path::is_recording(win, dc) {
         // パスの記録 — 点が無ければ今の位置からの線の先頭 (MOVETO) を足す
@@ -1965,8 +1992,8 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32
         return Ok(Reply::Return(FALSE));
     }
     // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの rect.brush_dc/rgn_dc)。
-    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
-        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     if super::path::is_recording(win, dc) {
         super::pathrec::record_rectangle(win, dc, left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed());
@@ -2288,9 +2315,13 @@ fn arc_measured_paint(win: &mut Windows, env: &mut Env<'_>, api: &'static str, t
 /// - 後: 弧・弦・扇を描いて TRUE。NULL の DC なら FALSE @test(sake::gdiarc gdiarc::the_gdiarc_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args: [u32; 9], kind: u32) -> Result<Reply, End> {
+fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, args: [u32; 9], kind: u32) -> Result<Reply, End> {
     let [dc, left, top, right, bottom, sx, sy, ex, ey] = args;
     if dc == 0 { return Ok(Reply::Return(FALSE)); }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの arc.brush)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
+    }
     if super::path::is_recording(win, dc) {
         super::pathrec::record_arc_shape(win, dc, &super::pathrec::ArcShape { bx: (left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed()), start: (sx.cast_signed(), sy.cast_signed()), end: (ex.cast_signed(), ey.cast_signed()), kind });
         return Ok(Reply::Return(TRUE));
@@ -2355,8 +2386,8 @@ fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args:
 /// - 後: 弧を引いて TRUE。NULL の DC なら FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
-    draw_arc_shape(win, env, "Arc", args, 0)
+pub(super) fn arc(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 9]) -> Result<Reply, End> {
+    draw_arc_shape(win, env, at, "Arc", args, 0)
 }
 
 /// 整数の平方根 (floor)。Newton の反復を整数で。
@@ -2619,8 +2650,8 @@ pub(super) fn arc_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]
 /// - 後: 測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn chord(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
-    draw_arc_shape(win, env, "Chord", args, 1)
+pub(super) fn chord(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 9]) -> Result<Reply, End> {
+    draw_arc_shape(win, env, at, "Chord", args, 1)
 }
 
 /// GDI の Pie: 楕円の弧と中心への線で囲んだ中を塗り、輪郭をペンで引く。
@@ -2631,8 +2662,8 @@ pub(super) fn chord(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9])
 /// - 後: 測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn pie(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
-    draw_arc_shape(win, env, "Pie", args, 2)
+pub(super) fn pie(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 9]) -> Result<Reply, End> {
+    draw_arc_shape(win, env, at, "Pie", args, 2)
 }
 
 /// GDI の AngleArc: 今の位置から円弧の始点への線と円弧をペンで引く。角度は度の浮動小数点で、
@@ -3811,13 +3842,16 @@ pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rec
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でないか、NULL でない領域なら `End`
-/// - 後: DC の clip を外して SIMPLEREGION
-/// - 変える: win.gdi
-/// - 失敗: 何も変えない
-pub(super) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {
+/// - 拒む: NULL でない領域なら `End`
+/// - 後: DC の clip を外して SIMPLEREGION。DC でないハンドルなら ERROR_INVALID_HANDLE で 0 (ERROR)
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+pub(super) fn select_clip_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SelectClipRgn";
-    dc_ref_of(win, API, dc)?;
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 (ERROR) とする (membad プローブの selcliprgn.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
     if region == 0 {
         win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
         return Ok(Reply::Return(SIMPLEREGION));
@@ -3881,6 +3915,10 @@ pub(super) fn ext_select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc
 pub(super) fn get_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetClipRgn";
     use crate::win::gdi::Object;
+    // 実機は DC でないハンドルをエラーを変えずに -1 とする (membad プローブの getcliprgn.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return Ok(Reply::Return(u32::MAX));
+    }
     let current = dc_ref_of(win, API, dc)?;
     if region == 0 {
         return Ok(Reply::Return(0));

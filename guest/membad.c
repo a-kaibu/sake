@@ -73,6 +73,28 @@ IMPORT int WINAPI WideCharToMultiByte(DWORD cp, DWORD flags, const void *in, int
 IMPORT char * WINAPI CharNextA(LPCSTR text);
 IMPORT DWORD WINAPI CharLowerBuffA(char *text, DWORD len);
 IMPORT int WINAPI GetCPInfo(DWORD cp, void *out);
+IMPORT int WINAPI GetMapMode(HANDLE dc);
+IMPORT int WINAPI GetGraphicsMode(HANDLE dc);
+IMPORT int WINAPI GetTextColor(HANDLE dc);
+IMPORT int WINAPI SetTextColor(HANDLE dc, DWORD color);
+IMPORT int WINAPI GetBkMode(HANDLE dc);
+IMPORT int WINAPI GetROP2(HANDLE dc);
+IMPORT int WINAPI LineTo(HANDLE dc, int x, int y);
+IMPORT int WINAPI GetCurrentPositionEx(HANDLE dc, void *out);
+IMPORT int WINAPI GetClipRgn(HANDLE dc, HANDLE rgn);
+IMPORT int WINAPI SelectClipRgn(HANDLE dc, HANDLE rgn);
+IMPORT int WINAPI GetViewportOrgEx(HANDLE dc, void *out);
+IMPORT int WINAPI GetWindowOrgEx(HANDLE dc, void *out);
+IMPORT int WINAPI DPtoLP(HANDLE dc, void *points, int count);
+IMPORT int WINAPI LPtoDP(HANDLE dc, void *points, int count);
+IMPORT int WINAPI SetMapMode(HANDLE dc, int mode);
+IMPORT int WINAPI OffsetViewportOrgEx(HANDLE dc, int x, int y, void *out);
+IMPORT int WINAPI GetBrushOrgEx(HANDLE dc, void *out);
+IMPORT int WINAPI PatBlt(HANDLE dc, int x, int y, int w, int h, DWORD rop);
+IMPORT int WINAPI BitBlt(HANDLE dc, int x, int y, int w, int h, HANDLE src, int sx, int sy, DWORD rop);
+IMPORT int WINAPI GetPixelFormat(HANDLE dc);
+IMPORT int WINAPI Arc(HANDLE dc, int l, int t, int r, int b, int x1, int y1, int x2, int y2);
+IMPORT int WINAPI GetTextFaceA(HANDLE dc, int size, char *out);
 IMPORT HANDLE WINAPI CreateMutexA(void *sec, int owner, LPCSTR name);
 IMPORT HANDLE WINAPI OpenMutexA(DWORD access, int inherit, LPCSTR name);
 IMPORT LONG WINAPI RegOpenKeyExA(DWORD key, LPCSTR sub, DWORD opts, DWORD access, void *out);
@@ -294,6 +316,22 @@ static void body(void) {
     }
     case 68: call_result = (DWORD)GetDeviceGammaRamp((HANDLE)dc, (void *)call_args[0]); break;
     case 69: call_result = (DWORD)CreateFontA(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (LPCSTR)call_args[0]); break;
+    case 105: call_result = (DWORD)GetMapMode((HANDLE)call_args[0]); break;
+    case 106: call_result = (DWORD)GetGraphicsMode((HANDLE)call_args[0]); break;
+    case 107: call_result = (DWORD)GetTextColor((HANDLE)call_args[0]); break;
+    case 108: call_result = (DWORD)SetTextColor((HANDLE)call_args[0], 0); break;
+    case 109: call_result = (DWORD)GetROP2((HANDLE)call_args[0]); break;
+    case 110: call_result = (DWORD)LineTo((HANDLE)call_args[0], 5, 5); break;
+    case 111: call_result = (DWORD)GetCurrentPositionEx((HANDLE)call_args[0], NULL); break;
+    case 112: call_result = (DWORD)DPtoLP((HANDLE)call_args[0], (void *)(pages + 0x800), 1); break;
+    case 113: call_result = (DWORD)SetMapMode((HANDLE)call_args[0], 1); break;
+    case 114: call_result = (DWORD)PatBlt((HANDLE)call_args[0], 0, 0, 2, 2, 0xff0062u); break;
+    case 115: call_result = (DWORD)BitBlt((HANDLE)call_args[0], 0, 0, 2, 2, (HANDLE)call_args[0], 0, 0, 0xcc0020u); break;
+    case 116: call_result = (DWORD)GetBrushOrgEx((HANDLE)call_args[0], NULL); break;
+    case 117: call_result = (DWORD)GetClipRgn((HANDLE)call_args[0], NULL); break;
+    case 118: call_result = (DWORD)SelectClipRgn((HANDLE)call_args[0], NULL); break;
+    case 119: call_result = (DWORD)GetTextFaceA((HANDLE)call_args[0], 0, NULL); break;
+    case 120: call_result = (DWORD)Arc((HANDLE)call_args[0], 0, 0, 8, 8, 0, 0, 8, 8); break;
     case 70: call_result = (DWORD)LoadKeyboardLayoutA((LPCSTR)call_args[0], 0); break;
     case 71: call_result = (DWORD)GetKeyboardState((void *)call_args[0]); break;
     case 66: call_result = (DWORD)GetTextExtentExPointA((HANDLE)dc, "ab", 2, 100, (void *)(pages + 0x24), NULL, (void *)call_args[0]); break;
@@ -895,6 +933,31 @@ void entry(void) {
     measure("delete.null", 81, 0, 0, 0);
     measure("delete.rgn", 81, (DWORD)rgn2, 0, 0);
 
+
+
+    /* DC の型混線の掃引 — brush/rgn/1 を dc として (graceful のはず) */
+    measure("mapmode.brush", 105, (DWORD)brush, 0, 0);
+    measure("mapmode.control", 105, (DWORD)dc, 0, 0);
+    measure("gfxmode.brush", 106, (DWORD)brush, 0, 0);
+    measure("textcolor.brush", 107, (DWORD)brush, 0, 0);
+    measure("settextcolor.brush", 108, (DWORD)brush, 0, 0);
+    measure("rop2.brush", 109, (DWORD)brush, 0, 0);
+    measure("lineto.brush", 110, (DWORD)brush, 0, 0);
+    measure("lineto.rgn", 110, (DWORD)rgn, 0, 0);
+    measure("curpos.brush", 111, (DWORD)brush, 0, 0);
+    measure("dptolp.brush", 112, (DWORD)brush, 0, 0);
+    measure("setmapmode.brush", 113, (DWORD)brush, 0, 0);
+    measure("patblt.brush", 114, (DWORD)brush, 0, 0);
+    measure("bitblt.brush", 115, (DWORD)brush, 0, 0);
+    measure("brushorg.brush", 116, (DWORD)brush, 0, 0);
+    measure("getcliprgn.brush", 117, (DWORD)brush, 0, 0);
+    measure("selcliprgn.brush", 118, (DWORD)brush, 0, 0);
+    measure("textface.brush", 119, (DWORD)brush, 0, 0);
+    measure("arc.brush", 120, (DWORD)brush, 0, 0);
+    measure("mapmode.one", 105, 1, 0, 0);
+    measure("lineto.one", 110, 1, 0, 0);
+    measure("lineto.null", 110, 0, 0, 0);
+    measure("lineto.control", 110, (DWORD)dc, 0, 0);
 
     /* COM — this の検証 (DirectDraw) */
     measure("comdd.addref_null", 82, 0, 0, 0);
