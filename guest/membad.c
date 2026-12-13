@@ -1376,6 +1376,39 @@ static void body(void) {
             call_result = 1;
         }
         break;
+    case 325:
+        {
+            static void *mondc2 = 0;
+            void *hb2;
+            DWORD packed;
+            int px2;
+            int row2;
+            if (!mondc2) {
+                void *monobmp2 = CreateBitmap(16, 16, 1, 1, NULL);
+                mondc2 = (void *)CreateCompatibleDC(NULL);
+                SelectObject(mondc2, monobmp2);
+            }
+            PatBlt(mondc2, 0, 0, 16, 16, 0x00000042);
+            hb2 = (void *)CreateSolidBrush(call_args[0]);
+            SelectObject(mondc2, hb2);
+            PatBlt(mondc2, 0, 0, 16, 16, 0x00f00021);
+            packed = 0;
+            for (row2 = 0; row2 < 4; row2 = row2 + 1) {
+                for (px2 = 0; px2 < 8; px2 = px2 + 1) {
+                    if (GetPixel(mondc2, px2, row2)) packed |= 1u << (row2 * 8 + px2);
+                }
+            }
+            line("sm.rows03", packed);
+            packed = 0;
+            for (row2 = 4; row2 < 8; row2 = row2 + 1) {
+                for (px2 = 0; px2 < 8; px2 = px2 + 1) {
+                    if (GetPixel(mondc2, px2, row2)) packed |= 1u << ((row2 - 4) * 8 + px2);
+                }
+            }
+            line("sm.rows47", packed);
+            call_result = 1;
+        }
+        break;
     case 303: call_result = (DWORD)CreateHatchBrush(2, call_args[0]); break;
     case 304: call_result = SetPixel((HANDLE)dc, 0, 0, call_args[0]); break;
     case 298:
@@ -2988,6 +3021,7 @@ void entry(void) {
     measure("pal.tcctl", 301, 0x00000005, 0, 0);
     measure("pal.bkidx", 302, 0x01000005, 0, 0);
     measure("pal.hatchidx", 303, 0x01000005, 0, 0);
+
     measure("hm.horz_red", 324, 0, 0x000000ff, 0);
     measure("hm.vert_white", 324, 1, 0x00ffffff, 0);
     measure("hm.diag_blue", 324, 2, 0x00ff0000, 0);
@@ -3112,6 +3146,18 @@ void entry(void) {
     measure("strdib.info_null", 236, 0, 0, 0);
     measure("setdib.control", 235, (DWORD)dc, (DWORD)(pages + 0xd00), 0);
     measure("setdib.info_ro", 235, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("sm.red", 325, 0x000000ff, 0, 0);
+    measure("sm.green", 325, 0x0000ff00, 0, 0);
+    measure("sm.yellow", 325, 0x0000ffff, 0, 0);
+    measure("sm.gray7f", 325, 0x007f7f7f, 0, 0);
+    measure("sm.gray80", 325, 0x00808080, 0, 0);
+    measure("sm.gray40", 325, 0x00404040, 0, 0);
+    measure("sm.grayc0", 325, 0x00c0c0c0, 0, 0);
+    measure("sm.g20", 325, 0x00202020, 0, 0);
+    measure("sm.g60", 325, 0x00606060, 0, 0);
+    measure("sm.ga0", 325, 0x00a0a0a0, 0, 0);
+    measure("sm.ge0", 325, 0x00e0e0e0, 0, 0);
+    measure("sm.blue", 325, 0x00ff0000, 0, 0);
     measure("dashrect.top", 340, 1, 0, 0);
     measure("dashrect.right", 340, 1, 1, 0);
     measure("dashrect.bottom", 340, 1, 2, 0);
