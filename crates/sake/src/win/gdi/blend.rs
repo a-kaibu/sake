@@ -2,9 +2,10 @@
 
 use super::api::{dc_ref_of, read_guest, write_guest};
 use super::surface::{Depth, Layout};
-use super::{Bitmap, DcState, Dib, Surface};
+use super::{Bitmap, DcState, Dib, Hgdi, Surface};
 use crate::end::End;
 use crate::win::api::{At, FALSE, TRUE, unsupported};
+use crate::win::error::WinError;
 use crate::win::state;
 
 use crate::win::{Env, Reply, Windows};
@@ -35,9 +36,13 @@ fn scale255(x: u32, scale: u32) -> Option<u32> {
 /// - 後: 混ぜたら TRUE。幅か高さが負なら FALSE、0 なら何もせず TRUE
 /// - 変える: env
 /// - 失敗: 変えうる env — 画素を読み書きするために借りる。書く途中で止まる
-pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 11]) -> Result<Reply, End> {
+pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 11]) -> Result<Reply, End> {
     const API: &str = "GdiAlphaBlend";
     let [dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend] = args;
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの alphablend.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    }
     // 実機で測った検証の規則 (abprobe2): 大きさに 0 があれば空で TRUE、なければ負は FALSE。
     // 転送元の矩形は転送元のビットマップに全部入ること。転送先の位置は検査しない。
     if width == 0 || height == 0 || swidth == 0 || sheight == 0 {
@@ -254,9 +259,13 @@ fn pixel_offset(mem_row: i64, stride: usize, col: i64, pixel_bytes: usize) -> Op
 /// - 後: 写したら TRUE。幅か高さが 0 か負、DC が NULL なら FALSE
 /// - 変える: env
 /// - 失敗: 変えうる env — 画素を読み書きするために借りる。書く途中で止まる
-pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 11]) -> Result<Reply, End> {
+pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 11]) -> Result<Reply, End> {
     const API: &str = "GdiTransparentBlt";
     let [dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key] = args;
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの transpblt.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    }
     // 実機で測った検証 (tbprobe1): 大きさは 0 でも負でも FALSE。転送元の矩形は面に全部入ること。
     // 転送先の位置は検査しない。
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 || swidth.cast_signed() <= 0 || sheight.cast_signed() <= 0 {

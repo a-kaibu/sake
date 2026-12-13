@@ -131,7 +131,8 @@ fn create_compatible_bitmap(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, cx, 
         Some(Surface::Screen | Surface::Window(_)) => Format::Screen,
         Some(Surface::Bitmap(bitmap)) if bitmap == default => Format::Mono,
         Some(Surface::Bitmap(_)) => return Err(unsupported(API, "既定でないビットマップを選んだメモリ DC と互換のビットマップ")),
-        None => return Err(unsupported(API, "DC でないハンドル")),
+        // 実機は DC でないハンドルをエラーを変えずに 0 とする (membad プローブの createcompatbmp.brush)。
+        None => return Ok(Reply::Return(0)),
     };
     if cx.cast_signed() <= 0 || cy.cast_signed() <= 0 {
         return Err(unsupported(API, "正でない大きさ"));
@@ -276,8 +277,9 @@ fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetDeviceGammaRamp";
+    // 実機は DC でないハンドルを ERROR_MOD_NOT_FOUND で 0 とする (membad プローブの gamma.brush — ドライバ経路の検査の癖)。
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
-        return Err(unsupported(API, "DC でないハンドル"));
+        return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
     }
     // 実機は NULL の出力を検証し、書けない出力は access violation (membad プローブの gamma.out_null/out_ro)。
     if ramp == 0 {

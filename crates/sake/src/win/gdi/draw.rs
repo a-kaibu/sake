@@ -3854,12 +3854,15 @@ pub(super) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, 
 /// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3)。NULL の DC は 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env — RECT を書く途中で止まる
-pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetClipBox";
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let current = dc_ref_of(win, API, dc)?;
+    // 実機は DC でないハンドルをエラーを変えずに 0 とする (membad プローブの clipbox.brush)。
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
     let bounds = surface_bounds(win, API, current)?;
     // clip の領域 (無ければ面の全体) と面の全体の重なり。
     let region = clipped(current, bounds);
@@ -4161,11 +4164,15 @@ pub(crate) fn erase_background(win: &mut Windows, env: &mut Env<'_>, dc: u32, br
 /// - 後: 点が 2 つ未満なら FALSE。そうでなければ隣り合う点をペンで結んで TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 点の列を読むために借りるか、`draw_line` に従う
-pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "Polyline";
     let [dc, points, count] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの polyline.brush)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     if count < 2 {
         return Ok(Reply::Return(FALSE));
@@ -4222,11 +4229,15 @@ pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
 /// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 点の列を読むために借りるか、`draw_line` に従う
-pub(super) fn polyline_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn polyline_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "PolylineTo";
     let [dc, points, count] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの polyline.brush)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     if count < 1 {
         return Ok(Reply::Return(FALSE));
@@ -4598,11 +4609,15 @@ pub(super) fn poly_bezier(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u
 /// - 後: 点が 3 つより少なければ FALSE。そうでなければ現在の位置から 3 点ごとの区間を曲線で結び、位置を最後に使った点 (論理の座標) にして TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 点の列を読むために借りる
-pub(super) fn poly_bezier_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn poly_bezier_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "PolyBezierTo";
     let [dc, points, count] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの polyline.brush)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     // 実機は点の数が 3 の倍数でなければ FALSE (gdipoly.golden の bezto.few)。
     if count < 3 || count % 3 != 0 {

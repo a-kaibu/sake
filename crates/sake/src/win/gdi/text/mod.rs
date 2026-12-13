@@ -96,6 +96,10 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
+    // 実機は DC でないハンドルをエラーを変えずに 0 とする (membad プローブの tm.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return Ok(Reply::Return(0));
+    }
     if let Some((ttf, logical)) = memfont_of(win, dc) {
         let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
         let italic = u8::try_from(m[8]).unwrap_or(0);
@@ -129,6 +133,10 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     const API: &str = "GetTextExtentPoint32A";
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの tep32.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     if len & 0x8000_0000 != 0 {
         return Err(unsupported(API, "負の長さ"));
@@ -234,6 +242,10 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
+    // 実機は DC でないハンドルを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの gcw32.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
     if let Some((ttf, logical)) = memfont_of(win, dc) {
         if first > last {
             return Ok(Reply::Return(1));
@@ -268,6 +280,10 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの abcw.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
     if let Some((ttf, logical)) = memfont_of(win, dc) {
         if first > last {
             return Ok(Reply::Return(1));
@@ -300,6 +316,10 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
 fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, text, len, maxwidth, fit, partial, size]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "GetTextExtentExPointA";
     if dc == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの tepex.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
     let memfont = memfont_of(win, dc);

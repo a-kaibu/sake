@@ -151,6 +151,19 @@ IMPORT int WINAPI SystemParametersInfoA(DWORD action, DWORD param, void *out, DW
 IMPORT int WINAPI SetDIBits(HANDLE dc, HANDLE bmp, DWORD start, DWORD lines, const void *bits, const void *info, DWORD usage);
 IMPORT int WINAPI GetDIBits(HANDLE dc, HANDLE bmp, DWORD start, DWORD lines, void *bits, void *info, DWORD usage);
 IMPORT DWORD WINAPI GetDIBColorTable(HANDLE dc, DWORD first, DWORD count, void *out);
+IMPORT int WINAPI Polyline(HANDLE dc, const void *points, int count);
+IMPORT int WINAPI PolyBezierTo(HANDLE dc, const void *points, int count);
+IMPORT int WINAPI GdiAlphaBlend(HANDLE dc, int x, int y, int w, int h, HANDLE src, int sx, int sy, int sw, int sh, DWORD blend);
+IMPORT int WINAPI GdiTransparentBlt(HANDLE dc, int x, int y, int w, int h, HANDLE src, int sx, int sy, int sw, int sh, DWORD key);
+IMPORT int WINAPI GetCharWidth32A(HANDLE dc, DWORD first, DWORD last, void *out);
+IMPORT int WINAPI GetCharABCWidthsA(HANDLE dc, DWORD first, DWORD last, void *out);
+IMPORT int WINAPI GetTextMetricsA(HANDLE dc, void *out);
+IMPORT int WINAPI GetTextExtentPoint32A(HANDLE dc, LPCSTR s, int len, void *out);
+IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE obj);
+IMPORT int WINAPI SetBrushOrgEx(HANDLE dc, int x, int y, void *out);
+IMPORT int WINAPI SetGraphicsMode(HANDLE dc, int mode);
+IMPORT int WINAPI GetDeviceGammaRamp(HANDLE dc, void *out);
+IMPORT HANDLE WINAPI CreateCompatibleBitmap(HANDLE dc, int w, int h);
 
 IMPORT int WINAPI OemToCharA(LPCSTR in, char *out);
 IMPORT int WINAPI OemToCharBuffA(LPCSTR in, char *out, DWORD len);
@@ -389,6 +402,22 @@ static void body(void) {
     case 147: call_result = (DWORD)SetTextCharacterExtra((HANDLE)call_args[0], 0); break;
     case 148: call_result = (DWORD)GetTextCharacterExtra((HANDLE)call_args[0]); break;
     case 149: call_result = (DWORD)GetCurrentObject((HANDLE)call_args[0], 1); break;
+    case 150: call_result = (DWORD)Polyline((HANDLE)call_args[0], (const void *)(pages + 0x800), 4); break;
+    case 151: call_result = (DWORD)PolyBezierTo((HANDLE)call_args[0], (const void *)(pages + 0x800), 4); break;
+    case 152: call_result = (DWORD)GdiAlphaBlend((HANDLE)call_args[0], 0, 0, 2, 2, (HANDLE)dc, 0, 0, 2, 2, 0x00010000); break;
+    case 153: call_result = (DWORD)GdiTransparentBlt((HANDLE)call_args[0], 0, 0, 2, 2, (HANDLE)dc, 0, 0, 2, 2, 0); break;
+    case 155: call_result = (DWORD)GetClipBox((HANDLE)call_args[0], (void *)(pages + 0x20)); break;
+    case 156: call_result = (DWORD)GetCharWidth32A((HANDLE)call_args[0], 65, 65, (void *)(pages + 0x20)); break;
+    case 157: call_result = (DWORD)GetCharABCWidthsA((HANDLE)call_args[0], 65, 65, (void *)(pages + 0x20)); break;
+    case 158: call_result = (DWORD)GetTextMetricsA((HANDLE)call_args[0], (void *)(pages + 0x20)); break;
+    case 159: call_result = (DWORD)GetTextExtentPoint32A((HANDLE)call_args[0], "ab", 2, (void *)(pages + 0x20)); break;
+    case 160: call_result = (DWORD)GetTextExtentExPointA((HANDLE)call_args[0], "ab", 2, 100, NULL, NULL, (void *)(pages + 0x20)); break;
+    case 161: call_result = (DWORD)SelectObject((HANDLE)call_args[0], brush2); break;
+    case 162: call_result = (DWORD)SetBrushOrgEx((HANDLE)call_args[0], 1, 1, (void *)(pages + 0x20)); break;
+    case 163: call_result = (DWORD)SetGraphicsMode((HANDLE)call_args[0], 2); break;
+    case 165: call_result = (DWORD)GetDeviceGammaRamp((HANDLE)call_args[0], (void *)(pages + 0x20)); break;
+    case 166: call_result = (DWORD)GetDIBColorTable((HANDLE)call_args[0], 0, 1, (void *)(pages + 0x20)); break;
+    case 168: call_result = (DWORD)CreateCompatibleBitmap((HANDLE)call_args[0], 2, 2); break;
     case 70: call_result = (DWORD)LoadKeyboardLayoutA((LPCSTR)call_args[0], 0); break;
     case 71: call_result = (DWORD)GetKeyboardState((void *)call_args[0]); break;
     case 66: call_result = (DWORD)GetTextExtentExPointA((HANDLE)dc, "ab", 2, 100, (void *)(pages + 0x24), NULL, (void *)call_args[0]); break;
@@ -1023,6 +1052,22 @@ void entry(void) {
     measure("settextextra.brush", 147, (DWORD)brush, 0, 0);
     measure("gettextextra.brush", 148, (DWORD)brush, 0, 0);
     measure("getcurobj.brush", 149, (DWORD)brush, 0, 0);
+    measure("polyline.brush", 150, (DWORD)brush, 0, 0);
+    measure("polybezierto.brush", 151, (DWORD)brush, 0, 0);
+    measure("alphablend.brush", 152, (DWORD)brush, 0, 0);
+    measure("transpblt.brush", 153, (DWORD)brush, 0, 0);
+    measure("clipbox.brush", 155, (DWORD)brush, 0, 0);
+    measure("gcw32.brush", 156, (DWORD)brush, 0, 0);
+    measure("abcw.brush", 157, (DWORD)brush, 0, 0);
+    measure("tm.brush", 158, (DWORD)brush, 0, 0);
+    measure("tep32.brush", 159, (DWORD)brush, 0, 0);
+    measure("tepex.brush", 160, (DWORD)brush, 0, 0);
+    measure("selobj.brushdc", 161, (DWORD)brush, 0, 0);
+    measure("setbrushorg.brush", 162, (DWORD)brush, 0, 0);
+    measure("setgfxmode.brush", 163, (DWORD)brush, 0, 0);
+    measure("gamma.brush", 165, (DWORD)brush, 0, 0);
+    measure("dibct.brush", 166, (DWORD)brush, 0, 0);
+    measure("createcompatbmp.brush", 168, (DWORD)brush, 0, 0);
 
     /* DC の型混線の掃引 — brush/rgn/1 を dc として (graceful のはず) */
     measure("mapmode.brush", 105, (DWORD)brush, 0, 0);

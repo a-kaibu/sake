@@ -364,8 +364,12 @@ fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u3
     if win.gdi.is_dead_dc(Hgdi(dc)) {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で NULL とする (membad プローブの select.garbage_dc)。
+    // 実機は GDI の表に無いハンドルを ERROR_INVALID_HANDLE で NULL とする (membad プローブの select.garbage_dc)。
+    // 型の違う有効な GDI オブジェクト (brush を dc に) はエラーを変えずに NULL (selobj.brushdc)。
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        if win.gdi.get(Hgdi(dc)).is_some() {
+            return Ok(Reply::Return(0));
+        }
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
     let (object, dc) = (Hgdi(object), Hgdi(dc));
@@ -613,6 +617,10 @@ fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, 
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetDIBColorTable";
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの dibct.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
     // 実機は NULL の出力を色表の検査より先に検証する (membad プローブの dibct.out_null)。
     if colors == 0 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);

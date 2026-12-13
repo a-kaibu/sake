@@ -95,14 +95,15 @@ pub(super) fn get_map_mode(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: [
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でないハンドルなら `End`
-/// - 後: 1 か 2 なら前の形を返して描画の形を変える。他は 0 を返して変えない
-/// - 変える: win.gdi
-/// - 失敗: 何も変えない
-pub(super) fn set_graphics_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, mode]: [u32; 2]) -> Result<Reply, End> {
+/// - 拒む: エラーを書けなければ `End`
+/// - 後: 1 か 2 なら前の形を返して描画の形を変える。他は 0 を返して変えない。DC でないハンドルは 0 と ERROR_INVALID_PARAMETER
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+pub(super) fn set_graphics_mode(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, mode]: [u32; 2]) -> Result<Reply, End> {
     let mode = mode.cast_signed();
+    // 実機は DC でないハンドルを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの setgfxmode.brush)。
     let Some(previous_state) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     };
     let previous = previous_state.mapping.graphics;
     if !(1..=2).contains(&mode) {
