@@ -184,6 +184,7 @@ IMPORT int WINAPI GetMenuState(void *menu, unsigned int id, unsigned int flags);
 IMPORT DWORD WINAPI CharLowerA(char *text);
 IMPORT int WINAPI GetStringTypeW(DWORD kind, const void *text, int len, void *types);
 IMPORT int WINAPI LCMapStringW(DWORD locale, DWORD flags, const void *text, int len, void *dest, int room);
+IMPORT long WINAPI CreateStreamOnHGlobal(void *global, int freeonrelease, void **out);
 IMPORT int WINAPI InsertMenuA(HANDLE menu, unsigned pos, unsigned flags, unsigned id, LPCSTR name);
 IMPORT HANDLE WINAPI CreateMenu(void);
 IMPORT int WINAPI PolylineTo(HANDLE dc, void *points, DWORD count);
@@ -596,6 +597,22 @@ static void body(void) {
     case 263: {
         void *menu = CreateMenu();
         call_result = (DWORD)GetMenuState(menu, (unsigned int)call_args[0], 0);
+        break;
+    }
+    case 270: {
+        /* IStream の Read (vtable[3]) — this=args0 (1 なら本物) ・buf・大きさ 1・&got */
+        static void **streamvt = NULL;
+        static void *stream = NULL;
+        if (!stream) {
+            void *g = (void *)GlobalAlloc(0x42, 16);
+            void **outp = (void **)(pages + 0x780);
+            CreateStreamOnHGlobal(g, 0, outp);
+            stream = *outp;
+            streamvt = *(void ***)stream;
+        }
+        DWORD(WINAPI *fn)(void *, void *, DWORD, void *) = (DWORD(WINAPI *)(void *, void *, DWORD, void *))streamvt[3];
+        void *self = call_args[0] == 1 ? stream : (void *)call_args[0];
+        call_result = (DWORD)fn(self, (void *)(pages + 0x500), 1, (void *)(pages + 0x600));
         break;
     }
     case 269: call_result = (DWORD)WideCharToMultiByte(0, 0, (const void *)(pages + 0x940), 2, (void *)(pages + 0x500), 4, (void *)call_args[0], NULL); break;
@@ -1982,6 +1999,8 @@ void entry(void) {
     measure("gstw.control", 267, (DWORD)(pages2 + 0x200), (DWORD)(pages + 0x500), 0);
     measure("gstw.inwild", 267, 0xdead0000, (DWORD)(pages + 0x500), 0);
     measure("gstw.outro", 267, (DWORD)(pages2 + 0x200), (DWORD)readonly_page, 0);
+    measure("istream.control", 270, 1, 0, 0);
+    measure("istream.null", 270, 0, 0, 0);
     measure("wcmb.defc_wild", 269, 0xdead0000, 0, 0);
     measure("wcmb.defc_control", 269, (DWORD)(pages + 0x600), 0, 0);
     measure("wcmb.defc_ro", 269, (DWORD)readonly_page, 0, 0);
@@ -2035,6 +2054,7 @@ void entry(void) {
     measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
     measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
     measure("getdib.info_null", 62, (DWORD)dc, 0, 0);
+    measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

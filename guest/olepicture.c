@@ -298,6 +298,44 @@ void entry(void) {
     show("GRAY", module, screen);
     flipped("GRAD", module, screen);
     flipped("NOISE", module, screen);
+    /* IStream::Read — 小さいブロックの流れを読む (位置の進み・端までの切り詰め・数の書き出し) */
+    {
+        HGLOBAL memory;
+        Unknown *stream;
+        void **vt;
+        LONG(WINAPI *read_fn)(Unknown *, void *, DWORD, DWORD *);
+        BYTE *bytes;
+        char buffer[8];
+        DWORD got;
+        memory = GlobalAlloc(0x42, 6);
+        bytes = (BYTE *)GlobalLock(memory);
+        bytes[0] = 0x11; bytes[1] = 0x22; bytes[2] = 0x33; bytes[3] = 0x44; bytes[4] = 0x55; bytes[5] = 0x66;
+        GlobalUnlock(memory);
+        put_value("streamread.create", (DWORD)CreateStreamOnHGlobal(memory, TRUE, &stream));
+        put("\r\n");
+        vt = *(void ***)stream;
+        read_fn = (LONG(WINAPI *)(Unknown *, void *, DWORD, DWORD *))vt[3];
+        buffer[0] = 0; buffer[1] = 0; buffer[2] = 0; buffer[3] = 0;
+        got = 0;
+        put_value("streamread.first", (DWORD)read_fn(stream, buffer, 2, &got));
+        put("\r\n");
+        put_value("streamread.got1", got);
+        put("\r\n");
+        put_value("streamread.bytes1", (DWORD)(BYTE)buffer[0] | ((DWORD)(BYTE)buffer[1] << 8));
+        put("\r\n");
+        put_value("streamread.rest", (DWORD)read_fn(stream, buffer, 8, &got));
+        put("\r\n");
+        put_value("streamread.got2", got);
+        put("\r\n");
+        put_value("streamread.bytes2", (DWORD)(BYTE)buffer[0] | ((DWORD)(BYTE)buffer[1] << 8) | ((DWORD)(BYTE)buffer[2] << 16) | ((DWORD)(BYTE)buffer[3] << 24));
+        put("\r\n");
+        put_value("streamread.end", (DWORD)read_fn(stream, buffer, 1, &got));
+        put("\r\n");
+        put_value("streamread.got3", got);
+        put("\r\n");
+        put_value("streamread.release", stream->vtbl->release(stream));
+        put("\r\n");
+    }
     ReleaseDC(NULL, screen);
     put("olepicture: end\r\n");
     ExitProcess(42);

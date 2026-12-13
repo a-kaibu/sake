@@ -141,6 +141,9 @@ impl Windows {
         if let GateTarget::Method(interface, slot) = target
             && slot > 2
             && count > 0
+            // ole32・oleaut32 の実装は検証しない — 実機はオブジェクトのメモリを直接読み、
+            // 登録の無い this は access violation となる (membad プローブの istream.null/zeros)。
+            && !matches!(com::INTERFACES[interface].module, "ole32" | "oleaut32")
         {
             let this = args[0];
             // 照合は DLL ごとではなく COM の全域 — DirectSound のオブジェクトを

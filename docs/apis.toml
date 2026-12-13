@@ -614,7 +614,7 @@ module = "ole32"
 name = "CreateStreamOnHGlobal"
 args = 3
 contract = "動かせるブロックの HGLOBAL の上の流れ (IStream) を参照 1 で作り、*ppstm に書いて S_OK。最後のエラーを 0 にする。流れは Release で参照が 0 になると HGLOBAL を解放する (fDeleteOnRelease が TRUE)。HGLOBAL の鍵の数は変えない。"
-unsupported = ["NULL の HGLOBAL (新しく確保する)", "fDeleteOnRelease が FALSE", "捨てた動かせるブロック", "固定のブロック", "Global・Local のブロックでない手", "NULL か書けない出力先"]
+unsupported = ["NULL の HGLOBAL (新しく確保する)", "捨てた動かせるブロック", "固定のブロック", "Global・Local のブロックでない手", "NULL か書けない出力先"]
 verified = ["olepicture.golden: stream"]
 
 [[api]]
@@ -3417,6 +3417,18 @@ unsupported = [
     "NULL か書けない出力先"
 ]
 verified = ["olepicture.golden: type.hr"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Read"
+args = 4
+contract = "位置からブロックの終わりまでのバイト (数えた数まで) を写して、読んだ数を書き、位置を進めて S_OK。"
+unsupported = [
+    "流れでないポインタ",
+    "読めるが流れか絵でないポインタ",
+    "4 GiB を超える位置"
+]
+verified = ["olepicture.golden: streamread.create, streamread.first, streamread.got1, streamread.bytes1, streamread.rest, streamread.got2, streamread.bytes2, streamread.end, streamread.got3, streamread.release"]
 
 [[api]]
 module = "ole32"

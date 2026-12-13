@@ -42,7 +42,7 @@ pub static ISTREAM: Interface = Interface {
         Slot::Missing("IStream::QueryInterface"),
         Slot::Missing("IStream::AddRef"),
         Slot::Api(api!("ole32", "IStream::Release", stream_release, 1)),
-        Slot::Missing("IStream::Read"),
+        Slot::Api(api!("ole32", "IStream::Read", stream_read, 4)),
         Slot::Missing("IStream::Write"),
         Slot::Missing("IStream::Seek"),
         Slot::Missing("IStream::SetSize"),
@@ -106,10 +106,14 @@ struct Picture {
 /// オブジェクトの種類。
 #[derive(Clone, Copy, Debug)]
 enum Kind {
-    /// HGLOBAL の上の流れ (Release で HGLOBAL を解放する)。
+    /// HGLOBAL の上の流れ。
     Stream {
         /// 動かせるブロックの手。
         global: u32,
+        /// Release で HGLOBAL を解放するか (CreateStreamOnHGlobal の fDeleteOnRelease)。
+        delete_on_release: bool,
+        /// 読み書きの位置 (ブロックの初めからのバイト)。
+        position: u64,
     },
     /// 絵。
     Picture(Picture),
@@ -176,7 +180,7 @@ fn new_object(win: &mut Windows, env: &mut Env<'_>, interface: &'static Interfac
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: NULL の HGLOBAL (新しく確保する)、fDeleteOnRelease が FALSE、動かせるブロックでない手 (Windows で測っていない)、
+/// - 拒む: NULL の HGLOBAL (新しく確保する)、動かせるブロックでない手 (Windows で測っていない)、
 ///   NULL か書けない出力先なら `End`。区画が尽きれば `Limit`
 /// - 後: 参照 1 の流れを作って出力先へ書き、最後のエラーを 0 にして S_OK @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: env, win
@@ -186,11 +190,10 @@ fn create_stream_on_hglobal(win: &mut Windows, env: &mut Env<'_>, at: At, [memor
     if memory == 0 {
         return Err(unsupported(API, "NULL の HGLOBAL (新しく確保する)"));
     }
-    if delete == 0 {
-        return Err(unsupported(API, "fDeleteOnRelease が FALSE"));
-    }
+    // 実機は fDeleteOnRelease が FALSE でも流れを作る — 解放するかどうかの違いだけ (membad プローブの
+    // istream.control は 0 で作っても S_OK)。
     global::moveable_contents(win, API, memory)?;
-    let stream = new_object(win, env, &ISTREAM, Kind::Stream { global: memory })?;
+    let stream = new_object(win, env, &ISTREAM, Kind::Stream { global: memory, delete_on_release: delete != 0, position: 0 })?;
     put(win, env, API, out, &stream.to_le_bytes())?;
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
@@ -206,7 +209,7 @@ fn create_stream_on_hglobal(win: &mut Windows, env: &mut Env<'_>, at: At, [memor
 /// - 失敗: 変えうる env, win — ビットマップや絵を作った後で書けずに止まる
 fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size, run_mode, iid, out]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "OleLoadPicture";
-    let Some(Object { kind: Kind::Stream { global: memory }, .. }) = win.pictures.objects.get(&stream).copied() else {
+    let Some(Object { kind: Kind::Stream { global: memory, .. }, .. }) = win.pictures.objects.get(&stream).copied() else {
         return Err(unsupported(API, "CreateStreamOnHGlobal の流れでない IStream"));
     };
     if size != 0 {
@@ -271,11 +274,85 @@ fn stream_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1]
         return Err(unsupported(API, "流れでないポインタ"));
     }
     let (refs, removed) = drop_ref(win, env, API, this)?;
-    if let Some(Kind::Stream { global: memory }) = removed {
+    if let Some(Kind::Stream { global: memory, delete_on_release: true, .. }) = removed {
         global::free_moveable(win, env, at, API, memory)?;
         win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     }
     Ok(Reply::Return(refs))
+}
+
+/// 流れの this を検査する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めるが登録の無いポインタか、流れでないオブジェクトなら `End`
+/// - 後: 流れなら `Ok` の内側。読めないメモリなら access violation の答え
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+fn stream_checked(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, this: u32) -> Result<Result<(), Reply>, End> {
+    // 実機は登録の無い this のメモリを読んで access violation となる (membad プローブの istream.null/zeros)。
+    // 実装はオブジェクトの先頭の欄を読む — 読めなければ access violation を伝播する。
+    // 読めるが登録の無いメモリは実機の読む中身次第 (種類の混線と同じく再現は不定) — Unsupported に留める。
+    if win.pictures.objects.get(&this).is_none() {
+        match crate::win::api::read_bytes::<4>(win, env, at, this)? {
+            Ok(_) => return Err(unsupported(api, "読めるが流れか絵でないポインタ")),
+            Err(reply) => return Ok(Err(reply)),
+        }
+    }
+    if !matches!(win.pictures.objects.get(&this), Some(Object { kind: Kind::Stream { .. }, .. })) {
+        return Err(unsupported(api, "流れでないポインタ"));
+    }
+    Ok(Ok(()))
+}
+
+/// 流れの位置を書き換えられる形で貸す。
+///
+/// # 契約
+/// - 前: [`stream_checked`] を通った this
+/// - 拒む: 流れが無ければ `End` (前を守れば起きない)
+/// - 後: (ブロックの手、位置を書き換えられる形)
+/// - 変える: win.pictures
+/// - 失敗: 何も変えない
+fn stream_position<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<(u32, &'a mut u64), End> {
+    match win.pictures.objects.get_mut(&this) {
+        Some(Object { kind: Kind::Stream { global, position, .. }, .. }) => Ok((*global, position)),
+        _ => Err(unsupported(api, "流れでないポインタ")),
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 流れでない、読めない・書けない入れ物なら `End`
+/// - 後: 位置からブロックの終わりまでのバイトを写して、読んだ数を書き、位置を進めて S_OK
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 読み書きの途中で止まる
+fn stream_read(win: &mut Windows, env: &mut Env<'_>, at: At, [this, buf, count, got_out]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "IStream::Read";
+    match stream_checked(win, env, at, API, this)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
+    let (global, position) = stream_position(win, API, this)?;
+    let position = *position;
+    let (data, size) = global::moveable_contents(win, API, global)?;
+    let remaining = u64::from(size).saturating_sub(position);
+    let reading = u64::from(count).min(remaining);
+    let start = u32::try_from(position).map_err(|_| unsupported(API, "4 GiB を超える位置"))?;
+    let len = usize::try_from(reading).map_err(|_| unsupported(API, "4 GiB を超える位置"))?;
+    let bytes = match crate::win::api::read_vec(win, env, at, data.wrapping_add(start), len)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, buf, &bytes)? {
+        return Ok(reply);
+    }
+    if got_out != 0 {
+        if let Err(reply) = crate::win::api::write_guest(win, env, at, got_out, &(len as u32).to_le_bytes())? {
+            return Ok(reply);
+        }
+    }
+    stream_position(win, API, this)?.1.clone_from(&(position + reading));
+    Ok(Reply::Return(S_OK))
 }
 
 /// 絵の状態。

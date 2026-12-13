@@ -175,4 +175,14 @@ NOISE flipped
   memory row 868484e0c8ca7e343af7b7c3484e61aebed58c6984dea1b5ca8c8c8d664a6b753357783bc4ded0bdc9cd6c605cddc0c98b6b944c3c715c6e9d
   memory row 857673401a1a9e454e7b3944405b656b909e7f5b798e475b823d2ea67f526d833580b06e002617c8dce7f2deeb9f7397713b8ed5afff252c65
   picture.release=0x00000000
+streamread.create=0x00000000
+streamread.first=0x00000000
+streamread.got1=0x00000002
+streamread.bytes1=0x00002211
+streamread.rest=0x00000000
+streamread.got2=0x00000004
+streamread.bytes2=0x66554433
+streamread.end=0x00000000
+streamread.got3=0x00000000
+streamread.release=0x00000000
 olepicture: end
