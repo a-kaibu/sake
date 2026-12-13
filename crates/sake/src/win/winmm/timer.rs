@@ -114,13 +114,14 @@ const TIMECAPS_LEN: u32 = 8;
 /// - 後: 大きさが TIMECAPS (8) 以上なら最初の 8 バイトに 1 と 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない @test(sake::timecaps timecaps::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn time_get_dev_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [caps, size]: [u32; 2]) -> Result<Reply, End> {
+fn time_get_dev_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [caps, size]: [u32; 2]) -> Result<Reply, End> {
     if caps == 0 || size < TIMECAPS_LEN {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     }
     let bytes: Vec<u8> = [PERIOD_MIN, PERIOD_MAX].iter().flat_map(|word| word.to_le_bytes()).collect();
-    if env.mem(win.process, |mem| mem.write(Va::new(caps), &bytes))?.is_err() {
-        return Err(unsupported("timeGetDevCaps", "書けない入れ物"));
+    // 実機は書けない入れ物を access violation とする (membad プローブの tgdc.badbuf)。
+    if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(caps), &bytes))? {
+        return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault)));
     }
     Ok(Reply::Return(TIMERR_NOERROR))
 }

@@ -57,8 +57,9 @@ fn sh_get_special_folder_path_a(win: &mut Windows, env: &mut Env<'_>, at: At, [_
     }
     let mut bytes = text.to_vec();
     bytes.push(0);
-    if env.mem(win.process, |mem| mem.write(Va::new(path), &bytes))?.is_err() {
-        return Err(unsupported(API, "書けない入れ物"));
+    // 実機は書けない入れ物を access violation とする (membad プローブの shsp.badbuf)。
+    if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(path), &bytes))? {
+        return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault)));
     }
     win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;
     Ok(Reply::Return(TRUE))

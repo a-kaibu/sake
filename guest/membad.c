@@ -19,6 +19,10 @@ IMPORT LPVOID WINAPI VirtualAlloc(LPVOID address, SIZE_T size, DWORD type, DWORD
 IMPORT BOOL WINAPI VirtualFree(LPVOID address, SIZE_T size, DWORD type);
 IMPORT BOOL WINAPI VirtualProtect(LPVOID address, DWORD size, DWORD protect, DWORD *old);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
+IMPORT DWORD WINAPI timeGetDevCaps(void *caps, DWORD size);
+IMPORT int WINAPI SHGetSpecialFolderPathA(void *wnd, char *out, int csidl, int create);
+IMPORT DWORD WINAPI CopyAcceleratorTableA(void *accel, void *out, int count);
+IMPORT HANDLE WINAPI LoadAcceleratorsA(void *inst, const char *name);
 IMPORT DWORD WINAPI GetModuleFileNameA(void *mod, char *out, DWORD size);
 IMPORT DWORD WINAPI GetFileVersionInfoSizeA(LPCSTR name, DWORD *handle);
 IMPORT BOOL WINAPI GetFileVersionInfoA(LPCSTR name, DWORD handle, DWORD size, void *data);
@@ -1642,6 +1646,20 @@ static void body(void) {
             line("vqv.badread", (DWORD)VerQueryValueA((void *)1, "\\", &v, &vl));
         }
         break;
+    case 351:
+        {
+            /* timeGetDevCaps の書けない入れ物 */
+            line("tgdc.ctrl", (DWORD)timeGetDevCaps((void *)(pages + 0x600), 8));
+            line("tgdc.bad", (DWORD)timeGetDevCaps((void *)1, 8));
+        }
+        break;
+    case 352:
+        {
+            /* SHGetSpecialFolderPathA の書けない入れ物 (CSIDL_PERSONAL=5) */
+            line("shsp.ctrl", (DWORD)SHGetSpecialFolderPathA(NULL, (char *)(pages + 0x600), 5, 0));
+            line("shsp.bad", (DWORD)SHGetSpecialFolderPathA(NULL, (char *)1, 5, 0));
+        }
+        break;
     case 303: call_result = (DWORD)CreateHatchBrush(2, call_args[0]); break;
     case 304: call_result = SetPixel((HANDLE)dc, 0, 0, call_args[0]); break;
     case 298:
@@ -3257,6 +3275,8 @@ void entry(void) {
 
 
     measure("vqv.badread", 350, 0, 0, 0);
+    measure("tgdc.badbuf", 351, 0, 0, 0);
+    measure("shsp.badbuf", 352, 0, 0, 0);
     measure("fv.badbuf", 347, 0, 0, 0);
     measure("fv.control", 348, 0, 0, 0);
     measure("delsel.bitmap", 345, 0, 0, 0);
