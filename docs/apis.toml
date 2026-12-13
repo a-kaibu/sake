@@ -316,7 +316,7 @@ module = "kernel32"
 name = "CloseHandle"
 args = 1
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["スレッドが待っている mutex を閉じる", "レジストリのキーのハンドル", "レジストリのキーのハンドル"]
+unsupported = ["スレッドが待っている mutex を閉じる"]
 verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close"]
 
 [[api]]
@@ -1372,7 +1372,7 @@ module = "kernel32"
 name = "GetExitCodeThread"
 args = 2
 contract = "終わったスレッドは終了コードを、動いているスレッドは STILL_ACTIVE (259) を書いて TRUE。出力先へ書けなければアクセス違反の例外。スレッド以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "レジストリのキーのハンドル"]
+unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
 verified = ["headless.golden: thread.code.ok, thread.code"]
 
 [[api]]
@@ -1396,7 +1396,7 @@ module = "kernel32"
 name = "GetFileSize"
 args = 2
 contract = "ファイルの長さの下の 32 ビットを返し、上の半分の指し先があれば上の 32 ビットを書く (成功は最後のエラーを変えない)。長さは同じファイルを開いた全てのハンドルで共有し、終わりの先に書けばそこまで伸びる。ファイルでないハンドルは INVALID_FILE_SIZE と ERROR_INVALID_HANDLE。"
-unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き", "レジストリのキーのハンドル"]
+unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
 verified = ["seek.golden: size.low, size.high, size.error, size.null_high"]
 
 [[api]]
@@ -1404,7 +1404,7 @@ module = "kernel32"
 name = "GetFileSizeEx"
 args = 2
 contract = "ファイルの長さを 64 ビットで書いて TRUE を返す (最後のエラーは変えない)。ファイルでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き", "レジストリのキーのハンドル"]
+unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
 verified = ["seek.golden: size_ex.ok, size_ex.low, size_ex.high, size_ex.error, event.size_ex"]
 
 [[api]]
@@ -1412,7 +1412,7 @@ module = "kernel32"
 name = "GetFileType"
 args = 1
 contract = "ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE を返す (ホストが受け取る流れで、端末ではない)。イベントやスレッドのハンドルと無効なハンドルは FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE。"
-unsupported = ["レジストリのキーのハンドル"]
+unsupported = []
 verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid, type.invalid.error"]
 
 [[api]]
@@ -1693,7 +1693,7 @@ module = "kernel32"
 name = "GetProcessAffinityMask"
 args = 3
 contract = "現在のプロセスの疑似ハンドルか、PROCESS_QUERY_INFORMATION で開いた自分のプロセスのハンドルなら、プロセスとシステムのマスク (ともに 0xF、4 つの CPU) を書いて TRUE で、最後のエラーを変えない。スレッドの疑似ハンドル・閉じたハンドル・無いハンドルは FALSE と ERROR_INVALID_HANDLE で、出力先を書かない。"
-unsupported = ["PROCESS_QUERY_INFORMATION の無いハンドル", "レジストリのキーのハンドル"]
+unsupported = ["PROCESS_QUERY_INFORMATION の無いハンドル"]
 verified = ["affinity.golden: ask.opened, ask.pseudo, ask.thread, ask.invalid, ask.closed"]
 
 [[api]]
@@ -4849,7 +4849,7 @@ module = "kernel32"
 name = "ResumeThread"
 args = 1
 contract = "スレッドの停止の数を一つ減らし、前の数を返す (CREATE_SUSPENDED で作ったスレッドは 1 を返して動き出す)。止まっていないスレッド・自分の疑似ハンドル・終わったスレッドは 0 で、最後のエラーを変えない。スレッドでないハンドルと無いハンドルは 0xFFFFFFFF と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスの疑似ハンドル", "レジストリのキーのハンドル"]
+unsupported = ["現在のプロセスの疑似ハンドル"]
 verified = ["suspended.golden: resume, after.wait, after.counter, after.code, resume.exited, resume.running, resume.self, resume.event, resume.invalid"]
 
 [[api]]
@@ -5103,7 +5103,7 @@ module = "kernel32"
 name = "SetEvent"
 args = 1
 contract = "イベントを通知状態にして TRUE。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["レジストリのキーのハンドル"]
+unsupported = []
 verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex"]
 
 [[api]]
@@ -5111,7 +5111,7 @@ module = "kernel32"
 name = "SetFilePointer"
 args = 4
 contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
-unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き", "レジストリのキーのハンドル"]
+unsupported = ["コンソールのハンドル", "同じファイルへの同時の同期読み書き"]
 verified = ["seek.golden: begin.2, end.minus_1, current.minus_3, negative, negative.kept, method.3, method.kept, past_end, high.low, high.no_room, high.kept.low, high.one.low, high.negative.low, high.sign.low, event.seek"]
 
 [[api]]
@@ -5303,7 +5303,7 @@ module = "kernel32"
 name = "SetThreadAffinityMask"
 args = 2
 contract = "動いているスレッド (止めて作ったもの・自分の疑似ハンドルを含む) に、プロセスのマスク 0xF の中の 0 でないマスクを与えると、前のマスク (始めは 0xF) を返して覚え、最後のエラーを変えない。0 か外のビットを含むマスクは 0 と ERROR_INVALID_PARAMETER で、マスクを変えない。無いハンドルは 0 と ERROR_INVALID_HANDLE。sake のスレッドの進め方はマスクで変わらない。"
-unsupported = ["終わったスレッド", "スレッドでないハンドルに割り当てられないマスク", "現在のプロセスの疑似ハンドル", "レジストリのキーのハンドル"]
+unsupported = ["終わったスレッド", "スレッドでないハンドルに割り当てられないマスク", "現在のプロセスの疑似ハンドル"]
 verified = ["affinity.golden: pin.first, pin.again, pin.zero, pin.outside, pin.after_refused, pin.pseudo, pin.pseudo.again, pin.invalid, worker.wait"]
 
 [[api]]
@@ -5649,7 +5649,7 @@ module = "kernel32"
 name = "WaitForSingleObject"
 args = 2
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ", "レジストリのキーのハンドル", "プロセスのハンドルの待機"]
+unsupported = ["ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ", "プロセスのハンドルの待機"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait"]
 
 [[api]]
