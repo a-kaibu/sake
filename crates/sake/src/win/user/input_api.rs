@@ -361,25 +361,31 @@ pub(super) fn get_cursor_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [poin
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 256 以上の仮想キーなら `End`
+/// - 拒む: なし
 /// - 後: 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn get_key_state(win: &mut Windows, _: &mut Env<'_>, at: At, [vk]: [u32; 1]) -> Result<Reply, End> {
-    let vk = u8::try_from(vk).map_err(|_| unsupported("GetKeyState", "256 以上の仮想キー"))?;
-    let value = win.user.queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk)));
+    // 実機は範囲外の仮想キーに 0 を返す (membad プローブの vk.256/vk.1000/vk.neg1)。
+    let value = match u8::try_from(vk) {
+        Ok(vk) => win.user.queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk))),
+        Err(_) => 0,
+    };
     Ok(Reply::Return(value))
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 256 以上の仮想キーなら `End`
+/// - 拒む: なし
 /// - 後: 今のキーの状態と、前に尋ねてから押されたかの印。その印は消す
 /// - 変える: win.user
 /// - 失敗: 何も変えない
 pub(super) fn get_async_key_state(win: &mut Windows, _: &mut Env<'_>, _: At, [vk]: [u32; 1]) -> Result<Reply, End> {
-    let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", "256 以上の仮想キー"))?;
-    Ok(Reply::Return(win.user.desktop.keys.async_state(Vk(vk))))
+    // 実機は範囲外の仮想キーに 0 を返す (membad プローブの vk 系列)。
+    match u8::try_from(vk) {
+        Ok(vk) => Ok(Reply::Return(win.user.desktop.keys.async_state(Vk(vk)))),
+        Err(_) => Ok(Reply::Return(0)),
+    }
 }
 
 /// KEYBDINPUT (INPUT の 4 バイト目から)。

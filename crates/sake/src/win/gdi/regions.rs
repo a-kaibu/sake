@@ -78,19 +78,20 @@ fn clamp32(v: i64) -> i32 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: ハンドルの番号が尽きたら `End`
 /// - 後: 領域を登録してハンドルを返す
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
-pub(crate) fn insert_region(win: &mut Windows, api: &'static str, region: Region) -> Result<u32, End> {
-    Ok(win.gdi.insert(Object::Region(region)).ok_or(unsupported(api, "ハンドルの番号が尽きた"))?.0)
+pub(crate) fn insert_region(win: &mut Windows, api: &'static str, region: Region) -> u32 {
+    // 実機はハンドルが尽きても音もなく NULL を返す (尽きるのは 10 億個の先で実際には起きない)。
+    let _ = api;
+    win.gdi.insert(Object::Region(region)).map_or(0, |handle| handle.0)
 }
 
 /// 楕円の領域を作る。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: ハンドルの番号が尽きたら `End`
+/// - 拒む: なし
 /// - 後: 楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域 (ハンドルはできる)。幅と高さが 1 から 16 なら実機で測った行ごとの区間 @test(sake::gdiellrgn gdiellrgn::the_gdiellrgn_scenario_matches_windows)
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
@@ -112,10 +113,10 @@ fn create_elliptic_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: 
         if let Some(area) = degenerate {
             areas.push(area);
         }
-        let handle = insert_region(win, "CreateEllipticRgn", Region::of_sorted(areas))?;
+        let handle = insert_region(win, "CreateEllipticRgn", Region::of_sorted(areas));
         return Ok(Reply::Return(handle));
     }
-    let handle = insert_region(win, "CreateEllipticRgn", Region::of_sorted(elliptic_bands(width, height, left, top)))?;
+    let handle = insert_region(win, "CreateEllipticRgn", Region::of_sorted(elliptic_bands(width, height, left, top)));
     Ok(Reply::Return(handle))
 }
 
@@ -184,7 +185,7 @@ fn normalize_rect(l: i64, t: i64, r: i64, b: i64) -> Area {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: ハンドルの番号が尽きたら `End`
+/// - 拒む: なし
 /// - 後: 角の丸い矩形の領域を作ってハンドルを返す。領域は右と下が 1 画素内側。角の走査は
 ///   大きい箱で測った表 (roundinsets) で、表に無い大きさは楕円の走査で近似する。
 ///   小さい箱での幅依存と角の縮小は未測定
@@ -198,14 +199,14 @@ fn create_round_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b,
     let (cw, ch) = (i64::from(cw.cast_signed()).abs(), i64::from(ch.cast_signed()).abs());
     if cw <= 1 || ch <= 1 || width <= 1 || height <= 1 {
         let plain = Area { left: area.left, top: area.top, right: area.right - 1, bottom: area.bottom - 1 };
-        let handle = insert_region(win, "CreateRoundRectRgn", Region::rect(plain))?;
+        let handle = insert_region(win, "CreateRoundRectRgn", Region::rect(plain));
         return Ok(Reply::Return(handle));
     }
     // 角が両方の次元で箱以上なら、領域は箱の楕円そのもの (rgprobe27 — c20x18・c30x25 とも
     // ellipse 20x18 と一致した)。
     if cw >= width && ch >= height {
         let bands = elliptic_bands(width, height, area.left, area.top);
-        let handle = insert_region(win, "CreateRoundRectRgn", Region::of_sorted(bands))?;
+        let handle = insert_region(win, "CreateRoundRectRgn", Region::of_sorted(bands));
         return Ok(Reply::Return(handle));
     }
     // 角は箱を超えない大きさに縮む (rgprobe11)。走査は roundinsets の表、無ければ楕円で近似。
@@ -240,7 +241,7 @@ fn create_round_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b,
             bottom: area.top.saturating_add(row).saturating_add(1),
         }
     });
-    let handle = insert_region(win, "CreateRoundRectRgn", Region::of_sorted(merge_rows(scans)))?;
+    let handle = insert_region(win, "CreateRoundRectRgn", Region::of_sorted(merge_rows(scans)));
     Ok(Reply::Return(handle))
 }
 
@@ -257,13 +258,13 @@ pub(super) fn ordered_box(points: [i32; 4]) -> Area {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: ハンドルの番号が尽きたら `End`
+/// - 拒む: なし
 /// - 後: 矩形の領域を作ってハンドルを返す。対角の二点の順は任意。幅か高さが 0 なら空の領域 (ハンドルはできる)
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 fn create_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: [u32; 4]) -> Result<Reply, End> {
     let area = ordered_box([l, t, r, b].map(u32::cast_signed));
-    let handle = insert_region(win, "CreateRectRgn", Region::rect(area))?;
+    let handle = insert_region(win, "CreateRectRgn", Region::rect(area));
     Ok(Reply::Return(handle))
 }
 
@@ -302,7 +303,7 @@ fn create_rect_rgn_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]
         Err(reply) => return Ok(reply),
     };
     let area = ordered_box([l, t, r, b]);
-    let handle = insert_region(win, API, Region::rect(area))?;
+    let handle = insert_region(win, API, Region::rect(area));
     Ok(Reply::Return(handle))
 }
 
@@ -535,7 +536,7 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
         verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
     }
     let region = Region::of_sorted(polygon_rows(&verts, winding));
-    let handle = insert_region(win, API, region)?;
+    let handle = insert_region(win, API, region);
     Ok(Reply::Return(handle))
 }
 
@@ -598,6 +599,6 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
         i = i.saturating_add(1);
     }
     let region = combine_scanline(&rows, &[], Mode::Or);
-    let handle = insert_region(win, API, region)?;
+    let handle = insert_region(win, API, region);
     Ok(Reply::Return(handle))
 }

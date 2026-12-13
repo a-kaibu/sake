@@ -247,9 +247,8 @@ fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name:
 /// - 失敗: 変えうる env — `change` の失敗
 fn create_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, security]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryA";
-    if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
-    }
+    // 実機はセキュリティ属性を受け付けて作る (membad プローブの secattr.valid)。属性は無視する。
+    let _ = security;
     change(win, env, at, API, name, Chars::Ansi, Change::CreateDirectory)
 }
 
@@ -261,9 +260,8 @@ fn create_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, secur
 /// - 失敗: 変えうる env — `change` の失敗
 fn create_directory_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name, security]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryW";
-    if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
-    }
+    // 実機はセキュリティ属性を受け付けて作る (membad プローブの secattr.valid)。属性は無視する。
+    let _ = security;
     change(win, env, at, API, name, Chars::Wide, Change::CreateDirectory)
 }
 

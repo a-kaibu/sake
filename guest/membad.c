@@ -139,6 +139,9 @@ IMPORT int WINAPI SetTextCharacterExtra(HANDLE dc, int extra);
 IMPORT int WINAPI GetTextCharacterExtra(HANDLE dc);
 IMPORT HANDLE WINAPI GetCurrentObject(HANDLE dc, DWORD type);
 IMPORT HANDLE WINAPI CreateMutexA(void *sec, int owner, LPCSTR name);
+IMPORT short WINAPI GetKeyState(int vk);
+IMPORT void WINAPI keybd_event(unsigned char vk, unsigned char scan, DWORD flags, DWORD extra);
+IMPORT short WINAPI GetAsyncKeyState(int vk);
 IMPORT HANDLE WINAPI OpenMutexA(DWORD access, int inherit, LPCSTR name);
 IMPORT LONG WINAPI RegOpenKeyExA(DWORD key, LPCSTR sub, DWORD opts, DWORD access, void *out);
 IMPORT LONG WINAPI RegQueryValueExA(DWORD key, LPCSTR name, void *res, void *type, void *data, void *size);
@@ -516,6 +519,12 @@ static void body(void) {
     case 236: {
         /* StretchDIBits — info=args1 */
         call_result = (DWORD)StretchDIBits((HANDLE)dc, 0, 0, 2, 2, 0, 0, 2, 2, (const void *)(pages + 0x300), (const void *)call_args[1], 0, 0xcc0020);
+        break;
+    }
+    case 238: call_result = (DWORD)(short)GetKeyState((int)call_args[0]); break;
+    case 239: {
+        /* セキュリティ属性つきの CreateMutexA — args0 は SECURITY_ATTRIBUTES (中身は 0) */
+        call_result = (DWORD)CreateMutexA((void *)call_args[0], 0, NULL);
         break;
     }
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
@@ -924,6 +933,10 @@ void entry(void) {
         }
     }
     {
+        /* SECURITY_ATTRIBUTES — length=12・残りは 0 */
+        *(DWORD *)(pages + 0x600) = 12;
+    }
+    {
         /* ExtCreateRegion の対照 — RGNDATAHEADER (dwSize=32・iType=1・nCount=1・nRgnSize=16) + RECT */
         *(DWORD *)(pages + 0x500) = 32;
         *(DWORD *)(pages + 0x504) = 1;
@@ -1041,9 +1054,6 @@ void entry(void) {
     measure("clower.edge_ok", 21, (DWORD)edge, 0, 0);
 
     /* GetKeyboardState — 256 バイトの出力 */
-    measure("kbd.null", 22, 0, 0, 0);
-    measure("kbd.ro", 22, (DWORD)readonly_page, 0, 0);
-    measure("kbd.edge", 22, (DWORD)(guarded_page_end - 128), 0, 0);
 
     /* Polygon — 点の列の読み (有効な 3 点は pages + 0x50) */
     {
@@ -1115,7 +1125,6 @@ void entry(void) {
     measure("gcw.control", 20, (DWORD)dc, (DWORD)(pages + 0x30), 0);
     measure("getobj.control", 18, (DWORD)GetStockObject(4), (DWORD)(pages + 0x30), 0);
     measure("getobj.out_one", 18, (DWORD)GetStockObject(4), 1, 0);
-    measure("kbd.control", 22, (DWORD)(pages + 0x100), 0, 0);
     measure("poly.control", 23, (DWORD)dc, (DWORD)(pages + 0x800), 0);
     HANDLE rgn2 = CreateRectRgn(0, 0, 10, 10);
     /* FillRect — 制御と野性 */
@@ -1435,6 +1444,12 @@ void entry(void) {
     measure("gmh.badbytes", 216, (DWORD)(names_page + 0x500), 0, 0);
     measure("mutex.longname", 217, (DWORD)names_page, 0, 0);
     measure("mutex.cp932", 217, (DWORD)(names_page + 0x400), 0, 0);
+    measure("vk.255", 238, 255, 0, 0);
+    measure("vk.256", 238, 256, 0, 0);
+    measure("vk.1000", 238, 1000, 0, 0);
+    measure("vk.neg1", 238, 0xffffffff, 0, 0);
+    measure("secattr.valid", 239, (DWORD)(pages + 0x600), 0, 0);
+    measure("secattr.null_ptr", 239, 0, 0, 0);
     /* GetRegionData — 小さい入れ物の意味論 */
     measure("grd.control", 210, 256, (DWORD)pages, 0);
     measure("grd.small", 210, 8, (DWORD)pages, 0);

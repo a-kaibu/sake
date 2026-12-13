@@ -677,7 +677,7 @@ pub(super) fn select_clip_path(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, m
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 領域のハンドルを作れなければ `End`
+/// - 拒む: なし
 /// - 後: パスの領域のハンドルを返してパスを消費する。閉じたパスが無ければ 0
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
@@ -692,7 +692,7 @@ pub(super) fn path_to_region(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u
         return Ok(Reply::Return(0));
     };
     use super::regions::insert_region;
-    let handle = insert_region(win, API, region)?;
+    let handle = insert_region(win, API, region);
     // 成功ならパスは消費される (gdipath.golden pathrgn.after)
     if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) {
         state.path = None;

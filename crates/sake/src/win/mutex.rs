@@ -151,9 +151,8 @@ pub(super) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
 /// - 失敗: 変えうる win, env — 合図を作れなければ ERROR_NO_SYSTEM_RESOURCES と 0
 fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned, name]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "CreateMutexA";
-    if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
-    }
+    // 実機はセキュリティ属性を受け付けて作る (membad プローブの secattr.valid)。属性は無視する。
+    let _ = security;
     let name = match read_name(win, env, at, API, name)? {
         Ok(Name::Null) | Ok(Name::Empty) => None,
         Ok(Name::Text(text)) => Some(text),

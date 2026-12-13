@@ -27,9 +27,8 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる env, win — 合図を作った後でハンドルが尽きれば合図を放してから止まる
 fn create_semaphore_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, initial, maximum, name]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "CreateSemaphoreA";
-    if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
-    }
+    // 実機はセキュリティ属性を受け付けて作る (membad プローブの secattr.valid)。属性は無視する。
+    let _ = security;
     if name != 0 {
         return Err(unsupported(API, "名前つきのセマフォ"));
     }

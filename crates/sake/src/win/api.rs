@@ -676,9 +676,8 @@ impl Events {
 /// - 失敗: 変えうる env — イベントを作った後でハンドルが尽きれば放してから止まる。最後のエラーを書く途中で止まる
 fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manual, initial, name]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "CreateEventA";
-    if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
-    }
+    // 実機はセキュリティ属性を受け付けて作る (membad プローブの secattr.valid)。属性は無視する。
+    let _ = security;
     let name = match read_name(win, env, at, API, name)? {
         Ok(Name::Null) | Ok(Name::Empty) => None,
         Ok(Name::Text(text)) => Some(text),
@@ -807,9 +806,8 @@ fn create_thread(
     [security, stack, start, parameter, flags, id_out]: [u32; 6],
 ) -> Result<Reply, End> {
     const API: &str = "CreateThread";
-    if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
-    }
+    // 実機はセキュリティ属性を受け付けて作る (membad プローブの secattr.valid)。属性は無視する。
+    let _ = security;
     let begin = match flags {
         0 => kome::Start::Ready,
         CREATE_SUSPENDED => kome::Start::Suspended,
