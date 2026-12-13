@@ -76,6 +76,16 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - DuplicateSoundBuffer は別ポインタに複写する。Compact は DS_OK、Initialize は作成済みで DSERR_ALREADYINITIALIZED、speaker config は 0x00140004 で SetSpeakerConfig は変えない
 - バッファの Initialize は引数が揃えば DSERR_ALREADYINITIALIZED。SetFormat は一次だけ通り、二次は DSERR_INVALIDCALL。Restore は lost でなくても DS_OK
 
+## membad プローブの運用 (2026-02 キャンペーンで確立)
+
+- 行の配置: 通る行は主ゾーン (最初から)、unsupported で止まる行は**本当の末尾**。
+  drawtext/getdib/qi_in*/pal_in*/registry 系は尾部 — 途中に置くとそれより後の行が全部届かない
+- 測定の定石: 型混線はブラシを渡すとほぼ全ての検証が剥き出しになる。ウィンドウは 0x578
+  (ERROR_INVALID_WINDOW_HANDLE)・カーネルの手は 0x6・GDI は関数ごとに 0x6/0x57/番兵
+- 奇癖の記録: InvalidateRect はエラーを立てながら TRUE・GlobalUnlock も同じ・
+  CloseHandle は疑似ハンドルで成功・FillRect はブラシの型を見ずに塗る
+- measure 行の重複に注意 — 追加スクリプトは count を確かめること
+
 ## COM の入力と出力の検証 (2026-02 membad プローブ comdd.qi_in*/pal_in* で測定)
 
 - COM のメソッドは入力ポインタを**検証しない** — QueryInterface に野性・縁の IID を、
