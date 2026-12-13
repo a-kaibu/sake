@@ -3216,7 +3216,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::BltFast"
 args = 6
 contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY は転送元の面のキーと同じ画素を写さない。DDBLTFAST_DESTCOLORKEY は DDERR_INVALIDPARAMS (宛先のキーは決められない)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
-unsupported = ["DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ", "形式の違う面の間の BltFast", "空か面の外へ出る転送元の矩形", "色のキーを決めていない転送元", "主面の画素への直のアクセス", "Lock した面への転送か、Lock した面からの転送", "上の 8 ビットが 0 でない画素の色のキーでの転送", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["NULL+4 の読める転送元", "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ", "形式の違う面の間の BltFast", "空か面の外へ出る転送元の矩形", "色のキーを決めていない転送元", "主面の画素への直のアクセス", "Lock した面への転送か、Lock した面からの転送", "上の 8 ビットが 0 でない画素の色のキーでの転送", "種類の違う DirectDraw のオブジェクト"]
 verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
 
 [[api]]
@@ -3328,7 +3328,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::SetClipper"
 args = 2
 contract = "面にクリッパを付け、その参照を一つ増やして DD_OK。クリッパに NULL なら外す。付け直しもでき、外れたクリッパの参照は一つ減る (実機: ddclip.golden)。"
-unsupported = ["種類の違う DirectDraw のオブジェクト"]
+unsupported = ["登録されていないクリッパ", "種類の違う DirectDraw のオブジェクト"]
 verified = ["ddraw.golden: primary.set_clipper", "ddclip.golden: setclipper, setempty, detach"]
 
 [[api]]
@@ -5357,7 +5357,7 @@ module = "ddraw"
 name = "IDirectDrawSurface7::AddAttachedSurface"
 args = 2
 contract = "深度面を描画先の面へ貼り付け、参照の数を増やして DD_OK"
-unsupported = ["深度でない面の貼り付け", "DirectDraw のオブジェクトでないポインタ", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["DirectDraw のオブジェクトでないポインタ", "種類の違う DirectDraw のオブジェクト"]
 verified = ["d3d7zbuf.golden: attach"]
 
 [[api]]
@@ -5885,7 +5885,7 @@ module = "ddraw"
 name = "IDirectDrawSurface::AddAttachedSurface"
 args = 2
 contract = "深度面を描画先の面へ貼り付け、参照の数を増やして DD_OK"
-unsupported = ["深度でない面の貼り付け", "種類の違う DirectDraw のオブジェクト"]
+unsupported = ["種類の違う DirectDraw のオブジェクト"]
 verified = ["d3d7zbuf.golden: attach"]
 
 [[api]]

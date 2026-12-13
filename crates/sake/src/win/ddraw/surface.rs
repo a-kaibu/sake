@@ -384,8 +384,12 @@ pub(super) fn set_clipper(win: &mut Windows, env: &mut Env<'_>, at: At, [this, c
     const API: &str = "IDirectDrawSurface7::SetClipper";
     surface(win, API, this)?;
     // 実機: オフスクリーン面にも付けられる。NULL は外し、付け直しもできる (ddclip.golden)。
+    // 種類の違うオブジェクト (DirectDraw 本体など) でも受け付けて DD_OK (membad プローブの comarg.setclipper_dd) —
+    // 付けた後で使うときの挙動は測っていない。
     if clipper != 0 {
-        clipper_mut(win, API, clipper)?;
+        if win.ddraw.objects.get(&clipper).is_none() {
+            return Err(unsupported(API, "登録されていないクリッパ"));
+        }
     }
     let previous = surface(win, API, this)?.clipper;
     if clipper != 0 {
@@ -680,6 +684,14 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, at: At, [this, x, y
         Ok(from) => from,
         Err(reply) => return Ok(reply),
     };
+    // 実機: NULL の転送元は面の内部 (NULL+4) を読もうとして access violation (membad プローブの comarg.bltfast_null)。
+    // 読み出しそのものを真似れば、読めない番地は自然に同じ例外になる。
+    if source == 0 {
+        match read_in(win, env, at, API, 4, 4)? {
+            Ok(_) => return Err(unsupported(API, "NULL+4 の読める転送元")),
+            Err(reply) => return Ok(reply),
+        }
+    }
     let (target, origin) = pair(win, API, this, source)?;
     pixels_of(target, API)?;
     // 実機: クリッパを付けた面への BltFast は DDERR_BLTFASTCANTCLIP で失敗し何も書かない (ddclip.golden の fast.clipped)。
@@ -1077,9 +1089,11 @@ pub(super) fn add_attached_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [t
     if win.ddraw.objects.get(&attached).is_some_and(|object| !matches!(object.kind, Kind::Surface(_))) {
         return Ok(Reply::Return(0x8876_000a));
     }
+    // 実機: 深度でない面の貼り付けは DDERR_CANNOTATTACHSURFACE (0x8876000a) で graceful に失敗する
+    // (membad プローブの comsig.attach_control — 有効な面同士でも)。
     let is_z = surface(win, API, attached)?.zbuffer;
     if !is_z {
-        return Err(unsupported(API, "深度でない面の貼り付け"));
+        return Ok(Reply::Return(0x8876_000a));
     }
     surface_mut(win, API, this)?.zbuf = Some(attached);
     let _ = retain(win, API, attached);

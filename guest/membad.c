@@ -2334,10 +2334,7 @@ void entry(void) {
     measure("getdibq.palcolors", 293, 0, 0, 1);
     measure("getdibq.mono_content", 291, 0, 0, 0);
     measure("getdibq.scr_content", 292, 0, 0, 0);
-    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
-    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
     measure("comsig.attach_control", 226, (DWORD)surf, 0, 0);
-    measure("comarg.bltfast_dd", 241, (DWORD)dd7, 0, 0);
     measure("comarg.bltfast_null", 241, 0, 0, 0);
     measure("comarg.setclipper_dd", 272, (DWORD)dd7, 0, 0);
     measure("etorect.wild", 234, 1, 0, 0);
@@ -2369,8 +2366,11 @@ void entry(void) {
     measure("addfont.inwild", 187, 1, (DWORD)(pages + 0xc00), 0);
     measure("addfont.outnull", 187, (DWORD)(pages + 0x300), 0, 0);
     measure("addfont.outro", 187, (DWORD)(pages + 0x300), (DWORD)readonly_page, 0);
-    measure("regenum.outnull", 186, 0, 0, 0);
     measure("ipic.width_zeros", 274, (DWORD)(pages + 0x700), (DWORD)(pages + 0x600), 0);
+    measure("regenum.outnull", 186, 0, 0, 0);
+    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
+    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("comarg.bltfast_dd", 241, (DWORD)dd7, 0, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }
