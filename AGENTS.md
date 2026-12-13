@@ -22,6 +22,19 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - ゲスト (i686 PE) のビルドには sake-testkit が要る: `cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest`
   (SAKE_LLVM_BIN 環境変数で LLVM を指定。clang は `C:\Users\kota\llvm-xz\clang+llvm-20.1.8-x86_64-pc-windows-msvc\bin` にもある)
 
+## BITMAPINFO・矩形の入力検証 (2026-02 membad 測定)
+
+- 読めない BITMAPINFO は一族で access violation — SetDIBits/GetDIBits/StretchDIBits で実測。
+  ただし NULL の扱いは API ごとに非対称: SetDIBits は NULL でも AV、StretchDIBits は 0 行で
+  graceful に返る。実測が唯一の権威で、一族だからといって一律に推論してはいけない
+- 見出しの読み出しはビットマップや転送の検査より先 — SetDIBits は DIB セクションでない
+  ビットマップでも AV する。実装で検証の順序を写すときは読み出しを先に置く
+- ExtCreateRegion: NULL のデータは 0、野性・縁は AV。ExtTextOutA の矩形はフラグ
+  (ETO_OPAQUE/ETO_CLIPPED) が無いと読まれない — 測定はフラグつきで
+- RectVisible は読めない矩形を SEH で保護して FALSE — AV する API と graceful な API が
+  混在するので API ごとの測定が要る
+- strdib の実機対照は白黒と色の混ざった転送 (機能債務) に遮られている — membad 尾部参照
+
 ## 検証の流儀
 
 - `scripts/ci/windows.sh` が三者一致 (Windows 実機・sake 実ホスト・sake 偽ホスト) を確かめる本体
