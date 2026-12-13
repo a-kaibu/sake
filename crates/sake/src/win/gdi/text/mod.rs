@@ -138,8 +138,9 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
+    // 実機は負の長さを graceful に 0 とする (membad プローブの tep.neglen)。
     if len & 0x8000_0000 != 0 {
-        return Err(unsupported(API, "負の長さ"));
+        return Ok(Reply::Return(0));
     }
     // 実機は (成功でも出力の検証に落ちても) 最後のエラーを 0 にする (membad プローブの tep.control/out_null/out_ro)。
     win.set_last_error(env, at.thread, WinError(0))?;
@@ -330,8 +331,9 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
     if size == 0 {
         return Ok(Reply::Return(0));
     }
+    // 実機は負の長さを graceful に 0 とする (membad プローブの tep.neglen)。
     if len & 0x8000_0000 != 0 {
-        return Err(unsupported(API, "負の長さ"));
+        return Ok(Reply::Return(0));
     }
     let len = usize::try_from(len).unwrap_or_default();
     // 実機は NULL の文字列をエラーで返す (membad プローブの tepex.in_null)。

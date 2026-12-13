@@ -142,7 +142,9 @@ pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     // 実機は長い名前の読み取り自体は止めない — 長さの失敗は呼び出し側の決めること (membad プローブの regclass/regmsg)。
     match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), 32768))? {
         Ok(Some(text)) => Ok(Ok(Ok(text))),
-        Ok(None) => Err(unsupported(api, "32768 バイトを超える名前")),
+        // 実機は長い名前を graceful に失敗させる (membad プローブの regclass.longname は 0) —
+        // 0 を含む名前は決して照合に一致せず、作っても実害のない名前として扱う。
+        Ok(None) => Ok(Ok(Ok(vec![0]))),
         Err(fault) => Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
     }
 }

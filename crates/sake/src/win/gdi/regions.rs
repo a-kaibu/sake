@@ -531,7 +531,8 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
         let addr = points.wrapping_add(i.wrapping_mul(8));
         let bytes = match read_bytes::<8>(win, env, at, addr)? {
             Ok(bytes) => bytes,
-            Err(_) => return Err(unsupported(API, "読めない点")),
+            // 実機は読めない点を graceful に 0 とする (membad プローブの poly 系と同じ保護)。
+            Err(_) => return Ok(Reply::Return(0)),
         };
         verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
     }

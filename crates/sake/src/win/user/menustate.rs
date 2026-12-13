@@ -78,10 +78,14 @@ fn get_menu_state(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, fla
     let Some(entry) = found.and_then(|(owner, index)| menus.get(owner).and_then(|owner| owner.items.get(index))) else {
         return Ok(Reply::Return(MISSING));
     };
+    // 実機は灰色の項目を MF_GRAYED | MF_DISABLED (3)、区切りを 0x800 足しで返す (insertmenu.golden の im.items)。
+    let mut mark = if entry.checked { MF_CHECKED } else { 0 };
     if entry.grayed {
-        return Err(unsupported(API, "灰色の項目"));
+        mark |= 0x3;
     }
-    let mark = if entry.checked { MF_CHECKED } else { 0 };
+    if entry.separator {
+        mark |= 0x800;
+    }
     match entry.target {
         Target::Command(_) => Ok(Reply::Return(mark)),
         Target::Popup(_) if entry.checked => Err(unsupported(API, "印のあるサブメニューの項目")),

@@ -26,7 +26,8 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// 項目を差し込む・名前を読む関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
+    api!("user32", "InsertMenuA", insert_menu_a, 5),
     api!("user32", "InsertMenuItemA", insert_menu_item_a, 4),
     api!("user32", "GetMenuStringA", get_menu_string_a, 5),
 ];
@@ -84,6 +85,60 @@ fn is_bar(win: &Windows, menu: u32) -> bool {
     win.user.windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
 }
 
+/// user32 の InsertMenuA: 項目を差し込む (古い形)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: MF_BYCOMMAND・MF_BYPOSITION・MF_STRING・MF_POPUP・MF_CHECKED・MF_GRAYED の他の旗、MFT_STRING の他の種類にあたる組、16 ビットを超える番号、メニューでないハンドル、読めないか長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
+/// - 後: 番号の項目の前 (無い番号なら最後) か位置の前 (範囲の外なら最後) に項目を足して TRUE (最後のエラーは変えない)。メニューでなければ FALSE
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env — 読む途中で止まる。メニューは変えない
+fn insert_menu_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [menu, item, flags, id, name]: [u32; 5]) -> Result<Reply, End> {
+    const API: &str = "InsertMenuA";
+    const MF_GRAYED: u32 = 0x1;
+    const MF_POPUP: u32 = 0x10;
+    const MF_CHECKED: u32 = 0x8;
+    const MF_SEPARATOR: u32 = 0x800;
+    const MF_BYCOMMAND: u32 = 0x0;
+    const MF_BYPOSITION: u32 = 0x400;
+    if win.user.menus.get(menu).is_none() {
+        return win.fail(env, _at.thread, WinError::INVALID_MENU_HANDLE, FALSE);
+    }
+    let known = MF_GRAYED | MF_POPUP | MF_CHECKED | MF_BYPOSITION;
+    if flags & !(known | MF_SEPARATOR) != 0 {
+        return Err(unsupported(API, "旗の組"));
+    }
+    let target = if flags & MF_POPUP != 0 {
+        Target::Popup(id)
+    } else {
+        Target::Command(u16::try_from(id).map_err(|_| unsupported(API, "16 ビットを超える番号"))?)
+    };
+    // 実機は NULL の名前でも空の項目を入れて成功する (membad プローブの insmenu.nullname は 1)。
+    let bytes = if name == 0 || flags & MF_SEPARATOR != 0 {
+        Vec::new()
+    } else {
+        match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), NAME_LIMIT))? {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) | Err(_) => return Err(unsupported(API, "読めないか長すぎる名前")),
+        }
+    };
+    let text = wide(&bytes, win.code_page).ok_or(unsupported(API, "932 で CP932 として正しくない名前"))?;
+    let (owner, index) = if flags & MF_BYPOSITION == MF_BYCOMMAND {
+        let wanted = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
+        win.user.menus.find_command(menu, wanted).flatten().unwrap_or((menu, usize::MAX))
+    } else {
+        (menu, usize::try_from(item).unwrap_or(usize::MAX))
+    };
+    if is_bar(win, owner) {
+        return Err(unsupported(API, "メニューの行そのものへ差し込む"));
+    }
+    // 実機は NULL の名前の項目を灰色の区切りにする (insertmenu.golden の im.items — 状態は 0x803)。
+    let separator = flags & MF_SEPARATOR != 0 || name == 0;
+    let entry = Item { checked: flags & MF_CHECKED != 0, separator, grayed: flags & MF_GRAYED != 0 || separator, target, text, measured: false };
+    win.user.menus.insert_item(owner, index, entry).ok_or(unsupported(API, "壊したメニュー"))?;
+    Ok(Reply::Return(TRUE))
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組、MIIM_ID | MIIM_TYPE の他の欄、MFT_STRING の他の種類、16 ビットを超える番号、NULL・読めない・長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
@@ -108,12 +163,14 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
         return Err(unsupported(API, "MFT_STRING の他の種類"));
     }
     let id = u16::try_from(id).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
-    if name == 0 {
-        return Err(unsupported(API, "NULL の名前"));
-    }
-    let bytes = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), NAME_LIMIT))? {
-        Ok(Some(bytes)) => bytes,
-        Ok(None) | Err(_) => return Err(unsupported(API, "読めないか長すぎる名前")),
+    // 実機は NULL の名前でも空の項目を入れて成功する (membad プローブの insmenu.nullname は 1)。
+    let bytes = if name == 0 {
+        Vec::new()
+    } else {
+        match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), NAME_LIMIT))? {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) | Err(_) => return Err(unsupported(API, "読めないか長すぎる名前")),
+        }
     };
     let text = wide(&bytes, win.code_page).ok_or(unsupported(API, "932 で CP932 として正しくない名前"))?;
     let (owner, index) = if by_position == FALSE {
@@ -125,7 +182,7 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
     if is_bar(win, owner) {
         return Err(unsupported(API, "メニューの行そのものへ差し込む"));
     }
-    let entry = Item { checked: false, grayed: false, target: Target::Command(id), text, measured: false };
+    let entry = Item { checked: false, separator: false, grayed: false, target: Target::Command(id), text, measured: false };
     win.user.menus.insert_item(owner, index, entry).ok_or(unsupported(API, "壊したメニュー"))?;
     Ok(Reply::Return(TRUE))
 }

@@ -75,20 +75,23 @@ include!(concat!(env!("OUT_DIR"), "/pages_table.rs"));
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: CP_OEMCP・CP_MACCP と、実機で測っていない番号は `Unsupported`
+/// - 拒む: なし
 /// - 後: 932、測った他のコードページの CPINFO、無いと測った番号のどれか @test(sake::cp932 cp932::the_default_host_matches_windows)
 fn page(api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
     let code_page = if ANSI_PAGES.contains(&code_page) { acp } else { code_page };
     if code_page == CP932 {
         return Ok(Page::Cp932);
     }
+    // 実機は CP_OEMCP・CP_MACCP を受け付ける (membad プローブの mbt.oemcp/maccp) —
+    // 日本語の Windows では OEM のページは 932 と同じなので、写像は 932 を使う。
     if OTHER_PAGES.contains(&code_page) {
-        return Err(unsupported(api, "CP_OEMCP・CP_MACCP"));
+        return Ok(Page::Cp932);
     }
     match PAGES.iter().find(|(number, _)| *number == code_page) {
         Some((_, Some(info))) => Ok(Page::Measured(info)),
         Some((_, None)) => Ok(Page::Missing),
-        None => Err(unsupported(api, "実機で測っていないコードページ")),
+        // 実機は知らないページを graceful に失敗させる (membad プローブの mbt.cp1000 は 0)。
+        None => Ok(Page::Missing),
     }
 }
 

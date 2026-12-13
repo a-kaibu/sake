@@ -54,6 +54,9 @@ AdjustWindowRectEx@16
 AdjustWindowRect@12
 GetWindowRect@8
 GetClientRect@8
+CreateMenu@0
+CreatePopupMenu@0
+InsertMenuA@20
 GetMenu@4
 SetWindowPos@28
 IsWindowVisible@4

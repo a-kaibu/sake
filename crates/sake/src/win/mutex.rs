@@ -113,6 +113,8 @@ pub(super) enum Name {
     Empty,
     /// 名前のバイト (終わりの 0 を含めない)。
     Text(Vec<u8>),
+    /// 限界を超える名前 — 実機は graceful に失敗させる (membad プローブの mutex.len33000)。
+    TooLong,
 }
 
 /// `api` の名前の引数 `name` を読む。
@@ -131,7 +133,7 @@ pub(super) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
     let limit = 32768usize;
     let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
         Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(api, "32768 バイトを超える名前")),
+        Ok(None) => return Ok(Ok(Name::TooLong)),
         // 実機は野性の名前を検証しない — access violation (membad プローブの mutex/event.in_one)。
         Err(fault) => return Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     };
@@ -156,6 +158,8 @@ fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned
     let name = match read_name(win, env, at, API, name)? {
         Ok(Name::Null) | Ok(Name::Empty) => None,
         Ok(Name::Text(text)) => Some(text),
+        // 実機は限界を超える名前を graceful に失敗させる (membad プローブの mutex.len33000 は NULL)。
+        Ok(Name::TooLong) => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0),
         Err(reply) => return Ok(reply),
     };
     if let Some(key) = name.as_deref().and_then(|name| win.mutexes.named(name)) {
@@ -217,6 +221,7 @@ fn open_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [access, inherit, 
     let error = match read_name(win, env, at, API, name)? {
         Ok(Name::Null) => WinError::INVALID_PARAMETER,
         Ok(Name::Empty) => WinError::INVALID_HANDLE,
+        Ok(Name::TooLong) => WinError::INVALID_PARAMETER,
         Err(reply) => return Ok(reply),
         Ok(Name::Text(text)) => match win.mutexes.named(&text) {
             None => WinError::FILE_NOT_FOUND,

@@ -38,6 +38,9 @@ IMPORT int WINAPI GetMenuItemCount(HMENU menu);
 IMPORT UINT WINAPI GetMenuItemID(HMENU menu, int position);
 IMPORT UINT WINAPI GetMenuState(HMENU menu, UINT item, UINT flags);
 IMPORT BOOL WINAPI InsertMenuItemA(HMENU menu, UINT item, BOOL by_position, const MENUITEMINFOA *info);
+IMPORT HMENU WINAPI CreateMenu(void);
+IMPORT HMENU WINAPI CreatePopupMenu(void);
+IMPORT BOOL WINAPI InsertMenuA(HMENU menu, UINT item, UINT flags, UINT id, LPCSTR name);
 IMPORT int WINAPI GetMenuStringA(HMENU menu, UINT item, char *text, int size, UINT flags);
 
 #define WS_NSCRIPTER 0x02CA0000u
@@ -204,6 +207,29 @@ void entry(void) {
     string("string.nested", other, 40004, 16, MF_BYCOMMAND, 1);
     string("string.missing", fonts, 9999, 16, MF_BYCOMMAND, 1);
     string("string.outside", fonts, 50, 16, MF_BYPOSITION, 1);
+
+    /* CreateMenu と InsertMenuA (古い形) */
+    {
+        HMENU fresh = CreateMenu();
+        HMENU popup = CreatePopupMenu();
+        put("createmenu.ok=");
+        put_hex(fresh != NULL);
+        put("\r\n");
+        put("createpopup.ok=");
+        put_hex(popup != NULL);
+        put("\r\n");
+        SetLastError(MARK);
+        value("im.plain", (DWORD)InsertMenuA(fresh, 0, MF_BYPOSITION, 100, "Alpha"));
+        SetLastError(MARK);
+        value("im.second", (DWORD)InsertMenuA(fresh, 1, MF_BYPOSITION, 101, "Beta"));
+        SetLastError(MARK);
+        value("im.nullname", (DWORD)InsertMenuA(fresh, 2, MF_BYPOSITION, 102, NULL));
+        SetLastError(MARK);
+        value("im.checked", (DWORD)InsertMenuA(fresh, 3, MF_BYPOSITION | 8, 103, "Checked"));
+        SetLastError(MARK);
+        value("im.badmenu", (DWORD)InsertMenuA((HMENU)0x1234, 0, MF_BYPOSITION, 104, "Bad"));
+        dump("im.items", fresh);
+    }
 
     put("insertmenu: exit\r\n");
     ExitProcess(42);

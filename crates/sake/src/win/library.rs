@@ -117,7 +117,8 @@ fn get_module_handle_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
     // 実機は長い名前でも照合して失敗するだけ (membad プローブの gmh.longname) — 読む限界は実用上届かない大きさに。
     let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), 32768))? {
         Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(API, "32768 バイトを超える名前")),
+        // 実機は長い名前でも照合して失敗するだけ — 途中に 0 を含む名前は C 文字列からは読めないので決して一致しない。
+        Ok(None) => vec![0],
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
     // 実機は名前をバイトの列として扱う — ASCII 外でも照合するので、バイトを同じ番号の文字に写して保持する (membad プローブの名前系)。

@@ -20,7 +20,6 @@ fragment	crates/sake/src/win/ddraw/surface.rs#get_surface_desc crates/sake/src/w
 exact	crates/sake/src/win/ddraw/api.rs#guid crates/sake/src/win/dsound/api.rs#guid	GUID の小さい端の並べ方は COM の規格そのもので、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 exact	crates/sake/src/win/ddraw/api.rs#write_out crates/sake/src/win/dsound/api.rs#dwrite	ゲストメモリへの書き出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 fragment	crates/sake/src/win/ddraw/api.rs#read_in crates/sake/src/win/dsound/api.rs#dread	ゲストメモリの読み出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
-fragment	crates/sake/src/win/api.rs#create_event_a crates/sake/src/win/mutex.rs#create_mutex_a	同じ名前のオブジェクトを引く入口の骨格は並行するが、イベントは kome の ObjectId を直接保持して参照を増やし、mutex は鍵の表で所有と放棄を管理する。存続の規則が違うので意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#fill_rect crates/sake/src/win/gdi/draw.rs#invert_rect	RECT の検査と装置の座標への写しは矩形を扱う関数に共通の骨格で、画素の変え方 (ブラシと反転) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#read_points crates/sake/src/win/gdi/draw.rs#set_position_to_point	点の列を読む骨格は共通だが、片方は装置に変換して集め、片方は論理のまま位置だけを移す。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#draw_arc_shape crates/sake/src/win/gdi/draw.rs#rectangle crates/sake/src/win/gdi/draw.rs#round_rect	装置の座標への写しと逆転の正規化は矩形を扱う関数に共通の骨格で、描く中身は別。意図した写し
@@ -77,3 +76,5 @@ fragment	crates/sake/src/win/ddraw/surface.rs#blt crates/sake/src/win/ddraw/surf
 fragment	crates/sake/src/win/ddraw/surface.rs#free_private_data crates/sake/src/win/ddraw/surface.rs#get_private_data crates/sake/src/win/ddraw/surface.rs#set_private_data	GUID を読む形は測った規則で同じ — 3 つのデータ操作の写し。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive	索引の有無で同じ頂点の読み方を 2 度書く — draw_xyz_primitive の中の写し。意図した写し
 fragment	crates/sake/src/win/ddraw/legacy.rs#create_surface2 crates/sake/src/win/ddraw/legacy.rs#create_surface4	版ごとの記述の大きさの検査 — 2 つの写し。意図した写し
+fragment	crates/sake/src/win/api.rs#create_event_a crates/sake/src/win/mutex.rs#create_mutex_a	イベントとミューテックスの名前の読みは同じ規則 — 意図した写し
+fragment	crates/sake/src/win/user/insertmenu.rs#insert_menu_a crates/sake/src/win/user/insertmenu.rs#insert_menu_item_a	古い形と新しい形で同じ項目を入れる — 意図した写し

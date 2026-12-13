@@ -123,7 +123,8 @@ fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: 
     // 実機は長い名前でも照合して失敗するだけ (membad プローブの gmh.longname) — 読む限界は実用上届かない大きさに。
     let bytes = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), 32768))? {
         Ok(Some(bytes)) => bytes,
-        Ok(None) => return Err(unsupported(api, "32768 バイトを超える名前")),
+        // 実機は長い名前でも照合して失敗するだけ — 途中に 0 を含む名前は C 文字列からは読めないので決して一致しない。
+        Ok(None) => vec![0],
         Err(fault) => return Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
     };
     // 実機は名前をバイトの列として扱う — ASCII 外でも照合するので、バイトを同じ番号の文字に写して保持する (membad プローブの名前系)。
@@ -208,8 +209,9 @@ fn data_file(win: &mut Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — ページを置くか最後のエラーを書く途中で止まる
 fn load(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Reply, End> {
+    // 実機は NULL の名前を graceful に失敗させる (membad プローブの llib.null は NULL)。
     if name == 0 {
-        return Err(unsupported(api, "NULL の名前"));
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     let text = match read_name(win, env, at, api, name)? {
         Ok(text) => text,

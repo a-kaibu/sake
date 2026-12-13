@@ -30,7 +30,9 @@ use crate::win::{Env, Reply, Windows, access_violation};
 include!(concat!(env!("OUT_DIR"), "/menu_table.rs"));
 
 /// メニューの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 7] = [
+    api!("user32", "CreateMenu", create_menu, 0),
+    api!("user32", "CreatePopupMenu", create_popup_menu, 0),
     api!("user32", "LoadMenuA", load_menu_a, 2),
     api!("user32", "GetMenuItemCount", get_menu_item_count, 1),
     api!("user32", "GetSubMenu", get_sub_menu, 2),
@@ -98,6 +100,8 @@ pub enum Target {
 pub struct Item {
     /// 印 (MF_CHECKED) がついているか。
     pub checked: bool,
+    /// 区切りか (MF_SEPARATOR)。実機は NULL の名前の項目を区切りにする (insertmenu.golden の im.items)。
+    pub separator: bool,
     /// 灰色の (選べない、MF_GRAYED) 項目か。Windows 実機 (guest/translateaccel.golden) の TranslateAcceleratorA は、
     /// ポップアップの中の灰色の項目には WM_COMMAND を送らない。
     pub grayed: bool,
@@ -409,12 +413,37 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
             Some(id) => Target::Command(id),
             None => Target::Popup(parse(reader, menus, depth.saturating_add(1))?),
         };
-        menu.items.push(Item { checked: flags & MF_CHECKED != 0, grayed: flags & MF_GRAYED != 0, target, text, measured: false });
+        menu.items.push(Item { checked: flags & MF_CHECKED != 0, separator: false, grayed: flags & MF_GRAYED != 0, target, text, measured: false });
         if flags & MF_END != 0 {
             break;
         }
     }
     menus.insert(menu).ok_or(unsupported(API, "尽きたメニューのハンドル"))
+}
+
+/// user32 の CreateMenu: 空のメニューを作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ハンドルが尽きれば `End`
+/// - 後: 空のメニューのハンドル。最後のエラーは変えない
+/// - 変える: win
+/// - 失敗: 何も変えない
+fn create_menu(win: &mut Windows, _env: &mut Env<'_>, _at: At, _args: [u32; 0]) -> Result<Reply, End> {
+    let handle = win.user.menus.insert(Menu::default()).ok_or(End::Limit(crate::win::Resource::HostMemory))?;
+    Ok(Reply::Return(handle))
+}
+
+/// user32 の CreatePopupMenu: 空のポップアップのメニューを作る (中身は CreateMenu と同じく空のメニュー)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ハンドルが尽きれば `End`
+/// - 後: 空のメニューのハンドル。最後のエラーは変えない
+/// - 変える: win
+/// - 失敗: 何も変えない
+fn create_popup_menu(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 0]) -> Result<Reply, End> {
+    create_menu(win, env, at, args)
 }
 
 /// 資源のメニューを読む。

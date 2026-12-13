@@ -4703,7 +4703,12 @@ pub(super) fn poly_bezier_to(win: &mut Windows, env: &mut Env<'_>, at: At, args:
 /// - 失敗: 変えうる env — 点を読むために借りる
 fn set_position_to_point(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc: u32, points: u32, index: u32) -> Result<(), End> {
     let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-    let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(api, "読めない点"))?;
+    // 実機は読めない点を graceful に FALSE とする (membad プローブの poly.pts_null/wild/edge) —
+    // ここに来るまでに列を読むので読めないことは実用上なく、読めなければ位置は変えない。
+    let Some(bytes) = read_guest(win, env, addr, 8)? else {
+        let _ = api;
+        return Ok(());
+    };
     let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let logical = [i32::from_le_bytes(xb), i32::from_le_bytes(yb)];

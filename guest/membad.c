@@ -167,6 +167,10 @@ IMPORT void *WINAPI GetDC(void *wnd);
 IMPORT int WINAPI GetTextFaceA(HANDLE dc, int len, char *out);
 IMPORT DWORD WINAPI GlobalGetAtomNameA(unsigned short atom, char *out, int len);
 IMPORT unsigned short WINAPI GlobalAddAtomA(LPCSTR name);
+IMPORT void *WINAPI LoadLibraryA(LPCSTR name);
+IMPORT int WINAPI InsertMenuA(HANDLE menu, unsigned pos, unsigned flags, unsigned id, LPCSTR name);
+IMPORT HANDLE WINAPI CreateMenu(void);
+IMPORT int WINAPI PolylineTo(HANDLE dc, void *points, DWORD count);
 IMPORT int WINAPI GetProcessAffinityMask(DWORD proc, void *out1, void *out2);
 IMPORT LONG WINAPI GetBitmapBits(HANDLE bmp, LONG len, void *out);
 IMPORT int WINAPI GetTextExtentExPointA(HANDLE dc, LPCSTR text, int len, int maxwidth, void *fit, void *partial, void *size);
@@ -539,6 +543,32 @@ static void body(void) {
         break;
     }
     case 243: call_result = (DWORD)GlobalAddAtomA((LPCSTR)call_args[0]); break;
+    case 244: {
+        /* GetTextExtentPoint32A — 長さは args1 (負の計測用)。出力は pages */
+        call_result = (DWORD)GetTextExtentPoint32A((HANDLE)dc, "ab", (int)call_args[1], (void *)(pages + 0x20));
+        break;
+    }
+    case 245: call_result = (DWORD)LoadLibraryA((LPCSTR)call_args[0]); break;
+    case 246: call_result = (DWORD)MultiByteToWideChar(call_args[1], 0, (LPCSTR)(pages + 0x9b0), 1, (void *)(pages + 0x30), 4); break;
+    case 248: {
+        /* InsertMenuA — メニューはケースの中で作る。名前は args1 */
+        HANDLE imenu = CreateMenu();
+        call_result = (DWORD)InsertMenuA(imenu, 0, 0, 100, (LPCSTR)call_args[1]);
+        break;
+    }
+    case 249: {
+        /* PolylineTo — 点は args0・数は args1 */
+        static const int pts[4] = {0, 0, 10, 10};
+        if (call_args[0] == 1) { call_result = (DWORD)PolylineTo((HANDLE)dc, (void *)pts, 2); }
+        else { call_result = (DWORD)PolylineTo((HANDLE)dc, (void *)call_args[0], 2); }
+        break;
+    }
+    case 250: {
+        /* RegQueryValueExA — hkcr の Environment に対して、出力は args0・大きさは pages+0x38 */
+        *(DWORD *)(pages + 0x38) = 8;
+        call_result = (DWORD)RegQueryValueExA(0x80000000u, "OS", NULL, NULL, (void *)call_args[0], (DWORD *)(pages + 0x38));
+        break;
+    }
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
     case 211: {
         /* DirectDrawCreateEx with outer */
@@ -779,6 +809,8 @@ static void *hpal;
 static char *readonly_page;
 static DWORD freed_ok;
 
+static char *pages3;
+
 static void setup_pages(void) {
     DWORD old;
     pages = (char *)VirtualAlloc(NULL, 0x2000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
@@ -790,6 +822,7 @@ static void setup_pages(void) {
     readonly_page = (char *)VirtualAlloc(NULL, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     readonly_page[0] = 1;
     VirtualProtect(readonly_page, 0x1000, 0x02 /* PAGE_READONLY */, &old);
+    pages3 = (char *)VirtualAlloc(NULL, 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
 }
 
 void entry(void) {
@@ -1141,6 +1174,12 @@ void entry(void) {
             pages2[0x200 + 256] = 0;
             for (ai = 0; ai < 300; ai = ai + 1) pages2[0x400 + ai] = 'b';
             pages2[0x400 + 300] = 0;
+        }
+        {
+            /* 33000 バイトの名前 — pages3 に */
+            int ni;
+            for (ni = 0; ni < 33000; ni = ni + 1) pages3[ni] = 'n';
+            pages3[33000] = 0;
         }
         /* pages + 0x40 に矩形 (0,0)-(8,8) */
         {
@@ -1502,6 +1541,21 @@ void entry(void) {
     measure("atom.len256", 243, (DWORD)(pages2 + 0x200), 0, 0);
     measure("atom.len300", 243, (DWORD)(pages2 + 0x400), 0, 0);
     measure("atom.control", 243, (DWORD)(pages + 0x9b0), 0, 0);
+    measure("tep.neglen", 244, 0, 0xfffffffe, 0);
+    measure("tep.len0", 244, 0, 0, 0);
+    measure("llib.null", 245, 0, 0, 0);
+    measure("llib.missing", 245, (DWORD)(pages + 0x9b0), 0, 0);
+    measure("mbt.acp", 246, 0, 0, 0);
+    measure("mbt.oemcp", 246, 0, 1, 0);
+    measure("mbt.maccp", 246, 0, 2, 0);
+    measure("mbt.cp932", 246, 0, 932, 0);
+    measure("mbt.cp1000", 246, 0, 1000, 0);
+    measure("mutex.len33000", 39, (DWORD)pages3, 0, 0);
+    measure("poly.control", 249, 1, 0, 0);
+    measure("poly.pts_null", 249, 0, 0, 0);
+    measure("poly.pts_wild", 249, 0xdead0000, 0, 0);
+    measure("poly.pts_edge", 249, (DWORD)(pages + 0x1000 - 4), 0, 0);
+    measure("insmenu.nullname", 248, 0, 0, 0);
     measure("vk.255", 238, 255, 0, 0);
     measure("vk.256", 238, 256, 0, 0);
     measure("vk.1000", 238, 1000, 0, 0);

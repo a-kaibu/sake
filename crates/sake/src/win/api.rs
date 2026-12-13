@@ -681,6 +681,8 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
     let name = match read_name(win, env, at, API, name)? {
         Ok(Name::Null) | Ok(Name::Empty) => None,
         Ok(Name::Text(text)) => Some(text),
+        // 実機は限界を超える名前を graceful に失敗させる (membad プローブの mutex.len33000)。
+        Ok(Name::TooLong) => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0),
         Err(reply) => return Ok(reply),
     };
     if let Some(object) = name.as_deref().and_then(|name| win.events.named(name)) {
