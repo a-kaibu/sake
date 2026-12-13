@@ -5,7 +5,7 @@
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。EnumSurfaces は DOESEXIST の
 //! 組み合わせを要し、面は作ったのと逆の順で列挙する。GetFourCCCodes は DD_OK で個数を変えない。
 
-use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_word, surface, write_out};
+use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_in, read_word, surface, write_out};
 use super::vtables::IDIRECTDRAWSURFACE7;
 use super::surface::describe;
 use super::Kind;
@@ -278,37 +278,84 @@ const MODES: &[(u32, u32, u32)] = &[
 /// - 後: モードの記述で呼び返しを呼び、続きは次のモード
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn call_mode(next: usize, target: u32, ctx: u32) -> Result<Reply, End> {
-    let &(width, height, bpp) = MODES.get(next).ok_or(crate::win::state("列挙のモードの番号"))?;
+fn call_mode(next: usize, target: u32, ctx: u32, modes: &[u32]) -> Result<Reply, End> {
+    let entry = modes.get(next.wrapping_mul(4)..next.wrapping_mul(4).wrapping_add(4)).ok_or(crate::win::state("列挙のモードの番号"))?;
+    let (width, height, bpp, refresh) = (entry[0], entry[1], entry[2], entry[3]);
     // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。
     let mut desc = [0u8; 0x7c];
     desc[0..4].copy_from_slice(&0x7cu32.to_le_bytes());
     desc[4..8].copy_from_slice(&0x4100eu32.to_le_bytes());
     desc[8..12].copy_from_slice(&height.to_le_bytes());
     desc[12..16].copy_from_slice(&width.to_le_bytes());
+    desc[0x18..0x1c].copy_from_slice(&refresh.to_le_bytes());
     desc[0x48..0x4c].copy_from_slice(&0x20u32.to_le_bytes());
     desc[0x4c..0x50].copy_from_slice(&0x40u32.to_le_bytes());
     desc[0x54..0x58].copy_from_slice(&bpp.to_le_bytes());
     let args = vec![Arg::Block(desc.to_vec()), Arg::Value(ctx)];
-    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumModes { target, ctx, next: next.wrapping_add(1) } }))
+    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumModes { target, ctx, next: next.wrapping_add(1), modes: modes.to_vec() } }))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機どおり参照機のモードを小さい順に全部呼び返す。呼び返しが NULL なら E_INVALIDARG。
-///   実機は呼び返しが 0 を返しても止めない (ddenum.golden の edm-stop-n) @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
-pub(super) fn enum_display_modes(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, desc, ctx, target]: [u32; 5]) -> Result<Reply, End> {
+///   実機は呼び返しが 0 を返しても止めない (ddenum.golden の edm-stop-n)。旗の 0x3 の外のビットや
+///   大きさの違う絞り込みの記述は E_INVALIDARG (edm-f4/size0)。絞り込みはビットの設定された
+///   幅・高さ・深度を厳密に比較する (edm-wh/bpp32) @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 記述の読み出しの途中で止まる @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+pub(super) fn enum_display_modes(win: &mut Windows, env: &mut Env<'_>, at: At, [this, flags, desc, ctx, target]: [u32; 5]) -> Result<Reply, End> {
     device(win, API_MODES, this)?;
     if target == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if flags != 0 || desc != 0 {
-        return Err(unsupported(API_MODES, "旗か絞り込みの記述のある列挙"));
+    // 実機: 0x3 の外の旗は E_INVALIDARG (ddenum プローブの edm-f4 — ビット 4 は INVALIDARG)。
+    if flags & !0x3 != 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
     }
-    call_mode(0, target, ctx)
+    // 実機: 絞り込みの記述は大きさが 0x7c と違えば E_INVALIDARG (edm-size0/size24/size78)。
+    // 幅・高さ・深度は設定されたビットのものだけ厳密に比較する (edm-wh/whx/bpp32)。
+    let mut want = [0u32; 3];
+    let mut mask = 0u32;
+    if desc != 0 {
+        let bytes = match read_in(win, env, at, API_MODES, desc, 0x7c)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(reply),
+        };
+        if u32::from_le_bytes(bytes[0..4].try_into().map_err(|_| crate::win::state("読み込みの大きさ"))?) != 0x7c {
+            return Ok(Reply::Return(E_INVALIDARG));
+        }
+        mask = u32::from_le_bytes(bytes[4..8].try_into().map_err(|_| crate::win::state("読み込みの大きさ"))?);
+        want[0] = u32::from_le_bytes(bytes[12..16].try_into().map_err(|_| crate::win::state("読み込みの大きさ"))?);
+        want[1] = u32::from_le_bytes(bytes[8..12].try_into().map_err(|_| crate::win::state("読み込みの大きさ"))?);
+        want[2] = u32::from_le_bytes(bytes[0x54..0x58].try_into().map_err(|_| crate::win::state("読み込みの大きさ"))?);
+    }
+    // 実機: 旗 1 (DDEDM_REFRESHRATES) はモードごとにリフレッシュ率の数だけ繰り返す
+    // (ddenum プローブの edm-f1r — このマシンでは 60・100・75 の 3 つ)。旗 2 は列挙に効かない。
+    let mut modes = Vec::new();
+    for &(width, height, bpp) in MODES {
+        if mask & 0x4 != 0 && want[0] != width {
+            continue;
+        }
+        if mask & 0x2 != 0 && want[1] != height {
+            continue;
+        }
+        if mask & 0x1000 != 0 && want[2] != bpp {
+            continue;
+        }
+        if flags & 1 != 0 {
+            for refresh in [60u32, 100, 75] {
+                modes.extend_from_slice(&[width, height, bpp, refresh]);
+            }
+        } else {
+            modes.extend_from_slice(&[width, height, bpp, 0]);
+        }
+    }
+    // 実機: 絞り込みに合うモードが無ければ一度も呼ばず DD_OK (edm-whx-n は 0)。
+    if modes.is_empty() {
+        return Ok(Reply::Return(DD_OK));
+    }
+    call_mode(0, target, ctx, &modes)
 }
 
 /// 呼び返しが戻った後。実機は結果に関わらず最後まで列挙する。
@@ -319,11 +366,11 @@ pub(super) fn enum_display_modes(win: &mut Windows, _: &mut Env<'_>, _: At, [thi
 /// - 後: 結果に関わらず次のモードを呼び、最後なら DD_OK @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
-pub fn enum_modes_returned(_win: &mut Windows, _: &mut Env<'_>, target: u32, ctx: u32, next: usize, _result: u32) -> Result<Reply, End> {
-    if next >= MODES.len() {
+pub fn enum_modes_returned(_win: &mut Windows, _: &mut Env<'_>, target: u32, ctx: u32, next: usize, modes: Vec<u32>, _result: u32) -> Result<Reply, End> {
+    if next.wrapping_mul(4) >= modes.len() {
         return Ok(Reply::Return(DD_OK));
     }
-    call_mode(next, target, ctx)
+    call_mode(next, target, ctx, &modes)
 }
 
 /// # 契約

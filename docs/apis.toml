@@ -2654,7 +2654,7 @@ module = "ddraw"
 name = "IDirectDraw7::EnumDisplayModes"
 args = 5
 contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
-unsupported = ["旗か絞り込みの記述のある列挙"]
+unsupported = []
 verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
 
 [[api]]
@@ -5375,7 +5375,7 @@ module = "ddraw"
 name = "IDirectDraw::EnumDisplayModes"
 args = 5
 contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
-unsupported = ["旗か絞り込みの記述のある列挙"]
+unsupported = []
 verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
 
 [[api]]
@@ -5528,7 +5528,7 @@ module = "ddraw"
 name = "IDirectDraw2::EnumDisplayModes"
 args = 5
 contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
-unsupported = ["旗か絞り込みの記述のある列挙"]
+unsupported = []
 verified = ["ddver.golden: dd2-edm, dd2-edm-n"]
 
 [[api]]
@@ -5712,7 +5712,7 @@ module = "ddraw"
 name = "IDirectDraw4::EnumDisplayModes"
 args = 5
 contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。実機は呼び返しが 0 を返しても止めない。呼び返しが NULL なら E_INVALIDARG。"
-unsupported = ["旗か絞り込みの記述のある列挙"]
+unsupported = []
 verified = ["ddver.golden: dd4-edm, dd4-edm-n"]
 
 [[api]]

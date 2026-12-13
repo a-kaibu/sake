@@ -28,6 +28,17 @@ static HRESULT WINAPI modes_cb(DDSURFACEDESC2 *desc, void *ctx) {
     return 1;
 }
 
+/* リフレッシュ率を記録するコールバック — 最初の 8 つ。 */
+static DWORD refr[8];
+static HRESULT WINAPI refr_cb(DDSURFACEDESC2 *desc, void *ctx) {
+    (void)ctx;
+    if (modes_count < 8) {
+        refr[modes_count] = desc->refresh_rate;
+    }
+    modes_count = modes_count + 1;
+    return 1;
+}
+
 /* 止めるコールバック — 1 つ目で 0 を返す。 */
 static HRESULT WINAPI modes_stop_cb(DDSURFACEDESC2 *desc, void *ctx) {
     (void)desc;
@@ -75,6 +86,86 @@ int WINAPI entry(void) {
     modes_count = 0;
     line("edm-stop", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, NULL, NULL, modes_stop_cb));
     line("edm-stop-n", modes_count);
+
+    /* 旗つきの列挙 */
+    modes_count = 0;
+    line("edm-f1", (DWORD)dd7->vtbl->enum_display_modes(dd7, 1, NULL, NULL, modes_cb));
+    line("edm-f1-n", modes_count);
+    modes_count = 0;
+    line("edm-f2", (DWORD)dd7->vtbl->enum_display_modes(dd7, 2, NULL, NULL, modes_cb));
+    line("edm-f2-n", modes_count);
+    modes_count = 0;
+    line("edm-f4", (DWORD)dd7->vtbl->enum_display_modes(dd7, 4, NULL, NULL, modes_cb));
+    line("edm-f4-n", modes_count);
+
+    /* 幅と高さで絞る記述 — 640x480 に合うものだけ */
+    {
+        DDSURFACEDESC2 filter;
+        for (i = 0; i < sizeof(filter); i = i + 1) { ((char *)&filter)[i] = 0; }
+        filter.size = sizeof(filter);
+        filter.flags = DDSD_WIDTH | DDSD_HEIGHT;
+        filter.width = 640;
+        filter.height = 480;
+        modes_count = 0;
+        line("edm-wh", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, &filter, NULL, modes_cb));
+        line("edm-wh-n", modes_count);
+        /* 存在しない大きさ */
+        filter.width = 633;
+        filter.height = 477;
+        modes_count = 0;
+        line("edm-whx", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, &filter, NULL, modes_cb));
+        line("edm-whx-n", modes_count);
+        /* 大きさ 0 の記述 */
+        filter.size = 0;
+        modes_count = 0;
+        line("edm-size0", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, &filter, NULL, modes_cb));
+        line("edm-size0-n", modes_count);
+    }
+
+    /* 旗 1 のリフレッシュ率 — 最初の 8 件 */
+    modes_count = 0;
+    line("edm-f1r", (DWORD)dd7->vtbl->enum_display_modes(dd7, 1, NULL, NULL, refr_cb));
+    for (i = 0; i < 8; i = i + 1) {
+        put("edm-f1r.");
+        put_hex(i);
+        put("=");
+        put_hex(refr[i]);
+        put("\r\n");
+    }
+    /* 深度で絞る — 8 ビットだけ */
+    {
+        DDSURFACEDESC2 filter;
+        for (i = 0; i < sizeof(filter); i = i + 1) { ((char *)&filter)[i] = 0; }
+        filter.size = sizeof(filter);
+        filter.flags = DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT;
+        filter.width = 640;
+        filter.height = 480;
+        filter.format.size = sizeof(filter.format);
+        filter.format.flags = DDPF_RGB;
+        filter.format.bit_count = 8;
+        modes_count = 0;
+        line("edm-bpp8", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, &filter, NULL, modes_cb));
+        line("edm-bpp8-n", modes_count);
+        /* 深度 32 — 幅と高さは合う */
+        filter.format.bit_count = 32;
+        modes_count = 0;
+        line("edm-bpp32", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, &filter, NULL, modes_cb));
+        line("edm-bpp32-n", modes_count);
+        /* 幅だけ — 高さのビットを外す */
+        filter.flags = DDSD_WIDTH;
+        modes_count = 0;
+        line("edm-wonly", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, &filter, NULL, modes_cb));
+        line("edm-wonly-n", modes_count);
+        /* 大きさのバリエーション */
+        filter.flags = DDSD_WIDTH | DDSD_HEIGHT;
+        filter.format.bit_count = 32;
+        filter.size = 0x24;
+        modes_count = 0;
+        line("edm-size24", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, &filter, NULL, modes_cb));
+        filter.size = 0x78;
+        modes_count = 0;
+        line("edm-size78", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, &filter, NULL, modes_cb));
+    }
 
     /* コールバック NULL */
     line("edm-null", (DWORD)dd7->vtbl->enum_display_modes(dd7, 0, NULL, NULL, NULL));

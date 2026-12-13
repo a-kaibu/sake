@@ -87,6 +87,8 @@ pub enum Then {
         ctx: u32,
         /// 次に呼ぶモードの番号。
         next: usize,
+        /// 列挙するモードの列 — 幅・高さ・深度・リフレッシュ率の 4 つずつ。
+        modes: Vec<u32>,
     },
     /// IDirect3DDevice7::EnumTextureFormats の続き。
     D3dEnumFormats {
