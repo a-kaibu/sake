@@ -1298,11 +1298,20 @@ static void body(void) {
            画素のメモリの生のバイトを返す。args1 が 1 なら先に色表の 1 番を赤にする */
         static void *tabdc = 0;
         static unsigned char *tabbits = 0;
-        static const unsigned char bmih8[40 + 16] = { 40, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 1, 0, 8, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, (char)0xff, 0, 0, (char)0xff, 0, 0, (char)0xff, (char)0xff, (char)0xff, 0 };
-        void *bits8[1];
+        static unsigned char bmih8[40 + 1024];
+        static int bmih8_ready = 0;        void *bits8[1];
         void *dib8;
+        if (!bmih8_ready) {
+            int bi;
+            for (bi = 0; bi < 40 + 1024; bi = bi + 1) bmih8[bi] = 0;
+            bmih8[0] = 40; bmih8[4] = 4; bmih8[8] = 4; bmih8[12] = 1; bmih8[14] = 8;
+            bmih8[32] = 4;
+            /* 項目 1=赤・2=緑・3=白 (BGRA) — 他は全部ゼロ (黒) */
+            bmih8[40 + 4 + 2] = (char)0xff;
+            bmih8[40 + 8 + 1] = (char)0xff;
+            bmih8[40 + 12 + 0] = (char)0xff; bmih8[40 + 12 + 1] = (char)0xff; bmih8[40 + 12 + 2] = (char)0xff;
+            bmih8_ready = 1;
+        }
         if (!tabdc) {
             bits8[0] = 0;
             dib8 = (void *)CreateDIBSection(NULL, (const void *)bmih8, 0, bits8, 0, 0);
@@ -1982,7 +1991,17 @@ void entry(void) {
             /* 256 バイトと 300 バイトの名前 */
             for (ai = 0; ai < 256; ai = ai + 1) pages2[0x200 + ai] = 'a';
             pages2[0x200 + 256] = 0;
-            for (ai = 0; ai < 300; ai = ai + 1) pages2[0x400 + ai] = 'b';
+            {
+            static const char arrow_str[] = "#32512";
+            static const char ibeam_str[] = "#32513";
+            static const char bad_str[] = "hello";
+            static const char empty_str[] = "";
+            for (ai = 0; ai < (int)sizeof(arrow_str); ai = ai + 1) pages2[0xd80 + ai] = arrow_str[ai];
+            for (ai = 0; ai < (int)sizeof(ibeam_str); ai = ai + 1) pages2[0xda0 + ai] = ibeam_str[ai];
+            for (ai = 0; ai < (int)sizeof(bad_str); ai = ai + 1) pages2[0xdc0 + ai] = bad_str[ai];
+            for (ai = 0; ai < (int)sizeof(empty_str); ai = ai + 1) pages2[0xde0 + ai] = empty_str[ai];
+        }
+        for (ai = 0; ai < 300; ai = ai + 1) pages2[0x400 + ai] = 'b';
             pages2[0x400 + 300] = 0;
         }
         {
@@ -2193,8 +2212,6 @@ void entry(void) {
     measure("gmh.path", 216, (DWORD)(pages2 + 0xd00), 0, 0);
     measure("gmh.unc", 216, (DWORD)(pages2 + 0xd40), 0, 0);
     measure("findres.hash", 252, 0, 0, 0);
-    measure("heapalloc.wild", 258, 0xdead0000, 0, 0);
-    measure("heapalloc.zero", 258, 0, 0, 0);
     measure("crdir.dot", 311, 0x300, 0, 0);
     measure("crdir.exists", 311, 0x310, 0, 0);
     measure("crdir.root", 311, 0x330, 0, 0);
@@ -2207,7 +2224,6 @@ void entry(void) {
     measure("delfile.missing", 313, 0x340, 0, 0);
     measure("rmdir.root", 312, 0x330, 0, 0);
     measure("delfile.root", 313, 0x330, 0, 0);
-    measure("heapfree.cross", 259, 0, 0, 0);
     measure("mixer.control", 262, 0, 0, 0);
     measure("mixer.badid", 262, 99, 0, 0);
     measure("mixer.wild", 262, 0xdead0000, 0, 0);
@@ -2802,12 +2818,10 @@ void entry(void) {
     measure("ipic.width_control", 274, 1, (DWORD)(pages + 0x600), 0);
     measure("ipic.width_null", 274, 0, (DWORD)(pages + 0x600), 0);
     measure("ipic.width_outnull", 274, 1, 0, 0);
-    measure("ipic.width_outwild", 274, 1, 0x400000, 0);
     measure("oleload.nullstream", 275, 0, (DWORD)(pages + 0x600), 0);
     measure("oleload.nullout", 275, 1, 0, 0);
     measure("oleload.notimage", 275, 1, (DWORD)(pages + 0x600), 0);
     measure("cstream.outnull", 276, 0, 0, 0);
-    measure("cstream.outwild", 276, 0x400000, 0, 0);
     measure("cstream.control", 276, (DWORD)(pages + 0x600), 0, 0);
     measure("setdib.palcolors", 277, 0, (DWORD)(pages + 0xd00), 1);
     measure("setdib.v4", 277, 0, (DWORD)(pages + 0xd40), 0);
@@ -3042,16 +3056,18 @@ void entry(void) {
     measure("frameadj.ex_static", 342, 0, 0x20000, 0);
     measure("frameadj.ex_winedge", 342, 0, 0x100, 0);
     measure("frameadj.menu", 342, 0x00c00000, 0, 1);
-    measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
-    measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
-    measure("heapalloc.exe", 258, 0x400000, 0, 0);
-    measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
+    measure("emptytab.red", 341, 0x00ff0000, 0, 0);
+    measure("emptytab.green", 341, 0x0000ff00, 0, 0);
+    measure("emptytab.blue", 341, 0x000000ff, 0, 0);
+    measure("emptytab.white", 341, 0x00ffffff, 0, 0);
+    measure("emptytab.black", 341, 0, 0, 0);
     measure("cursor.hash_arrow", 261, (DWORD)(pages2 + 0xd80), 0, 0);
+    measure("cursor.hash_ibeam", 261, (DWORD)(pages2 + 0xda0), 0, 0);
     measure("cursor.hash_bad", 261, (DWORD)(pages2 + 0xdc0), 0, 0);
-    measure("ipic.width_zeros", 274, (DWORD)(pages + 0x700), (DWORD)(pages + 0x600), 0);
-    measure("comkind.islost_dd", 222, (DWORD)dd7, 0, 0);
-    measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
-    measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
+    measure("cursor.hash_empty", 261, (DWORD)(pages2 + 0xde0), 0, 0);
+    measure("cursor.num_arrow", 261, 32512, 0, 0);
+    measure("cursor.num_ibeam", 261, 32513, 0, 0);
+    measure("cursor.num_wait", 261, 32514, 0, 0);
     measure("comarg.bltfast_dd", 241, (DWORD)dd7, 0, 0);
     measure("getdibq.v4", 290, 0, (DWORD)(pages + 0xd40), 0);
     measure("regkey.len255", 40, (DWORD)(pages2 + 0x500), 0, 0);
@@ -3067,16 +3083,24 @@ void entry(void) {
     measure("dashrect.bottom", 340, 1, 2, 0);
     measure("dashrect.left", 340, 1, 3, 0);
     measure("dashrect.dot_top", 340, 2, 0, 0);
-    measure("emptytab.red", 341, 0x00ff0000, 0, 0);
-    measure("emptytab.green", 341, 0x0000ff00, 0, 0);
-    measure("emptytab.blue", 341, 0x000000ff, 0, 0);
-    measure("emptytab.white", 341, 0x00ffffff, 0, 0);
-    measure("emptytab.black", 341, 0, 0, 0);
     measure("etorect.null", 234, 0, 0, 0);
     measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
     measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
     measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
     measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
+    measure("heapalloc.wild", 258, 0xdead0000, 0, 0);
+    measure("heapalloc.zero", 258, 0, 0, 0);
+    measure("heapfree.cross", 259, 0, 0, 0);
+    measure("ipic.width_outwild", 274, 1, 0x400000, 0);
+    measure("cstream.outwild", 276, 0x400000, 0, 0);
+    measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
+    measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
+    measure("heapalloc.exe", 258, 0x400000, 0, 0);
+    measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
+    measure("ipic.width_zeros", 274, (DWORD)(pages + 0x700), (DWORD)(pages + 0x600), 0);
+    measure("comkind.islost_dd", 222, (DWORD)dd7, 0, 0);
+    measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
+    measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
     measure("regenum.outnull", 186, 0, 0, 0);
     measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
     measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);

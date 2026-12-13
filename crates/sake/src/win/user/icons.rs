@@ -157,9 +157,34 @@ fn load(win: &mut Windows, env: &mut Env<'_>, at: At, kind: Kind, module: u32, n
             (true, Kind::Icon) => super::rescursor::load_icon(win, env, at, module, name),
         };
     }
-    if name > u32::from(u16::MAX) {
-        return Err(unsupported(kind.api(), "番号でない名前"));
-    }
+    let name = if name > u32::from(u16::MAX) {
+        // 実機: 文字列の名前は # の後が十進の数ならその番号のカーソル/アイコンを読む
+        // (membad プローブの cursor.hash_arrow — "#32512" は矢印の共有のハンドル)。
+        // 他の文字列は graceful に ERROR_RESOURCE_NAME_NOT_FOUND で 0 (cursor.hash_bad/hash_empty)。
+        let text = match super::api::name(win, env, at, kind.api(), name)? {
+            Ok(Ok(text)) => text,
+            Ok(Err(id)) => return Ok(Reply::Return(u32::from(id))),
+            Err(reply) => return Ok(reply),
+        };
+        let Some(digits) = text.strip_prefix(b"#") else {
+            return win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0);
+        };
+        let mut value: u32 = 0;
+        let mut numeric = !digits.is_empty();
+        for &digit in digits {
+            if !digit.is_ascii_digit() {
+                numeric = false;
+                break;
+            }
+            value = value.saturating_mul(10).saturating_add(u32::from(digit.wrapping_sub(b'0')));
+        }
+        if !numeric {
+            return win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0);
+        }
+        value
+    } else {
+        name
+    };
     let table: &[(u32, Loaded)] = match kind {
         Kind::Icon => &LOADED_ICONS,
         Kind::Cursor => &LOADED_CURSORS,
