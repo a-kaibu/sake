@@ -1409,6 +1409,78 @@ static void body(void) {
             call_result = 1;
         }
         break;
+    case 343:
+        {
+            /* 白黒のビットマップへのビットマップのブラシ — 2x2 の 32 ビット DIB:
+               (0,0)=赤・(1,0)=緑・(0,1)=青・(1,1)=白。8 行のパターンを読む */
+            static void *mondc3 = 0;
+            static unsigned char dib[40 + 16];
+            void *hb3;
+            DWORD packed;
+            int px3;
+            int row3;
+            int i3;
+            if (!mondc3) {
+                void *monobmp3 = CreateBitmap(16, 16, 1, 1, NULL);
+                mondc3 = (void *)CreateCompatibleDC(NULL);
+                SelectObject(mondc3, monobmp3);
+                for (i3 = 0; i3 < 56; i3 = i3 + 1) dib[i3] = 0;
+                dib[0] = 40;
+                dib[4] = 2;
+                dib[6] = 0;
+                dib[8] = 2;
+                dib[10] = 0;
+                dib[12] = 1;
+                dib[14] = 32;
+                /* bottom-up: 行 0 (メモリの後ろ) は y=0。画素は BGRA */
+                /* y=1 の行 (メモリの先): (0,1)=青 (0,1)=青のつもり — x 順 */
+                dib[40] = 0xff; dib[41] = 0; dib[42] = 0; dib[43] = 0;      /* (0,1) 青 */
+                dib[44] = 0xff; dib[45] = 0xff; dib[46] = 0xff; dib[47] = 0; /* (1,1) 白 */
+                /* y=0 の行: 赤・緑 */
+                dib[48] = 0; dib[49] = 0; dib[50] = 0xff; dib[51] = 0;      /* (0,0) 赤 */
+                dib[52] = 0; dib[53] = 0xff; dib[54] = 0; dib[55] = 0;      /* (1,0) 緑 */
+            }
+            PatBlt(mondc3, 0, 0, 16, 16, 0x00000042);
+            hb3 = (void *)CreateDIBPatternBrushPt(dib, 0);
+            SelectObject(mondc3, hb3);
+            PatBlt(mondc3, 0, 0, 16, 16, 0x00f00021);
+            packed = 0;
+            for (row3 = 0; row3 < 4; row3 = row3 + 1) {
+                for (px3 = 0; px3 < 8; px3 = px3 + 1) {
+                    if (GetPixel(mondc3, px3, row3)) packed |= 1u << (row3 * 8 + px3);
+                }
+            }
+            line("bm.rows03", packed);
+            packed = 0;
+            for (row3 = 4; row3 < 8; row3 = row3 + 1) {
+                for (px3 = 0; px3 < 8; px3 = px3 + 1) {
+                    if (GetPixel(mondc3, px3, row3)) packed |= 1u << ((row3 - 4) * 8 + px3);
+                }
+            }
+            line("bm.rows47", packed);
+            SelectObject(mondc3, (void *)GetStockObject(4));
+            DeleteObject(hb3);
+            call_result = 1;
+        }
+        break;
+    case 344:
+        {
+            /* 選択したままのブラシを DeleteObject — 戻り値と、その後の PatBlt の成否 */
+            static void *seldc = 0;
+            void *sb;
+            DWORD del;
+            if (!seldc) {
+                seldc = (void *)CreateCompatibleDC(NULL);
+            }
+            sb = (void *)CreateSolidBrush(0x000000ff);
+            SelectObject(seldc, sb);
+            del = (DWORD)DeleteObject(sb);
+            line("delsel.ret", del);
+            line("delsel.blt", (DWORD)PatBlt(seldc, 0, 0, 4, 4, 0x00f00021));
+            line("delsel.reselect", (DWORD)SelectObject(seldc, sb));
+            call_result = del;
+        }
+        break;
     case 303: call_result = (DWORD)CreateHatchBrush(2, call_args[0]); break;
     case 304: call_result = SetPixel((HANDLE)dc, 0, 0, call_args[0]); break;
     case 298:
@@ -3020,6 +3092,10 @@ void entry(void) {
     measure("pal.tcrgb", 301, 0x02000005, 0, 0);
     measure("pal.tcctl", 301, 0x00000005, 0, 0);
     measure("pal.bkidx", 302, 0x01000005, 0, 0);
+
+
+    measure("delsel.brush", 344, 0, 0, 0);
+    measure("bmbrush.mono", 343, 0, 0, 0);
     measure("pal.hatchidx", 303, 0x01000005, 0, 0);
 
     measure("hm.horz_red", 324, 0, 0x000000ff, 0);

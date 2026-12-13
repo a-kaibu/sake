@@ -111,7 +111,7 @@ fn get_current_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, kind]: 
 fn kind_of(object: &Object) -> Option<u32> {
     match object {
         Object::Pen(..) => Some(OBJ_PEN),
-        Object::Brush(_) => Some(OBJ_BRUSH),
+        Object::Brush(..) => Some(OBJ_BRUSH),
         Object::Palette(_) => Some(OBJ_PAL),
         Object::Font(..) => Some(OBJ_FONT),
         Object::Bitmap(..) => Some(OBJ_BITMAP),
@@ -208,7 +208,7 @@ fn shape_of(object: &Object) -> Shape {
         Object::Font(font, Life::Live) => Shape::Font(*font),
         Object::Font(_, Life::Deleted) => Shape::DeletedFont,
         Object::Palette(entries) => Shape::Palette(entries.clone()),
-        Object::Brush(brush) => Shape::Brush(brush.clone()),
+        Object::Brush(brush, _) => Shape::Brush(brush.clone()),
         Object::ColorSpace => Shape::ColorSpace,
         Object::Bitmap(Bitmap::Default, _) => Shape::DefaultBitmap,
         // 高さは向きに関わらず正 (Windows 実機)。DIB の行の幅は 4 バイトの境へ揃えた DIB の行の幅。

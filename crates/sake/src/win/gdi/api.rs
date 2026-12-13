@@ -409,7 +409,9 @@ fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u3
             let old = win.gdi.select_bitmap(dc, object).ok_or(unsupported(API, "ウィンドウの DC へのビットマップ"))?;
             return Ok(Reply::Return(old.0));
         }
-        Some(Object::Brush(_)) => |state| &mut state.brush,
+        Some(Object::Brush(_, Life::Live)) => |state| &mut state.brush,
+        // 消したブラシは選べず NULL (membad プローブの delsel.reselect は 0)。
+        Some(Object::Brush(_, Life::Deleted)) => return Ok(Reply::Return(0)),
         Some(Object::Pen(_, Life::Live)) => |state| &mut state.pen,
         Some(Object::Pen(_, Life::Deleted)) => return Err(unsupported(API, "選んだまま消したペン")),
         Some(Object::Font(_, Life::Live)) => |state| &mut state.font,
@@ -441,10 +443,10 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
     }
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、止める理由を決めてから抜ける。
     let refusal = match win.gdi.get(object) {
-        None | Some(Object::Pen(_, Life::Deleted) | Object::Font(_, Life::Deleted)) => return Ok(Reply::Return(FALSE)),
+        None | Some(Object::Pen(_, Life::Deleted) | Object::Font(_, Life::Deleted) | Object::Brush(_, Life::Deleted)) => return Ok(Reply::Return(FALSE)),
         Some(Object::Dc(_)) => Some(unsupported(API, "DC のハンドル")),
         Some(Object::Bitmap(_, selected)) => selected.map(|_| unsupported(API, "DC に選んであるビットマップ")),
-        Some(Object::Brush(_)) => win.gdi.brush_in_use(object).then(|| unsupported(API, "DC に選んであるブラシ")),
+        Some(Object::Brush(_, Life::Live)) => None,
         Some(Object::Palette(_)) => win.gdi.palette_in_use(object).then(|| unsupported(API, "DC に選んであるパレット")),
         Some(Object::Pen(_, Life::Live) | Object::Font(_, Life::Live) | Object::Region(_)) => None,
         Some(Object::ColorSpace) => Some(unsupported(API, "標準でない色空間")),
@@ -453,7 +455,9 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
         return Err(end);
     }
     // 消したフォントは、選んでいてもいなくても GetObjectType が OBJ_FONT のまま残る (guest/fontselect.golden の delete.*)。
-    if win.gdi.pen_in_use(object) || matches!(win.gdi.get(object), Some(Object::Font(..))) {
+    // 実機 (membad プローブの delsel.brush): 選んだまま消したブラシは TRUE で、DC では使えたまま、
+    // ハンドルは選び直せない (delsel.reselect は 0)。ペンと同じく消したものとして残す。
+    if win.gdi.pen_in_use(object) || win.gdi.brush_in_use(object) || matches!(win.gdi.get(object), Some(Object::Font(..))) {
         win.gdi.keep_deleted(object);
         return Ok(Reply::Return(TRUE));
     }
@@ -484,7 +488,7 @@ fn create_hatch_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [style, color]:
     if style.cast_signed() < 0 {
         return Ok(Reply::Return(0));
     }
-    let handle = win.gdi.insert(Object::Brush(Brush::Hatch(color, style))).ok_or(End::Limit(Resource::Objects))?;
+    let handle = win.gdi.insert(Object::Brush(Brush::Hatch(color, style), Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -599,7 +603,7 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [pa
         }
     }
     let pattern = Brush::Dib { width: layout.width(), height: layout.height(), cells: cells.into(), alpha: alpha.into() };
-    let handle = win.gdi.insert(Object::Brush(pattern)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = win.gdi.insert(Object::Brush(pattern, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -612,7 +616,7 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [pa
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
 pub(super) fn solid_brush(win: &mut Windows, _api: &'static str, color: u32) -> Result<Reply, End> {
-    let handle = win.gdi.insert(Object::Brush(Brush::Solid(color))).ok_or(End::Limit(Resource::Objects))?;
+    let handle = win.gdi.insert(Object::Brush(Brush::Solid(color), Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 

@@ -289,12 +289,21 @@ pub(super) fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attribut
             Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
         }
         Brush::Dib { width, height, cells, alpha } => {
-            if mono {
-                return Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ"));
-            }
             // ビットマップのブラシの変換は画素の転送と同じ規則 (bbprobe10 — 逆引きの表に一致)。
             // 単色のブラシの純白の規則とは違う。
             let depth = pixels.layout().depth();
+            if mono {
+                // 実機 (membad プローブの bmbrush.mono): 白黒でもビットマップのブラシは描ける —
+                // 画素ごとに輝度の重みづけで白か黒に決まる (緑は白・赤と青は黒 — 単純な平均では
+                // ない。0x80 の境界の精確さと係数は未測定で BT.601 の近似)。
+                let mut converted = Vec::with_capacity(cells.len());
+                for color in cells.iter() {
+                    let luma = 299u32 * u32::from(color.red) + 587u32 * u32::from(color.green) + 114u32 * u32::from(color.blue);
+                    let snapped = if luma >= 0x80 * 1000 { device::WHITE } else { device::BLACK };
+                    converted.push(raw(snapped)?);
+                }
+                return Ok(Pattern::Dib { width, height, cells: converted.into_boxed_slice(), origin: attributes.brush_origin });
+            }
             let inverse = depth == Depth::Indexed8 && super::colormap::is_runner_palette(pixels.palette());
             let mut raw = Vec::with_capacity(cells.len());
             for (index, color) in cells.iter().enumerate() {
