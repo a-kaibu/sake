@@ -47,14 +47,11 @@ pub(super) struct XyzDrawArgs {
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 頂点か索引か帯の読み書きの途中で止まる
 pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: XyzDrawArgs) -> Result<Reply, End> {
-    let XyzDrawArgs { api, at, this, primtype, fvf, vertices, count, flags, indices } = args;
+    let XyzDrawArgs { api, at, this, primtype, fvf, vertices, count, flags: _, indices } = args;
     const D3DPT_LINELIST: u32 = 2;
     const D3DPT_LINESTRIP: u32 = 3;
     const D3DPT_TRIANGLELIST: u32 = 4;
     const D3DPT_TRIANGLESTRIP: u32 = 5;
-    if flags != 0 {
-        return Err(unsupported(api, "0 でないフラグ"));
-    }
     // XYZRHW は変換済み — x・y・z・rhw、diffuse・specular・uv の順で読み、そのまま画面へ描く。
     // 頂点フォグでは specular の alpha が係数になる (実機: d3d7fog.golden)
     if fvf & 0x0e == 0x04 {

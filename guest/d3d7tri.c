@@ -234,6 +234,22 @@ int WINAPI entry(void) {
         dev->vtbl->end_scene(dev);
     }
 
+    /* F2: 旗つきの DrawPrimitive — シーンの中で */
+    dev->vtbl->begin_scene(dev);
+    hr = dev->vtbl->draw_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX, tri, 3, 1);
+    line("draw-fwait", (DWORD)hr);
+    hr = dev->vtbl->draw_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX, tri, 3, 2);
+    line("draw-foutoforder", (DWORD)hr);
+    hr = dev->vtbl->draw_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX, tri, 3, 4);
+    line("draw-fdonotclip", (DWORD)hr);
+    hr = dev->vtbl->draw_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX, tri, 3, 8);
+    line("draw-fdonotupdate", (DWORD)hr);
+    hr = dev->vtbl->draw_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX, tri, 3, 16);
+    line("draw-fdonotlight", (DWORD)hr);
+    hr = dev->vtbl->draw_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX, tri, 3, 32);
+    line("draw-f32", (DWORD)hr);
+    dev->vtbl->end_scene(dev);
+
     /* F: シーンの外での DrawPrimitive */
     hr = dev->vtbl->draw_primitive(dev, D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX, tri, 3, 0);
     line("draw-outside", (DWORD)hr);
