@@ -481,7 +481,7 @@ module = "kernel32"
 name = "CreateEventA"
 args = 4
 contract = "イベント。同じ名前があればそのイベントの新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (手動か自動と初めの状態は見ない)。無ければ手動か自動の、初めの状態のイベントを作って最後のエラーを 0 にする。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["セキュリティ属性の指定", "MAX_PATH を超える名前", "バックスラッシュを含む名前 (名前空間)"]
+unsupported = ["セキュリティ属性の指定", "バックスラッシュを含む名前 (名前空間)", "32768 バイトを超える名前"]
 verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.golden: clv-againerr, clv-againwait, clv-reopenerr"]
 
 [[api]]
@@ -545,7 +545,7 @@ module = "kernel32"
 name = "CreateMutexA"
 args = 3
 contract = "NULL と空の名前は名前の無い mutex。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
-unsupported = ["セキュリティ属性の指定", "MAX_PATH を超える名前", "バックスラッシュを含む名前 (名前空間)"]
+unsupported = ["セキュリティ属性の指定", "バックスラッシュを含む名前 (名前空間)", "32768 バイトを超える名前"]
 verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again"]
 
 [[api]]
@@ -659,23 +659,7 @@ module = "user32"
 name = "CreateWindowExA"
 args = 12
 contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。WS_CLIPSIBLINGS と題名の欄・システムメニュー・最小化のボタンのあるものは様式をそのままに拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は送らない) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。最後のエラーは、IDI_APPLICATION のクラスの重なるウィンドウなら最初のメッセージの前に ERROR_INVALID_HANDLE にし、続けてプロセスで最初の GetSystemMetrics の準備 (AdjustWindowRect(Ex) と共にする) がまだなら 0 にし、スレッドに他のウィンドウが無ければ WM_NCCREATE の後でも 0 にする。"
-unsupported = [
-    "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し",
-    "測っていないクラスのアイコン",
-    "隠れたポップアップ以外の様式",
-    "題名の欄・システムメニュー・最小化のボタン以外の様式の重なるウィンドウ",
-    "拡張の様式",
-    "親・持ち主の指定",
-    "メニューつきのポップアップ",
-    "メニューでないメニューのハンドル",
-    "他のウィンドウのメニュー",
-    "CW_USEDEFAULT の大きさ",
-    "位置の片方だけの CW_USEDEFAULT",
-    "ポップアップの CW_USEDEFAULT の位置",
-    "システムのウィンドウクラス",
-    "WM_NCCREATE か WM_CREATE が作成を拒む",
-    "256 バイトを超える名前"
-]
+unsupported = ["測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し", "測っていないクラスのアイコン", "隠れたポップアップ以外の様式", "題名の欄・システムメニュー・最小化のボタン以外の様式の重なるウィンドウ", "拡張の様式", "親・持ち主の指定", "メニューつきのポップアップ", "メニューでないメニューのハンドル", "他のウィンドウのメニュー", "CW_USEDEFAULT の大きさ", "位置の片方だけの CW_USEDEFAULT", "ポップアップの CW_USEDEFAULT の位置", "システムのウィンドウクラス", "WM_NCCREATE か WM_CREATE が作成を拒む", "32768 バイトを超える名前"]
 verified = ["window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)"]
 
 [[api]]
@@ -691,7 +675,7 @@ module = "user32"
 name = "DefWindowProcA"
 args = 4
 contract = "WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和 + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_STYLECHANGED・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシで塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0、変わらなければ 0。WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。"
-unsupported = ["2 バイト文字を含む題名の切り詰め", "ICON_BIG の他か NULL のアイコンの WM_SETICON", "WM_SETICON で替えた大きいアイコンから作る ICON_SMALL2 の WM_GETICON", "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON", "上に挙げていない WM_USER より下のメッセージ", "資源の番号の題名", "256 バイトを超える名前", "作成か破棄の途中のウィンドウの破棄", "クライアントの位置だけが変わった WM_WINDOWPOSCHANGED", "活性でないウィンドウの活性化の WM_ACTIVATE", "システムの色の番号のクラスのブラシ", "ブラシでないクラスのブラシ", "メニューの行のある隠れたウィンドウの WM_NCACTIVATE", "メニューの行のあるウィンドウの一部の WM_NCPAINT", "メニューの行のある活性でないウィンドウの WM_NCPAINT", "メニューの行の無いウィンドウを描く", "壊したメニューの行を描く", "並べていないメニューの行を描く", "印のある最上段の項目を描く", "灰色の最上段の項目を描く", "灰色の最上段の項目を並べる", "範囲の外の項目を描く", "クラスのカーソルを使う WM_SETCURSOR", "枠の上の WM_NCHITTEST", "wParam が 0 と 1 でない WM_NCCALCSIZE", "測っていない様式の枠", "測っていない拡張の様式の枠", "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE", "幅を測っていない文字", "壊したメニュー", "項目の無いメニュー", "一つで行に収まらない項目", "多すぎる項目", "計る途中で壊したウィンドウ", "計る途中で外したメニュー", "メニューでない UAHMEASUREMENUITEM", "範囲の外の UAHMEASUREMENUITEM", "既定の処理と違う答えを返す手続き", "手続きが既定の処理と違えた UAHMEASUREMENUITEM"]
+unsupported = ["2 バイト文字を含む題名の切り詰め", "ICON_BIG の他か NULL のアイコンの WM_SETICON", "WM_SETICON で替えた大きいアイコンから作る ICON_SMALL2 の WM_GETICON", "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON", "上に挙げていない WM_USER より下のメッセージ", "資源の番号の題名", "作成か破棄の途中のウィンドウの破棄", "クライアントの位置だけが変わった WM_WINDOWPOSCHANGED", "活性でないウィンドウの活性化の WM_ACTIVATE", "システムの色の番号のクラスのブラシ", "ブラシでないクラスのブラシ", "メニューの行のある隠れたウィンドウの WM_NCACTIVATE", "メニューの行のあるウィンドウの一部の WM_NCPAINT", "メニューの行のある活性でないウィンドウの WM_NCPAINT", "メニューの行の無いウィンドウを描く", "壊したメニューの行を描く", "並べていないメニューの行を描く", "印のある最上段の項目を描く", "灰色の最上段の項目を描く", "灰色の最上段の項目を並べる", "範囲の外の項目を描く", "クラスのカーソルを使う WM_SETCURSOR", "枠の上の WM_NCHITTEST", "wParam が 0 と 1 でない WM_NCCALCSIZE", "測っていない様式の枠", "測っていない拡張の様式の枠", "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE", "幅を測っていない文字", "壊したメニュー", "項目の無いメニュー", "一つで行に収まらない項目", "多すぎる項目", "計る途中で壊したウィンドウ", "計る途中で外したメニュー", "メニューでない UAHMEASUREMENUITEM", "範囲の外の UAHMEASUREMENUITEM", "既定の処理と違う答えを返す手続き", "手続きが既定の処理と違えた UAHMEASUREMENUITEM", "32768 バイトを超える名前"]
 verified = ["translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small"]
 
 [[api]]
@@ -994,7 +978,7 @@ module = "kernel32"
 name = "FindResourceA"
 args = 3
 contract = "モジュール (NULL は実行ファイル) の資源を種類と名前 (番号、大文字と小文字を区別しない名前、または # に続く十進の番号) で引き、在れば葉 (IMAGE_RESOURCE_DATA_ENTRY) の番地を返して最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。"
-unsupported = ["ASCII でない資源の名前", "# の後が 16 ビットの十進の数でない資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "実行ファイルとゲストの DLL でないハンドル", "複数の言語のある資源"]
+unsupported = ["ASCII でない資源の名前", "# の後が 16 ビットの十進の数でない資源の名前", "資源のディレクトリの無いモジュール", "実行ファイルとゲストの DLL でないハンドル", "複数の言語のある資源", "32768 バイトを超える名前"]
 verified = ["findres.golden: find.name, find.lower, find.id, find.hash_type, find.hash_name, find.string_type, find.string_type_lower, find.null_module, find.missing_name, find.missing_id, find.missing_type, find.missing_string_type"]
 
 [[api]]
@@ -1173,7 +1157,7 @@ module = "user32"
 name = "GetClassInfoA"
 args = 3
 contract = "モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (様式・手続き・クラスの追加のバイト 0・ウィンドウの追加のバイト・登録したモジュール・アイコン・カーソル・背景・メニューの名前 NULL・名前は問うたポインタ) を書いてアトムを返し、最後のエラーは変えない。無い (別のモジュールも) なら WNDCLASSA を書かずに 0 と ERROR_CLASS_DOES_NOT_EXIST。"
-unsupported = ["NULL のモジュール (システムのクラスを問う)", "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)", "256 バイトを超える名前", "書けない WNDCLASSA"]
+unsupported = ["NULL のモジュール (システムのクラスを問う)", "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)", "書けない WNDCLASSA", "32768 バイトを超える名前"]
 verified = ["delphiapp.golden: missing, found, lower, atom, other_instance, gone"]
 
 [[api]]
@@ -1448,16 +1432,7 @@ module = "kernel32"
 name = "GetFullPathNameA"
 args = 4
 contract = "名前を CreateFileA と同じく現在のディレクトリ (始めは C:\\、SetCurrentDirectoryA で移る) から読んで `.` と `..` を畳んだ完全な名前を既定の ANSI コードページのバイトで書く。入れ物に収まれば終わりの 0 も書き、最後の部分の始まりを lpFilePart に書いて (名前が区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。"
-unsupported = [
-    "NULL の名前",
-    "MAX_PATH を超える名前",
-    "NULL の入れ物",
-    "誤りのある名前",
-    "根の完全な名前",
-    "1252 で ASCII 以外の文字",
-    "基本多言語面の外の文字",
-    "932 に無い文字"
-]
+unsupported = ["NULL の名前", "NULL の入れ物", "誤りのある名前", "根の完全な名前", "1252 で ASCII 以外の文字", "基本多言語面の外の文字", "932 に無い文字"]
 verified = ["curdir.golden: sub.fullpath, sub.fullpath.same, sub.fullpath.part", "sjispath.ja-golden: full.soft_table, full.table, full.nou_dir, full.dotdot, full.short, full.trailing"]
 
 [[api]]
@@ -1593,7 +1568,7 @@ module = "kernel32"
 name = "GetModuleHandleA"
 args = 1
 contract = "NULL は実行ファイルを置いた基底を返す。名前は大文字と小文字を区別せずに、実行ファイルと読み込んだ DLL のファイルの名前と比べ、拡張子の無い名前には .dll を足し、終わりの . は外して拡張子を足さない。見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL は、import に書かれたか LoadLibraryA で読み込まれたままならそのハンドル (0 で埋めた一ページ)、読み込んだ後に全て放されていれば NULL と ERROR_MOD_NOT_FOUND。"
-unsupported = ["260 バイトを超える名前", "ASCII でない名前", "パスを含む名前", "互換層が作る DLL (kernel32 など) の名前", "互換層が作る DLL (kernel32 など) の、読み込んでいない名前"]
+unsupported = ["パスを含む名前", "互換層が作る DLL (kernel32 など) の名前", "互換層が作る DLL (kernel32 など) の、読み込んでいない名前", "32768 バイトを超える名前"]
 verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.exe_upper, module.exe_bare, module.exe_dot, module.missing, module.missing_bare, module.missing_dot", "dynamic.golden: ddraw.handle, ddraw.handle.once_freed, ddraw.handle.freed, kernel32.handle.after, msvcrt.handle.after"]
 
 [[api]]
@@ -1601,7 +1576,7 @@ module = "kernel32"
 name = "GetModuleHandleW"
 args = 1
 contract = "GetModuleHandleA と同じく、名前を UTF-16 で受ける。NULL は実行ファイルの基底。"
-unsupported = ["260 文字を超える名前", "ASCII でない名前", "パスを含む名前", "互換層が作る DLL (kernel32 など) の名前", "互換層が作る DLL (kernel32 など) の、読み込んでいない名前"]
+unsupported = ["260 文字を超える名前", "パスを含む名前", "互換層が作る DLL (kernel32 など) の名前", "互換層が作る DLL (kernel32 など) の、読み込んでいない名前", "32768 バイトを超える名前"]
 verified = ["modules.golden: module.null_wide, module.wide_exe, module.wide_upper, module.wide_missing"]
 
 [[api]]
@@ -1681,7 +1656,7 @@ module = "kernel32"
 name = "GetProcAddress"
 args = 2
 contract = "実行ファイル (NULL のハンドルも) とゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL は import と同じく表の関数か、呼ばれたら止まる入口 (Windows に無い名前でも NULL にならない)。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
-unsupported = ["260 バイトを超える名前", "ASCII でない名前", "互換層が作る DLL の表に無い序数"]
+unsupported = ["互換層が作る DLL の表に無い序数", "32768 バイトを超える名前"]
 verified = ["dynamic.golden: ddraw.proc, kernel32.proc, msvcrt.proc, msvcrt.proc.missing, exe.function, exe.data, exe.forward, exe.missing, exe.ordinal.outside, exe.null, exe.null.missing"]
 
 [[api]]
@@ -4156,7 +4131,7 @@ module = "user32"
 name = "LoadAcceleratorsA"
 args = 2
 contract = "モジュールが NULL なら実行ファイル。資源のアクセラレータの表を名前 (大文字と小文字を区別しない) か番号で引き、(モジュール, 名前) ごとに一つの共有のハンドルを返す (何度読んでも同じ)。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"
-unsupported = ["ASCII でない資源の名前", "# で始まる資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎる表の資源", "読めない表の資源", "尽きたアクセラレータの表のハンドル"]
+unsupported = ["ASCII でない資源の名前", "# で始まる資源の名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎる表の資源", "読めない表の資源", "尽きたアクセラレータの表のハンドル"]
 verified = ["accel.golden: load.named, load.named.again, load.lower, load.null_module, load.id, load.missing, load.missing_id"]
 
 [[api]]
@@ -4164,7 +4139,7 @@ module = "user32"
 name = "LoadCursorA"
 args = 2
 contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば (一つだけの項目は書いた大きさに関わらずその像を使う)最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "# で始まる資源の名前", "複数の言語のある資源", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル", "資源のディレクトリの無いモジュール", "256 バイトを超える名前"]
+unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "# で始まる資源の名前", "複数の言語のある資源", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル", "資源のディレクトリの無いモジュール"]
 verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy, krkr.form, wide.form"]
 
 [[api]]
@@ -4172,7 +4147,7 @@ module = "user32"
 name = "LoadIconA"
 args = 2
 contract = "モジュールが NULL なら番号 32512 から 32518 (IDI_APPLICATION から IDI_SHIELD) は番号ごとに別の共有のハンドル (何度呼んでも同じ、カーソルとも重ならない) を返し、最後のエラーは変えない。番号 0・1・32511・32519・32640・0xFFFF は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。アイコンの組 (RT_GROUP_ICON) の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。アイコンの組のあるモジュールは組の名前 (大文字と小文字を区別しない) か番号で引き、在れば最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (番号の名前は別のハンドル) を返し、無い名前と像 (RT_ICON) の番号は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "資源のディレクトリの無いモジュール", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "# で始まる資源の名前", "複数の言語のある資源", "尽きたアイコンのハンドル", "256 バイトを超える名前"]
+unsupported = ["番号でない名前", "測っていない番号", "資源のディレクトリの無いモジュール", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "# で始まる資源の名前", "複数の言語のある資源", "尽きたアイコンのハンドル"]
 verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, icon.0x00007f07, own.icon", "rescursor.golden: icon, icon.error", "resicon.golden: main, main.again, main.lower, number, missing, image.id"]
 
 [[api]]
@@ -4196,7 +4171,7 @@ module = "kernel32"
 name = "LoadLibraryA"
 args = 1
 contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0 にする)、どれでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない。"
-unsupported = ["NULL の名前", "260 バイトを超える名前", "ASCII でない名前", "パスを含む名前", "実行ファイルと同じ所の DLL を後から読み込む", "2^32 回重ねて読み込む"]
+unsupported = ["NULL の名前", "パスを含む名前", "実行ファイルと同じ所の DLL を後から読み込む", "2^32 回重ねて読み込む", "32768 バイトを超える名前"]
 verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load"]
 
 [[api]]
@@ -4204,25 +4179,7 @@ module = "kernel32"
 name = "LoadLibraryExA"
 args = 3
 contract = "旗 0 は LoadLibraryA と同じ。LOAD_LIBRARY_AS_DATAFILE は区切りを含む名前を CreateFileA と同じく読み、無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND。"
-unsupported = [
-    "0 でない予約の引数",
-    "0・LOAD_LIBRARY_AS_DATAFILE 以外の旗",
-    "NULL の名前",
-    "260 バイトを超える名前",
-    "ASCII でない名前",
-    "パスを含む名前",
-    "実行ファイルと同じ所の DLL を後から読み込む",
-    "2^32 回重ねて読み込む",
-    "MAX_PATH を超える名前",
-    "パスの無いデータファイルの名前",
-    "在るファイルをデータファイルとして読み込む",
-    "ディレクトリをデータファイルとして読み込む",
-    "1252 で ASCII 以外の文字を含む名前",
-    "932 で読めない名前",
-    "932 の表のサロゲート",
-    "名前の中のコロン (ストリーム)",
-    "DOS のデバイスの名前"
-]
+unsupported = ["0 でない予約の引数", "0・LOAD_LIBRARY_AS_DATAFILE 以外の旗", "NULL の名前", "パスを含む名前", "実行ファイルと同じ所の DLL を後から読み込む", "2^32 回重ねて読み込む", "パスの無いデータファイルの名前", "在るファイルをデータファイルとして読み込む", "ディレクトリをデータファイルとして読み込む", "1252 で ASCII 以外の文字を含む名前", "932 で読めない名前", "932 の表のサロゲート", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前", "32768 バイトを超える名前"]
 verified = ["loadex.golden: data.missing, data.missing_short, data.missing_dir, plain.missing, plain.kernel32"]
 
 [[api]]
@@ -4230,7 +4187,7 @@ module = "user32"
 name = "LoadMenuA"
 args = 2
 contract = "モジュールが NULL なら実行ファイル。資源のメニュー (版 0 の形) を名前 (大文字と小文字を区別しない) か番号で引き、読むたびに新しいメニュー (サブメニューも新しく) を作ってハンドルを返す。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。項目の印は MF_GRAYED (灰色) と MF_CHECKED を覚える。"
-unsupported = ["ASCII でない資源の名前", "# で始まる資源の名前", "256 バイトを超える名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "大きすぎる表の資源", "読めない表の資源", "拡張の形のメニューの資源", "壊れたメニューの資源", "深すぎるサブメニューの入れ子", "測っていないメニューの項目の印", "名前の空のメニューの項目 (区切り)", "尽きたメニューのハンドル"]
+unsupported = ["ASCII でない資源の名前", "# で始まる資源の名前", "資源のディレクトリの無いモジュール", "複数の言語のある資源", "大きすぎる表の資源", "読めない表の資源", "拡張の形のメニューの資源", "壊れたメニューの資源", "深すぎるサブメニューの入れ子", "測っていないメニューの項目の印", "名前の空のメニューの項目 (区切り)", "尽きたメニューのハンドル"]
 verified = ["menu.golden: load.named, load.lower, load.null_module, load.missing, load.number, top.count, top.item, bar.count, bar.item"]
 
 [[api]]
@@ -4462,7 +4419,7 @@ module = "kernel32"
 name = "OpenMutexA"
 args = 3
 contract = "名前の mutex の新しいハンドルを返し、最後のエラーは変えない。開く権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE) と継承する印はハンドルの使い方を変えない。権利 0 は NULL と ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE。"
-unsupported = ["測っていない権利", "0 と 1 の他の継承の印", "権利 0 と継承する印の組", "権利 0 か継承する印と開けない名前の組", "MAX_PATH を超える名前", "バックスラッシュを含む名前 (名前空間)"]
+unsupported = ["測っていない権利", "0 と 1 の他の継承の印", "権利 0 と継承する印の組", "権利 0 か継承する印と開けない名前の組", "バックスラッシュを含む名前 (名前空間)", "32768 バイトを超える名前"]
 verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release"]
 
 [[api]]
@@ -4662,7 +4619,7 @@ module = "advapi32"
 name = "RegCreateKeyExA"
 args = 9
 contract = "名前の先のキーを (無ければ途中も) 作って開き、*result にハンドル、*disposition に REG_CREATED_NEW_KEY (1) か REG_OPENED_EXISTING_KEY (2) を書いて 0。同じキーを開くたびに別のハンドル。最後のエラーは変えない。"
-unsupported = ["0 でない reserved・options", "クラスの名前", "セキュリティ属性", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の名前", "255 バイトを超える名前", "ASCII でない名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
+unsupported = ["0 でない reserved・options", "クラスの名前", "セキュリティ属性", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の名前", "255 バイトを超える名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先", "32768 バイトを超える名前"]
 verified = ["registry.golden: create, create.disposition, create.again, create.again.disposition, create.again.distinct, order"]
 
 [[api]]
@@ -4670,7 +4627,7 @@ module = "advapi32"
 name = "RegDeleteKeyA"
 args = 2
 contract = "名前の先のキーを消して 0。無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED (5)。最後のエラーは変えない。"
-unsupported = ["空の名前", "255 バイトを超える名前", "ASCII でない名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "Windows の持つキーの値と並び"]
+unsupported = ["空の名前", "255 バイトを超える名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "Windows の持つキーの値と並び"]
 verified = ["registry.golden: delete.parent, delete.inner, delete.outer, delete.gone"]
 
 [[api]]
@@ -4678,7 +4635,7 @@ module = "advapi32"
 name = "RegDeleteValueA"
 args = 2
 contract = "値を消して 0。無ければ ERROR_FILE_NOT_FOUND。最後のエラーは変えない。"
-unsupported = ["255 バイトを超える名前", "ASCII でない名前", "Windows の持つキーの値と並び"]
+unsupported = ["255 バイトを超える名前", "Windows の持つキーの値と並び"]
 verified = ["registry.golden: delete.value, delete.value.missing"]
 
 [[api]]
@@ -4702,7 +4659,7 @@ module = "advapi32"
 name = "RegOpenKeyExA"
 args = 5
 contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。"
-unsupported = ["0 でない options", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "255 バイトを超える名前", "ASCII でない名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
+unsupported = ["0 でない options", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "255 バイトを超える名前", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先", "32768 バイトを超える名前"]
 verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order"]
 
 [[api]]
@@ -4710,7 +4667,7 @@ module = "advapi32"
 name = "RegQueryValueExA"
 args = 6
 contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (*size は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。"
-unsupported = ["reserved", "大きさの無い受け取り先", "ASCII でない文字列の値", "255 バイトを超える名前", "ASCII でない名前", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
+unsupported = ["reserved", "大きさの無い受け取り先", "ASCII でない文字列の値", "255 バイトを超える名前", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
 verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary, query.size_only, query.size_only_open, query.small, query.exact, query.between, query.wide, query.open_exact, query.open_wide, query.dword_small, query.missing, query.default, query.case, query.deleted, open.created.value"]
 
 [[api]]
@@ -4718,7 +4675,7 @@ module = "advapi32"
 name = "RegSetValueExA"
 args = 6
 contract = "値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は size バイトを UTF-16 にして持つ (0 で終わらなくてもそのまま)。最後のエラーは変えない。"
-unsupported = ["reserved", "ASCII でない文字列", "4 バイトでない REG_DWORD", "REG_SZ・REG_DWORD・REG_BINARY 以外の種類", "255 バイトを超える名前", "ASCII でない名前", "Windows の持つキーの値と並び", "読めない引数"]
+unsupported = ["reserved", "ASCII でない文字列", "4 バイトでない REG_DWORD", "REG_SZ・REG_DWORD・REG_BINARY 以外の種類", "255 バイトを超える名前", "Windows の持つキーの値と並び", "読めない引数"]
 verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
 
 [[api]]
@@ -4726,15 +4683,7 @@ module = "user32"
 name = "RegisterClassA"
 args = 1
 contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC。"
-unsupported = [
-    "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC 以外の様式",
-    "クラスの追加のバイト",
-    "1024 バイトを超えるウィンドウの追加のバイト",
-    "メニューの名前",
-    "アトムで指定したクラスの名前",
-    "256 バイトを超える名前",
-    "登録したメッセージと同じ名前"
-]
+unsupported = ["CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC 以外の様式", "クラスの追加のバイト", "1024 バイトを超えるウィンドウの追加のバイト", "メニューの名前", "アトムで指定したクラスの名前", "登録したメッセージと同じ名前", "32768 バイトを超える名前"]
 verified = ["window.golden: class.atom, class.again, class.again.error"]
 
 [[api]]
@@ -4742,7 +4691,7 @@ module = "user32"
 name = "RegisterClipboardFormatA"
 args = 1
 contract = "RegisterWindowMessageA と同じ user32 の表から番号を取る: 同じ名前 (大文字と小文字を区別しない) には RegisterWindowMessageA と同じ番号、新しい名前には 0xC000 以上の新しい番号、空の名前は 0。最後のエラーは変えない。"
-unsupported = ["MAKEINTATOM の名前", "255 バイトを超えるか ASCII でない名前", "クラスと同じ名前", "256 バイトを超える名前"]
+unsupported = ["MAKEINTATOM の名前", "クラスと同じ名前"]
 verified = ["delphiapp.golden: format.high, format.again, format.message, format.other, format.empty"]
 
 [[api]]
@@ -4750,7 +4699,7 @@ module = "user32"
 name = "RegisterWindowMessageA"
 args = 1
 contract = "0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返す (最後のエラーは変えない)。空の名前は最後のエラーを変えずに 0。番号はクラスのアトムと同じ user32 の表から取る。"
-unsupported = ["MAKEINTATOM の名前", "255 バイトを超えるか ASCII でない名前", "クラスと同じ名前", "256 バイトを超える名前"]
+unsupported = ["MAKEINTATOM の名前", "クラスと同じ名前"]
 verified = ["atoms.golden: message.high, message.error, message.is_global, message.again, message.empty"]
 
 [[api]]
@@ -5545,7 +5494,7 @@ module = "user32"
 name = "UnregisterClassA"
 args = 2
 contract = "名前 (大文字と小文字を区別しない) かアトムとモジュールでクラスを消して TRUE。無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。"
-unsupported = ["256 バイトを超える名前"]
+unsupported = ["32768 バイトを超える名前"]
 verified = ["window.golden: unregister"]
 
 [[api]]
@@ -5561,7 +5510,7 @@ module = "version"
 name = "VerQueryValueA"
 args = 4
 contract = "道筋を `\\` で区切り、子の名前を大文字と小文字を区別せずに辿る。二進の値は木の中の値の位置と wValueLength (バイト)、文字の値は ANSI の写しを資源の長さ + 4 + 木の中の値の位置へ書いてその位置と wValueLength (終わりの 0 を含む文字数) を出力に書き、TRUE と最後のエラー 0。無い名前は長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND、値の出力は触らない。"
-unsupported = ["NULL の入れ物", "NULL の名前", "MAX_PATH を超える名前", "長いか ASCII でない道筋", "読めない入れ物", "印 FE2X の無い入れ物", "壊れた版の情報", "書けない長さの出力", "空か ASCII でない文字の値", "値の位置", "書けない入れ物", "書けない値の出力"]
+unsupported = ["NULL の入れ物", "NULL の名前", "長いか ASCII でない道筋", "読めない入れ物", "印 FE2X の無い入れ物", "壊れた版の情報", "書けない長さの出力", "空か ASCII でない文字の値", "値の位置", "書けない入れ物", "書けない値の出力"]
 verified = ["krkrpaths.golden: query.root, query.translation, query.version, query.missing"]
 
 [[api]]
@@ -5617,7 +5566,7 @@ module = "mpr"
 name = "WNetGetUniversalNameA"
 args = 4
 contract = "UNIVERSAL_NAME_INFO_LEVEL で C:\\ の道筋は、在っても無くても ERROR_NOT_CONNECTED を返して最後のエラーにも書き、入れ物と大きさの出力は変えない。"
-unsupported = ["UNIVERSAL_NAME_INFO_LEVEL でない段", "NULL の名前", "MAX_PATH を超える名前", "読めない道筋", "ドライブ C の根で始まらない道筋"]
+unsupported = ["UNIVERSAL_NAME_INFO_LEVEL でない段", "NULL の名前", "読めない道筋", "ドライブ C の根で始まらない道筋"]
 verified = ["krkrpaths.golden: unc.windows, unc.missing"]
 
 [[api]]
@@ -5707,7 +5656,7 @@ module = "winmm"
 name = "mciSendStringA"
 args = 4
 contract = "sake は MCI の装置を開かない。開いていない別名への stop・close (wait あり・なし) と status ... mode (wait あり・なし) は MCIERR_INVALID_DEVICE_NAME。答えの入れ物があれば初めのバイトだけを 0 にする。プロセスで初めての呼び出しだけが最後のエラーを 0 にする。"
-unsupported = ["通知のウィンドウ", "NULL の名前", "MAX_PATH を超える名前", "ASCII でない命令", "装置の名前の無い命令", "測っていない MCI の命令", "測っていない MCI の命令の語", "装置の種類の名前か空の名前", "大きさ 0 の答えの入れ物", "書けない答えの入れ物"]
+unsupported = ["通知のウィンドウ", "NULL の名前", "ASCII でない命令", "装置の名前の無い命令", "測っていない MCI の命令", "測っていない MCI の命令の語", "装置の種類の名前か空の名前", "大きさ 0 の答えの入れ物", "書けない答えの入れ物"]
 verified = ["mcistring.golden: stop, close, stop.wait, close.wait, stop.answer, status, wave.stop, wave.close"]
 
 [[api]]

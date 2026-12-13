@@ -217,8 +217,9 @@ fn register_name(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At
     if text.is_empty() {
         return Ok(Reply::Return(0));
     }
-    if text.len() > MESSAGE_NAME_MAX || !text.is_ascii() {
-        return Err(unsupported(api, "255 バイトを超えるか ASCII でない名前"));
+    // 実機は長い名前を ERROR_MORE_DATA で 0 とし、ASCII 外の名前も通す (membad プローブの regmsg.*)。
+    if text.len() > MESSAGE_NAME_MAX {
+        return Ok(win.fail(env, at.thread, WinError::MORE_DATA, 0)?);
     }
     let key = class_key(&text);
     if let Some(&atom) = win.user.messages.get(&key) {

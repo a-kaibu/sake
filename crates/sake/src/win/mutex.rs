@@ -127,10 +127,11 @@ pub(super) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
     if name == 0 {
         return Ok(Ok(Name::Null));
     }
-    let limit = MAX_PATH_CHARS.saturating_add(1);
+    // 実機は MAX_PATH を超える名前でも作る — 300 バイトの名前が成功した (membad プローブの mutex.longname)。
+    let limit = 32768usize;
     let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
         Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(api, "MAX_PATH を超える名前")),
+        Ok(None) => return Err(unsupported(api, "32768 バイトを超える名前")),
         // 実機は野性の名前を検証しない — access violation (membad プローブの mutex/event.in_one)。
         Err(fault) => return Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     };

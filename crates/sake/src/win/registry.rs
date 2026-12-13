@@ -249,10 +249,8 @@ fn read_name(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'s
         // 実機は野性の名前を検証しない — access violation (membad プローブの regopen.in_one)。
         Err(fault) => return Ok(Err(crate::win::Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     };
-    match String::from_utf8(bytes) {
-        Ok(text) if text.is_ascii() => Ok(Ok(text)),
-        Ok(_) | Err(_) => Err(unsupported(api, "ASCII でない名前")),
-    }
+    // 実機は名前をバイトの列として扱う — ASCII 外でも照合するので、バイトを同じ番号の文字に写して保持する (membad プローブの名前系)。
+    Ok(Ok(bytes.iter().map(|&byte| char::from(byte)).collect()))
 }
 
 /// ゲストへ 32 ビットの値を書く (NULL なら書かない)。

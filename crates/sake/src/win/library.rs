@@ -114,17 +114,14 @@ fn get_module_handle_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
     if name == 0 {
         return Ok(Reply::Return(win.image_base));
     }
-    let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), MAX_NAME.saturating_add(1)))? {
+    // 実機は長い名前でも照合して失敗するだけ (membad プローブの gmh.longname) — 読む限界は実用上届かない大きさに。
+    let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), 32768))? {
         Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(API, "260 バイトを超える名前")),
+        Ok(None) => return Err(unsupported(API, "32768 バイトを超える名前")),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let Ok(text) = String::from_utf8(text) else {
-        return Err(unsupported(API, "ASCII でない名前"));
-    };
-    if !text.is_ascii() {
-        return Err(unsupported(API, "ASCII でない名前"));
-    }
+    // 実機は名前をバイトの列として扱う — ASCII 外でも照合するので、バイトを同じ番号の文字に写して保持する (membad プローブの名前系)。
+    let text: String = text.iter().map(|&byte| char::from(byte)).collect();
     let found = win.module_named(env, API, &text)?;
     win.module_reply(env, at, found)
 }
@@ -156,10 +153,7 @@ fn get_module_handle_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
         if unit == 0 {
             break;
         }
-        match u8::try_from(unit).ok().filter(u8::is_ascii) {
-            Some(byte) => text.push(char::from(byte)),
-            None => return Err(unsupported(API, "ASCII でない名前")),
-        }
+        text.push(char::from_u32(u32::from(unit)).unwrap_or(char::REPLACEMENT_CHARACTER));
         addr = addr.wrapping_add(2);
     }
     let found = win.module_named(env, API, &text)?;

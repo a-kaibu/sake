@@ -139,9 +139,10 @@ pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     if addr >> 16 == 0 {
         return Ok(Ok(Err(u16::try_from(addr).unwrap_or(0))));
     }
-    match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), NAME_LIMIT))? {
+    // 実機は長い名前の読み取り自体は止めない — 長さの失敗は呼び出し側の決めること (membad プローブの regclass/regmsg)。
+    match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), 32768))? {
         Ok(Some(text)) => Ok(Ok(Ok(text))),
-        Ok(None) => Err(unsupported(api, "256 バイトを超える名前")),
+        Ok(None) => Err(unsupported(api, "32768 バイトを超える名前")),
         Err(fault) => Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
     }
 }
@@ -204,6 +205,10 @@ fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]
         Ok(Err(_)) => return Err(unsupported(API, "アトムで指定したクラスの名前")),
         Err(reply) => return Ok(reply),
     };
+    // 実機は長い名前を ERROR_INVALID_PARAMETER で 0 とする (membad プローブの regclass.longname)。
+    if text.len() > 255 {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
     let key = class_key(&text);
     if win.user.messages.contains_key(&key) {
         return Err(unsupported(API, "登録したメッセージと同じ名前"));

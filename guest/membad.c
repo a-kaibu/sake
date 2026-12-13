@@ -13,6 +13,8 @@
 
 int _fltused = 0;
 
+static long WINAPI probe_wndproc(void *wnd, DWORD msg, DWORD wp, long lp);
+
 IMPORT LPVOID WINAPI VirtualAlloc(LPVOID address, SIZE_T size, DWORD type, DWORD protect);
 IMPORT BOOL WINAPI VirtualFree(LPVOID address, SIZE_T size, DWORD type);
 IMPORT BOOL WINAPI VirtualProtect(LPVOID address, DWORD size, DWORD protect, DWORD *old);
@@ -229,6 +231,11 @@ IMPORT HANDLE WINAPI GetForegroundWindow(void);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT long WINAPI DirectDrawCreateEx(void *guid, void **out, const void *iid, void *outer);
 IMPORT DWORD WINAPI GetRegionData(void *rgn, DWORD size, void *data);
+IMPORT void *WINAPI GetModuleHandleA(LPCSTR name);
+IMPORT void *WINAPI CreateMutexA(void *sec, int own, LPCSTR name);
+IMPORT DWORD WINAPI RegisterWindowMessageA(LPCSTR name);
+IMPORT DWORD WINAPI RegisterClassA(const void *wc);
+IMPORT long WINAPI DefWindowProcA(void *wnd, DWORD msg, DWORD wp, long lp);
 
 #define MEM_COMMIT 0x1000u
 #define MEM_RESERVE 0x2000u
@@ -390,6 +397,31 @@ static void body(void) {
     }
     case 199: call_result = (DWORD)CloseHandle((HANDLE)call_args[0]); break;
     case 200: call_result = (DWORD)ReleaseMutex((HANDLE)call_args[0]); break;
+    case 218: {
+        /* RegisterWindowMessageA with name at args0 */
+        call_result = RegisterWindowMessageA((LPCSTR)call_args[0]);
+        break;
+    }
+    case 219: {
+        /* RegisterClassA — 最小のクラス構造体・名前は args0 */
+        unsigned char wc[40];
+        int wi;
+        for (wi = 0; wi < 40; wi = wi + 1) wc[wi] = 0;
+        *(DWORD *)(wc + 4) = (DWORD)probe_wndproc;
+        *(void **)(wc + 36) = (void *)call_args[0];
+        call_result = (DWORD)RegisterClassA((void *)wc);
+        break;
+    }
+    case 216: {
+        /* GetModuleHandleA with name at args0 */
+        call_result = (DWORD)GetModuleHandleA((LPCSTR)call_args[0]);
+        break;
+    }
+    case 217: {
+        /* CreateMutexA with name at args0 */
+        call_result = (DWORD)CreateMutexA(NULL, 0, (LPCSTR)call_args[0]);
+        break;
+    }
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
     case 211: {
         /* DirectDrawCreateEx with outer */
@@ -594,6 +626,10 @@ static void body(void) {
         break;
     default: call_result = 0xdead; break;
     }
+}
+
+static long WINAPI probe_wndproc(void *wnd, DWORD msg, DWORD wp, long lp) {
+    return DefWindowProcA(wnd, msg, wp, lp);
 }
 
 static void measure(const char *name, DWORD kind, DWORD a0, DWORD a1, DWORD a2) {
@@ -1249,6 +1285,28 @@ void entry(void) {
     measure("closeh.pseudo_thread", 199, 0xfffffffe, 0, 0);
     measure("closeh.regkey", 199, (DWORD)regkey, 0, 0);
     measure("relmutex.pseudo", 200, 0xffffffff, 0, 0);
+    static char *names_page;
+    if (!names_page) {
+        int ni;
+        names_page = (char *)VirtualAlloc(NULL, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        for (ni = 0; ni < 300; ni = ni + 1) {
+            names_page[ni] = 'a';
+        }
+        names_page[300] = 0;
+        names_page[0x400] = 0x82; names_page[0x401] = 0xa0; names_page[0x402] = 0;  /* cp932 の「あ」 */
+        names_page[0x500] = 0xff; names_page[0x501] = 0xff; names_page[0x502] = 0;  /* 不正なバイト */
+        names_page[0x600] = 0x82; names_page[0x601] = 0xa2; names_page[0x602] = 0;  /* cp932 の「い」 */
+    }
+    /* 名前系 — 長い名前と ASCII 外 */
+    measure("regmsg.longname", 218, (DWORD)names_page, 0, 0);
+    measure("regmsg.cp932", 218, (DWORD)(names_page + 0x400), 0, 0);
+    measure("regclass.longname", 219, (DWORD)names_page, 0, 0);
+    measure("regclass.cp932", 219, (DWORD)(names_page + 0x600), 0, 0);
+    measure("gmh.longname", 216, (DWORD)names_page, 0, 0);
+    measure("gmh.cp932", 216, (DWORD)(names_page + 0x400), 0, 0);
+    measure("gmh.badbytes", 216, (DWORD)(names_page + 0x500), 0, 0);
+    measure("mutex.longname", 217, (DWORD)names_page, 0, 0);
+    measure("mutex.cp932", 217, (DWORD)(names_page + 0x400), 0, 0);
     /* GetRegionData — 小さい入れ物の意味論 */
     measure("grd.control", 210, 256, (DWORD)pages, 0);
     measure("grd.small", 210, 8, (DWORD)pages, 0);

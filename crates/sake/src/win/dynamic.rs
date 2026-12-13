@@ -120,15 +120,14 @@ impl Windows {
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読む途中で止まる
 fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<String, Reply>, End> {
-    let bytes = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), MAX_NAME.saturating_add(1)))? {
+    // 実機は長い名前でも照合して失敗するだけ (membad プローブの gmh.longname) — 読む限界は実用上届かない大きさに。
+    let bytes = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), 32768))? {
         Ok(Some(bytes)) => bytes,
-        Ok(None) => return Err(unsupported(api, "260 バイトを超える名前")),
+        Ok(None) => return Err(unsupported(api, "32768 バイトを超える名前")),
         Err(fault) => return Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
     };
-    match String::from_utf8(bytes) {
-        Ok(text) if text.is_ascii() => Ok(Ok(text)),
-        Ok(_) | Err(_) => Err(unsupported(api, "ASCII でない名前")),
-    }
+    // 実機は名前をバイトの列として扱う — ASCII 外でも照合するので、バイトを同じ番号の文字に写して保持する (membad プローブの名前系)。
+    Ok(Ok(bytes.iter().map(|&byte| char::from(byte)).collect()))
 }
 
 /// DLL を読み込み、そのハンドルを返す。
