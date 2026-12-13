@@ -1660,6 +1660,18 @@ static void body(void) {
             line("shsp.bad", (DWORD)SHGetSpecialFolderPathA(NULL, (char *)1, 5, 0));
         }
         break;
+    case 353:
+        {
+            /* CopyAcceleratorTableA の書けない入れ物 */
+            void *acc = (void *)LoadAcceleratorsA(NULL, "SAKEACC");
+            line("cacc.table", (DWORD)acc != 0);
+            if (acc) {
+                static unsigned char abuf[64];
+                line("cacc.ctrl", (DWORD)CopyAcceleratorTableA(acc, abuf, 4));
+                line("cacc.bad", (DWORD)CopyAcceleratorTableA(acc, (void *)1, 4));
+            }
+        }
+        break;
     case 303: call_result = (DWORD)CreateHatchBrush(2, call_args[0]); break;
     case 304: call_result = SetPixel((HANDLE)dc, 0, 0, call_args[0]); break;
     case 298:
@@ -3275,6 +3287,7 @@ void entry(void) {
 
 
     measure("vqv.badread", 350, 0, 0, 0);
+    measure("cacc.badbuf", 353, 0, 0, 0);
     measure("tgdc.badbuf", 351, 0, 0, 0);
     measure("shsp.badbuf", 352, 0, 0, 0);
     measure("fv.badbuf", 347, 0, 0, 0);

@@ -184,11 +184,11 @@ fn load_accelerators_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32;
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 読み込んだ表でないハンドル、NULL の入れ物と 0 でない数、入れ物と 0 以下の数、書けない入れ物は `Unsupported`
-/// - 後: 入れ物が NULL なら行の数を返す。他は min(数, 行の数) の行を ACCEL の形で書いて (fVirt の後の詰め物は書かない) その数を返す。どちらも最後のエラーは変えない @test(sake::accel accel::the_default_host_matches_windows)
+/// - 拒む: 読み込んだ表でないハンドル、NULL の入れ物と 0 でない数、入れ物と 0 以下の数は `Unsupported`
+/// - 後: 入れ物が NULL なら行の数を返す。他は min(数, 行の数) の行を ACCEL の形で書いて (fVirt の後の詰め物は書かない) その数を返す。どちらも最後のエラーは変えない。書けない入れ物は 0 と ERROR_NOACCESS @test(sake::accel accel::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn copy_accelerator_table_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [table, entries, count]: [u32; 3]) -> Result<Reply, End> {
+fn copy_accelerator_table_a(win: &mut Windows, env: &mut Env<'_>, at: At, [table, entries, count]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "CopyAcceleratorTableA";
     let rows = win.user.accels.rows(table).ok_or(unsupported(API, "読み込んだアクセラレータの表でないハンドル"))?;
     let total = u32::try_from(rows.len()).map_err(|_| unsupported(API, "行の数"))?;
@@ -204,17 +204,19 @@ fn copy_accelerator_table_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [tabl
     };
     let written = room.min(total);
     // 詰め物のバイト (fVirt の次) は測っていないので書かない。
-    let mut at = entries;
+    let mut cursor = entries;
     for row in rows.iter().take(crate::guest::host_len(written)) {
         let mut tail = [0u8; 4];
         let (key, cmd) = tail.split_at_mut(2);
         key.copy_from_slice(&row.key.to_le_bytes());
         cmd.copy_from_slice(&row.cmd.to_le_bytes());
-        let wrote = env.mem(win.process, |mem| mem.write(Va::new(at), &[row.flags]).and_then(|()| mem.write(Va::new(at.wrapping_add(2)), &tail)))?;
+        let wrote = env.mem(win.process, |mem| mem.write(Va::new(cursor), &[row.flags]).and_then(|()| mem.write(Va::new(cursor.wrapping_add(2)), &tail)))?;
+        // 実機は書けない入れ物を access violation ではなく 0 と ERROR_NOACCESS とする
+        // (membad プローブの cacc.badbuf — 検査のある珍しい API)。
         if wrote.is_err() {
-            return Err(unsupported(API, "書けない入れ物"));
+            return win.fail(env, at.thread, WinError::NOACCESS, 0);
         }
-        at = at.wrapping_add(ACCEL_ROW_U32);
+        cursor = cursor.wrapping_add(ACCEL_ROW_U32);
     }
     Ok(Reply::Return(written))
 }

@@ -24,3 +24,9 @@ BEGIN
         VALUE "Translation", 0x411, 0x4B0
     END
 END
+
+SAKEACC ACCELERATORS
+BEGIN
+    0x70, 101, VIRTKEY
+    "A", 102
+END

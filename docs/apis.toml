@@ -363,8 +363,8 @@ verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignoreca
 module = "user32"
 name = "CopyAcceleratorTableA"
 args = 3
-contract = "入れ物が NULL (数 0) なら行の数を返す。他は min(数, 行の数) の行を ACCEL (fVirt は表の終わりの印 0x80 を除く。fVirt の後の詰め物は書かない) で書いてその数を返す。最後のエラーは変えない。"
-unsupported = ["読み込んだアクセラレータの表でないハンドル", "行の数", "NULL の入れ物と 0 でない数", "入れ物と 0 以下の数", "書けない入れ物"]
+contract = "入れ物が NULL (数 0) なら行の数を返す。他は min(数, 行の数) の行を ACCEL (fVirt は表の終わりの印 0x80 を除く。fVirt の後の詰め物は書かない) で書いてその数を返す。最後のエラーは変えない。書けない入れ物は 0 と ERROR_NOACCESS (access violation ではない — membad プローブの cacc.badbuf)。"
+unsupported = ["読み込んだアクセラレータの表でないハンドル", "行の数", "NULL の入れ物と 0 でない数", "入れ物と 0 以下の数"]
 verified = ["accel.golden: named.query.count, named.all.count, named.all.row, named.two.count, named.two.row, id.all.count, id.all.row"]
 
 [[api]]
