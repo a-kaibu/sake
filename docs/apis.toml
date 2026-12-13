@@ -802,7 +802,7 @@ module = "user32"
 name = "DrawMenuBar"
 args = 1
 contract = "SetMenu と同じ枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU) を送って TRUE。計っていない最上段の項目があるか、プロセスで最初の枠の変化なら最後のエラーを 0 にし、他は変えない。メニューの無いウィンドウにも同じ列を送る。ウィンドウで最初の枠の変化 (SetMenu と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。"
-unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ", "見えるウィンドウ"]
+unsupported = ["別のスレッドのウィンドウ", "見えるウィンドウ"]
 verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.golden: w1.draw, w1.top.draw", "killmenu.golden: draw, rect.item, draw.again, draw.nested, draw.top, draw.missing", "menuicon.golden: w1.first, w1.again, w2.first, w3.first, w3.again, w1.measure, w1.deleted, w5.fresh, w5.null, w5.back"]
 
 [[api]]
@@ -1557,7 +1557,7 @@ module = "user32"
 name = "GetMenuItemRect"
 args = 4
 contract = "ウィンドウのメニューの行の最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。"
-unsupported = ["無いウィンドウ", "ウィンドウのメニューの行でないメニュー", "まだ並べていないメニューの行", "範囲の外の項目"]
+unsupported = ["ウィンドウのメニューの行でないメニュー", "まだ並べていないメニューの行", "範囲の外の項目"]
 verified = ["menu.golden: nscripter.item, bar.item, chars.item, wrap.cx"]
 
 [[api]]
@@ -5175,7 +5175,7 @@ module = "user32"
 name = "SetMenu"
 args = 2
 contract = "ウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える SetWindowPos と同じに WM_WINDOWPOSCHANGING (0 の位置と大きさ、SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)、WM_NCCALCSIZE (wParam 1、今の長方形。メニューがあれば既定の処理が WM_UAHINITMENU と計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM を送る)、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足し、クライアントが変わらなければ SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE も。変われば既定の処理が WM_MOVE と WM_SIZE を送る) を送り、メニューがあれば最後に WM_UAHINITMENU を送って TRUE。プロセスで最初の SetMenu と、計っていない最上段の項目のあるメニューを付けるときは最後のエラーを 0 にし、他は変えない。メニューでないハンドルは何も送らずに FALSE と ERROR_INVALID_MENU_HANDLE。ウィンドウで最初の枠の変化 (DrawMenuBar と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。WM_CREATE の中で呼んでも、CreateWindowExA は後で WM_SIZE と WM_MOVE を送らない。"
-unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ", "見えるウィンドウ"]
+unsupported = ["別のスレッドのウィンドウ", "見えるウィンドウ"]
 verified = ["setmenu.golden: create.same result, create.rects window, same result, same.rects window, other result, other.rects window, other.old_count, null result, null.rects window, null.old_count, bad result, bad.rects window, attach result, attach.rects window, destroyed.created", "setmenuerr.golden: w1.first, w1.again, w2.create.same, w2.after, w1.null, w1.fresh, w1.fresh.again, w1.back, w3.fresh, w3.null, w3.null.again, w1.nested.same, w1.top.same"]
 
 [[api]]

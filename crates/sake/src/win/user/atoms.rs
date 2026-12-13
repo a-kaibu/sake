@@ -147,7 +147,7 @@ fn remove_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name]: [u3
         Key::Text(text) => (win.atoms.find(&text).ok_or(unsupported(API, "表に無い名前"))?, true),
         Key::Raise(reply) => return Ok(reply),
     };
-    let window = win.user.windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = win.user.windows.get_mut(&Hwnd(hwnd)).ok_or(crate::win::state("確かめた後でウィンドウが無い"))?;
     let Some(index) = window.props.iter().position(|prop| prop.atom == atom) else {
         return Ok(Reply::Return(0));
     };

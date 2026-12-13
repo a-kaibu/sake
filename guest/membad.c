@@ -150,6 +150,8 @@ IMPORT int WINAPI ShowWindow(void *wnd, int how);
 IMPORT int WINAPI SetWindowPos(void *wnd, void *after, int x, int y, int cx, int cy, DWORD flags);
 IMPORT int WINAPI InvalidateRect(void *wnd, const void *rect, int erase);
 IMPORT int WINAPI UpdateWindow(void *wnd);
+IMPORT int WINAPI SetMenu(void *wnd, void *menu);
+IMPORT int WINAPI DrawMenuBar(void *wnd);
 IMPORT int WINAPI ReleaseMutex(HANDLE h);
 IMPORT int WINAPI IsWindowVisible(void *wnd);
 IMPORT DWORD WINAPI GetWindowTextLengthA(void *wnd);
@@ -369,6 +371,8 @@ static void body(void) {
     }
     case 199: call_result = (DWORD)CloseHandle((HANDLE)call_args[0]); break;
     case 200: call_result = (DWORD)ReleaseMutex((HANDLE)call_args[0]); break;
+    case 204: call_result = (DWORD)SetMenu((void *)call_args[0], NULL); break;
+    case 205: call_result = (DWORD)DrawMenuBar((void *)call_args[0]); break;
     case 201: call_result = (DWORD)SetWindowPos((void *)call_args[0], NULL, 0, 0, 10, 10, 0x16); break;
     case 202: call_result = (DWORD)InvalidateRect((void *)call_args[0], NULL, 1); break;
     case 203: call_result = (DWORD)UpdateWindow((void *)call_args[0]); break;
@@ -1206,6 +1210,8 @@ void entry(void) {
     measure("closeh.pseudo_thread", 199, 0xfffffffe, 0, 0);
     measure("closeh.regkey", 199, (DWORD)regkey, 0, 0);
     measure("relmutex.pseudo", 200, 0xffffffff, 0, 0);
+    measure("setmenu.brush", 204, (DWORD)brush, 0, 0);
+    measure("drawmenubar.brush", 205, (DWORD)brush, 0, 0);
     measure("setwinpos.brush", 201, (DWORD)brush, 0, 0);
     measure("invrect.brush", 202, (DWORD)brush, 0, 0);
     measure("updwin.brush", 203, (DWORD)brush, 0, 0);

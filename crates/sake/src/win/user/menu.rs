@@ -495,8 +495,9 @@ fn get_menu_item_id(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, positio
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_menu_item_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, menu, item, rect]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetMenuItemRect";
+    // 実機は無いウィンドウを ERROR_INVALID_WINDOW_HANDLE で 0 とする (membad プローブのメニュー族)。
     let Some(window) = win.user.window(hwnd) else {
-        return Err(unsupported(API, "無いウィンドウ"));
+        return Ok(win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0)?);
     };
     let Some(placed) = window.menu.as_ref().filter(|placed| placed.handle == menu) else {
         return Err(unsupported(API, "ウィンドウのメニューの行でないメニュー"));

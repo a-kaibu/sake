@@ -50,11 +50,16 @@ const SWP_CALC: u32 = SWP_FRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SW
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 無いウィンドウ、別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子のウィンドウなど。[`super::frame::window_insets`]) なら `End`
-/// - 後: 列を始められる
-/// - 失敗: 何も変えない
-fn framable(win: &Windows, api: &'static str, at: At, hwnd: u32) -> Result<(), End> {
-    let window = win.user.window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
+/// - 拒む: 別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子のウィンドウなど。[`super::frame::window_insets`]) なら `End`
+/// - 後: 列を始められる。無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で 0 を返す答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn framable(win: &Windows, env: &mut Env<'_>, api: &'static str, at: At, hwnd: u32) -> Result<Result<(), Reply>, End> {
+    // 実機は無いウィンドウを ERROR_INVALID_WINDOW_HANDLE で 0 とする (membad プローブの setmenu.brush/drawmenubar.brush)。
+    let window = match super::api::window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(Err(reply)),
+    };
     if window.thread != at.thread {
         return Err(unsupported(api, "別のスレッドのウィンドウ"));
     }
@@ -62,7 +67,7 @@ fn framable(win: &Windows, api: &'static str, at: At, hwnd: u32) -> Result<(), E
         return Err(unsupported(api, "見えるウィンドウ"));
     }
     super::frame::window_insets(api, window)?;
-    Ok(())
+    Ok(Ok(()))
 }
 
 /// 枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU、
@@ -107,7 +112,9 @@ fn frame_changed(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, value
 /// - 順序: メニューを替えてから列を始める (WM_NCCALCSIZE は新しいメニューで並べる)
 fn set_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, menu]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SetMenu";
-    framable(win, API, at, hwnd)?;
+    if let Err(reply) = framable(win, env, API, at, hwnd)? {
+        return Ok(reply);
+    }
     if menu != 0 && win.user.menus.get(menu).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, FALSE);
     }
@@ -126,6 +133,8 @@ fn set_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, menu]: [u32; 2]
 /// - 失敗: 変えうる env, win — 列を始める途中で止まる
 fn draw_menu_bar(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "DrawMenuBar";
-    framable(win, API, at, hwnd)?;
+    if let Err(reply) = framable(win, env, API, at, hwnd)? {
+        return Ok(reply);
+    }
     frame_changed(win, env, at, Hwnd(hwnd), TRUE)
 }
