@@ -19,6 +19,10 @@ IMPORT LPVOID WINAPI VirtualAlloc(LPVOID address, SIZE_T size, DWORD type, DWORD
 IMPORT BOOL WINAPI VirtualFree(LPVOID address, SIZE_T size, DWORD type);
 IMPORT BOOL WINAPI VirtualProtect(LPVOID address, DWORD size, DWORD protect, DWORD *old);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
+IMPORT DWORD WINAPI GetModuleFileNameA(void *mod, char *out, DWORD size);
+IMPORT DWORD WINAPI GetFileVersionInfoSizeA(LPCSTR name, DWORD *handle);
+IMPORT BOOL WINAPI GetFileVersionInfoA(LPCSTR name, DWORD handle, DWORD size, void *data);
+IMPORT BOOL WINAPI VerQueryValueA(const void *block, LPCSTR sub, void *value, DWORD *len);
 IMPORT DWORD WINAPI GetCurrentDirectoryA(DWORD size, char * out);
 IMPORT DWORD WINAPI GetFullPathNameA(LPCSTR name, DWORD size, char * out, char **part);
 IMPORT int WINAPI CombineTransform(void *out, const void *a, const void *b);
@@ -325,6 +329,12 @@ __asm__(".text\n"
         "ret\n");
 
 /* 捕まえた例外の番号 (0 なら例外は無かった)。 */
+/* 自分の exe の道筋 (版の情報の測定用) */
+static void own_path(char *out) {
+    DWORD n = GetModuleFileNameA(NULL, out, 260);
+    out[n] = 0;
+}
+
 static DWORD caught_code;
 static DWORD caught_where;
 static DWORD caught_mem;
@@ -1538,6 +1548,98 @@ static void body(void) {
             line("delselpal.ret", del);
             line("delselpal.reselect", (DWORD)SelectPalette(paldc, hp2, 0));
             call_result = del;
+        }
+        break;
+    case 347:
+        {
+            /* GetFileVersionInfoA の書けない入れ物 — 実機は access violation と思われる */
+            static char ownexe[280];
+            DWORD handle = 0;
+            DWORD size;
+            own_path(ownexe);
+            size = GetFileVersionInfoSizeA(ownexe, &handle);
+            line("fv.size", size);
+            line("fv.handle", handle);
+            if (size) {
+                line("fv.badbuf", (DWORD)GetFileVersionInfoA(ownexe, 0, size, (void *)1));
+            }
+        }
+        break;
+    case 348:
+        {
+            /* 制御: 書ける入れ物なら TRUE — 大きさは size と同じ */
+            static unsigned char vbuf[4096];
+            static char ownexe[280];
+            DWORD handle = 0;
+            DWORD size;
+            own_path(ownexe);
+            size = GetFileVersionInfoSizeA(ownexe, &handle);
+            if (size && size <= 4096) {
+                DWORD r = (DWORD)GetFileVersionInfoA(ownexe, 0, size, vbuf);
+                line("fvctrl.ret", r);
+                line("fvctrl.lasterr", (DWORD)GetLastError());
+            }
+        }
+        break;
+    case 349:
+        {
+            /* 版の情報の大きさの違う入れ物 — 少し大きい/小さい場合の規則 */
+            static unsigned char vbuf2[4096];
+            static char ownexe[280];
+            DWORD handle = 0;
+            DWORD size;
+            own_path(ownexe);
+            size = GetFileVersionInfoSizeA(ownexe, &handle);
+            if (size && size + 0x100 <= 4096) {
+                line("fvsz.exact", (DWORD)GetFileVersionInfoA(ownexe, 0, size, vbuf2));
+                line("fvsz.exacterr", (DWORD)GetLastError());
+                line("fvsz.bigger", (DWORD)GetFileVersionInfoA(ownexe, 0, size + 0x100, vbuf2));
+                line("fvsz.biggererr", (DWORD)GetLastError());
+                line("fvsz.smaller", (DWORD)GetFileVersionInfoA(ownexe, 0, size - 1, vbuf2));
+                line("fvsz.smallererr", (DWORD)GetLastError());
+                /* 資源の長さの境界を探る — size は資源の 2 倍+4 と思われるので半分付近を掃引 */
+                {
+                    DWORD half = (size - 4) / 2;
+                    line("fvsz.halfm1", (DWORD)GetFileVersionInfoA(ownexe, 0, half - 1, vbuf2));
+                    line("fvsz.halfm1err", (DWORD)GetLastError());
+                    line("fvsz.half", (DWORD)GetFileVersionInfoA(ownexe, 0, half, vbuf2));
+                    line("fvsz.halfp1", (DWORD)GetFileVersionInfoA(ownexe, 0, half + 1, vbuf2));
+                    line("fvsz.tiny", (DWORD)GetFileVersionInfoA(ownexe, 0, 4, vbuf2));
+                    line("fvsz.tinyerr", (DWORD)GetLastError());
+                    line("fvsz.zero", (DWORD)GetFileVersionInfoA(ownexe, 0, 0, vbuf2));
+                    line("fvsz.zeroerr", (DWORD)GetLastError());
+                    {
+                        /* 成功したとき先頭に書かれる wLength — 96 で測る */
+                        unsigned short wlen = 0;
+                        DWORD r;
+                        vbuf2[0] = 0xcc; vbuf2[1] = 0xcc;
+                        r = (DWORD)GetFileVersionInfoA(ownexe, 0, 96, vbuf2);
+                        wlen = (unsigned short)(vbuf2[0] | (vbuf2[1] << 8));
+                        line("fvsz.wlen96", (r << 16) | wlen);
+                        vbuf2[0] = 0xcc; vbuf2[1] = 0xcc;
+                        r = (DWORD)GetFileVersionInfoA(ownexe, 0, size, vbuf2);
+                        wlen = (unsigned short)(vbuf2[0] | (vbuf2[1] << 8));
+                        line("fvsz.wlenfull", (r << 16) | wlen);
+                    }
+                    {
+                        DWORD sizes[6];
+                        int i;
+                        sizes[0] = 95; sizes[1] = 95; sizes[2] = 95; sizes[3] = 95;
+                        sizes[4] = 95; sizes[5] = 95;
+                        for (i = 0; i < 6; i++) {
+                            DWORD r = (DWORD)GetFileVersionInfoA(ownexe, 0, sizes[i], vbuf2);
+                            line("fvsz.sweep", (sizes[i] << 8) | (r & 0xff));
+                        }
+                    }
+                }
+            }
+        }
+        break;
+    case 350:
+        {
+            /* VerQueryValueA の読めない入れ物 — アドレス 1 を読む */
+            DWORD v = 0, vl = 0;
+            line("vqv.badread", (DWORD)VerQueryValueA((void *)1, "\\", &v, &vl));
         }
         break;
     case 303: call_result = (DWORD)CreateHatchBrush(2, call_args[0]); break;
@@ -3154,6 +3256,9 @@ void entry(void) {
 
 
 
+    measure("vqv.badread", 350, 0, 0, 0);
+    measure("fv.badbuf", 347, 0, 0, 0);
+    measure("fv.control", 348, 0, 0, 0);
     measure("delsel.bitmap", 345, 0, 0, 0);
     measure("delsel.palette", 346, 0, 0, 0);
     measure("delsel.brush", 344, 0, 0, 0);
@@ -3343,6 +3448,7 @@ void entry(void) {
     measure("strdibbit.used300", 332, 8, 300, 0);
     measure("gsize.brush", 190, (DWORD)brush, 0, 0);
     measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
+    measure("fv.sizes", 349, 0, 0, 0); /* 切り詰めの債務 — 小さい入れ物は構造ごとに詰めて成功する (fvsz.wlen96 の wLength 44) */
     put("membad: done\r\n");
     ExitProcess(42);
 }

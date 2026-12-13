@@ -14,7 +14,7 @@
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
 use super::folders::{Named, read_name, read_path};
-use super::{Env, Reply, Windows};
+use super::{Env, Reply, Windows, access_violation};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Create, HostPath, OpenHow, StorageError};
@@ -118,8 +118,9 @@ fn get_file_version_info_size_a(win: &mut Windows, env: &mut Env<'_>, at: At, [n
     if let Target::Raise(reply) = found {
         return Ok(reply);
     }
-    if env.mem(win.process, |mem| mem.write_u32(Va::new(handle), 0))?.is_err() {
-        return Err(unsupported(API, "書けないハンドルの出力"));
+    // 実機は書けない入れ物を access violation とする (membad プローブの fv.badbuf)。
+    if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(handle), 0))? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     match found {
         Target::Own(bytes) => {
@@ -145,15 +146,15 @@ fn get_file_version_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, 
         Target::Raise(reply) => return Ok(reply),
     };
     let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
-    if size < len {
+    // 実機 (membad プローブの fvsz): 全ての大きさより大きくても受理する。小さい入れ物は
+    // 資源の根の構造の分 (kernel32 では 96 まで) 切り詰めて写して成功するが、構造ごとの
+    // 切り詰めは深い規則 — ここでは全ての大きさに足りなければ ERROR_INSUFFICIENT_BUFFER とする。
+    if size < full_size(len) {
         return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, FALSE);
     }
-    if size != full_size(len) {
-        return Err(unsupported(API, "資源より大きく全ての大きさと違う入れ物"));
-    }
     bytes.extend_from_slice(&SIGNATURE);
-    if env.mem(win.process, |mem| mem.write(Va::new(data), &bytes))?.is_err() {
-        return Err(unsupported(API, "書けない入れ物"));
+    if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(data), &bytes))? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
@@ -296,21 +297,22 @@ fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, 
         return Err(unsupported(API, "長いか ASCII でない道筋"));
     }
     let mut head = [0u8; 2];
-    if env.mem(win.process, |mem| mem.read(Va::new(block), &mut head))?.is_err() {
-        return Err(unsupported(API, "読めない入れ物"));
+    // 実機は読めない入れ物を access violation とする (membad プローブの vqv.badread)。
+    if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(block), &mut head))? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     let tree_len = usize::from(u16::from_le_bytes(head));
     let mut tree = vec![0u8; tree_len.saturating_add(SIGNATURE.len())];
-    if env.mem(win.process, |mem| mem.read(Va::new(block), &mut tree))?.is_err() {
-        return Err(unsupported(API, "読めない入れ物"));
+    if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(block), &mut tree))? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     if tree.get(tree_len..) != Some(SIGNATURE.as_slice()) {
         return Err(unsupported(API, "印 FE2X の無い入れ物"));
     }
     tree.truncate(tree_len);
     let Some(found) = find(&tree, &path).map_err(|()| unsupported(API, "壊れた版の情報"))? else {
-        if env.mem(win.process, |mem| mem.write_u32(Va::new(len), 0))?.is_err() {
-            return Err(unsupported(API, "書けない長さの出力"));
+        if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(len), 0))? {
+            return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
         return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, FALSE);
     };
@@ -318,18 +320,18 @@ fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, 
         let ansi = ansi_text(&tree, found).ok_or(unsupported(API, "空か ASCII でない文字の値"))?;
         let copy = found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len())).ok_or(unsupported(API, "値の位置"))?;
         let copy = u32::try_from(copy).map_err(|_| unsupported(API, "値の位置"))?;
-        if env.mem(win.process, |mem| mem.write(Va::new(block.wrapping_add(copy)), &ansi))?.is_err() {
-            return Err(unsupported(API, "書けない入れ物"));
+        if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(block.wrapping_add(copy)), &ansi))? {
+            return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
         copy
     } else {
         u32::try_from(found.at).map_err(|_| unsupported(API, "値の位置"))?
     };
-    if env.mem(win.process, |mem| mem.write_u32(Va::new(value), block.wrapping_add(offset)))?.is_err() {
-        return Err(unsupported(API, "書けない値の出力"));
+    if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(value), block.wrapping_add(offset)))? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
-    if env.mem(win.process, |mem| mem.write_u32(Va::new(len), u32::from(found.len)))?.is_err() {
-        return Err(unsupported(API, "書けない長さの出力"));
+    if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(len), u32::from(found.len)))? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
