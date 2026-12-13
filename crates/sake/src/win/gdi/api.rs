@@ -158,6 +158,10 @@ pub(super) fn dc_ref_of<'a>(win: &'a Windows, api: &'static str, handle: u32) ->
 /// - 失敗: 何も変えない
 fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     // 画面とウィンドウの DC は同じ 32 ビットの形式なので、NULL (画面) と同じ DC を作る。
+    // 実機は DC でないハンドルをエラーを変えずに 0 (失敗) とする (membad プローブの createcompat.brush)。
+    if dc != 0 && win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return Ok(Reply::Return(0));
+    }
     if dc != 0 && dc_ref_of(win, "CreateCompatibleDC", dc)?.bitmap().is_some() {
         return Err(unsupported("CreateCompatibleDC", "メモリ DC と互換の DC"));
     }
@@ -170,9 +174,13 @@ fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1
 /// - 前: なし
 /// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す) なら `End`
 /// - 後: 選んでいたビットマップを放し、DC を消して TRUE
-/// - 変える: win.gdi
-/// - 失敗: 何も変えない
-fn delete_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn delete_dc(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの deletedc.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    }
     dc_ref_of(win, "DeleteDC", dc)?.bitmap().ok_or(unsupported("DeleteDC", "ウィンドウの DC (ReleaseDC・EndPaint で返す)"))?;
     win.gdi.retire_dc(Hgdi(dc));
     Ok(Reply::Return(TRUE))

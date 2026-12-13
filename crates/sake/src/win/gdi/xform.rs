@@ -140,8 +140,9 @@ enum Ext {
 /// - 変える: env, win
 /// - 失敗: 変えうる env — SIZE だけ書く
 fn set_extent(win: &mut Windows, env: &mut Env<'_>, at: At, which: Ext, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの setvporg.brush — org/ext は同じ族)。
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     };
     let (mode, previous) = {
         let current = current;
@@ -273,8 +274,9 @@ pub(super) fn get_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, at: At, 
 /// - 失敗: 変えうる env
 fn offset_origin(win: &mut Windows, env: &mut Env<'_>, at: At, viewport: bool, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
     let previous = {
+        // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの offsetvp.brush)。
         let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     };
         if viewport { current.viewport } else { current.window }
     };
@@ -338,8 +340,9 @@ pub(super) fn get_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, 
 /// - 変える: env, win
 /// - 失敗: 変えうる env
 fn scale_extent(win: &mut Windows, env: &mut Env<'_>, at: At, which: Ext, [dc, xn, xd, yn, yd, old]: [u32; 6]) -> Result<Reply, End> {
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの scalevp.brush)。
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     };
     let (mode, previous) = {
         let current = current;
@@ -473,10 +476,11 @@ fn multiply_xform(l: &Xform, r: &Xform) -> Xform {
 /// - 後: 読めた行列で世界の変換を書き換えて TRUE。読めなければ FALSE
 /// - 変える: env, win.gdi
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn set_world_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, addr]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn set_world_transform(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, addr]: [u32; 2]) -> Result<Reply, End> {
     // GM_ADVANCED でないと失敗する (kikizake xform world-0: 既定の GM_COMPATIBLE では setxform 0)。
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの setworld.brush)。
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     };
     if current.mapping.graphics != 2 {
         return Ok(Reply::Return(0));
@@ -518,9 +522,10 @@ pub(super) fn get_world_transform(win: &mut Windows, env: &mut Env<'_>, at: At, 
 ///   2 (MWT_LEFTMULTIPLY) は左から、3 (MWT_RIGHTMULTIPLY) は右から掛ける。他は 0
 /// - 変える: env, win.gdi
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn modify_world_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, addr, mode]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn modify_world_transform(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, addr, mode]: [u32; 3]) -> Result<Reply, End> {
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの setworld.brush と同じ族)。
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     };
     if current.mapping.graphics != 2 {
         return Ok(Reply::Return(0));

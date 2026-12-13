@@ -60,7 +60,7 @@ module = "gdi32"
 name = "ArcTo"
 args = 9
 contract = "楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。弧の走査は Arc と同じ。位置は内接するボックスの中心から終点の方向への半直線と楕円の交わりを整数で求めて床にしたもの (gdiarc.golden の実機と一致)。幅か高さが 0 か負なら弧だけ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル", "破線のペンの枠"]
+unsupported = ["実線でないペン", "色表が空の DIB", "破線のペンの枠"]
 verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3.pos", "gdiarc.golden: arcto, arcto.pos, arcto.k3, arcto.k3.pos, arcto.sweep.0x00000000, arcto.sweep.0x00000001, arcto.sweep.0x00000002, arcto.sweep.0x00000003, arcto.sweep.0x00000004, arcto.sweep.0x00000005, arcto.sweep.0x00000006, arcto.sweep.0x00000007, arcto.same, arcto.same.pos, arcto.corner, arcto.corner.pos, null.arcto"]
 
 [[api]]
@@ -157,7 +157,7 @@ module = "gdi32"
 name = "GetViewportExtEx"
 args = 2
 contract = "ビューポートの伸幅を SIZE に書いて TRUE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: scale.trunc.now"]
 
 [[api]]
@@ -165,7 +165,7 @@ module = "gdi32"
 name = "GetViewportOrgEx"
 args = 2
 contract = "ビューポートの原点を POINT に書いて TRUE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: (出力の全体)"]
 
 [[api]]
@@ -173,7 +173,7 @@ module = "gdi32"
 name = "GetWindowExtEx"
 args = 2
 contract = "ウィンドウの伸幅を SIZE に書いて TRUE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: aniso.wext.old"]
 
 [[api]]
@@ -181,7 +181,7 @@ module = "gdi32"
 name = "GetWindowOrgEx"
 args = 2
 contract = "ウィンドウの原点を POINT に書いて TRUE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: (出力の全体)"]
 
 [[api]]
@@ -189,7 +189,7 @@ module = "gdi32"
 name = "GetWorldTransform"
 args = 2
 contract = "世界の変換を書いて TRUE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: world.get, world.bits"]
 
 [[api]]
@@ -205,7 +205,7 @@ module = "gdi32"
 name = "ModifyWorldTransform"
 args = 3
 contract = "世界の変換を据え直す (MWT_IDENTITY) か左や右から掛ける。GM_ADVANCED でなければ FALSE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: world.mwtident, world.mwtleft, world.mwtright, world.mwtbad"]
 
 [[api]]
@@ -213,7 +213,7 @@ module = "gdi32"
 name = "OffsetViewportOrgEx"
 args = 4
 contract = "ビューポートの原点をずらして TRUE。前の原点を POINT へ書く (NULL なら書かない)。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: (出力の全体)"]
 
 [[api]]
@@ -221,7 +221,7 @@ module = "gdi32"
 name = "OffsetWindowOrgEx"
 args = 4
 contract = "ウィンドウの原点をずらして TRUE。前の原点を POINT へ書く (NULL なら書かない)。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: (出力の全体)"]
 
 [[api]]
@@ -410,7 +410,7 @@ module = "gdi32"
 name = "CreateCompatibleDC"
 args = 1
 contract = "画面 (NULL)、画面の DC かウィンドウの DC と互換のメモリ DC を作る (どれも 32 ビットの画面の形式)。選んでいるのは 1×1 の白黒ビットマップ、ブラシは WHITE_BRUSH、原点は 0, 0、clip は無い。"
-unsupported = ["メモリ DC と互換の DC", "DC でないハンドル"]
+unsupported = ["メモリ DC と互換の DC"]
 verified = ["gdi.golden: dc.ok, select.old, brush.previous"]
 
 [[api]]
@@ -716,7 +716,6 @@ name = "DeleteDC"
 args = 1
 contract = "DC を消して TRUE。選んでいたビットマップは選ばれていない状態に戻る。"
 unsupported = [
-    "DC でないハンドル",
     "ウィンドウの DC (ReleaseDC・EndPaint で返す)"
 ]
 verified = ["gdi.golden: delete.dc, delete.dc.first, delete.dc.other"]
@@ -820,7 +819,7 @@ module = "gdi32"
 name = "Ellipse"
 args = 5
 contract = "楕円の中をブラシで塗り枠をペンで引く。逆転は正規化する (guest/gdiinv)。枠と塗りは幅と高さ 40 までは実機で測った行ごとの表 (guest/gdiellsweep — 塗りはペンの有無で変わる)、それより大きければ近似。測った範囲で表が空なら塗らない。幅か高さが 0 なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル", "32 ビットの平坦化器を越える大きい曲線"]
+unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB", "32 ビットの平坦化器を越える大きい曲線"]
 verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero", "gdiellsweep.golden: cases, fr.sum.a, fr.sum.b, fi.sum.a, fi.sum.b, bo.sum.a, bo.sum.b"]
 
 [[api]]
@@ -964,7 +963,6 @@ contract = "選んでいないブラシで論理の矩形を PATCOPY で塗っ�
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
     "画面の DC への描画",
-    "DC でないハンドル",
     "システムの色の番号のブラシ",
     "ブラシでないハンドル",
     "中空のブラシで塗る ROP",
@@ -1028,7 +1026,7 @@ module = "user32"
 name = "FrameRect"
 args = 3
 contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。左右・上下が逆なら FALSE で何も描かない。"
-unsupported = ["ブラシでないハンドル", "DC でないハンドル"]
+unsupported = ["ブラシでないハンドル"]
 verified = ["gdiframe.golden: frame", "gdiframe.golden: frame, frame.inv, fp"]
 
 [[api]]
@@ -1116,7 +1114,7 @@ module = "gdi32"
 name = "GetArcDirection"
 args = 1
 contract = "円弧の向き (1 か 2。既定は反時計回りの 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: ad.default, ad.now, ad.nownow"]
 
 [[api]]
@@ -1255,7 +1253,7 @@ module = "gdi32"
 name = "GetCurrentObject"
 args = 2
 contract = "選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "ビットマップの無い DC", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["ビットマップの無い DC", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: gco.pen, gco.brush, gco.font, gco.bitmap, gco.pal4, gco.pal5, gco.region, gco.null, gco.bad"]
 
 [[api]]
@@ -1871,7 +1869,7 @@ module = "gdi32"
 name = "GetTextCharacterExtra"
 args = 1
 contract = "文字の間隔 (既定は 0)。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。"
-unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: tce.default, tce.now, tce.nullget"]
 
 [[api]]
@@ -4120,7 +4118,7 @@ name = "IntersectClipRect"
 args = 5
 contract = "論理の矩形を呼んだときの原点で装置の座標にし、clip をそれとの重なりにする。返す値は、重なりが空でも一つの矩形でも COMPLEXREGION。"
 unsupported = [
-    "DC でないハンドル"
+    
 ]
 verified = ["gdi.golden: clip.intersect, clip.inside, clip.outside.left, clip.outside.top, clip.fresh.inside, clip.again, clip.apart, clip.beyond, clip.cover"]
 
@@ -4145,7 +4143,7 @@ module = "user32"
 name = "InvertRect"
 args = 2
 contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。左右・上下が逆なら正規化する。DC が NULL なら FALSE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdiframe.golden: invert, i0, i1, i2, null.inv", "gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv"]
 
 [[api]]
@@ -4437,7 +4435,7 @@ module = "gdi32"
 name = "MaskBlt"
 args = 12
 contract = "マスクの画素ごとに 2 つの ROP のどちらかで写す。ROP4 は第 2 バイトが前景・第 3 バイトが背景の ROP3 の番号。マスクの白 (ビット 1) は前景、他は背景で、位置は (mx+x, my+y)。マスクは白黒 (1 ビット) の装置のビットマップか DIB。転送元のビットマップの外に写る画素は書かない (plgprobe2)。幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE、マスク NULL でも TRUE (全部前景 — mbprobe2)。"
-unsupported = ["ビットマップでないマスク", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)", "DC でないハンドル"]
+unsupported = ["ビットマップでないマスク", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"]
 verified = ["gdimask.golden: basic, swapped, offset, zero.width, neg.width, null.mask, color.mask, null.dc, enlarge"]
 
 [[api]]
@@ -4651,7 +4649,7 @@ module = "gdi32"
 name = "PlgBlt"
 args = 10
 contract = "転送元の矩形を平行四辺形に写す。3 つの点は上左・上右・下左で、転送先の画素ごとに逆のアフィン写像で転送元の位置を求め切り捨てた画素を写す。転送元のビットマップの外に写る画素は書かない (plgprobe2)。マスクは白黒で、黒い画素は写さない (位置は平行四辺形の原点からのずれ — 未測定の仮説)。DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。境界の画素の逆写像の丸めは残差あり。"
-unsupported = ["ビットマップでないマスク", "DC でないハンドル"]
+unsupported = ["ビットマップでないマスク"]
 verified = ["gdiplg.golden: axis, rot90, shear, null.dc, neg.width, zero.width"]
 
 [[api]]
@@ -4659,7 +4657,7 @@ module = "gdi32"
 name = "PolyPolygon"
 args = 4
 contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["DC でないハンドル", "読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "破線のペンの枠", "幾何のペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "破線のペンの枠", "幾何のペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: pp, pp.null"]
 
 [[api]]
@@ -4667,7 +4665,7 @@ module = "gdi32"
 name = "Polygon"
 args = 3
 contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、間を両端含めて画素の中心で塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB"]
 verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero", "gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
 [[api]]
@@ -4675,7 +4673,7 @@ module = "gdi32"
 name = "PolyBezier"
 args = 3
 contract = "3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。点の数が 3n+1 でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB"]
 verified = ["gdipoly.golden: bez, bez.pos, bez.few, bez.odd, bez.null"]
 
 [[api]]
@@ -4770,7 +4768,7 @@ module = "gdi32"
 name = "RealizePalette"
 args = 1
 contract = "32 ビットの画面の DC と既定のビットマップのメモリ DC では何も対応づけずに 0 を返す。最後のエラーは変えない。"
-unsupported = ["既定でないビットマップを選んだメモリ DC", "ウィンドウの DC", "DC でないハンドル"]
+unsupported = ["既定でないビットマップを選んだメモリ DC", "ウィンドウの DC"]
 verified = ["palette.golden: realize, realize.default"]
 
 [[api]]
@@ -4802,7 +4800,7 @@ module = "gdi32"
 name = "RoundRect"
 args = 7
 contract = "角を楕円の弧にした矩形の中をブラシで塗り枠をペンで引く。右と下は含まない。角が 0x0 なら Rectangle と同じ。実機で測った角では、浅い角の行は両側に連なり、角 6x4 の下辺だけ両側に 1 画素ずつ長い。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB"]
 verified = ["gdiround.golden: round, round.b, round.c, zero.corner, null.dc"]
 
 [[api]]
@@ -4973,7 +4971,7 @@ module = "gdi32"
 name = "RestoreDC"
 args = 2
 contract = "積んだ DC の状態に戻す。負の数はさかのぼる数、正の数は絶対の深さ。戻した深さとその上は捨てる。無い深さと 0 は FALSE。NULL の DC は FALSE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gditext.golden: rs.back, rs.abs, rs.gone, rs.zero, rs.null, rs.color, rs.align"]
 
 [[api]]
@@ -5005,7 +5003,7 @@ module = "gdi32"
 name = "SaveDC"
 args = 1
 contract = "DC の状態を積んで深さ (1 始まり) を返す。NULL の DC は 0。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gditext.golden: sv.first, sv.second, sv.again, sv.null"]
 
 [[api]]
@@ -5013,7 +5011,7 @@ module = "gdi32"
 name = "ScaleViewportExtEx"
 args = 6
 contract = "ビューポートの伸幅を比でスケールする — 除算は零への切り捨て。MM_TEXT と固定モードでは前の値を書いて TRUE で伸幅は変わらない。分母が 0 なら前の値を書いて FALSE、結果が 0 を含むなら書かずに FALSE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: scale.trunc, scale.trunc.now, scale.zeroresult, scale.zeroresult.old, scale.zerodiv, scale.zerodiv.old"]
 
 [[api]]
@@ -5021,7 +5019,7 @@ module = "gdi32"
 name = "ScaleWindowExtEx"
 args = 6
 contract = "ウィンドウの伸幅を比でスケールする — ScaleViewportExtEx と同じ規則。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: (出力の全体)"]
 
 [[api]]
@@ -5067,7 +5065,7 @@ module = "gdi32"
 name = "SelectPalette"
 args = 3
 contract = "画面の DC とメモリ DC に論理パレットを選び、前に選んでいたパレット (初めは DEFAULT_PALETTE) を返す。bForceBackground は結果を変えない。最後のエラーは変えない。"
-unsupported = ["パレットでないハンドル", "DC でないハンドル", "ウィンドウの DC"]
+unsupported = ["パレットでないハンドル", "ウィンドウの DC"]
 verified = ["palette.golden: select.old_is_default, back_is_ours"]
 
 [[api]]
@@ -5105,7 +5103,7 @@ module = "gdi32"
 name = "SetArcDirection"
 args = 2
 contract = "円弧の向きを 1 (反時計回り) か 2 (時計回り) に替えて前の向きを返す。他の値は 0 で変えない。NULL の DC は 0 と ERROR_INVALID_HANDLE。"
-unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: ad.prev, ad.bad, ad.null"]
 
 [[api]]
@@ -5343,7 +5341,6 @@ contract = "点を色にして、書いた画素の色 (形式で表せる色へ
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
     "画面の DC への描画",
-    "DC でないハンドル",
     "PALETTEINDEX・PALETTERGB の色",
     "色表が空の DIB",
     "上位の語が 0 でない PALETTEINDEX",
@@ -5422,7 +5419,7 @@ module = "gdi32"
 name = "SetTextCharacterExtra"
 args = 2
 contract = "文字の間隔を (負も確かめずに) 替えて前の間隔を返す。幅の計算では文字ごとに間隔を足す。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。"
-unsupported = ["DC でないハンドル", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: tce.prev, tce.neg, tce.back, tce.null, ext.spacing, ext.negsp"]
 
 [[api]]
@@ -5470,7 +5467,7 @@ module = "gdi32"
 name = "SetViewportExtEx"
 args = 4
 contract = "ビューポートの伸幅を置いて TRUE。前の伸幅を SIZE へ書く (NULL なら書かない)。MM_ISOTROPIC では両方の伸幅が自分で据えられていれば比の大きい軸を小さい方に合わせる。固定モードでは TRUE だが変わらない。0 を含むと MM_ANISOTROPIC では FALSE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: iso.vext"]
 
 [[api]]
@@ -5479,7 +5476,6 @@ name = "SetViewportOrgEx"
 args = 4
 contract = "ビューポートの原点を置いて TRUE。前の原点を POINT へ書く (NULL なら書かない)。装置 = 論理 - ウィンドウの原点 + ビューポートの原点。"
 unsupported = [
-    "DC でないハンドル",
     "書けない POINT"
 ]
 verified = ["gdi.golden: viewport, viewport.old.x, origin.moved, getpixel.logical"]
@@ -5489,7 +5485,7 @@ module = "gdi32"
 name = "SetWindowExtEx"
 args = 4
 contract = "ウィンドウの伸幅を置いて TRUE。前の伸幅を SIZE へ書く (NULL なら書かない)。MM_ISOTROPIC の調整は SetViewportExtEx と同じ規則。固定モードでは TRUE だが変わらない。0 を含むと FALSE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: aniso.setwext, aniso.setwext.ret, aniso.wext.old, aniso.zero.x, aniso.zero.y, null.setwext, map2.setwext, map2.notfive"]
 
 [[api]]
@@ -5506,7 +5502,6 @@ name = "SetWindowOrgEx"
 args = 4
 contract = "ウィンドウの原点を置いて TRUE。前の原点を POINT へ書く (NULL なら書かない)。"
 unsupported = [
-    "DC でないハンドル",
     "書けない POINT"
 ]
 verified = ["gdi.golden: window, origin.moved, origin.unmoved"]
@@ -5539,7 +5534,7 @@ module = "gdi32"
 name = "SetWorldTransform"
 args = 2
 contract = "世界の変換を据えて TRUE。GM_ADVANCED でなければ FALSE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["gdixform.golden: world.compat, world.adv, null.setworld"]
 
 [[api]]
@@ -5587,7 +5582,7 @@ module = "gdi32"
 name = "StretchBlt"
 args = 11
 contract = "大きさの違う矩形を伸縮して写す。拡大は転送先の画素の真ん中にいちばん近い転送元の画素 ((2×先+1)×元÷(2×先の数) の切り捨て)。縮小はモードで変わる: BLACKONWHITE (作ったとき) は画素の積 (AND)、WHITEONBLACK は和 (OR)、COLORONCOLOR は真ん中にいちばん近い画素、HALFTONE は端を合わせる写像 (先×(元−1)÷(先の数−1))。両方向の大きさの差が 1 以内なら 1 対 1 に対応して端を落とすか繰り返す。転送元のビットマップの外に写る転送先の画素は書かない (正の大きさ)。負の幅か高さは矩形を正規化してビットマップに切り詰め、転送先を同じ比で縮めてずらし、写像を反転して読む。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。kikizake stretch-32: scale-x/scale-y と random の一部が一致。"
-unsupported = ["4 より大きい伸縮の形", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)", "DC でないハンドル"]
+unsupported = ["4 より大きい伸縮の形", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"]
 verified = ["gdistr.golden: grow14, grow35, shrink42, null.dc, zero.width, neg.width"]
 
 [[api]]

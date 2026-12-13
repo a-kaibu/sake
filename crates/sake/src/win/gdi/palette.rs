@@ -11,7 +11,7 @@ use super::{Hgdi, Object, Surface};
 use crate::end::End;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::{Env, Reply, Windows, state};
 
 /// 論理パレットの関数。
 pub static APIS: [Api; 6] = [
@@ -118,14 +118,18 @@ fn get_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, s
 /// - 前: なし
 /// - 拒む: DC でない、ウィンドウの DC、パレットでないなら `End`
 /// - 後: DC の選ぶパレットを `palette` にし、前に選んでいたパレットを返す (bForceBackground に関わらず。最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
-/// - 変える: win.gdi
-/// - 失敗: 何も変えない
-fn select_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, palette, _]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn select_palette(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, palette, _]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "SelectPalette";
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの selpalette.brush — 検査はパレットより先)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
     if win.gdi.palette(Hgdi(palette)).is_none() {
         return Err(unsupported(API, "パレットでないハンドル"));
     }
-    let state = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(unsupported(API, "DC でないハンドル"))?;
+    let state = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     if let Surface::Window(_) = state.surface {
         return Err(unsupported(API, "ウィンドウの DC"));
     }
@@ -173,16 +177,20 @@ fn set_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, s
 /// - 前: なし
 /// - 拒む: DC でない、ウィンドウの DC、既定でないビットマップを選んだメモリ DC なら `End`
 /// - 後: 32 ビットの画面の DC と既定のビットマップのメモリ DC は、何も対応づけずに 0 を返す (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn realize_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn realize_palette(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "RealizePalette";
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0xffffffff とする (membad プローブの realizepal.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, u32::MAX);
+    }
     match win.gdi.dc_ref(Hgdi(dc)).map(|dc| dc.surface) {
         Some(Surface::Screen) => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(bitmap)) if bitmap == win.gdi.default_bitmap() => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(_)) => Err(unsupported(API, "既定でないビットマップを選んだメモリ DC")),
         Some(Surface::Window(_)) => Err(unsupported(API, "ウィンドウの DC")),
-        None => Err(unsupported(API, "DC でないハンドル")),
+        None => Err(state("DC が無い")),
     }
 }
 

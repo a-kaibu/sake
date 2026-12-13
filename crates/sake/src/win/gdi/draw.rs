@@ -686,7 +686,7 @@ fn blit(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
-pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 12]) -> Result<Reply, End> {
+pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 12]) -> Result<Reply, End> {
     const API: &str = "MaskBlt";
     let [dc, x, y, width, height, source_dc, source_x, source_y, mask, mx, my, rop] = args;
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
@@ -694,6 +694,10 @@ pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
     }
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの maskblt.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     let [_, _, fore, back] = rop.to_le_bytes();
     let input = blit_input(win, API, [dc, x, y, width, height, source_dc, source_x, source_y], uses_pattern(fore) || uses_pattern(back))?;
@@ -839,11 +843,15 @@ fn floor_div(a: i64, b: i64) -> i64 {
 /// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 10]) -> Result<Reply, End> {
+pub(super) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 10]) -> Result<Reply, End> {
     const API: &str = "PlgBlt";
     let [dc, points, source_dc, sx, sy, swidth, sheight, mask, mx, my] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの plgblt.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     if swidth.cast_signed() <= 0 || sheight.cast_signed() <= 0 {
         return Ok(Reply::Return(TRUE));
@@ -1179,11 +1187,15 @@ pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, _: At, args: [
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の矩形を全部読んでから転送先を書く
-pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 11]) -> Result<Reply, End> {
+pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 11]) -> Result<Reply, End> {
     const API: &str = "StretchBlt";
     let [dc, x, y, width, height, source_dc, source_x, source_y, swidth, sheight, rop] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの stretchblt.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     // 幅か高さが 0 か負なら何もせず TRUE (実機で測った — guest/gdistr.golden の zero.width・neg.width)。
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
@@ -2549,11 +2561,15 @@ fn arc_radial(l: i64, t: i64, r: i64, b: i64, x: i64, y: i64) -> Option<ArcRadia
 /// - 後: 線と弧を引いて位置を終点にして TRUE。NULL の DC なら FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn arc_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
+pub(super) fn arc_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 9]) -> Result<Reply, End> {
     const API: &str = "ArcTo";
     let [dc, left, top, right, bottom, sx, sy, ex, ey] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの arc.brush)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     if super::path::is_recording(win, dc) {
         super::pathrec::record_arc_shape(win, dc, &super::pathrec::ArcShape { bx: (left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed()), start: (sx.cast_signed(), sy.cast_signed()), end: (ex.cast_signed(), ey.cast_signed()), kind: 3 });
@@ -2773,11 +2789,15 @@ fn ellipse_fixed_axis(lo: i64, hi: i64) -> Option<(i64, i64)> {
 /// - 後: 測った規則で中を塗り枠を引いて TRUE。DC が NULL なら FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5]) -> Result<Reply, End> {
+pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "Ellipse";
     let [dc, left, top, right, bottom] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの ellipse.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     if super::path::is_recording(win, dc) {
         super::pathrec::record_ellipse(win, dc, left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed());
@@ -2903,6 +2923,10 @@ pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u3
     let [dc, left, top, right, bottom, corner_w, corner_h] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの roundrect.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     if super::path::is_recording(win, dc) {
         super::pathrec::record_round_rect(win, dc, left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed(), corner_w.cast_signed(), corner_h.cast_signed());
@@ -3349,11 +3373,15 @@ fn draw_loop(win: &mut Windows, env: &mut Env<'_>, target: &Target, verts: &[(i6
 /// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、頂点が 2 つより少ないなら FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "Polygon";
     let [dc, points, count] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの polygon.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     if count < 2 {
         return Ok(Reply::Return(FALSE));
@@ -3387,11 +3415,15 @@ pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
 /// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
+pub(super) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "PolyPolygon";
     let [dc, points, counts, npoly] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの polypolygon.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     if npoly < 1 {
         return Ok(Reply::Return(FALSE));
@@ -3528,8 +3560,12 @@ fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
 /// - 後: 画素を色の形式の値にし、書いた値の色 (形式で表せる色へ丸めた色) の COLORREF を返す
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `paint` に従う
-pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, value]: [u32; 4]) -> Result<Reply, End> {
+pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, value]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetPixel";
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で CLR_INVALID とする (membad プローブの setpixel.brush)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, CLR_INVALID)? {
+        return Ok(reply);
+    }
     if let Some((bitmap, index)) = device_point(win, dc, x, y) {
         let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
         let device = win.gdi.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
@@ -3591,8 +3627,12 @@ enum Origin {
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる。原点は変えない
 /// - 順序: 前の原点を書いてから原点を変える
-fn set_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Origin, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
+fn set_origin(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, which: Origin, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
     let previous = {
+        // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの setvporg.brush)。
+        if let Some(reply) = not_dc(win, env, at.thread, dc, 0)? {
+            return Ok(reply);
+        }
         let current = dc_ref_of(win, api, dc)?;
         match which {
             Origin::Viewport => current.viewport,
@@ -3620,8 +3660,8 @@ fn set_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Or
 /// - 後: ビューポートの原点を変える (`set_origin`)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — `set_origin` に従う
-pub(super) fn set_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
-    set_origin(win, env, "SetViewportOrgEx", Origin::Viewport, args)
+pub(super) fn set_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> Result<Reply, End> {
+    set_origin(win, env, at, "SetViewportOrgEx", Origin::Viewport, args)
 }
 
 /// # 契約
@@ -3630,18 +3670,22 @@ pub(super) fn set_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, a
 /// - 後: ウィンドウの原点を変える (`set_origin`)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — `set_origin` に従う
-pub(super) fn set_window_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
-    set_origin(win, env, "SetWindowOrgEx", Origin::Window, args)
+pub(super) fn set_window_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> Result<Reply, End> {
+    set_origin(win, env, at, "SetWindowOrgEx", Origin::Window, args)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でないか、左と右か上と下が逆の矩形なら `End`
 /// - 後: DC の clip を、装置の座標にした矩形と今の clip (無ければ矩形そのもの) の重なりにして COMPLEXREGION
-/// - 変える: win.gdi
-/// - 失敗: 何も変えない
-pub(super) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, left, top, right, bottom]: [u32; 5]) -> Result<Reply, End> {
+/// - 変える: env, win.gdi
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+pub(super) fn intersect_clip_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, left, top, right, bottom]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IntersectClipRect";
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 (NULLREGION) とする (membad プローブの intcliprect.brush)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, 0)? {
+        return Ok(reply);
+    }
     let current = dc_ref_of(win, API, dc)?;
     let [mut left, mut top, mut right, mut bottom] = [left, top, right, bottom].map(u32::cast_signed);
     // 左と右・上と下が逆なら入れ替わる (kikizake edge-clip-unordered: clip 0 5 3 1 1 は
@@ -4520,11 +4564,15 @@ fn draw_bezier(win: &mut Windows, env: &mut Env<'_>, api: &'static str, _dc: u32
 /// - 後: 点が 4 つより少なければ FALSE。そうでなければ 3 点ごとの区間を曲線で結んで TRUE (位置は変えない)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 点の列を読むために借りる
-pub(super) fn poly_bezier(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn poly_bezier(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "PolyBezier";
     let [dc, points, count] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの polybezier.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     // 実機は点の数が 3n+1 でなければ FALSE (gdipoly.golden の bez.few・bez.odd)。
     if count < 4 || count.saturating_sub(1) % 3 != 0 {
@@ -4605,6 +4653,10 @@ fn set_position_to_point(win: &mut Windows, env: &mut Env<'_>, api: &'static str
 /// - 失敗: 変えうる env, win — RECT を読むために借りるか、`fill` に従う
 pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "FrameRect";
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (FillRect と同じ族 — membad プローブの fillrect.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
+    }
     let target = target(win, API, dc)?;
     let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
     let [left, top, right, bottom] = match read_rect(win, env, at, rect)? {
@@ -4642,6 +4694,10 @@ pub(crate) fn invert_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rec
     const API: &str = "InvertRect";
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの invertrect.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
     }
     let target = target(win, API, dc)?;
     let [mut left, mut top, mut right, mut bottom] = match read_rect(win, env, at, rect)? {
@@ -4712,6 +4768,10 @@ fn read_points(win: &Windows, env: &mut Env<'_>, api: &'static str, target: &Tar
 /// - 失敗: 変えうる env, win — RECT を読むために借りるか、`fill` に従う
 pub(crate) fn fill_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "FillRect";
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの fillrect.brushdc)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
+        return Ok(reply);
+    }
     let target = target(win, API, dc)?;
     if brush <= SYSTEM_COLORS {
         return Err(unsupported(API, "システムの色の番号のブラシ"));

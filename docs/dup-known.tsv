@@ -52,3 +52,7 @@ fragment	crates/sake/src/win/gdi/draw.rs#poly_bezier crates/sake/src/win/gdi/dra
 fragment	crates/sake/src/win/registry.rs#reg_create_key_ex_a crates/sake/src/win/registry.rs#reg_delete_key_a	レジストリの入口 (options/access の検査・名前の読み出し・親キーの解決) は操作ごとに並行するだけで、操作 (開く・作る・消す) の意味は別。意図した写し
 fragment	crates/sake/src/win/registry.rs#reg_create_key_ex_a crates/sake/src/win/registry.rs#reg_open_key_ex_a	レジストリの入口 (options/access の検査・名前の読み出し・親キーの解決) は操作ごとに並行するだけで、操作 (開く・作る・消す) の意味は別。意図した写し
 fragment	crates/sake/src/win/dynamic.rs#read_name crates/sake/src/win/registry.rs#read_name	ゲストの名前を読む規則 (限界・アクセス違反の伝播・ASCII の検査) は同じだが、上限と unsupported の文言は領域ごとに違い、レジストリは NULL を空と読む。unsupported の文言が unsupported() の行に字句的に要る lint の規則があるため、引数化した共有はできない — 意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#arc_to crates/sake/src/win/gdi/draw.rs#draw_arc_shape	入り口 (NULL の検査・DC の検査・パスの記録) は弧の図形ごとに並行するだけで、弧の描画と位置の扱いは別。意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#ellipse crates/sake/src/win/gdi/draw.rs#rectangle	入り口 (NULL の検査・DC の検査・パスの記録) は図形ごとに並行するだけで、画素の選び方は別。意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#poly_bezier crates/sake/src/win/gdi/draw.rs#polygon	入り口 (NULL の検査と DC の検査) は点列の図形ごとに並行するだけで、走査と辺の描画は抽出済みの共通に委譲する。意図した写し
+fragment	crates/sake/src/win/gdi/attrs.rs#set_arc_direction crates/sake/src/win/gdi/text/mod.rs#get_text_face_a	DC でないハンドルをエラーを変えずに 0 とする検査は、実機の測定が同じ規則の関数ごとの並行。小さい断片なので共通にすると読めない。意図した写し

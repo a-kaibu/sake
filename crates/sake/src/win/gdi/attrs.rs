@@ -432,7 +432,10 @@ fn set_text_character_extra(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, e
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0x8000_0000);
     }
-    dc_ref_of(win, API, dc)?;
+    // 実機は DC でないハンドルを ERROR_INVALID_PARAMETER で 0x80000000 (GDI_ERROR) とする (membad プローブの settextextra.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0x8000_0000);
+    }
     let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let previous = current.attributes.extra;
     current.attributes.extra = i32::from_le_bytes(extra.to_le_bytes());
@@ -450,7 +453,10 @@ fn get_text_character_extra(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: 
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0x8000_0000);
     }
-    let current = dc_ref_of(win, API, dc)?;
+    // 実機は DC でないハンドルをエラーを変えずに 0x80000000 (GDI_ERROR) とする (membad プローブの gettextextra.brush)。
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0x8000_0000));
+    };
     Ok(Reply::Return(u32::from_le_bytes(current.attributes.extra.to_le_bytes())))
 }
 
@@ -465,7 +471,10 @@ fn set_arc_direction(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, dir]: [u
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
-    dc_ref_of(win, API, dc)?;
+    // 実機は DC でないハンドルをエラーを変えずに 0 とする (membad プローブの setarcdir.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return Ok(Reply::Return(0));
+    }
     if dir != 1 && dir != 2 {
         return Ok(Reply::Return(0));
     }
@@ -486,7 +495,10 @@ fn get_arc_direction(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: [u32; 1
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
-    let current = dc_ref_of(win, API, dc)?;
+    // 実機は DC でないハンドルをエラーを変えずに 0 とする (membad プローブの getarcdir.brush)。
+    let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
+        return Ok(Reply::Return(0));
+    };
     Ok(Reply::Return(current.attributes.arc_direction))
 }
 
@@ -515,14 +527,18 @@ fn unrealize_object(win: &mut Windows, _: &mut Env<'_>, _: At, [object]: [u32; 1
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
 /// - 後: DC なら状態を積んで深さを返す。NULL の DC は 0。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: win
-/// - 失敗: 変えうる win — なし (unsupported は変えない)
-fn save_dc(win: &mut Windows, _env: &mut Env<'_>, _at: At, [dc]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn save_dc(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "SaveDC";
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let depth = win.gdi.save_dc(Hgdi(dc)).ok_or(unsupported(API, "DC でないハンドル"))?;
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの savedc.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
+    let depth = win.gdi.save_dc(Hgdi(dc)).ok_or(state("DC が無い"))?;
     Ok(Reply::Return(depth))
 }
 
@@ -536,14 +552,18 @@ fn save_dc(win: &mut Windows, _env: &mut Env<'_>, _at: At, [dc]: [u32; 1]) -> Re
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
 /// - 後: DC で戻す先があれば状態を戻して TRUE。NULL の DC、無い深さ、0 なら FALSE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: win
-/// - 失敗: 変えうる win — なし (unsupported は変えない)
-fn restore_dc(win: &mut Windows, _env: &mut Env<'_>, _at: At, [dc, level]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn restore_dc(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, level]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "RestoreDC";
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの restoredc.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    }
     let level = i32::from_le_bytes(level.to_le_bytes());
-    let restored = win.gdi.restore_dc(Hgdi(dc), level).ok_or(unsupported(API, "DC でないハンドル"))?;
+    let restored = win.gdi.restore_dc(Hgdi(dc), level).ok_or(state("DC が無い"))?;
     Ok(Reply::Return(if restored { TRUE } else { FALSE }))
 }
