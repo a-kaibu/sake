@@ -183,9 +183,9 @@ pub struct Painting {
 /// - 後: 呼んだスレッドのウィンドウである
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn own(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: u32) -> Result<Result<(), Reply>, End> {
-    // 実機は無いウィンドウを ERROR_INVALID_WINDOW_HANDLE で 0 とする (membad プローブのウィンドウ族)。
-    let window = match super::api::window_or_fail(win, env, at, hwnd, 0)? {
+fn own(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: u32, value: u32) -> Result<Result<(), Reply>, End> {
+    // 実機は無いウィンドウを ERROR_INVALID_WINDOW_HANDLE とする (membad プローブのウィンドウ族)。
+    let window = match super::api::window_or_fail(win, env, at, hwnd, value)? {
         Ok(window) => window,
         Err(reply) => return Ok(Err(reply)),
     };
@@ -204,7 +204,7 @@ fn own(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: u32) -
 /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
 pub(super) fn begin_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "BeginPaint";
-    if let Err(reply) = own(win, env, at, API, hwnd)? {
+    if let Err(reply) = own(win, env, at, API, hwnd, 0)? {
         return Ok(reply);
     }
     let handle = Hwnd(hwnd);
@@ -262,7 +262,7 @@ pub(super) fn begin_paint_done(win: &mut Windows, env: &mut Env<'_>, painting: P
 /// - 失敗: 変えうる env, win — DC の覚えを消した後で、DC そのものが無いと分かる
 pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, paint]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "EndPaint";
-    if let Err(reply) = own(win, env, at, API, hwnd)? {
+    if let Err(reply) = own(win, env, at, API, hwnd, 0)? {
         return Ok(reply);
     }
     let mut head = [0u8; 4];
@@ -299,7 +299,7 @@ pub(super) fn invalidate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwn
     if hwnd == 0 {
         return Err(unsupported(API, "全てのウィンドウ (hWnd が NULL)"));
     }
-    if let Err(reply) = own(win, env, at, API, hwnd)? {
+    if let Err(reply) = own(win, env, at, API, hwnd, 1)? {
         return Ok(reply);
     }
     let bounds = super::seq::window_bounds(win, Hwnd(hwnd))?;
@@ -332,7 +332,7 @@ pub(super) fn invalidate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwn
 /// - 失敗: 変えうる env, win — WM_PAINT を送る列を積んだ後で止まる
 pub(super) fn update_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "UpdateWindow";
-    if let Err(reply) = own(win, env, at, API, hwnd)? {
+    if let Err(reply) = own(win, env, at, API, hwnd, 0)? {
         return Ok(reply);
     }
     let window = win.user.window(hwnd).ok_or(state("ウィンドウが無い"))?;

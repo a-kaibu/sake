@@ -54,7 +54,10 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// - 順序: 移す先を覚え、WM_DWMNCRENDERINGCHANGED を積んでから列を始める
 fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x, y, cx, cy, flags]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
-    let window = win.user.window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
     if window.thread != at.thread {
         return Err(unsupported(API, "別のスレッドのウィンドウ"));
     }

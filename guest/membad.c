@@ -147,6 +147,9 @@ IMPORT int WINAPI GlobalUnlock(HANDLE h);
 IMPORT DWORD WINAPI GlobalSize(HANDLE h);
 IMPORT HANDLE WINAPI GlobalFree(HANDLE h);
 IMPORT int WINAPI ShowWindow(void *wnd, int how);
+IMPORT int WINAPI SetWindowPos(void *wnd, void *after, int x, int y, int cx, int cy, DWORD flags);
+IMPORT int WINAPI InvalidateRect(void *wnd, const void *rect, int erase);
+IMPORT int WINAPI UpdateWindow(void *wnd);
 IMPORT int WINAPI ReleaseMutex(HANDLE h);
 IMPORT int WINAPI IsWindowVisible(void *wnd);
 IMPORT DWORD WINAPI GetWindowTextLengthA(void *wnd);
@@ -366,6 +369,9 @@ static void body(void) {
     }
     case 199: call_result = (DWORD)CloseHandle((HANDLE)call_args[0]); break;
     case 200: call_result = (DWORD)ReleaseMutex((HANDLE)call_args[0]); break;
+    case 201: call_result = (DWORD)SetWindowPos((void *)call_args[0], NULL, 0, 0, 10, 10, 0x16); break;
+    case 202: call_result = (DWORD)InvalidateRect((void *)call_args[0], NULL, 1); break;
+    case 203: call_result = (DWORD)UpdateWindow((void *)call_args[0]); break;
     case 192: call_result = (DWORD)ShowWindow((void *)call_args[0], 1); break;
     case 193: call_result = (DWORD)IsWindowVisible((void *)call_args[0]); break;
     case 194: call_result = (DWORD)GetWindowTextLengthA((void *)call_args[0]); break;
@@ -1197,10 +1203,12 @@ void entry(void) {
     measure("comdd.addref_edge", 82, (DWORD)guarded_page_end, 0, 0);
     measure("comdd.addref_control", 82, (DWORD)dd7, 0, 0);
     measure("comdd.qi_null", 83, 0, 0, 0);
-    measure("closeh.pseudo_proc", 199, 0xffffffff, 0, 0);
     measure("closeh.pseudo_thread", 199, 0xfffffffe, 0, 0);
     measure("closeh.regkey", 199, (DWORD)regkey, 0, 0);
     measure("relmutex.pseudo", 200, 0xffffffff, 0, 0);
+    measure("setwinpos.brush", 201, (DWORD)brush, 0, 0);
+    measure("invrect.brush", 202, (DWORD)brush, 0, 0);
+    measure("updwin.brush", 203, (DWORD)brush, 0, 0);
     measure("closeh.pseudo_proc", 199, 0xffffffff, 0, 0);
     measure("closeh.pseudo_thread", 199, 0xfffffffe, 0, 0);
     measure("closeh.regkey", 199, (DWORD)regkey, 0, 0);
