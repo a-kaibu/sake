@@ -48,8 +48,11 @@ fn buffer_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<
 /// - 後: 実機の行列通りに出力先を埋めて返す
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 参照を増やすか facade を作るか書く途中で止まる
-pub(super) fn query_interface_buffer(win: &mut Windows, env: &mut Env<'_>, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
-    let wanted = dread(win, env, API, iid, 16)?;
+pub(super) fn query_interface_buffer(win: &mut Windows, env: &mut Env<'_>, at: At, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
+    let wanted = match dread(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     let is_buffer = matches!(dobject(win, API, this)?, Kind::Buffer(_));
     if is_buffer {
         if wanted == IID_IDIRECTSOUNDBUFFER {
@@ -558,7 +561,7 @@ pub(super) fn restore(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32;
 /// - 後: NULL は E_INVALIDARG、二次は DSERR_INVALIDCALL、一次は形式を覚えて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読む途中で止まる。バッファの形式は変えない
-pub(super) fn set_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn set_format(win: &mut Windows, env: &mut Env<'_>, at: At, [this, wfx]: [u32; 2]) -> Result<Reply, End> {
     if wfx == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -566,7 +569,10 @@ pub(super) fn set_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx
     if !primary {
         return Ok(Reply::Return(0x8878_0032));
     }
-    let format = dread(win, env, API, wfx, 18)?;
+    let format = match dread(win, env, at, API, wfx, 18)? {
+        Ok(format) => format,
+        Err(reply) => return Ok(reply),
+    };
     let tag = super::api::u16_at(&format, 0);
     if tag != 1 {
         return Err(unsupported(API, "PCM でない形式"));

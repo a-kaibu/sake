@@ -20,10 +20,13 @@ use crate::win::{Env, Reply, Windows, state};
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 装置を作った後で書けずに止まる
 /// - 順序: 面と IDirect3D7 の参照を増やしてから装置を作り、子に数え、番地を書く
-pub(in crate::win::ddraw) fn create_device(win: &mut Windows, env: &mut Env<'_>, _: At, [this, guid, surface, out]: [u32; 4]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn create_device(win: &mut Windows, env: &mut Env<'_>, at: At, [this, guid, surface, out]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateDevice";
     let device = d3d7_device(win, API, this)?;
-    let wanted = read_in(win, env, API, guid, 16)?;
+    let wanted = match read_in(win, env, at, API, guid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     if wanted == GUID_HAL || wanted == GUID_TNL {
         // 実機: HAL・T&L HAL の装置はこのマシンでは作れない (測定マシンは古いハードウェアの加速を持たない)。
         return Ok(Reply::Return(DDERR_NO3D));
@@ -251,13 +254,16 @@ pub(in crate::win::ddraw) fn get_viewport(win: &mut Windows, env: &mut Env<'_>, 
 ///   (d3d7vp.golden) @test(sake::d3d7vp d3d7vp::the_d3d7vp_scenario_matches_windows)
 /// - 変える: win.ddraw, env
 /// - 失敗: 変えうる env
-pub(in crate::win::ddraw) fn set_viewport(win: &mut Windows, env: &mut Env<'_>, _: At, [this, viewport]: [u32; 2]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn set_viewport(win: &mut Windows, env: &mut Env<'_>, at: At, [this, viewport]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetViewport";
     let _ = device7(win, API, this)?;
     if viewport == 0 {
         return Ok(Reply::Return(E_INVALIDARG_VP));
     }
-    let bytes = read_in(win, env, API, viewport, 24)?;
+    let bytes = match read_in(win, env, at, API, viewport, 24)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let mut values = [0u32; 6];
     for (slot, chunk) in values.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
         *slot = u32::from_le_bytes(*chunk);
@@ -281,10 +287,13 @@ pub(in crate::win::ddraw) fn set_viewport(win: &mut Windows, env: &mut Env<'_>, 
 ///   @test(sake::d3d7vp d3d7vp::the_d3d7vp_scenario_matches_windows)
 /// - 変える: win.ddraw, env
 /// - 失敗: 変えうる env
-pub(in crate::win::ddraw) fn set_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [this, st, matrix]: [u32; 3]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn set_transform(win: &mut Windows, env: &mut Env<'_>, at: At, [this, st, matrix]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetTransform";
     let _ = device7(win, API, this)?;
-    let bytes = read_in(win, env, API, matrix, 64)?;
+    let bytes = match read_in(win, env, at, API, matrix, 64)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let mut values = [0u32; 16];
     for (slot, chunk) in values.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
         *slot = u32::from_le_bytes(*chunk);
@@ -330,7 +339,7 @@ pub(in crate::win::ddraw) fn get_transform(win: &mut Windows, env: &mut Env<'_>,
 ///   単位行列との積は元のビットのまま
 /// - 変える: win.ddraw, env
 /// - 失敗: 変えうる env
-pub(in crate::win::ddraw) fn multiply_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [this, st, matrix]: [u32; 3]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn multiply_transform(win: &mut Windows, env: &mut Env<'_>, at: At, [this, st, matrix]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::MultiplyTransform";
     const E_INVALIDARG: u32 = 0x8007_0057;
     if matrix == 0 {
@@ -340,7 +349,10 @@ pub(in crate::win::ddraw) fn multiply_transform(win: &mut Windows, env: &mut Env
     if !(1..=6).contains(&st) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let bytes = read_in(win, env, API, matrix, 64)?;
+    let bytes = match read_in(win, env, at, API, matrix, 64)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let mut arg = [0u32; 16];
     for (slot, chunk) in arg.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
         *slot = u32::from_le_bytes(*chunk);
@@ -442,7 +454,7 @@ pub(in crate::win::ddraw) fn pre_load(win: &mut Windows, _: &mut Env<'_>, _: At,
 ///   @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 面の帯を読むために借りるか、書く途中で止まる
-pub(in crate::win::ddraw) fn load(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dst, point, src, rect, _flags]: [u32; 6]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn load(win: &mut Windows, env: &mut Env<'_>, at: At, [this, dst, point, src, rect, _flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::Load";
     let _ = device7(win, API, this)?;
     let (dst_plane, dst_texture) = {
@@ -459,9 +471,10 @@ pub(in crate::win::ddraw) fn load(win: &mut Windows, env: &mut Env<'_>, _: At, [
     if dst_plane.format() != src_plane.format() {
         return Err(unsupported(API, "形式の違うテクスチャの間の Load"));
     }
-    let from = match read_rect(win, env, API, rect)? {
-        Some(rect) => rect,
-        None => src_plane.bounds(),
+    let from = match read_rect(win, env, at, API, rect)? {
+        Ok(Some(rect)) => rect,
+        Ok(None) => src_plane.bounds(),
+        Err(reply) => return Ok(reply),
     };
     if !src_plane.contains(from) {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
@@ -469,7 +482,10 @@ pub(in crate::win::ddraw) fn load(win: &mut Windows, env: &mut Env<'_>, _: At, [
     let (x, y) = if point == 0 {
         (0, 0)
     } else {
-        let bytes = read_in(win, env, API, point, 8)?;
+        let bytes = match read_in(win, env, at, API, point, 8)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(reply),
+        };
         let mut words = [0u32; 2];
         for (word, part) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
             *word = u32::from_le_bytes(*part);
@@ -554,10 +570,13 @@ pub(in crate::win::ddraw) fn get_info(win: &mut Windows, env: &mut Env<'_>, _: A
 ///   (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env
-pub(in crate::win::ddraw) fn set_clip_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ptr]: [u32; 2]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn set_clip_status(win: &mut Windows, env: &mut Env<'_>, at: At, [this, ptr]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetClipStatus";
     let _ = device7(win, API, this)?;
-    let first = read_in(win, env, API, ptr, 8)?;
+    let first = match read_in(win, env, at, API, ptr, 8)? {
+        Ok(first) => first,
+        Err(reply) => return Ok(reply),
+    };
     let word = |bytes: &[u8], index: usize| {
         let at = index.saturating_mul(4);
         u32::from_le_bytes(bytes.get(at..at.saturating_add(4)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]))
@@ -569,7 +588,10 @@ pub(in crate::win::ddraw) fn set_clip_status(win: &mut Windows, env: &mut Env<'_
     }
     let mut extents = [0u32; 4];
     if flags & 2 != 0 {
-        let rest = read_in(win, env, API, ptr.saturating_add(8), 16)?;
+        let rest = match read_in(win, env, at, API, ptr.saturating_add(8), 16)? {
+            Ok(rest) => rest,
+            Err(reply) => return Ok(reply),
+        };
         for (index, slot) in extents.iter_mut().enumerate() {
             *slot = word(&rest, index);
         }
@@ -591,10 +613,13 @@ pub(in crate::win::ddraw) fn set_clip_status(win: &mut Windows, env: &mut Env<'_
 ///   (d3d7clip.golden の cp-set99) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env
-pub(in crate::win::ddraw) fn set_clip_plane(win: &mut Windows, env: &mut Env<'_>, _: At, [this, index, ptr]: [u32; 3]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn set_clip_plane(win: &mut Windows, env: &mut Env<'_>, at: At, [this, index, ptr]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetClipPlane";
     let _ = device7(win, API, this)?;
-    let bytes = read_in(win, env, API, ptr, 16)?;
+    let bytes = match read_in(win, env, at, API, ptr, 16)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let mut plane = [0u32; 4];
     for (at, slot) in plane.iter_mut().enumerate() {
         let byte = at.checked_mul(4).unwrap_or(0);

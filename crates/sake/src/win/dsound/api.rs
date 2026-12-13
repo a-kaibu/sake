@@ -55,11 +55,13 @@ pub(super) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC
 /// - 後: `addr` からの `len` バイト
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(super) fn dread(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
+pub(super) fn dread(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32, len: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let mut bytes = vec![0u8; usize::try_from(len).unwrap_or(0)];
+    let _ = api;
     match env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))? {
-        Ok(()) => Ok(bytes),
-        Err(_) => Err(unsupported(api, "読めない引数")),
+        Ok(()) => Ok(Ok(bytes)),
+        // 実機は読めない引数を access violation とする (membad プローブの comdd 系と同じ規則)。
+        Err(fault) => Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     }
 }
 
@@ -367,9 +369,12 @@ pub fn enumerate_returned(_win: &mut Windows, _env: &mut Env<'_>, thread: Thread
 /// - 後: 実機の行列どおり IID_IDirectSound は本体、IID_IUnknown は別の facade、他は NULL と E_NOINTERFACE @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 参照を増やすか facade を作るか書く途中で止まる
-pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, at: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectSound::QueryInterface";
-    let wanted = dread(win, env, API, iid, 16)?;
+    let wanted = match dread(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     match dobject(win, API, this)? {
         Kind::Device(_) => {
             if wanted == IID_IDIRECTSOUND {
@@ -412,8 +417,8 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
                 Ok(Reply::Return(E_NOINTERFACE))
             }
         }
-        Kind::Buffer(_) | Kind::BufferUnknown { .. } => super::buffer::query_interface_buffer(win, env, this, iid, out),
-        Kind::Notify { .. } | Kind::NotifyUnknown { .. } => super::notify::query_interface_notify(win, env, this, iid, out),
+        Kind::Buffer(_) | Kind::BufferUnknown { .. } => super::buffer::query_interface_buffer(win, env, at, this, iid, out),
+        Kind::Notify { .. } | Kind::NotifyUnknown { .. } => super::notify::query_interface_notify(win, env, at, this, iid, out),
     }
 }
 
@@ -450,7 +455,7 @@ pub(super) fn release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32;
 /// - 後: NULL の窓かレベル 1-4 の外なら E_INVALIDARG。1-4 は覚えて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: win
 /// - 失敗: 何も変えない
-pub(super) fn set_cooperative_level(win: &mut Windows, env: &mut Env<'_>, _: At, [this, hwnd, level]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn set_cooperative_level(win: &mut Windows, env: &mut Env<'_>, at: At, [this, hwnd, level]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectSound::SetCooperativeLevel";
     let _ = env;
     if hwnd == 0 {
@@ -474,10 +479,13 @@ pub(super) fn set_cooperative_level(win: &mut Windows, env: &mut Env<'_>, _: At,
 /// - 後: 実機の装置の能力 (size 0x60・flags 0xf1f・100 から 200000) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むか書く途中で止まる
-pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [this, caps]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectSound::GetCaps";
     resolve_device(win, API, this)?;
-    let size_bytes = dread(win, env, API, caps, 4)?;
+    let size_bytes = match dread(win, env, at, API, caps, 4)? {
+        Ok(size_bytes) => size_bytes,
+        Err(reply) => return Ok(reply),
+    };
     let size = u32_at(&size_bytes, 0);
     if usize::try_from(size).map(|s| s < 0x60).unwrap_or(true) {
         return Err(unsupported(API, "DSCAPS より小さい大きさ"));
@@ -536,7 +544,7 @@ fn new_buffer(flags: u32, bytes: u32, format: (u32, u16, u16, u16), memory: Opti
 /// - 後: 実機の行列どおり一次・二次バッファを作る。不正な組合せは出力に NULL を書いて E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — メモリやオブジェクトを作るか書く途中で止まる
-pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
+pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, at: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectSound::CreateSoundBuffer";
     resolve_device(win, API, this)?;
     if outer != 0 {
@@ -545,7 +553,10 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let head = dread(win, env, API, desc, 0x14)?;
+    let head = match dread(win, env, at, API, desc, 0x14)? {
+        Ok(head) => head,
+        Err(reply) => return Ok(reply),
+    };
     let size = u32_at(&head, 0);
     if size != 0x14 {
         return Err(unsupported(API, "0x14 でない DSBUFFERDESC の大きさ"));
@@ -568,7 +579,10 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
     let (rate, channels, bits, align) = if primary {
         (0, 0, 0, 0)
     } else {
-        let format = dread(win, env, API, wfx, 18)?;
+        let format = match dread(win, env, at, API, wfx, 18)? {
+            Ok(format) => format,
+            Err(reply) => return Ok(reply),
+        };
         let tag = u16_at(&format, 0);
         if tag != 1 {
             return Err(unsupported(API, "PCM でない形式"));

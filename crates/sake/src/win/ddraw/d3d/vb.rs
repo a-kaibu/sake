@@ -18,10 +18,13 @@ use crate::win::{Env, Reply, Windows, state};
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 作る途中で止まる。オブジェクトは覚えない
 /// - 順序: メモリを用意してからオブジェクトを覚える
-pub(in crate::win::ddraw) fn create_vertex_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, unused]: [u32; 4]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn create_vertex_buffer(win: &mut Windows, env: &mut Env<'_>, at: At, [this, desc, out, unused]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateVertexBuffer";
     let device = d3d7_device(win, API, this)?;
-    let bytes = read_in(win, env, API, desc, 16)?;
+    let bytes = match read_in(win, env, at, API, desc, 16)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let numverts = crate::win::api::le_i32_at(&bytes, 3).cast_unsigned();
     let fvf = crate::win::api::le_i32_at(&bytes, 2).cast_unsigned();
     if numverts == 0 {
@@ -141,7 +144,7 @@ struct ProcessedVertex {
 /// - 後: 読めた範囲の頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
 /// - 変える: env
 /// - 失敗: 変えうる env — 読み書きの途中で止まる
-pub(in crate::win::ddraw) fn process_vertices(win: &mut Windows, env: &mut Env<'_>, _: At, [this, op, dst_idx, count, src, src_idx, device, flags]: [u32; 8]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn process_vertices(win: &mut Windows, env: &mut Env<'_>, at: At, [this, op, dst_idx, count, src, src_idx, device, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVertices";
     let dst = vertex_buffer(win, API, this)?;
     let source = vertex_buffer(win, API, src)?;
@@ -164,8 +167,11 @@ pub(in crate::win::ddraw) fn process_vertices(win: &mut Windows, env: &mut Env<'
     }
     let src_first = src_memory.checked_add(src_idx.checked_mul(src_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
     let bytes_len = available.checked_mul(src_stride).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(win, env, API, src_first, bytes_len)?;
-    process_vertices_core(win, env, API, &ProcessVerticesArgs { dst: dst_fields, op, dst_idx, device, flags, bytes: &bytes, src_fvf })
+    let bytes = match read_in(win, env, at, API, src_first, bytes_len)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
+    process_vertices_core(win, env, at, API, &ProcessVerticesArgs { dst: dst_fields, op, dst_idx, device, flags, bytes: &bytes, src_fvf })
 }
 
 /// process_vertices_core の引数の束ね。
@@ -194,7 +200,7 @@ struct ProcessVerticesArgs<'a> {
 /// - 後: 読めた範囲の頂点を変換して書き DD_OK
 /// - 変える: env
 /// - 失敗: 変えうる env — 読み書きの途中で止まる
-fn process_vertices_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args: &ProcessVerticesArgs<'_>) -> Result<Reply, End> {
+fn process_vertices_core(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, args: &ProcessVerticesArgs<'_>) -> Result<Reply, End> {
     const D3DVOP_LIGHT: u32 = 1u32 << 10;
     let ProcessVerticesArgs { dst, op, dst_idx, device, flags, bytes, src_fvf } = *args;
     let (dst_fvf, dst_memory, dst_numverts) = dst;
@@ -238,15 +244,18 @@ fn process_vertices_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str
     let (dst_diffuse, dst_specular, dst_uv) = vertex_slots(dst_fvf);
     let tex_pairs = usize::try_from(dst_fvf.checked_shr(8).unwrap_or(0) & 0x0f).unwrap_or(0);
     for (index, vertex) in processed.iter().enumerate() {
-        let at = dst_idx.checked_add(u32::try_from(index).map_err(|_| state("頂点の番号"))?).ok_or(state("頂点の番号"))?;
-        if at >= dst_numverts {
+        let vtx = dst_idx.checked_add(u32::try_from(index).map_err(|_| state("頂点の番号"))?).ok_or(state("頂点の番号"))?;
+        if vtx >= dst_numverts {
             break;
         }
-        let address = dst_memory.checked_add(at.checked_mul(dst_stride).ok_or(state("頂点の番地"))?).ok_or(state("頂点の番地"))?;
+        let address = dst_memory.checked_add(vtx.checked_mul(dst_stride).ok_or(state("頂点の番地"))?).ok_or(state("頂点の番地"))?;
         let mut words = vec![0u32; dst_stride_words];
         if flags & 1 != 0 {
             // D3DPV_DONOTCOPYDATA: 変換で決まる位置だけを書き、色や uv は行き先にあった値を残す。
-            let old = read_in(win, env, api, address, dst_stride)?;
+            let old = match read_in(win, env, at, api, address, dst_stride)? {
+                Ok(old) => old,
+                Err(reply) => return Ok(reply),
+            };
             for (slot, word) in words.iter_mut().zip(old.as_chunks::<4>().0.iter()) {
                 *slot = u32::from_le_bytes(*word);
             }
@@ -307,7 +316,7 @@ fn process_vertices_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str
 /// - 後: 頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
 /// - 変える: env, win, win
 /// - 失敗: 変えうる env — 読み書きの途中で止まる
-pub(in crate::win::ddraw) fn process_vertices_strided(win: &mut Windows, env: &mut Env<'_>, _: At, [this, op, dst_idx, count, data, fvf, device, flags]: [u32; 8]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn process_vertices_strided(win: &mut Windows, env: &mut Env<'_>, at: At, [this, op, dst_idx, count, data, fvf, device, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVerticesStrided";
     let dst = vertex_buffer(win, API, this)?;
     let dst_fields = (dst.fvf, dst.memory, dst.numverts);
@@ -315,8 +324,11 @@ pub(in crate::win::ddraw) fn process_vertices_strided(win: &mut Windows, env: &m
     if count == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    let (bytes, build_fvf) = super::strided::read_strided_vertices(win, env, API, data, count, fvf, true)?;
-    process_vertices_core(win, env, API, &ProcessVerticesArgs { dst: dst_fields, op, dst_idx, device, flags, bytes: &bytes, src_fvf: build_fvf })
+    let (bytes, build_fvf) = match super::strided::read_strided_vertices(win, env, at, API, data, count, fvf, true)? {
+        Ok(pair) => pair,
+        Err(reply) => return Ok(reply),
+    };
+    process_vertices_core(win, env, at, API, &ProcessVerticesArgs { dst: dst_fields, op, dst_idx, device, flags, bytes: &bytes, src_fvf: build_fvf })
 }
 
 /// 頂点バッファの描画に入る前の検査の結果。
@@ -371,7 +383,7 @@ fn vb_draw_parts(win: &Windows, api: &'static str, this: u32, vb: u32, primtype:
 ///   (d3d7vb.golden の drawvb-zero・drawvb-overrun)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 頂点の読み書きの途中で止まる
-pub(in crate::win::ddraw) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, vb, start, count, flags]: [u32; 6]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<'_>, at: At, [this, primtype, vb, start, count, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitiveVB";
     let (numverts, memory, fvf) = match vb_draw_parts(win, API, this, vb, primtype, count)? {
         VbDraw::Ready(numverts, memory, fvf) => (numverts, memory, fvf),
@@ -385,10 +397,13 @@ pub(in crate::win::ddraw) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<
     let stride = if fvf == 0x1c4 { 32 } else { fvf_stride(fvf) };
     let first = memory.checked_add(start.checked_mul(stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
     if fvf != 0x1c4 {
-        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, this, primtype, fvf, vertices: first, count: drawing, flags, indices: None });
+        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, at, this, primtype, fvf, vertices: first, count: drawing, flags, indices: None });
     }
     let bytes_len = drawing.checked_mul(32).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(win, env, API, first, bytes_len)?;
+    let bytes = match read_in(win, env, at, API, first, bytes_len)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let verts = parse_vertices(&bytes, drawing)?;
     let _ = flags;
     render(win, env, API, this, primtype, &verts, Some(vb))
@@ -403,19 +418,25 @@ pub(in crate::win::ddraw) fn draw_primitive_vb(win: &mut Windows, env: &mut Env<
 ///   未知の種類は E_FAIL。索引の数 0 は DD_OK (d3d7vb.golden)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 頂点か索引の読み書きの途中で止まる
-pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, vb, start, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(win: &mut Windows, env: &mut Env<'_>, at: At, [this, primtype, vb, start, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveVB";
     let (numverts, memory, fvf) = match vb_draw_parts(win, API, this, vb, primtype, index_count)? {
         VbDraw::Ready(numverts, memory, fvf) => (numverts, memory, fvf),
         VbDraw::Reply(code) => return Ok(Reply::Return(code)),
     };
     if fvf != 0x1c4 {
-        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, this, primtype, fvf, vertices: memory, count: numverts, flags, indices: Some((indices, index_count)) });
+        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, at, this, primtype, fvf, vertices: memory, count: numverts, flags, indices: Some((indices, index_count)) });
     }
     let bytes_len = numverts.checked_mul(32).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(win, env, API, memory, bytes_len)?;
+    let bytes = match read_in(win, env, at, API, memory, bytes_len)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
-    let idx_bytes = read_in(win, env, API, indices, idx_len)?;
+    let idx_bytes = match read_in(win, env, at, API, indices, idx_len)? {
+        Ok(idx_bytes) => idx_bytes,
+        Err(reply) => return Ok(reply),
+    };
     let verts = parse_vertices(&bytes, numverts)?;
     let remapped = remap_by_indices(API, &idx_bytes, index_count, &verts)?;
     let _ = (start, count, flags);

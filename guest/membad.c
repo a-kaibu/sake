@@ -1241,10 +1241,7 @@ void entry(void) {
     measure("selobj.brushdc", 161, (DWORD)brush, 0, 0);
     measure("setbrushorg.brush", 162, (DWORD)brush, 0, 0);
     measure("setgfxmode.brush", 163, (DWORD)brush, 0, 0);
-    measure("gamma.brush", 165, (DWORD)brush, 0, 0);
-    measure("dibct.brush", 166, (DWORD)brush, 0, 0);
     measure("createcompatbmp.brush", 168, (DWORD)brush, 0, 0);
-    measure("getdib.brush", 62, (DWORD)brush, (DWORD)(pages + 0xd00), 0);
     measure("setdibct.brush", 169, (DWORD)brush, 0, 0);
     measure("stretchdib.brush", 170, (DWORD)brush, 0, 0);
     measure("dibtodev.brush", 171, (DWORD)brush, 0, 0);
@@ -1281,7 +1278,6 @@ void entry(void) {
     measure("comdd.addref_ro", 82, (DWORD)readonly_page, 0, 0);
     measure("comdd.addref_edge", 82, (DWORD)guarded_page_end, 0, 0);
     measure("comdd.addref_control", 82, (DWORD)dd7, 0, 0);
-    measure("comdd.qi_null", 83, 0, 0, 0);
     measure("closeh.pseudo_thread", 199, 0xfffffffe, 0, 0);
     measure("closeh.regkey", 199, (DWORD)regkey, 0, 0);
     measure("relmutex.pseudo", 200, 0xffffffff, 0, 0);
@@ -1355,9 +1351,6 @@ void entry(void) {
     measure("comdd.gm_outro", 174, (DWORD)dd7, (DWORD)readonly_page, 0);
     measure("comdd.gm_outwild", 174, (DWORD)dd7, 1, 0);
     measure("comdd.gm_outedge", 174, (DWORD)dd7, (DWORD)(guarded_page_end - 4), 0);
-    measure("comdd.qi_outnull", 176, (DWORD)dd7, 0, 0);
-    measure("comdd.qi_outro", 176, (DWORD)dd7, (DWORD)readonly_page, 0);
-    measure("comdd.qi_outwild", 176, (DWORD)dd7, 1, 0);
     measure("comdd.getmode_null", 84, 0, 0, 0);
     measure("comdd.getmode_control", 84, (DWORD)dd7, 0, 0);
     measure("comsurf.addref_null", 85, 0, 0, 0);
@@ -1398,9 +1391,6 @@ void entry(void) {
     measure("comsurf.s25_null", 87, 25, 0, 0);
 
     /* GetDeviceGammaRamp — 出力 */
-    measure("gamma.out_null", 68, 0, 0, 0);
-    measure("gamma.out_ro", 68, (DWORD)readonly_page, 0, 0);
-    measure("gamma.control", 68, (DWORD)(pages + 0x300), 0, 0);
 
     /* CreateFontA — 名前 */
     measure("fontname.wild", 69, 1, 0, 0);
@@ -1408,8 +1398,6 @@ void entry(void) {
     measure("fontname.null", 69, 0, 0, 0);
 
     /* LoadKeyboardLayoutA — 名前 */
-    measure("loadkbd.wild", 70, 1, 0, 0);
-    measure("loadkbd.null", 70, 0, 0, 0);
 
     /* GetKeyboardState — 出力 */
     measure("kbdstate.null", 71, 0, 0, 0);
@@ -1465,34 +1453,12 @@ void entry(void) {
 
     measure("fillr.null", 13, (DWORD)dc, 0, (DWORD)GetStockObject(4));
     measure("fillr.edge", 13, (DWORD)dc, (DWORD)(guarded_page_end - 8), (DWORD)GetStockObject(4));
-    measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
-    measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
-    measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
 
     /* GetDIBits — 画素の読み出しが DIB セクション以外で Unsupported なので最後 */
-    measure("getdib.info_null", 62, (DWORD)dc, 0, 0);
-    measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
-    measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
-    measure("winrect.null", 65, 0, 0, 0);
-    measure("winrect.ro", 65, (DWORD)readonly_page, 0, 0);
-    measure("winrect.control", 65, (DWORD)(pages + 0xa20), 0, 0);
-    measure("dibct.out_null", 64, (DWORD)dc, 0, 0);
-    measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
-    measure("regqv.outnull", 184, 0, 0, 0);
-    measure("regqv.outro", 184, (DWORD)readonly_page, 0, 0);
-    measure("regqv.outwild", 184, 1, 0, 0);
-    measure("regqv.control", 184, (DWORD)(pages + 0xc00), 0, 0);
-    measure("regsv.innull", 185, 0, 0, 0);
-    measure("regsv.inwild", 185, 1, 0, 0);
-    measure("regsv.inedge", 185, (DWORD)(guarded_page_end - 1), 0, 0);
-    measure("regsv.control", 185, (DWORD)(pages + 0xc00), 0, 0);
-    measure("regenum.outnull", 186, 0, 0, 0);
-    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
-    measure("regenum.control", 186, (DWORD)(pages + 0xc00), 0, 0);
-    measure("addfont.innull", 187, 0, (DWORD)(pages + 0xc00), 0);
-    measure("addfont.inwild", 187, 1, (DWORD)(pages + 0xc00), 0);
-    measure("addfont.outnull", 187, (DWORD)(pages + 0x300), 0, 0);
-    measure("addfont.outro", 187, (DWORD)(pages + 0x300), (DWORD)readonly_page, 0);
+    measure("comdd.qi_null", 83, 0, 0, 0);
+    measure("comdd.qi_outnull", 176, (DWORD)dd7, 0, 0);
+    measure("comdd.qi_outro", 176, (DWORD)dd7, (DWORD)readonly_page, 0);
+    measure("comdd.qi_outwild", 176, (DWORD)dd7, 1, 0);
     measure("comdd.qi_innull", 177, 0, 0, 0);
     measure("comdd.qi_inwild", 177, 0, 1, 0);
     measure("comdd.qi_inedge", 177, 0, (DWORD)(guarded_page_end - 2), 0);
@@ -1516,6 +1482,40 @@ void entry(void) {
     measure("regopen.null", 40, 0, 0, 0);
     measure("regopen.valid", 40, (DWORD)(pages + 0x9d0), 0, 0);
     measure("regopen.in_one", 40, 1, 0, 0);
+    measure("getdib.brush", 62, (DWORD)brush, (DWORD)(pages + 0xd00), 0);
+    measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
+    measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
+    measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
+    measure("getdib.info_null", 62, (DWORD)dc, 0, 0);
+    measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
+    measure("winrect.null", 65, 0, 0, 0);
+    measure("winrect.ro", 65, (DWORD)readonly_page, 0, 0);
+    measure("winrect.control", 65, (DWORD)(pages + 0xa20), 0, 0);
+    measure("gamma.brush", 165, (DWORD)brush, 0, 0);
+    measure("dibct.brush", 166, (DWORD)brush, 0, 0);
+    measure("gamma.out_null", 68, 0, 0, 0);
+    measure("gamma.out_ro", 68, (DWORD)readonly_page, 0, 0);
+    measure("gamma.control", 68, (DWORD)(pages + 0x300), 0, 0);
+    measure("loadkbd.wild", 70, 1, 0, 0);
+    measure("loadkbd.null", 70, 0, 0, 0);
+    measure("dibct.out_null", 64, (DWORD)dc, 0, 0);
+    measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("regqv.outnull", 184, 0, 0, 0);
+    measure("regqv.outro", 184, (DWORD)readonly_page, 0, 0);
+    measure("regqv.outwild", 184, 1, 0, 0);
+    measure("regqv.control", 184, (DWORD)(pages + 0xc00), 0, 0);
+    measure("regsv.innull", 185, 0, 0, 0);
+    measure("regsv.inwild", 185, 1, 0, 0);
+    measure("regsv.inedge", 185, (DWORD)(guarded_page_end - 1), 0, 0);
+    measure("regsv.control", 185, (DWORD)(pages + 0xc00), 0, 0);
+    measure("addfont.innull", 187, 0, (DWORD)(pages + 0xc00), 0);
+    measure("addfont.inwild", 187, 1, (DWORD)(pages + 0xc00), 0);
+    measure("addfont.outnull", 187, (DWORD)(pages + 0x300), 0, 0);
+    measure("addfont.outro", 187, (DWORD)(pages + 0x300), (DWORD)readonly_page, 0);
+    measure("regenum.outnull", 186, 0, 0, 0);
+    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
+    measure("regenum.control", 186, (DWORD)(pages + 0xc00), 0, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

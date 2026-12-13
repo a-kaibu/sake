@@ -36,8 +36,11 @@ fn notify_buffer(win: &Windows, this: u32) -> Result<u32, End> {
 /// - 後: IID_IDirectSoundNotify は本体、IID_IUnknown は facade、他は NULL と E_NOINTERFACE @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 参照や facade を作るか書く途中で止まる
-pub(super) fn query_interface_notify(win: &mut Windows, env: &mut Env<'_>, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
-    let wanted = dread(win, env, API, iid, 16)?;
+pub(super) fn query_interface_notify(win: &mut Windows, env: &mut Env<'_>, at: At, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
+    let wanted = match dread(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     if matches!(dobject(win, API, this)?, Kind::Notify { .. }) {
         if wanted == IID_IDIRECTSOUNDNOTIFY {
             dretain(win, API, this)?;
@@ -99,7 +102,7 @@ fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
 /// - 後: count 0 は通知を消す。positions NULL、範囲外か重複する位置、NULL/不正なイベントは E_INVALIDARG。正しければ通知を覚える @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 読むか、覚えた後で合図する途中で止まる
-pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, _: At, [this, count, positions]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, at: At, [this, count, positions]: [u32; 3]) -> Result<Reply, End> {
     let target = notify_buffer(win, this)?;
     let now = env.kernel.now();
     let playing = {
@@ -120,7 +123,10 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, _
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let len = count.checked_mul(8).ok_or(unsupported(API, "大きすぎる通知の列"))?;
-    let bytes = dread(win, env, API, positions, len)?;
+    let bytes = match dread(win, env, at, API, positions, len)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
     let size = buffer.bytes;
     let mut found = Vec::new();

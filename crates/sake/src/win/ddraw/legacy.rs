@@ -97,13 +97,20 @@ pub(super) fn direct_draw_create(win: &mut Windows, env: &mut Env<'_>, _: At, [d
 ///   IDirectDraw7 なら本体を返して DD_OK @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 参照を増やした後で書けずに止まる
-pub(super) fn query_interface_legacy(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn query_interface_legacy(win: &mut Windows, env: &mut Env<'_>, at: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw::QueryInterface";
+    // 実機は NULL の IID を E_INVALIDARG とする — 読む前に検査する (membad プローブの comdd.qi_innull)。
+    if iid == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     let device = legacy_device(win, API, this)?;
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let wanted = read_in(win, env, API, iid, 16)?;
+    let wanted = match read_in(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     if wanted == IID_V1 {
         retain(win, API, this)?;
         if !write_out(win, env, API, out, &this.to_le_bytes())? {
@@ -209,7 +216,7 @@ pub(super) fn get_display_mode_legacy(win: &mut Windows, env: &mut Env<'_>, _: A
 ///   v7 と同じ規則で面を作る — 面は古い vtable を持つ @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
-pub(super) fn create_surface_legacy(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
+pub(super) fn create_surface_legacy(win: &mut Windows, env: &mut Env<'_>, at: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw::CreateSurface";
     let device_addr = legacy_device(win, API, this)?;
     if outer != 0 {
@@ -217,10 +224,17 @@ pub(super) fn create_surface_legacy(win: &mut Windows, env: &mut Env<'_>, _: At,
         return Ok(Reply::Return(super::api::CLASS_E_NOAGGREGATION));
     }
     // 実機: 大きさが 0x6c でなければ E_INVALIDARG (ddlegacy.golden の surf-bigsize)。
-    if read_word(win, env, API, desc)? != DESC1_LEN {
+    let len_desc = match read_word(win, env, at, API, desc)? {
+        Ok(len) => len,
+        Err(reply) => return Ok(reply),
+    };
+    if len_desc != DESC1_LEN {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let small = read_in(win, env, API, desc, DESC1_LEN)?;
+    let small = match read_in(win, env, at, API, desc, DESC1_LEN)? {
+        Ok(small) => small,
+        Err(reply) => return Ok(reply),
+    };
     // v2 の並びに広げる — caps の 1 語はそのままの位置にあり、caps2・caps3・caps4・texture_stage は 0。
     let mut wide = small.clone();
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
@@ -246,13 +260,20 @@ fn surface1<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a su
 /// - 後: 出力先が NULL か IDirectDrawSurface7 の IID なら E_INVALIDARG (実機の癖) @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 参照を増やした後で書けずに止まる
-pub(super) fn query_interface_surface1(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn query_interface_surface1(win: &mut Windows, env: &mut Env<'_>, at: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface::QueryInterface";
+    // 実機は NULL の IID を E_INVALIDARG とする — 読む前に検査する (membad プローブの comdd.qi_innull)。
+    if iid == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     surface1(win, API, this)?;
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let wanted = read_in(win, env, API, iid, 16)?;
+    let wanted = match read_in(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     // 実機: v1 の面に v7 の面の IID や知らない IID を問い合わせると E_NOINTERFACE でなく
     // E_INVALIDARG (ddlegacy.golden の surf-qi-v7)。v1 自身なら参照を増やして返す。
     if wanted == IID_SURF1 {
@@ -290,16 +311,21 @@ pub(super) fn get_surface_desc1(win: &mut Windows, env: &mut Env<'_>, _: At, [th
 /// - 後: 実機の検証の規則は v7 と同じ。記述は小さい形 (0x6c) で返す @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 読むために借りるか書く途中で止まる
-pub(super) fn lock1(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
+pub(super) fn lock1(win: &mut Windows, env: &mut Env<'_>, at: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface::Lock";
     surface1(win, API, this)?;
     // 実機: v1 の Lock は小さい記述を要求する。検証と書き込みは v7 の実装を真似るが、
     // 大きさの検査だけ 0x6c に変える — v7 の lock に大きさで分けてもらう筋は無いのでここで捌く。
-    if read_word(win, env, API, desc)? != DESC1_LEN {
+    let len_desc = match read_word(win, env, at, API, desc)? {
+        Ok(len) => len,
+        Err(reply) => return Ok(reply),
+    };
+    if len_desc != DESC1_LEN {
         return Err(unsupported(API, "DDSURFACEDESC でない大きさ"));
     }
-    match super::surface::lock_core(win, env, API, this, rect, flags, event)? {
+    match super::surface::lock_core(win, env, at, API, this, rect, flags, event)? {
         super::surface::LockResult::Error(hr) => Ok(Reply::Return(hr)),
+        super::surface::LockResult::Raise(reply) => Ok(reply),
         super::surface::LockResult::Locked(bytes) => {
             let len = usize::try_from(DESC1_LEN).map_err(|_| state("記述の大きさ"))?;
             let small = bytes.get(..len).ok_or(state("記述の大きさ"))?;
@@ -336,13 +362,20 @@ pub(super) fn blt1(win: &mut Windows, env: &mut Env<'_>, at: At, [this, dest, so
 ///   他の版なら新しいインターフェイスを作り、未知なら E_NOINTERFACE @test(sake::ddver ddver::the_ddver_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn query_interface_versioned(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn query_interface_versioned(win: &mut Windows, env: &mut Env<'_>, at: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw4::QueryInterface";
+    // 実機は NULL の IID を E_INVALIDARG とする — 読む前に検査する (membad プローブの comdd.qi_innull)。
+    if iid == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     let (device, version) = versioned_device(win, API, this)?;
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let wanted = read_in(win, env, API, iid, 16)?;
+    let wanted = match read_in(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     const E_NOINTERFACE: u32 = 0x8000_4002;
     // 実機: 版をまたぐ問い合わせは全て通る (ddver.golden — dd4-qi-dd7/dd2/dd4・dd2-qi-dd7)。
     let addr = if wanted == IID_V7 {
@@ -394,7 +427,11 @@ pub(super) fn create_surface4(win: &mut Windows, env: &mut Env<'_>, at: At, [thi
         return Ok(Reply::Return(super::api::CLASS_E_NOAGGREGATION));
     }
     // 実機: v4 の記述は v7 と同じ 0x7c で、他の大きさは E_INVALIDARG (ddver.golden — 0x6c/0x68/4 は失敗)。
-    if read_word(win, env, API, desc)? != super::desc::SurfaceDesc::LEN {
+    let len_desc = match read_word(win, env, at, API, desc)? {
+        Ok(len) => len,
+        Err(reply) => return Ok(reply),
+    };
+    if len_desc != super::desc::SurfaceDesc::LEN {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     super::api::create_surface(win, env, at, [device, desc, out, outer])
@@ -406,7 +443,7 @@ pub(super) fn create_surface4(win: &mut Windows, env: &mut Env<'_>, at: At, [thi
 /// - 後: v2 は記述の大きさが 0x6c でなければ E_INVALIDARG (ddver.golden — 0x7c は失敗)。v1 と同じく小さい記述を広げて作る
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
-pub(super) fn create_surface2(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
+pub(super) fn create_surface2(win: &mut Windows, env: &mut Env<'_>, at: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw2::CreateSurface";
     let (device, _) = versioned_device(win, API, this)?;
     if outer != 0 {
@@ -414,10 +451,17 @@ pub(super) fn create_surface2(win: &mut Windows, env: &mut Env<'_>, _: At, [this
         return Ok(Reply::Return(super::api::CLASS_E_NOAGGREGATION));
     }
     // 実機: v2 の記述は 0x6c (ddver.golden — 0x7c は失敗) — v1 と同じく小さい記述を広げる。
-    if read_word(win, env, API, desc)? != DESC1_LEN {
+    let len_desc = match read_word(win, env, at, API, desc)? {
+        Ok(len) => len,
+        Err(reply) => return Ok(reply),
+    };
+    if len_desc != DESC1_LEN {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let small = read_in(win, env, API, desc, DESC1_LEN)?;
+    let small = match read_in(win, env, at, API, desc, DESC1_LEN)? {
+        Ok(small) => small,
+        Err(reply) => return Ok(reply),
+    };
     let mut wide = small.clone();
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;

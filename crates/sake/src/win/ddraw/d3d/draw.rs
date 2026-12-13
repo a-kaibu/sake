@@ -20,7 +20,7 @@ use crate::win::{Env, Reply, Windows, state};
 ///   (d3d7draw.golden) @test(sake::d3d7draw d3d7draw::the_d3d7draw_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 帯を読んだり書いたりする途中で止まる
-pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, [this, count, rects, flags, color, z, _stencil]: [u32; 7]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, at: At, [this, count, rects, flags, color, z, _stencil]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::Clear";
     const D3DCLEAR_TARGET: u32 = 1;
     const D3DCLEAR_ZBUFFER: u32 = 2;
@@ -71,7 +71,10 @@ pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, 
         // 実機: 矩形の数 0 は描画先の全体を塗る (d3d7draw.golden の clear-zero)。
         areas.push(bounds);
     } else {
-        let bytes = read_in(win, env, API, rects, count.checked_mul(16).ok_or(crate::win::state("矩形の大きさ"))?)?;
+        let bytes = match read_in(win, env, at, API, rects, count.checked_mul(16).ok_or(crate::win::state("矩形の大きさ"))?)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(reply),
+        };
         for index in 0..usize::try_from(count).unwrap_or(usize::MAX) {
             let at = index.checked_mul(16).ok_or(crate::win::state("矩形の番号"))?;
             let mut sixteen = [0u8; 16];
@@ -109,6 +112,7 @@ pub(in crate::win::ddraw) fn clear(win: &mut Windows, env: &mut Env<'_>, _: At, 
 /// TLVERTEX の描画の引数の束 — メモリの頂点と、索引描画なら索引の場所と数。
 struct TlDrawArgs {
     api: &'static str,
+    at: At,
     this: u32,
     primtype: u32,
     vertices: u32,
@@ -131,7 +135,7 @@ fn draw_tl_primitive(win: &mut Windows, env: &mut Env<'_>, args: TlDrawArgs) -> 
     const D3DPT_LINESTRIP: u32 = 3;
     const D3DPT_TRIANGLELIST: u32 = 4;
     const D3DPT_TRIANGLESTRIP: u32 = 5;
-    let TlDrawArgs { api, this, primtype, vertices, count, flags, indices } = args;
+    let TlDrawArgs { api, at, this, primtype, vertices, count, flags, indices } = args;
     if flags != 0 {
         return Err(unsupported(api, "0 でないフラグ"));
     }
@@ -141,11 +145,17 @@ fn draw_tl_primitive(win: &mut Windows, env: &mut Env<'_>, args: TlDrawArgs) -> 
         return Ok(Reply::Return(DD_OK));
     }
     let bytes_len = count.checked_mul(32).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(win, env, api, vertices, bytes_len)?;
+    let bytes = match read_in(win, env, at, api, vertices, bytes_len)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let verts = parse_vertices(&bytes, count)?;
     if let Some((indices, index_count)) = indices {
         let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
-        let idx_bytes = read_in(win, env, api, indices, idx_len)?;
+        let idx_bytes = match read_in(win, env, at, api, indices, idx_len)? {
+            Ok(idx_bytes) => idx_bytes,
+            Err(reply) => return Ok(reply),
+        };
         let remapped = remap_by_indices(api, &idx_bytes, index_count, &verts)?;
         return render(win, env, api, this, primtype, &remapped, None);
     }
@@ -162,7 +172,7 @@ fn draw_tl_primitive(win: &mut Windows, env: &mut Env<'_>, args: TlDrawArgs) -> 
 ///   シーンの外でも描く (d3d7tri.golden)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 頂点か帯の読み書きの途中で止まる
-pub(in crate::win::ddraw) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, vertices, count, flags]: [u32; 6]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>, at: At, [this, primtype, fvf, vertices, count, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitive";
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
     const E_FAIL: u32 = 0x8000_4005;
@@ -171,9 +181,9 @@ pub(in crate::win::ddraw) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>
         return Ok(Reply::Return(E_FAIL));
     }
     if fvf != D3DFVF_TLVERTEX {
-        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, flags, indices: None });
+        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, at, this, primtype, fvf, vertices, count, flags, indices: None });
     }
-    draw_tl_primitive(win, env, TlDrawArgs { api: API, this, primtype, vertices, count, flags, indices: None })
+    draw_tl_primitive(win, env, TlDrawArgs { api: API, at, this, primtype, vertices, count, flags, indices: None })
 }
 
 /// # 契約
@@ -185,7 +195,7 @@ pub(in crate::win::ddraw) fn draw_primitive(win: &mut Windows, env: &mut Env<'_>
 ///   (d3d7idx.golden) @test(sake::d3d7idx d3d7idx::the_d3d7idx_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 頂点か索引か帯の読み書きの途中で止まる
-pub(in crate::win::ddraw) fn draw_indexed_primitive(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, vertices, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn draw_indexed_primitive(win: &mut Windows, env: &mut Env<'_>, at: At, [this, primtype, fvf, vertices, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitive";
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
     const E_FAIL: u32 = 0x8000_4005;
@@ -195,13 +205,14 @@ pub(in crate::win::ddraw) fn draw_indexed_primitive(win: &mut Windows, env: &mut
     }
     let xyz = fvf != D3DFVF_TLVERTEX;
     if xyz {
-        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, this, primtype, fvf, vertices, count, flags, indices: Some((indices, index_count)) });
+        return draw_xyz_primitive(win, env, XyzDrawArgs { api: API, at, this, primtype, fvf, vertices, count, flags, indices: Some((indices, index_count)) });
     }
-    draw_tl_primitive(win, env, TlDrawArgs { api: API, this, primtype, vertices, count, flags, indices: Some((indices, index_count)) })
+    draw_tl_primitive(win, env, TlDrawArgs { api: API, at, this, primtype, vertices, count, flags, indices: Some((indices, index_count)) })
 }
 
 /// strided の描画に渡す引数の束。
 struct StridedDrawArgs {
+    at: At,
     api: &'static str,
     this: u32,
     primtype: u32,
@@ -223,7 +234,7 @@ struct StridedDrawArgs {
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読み書きの途中で止まる
 fn draw_strided_xyz(win: &mut Windows, env: &mut Env<'_>, args: StridedDrawArgs) -> Result<Reply, End> {
-    let StridedDrawArgs { api, this, primtype, fvf, data, count, flags, indices } = args;
+    let StridedDrawArgs { at, api, this, primtype, fvf, data, count, flags, indices } = args;
     const D3DERR_INVALIDVERTEXTYPE: u32 = 0x8876_02e1;
     if flags != 0 {
         return Err(unsupported(api, "0 でないフラグ"));
@@ -238,8 +249,11 @@ fn draw_strided_xyz(win: &mut Windows, env: &mut Env<'_>, args: StridedDrawArgs)
     if count == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    let (bytes, build_fvf) = super::strided::read_strided_vertices(win, env, api, data, count, fvf, lighting)?;
-    draw_xyz_flat_bytes(win, env, super::xyz::XyzFlatArgs { api, this, primtype, fvf: build_fvf, bytes: &bytes, indices })
+    let (bytes, build_fvf) = match super::strided::read_strided_vertices(win, env, at, api, data, count, fvf, lighting)? {
+        Ok(pair) => pair,
+        Err(reply) => return Ok(reply),
+    };
+    draw_xyz_flat_bytes(win, env, super::xyz::XyzFlatArgs { api, at, this, primtype, fvf: build_fvf, bytes: &bytes, indices })
 }
 
 /// # 契約
@@ -249,9 +263,9 @@ fn draw_strided_xyz(win: &mut Windows, env: &mut Env<'_>, args: StridedDrawArgs)
 ///   (実機: d3d7dps.golden) @test(sake::d3d7dps d3d7dps::the_d3d7dps_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読み書きの途中で止まる
-pub(in crate::win::ddraw) fn draw_primitive_strided(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, data, count, flags]: [u32; 6]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn draw_primitive_strided(win: &mut Windows, env: &mut Env<'_>, at: At, [this, primtype, fvf, data, count, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitiveStrided";
-    draw_strided_xyz(win, env, StridedDrawArgs { api: API, this, primtype, fvf, data, count, flags, indices: None })
+    draw_strided_xyz(win, env, StridedDrawArgs { at, api: API, this, primtype, fvf, data, count, flags, indices: None })
 }
 
 /// # 契約
@@ -262,7 +276,7 @@ pub(in crate::win::ddraw) fn draw_primitive_strided(win: &mut Windows, env: &mut
 ///   (実機: d3d7dps.golden) @test(sake::d3d7dps d3d7dps::the_d3d7dps_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読み書きの途中で止まる
-pub(in crate::win::ddraw) fn draw_indexed_primitive_strided(win: &mut Windows, env: &mut Env<'_>, _: At, [this, primtype, fvf, data, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn draw_indexed_primitive_strided(win: &mut Windows, env: &mut Env<'_>, at: At, [this, primtype, fvf, data, count, indices, index_count, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveStrided";
-    draw_strided_xyz(win, env, StridedDrawArgs { api: API, this, primtype, fvf, data, count, flags, indices: Some((indices, index_count)) })
+    draw_strided_xyz(win, env, StridedDrawArgs { at, api: API, this, primtype, fvf, data, count, flags, indices: Some((indices, index_count)) })
 }

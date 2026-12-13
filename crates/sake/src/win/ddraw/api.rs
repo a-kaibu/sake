@@ -120,11 +120,13 @@ const IID_IDIRECT3DVERTEXBUFFER7: [u8; 16] = guid(0xF504_9E7D, 0x4861, 0x11D2, [
 /// - 後: `addr` からの `len` バイト
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(super) fn read_in(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
+pub(super) fn read_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32, len: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let mut bytes = vec![0u8; host_len(len)];
+    let _ = api;
     match env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))? {
-        Ok(()) => Ok(bytes),
-        Err(_) => Err(unsupported(api, "読めない引数")),
+        Ok(()) => Ok(Ok(bytes)),
+        // 実機は読めない引数を access violation とする (membad プローブの comdd.qi_in*/pal_in*)。
+        Err(fault) => Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     }
 }
 
@@ -151,11 +153,14 @@ pub(super) fn write_out(win: &Windows, env: &mut Env<'_>, api: &'static str, add
 /// - 後: `addr` の小さい端の 32 ビットの語
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-pub(super) fn read_word(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<u32, End> {
-    let bytes = read_in(win, env, api, addr, 4)?;
+pub(super) fn read_word(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<u32, Reply>, End> {
+    let bytes = match read_in(win, env, at, api, addr, 4)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
     let mut four = [0u8; 4];
     four.copy_from_slice(bytes.get(..4).ok_or(state("語の長さ"))?);
-    Ok(u32::from_le_bytes(four))
+    Ok(Ok(u32::from_le_bytes(four)))
 }
 
 /// RECT を読む (NULL なら `None`)。
@@ -166,14 +171,17 @@ pub(super) fn read_word(win: &Windows, env: &mut Env<'_>, api: &'static str, add
 /// - 後: NULL なら `None`、そうでなければ `addr` の RECT
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-pub(super) fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<Option<Rect>, End> {
+pub(super) fn read_rect(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<Option<Rect>, Reply>, End> {
     if addr == 0 {
-        return Ok(None);
+        return Ok(Ok(None));
     }
-    let bytes = read_in(win, env, api, addr, 16)?;
+    let bytes = match read_in(win, env, at, api, addr, 16)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
     let mut sixteen = [0u8; 16];
     sixteen.copy_from_slice(bytes.get(..16).ok_or(state("RECT の長さ"))?);
-    Ok(Some(Rect::from_bytes(sixteen)))
+    Ok(Ok(Some(Rect::from_bytes(sixteen))))
 }
 
 /// 新しい COM の区画を作る。
@@ -477,7 +485,7 @@ fn orphan(win: &mut Windows, api: &'static str, this: u32) -> Result<(), End> {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 本体を作った後で書けずに止まる
 /// - 順序: 本体を作ってから番地を書く
-fn direct_draw_create_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [driver, out, iid, outer]: [u32; 4]) -> Result<Reply, End> {
+fn direct_draw_create_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [driver, out, iid, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateEx";
     if driver != 0 {
         return Err(unsupported(API, "既定以外の表示装置"));
@@ -486,7 +494,11 @@ fn direct_draw_create_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [driver, o
         // 実機は集約を CLASS_E_NOAGGREGATION で返す (membad プローブの agg.*)。
         return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
     }
-    if read_in(win, env, API, iid, 16)? != IID_IDIRECTDRAW7 {
+    let wanted = match read_in(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
+    if wanted != IID_IDIRECTDRAW7 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let addr = new_object(win, env, &IDIRECTDRAW7, Kind::Device(Device::default()))?;
@@ -503,8 +515,12 @@ fn direct_draw_create_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [driver, o
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 参照を増やすか作った後で書けずに止まる
 /// - 順序: 参照を増やすか作ってから番地を書く
-pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, at: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::QueryInterface";
+    // 実機は NULL の IID を E_INVALIDARG とする — 読む前に検査する (membad プローブの comdd.qi_innull)。
+    if iid == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     // 実機はオブジェクトでないポインタを E_INVALIDARG とする (membad プローブの comdd.qi_null)。
     if !win.ddraw.objects.contains_key(&this) {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -512,7 +528,10 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
     // 実機: IDirect3D7 に IID_IDirect3D7 を問い合わせると同じオブジェクトの参照を増やして返す
     // (d3d7dev.golden の d7-qi-self・d7-qi-same・d7-qi-release)。
     if matches!(win.ddraw.objects.get(&this).map(|object| &object.kind), Some(Kind::D3d7 { .. })) {
-        let wanted = read_in(win, env, API, iid, 16)?;
+        let wanted = match read_in(win, env, at, API, iid, 16)? {
+            Ok(wanted) => wanted,
+            Err(reply) => return Ok(reply),
+        };
         if wanted != IID_IDIRECT3D7 {
             return Err(unsupported(API, "IDirect3D7 に IID_IDirect3D7 以外のインターフェイスを問い合わせる"));
         }
@@ -526,7 +545,10 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
     // 未知の IID は E_NOINTERFACE (d3d7misc.golden の qidev・qiunk)
     if matches!(win.ddraw.objects.get(&this).map(|object| &object.kind), Some(Kind::Device7(_))) {
         const E_NOINTERFACE: u32 = 0x8000_4002;
-        let wanted = read_in(win, env, API, iid, 16)?;
+        let wanted = match read_in(win, env, at, API, iid, 16)? {
+            Ok(wanted) => wanted,
+            Err(reply) => return Ok(reply),
+        };
         if wanted != IID_IDIRECT3DDEVICE7 {
             return Ok(Reply::Return(E_NOINTERFACE));
         }
@@ -540,7 +562,10 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
     // 装置や未知の IID は E_NOINTERFACE (d3d7load.golden の vbqi-self/dev/bogus)
     if matches!(win.ddraw.objects.get(&this).map(|object| &object.kind), Some(Kind::VertexBuffer7(_))) {
         const E_NOINTERFACE: u32 = 0x8000_4002;
-        let wanted = read_in(win, env, API, iid, 16)?;
+        let wanted = match read_in(win, env, at, API, iid, 16)? {
+            Ok(wanted) => wanted,
+            Err(reply) => return Ok(reply),
+        };
         if wanted != IID_IDIRECT3DVERTEXBUFFER7 {
             return Ok(Reply::Return(E_NOINTERFACE));
         }
@@ -551,7 +576,10 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this
         return Ok(Reply::Return(DD_OK));
     }
     let legacy = device(win, API, this)?.legacy;
-    let wanted = read_in(win, env, API, iid, 16)?;
+    let wanted = match read_in(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     let addr = if wanted == IID_IDIRECTDRAW7 {
         retain(win, API, this)?;
         this
@@ -673,7 +701,7 @@ pub(super) fn create_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 色を読むために借りるか、作った後で書けずに止まる
 /// - 順序: 色を読んでから作り、子に数えて番地を書く
-pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, entries, out, outer]: [u32; 5]) -> Result<Reply, End> {
+pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, at: At, [this, flags, entries, out, outer]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreatePalette";
     device(win, API, this)?;
     if outer != 0 {
@@ -695,7 +723,10 @@ pub(super) fn create_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this,
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
     let colors = Palette::colors(flags);
-    let bytes = read_in(win, env, API, entries, colors.wrapping_mul(4))?;
+    let bytes = match read_in(win, env, at, API, entries, colors.wrapping_mul(4))? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let mut entries = bytes.as_chunks::<4>().0.to_vec();
     // 実機: 8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。
     if flags & DDPCAPS_8BIT != 0 && flags & DDPCAPS_ALLOW256 == 0 {
@@ -852,17 +883,24 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
 /// - 順序: メモリを確保してから面を作り、子に数えて、主面を覚え、番地を書く
-pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
+pub(super) fn create_surface(win: &mut Windows, env: &mut Env<'_>, at: At, [this, desc, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
     device(win, API, this)?;
     if outer != 0 {
         // 実機は集約を CLASS_E_NOAGGREGATION で返す (membad プローブの agg.*)。
         return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
     }
-    if read_word(win, env, API, desc)? != DESC_LEN {
+    let desc_len = match read_word(win, env, at, API, desc)? {
+        Ok(desc_len) => desc_len,
+        Err(reply) => return Ok(reply),
+    };
+    if desc_len != DESC_LEN {
         return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
     }
-    let bytes = read_in(win, env, API, desc, DESC_LEN)?;
+    let bytes = match read_in(win, env, at, API, desc, DESC_LEN)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let parsed = SurfaceDesc::read(&bytes)?;
     create_surface_inner(win, env, API, this, &parsed, out, &IDIRECTDRAWSURFACE7)
 }

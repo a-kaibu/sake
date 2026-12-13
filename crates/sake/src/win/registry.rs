@@ -288,8 +288,13 @@ fn put_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, byt
 /// - 後: `addr` の値
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
-fn read_arg(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<u32, End> {
-    env.mem(win.process, |mem| mem.read_u32(Va::new(addr)))?.map_err(|_| unsupported(api, "読めない引数"))
+fn read_arg(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'static str, addr: u32) -> Result<Result<u32, Reply>, End> {
+    let _ = api;
+    match env.mem(win.process, |mem| mem.read_u32(Va::new(addr)))? {
+        Ok(value) => Ok(Ok(value)),
+        // 実機は読めない引数を access violation とする (membad プローブの regsv.inwild)。
+        Err(fault) => Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
+    }
 }
 
 /// ハンドルのキー。
@@ -644,7 +649,10 @@ fn reg_query_value_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name
         put(win, env, API, size, needed)?;
         return Ok(Reply::Return(SUCCESS));
     }
-    let capacity = read_arg(win, env, API, size)?;
+    let capacity = match read_arg(win, env, at, API, size)? {
+        Ok(capacity) => capacity,
+        Err(reply) => return Ok(reply),
+    };
     if capacity < needed {
         put(win, env, API, size, needed)?;
         return Ok(Reply::Return(MORE_DATA));
@@ -689,7 +697,10 @@ fn reg_set_value_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, 
         Err(reply) => return Ok(reply),
     };
     let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
-    env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))?.map_err(|_| unsupported(API, "読めない引数"))?;
+    // 実機は読めない入力を access violation とする (membad プローブの regsv.inwild)。
+    if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))? {
+        return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault)));
+    }
     let stored = stored_of(API, kind, bytes)?;
     let Some(node) = known_node_mut(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     match node.value_index(&name) {
@@ -722,7 +733,7 @@ fn reg_flush_key(win: &mut Windows, _: &mut Env<'_>, _: At, [key]: [u32; 1]) -> 
 /// - 後: 子が無ければ ERROR_NO_MORE_ITEMS。名前が入らなければ (0 を含めて `*len` 以下に) ERROR_MORE_DATA で何も書かない。入れば名前と 0 を書き、`*len` に名前の長さを書いて 0 @test(sake::registry registry::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn reg_enum_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, index, name, len, reserved, class, class_len, time]: [u32; 8]) -> Result<Reply, End> {
+fn reg_enum_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, index, name, len, reserved, class, class_len, time]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "RegEnumKeyExA";
     if reserved != 0 || class != 0 || class_len != 0 || time != 0 {
         return Err(unsupported(API, "reserved・クラス・時刻の受け取り先"));
@@ -733,7 +744,10 @@ fn reg_enum_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, index, n
         return Ok(Reply::Return(NO_MORE_ITEMS));
     };
     let mut text = win.registry.node(*child).ok_or(state("レジストリの子のキー"))?.name.clone().into_bytes();
-    let capacity = read_arg(win, env, API, len)?;
+    let capacity = match read_arg(win, env, at, API, len)? {
+        Ok(capacity) => capacity,
+        Err(reply) => return Ok(reply),
+    };
     let length = len32(text.len())?;
     if capacity <= length {
         return Ok(Reply::Return(MORE_DATA));

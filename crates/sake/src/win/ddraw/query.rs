@@ -108,7 +108,7 @@ fn fill_caps(out: &mut [u8], size: u32, table: &[(usize, u32)]) {
 /// - 後: 実機の答えを構造に書いて DD_OK。大きさの合わない構造や NULL なら E_INVALIDARG @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, driver, hel]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [this, driver, hel]: [u32; 3]) -> Result<Reply, End> {
     device(win, API_CAPS, this)?;
     if driver == 0 && hel == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -117,7 +117,10 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, drive
     let mut sides = Vec::new();
     for (target, table) in [(driver, CAPS_DRIVER), (hel, CAPS_HEL)] {
         if target != 0 {
-            let size = read_word(win, env, API_CAPS, target)?;
+            let size = match read_word(win, env, at, API_CAPS, target)? {
+                Ok(size) => size,
+                Err(reply) => return Ok(reply),
+            };
             if !matches!(size, 0x13c | 0x16c | 0x17c) {
                 return Ok(Reply::Return(E_INVALIDARG));
             }
@@ -330,10 +333,13 @@ pub fn enum_modes_returned(_win: &mut Windows, _: &mut Env<'_>, target: u32, ctx
 ///   なければ total 0xc0000000・free 0xbf1f0000 を書いて DD_OK @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_available_vid_mem(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps, total, free]: [u32; 4]) -> Result<Reply, End> {
+pub(super) fn get_available_vid_mem(win: &mut Windows, env: &mut Env<'_>, at: At, [this, caps, total, free]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetAvailableVidMem";
     device(win, API, this)?;
-    let caps_word = read_word(win, env, API, caps)?;
+    let caps_word = match read_word(win, env, at, API, caps)? {
+        Ok(caps_word) => caps_word,
+        Err(reply) => return Ok(reply),
+    };
     // 実機 (ddenum.golden): free は total よりちょうど 0xe10000 少ない。
     let (total_v, free_v) = if caps_word & 0x1000 != 0 { (0xffff0000u32, 0xff1e0000u32) } else { (0xc0000000u32, 0xbf1f0000u32) };
     if !write_out(win, env, API, total, &total_v.to_le_bytes())? {
@@ -474,14 +480,17 @@ pub(super) fn get_surface_from_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [th
 ///   大きさに収まる欄まで書いて DD_OK。NULL なら E_INVALIDARG @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_device_identifier(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out, _flags]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn get_device_identifier(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out, _flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetDeviceIdentifier";
     device(win, API, this)?;
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // 実機: 大きさの欄は検査しない (0x20 から 0x7e0 まで全部通る — ddquery.golden)。
-    let size = read_word(win, env, API, out)?;
+    let size = match read_word(win, env, at, API, out)? {
+        Ok(size) => size,
+        Err(reply) => return Ok(reply),
+    };
     let mut bytes = vec![0u8; usize::try_from(size).unwrap_or(0)];
     fill_caps(&mut bytes, size, DEVICE_IDENTIFIER);
     if !write_out(win, env, API, out, &bytes)? {

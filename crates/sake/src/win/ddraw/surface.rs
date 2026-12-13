@@ -66,11 +66,14 @@ pub(super) fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
 /// - 後: 画素の番地を 0 にした面の記述を書いて DD_OK
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_surface_desc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn get_surface_desc(win: &mut Windows, env: &mut Env<'_>, at: At, [this, desc]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetSurfaceDesc";
     surface(win, API, this)?;
     // 実機: 記述は 0x6c (v1 型) でも 0x7c でも通る — Lock と同じ (ddver.golden の s-getdesc)。
-    let size = read_word(win, env, API, desc)?;
+    let size = match read_word(win, env, at, API, desc)? {
+        Ok(size) => size,
+        Err(reply) => return Ok(reply),
+    };
     if size != DESC_LEN && size != 0x6c {
         return Err(unsupported(API, "DDSURFACEDESC2・DDSURFACEDESC でない大きさ"));
     }
@@ -101,7 +104,7 @@ pub(super) fn is_lost(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1
 /// - 後: 何もせず DD_OK
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn restore(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+pub(super) fn restore(win: &mut Windows, _: &mut Env<'_>, at: At, [this]: [u32; 1]) -> Result<Reply, End> {
     surface(win, "IDirectDrawSurface7::Restore", this)?;
     Ok(Reply::Return(DD_OK))
 }
@@ -145,6 +148,8 @@ fn full_rect(plane: &super::blit::Plane) -> Result<Rect, End> {
 pub(super) enum LockResult {
     /// 検証に失敗したエラーの値。
     Error(u32),
+    /// 読めない引数の例外の答え。
+    Raise(Reply),
     /// ロックできた — v2 の並びの記述。
     Locked(Vec<u8>),
 }
@@ -157,7 +162,7 @@ pub(super) enum LockResult {
 /// - 後: 重なりや開いている DC があれば Error、ロックできれば記述を返し Lock の印を残す
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 矩形を読むために借りる。Lock の印は失敗では残さない
-pub(super) fn lock_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, rect: u32, flags: u32, event: u32) -> Result<LockResult, End> {
+pub(super) fn lock_core(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, this: u32, rect: u32, flags: u32, event: u32) -> Result<LockResult, End> {
     let current = surface(win, api, this)?;
     let pixels = pixels_of(current, api)?;
     if event != 0 || flags & !(DDLOCK_WAIT | DDLOCK_READONLY | DDLOCK_WRITEONLY) != 0 {
@@ -167,7 +172,10 @@ pub(super) fn lock_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str,
     if current.dc.is_some() {
         return Ok(LockResult::Error(DDERR_SURFACEBUSY));
     }
-    let area = read_rect(win, env, api, rect)?;
+    let area = match read_rect(win, env, at, api, rect)? {
+        Ok(area) => area,
+        Err(reply) => return Ok(LockResult::Raise(reply)),
+    };
     let current = surface(win, api, this)?;
     let full = full_rect(&current.plane)?;
     // 実機: 空か面の外へ出る矩形は DDERR_INVALIDPARAMS (ddlock.golden の rects-8)。
@@ -204,16 +212,20 @@ pub(super) fn lock_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str,
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる。Lock は足さない
 /// - 順序: 記述を書いてから Lock を足す
-pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
+pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, at: At, [this, rect, desc, flags, event]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Lock";
     // 実機: 記述は 0x6c (v1 型) でも 0x7c でも通る — どちらの界面から呼んでも同じ
     // (ddver.golden の s-lock/s-lockother/s1-lock7c/s7-lock6c)。書き戻す大きさは入力に合わせる。
-    let size = read_word(win, env, API, desc)?;
+    let size = match read_word(win, env, at, API, desc)? {
+        Ok(size) => size,
+        Err(reply) => return Ok(reply),
+    };
     if size != DESC_LEN && size != 0x6c {
         return Err(unsupported(API, "DDSURFACEDESC2・DDSURFACEDESC でない大きさ"));
     }
-    match lock_core(win, env, API, this, rect, flags, event)? {
+    match lock_core(win, env, at, API, this, rect, flags, event)? {
         LockResult::Error(hr) => Ok(Reply::Return(hr)),
+        LockResult::Raise(reply) => Ok(reply),
         LockResult::Locked(bytes) => {
             let len = usize::try_from(size).map_err(|_| state("記述の大きさ"))?;
             let part = bytes.get(..len).ok_or(state("記述の大きさ"))?;
@@ -231,12 +243,15 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect, des
 /// - 後: Lock の印を外して DD_OK
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 矩形を読むために借りる。Lock の印は外さない
-pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, at: At, [this, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Unlock";
     if surface(win, API, this)?.locks.is_empty() {
         return Ok(Reply::Return(DDERR_NOTLOCKED));
     }
-    let area = read_rect(win, env, API, rect)?;
+    let area = match read_rect(win, env, at, API, rect)? {
+        Ok(area) => area,
+        Err(reply) => return Ok(reply),
+    };
     let current = surface(win, API, this)?;
     match area {
         // 実機: NULL はどの Lock でも外す (ddlock.golden の unlockall)。全部外す。
@@ -262,7 +277,7 @@ pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, rect]: 
 /// - 後: 面の転送元の色のキーをその値にして DD_OK
 /// - 変える: env, win.ddraw
 /// - 失敗: 変えうる env — キーを読むために借りる。面は変えない
-pub(super) fn set_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, key]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn set_color_key(win: &mut Windows, env: &mut Env<'_>, at: At, [this, flags, key]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetColorKey";
     let current = surface(win, API, this)?;
     pixels_of(current, API)?;
@@ -278,7 +293,11 @@ pub(super) fn set_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
         return Ok(Reply::Return(DD_OK));
     }
     let mask = current.format().mask();
-    let ColorKey { low, high } = ColorKey::read(&read_in(win, env, API, key, ColorKey::LEN)?)?;
+    let key_bytes = match read_in(win, env, at, API, key, ColorKey::LEN)? {
+        Ok(key_bytes) => key_bytes,
+        Err(reply) => return Ok(reply),
+    };
+    let ColorKey { low, high } = ColorKey::read(&key_bytes)?;
     // 実機: 範囲のキー (low ≠ high) も DD_OK で受理される — テクスチャでは high を見ず
     // low との完全一致でだけ透ける (d3d7ckey.golden の keyrange・keylow)
     if low & !mask != 0 || (mask == u32::MAX && low >> 24 != 0) {
@@ -357,7 +376,7 @@ pub(super) fn get_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ou
 /// - 後: クリッパを付け (参照を一つ増やし) て DD_OK。NULL なら外す。外れた前のクリッパの参照は一つ減る
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 参照を増やした後に前の参照を減らすところで失敗しうる
-pub(super) fn set_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this, clipper]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn set_clipper(win: &mut Windows, env: &mut Env<'_>, at: At, [this, clipper]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetClipper";
     surface(win, API, this)?;
     // 実機: オフスクリーン面にも付けられる。NULL は外し、付け直しもできる (ddclip.golden)。
@@ -438,7 +457,7 @@ fn pair<'a>(win: &'a Windows, api: &'static str, this: u32, source: u32) -> Resu
 /// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を `scale_index` の規則で写して DD_OK
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 引数を読むために借りるか、書く途中で止まる
-pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, source, from, flags, fx]: [u32; 6]) -> Result<Reply, End> {
+pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, at: At, [this, dest, source, from, flags, fx]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
     if flags & !(DDBLT_WAIT | DDBLT_COLORFILL | DDBLT_KEYSRC | DDBLT_KEYDEST) != 0 {
         return Err(unsupported(API, "DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ"));
@@ -447,14 +466,20 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, sour
     if flags & DDBLT_KEYDEST != 0 {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    let to = read_rect(win, env, API, dest)?;
+    let to = match read_rect(win, env, at, API, dest)? {
+        Ok(to) => to,
+        Err(reply) => return Ok(reply),
+    };
     if flags & DDBLT_COLORFILL != 0 {
-        return color_fill(win, env, this, to, source, fx);
+        return color_fill(win, env, at, this, to, source, fx);
     }
     if fx != 0 {
         return Err(unsupported(API, "DDBLTFX を伴う転送"));
     }
-    let from = read_rect(win, env, API, from)?;
+    let from = match read_rect(win, env, at, API, from)? {
+        Ok(from) => from,
+        Err(reply) => return Ok(reply),
+    };
     let (target, origin) = pair(win, API, this, source)?;
     // 実機: GetDC が開いている面の Blt は転送元でも転送先でも DDERR_SURFACEBUSY (dddc.golden の dc-blt)。
     if target.dc.is_some() || origin.dc.is_some() {
@@ -594,7 +619,7 @@ fn to_primary(win: &mut Windows, env: &mut Env<'_>, this: u32, source: u32, tran
 /// - 変える: env
 /// - 失敗: 変えうる env — 引数か帯を読むために借りるか、書く途中で止まる
 /// - 順序: 帯を読んでから塗り、書き戻す
-fn color_fill(win: &mut Windows, env: &mut Env<'_>, this: u32, to: Option<Rect>, source: u32, fx: u32) -> Result<Reply, End> {
+fn color_fill(win: &mut Windows, env: &mut Env<'_>, at: At, this: u32, to: Option<Rect>, source: u32, fx: u32) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
     let target = surface(win, API, this)?;
     if source != 0 || fx == 0 {
@@ -606,7 +631,11 @@ fn color_fill(win: &mut Windows, env: &mut Env<'_>, this: u32, to: Option<Rect>,
     pixels_of(target, API)?;
     let mask = target.format().mask();
     let plane = target.plane;
-    let BltFx { size, fill_color: color, .. } = BltFx::read(&read_in(win, env, API, fx, FX_LEN)?)?;
+    let fx_bytes = match read_in(win, env, at, API, fx, FX_LEN)? {
+        Ok(fx_bytes) => fx_bytes,
+        Err(reply) => return Ok(reply),
+    };
+    let BltFx { size, fill_color: color, .. } = BltFx::read(&fx_bytes)?;
     if size != FX_LEN {
         return Err(unsupported(API, "DDBLTFX でない大きさ"));
     }
@@ -630,7 +659,7 @@ fn color_fill(win: &mut Windows, env: &mut Env<'_>, this: u32, to: Option<Rect>,
 /// - 後: 転送元の矩形を (x, y) へ等倍で、キーを指せば色のキーを除いて写し、DD_OK
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 引数か帯を読むために借りるか、書く途中で止まる
-pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y, source, from, flags]: [u32; 6]) -> Result<Reply, End> {
+pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, at: At, [this, x, y, source, from, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::BltFast";
     if flags & !(DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) != 0 {
         return Err(unsupported(API, "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ"));
@@ -639,7 +668,10 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y,
     if flags & DDBLTFAST_DESTCOLORKEY != 0 {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    let from = read_rect(win, env, API, from)?;
+    let from = match read_rect(win, env, at, API, from)? {
+        Ok(from) => from,
+        Err(reply) => return Ok(reply),
+    };
     let (target, origin) = pair(win, API, this, source)?;
     pixels_of(target, API)?;
     // 実機: クリッパを付けた面への BltFast は DDERR_BLTFASTCANTCLIP で失敗し何も書かない (ddclip.golden の fast.clipped)。
@@ -723,7 +755,7 @@ pub(super) fn get_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, fl
 /// - 後: 範囲の PALETTEENTRY を入力の値にして DD_OK
 /// - 変える: env, win.ddraw
 /// - 失敗: 変えうる env — 入力を読むために借りる。色表は変えない
-pub(super) fn set_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, start, count, entries]: [u32; 5]) -> Result<Reply, End> {
+pub(super) fn set_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [this, flags, start, count, entries]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::SetEntries";
     let count_colors = Palette::colors(palette_mut(win, API, this)?.caps);
     let range = match entry_range(API, flags, start, count, count_colors)? {
@@ -731,7 +763,10 @@ pub(super) fn set_entries(win: &mut Windows, env: &mut Env<'_>, _: At, [this, fl
         Err(hr) => return Ok(Reply::Return(hr)),
     };
     palette_mut(win, API, this)?;
-    let bytes = read_in(win, env, API, entries, count.checked_mul(4).ok_or(state("色表の長さ"))?)?;
+    let bytes = match read_in(win, env, at, API, entries, count.checked_mul(4).ok_or(state("色表の長さ"))?)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let colors = bytes.as_chunks::<4>().0;
     palette_mut(win, API, this)?.entries.get_mut(range).ok_or(state("色表の範囲"))?.copy_from_slice(colors);
     Ok(Reply::Return(DD_OK))
@@ -772,9 +807,9 @@ pub(super) fn set_hwnd(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, 
 /// - 前: なし
 /// - 拒む: 0 以外のフラグ、RGNDATAHEADER でない大きさ・RECTANGLES でない種類、読めないリストなら `End`
 /// - 後: クリッパの矩形をリストのものにして DD_OK
-/// - 変える: env, win.ddraw
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-pub(super) fn set_clip_list(win: &mut Windows, env: &mut Env<'_>, _: At, [this, list, flags]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn set_clip_list(win: &mut Windows, env: &mut Env<'_>, at: At, [this, list, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::SetClipList";
     if flags != 0 {
         return Err(unsupported(API, "0 以外のフラグ"));
@@ -784,22 +819,39 @@ pub(super) fn set_clip_list(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
         clipper_mut(win, API, this)?.rects = None;
         return Ok(Reply::Return(DD_OK));
     }
-    let size = read_word(win, env, API, list)?;
-    let kind = read_word(win, env, API, list.checked_add(4).ok_or(state("リストの番地"))?)?;
-    let count = read_word(win, env, API, list.checked_add(8).ok_or(state("リストの番地"))?)?;
+    let size = match read_word(win, env, at, API, list)? {
+        Ok(size) => size,
+        Err(reply) => return Ok(reply),
+    };
+    let kind = match read_word(win, env, at, API, list.checked_add(4).ok_or(state("リストの番地"))?)? {
+        Ok(kind) => kind,
+        Err(reply) => return Ok(reply),
+    };
+    let count = match read_word(win, env, at, API, list.checked_add(8).ok_or(state("リストの番地"))?)? {
+        Ok(count) => count,
+        Err(reply) => return Ok(reply),
+    };
     if size != 32 || kind != 1 {
         return Err(unsupported(API, "RGNDATAHEADER でない大きさか RECTANGLES でない種類のリスト"));
     }
     let count = usize::try_from(count).map_err(|_| state("リストの矩形の数"))?;
     let mut rects = Vec::with_capacity(count);
-    let mut at = list.checked_add(32).ok_or(state("リストの番地"))?;
+    let mut addr = list.checked_add(32).ok_or(state("リストの番地"))?;
     for _ in 0..count {
-        let mut rect_word = || -> Result<i32, End> {
-            let value = read_word(win, env, API, at)?.cast_signed();
-            at = at.checked_add(4).ok_or(state("リストの番地"))?;
-            Ok(value)
+        let mut rect_word = |win: &Windows, env: &mut Env<'_>, at: At| -> Result<Result<i32, Reply>, End> {
+            let value = match read_word(win, env, at, API, addr)? {
+                Ok(value) => value,
+                Err(reply) => return Ok(Err(reply)),
+            };
+            addr = addr.checked_add(4).ok_or(state("リストの番地"))?;
+            Ok(Ok(value.cast_signed()))
         };
-        rects.push(Rect { left: rect_word()?, top: rect_word()?, right: rect_word()?, bottom: rect_word()? });
+        let (left, top, right, bottom) = (rect_word(win, env, at)?, rect_word(win, env, at)?, rect_word(win, env, at)?, rect_word(win, env, at)?);
+        let (left, top, right, bottom) = match (left, top, right, bottom) {
+            (Ok(left), Ok(top), Ok(right), Ok(bottom)) => (left, top, right, bottom),
+            (Err(reply), _, _, _) | (_, Err(reply), _, _) | (_, _, Err(reply), _) | (_, _, _, Err(reply)) => return Ok(reply),
+        };
+        rects.push(Rect { left, top, right, bottom });
     }
     clipper_mut(win, API, this)?.rects = Some(rects);
     Ok(Reply::Return(DD_OK))
@@ -812,14 +864,17 @@ pub(super) fn set_clip_list(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
 ///   他は E_NOINTERFACE @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
 /// - 変える: win.ddraw, env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn query_interface_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn query_interface_clipper(win: &mut Windows, env: &mut Env<'_>, at: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::QueryInterface";
     clipper_mut(win, API, this)?;
     // 実機: NULL の出力先は E_INVALIDARG (ddobj.golden の clip-qi-null)。
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let wanted = read_in(win, env, API, iid, 16)?;
+    let wanted = match read_in(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     if wanted != IID_CLIPPER && wanted != IID_IUNKNOWN {
         return Ok(Reply::Return(E_NOINTERFACE));
     }
@@ -868,10 +923,13 @@ pub(super) fn is_clip_list_changed(win: &mut Windows, env: &mut Env<'_>, _: At, 
 ///   (実機の癖 — E_NOINTERFACE でない。正しい IID に NULL の出力先は実機でクラッシュするので測っていない) @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
 /// - 変える: win.ddraw, env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn query_interface_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn query_interface_palette(win: &mut Windows, env: &mut Env<'_>, at: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::QueryInterface";
     palette_mut(win, API, this)?;
-    let wanted = read_in(win, env, API, iid, 16)?;
+    let wanted = match read_in(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     // 実機: 知らない IID は E_NOINTERFACE でなく E_FAIL (ddobj.golden の pal-qi-bogus)。
     if wanted != IID_PALETTE && wanted != IID_IUNKNOWN {
         return Ok(Reply::Return(E_FAIL));
@@ -1018,9 +1076,12 @@ pub(super) fn add_attached_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [t
 ///   さもなければ 0 を書いて DDERR_NOTFOUND
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 参照を増やした後や書く途中で止まる
-pub(super) fn get_attached_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps, out]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn get_attached_surface(win: &mut Windows, env: &mut Env<'_>, at: At, [this, caps, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetAttachedSurface";
-    let bytes = read_in(win, env, API, caps, 4)?;
+    let bytes = match read_in(win, env, at, API, caps, 4)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let wanted = u32::from_le_bytes(*bytes.first_chunk::<4>().ok_or(state("DDSCAPS の読み出し"))?);
     // 深度の面 — 貼り付けられた zbuffer を返す (d3d7zbuf)
     const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
@@ -1429,8 +1490,11 @@ pub(super) fn get_dd_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
 /// - 後: 16 バイトの GUID を返す
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる
-fn read_guid(win: &Windows, env: &mut Env<'_>, api: &'static str, key: u32) -> Result<[u8; 16], End> {
-    read_in(win, env, api, key, 16)?.try_into().map_err(|_| crate::win::state("GUID の長さ"))
+fn read_guid(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, key: u32) -> Result<Result<[u8; 16], Reply>, End> {
+    match read_in(win, env, at, api, key, 16)? {
+        Ok(bytes) => Ok(Ok(bytes.try_into().map_err(|_| crate::win::state("GUID の長さ"))?)),
+        Err(reply) => Ok(Err(reply)),
+    }
 }
 
 /// # 契約
@@ -1439,11 +1503,17 @@ fn read_guid(win: &Windows, env: &mut Env<'_>, api: &'static str, key: u32) -> R
 /// - 後: ユーザーのデータを鍵に貼り付けて DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
 /// - 変える: env, win.ddraw
 /// - 失敗: 変えうる env — 読むために借りる。面は変えない
-pub(super) fn set_private_data(win: &mut Windows, env: &mut Env<'_>, _: At, [this, key, data, size, _flags]: [u32; 5]) -> Result<Reply, End> {
+pub(super) fn set_private_data(win: &mut Windows, env: &mut Env<'_>, at: At, [this, key, data, size, _flags]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetPrivateData";
     surface(win, API, this)?;
-    let key_bytes = read_guid(win, env, API, key)?;
-    let bytes = read_in(win, env, API, data, size)?;
+    let key_bytes = match read_guid(win, env, at, API, key)? {
+        Ok(key_bytes) => key_bytes,
+        Err(reply) => return Ok(reply),
+    };
+    let bytes = match read_in(win, env, at, API, data, size)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     surface_mut(win, API, this)?.private_data.insert(key_bytes, bytes);
     Ok(Reply::Return(DD_OK))
 }
@@ -1454,10 +1524,13 @@ pub(super) fn set_private_data(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
 /// - 後: 鍵のデータを写して DD_OK。無ければ 0x887600ff @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_private_data(win: &mut Windows, env: &mut Env<'_>, _: At, [this, key, out, size]: [u32; 4]) -> Result<Reply, End> {
+pub(super) fn get_private_data(win: &mut Windows, env: &mut Env<'_>, at: At, [this, key, out, size]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetPrivateData";
     surface(win, API, this)?;
-    let key_bytes = read_guid(win, env, API, key)?;
+    let key_bytes = match read_guid(win, env, at, API, key)? {
+        Ok(key_bytes) => key_bytes,
+        Err(reply) => return Ok(reply),
+    };
     let Some(bytes) = surface(win, API, this)?.private_data.get(&key_bytes) else {
         return Ok(Reply::Return(DDERR_NOTFOUND));
     };
@@ -1477,10 +1550,13 @@ pub(super) fn get_private_data(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
 /// - 後: 鍵のデータを外して DD_OK。無ければ 0x887600ff @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
 /// - 変える: env, win.ddraw
 /// - 失敗: 変えうる env — 読むために借りる。面は変えない
-pub(super) fn free_private_data(win: &mut Windows, env: &mut Env<'_>, _: At, [this, key]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn free_private_data(win: &mut Windows, env: &mut Env<'_>, at: At, [this, key]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::FreePrivateData";
     surface(win, API, this)?;
-    let key_bytes = read_guid(win, env, API, key)?;
+    let key_bytes = match read_guid(win, env, at, API, key)? {
+        Ok(key_bytes) => key_bytes,
+        Err(reply) => return Ok(reply),
+    };
     if surface_mut(win, API, this)?.private_data.remove(&key_bytes).is_none() {
         return Ok(Reply::Return(DDERR_NOTFOUND));
     }
@@ -1526,12 +1602,15 @@ pub(super) fn enum_attached_surfaces(win: &mut Windows, _: &mut Env<'_>, _: At, 
 /// - 後: IID_IDirectDrawSurface7 なら自身の参照を増やして返し DD_OK、他は E_NOINTERFACE @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
 /// - 変える: win.ddraw, env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn query_interface_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn query_interface_surface(win: &mut Windows, env: &mut Env<'_>, at: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::QueryInterface";
     surface(win, API, this)?;
     // 実機: v7・v1 の面の IID なら自身を返す (ddver.golden の s-qi1/s-qi7 — 版をまたいでも同じ振る舞い)。
     // v2・v3・v4 の面の IID や未知なら E_NOINTERFACE (ddver.golden の s-qi2/3/4/qibog)。
-    let wanted = read_in(win, env, API, iid, 16)?;
+    let wanted = match read_in(win, env, at, API, iid, 16)? {
+        Ok(wanted) => wanted,
+        Err(reply) => return Ok(reply),
+    };
     const IID_IDIRECTDRAWSURFACE7: [u8; 16] = [0x80, 0x5a, 0x67, 0x06, 0x9b, 0x3b, 0xd2, 0x11, 0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b];
     const IID_IDIRECTDRAWSURFACE1: [u8; 16] = [0x81, 0xdb, 0x14, 0x6c, 0x33, 0xa7, 0xce, 0x11, 0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60];
     if wanted != IID_IDIRECTDRAWSURFACE7 && wanted != IID_IDIRECTDRAWSURFACE1 {

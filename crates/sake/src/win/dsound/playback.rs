@@ -68,7 +68,9 @@ pub(super) fn advance(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Resu
         let offset = sent.checked_rem(size).ok_or(state("空の音のバッファ"))?;
         let count = until.saturating_sub(sent).min(size.saturating_sub(offset));
         let addr = base.checked_add(u32::try_from(offset).map_err(|_| state("音の位置"))?).ok_or(state("音の番地"))?;
-        let mut bytes = api::dread(win, env, API, addr, u32::try_from(count).map_err(|_| state("音の長さ"))?)?;
+        // 再生はゲストの実行の外で進む — 読めないバッファは無音として扱う (例外を返す場所が無い)。
+        let mut bytes = vec![0u8; usize::try_from(count).unwrap_or(0)];
+        let _ = env.mem(win.process, |mem| mem.read(crate::guest::Va::new(addr), &mut bytes))?;
         gain::apply(&mut bytes, buffer.bits, buffer.channels, buffer.volume, buffer.pan);
         env.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(target), at: now, bytes }));
         sent = sent.saturating_add(count);

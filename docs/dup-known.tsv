@@ -70,3 +70,10 @@ fragment	crates/sake/src/win/gdi/regions.rs#get_region_data crates/sake/src/win/
 fragment	crates/sake/src/win/global.rs#free crates/sake/src/win/global.rs#lock	ブロックでない手を ERROR_INVALID_HANDLE にする検証の形は測った規則で同じ — 後の処理は関数ごとに違う。意図した写し
 fragment	crates/sake/src/win/user/paint.rs#get_dc crates/sake/src/win/user/place.rs#set_window_pos	無いウィンドウを ERROR_INVALID_WINDOW_HANDLE にしてほぐす形は window_or_fail の決まった使い方 — 後の処理は関数ごとに違う。意図した写し
 fragment	crates/sake/src/win/user/input_api.rs#own_window crates/sake/src/win/user/setmenu.rs#framable	無いウィンドウを ERROR_INVALID_WINDOW_HANDLE にする検証の形は測った規則で同じ — framable は結果を返さず枠の検査が続く。意図した写し
+fragment	crates/sake/src/win/ddraw/d3d/draw.rs#draw_tl_primitive crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_flat_bytes crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive	読めない頂点を access violation にする伝播の形は測った規則で同じ — 描く内容は頂点の種類ごとに違う。意図した写し
+fragment	crates/sake/src/win/ddraw/legacy.rs#create_surface2 crates/sake/src/win/ddraw/legacy.rs#create_surface4 crates/sake/src/win/ddraw/legacy.rs#create_surface_legacy	記述の大きさを読んで確かめる形は測った規則で同じ — 版ごとの写し。意図した写し
+fragment	crates/sake/src/win/ddraw/legacy.rs#query_interface_legacy crates/sake/src/win/ddraw/legacy.rs#query_interface_surface1 crates/sake/src/win/ddraw/legacy.rs#query_interface_versioned crates/sake/src/win/ddraw/surface.rs#query_interface_clipper	IID を読んで確かめる形は測った規則で同じ — 界面ごとの写し。意図した写し
+fragment	crates/sake/src/win/ddraw/surface.rs#blt crates/sake/src/win/ddraw/surface.rs#blt_fast	BltFx を読む形は測った規則で同じ — 2 つの転送の写し。意図した写し
+fragment	crates/sake/src/win/ddraw/surface.rs#free_private_data crates/sake/src/win/ddraw/surface.rs#get_private_data crates/sake/src/win/ddraw/surface.rs#set_private_data	GUID を読む形は測った規則で同じ — 3 つのデータ操作の写し。意図した写し
+fragment	crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive	索引の有無で同じ頂点の読み方を 2 度書く — draw_xyz_primitive の中の写し。意図した写し
+fragment	crates/sake/src/win/ddraw/legacy.rs#create_surface2 crates/sake/src/win/ddraw/legacy.rs#create_surface4	版ごとの記述の大きさの検査 — 2 つの写し。意図した写し

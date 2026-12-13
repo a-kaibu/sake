@@ -27,6 +27,7 @@ struct XyzVertex {
 /// XYZ 系の描画に渡す引数の束 — メモリの頂点と、索引描画なら索引の場所と数。
 pub(super) struct XyzDrawArgs {
     pub(super) api: &'static str,
+    pub(super) at: At,
     pub(super) this: u32,
     pub(super) primtype: u32,
     pub(super) fvf: u32,
@@ -46,7 +47,7 @@ pub(super) struct XyzDrawArgs {
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 頂点か索引か帯の読み書きの途中で止まる
 pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: XyzDrawArgs) -> Result<Reply, End> {
-    let XyzDrawArgs { api, this, primtype, fvf, vertices, count, flags, indices } = args;
+    let XyzDrawArgs { api, at, this, primtype, fvf, vertices, count, flags, indices } = args;
     const D3DPT_LINELIST: u32 = 2;
     const D3DPT_LINESTRIP: u32 = 3;
     const D3DPT_TRIANGLELIST: u32 = 4;
@@ -63,7 +64,10 @@ pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: Xyz
         }
         let stride = fvf_stride(fvf);
         let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
-        let bytes = read_in(win, env, api, vertices, bytes_len)?;
+        let bytes = match read_in(win, env, at, api, vertices, bytes_len)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(reply),
+        };
         let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
         let mut verts = Vec::new();
         for chunk in bytes.as_chunks::<4>().0.chunks(usize::try_from(stride).unwrap_or(1) / 4) {
@@ -86,7 +90,10 @@ pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: Xyz
         }
         let verts = if let Some((indices, index_count)) = indices {
             let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
-            let idx_bytes = read_in(win, env, api, indices, idx_len)?;
+            let idx_bytes = match read_in(win, env, at, api, indices, idx_len)? {
+                Ok(idx_bytes) => idx_bytes,
+                Err(reply) => return Ok(reply),
+            };
             super::render::remap_by_indices(api, &idx_bytes, index_count, &verts)?
         } else {
             verts
@@ -99,13 +106,17 @@ pub(super) fn draw_xyz_primitive(win: &mut Windows, env: &mut Env<'_>, args: Xyz
     }
     let stride = fvf_stride(fvf);
     let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
-    let bytes = read_in(win, env, api, vertices, bytes_len)?;
-    draw_xyz_flat_bytes(win, env, XyzFlatArgs { api, this, primtype, fvf, bytes: &bytes, indices })
+    let bytes = match read_in(win, env, at, api, vertices, bytes_len)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
+    draw_xyz_flat_bytes(win, env, XyzFlatArgs { api, at, this, primtype, fvf, bytes: &bytes, indices })
 }
 
 /// 平らな XYZ の描画に渡す引数の束。
 pub(super) struct XyzFlatArgs<'a> {
     pub(super) api: &'static str,
+    pub(super) at: At,
     pub(super) this: u32,
     pub(super) primtype: u32,
     pub(super) fvf: u32,
@@ -123,7 +134,7 @@ pub(super) struct XyzFlatArgs<'a> {
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 索引か帯の読み書きの途中で止まる
 pub(super) fn draw_xyz_flat_bytes(win: &mut Windows, env: &mut Env<'_>, args: XyzFlatArgs<'_>) -> Result<Reply, End> {
-    let XyzFlatArgs { api, this, primtype, fvf, bytes, indices } = args;
+    let XyzFlatArgs { api, at, this, primtype, fvf, bytes, indices } = args;
     const D3DPT_LINELIST: u32 = 2;
     const D3DPT_LINESTRIP: u32 = 3;
     const D3DPT_TRIANGLELIST: u32 = 4;
@@ -138,7 +149,10 @@ pub(super) fn draw_xyz_flat_bytes(win: &mut Windows, env: &mut Env<'_>, args: Xy
     let transformed = xyz_transform(win, api, this, bytes, fvf, lighting)?;
     let transformed = if let Some((indices, index_count)) = indices {
         let idx_len = index_count.checked_mul(2).ok_or(state("索引の大きさ"))?;
-        let idx_bytes = read_in(win, env, api, indices, idx_len)?;
+        let idx_bytes = match read_in(win, env, at, api, indices, idx_len)? {
+            Ok(idx_bytes) => idx_bytes,
+            Err(reply) => return Ok(reply),
+        };
         super::render::remap_by_indices(api, &idx_bytes, index_count, &transformed)?
     } else {
         transformed
@@ -481,9 +495,12 @@ fn light_vertex(win: &Windows, api: &'static str, this: u32, rv: &XyzVertex, nor
 /// - 後: 材料の 17 個のビットを据えて DD_OK
 /// - 変える: win.ddraw, env
 /// - 失敗: 変えうる env
-pub(in crate::win::ddraw) fn set_material(win: &mut Windows, env: &mut Env<'_>, _: At, [this, data]: [u32; 2]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn set_material(win: &mut Windows, env: &mut Env<'_>, at: At, [this, data]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetMaterial";
-    let bytes = read_in(win, env, API, data, 68)?;
+    let bytes = match read_in(win, env, at, API, data, 68)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let mut bits = [0u32; 17];
     for (slot, four) in bits.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
         *slot = u32::from_le_bytes(*four);
@@ -518,10 +535,13 @@ pub(in crate::win::ddraw) fn get_material(win: &mut Windows, env: &mut Env<'_>, 
 ///   setlight — 最初のプローブで方向の位置を間違えた時に零になって弾かれた)
 /// - 変える: win.ddraw, env
 /// - 失敗: 変えうる env
-pub(in crate::win::ddraw) fn set_light(win: &mut Windows, env: &mut Env<'_>, _: At, [this, idx, data]: [u32; 3]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn set_light(win: &mut Windows, env: &mut Env<'_>, at: At, [this, idx, data]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetLight";
     const E_INVALIDARG: u32 = 0x8007_0057;
-    let bytes = read_in(win, env, API, data, 104)?;
+    let bytes = match read_in(win, env, at, API, data, 104)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     let mut bits = [0u32; 26];
     for (slot, four) in bits.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
         *slot = u32::from_le_bytes(*four);
@@ -611,7 +631,7 @@ pub(in crate::win::ddraw) fn get_light_enable(win: &mut Windows, env: &mut Env<'
 ///   @test(sake::d3d7csv d3d7csv::the_d3d7csv_scenario_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env
-pub(in crate::win::ddraw) fn compute_sphere_visibility(win: &mut Windows, env: &mut Env<'_>, _: At, [this, centers, radii, count, _flags, out]: [u32; 6]) -> Result<Reply, End> {
+pub(in crate::win::ddraw) fn compute_sphere_visibility(win: &mut Windows, env: &mut Env<'_>, at: At, [this, centers, radii, count, _flags, out]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::ComputeSphereVisibility";
     let dev = device7(win, API, this)?;
     let total = combined_transform(dev);
@@ -633,8 +653,14 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(win: &mut Windows, env: &
         combine(2, -1.0, 1.0), // 奥: w - z >= 0
     ];
     let n = usize::try_from(count).unwrap_or(0);
-    let cbytes = read_in(win, env, API, centers, count.checked_mul(12).unwrap_or(0))?;
-    let rbytes = read_in(win, env, API, radii, count.checked_mul(4).unwrap_or(0))?;
+    let cbytes = match read_in(win, env, at, API, centers, count.checked_mul(12).unwrap_or(0))? {
+        Ok(cbytes) => cbytes,
+        Err(reply) => return Ok(reply),
+    };
+    let rbytes = match read_in(win, env, at, API, radii, count.checked_mul(4).unwrap_or(0))? {
+        Ok(rbytes) => rbytes,
+        Err(reply) => return Ok(reply),
+    };
     let mut results = Vec::new();
     for at in 0..n {
         let cstart = at.saturating_mul(12);

@@ -5,7 +5,8 @@ use super::vb::vertex_slots;
 use super::fvf_stride;
 use crate::end::End;
 use crate::win::api::unsupported;
-use crate::win::{Env, Windows, state};
+use crate::win::{Env, Reply, Windows, state};
+use crate::win::api::At;
 
 /// strided の頂点を読んで平らにする。返り値は (バイト列, 位置を XYZ に直した FVF)。
 ///
@@ -20,8 +21,11 @@ use crate::win::{Env, Windows, state};
 /// - 後: count 個の頂点を FVF の平らな並びにしたバイト列
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読む途中で止まる
-pub(super) fn read_strided_vertices(win: &mut Windows, env: &mut Env<'_>, api: &'static str, data: u32, count: u32, fvf: u32, read_normal: bool) -> Result<(Vec<u8>, u32), End> {
-    let desc = read_in(win, env, api, data, 96)?;
+pub(super) fn read_strided_vertices(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, data: u32, count: u32, fvf: u32, read_normal: bool) -> Result<Result<(Vec<u8>, u32), Reply>, End> {
+    let desc = match read_in(win, env, at, api, data, 96)? {
+        Ok(desc) => desc,
+        Err(reply) => return Ok(Err(reply)),
+    };
     let pair = |index: usize| {
         let at = index.saturating_mul(8);
         let ptr = u32::from_le_bytes(desc.get(at..at.saturating_add(4)).unwrap_or(&[0; 4]).try_into().unwrap_or([0; 4]));
@@ -39,19 +43,25 @@ pub(super) fn read_strided_vertices(win: &mut Windows, env: &mut Env<'_>, api: &
     let mut bytes = Vec::new();
     for index in 0..count {
         let mut words = vec![0u32; usize::try_from(stride.checked_div(4).unwrap_or(1)).unwrap_or(1)];
-        let read_element = |win: &mut Windows, env: &mut Env<'_>, array: usize, length: u32| -> Result<Vec<u8>, End> {
+        let read_element = |win: &mut Windows, env: &mut Env<'_>, array: usize, length: u32| -> Result<Result<Vec<u8>, Reply>, End> {
             let (ptr, elem_stride) = pair(array);
-            let at = ptr.checked_add(index.checked_mul(elem_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
-            read_in(win, env, api, at, length)
+            let addr = ptr.checked_add(index.checked_mul(elem_stride).ok_or(state("頂点の番号"))?).ok_or(state("頂点の番地"))?;
+            read_in(win, env, at, api, addr, length)
         };
-        let pos = read_element(win, env, 0, 12)?;
+        let pos = match read_element(win, env, 0, 12)? {
+            Ok(pos) => pos,
+            Err(reply) => return Ok(Err(reply)),
+        };
         for (slot, chunk) in pos.as_chunks::<4>().0.iter().enumerate() {
             if let Some(word) = words.get_mut(slot) {
                 *word = u32::from_le_bytes(*chunk);
             }
         }
         if has_normal && read_normal {
-            let normal = read_element(win, env, 1, 12)?;
+            let normal = match read_element(win, env, 1, 12)? {
+                Ok(normal) => normal,
+                Err(reply) => return Ok(Err(reply)),
+            };
             for (at, chunk) in normal.as_chunks::<4>().0.iter().enumerate() {
                 if let Some(word) = words.get_mut(3usize.saturating_add(at)) {
                     *word = u32::from_le_bytes(*chunk);
@@ -59,19 +69,28 @@ pub(super) fn read_strided_vertices(win: &mut Windows, env: &mut Env<'_>, api: &
             }
         }
         if let Some(slot) = diffuse_slot {
-            let diffuse = read_element(win, env, 2, 4)?;
+            let diffuse = match read_element(win, env, 2, 4)? {
+                Ok(diffuse) => diffuse,
+                Err(reply) => return Ok(Err(reply)),
+            };
             if let Some(word) = words.get_mut(slot) {
                 *word = u32::from_le_bytes(diffuse.as_chunks::<4>().0.first().copied().unwrap_or([0; 4]));
             }
         }
         if let Some(slot) = specular_slot {
-            let specular = read_element(win, env, 3, 4)?;
+            let specular = match read_element(win, env, 3, 4)? {
+                Ok(specular) => specular,
+                Err(reply) => return Ok(Err(reply)),
+            };
             if let Some(word) = words.get_mut(slot) {
                 *word = u32::from_le_bytes(specular.as_chunks::<4>().0.first().copied().unwrap_or([0; 4]));
             }
         }
         for tex in 0..tex_pairs {
-            let uv = read_element(win, env, usize::try_from(tex.saturating_add(4)).unwrap_or(4), 8)?;
+            let uv = match read_element(win, env, usize::try_from(tex.saturating_add(4)).unwrap_or(4), 8)? {
+                Ok(uv) => uv,
+                Err(reply) => return Ok(Err(reply)),
+            };
             let base = uv_slot.saturating_add(usize::try_from(tex).unwrap_or(0).saturating_mul(2));
             for (at, chunk) in uv.as_chunks::<4>().0.iter().enumerate() {
                 if let Some(word) = words.get_mut(base.saturating_add(at)) {
@@ -83,5 +102,5 @@ pub(super) fn read_strided_vertices(win: &mut Windows, env: &mut Env<'_>, api: &
             bytes.extend_from_slice(&word.to_le_bytes());
         }
     }
-    Ok((bytes, build_fvf))
+    Ok(Ok((bytes, build_fvf)))
 }
