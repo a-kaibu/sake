@@ -134,15 +134,15 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out
         Shape::NotObject => return Err(unsupported(API, "DC か GDI のオブジェクトでない値")),
         Shape::DeletedPen => return Err(unsupported(API, "選んだまま消したペン")),
         Shape::DeletedFont => return Err(unsupported(API, "消したフォント")),
-        Shape::Pen(pen) => return pen::pen_object(win, env, pen, size, out),
-        Shape::Font(font) => return font::font_object(win, env, &font, size, out),
-        Shape::Palette(entries) => return palette::palette_object(win, env, &entries, size, out),
-        Shape::Brush(brush) => return brush_object(win, env, brush, size, out),
+        Shape::Pen(pen) => return pen::pen_object(win, env, at, pen, size, out),
+        Shape::Font(font) => return font::font_object(win, env, at, &font, size, out),
+        Shape::Palette(entries) => return palette::palette_object(win, env, at, &entries, size, out),
+        Shape::Brush(brush) => return brush_object(win, env, at, brush, size, out),
         Shape::Region => return Err(unsupported(API, "領域の GetObjectA")),
         Shape::ColorSpace if MEASURED_COLORSPACE.contains(&size) => return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0),
         Shape::ColorSpace => return Err(unsupported(API, "既定の色空間に 0 と 124 以外の大きさ")),
-        Shape::DefaultBitmap => return default_bitmap_object(win, env, size, out),
-        Shape::Device(words) => return device_bitmap_object(win, env, &words, size, out),
+        Shape::DefaultBitmap => return default_bitmap_object(win, env, at, size, out),
+        Shape::Device(words) => return device_bitmap_object(win, env, at, &words, size, out),
         Shape::Bitmap(words) => words,
     };
     if out == 0 {
@@ -155,7 +155,9 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out
     if size != BITMAP_LEN {
         return Err(unsupported(API, "DIB に BITMAP 以外の大きさ (DIBSECTION など)"));
     }
-    write_words(win, env, &words, out)?;
+    if let Err(reply) = write_words(win, env, at, &words, out)? {
+        return Ok(reply);
+    }
     Ok(Reply::Return(BITMAP_LEN))
 }
 
@@ -221,12 +223,13 @@ fn shape_of(object: &Object) -> Shape {
 /// - 後: `words` をリトルエンディアンで `out` へ書いた @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn write_words(win: &Windows, env: &mut Env<'_>, words: &[u32], out: u32) -> Result<(), End> {
+fn write_words(win: &Windows, env: &mut Env<'_>, at: At, words: &[u32], out: u32) -> Result<Result<(), Reply>, End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    // 実機は書けない出力先を ERROR_NOACCESS で 0 とする (違反を起こさない — membad プローブの getobj.out_ro/out_edge)。
     if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported("GetObjectA", "書けない出力先"));
+        return Ok(Err(win.fail(env, at.thread, WinError::NOACCESS, 0)?));
     }
-    Ok(())
+    Ok(Ok(()))
 }
 
 /// GetObjectA の既定のビットマップ。
@@ -237,14 +240,16 @@ fn write_words(win: &Windows, env: &mut Env<'_>, words: &[u32], out: u32) -> Res
 /// - 後: 出力先が NULL なら 24。大きさが 24 より小さければ何も書かずに 0。他は測った BITMAP を書いて 24 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn default_bitmap_object(win: &Windows, env: &mut Env<'_>, size: u32, out: u32) -> Result<Reply, End> {
+fn default_bitmap_object(win: &Windows, env: &mut Env<'_>, at: At, size: u32, out: u32) -> Result<Reply, End> {
     if out == 0 {
         return Ok(Reply::Return(BITMAP_LEN));
     }
     if size < BITMAP_LEN {
         return Ok(Reply::Return(0));
     }
-    write_words(win, env, &super::DEFAULT_BITMAP_OBJECT, out)?;
+    if let Err(reply) = write_words(win, env, at, &super::DEFAULT_BITMAP_OBJECT, out)? {
+        return Ok(reply);
+    }
     Ok(Reply::Return(BITMAP_LEN))
 }
 
@@ -256,14 +261,16 @@ fn default_bitmap_object(win: &Windows, env: &mut Env<'_>, size: u32, out: u32) 
 /// - 後: 大きさが 24 より小さければ何も書かずに 0。他は (DIBSECTION の 84 なども) BITMAP の 24 バイトだけを書いて 24。どちらも最後のエラーは変えない (guest/devbitmap.golden の object.size*) @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn device_bitmap_object(win: &Windows, env: &mut Env<'_>, words: &[u32; 6], size: u32, out: u32) -> Result<Reply, End> {
+fn device_bitmap_object(win: &Windows, env: &mut Env<'_>, at: At, words: &[u32; 6], size: u32, out: u32) -> Result<Reply, End> {
     if out == 0 {
         return Err(unsupported("GetObjectA", "出力先が NULL"));
     }
     if size < BITMAP_LEN {
         return Ok(Reply::Return(0));
     }
-    write_words(win, env, words, out)?;
+    if let Err(reply) = write_words(win, env, at, words, out)? {
+        return Ok(reply);
+    }
     Ok(Reply::Return(BITMAP_LEN))
 }
 
@@ -275,7 +282,7 @@ fn device_bitmap_object(win: &Windows, env: &mut Env<'_>, words: &[u32; 6], size
 /// - 後: 出力先が NULL なら 12。他は LOGBRUSH の 12 バイトを大きさの分まで書いて 12 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn brush_object(win: &Windows, env: &mut Env<'_>, brush: Brush, size: u32, out: u32) -> Result<Reply, End> {
+fn brush_object(win: &Windows, env: &mut Env<'_>, at: At, brush: Brush, size: u32, out: u32) -> Result<Reply, End> {
     if out == 0 {
         return Ok(Reply::Return(LOGBRUSH_LEN));
     }
@@ -289,8 +296,9 @@ fn brush_object(win: &Windows, env: &mut Env<'_>, brush: Brush, size: u32, out: 
         Brush::Dib { .. } => [5, 0, 0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();
+    // 実機は書けない出力先を ERROR_NOACCESS で 0 とする (membad プローブの getobj.out_ro/out_edge)。
     if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported("GetObjectA", "書けない出力先"));
+        return win.fail(env, at.thread, WinError::NOACCESS, 0);
     }
     Ok(Reply::Return(LOGBRUSH_LEN))
 }

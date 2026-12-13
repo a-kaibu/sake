@@ -397,9 +397,14 @@ fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u3
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn grow(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, insets: Insets) -> Result<Reply, End> {
+    // 実機は NULL の矩形は読みも書きもせず TRUE を返し、読めない矩形は 0 として読み進める。
+    // 書けない矩形は違反を起こす (membad プローブの awr.null/freed/edge/readonly)。
+    if addr == 0 {
+        return Ok(Reply::Return(TRUE));
+    }
     let [left, top, right, bottom] = match words::<4>(win, env, addr)? {
         Ok(fields) => fields.map(u32::cast_signed),
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        Err(_) => [0; 4],
     };
     write_rect(win, env, at, addr, insets.window(Rect { left, top, right, bottom }), TRUE)
 }
@@ -489,10 +494,17 @@ fn get_window_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_client_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [u32; 2]) -> Result<Reply, End> {
-    put_rect(win, env, at, hwnd, rect, |window| {
-        let (width, height) = window.client.size();
-        Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() }
-    })
+    let window = match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
+    let (width, height) = window.client.size();
+    let picked = Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() };
+    // 実機は書けない出力先を ERROR_INVALID_WINDOW_HANDLE で FALSE とする (違反を起こさない — membad プローブの clientr.ro)。
+    match env.mem(win.process, |mem| mem.write(Va::new(rect), &picked.bytes()))? {
+        Ok(()) => Ok(Reply::Return(TRUE)),
+        Err(_) => win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0),
+    }
 }
 
 /// # 契約

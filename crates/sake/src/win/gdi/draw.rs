@@ -835,7 +835,9 @@ pub(super) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 1
     };
     // 3 つの点を読む: 上左・上右・下左。
     let target = target(win, API, dc)?;
-    let pts = read_points(win, env, API, &target, points, 3)?;
+    let Some(pts) = read_points(win, env, API, &target, points, 3)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     let [(x0, y0), (x1, y1), (x2, y2)] = match pts.as_slice() {
         [a, b, c] => [*a, *b, *c],
         _ => return Err(state("点の並び")),
@@ -3327,7 +3329,9 @@ pub(super) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
     }
     let target = target(win, API, dc)?;
     // 頂点を読んで装置の座標にする。
-    let verts = read_points(win, env, API, &target, points, count)?;
+    let Some(verts) = read_points(win, env, API, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
     let brush = selected_brush(win, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
@@ -3371,7 +3375,9 @@ pub(super) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u
         total = total.checked_add(n).ok_or(unsupported(API, "多すぎる頂点"))?;
         ns.push(n);
     }
-    let all = read_points(win, env, API, &target, points, total)?;
+    let Some(all) = read_points(win, env, API, &target, points, total)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     // loop に分ける。
     let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
     let mut at = 0usize;
@@ -3787,8 +3793,9 @@ pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rec
     for v in [area.left, area.top, area.right, area.bottom] {
         bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());
     }
+    // 実機は書けない矩形を (NULL・読み取り専用・縁のどれでも) エラーを変えずに 0 とする (membad プローブの clipbox.*)。
     if !write_guest(win, env, rect, &bytes)? {
-        return Err(unsupported(API, "書けない RECT"));
+        return Ok(Reply::Return(0));
     }
     Ok(Reply::Return(code))
 }
@@ -4077,7 +4084,9 @@ pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 
         return Ok(Reply::Return(TRUE));
     }
     let target = target(win, API, dc)?;
-    let spots = read_points(win, env, API, &target, points, count)?;
+    let Some(spots) = read_points(win, env, API, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     // 太いペンの測った折れ線 — 幅広げと継ぎ目の走査は実装が無いので、測ったジオメトリ
     // (頂点 (3,3)-(18,4)-(5,19)-(20,20) の kikizake の系列) は表の形そのまま使う。
     // 表には後続の退化した線の円形の点も含む (target/kz/build-wide.sh)。
@@ -4139,7 +4148,9 @@ pub(super) fn polyline_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
     }
     let target = target(win, API, dc)?;
     let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
-    let spots = read_points(win, env, API, &target, points, count)?;
+    let Some(spots) = read_points(win, env, API, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     let start = target.dc.attributes.position;
     let (sx, sy) = target.dc.device(start[0], start[1]);
     let mut prev = (sx, sy);
@@ -4477,7 +4488,9 @@ pub(super) fn poly_bezier(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
         return Ok(Reply::Return(TRUE));
     }
     let target = target(win, API, dc)?;
-    let spots = read_points(win, env, API, &target, points, count)?;
+    let Some(spots) = read_points(win, env, API, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     draw_bezier(win, env, API, dc, &target, &spots, false)?;
     Ok(Reply::Return(TRUE))
 }
@@ -4505,7 +4518,9 @@ pub(super) fn poly_bezier_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: 
         return Ok(Reply::Return(TRUE));
     }
     let target = target(win, API, dc)?;
-    let spots = read_points(win, env, API, &target, points, count)?;
+    let Some(spots) = read_points(win, env, API, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     draw_bezier(win, env, API, dc, &target, &spots, true)?;
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
     let used = count.checked_div(3).unwrap_or(0).saturating_mul(3);
@@ -4618,16 +4633,20 @@ fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, rect: u32) -> 
 /// - 後: 装置の座標の点の並び
 /// - 変える: env
 /// - 失敗: 変えうる env — 点を読むために借りる
-fn read_points(win: &Windows, env: &mut Env<'_>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
+fn read_points(win: &Windows, env: &mut Env<'_>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Option<Vec<(i64, i64)>>, End> {
+    let _ = api;
     let mut spots = Vec::new();
     for i in 0..count {
         let addr = points.checked_add(i.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-        let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(api, "読めない点"))?;
+        // 実機は読めない点の列を (NULL・野性・縁のどれでも) エラーを変えずに FALSE とする (membad プローブの poly.in_*)。
+        let Ok(bytes) = read_guest(win, env, addr, 8)?.ok_or(()) else {
+            return Ok(None);
+        };
         let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
         let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
         spots.push(target.dc.device(i32::from_le_bytes(xb), i32::from_le_bytes(yb)));
     }
-    Ok(spots)
+    Ok(Some(spots))
 }
 
 /// user32 の FillRect:

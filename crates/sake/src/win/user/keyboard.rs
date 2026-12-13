@@ -89,7 +89,10 @@ fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, f
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_keyboard_state(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
     let bytes = win.user.queues.get(&at.thread).map_or_else(queueless, |queue| queue.keys.bytes());
-    env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.map_err(|_| unsupported("GetKeyboardState", "書けない場所"))?;
+    // 実機は書けない出力先を (NULL・読み取り専用・縁のどれでも) ERROR_NOACCESS で FALSE とする (membad プローブの kbd.*)。
+    if env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.is_err() {
+        return win.fail(env, at.thread, WinError::NOACCESS, 0);
+    }
     Ok(Reply::Return(TRUE))
 }
 

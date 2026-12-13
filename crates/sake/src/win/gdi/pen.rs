@@ -191,7 +191,7 @@ fn ext_create_pen(win: &mut Windows, env: &mut Env<'_>, at: At, [style, width, b
 /// - 後: 出力先が NULL なら 16。大きさが 16 より小さければ何も書かずに 0。他は LOGPEN の 16 バイトを書いて 16 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, pen: Pen, size: u32, out: u32) -> Result<Reply, End> {
+pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, pen: Pen, size: u32, out: u32) -> Result<Reply, End> {
     if pen.ext {
         // ExtCreatePen のペン (PS_NULL 以外): EXTLOGPEN。16 バイト (LOGPEN) では 0、24 バイトなら書いて 24。
         const EXTLOGPEN_LEN: u32 = 24;
@@ -202,7 +202,7 @@ pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, pen: Pen, size: u32, 
             return Ok(Reply::Return(0));
         }
         if !write_guest(win, env, out, &pen.extlogpen())? {
-            return Err(unsupported("GetObjectA", "書けない出力先"));
+            return win.fail(env, at.thread, crate::win::WinError::NOACCESS, 0);
         }
         return Ok(Reply::Return(EXTLOGPEN_LEN));
     }
@@ -213,7 +213,7 @@ pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, pen: Pen, size: u32, 
         return Ok(Reply::Return(0));
     }
     if !write_guest(win, env, out, &pen.logpen())? {
-        return Err(unsupported("GetObjectA", "書けない出力先"));
+        return win.fail(env, at.thread, crate::win::WinError::NOACCESS, 0);
     }
     Ok(Reply::Return(LOGPEN_LEN))
 }

@@ -193,7 +193,7 @@ fn realize_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1]) ->
 /// - 後: 出力先が NULL なら 2。大きさが 2 より小さければ何も書かずに 0。他は項目の数を WORD で書いて 2 (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn palette_object(win: &Windows, env: &mut Env<'_>, entries: &[u32], size: u32, out: u32) -> Result<Reply, End> {
+pub(super) fn palette_object(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, entries: &[u32], size: u32, out: u32) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     if size > MEASURED_OBJECT {
         return Err(unsupported(API, "パレットに 124 より大きい大きさ"));
@@ -208,7 +208,7 @@ pub(super) fn palette_object(win: &Windows, env: &mut Env<'_>, entries: &[u32], 
         return Ok(Reply::Return(0));
     }
     if !write_guest(win, env, out, &count_of(entries).to_le_bytes())? {
-        return Err(unsupported(API, "書けない出力先"));
+        return win.fail(env, at.thread, crate::win::WinError::NOACCESS, 0);
     }
     Ok(Reply::Return(OBJECT_LEN))
 }

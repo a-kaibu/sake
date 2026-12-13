@@ -17,6 +17,7 @@ KillTimer@8
 GetWindowLongA@8
 SetWindowLongA@12
 FillRect@12
+DrawTextA@20
 ShowWindow@8
 SetForegroundWindow@4
 GetForegroundWindow@0

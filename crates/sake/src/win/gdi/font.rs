@@ -242,7 +242,7 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
 /// - 後: 出力先が NULL なら 60。大きさ 0 は何も書かずに 0。60 と 92 は名前の前の 28 バイトと名前を NUL まで書いて 60。他は LOGFONTA (60 バイトより後ろは 0) を大きさの分まで書いて大きさを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn font_object(win: &Windows, env: &mut Env<'_>, font: &Font, size: u32, out: u32) -> Result<Reply, End> {
+pub(super) fn font_object(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, font: &Font, size: u32, out: u32) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     if out == 0 {
         if size != 0 && size != LOGFONT_LEN {
@@ -263,7 +263,7 @@ pub(super) fn font_object(win: &Windows, env: &mut Env<'_>, font: &Font, size: u
         (logfont.iter().copied().chain(core::iter::repeat(0)).zip(0..size).map(|(byte, _)| byte).collect(), size)
     };
     if !write_guest(win, env, out, &shown)? {
-        return Err(unsupported(API, "書けない出力先"));
+        return win.fail(env, at.thread, crate::win::WinError::NOACCESS, 0);
     }
     Ok(Reply::Return(answer))
 }

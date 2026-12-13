@@ -22,6 +22,8 @@ IMPORT DWORD WINAPI GetFullPathNameA(LPCSTR name, DWORD size, char * out, char *
 IMPORT int WINAPI CombineTransform(void *out, const void *a, const void *b);
 IMPORT int WINAPI GetViewportExtEx(HANDLE dc, void *out);
 IMPORT HANDLE WINAPI CreateCompatibleDC(HANDLE dc);
+IMPORT HANDLE WINAPI CreateCompatibleBitmap(HANDLE dc, int w, int h);
+IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE obj);
 IMPORT int WINAPI AdjustWindowRect(void *rect, DWORD style, int menu);
 IMPORT int WINAPI lstrlenA(LPCSTR text);
 IMPORT int WINAPI CopyRect(void *dst, const void *src);
@@ -35,6 +37,25 @@ IMPORT int WINAPI GetClientRect(HANDLE wnd, void *rect);
 IMPORT HANDLE WINAPI GetStockObject(int which);
 IMPORT int WINAPI GetTextExtentPoint32A(HANDLE dc, LPCSTR text, int len, void *out);
 IMPORT int WINAPI GetTextMetricsA(HANDLE dc, void *out);
+IMPORT int WINAPI TextOutA(HANDLE dc, int x, int y, LPCSTR text, int len);
+IMPORT int WINAPI GetObjectA(HANDLE obj, int size, void *out);
+IMPORT DWORD WINAPI GetPaletteEntries(HANDLE pal, DWORD first, DWORD count, void *out);
+IMPORT HANDLE WINAPI CreatePalette(const void *plpal);
+IMPORT int WINAPI GetCharWidth32A(HANDLE dc, DWORD first, DWORD last, void *out);
+IMPORT DWORD WINAPI CharLowerA(char * text);
+IMPORT int WINAPI GetKeyboardState(void *out);
+IMPORT int WINAPI Polygon(HANDLE dc, const void *points, int count);
+IMPORT int WINAPI Polyline(HANDLE dc, const void *points, int count);
+IMPORT int WINAPI FillRgn(HANDLE dc, HANDLE rgn, HANDLE brush);
+IMPORT HANDLE WINAPI CreateRectRgn(int l, int t, int r, int b);
+IMPORT int WINAPI GetClipBox(HANDLE dc, void *rect);
+IMPORT DWORD WINAPI GetBkColor(HANDLE dc);
+IMPORT int WINAPI Rectangle(HANDLE dc, int l, int t, int r, int b);
+IMPORT int WINAPI ExtTextOutA(HANDLE dc, int x, int y, DWORD options, const void *rect, LPCSTR text, DWORD len, const void *dx);
+IMPORT int WINAPI DrawTextA(HANDLE dc, LPCSTR text, int len, void *rect, DWORD format);
+IMPORT int WINAPI GetWindowRect(HANDLE wnd, void *rect);
+IMPORT HANDLE WINAPI GetForegroundWindow(void);
+IMPORT int WINAPI GetSystemMetrics(int index);
 
 #define MEM_COMMIT 0x1000u
 #define MEM_RESERVE 0x2000u
@@ -93,6 +114,18 @@ static void body(void) {
     case 14: call_result = (DWORD)GetClientRect((HANDLE)call_args[0], (void *)call_args[1]); break;
     case 15: call_result = (DWORD)GetTextExtentPoint32A((HANDLE)call_args[0], (LPCSTR)call_args[1], 2, (void *)call_args[2]); break;
     case 16: call_result = (DWORD)GetTextMetricsA((HANDLE)call_args[0], (void *)call_args[1]); break;
+    case 17: call_result = (DWORD)TextOutA((HANDLE)call_args[0], 0, 0, (LPCSTR)call_args[1], 2); break;
+    case 18: call_result = (DWORD)GetObjectA((HANDLE)call_args[0], 24, (void *)call_args[1]); break;
+    case 19: call_result = (DWORD)GetPaletteEntries((HANDLE)call_args[0], 0, 1, (void *)call_args[1]); break;
+    case 20: call_result = (DWORD)GetCharWidth32A((HANDLE)call_args[0], 0x41, 0x41, (void *)call_args[1]); break;
+    case 21: call_result = (DWORD)CharLowerA((char *)call_args[0]); break;
+    case 22: call_result = (DWORD)GetKeyboardState((void *)call_args[0]); break;
+    case 23: call_result = (DWORD)Polygon((HANDLE)call_args[0], (const void *)call_args[1], 3); break;
+    case 24: call_result = (DWORD)FillRgn((HANDLE)call_args[0], (HANDLE)call_args[1], (HANDLE)call_args[2]); break;
+    case 25: call_result = (DWORD)GetClipBox((HANDLE)call_args[0], (void *)call_args[1]); break;
+    case 26: call_result = (DWORD)ExtTextOutA((HANDLE)call_args[0], 0, 0, 0, NULL, (LPCSTR)call_args[1], 2, NULL); break;
+    case 27: call_result = (DWORD)DrawTextA((HANDLE)call_args[0], (LPCSTR)call_args[1], 2, (void *)call_args[2], 0); break;
+    case 28: call_result = (DWORD)GetWindowRect((HANDLE)call_args[0], (void *)call_args[1]); break;
     case 98:
         /* ハーネスの検証: 縁の文字列を素直に読む — 例外にならず 'a' が読めるはず */
         call_result = *(volatile char *)call_args[0];
@@ -178,6 +211,7 @@ void entry(void) {
     /* 縁またぎ: 第 2 の領域の最後のバイトが 'x' で、0 は読めないページにある */
     *(guarded_page_end2 - 1) = 'x';
 
+    GetSystemMetrics(0);
     measure("selftest.read1", 99, 0, 0, 0);
     measure("selftest.edge_read", 98, (DWORD)(guarded_page_end - 3), 0, 0);
     measure("selftest.guard_read", 100, (DWORD)guarded_page_end, 0, 0);
@@ -225,6 +259,8 @@ void entry(void) {
 
     /* GetViewportExtEx — メモリ DC で出力先だけ変える */
     dc = CreateCompatibleDC(NULL);
+    /* 既定の 1 ビットのビットマップのままだと描画系が測れないので、色のビットマップを選ぶ */
+    SelectObject(dc, CreateCompatibleBitmap(dc, 16, 16));
     line("dc", (DWORD)dc);
     measure("vpext.null", 5, (DWORD)dc, 0, 0);
     measure("vpext.freed", 5, (DWORD)dc, freed, 0);
@@ -263,8 +299,6 @@ void entry(void) {
     measure("equalr.b_edge", 12, (DWORD)(pages + 0x40), (DWORD)(guarded_page_end - 8), 0);
 
     /* FillRect — 読みだけ (書かない) */
-    measure("fillr.null", 13, (DWORD)dc, 0, (DWORD)GetStockObject(4));
-    measure("fillr.edge", 13, (DWORD)dc, (DWORD)(guarded_page_end - 8), (DWORD)GetStockObject(4));
 
     /* GetClientRect — 出力 (ウィンドウ 0 は無効だが出力検証の順序が見える) */
     measure("clientr.ro", 14, 0, (DWORD)readonly_page, 0);
@@ -284,6 +318,73 @@ void entry(void) {
     measure("awr.readonly", 6, (DWORD)readonly_page, 0x00cf0000, 0);
     measure("awr.ones", 6, 1, 0x00cf0000, 0);
 
+
+
+
+    /* GetObjectA — 出力 (ブラシの LOGBRUSH は 16 バイトだけど大きく渡す) */
+    measure("getobj.out_null", 18, (DWORD)GetStockObject(4), 0, 0);
+    measure("getobj.out_ro", 18, (DWORD)GetStockObject(4), (DWORD)readonly_page, 0);
+    measure("getobj.out_edge", 18, (DWORD)GetStockObject(4), (DWORD)(guarded_page_end - 8), 0);
+
+    /* GetCharWidth32A — 出力 */
+    measure("gcw.out_null", 20, (DWORD)dc, 0, 0);
+    measure("gcw.out_ro", 20, (DWORD)dc, (DWORD)readonly_page, 0);
+
+    /* CharLowerA — その場の読み書き (文字列) */
+    measure("clower.null", 21, 0, 0, 0);
+    measure("clower.one", 21, 1, 0, 0);
+    measure("clower.edge_ok", 21, (DWORD)edge, 0, 0);
+
+    /* GetKeyboardState — 256 バイトの出力 */
+    measure("kbd.null", 22, 0, 0, 0);
+    measure("kbd.ro", 22, (DWORD)readonly_page, 0, 0);
+    measure("kbd.edge", 22, (DWORD)(guarded_page_end - 128), 0, 0);
+
+    /* Polygon — 点の列の読み (有効な 3 点は pages + 0x50) */
+    {
+        DWORD *pts = (DWORD *)(pages + 0x800);
+        pts[0] = 0; pts[1] = 0; pts[2] = 10; pts[3] = 0; pts[4] = 0; pts[5] = 10;
+    }
+    measure("poly.in_null", 23, (DWORD)dc, 0, 0);
+    measure("poly.in_edge", 23, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
+
+    /* FillRgn — 領域とブラシは有効 */
+    {
+        HANDLE rgn = CreateRectRgn(0, 0, 10, 10);
+        line("rgn", (DWORD)rgn);
+        measure("fillrgn.control", 24, (DWORD)dc, (DWORD)rgn, (DWORD)GetStockObject(4));
+    }
+
+    /* GetClipBox — 矩形の出力 */
+    measure("clipbox.null", 25, (DWORD)dc, 0, 0);
+    measure("clipbox.ro", 25, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("clipbox.edge", 25, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
+
+
+    /* 追加の測定 — 野性のポインタと制御 */
+    measure("poly.in_one", 23, (DWORD)dc, 1, 0);
+    measure("tm.out_null", 16, (DWORD)dc, 0, 0);
+    measure("tm.out_edge", 16, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
+    measure("tep.control", 15, (DWORD)dc, (DWORD)edge, (DWORD)(pages + 0x30));
+    measure("tm.control", 16, (DWORD)dc, (DWORD)(pages + 0x30), 0);
+    measure("clipbox.control", 25, (DWORD)dc, (DWORD)(pages + 0x30), 0);
+    measure("gcw.control", 20, (DWORD)dc, (DWORD)(pages + 0x30), 0);
+    measure("getobj.control", 18, (DWORD)GetStockObject(4), (DWORD)(pages + 0x30), 0);
+    measure("getobj.out_one", 18, (DWORD)GetStockObject(4), 1, 0);
+    measure("kbd.control", 22, (DWORD)(pages + 0x100), 0, 0);
+    measure("poly.control", 23, (DWORD)dc, (DWORD)(pages + 0x800), 0);
+
+
+    /* テキスト描画 — sake の Unsupported (既定フォントの描画) で止まるので後ろに */
+    measure("textout.in_null", 17, (DWORD)dc, 0, 0);
+    measure("textout.in_one", 17, (DWORD)dc, 1, 0);
+    measure("exttextout.in_null", 26, (DWORD)dc, 0, 0);
+    measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
+    measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
+    measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
+    /* FillRect — sake の Unsupported で止まるので最後 */
+    measure("fillr.null", 13, (DWORD)dc, 0, (DWORD)GetStockObject(4));
+    measure("fillr.edge", 13, (DWORD)dc, (DWORD)(guarded_page_end - 8), (DWORD)GetStockObject(4));
     put("membad: done\r\n");
     ExitProcess(42);
 }

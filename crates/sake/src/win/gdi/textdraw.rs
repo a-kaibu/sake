@@ -14,7 +14,7 @@ use super::surface::{Area, Region, Rgb};
 use super::text::{memfont_extra, memfont_of};
 use super::{Brush, Hgdi};
 use crate::end::End;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, At, api, read_vec, unsupported};
 use crate::win::{Env, Reply, Windows, WinError};
 
 /// GDI のテキスト描画の API。
@@ -200,13 +200,24 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
 /// - 後: 描画する文字の番号の列
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる
-fn drawing_codes(win: &Windows, env: &mut Env<'_>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u32>, End> {
+fn drawing_codes(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Result<Vec<u32>, Reply>, End> {
+    let len = usize::try_from(len).unwrap_or_default();
+    // 実機は NULL の文字列は ERROR_INVALID_PARAMETER で FALSE、他の読めない文字列は違反を起こす (membad プローブの textout.in_null/in_one)。
+    if len > 0 && text == 0 {
+        return Ok(Err(win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0)?));
+    }
+    let bytes = if len == 0 {
+        Vec::new()
+    } else {
+        match read_vec(win, env, at, text, len)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(Err(reply)),
+        }
+    };
     if memfont_of(win, dc).is_none() {
         return Err(unsupported(api, "メモリのフォントでないフォントの描画"));
     }
-    let len = usize::try_from(len).unwrap_or_default();
-    let bytes = if len == 0 { Vec::new() } else { read_guest(win, env, text, len)?.ok_or(unsupported(api, "読めない文字列"))? };
-    cps_of(&bytes).ok_or(unsupported(api, "ASCII でない文字"))
+    cps_of(&bytes).map(Ok).ok_or(unsupported(api, "ASCII でない文字"))
 }
 
 /// GDI の TextOutA: 文字列を描く。
@@ -228,7 +239,10 @@ fn text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, text, len
     if len & 0x8000_0000 != 0 {
         return Err(unsupported(API, "負の長さ"));
     }
-    let cps = drawing_codes(win, env, API, dc, text, len)?;
+    let cps = match drawing_codes(win, env, at, API, dc, text, len)? {
+        Ok(cps) => cps,
+        Err(reply) => return Ok(reply),
+    };
     draw_text(win, env, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque: None, clip: None, dx: None })?;
     Ok(Reply::Return(1))
 }
@@ -253,7 +267,10 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
     if options & !6 != 0 {
         return Err(unsupported(API, "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢"));
     }
-    let cps = drawing_codes(win, env, API, dc, text, len)?;
+    let cps = match drawing_codes(win, env, at, API, dc, text, len)? {
+        Ok(cps) => cps,
+        Err(reply) => return Ok(reply),
+    };
     // 矩形: 角はどちらの順でも入れ替える (実機で測った)。
     let area = if rect == 0 {
         None

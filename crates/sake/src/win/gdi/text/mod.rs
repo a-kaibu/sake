@@ -15,6 +15,7 @@ mod metrics;
 pub(crate) use metrics::memfont_extra;
 use crate::end::End;
 use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{read_vec, write_guest as write_guest_raising};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
@@ -100,15 +101,20 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
         let italic = u8::try_from(m[8]).unwrap_or(0);
         let longs = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], 0, 96, 96];
         let bytes = abi::textmetrica_bytes(longs, [0x20, 0xff, 0x80, 0x20, italic, 0, 0, 0, 0]);
-        if !write_guest(win, env, out, &bytes)? {
-            return Err(unsupported(API, "書けない出力先"));
+        // 実機は NULL の出力先は 0 を返し、書けない出力先は違反を起こす (membad プローブの tm.out_ro)。
+        if out == 0 {
+            return Ok(Reply::Return(0));
+        }
+        if let Err(reply) = write_guest_raising(win, env, at, out, &bytes)? {
+            return Ok(reply);
         }
         return Ok(Reply::Return(1));
     }
     default_font(win, API, dc)?;
     let bytes = abi::textmetrica_bytes(metrics::METRICS.map(i64::from), metrics::METRIC_BYTES);
-    if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
+    // 実機は書けない出力先を (NULL でも) 違反を起こす — 検証しない (membad プローブの tm.out_null/out_ro)。
+    if let Err(reply) = write_guest_raising(win, env, at, out, &bytes)? {
+        return Ok(reply);
     }
     Ok(Reply::Return(1))
 }
@@ -131,7 +137,10 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         let len = usize::try_from(len).unwrap_or_default();
         let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);
         let width = if len > 0 {
-            let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
+            let bytes = match read_vec(win, env, at, text, len)? {
+                Ok(bytes) => bytes,
+                Err(reply) => return Ok(reply),
+            };
             metrics::measure_memfont(ttf, logical, &bytes, extra, false).map_err(|error| memfont_error(API, error))?.width
         } else {
             0
@@ -139,15 +148,19 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
         let height = if len == 0 { 0 } else { m.first().copied().unwrap_or(0) };
         let size = abi::size_bytes(i32::try_from(width).unwrap_or(0), i32::try_from(height).unwrap_or(0));
+        // 実機は出力先が書けなくても (NULL・読み取り専用のどちらでも) 違反を起こさず 0 を返す (membad プローブの tep.out_null/out_ro)。
         if !write_guest(win, env, out, &size)? {
-            return Err(unsupported(API, "書けない出力先"));
+            return Ok(Reply::Return(0));
         }
         return Ok(Reply::Return(1));
     }
     default_font(win, API, dc)?;
     let len = usize::try_from(len).unwrap_or_default();
     let (mut width, chars) = if len > 0 {
-        let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
+        let bytes = match read_vec(win, env, at, text, len)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(reply),
+        };
         let measured = metrics::measure_system(&bytes, false).ok_or(unsupported(API, "制御文字"))?;
         (measured.width, measured.chars)
     } else {
@@ -159,8 +172,9 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     }
     let height = if len == 0 { 0 } else { metrics::HEIGHT };
     let size = abi::size_bytes(width.cast_signed(), height.cast_signed());
+    // 実機は出力先が書けなくても違反を起こさず 0 を返す (membad プローブの tep.out_null/out_ro)。
     if !write_guest(win, env, out, &size)? {
-        return Err(unsupported(API, "書けない出力先"));
+        return Ok(Reply::Return(0));
     }
     Ok(Reply::Return(1))
 }
@@ -187,6 +201,26 @@ fn width_range(win: &Windows, api: &'static str, dc: u32, first: u32, last: u32)
     Ok(count)
 }
 
+
+/// 幅の列を出力先に書く。実機は NULL の出力先は ERROR_INVALID_PARAMETER で FALSE、
+/// 他の書けない出力先は違反を起こす (membad プローブの gcw.out_null/out_ro)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 書ければ TRUE、NULL なら ERROR_INVALID_PARAMETER で FALSE、他の書けない出力先なら access violation の答え
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
+fn write_widths(win: &mut Windows, env: &mut Env<'_>, at: At, out: u32, bytes: &[u8]) -> Result<Reply, End> {
+    if out == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
+    if let Err(reply) = write_guest_raising(win, env, at, out, bytes)? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(1))
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、逆の範囲、測っていない文字の番号、書けない出力先なら `End`
@@ -211,21 +245,14 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
         for w in widths {
             bytes.extend_from_slice(&i32::try_from(w).unwrap_or(0).to_le_bytes());
         }
-        if !write_guest(win, env, out, &bytes)? {
-            return Err(unsupported(API, "書けない出力先"));
-        }
-        return Ok(Reply::Return(1));
+        return write_widths(win, env, at, out, &bytes);
     }
-    let count = width_range(win, API, dc, first, last)?;
+    let _count = width_range(win, API, dc, first, last)?;
     let mut bytes = Vec::new();
     for code in first..=last {
         bytes.extend_from_slice(&metrics::charcode_width(code).unwrap_or_default().to_le_bytes());
     }
-    let expect = usize::try_from(count).unwrap_or_default().saturating_mul(4);
-    if bytes.len() != expect || !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
-    Ok(Reply::Return(1))
+    write_widths(win, env, at, out, &bytes)
 }
 
 /// # 契約
@@ -250,10 +277,7 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
             bytes.extend_from_slice(&i32::try_from(b).unwrap_or(0).to_le_bytes());
             bytes.extend_from_slice(&i32::try_from(c).unwrap_or(0).to_le_bytes());
         }
-        if !write_guest(win, env, out, &bytes)? {
-            return Err(unsupported(API, "書けない出力先"));
-        }
-        return Ok(Reply::Return(1));
+        return write_widths(win, env, at, out, &bytes);
     }
     let _count = width_range(win, API, dc, first, last)?;
     let mut bytes = Vec::new();
@@ -262,10 +286,7 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
         bytes.extend_from_slice(&metrics::charcode_width(code).unwrap_or_default().to_le_bytes());
         bytes.extend_from_slice(&0u32.to_le_bytes());
     }
-    if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
-    Ok(Reply::Return(1))
+    write_widths(win, env, at, out, &bytes)
 }
 
 /// # 契約

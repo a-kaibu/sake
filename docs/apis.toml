@@ -29,7 +29,7 @@ module = "user32"
 name = "AdjustWindowRect"
 args = 3
 contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"
-unsupported = ["測っていない様式の枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
+unsupported = ["測っていない様式の枠", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
 verified = ["frame.golden: adjust.short"]
 
 [[api]]
@@ -37,7 +37,7 @@ module = "user32"
 name = "AdjustWindowRectEx"
 args = 4
 contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
-unsupported = ["測っていない様式の枠", "測っていない拡張の様式の枠", "読めない場所", "書けない場所", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
+unsupported = ["測っていない様式の枠", "測っていない拡張の様式の枠", "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し"]
 verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
 
 [[api]]
@@ -981,7 +981,7 @@ module = "gdi32"
 name = "ExtTextOutA"
 args = 8
 contract = "選択肢つきで文字列を描いて TRUE: ETO_OPAQUE は渡した矩形を背景の色で塗り (角はどちらの順でも)、ETO_CLIPPED は文字を矩形で切る。dx の列は文字ごとのペンの進み。揃えと不透明は TextOutA と同じ。最後のエラーは変えない。"
-unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "読めない文字列", "読めない矩形", "読めない dx の列", "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "PALETTEINDEX・PALETTERGB の背景の色", "PALETTEINDEX・PALETTERGB の文字の色", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
+unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "読めない矩形", "読めない dx の列", "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "PALETTEINDEX・PALETTERGB の背景の色", "PALETTEINDEX・PALETTERGB の文字の色", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
 verified = ["gdidraw.golden: e.plain, e.opaque, e.clipped, e.both, e.dx, x.extnull"]
 
 [[api]]
@@ -1185,7 +1185,7 @@ module = "gdi32"
 name = "GetCharABCWidthsA"
 args = 4
 contract = "first から last までの ABC (前の隙間 0・幅・後の隙間 0) を ABC の列に書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "逆の範囲", "測っていない文字の番号", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字", "アウトラインの無いグリフ"]
+unsupported = ["DC でないハンドル", "既定でないフォント", "逆の範囲", "測っていない文字の番号", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字", "アウトラインの無いグリフ"]
 verified = ["gditext.golden: abc.AB, abc.null"]
 
 [[api]]
@@ -1193,7 +1193,7 @@ module = "gdi32"
 name = "GetCharWidth32A"
 args = 4
 contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は glyph 0 の幅、0xffff を越える番号は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "逆の範囲", "測っていない文字の番号", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
+unsupported = ["DC でないハンドル", "既定でないフォント", "逆の範囲", "測っていない文字の番号", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
 verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana, j16w.lead, j16w.invalid80, j16w.invalida0, j16w.fwA, j16w.kanji, j16w.over.fail, j16w.be, j16w.le, j16w.kana, j16w.ascii"]
 
 [[api]]
@@ -1217,7 +1217,7 @@ module = "user32"
 name = "GetClientRect"
 args = 2
 contract = "左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["書けない場所"]
+unsupported = []
 verified = ["frame.golden: sdl, placed, client.gone"]
 
 [[api]]
@@ -1225,7 +1225,7 @@ module = "gdi32"
 name = "GetClipBox"
 args = 2
 contract = "clip の領域と面の全体の重なりを囲む矩形を返す。重なりが空なら NULLREGION で矩形は 0、1 つの矩形なら SIMPLEREGION、他は COMPLEXREGION。既定の 1x1 のビットマップでは箱は (0,0,1,1)。NULL の DC は 0。"
-unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+unsupported = ["DC でないハンドル", "画面の DC"]
 verified = ["gdiget.golden: clipbox, clipbox.cut, clipbox.null, cb, cc"]
 
 [[api]]
@@ -1520,7 +1520,7 @@ module = "user32"
 name = "GetKeyboardState"
 args = 1
 contract = "呼んだスレッドの同期のキーの状態 (押した 0x80 と切り替えの 1) の 256 バイトを書いて TRUE。メッセージの列の無いスレッドは全て 0。"
-unsupported = ["書けない場所"]
+unsupported = []
 verified = ["keyboard.golden: state, state.others"]
 
 [[api]]
@@ -1660,8 +1660,7 @@ unsupported = [
     "パレットの出力先が NULL で 0 と 2 でない大きさ",
     "フォントの出力先が NULL で 0 と 60 でない大きさ",
     "フォントに 1 から 26 か 124 より大きい大きさ",
-    "ブラシに 8 より小さい大きさ",
-    "書けない出力先",
+    "ブラシに 8 より小さい大きさ"
 ]
 verified = ["gdi.golden: dib32, dib24, dib8, dib565.getobject", "screen.golden: object, bitmap", "palette.golden: object.2, object.4, object.1, object.0, object.null, default.object", "stock.golden: size, object, object.8, object.12, object.16, object.24, object.32, font, font.59, font.28, font.61", "fonts.golden: size.null, size.null0, size.0, size.27, size.28, size.29, size.59, size.61, size.92, size.124", "devbitmap.golden: object.dibsection, object.size32, object.size100, object.size23, object.size1, object.size0"]
 
@@ -1902,7 +1901,7 @@ module = "gdi32"
 name = "GetTextExtentPoint32A"
 args = 4
 contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
+unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "制御文字", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
 verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null", "gdifont.golden: j16cp.ascii.x, j16cp.jp.x, j16cp.kana.x, j16cp.lead.x, j16cp.badtrail.x, j16cp.mix.x, j16cp.kmix.x, lh8b.x, lh12b.x, lh16n.x, lh16b.x, lh20b.x, lh24b.x, lh32n.x, lh48b.x, ln16n.x, ln16b.x, ln32n.x, ln32b.x, lz16n.x, lz16b.x"]
 
 [[api]]
@@ -1926,7 +1925,7 @@ module = "gdi32"
 name = "GetTextMetricsA"
 args = 2
 contract = "TEXTMETRICA の 60 バイトを書く: 高さ 18・上がり 16・下がり 2・内の行間 0・外の行間 2・平均の幅 8・最大の幅 16・太さ 400、残りは 0 (残りは測っていない)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["DC でないハンドル", "既定でないフォント", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: tm.default, tm.null", "gdifont0.golden: u16.h, u16.asc, u16.int, u256.h, u500.asc, u1000.desc, u1024.h, u2000.h, u2048.h, u4096.h, u4096.int, u16.ave, u256.max, u16.x, u256.y"]
 
 [[api]]
@@ -4660,7 +4659,7 @@ module = "gdi32"
 name = "PlgBlt"
 args = 10
 contract = "転送元の矩形を平行四辺形に写す。3 つの点は上左・上右・下左で、転送先の画素ごとに逆のアフィン写像で転送元の位置を求め切り捨てた画素を写す。転送元のビットマップの外に写る画素は書かない (plgprobe2)。マスクは白黒で、黒い画素は写さない (位置は平行四辺形の原点からのずれ — 未測定の仮説)。DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。境界の画素の逆写像の丸めは残差あり。"
-unsupported = ["ビットマップでないマスク", "読めない点", "DC でないハンドル"]
+unsupported = ["ビットマップでないマスク", "DC でないハンドル"]
 verified = ["gdiplg.golden: axis, rot90, shear, null.dc, neg.width, zero.width"]
 
 [[api]]
@@ -4668,7 +4667,7 @@ module = "gdi32"
 name = "PolyPolygon"
 args = 4
 contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["DC でないハンドル", "読めない点", "読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "破線のペンの枠", "幾何のペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["DC でないハンドル", "読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "破線のペンの枠", "幾何のペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: pp, pp.null"]
 
 [[api]]
@@ -4676,7 +4675,7 @@ module = "gdi32"
 name = "Polygon"
 args = 3
 contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、間を両端含めて画素の中心で塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["読めない点", "破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = [ "破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero", "gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
 [[api]]
@@ -4684,7 +4683,7 @@ module = "gdi32"
 name = "PolyBezier"
 args = 3
 contract = "3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。点の数が 3n+1 でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["読めない点", "32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = [ "32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdipoly.golden: bez, bez.pos, bez.few, bez.odd, bez.null"]
 
 [[api]]
@@ -4692,7 +4691,7 @@ module = "gdi32"
 name = "PolyBezierTo"
 args = 3
 contract = "現在の位置から 3 次のベジェ曲線をペンで引き、位置は最後に使った点に移る。点の数が 3 の倍数でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["読めない点", "32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = [ "32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdipoly.golden: bezto, bezto.pos, bezto.few"]
 
 [[api]]
@@ -4700,7 +4699,7 @@ module = "gdi32"
 name = "Polyline"
 args = 3
 contract = "点の列をペンで結ぶ。各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["読めない点", "実線でないペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = [ "実線でないペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdiframe.golden: polyline, pos, null.poly, one"]
 
 [[api]]
@@ -4708,7 +4707,7 @@ module = "gdi32"
 name = "PolylineTo"
 args = 3
 contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。点が 1 つも無ければ FALSE。NULL の DC は FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["DC でないハンドル", "読めない点", "実線でないペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["DC でないハンドル", "実線でないペン", "色表が空の DIB", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null"]
 
 [[api]]
@@ -6146,7 +6145,7 @@ module = "gdi32"
 name = "TextOutA"
 args = 5
 contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は FALSE、長さ 0 は何も描かずに TRUE。TA_UPDATECP が無ければ位置は進まない。最後のエラーは変えない。"
-unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "負の長さ", "読めない文字列", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "PALETTEINDEX・PALETTERGB の背景の色", "PALETTEINDEX・PALETTERGB の文字の色", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
+unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "負の長さ", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "PALETTEINDEX・PALETTERGB の背景の色", "PALETTEINDEX・PALETTERGB の文字の色", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
 verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font"]
 
 

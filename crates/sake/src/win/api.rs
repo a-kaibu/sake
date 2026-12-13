@@ -195,7 +195,23 @@ pub(crate) fn write_guest(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, b
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(crate) fn read_bytes<const N: usize>(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[u8; N], Reply>, End> {
-    let mut bytes = [0u8; N];
+    match read_vec(win, env, at, addr, N)? {
+        Ok(bytes) => Ok(Ok(bytes.try_into().map_err(|_| state("読んだ長さ"))?)),
+        Err(reply) => Ok(Err(reply)),
+    }
+}
+
+/// ゲストのバッファ `addr` から `len` バイトを読む。読めなければ、呼び出し元のスレッドのアクセス違反の
+/// 例外 (`Err` の返事)。`read_bytes` の長さのある形。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: `addr` からの `len` バイト。読めなければ呼び出し元のスレッドの access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+pub(crate) fn read_vec(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, len: usize) -> Result<Result<Vec<u8>, Reply>, End> {
+    let mut bytes = vec![0u8; len];
     Ok(env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.map(|()| bytes).map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
 }
 
