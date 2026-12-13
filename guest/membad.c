@@ -216,6 +216,8 @@ static void *gptr;
 static void *dd7;
 static void *surf;
 static DWORD ddvt[31];
+static DWORD dsvt[12];
+static void *ds8;
 static DWORD surfvt[40];
 
 
@@ -230,6 +232,7 @@ IMPORT int WINAPI ToAsciiEx(DWORD vk, DWORD scan, const void *state, void *buf, 
 IMPORT HANDLE WINAPI GetForegroundWindow(void);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT long WINAPI DirectDrawCreateEx(void *guid, void **out, const void *iid, void *outer);
+IMPORT long WINAPI DirectSoundCreate(const void *guid, void **out, void *outer);
 IMPORT DWORD WINAPI GetRegionData(void *rgn, DWORD size, void *data);
 IMPORT void *WINAPI GetModuleHandleA(LPCSTR name);
 IMPORT void *WINAPI CreateMutexA(void *sec, int own, LPCSTR name);
@@ -420,6 +423,75 @@ static void body(void) {
     case 217: {
         /* CreateMutexA with name at args0 */
         call_result = (DWORD)CreateMutexA(NULL, 0, (LPCSTR)call_args[0]);
+        break;
+    }
+    case 220: {
+        /* Compact — vtable[3] — this=args0 (野良の this の検証) */
+        DWORD(WINAPI *fn)(void *) = (DWORD(WINAPI *)(void *))ddvt[3];
+        call_result = (DWORD)fn((void *)call_args[0]);
+        break;
+    }
+    case 221: {
+        /* CreatePalette — vtable[5] — this=args0・他は有効 */
+        DWORD(WINAPI *fn)(void *, DWORD, const void *, void *, void *) = (DWORD(WINAPI *)(void *, DWORD, const void *, void *, void *))ddvt[5];
+        static unsigned char colors[1024];
+        colors[0] = 255;
+        call_result = (DWORD)fn((void *)call_args[0], 4, colors, (void *)(pages + 0xc30), NULL);
+        break;
+    }
+    case 222: {
+        /* 面の IsLost — vtable[24] — this=args0 */
+        DWORD(WINAPI *fn)(void *) = (DWORD(WINAPI *)(void *))surfvt[24];
+        call_result = (DWORD)fn((void *)call_args[0]);
+        break;
+    }
+    case 223: {
+        /* DirectSound の GetCaps — vtable[4] — this=args0・出力は有効 */
+        DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))dsvt[4];
+        *(DWORD *)(pages + 0xc60) = 0x60;
+        call_result = (DWORD)fn((void *)call_args[0], (void *)(pages + 0xc60));
+        break;
+    }
+    case 224: {
+        /* 本体の vtable[call_args[0]] を this=NULL で */
+        DWORD(WINAPI *fn)(void *, DWORD, DWORD, DWORD, DWORD, DWORD) = (DWORD(WINAPI *)(void *, DWORD, DWORD, DWORD, DWORD, DWORD))ddvt[call_args[0]];
+        call_result = fn(NULL, 0, 0, 0, 0, 0);
+        break;
+    }
+    case 225: {
+        /* DirectSound の vtable[call_args[0]] を this=NULL で */
+        DWORD(WINAPI *fn)(void *, DWORD, DWORD, DWORD, DWORD, DWORD) = (DWORD(WINAPI *)(void *, DWORD, DWORD, DWORD, DWORD, DWORD))dsvt[call_args[0]];
+        call_result = fn(NULL, 0, 0, 0, 0, 0);
+        break;
+    }
+    case 226: {
+        /* 面の AddAttachedSurface — vtable[3] — this=args0・付ける面は有効 */
+        DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))surfvt[3];
+        call_result = (DWORD)fn((void *)call_args[0], surf);
+        break;
+    }
+    case 227: {
+        /* 面の GetCaps — vtable[14] — this=args0・出力は有効 */
+        DWORD(WINAPI *fn)(void *, void *, void *) = (DWORD(WINAPI *)(void *, void *, void *))surfvt[14];
+        call_result = (DWORD)fn((void *)call_args[0], (void *)(pages + 0xc80), NULL);
+        break;
+    }
+    case 228: {
+        /* 本体の GetDisplayMode — vtable[12] — this=args0・出力は有効 */
+        DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))ddvt[12];
+        call_result = (DWORD)fn((void *)call_args[0], (void *)(pages + 0xc20));
+        break;
+    }
+    case 229: {
+        /* 面の AddAttachedSurface — this は有効・付ける面は args0 */
+        DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))surfvt[3];
+        call_result = (DWORD)fn(surf, (void *)call_args[0]);
+        break;
+    }
+    case 230: {
+        /* 面の Flip — this は有効・対象は args0・flags 0 */
+        DWORD(WINAPI *fn)(void *, void *, DWORD) = (DWORD(WINAPI *)(void *, void *, DWORD))surfvt[11];
+        call_result = (DWORD)fn(surf, (void *)call_args[0], 0);
         break;
     }
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
@@ -808,6 +880,22 @@ void entry(void) {
                         }
                     }
                 }
+            }
+        }
+    }
+    /* DirectSound — 音のオブジェクトの this の検証の台 */
+    {
+        long dshr;
+        ds8 = 0;
+        dshr = DirectSoundCreate(NULL, &ds8, NULL);
+        line("dscreate", (DWORD)dshr);
+        line("ds8", (DWORD)ds8);
+        *(DWORD *)(pages + 0xc60) = 0x100;
+        if (ds8) {
+            int vi;
+            DWORD *vs = *(DWORD **)ds8;
+            for (vi = 0; vi < 12; vi = vi + 1) {
+                dsvt[vi] = vs[vi];
             }
         }
     }
@@ -1468,6 +1556,109 @@ void entry(void) {
     measure("comdd.pal_inwild", 178, 0, 1, 0);
     measure("comdd.pal_inro", 178, 0, (DWORD)readonly_page, 0);
     measure("comdd.pal_control", 178, 0, (DWORD)(pages + 0x300), 0);
+
+    /* 野良の this — vtable の追い方で 4 パターン */
+    *(DWORD *)(pages + 0x500) = 0;                    /* vtable ポインタ 0 */
+    *(DWORD *)(pages + 0x540) = (DWORD)(pages + 0x600); /* 読めるが中身 0 の vtable */
+    *(DWORD *)(pages + 0x580) = 1;                    /* 野性の vtable ポインタ */
+    measure("comwild.this_null", 220, 0, 0, 0);
+    measure("comwild.this_zeros", 220, (DWORD)(pages + 0x500), 0, 0);
+    measure("comwild.this_vtzeros", 220, (DWORD)(pages + 0x540), 0, 0);
+    measure("comwild.this_vtwild", 220, (DWORD)(pages + 0x580), 0, 0);
+    measure("comwild.control", 220, (DWORD)dd7, 0, 0);
+    measure("comwildp.this_null", 221, 0, 0, 0);
+    measure("comwildp.this_zeros", 221, (DWORD)(pages + 0x500), 0, 0);
+    measure("comwildp.this_vtzeros", 221, (DWORD)(pages + 0x540), 0, 0);
+    measure("comwildp.this_vtwild", 221, (DWORD)(pages + 0x580), 0, 0);
+    measure("comwildp.control", 221, (DWORD)dd7, 0, 0);
+    measure("comsurf.this_null", 222, 0, 0, 0);
+    measure("comsurf.this_zeros", 222, (DWORD)(pages + 0x500), 0, 0);
+    measure("comsurf.this_vtzeros", 222, (DWORD)(pages + 0x540), 0, 0);
+    measure("comsurf.this_vtwild", 222, (DWORD)(pages + 0x580), 0, 0);
+    measure("comsurf.control", 222, (DWORD)surf, 0, 0);
+    measure("comds.this_null", 223, 0, 0, 0);
+    measure("comds.this_zeros", 223, (DWORD)(pages + 0x500), 0, 0);
+    measure("comds.this_vtzeros", 223, (DWORD)(pages + 0x540), 0, 0);
+    measure("comds.this_vtwild", 223, (DWORD)(pages + 0x580), 0, 0);
+    measure("comds.control", 223, (DWORD)ds8, 0, 0);
+    measure("comsurf.s03_null", 87, 3, 0, 0);
+    measure("comsurf.s04_null", 87, 4, 0, 0);
+    measure("comsurf.s05_null", 87, 5, 0, 0);
+    measure("comsurf.s06_null", 87, 6, 0, 0);
+    measure("comsurf.s07_null", 87, 7, 0, 0);
+    measure("comsurf.s08_null", 87, 8, 0, 0);
+    measure("comsurf.s09_null", 87, 9, 0, 0);
+    measure("comsurf.s10_null", 87, 10, 0, 0);
+    measure("comsurf.s11_null", 87, 11, 0, 0);
+    measure("comsurf.s12_null", 87, 12, 0, 0);
+    measure("comsurf.s13_null", 87, 13, 0, 0);
+    measure("comsurf.s14_null", 87, 14, 0, 0);
+    measure("comsurf.s15_null", 87, 15, 0, 0);
+    measure("comsurf.s16_null", 87, 16, 0, 0);
+    measure("comsurf.s17_null", 87, 17, 0, 0);
+    measure("comsurf.s18_null", 87, 18, 0, 0);
+    measure("comsurf.s19_null", 87, 19, 0, 0);
+    measure("comsurf.s20_null", 87, 20, 0, 0);
+    measure("comsurf.s21_null", 87, 21, 0, 0);
+    measure("comsurf.s22_null", 87, 22, 0, 0);
+    measure("comsurf.s23_null", 87, 23, 0, 0);
+    measure("comsurf.s24_null", 87, 24, 0, 0);
+    measure("comsurf.s25_null", 87, 25, 0, 0);
+    measure("comsurf.s26_null", 87, 26, 0, 0);
+    measure("comsurf.s27_null", 87, 27, 0, 0);
+    measure("comsurf.s28_null", 87, 28, 0, 0);
+    measure("comsurf.s29_null", 87, 29, 0, 0);
+    measure("comsurf.s30_null", 87, 30, 0, 0);
+    measure("comsurf.s31_null", 87, 31, 0, 0);
+    measure("comsurf.s32_null", 87, 32, 0, 0);
+    measure("comsurf.s33_null", 87, 33, 0, 0);
+    measure("comsurf.s34_null", 87, 34, 0, 0);
+    measure("comsurf.s35_null", 87, 35, 0, 0);
+    measure("comsurf.s36_null", 87, 36, 0, 0);
+    measure("comsurf.s37_null", 87, 37, 0, 0);
+    measure("comdd.s03_null", 224, 3, 0, 0);
+    measure("comdd.s04_null", 224, 4, 0, 0);
+    measure("comdd.s05_null", 224, 5, 0, 0);
+    measure("comdd.s06_null", 224, 6, 0, 0);
+    measure("comdd.s07_null", 224, 7, 0, 0);
+    measure("comdd.s08_null", 224, 8, 0, 0);
+    measure("comdd.s09_null", 224, 9, 0, 0);
+    measure("comdd.s10_null", 224, 10, 0, 0);
+    measure("comdd.s11_null", 224, 11, 0, 0);
+    measure("comdd.s12_null", 224, 12, 0, 0);
+    measure("comdd.s13_null", 224, 13, 0, 0);
+    measure("comdd.s14_null", 224, 14, 0, 0);
+    measure("comdd.s15_null", 224, 15, 0, 0);
+    measure("comdd.s16_null", 224, 16, 0, 0);
+    measure("comdd.s17_null", 224, 17, 0, 0);
+    measure("comdd.s18_null", 224, 18, 0, 0);
+    measure("comdd.s19_null", 224, 19, 0, 0);
+    measure("comdd.s20_null", 224, 20, 0, 0);
+    measure("comdd.s21_null", 224, 21, 0, 0);
+    measure("comdd.s22_null", 224, 22, 0, 0);
+    measure("comdd.s23_null", 224, 23, 0, 0);
+    measure("comdd.s24_null", 224, 24, 0, 0);
+    measure("comdd.s25_null", 224, 25, 0, 0);
+    measure("comdd.s26_null", 224, 26, 0, 0);
+    measure("comdd.s27_null", 224, 27, 0, 0);
+    measure("comdd.s28_null", 224, 28, 0, 0);
+    measure("comdd.s29_null", 224, 29, 0, 0);
+    measure("comds.s03_null", 225, 3, 0, 0);
+    measure("comds.s04_null", 225, 4, 0, 0);
+    measure("comds.s05_null", 225, 5, 0, 0);
+    measure("comds.s06_null", 225, 6, 0, 0);
+    measure("comds.s07_null", 225, 7, 0, 0);
+    measure("comds.s08_null", 225, 8, 0, 0);
+    measure("comds.s09_null", 225, 9, 0, 0);
+    measure("comds.s10_null", 225, 10, 0, 0);
+    measure("comsig.attach_null", 226, 0, 0, 0);
+    measure("comsig.attach_zeros", 226, (DWORD)(pages + 0x500), 0, 0);
+    measure("comsig.getcaps_null", 227, 0, 0, 0);
+    measure("comsig.getcaps_zeros", 227, (DWORD)(pages + 0x500), 0, 0);
+    measure("comsig.getdm_null", 228, 0, 0, 0);
+    measure("comsig.getdm_zeros", 228, (DWORD)(pages + 0x500), 0, 0);
+    measure("comsig.getcaps_control", 227, (DWORD)surf, 0, 0);
+    measure("comsig.getdm_control", 228, (DWORD)dd7, 0, 0);
     measure("agg.palette_null", 214, 0, 0, 0);
     measure("regopen.hkcu", 212, 0x80000001, 0, 0);
     {
@@ -1516,6 +1707,13 @@ void entry(void) {
     measure("regenum.outnull", 186, 0, 0, 0);
     measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
     measure("regenum.control", 186, (DWORD)(pages + 0xc00), 0, 0);
+    measure("comsig.attach_control", 226, (DWORD)surf, 0, 0);
+    measure("comarg.attach_null", 229, 0, 0, 0);
+    measure("comarg.attach_zeros", 229, (DWORD)(pages + 0x500), 0, 0);
+    measure("comarg.attach_dd", 229, (DWORD)dd7, 0, 0);
+    measure("comarg.flip_null", 230, 0, 0, 0);
+    measure("comarg.flip_zeros", 230, (DWORD)(pages + 0x500), 0, 0);
+    measure("comarg.flip_dd", 230, (DWORD)dd7, 0, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

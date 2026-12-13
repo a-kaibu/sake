@@ -98,16 +98,25 @@ impl Windows {
             Err(fault) => return self.raise(env, thread, access_violation(addr, fault)),
         };
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
-        // COM の方法 (IUnknown の三件を除く) は this を検証しない — 読めない this ならメモリを
-        // 読んだ実機と同じく access violation (membad プローブの comdd.s3-s27_null)。
-        // IUnknown の三件は実機がポインタを検証して graceful に返すので除く。
-        if let GateTarget::Method(_, slot) = target
+        // COM の方法 (IUnknown の三件を除く) は this をオブジェクトの表と照合する —
+        // 登録の無いポインタは読み書きに関わらず E_INVALIDARG (membad プローブの
+        // comwild/comsurf/comsig 系。シグネチャの合った計測で Compact・CreatePalette・
+        // IsLost・AddAttachedSurface・GetDisplayMode・GetCaps の全てが一致)。
+        // IUnknown の三件は実装の内側で検証するので除く。
+        if let GateTarget::Method(interface, slot) = target
             && slot > 2
             && count > 0
         {
-            let this = Va::new(args[0]);
-            if let Err(fault) = env.mem(self.process, |mem| mem.read_u32(this))? {
-                return self.raise(env, thread, access_violation(addr, fault));
+            let this = args[0];
+            let module = com::INTERFACES[interface].module;
+            let known = match module {
+                "ddraw" => self.ddraw.objects.contains_key(&this),
+                "dsound" => self.dsound.objects.contains_key(&this),
+                _ => true,
+            };
+            if !known {
+                const E_INVALIDARG: u32 = 0x80070057;
+                return self.reply(env, thread, frame, Reply::Return(E_INVALIDARG));
             }
         }
         let call = api::Call { thread, eip: addr, args: args.get(..count).ok_or(state("引数の数"))? };
