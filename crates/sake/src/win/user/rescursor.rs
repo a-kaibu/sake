@@ -122,8 +122,9 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
 /// - 拒む: 資源のディレクトリの無いモジュールか、複数の言語なら `End`
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
 pub(super) fn single(win: &Windows, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
+    // 実機は資源のディレクトリの無いモジュールでも graceful に「無い」とする (membad プローブの nores.self)。
     let Some(Some(resources)) = win.resources_of(module) else {
-        return Err(unsupported(api, "資源のディレクトリの無いモジュール"));
+        return Ok(None);
     };
     one_language(api, resources.languages(&Key::Id(kind), name))
 }

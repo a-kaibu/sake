@@ -73,6 +73,26 @@ const MAX_NAME: usize = 255;
 /// 関数の値 (エラーの番号)。
 const SUCCESS: u32 = 0;
 const FILE_NOT_FOUND: u32 = 2;
+const INVALID_PARAMETER: u32 = 87;
+
+/// 書けなかったらエラーの番号を関数の値で返す (レジストリの関数は最後のエラーを変えない)。
+macro_rules! or_code {
+    ($call:expr) => {
+        if let Err(error) = $call? {
+            return Ok(Reply::Return(error));
+        }
+    };
+}
+
+/// 書けなかったらその返事を返す (hand_out の AV と番号を運ぶ形)。
+macro_rules! or_reply {
+    ($call:expr) => {
+        if let Err(reply) = $call? {
+            return Ok(reply);
+        }
+    };
+}
+const NOACCESS: u32 = 998;
 const ACCESS_DENIED: u32 = 5;
 const INVALID_HANDLE: u32 = 6;
 const MORE_DATA: u32 = 234;
@@ -247,10 +267,10 @@ fn read_name(win: &mut Windows, env: &mut Env<'_>, at: crate::win::api::At, api:
         Ok(Some(bytes)) => bytes,
         // 実機は限界を超える名前を graceful に ERROR_INVALID_PARAMETER で失敗させる
         // (membad プローブの regkey.len300 は 0x57。len255 は受け付けて照合する)。
-        // レジストリの関数は答え自体がエラーの番号 — 実機の 0x57 を返す。
+        // レジストリの関数は答え自体がエラーの番号 — 実機の 0x57 を返す (regkey.len300)。
         Ok(None) => {
-            let reply = win.fail(env, at.thread, crate::win::error::WinError::INVALID_PARAMETER, crate::win::error::WinError::INVALID_PARAMETER.0)?;
-            return Ok(Err(reply));
+            let _ = win;
+            return Ok(Err(crate::win::Reply::Return(INVALID_PARAMETER)));
         }
         // 実機は野性の名前を検証しない — access violation (membad プローブの regopen.in_one)。
         Err(fault) => return Ok(Err(crate::win::Reply::Raise(crate::win::access_violation(at.eip, fault)))),
@@ -267,11 +287,16 @@ fn read_name(win: &mut Windows, env: &mut Env<'_>, at: crate::win::api::At, api:
 /// - 後: `addr` が 0 でなければそこに `value` を書く
 /// - 変える: env
 /// - 失敗: 変えうる env — ページの境をまたぐ受け取り先は書く途中で止まる
-fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, value: u32) -> Result<(), End> {
+fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, value: u32) -> Result<Result<(), u32>, End> {
+    let _ = api;
     if addr == 0 {
-        return Ok(());
+        return Ok(Ok(()));
     }
-    env.mem(win.process, |mem| mem.write_u32(Va::new(addr), value))?.map_err(|_| unsupported(api, "書けない受け取り先"))
+    // 実機は書けない受け取り先を graceful に ERROR_NOACCESS (0x3e6) とする (membad プローブの regout.wild/edge/ro)。
+    match env.mem(win.process, |mem| mem.write_u32(Va::new(addr), value))? {
+        Ok(()) => Ok(Ok(())),
+        Err(_) => Ok(Err(NOACCESS)),
+    }
 }
 
 /// ゲストへバイトを書く。
@@ -282,8 +307,12 @@ fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, value: u3
 /// - 後: `addr` から `bytes` を書く
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn put_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.map_err(|_| unsupported(api, "書けない受け取り先"))
+fn put_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<Result<(), u32>, End> {
+    // 実機は書けない受け取り先を graceful に ERROR_NOACCESS とする (membad プローブの regout 系)。
+    Ok(match env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))? {
+        Ok(()) => Ok(()),
+        Err(_) => Err(NOACCESS),
+    })
 }
 
 /// ゲストから 32 ビットの値を読む。
@@ -435,17 +464,27 @@ fn known_node_mut<'a>(win: &'a mut Windows, api: &'static str, key: u32) -> Resu
 /// - 後: キーを指す新しいハンドルを `*result` に書く (NULL なら書かない)
 /// - 変える: env, win.handles
 /// - 失敗: 変えうる win.handles — ハンドルを作った後で書けずに止まる
-fn hand_out(win: &mut Windows, env: &mut Env<'_>, api: &'static str, id: KeyId, result: u32) -> Result<(), End> {
+fn hand_out(win: &mut Windows, env: &mut Env<'_>, api: &'static str, id: KeyId, result: u32, at: crate::win::api::At) -> Result<Result<(), Reply>, End> {
+    // 実機は NULL の出力先を ERROR_INVALID_PARAMETER とする (membad プローブの regout.null は 0x57)。
+    if result == 0 {
+        return Ok(Err(Reply::Return(INVALID_PARAMETER)));
+    }
     let handle = win.handles.insert(Object::Key(id)).ok_or(End::Limit(kome::Resource::Objects))?;
-    put(win, env, api, result, handle.0)
+    // 実機は書けない出力先を access violation とする (membad プローブの regout.wild/edge/ro — NULL 名の道)。
+    if result != 0
+        && let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(result), handle.0))?
+    {
+        return Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault))));
+    }
+    Ok(Ok(()))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 0 でない options、WOW64 の見え方を選ぶ access、空の名前で予め決まったキーを開く、[`resolve`]・[`walk`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを開いて `*result` にハンドルを書き 0。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::registry registry::the_default_host_matches_windows)
-/// - 変える: env, win.handles
-/// - 失敗: 変えうる env, win.handles — ハンドルを作った後で書けずに止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — ハンドルを作った後で書けずに止まる
 fn reg_open_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, options, access, result]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "RegOpenKeyExA";
     if options != 0 {
@@ -459,21 +498,21 @@ fn reg_open_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, o
         Err(reply) => return Ok(reply),
     };
     let Some(from) = resolve(win, API, key)? else {
-        put(win, env, API, result, 0)?;
+        or_code!(put(win, env, API, result, 0));
         return Ok(Reply::Return(INVALID_HANDLE));
     };
     // 実機は空の名前 (NULL を含む) でキー自体を開く (membad プローブの regopen.null)。
     if name.is_empty() {
-        hand_out(win, env, API, from, result)?;
+        or_reply!(hand_out(win, env, API, from, result, at));
         return Ok(Reply::Return(SUCCESS));
     }
     match walk(&win.registry, API, from, &name)? {
         Some(id) => {
-            hand_out(win, env, API, id, result)?;
+            or_reply!(hand_out(win, env, API, id, result, at));
             Ok(Reply::Return(SUCCESS))
         }
         None => {
-            put(win, env, API, result, 0)?;
+            or_code!(put(win, env, API, result, 0));
             Ok(Reply::Return(FILE_NOT_FOUND))
         }
     }
@@ -509,8 +548,8 @@ fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &s
 /// - 前: なし
 /// - 拒む: 0 でない reserved・options、クラスの名前、セキュリティ属性、WOW64 の見え方を選ぶ access、空の名前、[`resolve`]・[`parts`]・[`child`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを (無ければ途中も) 作って開き、`*result` にハンドル、`*disposition` に REG_CREATED_NEW_KEY か REG_OPENED_EXISTING_KEY を書いて 0 @test(sake::registry registry::the_default_host_matches_windows)
-/// - 変える: env, win.handles, win.registry
-/// - 失敗: 変えうる env, win.handles, win.registry — 作った後で書けずに止まる
+/// - 変える: env, win.registry
+/// - 失敗: 変えうる env, win.registry — 作った後で書けずに止まる
 fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, reserved, class, options, access, security, result, disposition]: [u32; 9]) -> Result<Reply, End> {
     const API: &str = "RegCreateKeyExA";
     if reserved != 0 || options != 0 {
@@ -539,9 +578,9 @@ fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name,
     let Some(from) = resolve(win, API, key)? else {
         return Ok(Reply::Return(INVALID_HANDLE));
     };
-    let (at, created) = create_path(&mut win.registry, API, from, &name)?;
-    hand_out(win, env, API, at, result)?;
-    put(win, env, API, disposition, if created { CREATED_NEW_KEY } else { OPENED_EXISTING_KEY })?;
+    let (created_id, created) = create_path(&mut win.registry, API, from, &name)?;
+    or_reply!(hand_out(win, env, API, created_id, result, at));
+    or_code!(put(win, env, API, disposition, if created { CREATED_NEW_KEY } else { OPENED_EXISTING_KEY }));
     Ok(Reply::Return(SUCCESS))
 }
 
@@ -642,17 +681,17 @@ fn reg_query_value_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name
     let Some(id) = known_key(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let node = win.registry.node(id).ok_or(state("レジストリのキー"))?;
     let Some(value) = node.named(&name) else {
-        put(win, env, API, kind, 0)?;
+        or_code!(put(win, env, API, kind, 0));
         return Ok(Reply::Return(FILE_NOT_FOUND));
     };
     let Answer { kind: type_code, bytes: answer, wide } = answer_of(API, &value.data)?;
-    put(win, env, API, kind, type_code)?;
+    or_code!(put(win, env, API, kind, type_code));
     let needed = len32(answer.len())?;
     if size == 0 {
         return Ok(Reply::Return(SUCCESS));
     }
     if data == 0 {
-        put(win, env, API, size, needed)?;
+        or_code!(put(win, env, API, size, needed));
         return Ok(Reply::Return(SUCCESS));
     }
     let capacity = match read_arg(win, env, at, API, size)? {
@@ -660,14 +699,14 @@ fn reg_query_value_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name
         Err(reply) => return Ok(reply),
     };
     if capacity < needed {
-        put(win, env, API, size, needed)?;
+        or_code!(put(win, env, API, size, needed));
         return Ok(Reply::Return(MORE_DATA));
     }
     if let Some(wide) = wide.filter(|wide| len32(wide.len()).is_ok_and(|len| len <= capacity)) {
-        put_bytes(win, env, API, data, &wide)?;
-    }
-    put_bytes(win, env, API, data, &answer)?;
-    put(win, env, API, size, needed)?;
+        or_code!(put_bytes(win, env, API, data, &wide));
+        }
+    or_code!(put_bytes(win, env, API, data, &answer));
+    or_code!(put(win, env, API, size, needed));
     Ok(Reply::Return(SUCCESS))
 }
 
@@ -759,8 +798,8 @@ fn reg_enum_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, index, 
         return Ok(Reply::Return(MORE_DATA));
     }
     text.push(0);
-    put_bytes(win, env, API, name, &text)?;
-    put(win, env, API, len, length)?;
+    or_code!(put_bytes(win, env, API, name, &text));
+    or_code!(put(win, env, API, len, length));
     Ok(Reply::Return(SUCCESS))
 }
 

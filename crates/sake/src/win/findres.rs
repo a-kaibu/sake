@@ -39,7 +39,8 @@ fn find_resource_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name, 
     };
     let resources = match win.resources_of(module) {
         Some(Some(resources)) => resources,
-        Some(None) => return Err(unsupported(API, "資源のディレクトリの無いモジュール")),
+        // 実機は資源のディレクトリの無いモジュールでも graceful に失敗する (membad プローブの nores.self は 0)。
+        Some(None) => return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0),
         None => return Err(unsupported(API, "実行ファイルとゲストの DLL でないハンドル")),
     };
     if !resources.has_kind(&kind) {

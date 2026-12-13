@@ -168,6 +168,7 @@ IMPORT int WINAPI GetTextFaceA(HANDLE dc, int len, char *out);
 IMPORT DWORD WINAPI GlobalGetAtomNameA(unsigned short atom, char *out, int len);
 IMPORT unsigned short WINAPI GlobalAddAtomA(LPCSTR name);
 IMPORT void *WINAPI LoadLibraryA(LPCSTR name);
+IMPORT void *WINAPI FindResourceA(void *module, LPCSTR name, LPCSTR type);
 IMPORT int WINAPI InsertMenuA(HANDLE menu, unsigned pos, unsigned flags, unsigned id, LPCSTR name);
 IMPORT HANDLE WINAPI CreateMenu(void);
 IMPORT int WINAPI PolylineTo(HANDLE dc, void *points, DWORD count);
@@ -569,7 +570,8 @@ static void body(void) {
         call_result = (DWORD)RegQueryValueExA(0x80000000u, "OS", NULL, NULL, (void *)call_args[0], (DWORD *)(pages + 0x38));
         break;
     }
-    case 251: call_result = (DWORD)RegOpenKeyExA(0x80000001u, "Environment", 0, 0x20019, (void *)call_args[1]); break;
+    case 252: call_result = (DWORD)FindResourceA((void *)call_args[0], "x", "y"); break;
+    case 251: call_result = (DWORD)RegOpenKeyExA(0x80000001u, NULL, 0, 0x20019, (void *)call_args[1]); break;
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
     case 211: {
         /* DirectDrawCreateEx with outer */
@@ -1589,6 +1591,7 @@ void entry(void) {
     measure("regopen.hkcr", 212, 0x80000000, 0, 0);
     measure("regkey.len300", 40, (DWORD)(pages2 + 0x500 + 0x120), 0, 0);
     measure("regout.control", 251, 0, (DWORD)(pages + 0x910), 0);
+    measure("nores.self", 252, 0, 0, 0);
     measure("regout.null", 251, 0, 0, 0);
     measure("regout.wild", 251, 0, 0xdead0000, 0);
     measure("regout.edge", 251, 0, (DWORD)(pages + 0x1000 - 2), 0);

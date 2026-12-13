@@ -93,7 +93,14 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
         return Err(unsupported(API, "実行ファイルとゲストの DLL でないハンドル"));
     };
     let Some(resources) = resources else {
-        return Err(unsupported(API, "資源のディレクトリの無いモジュール"));
+        // 実機は資源のディレクトリの無いモジュールでも graceful に「無い」とする (membad プローブの nores.self)。
+        // 塊の無い場合と同じく、0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。
+        if room != 0 {
+            if env.mem(win.process, |mem| mem.write(Va::new(buffer), &[0]))?.is_err() {
+                return Err(unsupported(API, "書けない受け取り先"));
+            }
+        }
+        return win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0);
     };
     if resources.all().all(|(kind, _, _)| *kind != Key::Id(RT_STRING)) {
         return Err(unsupported(API, "文字列の表の無いモジュール"));

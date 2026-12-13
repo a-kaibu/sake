@@ -214,3 +214,11 @@ reason = "パスの記録の消費 (Fill・Stroke・領域・クリップ・GetP
 covered_by = [
     "crates/sake/tests/gdipath.rs#the_gdipath_scenario_matches_windows",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/win/registry.rs"
+reason = "レジストリの API 群と共通の部品 (名前の読み出し・出力の検証・値の変換) が一つのモジュールに集まっている。分けると部品と利用の対応が離れて読めない。 graceful な検証の変換で大きくなった分は、内容の債務が減るときに再分割を検討する"
+covered_by = [
+    "crates/sake/tests/registry.rs#the_default_host_matches_windows",
+]
