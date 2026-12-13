@@ -211,10 +211,11 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, 
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-    // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (membad プローブの cdibsect.v4)。
+    // 実機: 見出しの大きさは 12 (BITMAPCOREHEADER) か 40 以上なら読む (membad プローブの
+    // setdib.size* — 41・44・100・110 も成功し、13-39 は無音の失敗)。失敗は last error を変えない。
     let core = header_word(&header, 0) == 12;
-    if !matches!(header_word(&header, 0), 12 | 40 | 108 | 124) {
-        return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
+    if !core && !(40..=248).contains(&header_word(&header, 0)) {
+        return Ok(Reply::Return(0));
     }
     // 実機: BITMAPCOREHEADER (12) も読む (membad プローブの cdibsect.core) — 幅と高さは 16 ビットで圧縮は無い。
     let (planes, bits, compression) = if core {
@@ -537,40 +538,55 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [pa
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-    // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (SetDIBits で測った規則 — membad プローブの setdib.v4/v5)。
-    if !matches!(header_word(&header, 0), 40 | 108 | 124) {
-        return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
+    // 実機: 見出しの大きさは 40 以上なら読む (membad プローブの setdib.size* — 41・44・100・110 も成功し、
+    // 13-39 は無音の失敗)。core の見出し (12) は読み出しの経路で扱う。失敗は last error を変えない。
+    if header_word(&header, 0) != 12 && !(40..=248).contains(&header_word(&header, 0)) {
+        return Ok(Reply::Return(0));
     }
-    let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
-    if u16::from_le_bytes([planes_low, planes_high]) != 1 {
+    // 実機: BITMAPCOREHEADER (12) も読む (membad プローブの cdibbrush.core) —
+    // 幅と高さは 16 ビットで圧縮は無く、色表の項目は 3 バイト。
+    let core = header_word(&header, 0) == 12;
+    let (planes, bits, compression, width, height) = if core {
+        (header_word(&header, 8) & 0xffff, (header_word(&header, 10) & 0xffff) as u16, BI_RGB, header_word(&header, 4) & 0xffff, header_word(&header, 6) & 0xffff)
+    } else {
+        let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
+        (u32::from(u16::from_le_bytes([planes_low, planes_high])), u16::from_le_bytes([bits_low, bits_high]), header_word(&header, 16), header_word(&header, 4), header_word(&header, 8))
+    };
+    if planes != 1 {
         return Err(unsupported(API, "planes が 1 でない"));
     }
-    let depth = Depth::from_bits(u16::from_le_bytes([bits_low, bits_high])).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?;
+    let depth = Depth::from_bits(bits).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?;
     // 実機: DIB_PAL_COLORS は色表の無い形式では色表に関わらない。番号の形式での翻訳は測っていない。
     if usage != DIB_RGB_COLORS && matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
         return Err(unsupported(API, "番号の形式での DIB_PAL_COLORS"));
     }
-    if header_word(&header, 16) != BI_RGB {
+    if compression != BI_RGB {
         return Err(unsupported(API, "BI_RGB 以外の圧縮"));
     }
-    let width = header_word(&header, 4).cast_signed();
-    let height = header_word(&header, 8).cast_signed();
+    let width = width.cast_signed();
+    let height = height.cast_signed();
     let layout = Layout::new(width, height, depth).ok_or(unsupported(API, "幅が正でないか高さが 0 か大きすぎる DIB"))?;
+    let entry = if core { 3 } else { 4 };
     let (colors, table_len) = match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
-            let used = header_word(&header, 32);
+            let used = if core { 0 } else { header_word(&header, 32) };
             let cap = 1u32 << depth.bits();
             let count = if used == 0 { cap } else { used };
             let table = packed.wrapping_add(header_word(&header, 0));
-            let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
+            let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(entry)))? {
                 Ok(bytes) => bytes,
                 Err(reply) => return Ok(reply),
             };
-            (bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect::<Vec<Quad>>(), count)
+            let colors = if core {
+                bytes.as_chunks::<3>().0.iter().map(|triple| Quad::from_bytes([triple[0], triple[1], triple[2], 0])).collect::<Vec<Quad>>()
+            } else {
+                bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect::<Vec<Quad>>()
+            };
+            (colors, count)
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => (Vec::new(), 0),
     };
-    let bits_addr = packed.checked_add(40).and_then(|addr| addr.checked_add(table_len.saturating_mul(4))).ok_or(unsupported(API, "読めない画素"))?;
+    let bits_addr = packed.checked_add(header_word(&header, 0)).and_then(|addr| addr.checked_add(table_len.saturating_mul(entry))).ok_or(unsupported(API, "読めない画素"))?;
     let bits = read_guest(win, env, bits_addr, host_len(layout.bytes()))?.ok_or(unsupported(API, "読めない画素"))?;
     let count = layout.width().checked_mul(layout.height()).and_then(|cells| usize::try_from(cells).ok()).ok_or(unsupported(API, "大きすぎるビットマップ"))?;
     let mut cells = Vec::with_capacity(count);

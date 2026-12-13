@@ -1433,9 +1433,10 @@ fn read_dib_header(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
             Err(reply) => return Ok(Err(reply)),
         };
     let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
-    // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (membad プローブの strdib.v4)。
-    if !matches!(usize::try_from(word(0)), Ok(40 | 108 | 124)) {
-        return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
+    // 実機: 大きさは 40 以上なら読む — 41・44・100・110 も成功し 13-39 は無音の失敗
+    // (membad プローブの setdib.size*/strdib.size*)。失敗は last error を変えずに 0 行を返す。
+    if !matches!(usize::try_from(word(0)), Ok(len) if (40..=248).contains(&len)) {
+        return Ok(Err(Reply::Return(0)));
     }
     let depth = word(12) >> 16;
     let compression = word(16);

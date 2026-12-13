@@ -220,6 +220,7 @@ IMPORT int WINAPI SystemParametersInfoA(DWORD action, DWORD param, void *out, DW
 
 IMPORT HANDLE WINAPI CreateDIBSection(HANDLE dc, const void *info, DWORD usage, void **bits, HANDLE section, DWORD offset);
 IMPORT int WINAPI SetDIBits(HANDLE dc, HANDLE bmp, DWORD start, DWORD lines, const void *bits, const void *info, DWORD usage);
+IMPORT HANDLE WINAPI CreateDIBPatternBrushPt(const void *packed, DWORD usage);
 IMPORT int WINAPI GetDIBits(HANDLE dc, HANDLE bmp, DWORD start, DWORD lines, void *bits, void *info, DWORD usage);
 IMPORT DWORD WINAPI GetDIBColorTable(HANDLE dc, DWORD first, DWORD count, void *out);
 IMPORT int WINAPI Polyline(HANDLE dc, const void *points, int count);
@@ -261,6 +262,7 @@ static DWORD mainhwnd;
 static void *gmove;
 static void *gptr;
 static void *dd7;
+static void *d3d7;
 static void *surf;
 static DWORD ddvt[31];
 static DWORD dsvt[12];
@@ -982,6 +984,19 @@ static void body(void) {
     case 311: call_result = (DWORD)CreateDirectoryA((LPCSTR)(pages2 + call_args[0]), NULL); break;
     case 312: call_result = (DWORD)RemoveDirectoryA((LPCSTR)(pages2 + call_args[0])); break;
     case 313: call_result = (DWORD)DeleteFileA((LPCSTR)(pages2 + call_args[0])); break;
+    case 315: {
+        /* IDirect3D7::EvictManagedTextures (vtable[7]) — this=args0 */
+        DWORD *vtbl = (DWORD *)call_args[0] ? *(DWORD **)call_args[0] : 0;
+        long (WINAPI *fn)(void *) = vtbl ? (long (WINAPI *)(void *))vtbl[7] : 0;
+        long hr = fn ? fn((void *)call_args[0]) : (long)0xdead0000;
+        call_result = (DWORD)hr;
+        break;
+    }
+    case 316: {
+        /* CreateDIBPatternBrushPt — 見出し=args0 */
+        call_result = (DWORD)CreateDIBPatternBrushPt((const void *)call_args[0], 0);
+        break;
+    }
     case 314: {
         /* IDirectDraw7::CreateClipper (vtable[4]) — flags=args0, outer=args1 */
         DWORD *vtbl = dd7 ? *(DWORD **)dd7 : 0;
@@ -1286,6 +1301,15 @@ void entry(void) {
         hr = DirectDrawCreateEx(NULL, &dd7, IID_DD7_BYTES, NULL);
         line("ddcreate", (DWORD)hr);
         line("dd7", (DWORD)dd7);
+        {
+            /* IID_IDirect3D7 = f5049e77-4861-11d2-a407-00a0c90629a8 */
+            static const unsigned char IID_D3D7_BYTES[16] = {0x77, 0x9e, 0x04, 0xf5, 0x61, 0x48, 0xd2, 0x11, 0xa4, 0x07, 0x00, 0xa0, 0xc9, 0x06, 0x29, 0xa8};
+            DWORD *vt = dd7 ? *(DWORD **)dd7 : 0;
+            long (WINAPI *qi)(void *, const void *, void **) = vt ? (long (WINAPI *)(void *, const void *, void **))vt[0] : 0;
+            d3d7 = 0;
+            if (qi) qi(dd7, IID_D3D7_BYTES, &d3d7);
+            line("d3d7", (DWORD)d3d7);
+        }
         for (ci = 0; ci < 16; ci = ci + 1) {
             pages[0xc00 + ci] = (char)IID_DD7_BYTES[ci];
         }
@@ -1402,6 +1426,47 @@ void entry(void) {
         for (bi = 0; bi < 12; bi = bi + 1) pages[0xdc0 + bi] = 0;
         pages[0xdc0] = 12;
         pages[0xdc4] = 2; pages[0xdc6] = 2;
+        for (bi = 0; bi < 40; bi = bi + 1) {
+            pages[0xe00 + bi] = (char)bmih[bi];
+            pages[0xe40 + bi] = (char)bmih[bi];
+            pages[0xe80 + bi] = (char)bmih[bi];
+            pages[0xec0 + bi] = (char)bmih[bi];
+        }
+        pages[0xe00] = 0; pages[0xe01] = 0; pages[0xe02] = 0; pages[0xe03] = 0;
+        pages[0xe40] = 4; pages[0xe41] = 0; pages[0xe42] = 0; pages[0xe43] = 0;
+        pages[0xe80] = 44; pages[0xe81] = 0; pages[0xe82] = 0; pages[0xe83] = 0;
+        pages[0xec0] = 0xff; pages[0xec1] = 0xff; pages[0xec2] = 0xff; pages[0xec3] = 0xff;
+        {
+            static const unsigned char sizes[8] = {8, 16, 20, 30, 39, 41, 100, 110};
+            int si;
+            int base;
+            for (si = 0; si < 8; si = si + 1) {
+                char *where;
+                if (si < 4) {
+                    base = 0xf00 + si * 0x40;
+                    for (bi = 0; bi < 40; bi = bi + 1) pages[base + bi] = (char)bmih[bi];
+                    pages[base] = (char)sizes[si];
+                    pages[base + 1] = 0; pages[base + 2] = 0; pages[base + 3] = 0;
+                } else {
+                    base = 0xa40 + (si - 4) * 0x40;
+                    where = pages2 + base;
+                    for (bi = 0; bi < 40; bi = bi + 1) where[bi] = (char)bmih[bi];
+                    where[0] = (char)sizes[si];
+                    where[1] = 0; where[2] = 0; where[3] = 0;
+            }
+            {
+                int bi2;
+                for (bi2 = 0; bi2 < 40; bi2 = bi2 + 1) {
+                    pages2[0xb40 + bi2] = (char)bmih[bi2];
+                    pages2[0xb80 + bi2] = (char)bmih[bi2];
+                    pages2[0xbc0 + bi2] = (char)bmih[bi2];
+                }
+                pages2[0xb40] = (char)249; pages2[0xb41] = 0; pages2[0xb42] = 0; pages2[0xb43] = 0;
+                pages2[0xb80] = (char)252; pages2[0xb81] = 0; pages2[0xb82] = 0; pages2[0xb83] = 0;
+                pages2[0xbc0] = (char)254; pages2[0xbc1] = 0; pages2[0xbc2] = 0; pages2[0xbc3] = 0;
+                }
+            }
+        }
         pages[0xdc8] = 1; pages[0xdca] = 24;
     }
     {
@@ -1850,7 +1915,7 @@ void entry(void) {
     measure("cs.delete_zero", 256, (DWORD)(pages2 + 0xc40), 0, 0);
     measure("cs.leave_zero", 257, (DWORD)(pages2 + 0xc80), 0, 0);
     measure("cs.enter_wild", 255, 0xdead0000, 0, 0);
-    measure("oem.overlap1", 54, (DWORD)(pages2 + 0x900), (DWORD)(pages2 + 0x901), 0);
+    measure("oem.overlap1", 54, (DWORD)(pages2 + 0xac0), (DWORD)(pages2 + 0x901), 0);
     measure("oem.same", 54, (DWORD)(pages2 + 0x980), (DWORD)(pages2 + 0x980), 0);
     measure("oembuff.overlap", 55, (DWORD)(pages2 + 0xa00), (DWORD)(pages2 + 0xa01), 0);
 
@@ -2424,6 +2489,27 @@ void entry(void) {
     measure("cdibsect.palcolors", 279, 0, (DWORD)(pages + 0xd00), 1);
     measure("cdibsect.v4", 279, 0, (DWORD)(pages + 0xd40), 0);
     measure("setdib.core", 277, 0, (DWORD)(pages + 0xdc0), 0);
+    measure("setdib.size0", 277, 0, (DWORD)(pages + 0xe00), 0);
+    measure("setdib.size4", 277, 0, (DWORD)(pages + 0xe40), 0);
+    measure("setdib.size44", 277, 0, (DWORD)(pages + 0xe80), 0);
+    measure("setdib.sizewild", 277, 0, (DWORD)(pages + 0xec0), 0);
+    measure("strdib.size44", 278, 0, (DWORD)(pages + 0xe80), 0);
+    measure("strdib.size4", 278, 0, (DWORD)(pages + 0xe40), 0);
+    measure("setdib.size8", 277, 0, (DWORD)(pages + 0xf00), 0);
+    measure("setdib.size16", 277, 0, (DWORD)(pages + 0xf40), 0);
+    measure("setdib.size20", 277, 0, (DWORD)(pages + 0xf80), 0);
+    measure("setdib.size30", 277, 0, (DWORD)(pages + 0xfc0), 0);
+    measure("setdib.size39", 277, 0, (DWORD)(pages2 + 0xa40), 0);
+    measure("setdib.size41", 277, 0, (DWORD)(pages2 + 0xa80), 0);
+    measure("setdib.size100", 277, 0, (DWORD)(pages2 + 0xac0), 0);
+    measure("setdib.size110", 277, 0, (DWORD)(pages2 + 0xb00), 0);
+    measure("setdib.size249", 277, 0, (DWORD)(pages2 + 0xb40), 0);
+    measure("setdib.size252", 277, 0, (DWORD)(pages2 + 0xb80), 0);
+    measure("setdib.size254", 277, 0, (DWORD)(pages2 + 0xbc0), 0);
+    measure("cdibbrush.control", 316, (DWORD)(pages + 0xd00), 0, 0);
+    measure("cdibbrush.core", 316, (DWORD)(pages + 0xdc0), 0, 0);
+    measure("cdibbrush.size39", 316, (DWORD)(pages2 + 0xa40), 0, 0);
+    measure("cdibbrush.size44", 316, (DWORD)(pages + 0xe80), 0, 0);
     measure("cdibsect.core", 279, 0, (DWORD)(pages + 0xdc0), 0);
     measure("screen.bkcolor", 280, (DWORD)screendc, 0, 0);
     measure("screen.bkmode", 281, (DWORD)screendc, 0, 0);
@@ -2474,6 +2560,11 @@ void entry(void) {
     measure("crclipper.flags1", 314, 1, 0, 0);
     measure("crclipper.outer", 314, 0, 1, 0);
     measure("crclipper.outervalid", 314, 0, (DWORD)pages, 0);
+    measure("d3devict.control", 315, (DWORD)d3d7, 0, 0);
+    measure("d3devict.null", 315, 0, 0, 0);
+    measure("d3devict.zeros", 315, (DWORD)(pages + 0x500), 0, 0);
+    measure("d3devict.one", 315, 1, 0, 0);
+    measure("d3devict.dd7", 315, (DWORD)dd7, 0, 0);
     measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
     measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
     measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);

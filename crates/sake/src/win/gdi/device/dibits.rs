@@ -116,9 +116,11 @@ fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'stat
     // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (membad プローブの setdib.v4/v5)。
     // 先の 40 バイトは同じ並びで、マスクと色表は見出しの大きさの分だけ後ろへずれる。
     // BITMAPCOREHEADER (12) も読む (membad プローブの setdib.core) — 幅と高さは 16 ビットで圧縮は無く、高さは符号なし。
+    // 実機: 大きさは 12 (core) か 40 以上なら読む — 41・44・100・110 も成功し 13-39 は無音の失敗
+    // (membad プローブの setdib.size*)。失敗は last error を変えずに 0 を返す。
     let header_len = header_word(&header, 0);
-    if !matches!(header_len, 12 | 40 | 108 | 124) {
-        return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
+    if header_len != 12 && !(40..=248).contains(&header_len) {
+        return Ok(Err(Reply::Return(0)));
     }
     let (width, height, format, compression) = if header_len == 12 {
         let width = header_word(&header, 4) & 0xffff;

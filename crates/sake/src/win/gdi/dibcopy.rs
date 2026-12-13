@@ -71,11 +71,12 @@ pub(super) fn copy_lines(win: &mut Windows, env: &mut Env<'_>, at: crate::win::a
     };
     // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (membad プローブの setdib.v4/v5)。
     // 先の 40 バイトは同じ並びで、マスクと色表は見出しの大きさの分だけ後ろへずれる。
+    // 実機: 大きさは 40 以上なら読む — 41・44・100・110 も成功し 13-39 は無音の失敗
+    // (membad プローブの setdib.size*/strdib.size*)。失敗は last error を変えずに 0 行を返す。
+    // 読み出しの番地が溢れるほど大きい見出しも失敗とする (0xffffffff は実機も失敗 — setdib.sizewild)。
     let header_len = match usize::try_from(header_word(&first, 0)) {
-        Ok(40) => 40usize,
-        Ok(108) => 108usize,
-        Ok(124) => 124usize,
-        _ => return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し")),
+        Ok(len) if (40..=248).contains(&len) => len,
+        _ => return Ok(Reply::Return(0)),
     };
     // 見出しの先にマスクと色表が続くことがあるので、必要な分だけ読み足す。
     let bit_count_first = header_word(&first, 12) >> 16;

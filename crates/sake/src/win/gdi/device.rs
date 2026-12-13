@@ -243,8 +243,9 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start,
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-    if !matches!(header_word(&header, 0), 40 | 108 | 124) {
-        return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
+    // 実機: 大きさは 40 以上なら読む — 小さすぎる見出しは無音の失敗 (membad プローブの setdib.size*)。last error は変わらない。
+    if !(40..=248).contains(&header_word(&header, 0)) {
+        return Ok(Reply::Return(0));
     }
     let count = header_word(&header, 12) >> 16;
     // 実機が書く内容 (membad プローブの getdibq.mono_content/scr_content):
