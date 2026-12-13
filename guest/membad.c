@@ -281,6 +281,7 @@ IMPORT DWORD WINAPI CreateFontA(int h, int w, int esc, int ori, int weight, DWOR
 IMPORT DWORD WINAPI LoadKeyboardLayoutA(LPCSTR name, DWORD flags);
 IMPORT int WINAPI GetKeyboardState(void *out);
 IMPORT int WINAPI ToAsciiEx(DWORD vk, DWORD scan, const void *state, void *buf, DWORD flags, DWORD hkl);
+IMPORT DWORD WINAPI MapVirtualKeyExA(DWORD code, DWORD kind, DWORD hkl);
 IMPORT int WINAPI TranslateMessage(const void *msg);
 IMPORT HANDLE WINAPI GetForegroundWindow(void);
 IMPORT int WINAPI GetSystemMetrics(int index);
@@ -1010,6 +1011,27 @@ static void body(void) {
         for (mi = 0; mi < 42; mi = mi + 1) ml[mi] = 0;
         ml[0] = 168;
         call_result = mixerGetLineInfoA((void *)call_args[0], (void *)(pages + 0x400), 0);
+        break;
+    }
+    case 320: {
+        /* MapVirtualKeyExA — code=args0・kind=args1 */
+        call_result = MapVirtualKeyExA(call_args[0], call_args[1], 0);
+        break;
+    }
+    case 321: {
+        /* RegOpenKeyExA — opts=args0。キーは regopen.valid と同じもの (pages+0x9d0) */
+        void *outk = 0;
+        call_result = (DWORD)RegOpenKeyExA(0x80000001u, (LPCSTR)(pages + 0x9d0), call_args[0], 0x20019, &outk);
+        break;
+    }
+    case 322: {
+        /* CompareStringA — flags=args0・alen=args1。文字列は固定 */
+        call_result = (DWORD)CompareStringA(0x400, call_args[0], "abc", (int)call_args[1], "abc", 3);
+        break;
+    }
+    case 323: {
+        /* GetTextFaceA — size=args0 */
+        call_result = (DWORD)GetTextFaceA((HANDLE)dc, (int)call_args[0], (char *)(pages + 0xc40));
         break;
     }
     case 317: {
@@ -2314,8 +2336,6 @@ void entry(void) {
     measure("glock.control", 188, (DWORD)gmove, 0, 0);
     measure("gunlock.brush", 189, (DWORD)brush, 0, 0);
     measure("gunlock.interior", 189, (DWORD)gptr, 0, 0);
-    measure("gsize.brush", 190, (DWORD)brush, 0, 0);
-    measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
 
     measure("fillr.null", 13, (DWORD)dc, 0, (DWORD)GetStockObject(4));
     measure("fillr.edge", 13, (DWORD)dc, (DWORD)(guarded_page_end - 8), (DWORD)GetStockObject(4));
@@ -2549,6 +2569,18 @@ void entry(void) {
     measure("mxline.one", 319, 1, 0, 0);
     measure("mxline.zeros", 319, (DWORD)(pages + 0x500), 0, 0);
     measure("mxline.devid", 319, 1 + 0x10000, 0, 0);
+    measure("mvk.control", 320, 0x41, 0, 0);
+    measure("mvk.kind3", 320, 0x41, 3, 0);
+    measure("mvk.kind4", 320, 0x41, 4, 0);
+    measure("mvk.kindwild", 320, 0x41, 99, 0);
+    measure("regopt.control", 321, 0, 0, 0);
+    measure("regopt.one", 321, 1, 0, 0);
+    measure("cmpstr.control", 322, 0, 3, 0);
+    measure("cmpstr.lenneg2", 322, 0, 0xfffffffe, 0);
+    measure("cmpstr.flags1", 322, 1, 3, 0);
+    measure("cmpstr.flagswild", 322, 0x8000, 3, 0);
+    measure("textface.control", 323, 100, 0, 0);
+    measure("textface.size0", 323, 0, 0, 0);
     measure("tm.control", 318, 0x41, 0, 0);
     measure("tm.vk256", 318, 0x100, 0, 0);
     measure("tm.vkwild", 318, 0xffff, 0, 0);
@@ -2678,6 +2710,8 @@ void entry(void) {
     measure("regenum.outnull", 186, 0, 0, 0);
     measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
     measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("gsize.brush", 190, (DWORD)brush, 0, 0);
+    measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

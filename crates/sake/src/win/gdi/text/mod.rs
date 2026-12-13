@@ -400,8 +400,9 @@ fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]
         return Ok(Reply::Return(0));
     }
     default_font(win, API, dc)?;
+    // 実機は 0 の大きさを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの textface.size0)。
     if size == 0 {
-        return Err(unsupported(API, "0 の大きさ"));
+        return win.fail(env, at.thread, crate::win::WinError::INVALID_PARAMETER, 0);
     }
     // 実機は NULL の出力を大きさの問い合わせとして要る長さ (終わりの 0 を含む) を返し、
     // 書けない野性は検証せず access violation (membad プローブの textface.*)。

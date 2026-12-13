@@ -487,9 +487,8 @@ fn hand_out(win: &mut Windows, env: &mut Env<'_>, api: &'static str, id: KeyId, 
 /// - 失敗: 変えうる env — ハンドルを作った後で書けずに止まる
 fn reg_open_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, options, access, result]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "RegOpenKeyExA";
-    if options != 0 {
-        return Err(unsupported(API, "0 でない options"));
-    }
+    // 実機は 0 でない options も受け付ける (membad プローブの regopt.one — ERROR_SUCCESS)。
+    let _ = options;
     if access & 0x300 != 0 {
         return Err(unsupported(API, "KEY_WOW64_32KEY・KEY_WOW64_64KEY"));
     }

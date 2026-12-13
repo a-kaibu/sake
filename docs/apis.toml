@@ -356,7 +356,7 @@ module = "kernel32"
 name = "CompareStringA"
 args = 6
 contract = "LOCALE_USER_DEFAULT で、比べ方が 0 か NORM_IGNORECASE なら、同じバイトの列 (長さを渡す・-1 で終わりの 0 まで・空) は CSTR_EQUAL (2)。プロセスで最初の呼び出しは最後のエラーを 0 にし、後の呼び出しは変えない。"
-unsupported = ["LOCALE_USER_DEFAULT の他の地域", "0・NORM_IGNORECASE の他の比べ方", "-1 より小さい長さ", "読めない文字列", "違うバイトの列"]
+unsupported = ["LOCALE_USER_DEFAULT の他の地域", "読めない文字列", "違うバイトの列"]
 verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignorecase, compare.empty"]
 
 [[api]]
@@ -1836,7 +1836,7 @@ module = "gdi32"
 name = "GetTextFaceA"
 args = 3
 contract = "フォントの名前 (既定は System) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["既定でないフォント", "0 の大きさ"]
+unsupported = ["既定でないフォント"]
 verified = ["gditext.golden: face.len, face.short, face.null"]
 
 [[api]]
@@ -3779,7 +3779,7 @@ module = "user32"
 name = "MapVirtualKeyExA"
 args = 3
 contract = "米国の配列 (kbdus) で、仮想キーから走査コード (拡張キーは下位の 8 ビット)、走査コードから左右を区別しない仮想キー、仮想キーから Shift の無い文字 (英字は大文字、VK_CANCEL は 0x03)、走査コードから左右を区別する仮想キー。走査コードは拡張キーでない表を引く (テンキーは NumLock を切ったときの移動のキー)。対応が無ければ 0。"
-unsupported = ["0 から 3 でない種類", "米国の配列でない HKL"]
+unsupported = ["米国の配列でない HKL"]
 verified = ["keyboard.golden: map.vk_to_scan, map.scan_to_vk, map.vk_to_char, map.scan_to_vk_ex"]
 
 [[api]]
@@ -4131,7 +4131,7 @@ module = "advapi32"
 name = "RegOpenKeyExA"
 args = 5
 contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。"
-unsupported = ["0 でない options", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子"]
+unsupported = ["KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子"]
 verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order"]
 
 [[api]]

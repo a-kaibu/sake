@@ -39,11 +39,11 @@ pub enum Sorting {
 /// - 前: なし
 /// - 拒む: -1 より小さい長さは `Unsupported`
 /// - 後: -1 は終わりの 0 まで、0 以上はその数 @test(the_krkrboot_scenario_translated_matches_windows)
-fn length(value: u32) -> Result<Length, End> {
+fn length(value: u32) -> Length {
     match value.cast_signed() {
-        -1 => Ok(Length::Terminated),
-        count if count >= 0 => Ok(Length::Counted(value)),
-        _ => Err(unsupported("CompareStringA", "-1 より小さい長さ")),
+        // 実機は -1 より小さい長さも終わりの 0 までとして読む (membad プローブの cmpstr.lenneg2)。
+        count if count >= 0 => Length::Counted(value),
+        _ => Length::Terminated,
     }
 }
 
@@ -56,7 +56,7 @@ fn length(value: u32) -> Result<Length, End> {
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 fn text(win: &Windows, env: &mut Env<'_>, at: u32, len: u32) -> Result<Vec<u8>, End> {
-    let len = length(len)?;
+    let len = length(len);
     let mut bytes = read_bytes(win, env, at, len)?.ok_or(unsupported("CompareStringA", "読めない文字列"))?;
     if let Length::Terminated = len {
         bytes.pop();
@@ -76,8 +76,9 @@ fn compare_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, flags
     if locale != LOCALE_USER_DEFAULT && locale != 0x409 {
         return Err(unsupported(API, "LOCALE_USER_DEFAULT の他の地域"));
     }
+    // 実機は知らない旗を ERROR_INVALID_FLAGS (0x3ec) で 0 とする (membad プローブの cmpstr.flagswild)。
     if flags & !NORM_IGNORECASE != 0 {
-        return Err(unsupported(API, "0・NORM_IGNORECASE の他の比べ方"));
+        return win.fail(env, at.thread, crate::win::WinError::INVALID_FLAGS, 0);
     }
     // 実機は NULL の文字列をエラーで返す (membad プローブの cmpstr.*)。
     if (first == 0 && first_len != 0) || (second == 0 && second_len != 0) {
