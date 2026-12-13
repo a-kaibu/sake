@@ -80,8 +80,8 @@ const BLOCK_LIMIT: u32 = 16 * (2 + 2 * 0xFFFF);
 /// - 前: なし
 /// - 拒む: 実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか文字列の表の無いモジュール、複数の言語のある塊、壊れた塊、ANSI にできない文字、932 で ASCII でない文字列の切り詰め、負の長さ、長さ 0 で無い文字列、書けない受け取り先は `Unsupported`
 /// - 後: hinst が NULL なら実行ファイル。番号の文字列 (塊の言語が一つならその言語) を ANSI にして、長さ - 1 バイトまでと 0 を書き、書いたバイト数 (0 を除く) を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::loadstr loadstr::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 文字列を書いた後で最後のエラーを書く途中で止まる
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 文字列を書いた後で最後のエラーを書く途中で止まる
 fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffer, size]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "LoadStringA";
     let size = i32::from_ne_bytes(size.to_ne_bytes());
@@ -96,8 +96,8 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
         // 実機は資源のディレクトリの無いモジュールでも graceful に「無い」とする (membad プローブの nores.self)。
         // 塊の無い場合と同じく、0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。
         if room != 0 {
-            if env.mem(win.process, |mem| mem.write(Va::new(buffer), &[0]))?.is_err() {
-                return Err(unsupported(API, "書けない受け取り先"));
+            if let Err(reply) = crate::win::api::write_guest(win, env, at, buffer, &[0])? {
+                return Ok(reply);
             }
         }
         return win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0);
@@ -129,8 +129,9 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
     }
     let mut written = bytes.get(..keep).unwrap_or_default().to_vec();
     written.push(0);
-    if env.mem(win.process, |mem| mem.write(Va::new(buffer), &written))?.is_err() {
-        return Err(unsupported(API, "書けない受け取り先"));
+    // 実機は書けない受け取り先を access violation とする (membad プローブの loadstr.null/wild)。
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, buffer, &written)? {
+        return Ok(reply);
     }
     let count = u32::try_from(keep).map_err(|_| unsupported(API, "4 GiB を超える文字列"))?;
     match found {

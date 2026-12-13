@@ -149,7 +149,35 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, win: &Windows, env
         },
     };
     if reads_back(from, bytes.len(), to) {
-        return Err(unsupported(api, "元の中の後ろの先 (Windows は access violation)"));
+        // 実機は元の中の後ろの先でも 1 バイトずつ前へ写す — 写した文字が元を伸ばし続け、
+        // 終わりの無い複写は触れないメモリで access violation に至る (bytemap.rs 頭の規則)。
+        // 数えた長さなら写したばかりのバイトを読み直す繰り返しの模様になる。どちらも
+        // バイトごとの複写で自然に再現できる。
+        let mut offset = 0u32;
+        loop {
+            let index = crate::guest::host_len(offset);
+            if index >= bytes.len() && matches!(span, Length::Counted(_)) {
+                break;
+            }
+            let mut one = [0u8; 1];
+            let byte = match env.mem(win.process, |mem| mem.read(Va::new(from.wrapping_add(offset)), &mut one))? {
+                Ok(()) => one[0],
+                Err(fault) => return Ok(Err(crate::win::Reply::Raise(crate::win::access_violation(at.eip, fault)))),
+            };
+            let mapped = match map(win.code_page, mapping, byte) {
+                Some(mapped) => mapped,
+                None => return Err(unsupported(api, "日本語の設定の、932 の二バイトの文字か文字の無いバイト")),
+            };
+            if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(to.wrapping_add(offset)), &[mapped]))? {
+                return Ok(Err(crate::win::Reply::Raise(crate::win::access_violation(at.eip, fault))));
+            }
+            // 終わりの 0 まで読む形は、写した 0 が複写を終わらせる (元を伸ばした分だけ先へ進む)
+            if matches!(span, Length::Terminated) && byte == 0 {
+                break;
+            }
+            offset = offset.wrapping_add(1);
+        }
+        return Ok(Ok(()));
     }
     let mut mapped = Vec::with_capacity(bytes.len());
     for byte in &bytes {

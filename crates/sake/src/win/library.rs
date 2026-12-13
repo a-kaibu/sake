@@ -43,9 +43,8 @@ impl Windows {
     /// - 変える: self, env
     /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
     fn module_named(&mut self, env: &mut Env<'_>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
-        if name.contains(['\\', '/']) {
-            return Err(unsupported(api, "パスを含む名前"));
-        }
+        // 実機はパスを含む名前を引いて何も見付けない (membad プローブの gmh.path/unc) — 区切りを含む名前は
+        // モジュールの名前に無いので、そのまま照合すれば決して一致しない。
         let wanted = compared(name);
         if let Some(loaded) = self.modules.iter().find(|loaded| loaded.name == wanted) {
             return Ok(Some(loaded.base));

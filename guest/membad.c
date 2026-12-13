@@ -169,6 +169,16 @@ IMPORT DWORD WINAPI GlobalGetAtomNameA(unsigned short atom, char *out, int len);
 IMPORT unsigned short WINAPI GlobalAddAtomA(LPCSTR name);
 IMPORT void *WINAPI LoadLibraryA(LPCSTR name);
 IMPORT void *WINAPI FindResourceA(void *module, LPCSTR name, LPCSTR type);
+IMPORT int WINAPI GetClassInfoA(void *inst, LPCSTR name, void *wndclass);
+IMPORT int WINAPI LoadStringA(void *inst, unsigned int id, char *buffer, int size);
+IMPORT void WINAPI EnterCriticalSection(void *cs);
+IMPORT void WINAPI DeleteCriticalSection(void *cs);
+IMPORT void WINAPI LeaveCriticalSection(void *cs);
+IMPORT void *WINAPI GetProcessHeap(void);
+IMPORT void *WINAPI HeapAlloc(void *heap, DWORD flags, DWORD size);
+IMPORT int WINAPI HeapFree(void *heap, DWORD flags, void *mem);
+IMPORT void *WINAPI HeapCreate(DWORD flags, DWORD initial, DWORD max);
+IMPORT void *WINAPI LoadCursorA(void *inst, LPCSTR name);
 IMPORT int WINAPI InsertMenuA(HANDLE menu, unsigned pos, unsigned flags, unsigned id, LPCSTR name);
 IMPORT HANDLE WINAPI CreateMenu(void);
 IMPORT int WINAPI PolylineTo(HANDLE dc, void *points, DWORD count);
@@ -571,6 +581,30 @@ static void body(void) {
         break;
     }
     case 252: call_result = (DWORD)FindResourceA((void *)call_args[0], "x", "y"); break;
+    case 258: call_result = (DWORD)HeapAlloc((void *)call_args[0], 0, 16); break;
+    case 259: {
+        void *mem = HeapAlloc(GetProcessHeap(), 0, 16);
+        call_result = (DWORD)HeapFree((void *)call_args[0], 0, mem);
+        break;
+    }
+    case 261: call_result = (DWORD)LoadCursorA(NULL, (LPCSTR)call_args[0]); break;
+    case 260: call_result = (DWORD)HeapCreate(0, 0x1000, 0); break;
+    case 255: EnterCriticalSection((void *)call_args[0]); call_result = 1; break;
+    case 256: DeleteCriticalSection((void *)call_args[0]); call_result = 1; break;
+    case 257: LeaveCriticalSection((void *)call_args[0]); call_result = 1; break;
+    case 253: {
+        /* GetClassInfoA — 自分で登録したクラスを問う (システムクラスは実装の対象外) */
+        static unsigned char wc[40];
+        int wi;
+        for (wi = 0; wi < 40; wi = wi + 1) wc[wi] = 0;
+        *(DWORD *)(wc + 4) = (DWORD)probe_wndproc;
+        *(void **)(wc + 16) = (void *)GetModuleHandleA(NULL);
+        *(void **)(wc + 36) = (void *)"gcicls";
+        *(DWORD *)(pages + 0xaf0) = (DWORD)RegisterClassA((void *)wc);
+        call_result = (DWORD)GetClassInfoA((void *)GetModuleHandleA(NULL), "gcicls", (void *)call_args[1]);
+        break;
+    }
+    case 254: call_result = (DWORD)LoadStringA(NULL, 7, (char *)call_args[1], 8); break;
     case 251: call_result = (DWORD)RegOpenKeyExA(0x80000001u, NULL, 0, 0x20019, (void *)call_args[1]); break;
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
     case 211: {
@@ -853,6 +887,21 @@ void entry(void) {
     edge[0] = 'a';
     edge[1] = 'b';
     edge[2] = 0;
+    {
+        static const char path_body[] = { 67, 92, 87, 105, 110, 100, 111, 119, 115, 92, 107, 101, 114, 110, 101, 108, 51, 50, 46, 100, 108, 108, 0 };
+        static const char unc_body[] = { 92, 92, 115, 101, 114, 118, 101, 114, 92, 120, 46, 100, 108, 108, 0 };
+        int pi;
+        for (pi = 0; pi < (int)sizeof(path_body); pi = pi + 1) pages2[0xd00 + pi] = path_body[pi];
+        for (pi = 0; pi < (int)sizeof(unc_body); pi = pi + 1) pages2[0xd40 + pi] = unc_body[pi];
+    }
+    {
+        int ov;
+        for (ov = 0; ov < 3; ov = ov + 1) {
+        pages2[0x900 + ov] = edge[ov];
+        pages2[0x980 + ov] = edge[ov];
+        pages2[0xa00 + ov] = edge[ov];
+    }
+    }
     /* 縁またぎ: 第 2 の領域の最後のバイトが 'x' で、0 は読めないページにある */
     *(guarded_page_end2 - 1) = 'x';
 
@@ -1381,6 +1430,22 @@ void entry(void) {
     measure("oem.in_one", 54, 1, (DWORD)(pages + 0x9a0), 0);
     measure("oem.out_ro", 54, (DWORD)edge, (DWORD)readonly_page, 0);
     measure("oem.control", 54, (DWORD)edge, (DWORD)(pages + 0x9a0), 0);
+    measure("cs.enter_zero", 255, (DWORD)(pages2 + 0xc00), 0, 0);
+    measure("heapmake.control", 260, 0, 0, 0);
+    measure("gmh.path", 216, (DWORD)(pages2 + 0xd00), 0, 0);
+    measure("cursor.hash_arrow", 261, (DWORD)(pages2 + 0xd80), 0, 0);
+    measure("cursor.hash_bad", 261, (DWORD)(pages2 + 0xdc0), 0, 0);
+    measure("gmh.unc", 216, (DWORD)(pages2 + 0xd40), 0, 0);
+    measure("findres.hash", 252, 0, 0, 0);
+    measure("heapalloc.wild", 258, 0xdead0000, 0, 0);
+    measure("heapalloc.zero", 258, 0, 0, 0);
+    measure("heapfree.cross", 259, 0, 0, 0);
+    measure("cs.delete_zero", 256, (DWORD)(pages2 + 0xc40), 0, 0);
+    measure("cs.leave_zero", 257, (DWORD)(pages2 + 0xc80), 0, 0);
+    measure("cs.enter_wild", 255, 0xdead0000, 0, 0);
+    measure("oem.overlap1", 54, (DWORD)(pages2 + 0x900), (DWORD)(pages2 + 0x901), 0);
+    measure("oem.same", 54, (DWORD)(pages2 + 0x980), (DWORD)(pages2 + 0x980), 0);
+    measure("oembuff.overlap", 55, (DWORD)(pages2 + 0xa00), (DWORD)(pages2 + 0xa01), 0);
 
     /* OemToCharBuffA — 入出力 */
     measure("oemb.in_null", 55, 0, (DWORD)(pages + 0x9a0), 0);
@@ -1592,6 +1657,13 @@ void entry(void) {
     measure("regkey.len300", 40, (DWORD)(pages2 + 0x500 + 0x120), 0, 0);
     measure("regout.control", 251, 0, (DWORD)(pages + 0x910), 0);
     measure("nores.self", 252, 0, 0, 0);
+    measure("loadstr.control", 254, 0, (DWORD)(pages + 0xa00), 0);
+    measure("loadstr.null", 254, 0, 0, 0);
+    measure("loadstr.wild", 254, 0, 0xdead0000, 0);
+    measure("gci.control", 253, 0, (DWORD)(pages + 0xa00), 0);
+    measure("gci.null", 253, 0, 0, 0);
+    measure("gci.wild", 253, 0, 0xdead0000, 0);
+    measure("gci.ro", 253, 0, (DWORD)readonly_page, 0);
     measure("regout.null", 251, 0, 0, 0);
     measure("regout.wild", 251, 0, 0xdead0000, 0);
     measure("regout.edge", 251, 0, (DWORD)(pages + 0x1000 - 2), 0);

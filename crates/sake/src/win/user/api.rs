@@ -247,7 +247,7 @@ fn unregister_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [class_name,
 /// - 前: なし
 /// - 拒む: NULL のモジュール (システムのクラスを問う)、SetClassLongA で替えたアイコンのクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
 /// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前は NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
 fn get_class_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [instance, class_name, wc]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetClassInfoA";
@@ -268,8 +268,9 @@ fn get_class_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [instance, cla
     let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
     let bytes: Vec<u8> = fields.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if env.mem(win.process, |mem| mem.write(Va::new(wc), &bytes))?.is_err() {
-        return Err(unsupported(API, "書けない WNDCLASSA"));
+    // 実機は書けない出力先を access violation とする (membad プローブの gci.null/wild/ro)。
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, wc, &bytes)? {
+        return Ok(reply);
     }
     Ok(Reply::Return(u32::from(atom)))
 }

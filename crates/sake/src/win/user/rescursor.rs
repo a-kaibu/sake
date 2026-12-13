@@ -72,10 +72,15 @@ fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: 
         return Err(unsupported(api, "ASCII でない資源の名前"));
     }
     if let Some(digits) = text.strip_prefix(b"#") {
-        return match hash {
-            Hash::Refuse => Err(unsupported(api, "# で始まる資源の名前")),
-            Hash::Number => hashed_id(digits).map(|id| Name::Key(Key::Id(id))).ok_or(unsupported(api, "# の後が 16 ビットの十進の数でない資源の名前")),
-        };
+        let hashed = match hash {
+            Hash::Number => hashed_id(digits).map(Some).ok_or(unsupported(api, "# の後が 16 ビットの十進の数でない資源の名前")),
+            // 実機は他の API では # で始まる名前を字義通りの名前として引く — 普通は無くて graceful に失敗する
+            // (membad プローブの cursor.hash_arrow/hash_bad は両方 0)。下の字義の名前の道へ進む。
+            Hash::Refuse => Ok(None),
+        }?;
+        if let Some(id) = hashed {
+            return Ok(Name::Key(Key::Id(id)));
+        }
     }
     Ok(Name::Key(Key::Name(text.to_ascii_uppercase().iter().map(|byte| u16::from(*byte)).collect())))
 }

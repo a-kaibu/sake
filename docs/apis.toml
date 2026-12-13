@@ -292,7 +292,7 @@ module = "user32"
 name = "CharToOemA"
 args = 2
 contract = "元の終わりの 0 まで (0 も) バイトごとに ANSI から OEM へ写して TRUE。同じ場所へも写せる。元か先か両方が NULL なら FALSE。最後のエラーは変えない。西欧の設定 (ANSI 1252・OEM 437) の表は guest/oemchar.golden から build.rs が作る。日本語の設定 (どちらも 932) は 932 の一バイトの文字を測った 932 の表で読んで戻す。"
-unsupported = ["元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = ["日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["oemchar.golden: (char.0x00000000 から char.0x000000f0 の 16 行の表)", "oemchar.golden: char.same, char.empty, char.null_from, char.null_to, char.null_both"]
 
 [[api]]
@@ -300,7 +300,7 @@ module = "user32"
 name = "CharToOemBuffA"
 args = 3
 contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を CharToOemA と同じ表で写して TRUE。長さ 0 は何も書かずに TRUE。最後のエラーは変えない。"
-unsupported = ["元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = ["日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["oemchar.golden: charbuff.0, charbuff.3"]
 
 [[api]]
@@ -670,7 +670,7 @@ module = "kernel32"
 name = "DeleteCriticalSection"
 args = 1
 contract = "待つスレッドの無いセクションを削除し、構造の欄を書き換える。呼んだスレッドが持っていても削除できる。値を返さない。"
-unsupported = ["初期化していないクリティカルセクション", "スレッドが待っているクリティカルセクションの削除", "他のスレッドが持つクリティカルセクションの削除"]
+unsupported = ["スレッドが待っているクリティカルセクションの削除", "他のスレッドが持つクリティカルセクションの削除"]
 verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.recursion_count, deleted.owning_thread, deleted.lock_semaphore, deleted.spin_count"]
 
 [[api]]
@@ -793,7 +793,7 @@ module = "kernel32"
 name = "EnterCriticalSection"
 args = 1
 contract = "持ち主が無ければ入り (RecursionCount 1、OwningThread は呼んだスレッドの ID)、自分が持ち主なら RecursionCount を一つ増やす。他のスレッドが持つ間は待ち、LockCount は待つスレッドの数を表す (一つなら -6)。一度でも待ったセクションは、以後 LockSemaphore が -1。抜けたスレッドに起こされたら入り直す。値を返さない。"
-unsupported = ["初期化していないクリティカルセクション"]
+unsupported = ["中身の整った、初期化していないクリティカルセクション"]
 verified = ["critsec.golden: enter.lock_count, enter.owner_is_me, enter.again.recursion_count, wait.blocked, contended.lock_count, contended.lock_semaphore, after.counters.lock_semaphore, worker.entered.before, worker.entered, worker.recursion, worker.owner_ok, total"]
 
 [[api]]
@@ -1141,7 +1141,7 @@ module = "user32"
 name = "GetClassInfoA"
 args = 3
 contract = "モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (様式・手続き・クラスの追加のバイト 0・ウィンドウの追加のバイト・登録したモジュール・アイコン・カーソル・背景・メニューの名前 NULL・名前は問うたポインタ) を書いてアトムを返し、最後のエラーは変えない。無い (別のモジュールも) なら WNDCLASSA を書かずに 0 と ERROR_CLASS_DOES_NOT_EXIST。"
-unsupported = ["NULL のモジュール (システムのクラスを問う)", "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)", "書けない WNDCLASSA"]
+unsupported = ["NULL のモジュール (システムのクラスを問う)", "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)"]
 verified = ["delphiapp.golden: missing, found, lower, atom, other_instance, gone"]
 
 [[api]]
@@ -1552,7 +1552,7 @@ module = "kernel32"
 name = "GetModuleHandleA"
 args = 1
 contract = "NULL は実行ファイルを置いた基底を返す。名前は大文字と小文字を区別せずに、実行ファイルと読み込んだ DLL のファイルの名前と比べ、拡張子の無い名前には .dll を足し、終わりの . は外して拡張子を足さない。見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL は、import に書かれたか LoadLibraryA で読み込まれたままならそのハンドル (0 で埋めた一ページ)、読み込んだ後に全て放されていれば NULL と ERROR_MOD_NOT_FOUND。"
-unsupported = ["パスを含む名前", "互換層が作る DLL (kernel32 など) の名前", "互換層が作る DLL (kernel32 など) の、読み込んでいない名前"]
+unsupported = ["互換層が作る DLL (kernel32 など) の名前", "互換層が作る DLL (kernel32 など) の、読み込んでいない名前"]
 verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.exe_upper, module.exe_bare, module.exe_dot, module.missing, module.missing_bare, module.missing_dot", "dynamic.golden: ddraw.handle, ddraw.handle.once_freed, ddraw.handle.freed, kernel32.handle.after, msvcrt.handle.after"]
 
 [[api]]
@@ -1560,7 +1560,7 @@ module = "kernel32"
 name = "GetModuleHandleW"
 args = 1
 contract = "GetModuleHandleA と同じく、名前を UTF-16 で受ける。NULL は実行ファイルの基底。"
-unsupported = ["260 文字を超える名前", "パスを含む名前", "互換層が作る DLL (kernel32 など) の名前", "互換層が作る DLL (kernel32 など) の、読み込んでいない名前"]
+unsupported = ["260 文字を超える名前", "互換層が作る DLL (kernel32 など) の名前", "互換層が作る DLL (kernel32 など) の、読み込んでいない名前"]
 verified = ["modules.golden: module.null_wide, module.wide_exe, module.wide_upper, module.wide_missing"]
 
 [[api]]
@@ -2059,7 +2059,7 @@ module = "kernel32"
 name = "HeapAlloc"
 args = 3
 contract = "プロセスのヒープか HeapCreate で作ったヒープから、8 バイトの境の、少なくとも要求の大きさのブロックを返す (大きさ 0 も別のブロック。HEAP_ZERO_MEMORY なら中身は 0。最後のエラーは変えない)。確保できなければ (最大の大きさを決めたヒープで足りなければ) NULL と ERROR_NOT_ENOUGH_MEMORY。"
-unsupported = ["プロセスのヒープでも作ったヒープでもない", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗"]
+unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗"]
 verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.zero, empty, empty.distinct, huge, huge.error, many.alloc", "heapcreate.golden: alloc.nonzero, alloc.align, zero.nonzero, zero.zero, other.kept, fixed.over, fixed.inside"]
 
 [[api]]
@@ -2083,7 +2083,7 @@ module = "kernel32"
 name = "HeapFree"
 args = 3
 contract = "ブロックを解放して TRUE。NULL は何もせず TRUE (最後のエラーは変えない)。"
-unsupported = ["プロセスのヒープでも作ったヒープでもない", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
 verified = ["heap.golden: free.null, free.null.error, free, free.error, many.free", "heapcreate.golden: free"]
 
 [[api]]
@@ -2091,7 +2091,7 @@ module = "kernel32"
 name = "HeapReAlloc"
 args = 4
 contract = "ブロックを伸縮して先頭を返す。縮めればその場、伸ばせば後ろが空いていればその場で、他は新しいブロックへ前の中身を写す。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら前に頼まれた大きさから新しい大きさまでを 0 にする (内部の容量が変わらなくても)。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY (前のブロックは残る)。"
-unsupported = ["プロセスのヒープでも作ったヒープでもない", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
 verified = ["heap.golden: grown.kept, far, far.kept, far.align, shrunk.same, shrunk.kept, zeroed.grown, many.realloc, many.intact, regrow.first, regrow.zero, regrow.byte1, regrow.far.first, regrow.far.zero, wander.mismatch", "heapcreate.golden: grow.nonzero, grow.kept, grow.other"]
 
 [[api]]
@@ -2099,7 +2099,7 @@ module = "kernel32"
 name = "HeapSize"
 args = 3
 contract = "ブロックに最後に頼まれた大きさを返す (8 バイトに揃えた内部の容量ではない)。"
-unsupported = ["プロセスのヒープでも作ったヒープでもない", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
+unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗", "このヒープのブロックでない"]
 verified = ["heap.golden: regrow.shrunk.size, regrow.size, regrow.far.size, wander.mismatch", "heapcreate.golden: alloc.size, grow.size"]
 
 [[api]]
@@ -3594,7 +3594,7 @@ module = "kernel32"
 name = "LeaveCriticalSection"
 args = 1
 contract = "RecursionCount を一つ減らし、0 になれば持ち主を外し (LockCount の持ち主のビットを戻す)、待つスレッドがあれば一つを起こす。値を返さない。"
-unsupported = ["初期化していないクリティカルセクション", "持っていないスレッドが抜ける"]
+unsupported = ["持っていないスレッドが抜ける"]
 verified = ["critsec.golden: leave.two.recursion_count, leave.all.lock_count, leave.all.owner_is_zero, after.worker.lock_count, after.counters.lock_count"]
 
 [[api]]
@@ -3610,7 +3610,7 @@ module = "user32"
 name = "LoadAcceleratorsA"
 args = 2
 contract = "モジュールが NULL なら実行ファイル。資源のアクセラレータの表を名前 (大文字と小文字を区別しない) か番号で引き、(モジュール, 名前) ごとに一つの共有のハンドルを返す (何度読んでも同じ)。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"
-unsupported = ["ASCII でない資源の名前", "# で始まる資源の名前", "複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎる表の資源", "読めない表の資源", "尽きたアクセラレータの表のハンドル"]
+unsupported = ["ASCII でない資源の名前", "複数の言語のある資源", "壊れたアクセラレータの表の資源", "大きすぎる表の資源", "読めない表の資源", "尽きたアクセラレータの表のハンドル"]
 verified = ["accel.golden: load.named, load.named.again, load.lower, load.null_module, load.id, load.missing, load.missing_id"]
 
 [[api]]
@@ -3618,7 +3618,7 @@ module = "user32"
 name = "LoadCursorA"
 args = 2
 contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば (一つだけの項目は書いた大きさに関わらずその像を使う)最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "# で始まる資源の名前", "複数の言語のある資源", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル"]
+unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "複数の言語のある資源", "大きすぎる資源のカーソル", "読めない資源のカーソル", "壊れたカーソルの組", "一つでない像のカーソルの組", "32x32 の白黒でない資源のカーソル", "短い資源のカーソルの像", "像の無いカーソルの組", "尽きたカーソルのハンドル"]
 verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy, krkr.form, wide.form"]
 
 [[api]]
@@ -3626,7 +3626,7 @@ module = "user32"
 name = "LoadIconA"
 args = 2
 contract = "モジュールが NULL なら番号 32512 から 32518 (IDI_APPLICATION から IDI_SHIELD) は番号ごとに別の共有のハンドル (何度呼んでも同じ、カーソルとも重ならない) を返し、最後のエラーは変えない。番号 0・1・32511・32519・32640・0xFFFF は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。アイコンの組 (RT_GROUP_ICON) の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。アイコンの組のあるモジュールは組の名前 (大文字と小文字を区別しない) か番号で引き、在れば最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (番号の名前は別のハンドル) を返し、無い名前と像 (RT_ICON) の番号は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
-unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "# で始まる資源の名前", "複数の言語のある資源", "尽きたアイコンのハンドル"]
+unsupported = ["番号でない名前", "測っていない番号", "実行ファイルとゲストの DLL でないハンドル", "ASCII でない資源の名前", "複数の言語のある資源", "尽きたアイコンのハンドル"]
 verified = ["icons.golden: icon.0x00000000, icon.0x00007f00, icon.0x00007f06, icon.0x00007f07, own.icon", "rescursor.golden: icon, icon.error", "resicon.golden: main, main.again, main.lower, number, missing, image.id"]
 
 [[api]]
@@ -3650,7 +3650,7 @@ module = "kernel32"
 name = "LoadLibraryA"
 args = 1
 contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0 にする)、どれでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない。"
-unsupported = ["パスを含む名前", "実行ファイルと同じ所の DLL を後から読み込む", "2^32 回重ねて読み込む"]
+unsupported = ["実行ファイルと同じ所の DLL を後から読み込む", "2^32 回重ねて読み込む"]
 verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load"]
 
 [[api]]
@@ -3658,7 +3658,7 @@ module = "kernel32"
 name = "LoadLibraryExA"
 args = 3
 contract = "旗 0 は LoadLibraryA と同じ。LOAD_LIBRARY_AS_DATAFILE は区切りを含む名前を CreateFileA と同じく読み、無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND。"
-unsupported = ["0 でない予約の引数", "0・LOAD_LIBRARY_AS_DATAFILE 以外の旗", "パスを含む名前", "実行ファイルと同じ所の DLL を後から読み込む", "2^32 回重ねて読み込む", "パスの無いデータファイルの名前", "在るファイルをデータファイルとして読み込む", "ディレクトリをデータファイルとして読み込む", "1252 で ASCII 以外の文字を含む名前", "932 で読めない名前", "932 の表のサロゲート"]
+unsupported = ["0 でない予約の引数", "0・LOAD_LIBRARY_AS_DATAFILE 以外の旗", "実行ファイルと同じ所の DLL を後から読み込む", "2^32 回重ねて読み込む", "パスの無いデータファイルの名前", "在るファイルをデータファイルとして読み込む", "ディレクトリをデータファイルとして読み込む", "1252 で ASCII 以外の文字を含む名前", "932 で読めない名前", "932 の表のサロゲート"]
 verified = ["loadex.golden: data.missing, data.missing_short, data.missing_dir, plain.missing, plain.kernel32"]
 
 [[api]]
@@ -3666,7 +3666,7 @@ module = "user32"
 name = "LoadMenuA"
 args = 2
 contract = "モジュールが NULL なら実行ファイル。資源のメニュー (版 0 の形) を名前 (大文字と小文字を区別しない) か番号で引き、読むたびに新しいメニュー (サブメニューも新しく) を作ってハンドルを返す。最後のエラーは変えない。無い名前と番号は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。項目の印は MF_GRAYED (灰色) と MF_CHECKED を覚える。"
-unsupported = ["ASCII でない資源の名前", "# で始まる資源の名前", "複数の言語のある資源", "大きすぎる表の資源", "読めない表の資源", "拡張の形のメニューの資源", "壊れたメニューの資源", "深すぎるサブメニューの入れ子", "測っていないメニューの項目の印", "名前の空のメニューの項目 (区切り)", "尽きたメニューのハンドル"]
+unsupported = ["ASCII でない資源の名前", "複数の言語のある資源", "大きすぎる表の資源", "読めない表の資源", "拡張の形のメニューの資源", "壊れたメニューの資源", "深すぎるサブメニューの入れ子", "測っていないメニューの項目の印", "名前の空のメニューの項目 (区切り)", "尽きたメニューのハンドル"]
 verified = ["menu.golden: load.named, load.lower, load.null_module, load.missing, load.number, top.count, top.item, bar.count, bar.item"]
 
 [[api]]
@@ -3682,7 +3682,7 @@ module = "user32"
 name = "LoadStringA"
 args = 4
 contract = "hInstance が NULL なら実行ファイル。番号 / 16 + 1 の文字列の表の塊 (言語が一つならその言語、言語が合わなくても読む) の番号 % 16 番目の文字列を既定の ANSI コードページにし、長さ - 1 バイトまでと 0 を書いて、書いたバイト数を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない。1252 は表のそのままの対応 (0xA0-0xFF と 0x80-0x9F の 27 文字)。"
-unsupported = ["負の長さ", "実行ファイルとゲストの DLL でないハンドル", "文字列の表の無いモジュール", "塊の番号", "複数の言語のある文字列の表", "長さ 0 で無い文字列", "ANSI にできない文字", "932 で ASCII でない文字列の切り詰め", "書けない受け取り先", "4 GiB を超える文字列", "大きすぎる文字列の表の塊", "読めない文字列の表の塊", "壊れた文字列の表の塊"]
+unsupported = ["負の長さ", "実行ファイルとゲストの DLL でないハンドル", "文字列の表の無いモジュール", "塊の番号", "複数の言語のある文字列の表", "長さ 0 で無い文字列", "ANSI にできない文字", "932 で ASCII でない文字列の切り詰め", "4 GiB を超える文字列", "大きすぎる文字列の表の塊", "読めない文字列の表の塊", "壊れた文字列の表の塊"]
 verified = ["loadstr.golden: neutral.hello.ret, neutral.latin.ret, neutral.high.ret, neutral.western.ret, size.short.ret, size.one.ret, size.zero.ret, missing.in_block.ret, missing.block.ret, german.only.ret, null.instance.ret"]
 
 [[api]]
@@ -3826,7 +3826,7 @@ module = "user32"
 name = "OemToCharA"
 args = 2
 contract = "元の終わりの 0 まで (0 も) バイトごとに OEM から ANSI へ写して TRUE。同じ場所へも写せる。元か先か両方が NULL なら FALSE。最後のエラーは変えない。西欧の設定 (OEM 437・ANSI 1252) の表は guest/oemchar.golden から build.rs が作る。日本語の設定 (どちらも 932) は 932 の一バイトの文字を測った 932 の表で読んで戻す。"
-unsupported = ["元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = ["日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["oemchar.golden: (oem.0x00000000 から oem.0x000000f0 の 16 行の表)", "oemchar.golden: oem.same, oem.empty, oem.null_from, oem.null_to, oem.null_both"]
 
 [[api]]
@@ -3834,7 +3834,7 @@ module = "user32"
 name = "OemToCharBuffA"
 args = 3
 contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を OemToCharA と同じ表で写して TRUE。長さ 0 は何も書かずに TRUE。最後のエラーは変えない。"
-unsupported = ["元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = ["日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["oemchar.golden: oembuff.0, oembuff.3"]
 
 [[api]]

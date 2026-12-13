@@ -112,14 +112,17 @@ mod critsec {
         }
     }
 
-    /// 初期化していないセクションへの操作は、どれも対応範囲の外として止まる。
+    /// 初期化していないセクションへの操作は、実機の規則に従う (membad プローブの cs 系):
+    /// 入るのはデバッグ情報の連鎖を辿って access violation、抜けるのは音もなく済む。
+    /// (Try は測っていないので対応範囲の外のまま。)
     #[test]
     fn an_uninitialized_section_is_unsupported() {
-        for op in [Op::Enter, Op::Try, Op::Leave] {
-            let calls = [Call { function: op.function(), args: vec![Arg::Data(0x100)] }];
-            let mut host = FakeHost::new(Behavior::default());
-            let outcome = run(&mut host, &program(&calls, &[]), Options::default());
-            assert!(matches!(outcome.end, End::Unsupported(Unsupported::Api { case: "初期化していないクリティカルセクション", .. })), "{op:?}: {:?}", outcome.end);
-        }
+        // アドレス 0x100 のメモリはプログラムの置き場では 0 — ゼロの欄のセクション。
+        let mut host = FakeHost::new(Behavior::default());
+        let outcome = run(&mut host, &program(&[Call { function: Op::Enter.function(), args: vec![Arg::Data(0x100)] }], &[]), Options::default());
+        assert!(matches!(outcome.end, End::Exited { exception: Some(_), .. }), "enter: {:?}", outcome.end);
+        let mut host = FakeHost::new(Behavior::default());
+        let outcome = run(&mut host, &program(&[Call { function: Op::Leave.function(), args: vec![Arg::Data(0x100)] }], &[]), Options::default());
+        assert!(!matches!(outcome.end, End::Unsupported(_)), "leave: {:?}", outcome.end);
     }
 }

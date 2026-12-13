@@ -154,6 +154,10 @@ fn initialize_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs
 /// - 失敗: 変えうる env, win — 状態を消した後で合図を手放せずに止まる
 fn delete_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "DeleteCriticalSection";
+    // 実機は初期化していないクリティカルセクションの削除を音もなく済ませる (membad プローブの cs.delete_zero)。
+    if !win.sections.contains_key(&cs) {
+        return Ok(Reply::Return(0));
+    }
     let section = win.sections.get(&cs).ok_or(unknown(API))?;
     if section.waiters != 0 {
         return Err(unsupported(API, "スレッドが待っているクリティカルセクションの削除"));
@@ -208,6 +212,22 @@ fn acquire(win: &mut Windows, cs: u32, me: u32) -> Result<bool, End> {
 pub(super) fn enter(win: &mut Windows, env: &mut Env<'_>, at: At, cs: u32, retry: bool) -> Result<Reply, End> {
     let me = caller(win, at.thread)?;
     let mut retry = retry;
+    if !win.sections.contains_key(&cs) {
+        // 実機は初期化していないクリティカルセクションに入ると access violation — デバッグ情報の
+        // 指し先 (先頭の欄) を辿るので、ゼロの欄なら NULL の参照で止まる (membad プローブの cs.enter_zero/wild)。
+        // その読み出しを真似る — 指し先が読めなければそのまま例外になる。
+        let debug = env.mem(win.process, |mem| mem.read_u32(Va::new(cs)))?;
+        let debug = match debug {
+            Ok(debug) => debug,
+            Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        };
+        match env.mem(win.process, |mem| mem.read_u32(Va::new(debug)))? {
+            Ok(_) => {}
+            Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        }
+        // 指し先が読めるほど整ったメモリは、初期化したセクションと区別できない — 扱わない。
+        return Err(unsupported("EnterCriticalSection", "中身の整った、初期化していないクリティカルセクション"));
+    }
     loop {
         let section = win.sections.get_mut(&cs).ok_or(unknown("EnterCriticalSection"))?;
         if retry {
@@ -304,6 +324,10 @@ fn try_enter_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]
 /// - 順序: 持ち主を外してから起こす
 fn leave_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "LeaveCriticalSection";
+    // 実機は初期化していないクリティカルセクションを抜けるのも音もなく済ませる (membad プローブの cs.leave_zero)。
+    if !win.sections.contains_key(&cs) {
+        return Ok(Reply::Return(0));
+    }
     let me = caller(win, at.thread)?;
     let section = win.sections.get_mut(&cs).ok_or(unknown(API))?;
     if section.owner != Some(me) {

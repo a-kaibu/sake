@@ -402,20 +402,26 @@ pub(super) fn resize_bytes(win: &mut Windows, env: &mut Env<'_>, start: u32, siz
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: プロセスのヒープでも作ったヒープでもない、HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗なら `End`
-/// - 後: ハンドルの指すヒープ @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-fn check(win: &Windows, api: &'static str, heap: u32, flags: u32) -> Result<Which, End> {
+/// - 拒む: 読めるがプロセスのヒープでも作ったヒープでもないハンドル、HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗なら `End`
+/// - 後: ハンドルの指すヒープ。読めないハンドルは access violation の答え @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
+fn check(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, heap: u32, flags: u32) -> Result<Result<Which, Reply>, End> {
     if flags & !(HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY) != 0 {
         return Err(unsupported(api, "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗"));
     }
     if heap == PROCESS_HEAP {
-        return Ok(Which::Process);
+        return Ok(Ok(Which::Process));
     }
     if win.heaps.made.contains_key(&heap) {
-        return Ok(Which::Made(heap));
+        return Ok(Ok(Which::Made(heap)));
     }
-    Err(unsupported(api, "プロセスのヒープでも作ったヒープでもない"))
+    // 実機はヒープを検証しない — 見出しを読むので、読めないハンドルは access violation
+    // (membad プローブの heapalloc.wild/zero、heapfree.cross)。その読み出しを真似る。
+    match env.mem(win.process, |mem| mem.read_u32(Va::new(heap)))? {
+        Ok(_) => Err(unsupported(api, "読めるがプロセスのヒープでも作ったヒープでもないハンドル")),
+        Err(fault) => Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
+    }
 }
 
 /// # 契約
@@ -435,7 +441,10 @@ fn get_process_heap(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Re
 /// - 変える: env, win.heaps, win.allocations
 /// - 失敗: 変えうる env, win.allocations — 領域を足す途中で止まる
 fn heap_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, size]: [u32; 3]) -> Result<Reply, End> {
-    let which = check(win, "HeapAlloc", heap, flags)?;
+    let which = match check(win, env, at, "HeapAlloc", heap, flags)? {
+        Ok(which) => which,
+        Err(reply) => return Ok(reply),
+    };
     match alloc_in(win, env, which, size, flags & HEAP_ZERO_MEMORY != 0)? {
         Some(start) => Ok(Reply::Return(start)),
         None => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
@@ -451,7 +460,10 @@ fn heap_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, size]:
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
 fn heap_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, block, size]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "HeapReAlloc";
-    let which = check(win, API, heap, flags)?;
+    let which = match check(win, env, at, API, heap, flags)? {
+        Ok(which) => which,
+        Err(reply) => return Ok(reply),
+    };
     if size_in(win, which, block).is_none() {
         return Err(unsupported(API, "このヒープのブロックでない"));
     }
@@ -465,11 +477,14 @@ fn heap_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, blo
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでない (NULL を含む) なら `End`
 /// - 後: ブロックに最後に頼まれた大きさ (容量ではない) を返す @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn heap_size(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: env
+/// - 失敗: 変えうる env — ヒープの読み出しのために書き換えられる形で借りる。ゲストの状態は変えない
+fn heap_size(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, block]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "HeapSize";
-    let which = check(win, API, heap, flags)?;
+    let which = match check(win, env, at, API, heap, flags)? {
+        Ok(which) => which,
+        Err(reply) => return Ok(reply),
+    };
     let size = size_in(win, which, block).ok_or(unsupported(API, "このヒープのブロックでない"))?;
     Ok(Reply::Return(size))
 }
@@ -478,11 +493,14 @@ fn heap_size(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでないなら `End`
 /// - 後: NULL なら何もせず TRUE。他はブロックを解放して TRUE @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: win.heaps
-/// - 失敗: 何も変えない
-fn heap_free(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: env, win.heaps
+/// - 失敗: 変えうる env, win.heaps — ブロックを解放した後で止まることはない (読み出しは解放より先)
+fn heap_free(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, block]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "HeapFree";
-    let which = check(win, API, heap, flags)?;
+    let which = match check(win, env, at, API, heap, flags)? {
+        Ok(which) => which,
+        Err(reply) => return Ok(reply),
+    };
     if block == 0 {
         return Ok(Reply::Return(TRUE));
     }

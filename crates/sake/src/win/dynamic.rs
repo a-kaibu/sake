@@ -217,9 +217,8 @@ fn load(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    if text.contains(['\\', '/']) {
-        return Err(unsupported(api, "パスを含む名前"));
-    }
+    // 実機はパスを含む名前を引いて何も見付けない (membad プローブの gmh.path/unc) — 区切りを含む名前は
+    // モジュールの名前に無いので、そのまま照合すれば決して一致しない。
     let wanted = compared(&text);
     if let Some(loaded) = win.modules.iter().find(|loaded| loaded.name == wanted) {
         return Ok(Reply::Return(loaded.base));
