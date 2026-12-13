@@ -1,6 +1,7 @@
 //! 描画の関数: GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow と、描いた
 //! ウィンドウの面をホストへ見せること。
 
+use super::api::window_or_fail;
 use std::collections::BTreeMap;
 
 use super::defproc::WM_ERASEBKGND;
@@ -103,16 +104,19 @@ fn frame(window: &Window, hwnd: Hwnd, env: &Env<'_>) -> Option<Frame> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 無いウィンドウ、別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
+/// - 拒む: 別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
 /// - 後: hWnd が NULL なら画面の DC を作って返す。他はクライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(sake::screen screen::the_default_host_matches_windows) @test(sake::owndc owndc::the_default_host_matches_windows)
-/// - 変える: win
-/// - 失敗: 変えうる win — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
-pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 最後のエラーか、ウィンドウの持つ DC を作った後で、その状態が無いと分かる
+pub(super) fn get_dc(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetDC";
     if hwnd == 0 {
         return Ok(Reply::Return(win.gdi.screen_dc().ok_or(End::Limit(kome::Resource::Objects))?.0));
     }
-    let window = win.user.window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
     if window.thread != at.thread {
         return Err(unsupported(API, "別のスレッドのウィンドウ"));
     }
@@ -177,13 +181,18 @@ pub struct Painting {
 /// - 前: なし
 /// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
 /// - 後: 呼んだスレッドのウィンドウである
-/// - 失敗: 何も変えない
-fn own(win: &Windows, at: At, api: &'static str, hwnd: u32) -> Result<(), End> {
-    let window = win.user.window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn own(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: u32) -> Result<Result<(), Reply>, End> {
+    // 実機は無いウィンドウを ERROR_INVALID_WINDOW_HANDLE で 0 とする (membad プローブのウィンドウ族)。
+    let window = match super::api::window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(Err(reply)),
+    };
     if window.thread != at.thread {
         return Err(unsupported(api, "別のスレッドのウィンドウ"));
     }
-    Ok(())
+    Ok(Ok(()))
 }
 
 /// # 契約
@@ -195,7 +204,9 @@ fn own(win: &Windows, at: At, api: &'static str, hwnd: u32) -> Result<(), End> {
 /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
 pub(super) fn begin_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "BeginPaint";
-    own(win, at, API, hwnd)?;
+    if let Err(reply) = own(win, env, at, API, hwnd)? {
+        return Ok(reply);
+    }
     let handle = Hwnd(hwnd);
     let window = win.user.windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     // 更新の領域は BeginPaint で空になり、DC はその領域だけへ描く (Windows 実機: 離れた二つの
@@ -251,7 +262,9 @@ pub(super) fn begin_paint_done(win: &mut Windows, env: &mut Env<'_>, painting: P
 /// - 失敗: 変えうる env, win — DC の覚えを消した後で、DC そのものが無いと分かる
 pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, paint]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "EndPaint";
-    own(win, at, API, hwnd)?;
+    if let Err(reply) = own(win, env, at, API, hwnd)? {
+        return Ok(reply);
+    }
     let mut head = [0u8; 4];
     if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(paint), &mut head))? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
@@ -286,7 +299,9 @@ pub(super) fn invalidate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwn
     if hwnd == 0 {
         return Err(unsupported(API, "全てのウィンドウ (hWnd が NULL)"));
     }
-    own(win, at, API, hwnd)?;
+    if let Err(reply) = own(win, env, at, API, hwnd)? {
+        return Ok(reply);
+    }
     let bounds = super::seq::window_bounds(win, Hwnd(hwnd))?;
     let area = if rect == 0 {
         bounds
@@ -317,7 +332,9 @@ pub(super) fn invalidate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwn
 /// - 失敗: 変えうる env, win — WM_PAINT を送る列を積んだ後で止まる
 pub(super) fn update_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "UpdateWindow";
-    own(win, at, API, hwnd)?;
+    if let Err(reply) = own(win, env, at, API, hwnd)? {
+        return Ok(reply);
+    }
     let window = win.user.window(hwnd).ok_or(state("ウィンドウが無い"))?;
     if !window.visible || window.update.is_empty() {
         return Ok(Reply::Return(TRUE));

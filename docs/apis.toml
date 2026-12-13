@@ -244,7 +244,7 @@ module = "user32"
 name = "BeginPaint"
 args = 2
 contract = "更新の領域を空にし、その領域だけへ描く DC を返す (離れた二つの矩形の間は描かない)。消去を求められていれば (見せたとき、InvalidateRect の bErase) WM_ERASEBKGND をその DC で送る。PAINTSTRUCT の hdc・fErase・rcPaint (更新の領域を囲む矩形)・fRestore (0)・fIncUpdate (0) を書く。fErase は最後の WM_ERASEBKGND が 0 を返したか (消すまで立ったまま。bErase の無い InvalidateRect の後も)。CS_OWNDC のクラスのウィンドウは、描ける範囲を更新の領域にしたウィンドウの持つ DC を返す。"
-unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ"]
+unsupported = ["別のスレッドのウィンドウ"]
 verified = ["gui.golden: paint, paint.blt", "owndc.golden: own.paint.same"]
 
 [[api]]
@@ -818,7 +818,7 @@ module = "user32"
 name = "EndPaint"
 args = 2
 contract = "BeginPaint の DC を消して TRUE (ウィンドウの持つ DC は消さずに、描ける範囲をクライアントの全体へ戻す)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
-unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ", "GetDC の DC", "別のウィンドウの BeginPaint の DC", "BeginPaint で得ていない DC"]
+unsupported = ["別のスレッドのウィンドウ", "GetDC の DC", "別のウィンドウの BeginPaint の DC", "BeginPaint で得ていない DC"]
 verified = ["gui.golden: paint.end", "owndc.golden: own.paint.end"]
 
 [[api]]
@@ -1297,7 +1297,7 @@ module = "user32"
 name = "GetDC"
 args = 1
 contract = "hWnd が NULL なら画面 (1024x768、32 ビット) の DC を返す (描くことは扱わない)。呼んだスレッドのウィンドウのクライアントへ描く DC を返す (原点 0、白のブラシ、描ける範囲はクライアントの全体。外の GetPixel は CLR_INVALID)。画素はウィンドウの面 (32 ビット) にあり、BeginPaint の DC と同じ面へ描く。CS_OWNDC のクラスのウィンドウは、いつもウィンドウの持つ一つの DC を返す (選んだものと原点は残る)。"
-unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ"]
+unsupported = ["別のスレッドのウィンドウ"]
 verified = ["screen.golden: screen, release", "gui.golden: pixels.show, direct.pixel", "owndc.golden: own.dc, own.again.same, own.after_release.same, own.brush.kept, own.origin.x, own.origin.y, own.after_paint.same, plain.dc, plain.distinct"]
 
 [[api]]
@@ -4073,7 +4073,7 @@ module = "user32"
 name = "InvalidateRect"
 args = 3
 contract = "矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。"
-unsupported = ["全てのウィンドウ (hWnd が NULL)", "無いウィンドウ", "別のスレッドのウィンドウ", "隠れたウィンドウ"]
+unsupported = ["全てのウィンドウ (hWnd が NULL)", "別のスレッドのウィンドウ", "隠れたウィンドウ"]
 verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second"]
 
 [[api]]
@@ -4132,7 +4132,7 @@ module = "user32"
 name = "IsWindowVisible"
 args = 1
 contract = "見えるウィンドウは TRUE、隠れたウィンドウは FALSE。"
-unsupported = ["無いウィンドウ"]
+unsupported = []
 verified = ["sdlwindow.golden: created, shown, foreground"]
 
 [[api]]
@@ -4140,7 +4140,7 @@ module = "user32"
 name = "IsZoomed"
 args = 1
 contract = "ウィンドウは最大化できないので FALSE。"
-unsupported = ["無いウィンドウ"]
+unsupported = []
 verified = ["sdlwindow.golden: zoomed, zoomed.again"]
 
 [[api]]
@@ -4832,7 +4832,7 @@ module = "user32"
 name = "RemovePropA"
 args = 2
 contract = "プロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外すと、在ったときだけグローバルのアトムの参照の数を一つ減らす。アトムで外しても参照の数は変えない。"
-unsupported = ["無いウィンドウ", "表に無い名前", "付けたときと違う形の名前で外すプロパティ", "MAKEINTATOM(0) のプロパティ", "整数のアトムの形か誤りのあるプロパティの名前", "256 バイトより長いアトムの名前", "ASCII でないアトムの名前", "# の無い数字だけのアトムの名前", "測っていない形の整数のアトムの名前"]
+unsupported = ["表に無い名前", "付けたときと違う形の名前で外すプロパティ", "MAKEINTATOM(0) のプロパティ", "整数のアトムの形か誤りのあるプロパティの名前", "256 バイトより長いアトムの名前", "ASCII でないアトムの名前", "# の無い数字だけのアトムの名前", "測っていない形の整数のアトムの名前"]
 verified = ["atoms.golden: prop.remove, prop.remove.again, prop.remove.atom, prop.refs.removed, prop.refs.set_remove, prop.refs.atom_removed"]
 
 [[api]]
@@ -5238,7 +5238,7 @@ module = "user32"
 name = "SetPropA"
 args = 3
 contract = "名前で付けるとグローバルのアトムを足し (呼ぶたびに参照の数が増える)、そのアトムのプロパティのデータを置き換えるか足して TRUE (最後のエラーは変えない)。MAKEINTATOM で付けても参照の数は変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 (アトムは足さない)。名前で付けたプロパティのあるウィンドウを壊すと、プロパティごとに参照の数を一つ減らす。"
-unsupported = ["MAKEINTATOM(0) のプロパティ", "整数のアトムの形か誤りのあるプロパティの名前", "アトムの番号か参照の数が尽きた", "無いウィンドウ", "256 バイトより長いアトムの名前", "ASCII でないアトムの名前", "# の無い数字だけのアトムの名前", "測っていない形の整数のアトムの名前"]
+unsupported = ["MAKEINTATOM(0) のプロパティ", "整数のアトムの形か誤りのあるプロパティの名前", "アトムの番号か参照の数が尽きた", "256 バイトより長いアトムの名前", "ASCII でないアトムの名前", "# の無い数字だけのアトムの名前", "測っていない形の整数のアトムの名前"]
 verified = ["atoms.golden: prop.set, prop.set.again, prop.atom.set, prop.int, prop.zero, prop.null.set, prop.refs.zero, prop.refs.destroyed, prop.refs.twice_destroyed, prop.refs.atom_destroyed"]
 
 [[api]]
@@ -5417,23 +5417,7 @@ module = "user32"
 name = "ShowWindow"
 args = 2
 contract = "隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。"
-unsupported = [
-    "無いウィンドウ",
-    "別のスレッドのウィンドウ",
-    "枠つきのウィンドウへの SW_SHOWDEFAULT の他の表示の指定",
-    "見える枠つきのウィンドウを見せる",
-    "メニューの行の無い枠つきのウィンドウを見せる",
-    "WM_SIZE と WM_MOVE を送った後の枠つきのウィンドウを見せる",
-    "他のアプリが前面でないか活性のウィンドウがあるときに枠つきのウィンドウを見せる",
-    "見えるウィンドウへの SW_SHOWNORMAL",
-    "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定",
-    "他のアプリが前面のときにウィンドウを見せる",
-    "同じスレッドの別のウィンドウからの活性化",
-    "手続きが書き換えた WINDOWPOS",
-    "クライアントの位置か大きさの片方だけが変わる枠の変化",
-    "非活性化を拒む WM_NCACTIVATE",
-    "別のウィンドウからのフォーカスの移動"
-]
+unsupported = ["別のスレッドのウィンドウ", "枠つきのウィンドウへの SW_SHOWDEFAULT の他の表示の指定", "見える枠つきのウィンドウを見せる", "メニューの行の無い枠つきのウィンドウを見せる", "WM_SIZE と WM_MOVE を送った後の枠つきのウィンドウを見せる", "他のアプリが前面でないか活性のウィンドウがあるときに枠つきのウィンドウを見せる", "見えるウィンドウへの SW_SHOWNORMAL", "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定", "他のアプリが前面のときにウィンドウを見せる", "同じスレッドの別のウィンドウからの活性化", "手続きが書き換えた WINDOWPOS", "クライアントの位置か大きさの片方だけが変わる枠の変化", "非活性化を拒む WM_NCACTIVATE", "別のウィンドウからのフォーカスの移動"]
 verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects"]
 
 [[api]]
@@ -5607,7 +5591,7 @@ module = "user32"
 name = "UpdateWindow"
 args = 1
 contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。無ければ何も送らずに TRUE。"
-unsupported = ["無いウィンドウ", "別のスレッドのウィンドウ"]
+unsupported = ["別のスレッドのウィンドウ"]
 verified = ["gui.golden: update, update.again, apart.update"]
 
 [[api]]

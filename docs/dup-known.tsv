@@ -69,3 +69,4 @@ fragment	crates/sake/src/win/dsound/buffer.rs#query_interface_buffer crates/sake
 fragment	crates/sake/src/win/dsound/buffer.rs#query_interface_buffer crates/sake/src/win/dsound/notify.rs#query_interface_notify	COM の QueryInterface の IID の検査と出力の検証は、バッファと通知の並行で同じ規則。意図した写し
 fragment	crates/sake/src/win/gdi/regions.rs#get_region_data crates/sake/src/win/gdi/regions.rs#get_rgn_box crates/sake/src/win/gdi/regions.rs#pt_in_region crates/sake/src/win/gdi/regions.rs#rect_in_region	領域でないハンドルなら 0 を返す検証と写しの形は測った規則で同じ — 読んだ後の処理は関数ごとに違うので共通にすると分岐が増える。意図した写し
 fragment	crates/sake/src/win/global.rs#free crates/sake/src/win/global.rs#lock	ブロックでない手を ERROR_INVALID_HANDLE にする検証の形は測った規則で同じ — 後の処理は関数ごとに違う。意図した写し
+fragment	crates/sake/src/win/user/input_api.rs#own_window crates/sake/src/win/user/paint.rs#own	無いウィンドウを ERROR_INVALID_WINDOW_HANDLE にする検証の形は測った規則で同じ — paint は結果を返さない。意図した写し

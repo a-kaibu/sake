@@ -10,6 +10,7 @@
 use super::input::{OTHER_APP_THREAD, SWP_ZORDER, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deliver};
 use super::input_api::OTHER_APP_WINDOW;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use super::api::window_or_fail;
 use super::{Hwnd, Rect};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -100,10 +101,13 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
 /// - 前: なし
 /// - 拒む: 無いウィンドウなら `End`
 /// - 後: 見えれば TRUE、隠れていれば FALSE
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn is_window_visible(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    let window = win.user.window(hwnd).ok_or(unsupported("IsWindowVisible", "無いウィンドウ"))?;
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn is_window_visible(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+    let window = match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
     Ok(Reply::Return(u32::from(window.visible)))
 }
 
@@ -111,11 +115,13 @@ fn is_window_visible(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]
 /// - 前: なし
 /// - 拒む: 無いウィンドウなら `End`
 /// - 後: ウィンドウは最大化できない (WS_MAXIMIZE を持たない) ので FALSE
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn is_zoomed(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    win.user.window(hwnd).ok_or(unsupported("IsZoomed", "無いウィンドウ"))?;
-    Ok(Reply::Return(FALSE))
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn is_zoomed(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+    match window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(_) => Ok(Reply::Return(FALSE)),
+        Err(reply) => Ok(reply),
+    }
 }
 
 /// # 契約

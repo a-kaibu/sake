@@ -68,13 +68,18 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 /// - 前: なし
 /// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
 /// - 後: 呼んだスレッドの、見えるか隠れたそのウィンドウ
-/// - 失敗: 何も変えない
-fn own_window<'w>(win: &'w Windows, at: At, api: &'static str, hwnd: u32) -> Result<&'w super::Window, End> {
-    let window = win.user.window(hwnd).ok_or_else(|| unsupported(api, "無いウィンドウ"))?;
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn own_window<'w>(win: &'w Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: u32) -> Result<Result<&'w super::Window, Reply>, End> {
+    // 実機は無いウィンドウを ERROR_INVALID_WINDOW_HANDLE で 0 とする (membad プローブの showwin.brush/wild)。
+    let window = match super::api::window_or_fail(win, env, at, hwnd, 0)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(Err(reply)),
+    };
     if window.thread != at.thread {
         return Err(unsupported(api, "別のスレッドのウィンドウ"));
     }
-    Ok(window)
+    Ok(Ok(window))
 }
 
 /// 活性のウィンドウが別のスレッドのものなら、それを非活性にする (そのスレッドへ積む)。前に活性
@@ -110,7 +115,10 @@ pub(super) fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api:
 /// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る
 pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, command]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "ShowWindow";
-    let window = own_window(win, at, API, hwnd)?;
+    let window = match own_window(win, env, at, API, hwnd)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
     // 隠れたウィンドウを隠しても何も送らず、前は隠れていたと返す (SDL 1.2 は作った直後に隠す)。
     if !window.visible && command == SW_HIDE {
         return Ok(Reply::Return(FALSE));
@@ -223,7 +231,10 @@ fn show_framed(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, comma
 /// - 順序: 前の活性を外してから活性化の列を送る
 pub(super) fn set_foreground_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "SetForegroundWindow";
-    let window = own_window(win, at, API, hwnd)?;
+    let window = match own_window(win, env, at, API, hwnd)? {
+        Ok(window) => window,
+        Err(reply) => return Ok(reply),
+    };
     if !window.visible {
         return Err(unsupported(API, "隠れたウィンドウ"));
     }
@@ -294,7 +305,9 @@ pub(super) fn set_focus(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u
     if hwnd == 0 {
         return Err(unsupported(API, "NULL (フォーカスを外す)"));
     }
-    own_window(win, at, API, hwnd)?;
+    if let Err(reply) = own_window(win, env, at, API, hwnd)? {
+        return Ok(reply);
+    }
     let handle = Hwnd(hwnd);
     super::msg::ensure_queue(win, env, at.thread)?;
     let current = super::msg::queue(win, at.thread)?.focus;

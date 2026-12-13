@@ -89,7 +89,10 @@ fn set_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name, data]: 
         Key::Text(text) => (win.atoms.add(&text).ok_or(unsupported(API, "アトムの番号か参照の数が尽きた"))?, true),
         Key::Raise(reply) => return Ok(reply),
     };
-    let window = win.user.windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, "無いウィンドウ"))?;
+    if !win.user.windows.contains_key(&Hwnd(hwnd)) {
+        return Ok(win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0)?);
+    }
+    let window = win.user.windows.get_mut(&Hwnd(hwnd)).ok_or(crate::win::state("ウィンドウが無い"))?;
     match window.props.iter_mut().find(|prop| prop.atom == atom) {
         Some(prop) => {
             prop.data = data;
@@ -137,7 +140,7 @@ fn get_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name]: [u32; 
 fn remove_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "RemovePropA";
     if win.user.window(hwnd).is_none() {
-        return Err(unsupported(API, "無いウィンドウ"));
+        return Ok(win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0)?);
     }
     let (atom, by_name) = match key(win, env, at, API, name)? {
         Key::Atom(atom) => (atom, false),
