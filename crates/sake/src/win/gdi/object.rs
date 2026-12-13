@@ -296,9 +296,9 @@ fn brush_object(win: &Windows, env: &mut Env<'_>, at: At, brush: Brush, size: u3
         return Err(unsupported("GetObjectA", "ブラシに 8 より小さい大きさ"));
     }
     let words = match brush {
-        Brush::Solid(color) => [0, color.colorref(), 0],
+        Brush::Solid(color) => [0, color, 0],
         Brush::Hollow => [1, 0, 0],
-        Brush::Hatch(color, style) => [2, color.colorref(), style],
+        Brush::Hatch(color, style) => [2, color, style],
         Brush::Dib { .. } => [5, 0, 0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();

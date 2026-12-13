@@ -503,8 +503,7 @@ pub fn stock_objects(golden: &str) -> Result<String, String> {
         }
         let object = match (section.kind, section.words.as_slice(), &section.face) {
             (OBJ_BRUSH, [0, color, 0], None) if *color <= 0x00FF_FFFF => {
-                let [red, green, blue, _] = color.to_le_bytes();
-                format!("Object::Brush(Brush::Solid(Rgb {{ red: {red}, green: {green}, blue: {blue} }}))")
+                format!("Object::Brush(Brush::Solid({color:#x}))")
             }
             (OBJ_BRUSH, [1, 0, 0], None) => "Object::Brush(Brush::Hollow)".to_owned(),
             (OBJ_PEN, [style, width, 0, color], None) => format!("Object::Pen(Pen {{ style: {style}, width: {width}, color: {color:#x}, ext: false }}, Life::Live)"),

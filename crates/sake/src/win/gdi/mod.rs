@@ -70,12 +70,13 @@ const SYSTEM_FONT: u32 = 13;
 /// ブラシ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Brush {
-    /// 一色。
-    Solid(Rgb),
+    /// 一色。生の COLORREF — PALETTEINDEX・PALETTERGB の形式もそのまま覚え、塗るときに解釈する
+    /// (membad プローブの pal.brushidx/brushrgb — 実機は作れる)。
+    Solid(u32),
     /// 何も塗らない (NULL_BRUSH)。
     Hollow,
-    /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。
-    Hatch(Rgb, u32),
+    /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。色は生の COLORREF。
+    Hatch(u32, u32),
     /// ビットマップの模様 (CreateDIBPatternBrushPt): 作ったときに写した上から下の行順の色を
     /// ビットマップの大きさで並べたもの (8x8 に切らない — 実機は大きさのままタイルに並べる)。
     Dib {

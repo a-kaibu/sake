@@ -54,6 +54,8 @@ IMPORT int WINAPI TextOutA(HANDLE dc, int x, int y, LPCSTR text, int len);
 IMPORT int WINAPI GetObjectA(HANDLE obj, int size, void *out);
 IMPORT int WINAPI DeleteObject(HANDLE obj);
 IMPORT HANDLE WINAPI CreateSolidBrush(DWORD color);
+IMPORT HANDLE WINAPI CreateHatchBrush(int style, DWORD color);
+IMPORT DWORD WINAPI SetBkColor(HANDLE dc, DWORD color);
 IMPORT HANDLE WINAPI CreateRectRgn(int l, int t, int r, int b);
 IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
 IMPORT HANDLE WINAPI MoveToEx(HANDLE dc, int x, int y, void *out);
@@ -960,6 +962,12 @@ static void body(void) {
         }
         break;
     case 297: call_result = (DWORD)BitBlt((HANDLE)call_args[0], 0, 0, 1, 1, (HANDLE)call_args[0], 0, 0, 0xcc0020); break;
+    case 306: call_result = SetPixel((HANDLE)colordc, 0, 0, call_args[0]); break;
+    case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
+    case 301: call_result = (DWORD)SetTextColor((HANDLE)dc, call_args[0]); break;
+    case 302: call_result = (DWORD)SetBkColor((HANDLE)dc, call_args[0]); break;
+    case 303: call_result = (DWORD)CreateHatchBrush(2, call_args[0]); break;
+    case 304: call_result = SetPixel((HANDLE)dc, 0, 0, call_args[0]); break;
     case 298:
         {
             DWORD got;
@@ -2359,6 +2367,31 @@ void entry(void) {
     measure("addfont.inwild", 187, 1, (DWORD)(pages + 0xc00), 0);
     measure("addfont.outnull", 187, (DWORD)(pages + 0x300), 0, 0);
     measure("addfont.outro", 187, (DWORD)(pages + 0x300), (DWORD)readonly_page, 0);
+    measure("pal.brushidx", 300, 0x01000005, 0, 0);
+    measure("pal.brushrgb", 300, 0x02000005, 0, 0);
+    measure("pal.brushctl", 300, 0x00000005, 0, 0);
+    measure("pal.tcidx", 301, 0x01000005, 0, 0);
+    measure("pal.tcrgb", 301, 0x02000005, 0, 0);
+    measure("pal.tcctl", 301, 0x00000005, 0, 0);
+    measure("pal.bkidx", 302, 0x01000005, 0, 0);
+    measure("pal.hatchidx", 303, 0x01000005, 0, 0);
+    measure("pal.setpxidx", 304, 0x01000005, 0, 0);
+    measure("pal.setpxrgb", 304, 0x02000005, 0, 0);
+    measure("pal.setpxctl", 304, 0x00000005, 0, 0);
+    measure("pal.mgreen", 304, 0x0000ff00, 0, 0);
+    measure("pal.mred", 304, 0x000000ff, 0, 0);
+    measure("pal.mblue", 304, 0x00ff0000, 0, 0);
+    measure("pal.myellow", 304, 0x0000ffff, 0, 0);
+    measure("pal.mgray7f", 304, 0x007f7f7f, 0, 0);
+    measure("pal.mgray80", 304, 0x00808080, 0, 0);
+    measure("pal.midx5", 304, 0x01000005, 0, 0);
+    measure("pal.cidx0", 306, 0x01000000, 0, 0);
+    measure("pal.cidx5", 306, 0x01000005, 0, 0);
+    measure("pal.cidx255", 306, 0x010000ff, 0, 0);
+    measure("pal.cidx300", 306, 0x0100012c, 0, 0);
+    measure("pal.cidxbig", 306, 0x01ff0005, 0, 0);
+    measure("pal.crgb", 306, 0x02112233, 0, 0);
+    measure("pal.cctl", 306, 0x00112233, 0, 0);
     measure("etorect.wild", 234, 1, 0, 0);
     measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
     measure("etorect.null", 234, 0, 0, 0);

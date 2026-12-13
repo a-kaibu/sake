@@ -475,7 +475,6 @@ fn create_hatch_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [style, color]:
     if style.cast_signed() < 0 {
         return Ok(Reply::Return(0));
     }
-    let color = Rgb::from_colorref(color).ok_or(unsupported(API, "PALETTEINDEX・PALETTERGB の色"))?;
     let handle = win.gdi.insert(Object::Brush(Brush::Hatch(color, style))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -587,8 +586,7 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [pa
 /// - 後: その色の単色のブラシを作り、ハンドルを返す @test(sake::dcstate dcstate::the_default_host_matches_windows)
 /// - 変える: win.gdi
 /// - 失敗: 何も変えない
-pub(super) fn solid_brush(win: &mut Windows, api: &'static str, color: u32) -> Result<Reply, End> {
-    let color = Rgb::from_colorref(color).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の色"))?;
+pub(super) fn solid_brush(win: &mut Windows, _api: &'static str, color: u32) -> Result<Reply, End> {
     let handle = win.gdi.insert(Object::Brush(Brush::Solid(color))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }

@@ -156,18 +156,20 @@ pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<R
     match (format, kind) {
         (Format::Screen, COLORREF | PALETTERGB) => Ok(Rgb { red, green, blue }),
         (Format::Screen, PALETTEINDEX) => {
-            if blue != 0 {
-                return Err(unsupported(api, "上位の語が 0 でない PALETTEINDEX"));
-            }
-            let entry = DEFAULT_ENTRIES.get(usize::from(u16::from_le_bytes([red, green]))).ok_or(unsupported(api, "標準のパレットの外の PALETTEINDEX"))?;
+            // 実機: 番号は下位の語だけで、上位の語は無視する (membad プローブの pal.cidxbig)。
+            // 標準のパレットの外の番号は黒になる (membad プローブの pal.cidx255/cidx300)。
+            let Some(entry) = DEFAULT_ENTRIES.get(usize::from(u16::from_le_bytes([red, green]))) else {
+                return Ok(BLACK);
+            };
             let [red, green, blue, _] = entry.to_le_bytes();
             Ok(Rgb { red, green, blue })
         }
-        (Format::Mono, COLORREF) => {
-            if red != green || green != blue {
-                return Err(unsupported(api, "白黒のビットマップへの灰色でない色"));
-            }
-            Ok(if red >= MONO_WHITE { WHITE } else { BLACK })
+        (Format::Mono, COLORREF | PALETTERGB | PALETTEINDEX) => {
+            // 実機: 赤・緑・青の平均の明るさが 0x80 以上なら白、他は黒 — 灰色でなくてもよい
+            // (membad プローブの pal.mgreen/myellow/mgray7f/mgray80 — 緑だけは黒、黄は白)。
+            let color = Rgb::resolve_colorref(value).ok_or(state("確かめた形式の色"))?;
+            let brightness = (u32::from(color.red) + u32::from(color.green) + u32::from(color.blue)) / 3;
+            Ok(if brightness >= u32::from(MONO_WHITE) { WHITE } else { BLACK })
         }
         (Format::Screen, _) | (Format::Mono, _) => Err(unsupported(api, "COLORREF・PALETTEINDEX・PALETTERGB でない色")),
     }

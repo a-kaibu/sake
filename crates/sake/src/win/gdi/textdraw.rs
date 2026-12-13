@@ -143,14 +143,13 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
         None => None,
     };
     if let Some(area) = fill_area {
-        let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
         let (l, t) = (area.left.wrapping_add(dx0), area.top.wrapping_add(dy0));
         let (r, b) = (area.right.wrapping_add(dx0), area.bottom.wrapping_add(dy0));
-        fill(win, env, api, &target, Area { left: l, top: t, right: r, bottom: b }, Brush::Solid(back), super::draw::PATCOPY)?;
+        fill(win, env, api, &target, Area { left: l, top: t, right: r, bottom: b }, Brush::Solid(attributes.background), super::draw::PATCOPY)?;
     }
 
     // 文字の画素: ペンは文字ごとの進みで進む。
-    let color = Rgb::from_colorref(attributes.text).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の文字の色"))?;
+    let color = Rgb::resolve_colorref(attributes.text).ok_or(unsupported(api, "測っていない形式の文字の色"))?;
     let raw = super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
     let mut set = std::collections::BTreeSet::new();
     if !cps.is_empty() {

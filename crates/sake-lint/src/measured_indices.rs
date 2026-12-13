@@ -99,8 +99,8 @@ const KEEPS: [(&str, &str, &str); 61] = [
     (INTERLOCKED_RS, "exchange(win, env, at, target, move |_| value, Answer::Old)", "InterlockedExchange が前の値を返さない (guest/krkrboot.golden の exchange)"),
     (FILEVERSION_RS, "len.saturating_mul(2).saturating_add(4)", "GetFileVersionInfoSizeA が資源の長さの 2 倍 + 4 を返さない (guest/krkrpaths.golden の size)"),
     (FILEVERSION_RS, "found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "VerQueryValueA の文字の値の ANSI の写しが資源の長さ + 4 + 値の位置に無い (guest/krkrpaths.golden の query.version)"),
-    (DEVICE_RS, "Ok(if red >= MONO_WHITE { WHITE } else { BLACK })", "白黒の装置のビットマップの SetPixel が 0x80 の灰色を白、0x7F を黒にしない (guest/devbitmap.golden の mono.gray・mono.dark)"),
-    (DEVICE_RS, "let entry = DEFAULT_ENTRIES.get(", "32 ビットの装置のビットマップの PALETTEINDEX が標準のパレットの色にならない (guest/devbitmap.golden の palette_index)"),
+    (DEVICE_RS, "Ok(if brightness >= u32::from(MONO_WHITE) { WHITE } else { BLACK })", "白黒の装置のビットマップの SetPixel が 0x80 の灰色を白、0x7F を黒にしない (guest/devbitmap.golden の mono.gray・mono.dark)"),
+    (DEVICE_RS, "let Some(entry) = DEFAULT_ENTRIES.get(", "32 ビットの装置のビットマップの PALETTEINDEX が標準のパレットの色にならない (guest/devbitmap.golden の palette_index)"),
     (FIND_RS, "return win.fail(env, at.thread, WinError::NOACCESS, FALSE);", "閉じた検索のハンドルの FindClose が ERROR_NOACCESS にならない (guest/findfile.golden の list.close.again.error)"),
     (FIND_RS, "if !root {\n        all.extend(dots);", "根でないディレクトリの検索が . と .. を先に返さない (guest/findfile.golden の all.entry)"),
     (PATH_RS, "let upper: String = name.chars().map(upper).collect();", "検索の順が NTFS の大文字の表の順でない"),
@@ -306,7 +306,7 @@ fn quiet_special_folder(repo: &mut Repo) {
 
 /// 自己試験: 白黒の装置のビットマップで 0x80 の灰色を黒にする。
 fn mono_gray_black(repo: &mut Repo) {
-    repo.edit(DEVICE_RS, |text| text.replace("Ok(if red >= MONO_WHITE { WHITE } else { BLACK })", "Ok(if red > MONO_WHITE { WHITE } else { BLACK })"));
+    repo.edit(DEVICE_RS, |text| text.replace("Ok(if brightness >= u32::from(MONO_WHITE) { WHITE } else { BLACK })", "Ok(if brightness > u32::from(MONO_WHITE) { WHITE } else { BLACK })"));
 }
 
 /// 自己試験: EnumWindows が古いウィンドウから呼ぶ。

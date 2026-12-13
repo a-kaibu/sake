@@ -168,6 +168,29 @@ impl Rgb {
         (flags == 0).then_some(Rgb { red, green, blue })
     }
 
+    /// 生の COLORREF を色に解釈する — PALETTEINDEX は標準のパレットの項目 (外は黒)、
+    /// PALETTERGB は赤・緑・青そのまま (membad プローブの pal.cidx5/cidxbig/crgb — 32 ビットの装置で測った規則)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 上位のバイトが 0・1・2 でなければ `None`
+    /// - 後: 解釈した色。PALETTEINDEX の番号は下位の語だけで上位の語は無視する @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+    pub fn resolve_colorref(value: u32) -> Option<Rgb> {
+        let [red, green, blue, flags] = value.to_le_bytes();
+        match flags {
+            0 | 2 => Some(Rgb { red, green, blue }),
+            1 => {
+                let Some(entry) = super::palette::DEFAULT_ENTRIES.get(usize::from(u16::from_le_bytes([red, green]))) else {
+                    return Some(Rgb { red: 0, green: 0, blue: 0 });
+                };
+                let [red, green, blue, _] = entry.to_le_bytes();
+                Some(Rgb { red, green, blue })
+            }
+            _ => None,
+        }
+    }
+
     /// COLORREF (0x00BBGGRR)。
     ///
     /// # 契約

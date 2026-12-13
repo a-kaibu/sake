@@ -266,6 +266,7 @@ pub(super) fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attribut
     let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"));
     match brush {
         Brush::Solid(color) => {
+            let color = Rgb::resolve_colorref(color).ok_or(unsupported(api, "測っていない形式の色"))?;
             if mono {
                 let [even, odd] = device::mono_brush(api, color)?;
                 Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
@@ -275,11 +276,12 @@ pub(super) fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attribut
         }
         Brush::Hollow => Err(unsupported(api, "中空のブラシで塗る ROP")),
         Brush::Hatch(color, style) => {
+            let color = Rgb::resolve_colorref(color).ok_or(unsupported(api, "測っていない形式の色"))?;
             if mono {
                 return Err(unsupported(api, "白黒のビットマップへの網かけのブラシ"));
             }
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
-            let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
+            let back = Rgb::resolve_colorref(attributes.background).ok_or(unsupported(api, "測っていない形式の背景の色"))?;
             Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
         }
         Brush::Dib { width, height, cells, alpha } => {
@@ -3584,7 +3586,7 @@ fn target_of_source(win: &Windows, api: &'static str, handle: u32) -> Result<Tar
 /// - 後: COLORREF の赤・緑・青
 /// - 失敗: 何も変えない
 fn color(api: &'static str, value: u32) -> Result<Rgb, End> {
-    Rgb::from_colorref(value).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の色"))
+    Rgb::resolve_colorref(value).ok_or(unsupported(api, "測っていない形式の色"))
 }
 
 /// 論理の点の装置の座標。clip の外なら `None`。
@@ -4891,7 +4893,7 @@ pub(crate) fn fill_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect,
     // 実機はブラシでないハンドルでも型を見ずに 1 を返して塗る — 領域や DC を渡しても成功する
     // (membad プローブの fillrect.rgn_brush/dc_brush)。オブジェクトの内部をブラシの配置で読むので
     // 色は意味をなさない — 黒のべた塗りで代用する。表に無いハンドルは unsupported のまま。
-    let brush = win.gdi.brush(Hgdi(brush)).unwrap_or(super::Brush::Solid(Rgb { red: 0, green: 0, blue: 0 }));
+    let brush = win.gdi.brush(Hgdi(brush)).unwrap_or(super::Brush::Solid(0));
     let [mut left, mut top, mut right, mut bottom] = match read_rect(win, env, at, rect)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
