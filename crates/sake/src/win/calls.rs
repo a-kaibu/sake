@@ -98,6 +98,18 @@ impl Windows {
             Err(fault) => return self.raise(env, thread, access_violation(addr, fault)),
         };
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
+        // COM の方法 (IUnknown の三件を除く) は this を検証しない — 読めない this ならメモリを
+        // 読んだ実機と同じく access violation (membad プローブの comdd.s3-s27_null)。
+        // IUnknown の三件は実機がポインタを検証して graceful に返すので除く。
+        if let GateTarget::Method(_, slot) = target
+            && slot > 2
+            && count > 0
+        {
+            let this = Va::new(args[0]);
+            if let Err(fault) = env.mem(self.process, |mem| mem.read_u32(this))? {
+                return self.raise(env, thread, access_violation(addr, fault));
+            }
+        }
         let call = api::Call { thread, eip: addr, args: args.get(..count).ok_or(state("引数の数"))? };
         if spec.module == "user32" {
             self.user.metrics.saw(spec.name);

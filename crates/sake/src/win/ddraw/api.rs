@@ -326,6 +326,10 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
 /// - 変える: win.ddraw
 /// - 失敗: 何も変えない
 pub(super) fn add_ref(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    // 実機はオブジェクトでないポインタ (NULL・野性・読み取り専用のどれでも) を検証し、エラーを変えずに 0 を返す (membad プローブの comdd.addref_null/one/ro/edge)。
+    if !win.ddraw.objects.contains_key(&this) {
+        return Ok(Reply::Return(0));
+    }
     let api = win.ddraw.objects.get(&this).map_or(ANY_ADD_REF, |object| method_name(&object.kind, true));
     Ok(Reply::Return(retain(win, api, this)?))
 }
@@ -355,8 +359,9 @@ pub(super) fn retain(win: &mut Windows, api: &'static str, this: u32) -> Result<
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `drop_ref` に従う
 pub(super) fn release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+    // 実機はオブジェクトでないポインタを検証し、エラーを変えずに 0 を返す (membad プローブの comdd.release_null)。
     if !win.ddraw.objects.contains_key(&this) {
-        return Err(unsupported(ANY_RELEASE, "DirectDraw のオブジェクトでないポインタ"));
+        return Ok(Reply::Return(0));
     }
     Ok(Reply::Return(drop_ref(win, env, this)?))
 }
@@ -496,6 +501,10 @@ fn direct_draw_create_ex(win: &mut Windows, env: &mut Env<'_>, _: At, [driver, o
 /// - 順序: 参照を増やすか作ってから番地を書く
 pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, iid, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::QueryInterface";
+    // 実機はオブジェクトでないポインタを E_INVALIDARG とする (membad プローブの comdd.qi_null)。
+    if !win.ddraw.objects.contains_key(&this) {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     // 実機: IDirect3D7 に IID_IDirect3D7 を問い合わせると同じオブジェクトの参照を増やして返す
     // (d3d7dev.golden の d7-qi-self・d7-qi-same・d7-qi-release)。
     if matches!(win.ddraw.objects.get(&this).map(|object| &object.kind), Some(Kind::D3d7 { .. })) {

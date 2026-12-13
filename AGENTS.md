@@ -42,6 +42,27 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
   比較しないのが普通なので優先度は低い
 - IDirectDraw 本体の版の行列は実装済み — LegacyVersioned のオブジェクトが版ごとに別れる
 
+## COM のオブジェクトの検証 (2026-02 membad プローブで確定)
+
+実機の DirectDraw のメソッドの this の扱い:
+
+- **IUnknown の三件 (QueryInterface/AddRef/Release) は this を検証して graceful に返す** —
+  NULL・野性・読み取り専用のどれでも AV にならない。AddRef/Release はエラーを変えずに 0、
+  QueryInterface は E_INVALIDARG (0x80070057)
+- **それ以外のメソッドは this を検証しない** — 読めない this (NULL・野性) なら vtable や
+  フィールドの読み出しで access violation (comdd.s3-s27_null が全て AV)。実装は
+  crates/sake/src/win/calls.rs の境界でスロット 3 以降の this を読み検査して AV に伝播する
+- **一部のメソッドは引数か this を先に検証する** — GetDisplayMode は NULL this に
+  E_INVALIDARG (comdd.getmode_null)、SetDisplayMode は幅 0 で E_INVALIDARG (s21)。
+  境界の一律 AV はこれらとずれる — 各メソッドの引数検証の順序を再現するには
+  kind() の検査をメソッドの中に移す大規模な書き換えが要る (残っている井戸)
+- **種類の違うオブジェクトを渡した時の実機の挙動はメモリのゴミ** (comsurf.addref_dd は
+  本体を面のメソッドに渡すと参照数のずれた場所を読んで 5 を返した) — 忠実な再現は不可能で、
+  台帳の「種類の違う DirectDraw のオブジェクト」は永久の債務として残る
+- **membad の罠**: COM の vtable は測定の途中で汚される (vtable の語が 1 に化ける — どの行が
+  書くかは不明、sake だけで起きる)。プローブは vtable をセットアップ時にスナップショットして
+  呼ぶこと。例外の番地は record->address と info[1] で取れる (診断に必須)
+
 ## DirectSound (dsound.golden で確定)
 
 - DirectSoundCreate は規定の装置だけ。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別オブジェクト

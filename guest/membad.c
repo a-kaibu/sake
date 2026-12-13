@@ -115,6 +115,10 @@ static void *brush;
 static void *rgn;
 static void *brush2;
 static void *rgn2;
+static void *dd7;
+static void *surf;
+static DWORD ddvt[31];
+static DWORD surfvt[40];
 
 
 IMPORT int WINAPI ExtTextOutA(HANDLE dc, int x, int y, DWORD options, const void *rect, LPCSTR text, DWORD len, const void *dx);
@@ -127,6 +131,7 @@ IMPORT int WINAPI GetKeyboardState(void *out);
 IMPORT int WINAPI ToAsciiEx(DWORD vk, DWORD scan, const void *state, void *buf, DWORD flags, DWORD hkl);
 IMPORT HANDLE WINAPI GetForegroundWindow(void);
 IMPORT int WINAPI GetSystemMetrics(int index);
+IMPORT long WINAPI DirectDrawCreateEx(void *guid, void **out, const void *iid, void *outer);
 
 #define MEM_COMMIT 0x1000u
 #define MEM_RESERVE 0x2000u
@@ -155,6 +160,8 @@ __asm__(".text\n"
 
 /* 捕まえた例外の番号 (0 なら例外は無かった)。 */
 static DWORD caught_code;
+static DWORD caught_where;
+static DWORD caught_mem;
 static DWORD call_args[4];
 static DWORD call_kind;
 static DWORD call_result;
@@ -163,6 +170,10 @@ static int __cdecl on_bad(ExceptionRecord *record, Registration *frame, Context 
     (void)ctx;
     (void)dispatcher;
     caught_code = record->code;
+    caught_where = (DWORD)record->address;
+    if (record->params >= 2) {
+        caught_mem = (DWORD)record->info[1];
+    }
     unwind_to(frame, record, 0);
     resume_at(frame);
 }
@@ -239,6 +250,48 @@ static void body(void) {
     case 79: call_result = (DWORD)Rectangle((HANDLE)call_args[0], 0, 0, 4, 4); break;
     case 80: call_result = (DWORD)CreateRectRgnIndirect((const void *)(pages + 0x40)) && 0 ? 0 : (DWORD)SelectObject((HANDLE)call_args[0], (HANDLE)call_args[1]); break;
     case 81: call_result = (DWORD)DeleteObject((HANDLE)call_args[0]); break;
+    case 82: {
+        /* add_ref — vtable[1] */
+        DWORD(WINAPI *fn)(void *) = (DWORD(WINAPI *)(void *))ddvt[1];
+        call_result = fn((void *)call_args[0]);
+        break;
+    }
+    case 83: {
+        /* query_interface — vtable[0] */
+        DWORD(WINAPI *fn)(void *, const void *, void **) = (DWORD(WINAPI *)(void *, const void *, void **))ddvt[0];
+        call_result = (DWORD)fn((void *)call_args[0], (const void *)(pages + 0xc00), (void **)(pages + 0xc10));
+        break;
+    }
+    case 84: {
+        /* get_display_mode — vtable[12] (IDirectDraw7) */
+        DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))ddvt[12];
+        call_result = (DWORD)fn((void *)call_args[0], (void *)(pages + 0xc20));
+        break;
+    }
+    case 85: {
+        /* surface の add_ref — 面の vtable[1] */
+        DWORD(WINAPI *fn)(void *) = (DWORD(WINAPI *)(void *))surfvt[1];
+        call_result = fn((void *)call_args[0]);
+        break;
+    }
+    case 86: {
+        /* vtable[call_args[0]] を this=NULL・引数 0 で呼ぶ — HRESULT 系のスロット用 */
+        DWORD(WINAPI *fn)(void *, DWORD, DWORD, DWORD, DWORD, DWORD) = (DWORD(WINAPI *)(void *, DWORD, DWORD, DWORD, DWORD, DWORD))ddvt[call_args[0]];
+        call_result = fn(NULL, 0, 0, 0, 0, 0);
+        break;
+    }
+    case 87: {
+        /* 面の vtable[call_args[0]] を this=NULL で */
+        DWORD(WINAPI *fn)(void *, DWORD, DWORD, DWORD, DWORD, DWORD) = (DWORD(WINAPI *)(void *, DWORD, DWORD, DWORD, DWORD, DWORD))surfvt[call_args[0]];
+        call_result = fn(NULL, 0, 0, 0, 0, 0);
+        break;
+    }
+    case 88: {
+        /* release — vtable[2] — NULL は参照に触れないはず */
+        DWORD(WINAPI *fn)(void *) = (DWORD(WINAPI *)(void *))ddvt[2];
+        call_result = fn((void *)call_args[0]);
+        break;
+    }
     case 68: call_result = (DWORD)GetDeviceGammaRamp((HANDLE)dc, (void *)call_args[0]); break;
     case 69: call_result = (DWORD)CreateFontA(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (LPCSTR)call_args[0]); break;
     case 70: call_result = (DWORD)LoadKeyboardLayoutA((LPCSTR)call_args[0], 0); break;
@@ -290,6 +343,8 @@ static void measure(const char *name, DWORD kind, DWORD a0, DWORD a1, DWORD a2) 
     Registration frame;
     DWORD escaped;
     caught_code = 0;
+    caught_where = 0;
+    caught_mem = 0;
     call_kind = kind;
     call_args[0] = a0;
     call_args[1] = a1;
@@ -299,6 +354,8 @@ static void measure(const char *name, DWORD kind, DWORD a0, DWORD a1, DWORD a2) 
     escaped = attempt(&frame, on_bad, body);
     if (escaped) {
         line(" caught", caught_code);
+        line(" mem", caught_mem);
+        line(" ip", caught_where);
     } else {
         line(" ret", call_result);
         line(" error", GetLastError());
@@ -403,6 +460,64 @@ void entry(void) {
     dc = CreateCompatibleDC(NULL);
     brush = CreateSolidBrush(0);
     rgn = CreateRectRgn(0, 0, 10, 10);
+
+    /* DirectDraw — COM の this の検証の台 */
+    {
+        static const unsigned char IID_DD7_BYTES[16] = {0xc0, 0x5e, 0xe6, 0x15, 0x9c, 0x3b, 0xd2, 0x11, 0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b};
+        int ci;
+        long hr;
+        dd7 = 0;
+        hr = DirectDrawCreateEx(NULL, &dd7, IID_DD7_BYTES, NULL);
+        line("ddcreate", (DWORD)hr);
+        line("dd7", (DWORD)dd7);
+        for (ci = 0; ci < 16; ci = ci + 1) {
+            pages[0xc00 + ci] = (char)IID_DD7_BYTES[ci];
+        }
+        /* DDSURFACEDESC2 — size 124 */
+        {
+            DWORD *desc = (DWORD *)(pages + 0xc20);
+            desc[0] = 124;
+        }
+        /* 主面を作る — 協調レベルが要る */
+        if (dd7) {
+            DWORD *vtbl = *(DWORD **)dd7;
+            long (WINAPI *setcoop)(void *, void *, DWORD) = (long (WINAPI *)(void *, void *, DWORD))vtbl[20];
+            long (WINAPI *createsurf)(void *, void *, void **, void *) = (long (WINAPI *)(void *, void *, void **, void *))vtbl[6];
+            long hr2;
+            setcoop(dd7, NULL, 8);
+            {
+                static const DWORD desc_bits[31] = {124, 0x21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0};
+                /* caps (28 番目の語) = DDSCAPS_PRIMARYSURFACE (0x200) — flags 0x21 = CAPS|HEIGHT? — 簡単に caps だけ */
+                DWORD dbuf[31];
+                int di;
+                for (di = 0; di < 31; di = di + 1) {
+                    dbuf[di] = 0;
+                }
+                dbuf[0] = 124;
+                dbuf[1] = 0x1;
+                dbuf[26] = 0x200;
+                (void)desc_bits;
+                surf = 0;
+                hr2 = createsurf(dd7, dbuf, &surf, NULL);
+                line("createsurf", (DWORD)hr2);
+                line("surf", (DWORD)surf);
+                /* vtable をスナップショット — 後続の測定がメモリを汚しても呼べるように */
+                {
+                    int vi;
+                    DWORD *v7 = *(DWORD **)dd7;
+                    for (vi = 0; vi < 31; vi = vi + 1) {
+                        ddvt[vi] = v7[vi];
+                    }
+                    if (surf) {
+                        DWORD *vs = *(DWORD **)surf;
+                        for (vi = 0; vi < 40; vi = vi + 1) {
+                            surfvt[vi] = vs[vi];
+                        }
+                    }
+                }
+            }
+        }
+    }
     brush2 = CreateSolidBrush(0);
     rgn2 = CreateRectRgn(0, 0, 10, 10);
     /* 既定の 1 ビットのビットマップのままだと描画系が測れないので、色のビットマップを選ぶ */
@@ -779,6 +894,54 @@ void entry(void) {
     measure("delete.garbage", 81, 0xdead0000, 0, 0);
     measure("delete.null", 81, 0, 0, 0);
     measure("delete.rgn", 81, (DWORD)rgn2, 0, 0);
+
+
+    /* COM — this の検証 (DirectDraw) */
+    measure("comdd.addref_null", 82, 0, 0, 0);
+    measure("comdd.addref_one", 82, 1, 0, 0);
+    measure("comdd.addref_ro", 82, (DWORD)readonly_page, 0, 0);
+    measure("comdd.addref_edge", 82, (DWORD)guarded_page_end, 0, 0);
+    measure("comdd.addref_control", 82, (DWORD)dd7, 0, 0);
+    measure("comdd.qi_null", 83, 0, 0, 0);
+    measure("comdd.qi_control", 83, (DWORD)dd7, 0, 0);
+    measure("comdd.getmode_null", 84, 0, 0, 0);
+    measure("comdd.getmode_control", 84, (DWORD)dd7, 0, 0);
+    measure("comsurf.addref_null", 85, 0, 0, 0);
+    measure("comsurf.addref_control", 85, (DWORD)surf, 0, 0);
+    measure("comsurf.addref_dd", 85, (DWORD)dd7, 0, 0);
+
+
+    /* COM — DD7 の全スロットを this=NULL で (addref/release 以外) */
+    measure("comdd.release_null", 88, 0, 0, 0);
+    measure("comdd.s3_null", 86, 3, 0, 0);
+    measure("comdd.s4_null", 86, 4, 0, 0);
+    measure("comdd.s5_null", 86, 5, 0, 0);
+    measure("comdd.s6_null", 86, 6, 0, 0);
+    measure("comdd.s7_null", 86, 7, 0, 0);
+    measure("comdd.s8_null", 86, 8, 0, 0);
+    measure("comdd.s9_null", 86, 9, 0, 0);
+    measure("comdd.s10_null", 86, 10, 0, 0);
+    measure("comdd.s11_null", 86, 11, 0, 0);
+    measure("comdd.s12_null", 86, 12, 0, 0);
+    measure("comdd.s13_null", 86, 13, 0, 0);
+    measure("comdd.s14_null", 86, 14, 0, 0);
+    measure("comdd.s15_null", 86, 15, 0, 0);
+    measure("comdd.s16_null", 86, 16, 0, 0);
+    measure("comdd.s17_null", 86, 17, 0, 0);
+    measure("comdd.s18_null", 86, 18, 0, 0);
+    measure("comdd.s19_null", 86, 19, 0, 0);
+    measure("comdd.s20_null", 86, 20, 0, 0);
+    measure("comdd.s21_null", 86, 21, 0, 0);
+    measure("comdd.s22_null", 86, 22, 0, 0);
+    measure("comdd.s23_null", 86, 23, 0, 0);
+    measure("comdd.s24_null", 86, 24, 0, 0);
+    measure("comdd.s25_null", 86, 25, 0, 0);
+    measure("comdd.s26_null", 86, 26, 0, 0);
+    measure("comdd.s27_null", 86, 27, 0, 0);
+    measure("comsurf.s3_null", 87, 3, 0, 0);
+    measure("comsurf.s10_null", 87, 10, 0, 0);
+    measure("comsurf.s14_null", 87, 14, 0, 0);
+    measure("comsurf.s25_null", 87, 25, 0, 0);
 
     /* GetDeviceGammaRamp — 出力 */
     measure("gamma.out_null", 68, 0, 0, 0);
