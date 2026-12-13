@@ -1267,11 +1267,14 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, args
         return Ok(reply);
     }
     let target = target(win, API, dc)?;
+    // 実機は見出しを転送の検査より先に読む — 読めなければ access violation (membad プローブの strdib.info_wild)。
+    let (src_width, src_height) = match read_dib_header(win, env, at, API, info, usage)? {
+        Ok(pair) => pair,
+        Err(reply) => return Ok(reply),
+    };
     if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
         return Err(unsupported(API, "白黒と色の混ざった転送"));
     }
-    // 見出しを読む。
-    let (src_width, src_height) = read_dib_header(win, env, API, info, usage)?;
     let image_height = src_height.unsigned_abs();
     let success = image_height;
     // 幅か高さが 0 か負なら何もせず成功 (実機で測った — zero.dw・neg.dw)。
@@ -1351,7 +1354,10 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, at: At
         return Ok(reply);
     }
     let target = target(win, API, dc)?;
-    let (src_width, _) = read_dib_header(win, env, API, info, usage)?;
+    let (src_width, _) = match read_dib_header(win, env, at, API, info, usage)? {
+        Ok(pair) => pair,
+        Err(reply) => return Ok(reply),
+    };
     // 戻り値: min(start+行数, ys+高さ) - start (0 未満なら 0)。
     let end = start.saturating_add(lines).min(ys.cast_signed().checked_add(height.cast_signed()).and_then(|v| u32::try_from(v).ok()).unwrap_or(0));
     let result = end.saturating_sub(start);
@@ -1396,8 +1402,15 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, at: At
 /// - 後: (幅, 高さ) を返す
 /// - 変える: env
 /// - 失敗: 変えうる env — 見出しを読むために借りる
-fn read_dib_header(win: &Windows, env: &mut Env<'_>, api: &'static str, info: u32, usage: u32) -> Result<(u32, i32), End> {
-    let header = read_guest(win, env, info, 40)?.ok_or(unsupported(api, "読めない BITMAPINFO"))?;
+fn read_dib_header(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, info: u32, usage: u32) -> Result<Result<(u32, i32), Reply>, End> {
+    // 実機は NULL の BITMAPINFO を 0 行として graceful に返す (membad プローブの strdib.info_null)。
+    if info == 0 {
+        return Ok(Ok((0, 0)));
+    }
+    let header = match crate::win::api::read_vec(win, env, at, info, 40)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(Err(reply)),
+        };
     let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     if usize::try_from(word(0)) != Ok(40) {
         return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
@@ -1410,7 +1423,7 @@ fn read_dib_header(win: &Windows, env: &mut Env<'_>, api: &'static str, info: u3
     if usage != 0 {
         return Err(unsupported(api, "DIB_PAL_COLORS"));
     }
-    Ok((word(4), word(8).cast_signed()))
+    Ok(Ok((word(4), word(8).cast_signed())))
 }
 
 /// 一つの方向の写像の表: 転送先の位置ごとに転送元のバッファの索引の畳む範囲 (半開)。

@@ -508,6 +508,16 @@ static void body(void) {
         call_result = (DWORD)ExtTextOutA((HANDLE)dc, 0, 0, 6, (const void *)call_args[0], "ab", 2, NULL);
         break;
     }
+    case 235: {
+        /* SetDIBits — info=args1・ビットは有効な場所 */
+        call_result = (DWORD)SetDIBits((HANDLE)dc, (HANDLE)bmp, 0, 1, (const void *)(pages + 0x300), (const void *)call_args[1], 0);
+        break;
+    }
+    case 236: {
+        /* StretchDIBits — info=args1 */
+        call_result = (DWORD)StretchDIBits((HANDLE)dc, 0, 0, 2, 2, 0, 0, 2, 2, (const void *)(pages + 0x300), (const void *)call_args[1], 0, 0xcc0020);
+        break;
+    }
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
     case 211: {
         /* DirectDrawCreateEx with outer */
@@ -1694,6 +1704,9 @@ void entry(void) {
     measure("comsig.getcaps_control", 227, (DWORD)surf, 0, 0);
     measure("comsig.getdm_control", 228, (DWORD)dd7, 0, 0);
     measure("agg.palette_null", 214, 0, 0, 0);
+    measure("setdib.info_null", 235, (DWORD)dc, 0, 0);
+    measure("setdib.info_wild", 235, (DWORD)dc, 1, 0);
+    measure("setdib.info_edge", 235, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
     measure("regopen.hkcu", 212, 0x80000001, 0, 0);
     {
         /* 消したキーの再利用 — 開いて閉じてから照会 */
@@ -1755,6 +1768,11 @@ void entry(void) {
     measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
     measure("etorect.null", 234, 0, 0, 0);
     measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
+    measure("setdib.info_ro", 235, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("setdib.control", 235, (DWORD)dc, (DWORD)(pages + 0xd00), 0);
+    measure("strdib.info_null", 236, 0, 0, 0);
+    measure("strdib.info_wild", 236, 0, 1, 0);
+    measure("strdib.control", 236, 0, (DWORD)(pages + 0xd00), 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

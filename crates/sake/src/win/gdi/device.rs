@@ -215,7 +215,7 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start,
         let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
             return Err(unsupported(API, "画素を読むのは DIB セクション以外"));
         };
-        return dibits::copy(win, env, dib, dibits::Direction::Read, [start, lines, bits, info, usage]);
+        return dibits::copy(win, env, at, dib, dibits::Direction::Read, [start, lines, bits, info, usage]);
     }
     let Some(Bitmap::Device(Device { width, height, format: Format::Screen, .. })) = win.gdi.bitmap(Hgdi(bitmap)) else {
         return Err(unsupported(API, "画面と同じ形式の装置のビットマップ以外"));
@@ -227,7 +227,10 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start,
     if usage != DIB_RGB_COLORS {
         return Err(unsupported(API, "DIB_PAL_COLORS"));
     }
-    let header = read_guest(win, env, info, HEADER_LEN)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+    let header = match crate::win::api::read_vec(win, env, at, info, HEADER_LEN)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(reply),
+        };
     if usize::try_from(header_word(&header, 0)) != Ok(HEADER_LEN) {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
@@ -256,17 +259,22 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start,
 /// - 後: 走査線を写して写した行の数を返す。ビットマップが NULL なら 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `dibits::copy` に従う
-fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, lines, bits, info, usage]: [u32; 7]) -> Result<Reply, End> {
+fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start, lines, bits, info, usage]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "SetDIBits";
     if bitmap == 0 {
         return Ok(Reply::Return(0));
     }
     // 実機は DC を検証しない — brush を渡しても写して行数を返す (membad プローブの setdib.brush)。
     // dc は色表の写像にだけ使う引数で、型の検査は無い。
+    // 実機は BITMAPINFO の見出しをビットマップの検査より先に読む — 読めなければ access violation
+    // (membad プローブの setdib.info_null/info_wild/info_edge は DIB セクションでないビットマップでも AV)。
+    if let Err(reply) = crate::win::api::read_vec(win, env, at, info, 40)? {
+        return Ok(reply);
+    }
     let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
         return Err(unsupported(API, "DIB セクション以外"));
     };
-    dibits::copy(win, env, dib, dibits::Direction::Write, [start, lines, bits, info, usage])
+    dibits::copy(win, env, at, dib, dibits::Direction::Write, [start, lines, bits, info, usage])
 }
 
 /// # 契約

@@ -202,7 +202,7 @@ pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
 /// - 変える: env, win.gdi, win.allocations
 /// - 失敗: 変えうる env, win.allocations — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
 /// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
-fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, usage, bits_out, section, _offset]: [u32; 6]) -> Result<Reply, End> {
+fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, usage, bits_out, section, _offset]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
     if usage != DIB_RGB_COLORS {
         return Err(unsupported(API, "DIB_PAL_COLORS"));
@@ -210,7 +210,10 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
     if section != 0 {
         return Err(unsupported(API, "ファイルの写像の指定"));
     }
-    let header = read_guest(win, env, info, HEADER_LEN)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+    let header = match crate::win::api::read_vec(win, env, at, info, HEADER_LEN)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(reply),
+        };
     if header_word(&header, 0) != 40 {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
@@ -228,7 +231,11 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
         }
     } else if compression == BI_BITFIELDS && bits == 16 {
         // 5-6-5 のマスク (0xF800・0x07E0・0x001F) だけを扱う。マスクは見出しに続く 3 DWORD。
-        let masks = read_guest(win, env, info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?, 12)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+        let masks_addr = info.checked_add(40).ok_or(state("マスクの位置"))?;
+        let masks = match crate::win::api::read_vec(win, env, at, masks_addr, 12)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(reply),
+        };
         if masks != [0x00, 0xF8, 0x00, 0x00, 0xE0, 0x07, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00] {
             return Err(unsupported(API, "5-6-5 でないマスク"));
         }
@@ -247,8 +254,11 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
             if count > cap {
                 return Err(unsupported(API, "色数がビット数の色表を超える"));
             }
-            let table = info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
-            let bytes = read_guest(win, env, table, host_len(count.saturating_mul(4)))?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+            let table = info.wrapping_add(40);
+            let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
+                Ok(bytes) => bytes,
+                Err(reply) => return Ok(reply),
+            };
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
@@ -509,7 +519,7 @@ fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) ->
 /// - 後: NULL なら 0。他はビットマップ全体 (見た目の行順) を写した模様のブラシを作りハンドルを返す。模様はビットマップ自身の幅と高さで並ぶ (kikizake gdi — 8x8 より小さくても大きくてもその大きさ)。ブラシは写しなので元のビットマップを消しても残る (guest/gdipat.golden)
 /// - 変える: env, win.gdi
 /// - 失敗: 変えうる env — 見出しと画素を読むために借りる
-fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [packed, usage]: [u32; 2]) -> Result<Reply, End> {
+fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [packed, usage]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "CreateDIBPatternBrushPt";
     if usage != DIB_RGB_COLORS {
         return Err(unsupported(API, "DIB_PAL_COLORS"));
@@ -517,7 +527,10 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
     if packed == 0 {
         return Ok(Reply::Return(0));
     }
-    let header = read_guest(win, env, packed, HEADER_LEN)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+    let header = match crate::win::api::read_vec(win, env, at, packed, HEADER_LEN)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(reply),
+        };
     if header_word(&header, 0) != 40 {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
@@ -537,8 +550,11 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
             let used = header_word(&header, 32);
             let cap = 1u32 << depth.bits();
             let count = if used == 0 { cap } else { used };
-            let table = packed.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
-            let bytes = read_guest(win, env, table, host_len(count.saturating_mul(4)))?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+            let table = packed.wrapping_add(40);
+            let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
+                Ok(bytes) => bytes,
+                Err(reply) => return Ok(reply),
+            };
             (bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect::<Vec<Quad>>(), count)
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => (Vec::new(), 0),

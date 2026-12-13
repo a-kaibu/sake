@@ -59,13 +59,17 @@ pub(super) struct CopyJob<'a, 'b> {
 /// - 後: 行走用を写して写した行の数を返す
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 見出しか画素を読むために借りる。書く途中で止まる
-pub(super) fn copy_lines(win: &mut Windows, env: &mut Env<'_>, job: &CopyJob<'_, '_>) -> Result<Reply, End> {
+pub(super) fn copy_lines(win: &mut Windows, env: &mut Env<'_>, at: crate::win::api::At, job: &CopyJob<'_, '_>) -> Result<Reply, End> {
+    let _ = at;
     use super::surface::{Depth, Quad};
     let CopyJob { api, dib, start, lines, bits, info, usage, direction, life: _ } = *job;
     if usage != DIB_RGB_COLORS {
         return Err(unsupported(api, "DIB_PAL_COLORS"));
     }
-    let first = read_guest(win, env, info, HEADER_LEN)?.ok_or(unsupported(api, "読めない BITMAPINFO"))?;
+    let first = match crate::win::api::read_vec(win, env, at, info, HEADER_LEN)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
     if usize::try_from(header_word(&first, 0)) != Ok(HEADER_LEN) {
         return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
     }

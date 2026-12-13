@@ -107,8 +107,12 @@ fn write_info(win: &Windows, env: &mut Env<'_>, info: u32, header: &[u8], layout
 /// - 後: バッファの行の並びと色表。16 ビットの BI_BITFIELDS で読むときは元の 565 を保ち、他は 555
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを借りる。見出しを書く途中で止まる
-fn buffer(win: &Windows, env: &mut Env<'_>, api: &'static str, dib: &Dib, direction: Direction, info: u32) -> Result<(Layout, Vec<Quad>), End> {
-    let header = read_guest(win, env, info, HEADER_LEN)?.ok_or(unsupported(api, "読めない BITMAPINFO"))?;
+fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'static str, dib: &Dib, direction: Direction, info: u32) -> Result<Result<(Layout, Vec<Quad>), Reply>, End> {
+    // 実機は読めない BITMAPINFO を access violation とする (membad プローブの setdib.info_null/info_wild/info_edge)。
+    let header = match crate::win::api::read_vec(win, env, at, info, HEADER_LEN)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
     if header_word(&header, 0) != 40 {
         return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
     }
@@ -123,14 +127,17 @@ fn buffer(win: &Windows, env: &mut Env<'_>, api: &'static str, dib: &Dib, direct
     if height == 0 {
         return Err(unsupported(api, "高さが 0 の形"));
     }
-    let table = info.checked_add(40).ok_or(unsupported(api, "読めない BITMAPINFO"))?;
+    let table = info.wrapping_add(40);
     let depth = match (compression, u16::try_from(format >> 16).unwrap_or(0)) {
         (BI_RGB, bits) => Depth::from_bits(bits),
         (BI_BITFIELDS, 16) if direction == Direction::Read => {
             Some(if dib.layout.depth() == Depth::Rgb565 { Depth::Rgb565 } else { Depth::Rgb555 })
         }
         (BI_BITFIELDS, 16) => {
-            let bytes = read_guest(win, env, table, 12)?.ok_or(unsupported(api, "読めない BITMAPINFO"))?;
+            let bytes = match crate::win::api::read_vec(win, env, at, table, 12)? {
+                Ok(bytes) => bytes,
+                Err(reply) => return Ok(Err(reply)),
+            };
             if bytes == masks(Depth::Rgb565) {
                 Some(Depth::Rgb565)
             } else if bytes == masks(Depth::Rgb555) {
@@ -158,7 +165,10 @@ fn buffer(win: &Windows, env: &mut Env<'_>, api: &'static str, dib: &Dib, direct
             return Err(unsupported(api, "色数がビット数の色表を超える"));
         }
         if direction == Direction::Write {
-            let bytes = read_guest(win, env, table, host_len(count.saturating_mul(4)))?.ok_or(unsupported(api, "読めない BITMAPINFO"))?;
+            let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
+                Ok(bytes) => bytes,
+                Err(reply) => return Ok(Err(reply)),
+            };
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         } else {
             let mut colors = if depth == dib.layout.depth() { dib.palette.clone() } else { default_table(host_len(cap)) };
@@ -171,7 +181,7 @@ fn buffer(win: &Windows, env: &mut Env<'_>, api: &'static str, dib: &Dib, direct
     if direction == Direction::Read {
         write_info(win, env, info, &header, layout, &palette)?;
     }
-    Ok((layout, palette))
+    Ok(Ok((layout, palette)))
 }
 
 /// DIB の走査線の片側。
@@ -206,12 +216,15 @@ impl Plane<'_> {
 /// - 変える: env
 /// - 失敗: 変えうる env — 色表と画素を書く途中で止まる
 /// - 順序: GetDIBits は見出しに続く色表またはマスクを書いてから画素を写す
-pub(super) fn copy(win: &Windows, env: &mut Env<'_>, dib: &Dib, direction: Direction, [start, lines, bits, info, usage]: [u32; 5]) -> Result<Reply, End> {
+pub(super) fn copy(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, dib: &Dib, direction: Direction, [start, lines, bits, info, usage]: [u32; 5]) -> Result<Reply, End> {
     let api = match direction { Direction::Read => "GetDIBits", Direction::Write => "SetDIBits" };
     if usage != DIB_RGB_COLORS {
         return Err(unsupported(api, "DIB_PAL_COLORS"));
     }
-    let (layout, colors) = buffer(win, env, api, dib, direction, info)?;
+    let (layout, colors) = match buffer(win, env, at, api, dib, direction, info)? {
+        Ok(pair) => pair,
+        Err(reply) => return Ok(reply),
+    };
     let (count, rows) = transfer_rows(direction, layout, dib.layout.height(), start, lines);
     let section = Plane { bits: dib.bits.get(), layout: dib.layout, palette: &dib.palette, rows: dib.layout.height(), start };
     let memory = Plane { bits, layout, palette: &colors, rows, start: 0 };
