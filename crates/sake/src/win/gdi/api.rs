@@ -8,7 +8,7 @@ use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretc
 use super::path::{abort_path, begin_path, close_figure, end_path, fill_path, flatten_path, get_miter_limit, get_path, path_to_region, select_clip_path, set_miter_limit, stroke_and_fill_path, stroke_path, widen_path};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
 use super::xform::{combine_transform, dp_to_lp, get_graphics_mode, get_map_mode, get_viewport_ext_ex, get_viewport_org_ex, get_window_ext_ex, get_window_org_ex, get_world_transform, lp_to_dp, modify_world_transform, offset_viewport_org_ex, offset_window_org_ex, scale_viewport_ext_ex, scale_window_ext_ex, set_graphics_mode, set_map_mode, set_viewport_ext_ex, set_window_ext_ex, set_world_transform};
-use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
+use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Life, Object, Surface};
 use crate::end::End;
 use crate::win::error::WinError;
 use crate::guest::{PAGE, Va, align_up, host_len};
@@ -649,11 +649,23 @@ fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, start,
     if colors == 0 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
-    let palette = match win.gdi.bitmap(bitmap) {
-        Some(Bitmap::Dib(dib)) => dib.palette.get(first..end).ok_or(state("色表の範囲"))?.to_vec(),
-        Some(Bitmap::Default | Bitmap::Device(_)) | None => return Err(state("色表が無い")),
+    // 実機: 色表の無いビットマップ (32 ビットの DIB など) は ERROR_INVALID_HANDLE で 0 (membad プローブの dibct.control_dib)。
+    // 白黒の装置のビットマップは色表を持ち、黒・白の 2 項目 (membad プローブの dibct.control/mono_content)。
+    let current = dc_ref_of(win, API, dc)?;
+    let mono: [Quad; 2] = [Quad::from_bytes([0, 0, 0, 0]), Quad::from_bytes([0xff, 0xff, 0xff, 0])];
+    let range = |len: usize| -> Result<std::ops::Range<usize>, End> {
+        let first = host_len(start);
+        let end = first.checked_add(host_len(count)).filter(|end| *end <= len).ok_or(unsupported(API, "色表を超える範囲"))?;
+        Ok(first..end)
     };
+    let palette: Option<Vec<Quad>> = match current.bitmap().and_then(|bitmap| win.gdi.bitmap(bitmap)) {
+        Some(Bitmap::Dib(dib)) if matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) => {
+            Some(dib.palette.get(range(dib.palette.len())?).ok_or(state("色表の範囲"))?.to_vec())
+        }
+        Some(Bitmap::Device(device)) if device.format == Format::Mono => Some(mono.get(range(2)?).ok_or(state("白黒の色表の範囲"))?.to_vec()),
+        _ => None,
+    };
+    let Some(palette) = palette else { return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0) };
     let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
     if !write_guest(win, env, colors, &bytes)? {
         return Ok(Reply::Return(0));

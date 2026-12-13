@@ -211,6 +211,15 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start,
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     if bits != 0 {
+        // 実機はビットマップの検査より先に見出しを読む — 読めない見出しは自然な例外 (membad プローブの getdib.info_null/edge)、
+        // 見出しの大きさが 40/108/124 でなければエラーを変えずに 0 (membad プローブの getdib.info_ro)。
+        let header = match crate::win::api::read_vec(win, env, at, info, HEADER_LEN)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(reply),
+        };
+        if !matches!(header_word(&header, 0), 40 | 108 | 124) {
+            return Ok(Reply::Return(0));
+        }
         // 画素の転送: DIB セクションからの読み出し (実機で測った規則)。
         let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
             return Err(unsupported(API, "画素を読むのは DIB セクション以外"));

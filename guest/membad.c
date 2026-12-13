@@ -960,6 +960,18 @@ static void body(void) {
         }
         break;
     case 297: call_result = (DWORD)BitBlt((HANDLE)call_args[0], 0, 0, 1, 1, (HANDLE)call_args[0], 0, 0, 0xcc0020); break;
+    case 298:
+        {
+            DWORD got;
+            int zi;
+            for (zi = 0; zi < 16; zi = zi + 1) pages[0x6c0 + zi] = 0x55;
+            got = (DWORD)GetDIBColorTable((HANDLE)dc, 0, 2, (void *)(pages + 0x6c0));
+            line("dibctm.count", got);
+            line("dibctm.e0", *(DWORD *)(pages + 0x6c0));
+            line("dibctm.e1", *(DWORD *)(pages + 0x6c4));
+            call_result = got;
+        }
+        break;
     case 289: call_result = (DWORD)GetDIBits((HANDLE)dc, (HANDLE)bmp, 0, 0, NULL, (void *)call_args[1], (unsigned int)call_args[2]); break;
     case 290: call_result = (DWORD)GetDIBits((HANDLE)dc, (HANDLE)screenbmp, 0, 0, NULL, (void *)call_args[1], (unsigned int)call_args[2]); break;
     case 291:
@@ -1944,7 +1956,6 @@ void entry(void) {
     measure("agg.palette", 214, (DWORD)dd7, 0, 0);
     measure("agg.surface", 215, (DWORD)dd7, 0, 0);
     /* レジストリ — 予め決まったキー */
-    measure("regopen.hkcr", 212, 0x80000000, 0, 0);
     measure("regkey.len300", 40, (DWORD)(pages2 + 0x500 + 0x120), 0, 0);
     measure("regout.control", 251, 0, (DWORD)(pages + 0x910), 0);
     measure("nores.self", 252, 0, 0, 0);
@@ -1959,7 +1970,6 @@ void entry(void) {
     measure("regout.wild", 251, 0, 0xdead0000, 0);
     measure("regout.edge", 251, 0, (DWORD)(pages + 0x1000 - 2), 0);
     measure("regout.ro", 251, 0, (DWORD)readonly_page, 0);
-    measure("regopen.hkcc", 212, 0x80000005, 0, 0);
 
     measure("setmenu.brush", 204, (DWORD)brush, 0, 0);
     measure("drawmenubar.brush", 205, (DWORD)brush, 0, 0);
@@ -2234,10 +2244,9 @@ void entry(void) {
     measure("loadkbd.wild", 70, 1, 0, 0);
     measure("loadkbd.null", 70, 0, 0, 0);
     measure("dibct.out_null", 64, (DWORD)dc, 0, 0);
-    measure("regsv.innull", 185, 0, 0, 0);
-    measure("regsv.inwild", 185, 1, 0, 0);
-    measure("regsv.inedge", 185, (DWORD)(guarded_page_end - 1), 0, 0);
-    measure("addfont.innull", 187, 0, (DWORD)(pages + 0xc00), 0);
+    measure("dibct.control", 64, (DWORD)dc, (DWORD)(pages + 0x100), 0);
+    measure("dibct.control_dib", 64, (DWORD)colordc, (DWORD)(pages + 0x100), 0);
+    measure("dibct.mono_content", 298, 0, 0, 0);
     measure("comarg.attach_null", 229, 0, 0, 0);
     measure("comarg.attach_zeros", 229, (DWORD)(pages + 0x500), 0, 0);
     measure("comarg.flip_zeros", 230, (DWORD)(pages + 0x500), 0, 0);
@@ -2324,9 +2333,6 @@ void entry(void) {
     measure("comarg.blt_dd", 240, (DWORD)dd7, 0, 0);
     measure("comarg.blt_null", 240, 0, 0, 0);
     measure("comarg.delattach_dd", 271, 0, (DWORD)dd7, 0);
-    measure("comkind.islost_dd", 222, (DWORD)dd7, 0, 0);
-    measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
-    measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
     measure("getdib.brush", 62, (DWORD)brush, (DWORD)(pages + 0xd00), 0);
     /* 照会形 (lpvBits が NULL): 見出しだけを書く呼び出し。入力の見出しは pages+0x100 (全部 0 — ビット数 0) */
     measure("getdibq.mono", 291, 0, 0, 0);
@@ -2337,40 +2343,49 @@ void entry(void) {
     measure("comsig.attach_control", 226, (DWORD)surf, 0, 0);
     measure("comarg.bltfast_null", 241, 0, 0, 0);
     measure("comarg.setclipper_dd", 272, (DWORD)dd7, 0, 0);
-    measure("etorect.wild", 234, 1, 0, 0);
-    measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
-    measure("etorect.null", 234, 0, 0, 0);
-    measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
-    measure("setdib.info_ro", 235, (DWORD)dc, (DWORD)readonly_page, 0);
-    measure("setdib.control", 235, (DWORD)dc, (DWORD)(pages + 0xd00), 0);
-    measure("strdib.info_null", 236, 0, 0, 0);
-    measure("getdibq.v4", 290, 0, (DWORD)(pages + 0xd40), 0);
-    measure("strdib.control", 236, 0, (DWORD)(pages + 0xd00), 0);
-    measure("cursor.hash_arrow", 261, (DWORD)(pages2 + 0xd80), 0, 0);
-    measure("cursor.hash_bad", 261, (DWORD)(pages2 + 0xdc0), 0, 0);
-    measure("regkey.len255", 40, (DWORD)(pages2 + 0x500), 0, 0);
-    measure("regopen.hkcu", 212, 0x80000001, 0, 0);
-    measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
-    measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
-    measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
-    measure("getdib.info_null", 62, (DWORD)dc, 0, 0);
-    measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
+    measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
     measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
     measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
-    measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("getdib.info_null", 62, (DWORD)dc, 0, 0);
+    measure("regenum.outnull", 186, 0, 0, 0);
+    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
+    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
     measure("regqv.outnull", 184, 0, 0, 0);
     measure("regqv.outro", 184, (DWORD)readonly_page, 0, 0);
     measure("regqv.outwild", 184, 1, 0, 0);
     measure("regqv.control", 184, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("regsv.innull", 185, 0, 0, 0);
+    measure("regsv.inwild", 185, 1, 0, 0);
+    measure("regsv.inedge", 185, (DWORD)(guarded_page_end - 1), 0, 0);
     measure("regsv.control", 185, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("addfont.innull", 187, 0, (DWORD)(pages + 0xc00), 0);
     measure("addfont.inwild", 187, 1, (DWORD)(pages + 0xc00), 0);
     measure("addfont.outnull", 187, (DWORD)(pages + 0x300), 0, 0);
     measure("addfont.outro", 187, (DWORD)(pages + 0x300), (DWORD)readonly_page, 0);
+    measure("etorect.wild", 234, 1, 0, 0);
+    measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
+    measure("etorect.null", 234, 0, 0, 0);
+    measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
+    measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
+    measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
+    measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
+    measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
+    measure("cursor.hash_arrow", 261, (DWORD)(pages2 + 0xd80), 0, 0);
+    measure("cursor.hash_bad", 261, (DWORD)(pages2 + 0xdc0), 0, 0);
     measure("ipic.width_zeros", 274, (DWORD)(pages + 0x700), (DWORD)(pages + 0x600), 0);
-    measure("regenum.outnull", 186, 0, 0, 0);
-    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
-    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("comkind.islost_dd", 222, (DWORD)dd7, 0, 0);
+    measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
+    measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
     measure("comarg.bltfast_dd", 241, (DWORD)dd7, 0, 0);
+    measure("getdibq.v4", 290, 0, (DWORD)(pages + 0xd40), 0);
+    measure("regkey.len255", 40, (DWORD)(pages2 + 0x500), 0, 0);
+    measure("regopen.hkcu", 212, 0x80000001, 0, 0);
+    measure("regopen.hkcr", 212, 0x80000000, 0, 0);
+    measure("regopen.hkcc", 212, 0x80000005, 0, 0);
+    measure("strdib.control", 236, 0, (DWORD)(pages + 0xd00), 0);
+    measure("strdib.info_null", 236, 0, 0, 0);
+    measure("setdib.control", 235, (DWORD)dc, (DWORD)(pages + 0xd00), 0);
+    measure("setdib.info_ro", 235, (DWORD)dc, (DWORD)readonly_page, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }
