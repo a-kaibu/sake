@@ -77,6 +77,16 @@ pub(super) fn not_dc(win: &Windows, env: &mut Env<'_>, thread: crate::win::Threa
     Ok(None)
 }
 
+/// DC が既定の 1 ビットのビットマップを選んでいるか。実機: その面への描画は成功するが画素は
+/// 行方不明になる (membad プローブの defbmp.*) — ブロック転送と矩形の塗りは TRUE、画素の読み書きは CLR_INVALID。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: DC がメモリ DC で、選んでいるビットマップが既定の 1 ビットのビットマップ (stock の DEFAULT_BITMAP) なら `true`
+fn on_default_bitmap(win: &Windows, dc: u32) -> bool {
+    win.gdi.dc_ref(Hgdi(dc)).is_some_and(|current| current.bitmap() == Some(win.gdi.default_bitmap()))
+}
+
 /// DC と、その DC が描く画素。
 ///
 /// # 契約
@@ -495,6 +505,10 @@ pub(super) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, w
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     }
+    // 実機: 既定の 1 ビットのビットマップを選んだ DC でも成功するが画素は行方不明 (membad プローブの defbmp.patblt)。
+    if on_default_bitmap(win, dc) {
+        return Ok(Reply::Return(TRUE));
+    }
     let target = target(win, API, dc)?;
     let area = area(&target.dc, x, y, width, height);
     let brush = selected_brush(win, &target.dc)?;
@@ -585,6 +599,10 @@ pub(super) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
     // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの bitblt.brush)。
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    }
+    // 実機: 既定の 1 ビットのビットマップを選んだ DC でも成功するが画素は行方不明 (membad プローブの defbmp.bitblt)。
+    if on_default_bitmap(win, dc) {
+        return Ok(Reply::Return(TRUE));
     }
     let Some((code, input)) = blit_entry(win, env, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
         return Ok(Reply::Return(TRUE));
@@ -3592,6 +3610,10 @@ pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y,
     if let Some(reply) = not_dc(win, env, at.thread, dc, CLR_INVALID)? {
         return Ok(reply);
     }
+    // 実機: 既定の 1 ビットのビットマップを選んだ DC では画素は書けず CLR_INVALID (membad プローブの defbmp.setpixel)。
+    if on_default_bitmap(win, dc) {
+        return Ok(Reply::Return(CLR_INVALID));
+    }
     if let Some((bitmap, index)) = device_point(win, dc, x, y) {
         let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
         let device = win.gdi.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
@@ -3625,6 +3647,10 @@ pub(super) fn get_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y]:
     }
     // 実機: 画面の DC の GetPixel は (このマシンでは) CLR_INVALID を返す (membad プローブの screen.getpixel)。
     if win.gdi.dc_ref(Hgdi(dc)).is_some_and(|current| current.surface == Surface::Screen) {
+        return Ok(Reply::Return(CLR_INVALID));
+    }
+    // 実機: 既定の 1 ビットのビットマップを選んだ DC では CLR_INVALID (membad プローブの defbmp.getpixel)。
+    if on_default_bitmap(win, dc) {
         return Ok(Reply::Return(CLR_INVALID));
     }
     if let Some((bitmap, index)) = device_point(win, dc, x, y) {
@@ -4853,6 +4879,10 @@ pub(crate) fn fill_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect,
     // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの fillrect.brushdc)。
     if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
         return Ok(reply);
+    }
+    // 実機: 既定の 1 ビットのビットマップを選んだ DC でも成功するが画素は行方不明 (membad プローブの defbmp.fillrect)。
+    if on_default_bitmap(win, dc) {
+        return Ok(Reply::Return(TRUE));
     }
     let target = target(win, API, dc)?;
     if brush <= SYSTEM_COLORS {

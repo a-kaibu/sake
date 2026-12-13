@@ -240,6 +240,7 @@ static void *dibsec;
 static void *colordc;
 static void *screendc;
 static void *screenbmp;
+static void *freshdc;
 static void *hpal;
 static void *dc;
 static void *brush;
@@ -946,6 +947,19 @@ static void body(void) {
     case 286: call_result = (DWORD)ExcludeClipRect((HANDLE)call_args[0], 0, 0, 1, 1); break;
     case 287: call_result = (DWORD)PtVisible((HANDLE)call_args[0], 1, 1); break;
     case 288: call_result = (DWORD)OffsetClipRgn((HANDLE)call_args[0], 1, 1); break;
+    case 294: call_result = (DWORD)SetPixel((HANDLE)call_args[0], 0, 0, 0x00ff0000); break;
+    case 295: call_result = (DWORD)PatBlt((HANDLE)call_args[0], 0, 0, 1, 1, 0x00000042); break;
+    case 296:
+        {
+            /* FillRect — 矩形は pages+0x900、ブラシは brush2 (黒) */
+            *(DWORD *)(pages + 0x900) = 0;
+            *(DWORD *)(pages + 0x904) = 0;
+            *(DWORD *)(pages + 0x908) = 1;
+            *(DWORD *)(pages + 0x90c) = 1;
+            call_result = (DWORD)FillRect((HANDLE)call_args[0], (const void *)(pages + 0x900), (HANDLE)brush2);
+        }
+        break;
+    case 297: call_result = (DWORD)BitBlt((HANDLE)call_args[0], 0, 0, 1, 1, (HANDLE)call_args[0], 0, 0, 0xcc0020); break;
     case 289: call_result = (DWORD)GetDIBits((HANDLE)dc, (HANDLE)bmp, 0, 0, NULL, (void *)call_args[1], (unsigned int)call_args[2]); break;
     case 290: call_result = (DWORD)GetDIBits((HANDLE)dc, (HANDLE)screenbmp, 0, 0, NULL, (void *)call_args[1], (unsigned int)call_args[2]); break;
     case 291:
@@ -1316,6 +1330,7 @@ void entry(void) {
         SelectObject((HANDLE)colordc, (HANDLE)dibsec);
         screendc = GetDC(NULL);
         screenbmp = CreateCompatibleBitmap(screendc, 16, 16);
+        freshdc = CreateCompatibleDC(NULL);
     }
     {
         /* BITMAPINFOHEADER: 大きさ 40・幅 2・高さ 2・1 面・32 ビット */
@@ -2299,6 +2314,12 @@ void entry(void) {
     measure("screen.setcharextra", 147, (DWORD)screendc, 0, 0);
     measure("screen.charwidth", 20, (DWORD)screendc, (DWORD)(pages + 0x100), 0);
     measure("screen.charabc", 157, (DWORD)screendc, 0, 0);
+    /* 既定の 1 ビットのビットマップを選んだままのメモリ DC への描画 */
+    measure("defbmp.setpixel", 294, (DWORD)freshdc, 0, 0);
+    measure("defbmp.getpixel", 77, (DWORD)freshdc, 0, 0);
+    measure("defbmp.patblt", 295, (DWORD)freshdc, 0, 0);
+    measure("defbmp.fillrect", 296, (DWORD)freshdc, 0, 0);
+    measure("defbmp.bitblt", 297, (DWORD)freshdc, 0, 0);
     measure("comarg.flip_null", 230, 0, 0, 0);
     measure("comarg.blt_dd", 240, (DWORD)dd7, 0, 0);
     measure("comarg.blt_null", 240, 0, 0, 0);
