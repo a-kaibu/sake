@@ -24,8 +24,8 @@ const VERSION: [u32; 4] = [6, 2, 9200, 2];
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: OSVERSIONINFOEXA、読めないか書けない場所は `Unsupported`
-/// - 後: 大きさが OSVERSIONINFOA なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ) を書いて TRUE、他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::version version::the_default_host_matches_windows)
+/// - 拒む: OSVERSIONINFOEXA は `Unsupported`
+/// - 後: 大きさが OSVERSIONINFOA なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ) を書いて TRUE、他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER。読めない大きさは access violation、書けない出力は FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::version version::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
 fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
@@ -44,7 +44,10 @@ fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 
     let mut bytes: Vec<u8> = VERSION.iter().flat_map(|word| word.to_le_bytes()).collect();
     // Windows 実機は szCSDVersion の先頭の 0 の一バイトだけを書き、残りの 127 バイトは変えない。
     bytes.push(0);
-    env.mem(win.process, |mem| mem.write(Va::new(info).wrapping_add(4), &bytes))?.map_err(|_| unsupported(API, "書けない場所"))?;
+    // 実機は書けない出力を ERROR_INSUFFICIENT_BUFFER で FALSE とする (membad プローブの verex.out_ro)。
+    if env.mem(win.process, |mem| mem.write(Va::new(info).wrapping_add(4), &bytes))?.is_err() {
+        return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0);
+    }
     Ok(Reply::Return(TRUE))
 }
 

@@ -152,10 +152,11 @@ fn answer(win: &Windows, env: &mut Env<'_>, at: At, action: u32, param: u32, out
                 return Err(unsupported(API, "測っていない uiParam"));
             }
             if out == 0 {
-                let Some(&(_, error)) = SPI_NULLS.iter().find(|(measured, _)| *measured == action) else {
-                    return Err(unsupported(API, "測っていない NULL の出力先"));
-                };
-                return Ok(Answer { offset: 0, words: &[], ok: false, error: Some(error) });
+                // 単純な操作の NULL の出力は一律 ERROR_NOACCESS (guest/spi.golden の 0x68 と membad プローブの 0x30 — どちらも 0x3e6)。表の残りは念のため見る。
+                if let Some(&(_, error)) = SPI_NULLS.iter().find(|(measured, _)| *measured == action) {
+                    return Ok(Answer { offset: 0, words: &[], ok: false, error: Some(error) });
+                }
+                return Ok(Answer { offset: 0, words: &[], ok: false, error: Some(WinError::NOACCESS) });
             }
             Ok(Answer { offset: 0, words: simple.words, ok: simple.ok, error: simple.error })
         }

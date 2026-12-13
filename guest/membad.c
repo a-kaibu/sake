@@ -101,11 +101,17 @@ static char *guarded_page_end;
 static char *guarded_page_end2;
 static void *bmp;
 static void *hpal;
+static void *dc;
 
 
 IMPORT int WINAPI ExtTextOutA(HANDLE dc, int x, int y, DWORD options, const void *rect, LPCSTR text, DWORD len, const void *dx);
 IMPORT int WINAPI DrawTextA(HANDLE dc, LPCSTR text, int len, void *rect, DWORD format);
 IMPORT int WINAPI GetWindowRect(HANDLE wnd, void *rect);
+IMPORT int WINAPI GetDeviceGammaRamp(HANDLE dc, void *ramp);
+IMPORT DWORD WINAPI CreateFontA(int h, int w, int esc, int ori, int weight, DWORD it, DWORD ul, DWORD so, DWORD cs, DWORD op, DWORD cp, DWORD q, DWORD pf, LPCSTR face);
+IMPORT DWORD WINAPI LoadKeyboardLayoutA(LPCSTR name, DWORD flags);
+IMPORT int WINAPI GetKeyboardState(void *out);
+IMPORT int WINAPI ToAsciiEx(DWORD vk, DWORD scan, const void *state, void *buf, DWORD flags, DWORD hkl);
 IMPORT HANDLE WINAPI GetForegroundWindow(void);
 IMPORT int WINAPI GetSystemMetrics(int index);
 
@@ -195,6 +201,12 @@ static void body(void) {
     case 43: call_result = (DWORD)GetProcessAffinityMask((DWORD)-1, (void *)call_args[0], (void *)call_args[1]); break;
     case 44: call_result = (LONG)GetBitmapBits((HANDLE)call_args[0], 16, (void *)call_args[1]); break;
     case 45: call_result = (DWORD)GetTextExtentExPointA((HANDLE)call_args[0], (LPCSTR)call_args[1], 2, 100, (void *)call_args[2], NULL, (void *)(pages + 0x20)); break;
+    case 68: call_result = (DWORD)GetDeviceGammaRamp((HANDLE)dc, (void *)call_args[0]); break;
+    case 69: call_result = (DWORD)CreateFontA(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (LPCSTR)call_args[0]); break;
+    case 70: call_result = (DWORD)LoadKeyboardLayoutA((LPCSTR)call_args[0], 0); break;
+    case 71: call_result = (DWORD)GetKeyboardState((void *)call_args[0]); break;
+    case 66: call_result = (DWORD)GetTextExtentExPointA((HANDLE)dc, "ab", 2, 100, (void *)(pages + 0x24), NULL, (void *)call_args[0]); break;
+    case 67: call_result = (DWORD)GetTextExtentExPointA((HANDLE)dc, "ab", 2, 100, NULL, (void *)call_args[0], (void *)(pages + 0x20)); break;
     case 46: call_result = (DWORD)CompareStringA(0x409, 0, (LPCSTR)call_args[0], 1, (LPCSTR)call_args[1], 1); break;
     case 47: call_result = (DWORD)lstrcpynA((char *)call_args[0], (LPCSTR)call_args[1], 8); break;
     case 48: call_result = (DWORD)GetKeyboardLayoutNameA((char *)call_args[0]); break;
@@ -277,7 +289,6 @@ static void setup_pages(void) {
 
 void entry(void) {
     DWORD freed;
-    HANDLE dc;
     char *edge;
 
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -619,6 +630,10 @@ void entry(void) {
     /* GetTextExtentExPointA — 文字列と fit */
     measure("tepex.in_null", 45, (DWORD)dc, 0, (DWORD)(pages + 0x20));
     measure("tepex.fit_null", 45, (DWORD)dc, (DWORD)edge, 0);
+    measure("tepex.size_null", 66, 0, 0, 0);
+    measure("tepex.size_ro", 66, (DWORD)readonly_page, 0, 0);
+    measure("tepex.partial_ro", 67, (DWORD)readonly_page, 0, 0);
+    measure("tepex.fit_ro", 45, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
     measure("tepex.control", 45, (DWORD)dc, (DWORD)edge, (DWORD)(pages + 0x20));
 
     /* CompareStringA — 2 つの文字列 */
@@ -689,19 +704,32 @@ void entry(void) {
     measure("guid.ro", 58, (DWORD)readonly_page, 0, 0);
     measure("guid.control", 58, (DWORD)(pages + 0x9c0), 0, 0);
 
-    measure("getdib.info_null", 62, (DWORD)dc, 0, 0);
-    measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
-    measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
-    measure("dibct.out_null", 64, (DWORD)dc, 0, 0);
-    measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
-    measure("winrect.null", 65, 0, 0, 0);
-    measure("winrect.ro", 65, (DWORD)readonly_page, 0, 0);
-    measure("winrect.control", 65, (DWORD)(pages + 0xa20), 0, 0);
+
 
     /* FillRect — sake の Unsupported で止まるので最後 */
 
 
 
+
+
+
+    /* GetDeviceGammaRamp — 出力 */
+    measure("gamma.out_null", 68, 0, 0, 0);
+    measure("gamma.out_ro", 68, (DWORD)readonly_page, 0, 0);
+    measure("gamma.control", 68, (DWORD)(pages + 0x300), 0, 0);
+
+    /* CreateFontA — 名前 */
+    measure("fontname.wild", 69, 1, 0, 0);
+    measure("fontname.ro", 69, (DWORD)readonly_page, 0, 0);
+    measure("fontname.null", 69, 0, 0, 0);
+
+    /* LoadKeyboardLayoutA — 名前 */
+    measure("loadkbd.wild", 70, 1, 0, 0);
+    measure("loadkbd.null", 70, 0, 0, 0);
+
+    /* GetKeyboardState — 出力 */
+    measure("kbdstate.null", 71, 0, 0, 0);
+    measure("kbdstate.ro", 71, (DWORD)readonly_page, 0, 0);
 
 
     /* GetRegionData — 出力 */
@@ -739,6 +767,16 @@ void entry(void) {
     measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
     measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
     measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
+
+    /* GetDIBits — 画素の読み出しが DIB セクション以外で Unsupported なので最後 */
+    measure("getdib.info_null", 62, (DWORD)dc, 0, 0);
+    measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
+    measure("winrect.null", 65, 0, 0, 0);
+    measure("winrect.ro", 65, (DWORD)readonly_page, 0, 0);
+    measure("winrect.control", 65, (DWORD)(pages + 0xa20), 0, 0);
+    measure("dibct.out_null", 64, (DWORD)dc, 0, 0);
+    measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

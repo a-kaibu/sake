@@ -306,8 +306,9 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
     if memfont.is_none() {
         default_font(win, API, dc)?;
     }
+    // 実機は NULL の size をエラーを変えずに 0 で返す (membad プローブの tepex.size_null)。
     if size == 0 {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+        return Ok(Reply::Return(0));
     }
     if len & 0x8000_0000 != 0 {
         return Err(unsupported(API, "負の長さ"));
@@ -337,8 +338,10 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
     } else {
         u32::try_from(widths.iter().take_while(|v| **v <= i64::from(maxwidth)).count()).unwrap_or(u32::MAX)
     };
+    // 実機は fit と size の書けない出力先を 0 で返し、partial の書けない出力先は access violation (membad プローブの tepex.fit_ro/size_ro/partial_ro)。エラーは書き込みの前に消える。
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     if fit != 0 && !write_guest(win, env, fit, &fitted.to_le_bytes())? {
-        return Err(unsupported(API, "書けない出力先"));
+        return Ok(Reply::Return(0));
     }
     if partial != 0 {
         let count = usize::try_from(fitted).unwrap_or_default();
@@ -346,14 +349,14 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
         for value in widths.iter().take(count) {
             bytes.extend_from_slice(&i32::try_from(*value).unwrap_or(0).to_le_bytes());
         }
-        if !write_guest(win, env, partial, &bytes)? {
-            return Err(unsupported(API, "書けない出力先"));
+        if let Err(reply) = write_guest_raising(win, env, at, partial, &bytes)? {
+            return Ok(reply);
         }
     }
     let height = if len == 0 { 0 } else { i32::try_from(height).unwrap_or(0) };
     let size_bytes = abi::size_bytes(i32::try_from(total).unwrap_or(0), height);
     if !write_guest(win, env, size, &size_bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
+        return Ok(Reply::Return(0));
     }
     Ok(Reply::Return(1))
 }

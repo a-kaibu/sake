@@ -594,12 +594,16 @@ fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, 
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 範囲が `table_range` の拒むものか、書けない出力先なら `End`
-/// - 後: 色表の範囲を RGBQUAD の並びで書き、`count` を返す
+/// - 拒む: 範囲が `table_range` の拒むものなら `End`
+/// - 後: 色表の範囲を RGBQUAD の並びで書き、`count` を返す。NULL の出力は ERROR_INVALID_PARAMETER で 0、書けない出力はエラーを変えずに 0
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
+fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetDIBColorTable";
+    // 実機は NULL の出力を色表の検査より先に検証する (membad プローブの dibct.out_null)。
+    if colors == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
     let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
     let palette = match win.gdi.bitmap(bitmap) {
         Some(Bitmap::Dib(dib)) => dib.palette.get(first..end).ok_or(state("色表の範囲"))?.to_vec(),
@@ -607,7 +611,7 @@ fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, 
     };
     let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
     if !write_guest(win, env, colors, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
+        return Ok(Reply::Return(0));
     }
     Ok(Reply::Return(count))
 }

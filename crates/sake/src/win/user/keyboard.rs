@@ -66,7 +66,7 @@ fn get_keyboard_layout_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [out
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 米国の配列でない名前、読めない名前、KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印は `Unsupported`
+/// - 拒む: 米国の配列でない名前、KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印は `Unsupported`
 /// - 後: 米国の配列の HKL。最後のエラーを 0 にする @test(sake::keyboard keyboard::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
@@ -75,7 +75,15 @@ fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, f
     if flags & !KLF_KNOWN != 0 {
         return Err(unsupported(API, "KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印"));
     }
-    let text = env.mem(win.process, |mem| mem.read_c_string(Va::new(name), NAME_US.len()))?.map_err(|_| unsupported(API, "読めない名前"))?;
+    // 実機は NULL の名前をエラーを変えずに 0 で返す (membad プローブの loadkbd.null)。
+    if name == 0 {
+        return Ok(Reply::Return(0));
+    }
+    // 実機は野性の名前を検証しない — access violation (membad プローブの loadkbd.wild)。
+    let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), NAME_US.len()))? {
+        Ok(text) => text,
+        Err(fault) => return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault))),
+    };
     let us = NAME_US.strip_suffix(b"\0").unwrap_or(NAME_US);
     if text.as_deref() != Some(us) {
         return Err(unsupported(API, "米国の配列でない名前"));

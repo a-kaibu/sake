@@ -201,11 +201,11 @@ fn create_font_indirect_a(win: &mut Windows, env: &mut Env<'_>, at: At, [logfont
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 読めない名前、932 の画面で CP932 として正しくない名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
+/// - 拒む: 932 の画面で CP932 として正しくない名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
 /// - 後: 高さ・幅・傾き 2 つ・太さの語、BYTE の欄の 8 つの引数の下位のバイト、名前の最初の NUL の前の多くても 31 バイト (NULL は空) の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::createfont createfont::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
-fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -> Result<Reply, End> {
+fn create_font_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 14]) -> Result<Reply, End> {
     const API: &str = "CreateFontA";
     let [height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, name] = args;
     let low = |value: u32| value.to_le_bytes()[0];
@@ -217,7 +217,8 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
             let mut byte = [0u8; 1];
             match env.mem(win.process, |mem| mem.read(Va::new(name.wrapping_add(offset)), &mut byte))? {
                 Ok(()) => {}
-                Err(_) => return Err(unsupported(API, "読めない名前")),
+                // 実機は野性の名前を検証しない — access violation (membad プローブの fontname.wild)。
+                Err(fault) => return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault))),
             }
             if byte == [0] {
                 break;

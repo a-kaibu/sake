@@ -30,6 +30,7 @@ ReleaseCapture@0
 GetCapture@0
 GetCursorPos@4
 SendInput@12
+GetKeyNameTextA@12
 GetKeyState@4
 GetAsyncKeyState@4
 TranslateMessage@4

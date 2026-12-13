@@ -519,7 +519,7 @@ module = "gdi32"
 name = "CreateFontA"
 args = 14
 contract = "引数の LOGFONTA から作るのと同じ新しいフォントのハンドル: 高さ・幅・傾き 2 つ・太さはそのまま、斜体・下線・取り消し線・文字集合・精度 2 つ・品質・形は引数の下位のバイト、名前は最初の NUL まで多くても 31 バイト (NULL は空)。CP932 の名前のバイトもそのまま。同じ引数からでも別のハンドル。最後のエラーは変えない。"
-unsupported = ["読めない名前", "932 の画面で CP932 として正しくない名前"]
+unsupported = [ "932 の画面で CP932 として正しくない名前"]
 verified = ["createfont.golden: nscripter, ascii, wide, negative, nullface, emptyface, face31, face32, face40, same.one, same.two, same.distinct"]
 
 [[api]]
@@ -1330,8 +1330,7 @@ contract = "DC が選んでいる 8 ビットの DIB の色表の start から c
 unsupported = [
     "DC でないハンドル",
     "色表の無い DIB",
-    "色表を超える範囲",
-    "書けない出力先"
+    "色表を超える範囲"
 ]
 verified = ["gdi.golden: dib8.table, dib8.table.3"]
 
@@ -1356,7 +1355,7 @@ module = "gdi32"
 name = "GetDeviceGammaRamp"
 args = 2
 contract = "赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書き、最後のエラーを 0 にして TRUE。"
-unsupported = ["DC でないハンドル", "書けない出力先"]
+unsupported = ["DC でないハンドル"]
 verified = ["screen.golden: gamma, gamma.error, gamma.identity, gamma.ramp"]
 
 [[api]]
@@ -1890,7 +1889,7 @@ module = "gdi32"
 name = "GetTextExtentExPointA"
 args = 7
 contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでは ASCII に加え、SHIFTJIS_CHARSET の cp932 も測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (1 から 256 は実測表、太字は +1) にする。累積幅はバイトの番号ごとで、2 バイト文字の両方のバイトに同じ値を書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
+unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "制御文字", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
 verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit, j16x.cp9.fit, j16x.cp13.fit, j16x.cp18.fit, j16x.cp27.fit, j16x.cp99.fit"]
 
 [[api]]
@@ -4279,7 +4278,7 @@ module = "user32"
 name = "LoadKeyboardLayoutA"
 args = 2
 contract = "米国の配列の名前 \"00000409\" は米国の配列の HKL で、最後のエラーを 0 にする。"
-unsupported = ["KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印", "読めない名前", "米国の配列でない名前"]
+unsupported = ["KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印", "米国の配列でない名前"]
 verified = ["keyboard.golden: load.us, load.activate"]
 
 [[api]]
@@ -5614,7 +5613,7 @@ module = "user32"
 name = "SystemParametersInfoA"
 args = 4
 contract = "読む操作だけ。単純な操作 (0x01 から 0x2012 の測った 71 個と無い操作 0x7FFF) の答え・最後のエラー・書く値と、NONCLIENTMETRICSA (cbSize 344 と 340、uiParam は見ない。cbSize 0・100 と NULL は何も書かず最後のエラーを変えずに FALSE)、ICONTITLELOGFONT (uiParam 0 と 60)、ICONMETRICSA・MINIMIZEDMETRICS・ANIMATIONINFO の中身は guest/spi.golden から build.rs が作る表の通り。プロセスで最初の呼び出し (前に呼んだ user32 の関数が吉里吉里2 と同じ前置き GetKeyboardType・LoadStringA・GetSystemMetrics・GetDC・ReleaseDC・LoadIconA だけのとき) と最初の SPI_GETNONCLIENTMETRICS (前に呼んだ user32 の関数がそれらと LoadCursorA・GetKeyboardLayout・EnumDisplayMonitors だけのとき) は最後のエラーを 0 にする。SPI_GETWHEELSCROLLLINES は uiParam 4 も同じ、NULL は ERROR_NOACCESS、fWinIni 3 は同じ値を書いて最後のエラーを変えずに FALSE。"
-unsupported = ["読めない構造の出力先", "測っていない構造の uiParam か cbSize", "測っていない NONCLIENTMETRICSA の cbSize", "測っていない構造の操作の呼び方", "測っていない操作", "測っていない uiParam", "測っていない NULL の出力先", "測っていない fWinIni", "失敗する操作の 0 でない fWinIni", "測っていない操作のプロセスで最初の呼び出し", "測っていない user32 の関数の後の、プロセスで最初の呼び出し", "測っていない user32 の関数の後の、最初の SPI_GETNONCLIENTMETRICS", "書けない出力先"]
+unsupported = ["読めない構造の出力先", "測っていない構造の uiParam か cbSize", "測っていない NONCLIENTMETRICSA の cbSize", "測っていない構造の操作の呼び方", "測っていない操作", "測っていない uiParam", "測っていない fWinIni", "失敗する操作の 0 でない fWinIni", "測っていない操作のプロセスで最初の呼び出し", "測っていない user32 の関数の後の、プロセスで最初の呼び出し", "測っていない user32 の関数の後の、最初の SPI_GETNONCLIENTMETRICS", "書けない出力先"]
 verified = ["spi.golden: first.0x00000068, get.0x00000001, get.0x00000012, get.0x00000030, get.0x0000005c, get.0x00000068, get.0x00000078, get.0x00002012, null.0x00000068, param.0x00000068, nonclient.344.0x00000029, nonclient.340.0x00000029, nonclient.344.again.0x00000029, nonclient.param100.0x00000029, nonclient.size100.0x00000029, nonclient.param0.0x00000029, nonclient.size0.0x00000029, nonclient.null.0x00000029, iconfont.60.0x0000001f, iconfont.0.0x0000001f, iconmetrics.0x0000002d, minimized.0x0000002b, animation.0x00000048, flags.0x00000068, unknown.0x00007fff", "spikrkr.golden: first.0x68, iconfont.60, nonclient.param0.340, nonclient.again"]
 
 [[api]]

@@ -270,8 +270,8 @@ fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない、書けない出力先なら `End`
-/// - 後: 赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書き、最後のエラーを 0 にして TRUE
+/// - 拒む: DC でないなら `End`
+/// - 後: NULL の出力は ERROR_INVALID_PARAMETER で FALSE、書けない出力は access violation。他は赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書き、最後のエラーを 0 にして TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp]: [u32; 2]) -> Result<Reply, End> {
@@ -279,9 +279,13 @@ fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return Err(unsupported(API, "DC でないハンドル"));
     }
+    // 実機は NULL の出力を検証し、書けない出力は access violation (membad プローブの gamma.out_null/out_ro)。
+    if ramp == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
     let bytes: Vec<u8> = (0..RAMP_STEPS).flat_map(|step| u16::try_from((step % 256).saturating_mul(257)).unwrap_or(u16::MAX).to_le_bytes()).collect();
-    if !write_guest(win, env, ramp, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, ramp, &bytes)? {
+        return Ok(reply);
     }
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
