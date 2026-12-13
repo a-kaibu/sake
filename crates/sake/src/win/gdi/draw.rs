@@ -266,7 +266,7 @@ pub(super) fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attribut
     let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"));
     match brush {
         Brush::Solid(color) => {
-            let color = Rgb::resolve_colorref(color).ok_or(unsupported(api, "測っていない形式の色"))?;
+            let color = Rgb::resolve_colorref(color);
             if mono {
                 let [even, odd] = device::mono_brush(api, color)?;
                 Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
@@ -276,12 +276,12 @@ pub(super) fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attribut
         }
         Brush::Hollow => Err(unsupported(api, "中空のブラシで塗る ROP")),
         Brush::Hatch(color, style) => {
-            let color = Rgb::resolve_colorref(color).ok_or(unsupported(api, "測っていない形式の色"))?;
+            let color = Rgb::resolve_colorref(color);
             if mono {
                 return Err(unsupported(api, "白黒のビットマップへの網かけのブラシ"));
             }
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
-            let back = Rgb::resolve_colorref(attributes.background).ok_or(unsupported(api, "測っていない形式の背景の色"))?;
+            let back = Rgb::resolve_colorref(attributes.background);
             Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
         }
         Brush::Dib { width, height, cells, alpha } => {
@@ -3579,17 +3579,6 @@ fn target_of_source(win: &Windows, api: &'static str, handle: u32) -> Result<Tar
     target(win, api, handle)
 }
 
-/// 色を COLORREF から読む。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`
-/// - 後: COLORREF の赤・緑・青
-/// - 失敗: 何も変えない
-fn color(api: &'static str, value: u32) -> Result<Rgb, End> {
-    Rgb::resolve_colorref(value).ok_or(unsupported(api, "測っていない形式の色"))
-}
-
 /// 論理の点の装置の座標。clip の外なら `None`。
 ///
 /// # 契約
@@ -3620,13 +3609,13 @@ pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y,
     if let Some((bitmap, index)) = device_point(win, dc, x, y) {
         let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
         let device = win.gdi.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
-        let written = device::rounded(API, device.format, value)?;
+        let written = device::rounded(device.format, value);
         let pixel = device.pixels.get_mut(index).ok_or(state("装置のビットマップの外の画素"))?;
         *pixel = written;
         return Ok(Reply::Return(written.colorref()));
     }
     let target = target(win, API, dc)?;
-    let wanted = color(API, value)?;
+    let wanted = Rgb::resolve_colorref(value);
     let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     let raw = to_raw_nearest(wanted, depth, palette).ok_or(unsupported(API, "色表が空の DIB"))?;

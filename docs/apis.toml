@@ -252,7 +252,7 @@ module = "gdi32"
 name = "BitBlt"
 args = 9
 contract = "転送元の DC の論理の点からの矩形を、三項の ROP で転送先へ描いて TRUE。転送元は先に全て読む (同じ DIB の中で重なっても)。同じ形式 (8 ビットは同じ色表) なら生の画素のまま、違えば色を通し、8 ビットの転送先は最も近い色の番号にする。転送元を使わない ROP は PatBlt と同じ。"
-unsupported = ["画面の DC への描画", "転送元を使う ROP で転送元の DC が NULL", "色表の外の番号の画素", "色表が空の DIB", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "測っていない形式の背景の色", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"]
+unsupported = ["画面の DC への描画", "転送元を使う ROP で転送元の DC が NULL", "色表の外の番号の画素", "色表が空の DIB", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"]
 verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows"]
 
 [[api]]
@@ -912,7 +912,7 @@ module = "user32"
 name = "FillRect"
 args = 3
 contract = "選んでいないブラシで論理の矩形を PATCOPY で塗って 1。左右・上下が逆なら正規化する。DC のブラシは変わらない。"
-unsupported = ["画面の DC への描画", "システムの色の番号のブラシ", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "測っていない形式の背景の色", "色表が空の DIB"]
+unsupported = ["画面の DC への描画", "システムの色の番号のブラシ", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "色表が空の DIB"]
 verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept", "gdiframe.golden: fill.inv, fin, fout"]
 
 [[api]]
@@ -920,7 +920,7 @@ module = "gdi32"
 name = "ExtTextOutA"
 args = 8
 contract = "選択肢つきで文字列を描いて TRUE: ETO_OPAQUE は渡した矩形を背景の色で塗り (角はどちらの順でも)、ETO_CLIPPED は文字を矩形で切る。dx の列は文字ごとのペンの進み。揃えと不透明は TextOutA と同じ。最後のエラーは変えない。"
-unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "読めない dx の列", "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "測っていない形式の背景の色", "測っていない形式の文字の色", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
+unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "読めない dx の列", "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
 verified = ["gdidraw.golden: e.plain, e.opaque, e.clipped, e.both, e.dx, x.extnull"]
 
 [[api]]
@@ -3915,7 +3915,7 @@ module = "gdi32"
 name = "PatBlt"
 args = 6
 contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。装置のビットマップ (CreateCompatibleBitmap) は 32 ビットの面として塗る。白黒のものへは黒と白のブラシはその色、0x7F7F7F と 0x808080 の灰色のブラシは装置の座標の x + y が偶数なら白、奇数なら黒の市松で塗る。"
-unsupported = ["画面の DC への描画", "色表が空の DIB", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "測っていない形式の背景の色", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ"]
+unsupported = ["画面の DC への描画", "色表が空の DIB", "中空のブラシで塗る ROP", "白黒のビットマップへの網かけのブラシ", "白黒のビットマップへのビットマップのブラシ", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ"]
 verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert"]
 
 [[api]]
@@ -4580,10 +4580,7 @@ name = "SetPixel"
 args = 4
 contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。装置のビットマップは、32 ビットなら COLORREF・PALETTERGB はそのまま、PALETTEINDEX は標準のパレットの色。白黒なら灰色の明るさ 0x80 以上を白、他を黒にする。最後のエラーは変えない。"
 unsupported = [
-    "画面の DC への描画",
-    "測っていない形式の色",
-    "色表が空の DIB",
-    "COLORREF・PALETTEINDEX・PALETTERGB でない色"
+    "画面の DC への描画",    "色表が空の DIB",
 ]
 verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel.outside, dib16.setpixel, dib8.setpixel.near", "devbitmap.golden: krkr.fe, mixed, palette_index, palette_rgb, outside, negative, mono.white, mono.gray, mono.dark"]
 
@@ -5329,7 +5326,7 @@ module = "gdi32"
 name = "TextOutA"
 args = 5
 contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は FALSE、長さ 0 は何も描かずに TRUE。TA_UPDATECP が無ければ位置は進まない。最後のエラーは変えない。"
-unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "負の長さ", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "測っていない形式の背景の色", "測っていない形式の文字の色", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
+unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "負の長さ", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
 verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font"]
 
 

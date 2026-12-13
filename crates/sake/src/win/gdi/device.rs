@@ -149,29 +149,18 @@ fn create_compatible_bitmap(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, cx, 
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 32 ビットで、標準のパレットの外か上位の語が 0 でない PALETTEINDEX、COLORREF・PALETTEINDEX・PALETTERGB でない値。白黒で、灰色でない色か COLORREF でない値は `Unsupported`
-/// - 後: 32 ビットは COLORREF と PALETTERGB の赤・緑・青そのまま、PALETTEINDEX は標準のパレットのその項目の色。白黒は灰色の明るさが 0x80 以上なら白、他は黒 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
-pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<Rgb, End> {
-    let [red, green, blue, kind] = value.to_le_bytes();
-    match (format, kind) {
-        (Format::Screen, COLORREF | PALETTERGB) => Ok(Rgb { red, green, blue }),
-        (Format::Screen, PALETTEINDEX) => {
-            // 実機: 番号は下位の語だけで、上位の語は無視する (membad プローブの pal.cidxbig)。
-            // 標準のパレットの外の番号は黒になる (membad プローブの pal.cidx255/cidx300)。
-            let Some(entry) = DEFAULT_ENTRIES.get(usize::from(u16::from_le_bytes([red, green]))) else {
-                return Ok(BLACK);
-            };
-            let [red, green, blue, _] = entry.to_le_bytes();
-            Ok(Rgb { red, green, blue })
-        }
-        (Format::Mono, COLORREF | PALETTERGB | PALETTEINDEX) => {
+/// - 拒む: なし
+/// - 後: 32 ビットは COLORREF と PALETTERGB の赤・緑・青そのまま、他の上位のバイトは PALETTEINDEX として標準のパレットのその項目の色 (外は黒)。白黒は色を解釈してから赤・緑・青の平均の明るさが 0x80 以上なら白、他は黒 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+pub(super) fn rounded(format: Format, value: u32) -> Rgb {
+    let color = Rgb::resolve_colorref(value);
+    match format {
+        Format::Screen => color,
+        Format::Mono => {
             // 実機: 赤・緑・青の平均の明るさが 0x80 以上なら白、他は黒 — 灰色でなくてもよい
             // (membad プローブの pal.mgreen/myellow/mgray7f/mgray80 — 緑だけは黒、黄は白)。
-            let color = Rgb::resolve_colorref(value).ok_or(state("確かめた形式の色"))?;
             let brightness = (u32::from(color.red) + u32::from(color.green) + u32::from(color.blue)) / 3;
-            Ok(if brightness >= u32::from(MONO_WHITE) { WHITE } else { BLACK })
+            if brightness >= u32::from(MONO_WHITE) { WHITE } else { BLACK }
         }
-        (Format::Screen, _) | (Format::Mono, _) => Err(unsupported(api, "COLORREF・PALETTEINDEX・PALETTERGB でない色")),
     }
 }
 

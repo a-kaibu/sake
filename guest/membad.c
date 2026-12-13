@@ -248,6 +248,7 @@ static char *guarded_page_end2;
 static void *bmp;
 static void *dibsec;
 static void *colordc;
+static void *colordc2;
 static void *screendc;
 static void *screenbmp;
 static void *freshdc;
@@ -1063,6 +1064,15 @@ static void body(void) {
         break;
     }
     case 306: call_result = SetPixel((HANDLE)colordc, 0, 0, call_args[0]); break;
+    case 328: {
+        /* bkfill — 背景の色を args0 として HS_HORIZONTAL の緑のブラシで塗り、背景の行の画素を返す */
+        void *hb = (void *)CreateHatchBrush(0, 0x0000ff00u);
+        SetBkColor((HANDLE)colordc2, call_args[0]);
+        SelectObject((HANDLE)colordc2, hb);
+        PatBlt((HANDLE)colordc2, 0, 0, 16, 16, 0x00f00021u);
+        call_result = GetPixel((HANDLE)colordc2, 0, 0);
+        break;
+    }
     case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
     case 301: call_result = (DWORD)SetTextColor((HANDLE)dc, call_args[0]); break;
     case 302: call_result = (DWORD)SetBkColor((HANDLE)dc, call_args[0]); break;
@@ -1458,6 +1468,17 @@ void entry(void) {
         dibsec = (void *)CreateDIBSection((HANDLE)dc, (const void *)bmih32, 0, bits_out, 0, 0);
         colordc = (void *)CreateCompatibleDC(NULL);
         SelectObject((HANDLE)colordc, (HANDLE)dibsec);
+        {
+            /* 背景の色の測定用 — 16x16 の 32 ビット DIB セクション */
+            static const unsigned char bmih16[40] = { 40, 0, 0, 0, 16, 0, 0, 0, 16, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+            void *bits16[1];
+            void *dib16;
+            bits16[0] = 0;
+            dib16 = (void *)CreateDIBSection((HANDLE)dc, (const void *)bmih16, 0, bits16, 0, 0);
+            colordc2 = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)colordc2, (HANDLE)dib16);
+        }
         screendc = GetDC(NULL);
         screenbmp = CreateCompatibleBitmap(screendc, 16, 16);
         freshdc = CreateCompatibleDC(NULL);
@@ -2638,7 +2659,6 @@ void entry(void) {
     measure("d3devict.null", 315, 0, 0, 0);
     measure("d3devict.zeros", 315, (DWORD)(pages + 0x500), 0, 0);
     measure("d3devict.one", 315, 1, 0, 0);
-    measure("d3devict.dd7", 315, (DWORD)dd7, 0, 0);
     measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
     measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
     measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
@@ -2680,6 +2700,18 @@ void entry(void) {
     measure("pal.cidxbig", 306, 0x01ff0005, 0, 0);
     measure("pal.crgb", 306, 0x02112233, 0, 0);
     measure("pal.cctl", 306, 0x00112233, 0, 0);
+    measure("bkfill.control", 328, 0x000000ff, 0, 0);
+    measure("bkfill.hi3", 328, 0x030000ff, 0, 0);
+    measure("bkfill.hiff", 328, 0xff0000ff, 0, 0);
+    measure("bkfill.pidx4", 328, 0x01000004, 0, 0);
+    measure("bkfill.pidxbig", 328, 0x01ff0004, 0, 0);
+    measure("bkfill.prgb", 328, 0x0211ff33, 0, 0);
+    measure("bkfill.hi3idx4", 328, 0x03000004, 0, 0);
+    measure("bkfill.hi3rgb", 328, 0x0311ff33, 0, 0);
+    measure("bkfill.hi1rgb", 328, 0x0111ff33, 0, 0);
+    measure("csetpx.hi3", 306, 0x030000ff, 0, 0);
+    measure("csetpx.hi3idx4", 306, 0x03000004, 0, 0);
+    measure("csetpx.hiff", 306, 0xff0000ff, 0, 0);
     measure("etorect.wild", 234, 1, 0, 0);
     measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
     measure("etorect.null", 234, 0, 0, 0);
@@ -2710,6 +2742,7 @@ void entry(void) {
     measure("regenum.outnull", 186, 0, 0, 0);
     measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
     measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("d3devict.dd7", 315, (DWORD)dd7, 0, 0);
     measure("gsize.brush", 190, (DWORD)brush, 0, 0);
     measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
     put("membad: done\r\n");

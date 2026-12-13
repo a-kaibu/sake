@@ -149,7 +149,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     }
 
     // 文字の画素: ペンは文字ごとの進みで進む。
-    let color = Rgb::resolve_colorref(attributes.text).ok_or(unsupported(api, "測っていない形式の文字の色"))?;
+    let color = Rgb::resolve_colorref(attributes.text);
     let raw = super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
     let mut set = std::collections::BTreeSet::new();
     if !cps.is_empty() {
