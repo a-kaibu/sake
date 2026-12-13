@@ -53,7 +53,7 @@ fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> 
             }
             Ok(Target::File(key))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(unsupported(api, "コンソールのハンドル")),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Device) => Err(unsupported(api, "コンソールのハンドル")),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
     }
 }
@@ -200,7 +200,8 @@ fn get_file_size_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, size_
 fn get_file_type(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
     match win.handles.get(Handle(handle)) {
         Some(Object::File(_)) => Ok(Reply::Return(FILE_TYPE_DISK)),
-        Some(Object::ConsoleInput) => Ok(Reply::Return(FILE_TYPE_CHAR)),
+        // デバイス (NUL など) は文字のデバイス。
+        Some(Object::ConsoleInput | Object::Device) => Ok(Reply::Return(FILE_TYPE_CHAR)),
         // 標準出力と標準エラーはホストが受け取る流れで、端末ではない (Windows で出力を別のプロセスか
         // ファイルへ渡したときと同じく、C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
         Some(Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_PIPE)),

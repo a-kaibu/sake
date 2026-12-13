@@ -62,7 +62,7 @@ fn get_process_affinity_mask(win: &mut Windows, env: &mut Env<'_>, at: At, [hand
             Some(Object::Process(access)) if access & QUERY_INFORMATION != 0 => {}
             Some(Object::Process(_)) => return Err(unsupported(API, "PROCESS_QUERY_INFORMATION の無いハンドル")),
             // 実機はレジストリのキーを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブのキーの型混線)。
-            Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => {
+            Some(Object::Event(_) | Object::File(_) | Object::Device | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => {
                 return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
             }
         }

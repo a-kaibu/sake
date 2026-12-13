@@ -521,6 +521,14 @@ fn transfer(
         Object::ConsoleOutput(stream) if !reading => (None, Some(stream)),
         Object::ConsoleOutput(_) => return Err(unsupported(api, "コンソールの出力からの読み出し")),
         Object::ConsoleInput => return Err(unsupported(api, "コンソールの入力")),
+        // 実機のデバイス (NUL など): 読めば終端 (0 バイトで TRUE)、書けば捨てる (len を返して TRUE)。
+        Object::Device => {
+            let written = if reading { 0 } else { len };
+            if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(count, written))? {
+                return Ok(Reply::Raise(access_violation(at.eip, fault)));
+            }
+            return Ok(Reply::Return(TRUE));
+        }
         // 実機はレジストリのキーを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブのキーの型混線)。
         Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
     };
@@ -747,7 +755,7 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
             env.kernel.signal(win.process, object, SignalOp::Set(1))?;
             Ok(Reply::Return(TRUE))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Device | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => {
             win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE)
         }
     }
@@ -780,7 +788,7 @@ fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle,
         Some(Object::Event(object) | Object::Semaphore(object)) => object,
         Some(Object::Thread(id)) => win.records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
         Some(Object::Mutex(key)) => return super::mutex::wait(win, env, at, key, deadline),
-        Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
+        Some(Object::File(_) | Object::Device | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
         }
         Some(Object::Key(_)) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, WAIT_FAILED),
@@ -845,7 +853,7 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
     // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの疑似ハンドル族)。
     let id = match win.handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::Device | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => {
             return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
         }
     };

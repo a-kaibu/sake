@@ -30,7 +30,7 @@ fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
         None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
         Some(object) => {
             match object {
-                Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) => {}
+                Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Device => {}
                 Object::Key(_) => return Err(state("確かめた後で消したハンドルがキーになった")),
                 Object::File(key) => win.files.close(key, env.host),
                 Object::Event(object) => {

@@ -239,13 +239,19 @@ impl Registry {
 /// - 後: 名前 (NULL なら空)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
-fn read_name(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'static str, addr: u32) -> Result<Result<String, crate::win::Reply>, End> {
+fn read_name(win: &mut Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'static str, addr: u32) -> Result<Result<String, crate::win::Reply>, End> {
     if addr == 0 {
         return Ok(Ok(String::new()));
     }
     let bytes = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), MAX_NAME.saturating_add(1)))? {
         Ok(Some(bytes)) => bytes,
-        Ok(None) => return Err(unsupported(api, "255 バイトを超える名前")),
+        // 実機は限界を超える名前を graceful に ERROR_INVALID_PARAMETER で失敗させる
+        // (membad プローブの regkey.len300 は 0x57。len255 は受け付けて照合する)。
+        // レジストリの関数は答え自体がエラーの番号 — 実機の 0x57 を返す。
+        Ok(None) => {
+            let reply = win.fail(env, at.thread, crate::win::error::WinError::INVALID_PARAMETER, crate::win::error::WinError::INVALID_PARAMETER.0)?;
+            return Ok(Err(reply));
+        }
         // 実機は野性の名前を検証しない — access violation (membad プローブの regopen.in_one)。
         Err(fault) => return Ok(Err(crate::win::Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     };
@@ -318,7 +324,7 @@ fn resolve(win: &Windows, api: &'static str, handle: u32) -> Result<Option<KeyId
         Some(Object::Key(id)) if win.registry.node(id).is_some() => Ok(Some(id)),
         // 実機は消したキーを ERROR_INVALID_HANDLE とする (membad プローブの regclosed.query)。
         Some(Object::Key(_)) => Ok(None),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Device | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
     }
 }
 
@@ -555,7 +561,7 @@ fn reg_close_key(win: &mut Windows, _: &mut Env<'_>, _: At, [key]: [u32; 1]) -> 
             win.handles.remove(Handle(key));
             Ok(Reply::Return(SUCCESS))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Device | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
     }
 }
 

@@ -569,6 +569,7 @@ static void body(void) {
         call_result = (DWORD)RegQueryValueExA(0x80000000u, "OS", NULL, NULL, (void *)call_args[0], (DWORD *)(pages + 0x38));
         break;
     }
+    case 251: call_result = (DWORD)RegOpenKeyExA(0x80000001u, "Environment", 0, 0x20019, (void *)call_args[1]); break;
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
     case 211: {
         /* DirectDrawCreateEx with outer */
@@ -1140,19 +1141,19 @@ void entry(void) {
         }
         {
             /* コロンとデバイスの名前 — pages + 0xc00 以降 */
-            static const char stream_name[] = "ffdir\f.txt:str";
+            static const char stream_name[] = "ffdir/f.txt:str";
             static const char nul_name[] = "NUL";
             static const char con_name[] = "CON";
             static const char com1_name[] = "COM1";
             static const char lpt9_name[] = "lpt9.txt";
             static const char nultxt_name[] = "nul.txt";
             int ci;
-            for (ci = 0; ci < (int)sizeof(stream_name); ci = ci + 1) pages[0xc00 + ci] = stream_name[ci];
-            for (ci = 0; ci < (int)sizeof(nul_name); ci = ci + 1) pages[0xc20 + ci] = nul_name[ci];
-            for (ci = 0; ci < (int)sizeof(con_name); ci = ci + 1) pages[0xc40 + ci] = con_name[ci];
-            for (ci = 0; ci < (int)sizeof(com1_name); ci = ci + 1) pages[0xc60 + ci] = com1_name[ci];
-            for (ci = 0; ci < (int)sizeof(lpt9_name); ci = ci + 1) pages[0xc80 + ci] = lpt9_name[ci];
-            for (ci = 0; ci < (int)sizeof(nultxt_name); ci = ci + 1) pages[0xca0 + ci] = nultxt_name[ci];
+            for (ci = 0; ci < (int)sizeof(stream_name); ci = ci + 1) pages2[0x700 + ci] = stream_name[ci];
+            for (ci = 0; ci < (int)sizeof(nul_name); ci = ci + 1) pages2[0x720 + ci] = nul_name[ci];
+            for (ci = 0; ci < (int)sizeof(con_name); ci = ci + 1) pages2[0x740 + ci] = con_name[ci];
+            for (ci = 0; ci < (int)sizeof(com1_name); ci = ci + 1) pages2[0x760 + ci] = com1_name[ci];
+            for (ci = 0; ci < (int)sizeof(lpt9_name); ci = ci + 1) pages2[0x780 + ci] = lpt9_name[ci];
+            for (ci = 0; ci < (int)sizeof(nultxt_name); ci = ci + 1) pages2[0x7a0 + ci] = nultxt_name[ci];
         }
         {
             /* アトムの名前の計測用 — pages2 に (pages は残りが少ない) */
@@ -1180,6 +1181,13 @@ void entry(void) {
             int ni;
             for (ni = 0; ni < 33000; ni = ni + 1) pages3[ni] = 'n';
             pages3[33000] = 0;
+        }
+        {
+            int rni;
+            for (rni = 0; rni < 255; rni = rni + 1) pages2[0x500 + rni] = 'r';
+            pages2[0x500 + 255] = 0;
+            for (rni = 0; rni < 300; rni = rni + 1) pages2[0x500 + 0x120 + rni] = 's';
+            pages2[0x500 + 0x120 + 300] = 0;
         }
         /* pages + 0x40 に矩形 (0,0)-(8,8) */
         {
@@ -1562,12 +1570,12 @@ void entry(void) {
     measure("vk.neg1", 238, 0xffffffff, 0, 0);
     measure("secattr.valid", 239, (DWORD)(pages + 0x600), 0, 0);
     measure("secattr.null_ptr", 239, 0, 0, 0);
-    measure("cf.stream", 242, (DWORD)(pages + 0xc00), 0, 0);
-    measure("cf.nul", 242, (DWORD)(pages + 0xc20), 0, 0);
-    measure("cf.con", 242, (DWORD)(pages + 0xc40), 0, 0);
-    measure("cf.com1", 242, (DWORD)(pages + 0xc60), 0, 0);
-    measure("cf.lpt9txt", 242, (DWORD)(pages + 0xc80), 0, 0);
-    measure("cf.nultxt", 242, (DWORD)(pages + 0xca0), 0, 0);
+    measure("cf.stream", 242, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("cf.nul", 242, (DWORD)(pages2 + 0x720), 0, 0);
+    measure("cf.con", 242, (DWORD)(pages2 + 0x740), 0, 0);
+    measure("cf.com1", 242, (DWORD)(pages2 + 0x760), 0, 0);
+    measure("cf.lpt9txt", 242, (DWORD)(pages2 + 0x780), 0, 0);
+    measure("cf.nultxt", 242, (DWORD)(pages2 + 0x7a0), 0, 0);
     /* GetRegionData — 小さい入れ物の意味論 */
     measure("grd.control", 210, 256, (DWORD)pages, 0);
     measure("grd.small", 210, 8, (DWORD)pages, 0);
@@ -1579,6 +1587,13 @@ void entry(void) {
     measure("agg.surface", 215, (DWORD)dd7, 0, 0);
     /* レジストリ — 予め決まったキー */
     measure("regopen.hkcr", 212, 0x80000000, 0, 0);
+    measure("regkey.len300", 40, (DWORD)(pages2 + 0x500 + 0x120), 0, 0);
+    measure("regout.control", 251, 0, (DWORD)(pages + 0x910), 0);
+    measure("regout.null", 251, 0, 0, 0);
+    measure("regout.wild", 251, 0, 0xdead0000, 0);
+    measure("regout.edge", 251, 0, (DWORD)(pages + 0x1000 - 2), 0);
+    measure("regout.ro", 251, 0, (DWORD)readonly_page, 0);
+    measure("regkey.len255", 40, (DWORD)(pages2 + 0x500), 0, 0);
     measure("regopen.hkcc", 212, 0x80000005, 0, 0);
 
     measure("setmenu.brush", 204, (DWORD)brush, 0, 0);
@@ -1875,18 +1890,18 @@ void entry(void) {
     measure("regqv.outnull", 184, 0, 0, 0);
     measure("regqv.outro", 184, (DWORD)readonly_page, 0, 0);
     measure("regqv.outwild", 184, 1, 0, 0);
-    measure("regqv.control", 184, (DWORD)(pages + 0xc00), 0, 0);
+    measure("regqv.control", 184, (DWORD)(pages2 + 0x700), 0, 0);
     measure("regsv.innull", 185, 0, 0, 0);
     measure("regsv.inwild", 185, 1, 0, 0);
     measure("regsv.inedge", 185, (DWORD)(guarded_page_end - 1), 0, 0);
-    measure("regsv.control", 185, (DWORD)(pages + 0xc00), 0, 0);
+    measure("regsv.control", 185, (DWORD)(pages2 + 0x700), 0, 0);
     measure("addfont.innull", 187, 0, (DWORD)(pages + 0xc00), 0);
     measure("addfont.inwild", 187, 1, (DWORD)(pages + 0xc00), 0);
     measure("addfont.outnull", 187, (DWORD)(pages + 0x300), 0, 0);
     measure("addfont.outro", 187, (DWORD)(pages + 0x300), (DWORD)readonly_page, 0);
     measure("regenum.outnull", 186, 0, 0, 0);
     measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
-    measure("regenum.control", 186, (DWORD)(pages + 0xc00), 0, 0);
+    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
     measure("comsig.attach_control", 226, (DWORD)surf, 0, 0);
     measure("comarg.attach_null", 229, 0, 0, 0);
     measure("comarg.attach_zeros", 229, (DWORD)(pages + 0x500), 0, 0);

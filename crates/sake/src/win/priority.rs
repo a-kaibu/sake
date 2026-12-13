@@ -93,7 +93,7 @@ pub(super) fn aimed(win: &Windows, api: &'static str, at: At, handle: u32) -> Re
     match win.handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => Ok(win.records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
         // 実機はレジストリのキーを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブのキーの型混線)。
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::Device | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => {
             Ok(Aimed::NotThread)
         }
     }

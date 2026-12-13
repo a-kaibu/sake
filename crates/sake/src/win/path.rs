@@ -67,7 +67,7 @@ fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
 /// # 契約
 /// - 前: なし
 /// - 後: 拡張子と後ろの空白を除いた名前が DOS のデバイスの名前 (CON、PRN、AUX、NUL、CONIN$、CONOUT$、COM1-9、LPT1-9。大文字小文字を区別しない) か
-fn is_device(part: &str) -> bool {
+pub(crate) fn is_device(part: &str) -> bool {
     let stem = part.split('.').next().unwrap_or(part).trim_end_matches(' ');
     const FIXED: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
     if FIXED.iter().any(|name| stem.eq_ignore_ascii_case(name)) {
@@ -212,12 +212,8 @@ fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
                 if stripped.chars().any(forbidden) {
                     return Err(PathError::Guest(WinError::INVALID_NAME));
                 }
-                if stripped.contains(':') {
-                    return Err(PathError::Unsupported("名前の中のコロン (ストリーム)"));
-                }
-                if is_device(stripped) {
-                    return Err(PathError::Unsupported("DOS のデバイスの名前"));
-                }
+                // 実機は名前の中のコロン (NTFS のストリーム) を開ける (membad プローブの cf.stream) —
+                // ホストのファイルシステムへそのまま渡す。DOS のデバイスの名前は create_file が横取りする。
                 parts.push(stripped.to_owned());
             }
         }
