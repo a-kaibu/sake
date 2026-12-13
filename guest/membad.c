@@ -210,6 +210,8 @@ IMPORT DWORD WINAPI CoCreateGuid(void *out);
 IMPORT DWORD WINAPI GetRegionData(HANDLE rgn, DWORD count, void *out);
 IMPORT HANDLE WINAPI FindFirstFileA(LPCSTR pattern, void *out);
 IMPORT int WINAPI CreateDirectoryA(LPCSTR path, void *sec);
+IMPORT int WINAPI RemoveDirectoryA(LPCSTR path);
+IMPORT int WINAPI DeleteFileA(LPCSTR path);
 IMPORT HANDLE WINAPI CreateFileA(LPCSTR path, DWORD access, DWORD share, void *sec, DWORD create, DWORD attr, void *tmpl);
 IMPORT int WINAPI CloseHandle(HANDLE h);
 
@@ -976,6 +978,9 @@ static void body(void) {
         call_result = r ? (DWORD)GetMenuState(menu, (unsigned int)call_args[0], 0) + 0x1000000u : r;
         break;
     }
+    case 311: call_result = (DWORD)CreateDirectoryA((LPCSTR)(pages + call_args[0]), NULL); break;
+    case 312: call_result = (DWORD)RemoveDirectoryA((LPCSTR)(pages + call_args[0])); break;
+    case 313: call_result = (DWORD)DeleteFileA((LPCSTR)(pages + call_args[0])); break;
     case 310: {
         /* IDirectDraw7::SetCooperativeLevel (vtable[20]) — hwnd=args0, flags=args1 */
         DWORD *vtbl = dd7 ? *(DWORD **)dd7 : 0;
@@ -1521,6 +1526,22 @@ void entry(void) {
             }
         }
         {
+            /* 名前の無い道筋の測定のパス — pages + 0xd00 以降 */
+            static const char p_dot[] = ".";
+            static const char p_dir[] = "ffdir";
+            static const char p_file[] = "ffdir\f.txt";
+            static const char p_root[] = "C:\\";
+            static const char p_missing[] = "ffdir\\missing";
+            {
+                int pi;
+                for (pi = 0; pi <= 1; pi = pi + 1) pages[0xd00 + pi] = p_dot[pi];
+                for (pi = 0; pi <= 5; pi = pi + 1) pages[0xd10 + pi] = p_dir[pi];
+                for (pi = 0; pi <= 11; pi = pi + 1) pages[0xd20 + pi] = p_file[pi];
+                for (pi = 0; pi <= 3; pi = pi + 1) pages[0xd30 + pi] = p_root[pi];
+                for (pi = 0; pi <= 13; pi = pi + 1) pages[0xd40 + pi] = p_missing[pi];
+            }
+        }
+        {
             /* コロンとデバイスの名前 — pages + 0xc00 以降 */
             static const char stream_name[] = "ffdir/f.txt:str";
             static const char nul_name[] = "NUL";
@@ -1767,6 +1788,18 @@ void entry(void) {
     measure("findres.hash", 252, 0, 0, 0);
     measure("heapalloc.wild", 258, 0xdead0000, 0, 0);
     measure("heapalloc.zero", 258, 0, 0, 0);
+    measure("crdir.dot", 311, 0xd00, 0, 0);
+    measure("crdir.exists", 311, 0xd10, 0, 0);
+    measure("crdir.root", 311, 0xd30, 0, 0);
+    measure("rmdir.dot", 312, 0xd00, 0, 0);
+    measure("rmdir.file", 312, 0xd20, 0, 0);
+    measure("rmdir.missing", 312, 0xd40, 0, 0);
+    measure("rmdir.nonempty", 312, 0xd10, 0, 0);
+    measure("delfile.dot", 313, 0xd00, 0, 0);
+    measure("delfile.dir", 313, 0xd10, 0, 0);
+    measure("delfile.missing", 313, 0xd40, 0, 0);
+    measure("rmdir.root", 312, 0xd30, 0, 0);
+    measure("delfile.root", 313, 0xd30, 0, 0);
     measure("heapfree.cross", 259, 0, 0, 0);
     measure("mixer.control", 262, 0, 0, 0);
     measure("mixer.badid", 262, 99, 0, 0);
@@ -2477,6 +2510,9 @@ void entry(void) {
     measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
     measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
     measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
+    measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
+    measure("heapalloc.exe", 258, 0x400000, 0, 0);
+    measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
     measure("cursor.hash_arrow", 261, (DWORD)(pages2 + 0xd80), 0, 0);
     measure("cursor.hash_bad", 261, (DWORD)(pages2 + 0xdc0), 0, 0);
     measure("ipic.width_zeros", 274, (DWORD)(pages + 0x700), (DWORD)(pages + 0x600), 0);

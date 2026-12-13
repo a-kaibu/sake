@@ -140,9 +140,11 @@ mod path {
         assert_eq!(resolve(b"\\\\.\\C:\\x", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::FILE_NOT_FOUND)));
         // `a:b` はドライブ A: からの相対名と読むので、ドライブの失敗になる (ストリームではない)。
         assert_eq!(resolve(b"a:b", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
-        for name in [&b"x.y:z"[..], b"CON", b"com1.txt", b"\xE3\x81\x82"] {
-            assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Unsupported(_))), "{name:?}");
-        }
+        // ストリームとデバイスの名前は実機で開けるので解決は通る (membad プローブの cf.stream/nul)。
+        assert_eq!(resolve(b"x.y:z", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Ok(vec!["x.y:z".to_owned()]));
+        assert_eq!(resolve(b"CON", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Ok(vec!["CON".to_owned()]));
+        assert_eq!(resolve(b"com1.txt", CodePage::Western, &root()).map(|path| path.parts().to_vec()), Ok(vec!["com1.txt".to_owned()]));
+        assert!(matches!(resolve(b"\xE3\x81\x82", CodePage::Western, &root()), Err(PathError::Unsupported(_))));
     }
 
     /// guest/findfile.golden の型紙と名前 (Windows 実機の答え)。

@@ -212,14 +212,18 @@ fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name:
     };
     if path.parts().is_empty() {
         // 名前の無い道筋は根か現在のディレクトリ — CreateDirectory では既にあるので
-        // ERROR_ALREADY_EXISTS (guest/pathcases.golden の mkdir.dot・mkdir.root)。消す方は未測定。
+        // ERROR_ALREADY_EXISTS (guest/pathcases.golden の mkdir.dot・mkdir.root)。
+        // RemoveDirectory も DeleteFile も ERROR_ACCESS_DENIED (membad プローブの rmdir.root・delfile.dot/root)。
         if matches!(change, Change::CreateDirectory) {
             return win.fail(env, at.thread, WinError::ALREADY_EXISTS, FALSE);
         }
-        return Err(unsupported(api, "名前の無い道筋 (根か現在のディレクトリ)"));
+        // 根と、現在のディレクトリが根のときの `.` は区別できない (部分の並びがどちらも空) —
+        // 根の規則 (rmdir.root) に倣う。深い現在のディレクトリの `.` は部分が空でないので次の枝へ行く。
+        return win.fail(env, at.thread, WinError::ACCESS_DENIED, FALSE);
     }
+    // 実機: 現在のディレクトリを消すのは ERROR_SHARING_VIOLATION (membad プローブの rmdir.dot — 道筋は違えど同じ場所)。
     if matches!(change, Change::RemoveDirectory) && path.folded() == win.current_dir.folded() {
-        return Err(unsupported(api, "現在のディレクトリを消す"));
+        return win.fail(env, at.thread, WinError::SHARING_VIOLATION, FALSE);
     }
     if matches!(change, Change::RemoveFile) {
         let shares = win.files.shares(&path.folded());

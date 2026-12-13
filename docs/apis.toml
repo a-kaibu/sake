@@ -444,7 +444,7 @@ module = "kernel32"
 name = "CreateDirectoryA"
 args = 2
 contract = "C:\\ を記憶域の根とする ASCII の名前のディレクトリを作って TRUE を返す (成功は最後のエラーを変えない)。既にあれば (ファイルでも、大文字と小文字だけ違っても) ERROR_ALREADY_EXISTS、途中のディレクトリが無いかファイルなら ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で FALSE。名前を読めなければアクセス違反の例外。"
-unsupported = ["名前の無い道筋 (根か現在のディレクトリ)"]
+unsupported = []
 verified = ["folders.golden: mkdir.new, mkdir.again, mkdir.other_case, mkdir.inner, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, mkdir.over_file, mkdir.under_file"]
 
 [[api]]
@@ -452,7 +452,7 @@ module = "kernel32"
 name = "CreateDirectoryW"
 args = 2
 contract = "CreateDirectoryA と同じ (名前は UTF-16)。"
-unsupported = ["対にならないサロゲート", "名前の無い道筋 (根か現在のディレクトリ)"]
+unsupported = ["対にならないサロゲート"]
 verified = ["widefiles.golden: mkdir.new, mkdir.again, mkdir.over_file, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, attr.inner"]
 
 [[api]]
@@ -687,7 +687,6 @@ name = "DeleteFileA"
 args = 1
 contract = "ファイルを消して TRUE を返す (成功は最後のエラーを変えない)。ディレクトリなら ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで開いていれば ERROR_SHARING_VIOLATION で FALSE。名前は CreateDirectoryA と同じ。"
 unsupported = [
-    "名前の無い道筋 (根か現在のディレクトリ)",
     "FILE_SHARE_DELETE で開いているファイル"
 ]
 verified = ["folders.golden: delete.open, delete.directory, delete.file, delete.again, delete.missing_parent"]
@@ -4216,10 +4215,7 @@ module = "kernel32"
 name = "RemoveDirectoryA"
 args = 1
 contract = "空のディレクトリを消して TRUE を返す (成功は最後のエラーを変えない)。空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で FALSE。名前は CreateDirectoryA と同じ。"
-unsupported = [
-    "名前の無い道筋 (根か現在のディレクトリ)",
-    "現在のディレクトリを消す"
-]
+unsupported = []
 verified = ["folders.golden: rmdir.not_empty, rmdir.file, rmdir.missing, rmdir.missing_parent, rmdir.inner, rmdir.other_case, rmdir.again, rmdir.crt"]
 
 [[api]]
