@@ -294,7 +294,9 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     }
     // 実機: WS_EX_TOOLWINDOW・TOPMOST・TRANSPARENT・LAYERED・APPWINDOW・LTRREADING は枠の幅に
     // 関わらない (membad プローブの frameadj.ex_* — 全部横幅は 0)。DLGMODALFRAME・STATICEDGE は効く。
-    const EX_NEUTRAL: u32 = 0x80 | 0x8 | 0x20 | 0x8_0000 | 0x4_0000 | 0x1000;
+    // 実機: 0x2・0x4・0x10・0x40・0x400・0x2000・0x4000・0x8000・0x10000 も枠に効かない
+    // (membad プローブの frameadj.ex2/ex4/ex10/ex40/ex400/ex2000/ex4000/ex8000/ex10000 — 全部幅は 0)。
+    const EX_NEUTRAL: u32 = 0x80 | 0x8 | 0x20 | 0x8_0000 | 0x4_0000 | 0x1000 | 0x2 | 0x4 | 0x10 | 0x40 | 0x400 | 0x2000 | 0x4000 | 0x8000 | 0x1_0000;
     if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | EX_NEUTRAL | 0x1 | 0x2_0000) != 0 {
         return Err(unsupported(api, "測っていない拡張の様式の枠"));
     }
