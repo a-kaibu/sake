@@ -184,6 +184,7 @@ IMPORT void *WINAPI GetProcessHeap(void);
 IMPORT void *WINAPI HeapAlloc(void *heap, DWORD flags, DWORD size);
 IMPORT int WINAPI HeapFree(void *heap, DWORD flags, void *mem);
 IMPORT void *WINAPI HeapCreate(DWORD flags, DWORD initial, DWORD max);
+IMPORT void *WINAPI CreateWindowExA(DWORD exstyle, LPCSTR cls, LPCSTR title, DWORD style, int x, int y, int w, int h, void *parent, void *menu, void *inst, void *param);
 IMPORT void *WINAPI LoadCursorA(void *inst, LPCSTR name);
 IMPORT unsigned int WINAPI mixerGetDevCapsA(unsigned int id, void *caps, unsigned int size);
 IMPORT int WINAPI GetMenuState(void *menu, unsigned int id, unsigned int flags);
@@ -253,6 +254,7 @@ static void *rgn2;
 static DWORD regkey;
 static DWORD hmself;
 static DWORD hkernel32;
+static DWORD mainhwnd;
 static void *gmove;
 static void *gptr;
 static void *dd7;
@@ -972,6 +974,13 @@ static void body(void) {
         void *menu = CreateMenu();
         DWORD r = (DWORD)AppendMenuA(menu, 0, (unsigned int)call_args[0], "x");
         call_result = r ? (DWORD)GetMenuState(menu, (unsigned int)call_args[0], 0) + 0x1000000u : r;
+        break;
+    }
+    case 310: {
+        /* IDirectDraw7::SetCooperativeLevel (vtable[20]) — hwnd=args0, flags=args1 */
+        DWORD *vtbl = dd7 ? *(DWORD **)dd7 : 0;
+        long (WINAPI *fn)(void *, void *, DWORD) = vtbl ? (long (WINAPI *)(void *, void *, DWORD))vtbl[20] : 0;
+        call_result = fn ? (DWORD)fn(dd7, (void *)call_args[0], call_args[1]) : 0xdead0000u;
         break;
     }
     case 306: call_result = SetPixel((HANDLE)colordc, 0, 0, call_args[0]); break;
@@ -1775,6 +1784,24 @@ void entry(void) {
     measure("appendmenu.idffff0000", 309, 0xffff0000, 0, 0);
     measure("appendmenu.id7fffffff", 309, 0x7fffffff, 0, 0);
     measure("appendmenu.id80000000", 309, 0x80000000, 0, 0);
+    measure("cooplevel.normal", 310, 0, 8, 0);
+    measure("cooplevel.exclusive", 310, 0, 0x11, 0);
+    measure("cooplevel.exconly", 310, 0, 0x10, 0);
+    measure("cooplevel.fullonly", 310, 0, 1, 0);
+    measure("cooplevel.zero", 310, 0, 0, 0);
+    measure("cooplevel.normalwin", 310, 0x10000, 8, 0);
+    measure("cooplevel.excnull", 310, 0, 0x11, 0);
+    measure("cooplevel.excvalid", 310, (DWORD)mainhwnd, 0x11, 0);
+    measure("cooplevel.normc", 310, (DWORD)mainhwnd, 0xc, 0);
+    measure("cooplevel.normfs", 310, (DWORD)mainhwnd, 9, 0);
+    measure("cooplevel.excall", 310, (DWORD)mainhwnd, 0x15, 0);
+    measure("cooplevel.normreboot", 310, (DWORD)mainhwnd, 0xa, 0);
+    measure("cooplevel.norminvalid", 310, 0x10000, 8, 0);
+    measure("cooplevel.norm80", 310, (DWORD)mainhwnd, 0x88, 0);
+    measure("cooplevel.excvalid2", 310, (DWORD)mainhwnd, 0x11, 0);
+    measure("cooplevel.norm20", 310, (DWORD)mainhwnd, 0x28, 0);
+    measure("cooplevel.norm40", 310, (DWORD)mainhwnd, 0x48, 0);
+    measure("cooplevel.nowinb", 310, 0, 0x21, 0);
     measure("heapflags.serialize", 264, 1, 0, 0);
     measure("heapflags.zero", 264, 8, 0, 0);
     measure("heapflags.other", 264, 0x4000, 0, 0);
@@ -2132,6 +2159,17 @@ void entry(void) {
         }
         hmself = (DWORD)GetModuleHandleA(NULL);
         hkernel32 = (DWORD)GetModuleHandleA("kernel32.dll");
+        {
+            /* 協調レベルの測定のためのウィンドウ */
+            static unsigned char coopwc[40];
+            int wi;
+            for (wi = 0; wi < 40; wi = wi + 1) coopwc[wi] = 0;
+            *(DWORD *)(coopwc + 4) = (DWORD)probe_wndproc;
+            *(void **)(coopwc + 16) = (void *)hmself;
+            *(void **)(coopwc + 36) = (void *)"mbcoop";
+            RegisterClassA((void *)coopwc);
+            mainhwnd = (DWORD)CreateWindowExA(0, "mbcoop", "t", 0x80000000u, 0, 0, 100, 100, 0, 0, (void *)hmself, 0);
+        }
         pages[0xb00] = 120; pages[0xb01] = 0;
     }
     measure("glock.brush", 188, (DWORD)brush, 0, 0);

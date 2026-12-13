@@ -626,18 +626,25 @@ pub(super) fn query_interface(win: &mut Windows, env: &mut Env<'_>, at: At, [thi
 /// - 失敗: 何も変えない
 pub(super) fn set_cooperative_level(win: &mut Windows, _: &mut Env<'_>, _: At, [this, hwnd, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::SetCooperativeLevel";
-    // 実機: DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN はどちらも受け付け、何度でも決め直せる。
-    let exclusive = match flags {
-        DDSCL_NORMAL => false,
-        f if f == DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN => true,
-        _ => return Err(unsupported(API, "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル")),
-    };
-    // 実機: DDSCL_NORMAL なら hWnd は NULL でよい (ddpal.golden)。
-    if hwnd != 0 && win.user.window(hwnd).is_none() {
-        return Err(unsupported(API, "ウィンドウでない hWnd"));
+    // 実機 (membad プローブの cooplevel.*): レベルの検査は graceful に E_INVALIDARG。
+    // DDSCL_NORMAL は修飾のビット (FULLSCREEN 1・ALLOWREBOOT 2・NOWINDOWCHANGES 4) を伴ってもよい
+    // (normfs/normreboot/normc は DD_OK)。レベルのビットの無い組 (zero/exconly/fullonly/nowinb) は E_INVALIDARG。
+    const DDSCL_NOWINDOWCHANGES: u32 = 0x4;
+    const DDSCL_EXCLUSIVE_BIT: u32 = 0x10;
+    // 実機: 0x20 (MULTITHREADED) は効く (norm20 は DD_OK) が、0x40・0x80 は E_INVALIDARG (norm40/norm80)。
+    let known = DDSCL_NORMAL | DDSCL_EXCLUSIVE_BIT | DDSCL_FULLSCREEN | 0x2 | DDSCL_NOWINDOWCHANGES | 0x20;
+    let normal = flags & DDSCL_NORMAL != 0;
+    let exclusive = flags & DDSCL_EXCLUSIVE_BIT != 0;
+    if flags & !known != 0 || normal == exclusive || (exclusive && flags & DDSCL_FULLSCREEN == 0) {
+        return Ok(Reply::Return(E_INVALIDARG));
     }
+    // 実機: ウィンドウでない hWnd は E_INVALIDARG (cooplevel.norminvalid)。DDSCL_NORMAL なら hWnd は NULL でよい (ddpal.golden)。
+    if hwnd != 0 && win.user.window(hwnd).is_none() {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    // 実機: 排他レベルの NULL の hWnd は E_INVALIDARG (cooplevel.excnull)。
     if hwnd == 0 && exclusive {
-        return Err(unsupported(API, "排他レベルの NULL の hWnd"));
+        return Ok(Reply::Return(E_INVALIDARG));
     }
     let device = device_mut(win, API, this)?;
     device.level = Some(Hwnd(hwnd));
