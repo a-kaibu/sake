@@ -111,7 +111,7 @@ mod gdi {
         #[test]
         fn colors_round_trip(color in rgb(), depth in depth(), palette in palette()) {
             let raw = to_raw(color, depth, &palette).unwrap();
-            let back = from_raw(raw, depth, &palette).unwrap();
+            let back = from_raw(raw, depth, &palette);
             prop_assert_eq!(to_raw(back, depth, &palette), Some(raw));
             if matches!(depth, Depth::Rgb24 | Depth::Rgb32) {
                 prop_assert_eq!(back, color);

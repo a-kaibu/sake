@@ -1155,6 +1155,46 @@ static void body(void) {
         call_result = GetPixel((HANDLE)colordc, 0, 0);
         break;
     }
+    case 334: {
+        /* hollowbit — 白く塗ってから中空のブラシを選び BitBlt(args0) し、(0,0) の画素を返す */
+        void *hb = GetStockObject(5);
+        PatBlt((HANDLE)colordc2, 0, 0, 16, 16, 0x00ff0062u);
+        SelectObject((HANDLE)colordc2, hb);
+        BitBlt((HANDLE)colordc2, 0, 0, 16, 16, NULL, 0, 0, call_args[0]);
+        call_result = GetPixel((HANDLE)colordc2, 0, 0);
+        break;
+    }
+    case 335: {
+        /* hollowfill — 白く塗ってから中空のブラシで FillRect し、(0,0) の画素を返す */
+        static const unsigned char rectb[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 8, 0, 0, 0 };
+        void *hb = GetStockObject(5);
+        PatBlt((HANDLE)colordc2, 0, 0, 16, 16, 0x00ff0062u);
+        FillRect((HANDLE)colordc2, (const void *)rectb, hb);
+        call_result = GetPixel((HANDLE)colordc2, 0, 0);
+        break;
+    }
+    case 336: {
+        /* hollowpat — 白く塗ってから中空のブラシを選び PatBlt(args0) し、(0,0) の画素を返す */
+        void *hb = GetStockObject(5);
+        PatBlt((HANDLE)colordc2, 0, 0, 16, 16, 0x00ff0062u);
+        SelectObject((HANDLE)colordc2, hb);
+        PatBlt((HANDLE)colordc2, 0, 0, 16, 16, call_args[0]);
+        call_result = GetPixel((HANDLE)colordc2, 0, 0);
+        break;
+    }
+    case 337: {
+        /* hollowstr — 白く塗ってから中空のブラシを選び、32 ビットの DIB を StretchDIBits(args0) し (0,0) の画素を返す */
+        static unsigned char h[256];
+        void *hb = GetStockObject(5);
+        int bi;
+        for (bi = 0; bi < 256; bi = bi + 1) h[bi] = 0;
+        h[0] = 40; h[4] = 2; h[8] = 2; h[12] = 1; h[14] = 32;
+        PatBlt((HANDLE)colordc2, 0, 0, 16, 16, 0x00ff0062u);
+        SelectObject((HANDLE)colordc2, hb);
+        StretchDIBits((HANDLE)colordc2, 0, 0, 2, 2, 0, 0, 2, 2, (const void *)(h + 0x80), (const void *)h, 0, call_args[0]);
+        call_result = GetPixel((HANDLE)colordc2, 0, 0);
+        break;
+    }
     case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
     case 301: call_result = (DWORD)SetTextColor((HANDLE)dc, call_args[0]); break;
     case 302: call_result = (DWORD)SetBkColor((HANDLE)dc, call_args[0]); break;
@@ -2814,6 +2854,17 @@ void entry(void) {
     measure("pxout.five", 333, 0, 2, 5);
     measure("pxout.big", 333, 0, 2, 255);
     measure("pxout.full5", 333, 0, 0, 5);
+    measure("hollowbit.patcopy", 334, 0x00f00021, 0, 0);
+    measure("hollowbit.patinvert", 334, 0x005a0049, 0, 0);
+    measure("hollowbit.blackness", 334, 0x00000042, 0, 0);
+    measure("hollowbit.dstinvert", 334, 0x00550009, 0, 0);
+    measure("hollowfill.rect", 335, 0, 0, 0);
+    measure("hollowpat.patcopy", 336, 0x00f00021, 0, 0);
+    measure("hollowpat.blackness", 336, 0x00000042, 0, 0);
+    measure("hollowpat.dstinvert", 336, 0x00550009, 0, 0);
+    measure("hollowstr.srccopy", 337, 0x00cc0020, 0, 0);
+    measure("hollowstr.patcopy", 337, 0x00f00021, 0, 0);
+    measure("hollowstr.blackness", 337, 0x00000042, 0, 0);
     measure("etorect.wild", 234, 1, 0, 0);
     measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
     measure("etorect.null", 234, 0, 0, 0);

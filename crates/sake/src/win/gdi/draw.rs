@@ -443,6 +443,10 @@ pub(super) fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area:
 /// - 失敗: 変えうる env, win — 前の矩形を塗った後で止まる
 /// - 順序: 重なる矩形を順に塗る
 pub(super) fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
+    // 実機: 中空のブラシではパターンを使う ROP は無操作 (membad プローブの hollowfill.rect — FillRect でも変わらない)。
+    if uses_pattern(code) && matches!(brush, Brush::Hollow) {
+        return Ok(());
+    }
     let clipped = target.clip.intersect(area);
     if clipped.is_empty() {
         return Ok(());
@@ -566,14 +570,16 @@ struct BlitInput {
 /// - 後: 転送先と転送元の面と、矩形と、転送元の位置のずらしと、パターン
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn blit_input(win: &Windows, api: &'static str, args: [u32; 8], use_pattern: bool) -> Result<BlitInput, End> {
+fn blit_input(win: &Windows, api: &'static str, args: [u32; 8], use_source: bool, use_pattern: bool) -> Result<BlitInput, End> {
     let [dc, x, y, width, height, source_dc, source_x, source_y] = args;
+    // 実機: 転送元を使わない ROP (BLACKNESS など) では転送元の DC が NULL でも構わない
+    // (membad プローブの hollowbit.blackness/dstinvert — NULL の転送元で成功する)。
+    let source = if use_source { target_of_source(win, api, source_dc)? } else { target(win, api, dc)? };
     let target = target(win, api, dc)?;
     let area = area(&target.dc, x, y, width, height);
     let brush = selected_brush(win, &target.dc)?;
-    let source = target_of_source(win, api, source_dc)?;
     let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
-    if mono(&source.pixels) != mono(&target.pixels) {
+    if use_source && mono(&source.pixels) != mono(&target.pixels) {
         return Err(unsupported(api, "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"));
     }
     let (mut sx, mut sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
@@ -630,7 +636,7 @@ fn blit_entry(win: &mut Windows, env: &mut Env<'_>, api: &'static str, rop: u32,
             return Ok(None);
         }
     }
-    let input = blit_input(win, api, args, uses_pattern(code))?;
+    let input = blit_input(win, api, args, uses_source(code), uses_pattern(code))?;
     if !uses_source(code) {
         let brush = selected_brush(win, &input.target.dc)?;
         fill(win, env, api, &input.target, input.area, brush, code)?;
@@ -721,7 +727,7 @@ pub(super) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32;
         return Ok(reply);
     }
     let [_, _, fore, back] = rop.to_le_bytes();
-    let input = blit_input(win, API, [dc, x, y, width, height, source_dc, source_x, source_y], uses_pattern(fore) || uses_pattern(back))?;
+    let input = blit_input(win, API, [dc, x, y, width, height, source_dc, source_x, source_y], uses_source(fore) || uses_source(back), uses_pattern(fore) || uses_pattern(back))?;
     let target = input.target;
     let area = input.area;
     let source = input.source;
@@ -1338,7 +1344,11 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, args
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
     let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
     let brush = selected_brush(win, &target.dc)?;
-    let pat = pattern(API, brush.clone(), &target.pixels, &target.dc.attributes)?;
+    // 実機: 中空のブラシではパターンを使う ROP は無操作 (membad プローブの hollowstr.patcopy — 白いまま変わらない)。
+    if uses_pattern(code) && matches!(brush, Brush::Hollow) {
+        return Ok(Reply::Return(success));
+    }
+    let pat = if uses_pattern(code) { pattern(API, brush.clone(), &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
     if !uses_source(code) {
         fill(win, env, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));
