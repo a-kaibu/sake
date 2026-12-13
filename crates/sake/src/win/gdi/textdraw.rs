@@ -217,9 +217,9 @@ fn drawing_codes(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, dc
             Err(reply) => return Ok(Err(reply)),
         }
     };
-    if memfont_of(win, dc).is_none() {
-        return Err(unsupported(api, "メモリのフォントでないフォントの描画"));
-    }
+    // 実機: 入力の検査 (読めない文字列・矩形) はフォントの種類に関わらず先に起こる
+    // (membad プローブの etorect.wild/edge — 既定のフォントでも読めない矩形は違反になる)。
+    // 描画自体の拒否は draw_text の頭にある。
     cps_of(&bytes).map(Ok).ok_or(unsupported(api, "ASCII でない文字"))
 }
 

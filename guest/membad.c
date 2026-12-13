@@ -38,6 +38,7 @@ IMPORT int WINAPI EnumFontFamiliesExA(HANDLE dc, void *logfont, void *proc, DWOR
 static int WINAPI enumfont_cb(void *a, void *b, DWORD c, DWORD param) { (void)a; (void)b; (void)c; (void)param; return 1; }
 IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE obj);
 IMPORT int WINAPI AdjustWindowRect(void *rect, DWORD style, int menu);
+IMPORT int WINAPI AdjustWindowRectEx(void *rect, DWORD style, int menu, DWORD exstyle);
 IMPORT int WINAPI lstrlenA(LPCSTR text);
 IMPORT int WINAPI CopyRect(void *dst, const void *src);
 IMPORT int WINAPI InflateRect(void *rect, int dx, int dy);
@@ -112,6 +113,7 @@ IMPORT int WINAPI SetMapMode(HANDLE dc, int mode);
 IMPORT int WINAPI OffsetViewportOrgEx(HANDLE dc, int x, int y, void *out);
 IMPORT int WINAPI GetBrushOrgEx(HANDLE dc, void *out);
 IMPORT int WINAPI PatBlt(HANDLE dc, int x, int y, int w, int h, DWORD rop);
+IMPORT HANDLE WINAPI CreatePen(int style, int width, DWORD color);
 IMPORT int WINAPI BitBlt(HANDLE dc, int x, int y, int w, int h, HANDLE src, int sx, int sy, DWORD rop);
 IMPORT int WINAPI GetPixelFormat(HANDLE dc);
 IMPORT int WINAPI Arc(HANDLE dc, int l, int t, int r, int b, int x1, int y1, int x2, int y2);
@@ -1214,6 +1216,122 @@ static void body(void) {
         for (bi = 0; bi < 12; bi = bi + 1) h[40 + bi] = (char)masks[call_args[0] & 3][bi];
         bits_out3[0] = 0;
         call_result = (DWORD)CreateDIBSection((HANDLE)colordc, (const void *)h, 0, bits_out3, 0, 0);
+        break;
+    }
+    case 339: {
+        /* dashpen — 64x16 の面を白く塗って args0 の様式の幅 1 の黒いペンで (0,4) から (64,4) へ線を引き、
+           行 4 の x=args2..args2+31 の画素をビット列で返す (黒=1)。args1 が 1 なら縦線 (4,0)-(4,64) */
+        static void *widedc = 0;
+        static const unsigned char bmihw[40] = { 40, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        void *pen2;
+        void *old;
+        DWORD bits = 0;
+        int xi;
+        if (!widedc) {
+            void *bitsw[1];
+            void *dibw;
+            bitsw[0] = 0;
+            dibw = (void *)CreateDIBSection(NULL, (const void *)bmihw, 0, bitsw, 0, 0);
+            widedc = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)widedc, (HANDLE)dibw);
+        }
+        PatBlt((HANDLE)widedc, 0, 0, 64, 64, 0x00ff0062u);
+        pen2 = (void *)CreatePen((int)call_args[0], 1, 0);
+        old = (void *)SelectObject((HANDLE)widedc, (void *)pen2);
+        if (call_args[1]) {
+            MoveToEx((HANDLE)widedc, 4, 0, 0);
+            LineTo((HANDLE)widedc, 4, 64);
+            for (xi = 0; xi < 32; xi = xi + 1) {
+                if (GetPixel((HANDLE)widedc, 4, (int)call_args[2] + xi) == 0) bits = bits | (1u << xi);
+            }
+        } else {
+            MoveToEx((HANDLE)widedc, 0, 4, 0);
+            LineTo((HANDLE)widedc, 64, 4);
+            for (xi = 0; xi < 32; xi = xi + 1) {
+                if (GetPixel((HANDLE)widedc, (int)call_args[2] + xi, 4) == 0) bits = bits | (1u << xi);
+            }
+        }
+        SelectObject((HANDLE)widedc, (void *)old);
+        DeleteObject((void *)pen2);
+        call_result = bits;
+        break;
+    }
+    case 340: {
+        /* dashrect — 64x64 の面を白く塗って中空のブラシと args0 の様式のペンで Rectangle(2,2,40,20) —
+           args1 の辺の画素をビット列で: 0=上辺の行 (x2-33)・1=右の列 (y2-33)・2=下辺の行・3=左の列 */
+        static void *widedc2 = 0;
+        static const unsigned char bmihw2[40] = { 40, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        void *pen2;
+        void *old;
+        DWORD bits = 0;
+        int xi;
+        if (!widedc2) {
+            void *bitsw[1];
+            void *dibw;
+            bitsw[0] = 0;
+            dibw = (void *)CreateDIBSection(NULL, (const void *)bmihw2, 0, bitsw, 0, 0);
+            widedc2 = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)widedc2, (HANDLE)dibw);
+        }
+        PatBlt((HANDLE)widedc2, 0, 0, 64, 64, 0x00ff0062u);
+        pen2 = (void *)CreatePen((int)call_args[0], 1, 0);
+        old = (void *)SelectObject((HANDLE)widedc2, (void *)pen2);
+        SelectObject((HANDLE)widedc2, GetStockObject(5));
+        Rectangle((HANDLE)widedc2, 2, 2, 40, 20);
+        for (xi = 0; xi < 32; xi = xi + 1) {
+            int px = 0, py = 0;
+            if (call_args[1] == 0) { px = 2 + xi; py = 2; }
+            if (call_args[1] == 1) { px = 39; py = 2 + xi; }
+            if (call_args[1] == 2) { px = 2 + xi; py = 19; }
+            if (call_args[1] == 3) { px = 2; py = 2 + xi; }
+            if (GetPixel((HANDLE)widedc2, px, py) == 0) bits = bits | (1u << xi);
+        }
+        SelectObject((HANDLE)widedc2, (void *)old);
+        DeleteObject((void *)pen2);
+        call_result = bits;
+        break;
+    }
+    case 341: {
+        /* emptytab — 8 ビットの DIB (色表は全部ゼロ) を作り、args0 の色で SetPixel して
+           画素のメモリの生のバイトを返す。args1 が 1 なら先に色表の 1 番を赤にする */
+        static void *tabdc = 0;
+        static unsigned char *tabbits = 0;
+        static const unsigned char bmih8[40 + 16] = { 40, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 1, 0, 8, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, (char)0xff, 0, 0, (char)0xff, 0, 0, (char)0xff, (char)0xff, (char)0xff, 0 };
+        void *bits8[1];
+        void *dib8;
+        if (!tabdc) {
+            bits8[0] = 0;
+            dib8 = (void *)CreateDIBSection(NULL, (const void *)bmih8, 0, bits8, 0, 0);
+            tabdc = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)tabdc, (HANDLE)dib8);
+            tabbits = (unsigned char *)bits8[0];
+        }
+        if (call_args[1]) {
+            unsigned char redentry[4] = { 0, 0, (char)0xff, 0 };
+            SetDIBColorTable((HANDLE)tabdc, 1, 1, (const void *)redentry);
+        }
+        SetPixel((HANDLE)tabdc, 0, 0, call_args[0]);
+        /* bottom-up — (0,0) はメモリの行 3 の頭 */
+        call_result = tabbits[12];
+        break;
+    }
+    case 342: {
+        /* frameadj — (0,0,0,0) の矩形を args0 の様式・args1 の拡張で調整し、
+           左右上下の枠の幅をバイトに詰めて返す (l|t<<8|r<<16|b<<24)。戻り値の成否は上位に */
+        DWORD rc[4];
+        int ok2;
+        DWORD l, t, r, b;
+        rc[0] = 0; rc[1] = 0; rc[2] = 0; rc[3] = 0;
+        ok2 = AdjustWindowRectEx((void *)rc, call_args[0], (int)call_args[2], call_args[1]);
+        l = (DWORD)(0 - (int)rc[0]) & 0xff;
+        t = (DWORD)(0 - (int)rc[1]) & 0xff;
+        r = (DWORD)((int)rc[2]) & 0xff;
+        b = (DWORD)((int)rc[3]) & 0xff;
+        call_result = l | (t << 8) | (r << 16) | (b << 24) | (ok2 ? 0x80000000u : 0);
         break;
     }
     case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
@@ -2890,13 +3008,40 @@ void entry(void) {
     measure("bfsec.555", 338, 1, 0, 0);
     measure("bfsec.wild", 338, 2, 0, 0);
     measure("bfsec.zero", 338, 3, 0, 0);
+    measure("dashh.solid_lo", 339, 0, 0, 0);
+    measure("dashh.dash_lo", 339, 1, 0, 0);
+    measure("dashh.dash_hi", 339, 1, 0, 32);
+    measure("dashh.dot_lo", 339, 2, 0, 0);
+    measure("dashh.dot_hi", 339, 2, 0, 32);
+    measure("dashh.dashdot_lo", 339, 3, 0, 0);
+    measure("dashh.dashdotdot_lo", 339, 4, 0, 0);
+    measure("dashv.dash_lo", 339, 1, 1, 0);
     measure("etorect.wild", 234, 1, 0, 0);
     measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
-    measure("etorect.null", 234, 0, 0, 0);
-    measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
-    measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
-    measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
-    measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
+    measure("frameadj.caption", 342, 0x00c00000, 0, 0);
+    measure("frameadj.child", 342, 0x40000000, 0, 0);
+    measure("frameadj.childcap", 342, 0x40c00000, 0, 0);
+    measure("frameadj.vscroll", 342, 0x00200000, 0, 0);
+    measure("frameadj.hscroll", 342, 0x00100000, 0, 0);
+    measure("frameadj.dlgframe", 342, 0x00400000, 0, 0);
+    measure("frameadj.toolwin", 342, 0x00c00000, 0x80, 0);
+    measure("frameadj.edge2", 342, 0, 0x200, 0);
+    measure("frameadj.capvscroll", 342, 0x00e00000, 0, 0);
+    measure("frameadj.caphscroll", 342, 0x00d00000, 0, 0);
+    measure("frameadj.thick", 342, 0x00c40000, 0, 0);
+    measure("frameadj.childonly", 342, 0x40000000, 0x200, 0);
+    measure("frameadj.disabled", 342, 0x08000000, 0, 0);
+    measure("frameadj.minimize", 342, 0x20000000, 0, 0);
+    measure("frameadj.maximize", 342, 0x01000000, 0, 0);
+    measure("frameadj.ex_topmost", 342, 0, 8, 0);
+    measure("frameadj.ex_trans", 342, 0, 0x20, 0);
+    measure("frameadj.ex_layered", 342, 0, 0x80000, 0);
+    measure("frameadj.ex_appwin", 342, 0, 0x40000, 0);
+    measure("frameadj.ex_ltr", 342, 0, 0x1000, 0);
+    measure("frameadj.ex_dlgmodal", 342, 0, 1, 0);
+    measure("frameadj.ex_static", 342, 0, 0x20000, 0);
+    measure("frameadj.ex_winedge", 342, 0, 0x100, 0);
+    measure("frameadj.menu", 342, 0x00c00000, 0, 1);
     measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
     measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
     measure("heapalloc.exe", 258, 0x400000, 0, 0);
@@ -2917,6 +3062,21 @@ void entry(void) {
     measure("strdib.info_null", 236, 0, 0, 0);
     measure("setdib.control", 235, (DWORD)dc, (DWORD)(pages + 0xd00), 0);
     measure("setdib.info_ro", 235, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("dashrect.top", 340, 1, 0, 0);
+    measure("dashrect.right", 340, 1, 1, 0);
+    measure("dashrect.bottom", 340, 1, 2, 0);
+    measure("dashrect.left", 340, 1, 3, 0);
+    measure("dashrect.dot_top", 340, 2, 0, 0);
+    measure("emptytab.red", 341, 0x00ff0000, 0, 0);
+    measure("emptytab.green", 341, 0x0000ff00, 0, 0);
+    measure("emptytab.blue", 341, 0x000000ff, 0, 0);
+    measure("emptytab.white", 341, 0x00ffffff, 0, 0);
+    measure("emptytab.black", 341, 0, 0, 0);
+    measure("etorect.null", 234, 0, 0, 0);
+    measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
+    measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
+    measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
+    measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
     measure("regenum.outnull", 186, 0, 0, 0);
     measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
     measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);

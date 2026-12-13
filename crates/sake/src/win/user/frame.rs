@@ -47,8 +47,14 @@ const WS_THICKFRAME: u32 = 0x0004_0000;
 pub const WS_MINIMIZEBOX: u32 = 0x0002_0000;
 /// WS_MAXIMIZEBOX。
 const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
+/// WS_CHILD (0x40000000) — 枠に関わらない (membad プローブの frameadj.child/childcap)。
+const WS_CHILD: u32 = 0x4000_0000;
+/// WS_VSCROLL・WS_HSCROLL — 枠に関わらない (frameadj.vscroll/hscroll/capvscroll — スクロールバーは枠の幅を変えない)。
+const WS_SCROLLS: u32 = 0x0030_0000;
+/// WS_DISABLED・WS_MINIMIZE・WS_MAXIMIZE — 枠に関わらない (frameadj.disabled/minimize/maximize)。
+const WS_STATES: u32 = 0x2900_0000;
 /// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。
-const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
+const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CHILD | WS_SCROLLS | WS_STATES;
 /// WS_EX_WINDOWEDGE。
 pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 /// WS_EX_CLIENTEDGE。
@@ -286,7 +292,10 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, "測っていない様式の枠"));
     }
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE) != 0 {
+    // 実機: WS_EX_TOOLWINDOW・TOPMOST・TRANSPARENT・LAYERED・APPWINDOW・LTRREADING は枠の幅に
+    // 関わらない (membad プローブの frameadj.ex_* — 全部横幅は 0)。DLGMODALFRAME・STATICEDGE は効く。
+    const EX_NEUTRAL: u32 = 0x80 | 0x8 | 0x20 | 0x8_0000 | 0x4_0000 | 0x1000;
+    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | EX_NEUTRAL | 0x1 | 0x2_0000) != 0 {
         return Err(unsupported(api, "測っていない拡張の様式の枠"));
     }
     let edges = style & WS_CAPTION;
@@ -308,6 +317,16 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     if ex_style & WS_EX_CLIENTEDGE != 0 {
         border = border.saturating_add(EDGE);
         top = top.saturating_add(EDGE);
+    }
+    // 実機: WS_EX_STATICEDGE は四辺に 1 を足し (frameadj.ex_static)、WS_EX_DLGMODALFRAME は
+    // 枠の無い様式に 3 の枠を与える (frameadj.ex_dlgmodal — 組合せは測っていない)。
+    if ex_style & 0x2_0000 != 0 {
+        border = border.saturating_add(1);
+        top = top.saturating_add(1);
+    }
+    if ex_style & 0x1 != 0 && border == 0 {
+        border = 3;
+        top = top.saturating_add(3);
     }
     Ok(Insets { border, top })
 }
