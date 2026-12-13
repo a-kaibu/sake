@@ -23,7 +23,7 @@ const FORWARDS: [(&str, &str); 2] = [
 /// SEH のハンドラを置くゲスト。lld-link は既定で /SAFESEH を付け、登録したハンドラの表が空なら像に
 /// IMAGE_DLLCHARACTERISTICS_NO_SEH を立てる。Windows はその像のハンドラを全て拒むので、表を持たない
 /// 像として作る (SafeSEH の表と NO_SEH は sehsafe と sehnoseh で確かめる)。
-const NO_SAFESEH: [&str; 9] = ["seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "addr16", "sehunwindro", "sehbadtarget", "sse"];
+const NO_SAFESEH: [&str; 10] = ["seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "addr16", "sehunwindro", "sehbadtarget", "sse", "membad"];
 /// 実行ファイルのゲストの、別の DLL への転送の export (実行ファイル自身の export の転送を確かめる)。
 const EXE_FORWARDS: [(&str, &str); 1] = [("dynamic", "/export:dynamic_forward=KERNEL32.GetLastError")];
 /// DLL のゲストが望む基底 (どれも同じなので、一つを除いて再配置される)。

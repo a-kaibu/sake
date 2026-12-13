@@ -90,7 +90,7 @@ module = "gdi32"
 name = "CombineTransform"
 args = 3
 contract = "二つの変換の積 (行ベクトルで左から右へ掛ける — 平行移動は左の変換に右の回転とスケールが掛かってから右の平行移動が足される) を出力先に書いて TRUE。NULL なら FALSE。"
-unsupported = ["DC でないハンドル", "読めない xform"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: combine.ret, combine.c11, combine.null"]
 
 [[api]]
@@ -157,7 +157,7 @@ module = "gdi32"
 name = "GetViewportExtEx"
 args = 2
 contract = "ビューポートの伸幅を SIZE に書いて TRUE。"
-unsupported = ["DC でないハンドル", "書けない POINT"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: scale.trunc.now"]
 
 [[api]]
@@ -165,7 +165,7 @@ module = "gdi32"
 name = "GetViewportOrgEx"
 args = 2
 contract = "ビューポートの原点を POINT に書いて TRUE。"
-unsupported = ["DC でないハンドル", "書けない POINT"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: (出力の全体)"]
 
 [[api]]
@@ -173,7 +173,7 @@ module = "gdi32"
 name = "GetWindowExtEx"
 args = 2
 contract = "ウィンドウの伸幅を SIZE に書いて TRUE。"
-unsupported = ["DC でないハンドル", "書けない POINT"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: aniso.wext.old"]
 
 [[api]]
@@ -181,7 +181,7 @@ module = "gdi32"
 name = "GetWindowOrgEx"
 args = 2
 contract = "ウィンドウの原点を POINT に書いて TRUE。"
-unsupported = ["DC でないハンドル", "書けない POINT"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: (出力の全体)"]
 
 [[api]]
@@ -205,7 +205,7 @@ module = "gdi32"
 name = "ModifyWorldTransform"
 args = 3
 contract = "世界の変換を据え直す (MWT_IDENTITY) か左や右から掛ける。GM_ADVANCED でなければ FALSE。"
-unsupported = ["DC でないハンドル", "読めない xform"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: world.mwtident, world.mwtleft, world.mwtright, world.mwtbad"]
 
 [[api]]
@@ -213,7 +213,7 @@ module = "gdi32"
 name = "OffsetViewportOrgEx"
 args = 4
 contract = "ビューポートの原点をずらして TRUE。前の原点を POINT へ書く (NULL なら書かない)。"
-unsupported = ["DC でないハンドル", "書けない POINT"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: (出力の全体)"]
 
 [[api]]
@@ -221,7 +221,7 @@ module = "gdi32"
 name = "OffsetWindowOrgEx"
 args = 4
 contract = "ウィンドウの原点をずらして TRUE。前の原点を POINT へ書く (NULL なら書かない)。"
-unsupported = ["DC でないハンドル", "書けない POINT"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: (出力の全体)"]
 
 [[api]]
@@ -372,7 +372,7 @@ module = "user32"
 name = "CopyRect"
 args = 2
 contract = "矩形を複写する。NULL なら FALSE。"
-unsupported = ["読めない RECT", "書けない RECT"]
+unsupported = []
 verified = ["gdirect.golden: copyrect"]
 
 [[api]]
@@ -881,7 +881,7 @@ module = "user32"
 name = "EqualRect"
 args = 2
 contract = "4 つの欄が全て同じなら TRUE。NULL なら FALSE。"
-unsupported = ["読めない RECT", "書けない RECT"]
+unsupported = []
 verified = ["gdirect.golden: equal.yes, equal.no"]
 
 [[api]]
@@ -4079,7 +4079,7 @@ module = "user32"
 name = "InflateRect"
 args = 3
 contract = "左右に dx・上下に dy だけ膨らませる。NULL なら FALSE。"
-unsupported = ["読めない RECT", "書けない RECT"]
+unsupported = []
 verified = ["gdirect.golden: inflate, ir, null.inflate"]
 
 [[api]]
@@ -4137,7 +4137,7 @@ module = "user32"
 name = "IntersectRect"
 args = 3
 contract = "重なりを書く。空 (接するだけも) なら 0 を書いて FALSE。NULL なら FALSE。"
-unsupported = ["読めない RECT", "書けない RECT"]
+unsupported = []
 verified = ["gdirect.golden: intersect, intersect.touch, intersect.apart, xr, xt, xa"]
 
 [[api]]
@@ -4188,7 +4188,7 @@ module = "user32"
 name = "IsRectEmpty"
 args = 1
 contract = "幅か高さが 0 か負なら TRUE。NULL なら TRUE。"
-unsupported = ["読めない RECT", "書けない RECT"]
+unsupported = []
 verified = ["gdirect.golden: isempty.yes, isempty.no, isempty.w0, isempty.neg, null.isempty"]
 
 [[api]]
@@ -4535,7 +4535,7 @@ module = "user32"
 name = "OffsetRect"
 args = 3
 contract = "dx・dy だけずらす。NULL なら FALSE。"
-unsupported = ["読めない RECT", "書けない RECT"]
+unsupported = []
 verified = ["gdirect.golden: offset, or"]
 
 [[api]]
@@ -5022,7 +5022,7 @@ module = "gdi32"
 name = "ScaleViewportExtEx"
 args = 6
 contract = "ビューポートの伸幅を比でスケールする — 除算は零への切り捨て。MM_TEXT と固定モードでは前の値を書いて TRUE で伸幅は変わらない。分母が 0 なら前の値を書いて FALSE、結果が 0 を含むなら書かずに FALSE。"
-unsupported = ["DC でないハンドル", "書けない SIZE"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: scale.trunc, scale.trunc.now, scale.zeroresult, scale.zeroresult.old, scale.zerodiv, scale.zerodiv.old"]
 
 [[api]]
@@ -5030,7 +5030,7 @@ module = "gdi32"
 name = "ScaleWindowExtEx"
 args = 6
 contract = "ウィンドウの伸幅を比でスケールする — ScaleViewportExtEx と同じ規則。"
-unsupported = ["DC でないハンドル", "書けない SIZE"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: (出力の全体)"]
 
 [[api]]
@@ -5391,7 +5391,7 @@ module = "user32"
 name = "SetRect"
 args = 5
 contract = "矩形を立てる。NULL なら FALSE。"
-unsupported = ["読めない RECT", "書けない RECT"]
+unsupported = []
 verified = ["gdirect.golden: setrect, sr, null.set"]
 
 [[api]]
@@ -5399,7 +5399,7 @@ module = "user32"
 name = "SetRectEmpty"
 args = 1
 contract = "矩形を 0 にする。NULL なら FALSE。"
-unsupported = ["読めない RECT", "書けない RECT"]
+unsupported = []
 verified = ["gdirect.golden: setempty, se"]
 
 [[api]]
@@ -5479,7 +5479,7 @@ module = "gdi32"
 name = "SetViewportExtEx"
 args = 4
 contract = "ビューポートの伸幅を置いて TRUE。前の伸幅を SIZE へ書く (NULL なら書かない)。MM_ISOTROPIC では両方の伸幅が自分で据えられていれば比の大きい軸を小さい方に合わせる。固定モードでは TRUE だが変わらない。0 を含むと MM_ANISOTROPIC では FALSE。"
-unsupported = ["DC でないハンドル", "書けない SIZE"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: iso.vext"]
 
 [[api]]
@@ -5498,7 +5498,7 @@ module = "gdi32"
 name = "SetWindowExtEx"
 args = 4
 contract = "ウィンドウの伸幅を置いて TRUE。前の伸幅を SIZE へ書く (NULL なら書かない)。MM_ISOTROPIC の調整は SetViewportExtEx と同じ規則。固定モードでは TRUE だが変わらない。0 を含むと FALSE。"
-unsupported = ["DC でないハンドル", "書けない SIZE"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: aniso.setwext, aniso.setwext.ret, aniso.wext.old, aniso.zero.x, aniso.zero.y, null.setwext, map2.setwext, map2.notfive"]
 
 [[api]]
@@ -5548,7 +5548,7 @@ module = "gdi32"
 name = "SetWorldTransform"
 args = 2
 contract = "世界の変換を据えて TRUE。GM_ADVANCED でなければ FALSE。"
-unsupported = ["DC でないハンドル", "読めない xform"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdixform.golden: world.compat, world.adv, null.setworld"]
 
 [[api]]
@@ -5612,7 +5612,7 @@ module = "user32"
 name = "SubtractRect"
 args = 3
 contract = "a から b を引く。a が空なら a のまま FALSE。残りが 2 つに分かれるときは a のまま。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE。"
-unsupported = ["読めない RECT", "書けない RECT"]
+unsupported = []
 verified = ["gdirect.golden: subtract.mid, subtract.edge, subtract.inside, subtract.apart, subtract.same, sbm, sbe, sbi, sba, sbs"]
 
 [[api]]
@@ -5708,7 +5708,7 @@ module = "user32"
 name = "UnionRect"
 args = 3
 contract = "2 つを囲む矩形を書く。片方が空なら他方、両方空なら 0 矩形を書き FALSE。NULL なら FALSE。"
-unsupported = ["読めない RECT", "書けない RECT"]
+unsupported = []
 verified = ["gdirect.golden: union, union.apart, ur, ura"]
 
 [[api]]

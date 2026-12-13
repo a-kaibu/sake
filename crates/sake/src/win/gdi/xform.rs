@@ -2,8 +2,9 @@
 //! kikizake xform スイートの実機オラクルが規則の権威。
 
 use super::api::{read_guest, write_guest};
+use crate::win::api::write_guest as write_guest_raising;
 use super::{DcState, Hgdi, Xform};
-use crate::win::api::{At, TRUE, unsupported};
+use crate::win::api::{At, TRUE};
 use crate::win::{Env, Reply, Windows, state};
 use crate::end::End;
 
@@ -135,7 +136,7 @@ enum Ext {
 ///   変えずに TRUE (kikizake xform mapmode-*)。前の伸幅は SIZE があれば書く
 /// - 変える: env, win
 /// - 失敗: 変えうる env — SIZE だけ書く
-fn set_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Ext, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
+fn set_extent(win: &mut Windows, env: &mut Env<'_>, at: At, which: Ext, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
         return Ok(Reply::Return(0));
     };
@@ -148,8 +149,8 @@ fn set_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Ex
     };
     if old != 0 {
         let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
-        if !write_guest(win, env, old, &bytes)? {
-            return Err(unsupported(api, "書けない SIZE"));
+        if let Err(reply) = write_guest_raising(win, env, at, old, &bytes)? {
+            return Ok(reply);
         }
     }
     let (x, y) = (x.cast_signed(), y.cast_signed());
@@ -206,8 +207,8 @@ fn set_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Ex
 /// - 後: ウィンドウの伸幅を変える (`set_extent`)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — `set_extent` に従う
-pub(super) fn set_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
-    set_extent(win, env, "SetWindowExtEx", Ext::Window, args)
+pub(super) fn set_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> Result<Reply, End> {
+    set_extent(win, env, at, Ext::Window, args)
 }
 
 /// # 契約
@@ -216,8 +217,8 @@ pub(super) fn set_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, arg
 /// - 後: ビューポートの伸幅を変える (`set_extent`)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — `set_extent` に従う
-pub(super) fn set_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
-    set_extent(win, env, "SetViewportExtEx", Ext::Viewport, args)
+pub(super) fn set_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> Result<Reply, End> {
+    set_extent(win, env, at, Ext::Viewport, args)
 }
 
 /// # 契約
@@ -226,39 +227,39 @@ pub(super) fn set_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, a
 /// - 後: 伸幅を SIZE に書いて TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn get_extent(win: &mut Windows, env: &mut Env<'_>, _api: &'static str, which: Ext, [dc, out]: [u32; 2]) -> Result<Reply, End> {
+fn get_pair(win: &mut Windows, env: &mut Env<'_>, at: At, select: fn(&DcState) -> (i32, i32), [dc, out]: [u32; 2]) -> Result<Reply, End> {
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
         return Ok(Reply::Return(0));
     };
-    let extent = match which {
-        Ext::Window => current.mapping.window_ext,
-        Ext::Viewport => current.mapping.viewport_ext,
-    };
-    let bytes: Vec<u8> = [extent.0, extent.1].iter().flat_map(|value| value.to_le_bytes()).collect();
-    if out == 0 || !write_guest(win, env, out, &bytes)? {
+    let pair = select(current);
+    let bytes: Vec<u8> = [pair.0, pair.1].iter().flat_map(|value| value.to_le_bytes()).collect();
+    if out == 0 {
         return Ok(Reply::Return(0));
+    }
+    if let Err(reply) = write_guest_raising(win, env, at, out, &bytes)? {
+        return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: `get_extent` に従う
-/// - 後: ウィンドウの伸幅を書く (`get_extent`)
+/// - 拒む: `get_pair` に従う
+/// - 後: ウィンドウの伸幅を書く (`get_pair`)
 /// - 変える: env, win
-/// - 失敗: 変えうる env — `get_extent` に従う
-pub(super) fn get_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
-    get_extent(win, env, "GetWindowExtEx", Ext::Window, args)
+/// - 失敗: 変えうる env — `get_pair` に従う
+pub(super) fn get_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    get_pair(win, env, at, |current| current.mapping.window_ext, args)
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: `get_extent` に従う
-/// - 後: ビューポートの伸幅を書く (`get_extent`)
+/// - 拒む: `get_pair` に従う
+/// - 後: ビューポートの伸幅を書く (`get_pair`)
 /// - 変える: env, win
-/// - 失敗: 変えうる env — `get_extent` に従う
-pub(super) fn get_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
-    get_extent(win, env, "GetViewportExtEx", Ext::Viewport, args)
+/// - 失敗: 変えうる env — `get_pair` に従う
+pub(super) fn get_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    get_pair(win, env, at, |current| current.mapping.viewport_ext, args)
 }
 
 /// # 契約
@@ -267,7 +268,7 @@ pub(super) fn get_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, a
 /// - 後: 前の原点を書き、原点を動かした値にして TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env
-fn offset_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, viewport: bool, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
+fn offset_origin(win: &mut Windows, env: &mut Env<'_>, at: At, viewport: bool, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
     let previous = {
         let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
         return Ok(Reply::Return(0));
@@ -276,8 +277,8 @@ fn offset_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, viewpo
     };
     if old != 0 {
         let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
-        if !write_guest(win, env, old, &bytes)? {
-            return Err(unsupported(api, "書けない POINT"));
+        if let Err(reply) = write_guest_raising(win, env, at, old, &bytes)? {
+            return Ok(reply);
         }
     }
     let slot = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
@@ -292,8 +293,8 @@ fn offset_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, viewpo
 /// - 後: ウィンドウの原点を動かす (`offset_origin`)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — `offset_origin` に従う
-pub(super) fn offset_window_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
-    offset_origin(win, env, "OffsetWindowOrgEx", false, args)
+pub(super) fn offset_window_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> Result<Reply, End> {
+    offset_origin(win, env, at, false, args)
 }
 
 /// # 契約
@@ -302,48 +303,28 @@ pub(super) fn offset_window_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, 
 /// - 後: ビューポートの原点を動かす (`offset_origin`)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — `offset_origin` に従う
-pub(super) fn offset_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
-    offset_origin(win, env, "OffsetViewportOrgEx", true, args)
+pub(super) fn offset_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> Result<Reply, End> {
+    offset_origin(win, env, at, true, args)
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でないか、書けない POINT なら `End`
-/// - 後: 原点を POINT に書いて TRUE
+/// - 拒む: `get_pair` に従う
+/// - 後: ウィンドウの原点を書く (`get_pair`)
 /// - 変える: env, win
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_origin(win: &mut Windows, env: &mut Env<'_>, _api: &'static str, viewport: bool, [dc, out]: [u32; 2]) -> Result<Reply, End> {
-    let origin = {
-        let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
-        return Ok(Reply::Return(0));
-    };
-        if viewport { current.viewport } else { current.window }
-    };
-    let bytes: Vec<u8> = [origin.0, origin.1].iter().flat_map(|value| value.to_le_bytes()).collect();
-    if out == 0 || !write_guest(win, env, out, &bytes)? {
-        return Ok(Reply::Return(0));
-    }
-    Ok(Reply::Return(TRUE))
+/// - 失敗: 変えうる env — `get_pair` に従う
+pub(super) fn get_window_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    get_pair(win, env, at, |current| current.window, args)
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: `get_origin` に従う
-/// - 後: ウィンドウの原点を書く (`get_origin`)
+/// - 拒む: `get_pair` に従う
+/// - 後: ビューポートの原点を書く (`get_pair`)
 /// - 変える: env, win
-/// - 失敗: 変えうる env — `get_origin` に従う
-pub(super) fn get_window_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
-    get_origin(win, env, "GetWindowOrgEx", false, args)
-}
-
-/// # 契約
-/// - 前: なし
-/// - 拒む: `get_origin` に従う
-/// - 後: ビューポートの原点を書く (`get_origin`)
-/// - 変える: env, win
-/// - 失敗: 変えうる env — `get_origin` に従う
-pub(super) fn get_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
-    get_origin(win, env, "GetViewportOrgEx", true, args)
+/// - 失敗: 変えうる env — `get_pair` に従う
+pub(super) fn get_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    get_pair(win, env, at, |current| current.viewport, args)
 }
 
 /// # 契約
@@ -353,7 +334,7 @@ pub(super) fn get_viewport_org_ex(win: &mut Windows, env: &mut Env<'_>, _: At, a
 ///   分母が 0 か結果のウィンドウの伸幅が 0 なら FALSE で変えない。前の伸幅は SIZE があれば書く
 /// - 変える: env, win
 /// - 失敗: 変えうる env
-fn scale_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Ext, [dc, xn, xd, yn, yd, old]: [u32; 6]) -> Result<Reply, End> {
+fn scale_extent(win: &mut Windows, env: &mut Env<'_>, at: At, which: Ext, [dc, xn, xd, yn, yd, old]: [u32; 6]) -> Result<Reply, End> {
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
         return Ok(Reply::Return(0));
     };
@@ -365,24 +346,26 @@ fn scale_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: 
         }
     };
     let (xn, xd, yn, yd) = (xn.cast_signed(), xd.cast_signed(), yn.cast_signed(), yd.cast_signed());
-    let write_old = |win: &mut Windows, env: &mut Env<'_>| -> Result<bool, End> {
+    let write_old = |win: &mut Windows, env: &mut Env<'_>| -> Result<Result<(), Reply>, End> {
         if old == 0 {
-            return Ok(true);
+            return Ok(Ok(()));
         }
         let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
-        write_guest(win, env, old, &bytes)
+        write_guest_raising(win, env, at, old, &bytes)
     };
     // MM_TEXT と固定モードでは前の値を書いて TRUE で終わる — 伸幅は変わらない (kikizake xform scalemode-0)。
     if mode != MM_ISOTROPIC && mode != MM_ANISOTROPIC {
-        if !write_old(win, env)? {
-            return Err(unsupported(api, "書けない SIZE"));
+        if let Err(reply) = write_old(win, env)? {
+            return Ok(reply);
         }
         return Ok(Reply::Return(TRUE));
     }
     // ビューポートでは前の値を書いてから検査する (gdixform.golden: scale.zeroresult.old が 41 1 —
     // 零の結果でも旧値が出る)。ウィンドウでは検査してから書く (scaleprobe: win 3/4 1/4 では旧値が出ない)。
-    if matches!(which, Ext::Viewport) && !write_old(win, env)? {
-        return Err(unsupported(api, "書けない SIZE"));
+    if matches!(which, Ext::Viewport) {
+        if let Err(reply) = write_old(win, env)? {
+            return Ok(reply);
+        }
     }
     // ウィンドウでは失敗では書かない (kikizake xform scale-1: scalewin 0 0 5 0 は ext 0 -1 -1)。
     if xd == 0 || yd == 0 {
@@ -400,8 +383,10 @@ fn scale_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: 
     if nx == 0 || ny == 0 {
         return Ok(Reply::Return(0));
     }
-    if matches!(which, Ext::Window) && !write_old(win, env)? {
-        return Err(unsupported(api, "書けない SIZE"));
+    if matches!(which, Ext::Window) {
+        if let Err(reply) = write_old(win, env)? {
+            return Ok(reply);
+        }
     }
     let slot = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     match which {
@@ -417,8 +402,8 @@ fn scale_extent(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: 
 /// - 後: ウィンドウの伸幅を拡大縮小する (`scale_extent`)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — `scale_extent` に従う
-pub(super) fn scale_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 6]) -> Result<Reply, End> {
-    scale_extent(win, env, "ScaleWindowExtEx", Ext::Window, args)
+pub(super) fn scale_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 6]) -> Result<Reply, End> {
+    scale_extent(win, env, at, Ext::Window, args)
 }
 
 /// # 契約
@@ -427,8 +412,8 @@ pub(super) fn scale_window_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, a
 /// - 後: ビューポートの伸幅を拡大縮小する (`scale_extent`)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — `scale_extent` に従う
-pub(super) fn scale_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 6]) -> Result<Reply, End> {
-    scale_extent(win, env, "ScaleViewportExtEx", Ext::Viewport, args)
+pub(super) fn scale_viewport_ext_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 6]) -> Result<Reply, End> {
+    scale_extent(win, env, at, Ext::Viewport, args)
 }
 
 /// ゲストの XFORM を読む。
@@ -509,13 +494,16 @@ pub(super) fn set_world_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [
 /// - 後: 世界の変換を XFORM に書いて TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_world_transform(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, out]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn get_world_transform(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [u32; 2]) -> Result<Reply, End> {
     let Some(current) = win.gdi.dc_ref(Hgdi(dc)) else {
         return Ok(Reply::Return(0));
     };
     let world = current.mapping.world;
-    if out == 0 || !write_guest(win, env, out, &xform_bytes(&world))? {
+    if out == 0 {
         return Ok(Reply::Return(0));
+    }
+    if let Err(reply) = write_guest_raising(win, env, at, out, &xform_bytes(&world))? {
+        return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
 }

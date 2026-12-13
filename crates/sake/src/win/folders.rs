@@ -340,15 +340,12 @@ fn file_attributes(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static s
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: NULL の入れ物、`full_name` の拒む名前、名前の誤りなら `Unsupported`
+/// - 拒む: `full_name` の拒む名前、名前の誤りなら `Unsupported`。NULL の入れ物は書こうとして access violation の答え (membad プローブ)
 /// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (日本語版 Windows 実機、guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 書く途中で止まる
 fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, size, buffer, file_part]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetFullPathNameA";
-    if buffer == 0 {
-        return Err(unsupported(API, "NULL の入れ物"));
-    }
     let text = match read_name(win, env, at, API, name)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
@@ -392,14 +389,11 @@ struct Out {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: NULL の入れ物と 0 でない大きさなら `api` の `Unsupported`
-/// - 後: 入れ物に名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (guest/curdir.golden の get.*、guest/windir.golden) @test(sake::curdir curdir::the_default_host_matches_windows) @test(sake::windir windir::the_default_host_matches_windows)
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 入れ物に名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (guest/curdir.golden の get.*、guest/windir.golden)。NULL の入れ物は書こうとして access violation の答え (membad プローブ — 実機は NULL を確かめずに書く) @test(sake::curdir curdir::the_default_host_matches_windows) @test(sake::windir windir::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn write_directory(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, Out { buffer, size }: Out, name: &[u8]) -> Result<Reply, End> {
-    if buffer == 0 && size != 0 {
-        return Err(unsupported(api, "NULL の入れ物と 0 でない大きさ"));
-    }
+fn write_directory(win: &Windows, env: &mut Env<'_>, at: At, Out { buffer, size }: Out, name: &[u8]) -> Result<Reply, End> {
     let length = u32::try_from(name.len()).map_err(|_| state("ディレクトリの名前の長さ"))?;
     if length >= size {
         return Ok(Reply::Return(length.saturating_add(1)));
@@ -426,7 +420,7 @@ fn get_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [size, 
         PathError::Unsupported(case) => unsupported(API, case),
         PathError::Guest(_) => state("現在のディレクトリの名前の誤り"),
     })?;
-    write_directory(win, env, at, API, Out { buffer, size }, &name)
+    write_directory(win, env, at, Out { buffer, size }, &name)
 }
 
 /// Windows のディレクトリの名前を読む。
@@ -443,7 +437,7 @@ fn get_windows_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [buffer
         PathError::Unsupported(case) => unsupported(API, case),
         PathError::Guest(_) => state("Windows のディレクトリの名前の誤り"),
     })?;
-    write_directory(win, env, at, API, Out { buffer, size }, &name)
+    write_directory(win, env, at, Out { buffer, size }, &name)
 }
 
 /// 現在のディレクトリを移る。
