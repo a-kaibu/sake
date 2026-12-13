@@ -202,7 +202,7 @@ pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
 /// - 変える: env, win.gdi, win.allocations
 /// - 失敗: 変えうる env, win.allocations — 見出しを読むために借りる。確保した後で ppvBits を書けなければ確保を戻してから止まる。オブジェクトが尽きれば確保したメモリが残る
 /// - 順序: メモリを確保してから ppvBits を書き、その後でビットマップを作る
-fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, usage, bits_out, section, _offset]: [u32; 6]) -> Result<Reply, End> {
+fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, info, usage, bits_out, section, _offset]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
     if section != 0 {
         return Err(unsupported(API, "ファイルの写像の指定"));
@@ -256,21 +256,32 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, 
         (header_word(&header, 4).cast_signed(), header_word(&header, 8).cast_signed())
     };
     let layout = Layout::new(width, height, depth).ok_or(unsupported(API, "幅が正でないか高さが 0 か大きすぎる DIB"))?;
-    // 実機: DIB_PAL_COLORS は色表の無い形式ではそのまま成功する (membad プローブの cdibsect.palcolors)。番号の形式での翻訳は測っていない。
-    if usage != DIB_RGB_COLORS && matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
-        return Err(unsupported(API, "番号の形式での DIB_PAL_COLORS"));
-    }
     let palette = match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
             let cap = 1u32 << depth.bits();
             let count = if used == 0 { cap } else { used };
             let table = info.wrapping_add(header_word(&header, 0));
-            let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
-                Ok(bytes) => bytes,
-                Err(reply) => return Ok(reply),
-            };
-            bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
+            if usage != DIB_RGB_COLORS {
+                // 実機: 番号の形式では色表は u16 の番号の並びで、それぞれ DC に選んであるパレットの
+                // 番号を大きさで割った剰余の項目の色になる (membad プローブの dibpal — 大きさ 3 で
+                // 番号 4 は項目 1・0xffff は項目 0)。翻訳は論理パレットの色をそのまま読む。
+                let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(2)))? {
+                    Ok(bytes) => bytes,
+                    Err(reply) => return Ok(reply),
+                };
+                // 実機: DC が無い (NULL など) なら 0 と ERROR_INVALID_PARAMETER (membad プローブの dibpalnul — 0x57)。
+                match super::palette::translate_indices(win, dc, &bytes) {
+                    Some(colors) => colors,
+                    None => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0),
+                }
+            } else {
+                let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
+                    Ok(bytes) => bytes,
+                    Err(reply) => return Ok(reply),
+                };
+                bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
+            }
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
     };

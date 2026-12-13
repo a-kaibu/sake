@@ -1359,6 +1359,73 @@ static void body(void) {
         call_result = l | (t << 8) | (r << 16) | (b << 24) | (ok2 ? 0x80000000u : 0);
         break;
     }
+    case 399: {
+        /* dibpal — DIB_PAL_COLORS で作った 8 ビットの DIB の色表を GetDIBColorTable で読む。
+           色表の項目は u16 の番号: [0,1,2,3,4,0x0100,0xffff,3]。パレットは 4 項目。
+           args0 は読む項目の番号。返り値は RGBQUAD の b|g<<8|r<<16 */
+        static void *paldc2 = 0;
+        static unsigned char bmi_pal[40 + 512];
+        unsigned char quad[4];
+        if (!paldc2) {
+            unsigned char plpal2[8 + 16];
+            void *hp3;
+            void *bits_p[1];
+            void *dib_p;
+            int pi;
+            for (pi = 0; pi < 40 + 512; pi = pi + 1) bmi_pal[pi] = 0;
+            plpal2[0] = 0x00; plpal2[1] = 0x03;
+            plpal2[2] = 3; plpal2[3] = 0;
+            /* entry0=(0x13,0x37,0x71) entry1=(0x24,0x48,0x82) entry2=(0x35,0x59,0x93) entry3=(0x46,0x6a,0xa4) — RGB 順 */
+            plpal2[4] = 0x13; plpal2[5] = 0x37; plpal2[6] = 0x71; plpal2[7] = 0;
+            plpal2[8] = 0x24; plpal2[9] = 0x48; plpal2[10] = (char)0x82; plpal2[11] = 0;
+            plpal2[12] = 0x35; plpal2[13] = 0x59; plpal2[14] = (char)0x93; plpal2[15] = 0;
+            plpal2[16] = 0x46; plpal2[17] = 0x6a; plpal2[18] = (char)0xa4; plpal2[19] = 0;
+            hp3 = (void *)CreatePalette((void *)plpal2);
+            paldc2 = (void *)CreateCompatibleDC(NULL);
+            SelectPalette((HANDLE)paldc2, (HANDLE)hp3, 0);
+            RealizePalette((HANDLE)paldc2);
+            /* u16 の番号の表: 0,1,2,3,4,0x0100,0xffff,3 (残りはゼロ) */
+            bmi_pal[0] = 40; bmi_pal[4] = 4; bmi_pal[8] = 4; bmi_pal[12] = 1; bmi_pal[14] = 8;
+            bmi_pal[40 + 2] = 1;
+            bmi_pal[40 + 4] = 2;
+            bmi_pal[40 + 6] = 3;
+            bmi_pal[40 + 8] = 4;
+            bmi_pal[40 + 10] = 0; bmi_pal[40 + 11] = 1;   /* 0x0100 */
+            bmi_pal[40 + 12] = (char)0xff; bmi_pal[40 + 13] = (char)0xff; /* 0xffff */
+            bmi_pal[40 + 14] = 3;
+            bits_p[0] = 0;
+            dib_p = (void *)CreateDIBSection((HANDLE)paldc2, (const void *)bmi_pal, 1, bits_p, 0, 0);
+            SelectObject((HANDLE)paldc2, (HANDLE)dib_p);
+        }
+        quad[0] = 0x78; quad[1] = 0x78; quad[2] = 0x78; quad[3] = 0x78;
+        GetDIBColorTable((HANDLE)paldc2, call_args[0], 1, (void *)quad);
+        call_result = (DWORD)quad[0] | ((DWORD)quad[1] << 8) | ((DWORD)quad[2] << 16);
+        break;
+    }
+    case 398: {
+        /* dibpalnul — NULL の DC で DIB_PAL_COLORS の DIB を作る。色表の最初の項目を読む */
+        static unsigned char bmi_n[40 + 512];
+        unsigned char quad2[4];
+        void *bits_n[1];
+        void *dib_n;
+        void *nuldc;
+        int ni;
+        for (ni = 0; ni < 40 + 512; ni = ni + 1) bmi_n[ni] = 0;
+        bmi_n[0] = 40; bmi_n[4] = 4; bmi_n[8] = 4; bmi_n[12] = 1; bmi_n[14] = 8;
+        bmi_n[40 + 2] = 1;
+        bits_n[0] = 0;
+        dib_n = (void *)CreateDIBSection(NULL, (const void *)bmi_n, 1, bits_n, 0, 0);
+        if (!dib_n) {
+            call_result = 0xdead0000 | (GetLastError() & 0xffff);
+            break;
+        }
+        nuldc = (void *)CreateCompatibleDC(NULL);
+        SelectObject((HANDLE)nuldc, (HANDLE)dib_n);
+        quad2[0] = 0x78; quad2[1] = 0x78; quad2[2] = 0x78; quad2[3] = 0x78;
+        GetDIBColorTable((HANDLE)nuldc, 0, 1, (void *)quad2);
+        call_result = (DWORD)quad2[0] | ((DWORD)quad2[1] << 8) | ((DWORD)quad2[2] << 16);
+        break;
+    }
     case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
     case 301: call_result = (DWORD)SetTextColor((HANDLE)dc, call_args[0]); break;
     case 302: call_result = (DWORD)SetBkColor((HANDLE)dc, call_args[0]); break;
@@ -3415,6 +3482,15 @@ void entry(void) {
     measure("frameadj.ex_static", 342, 0, 0x20000, 0);
     measure("frameadj.ex_winedge", 342, 0, 0x100, 0);
     measure("frameadj.menu", 342, 0x00c00000, 0, 1);
+    measure("dibpalnul.e0", 398, 0, 0, 0);
+    measure("dibpal.e0", 399, 0, 0, 0);
+    measure("dibpal.e1", 399, 1, 0, 0);
+    measure("dibpal.e2", 399, 2, 0, 0);
+    measure("dibpal.e3", 399, 3, 0, 0);
+    measure("dibpal.e4", 399, 4, 0, 0);
+    measure("dibpal.e5", 399, 5, 0, 0);
+    measure("dibpal.e6", 399, 6, 0, 0);
+    measure("dibpal.e7", 399, 7, 0, 0);
     measure("emptytab.red", 341, 0x00ff0000, 0, 0);
     measure("emptytab.green", 341, 0x0000ff00, 0, 0);
     measure("emptytab.blue", 341, 0x000000ff, 0, 0);

@@ -434,7 +434,7 @@ module = "gdi32"
 name = "CreateDIBSection"
 args = 6
 contract = "BI_RGB の 1・4・8・16・24・32 ビットと、5-6-5 のマスクの BI_BITFIELDS の 16 ビットの DIB を作り、0 で埋めた画素のメモリをプロセスの中に置いて *ppvBits へ書く。高さが負なら上から下。行の幅は 4 バイトの境へ揃える。1・4・8 ビットの色表は biClrUsed 個 (0 ならビット数の色数まで)。1・4 ビットの画素はバイトの上のビットから詰まり、ROP は画素ごとに効いて行の詰めていないビットは変わらない。"
-unsupported = ["番号の形式での DIB_PAL_COLORS", "ファイルの写像の指定", "planes が 1 でない", "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮", "幅が正でないか高さが 0 か大きすぎる DIB", "書けない ppvBits"]
+unsupported = ["ファイルの写像の指定", "planes が 1 でない", "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮", "幅が正でないか高さが 0 か大きすぎる DIB", "書けない ppvBits"]
 verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows, dib1.ok, dib1.rows, dib1.whiteness.rows, dib1.dstinvert.rows, dib4.rows, dib4.whiteness.rows, dib565.ok, dib565.raw, dib565.getpixel"]
 
 [[api]]
