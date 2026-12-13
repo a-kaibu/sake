@@ -262,9 +262,6 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, 
             let used = header_word(&header, 32);
             let cap = 1u32 << depth.bits();
             let count = if used == 0 { cap } else { used };
-            if count > cap {
-                return Err(unsupported(API, "色数がビット数の色表を超える"));
-            }
             let table = info.wrapping_add(header_word(&header, 0));
             let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
                 Ok(bytes) => bytes,
@@ -525,7 +522,7 @@ fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) ->
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DIB_PAL_COLORS、読めない BITMAPINFO・画素、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB 以外の圧縮、幅が正でないか高さが 0 か大きすぎる DIB、大きすぎるビットマップ、色表の外の番号の画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 拒む: DIB_PAL_COLORS、読めない BITMAPINFO・画素、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、BI_RGB 以外の圧縮、幅が正でないか高さが 0 か大きすぎる DIB、大きすぎるビットマップ、色表の外の番号の画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: NULL なら 0。他はビットマップ全体 (見た目の行順) を写した模様のブラシを作りハンドルを返す。模様はビットマップ自身の幅と高さで並ぶ (kikizake gdi — 8x8 より小さくても大きくてもその大きさ)。ブラシは写しなので元のビットマップを消しても残る (guest/gdipat.golden)
 /// - 変える: env, win.gdi
 /// - 失敗: 変えうる env — 見出しと画素を読むために借りる
@@ -555,7 +552,8 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [pa
     if planes != 1 {
         return Err(unsupported(API, "planes が 1 でない"));
     }
-    let depth = Depth::from_bits(bits).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?;
+    // 実機: 1・4・8・16・24・32 以外のビット数は無音で 0 (membad プローブの brushbit.bit2/bit3/bit5 — last error は変わらない)。
+    let Some(depth) = Depth::from_bits(bits) else { return Ok(Reply::Return(0)) };
     // 実機: DIB_PAL_COLORS は色表の無い形式では色表に関わらない。番号の形式での翻訳は測っていない。
     if usage != DIB_RGB_COLORS && matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
         return Err(unsupported(API, "番号の形式での DIB_PAL_COLORS"));

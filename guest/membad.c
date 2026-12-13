@@ -1073,6 +1073,68 @@ static void body(void) {
         call_result = GetPixel((HANDLE)colordc2, 0, 0);
         break;
     }
+    case 329: {
+        /* dibbits — args0=ビット数・args1=clrused の packed DIB で CreateDIBPatternBrushPt */
+        static unsigned char h[2048];
+        int bi;
+        for (bi = 0; bi < 2048; bi = bi + 1) h[bi] = 0;
+        h[0] = 40; h[4] = 2; h[8] = 2; h[12] = 1;
+        h[14] = (unsigned char)call_args[0];
+        h[15] = (unsigned char)(call_args[0] >> 8);
+        h[32] = (unsigned char)call_args[1];
+        h[33] = (unsigned char)(call_args[1] >> 8);
+        h[34] = (unsigned char)(call_args[1] >> 16);
+        h[35] = (unsigned char)(call_args[1] >> 24);
+        call_result = (DWORD)CreateDIBPatternBrushPt((const void *)h, 0);
+        break;
+    }
+    case 330: {
+        /* dibset — args0=ビット数・args1=clrused の DIB で SetDIBits */
+        static unsigned char h[2048];
+        int bi;
+        for (bi = 0; bi < 2048; bi = bi + 1) h[bi] = 0;
+        h[0] = 40; h[4] = 2; h[8] = 2; h[12] = 1;
+        h[14] = (unsigned char)call_args[0];
+        h[15] = (unsigned char)(call_args[0] >> 8);
+        h[32] = (unsigned char)call_args[1];
+        h[33] = (unsigned char)(call_args[1] >> 8);
+        h[34] = (unsigned char)(call_args[1] >> 16);
+        h[35] = (unsigned char)(call_args[1] >> 24);
+        call_result = (DWORD)SetDIBits((HANDLE)dc, (HANDLE)dibsec, 0, 1, (const void *)(h + 0x400), (const void *)h, 0);
+        break;
+    }
+    case 331: {
+        /* cdibused — args0=ビット数・args1=clrused の BITMAPINFO で CreateDIBSection */
+        static unsigned char h[2048];
+        void *bits_out2[1];
+        int bi;
+        for (bi = 0; bi < 2048; bi = bi + 1) h[bi] = 0;
+        h[0] = 40; h[4] = 2; h[8] = 2; h[12] = 1;
+        h[14] = (unsigned char)call_args[0];
+        h[15] = (unsigned char)(call_args[0] >> 8);
+        h[32] = (unsigned char)call_args[1];
+        h[33] = (unsigned char)(call_args[1] >> 8);
+        h[34] = (unsigned char)(call_args[1] >> 16);
+        h[35] = (unsigned char)(call_args[1] >> 24);
+        bits_out2[0] = 0;
+        call_result = (DWORD)CreateDIBSection((HANDLE)colordc, (const void *)h, 0, bits_out2, 0, 0);
+        break;
+    }
+    case 332: {
+        /* strdibbit — args0=ビット数・args1=clrused の DIB で StretchDIBits */
+        static unsigned char h[2048];
+        int bi;
+        for (bi = 0; bi < 2048; bi = bi + 1) h[bi] = 0;
+        h[0] = 40; h[4] = 2; h[8] = 2; h[12] = 1;
+        h[14] = (unsigned char)call_args[0];
+        h[15] = (unsigned char)(call_args[0] >> 8);
+        h[32] = (unsigned char)call_args[1];
+        h[33] = (unsigned char)(call_args[1] >> 8);
+        h[34] = (unsigned char)(call_args[1] >> 16);
+        h[35] = (unsigned char)(call_args[1] >> 24);
+        call_result = (DWORD)StretchDIBits((HANDLE)colordc, 0, 0, 2, 2, 0, 0, 2, 2, (const void *)(h + 0x400), (const void *)h, 0, 0xcc0020);
+        break;
+    }
     case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
     case 301: call_result = (DWORD)SetTextColor((HANDLE)dc, call_args[0]); break;
     case 302: call_result = (DWORD)SetBkColor((HANDLE)dc, call_args[0]); break;
@@ -2712,6 +2774,19 @@ void entry(void) {
     measure("csetpx.hi3", 306, 0x030000ff, 0, 0);
     measure("csetpx.hi3idx4", 306, 0x03000004, 0, 0);
     measure("csetpx.hiff", 306, 0xff0000ff, 0, 0);
+    measure("brushbit.ctl1", 329, 1, 0, 0);
+    measure("brushbit.bit2", 329, 2, 0, 0);
+    measure("brushbit.bit3", 329, 3, 0, 0);
+    measure("brushbit.bit5", 329, 5, 0, 0);
+    measure("brushbit.used2in8", 329, 8, 2, 0);
+    measure("brushbit.used300", 329, 8, 300, 0);
+    measure("setdibbit.ctl8", 330, 8, 0, 0);
+    measure("setdibbit.bit2", 330, 2, 0, 0);
+    measure("setdibbit.used300", 330, 8, 300, 0);
+    measure("cdibused.ctl1", 331, 1, 0, 0);
+    measure("cdibused.used3in1", 331, 1, 3, 0);
+    measure("cdibused.bit2", 331, 2, 0, 0);
+    measure("strdibbit.bit2", 332, 2, 0, 0);
     measure("etorect.wild", 234, 1, 0, 0);
     measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
     measure("etorect.null", 234, 0, 0, 0);
@@ -2743,6 +2818,8 @@ void entry(void) {
     measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
     measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
     measure("d3devict.dd7", 315, (DWORD)dd7, 0, 0);
+    measure("strdibbit.ctl8", 332, 8, 0, 0);
+    measure("strdibbit.used300", 332, 8, 300, 0);
     measure("gsize.brush", 190, (DWORD)brush, 0, 0);
     measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
     put("membad: done\r\n");

@@ -1440,6 +1440,10 @@ fn read_dib_header(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     }
     let depth = word(12) >> 16;
     let compression = word(16);
+    // 実機: BI_RGB で 1・4・8・16・24・32 以外のビット数は無音で 0 行 (membad プローブの strdibbit.bit2 — last error は変わらない)。
+    if compression == 0 && super::surface::Depth::from_bits(u16::try_from(depth).unwrap_or(0)).is_none() {
+        return Ok(Err(Reply::Return(0)));
+    }
     if depth != 32 || compression != 0 {
         return Err(unsupported(api, "32 ビットの BI_RGB 以外の形"));
     }

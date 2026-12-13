@@ -160,6 +160,10 @@ fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'stat
         }
         _ => None,
     };
+    // 実機: BI_RGB で 1・4・8・16・24・32 以外のビット数は無音で 0 (membad プローブの setdibbit.bit2 — last error は変わらない)。
+    if depth.is_none() && compression == BI_RGB {
+        return Ok(Err(Reply::Return(0)));
+    }
     let layout = depth.and_then(|d| Layout::new(width.cast_signed(), height, d)).ok_or(bad_format)?;
     let depth = layout.depth();
     let (from, to) = match direction {
@@ -173,9 +177,6 @@ fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'stat
         let cap = 1u32 << depth.bits();
         let used = header_word(&header, 32);
         let count = if used == 0 { cap } else { used };
-        if count > cap {
-            return Err(unsupported(api, "色数がビット数の色表を超える"));
-        }
         if direction == Direction::Write {
             let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
                 Ok(bytes) => bytes,
