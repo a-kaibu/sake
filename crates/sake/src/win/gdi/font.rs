@@ -276,21 +276,34 @@ pub(super) fn font_object(win: &Windows, env: &mut Env<'_>, at: crate::win::api:
 ///
 /// # 契約
 /// - 前: `font` に大きさの分だけゲストのメモリがある
-/// - 拒む: 読めないフォントのバイト列、TrueType でないか読めない表、複合のグリフのあるフォント、NULL の数の出力先、書けない出力先なら `End`
-/// - 後: NULL か大きさ 0 なら NULL。他は登録してハンドルを返し、数にフォントの数 (cp932 のカバレッジがなければ 1、あれば 2) を書く。最後のエラーは変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 拒む: 書けない出力先なら `End`
+/// - 後: 大きさ 0 なら NULL。NULL や読めない入力と NULL の数の出力先は ERROR_INVALID_PARAMETER で 0。
+///   TrueType として読めない入力はエラーを変えずに 0。他は登録してハンドルを返し、数にフォントの数 (cp932 のカバレッジがなければ 1、あれば 2) を書く @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 読むために借りる
-fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font, size, _reserved, count]: [u32; 4]) -> Result<Reply, End> {
+fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [font, size, _reserved, count]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "AddFontMemResourceEx";
-    if font == 0 || size == 0 {
+    if size == 0 {
         return Ok(Reply::Return(0));
     }
-    let len = usize::try_from(size).unwrap_or(0);
-    let bytes = read_guest(win, env, font, len)?.ok_or(unsupported(API, "読めないフォントのバイト列"))?;
-    let parsed = super::ttf::parse(&bytes).ok_or(unsupported(API, "TrueType でないか読めない表か複合のグリフのフォント"))?;
-    if count == 0 {
-        return Err(unsupported(API, "NULL の数の出力先"));
+    // 実機は NULL や読めない入力を中で捕まえて ERROR_INVALID_PARAMETER で 0 とする — 例外は外へ出ない
+    // (membad プローブの addfont.innull/inwild)。
+    if font == 0 {
+        return win.fail(env, at.thread, crate::win::WinError::INVALID_PARAMETER, 0);
     }
+    let len = usize::try_from(size).unwrap_or(0);
+    let Some(bytes) = read_guest(win, env, font, len)? else {
+        return win.fail(env, at.thread, crate::win::WinError::INVALID_PARAMETER, 0);
+    };
+    // 実機は NULL の数の出力先を ERROR_INVALID_PARAMETER で 0 とする (membad プローブの addfont.outnull)。
+    if count == 0 {
+        return win.fail(env, at.thread, crate::win::WinError::INVALID_PARAMETER, 0);
+    }
+    // 実機は TrueType として読めない入力をエラーを変えずに 0 とする (membad プローブの addfont.outro —
+    // 0 だけの入力は読み取り専用の出力先でもエラーが変わらない)。
+    let Some(parsed) = super::ttf::parse(&bytes) else {
+        return Ok(Reply::Return(0));
+    };
     let handle = win.gdi.next_memfont;
     win.gdi.next_memfont = win.gdi.next_memfont.wrapping_add(1);
     // 実機では cp932 のカバレッジを持つこのフォントで、登録数が 2 になる

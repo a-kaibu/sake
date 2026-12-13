@@ -530,7 +530,7 @@ fn transfer(
             return Ok(Reply::Return(TRUE));
         }
         // 実機はレジストリのキーを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブのキーの型混線)。
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {
@@ -755,7 +755,7 @@ fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -
             env.kernel.signal(win.process, object, SignalOp::Set(1))?;
             Ok(Reply::Return(TRUE))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Device | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Device | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..)) | None => {
             win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE)
         }
     }
@@ -791,7 +791,7 @@ fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle,
         Some(Object::File(_) | Object::Device | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
         }
-        Some(Object::Key(_)) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, WAIT_FAILED),
+        Some(Object::Key(..)) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, WAIT_FAILED),
         Some(Object::Process(_)) => return Err(unsupported(API, "プロセスのハンドルの待機")),
         None => return win.fail(env, at.thread, WinError::INVALID_HANDLE, WAIT_FAILED),
     };
@@ -853,7 +853,7 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
     // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの疑似ハンドル族)。
     let id = match win.handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
-        Some(Object::Event(_) | Object::File(_) | Object::Device | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_)) | None => {
+        Some(Object::Event(_) | Object::File(_) | Object::Device | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..)) | None => {
             return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
         }
     };

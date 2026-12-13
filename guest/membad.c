@@ -2347,9 +2347,6 @@ void entry(void) {
     measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
     measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
     measure("getdib.info_null", 62, (DWORD)dc, 0, 0);
-    measure("regenum.outnull", 186, 0, 0, 0);
-    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
-    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
     measure("regqv.outnull", 184, 0, 0, 0);
     measure("regqv.outro", 184, (DWORD)readonly_page, 0, 0);
     measure("regqv.outwild", 184, 1, 0, 0);
@@ -2386,6 +2383,9 @@ void entry(void) {
     measure("strdib.info_null", 236, 0, 0, 0);
     measure("setdib.control", 235, (DWORD)dc, (DWORD)(pages + 0xd00), 0);
     measure("setdib.info_ro", 235, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("regenum.outnull", 186, 0, 0, 0);
+    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
+    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

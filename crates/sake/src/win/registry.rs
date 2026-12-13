@@ -350,9 +350,9 @@ fn resolve(win: &Windows, api: &'static str, handle: u32) -> Result<Option<KeyId
         _ => {}
     }
     match win.handles.get(Handle(handle)) {
-        Some(Object::Key(id)) if win.registry.node(id).is_some() => Ok(Some(id)),
+        Some(Object::Key(id, _)) if win.registry.node(id).is_some() => Ok(Some(id)),
         // 実機は消したキーを ERROR_INVALID_HANDLE とする (membad プローブの regclosed.query)。
-        Some(Object::Key(_)) => Ok(None),
+        Some(Object::Key(..)) => Ok(None),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Device | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
     }
 }
@@ -464,12 +464,12 @@ fn known_node_mut<'a>(win: &'a mut Windows, api: &'static str, key: u32) -> Resu
 /// - 後: キーを指す新しいハンドルを `*result` に書く (NULL なら書かない)
 /// - 変える: env, win.handles
 /// - 失敗: 変えうる win.handles — ハンドルを作った後で書けずに止まる
-fn hand_out(win: &mut Windows, env: &mut Env<'_>, api: &'static str, id: KeyId, result: u32, at: crate::win::api::At) -> Result<Result<(), Reply>, End> {
+fn hand_out(win: &mut Windows, env: &mut Env<'_>, api: &'static str, id: KeyId, access: u32, result: u32, at: crate::win::api::At) -> Result<Result<(), Reply>, End> {
     // 実機は NULL の出力先を ERROR_INVALID_PARAMETER とする (membad プローブの regout.null は 0x57)。
     if result == 0 {
         return Ok(Err(Reply::Return(INVALID_PARAMETER)));
     }
-    let handle = win.handles.insert(Object::Key(id)).ok_or(End::Limit(kome::Resource::Objects))?;
+    let handle = win.handles.insert(Object::Key(id, access)).ok_or(End::Limit(kome::Resource::Objects))?;
     // 実機は書けない出力先を access violation とする (membad プローブの regout.wild/edge/ro — NULL 名の道)。
     if result != 0
         && let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(result), handle.0))?
@@ -503,12 +503,12 @@ fn reg_open_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, o
     };
     // 実機は空の名前 (NULL を含む) でキー自体を開く (membad プローブの regopen.null)。
     if name.is_empty() {
-        or_reply!(hand_out(win, env, API, from, result, at));
+        or_reply!(hand_out(win, env, API, from, access, result, at));
         return Ok(Reply::Return(SUCCESS));
     }
     match walk(&win.registry, API, from, &name)? {
         Some(id) => {
-            or_reply!(hand_out(win, env, API, id, result, at));
+            or_reply!(hand_out(win, env, API, id, access, result, at));
             Ok(Reply::Return(SUCCESS))
         }
         None => {
@@ -579,7 +579,7 @@ fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name,
         return Ok(Reply::Return(INVALID_HANDLE));
     };
     let (created_id, created) = create_path(&mut win.registry, API, from, &name)?;
-    or_reply!(hand_out(win, env, API, created_id, result, at));
+    or_reply!(hand_out(win, env, API, created_id, access, result, at));
     or_code!(put(win, env, API, disposition, if created { CREATED_NEW_KEY } else { OPENED_EXISTING_KEY }));
     Ok(Reply::Return(SUCCESS))
 }
@@ -596,7 +596,7 @@ fn reg_close_key(win: &mut Windows, _: &mut Env<'_>, _: At, [key]: [u32; 1]) -> 
         return Ok(Reply::Return(SUCCESS));
     }
     match win.handles.get(Handle(key)) {
-        Some(Object::Key(_)) => {
+        Some(Object::Key(..)) => {
             win.handles.remove(Handle(key));
             Ok(Reply::Return(SUCCESS))
         }
@@ -678,9 +678,15 @@ fn reg_query_value_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name
         Ok(name) => name,
         Err(reply) => return Ok(reply),
     };
-    let Some(id) = known_key(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    // 実機は Windows の持つキーでも無い値を ERROR_FILE_NOT_FOUND とする (membad プローブの regqv 系 — HKCU\Software の "x")。
+    // 中身を測っていないキーの値は無いものとして扱う — 実際にある値は分からないが、容器のキーに値が直接あることは稀。
+    let Some(id) = resolve(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let node = win.registry.node(id).ok_or(state("レジストリのキー"))?;
-    let Some(value) = node.named(&name) else {
+    let value = match node.known {
+        Known::All => node.named(&name),
+        Known::Names | Known::Partial => None,
+    };
+    let Some(value) = value else {
         or_code!(put(win, env, API, kind, 0));
         return Ok(Reply::Return(FILE_NOT_FOUND));
     };
@@ -742,9 +748,23 @@ fn reg_set_value_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, 
         Err(reply) => return Ok(reply),
     };
     let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
-    // 実機は読めない入力を access violation とする (membad プローブの regsv.inwild)。
-    if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))? {
-        return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault)));
+    // 実機は NULL でない入力を写す — 読めなければ access violation (membad プローブの regsv.inwild/inedge)。
+    // NULL の入力は写さずに権利の検査へ進む (membad プローブの regsv.innull は例外でなく ERROR_ACCESS_DENIED)。
+    if data != 0 {
+        // 実機は範囲の終わりから検査する — 始めが読めない範囲の例外は終わりの番地を報告する (membad プローブの regsv.inwild は 2)。
+        if size != 0 && let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(data + size - 1), &mut [0u8]))? {
+            return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault)));
+        }
+        if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))? {
+            return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault)));
+        }
+    }
+    // 実機は KEY_SET_VALUE (2) の権利の無いハンドルを ERROR_ACCESS_DENIED とする (membad プローブの regsv.control —
+    // 読むだけの権利で開いた HKCU\Software)。予め決まったキーのハンドルは全ての権利を持つ。
+    if let Some(Object::Key(_, access)) = win.handles.get(Handle(key))
+        && access & 0x2 == 0
+    {
+        return Ok(Reply::Return(ACCESS_DENIED));
     }
     let stored = stored_of(API, kind, bytes)?;
     let Some(node) = known_node_mut(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };

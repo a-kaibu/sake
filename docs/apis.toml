@@ -21,7 +21,7 @@ module = "gdi32"
 name = "AddFontMemResourceEx"
 args = 4
 contract = "メモリにあるフォントを登録: NULL か大きさ 0 なら NULL、他は登録してハンドル、数の出力先にフォントの数 (cp932 のカバレッジの無い TrueType は 1、cp932 のカバレッジのある測定フォントは charset つきの face を数えて 2)。同じフォントを重ねて登録できる。最後のエラーは変えない。"
-unsupported = ["読めないフォントのバイト列", "TrueType でないか読めない表か複合のグリフのフォント", "NULL の数の出力先", "書けない出力先"]
+unsupported = ["書けない出力先"]
 verified = ["gdifont.golden: mf.zero, mf.null, mf.ok, mf.count, mf.again, mf.count2, rm, gone.font, gone.h"]
 
 [[api]]
