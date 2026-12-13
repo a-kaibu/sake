@@ -126,6 +126,10 @@ fn select_palette(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, palette, _]
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
+    // 実機: NULL のパレットはエラーを変えずに 0 で返す (membad プローブの screen.selpal)。
+    if palette == 0 {
+        return Ok(Reply::Return(0));
+    }
     if win.gdi.palette(Hgdi(palette)).is_none() {
         return Err(unsupported(API, "パレットでないハンドル"));
     }

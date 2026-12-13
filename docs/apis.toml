@@ -855,7 +855,7 @@ module = "gdi32"
 name = "ExcludeClipRect"
 args = 5
 contract = "切り抜き (無ければ面の全体) から矩形を抜く。抜いた後の複雑さを返す。NULL の DC は 0。"
-unsupported = ["単位行列でない xform", "画面の DC"]
+unsupported = ["単位行列でない xform"]
 verified = ["gdiclip.golden: bmp.exclude, null.exclude"]
 
 [[api]]
@@ -879,7 +879,7 @@ module = "gdi32"
 name = "ExtCreateRegion"
 args = 3
 contract = "RGNDATA のバイト列から領域を作る。0 や NULL、数の足りないデータなら 0。xform は単位行列だけ。"
-unsupported = ["単位行列でない xform", "画面の DC"]
+unsupported = ["単位行列でない xform"]
 verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform"]
 
 [[api]]
@@ -1063,7 +1063,7 @@ module = "gdi32"
 name = "GetArcDirection"
 args = 1
 contract = "円弧の向き (1 か 2。既定は反時計回りの 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gditext.golden: ad.default, ad.now, ad.nownow"]
 
 [[api]]
@@ -1079,7 +1079,7 @@ module = "gdi32"
 name = "GetBkColor"
 args = 1
 contract = "背景の色を返す (既定は白)。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gdiget.golden: bkcolor.def, bkcolor.set, bkcolor.null"]
 
 [[api]]
@@ -1087,7 +1087,7 @@ module = "gdi32"
 name = "GetBkMode"
 args = 1
 contract = "背景の形を返す (既定は OPAQUE の 2)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gdiget.golden: bkmode.def, bkmode.get"]
 
 [[api]]
@@ -1127,7 +1127,7 @@ module = "gdi32"
 name = "GetCharABCWidthsA"
 args = 4
 contract = "first から last までの ABC (前の隙間 0・幅・後の隙間 0) を ABC の列に書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["既定でないフォント", "逆の範囲", "測っていない文字の番号", "画面の DC", "ASCII 外の文字", "アウトラインの無いグリフ"]
+unsupported = ["既定でないフォント", "逆の範囲", "測っていない文字の番号","ASCII 外の文字", "アウトラインの無いグリフ"]
 verified = ["gditext.golden: abc.AB, abc.null"]
 
 [[api]]
@@ -1135,7 +1135,7 @@ module = "gdi32"
 name = "GetCharWidth32A"
 args = 4
 contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は glyph 0 の幅、0xffff を越える番号は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["既定でないフォント", "逆の範囲", "測っていない文字の番号", "画面の DC", "ASCII 外の文字"]
+unsupported = ["既定でないフォント", "逆の範囲", "測っていない文字の番号","ASCII 外の文字"]
 verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana, j16w.lead, j16w.invalid80, j16w.invalida0, j16w.fwA, j16w.kanji, j16w.over.fail, j16w.be, j16w.le, j16w.kana, j16w.ascii"]
 
 [[api]]
@@ -1167,7 +1167,7 @@ module = "gdi32"
 name = "GetClipBox"
 args = 2
 contract = "clip の領域と面の全体の重なりを囲む矩形を返す。重なりが空なら NULLREGION で矩形は 0、1 つの矩形なら SIMPLEREGION、他は COMPLEXREGION。既定の 1x1 のビットマップでは箱は (0,0,1,1)。NULL の DC は 0。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gdiget.golden: clipbox, clipbox.cut, clipbox.null, cb, cc"]
 
 [[api]]
@@ -1199,7 +1199,7 @@ module = "gdi32"
 name = "GetCurrentObject"
 args = 2
 contract = "選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["ビットマップの無い DC", "画面の DC"]
+unsupported = ["ビットマップの無い DC"]
 verified = ["gditext.golden: gco.pen, gco.brush, gco.font, gco.bitmap, gco.pal4, gco.pal5, gco.region, gco.null, gco.bad"]
 
 [[api]]
@@ -1624,9 +1624,7 @@ name = "GetPixel"
 args = 3
 contract = "点の色。32 ビットの上の 8 ビットと 16 ビットの上の 1 ビットは含めず、5 ビットは上の 3 ビットを下へ繰り返して広げる。8 ビットは色表を引く。面か clip の外は CLR_INVALID。"
 unsupported = [
-    "既定の 1 ビットのビットマップへの描画",
-    "画面の DC への描画",
-    "色表の外の番号の画素"
+    "既定の 1 ビットのビットマップへの描画",    "色表の外の番号の画素"
 ]
 verified = ["gdi.golden: getpixel, getpixel.outside, direct.getpixel, direct.alpha.getpixel, clip.getpixel.outside, dib16.getpixel, dib8.getpixel.recolored", "devbitmap.golden: first.pixel, wide.first, wide.other"]
 
@@ -1635,7 +1633,7 @@ module = "gdi32"
 name = "GetPolyFillMode"
 args = 1
 contract = "多角形の塗りの形を返す (既定は ALTERNATE の 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gdiget.golden: polyfill.def, polyfill.get"]
 
 [[api]]
@@ -1675,7 +1673,7 @@ module = "gdi32"
 name = "GetROP2"
 args = 1
 contract = "ペンの混ぜ方を返す (既定は R2_COPYPEN の 13)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gdiget.golden: rop2.def, rop2.get, rop2.null"]
 
 [[api]]
@@ -1726,7 +1724,7 @@ module = "gdi32"
 name = "GetStretchBltMode"
 args = 1
 contract = "伸縮のモードを返す (既定は BLACKONWHITE の 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gdiget.golden: stretch.def, stretch.get"]
 
 [[api]]
@@ -1798,7 +1796,7 @@ module = "gdi32"
 name = "GetTextAlign"
 args = 1
 contract = "文字の揃えを返す (既定は 0)。NULL の DC は ERROR_INVALID_HANDLE で 0xffffffff。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gditext.golden: align.default, align.now, align.now2, align.ucp, align.nullget"]
 
 [[api]]
@@ -1806,7 +1804,7 @@ module = "gdi32"
 name = "GetTextCharacterExtra"
 args = 1
 contract = "文字の間隔 (既定は 0)。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gditext.golden: tce.default, tce.now, tce.nullget"]
 
 [[api]]
@@ -1814,7 +1812,7 @@ module = "gdi32"
 name = "GetTextColor"
 args = 1
 contract = "文字の色を返す (既定は黒)。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gdiget.golden: textcolor.def, textcolor.set"]
 
 [[api]]
@@ -1822,7 +1820,7 @@ module = "gdi32"
 name = "GetTextExtentExPointA"
 args = 7
 contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでは ASCII に加え、SHIFTJIS_CHARSET の cp932 も測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (1 から 256 は実測表、太字は +1) にする。累積幅はバイトの番号ごとで、2 バイト文字の両方のバイトに同じ値を書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["既定でないフォント", "負の長さ", "制御文字", "画面の DC", "ASCII 外の文字"]
+unsupported = ["既定でないフォント", "負の長さ", "制御文字","ASCII 外の文字"]
 verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit, j16x.cp9.fit, j16x.cp13.fit, j16x.cp18.fit, j16x.cp27.fit, j16x.cp99.fit"]
 
 [[api]]
@@ -1830,7 +1828,7 @@ module = "gdi32"
 name = "GetTextExtentPoint32A"
 args = 4
 contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["既定でないフォント", "制御文字", "画面の DC", "ASCII 外の文字"]
+unsupported = ["既定でないフォント", "制御文字","ASCII 外の文字"]
 verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null", "gdifont.golden: j16cp.ascii.x, j16cp.jp.x, j16cp.kana.x, j16cp.lead.x, j16cp.badtrail.x, j16cp.mix.x, j16cp.kmix.x, lh8b.x, lh12b.x, lh16n.x, lh16b.x, lh20b.x, lh24b.x, lh32n.x, lh48b.x, ln16n.x, ln16b.x, ln32n.x, ln32b.x, lz16n.x, lz16b.x"]
 
 [[api]]
@@ -1846,7 +1844,7 @@ module = "gdi32"
 name = "GetTextFaceA"
 args = 3
 contract = "フォントの名前 (既定は System) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["既定でないフォント", "0 の大きさ", "画面の DC"]
+unsupported = ["既定でないフォント", "0 の大きさ"]
 verified = ["gditext.golden: face.len, face.short, face.null"]
 
 [[api]]
@@ -1854,7 +1852,7 @@ module = "gdi32"
 name = "GetTextMetricsA"
 args = 2
 contract = "TEXTMETRICA の 60 バイトを書く: 高さ 18・上がり 16・下がり 2・内の行間 0・外の行間 2・平均の幅 8・最大の幅 16・太さ 400、残りは 0 (残りは測っていない)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["既定でないフォント", "画面の DC"]
+unsupported = ["既定でないフォント"]
 verified = ["gditext.golden: tm.default, tm.null", "gdifont0.golden: u16.h, u16.asc, u16.int, u256.h, u500.asc, u1000.desc, u1024.h, u2000.h, u2048.h, u4096.h, u4096.int, u16.ave, u256.max, u16.x, u256.y"]
 
 [[api]]
@@ -3861,7 +3859,7 @@ module = "gdi32"
 name = "OffsetClipRgn"
 args = 3
 contract = "切り抜きをずらす。ずらした後の複雑さを返す。切り抜きが無ければ 0。NULL の DC は 0。"
-unsupported = ["単位行列でない xform", "画面の DC"]
+unsupported = ["単位行列でない xform"]
 verified = ["gdiclip.golden: bmp.offset, offset, null.offset"]
 
 [[api]]
@@ -3941,7 +3939,7 @@ module = "gdi32"
 name = "PolyPolygon"
 args = 4
 contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "破線のペンの枠", "幾何のペン", "色表が空の DIB", "画面の DC"]
+unsupported = ["読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "破線のペンの枠", "幾何のペン", "色表が空の DIB"]
 verified = ["gditext.golden: pp, pp.null"]
 
 [[api]]
@@ -3981,7 +3979,7 @@ module = "gdi32"
 name = "PolylineTo"
 args = 3
 contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。点が 1 つも無ければ FALSE。NULL の DC は FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB", "画面の DC"]
+unsupported = ["実線でないペン", "色表が空の DIB"]
 verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null"]
 
 [[api]]
@@ -4021,7 +4019,7 @@ module = "gdi32"
 name = "PtVisible"
 args = 3
 contract = "点が見えるか (切り抜きと面の範囲の重なりの中か)。左端・上端を含み右端・下端は含まない。NULL の DC は 0xffffffff。"
-unsupported = ["単位行列でない xform", "画面の DC"]
+unsupported = ["単位行列でない xform"]
 verified = ["gdiclip.golden: vis.in, bmp.vis.in, bmp.cvis.edge.l, bmp.cvis.excl.r, null.vis"]
 
 [[api]]
@@ -4061,7 +4059,7 @@ module = "gdi32"
 name = "RectVisible"
 args = 2
 contract = "矩形が少しでも見えるか。NULL の DC は 0xffffffff、NULL の RECT なら 0。"
-unsupported = ["単位行列でない xform", "画面の DC"]
+unsupported = ["単位行列でない xform"]
 verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis, rvis.null"]
 
 [[api]]
@@ -4357,7 +4355,7 @@ module = "gdi32"
 name = "SetArcDirection"
 args = 2
 contract = "円弧の向きを 1 (反時計回り) か 2 (時計回り) に替えて前の向きを返す。他の値は 0 で変えない。NULL の DC は 0 と ERROR_INVALID_HANDLE。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gditext.golden: ad.prev, ad.bad, ad.null"]
 
 [[api]]
@@ -4658,7 +4656,7 @@ module = "gdi32"
 name = "SetTextAlign"
 args = 2
 contract = "文字の揃えを (確かめずに) 替えて前の揃えを返す。NULL の DC は ERROR_INVALID_HANDLE で 0xffffffff。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gditext.golden: align.prev, align.prev2, align.null"]
 
 [[api]]
@@ -4666,7 +4664,7 @@ module = "gdi32"
 name = "SetTextCharacterExtra"
 args = 2
 contract = "文字の間隔を (負も確かめずに) 替えて前の間隔を返す。幅の計算では文字ごとに間隔を足す。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。"
-unsupported = ["画面の DC"]
+unsupported = []
 verified = ["gditext.golden: tce.prev, tce.neg, tce.back, tce.null, ext.spacing, ext.negsp"]
 
 [[api]]

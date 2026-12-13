@@ -138,7 +138,8 @@ fn surface_bounds(win: &Windows, api: &'static str, current: &DcState) -> Result
             Some(Bitmap::Dib(_)) => win.gdi.dib_of(current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
             _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
         },
-        Surface::Screen => return Err(unsupported(api, "画面の DC")),
+        // 実機: 画面の DC は画面の大きさの面を持つ。sake の仮想の画面は 1024x768 (input::SCREEN — monitors.golden の CI の画面)。
+        Surface::Screen => Area { left: 0, top: 0, right: i64::from(crate::win::user::input::SCREEN.x), bottom: i64::from(crate::win::user::input::SCREEN.y) },
         Surface::Window(hwnd) => {
             let layout = win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))?;
             layout.bounds()
@@ -3620,6 +3621,10 @@ pub(super) fn get_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y]:
     const API: &str = "GetPixel";
     // 実機は DC でないハンドルをエラーを変えずに -1 (CLR_INVALID) で返す (membad プローブの getpixel.brush_dc/garbage)。
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return Ok(Reply::Return(CLR_INVALID));
+    }
+    // 実機: 画面の DC の GetPixel は (このマシンでは) CLR_INVALID を返す (membad プローブの screen.getpixel)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_some_and(|current| current.surface == Surface::Screen) {
         return Ok(Reply::Return(CLR_INVALID));
     }
     if let Some((bitmap, index)) = device_point(win, dc, x, y) {
