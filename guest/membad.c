@@ -79,6 +79,8 @@ IMPORT HANDLE WINAPI CreateRectRgnIndirect(const void *rect);
 IMPORT int WINAPI GetRgnBox(HANDLE rgn, void *rect);
 IMPORT int WINAPI RectVisible(HANDLE dc, const void *rect);
 IMPORT int WINAPI ExcludeClipRect(HANDLE dc, int l, int t, int r, int b);
+IMPORT int WINAPI PtVisible(HANDLE dc, int x, int y);
+IMPORT int WINAPI OffsetClipRgn(HANDLE dc, int x, int y);
 IMPORT HANDLE WINAPI ExtCreateRegion(const void *xform, DWORD count, const void *data);
 IMPORT int WINAPI RectInRegion(HANDLE rgn, const void *rect);
 IMPORT int WINAPI MultiByteToWideChar(DWORD cp, DWORD flags, LPCSTR in, int inlen, void *out, int outlen);
@@ -494,6 +496,18 @@ static void body(void) {
         call_result = (DWORD)fn(surf, (void *)call_args[0], 0);
         break;
     }
+    case 231: call_result = (DWORD)PtVisible((HANDLE)dc, 1, 1); break;
+    case 232: call_result = (DWORD)OffsetClipRgn((HANDLE)dc, 1, 1); break;
+    case 233: {
+        /* ExtCreateRegion — xform NULL・count 16・data=args0 */
+        call_result = (DWORD)ExtCreateRegion(NULL, 48, (void *)call_args[0]);
+        break;
+    }
+    case 234: {
+        /* ExtTextOutA — 矩形は args0・文字列は有効な静的のもの */
+        call_result = (DWORD)ExtTextOutA((HANDLE)dc, 0, 0, 6, (const void *)call_args[0], "ab", 2, NULL);
+        break;
+    }
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
     case 211: {
         /* DirectDrawCreateEx with outer */
@@ -899,6 +913,21 @@ void entry(void) {
             }
         }
     }
+    {
+        /* ExtCreateRegion の対照 — RGNDATAHEADER (dwSize=32・iType=1・nCount=1・nRgnSize=16) + RECT */
+        *(DWORD *)(pages + 0x500) = 32;
+        *(DWORD *)(pages + 0x504) = 1;
+        *(DWORD *)(pages + 0x508) = 1;
+        *(DWORD *)(pages + 0x50c) = 16;
+        *(DWORD *)(pages + 0x514) = 1;
+        *(DWORD *)(pages + 0x518) = 1;
+        *(DWORD *)(pages + 0x51c) = 3;
+        *(DWORD *)(pages + 0x520) = 3;
+        *(DWORD *)(pages + 0x524) = 1;
+        *(DWORD *)(pages + 0x528) = 1;
+        *(DWORD *)(pages + 0x52c) = 3;
+        *(DWORD *)(pages + 0x530) = 3;
+    }
     brush2 = CreateSolidBrush(0);
     rgn2 = CreateRectRgn(0, 0, 10, 10);
     /* 既定の 1 ビットのビットマップのままだと描画系が測れないので、色のビットマップを選ぶ */
@@ -1113,6 +1142,11 @@ void entry(void) {
     measure("rectvis.null", 33, (DWORD)dc, 0, 0);
     measure("rectvis.edge", 33, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
     measure("rectvis.in_one", 33, (DWORD)dc, 1, 0);
+    measure("rectvis.ro", 33, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("extrgn.null", 233, 0, 0, 0);
+    measure("extrgn.wild", 233, 1, 0, 0);
+    measure("extrgn.edge", 233, (DWORD)(guarded_page_end - 4), 0, 0);
+    measure("extrgn.control", 233, (DWORD)(pages + 0x500), 0, 0);
 
     /* ExtCreateRegion — データの読み */
     measure("extcr.null", 34, 0, 0, 0);
@@ -1717,6 +1751,10 @@ void entry(void) {
     measure("comkind.islost_dd", 222, (DWORD)dd7, 0, 0);
     measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
     measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
+    measure("etorect.wild", 234, 1, 0, 0);
+    measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
+    measure("etorect.null", 234, 0, 0, 0);
+    measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

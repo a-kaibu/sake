@@ -279,7 +279,11 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
     let area = if rect == 0 {
         None
     } else {
-        let bytes = read_guest(win, env, rect, 16)?.ok_or(unsupported(API, "読めない矩形"))?;
+        // 実機は読めない矩形を access violation とする (membad プローブの etorect.wild/edge)。
+        let bytes = match crate::win::api::read_bytes::<16>(win, env, at, rect)? {
+            Ok(bytes) => Vec::from(bytes),
+            Err(reply) => return Ok(reply),
+        };
         let v: Vec<i64> = bytes.as_chunks::<4>().0.iter().map(|w| i64::from(i32::from_le_bytes(*w))).collect();
         let (l, r) = (v.first().copied().unwrap_or(0).min(v.get(2).copied().unwrap_or(0)), v.first().copied().unwrap_or(0).max(v.get(2).copied().unwrap_or(0)));
         let (t, b) = (v.get(1).copied().unwrap_or(0).min(v.get(3).copied().unwrap_or(0)), v.get(1).copied().unwrap_or(0).max(v.get(3).copied().unwrap_or(0)));

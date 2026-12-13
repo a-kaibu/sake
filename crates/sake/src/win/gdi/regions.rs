@@ -564,7 +564,7 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
         use crate::win::api::read_bytes;
         let bytes = match read_bytes::<24>(win, env, at, xform)? {
             Ok(bytes) => bytes,
-            Err(_) => return Err(unsupported(API, "読めない xform")),
+            Err(reply) => return Ok(reply),
         };
         let f32at = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(f32::from_le_bytes);
         let identity = f32at(0) == Some(1.0) && f32at(3) == Some(1.0) && f32at(1) == Some(0.0) && f32at(2) == Some(0.0) && f32at(4) == Some(0.0) && f32at(5) == Some(0.0);
@@ -573,9 +573,10 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
         }
     }
     use crate::win::api::read_bytes;
+    // 実機は読めないデータを access violation とする (membad プローブの extrgn.wild/edge)。
     let header = match read_bytes::<32>(win, env, at, data)? {
         Ok(bytes) => bytes,
-        Err(_) => return Err(unsupported(API, "読めないデータ")),
+        Err(reply) => return Ok(reply),
     };
     let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     let nrects = dword(&header, 2);
@@ -589,7 +590,7 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
         let addr = data.wrapping_add(32).wrapping_add(i.wrapping_mul(16));
         let [left, top, right, bottom] = match read_rect_16(win, env, at, addr)? {
             Ok(words) => words,
-            Err(_) => return Err(unsupported(API, "読めない矩形")),
+            Err(reply) => return Ok(reply),
         };
         if right > left && bottom > top {
             rows.push(Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) });
