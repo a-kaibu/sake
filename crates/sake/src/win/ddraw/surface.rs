@@ -339,6 +339,10 @@ pub(super) fn get_color_key(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
 pub(super) fn set_palette(win: &mut Windows, _: &mut Env<'_>, _: At, [this, palette]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetPalette";
     let current = surface(win, API, this)?;
+    // 実機: 登録されていて色表でない引数は、面の形式に関わらず E_INVALIDARG (membad プローブの comarg.setpalette_dd)。
+    if win.ddraw.objects.get(&palette).is_some_and(|object| !matches!(object.kind, Kind::Palette(_))) {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     if current.format() != Format::Indexed8 || current.palette.is_some() || palette == 0 {
         return Err(unsupported(API, "8 ビットの面でないか、色表を付けた面か、色表を外す呼び出し"));
     }
@@ -480,6 +484,10 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, at: At, [this, dest, sou
         Ok(from) => from,
         Err(reply) => return Ok(reply),
     };
+    // 実機: 面でない転送元 (NULL でも DirectDraw のオブジェクトでも) は E_INVALIDARG (membad プローブの comarg.blt_null/blt_dd)。
+    if !matches!(win.ddraw.objects.get(&source).map(|object| &object.kind), Some(Kind::Surface(_))) {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
     let (target, origin) = pair(win, API, this, source)?;
     // 実機: GetDC が開いている面の Blt は転送元でも転送先でも DDERR_SURFACEBUSY (dddc.golden の dc-blt)。
     if target.dc.is_some() || origin.dc.is_some() {
@@ -1065,6 +1073,10 @@ pub(super) fn add_attached_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [t
     if win.ddraw.objects.get(&attached).is_none() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
+    // 実機: 登録されていて面でない引数は 0x8876000a (membad プローブの comarg.attach_dd)。
+    if win.ddraw.objects.get(&attached).is_some_and(|object| !matches!(object.kind, Kind::Surface(_))) {
+        return Ok(Reply::Return(0x8876_000a));
+    }
     let is_z = surface(win, API, attached)?.zbuffer;
     if !is_z {
         return Err(unsupported(API, "深度でない面の貼り付け"));
@@ -1134,6 +1146,10 @@ pub(super) fn flip(win: &mut Windows, _: &mut Env<'_>, _: At, [this, target, fla
     // 連鎖の検査より先 — flip_zeros ではめくれる面でも E_INVALIDARG が返る。
     if target != 0 && win.ddraw.objects.get(&target).is_none() {
         return Ok(Reply::Return(E_INVALIDARG));
+    }
+    // 実機: 登録されていて面でない対象は 0x88760246 (membad プローブの comarg.flip_dd)。
+    if target != 0 && win.ddraw.objects.get(&target).is_some_and(|object| !matches!(object.kind, Kind::Surface(_))) {
+        return Ok(Reply::Return(0x8876_0246));
     }
     // 実機: DDFLIP_* の組み合わせは待ちや同期の制御で、描画の意味は変わらない。
     let known = DDFLIP_WAIT | DDFLIP_EVEN | DDFLIP_ODD | DDFLIP_NOVSYNC | DDFLIP_INTERVAL2;
@@ -1583,6 +1599,10 @@ pub(super) fn free_private_data(win: &mut Windows, env: &mut Env<'_>, at: At, [t
 pub(super) fn delete_attached_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _flags, attached]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::DeleteAttachedSurface";
     surface(win, API, this)?;
+    // 実機: 登録されていて面でない引数は 0x887601cc (membad プローブの comarg.delattach_dd)。
+    if attached != 0 && win.ddraw.objects.get(&attached).is_some_and(|object| !matches!(object.kind, Kind::Surface(_))) {
+        return Ok(Reply::Return(0x8876_01cc));
+    }
     if attached != 0 && surface(win, API, this)?.zbuf == Some(attached) {
         surface_mut(win, API, this)?.zbuf = None;
     }

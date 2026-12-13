@@ -548,6 +548,36 @@ static void body(void) {
         call_result = (DWORD)CreateMutexA((void *)call_args[0], 0, NULL);
         break;
     }
+    case 240: {
+        /* Blt — 転送元は args0 */
+        DWORD(WINAPI *fn)(void *, void *, void *, void *, DWORD, void *) = (DWORD(WINAPI *)(void *, void *, void *, void *, DWORD, void *))surfvt[5];
+        call_result = (DWORD)fn(surf, NULL, (void *)call_args[0], NULL, 0, NULL);
+        break;
+    }
+    case 241: {
+        /* BltFast — 転送元は args0 */
+        DWORD(WINAPI *fn)(void *, DWORD, DWORD, void *, DWORD) = (DWORD(WINAPI *)(void *, DWORD, DWORD, void *, DWORD))surfvt[7];
+        call_result = (DWORD)fn(surf, 0, 0, (void *)call_args[0], 0);
+        break;
+    }
+    case 271: {
+        /* DeleteAttachedSurface — 外す面は args1 */
+        DWORD(WINAPI *fn)(void *, DWORD, void *) = (DWORD(WINAPI *)(void *, DWORD, void *))surfvt[8];
+        call_result = (DWORD)fn(surf, 0, (void *)call_args[1]);
+        break;
+    }
+    case 272: {
+        /* SetClipper — args0 */
+        DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))surfvt[28];
+        call_result = (DWORD)fn(surf, (void *)call_args[0]);
+        break;
+    }
+    case 273: {
+        /* SetPalette — args0 */
+        DWORD(WINAPI *fn)(void *, void *) = (DWORD(WINAPI *)(void *, void *))surfvt[31];
+        call_result = (DWORD)fn(surf, (void *)call_args[0]);
+        break;
+    }
     case 242: {
         /* CreateFileA — 新規作成で成功か失敗かだけ見る。後始末はいらない (ffdir は使い捨て) */
         HANDLE hf = CreateFileA((LPCSTR)call_args[0], 0x40000000, 0, NULL, 2, 0x80, NULL);
@@ -2016,28 +2046,23 @@ void entry(void) {
             measure("regclosed.query", 213, k, 0, 0);
         }
     }
-    measure("getdib.brush", 62, (DWORD)brush, (DWORD)(pages + 0xd00), 0);
-    measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
-    measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
-    measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
-    measure("regqv.outnull", 184, 0, 0, 0);
-    measure("regqv.outro", 184, (DWORD)readonly_page, 0, 0);
-    measure("regqv.outwild", 184, 1, 0, 0);
-    measure("regqv.control", 184, (DWORD)(pages2 + 0x700), 0, 0);
-    measure("regsv.control", 185, (DWORD)(pages2 + 0x700), 0, 0);
-    measure("addfont.inwild", 187, 1, (DWORD)(pages + 0xc00), 0);
-    measure("addfont.outnull", 187, (DWORD)(pages + 0x300), 0, 0);
-    measure("addfont.outro", 187, (DWORD)(pages + 0x300), (DWORD)readonly_page, 0);
-    measure("regenum.outnull", 186, 0, 0, 0);
-    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
-    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
-    measure("comsig.attach_control", 226, (DWORD)surf, 0, 0);
-    measure("comarg.attach_dd", 229, (DWORD)dd7, 0, 0);
     measure("comarg.flip_dd", 230, (DWORD)dd7, 0, 0);
+    measure("comarg.setpalette_dd", 273, (DWORD)dd7, 0, 0);
+    measure("comarg.attach_dd", 229, (DWORD)dd7, 0, 0);
     measure("comarg.flip_null", 230, 0, 0, 0);
+    measure("comarg.blt_dd", 240, (DWORD)dd7, 0, 0);
+    measure("comarg.blt_null", 240, 0, 0, 0);
+    measure("comarg.delattach_dd", 271, 0, (DWORD)dd7, 0);
     measure("comkind.islost_dd", 222, (DWORD)dd7, 0, 0);
     measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
     measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
+    measure("getdib.brush", 62, (DWORD)brush, (DWORD)(pages + 0xd00), 0);
+    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
+    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("comsig.attach_control", 226, (DWORD)surf, 0, 0);
+    measure("comarg.bltfast_dd", 241, (DWORD)dd7, 0, 0);
+    measure("comarg.bltfast_null", 241, 0, 0, 0);
+    measure("comarg.setclipper_dd", 272, (DWORD)dd7, 0, 0);
     measure("etorect.wild", 234, 1, 0, 0);
     measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
     measure("etorect.null", 234, 0, 0, 0);
@@ -2055,6 +2080,18 @@ void entry(void) {
     measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
     measure("getdib.info_null", 62, (DWORD)dc, 0, 0);
     measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
+    measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
+    measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("regqv.outnull", 184, 0, 0, 0);
+    measure("regqv.outro", 184, (DWORD)readonly_page, 0, 0);
+    measure("regqv.outwild", 184, 1, 0, 0);
+    measure("regqv.control", 184, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("regsv.control", 185, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("addfont.inwild", 187, 1, (DWORD)(pages + 0xc00), 0);
+    measure("addfont.outnull", 187, (DWORD)(pages + 0x300), 0, 0);
+    measure("addfont.outro", 187, (DWORD)(pages + 0x300), (DWORD)readonly_page, 0);
+    measure("regenum.outnull", 186, 0, 0, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }
