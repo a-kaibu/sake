@@ -239,6 +239,7 @@ IMPORT int WINAPI OemToCharA(LPCSTR in, char *out);
 IMPORT int WINAPI OemToCharBuffA(LPCSTR in, char *out, DWORD len);
 
 static char *pages;
+static char *pages2;
 static char *guarded_page_end;
 static char *guarded_page_end2;
 static void *bmp;
@@ -978,9 +979,9 @@ static void body(void) {
         call_result = r ? (DWORD)GetMenuState(menu, (unsigned int)call_args[0], 0) + 0x1000000u : r;
         break;
     }
-    case 311: call_result = (DWORD)CreateDirectoryA((LPCSTR)(pages + call_args[0]), NULL); break;
-    case 312: call_result = (DWORD)RemoveDirectoryA((LPCSTR)(pages + call_args[0])); break;
-    case 313: call_result = (DWORD)DeleteFileA((LPCSTR)(pages + call_args[0])); break;
+    case 311: call_result = (DWORD)CreateDirectoryA((LPCSTR)(pages2 + call_args[0]), NULL); break;
+    case 312: call_result = (DWORD)RemoveDirectoryA((LPCSTR)(pages2 + call_args[0])); break;
+    case 313: call_result = (DWORD)DeleteFileA((LPCSTR)(pages2 + call_args[0])); break;
     case 310: {
         /* IDirectDraw7::SetCooperativeLevel (vtable[20]) — hwnd=args0, flags=args1 */
         DWORD *vtbl = dd7 ? *(DWORD **)dd7 : 0;
@@ -1152,7 +1153,6 @@ static void measure(const char *name, DWORD kind, DWORD a0, DWORD a1, DWORD a2) 
 }
 
 /* 2 ページの確保で、2 ページ目を NOACCESS にする。有効なページの末尾のアドレスを返す。 */
-static char *pages2;
 static void *bmp;
 static void *hpal;
 static char *readonly_page;
@@ -1534,11 +1534,11 @@ void entry(void) {
             static const char p_missing[] = "ffdir\\missing";
             {
                 int pi;
-                for (pi = 0; pi <= 1; pi = pi + 1) pages[0xd00 + pi] = p_dot[pi];
-                for (pi = 0; pi <= 5; pi = pi + 1) pages[0xd10 + pi] = p_dir[pi];
-                for (pi = 0; pi <= 11; pi = pi + 1) pages[0xd20 + pi] = p_file[pi];
-                for (pi = 0; pi <= 3; pi = pi + 1) pages[0xd30 + pi] = p_root[pi];
-                for (pi = 0; pi <= 13; pi = pi + 1) pages[0xd40 + pi] = p_missing[pi];
+                for (pi = 0; pi <= 1; pi = pi + 1) pages2[0x300 + pi] = p_dot[pi];
+                for (pi = 0; pi <= 5; pi = pi + 1) pages2[0x310 + pi] = p_dir[pi];
+                for (pi = 0; pi <= 11; pi = pi + 1) pages2[0x320 + pi] = p_file[pi];
+                for (pi = 0; pi <= 3; pi = pi + 1) pages2[0x330 + pi] = p_root[pi];
+                for (pi = 0; pi <= 13; pi = pi + 1) pages2[0x340 + pi] = p_missing[pi];
             }
         }
         {
@@ -1788,18 +1788,18 @@ void entry(void) {
     measure("findres.hash", 252, 0, 0, 0);
     measure("heapalloc.wild", 258, 0xdead0000, 0, 0);
     measure("heapalloc.zero", 258, 0, 0, 0);
-    measure("crdir.dot", 311, 0xd00, 0, 0);
-    measure("crdir.exists", 311, 0xd10, 0, 0);
-    measure("crdir.root", 311, 0xd30, 0, 0);
-    measure("rmdir.dot", 312, 0xd00, 0, 0);
-    measure("rmdir.file", 312, 0xd20, 0, 0);
-    measure("rmdir.missing", 312, 0xd40, 0, 0);
-    measure("rmdir.nonempty", 312, 0xd10, 0, 0);
-    measure("delfile.dot", 313, 0xd00, 0, 0);
-    measure("delfile.dir", 313, 0xd10, 0, 0);
-    measure("delfile.missing", 313, 0xd40, 0, 0);
-    measure("rmdir.root", 312, 0xd30, 0, 0);
-    measure("delfile.root", 313, 0xd30, 0, 0);
+    measure("crdir.dot", 311, 0x300, 0, 0);
+    measure("crdir.exists", 311, 0x310, 0, 0);
+    measure("crdir.root", 311, 0x330, 0, 0);
+    measure("rmdir.dot", 312, 0x300, 0, 0);
+    measure("rmdir.file", 312, 0x320, 0, 0);
+    measure("rmdir.missing", 312, 0x340, 0, 0);
+    measure("rmdir.nonempty", 312, 0x310, 0, 0);
+    measure("delfile.dot", 313, 0x300, 0, 0);
+    measure("delfile.dir", 313, 0x310, 0, 0);
+    measure("delfile.missing", 313, 0x340, 0, 0);
+    measure("rmdir.root", 312, 0x330, 0, 0);
+    measure("delfile.root", 313, 0x330, 0, 0);
     measure("heapfree.cross", 259, 0, 0, 0);
     measure("mixer.control", 262, 0, 0, 0);
     measure("mixer.badid", 262, 99, 0, 0);
