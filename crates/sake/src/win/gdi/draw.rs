@@ -277,11 +277,15 @@ pub(super) fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attribut
         Brush::Hollow => Err(unsupported(api, "中空のブラシで塗る ROP")),
         Brush::Hatch(color, style) => {
             let color = Rgb::resolve_colorref(color);
-            if mono {
-                return Err(unsupported(api, "白黒のビットマップへの網かけのブラシ"));
-            }
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
             let back = Rgb::resolve_colorref(attributes.background);
+            if mono {
+                // 実機 (membad プローブの hm 系列): 白黒でも網かけは描ける — 前景と背景は
+                // 赤・緑・青の平均の明るさが 0x80 以上なら白、他は黒 (`rounded` と同じ規則)。
+                // 赤・緑・青の線は全部黒 (hm.horz_red/diag_blue/cross_green)。
+                let snap = |c: Rgb| if (u32::from(c.red) + u32::from(c.green) + u32::from(c.blue)) / 3 >= 0x80 { device::WHITE } else { device::BLACK };
+                return Ok(Pattern::Hatch { fore: raw(snap(color))?, back: raw(snap(back))?, style, origin: attributes.brush_origin });
+            }
             Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
         }
         Brush::Dib { width, height, cells, alpha } => {

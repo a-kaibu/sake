@@ -56,6 +56,7 @@ IMPORT int WINAPI GetObjectA(HANDLE obj, int size, void *out);
 IMPORT int WINAPI DeleteObject(HANDLE obj);
 IMPORT HANDLE WINAPI CreateSolidBrush(DWORD color);
 IMPORT HANDLE WINAPI CreateHatchBrush(int style, DWORD color);
+IMPORT HANDLE WINAPI CreateBitmap(int w, int h, unsigned int planes, unsigned int bpp, const void *bits);
 IMPORT DWORD WINAPI SetBkColor(HANDLE dc, DWORD color);
 IMPORT HANDLE WINAPI CreateRectRgn(int l, int t, int r, int b);
 IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
@@ -1346,6 +1347,35 @@ static void body(void) {
     case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
     case 301: call_result = (DWORD)SetTextColor((HANDLE)dc, call_args[0]); break;
     case 302: call_result = (DWORD)SetBkColor((HANDLE)dc, call_args[0]); break;
+    case 324:
+        {
+            static void *mondc = 0;
+            void *hb;
+            DWORD bits;
+            int px;
+            int row;
+            if (!mondc) {
+                void *monobmp = CreateBitmap(16, 16, 1, 1, NULL);
+                mondc = (void *)CreateCompatibleDC(NULL);
+                SelectObject(mondc, monobmp);
+            }
+            PatBlt(mondc, 0, 0, 16, 16, 0x00000042);
+            hb = (void *)CreateHatchBrush((int)call_args[0], call_args[1]);
+            SelectObject(mondc, hb);
+            PatBlt(mondc, 0, 0, 16, 16, 0x00f00021);
+            for (row = 0; row < 4; row = row + 1) {
+                char name[24];
+                bits = 0;
+                for (px = 0; px < 8; px = px + 1) {
+                    if (GetPixel(mondc, px, row)) bits |= 1u << px;
+                }
+                name[0] = 'h'; name[1] = 'm'; name[2] = '.';
+                name[3] = 'r'; name[4] = (char)('0' + row); name[5] = 0;
+                line(name, bits);
+            }
+            call_result = 1;
+        }
+        break;
     case 303: call_result = (DWORD)CreateHatchBrush(2, call_args[0]); break;
     case 304: call_result = SetPixel((HANDLE)dc, 0, 0, call_args[0]); break;
     case 298:
@@ -2958,6 +2988,10 @@ void entry(void) {
     measure("pal.tcctl", 301, 0x00000005, 0, 0);
     measure("pal.bkidx", 302, 0x01000005, 0, 0);
     measure("pal.hatchidx", 303, 0x01000005, 0, 0);
+    measure("hm.horz_red", 324, 0, 0x000000ff, 0);
+    measure("hm.vert_white", 324, 1, 0x00ffffff, 0);
+    measure("hm.diag_blue", 324, 2, 0x00ff0000, 0);
+    measure("hm.cross_green", 324, 4, 0x0000ff00, 0);
     measure("pal.setpxidx", 304, 0x01000005, 0, 0);
     measure("pal.setpxrgb", 304, 0x02000005, 0, 0);
     measure("pal.setpxctl", 304, 0x00000005, 0, 0);
