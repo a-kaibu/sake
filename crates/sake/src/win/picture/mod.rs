@@ -157,11 +157,17 @@ fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
 /// - 後: `addr` へ `bytes` を書いた
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    if addr == 0 || env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.is_err() {
-        return Err(unsupported(api, "NULL か書けない出力先"));
+fn put(win: &Windows, env: &mut Env<'_>, at: At, _api: &'static str, addr: u32, bytes: &[u8], null_answer: u32) -> Result<Result<(), Reply>, End> {
+    // 実機: NULL の出力先は graceful な失敗 — oleaut32 は E_POINTER (membad プローブの ipic.width_outnull/oleload.nullout)、
+    // ole32 の CreateStreamOnHGlobal は E_INVALIDARG (cstream.outnull)。
+    if addr == 0 {
+        return Ok(Err(Reply::Return(null_answer)));
     }
-    Ok(())
+    // 実機: 書けない出力先は access violation (membad プローブの ipic.width_outwild)。
+    if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))? {
+        return Ok(Err(Reply::Raise(super::access_violation(at.eip, fault))));
+    }
+    Ok(Ok(()))
 }
 
 /// 新しいオブジェクトを作る。
@@ -194,7 +200,10 @@ fn create_stream_on_hglobal(win: &mut Windows, env: &mut Env<'_>, at: At, [memor
     // istream.control は 0 で作っても S_OK)。
     global::moveable_contents(win, API, memory)?;
     let stream = new_object(win, env, &ISTREAM, Kind::Stream { global: memory, delete_on_release: delete != 0, position: 0 })?;
-    put(win, env, API, out, &stream.to_le_bytes())?;
+    match put(win, env, at, API, out, &stream.to_le_bytes(), 0x8007_0057)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
 }
@@ -209,6 +218,14 @@ fn create_stream_on_hglobal(win: &mut Windows, env: &mut Env<'_>, at: At, [memor
 /// - 失敗: 変えうる env, win — ビットマップや絵を作った後で書けずに止まる
 fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size, run_mode, iid, out]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "OleLoadPicture";
+    // 実機: NULL の流れは E_POINTER (membad プローブの oleload.nullstream)。
+    if stream == 0 {
+        return Ok(Reply::Return(0x8000_4003));
+    }
+    // 実機: NULL の出力先は中身を読む前に E_POINTER (membad プローブの oleload.nullout)。
+    if out == 0 {
+        return Ok(Reply::Return(0x8000_4003));
+    }
     let Some(Object { kind: Kind::Stream { global: memory, .. }, .. }) = win.pictures.objects.get(&stream).copied() else {
         return Err(unsupported(API, "CreateStreamOnHGlobal の流れでない IStream"));
     };
@@ -230,6 +247,17 @@ fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size,
     if env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))?.is_err() {
         return Err(state("動かせるブロックの中身を読めない"));
     }
+    // 実機: 画像として読めない中身は 0x800a01e1 (membad プローブの oleload.notimage)。
+    // BMP・GIF など JPEG でなくても OLE の読める形式は扱わない使い方のまま — まじないの無いものだけ graceful に失敗させる。
+    let looks_like_image = bytes.get(..2) == Some(&[0xFF, 0xD8])
+        || bytes.get(..2) == Some(&[0x42, 0x4D])
+        || bytes.get(..3) == Some(&[0x47, 0x49, 0x46])
+        || bytes.get(..4) == Some(&[0x89, 0x50, 0x4E, 0x47])
+        || bytes.get(..4) == Some(&[0x01, 0x00, 0x00, 0x00])
+        || bytes.get(..4) == Some(&[0xD7, 0xCD, 0xC6, 0x9A]);
+    if !looks_like_image {
+        return Ok(Reply::Return(0x800a_01e1));
+    }
     let image = jpeg::decode(&bytes).map_err(|refusal| match refusal {
         jpeg::Refusal::Unsupported(why) => unsupported(API, why),
         jpeg::Refusal::Invariant(why) => state(why),
@@ -237,7 +265,10 @@ fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size,
     let bitmap = super::gdi::api::picture_dib(win, env, API, image.width, image.height, &image.bgr)?;
     let picture = Picture { bitmap, pixels: (image.width, image.height), himetric: (himetric(API, image.width)?, himetric(API, image.height)?) };
     let addr = new_object(win, env, &IPICTURE, Kind::Picture(picture))?;
-    put(win, env, API, out, &addr.to_le_bytes())?;
+    match put(win, env, at, API, out, &addr.to_le_bytes(), 0x8000_4003)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
 }
@@ -369,14 +400,38 @@ fn picture(win: &Windows, api: &'static str, this: u32) -> Result<Picture, End> 
     }
 }
 
+/// 絵の this のメモリを検査する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めるが登録の無いポインタなら `End`
+/// - 後: 読めないメモリなら access violation の答え。登録されていれば `Ok` の内側 (種類の検査は呼び出し側)
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
+fn picture_memory_checked(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, this: u32) -> Result<Result<(), Reply>, End> {
+    // 実機 (oleaut32): 登録の無い this のメモリを読み、読めなければ access violation (membad プローブの ipic.width_null)。
+    // 読めるが登録の無いメモリは中身次第 — zeros では成功すらする (再現は不定 — 扱わない使い方の縁)。
+    if win.pictures.objects.get(&this).is_none() {
+        match crate::win::api::read_bytes::<4>(win, env, at, this)? {
+            Ok(_) => return Err(unsupported(api, "読めるが絵か流れでないポインタ")),
+            Err(reply) => return Ok(Err(reply)),
+        }
+    }
+    Ok(Ok(()))
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: 絵でなければ `End`
 /// - 後: 参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 外した後で消す途中で止まる
-fn picture_release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+fn picture_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "IPicture::Release";
+    match picture_memory_checked(win, env, at, API, this)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     picture(win, API, this)?;
     let (refs, removed) = drop_ref(win, env, API, this)?;
     if let Some(Kind::Picture(picture)) = removed {
@@ -391,10 +446,17 @@ fn picture_release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]
 /// - 後: ビットマップのハンドルを書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn get_handle(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+fn get_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Handle";
+    match picture_memory_checked(win, env, at, API, this)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     let picture = picture(win, API, this)?;
-    put(win, env, API, out, &picture.bitmap.0.to_le_bytes())?;
+    match put(win, env, at, API, out, &picture.bitmap.0.to_le_bytes(), 0x8000_4003)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     Ok(Reply::Return(S_OK))
 }
 
@@ -404,10 +466,17 @@ fn get_handle(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]
 /// - 後: PICTYPE_BITMAP の 16 ビットを書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn get_type(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+fn get_type(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Type";
+    match picture_memory_checked(win, env, at, API, this)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     picture(win, API, this)?;
-    put(win, env, API, out, &u16::try_from(PICTYPE_BITMAP).map_err(|_| state("絵の種類"))?.to_le_bytes())?;
+    match put(win, env, at, API, out, &u16::try_from(PICTYPE_BITMAP).map_err(|_| state("絵の種類"))?.to_le_bytes(), 0x8000_4003)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     Ok(Reply::Return(S_OK))
 }
 
@@ -417,10 +486,17 @@ fn get_type(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) 
 /// - 後: HIMETRIC の幅を書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn get_width(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+fn get_width(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Width";
+    match picture_memory_checked(win, env, at, API, this)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     let picture = picture(win, API, this)?;
-    put(win, env, API, out, &picture.himetric.0.to_le_bytes())?;
+    match put(win, env, at, API, out, &picture.himetric.0.to_le_bytes(), 0x8000_4003)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     Ok(Reply::Return(S_OK))
 }
 
@@ -430,10 +506,17 @@ fn get_width(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2])
 /// - 後: HIMETRIC の高さを書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn get_height(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+fn get_height(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Height";
+    match picture_memory_checked(win, env, at, API, this)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     let picture = picture(win, API, this)?;
-    put(win, env, API, out, &picture.himetric.1.to_le_bytes())?;
+    match put(win, env, at, API, out, &picture.himetric.1.to_le_bytes(), 0x8000_4003)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     Ok(Reply::Return(S_OK))
 }
 
@@ -466,8 +549,12 @@ fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i
 /// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 写す途中で止まる
-fn render(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds]: [u32; 11]) -> Result<Reply, End> {
+fn render(win: &mut Windows, env: &mut Env<'_>, at: At, [this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds]: [u32; 11]) -> Result<Reply, End> {
     const API: &str = "IPicture::Render";
+    match picture_memory_checked(win, env, at, API, this)? {
+        Ok(()) => {}
+        Err(reply) => return Ok(reply),
+    }
     let picture = picture(win, API, this)?;
     if bounds != 0 {
         return Err(unsupported(API, "NULL でない prcWBounds (メタファイルの DC)"));
