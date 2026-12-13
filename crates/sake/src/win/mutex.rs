@@ -123,20 +123,21 @@ pub(super) enum Name {
 /// - 後: NULL・空・名前のバイト @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — kome の失敗
-pub(super) fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static str, name: u32) -> Result<Name, End> {
+pub(super) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Name, Reply>, End> {
     if name == 0 {
-        return Ok(Name::Null);
+        return Ok(Ok(Name::Null));
     }
     let limit = MAX_PATH_CHARS.saturating_add(1);
     let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
         Ok(Some(text)) => text,
         Ok(None) => return Err(unsupported(api, "MAX_PATH を超える名前")),
-        Err(_) => return Err(unsupported(api, "読めない名前")),
+        // 実機は野性の名前を検証しない — access violation (membad プローブの mutex/event.in_one)。
+        Err(fault) => return Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     };
     if text.contains(&b'\\') {
         return Err(unsupported(api, "バックスラッシュを含む名前 (名前空間)"));
     }
-    Ok(if text.is_empty() { Name::Empty } else { Name::Text(text) })
+    Ok(Ok(if text.is_empty() { Name::Empty } else { Name::Text(text) }))
 }
 
 /// mutex を作る。
@@ -152,9 +153,10 @@ fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned
     if security != 0 {
         return Err(unsupported(API, "セキュリティ属性の指定"));
     }
-    let name = match read_name(win, env, API, name)? {
-        Name::Null | Name::Empty => None,
-        Name::Text(text) => Some(text),
+    let name = match read_name(win, env, at, API, name)? {
+        Ok(Name::Null) | Ok(Name::Empty) => None,
+        Ok(Name::Text(text)) => Some(text),
+        Err(reply) => return Ok(reply),
     };
     if let Some(key) = name.as_deref().and_then(|name| win.mutexes.named(name)) {
         let Some(handle) = win.handles.insert(Object::Mutex(key)) else {
@@ -212,10 +214,11 @@ fn open_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [access, inherit, 
         return Err(unsupported(API, "権利 0 と継承する印の組"));
     }
     let usual = access != 0 && inherit == 0;
-    let error = match read_name(win, env, API, name)? {
-        Name::Null => WinError::INVALID_PARAMETER,
-        Name::Empty => WinError::INVALID_HANDLE,
-        Name::Text(text) => match win.mutexes.named(&text) {
+    let error = match read_name(win, env, at, API, name)? {
+        Ok(Name::Null) => WinError::INVALID_PARAMETER,
+        Ok(Name::Empty) => WinError::INVALID_HANDLE,
+        Err(reply) => return Ok(reply),
+        Ok(Name::Text(text)) => match win.mutexes.named(&text) {
             None => WinError::FILE_NOT_FOUND,
             Some(_) if access == 0 => WinError::ACCESS_DENIED,
             Some(key) => {

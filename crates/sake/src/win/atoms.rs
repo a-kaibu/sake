@@ -331,8 +331,9 @@ fn global_get_atom_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [atom, b
     };
     let mut bytes: Vec<u8> = name.iter().copied().take(kept).collect();
     bytes.push(0);
-    if write_guest(win, env, at, buffer, &bytes)?.is_err() {
-        return Err(unsupported(API, "書けない出力先"));
+    // 実機は出力を検証しない — NULL でも読み取り専用でも access violation (membad プローブの atomname.*)。
+    if let Err(reply) = write_guest(win, env, at, buffer, &bytes)? {
+        return Ok(reply);
     }
     if fits {
         return Ok(Reply::Return(u32::try_from(name.len()).unwrap_or(u32::MAX)));

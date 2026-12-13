@@ -12,7 +12,6 @@ use super::priority::{Aimed, aimed};
 use super::{Env, Reply, Windows, state};
 use crate::end::End;
 use kome::Resource;
-use crate::guest::Va;
 
 /// CPU の割り当ての関数。
 pub static APIS: [Api; 3] = [
@@ -54,7 +53,7 @@ fn open_process(win: &mut Windows, env: &mut Env<'_>, at: At, [access, _inherit,
 /// - 前: なし
 /// - 拒む: PROCESS_QUERY_INFORMATION の無いプロセスのハンドル、レジストリのキーのハンドル、書けない出力先なら `Unsupported`
 /// - 後: 現在のプロセスの疑似ハンドルか開いたプロセスのハンドルなら、プロセスとシステムのマスク (ともに [`PROCESSORS`]) を書いて TRUE で最後のエラーを変えない。他のハンドル (スレッドの疑似ハンドル・閉じたハンドルを含む) は ERROR_INVALID_HANDLE で FALSE、出力先は書かない (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 一つ目のマスクを書いた後で止まる
 fn get_process_affinity_mask(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, process_out, system_out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetProcessAffinityMask";
@@ -68,12 +67,13 @@ fn get_process_affinity_mask(win: &mut Windows, env: &mut Env<'_>, at: At, [hand
             }
         }
     }
-    let written = env.mem(win.process, |mem| {
-        mem.write_u32(Va::new(process_out), PROCESSORS)?;
-        mem.write_u32(Va::new(system_out), PROCESSORS)
-    })?;
-    if written.is_err() {
-        return Err(unsupported(API, "書けない出力先"));
+    // 実機は出力を検証しない — NULL・読み取り専用のどれでも access violation (membad プローブの affinity.*)。
+    // 書き込みはプロセスのマスクから先。
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, process_out, &PROCESSORS.to_le_bytes())? {
+        return Ok(reply);
+    }
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, system_out, &PROCESSORS.to_le_bytes())? {
+        return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
 }

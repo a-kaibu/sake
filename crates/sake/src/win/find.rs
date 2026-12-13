@@ -87,7 +87,7 @@ impl Finds {
 /// - 後: 属性、三つの時刻 (どれも `now`)、長さ、0 の予約、0 で埋めた名前と空の別名の 318 バイトを書いた @test(sake::findfile findfile::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn write_found(win: &Windows, env: &mut Env<'_>, api: &'static str, out: u32, found: &Found, now: u64) -> Result<(), End> {
+fn write_found(win: &Windows, env: &mut Env<'_>, api: &'static str, at: At, out: u32, found: &Found, now: u64) -> Result<Result<(), Reply>, End> {
     if found.name.len() >= NAME_LEN {
         return Err(unsupported(api, "長すぎる名前"));
     }
@@ -102,10 +102,11 @@ fn write_found(win: &Windows, env: &mut Env<'_>, api: &'static str, out: u32, fo
     }
     bytes.extend_from_slice(&found.name);
     bytes.resize(bytes.len().saturating_add(NAME_LEN.saturating_sub(found.name.len())).saturating_add(ALTERNATE_LEN), 0);
-    if env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.is_err() {
-        return Err(unsupported(api, "書けない出力先"));
+    // 実機は出力先を検証しない — NULL・読み取り専用のどれでも access violation (membad プローブの findfirst.*)。
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, out, &bytes)? {
+        return Ok(Err(reply));
     }
-    Ok(())
+    Ok(Ok(()))
 }
 
 /// 探すディレクトリの中で型紙に合うもの (根でなければ `.`・`..` を先に、後は NTFS の名前の順)。
@@ -178,7 +179,9 @@ fn find_first_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, data]:
     let handle = win.finds.next;
     let next = handle.checked_add(HANDLE_STEP).ok_or(unsupported(API, "尽きた検索のハンドル"))?;
     let now = env.host.wall().utc;
-    write_found(win, env, API, data, &first, now)?;
+    if let Err(reply) = write_found(win, env, API, at, data, &first, now)? {
+        return Ok(reply);
+    }
     win.finds.next = next;
     win.finds.open.insert(handle, found);
     Ok(Reply::Return(handle))
@@ -199,7 +202,9 @@ fn find_next_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, data]
         return win.fail(env, at.thread, WinError::NO_MORE_FILES, FALSE);
     };
     let now = env.host.wall().utc;
-    write_found(win, env, API, data, &next, now)?;
+    if let Err(reply) = write_found(win, env, API, at, data, &next, now)? {
+        return Ok(reply);
+    }
     Ok(Reply::Return(TRUE))
 }
 

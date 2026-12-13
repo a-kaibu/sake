@@ -26,11 +26,15 @@ const VERSION: [u32; 4] = [6, 2, 9200, 2];
 /// - 前: なし
 /// - 拒む: OSVERSIONINFOEXA、読めないか書けない場所は `Unsupported`
 /// - 後: 大きさが OSVERSIONINFOA なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ) を書いて TRUE、他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::version version::the_default_host_matches_windows)
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
 fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetVersionExA";
-    let size = env.mem(win.process, |mem| mem.read_u32(Va::new(info)))?.map_err(|_| unsupported(API, "読めない場所"))?;
+    // 実機は場所を検証しない — NULL でも access violation (membad プローブの verex.null)。
+    let size = match crate::win::api::read_bytes::<4>(win, env, at, info)? {
+        Ok(bytes) => u32::from_le_bytes(bytes),
+        Err(reply) => return Ok(reply),
+    };
     if size == OSVERSIONINFOEXA_LEN {
         return Err(unsupported(API, "OSVERSIONINFOEXA"));
     }

@@ -72,11 +72,16 @@ fn text(win: &Windows, env: &mut Env<'_>, at: u32, len: u32) -> Result<Vec<u8>, 
 /// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
 fn compare_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, flags, first, first_len, second, second_len]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "CompareStringA";
-    if locale != LOCALE_USER_DEFAULT {
+    // 実機 (en-US の設定) は LOCALE_USER_DEFAULT と 0x409 (en-US) のどちらでも比べる (membad プローブの cmpstr.*)。
+    if locale != LOCALE_USER_DEFAULT && locale != 0x409 {
         return Err(unsupported(API, "LOCALE_USER_DEFAULT の他の地域"));
     }
     if flags & !NORM_IGNORECASE != 0 {
         return Err(unsupported(API, "0・NORM_IGNORECASE の他の比べ方"));
+    }
+    // 実機は NULL の文字列をエラーで返す (membad プローブの cmpstr.*)。
+    if (first == 0 && first_len != 0) || (second == 0 && second_len != 0) {
+        return win.fail(env, at.thread, crate::win::WinError::INVALID_PARAMETER, 0);
     }
     if text(win, env, first, first_len)? != text(win, env, second, second_len)? {
         return Err(unsupported(API, "違うバイトの列"));

@@ -84,6 +84,7 @@ GdiTransparentBlt@44
     ArcTo@36
     Chord@36
     Pie@36
+    CreateRectRgnIndirect@4
     CreateRectRgn@16
     CreateRoundRectRgn@24
     SetRectRgn@20

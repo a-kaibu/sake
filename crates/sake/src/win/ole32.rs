@@ -78,15 +78,16 @@ fn guid(serial: u64) -> [u8; 16] {
 /// - 前: なし
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: NULL は E_INVALIDARG。他は次の通し番号の GUID を書いて S_OK。どちらも最後のエラーは変えない @test(sake::krkrmisc krkrmisc::the_default_host_matches_windows)
-/// - 変える: env, win.co_init
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる。番号は書けた後で進める
-fn co_create_guid(win: &mut Windows, env: &mut Env<'_>, _: At, [out]: [u32; 1]) -> Result<Reply, End> {
+fn co_create_guid(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
+    // 実機は NULL の出力を E_INVALIDARG で返し、野性は検証せず access violation (membad プローブの guid.*)。
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let bytes = guid(win.co_init.guids);
-    if env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.is_err() {
-        return Err(unsupported("CoCreateGuid", "書けない出力先"));
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, out, &bytes)? {
+        return Ok(reply);
     }
     win.co_init.guids = win.co_init.guids.wrapping_add(1);
     Ok(Reply::Return(S_OK))

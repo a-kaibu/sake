@@ -212,17 +212,18 @@ impl Registry {
 /// - 後: 名前 (NULL なら空)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
-fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<String, End> {
+fn read_name(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'static str, addr: u32) -> Result<Result<String, crate::win::Reply>, End> {
     if addr == 0 {
-        return Ok(String::new());
+        return Ok(Ok(String::new()));
     }
     let bytes = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), MAX_NAME.saturating_add(1)))? {
         Ok(Some(bytes)) => bytes,
         Ok(None) => return Err(unsupported(api, "255 バイトを超える名前")),
-        Err(_) => return Err(unsupported(api, "読めない名前")),
+        // 実機は野性の名前を検証しない — access violation (membad プローブの regopen.in_one)。
+        Err(fault) => return Ok(Err(crate::win::Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     };
     match String::from_utf8(bytes) {
-        Ok(text) if text.is_ascii() => Ok(text),
+        Ok(text) if text.is_ascii() => Ok(Ok(text)),
         Ok(_) | Err(_) => Err(unsupported(api, "ASCII でない名前")),
     }
 }
@@ -404,7 +405,7 @@ fn hand_out(win: &mut Windows, env: &mut Env<'_>, api: &'static str, id: KeyId, 
 /// - 後: 名前の先のキーを開いて `*result` にハンドルを書き 0。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::registry registry::the_default_host_matches_windows)
 /// - 変える: env, win.handles
 /// - 失敗: 変えうる env, win.handles — ハンドルを作った後で書けずに止まる
-fn reg_open_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, options, access, result]: [u32; 5]) -> Result<Reply, End> {
+fn reg_open_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, options, access, result]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "RegOpenKeyExA";
     if options != 0 {
         return Err(unsupported(API, "0 でない options"));
@@ -412,14 +413,19 @@ fn reg_open_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, op
     if access & 0x300 != 0 {
         return Err(unsupported(API, "KEY_WOW64_32KEY・KEY_WOW64_64KEY"));
     }
-    let name = read_name(win, env, API, name)?;
-    if name.is_empty() && key >= PREDEFINED_FIRST {
-        return Err(unsupported(API, "予め決まったキーを空の名前で開く"));
-    }
+    let name = match read_name(win, env, at, API, name)? {
+        Ok(name) => name,
+        Err(reply) => return Ok(reply),
+    };
     let Some(from) = resolve(win, API, key)? else {
         put(win, env, API, result, 0)?;
         return Ok(Reply::Return(INVALID_HANDLE));
     };
+    // 実機は空の名前 (NULL を含む) でキー自体を開く (membad プローブの regopen.null)。
+    if name.is_empty() {
+        hand_out(win, env, API, from, result)?;
+        return Ok(Reply::Return(SUCCESS));
+    }
     match walk(&win.registry, API, from, &name)? {
         Some(id) => {
             hand_out(win, env, API, id, result)?;
@@ -464,12 +470,15 @@ fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &s
 /// - 後: 名前の先のキーを (無ければ途中も) 作って開き、`*result` にハンドル、`*disposition` に REG_CREATED_NEW_KEY か REG_OPENED_EXISTING_KEY を書いて 0 @test(sake::registry registry::the_default_host_matches_windows)
 /// - 変える: env, win.handles, win.registry
 /// - 失敗: 変えうる env, win.handles, win.registry — 作った後で書けずに止まる
-fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, reserved, class, options, access, security, result, disposition]: [u32; 9]) -> Result<Reply, End> {
+fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, reserved, class, options, access, security, result, disposition]: [u32; 9]) -> Result<Reply, End> {
     const API: &str = "RegCreateKeyExA";
     if reserved != 0 || options != 0 {
         return Err(unsupported(API, "0 でない reserved・options"));
     }
-    let class_name = read_name(win, env, API, class)?;
+    let class_name = match read_name(win, env, at, API, class)? {
+        Ok(name) => name,
+        Err(reply) => return Ok(reply),
+    };
     if !class_name.is_empty() {
         return Err(unsupported(API, "クラスの名前"));
     }
@@ -479,7 +488,10 @@ fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, 
     if access & 0x300 != 0 {
         return Err(unsupported(API, "KEY_WOW64_32KEY・KEY_WOW64_64KEY"));
     }
-    let name = read_name(win, env, API, name)?;
+    let name = match read_name(win, env, at, API, name)? {
+        Ok(name) => name,
+        Err(reply) => return Ok(reply),
+    };
     if name.is_empty() {
         return Err(unsupported(API, "空の名前"));
     }
@@ -576,7 +588,7 @@ fn answer_of(api: &'static str, data: &Data) -> Result<Answer, End> {
 /// - 後: 無い値は `*type` を 0 にして ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 (REG_SZ は ANSI、入れ物が 0 で終わらせた UTF-16 以上ならその後ろに UTF-16 の残り) を書き `*size` に大きさを書いて 0 @test(sake::registry registry::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn reg_query_value_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, reserved, kind, data, size]: [u32; 6]) -> Result<Reply, End> {
+fn reg_query_value_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, reserved, kind, data, size]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "RegQueryValueExA";
     if reserved != 0 {
         return Err(unsupported(API, "reserved"));
@@ -584,7 +596,10 @@ fn reg_query_value_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name,
     if data != 0 && size == 0 {
         return Err(unsupported(API, "大きさの無い受け取り先"));
     }
-    let name = read_name(win, env, API, name)?;
+    let name = match read_name(win, env, at, API, name)? {
+        Ok(name) => name,
+        Err(reply) => return Ok(reply),
+    };
     let Some(id) = known_key(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let node = win.registry.node(id).ok_or(state("レジストリのキー"))?;
     let Some(value) = node.named(&name) else {
@@ -636,12 +651,15 @@ fn stored_of(api: &'static str, kind: u32, bytes: Vec<u8>) -> Result<Data, End> 
 /// - 後: 値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は `size` バイトを UTF-16 にして持つ @test(sake::registry registry::the_default_host_matches_windows)
 /// - 変える: env, win.registry
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
-fn reg_set_value_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, reserved, kind, data, size]: [u32; 6]) -> Result<Reply, End> {
+fn reg_set_value_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, reserved, kind, data, size]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "RegSetValueExA";
     if reserved != 0 {
         return Err(unsupported(API, "reserved"));
     }
-    let name = read_name(win, env, API, name)?;
+    let name = match read_name(win, env, at, API, name)? {
+        Ok(name) => name,
+        Err(reply) => return Ok(reply),
+    };
     let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
     env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))?.map_err(|_| unsupported(API, "読めない引数"))?;
     let stored = stored_of(API, kind, bytes)?;
@@ -704,9 +722,12 @@ fn reg_enum_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, index, n
 /// - 後: 名前の先のキーが無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED。他は消して 0 (開いたハンドルは消したキーを指したまま) @test(sake::registry registry::the_default_host_matches_windows)
 /// - 変える: env, win.registry
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
-fn reg_delete_key_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name]: [u32; 2]) -> Result<Reply, End> {
+fn reg_delete_key_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "RegDeleteKeyA";
-    let name = read_name(win, env, API, name)?;
+    let name = match read_name(win, env, at, API, name)? {
+        Ok(name) => name,
+        Err(reply) => return Ok(reply),
+    };
     if name.is_empty() {
         return Err(unsupported(API, "空の名前"));
     }
@@ -730,9 +751,12 @@ fn reg_delete_key_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name]: [u
 /// - 後: 値が無ければ ERROR_FILE_NOT_FOUND、あれば消して 0 @test(sake::registry registry::the_default_host_matches_windows)
 /// - 変える: env, win.registry
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
-fn reg_delete_value_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name]: [u32; 2]) -> Result<Reply, End> {
+fn reg_delete_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "RegDeleteValueA";
-    let name = read_name(win, env, API, name)?;
+    let name = match read_name(win, env, at, API, name)? {
+        Ok(name) => name,
+        Err(reply) => return Ok(reply),
+    };
     let Some(node) = known_node_mut(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let Some(index) = node.value_index(&name) else {
         return Ok(Reply::Return(FILE_NOT_FOUND));

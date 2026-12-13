@@ -10,7 +10,7 @@ use super::Attributes;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
-use crate::win::api::{At, FALSE, TRUE, unsupported};
+use crate::win::api::{At, FALSE, TRUE, read_rect_16, unsupported};
 use crate::win::user::Hwnd;
 use crate::win::{Env, Reply, Windows, state};
 
@@ -3689,7 +3689,8 @@ pub(super) fn rect_visible(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, re
     }
     let [left, top, right, bottom] = match crate::win::api::read_rect_16(win, env, at, rect)? {
         Ok(words) => words,
-        Err(_) => return Err(unsupported(API, "読めない RECT")),
+        // 実機は読めない矩形を (NULL・野性・縁のどれでも) エラーを変えずに FALSE とする (membad プローブの rectvis.*)。
+        Err(_) => return Ok(Reply::Return(0)),
     };
     let current = dc_ref_of(win, API, dc)?;
     let bounds = surface_bounds(win, API, current)?;
@@ -4556,11 +4557,14 @@ fn set_position_to_point(win: &mut Windows, env: &mut Env<'_>, api: &'static str
 /// - 後: 枠をブラシで PATCOPY して 1
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — RECT を読むために借りるか、`fill` に従う
-pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
+pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "FrameRect";
     let target = target(win, API, dc)?;
     let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
-    let [left, top, right, bottom] = read_rect(win, env, API, rect)?;
+    let [left, top, right, bottom] = match read_rect(win, env, at, rect)? {
+        Ok(words) => words,
+        Err(reply) => return Ok(reply),
+    };
     // 実機は逆の矩形だと FALSE で何も描かない (kikizake lines-32 の framerect-0)。
     if right < left || bottom < top {
         return Ok(Reply::Return(FALSE));
@@ -4588,13 +4592,16 @@ pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect,
 /// - 後: 矩形の画素をビットごとに反転して 1
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — RECT を読むために借りるか、`paint` に従う
-pub(crate) fn invert_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
+pub(crate) fn invert_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "InvertRect";
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
     let target = target(win, API, dc)?;
-    let [mut left, mut top, mut right, mut bottom] = read_rect(win, env, API, rect)?;
+    let [mut left, mut top, mut right, mut bottom] = match read_rect(win, env, at, rect)? {
+        Ok(words) => words,
+        Err(reply) => return Ok(reply),
+    };
     // 実機は逆の矩形でも 1 を返す (kikizake lines-32 の invertrect-1)。FillRect と同じく正規化して反転する。
     if right < left {
         std::mem::swap(&mut left, &mut right);
@@ -4619,10 +4626,9 @@ pub(crate) fn invert_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect
 /// - 後: 左・上・右・下の並び
 /// - 変える: env
 /// - 失敗: 変えうる env — RECT を読むために借りる
-fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
-    let bytes = read_guest(win, env, rect, 16)?.ok_or(unsupported(api, "読めない RECT"))?;
-    let word = |at: usize| bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
-    Ok([word(0), word(4), word(8), word(12)])
+fn read_rect(win: &Windows, env: &mut Env<'_>, at: At, rect: u32) -> Result<Result<[i32; 4], Reply>, End> {
+    // 実機は矩形を検証しない — NULL・野性・縁のどれでも access violation (membad プローブの framer/invertr/fillr)。
+    read_rect_16(win, env, at, rect)
 }
 
 /// 点の列 (x・y の対が count 個) を読んで装置の座標にする。
@@ -4658,14 +4664,17 @@ fn read_points(win: &Windows, env: &mut Env<'_>, api: &'static str, target: &Tar
 /// - 後: 逆の矩形は正規化し、論理の矩形を装置の座標にして渡したブラシで PATCOPY して 1
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — RECT を読むために借りるか、`fill` に従う
-pub(crate) fn fill_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
+pub(crate) fn fill_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "FillRect";
     let target = target(win, API, dc)?;
     if brush <= SYSTEM_COLORS {
         return Err(unsupported(API, "システムの色の番号のブラシ"));
     }
     let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
-    let [mut left, mut top, mut right, mut bottom] = read_rect(win, env, API, rect)?;
+    let [mut left, mut top, mut right, mut bottom] = match read_rect(win, env, at, rect)? {
+        Ok(words) => words,
+        Err(reply) => return Ok(reply),
+    };
     // 実機は逆の矩形を正規化して塗る (kikizake lines-32 の fillrect-2・fillrect-23)。
     if right < left {
         std::mem::swap(&mut left, &mut right);

@@ -354,9 +354,11 @@ fn get_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, 
     }
     let bytes = mono_bits(device);
     let total = bytes.len();
-    let want = if count.cast_signed() < 0 { total } else { usize::try_from(count).unwrap_or(usize::MAX).min(total) };
+    // 実機は NULL の出力先にビットマップの総バイト数を返す (membad プローブの bmpbits.out_null)。
+    let want = if bits == 0 || count.cast_signed() < 0 { total } else { usize::try_from(count).unwrap_or(usize::MAX).min(total) };
+    // 実機は書けない出力先をエラーを変えずに 0 で返す (membad プローブの bmpbits.out_ro)。
     if bits != 0 && want > 0 && !write_guest(win, env, bits, bytes.get(..want).unwrap_or(&[]))? {
-        return Err(unsupported(API, "書けない出力先"));
+        return Ok(Reply::Return(0));
     }
     Ok(Reply::Return(u32::try_from(want).unwrap_or(0)))
 }

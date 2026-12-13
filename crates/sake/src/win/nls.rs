@@ -78,7 +78,7 @@ fn get_system_default_lang_id(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u3
 /// - 前: なし
 /// - 拒む: 英語 (米国)・日本語 (日本)・既定でない地域、測っていない種類、数で返せない種類、日本語の設定での画面の言語で変わる名前、測っていない形の問い合わせ (無い種類や最後のエラーを 0 にする名前の、長さだけ・足りない場所・数で)、書けない場所は `Unsupported`
 /// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD の数を書いて 4。無い種類は 0 と ERROR_INVALID_FLAGS。英語の地域の表示の名前は書いた後で最後のエラーを 0 にする @test(sake::nls nls::the_default_host_matches_windows) @test(sake::lcdump lcdump::the_default_host_matches_windows)
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
 fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind, out, len]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoA";
@@ -115,15 +115,23 @@ fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind
     if len == 0 {
         return Ok(Reply::Return(need));
     }
+    // 実機は NULL の場所 (長さが 0 でない) をエラーで返し、野性は検証せず access violation (membad プローブの localeinfo.*)。
+    if out == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
     if len < need {
         // Windows 実機は文字列なら場所に入るだけ書いてから失敗し、LOCALE_RETURN_NUMBER なら何も書かない。
         if !number {
             let part = bytes.get(..usize::try_from(len).map_err(|_| super::state("場所の長さ"))?).ok_or(super::state("場所の長さ"))?;
-            env.mem(win.process, |mem| mem.write(Va::new(out), part))?.map_err(|_| unsupported(API, "書けない場所"))?;
+            if let Err(reply) = crate::win::api::write_guest(win, env, at, out, part)? {
+                return Ok(reply);
+            }
         }
         return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0);
     }
-    env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.map_err(|_| unsupported(API, "書けない場所"))?;
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, out, &bytes)? {
+        return Ok(reply);
+    }
     if clears {
         win.set_last_error(env, at.thread, WinError(0))?;
     }

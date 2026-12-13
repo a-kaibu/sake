@@ -20,7 +20,7 @@
 //! 文字の無いバイトは `Unsupported`。
 
 use super::cp932::{self, Encoded, Invalid};
-use super::{Length, read_bytes, read_units, western, western_unit};
+use super::{Length, read_units, western, western_unit};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -135,9 +135,18 @@ fn reads_back(from: u32, len: usize, to: u32) -> bool {
 /// - 後: 先へ写したバイト (終わりの 0 まで読むなら 0 も) @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 写したバイトを書けなければ止める
-fn rewrite(api: &'static str, mapping: Mapping, span: Length, win: &Windows, env: &mut Env<'_>, [from, to]: [u32; 2]) -> Result<(), End> {
-    let Some(bytes) = read_bytes(win, env, from, span)? else {
-        return Err(unsupported(api, "読めない・書けないメモリ"));
+fn rewrite(api: &'static str, mapping: Mapping, span: Length, win: &Windows, env: &mut Env<'_>, at: At, [from, to]: [u32; 2]) -> Result<Result<(), Reply>, End> {
+    // 実機は読みも書きも検証しない — NULL・野性・読み取り専用のどれでも access violation
+    // (membad プローブの clowerbuf/oem.*)。
+    let bytes = match span {
+        Length::Counted(count) => match crate::win::api::read_vec(win, env, at, from, crate::guest::host_len(count))? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(Err(reply)),
+        },
+        Length::Terminated => match crate::win::api::read_cstring(win, env, at, from)? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(Err(reply)),
+        },
     };
     if reads_back(from, bytes.len(), to) {
         return Err(unsupported(api, "元の中の後ろの先 (Windows は access violation)"));
@@ -149,10 +158,10 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, win: &Windows, env
             None => return Err(unsupported(api, "日本語の設定の、932 の二バイトの文字か文字の無いバイト")),
         }
     }
-    if env.mem(win.process, |mem| mem.write(Va::new(to), &mapped))?.is_err() {
-        return Err(unsupported(api, "読めない・書けないメモリ"));
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, to, &mapped)? {
+        return Ok(Err(reply));
     }
-    Ok(())
+    Ok(Ok(()))
 }
 
 /// OemToCharA と CharToOemA。
@@ -163,11 +172,13 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, win: &Windows, env
 /// - 後: 実機と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 写したバイトを書けなければ止める
-fn convert(api: &'static str, mapping: Mapping, win: &Windows, env: &mut Env<'_>, [from, to]: [u32; 2]) -> Result<Reply, End> {
+fn convert(api: &'static str, mapping: Mapping, win: &Windows, env: &mut Env<'_>, at: At, [from, to]: [u32; 2]) -> Result<Reply, End> {
     if from == 0 || to == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    rewrite(api, mapping, Length::Terminated, win, env, [from, to])?;
+    if let Err(reply) = rewrite(api, mapping, Length::Terminated, win, env, at, [from, to])? {
+        return Ok(reply);
+    }
     Ok(Reply::Return(TRUE))
 }
 
@@ -179,11 +190,14 @@ fn convert(api: &'static str, mapping: Mapping, win: &Windows, env: &mut Env<'_>
 /// - 後: 実機と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 写したバイトを書けなければ止める
-fn convert_buff(api: &'static str, mapping: Mapping, win: &Windows, env: &mut Env<'_>, [from, to, length]: [u32; 3]) -> Result<Reply, End> {
+fn convert_buff(api: &'static str, mapping: Mapping, win: &Windows, env: &mut Env<'_>, at: At, [from, to, length]: [u32; 3]) -> Result<Reply, End> {
+    // 実機は NULL の元か先を FALSE で返し、野性は検証せず access violation (membad プローブの oemb.*)。
     if from == 0 || to == 0 {
-        return Err(unsupported(api, "実機で測っていない NULL の元か先"));
+        return Ok(Reply::Return(FALSE));
     }
-    rewrite(api, mapping, Length::Counted(length), win, env, [from, to])?;
+    if let Err(reply) = rewrite(api, mapping, Length::Counted(length), win, env, at, [from, to])? {
+        return Ok(reply);
+    }
     Ok(Reply::Return(TRUE))
 }
 
@@ -193,8 +207,8 @@ fn convert_buff(api: &'static str, mapping: Mapping, win: &Windows, env: &mut En
 /// - 後: 実機の OemToCharA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 写したバイトを書けなければ止める
-fn oem_to_char_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
-    convert("OemToCharA", Mapping::ToChar, win, env, args)
+fn oem_to_char_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    convert("OemToCharA", Mapping::ToChar, win, env, at, args)
 }
 
 /// # 契約
@@ -203,8 +217,8 @@ fn oem_to_char_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) ->
 /// - 後: 実機の CharToOemA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 写したバイトを書けなければ止める
-fn char_to_oem_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) -> Result<Reply, End> {
-    convert("CharToOemA", Mapping::ToOem, win, env, args)
+fn char_to_oem_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+    convert("CharToOemA", Mapping::ToOem, win, env, at, args)
 }
 
 /// # 契約
@@ -213,8 +227,8 @@ fn char_to_oem_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 2]) ->
 /// - 後: 実機の OemToCharBuffA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 写したバイトを書けなければ止める
-fn oem_to_char_buff_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
-    convert_buff("OemToCharBuffA", Mapping::ToChar, win, env, args)
+fn oem_to_char_buff_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
+    convert_buff("OemToCharBuffA", Mapping::ToChar, win, env, at, args)
 }
 
 /// # 契約
@@ -223,8 +237,8 @@ fn oem_to_char_buff_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
 /// - 後: 実機の CharToOemBuffA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 写したバイトを書けなければ止める
-fn char_to_oem_buff_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
-    convert_buff("CharToOemBuffA", Mapping::ToOem, win, env, args)
+fn char_to_oem_buff_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
+    convert_buff("CharToOemBuffA", Mapping::ToOem, win, env, at, args)
 }
 
 /// 上位の語が 0 の引数 (一つの文字) の、下位の語。
@@ -243,7 +257,7 @@ fn single(arg: u32) -> Option<u16> {
 /// - 後: 実機の CharLowerA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 写したバイトを書けなければ止める
-fn char_lower_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -> Result<Reply, End> {
+fn char_lower_a(win: &mut Windows, env: &mut Env<'_>, at: At, [text]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "CharLowerA";
     if let Some(unit) = single(text) {
         let Ok(byte) = u8::try_from(unit) else {
@@ -254,7 +268,9 @@ fn char_lower_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -
         };
         return Ok(Reply::Return(u32::from(lowered)));
     }
-    rewrite(API, Mapping::Lower, Length::Terminated, win, env, [text, text])?;
+    if let Err(reply) = rewrite(API, Mapping::Lower, Length::Terminated, win, env, at, [text, text])? {
+        return Ok(reply);
+    }
     Ok(Reply::Return(text))
 }
 
@@ -264,15 +280,15 @@ fn char_lower_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -
 /// - 後: 実機の CharLowerBuffA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 写したバイトを書けなければ止める
-fn char_lower_buff_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text, length]: [u32; 2]) -> Result<Reply, End> {
+fn char_lower_buff_a(win: &mut Windows, env: &mut Env<'_>, at: At, [text, length]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "CharLowerBuffA";
     if length == 0 {
         return Ok(Reply::Return(0));
     }
-    if text == 0 {
-        return Err(unsupported(API, "実機で測っていない NULL と 0 でない長さ"));
+    // 実機は NULL でも野性でも access violation (membad プローブの clowerbuf.*)。
+    if let Err(reply) = rewrite(API, Mapping::Lower, Length::Counted(length), win, env, at, [text, text])? {
+        return Ok(reply);
     }
-    rewrite(API, Mapping::Lower, Length::Counted(length), win, env, [text, text])?;
     Ok(Reply::Return(length))
 }
 
@@ -303,18 +319,16 @@ fn char_lower_w(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -
 /// - 後: 実機の CharNextA と同じ答え @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-fn char_next_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -> Result<Reply, End> {
+fn char_next_a(win: &mut Windows, env: &mut Env<'_>, at: At, [text]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "CharNextA";
-    if text == 0 {
-        return Err(unsupported(API, "実機で測っていない NULL"));
-    }
-    let Some(bytes) = read_bytes(win, env, text, Length::Counted(1))? else {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+    // 実機は文字列を検証しない — NULL・野性のどれでも access violation (membad プローブの charnext.*)。
+    let [byte] = match crate::win::api::read_bytes::<1>(win, env, at, text)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
     };
-    match (bytes.first().copied(), win.code_page) {
-        (Some(0), _) => Ok(Reply::Return(text)),
-        (Some(byte), CodePage::Japanese) if cp932::is_lead(byte) => Err(unsupported(API, "日本語の設定の、932 の先頭のバイト")),
-        (Some(_), CodePage::Western | CodePage::Japanese) => Ok(Reply::Return(text.wrapping_add(1))),
-        (None, _) => Err(unsupported(API, "読めない・書けないメモリ")),
+    match (byte, win.code_page) {
+        (0, _) => Ok(Reply::Return(text)),
+        (byte, CodePage::Japanese) if cp932::is_lead(byte) => Err(unsupported(API, "日本語の設定の、932 の先頭のバイト")),
+        (_, CodePage::Western | CodePage::Japanese) => Ok(Reply::Return(text.wrapping_add(1))),
     }
 }

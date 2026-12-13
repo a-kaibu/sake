@@ -107,8 +107,9 @@ fn get_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, s
             bytes.extend_from_slice(&entry.to_le_bytes());
         }
     }
+    // 実機は書けない出力先をエラーを変えずに 0 で返す (membad プローブの palentries.out_ro)。
     if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
+        return Ok(Reply::Return(0));
     }
     Ok(Reply::Return(shown))
 }

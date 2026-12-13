@@ -8,7 +8,7 @@ use crate::end::End;
 use crate::win::api::{Api, At, api, read_bytes, read_rect_16, unsupported, write_guest};
 use crate::win::gdi::surface::{Area, Region};
 use crate::win::gdi::{Hgdi, Object};
-use crate::win::{Env, Reply, Windows};
+use crate::win::{Env, Reply, Windows, WinError};
 
 pub(crate) mod arcmeasured;
 pub(crate) mod roundinsets;
@@ -296,12 +296,10 @@ fn set_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, l, t, r, b]: [u
 /// - 失敗: 変えうる env — 読むために借りる
 fn create_rect_rgn_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "CreateRectRgnIndirect";
-    if rect == 0 {
-        return Ok(Reply::Return(0));
-    }
+    // 実機は矩形を検証しない — NULL・野性・縁のどれでも access violation (membad プローブの crri.*)。
     let [l, t, r, b] = match read_rect_16(win, env, at, rect)? {
         Ok(words) => words,
-        Err(_) => return Err(unsupported(API, "読めない RECT")),
+        Err(reply) => return Ok(reply),
     };
     let area = ordered_box([l, t, r, b]);
     let handle = insert_region(win, API, Region::rect(area))?;
@@ -356,19 +354,20 @@ fn pt_in_region(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, x, y]: [u32; 3]
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 領域でないハンドル、読めない RECT なら `End`
-/// - 後: 矩形が領域と少しでも重なれば 1。NULL なら 0
+/// - 拒む: 領域でないハンドルなら `End`
+/// - 後: 矩形が領域と少しでも重なれば 1。領域が NULL なら 0。読めない矩形は access violation (実機と同じ)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる
 fn rect_in_region(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "RectInRegion";
-    if rgn == 0 || rect == 0 {
+    if rgn == 0 {
         return Ok(Reply::Return(0));
     }
     let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    // 実機は矩形を検証しない — NULL・野性・縁のどれでも access violation (membad プローブの rectinrgn.*)。
     let area = match read_rect_16(win, env, at, rect)? {
         Ok(words) => ordered_box(words),
-        Err(_) => return Err(unsupported(API, "読めない RECT")),
+        Err(reply) => return Ok(reply),
     };
     // 縮退した矩形 (幅か高さが 0) は両端を含む線として重なりを測る (rgprobe21-23)。
     let overlaps = region.areas().iter().any(|part| {
@@ -452,8 +451,9 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
             bytes.extend_from_slice(&clamp32(word).to_le_bytes());
         }
     }
+    // 実機は書けない出力先をエラーを変えずに 0 で返す (membad プローブの rgndata.ro)。
     if write_guest(win, env, at, data, &bytes)?.is_err() {
-        return Err(unsupported(API, "書けない出力先"));
+        return Ok(Reply::Return(0));
     }
     Ok(Reply::Return(size))
 }
@@ -466,7 +466,7 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_rgn_box(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetRgnBox";
-    if rgn == 0 || rect == 0 {
+    if rgn == 0 {
         return Ok(Reply::Return(0));
     }
     let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
@@ -475,8 +475,9 @@ fn get_rgn_box(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 
     for word in [bound.left, bound.top, bound.right, bound.bottom] {
         bytes.extend_from_slice(&clamp32(word).to_le_bytes());
     }
-    if write_guest(win, env, at, rect, &bytes)?.is_err() {
-        return Err(unsupported(API, "書けない RECT"));
+    // 実機は出力の矩形を検証しない — NULL・読み取り専用・縁のどれでも access violation (membad プローブの rgnbox.*)。
+    if let Err(reply) = write_guest(win, env, at, rect, &bytes)? {
+        return Ok(reply);
     }
     Ok(Reply::Return(complexity(&region)))
 }
@@ -524,11 +525,12 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
 /// - 失敗: 変えうる env — 読むために借りる
 fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count, data]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "ExtCreateRegion";
+    // 実機は count の足りない呼び出しを ERROR_INVALID_PARAMETER で返す (membad プローブの extcr.*)。
     if data == 0 || count == 0 {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     if count < 32 {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     if xform != 0 {
         // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。

@@ -51,6 +51,58 @@ IMPORT HANDLE WINAPI CreateRectRgn(int l, int t, int r, int b);
 IMPORT int WINAPI GetClipBox(HANDLE dc, void *rect);
 IMPORT DWORD WINAPI GetBkColor(HANDLE dc);
 IMPORT int WINAPI Rectangle(HANDLE dc, int l, int t, int r, int b);
+IMPORT int WINAPI FrameRect(HANDLE dc, const void *rect, HANDLE brush);
+IMPORT int WINAPI InvertRect(HANDLE dc, const void *rect);
+IMPORT HANDLE WINAPI CreateRectRgnIndirect(const void *rect);
+IMPORT int WINAPI GetRgnBox(HANDLE rgn, void *rect);
+IMPORT int WINAPI RectVisible(HANDLE dc, const void *rect);
+IMPORT int WINAPI ExcludeClipRect(HANDLE dc, int l, int t, int r, int b);
+IMPORT HANDLE WINAPI ExtCreateRegion(const void *xform, DWORD count, const void *data);
+IMPORT int WINAPI RectInRegion(HANDLE rgn, const void *rect);
+IMPORT int WINAPI MultiByteToWideChar(DWORD cp, DWORD flags, LPCSTR in, int inlen, void *out, int outlen);
+IMPORT int WINAPI WideCharToMultiByte(DWORD cp, DWORD flags, const void *in, int inlen, void *out, int outlen, void *defc, void *used);
+IMPORT char * WINAPI CharNextA(LPCSTR text);
+IMPORT DWORD WINAPI CharLowerBuffA(char *text, DWORD len);
+IMPORT int WINAPI GetCPInfo(DWORD cp, void *out);
+IMPORT HANDLE WINAPI CreateMutexA(void *sec, int owner, LPCSTR name);
+IMPORT HANDLE WINAPI OpenMutexA(DWORD access, int inherit, LPCSTR name);
+IMPORT LONG WINAPI RegOpenKeyExA(DWORD key, LPCSTR sub, DWORD opts, DWORD access, void *out);
+IMPORT int WINAPI GetTextFaceA(HANDLE dc, int len, char *out);
+IMPORT DWORD WINAPI GlobalGetAtomNameA(unsigned short atom, char *out, int len);
+IMPORT unsigned short WINAPI GlobalAddAtomA(LPCSTR name);
+IMPORT int WINAPI GetProcessAffinityMask(DWORD proc, void *out1, void *out2);
+IMPORT LONG WINAPI GetBitmapBits(HANDLE bmp, LONG len, void *out);
+IMPORT int WINAPI GetTextExtentExPointA(HANDLE dc, LPCSTR text, int len, int maxwidth, void *fit, void *partial, void *size);
+IMPORT int WINAPI CompareStringA(DWORD locale, DWORD flags, LPCSTR a, int alen, LPCSTR b, int blen);
+IMPORT int WINAPI lstrcpynA(char *out, LPCSTR in, int len);
+IMPORT int WINAPI GetKeyboardLayoutNameA(char *out);
+IMPORT int WINAPI GetLocaleInfoA(DWORD locale, DWORD type, char *out, int len);
+IMPORT int WINAPI GetVersionExA(void *out);
+IMPORT HANDLE WINAPI CreateEventA(void *sec, int manual, int initial, LPCSTR name);
+IMPORT DWORD WINAPI CoCreateGuid(void *out);
+IMPORT DWORD WINAPI GetRegionData(HANDLE rgn, DWORD count, void *out);
+IMPORT HANDLE WINAPI FindFirstFileA(LPCSTR pattern, void *out);
+IMPORT int WINAPI CreateDirectoryA(LPCSTR path, void *sec);
+IMPORT HANDLE WINAPI CreateFileA(LPCSTR path, DWORD access, DWORD share, void *sec, DWORD create, DWORD attr, void *tmpl);
+IMPORT int WINAPI CloseHandle(HANDLE h);
+
+IMPORT int WINAPI FindClose(HANDLE h);
+IMPORT int WINAPI SystemParametersInfoA(DWORD action, DWORD param, void *out, DWORD winini);
+
+IMPORT int WINAPI SetDIBits(HANDLE dc, HANDLE bmp, DWORD start, DWORD lines, const void *bits, const void *info, DWORD usage);
+IMPORT int WINAPI GetDIBits(HANDLE dc, HANDLE bmp, DWORD start, DWORD lines, void *bits, void *info, DWORD usage);
+IMPORT DWORD WINAPI GetDIBColorTable(HANDLE dc, DWORD first, DWORD count, void *out);
+
+IMPORT int WINAPI OemToCharA(LPCSTR in, char *out);
+IMPORT int WINAPI OemToCharBuffA(LPCSTR in, char *out, DWORD len);
+
+static char *pages;
+static char *guarded_page_end;
+static char *guarded_page_end2;
+static void *bmp;
+static void *hpal;
+
+
 IMPORT int WINAPI ExtTextOutA(HANDLE dc, int x, int y, DWORD options, const void *rect, LPCSTR text, DWORD len, const void *dx);
 IMPORT int WINAPI DrawTextA(HANDLE dc, LPCSTR text, int len, void *rect, DWORD format);
 IMPORT int WINAPI GetWindowRect(HANDLE wnd, void *rect);
@@ -126,6 +178,48 @@ static void body(void) {
     case 26: call_result = (DWORD)ExtTextOutA((HANDLE)call_args[0], 0, 0, 0, NULL, (LPCSTR)call_args[1], 2, NULL); break;
     case 27: call_result = (DWORD)DrawTextA((HANDLE)call_args[0], (LPCSTR)call_args[1], 2, (void *)call_args[2], 0); break;
     case 28: call_result = (DWORD)GetWindowRect((HANDLE)call_args[0], (void *)call_args[1]); break;
+    case 29: call_result = (DWORD)FrameRect((HANDLE)call_args[0], (const void *)call_args[1], (HANDLE)call_args[2]); break;
+    case 30: call_result = (DWORD)InvertRect((HANDLE)call_args[0], (const void *)call_args[1]); break;
+    case 31: call_result = (DWORD)CreateRectRgnIndirect((const void *)call_args[0]); break;
+    case 32: call_result = (DWORD)GetRgnBox((HANDLE)call_args[0], (void *)call_args[1]); break;
+    case 33: call_result = (DWORD)RectVisible((HANDLE)call_args[0], (const void *)call_args[1]); break;
+    case 34: call_result = (DWORD)ExtCreateRegion(NULL, 0, (const void *)call_args[0]); break;
+    case 35: call_result = (DWORD)RectInRegion((HANDLE)call_args[0], (const void *)call_args[1]); break;
+    case 36: call_result = (DWORD)CharNextA((LPCSTR)call_args[0]); break;
+    case 37: call_result = (DWORD)CharLowerBuffA((char *)call_args[0], 2); break;
+    case 38: call_result = (DWORD)GetCPInfo(0, (void *)call_args[0]); break;
+    case 39: call_result = (DWORD)CreateMutexA(NULL, 0, (LPCSTR)call_args[0]); break;
+    case 40: call_result = (DWORD)RegOpenKeyExA(0x80000001u, (LPCSTR)call_args[0], 0, 0x20019, (void *)(pages + 0x900)); break;
+    case 41: call_result = (DWORD)GetTextFaceA((HANDLE)call_args[0], 32, (char *)call_args[1]); break;
+    case 42: call_result = (DWORD)GlobalGetAtomNameA((unsigned short)call_args[0], (char *)call_args[1], 32); break;
+    case 43: call_result = (DWORD)GetProcessAffinityMask((DWORD)-1, (void *)call_args[0], (void *)call_args[1]); break;
+    case 44: call_result = (LONG)GetBitmapBits((HANDLE)call_args[0], 16, (void *)call_args[1]); break;
+    case 45: call_result = (DWORD)GetTextExtentExPointA((HANDLE)call_args[0], (LPCSTR)call_args[1], 2, 100, (void *)call_args[2], NULL, (void *)(pages + 0x20)); break;
+    case 46: call_result = (DWORD)CompareStringA(0x409, 0, (LPCSTR)call_args[0], 1, (LPCSTR)call_args[1], 1); break;
+    case 47: call_result = (DWORD)lstrcpynA((char *)call_args[0], (LPCSTR)call_args[1], 8); break;
+    case 48: call_result = (DWORD)GetKeyboardLayoutNameA((char *)call_args[0]); break;
+    case 49: call_result = (DWORD)GetLocaleInfoA(0x409, 0x1001, (char *)call_args[0], 32); break;
+    case 50: {
+        /* GetVersionExA — 構造体の大きさを先に書く */
+        DWORD *osvi = (DWORD *)(pages + 0xa00);
+        osvi[0] = 148;
+        call_result = (DWORD)GetVersionExA((void *)call_args[0]);
+        break;
+    }
+    case 51: call_result = (DWORD)CreateEventA(NULL, 0, 0, (LPCSTR)call_args[0]); break;
+    case 52: call_result = (DWORD)MultiByteToWideChar(0, 0, (LPCSTR)call_args[0], 1, (void *)call_args[1], 4); break;
+    case 53: call_result = (DWORD)WideCharToMultiByte(0, 0, (const void *)(pages + 0x940), 2, (void *)call_args[0], 4, NULL, NULL); break;
+    case 54: call_result = (DWORD)OemToCharA((LPCSTR)call_args[0], (char *)call_args[1]); break;
+    case 55: call_result = (DWORD)OemToCharBuffA((LPCSTR)call_args[0], (char *)call_args[1], 2); break;
+    case 56: call_result = (DWORD)CharLowerA((char *)call_args[0]); break;
+    case 58: call_result = (DWORD)CoCreateGuid((void *)call_args[0]); break;
+    case 59: call_result = (DWORD)GetRegionData((HANDLE)call_args[0], 256, (void *)call_args[1]); break;
+    case 60: call_result = (DWORD)FindFirstFileA((LPCSTR)call_args[0], (void *)call_args[1]); break;
+    case 61: call_result = (DWORD)SystemParametersInfoA(0x30, 0, (void *)call_args[0], 0); break;
+    case 62: call_result = (DWORD)GetDIBits((HANDLE)call_args[0], (HANDLE)bmp, 0, 1, (void *)(pages + 0x300), (void *)call_args[1], 0); break;
+    case 63: call_result = (DWORD)SetDIBits((HANDLE)call_args[0], (HANDLE)bmp, 0, 1, (const void *)(pages + 0x300), (const void *)call_args[1], 0); break;
+    case 64: call_result = (DWORD)GetDIBColorTable((HANDLE)call_args[0], 0, 1, (void *)call_args[1]); break;
+    case 65: call_result = (DWORD)GetWindowRect(GetForegroundWindow(), (void *)call_args[0]); break;
     case 98:
         /* ハーネスの検証: 縁の文字列を素直に読む — 例外にならず 'a' が読めるはず */
         call_result = *(volatile char *)call_args[0];
@@ -162,10 +256,9 @@ static void measure(const char *name, DWORD kind, DWORD a0, DWORD a1, DWORD a2) 
 }
 
 /* 2 ページの確保で、2 ページ目を NOACCESS にする。有効なページの末尾のアドレスを返す。 */
-static char *guarded_page_end;
-static char *guarded_page_end2;
-static char *pages;
 static char *pages2;
+static void *bmp;
+static void *hpal;
 static char *readonly_page;
 static DWORD freed_ok;
 
@@ -260,7 +353,24 @@ void entry(void) {
     /* GetViewportExtEx — メモリ DC で出力先だけ変える */
     dc = CreateCompatibleDC(NULL);
     /* 既定の 1 ビットのビットマップのままだと描画系が測れないので、色のビットマップを選ぶ */
-    SelectObject(dc, CreateCompatibleBitmap(dc, 16, 16));
+    bmp = CreateCompatibleBitmap(dc, 16, 16);
+    SelectObject(dc, bmp);
+    {
+        /* LOGPALETTE: 版 0x300・1 項目 */
+        unsigned char plpal[8 + 4];
+        plpal[0] = 0x00; plpal[1] = 0x03;
+        plpal[2] = 1; plpal[3] = 0;
+        plpal[4] = 0x10; plpal[5] = 0x20; plpal[6] = 0x30; plpal[7] = 0;
+        hpal = CreatePalette(plpal);
+    }
+    {
+        /* LOGPALETTE: 版 0x300・1 項目 */
+        unsigned char plpal[8 + 4];
+        plpal[0] = 0x00; plpal[1] = 0x03;
+        plpal[2] = 1; plpal[3] = 0;
+        plpal[4] = 0x10; plpal[5] = 0x20; plpal[6] = 0x30; plpal[7] = 0;
+        hpal = CreatePalette(plpal);
+    }
     line("dc", (DWORD)dc);
     measure("vpext.null", 5, (DWORD)dc, 0, 0);
     measure("vpext.freed", 5, (DWORD)dc, freed, 0);
@@ -344,6 +454,45 @@ void entry(void) {
     {
         DWORD *pts = (DWORD *)(pages + 0x800);
         pts[0] = 0; pts[1] = 0; pts[2] = 10; pts[3] = 0; pts[4] = 0; pts[5] = 10;
+        /* pages + 0x940 に wide の "A" */
+        ((unsigned short *)pages)[0x4a0] = 0x41;
+        ((unsigned short *)pages)[0x4a1] = 0;
+        pages[0x9b0] = 'A';
+        pages[0x9b1] = 'B';
+        pages[0x9b2] = 0;
+        {
+            const char *soft = "Software";
+            int si;
+            for (si = 0; si < 9; si = si + 1) {
+                pages[0x9d0 + si] = soft[si];
+            }
+        }
+        {
+            const char *dir = "ffdir";
+            const char *pat = "ffdir\\*";
+            const char *file = "ffdir\\f.txt";
+            int fi;
+            for (fi = 0; fi < 5; fi = fi + 1) {
+                pages[0xb00 + fi] = dir[fi];
+            }
+            pages[0xb05] = 0;
+            for (fi = 0; fi < 8; fi = fi + 1) {
+                pages[0xb08 + fi] = pat[fi];
+            }
+            pages[0xb10] = 0;
+            CreateDirectoryA(dir, NULL);
+            {
+                HANDLE hf = CreateFileA(file, 0x40000000, 0, NULL, 2, 0x80, NULL);
+                if (hf != (HANDLE)-1) {
+                    CloseHandle(hf);
+                }
+            }
+        }
+        /* pages + 0x40 に矩形 (0,0)-(8,8) */
+        {
+            DWORD *rc = (DWORD *)(pages + 0x40);
+            rc[0] = 0; rc[1] = 0; rc[2] = 8; rc[3] = 8;
+        }
     }
     measure("poly.in_null", 23, (DWORD)dc, 0, 0);
     measure("poly.in_edge", 23, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
@@ -373,18 +522,223 @@ void entry(void) {
     measure("getobj.out_one", 18, (DWORD)GetStockObject(4), 1, 0);
     measure("kbd.control", 22, (DWORD)(pages + 0x100), 0, 0);
     measure("poly.control", 23, (DWORD)dc, (DWORD)(pages + 0x800), 0);
+    HANDLE rgn2 = CreateRectRgn(0, 0, 10, 10);
+    /* FillRect — 制御と野性 */
+    measure("fillr.control", 13, (DWORD)dc, (DWORD)(pages + 0x40), (DWORD)GetStockObject(4));
+    measure("fillr.in_one", 13, (DWORD)dc, 1, (DWORD)GetStockObject(4));
+    measure("fillr.ro", 13, (DWORD)dc, (DWORD)readonly_page, (DWORD)GetStockObject(4));
+
+    /* FrameRect — 矩形の読み */
+    measure("framer.control", 29, (DWORD)dc, (DWORD)(pages + 0x40), (DWORD)GetStockObject(4));
+    measure("framer.null", 29, (DWORD)dc, 0, (DWORD)GetStockObject(4));
+    measure("framer.edge", 29, (DWORD)dc, (DWORD)(guarded_page_end - 8), (DWORD)GetStockObject(4));
+    measure("framer.in_one", 29, (DWORD)dc, 1, (DWORD)GetStockObject(4));
+
+    /* InvertRect — 矩形の読み */
+    measure("invertr.control", 30, (DWORD)dc, (DWORD)(pages + 0x40), 0);
+    measure("invertr.null", 30, (DWORD)dc, 0, 0);
+    measure("invertr.edge", 30, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
+    measure("invertr.in_one", 30, (DWORD)dc, 1, 0);
+
+    /* CreateRectRgnIndirect — 矩形の読み */
+    measure("crri.control", 31, (DWORD)(pages + 0x40), 0, 0);
+    measure("crri.null", 31, 0, 0, 0);
+    measure("crri.edge", 31, (DWORD)(guarded_page_end - 8), 0, 0);
+    measure("crri.in_one", 31, 1, 0, 0);
+
+    /* GetRgnBox — 矩形の出力 */
+    measure("rgnbox.control", 32, (DWORD)rgn2, (DWORD)(pages + 0x40), 0);
+    measure("rgnbox.null", 32, (DWORD)rgn2, 0, 0);
+    measure("rgnbox.ro", 32, (DWORD)rgn2, (DWORD)readonly_page, 0);
+    measure("rgnbox.edge", 32, (DWORD)rgn2, (DWORD)(guarded_page_end - 8), 0);
+
+    /* RectVisible — 矩形の読み */
+    measure("rectvis.control", 33, (DWORD)dc, (DWORD)(pages + 0x40), 0);
+    measure("rectvis.null", 33, (DWORD)dc, 0, 0);
+    measure("rectvis.edge", 33, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
+    measure("rectvis.in_one", 33, (DWORD)dc, 1, 0);
+
+    /* ExtCreateRegion — データの読み */
+    measure("extcr.null", 34, 0, 0, 0);
+    measure("extcr.edge", 34, (DWORD)(guarded_page_end - 8), 0, 0);
+
 
 
     /* テキスト描画 — sake の Unsupported (既定フォントの描画) で止まるので後ろに */
     measure("textout.in_null", 17, (DWORD)dc, 0, 0);
     measure("textout.in_one", 17, (DWORD)dc, 1, 0);
     measure("exttextout.in_null", 26, (DWORD)dc, 0, 0);
+
+    unsigned short atom = GlobalAddAtomA("membad");
+    /* RectInRegion — 矩形の読み */
+    measure("rectinrgn.control", 35, (DWORD)rgn2, (DWORD)(pages + 0x40), 0);
+    measure("rectinrgn.null", 35, (DWORD)rgn2, 0, 0);
+    measure("rectinrgn.edge", 35, (DWORD)rgn2, (DWORD)(guarded_page_end - 8), 0);
+    measure("rectinrgn.in_one", 35, (DWORD)rgn2, 1, 0);
+
+    /* CharNextA — 文字列の読み */
+    measure("charnext.null", 36, 0, 0, 0);
+    measure("charnext.in_one", 36, 1, 0, 0);
+    measure("charnext.edge_ok", 36, (DWORD)edge, 0, 0);
+
+    /* CharLowerBuffA — その場の読み書き */
+    measure("clowerbuf.null", 37, 0, 0, 0);
+    measure("clowerbuf.in_one", 37, 1, 0, 0);
+    measure("clowerbuf.ro", 37, (DWORD)readonly_page, 0, 0);
+
+    /* GetCPInfo — 出力 */
+    measure("cpinfo.null", 38, 0, 0, 0);
+    measure("cpinfo.ro", 38, (DWORD)readonly_page, 0, 0);
+    measure("cpinfo.edge", 38, (DWORD)(guarded_page_end - 8), 0, 0);
+    measure("cpinfo.control", 38, (DWORD)(pages + 0x910), 0, 0);
+
+    /* CreateMutexA — 名前の読み */
+    measure("mutex.null", 39, 0, 0, 0);
+    measure("mutex.in_one", 39, 1, 0, 0);
+    measure("mutex.edge_ok", 39, (DWORD)edge, 0, 0);
+
+    /* RegOpenKeyExA — 名前の読み */
+
+    /* GetTextFaceA — 出力 */
+    measure("textface.null", 41, (DWORD)dc, 0, 0);
+    measure("textface.ro", 41, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("textface.edge", 41, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
+    measure("textface.control", 41, (DWORD)dc, (DWORD)(pages + 0x920), 0);
+
+    /* GlobalGetAtomNameA — 出力 (atom は control で作る) */
+    measure("atomname.null", 42, atom, 0, 0);
+    measure("atomname.ro", 42, atom, (DWORD)readonly_page, 0);
+    measure("atomname.control", 42, atom, (DWORD)(pages + 0x990), 0);
+
+    /* GetProcessAffinityMask — 2 つの出力 */
+    measure("affinity.null1", 43, 0, (DWORD)(pages + 0x930), 0);
+    measure("affinity.null2", 43, (DWORD)(pages + 0x930), 0, 0);
+    measure("affinity.ro1", 43, (DWORD)readonly_page, (DWORD)(pages + 0x930), 0);
+    measure("affinity.control", 43, (DWORD)(pages + 0x930), (DWORD)(pages + 0x934), 0);
+
+    /* GetTextExtentExPointA — 文字列と fit */
+    measure("tepex.in_null", 45, (DWORD)dc, 0, (DWORD)(pages + 0x20));
+    measure("tepex.fit_null", 45, (DWORD)dc, (DWORD)edge, 0);
+    measure("tepex.control", 45, (DWORD)dc, (DWORD)edge, (DWORD)(pages + 0x20));
+
+    /* CompareStringA — 2 つの文字列 */
+    measure("cmpstr.a_null", 46, 0, (DWORD)edge, 0);
+    measure("cmpstr.b_null", 46, (DWORD)edge, 0, 0);
+    measure("cmpstr.control", 46, (DWORD)edge, (DWORD)edge, 0);
+
+    /* lstrcpynA — 入出力 */
+    measure("lcynn.out_null", 47, 0, (DWORD)edge, 0);
+    measure("lcynn.in_null", 47, (DWORD)(pages + 0x940), 0, 0);
+    measure("lcynn.out_ro", 47, (DWORD)readonly_page, (DWORD)edge, 0);
+    measure("lcynn.control", 47, (DWORD)(pages + 0x940), (DWORD)edge, 0);
+
+    /* GetKeyboardLayoutNameA — 出力 */
+    measure("kbdname.null", 48, 0, 0, 0);
+    measure("kbdname.ro", 48, (DWORD)readonly_page, 0, 0);
+    measure("kbdname.control", 48, (DWORD)(pages + 0x950), 0, 0);
+
+    /* GetLocaleInfoA — 出力 */
+    measure("localeinfo.null", 49, 0, 0, 0);
+    measure("localeinfo.ro", 49, (DWORD)readonly_page, 0, 0);
+    measure("localeinfo.control", 49, (DWORD)(pages + 0x960), 0, 0);
+
+    /* GetVersionExA — 出力 */
+    measure("verex.null", 50, 0, 0, 0);
+    measure("verex.ro", 50, (DWORD)readonly_page, 0, 0);
+    measure("verex.control", 50, (DWORD)(pages + 0xa00), 0, 0);
+
+    /* CreateEventA — 名前 */
+    measure("event.null", 51, 0, 0, 0);
+    measure("event.in_one", 51, 1, 0, 0);
+
+    /* MultiByteToWideChar — 入出力 */
+    measure("mb2wc.in_null", 52, 0, (DWORD)(pages + 0x970), 0);
+    measure("mb2wc.in_one", 52, 1, (DWORD)(pages + 0x970), 0);
+    measure("mb2wc.out_null", 52, (DWORD)edge, 0, 0);
+    measure("mb2wc.out_ro", 52, (DWORD)edge, (DWORD)readonly_page, 0);
+    measure("mb2wc.control", 52, (DWORD)edge, (DWORD)(pages + 0x970), 0);
+
+    /* WideCharToMultiByte — 出力 (入力は pages の有効な wide 文字) */
+    measure("wc2mb.out_null", 53, 0, 0, 0);
+    measure("wc2mb.out_ro", 53, (DWORD)readonly_page, 0, 0);
+    measure("wc2mb.control", 53, (DWORD)(pages + 0x980), 0, 0);
+
+
+    /* OemToCharA — 入出力 */
+    measure("oem.in_null", 54, 0, (DWORD)(pages + 0x9a0), 0);
+    measure("oem.out_null", 54, (DWORD)edge, 0, 0);
+    measure("oem.in_one", 54, 1, (DWORD)(pages + 0x9a0), 0);
+    measure("oem.out_ro", 54, (DWORD)edge, (DWORD)readonly_page, 0);
+    measure("oem.control", 54, (DWORD)edge, (DWORD)(pages + 0x9a0), 0);
+
+    /* OemToCharBuffA — 入出力 */
+    measure("oemb.in_null", 55, 0, (DWORD)(pages + 0x9a0), 0);
+    measure("oemb.out_null", 55, (DWORD)edge, 0, 0);
+    measure("oemb.in_one", 55, 1, (DWORD)(pages + 0x9a0), 0);
+    measure("oemb.out_ro", 55, (DWORD)edge, (DWORD)readonly_page, 0);
+    measure("oemb.control", 55, (DWORD)edge, (DWORD)(pages + 0x9a0), 0);
+
+    /* CharLowerA — 文字列の形 (上位の語が 0 でないポインタ) */
+    measure("clowera.in_one", 56, 1, 0, 0);
+    measure("clowera.ro", 56, (DWORD)readonly_page, 0, 0);
+    measure("clowera.edge", 56, (DWORD)edge, 0, 0);
+    measure("clowera.control", 56, (DWORD)(pages + 0x9b0), 0, 0);
+
+    /* CoCreateGuid — 出力 */
+    measure("guid.null", 58, 0, 0, 0);
+    measure("guid.ro", 58, (DWORD)readonly_page, 0, 0);
+    measure("guid.control", 58, (DWORD)(pages + 0x9c0), 0, 0);
+
+    measure("getdib.info_null", 62, (DWORD)dc, 0, 0);
+    measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
+    measure("dibct.out_null", 64, (DWORD)dc, 0, 0);
+    measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("winrect.null", 65, 0, 0, 0);
+    measure("winrect.ro", 65, (DWORD)readonly_page, 0, 0);
+    measure("winrect.control", 65, (DWORD)(pages + 0xa20), 0, 0);
+
+    /* FillRect — sake の Unsupported で止まるので最後 */
+
+
+
+
+
+    /* GetRegionData — 出力 */
+    measure("rgndata.null", 59, (DWORD)rgn2, 0, 0);
+    measure("rgndata.ro", 59, (DWORD)rgn2, (DWORD)readonly_page, 0);
+    measure("rgndata.control", 59, (DWORD)rgn2, (DWORD)(pages + 0x9e0), 0);
+
+    /* FindFirstFileA — 出力 (型紙はこの exe のあるディレクトリ) */
+    measure("findfirst.out_null", 60, (DWORD)(pages + 0xb08), 0, 0);
+    measure("findfirst.out_ro", 60, (DWORD)(pages + 0xb08), (DWORD)readonly_page, 0);
+    measure("findfirst.control", 60, (DWORD)(pages + 0xb08), (DWORD)(pages + 0x200), 0);
+    measure("findfirst.control", 60, (DWORD)(pages + 0xb08), (DWORD)(pages + 0x200), 0);
+
+    /* GetPaletteEntries — 出力 */
+    measure("palentries.out_null", 19, (DWORD)hpal, 0, 0);
+    measure("palentries.out_ro", 19, (DWORD)hpal, (DWORD)readonly_page, 0);
+    measure("palentries.control", 19, (DWORD)hpal, (DWORD)(pages + 0x9f0), 0);
+
+    /* GetBitmapBits — 出力 */
+    measure("bmpbits.out_null", 44, (DWORD)bmp, 0, 0);
+    measure("bmpbits.out_ro", 44, (DWORD)bmp, (DWORD)readonly_page, 0);
+    measure("bmpbits.control", 44, (DWORD)bmp, (DWORD)(pages + 0xa00), 0);
+
+    /* SystemParametersInfoA — 出力 (SPI_GETKEYBOARDPREF) */
+    measure("spi.out_null", 61, 0, 0, 0);
+    measure("spi.out_ro", 61, (DWORD)readonly_page, 0, 0);
+    measure("spi.control", 61, (DWORD)(pages + 0xa10), 0, 0);
+
+    measure("regopen.null", 40, 0, 0, 0);
+    measure("regopen.in_one", 40, 1, 0, 0);
+    measure("regopen.valid", 40, (DWORD)(pages + 0x9d0), 0, 0);
+
+    measure("fillr.null", 13, (DWORD)dc, 0, (DWORD)GetStockObject(4));
+    measure("fillr.edge", 13, (DWORD)dc, (DWORD)(guarded_page_end - 8), (DWORD)GetStockObject(4));
     measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
     measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
     measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
-    /* FillRect — sake の Unsupported で止まるので最後 */
-    measure("fillr.null", 13, (DWORD)dc, 0, (DWORD)GetStockObject(4));
-    measure("fillr.edge", 13, (DWORD)dc, (DWORD)(guarded_page_end - 8), (DWORD)GetStockObject(4));
     put("membad: done\r\n");
     ExitProcess(42);
 }

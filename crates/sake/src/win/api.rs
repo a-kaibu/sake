@@ -215,6 +215,29 @@ pub(crate) fn read_vec(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, len:
     Ok(env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.map(|()| bytes).map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
 }
 
+/// ゲストの `addr` から 0 で終わるバイト列を、終わりの 0 を含めて読む。読めなければ、呼び出し元の
+/// スレッドのアクセス違反の例外 (`Err` の返事)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 終わりの 0 を含むバイト列。読めなければ呼び出し元のスレッドの access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+
+pub(crate) fn read_cstring(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    let read = env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), usize::MAX))?;
+    match read {
+        Ok(Some(mut bytes)) => {
+            bytes.push(0);
+            Ok(Ok(bytes))
+        }
+        // 終わりの 0 が無い — 空間の端まで読む前に必ず障害に当たるので、ここには来ない
+        Ok(None) => return Err(state("終わりの無い文字列")),
+        Err(fault) => Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
+    }
+}
+
 /// バイト列の `index` 番目の little-endian の i32。範囲が無ければ 0。
 ///
 /// # 契約
@@ -656,9 +679,10 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
     if security != 0 {
         return Err(unsupported(API, "セキュリティ属性の指定"));
     }
-    let name = match read_name(win, env, API, name)? {
-        Name::Null | Name::Empty => None,
-        Name::Text(text) => Some(text),
+    let name = match read_name(win, env, at, API, name)? {
+        Ok(Name::Null) | Ok(Name::Empty) => None,
+        Ok(Name::Text(text)) => Some(text),
+        Err(reply) => return Ok(reply),
     };
     if let Some(object) = name.as_deref().and_then(|name| win.events.named(name)) {
         match or_limit(env.kernel.retain_object(win.process, object))? {

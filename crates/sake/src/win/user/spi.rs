@@ -14,7 +14,7 @@
 
 use super::frame::Once;
 use crate::end::End;
-use crate::win::api::{Api, At, api, read_bytes, unsupported, write_guest};
+use crate::win::api::{Api, At, FALSE, api, read_bytes, unsupported, write_guest};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
@@ -195,8 +195,9 @@ fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [actio
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
     let bytes: Vec<u8> = answer.words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    // 実機は書けない出力先 (NULL・読み取り専用のどちらでも) を ERROR_NOACCESS で FALSE に返す (membad プローブの spi.*)。
     if !bytes.is_empty() && write_guest(win, env, at, out.wrapping_add(answer.offset), &bytes)?.is_err() {
-        return Err(unsupported(API, "書けない出力先"));
+        return win.fail(env, at.thread, WinError::NOACCESS, FALSE);
     }
     win.user.metrics.done(nonclient);
     let value = u32::from(answer.ok);

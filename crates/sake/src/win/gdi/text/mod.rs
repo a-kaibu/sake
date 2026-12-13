@@ -133,6 +133,8 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     if len & 0x8000_0000 != 0 {
         return Err(unsupported(API, "負の長さ"));
     }
+    // 実機は (成功でも出力の検証に落ちても) 最後のエラーを 0 にする (membad プローブの tep.control/out_null/out_ro)。
+    win.set_last_error(env, at.thread, WinError(0))?;
     if let Some((ttf, logical)) = memfont_of(win, dc) {
         let len = usize::try_from(len).unwrap_or_default();
         let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);
@@ -311,6 +313,10 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
         return Err(unsupported(API, "負の長さ"));
     }
     let len = usize::try_from(len).unwrap_or_default();
+    // 実機は NULL の文字列をエラーで返す (membad プローブの tepex.in_null)。
+    if len != 0 && text == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    }
     let bytes = if len == 0 { Vec::new() } else {
         read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?
     };
@@ -368,13 +374,18 @@ fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]
     if size == 0 {
         return Err(unsupported(API, "0 の大きさ"));
     }
+    // 実機は NULL の出力を大きさの問い合わせとして要る長さ (終わりの 0 を含む) を返し、
+    // 書けない野性は検証せず access violation (membad プローブの textface.*)。
+    if out == 0 {
+        return Ok(Reply::Return(u32::try_from(FACE.len()).unwrap_or_default() + 1));
+    }
     let room = usize::try_from(size).unwrap_or_default().saturating_sub(1);
     let shown = room.min(FACE.len());
     let mut bytes = Vec::with_capacity(shown.saturating_add(1));
     bytes.extend_from_slice(FACE.get(..shown).unwrap_or(&[]));
     bytes.push(0);
-    if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
+    if let Err(reply) = write_guest_raising(win, env, at, out, &bytes)? {
+        return Ok(reply);
     }
     Ok(Reply::Return(u32::try_from(shown).unwrap_or_default()))
 }

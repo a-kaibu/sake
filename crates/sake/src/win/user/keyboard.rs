@@ -54,10 +54,13 @@ fn get_keyboard_layout(win: &mut Windows, _: &mut Env<'_>, at: At, [thread]: [u3
 /// - 前: なし
 /// - 拒む: 書けない場所は `Unsupported`
 /// - 後: 米国の配列の名前 "00000409" を書いて TRUE @test(sake::keyboard keyboard::the_default_host_matches_windows)
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn get_keyboard_layout_name_a(win: &mut Windows, env: &mut Env<'_>, _: At, [out]: [u32; 1]) -> Result<Reply, End> {
-    env.mem(win.process, |mem| mem.write(Va::new(out), NAME_US))?.map_err(|_| unsupported("GetKeyboardLayoutNameA", "書けない場所"))?;
+fn get_keyboard_layout_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
+    // 実機は場所を検証しない — NULL・読み取り専用のどれでも access violation (membad プローブの kbdname.*)。
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, out, NAME_US)? {
+        return Ok(reply);
+    }
     Ok(Reply::Return(TRUE))
 }
 

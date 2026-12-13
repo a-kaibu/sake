@@ -272,7 +272,7 @@ fn count(api: &'static str, written: usize) -> Result<u32, End> {
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の MultiByteToWideChar(932) と同じ値・最後のエラーコード・出力先の内容 @test(sake::cp932 cp932::the_default_host_matches_windows)
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 出力先へ書いた後に書けないメモリに出会えば、書いた分を残して止める
 fn multi_byte_to_wide_char(
     win: &mut Windows,
@@ -295,9 +295,10 @@ fn multi_byte_to_wide_char(
         0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x8000_0000 => return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0),
         _ => return Err(unsupported(API, "実機で測っていないフラグ")),
     };
-    let bytes = match read_bytes(win, env, text, length(API, text_len)?)? {
-        Some(bytes) => bytes,
-        None => return Err(unsupported(API, "読めない・書けないメモリ")),
+    // 実機は野性の入力を検証せず access violation (membad プローブの mb2wc.in_one)。
+    let bytes = match read_bytes_raising(win, env, at, text, length(API, text_len)?)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
     };
     let capacity = if wide_room == 0 { None } else { Some(usize::try_from(wide_room).map_err(|_| unsupported(API, "4 GiB を超える変換"))?) };
     if let Some(room) = capacity {
@@ -313,8 +314,9 @@ fn multi_byte_to_wide_char(
     };
     if capacity.is_some() {
         let data: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-        if env.mem(win.process, |mem| mem.write(Va::new(wide), &data))?.is_err() {
-            return Err(unsupported(API, "読めない・書けないメモリ"));
+        // 実機は書けない出力を検証せず access violation (membad プローブの mb2wc.out_ro)。
+        if let Err(reply) = crate::win::api::write_guest(win, env, at, wide, &data)? {
+            return Ok(reply);
         }
     }
     match error {
@@ -327,7 +329,7 @@ fn multi_byte_to_wide_char(
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の WideCharToMultiByte(932) と同じ値・最後のエラーコード・出力先と used の内容 @test(sake::cp932 cp932::the_default_host_matches_windows)
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 出力先へ書いた後に used を書けなければ、書いた分を残して止める
 fn wide_char_to_multi_byte(
     win: &mut Windows,
@@ -344,9 +346,9 @@ fn wide_char_to_multi_byte(
     let Some(flags) = flags::read(API, flags)? else {
         return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0);
     };
-    let units = match read_units(win, env, wide, length(API, wide_len)?)? {
-        Some(units) => units,
-        None => return Err(unsupported(API, "読めない・書けないメモリ")),
+    let units = match read_units_raising(win, env, at, wide, length(API, wide_len)?)? {
+        Ok(units) => units,
+        Err(reply) => return Ok(reply),
     };
     let best_fit = flags.best_fit(API, &units)?;
     let default = default_byte(API, win, env, default_char)?;
@@ -356,13 +358,15 @@ fn wide_char_to_multi_byte(
     }
     let Filled { bytes, short, used } = encode_into(&units, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
-    if capacity.is_some() && env.mem(win.process, |mem| mem.write(Va::new(text), &bytes))?.is_err() {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+    if capacity.is_some() {
+        if let Err(reply) = crate::win::api::write_guest(win, env, at, text, &bytes)? {
+            return Ok(reply);
+        }
     }
     if used_default != 0 {
         let flag = if used { TRUE } else { FALSE };
-        if env.mem(win.process, |mem| mem.write_u32(Va::new(used_default), flag))?.is_err() {
-            return Err(unsupported(API, "読めない・書けないメモリ"));
+        if let Err(reply) = crate::win::api::write_guest(win, env, at, used_default, &flag.to_le_bytes())? {
+            return Ok(reply);
         }
     }
     match error {
@@ -384,6 +388,60 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
         return Err(unsupported(api, "入力と出力の入れ物が重なる"));
     }
     Ok(())
+}
+
+/// ゲストのバイト列 (終わりの 0 まで読むなら、終わりの 0 を含む)。読めなければ `None`。
+///
+/// ゲストのバイト列を読む。読めなければ、呼び出し元のスレッドのアクセス違反の例外 (`Err` の返事) —
+/// 実機は野性の入力を検証しない (membad プローブの mb2wc.in_one)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: `len` のバイト (-1 なら終わりの 0 を含む)。読めなければ access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+pub(super) fn read_bytes_raising(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, len: Length) -> Result<Result<Vec<u8>, Reply>, End> {
+    match len {
+        Length::Counted(count) => crate::win::api::read_vec(win, env, at, addr, crate::guest::host_len(count)),
+        Length::Terminated => crate::win::api::read_cstring(win, env, at, addr),
+    }
+}
+
+/// ゲストの UTF-16 の列を読む。読めなければ、呼び出し元のスレッドのアクセス違反の例外 (`Err` の返事)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: `len` の UTF-16 (-1 なら終わりの 0 を含む)。読めなければ access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+pub(super) fn read_units_raising(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, len: Length) -> Result<Result<Vec<u16>, Reply>, End> {
+    let bytes = match len {
+        Length::Counted(count) => match crate::win::api::read_vec(win, env, at, addr, crate::guest::host_len(count).saturating_mul(2))? {
+            Ok(bytes) => bytes,
+            Err(reply) => return Ok(Err(reply)),
+        },
+        Length::Terminated => {
+            // 単位ごとに読み進める — 終わりの 0 まで
+            let mut units = Vec::new();
+            let mut next = addr;
+            loop {
+                let [lo, hi] = match crate::win::api::read_bytes::<2>(win, env, at, next)? {
+                    Ok(bytes) => bytes,
+                    Err(reply) => return Ok(Err(reply)),
+                };
+                let unit = u16::from_le_bytes([lo, hi]);
+                units.push(unit);
+                if unit == 0 {
+                    break;
+                }
+                next = next.wrapping_add(2);
+            }
+            return Ok(Ok(units));
+        }
+    };
+    Ok(Ok(bytes.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect()))
 }
 
 /// ゲストのバイト列 (終わりの 0 まで読むなら、終わりの 0 を含む)。読めなければ `None`。
@@ -489,7 +547,7 @@ fn is_dbcs_lead_byte_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の GetCPInfo と同じ値・最後のエラーコード・CPINFO @test(sake::cp932 cp932::the_default_host_matches_windows) @test(sake::acp acp::the_default_host_matches_windows)
-/// - 変える: env
+/// - 変える: env, win
 /// - 失敗: 変えうる env — CPINFO を書けなければ止める
 fn get_cp_info(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, info]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetCPInfo";
@@ -498,12 +556,16 @@ fn get_cp_info(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, info]: 
         Page::Measured(info) => info,
         Page::Missing => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE),
     };
+    // 実機は NULL の出力をエラーで返し、野性は検証せず access violation (membad プローブの cpinfo.*)。
+    if info == 0 {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    }
     let mut data = Vec::with_capacity(18);
     data.extend(found.max_char_size.to_le_bytes());
     data.extend(found.default_char);
     data.extend(found.lead_byte);
-    if env.mem(win.process, |mem| mem.write(Va::new(info), &data))?.is_err() {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, info, &data)? {
+        return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
 }

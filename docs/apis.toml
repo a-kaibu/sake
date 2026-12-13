@@ -268,7 +268,7 @@ module = "user32"
 name = "CharLowerBuffA"
 args = 2
 contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を CharLowerA と同じ写しで同じ場所で小文字にし、長さを返す。長さ 0 は何もせずに 0 (NULL でも)。最後のエラーは変えない。"
-unsupported = ["実機で測っていない NULL と 0 でない長さ", "日本語の設定の、932 の二バイトの文字か文字の無いバイト", "読めない・書けないメモリ"]
+unsupported = ["日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["charlower.golden: ab.0, ab.3, ab.2, ab.null0"]
 
 [[api]]
@@ -284,7 +284,7 @@ module = "user32"
 name = "CharNextA"
 args = 1
 contract = "終わりの 0 ならその位置、他は一つ後ろを返す (1252 には先頭のバイトが無い)。最後のエラーは変えない。"
-unsupported = ["実機で測っていない NULL", "日本語の設定の、932 の先頭のバイト", "読めない・書けないメモリ"]
+unsupported = ["日本語の設定の、932 の先頭のバイト"]
 verified = ["charlower.golden: next.plain, next.end, next.lead, next.lead_end"]
 
 [[api]]
@@ -292,7 +292,7 @@ module = "user32"
 name = "CharToOemA"
 args = 2
 contract = "元の終わりの 0 まで (0 も) バイトごとに ANSI から OEM へ写して TRUE。同じ場所へも写せる。元か先か両方が NULL なら FALSE。最後のエラーは変えない。西欧の設定 (ANSI 1252・OEM 437) の表は guest/oemchar.golden から build.rs が作る。日本語の設定 (どちらも 932) は 932 の一バイトの文字を測った 932 の表で読んで戻す。"
-unsupported = ["読めない・書けないメモリ", "元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = ["元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["oemchar.golden: (char.0x00000000 から char.0x000000f0 の 16 行の表)", "oemchar.golden: char.same, char.empty, char.null_from, char.null_to, char.null_both"]
 
 [[api]]
@@ -300,7 +300,7 @@ module = "user32"
 name = "CharToOemBuffA"
 args = 3
 contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を CharToOemA と同じ表で写して TRUE。長さ 0 は何も書かずに TRUE。最後のエラーは変えない。"
-unsupported = ["実機で測っていない NULL の元か先", "読めない・書けないメモリ", "元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = ["元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["oemchar.golden: charbuff.0, charbuff.3"]
 
 [[api]]
@@ -324,7 +324,7 @@ module = "ole32"
 name = "CoCreateGuid"
 args = 1
 contract = "版 4 と RFC 4122 の変種の、呼ぶごとに違う GUID を書いて S_OK (sake はプロセスの中の通し番号を SplitMix64 で混ぜて、記録と再生で同じ値にする)。NULL は E_INVALIDARG。どちらも最後のエラーは変えない。"
-unsupported = ["書けない出力先"]
+unsupported = []
 verified = ["krkrmisc.golden: guid.first, guid.second, guid.differ, guid.null, guid.null.error"]
 
 [[api]]
@@ -348,7 +348,7 @@ module = "gdi32"
 name = "CombineRgn"
 args = 4
 contract = "2 つの領域をモードで組み合わせる。領域は走査線の分解で正規の形 (帯ごとに x の区間を演算し、同じ区間の続く帯は縦に繋げる)。結果の複雑さを返す。NULL か知らないモードなら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: or, and, xor, diff, copy, bad.mode, null.dst, null.a, data.or, data.and, data.xor, data.diff, data.copy"]
 
 [[api]]
@@ -385,7 +385,7 @@ unsupported = [
     "正でない大きさ",
     "画素が多すぎる大きさ",
     "画素のメモリ",
-    "画素を読めない",
+    "画素を読めない"
 ]
 verified = ["gdimask.golden: basic, swapped, offset"]
 
@@ -445,7 +445,7 @@ unsupported = [
     "5-6-5 でないマスク",
     "幅が正でないか高さが 0 か大きすぎる DIB",
     "色数がビット数の色表を超える",
-    "書けない ppvBits",
+    "書けない ppvBits"
 ]
 verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows, dib1.ok, dib1.rows, dib1.whiteness.rows, dib1.dstinvert.rows, dib4.rows, dib4.whiteness.rows, dib565.ok, dib565.raw, dib565.getpixel"]
 
@@ -456,7 +456,7 @@ args = 2
 contract = "C:\\ を記憶域の根とする ASCII の名前のディレクトリを作って TRUE を返す (成功は最後のエラーを変えない)。既にあれば (ファイルでも、大文字と小文字だけ違っても) ERROR_ALREADY_EXISTS、途中のディレクトリが無いかファイルなら ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で FALSE。名前を読めなければアクセス違反の例外。"
 unsupported = [
     "セキュリティ属性の指定",
-    "名前の無い道筋 (根か現在のディレクトリ)",
+    "名前の無い道筋 (根か現在のディレクトリ)"
 ]
 verified = ["folders.golden: mkdir.new, mkdir.again, mkdir.other_case, mkdir.inner, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, mkdir.over_file, mkdir.under_file"]
 
@@ -481,7 +481,7 @@ module = "kernel32"
 name = "CreateEventA"
 args = 4
 contract = "イベント。同じ名前があればそのイベントの新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (手動か自動と初めの状態は見ない)。無ければ手動か自動の、初めの状態のイベントを作って最後のエラーを 0 にする。手動リセットは通知が残り、自動リセットは待機が一つ満たされると戻る。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["セキュリティ属性の指定", "読めない名前", "MAX_PATH を超える名前", "バックスラッシュを含む名前 (名前空間)"]
+unsupported = ["セキュリティ属性の指定", "MAX_PATH を超える名前", "バックスラッシュを含む名前 (名前空間)"]
 verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.golden: clv-againerr, clv-againwait, clv-reopenerr"]
 
 [[api]]
@@ -502,7 +502,7 @@ unsupported = [
     "932 で読めない名前",
     "932 の表のサロゲート",
     "名前の中のコロン (ストリーム)",
-    "DOS のデバイスの名前",
+    "DOS のデバイスの名前"
 ]
 verified = ["headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create"]
 
@@ -536,7 +536,7 @@ name = "CreateHatchBrush"
 args = 2
 contract = "網かけのブラシを作る。形は 0 から 5 (横・縦・ななめ 2 種・十字・ななめの十字)。負の形は失敗で NULL、6 も作れる。塗るときの模様は 8 画素ごとの並びで、横は y÷8 の余り 3、縦は x÷8 の余り 4、ななめは x÷8 の余りと y÷8 の余りが等しいか和が 7 の画素が前景 (ブラシの色)、他は DC の背景の色。ブラシの原点の分だけずれる。TRANSPARENT の背景でも PatBlt は背景を塗る。"
 unsupported = [
-    "PALETTEINDEX・PALETTERGB の色",
+    "PALETTEINDEX・PALETTERGB の色"
 ]
 verified = ["gdihatch.golden: hatch, style6, stylem1, logbrush"]
 
@@ -545,7 +545,7 @@ module = "kernel32"
 name = "CreateMutexA"
 args = 3
 contract = "NULL と空の名前は名前の無い mutex。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
-unsupported = ["セキュリティ属性の指定", "MAX_PATH を超える名前", "読めない名前", "バックスラッシュを含む名前 (名前空間)"]
+unsupported = ["セキュリティ属性の指定", "MAX_PATH を超える名前", "バックスラッシュを含む名前 (名前空間)"]
 verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again"]
 
 [[api]]
@@ -601,7 +601,7 @@ module = "gdi32"
 name = "CreateRectRgn"
 args = 4
 contract = "矩形の領域を作る。幅か高さが 0 か負なら空の領域 (ハンドルはできる)。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: createrect, empty.w0"]
 
 [[api]]
@@ -609,7 +609,7 @@ module = "gdi32"
 name = "CreateRectRgnIndirect"
 args = 1
 contract = "RECT から矩形の領域を作る。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: createrect"]
 
 [[api]]
@@ -634,7 +634,7 @@ name = "CreateSolidBrush"
 args = 1
 contract = "一色のブラシを作る。"
 unsupported = [
-    "PALETTEINDEX・PALETTERGB の色",
+    "PALETTEINDEX・PALETTERGB の色"
 ]
 verified = ["gdi.golden: patcopy.inside, dib16.brush, dib8.patcopy.rows"]
 
@@ -650,7 +650,7 @@ unsupported = [
     "固定のブロック",
     "Global・Local のブロックでない手",
     "動かせるブロックの中身の指し先を手として渡す",
-    "NULL か書けない出力先",
+    "NULL か書けない出力先"
 ]
 verified = ["olepicture.golden: stream"]
 
@@ -682,7 +682,7 @@ unsupported = [
     "ポップアップの CW_USEDEFAULT の位置",
     "システムのウィンドウクラス",
     "WM_NCCREATE か WM_CREATE が作成を拒む",
-    "256 バイトを超える名前",
+    "256 バイトを超える名前"
 ]
 verified = ["window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)"]
 
@@ -717,7 +717,7 @@ args = 1
 contract = "DC を消して TRUE。選んでいたビットマップは選ばれていない状態に戻る。"
 unsupported = [
     "DC でないハンドル",
-    "ウィンドウの DC (ReleaseDC・EndPaint で返す)",
+    "ウィンドウの DC (ReleaseDC・EndPaint で返す)"
 ]
 verified = ["gdi.golden: delete.dc, delete.dc.first, delete.dc.other"]
 
@@ -728,7 +728,7 @@ args = 1
 contract = "ファイルを消して TRUE を返す (成功は最後のエラーを変えない)。ディレクトリなら ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、FILE_SHARE_DELETE の無いハンドルで開いていれば ERROR_SHARING_VIOLATION で FALSE。名前は CreateDirectoryA と同じ。"
 unsupported = [
     "名前の無い道筋 (根か現在のディレクトリ)",
-    "FILE_SHARE_DELETE で開いているファイル",
+    "FILE_SHARE_DELETE で開いているファイル"
 ]
 verified = ["folders.golden: delete.open, delete.directory, delete.file, delete.again, delete.missing_parent"]
 
@@ -750,7 +750,7 @@ unsupported = [
     "DC に選んであるビットマップ",
     "DC に選んであるブラシ",
     "DC に選んであるパレット",
-    "標準でない色空間",
+    "標準でない色空間"
 ]
 verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after", "stock.golden: delete.selected, type.selected, delete.unselected, type.deleted, delete.again, delete.stock, type.stock.after", "fonts.golden: delete, delete.again", "fontselect.golden: delete.selected, delete.selected.type, delete.after.type, second.delete"]
 
@@ -787,7 +787,7 @@ unsupported = [
     "既定以外の表示装置",
     "集約 (pUnkOuter)",
     "読めない引数",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["ddraw.golden: create, create.bad_iid"]
 
@@ -864,7 +864,7 @@ unsupported = [
     "DC でないハンドル",
     "読めない LOGFONTA",
     "NUL の無い名前",
-    "測っていない文字集合と名前の組",
+    "測っていない文字集合と名前の組"
 ]
 verified = ["fontenum.golden: default, shiftjis, ansi, arial, arial.ansi, system, upper, missing, stop.first, stop.third, flags, screen.default, screen.arial, fields, pitch, shiftjis.pitch, answer.five"]
 
@@ -889,7 +889,7 @@ module = "gdi32"
 name = "EqualRgn"
 args = 2
 contract = "2 つの領域が同じ点を持てば 1。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: equal.self, equal.other, equal.after"]
 
 [[api]]
@@ -897,7 +897,7 @@ module = "gdi32"
 name = "ExcludeClipRect"
 args = 5
 contract = "切り抜き (無ければ面の全体) から矩形を抜く。抜いた後の複雑さを返す。NULL の DC は 0。"
-unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gdiclip.golden: bmp.exclude, null.exclude"]
 
 [[api]]
@@ -921,7 +921,7 @@ module = "gdi32"
 name = "ExtCreateRegion"
 args = 3
 contract = "RGNDATA のバイト列から領域を作る。0 や NULL、数の足りないデータなら 0。xform は単位行列だけ。"
-unsupported = ["読めない RECT", "読めないデータ", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた", "読めない xform", "読めない矩形"]
+unsupported = ["読めないデータ", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた", "読めない xform", "読めない矩形"]
 verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform"]
 
 [[api]]
@@ -929,7 +929,7 @@ module = "gdi32"
 name = "ExtSelectClipRgn"
 args = 3
 contract = "clip と領域をモードで組み合わせて clip にし、複雑さを返す。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: extselect.or, ext:"]
 
 [[api]]
@@ -967,12 +967,11 @@ unsupported = [
     "DC でないハンドル",
     "システムの色の番号のブラシ",
     "ブラシでないハンドル",
-    "読めない RECT",
     "中空のブラシで塗る ROP",
     "白黒のビットマップへの網かけのブラシ",
     "白黒のビットマップへのビットマップのブラシ",
     "PALETTEINDEX・PALETTERGB の背景の色",
-    "色表が空の DIB",
+    "色表が空の DIB"
 ]
 verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept", "gdiframe.golden: fill.inv, fin, fout"]
 
@@ -989,7 +988,7 @@ module = "gdi32"
 name = "FillRgn"
 args = 3
 contract = "領域をブラシで PATCOPY する (clip の内側)。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: fillrgn, f:, null.fillrgn, null.rgn.fill"]
 
 [[api]]
@@ -1005,7 +1004,7 @@ module = "kernel32"
 name = "FindFirstFileA"
 args = 2
 contract = "名前の最後の部分を DOS の型紙 (`*.*` は `*`、`?` は DOS_QM、`?`・`*` の前の `.` は DOS_DOT、`.` の前の `*` は DOS_STAR) で、根でないディレクトリは `.`・`..` を先に、後は NTFS の名前の順 (大文字にして比べる) で探す。見つかれば WIN32_FIND_DATAA (ファイルは FILE_ATTRIBUTE_ARCHIVE、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、時刻は三つとも今、長さ、0 の予約、置かれた綴りの名前、空の 8.3 の名前) を書いて検索のハンドルを返し、最後のエラーは変えない。合うものが無ければ ERROR_FILE_NOT_FOUND、無いディレクトリと空の名前は ERROR_PATH_NOT_FOUND、区切りで終わる名前は ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE、何も書かない。"
-unsupported = ["1252 で ASCII 以外の文字を含む名前", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前", "区切りの無いドライブの名前", "型紙の使えない文字", "ファイルの中を探す道筋", "根のディレクトリの . と .. に合う型紙", "ANSI にできない名前", "尽きた検索のハンドル", "長すぎる名前", "書けない出力先"]
+unsupported = ["1252 で ASCII 以外の文字を含む名前", "名前の中のコロン (ストリーム)", "DOS のデバイスの名前", "区切りの無いドライブの名前", "型紙の使えない文字", "ファイルの中を探す道筋", "根のディレクトリの . と .. に合う型紙", "ANSI にできない名前", "尽きた検索のハンドル", "長すぎる名前"]
 verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry, five.entry, dotted.entry, none"]
 
 [[api]]
@@ -1013,7 +1012,7 @@ module = "kernel32"
 name = "FindNextFileA"
 args = 2
 contract = "残りがあれば次を書いて TRUE (最後のエラーは変えない)。終わりは何も書かずに FALSE と ERROR_NO_MORE_FILES (何度でも)。"
-unsupported = ["開いている検索のハンドルでない値", "長すぎる名前", "書けない出力先"]
+unsupported = ["開いている検索のハンドルでない値", "長すぎる名前"]
 verified = ["findfile.golden: all.end, list.again, list.again.error"]
 
 [[api]]
@@ -1029,7 +1028,7 @@ module = "user32"
 name = "FrameRect"
 args = 3
 contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。左右・上下が逆なら FALSE で何も描かない。"
-unsupported = ["ブラシでないハンドル", "読めない RECT", "DC でないハンドル"]
+unsupported = ["ブラシでないハンドル", "DC でないハンドル"]
 verified = ["gdiframe.golden: frame", "gdiframe.golden: frame, frame.inv, fp"]
 
 [[api]]
@@ -1133,7 +1132,7 @@ module = "gdi32"
 name = "GetBkColor"
 args = 1
 contract = "背景の色を返す (既定は白)。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
-unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+unsupported = ["DC でないハンドル", "画面の DC"]
 verified = ["gdiget.golden: bkcolor.def, bkcolor.set, bkcolor.null"]
 
 [[api]]
@@ -1141,7 +1140,7 @@ module = "gdi32"
 name = "GetBkMode"
 args = 1
 contract = "背景の形を返す (既定は OPAQUE の 2)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+unsupported = ["DC でないハンドル", "画面の DC"]
 verified = ["gdiget.golden: bkmode.def, bkmode.get"]
 
 [[api]]
@@ -1159,8 +1158,7 @@ args = 2
 contract = "CP_ACP・CP_THREAD_ACP は GetACP のコードページ。932 と、実機で測った他のコードページ (437・850・936・949・950・1252・20932・65001) は、実機と同じ MaxCharSize・DefaultChar・LeadByte を書いて TRUE (構造の詰め物の 2 バイトは書かない)。実機に無いと測った番号 (42・12345) は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = [
     "CP_OEMCP・CP_MACCP",
-    "実機で測っていないコードページ",
-    "読めない・書けないメモリ",
+    "実機で測っていないコードページ"
 ]
 verified = ["cp932.golden: cpinfo, api.page.002a, api.page.01b5, api.page.03a8, api.page.04e4, api.page.3039, api.page.fde9, api.cpinfo.bad_code_page", "acp.golden: cpinfo.acp, cpinfo.acp.same, cpinfo.thread_acp, cpinfo.thread_acp.same"]
 
@@ -1177,7 +1175,7 @@ module = "gdi32"
 name = "GetBitmapBits"
 args = 3
 contract = "ビットマップのビット列 (白黒は行を 16 ビットに揃え MSB 先で 1 が白) を読む。写すのはビットマップのバイト数と count の小さい方で、負の count は全部。NULL やビットマップでなければ 0。最後のエラーは変えない"
-unsupported = ["白黒でないビットマップ", "書けない出力先"]
+unsupported = ["白黒でないビットマップ"]
 verified = ["devbitmap.golden: bb.get8, bb.bits, bb.get32, bb.bits32, bb.get3, bb.get0, bb.getneg, bb.narrow, bb.narrowbits, bb.null"]
 
 [[api]]
@@ -1233,7 +1231,7 @@ module = "gdi32"
 name = "GetClipRgn"
 args = 2
 contract = "clip を領域に写して 1。clip が無ければ 0。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: getclip, gc"]
 
 [[api]]
@@ -1333,7 +1331,7 @@ unsupported = [
     "DC でないハンドル",
     "色表の無い DIB",
     "色表を超える範囲",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["gdi.golden: dib8.table, dib8.table.3"]
 
@@ -1406,8 +1404,7 @@ module = "kernel32"
 name = "GetFileAttributesA"
 args = 1
 contract = "根 (C:\\) は隠し・システム・ディレクトリ (0x16)、ディレクトリは FILE_ATTRIBUTE_DIRECTORY (0x10)、ファイルは FILE_ATTRIBUTE_ARCHIVE (0x20、sake の記憶域は属性を持たず、どのファイルも Windows で新しく作ったファイルと同じ) を返し、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前は CreateFileA と同じ (終わりの先頭のバイトだけの名前は空の名前で ERROR_PATH_NOT_FOUND)。"
-unsupported = [
-]
+unsupported = []
 verified = ["widefiles.golden: attr.root_a", "sjispath.ja-golden: attr.soft, attr.soft_lead, attr.soft_table, attr.soft_table_lead, attr.small_a, attr.lone_lead, attr.bad_pair_other, attr.bad_pair_replaced, attr.low_trail_kept, attr.soft.gone"]
 
 [[api]]
@@ -1487,7 +1484,7 @@ unsupported = [
     "根の完全な名前",
     "1252 で ASCII 以外の文字",
     "基本多言語面の外の文字",
-    "932 に無い文字",
+    "932 に無い文字"
 ]
 verified = ["curdir.golden: sub.fullpath, sub.fullpath.same, sub.fullpath.part", "sjispath.ja-golden: full.soft_table, full.table, full.nou_dir, full.dotdot, full.short, full.trailing"]
 
@@ -1512,7 +1509,7 @@ module = "user32"
 name = "GetKeyboardLayoutNameA"
 args = 1
 contract = "米国の配列の名前 \"00000409\" と 0 の 9 バイトを書いて TRUE (その先は書かない)。"
-unsupported = ["書けない場所"]
+unsupported = []
 verified = ["keyboard.golden: name, name.text, name.after"]
 
 [[api]]
@@ -1552,7 +1549,7 @@ module = "kernel32"
 name = "GetLocaleInfoA"
 args = 4
 contract = "英語 (米国、0x0409) と日本語 (日本、0x0411) の、言語の番号・OEM と ANSI と Mac のコードページ・ISO の言語と国の名前・英語の言語と国の名前・言語の略称。LOCALE_USER_DEFAULT と LOCALE_SYSTEM_DEFAULT は既定の ANSI コードページの地域 (932 なら日本語)。長さ 0 は 0 を含む長さ、足りれば書いてその長さ、足りなければ文字列は場所に入るだけ書いて 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD を書いて 4 (足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER)、LOCALE_NOUSEROVERRIDE は同じ値。成功は最後のエラーを変えない (英語の画面の、英語の地域の表示の名前 LOCALE_SLOCALIZEDDISPLAYNAME は 0 にする)。種類 0x0001-0x007F と 0x1001-0x101F の値は CI の実機で測った表 (無い種類は 0 と ERROR_INVALID_FLAGS)。"
-unsupported = ["英語 (米国)・日本語 (日本)・既定でない地域", "測っていない種類", "数で返せない種類", "画面の言語で変わる名前 (日本語の設定)", "無い種類の、長さだけの問い合わせか数での問い合わせ", "最後のエラーを 0 にする名前の、長さだけの問い合わせ・足りない場所・数での問い合わせ", "書けない場所"]
+unsupported = ["英語 (米国)・日本語 (日本)・既定でない地域", "測っていない種類", "数で返せない種類", "画面の言語で変わる名前 (日本語の設定)", "無い種類の、長さだけの問い合わせか数での問い合わせ", "最後のエラーを 0 にする名前の、長さだけの問い合わせ・足りない場所・数での問い合わせ"]
 verified = ["nls.golden: en.ilanguage, en.ilanguage.w, en.oemcp, en.oemcp.w, en.ansicp, en.ansicp.w, en.maccp, en.maccp.w, en.iso639, en.iso639.w, en.iso3166, en.iso3166.w, en.englanguage, en.englanguage.w, en.engcountry, en.engcountry.w, en.abbrevlang, en.abbrevlang.w, ja.ilanguage, ja.ilanguage.w, ja.oemcp, ja.oemcp.w, ja.ansicp, ja.ansicp.w, ja.maccp, ja.maccp.w, ja.iso639, ja.iso639.w, ja.iso3166, ja.iso3166.w, ja.englanguage, ja.englanguage.w, ja.engcountry, ja.engcountry.w, ja.abbrevlang, ja.abbrevlang.w, user.ilanguage, user.ilanguage.w, user.oemcp, user.oemcp.w, user.ansicp, user.ansicp.w, user.maccp, user.maccp.w, user.iso639, user.iso639.w, user.iso3166, user.iso3166.w, user.englanguage, user.englanguage.w, user.engcountry, user.engcountry.w, user.abbrevlang, user.abbrevlang.w, system.ilanguage, system.ilanguage.w, system.oemcp, system.oemcp.w, system.ansicp, system.ansicp.w, system.maccp, system.maccp.w, system.iso639, system.iso639.w, system.iso3166, system.iso3166.w, system.englanguage, system.englanguage.w, system.engcountry, system.engcountry.w, system.abbrevlang, system.abbrevlang.w, short.ansicp, exact.ansicp, number.ansicp, number.ansicp.len0, number.short, number.ilanguage, nooverride.ansicp", "lcdump.golden: en.0x00000001, en.0x00000002, en.0x00000003, en.0x00000004, en.0x00000005, en.0x00000006, en.0x00000007, en.0x00000008, en.0x00000009, en.0x0000000a, en.0x0000000b, en.0x0000000c, en.0x0000000d, en.0x0000000e, en.0x0000000f, en.0x00000010, en.0x00000011, en.0x00000012, en.0x00000013, en.0x00000014, en.0x00000015, en.0x00000016, en.0x00000017, en.0x00000018, en.0x00000019, en.0x0000001a, en.0x0000001b, en.0x0000001c, en.0x0000001d, en.0x0000001e, en.0x0000001f, en.0x00000020, en.0x00000021, en.0x00000022, en.0x00000023, en.0x00000024, en.0x00000025, en.0x00000026, en.0x00000027, en.0x00000028, en.0x00000029, en.0x0000002a, en.0x0000002b, en.0x0000002c, en.0x0000002d, en.0x0000002e, en.0x0000002f, en.0x00000030, en.0x00000031, en.0x00000032, en.0x00000033, en.0x00000034, en.0x00000035, en.0x00000036, en.0x00000037, en.0x00000038, en.0x00000039, en.0x0000003a, en.0x0000003b, en.0x0000003c, en.0x0000003d, en.0x0000003e, en.0x0000003f, en.0x00000040, en.0x00000041, en.0x00000042, en.0x00000043, en.0x00000044, en.0x00000045, en.0x00000046, en.0x00000047, en.0x00000048, en.0x00000049, en.0x0000004a, en.0x0000004b, en.0x0000004c, en.0x0000004d, en.0x0000004e, en.0x0000004f, en.0x00000050, en.0x00000051, en.0x00000052, en.0x00000053, en.0x00000054, en.0x00000055, en.0x00000056, en.0x00000057, en.0x00000058, en.0x00000059, en.0x0000005a, en.0x0000005b, en.0x0000005c, en.0x0000005d, en.0x0000005e, en.0x0000005f, en.0x00000060, en.0x00000061, en.0x00000062, en.0x00000063, en.0x00000064, en.0x00000065, en.0x00000066, en.0x00000067, en.0x00000068, en.0x00000069, en.0x0000006a, en.0x0000006b, en.0x0000006c, en.0x0000006d, en.0x0000006e, en.0x0000006f, en.0x00000070, en.0x00000071, en.0x00000072, en.0x00000073, en.0x00000074, en.0x00000075, en.0x00000076, en.0x00000077, en.0x00000078, en.0x00000079, en.0x0000007a, en.0x0000007b, en.0x0000007c, en.0x0000007d, en.0x0000007e, en.0x0000007f, en.0x00001001, en.0x00001002, en.0x00001003, en.0x00001004, en.0x00001005, en.0x00001006, en.0x00001007, en.0x00001008, en.0x00001009, en.0x0000100a, en.0x0000100b, en.0x0000100c, en.0x0000100d, en.0x0000100e, en.0x0000100f, en.0x00001010, en.0x00001011, en.0x00001012, en.0x00001013, en.0x00001014, en.0x00001015, en.0x00001016, en.0x00001017, en.0x00001018, en.0x00001019, en.0x0000101a, en.0x0000101b, en.0x0000101c, en.0x0000101d, en.0x0000101e, en.0x0000101f, ja.0x00000001, ja.0x00000002, ja.0x00000003, ja.0x00000004, ja.0x00000005, ja.0x00000006, ja.0x00000007, ja.0x00000008, ja.0x00000009, ja.0x0000000a, ja.0x0000000b, ja.0x0000000c, ja.0x0000000d, ja.0x0000000e, ja.0x0000000f, ja.0x00000010, ja.0x00000011, ja.0x00000012, ja.0x00000013, ja.0x00000014, ja.0x00000015, ja.0x00000016, ja.0x00000017, ja.0x00000018, ja.0x00000019, ja.0x0000001a, ja.0x0000001b, ja.0x0000001c, ja.0x0000001d, ja.0x0000001e, ja.0x0000001f, ja.0x00000020, ja.0x00000021, ja.0x00000022, ja.0x00000023, ja.0x00000024, ja.0x00000025, ja.0x00000026, ja.0x00000027, ja.0x00000028, ja.0x00000029, ja.0x0000002a, ja.0x0000002b, ja.0x0000002c, ja.0x0000002d, ja.0x0000002e, ja.0x0000002f, ja.0x00000030, ja.0x00000031, ja.0x00000032, ja.0x00000033, ja.0x00000034, ja.0x00000035, ja.0x00000036, ja.0x00000037, ja.0x00000038, ja.0x00000039, ja.0x0000003a, ja.0x0000003b, ja.0x0000003c, ja.0x0000003d, ja.0x0000003e, ja.0x0000003f, ja.0x00000040, ja.0x00000041, ja.0x00000042, ja.0x00000043, ja.0x00000044, ja.0x00000045, ja.0x00000046, ja.0x00000047, ja.0x00000048, ja.0x00000049, ja.0x0000004a, ja.0x0000004b, ja.0x0000004c, ja.0x0000004d, ja.0x0000004e, ja.0x0000004f, ja.0x00000050, ja.0x00000051, ja.0x00000052, ja.0x00000053, ja.0x00000054, ja.0x00000055, ja.0x00000056, ja.0x00000057, ja.0x00000058, ja.0x00000059, ja.0x0000005a, ja.0x0000005b, ja.0x0000005c, ja.0x0000005d, ja.0x0000005e, ja.0x0000005f, ja.0x00000060, ja.0x00000061, ja.0x00000062, ja.0x00000063, ja.0x00000064, ja.0x00000065, ja.0x00000066, ja.0x00000067, ja.0x00000068, ja.0x00000069, ja.0x0000006a, ja.0x0000006b, ja.0x0000006c, ja.0x0000006d, ja.0x0000006e, ja.0x0000006f, ja.0x00000070, ja.0x00000071, ja.0x00000072, ja.0x00000073, ja.0x00000074, ja.0x00000075, ja.0x00000076, ja.0x00000077, ja.0x00000078, ja.0x00000079, ja.0x0000007a, ja.0x0000007b, ja.0x0000007c, ja.0x0000007d, ja.0x0000007e, ja.0x0000007f, ja.0x00001001, ja.0x00001002, ja.0x00001003, ja.0x00001004, ja.0x00001005, ja.0x00001006, ja.0x00001007, ja.0x00001008, ja.0x00001009, ja.0x0000100a, ja.0x0000100b, ja.0x0000100c, ja.0x0000100d, ja.0x0000100e, ja.0x0000100f, ja.0x00001010, ja.0x00001011, ja.0x00001012, ja.0x00001013, ja.0x00001014, ja.0x00001015, ja.0x00001016, ja.0x00001017, ja.0x00001018, ja.0x00001019, ja.0x0000101a, ja.0x0000101b, ja.0x0000101c, ja.0x0000101d, ja.0x0000101e, ja.0x0000101f"]
 
 [[api]]
@@ -1677,7 +1674,7 @@ module = "gdi32"
 name = "GetPaletteEntries"
 args = 4
 contract = "出力先が NULL なら項目の数。他は始めの番号から数の分まで (項目の終わりまで) の PALETTEENTRY を書いてその数を返す (始めが項目の数なら 0)。最後のエラーは変えない。GDI のオブジェクトでないハンドル (消したパレットを含む) は 0 と ERROR_INVALID_HANDLE。"
-unsupported = ["パレットでない GDI のオブジェクト", "出力先が NULL で 0 でない始め", "項目の数より後の始め", "書けない出力先"]
+unsupported = ["パレットでない GDI のオブジェクト", "出力先が NULL で 0 でない始め", "項目の数より後の始め"]
 verified = ["palette.golden: count, count.nonzero_null, all, more, tail, last, past, zero, entries.deleted"]
 
 [[api]]
@@ -1697,7 +1694,7 @@ unsupported = [
     "既定の 1 ビットのビットマップへの描画",
     "画面の DC への描画",
     "DC でないハンドル",
-    "色表の外の番号の画素",
+    "色表の外の番号の画素"
 ]
 verified = ["gdi.golden: getpixel, getpixel.outside, direct.getpixel, direct.alpha.getpixel, clip.getpixel.outside, dib16.getpixel, dib8.getpixel.recolored", "devbitmap.golden: first.pixel, wide.first, wide.other"]
 
@@ -1706,7 +1703,7 @@ module = "gdi32"
 name = "GetPolyFillMode"
 args = 1
 contract = "多角形の塗りの形を返す (既定は ALTERNATE の 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+unsupported = ["DC でないハンドル", "画面の DC"]
 verified = ["gdiget.golden: polyfill.def, polyfill.get"]
 
 [[api]]
@@ -1722,7 +1719,7 @@ module = "kernel32"
 name = "GetProcessAffinityMask"
 args = 3
 contract = "現在のプロセスの疑似ハンドルか、PROCESS_QUERY_INFORMATION で開いた自分のプロセスのハンドルなら、プロセスとシステムのマスク (ともに 0xF、4 つの CPU) を書いて TRUE で、最後のエラーを変えない。スレッドの疑似ハンドル・閉じたハンドル・無いハンドルは FALSE と ERROR_INVALID_HANDLE で、出力先を書かない。"
-unsupported = ["PROCESS_QUERY_INFORMATION の無いハンドル", "レジストリのキーのハンドル", "書けない出力先"]
+unsupported = ["PROCESS_QUERY_INFORMATION の無いハンドル", "レジストリのキーのハンドル"]
 verified = ["affinity.golden: ask.opened, ask.pseudo, ask.thread, ask.invalid, ask.closed"]
 
 [[api]]
@@ -1746,7 +1743,7 @@ module = "gdi32"
 name = "GetROP2"
 args = 1
 contract = "ペンの混ぜ方を返す (既定は R2_COPYPEN の 13)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+unsupported = ["DC でないハンドル", "画面の DC"]
 verified = ["gdiget.golden: rop2.def, rop2.get, rop2.null"]
 
 [[api]]
@@ -1754,7 +1751,7 @@ module = "gdi32"
 name = "GetRegionData"
 args = 3
 contract = "RGNDATAHEADER と矩形の並びを書く。nRgnSize は矩形の並びだけの大きさ。0 か NULL なら必要な大きさ。NULL の領域なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: data.rect, got, hdr, null.data"]
 
 [[api]]
@@ -1762,7 +1759,7 @@ module = "gdi32"
 name = "GetRgnBox"
 args = 2
 contract = "囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: box, rb, empty.box, eb, null.box"]
 
 [[api]]
@@ -1788,7 +1785,7 @@ name = "GetStockObject"
 args = 1
 contract = "番号 0 から 21 (9 を除く) の標準のオブジェクトのハンドルを返す: ブラシ 0-5 と DC_BRUSH 18 (白)、ペン 6-8 と DC_PEN 19 (黒)、フォント 10-14・16・17、DEFAULT_PALETTE 15、既定の色空間 20、DEFAULT_BITMAP 21。中身は guest/stock.golden から build.rs が作る (フォントは 1252 の画面の値)。DC_BRUSH と DC_PEN は DC の色を使うブラシとペンで、SetDCBrushColor・SetDCPenColor を扱わないので既定の白と黒。番号 -1・9・0x7FFFFFFF は NULL。最後のエラーは変えない。"
 unsupported = [
-    "測っていない番号",
+    "測っていない番号"
 ]
 verified = ["gdi.golden: brush.previous, fillrect.pixel, delete.stock", "palette.golden: default.count, default", "stock.golden: present, same_as, type"]
 
@@ -1797,7 +1794,7 @@ module = "gdi32"
 name = "GetStretchBltMode"
 args = 1
 contract = "伸縮のモードを返す (既定は BLACKONWHITE の 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+unsupported = ["DC でないハンドル", "画面の DC"]
 verified = ["gdiget.golden: stretch.def, stretch.get"]
 
 [[api]]
@@ -1885,7 +1882,7 @@ module = "gdi32"
 name = "GetTextColor"
 args = 1
 contract = "文字の色を返す (既定は黒)。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。"
-unsupported = ["DC でないハンドル", "書けない RECT", "画面の DC"]
+unsupported = ["DC でないハンドル", "画面の DC"]
 verified = ["gdiget.golden: textcolor.def, textcolor.set"]
 
 [[api]]
@@ -1893,7 +1890,7 @@ module = "gdi32"
 name = "GetTextExtentExPointA"
 args = 7
 contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでは ASCII に加え、SHIFTJIS_CHARSET の cp932 も測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (1 から 256 は実測表、太字は +1) にする。累積幅はバイトの番号ごとで、2 バイト文字の両方のバイトに同じ値を書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "読めない文字列", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
+unsupported = ["DC でないハンドル", "既定でないフォント", "負の長さ", "制御文字", "書けない出力先", "画面の DC", "ハンドルの番号が尽きた", "ASCII 外の文字"]
 verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit, j16x.cp9.fit, j16x.cp13.fit, j16x.cp18.fit, j16x.cp27.fit, j16x.cp99.fit"]
 
 [[api]]
@@ -1973,7 +1970,7 @@ module = "kernel32"
 name = "GetVersionExA"
 args = 1
 contract = "dwOSVersionInfoSize が OSVERSIONINFOA (148) なら、互換の宣言の無い実行ファイルに Windows 8 以後が見せる版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ。残りは書かない) を書いて TRUE (構造の後ろは書かない)。他の大きさは何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。"
-unsupported = ["読めない場所", "OSVERSIONINFOEXA", "書けない場所"]
+unsupported = [ "OSVERSIONINFOEXA"]
 verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzero, after, size0, size0.major, smaller, larger"]
 
 [[api]]
@@ -2077,7 +2074,7 @@ module = "kernel32"
 name = "GlobalGetAtomNameA"
 args = 3
 contract = "大きさが名前の長さより大きければ名前と NUL を書いて長さを返す (最後のエラーは変えない)。大きさが 1 から長さまでなら大きさ - 1 バイトと NUL を、0 なら何も書かず、ERROR_MORE_DATA で 0。消えた番号は何も書かず ERROR_INVALID_HANDLE で 0。整数のアトムの名前は \"#10 進\" (表に足していなくても)。"
-unsupported = ["負の大きさ", "アトム 0", "名前より小さい大きさの整数のアトム", "書けない出力先"]
+unsupported = ["負の大きさ", "アトム 0", "名前より小さい大きさの整数のアトム"]
 verified = ["atoms.golden: name.64, name.exact, name.short, name.5, name.1, name.0, name.deleted, name.int.unadded, long.255"]
 
 [[api]]
@@ -2182,7 +2179,7 @@ name = "IDirect3D7::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["d3d7dev.golden: d7-addref"]
 
@@ -2195,7 +2192,7 @@ unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "IDirect3D7 のオブジェクトでないポインタ",
     "DirectDraw の面でないポインタ",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["d3d7dev.golden: dev-rgb, dev-hal, dev-tnl, dev-badguid, dev-badnull, dev-plain"]
 
@@ -2206,7 +2203,7 @@ args = 3
 contract = "装置 (RGB Emulation・Direct3D HAL・Direct3D T&L HAL) を順に呼び返しへ渡す。呼び返しが 0 (D3DENUMRET_CANCEL) を返せばそこで止めて DD_OK、全部呼んでも DD_OK。呼び返しには説明・名・D3DDEVICEDESC7 とデータを渡す。"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3D7 のオブジェクトでないポインタ",
+    "IDirect3D7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7enum.golden: enum-all, enum-stop2, enum-stop1, seen"]
 
@@ -2217,7 +2214,7 @@ args = 3
 contract = "IID_IDirect3D7 なら参照の数を増やして自らを書いて DD_OK。"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3D7 に IID_IDirect3D7 以外のインターフェイスを問い合わせる",
+    "IDirect3D7 に IID_IDirect3D7 以外のインターフェイスを問い合わせる"
 ]
 verified = ["d3d7dev.golden: d7-qi-self, d7-qi-same, d7-qi-release"]
 
@@ -2227,7 +2224,7 @@ name = "IDirect3D7::Release"
 args = 1
 contract = "参照の数を一つ減らし、0 になればオブジェクトを解放する。減らした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["d3d7dev.golden: d7-release"]
 
@@ -2237,7 +2234,7 @@ name = "IDirect3DDevice7::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["d3d7dev.golden: dev-addref"]
 
@@ -2248,7 +2245,7 @@ args = 3
 contract = "テクスチャの形式 (32・16 ビットの RGB・パレット・輝度の 10 個) を順に呼び返しへ渡す。呼び返しが 0 (D3DENUMRET_CANCEL) を返せばそこで止めて DD_OK、全部呼んでも DD_OK。呼び返しが NULL なら E_INVALIDARG。呼び返しには D3DPIXELFORMAT とデータを渡す。"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7fmt.golden: fmt0x00000000, count, enum-cancel, cancel-count, enum-null"]
 
@@ -2259,7 +2256,7 @@ args = 2
 contract = "D3DDEVICEDESC7 の 236 バイトを書く。このマシンで作れるのは RGB Emulation だけなので RGB の caps で、列挙の caps と同じ。"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7rt.golden: getcaps, caps0x00000000"]
 
@@ -2271,7 +2268,7 @@ contract = "描画先を差し替える。NULL なら 0x88760082、DDSCAPS_3DDEV
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "面でないオブジェクト",
+    "面でないオブジェクト"
 ]
 verified = ["d3d7rt.golden: setrt-null, setrt-plain, setrt-ok, getrt, getrt-is-rt2, setrt-flags1, setrt-flags99"]
 
@@ -2282,7 +2279,7 @@ args = 2
 contract = "ビューポート (x・y・幅・高さ・minz・maxz) の 24 バイトを書く。既定は描画先いっぱいで z は 0 から 1。"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7vp.golden: getvp-default, vp, getvp, vp2"]
 
@@ -2293,7 +2290,7 @@ args = 2
 contract = "ビューポートを写す。NULL なら E_INVALIDARG。x・y・幅・高さが描画先からはみ出すなら E_INVALIDARG (幅・高さ 0 は入る)。minz・maxz は検査しない。"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7vp.golden: setvp, setvp-null, setvp-outside, setvp-zero, setvp-overflow, setvp-partial"]
 
@@ -2309,7 +2306,7 @@ unsupported = [
     "0 でないフラグ",
     "読めない頂点",
     "主面の画素への直のアクセス",
-    "頂点の数を超える索引",
+    "頂点の数を超える索引"
 ]
 verified = ["d3d7idx.golden: list012, list210, count0, count4, strip, two, badtype", "d3d7vert.golden: draw-idxxyz"]
 
@@ -2320,7 +2317,7 @@ args = 3
 contract = "段にテクスチャを据える — 実機は検査しないので NULL も面でないものも段 99 も DD_OK (d3d7tex.golden)。NULL は段を空にする @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7tex.golden: settex-null, settex-nontexture, settex-stage99, settex-ok"]
 
@@ -2332,7 +2329,7 @@ contract = "段のステートの値を書く — 書いたもの、無ければ
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "NULL の出力先",
+    "NULL の出力先"
 ]
 verified = ["d3d7tss.golden: def-colorop, def-alphaop, def-address, getss-stage99, getss-state99, getss-state0"]
 
@@ -2343,7 +2340,7 @@ args = 4
 contract = "段のステートに値を覚える — 実機は検査しないので段 99 もステート 99 も DD_OK。ADDRESS (12) はレガシーで両軸 (13・14) に展開する @test(sake::d3d7tss d3d7tss::the_d3d7tss_scenario_matches_windows)"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7tss.golden: setss-stage99, setss-state99, setss-ok, uv-control, op-modulate, filter-lin-half"]
 
@@ -2354,7 +2351,7 @@ args = 3
 contract = "段のテクスチャのポインタを書く。据えていなければ 0 (d3d7tex.golden の gettex-default) @test(sake::d3d7tex d3d7tex::the_d3d7tex_scenario_matches_windows)"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7tex.golden: gettex-default, gettex-null, gettex, gettex-is-tex"]
 
@@ -2365,7 +2362,7 @@ args = 3
 contract = "種類 1 から 6 なら行列を写す。どんな種類でも DD_OK — 実機は未知の種類の書き込みを拒まない。"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7vp.golden: settr-world, settr-99, settr-0, settr-256, settr-4"]
 
@@ -2376,7 +2373,7 @@ args = 3
 contract = "種類 1 から 6 なら行列 (ビットそのまま — 正規化しない) を書いて DD_OK、それ以外の種類なら E_INVALIDARG。既定は単位行列。"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7vp.golden: gettr-world-default, world, gettr-view-default, gettr-proj-default, gettr-world, world2, gettr-99, gettr-0, gettr-256, gettr-4"]
 
@@ -2387,7 +2384,7 @@ args = 2
 contract = "材料の 17 個のビット (diffuse・ambient・specular・emissive と power) を据えて DD_OK @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "読めない引数",
+    "読めない引数"
 ]
 verified = ["d3d7light.golden: setmat, setmat-red"]
 
@@ -2397,7 +2394,7 @@ name = "IDirect3DDevice7::GetMaterial"
 args = 2
 contract = "材料の 17 個のビットを写して DD_OK @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
 unsupported = [
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7light.golden: getmat"]
 
@@ -2408,7 +2405,7 @@ args = 3
 contract = "光を据える。方向光 (type 3) で方向が零なら、スポット (type 2) で theta > phi なら E_INVALIDARG (据え直されない)。enable は番号に紐づき据え直しても消えない (実機: lit-dirhalf) @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "読めない引数",
+    "読めない引数"
 ]
 verified = ["d3d7light.golden: setlight, setlight-dhalf, setlight-half, setsl, sl-swapset"]
 
@@ -2418,7 +2415,7 @@ name = "IDirect3DDevice7::GetLight"
 args = 3
 contract = "据えた光を写して DD_OK。無ければ零 @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
 unsupported = [
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7light.golden: getlight"]
 
@@ -2429,7 +2426,7 @@ args = 4
 contract = "size 0 は 0x88760082。それ以外は出力を 0 で埋め、info 1 から 3 は 1 (S_FALSE)、他は E_FAIL。RGB エミュレーションでは texture manager の情報を持たない (実機: d3d7load.golden) @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["d3d7load.golden: info1, info0, info2, info3, info99, info1s0, info1s4, info1s16"]
 
@@ -2439,7 +2436,7 @@ name = "IDirect3DDevice7::LightEnable"
 args = 3
 contract = "光の番号を灯すか消すかにして DD_OK @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
 unsupported = [
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7light.golden: en, lit-noen"]
 
@@ -2449,7 +2446,7 @@ name = "IDirect3DDevice7::GetLightEnable"
 args = 3
 contract = "灯いていれば 0x80、消えていれば 0 — RGB エミュレーションは 1 でなく 0x80 を返す (実機測定) @test(sake::d3d7light d3d7light::the_d3d7light_scenario_matches_windows)"
 unsupported = [
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7light.golden: geten-pre, geten"]
 
@@ -2461,7 +2458,7 @@ contract = "転送元のテクスチャの矩形を同じ大きさで転送先�
 unsupported = [
     "形式の違うテクスチャの間の Load",
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "読めない引数",
+    "読めない引数"
 ]
 verified = ["d3d7load.golden: (Load の各行)"]
 
@@ -2473,7 +2470,7 @@ contract = "種類 1 から 6 なら行列を 引数×現在 の積で更新 —
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "NULL の行列",
-    "読めない引数",
+    "読めない引数"
 ]
 verified = ["d3d7xform.golden: mult-world, mult-view, mult-kind0, mult-kind99, mult-ident, mult-b"]
 
@@ -2484,7 +2481,7 @@ args = 4
 contract = "頂点バッファを参照の数 1 で作る。頂点の数 0 は E_INVALIDARG、FVF 0 や大きな desc も通る (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
     "IDirect3D7 のオブジェクトでないポインタ",
-    "大きすぎる頂点バッファ",
+    "大きすぎる頂点バッファ"
 ]
 verified = ["d3d7vb.golden: cvb-ok, cvb-nonnull, cvb-bigsize, cvb-fvf0, cvb-zero-verts"]
 
@@ -2494,7 +2491,7 @@ name = "IDirect3DVertexBuffer7::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。頂点バッファの作成直後の参照の数は 1、変換済み頂点を直接描画した後は装置が 1 増やす。再使用で重ねて増やさず、XYZ の描画に切り替えると返す (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["d3d7vb.golden: vb-addref", "d3d7vb.golden: vb-first, vb-bound, vb-addref"]
 
@@ -2504,7 +2501,7 @@ name = "IDirect3DVertexBuffer7::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 になればバッファを解放する (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["d3d7vb.golden: vb-release1, vb-release-final", "d3d7vb.golden: vb-before, vb-after, vb-release1, vb-release-final, xyz-release"]
 
@@ -2515,7 +2512,7 @@ args = 1
 contract = "管理テクスチャを持たない RGB エミュレーションでは何もせず DD_OK (実機: d3d7load.golden) @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "IDirect3D7 のオブジェクトでないポインタ",
+    "IDirect3D7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7load.golden: evict, evict2"]
 
@@ -2525,7 +2522,7 @@ name = "IDirect3DVertexBuffer7::Lock"
 args = 4
 contract = "バッファのメモリの番地と大きさを返す。重ねてロックしても DD_OK — 状態は持たない (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
-    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7vb.golden: lock, lock2, lock-twice"]
 
@@ -2535,7 +2532,7 @@ name = "IDirect3DVertexBuffer7::Unlock"
 args = 1
 contract = "なし — ロックしていなくても DD_OK (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
-    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7vb.golden: unlock, unlock2, unlock-bare"]
 
@@ -2545,7 +2542,7 @@ name = "IDirect3DVertexBuffer7::GetVertexBufferDesc"
 args = 2
 contract = "caps・fvf・頂点の数を書く — size は書かない (実機測定) @test(sake::d3d7vb d3d7vb::the_d3d7vb_scenario_matches_windows)"
 unsupported = [
-    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
+    "IDirect3DVertexBuffer7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7vb.golden: getdesc"]
 
@@ -2559,7 +2556,7 @@ unsupported = [
     "XYZ か XYZRHW でない行き先の頂点バッファ",
     "位置の形のない頂点バッファ",
     "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7pv.golden: pv-tr, pv-op0, pv-all, pv-unk, pv-dnc, pv-idx, pv-over, pv-srcover, pv-same, pv-zero, pv-xyzdst"]
 
@@ -2621,7 +2618,7 @@ unsupported = [
     "位置の形のない頂点バッファ",
     "XYZ か XYZRHW でない行き先の頂点バッファ",
     "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7pvs.golden: pvs-tr, pvs-op0, pvs-fvf0, pvs-xyz, pvs-idx, pvs-dnc, pvs-zero, pvs-tex"]
 
@@ -2634,7 +2631,7 @@ unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
     "NULL の頂点バッファ (実機はクラッシュする)",
-    "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画",
+    "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画"
 ]
 verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badtype, drawvb-zero, drawvb-overrun, drawvb-flag1"]
 
@@ -2646,7 +2643,7 @@ contract = "球ごとにひとつの DWORD — 面 (左・右・上・下・前�
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "読めない引数",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["d3d7csv.golden: in, out-r, xsect-r, out-l, xsect-l, out-t, xsect-t, out-b, xsect-b, out-n, xsect-n, out-f, xsect-f, big, zero-r, zero-r-out, multi, count0, flags1, negr, moved-in, moved-out, moved-neg, projmoved-neg, viewmoved-neg, sing"]
 
@@ -2657,7 +2654,7 @@ args = 2
 contract = "パスの数を書く。既定の状態では 1 (実機: d3d7misc.golden の vd-passes)。NULL の出力は実機でクラッシュする @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["d3d7misc.golden: vd, vd-passes"]
 
@@ -2668,7 +2665,7 @@ args = 2
 contract = "この装置を作った IDirect3D7 のオブジェクトを返す (実機: d3d7misc.golden の gd3d-same) @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["d3d7misc.golden: gd3d, gd3d-same"]
 
@@ -2679,7 +2676,7 @@ args = 2
 contract = "flags に 0x3 の外のビットがあれば状態を変えず E_INVALIDARG。ビット 1 で status・ビット 2 で x/y の extents を選んで記憶し DD_OK。flags 0 は何も変えず、順序の逆転や NaN もそのまま入る (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "読めない引数",
+    "読めない引数"
 ]
 verified = ["d3d7clip.golden: csbad.set, cszero.set, cspart.set, csfl1bad.set, csfl4.set, csfl7.set, csinv.set, csnan.set"]
 
@@ -2690,7 +2687,7 @@ args = 2
 contract = "flags 2・記憶した status・x/y の extents の 6 つの DWORD を書いて DD_OK。EXTENTS3 は未実装なので z の 2 つの DWORD は書かない (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["d3d7clip.golden: cs-get0, cs0, csbad.get, csfl3.get, csnan.get"]
 
@@ -2701,7 +2698,7 @@ args = 3
 contract = "index の面に 4 つの float のビットを記憶して DD_OK。実機は index を検査しない (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "読めない引数",
+    "読めない引数"
 ]
 verified = ["d3d7clip.golden: cp-set0, cp-set99, cp-set1, cp-set31, cp-setmax"]
 
@@ -2712,7 +2709,7 @@ args = 3
 contract = "記憶した index の面を書いて DD_OK。0 から 31 の未設定の面は 0 (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["d3d7clip.golden: cpd0, cpd1, cpd31, cp0, cp1, cp31, cp0again"]
 
@@ -2722,7 +2719,7 @@ name = "IDirect3DDevice7::PreLoad"
 args = 2
 contract = "DD_OK を返すだけ (実機: d3d7misc.golden の preload — NULL でも頂点バッファでも DD_OK) @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
 unsupported = [
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7misc.golden: preload-null, preload-vb"]
 
@@ -2731,8 +2728,7 @@ module = "ddraw"
 name = "IDirect3DDevice7::QueryInterface"
 args = 3
 contract = "IID_IDirect3DDevice7 なら同じオブジェクトの参照を増やして返し、他は E_NOINTERFACE (実機: d3d7misc.golden の qidev・qiunk) @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
-unsupported = [
-]
+unsupported = []
 verified = ["d3d7misc.golden: qidev, qidev-same, qiunk"]
 
 [[api]]
@@ -2742,7 +2738,7 @@ args = 3
 contract = "IID_IDirect3DVertexBuffer7 なら同じオブジェクトの参照を増やして返し、装置や未知の IID は E_NOINTERFACE (実機: d3d7load.golden) @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)"
 unsupported = [
     "読めない引数",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["d3d7load.golden: vbqi-self, vbqi-same, vbqi-dev, vbqi-bogus"]
 
@@ -2753,7 +2749,7 @@ args = 3
 contract = "フラグ 0 なら DD_OK。装置が NULL なら DDERR_INVALIDOBJECT、フラグが 0 でなければ E_INVALIDARG (実機: d3d7misc.golden の opt・opt-null・opt-flags) @test(sake::d3d7misc d3d7misc::the_d3d7misc_scenario_matches_windows)"
 unsupported = [
     "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7misc.golden: opt, opt-null, opt-flags"]
 
@@ -2767,7 +2763,7 @@ unsupported = [
     "IDirect3DVertexBuffer7 のオブジェクトでないポインタ",
     "NULL の頂点バッファ (実機はクラッシュする)",
     "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画",
-    "頂点の数を超える索引",
+    "頂点の数を超える索引"
 ]
 verified = ["d3d7vb.golden: drawivb, drawivb-px, drawivb-badtype, drawivb-zero, drawivb-four, drawivb-flag1"]
 
@@ -2777,7 +2773,7 @@ name = "IDirect3DDevice7::BeginScene"
 args = 1
 contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"
 unsupported = [
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7draw.golden: beginscene, beginscene-twice"]
 
@@ -2791,7 +2787,7 @@ unsupported = [
     "D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ",
     "ステンシルの消去",
     "対応しない形式の描画先の消去",
-    "読めない矩形",
+    "読めない矩形"
 ]
 verified = ["d3d7draw.golden: clear-red, clear-r1, clear-mid, clear-part, clear-zero, clear-noflags, clear-z, clear-inscene", "d3d7zbuf.golden: zclear"]
 
@@ -2805,7 +2801,7 @@ unsupported = [
     "0 でないフラグ",
     "読めない引数",
     "頂点の数を超える索引",
-    "主面の画素への直のアクセス",
+    "主面の画素への直のアクセス"
 ]
 verified = ["d3d7dps.golden: dips, dips-xyz"]
 
@@ -2818,7 +2814,7 @@ unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "0 でないフラグ",
     "読めない引数",
-    "主面の画素への直のアクセス",
+    "主面の画素への直のアクセス"
 ]
 verified = ["d3d7dps.golden: dps, dps-wide, dps-xyz, dps-nonorm, dps-norm, dps-cullnone, dps-cullcw, dps-cullccw, dps-badprim-xyz, dps-noscene-xyz, dps-badprim, dps-noscene, dps-zero"]
 
@@ -2833,7 +2829,7 @@ unsupported = [
     "方向光でも点光でもスポットでもない光",
     "0 でないフラグ",
     "読めない引数",
-    "主面の画素への直のアクセス",
+    "主面の画素への直のアクセス"
 ]
 verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left", "d3d7vert.golden: ndc-cover, ndc-half, ndc-rev, world-shift, proj-w, znear-all, zfar-all, zzero, zone, znear-part, zfar-part, zpersp-part, zline-near, zline-far, draw-xyzonly, draw-xyzds, draw-idxxyz", "d3d7fog.golden: vf-a00, vf-a40, vf-a80, vf-ac0, vf-aff, vf-nofog, vf-green, tl-z0, tl-z025, tl-z05, tl-z075, tl-z1, tl-z2, tls-0-1, te-z0, te-z05, te-z1, te2-z05, te2-z1, ted2-z05, tlproj-z025, tlw2-z05, tlrhw-z05, tlrhw2-z05, tes-0-1, tl-zneg, tl-nofog"]
 
@@ -2843,7 +2839,7 @@ name = "IDirect3DDevice7::EndScene"
 args = 1
 contract = "シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE。"
 unsupported = [
-    "IDirect3DDevice7 のオブジェクトでないポインタ",
+    "IDirect3DDevice7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7draw.golden: endscene, endscene-outside"]
 
@@ -2855,7 +2851,7 @@ contract = "有効なステートなら値を書いて DD_OK。無効なステ�
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
     "DirectDraw のオブジェクトでないポインタ",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["d3d7dev.golden: get22, v22, v22back, get999", "d3d7dev.golden: (rgb のレンダーステートの既定値 256 行)", "d3d7fog.golden: rs28, rs34, rs35, rs36, rs37, rs38"]
 
@@ -2866,7 +2862,7 @@ args = 2
 contract = "描画先の面の参照を一つ増やして書き、DD_OK。"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["d3d7draw.golden: getrt, getrt-same, getrt-release"]
 
@@ -2876,7 +2872,7 @@ name = "IDirect3DDevice7::Release"
 args = 1
 contract = "参照の数を一つ減らし、0 になれば面と IDirect3D7 の参照を減らしてオブジェクトを解放する。減らした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["d3d7dev.golden: dev-release, dev-final-release"]
 
@@ -2887,7 +2883,7 @@ args = 3
 contract = "有効なステートなら書いて DD_OK。無効なステートは E_INVALIDARG、256 以上は何もせず DD_OK。"
 unsupported = [
     "IDirect3DDevice7 のオブジェクトでないポインタ",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw, satsrc, satdst, bothsrc, bothinvsrc", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default", "d3d7fog.golden: vf-a00, tl-z05, te-z05, te2-z05"]
 
@@ -2897,7 +2893,7 @@ name = "IDirectDraw7::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: add_ref"]
 
@@ -2910,7 +2906,7 @@ unsupported = [
     "0 以外のフラグか集約 (pUnkOuter)",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: clipper"]
 
@@ -2924,7 +2920,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: palette", "ddpal.golden: pal8bit, bad.nodepth, bad.twodepth, bad.primary, bad.allow1bit, bad.8entries8bit", "ddpal.golden: pal8bit.edge, pal8allow.edge"]
 
@@ -2948,7 +2944,7 @@ unsupported = [
     "裏の面の数の無い連鎖",
     "主面の連鎖以外の DDSURFACEDESC2 のフラグ",
     "連鎖以外の DDSURFACEDESC2 のフラグ",
-    "連鎖の性質として知らない caps",
+    "連鎖の性質として知らない caps"
 ]
 verified = ["ddraw.golden: primary.before_level, primary, primary.second, image, odd32, odd8, plain, video, copy, indexed, indexed.copy", "ddflip.golden: chain1, chain2, chain.notype, chain.3donly, chain.primary.normal, chain.primary.exclusive, plain.create"]
 
@@ -2960,7 +2956,7 @@ contract = "参照機のモード (25 個、全部 32 ビット) を小さい順
 unsupported = [
     "旗か絞り込みの記述のある列挙",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
 
@@ -2973,7 +2969,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddenum.golden: vidmem, vidmem0"]
 
@@ -2985,7 +2981,7 @@ contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddenum.golden: scanline"]
 
@@ -2997,7 +2993,7 @@ contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddenum.golden: vblank"]
 
@@ -3008,7 +3004,7 @@ args = 5
 contract = "探索の旗 (DDENUMSURFACES_ALL など) と実在の旗 (DDENUMSURFACES_CANBECREATED か DDENUMSURFACES_DOESEXIST) の組み合わせで、面を作ったのと逆の順にひとつずつ呼び返しを呼ぶ。呼び返しが 0 を返すか面を使い切ると DD_OK。呼び返しが NULL か、組み合わせでない旗なら E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddcaps.golden: enum-all, enum-n, enum-caps, enum-null"]
 
@@ -3021,7 +3017,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddcaps.golden: caps-ok-size=0x0000013c, caps-ok-size=0x0000016c, caps-ok-size=0x0000017c, caps-null, caps-nosize, caps7, caps7-hel"]
 
@@ -3033,7 +3029,7 @@ contract = "参照機の表示 (2560×1440・32 ビット RGB) を構造に書�
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddcaps.golden: mode"]
 
@@ -3044,7 +3040,7 @@ args = 3
 contract = "実機どおり DD_OK を返すだけで個数を変えない。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddcaps.golden: fourcc, fourcc-n"]
 
@@ -3055,7 +3051,7 @@ args = 1
 contract = "主面の無い・排他でない状態では 0x887600ff (実機の測定どおり)。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddquery.golden: flipgdi"]
 
@@ -3068,7 +3064,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddquery.golden: did, did-null, did-scan-done"]
 
@@ -3079,7 +3075,7 @@ args = 2
 contract = "主面の無い・排他でない状態では 0x887600ff で面を書かない (実機の測定どおり)。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddquery.golden: gdisurf, gdisurf-null"]
 
@@ -3091,7 +3087,7 @@ contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddquery.golden: freq"]
 
@@ -3102,7 +3098,7 @@ args = 3
 contract = "NULL の DC では 0x887600ff で面を書かない (実機の測定どおり)。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddquery.golden: fromdc"]
 
@@ -3117,7 +3113,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: query.old, query.old.release"]
 
@@ -3128,7 +3124,7 @@ args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す。"
 unsupported = [
     "DirectDraw のオブジェクトでないポインタ",
-    "面・色表・クリッパか古いインターフェイスが残る DirectDraw の解放",
+    "面・色表・クリッパか古いインターフェイスが残る DirectDraw の解放"
 ]
 verified = ["ddraw.golden: release, dd.release"]
 
@@ -3139,7 +3135,7 @@ args = 1
 contract = "表示の形式を変えないので失われた面は無く、DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: restore_all"]
 
@@ -3150,7 +3146,7 @@ args = 2
 contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: init-null, init-guid, init-bogus"]
 
@@ -3161,7 +3157,7 @@ args = 1
 contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: compact"]
 
@@ -3172,7 +3168,7 @@ args = 3
 contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
 
@@ -3184,7 +3180,7 @@ contract = "排他でなければ 0x887602b4。"
 unsupported = [
     "排他でのモードの試験",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: smt-null, smt-flag"]
 
@@ -3196,7 +3192,7 @@ contract = "排他でなければ E_INVALIDARG で timeout を変えない。"
 unsupported = [
     "排他での評価",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: em0, em0-t, em1, em1-t, em-null, em-flag"]
 
@@ -3207,7 +3203,7 @@ args = 1
 contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddmode.golden: rdm-normal, rdm, rdm2"]
 
@@ -3219,7 +3215,7 @@ contract = "列挙するモードにあれば決めて DD_OK (協調レベルは
 unsupported = [
     "refresh のあるモード",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddmode.golden: sdm-normal, sdm-w0, sdm-h0, sdm-bpp0, sdm-bpp12, sdm-huge, sdm-bogus, sdm-same, sdm-flag1, sdm-flagx, mode-after"]
 
@@ -3233,7 +3229,7 @@ unsupported = [
     "ウィンドウでない hWnd",
     "排他レベルの NULL の hWnd",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: level.normal", "ddflip.golden: coop, coop.exclusive", "ddpal.golden: create"]
 
@@ -3245,7 +3241,7 @@ contract = "協調レベルを決めた後は DD_OK。"
 unsupported = [
     "協調レベルを決める前の問い合わせ",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: test_level"]
 
@@ -3255,7 +3251,7 @@ name = "IDirectDraw7::WaitForVerticalBlank"
 args = 3
 contract = "flags が 1 (DDWAITVB_BLOCKBEGIN) なら DD_OK、2 (BLOCKEND) なら E_NOTIMPL、それ以外は DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddflip.golden: waitvb=0x80070057", "ddflip.golden: waitvb1=0x00000000", "ddflip.golden: waitvb2=0x80004001", "ddflip.golden: waitvb8=0x80070057"]
 
@@ -3265,7 +3261,7 @@ name = "IDirectDraw::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: add_ref"]
 
@@ -3275,7 +3271,7 @@ name = "IDirectDraw::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す (IDirectDraw7 は残る)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: query.old.release"]
 
@@ -3285,7 +3281,7 @@ name = "IDirectDrawClipper::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: add_ref"]
 
@@ -3297,7 +3293,7 @@ contract = "出力が NULL なら必要な大きさを、そうでなければ R
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddclip.golden: getsize, getlist.hr, getlist.count, getlist.empty"]
 
@@ -3309,7 +3305,7 @@ contract = "決めたウィンドウ (無ければ NULL) を書いて DD_OK。"
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: clipper.hwnd.none, clipper.get_hwnd, clipper.same"]
 
@@ -3319,7 +3315,7 @@ name = "IDirectDrawClipper::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: clipper.release"]
 
@@ -3333,7 +3329,7 @@ unsupported = [
     "RGNDATAHEADER でない大きさか RECTANGLES でない種類のリスト",
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddclip.golden: setcliplist"]
 
@@ -3345,7 +3341,7 @@ contract = "ウィンドウを決めて DD_OK。"
 unsupported = [
     "0 以外のフラグか、ウィンドウでない hWnd",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: clipper.set_hwnd"]
 
@@ -3355,7 +3351,7 @@ name = "IDirectDrawPalette::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: add_ref"]
 
@@ -3367,7 +3363,7 @@ contract = "作ったときの DDPCAPS_* (INITIALIZE と ALPHA は落ちる) を
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddpal.golden: pal1bit.caps, pal8alpha.caps, pal4init.caps, pal8allow.caps"]
 
@@ -3380,7 +3376,7 @@ unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
-    "0 以外のフラグか、空の範囲",
+    "0 以外のフラグか、空の範囲"
 ]
 verified = ["ddraw.golden: palette.get, palette.read", "ddpal.golden: pal1bit.all2, pal1bit.over, pal4bit.over"]
 
@@ -3390,7 +3386,7 @@ name = "IDirectDrawPalette::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: indexed.got.release, palette.release"]
 
@@ -3403,7 +3399,7 @@ unsupported = [
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
-    "0 以外のフラグか、空の範囲",
+    "0 以外のフラグか、空の範囲"
 ]
 verified = ["ddraw.golden: palette.set", "ddpal.golden: palset.set, palset.over"]
 
@@ -3414,7 +3410,7 @@ args = 2
 contract = "オーバレイでない面なので E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: aodr"]
 
@@ -3425,7 +3421,7 @@ args = 4
 contract = "実機は E_NOTIMPL — 古い規格の名残。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: bb-null0, bb-flag"]
 
@@ -3436,7 +3432,7 @@ args = 4
 contract = "呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: eoz-null, eoz-cb, eoz-flag"]
 
@@ -3448,7 +3444,7 @@ contract = "オーバレイでない面なので 0x88760244。x と y には 0 �
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: gop, gop-xy"]
 
@@ -3459,7 +3455,7 @@ args = 3
 contract = "作ってある面なので DDERR_ALREADYINITIALIZED。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: sinit-null, sinit-dd"]
 
@@ -3470,7 +3466,7 @@ args = 3
 contract = "オーバレイでない面なので 0x88760244。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: sop"]
 
@@ -3483,7 +3479,7 @@ unsupported = [
     "記述の差し替え",
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: ssd-null, ssd-flag"]
 
@@ -3496,7 +3492,7 @@ unsupported = [
     "オーバレイの実働",
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: uo-null"]
 
@@ -3507,7 +3503,7 @@ args = 2
 contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: uod, uod-flag"]
 
@@ -3518,7 +3514,7 @@ args = 3
 contract = "オーバレイでない面なので 0x88760244。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: uoz, uoz-null"]
 
@@ -3529,7 +3525,7 @@ args = 1
 contract = "面の一意さの数をひとつ増やして DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: uniqchg, uniqchg2"]
 
@@ -3540,7 +3536,7 @@ args = 3
 contract = "付けた深度の面を外す。付けた面が無くても DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: delattach"]
 
@@ -3552,7 +3548,7 @@ contract = "呼び返しが NULL なら E_INVALIDARG。付けた面が無けれ�
 unsupported = [
     "付けた面のある列挙",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: enumattach"]
 
@@ -3564,7 +3560,7 @@ contract = "鍵のデータを外して DD_OK。無ければ 0x887600ff。"
 unsupported = [
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: pd-free, pd-free2"]
 
@@ -3575,7 +3571,7 @@ args = 2
 contract = "転送は同期なので flags 1 か 2 なら DD_OK。0 なら E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: bltstat1, bltstat2, bltstat0"]
 
@@ -3587,7 +3583,7 @@ contract = "面の caps を書いて DD_OK。オフスクリーンのシステ�
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: scaps"]
 
@@ -3599,7 +3595,7 @@ contract = "面を作った DirectDraw のオブジェクトを書いて DD_OK�
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: ddiface, ddiface-dd"]
 
@@ -3610,7 +3606,7 @@ args = 2
 contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: getlod, tex-getlod"]
 
@@ -3622,7 +3618,7 @@ contract = "面の画素の形式を DDPIXELFORMAT に書いて DD_OK。"
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: pixfmt"]
 
@@ -3633,7 +3629,7 @@ args = 2
 contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: getpri, tex-getpri"]
 
@@ -3646,7 +3642,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: pd-get, pd-get2, pd-v, pd-size"]
 
@@ -3658,7 +3654,7 @@ contract = "面の一意さの数 (1 から) を書いて DD_OK。"
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: uniq, uniq2, uniq3"]
 
@@ -3669,7 +3665,7 @@ args = 2
 contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: pglock, pglock1"]
 
@@ -3680,7 +3676,7 @@ args = 2
 contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: pgunlock"]
 
@@ -3693,7 +3689,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: qi-self, qi-same, qi-dd, qi-bogus", "ddver.golden: dd4s-qi1, dd4s-qi2, dd4s-qi3, dd4s-qi4, dd4s-qi7, dd4s-qibog"]
 
@@ -3704,7 +3700,7 @@ args = 2
 contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: tex-setlod"]
 
@@ -3715,7 +3711,7 @@ args = 2
 contract = "オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: tex-setpri"]
 
@@ -3727,7 +3723,7 @@ contract = "ユーザーのデータを鍵に貼り付けて DD_OK。"
 unsupported = [
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: pd-set"]
 
@@ -3737,7 +3733,7 @@ name = "IDirectDrawSurface7::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: add_ref"]
 
@@ -3765,7 +3761,7 @@ unsupported = [
     "枠のあるウィンドウのクリッパの主面への転送",
     "転送元のある塗りつぶしか、DDBLTFX の無い塗りつぶし",
     "DDBLTFX でない大きさ",
-    "面の画素に収まらない塗りの色",
+    "面の画素に収まらない塗りの色"
 ]
 verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag", "ddstretch.golden: x, y, xy"]
 
@@ -3784,7 +3780,7 @@ unsupported = [
     "Lock した面への転送か、Lock した面からの転送",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
-    "上の 8 ビットが 0 でない画素の色のキーでの転送",
+    "上の 8 ビットが 0 でない画素の色のキーでの転送"
 ]
 verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
 
@@ -3795,7 +3791,7 @@ args = 3
 contract = "連鎖の先頭の面で、連鎖の画素の記憶を輪に沿って一つ (目標を指定すればその面まで) 回す: 先頭は最初の裏の面の画素を見せ、各面は次の面の画素を受け取り、最後の裏の面は先頭の画素を受け取る。連鎖でない面・裏の面・目標に先頭自身や連鎖の外の面を指定すれば DDERR_NOTFLIPPABLE。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE。DD_OK。"
 unsupported = [
     "DDFLIP_* 以外のフラグ",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddflip.golden: flip, flip.again, flip2, flip.target, flip.self, flip.back, plain.flip, flip.primary"]
 
@@ -3807,7 +3803,7 @@ contract = "DDSCAPS_FLIP を指定すれば、連鎖の次の面 (先頭は最�
 unsupported = [
     "読めない引数",
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddflip.golden: next.front, next.back, next2.front, next2.back1, next.primary"]
 
@@ -3819,7 +3815,7 @@ contract = "付けたクリッパの番地を書いて DD_OK。付けていな�
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddclip.golden: getclipper.none"]
 
@@ -3831,7 +3827,7 @@ contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。それ以外のフ
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: color_key.get, color_key.low", "ddkey.golden: getkey.set, getkey.low, getkey.high, getkey.none, getkey.flags"]
 
@@ -3846,7 +3842,7 @@ unsupported = [
     "16 ビットの面の DC",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["dddc.golden: getdc, getdc.nonnull, pix.ret, pix.get, fill, twice, getdc8, q.pixel, q.mem"]
 
@@ -3856,7 +3852,7 @@ name = "IDirectDrawSurface7::GetFlipStatus"
 args = 2
 contract = "flags が 0 なら DDERR_INVALIDPARAMS、それ以外は DD_OK (Flip は即座に終わる)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddflip.golden: flipstatus=0x80070057", "ddflip.golden: flipstatus1=0x00000000"]
 
@@ -3869,7 +3865,7 @@ unsupported = [
     "8 ビットでない面の色表",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: indexed.get_palette.none, indexed.get_palette, indexed.same_palette, indexed.got.release"]
 
@@ -3883,7 +3879,7 @@ unsupported = [
     "書けない出力先",
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: primary.desc, image.desc, plain.desc, video.desc, indexed.desc, primary.size, primary.pitch", "ddver.golden: dd4s-getdesc"]
 
@@ -3894,7 +3890,7 @@ args = 1
 contract = "表示の形式を変えないので失われず、DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: primary.lost, video.lost, image.lost"]
 
@@ -3910,7 +3906,7 @@ unsupported = [
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
-    "主面の画素への直のアクセス",
+    "主面の画素への直のアクセス"
 ]
 verified = ["ddraw.golden: image.new, lock.first, lock.twice, lock.rect, lock.rect.first, lock.rect.size", "dddc.golden: busy.lock, after.lock", "ddlock.golden: p8x13.pitch, p32x5.pitch, p8x3.pitch, lockA, lockB, lockB.minusA, lockOverlap, lockAllBusy, lockEmpty, lockInv, lockNeg, lockOut, lockNull, lockSub", "ddver.golden: dd4s-lock, dd4s-lockother, dd4s1-lock7c, dd4s7-lock6c, dd4s-lockpitch"]
 
@@ -3920,7 +3916,7 @@ name = "IDirectDrawSurface7::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊し、付けた色表とクリッパの参照を一つずつ減らし、画素のメモリを返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: odd32.release, indexed.release, primary.release, palette.release, clipper.release"]
 
@@ -3932,7 +3928,7 @@ contract = "面の DC を消して DD_OK (画素のメモリは面のものな�
 unsupported = [
     "面の DC でないハンドル",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["dddc.golden: reldc, reldc.again, reldc.wrong, reldc8"]
 
@@ -3943,7 +3939,7 @@ args = 1
 contract = "失われないので DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: image.restore"]
 
@@ -3954,7 +3950,7 @@ args = 2
 contract = "面にクリッパを付け、その参照を一つ増やして DD_OK。クリッパに NULL なら外す。付け直しもでき、外れたクリッパの参照は一つ減る (実機: ddclip.golden)。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: primary.set_clipper", "ddclip.golden: setclipper, setempty, detach"]
 
@@ -3969,7 +3965,7 @@ unsupported = [
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
-    "主面の画素への直のアクセス",
+    "主面の画素への直のアクセス"
 ]
 verified = ["ddkey.golden: setkey.src, setkey.dest"]
 
@@ -3981,7 +3977,7 @@ contract = "8 ビットの面に色表を付け、その参照を一つ増やし
 unsupported = [
     "8 ビットの面でないか、色表を付けた面か、色表を外す呼び出し",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: indexed.set_palette"]
 
@@ -3993,7 +3989,7 @@ contract = "Lock を外して DD_OK。矩形に NULL なら全部の Lock を外
 unsupported = [
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: image.new", "ddlock.golden: unWrong, unA, unB, unAgain, unFullRect, unNull, un"]
 
@@ -4006,7 +4002,7 @@ unsupported = [
     "絵でないポインタ",
     "流れか絵でないポインタ",
     "消えた絵のビットマップ",
-    "DC に選んである絵のビットマップ",
+    "DC に選んである絵のビットマップ"
 ]
 verified = ["olepicture.golden: picture.release"]
 
@@ -4025,7 +4021,7 @@ args = 2
 contract = "絵の DIB のビットマップのハンドルを書いて S_OK。最後のエラーは変えない。"
 unsupported = [
     "絵でないポインタ",
-    "NULL か書けない出力先",
+    "NULL か書けない出力先"
 ]
 verified = ["olepicture.golden: handle.hr"]
 
@@ -4036,7 +4032,7 @@ args = 2
 contract = "HIMETRIC の高さ (MulDiv(画素, 2540, 96)) を書いて S_OK。最後のエラーは変えない。"
 unsupported = [
     "絵でないポインタ",
-    "NULL か書けない出力先",
+    "NULL か書けない出力先"
 ]
 verified = ["olepicture.golden: type.hr"]
 
@@ -4047,7 +4043,7 @@ args = 2
 contract = "PICTYPE_BITMAP (1) を 16 ビットで書いて S_OK。最後のエラーは変えない。"
 unsupported = [
     "絵でないポインタ",
-    "NULL か書けない出力先",
+    "NULL か書けない出力先"
 ]
 verified = ["olepicture.golden: type.hr"]
 
@@ -4058,7 +4054,7 @@ args = 2
 contract = "HIMETRIC の幅 (MulDiv(画素, 2540, 96)) を書いて S_OK。最後のエラーは変えない。"
 unsupported = [
     "絵でないポインタ",
-    "NULL か書けない出力先",
+    "NULL か書けない出力先"
 ]
 verified = ["olepicture.golden: type.hr"]
 
@@ -4069,7 +4065,7 @@ args = 1
 contract = "参照を一つ減らして残りの数を返す。0 になれば HGLOBAL を GlobalFree と同じく解放し (後の GlobalSize は 0 と ERROR_INVALID_HANDLE)、最後のエラーを 0 にする。"
 unsupported = [
     "流れでないポインタ",
-    "流れか絵でないポインタ",
+    "流れか絵でないポインタ"
 ]
 verified = ["olepicture.golden: picture.release"]
 
@@ -4127,7 +4123,7 @@ name = "IntersectClipRect"
 args = 5
 contract = "論理の矩形を呼んだときの原点で装置の座標にし、clip をそれとの重なりにする。返す値は、重なりが空でも一つの矩形でも COMPLEXREGION。"
 unsupported = [
-    "DC でないハンドル",
+    "DC でないハンドル"
 ]
 verified = ["gdi.golden: clip.intersect, clip.inside, clip.outside.left, clip.outside.top, clip.fresh.inside, clip.again, clip.apart, clip.beyond, clip.cover"]
 
@@ -4152,7 +4148,7 @@ module = "user32"
 name = "InvertRect"
 args = 2
 contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。左右・上下が逆なら正規化する。DC が NULL なら FALSE。"
-unsupported = ["読めない RECT", "DC でないハンドル"]
+unsupported = ["DC でないハンドル"]
 verified = ["gdiframe.golden: invert, i0, i1, i2, null.inv", "gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv"]
 
 [[api]]
@@ -4178,7 +4174,7 @@ args = 2
 contract = "コードページ 932 の先頭のバイト (81..9F・E0..FC) なら TRUE、他は FALSE。測った他のコードページは CPINFO の LeadByte の範囲。CP_ACP・CP_THREAD_ACP は GetACP のコードページ。引数の上位のバイトは読まない。実機に無いと測ったコードページは FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = [
     "CP_OEMCP・CP_MACCP",
-    "実機で測っていないコードページ",
+    "実機で測っていないコードページ"
 ]
 verified = ["cp932.golden: lead.00, lead.40, lead.80, lead.c0, api.lead.bad_code_page", "acp.golden: lead.acp.81, lead.acp.41"]
 
@@ -4316,7 +4312,7 @@ unsupported = [
     "932 で読めない名前",
     "932 の表のサロゲート",
     "名前の中のコロン (ストリーム)",
-    "DOS のデバイスの名前",
+    "DOS のデバイスの名前"
 ]
 verified = ["loadex.golden: data.missing, data.missing_short, data.missing_dir, plain.missing, plain.kernel32"]
 
@@ -4355,7 +4351,7 @@ unsupported = [
     "4 GiB を超える文字列",
     "大きすぎる文字列の表の塊",
     "読めない文字列の表の塊",
-    "壊れた文字列の表の塊",
+    "壊れた文字列の表の塊"
 ]
 verified = ["loadstr.golden: neutral.hello.ret, neutral.latin.ret, neutral.high.ret, neutral.western.ret, size.short.ret, size.one.ret, size.zero.ret, missing.in_block.ret, missing.block.ret, german.only.ret, null.instance.ret"]
 
@@ -4498,10 +4494,9 @@ unsupported = [
     "932 以外のコードページの変換",
     "実機で測っていないフラグ",
     "-1 より小さい入力の長さ",
-    "読めない・書けないメモリ",
     "入力と出力の入れ物が重なる",
     "MB_COMPOSITE で分けた文字が、列の途中で入れ物の境目にかかる",
-    "4 GiB を超える変換",
+    "4 GiB を超える変換"
 ]
 verified = ["cp932.golden: single.00, single.80, single.a0, single.f0, single.loose, dbcs.81, loose.81, alone.81, dbcs.fc, loose.fc, alone.fc, flag.mb.02.82aa, seq.810041, seq.81fd41, seq.a081, api.mb.size, api.mb.whole, api.mb.short, api.mb.counted, api.mb.split_pair, api.mb.split_pair_strict, api.mb.zero_length, api.mb.null_text, api.mb.negative_out, api.mb.bad_flags, api.mb.bad_code_page, api.mb.null_out, api.mb.flags_and_page, api.mb.flags_and_zero, api.mb.null_and_flags, api.mb.strict_partial, api.mb.strict_and_short, api.mb.full_then_invalid, api.mb.composite_split, api.mb.composite_size, api.mb.strict_size, api.mb.loose_size, api.mb.flags.00000004"]
 
@@ -4510,7 +4505,7 @@ module = "user32"
 name = "OemToCharA"
 args = 2
 contract = "元の終わりの 0 まで (0 も) バイトごとに OEM から ANSI へ写して TRUE。同じ場所へも写せる。元か先か両方が NULL なら FALSE。最後のエラーは変えない。西欧の設定 (OEM 437・ANSI 1252) の表は guest/oemchar.golden から build.rs が作る。日本語の設定 (どちらも 932) は 932 の一バイトの文字を測った 932 の表で読んで戻す。"
-unsupported = ["読めない・書けないメモリ", "元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = ["元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["oemchar.golden: (oem.0x00000000 から oem.0x000000f0 の 16 行の表)", "oemchar.golden: oem.same, oem.empty, oem.null_from, oem.null_to, oem.null_both"]
 
 [[api]]
@@ -4518,7 +4513,7 @@ module = "user32"
 name = "OemToCharBuffA"
 args = 3
 contract = "ちょうど長さのバイト (終わりの 0 の後ろも) を OemToCharA と同じ表で写して TRUE。長さ 0 は何も書かずに TRUE。最後のエラーは変えない。"
-unsupported = ["実機で測っていない NULL の元か先", "読めない・書けないメモリ", "元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
+unsupported = ["元の中の後ろの先 (Windows は access violation)", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["oemchar.golden: oembuff.0, oembuff.3"]
 
 [[api]]
@@ -4526,7 +4521,7 @@ module = "gdi32"
 name = "OffsetClipRgn"
 args = 3
 contract = "切り抜きをずらす。ずらした後の複雑さを返す。切り抜きが無ければ 0。NULL の DC は 0。"
-unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gdiclip.golden: bmp.offset, offset, null.offset"]
 
 [[api]]
@@ -4542,7 +4537,7 @@ module = "gdi32"
 name = "OffsetRgn"
 args = 3
 contract = "領域をずらして複雑さを返す。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: offset, ob, null.offset"]
 
 [[api]]
@@ -4610,7 +4605,7 @@ unsupported = [
     "無い AC の Huffman の表",
     "圧縮のデータの後が EOI でない JPEG",
     "15 ビットを超える DC の差",
-    "63 を超える AC の位置",
+    "63 を超える AC の位置"
 ]
 verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
 
@@ -4619,7 +4614,7 @@ module = "kernel32"
 name = "OpenMutexA"
 args = 3
 contract = "名前の mutex の新しいハンドルを返し、最後のエラーは変えない。開く権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE) と継承する印はハンドルの使い方を変えない。権利 0 は NULL と ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE。"
-unsupported = ["測っていない権利", "0 と 1 の他の継承の印", "権利 0 と継承する印の組", "権利 0 か継承する印と開けない名前の組", "MAX_PATH を超える名前", "読めない名前", "バックスラッシュを含む名前 (名前空間)"]
+unsupported = ["測っていない権利", "0 と 1 の他の継承の印", "権利 0 と継承する印の組", "権利 0 か継承する印と開けない名前の組", "MAX_PATH を超える名前", "バックスラッシュを含む名前 (名前空間)"]
 verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release"]
 
 [[api]]
@@ -4675,7 +4670,7 @@ module = "gdi32"
 name = "Polygon"
 args = 3
 contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、間を両端含めて画素の中心で塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = [ "破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero", "gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
 [[api]]
@@ -4683,7 +4678,7 @@ module = "gdi32"
 name = "PolyBezier"
 args = 3
 contract = "3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。点の数が 3n+1 でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = [ "32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdipoly.golden: bez, bez.pos, bez.few, bez.odd, bez.null"]
 
 [[api]]
@@ -4691,7 +4686,7 @@ module = "gdi32"
 name = "PolyBezierTo"
 args = 3
 contract = "現在の位置から 3 次のベジェ曲線をペンで引き、位置は最後に使った点に移る。点の数が 3 の倍数でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = [ "32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdipoly.golden: bezto, bezto.pos, bezto.few"]
 
 [[api]]
@@ -4699,7 +4694,7 @@ module = "gdi32"
 name = "Polyline"
 args = 3
 contract = "点の列をペンで結ぶ。各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = [ "実線でないペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["実線でないペン", "色表が空の DIB", "DC でないハンドル"]
 verified = ["gdiframe.golden: polyline, pos, null.poly, one"]
 
 [[api]]
@@ -4739,7 +4734,7 @@ module = "gdi32"
 name = "PtInRegion"
 args = 3
 contract = "点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: pt.in, pt.edge, pt.left, pt.out, empty.pt, null.pt"]
 
 [[api]]
@@ -4747,7 +4742,7 @@ module = "gdi32"
 name = "PtVisible"
 args = 3
 contract = "点が見えるか (切り抜きと面の範囲の重なりの中か)。左端・上端を含み右端・下端は含まない。NULL の DC は 0xffffffff。"
-unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gdiclip.golden: vis.in, bmp.vis.in, bmp.cvis.edge.l, bmp.cvis.excl.r, null.vis"]
 
 [[api]]
@@ -4769,7 +4764,7 @@ unsupported = [
     "現在のプロセスまたはスレッドの疑似ハンドル",
     "コンソールの入力",
     "コンソールの出力からの読み出し",
-    "同じファイルへの同時の同期読み書き",
+    "同じファイルへの同時の同期読み書き"
 ]
 verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count"]
 
@@ -4786,7 +4781,7 @@ module = "gdi32"
 name = "RectInRegion"
 args = 2
 contract = "矩形が領域と少しでも重なれば 1。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "読めない RECT", "書けない RECT", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
 verified = ["gdirgn.golden: rin.in, rin.part, rin.out"]
 
 [[api]]
@@ -4794,7 +4789,7 @@ module = "gdi32"
 name = "RectVisible"
 args = 2
 contract = "矩形が少しでも見えるか。NULL の DC は 0xffffffff、NULL の RECT なら 0。"
-unsupported = ["読めない RECT", "読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
+unsupported = ["読めないデータ", "読めない xform", "読めない矩形", "単位行列でない xform", "画面の DC", "ハンドルの番号が尽きた"]
 verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis, rvis.null"]
 
 [[api]]
@@ -4826,7 +4821,7 @@ module = "advapi32"
 name = "RegCreateKeyExA"
 args = 9
 contract = "名前の先のキーを (無ければ途中も) 作って開き、*result にハンドル、*disposition に REG_CREATED_NEW_KEY (1) か REG_OPENED_EXISTING_KEY (2) を書いて 0。同じキーを開くたびに別のハンドル。最後のエラーは変えない。"
-unsupported = ["0 でない reserved・options", "クラスの名前", "セキュリティ属性", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の名前", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
+unsupported = ["0 でない reserved・options", "クラスの名前", "セキュリティ属性", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "空の名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
 verified = ["registry.golden: create, create.disposition, create.again, create.again.disposition, create.again.distinct, order"]
 
 [[api]]
@@ -4834,7 +4829,7 @@ module = "advapi32"
 name = "RegDeleteKeyA"
 args = 2
 contract = "名前の先のキーを消して 0。無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED (5)。最後のエラーは変えない。"
-unsupported = ["空の名前", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "Windows の持つキーの値と並び"]
+unsupported = ["空の名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "Windows の持つキーの値と並び"]
 verified = ["registry.golden: delete.parent, delete.inner, delete.outer, delete.gone"]
 
 [[api]]
@@ -4842,7 +4837,7 @@ module = "advapi32"
 name = "RegDeleteValueA"
 args = 2
 contract = "値を消して 0。無ければ ERROR_FILE_NOT_FOUND。最後のエラーは変えない。"
-unsupported = ["読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び"]
+unsupported = ["255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び"]
 verified = ["registry.golden: delete.value, delete.value.missing"]
 
 [[api]]
@@ -4866,7 +4861,7 @@ module = "advapi32"
 name = "RegOpenKeyExA"
 args = 5
 contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。最後のエラーは変えない。"
-unsupported = ["0 でない options", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "予め決まったキーを空の名前で開く", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
+unsupported = ["0 でない options", "KEY_WOW64_32KEY・KEY_WOW64_64KEY", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "空の区切りのあるキーの名前", "Windows の持つキーの、中身を測っていない子", "書けない受け取り先"]
 verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order"]
 
 [[api]]
@@ -4874,7 +4869,7 @@ module = "advapi32"
 name = "RegQueryValueExA"
 args = 6
 contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (*size は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。"
-unsupported = ["reserved", "大きさの無い受け取り先", "ASCII でない文字列の値", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
+unsupported = ["reserved", "大きさの無い受け取り先", "ASCII でない文字列の値", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "書けない受け取り先", "読めない引数"]
 verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary, query.size_only, query.size_only_open, query.small, query.exact, query.between, query.wide, query.open_exact, query.open_wide, query.dword_small, query.missing, query.default, query.case, query.deleted, open.created.value"]
 
 [[api]]
@@ -4882,7 +4877,7 @@ module = "advapi32"
 name = "RegSetValueExA"
 args = 6
 contract = "値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は size バイトを UTF-16 にして持つ (0 で終わらなくてもそのまま)。最後のエラーは変えない。"
-unsupported = ["reserved", "ASCII でない文字列", "4 バイトでない REG_DWORD", "REG_SZ・REG_DWORD・REG_BINARY 以外の種類", "読めない名前", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "読めない引数"]
+unsupported = ["reserved", "ASCII でない文字列", "4 バイトでない REG_DWORD", "REG_SZ・REG_DWORD・REG_BINARY 以外の種類", "255 バイトを超える名前", "ASCII でない名前", "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー", "消したキーのハンドル", "Windows の持つキーの値と並び", "読めない引数"]
 verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
 
 [[api]]
@@ -4897,7 +4892,7 @@ unsupported = [
     "メニューの名前",
     "アトムで指定したクラスの名前",
     "256 バイトを超える名前",
-    "登録したメッセージと同じ名前",
+    "登録したメッセージと同じ名前"
 ]
 verified = ["window.golden: class.atom, class.again, class.again.error"]
 
@@ -4956,7 +4951,7 @@ args = 1
 contract = "空のディレクトリを消して TRUE を返す (成功は最後のエラーを変えない)。空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND で FALSE。名前は CreateDirectoryA と同じ。"
 unsupported = [
     "名前の無い道筋 (根か現在のディレクトリ)",
-    "現在のディレクトリを消す",
+    "現在のディレクトリを消す"
 ]
 verified = ["folders.golden: rmdir.not_empty, rmdir.file, rmdir.missing, rmdir.missing_parent, rmdir.inner, rmdir.other_case, rmdir.again, rmdir.crt"]
 
@@ -5066,7 +5061,7 @@ unsupported = [
     "選べないハンドル",
     "パレット (SelectPalette で選ぶ)",
     "選んだまま消したペン",
-    "ウィンドウの DC へのビットマップ",
+    "ウィンドウの DC へのビットマップ"
 ]
 verified = ["gdi.golden: select.old, brush.previous, fillrect.brush.kept", "stock.golden: select.old_is_black, select.white.old_is_ours", "devbitmap.golden: select.ok, select.other, restore", "fontselect.golden: memory.first, memory.again, memory.second, memory.stock10, memory.stock15, memory.stock17, memory.back, delete.reselect, deleted.select, null.dc, screen.first, screen.back, memory.keep, dead.dc"]
 
@@ -5096,7 +5091,7 @@ unsupported = [
     "フォーカスの無い活性のウィンドウへのキー",
     "活性でないウィンドウでのボタン",
     "Alt か F10 のキー (WM_SYSKEYDOWN)",
-    "IME の入力",
+    "IME の入力"
 ]
 verified = ["input.golden: send.a, send.shift_a, send.shift_up, send.delete, send.unicode, send.left, send.right, send.wheel, send.bad_size, send.bad_size.error, send.none, send.none.error"]
 
@@ -5175,7 +5170,7 @@ unsupported = [
     "932 で読めない名前",
     "932 の表のサロゲート",
     "名前の中のコロン (ストリーム)",
-    "DOS のデバイスの名前",
+    "DOS のデバイスの名前"
 ]
 verified = ["curdir.golden: set.dot, set.dot.now, set.full, set.full.now, set.drive, set.drive.now, set.sub, set.sub.now, sub.drive, sub.drive.now, sub.create, sub.fullpath, sub.fullpath.same, sub.fullpath.part, sub.up, sub.up.now, up.attr, up.attr.here, set.trailing, set.trailing.now, set.drive_sub, set.drive_sub.now, set.upper, set.upper.length, set.root, root.back, root.back.now, fail.missing, fail.path, fail.file, fail.empty, fail.bad, fail.now"]
 
@@ -5204,7 +5199,7 @@ unsupported = [
     "DC でないハンドル",
     "色表の無い DIB",
     "色表を超える範囲",
-    "読めない色",
+    "読めない色"
 ]
 verified = ["gdi.golden: dib8.recolor, dib8.getpixel.recolored, dib8.recolored.rows"]
 
@@ -5357,7 +5352,7 @@ unsupported = [
     "上位の語が 0 でない PALETTEINDEX",
     "標準のパレットの外の PALETTEINDEX",
     "白黒のビットマップへの灰色でない色",
-    "COLORREF・PALETTEINDEX・PALETTERGB でない色",
+    "COLORREF・PALETTEINDEX・PALETTERGB でない色"
 ]
 verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel.outside, dib16.setpixel, dib8.setpixel.near", "devbitmap.golden: krkr.fe, mixed, palette_index, palette_rgb, outside, negative, mono.white, mono.gray, mono.dark"]
 
@@ -5488,7 +5483,7 @@ args = 4
 contract = "ビューポートの原点を置いて TRUE。前の原点を POINT へ書く (NULL なら書かない)。装置 = 論理 - ウィンドウの原点 + ビューポートの原点。"
 unsupported = [
     "DC でないハンドル",
-    "書けない POINT",
+    "書けない POINT"
 ]
 verified = ["gdi.golden: viewport, viewport.old.x, origin.moved, getpixel.logical"]
 
@@ -5515,7 +5510,7 @@ args = 4
 contract = "ウィンドウの原点を置いて TRUE。前の原点を POINT へ書く (NULL なら書かない)。"
 unsupported = [
     "DC でないハンドル",
-    "書けない POINT",
+    "書けない POINT"
 ]
 verified = ["gdi.golden: window, origin.moved, origin.unmoved"]
 
@@ -5530,7 +5525,7 @@ unsupported = [
     "HWND_NOTOPMOST 以外の Z 順",
     "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組",
     "見えるか枠の無いウィンドウ",
-    "他のアプリが前面か活性のウィンドウがあるとき",
+    "他のアプリが前面か活性のウィンドウがあるとき"
 ]
 verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown"]
 
@@ -5570,7 +5565,7 @@ unsupported = [
     "手続きが書き換えた WINDOWPOS",
     "クライアントの位置か大きさの片方だけが変わる枠の変化",
     "非活性化を拒む WM_NCACTIVATE",
-    "別のウィンドウからのフォーカスの移動",
+    "別のウィンドウからのフォーカスの移動"
 ]
 verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects"]
 
@@ -5767,7 +5762,7 @@ unsupported = [
     "PAGE_WRITECOPY、PAGE_EXECUTE_WRITECOPY",
     "PAGE_EXECUTE",
     "利用者の範囲の外のアドレス",
-    "VirtualAlloc で取っていない確保の中のアドレス",
+    "VirtualAlloc で取っていない確保の中のアドレス"
 ]
 verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern"]
 
@@ -5792,7 +5787,7 @@ unsupported = [
     "DIB セクションの画素の中のアドレス",
     "DirectDraw の面の画素の中のアドレス",
     "置くときに書き換えたイメージの書き込めるページ",
-    "sake の境界の入口やシステムの範囲のアドレス",
+    "sake の境界の入口やシステムの範囲のアドレス"
 ]
 verified = ["vquery.golden: stack.ret, stack.error, stack.base_is_page, stack.ends_at_top, stack.reserve_below_top, stack.allocation_protect, stack.state, stack.protect, stack.type, virtual.reserve.state, virtual.readonly.size, virtual.tail.size, virtual.between.state, virtual.decommitted.state, virtual.released.state, virtual.noaccess.allocation_protect, virtual.execute.protect, image.header.allocation_protect, image.code.protect, image.constant.protect, free.zero.size_at_least, outside.top.error, outside.kernel.allocation, outside.kernel_last.size, outside.highest.error, length.short.error, length.long.ret, buffer.null.ret, buffer.readonly.error", "imgwrite.golden: data.before.size, data.before.protect, data.before_middle.base, zero.before.protect, data.guard.protect, data.untouched.size, data.written.protect, data.between.protect, data.by_api.protect, data.same_value.protect, zero.untouched.protect, zero.written.protect"]
 
@@ -5831,11 +5826,10 @@ unsupported = [
     "932 以外のコードページの変換",
     "実機で測っていないフラグ",
     "-1 より小さい入力の長さ",
-    "読めない・書けないメモリ",
     "入力と出力の入れ物が重なる",
     "先頭のバイトで始まる既定の文字",
     "4 GiB を超える変換",
-    "WC_COMPOSITECHECK で前に文字のある結合する記号を含む列",
+    "WC_COMPOSITECHECK で前に文字のある結合する記号を含む列"
 ]
 verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc.short, api.wc.odd, api.wc.odd_default, api.wc.odd_no_best_fit, api.wc.surrogate_pair, api.wc.zero_length, api.wc.null_wide, api.wc.bad_flags, api.wc.bad_code_page, api.wc.null_out, api.wc.flags_and_page, api.wc.flags_and_zero, api.wc.size_used, api.wc.short_used, api.wc.short_before_default, api.wc.short_at_default, api.wc.default_long, api.wc.surrogate_size, api.wc.flags.00000200, api.wc.flags.00000400", "compcheck.golden: flags.200, flags.220, flags.2a0, nonspacing.0300"]
 
@@ -5849,7 +5843,7 @@ unsupported = [
     "OVERLAPPED も転送量の出力先も無い呼び出し",
     "現在のプロセスまたはスレッドの疑似ハンドル",
     "コンソールの入力",
-    "同じファイルへの同時の同期読み書き",
+    "同じファイルへの同時の同期読み書き"
 ]
 verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text"]
 
@@ -6054,7 +6048,7 @@ unsupported = [
     "MMTIME より小さい大きさ",
     "読めない MMTIME",
     "TIME_MS・TIME_BYTES・TIME_SAMPLES 以外の単位",
-    "書けない MMTIME",
+    "書けない MMTIME"
 ]
 verified = ["audio.golden: position.bytes, position.samples, position.ms, position.underrun"]
 
@@ -6071,7 +6065,7 @@ unsupported = [
     "無いウィンドウの CALLBACK_WINDOW",
     "CALLBACK_THREAD",
     "知らない種類の通知",
-    "書けない HWAVEOUT の出力先",
+    "書けない HWAVEOUT の出力先"
 ]
 verified = ["gui.golden: sound.open"]
 
@@ -6091,7 +6085,7 @@ contract = "WHDR_PREPARED を立てる。"
 unsupported = [
     "WAVEHDR より小さい大きさ",
     "読めない WAVEHDR",
-    "書けない WAVEHDR",
+    "書けない WAVEHDR"
 ]
 verified = ["audio.golden: prepare, flags.prepared"]
 
@@ -6119,7 +6113,7 @@ contract = "列にあれば WAVERR_STILLPLAYING。無ければ WHDR_PREPARED を
 unsupported = [
     "WAVEHDR より小さい大きさ",
     "読めない WAVEHDR",
-    "書けない WAVEHDR",
+    "書けない WAVEHDR"
 ]
 verified = ["audio.golden: unprepare, unprepare.queued, flags.unprepared"]
 
@@ -6136,7 +6130,7 @@ unsupported = [
     "読めない WAVEHDR",
     "書けない WAVEHDR",
     "鳴らす前に読めなくなったバッファ",
-    "返す前に読めなくなった WAVEHDR",
+    "返す前に読めなくなった WAVEHDR"
 ]
 verified = ["audio.golden: write, write.unprepared, write.again"]
 
@@ -6155,7 +6149,7 @@ name = "IDirect3D7::EnumZBufferFormats"
 args = 4
 contract = "このマシンの使える深度形式 (16 ビット) を1つだけ呼び返しへ渡す。呼び返しが 0 を返せばそこで止めて DD_OK"
 unsupported = [
-    "IDirect3D7 のオブジェクトでないポインタ",
+    "IDirect3D7 のオブジェクトでないポインタ"
 ]
 verified = ["d3d7zbuf.golden: zenum, zcount"]
 
@@ -6165,7 +6159,7 @@ name = "IDirectDrawSurface7::AddAttachedSurface"
 args = 2
 contract = "深度面を描画先の面へ貼り付け、参照の数を増やして DD_OK"
 unsupported = [
-    "深度でない面の貼り付け",
+    "深度でない面の貼り付け"
 ]
 verified = ["d3d7zbuf.golden: attach"]
 
@@ -6176,7 +6170,7 @@ args = 1
 contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: compact"]
 
@@ -6189,7 +6183,7 @@ unsupported = [
     "0 以外のフラグか集約 (pUnkOuter)",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: clipper"]
 
@@ -6203,7 +6197,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: palette", "ddpal.golden: pal8bit, bad.nodepth, bad.twodepth, bad.primary, bad.allow1bit, bad.8entries8bit", "ddpal.golden: pal8bit.edge, pal8allow.edge"]
 
@@ -6214,7 +6208,7 @@ args = 3
 contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
 
@@ -6226,7 +6220,7 @@ contract = "参照機のモード (25 個、全部 32 ビット) を小さい順
 unsupported = [
     "旗か絞り込みの記述のある列挙",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddenum.golden: edm, edm-n, edm-stop, edm-stop-n, edm-null"]
 
@@ -6237,7 +6231,7 @@ args = 5
 contract = "探索の旗 (DDENUMSURFACES_ALL など) と実在の旗 (DDENUMSURFACES_CANBECREATED か DDENUMSURFACES_DOESEXIST) の組み合わせで、面を作ったのと逆の順にひとつずつ呼び返しを呼ぶ。呼び返しが 0 を返すか面を使い切ると DD_OK。呼び返しが NULL か、組み合わせでない旗なら E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddcaps.golden: enum-all, enum-n, enum-caps, enum-null"]
 
@@ -6248,7 +6242,7 @@ args = 1
 contract = "主面の無い・排他でない状態では 0x887600ff (実機の測定どおり)。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddquery.golden: flipgdi"]
 
@@ -6261,7 +6255,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddcaps.golden: caps-ok-size=0x0000013c, caps-ok-size=0x0000016c, caps-ok-size=0x0000017c, caps-null, caps-nosize, caps7, caps7-hel"]
 
@@ -6272,7 +6266,7 @@ args = 3
 contract = "実機どおり DD_OK を返すだけで個数を変えない。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddcaps.golden: fourcc, fourcc-n"]
 
@@ -6283,7 +6277,7 @@ args = 2
 contract = "主面の無い・排他でない状態では 0x887600ff で面を書かない (実機の測定どおり)。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddquery.golden: gdisurf, gdisurf-null"]
 
@@ -6295,7 +6289,7 @@ contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddquery.golden: freq"]
 
@@ -6307,7 +6301,7 @@ contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddenum.golden: scanline"]
 
@@ -6319,7 +6313,7 @@ contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddenum.golden: vblank"]
 
@@ -6330,7 +6324,7 @@ args = 2
 contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: init-null, init-guid, init-bogus"]
 
@@ -6341,7 +6335,7 @@ args = 1
 contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddmode.golden: rdm-normal, rdm, rdm2"]
 
@@ -6355,7 +6349,7 @@ unsupported = [
     "ウィンドウでない hWnd",
     "排他レベルの NULL の hWnd",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: level.normal", "ddflip.golden: coop, coop.exclusive", "ddpal.golden: create"]
 
@@ -6365,7 +6359,7 @@ name = "IDirectDraw::WaitForVerticalBlank"
 args = 3
 contract = "flags が 1 (DDWAITVB_BLOCKBEGIN) なら DD_OK、2 (BLOCKEND) なら E_NOTIMPL、それ以外は DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddflip.golden: waitvb=0x80070057", "ddflip.golden: waitvb1=0x00000000", "ddflip.golden: waitvb2=0x80004001", "ddflip.golden: waitvb8=0x80070057"]
 
@@ -6376,7 +6370,7 @@ name = "IDirectDraw2::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-addref"]
 
@@ -6387,7 +6381,7 @@ args = 1
 contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-compact"]
 
@@ -6400,7 +6394,7 @@ unsupported = [
     "0 以外のフラグか集約 (pUnkOuter)",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-mkclip, dd2-mkclip-out"]
 
@@ -6414,7 +6408,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-mkpal, dd2-mkpal-out"]
 
@@ -6427,7 +6421,7 @@ unsupported = [
     "集約 (pUnkOuter)",
     "読めない引数",
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: cs0x0000006c"]
 
@@ -6437,7 +6431,7 @@ name = "IDirectDraw2::DuplicateSurface"
 args = 3
 contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-dup, dd2-dup-out"]
 
@@ -6449,7 +6443,7 @@ contract = "参照機のモード (25 個、全部 32 ビット) を小さい順
 unsupported = [
     "旗か絞り込みの記述のある列挙",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-edm, dd2-edm-n"]
 
@@ -6459,7 +6453,7 @@ name = "IDirectDraw2::EnumSurfaces"
 args = 5
 contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-esu3, dd2-esu3-n, dd2-esu0"]
 
@@ -6469,7 +6463,7 @@ name = "IDirectDraw2::FlipToGDISurface"
 args = 1
 contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-flipgdi"]
 
@@ -6482,7 +6476,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-getcaps"]
 
@@ -6493,7 +6487,7 @@ args = 2
 contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
 unsupported = [
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-getmode, dd2-mode-h, dd2-mode-w"]
 
@@ -6504,7 +6498,7 @@ args = 3
 contract = "実機どおり DD_OK を返すだけで個数を変えない。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-fourcc, dd2-fourcc-n"]
 
@@ -6514,7 +6508,7 @@ name = "IDirectDraw2::GetGDISurface"
 args = 2
 contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-gdisurf"]
 
@@ -6526,7 +6520,7 @@ contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-monfreq"]
 
@@ -6538,7 +6532,7 @@ contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-scanline"]
 
@@ -6550,7 +6544,7 @@ contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-vblank"]
 
@@ -6561,7 +6555,7 @@ args = 2
 contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-init"]
 
@@ -6573,7 +6567,7 @@ contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を�
 unsupported = [
     "読めない引数",
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-qi-dd7"]
 
@@ -6583,7 +6577,7 @@ name = "IDirectDraw2::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す (IDirectDraw7 は残る)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-rel-x"]
 
@@ -6594,7 +6588,7 @@ args = 1
 contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-restoremode"]
 
@@ -6608,7 +6602,7 @@ unsupported = [
     "ウィンドウでない hWnd",
     "排他レベルの NULL の hWnd",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-coop"]
 
@@ -6618,7 +6612,7 @@ name = "IDirectDraw2::SetDisplayMode"
 args = 6
 contract = "幅・高さ・深さの3引数で v7 の規則 (refresh・flags は 0) — 無いモードや 0 寸法は E_NOTIMPL (実機: ddlegacy.golden)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-setmode0x5"]
 
@@ -6628,7 +6622,7 @@ name = "IDirectDraw2::WaitForVerticalBlank"
 args = 3
 contract = "flags が 1 (DDWAITVB_BLOCKBEGIN) なら DD_OK、2 (BLOCKEND) なら E_NOTIMPL、それ以外は DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd2-waitvb0"]
 
@@ -6638,7 +6632,7 @@ name = "IDirectDraw4::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-addref"]
 
@@ -6649,7 +6643,7 @@ args = 1
 contract = "排他でなければ DDERR_NOEXCLUSIVEMODE、排他なら縮めるものの無いエミュレーションで DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-compact"]
 
@@ -6662,7 +6656,7 @@ unsupported = [
     "0 以外のフラグか集約 (pUnkOuter)",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-mkclip, dd4-mkclip-out"]
 
@@ -6676,7 +6670,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-mkpal, dd4-mkpal-out"]
 
@@ -6689,7 +6683,7 @@ unsupported = [
     "集約 (pUnkOuter)",
     "読めない引数",
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: cs0x0000007c"]
 
@@ -6699,7 +6693,7 @@ name = "IDirectDraw4::DuplicateSurface"
 args = 3
 contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-dup, dd4-dup-out"]
 
@@ -6711,7 +6705,7 @@ contract = "参照機のモード (25 個、全部 32 ビット) を小さい順
 unsupported = [
     "旗か絞り込みの記述のある列挙",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-edm, dd4-edm-n"]
 
@@ -6721,7 +6715,7 @@ name = "IDirectDraw4::EnumSurfaces"
 args = 5
 contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-esu3, dd4-esu3-n, dd4-esu0"]
 
@@ -6731,7 +6725,7 @@ name = "IDirectDraw4::FlipToGDISurface"
 args = 1
 contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-flipgdi"]
 
@@ -6744,7 +6738,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-getcaps"]
 
@@ -6755,7 +6749,7 @@ args = 2
 contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
 unsupported = [
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-getmode, dd4-mode-h, dd4-mode-w"]
 
@@ -6766,7 +6760,7 @@ args = 3
 contract = "実機どおり DD_OK を返すだけで個数を変えない。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-fourcc, dd4-fourcc-n"]
 
@@ -6776,7 +6770,7 @@ name = "IDirectDraw4::GetGDISurface"
 args = 2
 contract = "v7 の実装に委ねる (実機で版による差は測っていない)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-gdisurf"]
 
@@ -6788,7 +6782,7 @@ contract = "参照機の答え 100 (0x64) Hz を書いて DD_OK。"
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-monfreq"]
 
@@ -6800,7 +6794,7 @@ contract = "走査線の番号として 0 を書いて DD_OK (実機の値は時
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-scanline"]
 
@@ -6812,7 +6806,7 @@ contract = "垂直帰線の状態として 0 を書いて DD_OK (実機の値は
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-vblank"]
 
@@ -6823,7 +6817,7 @@ args = 2
 contract = "作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-init"]
 
@@ -6835,7 +6829,7 @@ contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を�
 unsupported = [
     "読めない引数",
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-qi-dd7, dd4-qi-dd2, dd4-qi-dd4, dd4-same, dd4-qi-bogus"]
 
@@ -6845,7 +6839,7 @@ name = "IDirectDraw4::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す (IDirectDraw7 は残る)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-rel-x"]
 
@@ -6856,7 +6850,7 @@ args = 1
 contract = "表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-restoremode"]
 
@@ -6870,7 +6864,7 @@ unsupported = [
     "ウィンドウでない hWnd",
     "排他レベルの NULL の hWnd",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-coop"]
 
@@ -6880,7 +6874,7 @@ name = "IDirectDraw4::SetDisplayMode"
 args = 6
 contract = "幅・高さ・深さの3引数で v7 の規則 (refresh・flags は 0) — 無いモードや 0 寸法は E_NOTIMPL (実機: ddlegacy.golden)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-setmode0"]
 
@@ -6890,7 +6884,7 @@ name = "IDirectDraw4::WaitForVerticalBlank"
 args = 3
 contract = "flags が 1 (DDWAITVB_BLOCKBEGIN) なら DD_OK、2 (BLOCKEND) なら E_NOTIMPL、それ以外は DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddver.golden: dd4-waitvb0"]
 [[api]]
@@ -6899,7 +6893,7 @@ name = "IDirectDrawSurface::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: add_ref"]
 
@@ -6909,7 +6903,7 @@ name = "IDirectDrawSurface::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊し、付けた色表とクリッパの参照を一つずつ減らし、画素のメモリを返す。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: odd32.release, indexed.release, primary.release, palette.release, clipper.release"]
 
@@ -6919,7 +6913,7 @@ name = "IDirectDrawSurface::AddAttachedSurface"
 args = 2
 contract = "深度面を描画先の面へ貼り付け、参照の数を増やして DD_OK"
 unsupported = [
-    "深度でない面の貼り付け",
+    "深度でない面の貼り付け"
 ]
 verified = ["d3d7zbuf.golden: attach"]
 
@@ -6938,7 +6932,7 @@ unsupported = [
     "Lock した面への転送か、Lock した面からの転送",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
-    "上の 8 ビットが 0 でない画素の色のキーでの転送",
+    "上の 8 ビットが 0 でない画素の色のキーでの転送"
 ]
 verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
 
@@ -6949,7 +6943,7 @@ args = 3
 contract = "付けた深度の面を外す。付けた面が無くても DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: delattach"]
 
@@ -6960,7 +6954,7 @@ args = 3
 contract = "連鎖の先頭の面で、連鎖の画素の記憶を輪に沿って一つ (目標を指定すればその面まで) 回す: 先頭は最初の裏の面の画素を見せ、各面は次の面の画素を受け取り、最後の裏の面は先頭の画素を受け取る。連鎖でない面・裏の面・目標に先頭自身や連鎖の外の面を指定すれば DDERR_NOTFLIPPABLE。主面の連鎖は排他レベルでなければ DDERR_NOEXCLUSIVEMODE。DD_OK。"
 unsupported = [
     "DDFLIP_* 以外のフラグ",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddflip.golden: flip, flip.again, flip2, flip.target, flip.self, flip.back, plain.flip, flip.primary"]
 
@@ -6972,7 +6966,7 @@ contract = "DDSCAPS_FLIP を指定すれば、連鎖の次の面 (先頭は最�
 unsupported = [
     "読めない引数",
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddflip.golden: next.front, next.back, next2.front, next2.back1, next.primary"]
 
@@ -6983,7 +6977,7 @@ args = 2
 contract = "転送は同期なので flags 1 か 2 なら DD_OK。0 なら E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: bltstat1, bltstat2, bltstat0"]
 
@@ -6995,7 +6989,7 @@ contract = "付けたクリッパの番地を書いて DD_OK。付けていな�
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddclip.golden: getclipper.none"]
 
@@ -7007,7 +7001,7 @@ contract = "DDCKEY_SRCBLT の色のキーを書いて DD_OK。それ以外のフ
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: color_key.get, color_key.low", "ddkey.golden: getkey.set, getkey.low, getkey.high, getkey.none, getkey.flags"]
 
@@ -7022,7 +7016,7 @@ unsupported = [
     "16 ビットの面の DC",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["dddc.golden: getdc, getdc.nonnull, pix.ret, pix.get, fill, twice, getdc8, q.pixel, q.mem"]
 
@@ -7032,7 +7026,7 @@ name = "IDirectDrawSurface::GetFlipStatus"
 args = 2
 contract = "flags が 0 なら DDERR_INVALIDPARAMS、それ以外は DD_OK (Flip は即座に終わる)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddflip.golden: flipstatus=0x80070057", "ddflip.golden: flipstatus1=0x00000000"]
 
@@ -7045,7 +7039,7 @@ unsupported = [
     "8 ビットでない面の色表",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: indexed.get_palette.none, indexed.get_palette, indexed.same_palette, indexed.got.release"]
 
@@ -7057,7 +7051,7 @@ contract = "面の画素の形式を DDPIXELFORMAT に書いて DD_OK。"
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: pixfmt"]
 
@@ -7068,7 +7062,7 @@ args = 1
 contract = "表示の形式を変えないので失われず、DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: primary.lost, video.lost, image.lost"]
 
@@ -7080,7 +7074,7 @@ contract = "面の DC を消して DD_OK (画素のメモリは面のものな�
 unsupported = [
     "面の DC でないハンドル",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["dddc.golden: reldc, reldc.again, reldc.wrong, reldc8"]
 
@@ -7091,7 +7085,7 @@ args = 1
 contract = "失われないので DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: image.restore"]
 
@@ -7102,7 +7096,7 @@ args = 2
 contract = "面にクリッパを付け、その参照を一つ増やして DD_OK。クリッパに NULL なら外す。付け直しもでき、外れたクリッパの参照は一つ減る (実機: ddclip.golden)。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: primary.set_clipper", "ddclip.golden: setclipper, setempty, detach"]
 
@@ -7117,7 +7111,7 @@ unsupported = [
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
-    "主面の画素への直のアクセス",
+    "主面の画素への直のアクセス"
 ]
 verified = ["ddkey.golden: setkey.src, setkey.dest"]
 
@@ -7129,7 +7123,7 @@ contract = "8 ビットの面に色表を付け、その参照を一つ増やし
 unsupported = [
     "8 ビットの面でないか、色表を付けた面か、色表を外す呼び出し",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: indexed.set_palette"]
 
@@ -7141,7 +7135,7 @@ contract = "Lock を外して DD_OK。矩形に NULL なら全部の Lock を外
 unsupported = [
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddraw.golden: image.new", "ddlock.golden: unWrong, unA, unB, unAgain, unFullRect, unNull, un"]
 
@@ -7153,7 +7147,7 @@ contract = "新しい DirectDraw 本体と古い (v1) インターフェイス�
 unsupported = [
     "既定以外の表示装置",
     "集約 (pUnkOuter)",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["ddlegacy.golden: create, create-out"]
 
@@ -7166,7 +7160,7 @@ unsupported = [
     "IDirectDraw・IDirectDraw7 以外のインターフェイスを問い合わせる",
     "読めない引数",
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddlegacy.golden: qi-v1, qi-v1-same, qi-v7, qi-v7-out, qi-v7-rel, qi-null"]
 
@@ -7179,7 +7173,7 @@ unsupported = [
     "集約 (pUnkOuter)",
     "読めない引数",
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddlegacy.golden: surf-v1, surf-v1-out, surf-bigsize"]
 
@@ -7190,7 +7184,7 @@ args = 2
 contract = "表示モードを小さい記述 (0x6c) に書いて DD_OK — 縦横は同じ位置、形式は 0x48 から (実機: ddlegacy.golden)。"
 unsupported = [
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddlegacy.golden: mode, mode-wh"]
 
@@ -7200,7 +7194,7 @@ name = "IDirectDraw::SetDisplayMode"
 args = 4
 contract = "幅・高さ・深さの3引数で v7 の規則 (refresh・flags は 0) — 無いモードや 0 寸法は E_NOTIMPL (実機: ddlegacy.golden)。"
 unsupported = [
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddlegacy.golden: sdm-bogus, sdm-same, rdm"]
 
@@ -7212,7 +7206,7 @@ contract = "出力先が NULL か IDirectDrawSurface7・知らない IID なら 
 unsupported = [
     "読めない引数",
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddlegacy.golden: surf-qi-v7, surf-qi-v7-out"]
 
@@ -7223,7 +7217,7 @@ args = 2
 contract = "面の記述を小さい形 (0x6c) で書いて DD_OK — caps の 1 語までが v2 と同じ並び (実機: ddlegacy.golden)。"
 unsupported = [
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddlegacy.golden: surf-desc, surf-desc-wh"]
 
@@ -7236,7 +7230,7 @@ unsupported = [
     "DDSURFACEDESC でない大きさ",
     "読めない引数",
     "書けない出力先",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddlegacy.golden: surf-lock, lock-ptr-nonzero, lock-pitch, surf-unlock"]
 
@@ -7248,7 +7242,7 @@ contract = "塗りつぶしでないのに転送元が NULL なら E_INVALIDARG�
 unsupported = [
     "DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ",
     "DDBLTFX を伴う転送",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddlegacy.golden: surf-blt-null"]
 
@@ -7259,7 +7253,7 @@ args = 2
 contract = "オーバレイでない面なので E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: aodr"]
 
@@ -7270,7 +7264,7 @@ args = 4
 contract = "実機は E_NOTIMPL — 古い規格の名残。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: bb-null0, bb-flag"]
 
@@ -7282,7 +7276,7 @@ contract = "呼び返しが NULL なら E_INVALIDARG。付けた面が無けれ�
 unsupported = [
     "付けた面のある列挙",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: enumattach"]
 
@@ -7293,7 +7287,7 @@ args = 4
 contract = "呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: eoz-null, eoz-cb, eoz-flag"]
 
@@ -7305,7 +7299,7 @@ contract = "面の caps を書いて DD_OK。オフスクリーンのシステ�
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddsurfq.golden: scaps"]
 
@@ -7317,7 +7311,7 @@ contract = "オーバレイでない面なので 0x88760244。x と y には 0 �
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: gop, gop-xy"]
 
@@ -7328,7 +7322,7 @@ args = 3
 contract = "作ってある面なので DDERR_ALREADYINITIALIZED。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: sinit-null, sinit-dd"]
 
@@ -7339,7 +7333,7 @@ args = 3
 contract = "オーバレイでない面なので 0x88760244。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: sop"]
 
@@ -7352,7 +7346,7 @@ unsupported = [
     "オーバレイの実働",
     "読めない引数",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: uo-null"]
 
@@ -7363,7 +7357,7 @@ args = 2
 contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: uod, uod-flag"]
 
@@ -7374,7 +7368,7 @@ args = 3
 contract = "オーバレイでない面なので 0x88760244。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddrest.golden: uoz, uoz-null"]
 
@@ -7387,7 +7381,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddobj.golden: clip-qi-self, clip-qi-same, clip-qi-bogus, clip-qi-null, clip-qi-iunknown"]
 
@@ -7398,7 +7392,7 @@ args = 3
 contract = "作ってあるクリッパなので DDERR_ALREADYINITIALIZED (0x88760005) — 引数に関わらず (実機: ddobj.golden)。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddobj.golden: clip-init-null, clip-init-dd"]
 
@@ -7410,7 +7404,7 @@ contract = "出力先が NULL なら E_INVALIDARG。1 を書いて DD_OK — リ
 unsupported = [
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddobj.golden: clip-changed0, clip-changed0-val, clip-changed1, clip-changed1-val, clip-changed-null"]
 
@@ -7423,7 +7417,7 @@ unsupported = [
     "読めない引数",
     "書けない出力先",
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddobj.golden: pal-qi-self, pal-qi-same, pal-qi-bogus, pal-qi-iunknown"]
 
@@ -7434,7 +7428,7 @@ args = 4
 contract = "作ってあるパレットなので DDERR_ALREADYINITIALIZED (0x88760005) — 引数に関わらず (実機: ddobj.golden)。"
 unsupported = [
     "種類の違う DirectDraw のオブジェクト",
-    "DirectDraw のオブジェクトでないポインタ",
+    "DirectDraw のオブジェクトでないポインタ"
 ]
 verified = ["ddobj.golden: pal-init-null"]
 
@@ -7445,7 +7439,7 @@ args = 3
 contract = "規定の装置の IDirectSound を作る。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別のオブジェクト。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "規定でない装置の GUID",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: create-null-out, create, create-outer, create2, same-object"]
 
@@ -7465,7 +7459,7 @@ contract = "IID_IDirectSound は本体の同じポインタ、IID_IUnknown は�
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "読めない引数",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: qi-self, qi-unknown, qi-ds8, qi-notify, qi-bogus, qi-dsb, qi-self-same, qi-unk-same"]
 
@@ -7475,7 +7469,7 @@ name = "IDirectSound::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: qi-self"]
 
@@ -7485,7 +7479,7 @@ name = "IDirectSound::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 ならオブジェクトを外す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: rel-main, rel-fresh-1, rel-second, rel-third-only"]
 
@@ -7498,7 +7492,7 @@ unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "読めない引数",
     "書けない出力先",
-    "DSCAPS より小さい大きさ",
+    "DSCAPS より小さい大きさ"
 ]
 verified = ["dsound.golden: getcaps, caps-size, caps-flags, caps-minrate, caps-maxrate"]
 
@@ -7509,7 +7503,7 @@ args = 3
 contract = "NULL の窓かレベル 1-4 の外は E_INVALIDARG。1-4 は覚えて DS_OK。据え直せる。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
-    "装置でないオブジェクトの協調レベル",
+    "装置でないオブジェクトの協調レベル"
 ]
 verified = ["dsound.golden: coop-null-1, coop-win-1, coop-win-2, coop-win-3, coop-win-4, coop-win-0, coop-win-5, coop-win-ff, coop-back-2"]
 
@@ -7524,7 +7518,7 @@ unsupported = [
     "書けない出力先",
     "0x14 でない DSBUFFERDESC の大きさ",
     "PCM でない形式",
-    "大きすぎる音のバッファ",
+    "大きすぎる音のバッファ"
 ]
 verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop"]
 
@@ -7536,7 +7530,7 @@ contract = "NULL のバッファは出力 NULL と E_INVALIDARG。バッファ�
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでないオブジェクトの複写",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: dup-sec, dup-sec-out, dup-sec-same, dup-null, dup-null-out"]
 
@@ -7546,7 +7540,7 @@ name = "IDirectSound::Compact"
 args = 1
 contract = "何もせず DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: compact"]
 
@@ -7557,7 +7551,7 @@ args = 2
 contract = "実機のこの環境の値 0x00140004 を返す。SetSpeakerConfig では変わらない。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: getspk-hr, spk0, getspk2-hr, spk-after0, getspk3-hr, spk-afterff"]
 
@@ -7567,7 +7561,7 @@ name = "IDirectSound::SetSpeakerConfig"
 args = 2
 contract = "0 は DS_OK だが値は変わらない。0xffffffff は E_INVALIDARG。他の値は未測定。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: setspk-0, spk-after0, setspk-ff, spk-afterff"]
 
@@ -7577,7 +7571,7 @@ name = "IDirectSound::Initialize"
 args = 2
 contract = "作成済みの装置なので DSERR_ALREADYINITIALIZED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: init-null"]
 
@@ -7587,7 +7581,7 @@ name = "IDirectSoundBuffer::Initialize"
 args = 3
 contract = "装置か記述が NULL なら E_INVALIDARG。両方あれば作成済みなので DSERR_ALREADYINITIALIZED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: buf-init-null, buf-init-valid, buf-init-nods, buf-init-nodesc"]
 
@@ -7599,7 +7593,7 @@ contract = "NULL は E_INVALIDARG。二次バッファでは DSERR_INVALIDCALL�
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "読めない引数",
-    "PCM でない形式",
+    "PCM でない形式"
 ]
 verified = ["dsound.golden: buf-setfmt-null, buf-setfmt-same, buf-setfmt-diff, prim-setfmt"]
 
@@ -7609,7 +7603,7 @@ name = "IDirectSoundBuffer::Restore"
 args = 1
 contract = "lost でないバッファでも DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: buf-restore, prim-restore"]
 
@@ -7621,7 +7615,7 @@ contract = "IID_IDirectSoundNotify は本体の同じポインタ、IID_IUnknown
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "読めない引数",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: ntfy-qi-self, ntfy-qi-unknown, ntfy-self-same, ntfy-unk-same, ntfy-again-same, ntfy-rel2, ntfy-requery, ntfy-requery-same"]
 
@@ -7631,7 +7625,7 @@ name = "IDirectSoundNotify::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: ntfy-qi-self"]
 
@@ -7641,7 +7635,7 @@ name = "IDirectSoundNotify::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。0 なら Notify を外し、その Notify が支えていたバッファの見せる参照も既に 0 ならバッファも外す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: ntfy-rel, norel-release, life-nrel, use-nrel"]
 
@@ -7656,7 +7650,7 @@ unsupported = [
     "Notify でないオブジェクト",
     "Notify でない facade の本体",
     "バッファでない通知対象",
-    "大きすぎる通知の列",
+    "大きすぎる通知の列"
 ]
 verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-dupevent, snp-playing-set, snp-playing-clear, snp-signal-setup, ntfy-wait-pos, ntfy-wait-stop, nat-wait-stop, pos0-wait, startpos-wait, loop-wait1, loop-wait2, jump-wait, back-wait1, back-wait2, norel-wait, use-clear, use-set"]
 
@@ -7668,7 +7662,7 @@ contract = "IID_IDirectSoundBuffer は本体の同じポインタ、IID_IUnknown
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "読めない引数",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: buf-qi-self, buf-qi-unknown, buf-qi-notify, buf-qi-bogus, buf-self-same, buf-unk-same"]
 
@@ -7678,7 +7672,7 @@ name = "IDirectSoundBuffer::AddRef"
 args = 1
 contract = "参照の数を一つ増やし、増やした後の数を返す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: buf-qi-self"]
 
@@ -7688,7 +7682,7 @@ name = "IDirectSoundBuffer::Release"
 args = 1
 contract = "参照の数を一つ減らし、残りの数を返す。生きている Notify があれば、返す数が 0 でもバッファは Notify のために残る。無ければ 0 でオブジェクトを外す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DirectSound のオブジェクトでないポインタ",
+    "DirectSound のオブジェクトでないポインタ"
 ]
 verified = ["dsound.golden: buf-rel, life-bufrel, use-bufrel"]
 
@@ -7700,7 +7694,7 @@ contract = "DSBCAPS に実機の flags (制御に LOCSOFTWARE を足す) と大�
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: buf-getcaps-hr, buf-caps-flags, buf-caps-bytes"]
 
@@ -7712,7 +7706,7 @@ contract = "再生位置を書く。write は再生中なら少し先、止ま�
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: buf-pos0-hr, buf-pos0-play, buf-pos0-write, pos-advanced, pos-write-nonzero, pos-after-stop-zero"]
 
@@ -7724,7 +7718,7 @@ contract = "作ったときの PCM 形式を size の分だけ書き、written �
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bits"]
 
@@ -7736,7 +7730,7 @@ contract = "再生 1・ループ 4 の状態を書いて DS_OK。 @test(sake::ds
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: buf-status0-hr, buf-status0, status-playing, status-stopped, status-looping"]
 
@@ -7748,7 +7742,7 @@ contract = "音量を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_sc
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: getvol-hr, vol0"]
 
@@ -7759,7 +7753,7 @@ args = 2
 contract = "音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
-    "バッファでない DirectSound のオブジェクト",
+    "バッファでない DirectSound のオブジェクト"
 ]
 verified = ["dsound.golden: setvol-0, setvol-neg, setvol-pos, setvol-min"]
 
@@ -7771,7 +7765,7 @@ contract = "パンを書いて DS_OK。 @test(sake::dsound dsound::the_dsound_sc
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: getpan0-hr, pan0"]
 
@@ -7782,7 +7776,7 @@ args = 2
 contract = "パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
-    "バッファでない DirectSound のオブジェクト",
+    "バッファでない DirectSound のオブジェクト"
 ]
 verified = ["dsound.golden: setpan-0, setpan-neg, setpan-pos, setpan-over"]
 
@@ -7794,7 +7788,7 @@ contract = "再生の周波数を書いて DS_OK。0 は元の rate として読
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
-    "書けない出力先",
+    "書けない出力先"
 ]
 verified = ["dsound.golden: getfreq-hr, freq0, freq-after"]
 
@@ -7805,7 +7799,7 @@ args = 2
 contract = "周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG。再生中の実効周波数の変更時だけ出力を開き直す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
-    "バッファでない DirectSound のオブジェクト",
+    "バッファでない DirectSound のオブジェクト"
 ]
 verified = ["dsound.golden: setfreq-22050, setfreq-low, setfreq-high, setfreq-zero, freq-after"]
 
@@ -7818,7 +7812,7 @@ unsupported = [
     "DirectSound のオブジェクトでないポインタ",
     "バッファでない DirectSound のオブジェクト",
     "書けない出力先",
-    "一次バッファの Lock",
+    "一次バッファの Lock"
 ]
 verified = ["dsound.golden: lock-hr, lock-b1, lock-b2, lock-p2null, lockw-hr, lockw-b1, lockw-b2, lockw-p2null, lock-outside, lock-overrun, lock-zero"]
 
@@ -7829,7 +7823,7 @@ args = 5
 contract = "Lock の部分を返す。実機は DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
-    "バッファでない DirectSound のオブジェクト",
+    "バッファでない DirectSound のオブジェクト"
 ]
 verified = ["dsound.golden: unlock-hr, unlockw-hr"]
 
@@ -7848,7 +7842,7 @@ args = 1
 contract = "消費した PCM を渡し、出力を閉じて位置を保ち DS_OK。再生していたときは DSBPN_OFFSETSTOP を合図する。止まっていても DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
-    "バッファでない DirectSound のオブジェクト",
+    "バッファでない DirectSound のオブジェクト"
 ]
 verified = ["dsound.golden: stop-hr, status-stopped, pos-after-stop-zero, stop2-hr, stop-stopped"]
 
@@ -7859,7 +7853,7 @@ args = 2
 contract = "範囲の内なら再生位置を据えて DS_OK、外は E_INVALIDARG。再生中に前へ飛ばしたときは飛び越えた通知位置も合図する。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DirectSound のオブジェクトでないポインタ",
-    "バッファでない DirectSound のオブジェクト",
+    "バッファでない DirectSound のオブジェクト"
 ]
 verified = ["dsound.golden: setpos0-hr, setpos-outside, jump-setpos, jump-wait, back-setpos, back-wait2"]
 [[api]]
