@@ -59,7 +59,8 @@ fn load_image_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, _name, kin
         return Err(unsupported(API, "IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類"));
     }
     let Some(resources) = win.resources_of(hinst) else {
-        return Err(unsupported(API, "実行ファイルとゲストの DLL でないハンドル"));
+        // 実機は実行ファイルでもゲストの DLL でもないハンドルを ERROR_RESOURCE_DATA_NOT_FOUND で 0 とする (membad プローブの ldcur.mod_one は 0x714)。
+        return win.fail(env, at.thread, WinError::RESOURCE_DATA_NOT_FOUND, 0);
     };
     if resources.is_some() {
         return Err(unsupported(API, "資源のディレクトリのあるモジュールの像"));
@@ -90,7 +91,8 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
     };
     let module = if hinst == 0 { win.image_base } else { hinst };
     let Some(resources) = win.resources_of(module) else {
-        return Err(unsupported(API, "実行ファイルとゲストの DLL でないハンドル"));
+        // 実機は実行ファイルでもゲストの DLL でもないハンドルを ERROR_RESOURCE_DATA_NOT_FOUND で 0 とする (membad プローブの ldstr.mod_one は 0x714)。
+        return win.fail(env, at.thread, WinError::RESOURCE_DATA_NOT_FOUND, 0);
     };
     let Some(resources) = resources else {
         // 実機は資源のディレクトリの無いモジュールでも graceful に「無い」とする (membad プローブの nores.self)。

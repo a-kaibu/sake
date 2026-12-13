@@ -147,7 +147,10 @@ pub fn shared_icon(handle: Hcursor) -> Option<u32> {
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn load(win: &mut Windows, env: &mut Env<'_>, at: At, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
     if module != 0 {
-        let resources = win.resources_of(module).ok_or(unsupported(kind.api(), "実行ファイルとゲストの DLL でないハンドル"))?;
+        let Some(resources) = win.resources_of(module) else {
+            // 実機は実行ファイルでもゲストの DLL でもないハンドルを ERROR_RESOURCE_DATA_NOT_FOUND で 0 とする (membad プローブの ldcur.mod_one は 0x714)。
+            return win.fail(env, at.thread, WinError::RESOURCE_DATA_NOT_FOUND, 0);
+        };
         return match (resources.is_some(), kind) {
             (false, Kind::Icon | Kind::Cursor) => win.fail(env, at.thread, WinError::RESOURCE_DATA_NOT_FOUND, 0),
             (true, Kind::Cursor) => super::rescursor::load(win, env, at, module, name),

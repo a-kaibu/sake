@@ -250,6 +250,8 @@ static void *rgn;
 static void *brush2;
 static void *rgn2;
 static DWORD regkey;
+static DWORD hmself;
+static DWORD hkernel32;
 static void *gmove;
 static void *gptr;
 static void *dd7;
@@ -962,6 +964,8 @@ static void body(void) {
         }
         break;
     case 297: call_result = (DWORD)BitBlt((HANDLE)call_args[0], 0, 0, 1, 1, (HANDLE)call_args[0], 0, 0, 0xcc0020); break;
+    case 307: call_result = (DWORD)LoadStringA((void *)call_args[0], 7, (char *)(pages + 0x400), 8); break;
+    case 308: call_result = (DWORD)LoadCursorA((void *)call_args[0], (LPCSTR)1); break;
     case 306: call_result = SetPixel((HANDLE)colordc, 0, 0, call_args[0]); break;
     case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
     case 301: call_result = (DWORD)SetTextColor((HANDLE)dc, call_args[0]); break;
@@ -2108,6 +2112,8 @@ void entry(void) {
         if (RegOpenKeyExA(0x80000001u, "Software", 0, 0x20019, &kh) == 0) {
             regkey = (DWORD)kh;
         }
+        hmself = (DWORD)GetModuleHandleA(NULL);
+        hkernel32 = (DWORD)GetModuleHandleA("kernel32.dll");
         pages[0xb00] = 120; pages[0xb01] = 0;
     }
     measure("glock.brush", 188, (DWORD)brush, 0, 0);
@@ -2265,6 +2271,14 @@ void entry(void) {
     measure("comarg.flip_zeros", 230, (DWORD)(pages + 0x500), 0, 0);
     measure("strdib.info_wild", 236, 0, 1, 0);
     measure("frn.highbytes", 266, (DWORD)(pages2 + 0x600), 0, 0);
+    measure("frn.mod_null", 252, 0, 0, 0);
+    measure("frn.mod_self", 252, (DWORD)hmself, 0, 0);
+    measure("frn.mod_one", 252, 1, 0, 0);
+    measure("frn.mod_small", 252, 0x10000, 0, 0);
+    measure("frn.mod_k32", 252, (DWORD)hkernel32, 0, 0);
+    measure("frn.mod_stack", 252, (DWORD)pages, 0, 0);
+    measure("ldstr.mod_one", 307, 1, 0, 0);
+    measure("ldcur.mod_one", 308, 1, 0, 0);
     measure("clower.control", 265, (DWORD)(pages2 + 0x200), 0, 0);
     measure("clower.wild", 265, 0xdead0000, 0, 0);
     measure("clower.ro", 265, (DWORD)readonly_page, 0, 0);

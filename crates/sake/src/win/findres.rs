@@ -40,8 +40,9 @@ fn find_resource_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name, 
     let resources = match win.resources_of(module) {
         Some(Some(resources)) => resources,
         // 実機は資源のディレクトリの無いモジュールでも graceful に失敗する (membad プローブの nores.self は 0)。
-        Some(None) => return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0),
-        None => return Err(unsupported(API, "実行ファイルとゲストの DLL でないハンドル")),
+        // 実行ファイルでもゲストの DLL でもないハンドルも同じ — 例外も出ず ERROR_RESOURCE_DATA_NOT_FOUND
+        // (membad プローブの frn.mod_one/mod_small/mod_stack は 0x714)。
+        Some(None) | None => return win.fail(env, at.thread, WinError::RESOURCE_DATA_NOT_FOUND, 0),
     };
     if !resources.has_kind(&kind) {
         return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0);
