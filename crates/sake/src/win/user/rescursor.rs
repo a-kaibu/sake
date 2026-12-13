@@ -124,27 +124,42 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 資源のディレクトリの無いモジュールか、複数の言語なら `End`
-/// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
-pub(super) fn single(win: &Windows, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
+/// - 拒む: なし
+/// - 後: 選ばれた言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
+pub(super) fn single(win: &Windows, _api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
     // 実機は資源のディレクトリの無いモジュールでも graceful に「無い」とする (membad プローブの nores.self)。
     let Some(Some(resources)) = win.resources_of(module) else {
         return Ok(None);
     };
-    one_language(api, resources.languages(&Key::Id(kind), name))
+    Ok(one_language(resources.languages(&Key::Id(kind), name), crate::win::nls::default_locale(win)))
 }
 
-/// 言語ごとの在りかのうち、ただ一つのもの。
+/// 言語ごとの在りかのうち、実機の規則で選ばれる一つのもの。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 複数の言語なら `End`
-/// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
-pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Option<Data>, End> {
+/// - 拒む: なし
+/// - 後: 一つならそれ。複数なら中立・利用者の地域の第一言語・英語・最初の優先順。空なら `None` @test(the_rescursor_scenario_translated_matches_windows)
+pub(crate) fn one_language(languages: &[Data], locale: u32) -> Option<Data> {
     match languages {
-        [] => Ok(None),
-        [data] => Ok(Some(*data)),
-        _ => Err(unsupported(api, "複数の言語のある資源")),
+        [] => None,
+        // 一つだけなら言語が合わなくてもそれを読む (loadstr.golden の german.only)。
+        [data] => Some(*data),
+        // 実機測定: 複数なら中立 (言語 0) が最優先 (loadstr.golden の both.which は中立)、
+        // 中立が無ければ利用者の地域の第一言語 (日本語のマシンでは jp+de の塊から日本語)、
+        // それも無ければ英語 (loadstr.golden の ls320.deen は en)。利用者の地域であって
+        // スレッドの地域ではない (SetThreadLocale を 0x409 にしても日本語が選ばれた)。
+        // 資源の解決は塊の単位で、選んだ言語の塊に番号が無ければ見つからない (two.nonneutral)。
+        multiple => {
+            let primary = |langid: u32| langid & 0x3ff;
+            multiple
+                .iter()
+                .find(|data| data.language == 0)
+                .or_else(|| multiple.iter().find(|data| primary(u32::from(data.language)) == primary(locale) && primary(locale) != 0))
+                .or_else(|| multiple.iter().find(|data| primary(u32::from(data.language)) == primary(0x409)))
+                .or_else(|| multiple.first())
+                .copied()
+        }
     }
 }
 

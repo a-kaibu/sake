@@ -109,11 +109,7 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
     }
     let Some(resources) = resources else { return Err(state("文字列の表の有無")) };
     let block = u16::try_from(((id & 0xFFFF) / BLOCK).saturating_add(1)).map_err(|_| unsupported(API, "塊の番号"))?;
-    let found = match resources.languages(&Key::Id(RT_STRING), &Key::Id(block)) {
-        [] => None,
-        [data] => Some(*data),
-        _ => return Err(unsupported(API, "複数の言語のある文字列の表")),
-    };
+    let found = crate::win::user::rescursor::one_language(resources.languages(&Key::Id(RT_STRING), &Key::Id(block)), crate::win::nls::default_locale(win));
     let text = match found {
         Some(data) => block_string(win, env, module, data, id % BLOCK)?,
         None => None,

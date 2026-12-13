@@ -47,7 +47,7 @@ fn find_resource_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name, 
     if !resources.has_kind(&kind) {
         return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }
-    match one_language(API, resources.languages(&kind, &name))? {
+    match one_language(resources.languages(&kind, &name), crate::win::nls::default_locale(win)) {
         Some(data) => Ok(Reply::Return(module.wrapping_add(data.entry))),
         None => win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0),
     }

@@ -16,6 +16,8 @@
 
 IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
 IMPORT int WINAPI LoadStringA(HANDLE instance, DWORD id, char *buffer, int size);
+IMPORT HANDLE WINAPI FindResourceA(HANDLE module, const char *name, const char *type);
+IMPORT int WINAPI SetThreadLocale(DWORD locale);
 
 #define MARK 1234u
 #define FILL 160
@@ -70,6 +72,25 @@ void entry(void) {
     loaded("missing.in_block", exe, 4, FILL);
     loaded("missing.block", exe, 5000, FILL);
     loaded("german.only", exe, 100, FILL);
+    loaded("both.which", exe, 200, FILL);
+    loaded("two.nonneutral", exe, 201, FILL);
+    loaded("jp.vs.de", exe, 202, FILL);
+    {
+        /* FindResourceA の言語の規則 — 塊ごと: 1 は中立だけ、7 はドイツ語だけ、13 は中立+ドイツ語 */
+        put("findres.block1=");
+        put_hex((DWORD)(FindResourceA(exe, (const char *)1, (const char *)6) != 0));
+        put("\r\n");
+        put("findres.block7=");
+        put_hex((DWORD)(FindResourceA(exe, (const char *)7, (const char *)6) != 0));
+        put("\r\n");
+        put("findres.block13=");
+        put_hex((DWORD)(FindResourceA(exe, (const char *)13, (const char *)6) != 0));
+        put("\r\n");
+        put("findres.block21=");
+        put_hex((DWORD)(FindResourceA(exe, (const char *)21, (const char *)6) != 0));
+        put("\r\n");
+    }
+    loaded("ls320.deen", exe, 320, FILL);
     loaded("null.instance", NULL, 1, FILL);
     put("loadstr: exit\r\n");
     ExitProcess(42);

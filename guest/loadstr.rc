@@ -8,6 +8,7 @@ BEGIN
     2 "Café Latin"
     3 " ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ"
     20 "0123456789"
+    200 "both-neutral"
     65348 "high block"
 END
 
@@ -15,4 +16,23 @@ LANGUAGE 7, 1
 STRINGTABLE
 BEGIN
     100 "Deutsch"
+    200 "both-deutsch"
+    201 "de201"
+    202 "de202"
+    300 "de300"
+    320 "de320"
+END
+
+LANGUAGE 9, 1
+STRINGTABLE
+BEGIN
+    201 "en201"
+    320 "en320"
+END
+
+LANGUAGE 17, 1
+STRINGTABLE
+BEGIN
+    202 "jp202"
+    300 "jp300"
 END

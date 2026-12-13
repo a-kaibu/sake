@@ -43,7 +43,7 @@ const LOCALIZED: [u32; 3] = [0x0002, 0x0006, 0x006F];
 /// # 契約
 /// - 前: なし
 /// - 後: 932 の設定なら日本語 (日本)、他は英語 (米国)
-fn default_locale(win: &Windows) -> u32 {
+pub(crate) fn default_locale(win: &Windows) -> u32 {
     match win.code_page {
         CodePage::Japanese => JA_JP,
         CodePage::Western => EN_US,

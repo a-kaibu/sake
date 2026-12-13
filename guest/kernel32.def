@@ -14,6 +14,7 @@ lstrcpyA@8
 lstrcpynA@12
 lstrlenA@4
 GetThreadLocale@0
+SetThreadLocale@4
 GetUserDefaultLCID@0
 GetSystemDefaultLangID@0
 VirtualFree@12
