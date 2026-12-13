@@ -259,7 +259,7 @@ fn copy_line(win: &mut Windows, env: &mut Env<'_>, plan: &LinePlan<'_>, j: u32) 
             row_pixel_put(&mut dst_bytes, x, dst_depth, raw);
             continue;
         }
-        let Some(color) = super::surface::from_raw(raw, src_depth, src_pal) else { continue };
+        let color = super::surface::from_raw(raw, src_depth, src_pal);
         // 8 ビットへの GetDIBits は逆引きの表で番号を引く (距離の近さではない — 実機測定)。
         // SetDIBits で 8 ビットに写すときも逆引きの表で、転送先の色表から作られる — 
         // 3-3-2 の色表の場合を測定してある。

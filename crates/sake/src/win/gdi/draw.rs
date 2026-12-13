@@ -527,7 +527,7 @@ pub(super) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, w
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 色表の外の番号の画素か、色表が空の転送先なら `End`
+/// - 拒む: 色表が空の転送先なら `End`
 /// - 後: 同じ形式 (8 ビットは同じ色表) なら生の値のまま、違えば色を通して転送先の形式の値 (8 ビットは最も近い色の番号)
 /// - 失敗: 何も変えない
 fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u32, End> {
@@ -538,7 +538,7 @@ fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u3
     if source == dest && same_table {
         return Ok(raw);
     }
-    let color = from_raw(raw, source, from.palette()).ok_or(unsupported(api, "色表の外の番号の画素"))?;
+    let color = from_raw(raw, source, from.palette());
     // 8 ビットへの変換は逆引きの表 (距離の近さではない — GetDIBits で実機を測った規則と同じ表)。
     // 色表つきの転送元からは色表どうしの変換で最も近い色 (kikizake gdi の convert-8-from-4)。
     if dest == Depth::Indexed8 && !matches!(source, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) && super::colormap::is_runner_palette(to.palette()) {
@@ -3625,13 +3625,13 @@ pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y,
     let raw = to_raw_nearest(wanted, depth, palette).ok_or(unsupported(API, "色表が空の DIB"))?;
     paint(win, env, &target.pixels, at, |_, _, _| Ok(raw))?;
     // 返すのは書いた画素の色 (形式で表せる色へ丸めた後)。
-    let written = from_raw(raw, depth, palette).ok_or(state("書いた画素の色"))?;
+    let written = from_raw(raw, depth, palette);
     Ok(Reply::Return(written.colorref()))
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない、色表の外の番号の画素、帯を読めなければ `End`。clip の外なら CLR_INVALID
+/// - 拒む: DC でない、帯を読めなければ `End`。clip の外なら CLR_INVALID
 /// - 後: 画素の色の COLORREF
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
@@ -3661,7 +3661,7 @@ pub(super) fn get_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y]:
     let bytes = read_band(win, env, &target.pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     let raw = band.get(&bytes, coord(at.left)?, coord(at.top)?).ok_or(state("帯の外の画素"))?;
-    let found = from_raw(raw, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(API, "色表の外の番号の画素"))?;
+    let found = from_raw(raw, target.pixels.layout().depth(), target.pixels.palette());
     Ok(Reply::Return(found.colorref()))
 }
 

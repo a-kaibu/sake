@@ -177,7 +177,7 @@ fn read_color(win: &Windows, env: &mut Env<'_>, dib: &Dib, col: i64, row: i64) -
     let depth = dib.layout.depth();
     let x = u32::try_from(col).map_err(|_| state("画素の列"))?;
     let raw = super::dibcopy::row_pixel(&row_bytes, x, depth).ok_or(state("画素の値"))?;
-    let color = super::surface::from_raw(raw, depth, &dib.palette).ok_or(state("画素の色"))?;
+    let color = super::surface::from_raw(raw, depth, &dib.palette);
     let alpha = if depth == super::surface::Depth::Rgb32 { u8::try_from(raw >> 24).unwrap_or(0) } else { 255 };
     Ok(Some((color, alpha)))
 }

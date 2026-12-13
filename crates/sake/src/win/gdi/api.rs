@@ -505,7 +505,7 @@ fn pattern_alpha(bits: &[u8], layout: Layout, index: usize) -> u8 {
 ///
 /// # 契約
 /// - 前: 画素は `layout` の並びで `bits` の先頭から置いてある
-/// - 拒む: 形式の読めない画素 (色表の外の番号) なら `None`
+/// - 拒む: 並びの読めない画素なら `None`
 /// - 後: 見た目の行・列の画素の色
 fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) -> Option<Rgb> {
     let width = usize::try_from(layout.width()).ok()?;
@@ -517,12 +517,12 @@ fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) ->
     let start = memory_row.checked_mul(stride)?;
     let bytes = bits.get(start..start.checked_add(stride)?)?;
     let raw = super::dibcopy::row_pixel(bytes, column, layout.depth())?;
-    from_raw(raw, layout.depth(), palette)
+    Some(from_raw(raw, layout.depth(), palette))
 }
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: DIB_PAL_COLORS、読めない BITMAPINFO・画素、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、BI_RGB 以外の圧縮、幅が正でないか高さが 0 か大きすぎる DIB、大きすぎるビットマップ、色表の外の番号の画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 拒む: DIB_PAL_COLORS、読めない BITMAPINFO・画素、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、BI_RGB 以外の圧縮、幅が正でないか高さが 0 か大きすぎる DIB、大きすぎるビットマップなら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: NULL なら 0。他はビットマップ全体 (見た目の行順) を写した模様のブラシを作りハンドルを返す。模様はビットマップ自身の幅と高さで並ぶ (kikizake gdi — 8x8 より小さくても大きくてもその大きさ)。ブラシは写しなので元のビットマップを消しても残る (guest/gdipat.golden)
 /// - 変える: env, win.gdi
 /// - 失敗: 変えうる env — 見出しと画素を読むために借りる
@@ -590,7 +590,7 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, at: At, [pa
     let mut cells = Vec::with_capacity(count);
     let mut alpha = Vec::with_capacity(count);
     for index in 0..count {
-        cells.push(pattern_color(&bits, layout, &colors, index).ok_or(unsupported(API, "色表の外の番号の画素"))?);
+        cells.push(pattern_color(&bits, layout, &colors, index).ok_or(state("画素の並び"))?);
         if depth == Depth::Rgb32 {
             alpha.push(pattern_alpha(&bits, layout, index));
         }

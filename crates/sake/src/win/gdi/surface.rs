@@ -278,21 +278,25 @@ pub fn to_raw_nearest(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32>
     }
 }
 
-/// 生の画素の色。8 ビットは色表を引く (表の外の番号なら `None`)。上の 8 ビット (32 ビット) と
+/// 生の画素の色。8 ビットは色表を引く — 表の外の番号は黒 (membad プローブの pxout.two/three —
+/// clrused の外のメモリに色が仕込んでも読まず黒になる)。上の 8 ビット (32 ビット) と
 /// 上の 1 ビット (16 ビット) は色に含めない。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 8 ビットで色表の外の番号なら `None` @test(colors_round_trip)
-/// - 後: 8 ビットは色表の色、16 ビットは 5 ビットを広げた色、24・32 ビットは下の 3 バイトの色。形式の幅の外のビットは見ない @test(depths_name_their_bits)
+/// - 拒む: なし
+/// - 後: 8 ビットは色表の色 (外は黒)、16 ビットは 5 ビットを広げた色、24・32 ビットは下の 3 バイトの色。形式の幅の外のビットは見ない @test(depths_name_their_bits)
 #[must_use]
-pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
+pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Rgb {
     let [blue, green, red, _] = raw.to_le_bytes();
     match depth {
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => palette.get(usize::try_from(raw & depth.mask()).ok()?).map(|quad| quad.rgb()),
-        Depth::Rgb555 => Some(Rgb { red: widen5(raw >> 10), green: widen5(raw >> 5), blue: widen5(raw) }),
-        Depth::Rgb565 => Some(Rgb { red: widen5(raw >> 11), green: widen6(raw >> 5), blue: widen5(raw) }),
-        Depth::Rgb24 | Depth::Rgb32 => Some(Rgb { red, green, blue }),
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
+            let black = Rgb { red: 0, green: 0, blue: 0 };
+            usize::try_from(raw & depth.mask()).ok().and_then(|index| palette.get(index)).map_or(black, |quad| quad.rgb())
+        }
+        Depth::Rgb555 => Rgb { red: widen5(raw >> 10), green: widen5(raw >> 5), blue: widen5(raw) },
+        Depth::Rgb565 => Rgb { red: widen5(raw >> 11), green: widen6(raw >> 5), blue: widen5(raw) },
+        Depth::Rgb24 | Depth::Rgb32 => Rgb { red, green, blue },
     }
 }
 

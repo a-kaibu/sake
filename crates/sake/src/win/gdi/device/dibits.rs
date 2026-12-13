@@ -268,9 +268,9 @@ pub(super) fn copy(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, di
                 let value = if same {
                     raw
                 } else {
-                    let rgb = from_raw(raw, from, src.palette).ok_or(unsupported(api, "色表の外の番号の画素"))?;
+                    let rgb = from_raw(raw, from, src.palette);
                     let mapped = if to == Depth::Indexed1 { rgb.nearest(dst.palette) } else { to_raw(rgb, to, dst.palette) };
-                    mapped.ok_or(unsupported(api, "色表の外の番号の画素"))?
+                    mapped.ok_or(unsupported(api, "色表が空の DIB"))?
                 };
                 output.put(&mut row, x, 0, value).ok_or(state("画素の位置"))?;
             }

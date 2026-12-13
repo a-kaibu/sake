@@ -1135,6 +1135,26 @@ static void body(void) {
         call_result = (DWORD)StretchDIBits((HANDLE)colordc, 0, 0, 2, 2, 0, 0, 2, 2, (const void *)(h + 0x400), (const void *)h, 0, 0xcc0020);
         break;
     }
+    case 333: {
+        /* pxout — 8 ビット・clrused=args1 の DIB で画素を全部 args2 にして SetDIBits し、(0,0) の色を返す。
+           色表は項目 0=赤・1=緑・他は 0 */
+        static unsigned char h[2048];
+        int bi;
+        for (bi = 0; bi < 2048; bi = bi + 1) h[bi] = 0;
+        h[0] = 40; h[4] = 2; h[8] = 2; h[12] = 1; h[14] = 8;
+        h[32] = (unsigned char)call_args[1];
+        h[33] = (unsigned char)(call_args[1] >> 8);
+        /* 色表: 項目 0 は赤 (0x000000ff = BGRA で ff,00,00,00)、項目 1 は緑 */
+        h[40] = 0x00; h[41] = 0x00; h[42] = 0xff; h[43] = 0;
+        h[44] = 0x00; h[45] = 0xff; h[46] = 0x00; h[47] = 0;
+        /* clrused の外のメモリには青と白を仕込む — 実機が色表の外を読むか黒にするかの判別 */
+        h[48] = 0xff; h[49] = 0x00; h[50] = 0x00; h[51] = 0;
+        h[52] = 0xff; h[53] = 0xff; h[54] = 0xff; h[55] = 0;
+        for (bi = 0; bi < 16; bi = bi + 1) h[0x400 + bi] = (unsigned char)call_args[2];
+        SetDIBits((HANDLE)dc, (HANDLE)dibsec, 0, 2, (const void *)(h + 0x400), (const void *)h, 0);
+        call_result = GetPixel((HANDLE)colordc, 0, 0);
+        break;
+    }
     case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
     case 301: call_result = (DWORD)SetTextColor((HANDLE)dc, call_args[0]); break;
     case 302: call_result = (DWORD)SetBkColor((HANDLE)dc, call_args[0]); break;
@@ -2787,6 +2807,13 @@ void entry(void) {
     measure("cdibused.used3in1", 331, 1, 3, 0);
     measure("cdibused.bit2", 331, 2, 0, 0);
     measure("strdibbit.bit2", 332, 2, 0, 0);
+    measure("pxout.ctl0", 333, 0, 2, 0);
+    measure("pxout.ctl1", 333, 0, 2, 1);
+    measure("pxout.two", 333, 0, 2, 2);
+    measure("pxout.three", 333, 0, 2, 3);
+    measure("pxout.five", 333, 0, 2, 5);
+    measure("pxout.big", 333, 0, 2, 255);
+    measure("pxout.full5", 333, 0, 0, 5);
     measure("etorect.wild", 234, 1, 0, 0);
     measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
     measure("etorect.null", 234, 0, 0, 0);
