@@ -5106,7 +5106,7 @@ module = "winmm"
 name = "mixerGetControlDetailsA"
 args = 3
 contract = "1 チャンネル・値一つの MIXERCONTROLDETAILS で、コントロールの今の値 (変えていなければ表の初めの値) を書いて MMSYSERR_NOERROR。無いコントロールは MIXERR_INVALCONTROL。最後のエラーは変えない。"
-unsupported = ["開いていないミキサーのハンドルか装置の番号", "MIXER_GETCONTROLDETAILSF_LISTTEXT・MIXER_OBJECTF の指定", "読めない MIXERCONTROLDETAILS", "測っていない形の MIXERCONTROLDETAILS", "書けない MIXERCONTROLDETAILS の値"]
+unsupported = ["MIXER_GETCONTROLDETAILSF_LISTTEXT・MIXER_OBJECTF の指定", "読めない MIXERCONTROLDETAILS", "測っていない形の MIXERCONTROLDETAILS", "書けない MIXERCONTROLDETAILS の値"]
 verified = ["mixer.golden: details, set.read, set.big.read, details.bad, keep.read"]
 
 [[api]]
@@ -5122,7 +5122,7 @@ module = "winmm"
 name = "mixerGetLineControlsA"
 args = 3
 contract = "線の全てのコントロール (MIXER_GETLINECONTROLSF_ALL) の MIXERCONTROLA を表から並べて書いて MMSYSERR_NOERROR (名前の 0 の後ろは書かない)。最後のエラーは変えない。"
-unsupported = ["開いていないミキサーのハンドルか装置の番号", "MIXER_GETLINECONTROLSF_ONEBYID・ONEBYTYPE の引き方", "読めない MIXERLINECONTROLSA", "測っていない大きさの MIXERLINECONTROLSA か MIXERCONTROLA", "無い線のコントロール", "線のコントロールの数と違う cControls", "書けない MIXERCONTROLA"]
+unsupported = ["MIXER_GETLINECONTROLSF_ONEBYID・ONEBYTYPE の引き方", "読めない MIXERLINECONTROLSA", "測っていない大きさの MIXERLINECONTROLSA か MIXERCONTROLA", "無い線のコントロール", "線のコントロールの数と違う cControls", "書けない MIXERCONTROLA"]
 verified = ["mixer.golden: controls, control"]
 
 [[api]]
@@ -5130,7 +5130,7 @@ module = "winmm"
 name = "mixerGetLineInfoA"
 args = 3
 contract = "行き先・源・線の番号で Windows 実機の線の表を引き、あれば MIXERLINEA を書いて MMSYSERR_NOERROR (名前の 0 の後ろは書かない。行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない)。"
-unsupported = ["開いていないミキサーのハンドルか装置の番号", "読めない MIXERLINEA", "測っていない大きさの MIXERLINEA", "無い行き先の源", "測っていない MIXER_GETLINEINFOF の引き方", "書けない MIXERLINEA"]
+unsupported = ["読めない MIXERLINEA", "測っていない大きさの MIXERLINEA", "無い行き先の源", "測っていない MIXER_GETLINEINFOF の引き方", "書けない MIXERLINEA"]
 verified = ["mixer.golden: dest, line, source, byid, byid.bad"]
 
 [[api]]
@@ -5154,7 +5154,7 @@ module = "winmm"
 name = "mixerSetControlDetails"
 args = 3
 contract = "音量のコントロールの値を、Bounds の範囲なら覚えて MMSYSERR_NOERROR (最後のエラーは変えない。開き直しても残る)。範囲の外は覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS。"
-unsupported = ["開いていないミキサーのハンドルか装置の番号", "MIXER_GETCONTROLDETAILSF_LISTTEXT・MIXER_OBJECTF の指定", "読めない MIXERCONTROLDETAILS", "測っていない形の MIXERCONTROLDETAILS", "無いか音量でないコントロールの値を変える", "読めない MIXERCONTROLDETAILS の値"]
+unsupported = ["MIXER_GETCONTROLDETAILSF_LISTTEXT・MIXER_OBJECTF の指定", "読めない MIXERCONTROLDETAILS", "測っていない形の MIXERCONTROLDETAILS", "無いか音量でないコントロールの値を変える", "読めない MIXERCONTROLDETAILS の値"]
 verified = ["mixer.golden: set, set.big, set.back, keep.set, keep.back"]
 
 [[api]]

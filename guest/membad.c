@@ -187,6 +187,8 @@ IMPORT void *WINAPI HeapCreate(DWORD flags, DWORD initial, DWORD max);
 IMPORT void *WINAPI CreateWindowExA(DWORD exstyle, LPCSTR cls, LPCSTR title, DWORD style, int x, int y, int w, int h, void *parent, void *menu, void *inst, void *param);
 IMPORT void *WINAPI LoadCursorA(void *inst, LPCSTR name);
 IMPORT unsigned int WINAPI mixerGetDevCapsA(unsigned int id, void *caps, unsigned int size);
+IMPORT unsigned int WINAPI mixerOpen(void **hmx, unsigned int id, unsigned int cb, unsigned int inst, unsigned int flags);
+IMPORT unsigned int WINAPI mixerGetLineInfoA(void *hmx, void *info, unsigned int flags);
 IMPORT int WINAPI GetMenuState(void *menu, unsigned int id, unsigned int flags);
 IMPORT DWORD WINAPI CharLowerA(char *text);
 IMPORT int WINAPI GetStringTypeW(DWORD kind, const void *text, int len, void *types);
@@ -262,6 +264,7 @@ static DWORD mainhwnd;
 static void *gmove;
 static void *gptr;
 static void *dd7;
+static void *hmixer;
 static void *d3d7;
 static void *surf;
 static DWORD ddvt[31];
@@ -1000,6 +1003,15 @@ static void body(void) {
         call_result = (DWORD)TranslateMessage((const void *)(pages + 0xc60));
         break;
     }
+    case 319: {
+        /* mixerGetLineInfoA — hmx=args0。MIXERLINE は pages+0x400: cbStruct= 168・dwDestination=0 */
+        DWORD *ml = (DWORD *)(pages + 0x400);
+        int mi;
+        for (mi = 0; mi < 42; mi = mi + 1) ml[mi] = 0;
+        ml[0] = 168;
+        call_result = mixerGetLineInfoA((void *)call_args[0], (void *)(pages + 0x400), 0);
+        break;
+    }
     case 317: {
         /* ToAsciiEx — vk=args0。state は pages+0xc80 の 256 バイトで、使う前にゼロにする */
         int zi;
@@ -1316,6 +1328,8 @@ void entry(void) {
         hr = DirectDrawCreateEx(NULL, &dd7, IID_DD7_BYTES, NULL);
         line("ddcreate", (DWORD)hr);
         line("dd7", (DWORD)dd7);
+        mixerOpen(&hmixer, 0, 0, 0, 0);
+        line("hmixer", (DWORD)hmixer);
         {
             /* IID_IDirect3D7 = f5049e77-4861-11d2-a407-00a0c90629a8 */
             static const unsigned char IID_D3D7_BYTES[16] = {0x77, 0x9e, 0x04, 0xf5, 0x61, 0x48, 0xd2, 0x11, 0xa4, 0x07, 0x00, 0xa0, 0xc9, 0x06, 0x29, 0xa8};
@@ -2530,6 +2544,11 @@ void entry(void) {
     measure("toascii.vk256", 317, 0x100, 0, 0);
     measure("toascii.vk300", 317, 0x12c, 0, 0);
     measure("toascii.vkwild", 317, 0xffff, 0, 0);
+    measure("mxline.control", 319, (DWORD)hmixer, 0, 0);
+    measure("mxline.null", 319, 0, 0, 0);
+    measure("mxline.one", 319, 1, 0, 0);
+    measure("mxline.zeros", 319, (DWORD)(pages + 0x500), 0, 0);
+    measure("mxline.devid", 319, 1 + 0x10000, 0, 0);
     measure("tm.control", 318, 0x41, 0, 0);
     measure("tm.vk256", 318, 0x100, 0, 0);
     measure("tm.vkwild", 318, 0xffff, 0, 0);

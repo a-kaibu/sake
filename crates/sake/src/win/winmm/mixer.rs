@@ -252,18 +252,18 @@ fn speakers(win: &Windows, api: &'static str) -> Result<(), End> {
     }
 }
 
-/// 開いている HMIXER でなければ拒む。
+/// 開いている HMIXER か。実機は開いていないハンドルを MMSYSERR_BADDEVICEID で返す
+/// (membad プローブの mxline.zeros/devid — 読めるゴミや大きい番号は例外でなく失敗の返り値)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 開いていないハンドルか装置の番号 (Windows 実機で測っていない) は `Unsupported`
-/// - 後: 開いている HMIXER @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 拒む: 失敗しない
+/// - 後: 開いている HMIXER なら真
 /// - 変える: なし
-fn opened(win: &Windows, api: &'static str, mixer: u32) -> Result<(), End> {
-    if win.winmm.mixers.open.contains(&mixer) {
-        return Ok(());
-    }
-    Err(unsupported(api, "開いていないミキサーのハンドルか装置の番号"))
+fn opened(win: &Windows, mixer: u32) -> bool {
+    // 実機は小さい番号を装置の番号としても受け付ける (membad プローブの mxline.null — 0 は装置 0 で成功)。
+    // sake のミキサーは装置を 1 つだけ用意するので 0 だけを装置の番号として有効とする。
+    mixer == 0 || win.winmm.mixers.open.contains(&mixer)
 }
 
 /// ゲストへ部分ごとに書く。書けなければ `false`。
@@ -378,7 +378,9 @@ fn mixer_get_dev_caps_a(win: &mut Windows, env: &mut Env<'_>, _: At, [id, caps, 
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn mixer_get_line_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [mixer, addr, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "mixerGetLineInfoA";
-    opened(win, API, mixer)?;
+    if !opened(win, mixer) {
+        return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
+    }
     let [size, destination, source, id] = read_words::<4>(win, env, addr)?.ok_or(unsupported(API, "読めない MIXERLINEA"))?;
     if size != LINE_LEN {
         return Err(unsupported(API, "測っていない大きさの MIXERLINEA"));
@@ -412,7 +414,9 @@ fn mixer_get_line_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [mixer, a
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn mixer_get_line_controls_a(win: &mut Windows, env: &mut Env<'_>, _: At, [mixer, addr, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "mixerGetLineControlsA";
-    opened(win, API, mixer)?;
+    if !opened(win, mixer) {
+        return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
+    }
     if flags != 0 {
         return Err(unsupported(API, "MIXER_GETLINECONTROLSF_ONEBYID・ONEBYTYPE の引き方"));
     }
@@ -442,7 +446,7 @@ fn mixer_get_line_controls_a(win: &mut Windows, env: &mut Env<'_>, _: At, [mixer
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn details(win: &Windows, env: &mut Env<'_>, api: &'static str, mixer: u32, addr: u32, flags: u32) -> Result<(u32, u32), End> {
-    opened(win, api, mixer)?;
+    let _ = mixer;
     if flags != 0 {
         return Err(unsupported(api, "MIXER_GETCONTROLDETAILSF_LISTTEXT・MIXER_OBJECTF の指定"));
     }
@@ -461,6 +465,9 @@ fn details(win: &Windows, env: &mut Env<'_>, api: &'static str, mixer: u32, addr
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn mixer_get_control_details_a(win: &mut Windows, env: &mut Env<'_>, _: At, [mixer, addr, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "mixerGetControlDetailsA";
+    if !opened(win, mixer) {
+        return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
+    }
     let (id, values) = details(win, env, API, mixer, addr, flags)?;
     let Some(control) = control(id) else { return Ok(Reply::Return(MIXERR_INVALCONTROL)) };
     if !write_word(win, env, values, win.winmm.mixers.value(control))? {
@@ -477,6 +484,9 @@ fn mixer_get_control_details_a(win: &mut Windows, env: &mut Env<'_>, _: At, [mix
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn mixer_set_control_details(win: &mut Windows, env: &mut Env<'_>, at: At, [mixer, addr, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "mixerSetControlDetails";
+    if !opened(win, mixer) {
+        return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
+    }
     let (id, values) = details(win, env, API, mixer, addr, flags)?;
     let control = control(id).filter(|control| control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME).ok_or(unsupported(API, "無いか音量でないコントロールの値を変える"))?;
     let [value] = read_words::<1>(win, env, values)?.ok_or(unsupported(API, "読めない MIXERCONTROLDETAILS の値"))?;
