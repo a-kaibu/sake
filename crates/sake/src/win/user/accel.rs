@@ -278,7 +278,7 @@ pub enum Place {
 pub fn place(win: &Windows, menu: u32, cmd: u16) -> Result<Place, End> {
     const API: &str = "TranslateAcceleratorA";
     let menus = &win.user.menus;
-    let Some((owner, index)) = menus.find_command(menu, cmd).ok_or(unsupported(API, "壊したウィンドウのメニュー"))? else {
+    let Some((owner, index)) = menus.find_command(menu, u32::from(cmd)).ok_or(unsupported(API, "壊したウィンドウのメニュー"))? else {
         return Ok(Place::Missing);
     };
     let grayed = menus.get(owner).and_then(|found| found.items.get(index)).is_some_and(|found| found.grayed);
@@ -291,7 +291,7 @@ pub fn place(win: &Windows, menu: u32, cmd: u16) -> Result<Place, End> {
     let top = menus.get(menu).map(|found| found.items.as_slice()).unwrap_or_default();
     for (position, item) in top.iter().enumerate() {
         let Target::Popup(sub) = item.target else { continue };
-        if menus.find_command(sub, cmd).flatten() != Some((owner, index)) {
+        if menus.find_command(sub, u32::from(cmd)).flatten() != Some((owner, index)) {
             continue;
         }
         if item.grayed || popup_path_grayed(win, sub, owner) {
@@ -380,7 +380,7 @@ fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, 
     let Some(cmd) = matching(rows, input)? else {
         return Ok(Reply::Return(0));
     };
-    if super::menus::SYSTEM_ITEMS.contains(&cmd) {
+    if super::menus::SYSTEM_ITEMS.contains(&u32::from(cmd)) {
         return Err(unsupported(API, "システムメニューの番号"));
     }
     if window.style & (WS_DISABLED | WS_MINIMIZE) != 0 {

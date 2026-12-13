@@ -90,7 +90,7 @@ const ODT_MENU: u32 = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
     /// WM_COMMAND の番号。
-    Command(u16),
+    Command(u32),
     /// サブメニューのハンドル。
     Popup(u32),
 }
@@ -210,8 +210,13 @@ impl Menus {
     /// - 拒む: メニューでないハンドルは `None`
     /// - 後: 見つかれば項目を持つメニューのハンドルと位置、無ければ `Some(None)` @test(sake::menustate menustate::the_default_host_matches_windows)
     #[must_use]
-    pub fn find_command(&self, handle: u32, id: u16) -> Option<Option<(u32, usize)>> {
+    pub fn find_command(&self, handle: u32, id: u32) -> Option<Option<(u32, usize)>> {
         self.menus.get(&handle)?;
+        // 実機は 0xffffffff の番号の項目を入れられても引けない (membad プローブの appendmenu.idbig) —
+        // -1 は内部で「無し」の番兵と衝突する。
+        if id == u32::MAX {
+            return Some(None);
+        }
         let mut pending = vec![(handle, 0usize)];
         while let Some((at, index)) = pending.pop() {
             let Some(item) = self.menus.get(&at).and_then(|menu| menu.items.get(index)) else { continue };
@@ -279,7 +284,7 @@ impl Menus {
     /// - 拒む: メニューでないハンドルは `None`
     /// - 後: その番号の項目があれば最初のものを消して `Some(true)`、無ければ何も変えずに `Some(false)` @test(the_delphiapp_scenario_translated_matches_windows)
     /// - 変える: self.menus
-    pub fn delete_command(&mut self, handle: u32, id: u16) -> Option<bool> {
+    pub fn delete_command(&mut self, handle: u32, id: u32) -> Option<bool> {
         let Some((owner, at)) = self.find_command(handle, id)? else {
             return Some(false);
         };
@@ -410,7 +415,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
             return Err(unsupported(API, "名前の空のメニューの項目 (区切り)"));
         }
         let target = match id {
-            Some(id) => Target::Command(id),
+            Some(id) => Target::Command(u32::from(id)),
             None => Target::Popup(parse(reader, menus, depth.saturating_add(1))?),
         };
         menu.items.push(Item { checked: flags & MF_CHECKED != 0, separator: false, grayed: flags & MF_GRAYED != 0, target, text, measured: false });
@@ -510,7 +515,7 @@ fn get_menu_item_id(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, positio
     }
     match win.user.menus.target(menu, position) {
         None => win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, u32::MAX),
-        Some(Some(Target::Command(id))) => Ok(Reply::Return(u32::from(id))),
+        Some(Some(Target::Command(id))) => Ok(Reply::Return(id)),
         Some(Some(Target::Popup(_))) => Ok(Reply::Return(u32::MAX)),
         Some(None) => win.fail(env, at.thread, WinError::INVALID_PARAMETER, u32::MAX),
     }
@@ -742,7 +747,7 @@ pub(super) fn calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd
     let flags = menu.bar.flags();
     for (position, (item, &(text, _))) in menu.items.iter().zip(&widths).enumerate().filter(|(_, (item, _))| !item.measured) {
         let item = match item.target {
-            Target::Command(id) => u32::from(id),
+            Target::Command(id) => id,
             Target::Popup(sub) => sub,
         };
         let position = u32::try_from(position).map_err(|_| unsupported(LAYOUT, "多すぎる項目"))?;

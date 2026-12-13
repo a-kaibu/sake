@@ -31,7 +31,7 @@ pub static APIS: [Api; 4] = [
 ];
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。
-pub(super) const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
+pub(super) const SYSTEM_ITEMS: [u32; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
 /// GCL_HICON。
 const GCL_HICON: u32 = (-14i32).cast_unsigned();
 /// MF_BYCOMMAND。
@@ -80,11 +80,10 @@ fn delete_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, flags]
             if item == 0 {
                 return Err(unsupported(API, "区切りの ID"));
             }
-            let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える ID"))?;
             if win.user.menus.get(menu).is_none() {
                 return Err(unsupported(API, "実機で測っていない無いメニュー"));
             }
-            win.user.menus.delete_command(menu, id).unwrap_or(false)
+            win.user.menus.delete_command(menu, item).unwrap_or(false)
         }
         MF_BYPOSITION => {
             if win.user.menus.get(menu).is_none() {

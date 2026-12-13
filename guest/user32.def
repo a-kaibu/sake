@@ -1,5 +1,6 @@
 LIBRARY user32.dll
 EXPORTS
+AppendMenuA@16
 RegisterClassA@4
 UnregisterClassA@8
 CreateWindowExA@48

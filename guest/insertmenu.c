@@ -40,6 +40,7 @@ IMPORT UINT WINAPI GetMenuState(HMENU menu, UINT item, UINT flags);
 IMPORT BOOL WINAPI InsertMenuItemA(HMENU menu, UINT item, BOOL by_position, const MENUITEMINFOA *info);
 IMPORT HMENU WINAPI CreateMenu(void);
 IMPORT HMENU WINAPI CreatePopupMenu(void);
+IMPORT BOOL WINAPI AppendMenuA(HMENU menu, UINT flags, UINT id, LPCSTR name);
 IMPORT BOOL WINAPI InsertMenuA(HMENU menu, UINT item, UINT flags, UINT id, LPCSTR name);
 IMPORT int WINAPI GetMenuStringA(HMENU menu, UINT item, char *text, int size, UINT flags);
 
@@ -228,6 +229,10 @@ void entry(void) {
         value("im.checked", (DWORD)InsertMenuA(fresh, 3, MF_BYPOSITION | 8, 103, "Checked"));
         SetLastError(MARK);
         value("im.badmenu", (DWORD)InsertMenuA((HMENU)0x1234, 0, MF_BYPOSITION, 104, "Bad"));
+        SetLastError(MARK);
+        value("im.append", (DWORD)AppendMenuA(fresh, 0, 105, "Appended"));
+        SetLastError(MARK);
+        value("im.append.big", (DWORD)AppendMenuA(fresh, 0, 0x10001, "BigId"));
         dump("im.items", fresh);
     }
 

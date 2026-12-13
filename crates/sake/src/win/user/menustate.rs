@@ -63,14 +63,7 @@ fn get_menu_state(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, fla
         return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, MISSING);
     }
     let found = match flags {
-        MF_BYCOMMAND => {
-            // 実機は 16 ビットを超える番号をそのまま引いて見付けずに -1 を返す (membad プローブの
-            // menustate.id64k/idbig)。u16 に収まらない番号はどの項目の番号でもないので見付からない。
-            match u16::try_from(item) {
-                Ok(id) => menus.find_command(menu, id).flatten(),
-                Err(_) => None,
-            }
-        }
+        MF_BYCOMMAND => menus.find_command(menu, item).flatten(),
         MF_BYPOSITION => {
             if item.cast_signed() < 0 {
                 return Err(unsupported(API, "負の位置"));
@@ -130,7 +123,7 @@ fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, ite
     }
     let found = match by_position {
         FALSE => {
-            let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
+            let id = item;
             win.user.menus.find_command(menu, id).flatten()
         }
         _ => {

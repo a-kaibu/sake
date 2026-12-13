@@ -192,6 +192,7 @@ IMPORT int WINAPI GetStringTypeW(DWORD kind, const void *text, int len, void *ty
 IMPORT int WINAPI LCMapStringW(DWORD locale, DWORD flags, const void *text, int len, void *dest, int room);
 IMPORT long WINAPI CreateStreamOnHGlobal(void *global, int freeonrelease, void **out);
 IMPORT long WINAPI OleLoadPicture(void *stream, long size, int runmode, void *iid, void **out);
+IMPORT int WINAPI AppendMenuA(HANDLE menu, unsigned flags, unsigned id, LPCSTR name);
 IMPORT int WINAPI InsertMenuA(HANDLE menu, unsigned pos, unsigned flags, unsigned id, LPCSTR name);
 IMPORT HANDLE WINAPI CreateMenu(void);
 IMPORT int WINAPI PolylineTo(HANDLE dc, void *points, DWORD count);
@@ -966,6 +967,13 @@ static void body(void) {
     case 297: call_result = (DWORD)BitBlt((HANDLE)call_args[0], 0, 0, 1, 1, (HANDLE)call_args[0], 0, 0, 0xcc0020); break;
     case 307: call_result = (DWORD)LoadStringA((void *)call_args[0], 7, (char *)(pages + 0x400), 8); break;
     case 308: call_result = (DWORD)LoadCursorA((void *)call_args[0], (LPCSTR)1); break;
+    case 309: {
+        /* AppendMenuA with id args0 — 成功したら GetMenuState で読み返す */
+        void *menu = CreateMenu();
+        DWORD r = (DWORD)AppendMenuA(menu, 0, (unsigned int)call_args[0], "x");
+        call_result = r ? (DWORD)GetMenuState(menu, (unsigned int)call_args[0], 0) + 0x1000000u : r;
+        break;
+    }
     case 306: call_result = SetPixel((HANDLE)colordc, 0, 0, call_args[0]); break;
     case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
     case 301: call_result = (DWORD)SetTextColor((HANDLE)dc, call_args[0]); break;
@@ -1757,6 +1765,16 @@ void entry(void) {
     measure("menustate.id64k", 263, 0x10000, 0, 0);
     measure("menustate.idbig", 263, 0xffffffff, 0, 0);
     measure("menustate.control", 263, 0, 0, 0);
+    measure("appendmenu.id64k", 309, 0x10000, 0, 0);
+    measure("appendmenu.idbig", 309, 0xffffffff, 0, 0);
+    measure("appendmenu.id65535", 309, 0xffff, 0, 0);
+    measure("appendmenu.id8k", 309, 0x8000, 0, 0);
+    measure("appendmenu.id64k1", 309, 0x10001, 0, 0);
+    measure("appendmenu.id64kp1", 309, 0x110000, 0, 0);
+    measure("appendmenu.idff0000", 309, 0xff0000, 0, 0);
+    measure("appendmenu.idffff0000", 309, 0xffff0000, 0, 0);
+    measure("appendmenu.id7fffffff", 309, 0x7fffffff, 0, 0);
+    measure("appendmenu.id80000000", 309, 0x80000000, 0, 0);
     measure("heapflags.serialize", 264, 1, 0, 0);
     measure("heapflags.zero", 264, 8, 0, 0);
     measure("heapflags.other", 264, 0x4000, 0, 0);

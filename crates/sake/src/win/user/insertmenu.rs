@@ -26,7 +26,8 @@ use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// 項目を差し込む・名前を読む関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
+    api!("user32", "AppendMenuA", append_menu_a, 4),
     api!("user32", "InsertMenuA", insert_menu_a, 5),
     api!("user32", "InsertMenuItemA", insert_menu_item_a, 4),
     api!("user32", "GetMenuStringA", get_menu_string_a, 5),
@@ -85,11 +86,24 @@ fn is_bar(win: &Windows, menu: u32) -> bool {
     win.user.windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
 }
 
+/// user32 の AppendMenuA: 項目を最後に足す。InsertMenuA の位置を項目の数以上にしたものと同じ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: InsertMenuA と同じ
+/// - 後: メニューの最後に項目を足して TRUE。16 ビットを超える番号も入る (membad プローブの appendmenu.id64k/idffff0000)
+/// - 変える: env, win.user
+/// - 失敗: 変えうる env — 読む途中で止まる。メニューは変えない
+fn append_menu_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [menu, flags, id, name]: [u32; 4]) -> Result<Reply, End> {
+    // 最後に足す — 位置は MF_BYPOSITION で項目の数以上 (実機と同じく InsertMenuA の機構)。
+    insert_menu_a(win, env, _at, [menu, u32::MAX, flags | MF_BYPOSITION, id, name])
+}
+
 /// user32 の InsertMenuA: 項目を差し込む (古い形)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: MF_BYCOMMAND・MF_BYPOSITION・MF_STRING・MF_POPUP・MF_CHECKED・MF_GRAYED の他の旗、MFT_STRING の他の種類にあたる組、16 ビットを超える番号、メニューでないハンドル、読めないか長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
+/// - 拒む: MF_BYCOMMAND・MF_BYPOSITION・MF_STRING・MF_POPUP・MF_CHECKED・MF_GRAYED の他の旗、MFT_STRING の他の種類にあたる組、メニューでないハンドル、読めないか長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
 /// - 後: 番号の項目の前 (無い番号なら最後) か位置の前 (範囲の外なら最後) に項目を足して TRUE (最後のエラーは変えない)。メニューでなければ FALSE
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env — 読む途中で止まる。メニューは変えない
@@ -111,7 +125,7 @@ fn insert_menu_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [menu, item, fla
     let target = if flags & MF_POPUP != 0 {
         Target::Popup(id)
     } else {
-        Target::Command(u16::try_from(id).map_err(|_| unsupported(API, "16 ビットを超える番号"))?)
+        Target::Command(id)
     };
     // 実機は NULL の名前でも空の項目を入れて成功する (membad プローブの insmenu.nullname は 1)。
     let bytes = if name == 0 || flags & MF_SEPARATOR != 0 {
@@ -124,8 +138,7 @@ fn insert_menu_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [menu, item, fla
     };
     let text = wide(&bytes, win.code_page).ok_or(unsupported(API, "932 で CP932 として正しくない名前"))?;
     let (owner, index) = if flags & MF_BYPOSITION == MF_BYCOMMAND {
-        let wanted = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
-        win.user.menus.find_command(menu, wanted).flatten().unwrap_or((menu, usize::MAX))
+        win.user.menus.find_command(menu, item).flatten().unwrap_or((menu, usize::MAX))
     } else {
         (menu, usize::try_from(item).unwrap_or(usize::MAX))
     };
@@ -162,7 +175,7 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
     if kind != MFT_STRING {
         return Err(unsupported(API, "MFT_STRING の他の種類"));
     }
-    let id = u16::try_from(id).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
+    let id = id;
     // 実機は NULL の名前でも空の項目を入れて成功する (membad プローブの insmenu.nullname は 1)。
     let bytes = if name == 0 {
         Vec::new()
@@ -174,8 +187,7 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
     };
     let text = wide(&bytes, win.code_page).ok_or(unsupported(API, "932 で CP932 として正しくない名前"))?;
     let (owner, index) = if by_position == FALSE {
-        let wanted = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
-        win.user.menus.find_command(menu, wanted).flatten().unwrap_or((menu, usize::MAX))
+        win.user.menus.find_command(menu, item).flatten().unwrap_or((menu, usize::MAX))
     } else {
         (menu, usize::try_from(item).unwrap_or(usize::MAX))
     };
@@ -205,7 +217,7 @@ fn get_menu_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, 
     }
     let found = match flags {
         MF_BYCOMMAND => {
-            let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
+            let id = item;
             menus.find_command(menu, id).flatten()
         }
         MF_BYPOSITION => usize::try_from(item).ok().filter(|&index| menus.get(menu).is_some_and(|found| index < found.items.len())).map(|index| (menu, index)),
