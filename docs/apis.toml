@@ -701,11 +701,9 @@ verified = ["delphiapp.golden: delete.maximize, delete.size, delete.move, delete
 module = "gdi32"
 name = "DeleteObject"
 args = 1
-contract = "ビットマップ (画素のメモリも外す)・ブラシ・論理パレット・ペン・作ったフォントを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE・BLACK_PEN を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。フォントは選んでいてもいなくても表に残り (GetObjectType は 6、選べない)、もう一度消すと FALSE。DC に選んであるペンは TRUE を返すがペンのまま残り (GetObjectType は 1、選ぶのをやめた後も)、もう一度消すと FALSE。"
+contract = "ビットマップ (画素のメモリも外す)・ブラシ・論理パレット・ペン・作ったフォントを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE・BLACK_PEN を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。フォントは選んでいてもいなくても表に残り (GetObjectType は 6、選べない)、もう一度消すと FALSE。DC に選んであるペンは TRUE を返すがペンのまま残り (GetObjectType は 1、選ぶのをやめた後も)、もう一度消すと FALSE。DC に選んであるブラシも同じく TRUE で残り、選び直せない。DC に選んであるビットマップは TRUE を返すが消えず (GetObjectType は 7 のまま、その DC に選び直せる)、選択を外すと選び直せなくなりもう一度の削除は FALSE。DC に選んであるパレットは FALSE で消えない (membad プローブの delsel.brush/delsel.bitmap/delsel.palette)。"
 unsupported = [
     "DC のハンドル",
-    "DC に選んであるビットマップ",
-    "DC に選んであるパレット",
     "標準でない色空間"
 ]
 verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after", "stock.golden: delete.selected, type.selected, delete.unselected, type.deleted, delete.again, delete.stock, type.stock.after", "fonts.golden: delete, delete.again", "fontselect.golden: delete.selected, delete.selected.type, delete.after.type, second.delete"]

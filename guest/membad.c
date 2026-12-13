@@ -49,6 +49,7 @@ IMPORT int WINAPI FillRect(HANDLE dc, const void *rect, HANDLE brush);
 IMPORT int WINAPI FrameRect(HANDLE dc, const void *rect, HANDLE brush);
 IMPORT int WINAPI GetClientRect(HANDLE wnd, void *rect);
 IMPORT HANDLE WINAPI GetStockObject(int which);
+IMPORT DWORD WINAPI GetObjectType(HANDLE h);
 IMPORT int WINAPI GetTextExtentPoint32A(HANDLE dc, LPCSTR text, int len, void *out);
 IMPORT int WINAPI GetTextMetricsA(HANDLE dc, void *out);
 IMPORT int WINAPI TextOutA(HANDLE dc, int x, int y, LPCSTR text, int len);
@@ -1478,6 +1479,64 @@ static void body(void) {
             line("delsel.ret", del);
             line("delsel.blt", (DWORD)PatBlt(seldc, 0, 0, 4, 4, 0x00f00021));
             line("delsel.reselect", (DWORD)SelectObject(seldc, sb));
+            call_result = del;
+        }
+        break;
+    case 345:
+        {
+            /* 選択したままのビットマップを DeleteObject — 戻り値と、その後の描画 */
+            static void *bmpdc = 0;
+            void *bb;
+            DWORD del;
+            if (!bmpdc) {
+                bmpdc = (void *)CreateCompatibleDC(NULL);
+            }
+            /* CreateCompatibleBitmap は「既定でないビットマップを選んだ DC」を嫌う — 新しい DC から作る */
+            {
+                void *srcdc = (void *)CreateCompatibleDC(NULL);
+                bb = (void *)CreateCompatibleBitmap(srcdc, 8, 8);
+                DeleteDC(srcdc);
+            }
+            SelectObject(bmpdc, bb);
+            del = (DWORD)DeleteObject(bb);
+            line("delselbmp.ret", del);
+            line("delselbmp.setpx", (DWORD)SetPixel(bmpdc, 0, 0, 0x00ff0000));
+            line("delselbmp.reselect", (DWORD)(SelectObject(bmpdc, bb) != 0));
+            /* 判別: 選択を外してから選び直せるか — 遅延削除なら失敗、無操作なら成功 */
+            {
+                void *srcdc2 = (void *)CreateCompatibleDC(NULL);
+                void *other = (void *)CreateCompatibleBitmap(srcdc2, 4, 4);
+                SelectObject(bmpdc, other);
+                line("delselbmp.reselect2", (DWORD)SelectObject(bmpdc, bb) != 0);
+                SelectObject(bmpdc, other);
+                line("delselbmp.del3", (DWORD)DeleteObject(bb));
+                line("delselbmp.type3", (DWORD)GetObjectType(bb));
+                DeleteObject(other);
+                DeleteDC(srcdc2);
+            }
+            line("delselbmp.type", (DWORD)GetObjectType(bb));
+            line("delselbmp.del2", (DWORD)DeleteObject(bb));
+            line("delselbmp.type2", (DWORD)GetObjectType(bb));
+            call_result = del;
+        }
+        break;
+    case 346:
+        {
+            /* 選択したままのパレットを DeleteObject */
+            static void *paldc = 0;
+            void *hp2;
+            DWORD del;
+            struct { unsigned short v; unsigned short n; unsigned char e[4]; } pl;
+            if (!paldc) {
+                paldc = (void *)CreateCompatibleDC(NULL);
+            }
+            pl.v = 0x300; pl.n = 1;
+            pl.e[0] = 0xff; pl.e[1] = 0; pl.e[2] = 0; pl.e[3] = 0;
+            hp2 = (void *)CreatePalette((void *)&pl);
+            SelectPalette(paldc, hp2, 0);
+            del = (DWORD)DeleteObject(hp2);
+            line("delselpal.ret", del);
+            line("delselpal.reselect", (DWORD)SelectPalette(paldc, hp2, 0));
             call_result = del;
         }
         break;
@@ -3094,6 +3153,9 @@ void entry(void) {
     measure("pal.bkidx", 302, 0x01000005, 0, 0);
 
 
+
+    measure("delsel.bitmap", 345, 0, 0, 0);
+    measure("delsel.palette", 346, 0, 0, 0);
     measure("delsel.brush", 344, 0, 0, 0);
     measure("bmbrush.mono", 343, 0, 0, 0);
     measure("pal.hatchidx", 303, 0x01000005, 0, 0);

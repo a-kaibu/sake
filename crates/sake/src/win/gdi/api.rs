@@ -400,6 +400,10 @@ fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u3
     }
     let field: fn(&mut DcState) -> &mut Hgdi = match win.gdi.get(object) {
         Some(Object::Bitmap(bitmap, owner)) => {
+            // 選択を外されたゾンビは選べず NULL (membad プローブの delselbmp.reselect2 は 0)。
+            if owner.is_none() && win.gdi.is_dead_bitmap(object) {
+                return Ok(Reply::Return(0));
+            }
             if owner.is_some_and(|owner| owner != dc) {
                 if matches!(bitmap, Bitmap::Dib(_)) {
                     return Err(unsupported(API, "別の DC に選んであるビットマップ"));
@@ -445,9 +449,16 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
     let refusal = match win.gdi.get(object) {
         None | Some(Object::Pen(_, Life::Deleted) | Object::Font(_, Life::Deleted) | Object::Brush(_, Life::Deleted)) => return Ok(Reply::Return(FALSE)),
         Some(Object::Dc(_)) => Some(unsupported(API, "DC のハンドル")),
-        Some(Object::Bitmap(_, selected)) => selected.map(|_| unsupported(API, "DC に選んであるビットマップ")),
+        // 実機 (membad プローブの delsel.bitmap): 選んであるビットマップの削除は TRUE で、消しても
+        // GetObjectType は 7 のまま残り、その DC に選び直せる (delselbmp.reselect)。ただし選択を外すと
+        // 選び直せなくなり (reselect2 は 0)、もう一度の削除も FALSE になる (del3)。選ばれていない
+        // ビットマップは普通に消える。
+        Some(Object::Bitmap(..)) if win.gdi.is_dead_bitmap(object) && matches!(win.gdi.get(object), Some(Object::Bitmap(_, None))) => return Ok(Reply::Return(FALSE)),
+        Some(Object::Bitmap(..)) => None,
         Some(Object::Brush(_, Life::Live)) => None,
-        Some(Object::Palette(_)) => win.gdi.palette_in_use(object).then(|| unsupported(API, "DC に選んであるパレット")),
+        // 実機 (membad プローブの delsel.palette): 選んであるパレットの削除は FALSE で失敗する — 消えない。
+        Some(Object::Palette(_)) if win.gdi.palette_in_use(object) => return Ok(Reply::Return(FALSE)),
+        Some(Object::Palette(_)) => None,
         Some(Object::Pen(_, Life::Live) | Object::Font(_, Life::Live) | Object::Region(_)) => None,
         Some(Object::ColorSpace) => Some(unsupported(API, "標準でない色空間")),
     };
@@ -457,6 +468,10 @@ fn delete_object(win: &mut Windows, env: &mut Env<'_>, _: At, [object]: [u32; 1]
     // 消したフォントは、選んでいてもいなくても GetObjectType が OBJ_FONT のまま残る (guest/fontselect.golden の delete.*)。
     // 実機 (membad プローブの delsel.brush): 選んだまま消したブラシは TRUE で、DC では使えたまま、
     // ハンドルは選び直せない (delsel.reselect は 0)。ペンと同じく消したものとして残す。
+    if matches!(win.gdi.get(object), Some(Object::Bitmap(_, Some(_)))) {
+        win.gdi.retire_bitmap(object);
+        return Ok(Reply::Return(TRUE));
+    }
     if win.gdi.pen_in_use(object) || win.gdi.brush_in_use(object) || matches!(win.gdi.get(object), Some(Object::Font(..))) {
         win.gdi.keep_deleted(object);
         return Ok(Reply::Return(TRUE));
