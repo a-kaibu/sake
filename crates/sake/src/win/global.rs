@@ -178,20 +178,19 @@ enum Target {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 動かせるブロックの手でも、固定のブロックでもない (NULL、動かせるブロックの中身の指し先を含む) なら `End`
-/// - 後: 動かせるブロックの覚えか、固定のブロック @test(sake::globalmem globalmem::the_default_host_matches_windows)
+/// - 拒む: なし
+/// - 後: 動かせるブロックの覚えか、固定のブロック。どちらでもなければ `None` @test(sake::globalmem globalmem::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
+fn target(win: &Windows, handle: u32) -> Option<Target> {
     if let Some(found) = win.globals.moveable.get(&handle) {
-        return Ok(Target::Moveable(*found));
+        return Some(Target::Moveable(*found));
     }
-    if win.globals.owners.contains_key(&handle) {
-        return Err(unsupported(api, "動かせるブロックの中身の指し先を手として渡す"));
-    }
+    // 実機は動かせるブロックの中身の指し先を固定のブロックとして扱う — 中身はヒープの
+    // ブロックなので、大きさの検索に落ちれば固定の意味になる (membad プローブの gsize.interior)。
     if heap::size_of(win, handle).is_some() {
-        return Ok(Target::Fixed);
+        return Some(Target::Fixed);
     }
-    Err(unsupported(api, "Global・Local のブロックでない手"))
+    None
 }
 
 /// 動かせるブロックの覚えを変えて、項目へ書き写す。
@@ -277,7 +276,10 @@ fn re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle
     }
     let zeroed = flags & ZEROINIT != 0;
     let may_move = flags & MOVEABLE != 0;
-    match target(win, api, handle)? {
+    let Some(found) = target(win, handle) else {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    };
+    match found {
         Target::Fixed if flags & MODIFY != 0 => {
             if may_move {
                 return Err(unsupported(api, "固定のブロックを動かせるブロックにする MODIFY"));
@@ -340,7 +342,11 @@ fn lock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u3
     if handle == 0 {
         return Ok(Reply::Return(0));
     }
-    match target(win, family.name("GlobalLock", "LocalLock"), handle)? {
+    // 実機はブロックでない手を ERROR_INVALID_HANDLE で NULL とする (membad プローブの glock.brush)。
+    let Some(found) = target(win, handle) else {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    };
+    match found {
         Target::Fixed => Ok(Reply::Return(handle)),
         Target::Moveable(Moveable { data: None, .. }) => win.fail(env, at.thread, ERROR_DISCARDED, 0),
         Target::Moveable(block @ Moveable { data: Some(data), .. }) => {
@@ -360,7 +366,11 @@ fn lock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u3
 /// - 変える: env, win.globals
 /// - 失敗: 変えうる env, win.globals — 項目か最後のエラーを書く途中で止まる
 fn unlock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) -> Result<Reply, End> {
-    match target(win, family.name("GlobalUnlock", "LocalUnlock"), handle)? {
+    // 実機はブロックでない手を ERROR_INVALID_HANDLE としながら TRUE を返す (membad プローブの gunlock.brush)。
+    let Some(found) = target(win, handle) else {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, TRUE);
+    };
+    match found {
         Target::Fixed => match family {
             Family::Global => Ok(Reply::Return(TRUE)),
             Family::Local => win.fail(env, at.thread, ERROR_NOT_LOCKED, FALSE),
@@ -389,7 +399,10 @@ fn handle_of(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, point
     if let Some(handle) = win.globals.owners.get(&pointer) {
         return Ok(Reply::Return(*handle));
     }
-    match target(win, family.name("GlobalHandle", "LocalHandle"), pointer)? {
+    let Some(found) = target(win, pointer) else {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    };
+    match found {
         Target::Fixed | Target::Moveable(_) => Ok(Reply::Return(pointer)),
     }
 }
@@ -399,12 +412,15 @@ fn handle_of(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, point
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`target`] の拒む手 (NULL を含む) なら `End`
-/// - 後: 固定のブロックはヒープの頼まれた大きさ、動かせるブロックは頼まれた大きさ (捨てたなら 0) @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn size(win: &Windows, family: Family, handle: u32) -> Result<Reply, End> {
-    let api = family.name("GlobalSize", "LocalSize");
-    match target(win, api, handle)? {
+/// - 後: 固定のブロックはヒープの頼まれた大きさ、動かせるブロックは頼まれた大きさ (捨てたなら 0)。ブロックでない手は ERROR_INVALID_HANDLE で 0 @test(sake::globalmem globalmem::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn size(win: &Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) -> Result<Reply, End> {
+    // 実機はブロックでない手を ERROR_INVALID_HANDLE で 0 とする (membad プローブの gsize.brush)。
+    let Some(found) = target(win, handle) else {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    };
+    match found {
         Target::Fixed => Ok(Reply::Return(heap::size_of(win, handle).ok_or(super::state("固定のブロックの大きさ"))?)),
         Target::Moveable(block) => Ok(Reply::Return(block.size)),
     }
@@ -415,11 +431,14 @@ fn size(win: &Windows, family: Family, handle: u32) -> Result<Reply, End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`target`] の拒む手 (NULL を含む) なら `End`
-/// - 後: 固定のブロックは 0、動かせるブロックは [`Moveable::flags`] @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn flags(win: &Windows, family: Family, handle: u32) -> Result<Reply, End> {
-    match target(win, family.name("GlobalFlags", "LocalFlags"), handle)? {
+/// - 後: 固定のブロックは 0、動かせるブロックは [`Moveable::flags`]。ブロックでない手は ERROR_INVALID_HANDLE で 0 @test(sake::globalmem globalmem::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn flags(win: &Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) -> Result<Reply, End> {
+    let Some(found) = target(win, handle) else {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    };
+    match found {
         Target::Fixed => Ok(Reply::Return(0)),
         Target::Moveable(block) => Ok(Reply::Return(block.flags(family))),
     }
@@ -430,14 +449,17 @@ fn flags(win: &Windows, family: Family, handle: u32) -> Result<Reply, End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でなく [`target`] の拒む手なら `End`
-/// - 後: NULL は何もせず NULL。固定のブロックは解放、動かせるブロックは鍵があっても中身と項目を解放して NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: win.heaps, win.globals
-/// - 失敗: 何も変えない
-fn free(win: &mut Windows, family: Family, handle: u32) -> Result<Reply, End> {
+/// - 後: NULL は何もせず NULL。固定のブロックは解放、動かせるブロックは鍵があっても中身と項目を解放して NULL。ブロックでない手は ERROR_INVALID_HANDLE @test(sake::globalmem globalmem::the_default_host_matches_windows)
+/// - 変える: env, win.heaps, win.globals
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn free(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) -> Result<Reply, End> {
     if handle == 0 {
         return Ok(Reply::Return(0));
     }
-    match target(win, family.name("GlobalFree", "LocalFree"), handle)? {
+    let Some(found) = target(win, handle) else {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    };
+    match found {
         Target::Fixed => {
             heap::free_bytes(win, handle);
         }
@@ -461,10 +483,11 @@ fn free(win: &mut Windows, family: Family, handle: u32) -> Result<Reply, End> {
 /// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 pub(super) fn moveable_contents(win: &Windows, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
-    match target(win, api, handle)? {
-        Target::Moveable(Moveable { data: Some(data), size, .. }) => Ok((data, size)),
-        Target::Moveable(Moveable { data: None, .. }) => Err(unsupported(api, "捨てた動かせるブロック")),
-        Target::Fixed => Err(unsupported(api, "固定のブロック")),
+    match target(win, handle) {
+        Some(Target::Moveable(Moveable { data: Some(data), size, .. })) => Ok((data, size)),
+        Some(Target::Moveable(Moveable { data: None, .. })) => Err(unsupported(api, "捨てた動かせるブロック")),
+        Some(Target::Fixed) => Err(unsupported(api, "固定のブロック")),
+        None => Err(unsupported(api, "Global・Local のブロックでない手")),
     }
 }
 
@@ -474,11 +497,13 @@ pub(super) fn moveable_contents(win: &Windows, api: &'static str, handle: u32) -
 /// - 前: なし
 /// - 拒む: [`target`] の拒む手なら `End`
 /// - 後: [`free`] と同じに解放する。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: win.heaps, win.globals
-/// - 失敗: 何も変えない
-pub(super) fn free_moveable(win: &mut Windows, api: &'static str, handle: u32) -> Result<(), End> {
-    target(win, api, handle)?;
-    free(win, Family::Global, handle).map(|_| ())
+/// - 変える: env, win.heaps, win.globals
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+pub(super) fn free_moveable(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, handle: u32) -> Result<(), End> {
+    if target(win, handle).is_none() {
+        return Err(unsupported(api, "Global・Local のブロックでない手"));
+    }
+    free(win, env, at, Family::Global, handle).map(|_| ())
 }
 
 /// # 契約
@@ -585,58 +610,58 @@ fn local_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [pointer]: [u32; 1
 /// - 前: なし
 /// - 拒む: [`size`] と同じ
 /// - 後: [`size`] (Global の組)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn global_size(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    size(win, Family::Global, handle)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn global_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    size(win, env, at, Family::Global, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`size`] と同じ
 /// - 後: [`size`] (Local の組)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn local_size(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    size(win, Family::Local, handle)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn local_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    size(win, env, at, Family::Local, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`flags`] と同じ
 /// - 後: [`flags`] (Global の組)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn global_flags(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    flags(win, Family::Global, handle)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn global_flags(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    flags(win, env, at, Family::Global, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`flags`] と同じ
 /// - 後: [`flags`] (Local の組)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn local_flags(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    flags(win, Family::Local, handle)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn local_flags(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    flags(win, env, at, Family::Local, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`free`] と同じ
 /// - 後: [`free`] (Global の組)
-/// - 変える: win.heaps, win.globals
-/// - 失敗: 何も変えない
-fn global_free(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    free(win, Family::Global, handle)
+/// - 変える: env, win.heaps, win.globals
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn global_free(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    free(win, env, at, Family::Global, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`free`] と同じ
 /// - 後: [`free`] (Local の組)
-/// - 変える: win.heaps, win.globals
-/// - 失敗: 何も変えない
-fn local_free(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    free(win, Family::Local, handle)
+/// - 変える: env, win.heaps, win.globals
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn local_free(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    free(win, env, at, Family::Local, handle)
 }

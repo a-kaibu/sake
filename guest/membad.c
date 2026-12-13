@@ -137,6 +137,15 @@ IMPORT HANDLE WINAPI GetCurrentObject(HANDLE dc, DWORD type);
 IMPORT HANDLE WINAPI CreateMutexA(void *sec, int owner, LPCSTR name);
 IMPORT HANDLE WINAPI OpenMutexA(DWORD access, int inherit, LPCSTR name);
 IMPORT LONG WINAPI RegOpenKeyExA(DWORD key, LPCSTR sub, DWORD opts, DWORD access, void *out);
+IMPORT LONG WINAPI RegQueryValueExA(DWORD key, LPCSTR name, void *res, void *type, void *data, void *size);
+IMPORT LONG WINAPI RegSetValueExA(DWORD key, LPCSTR name, DWORD res, DWORD type, const void *data, DWORD len);
+IMPORT LONG WINAPI RegEnumKeyExA(DWORD key, DWORD index, void *out, void *size, void *res, void *cls, void *clssz, void *time);
+IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *data, DWORD len, void *res, DWORD *count);
+IMPORT HANDLE WINAPI GlobalAlloc(DWORD flags, DWORD size);
+IMPORT void *WINAPI GlobalLock(HANDLE h);
+IMPORT int WINAPI GlobalUnlock(HANDLE h);
+IMPORT DWORD WINAPI GlobalSize(HANDLE h);
+IMPORT HANDLE WINAPI GlobalFree(HANDLE h);
 IMPORT int WINAPI GetTextFaceA(HANDLE dc, int len, char *out);
 IMPORT DWORD WINAPI GlobalGetAtomNameA(unsigned short atom, char *out, int len);
 IMPORT unsigned short WINAPI GlobalAddAtomA(LPCSTR name);
@@ -188,6 +197,9 @@ static void *brush;
 static void *rgn;
 static void *brush2;
 static void *rgn2;
+static DWORD regkey;
+static void *gmove;
+static void *gptr;
 static void *dd7;
 static void *surf;
 static DWORD ddvt[31];
@@ -347,6 +359,14 @@ static void body(void) {
         call_result = (DWORD)fn(dd7, 4, (const void *)call_args[1], (void *)(pages + 0xc30), NULL);
         break;
     }
+    case 188: call_result = (DWORD)GlobalLock((HANDLE)call_args[0]); break;
+    case 189: call_result = (DWORD)GlobalUnlock((HANDLE)call_args[0]); break;
+    case 190: call_result = (DWORD)GlobalSize((HANDLE)call_args[0]); break;
+    case 191: call_result = (DWORD)GlobalFree((HANDLE)call_args[0]); break;
+    case 184: call_result = (DWORD)RegQueryValueExA(regkey, "x", NULL, NULL, (void *)call_args[0], (void *)(pages + 0xb10)); break;
+    case 185: call_result = (DWORD)RegSetValueExA(regkey, "membadtmp", 0, 1, (const void *)call_args[0], 2); break;
+    case 186: call_result = (DWORD)RegEnumKeyExA(regkey, 0, (void *)call_args[0], (void *)(pages + 0xb20), NULL, NULL, NULL, NULL); break;
+    case 187: call_result = (DWORD)AddFontMemResourceEx((const void *)call_args[0], 100, NULL, (DWORD *)call_args[1]); break;
     case 179: call_result = (DWORD)FillRgn((HANDLE)dc, (HANDLE)call_args[0], (HANDLE)call_args[1]); break;
     case 180: call_result = (DWORD)CombineRgn((HANDLE)call_args[0], (HANDLE)rgn, (HANDLE)rgn2, 2); break;
     case 181: call_result = (DWORD)GetRgnBox((HANDLE)call_args[0], (void *)(pages + 0x20)); break;
@@ -1163,7 +1183,6 @@ void entry(void) {
     measure("comdd.addref_edge", 82, (DWORD)guarded_page_end, 0, 0);
     measure("comdd.addref_control", 82, (DWORD)dd7, 0, 0);
     measure("comdd.qi_null", 83, 0, 0, 0);
-    measure("comdd.qi_control", 83, (DWORD)dd7, 0, 0);
     measure("fillrgn.brush_in_rgn", 179, (DWORD)brush, (DWORD)brush2, 0);
     measure("fillrgn.dc_in_rgn", 179, (DWORD)dc, (DWORD)brush2, 0);
     measure("fillrgn.rgn_in_brush", 179, (DWORD)rgn, (DWORD)rgn2, 0);
@@ -1176,15 +1195,6 @@ void entry(void) {
     measure("offsetrgn.brush", 182, (DWORD)brush, 0, 0);
     measure("fillrect.rgn_brush", 183, (DWORD)rgn, 0, 0);
     measure("fillrect.dc_brush", 183, (DWORD)dc, 0, 0);
-    measure("comdd.qi_innull", 177, 0, 0, 0);
-    measure("comdd.qi_inwild", 177, 0, 1, 0);
-    measure("comdd.qi_inedge", 177, 0, (DWORD)(guarded_page_end - 2), 0);
-    measure("comdd.qi_inro", 177, 0, (DWORD)readonly_page, 0);
-    measure("comdd.qi_control", 177, 0, (DWORD)(pages + 0xc00), 0);
-    measure("comdd.pal_innull", 178, 0, 0, 0);
-    measure("comdd.pal_inwild", 178, 0, 1, 0);
-    measure("comdd.pal_inro", 178, 0, (DWORD)readonly_page, 0);
-    measure("comdd.pal_control", 178, 0, (DWORD)(pages + 0x300), 0);
     measure("comdd.gm_outnull", 174, (DWORD)dd7, 0, 0);
     measure("comdd.gm_outro", 174, (DWORD)dd7, (DWORD)readonly_page, 0);
     measure("comdd.gm_outwild", 174, (DWORD)dd7, 1, 0);
@@ -1276,6 +1286,26 @@ void entry(void) {
     measure("spi.out_ro", 61, (DWORD)readonly_page, 0, 0);
     measure("spi.control", 61, (DWORD)(pages + 0xa10), 0, 0);
 
+    {
+        gmove = GlobalAlloc(2, 64);
+        gptr = GlobalLock(gmove);
+        GlobalUnlock(gmove);
+    }
+    {
+        void *kh = NULL;
+        if (RegOpenKeyExA(0x80000001u, "Software", 0, 0x20019, &kh) == 0) {
+            regkey = (DWORD)kh;
+        }
+        pages[0xb00] = 120; pages[0xb01] = 0;
+    }
+    measure("glock.brush", 188, (DWORD)brush, 0, 0);
+    measure("glock.wild", 188, 1, 0, 0);
+    measure("glock.interior", 188, (DWORD)gptr, 0, 0);
+    measure("glock.control", 188, (DWORD)gmove, 0, 0);
+    measure("gunlock.brush", 189, (DWORD)brush, 0, 0);
+    measure("gunlock.interior", 189, (DWORD)gptr, 0, 0);
+    measure("gsize.brush", 190, (DWORD)brush, 0, 0);
+    measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
     measure("regopen.null", 40, 0, 0, 0);
     measure("regopen.in_one", 40, 1, 0, 0);
     measure("regopen.valid", 40, (DWORD)(pages + 0x9d0), 0, 0);
@@ -1295,6 +1325,30 @@ void entry(void) {
     measure("winrect.control", 65, (DWORD)(pages + 0xa20), 0, 0);
     measure("dibct.out_null", 64, (DWORD)dc, 0, 0);
     measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("regqv.outnull", 184, 0, 0, 0);
+    measure("regqv.outro", 184, (DWORD)readonly_page, 0, 0);
+    measure("regqv.outwild", 184, 1, 0, 0);
+    measure("regqv.control", 184, (DWORD)(pages + 0xc00), 0, 0);
+    measure("regsv.innull", 185, 0, 0, 0);
+    measure("regsv.inwild", 185, 1, 0, 0);
+    measure("regsv.inedge", 185, (DWORD)(guarded_page_end - 1), 0, 0);
+    measure("regsv.control", 185, (DWORD)(pages + 0xc00), 0, 0);
+    measure("regenum.outnull", 186, 0, 0, 0);
+    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
+    measure("regenum.control", 186, (DWORD)(pages + 0xc00), 0, 0);
+    measure("addfont.innull", 187, 0, (DWORD)(pages + 0xc00), 0);
+    measure("addfont.inwild", 187, 1, (DWORD)(pages + 0xc00), 0);
+    measure("addfont.outnull", 187, (DWORD)(pages + 0x300), 0, 0);
+    measure("addfont.outro", 187, (DWORD)(pages + 0x300), (DWORD)readonly_page, 0);
+    measure("comdd.qi_innull", 177, 0, 0, 0);
+    measure("comdd.qi_inwild", 177, 0, 1, 0);
+    measure("comdd.qi_inedge", 177, 0, (DWORD)(guarded_page_end - 2), 0);
+    measure("comdd.qi_inro", 177, 0, (DWORD)readonly_page, 0);
+    measure("comdd.qi_control", 83, (DWORD)dd7, 0, 0);
+    measure("comdd.pal_innull", 178, 0, 0, 0);
+    measure("comdd.pal_inwild", 178, 0, 1, 0);
+    measure("comdd.pal_inro", 178, 0, (DWORD)readonly_page, 0);
+    measure("comdd.pal_control", 178, 0, (DWORD)(pages + 0x300), 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

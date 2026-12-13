@@ -272,7 +272,7 @@ fn stream_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1]
     }
     let (refs, removed) = drop_ref(win, env, API, this)?;
     if let Some(Kind::Stream { global: memory }) = removed {
-        global::free_moveable(win, API, memory)?;
+        global::free_moveable(win, env, at, API, memory)?;
         win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     }
     Ok(Reply::Return(refs))

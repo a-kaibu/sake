@@ -76,6 +76,16 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - DuplicateSoundBuffer は別ポインタに複写する。Compact は DS_OK、Initialize は作成済みで DSERR_ALREADYINITIALIZED、speaker config は 0x00140004 で SetSpeakerConfig は変えない
 - バッファの Initialize は引数が揃えば DSERR_ALREADYINITIALIZED。SetFormat は一次だけ通り、二次は DSERR_INVALIDCALL。Restore は lost でなくても DS_OK
 
+## COM の入力と出力の検証 (2026-02 membad プローブ comdd.qi_in*/pal_in* で測定)
+
+- COM のメソッドは入力ポインタを**検証しない** — QueryInterface に野性・縁の IID を、
+  CreatePalette に NULL・野性の色表を渡すと access violation に伝播する (実機はただ読む)。
+  読み取り専用は読めるので普通に動く
+- 例外は QueryInterface の NULL の IID だけ — E_INVALIDARG を返す特別な検査
+- 出力は逆に検証する — NULL・読み取り専用・野性・縁のどれでも E_INVALIDARG (実装済み)
+- 台帳の「読めない引数」64 件の変換には read_in (ddraw/api.rs) を read_vec への伝播形に
+  作り替える大改造が要る — 61 箇所の呼び出しで Err(reply) を return Ok(reply) にほぐす形
+
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 
 - kikizake gdi スイート (bbprobe 系列で実機測定): BitBlt/TransferImage は転送元のビットマップの外に写る画素を書かないだけ (全体は失敗しない)。負の幅か高さは矩形を正規化するだけで反転しない (転送元も同じ分だけずれる)。中空ブラシ＋パターンを使う ROP は全体無操作 (BLACKNESS/WHITENESS は塗る)。PatBlt に転送元を使う ROP を渡すと FALSE で何も描かない。CreateDIBPatternBrushPt はビットマップ自身の幅と高さでタイリングする (8x8 より小さくても大きくても)。ブラシの色の変換: 単色は純白だけ白の規則 (ペンと同じ)、ビットマップの画素は画素の変換規則 (8bpp は逆引き表)。32bpp のパターンで塗るとき転送先の alpha バイトは保たれる。IntersectClipRect は逆の矩形を入れ替えて正規化し、既に空の領域に重ねて空のままなら NULLREGION、他は空でも COMPLEXREGION。CreateDIBSection は 1・4・8・16・24・32 以外のビット数で失敗を返す (End ではない)
