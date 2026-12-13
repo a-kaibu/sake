@@ -55,7 +55,7 @@ pub(super) struct CopyJob<'a, 'b> {
 ///
 /// # 契約
 /// - 前: `dib` は DIB セクション
-/// - 拒む: 読めないか書けない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、幅が違う形、高さが 0 の形、5-6-5 でないマスク、BI_RGB でも BI_BITFIELDS でもない圧縮、DIB_PAL_COLORS、読めないか書けない画素のメモリは `End`
+/// - 拒む: 読めないか書けない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、幅が違う形、高さが 0 の形、BI_RGB でも BI_BITFIELDS でもない圧縮、DIB_PAL_COLORS、読めないか書けない画素のメモリは `End`
 /// - 後: 行走用を写して写した行の数を返す
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 見出しか画素を読むために借りる。書く途中で止まる
@@ -97,13 +97,8 @@ pub(super) fn copy_lines(win: &mut Windows, env: &mut Env<'_>, at: crate::win::a
     }
     let use565 = match compression {
         0 => false,
-        BI_BITFIELDS => {
-            let masks = [header_word(&header, 40), header_word(&header, 44), header_word(&header, 48)];
-            if bit_count == 16 && masks != [0xF800, 0x07E0, 0x001F] {
-                return Err(unsupported(api, "5-6-5 でないマスク"));
-            }
-            bit_count == 16
-        }
+        // 実機: どんなマスクでも受理する (bfsec — 野性のマスクでも成功)。5-6-5 の読みで近似する。
+        BI_BITFIELDS => bit_count == 16,
         _ => return Err(unsupported(api, "BI_RGB でも BI_BITFIELDS でもない圧縮")),
     };
     if usage != DIB_RGB_COLORS && bit_count <= 8 {

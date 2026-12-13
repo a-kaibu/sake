@@ -601,9 +601,11 @@ static void body(void) {
         break;
     }
     case 241: {
-        /* BltFast — 転送元は args0 */
-        DWORD(WINAPI *fn)(void *, DWORD, DWORD, void *, DWORD) = (DWORD(WINAPI *)(void *, DWORD, DWORD, void *, DWORD))surfvt[7];
-        call_result = (DWORD)fn(surf, 0, 0, (void *)call_args[0], 0);
+        /* BltFast — 転送元は args0。矩形は static の pages に 1x1 で置く */
+        DWORD(WINAPI *fn)(void *, DWORD, DWORD, void *, void *, DWORD) = (DWORD(WINAPI *)(void *, DWORD, DWORD, void *, void *, DWORD))surfvt[7];
+        DWORD *rc = (DWORD *)(void *)(pages + 0x700);
+        rc[0] = 0; rc[1] = 0; rc[2] = 1; rc[3] = 1;
+        call_result = (DWORD)fn(surf, 0, 0, (void *)call_args[0], (void *)(pages + 0x700), 0);
         break;
     }
     case 271: {
@@ -1193,6 +1195,25 @@ static void body(void) {
         SelectObject((HANDLE)colordc2, hb);
         StretchDIBits((HANDLE)colordc2, 0, 0, 2, 2, 0, 0, 2, 2, (const void *)(h + 0x80), (const void *)h, 0, call_args[0]);
         call_result = GetPixel((HANDLE)colordc2, 0, 0);
+        break;
+    }
+    case 338: {
+        /* bitfields — 16 ビット BI_BITFIELDS で args0 のマスクの組で CreateDIBSection:
+           0=565 (対照)・1=555・2=野性・3=ゼロ */
+        static unsigned char h[256];
+        static const unsigned char masks[4][12] = {
+            { 0x00, 0xf8, 0, 0, 0xe0, 0x07, 0, 0, 0x1f, 0x00, 0, 0 },
+            { 0x00, 0x7c, 0, 0, 0xe0, 0x03, 0, 0, 0x1f, 0x00, 0, 0 },
+            { 0x11, 0x11, 0, 0, 0x22, 0x22, 0, 0, 0x44, 0x44, 0, 0 },
+            { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        };
+        void *bits_out3[1];
+        int bi;
+        for (bi = 0; bi < 40; bi = bi + 1) h[bi] = 0;
+        h[0] = 40; h[4] = 2; h[8] = 2; h[12] = 1; h[14] = 16; h[16] = 3;
+        for (bi = 0; bi < 12; bi = bi + 1) h[40 + bi] = (char)masks[call_args[0] & 3][bi];
+        bits_out3[0] = 0;
+        call_result = (DWORD)CreateDIBSection((HANDLE)colordc, (const void *)h, 0, bits_out3, 0, 0);
         break;
     }
     case 300: call_result = (DWORD)CreateSolidBrush(call_args[0]); break;
@@ -2865,6 +2886,10 @@ void entry(void) {
     measure("hollowstr.srccopy", 337, 0x00cc0020, 0, 0);
     measure("hollowstr.patcopy", 337, 0x00f00021, 0, 0);
     measure("hollowstr.blackness", 337, 0x00000042, 0, 0);
+    measure("bfsec.ctl565", 338, 0, 0, 0);
+    measure("bfsec.555", 338, 1, 0, 0);
+    measure("bfsec.wild", 338, 2, 0, 0);
+    measure("bfsec.zero", 338, 3, 0, 0);
     measure("etorect.wild", 234, 1, 0, 0);
     measure("etorect.edge", 234, (DWORD)(guarded_page_end - 8), 0, 0);
     measure("etorect.null", 234, 0, 0, 0);

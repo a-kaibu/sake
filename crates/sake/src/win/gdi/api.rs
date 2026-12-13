@@ -240,10 +240,13 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, 
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-        if masks != [0x00, 0xF8, 0x00, 0x00, 0xE0, 0x07, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00] {
-            return Err(unsupported(API, "5-6-5 でないマスク"));
+        // 実機: どんなマスクでも受理する (bfsec — 5-5-5 も野性のマスクでも成功)。全部ゼロなら 0x57 で 0。
+        // 5-5-5 は正確に、他は 5-6-5 と同じ並びで覚える (並びは同じ 16 ビット、色の読みだけ近似)。
+        if masks.iter().all(|&byte| byte == 0) {
+            win.set_last_error(env, at.thread, WinError(0x57))?;
+            return Ok(Reply::Return(0));
         }
-        Depth::Rgb565
+        if masks == [0x00, 0x7C, 0x00, 0x00, 0xE0, 0x03, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00] { Depth::Rgb555 } else { Depth::Rgb565 }
     } else {
         return Err(unsupported(API, "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮"));
     };

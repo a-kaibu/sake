@@ -260,7 +260,7 @@ module = "user32"
 name = "CharLowerA"
 args = 1
 contract = "上位の語が 0 の引数は一つの文字で、その小文字を返す (NULL は 0)。他は終わりの 0 まで同じ場所で小文字にして元のポインタを返す。一バイトの小文字は ANSI のバイトを文字へ読み、LCMapStringW の LCMAP_LOWERCASE の写し (guest/casemap.golden) で小文字にしてバイトへ戻したもの (1252 の 256 バイトの全てで実機と同じ)。日本語の設定は 932 の一バイトの文字だけを測った 932 の表で読んで戻す。最後のエラーは変えない。"
-unsupported = ["実機で測っていない 0x100 以上の一つの文字", "日本語の設定の、932 の二バイトの文字か文字の無いバイト", ]
+unsupported = ["実機で測っていない 0x100 以上の一つの文字", "日本語の設定の、932 の二バイトの文字か文字の無いバイト"]
 verified = ["charlower.golden: (a1.0x00000000 から a1.0x000000f0 と as.0x00000000 から as.0x000000f0 の 16 行ずつの表)", "charlower.golden: a1.high, as.answer, one.null, str.empty, str.four"]
 
 [[api]]
@@ -434,7 +434,7 @@ module = "gdi32"
 name = "CreateDIBSection"
 args = 6
 contract = "BI_RGB の 1・4・8・16・24・32 ビットと、5-6-5 のマスクの BI_BITFIELDS の 16 ビットの DIB を作り、0 で埋めた画素のメモリをプロセスの中に置いて *ppvBits へ書く。高さが負なら上から下。行の幅は 4 バイトの境へ揃える。1・4・8 ビットの色表は biClrUsed 個 (0 ならビット数の色数まで)。1・4 ビットの画素はバイトの上のビットから詰まり、ROP は画素ごとに効いて行の詰めていないビットは変わらない。"
-unsupported = ["番号の形式での DIB_PAL_COLORS", "ファイルの写像の指定", "planes が 1 でない", "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮", "5-6-5 でないマスク", "幅が正でないか高さが 0 か大きすぎる DIB", "書けない ppvBits"]
+unsupported = ["番号の形式での DIB_PAL_COLORS", "ファイルの写像の指定", "planes が 1 でない", "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮", "幅が正でないか高さが 0 か大きすぎる DIB", "書けない ppvBits"]
 verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows, dib1.ok, dib1.rows, dib1.whiteness.rows, dib1.dstinvert.rows, dib4.rows, dib4.whiteness.rows, dib565.ok, dib565.raw, dib565.getpixel"]
 
 [[api]]
@@ -1275,7 +1275,7 @@ module = "gdi32"
 name = "GetDIBits"
 args = 7
 contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): DIB セクションと同じ幅なら行走用を写し、形式の違いは画素ごとに色へ翻訳する (kikizake pixel-32 の 56 件 — 同じ形式はビットの写し、16 ビットの書き込みは BI_BITFIELDS の 5-6-5 を求めても 5-5-5 の並び、番号の形式への変換は色表も書き換える: 同じ形式なら写す側の表の写し、違う形式なら Windows の既定の表。8 ビットへの変換は各チャンネル上 5 ビットに量子化した色を既定の 256 色の表への逆引きの表で引き、1・4 ビットは書いた色表への最も近い色)。幅の外の詰め物のビットは転送先の行の元の値のまま。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。戻り値は写した行の数 (高さまで)。DC かビットマップが NULL なら 0。"
-unsupported = ["装置のビットマップ以外", "番号の形式での DIB_PAL_COLORS", "0 以外の始めの行", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO", "画素を読むのは DIB セクション以外", "幅が違う形", "高さが 0 の形", "5-6-5 でないマスク", "BI_RGB でも BI_BITFIELDS でもない圧縮", "書けない色表", "形の作れない大きさ", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ", "幅かビット数か圧縮が違う形", "真の色から 8 ビット色表への変換"]
+unsupported = ["装置のビットマップ以外", "番号の形式での DIB_PAL_COLORS", "0 以外の始めの行", "ビット数が 0 か 32 の BI_BITFIELDS 以外の形", "書けない BITMAPINFO", "画素を読むのは DIB セクション以外", "幅が違う形", "高さが 0 の形", "BI_RGB でも BI_BITFIELDS でもない圧縮", "書けない色表", "形の作れない大きさ", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ", "幅かビット数か圧縮が違う形", "真の色から 8 ビット色表への変換"]
 verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get"]
 
 [[api]]
@@ -2051,7 +2051,7 @@ module = "kernel32"
 name = "HeapAlloc"
 args = 3
 contract = "プロセスのヒープか HeapCreate で作ったヒープから、8 バイトの境の、少なくとも要求の大きさのブロックを返す (大きさ 0 も別のブロック。HEAP_ZERO_MEMORY なら中身は 0。最後のエラーは変えない)。確保できなければ (最大の大きさを決めたヒープで足りなければ) NULL と ERROR_NOT_ENOUGH_MEMORY。"
-unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル", ]
+unsupported = ["読めるがプロセスのヒープでも作ったヒープでもないハンドル"]
 verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.zero, empty, empty.distinct, huge, huge.error, many.alloc", "heapcreate.golden: alloc.nonzero, alloc.align, zero.nonzero, zero.zero, other.kept, fixed.over, fixed.inside"]
 
 [[api]]
@@ -3375,9 +3375,7 @@ args = 2
 contract = "絵の DIB のビットマップのハンドルを書いて S_OK。最後のエラーは変えない。"
 unsupported = [
     "読めるが絵か流れでないポインタ",
-    "絵でないポインタ",
-    
-]
+    "絵でないポインタ"]
 verified = ["olepicture.golden: handle.hr"]
 
 [[api]]
@@ -3387,9 +3385,7 @@ args = 2
 contract = "HIMETRIC の高さ (MulDiv(画素, 2540, 96)) を書いて S_OK。最後のエラーは変えない。"
 unsupported = [
     "読めるが絵か流れでないポインタ",
-    "絵でないポインタ",
-    
-]
+    "絵でないポインタ"]
 verified = ["olepicture.golden: type.hr"]
 
 [[api]]
@@ -3398,9 +3394,7 @@ name = "IPicture::get_Type"
 args = 2
 contract = "PICTYPE_BITMAP (1) を 16 ビットで書いて S_OK。最後のエラーは変えない。"
 unsupported = [
-    "絵でないポインタ",
-    
-]
+    "絵でないポインタ"]
 verified = ["olepicture.golden: type.hr"]
 
 [[api]]
@@ -3409,9 +3403,7 @@ name = "IPicture::get_Width"
 args = 2
 contract = "HIMETRIC の幅 (MulDiv(画素, 2540, 96)) を書いて S_OK。最後のエラーは変えない。"
 unsupported = [
-    "絵でないポインタ",
-    
-]
+    "絵でないポインタ"]
 verified = ["olepicture.golden: type.hr"]
 
 [[api]]
@@ -4451,7 +4443,7 @@ module = "gdi32"
 name = "SetDIBits"
 args = 7
 contract = "バッファの画素を DIB セクションに写す。形式の違いは画素ごとに色へ翻訳する (GetDIBits と同じ規則だが、16 ビットの読み込みはマスクに従う — 5-6-5 は正しく 5-6-5 として読む。番号の形式への変換は転送先の DIB の色表が効く: 8 ビットへはその表への逆引きの表 — kikizake pixel-32 の 3-3-2 の表で実測、1・4 ビットへはその表への最も近い色)。走査線は画像の下から数え、写す行は詰めて並ぶ (GetDIBits と同じ規則)。32 ビット同士なら DC は色表の翻訳に要らず NULL でも写せる。戻り値は写した行の数 (高さまで)。ビットマップが NULL なら 0。"
-unsupported = ["DIB セクション以外", "幅が違う形", "高さが 0 の形", "5-6-5 でないマスク", "BI_RGB でも BI_BITFIELDS でもない圧縮", "書けない色表", "形の作れない大きさ", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ", "幅かビット数か圧縮が違う形", "真の色から 8 ビット色表への変換", "5-5-5 でも 5-6-5 でもないマスク"]
+unsupported = ["DIB セクション以外", "幅が違う形", "高さが 0 の形", "BI_RGB でも BI_BITFIELDS でもない圧縮", "書けない色表", "形の作れない大きさ", "読めない画素のメモリ", "書けない画素のメモリ", "行の長さ", "幅かビット数か圧縮が違う形", "真の色から 8 ビット色表への変換"]
 verified = ["gdibits.golden: set.all, set.part, nulldc.set"]
 
 [[api]]
@@ -4579,8 +4571,7 @@ name = "SetPixel"
 args = 4
 contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。装置のビットマップは、32 ビットなら COLORREF・PALETTERGB はそのまま、PALETTEINDEX は標準のパレットの色。白黒なら灰色の明るさ 0x80 以上を白、他を黒にする。最後のエラーは変えない。"
 unsupported = [
-    "画面の DC への描画",    "色表が空の DIB",
-]
+    "画面の DC への描画",    "色表が空の DIB"]
 verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel.outside, dib16.setpixel, dib8.setpixel.near", "devbitmap.golden: krkr.fe, mixed, palette_index, palette_rgb, outside, negative, mono.white, mono.gray, mono.dark"]
 
 [[api]]

@@ -150,13 +150,8 @@ fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'stat
                 Ok(bytes) => bytes,
                 Err(reply) => return Ok(Err(reply)),
             };
-            if bytes == masks(Depth::Rgb565) {
-                Some(Depth::Rgb565)
-            } else if bytes == masks(Depth::Rgb555) {
-                Some(Depth::Rgb555)
-            } else {
-                return Err(unsupported(api, "5-5-5 でも 5-6-5 でもないマスク"));
-            }
+            // 実機: どんなマスクでも受理する (bfsec — 野性のマスクでも成功)。5-5-5 は正確に、他は 5-6-5 の並びで近似する。
+            if bytes == masks(Depth::Rgb555) { Some(Depth::Rgb555) } else { Some(Depth::Rgb565) }
         }
         _ => None,
     };
