@@ -1714,6 +1714,9 @@ void entry(void) {
     measure("comarg.flip_null", 230, 0, 0, 0);
     measure("comarg.flip_zeros", 230, (DWORD)(pages + 0x500), 0, 0);
     measure("comarg.flip_dd", 230, (DWORD)dd7, 0, 0);
+    measure("comkind.islost_dd", 222, (DWORD)dd7, 0, 0);
+    measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
+    measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
     put("membad: done\r\n");
     ExitProcess(42);
 }

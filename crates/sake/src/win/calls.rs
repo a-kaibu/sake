@@ -108,12 +108,11 @@ impl Windows {
             && count > 0
         {
             let this = args[0];
-            let module = com::INTERFACES[interface].module;
-            let known = match module {
-                "ddraw" => self.ddraw.objects.contains_key(&this),
-                "dsound" => self.dsound.objects.contains_key(&this),
-                _ => true,
-            };
+            // 照合は DLL ごとではなく COM の全域 — DirectSound のオブジェクトを
+            // DirectDraw の方法に渡しても検証は通り、中身のゴミとして進む
+            // (membad プローブの comkind.islost_ds は DDERR_SURFACELOST を返した)。
+            let _ = com::INTERFACES[interface].module;
+            let known = self.ddraw.objects.contains_key(&this) || self.dsound.objects.contains_key(&this);
             if !known {
                 const E_INVALIDARG: u32 = 0x80070057;
                 return self.reply(env, thread, frame, Reply::Return(E_INVALIDARG));
