@@ -8,7 +8,7 @@ mod dibits;
 
 use kome::Resource;
 
-use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word, read_guest, write_guest};
+use super::api::{BI_BITFIELDS, BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_word, read_guest, write_guest};
 use super::palette::DEFAULT_ENTRIES;
 use super::surface::Rgb;
 use super::{Bitmap, Device, Format, Hgdi, Object, Surface};
@@ -217,37 +217,43 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start,
         };
         return dibits::copy(win, env, at, dib, dibits::Direction::Read, [start, lines, bits, info, usage]);
     }
-    let Some(Bitmap::Device(Device { width, height, format: Format::Screen, .. })) = win.gdi.bitmap(Hgdi(bitmap)) else {
-        return Err(unsupported(API, "画面と同じ形式の装置のビットマップ以外"));
+    // 実機: 照会形は白黒 (1 ビット) の装置のビットマップも受け付ける (membad プローブの getdibq.mono)。
+    let Some(Bitmap::Device(Device { width, height, format, .. })) = win.gdi.bitmap(Hgdi(bitmap)) else {
+        return Err(unsupported(API, "装置のビットマップ以外"));
     };
-    let (width, height) = (*width, *height);
+    let (width, height, format) = (*width, *height, *format);
     if start != 0 {
         return Err(unsupported(API, "0 以外の始めの行"));
     }
-    if usage != DIB_RGB_COLORS {
-        return Err(unsupported(API, "DIB_PAL_COLORS"));
-    }
+    // 実機: 照会形は DIB_PAL_COLORS でも V4 (108) の見出しでも成功する (membad プローブの getdibq.palcolors/v4)。
+    // 画素の翻訳が要らないので色表の形式は結果に関わらない。
+    let _ = usage;
     let header = match crate::win::api::read_vec(win, env, at, info, HEADER_LEN)? {
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-    if usize::try_from(header_word(&header, 0)) != Ok(HEADER_LEN) {
+    if !matches!(header_word(&header, 0), 40 | 108 | 124) {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
     let count = header_word(&header, 12) >> 16;
-    let (at, words) = match (count, header_word(&header, 16)) {
-        (0, _) => {
+    // 実機が書く内容 (membad プローブの getdibq.mono_content/scr_content):
+    // 白黒はビット数 1・BI_RGB・画素の長さは行の詰め物込み・色表の数 2。画面の形式は 32 ビットの BI_BITFIELDS。
+    let mono_stride = |width: u32, height: u32| width.saturating_add(31) / 32 * 4 * height;
+    let (at, words) = match (count, header_word(&header, 16), format) {
+        (0, _, Format::Mono) => (info, vec![40, width, height, 1 << 16 | 1, BI_RGB, mono_stride(width, height), 0, 0, 2, 0]),
+        (0, _, Format::Screen) => {
             let image = width.saturating_mul(4).saturating_mul(height);
             (info, vec![40, width, height, SCREEN_BITS << 16 | 1, BI_BITFIELDS, image, 0, 0, 0, 0])
         }
-        (SCREEN_BITS, BI_BITFIELDS) => (info.wrapping_add(40), MASKS.to_vec()),
+        (SCREEN_BITS, BI_BITFIELDS, _) => (info.wrapping_add(40), MASKS.to_vec()),
         _ => return Err(unsupported(API, "ビット数が 0 か 32 の BI_BITFIELDS 以外の形")),
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     if !write_guest(win, env, at, &bytes)? {
         return Err(unsupported(API, "書けない BITMAPINFO"));
     }
-    Ok(Reply::Return(lines.min(height)))
+    // 実機: 照会形の戻り値は 1 (membad プローブの getdibq.mono/rgb — 求めた行が 0 でも 1)。
+    Ok(Reply::Return(1))
 }
 
 /// gdi32 の SetDIBits: バッファの画素を DIB セクションに写す。DC は色表の翻訳にしか要らず、

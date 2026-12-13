@@ -239,6 +239,7 @@ static void *bmp;
 static void *dibsec;
 static void *colordc;
 static void *screendc;
+static void *screenbmp;
 static void *hpal;
 static void *dc;
 static void *brush;
@@ -945,6 +946,58 @@ static void body(void) {
     case 286: call_result = (DWORD)ExcludeClipRect((HANDLE)call_args[0], 0, 0, 1, 1); break;
     case 287: call_result = (DWORD)PtVisible((HANDLE)call_args[0], 1, 1); break;
     case 288: call_result = (DWORD)OffsetClipRgn((HANDLE)call_args[0], 1, 1); break;
+    case 289: call_result = (DWORD)GetDIBits((HANDLE)dc, (HANDLE)bmp, 0, 0, NULL, (void *)call_args[1], (unsigned int)call_args[2]); break;
+    case 290: call_result = (DWORD)GetDIBits((HANDLE)dc, (HANDLE)screenbmp, 0, 0, NULL, (void *)call_args[1], (unsigned int)call_args[2]); break;
+    case 291:
+        {
+            int zi;
+            DWORD got;
+            for (zi = 0; zi < 64; zi = zi + 1) pages[0x600 + zi] = 0;
+            pages[0x600] = 40;
+            got = (DWORD)GetDIBits((HANDLE)dc, (HANDLE)bmp, 0, 0, NULL, (void *)(pages + 0x600), 0);
+            line("qmono.size", *(DWORD *)(pages + 0x600));
+            line("qmono.width", *(DWORD *)(pages + 0x604));
+            line("qmono.height", *(DWORD *)(pages + 0x608));
+            line("qmono.bitcount", *(DWORD *)(pages + 0x60c));
+            line("qmono.compression", *(DWORD *)(pages + 0x610));
+            line("qmono.image", *(DWORD *)(pages + 0x614));
+            line("qmono.used", *(DWORD *)(pages + 0x620));
+            line("qmono.table0", *(DWORD *)(pages + 0x628));
+            line("qmono.table1", *(DWORD *)(pages + 0x62c));
+            line("qmono.masks0", *(DWORD *)(pages + 0x628));
+            call_result = got;
+        }
+        break;
+    case 293:
+        {
+            int zi;
+            DWORD got;
+            for (zi = 0; zi < 64; zi = zi + 1) pages[0x680 + zi] = 0;
+            pages[0x680] = 40;
+            got = (DWORD)GetDIBits((HANDLE)dc, (HANDLE)screenbmp, 0, 0, NULL, (void *)(pages + 0x680), (unsigned int)call_args[2]);
+            call_result = got;
+        }
+        break;
+    case 292:
+        {
+            int zi;
+            DWORD got;
+            for (zi = 0; zi < 64; zi = zi + 1) pages[0x640 + zi] = 0;
+            pages[0x640] = 40;
+            got = (DWORD)GetDIBits((HANDLE)dc, (HANDLE)screenbmp, 0, 0, NULL, (void *)(pages + 0x640), 0);
+            line("qscr.size", *(DWORD *)(pages + 0x640));
+            line("qscr.width", *(DWORD *)(pages + 0x644));
+            line("qscr.height", *(DWORD *)(pages + 0x648));
+            line("qscr.bitcount", *(DWORD *)(pages + 0x64c));
+            line("qscr.compression", *(DWORD *)(pages + 0x650));
+            line("qscr.image", *(DWORD *)(pages + 0x654));
+            line("qscr.used", *(DWORD *)(pages + 0x660));
+            line("qscr.mask_r", *(DWORD *)(pages + 0x668));
+            line("qscr.mask_g", *(DWORD *)(pages + 0x66c));
+            line("qscr.mask_b", *(DWORD *)(pages + 0x670));
+            call_result = got;
+        }
+        break;
     case 150: call_result = (DWORD)Polyline((HANDLE)call_args[0], (const void *)(pages + 0x800), 4); break;
     case 151: call_result = (DWORD)PolyBezierTo((HANDLE)call_args[0], (const void *)(pages + 0x800), 4); break;
     case 152: call_result = (DWORD)GdiAlphaBlend((HANDLE)call_args[0], 0, 0, 2, 2, (HANDLE)dc, 0, 0, 2, 2, 0x00010000); break;
@@ -1262,6 +1315,7 @@ void entry(void) {
         colordc = (void *)CreateCompatibleDC(NULL);
         SelectObject((HANDLE)colordc, (HANDLE)dibsec);
         screendc = GetDC(NULL);
+        screenbmp = CreateCompatibleBitmap(screendc, 16, 16);
     }
     {
         /* BITMAPINFOHEADER: 大きさ 40・幅 2・高さ 2・1 面・32 ビット */
@@ -2253,6 +2307,12 @@ void entry(void) {
     measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
     measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
     measure("getdib.brush", 62, (DWORD)brush, (DWORD)(pages + 0xd00), 0);
+    /* 照会形 (lpvBits が NULL): 見出しだけを書く呼び出し。入力の見出しは pages+0x100 (全部 0 — ビット数 0) */
+    measure("getdibq.mono", 291, 0, 0, 0);
+    measure("getdibq.rgb", 292, 0, 0, 0);
+    measure("getdibq.palcolors", 293, 0, 0, 1);
+    measure("getdibq.mono_content", 291, 0, 0, 0);
+    measure("getdibq.scr_content", 292, 0, 0, 0);
     measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
     measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
     measure("comsig.attach_control", 226, (DWORD)surf, 0, 0);
@@ -2266,6 +2326,7 @@ void entry(void) {
     measure("setdib.info_ro", 235, (DWORD)dc, (DWORD)readonly_page, 0);
     measure("setdib.control", 235, (DWORD)dc, (DWORD)(pages + 0xd00), 0);
     measure("strdib.info_null", 236, 0, 0, 0);
+    measure("getdibq.v4", 290, 0, (DWORD)(pages + 0xd40), 0);
     measure("strdib.control", 236, 0, (DWORD)(pages + 0xd00), 0);
     measure("cursor.hash_arrow", 261, (DWORD)(pages2 + 0xd80), 0, 0);
     measure("cursor.hash_bad", 261, (DWORD)(pages2 + 0xdc0), 0, 0);
