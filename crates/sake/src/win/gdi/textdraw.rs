@@ -201,6 +201,10 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる
 fn drawing_codes(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Result<Vec<u32>, Reply>, End> {
+    // 実機は DC でないハンドル (ブラシ・領域・ゴミのどれでも) を ERROR_INVALID_HANDLE で FALSE とする (membad プローブの textout.brush_dc/garbage_dc)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return Ok(Err(win.fail(env, at.thread, WinError::INVALID_HANDLE, 0)?));
+    }
     let len = usize::try_from(len).unwrap_or_default();
     // 実機は NULL の文字列は ERROR_INVALID_PARAMETER で FALSE、他の読めない文字列は違反を起こす (membad プローブの textout.in_null/in_one)。
     if len > 0 && text == 0 {

@@ -39,6 +39,12 @@ IMPORT int WINAPI GetTextExtentPoint32A(HANDLE dc, LPCSTR text, int len, void *o
 IMPORT int WINAPI GetTextMetricsA(HANDLE dc, void *out);
 IMPORT int WINAPI TextOutA(HANDLE dc, int x, int y, LPCSTR text, int len);
 IMPORT int WINAPI GetObjectA(HANDLE obj, int size, void *out);
+IMPORT int WINAPI DeleteObject(HANDLE obj);
+IMPORT HANDLE WINAPI CreateSolidBrush(DWORD color);
+IMPORT HANDLE WINAPI CreateRectRgn(int l, int t, int r, int b);
+IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
+IMPORT HANDLE WINAPI MoveToEx(HANDLE dc, int x, int y, void *out);
+IMPORT int WINAPI Rectangle(HANDLE dc, int l, int t, int r, int b);
 IMPORT DWORD WINAPI GetPaletteEntries(HANDLE pal, DWORD first, DWORD count, void *out);
 IMPORT HANDLE WINAPI CreatePalette(const void *plpal);
 IMPORT int WINAPI GetCharWidth32A(HANDLE dc, DWORD first, DWORD last, void *out);
@@ -48,6 +54,9 @@ IMPORT int WINAPI Polygon(HANDLE dc, const void *points, int count);
 IMPORT int WINAPI Polyline(HANDLE dc, const void *points, int count);
 IMPORT int WINAPI FillRgn(HANDLE dc, HANDLE rgn, HANDLE brush);
 IMPORT HANDLE WINAPI CreateRectRgn(int l, int t, int r, int b);
+IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
+IMPORT HANDLE WINAPI MoveToEx(HANDLE dc, int x, int y, void *out);
+IMPORT int WINAPI Rectangle(HANDLE dc, int l, int t, int r, int b);
 IMPORT int WINAPI GetClipBox(HANDLE dc, void *rect);
 IMPORT DWORD WINAPI GetBkColor(HANDLE dc);
 IMPORT int WINAPI Rectangle(HANDLE dc, int l, int t, int r, int b);
@@ -102,6 +111,10 @@ static char *guarded_page_end2;
 static void *bmp;
 static void *hpal;
 static void *dc;
+static void *brush;
+static void *rgn;
+static void *brush2;
+static void *rgn2;
 
 
 IMPORT int WINAPI ExtTextOutA(HANDLE dc, int x, int y, DWORD options, const void *rect, LPCSTR text, DWORD len, const void *dx);
@@ -201,6 +214,31 @@ static void body(void) {
     case 43: call_result = (DWORD)GetProcessAffinityMask((DWORD)-1, (void *)call_args[0], (void *)call_args[1]); break;
     case 44: call_result = (LONG)GetBitmapBits((HANDLE)call_args[0], 16, (void *)call_args[1]); break;
     case 45: call_result = (DWORD)GetTextExtentExPointA((HANDLE)call_args[0], (LPCSTR)call_args[1], 2, 100, (void *)call_args[2], NULL, (void *)(pages + 0x20)); break;
+    case 73: {
+        /* DC のはずの所に別のハンドル — GetObjectA の大きさ照会で型を見る */
+        call_result = (DWORD)GetObjectA((HANDLE)call_args[0], 0, NULL);
+        break;
+    }
+    case 74: {
+        /* TextOutA — DC の検証 */
+        call_result = (DWORD)TextOutA((HANDLE)call_args[0], 0, 0, "a", 1);
+        break;
+    }
+    case 75: {
+        /* SelectObject — DC とオブジェクトの組み合わせ */
+        call_result = (DWORD)SelectObject((HANDLE)call_args[0], (HANDLE)call_args[1]);
+        break;
+    }
+    case 76: {
+        /* DeleteObject — 型を問わないはず */
+        call_result = (DWORD)DeleteObject((HANDLE)call_args[0]);
+        break;
+    }
+    case 77: call_result = GetPixel((HANDLE)call_args[0], 0, 0); break;
+    case 78: call_result = (DWORD)MoveToEx((HANDLE)call_args[0], 0, 0, NULL); break;
+    case 79: call_result = (DWORD)Rectangle((HANDLE)call_args[0], 0, 0, 4, 4); break;
+    case 80: call_result = (DWORD)CreateRectRgnIndirect((const void *)(pages + 0x40)) && 0 ? 0 : (DWORD)SelectObject((HANDLE)call_args[0], (HANDLE)call_args[1]); break;
+    case 81: call_result = (DWORD)DeleteObject((HANDLE)call_args[0]); break;
     case 68: call_result = (DWORD)GetDeviceGammaRamp((HANDLE)dc, (void *)call_args[0]); break;
     case 69: call_result = (DWORD)CreateFontA(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (LPCSTR)call_args[0]); break;
     case 70: call_result = (DWORD)LoadKeyboardLayoutA((LPCSTR)call_args[0], 0); break;
@@ -363,6 +401,10 @@ void entry(void) {
 
     /* GetViewportExtEx — メモリ DC で出力先だけ変える */
     dc = CreateCompatibleDC(NULL);
+    brush = CreateSolidBrush(0);
+    rgn = CreateRectRgn(0, 0, 10, 10);
+    brush2 = CreateSolidBrush(0);
+    rgn2 = CreateRectRgn(0, 0, 10, 10);
     /* 既定の 1 ビットのビットマップのままだと描画系が測れないので、色のビットマップを選ぶ */
     bmp = CreateCompatibleBitmap(dc, 16, 16);
     SelectObject(dc, bmp);
@@ -713,6 +755,31 @@ void entry(void) {
 
 
 
+    /* ハンドルの型混線 — brush は DC で使い、region はオブジェクト */
+    measure("objtype.brush_as_obj", 73, (DWORD)brush, 0, 0);
+    measure("objtype.rgn_as_obj", 73, (DWORD)rgn, 0, 0);
+    measure("objtype.dc_as_obj", 73, (DWORD)dc, 0, 0);
+    measure("objtype.garbage_obj", 73, 0xdead0000, 0, 0);
+    measure("objtype.null_obj", 73, 0, 0, 0);
+    measure("textout.brush_dc", 74, (DWORD)brush, 0, 0);
+    measure("textout.garbage_dc", 74, 0xdead0000, 0, 0);
+    measure("select.brush_into_dc", 75, (DWORD)dc, (DWORD)brush, 0);
+    measure("select.dc_into_dc", 75, (DWORD)dc, (DWORD)dc, 0);
+    measure("select.garbage_dc", 75, 0xdead0000, (DWORD)brush, 0);
+
+
+    /* 型混線の追加 — 読み系・描き系・削除 */
+    measure("getpixel.brush_dc", 77, (DWORD)brush, 0, 0);
+    measure("getpixel.garbage", 77, 0xdead0000, 0, 0);
+    measure("getpixel.rgn_dc", 77, (DWORD)rgn, 0, 0);
+    measure("moveto.brush_dc", 78, (DWORD)brush, 0, 0);
+    measure("rect.brush_dc", 79, (DWORD)brush, 0, 0);
+    measure("rect.rgn_dc", 79, (DWORD)rgn, 0, 0);
+    measure("delete.brush", 81, (DWORD)brush2, 0, 0);
+    measure("delete.garbage", 81, 0xdead0000, 0, 0);
+    measure("delete.null", 81, 0, 0, 0);
+    measure("delete.rgn", 81, (DWORD)rgn2, 0, 0);
+
     /* GetDeviceGammaRamp — 出力 */
     measure("gamma.out_null", 68, 0, 0, 0);
     measure("gamma.out_ro", 68, (DWORD)readonly_page, 0, 0);
@@ -733,9 +800,9 @@ void entry(void) {
 
 
     /* GetRegionData — 出力 */
-    measure("rgndata.null", 59, (DWORD)rgn2, 0, 0);
-    measure("rgndata.ro", 59, (DWORD)rgn2, (DWORD)readonly_page, 0);
-    measure("rgndata.control", 59, (DWORD)rgn2, (DWORD)(pages + 0x9e0), 0);
+    measure("rgndata.null", 59, (DWORD)rgn, 0, 0);
+    measure("rgndata.ro", 59, (DWORD)rgn, (DWORD)readonly_page, 0);
+    measure("rgndata.control", 59, (DWORD)rgn, (DWORD)(pages + 0x9e0), 0);
 
     /* FindFirstFileA — 出力 (型紙はこの exe のあるディレクトリ) */
     measure("findfirst.out_null", 60, (DWORD)(pages + 0xb08), 0, 0);

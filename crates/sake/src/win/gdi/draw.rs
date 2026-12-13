@@ -12,7 +12,7 @@ use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::{At, FALSE, TRUE, read_rect_16, unsupported};
 use crate::win::user::Hwnd;
-use crate::win::{Env, Reply, Windows, state};
+use crate::win::{Env, Reply, Windows, WinError, state};
 
 /// CLR_INVALID。
 const CLR_INVALID: u32 = 0xFFFF_FFFF;
@@ -1958,11 +1958,15 @@ pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3
 /// - 後: 枠をペンの色・中をブラシで塗って TRUE。DC が NULL なら FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5]) -> Result<Reply, End> {
+pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "Rectangle";
     let [dc, left, top, right, bottom] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの rect.brush_dc/rgn_dc)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     }
     if super::path::is_recording(win, dc) {
         super::pathrec::record_rectangle(win, dc, left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed());
@@ -3522,6 +3526,10 @@ pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, 
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(super) fn get_pixel(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetPixel";
+    // 実機は DC でないハンドルをエラーを変えずに -1 (CLR_INVALID) で返す (membad プローブの getpixel.brush_dc/garbage)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return Ok(Reply::Return(CLR_INVALID));
+    }
     if let Some((bitmap, index)) = device_point(win, dc, x, y) {
         let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
         let Some(Bitmap::Device(device)) = win.gdi.bitmap(bitmap) else { return Err(state("装置のビットマップが無い")) };

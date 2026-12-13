@@ -131,14 +131,17 @@ fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out
     const API: &str = "GetObjectA";
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、写した値にしてから分ける。
     let words = match win.gdi.get(Hgdi(object)).map_or(Shape::NotObject, shape_of) {
-        Shape::NotObject => return Err(unsupported(API, "DC か GDI のオブジェクトでない値")),
+        // 実機は DC のハンドルを ERROR_INVALID_HANDLE で 0 とし、オブジェクトでない値 (NULL・ゴミ) をエラーを変えずに 0 で返す (membad プローブの objtype.dc_as_obj/garbage_obj/null_obj)。
+        Shape::NotObject if win.gdi.dc_ref(Hgdi(object)).is_some() => return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),
+        Shape::NotObject => return Ok(Reply::Return(0)),
         Shape::DeletedPen => return Err(unsupported(API, "選んだまま消したペン")),
         Shape::DeletedFont => return Err(unsupported(API, "消したフォント")),
         Shape::Pen(pen) => return pen::pen_object(win, env, at, pen, size, out),
         Shape::Font(font) => return font::font_object(win, env, at, &font, size, out),
         Shape::Palette(entries) => return palette::palette_object(win, env, at, &entries, size, out),
         Shape::Brush(brush) => return brush_object(win, env, at, brush, size, out),
-        Shape::Region => return Err(unsupported(API, "領域の GetObjectA")),
+        // 実機は領域を ERROR_INVALID_HANDLE で 0 とする — GetObjectA は領域を扱わない (membad プローブの objtype.rgn_as_obj)。
+        Shape::Region => return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),
         Shape::ColorSpace if MEASURED_COLORSPACE.contains(&size) => return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0),
         Shape::ColorSpace => return Err(unsupported(API, "既定の色空間に 0 と 124 以外の大きさ")),
         Shape::DefaultBitmap => return default_bitmap_object(win, env, at, size, out),

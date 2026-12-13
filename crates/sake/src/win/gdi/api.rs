@@ -356,7 +356,10 @@ fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u3
     if win.gdi.is_dead_dc(Hgdi(dc)) {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    dc_ref_of(win, API, dc)?;
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で NULL とする (membad プローブの select.garbage_dc)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
     let (object, dc) = (Hgdi(object), Hgdi(dc));
     // 標準のパレットは選べず、ERROR_INVALID_FUNCTION で NULL (guest/fontselect.golden の memory.stock15)。
     if win.gdi.is_stock(object) && matches!(win.gdi.get(object), Some(Object::Palette(_))) {
@@ -380,7 +383,9 @@ fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u3
         // 消したフォントは選べず、NULL を返して最後のエラーを変えない (guest/fontselect.golden の deleted.select)。
         Some(Object::Font(_, Life::Deleted)) => return Ok(Reply::Return(0)),
         Some(Object::Palette(_)) => return Err(unsupported(API, "パレット (SelectPalette で選ぶ)")),
-        Some(Object::Dc(_) | Object::ColorSpace | Object::Region(_)) | None => return Err(unsupported(API, "選べないハンドル")),
+        // 実機は選べないオブジェクト (DC など) をエラーを変えずに NULL で返す (membad プローブの select.dc_into_dc)。
+        Some(Object::Dc(_) | Object::Region(_)) | None => return Ok(Reply::Return(0)),
+        Some(Object::ColorSpace) => return Err(unsupported(API, "選べないハンドル")),
     };
     let current = win.gdi.dc_state_mut(dc).ok_or(state("選んだ DC が無い"))?;
     let old = std::mem::replace(field(current), object);

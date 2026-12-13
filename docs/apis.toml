@@ -348,7 +348,7 @@ module = "gdi32"
 name = "CombineRgn"
 args = 4
 contract = "2 つの領域をモードで組み合わせる。領域は走査線の分解で正規の形 (帯ごとに x の区間を演算し、同じ区間の続く帯は縦に繋げる)。結果の複雑さを返す。NULL か知らないモードなら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: or, and, xor, diff, copy, bad.mode, null.dst, null.a, data.or, data.and, data.xor, data.diff, data.copy"]
 
 [[api]]
@@ -601,7 +601,7 @@ module = "gdi32"
 name = "CreateRectRgn"
 args = 4
 contract = "矩形の領域を作る。幅か高さが 0 か負なら空の領域 (ハンドルはできる)。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: createrect, empty.w0"]
 
 [[api]]
@@ -609,7 +609,7 @@ module = "gdi32"
 name = "CreateRectRgnIndirect"
 args = 1
 contract = "RECT から矩形の領域を作る。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: createrect"]
 
 [[api]]
@@ -889,7 +889,7 @@ module = "gdi32"
 name = "EqualRgn"
 args = 2
 contract = "2 つの領域が同じ点を持てば 1。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: equal.self, equal.other, equal.after"]
 
 [[api]]
@@ -929,7 +929,7 @@ module = "gdi32"
 name = "ExtSelectClipRgn"
 args = 3
 contract = "clip と領域をモードで組み合わせて clip にし、複雑さを返す。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: extselect.or, ext:"]
 
 [[api]]
@@ -988,7 +988,7 @@ module = "gdi32"
 name = "FillRgn"
 args = 3
 contract = "領域をブラシで PATCOPY する (clip の内側)。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: fillrgn, f:, null.fillrgn, null.rgn.fill"]
 
 [[api]]
@@ -1231,7 +1231,7 @@ module = "gdi32"
 name = "GetClipRgn"
 args = 2
 contract = "clip を領域に写して 1。clip が無ければ 0。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: getclip, gc"]
 
 [[api]]
@@ -1263,7 +1263,7 @@ module = "gdi32"
 name = "GetCurrentPositionEx"
 args = 2
 contract = "ペンの位置を書いて TRUE。最後のエラーは変えない。"
-unsupported = ["DC でないハンドル", "NULL の出力先"]
+unsupported = [ "NULL の出力先"]
 verified = ["dcstate.golden: position.first, position"]
 
 [[api]]
@@ -1645,7 +1645,6 @@ name = "GetObjectA"
 args = 3
 contract = "種類ごとに測った大きさの規則で書く (最後のエラーは変えない)。ブラシは LOGBRUSH (型・色・ハッチ) を大きさの分まで書いて 12 (NULL も 12)。ペンは LOGPEN (16 バイト、太さの y は 0) を書いて 16、16 より小さい大きさは何も書かずに 0 (NULL は 16)。フォントは大きさ 60 と 92 なら名前の前の 28 バイトと名前を NUL まで書いて 60、他の 27 から 124 の大きさは LOGFONTA を大きさの分まで書いて大きさを返し (名前の NUL の後ろと 60 バイトより後ろは Windows ではスタックの残りで、sake は 0)、大きさ 0 は何も書かずに 0、NULL は大きさ 0 と 60 で 60。論理パレットは項目の数を WORD で書いて 2 (大きさ 2 から 124)、2 より小さい大きさは何も書かずに 0、NULL で大きさ 0 か 2 なら 2。既定のビットマップは BITMAP (1x1、行の幅 2、1 ビット、bmBits NULL) を書いて 24、24 より小さい大きさは何も書かずに 0 (NULL も 24)。DIB セクションは大きさ 24 で BITMAP を書いて 24 (高さが向きに関わらず正、行の幅は DIB の行の幅、bmBits は画素のメモリ)。ビットマップで出力先が NULL なら大きさ 0 で 24。CreateCompatibleBitmap の装置のビットマップは大きさ 24 以上 (DIBSECTION の 84 なども) なら BITMAP の 24 バイトだけを書いて 24、24 より小さければ何も書かずに 0 (32 ビット、行の幅は幅の 4 倍、bmBits は NULL。白黒は 1 ビット)。既定の色空間は大きさ 0 と 124 で 0 と ERROR_INSUFFICIENT_BUFFER。"
 unsupported = [
-    "DC か GDI のオブジェクトでない値",
     "選んだまま消したペン",
     "消したフォント",
     "既定の色空間に 0 と 124 以外の大きさ",
@@ -1692,7 +1691,6 @@ contract = "点の色。32 ビットの上の 8 ビットと 16 ビットの上�
 unsupported = [
     "既定の 1 ビットのビットマップへの描画",
     "画面の DC への描画",
-    "DC でないハンドル",
     "色表の外の番号の画素"
 ]
 verified = ["gdi.golden: getpixel, getpixel.outside, direct.getpixel, direct.alpha.getpixel, clip.getpixel.outside, dib16.getpixel, dib8.getpixel.recolored", "devbitmap.golden: first.pixel, wide.first, wide.other"]
@@ -1750,7 +1748,7 @@ module = "gdi32"
 name = "GetRegionData"
 args = 3
 contract = "RGNDATAHEADER と矩形の並びを書く。nRgnSize は矩形の並びだけの大きさ。0 か NULL なら必要な大きさ。NULL の領域なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: data.rect, got, hdr, null.data"]
 
 [[api]]
@@ -1758,7 +1756,7 @@ module = "gdi32"
 name = "GetRgnBox"
 args = 2
 contract = "囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: box, rb, empty.box, eb, null.box"]
 
 [[api]]
@@ -4471,7 +4469,7 @@ module = "gdi32"
 name = "MoveToEx"
 args = 4
 contract = "出力先が NULL でなければ前のペンの位置を書き、位置を替えて TRUE (作ったときは 0, 0)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で FALSE。"
-unsupported = ["DC でないハンドル"]
+unsupported = []
 verified = ["dcstate.golden: moveto, moveto.again, moveto.null_old, moveto.null_dc"]
 
 [[api]]
@@ -4536,7 +4534,7 @@ module = "gdi32"
 name = "OffsetRgn"
 args = 3
 contract = "領域をずらして複雑さを返す。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: offset, ob, null.offset"]
 
 [[api]]
@@ -4733,7 +4731,7 @@ module = "gdi32"
 name = "PtInRegion"
 args = 3
 contract = "点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: pt.in, pt.edge, pt.left, pt.out, empty.pt, null.pt"]
 
 [[api]]
@@ -4780,7 +4778,7 @@ module = "gdi32"
 name = "RectInRegion"
 args = 2
 contract = "矩形が領域と少しでも重なれば 1。NULL なら 0。"
-unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた", "領域の GetObjectA"]
+unsupported = ["領域でないハンドル", "ブラシでないハンドル", "書けない出力先", "足りない大きさ", "ハンドルの番号が尽きた"]
 verified = ["gdirgn.golden: rin.in, rin.part, rin.out"]
 
 [[api]]
@@ -4796,7 +4794,7 @@ module = "gdi32"
 name = "Rectangle"
 args = 5
 contract = "枠をペンで中をブラシで塗る。右と下は含まない ([left,right)×[top,bottom))。DC が NULL なら FALSE。PS_NULL なら枠を引かず、PS_INSIDEFRAME は太さ 1 まで実線と同じ。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB", "DC でないハンドル"]
+unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB"]
 verified = ["gdiline.golden: rect", "gdiline.golden: rect, rect.inv, rect.nullpen"]
 
 [[api]]

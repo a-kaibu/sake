@@ -280,6 +280,10 @@ fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの moveto.brush_dc)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    }
     let mut attributes = dc_ref_of(win, api, dc)?.attributes;
     let previous = *point_of(&mut attributes, which);
     if old != 0
