@@ -212,15 +212,20 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, 
             Err(reply) => return Ok(reply),
         };
     // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (membad プローブの cdibsect.v4)。
-    if !matches!(header_word(&header, 0), 40 | 108 | 124) {
+    let core = header_word(&header, 0) == 12;
+    if !matches!(header_word(&header, 0), 12 | 40 | 108 | 124) {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
-    let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
-    if u16::from_le_bytes([planes_low, planes_high]) != 1 {
+    // 実機: BITMAPCOREHEADER (12) も読む (membad プローブの cdibsect.core) — 幅と高さは 16 ビットで圧縮は無い。
+    let (planes, bits, compression) = if core {
+        (header_word(&header, 8) & 0xffff, (header_word(&header, 10) & 0xffff) as u16, BI_RGB)
+    } else {
+        let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
+        (u32::from(u16::from_le_bytes([planes_low, planes_high])), u16::from_le_bytes([bits_low, bits_high]), header_word(&header, 16))
+    };
+    if planes != 1 {
         return Err(unsupported(API, "planes が 1 でない"));
     }
-    let bits = u16::from_le_bytes([bits_low, bits_high]);
-    let compression = header_word(&header, 16);
     let depth = if compression == BI_RGB {
         // 1・4・8・16・24・32 以外のビット数は失敗を返す (kikizake edge-dib-2bpp)。
         match Depth::from_bits(bits) {
@@ -241,8 +246,11 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [_dc, info, 
     } else {
         return Err(unsupported(API, "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮"));
     };
-    let width = header_word(&header, 4).cast_signed();
-    let height = header_word(&header, 8).cast_signed();
+    let (width, height) = if core {
+        ((header_word(&header, 4) & 0xffff).cast_signed(), (header_word(&header, 6) & 0xffff).cast_signed())
+    } else {
+        (header_word(&header, 4).cast_signed(), header_word(&header, 8).cast_signed())
+    };
     let layout = Layout::new(width, height, depth).ok_or(unsupported(API, "幅が正でないか高さが 0 か大きすぎる DIB"))?;
     // 実機: DIB_PAL_COLORS は色表の無い形式ではそのまま成功する (membad プローブの cdibsect.palcolors)。番号の形式での翻訳は測っていない。
     if usage != DIB_RGB_COLORS && matches!(depth, Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {

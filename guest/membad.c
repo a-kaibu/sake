@@ -1363,6 +1363,11 @@ void entry(void) {
         pages[0xd40] = 108;
         for (bi = 0; bi < 40; bi = bi + 1) pages[0xd80 + bi] = (char)bmih[bi];
         pages[0xd80] = 124;
+          /* BITMAPCOREHEADER: 大きさ 12・2x2・24 ビット */
+        for (bi = 0; bi < 12; bi = bi + 1) pages[0xdc0 + bi] = 0;
+        pages[0xdc0] = 12;
+        pages[0xdc4] = 2; pages[0xdc6] = 2;
+        pages[0xdc8] = 1; pages[0xdca] = 24;
     }
     {
         /* LOGPALETTE: 版 0x300・1 項目 */
@@ -2306,6 +2311,8 @@ void entry(void) {
     measure("cdibsect.rgb", 279, 0, (DWORD)(pages + 0xd00), 0);
     measure("cdibsect.palcolors", 279, 0, (DWORD)(pages + 0xd00), 1);
     measure("cdibsect.v4", 279, 0, (DWORD)(pages + 0xd40), 0);
+    measure("setdib.core", 277, 0, (DWORD)(pages + 0xdc0), 0);
+    measure("cdibsect.core", 279, 0, (DWORD)(pages + 0xdc0), 0);
     measure("screen.bkcolor", 280, (DWORD)screendc, 0, 0);
     measure("screen.bkmode", 281, (DWORD)screendc, 0, 0);
     measure("screen.textalign", 282, (DWORD)screendc, 0, 0);

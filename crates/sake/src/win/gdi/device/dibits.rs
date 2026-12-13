@@ -115,14 +115,21 @@ fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'stat
     };
     // 実機: BITMAPINFOHEADER (40) の他に V4 (108)・V5 (124) の見出しも読む (membad プローブの setdib.v4/v5)。
     // 先の 40 バイトは同じ並びで、マスクと色表は見出しの大きさの分だけ後ろへずれる。
+    // BITMAPCOREHEADER (12) も読む (membad プローブの setdib.core) — 幅と高さは 16 ビットで圧縮は無く、高さは符号なし。
     let header_len = header_word(&header, 0);
-    if !matches!(header_len, 40 | 108 | 124) {
+    if !matches!(header_len, 12 | 40 | 108 | 124) {
         return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
     }
-    let width = header_word(&header, 4);
-    let height = header_word(&header, 8).cast_signed();
-    let format = header_word(&header, 12);
-    let compression = header_word(&header, 16);
+    let (width, height, format, compression) = if header_len == 12 {
+        let width = header_word(&header, 4) & 0xffff;
+        let height = header_word(&header, 6) & 0xffff;
+        let planes = header_word(&header, 8) & 0xffff;
+        let bits = header_word(&header, 10) & 0xffff;
+        (width, height, planes | bits << 16, BI_RGB)
+    } else {
+        (header_word(&header, 4), header_word(&header, 8), header_word(&header, 12), header_word(&header, 16))
+    };
+    let height = height.cast_signed();
     let bad_format = unsupported(api, "幅かビット数か圧縮が違う形");
     if width != dib.layout.width() || format & 0xffff != 1 {
         return Err(bad_format);
