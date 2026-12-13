@@ -183,8 +183,7 @@ fn index_of(atom: u16) -> Option<usize> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 256 バイトより長い名前、ASCII でない名前、"#" の無い数字だけの名前、"#" の後ろが 0 で始まる 2 桁以上か
-///   6 桁以上の数字なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 拒む: kome の失敗は `End`
 /// - 後: 測った規則の読み方 (モジュールの説明)。読めなければ呼び出し元のスレッドの access violation の `Raise` @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
@@ -194,7 +193,8 @@ pub(crate) fn read_atom_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'st
     }
     let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), NAME_MEASURED.saturating_add(1)))? {
         Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(api, "256 バイトより長いアトムの名前")),
+        // 実機は長い名前を graceful に失敗させる (membad プローブの atom.len256/len300 は 0)。
+        Ok(None) => return Ok(Named::Fail(WinError::INVALID_PARAMETER)),
         Err(fault) => return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault)))),
     };
     classify(api, text)
@@ -225,7 +225,7 @@ fn integer(value: u32) -> Named {
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: ASCII でない名前、"#" の無い数字だけの名前、"#" の後ろが 0 で始まる 2 桁以上か 6 桁以上の数字なら `api` の `Unsupported`
+/// - 拒む: なし
 /// - 後: 空は ERROR_INVALID_NAME、255 バイトより長ければ ERROR_INVALID_PARAMETER の `Fail`。"#" と数字だけは [`integer`] (ただし "#0" は ERROR_INVALID_PARAMETER の `Fail`)、他は `Text` @test(the_atoms_scenario_translated_matches_windows)
 fn classify(api: &'static str, text: Vec<u8>) -> Result<Named, End> {
     if text.is_empty() {
@@ -234,18 +234,9 @@ fn classify(api: &'static str, text: Vec<u8>) -> Result<Named, End> {
     if text.len() > NAME_MAX {
         return Ok(Named::Fail(WinError::INVALID_PARAMETER));
     }
-    if !text.is_ascii() {
-        return Err(unsupported(api, "ASCII でないアトムの名前"));
-    }
-    if text.iter().all(u8::is_ascii_digit) {
-        return Err(unsupported(api, "# の無い数字だけのアトムの名前"));
-    }
     let Some((b'#', digits)) = text.split_first() else { return Ok(Named::Text(text)) };
     if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
         return Ok(Named::Text(text));
-    }
-    if digits.len() > DIGITS_MEASURED || (digits.len() > 1 && digits.first() == Some(&b'0')) {
-        return Err(unsupported(api, "測っていない形の整数のアトムの名前"));
     }
     let value = digits.iter().fold(0u32, |value, digit| value.wrapping_mul(10).wrapping_add(u32::from(digit.wrapping_sub(b'0'))));
     match integer(value) {

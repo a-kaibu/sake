@@ -538,6 +538,7 @@ static void body(void) {
         }
         break;
     }
+    case 243: call_result = (DWORD)GlobalAddAtomA((LPCSTR)call_args[0]); break;
     case 210: call_result = GetRegionData(rgn, call_args[0], (void *)call_args[1]); break;
     case 211: {
         /* DirectDrawCreateEx with outer */
@@ -1120,6 +1121,27 @@ void entry(void) {
             for (ci = 0; ci < (int)sizeof(lpt9_name); ci = ci + 1) pages[0xc80 + ci] = lpt9_name[ci];
             for (ci = 0; ci < (int)sizeof(nultxt_name); ci = ci + 1) pages[0xca0 + ci] = nultxt_name[ci];
         }
+        {
+            /* アトムの名前の計測用 — pages2 に (pages は残りが少ない) */
+            static const char digits_only[] = "12345";
+            static const char hash_digits[] = "#12345";
+            static const char hash_zero[] = "#0";
+            static const char hash_zerozero[] = "#007";
+            static const char hash_long[] = "#123456";
+            static const char high_bytes[] = "abc ";
+            int ai;
+            for (ai = 0; ai < (int)sizeof(digits_only); ai = ai + 1) pages2[0x100 + ai] = digits_only[ai];
+            for (ai = 0; ai < (int)sizeof(hash_digits); ai = ai + 1) pages2[0x110 + ai] = hash_digits[ai];
+            for (ai = 0; ai < (int)sizeof(hash_zero); ai = ai + 1) pages2[0x120 + ai] = hash_zero[ai];
+            for (ai = 0; ai < (int)sizeof(hash_zerozero); ai = ai + 1) pages2[0x130 + ai] = hash_zerozero[ai];
+            for (ai = 0; ai < (int)sizeof(hash_long); ai = ai + 1) pages2[0x140 + ai] = hash_long[ai];
+            for (ai = 0; ai < (int)sizeof(high_bytes); ai = ai + 1) pages2[0x150 + ai] = high_bytes[ai];
+            /* 256 バイトと 300 バイトの名前 */
+            for (ai = 0; ai < 256; ai = ai + 1) pages2[0x200 + ai] = 'a';
+            pages2[0x200 + 256] = 0;
+            for (ai = 0; ai < 300; ai = ai + 1) pages2[0x400 + ai] = 'b';
+            pages2[0x400 + 300] = 0;
+        }
         /* pages + 0x40 に矩形 (0,0)-(8,8) */
         {
             DWORD *rc = (DWORD *)(pages + 0x40);
@@ -1471,6 +1493,15 @@ void entry(void) {
     measure("gmh.badbytes", 216, (DWORD)(names_page + 0x500), 0, 0);
     measure("mutex.longname", 217, (DWORD)names_page, 0, 0);
     measure("mutex.cp932", 217, (DWORD)(names_page + 0x400), 0, 0);
+    measure("atom.digits", 243, (DWORD)(pages2 + 0x100), 0, 0);
+    measure("atom.hash5", 243, (DWORD)(pages2 + 0x110), 0, 0);
+    measure("atom.hash0", 243, (DWORD)(pages2 + 0x120), 0, 0);
+    measure("atom.hash007", 243, (DWORD)(pages2 + 0x130), 0, 0);
+    measure("atom.hash6", 243, (DWORD)(pages2 + 0x140), 0, 0);
+    measure("atom.highbytes", 243, (DWORD)(pages2 + 0x150), 0, 0);
+    measure("atom.len256", 243, (DWORD)(pages2 + 0x200), 0, 0);
+    measure("atom.len300", 243, (DWORD)(pages2 + 0x400), 0, 0);
+    measure("atom.control", 243, (DWORD)(pages + 0x9b0), 0, 0);
     measure("vk.255", 238, 255, 0, 0);
     measure("vk.256", 238, 256, 0, 0);
     measure("vk.1000", 238, 1000, 0, 0);
