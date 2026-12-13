@@ -2635,7 +2635,7 @@ module = "ddraw"
 name = "IDirectDraw7::CreateClipper"
 args = 4
 contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
-unsupported = ["0 以外のフラグか集約 (pUnkOuter)"]
+unsupported = []
 verified = ["ddraw.golden: clipper"]
 
 [[api]]
@@ -5370,7 +5370,7 @@ module = "ddraw"
 name = "IDirectDraw::CreateClipper"
 args = 4
 contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
-unsupported = ["0 以外のフラグか集約 (pUnkOuter)"]
+unsupported = []
 verified = ["ddraw.golden: clipper"]
 
 [[api]]
@@ -5515,7 +5515,7 @@ module = "ddraw"
 name = "IDirectDraw2::CreateClipper"
 args = 4
 contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
-unsupported = ["0 以外のフラグか集約 (pUnkOuter)"]
+unsupported = []
 verified = ["ddver.golden: dd2-mkclip, dd2-mkclip-out"]
 
 [[api]]
@@ -5699,7 +5699,7 @@ module = "ddraw"
 name = "IDirectDraw4::CreateClipper"
 args = 4
 contract = "ウィンドウの無いクリッパを参照の数 1 で作り、*lplpDDClipper に書いて DD_OK。"
-unsupported = ["0 以外のフラグか集約 (pUnkOuter)"]
+unsupported = []
 verified = ["ddver.golden: dd4-mkclip, dd4-mkclip-out"]
 
 [[api]]

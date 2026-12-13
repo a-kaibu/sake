@@ -688,8 +688,13 @@ pub(super) fn test_cooperative_level(win: &mut Windows, _: &mut Env<'_>, _: At, 
 pub(super) fn create_clipper(win: &mut Windows, env: &mut Env<'_>, _: At, [this, flags, out, outer]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateClipper";
     device(win, API, this)?;
-    if flags != 0 || outer != 0 {
-        return Err(unsupported(API, "0 以外のフラグか集約 (pUnkOuter)"));
+    if outer != 0 {
+        // 実機は集約を CLASS_E_NOAGGREGATION で返す (membad プローブの crclipper.outer*)。読まない
+        return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
+    }
+    if flags != 0 {
+        // 実機は 0 以外の旗を E_INVALIDARG で返す (membad プローブの crclipper.flags1)
+        return Ok(Reply::Return(E_INVALIDARG));
     }
     let addr = new_object(win, env, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { device: this, hwnd: None, rects: None }))?;
     adopt(win, API, this)?;

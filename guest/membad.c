@@ -982,6 +982,15 @@ static void body(void) {
     case 311: call_result = (DWORD)CreateDirectoryA((LPCSTR)(pages2 + call_args[0]), NULL); break;
     case 312: call_result = (DWORD)RemoveDirectoryA((LPCSTR)(pages2 + call_args[0])); break;
     case 313: call_result = (DWORD)DeleteFileA((LPCSTR)(pages2 + call_args[0])); break;
+    case 314: {
+        /* IDirectDraw7::CreateClipper (vtable[4]) — flags=args0, outer=args1 */
+        DWORD *vtbl = dd7 ? *(DWORD **)dd7 : 0;
+        long (WINAPI *fn)(void *, DWORD, void **, void *) = vtbl ? (long (WINAPI *)(void *, DWORD, void **, void *))vtbl[4] : 0;
+        void *outp = 0;
+        long hr = fn ? fn(dd7, call_args[0], &outp, (void *)call_args[1]) : (long)0xdead0000;
+        call_result = (DWORD)hr + (outp ? 0x1000000u : 0);
+        break;
+    }
     case 310: {
         /* IDirectDraw7::SetCooperativeLevel (vtable[20]) — hwnd=args0, flags=args1 */
         DWORD *vtbl = dd7 ? *(DWORD **)dd7 : 0;
@@ -2461,6 +2470,10 @@ void entry(void) {
     measure("comsig.attach_control", 226, (DWORD)surf, 0, 0);
     measure("comarg.bltfast_null", 241, 0, 0, 0);
     measure("comarg.setclipper_dd", 272, (DWORD)dd7, 0, 0);
+    measure("crclipper.control", 314, 0, 0, 0);
+    measure("crclipper.flags1", 314, 1, 0, 0);
+    measure("crclipper.outer", 314, 0, 1, 0);
+    measure("crclipper.outervalid", 314, 0, (DWORD)pages, 0);
     measure("dibct.out_ro", 64, (DWORD)dc, (DWORD)readonly_page, 0);
     measure("getdib.info_ro", 62, (DWORD)dc, (DWORD)readonly_page, 0);
     measure("getdib.info_edge", 62, (DWORD)dc, (DWORD)(guarded_page_end - 8), 0);
