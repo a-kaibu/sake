@@ -316,7 +316,7 @@ module = "kernel32"
 name = "CloseHandle"
 args = 1
 contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "スレッドが待っている mutex を閉じる", "レジストリのキーのハンドル", "レジストリのキーのハンドル", "レジストリのキーのハンドル"]
+unsupported = ["スレッドが待っている mutex を閉じる", "レジストリのキーのハンドル", "レジストリのキーのハンドル"]
 verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close"]
 
 [[api]]
@@ -4630,14 +4630,7 @@ module = "kernel32"
 name = "ReadFile"
 args = 5
 contract = "*read を先に 0 にする。無効なハンドルは ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。"
-unsupported = [
-    "OVERLAPPED の指定",
-    "OVERLAPPED も転送量の出力先も無い呼び出し",
-    "現在のプロセスまたはスレッドの疑似ハンドル",
-    "コンソールの入力",
-    "コンソールの出力からの読み出し",
-    "同じファイルへの同時の同期読み書き"
-]
+unsupported = ["OVERLAPPED の指定", "OVERLAPPED も転送量の出力先も無い呼び出し", "コンソールの入力", "コンソールの出力からの読み出し", "同じファイルへの同時の同期読み書き"]
 verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count"]
 
 [[api]]
@@ -4805,7 +4798,7 @@ module = "kernel32"
 name = "ReleaseMutex"
 args = 1
 contract = "持ち主なら持った数を一つ減らして TRUE (0 になれば他のスレッドが持てる)。最後のエラーは変えない。持ち主でなければ FALSE と ERROR_NOT_OWNER、mutex でないハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+unsupported = []
 verified = ["mutex.golden: release.first, release.second, release.unowned, contend.release, contend.release_error, contend.release.main, abandon.release.unowned, wrong.release_event, wrong.release_closed"]
 
 [[api]]
@@ -4813,7 +4806,7 @@ module = "kernel32"
 name = "ReleaseSemaphore"
 args = 3
 contract = "数を増やして前の数を書き (NULL なら書かず) TRUE。正でない数は ERROR_INVALID_PARAMETER、最大を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでないハンドルは ERROR_INVALID_HANDLE で FALSE (前の数は書かない)。待っているスレッドを起こす。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル"]
+unsupported = []
 verified = ["semaphore.golden: release, release.full, release.over, release.zero, release.negative, release.event, release.thread"]
 
 [[api]]
@@ -5110,7 +5103,7 @@ module = "kernel32"
 name = "SetEvent"
 args = 1
 contract = "イベントを通知状態にして TRUE。イベント以外のハンドルと無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "レジストリのキーのハンドル"]
+unsupported = ["レジストリのキーのハンドル"]
 verified = ["headless.golden: worker.set", "mutex.golden: wrong.set_mutex"]
 
 [[api]]
@@ -5663,7 +5656,7 @@ module = "kernel32"
 name = "WaitForSingleObject"
 args = 2
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["現在のプロセスまたはスレッドの疑似ハンドル", "ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ", "レジストリのキーのハンドル", "プロセスのハンドルの待機"]
+unsupported = ["ファイルとコンソールのハンドルの待機", "mutex を 2^32 回重ねて持つ", "レジストリのキーのハンドル", "プロセスのハンドルの待機"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait"]
 
 [[api]]
@@ -5689,13 +5682,7 @@ module = "kernel32"
 name = "WriteFile"
 args = 5
 contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。読めないバッファは ERROR_NOACCESS。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
-unsupported = [
-    "OVERLAPPED の指定",
-    "OVERLAPPED も転送量の出力先も無い呼び出し",
-    "現在のプロセスまたはスレッドの疑似ハンドル",
-    "コンソールの入力",
-    "同じファイルへの同時の同期読み書き"
-]
+unsupported = ["OVERLAPPED の指定", "OVERLAPPED も転送量の出力先も無い呼び出し", "コンソールの入力", "同じファイルへの同時の同期読み書き"]
 verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text"]
 
 [[api]]

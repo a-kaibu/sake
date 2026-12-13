@@ -245,7 +245,7 @@ fn open_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [access, inherit, 
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図を変えられなければ止まる
 fn release_mutex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    pseudo("ReleaseMutex", handle)?;
+    // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの relmutex.pseudo)。
     let Some(Object::Mutex(key)) = win.handles.get(Handle(handle)) else {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     };

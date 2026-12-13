@@ -740,7 +740,7 @@ pub(super) fn signal_handle(win: &mut Windows, env: &mut Env<'_>, at: At, spec: 
 /// - 変える: env
 /// - 失敗: 変えうる env — 印を立てるか最後のエラーを書く途中で止まる
 fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    pseudo("SetEvent", handle)?;
+    // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの疑似ハンドル族)。
     match win.handles.get(Handle(handle)) {
         Some(Object::Event(object)) => {
             env.kernel.signal(win.process, object, SignalOp::Set(1))?;
@@ -774,7 +774,7 @@ pub(super) fn deadline_after(env: &Env<'_>, millis: u32) -> Deadline {
 /// - 失敗: 変えうる env, win — 待ちを始める途中か、最後のエラーを書く途中で止まる
 fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, millis]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "WaitForSingleObject";
-    pseudo(API, handle)?;
+    // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの疑似ハンドル族)。
     let deadline = deadline_after(env, millis);
     let object = match win.handles.get(Handle(handle)) {
         Some(Object::Event(object) | Object::Semaphore(object)) => object,
@@ -843,7 +843,7 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, code_out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetExitCodeThread";
-    pseudo(API, handle)?;
+    // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの疑似ハンドル族)。
     let id = match win.handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
         Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),

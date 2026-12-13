@@ -49,7 +49,7 @@ fn create_semaphore_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, i
 /// - 失敗: 変えうる env — 数を増やした後で前の数を書く途中で止まる
 /// - 順序: 数を増やしてから前の数を書く
 fn release_semaphore(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, count, previous]: [u32; 3]) -> Result<Reply, End> {
-    pseudo("ReleaseSemaphore", handle)?;
+    // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの relmutex.pseudo)。
     let Some(Object::Semaphore(object)) = win.handles.get(Handle(handle)) else {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     };
