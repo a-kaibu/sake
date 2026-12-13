@@ -598,8 +598,12 @@ fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32
 /// - 変える: env, win.gdi
 /// - 失敗: 変えうる env — 色を読むために借りる。色表は変えない
 /// - 順序: 全ての色を読み終えてから色表へ書く
-fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
+fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetDIBColorTable";
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの setdibct.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
     let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
     let bytes = read_guest(win, env, colors, end.saturating_sub(first).saturating_mul(4))?.ok_or(unsupported(API, "読めない色"))?;
     let palette = win.gdi.palette_mut(bitmap).ok_or(state("色表が無い"))?;

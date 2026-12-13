@@ -1079,11 +1079,15 @@ fn gradient_triangle(win: &mut Windows, env: &mut Env<'_>, api: &'static str, ta
 /// - 後: 測った規則で塗って TRUE。DC が NULL・番号が範囲の外・要素か頂点が NULL なら FALSE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 6]) -> Result<Reply, End> {
+pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "GdiGradientFill";
     let [dc, vertices, nvertices, elements, nelements, mode] = args;
     if dc == 0 || vertices == 0 || elements == 0 {
         return Ok(Reply::Return(FALSE));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_PARAMETER で FALSE とする (membad プローブの gradfill.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
     }
     if mode > 2 {
         return Err(unsupported(API, "三角形でも矩形でもない要素"));
@@ -1252,11 +1256,15 @@ pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u
 /// - 後: 成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 画素か見出しを読むために借りるか、帯を借りる
-pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 13]) -> Result<Reply, End> {
+pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 13]) -> Result<Reply, End> {
     const API: &str = "StretchDIBits";
     let [dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop] = args;
     if dc == 0 {
         return Ok(Reply::Return(0));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの stretchdib.brush)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, 0)? {
+        return Ok(reply);
     }
     let target = target(win, API, dc)?;
     if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
@@ -1332,11 +1340,15 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args:
 /// - 後: 行走用を写して上の式の数を返す。DC が NULL なら 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 画素か見出しを読むために借りるか、帯を借りる
-pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 12]) -> Result<Reply, End> {
+pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 12]) -> Result<Reply, End> {
     const API: &str = "SetDIBitsToDevice";
     let [dc, x, y, width, height, xs, ys, start, lines, bits, info, usage] = args;
     if dc == 0 {
         return Ok(Reply::Return(0));
+    }
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの dibtodev.brush)。
+    if let Some(reply) = not_dc(win, env, at.thread, dc, 0)? {
+        return Ok(reply);
     }
     let target = target(win, API, dc)?;
     let (src_width, _) = read_dib_header(win, env, API, info, usage)?;

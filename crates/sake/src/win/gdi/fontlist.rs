@@ -15,11 +15,12 @@
 
 use kome::ThreadId;
 
-use super::api::dc_ref_of;
+use super::Hgdi;
 use crate::end::End;
 use crate::run::CodePage;
 use crate::win::api::{Api, At, api, read_bytes, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
+use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 
 include!(concat!(env!("OUT_DIR"), "/fontlist_table.rs"));
@@ -190,7 +191,10 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 /// - 変える: env, win
 /// - 失敗: 変えうる win.gdi — 列挙を積んだ後で止まる
 fn enum_font_families_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, font, proc_addr, data, _flags]: [u32; 5]) -> Result<Reply, End> {
-    dc_ref_of(win, API, dc)?;
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの enumfonts.brush)。
+    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    }
     let Ok(bytes) = read_bytes::<LOGFONT_LEN>(win, env, at, font)? else {
         return Err(unsupported(API, "読めない LOGFONTA"));
     };

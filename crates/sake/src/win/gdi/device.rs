@@ -201,13 +201,14 @@ const MONO_CHECKER_LIGHT: u8 = 0x80;
 /// - 後: 画素を読むときは指定の形式へ走査線を写し、行数を返す。照会時はビット数が 0 なら見出し (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS なら見出しに続く赤・緑・青のマスクを書く。最後のエラーは変えず、求めた行の数をビットマップの高さまでに切って返す
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 見出しを読むために借りる。書く途中で止まる
-fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, lines, bits, info, usage]: [u32; 7]) -> Result<Reply, End> {
+fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start, lines, bits, info, usage]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "GetDIBits";
     if dc == 0 || bitmap == 0 {
         return Ok(Reply::Return(0));
     }
+    // 実機は DC でないハンドルを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの getdib.brush)。
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
-        return Err(unsupported(API, "DC でないハンドル"));
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     if bits != 0 {
         // 画素の転送: DIB セクションからの読み出し (実機で測った規則)。
@@ -260,9 +261,8 @@ fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
     if bitmap == 0 {
         return Ok(Reply::Return(0));
     }
-    if dc != 0 && win.gdi.dc_ref(Hgdi(dc)).is_none() {
-        return Err(unsupported(API, "DC でないハンドル"));
-    }
+    // 実機は DC を検証しない — brush を渡しても写して行数を返す (membad プローブの setdib.brush)。
+    // dc は色表の写像にだけ使う引数で、型の検査は無い。
     let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
         return Err(unsupported(API, "DIB セクション以外"));
     };

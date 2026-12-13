@@ -23,6 +23,12 @@ IMPORT int WINAPI CombineTransform(void *out, const void *a, const void *b);
 IMPORT int WINAPI GetViewportExtEx(HANDLE dc, void *out);
 IMPORT HANDLE WINAPI CreateCompatibleDC(HANDLE dc);
 IMPORT HANDLE WINAPI CreateCompatibleBitmap(HANDLE dc, int w, int h);
+IMPORT DWORD WINAPI SetDIBColorTable(HANDLE dc, DWORD first, DWORD count, const void *colors);
+IMPORT int WINAPI StretchDIBits(HANDLE dc, int x, int y, int w, int h, int sx, int sy, int sw, int sh, const void *bits, const void *info, DWORD usage, DWORD rop);
+IMPORT int WINAPI SetDIBitsToDevice(HANDLE dc, int x, int y, int w, int h, int sx, int sy, DWORD start, DWORD lines, const void *bits, const void *info, DWORD usage);
+IMPORT int WINAPI GdiGradientFill(HANDLE dc, void *verts, DWORD nverts, void *mesh, DWORD nmesh, DWORD mode);
+IMPORT int WINAPI EnumFontFamiliesExA(HANDLE dc, void *logfont, void *proc, DWORD param, DWORD flags);
+static int WINAPI enumfont_cb(void *a, void *b, DWORD c, DWORD param) { (void)a; (void)b; (void)c; (void)param; return 1; }
 IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE obj);
 IMPORT int WINAPI AdjustWindowRect(void *rect, DWORD style, int menu);
 IMPORT int WINAPI lstrlenA(LPCSTR text);
@@ -163,7 +169,6 @@ IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE obj);
 IMPORT int WINAPI SetBrushOrgEx(HANDLE dc, int x, int y, void *out);
 IMPORT int WINAPI SetGraphicsMode(HANDLE dc, int mode);
 IMPORT int WINAPI GetDeviceGammaRamp(HANDLE dc, void *out);
-IMPORT HANDLE WINAPI CreateCompatibleBitmap(HANDLE dc, int w, int h);
 
 IMPORT int WINAPI OemToCharA(LPCSTR in, char *out);
 IMPORT int WINAPI OemToCharBuffA(LPCSTR in, char *out, DWORD len);
@@ -418,6 +423,11 @@ static void body(void) {
     case 165: call_result = (DWORD)GetDeviceGammaRamp((HANDLE)call_args[0], (void *)(pages + 0x20)); break;
     case 166: call_result = (DWORD)GetDIBColorTable((HANDLE)call_args[0], 0, 1, (void *)(pages + 0x20)); break;
     case 168: call_result = (DWORD)CreateCompatibleBitmap((HANDLE)call_args[0], 2, 2); break;
+    case 169: call_result = (DWORD)SetDIBColorTable((HANDLE)call_args[0], 0, 1, (void *)(pages + 0x300)); break;
+    case 170: call_result = (DWORD)StretchDIBits((HANDLE)call_args[0], 0, 0, 2, 2, 0, 0, 2, 2, (const void *)(pages + 0x300), (const void *)(pages + 0xd00), 0, 0xcc0020); break;
+    case 171: call_result = (DWORD)SetDIBitsToDevice((HANDLE)call_args[0], 0, 0, 2, 2, 0, 0, 0, 2, (const void *)(pages + 0x300), (const void *)(pages + 0xd00), 0); break;
+    case 172: call_result = (DWORD)GdiGradientFill((HANDLE)call_args[0], (void *)(pages + 0x300), 2, (void *)(pages + 0x380), 1, 0); break;
+    case 173: call_result = (DWORD)EnumFontFamiliesExA((HANDLE)call_args[0], (void *)(pages + 0x300), (void *)enumfont_cb, 0, 0); break;
     case 70: call_result = (DWORD)LoadKeyboardLayoutA((LPCSTR)call_args[0], 0); break;
     case 71: call_result = (DWORD)GetKeyboardState((void *)call_args[0]); break;
     case 66: call_result = (DWORD)GetTextExtentExPointA((HANDLE)dc, "ab", 2, 100, (void *)(pages + 0x24), NULL, (void *)call_args[0]); break;
@@ -647,6 +657,13 @@ void entry(void) {
     /* 既定の 1 ビットのビットマップのままだと描画系が測れないので、色のビットマップを選ぶ */
     bmp = CreateCompatibleBitmap(dc, 16, 16);
     SelectObject(dc, bmp);
+    {
+        /* BITMAPINFOHEADER: 大きさ 40・幅 2・高さ 2・1 面・32 ビット */
+        static const unsigned char bmih[40] = { 40, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        int bi;
+        for (bi = 0; bi < 40; bi = bi + 1) pages[0xd00 + bi] = (char)bmih[bi];
+    }
     {
         /* LOGPALETTE: 版 0x300・1 項目 */
         unsigned char plpal[8 + 4];
@@ -1068,6 +1085,12 @@ void entry(void) {
     measure("gamma.brush", 165, (DWORD)brush, 0, 0);
     measure("dibct.brush", 166, (DWORD)brush, 0, 0);
     measure("createcompatbmp.brush", 168, (DWORD)brush, 0, 0);
+    measure("getdib.brush", 62, (DWORD)brush, (DWORD)(pages + 0xd00), 0);
+    measure("setdibct.brush", 169, (DWORD)brush, 0, 0);
+    measure("stretchdib.brush", 170, (DWORD)brush, 0, 0);
+    measure("dibtodev.brush", 171, (DWORD)brush, 0, 0);
+    measure("gradfill.brush", 172, (DWORD)brush, 0, 0);
+    measure("enumfonts.brush", 173, (DWORD)brush, 0, 0);
 
     /* DC の型混線の掃引 — brush/rgn/1 を dc として (graceful のはず) */
     measure("mapmode.brush", 105, (DWORD)brush, 0, 0);

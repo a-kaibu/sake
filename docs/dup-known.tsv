@@ -59,3 +59,4 @@ fragment	crates/sake/src/win/gdi/draw.rs#polygon crates/sake/src/win/gdi/draw.rs
 fragment	crates/sake/src/win/gdi/attrs.rs#set_arc_direction crates/sake/src/win/gdi/text/mod.rs#get_text_face_a crates/sake/src/win/gdi/text/mod.rs#get_text_metrics_a	DC でないハンドルをエラーを変えずに番兵で返す検査は、実機の測定が同じ規則の関数ごとの並行。小さい断片なので共通にすると読めない。意図した写し
 fragment	crates/sake/src/win/gdi/text/mod.rs#get_char_abc_widths_a crates/sake/src/win/gdi/text/mod.rs#get_text_extent_ex_point_a	DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする検査は、実機の測定が同じ規則の関数ごとの並行。小さい断片なので共通にすると読めない。意図した写し
 fragment	crates/sake/src/win/gdi/text/mod.rs#get_char_width32_a crates/sake/src/win/gdi/text/mod.rs#get_text_extent_point32_a	DC でないハンドルを ERROR_INVALID_PARAMETER で 0 とする検査は、実機の測定が同じ規則の関数ごとの並行。小さい断片なので共通にすると読めない。意図した写し
+fragment	crates/sake/src/win/gdi/draw.rs#set_di_bits_to_device crates/sake/src/win/gdi/draw.rs#stretch_di_bits	入り口 (NULL の検査と DC の検査) は DIB の転送ごとに並行するだけで、行の写し方と転送の形は別。意図した写し
