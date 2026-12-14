@@ -52,7 +52,7 @@ fn saved_states_restore_bitmap_owner() {
 fn restore_checks_references_before_consuming_the_stack() {
     let mut gdi = Gdi::default();
     let dc = gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(gdi.default_bitmap()), None))).expect("DC");
-    let brush = gdi.insert(Object::Brush(super::Brush::Solid(0x00030201))).expect("ブラシ");
+    let brush = gdi.insert(Object::Brush(super::Brush::Solid(0x00030201), super::Life::Live)).expect("ブラシ");
     let old = std::mem::replace(&mut gdi.dc_state_mut(dc).expect("DC").brush, brush);
     assert_eq!(gdi.save_dc(dc), Some(1));
     gdi.dc_state_mut(dc).expect("DC").brush = old;

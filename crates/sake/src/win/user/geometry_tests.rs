@@ -202,7 +202,7 @@ fn exhaustive_adjust_window_styles() {
                 for menu in [false, true] {
                     let border = width.saturating_add(edge);
                     let top = border.saturating_add(if flags >= 0xc0 { 23 } else { 0 }).saturating_add(if menu { 20 } else { 0 });
-                    let insets = frame::insets("AdjustWindowRectEx", style, extra, menu).expect("測った様式");
+                    let insets = frame::insets(style, extra, menu);
                     for rect in rects {
                         let expected = Rect {
                             left: shifted(rect.left, border.saturating_neg()),

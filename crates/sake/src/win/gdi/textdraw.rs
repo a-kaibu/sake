@@ -15,7 +15,7 @@ use super::text::{memfont_extra, memfont_of};
 use super::{Brush, Hgdi};
 use crate::end::End;
 use crate::win::api::{Api, At, api, read_vec, unsupported};
-use crate::win::{Env, Reply, Windows, WinError};
+use crate::win::{Env, Reply, Windows, WinError, state};
 
 /// GDI のテキスト描画の API。
 pub static APIS: [Api; 2] = [
@@ -150,7 +150,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
 
     // 文字の画素: ペンは文字ごとの進みで進む。
     let color = Rgb::resolve_colorref(attributes.text);
-    let raw = super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
+    let raw = super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
     let mut set = std::collections::BTreeSet::new();
     if !cps.is_empty() {
         let (ttf, logical) = memfont_of(win, dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;

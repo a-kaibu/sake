@@ -52,7 +52,7 @@ module = "gdi32"
 name = "Arc"
 args = 9
 contract = "楕円の弧をペンで引く。弧は矩形に内接する楕円を、中心から始点・終点への方向で切った列。偶数の高さでは中心が画素の境界に来るため上へ 1 行寄り、浅い上端は左へ 1 画素伸びる。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["色表が空の DIB"]
+unsupported = []
 verified = ["gdiarc.golden: arc, arc.small, null.arc"]
 
 [[api]]
@@ -60,7 +60,7 @@ module = "gdi32"
 name = "ArcTo"
 args = 9
 contract = "楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。弧の走査は Arc と同じ。位置は内接するボックスの中心から終点の方向への半直線と楕円の交わりを整数で求めて床にしたもの (gdiarc.golden の実機と一致)。幅か高さが 0 か負なら弧だけ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["色表が空の DIB"]
+unsupported = []
 verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3.pos", "gdiarc.golden: arcto, arcto.pos, arcto.k3, arcto.k3.pos, arcto.sweep.0x00000000, arcto.sweep.0x00000001, arcto.sweep.0x00000002, arcto.sweep.0x00000003, arcto.sweep.0x00000004, arcto.sweep.0x00000005, arcto.sweep.0x00000006, arcto.sweep.0x00000007, arcto.same, arcto.same.pos, arcto.corner, arcto.corner.pos, null.arcto"]
 
 [[api]]
@@ -75,7 +75,7 @@ module = "gdi32"
 name = "Chord"
 args = 9
 contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["色表が空の DIB"]
+unsupported = []
 verified = ["gdiarc.golden: chord, null.chord"]
 
 [[api]]
@@ -236,7 +236,7 @@ module = "gdi32"
 name = "Pie"
 args = 9
 contract = "楕円の弧と中心への半径で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。半径は指定した起点・終点へ向かい、1 画素のペンは論理の線の左上の画素列に乗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["色表が空の DIB"]
+unsupported = []
 verified = ["gdiarc.golden: pie, null.pie"]
 
 [[api]]
@@ -252,7 +252,7 @@ module = "gdi32"
 name = "BitBlt"
 args = 9
 contract = "転送元の DC の論理の点からの矩形を、三項の ROP で転送先へ描いて TRUE。転送元は先に全て読む (同じ DIB の中で重なっても)。同じ形式 (8 ビットは同じ色表) なら生の画素のまま、違えば色を通し、8 ビットの転送先は最も近い色の番号にする。転送元を使わない ROP は PatBlt と同じ。"
-unsupported = ["画面の DC への描画", "転送元を使う ROP で転送元の DC が NULL", "色表が空の DIB", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"]
+unsupported = ["画面の DC への描画", "転送元を使う ROP で転送元の DC が NULL", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ", "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"]
 verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows"]
 
 [[api]]
@@ -769,7 +769,7 @@ module = "gdi32"
 name = "Ellipse"
 args = 5
 contract = "楕円の中をブラシで塗り枠をペンで引く。逆転は正規化する (guest/gdiinv)。枠と塗りは幅と高さ 40 までは実機で測った行ごとの表 (guest/gdiellsweep — 塗りはペンの有無で変わる)、それより大きければ近似。測った範囲で表が空なら塗らない。幅か高さが 0 なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB", "32 ビットの平坦化器を越える大きい曲線"]
+unsupported = ["破線のペンの枠", "幾何のペン", "32 ビットの平坦化器を越える大きい曲線"]
 verified = ["gdicurve.golden: ellipse, circle, filled, null.dc, zero", "gdiellsweep.golden: cases, fr.sum.a, fr.sum.b, fi.sum.a, fi.sum.b, bo.sum.a, bo.sum.b"]
 
 [[api]]
@@ -909,7 +909,7 @@ module = "user32"
 name = "FillRect"
 args = 3
 contract = "選んでいないブラシで論理の矩形を PATCOPY で塗って 1。左右・上下が逆なら正規化する。DC のブラシは変わらない。"
-unsupported = ["画面の DC への描画", "システムの色の番号のブラシ", "色表が空の DIB"]
+unsupported = ["画面の DC への描画", "システムの色の番号のブラシ"]
 verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept", "gdiframe.golden: fill.inv, fin, fout"]
 
 [[api]]
@@ -917,7 +917,7 @@ module = "gdi32"
 name = "ExtTextOutA"
 args = 8
 contract = "選択肢つきで文字列を描いて TRUE: ETO_OPAQUE は渡した矩形を背景の色で塗り (角はどちらの順でも)、ETO_CLIPPED は文字を矩形で切る。dx の列は文字ごとのペンの進み。揃えと不透明は TextOutA と同じ。最後のエラーは変えない。"
-unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "読めない dx の列", "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
+unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "読めない dx の列", "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "大きさの決まらないフォント", "大きすぎる幅"]
 verified = ["gdidraw.golden: e.plain, e.opaque, e.clipped, e.both, e.dx, x.extnull"]
 
 [[api]]
@@ -1029,7 +1029,7 @@ module = "gdi32"
 name = "GdiGradientFill"
 args = 6
 contract = "矩形と三角形のグラデーション。矩形は頂点の番号の組で頂点の座標が矩形を決め、16 ビットの道は切り捨てで補間し (c0 + (c1-c0)×位置÷幅の床) 8 ビットはその上位のバイト。矩形は左上を含み右下を含まない。三角形は画素の整数の位置で重心座標を計算し道を重み付きで補間して切り捨て、右下側の辺は含めない (gtprobe1)。形式に応じて最も近い色に変換するが、16 ビット以下への有序ディザは未実装 (dtprobe1 に行列の構造は測定済み)。DC が NULL・要素か頂点が NULL・番号が頂点の数を超えるなら FALSE (ちょうどの数は通る)。"
-unsupported = ["読めない頂点", "読めない要素", "三角形でも矩形でもない要素", "色表が空の DIB", "要素の大きさ"]
+unsupported = ["読めない頂点", "読めない要素", "三角形でも矩形でもない要素", "要素の大きさ"]
 verified = ["gdigrad.golden: vert, horz, null.dc, one.vertex, bad.index, no.elements"]
 
 [[api]]
@@ -3603,7 +3603,7 @@ module = "gdi32"
 name = "LineTo"
 args = 3
 contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。主な方向に 1 ずつ進め、従う方向の座標は有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2) — kikizake lines-32 の line-out・line-in の全 578 本で一致)。DC が NULL なら FALSE。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。消灯は CreatePen の破線なら OPAQUE で背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE は塗らない (kikizake lines-32 の style-7/8 群)。TRANSPARENT なら描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["幾何のペン", "色表が空の DIB"]
+unsupported = ["幾何のペン"]
 verified = ["gdiline.golden: horz, pos, null.dc", "gdiline.golden: horz, t0x000000020x00000001, dgap.n, dgap.e, agap.e, pos, null.dc"]
 
 [[api]]
@@ -3899,7 +3899,7 @@ module = "gdi32"
 name = "PatBlt"
 args = 6
 contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。装置のビットマップ (CreateCompatibleBitmap) は 32 ビットの面として塗る。白黒のものへは黒と白のブラシはその色、0x7F7F7F と 0x808080 の灰色のブラシは装置の座標の x + y が偶数なら白、奇数なら黒の市松で塗る。"
-unsupported = ["画面の DC への描画", "色表が空の DIB", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ"]
+unsupported = ["画面の DC への描画", "白黒のビットマップへの灰色でないブラシ", "白黒のビットマップへの測っていない灰色のブラシ"]
 verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert"]
 
 [[api]]
@@ -3923,7 +3923,7 @@ module = "gdi32"
 name = "PolyPolygon"
 args = 4
 contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "幾何のペン", "色表が空の DIB"]
+unsupported = ["読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "幾何のペン"]
 verified = ["gditext.golden: pp, pp.null"]
 
 [[api]]
@@ -3931,7 +3931,7 @@ module = "gdi32"
 name = "Polygon"
 args = 3
 contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、間を両端含めて画素の中心で塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["幾何のペン", "色表が空の DIB"]
+unsupported = ["幾何のペン"]
 verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero", "gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
 [[api]]
@@ -3939,7 +3939,7 @@ module = "gdi32"
 name = "PolyBezier"
 args = 3
 contract = "3 次のベジェ曲線をペンで引く。現在の位置は使わず動かさない。点の数が 3n+1 でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB"]
+unsupported = ["32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン"]
 verified = ["gdipoly.golden: bez, bez.pos, bez.few, bez.odd, bez.null"]
 
 [[api]]
@@ -3947,7 +3947,7 @@ module = "gdi32"
 name = "PolyBezierTo"
 args = 3
 contract = "現在の位置から 3 次のベジェ曲線をペンで引き、位置は最後に使った点に移る。点の数が 3 の倍数でなければ FALSE。区間は 3 点ごとで、曲線は 28.4 固定小数点の hybrid forward differencing で平坦化し、点の間を grid intersect quantization の化粧線で結ぶ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン", "色表が空の DIB"]
+unsupported = ["32 ビットの平坦化器を越える大きい曲線", "破線のペン", "幾何のペン"]
 verified = ["gdipoly.golden: bezto, bezto.pos, bezto.few"]
 
 [[api]]
@@ -3955,7 +3955,7 @@ module = "gdi32"
 name = "Polyline"
 args = 3
 contract = "点の列をペンで結ぶ。各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["色表が空の DIB"]
+unsupported = []
 verified = ["gdiframe.golden: polyline, pos, null.poly, one"]
 
 [[api]]
@@ -3963,7 +3963,7 @@ module = "gdi32"
 name = "PolylineTo"
 args = 3
 contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。点が 1 つも無ければ FALSE。NULL の DC は FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["色表が空の DIB"]
+unsupported = []
 verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null"]
 
 [[api]]
@@ -4051,7 +4051,7 @@ module = "gdi32"
 name = "Rectangle"
 args = 5
 contract = "枠をペンで中をブラシで塗る。右と下は含まない ([left,right)×[top,bottom))。DC が NULL なら FALSE。PS_NULL なら枠を引かず、PS_INSIDEFRAME は太さ 1 まで実線と同じ。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["幾何のペン", "色表が空の DIB"]
+unsupported = ["幾何のペン"]
 verified = ["gdiline.golden: rect", "gdiline.golden: rect, rect.inv, rect.nullpen"]
 
 [[api]]
@@ -4059,7 +4059,7 @@ module = "gdi32"
 name = "RoundRect"
 args = 7
 contract = "角を楕円の弧にした矩形の中をブラシで塗り枠をペンで引く。右と下は含まない。角が 0x0 なら Rectangle と同じ。実機で測った角では、浅い角の行は両側に連なり、角 6x4 の下辺だけ両側に 1 画素ずつ長い。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB"]
+unsupported = ["破線のペンの枠", "幾何のペン"]
 verified = ["gdiround.golden: round, round.b, round.c, zero.corner, null.dc"]
 
 [[api]]
@@ -4562,7 +4562,7 @@ name = "SetPixel"
 args = 4
 contract = "点を色にして、書いた画素の色 (形式で表せる色へ丸めた後) を返す。面か clip の外は CLR_INVALID。32 ビットの上の 8 ビットは 0 にする。装置のビットマップは、32 ビットなら COLORREF・PALETTERGB はそのまま、PALETTEINDEX は標準のパレットの色。白黒なら灰色の明るさ 0x80 以上を白、他を黒にする。最後のエラーは変えない。"
 unsupported = [
-    "画面の DC への描画",    "色表が空の DIB"]
+    "画面の DC への描画"]
 verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel.outside, dib16.setpixel, dib8.setpixel.near", "devbitmap.golden: krkr.fe, mixed, palette_index, palette_rgb, outside, negative, mono.white, mono.gray, mono.dark"]
 
 [[api]]
@@ -5307,7 +5307,7 @@ module = "gdi32"
 name = "TextOutA"
 args = 5
 contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は FALSE、長さ 0 は何も描かずに TRUE。TA_UPDATECP が無ければ位置は進まない。最後のエラーは変えない。"
-unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "負の長さ", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "色表が空の DIB", "大きさの決まらないフォント", "大きすぎる幅"]
+unsupported = ["メモリのフォントでないフォントの描画", "ASCII でない文字", "負の長さ", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "大きさの決まらないフォント", "大きすぎる幅"]
 verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font"]
 
 

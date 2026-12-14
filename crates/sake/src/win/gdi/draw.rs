@@ -263,7 +263,7 @@ pub(super) fn pattern(win: &Windows, api: &'static str, brush: Brush, pixels: &P
     let mono = matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
     // ブラシの色の変換は最も近い色ではない (kikizake gdi の rop3-1-solid — 画素の変換とは規則が違う)。
-    let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"));
+    let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(state("色表が空の DIB"));
     match brush {
         Brush::Solid(color) => {
             let color = Rgb::resolve_colorref(color);
@@ -322,7 +322,7 @@ pub(super) fn pattern(win: &Windows, api: &'static str, brush: Brush, pixels: &P
                 let mut value = if inverse {
                     super::colormap::inverse8_332(u32::from(color.red) >> 3, u32::from(color.green) >> 3, u32::from(color.blue) >> 3)
                 } else {
-                    to_raw_nearest(*color, depth, pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?
+                    to_raw_nearest(*color, depth, pixels.palette()).ok_or(state("色表が空の DIB"))?
                 };
                 // 32 ビットどうしなら 4 バイト目も残る (bbprobe12)。
                 if depth == Depth::Rgb32 {
@@ -575,7 +575,7 @@ fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u3
     }
     // 画素の変換は最も近い色の番号 (1 ビットも — kikizake gdi の mono-to で測った。
     // 純白だけの規則はペンとブラシの丸めであって、画素の変換ではない)。
-    to_raw_nearest(color, dest, to.palette()).ok_or(unsupported(api, "色表が空の DIB"))
+    to_raw_nearest(color, dest, to.palette()).ok_or(state("色表が空の DIB"))
 }
 
 /// ブリット系の転送の入り口で作るもの: 転送先と転送元の面、矩形、ずらし、パターン。
@@ -1111,7 +1111,7 @@ fn gradient_triangle(win: &mut Windows, env: &mut Env<'_>, api: &'static str, ta
             let a = channel(a0, a1, a2)?;
             let depth = target.pixels.layout().depth();
             let (dx, dy) = (u32::try_from(x).unwrap_or(0), u32::try_from(y).unwrap_or(0));
-            let raw = gradient_quantize(dx, dy, r, g, b, a, depth, target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
+            let raw = gradient_quantize(dx, dy, r, g, b, a, depth, target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
             Ok(raw)
         })?;
     }
@@ -1221,7 +1221,7 @@ pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, at: At, args: 
                 let b = channel(ub, lb)?;
                 let a = channel(ua, la)?;
                 let depth = target.pixels.layout().depth();
-                let raw = gradient_quantize(x, y, r, g, b, a, depth, target.pixels.palette()).ok_or(unsupported(API, "色表が空の DIB"))?;
+                let raw = gradient_quantize(x, y, r, g, b, a, depth, target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
                 Ok(raw)
             })?;
         }
@@ -1842,7 +1842,7 @@ fn pen_draw(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> 
     // 太いペンの走査は実機未検証 — 止まるより細く引く (kikizake path の厚塗りケースを走破するため)
     let byte = |shift: u32| u8::try_from(pen.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
     let color = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
-    let raw = to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
+    let raw = to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(state("色表が空の DIB"))?;
     Ok(PenDraw { color: raw, style: pen.style, ext: pen.ext })
 }
 
@@ -2154,7 +2154,7 @@ fn draw_styled_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, 
     let mode = target.dc.attributes.mode;
     let byte = |shift: u32| u8::try_from(target.dc.attributes.background.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
     let back = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
-    let back = to_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported("LineTo", "色表が空の DIB"))?;
+    let back = to_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
     // 位相は生きている DC の状態から読む — target は呼び出しの始めの複製なので、
     // 折れ線や多角形の連続する線分の間で位相が進まない (membad プローブの dashpoly2/dashpolyr)。
     // ExtCreatePen で作ったペン (と PS_ALTERNATE) は消灯の画素に背景を塗らない。
@@ -2274,7 +2274,7 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32
         if pen0.style == 6 && pen0.width > 1 {
             let byte = |shift: u32| u8::try_from(pen0.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
             let rgb = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
-            let raw = to_raw(rgb, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(API, "色表が空の DIB"))?;
+            let raw = to_raw(rgb, target.pixels.layout().depth(), target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
             // 実機で測ったジオメトリなら表の形そのまま (regions/insideframe.rs)。
             // 枠は太い線分として引かれるので端の走査で角が欠け、帯のモデルでは合わない。
             if l == 2 && t == 2 && pen0.width == 3 {
@@ -3882,7 +3882,7 @@ pub(super) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y,
     let wanted = Rgb::resolve_colorref(value);
     let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
-    let raw = to_raw_nearest(wanted, depth, palette).ok_or(unsupported(API, "色表が空の DIB"))?;
+    let raw = to_raw_nearest(wanted, depth, palette).ok_or(state("色表が空の DIB"))?;
     paint(win, env, &target.pixels, at, |_, _, _| Ok(raw))?;
     // 返すのは書いた画素の色 (形式で表せる色へ丸めた後)。
     let written = from_raw(raw, depth, palette);
@@ -4540,7 +4540,7 @@ pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32;
             if let Some(rows) = crate::win::gdi::regions::wideline::wide_measured(pen0.style, pen0.width, pen0.ext) {
                 let byte = |shift: u32| u8::try_from(pen0.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
                 let color = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
-                let raw = to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(API, "色表が空の DIB"))?;
+                let raw = to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
                 for &(y, mask) in rows {
                     for bit in 0..32i64 {
                         if mask & (1u32 << bit) != 0 {
