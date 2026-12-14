@@ -3959,7 +3959,7 @@ module = "gdi32"
 name = "Polyline"
 args = 3
 contract = "点の列をペンで結ぶ。各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB"]
+unsupported = ["色表が空の DIB"]
 verified = ["gdiframe.golden: polyline, pos, null.poly, one"]
 
 [[api]]
@@ -3967,7 +3967,7 @@ module = "gdi32"
 name = "PolylineTo"
 args = 3
 contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。点が 1 つも無ければ FALSE。NULL の DC は FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["実線でないペン", "色表が空の DIB"]
+unsupported = ["色表が空の DIB"]
 verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null"]
 
 [[api]]
@@ -4448,7 +4448,7 @@ module = "gdi32"
 name = "SetDIBitsToDevice"
 args = 12
 contract = "メモリの DIB を伸縮せず DC に写す。走査線は画像の下から数え、写す行走用は [ys, ys+高さ) と [start, start+行数) の両方に入るもの。バッファのメモリの行 j は走査線 start+j を持つ。戻り値は min(start+行数, ys+高さ) - start (0 未満なら 0)。DC が NULL なら 0。"
-unsupported = ["番号の形式での DIB_PAL_COLORS", "32 ビットの BI_RGB 以外の形", "読めない画素"]
+unsupported = ["16 ビット以外の BI_BITFIELDS", "読めない画素"]
 verified = ["gditodev.golden: copy, part, start, null.dc, zero.w"]
 
 [[api]]
@@ -4788,7 +4788,7 @@ module = "gdi32"
 name = "StretchDIBits"
 args = 13
 contract = "メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ (拡大は真ん中にいちばん近い 1 つ、縮小は伸縮のモードで畳む — 既定の BLACKONWHITE は AND)。走査線は画像の下から数え、転送元のメモリの並びは高さの符号に従う。成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功。"
-unsupported = ["番号の形式での DIB_PAL_COLORS", "32 ビットの BI_RGB 以外の形", "読めない画素", "4 より大きい伸縮の形", "白黒と色の混ざった転送"]
+unsupported = ["16 ビット以外の BI_BITFIELDS", "読めない画素", "4 より大きい伸縮の形", "白黒と色の混ざった転送"]
 verified = ["gdistretch.golden: copy, expand, shrink, part, topdown, hshrink, hexpand, vshrink, ret.sh2, null.dc, zero.dw, neg.dw"]
 
 [[api]]

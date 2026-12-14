@@ -1402,6 +1402,171 @@ static void body(void) {
         call_result = (DWORD)quad[0] | ((DWORD)quad[1] << 8) | ((DWORD)quad[2] << 16);
         break;
     }
+    case 401: {
+        /* dashpoly — 破線のペンで折れ線を引く。8x8 の 32 ビットの面で、
+           (0,0)-(7,0)-(7,7) の折れ線を PS_DASH (1) で引き、画素の並びを読む。
+           args0 は読む行 (0-7)。返り値はその行の 8 画素のビット (灯いていれば 1) */
+        static void *dashdc = 0;
+        if (!dashdc) {
+            void *bmp4 = (void *)CreateCompatibleBitmap((HANDLE)screendc, 8, 8);
+            void *pen4;
+            unsigned long pts[6];
+            dashdc = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)dashdc, (HANDLE)bmp4);
+            pen4 = (void *)CreatePen(1, 1, 0x00ffffff);
+            SelectObject((HANDLE)dashdc, (HANDLE)pen4);
+            pts[0] = 0; pts[1] = 0;
+            pts[2] = 7; pts[3] = 0;
+            pts[4] = 7; pts[5] = 7;
+            Polyline((HANDLE)dashdc, (const void *)pts, 3);
+        }
+        {
+            int dx;
+            DWORD row4 = 0;
+            for (dx = 0; dx < 8; dx = dx + 1) {
+                if (GetPixel((HANDLE)dashdc, dx, (int)call_args[0])) row4 |= 1u << dx;
+            }
+            call_result = row4;
+        }
+        break;
+    }
+    case 402: {
+        /* dasharc — 破線のペンで Arc を引く — 発火するかの判別だけ (成否を返す) */
+        static int arc_done = 0;
+        static DWORD arc_ret = 0;
+        static void *arcdc = 0;
+        if (!arc_done) {
+            void *bmp5 = (void *)CreateCompatibleBitmap((HANDLE)screendc, 16, 16);
+            void *pen5;
+            arcdc = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)arcdc, (HANDLE)bmp5);
+            pen5 = (void *)CreatePen(1, 1, 0x00ffffff);
+            SelectObject((HANDLE)arcdc, (HANDLE)pen5);
+            arc_ret = (DWORD)Arc((HANDLE)arcdc, 0, 0, 15, 15, 0, 0, 15, 15);
+            arc_done = 1;
+        }
+        call_result = arc_ret;
+        break;
+    }
+    case 403: {
+        /* cbmpfmt — CreateBitmap の形式の受理: args0=ビット数・args1=planes。
+           作れたら GetObject の BITMAP の bmBits/bmPlanes と SetPixel/GetPixel の丸めを返す */
+        void *hb6 = (void *)CreateBitmap(8, 8, (unsigned int)call_args[1], (unsigned int)call_args[0], NULL);
+        DWORD out6 = 0;
+        if (hb6) {
+            unsigned char bobj[24];
+            void *cdc6 = (void *)CreateCompatibleDC(NULL);
+            {
+                int bi6;
+                for (bi6 = 0; bi6 < 24; bi6 = bi6 + 1) bobj[bi6] = 0;
+            }
+            GetObjectA((HANDLE)hb6, 24, (void *)bobj);
+            /* bmBitsPixel は offset 14 の u16、bmPlanes は 12 */
+            out6 = 0x80000000u | ((DWORD)bobj[12]) | ((DWORD)bobj[14] << 8);
+            if (SelectObject((HANDLE)cdc6, (HANDLE)hb6)) {
+                DWORD sp;
+                SetPixel((HANDLE)cdc6, 0, 0, 0x00112233);
+                sp = (DWORD)GetPixel((HANDLE)cdc6, 0, 0);
+                out6 = (out6 & 0xffff) | (sp << 16);
+                /* 返りは GetPixel の下位 16 ビットだけ — 別途読む */
+            }
+            line("cbmpfmt.pixel", (DWORD)GetPixel((HANDLE)cdc6, 0, 0));
+            DeleteObject((HANDLE)hb6);
+        }
+        call_result = out6;
+        break;
+    }
+    case 404: {
+        /* sdidepth — 色々な深さのメモリ DIB を 32 ビットの面へ StretchDIBits。
+           args0 は深さ (1/4/8/16/24/32)、args1 は読む画素の x (0-1)。
+           2x1 の画像で画素 0 は赤系・画素 1 は緑系のはず */
+        static void *depdc = 0;
+        static unsigned char depbmi[40 + 1024];
+        static unsigned char deppix[16];
+        DWORD di;
+        if (!depdc) {
+            void *dbmp = (void *)CreateCompatibleBitmap((HANDLE)screendc, 8, 8);
+            depdc = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)depdc, (HANDLE)dbmp);
+        }
+        for (di = 0; di < 40 + 1024; di = di + 1) depbmi[di] = 0;
+        for (di = 0; di < 16; di = di + 1) deppix[di] = 0;
+        depbmi[0] = 40; depbmi[4] = 2; depbmi[8] = 1; depbmi[12] = 1;
+        depbmi[14] = (unsigned char)call_args[0];
+        /* 行は 4 バイト揃え — 2x1 でどの深さでも 1 行 4 か 8 バイト */
+        if (call_args[0] == 32) {
+            /* BGRA: 画素 0 = 赤 (0,0,255,0)、画素 1 = 緑 */
+            deppix[2] = (char)0xff;
+            deppix[5] = (char)0xff;
+        } else if (call_args[0] == 24) {
+            /* 1 行 6 バイトを 8 に揃える: 画素 0 = 赤、画素 1 = 緑 */
+            deppix[2] = (char)0xff;
+            deppix[4] = (char)0xff;
+        } else if (call_args[0] == 16) {
+            /* 555: 画素 0 = 赤 0x7c00、画素 1 = 緑 0x03e0 */
+            deppix[0] = 0x00; deppix[1] = 0x7c;
+            deppix[2] = (char)0xe0; deppix[3] = 0x03;
+        } else if (call_args[0] == 8) {
+            /* 表: 0=黒 1=赤 2=緑。画素 0 は番号 1、画素 1 は番号 2 */
+            depbmi[40 + 4 + 2] = (char)0xff;  /* 項目 1 = 赤 */
+            depbmi[40 + 8 + 1] = (char)0xff;  /* 項目 2 = 緑 */
+            deppix[0] = 1; deppix[1] = 2;
+        } else if (call_args[0] == 4) {
+            depbmi[40 + 4 + 2] = (char)0xff;
+            depbmi[40 + 8 + 1] = (char)0xff;
+            deppix[0] = 0x12;  /* 画素 0 は上位ニブル 1、画素 1 は下位ニブル 2 */
+        } else if (call_args[0] == 1) {
+            depbmi[40 + 4 + 2] = (char)0xff;  /* 項目 1 = 赤 */
+            deppix[0] = (char)0x80;  /* 画素 0 はビット 7 = 1、画素 1 はビット 6 = 0 */
+        }
+        PatBlt((HANDLE)depdc, 0, 0, 8, 8, 0x00000042);
+        StretchDIBits((HANDLE)depdc, 0, 0, 2, 1, 0, 0, 2, 1,
+            (const void *)deppix, (const void *)depbmi, 0, 0x00cc0020);
+        call_result = (DWORD)GetPixel((HANDLE)depdc, (int)call_args[1], 0);
+        break;
+    }
+    case 400: {
+        /* sdipal — DIB_PAL_COLORS のメモリ DIB を 24 ビットの面へ StretchDIBits。
+           パレットは 3 項目。表の番号は [0,1,2,3,4,0xffff] — 剰余なら 0,1,2,0,1,0 になる。
+           args0 は読む画素の x (0-5)。返り値はその画素の色 (GetPixel) */
+        static void *sdidest = 0;
+        static unsigned char sdibmi[40 + 512 + 16];
+        static unsigned char sdipix[16];
+        if (!sdidest) {
+            unsigned char spl[8 + 12];
+            void *shp;
+            void *sbmp;
+            int si;
+            for (si = 0; si < 40 + 512 + 16; si = si + 1) sdibmi[si] = 0;
+            spl[0] = 0x00; spl[1] = 0x03;
+            spl[2] = 3; spl[3] = 0;
+            /* entry0=(0x11,0x22,0x33) entry1=(0x44,0x55,0x66) entry2=(0x77,0x88,0x99) — RGB 順 */
+            spl[4] = 0x11; spl[5] = 0x22; spl[6] = 0x33; spl[7] = 0;
+            spl[8] = 0x44; spl[9] = 0x55; spl[10] = 0x66; spl[11] = 0;
+            spl[12] = 0x77; spl[13] = (char)0x88; spl[14] = (char)0x99; spl[15] = 0;
+            shp = (void *)CreatePalette((void *)spl);
+            sdidest = (void *)CreateCompatibleDC(NULL);
+            sbmp = (void *)CreateCompatibleBitmap((HANDLE)screendc, 8, 8);
+            sbmp = (void *)CreateCompatibleBitmap((HANDLE)screendc, 8, 8);
+            SelectObject((HANDLE)sdidest, (HANDLE)sbmp);
+            SelectPalette((HANDLE)sdidest, (HANDLE)shp, 0);
+            /* メモリ DIB: 8 ビット 6x1。表は u16 の番号 [0,1,2,3,4,0xffff] */
+            sdibmi[0] = 40; sdibmi[4] = 6; sdibmi[8] = 1; sdibmi[12] = 1; sdibmi[14] = 8;
+            sdibmi[40 + 0] = 0; sdibmi[40 + 1] = 0;
+            sdibmi[40 + 2] = 1; sdibmi[40 + 3] = 0;
+            sdibmi[40 + 4] = 2; sdibmi[40 + 5] = 0;
+            sdibmi[40 + 6] = 3; sdibmi[40 + 7] = 0;
+            sdibmi[40 + 8] = 4; sdibmi[40 + 9] = 0;
+            sdibmi[40 + 10] = (char)0xff; sdibmi[40 + 11] = (char)0xff;
+            /* 画素: 0,1,2,3,4,5 (bottom-up の 1 行 — 4 バイト揃えで 8 バイト) */
+            for (si = 0; si < 16; si = si + 1) sdipix[si] = 0;
+            sdipix[0] = 0; sdipix[1] = 1; sdipix[2] = 2; sdipix[3] = 3; sdipix[4] = 4; sdipix[5] = 5;
+            StretchDIBits((HANDLE)sdidest, 0, 0, 6, 1, 0, 0, 6, 1,
+                (const void *)sdipix, (const void *)sdibmi, 1, 0x00cc0020);
+        }
+        call_result = (DWORD)GetPixel((HANDLE)sdidest, (int)call_args[0], 0);
+        break;
+    }
     case 397: {
         /* SetDIBits — 色の装置ビットマップ (画面と互換) へ有効な見出しで */
         call_result = (DWORD)SetDIBits((HANDLE)screendc, (HANDLE)screenbmp, 0, 1, (const void *)(pages + 0x300), (const void *)call_args[1], 0);
@@ -3515,6 +3680,27 @@ void entry(void) {
     measure("frameadj.exm800000", 342, 0, 0x800000, 0);
     measure("dibpalnul.e0", 398, 0, 0, 0);
     measure("dibpal.e0", 399, 0, 0, 0);
+    measure("dashpoly.row0", 401, 0, 0, 0);
+    measure("dashpoly.row1", 401, 1, 0, 0);
+    measure("dashpoly.row7", 401, 7, 0, 0);
+    measure("sdipal.x0", 400, 0, 0, 0);
+    measure("sdidepth.d32x0", 404, 32, 0, 0);
+    measure("sdidepth.d32x1", 404, 32, 1, 0);
+    measure("sdidepth.d24x0", 404, 24, 0, 0);
+    measure("sdidepth.d24x1", 404, 24, 1, 0);
+    measure("sdidepth.d16x0", 404, 16, 0, 0);
+    measure("sdidepth.d16x1", 404, 16, 1, 0);
+    measure("sdidepth.d8x0", 404, 8, 0, 0);
+    measure("sdidepth.d8x1", 404, 8, 1, 0);
+    measure("sdidepth.d4x0", 404, 4, 0, 0);
+    measure("sdidepth.d4x1", 404, 4, 1, 0);
+    measure("sdidepth.d1x0", 404, 1, 0, 0);
+    measure("sdidepth.d1x1", 404, 1, 1, 0);
+    measure("sdipal.x1", 400, 1, 0, 0);
+    measure("sdipal.x2", 400, 2, 0, 0);
+    measure("sdipal.x3", 400, 3, 0, 0);
+    measure("sdipal.x4", 400, 4, 0, 0);
+    measure("sdipal.x5", 400, 5, 0, 0);
     measure("dibpal.e1", 399, 1, 0, 0);
     measure("dibpal.e2", 399, 2, 0, 0);
     measure("dibpal.e3", 399, 3, 0, 0);
@@ -3595,6 +3781,13 @@ void entry(void) {
     measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
     measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
     measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
+    measure("cbmpfmt.b1", 403, 1, 1, 0);
+    measure("cbmpfmt.b4", 403, 4, 1, 0);
+    measure("cbmpfmt.b8", 403, 8, 1, 0);
+    measure("cbmpfmt.b16", 403, 16, 1, 0);
+    measure("cbmpfmt.b24", 403, 24, 1, 0);
+    measure("cbmpfmt.b32", 403, 32, 1, 0);
+    measure("dasharc.ret", 402, 0, 0, 0);
     measure("fv.sizes", 349, 0, 0, 0); /* 切り詰めの債務 — 小さい入れ物は構造ごとに詰めて成功する (fvsz.wlen96 の wLength 44) */
     put("membad: done\r\n");
     ExitProcess(42);

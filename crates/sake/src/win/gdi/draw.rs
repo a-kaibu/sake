@@ -1292,7 +1292,7 @@ pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、`pattern` の拒むものは `End`
+/// - 拒む: DC でない、BI_RGB でも BI_BITFIELDS でもない圧縮・16 ビット以外の BI_BITFIELDS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、`pattern` の拒むものは `End`
 /// - 後: 成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 画素か見出しを読むために借りるか、帯を借りる
@@ -1308,10 +1308,11 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, args
     }
     let target = target(win, API, dc)?;
     // 実機は見出しを転送の検査より先に読む — 読めなければ access violation (membad プローブの strdib.info_wild)。
-    let (src_width, src_height) = match read_dib_header(win, env, at, API, info, usage)? {
-        Ok(pair) => pair,
+    let memdib = match read_dib_header(win, env, at, API, info, usage, dc)? {
+        Ok(memdib) => memdib,
         Err(reply) => return Ok(reply),
     };
+    let (src_width, src_height) = (memdib.width, memdib.height);
     let image_height = src_height.unsigned_abs();
     let success = image_height;
     // 実機: 幅か高さが 0 か負なら何もせず成功 (zero.dw・neg.dw)。元の画像が退化しているときも同じ —
@@ -1333,7 +1334,7 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, args
     }
     // 転送元の画素を上の行から並べて読む (走査線は画像の下から数える)。
     let mut pixels = Vec::new();
-    let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
+    let row_bytes = memdib.stride;
     let top_down = src_height < 0;
     let mut v: i64 = 0;
     while v < sh {
@@ -1346,9 +1347,7 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, args
         let mut cx: i64 = 0;
         while cx < sw {
             let col = i64::from(xs.cast_signed()).checked_add(cx).ok_or(state("画素の位置"))?;
-            let offset = usize::try_from(col).ok().and_then(|c| c.checked_mul(4)).ok_or(state("画素の位置"))?;
-            let px: [u8; 4] = bytes.get(offset..offset.saturating_add(4)).and_then(|part| part.try_into().ok()).ok_or(unsupported(API, "読めない画素"))?;
-            pixels.push(u32::from_le_bytes(px));
+            pixels.push(dib_pixel(&bytes, memdib.depth, &memdib.palette, u32::try_from(col).unwrap_or(u32::MAX)));
             cx = cx.checked_add(1).ok_or(state("画素の位置"))?;
         }
         v = v.checked_add(1).ok_or(state("走査線"))?;
@@ -1385,7 +1384,7 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, args
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出しは `End`
+/// - 拒む: DC でない、BI_RGB でも BI_BITFIELDS でもない圧縮・16 ビット以外の BI_BITFIELDS、読めない画素か見出しは `End`
 /// - 後: 行走用を写して上の式の数を返す。DC が NULL なら 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 画素か見出しを読むために借りるか、帯を借りる
@@ -1400,10 +1399,11 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, at: At
         return Ok(reply);
     }
     let target = target(win, API, dc)?;
-    let (src_width, _) = match read_dib_header(win, env, at, API, info, usage)? {
-        Ok(pair) => pair,
+    let memdib = match read_dib_header(win, env, at, API, info, usage, dc)? {
+        Ok(memdib) => memdib,
         Err(reply) => return Ok(reply),
     };
+    let src_width = memdib.width;
     // 戻り値: min(start+行数, ys+高さ) - start (0 未満なら 0)。
     let end = start.saturating_add(lines).min(ys.cast_signed().checked_add(height.cast_signed()).and_then(|v| u32::try_from(v).ok()).unwrap_or(0));
     let result = end.saturating_sub(start);
@@ -1413,7 +1413,7 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, at: At
     // 写す行走用: [max(ys, start), min(ys+高さ, start+行数))。
     let lo = ys.max(start);
     let hi = ys.saturating_add(height).min(end);
-    let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
+    let row_bytes = memdib.stride;
     let (dx, dy) = target.dc.device(x.cast_signed(), y.cast_signed());
     let mut scanline = lo;
     while scanline < hi {
@@ -1430,9 +1430,7 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, at: At
         for part in target.clip.intersect(area).areas() {
             paint(win, env, &target.pixels, *part, |px, _, _| {
                 let col = i64::from(px).checked_sub(dx).and_then(|c| c.checked_add(xoff)).ok_or(state("画素の位置"))?;
-                let offset = usize::try_from(col).ok().and_then(|c| c.checked_mul(4)).ok_or(state("画素の位置"))?;
-                let raw: [u8; 4] = bytes.get(offset..offset.saturating_add(4)).and_then(|part| part.try_into().ok()).unwrap_or([0, 0, 0, 0]);
-                Ok(u32::from_le_bytes(raw))
+                Ok(dib_pixel(&bytes, memdib.depth, &memdib.palette, u32::try_from(col).unwrap_or(u32::MAX)))
             })?;
         }
         scanline = scanline.checked_add(1).ok_or(state("走査線"))?;
@@ -1448,10 +1446,36 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, at: At
 /// - 後: (幅, 高さ) を返す
 /// - 変える: env
 /// - 失敗: 変えうる env — 見出しを読むために借りる
-fn read_dib_header(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, info: u32, usage: u32) -> Result<Result<(u32, i32), Reply>, End> {
+/// メモリの DIB の見出しの解析: 大きさと形式と色表。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めない見出しなら access violation の答え。扱わない圧縮は `End`
+/// - 後: 幅・高さ・深さ・色表 (番号の形式なら DC のパレットで剰余の翻訳済み) と行のバイト数
+struct MemDib {
+    /// 幅。
+    width: u32,
+    /// 高さ (負なら上向き)。
+    height: i32,
+    /// 画素の深さ。
+    depth: super::surface::Depth,
+    /// 色表 (8 ビット以下)。番号の形式なら解決済みの色。
+    palette: Vec<super::surface::Quad>,
+    /// 1 行のバイト数 (4 バイト揃え)。
+    stride: u32,
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: BI_RGB でも BI_BITFIELDS でもない圧縮・16 ビット以外の BI_BITFIELDS は `End`。読めない見出しは access violation の答え
+/// - 後: 見出しの解析。大きさやビット数の不正は `Err` の 0 行の返り (実機は無音の失敗)
+/// - 変える: env
+/// - 失敗: 変えうる env — 見出しか色表を読むために借りる
+fn read_dib_header(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, info: u32, usage: u32, dc: u32) -> Result<Result<MemDib, Reply>, End> {
+    use super::surface::{Depth, Quad};
     // 実機は NULL の BITMAPINFO を 0 行として graceful に返す (membad プローブの strdib.info_null)。
     if info == 0 {
-        return Ok(Ok((0, 0)));
+        return Ok(Ok(MemDib { width: 0, height: 0, depth: Depth::Rgb32, palette: Vec::new(), stride: 0 }));
     }
     let header = match crate::win::api::read_vec(win, env, at, info, 40)? {
             Ok(bytes) => bytes,
@@ -1469,12 +1493,107 @@ fn read_dib_header(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     if compression == 0 && super::surface::Depth::from_bits(u16::try_from(depth).unwrap_or(0)).is_none() {
         return Ok(Err(Reply::Return(0)));
     }
-    if depth != 32 || compression != 0 {
-        return Err(unsupported(api, "32 ビットの BI_RGB 以外の形"));
+    if compression != 0 && compression != super::api::BI_BITFIELDS {
+        return Err(unsupported(api, "BI_RGB でも BI_BITFIELDS でもない圧縮"));
     }
-    // 実機: DIB_PAL_COLORS は 32 ビットでは色表に関わらないのでそのまま成功する (membad プローブの strdib.palcolors)。
-    let _ = usage;
-    Ok(Ok((word(4), word(8).cast_signed())))
+    if compression == super::api::BI_BITFIELDS && depth != 16 {
+        return Err(unsupported(api, "16 ビット以外の BI_BITFIELDS"));
+    }
+    let depth = Depth::from_bits(u16::try_from(depth).unwrap_or(0)).ok_or(state("深さ"))?;
+    let width = word(4);
+    let height = word(8).cast_signed();
+    // 色表は見出し (とマスク) の後。8 ビット以下ではビット数の分だけ並ぶ。
+    let header_len = word(0);
+    let table_at = info.wrapping_add(header_len).wrapping_add(if compression == super::api::BI_BITFIELDS { 12 } else { 0 });
+    let mut palette = Vec::new();
+    if depth.bits() <= 8 {
+        let count = 1u32 << depth.bits();
+        if usage != 0 {
+            // 実機: 番号の形式では u16 の番号の並びを、DC に選んであるパレットの大きさで
+            // 割った剰余の項目に引く (membad プローブの sdipal — 大きさ 3 で番号 3 は項目 0)。
+            let bytes = match crate::win::api::read_vec(win, env, at, table_at, host_len(count.saturating_mul(2)))? {
+                Ok(bytes) => bytes,
+                Err(reply) => return Ok(Err(reply)),
+            };
+            match super::palette::translate_indices(win, dc, &bytes) {
+                Some(colors) => palette = colors,
+                // 実機: DC が無い (NULL など) なら 0 と ERROR_INVALID_PARAMETER (membad プローブの dibpalnul — 0x57)。
+                None => {
+                    let reply = win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0)?;
+                    return Ok(Err(reply));
+                }
+            }
+        } else {
+            let bytes = match crate::win::api::read_vec(win, env, at, table_at, host_len(count.saturating_mul(4)))? {
+                Ok(bytes) => bytes,
+                Err(reply) => return Ok(Err(reply)),
+            };
+            palette = bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect();
+        }
+    }
+    // 行は 4 バイトに揃える。
+    let bits_row = u64::from(width).saturating_mul(u64::from(depth.bits()));
+    let stride = u32::try_from(bits_row.saturating_add(31) / 32 * 4).map_err(|_| state("行の長さ"))?;
+    Ok(Ok(MemDib { width, height, depth, palette, stride }))
+}
+
+/// メモリの DIB の 1 画素を取り出す。返り値は 32 ビットの BGRA の並び (alpha<<24|red<<16|green<<8|blue)。
+/// 色表の外の番号は黒 (実機で測った規則 — 色表の外の番号の画素は黒)。
+///
+/// # 契約
+/// - 前: `row` は 1 行のバイト
+/// - 拒む: なし
+/// - 後: 画素の値 (範囲外は黒)
+fn dib_pixel(row: &[u8], depth: super::surface::Depth, palette: &[super::surface::Quad], x: u32) -> u32 {
+    use super::surface::Depth;
+    let xx = usize::try_from(x).unwrap_or(usize::MAX);
+    // 5・6 ビットの値を上のビットの繰り返しで 8 ビットへ広げる (surface.rs の widen5/6 と同じ規則)。
+    let widen = |value: u32, bits: u32| -> u32 {
+        if bits == 5 {
+            let v = value & 0x1f;
+            u32::from((v << 3 | v >> 2) as u8)
+        } else {
+            let v = value & 0x3f;
+            u32::from((v << 2 | v >> 4) as u8)
+        }
+    };
+    match depth {
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
+            let bits = u32::from(depth.bits());
+            let per_byte = 8 / bits;
+            let byte = row.get(xx / usize::try_from(per_byte).unwrap_or(1)).copied().unwrap_or(0);
+            let slot = (xx % usize::try_from(per_byte).unwrap_or(1)) as u32;
+            let mask = (1u32 << bits) - 1;
+            let index = (u32::from(byte) >> (8 - bits * (slot + 1))) & mask;
+            let quad = palette.get(usize::try_from(index).unwrap_or(usize::MAX));
+            match quad {
+                Some(quad) => u32::from(quad.red) << 16 | u32::from(quad.green) << 8 | u32::from(quad.blue),
+                None => 0,
+            }
+        }
+        Depth::Rgb555 | Depth::Rgb565 => {
+            let at = xx.checked_mul(2).unwrap_or(usize::MAX);
+            let bytes: [u8; 2] = row.get(at..at.saturating_add(2)).and_then(|part| part.try_into().ok()).unwrap_or([0, 0]);
+            let value = u32::from(u16::from_le_bytes(bytes));
+            let (rbits, gbits, bbits) = if depth == Depth::Rgb565 { (5, 6, 5) } else { (5, 5, 5) };
+            let blue = value & 0x1f;
+            let green = (value >> 5) & ((1 << gbits) - 1);
+            let red = (value >> (5 + gbits)) & ((1 << rbits) - 1);
+            widen(red, rbits) << 16 | widen(green, gbits) << 8 | widen(blue, bbits)
+        }
+        Depth::Rgb24 => {
+            let at = xx.checked_mul(3).unwrap_or(usize::MAX);
+            let blue = row.get(at).copied().unwrap_or(0);
+            let green = row.get(at.saturating_add(1)).copied().unwrap_or(0);
+            let red = row.get(at.saturating_add(2)).copied().unwrap_or(0);
+            u32::from(red) << 16 | u32::from(green) << 8 | u32::from(blue)
+        }
+        Depth::Rgb32 => {
+            let at = xx.checked_mul(4).unwrap_or(usize::MAX);
+            let bytes: [u8; 4] = row.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).unwrap_or([0, 0, 0, 0]);
+            u32::from_le_bytes(bytes)
+        }
+    }
 }
 
 /// 一つの方向の写像の表: 転送先の位置ごとに転送元のバッファの索引の畳む範囲 (半開)。
