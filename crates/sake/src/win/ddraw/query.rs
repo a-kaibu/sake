@@ -5,7 +5,7 @@
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。EnumSurfaces は DOESEXIST の
 //! 組み合わせを要し、面は作ったのと逆の順で列挙する。GetFourCCCodes は DD_OK で個数を変えない。
 
-use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_in, read_word, surface, write_out};
+use super::api::{DD_OK, E_INVALIDARG, chain_crash, device, device_mut, new_object, read_in, read_word, surface, write_out};
 use super::vtables::IDIRECTDRAWSURFACE7;
 use super::surface::describe;
 use super::Kind;
@@ -143,8 +143,13 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [this, driv
 /// - 後: 実機の表示 (2560×1440・32bpp) を構造に書いて DD_OK @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_display_mode(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn get_display_mode(win: &mut Windows, env: &mut Env<'_>, at: At, [this, desc]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetDisplayMode";
+    // 実機: 本体でないオブジェクトを渡すと、本体の内部の欄を指し子として辿って access violation
+    // (membad プローブの comkind.getdm_surf)。欄を読んでその先を読む連鎖を真似る。
+    if win.ddraw.objects.get(&this).is_some() && device(win, API, this).is_err() {
+        return chain_crash(win, env, at, API, this.wrapping_add(4));
+    }
     device(win, API, this)?;
     // 実機の答え (ddcaps.golden): dwFlags=0x4100e。縦横と深さは SetDisplayMode で変わる (ddmode.golden)。
     let (width, height, bpp) = device(win, API, this)?.mode;

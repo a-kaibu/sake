@@ -152,12 +152,20 @@ impl Windows {
             let _ = com::INTERFACES[interface].module;
             let ddraw_kind = self.ddraw.objects.get(&this).map(|object| &object.kind);
             let in_dsound = self.dsound.objects.contains_key(&this);
+            // 種類の違うオブジェクトでも IsLost は実機が中身のゴミとして読み進め、GetDisplayMode は
+            // 本体の欄を辿って潰れる (membad プローブの comkind.islost_dd/ds・getdm_surf) — 通す。
+            // BltFast は this を確かめずに内部を読むので、登録の無い this も通して潰す
+            // (comsurf.s07_null)。他の方法は測っていないので拒む。
+            let surface_interface = matches!(com::INTERFACES[interface].name, "IDirectDrawSurface7" | "IDirectDrawSurface");
+            let pass_garbage = (surface_interface && matches!(slot, 7 | 24))
+                || (com::INTERFACES[interface].name == "IDirectDraw7" && slot == 12);
+            let pass_unknown = surface_interface && slot == 7;
             let known = ddraw_kind.is_some() || in_dsound;
-            if !known {
+            if !known && !pass_unknown {
                 const E_INVALIDARG: u32 = 0x80070057;
                 return self.reply(env, thread, frame, Reply::Return(E_INVALIDARG));
             }
-            if !self.kind_matches(interface, ddraw_kind) {
+            if !pass_garbage && !self.kind_matches(interface, ddraw_kind) {
                 const E_INVALIDARG: u32 = 0x80070057;
                 return self.reply(env, thread, frame, Reply::Return(E_INVALIDARG));
             }

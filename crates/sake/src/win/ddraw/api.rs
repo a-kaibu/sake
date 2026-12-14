@@ -130,6 +130,28 @@ pub(super) fn read_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'static st
     }
 }
 
+/// 種類の違うオブジェクトを欄の指し子として辿る連鎖の再現 — `addr` を読み、その中身の番地を読む。
+/// 読めない番地は自然に access violation となる (membad プローブの comarg.bltfast_dd・comkind.getdm_surf)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 連鎖を二度とも読めれば `api` の `Unsupported` (辿った先が生きているとき)
+/// - 後: 読めなかった所で access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — メモリを読む途中で止まる
+pub(super) fn chain_crash(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Reply, End> {
+    match read_in(win, env, at, api, addr, 4)? {
+        Ok(field) => {
+            let next = u32::from_le_bytes([field[0], field[1], field[2], field[3]]);
+            match read_in(win, env, at, api, next, 4)? {
+                Ok(_) => Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")),
+                Err(reply) => Ok(reply),
+            }
+        }
+        Err(reply) => Ok(reply),
+    }
+}
+
 /// ゲストのメモリへ書く。書けなければ扱わない使い方。
 ///
 /// # 契約

@@ -88,14 +88,18 @@ pub(super) fn get_surface_desc(win: &mut Windows, env: &mut Env<'_>, at: At, [th
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 面でなければ `End`
-/// - 後: 面は失われないので DD_OK
+/// - 拒む: なし
+/// - 後: DirectDraw のオブジェクトなら (面でなくても) 失われないので DD_OK。他の DLL のオブジェクトはゴミが失われたと読めて DDERR_SURFACELOST
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn is_lost(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
-    surface(win, "IDirectDrawSurface7::IsLost", this)?;
-    // 表示の形式を変えないので、面は失われない (実機: 主面・システムメモリ・ビデオメモリの面で 0)。
-    Ok(Reply::Return(DD_OK))
+    // 実機 (membad プローブの comkind): 面でない DirectDraw のオブジェクト (本体など) を渡しても
+    // 中身のゴミが失われていないと読めて 0。DirectSound のオブジェクトではゴミが失われたと読めて
+    // DDERR_SURFACELOST (0x887601c2)。表示の形式を変えないので、面自体は失われない。
+    match win.ddraw.objects.get(&this) {
+        Some(_) => Ok(Reply::Return(DD_OK)),
+        None => Ok(Reply::Return(0x8876_01c2)),
+    }
 }
 
 /// # 契約
@@ -673,6 +677,11 @@ fn color_fill(win: &mut Windows, env: &mut Env<'_>, at: At, this: u32, to: Optio
 /// - 失敗: 変えうる env — 引数か帯を読むために借りるか、書く途中で止まる
 pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, at: At, [this, x, y, source, from, flags]: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::BltFast";
+    // 実機: 面でない this は確かめずに内部の欄を読もうとして access violation (membad プローブの
+    // comsurf.s07_null — NULL の this でも潰れる)。読み出しそのものを真似れば読めない番地は自然に同じ例外になる。
+    if win.ddraw.objects.get(&this).is_none() || !matches!(win.ddraw.objects.get(&this).map(|object| &object.kind), Some(Kind::Surface(_))) {
+        return chain_crash(win, env, at, API, this.wrapping_add(4));
+    }
     if flags & !(DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) != 0 {
         return Err(unsupported(API, "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ"));
     }
@@ -1096,10 +1105,13 @@ pub(super) fn chain_ring(win: &Windows, api: &'static str, front: u32) -> Result
 /// - 失敗: 何も変えない
 pub(super) fn add_attached_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this, attached]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::AddAttachedSurface";
-    // 実機は登録の無い面の引数を E_INVALIDARG で graceful に失敗させる (membad プローブの
-    // comarg.attach_null/zeros は 0x80070057)。
-    if win.ddraw.objects.get(&attached).is_none() {
+    // 実機 (membad プローブの comarg): NULL の引数は E_INVALIDARG。0 でない登録の無い引数は
+    // 面でないものとして 0x8876000a (attach_zeros — 読める空のメモリでも面として読めない)。
+    if attached == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if win.ddraw.objects.get(&attached).is_none() {
+        return Ok(Reply::Return(0x8876_000a));
     }
     // 実機: 登録されていて面でない引数は 0x8876000a (membad プローブの comarg.attach_dd)。
     if win.ddraw.objects.get(&attached).is_some_and(|object| !matches!(object.kind, Kind::Surface(_))) {
@@ -1175,7 +1187,8 @@ pub(super) fn flip(win: &mut Windows, _: &mut Env<'_>, _: At, [this, target, fla
     // comarg.flip_zeros は 0x80070057)。0 は連鎖の先頭へめくる指定なので対象外。検査は旗や
     // 連鎖の検査より先 — flip_zeros ではめくれる面でも E_INVALIDARG が返る。
     if target != 0 && win.ddraw.objects.get(&target).is_none() {
-        return Ok(Reply::Return(E_INVALIDARG));
+        // 実機 (membad プローブの comarg.flip_zeros): 0 でない登録の無い対象は 0x88760246。
+        return Ok(Reply::Return(0x8876_0246));
     }
     // 実機: 登録されていて面でない対象は 0x88760246 (membad プローブの comarg.flip_dd)。
     if target != 0 && win.ddraw.objects.get(&target).is_some_and(|object| !matches!(object.kind, Kind::Surface(_))) {
