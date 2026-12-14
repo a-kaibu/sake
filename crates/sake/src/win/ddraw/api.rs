@@ -807,6 +807,11 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     const DDPF_ZBUFFER: u32 = 0x400;
     const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
     let SurfaceDesc { flags, caps: Caps2 { caps, caps2, caps3, caps4 }, .. } = *desc;
+    // 実機 (専用プローブ): 大きさを指定する面で幅か高さが 0・65535 を超えるときは E_INVALIDARG
+    // (65535x1・1x65535・46341x46341 は作れ、65536x1・100000x100000・0x100 は E_INVALIDARG)。
+    if flags & DDSD_WIDTH != 0 && flags & DDSD_HEIGHT != 0 && (desc.width == 0 || desc.height == 0 || desc.width > 0xffff || desc.height > 0xffff) {
+        return Ok(Wanted::InvalidParams);
+    }
     // 深度の面 — 列挙される形式 (16 ビット) のみ。実機: 形式の指定が違えば E_INVALIDARG
     // (d3d7zbuf.golden の zcreate — 列挙の形式をそのまま写したものは作れる)
     if caps & DDSCAPS_ZBUFFER != 0 || flags & DDSD_PIXELFORMAT != 0 && desc.format.flags & DDPF_ZBUFFER != 0 {
@@ -825,7 +830,8 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
             return Ok(Wanted::InvalidParams);
         }
         let video = caps & super::DDSCAPS_SYSTEMMEMORY == 0;
-        let plane = plane_for(desc.width, desc.height, Format::Rgb565, video).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+        // 実機 (専用プローブ): 幅か高さが 0・65535 を超える大きさは E_INVALIDARG。
+        let Some(plane) = plane_for(desc.width, desc.height, Format::Rgb565, video) else { return Ok(Wanted::InvalidParams) };
         return Ok(Wanted::Zbuffer { plane, video });
     }
     if [caps2, caps3, caps4] != [0; 3] {
@@ -871,7 +877,8 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
                 _other => return Err(unsupported(API, "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式")),
             }
         };
-        let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+        // 実機 (専用プローブ): 幅か高さが 0・65535 を超える大きさは E_INVALIDARG。
+        let Some(plane) = plane_for(desc.width, desc.height, format, video) else { return Ok(Wanted::InvalidParams) };
         return Ok(Wanted::Chain { plane: Some(plane), backs: desc.back_buffers, primary: false, video });
     }
     let sized = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
@@ -906,7 +913,8 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
             _other => return Err(unsupported(API, "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式")),
         }
     };
-    let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+    // 実機 (専用プローブ): 幅か高さが 0・65535 を超える大きさは E_INVALIDARG。
+        let Some(plane) = plane_for(desc.width, desc.height, format, video) else { return Ok(Wanted::InvalidParams) };
     Ok(Wanted::Offscreen { plane, video, d3d, texture })
 }
 
@@ -999,7 +1007,7 @@ pub(super) fn create_surface_inner(win: &mut Windows, env: &mut Env<'_>, api: &'
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
-                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, "幅か高さが 0 の面か、大きすぎる面"))?;
+                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, "バイト数が 32 ビットに収まらない面 (実機は作れる)"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, texture, zbuffer: false, zbuf: None, owns_backing: true }
                 }
@@ -1007,7 +1015,7 @@ pub(super) fn create_surface_inner(win: &mut Windows, env: &mut Env<'_>, api: &'
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
-                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, "幅か高さが 0 の面か、大きすぎる面"))?;
+                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, "バイト数が 32 ビットに収まらない面 (実機は作れる)"))?;
                     let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: true, zbuf: None, owns_backing: true }
                 }
@@ -1051,7 +1059,7 @@ fn create_chain(win: &mut Windows, env: &mut Env<'_>, this: u32, spec: ChainSpec
     // 面を順に作る。画素は面ごとに確保する。
     let mut addrs = Vec::new();
     for position in 0..count {
-        let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+        let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "バイト数が 32 ビットに収まらない面 (実機は作れる)"))?;
         let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
         let role = if primary {
             Role::PrimaryChain { pixels: base.get(), reserved }
