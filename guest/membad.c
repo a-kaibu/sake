@@ -1578,6 +1578,48 @@ static void body(void) {
         call_result = (DWORD)count10;
         break;
     }
+    case 406: {
+        /* tabrange — 8 ビットの DIB の色表の範囲の外。args0=最初・args1=数。
+           SetDIBColorTable の戻り値を返す (書けた数) */
+        static void *tabdc2 = 0;
+        static unsigned char tbmi[40 + 1024];
+        unsigned char ent[1200];
+        int ti;
+        if (!tabdc2) {
+            void *tb[1];
+            void *td;
+            for (ti = 0; ti < 40 + 1024; ti = ti + 1) tbmi[ti] = 0;
+            tbmi[0] = 40; tbmi[4] = 4; tbmi[8] = 4; tbmi[12] = 1; tbmi[14] = 8;
+            tb[0] = 0;
+            td = (void *)CreateDIBSection(NULL, (const void *)tbmi, 0, tb, 0, 0);
+            tabdc2 = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)tabdc2, (HANDLE)td);
+        }
+        for (ti = 0; ti < 1200; ti = ti + 1) ent[ti] = 0;
+        ent[2] = (char)0xff;
+        call_result = (DWORD)SetDIBColorTable((HANDLE)tabdc2, call_args[0], call_args[1], (const void *)ent);
+        break;
+    }
+    case 407: {
+        /* tabrangeget — GetDIBColorTable の範囲の外。args0=最初・args1=数 */
+        static void *tabdc3 = 0;
+        static unsigned char tbmi2[40 + 1024];
+        unsigned char ent2[1200];
+        int ti2;
+        if (!tabdc3) {
+            void *tb2[1];
+            void *td2;
+            for (ti2 = 0; ti2 < 40 + 1024; ti2 = ti2 + 1) tbmi2[ti2] = 0;
+            tbmi2[0] = 40; tbmi2[4] = 4; tbmi2[8] = 4; tbmi2[12] = 1; tbmi2[14] = 8;
+            tb2[0] = 0;
+            td2 = (void *)CreateDIBSection(NULL, (const void *)tbmi2, 0, tb2, 0, 0);
+            tabdc3 = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)tabdc3, (HANDLE)td2);
+        }
+        for (ti2 = 0; ti2 < 1200; ti2 = ti2 + 1) ent2[ti2] = 0x77;
+        call_result = (DWORD)GetDIBColorTable((HANDLE)tabdc3, call_args[0], call_args[1], (void *)ent2);
+        break;
+    }
     case 400: {
         /* sdipal — DIB_PAL_COLORS のメモリ DIB を 24 ビットの面へ StretchDIBits。
            パレットは 3 項目。表の番号は [0,1,2,3,4,0xffff] — 剰余なら 0,1,2,0,1,0 になる。
@@ -3742,6 +3784,16 @@ void entry(void) {
     measure("dashpoly.row1", 401, 1, 0, 0);
     measure("dashpoly.row7", 401, 7, 0, 0);
     measure("sdipal.x0", 400, 0, 0, 0);
+    measure("tabrange.f0c256", 406, 0, 256, 0);
+    measure("tabrange.f255c1", 406, 255, 1, 0);
+    measure("tabrange.f255c2", 406, 255, 2, 0);
+    measure("tabrange.f256c1", 406, 256, 1, 0);
+    measure("tabrange.f250c10", 406, 250, 10, 0);
+    measure("tabrange.f0c300", 406, 0, 300, 0);
+    measure("tabrangeget.f255c1", 407, 255, 1, 0);
+    measure("tabrangeget.f255c2", 407, 255, 2, 0);
+    measure("tabrangeget.f256c1", 407, 256, 1, 0);
+    measure("tabrangeget.f250c10", 407, 250, 10, 0);
     measure("sdidepth.d32x0", 404, 32, 0, 0);
     measure("sdidepth.d32x1", 404, 32, 1, 0);
     measure("sdidepth.d24x0", 404, 24, 0, 0);
@@ -3796,6 +3848,8 @@ void entry(void) {
     measure("regenum.outnull", 186, 0, 0, 0);
     measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
     measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("strdibbit.ctl8", 332, 8, 0, 0);
+    measure("strdibbit.used300", 332, 8, 300, 0);
     measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
     measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
     measure("heapalloc.exe", 258, 0x400000, 0, 0);
@@ -3812,8 +3866,6 @@ void entry(void) {
     measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
     measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
     measure("d3devict.dd7", 315, (DWORD)dd7, 0, 0);
-    measure("strdibbit.ctl8", 332, 8, 0, 0);
-    measure("strdibbit.used300", 332, 8, 300, 0);
     measure("gsize.brush", 190, (DWORD)brush, 0, 0);
     measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
     measure("sm.red", 325, 0x000000ff, 0, 0);

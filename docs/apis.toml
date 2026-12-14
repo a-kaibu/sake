@@ -1263,7 +1263,7 @@ args = 4
 contract = "DC が選んでいる 8 ビットの DIB の色表の start から count 個を書いて count を返す。"
 unsupported = [
     "色表の無い DIB",
-    "色表を超える範囲"
+    
 ]
 verified = ["gdi.golden: dib8.table, dib8.table.3"]
 
@@ -4422,7 +4422,6 @@ args = 4
 contract = "DC が選んでいる 8 ビットの DIB の色表の start から count 個を書き換えて count を返す。画素の番号は変わらない。"
 unsupported = [
     "色表の無い DIB",
-    "色表を超える範囲",
     "読めない色"
 ]
 verified = ["gdi.golden: dib8.recolor, dib8.getpixel.recolored, dib8.recolored.rows"]

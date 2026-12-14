@@ -650,8 +650,8 @@ pub(super) fn solid_brush(win: &mut Windows, _api: &'static str, color: u32) -> 
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない、8 ビットの DIB を選んでいない、色表を超える範囲なら `End`
-/// - 後: DC が選んでいる DIB のハンドルと、色表の範囲 `start..start + count`
+/// - 拒む: DC でない、8 ビットの DIB を選んでいないなら `End`
+/// - 後: DC が選んでいる DIB のハンドルと、色表の範囲 `start..start + count` を表の長さで切り詰めたもの
 /// - 失敗: 何も変えない
 fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
     let current = dc_ref_of(win, api, dc)?;
@@ -659,8 +659,10 @@ fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32
     if !matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
         return Err(unsupported(api, "色表の無い DIB"));
     }
-    let first = host_len(start);
-    let end = first.checked_add(host_len(count)).filter(|end| *end <= dib.palette.len()).ok_or(unsupported(api, "色表を超える範囲"))?;
+    // 実機: 表を超える数は表の終わりで切り詰め、写した数を返す (membad プローブの tabrange —
+    // 255+2 は 1・250+10 は 6・256 からは 0・300 は 256 に切り詰め)。
+    let first = host_len(start).min(dib.palette.len());
+    let end = first.saturating_add(host_len(count)).min(dib.palette.len());
     Ok((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end))
 }
 
@@ -678,12 +680,13 @@ fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, start,
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
     let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
-    let bytes = read_guest(win, env, colors, end.saturating_sub(first).saturating_mul(4))?.ok_or(unsupported(API, "読めない色"))?;
+    let clamped = end.saturating_sub(first);
+    let bytes = read_guest(win, env, colors, clamped.saturating_mul(4))?.ok_or(unsupported(API, "読めない色"))?;
     let palette = win.gdi.palette_mut(bitmap).ok_or(state("色表が無い"))?;
     for (slot, quad) in palette.get_mut(first..end).ok_or(state("色表の範囲"))?.iter_mut().zip(bytes.as_chunks::<4>().0) {
         *slot = Quad::from_bytes(*quad);
     }
-    Ok(Reply::Return(count))
+    Ok(Reply::Return(u32::try_from(clamped).unwrap_or(0)))
 }
 
 /// # 契約
@@ -706,9 +709,10 @@ fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, start,
     // 白黒の装置のビットマップは色表を持ち、黒・白の 2 項目 (membad プローブの dibct.control/mono_content)。
     let current = dc_ref_of(win, API, dc)?;
     let mono: [Quad; 2] = [Quad::from_bytes([0, 0, 0, 0]), Quad::from_bytes([0xff, 0xff, 0xff, 0])];
+    // 実機: 表を超える数は表の終わりで切り詰め、読んだ数を返す (membad プローブの tabrangeget)。
     let range = |len: usize| -> Result<std::ops::Range<usize>, End> {
-        let first = host_len(start);
-        let end = first.checked_add(host_len(count)).filter(|end| *end <= len).ok_or(unsupported(API, "色表を超える範囲"))?;
+        let first = host_len(start).min(len);
+        let end = first.saturating_add(host_len(count)).min(len);
         Ok(first..end)
     };
     let palette: Option<Vec<Quad>> = match current.bitmap().and_then(|bitmap| win.gdi.bitmap(bitmap)) {
@@ -719,9 +723,10 @@ fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, start,
         _ => None,
     };
     let Some(palette) = palette else { return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0) };
+    let written = palette.len();
     let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
     if !write_guest(win, env, colors, &bytes)? {
         return Ok(Reply::Return(0));
     }
-    Ok(Reply::Return(count))
+    Ok(Reply::Return(u32::try_from(written).unwrap_or(0)))
 }
