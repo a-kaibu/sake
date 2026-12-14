@@ -52,7 +52,7 @@ module = "gdi32"
 name = "Arc"
 args = 9
 contract = "楕円の弧をペンで引く。弧は矩形に内接する楕円を、中心から始点・終点への方向で切った列。偶数の高さでは中心が画素の境界に来るため上へ 1 行寄り、浅い上端は左へ 1 画素伸びる。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["色表が空の DIB", "破線のペンの枠"]
+unsupported = ["色表が空の DIB"]
 verified = ["gdiarc.golden: arc, arc.small, null.arc"]
 
 [[api]]
@@ -60,7 +60,7 @@ module = "gdi32"
 name = "ArcTo"
 args = 9
 contract = "楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。弧の走査は Arc と同じ。位置は内接するボックスの中心から終点の方向への半直線と楕円の交わりを整数で求めて床にしたもの (gdiarc.golden の実機と一致)。幅か高さが 0 か負なら弧だけ。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["色表が空の DIB", "破線のペンの枠"]
+unsupported = ["色表が空の DIB"]
 verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3.pos", "gdiarc.golden: arcto, arcto.pos, arcto.k3, arcto.k3.pos, arcto.sweep.0x00000000, arcto.sweep.0x00000001, arcto.sweep.0x00000002, arcto.sweep.0x00000003, arcto.sweep.0x00000004, arcto.sweep.0x00000005, arcto.sweep.0x00000006, arcto.sweep.0x00000007, arcto.same, arcto.same.pos, arcto.corner, arcto.corner.pos, null.arcto"]
 
 [[api]]
@@ -75,7 +75,7 @@ module = "gdi32"
 name = "Chord"
 args = 9
 contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["色表が空の DIB", "破線のペンの枠"]
+unsupported = ["色表が空の DIB"]
 verified = ["gdiarc.golden: chord, null.chord"]
 
 [[api]]
@@ -236,7 +236,7 @@ module = "gdi32"
 name = "Pie"
 args = 9
 contract = "楕円の弧と中心への半径で囲んだ中をブラシで塗り、輪郭をペンで引く。弧の走査は Arc と同じ。半径は指定した起点・終点へ向かい、1 画素のペンは論理の線の左上の画素列に乗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["色表が空の DIB", "破線のペンの枠"]
+unsupported = ["色表が空の DIB"]
 verified = ["gdiarc.golden: pie, null.pie"]
 
 [[api]]
