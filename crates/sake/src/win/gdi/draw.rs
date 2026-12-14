@@ -2544,7 +2544,8 @@ fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static st
     // R2_COPYPEN のときだけ — 測定はその条件で取った。
     if !clockwise && target.dc.attributes.rop2 == 13 {
         if let Some((frame_rows, fill_rows)) = crate::win::gdi::regions::arcmeasured::arc_measured(i64::from(kind), l, t, r, b, xs, ys, xe, ye) {
-            let color = pen_color(win, api, &target.pixels, &target.dc)?;
+            // 実機: 弧はペンの破線の種類を無視して実線で描く (membad プローブの dasharc — 破線と実線で画素の数が同じ)。
+            let color = pen_draw(win, api, &target.pixels, &target.dc)?.color;
             let brush = selected_brush(win, &target.dc)?;
             arc_measured_paint(win, env, api, &target, frame_rows, fill_rows, color, brush)?;
             return Ok(Reply::Return(TRUE));
@@ -2555,7 +2556,7 @@ fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static st
     // 境界の左側の画素列へ向かう (guest/gdiarc.golden)。
     let width = r.saturating_sub(l);
     let center = (l.saturating_add(width.saturating_div(2)), t.saturating_add(b.saturating_sub(t).saturating_div(2)));
-    let color = pen_color(win, api, &target.pixels, &target.dc)?;
+    let color = pen_draw(win, api, &target.pixels, &target.dc)?.color;
     if kind != 0 && points.len() >= 2 {
         let brush = selected_brush(win, &target.dc)?;
         let pat = pattern(api, brush.clone(), &target.pixels, &target.dc.attributes)?;
@@ -2809,7 +2810,7 @@ pub(super) fn arc_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 9
     // 実機で測ったジオメトリなら表の形そのまま (target/kz/arcmeas — 現在位置 (0,0) のときだけ)。
     if !clockwise && target0.dc.attributes.rop2 == 13 && (px, py) == (0, 0) {
         if let Some((frame_rows, fill_rows)) = crate::win::gdi::regions::arcmeasured::arc_measured(3, l, t, r, b, xs, ys, xe, ye) {
-            let color = pen_color(win, API, &target0.pixels, &target0.dc)?;
+            let color = pen_draw(win, API, &target0.pixels, &target0.dc)?.color;
             arc_measured_paint(win, env, API, &target0, frame_rows, fill_rows, color, Brush::Hollow)?;
             // 位置も実機で測った値そのまま (target/kz/build-arcpos.sh)。
             if let Some((endx, endy)) = crate::win::gdi::regions::arcmeasured::arcto_pos_measured(l, t, r, b, xs, ys, xe, ye) {
@@ -2825,7 +2826,7 @@ pub(super) fn arc_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 9
         }
     }
     if !points.is_empty() {
-        let color = pen_color(win, API, &target0.pixels, &target0.dc)?;
+        let color = pen_draw(win, API, &target0.pixels, &target0.dc)?.color;
         if let Some(start) = &start {
             let end = (i64::try_from(start.line2.0).unwrap_or(0), i64::try_from(start.line2.1).unwrap_or(0));
             for (x, y) in arc_line_spots((px, py), end)? {
@@ -2914,7 +2915,7 @@ pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     }
     let target = target(win, API, dc)?;
     // 描画 — 実機の走査は未測定の近似: 線は今の位置から弧の始点へ、弧は円の箱で楕円の走査に乗せる
-    let color = pen_color(win, API, &target.pixels, &target.dc)?;
+    let color = pen_draw(win, API, &target.pixels, &target.dc)?.color;
     let pos = target.dc.attributes.position;
     let (px, py) = target.dc.device(pos[0], pos[1]);
     let (st0, ct0) = super::pathrec::qtrig(start);

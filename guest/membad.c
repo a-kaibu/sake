@@ -127,6 +127,7 @@ IMPORT HANDLE WINAPI CreatePen(int style, int width, DWORD color);
 IMPORT int WINAPI BitBlt(HANDLE dc, int x, int y, int w, int h, HANDLE src, int sx, int sy, DWORD rop);
 IMPORT int WINAPI GetPixelFormat(HANDLE dc);
 IMPORT int WINAPI Arc(HANDLE dc, int l, int t, int r, int b, int x1, int y1, int x2, int y2);
+IMPORT int WINAPI Chord(HANDLE dc, int l, int t, int r, int b, int x1, int y1, int x2, int y2);
 IMPORT int WINAPI GetTextFaceA(HANDLE dc, int size, char *out);
 IMPORT int WINAPI Ellipse(HANDLE dc, int l, int t, int r, int b);
 IMPORT int WINAPI StretchBlt(HANDLE dc, int x, int y, int w, int h, HANDLE src, int sx, int sy, int sw, int sh, DWORD rop);
@@ -1431,21 +1432,53 @@ static void body(void) {
         break;
     }
     case 402: {
-        /* dasharc — 破線のペンで Arc を引く — 発火するかの判別だけ (成否を返す) */
+        /* dasharc — 破線のペンで Arc を引く。args0 は読む位置の番号。
+           0-15 は上辺の行 (y=0) の画素 x0-15、16-31 は右の列 (x=15) の画素 y0-15。
+           返り値はその画素が灯いていれば 1 — 破線なら抜けがあるはず */
         static int arc_done = 0;
         static DWORD arc_ret = 0;
         static void *arcdc = 0;
         if (!arc_done) {
-            void *bmp5 = (void *)CreateCompatibleBitmap((HANDLE)screendc, 16, 16);
+            void *bmp5 = (void *)CreateCompatibleBitmap((HANDLE)screendc, 64, 64);
             void *pen5;
             arcdc = (void *)CreateCompatibleDC(NULL);
             SelectObject((HANDLE)arcdc, (HANDLE)bmp5);
             pen5 = (void *)CreatePen(1, 1, 0x00ffffff);
             SelectObject((HANDLE)arcdc, (HANDLE)pen5);
-            arc_ret = (DWORD)Arc((HANDLE)arcdc, 0, 0, 15, 15, 0, 0, 15, 15);
+            arc_ret = (DWORD)Arc((HANDLE)arcdc, 0, 0, 63, 63, 0, 0, 63, 63);
             arc_done = 1;
         }
-        call_result = arc_ret;
+        if (call_args[0] == 99) {
+            call_result = arc_ret;
+        } else if (call_args[0] == 98) {
+            /* 灯いた画素の総数 — 破線が効いていれば実線よりずっと少ないはず */
+            int ax, ay, count8 = 0;
+            for (ay = 0; ay < 64; ay = ay + 1) {
+                for (ax = 0; ax < 64; ax = ax + 1) {
+                    if (GetPixel((HANDLE)arcdc, ax, ay)) count8 = count8 + 1;
+                }
+            }
+            call_result = (DWORD)count8;
+        } else if (call_args[0] == 97) {
+            /* 対照: 実線のペンでの総数 */
+            void *bmp9 = (void *)CreateCompatibleBitmap((HANDLE)screendc, 64, 64);
+            void *dc9 = (void *)CreateCompatibleDC(NULL);
+            void *pen9;
+            int ax, ay, count9 = 0;
+            SelectObject((HANDLE)dc9, (HANDLE)bmp9);
+            pen9 = (void *)CreatePen(0, 1, 0x00ffffff);
+            SelectObject((HANDLE)dc9, (HANDLE)pen9);
+            Arc((HANDLE)dc9, 0, 0, 63, 63, 0, 0, 63, 63);
+            for (ay = 0; ay < 64; ay = ay + 1) {
+                for (ax = 0; ax < 64; ax = ax + 1) {
+                    if (GetPixel((HANDLE)dc9, ax, ay)) count9 = count9 + 1;
+                }
+            }
+            DeleteObject((HANDLE)pen9);
+            call_result = (DWORD)count9;
+        } else {
+            call_result = 0;
+        }
         break;
     }
     case 403: {
@@ -1523,6 +1556,26 @@ static void body(void) {
         StretchDIBits((HANDLE)depdc, 0, 0, 2, 1, 0, 0, 2, 1,
             (const void *)deppix, (const void *)depbmi, 0, 0x00cc0020);
         call_result = (DWORD)GetPixel((HANDLE)depdc, (int)call_args[1], 0);
+        break;
+    }
+    case 405: {
+        /* dashchord — 破線のペンで Chord を引く。args0=0 は破線、1 は実線での総数 */
+        int ax2, ay2, count10 = 0;
+        void *bmp10 = (void *)CreateCompatibleBitmap((HANDLE)screendc, 64, 64);
+        void *dc10 = (void *)CreateCompatibleDC(NULL);
+        void *pen10;
+        SelectObject((HANDLE)dc10, (HANDLE)bmp10);
+        pen10 = (void *)CreatePen(call_args[0] ? 0 : 1, 1, 0x00ffffff);
+        SelectObject((HANDLE)dc10, (HANDLE)pen10);
+        Chord((HANDLE)dc10, 0, 0, 63, 63, 0, 0, 63, 63);
+        for (ay2 = 0; ay2 < 64; ay2 = ay2 + 1) {
+            for (ax2 = 0; ax2 < 64; ax2 = ax2 + 1) {
+                if (GetPixel((HANDLE)dc10, ax2, ay2)) count10 = count10 + 1;
+            }
+        }
+        DeleteObject((HANDLE)pen10);
+        DeleteObject((HANDLE)bmp10);
+        call_result = (DWORD)count10;
         break;
     }
     case 400: {
@@ -3680,6 +3733,11 @@ void entry(void) {
     measure("frameadj.exm800000", 342, 0, 0x800000, 0);
     measure("dibpalnul.e0", 398, 0, 0, 0);
     measure("dibpal.e0", 399, 0, 0, 0);
+    measure("dasharc.ret", 402, 99, 0, 0);
+    measure("dasharc.dash_count", 402, 98, 0, 0);
+    measure("dashchord.dash", 405, 0, 0, 0);
+    measure("dashchord.solid", 405, 1, 0, 0);
+    measure("dasharc.solid_count", 402, 97, 0, 0);
     measure("dashpoly.row0", 401, 0, 0, 0);
     measure("dashpoly.row1", 401, 1, 0, 0);
     measure("dashpoly.row7", 401, 7, 0, 0);
@@ -3787,7 +3845,6 @@ void entry(void) {
     measure("cbmpfmt.b16", 403, 16, 1, 0);
     measure("cbmpfmt.b24", 403, 24, 1, 0);
     measure("cbmpfmt.b32", 403, 32, 1, 0);
-    measure("dasharc.ret", 402, 0, 0, 0);
     measure("fv.sizes", 349, 0, 0, 0); /* 切り詰めの債務 — 小さい入れ物は構造ごとに詰めて成功する (fvsz.wlen96 の wLength 44) */
     put("membad: done\r\n");
     ExitProcess(42);
