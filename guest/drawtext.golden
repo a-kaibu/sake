@@ -1,0 +1,5 @@
+nulltext=0x00000000 error=0x000004d2
+zerolen=0x00000000 error=0x000004d2
+simple=0x00000012 error=0x00000000
+terminated=0x00000012 error=0x00000000
+drawtext: exit

@@ -470,6 +470,8 @@ sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
 sake::dostime dostime::any_working_host_matches_windows
 sake::dostime dostime::the_default_host_matches_windows
+sake::drawtext drawtext::any_working_host_matches_windows
+sake::drawtext drawtext::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::dynamic dynamic::any_working_host_matches_windows
 sake::dynamic dynamic::the_default_host_matches_windows

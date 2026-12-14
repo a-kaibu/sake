@@ -416,6 +416,11 @@ fn select_object(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, object]: [u3
             if owner.is_none() && win.gdi.is_dead_bitmap(object) {
                 return Ok(Reply::Return(0));
             }
+            // 実機 (membad プローブの cbmpfmt.b4-b24): CreateBitmap の 4-24 ビットの色の形式は
+            // 画面互換のメモリ DC に選べない — NULL を返す (1 ビットと 32 ビットは選べる)。
+            if matches!(bitmap, Bitmap::Device(device) if matches!(device.format, super::Format::Device { .. })) {
+                return Ok(Reply::Return(0));
+            }
             if owner.is_some_and(|owner| owner != dc) {
                 if matches!(bitmap, Bitmap::Dib(_)) {
                     return Err(unsupported(API, "別の DC に選んであるビットマップ"));

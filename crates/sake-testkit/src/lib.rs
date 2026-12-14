@@ -1655,6 +1655,12 @@ pub const DOSTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dostime.exe
 pub const DOSTIME_GOLDEN: &[u8] = include_bytes!("../../../guest/dostime.golden");
 /// `guest/dostime.c` の終了コード。
 pub const DOSTIME_EXIT: u32 = 42;
+/// DrawTextA の縦断シナリオのゲスト (`guest/drawtext.c`)。
+pub const DRAWTEXT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/drawtext.exe"));
+/// `guest/drawtext.c` を Windows 実機で動かしたときの標準出力。
+pub const DRAWTEXT_GOLDEN: &[u8] = include_bytes!("../../../guest/drawtext.golden");
+/// `guest/drawtext.c` の終了コード。
+pub const DRAWTEXT_EXIT: u32 = 42;
 /// ウィンドウの題名を読む縦断シナリオのゲスト (`guest/wintext.c`)。
 pub const WINTEXT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wintext.exe"));
 /// `guest/wintext.c` を Windows 実機で動かしたときの標準出力。

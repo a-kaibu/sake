@@ -379,9 +379,10 @@ verified = ["gdirect.golden: copyrect"]
 module = "gdi32"
 name = "CreateBitmap"
 args = 5
-contract = "白黒 (planes 1・ビット数 1) の装置のビットマップを作る。ビットは行を 16 ビットへ揃えて MSB 先に並び、1 は白・0 は黒。data が 0 なら全部黒。大きさが正でない、画素が多すぎる、白黒でないなら unsupported。"
+contract = "planes 1 の 1・4・8・16・24・32 ビットの装置のビットマップを作る (membad プローブの cbmpfmt)。1 ビットは白黒でビットは行を 16 ビットへ揃えて MSB 先に並び、1 は白・0 は黒。32 ビットは画面と同じ形式で、4-24 ビットは画面互換の DC に選べない不透明の形式。data が 0 なら全部黒。大きさが正でない、画素が多すぎるなら unsupported。"
 unsupported = [
-    "白黒でないビットマップ",
+    "測っていない planes・ビット数",
+    "色の形式の最初のビット",
     "正でない大きさ",
     "画素が多すぎる大きさ",
     "画素のメモリ",
@@ -763,6 +764,14 @@ args = 1
 contract = "SetMenu と同じ枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU) を送って TRUE。計っていない最上段の項目があるか、プロセスで最初の枠の変化なら最後のエラーを 0 にし、他は変えない。メニューの無いウィンドウにも同じ列を送る。ウィンドウで最初の枠の変化 (SetMenu と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。"
 unsupported = ["別のスレッドのウィンドウ", "見えるウィンドウ"]
 verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.golden: w1.draw, w1.top.draw", "killmenu.golden: draw, rect.item, draw.again, draw.nested, draw.top, draw.missing", "menuicon.golden: w1.first, w1.again, w2.first, w3.first, w3.again, w1.measure, w1.deleted, w5.fresh, w5.null, w5.back"]
+
+[[api]]
+module = "user32"
+name = "DrawTextA"
+args = 5
+contract = "矩形を読み (読めなければアクセス違反)、NULL の文字列か長さ 0 はエラーを変えず 0。空でない一行は既定のフォントの高さ 18 を返し、最後のエラーを 0 にする (drawtext.golden)。グリフはまだ描かない"
+unsupported = ["整形の選択肢"]
+verified = ["drawtext.golden: nulltext, zerolen, simple, terminated"]
 
 [[api]]
 module = "gdi32"

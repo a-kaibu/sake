@@ -39,6 +39,7 @@ pub(crate) mod track;
 pub(crate) mod capture;
 pub(crate) mod enumerate;
 pub(crate) mod wintext;
+pub(crate) mod drawtext;
 pub(crate) mod syscolor;
 pub mod retrieve;
 pub mod seq;

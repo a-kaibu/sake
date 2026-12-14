@@ -247,6 +247,7 @@ const FILES: [(&str, &[u8]); 244] = [
     ("widefiles.exe", sake_testkit::WIDEFILES),
     ("wndthread.exe", sake_testkit::WNDTHREAD),
     ("dostime.exe", sake_testkit::DOSTIME),
+    ("drawtext.exe", sake_testkit::DRAWTEXT),
     ("wintext.exe", sake_testkit::WINTEXT),
     ("findres.exe", sake_testkit::FINDRES),
     ("dcstate.exe", sake_testkit::DCSTATE),

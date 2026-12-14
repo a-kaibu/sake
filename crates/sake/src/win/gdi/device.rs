@@ -66,6 +66,9 @@ pub(super) fn object(bitmap: &Device) -> [u32; 6] {
     let (bits, row) = match bitmap.format {
         Format::Screen => (SCREEN_BITS, bitmap.width.saturating_mul(4)),
         Format::Mono => (1, mono_stride(bitmap.width)),
+        // 実機 (membad プローブの cbmpfmt): 色の装置の形式も行は 16 ビット揃え —
+        // 8 画素で 4 ビットなら 4・8 ビットなら 8・16 ビットなら 16・24 ビットなら 24 バイト。
+        Format::Device { bits } => (u32::from(bits), bitmap.width.saturating_mul(u32::from(bits)).saturating_add(15) / 16 * 2),
     };
     [0, bitmap.width, bitmap.height, row, bits << 16 | 1, 0]
 }
@@ -97,16 +100,24 @@ fn create_bitmap(win: &mut Windows, env: &mut Env<'_>, _: At, [width, height, pl
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
         return Err(unsupported(API, "正でない大きさ"));
     }
-    if planes != 1 || bits != 1 {
-        return Err(unsupported(API, "白黒でないビットマップ"));
-    }
+    // 実機 (membad プローブの cbmpfmt): planes 1 の 1・4・8・16・24・32 ビットは全部作れる。
+    // 32 ビットは画面と同じ形式として描ける。4-24 ビットは画面互換の DC に選べない不透明の形式。
+    let format = match (planes, bits) {
+        (1, 1) => Format::Mono,
+        (1, 32) => Format::Screen,
+        (1, 4 | 8 | 16 | 24) => Format::Device { bits: bits as u16 },
+        _ => return Err(unsupported(API, "測っていない planes・ビット数")),
+    };
     let count = width.saturating_mul(height);
     if count > MAX_PIXELS {
         return Err(unsupported(API, "画素が多すぎる大きさ"));
     }
     let pixels = vec![BLACK; usize::try_from(count).unwrap_or(0)];
-    let mut device = Device { width, height, format: Format::Mono, pixels };
+    let mut device = Device { width, height, format, pixels };
     if data != 0 {
+        if format != Format::Mono {
+            return Err(unsupported(API, "色の形式の最初のビット"));
+        }
         let total = mono_stride(width).saturating_mul(height);
         let mut bytes = Vec::new();
         for i in 0..total {
@@ -161,10 +172,11 @@ pub(super) fn rounded(format: Format, value: u32) -> Rgb {
             let brightness = (u32::from(color.red) + u32::from(color.green) + u32::from(color.blue)) / 3;
             if brightness >= u32::from(MONO_WHITE) { WHITE } else { BLACK }
         }
+        // 色の装置の形式は画面互換の DC に選べないので、画素を書く経路からは来ない。
+        Format::Device { .. } => color,
     }
 }
 
-/// 白黒のビットマップへ塗るブラシの色の網かけ (装置の座標の x + y が偶数の画素と奇数の画素の色)。
 /// 白黒のビットマップへ塗るブラシの色の、装置の座標に据えつけの 8x8 の網かけ (行ごとの並び)。
 ///
 /// 実機 (membad プローブの smg・smr・smn・smb の全掃引): 輝度は (赤x77 + 緑x151 + 青x28) / 256 の
