@@ -2411,13 +2411,22 @@ static void body(void) {
                         line("fvsz.wlenfull", (r << 16) | wlen);
                     }
                     {
-                        DWORD sizes[6];
+                        static DWORD sizes[10];
                         int i;
-                        sizes[0] = 95; sizes[1] = 95; sizes[2] = 95; sizes[3] = 95;
-                        sizes[4] = 95; sizes[5] = 95;
-                        for (i = 0; i < 6; i++) {
-                            DWORD r = (DWORD)GetFileVersionInfoA(ownexe, 0, sizes[i], vbuf2);
-                            line("fvsz.sweep", (sizes[i] << 8) | (r & 0xff));
+                        sizes[0] = 90; sizes[1] = 92; sizes[2] = 94; sizes[3] = 95;
+                        sizes[4] = 96; sizes[5] = 100; sizes[6] = 128; sizes[7] = 200;
+                        sizes[8] = 316; sizes[9] = 400;
+                        for (i = 0; i < 10; i = i + 1) {
+                            DWORD r;
+                            DWORD wl;
+                            DWORD err;
+                            vbuf2[0] = 0xcc; vbuf2[1] = 0xcc;
+                            SetLastError(0x1234);
+                            r = (DWORD)GetFileVersionInfoA(ownexe, 0, sizes[i], vbuf2);
+                            err = (DWORD)GetLastError();
+                            wl = (DWORD)(vbuf2[0] | (vbuf2[1] << 8));
+                            line("fvsz.swlen", (sizes[i] << 24) | (r << 16) | wl);
+                            line("fvsz.swerr", (sizes[i] << 24) | (err & 0xffff));
                         }
                     }
                 }
@@ -4466,13 +4475,13 @@ void entry(void) {
     measure("xthread.capture", 418, 6, 0, 0);
     measure("xthread.timer", 418, 7, 0, 0);
     measure("xthread.sendlen", 418, 8, 0, 0);
+    measure("etorect.null", 234, 0, 0, 0);
+    measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
+    measure("fv.sizes", 349, 0, 0, 0); /* 切り詰めの債務 — 小さい入れ物は構造ごとに詰めて成功する (fvsz.wlen96 の wLength 44) */
+    measure("xthread.setpos", 418, 5, 0, 0);
     measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
     measure("heapalloc.exe", 258, 0x400000, 0, 0);
     measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
-    measure("etorect.null", 234, 0, 0, 0);
-    measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
-    measure("xthread.setpos", 418, 5, 0, 0);
-    measure("fv.sizes", 349, 0, 0, 0); /* 切り詰めの債務 — 小さい入れ物は構造ごとに詰めて成功する (fvsz.wlen96 の wLength 44) */
     measure("gsize.brush", 190, (DWORD)brush, 0, 0);
     measure("gsize.interior", 190, (DWORD)gptr, 0, 0); /* 債務 — 実機は GDI のハンドルを GlobalSize に渡すと回復不能に死ぬ (掃引の最後尾に置く) */
     put("membad: done\r\n");
