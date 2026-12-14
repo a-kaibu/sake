@@ -1647,6 +1647,190 @@ static void body(void) {
         }
         break;
     }
+    case 409: {
+        /* getpal — DIB_PAL_COLORS の GetDIBits。8 ビットの DIB (色表つき) から
+           番号の形式で読む — 書かれた色表の項目 args0 (u16) を返す */
+        static void *gpdc = 0;
+        static void *gdib = 0;
+        static unsigned char gpbmi[40 + 1024];
+        unsigned char outb[40 + 1024];
+        unsigned char pix[16];
+        int gi;
+        if (!gpdc) {
+            unsigned char gpp[8 + 12];
+            void *ghp;
+            void *gtb[1];
+            for (gi = 0; gi < 40 + 1024; gi = gi + 1) gpbmi[gi] = 0;
+            /* パレット 3 項目 — 色は DIB の色表の最初の 2 つと同じ */
+            gpp[0] = 0x00; gpp[1] = 0x03;
+            gpp[2] = 3; gpp[3] = 0;
+            gpp[4] = 0x10; gpp[5] = 0x20; gpp[6] = 0x30; gpp[7] = 0;
+            gpp[8] = 0x40; gpp[9] = 0x50; gpp[10] = 0x60; gpp[11] = 0;
+            gpp[12] = 0x70; gpp[13] = (char)0x80; gpp[14] = (char)0x90; gpp[15] = 0;
+            ghp = (void *)CreatePalette((void *)gpp);
+            gpdc = (void *)CreateCompatibleDC(NULL);
+            SelectPalette((HANDLE)gpdc, (HANDLE)ghp, 0);
+            /* DIB の色表: 項目 0=(B30 G20 R10)・項目 1=(B60 G50 R40) — パレットの 0・1 と同じ色 */
+            gpbmi[0] = 40; gpbmi[4] = 2; gpbmi[8] = 2; gpbmi[12] = 1; gpbmi[14] = 8;
+            /* 項目 0 はパレットの 1 の色 (B60 G50 R40)、項目 1 はパレットの 0 の色 (B30 G20 R10) — 逆転 */
+            gpbmi[40] = 0x60; gpbmi[41] = 0x50; gpbmi[42] = 0x40; gpbmi[43] = 0;
+            gpbmi[44] = 0x30; gpbmi[45] = 0x20; gpbmi[46] = 0x10; gpbmi[47] = 0;
+            gtb[0] = 0;
+            gdib = (void *)CreateDIBSection((HANDLE)gpdc, (const void *)gpbmi, 0, gtb, 0, 0);
+            SelectObject((HANDLE)gpdc, (HANDLE)gdib);
+        }
+        for (gi = 0; gi < 40 + 1024; gi = gi + 1) outb[gi] = 0;
+        for (gi = 0; gi < 40; gi = gi + 1) outb[gi] = gpbmi[gi];
+        for (gi = 0; gi < 16; gi = gi + 1) pix[gi] = 0;
+        pix[0] = 0; pix[1] = 1;
+        {
+            DWORD ret2 = (DWORD)GetDIBits((HANDLE)gpdc, (HANDLE)gdib, 0, 2, (void *)pix, (void *)outb, 1);
+            line("getpal.ret", ret2);
+        }
+        {
+            unsigned char *tb2 = outb + 40;
+            call_result = (DWORD)tb2[call_args[0] * 2] | ((DWORD)tb2[call_args[0] * 2 + 1] << 8);
+        }
+        break;
+    }
+    case 410: {
+        /* setdibpal — DIB_PAL_COLORS の SetDIBits。3 項目のパレットを選んだ DC で、
+           番号 [3,4,0xffff] (剰余なら 0,1,0) の画素を 8 ビットの DIB に写し、
+           色表経由の色を読む。args0 は読む画素 (0-2) */
+        static void *sdpdc = 0;
+        static void *sdpdib = 0;
+        static unsigned char sdpbmi[40 + 1024];
+        unsigned char mipix[8];
+        unsigned char sdph[40 + 1024];
+        int si2;
+        if (!sdpdc) {
+            unsigned char spal[8 + 12];
+            void *shp2;
+            void *stb[1];
+            for (si2 = 0; si2 < 40 + 1024; si2 = si2 + 1) sdpbmi[si2] = 0;
+            spal[0] = 0x00; spal[1] = 0x03;
+            spal[2] = 3; spal[3] = 0;
+            spal[4] = 0x11; spal[5] = 0x22; spal[6] = 0x33; spal[7] = 0;
+            spal[8] = 0x44; spal[9] = 0x55; spal[10] = 0x66; spal[11] = 0;
+            spal[12] = 0x77; spal[13] = (char)0x88; spal[14] = (char)0x99; spal[15] = 0;
+            shp2 = (void *)CreatePalette((void *)spal);
+            sdpdc = (void *)CreateCompatibleDC(NULL);
+            SelectPalette((HANDLE)sdpdc, (HANDLE)shp2, 0);
+            /* 8 ビットの DIB — 色表はパレットと同じ色 (項目 0-2) */
+            sdpbmi[0] = 40; sdpbmi[4] = 4; sdpbmi[8] = 1; sdpbmi[12] = 1; sdpbmi[14] = 8;
+            sdpbmi[40] = 0x33; sdpbmi[41] = 0x22; sdpbmi[42] = 0x11; sdpbmi[43] = 0;
+            sdpbmi[44] = 0x66; sdpbmi[45] = 0x55; sdpbmi[46] = 0x44; sdpbmi[47] = 0;
+            sdpbmi[48] = (char)0x99; sdpbmi[49] = (char)0x88; sdpbmi[50] = 0x77; sdpbmi[51] = 0;
+            stb[0] = 0;
+            sdpdib = (void *)CreateDIBSection((HANDLE)sdpdc, (const void *)sdpbmi, 0, stb, 0, 0);
+            SelectObject((HANDLE)sdpdc, (HANDLE)sdpdib);
+        }
+        /* メモリ DIB — 番号の形式の色表 [3,4,0xffff] と画素 0,1,2 */
+        for (si2 = 0; si2 < 40 + 1024; si2 = si2 + 1) sdph[si2] = 0;
+        sdph[0] = 40; sdph[4] = 4; sdph[8] = 1; sdph[12] = 1; sdph[14] = 8;
+        sdph[40] = 3; sdph[41] = 0;
+        sdph[42] = 4; sdph[43] = 0;
+        sdph[44] = (char)0xff; sdph[45] = (char)0xff;
+        mipix[0] = 0; mipix[1] = 1; mipix[2] = 2; mipix[3] = 0;
+        SetDIBits((HANDLE)sdpdc, (HANDLE)sdpdib, 0, 1, (const void *)mipix, (const void *)sdph, 1);
+        /* 画素の生の番号ではなく色を読む — 24 ビットの面へ写して GetPixel は重いので
+           GetDIBits で色を逆引きする代わりに、DIB の画素番号そのものを返す。
+           番号が写っていれば剰余の検証になる: 画素 0 は表の項目 3%3=0 の色が乗るはず */
+        {
+            /* DIB セクションの画素を読む — bits の先頭 */
+            void *bits3 = 0;
+            unsigned char pb[8];
+            GetDIBits((HANDLE)sdpdc, (HANDLE)sdpdib, 0, 1, (void *)pb, (void *)sdpbmi, 0);
+            (void)bits3;
+            call_result = (DWORD)pb[call_args[0]];
+        }
+        break;
+    }
+    case 411: {
+        /* cdibpal — DIB_PAL_COLORS の CreateDIBPatternBrushPt。8 ビットの packed DIB
+           (biClrUsed=2・色表は番号 [0,1]・画素は全部 1) でブラシを作り、32 ビットの面を塗って色を読む。
+           画素は u16 読み (44) と RGBQUAD 読み (48) の両方の候補位置に 1 を敷く。
+           番号 1 が既定のパレットの 1 (暗い赤) に解決されるなら赤み、黒なら解決なし */
+        static unsigned char packed[40 + 1024 + 64];
+        static void *targetdc = 0;
+        void *hbr;
+        void *old;
+        int pi;
+        if (!targetdc) {
+            void *tb2[1];
+            unsigned char th[48];
+            for (pi = 0; pi < 48; pi = pi + 1) th[pi] = 0;
+            th[0] = 40; th[4] = 8; th[8] = 8; th[12] = 1; th[14] = 32;
+            tb2[0] = 0;
+            targetdc = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)targetdc, (void *)CreateDIBSection((HANDLE)targetdc, (const void *)th, 0, tb2, 0, 0));
+            for (pi = 0; pi < 40 + 1024 + 64; pi = pi + 1) packed[pi] = 0;
+            packed[0] = 40; packed[4] = 8; packed[8] = 8; packed[12] = 1; packed[14] = 8;
+            packed[32] = 2;  /* biClrUsed = 2 */
+            /* 色表 — u16 なら [0, 1] が 40-43 に。項目 1 は測定ごとに書き換える */
+            packed[40] = 0; packed[41] = 0;
+            packed[42] = 1; packed[43] = 0;
+            /* 画素 — 44 からも 48 からも読めば全部 1 になるよう広く敷く (行揃えで 8 バイト×8 行) */
+            for (pi = 44; pi < 44 + 80; pi = pi + 1) packed[pi] = 1;
+        }
+        packed[42] = (unsigned char)(call_args[1] & 0xff);
+        packed[43] = (unsigned char)((call_args[1] >> 8) & 0xff);
+        SetLastError(0x1234);
+        hbr = (void *)CreateDIBPatternBrushPt((const void *)packed, 1);
+        line("cdibpal.err", (DWORD)GetLastError());
+        if (!hbr) {
+            call_result = 0;
+            break;
+        }
+        line("cdibpal.brush", 1);
+        old = SelectObject((HANDLE)targetdc, (HANDLE)hbr);
+        PatBlt((HANDLE)targetdc, 0, 0, 8, 8, 0x00f00021);
+        SelectObject((HANDLE)targetdc, old);
+        DeleteObject((HANDLE)hbr);
+        call_result = (DWORD)GetPixel((HANDLE)targetdc, (int)call_args[0], 0);
+        break;
+    }
+    case 412: {
+        /* cdibpaldc — パレットを選んだ DC での解決。番号 1 の画素を塗る。
+           カスタムパレットの 1 は緑 (0x0000ff00 ではなく独自の 0x112233) —
+           緑なら実現時に DC のパレットで解決、赤みなら既定のパレットで固定 */
+        static unsigned char packed2[40 + 1024 + 64];
+        static void *targetdc2 = 0;
+        void *hbr2;
+        void *old2;
+        int pi2;
+        if (!targetdc2) {
+            void *tb3[1];
+            unsigned char th3[48];
+            unsigned char cpal[8 + 12];
+            void *hp3;
+            for (pi2 = 0; pi2 < 48; pi2 = pi2 + 1) th3[pi2] = 0;
+            th3[0] = 40; th3[4] = 8; th3[8] = 8; th3[12] = 1; th3[14] = 32;
+            tb3[0] = 0;
+            targetdc2 = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)targetdc2, (void *)CreateDIBSection((HANDLE)targetdc2, (const void *)th3, 0, tb3, 0, 0));
+            cpal[0] = 0x00; cpal[1] = 0x03;
+            cpal[2] = 3; cpal[3] = 0;
+            cpal[4] = 0x11; cpal[5] = 0x22; cpal[6] = 0x33; cpal[7] = 0;
+            cpal[8] = 0x44; cpal[9] = 0x55; cpal[10] = 0x66; cpal[11] = 0;
+            cpal[12] = 0x77; cpal[13] = (char)0x88; cpal[14] = (char)0x99; cpal[15] = 0;
+            hp3 = (void *)CreatePalette((void *)cpal);
+            SelectPalette((HANDLE)targetdc2, (HANDLE)hp3, 0);
+            for (pi2 = 0; pi2 < 40 + 1024 + 64; pi2 = pi2 + 1) packed2[pi2] = 0;
+            packed2[0] = 40; packed2[4] = 8; packed2[8] = 8; packed2[12] = 1; packed2[14] = 8;
+            packed2[32] = 2;
+            packed2[40] = 0; packed2[41] = 0;
+            packed2[42] = 1; packed2[43] = 0;
+            for (pi2 = 44; pi2 < 44 + 80; pi2 = pi2 + 1) packed2[pi2] = 1;
+        }
+        hbr2 = (void *)CreateDIBPatternBrushPt((const void *)packed2, 1);
+        old2 = SelectObject((HANDLE)targetdc2, (HANDLE)hbr2);
+        PatBlt((HANDLE)targetdc2, 0, 0, 8, 8, 0x00f00021);
+        SelectObject((HANDLE)targetdc2, old2);
+        DeleteObject((HANDLE)hbr2);
+        call_result = (DWORD)GetPixel((HANDLE)targetdc2, 0, 0);
+        break;
+    }
     case 400: {
         /* sdipal — DIB_PAL_COLORS のメモリ DIB を 24 ビットの面へ StretchDIBits。
            パレットは 3 項目。表の番号は [0,1,2,3,4,0xffff] — 剰余なら 0,1,2,0,1,0 になる。
@@ -3812,6 +3996,43 @@ void entry(void) {
     measure("dashpoly.row7", 401, 7, 0, 0);
     measure("sdipal.x0", 400, 0, 0, 0);
     measure("setdibct.dib32", 408, 0, 0, 0);
+    measure("getpal.e0", 409, 0, 0, 0);
+    measure("setdibpal.x0", 410, 0, 0, 0);
+    measure("cdibpal.x0", 411, 0, 0, 0);
+    measure("cdibpal.idx9", 411, 0, 9, 0);
+    measure("cdibpal.idx10", 411, 0, 10, 0);
+    measure("cdibpal.idx249", 411, 0, 249, 0);
+    measure("cdibpal.idx255", 411, 0, 255, 0);
+    measure("cdibpal.idx257", 411, 0, 257, 0);
+    measure("cdibpal.idx300", 411, 0, 300, 0);
+    measure("cdibpal.idx65535", 411, 0, 65535, 0);
+    measure("cdibpaldc.custom", 412, 0, 0, 0);
+    measure("cdibpal.d0", 411, 0, 0, 0);
+    measure("cdibpal.d1", 411, 0, 1, 0);
+    measure("cdibpal.d2", 411, 0, 2, 0);
+    measure("cdibpal.d3", 411, 0, 3, 0);
+    measure("cdibpal.d4", 411, 0, 4, 0);
+    measure("cdibpal.d5", 411, 0, 5, 0);
+    measure("cdibpal.d6", 411, 0, 6, 0);
+    measure("cdibpal.d7", 411, 0, 7, 0);
+    measure("cdibpal.d8", 411, 0, 8, 0);
+    measure("cdibpal.d9", 411, 0, 9, 0);
+    measure("cdibpal.d10", 411, 0, 10, 0);
+    measure("cdibpal.d11", 411, 0, 11, 0);
+    measure("cdibpal.d12", 411, 0, 12, 0);
+    measure("cdibpal.d13", 411, 0, 13, 0);
+    measure("cdibpal.d14", 411, 0, 14, 0);
+    measure("cdibpal.d15", 411, 0, 15, 0);
+    measure("cdibpal.d16", 411, 0, 16, 0);
+    measure("cdibpal.d17", 411, 0, 17, 0);
+    measure("cdibpal.d18", 411, 0, 18, 0);
+    measure("cdibpal.d19", 411, 0, 19, 0);
+    measure("cdibpal.x1", 411, 1, 0, 0);
+    measure("setdibpal.x1", 410, 1, 0, 0);
+    measure("setdibpal.x2", 410, 2, 0, 0);
+    measure("getpal.e1", 409, 1, 0, 0);
+    measure("getpal.e2", 409, 2, 0, 0);
+    measure("getpal.e3", 409, 3, 0, 0);
     measure("setdibct.mono", 408, 1, 0, 0);
     measure("tabrange.f0c256", 406, 0, 256, 0);
     measure("tabrange.f255c1", 406, 255, 1, 0);

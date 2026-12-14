@@ -8,6 +8,7 @@ pub mod api;
 mod arc;
 mod dc;
 pub mod blend;
+pub(crate) mod brush;
 pub(crate) mod attrs;
 pub mod device;
 mod draw;
@@ -77,6 +78,16 @@ pub enum Brush {
     Hollow,
     /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。色は生の COLORREF。
     Hatch(u32, u32),
+    /// パレットの番号の模様 (DIB_PAL_COLORS の CreateDIBPatternBrushPt): 画素ごとのパレットの番号。
+    /// 色は塗るときに描く先の DC のパレットで解決する (membad プローブの cdibpaldc — 実現時の解決)。
+    DibPalette {
+        /// 模様の幅 (ビットマップの幅)。
+        width: u32,
+        /// 模様の高さ (ビットマップの高さ)。
+        height: u32,
+        /// 上から下の行順の、画素ごとのパレットの番号。
+        indices: std::rc::Rc<[u16]>,
+    },
     /// ビットマップの模様 (CreateDIBPatternBrushPt): 作ったときに写した上から下の行順の色を
     /// ビットマップの大きさで並べたもの (8x8 に切らない — 実機は大きさのままタイルに並べる)。
     Dib {

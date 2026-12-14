@@ -3,7 +3,8 @@
 //!
 //! 属性は値を確かめずに覚え、前の値を返す。NULL の DC は ERROR_INVALID_HANDLE で失敗の値を返す。
 
-use super::api::{dc_ref_of, solid_brush};
+use super::api::dc_ref_of;
+use super::brush::solid_brush;
 use super::{Attributes, Hgdi, Object};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, read_bytes, unsupported, write_guest};

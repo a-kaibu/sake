@@ -84,11 +84,18 @@ fn masks(depth: Depth) -> Vec<u8> {
 /// - 後: 解像度の二欄は保ち、BI_BITFIELDS ならマスク、色表形式ならパレットも返す
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn write_info(win: &Windows, env: &mut Env<'_>, info: u32, header: &[u8], layout: Layout, palette: &[Quad]) -> Result<(), End> {
+fn write_info(win: &Windows, env: &mut Env<'_>, info: u32, header: &[u8], layout: Layout, palette: &[Quad], usage: u32) -> Result<(), End> {
     let fields = [layout.bytes(), header_word(header, 24), header_word(header, 28), 0, 0];
     let mut data: Vec<u8> = fields.into_iter().flat_map(u32::to_le_bytes).collect();
     if header_word(header, 16) == BI_BITFIELDS {
         data.extend(masks(layout.depth()));
+    } else if usage != DIB_RGB_COLORS && layout.depth().bits() <= 8 {
+        // 実機: 番号の形式の GetDIBits は色表に恒等の番号 (項目 i に番号 i) を u16 で書く —
+        // 色をパレットの項目に対応させない (membad プローブの getpal — 色表の色をパレットの
+        // 別の項目の色に逆転させても 0・1・2・3 と並ぶ)。
+        for i in 0..palette.len() {
+            data.extend((i as u16).to_le_bytes());
+        }
     } else {
         data.extend(palette.iter().flat_map(|q| q.bytes()));
     }
@@ -107,7 +114,7 @@ fn write_info(win: &Windows, env: &mut Env<'_>, info: u32, header: &[u8], layout
 /// - 後: バッファの行の並びと色表。16 ビットの BI_BITFIELDS で読むときは元の 565 を保ち、他は 555
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを借りる。見出しを書く途中で止まる
-fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'static str, dib: &Dib, direction: Direction, info: u32) -> Result<Result<(Layout, Vec<Quad>), Reply>, End> {
+fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'static str, dib: &Dib, direction: Direction, info: u32, usage: u32, dc: u32) -> Result<Result<(Layout, Vec<Quad>), Reply>, End> {
     // 実機は読めない BITMAPINFO を access violation とする (membad プローブの setdib.info_null/info_wild/info_edge)。
     let header = match crate::win::api::read_vec(win, env, at, info, HEADER_LEN)? {
         Ok(bytes) => bytes,
@@ -172,7 +179,21 @@ fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'stat
         let cap = 1u32 << depth.bits();
         let used = header_word(&header, 32);
         let count = if used == 0 { cap } else { used };
-        if direction == Direction::Write {
+        if direction == Direction::Write && usage != DIB_RGB_COLORS {
+            // 実機: 番号の形式では u16 の番号の並びを、DC に選んであるパレットの大きさで割った
+            // 剰余の項目に引く (membad プローブの sdipal — StretchDIBits と同じ規則)。
+            let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(2)))? {
+                Ok(bytes) => bytes,
+                Err(reply) => return Ok(Err(reply)),
+            };
+            match crate::win::gdi::palette::translate_indices(win, dc, &bytes) {
+                Some(colors) => colors,
+                None => {
+                    let reply = win.fail(env, at.thread, crate::win::WinError::INVALID_PARAMETER, 0)?;
+                    return Ok(Err(reply));
+                }
+            }
+        } else if direction == Direction::Write {
             let bytes = match crate::win::api::read_vec(win, env, at, table, host_len(count.saturating_mul(4)))? {
                 Ok(bytes) => bytes,
                 Err(reply) => return Ok(Err(reply)),
@@ -187,7 +208,7 @@ fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'stat
         Vec::new()
     };
     if direction == Direction::Read {
-        write_info(win, env, info, &header, layout, &palette)?;
+        write_info(win, env, info, &header, layout, &palette, usage)?;
     }
     Ok(Ok((layout, palette)))
 }
@@ -224,17 +245,13 @@ impl Plane<'_> {
 /// - 変える: env
 /// - 失敗: 変えうる env — 色表と画素を書く途中で止まる
 /// - 順序: GetDIBits は見出しに続く色表またはマスクを書いてから画素を写す
-pub(super) fn copy(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, dib: &Dib, direction: Direction, [start, lines, bits, info, usage]: [u32; 5]) -> Result<Reply, End> {
+pub(super) fn copy(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, dib: &Dib, direction: Direction, [start, lines, bits, info, usage]: [u32; 5], dc: u32) -> Result<Reply, End> {
     let api = match direction { Direction::Read => "GetDIBits", Direction::Write => "SetDIBits" };
-    let (layout, colors) = match buffer(win, env, at, api, dib, direction, info)? {
+    let (layout, colors) = match buffer(win, env, at, api, dib, direction, info, usage, dc)? {
         Ok(pair) => pair,
         Err(reply) => return Ok(reply),
     };
-    // 実機: DIB_PAL_COLORS は色表の無い形式 (16 ビット以上) では色表に関わらないのでそのまま成功する
-    // (membad プローブの setdib.palcolors/strdib.palcolors は 32 ビットで成功)。番号の形式での翻訳は測っていない。
-    if usage != DIB_RGB_COLORS && layout.depth().bits() <= 8 {
-        return Err(unsupported(api, "番号の形式での DIB_PAL_COLORS"));
-    }
+
     let (count, rows) = transfer_rows(direction, layout, dib.layout.height(), start, lines);
     let section = Plane { bits: dib.bits.get(), layout: dib.layout, palette: &dib.palette, rows: dib.layout.height(), start };
     let memory = Plane { bits, layout, palette: &colors, rows, start: 0 };

@@ -565,7 +565,7 @@ pub(super) fn fill_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc]: [u32;
     let winding = win.gdi.dc_ref(Hgdi(dc)).is_some_and(|state| state.attributes.polyfill == 2);
     let target = super::draw::target(win, API, dc)?;
     let brush = super::draw::selected_brush(win, &target.dc)?;
-    let pat = super::draw::pattern(API, brush.clone(), &target.pixels, &target.dc.attributes)?;
+    let pat = super::draw::pattern(win, API, brush.clone(), &target.pixels, &target.dc.attributes, target.dc.palette)?;
     let hollow = matches!(brush, super::Brush::Hollow);
     let loops: Vec<Vec<(i64, i64)>> = figures.into_iter().filter(|figure| figure.len() >= 2).collect();
     if !loops.is_empty() {

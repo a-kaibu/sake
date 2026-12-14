@@ -299,7 +299,7 @@ fn brush_object(win: &Windows, env: &mut Env<'_>, at: At, brush: Brush, size: u3
         Brush::Solid(color) => [0, color, 0],
         Brush::Hollow => [1, 0, 0],
         Brush::Hatch(color, style) => [2, color, style],
-        Brush::Dib { .. } => [5, 0, 0],
+        Brush::Dib { .. } | Brush::DibPalette { .. } => [5, 0, 0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();
     // 実機は書けない出力先を ERROR_NOACCESS で 0 とする (membad プローブの getobj.out_ro/out_edge)。

@@ -215,7 +215,7 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start,
         let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
             return Err(unsupported(API, "画素を読むのは DIB セクション以外"));
         };
-        return dibits::copy(win, env, at, dib, dibits::Direction::Read, [start, lines, bits, info, usage]);
+        return dibits::copy(win, env, at, dib, dibits::Direction::Read, [start, lines, bits, info, usage], dc);
     }
     // 実機: 照会形は白黒 (1 ビット) の装置のビットマップも受け付ける (membad プローブの getdibq.mono)。
     let Some(Bitmap::Device(Device { width, height, format, .. })) = win.gdi.bitmap(Hgdi(bitmap)) else {
@@ -283,7 +283,7 @@ fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start,
     let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
         return Ok(Reply::Return(0));
     };
-    dibits::copy(win, env, at, dib, dibits::Direction::Write, [start, lines, bits, info, usage])
+    dibits::copy(win, env, at, dib, dibits::Direction::Write, [start, lines, bits, info, usage], dc)
 }
 
 /// # 契約
