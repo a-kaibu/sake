@@ -6367,7 +6367,7 @@ module = "dsound"
 name = "IDirectSoundNotify::SetNotificationPositions"
 args = 3
 contract = "count 0 は通知を消す。positions NULL、範囲外か重複する位置、NULL/不正なイベントは E_INVALIDARG。再生中は DSERR_INVALIDCALL。正しければ位置を覚え、再生が越えるか再生位置へ進むとイベントを合図する。明示の Stop で再生が止まるときだけ DSBPN_OFFSETSTOP を合図する。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
-unsupported = ["Notify でないオブジェクト", "Notify でない facade の本体", "バッファでない通知対象", "大きすぎる通知の列"]
+unsupported = ["Notify でないオブジェクト", "Notify でない facade の本体", "大きすぎる通知の列"]
 verified = ["dsound.golden: snp-null0, snp-null1, snp-valid1, snp-end, snp-outside, snp-stoppos, snp-nullevent, snp-dup, snp-dupevent, snp-playing-set, snp-playing-clear, snp-signal-setup, ntfy-wait-pos, ntfy-wait-stop, nat-wait-stop, pos0-wait, startpos-wait, loop-wait1, loop-wait2, jump-wait, back-wait1, back-wait2, norel-wait, use-clear, use-set"]
 
 [[api]]

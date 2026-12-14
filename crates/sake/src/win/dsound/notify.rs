@@ -28,6 +28,30 @@ fn notify_buffer(win: &Windows, this: u32) -> Result<u32, End> {
     }
 }
 
+/// 通知対象のバッファ — notify は対象を保持している (notify_hold) ので必ず生きたバッファ。
+///
+/// # 契約
+/// - 前: `target` は [`notify_buffer`] の返した対象 @caller
+/// - 拒む: 対象がバッファでなければ不変条件違反で `End`
+/// - 後: バッファ
+fn held_buffer(win: &Windows, target: u32) -> Result<&super::Buffer, End> {
+    let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(crate::win::state("通知対象がバッファでない")) };
+    Ok(buffer)
+}
+
+/// 通知対象のバッファ (書き換えられる形) — [`held_buffer`] と同じ不変条件。
+///
+/// # 契約
+/// - 前: `target` は [`notify_buffer`] の返した対象 @caller
+/// - 拒む: 対象がバッファでなければ不変条件違反で `End`
+/// - 後: 書き換えられるバッファ
+/// - 変える: win
+/// - 失敗: 何も変えない
+fn held_buffer_mut(win: &mut Windows, target: u32) -> Result<&mut super::Buffer, End> {
+    let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(crate::win::state("通知対象がバッファでない")) };
+    Ok(buffer)
+}
+
 /// QueryInterface — 実機: 自身は同じポインタ、IUnknown は別の facade。
 ///
 /// # 契約
@@ -105,16 +129,13 @@ fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
 pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, at: At, [this, count, positions]: [u32; 3]) -> Result<Reply, End> {
     let target = notify_buffer(win, this)?;
     let now = env.kernel.now();
-    let playing = {
-        let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
-        buffer.is_playing(now)
-    };
+    let playing = held_buffer(win, target)?.is_playing(now);
     if playing {
         return Ok(Reply::Return(DSERR_INVALIDCALL));
     }
     if count == 0 {
         let now = env.kernel.now();
-        let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
+        let buffer = held_buffer_mut(win, target)?;
         buffer.notifications.clear();
         reset_tracking(buffer, now);
         return Ok(Reply::Return(DS_OK));
@@ -127,8 +148,7 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, a
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
-    let size = buffer.bytes;
+    let size = held_buffer(win, target)?.bytes;
     let mut found = Vec::new();
     for index in 0..usize::try_from(count).unwrap_or(0) {
         let at = index.saturating_mul(8);
@@ -143,7 +163,7 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, a
         found.push(Notification { offset, event });
     }
     let now = env.kernel.now();
-    let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
+    let buffer = held_buffer_mut(win, target)?;
     buffer.notifications = found;
     reset_tracking(buffer, now);
     scan(win, env, target)?;
@@ -240,7 +260,7 @@ fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool
     let now = env.kernel.now();
     let mut fire = Vec::new();
     {
-        let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
+        let buffer = held_buffer_mut(win, target)?;
         let playing = buffer.is_playing(now);
         let looping = buffer.is_looping();
         let interval_looping = if playing { looping } else { buffer.notify_looping };
@@ -287,10 +307,7 @@ fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool
 /// - 変える: env
 /// - 失敗: 変えうる env — 合図の途中で止まる
 pub(crate) fn poke_service(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
-    let existing = {
-        let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
-        buffer.notify_service
-    };
+    let existing = held_buffer(win, target)?.notify_service;
     if let Some((_, wake)) = existing {
         env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
     }
@@ -309,10 +326,7 @@ const RETRIES: usize = 8;
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 資源かスレッドを作る途中で止まる
 pub(super) fn wake_service(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
-    let existing = {
-        let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
-        buffer.notify_service
-    };
+    let existing = held_buffer(win, target)?.notify_service;
     if existing.is_some() {
         return poke_service(win, env, target);
     }
@@ -321,10 +335,7 @@ pub(super) fn wake_service(win: &mut Windows, env: &mut Env<'_>, target: u32) ->
     let id = win.spawn(env, crate::guest::Va::new(gate), target, SERVICE_STACK, crate::win::TlsReason::ThreadAttach, kome::Start::Ready)?.map_err(End::Limit)?;
     let service = win.records.thread(id).ok_or(crate::win::state("通知のスレッドが無い"))?;
     win.dsound.services.insert(service, (target, wake));
-    {
-        let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
-        buffer.notify_service = Some((service, wake));
-    }
+    held_buffer_mut(win, target)?.notify_service = Some((service, wake));
     env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
     Ok(())
 }
@@ -402,8 +413,7 @@ pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: kome::Thread
         super::playback::advance(win, env, target)?;
         scan(win, env, target)?;
         let now = env.kernel.now();
-        let Kind::Buffer(buffer) = super::api::dobject(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
-        let deadline = next_due(buffer, now).map_or(kome::Deadline::Never, kome::Deadline::At);
+        let deadline = next_due(held_buffer(win, target)?, now).map_or(kome::Deadline::Never, kome::Deadline::At);
         match crate::end::or_limit(env.kernel.wait(thread, &[wake], kome::WaitMode::Any, deadline, kome::Interruptible::No))? {
             Ok(kome::WaitStart::Blocked) => return Ok(Reply::Block(crate::win::Pending::Wave)),
             Ok(kome::WaitStart::Done(_)) => {}
