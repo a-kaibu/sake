@@ -3923,7 +3923,7 @@ module = "gdi32"
 name = "PolyPolygon"
 args = 4
 contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "破線のペンの枠", "幾何のペン", "色表が空の DIB"]
+unsupported = ["読めない数", "頂点が 2 つより少ない多角形", "多すぎる頂点", "幾何のペン", "色表が空の DIB"]
 verified = ["gditext.golden: pp, pp.null"]
 
 [[api]]
@@ -3931,7 +3931,7 @@ module = "gdi32"
 name = "Polygon"
 args = 3
 contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺との交点を集めて対にし (ALTERNATE は偶奇・WINDING は向きの数)、間を両端含めて画素の中心で塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB"]
+unsupported = ["幾何のペン", "色表が空の DIB"]
 verified = ["gdipoly.golden: tri, alt, wind, null.dc, one, zero", "gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
 [[api]]

@@ -1868,6 +1868,171 @@ static void body(void) {
         call_result = bits;
         break;
     }
+    case 414: {
+        /* dashpoly2 — Polygon の破線。64x64 の面を白く、中空のブラシと PS_DASH のペンで
+           三角形 (5,5)-(50,5)-(5,40)。args0: 0=上辺 (x5-36 y5)・1=左辺 (x5 y5-36) のビット列 */
+        static void *dptc = 0;
+        static const unsigned char bmip2[40] = { 40, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        void *penq;
+        void *oldq;
+        DWORD bits = 0;
+        int xi3;
+        long pts[6];
+        if (!dptc) {
+            void *bitsq[1];
+            void *dibq;
+            bitsq[0] = 0;
+            dibq = (void *)CreateDIBSection(NULL, (const void *)bmip2, 0, bitsq, 0, 0);
+            dptc = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)dptc, (HANDLE)dibq);
+        }
+        PatBlt((HANDLE)dptc, 0, 0, 64, 64, 0x00ff0062u);
+        penq = (void *)CreatePen(1, 1, 0);
+        oldq = (void *)SelectObject((HANDLE)dptc, (void *)penq);
+        SelectObject((HANDLE)dptc, GetStockObject(0));
+        pts[0] = 5; pts[1] = 5;
+        pts[2] = 50; pts[3] = 5;
+        pts[4] = 5; pts[5] = 40;
+        Polygon((HANDLE)dptc, (const void *)pts, 3);
+        for (xi3 = 0; xi3 < 32; xi3 = xi3 + 1) {
+            int px2 = 5, py2 = 5;
+            if (call_args[0] == 0) { px2 = 5 + xi3; py2 = 5; }
+            if (call_args[0] == 1) { px2 = 5; py2 = 5 + xi3; }
+            if (GetPixel((HANDLE)dptc, px2, py2) == 0) bits = bits | (1u << xi3);
+        }
+        SelectObject((HANDLE)dptc, (void *)oldq);
+        DeleteObject((void *)penq);
+        call_result = bits;
+        break;
+    }
+    case 415: {
+        /*dashopen — 同じ 3 点 (5,5)-(50,5)-(5,40) を Polyline で (閉じない)。
+           args0: 0=上辺・1=斜辺の下端の列 (x4-8 y40) — 斜辺の終わりの位相が分かる */
+        static void *odc = 0;
+        static const unsigned char bmio[40] = { 40, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        void *peno;
+        void *oldo;
+        DWORD bits = 0;
+        int xi4;
+        long pts2[6];
+        if (!odc) {
+            void *bitso[1];
+            void *dibo;
+            bitso[0] = 0;
+            dibo = (void *)CreateDIBSection(NULL, (const void *)bmio, 0, bitso, 0, 0);
+            odc = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)odc, (HANDLE)dibo);
+        }
+        PatBlt((HANDLE)odc, 0, 0, 64, 64, 0x00ff0062u);
+        peno = (void *)CreatePen(1, 1, 0);
+        oldo = (void *)SelectObject((HANDLE)odc, (void *)peno);
+        pts2[0] = 5; pts2[1] = 5;
+        pts2[2] = 50; pts2[3] = 5;
+        pts2[4] = 5; pts2[5] = 40;
+        Polyline((HANDLE)odc, (const void *)pts2, 3);
+        for (xi4 = 0; xi4 < 32; xi4 = xi4 + 1) {
+            int px3 = 5, py3 = 5;
+            if (call_args[0] == 0) { px3 = 5 + xi4; py3 = 5; }
+            if (call_args[0] == 1) { px3 = 5 + xi4; py3 = 40; }
+            if (GetPixel((HANDLE)odc, px3, py3) == 0) bits = bits | (1u << xi4);
+        }
+        SelectObject((HANDLE)odc, (void *)oldo);
+        DeleteObject((void *)peno);
+        call_result = bits;
+        break;
+    }
+    case 416: {
+        /* dashpolyr — 軸平行だけの多角形 (2,2)-(39,2)-(39,19)-(2,19) の破線。
+           args0: 0=上辺 (x2-33 y2)・1=左辺 (x2 y2-33) — 斜辺の無い会計を隔離 */
+        static void *rdc = 0;
+        static const unsigned char bmir[40] = { 40, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        void *penr;
+        void *oldr;
+        DWORD bits = 0;
+        int xi5;
+        long pts3[8];
+        if (!rdc) {
+            void *bitsr[1];
+            void *dibr;
+            bitsr[0] = 0;
+            dibr = (void *)CreateDIBSection(NULL, (const void *)bmir, 0, bitsr, 0, 0);
+            rdc = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)rdc, (HANDLE)dibr);
+        }
+        PatBlt((HANDLE)rdc, 0, 0, 64, 64, 0x00ff0062u);
+        penr = (void *)CreatePen(1, 1, 0);
+        oldr = (void *)SelectObject((HANDLE)rdc, (void *)penr);
+        SelectObject((HANDLE)rdc, GetStockObject(0));
+        pts3[0] = 2; pts3[1] = 2;
+        pts3[2] = 39; pts3[3] = 2;
+        pts3[4] = 39; pts3[5] = 19;
+        pts3[6] = 2; pts3[7] = 19;
+        Polygon((HANDLE)rdc, (const void *)pts3, 4);
+        for (xi5 = 0; xi5 < 32; xi5 = xi5 + 1) {
+            int px4 = 2, py4 = 2;
+            if (call_args[0] == 0) { px4 = 2 + xi5; py4 = 2; }
+            if (call_args[0] == 1) { px4 = 2; py4 = 2 + xi5; }
+            if (GetPixel((HANDLE)rdc, px4, py4) == 0) bits = bits | (1u << xi5);
+        }
+        SelectObject((HANDLE)rdc, (void *)oldr);
+        DeleteObject((void *)penr);
+        call_result = bits;
+        break;
+    }
+    case 417: {
+        /* dashcont — 先に LineTo で 5 画素引いてから多角形を描く。
+           多角形が DC の位相に続くなら上辺は 13on から、位相 0 始めなら 18on から。
+           args0: 0=多角形の上辺 (x2-33 y2)・1=更に折れ線を引いたときの最初の 32 画素 */
+        static void *cdc2 = 0;
+        static const unsigned char bmic[40] = { 40, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        void *penc;
+        void *oldc;
+        DWORD bits = 0;
+        int xi6;
+        long pts4[8];
+        long pts5[4];
+        if (!cdc2) {
+            void *bitsc[1];
+            void *dibc;
+            bitsc[0] = 0;
+            dibc = (void *)CreateDIBSection(NULL, (const void *)bmic, 0, bitsc, 0, 0);
+            cdc2 = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)cdc2, (HANDLE)dibc);
+        }
+        PatBlt((HANDLE)cdc2, 0, 0, 64, 64, 0x00ff0062u);
+        penc = (void *)CreatePen(1, 1, 0);
+        oldc = (void *)SelectObject((HANDLE)cdc2, (void *)penc);
+        SelectObject((HANDLE)cdc2, GetStockObject(0));
+        MoveToEx((HANDLE)cdc2, 50, 50, 0);
+        LineTo((HANDLE)cdc2, 55, 50);
+        pts4[0] = 2; pts4[1] = 2;
+        pts4[2] = 39; pts4[3] = 2;
+        pts4[4] = 39; pts4[5] = 19;
+        pts4[6] = 2; pts4[7] = 19;
+        Polygon((HANDLE)cdc2, (const void *)pts4, 4);
+        if (call_args[0] == 0) {
+            for (xi6 = 0; xi6 < 32; xi6 = xi6 + 1) {
+                if (GetPixel((HANDLE)cdc2, 2 + xi6, 2) == 0) bits = bits | (1u << xi6);
+            }
+        }
+        if (call_args[0] == 1) {
+            /* 多角形の後の折れ線 — 多角形が位相を進めるならずれる */
+            pts5[0] = 2; pts5[1] = 40;
+            pts5[2] = 60; pts5[3] = 40;
+            Polyline((HANDLE)cdc2, (const void *)pts5, 2);
+            for (xi6 = 0; xi6 < 32; xi6 = xi6 + 1) {
+                if (GetPixel((HANDLE)cdc2, 2 + xi6, 40) == 0) bits = bits | (1u << xi6);
+            }
+        }
+        SelectObject((HANDLE)cdc2, (void *)oldc);
+        DeleteObject((void *)penc);
+        call_result = bits;
+        break;
+    }
     case 400: {
         /* sdipal — DIB_PAL_COLORS のメモリ DIB を 24 ビットの面へ StretchDIBits。
            パレットは 3 項目。表の番号は [0,1,2,3,4,0xffff] — 剰余なら 0,1,2,0,1,0 になる。
@@ -4058,6 +4223,14 @@ void entry(void) {
     measure("dashrect.bottom", 340, 1, 2, 0);
     measure("dashrect.left", 340, 1, 3, 0);
     measure("dashrect.dot_top", 340, 2, 0, 0);
+    measure("dashpoly2.top", 414, 0, 0, 0);
+    measure("dashpoly2.left", 414, 1, 0, 0);
+    measure("dashopen.top", 415, 0, 0, 0);
+    measure("dashopen.diag", 415, 1, 0, 0);
+    measure("dashpolyr.top", 416, 0, 0, 0);
+    measure("dashpolyr.left", 416, 1, 0, 0);
+    measure("dashcont.poly", 417, 0, 0, 0);
+    measure("dashcont.after", 417, 1, 0, 0);
     measure("cdibpal.d0", 411, 0, 0, 0);
     measure("cdibpal.d1", 411, 0, 1, 0);
     measure("cdibpal.d2", 411, 0, 2, 0);
