@@ -1261,10 +1261,7 @@ module = "gdi32"
 name = "GetDIBColorTable"
 args = 4
 contract = "DC が選んでいる 8 ビットの DIB の色表の start から count 個を書いて count を返す。"
-unsupported = [
-    "色表の無い DIB",
-    
-]
+unsupported = []
 verified = ["gdi.golden: dib8.table, dib8.table.3"]
 
 [[api]]
@@ -1612,8 +1609,7 @@ module = "gdi32"
 name = "GetPixel"
 args = 3
 contract = "点の色。32 ビットの上の 8 ビットと 16 ビットの上の 1 ビットは含めず、5 ビットは上の 3 ビットを下へ繰り返して広げる。8 ビットは色表を引く。面か clip の外は CLR_INVALID。"
-unsupported = [
-   ]
+unsupported = []
 verified = ["gdi.golden: getpixel, getpixel.outside, direct.getpixel, direct.alpha.getpixel, clip.getpixel.outside, dib16.getpixel, dib8.getpixel.recolored", "devbitmap.golden: first.pixel, wide.first, wide.other"]
 
 [[api]]
@@ -4421,7 +4417,6 @@ name = "SetDIBColorTable"
 args = 4
 contract = "DC が選んでいる 8 ビットの DIB の色表の start から count 個を書き換えて count を返す。画素の番号は変わらない。"
 unsupported = [
-    "色表の無い DIB",
     "読めない色"
 ]
 verified = ["gdi.golden: dib8.recolor, dib8.getpixel.recolored, dib8.recolored.rows"]

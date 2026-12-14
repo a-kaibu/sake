@@ -650,20 +650,22 @@ pub(super) fn solid_brush(win: &mut Windows, _api: &'static str, color: u32) -> 
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: DC でない、8 ビットの DIB を選んでいないなら `End`
-/// - 後: DC が選んでいる DIB のハンドルと、色表の範囲 `start..start + count` を表の長さで切り詰めたもの
+/// - 拒む: DC でないなら `End`
+/// - 後: DC が選んでいる DIB のハンドルと、色表の範囲 `start..start + count` を表の長さで切り詰めたもの。色表の無い面なら `None`
 /// - 失敗: 何も変えない
-fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
+fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32) -> Result<Option<(Hgdi, usize, usize)>, End> {
     let current = dc_ref_of(win, api, dc)?;
-    let dib = win.gdi.dib_of(current).ok_or(unsupported(api, "色表の無い DIB"))?;
+    // 実機: 色表の無い面 (32 ビットの DIB・白黒の装置のビットマップ) は ERROR_INVALID_HANDLE で 0
+    // (membad プローブの setdibct.dib32/mono)。白黒は読みでは黒・白の 2 項目を答えるが書きは失敗する。
+    let Some(dib) = win.gdi.dib_of(current) else { return Ok(None) };
     if !matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
-        return Err(unsupported(api, "色表の無い DIB"));
+        return Ok(None);
     }
     // 実機: 表を超える数は表の終わりで切り詰め、写した数を返す (membad プローブの tabrange —
     // 255+2 は 1・250+10 は 6・256 からは 0・300 は 256 に切り詰め)。
     let first = host_len(start).min(dib.palette.len());
     let end = first.saturating_add(host_len(count)).min(dib.palette.len());
-    Ok((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end))
+    Ok(Some((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end)))
 }
 
 /// # 契約
@@ -679,7 +681,9 @@ fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, start,
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
-    let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
+    let Some((bitmap, first, end)) = table_range(win, API, dc, start, count)? else {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+    };
     let clamped = end.saturating_sub(first);
     let bytes = read_guest(win, env, colors, clamped.saturating_mul(4))?.ok_or(unsupported(API, "読めない色"))?;
     let palette = win.gdi.palette_mut(bitmap).ok_or(state("色表が無い"))?;

@@ -1620,6 +1620,33 @@ static void body(void) {
         call_result = (DWORD)GetDIBColorTable((HANDLE)tabdc3, call_args[0], call_args[1], (void *)ent2);
         break;
     }
+    case 408: {
+        /* setdibct — args0 の面への SetDIBColorTable。0=32bpp の DIB・1=白黒の装置ビットマップ */
+        void *dc8;
+        DWORD ret8;
+        if (call_args[0] == 0) {
+            dc8 = (void *)colordc;
+        } else {
+            static void *mondc8 = 0;
+            if (!mondc8) {
+                void *mb8 = (void *)CreateBitmap(8, 8, 1, 1, NULL);
+                mondc8 = (void *)CreateCompatibleDC(NULL);
+                SelectObject((HANDLE)mondc8, (HANDLE)mb8);
+            }
+            dc8 = (void *)mondc8;
+        }
+        {
+            unsigned char e8[8];
+            int ei8;
+            for (ei8 = 0; ei8 < 8; ei8 = ei8 + 1) e8[ei8] = 0;
+            e8[2] = (char)0xff;
+            SetLastError(0x1234);
+            ret8 = (DWORD)SetDIBColorTable((HANDLE)dc8, 0, 1, (const void *)e8);
+            line("setdibct.err", (DWORD)GetLastError());
+            call_result = ret8;
+        }
+        break;
+    }
     case 400: {
         /* sdipal — DIB_PAL_COLORS のメモリ DIB を 24 ビットの面へ StretchDIBits。
            パレットは 3 項目。表の番号は [0,1,2,3,4,0xffff] — 剰余なら 0,1,2,0,1,0 になる。
@@ -3784,6 +3811,8 @@ void entry(void) {
     measure("dashpoly.row1", 401, 1, 0, 0);
     measure("dashpoly.row7", 401, 7, 0, 0);
     measure("sdipal.x0", 400, 0, 0, 0);
+    measure("setdibct.dib32", 408, 0, 0, 0);
+    measure("setdibct.mono", 408, 1, 0, 0);
     measure("tabrange.f0c256", 406, 0, 256, 0);
     measure("tabrange.f255c1", 406, 255, 1, 0);
     measure("tabrange.f255c2", 406, 255, 2, 0);
