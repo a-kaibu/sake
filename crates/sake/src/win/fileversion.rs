@@ -146,15 +146,25 @@ fn get_file_version_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, 
         Target::Raise(reply) => return Ok(reply),
     };
     let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
-    // 実機 (membad プローブの fvsz): 全ての大きさより大きくても受理する。小さい入れ物は
-    // 資源の根の構造の分 (kernel32 では 96 まで) 切り詰めて写して成功するが、構造ごとの
-    // 切り詰めは深い規則 — ここでは全ての大きさに足りなければ ERROR_INSUFFICIENT_BUFFER とする。
-    if size < full_size(len) {
+    // 実機 (membad プローブの fvsz 系列): 入れ物が小さくても切り詰めて写す。写る木の長さは
+    // (size - 4) / 2 を 4 の倍数に切り下げたもので、根の wLength もその値に書き換わる
+    // (96→44・128→60・200→96・316→156・400→196 が全てこの式)。92 未満は何も書かずに
+    // ERROR_INSUFFICIENT_BUFFER。92 から 95 は写すが ERROR_INVALID_DATA で FALSE。
+    // 96 以上なら TRUE と最後のエラー 0。
+    if size < 92 {
         return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, FALSE);
     }
-    bytes.extend_from_slice(&SIGNATURE);
-    if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(data), &bytes))? {
+    let shrunk = (size.saturating_sub(4) / 2) & !3;
+    let shown = len.min(shrunk);
+    bytes.truncate(usize::try_from(shown).unwrap_or(0));
+    bytes[0..2].copy_from_slice(&u16::try_from(shown.min(u32::from(u16::MAX))).unwrap_or(0).to_le_bytes());
+    let mut out = bytes.clone();
+    out.extend_from_slice(&SIGNATURE);
+    if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(data), &out))? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    }
+    if size < 96 {
+        return win.fail(env, at.thread, WinError::INVALID_DATA, FALSE);
     }
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
