@@ -4356,8 +4356,6 @@ void entry(void) {
     measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
     measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
     measure("d3devict.dd7", 315, (DWORD)dd7, 0, 0);
-    measure("gsize.brush", 190, (DWORD)brush, 0, 0);
-    measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
     measure("sm.red", 325, 0x000000ff, 0, 0);
     measure("sm.green", 325, 0x0000ff00, 0, 0);
     measure("sm.yellow", 325, 0x0000ffff, 0, 0);
@@ -4383,6 +4381,8 @@ void entry(void) {
     measure("cbmpfmt.b24", 403, 24, 1, 0);
     measure("cbmpfmt.b32", 403, 32, 1, 0);
     measure("fv.sizes", 349, 0, 0, 0); /* 切り詰めの債務 — 小さい入れ物は構造ごとに詰めて成功する (fvsz.wlen96 の wLength 44) */
+    measure("gsize.brush", 190, (DWORD)brush, 0, 0);
+    measure("gsize.interior", 190, (DWORD)gptr, 0, 0); /* 債務 — 実機は GDI のハンドルを GlobalSize に渡すと回復不能に死ぬ (掃引の最後尾に置く) */
     put("membad: done\r\n");
     ExitProcess(42);
 }

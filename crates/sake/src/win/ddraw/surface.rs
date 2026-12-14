@@ -692,6 +692,22 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, at: At, [this, x, y
             Err(reply) => return Ok(reply),
         }
     }
+    // 実機: 面でないオブジェクトの転送元は、面の内部の欄を指し子として辿って access violation
+    // (membad プローブの comarg.bltfast_dd)。欄を読んでその先を読む連鎖を真似る — 中身が違うので辿った先で潰れる。
+    if win.ddraw.objects.get(&source).is_some()
+        && !matches!(win.ddraw.objects.get(&source).map(|object| &object.kind), Some(Kind::Surface(_)))
+    {
+        match read_in(win, env, at, API, source.wrapping_add(4), 4)? {
+            Ok(field) => {
+                let next = u32::from_le_bytes([field[0], field[1], field[2], field[3]]);
+                match read_in(win, env, at, API, next, 4)? {
+                    Ok(_) => return Err(unsupported(API, "種類の違う DirectDraw のオブジェクト")),
+                    Err(reply) => return Ok(reply),
+                }
+            }
+            Err(reply) => return Ok(reply),
+        }
+    }
     let (target, origin) = pair(win, API, this, source)?;
     pixels_of(target, API)?;
     // 実機: クリッパを付けた面への BltFast は DDERR_BLTFASTCANTCLIP で失敗し何も書かない (ddclip.golden の fast.clipped)。

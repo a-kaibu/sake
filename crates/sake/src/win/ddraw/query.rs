@@ -619,11 +619,25 @@ pub(super) fn compact(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1
 /// - 後: 面か出力先が NULL なら E_INVALIDARG。面の写し — 同じ画素の番地を見るもう一つのオブジェクトを作って DD_OK @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 面を作った後や番地を書く途中で止まる @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
-pub(super) fn duplicate_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, surf, out]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn duplicate_surface(win: &mut Windows, env: &mut Env<'_>, at: At, [this, surf, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::DuplicateSurface";
     device(win, API, this)?;
     if surf == 0 || out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
+    }
+    // 実機: 登録の無い転送元は面の内部の欄を指し子として辿って access violation (membad プローブの
+    // d3devict.dd7 — EvictManagedTextures として呼ばれても vtable の 7 番はこのメソッド)。連鎖を真似る。
+    if win.ddraw.objects.get(&surf).is_none() {
+        match crate::win::api::read_bytes::<4>(win, env, at, surf.wrapping_add(4))? {
+            Ok(bytes) => {
+                let next = u32::from_le_bytes(bytes);
+                match crate::win::api::read_bytes::<4>(win, env, at, next)? {
+                    Ok(_) => return Err(unsupported(API, "DirectDraw のオブジェクトでないポインタ")),
+                    Err(reply) => return Ok(reply),
+                }
+            }
+            Err(reply) => return Ok(reply),
+        }
     }
     let mut cloned = surface(win, API, surf)?.clone();
     cloned.owns_backing = false;
