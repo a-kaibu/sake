@@ -531,7 +531,7 @@ module = "gdi32"
 name = "CreatePalette"
 args = 1
 contract = "LOGPALETTE (版 0x300、1 から 1025 個の項目) から論理パレットを作り、PALETTEENTRY を peFlags も含めてそのまま持つ。最後のエラーは変えない。NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。"
-unsupported = ["読めない LOGPALETTE", "1025 より多い項目"]
+unsupported = ["1025 より多い項目"]
 verified = ["palette.golden: create.16, create.version0, create.version200, create.zero, create.one, create.1024, create.1025, create.null"]
 
 [[api]]
