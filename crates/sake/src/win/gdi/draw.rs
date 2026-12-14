@@ -210,7 +210,6 @@ fn area(dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Area {
 #[derive(Clone)]
 pub(super) enum Pattern {
     Solid(u32),
-    Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
     Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
     /// ビットマップの模様 (ビットマップの大きさでタイルに並ぶ生の値・ブラシの原点)。
@@ -224,7 +223,6 @@ impl Pattern {
     fn at(&self, x: u32, y: u32) -> u32 {
         match self {
             Pattern::Solid(value) => *value,
-            Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { *even } else { *odd },
             Pattern::Hatch { fore, back, style, origin } => {
                 // 実機 (guest/gdihatch.golden): 横は y≡3、縦は x≡4、ななめは x%8=y%8 と x%8+y%8=7。原点の分だけ引く。
                 let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
@@ -268,8 +266,10 @@ pub(super) fn pattern(win: &Windows, api: &'static str, brush: Brush, pixels: &P
         Brush::Solid(color) => {
             let color = Rgb::resolve_colorref(color);
             if mono {
-                let [even, odd] = device::mono_brush(api, color)?;
-                Ok(Pattern::Checker([raw(even)?, raw(odd)?]))
+                // 実機: 単色のブラシは輝度の 8x8 ディザ (device::mono_brush — smg 掃引で較正)。
+                // 装置の座標に据えつけで、ブラシの原点は効かない (塊のブラシに原点は無い)。
+                let cells: Result<Vec<u32>, End> = device::mono_brush(color).iter().map(|cell| raw(*cell)).collect();
+                Ok(Pattern::Dib { width: 8, height: 8, cells: cells?.into_boxed_slice(), origin: [0, 0] })
             } else {
                 Ok(Pattern::Solid(color_of(color)?))
             }

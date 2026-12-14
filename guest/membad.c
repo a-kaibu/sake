@@ -4341,9 +4341,6 @@ void entry(void) {
     measure("strdibbit.ctl8", 332, 8, 0, 0);
     measure("strdibbit.used300", 332, 8, 300, 0);
     measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
-    measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
-    measure("heapalloc.exe", 258, 0x400000, 0, 0);
-    measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
     measure("ipic.width_zeros", 274, (DWORD)(pages + 0x700), (DWORD)(pages + 0x600), 0);
     measure("comarg.flip_dd", 230, (DWORD)dd7, 0, 0);
     measure("comarg.setpalette_dd", 273, (DWORD)dd7, 0, 0);
@@ -4356,6 +4353,34 @@ void entry(void) {
     measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
     measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
     measure("d3devict.dd7", 315, (DWORD)dd7, 0, 0);
+    {
+        /* 輝度の全掃引 — 白黒へのブラシのディザの敷居を位置ごとに較正する */
+        char nm[8];
+        int lv;
+        for (lv = 0; lv < 256; lv = lv + 1) {
+            nm[0] = 's'; nm[1] = 'm'; nm[2] = 'g'; nm[3] = '.';
+            nm[4] = (char)("0123456789abcdef"[lv >> 4]);
+            nm[5] = (char)("0123456789abcdef"[lv & 15]);
+            nm[6] = 0;
+            measure(nm, 325, (DWORD)(lv * 0x10101), 0, 0);
+        }
+    }
+    {
+        /* 単チャンネルの掃引 — 輝度の係数をチャンネルごとに較正する */
+        char nm[8];
+        int lv;
+        for (lv = 0; lv < 256; lv = lv + 1) {
+            nm[0] = 's'; nm[1] = 'm'; nm[2] = 'r'; nm[3] = '.';
+            nm[4] = (char)("0123456789abcdef"[lv >> 4]);
+            nm[5] = (char)("0123456789abcdef"[lv & 15]);
+            nm[6] = 0;
+            measure(nm, 325, (DWORD)lv, 0, 0);
+            nm[2] = 'n';
+            measure(nm, 325, (DWORD)(lv << 8), 0, 0);
+            nm[2] = 'b';
+            measure(nm, 325, (DWORD)(lv << 16), 0, 0);
+        }
+    }
     measure("sm.red", 325, 0x000000ff, 0, 0);
     measure("sm.green", 325, 0x0000ff00, 0, 0);
     measure("sm.yellow", 325, 0x0000ffff, 0, 0);
@@ -4380,6 +4405,9 @@ void entry(void) {
     measure("cbmpfmt.b16", 403, 16, 1, 0);
     measure("cbmpfmt.b24", 403, 24, 1, 0);
     measure("cbmpfmt.b32", 403, 32, 1, 0);
+    measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
+    measure("heapalloc.exe", 258, 0x400000, 0, 0);
+    measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
     measure("fv.sizes", 349, 0, 0, 0); /* 切り詰めの債務 — 小さい入れ物は構造ごとに詰めて成功する (fvsz.wlen96 の wLength 44) */
     measure("gsize.brush", 190, (DWORD)brush, 0, 0);
     measure("gsize.interior", 190, (DWORD)gptr, 0, 0); /* 債務 — 実機は GDI のハンドルを GlobalSize に渡すと回復不能に死ぬ (掃引の最後尾に置く) */

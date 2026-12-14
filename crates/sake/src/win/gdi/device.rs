@@ -165,26 +165,40 @@ pub(super) fn rounded(format: Format, value: u32) -> Rgb {
 }
 
 /// 白黒のビットマップへ塗るブラシの色の網かけ (装置の座標の x + y が偶数の画素と奇数の画素の色)。
+/// 白黒のビットマップへ塗るブラシの色の、装置の座標に据えつけの 8x8 の網かけ (行ごとの並び)。
+///
+/// 実機 (membad プローブの smg・smr・smn・smb の全掃引): 輝度は (赤x77 + 緑x151 + 青x28) / 256 の
+/// 切り捨て (係数は全部で 256 — 灰色はそのままの明るさ)。画素 (x, y) は輝度が 4xBAYER[y][x] + 3
+/// 以上なら白で他は黒。BAYER は古典的な 8x8 の行列で、敷居は全掃引の各位置が白に変わる明るさと
+/// 正確に一致する。0x7F7F7F と 0x808080 の市松 (devbitmap.golden) はこの規則の帰結。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 灰色でない色と、黒・白・0x7F7F7F・0x808080 でない灰色は `Unsupported`
-/// - 後: 黒と白はその色の一色。0x7F7F7F と 0x808080 は偶数が白、奇数が黒の市松 (guest/devbitmap.golden の mono.blt.gray・mono.blt.dark) @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
-pub(super) fn mono_brush(api: &'static str, color: Rgb) -> Result<[Rgb; 2], End> {
-    if color.red != color.green || color.green != color.blue {
-        return Err(unsupported(api, "白黒のビットマップへの灰色でないブラシ"));
+/// - 後: 行ごとの 8x8 の白と黒 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+pub(super) fn mono_brush(color: Rgb) -> [Rgb; 64] {
+    let lum = (77 * u32::from(color.red) + 151 * u32::from(color.green) + 28 * u32::from(color.blue)) / 256;
+    let mut cells = [BLACK; 64];
+    for y in 0..8usize {
+        for x in 0..8usize {
+            if lum >= 4 * u32::from(BAYER[y][x]) + 3 {
+                cells[y * 8 + x] = WHITE;
+            }
+        }
     }
-    match color.red {
-        0 => Ok([BLACK, BLACK]),
-        0xFF => Ok([WHITE, WHITE]),
-        MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),
-        _ => Err(unsupported(api, "白黒のビットマップへの測っていない灰色のブラシ")),
-    }
+    cells
 }
 
-/// 白黒のビットマップへ市松の網かけで塗る、測った灰色のブラシの明るさ。
-const MONO_CHECKER_DARK: u8 = 0x7F;
-const MONO_CHECKER_LIGHT: u8 = 0x80;
+/// 白黒への網かけの、測った 8x8 の敷居の並び (membad プローブの smg 掃引で較正)。
+const BAYER: [[u8; 8]; 8] = [
+    [0, 32, 8, 40, 2, 34, 10, 42],
+    [48, 16, 56, 24, 50, 18, 58, 26],
+    [12, 44, 4, 36, 14, 46, 6, 38],
+    [60, 28, 52, 20, 62, 30, 54, 22],
+    [3, 35, 11, 43, 1, 33, 9, 41],
+    [51, 19, 59, 27, 49, 17, 57, 25],
+    [15, 47, 7, 39, 13, 45, 5, 37],
+    [63, 31, 55, 23, 61, 29, 53, 21],
+];
 
 /// # 契約
 /// - 前: なし

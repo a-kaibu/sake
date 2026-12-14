@@ -113,7 +113,7 @@ const KEEPS: [(&str, &str, &str); 61] = [
     (WINTEXT_RS, "if let Err(reply) = write_guest(win, env, at, buffer, &[0])? {", "GetWindowTextA がウィンドウを確かめる前に入れ物の先頭を 0 にしない (guest/wintext.golden の silent・gone)"),
     (WINTEXT_RS, "return match write_guest(win, env, at, buffer, &[0])? {", "DefWindowProcA の WM_GETTEXT が負の大きさで先頭に 0 を書かない (guest/wintext.golden の direct.negative)"),
     (RESCURSOR_RS, "Hash::Number => hashed_id(digits)", "FindResourceA が # に続く十進の数を番号として読まない (guest/findres.golden の find.hash_type)"),
-    (DEVICE_RS, "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "白黒のビットマップへの灰色のブラシが市松の網かけにならない (guest/devbitmap.golden の mono.blt.gray)"),
+    (DEVICE_RS, "if lum >= 4 * u32::from(BAYER[y][x]) + 3 {", "白黒のビットマップへの灰色のブラシが輝度の網かけにならない (guest/devbitmap.golden の mono.blt.gray)"),
     (OBJECT_RS, "Shape::Device(words) => return device_bitmap_object(win, env, at, &words, size, out),", "装置のビットマップの GetObjectA が 24 以上の大きさで BITMAP だけを書かない (guest/devbitmap.golden の object.dibsection)"),
     (FINDRES_RS, "return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);", "LoadResource の NULL の HRSRC が ERROR_INVALID_PARAMETER にならない (guest/findres.golden の load.null)"),
     (BUILD_RS, "indexed::system_colors(&fs::read_to_string(&dcstate)?)", "GetSysColor の表を guest/dcstate.golden から作らない"),
@@ -337,7 +337,7 @@ fn hash_refused(repo: &mut Repo) {
 
 /// 自己試験: 白黒への灰色のブラシを白一色にする。
 fn gray_solid(repo: &mut Repo) {
-    repo.edit(DEVICE_RS, |text| text.replace("MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, WHITE]),"));
+    repo.edit(DEVICE_RS, |text| text.replace("if lum >= 4 * u32::from(BAYER[y][x]) + 3 {", "if true {"));
 }
 
 /// 自己試験: 装置のビットマップを DIB と同じ大きさの規則で書く。
