@@ -14,6 +14,8 @@
 int _fltused = 0;
 
 static long WINAPI probe_wndproc(void *wnd, DWORD msg, DWORD wp, long lp);
+static DWORD xhwnd;
+static void *xready;
 
 IMPORT LPVOID WINAPI VirtualAlloc(LPVOID address, SIZE_T size, DWORD type, DWORD protect);
 IMPORT BOOL WINAPI VirtualFree(LPVOID address, SIZE_T size, DWORD type);
@@ -222,6 +224,17 @@ IMPORT int WINAPI GetKeyboardLayoutNameA(char *out);
 IMPORT int WINAPI GetLocaleInfoA(DWORD locale, DWORD type, char *out, int len);
 IMPORT int WINAPI GetVersionExA(void *out);
 IMPORT HANDLE WINAPI CreateEventA(void *sec, int manual, int initial, LPCSTR name);
+IMPORT HANDLE WINAPI CreateThread(void *sec, DWORD stack, DWORD(WINAPI *start)(void *), void *param, DWORD flags, DWORD *id);
+IMPORT int WINAPI SetEvent(HANDLE event);
+IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD ms);
+IMPORT int WINAPI GetMessageA(void *msg, void *wnd, DWORD lo, DWORD hi);
+IMPORT int WINAPI DispatchMessageA(const void *msg);
+IMPORT int WINAPI SetWindowTextA(void *wnd, LPCSTR text);
+IMPORT int WINAPI GetWindowTextA(void *wnd, char *out, int size);
+IMPORT void *WINAPI SetCapture(void *wnd);
+IMPORT DWORD WINAPI SetTimer(void *wnd, DWORD id, DWORD ms, void *fn);
+IMPORT long WINAPI SendMessageA(void *wnd, DWORD msg, DWORD wp, long lp);
+IMPORT int WINAPI ReleaseCapture(void);
 IMPORT DWORD WINAPI CoCreateGuid(void *out);
 IMPORT DWORD WINAPI GetRegionData(HANDLE rgn, DWORD count, void *out);
 IMPORT HANDLE WINAPI FindFirstFileA(LPCSTR pattern, void *out);
@@ -2034,6 +2047,32 @@ static void body(void) {
         call_result = bits;
         break;
     }
+    case 418: {
+        /* xthread — 別スレッドの窓への操作: args0 は操作の番号 */
+        static char xtbuf[32];
+        DWORD xr = 0;
+        switch (call_args[0]) {
+        case 0: xr = (DWORD)GetDC((void *)xhwnd); break;
+        case 1: xr = (DWORD)GetWindowTextLengthA((void *)xhwnd); break;
+        case 2: {
+            int xi;
+            for (xi = 0; xi < 32; xi = xi + 1) xtbuf[xi] = 0;
+            xr = (DWORD)GetWindowTextA((void *)xhwnd, xtbuf, 32);
+            line("xthread.text", (DWORD)(xtbuf[0] | (xtbuf[1] << 8)));
+            break;
+        }
+        case 3: xr = (DWORD)SetWindowTextA((void *)xhwnd, "y"); break;
+        case 4: xr = (DWORD)InvalidateRect((void *)xhwnd, 0, 1); break;
+        case 5: xr = (DWORD)SetWindowPos((void *)xhwnd, 0, 0, 0, 50, 50, 0x0016); break;
+        case 6: xr = (DWORD)SetCapture((void *)xhwnd); ReleaseCapture(); break;
+        case 7: xr = (DWORD)SetTimer((void *)xhwnd, 1, 100, 0); break;
+        case 8: xr = (DWORD)SendMessageA((void *)xhwnd, 0x000e, 0, 0); break;
+        default: xr = 0xdead0000; break;
+        }
+        call_result = xr;
+        break;
+    }
+
     case 400: {
         /* sdipal — DIB_PAL_COLORS のメモリ DIB を 24 ビットの面へ StretchDIBits。
            パレットは 3 項目。表の番号は [0,1,2,3,4,0xffff] — 剰余なら 0,1,2,0,1,0 になる。
@@ -2552,6 +2591,19 @@ static void body(void) {
 
 static long WINAPI probe_wndproc(void *wnd, DWORD msg, DWORD wp, long lp) {
     return DefWindowProcA(wnd, msg, wp, lp);
+}
+
+/* 別スレッドの窓の測定 — ワーカーが窓を作ってメッセージを汲み、本線から操作する */
+static DWORD WINAPI xthread_main(void *unused) {
+    unsigned char m[28];
+    (void)unused;
+    xhwnd = (DWORD)CreateWindowExA(0, "mbcoop", "x", 0x80000000u, 0, 0, 100, 100, 0, 0, (void *)hmself, 0);
+    SetEvent(xready);
+    for (;;) {
+        if (!GetMessageA((void *)m, 0, 0, 0)) break;
+        DispatchMessageA((void *)m);
+    }
+    return 0;
 }
 
 static void measure(const char *name, DWORD kind, DWORD a0, DWORD a1, DWORD a2) {
@@ -3703,6 +3755,9 @@ void entry(void) {
             *(void **)(coopwc + 36) = (void *)"mbcoop";
             RegisterClassA((void *)coopwc);
             mainhwnd = (DWORD)CreateWindowExA(0, "mbcoop", "t", 0x80000000u, 0, 0, 100, 100, 0, 0, (void *)hmself, 0);
+            xready = (void *)CreateEventA(0, 0, 0, 0);
+            CreateThread(0, 0, xthread_main, 0, 0, 0);
+            WaitForSingleObject(xready, 5000);
         }
         pages[0xb00] = 120; pages[0xb01] = 0;
     }
@@ -4394,8 +4449,6 @@ void entry(void) {
     measure("sm.ge0", 325, 0x00e0e0e0, 0, 0);
     measure("sm.blue", 325, 0x00ff0000, 0, 0);
     measure("frameadj.exstaticthick", 342, 0x40000, 0x20000, 0);
-    measure("etorect.null", 234, 0, 0, 0);
-    measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
     measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
     measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
     measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
@@ -4405,9 +4458,20 @@ void entry(void) {
     measure("cbmpfmt.b16", 403, 16, 1, 0);
     measure("cbmpfmt.b24", 403, 24, 1, 0);
     measure("cbmpfmt.b32", 403, 32, 1, 0);
+    measure("xthread.getdc", 418, 0, 0, 0);
+    measure("xthread.textlen", 418, 1, 0, 0);
+    measure("xthread.gettext", 418, 2, 0, 0);
+    measure("xthread.settext", 418, 3, 0, 0);
+    measure("xthread.invalidate", 418, 4, 0, 0);
+    measure("xthread.capture", 418, 6, 0, 0);
+    measure("xthread.timer", 418, 7, 0, 0);
+    measure("xthread.sendlen", 418, 8, 0, 0);
     measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
     measure("heapalloc.exe", 258, 0x400000, 0, 0);
     measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
+    measure("etorect.null", 234, 0, 0, 0);
+    measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
+    measure("xthread.setpos", 418, 5, 0, 0);
     measure("fv.sizes", 349, 0, 0, 0); /* 切り詰めの債務 — 小さい入れ物は構造ごとに詰めて成功する (fvsz.wlen96 の wLength 44) */
     measure("gsize.brush", 190, (DWORD)brush, 0, 0);
     measure("gsize.interior", 190, (DWORD)gptr, 0, 0); /* 債務 — 実機は GDI のハンドルを GlobalSize に渡すと回復不能に死ぬ (掃引の最後尾に置く) */

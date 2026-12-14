@@ -98,9 +98,9 @@ pub(super) fn send_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported(API, "別のスレッドのウィンドウへの送信"));
-    }
+    // 実機 (membad プローブの xthread.sendlen): 別のスレッドの窓へも送れる。本当は持ち主の
+    // スレッドへ回して待つが、手続きを直接呼んでも値は同じ (スレッドの内因性は測っていない)。
+    let _ = window.thread;
     send(win, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
 }
 
@@ -115,9 +115,8 @@ pub(super) fn set_window_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported("SetWindowTextA", "別のスレッドのウィンドウ"));
-    }
+    // 実機 (membad プローブの xthread.settext): 別のスレッドの窓の題名も替えられる。
+    let _ = window.thread;
     send(win, Hwnd(hwnd), super::defproc::WM_SETTEXT, Arg::Value(0), Arg::Value(text), Then::Result)
 }
 
@@ -268,9 +267,8 @@ pub(super) fn set_timer(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, id,
             Ok(window) => window,
             Err(reply) => return Ok(reply),
         };
-        if window.thread != at.thread {
-            return Err(unsupported(API, "別のスレッドのウィンドウのタイマ"));
-        }
+        // 実機 (membad プローブの xthread.timer): 別のスレッドの窓にもタイマを置ける。
+        let _ = window.thread;
         if id == 0 {
             return Err(unsupported(API, "ウィンドウのタイマの番号 0"));
         }

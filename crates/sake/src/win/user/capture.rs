@@ -52,8 +52,9 @@ fn change(win: &mut Windows, env: &mut Env<'_>, at: At, next: Option<Hwnd>, valu
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — [`change`] の失敗
 fn set_capture(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    if win.user.window(hwnd).is_none_or(|window| window.thread != at.thread) {
-        return Err(unsupported("SetCapture", "無いか別のスレッドのウィンドウか NULL"));
+    // 実機 (membad プローブの xthread.capture): 別のスレッドの窓にも捕まえられる (返りは前の窓)。
+    if win.user.window(hwnd).is_none() {
+        return Err(unsupported("SetCapture", "無いウィンドウか NULL"));
     }
     let previous = win.user.desktop.capture.map_or(0, |hwnd| hwnd.0);
     change(win, env, at, Some(Hwnd(hwnd)), previous)

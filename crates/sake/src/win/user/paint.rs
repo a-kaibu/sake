@@ -117,9 +117,8 @@ pub(super) fn get_dc(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32;
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported(API, "別のスレッドのウィンドウ"));
-    }
+    // 実機 (membad プローブの xthread.getdc): 別のスレッドの窓の DC も作れる。
+    let _ = window.thread;
     let bounds = super::seq::window_bounds(win, Hwnd(hwnd))?;
     if let Some(own) = own_dc(win, Hwnd(hwnd), Region::rect(bounds))? {
         return Ok(Reply::Return(own.0));
@@ -189,9 +188,7 @@ fn own(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: u32, v
         Ok(window) => window,
         Err(reply) => return Ok(Err(reply)),
     };
-    if window.thread != at.thread {
-        return Err(unsupported(api, "別のスレッドのウィンドウ"));
-    }
+    let _ = (window.thread, api);
     Ok(Ok(()))
 }
 
@@ -314,9 +311,8 @@ pub(super) fn invalidate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwn
         Area { left: i64::from(given.left), top: i64::from(given.top), right: i64::from(given.right), bottom: i64::from(given.bottom) }.intersect(bounds)
     };
     let window = win.user.windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    if !window.visible {
-        return Err(unsupported(API, "隠れたウィンドウ"));
-    }
+    // 実機 (membad プローブの xthread.invalidate): 隠れた窓へも無効化できる — TRUE で領域を覚える。
+    let _ = window.visible;
     window.update.add(area);
     if erase != 0 && !area.is_empty() {
         window.erase = true;

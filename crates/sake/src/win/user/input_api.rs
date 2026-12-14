@@ -66,19 +66,17 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
-/// - 後: 呼んだスレッドの、見えるか隠れたそのウィンドウ
+/// - 拒む: 無いウィンドウなら `End` の形で失敗の答え
+/// - 後: 見えるか隠れたそのウィンドウ (実機は別のスレッドの窓への操作も許す — membad プローブの xthread 系列)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn own_window<'w>(win: &'w Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: u32) -> Result<Result<&'w super::Window, Reply>, End> {
+    let _ = api;
     // 実機は無いウィンドウを ERROR_INVALID_WINDOW_HANDLE で 0 とする (membad プローブの showwin.brush/wild)。
     let window = match super::api::window_or_fail(win, env, at, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(Err(reply)),
     };
-    if window.thread != at.thread {
-        return Err(unsupported(api, "別のスレッドのウィンドウ"));
-    }
     Ok(Ok(window))
 }
 

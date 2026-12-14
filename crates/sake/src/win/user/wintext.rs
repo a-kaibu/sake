@@ -42,9 +42,8 @@ fn get_window_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, buffer
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported("GetWindowTextA", "別のスレッドのウィンドウ"));
-    }
+    // 実機 (membad プローブの xthread.gettext): 別のスレッドの窓の題名も読める。
+    let _ = window.thread;
     // 大きさ 0 は送らずに 0 (guest/wintext.golden の own.zero)。
     if size == 0 {
         return Ok(Reply::Return(0));
@@ -63,9 +62,8 @@ fn get_window_text_length_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported("GetWindowTextLengthA", "別のスレッドのウィンドウ"));
-    }
+    // 実機 (membad プローブの xthread.textlen): 別のスレッドの窓の題名の長さも読める。
+    let _ = window.thread;
     send(win, Hwnd(hwnd), WM_GETTEXTLENGTH, Arg::Value(0), Arg::Value(0), Then::Result)
 }
 

@@ -244,7 +244,7 @@ module = "user32"
 name = "BeginPaint"
 args = 2
 contract = "更新の領域を空にし、その領域だけへ描く DC を返す (離れた二つの矩形の間は描かない)。消去を求められていれば (見せたとき、InvalidateRect の bErase) WM_ERASEBKGND をその DC で送る。PAINTSTRUCT の hdc・fErase・rcPaint (更新の領域を囲む矩形)・fRestore (0)・fIncUpdate (0) を書く。fErase は最後の WM_ERASEBKGND が 0 を返したか (消すまで立ったまま。bErase の無い InvalidateRect の後も)。CS_OWNDC のクラスのウィンドウは、描ける範囲を更新の領域にしたウィンドウの持つ DC を返す。"
-unsupported = ["別のスレッドのウィンドウ"]
+unsupported = []
 verified = ["gui.golden: paint, paint.blt", "owndc.golden: own.paint.same"]
 
 [[api]]
@@ -786,7 +786,7 @@ module = "user32"
 name = "EndPaint"
 args = 2
 contract = "BeginPaint の DC を消して TRUE (ウィンドウの持つ DC は消さずに、描ける範囲をクライアントの全体へ戻す)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
-unsupported = ["別のスレッドのウィンドウ", "GetDC の DC", "別のウィンドウの BeginPaint の DC", "BeginPaint で得ていない DC"]
+unsupported = ["GetDC の DC", "別のウィンドウの BeginPaint の DC", "BeginPaint で得ていない DC"]
 verified = ["gui.golden: paint.end", "owndc.golden: own.paint.end"]
 
 [[api]]
@@ -1262,7 +1262,7 @@ module = "user32"
 name = "GetDC"
 args = 1
 contract = "hWnd が NULL なら画面 (1024x768、32 ビット) の DC を返す (描くことは扱わない)。呼んだスレッドのウィンドウのクライアントへ描く DC を返す (原点 0、白のブラシ、描ける範囲はクライアントの全体。外の GetPixel は CLR_INVALID)。画素はウィンドウの面 (32 ビット) にあり、BeginPaint の DC と同じ面へ描く。CS_OWNDC のクラスのウィンドウは、いつもウィンドウの持つ一つの DC を返す (選んだものと原点は残る)。"
-unsupported = ["別のスレッドのウィンドウ"]
+unsupported = []
 verified = ["screen.golden: screen, release", "gui.golden: pixels.show, direct.pixel", "owndc.golden: own.dc, own.again.same, own.after_release.same, own.brush.kept, own.origin.x, own.origin.y, own.after_paint.same, plain.dc, plain.distinct"]
 
 [[api]]
@@ -1917,7 +1917,7 @@ module = "user32"
 name = "GetWindowTextA"
 args = 3
 contract = "大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする。無いウィンドウ (NULL も) は ERROR_INVALID_WINDOW_HANDLE で 0。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す (最後のエラーは変えない)。既定の処理は題名を大きさ - 1 バイトまで写して 0 を書き、写したバイトの数を返す (負の大きさは何も書かずに 0)。"
-unsupported = ["別のスレッドのウィンドウ", "NULL の入れ物"]
+unsupported = ["NULL の入れ物"]
 verified = ["wintext.golden: own, own.short, own.one, own.zero, own.negative, empty, custom, silent, silent.negative, silent.zero, gone, null, changed, changed.cut"]
 
 [[api]]
@@ -1925,7 +1925,7 @@ module = "user32"
 name = "GetWindowTextLengthA"
 args = 1
 contract = "WM_GETTEXTLENGTH を送り、手続きの答えを返す (最後のエラーは変えない、既定の処理は題名のバイトの数)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["別のスレッドのウィンドウ"]
+unsupported = []
 verified = ["wintext.golden: length.own, length.empty, length.custom, length.gone, length.changed"]
 
 [[api]]
@@ -3514,7 +3514,7 @@ module = "user32"
 name = "InvalidateRect"
 args = 3
 contract = "矩形 (NULL ならクライアントの全体) をクライアントと重ねて更新の領域へ足し、TRUE を返す。bErase なら次の BeginPaint が WM_ERASEBKGND を送る。更新の領域があれば、取り出す他のメッセージが無いときに WM_PAINT を作る。"
-unsupported = ["全てのウィンドウ (hWnd が NULL)", "別のスレッドのウィンドウ", "隠れたウィンドウ"]
+unsupported = ["全てのウィンドウ (hWnd が NULL)"]
 verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, apart.first, apart.second"]
 
 [[api]]
@@ -4335,7 +4335,7 @@ module = "user32"
 name = "SendMessageA"
 args = 4
 contract = "同じスレッドのウィンドウの手続きをその場で呼び (入れ子にできる)、その結果を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["HWND_BROADCAST", "別のスレッドのウィンドウへの送信"]
+unsupported = ["HWND_BROADCAST"]
 verified = ["window.golden: send.result, proc.inner.result, send.destroyed"]
 
 [[api]]
@@ -4375,7 +4375,7 @@ module = "user32"
 name = "SetCapture"
 args = 1
 contract = "マウスをウィンドウに捕まえ (ポインタがどこにあってもそのウィンドウがマウスのメッセージを受け、当たりもカーソルも確かめない)、前に捕まえていたウィンドウ (無ければ NULL) を返す (最後のエラーは変えない)。前のウィンドウが別なら、それに WM_CAPTURECHANGED (0、新しいウィンドウ) を送る。"
-unsupported = ["無いか別のスレッドのウィンドウか NULL"]
+unsupported = ["無いウィンドウか NULL"]
 verified = ["capture.golden: initial, set.first, after.move.right, after.move.away, set.first.again, set.second, after.move.second"]
 
 [[api]]
@@ -4673,7 +4673,7 @@ module = "user32"
 name = "SetTimer"
 args = 4
 contract = "周期 (USER_TIMER_MINIMUM から USER_TIMER_MAXIMUM へ丸める) のタイマを置いて番号を返す。同じウィンドウと番号のタイマは置き換える。hwnd が NULL なら、既存のスレッドのタイマの番号でなければ新しい番号を作る。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["別のスレッドのウィンドウのタイマ", "ウィンドウのタイマの番号 0"]
+unsupported = ["ウィンドウのタイマの番号 0"]
 verified = ["window.golden: timer.set, timer.thread"]
 
 [[api]]
@@ -4733,7 +4733,7 @@ module = "user32"
 name = "SetWindowPos"
 args = 7
 contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値)、WM_GETMINMAXINFO (答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。見せた後で WM_DWMNCRENDERINGCHANGED が届く。前面は SetForegroundWindow まで他のアプリのまま。"
-unsupported = ["別のスレッドのウィンドウ", "HWND_NOTOPMOST 以外の Z 順", "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組", "見えるか枠の無いウィンドウ", "他のアプリが前面か活性のウィンドウがあるとき"]
+unsupported = ["HWND_NOTOPMOST 以外の Z 順", "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組", "見えるか枠の無いウィンドウ", "他のアプリが前面か活性のウィンドウがあるとき"]
 verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown"]
 
 [[api]]
@@ -4741,7 +4741,7 @@ module = "user32"
 name = "SetWindowTextA"
 args = 2
 contract = "WM_SETTEXT (0、文字列) だけを送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["別のスレッドのウィンドウ"]
+unsupported = []
 verified = ["sdlwindow.golden: settext"]
 
 [[api]]
@@ -4757,7 +4757,7 @@ module = "user32"
 name = "ShowWindow"
 args = 2
 contract = "隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。"
-unsupported = ["別のスレッドのウィンドウ", "枠つきのウィンドウへの SW_SHOWDEFAULT の他の表示の指定", "見える枠つきのウィンドウを見せる", "メニューの行の無い枠つきのウィンドウを見せる", "WM_SIZE と WM_MOVE を送った後の枠つきのウィンドウを見せる", "他のアプリが前面でないか活性のウィンドウがあるときに枠つきのウィンドウを見せる", "見えるウィンドウへの SW_SHOWNORMAL", "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定", "他のアプリが前面のときにウィンドウを見せる", "同じスレッドの別のウィンドウからの活性化", "手続きが書き換えた WINDOWPOS", "クライアントの位置か大きさの片方だけが変わる枠の変化", "非活性化を拒む WM_NCACTIVATE", "別のウィンドウからのフォーカスの移動"]
+unsupported = ["枠つきのウィンドウへの SW_SHOWDEFAULT の他の表示の指定", "見える枠つきのウィンドウを見せる", "メニューの行の無い枠つきのウィンドウを見せる", "WM_SIZE と WM_MOVE を送った後の枠つきのウィンドウを見せる", "他のアプリが前面でないか活性のウィンドウがあるときに枠つきのウィンドウを見せる", "見えるウィンドウへの SW_SHOWNORMAL", "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定", "他のアプリが前面のときにウィンドウを見せる", "同じスレッドの別のウィンドウからの活性化", "手続きが書き換えた WINDOWPOS", "クライアントの位置か大きさの片方だけが変わる枠の変化", "非活性化を拒む WM_NCACTIVATE", "別のウィンドウからのフォーカスの移動"]
 verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects"]
 
 [[api]]
@@ -4931,7 +4931,7 @@ module = "user32"
 name = "UpdateWindow"
 args = 1
 contract = "更新の領域があれば WM_PAINT を直に送り、TRUE を返す。無ければ何も送らずに TRUE。"
-unsupported = ["別のスレッドのウィンドウ"]
+unsupported = []
 verified = ["gui.golden: update, update.again, apart.update"]
 
 [[api]]

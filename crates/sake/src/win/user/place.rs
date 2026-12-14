@@ -58,9 +58,8 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
-    if window.thread != at.thread {
-        return Err(unsupported(API, "別のスレッドのウィンドウ"));
-    }
+    // 実機 (membad プローブの xthread.setpos): 別のスレッドの窓も動かせる。
+    let _ = window.thread;
     if after != HWND_NOTOPMOST {
         return Err(unsupported(API, "HWND_NOTOPMOST 以外の Z 順"));
     }
