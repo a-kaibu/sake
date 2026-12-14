@@ -19,6 +19,10 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 既定 (MSVC ターゲット) は link.exe が無く失敗する (Git Bash の `/usr/bin/link` は coreutils の別物)
 - gnullvm を Strawberry Perl の mingw gcc でリンクすると起動時に access violation で落ちる (CRT 不整合)。
   llvm-mingw の clang を使うこと
+- PATH の順序は重要: llvm-mingw を llvm-xz (MSVC の LLVM) より先に入れること。
+  逆だと x86_64-w64-mingw32-clang が拡張子なしのシェルスクリプト `x86_64-w64-mingw32-ld` を
+  リンクに選んで 0xC1 (ERROR_BAD_EXE_FORMAT) で失敗する (llvm-mingw が先なら ld.lld に解決する)。
+  ただし sake-crt のビルドには llvm-xz の lld-link が要るので、両方をこの順で入れる
 - ゲスト (i686 PE) のビルドには sake-testkit が要る: `cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest`
   (SAKE_LLVM_BIN 環境変数で LLVM を指定。clang は `C:\Users\kota\llvm-xz\clang+llvm-20.1.8-x86_64-pc-windows-msvc\bin` にもある)
 
