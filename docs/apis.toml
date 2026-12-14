@@ -854,7 +854,7 @@ module = "gdi32"
 name = "ExcludeClipRect"
 args = 5
 contract = "切り抜き (無ければ面の全体) から矩形を抜く。抜いた後の複雑さを返す。NULL の DC は 0。"
-unsupported = ["単位行列でない xform"]
+unsupported = []
 verified = ["gdiclip.golden: bmp.exclude, null.exclude"]
 
 [[api]]
@@ -3850,7 +3850,7 @@ module = "gdi32"
 name = "OffsetClipRgn"
 args = 3
 contract = "切り抜きをずらす。ずらした後の複雑さを返す。切り抜きが無ければ 0。NULL の DC は 0。"
-unsupported = ["単位行列でない xform"]
+unsupported = []
 verified = ["gdiclip.golden: bmp.offset, offset, null.offset"]
 
 [[api]]
@@ -4010,7 +4010,7 @@ module = "gdi32"
 name = "PtVisible"
 args = 3
 contract = "点が見えるか (切り抜きと面の範囲の重なりの中か)。左端・上端を含み右端・下端は含まない。NULL の DC は 0xffffffff。"
-unsupported = ["単位行列でない xform"]
+unsupported = []
 verified = ["gdiclip.golden: vis.in, bmp.vis.in, bmp.cvis.edge.l, bmp.cvis.excl.r, null.vis"]
 
 [[api]]
@@ -4050,7 +4050,7 @@ module = "gdi32"
 name = "RectVisible"
 args = 2
 contract = "矩形が少しでも見えるか。NULL の DC は 0xffffffff、NULL の RECT なら 0。"
-unsupported = ["単位行列でない xform"]
+unsupported = []
 verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis, rvis.null"]
 
 [[api]]
