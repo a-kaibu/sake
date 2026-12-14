@@ -4051,7 +4051,7 @@ module = "gdi32"
 name = "Rectangle"
 args = 5
 contract = "枠をペンで中をブラシで塗る。右と下は含まない ([left,right)×[top,bottom))。DC が NULL なら FALSE。PS_NULL なら枠を引かず、PS_INSIDEFRAME は太さ 1 まで実線と同じ。太いペンは細いペンとして引く (太い走査は実機未検証)。"
-unsupported = ["破線のペンの枠", "幾何のペン", "色表が空の DIB"]
+unsupported = ["幾何のペン", "色表が空の DIB"]
 verified = ["gdiline.golden: rect", "gdiline.golden: rect, rect.inv, rect.nullpen"]
 
 [[api]]

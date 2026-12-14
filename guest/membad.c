@@ -1831,6 +1831,43 @@ static void body(void) {
         call_result = (DWORD)GetPixel((HANDLE)targetdc2, 0, 0);
         break;
     }
+    case 413: {
+        /* dashpos — dashrect の構造判別。64x64 の面を白く塗って中空のブラシと PS_DASH のペンで
+           Rectangle — args0/args1 は左と上、args2 は横幅。上辺の画素 (x は左から 32 個) をビット列で。
+           位置や幅で上辺の位相が変わるかを測る */
+        static void *dcp = 0;
+        static const unsigned char bmip[40] = { 40, 0, 0, 0, 64, 0, 0, 0, 64, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+        void *penp;
+        void *oldp;
+        DWORD bits = 0;
+        int xi2;
+        int left = (int)call_args[0];
+        int top = (int)call_args[1];
+        int wide = (int)(call_args[2] & 0xffff);
+        int high = (int)(call_args[2] >> 16);
+        if (high == 0) high = 18;
+        if (!dcp) {
+            void *bitsp[1];
+            void *dibp;
+            bitsp[0] = 0;
+            dibp = (void *)CreateDIBSection(NULL, (const void *)bmip, 0, bitsp, 0, 0);
+            dcp = (void *)CreateCompatibleDC(NULL);
+            SelectObject((HANDLE)dcp, (HANDLE)dibp);
+        }
+        PatBlt((HANDLE)dcp, 0, 0, 64, 64, 0x00ff0062u);
+        penp = (void *)CreatePen(1, 1, 0);
+        oldp = (void *)SelectObject((HANDLE)dcp, (void *)penp);
+        SelectObject((HANDLE)dcp, GetStockObject(5));
+        Rectangle((HANDLE)dcp, left, top, left + wide, top + high);
+        for (xi2 = 0; xi2 < 32; xi2 = xi2 + 1) {
+            if (GetPixel((HANDLE)dcp, left + xi2, top) == 0) bits = bits | (1u << xi2);
+        }
+        SelectObject((HANDLE)dcp, (void *)oldp);
+        DeleteObject((void *)penp);
+        call_result = bits;
+        break;
+    }
     case 400: {
         /* sdipal — DIB_PAL_COLORS のメモリ DIB を 24 ビットの面へ StretchDIBits。
            パレットは 3 項目。表の番号は [0,1,2,3,4,0xffff] — 剰余なら 0,1,2,0,1,0 になる。
@@ -4007,6 +4044,20 @@ void entry(void) {
     measure("cdibpal.idx300", 411, 0, 300, 0);
     measure("cdibpal.idx65535", 411, 0, 65535, 0);
     measure("cdibpaldc.custom", 412, 0, 0, 0);
+    measure("dashpos.base", 413, 2, 2, 38);
+    measure("dashpos.x1", 413, 3, 2, 38);
+    measure("dashpos.y1", 413, 2, 3, 38);
+    measure("dashpos.w39", 413, 2, 2, 39);
+    measure("dashpos.w37", 413, 2, 2, 37);
+    measure("dashpos.x24", 413, 26, 2, 38);
+    measure("dashpos.h19", 413, 2, 2, 38 | (19 << 16));
+    measure("dashpos.h17", 413, 2, 2, 38 | (17 << 16));
+    measure("dashpos.w39h19", 413, 2, 2, 39 | (19 << 16));
+    measure("dashrect.top", 340, 1, 0, 0);
+    measure("dashrect.right", 340, 1, 1, 0);
+    measure("dashrect.bottom", 340, 1, 2, 0);
+    measure("dashrect.left", 340, 1, 3, 0);
+    measure("dashrect.dot_top", 340, 2, 0, 0);
     measure("cdibpal.d0", 411, 0, 0, 0);
     measure("cdibpal.d1", 411, 0, 1, 0);
     measure("cdibpal.d2", 411, 0, 2, 0);
@@ -4131,11 +4182,6 @@ void entry(void) {
     measure("sm.ge0", 325, 0x00e0e0e0, 0, 0);
     measure("sm.blue", 325, 0x00ff0000, 0, 0);
     measure("frameadj.exstaticthick", 342, 0x40000, 0x20000, 0);
-    measure("dashrect.top", 340, 1, 0, 0);
-    measure("dashrect.right", 340, 1, 1, 0);
-    measure("dashrect.bottom", 340, 1, 2, 0);
-    measure("dashrect.left", 340, 1, 3, 0);
-    measure("dashrect.dot_top", 340, 2, 0, 0);
     measure("etorect.null", 234, 0, 0, 0);
     measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
     measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));

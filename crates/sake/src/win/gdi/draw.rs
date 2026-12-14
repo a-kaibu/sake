@@ -2086,6 +2086,46 @@ fn dash_lit(pattern: &[u32], phase: u32) -> bool {
     true
 }
 
+/// ペンの太さ。ペンが無ければ 1。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: ペンの太さ (無ければ 1)
+fn pen_width_of(win: &Windows, pen: Hgdi) -> u32 {
+    win.gdi.pen(pen).map_or(1, |pen| pen.width)
+}
+
+/// 矩形の枠を破線で描く。右上の角の画素から位相 0 で始まり、反時計回りに進む連続した破線
+/// (membad プローブの dashrect/dashpos で実機から測った規則)。角の画素は一度だけ数える。
+///
+/// # 契約
+/// - 前: `target` は用意済み。l < r・t < b
+/// - 拒む: 帯を読み書きできなければ `End`
+/// - 後: 枠の画素のうち破線の灯くものをペンの色で書く
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win
+fn draw_dashed_frame(win: &mut Windows, env: &mut Env<'_>, target: &Target, l: i64, t: i64, r: i64, b: i64, pattern: &[u32], color: u32) -> Result<(), End> {
+    let w = r.saturating_sub(l);
+    let h = b.saturating_sub(t);
+    let total = w.saturating_mul(2).saturating_add(h.saturating_mul(2)).saturating_sub(4);
+    for d in 0..total {
+        if !dash_lit(pattern, u32::try_from(d).unwrap_or(0)) {
+            continue;
+        }
+        let (x, y) = if d < w {
+            (r.saturating_sub(1).saturating_sub(d), t)
+        } else if d < w.saturating_add(h).saturating_sub(1) {
+            (l, t.saturating_add(d).saturating_sub(w).saturating_add(1))
+        } else if d < w.saturating_mul(2).saturating_add(h).saturating_sub(2) {
+            (l.saturating_add(d).saturating_sub(w).saturating_sub(h).saturating_add(2), b.saturating_sub(1))
+        } else {
+            (r.saturating_sub(1), b.saturating_sub(2).saturating_sub(d.saturating_sub(w.saturating_mul(2).saturating_add(h).saturating_sub(2))))
+        };
+        paint_pixel(win, env, target, x, y, color)?;
+    }
+    Ok(())
+}
+
 /// 線の画素をペンの線の種類で書く。破線は位相を `target.dc` から読み、進んだ分を `dc` の属性へ書き戻す。
 /// 消灯の画素は、背景が OPAQUE なら背景の色で塗る (kikizake lines の style-* で実機から測った規則)。
 ///
@@ -2265,17 +2305,34 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32
             return Ok(Reply::Return(TRUE));
         }
     }
-    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
+    let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
+    // 実機: 破線のペンの枠は右上の角から位相 0 で始まり、反時計回りに (上辺を左へ・左辺を下へ・
+    // 下辺を右へ・右辺を上へ) 進む連続した破線 — 画素ごとに位相が 1 進み、角は一度だけ数える
+    // (membad プローブの dashrect/dashpos: 位相は幅にだけ依存し位置と高さに無関係。
+    // 上辺の左端の位相は (幅-1) — w38 で 14on/6off・w39 で 15on・w37 で 13on)。
+    let dash = dash_pattern(pen.style);
+    let frame = if pen.style == 5 {
+        None
+    } else if !dash.is_empty() && pen_width_of(win, target.dc.pen) <= 1 {
+        None
+    } else if pen.style != 0 && pen.style != 6 {
+        return Err(unsupported(API, "破線のペンの枠"));
+    } else {
+        Some(pen.color)
+    };
     // 中はペンの有無で変わる。ペンがあれば枠を避けた内側の [l+1, r-1) × [t+1, b-1) で、
     // PS_NULL なら [l, r-1) × [t, b-1) — どちらも右と下の縁を除く (guest/gdirop2 の XOR 測定:
     // ペンがあると塗りは枠の画素を一度も触らず、ROP2 が COPY でないとき組合せの色にならない)。
     let brush = selected_brush(win, &target.dc)?;
-    let inset = if frame.is_some() { 1 } else { 0 };
+    let dashed = !dash.is_empty() && pen_width_of(win, target.dc.pen) <= 1;
+    let inset = if frame.is_some() || dashed { 1 } else { 0 };
     let area = Area { left: l.saturating_add(inset), top: t.saturating_add(inset), right: r.saturating_sub(1), bottom: b.saturating_sub(1) };
     if area.left < area.right && area.top < area.bottom {
         fill_shape(win, env, API, &target, area, brush)?;
     }
-    if let Some(color) = frame {
+    if dashed {
+        draw_dashed_frame(win, env, &target, l, t, r, b, dash, pen.color)?;
+    } else if let Some(color) = frame {
         // 枠は角を結ぶ閉じた折れ線: (l,t)→(r-1,t)→(r-1,b-1)→(l,b-1)→(l,t)。
         // 線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯る (kikizake lines の実機)。
         let right_edge = r.saturating_sub(1);
