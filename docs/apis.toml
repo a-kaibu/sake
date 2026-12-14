@@ -3376,9 +3376,7 @@ module = "oleaut32"
 name = "IPicture::get_Height"
 args = 2
 contract = "HIMETRIC の高さ (MulDiv(画素, 2540, 96)) を書いて S_OK。最後のエラーは変えない。"
-unsupported = [
-    "読めるが絵か流れでないポインタ",
-    "絵でないポインタ"]
+unsupported = ["絵でないポインタ"]
 verified = ["olepicture.golden: type.hr"]
 
 [[api]]

@@ -167,6 +167,7 @@ IMPORT LONG WINAPI RegQueryValueExA(DWORD key, LPCSTR name, void *res, void *typ
 IMPORT LONG WINAPI RegCloseKey(DWORD key);
 IMPORT LONG WINAPI RegSetValueExA(DWORD key, LPCSTR name, DWORD res, DWORD type, const void *data, DWORD len);
 IMPORT LONG WINAPI RegEnumKeyExA(DWORD key, DWORD index, void *out, void *size, void *res, void *cls, void *clssz, void *time);
+IMPORT LONG WINAPI RegCreateKeyExA(DWORD key, LPCSTR sub, DWORD res, void *cls, DWORD opts, DWORD access, void *sec, void *out, void *disp);
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *data, DWORD len, void *res, DWORD *count);
 IMPORT HANDLE WINAPI GlobalAlloc(DWORD flags, DWORD size);
 IMPORT void *WINAPI GlobalLock(HANDLE h);
@@ -3681,8 +3682,14 @@ void entry(void) {
     }
     {
         void *kh = NULL;
-        if (RegOpenKeyExA(0x80000001u, "Software", 0, 0x20019, &kh) == 0) {
+        /* 自分のキーを作って開く — HKCU\Software 本体は中身が機種に寄るので列挙を測れない */
+        if (RegCreateKeyExA(0x80000001u, "Software\\membad", 0, NULL, 0, 0x20019, NULL, &kh, NULL) == 0) {
+            void *ks = NULL;
             regkey = (DWORD)kh;
+            /* 列挙に写す経路を測るための子 */
+            if (RegCreateKeyExA((DWORD)kh, "asub", 0, NULL, 0, 0x20019, NULL, &ks, NULL) == 0) {
+                RegCloseKey((DWORD)ks);
+            }
         }
         hmself = (DWORD)GetModuleHandleA(NULL);
         hkernel32 = (DWORD)GetModuleHandleA("kernel32.dll");
@@ -4319,9 +4326,18 @@ void entry(void) {
     measure("heapfree.cross", 259, 0, 0, 0);
     measure("ipic.width_outwild", 274, 1, 0x400000, 0);
     measure("cstream.outwild", 276, 0x400000, 0, 0);
+    *(DWORD *)(pages + 0xb20) = 250;
     measure("regenum.outnull", 186, 0, 0, 0);
+    *(DWORD *)(pages + 0xb20) = 250;
     measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
+    *(DWORD *)(pages + 0xb20) = 250;
     measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
+    *(DWORD *)(pages + 0xb20) = 2;
+    measure("regenum.small", 186, (DWORD)(pages2 + 0x710), 0, 0);
+    *(DWORD *)(pages + 0xb20) = 4;
+    measure("regenum.edge", 186, (DWORD)(pages2 + 0x720), 0, 0);
+    *(DWORD *)(pages + 0xb20) = 5;
+    measure("regenum.exact", 186, (DWORD)(pages2 + 0x730), 0, 0);
     measure("strdibbit.ctl8", 332, 8, 0, 0);
     measure("strdibbit.used300", 332, 8, 300, 0);
     measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);

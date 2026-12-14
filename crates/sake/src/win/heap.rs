@@ -415,9 +415,14 @@ fn check(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, heap: u32,
     if win.heaps.made.contains_key(&heap) {
         return Ok(Ok(Which::Made(heap)));
     }
-    // 実機はヒープを検証しない — 見出しを読むので、読めないハンドルは access violation
-    // (membad プローブの heapalloc.wild/zero、heapfree.cross)。その読み出しを真似る。
-    match env.mem(win.process, |mem| mem.read_u32(Va::new(heap)))? {
+    // 実機はヒープを検証しない — 見出しの欄を指し子として辿るので、ヒープでないメモリは辿った先で
+    // access violation となる (membad プローブの heapalloc.wild/zero/readable/exe — zeros では先が 0 で潰れる)。
+    // 再現は深さ 1 の連鎖: 欄を読み、その値の先を読む。両方読める中身は仕組まれた縁で Unsupported に残す。
+    let field = match env.mem(win.process, |mem| mem.read_u32(Va::new(heap)))? {
+        Ok(field) => field,
+        Err(fault) => return Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
+    };
+    match env.mem(win.process, |mem| mem.read_u32(Va::new(field)))? {
         Ok(_) => Err(unsupported(api, "読めるがプロセスのヒープでも作ったヒープでもないハンドル")),
         Err(fault) => Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     }

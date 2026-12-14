@@ -321,11 +321,15 @@ fn stream_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1]
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn stream_checked(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, this: u32) -> Result<Result<(), Reply>, End> {
-    // 実機は登録の無い this のメモリを読んで access violation となる (membad プローブの istream.null/zeros)。
-    // 実装はオブジェクトの先頭の欄を読む — 読めなければ access violation を伝播する。
-    // 読めるが登録の無いメモリは実機の読む中身次第 (種類の混線と同じく再現は不定) — Unsupported に留める。
+    // 実機 (ole32) は登録の無い this でも流れの中の欄を指し子として辿り、辿った先を読めなければ
+    // access violation となる (membad プローブの istream.null/zeros — zeros では先が 0 で潰れる)。
+    // 再現は深さ 1 の連鎖: 欄を読み、その値の先を読む。両方読める中身は仕組まれた縁で Unsupported に残す。
     if win.pictures.objects.get(&this).is_none() {
-        match crate::win::api::read_bytes::<4>(win, env, at, this)? {
+        let field = match crate::win::api::read_bytes::<4>(win, env, at, this.wrapping_add(4))? {
+            Ok(bytes) => u32::from_le_bytes(bytes),
+            Err(reply) => return Ok(Err(reply)),
+        };
+        match crate::win::api::read_bytes::<4>(win, env, at, field)? {
             Ok(_) => return Err(unsupported(api, "読めるが流れか絵でないポインタ")),
             Err(reply) => return Ok(Err(reply)),
         }
@@ -404,20 +408,38 @@ fn picture(win: &Windows, api: &'static str, this: u32) -> Result<Picture, End> 
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 読めるが登録の無いポインタなら `End`
-/// - 後: 読めないメモリなら access violation の答え。登録されていれば `Ok` の内側 (種類の検査は呼び出し側)
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 読めないメモリなら access violation の答え。登録されていれば None、読めるが登録の無いメモリなら
+///   オブジェクトの欄として読んだ値 (実機は検査せず欄を返す — membad プローブの ipic.width_zeros は zeros の欄で成功する)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-fn picture_memory_checked(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, this: u32) -> Result<Result<(), Reply>, End> {
-    // 実機 (oleaut32): 登録の無い this のメモリを読み、読めなければ access violation (membad プローブの ipic.width_null)。
-    // 読めるが登録の無いメモリは中身次第 — zeros では成功すらする (再現は不定 — 扱わない使い方の縁)。
+fn picture_memory_checked(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, this: u32) -> Result<Result<Option<u32>, Reply>, End> {
+    let _ = api;
     if win.pictures.objects.get(&this).is_none() {
-        match crate::win::api::read_bytes::<4>(win, env, at, this)? {
-            Ok(_) => return Err(unsupported(api, "読めるが絵か流れでないポインタ")),
+        // 実機 (oleaut32) は欄を読んで返す — 幅と高さの欄はオブジェクトの 8・12 の辺りにあると見える。
+        // zeros ではどの欄も 0 なので大きさ 0 で成功する。読めなければ access violation を伝播する。
+        match crate::win::api::read_bytes::<4>(win, env, at, this.wrapping_add(8))? {
+            Ok(bytes) => return Ok(Ok(Some(u32::from_le_bytes(bytes)))),
             Err(reply) => return Ok(Err(reply)),
         }
     }
-    Ok(Ok(()))
+    Ok(Ok(None))
+}
+
+/// 登録されたオブジェクトの this かを確かめる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めるが登録の無いポインタなら `End` (測られていない使い方の縁)
+/// - 後: 読めないメモリなら access violation の答え。登録されていれば `Ok` の内側
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
+fn picture_registered(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, this: u32) -> Result<Result<(), Reply>, End> {
+    match picture_memory_checked(win, env, at, api, this)? {
+        Ok(None) => Ok(Ok(())),
+        Ok(Some(_)) => Err(unsupported(api, "読めるが絵か流れでないポインタ")),
+        Err(reply) => Ok(Err(reply)),
+    }
 }
 
 /// # 契約
@@ -428,7 +450,7 @@ fn picture_memory_checked(win: &Windows, env: &mut Env<'_>, at: At, api: &'stati
 /// - 失敗: 変えうる env, win — 外した後で消す途中で止まる
 fn picture_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "IPicture::Release";
-    match picture_memory_checked(win, env, at, API, this)? {
+    match picture_registered(win, env, at, API, this)? {
         Ok(()) => {}
         Err(reply) => return Ok(reply),
     }
@@ -448,7 +470,7 @@ fn picture_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Handle";
-    match picture_memory_checked(win, env, at, API, this)? {
+    match picture_registered(win, env, at, API, this)? {
         Ok(()) => {}
         Err(reply) => return Ok(reply),
     }
@@ -468,7 +490,7 @@ fn get_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_type(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Type";
-    match picture_memory_checked(win, env, at, API, this)? {
+    match picture_registered(win, env, at, API, this)? {
         Ok(()) => {}
         Err(reply) => return Ok(reply),
     }
@@ -488,12 +510,15 @@ fn get_type(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2])
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_width(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Width";
-    match picture_memory_checked(win, env, at, API, this)? {
-        Ok(()) => {}
+    let memory = match picture_memory_checked(win, env, at, API, this)? {
+        Ok(memory) => memory,
         Err(reply) => return Ok(reply),
-    }
-    let picture = picture(win, API, this)?;
-    match put(win, env, at, API, out, &picture.himetric.0.to_le_bytes(), 0x8000_4003)? {
+    };
+    let width = match memory {
+        None => picture(win, API, this)?.himetric.0,
+        Some(wild) => wild as i32,
+    };
+    match put(win, env, at, API, out, &width.to_le_bytes(), 0x8000_4003)? {
         Ok(()) => {}
         Err(reply) => return Ok(reply),
     }
@@ -508,12 +533,15 @@ fn get_width(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2]
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_height(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Height";
-    match picture_memory_checked(win, env, at, API, this)? {
-        Ok(()) => {}
+    let memory = match picture_memory_checked(win, env, at, API, this)? {
+        Ok(memory) => memory,
         Err(reply) => return Ok(reply),
-    }
-    let picture = picture(win, API, this)?;
-    match put(win, env, at, API, out, &picture.himetric.1.to_le_bytes(), 0x8000_4003)? {
+    };
+    let height = match memory {
+        None => picture(win, API, this)?.himetric.1,
+        Some(wild) => wild as i32,
+    };
+    match put(win, env, at, API, out, &height.to_le_bytes(), 0x8000_4003)? {
         Ok(()) => {}
         Err(reply) => return Ok(reply),
     }
@@ -551,7 +579,7 @@ fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i
 /// - 失敗: 変えうる env, win — 写す途中で止まる
 fn render(win: &mut Windows, env: &mut Env<'_>, at: At, [this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds]: [u32; 11]) -> Result<Reply, End> {
     const API: &str = "IPicture::Render";
-    match picture_memory_checked(win, env, at, API, this)? {
+    match picture_registered(win, env, at, API, this)? {
         Ok(()) => {}
         Err(reply) => return Ok(reply),
     }

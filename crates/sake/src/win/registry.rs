@@ -799,8 +799,8 @@ fn reg_flush_key(win: &mut Windows, _: &mut Env<'_>, _: At, [key]: [u32; 1]) -> 
 /// - 前: なし
 /// - 拒む: reserved・クラス・時刻の受け取り先、[`known_key`] の拒むキー、読めない・書けない引数なら `End`
 /// - 後: 子が無ければ ERROR_NO_MORE_ITEMS。名前が入らなければ (0 を含めて `*len` 以下に) ERROR_MORE_DATA で何も書かない。入れば名前と 0 を書き、`*len` に名前の長さを書いて 0 @test(sake::registry registry::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 書く途中で止まる
 fn reg_enum_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, index, name, len, reserved, class, class_len, time]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "RegEnumKeyExA";
     if reserved != 0 || class != 0 || class_len != 0 || time != 0 {
@@ -821,7 +821,11 @@ fn reg_enum_key_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, index, 
         return Ok(Reply::Return(MORE_DATA));
     }
     text.push(0);
-    or_code!(put_bytes(win, env, API, name, &text));
+    // 実機は書けない受け取り先を access violation とする (membad プローブの regenum.outnull/outro —
+    // RegQueryValueExA の graceful な NOACCESS とは違う)。
+    if let Err(reply) = crate::win::api::write_guest(win, env, at, name, &text)? {
+        return Ok(reply);
+    }
     or_code!(put(win, env, API, len, length));
     Ok(Reply::Return(SUCCESS))
 }
