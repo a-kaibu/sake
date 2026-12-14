@@ -32,9 +32,6 @@ enum Loaded {
 
 include!(concat!(env!("OUT_DIR"), "/icons_table.rs"));
 
-/// 最初の共有のハンドル (奇数で、[`ARROW`] の後、作ったカーソルの前)。
-const FIRST_SHARED: u32 = 0x0001_0005;
-
 /// アイコンかカーソルか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
@@ -58,22 +55,40 @@ impl Kind {
     }
 }
 
-/// 共有のハンドルの並び (アイコンの表の在る番号、続いてカーソルの表の在る番号)。
+/// 共有のハンドルの対応 (種類、番号、ハンドル)。
 ///
-/// # 契約
-/// - 前: なし
-/// - 後: (種類、番号) の並び @test(the_icons_scenario_translated_matches_windows)
-fn shared_handles() -> Vec<(Kind, u32)> {
-    let mut entries = Vec::new();
-    for (kind, table) in [(Kind::Icon, LOADED_ICONS.as_slice()), (Kind::Cursor, LOADED_CURSORS.as_slice())] {
-        for (id, loaded) in table {
-            if *loaded == Loaded::Shared {
-                entries.push((kind, *id));
-            }
-        }
-    }
-    entries
-}
+/// 実機の win32k の共有のオブジェクトの表の並びを写した — 矢印 0x10003 から 2 ずつで、
+/// カーソルは OCR の表の内部順 (hand は pin の後)、アイコンは 0x1002b から内部順
+/// (application・exclamation・question・hand・asterisk・winlogo・shield)。
+/// 32652 のカーソルだけは実機でも安定しないヒープのポインタなので、固有ならどの値でも
+/// よい — ここでは並びの次の 0x10029 とする。
+const SHARED: [(Kind, u32, u32); 25] = [
+    (Kind::Cursor, 32512, 0x0001_0003),
+    (Kind::Cursor, 32513, 0x0001_0005),
+    (Kind::Cursor, 32514, 0x0001_0007),
+    (Kind::Cursor, 32515, 0x0001_0009),
+    (Kind::Cursor, 32516, 0x0001_000b),
+    (Kind::Cursor, 32642, 0x0001_000d),
+    (Kind::Cursor, 32643, 0x0001_000f),
+    (Kind::Cursor, 32644, 0x0001_0011),
+    (Kind::Cursor, 32645, 0x0001_0013),
+    (Kind::Cursor, 32646, 0x0001_0015),
+    (Kind::Cursor, 32648, 0x0001_0017),
+    (Kind::Cursor, 32650, 0x0001_0019),
+    (Kind::Cursor, 32651, 0x0001_001b),
+    (Kind::Cursor, 32631, 0x0001_001d),
+    (Kind::Cursor, 32649, 0x0001_001f),
+    (Kind::Cursor, 32671, 0x0001_0025),
+    (Kind::Cursor, 32672, 0x0001_0027),
+    (Kind::Cursor, 32652, 0x0001_0029),
+    (Kind::Icon, 32512, 0x0001_002b),
+    (Kind::Icon, 32515, 0x0001_002d),
+    (Kind::Icon, 32514, 0x0001_002f),
+    (Kind::Icon, 32513, 0x0001_0031),
+    (Kind::Icon, 32516, 0x0001_0033),
+    (Kind::Icon, 32517, 0x0001_0035),
+    (Kind::Icon, 32518, 0x0001_0037),
+];
 
 /// 共有のハンドル。
 ///
@@ -82,12 +97,10 @@ fn shared_handles() -> Vec<(Kind, u32)> {
 /// - 拒む: 共有のハンドルの無い番号なら `None`
 /// - 後: 並びの位置から決まる奇数のハンドル @test(the_icons_scenario_translated_matches_windows)
 fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
-    let mut handle = FIRST_SHARED;
-    for entry in shared_handles() {
-        if entry == (kind, id) {
+    for &(entry_kind, entry_id, handle) in &SHARED {
+        if (entry_kind, entry_id) == (kind, id) {
             return Some(Hcursor(handle));
         }
-        handle = handle.saturating_add(2);
     }
     None
 }
@@ -99,12 +112,10 @@ fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
 /// - 拒む: 共有のハンドルでなければ `None`
 /// - 後: そのハンドルを返す種類 @test(the_icons_scenario_translated_matches_windows)
 fn shared_kind(handle: Hcursor) -> Option<Kind> {
-    let mut next = FIRST_SHARED;
-    for (kind, _) in shared_handles() {
-        if next == handle.0 {
+    for &(kind, _, value) in &SHARED {
+        if value == handle.0 {
             return Some(kind);
         }
-        next = next.saturating_add(2);
     }
     None
 }
@@ -127,12 +138,10 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
 /// - 後: そのハンドルを返す LoadIconA(NULL, 番号) の番号 @test(sake::iconerr iconerr::the_default_host_matches_windows)
 #[must_use]
 pub fn shared_icon(handle: Hcursor) -> Option<u32> {
-    let mut next = FIRST_SHARED;
-    for (kind, id) in shared_handles() {
-        if next == handle.0 {
+    for &(kind, id, value) in &SHARED {
+        if value == handle.0 {
             return (kind == Kind::Icon).then_some(id);
         }
-        next = next.saturating_add(2);
     }
     None
 }
@@ -240,4 +249,10 @@ fn destroy_icon(win: &mut Windows, env: &mut Env<'_>, at: At, [icon]: [u32; 1]) 
 }
 
 /// 始めの今のカーソルは共有のハンドルと重ならない。
-const _: () = assert!(ARROW.0 < FIRST_SHARED);
+const _: () = {
+    let mut i = 0;
+    while i < SHARED.len() {
+        assert!(SHARED[i].2 != ARROW.0);
+        i += 1;
+    }
+};

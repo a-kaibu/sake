@@ -27,8 +27,9 @@ pub static APIS: [Api; 5] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Hcursor(pub u32);
 
-/// 始めの今のカーソル (システムの矢印)。
-pub const ARROW: Hcursor = Hcursor(0x0001_0003);
+/// 始めの今のカーソル (システムの矢印)。共有のハンドルの並びの後で、どの共有のハンドルとも違う
+/// (実機でも共有の矢印 0x10003 とは別 — guest/icons.golden の arrow_is_start)。
+pub const ARROW: Hcursor = Hcursor(0x0001_0039);
 
 /// 最初のカーソルのハンドル (奇数で、ウィンドウのハンドルと重ならない範囲)。
 const FIRST_CURSOR: u32 = 0x0003_0001;
