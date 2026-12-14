@@ -278,8 +278,10 @@ fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start,
     if let Err(reply) = crate::win::api::read_vec(win, env, at, info, 40)? {
         return Ok(reply);
     }
+    // 実機: DIB セクションでないビットマップ (装置のビットマップ) は無音の 0 行 —
+    // 白黒でも色でも写さない (membad プローブの setdib.control/colorbmp — last error は変わらない)。
     let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
-        return Err(unsupported(API, "DIB セクション以外"));
+        return Ok(Reply::Return(0));
     };
     dibits::copy(win, env, at, dib, dibits::Direction::Write, [start, lines, bits, info, usage])
 }

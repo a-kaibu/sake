@@ -1402,6 +1402,11 @@ static void body(void) {
         call_result = (DWORD)quad[0] | ((DWORD)quad[1] << 8) | ((DWORD)quad[2] << 16);
         break;
     }
+    case 397: {
+        /* SetDIBits — 色の装置ビットマップ (画面と互換) へ有効な見出しで */
+        call_result = (DWORD)SetDIBits((HANDLE)screendc, (HANDLE)screenbmp, 0, 1, (const void *)(pages + 0x300), (const void *)call_args[1], 0);
+        break;
+    }
     case 398: {
         /* dibpalnul — NULL の DC で DIB_PAL_COLORS の DIB を作る。色表の最初の項目を読む */
         static unsigned char bmi_n[40 + 512];
@@ -3537,7 +3542,36 @@ void entry(void) {
     measure("strdib.control", 236, 0, (DWORD)(pages + 0xd00), 0);
     measure("strdib.info_null", 236, 0, 0, 0);
     measure("setdib.control", 235, (DWORD)dc, (DWORD)(pages + 0xd00), 0);
+    measure("setdib.colorbmp", 397, 0, (DWORD)(pages + 0xd00), 0);
     measure("setdib.info_ro", 235, (DWORD)dc, (DWORD)readonly_page, 0);
+    measure("heapalloc.wild", 258, 0xdead0000, 0, 0);
+    measure("heapalloc.zero", 258, 0, 0, 0);
+    measure("heapfree.cross", 259, 0, 0, 0);
+    measure("ipic.width_outwild", 274, 1, 0x400000, 0);
+    measure("cstream.outwild", 276, 0x400000, 0, 0);
+    measure("regenum.outnull", 186, 0, 0, 0);
+    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
+    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
+    measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
+    measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
+    measure("heapalloc.exe", 258, 0x400000, 0, 0);
+    measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
+    measure("ipic.width_zeros", 274, (DWORD)(pages + 0x700), (DWORD)(pages + 0x600), 0);
+    measure("comarg.flip_dd", 230, (DWORD)dd7, 0, 0);
+    measure("comarg.setpalette_dd", 273, (DWORD)dd7, 0, 0);
+    measure("comarg.attach_dd", 229, (DWORD)dd7, 0, 0);
+    measure("comarg.blt_dd", 240, (DWORD)dd7, 0, 0);
+    measure("comarg.delattach_dd", 271, 0, (DWORD)dd7, 0);
+    measure("comarg.setclipper_dd", 272, (DWORD)dd7, 0, 0);
+    measure("comarg.bltfast_dd", 241, (DWORD)dd7, 0, 0);
+    measure("comkind.islost_dd", 222, (DWORD)dd7, 0, 0);
+    measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
+    measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
+    measure("d3devict.dd7", 315, (DWORD)dd7, 0, 0);
+    measure("strdibbit.ctl8", 332, 8, 0, 0);
+    measure("strdibbit.used300", 332, 8, 300, 0);
+    measure("gsize.brush", 190, (DWORD)brush, 0, 0);
+    measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
     measure("sm.red", 325, 0x000000ff, 0, 0);
     measure("sm.green", 325, 0x0000ff00, 0, 0);
     measure("sm.yellow", 325, 0x0000ffff, 0, 0);
@@ -3561,34 +3595,6 @@ void entry(void) {
     measure("drawtext.in_null", 27, (DWORD)dc, 0, (DWORD)(pages + 0x40));
     measure("drawtext.rect_null", 27, (DWORD)dc, (DWORD)edge, 0);
     measure("drawtext.rect_ro", 27, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
-    measure("heapalloc.wild", 258, 0xdead0000, 0, 0);
-    measure("heapalloc.zero", 258, 0, 0, 0);
-    measure("heapfree.cross", 259, 0, 0, 0);
-    measure("ipic.width_outwild", 274, 1, 0x400000, 0);
-    measure("cstream.outwild", 276, 0x400000, 0, 0);
-    measure("istream.zeros", 270, (DWORD)(pages + 0x700), 0, 0);
-    measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
-    measure("heapalloc.exe", 258, 0x400000, 0, 0);
-    measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
-    measure("ipic.width_zeros", 274, (DWORD)(pages + 0x700), (DWORD)(pages + 0x600), 0);
-    measure("comarg.flip_dd", 230, (DWORD)dd7, 0, 0);
-    measure("comarg.setpalette_dd", 273, (DWORD)dd7, 0, 0);
-    measure("comarg.attach_dd", 229, (DWORD)dd7, 0, 0);
-    measure("comarg.blt_dd", 240, (DWORD)dd7, 0, 0);
-    measure("comarg.delattach_dd", 271, 0, (DWORD)dd7, 0);
-    measure("comarg.setclipper_dd", 272, (DWORD)dd7, 0, 0);
-    measure("comarg.bltfast_dd", 241, (DWORD)dd7, 0, 0);
-    measure("comkind.islost_dd", 222, (DWORD)dd7, 0, 0);
-    measure("comkind.islost_ds", 222, (DWORD)ds8, 0, 0);
-    measure("comkind.getdm_surf", 228, (DWORD)surf, 0, 0);
-    measure("regenum.outnull", 186, 0, 0, 0);
-    measure("regenum.outro", 186, (DWORD)readonly_page, 0, 0);
-    measure("regenum.control", 186, (DWORD)(pages2 + 0x700), 0, 0);
-    measure("d3devict.dd7", 315, (DWORD)dd7, 0, 0);
-    measure("strdibbit.ctl8", 332, 8, 0, 0);
-    measure("strdibbit.used300", 332, 8, 300, 0);
-    measure("gsize.brush", 190, (DWORD)brush, 0, 0);
-    measure("gsize.interior", 190, (DWORD)gptr, 0, 0);
     measure("fv.sizes", 349, 0, 0, 0); /* 切り詰めの債務 — 小さい入れ物は構造ごとに詰めて成功する (fvsz.wlen96 の wLength 44) */
     put("membad: done\r\n");
     ExitProcess(42);

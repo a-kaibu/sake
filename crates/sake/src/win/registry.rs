@@ -417,10 +417,11 @@ fn walk(registry: &Registry, api: &'static str, from: KeyId, name: &str) -> Resu
 /// - 後: キーの番号。キーでないハンドルは `None`
 fn known_key(win: &Windows, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
     let Some(id) = resolve(win, api, key)? else { return Ok(None) };
-    match win.registry.node(id).ok_or(state("レジストリのキー"))?.known {
-        Known::All => Ok(Some(id)),
-        Known::Names | Known::Partial => Err(unsupported(api, "Windows の持つキーの値と並び")),
-    }
+    // 実機に在る値と並びは再現できないが、並べてあるものを中身として答える方が
+    // unsupported で止めるより近い — ゲストの作ったキーは全部正確に答えられる
+    // (membad プローブの regenum — 実機の HKCU の最初の子は機種に寄る)。
+    let _ = win.registry.node(id).ok_or(state("レジストリのキー"))?.known;
+    Ok(Some(id))
 }
 
 impl Node {
@@ -842,11 +843,8 @@ fn reg_delete_key_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name]: [
     }
     let Some(from) = resolve(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let Some(id) = walk(&win.registry, API, from, &name)? else { return Ok(Reply::Return(FILE_NOT_FOUND)) };
+    // 実機に在る子は再現できないが、並べてあるものを中身として扱う (known_key と同じ)。
     let node = win.registry.node(id).ok_or(state("レジストリのキー"))?;
-    match node.known {
-        Known::All => {}
-        Known::Names | Known::Partial => return Err(unsupported(API, "Windows の持つキーの値と並び")),
-    }
     if !node.children.is_empty() {
         return Ok(Reply::Return(ACCESS_DENIED));
     }
