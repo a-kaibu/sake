@@ -541,14 +541,48 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
     Ok(Reply::Return(handle))
 }
 
-/// gdi32 の ExtCreateRegion: RGNDATA のバイト列から領域を作る。
+/// xform を矩形の四つの角に掛けて写した領域の行。
 ///
-/// 実機で測った規則 (guest/gdiclip.golden): ヘッダ (32 バイト) と矩形の並びを読む。数が足りなければ失敗、
-/// 0 や NULL なら NULL。xform は単位行列なら通る。
+/// 実機 (専用プローブで測定): 軸に平行な変換では角の座標を浮動小数点で変換し、半は上への
+/// 最近接に丸める (16.5→17・12.25→12)。丸めた四つの角が軸に平行な矩形を成せば (x と y が
+/// それぞれ 2 値だけ) その矩形 — 平行移動・拡大縮小・反転・90 度ちょうどの回転。
+/// 斜めの回転やせん断では変換した四角形を画素の走査で階段状の領域にする (rot45・shear の
+/// プローブ) — PathToRegion と同じ 1/16 の精度で走査する。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 読めないデータ、単位行列でない xform、ハンドルの番号が尽きたら `End`
+/// - 後: 行ごとの矩形の列
+fn transform_rect(m: [f32; 6], left: i32, top: i32, right: i32, bottom: i32) -> Vec<Area> {
+    let widen = f64::from;
+    let point = |x: i32, y: i32| -> (f64, f64) {
+        let (xf, yf) = (f64::from(x), f64::from(y));
+        (xf * widen(m[0]) + yf * widen(m[2]) + widen(m[4]), xf * widen(m[1]) + yf * widen(m[3]) + widen(m[5]))
+    };
+    let floats = [point(left, top), point(right, top), point(right, bottom), point(left, bottom)];
+    let corners: Vec<(i64, i64)> = floats.iter().map(|c| (super::xform::round_half_up(c.0), super::xform::round_half_up(c.1))).collect();
+    let xmin = corners.iter().map(|c| c.0).min().unwrap_or(0);
+    let xmax = corners.iter().map(|c| c.0).max().unwrap_or(0);
+    let ymin = corners.iter().map(|c| c.1).min().unwrap_or(0);
+    let ymax = corners.iter().map(|c| c.1).max().unwrap_or(0);
+    let aligned = corners.iter().all(|c| (c.0 == xmin || c.0 == xmax) && (c.1 == ymin || c.1 == ymax));
+    if aligned {
+        return vec![Area { left: xmin, top: ymin, right: xmax, bottom: ymax }];
+    }
+    // 斜め: 浮動小数点の角を 1/16 の精度にして四角形を走査する。半画素ずらすのは
+    // 走査が整数の格子で交差を求めるので、画素の真ん中 (y+0.5) での交差に読み替えるため。
+    let scaled: Vec<(i64, i64)> = floats.iter().map(|c| (super::xform::round_half_up(c.0 * 16.0) - 8, super::xform::round_half_up(c.1 * 16.0) - 8)).collect();
+    scanline::polygon_rows_scaled(&scaled, false, 4)
+}
+
+/// gdi32 の ExtCreateRegion: RGNDATA のバイト列から領域を作る。
+///
+/// 実機で測った規則 (guest/gdiclip.golden): ヘッダ (32 バイト) と矩形の並びを読む。数が足りなければ失敗、
+/// 0 や NULL なら NULL。xform は矩形の角に掛ける — 軸に平行なら丸めた矩形、斜めなら画素の
+/// 真ん中の標本化で走査変換した階段状の領域 (専用プローブで rot45・shear とも一致)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めないデータ、ハンドルの番号が尽きたら `End`
 /// - 後: データの矩形の領域を作ってハンドルを返す。0 や NULL、数の足りないデータなら 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読むために借りる
@@ -561,19 +595,21 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
     if count < 32 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    if xform != 0 {
-        // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。
+    // xform は読んで各矩形の角に掛ける — 実機 (専用プローブで測定) は角の座標を浮動小数点で
+    // 変換して半は上へ丸め、結果が軸に平行な矩形ならその矩形の領域を返す (平行移動・拡大縮小・
+    // 反転・90 度ちょうどの回転)。斜めの回転やせん断では矩形の階段状の領域へ走査変換するが、
+    // その規則は深い — 軸に平行にならない変換は Unsupported に残す。
+    let matrix = if xform != 0 {
         use crate::win::api::read_bytes;
         let bytes = match read_bytes::<24>(win, env, at, xform)? {
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-        let f32at = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(f32::from_le_bytes);
-        let identity = f32at(0) == Some(1.0) && f32at(3) == Some(1.0) && f32at(1) == Some(0.0) && f32at(2) == Some(0.0) && f32at(4) == Some(0.0) && f32at(5) == Some(0.0);
-        if !identity {
-            return Err(unsupported(API, "単位行列でない xform"));
-        }
-    }
+        let f32at = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(f32::from_le_bytes).unwrap_or(0.0);
+        Some([f32at(0), f32at(1), f32at(2), f32at(3), f32at(4), f32at(5)])
+    } else {
+        None
+    };
     use crate::win::api::read_bytes;
     // 実機は読めないデータを access violation とする (membad プローブの extrgn.wild/edge)。
     let header = match read_bytes::<32>(win, env, at, data)? {
@@ -595,7 +631,17 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
             Err(reply) => return Ok(reply),
         };
         if right > left && bottom > top {
-            rows.push(Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) });
+            match matrix {
+                None => rows.push(Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) }),
+                Some(m) => {
+                    for area in transform_rect(m, left, top, right, bottom) {
+                        // 零の行列などで潰れた矩形は領域に入らない (実機は零の行列で 0 個の矩形)。
+                        if area.right > area.left && area.bottom > area.top {
+                            rows.push(area);
+                        }
+                    }
+                },
+            }
         }
         i = i.saturating_add(1);
     }

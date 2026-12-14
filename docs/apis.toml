@@ -878,7 +878,7 @@ module = "gdi32"
 name = "ExtCreateRegion"
 args = 3
 contract = "RGNDATA のバイト列から領域を作る。0 や NULL、数の足りないデータなら 0。xform は単位行列だけ。"
-unsupported = ["単位行列でない xform"]
+unsupported = []
 verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform"]
 
 [[api]]
