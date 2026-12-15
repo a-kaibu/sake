@@ -105,9 +105,13 @@ mod path {
                 Ok(path) => {
                     for part in path.parts() {
                         prop_assert!(!part.is_empty() && part != "." && part != "..");
-                        prop_assert!(!part.contains(['\\', '/', ':']));
+                        prop_assert!(!part.contains(['\\', '/']));
                         prop_assert!(!part.bytes().any(|byte| byte < 0x20 || b"<>\"|?*".contains(&byte)));
                         prop_assert!(!part.ends_with(['.', ' ']));
+                        // コロンは NTFS のストリームとして通るが、退化した形 (一つで端につく・二つ以上) は拒む
+                        // (colonprobe プローブ — 実機は INVALID_NAME・PATH_NOT_FOUND)。
+                        let colons = part.bytes().filter(|byte| *byte == b':').count();
+                        prop_assert!(colons == 0 || (colons == 1 && !part.starts_with(':') && !part.ends_with(':')));
                     }
                 }
                 Err(PathError::Guest(error)) => {

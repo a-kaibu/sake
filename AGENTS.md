@@ -41,6 +41,11 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
 - 代替データストリーム (`file:stream`) は実機では普通に開ける — 作成もできる。
   membad の cf.stream が失敗したのは `` が C のエスケープで formfeed になるプローブの罠
   (多重層のエスケープに注意 — python 経由で書くときは chr(92) かフォワードスラッシュを使う)
+- コロンの退化した形 (colonprobe プローブで測定): コロンが**一つ**で基底か流れの名が空なら
+  INVALID_NAME (`:`・`:a`・`ab:`・`ffdir:`)、**二つ以上**なら PATH_NOT_FOUND
+  (`::`・`::a`・`a::`・`a:b:c`)。例外あり — `ffdir\::` は二つでも INVALID_NAME、
+  `.:` は一つで空でも PATH_NOT_FOUND、`:a:b` は二つでも INVALID_NAME — RTL の構文解析の
+  内部の深い豆。`x:` はドライブの構文が先に効く (PATH_NOT_FOUND)
 - NUL・CON・COM1 は実機では開ける — 裸の名前だけがデバイスで、拡張子のある名前
   (nul.txt・lpt9.txt) は普通のファイルとして作られる (devprobe プローブ — 書いたバイトが
   読み返せる)。is_device は拡張子を剥がさず正確な名前だけを見る
