@@ -111,6 +111,23 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
 - DuplicateSoundBuffer は別ポインタに複写する。Compact は DS_OK、Initialize は作成済みで DSERR_ALREADYINITIALIZED、speaker config は 0x00140004 で SetSpeakerConfig は変えない
 - バッファの Initialize は引数が揃えば DSERR_ALREADYINITIALIZED。SetFormat は一次だけ通り、二次は DSERR_INVALIDCALL。Restore は lost でなくても DS_OK
 
+## 既定フォント (System) の裏付け (2026-02 sysdraw/fonparse プローブで確定)
+
+- cp932 の実機でメモリ DC の既定フォントは **System** (高さ 18・ascent 16・charset 128) —
+  表示 DC でも同じ。GetGlyphOutlineA は GDI_ERROR を返す (ラスタフォントには輪郭が無い) ので
+  ビットマップは .fon のファイルを解析するしかない
+- **裏付けは `C:\Windows\Fonts\jvgasys.fon`** — 実機で描いた 'a' の画素とファイルから
+  抽出したビットマップが完全一致した (vga932.fon は別の書体 — DBCS 用か。vgasys.fon は
+  16px の英語版で形は似るが行がずれる)
+- .fon の構造: MZ→NE (0x3c が NE の位置) →リソーステーブル (NE+0x24、shift つき) の
+  RT_FONT (0x8008)。フォントヘッダは v2 で 118 バイト: charset=d[85]・pixheight=u16@88・
+  firstchar=d[95]・lastchar=d[96]。118 バイト目から文字ごとに (幅 u16LE, オフセット u16LE)
+  の対 — オフセットはリソース内の**絶対**位置。ビットマップはグリフごと連続で
+  **行優先・MSB ファースト**、行のバイト数は ceil(width/8)。グリフの占有は
+  ceil(width/8)×pixheight で、幅のあるグリフの間でずれていく対の並びと一致する
+- GetTextFaceA の実測: SYSTEM_FONT=System・ANSI_FIXED=Courier・DEFAULT_GUI=MS UI Gothic・
+  OEM_FIXED=Terminal・ANSI_VAR=MS Sans Serif
+
 ## Global メモリの手の規則 (2026-02 glocksweep/gnull/gdirect プローブで測定)
 
 - **第 2 ビット (0x4) が動かせる経路の印** — ビットの立たない手は検証なしで固定のブロックとして
