@@ -133,6 +133,48 @@ fn load_system_raster(win: &mut Windows, env: &mut Env<'_>) {
     }
 }
 
+/// System の全角のリンク先 (MS Gothic) の面を読む (結果は win.gdi.system_dbcs に覚える)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: ホストに msgothic.ttc があれば読んだ面。無ければ `None`
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn system_dbcs(win: &Windows) -> Option<&super::ttf::Ttf> {
+    win.gdi.system_dbcs.as_ref()?.as_ref()
+}
+
+/// System の全角のリンク先をまだ読んでいなければホストから読んで覚える。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: win.gdi.system_dbcs が読み込みの結果 (成否のどちらでも) に決まる
+/// - 変える: win.gdi, env.host
+/// - 失敗: 何も変えない
+fn load_system_dbcs(win: &mut Windows, env: &mut Env<'_>) {
+    if win.gdi.system_dbcs.is_none() {
+        let parsed = env.host.system_font_file("msgothic.ttc").and_then(|bytes| super::ttf::parse(&bytes));
+        win.gdi.system_dbcs = Some(parsed);
+    }
+}
+
+/// System の全角の打ち込み: 実機は MS Gothic の ppem16 の打ち込みをそのまま置く
+/// (fwprobe プローブで画素単位の一致を測定 — 前進幅はストライクの advance)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 符号位置のグリフが ppem16 の打ち込みにあれば (画素の列, 進み)。無ければ `None`
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn dbcs_strike_pixels(ttf: &super::ttf::Ttf, cp: u32) -> Option<(Vec<(i64, i64)>, i64)> {
+    let bitmaps = ttf.bitmaps.as_ref()?;
+    let glyph = bitmaps.glyph(16, super::ttf::glyph_of(ttf, cp))?;
+    Some((glyph.pixel_coords()?, i64::from(glyph.advance)))
+}
+
 /// ラスタフォントの字の番号への写像: ASCII はそのまま、半角カナは unicode (0xff61-0xff9f)
 /// から cp932 のバイト (0xa1-0xdf) へ戻す。
 ///
@@ -183,9 +225,14 @@ fn collect_pixels(win: &Windows, api: &'static str, backend: Backend, dc_handle:
         }
         Backend::Raster => {
             let raster = system_raster(win).ok_or(crate::win::state("ラスタフォントの札が揃わない"))?;
+            let dbcs = system_dbcs(win);
             // 実機の System は打ち込みのまま 1 対 1 で置く — 上下の切り詰めは無い。
+            // 全角は MS Gothic の ppem16 の打ち込み (実機で画素単位の一致を測定)。
             for (at, &c) in cps.iter().enumerate() {
-                let px = raster_cp(c).and_then(|c| raster.pixels(c)).ok_or(unsupported(api, "System の字の無い文字"))?;
+                let px = match raster_cp(c).and_then(|c| raster.pixels(c)) {
+                    Some(px) => px,
+                    None => dbcs.and_then(|ttf| dbcs_strike_pixels(ttf, c)).map(|(px, _)| px).ok_or(unsupported(api, "System の字の無い文字"))?,
+                };
                 for (i, j) in px {
                     set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));
                 }
@@ -194,6 +241,31 @@ fn collect_pixels(win: &Windows, api: &'static str, backend: Backend, dc_handle:
         }
     }
     Ok(set)
+}
+
+/// ラスタの経路の文字ごとの進み: 1 バイトは jvgasys の幅、全角は MS Gothic の打ち込みの advance。
+/// `dx` の指定があればそれが優先される。
+///
+/// # 契約
+/// - 前: `cps` は符号位置の列。`dbcs` は読み込み済みのリンク先 (無ければ `None`)
+/// - 拒む: System の字の無い文字なら `End`
+/// - 後: 文字ごとの進みの列 (`cps` と同じ数)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn raster_advances(api: &'static str, raster: &super::fon::RasterFont, dbcs: Option<&super::ttf::Ttf>, cps: &[u32], extra: i64, dx: Option<&[i32]>) -> Result<Vec<i64>, End> {
+    let mut adv = Vec::new();
+    for (at, &cp) in cps.iter().enumerate() {
+        if let Some(dx) = dx {
+            adv.push(i64::from(dx.get(at).copied().unwrap_or(0)));
+        } else {
+            let w = match raster_cp(cp).map(|c| raster.width(c)) {
+                Some(w) if w != 0 => Some(w),
+                _ => dbcs.and_then(|ttf| dbcs_strike_pixels(ttf, cp)).map(|(_, a)| a),
+            };
+            adv.push(w.ok_or(unsupported(api, "System の字の無い文字"))?.wrapping_add(extra));
+        }
+    }
+    Ok(adv)
 }
 
 /// テキスト描画の本体: TextOutA と ExtTextOutA の共通。
@@ -221,6 +293,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
         if system_raster(win).is_none() {
             return Err(unsupported(api, "System のラスタフォントの無いホスト"));
         }
+        load_system_dbcs(win, env);
         Backend::Raster
     };
     let (attributes, dx0, dy0, dx1, dy1) = {
@@ -240,15 +313,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
         }
         Backend::Raster => {
             let raster = system_raster(win).ok_or(crate::win::state("ラスタフォントの札が揃わない"))?;
-            let mut adv = Vec::new();
-            for (at, &cp) in cps.iter().enumerate() {
-                if let Some(dx) = dx.as_deref() {
-                    adv.push(i64::from(dx.get(at).copied().unwrap_or(0)));
-                } else {
-                    let w = raster_cp(cp).map(|c| raster.width(c)).ok_or(unsupported(api, "System の字の無い文字"))?;
-                    adv.push(w.wrapping_add(extra));
-                }
-            }
+            let adv = raster_advances(api, raster, system_dbcs(win), cps, extra, dx.as_deref())?;
             (adv, raster.height, raster.ascent)
         }
     };
@@ -433,3 +498,5 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
     win.set_last_error(env, at.thread, WinError(0))?;
     Ok(Reply::Return(1))
 }
+
+

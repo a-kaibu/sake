@@ -477,18 +477,10 @@ pub fn bitmap_pixels(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<V
     let ppem = u8::try_from(scaled.checked_div(z.den)?).ok()?;
     let bitmaps = font.bitmaps.as_ref()?;
     let glyph = bitmaps.glyph(ppem, ttf::glyph_of(font, cp))?;
-    let mut out = Vec::new();
-    for y in 0..glyph.height {
-        for x in 0..glyph.width {
-            if glyph.bit(x, y) {
-                let i = i64::from(glyph.bearing_x).checked_add(i64::from(x))?;
-                let j = i64::from(glyph.bearing_y).checked_sub(i64::from(y))?.checked_sub(1)?;
-                out.push((i, j));
-                if z.bold {
-                    out.push((i.wrapping_add(1), j));
-                }
-            }
-        }
+    let mut out = glyph.pixel_coords()?;
+    if z.bold {
+        let thick: Vec<(i64, i64)> = out.iter().map(|&(i, j)| (i.wrapping_add(1), j)).collect();
+        out.extend(thick);
     }
     Some(out)
 }

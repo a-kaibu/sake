@@ -126,14 +126,23 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
 - DuplicateSoundBuffer は別ポインタに複写する。Compact は DS_OK、Initialize は作成済みで DSERR_ALREADYINITIALIZED、speaker config は 0x00140004 で SetSpeakerConfig は変えない
 - バッファの Initialize は引数が揃えば DSERR_ALREADYINITIALIZED。SetFormat は一次だけ通り、二次は DSERR_INVALIDCALL。Restore は lost でなくても DS_OK
 
+## System フォントの全角 — MS Gothic の打ち込み (2026-02 測定で確定)
+
+- 日本語 Windows の System は**全角をフォントリンクで MS Gothic から描く** —
+  実機の あ・漢 の描画は MS Gothic の **ppem16 の打ち込み**と画素単位で一致する
+  (fwprobe/fwmet プローブ — vga932.fon や jvgasys.fon の中には無い)
+- 規則: 前進幅はストライクの advance (全角は 16)、混合の文字列は幅の和
+  (aあ=24=8+16)。配置は打ち込みの bearing — ベースラインは System の ascent 16
+- 打ち込みの無い字 (稀な漢字) はおそらくアウトラインの走査変換 — 未測定の井戸
+
 ## 既定フォントの描画 — 実装済み (2026-02、etorect/textout 一致)
 
 - crates/sake/src/win/gdi/fon.rs が NE+v2 ラスタを読み、textdraw は選ばれているフォントが
   標準の SYSTEM_FONT ならホストの jvgasys.fon で描く — membad の etorect.null/control・
   textout.control が実機と一致した
 - 文字の写像: ASCII はそのまま、半角カナは unicode (0xff61-0xff9f) を cp932 のバイト
-  (0xa1-0xdf) に戻す。**全角 (2 バイト) の文字は System の字の無い文字で unsupported のまま** —
-  実機がどこから全角を描くか (vga932.fon か別の仕組みか) は未測定の井戸
+  (0xa1-0xdf) に戻す。全角は上の節の通り MS Gothic の ppem16 打ち込み — gdifontsys の
+  sys.* セクションで画素単位の三者一致
 - ExtTextOutA は成功すると最後のエラーを 0 にする (etorect.null/control の実機)。TextOutA は未測定
 - 白黒のビットマップへのテキストはペンの丸めと同じ規則 (明るさの平均が 0x80 以上で白) で
   寄せてから書く — 書き込み経路 (write_band) は白か黒しか受け付けない内部不変条件

@@ -220,6 +220,31 @@ fn fixed_header(bitmaps: &Bitmaps, r: &Reader<'_>, body: usize) -> Option<(usize
     Some((image_size, shared))
 }
 
+impl BitmapGlyph {
+    /// 灯る画素の座標の列: (x, y) はグリフの原点から — 横は bearing_x + 列、
+    /// 縦はベースラインから上向きに bearing_y − 行 − 1 (textdraw/textfont の共通の形)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 灯る画素の (x, y) の列。オーバーフローなら `None` @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
+    pub fn pixel_coords(&self) -> Option<Vec<(i64, i64)>> {
+        let mut out = Vec::new();
+        for y in 0..self.height {
+            for x in 0..self.width {
+                if self.bit(x, y) {
+                    let i = i64::from(self.bearing_x).checked_add(i64::from(x))?;
+                    let j = i64::from(self.bearing_y).checked_sub(i64::from(y))?.checked_sub(1)?;
+                    out.push((i, j));
+                }
+            }
+        }
+        Some(out)
+    }
+}
+
 impl Bitmaps {
     /// 打ち込みの ppem の一覧。
     ///

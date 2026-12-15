@@ -16,8 +16,12 @@ mod gdifontsys {
         let Ok(font) = std::fs::read("C:/Windows/Fonts/msgothic.ttc") else {
             return;
         };
+        let Ok(raster) = std::fs::read("C:/Windows/Fonts/jvgasys.fon") else {
+            return;
+        };
         let mut host = FakeHost::new(Behavior::default());
         host.add_system_font("msgothic.ttc", &font);
+        host.add_system_font("jvgasys.fon", &raster);
         let outcome = run(&mut host, GDIFONTSYS, Options::default());
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: GDIFONTSYS_EXIT, exception: None }, "{stdout}");
