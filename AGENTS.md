@@ -211,8 +211,8 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
   findfirst・crri/extrgn.control・heapmake/heapflags・clower*/lcynn (低位は一致)・
   fontname・pal.*/brushbit.*/cdib*/bfsec 系の GDI ハンドル値・screen.curobj・select.brush_into_dc
 - **構造的債務**: COM の参照数と同一性 (comdd.addref_control・comsurf.addref_dd —
-  界面ごとのオブジェクトモデルが要る)、SetWindowPos の Z 順 (窓マネージャ)、
-  cs.enter_zero (ntdll の内部構造)、istream (メモリのゴミ)、mxline.one (装置数の環境差)
+  界面ごとのオブジェクトモデルが要る)、cs.enter_zero (ntdll の内部構造)、
+  istream (メモリのゴミ)、mxline.one (装置数の環境差)
 - **工程履歴の人造物** (単独では sake と同じ答え — プローブ列の内部状態に依存):
   cmpstr.control (単独では最初の CompareStringA はエラーを消す — krkrboot と一致)、
   oleload.notimage (単独では err=0 — olprobe2 プローブ。membad では 0x12a が残るが
@@ -224,6 +224,11 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
 - 照合器の罠: プローブは同じ鍵の行を複数出す (cmpstr.control 等) — 発生番号を付けないと
   行がずれる。ret の 0x100 以上はハンドル割り当てのノイズとして潰すと見通しが良い
 - 実機は gsize.brush で死ぬ (メモリのゴミを辿る) — それより後の行は実機でも測れない
+- **xthread.setpos は変換済み** (2026-02): SWP_NOZORDER のとき後ろの窓は読まれない規則と、
+  隠れた窓の大きさだけを変える経路 (活性化も描画も無し) を実装 — 実機は TRUE・エラー温存で
+  一致し、**membad は sake で最後まで完走する**ようになった。測定の罠: 実機は heap 系か
+  gsize で先に死ぬので、順を入れ替えないと実機の答えが取れない。窓マネージャの一般化
+  (Z 順そのもの) は変わらず構造債務
 
 ## membad プローブの運用 (2026-02 キャンペーンで確立)
 

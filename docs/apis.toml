@@ -4732,8 +4732,8 @@ verified = ["gdi.golden: window, origin.moved, origin.unmoved"]
 module = "user32"
 name = "SetWindowPos"
 args = 7
-contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値)、WM_GETMINMAXINFO (答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。見せた後で WM_DWMNCRENDERINGCHANGED が届く。前面は SetForegroundWindow まで他のアプリのまま。"
-unsupported = ["HWND_NOTOPMOST 以外の Z 順", "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組", "見えるか枠の無いウィンドウ", "他のアプリが前面か活性のウィンドウがあるとき"]
+contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値)、WM_GETMINMAXINFO (答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。見せた後で WM_DWMNCRENDERINGCHANGED が届く。前面は SetForegroundWindow まで他のアプリのまま。SWP_NOZORDER があれば後ろの窓は読まれない — 隠れたウィンドウへの SWP_NOMOVE・SWP_NOZORDER・SWP_NOACTIVATE は大きさだけを変えて (計算のメッセージと WM_WINDOWPOSCHANGED。活性化も描画も無し) TRUE で、別のスレッドのウィンドウでも動き、最後のエラーを変えない (membad プローブの xthread.setpos)。"
+unsupported = ["HWND_NOTOPMOST 以外の Z 順", "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組", "見えるか枠の無いウィンドウ", "他のアプリが前面か活性のウィンドウがあるとき", "SWP_NOMOVE・SWP_NOZORDER・SWP_NOACTIVATE 以外の組", "見えるウィンドウの Z 順を変えない移動"]
 verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown"]
 
 [[api]]

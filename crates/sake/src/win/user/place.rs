@@ -26,10 +26,12 @@ pub static APIS: [Api; 4] = [
 
 /// HWND_NOTOPMOST。
 const HWND_NOTOPMOST: u32 = (-2i32).cast_unsigned();
-/// SWP_NOMOVE・SWP_SHOWWINDOW・SWP_NOCOPYBITS。
+/// SWP_NOMOVE・SWP_SHOWWINDOW・SWP_NOCOPYBITS・SWP_NOZORDER・SWP_NOACTIVATE。
 const SWP_NOMOVE: u32 = 0x0002;
 const SWP_SHOWWINDOW: u32 = 0x0040;
 const SWP_NOCOPYBITS: u32 = 0x0100;
+const SWP_NOZORDER: u32 = 0x0004;
+const SWP_NOACTIVATE: u32 = 0x0010;
 /// WM_NCCALCSIZE の WINDOWPOS の flags (SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE が付く。Windows 実機)。
 const SWP_CALC: u32 = 0x0000_1942;
 /// WM_WINDOWPOSCHANGED の flags (Windows 実機)。
@@ -60,6 +62,17 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
     };
     // 実機 (membad プローブの xthread.setpos): 別のスレッドの窓も動かせる。
     let _ = window.thread;
+    // 実機: SWP_NOZORDER のとき `after` は読まれない (membad プローブの xthread.setpos は
+    // HWND_TOP (0) と SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE で TRUE・エラー温存)。
+    if flags & SWP_NOZORDER != 0 {
+        if flags != SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE {
+            return Err(unsupported(API, "SWP_NOMOVE・SWP_NOZORDER・SWP_NOACTIVATE 以外の組"));
+        }
+        if window.visible {
+            return Err(unsupported(API, "見えるウィンドウの Z 順を変えない移動"));
+        }
+        return resize_hidden(win, env, at, hwnd, window.window, [x, y, cx, cy], flags);
+    }
     if after != HWND_NOTOPMOST {
         return Err(unsupported(API, "HWND_NOTOPMOST 以外の Z 順"));
     }
@@ -74,29 +87,85 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
     }
     let handle = Hwnd(hwnd);
     let origin = window.window;
+    deliver(win, env, handle, vec![Step::Send(Send::values(handle, WM_DWMNCRENDERINGCHANGED, 1, 0))])?;
+    let middle = vec![
+        Step::Effect(Effect::Show(handle)),
+        step_pos(handle, WM_WINDOWPOSCHANGING, [0; 4], SWP_ZORDER),
+        Step::Effect(Effect::ActivateBehind(handle)),
+        step(handle, WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
+        step(handle, WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
+        step(handle, WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
+        Step::FocusIfNone(handle),
+        step(handle, WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+        step(handle, WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
+    ];
+    arrange(win, env, at, hwnd, origin, [x, y, cx, cy], flags, middle)
+}
+
+/// 置く列の骨格 — 大きさの計算 (WM_WINDOWPOSCHANGING・WM_GETMINMAXINFO・WM_NCCALCSIZE) と
+/// 終わり (WM_WINDOWPOSCHANGED) は共通で、間に見せるか活性化の段を挟むかは経路ごと。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし (検査は呼び出し側で済む)
+/// - 後: 移す先の長方形 (今の左上と `cx`・`cy`) を覚え、骨格の間に `middle` を挟んだ列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 移す先を覚えるか列を始める途中で止まる
+fn arrange(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, origin: Rect, dims: [u32; 4], flags: u32, middle: Vec<Step>) -> Result<Reply, End> {
+    let [x, y, cx, cy] = dims;
+    let handle = Hwnd(hwnd);
     let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.cast_signed()), bottom: origin.top.saturating_add(cy.cast_signed()) };
     win.user.placing.insert(handle, target);
-    deliver(win, env, handle, vec![Step::Send(Send::values(handle, WM_DWMNCRENDERINGCHANGED, 1, 0))])?;
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
     let requested = [x, y, cx, cy].map(u32::cast_signed);
-    let steps = vec![
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos(requested, flags), Check::Nothing),
-        send(WM_GETMINMAXINFO, Param::Value(0), Param::MinMax(handle), Check::Track(handle)),
-        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_CALC }, Check::CalcSize(handle)),
-        Step::Effect(Effect::Show(handle)),
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], SWP_ZORDER), Check::Nothing),
-        Step::Effect(Effect::ActivateBehind(handle)),
-        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
-        send(WM_NCACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing),
-        send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-        Step::FocusIfNone(handle),
-        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
-        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED }, Check::Nothing),
-        Step::Effect(Effect::Arranged),
+    let mut steps = vec![
+        step_pos(handle, WM_WINDOWPOSCHANGING, requested, flags),
+        step(handle, WM_GETMINMAXINFO, Param::Value(0), Param::MinMax(handle), Check::Track(handle)),
+        step(handle, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_CALC }, Check::CalcSize(handle)),
     ];
+    steps.extend(middle);
+    steps.extend([
+        step(handle, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED }, Check::Nothing),
+        Step::Effect(Effect::Arranged),
+    ]);
     seq::run(win, env, at.thread, steps, Done::Value(TRUE))
+}
+
+/// WINDOWPOS を lparam に持つ一段。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 後ろの窓が他のアプリのウィンドウの WINDOWPOS を lparam に持つ一段 @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn step_pos(handle: Hwnd, message: u32, rect: [i32; 4], flags: u32) -> Step {
+    step(handle, message, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags }), Check::Nothing)
+}
+
+/// 一段。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: そのメッセージの一段 @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn step(handle: Hwnd, message: u32, wparam: Param, lparam: Param, check: Check) -> Step {
+    Step::Send(Send { hwnd: handle, message, wparam, lparam, check })
+}
+
+/// 隠れたウィンドウの大きさだけを変える経路 (Z 順も活性化も見せることも無し)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし (検査は呼び出し側で済む) — 列の途中で止まれば失敗
+/// - 後: 大きさを `cx`・`cy` に変えて TRUE。最後のエラーは変えない (membad プローブの
+///   xthread.setpos — 別スレッドの隠れたポップアップで測定)。メッセージの列は測っていない
+///   (プローブは観察しない) — 見せる経路から活性化と描画を除いた並びの模型
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 移す先を覚えるか列を始める途中で止まる
+fn resize_hidden(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, origin: Rect, dims: [u32; 4], flags: u32) -> Result<Reply, End> {
+    arrange(win, env, at, hwnd, origin, dims, flags, Vec::new())
 }
 
 /// # 契約
