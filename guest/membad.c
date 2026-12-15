@@ -30,6 +30,7 @@ IMPORT DWORD WINAPI GetFileVersionInfoSizeA(LPCSTR name, DWORD *handle);
 IMPORT BOOL WINAPI GetFileVersionInfoA(LPCSTR name, DWORD handle, DWORD size, void *data);
 IMPORT BOOL WINAPI VerQueryValueA(const void *block, LPCSTR sub, void *value, DWORD *len);
 IMPORT DWORD WINAPI GetCurrentDirectoryA(DWORD size, char * out);
+IMPORT int WINAPI SetCurrentDirectoryA(LPCSTR dir);
 IMPORT DWORD WINAPI GetFullPathNameA(LPCSTR name, DWORD size, char * out, char **part);
 IMPORT int WINAPI CombineTransform(void *out, const void *a, const void *b);
 IMPORT int WINAPI GetViewportExtEx(HANDLE dc, void *out);
@@ -2720,6 +2721,9 @@ void entry(void) {
     measure("lstrlen.one", 3, 1, 0, 0);
     measure("lstrlen.edge_ok", 3, (DWORD)edge, 0, 0);
     measure("lstrlen.edge_nonul", 3, (DWORD)(guarded_page_end2 - 1), 0, 0);
+
+    /* cwd を固定する — 環境ごとの深さの差が curdir/fullpath の長さに混ざるのを除く */
+    SetCurrentDirectoryA("C:\\Windows");
 
     /* GetCurrentDirectoryA — 出力の書き */
     measure("curdir.null", 2, 0, 0, 0);
