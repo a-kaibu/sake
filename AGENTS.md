@@ -57,6 +57,16 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
   混在するので API ごとの測定が要る
 - strdib の実機対照は白黒と色の混ざった転送 (機能債務) に遮られている — membad 尾部参照
 
+## 矩形の読み出し順序 (2026-02 membad 測定 — 変換はまだ)
+
+- FrameRect・InvertRect・CreateRectRgnIndirect は矩形の語を **+0xc (4 語目) から読む** —
+  NULL は +0xc・1 は +0xd・縁またぎは +0xc の語が届く最初の不通のバイトで AV する
+  (framer/crri/invertr の null・in_one・edge が全て一致)。残りの語の順序は未測定
+- ExtTextOutA の矩形は逆に +0 から読む (etorect.wild は mem=1 で一致済み) — API ごとに
+  順序が違うので共有の read_rect_16 を変えるには消費者ごとの測定が要る
+- ExtCreateRegion は RGNDATAHEADER を +8 から読む (extrgn.wild は mem=9)、GetVersionEx 系の
+  構造体は +4 から (vqv.badread は mem=5) — 構造体の読み出し順は API ごとの深い豆
+
 ## 検証の流儀
 
 - `scripts/ci/windows.sh` が三者一致 (Windows 実機・sake 実ホスト・sake 偽ホスト) を確かめる本体
