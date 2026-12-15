@@ -378,7 +378,9 @@ fn mixer_get_dev_caps_a(win: &mut Windows, env: &mut Env<'_>, _: At, [id, caps, 
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn mixer_get_line_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [mixer, addr, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "mixerGetLineInfoA";
-    if !opened(win, mixer) {
+    // 実機は開いたハンドルでなくても装置の番号 (0 から装置数-1) をそのまま受け付ける
+    // (mxsweep プローブ — 番号のある装置は番号で NOERROR)。sake の装置は 0 だけ。
+    if !opened(win, mixer) && mixer != 0 {
         return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
     }
     let [size, destination, source, id] = read_words::<4>(win, env, addr)?.ok_or(unsupported(API, "読めない MIXERLINEA"))?;

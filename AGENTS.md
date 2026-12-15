@@ -183,6 +183,20 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
   枠のある様式ではその場で逐語に読み直して書き戻し、最初に触るのは +4 (top) — 読み書きの
   どちらの失敗も同じ番地で violation (awr.ones/readonly の mem=矩形+4・ip 一致)。残りの語の順は未測定
 
+## 窓の読み出しと枠の幅 (2026-02 winro/framemat プローブで確定)
+
+- **他のアプリの窓でも読み出し系は成功する**: GetWindowRect・GetClientRect・IsWindow・
+  GetWindowLongA は前面の他プロセスの窓で TRUE — エラーは温存。書けない出力先は
+  ERROR_INVALID_WINDOW_HANDLE (0x578) で FALSE (違反を起こさない — winrect.null/ro)
+- WS_EX_STATICEDGE の効き方は枠の族で分かれる: 太い枠・WS_DLGFRAME・題名つきの族があれば
+  四辺から 1 を**引き** (thick 7→6・caption 8/31→7/30・dlgframe 3→2)、無ければ 1 を足す
+  (border 1→2・clientedge 2→3・無印 0→1)。clientedge は常に 2 を足す。WINDOWEDGE (0x100) は
+  題名つきの窓に何も足さない
+- RegOpenKeyExA: HKEY_CURRENT_USER\Environment は実機に在る (regopen.hkcu) — HKCR/HKCC の
+  Environment は無い (ERROR_FILE_NOT_FOUND)
+- mixerGetLineInfoA は装置の番号をそのまま受け付ける (0 から装置数-1 — mxsweep プローブ)。
+  winmm の古い流儀でハンドルでなくても番号が効く
+
 ## membad プローブの運用 (2026-02 キャンペーンで確立)
 
 - 行の配置: 通る行は主ゾーン (最初から)、unsupported で止まる行は**本当の末尾**。

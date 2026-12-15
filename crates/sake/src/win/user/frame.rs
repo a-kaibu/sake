@@ -315,11 +315,19 @@ pub fn insets(style: u32, ex_style: u32, menu: bool) -> Insets {
         border = border.saturating_add(EDGE);
         top = top.saturating_add(EDGE);
     }
-    // 実機: WS_EX_STATICEDGE は四辺に 1 を足し (frameadj.ex_static)、WS_EX_DLGMODALFRAME は
-    // 枠の無い様式に 3 の枠を与える (frameadj.ex_dlgmodal — 組合せは測っていない)。
+    // 実機: WS_EX_STATICEDGE の効き方は枠の族で分かれる (framemat プローブの行列で測定) —
+    // 太い枠・WS_DLGFRAME・題名つきの枠の族があるときは四辺から 1 を引き (thick 7→6・caption 8/31→7/30・
+    // dlgframe 3→2)、無ければ 1 を足す (border 1→2・clientedge 2→3・無印 0→1)。
+    // WS_EX_DLGMODALFRAME は枠の無い様式に 3 の枠を与える (frameadj.ex_dlgmodal — 組合せは測っていない)。
     if ex_style & 0x2_0000 != 0 {
-        border = border.saturating_add(1);
-        top = top.saturating_add(1);
+        let family = style & WS_THICKFRAME != 0 || edges == WS_DLGFRAME || edges == WS_CAPTION;
+        if family {
+            border = border.saturating_sub(1);
+            top = top.saturating_sub(1);
+        } else {
+            border = border.saturating_add(1);
+            top = top.saturating_add(1);
+        }
     }
     if ex_style & 0x1 != 0 && border == 0 {
         border = 3;
@@ -495,6 +503,22 @@ fn adjust(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At, [rect
 
 /// `hwnd` の長方形 (`pick` が選ぶ) を `rect` に書く。
 ///
+/// 長方形を出力先に書く: 実機は書けない出力先を ERROR_INVALID_WINDOW_HANDLE で FALSE とする
+/// (違反を起こさない — membad プローブの winrect.null/ro・clientr.ro)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 書ければ TRUE。書けなければ ERROR_INVALID_WINDOW_HANDLE で FALSE
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn write_rect_graceful(win: &mut Windows, env: &mut Env<'_>, at: At, addr: u32, rect: Rect) -> Result<Reply, End> {
+    match env.mem(win.process, |mem| mem.write(Va::new(addr), &rect.bytes()))? {
+        Ok(()) => Ok(Reply::Return(TRUE)),
+        Err(_) => win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0),
+    }
+}
+
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
@@ -507,7 +531,7 @@ fn put_rect(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, rect: u32, 
         Err(reply) => return Ok(reply),
     };
     let picked = pick(window);
-    write_rect(win, env, at, rect, picked, TRUE)
+    write_rect_graceful(win, env, at, rect, picked)
 }
 
 /// # 契約
@@ -517,6 +541,11 @@ fn put_rect(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, rect: u32, 
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_window_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [u32; 2]) -> Result<Reply, End> {
+    // 実機は他のアプリの窓でも読み出しに成功する (membad プローブの winrect.control) —
+    // 幾何は環境の値なのでゼロの長方形を書く。
+    if hwnd == super::input_api::OTHER_APP_WINDOW {
+        return write_rect_graceful(win, env, at, rect, Rect { left: 0, top: 0, right: 0, bottom: 0 });
+    }
     put_rect(win, env, at, hwnd, rect, |window| window.window)
 }
 
@@ -527,17 +556,17 @@ fn get_window_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_client_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [u32; 2]) -> Result<Reply, End> {
+    // 実機は他のアプリの窓でも読み出しに成功する — 幾何は環境の値なのでゼロの長方形を書く。
+    if hwnd == super::input_api::OTHER_APP_WINDOW {
+        return write_rect_graceful(win, env, at, rect, Rect { left: 0, top: 0, right: 0, bottom: 0 });
+    }
     let window = match window_or_fail(win, env, at, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
     let (width, height) = window.client.size();
     let picked = Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() };
-    // 実機は書けない出力先を ERROR_INVALID_WINDOW_HANDLE で FALSE とする (違反を起こさない — membad プローブの clientr.ro)。
-    match env.mem(win.process, |mem| mem.write(Va::new(rect), &picked.bytes()))? {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(_) => win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0),
-    }
+    write_rect_graceful(win, env, at, rect, picked)
 }
 
 /// # 契約

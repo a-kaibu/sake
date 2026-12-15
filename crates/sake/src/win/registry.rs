@@ -188,6 +188,9 @@ impl Default for Registry {
                 registry.add(software, vendor, Known::Partial);
             }
         }
+        // HKEY_CURRENT_USER\Environment は実機に在る (ユーザの環境変数のキー — membad プローブの regopen.hkcu)。
+        // 値の中身は環境のものなのでモデルは存在だけに留める。
+        registry.add(USER_ROOT, "Environment", Known::Partial);
         // 他の予め決まったキーは中身を持たない空の根 — 無い子を開くと実機どおり ERROR_FILE_NOT_FOUND になる (membad プローブの regopen.hkcr/hkcc)。
         // 子の名前は空で尽きている (Known::Names) — 実機に在る子は開けないが、unsupported で止めるよりは答えを返す方が近い。
         for (root, name) in [(CLASSES_ROOT, "HKEY_CLASSES_ROOT"), (USERS_ROOT, "HKEY_USERS"), (PERF_ROOT, "HKEY_PERFORMANCE_DATA"), (CONFIG_ROOT, "HKEY_CURRENT_CONFIG"), (DYN_ROOT, "HKEY_DYN_DATA")] {
