@@ -267,6 +267,30 @@ pub(crate) fn read_rect_16(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) 
     Ok(Ok([le_i32_at(&bytes, 0), le_i32_at(&bytes, 1), le_i32_at(&bytes, 2), le_i32_at(&bytes, 3)]))
 }
 
+/// [`read_rect_16`] と同じだが、実機の FrameRect・InvertRect・CreateRectRgnIndirect と同じく
+/// +0xc (4 語目) から読む (membad プローブの framer/invertr/crri — NULL は +0xc・縁またぎは
+/// +0xc の語の届く最初の不通のバイトで access violation)。残りの語の順序は測っていない。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: [左, 上, 右, 下]。読めなければ呼び出し元のスレッドの access violation の答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+pub(crate) fn read_rect_bottom_first(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
+    // 4 語目を先に読む — 違反の番地が実機と同じところで起きる。
+    let last = match read_bytes::<4>(win, env, at, addr.wrapping_add(12))? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let rest = match read_bytes::<12>(win, env, at, addr)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    let bottom = i32::from_le_bytes(last);
+    Ok(Ok([le_i32_at(&rest, 0), le_i32_at(&rest, 1), le_i32_at(&rest, 2), bottom]))
+}
+
 pub(crate) const TRUE: u32 = 1;
 pub(crate) const FALSE: u32 = 0;
 /// 現在のプロセスと現在のスレッドを表す疑似ハンドル。

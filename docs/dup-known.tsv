@@ -20,7 +20,6 @@ fragment	crates/sake/src/win/ddraw/surface.rs#get_surface_desc crates/sake/src/w
 exact	crates/sake/src/win/ddraw/api.rs#guid crates/sake/src/win/dsound/api.rs#guid	GUID の小さい端の並べ方は COM の規格そのもので、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 exact	crates/sake/src/win/ddraw/api.rs#write_out crates/sake/src/win/dsound/api.rs#dwrite	ゲストメモリへの書き出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 fragment	crates/sake/src/win/ddraw/api.rs#read_in crates/sake/src/win/dsound/api.rs#dread	ゲストメモリの読み出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
-fragment	crates/sake/src/win/gdi/draw.rs#fill_rect crates/sake/src/win/gdi/draw.rs#invert_rect	RECT の検査と装置の座標への写しは矩形を扱う関数に共通の骨格で、画素の変え方 (ブラシと反転) は別。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#read_points crates/sake/src/win/gdi/draw.rs#set_position_to_point	点の列を読む骨格は共通だが、片方は装置に変換して集め、片方は論理のまま位置だけを移す。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#draw_arc_shape crates/sake/src/win/gdi/draw.rs#rectangle crates/sake/src/win/gdi/draw.rs#round_rect	装置の座標への写しと逆転の正規化は矩形を扱う関数に共通の骨格で、描く中身は別。意図した写し
 fragment	crates/sake/src/win/gdi/regions/ellipseframe.rs#measured_pen_fill_rows crates/sake/src/win/gdi/regions/elliptic.rs#measured_rows	生成した表を引く骨格は同じだが、表と返り値の形は別。小さい断片なので意図した写し

@@ -298,7 +298,8 @@ fn set_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, l, t, r, b]: [u
 fn create_rect_rgn_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "CreateRectRgnIndirect";
     // 実機は矩形を検証しない — NULL・野性・縁のどれでも access violation (membad プローブの crri.*)。
-    let [l, t, r, b] = match read_rect_16(win, env, at, rect)? {
+    // 語は +0xc から読む (crri.null/in_one/edge の違反の番地)。
+    let [l, t, r, b] = match crate::win::api::read_rect_bottom_first(win, env, at, rect)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };

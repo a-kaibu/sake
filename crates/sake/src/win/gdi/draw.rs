@@ -5026,7 +5026,8 @@ pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect
     let Some(brush) = win.gdi.brush(Hgdi(brush)) else {
         return Ok(Reply::Return(0));
     };
-    let [left, top, right, bottom] = match read_rect(win, env, at, rect)? {
+    // 実機は矩形を +0xc の語から読む (membad プローブの framer.null/in_one/edge)。
+    let [left, top, right, bottom] = match crate::win::api::read_rect_bottom_first(win, env, at, rect)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
@@ -5067,7 +5068,8 @@ pub(crate) fn invert_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rec
         return Ok(reply);
     }
     let target = target(win, API, dc)?;
-    let [mut left, mut top, mut right, mut bottom] = match read_rect(win, env, at, rect)? {
+    // 実機は矩形を +0xc の語から読む (membad プローブの invertr.null/in_one/edge)。
+    let [mut left, mut top, mut right, mut bottom] = match crate::win::api::read_rect_bottom_first(win, env, at, rect)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
