@@ -167,11 +167,77 @@ impl Font {
 /// - 前: なし
 /// - 後: 一致する登録があれば添字 + 1、無ければ 0 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 fn match_memfont(win: &Windows, face: &[u8]) -> u32 {
-    let want: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
+    let want = face_units(face);
+    if want.is_empty() {
+        return 0;
+    }
     for (index, (_, ttf)) in win.gdi.memfonts.iter().enumerate() {
-        let have: Vec<u8> = ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
-        if !have.is_empty() && have == want {
+        if ttf.families.iter().any(|name| fold_units(name) == want) {
             return u32::try_from(index).unwrap_or(0).saturating_add(1);
+        }
+    }
+    0
+}
+
+/// UTF-16 の並びの ASCII を小文字に畳む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: ASCII の大文字だけ小文字にした並び
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn fold_units(units: &[u16]) -> Vec<u16> {
+    let folded: Vec<u16> = units.iter().map(|&u| if u < 0x80 { u16::from(u8::try_from(u).unwrap_or(0).to_ascii_lowercase()) } else { u }).collect();
+    let end = folded.iter().position(|&u| u == 0).unwrap_or(folded.len());
+    folded[..end].to_vec()
+}
+
+/// cp932 の名前 (最初の NUL まで) を UTF-16 にして ASCII を畳んだもの。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 変換できないバイトは置き換えた UTF-16 の並び (ASCII は小文字)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn face_units(face: &[u8]) -> Vec<u16> {
+    let bytes: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().to_vec();
+    if bytes.is_empty() {
+        return Vec::new();
+    }
+    fold_units(&cp932::decode(&bytes, Invalid::Replace).unwrap_or_default())
+}
+
+/// システムのフォントの候補 (Windows に付属するフォントのファイルの名前)。
+const SYSTEM_FONT_FILES: [&str; 4] = ["msgothic.ttc", "msmincho.ttc", "meiryo.ttc", "meiryob.ttc"];
+
+/// システムのフォントを名前で探して載せ、登録の添字 + 1 を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 名前 (cp932) に一致するファミリ名を持つ面がシステムのフォントにあれば、memfonts に載せて添字 + 1。無ければ 0。ファイルのバイト列は win.gdi.system_font_files に覚える (無いファイルも覚えて再び読まない)
+/// - 変える: env, win.gdi
+/// - 失敗: 何も変えない
+fn load_system_font(win: &mut Windows, env: &mut Env<'_>, face: &[u8]) -> u32 {
+    let want = face_units(face);
+    if want.is_empty() {
+        return 0;
+    }
+    for name in SYSTEM_FONT_FILES {
+        if !win.gdi.system_font_files.contains_key(name) {
+            let bytes = env.host.system_font_file(name);
+            win.gdi.system_font_files.insert(name, bytes);
+        }
+        let Some(Some(bytes)) = win.gdi.system_font_files.get(name) else { continue };
+        let Some(faces) = super::ttf::face_families(bytes) else { continue };
+        for (index, names) in faces.iter().enumerate() {
+            if names.iter().any(|units| fold_units(units) == want) {
+                let Some(ttf) = super::ttf::parse_face(bytes, index) else { break };
+                win.gdi.memfonts.push((0, ttf));
+                return u32::try_from(win.gdi.memfonts.len()).unwrap_or(0);
+            }
         }
     }
     0
@@ -193,6 +259,9 @@ fn create_font_indirect_a(win: &mut Windows, env: &mut Env<'_>, at: At, [logfont
     };
     let mut font = Font::from_logfont(&bytes);
     font.memfont = match_memfont(win, &font.face);
+    if font.memfont == 0 {
+        font.memfont = load_system_font(win, env, &font.face);
+    }
     let handle = win.gdi.insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -228,6 +297,9 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 14]) 
     }
     let mut font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face, memfont: 0 };
     font.memfont = match_memfont(win, &font.face);
+    if font.memfont == 0 {
+        font.memfont = load_system_font(win, env, &font.face);
+    }
     if win.code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, "932 の画面で CP932 として正しくない名前"));
     }

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, SystemFonts, Ticket, Transfer};
 use crate::guest::{host_len, len64};
 
 /// OS の機能を使うホスト。
@@ -561,5 +561,16 @@ mod tests {
         let mut japanese = files.clone();
         japanese.file = "ゲーム.com".to_owned();
         assert_eq!(japanese.with(|program| program.exe.len()).unwrap(), 5);
+    }
+}
+
+impl SystemFonts for NativeHost {
+    fn system_font_file(&mut self, name: &str) -> Option<Vec<u8>> {
+        // 名前は互換層が決める固定の一覧だけ — 区切りを含むものは開かない。
+        if name.bytes().any(|b| b == b'/' || b == 0x5c || b == 0) || name.len() > 64 {
+            return None;
+        }
+        let root = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from("C:\\Windows"), PathBuf::from);
+        fs::read(root.join("Fonts").join(name)).ok()
     }
 }

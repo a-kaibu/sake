@@ -3,7 +3,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 
-use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Screen, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Screen, Sound, Speaker, Storage, StorageError, Stream, SystemFonts, Ticket, Transfer};
 
 impl<T: Storage + ?Sized> Storage for &mut T {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
@@ -96,5 +96,11 @@ impl<T: Input + ?Sized> Input for &mut T {
 
     fn next_input(&mut self) -> Option<Instant> {
         (**self).next_input()
+    }
+}
+
+impl<T: SystemFonts + ?Sized> SystemFonts for &mut T {
+    fn system_font_file(&mut self, name: &str) -> Option<Vec<u8>> {
+        (**self).system_font_file(name)
     }
 }

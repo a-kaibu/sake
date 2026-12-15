@@ -9,7 +9,7 @@ use super::api::{dc_ref_of, read_guest, write_guest};
 use super::Hgdi;
 
 mod abi;
-mod encoding;
+pub(crate) mod encoding;
 mod metrics;
 
 pub(crate) use metrics::memfont_extra;

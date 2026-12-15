@@ -430,6 +430,8 @@ pub struct Gdi {
     dead_bitmaps: BTreeSet<Hgdi>,
     /// AddFontMemResourceEx で登録したフォント (ハンドルと読んだフォント)。同じフォントを重ねて登録できる (参照で数える)。
     pub(crate) memfonts: Vec<(u32, ttf::Ttf)>,
+    /// システムのフォントのファイルのバイト列 (名前から。無いファイルは `None` で覚えて再び読まない)。
+    pub(crate) system_font_files: std::collections::BTreeMap<&'static str, Option<Vec<u8>>>,
     /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
     pub(crate) next_memfont: u32,
 }
@@ -441,7 +443,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), dead_bitmaps: BTreeSet::new(), memfonts: Vec::new(), next_memfont: 1 }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), dead_bitmaps: BTreeSet::new(), memfonts: Vec::new(), system_font_files: std::collections::BTreeMap::new(), next_memfont: 1 }
     }
 }
 

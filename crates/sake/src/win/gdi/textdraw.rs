@@ -23,21 +23,28 @@ pub static APIS: [Api; 2] = [
     api!("gdi32", "ExtTextOutA", ext_text_out_a, 8),
 ];
 
-/// 文字列のバイトを符号位置に (測ったのは ASCII)。
+/// 文字列のバイトを符号位置に (cp932。正しくない単位は U+30FB — 実機の cp932 変換に同じ)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: ASCII (0x20 から 0x7E) でないバイトがあれば `None`
+/// - 拒む: なし
 /// - 後: 符号位置の列
-fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
+fn cps_of(bytes: &[u8]) -> Vec<u32> {
+    use crate::win::codepage::cp932::{self, Invalid};
+    use crate::win::gdi::text::encoding;
     let mut out = Vec::new();
-    for &b in bytes {
-        if !(0x20..=0x7E).contains(&b) {
-            return None;
-        }
-        out.push(u32::from(b));
+    for unit in encoding::units(bytes) {
+        let raw: Vec<u8> = match unit.trail() {
+            Some(trail) => vec![unit.first(), trail],
+            None => vec![unit.first()],
+        };
+        let cp = match cp932::decode(&raw, Invalid::Fail) {
+            Ok(decoded) => u32::from(decoded.first().copied().unwrap_or(0)),
+            Err(_) => 0x30FB,
+        };
+        out.push(cp);
     }
-    Some(out)
+    out
 }
 
 /// 文字ごとのペンの進み: dx の列があればその値、無ければ幅に文字の間隔を足したもの。
@@ -220,7 +227,7 @@ fn drawing_codes(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, dc
     // 実機: 入力の検査 (読めない文字列・矩形) はフォントの種類に関わらず先に起こる
     // (membad プローブの etorect.wild/edge — 既定のフォントでも読めない矩形は違反になる)。
     // 描画自体の拒否は draw_text の頭にある。
-    cps_of(&bytes).map(Ok).ok_or(unsupported(api, "ASCII でない文字"))
+    Ok(Ok(cps_of(&bytes)))
 }
 
 /// GDI の TextOutA: 文字列を描く。
@@ -230,7 +237,7 @@ fn drawing_codes(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, dc
 ///
 /// # 契約
 /// - 前: `text` に長さの分だけゲストのメモリがある
-/// - 拒む: メモリのフォントでないフォント、ASCII でない文字、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
+/// - 拒む: メモリのフォントでないフォント、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE。最後のエラーは変えない @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 読むために借りる。描きかけで止まることがある
@@ -258,7 +265,7 @@ fn text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, text, len
 ///
 /// # 契約
 /// - 前: `text` に長さの分だけゲストのメモリがある。`dx` が NULL でなければ文字の数の INT がある
-/// - 拒む: メモリのフォントでないフォント、ASCII でない文字、読めない文字列か矩形か dx、測っていない選択肢、拡大のある装置、走査変換できないグリフなら `End`
+/// - 拒む: メモリのフォントでないフォント、読めない文字列か矩形か dx、測っていない選択肢、拡大のある装置、走査変換できないグリフなら `End`
 /// - 後: 選択肢に従って文字列を描いて TRUE。最後のエラーは変えない @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 読むために借りる。描きかけで止まることがある

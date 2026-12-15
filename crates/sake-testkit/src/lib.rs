@@ -429,6 +429,9 @@ pub const GDITEXT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gditext.exe
 /// GDI のフォントとテキストの計測のゲスト (`guest/gdifont.c`)。
 pub const GDIFONT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdifont.exe"));
 
+/// システムのフォントの計測のゲスト (`guest/gdifontsys.c`)。
+pub const GDIFONTSYS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdifontsys.exe"));
+
 /// GDI のテキスト描画のゲスト (`guest/gdidraw.c`)。
 pub const GDIDRAW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdidraw.exe"));
 /// DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。
@@ -507,6 +510,8 @@ pub const GDICLIP_GOLDEN: &[u8] = include_bytes!("../../../guest/gdiclip.golden"
 pub const GDITEXT_GOLDEN: &[u8] = include_bytes!("../../../guest/gditext.golden");
 /// Windows の実機で測った gdifont の出力。
 pub const GDIFONT_GOLDEN: &[u8] = include_bytes!("../../../guest/gdifont.golden");
+/// Windows の実機で測った gdifontsys の出力。
+pub const GDIFONTSYS_GOLDEN: &[u8] = include_bytes!("../../../guest/gdifontsys.golden");
 
 /// Windows の実機で測った gdidraw の出力。
 pub const GDIDRAW_GOLDEN: &[u8] = include_bytes!("../../../guest/gdidraw.golden");
@@ -660,6 +665,8 @@ pub const GDITEXT_EXIT: u32 = 42;
 
 /// gdifont の実機での終了コード。
 pub const GDIFONT_EXIT: u32 = 42;
+/// gdifontsys の終了コード。
+pub const GDIFONTSYS_EXIT: u32 = 42;
 
 /// gdidraw の実機での終了コード。
 pub const GDIDRAW_EXIT: u32 = 42;

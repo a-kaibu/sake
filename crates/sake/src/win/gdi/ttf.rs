@@ -45,6 +45,8 @@ pub struct Ttf {
     pub cmap: Vec<(u32, u16)>,
     /// 名前 1 (ファミリ。UTF-16 のまま保持)。
     pub family: Vec<u16>,
+    /// プラットフォーム 3 の全ての言語の名前 1 (ファミリ。UTF-16 のまま保持。0x409 のものは family と同じ)。
+    pub families: Vec<Vec<u16>>,
 }
 
 impl Clone for Ttf {
@@ -60,6 +62,7 @@ impl Clone for Ttf {
             glyphs: self.glyphs.clone(),
             cmap: self.cmap.clone(),
             family: self.family.clone(),
+            families: self.families.clone(),
         }
     }
 }
@@ -123,21 +126,43 @@ impl Tables<'_> {
     }
 }
 
-/// 表の一覧: (タグ、表のバイト列) の並び。
+/// フォントの面の位置の並び。ただの TrueType なら [0]、TTC なら各面の位置。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: ヘッダか一覧を読めなければ `None`
-/// - 後: 表のタグとバイト列の並び
-fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
+/// - 拒む: 見出しを読めなければ `None`
+/// - 後: TrueType なら [0]。TTC (ttcf) なら面ごとのディレクトリの位置の並び
+fn face_offsets(bytes: &[u8]) -> Option<Vec<usize>> {
     let r = Reader { bytes };
-    if r.u32(0)? != 0x0001_0000 {
+    if r.u32(0)? == 0x0001_0000 {
+        return Some(vec![0]);
+    }
+    if r.u32(0)? != 0x7474_6366 {
         return None;
     }
-    let count = usize::from(r.u16(4)?);
+    let count = usize::try_from(r.u32(8)?).ok()?;
+    let mut offsets = Vec::new();
+    for i in 0..count {
+        offsets.push(usize::try_from(r.u32(12usize.checked_add(i.checked_mul(4)?)?)?).ok()?);
+    }
+    Some(offsets)
+}
+
+/// 表の一覧: (タグ、表のバイト列) の並び。
+///
+/// # 契約
+/// - 前: `base` はフォントの面のディレクトリの位置 (ただの TrueType なら 0)
+/// - 拒む: ヘッダか一覧を読めなければ `None`
+/// - 後: 表のタグとバイト列の並び。表の位置はファイルの先頭から (TTC でも絶対)
+fn tables_at(bytes: &[u8], base: usize) -> Option<Tables<'_>> {
+    let r = Reader { bytes };
+    if r.u32(base)? != 0x0001_0000 {
+        return None;
+    }
+    let count = usize::from(r.u16(base.checked_add(4)?)?);
     let mut out = Vec::new();
     for i in 0..count {
-        let at = 12usize.checked_add(i.checked_mul(16)?)?;
+        let at = base.checked_add(12usize.checked_add(i.checked_mul(16)?)?)?;
         let tag: [u8; 4] = bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
         let offset = usize::try_from(r.u32(at.checked_add(8)?)?).ok()?;
         let length = usize::try_from(r.u32(at.checked_add(12)?)?).ok()?;
@@ -353,14 +378,44 @@ fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyp
     Some(glyphs)
 }
 
-/// フォントのバイト列を読む。
+/// フォントのバイト列の面のファミリ名の並び (TTC の面の選択に使う)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 見出しか名前表を読めなければ `None`
+/// - 後: 面ごとのファミリ名 (全ての言語) の並び @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
+pub fn face_families(bytes: &[u8]) -> Option<Vec<Vec<Vec<u16>>>> {
+    let mut out = Vec::new();
+    for offset in face_offsets(bytes)? {
+        let list = tables_at(bytes, offset)?;
+        let names = match list.get(b"name") {
+            Some(name) => family_names(name)?.into_iter().map(|(_, units)| units).collect(),
+            None => Vec::new(),
+        };
+        out.push(names);
+    }
+    Some(out)
+}
+
+/// フォントのバイト列を読む。TTC なら最初の面。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: TrueType でない、読めない表、複合のグリフがあれば `None`
 /// - 後: 読んだフォント @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
-    let list = tables(bytes)?;
+    parse_face(bytes, 0)
+}
+
+/// フォントのバイト列の `face` 番目の面を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: TrueType でない、面が無い、読めない表、複合のグリフがあれば `None`
+/// - 後: 読んだフォント @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
+pub fn parse_face(bytes: &[u8], face: usize) -> Option<Ttf> {
+    let offset = *face_offsets(bytes)?.get(face)?;
+    let list = tables_at(bytes, offset)?;
     let head = list.get(b"head")?;
     if head.u32(12)? != 0x5F0F_3CF5 {
         return None;
@@ -387,23 +442,25 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
         None => false,
     };
     let glyphs = outlines(&list, num_glyphs, long_loca)?;
-    let family = match list.get(b"name") {
-        Some(name) => family_name(name)?,
+    let named = match list.get(b"name") {
+        Some(name) => family_names(name)?,
         None => Vec::new(),
     };
+    let family = named.iter().find(|(language, _)| *language == 0x409).map_or_else(Vec::new, |(_, units)| units.clone());
+    let families = named.into_iter().map(|(_, units)| units).collect();
     let cmap = match list.get(b"cmap") {
         Some(cmap) => character_map(cmap)?,
         None => Vec::new(),
     };
-    Some(Ttf { upm, head_box, hhea, num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family })
+    Some(Ttf { upm, head_box, hhea, num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family, families })
 }
 
 /// # 契約
 /// - 前: name は名前表
 /// - 拒む: レコードまたは名前を読み取れなければ `None`
-/// - 後: (3, 1, 0x409, 1) に一致する最後のファミリ名。無ければ空
-fn family_name(name: Reader<'_>) -> Option<Vec<u16>> {
-    let mut family = Vec::new();
+/// - 後: (3, 1, 言語, 1) に一致するファミリ名を (言語, 名前) で言語ごとに集めた並び (同じ言語は最後のもの)。無ければ空
+fn family_names(name: Reader<'_>) -> Option<Vec<(u16, Vec<u16>)>> {
+    let mut by_language: Vec<(u16, Vec<u16>)> = Vec::new();
     let count = usize::from(name.u16(2)?);
     let storage = usize::from(name.u16(4)?);
     for i in 0..count {
@@ -412,7 +469,7 @@ fn family_name(name: Reader<'_>) -> Option<Vec<u16>> {
         let encoding = name.u16(at.checked_add(2)?)?;
         let language = name.u16(at.checked_add(4)?)?;
         let id = name.u16(at.checked_add(6)?)?;
-        if (platform, encoding, language, id) == (3, 1, 0x409, 1) {
+        if (platform, encoding, id) == (3, 1, 1) {
             let length = usize::from(name.u16(at.checked_add(8)?)?);
             let offset = usize::from(name.u16(at.checked_add(10)?)?);
             let base = storage.checked_add(offset)?;
@@ -420,10 +477,13 @@ fn family_name(name: Reader<'_>) -> Option<Vec<u16>> {
             for k in 0..length.checked_div(2)? {
                 units.push(name.u16(base.checked_add(k.checked_mul(2)?)?)?);
             }
-            family = units;
+            match by_language.iter_mut().find(|(lang, _)| *lang == language) {
+                Some((_, kept)) => *kept = units,
+                None => by_language.push((language, units)),
+            }
         }
     }
-    Some(family)
+    Some(by_language)
 }
 
 /// # 契約

@@ -222,3 +222,11 @@ reason = "レジストリの API 群と共通の部品 (名前の読み出し・
 covered_by = [
     "crates/sake/tests/registry.rs#the_default_host_matches_windows",
 ]
+
+[[exception]]
+rule = "file-size"
+location = "crates/sake/src/host/fake.rs"
+reason = "記憶域・時計・画面・音・入力・システムのフォントの備えを 1 つの模型として保つ。分けると偽のホストの振る舞いの対応が離れて読めない"
+covered_by = [
+    "crates/sake/tests/gdifontsys.rs#the_gdifontsys_scenario_matches_windows",
+]

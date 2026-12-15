@@ -12,7 +12,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, SystemFonts, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -417,5 +417,11 @@ impl Control for Scripted {
     /// - 変える: なし
     fn halted(&mut self) -> bool {
         self.missing.is_some() || self.halt_after.is_some_and(|after| self.ran >= after)
+    }
+}
+
+impl SystemFonts for Scripted {
+    fn system_font_file(&mut self, _name: &str) -> Option<Vec<u8>> {
+        None
     }
 }
