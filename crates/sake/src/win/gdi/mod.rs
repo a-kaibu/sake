@@ -342,23 +342,23 @@ impl DcState {
             );
         }
         let (xf, yf) = if identity {
-            (f64::from(x), f64::from(y))
+            (xform::int_f32(x), xform::int_f32(y))
         } else {
             xform::world_transform(&self.mapping.world, x, y)
         };
-        let axis = |value: f64, window: i32, viewport_ext: i32, window_ext: i32, viewport: i32| -> i64 {
-            let shifted = value - f64::from(window);
-            let scaled = if viewport_ext == window_ext {
-                shifted
-            } else if window_ext == 0 {
+        let axis = |value: f32, window: i32, viewport_ext: i32, window_ext: i32, viewport: i32| -> i64 {
+            // 単精度の逐次 (xfprobe4-7 で実測): 入力は int_f32 に丸まり、伸幅の比は f32 で
+            // 前計算した ve/we の積、原点の加減も f32。最後に一度だけ半は上へ丸める。
+            let shifted = value - xform::int_f32(window);
+            let scaled = if window_ext == 0 {
                 0.0
             } else {
-                shifted * f64::from(viewport_ext) / f64::from(window_ext)
+                shifted * (xform::int_f32(viewport_ext) / xform::int_f32(window_ext))
             };
-            let total = scaled + f64::from(viewport);
+            let total = scaled + xform::int_f32(viewport);
             // 最近接で半は常に上へ (floor(v + 0.5) — kikizake xform worldorg-0: 12.5 は 13 で -6.5 は -6、
             // aniso-3 の -22.5 は -22)。
-            return xform::round_half_up(total);
+            return xform::round_half_up(f64::from(total));
         };
         (
             axis(xf, self.window.0, self.mapping.viewport_ext.0, self.mapping.window_ext.0, self.viewport.0),

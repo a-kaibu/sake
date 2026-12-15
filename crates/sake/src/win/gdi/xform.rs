@@ -654,24 +654,23 @@ fn dp_to_logical(state: &DcState, x: i32, y: i32) -> (i64, i64) {
             i64::from(y).saturating_sub(i64::from(state.viewport.1)).saturating_add(i64::from(state.window.1)),
         );
     }
-    let axis = |value: i32, viewport: i32, viewport_ext: i32, window_ext: i32, window: i32| -> f64 {
-        let shifted = f64::from(value) - f64::from(viewport);
-        let unscaled = if viewport_ext == window_ext {
-            shifted
-        } else if viewport_ext == 0 {
+    let axis = |value: i32, viewport: i32, viewport_ext: i32, window_ext: i32, window: i32| -> f32 {
+        // 逆変換も単精度の逐次 (xfprobe8/9 で実測: 1334556 x 11/7 は厳密なら 2097159 だが
+        // 実機は 2097160 — f32 の比の積に丸まる形)。順変換と同じく入力は int_f32 を経る。
+        let shifted = int_f32(value) - int_f32(viewport);
+        let unscaled = if viewport_ext == 0 {
             0.0
         } else {
-            shifted * f64::from(window_ext) / f64::from(viewport_ext)
+            shifted * (int_f32(window_ext) / int_f32(viewport_ext))
         };
-        unscaled + f64::from(window)
+        unscaled + int_f32(window)
     };
     let (mut lx, mut ly) = (axis(x, state.viewport.0, m.viewport_ext.0, m.window_ext.0, state.window.0), axis(y, state.viewport.1, m.viewport_ext.1, m.window_ext.1, state.window.1));
     if !identity {
         let w = &m.world;
-        let widen = |bits: u32| f64::from(f32::from_bits(bits));
-        let (m11, m12) = (widen(w.m11), widen(w.m12));
-        let (m21, m22) = (widen(w.m21), widen(w.m22));
-        let (dx, dy) = (widen(w.dx), widen(w.dy));
+        let (m11, m12) = (f32::from_bits(w.m11), f32::from_bits(w.m12));
+        let (m21, m22) = (f32::from_bits(w.m21), f32::from_bits(w.m22));
+        let (dx, dy) = (f32::from_bits(w.dx), f32::from_bits(w.dy));
         let det = m11 * m22 - m12 * m21;
         if det != 0.0 {
             let (xf, yf) = (lx - dx, ly - dy);
@@ -681,7 +680,7 @@ fn dp_to_logical(state: &DcState, x: i32, y: i32) -> (i64, i64) {
             ly = ry;
         }
     }
-    (round_half_up(lx), round_half_up(ly))
+    (round_half_up(f64::from(lx)), round_half_up(f64::from(ly)))
 }
 
 /// 浮動小数点を半は上への最近接の整数にする (floor(v + 0.5) — kikizake xform worldorg-0:
@@ -734,20 +733,57 @@ pub fn round_half_up(v: f64) -> i64 {
     i64::try_from(signed).unwrap_or(if sign == 0 { i64::MAX } else { i64::MIN })
 }
 
+/// i32 を最も近い f32 に丸める (最近接・同距離なら偶数 — ハードウェアの整数→浮動小数点の
+/// 変換と同じ)。2^24 までは厳密で、それを超えると下位の桁が落ちる: 543452197 は 543452224 に
+/// 丸まる (xfprobe4/5 で実測 — LPtoDP の入力はこの変換を経てから縮尺に掛かる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 失敗しない
+/// - 後: v に最も近い f32 (同距離なら偶数の桁) @test(sake::gdixform gdixform::the_gdixform_scenario_matches_windows)
+/// - 変える: なし
+#[must_use]
+pub fn int_f32(v: i32) -> f32 {
+    let mag = v.unsigned_abs();
+    if mag == 0 {
+        return 0.0;
+    }
+    let top = 31 - mag.leading_zeros();
+    let mut exp = 127 + top;
+    let significand = if top <= 23 {
+        mag << (23 - top)
+    } else {
+        let shift = top - 23;
+        let half = 1u32 << (shift - 1);
+        let mut kept = mag >> shift;
+        let dropped = mag & ((1u32 << shift) - 1);
+        if dropped > half || (dropped == half && kept & 1 == 1) {
+            kept += 1;
+            if kept == 1 << 24 {
+                kept >>= 1;
+                exp += 1;
+            }
+        }
+        kept
+    };
+    let bits = (u32::from(v < 0) << 31) | (exp << 23) | (significand & 0x007f_ffff);
+    f32::from_bits(bits)
+}
+
 /// 論理の座標に世界の変換を掛ける (行ベクトル x 行列)。丸めずに返す — 丸めは写像の最後に一度だけ。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: 失敗しない
-/// - 後: 変換の結果 (倍精度) @test(sake::gdixform gdixform::the_gdixform_scenario_matches_windows)
+/// - 後: 変換の結果 (単精度 — 実機の写像は単精度の逐次、xfprobe4-7 で確定) @test(sake::gdixform gdixform::the_gdixform_scenario_matches_windows)
 /// - 変える: なし
 #[must_use]
-pub fn world_transform(m: &Xform, x: i32, y: i32) -> (f64, f64) {
-    // 倍精度で計算する — 単精度の逐次丸めとの差は深井戸 (kikizake xform world-* の残り)。
-    let (xf, yf) = (f64::from(x), f64::from(y));
-    let widen = |bits: u32| f64::from(f32::from_bits(bits));
-    let (m11, m12) = (widen(m.m11), widen(m.m12));
-    let (m21, m22) = (widen(m.m21), widen(m.m22));
-    let (dx, dy) = (widen(m.dx), widen(m.dy));
+pub fn world_transform(m: &Xform, x: i32, y: i32) -> (f32, f32) {
+    // 単精度の逐次 — xfprobe6/7 で実測: 3301030 x 7/11 は厳密なら 2100655 だが実機は 2100656
+    // (f32 で前計算した比の積が f32 に丸まる形)。入力は int_f32 の変換を経る。
+    let (xf, yf) = (int_f32(x), int_f32(y));
+    let (m11, m12) = (f32::from_bits(m.m11), f32::from_bits(m.m12));
+    let (m21, m22) = (f32::from_bits(m.m21), f32::from_bits(m.m22));
+    let (dx, dy) = (f32::from_bits(m.dx), f32::from_bits(m.dy));
     (xf * m11 + yf * m21 + dx, xf * m12 + yf * m22 + dy)
 }
