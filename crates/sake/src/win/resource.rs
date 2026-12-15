@@ -97,7 +97,8 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
     };
     // 実機は資源のディレクトリの無いモジュールでも (membad プローブの nores.self)、
     // 資源があっても文字列の表が無ければ (loadstr.control — 版の情報だけの exe)、
-    // 同じく graceful に「無い」とする — 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。
+    // 同じく graceful に「無い」とする — 0 を書いて 0 と ERROR_RESOURCE_TYPE_NOT_FOUND
+    // (種類の検査が先 — FindResourceA と同じ順序)。
     let missing = resources.is_none_or(|resources| resources.all().all(|(kind, _, _)| *kind != Key::Id(RT_STRING)));
     if missing {
         if room != 0 {
@@ -105,7 +106,7 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
                 return Ok(reply);
             }
         }
-        return win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0);
+        return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }
     let Some(resources) = resources else { return Err(state("文字列の表の有無")) };
     let block = u16::try_from(((id & 0xFFFF) / BLOCK).saturating_add(1)).map_err(|_| unsupported(API, "塊の番号"))?;

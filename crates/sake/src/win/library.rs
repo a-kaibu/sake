@@ -105,7 +105,7 @@ pub(super) fn module_stem(name: &str) -> &str {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 名前が読めなければ例外。260 バイトを超える名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
-/// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::modules modules::the_default_host_matches_windows) @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 後: 見つかれば基底。"\\" で始まる名前は NULL と ERROR_BAD_NETPATH、他に無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::modules modules::the_default_host_matches_windows) @test(sake::dynamic dynamic::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 表の DLL のページを置くか最後のエラーを書く途中で止まる
 fn get_module_handle_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
@@ -122,6 +122,11 @@ fn get_module_handle_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
     };
     // 実機は名前をバイトの列として扱う — ASCII 外でも照合するので、バイトを同じ番号の文字に写して保持する (membad プローブの名前系)。
     let text: String = text.iter().map(|&byte| char::from(byte)).collect();
+    // 実機は "\\" で始まる UNC の名前を ERROR_BAD_NETPATH で NULL とする (membad プローブの gmh.unc)。
+    // 区切りを含む他のパスは照合して見付けないだけ (gmh.path — ERROR_MOD_NOT_FOUND)。
+    if text.starts_with("\\") {
+        return win.fail(env, at.thread, WinError::BAD_NETPATH, 0);
+    }
     let found = win.module_named(env, API, &text)?;
     win.module_reply(env, at, found)
 }
