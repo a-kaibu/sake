@@ -104,8 +104,9 @@ fn create_file(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, 
         Named::Fail(error) => return win.fail(env, at.thread, error, INVALID_HANDLE_VALUE),
         Named::Raise(reply) => return Ok(reply),
     };
-    // 実機は最後の部分が DOS のデバイスの名前ならデバイスを開く (membad プローブの cf.nul/con/com1/lpt9txt/nultxt) —
-    // 読めば終端・書けば捨てる。ディレクトリの中身とは無関係に開ける。
+    // 実機は最後の部分が DOS のデバイスの名前ならデバイスを開く (membad プローブの cf.nul/con/com1) —
+    // 読めば終端・書けば捨てる。ディレクトリの中身とは無関係に開ける。拡張子のある名前
+    // (nul.txt・lpt9.txt) はデバイスに行かず普通のファイル (devprobe プローブ — 書いたバイトが読み返せる)。
     if let Some(last) = path.parts().last()
         && super::path::is_device(last)
     {

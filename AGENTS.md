@@ -41,8 +41,13 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
 - 代替データストリーム (`file:stream`) は実機では普通に開ける — 作成もできる。
   membad の cf.stream が失敗したのは `` が C のエスケープで formfeed になるプローブの罠
   (多重層のエスケープに注意 — python 経由で書くときは chr(92) かフォワードスラッシュを使う)
-- NUL・CON・COM1 は実機では開ける — デバイスの意味論が要るので実装は深い
-- このクラスタ (7+7) は正直な unsupported 債務として残す — ゲームは使わない
+- NUL・CON・COM1 は実機では開ける — 裸の名前だけがデバイスで、拡張子のある名前
+  (nul.txt・lpt9.txt) は普通のファイルとして作られる (devprobe プローブ — 書いたバイトが
+  読み返せる)。is_device は拡張子を剥がさず正確な名前だけを見る
+- membad の cf.lpt9txt/nultxt が実機で 0xb7 なのは UAC の仮想化の履歴 — 実機は C:\Windows への
+  書き込みを VirtualStore へ回し、過去の実行でできた VirtualStore 側のファイルが在ると見える。
+  sake は実の C:\Windows を見るので環境の履歴が違えば揃わない — 環境差であって行動差ではない
+- デバイスの意味論の深い部分 (読み書きの内容) は変わらず債務 — ゲームは使わない
 
 ## BITMAPINFO・矩形の入力検証 (2026-02 membad 測定)
 
@@ -196,6 +201,29 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
   Environment は無い (ERROR_FILE_NOT_FOUND)
 - mixerGetLineInfoA は装置の番号をそのまま受け付ける (0 から装置数-1 — mxsweep プローブ)。
   winmm の古い流儀でハンドルでなくても番号が効く
+
+## membad キャンペーンの終着状態 (2026-02 — 照合は発生番号つきの行単位で)
+
+比較可能な全行が一致か記録済みの債務に収束した。残りの分類:
+
+- **割り当て値のノイズ** (原理的に三者は揃わない): atom/ハンドル/ヒープのアドレス値 —
+  atom.control・mutex.*・event.null・secattr.*・gci.control・regclass/regmsg.cp932・
+  findfirst・crri/extrgn.control・heapmake/heapflags・clower*/lcynn (低位は一致)・
+  fontname・pal.*/brushbit.*/cdib*/bfsec 系の GDI ハンドル値・screen.curobj・select.brush_into_dc
+- **構造的債務**: COM の参照数と同一性 (comdd.addref_control・comsurf.addref_dd —
+  界面ごとのオブジェクトモデルが要る)、SetWindowPos の Z 順 (窓マネージャ)、
+  cs.enter_zero (ntdll の内部構造)、istream (メモリのゴミ)、mxline.one (装置数の環境差)
+- **工程履歴の人造物** (単独では sake と同じ答え — プローブ列の内部状態に依存):
+  cmpstr.control (単独では最初の CompareStringA はエラーを消す — krkrboot と一致)、
+  oleload.notimage (単独では err=0 — olprobe2 プローブ。membad では 0x12a が残るが
+  再現には OLE の内部の呼び出し列の模型が要る)、gamma.brush/cdibsect.v4 (型混線と
+  成功経路のエラーは内部の読み出し次第 — メモリ依存で収束しない)
+- **化粧の債務**: dasharc/dashchord の画素数 (破線と実線で同じ差 — 円弧の走査の 1px 級のずれ)
+- kernel32 の互換モジュールは資源のディレクトリを**持つ** (中身は空の模型) —
+  無い種類の検索は DATA ではなく TYPE_NOT_FOUND (frn.mod_k32 は 0x715 で一致)
+- 照合器の罠: プローブは同じ鍵の行を複数出す (cmpstr.control 等) — 発生番号を付けないと
+  行がずれる。ret の 0x100 以上はハンドル割り当てのノイズとして潰すと見通しが良い
+- 実機は gsize.brush で死ぬ (メモリのゴミを辿る) — それより後の行は実機でも測れない
 
 ## membad プローブの運用 (2026-02 キャンペーンで確立)
 

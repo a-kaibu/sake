@@ -109,6 +109,16 @@ impl Windows {
     fn table_named(&self, base: u32) -> Option<String> {
         self.table_modules.iter().find(|(_, module)| module.base == Some(base)).map(|(stem, _)| stem.clone())
     }
+
+    /// 名前 `stem` の表の DLL のハンドル (置いたページ)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: ページを置いていればそのハンドル、無ければ `None` @test(sake::findres findres::the_default_host_matches_windows)
+    pub(super) fn table_base(&self, stem: &str) -> Option<u32> {
+        self.table_modules.get(stem).and_then(|module| module.base)
+    }
 }
 
 /// ゲストの 0 で終わる名前を読む。

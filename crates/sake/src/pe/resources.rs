@@ -39,6 +39,19 @@ pub struct Resources {
 }
 
 impl Resources {
+    /// 空の表: 資源のディレクトリは在るが中身の無いモジュール (kernel32 — membad プローブの
+    /// frn.mod_k32 は種類の無い名前を ERROR_RESOURCE_TYPE_NOT_FOUND とする) のための静的な空。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 何も持たない表 @test(sake::findres findres::the_default_host_matches_windows)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない @test(sake::findres findres::the_default_host_matches_windows)
+    pub const fn empty() -> Resources {
+        Resources { entries: BTreeMap::new() }
+    }
+
     /// 種類 `kind`、名前 `name` の資源の言語ごとの在りか (ディレクトリの順)。
     ///
     /// # 契約

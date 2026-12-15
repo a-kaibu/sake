@@ -36,6 +36,12 @@ impl Windows {
         if hinst == self.image_base {
             return Some(self.image_resources.as_ref());
         }
+        // 実機の kernel32 は資源のディレクトリを持つ (中身は測っていないので空) —
+        // 無い種類は DATA ではなく TYPE_NOT_FOUND になる (membad プローブの frn.mod_k32 は 0x715)。
+        if self.table_base("kernel32") == Some(hinst) {
+            static EMPTY: crate::pe::Resources = crate::pe::Resources::empty();
+            return Some(Some(&EMPTY));
+        }
         self.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.resources.as_ref())
     }
 }
