@@ -457,6 +457,42 @@ pub fn glyph_pixels(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<Ve
     Some(pixels_mono(z, &rs)?.into_keys().collect())
 }
 
+/// 埋め込みのビットマップの打ち込みが使えれば 1 文字のグリフが灯す画素 (升目の座標。ベースラインから上向きの y)。
+/// 使えるのは大きさが打ち込みの ppem にちょうど合い (割り切れる)・斜体でないとき。太字は左の隣を足す合成。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 打ち込みが無い、大きさが合わない、斜体、グリフのビットマップが無ければ `None`
+/// - 後: 画素の列 (ペンの右 i・ベースラインの上 j) @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
+pub fn bitmap_pixels(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<Vec<(i64, i64)>> {
+    let _ = logical;
+    if z.italic {
+        return None;
+    }
+    // 割り切れる大きさだけ: num * upm / den が整数の ppem。
+    let scaled = z.num.checked_mul(z.upm)?;
+    if scaled % z.den != 0 {
+        return None;
+    }
+    let ppem = u8::try_from(scaled.checked_div(z.den)?).ok()?;
+    let bitmaps = font.bitmaps.as_ref()?;
+    let glyph = bitmaps.glyph(ppem, ttf::glyph_of(font, cp))?;
+    let mut out = Vec::new();
+    for y in 0..glyph.height {
+        for x in 0..glyph.width {
+            if glyph.bit(x, y) {
+                let i = i64::from(glyph.bearing_x).checked_add(i64::from(x))?;
+                let j = i64::from(glyph.bearing_y).checked_sub(i64::from(y))?.checked_sub(1)?;
+                out.push((i, j));
+                if z.bold {
+                    out.push((i.wrapping_add(1), j));
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
 
 /// GetGlyphOutlineA (GGO_BITMAP) の答え。
 pub struct Outline {

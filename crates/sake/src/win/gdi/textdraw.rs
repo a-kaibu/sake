@@ -165,7 +165,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
         let (lo, hi) = super::textfont::clip_rows(&z);
         let mut pen = ox;
         for (at, &c) in cps.iter().enumerate() {
-            let px = super::textfont::glyph_pixels(ttf, logical, &z, c).ok_or(unsupported(api, "走査変換できないグリフ"))?;
+            let px = super::textfont::bitmap_pixels(ttf, logical, &z, c).or_else(|| super::textfont::glyph_pixels(ttf, logical, &z, c)).ok_or(unsupported(api, "走査変換できないグリフ"))?;
             for (i, j) in px {
                 if (lo..hi).contains(&j) {
                     set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));

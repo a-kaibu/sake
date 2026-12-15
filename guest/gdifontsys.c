@@ -14,6 +14,11 @@ IMPORT BOOL WINAPI GetTextExtentPoint32A(HDC dc, const char *text, int len, void
 IMPORT BOOL WINAPI GetCharWidth32A(HDC dc, unsigned first, unsigned last, void *widths);
 IMPORT BOOL WINAPI DeleteObject(HGDIOBJ obj);
 IMPORT BOOL WINAPI DeleteDC(HDC dc);
+IMPORT HBITMAP WINAPI CreateDIBSection(HDC dc, const void *info, UINT usage, void **bits, HANDLE section, DWORD offset);
+IMPORT BOOL WINAPI TextOutA(HDC dc, int x, int y, const char *s, int len);
+IMPORT COLORREF WINAPI SetTextColor(HDC dc, COLORREF color);
+IMPORT int WINAPI SetBkMode(HDC dc, int mode);
+IMPORT UINT WINAPI SetTextAlign(HDC dc, UINT align);
 
 /* ＭＳ ゴシック (cp932) */
 static const char FACE[] = "\x82\x6c\x82\x72\x20\x83\x53\x83\x56\x83\x62\x83\x4e";
@@ -32,6 +37,47 @@ static void measure(HDC dc, const char *tag, const char *text, int len) {
     put(" ok=");
     put_hex((DWORD)ok);
     put("\r\n");
+}
+
+#define DW 64
+#define DH 20
+
+static BITMAPINFO256 binfo;
+
+static void dwclear(DWORD *dp) {
+    int i;
+    for (i = 0; i < DW * DH; i++) {
+        dp[i] = 0;
+    }
+}
+
+static void dwdump(const char *tag, DWORD *dp) {
+    int x;
+    int y;
+    put(tag);
+    put("\r\n");
+    for (y = 0; y < DH; y++) {
+        for (x = 0; x < DW; x++) {
+            DWORD px = dp[(DH - 1 - y) * DW + x] & 0xffffff;
+            put(px ? "#" : ".");
+        }
+        put("\r\n");
+    }
+}
+
+static HBITMAP makedib(DWORD **out) {
+    int i;
+    unsigned char *p = (unsigned char *)&binfo;
+    for (i = 0; i < (int)sizeof(BITMAPINFO256); i++) {
+        p[i] = 0;
+    }
+    binfo.header.size = sizeof(BITMAPINFOHEADER);
+    binfo.header.width = DW;
+    binfo.header.height = DH;
+    binfo.header.planes = 1;
+    binfo.header.bit_count = 32;
+    binfo.header.compression = BI_RGB;
+    return CreateDIBSection(NULL, &binfo, 0, (void **)out, NULL, 0);
 }
 
 void entry(void) {
@@ -92,6 +138,66 @@ void entry(void) {
         if (GetCharWidth32A(dc, 0x88bfu, 0x88bfu, widths)) {
             line("cw.kanji", (DWORD)widths[0]);
         }
+    }
+    {
+        DWORD *dp;
+        HBITMAP bm = makedib(&dp);
+        HDC md = CreateCompatibleDC(NULL);
+        SelectObject(md, bm);
+        SelectObject(md, font);
+        SetTextColor(md, RGB(255, 255, 255));
+        SetBkMode(md, 1);
+        SetTextAlign(md, 0);
+        dwclear(dp);
+        TextOutA(md, 0, 0, "\x82\xA0" "A\x88\xA4\xB1", 6);
+        dwdump("d.mix:\r\n", dp);
+        dwclear(dp);
+        SetTextAlign(md, 24);
+        TextOutA(md, 0, 16, "\x82\xA0" "A", 3);
+        dwdump("d.base:\r\n", dp);
+        SetTextAlign(md, 0);
+        {
+            unsigned char boldfont[60];
+            HGDIOBJ bf;
+            int j;
+            for (j = 0; j < 60; j++) {
+                boldfont[j] = logfont[j];
+            }
+            boldfont[16] = 0xBC;
+            boldfont[17] = 0x02;
+            bf = CreateFontIndirectA(boldfont);
+            if (bf) {
+                SelectObject(md, bf);
+                dwclear(dp);
+                TextOutA(md, 0, 0, "A\x82\xA0", 3);
+                dwdump("d.bold:\r\n", dp);
+                SelectObject(md, font);
+                DeleteObject(bf);
+            }
+        }
+        {
+            unsigned char posfont[60];
+            HGDIOBJ pf;
+            int j;
+            for (j = 0; j < 60; j++) {
+                posfont[j] = logfont[j];
+            }
+            posfont[0] = 16;
+            posfont[1] = 0;
+            posfont[2] = 0;
+            posfont[3] = 0;
+            pf = CreateFontIndirectA(posfont);
+            if (pf) {
+                SelectObject(md, pf);
+                dwclear(dp);
+                TextOutA(md, 0, 0, "\x82\xA0" "A", 3);
+                dwdump("d.pos:\r\n", dp);
+                SelectObject(md, font);
+                DeleteObject(pf);
+            }
+        }
+        DeleteObject(bm);
+        DeleteDC(md);
     }
     DeleteObject(font);
     DeleteDC(dc);

@@ -11,6 +11,7 @@ pub mod blend;
 pub(crate) mod brush;
 pub(crate) mod attrs;
 pub mod device;
+pub mod ebdt;
 mod draw;
 pub(crate) use draw::erase_background;
 pub mod font;

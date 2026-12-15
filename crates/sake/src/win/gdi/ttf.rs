@@ -47,6 +47,8 @@ pub struct Ttf {
     pub family: Vec<u16>,
     /// プラットフォーム 3 の全ての言語の名前 1 (ファミリ。UTF-16 のまま保持。0x409 のものは family と同じ)。
     pub families: Vec<Vec<u16>>,
+    /// EBLC/EBDT の埋め込みのビットマップの打ち込み (あれば)。
+    pub bitmaps: Option<super::ebdt::Bitmaps>,
 }
 
 impl Clone for Ttf {
@@ -63,13 +65,15 @@ impl Clone for Ttf {
             cmap: self.cmap.clone(),
             family: self.family.clone(),
             families: self.families.clone(),
+            bitmaps: self.bitmaps.clone(),
         }
     }
 }
 
 /// ビッグエンディアンの読み出し。
-struct Reader<'a> {
-    bytes: &'a [u8],
+pub(super) struct Reader<'a> {
+    /// 読むバイト列。
+    pub(super) bytes: &'a [u8],
 }
 
 impl Reader<'_> {
@@ -79,7 +83,7 @@ impl Reader<'_> {
     /// - 前: なし
     /// - 拒む: なし
     /// - 後: 読めれば値
-    fn u16(&self, at: usize) -> Option<u16> {
+    pub(super) fn u16(&self, at: usize) -> Option<u16> {
         let pair: [u8; 2] = self.bytes.get(at..at.checked_add(2)?)?.try_into().ok()?;
         Some(u16::from_be_bytes(pair))
     }
@@ -100,7 +104,7 @@ impl Reader<'_> {
     /// - 前: なし
     /// - 拒む: なし
     /// - 後: 読めれば値
-    fn u32(&self, at: usize) -> Option<u32> {
+    pub(super) fn u32(&self, at: usize) -> Option<u32> {
         let quad: [u8; 4] = self.bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
         Some(u32::from_be_bytes(quad))
     }
@@ -452,7 +456,11 @@ pub fn parse_face(bytes: &[u8], face: usize) -> Option<Ttf> {
         Some(cmap) => character_map(cmap)?,
         None => Vec::new(),
     };
-    Some(Ttf { upm, head_box, hhea, num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family, families })
+    let bitmaps = match (list.get(b"EBLC"), list.get(b"EBDT")) {
+        (Some(eblc), Some(ebdt)) => super::ebdt::parse(eblc.bytes, ebdt.bytes),
+        _ => None,
+    };
+    Some(Ttf { upm, head_box, hhea, num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family, families, bitmaps })
 }
 
 /// # 契約
