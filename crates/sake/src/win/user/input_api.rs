@@ -359,10 +359,10 @@ pub(super) fn get_cursor_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [poin
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: なし
-/// - 後: 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 範囲の外の仮想キーは ERROR_INVALID_PARAMETER で 0。他は呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 pub(super) fn get_key_state(win: &mut Windows, env: &mut Env<'_>, at: At, [vk]: [u32; 1]) -> Result<Reply, End> {
     // 実機は範囲外の仮想キーに ERROR_INVALID_PARAMETER で 0 を返す (membad プローブの vk.256/vk.1000/vk.neg1)。
     let value = match u8::try_from(vk) {

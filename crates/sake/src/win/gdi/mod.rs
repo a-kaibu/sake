@@ -12,6 +12,7 @@ pub(crate) mod brush;
 pub(crate) mod attrs;
 pub mod device;
 pub mod ebdt;
+pub mod fon;
 mod draw;
 pub(crate) use draw::erase_background;
 pub mod font;
@@ -433,6 +434,9 @@ pub struct Gdi {
     pub(crate) memfonts: Vec<(u32, ttf::Ttf)>,
     /// システムのフォントのファイルのバイト列 (名前から。無いファイルは `None` で覚えて再び読まない)。
     pub(crate) system_font_files: std::collections::BTreeMap<&'static str, Option<Vec<u8>>>,
+    /// 既定のフォント (System) の裏付けのラスタフォント — 読み込みを試した結果を覚える
+    /// (無ければ `Some(None)`。二度読まない)。
+    pub(crate) system_raster: Option<Option<fon::RasterFont>>,
     /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
     pub(crate) next_memfont: u32,
 }
@@ -444,7 +448,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), dead_bitmaps: BTreeSet::new(), memfonts: Vec::new(), system_font_files: std::collections::BTreeMap::new(), next_memfont: 1 }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), dead_bitmaps: BTreeSet::new(), memfonts: Vec::new(), system_font_files: std::collections::BTreeMap::new(), system_raster: None, next_memfont: 1 }
     }
 }
 

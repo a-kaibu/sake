@@ -111,6 +111,20 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
 - DuplicateSoundBuffer は別ポインタに複写する。Compact は DS_OK、Initialize は作成済みで DSERR_ALREADYINITIALIZED、speaker config は 0x00140004 で SetSpeakerConfig は変えない
 - バッファの Initialize は引数が揃えば DSERR_ALREADYINITIALIZED。SetFormat は一次だけ通り、二次は DSERR_INVALIDCALL。Restore は lost でなくても DS_OK
 
+## 既定フォントの描画 — 実装済み (2026-02、etorect/textout 一致)
+
+- crates/sake/src/win/gdi/fon.rs が NE+v2 ラスタを読み、textdraw は選ばれているフォントが
+  標準の SYSTEM_FONT ならホストの jvgasys.fon で描く — membad の etorect.null/control・
+  textout.control が実機と一致した
+- 文字の写像: ASCII はそのまま、半角カナは unicode (0xff61-0xff9f) を cp932 のバイト
+  (0xa1-0xdf) に戻す。**全角 (2 バイト) の文字は System の字の無い文字で unsupported のまま** —
+  実機がどこから全角を描くか (vga932.fon か別の仕組みか) は未測定の井戸
+- ExtTextOutA は成功すると最後のエラーを 0 にする (etorect.null/control の実機)。TextOutA は未測定
+- 白黒のビットマップへのテキストはペンの丸めと同じ規則 (明るさの平均が 0x80 以上で白) で
+  寄せてから書く — 書き込み経路 (write_band) は白か黒しか受け付けない内部不変条件
+- 測定の罠: membad のメモリ DC の既定ビットマップは 1x1 の白黒 — 描画の検証は色の変換まで
+  必要で、TextOut の成功だけでは画素は確かめられない
+
 ## 既定フォント (System) の裏付け (2026-02 sysdraw/fonparse プローブで確定)
 
 - cp932 の実機でメモリ DC の既定フォントは **System** (高さ 18・ascent 16・charset 128) —

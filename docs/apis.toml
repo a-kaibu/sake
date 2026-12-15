@@ -925,8 +925,8 @@ verified = ["gdi.golden: fillrect, fillrect.pixel, fillrect.brush.kept", "gdifra
 module = "gdi32"
 name = "ExtTextOutA"
 args = 8
-contract = "選択肢つきで文字列を描いて TRUE: ETO_OPAQUE は渡した矩形を背景の色で塗り (角はどちらの順でも)、ETO_CLIPPED は文字を矩形で切る。dx の列は文字ごとのペンの進み。揃えと不透明は TextOutA と同じ。最後のエラーは変えない。"
-unsupported = ["メモリのフォントでないフォントの描画", "読めない dx の列", "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "大きさの決まらないフォント", "大きすぎる幅"]
+contract = "選択肢つきで文字列を描いて TRUE: ETO_OPAQUE は渡した矩形を背景の色で塗り (角はどちらの順でも)、ETO_CLIPPED は文字を矩形で切る。dx の列は文字ごとのペンの進み。揃えと不透明は TextOutA と同じ。成功すれば最後のエラーを 0 にする。既定のフォント (System) はホストの jvgasys.fon のラスタで描く。"
+unsupported = ["メモリのフォントでないフォントの描画", "読めない dx の列", "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "大きさの決まらないフォント", "大きすぎる幅", "System のラスタフォントの無いホスト", "System の字の無い文字"]
 verified = ["gdidraw.golden: e.plain, e.opaque, e.clipped, e.both, e.dx, x.extnull"]
 
 [[api]]
@@ -5314,7 +5314,7 @@ module = "gdi32"
 name = "TextOutA"
 args = 5
 contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は FALSE、長さ 0 は何も描かずに TRUE。TA_UPDATECP が無ければ位置は進まない。最後のエラーは変えない。"
-unsupported = ["メモリのフォントでないフォントの描画", "負の長さ", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "大きさの決まらないフォント", "大きすぎる幅"]
+unsupported = ["メモリのフォントでないフォントの描画", "負の長さ", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "大きさの決まらないフォント", "大きすぎる幅", "System のラスタフォントの無いホスト", "System の字の無い文字"]
 verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font", "gdifontsys.golden: d.mix:, d.base:, d.bold:, d.pos:"]
 
 

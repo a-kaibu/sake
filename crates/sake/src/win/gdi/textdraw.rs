@@ -96,6 +96,106 @@ struct Opts {
     dx: Option<Vec<i32>>,
 }
 
+/// テキスト描画の字の出どころ: メモリのフォント (TrueType) か既定の System (ラスタ)。
+/// 参照を持たない札だけ — 使うたびに借用し直して、画素を書く変化と重ねない。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Backend {
+    /// メモリのフォント — 大きさは論理フォントの指定に従う。
+    Mem,
+    /// 既定の System フォント — jvgasys.fon の打ち込み (高さ 18・ascent 16)。
+    Raster,
+}
+
+/// 既定の System フォントのラスタの面を読む (結果は win.gdi.system_raster に覚える)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: ホストに jvgasys.fon があれば読んだ面。無ければ `None`
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn system_raster(win: &Windows) -> Option<&super::fon::RasterFont> {
+    win.gdi.system_raster.as_ref()?.as_ref()
+}
+
+/// 既定の System フォントをまだ読んでいなければホストから読んで覚える。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: win.gdi.system_raster が読み込みの結果 (成否のどちらでも) に決まる
+/// - 変える: win.gdi, env.host
+/// - 失敗: 何も変えない
+fn load_system_raster(win: &mut Windows, env: &mut Env<'_>) {
+    if win.gdi.system_raster.is_none() {
+        let parsed = env.host.system_font_file("jvgasys.fon").and_then(|bytes| super::fon::parse(&bytes));
+        win.gdi.system_raster = Some(parsed);
+    }
+}
+
+/// ラスタフォントの字の番号への写像: ASCII はそのまま、半角カナは unicode (0xff61-0xff9f)
+/// から cp932 のバイト (0xa1-0xdf) へ戻す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 写せればフォントの字の番号。写せなければ `None`
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn raster_cp(cp: u32) -> Option<u32> {
+    if cp < 0x80 {
+        Some(cp)
+    } else if (0xff61..=0xff9f).contains(&cp) {
+        Some(cp - 0xff61 + 0xa1)
+    } else {
+        None
+    }
+}
+
+/// 文字の画素の並びを集める: ペンは文字ごとの進みで進め、灯す画素を装置の座標で返す。
+///
+/// # 契約
+/// - 前: `cps` は符号位置の列。`adv` は文字ごとの進み。`backend` の札と DC のフォントは揃っている
+/// - 拒む: 大きさが決まらない、走査変換できないグリフ、System の字の無い文字なら `End`
+/// - 後: 灯す画素の集まり ((x, y) は ox,oy を原点とする装置の座標)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn collect_pixels(win: &Windows, api: &'static str, backend: Backend, dc_handle: u32, cps: &[u32], adv: &[i64], ox: i64, oy: i64, ascent: i64) -> Result<std::collections::BTreeSet<(i64, i64)>, End> {
+    let mut set = std::collections::BTreeSet::new();
+    if cps.is_empty() {
+        return Ok(set);
+    }
+    let mut pen = ox;
+    match backend {
+        Backend::Mem => {
+            let (ttf, logical) = memfont_of(win, dc_handle).ok_or(crate::win::state("フォントの札が揃わない"))?;
+            let z = super::textfont::sized(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+            let (lo, hi) = super::textfont::clip_rows(&z);
+            for (at, &c) in cps.iter().enumerate() {
+                let px = super::textfont::bitmap_pixels(ttf, logical, &z, c).or_else(|| super::textfont::glyph_pixels(ttf, logical, &z, c)).ok_or(unsupported(api, "走査変換できないグリフ"))?;
+                for (i, j) in px {
+                    if (lo..hi).contains(&j) {
+                        set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));
+                    }
+                }
+                pen = pen.wrapping_add(adv.get(at).copied().unwrap_or(0));
+            }
+        }
+        Backend::Raster => {
+            let raster = system_raster(win).ok_or(crate::win::state("ラスタフォントの札が揃わない"))?;
+            // 実機の System は打ち込みのまま 1 対 1 で置く — 上下の切り詰めは無い。
+            for (at, &c) in cps.iter().enumerate() {
+                let px = raster_cp(c).and_then(|c| raster.pixels(c)).ok_or(unsupported(api, "System の字の無い文字"))?;
+                for (i, j) in px {
+                    set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));
+                }
+                pen = pen.wrapping_add(adv.get(at).copied().unwrap_or(0));
+            }
+        }
+    }
+    Ok(set)
+}
+
 /// テキスト描画の本体: TextOutA と ExtTextOutA の共通。
 ///
 /// # 契約
@@ -107,7 +207,22 @@ struct Opts {
 fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle: u32, at: (i64, i64), cps: &[u32], opts: Opts) -> Result<(), End> {
     let (x, y) = at;
     let Opts { opaque: opaque_rect, clip: clip_rect, dx } = opts;
-    let (ttf, logical) = memfont_of(win, dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
+    // 字の出どころ: メモリのフォントがあればそれ。無ければ既定の System のラスタ
+    // (選ばれているのが標準の SYSTEM_FONT のときだけ — 他の書体は測っていない)。
+    let backend = if memfont_of(win, dc_handle).is_some() {
+        Backend::Mem
+    } else {
+        let state = dc_ref_of(win, api, dc_handle)?;
+        let stock = win.gdi.stock(super::SYSTEM_FONT).ok_or(crate::win::state("標準の SYSTEM_FONT"))?;
+        if state.font != stock {
+            return Err(unsupported(api, "メモリのフォントでないフォントの描画"));
+        }
+        load_system_raster(win, env);
+        if system_raster(win).is_none() {
+            return Err(unsupported(api, "System のラスタフォントの無いホスト"));
+        }
+        Backend::Raster
+    };
     let (attributes, dx0, dy0, dx1, dy1) = {
         let state = dc_ref_of(win, api, dc_handle)?;
         let (dx0, dy0) = state.device(0, 0);
@@ -115,11 +230,29 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
         (state.attributes, dx0, dy0, dx1, dy1)
     };
     let extra = i64::from(attributes.extra);
-    let adv = advances(ttf, logical, cps, extra, dx.as_deref()).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+    // 進み・高さ・ベースラインは出どころごとに。ラスタは固定の大きさ (打ち込みのまま)。
+    let (adv, height, ascent) = match backend {
+        Backend::Mem => {
+            let (ttf, logical) = memfont_of(win, dc_handle).ok_or(crate::win::state("フォントの札が揃わない"))?;
+            let adv = advances(ttf, logical, cps, extra, dx.as_deref()).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+            let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+            (adv, m.first().copied().unwrap_or(0), m.get(1).copied().unwrap_or(0))
+        }
+        Backend::Raster => {
+            let raster = system_raster(win).ok_or(crate::win::state("ラスタフォントの札が揃わない"))?;
+            let mut adv = Vec::new();
+            for (at, &cp) in cps.iter().enumerate() {
+                if let Some(dx) = dx.as_deref() {
+                    adv.push(i64::from(dx.get(at).copied().unwrap_or(0)));
+                } else {
+                    let w = raster_cp(cp).map(|c| raster.width(c)).ok_or(unsupported(api, "System の字の無い文字"))?;
+                    adv.push(w.wrapping_add(extra));
+                }
+            }
+            (adv, raster.height, raster.ascent)
+        }
+    };
     let width = adv.iter().try_fold(0i64, |a, &b| a.checked_add(b)).ok_or(unsupported(api, "大きすぎる幅"))?;
-    let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
-    let height = m.first().copied().unwrap_or(0);
-    let ascent = m.get(1).copied().unwrap_or(0);
     let align = attributes.align;
 
     // TA_UPDATECP: 現在の位置から描いて進める (測っていないので替えない振る舞いだけ)。
@@ -155,25 +288,16 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
         fill(win, env, api, &target, Area { left: l, top: t, right: r, bottom: b }, Brush::Solid(attributes.background), super::draw::PATCOPY)?;
     }
 
-    // 文字の画素: ペンは文字ごとの進みで進む。
+    // 文字の画素: ペンは文字ごとの進みで進む。白黒のビットマップへはペンの丸めと同じ規則で
+    // 白か黒に寄せてから置く (明るさの平均が 0x80 以上なら白 — device::rounded)。
     let color = Rgb::resolve_colorref(attributes.text);
-    let raw = super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
-    let mut set = std::collections::BTreeSet::new();
-    if !cps.is_empty() {
-        let (ttf, logical) = memfont_of(win, dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
-        let z = super::textfont::sized(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
-        let (lo, hi) = super::textfont::clip_rows(&z);
-        let mut pen = ox;
-        for (at, &c) in cps.iter().enumerate() {
-            let px = super::textfont::bitmap_pixels(ttf, logical, &z, c).or_else(|| super::textfont::glyph_pixels(ttf, logical, &z, c)).ok_or(unsupported(api, "走査変換できないグリフ"))?;
-            for (i, j) in px {
-                if (lo..hi).contains(&j) {
-                    set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));
-                }
-            }
-            pen = pen.wrapping_add(adv.get(at).copied().unwrap_or(0));
-        }
-    }
+    let raw = if let super::draw::Pixels::Device { format, .. } = &target.pixels {
+        let color = super::device::rounded(*format, attributes.text);
+        super::surface::to_raw(color, super::surface::Depth::Rgb32, &[]).ok_or(state("32 ビットの色"))?
+    } else {
+        super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(state("色表が空の DIB"))?
+    };
+    let set = collect_pixels(win, api, backend, dc_handle, cps, &adv, ox, oy, ascent)?;
 
     // クリップの矩形ごとに、灯す画素だけ書く。
     for part in clip.areas() {
@@ -305,5 +429,7 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
         Some(bytes.as_chunks::<4>().0.iter().map(|w| i32::from_le_bytes(*w)).collect::<Vec<i32>>())
     };
     draw_text(win, env, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque, clip: clipped, dx: dxs })?;
+    // 実機は成功すると最後のエラーを 0 にする (membad プローブの etorect.null/control)。
+    win.set_last_error(env, at.thread, WinError(0))?;
     Ok(Reply::Return(1))
 }

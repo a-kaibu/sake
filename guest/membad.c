@@ -4482,12 +4482,12 @@ void entry(void) {
     measure("fv.sizes", 349, 0, 0, 0); /* 切り詰めの債務 — 小さい入れ物は構造ごとに詰めて成功する (fvsz.wlen96 の wLength 44) */
     measure("etorect.null", 234, 0, 0, 0);
     measure("etorect.control", 234, (DWORD)(pages + 0x40), 0, 0);
-    measure("xthread.setpos", 418, 5, 0, 0);
     measure("heapalloc.readable", 258, (DWORD)pages, 0, 0);
     measure("heapalloc.exe", 258, 0x400000, 0, 0);
     measure("heapfree.readable", 259, (DWORD)pages, 0, 0);
     measure("gsize.brush", 190, (DWORD)brush, 0, 0);
     measure("gsize.interior", 190, (DWORD)gptr, 0, 0); /* 債務 — 実機は GDI のハンドルを GlobalSize に渡すと回復不能に死ぬ (掃引の最後尾に置く) */
+    measure("xthread.setpos", 418, 5, 0, 0); /* 債務 — Z 順と活性化の連鎖は窓マネージャの深井戸 */
     put("membad: done\r\n");
     ExitProcess(42);
 }
