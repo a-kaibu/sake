@@ -1828,9 +1828,9 @@ verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello,
 module = "gdi32"
 name = "GetGlyphOutlineA"
 args = 7
-contract = "GGO_BITMAP では、黒い箱 (上がりと下がりの範囲の行) の寸法と原点 (x0, 範囲の最後の行+1) と進みを GLYPHMETRICS に、上から下で DWORD に揃えた行のビットマップをバッファに書き、必要なバイト数を返す。最後のエラーは変えない。"
+contract = "GGO_BITMAP では、黒い箱の寸法と原点と進みを GLYPHMETRICS に、上から下で DWORD に揃えた行のビットマップをバッファに書き、必要なバイト数を返す。埋め込みのビットマップの打ち込みの大きさでは、黒い箱は灯った画素の外接の矩形 (全部消えていれば打ち込みの寸法)、原点は (bearing_x + 左の列、bearing_y - 上の行)。SHIFTJIS_CHARSET では ch は cp932 の番号 (単バイトの半角カナも)。それ以外は上がりと下がりの範囲の行で、原点は (x0, 範囲の最後の行+1)。最後のエラーは変えない。"
 unsupported = ["GGO_BITMAP でない形式", "メモリのフォントでないフォント", "ASCII 外の文字", "走査変換できないグリフ", "書けない GLYPHMETRICS", "書けないビットマップ"]
-verified = ["gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, a16.bits, a16b.need, a16b.bits"]
+verified = ["gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, a16.bits, a16b.need, a16b.bits", "gdifontsys.golden: ggo.hira.need, ggo.hira.bx, ggo.hira.by, ggo.hira.ox, ggo.hira.oy, ggo.capa.need, ggo.capa.bx, ggo.capa.oy, ggo.hkata.need, ggo.hkata.bx, ggo.hkata.oy, ggo.xtu.need, ggo.xtu.bx, ggo.xtu.by, ggo.xtu.ox, ggo.xtu.oy"]
 
 [[api]]
 module = "gdi32"
@@ -5315,7 +5315,7 @@ name = "TextOutA"
 args = 5
 contract = "文字列を描いて TRUE: メモリのフォントのグリフのアウトラインの走査変換の画素を文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。不透明なら文字の範囲を先に背景の色で塗る。NULL の DC は FALSE、長さ 0 は何も描かずに TRUE。TA_UPDATECP が無ければ位置は進まない。最後のエラーは変えない。"
 unsupported = ["メモリのフォントでないフォントの描画", "負の長さ", "拡大のある装置へのテキスト描画", "走査変換できないグリフ", "大きさの決まらないフォント", "大きすぎる幅"]
-verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font", "gdifontsys.golden: d.mix, d.base, d.bold, d.pos"]
+verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font", "gdifontsys.golden: d.mix:, d.base:, d.bold:, d.pos:"]
 
 
 [[api]]

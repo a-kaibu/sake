@@ -512,6 +512,88 @@ pub struct Outline {
     pub bits: Vec<u8>,
 }
 
+/// DWORD に揃えたビットマップの行にビットを立てる (MSB 先)。
+///
+/// # 契約
+/// - 前: `stride` は行のバイト数
+/// - 拒む: なし
+/// - 後: 範囲に収まればビットを立てる
+/// - 変える: bytes
+fn set_packed_bit(bytes: &mut [u8], stride: i64, row: i64, bit: i64) {
+    let at = usize::try_from(row.wrapping_mul(stride)).unwrap_or(0);
+    let slot = at.wrapping_add(usize::try_from(bit.wrapping_div(8)).unwrap_or(0));
+    if let Some(b) = bytes.get_mut(slot) {
+        *b |= 0x80u8.wrapping_shr(u32::try_from(bit.wrapping_rem(8)).unwrap_or(0));
+    }
+}
+
+/// 埋め込みのビットマップの打ち込みでの GetGlyphOutlineA の答え。
+/// 黒い箱は灯った画素の外接の矩形 (全部消えていれば打ち込みの寸法のまま)、原点は
+/// (bearing_x + 左の列、bearing_y - 上の行)。ビットマップは切り詰めた範囲。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 打ち込みが無い、大きさが合わない、斜体、グリフのビットマップが無ければ `None`
+/// - 後: 測った規則の答え @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
+fn glyph_outline_strike(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<Outline> {
+    if z.italic {
+        return None;
+    }
+    let product = z.num.checked_mul(z.upm)?;
+    if product % z.den != 0 {
+        return None;
+    }
+    let ppem = u8::try_from(product.checked_div(z.den)?).ok()?;
+    let bitmaps = font.bitmaps.as_ref()?;
+    let glyph = bitmaps.glyph(ppem, ttf::glyph_of(font, cp))?;
+    let inc = width(font, logical, cp)?;
+    // 灯った画素の範囲 (太字なら右に 1 画素のにじみ)。
+    let lit = |x: i64, y: i64| -> bool {
+        if x < 0 || y < 0 || x >= i64::from(glyph.width) || y >= i64::from(glyph.height) {
+            return false;
+        }
+        let here = glyph.bit(u8::try_from(x).unwrap_or(0), u8::try_from(y).unwrap_or(0));
+        if here {
+            return true;
+        }
+        z.bold && x >= 1 && glyph.bit(u8::try_from(x - 1).unwrap_or(0), u8::try_from(y).unwrap_or(0))
+    };
+    let mut c0 = i64::MAX;
+    let mut c1 = i64::MIN;
+    let mut r0 = i64::MAX;
+    let mut r1 = i64::MIN;
+    for y in 0..i64::from(glyph.height) {
+        for x in 0..=i64::from(glyph.width) {
+            if x < i64::from(glyph.width) && lit(x, y) {
+                c0 = c0.min(x);
+                c1 = c1.max(x);
+                r0 = r0.min(y);
+                r1 = r1.max(y);
+            }
+        }
+    }
+    let (c0, c1, r0, r1) = if c0 > c1 {
+        // 全部消えている: 打ち込みの寸法のまま。
+        (0i64, i64::from(glyph.width) - 1, 0i64, i64::from(glyph.height) - 1)
+    } else {
+        (c0, c1, r0, r1)
+    };
+    let w = c1.wrapping_sub(c0).wrapping_add(1);
+    let rows = r1.wrapping_sub(r0).wrapping_add(1);
+    let stride = w.wrapping_add(31).wrapping_div(32).wrapping_mul(4);
+    let mut bytes = vec![0u8; usize::try_from(stride.wrapping_mul(rows)).unwrap_or(0)];
+    for y in r0..=r1 {
+        for x in c0..=c1 {
+            if lit(x, y) {
+                set_packed_bit(&mut bytes, stride, y.wrapping_sub(r0), x.wrapping_sub(c0));
+            }
+        }
+    }
+    let ox = i64::from(glyph.bearing_x).wrapping_add(c0);
+    let oy = i64::from(glyph.bearing_y).wrapping_sub(r0);
+    Some(Outline { need: bytes.len(), bx: w, by: rows, ox, oy, inc, bits: bytes })
+}
+
 /// GetGlyphOutlineA (GGO_BITMAP) の答え: (ビットマップの大きさ、黒い箱の幅と高さ、原点、進み、ビットマップ)。
 /// ビットマップは上から下の行で、行は DWORD に揃える。黒い箱は行が上がりと下がりの範囲に収まる部分。
 ///
@@ -521,6 +603,9 @@ pub struct Outline {
 /// - 後: 測った規則の答え @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     let z = sized(font, logical)?;
+    if let Some(outline) = glyph_outline_strike(font, logical, &z, cp) {
+        return Some(outline);
+    }
     let rs = rects(font, ttf::glyph_of(font, cp))?;
     let inc = width(font, logical, cp)?;
     let v = pixels_mono(&z, &rs)?;
@@ -550,12 +635,7 @@ pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     let rows = y1.wrapping_sub(y0).wrapping_add(1);
     let mut bytes = vec![0u8; usize::try_from(stride.wrapping_mul(rows)).unwrap_or(0)];
     for &(i, j) in v.keys() {
-        let at = usize::try_from(y1.wrapping_sub(j).wrapping_mul(stride)).unwrap_or(0);
-        let bit = i.wrapping_sub(x0);
-        let slot = at.wrapping_add(usize::try_from(bit.wrapping_div(8)).unwrap_or(0));
-        if let Some(b) = bytes.get_mut(slot) {
-            *b |= 0x80u8.wrapping_shr(u32::try_from(bit.wrapping_rem(8)).unwrap_or(0));
-        }
+        set_packed_bit(&mut bytes, stride, y1.wrapping_sub(j), i.wrapping_sub(x0));
     }
     let black_h = r1.wrapping_sub(r0).wrapping_add(1);
     Some(Outline { need: bytes.len(), bx: w, by: black_h, ox: x0, oy: r1.wrapping_add(1), inc, bits: bytes })

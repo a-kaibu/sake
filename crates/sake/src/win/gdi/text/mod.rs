@@ -436,10 +436,36 @@ fn get_glyph_outline_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ch, fo
     let Some((font, logical)) = memfont_of(win, dc) else {
         return Err(unsupported(API, "メモリのフォントでないフォント"));
     };
-    if ch > 0xFF {
-        return Err(unsupported(API, "ASCII 外の文字"));
-    }
-    let Some(outline) = super::textfont::glyph_outline(font, logical, ch) else {
+    // SHIFTJIS_CHARSET では ch は cp932 の番号 (0x82a0 のような対)。Unicode に直す。
+    // 正しくない番号は測っていないので glyph 0 (u32::MAX は cmap に無い) にする。
+    let cp = if logical.is_shiftjis() {
+        use crate::win::codepage::cp932::{self, Invalid};
+        if ch > 0xFFFF {
+            return Err(unsupported(API, "ASCII 外の文字"));
+        }
+        // 単バイト (半角カナの 0xa1-0xdf を含む) も cp932 として Unicode に直す。
+        let bytes = if ch < 0x100 {
+            vec![u8::try_from(ch).unwrap_or(0)]
+        } else {
+            let [lo, hi, ..] = ch.to_le_bytes();
+            if encoding::is_lead(hi) && encoding::is_trail(lo) {
+                vec![hi, lo]
+            } else {
+                Vec::new()
+            }
+        };
+        let decoded = (!bytes.is_empty()).then(|| cp932::decode(&bytes, Invalid::Fail));
+        match decoded {
+            Some(Ok(units)) if !units.is_empty() => u32::from(units.first().copied().unwrap_or(0)),
+            _ => u32::MAX,
+        }
+    } else {
+        if ch > 0xFF {
+            return Err(unsupported(API, "ASCII 外の文字"));
+        }
+        ch
+    };
+    let Some(outline) = super::textfont::glyph_outline(font, logical, cp) else {
         return Err(unsupported(API, "走査変換できないグリフ"));
     };
     let super::textfont::Outline { need, bx, by, ox, oy, inc, bits } = outline;
