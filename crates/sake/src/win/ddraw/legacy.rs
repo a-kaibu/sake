@@ -4,7 +4,7 @@
 //! v1 の記述は v2 の先頭 0x6c バイトと同じ並び (caps が 1 語で終わる) なので、
 //! 読むときは後ろに 0 を足し、書くときは先頭を切り出す。
 
-use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_in, read_word, retain, write_out};
+use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_in, read_word, retain, write_out, retained_answer};
 use super::desc::{Layout, SurfaceDesc};
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
 use super::{Device, Kind};
@@ -112,19 +112,11 @@ pub(super) fn query_interface_legacy(win: &mut Windows, env: &mut Env<'_>, at: A
         Err(reply) => return Ok(reply),
     };
     if wanted == IID_V1 {
-        retain(win, API, this)?;
-        if !write_out(win, env, API, out, &this.to_le_bytes())? {
-            return Ok(Reply::Return(E_INVALIDARG));
-        }
-        return Ok(Reply::Return(DD_OK));
+        return retained_answer(win, env, API, out, this);
     }
     if wanted == IID_V7 {
         // 実機: v1 のオブジェクトに v7 を問い合わせると通る (ddlegacy.golden の qi-v7)。
-        retain(win, API, device)?;
-        if !write_out(win, env, API, out, &device.to_le_bytes())? {
-            return Ok(Reply::Return(E_INVALIDARG));
-        }
-        return Ok(Reply::Return(DD_OK));
+        return retained_answer(win, env, API, out, device);
     }
     Err(unsupported(API, "IDirectDraw・IDirectDraw7 以外のインターフェイスを問い合わせる"))
 }
@@ -277,11 +269,7 @@ pub(super) fn query_interface_surface1(win: &mut Windows, env: &mut Env<'_>, at:
     // 実機: v1 の面に v7 の面の IID や知らない IID を問い合わせると E_NOINTERFACE でなく
     // E_INVALIDARG (ddlegacy.golden の surf-qi-v7)。v1 自身なら参照を増やして返す。
     if wanted == IID_SURF1 {
-        retain(win, API, this)?;
-        if !write_out(win, env, API, out, &this.to_le_bytes())? {
-            return Ok(Reply::Return(E_INVALIDARG));
-        }
-        return Ok(Reply::Return(DD_OK));
+        return retained_answer(win, env, API, out, this);
     }
     Ok(Reply::Return(E_INVALIDARG))
 }

@@ -215,9 +215,17 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
   atom.control・mutex.*・event.null・secattr.*・gci.control・regclass/regmsg.cp932・
   findfirst・crri/extrgn.control・heapmake/heapflags・clower*/lcynn (低位は一致)・
   fontname・pal.*/brushbit.*/cdib*/bfsec 系の GDI ハンドル値・screen.curobj・select.brush_into_dc
-- **構造的債務**: COM の参照数と同一性 (comdd.addref_control・comsurf.addref_dd —
-  界面ごとのオブジェクトモデルが要る)、cs.enter_zero (ntdll の内部構造)、
-  istream (メモリのゴミ)、mxline.one (装置数の環境差)
+- **構造的債務**: cs.enter_zero (ntdll の内部構造)、istream (メモリのゴミ)、
+  mxline.one (装置数の環境差)。COM の参照数は**変換済み** (2026-02、下記)
+- **COM の参照の数え方は変換済み** (comref2/3/4 プローブで測定): DirectDraw の
+  IDirect3D7 インターフェイスは本体と**同じ参照の器** — ポインタは別だが AddRef/Release は
+  本体の数を動かし返り値も連続する (QI は本体の数を +1)。面・色表・クリッパ・装置・頂点
+  バッファは**別の器だが本体の参照を一つ持ち**、破棄で返す (CreateSurface で本体 +1、
+  面の参照が 0 になると本体 -1)。comdd.addref_control=4・comsurf.addref_control=2・
+  comsurf.addref_dd=5 が全て一致。DirectSound は**違う規則** (dsref プローブ) — バッファは
+  本体の参照を持たず、作っても壊しても本体の数は動かない (現行の模型どおりで変換不要)
+- 残る COM の構造債務は界面ごとのポインタ同一性だけ — 面の QI は版ごとに別のポインタを
+  返すが実装は同じオブジェクトを返す (ゲームはポインタを比較しないのが普通 — 優先度低)
 - **工程履歴の人造物** (単独では sake と同じ答え — プローブ列の内部状態に依存):
   cmpstr.control (単独では最初の CompareStringA はエラーを消す — krkrboot と一致)、
   oleload.notimage (単独では err=0 — olprobe2 プローブ。membad では 0x12a が残るが
@@ -594,6 +602,13 @@ Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の
 - **深井戸**: DPtoLP の逆変換の丸めは順変換と微妙に違う (worldorg 残 39 件)、world 描画の
   走査規則、diagline/draw の分数座標の線分走査、aniso の残り ±1。実機 (このマシンは 2560x1440) と
   オラクル機では MM_ISOTROPIC の調整タイミングが違う — オラクルが権威
+- **順変換の段階の分離測定** (xfprobe2/3、2026-02): LPtoDP の丸めは floor(v+0.5) で確定
+  (104/16=6.5→7・-104/16=-6.5→-6・±8/16=±0.5→上)。逆変換 DPtoLP は小さい値では厳密。
+  **入力が f32 の厳密な整数の範囲 (2^24) を超えると f32 の丸めが入る** — 2147483087/16 は
+  厳密なら 134217693 だが実機は 134217696 (入力が最寄りの f32 である 2147483136 に丸まってから
+  縮尺が掛かる形)。2^24 以下では厳密な有理数 + 半は上と区別がつかない — sake の f64 との差は
+  巨大な座標だけに出る。GetPath は装置座標で記録して逆変換で読むので量子化が往復する
+  (100→6→96 — xformprobe.exe の出力)
 - 変換の計算は倍精度 (f64) — 実機の逐次単精度との差は world-* の残件に含まれる可能性。
   workspace は `as` キャストと float→int 変換を禁じるので、丸めはビット分解の round_half_up
   (crates/sake/src/win/gdi/xform.rs) で求める
