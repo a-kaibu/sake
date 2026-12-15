@@ -613,6 +613,10 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
     };
     use crate::win::api::read_bytes;
     // 実機は読めないデータを access violation とする (membad プローブの extrgn.wild/edge)。
+    // 語は +8 (nCount) から読む — wild なら +8・縁またぎなら +8 の語の届く不通のバイトで落ちる。
+    if let Err(reply) = read_bytes::<4>(win, env, at, data.wrapping_add(8))? {
+        return Ok(reply);
+    }
     let header = match read_bytes::<32>(win, env, at, data)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),

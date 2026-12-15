@@ -417,12 +417,14 @@ fn check(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, heap: u32,
     }
     // 実機はヒープを検証しない — 見出しの欄を指し子として辿るので、ヒープでないメモリは辿った先で
     // access violation となる (membad プローブの heapalloc.wild/zero/readable/exe — zeros では先が 0 で潰れる)。
+    // 最初に読むのは +8 の欄 (wild は +8・zero は 8 で落ちる — membad プローブで測定)。
     // 再現は深さ 1 の連鎖: 欄を読み、その値の先を読む。両方読める中身は仕組まれた縁で Unsupported に残す。
-    let field = match env.mem(win.process, |mem| mem.read_u32(Va::new(heap)))? {
+    let field = match env.mem(win.process, |mem| mem.read_u32(Va::new(heap.wrapping_add(8))))? {
         Ok(field) => field,
         Err(fault) => return Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     };
-    match env.mem(win.process, |mem| mem.read_u32(Va::new(field)))? {
+    // 辿る先は +4 の欄 (heapalloc.readable — zeros の先は 0 で、4 で落ちる)。
+    match env.mem(win.process, |mem| mem.read_u32(Va::new(field.wrapping_add(4))))? {
         Ok(_) => Err(unsupported(api, "読めるがプロセスのヒープでも作ったヒープでもないハンドル")),
         Err(fault) => Ok(Err(Reply::Raise(crate::win::access_violation(at.eip, fault)))),
     }

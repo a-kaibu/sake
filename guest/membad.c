@@ -391,6 +391,7 @@ static void body(void) {
     case 13: call_result = (DWORD)FillRect((HANDLE)call_args[0], (const void *)call_args[1], (HANDLE)call_args[2]); break;
     case 14: call_result = (DWORD)GetClientRect((HANDLE)call_args[0], (void *)call_args[1]); break;
     case 15: call_result = (DWORD)GetTextExtentPoint32A((HANDLE)call_args[0], (LPCSTR)call_args[1], 2, (void *)call_args[2]); break;
+    case 419: call_result = (DWORD)GetTextExtentPoint32A((HANDLE)call_args[0], (LPCSTR)call_args[1], (int)call_args[2], (void *)(pages + 0x20)); break;
     case 16: call_result = (DWORD)GetTextMetricsA((HANDLE)call_args[0], (void *)call_args[1]); break;
     case 17: call_result = (DWORD)TextOutA((HANDLE)call_args[0], 0, 0, (LPCSTR)call_args[1], 2); break;
     case 18: call_result = (DWORD)GetObjectA((HANDLE)call_args[0], 24, (void *)call_args[1]); break;
@@ -3010,6 +3011,12 @@ void entry(void) {
     measure("tep.out_null", 15, (DWORD)dc, (DWORD)edge, 0);
     measure("tep.out_ro", 15, (DWORD)dc, (DWORD)edge, (DWORD)readonly_page);
     measure("tep.in_null", 15, (DWORD)dc, 0, (DWORD)pages);
+    measure("tepin.len1", 419, (DWORD)dc, 0, 1);
+    measure("tepin.len2", 419, (DWORD)dc, 0, 2);
+    measure("tepin.len3", 419, (DWORD)dc, 0, 3);
+    measure("tepin.len4", 419, (DWORD)dc, 0, 4);
+    measure("tepin.len8", 419, (DWORD)dc, 0, 8);
+    measure("tepin.at1len4", 419, (DWORD)dc, 1, 4);
 
     /* GetTextMetricsA — 出力 */
     measure("tm.out_ro", 16, (DWORD)dc, (DWORD)readonly_page, 0);

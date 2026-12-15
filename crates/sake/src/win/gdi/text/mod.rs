@@ -147,6 +147,13 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     if len != 0 {
         win.set_last_error(env, at.thread, WinError(0))?;
     }
+    // 実機は文字列を末尾のバイトから読む (membad プローブの tepin.len1-8 — 違反の番地は
+    // どの長さでも len−1)。先に末尾のバイトへ触れて違反の場所を揃える。
+    if len != 0 {
+        if let Err(reply) = crate::win::api::read_bytes::<1>(win, env, at, text.wrapping_add(len.wrapping_sub(1)))? {
+            return Ok(reply);
+        }
+    }
     if let Some((ttf, logical)) = memfont_of(win, dc) {
         let len = usize::try_from(len).unwrap_or_default();
         let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);

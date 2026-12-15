@@ -64,8 +64,13 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
   (framer/crri/invertr の null・in_one・edge が全て一致)。残りの語の順序は未測定
 - ExtTextOutA の矩形は逆に +0 から読む (etorect.wild は mem=1 で一致済み) — API ごとに
   順序が違うので共有の read_rect_16 を変えるには消費者ごとの測定が要る
-- ExtCreateRegion は RGNDATAHEADER を +8 から読む (extrgn.wild は mem=9)、GetVersionEx 系の
-  構造体は +4 から (vqv.badread は mem=5) — 構造体の読み出し順は API ごとの深い豆
+- ExtCreateRegion は RGNDATAHEADER を +8 から読む (extrgn.wild は mem=9)、VerQueryValueA の
+  入れ物は +4 から (vqv.badread は mem=5) — どちらも実装済み
+- GetTextExtentPoint32A は文字列を**末尾のバイトから**読む (tepin.len1-8 — どの長さでも
+  違反は len−1) — 実装は先に末尾へ触れる。TextOutA など他の経路は未測定
+- ヒープの検証連鎖: HeapAlloc 系はハンドルの +8 を最初に読み、その値の +4 を辿る
+  (heapalloc.wild は +8・zero は 8・readable はさらに先) — zeros より先はメモリの
+  ゴミに依存する豆なので深追いしない
 
 ## 検証の流儀
 

@@ -308,6 +308,11 @@ fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, 
     }
     let mut head = [0u8; 2];
     // 実機は読めない入れ物を access violation とする (membad プローブの vqv.badread)。
+    // 最初に触るのは +4 (アドレス 1 の入れ物は 5 で落ちる) — 先に触れて違反の場所を揃える。
+    let mut type_word = [0u8; 2];
+    if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(block.wrapping_add(4)), &mut type_word))? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    }
     if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(block), &mut head))? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
