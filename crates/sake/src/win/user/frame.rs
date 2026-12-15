@@ -413,16 +413,33 @@ fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u3
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn grow(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, insets: Insets) -> Result<Reply, End> {
-    // 実機は NULL の矩形は読みも書きもせず TRUE を返し、読めない矩形は 0 として読み進める。
-    // 書けない矩形は違反を起こす (membad プローブの awr.null/freed/edge/readonly)。
-    if addr == 0 {
+    // 実機は枠の幅が全てゼロ (様式 0・WS_POPUP・WS_CHILD でメニュー無しなど) なら矩形を読みも
+    // 書きもせず TRUE を返す — NULL でも縁またぎでもアクセス不可でも違反にならない (membad
+    // プローブの awr.null/freed/edge と awrprobe5/6 の読み取り専用の測定)。枠のある様式では読みも
+    // 書きも保護が無く、読めなければそのまま access violation (awr.ones)、書けなければ書く途中で
+    // violation (awr.readonly)。
+    if insets.border == 0 && insets.top == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let [left, top, right, bottom] = match words::<4>(win, env, addr)? {
-        Ok(fields) => fields.map(u32::cast_signed),
-        Err(_) => [0; 4],
-    };
-    write_rect(win, env, at, addr, insets.window(Rect { left, top, right, bottom }), TRUE)
+    // 実機は矩形をその場で逐語に読み直して書き戻す — 最初に触るのは +4 (top) で、読めなくても
+    // 書けなくても同じ番地で violation になる (membad プローブの awr.ones は mem=手+4、
+    // awr.readonly も mem=矩形+4 で ip が一致する)。残りの語の順は測っていない。
+    for order in [1u32, 0, 2, 3] {
+        let at_word = addr.wrapping_add(4u32.wrapping_mul(order));
+        let value = match env.mem(win.process, |mem| mem.read_u32(Va::new(at_word)))? {
+            Ok(value) => value.cast_signed(),
+            Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        };
+        let grown = match order {
+            1 => value.wrapping_sub(insets.top),
+            0 => value.wrapping_sub(insets.border),
+            _ => value.wrapping_add(insets.border),
+        };
+        if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(at_word), grown.cast_unsigned()))? {
+            return Ok(Reply::Raise(access_violation(at.eip, fault)));
+        }
+    }
+    Ok(Reply::Return(TRUE))
 }
 
 /// `addr` へ長方形 `rect` を書き、`value` を返す。

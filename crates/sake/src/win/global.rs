@@ -330,6 +330,12 @@ fn re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle
     }
 }
 
+/// 動かせる経路の印。実機は手の第 2 ビットで固定と動かせるを分ける: ビットの立たない手は
+/// 検証なしでそのまま指し先として返り、ビットの立つ手は動かせるブロックの表を引く
+/// (glocksweep プローブで測定 — 1,2,3,8-11,16-… は成功し 4-7,12-15,20-… は ERROR_INVALID_HANDLE)。
+/// 動かせるブロックの項目は 8 揃えのヒープのブロックの +4 なので、手には必ずこのビットが立つ。
+const MOVEABLE_HANDLE_BIT: u32 = 0x4;
+
 /// `GlobalLock`・`LocalLock`。
 ///
 /// # 契約
@@ -342,7 +348,12 @@ fn lock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u3
     if handle == 0 {
         return Ok(Reply::Return(0));
     }
-    // 実機はブロックでない手を ERROR_INVALID_HANDLE で NULL とする (membad プローブの glock.brush)。
+    // 実機は第 2 ビットの立たない手を検証なしで固定のブロックとしてそのまま返す
+    // (membad プローブの glock.wild — 手 1 が 1 のまま返る)。ビットの立つ手は動かせる
+    // ブロックの表を引き、載っていなければ ERROR_INVALID_HANDLE で NULL (glock.brush)。
+    if handle & MOVEABLE_HANDLE_BIT == 0 {
+        return Ok(Reply::Return(handle));
+    }
     let Some(found) = target(win, handle) else {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     };
@@ -366,9 +377,22 @@ fn lock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u3
 /// - 変える: env, win.globals
 /// - 失敗: 変えうる env, win.globals — 項目か最後のエラーを書く途中で止まる
 fn unlock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) -> Result<Reply, End> {
-    // 実機はブロックでない手を ERROR_INVALID_HANDLE としながら TRUE を返す (membad プローブの gunlock.brush)。
+    // 実機は第 2 ビットの立たない手を検証なしで固定のブロックとして扱う (glocksweep・gnull
+    // プローブで測定): Global は最後のエラーを変えずに TRUE、Local は ERROR_NOT_LOCKED で FALSE。
+    // ビットの立つ載っていない手は ERROR_INVALID_HANDLE としながら Global なら TRUE、
+    // Local なら FALSE を返す (membad プローブの gunlock.brush)。
+    if handle & MOVEABLE_HANDLE_BIT == 0 {
+        return match family {
+            Family::Global => Ok(Reply::Return(TRUE)),
+            Family::Local => win.fail(env, at.thread, ERROR_NOT_LOCKED, FALSE),
+        };
+    }
     let Some(found) = target(win, handle) else {
-        return win.fail(env, at.thread, WinError::INVALID_HANDLE, TRUE);
+        let value = match family {
+            Family::Global => TRUE,
+            Family::Local => FALSE,
+        };
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, value);
     };
     match found {
         Target::Fixed => match family {

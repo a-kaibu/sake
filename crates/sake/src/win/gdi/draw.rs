@@ -2188,10 +2188,11 @@ fn draw_styled_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, 
 pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "LineTo";
     let [dc, x, y] = args;
+    // 実機は NULL でも DC でないハンドルでも ERROR_INVALID_HANDLE で FALSE とする
+    // (membad プローブの lineto.null/brush/rgn)。
     if dc == 0 {
-        return Ok(Reply::Return(FALSE));
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     }
-    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの lineto.brush/rgn)。
     if let Some(reply) = not_dc(win, env, at.thread, dc, FALSE)? {
         return Ok(reply);
     }

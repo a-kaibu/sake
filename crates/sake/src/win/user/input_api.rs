@@ -363,11 +363,11 @@ pub(super) fn get_cursor_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [poin
 /// - 後: 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn get_key_state(win: &mut Windows, _: &mut Env<'_>, at: At, [vk]: [u32; 1]) -> Result<Reply, End> {
-    // 実機は範囲外の仮想キーに 0 を返す (membad プローブの vk.256/vk.1000/vk.neg1)。
+pub(super) fn get_key_state(win: &mut Windows, env: &mut Env<'_>, at: At, [vk]: [u32; 1]) -> Result<Reply, End> {
+    // 実機は範囲外の仮想キーに ERROR_INVALID_PARAMETER で 0 を返す (membad プローブの vk.256/vk.1000/vk.neg1)。
     let value = match u8::try_from(vk) {
         Ok(vk) => win.user.queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk))),
-        Err(_) => 0,
+        Err(_) => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0),
     };
     Ok(Reply::Return(value))
 }

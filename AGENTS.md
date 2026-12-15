@@ -111,6 +111,23 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
 - DuplicateSoundBuffer は別ポインタに複写する。Compact は DS_OK、Initialize は作成済みで DSERR_ALREADYINITIALIZED、speaker config は 0x00140004 で SetSpeakerConfig は変えない
 - バッファの Initialize は引数が揃えば DSERR_ALREADYINITIALIZED。SetFormat は一次だけ通り、二次は DSERR_INVALIDCALL。Restore は lost でなくても DS_OK
 
+## Global メモリの手の規則 (2026-02 glocksweep/gnull/gdirect プローブで測定)
+
+- **第 2 ビット (0x4) が動かせる経路の印** — ビットの立たない手は検証なしで固定のブロックとして
+  扱われる: GlobalLock は手をそのまま返し (1,2,3,8,0x1000,ブラシの手でも成功)、GlobalUnlock は
+  エラーを変えず TRUE。LocalUnlock は ERROR_NOT_LOCKED で FALSE (戻り値が Global と違う)
+- ビットの立つ手は動かせるブロックの表を引く — 載っていなければ lock は ERROR_INVALID_HANDLE で
+  NULL、unlock は同じエラーで Global なら TRUE・Local なら FALSE。GDI の作ったオブジェクトの手は
+  ビットが散る (半々) ので、ブラシで glock が通るかは手の値次第 — membad の glock.brush の
+  実機での失敗はこれ (handle 値の割り当て差で三者は揃わない — 計測ノイズ)
+- 動かせるブロックの手は項目が 8 揃えのヒープ +4 なので必ずビットが立つ — 実装と一致
+- GlobalSize/GlobalHandle の野性は高位の読み出しで落ちるものと graceful なものが混ざる深井戸、
+  GlobalFree は 1-3 が落ち 8/0x1000 は ERROR_NOACCESS — 未変換
+- AdjustWindowRect: **枠の幅が全てゼロの様式 (style 0・WS_POPUP・WS_CHILD でメニュー無し) では
+  矩形を読みも書きもせず TRUE** — NULL・縁またぎ・読めない矩形でも違反にならない。
+  枠のある様式ではその場で逐語に読み直して書き戻し、最初に触るのは +4 (top) — 読み書きの
+  どちらの失敗も同じ番地で violation (awr.ones/readonly の mem=矩形+4・ip 一致)。残りの語の順は未測定
+
 ## membad プローブの運用 (2026-02 キャンペーンで確立)
 
 - 行の配置: 通る行は主ゾーン (最初から)、unsupported で止まる行は**本当の末尾**。

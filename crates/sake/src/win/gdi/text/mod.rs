@@ -125,8 +125,8 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字 (0x00-0x1F・0x7F)、書けない出力先なら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 拒む: 既定でないフォント、読めない文字列、制御文字 (0x00-0x1F・0x7F) なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE、DC でないハンドルと負の長さは ERROR_INVALID_PARAMETER で FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。正の長さでは最後のエラーを 0 にし、長さ 0 では変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, text, len, out]: [u32; 4]) -> Result<Reply, End> {
@@ -138,12 +138,15 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    // 実機は負の長さを graceful に 0 とする (membad プローブの tep.neglen)。
+    // 実機は負の長さを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの tep.neglen)。
     if len & 0x8000_0000 != 0 {
-        return Ok(Reply::Return(0));
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    // 実機は (成功でも出力の検証に落ちても) 最後のエラーを 0 にする (membad プローブの tep.control/out_null/out_ro)。
-    win.set_last_error(env, at.thread, WinError(0))?;
+    // 実機は正の長さでは (成功でも出力の検証に落ちても) 最後のエラーを 0 にするが、
+    // 長さ 0 の仕事の無い道ではエラーを変えない (membad プローブの tep.control/len0/out_null/out_ro)。
+    if len != 0 {
+        win.set_last_error(env, at.thread, WinError(0))?;
+    }
     if let Some((ttf, logical)) = memfont_of(win, dc) {
         let len = usize::try_from(len).unwrap_or_default();
         let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);
