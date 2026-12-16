@@ -152,6 +152,7 @@ fn malformed_blocks_are_refused() {
     let case = case(7, 8);
     let block = lift(&mut case.ram.clone(), CODE, None);
     assert!(block.well_formed());
+    assert_eq!(block.checked_times(), block.times());
     let mut breaks: Vec<Block> = Vec::new();
     // 後の値を使う値。
     let mut forward = block.clone();
@@ -192,6 +193,7 @@ fn malformed_blocks_are_refused() {
     let float = Effect::Float(Float::FromInt { size: Size::Double, dst: 0, value: Value(0) });
     breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax))], vec![float, float]));
     for (at, broken) in breaks.iter().enumerate() {
+        assert_eq!(broken.checked_times(), None, "時の表を返した: {at}");
         assert!(!broken.well_formed(), "{at} 番目の崩し方を受け入れた");
         assert_eq!(eval(broken, &case.cpu, &mut case.ram.clone()), Err(Refused::Malformed), "{at}");
         assert_eq!(dedupe_loads_changed(broken), None, "不正なブロックを変えた: {at}");
