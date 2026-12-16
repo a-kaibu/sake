@@ -44,6 +44,7 @@ sake win::resource::tests::wide_store_checks_the_written_range_before_mutating
 sake win::seh::tests::a_context_round_trips_the_thread_state
 sake win::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::seh::tests::each_disposition_leads_where_windows_goes
+sake win::user::frame::tests::wide_evidence_does_not_admit_other_callers_or_unknown_history
 sake win::user::geometry_tests::exhaustive_adjust_window_styles
 sake win::user::geometry_tests::exhaustive_client_coordinates
 sake win::user::geometry_tests::exhaustive_client_edges
@@ -671,6 +672,7 @@ sake::metricfirst metricfirst::any_working_host_matches_windows
 sake::metricfirst metricfirst::the_default_host_matches_windows
 sake::metrics metrics::any_working_host_matches_windows
 sake::metrics metrics::the_default_host_matches_windows
+sake::metricwide observed_metric_transitions_match_windows
 sake::mf mf::any_working_host_matches_windows
 sake::mf mf::the_default_host_matches_windows
 sake::mixer mixer::any_working_host_matches_windows

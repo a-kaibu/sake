@@ -1,0 +1,15 @@
+// Neutral and en-US entries are in different single-language RT_STRING blocks.
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+STRINGTABLE
+BEGIN
+    20 "Cobalt"
+    21 "Willow"
+END
+
+LANGUAGE 9, 1
+STRINGTABLE
+BEGIN
+    36 "Harbor"
+END
