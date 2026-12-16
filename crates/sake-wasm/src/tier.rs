@@ -571,7 +571,7 @@ pub(crate) fn optimize<R: Meter + ?Sized>(lifted: Block, passes: Passes, meter: 
 /// - 後: Guest SSA のブロック `block` の最適化の段の module: baseline と同じ約束 (状態の記憶・import・返る理由) で、参照実行器と同じ結果になる。TF が立っていれば何もせずに Interpret、周の命令の分の実行量が無ければ周の入口で Short、自分の先頭へ戻るなら module の中で次の周を続ける @test(optimized_blocks_run_the_same_as_the_reference) @test(a_loop_to_its_own_start_runs_many_rounds_in_one_call) @test(registers_the_loop_keeps_are_not_written_back)
 #[must_use]
 pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
-    let times = block.times().filter(|_| block.well_formed())?;
+    let times = block.checked_times()?;
     let last = *block.steps.last()?;
     let count = u32::try_from(block.steps.len()).ok()?;
     let effects = || block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, sake_ssa::demand::ALL));

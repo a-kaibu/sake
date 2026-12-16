@@ -563,7 +563,27 @@ impl Block {
     /// - 後: 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は時 k までに決まる値だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の中で書く作用 (Effect::commits) の後は XMM の欄の書き込みだけで、メモリへの書き込みは範囲の最後に一つまでで、statepoint はその命令の範囲の終わりまでに決まる値だけを使う @test(malformed_blocks_are_refused)
     #[must_use]
     pub fn well_formed(&self) -> bool {
-        let Some(times) = self.times() else { return false };
+        self.checked_times().is_some()
+    }
+
+    /// 値の番号と作用・各 statepoint を検査し、その検査に使った時の表を返す。
+    /// 呼び出し側から表を受け取らないので、別のブロックの検査結果は使えない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: well_formed でないブロックは None
+    /// - 後: well_formed なブロックについてのみ times と同じ表を返す @test(malformed_blocks_are_refused)
+    #[must_use]
+    pub fn checked_times(&self) -> Option<Vec<u32>> {
+        self.times().filter(|times| self.effects_and_states_ok(times))
+    }
+
+    /// 作用の範囲・順と statepoint の値を確かめる。
+    ///
+    /// # 契約
+    /// - 前: times はこのブロックの times が返した表 @caller
+    /// - 後: 作用と statepoint が well_formed の約束を守っていれば真
+    fn effects_and_states_ok(&self, times: &[u32]) -> bool {
         let time = |value: Value| times.get(value.index()).copied();
         let effects_ok = self.effects.iter().enumerate().all(|(k, effect)| {
             let k = u32::try_from(k).unwrap_or(u32::MAX);

@@ -478,6 +478,8 @@ fn fold(block: &Block) -> Block {
         };
         map.push(value);
     }
+    // 共有の索引はもう引かない。作用と statepoint の新しい列を確保する前にその分を返す。
+    drop(table.seen);
     rebuild(block, table.nodes, |value| mapped(&map, value))
 }
 
