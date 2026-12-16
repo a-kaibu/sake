@@ -103,6 +103,19 @@ pub(super) fn file_name(module: &str) -> String {
     if lower.contains('.') { lower } else { format!("{lower}.dll") }
 }
 
+/// アドレス `at` を含む最初のイメージの基底・RVA・記録。範囲は [基底, 基底 + 大きさ)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: どの範囲にも入らなければ None
+/// - 後: 含む最初のイメージの基底・RVA・記録。無ければ `None`。範囲はアドレス 0 へ折り返さない @test(first_guest_image_contains_only_its_mapped_span)
+fn containing_image<T>(at: u32, images: impl IntoIterator<Item = (u32, u32, T)>) -> Option<(u32, u32, T)> {
+    images.into_iter().find_map(|(base, size, record)| {
+        let rva = at.checked_sub(base)?;
+        (rva < size).then_some((base, rva, record))
+    })
+}
+
 impl Windows {
     /// `module` をゲストの DLL として読むか: sake の C のランタイム ([`sake_crt::RUNTIMES`]) か、
     /// 実行ファイルと同じ所の DLL (KnownDLLs と、同じ所に無い DLL は互換層の関数の表)。
@@ -173,6 +186,18 @@ impl Windows {
         Ok(())
     }
 
+    /// 置いたゲスト PE だけを探す。互換層の API の入口やメモリ上の疑似 DLL はイメージではない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 置いたゲスト PE の外なら None
+    /// - 後: 実行ファイルを先に、読み込んだ DLL をその順に調べ、最初に `at` を含む基底・RVA・例外ハンドラの印を返す。無ければ `None` @test(the_unhandled_seh_scenarios_match_windows)
+    pub(super) fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
+        let exe = core::iter::once((self.image_base, self.image_size, &self.image_handlers));
+        let dlls = self.modules.iter().map(|module| (module.base, module.size, &module.handlers));
+        containing_image(at, exe.chain(dlls))
+    }
+
     /// アドレス `at` を含むイメージ (実行ファイルか読み込んだ DLL) の印が、そこを例外のハンドラとして
     /// 呼ぶのを許すか。どのイメージにも無ければ許す。
     ///
@@ -180,11 +205,7 @@ impl Windows {
     /// - 前: なし
     /// - 後: 含むイメージがあればその印 ([`crate::pe::Handlers::allow`]) の答え、無ければ真 @test(the_unhandled_seh_scenarios_match_windows)
     pub(super) fn image_allows(&self, at: u32) -> bool {
-        let inside = |base: u32, size: u32| at.checked_sub(base).filter(|rva| *rva < size);
-        if let Some(rva) = inside(self.image_base, self.image_size) {
-            return self.image_handlers.allow(rva);
-        }
-        self.modules.iter().find_map(|loaded| inside(loaded.base, loaded.size).map(|rva| loaded.handlers.allow(rva))).unwrap_or(true)
+        self.guest_image_at(at).is_none_or(|(_, rva, handlers)| handlers.allow(rva))
     }
 
     /// 読み込んだ DLL `module` の export `symbol` のアドレス。転送なら転送先を引く。
@@ -309,5 +330,38 @@ impl Windows {
     /// - 後: 初期化の関数が `entry` の DLL の名前
     pub(super) fn notice_module(&self, entry: u32) -> Option<&str> {
         self.modules.iter().find(|loaded| loaded.entry == Some(entry)).map(|loaded| loaded.name.as_str())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::containing_image;
+
+    #[test]
+    fn first_guest_image_contains_only_its_mapped_span() {
+        let images = [
+            (0x1000, 0x100, "exe"),
+            (0x1100, 0, "empty"),
+            (0x1200, 0x80, "dll"),
+            (0x1240, 0x80, "second"),
+            (0xffff_fff0, 0x10, "top"),
+        ];
+        for (at, expected) in [
+            (0, None),
+            (0x0fff, None),
+            (0x1000, Some((0x1000, 0, "exe"))),
+            (0x10ff, Some((0x1000, 0xff, "exe"))),
+            (0x1100, None),
+            (0x11ff, None),
+            (0x1200, Some((0x1200, 0, "dll"))),
+            (0x1240, Some((0x1200, 0x40, "dll"))),
+            (0x127f, Some((0x1200, 0x7f, "dll"))),
+            (0x1280, Some((0x1240, 0x40, "second"))),
+            (0x12c0, None),
+            (0xffff_ffef, None),
+            (u32::MAX, Some((0xffff_fff0, 0xf, "top"))),
+        ] {
+            assert_eq!(containing_image(at, images), expected, "{at:#x}");
+        }
     }
 }

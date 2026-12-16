@@ -1,4 +1,4 @@
-//! モジュールのハンドル (kernel32 の `GetModuleHandleA`・`GetModuleHandleW`)。
+//! モジュールのハンドル (kernel32 の `GetModuleHandleA`・`GetModuleHandleW`・`GetModuleHandleExW`)。
 //!
 //! 名前は大文字と小文字を区別せずに、読み込んだモジュール (実行ファイルと、ゲストの中で動く DLL) の
 //! ファイルの名前と比べる。拡張子の無い名前には ".dll" を足し、終わりの "." は拡張子が無い印として
@@ -13,9 +13,10 @@ use crate::end::End;
 use crate::guest::Va;
 
 /// モジュールのハンドルの関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!("kernel32", "GetModuleHandleA", get_module_handle_a, 1),
     api!("kernel32", "GetModuleHandleW", get_module_handle_w, 1),
+    api!("kernel32", "GetModuleHandleExW", get_module_handle_ex_w, 3),
 ];
 
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。
@@ -164,4 +165,62 @@ fn get_module_handle_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
     }
     let found = win.module_named(env, API, &text)?;
     win.module_reply(env, at, found)
+}
+
+/// アドレスによるモジュールの検索 (参照数は変えない) の、書き出す値と最後のエラー。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 旗が 6 でない、またはアドレスが 0 なら None
+/// - 後: 像の基底 (エラーなし)、像の外は 0 と ERROR_MOD_NOT_FOUND @test(address_reply_only_claims_the_observed_contract)
+fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(u32, Option<WinError>)> {
+    if flags != 6 || address == 0 {
+        return None;
+    }
+    Some(match base {
+        Some(base) => (base, None),
+        None => (0, Some(WinError::MOD_NOT_FOUND)),
+    })
+}
+
+/// アドレスを含む、置いたゲスト PE のモジュールのハンドルを返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 旗が 0x6 でないかアドレスが 0 なら End。書けない出力先は sake のメモリ例外
+/// - 後: 像の中ならモジュールの基底を書き 1、最後のエラーは変えない。像の外なら NULL を書き 0 と ERROR_MOD_NOT_FOUND。参照数は変えない @test(sake::moduleowner measured_owner_results_match_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 出力先を全部確かめてから書く。最後のエラーを書けないときは出力先を書いた後で止まる
+fn get_module_handle_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, [flags, address, output]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "GetModuleHandleExW";
+    let base = win.guest_image_at(address).map(|(base, _, _)| base);
+    let (value, error) = address_module_reply(flags, address, base).ok_or(unsupported(API, "旗が 0x6 でないかアドレスが 0"))?;
+    if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(output), value))? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    }
+    match error {
+        Some(error) => win.fail(env, at.thread, error, 0),
+        None => Ok(Reply::Return(1)),
+    }
+}
+
+#[cfg(kani)]
+mod proofs;
+
+#[cfg(test)]
+mod tests {
+    use super::address_module_reply;
+    use crate::win::error::WinError;
+
+    #[test]
+    fn address_reply_only_claims_the_observed_contract() {
+        let base = 0x0040_0000;
+        let address = 0x0040_1000;
+        assert_eq!(address_module_reply(6, address, Some(base)), Some((base, None)));
+        assert_eq!(address_module_reply(6, 0x0001_1000, None), Some((0, Some(WinError::MOD_NOT_FOUND))));
+        assert_eq!(address_module_reply(6, 0, Some(base)), None);
+        for flags in [0, 1, 2, 4, 7, u32::MAX] {
+            assert_eq!(address_module_reply(flags, address, Some(base)), None);
+        }
+    }
 }

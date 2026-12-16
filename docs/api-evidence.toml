@@ -201,3 +201,17 @@ domain = "Windows 2025 の同じ i686 ゲストを8プロセスで観測した�
 # Windows 2025: https://github.com/a-kaibu/sake/actions/runs/49861392328/job/153646852266
 # 観測用コミット: d209c82d6918c0e81e9a6e67252ac3bfecb4fcc5
 # PE SHA-256: 4deb436f8c58bcec5851580f72e03a31703a9a0a255d0c6a54411c758959ffbb
+
+[[check]]
+apis = ["kernel32!GetModuleHandleExW"]
+clauses = []
+kani = "address_module_reply_is_bounded_to_no_refcount"
+test = "sake::moduleowner measured_owner_results_match_windows"
+domain = "Windows 2025 の i386 実測、0x6 の実行ファイルと読み込んだ試験 DLL (実際の基底との比較)、VirtualAlloc の私有領域 (像の外)。戻り値・出力先の等値と前後・最後のエラーを参照実行器と二つの Wasm 段で照合。Kani は旗・アドレス・配置済みの基底の有無から結果を作る純粋な範囲。出力先の未測定な障害を含まない。"
+# Windows 2025: https://github.com/a-kaibu/sake/actions/runs/49887232681/job/153738334995
+# 観測用コミット: e3e8d497b086df02d17da48232422b3f3519c463
+# 観測時の EXE SHA-256: 6cc1221ade3e19eeefd474f55b5cf5e0bfe14b869bfe789262bdd56cf855549c
+# 観測時の DLL SHA-256: 40e73f4233d347bbc55ef3188668de9048b762d211a2d1644fce8bbd4c00440d
+# 固定の三行の標準出力 SHA-256 (CRLF): a087bd343f7fb3140f70256e80b1a9e039d10fc625e7ea382e390f7e6ec6defd
+# 通常の比較は引数なしで両方の手順を実行。分けた h/p も同じ三行を照合する。新しいネイティブ記録ではない。
+# kikizake de5b6585ab4c328613e8f34e2c150b744871fd12 の outptr-32/64 は成功と出力先への書き込みだけを補足 (基底との等値・最後のエラー・障害は測っていない)。
