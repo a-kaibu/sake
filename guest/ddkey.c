@@ -1,7 +1,7 @@
 /*
  * DirectDraw の Blt の色のキーの縦断シナリオ: DDBLT_KEYSRC は転送元の面のキーと同じ画素を写さない
  * (透かす)、キーを決めていない転送元なら DDERR_INVALIDPARAMS、宛先のキー (DDCKEY_DESTBLT) は
- * SetColorKey の時点で 0x887600dc、宛先のキーの転送も 0x887600dc、ことを書く。
+ * SetColorKey の時点で 0x887600dc、宛先のキーのみの転送は DDERR_INVALIDPARAMS。
  *
  * 出力には、実行のたびに変わる値 (アドレス) を含めない。
  */
@@ -73,12 +73,19 @@ static void poke(SURFACE *surface, DWORD x, DWORD y, DWORD value) {
     surface->vtbl->unlock(surface, NULL);
 }
 
+/* 既存の実機記録を変えずに、kikizake ddraw の追加条件を実機・sake の両方で検査する。 */
+static void check(const char *label, DWORD actual, DWORD expected) {
+    if (actual != expected) {
+        line(label, actual);
+        ExitProcess(1);
+    }
+}
+
 void entry(void) {
     DD *dd = NULL;
     SURFACE *src;
     SURFACE *dst;
     DDCOLORKEY key;
-    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("ddkey: start\r\n");
     if (DirectDrawCreateEx(NULL, (void **)&dd, &IID_IDirectDraw7, NULL) != DD_OK) {
@@ -90,7 +97,7 @@ void entry(void) {
     src = offscreen(dd, 8, 8);
     dst = offscreen(dd, 8, 8);
     line("surfaces", src != NULL && dst != NULL);
-    /* 転送元: 全部 0x111111、(0,0) だけキーの色 0xff00ff。転送先: 全部 0x222222。 */
+    /* 転送元: 全部 0x111111、(0,0) と (3,2) がキーの色 0xff00ff。転送先: 全部 0x222222。 */
     {
         DWORD x;
         DWORD y;
@@ -106,6 +113,16 @@ void entry(void) {
 
     /* キーを決める前の KEYSRC は INVALIDPARAMS。 */
     line("keysrc.nokey", (DWORD)dst->vtbl->blt(dst, NULL, src, NULL, DDBLT_WAITF | DDBLT_KEYSRCF, NULL));
+    /* edge-key-unset: BltFast も失敗を返し、ゲストを止めず、書き込まない。 */
+    check("fast.nokey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY), 0x80070057u);
+    check("fast.nokey.pixel", pixel(dst, 1, 1), 0x00222222u);
+    /* 両フラグはキーを要求せず、未設定でも転送できる。 */
+    {
+        DDRECT one = {1, 1, 2, 2};
+        check("fast.both.unset", (DWORD)dst->vtbl->blt_fast(dst, 1, 1, src, &one, DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY), DD_OK);
+        check("fast.both.unset.copy", pixel(dst, 1, 1), 0x00111111u);
+        poke(dst, 1, 1, 0x00222222u);
+    }
     /* 宛先のキーは決められない。 */
     key.low = 0x222222u;
     key.high = 0x222222u;
@@ -114,7 +131,7 @@ void entry(void) {
     key.low = 0x00ff00ffu;
     key.high = 0x00ff00ffu;
     line("setkey.src", (DWORD)src->vtbl->set_color_key(src, DDCKEY_SRCBLTF, &key));
-    /* 宛先のキーの転送は 0x887600dc。 */
+    /* 宛先のキーの転送は DDERR_INVALIDPARAMS。 */
     line("blt.keydest", (DWORD)dst->vtbl->blt(dst, NULL, src, NULL, DDBLT_WAITF | DDBLT_KEYDESTF, NULL));
     /* 転送元のキーで透かす: (0,0) と (3,2) は転送先のまま、他は写る。 */
     {
@@ -141,16 +158,27 @@ void entry(void) {
     put("p32=");
     put_hex(pixel(dst, 3, 2));
     put("\r\n");
-    /* BltFast: 転送元のキーは透かし、宛先のキーは DDERR_INVALIDPARAMS。 */
-    line("fast.srccolorkey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, 0x11 /*SRCCOLORKEY|WAIT*/));
-    line("fast.destcolorkey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, 0x12 /*DESTCOLORKEY|WAIT*/));
+    /* 転送元だけを指定: キーが一致する画素は透かす。 */
+    poke(dst, 1, 1, 0x00222222u);
+    line("fast.srccolorkey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY));
+    check("fast.src.key", pixel(dst, 0, 0), 0x00222222u);
+    check("fast.src.copy", pixel(dst, 1, 1), 0x00111111u);
+    poke(dst, 1, 1, 0x00222222u);
+    line("fast.destcolorkey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT | DDBLTFAST_DESTCOLORKEY));
+    check("fast.dest.no-copy", pixel(dst, 1, 1), 0x00222222u);
+    /* 実機: 両指定はキーの画素も写す。全ビット一致する画素で転送元だけの指定と区別する。 */
+    /* 上位バイトがある画素も無キーの転送は写す。キー付きでの上位バイトは別の検査対象。 */
+    poke(src, 2, 1, 0x7fff00ffu);
+    poke(dst, 2, 1, 0x00222222u);
+    check("fast.both", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY), DD_OK);
+    check("fast.both.key", pixel(dst, 0, 0), 0x00ff00ffu);
+    check("fast.both.copy", pixel(dst, 1, 1), 0x00111111u);
+    check("fast.both.high", pixel(dst, 2, 1), 0x7fff00ffu);
     /* キーを決めない転送なら全部写る。 */
     line("blt.plain", (DWORD)dst->vtbl->blt(dst, NULL, src, NULL, DDBLT_WAITF, NULL));
     put("plain00=");
     put_hex(pixel(dst, 0, 0));
     put("\r\n");
-    for (i = 0; i < 1; i++) {
-    }
     line("release.src", (DWORD)src->vtbl->release(src));
     line("release.dst", (DWORD)dst->vtbl->release(dst));
     line("release.dd", (DWORD)dd->vtbl->release(dd));

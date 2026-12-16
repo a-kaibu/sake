@@ -11,6 +11,8 @@ pub mod blit;
 mod desc;
 pub(crate) mod query;
 mod legacy;
+#[cfg(kani)]
+mod proofs;
 mod raster;
 mod tables;
 mod surface;

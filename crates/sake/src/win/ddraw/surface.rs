@@ -616,9 +616,25 @@ fn color_fill(win: &mut Windows, env: &mut Env<'_>, this: u32, to: Option<Rect>,
     Ok(Reply::Return(DD_OK))
 }
 
+/// Windows 実機 (CI 49718657378 の ddkey): 両方の旗が立つと DD_OK で、キーに一致する画素も写す。
+/// kikizake の edge-fast-bothkeys はキー 0 と一致する元の画素を含まず、この違いを判別できない。
+///
+/// # 契約
+/// - 前: 対応する旗だけ
+/// - 拒む: 転送元だけを指定したがキーが無い、または宛先だけを指定したら DDERR_INVALIDPARAMS
+/// - 後: 転送元だけを指定すればそのキー、無指定か両指定なら `None`
+/// - 失敗: 何も変えない
+pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u32> {
+    match flags & (DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) {
+        DDBLTFAST_SRCCOLORKEY => source.map(Some).ok_or(DDERR_INVALIDPARAMS),
+        DDBLTFAST_DESTCOLORKEY => Err(DDERR_INVALIDPARAMS),
+        _ => Ok(None),
+    }
+}
+
 /// # 契約
 /// - 前: なし
-/// - 拒む: WAIT・SRCCOLORKEY 以外のフラグ、同じ面か Lock した面、主面、形式の違う面、空か面の外の転送元、キーを決めていない転送元、読めない引数なら `End`。転送先が面の外へ出れば DDERR_INVALIDRECT
+/// - 拒む: WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ、Lock した面、主面、形式の違う面、空か面の外の転送元、読めない引数なら `End`。宛先にクリッパがあれば DDERR_BLTFASTCANTCLIP、転送先が面の外へ出れば DDERR_INVALIDRECT、その後のキーの検査は `fast_key` に従う
 /// - 後: 転送元の矩形を (x, y) へ等倍で、キーを指せば色のキーを除いて写し、DD_OK
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 引数か帯を読むために借りるか、書く途中で止まる
@@ -626,10 +642,6 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y,
     const API: &str = "IDirectDrawSurface7::BltFast";
     if flags & !(DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) != 0 {
         return Err(unsupported(API, "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ"));
-    }
-    // 実機: 宛先のキーは決められないので、DDBLTFAST_DESTCOLORKEY は DDERR_INVALIDPARAMS (ddraw.golden の fastdestkey)。
-    if flags & DDBLTFAST_DESTCOLORKEY != 0 {
-        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
     let from = read_rect(win, env, API, from)?;
     let (target, origin) = pair(win, API, this, source)?;
@@ -645,14 +657,14 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y,
     if !origin.plane.contains(from) {
         return Err(unsupported(API, "空か面の外へ出る転送元の矩形"));
     }
-    let key = if flags & DDBLTFAST_SRCCOLORKEY == 0 {
-        None
-    } else {
-        Some(origin.key.ok_or(unsupported(API, "色のキーを決めていない転送元"))?)
-    };
     let to = Rect::at(x, y, from.width().ok_or(state("転送元の幅"))?, from.height().ok_or(state("転送元の高さ"))?);
     // 実機: 面の外へ出る位置は DDERR_INVALIDRECT (切り詰めない)。
     let Some(to) = to.filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
+    // BltFast のキー検査は矩形を確かめた後 (kikizake DDRAW.KEY.UNSET)。
+    let key = match fast_key(flags, origin.key) {
+        Ok(key) => key,
+        Err(hr) => return Ok(Reply::Return(hr)),
+    };
     Ok(Reply::Return(copy(win, env, API, this, source, Transfer { from, to, key })?))
 }
 
