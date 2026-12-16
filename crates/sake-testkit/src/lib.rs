@@ -1898,7 +1898,7 @@ pub const CAPTURE_OWNER_IMAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "
 
 /// 通常のゲストの WNDCLASSEXW と、同じ名前を使う A の登録。
 pub const CLASSEXW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/classexw.exe"));
-/// Windows の実測のうち登録の五行 (問い合わせを含まない)。
+/// Windows の実測のうち、登録の五行と同じ文字種で照会に成功した二行。
 pub const CLASSEXW_GOLDEN: &[u8] = include_bytes!("../../../guest/classexw.golden");
 /// 登録だけのゲストの終了コード。
 pub const CLASSEXW_EXIT: u32 = 42;

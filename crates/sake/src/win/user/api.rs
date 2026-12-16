@@ -1,6 +1,6 @@
 //! user32 の関数の表と、クラス・ウィンドウの関数。メッセージとタイマの関数は [`super::msg`]。
 
-use super::class::{register_class_a, register_class_ex_w, require_ansi};
+use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_w, require_ansi};
 use super::defproc::def_window_proc_a;
 use super::input_api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
@@ -17,7 +17,7 @@ use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 39] = [
+pub static APIS: [Api; 40] = [
     api!("user32", "RegisterClassA", register_class_a, 1),
     api!("user32", "UnregisterClassA", unregister_class_a, 2),
     api!("user32", "GetClassInfoA", get_class_info_a, 3),
@@ -57,6 +57,7 @@ pub static APIS: [Api; 39] = [
     api!("user32", "InvalidateRect", invalidate_rect, 3),
     api!("user32", "UpdateWindow", update_window, 1),
     api!("user32", "RegisterClassExW", register_class_ex_w, 1),
+    api!("user32", "GetClassInfoExW", get_class_info_ex_w, 3),
 ];
 
 /// WM_NULL。

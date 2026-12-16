@@ -30,3 +30,16 @@ fn user_ansi_class_gate() {
     assert_eq!(require_ansi("CreateWindowExA", encoding).is_err(), wide);
     assert_eq!(require_ansi("UnregisterClassA", encoding).is_err(), wide);
 }
+
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_wide_class_descriptor_words() {
+    let [style, proc_addr, window_extra, instance, icon, cursor, background, name]: [u32; 8] = kani::any();
+    let class = super::Class {
+        encoding: ClassEncoding::Wide, key: Vec::new(), atom: 0xc000, instance, proc_addr, style, window_extra,
+        icon, icon_replaced: false, background, cursor, windows: 0,
+    };
+    let [size, s, p, class_extra, extra, owner, i, c, brush, menu, asked, small] = super::wide_info(&class, name);
+    assert_eq!((size, class_extra, menu, small), (48, 0, 0, 0));
+    assert_eq!((s, p, extra, owner, i, c, brush, asked), (style, proc_addr, window_extra, instance, icon, cursor, background, name));
+}

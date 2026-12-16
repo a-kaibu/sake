@@ -1110,6 +1110,22 @@ verified = ["delphiapp.golden: missing, found, lower, atom, other_instance, gone
 
 [[api]]
 module = "user32"
+name = "GetClassInfoExW"
+args = 3
+contract = "明示した実行ファイルが登録した通常の W クラス (RegisterClassExW の扱う範囲) を、UTF-16 の ASCII 文字列で大小を区別せずに照会する。cbSize 48 の WNDCLASSEXW に (cbSize はそのまま) 元の W 手続きと所有者、クラスの各欄と照会した名前のポインタを書き、アトムを返す。クラスの状態と最後のエラーは変えない。該当クラスの無い場合と Windows 組込みの名前空間・版の探索は扱わない。"
+unsupported = [
+    "実行ファイルの明示か文字列のクラス名でない照会",
+    "空の名前またはシステムのクラス",
+    "ASCII でないクラスの名前",
+    "終端込みで 256 語を超えるクラスの名前",
+    "登録済みの通常の W クラスでない照会",
+    "読めない cbSize または 48 でない cbSize",
+    "書けない WNDCLASSEXW",
+]
+verified = ["classexw.golden: wide_membership, cross_w_membership"]
+
+[[api]]
+module = "user32"
 name = "GetClassLongA"
 args = 2
 contract = "GCL_HICON はクラスのアイコン。最後のエラーは変えない。"
@@ -4884,7 +4900,7 @@ verified = ["window.golden: class.atom, class.again, class.again.error", "classe
 module = "user32"
 name = "RegisterClassExW"
 args = 1
-contract = "i386 の通常のゲストクラス。48 バイトの WNDCLASSEXW、所有者は実行ファイルで手続きも同じ像の中、様式・追加のバイト・メニュー・両アイコン・カーソル・背景は 0。UTF-16 の ASCII 名を大小区別なく同じ所有者の A と W で共有し、手続きは W として登録する。成功はアトムを返し最後のエラーは変えない。重複は 0 と ERROR_CLASS_ALREADY_EXISTS、同じ領域で cbSize だけ 44 にした場合は登録せず 0 と ERROR_INVALID_PARAMETER。読めない入力は sake のメモリ例外。W の問い合わせやウィンドウ作成には対応しない。"
+contract = "i386 の通常のゲストクラス。48 バイトの WNDCLASSEXW、所有者は実行ファイルで手続きも同じ像の中、様式・追加のバイト・メニュー・両アイコン・カーソル・背景は 0。UTF-16 の ASCII 名を大小区別なく同じ所有者の A と W で共有し、手続きは W として登録する。成功はアトムを返し最後のエラーは変えない。重複は 0 と ERROR_CLASS_ALREADY_EXISTS、同じ領域で cbSize だけ 44 にした場合は登録せず 0 と ERROR_INVALID_PARAMETER。読めない入力は sake のメモリ例外。W のウィンドウ作成には対応しない。"
 unsupported = [
     "実行ファイルの通常の WNDCLASSEXW 以外",
     "空の名前またはシステムのクラス",

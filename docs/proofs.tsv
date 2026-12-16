@@ -40,3 +40,4 @@ user_metric_wide_history_scope	1	二つの準備それぞれの全5状態。Load
 address_module_reply_is_bounded_to_no_refcount	1	全ての旗・アドレス・配置済みの基底の有無と値。出力として返す基底と最後のエラー。アドレス範囲の探索とゲストのメモリは別の試験。
 user_ordinary_wide_class_layout	1	全ての 12 語、実行ファイルと手続きを含む像の基底・有無。記述子の範囲、サイズ判定、名前・手続き・所有者の保存。像の探索・文字列・登録は試験。
 user_ansi_class_gate	1	クラスの文字種の 2 通り。A の照会・作成・解除の共通の拒否。名前とアトムからの到達と順序は試験で別に確認。
+user_wide_class_descriptor_words	1	i386 の WNDCLASSEXW の 12 語と、クラスに記録した全 32 ビット値・照会した名前からの対応。所有者の解決、文字種の境界、ゲストへの書き込みとは別。

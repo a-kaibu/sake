@@ -1,5 +1,5 @@
-//! 通常のゲストクラスの登録。A と W は同じ名前とアトムの表を使う。
-//! W の手続きは保持するだけ。文字種をまたぐ手続きや CREATESTRUCT はまだ作らない。
+//! 通常のゲストクラスの登録と W の照会。A と W は同じ名前とアトムの表を使う。
+//! 手続きは登録した文字種でだけ返す。文字種をまたぐ手続きや CREATESTRUCT は作らない。
 
 use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name, words};
 use super::{Class, ClassEncoding, User, class_key};
@@ -13,6 +13,8 @@ use crate::win::{Env, Reply, Windows, access_violation};
 const CS_KNOWN: u32 = 0x0001 | 0x0002 | 0x0008 | super::paint::CS_OWNDC;
 /// WNDCLASSA の大きさ。
 const WNDCLASSA_LEN: usize = 40;
+/// i386 の WNDCLASSEXW の大きさ。
+const WNDCLASSEXW_LEN: u32 = 48;
 /// ウィンドウごとの追加のバイト数の上限。
 const EXTRA_LIMIT: u32 = 1024;
 
@@ -68,7 +70,7 @@ struct WideInput {
 /// - 拒む: 実行ファイルに属さない手続き・所有者、名前のアトム、測っていない欄なら None
 /// - 後: 実測した 2 種のレイアウトだけを、渡された所有者・手続き・名前のまま返す @test(wide_registration_keeps_one_owner_procedure_and_encoding)
 fn wide_input(fields: [u32; 12], exe: u32, proc_image: Option<u32>) -> Option<WideInput> {
-    let [size @ (44 | 48), 0, proc_addr, 0, 0, instance, 0, 0, 0, 0, name, 0] = fields else {
+    let [size @ (44 | WNDCLASSEXW_LEN), 0, proc_addr, 0, 0, instance, 0, 0, 0, 0, name, 0] = fields else {
         return None;
     };
     if exe == 0 || instance != exe || proc_addr == 0 || proc_image != Some(exe) || name >> 16 == 0 {
@@ -94,13 +96,12 @@ impl WideInput {
 }
 
 /// # 契約
-/// - 前: wide_input を通った名前のポインタ
+/// - 前: アトムでない名前のポインタ
 /// - 拒む: 空・非 ASCII・終端込み 256 語を超える名前、システムのクラス、kome の失敗なら End。読めなければアクセス違反
 /// - 後: UTF-16 の ASCII 部分を A と同じ大文字のキーにする @test(sake::classexw measured_registration_rows_match_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。クラスの表は変えない
-fn wide_key(win: &Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
-    const API: &str = "RegisterClassExW";
+fn wide_key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let mut text = Vec::new();
     let mut addr = Va::new(name);
     while text.len() < NAME_LIMIT {
@@ -110,19 +111,18 @@ fn wide_key(win: &Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Resul
         }
         let unit = u16::from_le_bytes(bytes);
         if unit == 0 {
-            let key = class_key(&text);
-            if key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice()) {
-                return Err(unsupported(API, "空の名前またはシステムのクラス"));
+            if text.is_empty() || SYSTEM_CLASSES.contains(&text.as_slice()) {
+                return Err(unsupported(api, "空の名前またはシステムのクラス"));
             }
-            return Ok(Ok(key));
+            return Ok(Ok(text));
         }
         let Some(byte) = u8::try_from(unit).ok().filter(u8::is_ascii) else {
-            return Err(unsupported(API, "ASCII でないクラスの名前"));
+            return Err(unsupported(api, "ASCII でないクラスの名前"));
         };
-        text.push(byte);
+        text.push(byte.to_ascii_uppercase());
         addr = addr.wrapping_add(2);
     }
-    Err(unsupported(API, "終端込みで 256 語を超えるクラスの名前"))
+    Err(unsupported(api, "終端込みで 256 語を超えるクラスの名前"))
 }
 
 /// # 契約
@@ -141,7 +141,7 @@ pub(super) fn register_class_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, 
     let [_, _, proc_addr, ..] = fields;
     let proc_image = win.guest_image_at(proc_addr).map(|(base, _, _)| base);
     let input = wide_input(fields, win.image_base, proc_image).ok_or(unsupported(API, "実行ファイルの通常の WNDCLASSEXW 以外"))?;
-    let key = match wide_key(win, env, at, input.name)? {
+    let key = match wide_key(win, env, at, API, input.name)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
@@ -150,6 +150,51 @@ pub(super) fn register_class_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, 
         Err(error) => return win.fail(env, at.thread, error, 0),
     };
     register(win, env, at, API, class)
+}
+
+/// # 契約
+/// - 前: class は同じ実行ファイルが登録した、通常の W のクラス。name は照会した名前のポインタ
+/// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと所有者、照会した名前を返し、クラス追加・メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
+const fn wide_info(class: &Class, name: u32) -> [u32; 12] {
+    [
+        WNDCLASSEXW_LEN, class.style, class.proc_addr, 0, class.window_extra, class.instance,
+        class.icon, class.cursor, class.background, 0, name, 0,
+    ]
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 実行ファイルの通常の W のクラスを名前で見つけた場合以外、書けない WNDCLASSEXW と cbSize 48 以外は End
+/// - 後: cbSize はそのまま、残りの WNDCLASSEXW を書きクラスのアトムを返す。最後のエラーとクラスの表は変えない @test(sake::classexw measured_registration_rows_match_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前・出力先を確かめる。最後のエラーとクラスの表は変えない
+/// - 順序: 所有者・名前・文字種・出力先のサイズを確かめてからまとめて書く
+pub(super) fn get_class_info_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, [instance, class_name, wc]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "GetClassInfoExW";
+    if instance == 0 || instance != win.image_base || class_name >> 16 == 0 {
+        return Err(unsupported(API, "実行ファイルの明示か文字列のクラス名でない照会"));
+    }
+    let key = match wide_key(win, env, at, API, class_name)? {
+        Ok(key) => key,
+        Err(reply) => return Ok(reply),
+    };
+    let atom = win.user.find_class(&key, instance).ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
+    let class = win.user.classes.get(&atom).filter(|class| class.encoding == ClassEncoding::Wide)
+        .ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
+    if !matches!(words::<1>(win, env, wc)?, Ok([WNDCLASSEXW_LEN])) {
+        return Err(unsupported(API, "読めない cbSize または 48 でない cbSize"));
+    }
+    let body = wc.checked_add(4).ok_or(unsupported(API, "書けない WNDCLASSEXW"))?;
+    let fields = wide_info(class, class_name);
+    let mut bytes = [0; core::mem::size_of::<[u32; 11]>()];
+    let (slots, _) = bytes.as_chunks_mut::<4>();
+    for (field, slot) in fields.into_iter().skip(1).zip(slots) {
+        *slot = field.to_le_bytes();
+    }
+    if env.mem(win.process, |mem| mem.write(Va::new(body), &bytes))?.is_err() {
+        return Err(unsupported(API, "書けない WNDCLASSEXW"));
+    }
+    Ok(Reply::Return(u32::from(atom)))
 }
 
 /// # 契約
