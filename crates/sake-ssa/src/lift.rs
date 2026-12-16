@@ -156,7 +156,7 @@ impl Lifter {
     fn instruction(&mut self, op: Op, atomicity: Atomicity, next: u32) -> bool {
         let (nodes, effects) = (self.b.nodes.len(), self.b.effects.len());
         let first = u32::try_from(effects).unwrap_or(u32::MAX);
-        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, lazy: None };
+        let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, prior_lazy: self.lazy, lazy: None };
         let eip = match support(op) {
             Support::Branch => exec.branch(op, next),
             Support::Body => exec.body(op).then(|| exec.b.c(next)),
@@ -191,6 +191,8 @@ struct Exec<'a> {
     gs: Value,
     /// 命令の最後に足すメモリへの書き込み (書き込みか広い書き込み)。
     store: Option<Effect>,
+    /// 命令より前の、old.flags と等価な遅延した形。
+    prior_lazy: Option<Lazy>,
     /// 最後に遅延した形で入れた EFLAGS と、その値。
     lazy: Option<(Lazy, Value)>,
 }
@@ -387,6 +389,11 @@ impl Exec<'_> {
     /// - 後: 条件 `cond` が命令の前の EFLAGS で成り立つか (0 か 1)
     /// - 変える: self.b
     fn cond(&mut self, cond: sake_cpu::alu::Cond) -> Value {
+        if let Some(lazy) = self.prior_lazy
+            && let Some(predicate) = self.b.sub_predicate(cond, lazy)
+        {
+            return predicate;
+        }
         self.b.cond(cond, self.old.flags)
     }
 

@@ -203,3 +203,78 @@ fn check_compiled_exit_eip_and_steps(compact_exits: bool) {
         assert_eq!(raw.store.data().1, (code == Code::Next).then_some((8, pc.cast_signed())));
     }
 }
+
+/// SUB/CMP の分岐条件を、X86 参照・両出口形式・生の状態の復元で照合する。
+#[test]
+fn sub_predicates_keep_flags_and_fault_boundaries() {
+    use sake_cpu::Flags;
+    let cc = [2, 3, 4, 5, 6, 7, 12, 13, 14, 15];
+    let args = [(0, 0), (0, 1), (0, u32::MAX), (0x8000_0000, 1), (0x7fff_ffff, u32::MAX), (0x80, 0x7f), (0x8000, 0x7fff), (0x1035, 0x8935), (0xff00_0080, 0x0000_0080)];
+    let mut engine = Wasmi::new().unwrap();
+    let run_case = |engine: &mut Wasmi, bytes: &[u8]| {
+        let (mut ram, mut cpu) = program(bytes);
+        ram.store(DATA + 4, &[13, 29, 0, 0]).unwrap();
+        let watch = Watch::new(&[(CODE >> PAGE_BITS, ram.generation_of(CODE))]).unwrap();
+        for compact in [false, true] {
+            let b = Compiler::default().with_compact_exits(compact).compile(CODE, bytes, None).unwrap().block;
+            assert_eq!(b.bytes, u32::try_from(bytes.len()).unwrap(), "{bytes:02x?}");
+            wasmparser::Validator::new().validate_all(&b.wasm).unwrap();
+            let engine_module = engine.instantiate(&b.wasm).unwrap();
+            let scope = Running { span: Span { start: CODE, bytes: b.bytes }, watch };
+            let budget = u64::try_from(b.insts).unwrap();
+            for addr in [0, DATA] {
+                cpu.set_reg(Reg::Ebp, addr);
+                for (i, (a, c)) in args.into_iter().enumerate() {
+                    cpu.flags = Flags::from_bits(if i % 2 == 0 { Flags::CF | Flags::SF | Flags::OF } else { Flags::ZF | Flags::PF });
+                    cpu.set_reg(Reg::Eax, a);
+                    cpu.set_reg(Reg::Ecx, c);
+                    cpu.set_reg(Reg::Edx, 0xdead_beef);
+                    let (mut state, mut mem) = (cpu, ram.clone());
+                    let mut reference_memory = ram.clone();
+                    let mut reference_cpu = cpu;
+                    let reference = run(&mut reference_cpu, &mut reference_memory, None, budget);
+                    let request = Run { budget, sync: Sync::Integer };
+                    let actual = engine.call(&engine_module, &mut state, &mut mem, request, scope, &Chain::default()).unwrap();
+                    let (code, fault) = match reference.exit {
+                        Exit::Budget => (Code::Next, None),
+                        Exit::Fault(fault) => (Code::Fault, Some(fault)),
+                        _ => panic!("unexpected reference exit {:?}", reference.exit),
+                    };
+                    assert_eq!((actual.code, actual.steps, actual.optimized_steps, actual.fault), (code.number(), reference.steps, reference.steps, fault), "{bytes:02x?}");
+                    assert_eq!((state,mem),(reference_cpu,reference_memory),"{bytes:02x?}");
+                }
+            }
+            engine.release(engine_module);
+        }
+    };
+    for cmp in [&[0x38,0xc8][..], &[0x66,0x39,0xc8], &[0x39,0xc8]] {
+        for bit in cc {
+            // Compare original A/C, then replace EAX. Jcc, SETcc and memory CMOV must use original flags.
+            let mut b = cmp.to_vec();
+            b.extend([0xb8,1,0,0,0,0x70 | bit,2]);
+            run_case(&mut engine, &b);
+            let mut b = cmp.to_vec();
+            b.extend([0xb8,1,0,0,0,0x0f,0x90 | bit,0xc2,0xeb,0]);
+            run_case(&mut engine, &b);
+            let mut b = cmp.to_vec();
+            // Prior store stays visible if a later read faults; even false CMOV reads its source.
+            b.extend([0x89,0x44,0x24,0xfc,0x0f,0x40 | bit,0x55,4,0xeb,0]);
+            run_case(&mut engine, &b);
+        }
+    }
+    for code in [
+        &[0x7c,2][..], // EFLAGS from block entry
+        &[0x39,0xc8,0xf8,0x72,2], // CLC replaces CF
+        &[0x39,0xc8,0x9e,0x74,2], // SAHF replaces ZF while keeping OF
+        &[0x39,0xc8,0x48,0x72,2], // DEC retains CF
+        &[0x39,0xc8,0x19,0xd2,0x7c,2], // SBB consumes CF, not a plain SUB
+        &[0x39,0xc8,0x11,0xd2,0x7c,2], // ADC consumes CF
+        &[0x39,0xc8,0x01,0xc8,0x7c,2], // ADD set signed flags
+        &[0x39,0xc8,0x78,2], // JS follows the result sign, not signed less-than
+        &[0x39,0xc8,0x70,2], // JO follows subtraction overflow
+        &[0x39,0xc8,0x7a,2], // JP follows low-byte parity
+        &[0x3b,0x45,4,0x7c,2], // memory CMP can fault before Jcc
+    ] {
+        run_case(&mut engine, code);
+    }
+}
