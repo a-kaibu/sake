@@ -10,7 +10,7 @@ use sake_cpu::{Flags, Part, Width};
 
 use sake_cpu::inst::Trap;
 
-use crate::ir::{Bin, Effect, Node, Un, Value, Wide};
+use crate::ir::{Bin, Effect, Lazy, LazyKind, Node, Un, Value, Wide};
 
 /// 割り算の値 ([`Builder::divide`])。
 #[derive(Clone, Copy, Debug)]
@@ -529,6 +529,44 @@ impl Builder {
         let [sf, zf, pf] = self.szp(width, r);
         let flags = self.compose(&[(cf, Flags::CF), pf, zf, sf, (of, Flags::OF)]);
         (r, flags)
+    }
+
+    /// 借りなしの SUB/CMP が残した比較条件。EFLAGS の値・遅延記録は変えない。
+    ///
+    /// # 契約
+    /// - 前: lazy が今の EFLAGS を表す @caller
+    /// - 拒む: CF を引き継ぐ、SUB でない、または比較以外の条件なら None
+    /// - 後: operand の幅で比較し、cond が EFLAGS で成り立つか (0 か 1) を返す @test(sake-wasm::differential compiler::sub_predicates_keep_flags_and_fault_boundaries)
+    /// - 変える: self.nodes
+    pub(crate) fn sub_predicate(&mut self, cond: Cond, lazy: Lazy) -> Option<Value> {
+        if lazy.op.kind != LazyKind::Sub || lazy.op.keeps_carry {
+            return None;
+        }
+        // CF = a <u b、ZF = a == b、SF xor OF = a <s b。<= は反対向きの < の否定。
+        let (op, forward, invert) = match cond {
+            Cond::E => (Bin::Eq, true, false),
+            Cond::Ne => (Bin::Eq, true, true),
+            Cond::B => (Bin::Ult, true, false),
+            Cond::Ae => (Bin::Ult, true, true),
+            Cond::A => (Bin::Ult, false, false),
+            Cond::Be => (Bin::Ult, false, true),
+            Cond::L => (Bin::Slt, true, false),
+            Cond::Ge => (Bin::Slt, true, true),
+            Cond::G => (Bin::Slt, false, false),
+            Cond::Le => (Bin::Slt, false, true),
+            Cond::O | Cond::No | Cond::S | Cond::Ns | Cond::P | Cond::Np => return None,
+        };
+        let (a, b) = if forward { (lazy.a, lazy.b) } else { (lazy.b, lazy.a) };
+        let width = lazy.op.width;
+        let (a, b) = if width == Width::W32 {
+            (a, b)
+        } else if op == Bin::Slt {
+            (self.sign_extend(width, a), self.sign_extend(width, b))
+        } else {
+            (self.bin_c(Bin::And, a, width.mask()), self.bin_c(Bin::And, b, width.mask()))
+        };
+        let predicate = self.bin(op, a, b);
+        Some(if invert { self.not1(predicate) } else { predicate })
     }
 
     /// 条件 (0 か 1)。

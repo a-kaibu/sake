@@ -266,6 +266,7 @@ sake-wasm::differential cold::rewriting_programs_match_from_cold_to_optimized
 sake-wasm::differential compiler::byte_input_matches_the_lift_from_memory
 sake-wasm::differential compiler::compiled_exit_eip_and_steps_match_each_exit_kind
 sake-wasm::differential compiler::every_compiler_pass_selection_matches_the_reference
+sake-wasm::differential compiler::sub_predicates_keep_flags_and_fault_boundaries
 sake-wasm::differential compiler::the_compiler_and_both_runtime_paths_emit_the_same_block
 sake-wasm::differential compiler::trap_flag_exit_preserves_reused_backing_state
 sake-wasm::differential encoding::a_block_module_is_the_head_and_a_code_section_like_wasm_encoder
