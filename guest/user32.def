@@ -69,6 +69,7 @@ SetWindowTextA@8
 GetWindowTextA@12
 GetWindowTextLengthA@4
 LoadStringA@16
+LoadStringW@16
 LoadIconA@8
 LoadCursorA@8
 DestroyIcon@4

@@ -1313,6 +1313,13 @@ pub const LOADSTR_GOLDEN: &[u8] = include_bytes!("../../../guest/loadstr.golden"
 /// `guest/loadstr.c` の終了コード。
 pub const LOADSTR_EXIT: u32 = 42;
 
+/// `LoadStringW` の正の容量を測る i686 ゲスト (`guest/loadstrw.c`、資源は `guest/loadstrw.rc`)。
+pub const LOADSTRW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/loadstrw.exe"));
+/// 同じゲストを Windows 実機で動かしたときの標準出力。
+pub const LOADSTRW_GOLDEN: &[u8] = include_bytes!("../../../guest/loadstrw.golden");
+/// `guest/loadstrw.c` の終了コード。
+pub const LOADSTRW_EXIT: u32 = 42;
+
 /// GetSystemMetrics の全ての番号を読むゲスト (`guest/metrics.c`)。
 pub const METRICS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/metrics.exe"));
 /// `guest/metrics.c` を Windows 実機で動かしたときの標準出力。

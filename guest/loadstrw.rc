@@ -1,0 +1,24 @@
+// 単一言語のケースは kikizake の probes/src/res.rc の該当する本文だけを使う。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+STRINGTABLE
+BEGIN
+    1 "hello"
+    2 "日本語の文字列"
+    17 "second block"
+    100 "a longer string for truncation"
+END
+
+// 既定の実機比較から外した、Sake の非対応ケース。同じ塊には二言語ある。
+LANGUAGE 9, 1
+STRINGTABLE
+BEGIN
+    33 "English"
+END
+
+LANGUAGE 17, 1
+STRINGTABLE
+BEGIN
+    33 "日本語"
+END
