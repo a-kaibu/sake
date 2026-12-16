@@ -148,6 +148,15 @@ mod translated {
         }
     }
 
+    /// BltFast の未設定・両指定・上位バイトの検査を、参照実行器と両翻訳段で通す。
+    #[test]
+    fn the_ddkey_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = forced(sake_testkit::DDKEY, Behavior::default(), Options::default());
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::DDKEY_EXIT, exception: None });
+        assert_eq!(seen.stdout, sake_testkit::DDKEY_GOLDEN);
+        assert!(seen.stderr.is_empty());
+    }
+
     /// 翻訳した実行でも、DirectDraw のシナリオが Windows 実機と同じ。
     #[test]
     fn the_ddraw_scenario_translated_matches_windows() {
