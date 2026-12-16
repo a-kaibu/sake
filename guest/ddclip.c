@@ -80,6 +80,17 @@ static void poke(SURFACE *surface, DWORD x, DWORD y, DWORD value) {
     surface->vtbl->unlock(surface, NULL);
 }
 
+/* Windows の測定 (kikizake #669): 矩形、キー、クリッパの順に判定する。失敗時は画素を変えない。 */
+static void check_fast(const char *name, SURFACE *dst, SURFACE *src, DWORD x, DDRECT *from, DWORD flags, DWORD expected) {
+    DWORD hr = (DWORD)dst->vtbl->blt_fast(dst, x, 0, src, from, flags | DDBLTFAST_WAIT);
+    if (hr != expected || pixel(dst, 3, 2) != 0x00222222u || pixel(dst, 0, 0) != 0x00222222u) {
+        line(name, hr);
+        line("fast.pixel.inside", pixel(dst, 3, 2));
+        line("fast.pixel.outside", pixel(dst, 0, 0));
+        ExitProcess(1);
+    }
+}
+
 void entry(void) {
     DD *dd = NULL;
     SURFACE *src;
@@ -87,6 +98,7 @@ void entry(void) {
     CLIPPER *clipper = NULL;
     CLIPPER *empty = NULL;
     RGN4 list;
+    DDRECT empty_source = {0, 0, 0, 8};
     DWORD x;
     DWORD y;
     DWORD size;
@@ -202,12 +214,21 @@ void entry(void) {
     put_hex(pixel(dst, 0, 0));
     put("\r\n");
 
+    /* リストがあるクリッパ付きでも、矩形とキーの失敗を先に返す。 */
+    check_fast("fast.source_rect.clipped", dst, src, 0, &empty_source, DDBLTFAST_DESTCOLORKEY, 0x88760096u);
+    check_fast("fast.dest_rect.clipped", dst, src, 8, NULL, DDBLTFAST_DESTCOLORKEY, 0x88760096u);
+    check_fast("fast.dest_key.clipped", dst, src, 0, NULL, DDBLTFAST_DESTCOLORKEY, 0x80070057u);
+    check_fast("fast.source_key_unset.clipped", dst, src, 0, NULL, DDBLTFAST_SRCCOLORKEY, 0x80070057u);
+    check_fast("fast.both_keys.clipped", dst, src, 0, NULL, DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY, 0x8876023eu);
+
     /* リストを決めていないクリッパを付けると DDERR_NOCLIPLIST。 */
     line("setempty", (DWORD)dst->vtbl->set_clipper(dst, empty));
     line("getlist.empty", (DWORD)empty->vtbl->get_clip_list(empty, NULL, NULL, &size));
+    check_fast("fast.dest_key.empty_clipper", dst, src, 0, NULL, DDBLTFAST_DESTCOLORKEY, 0x80070057u);
     line("blt.empty", (DWORD)dst->vtbl->blt(dst, NULL, src, NULL, DDBLT_WAITF, NULL));
     /* クリッパを外せば全部写る。 */
     line("detach", (DWORD)dst->vtbl->set_clipper(dst, NULL));
+    check_fast("fast.source_rect.unclipped", dst, src, 0, &empty_source, 0, 0x88760096u);
     line("blt.detached", (DWORD)dst->vtbl->blt(dst, NULL, src, NULL, DDBLT_WAITF, NULL));
     put("detached00=");
     put_hex(pixel(dst, 0, 0));
