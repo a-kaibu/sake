@@ -62,32 +62,30 @@ fn every_compiler_pass_selection_matches_the_reference() {
     ram.store(DATA + 4, &u32::MAX.to_le_bytes()).unwrap();
     let watch = Watch::new(&[(CODE >> PAGE_BITS, ram.generation_of(CODE))]).unwrap();
     let mut engine = Wasmi::new().unwrap();
-    for simplify in [false, true] {
-        for dedupe_loads in [false, true] {
-            let passes = Passes { simplify, dedupe_loads };
-            let block = Compiler::new(passes).compile(CODE, &bytes, None).unwrap().block;
-            let module = engine.instantiate(&block.wasm).unwrap();
-            let code = Running { span: Span { start: CODE, bytes: block.bytes }, watch };
-            for base in [DATA, 0] {
-                cpu.set_reg(Reg::Ebp, base);
-                let (mut expected, mut memory) = (cpu, ram.clone());
-                let reference = run(&mut expected, &mut memory, None, 7);
-                let (mut got, mut actual) = (cpu, ram.clone());
-                let request = Run { budget: 7, sync: Sync::Integer };
-                let called = engine.call(&module, &mut got, &mut actual, request, code, &Chain::default()).unwrap();
-                assert_eq!((called.steps, called.optimized_steps), (reference.steps, reference.steps));
-                assert_eq!(got, expected, "{passes:?}");
-                assert_eq!(actual, memory);
-                if base == DATA {
-                    assert_eq!(reference.exit, Exit::Budget);
-                    assert_eq!(called.code, Code::Next.number());
-                } else {
-                    let Exit::Fault(fault) = reference.exit else { panic!() };
-                    assert_eq!((called.code, called.fault), (Code::Fault.number(), Some(fault)));
-                }
+    for bits in 0..8 {
+        let passes = Passes { simplify: bits & 1 != 0, dedupe_loads: bits & 2 != 0 };
+        let block = Compiler::new(passes).with_compact_exits(bits & 4 != 0).compile(CODE, &bytes, None).unwrap().block;
+        let module = engine.instantiate(&block.wasm).unwrap();
+        let code = Running { span: Span { start: CODE, bytes: block.bytes }, watch };
+        for base in [DATA, 0] {
+            cpu.set_reg(Reg::Ebp, base);
+            let (mut expected, mut memory) = (cpu, ram.clone());
+            let reference = run(&mut expected, &mut memory, None, 7);
+            let (mut got, mut actual) = (cpu, ram.clone());
+            let request = Run { budget: 7, sync: Sync::Integer };
+            let called = engine.call(&module, &mut got, &mut actual, request, code, &Chain::default()).unwrap();
+            assert_eq!((called.steps, called.optimized_steps), (reference.steps, reference.steps));
+            assert_eq!(got, expected, "{passes:?}");
+            assert_eq!(actual, memory);
+            if base == DATA {
+                assert_eq!(reference.exit, Exit::Budget);
+                assert_eq!(called.code, Code::Next.number());
+            } else {
+                let Exit::Fault(fault) = reference.exit else { panic!() };
+                assert_eq!((called.code, called.fault), (Code::Fault.number(), Some(fault)));
             }
-            engine.release(module);
         }
+        engine.release(module);
     }
 }
 
@@ -99,7 +97,7 @@ struct Raw {
 }
 
 impl Raw {
-    fn new(bytes: &[u8]) -> Self {
+    fn new(bytes: &[u8], compact_exits: bool) -> Self {
         let engine = wasmi::Engine::default();
         let mut store = wasmi::Store::new(&engine, (0u32, None));
         let state = wasmi::Memory::new(&mut store, wasmi::MemoryType::new(1, None)).unwrap();
@@ -122,7 +120,7 @@ impl Raw {
         linker.func_wrap("env", "flags", |op: i32, a: i32, b: i32, prior: i32| {
             sake_ssa::ir::LazyOp::from_code(op.cast_unsigned()).unwrap().apply(a.cast_unsigned(), b.cast_unsigned(), prior.cast_unsigned()).cast_signed()
         }).unwrap();
-        let module = Compiler::default().compile(CODE, bytes, None).unwrap();
+        let module = Compiler::default().with_compact_exits(compact_exits).compile(CODE, bytes, None).unwrap();
         let module = wasmi::Module::new(&engine, module.block.wasm).unwrap();
         let run = linker.instantiate_and_start(&mut store, &module).unwrap().get_typed_func(&store, "run").unwrap();
         Self { store, state, run }
@@ -144,9 +142,15 @@ impl Raw {
 /// 周を走らせてから同じ状態の頁を使い、TF の出口は前の数、遅延フラグ、XMM を上書きしないことを確認。
 #[test]
 fn trap_flag_exit_preserves_reused_backing_state() {
+    for compact_exits in [false, true] {
+        check_trap_flag_exit_preserves_reused_backing_state(compact_exits);
+    }
+}
+
+fn check_trap_flag_exit_preserves_reused_backing_state(compact_exits: bool) {
     use sake_wasm::abi;
     // movdqu xmm0,xmm1; inc eax; jne -7 (同じブロックへ戻る)。
-    let mut raw = Raw::new(&[0xF3, 0x0F, 0x6F, 0xC1, 0x40, 0x75, 0xF9]);
+    let mut raw = Raw::new(&[0xF3, 0x0F, 0x6F, 0xC1, 0x40, 0x75, 0xF9], compact_exits);
     raw.set(abi::MXCSR, &0x1F80u32.to_le_bytes());
     raw.set(abi::XMM + 16, &[0xC3; 16]);
     assert_eq!(raw.call(7), Code::Short.number());
@@ -170,6 +174,12 @@ fn trap_flag_exit_preserves_reused_backing_state() {
 /// EIP は出口で常に書く。失敗・例外・参照実行への道は連結せず、次へ進むときだけ残りの命令数を渡す。
 #[test]
 fn compiled_exit_eip_and_steps_match_each_exit_kind() {
+    for compact_exits in [false, true] {
+        check_compiled_exit_eip_and_steps(compact_exits);
+    }
+}
+
+fn check_compiled_exit_eip_and_steps(compact_exits: bool) {
     use sake_wasm::abi;
     // 最初の故障、二番目の故障、ゼロ除算、SSE の遅い MXCSR、最後まで実行。
     for (bytes, code, used, pc, loads) in [
@@ -179,7 +189,7 @@ fn compiled_exit_eip_and_steps_match_each_exit_kind() {
         (&[0x40, 0x0F, 0x58, 0xC1, 0xEB, 0], Code::Interpret, 1, CODE + 1, 0),
         (&[0x40, 0xEB, 0], Code::Next, 2, CODE + 3, 0),
     ] {
-        let mut raw = Raw::new(bytes);
+        let mut raw = Raw::new(bytes, compact_exits);
         raw.set(abi::OPTIMIZED_STEPS, &42u64.to_le_bytes());
         raw.set(abi::EIP, &0xAABBCCDDu32.to_le_bytes());
         raw.set(abi::MXCSR, &0x3F80u32.to_le_bytes());
@@ -188,7 +198,7 @@ fn compiled_exit_eip_and_steps_match_each_exit_kind() {
         let eip = usize::try_from(abi::EIP).unwrap();
         let steps = usize::try_from(abi::OPTIMIZED_STEPS).unwrap();
         assert_eq!(&got[eip..][..4], &pc.to_le_bytes());
-        assert_eq!(&got[steps..][..8], &(42 + used).to_le_bytes());
+        assert_eq!(&got[steps..][..8], &42u64.wrapping_add(used).to_le_bytes());
         assert_eq!(raw.store.data().0, loads);
         assert_eq!(raw.store.data().1, (code == Code::Next).then_some((8, pc.cast_signed())));
     }
