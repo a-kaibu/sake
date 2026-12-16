@@ -15,6 +15,8 @@ const TIMER: &str = "crates/sake/src/win/winmm/timer.rs";
 const BINDING: &str = "api!(\"kernel32\", \"GetTickCount\", get_tick_count, 0)";
 /// 格子で割る式。
 const GRID: &str = "now.nanos().saturating_add(TICK_PHASE_NANOS) / TICK_NANOS";
+/// 証明したミリ秒への切り捨て。
+const SCALE: &str = "ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8";
 /// 64 ビットの GetTickCount64 の結び付け。
 const WIDE_BINDING: &str = "api!(\"kernel32\", \"GetTickCount64\", get_tick_count64, 0)";
 /// 二つの API が共有する単調時計の式。
@@ -29,8 +31,9 @@ pub fn tick_grid(repo: &Repo, report: &mut Report) {
     if !timer.contains(WIDE_BINDING) || !body(timer, "get_tick_count64").contains(SOURCE) {
         report.add(TIMER, 1, "GetTickCount64 を共通の格子に結んでいない");
     }
-    if !body(timer, "get_tick_count").contains(SOURCE) || !body(timer, "tick_count_millis").contains(GRID) {
-        report.add(TIMER, 1, "GetTickCount と GetTickCount64 の共通の時計が位相を足して TICK_NANOS (15.625 ミリ秒) で割っていない");
+    let grid = body(timer, "tick_count_millis");
+    if !body(timer, "get_tick_count").contains(SOURCE) || !grid.contains(GRID) || !grid.contains(SCALE) {
+        report.add(TIMER, 1, "GetTickCount と GetTickCount64 の共通の時計が証明した格子とミリ秒への切り捨てを使っていない");
     }
 }
 
@@ -49,10 +52,15 @@ pub(crate) fn wrong_wide(repo: &mut Repo) {
     repo.edit(TIMER, |text| text.replacen(WIDE_BINDING, &WIDE_BINDING.replace("get_tick_count64", "get_tick_count"), 1));
 }
 
+/// 自己試験: 拡大したままミリ秒に切り捨てない。
+pub(crate) fn wrong_scale(repo: &mut Repo) {
+    repo.edit(TIMER, |text| text.replacen(SCALE, "ticks.wrapping_mul(EIGHT_TICKS_MILLIS)", 1));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "tick-grid",
     about: "GetTickCount は時計の割り込み (15.625 ミリ秒) の格子で進め (1 ミリ秒の位相で timeGetTime より 16 以上遅れない)、timeGetTime のミリ秒をそのまま返さない",
     check: tick_grid,
-    breaks: &[same_as_time, no_phase, wrong_wide],
+    breaks: &[same_as_time, no_phase, wrong_wide, wrong_scale],
 };

@@ -403,6 +403,35 @@ pub(super) fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area:
     write_band(win, env, pixels, band, &bytes)
 }
 
+/// ホストが持つカラー装置ビットマップの矩形に一色の PATCOPY を適用する。
+///
+/// # 契約
+/// - 前: `pixels` と `bitmap` は同じ装置ビットマップ。 `area` は clip 後の空でない矩形
+/// - 拒む: 帯か列の範囲が面の外、またはビットマップが無ければ `End`
+/// - 後: 矩形の画素だけ `color` にする。ゲストの DIB やウィンドウの状態には触れない
+/// - 変える: win
+/// - 失敗: 何も変えない
+fn fill_color_device(win: &mut Windows, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb) -> Result<(), End> {
+    // 従来の読み書きと同じ帯を先に検査する。一行だけの帯は既に必要な列に切られている。
+    let band = band_range(band_of(pixels, area)?)?;
+    let device = win.gdi.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
+    let slots = device.pixels.get_mut(band.start / 4..band.end / 4).ok_or(state("装置のビットマップの外の帯"))?;
+    if area.top.checked_add(1) == Some(area.bottom) {
+        slots.fill(color);
+        return Ok(());
+    }
+    let width = host_len(pixels.layout().width());
+    let col = |value: i64| usize::try_from(value).map_err(|_| state("面の外の画素"));
+    let columns = col(area.left)?..col(area.right)?;
+    if width == 0 || columns.start >= columns.end || columns.end > width || !slots.len().is_multiple_of(width) {
+        return Err(state("帯の外の画素"));
+    }
+    for row in slots.chunks_exact_mut(width) {
+        row.get_mut(columns.clone()).ok_or(state("帯の外の画素"))?.fill(color);
+    }
+    Ok(())
+}
+
 /// 転送元を使わない ROP で、論理の矩形を塗る。
 ///
 /// # 契約
@@ -418,6 +447,15 @@ pub(super) fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
         return Ok(());
     }
     let pat = if uses_pattern(code) { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
+    if let (PATCOPY, Pattern::Solid(raw), Pixels::Device { bitmap, format: Format::Screen, .. }) = (code, &pat, &target.pixels) {
+        // PATCOPY は転送先を参照しない。装置の色にアルファはない。
+        let [blue, green, red, _] = raw.to_le_bytes();
+        let color = Rgb { red, green, blue };
+        for part in clipped.areas() {
+            fill_color_device(win, &target.pixels, *bitmap, *part, color)?;
+        }
+        return Ok(());
+    }
     for part in clipped.areas() {
         paint(win, env, &target.pixels, *part, |x, y, old| Ok(rop3(code, pat.at(x, y), 0, old)))?;
     }

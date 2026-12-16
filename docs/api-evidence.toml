@@ -152,7 +152,27 @@ domain = "仮想時計で 32 ビットの境をまたぐ i686 実行ファイル
 [[check]]
 apis = ["kernel32!GetTickCount64"]
 clauses = []
-kani = "tick_clock_rounding_stays_monotonic"
+kani = "tick_clock_phase_is_monotonic"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_clock_euclidean_order"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_clock_scale_is_exact"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_clock_rounding_error_is_bounded"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_clock_grid_boundaries"
 
 [[check]]
 apis = ["kernel32!GetTickCount64"]

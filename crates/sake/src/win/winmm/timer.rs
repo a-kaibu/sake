@@ -84,13 +84,13 @@ fn time_get_time(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Res
 
 /// GetTickCount が進む間隔 (時計の割り込み、15.625 ミリ秒) のナノ秒。Windows 実機の GetTickCount は
 /// 起動からの割り込みの数 × 15.625 ミリ秒の切り捨てで、15 か 16 ずつ進み、timeBeginPeriod(1) の後も同じ (guest/tickcount.golden)。
-const TICK_NANOS: u64 = 15_625_000;
+pub(super) const TICK_NANOS: u64 = 15_625_000;
 /// 割り込み 8 回分のミリ秒 (15.625 × 8)。
-const EIGHT_TICKS_MILLIS: u64 = 125;
+pub(super) const EIGHT_TICKS_MILLIS: u64 = 125;
 /// GetTickCount の格子を timeGetTime の時計より進める量のナノ秒。Windows 実機の二つの時計の位相は起動ごとに違い、
 /// GetTickCount が timeGetTime より大きいことも、16 以上小さいことが無いことも測った (guest/tickcount.golden の far)。
 /// 位相 0 では切り捨てで差が 16 になりうるので、1 ミリ秒進めてその測った性質を保つ。
-const TICK_PHASE_NANOS: u64 = 1_000_000;
+pub(super) const TICK_PHASE_NANOS: u64 = 1_000_000;
 
 /// 起動からのミリ秒を、時計の割り込みの格子で数える。
 ///
