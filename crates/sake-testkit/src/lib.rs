@@ -1313,6 +1313,9 @@ pub const LOADSTR_GOLDEN: &[u8] = include_bytes!("../../../guest/loadstr.golden"
 /// `guest/loadstr.c` の終了コード。
 pub const LOADSTR_EXIT: u32 = 42;
 
+/// `LoadStringW` のバッファ経路を測る i686 ゲスト。既存 kikizake の記録を照合し、この PE 自体はまだ実機で測っていない。
+pub const LOADSTRW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/loadstrw.exe"));
+
 /// GetSystemMetrics の全ての番号を読むゲスト (`guest/metrics.c`)。
 pub const METRICS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/metrics.exe"));
 /// `guest/metrics.c` を Windows 実機で動かしたときの標準出力。

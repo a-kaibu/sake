@@ -1,0 +1,92 @@
+name: Capture LoadStringW Windows evidence (temporary)
+
+on:
+  push:
+    branches:
+      - dot/loadstrw-native-capture
+
+permissions:
+  contents: read
+
+jobs:
+  loadstrw-native:
+    if: github.repository == 'a-kaibu/sake' && github.event_name == 'push' && github.ref == 'refs/heads/dot/loadstrw-native-capture'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Build the reviewed i386 fixture
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $buildLog = Join-Path $env:RUNNER_TEMP 'loadstrw-build.txt'
+          & rustup show active-toolchain *> $buildLog
+          if ($LASTEXITCODE -ne 0) {
+            & rustup toolchain install *> $buildLog
+            if ($LASTEXITCODE -ne 0) { throw 'Pinned Rust toolchain not available' }
+          }
+          foreach ($name in @('clang.exe', 'lld-link.exe', 'llvm-dlltool.exe', 'llvm-rc.exe')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $env:SAKE_LLVM_BIN $name))) { throw 'Required LLVM tool not available' }
+          }
+          & cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest *> $buildLog
+          if ($LASTEXITCODE -ne 0) { throw 'Guest build failed (check the normal build separately)' }
+          & cargo build -q --locked -p sake-testkit --bin exit-code *> $buildLog
+          if ($LASTEXITCODE -ne 0) { throw 'Exit-code harness build failed' }
+      - name: Read buffered Unicode, return, and LastError
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $fixture = 'target/guest/loadstrw.exe'
+          $runner = 'target/debug/exit-code.exe'
+          $out = Join-Path $env:RUNNER_TEMP 'loadstrw-native.stdout'
+          $err = Join-Path $env:RUNNER_TEMP 'loadstrw-native.stderr'
+          $runnerErr = Join-Path $env:RUNNER_TEMP 'loadstrw-harness.stderr'
+          $pe = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $fixture).Path)
+          if ($pe.Length -lt 96 -or [BitConverter]::ToUInt16($pe, 0) -ne 0x5a4d) { throw 'Fixture is not PE' }
+          $offset = [BitConverter]::ToInt32($pe, 0x3c)
+          if ($offset -lt 0 -or $offset -gt ($pe.Length - 26) -or
+              [BitConverter]::ToUInt32($pe, $offset) -ne 0x4550 -or
+              [BitConverter]::ToUInt16($pe, ($offset + 4)) -ne 0x14c -or
+              [BitConverter]::ToUInt16($pe, ($offset + 24)) -ne 0x10b) { throw 'Fixture is not PE32 i386' }
+          $exitText = (& $runner $fixture $out $err 2> $runnerErr | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $exitText -notmatch '^[0-9]{1,10}$') { throw 'Native exit-code wrapper failed' }
+          if ((Get-Item -LiteralPath $out).Length -gt 4096 -or (Get-Item -LiteralPath $err).Length -ne 0) { throw 'Unexpected native output size' }
+          $bytes = [IO.File]::ReadAllBytes($out)
+          $text = [Text.Encoding]::ASCII.GetString($bytes)
+          $rows = @(Get-Content -LiteralPath $out -Encoding Ascii)
+          $keys = @(
+            '0x00000001 0x00000040', '0x00000001 0x00000003', '0x00000001 0x00000001',
+            '0x00000002 0x00000040', '0x00000002 0x00000004', '0x00000003 0x00000040',
+            '0x00000004 0x00000040', '0x00000011 0x00000040', '0x00000064 0x0000000a',
+            '0x0000270f 0x00000040', '0x00000001 0x00000040'
+          )
+          if ($rows.Count -gt $keys.Count) { throw 'Unexpected native output count' }
+          if ($rows.Count -gt 0 -and $text -cne (($rows -join "`r`n") + "`r`n")) { throw 'Unexpected native line endings' }
+          for ($i = 0; $i -lt $rows.Count; $i++) {
+            $match = [Regex]::Match($rows[$i], '^' + $keys[$i] + ' 0x([0-9a-f]{8}) 0x(?:0000dead|00000716|00000000) ([0-9a-f]{4,256})$')
+            if (-not $match.Success) {
+              throw 'Unexpected native output syntax'
+            }
+            $count = [Convert]::ToInt32($match.Groups[1].Value, 16)
+            $room = [Convert]::ToInt32($keys[$i].Substring(13), 16)
+            $units = $match.Groups[2].Value
+            if ($count -lt 0 -or $count -ge $room -or $units.Length -ne (4 * ($count + 1)) -or -not $units.EndsWith('0000')) {
+              throw 'Unexpected native UTF-16 count or terminator'
+            }
+          }
+          Write-Output ("fixture_sha256=" + (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant())
+          Write-Output ("stdout_sha256=" + (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant())
+          Write-Output ("exit=" + $exitText)
+          $rows | Write-Output
+          if ($exitText -ne '42' -or $rows.Count -ne $keys.Count) { throw 'Native fixture did not complete all cases' }
