@@ -12,15 +12,8 @@ main  v5 = in Ebp
 main  v6 = in Esi
 main  v7 = in Edi
 main  v9 = 0x5
-main  v11 = Sub v0 v9
-main  v13 = Xor v0 v9
-main  v14 = Xor v0 v11
-main  v15 = And v13 v14
-main  v21 = 0x1f
-main  v22 = Shr v15 v21
-main  v23 = Shr v11 v21
 exit  v54 = 0x1003
-main  v55 = Xor v23 v22
+main  v55 = Slt v0 v9
 main  v56 = 0x1015
 main  v57 = 0x1005
 main  v58 = select v55 ? v56 : v57
@@ -58,25 +51,11 @@ stop Branch, end 0x1005
 >     BrIf { relative_depth: 1 }
 >     I32Const { value: 5 }
 >     LocalSet { local_index: 20 }
->     LocalGet { local_index: 2 }
->     LocalGet { local_index: 20 }
->     I32Sub
->     LocalSet { local_index: 22 }
 >     I32Const { value: 4117 }
 >     I32Const { value: 4101 }
->     LocalGet { local_index: 22 }
->     I32Const { value: 31 }
->     I32ShrU
 >     LocalGet { local_index: 2 }
 >     LocalGet { local_index: 20 }
->     I32Xor
->     LocalGet { local_index: 2 }
->     LocalGet { local_index: 22 }
->     I32Xor
->     I32And
->     I32Const { value: 31 }
->     I32ShrU
->     I32Xor
+>     I32LtS
 >     Select
 >     LocalSet { local_index: 69 }
 >     I32Const { value: 0 }
