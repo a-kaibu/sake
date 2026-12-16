@@ -1895,3 +1895,10 @@ pub const MODULEOWNER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/moduleo
 pub const MODULEOWNER_GOLDEN: &[u8] = include_bytes!("../../../guest/moduleowner.golden");
 /// モジュールのアドレスを調べるゲストが読む DLL。
 pub const CAPTURE_OWNER_IMAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/capture_owner_image.dll"));
+
+/// 通常のゲストの WNDCLASSEXW と、同じ名前を使う A の登録。
+pub const CLASSEXW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/classexw.exe"));
+/// Windows の実測のうち登録の五行 (問い合わせを含まない)。
+pub const CLASSEXW_GOLDEN: &[u8] = include_bytes!("../../../guest/classexw.golden");
+/// 登録だけのゲストの終了コード。
+pub const CLASSEXW_EXIT: u32 = 42;

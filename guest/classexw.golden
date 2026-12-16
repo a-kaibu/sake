@@ -1,0 +1,5 @@
+wide_register registered=0x00000001 error=0x0000de01
+folded_register registered=0x00000000 error=0x00000582
+short_register registered=0x00000000 error=0x00000057
+cross_w_register registered=0x00000001 error=0x0000c001
+cross_a_register registered=0x00000000 error=0x00000582
