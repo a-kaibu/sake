@@ -1,0 +1,9 @@
+// Three ordinary strings in a single neutral RT_STRING block.
+#pragma code_page(65001)
+LANGUAGE 0, 0
+STRINGTABLE
+BEGIN
+    20 "Cobalt"
+    21 "Willow"
+    22 "Juniper"
+END

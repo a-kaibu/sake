@@ -1,0 +1,25 @@
+name: Capture first GetSystemMetrics Windows evidence (temporary)
+
+on:
+  push:
+    branches:
+      - dot/metrics-first-native-capture
+
+permissions:
+  contents: read
+
+jobs:
+  metrics-first-native:
+    if: github.repository == 'a-kaibu/sake' && github.event_name == 'push' && github.ref == 'refs/heads/dot/metrics-first-native-capture'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Observe three fresh i386 processes
+        run: python -I -B scripts/ci/capture/metrics-first.py
