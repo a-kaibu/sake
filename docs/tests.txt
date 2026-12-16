@@ -513,6 +513,7 @@ sake::gdi gdi::bands_follow_the_row_order
 sake::gdi gdi::colors_round_trip
 sake::gdi gdi::depths_name_their_bits
 sake::gdi gdi::exhaustive_rop3_truth_table
+sake::gdi gdi::indexed_pixels_start_at_the_high_bits_of_each_byte
 sake::gdi gdi::intersection_is_the_common_points
 sake::gdi gdi::layouts_refuse_what_they_cannot_hold
 sake::gdi gdi::regions_hold_exactly_their_points
