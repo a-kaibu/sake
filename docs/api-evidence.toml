@@ -153,3 +153,41 @@ domain = "Sake の同じ i686 ゲストの Windows 実測 11 行と、固定版 
 # PE SHA-256: 579a1e433fd30e4cb2176ff3e90d2653b7fe4ba29bd91694a3374d0a02b455ff
 # 観測時の C からはコメントだけ変更。同条件の LLVM 18.1.8 で前処理と生成 PE の全バイトが一致。
 # 標準出力 SHA-256: b3d887cda42429ae51759454859c3cc75a7ffa23d4082ef85d3eacefc1890744
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_words_round_trip"
+test = "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap"
+domain = "仮想時計で 32 ビットの境をまたぐ i686 実行ファイル。参照実行と Wasm 翻訳で EDX:EAX、下位語、単調性、最後のエラーを比較。"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_clock_phase_is_monotonic"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_clock_euclidean_order"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_clock_scale_is_exact"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_clock_rounding_error_is_bounded"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_clock_grid_boundaries"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+test = "sake::tickcount64 native_clock_invariants_match_windows"
+domain = "同じ i686 ゲストを Windows 実機と参照・二つの Wasm 翻訳段で実行。単調性、32 ビット値が前後の 64 ビット値の間にあること、最後のエラー保持、時間経過を比較。実機の稼働時間の絶対値や 32 ビット境界の実機観測は含まない。"

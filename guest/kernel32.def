@@ -126,6 +126,7 @@ OpenProcess@12
 GetProcessAffinityMask@12
 SetThreadAffinityMask@8
 GetTickCount@0
+GetTickCount64@0
 GlobalMemoryStatus@4
 InterlockedIncrement@4
 InterlockedDecrement@4

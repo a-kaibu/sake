@@ -14,6 +14,9 @@ pub mod mci;
 pub mod mixer;
 pub mod timer;
 
+#[cfg(kani)]
+mod proofs;
+
 use std::collections::{BTreeMap, VecDeque};
 
 use kome::{ObjectId, ThreadId};

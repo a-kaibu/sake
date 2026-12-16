@@ -3,6 +3,18 @@
 use super::*;
 use crate::win::callback::After;
 
+/// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 下位と上位の 32 ビット。上位を 32 ビット左へずらして下位と合わせると元の値になる
+/// - 変える: なし
+pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
+    let [b0, b1, b2, b3, b4, b5, b6, b7] = value.to_le_bytes();
+    (u32::from_le_bytes([b0, b1, b2, b3]), u32::from_le_bytes([b4, b5, b6, b7]))
+}
+
 impl Windows {
     /// 音のサービスのスレッドを一件進める。
     ///
@@ -121,6 +133,21 @@ impl Windows {
         cpu.eip = frame.ret;
         env.kernel.continue_thread(thread)?;
         Ok(())
+    }
+
+    /// x86 の整数の戻り値を EDX:EAX に書き、スレッドを実行待ちへ戻す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
+    /// - 後: EDX:EAX を上位と下位の 32 ビット、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
+    /// - 変える: env, self.threads
+    /// - 失敗: 変えうる self.threads — レジスタを書いた後でスレッドを続けられずに止まる
+    pub(super) fn resume64(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u64) -> Result<(), End> {
+        let (low, high) = return_words_64(value);
+        let cpu = &mut self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        cpu.set_reg(Reg::Edx, high);
+        self.resume(env, thread, frame, low)
     }
 
     /// 登録してあった待機の結果が確定した。
