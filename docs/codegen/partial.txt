@@ -69,14 +69,6 @@ stop Branch, end 0x100b
     I32Const { value: 0 }
     I32Const { value: 4096 }
     I32Store m0+32
-    I32Const { value: 0 }
-    I32Const { value: 0 }
-    I64Load m0+112
-    LocalGet { local_index: 1 }
-    I64Const { value: 0 }
-    I64Add
-    I64Add
-    I64Store m0+112
     I32Const { value: 4 }
     Return
   End
@@ -132,14 +124,6 @@ stop Branch, end 0x100b
           I32Const { value: 0 }
           I32Const { value: 4096 }
           I32Store m0+32
-          I32Const { value: 0 }
-          I32Const { value: 0 }
-          I64Load m0+112
-          LocalGet { local_index: 1 }
-          I64Const { value: 0 }
-          I64Add
-          I64Add
-          I64Store m0+112
           I32Const { value: 2 }
           Return
         End
@@ -209,15 +193,11 @@ stop Branch, end 0x100b
 >     I32Const { value: 0 }
 >     I32Const { value: 0 }
 >     I64Load m0+112
->     LocalGet { local_index: 1 }
 >     I64Const { value: 5 }
->     I64Add
 >     I64Add
 >     I64Store m0+112
 >     LocalGet { local_index: 0 }
->     LocalGet { local_index: 1 }
 >     I64Const { value: 5 }
->     I64Add
 >     I64Sub
 >     LocalGet { local_index: 122 }
 >     ReturnCall { function_index: 2 }
@@ -226,14 +206,6 @@ stop Branch, end 0x100b
   I32Const { value: 0 }
   I32Const { value: 4096 }
   I32Store m0+32
-  I32Const { value: 0 }
-  I32Const { value: 0 }
-  I64Load m0+112
-  LocalGet { local_index: 1 }
-  I64Const { value: 0 }
-  I64Add
-  I64Add
-  I64Store m0+112
   I32Const { value: 5 }
   Return
   End

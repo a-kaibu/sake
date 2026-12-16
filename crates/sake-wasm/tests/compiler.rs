@@ -57,3 +57,19 @@ fn the_default_compiler_enables_both_optional_passes() {
     }
     assert_eq!(normal, compiler.compile(START, &loads, None).unwrap());
 }
+
+
+/// 出口の設定は翻訳時にだけ使う。設定を戻せば既定と完全に同じ module になる。
+#[test]
+fn compact_exits_are_enabled_by_default_and_change_only_the_emission() {
+    let bytes = [0x40, 0x8B, 0, 0xEB, 0]; // inc eax; mov eax,[eax]; jmp +0
+    let default = Compiler::default().compile(START, &bytes, None).unwrap();
+    let compiler = Compiler::default().with_compact_exits(false);
+    let mut legacy = compiler.compile(START, &bytes, None).unwrap();
+    wasmparser::Validator::new().validate_all(&legacy.block.wasm).unwrap();
+    wasmparser::Validator::new().validate_all(&default.block.wasm).unwrap();
+    assert!(legacy.block.wasm.len() > default.block.wasm.len());
+    legacy.block.wasm.clone_from(&default.block.wasm);
+    assert_eq!(legacy, default);
+    assert_eq!(compiler.with_compact_exits(true).compile(START, &bytes, None).unwrap(), default);
+}

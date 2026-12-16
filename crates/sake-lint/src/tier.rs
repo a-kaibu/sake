@@ -155,15 +155,15 @@ pub(crate) fn add_assign_steps(repo: &mut Repo) {
 
 /// 壊し方: 最適化の段の出口が、最適化の段の欄へ足さない。
 pub(crate) fn optimized_exit_uncounted(repo: &mut Repo) {
-    repo.edit(TIER_RS, |text| text.replace(&["crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optim", "ized, &used);"].concat(), ""));
+    repo.edit(TIER_RS, |text| text.replace(&["crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optim", "ized, used);"].concat(), ""));
 }
 
 /// 壊し方: 最適化の段の出口が、基本の段の欄へも足す (二重に数える)。
 pub(crate) fn optimized_exit_counted_twice(repo: &mut Repo) {
     repo.edit(TIER_RS, |text| {
         text.replace(
-            &["crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optim", "ized, &used);"].concat(),
-            "crate::emit::add_steps(&mut self.code, crate::emit::Counter::Baseline, &used);\n        crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optimized, &used);",
+            &["crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optim", "ized, used);"].concat(),
+            "crate::emit::add_steps(&mut self.code, crate::emit::Counter::Baseline, used);\n            crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optimized, used);",
         )
     });
 }

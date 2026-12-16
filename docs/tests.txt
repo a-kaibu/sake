@@ -251,6 +251,7 @@ sake-wasm::adapter adapter::every_result_fits_its_field
 sake-wasm::adapter adapter::every_trap_round_trips_through_its_code
 sake-wasm::adapter adapter::exports_every_import_with_its_type
 sake-wasm::adapter adapter::memory_matches_ram
+sake-wasm::compiler compact_exits_are_enabled_by_default_and_change_only_the_emission
 sake-wasm::compiler the_compiler_reports_why_it_has_no_block
 sake-wasm::compiler the_compiler_respects_gate_limit_and_wrapping_addresses
 sake-wasm::compiler the_default_compiler_enables_both_optional_passes
@@ -263,8 +264,10 @@ sake-wasm::differential cold::every_run_matches_the_reference_from_cold_to_optim
 sake-wasm::differential cold::fallbacks_count_each_reason_once
 sake-wasm::differential cold::rewriting_programs_match_from_cold_to_optimized
 sake-wasm::differential compiler::byte_input_matches_the_lift_from_memory
+sake-wasm::differential compiler::compiled_exit_eip_and_steps_match_each_exit_kind
 sake-wasm::differential compiler::every_compiler_pass_selection_matches_the_reference
 sake-wasm::differential compiler::the_compiler_and_both_runtime_paths_emit_the_same_block
+sake-wasm::differential compiler::trap_flag_exit_preserves_reused_backing_state
 sake-wasm::differential encoding::a_block_module_is_the_head_and_a_code_section_like_wasm_encoder
 sake-wasm::differential encoding::the_body_encodes_like_wasm_encoder
 sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path

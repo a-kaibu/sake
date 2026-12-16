@@ -41,6 +41,8 @@ impl Default for Passes {
 pub struct Compiler {
     head: Head,
     pub(crate) passes: Passes,
+    /// 出口を詰めた命令列を生成するか。実行器には渡さない。
+    compact_exits: bool,
 }
 
 impl Default for Compiler {
@@ -79,7 +81,18 @@ impl Compiler {
     /// - 後: 選んだ最適化を翻訳時にだけ用いる。実行時の切り替えは生成しない @test(the_default_compiler_enables_both_optional_passes)
     #[must_use]
     pub fn new(passes: Passes) -> Self {
-        Self { head: Head::new(Imports::Memory), passes }
+        Self { head: Head::new(Imports::Memory), passes, compact_exits: true }
+    }
+
+    /// 出口の状態を書き出す命令列を詰めるかを選ぶ。既定は真。偽は従来の命令列との比較用。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 出口の生成だけに `enabled` を使う。生成した Wasm は設定を読まず、出口の状態・返り値も同じ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission) @test(compiled_exit_eip_and_steps_match_each_exit_kind)
+    #[must_use]
+    pub const fn with_compact_exits(mut self, enabled: bool) -> Self {
+        self.compact_exits = enabled;
+        self
     }
 
     /// `start` に置いた `bytes` から一つの基本ブロックを翻訳する。実行器の読み出しの代わりに
@@ -109,7 +122,7 @@ impl Compiler {
             return Err(Error::Empty(ir.stop));
         }
         let open = meter.enter(Frame::Phase(Phase::Emit));
-        let wasm = tier::module(&self.head, ir);
+        let wasm = tier::module_with_exits(&self.head, ir, self.compact_exits);
         meter.leave(open);
         let wasm = wasm.ok_or(Error::Unemitted)?;
         let simd = ir.effects.iter().any(|effect| effect.touches_xmm());

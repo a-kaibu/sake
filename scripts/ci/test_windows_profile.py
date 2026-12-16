@@ -40,6 +40,29 @@ class Profile(unittest.TestCase):
         self.assertTrue(difference("ddver", base, blank.replace(b"scanline", b"pitch")))
         self.assertTrue(difference("other", base, blank))
 
+    def test_ddenum_vertical_blank_keeps_the_rest_of_the_profile_exact(self):
+        ok = b"scanline=0x00000000\r\n"
+        blank = b"scanline=0x88760219\r\n"
+        before = b"edm-n=0x00000019\r\nvidmem=0xffff0000,0xff1e0000\r\n"
+        measured = b"edm-n=0x00000027\r\nvidmem=0xffff0000,0xffcf0000\r\n"
+        after = b"vblank=0x00000000\r\n"
+        golden = before + ok + after
+        expected = difference("ddenum", golden, measured + ok + after)
+        self.assertTrue(expected)
+        self.assertEqual(difference("ddenum", golden, measured + blank + after), expected)
+        for bad in (
+            measured + b"scanline=0x88760218\r\n" + after,
+            measured + b"scanline=0x88760219!\r\n" + after,
+            measured + blank + blank + after,
+            measured + after + blank,
+            measured + ok + b"vblank=0x88760219\r\n",
+            measured.replace(b"0xffcf0000", b"0xffcf0001") + blank + after,
+            measured.replace(b"0x00000027", b"0x00000026") + blank + after,
+        ):
+            self.assertNotEqual(difference("ddenum", golden, bad), expected)
+        self.assertNotEqual(difference("other", golden, measured + ok + after),
+                            difference("other", golden, measured + blank + after))
+
 
 if __name__ == "__main__":
     unittest.main()

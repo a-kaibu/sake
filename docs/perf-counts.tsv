@@ -1,15 +1,15 @@
 # シナリオ	数	値 (sake-bench --update が書く。docs/perf.md)
-allocloop.1x.optimizing	alloc_bytes	2537359
+allocloop.1x.optimizing	alloc_bytes	2535983
 allocloop.1x.optimizing	alloc_bytes [API]	5184
 allocloop.1x.optimizing	alloc_bytes [段] Effectの処理	544
 allocloop.1x.optimizing	alloc_bytes [段] つなぎ	16
 allocloop.1x.optimizing	alloc_bytes [段] サービス	544
-allocloop.1x.optimizing	alloc_bytes [段] 初回呼び出し	45434
+allocloop.1x.optimizing	alloc_bytes [段] 初回呼び出し	44418
 allocloop.1x.optimizing	alloc_bytes [段] 実行	75898
 allocloop.1x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	10576
-allocloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	13370
+allocloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	13190
 allocloop.1x.optimizing	alloc_bytes [段] 簡約	7993
-allocloop.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	29849
+allocloop.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	29669
 allocloop.1x.optimizing	alloc_bytes [段] 起動	1347368
 allocloop.1x.optimizing	alloc_bytes [段] 重複ロードの削減	283
 allocloop.1x.optimizing	allocs	1211
@@ -92,20 +92,20 @@ allocloop.1x.optimizing	jit.invalidated	0
 allocloop.1x.optimizing	jit.optimized	3
 allocloop.1x.optimizing	jit.optimized_steps	723
 allocloop.1x.optimizing	jit.translated	3
-allocloop.1x.optimizing	jit.wasm_bytes	3647
+allocloop.1x.optimizing	jit.wasm_bytes	3467
 allocloop.1x.optimizing	peak_guest_bytes	1085440
 allocloop.1x.optimizing	steps	835
-allocloop.2x.optimizing	alloc_bytes	2542479
+allocloop.2x.optimizing	alloc_bytes	2541103
 allocloop.2x.optimizing	alloc_bytes [API]	10304
 allocloop.2x.optimizing	alloc_bytes [段] Effectの処理	544
 allocloop.2x.optimizing	alloc_bytes [段] つなぎ	16
 allocloop.2x.optimizing	alloc_bytes [段] サービス	544
-allocloop.2x.optimizing	alloc_bytes [段] 初回呼び出し	45434
+allocloop.2x.optimizing	alloc_bytes [段] 初回呼び出し	44418
 allocloop.2x.optimizing	alloc_bytes [段] 実行	75898
 allocloop.2x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	10576
-allocloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	13370
+allocloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	13190
 allocloop.2x.optimizing	alloc_bytes [段] 簡約	7993
-allocloop.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	29849
+allocloop.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	29669
 allocloop.2x.optimizing	alloc_bytes [段] 起動	1347368
 allocloop.2x.optimizing	alloc_bytes [段] 重複ロードの削減	283
 allocloop.2x.optimizing	allocs	1339
@@ -188,19 +188,19 @@ allocloop.2x.optimizing	jit.invalidated	0
 allocloop.2x.optimizing	jit.optimized	3
 allocloop.2x.optimizing	jit.optimized_steps	1555
 allocloop.2x.optimizing	jit.translated	3
-allocloop.2x.optimizing	jit.wasm_bytes	3647
+allocloop.2x.optimizing	jit.wasm_bytes	3467
 allocloop.2x.optimizing	peak_guest_bytes	1085440
 allocloop.2x.optimizing	steps	1667
-apiloop.1x.optimizing	alloc_bytes	2502121
+apiloop.1x.optimizing	alloc_bytes	2500943
 apiloop.1x.optimizing	alloc_bytes [段] Effectの処理	544
 apiloop.1x.optimizing	alloc_bytes [段] つなぎ	16
 apiloop.1x.optimizing	alloc_bytes [段] サービス	544
-apiloop.1x.optimizing	alloc_bytes [段] 初回呼び出し	27536
+apiloop.1x.optimizing	alloc_bytes [段] 初回呼び出し	26624
 apiloop.1x.optimizing	alloc_bytes [段] 実行	75898
 apiloop.1x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	7056
-apiloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	8810
+apiloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	8677
 apiloop.1x.optimizing	alloc_bytes [段] 簡約	5971
-apiloop.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	28311
+apiloop.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	28178
 apiloop.1x.optimizing	alloc_bytes [段] 起動	1347368
 apiloop.1x.optimizing	allocs	1064
 apiloop.1x.optimizing	allocs [段] Effectの処理	1
@@ -280,19 +280,19 @@ apiloop.1x.optimizing	jit.invalidated	0
 apiloop.1x.optimizing	jit.optimized	3
 apiloop.1x.optimizing	jit.optimized_steps	335
 apiloop.1x.optimizing	jit.translated	3
-apiloop.1x.optimizing	jit.wasm_bytes	2127
+apiloop.1x.optimizing	jit.wasm_bytes	1994
 apiloop.1x.optimizing	peak_guest_bytes	1081344
 apiloop.1x.optimizing	steps	387
-apiloop.2x.optimizing	alloc_bytes	2502121
+apiloop.2x.optimizing	alloc_bytes	2500943
 apiloop.2x.optimizing	alloc_bytes [段] Effectの処理	544
 apiloop.2x.optimizing	alloc_bytes [段] つなぎ	16
 apiloop.2x.optimizing	alloc_bytes [段] サービス	544
-apiloop.2x.optimizing	alloc_bytes [段] 初回呼び出し	27536
+apiloop.2x.optimizing	alloc_bytes [段] 初回呼び出し	26624
 apiloop.2x.optimizing	alloc_bytes [段] 実行	75898
 apiloop.2x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	7056
-apiloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	8810
+apiloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	8677
 apiloop.2x.optimizing	alloc_bytes [段] 簡約	5971
-apiloop.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	28311
+apiloop.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	28178
 apiloop.2x.optimizing	alloc_bytes [段] 起動	1347368
 apiloop.2x.optimizing	allocs	1064
 apiloop.2x.optimizing	allocs [段] Effectの処理	1
@@ -372,10 +372,10 @@ apiloop.2x.optimizing	jit.invalidated	0
 apiloop.2x.optimizing	jit.optimized	3
 apiloop.2x.optimizing	jit.optimized_steps	719
 apiloop.2x.optimizing	jit.translated	3
-apiloop.2x.optimizing	jit.wasm_bytes	2127
+apiloop.2x.optimizing	jit.wasm_bytes	1994
 apiloop.2x.optimizing	peak_guest_bytes	1081344
 apiloop.2x.optimizing	steps	771
-audio.optimizing	alloc_bytes	6518807
+audio.optimizing	alloc_bytes	6496827
 audio.optimizing	alloc_bytes [API]	2379891
 audio.optimizing	alloc_bytes [入口] 呼び出しの復帰	1968
 audio.optimizing	alloc_bytes [入口] 音の通知	384
@@ -383,16 +383,16 @@ audio.optimizing	alloc_bytes [段] Effectの処理	17942
 audio.optimizing	alloc_bytes [段] つなぎ	48
 audio.optimizing	alloc_bytes [段] サービス	9440
 audio.optimizing	alloc_bytes [段] 出力	106560
-audio.optimizing	alloc_bytes [段] 初回呼び出し	211548
+audio.optimizing	alloc_bytes [段] 初回呼び出し	198292
 audio.optimizing	alloc_bytes [段] 実行	90098
 audio.optimizing	alloc_bytes [段] 待ち	544
 audio.optimizing	alloc_bytes [段] 持ち上げ(SSA)	459056
-audio.optimizing	alloc_bytes [段] 生成(最適化の段)	229961
+audio.optimizing	alloc_bytes [段] 生成(最適化の段)	223807
 audio.optimizing	alloc_bytes [段] 簡約	354422
-audio.optimizing	alloc_bytes [段] 読み込み(instantiate)	355699
+audio.optimizing	alloc_bytes [段] 読み込み(instantiate)	353129
 audio.optimizing	alloc_bytes [段] 起動	1349752
 audio.optimizing	alloc_bytes [段] 重複ロードの削減	889
-audio.optimizing	allocs	7435
+audio.optimizing	allocs	7434
 audio.optimizing	allocs [API]	500
 audio.optimizing	allocs [入口] 呼び出しの復帰	26
 audio.optimizing	allocs [入口] 音の通知	6
@@ -404,7 +404,7 @@ audio.optimizing	allocs [段] 初回呼び出し	92
 audio.optimizing	allocs [段] 実行	160
 audio.optimizing	allocs [段] 待ち	1
 audio.optimizing	allocs [段] 持ち上げ(SSA)	348
-audio.optimizing	allocs [段] 生成(最適化の段)	724
+audio.optimizing	allocs [段] 生成(最適化の段)	723
 audio.optimizing	allocs [段] 簡約	309
 audio.optimizing	allocs [段] 読み込み(instantiate)	4672
 audio.optimizing	allocs [段] 起動	275
@@ -495,11 +495,11 @@ audio.optimizing	jit.invalidated	0
 audio.optimizing	jit.optimized	35
 audio.optimizing	jit.optimized_steps	36108
 audio.optimizing	jit.translated	35
-audio.optimizing	jit.wasm_bytes	39400
+audio.optimizing	jit.wasm_bytes	36830
 audio.optimizing	peak_guest_bytes	1150976
 audio.optimizing	steps	41384
 codegen.add-adc-jc	path.abi	4
-codegen.add-adc-jc	path.alu	50
+codegen.add-adc-jc	path.alu	48
 codegen.add-adc-jc	path.chain	1
 codegen.add-adc-jc	path.const	41
 codegen.add-adc-jc	path.control	4
@@ -507,32 +507,32 @@ codegen.add-adc-jc	path.flags	0
 codegen.add-adc-jc	path.float	0
 codegen.add-adc-jc	path.guest	0
 codegen.add-adc-jc	path.helper	0
-codegen.add-adc-jc	path.local	54
+codegen.add-adc-jc	path.local	52
 codegen.add-adc-jc	path.other	0
 codegen.add-adc-jc	path.simd	0
 codegen.add-adc-jc	path.state	9
-codegen.add-adc-jc	path.total	163
+codegen.add-adc-jc	path.total	159
 codegen.add-adc-jc	ssa.effects	0
 codegen.add-adc-jc	ssa.exits	0
 codegen.add-adc-jc	ssa.flags	3
 codegen.add-adc-jc	ssa.main	43
-codegen.add-adc-jc	wasm.abi	8
-codegen.add-adc-jc	wasm.alu	54
-codegen.add-adc-jc	wasm.bytes	360
+codegen.add-adc-jc	wasm.abi	4
+codegen.add-adc-jc	wasm.alu	48
+codegen.add-adc-jc	wasm.bytes	322
 codegen.add-adc-jc	wasm.chain	1
-codegen.add-adc-jc	wasm.const	53
+codegen.add-adc-jc	wasm.const	47
 codegen.add-adc-jc	wasm.control	10
 codegen.add-adc-jc	wasm.flags	0
 codegen.add-adc-jc	wasm.float	0
 codegen.add-adc-jc	wasm.guest	0
 codegen.add-adc-jc	wasm.helper	0
-codegen.add-adc-jc	wasm.local	56
+codegen.add-adc-jc	wasm.local	52
 codegen.add-adc-jc	wasm.other	0
 codegen.add-adc-jc	wasm.simd	0
 codegen.add-adc-jc	wasm.state	11
-codegen.add-adc-jc	wasm.total	193
+codegen.add-adc-jc	wasm.total	173
 codegen.bsf-jz	path.abi	4
-codegen.bsf-jz	path.alu	14
+codegen.bsf-jz	path.alu	12
 codegen.bsf-jz	path.chain	1
 codegen.bsf-jz	path.const	21
 codegen.bsf-jz	path.control	4
@@ -540,32 +540,32 @@ codegen.bsf-jz	path.flags	0
 codegen.bsf-jz	path.float	0
 codegen.bsf-jz	path.guest	0
 codegen.bsf-jz	path.helper	0
-codegen.bsf-jz	path.local	24
+codegen.bsf-jz	path.local	22
 codegen.bsf-jz	path.other	0
 codegen.bsf-jz	path.simd	0
 codegen.bsf-jz	path.state	6
-codegen.bsf-jz	path.total	74
+codegen.bsf-jz	path.total	70
 codegen.bsf-jz	ssa.effects	0
 codegen.bsf-jz	ssa.exits	0
 codegen.bsf-jz	ssa.flags	3
 codegen.bsf-jz	ssa.main	7
-codegen.bsf-jz	wasm.abi	8
-codegen.bsf-jz	wasm.alu	18
-codegen.bsf-jz	wasm.bytes	212
+codegen.bsf-jz	wasm.abi	4
+codegen.bsf-jz	wasm.alu	12
+codegen.bsf-jz	wasm.bytes	174
 codegen.bsf-jz	wasm.chain	1
-codegen.bsf-jz	wasm.const	33
+codegen.bsf-jz	wasm.const	27
 codegen.bsf-jz	wasm.control	10
 codegen.bsf-jz	wasm.flags	0
 codegen.bsf-jz	wasm.float	0
 codegen.bsf-jz	wasm.guest	0
 codegen.bsf-jz	wasm.helper	0
-codegen.bsf-jz	wasm.local	26
+codegen.bsf-jz	wasm.local	22
 codegen.bsf-jz	wasm.other	0
 codegen.bsf-jz	wasm.simd	0
 codegen.bsf-jz	wasm.state	8
-codegen.bsf-jz	wasm.total	104
+codegen.bsf-jz	wasm.total	84
 codegen.cmp-jb	path.abi	6
-codegen.cmp-jb	path.alu	9
+codegen.cmp-jb	path.alu	7
 codegen.cmp-jb	path.chain	1
 codegen.cmp-jb	path.const	18
 codegen.cmp-jb	path.control	4
@@ -573,32 +573,32 @@ codegen.cmp-jb	path.flags	0
 codegen.cmp-jb	path.float	0
 codegen.cmp-jb	path.guest	0
 codegen.cmp-jb	path.helper	0
-codegen.cmp-jb	path.local	16
+codegen.cmp-jb	path.local	14
 codegen.cmp-jb	path.other	0
 codegen.cmp-jb	path.simd	0
 codegen.cmp-jb	path.state	4
-codegen.cmp-jb	path.total	58
+codegen.cmp-jb	path.total	54
 codegen.cmp-jb	ssa.effects	0
 codegen.cmp-jb	ssa.exits	0
 codegen.cmp-jb	ssa.flags	0
 codegen.cmp-jb	ssa.main	2
-codegen.cmp-jb	wasm.abi	10
-codegen.cmp-jb	wasm.alu	13
-codegen.cmp-jb	wasm.bytes	185
+codegen.cmp-jb	wasm.abi	6
+codegen.cmp-jb	wasm.alu	7
+codegen.cmp-jb	wasm.bytes	147
 codegen.cmp-jb	wasm.chain	1
-codegen.cmp-jb	wasm.const	30
+codegen.cmp-jb	wasm.const	24
 codegen.cmp-jb	wasm.control	10
 codegen.cmp-jb	wasm.flags	0
 codegen.cmp-jb	wasm.float	0
 codegen.cmp-jb	wasm.guest	0
 codegen.cmp-jb	wasm.helper	0
-codegen.cmp-jb	wasm.local	18
+codegen.cmp-jb	wasm.local	14
 codegen.cmp-jb	wasm.other	0
 codegen.cmp-jb	wasm.simd	0
 codegen.cmp-jb	wasm.state	6
-codegen.cmp-jb	wasm.total	88
+codegen.cmp-jb	wasm.total	68
 codegen.cmp-jbe	path.abi	6
-codegen.cmp-jbe	path.alu	12
+codegen.cmp-jbe	path.alu	10
 codegen.cmp-jbe	path.chain	1
 codegen.cmp-jbe	path.const	19
 codegen.cmp-jbe	path.control	4
@@ -606,32 +606,32 @@ codegen.cmp-jbe	path.flags	0
 codegen.cmp-jbe	path.float	0
 codegen.cmp-jbe	path.guest	0
 codegen.cmp-jbe	path.helper	0
-codegen.cmp-jbe	path.local	18
+codegen.cmp-jbe	path.local	16
 codegen.cmp-jbe	path.other	0
 codegen.cmp-jbe	path.simd	0
 codegen.cmp-jbe	path.state	4
-codegen.cmp-jbe	path.total	64
+codegen.cmp-jbe	path.total	60
 codegen.cmp-jbe	ssa.effects	0
 codegen.cmp-jbe	ssa.exits	0
 codegen.cmp-jbe	ssa.flags	0
 codegen.cmp-jbe	ssa.main	5
-codegen.cmp-jbe	wasm.abi	10
-codegen.cmp-jbe	wasm.alu	16
-codegen.cmp-jbe	wasm.bytes	194
+codegen.cmp-jbe	wasm.abi	6
+codegen.cmp-jbe	wasm.alu	10
+codegen.cmp-jbe	wasm.bytes	156
 codegen.cmp-jbe	wasm.chain	1
-codegen.cmp-jbe	wasm.const	31
+codegen.cmp-jbe	wasm.const	25
 codegen.cmp-jbe	wasm.control	10
 codegen.cmp-jbe	wasm.flags	0
 codegen.cmp-jbe	wasm.float	0
 codegen.cmp-jbe	wasm.guest	0
 codegen.cmp-jbe	wasm.helper	0
-codegen.cmp-jbe	wasm.local	20
+codegen.cmp-jbe	wasm.local	16
 codegen.cmp-jbe	wasm.other	0
 codegen.cmp-jbe	wasm.simd	0
 codegen.cmp-jbe	wasm.state	6
-codegen.cmp-jbe	wasm.total	94
+codegen.cmp-jbe	wasm.total	74
 codegen.cmp-jl	path.abi	6
-codegen.cmp-jl	path.alu	15
+codegen.cmp-jl	path.alu	13
 codegen.cmp-jl	path.chain	1
 codegen.cmp-jl	path.const	20
 codegen.cmp-jl	path.control	4
@@ -639,30 +639,30 @@ codegen.cmp-jl	path.flags	0
 codegen.cmp-jl	path.float	0
 codegen.cmp-jl	path.guest	0
 codegen.cmp-jl	path.helper	0
-codegen.cmp-jl	path.local	22
+codegen.cmp-jl	path.local	20
 codegen.cmp-jl	path.other	0
 codegen.cmp-jl	path.simd	0
 codegen.cmp-jl	path.state	3
-codegen.cmp-jl	path.total	71
+codegen.cmp-jl	path.total	67
 codegen.cmp-jl	ssa.effects	0
 codegen.cmp-jl	ssa.exits	0
 codegen.cmp-jl	ssa.flags	0
 codegen.cmp-jl	ssa.main	8
-codegen.cmp-jl	wasm.abi	10
-codegen.cmp-jl	wasm.alu	19
-codegen.cmp-jl	wasm.bytes	204
+codegen.cmp-jl	wasm.abi	6
+codegen.cmp-jl	wasm.alu	13
+codegen.cmp-jl	wasm.bytes	166
 codegen.cmp-jl	wasm.chain	1
-codegen.cmp-jl	wasm.const	32
+codegen.cmp-jl	wasm.const	26
 codegen.cmp-jl	wasm.control	10
 codegen.cmp-jl	wasm.flags	0
 codegen.cmp-jl	wasm.float	0
 codegen.cmp-jl	wasm.guest	0
 codegen.cmp-jl	wasm.helper	0
-codegen.cmp-jl	wasm.local	24
+codegen.cmp-jl	wasm.local	20
 codegen.cmp-jl	wasm.other	0
 codegen.cmp-jl	wasm.simd	0
 codegen.cmp-jl	wasm.state	5
-codegen.cmp-jl	wasm.total	101
+codegen.cmp-jl	wasm.total	81
 codegen.count-loop	path.abi	7
 codegen.count-loop	path.alu	17
 codegen.count-loop	path.chain	1
@@ -681,23 +681,23 @@ codegen.count-loop	ssa.effects	0
 codegen.count-loop	ssa.exits	0
 codegen.count-loop	ssa.flags	1
 codegen.count-loop	ssa.main	5
-codegen.count-loop	wasm.abi	19
-codegen.count-loop	wasm.alu	24
-codegen.count-loop	wasm.bytes	377
+codegen.count-loop	wasm.abi	14
+codegen.count-loop	wasm.alu	20
+codegen.count-loop	wasm.bytes	314
 codegen.count-loop	wasm.chain	1
-codegen.count-loop	wasm.const	55
-codegen.count-loop	wasm.control	19
+codegen.count-loop	wasm.const	44
+codegen.count-loop	wasm.control	17
 codegen.count-loop	wasm.flags	1
 codegen.count-loop	wasm.float	0
 codegen.count-loop	wasm.guest	0
 codegen.count-loop	wasm.helper	0
-codegen.count-loop	wasm.local	52
+codegen.count-loop	wasm.local	46
 codegen.count-loop	wasm.other	0
 codegen.count-loop	wasm.simd	0
-codegen.count-loop	wasm.state	11
-codegen.count-loop	wasm.total	182
+codegen.count-loop	wasm.state	9
+codegen.count-loop	wasm.total	152
 codegen.div-const	path.abi	6
-codegen.div-const	path.alu	16
+codegen.div-const	path.alu	14
 codegen.div-const	path.chain	1
 codegen.div-const	path.const	26
 codegen.div-const	path.control	6
@@ -705,32 +705,32 @@ codegen.div-const	path.flags	0
 codegen.div-const	path.float	0
 codegen.div-const	path.guest	0
 codegen.div-const	path.helper	0
-codegen.div-const	path.local	29
+codegen.div-const	path.local	27
 codegen.div-const	path.other	0
 codegen.div-const	path.simd	0
 codegen.div-const	path.state	7
-codegen.div-const	path.total	91
+codegen.div-const	path.total	87
 codegen.div-const	ssa.effects	2
 codegen.div-const	ssa.exits	0
 codegen.div-const	ssa.flags	1
 codegen.div-const	ssa.main	5
-codegen.div-const	wasm.abi	24
-codegen.div-const	wasm.alu	24
-codegen.div-const	wasm.bytes	414
+codegen.div-const	wasm.abi	20
+codegen.div-const	wasm.alu	16
+codegen.div-const	wasm.bytes	362
 codegen.div-const	wasm.chain	1
-codegen.div-const	wasm.const	70
+codegen.div-const	wasm.const	64
 codegen.div-const	wasm.control	16
 codegen.div-const	wasm.flags	0
 codegen.div-const	wasm.float	0
 codegen.div-const	wasm.guest	0
 codegen.div-const	wasm.helper	0
-codegen.div-const	wasm.local	45
+codegen.div-const	wasm.local	35
 codegen.div-const	wasm.other	0
 codegen.div-const	wasm.simd	0
 codegen.div-const	wasm.state	15
-codegen.div-const	wasm.total	195
+codegen.div-const	wasm.total	167
 codegen.div-reg	path.abi	6
-codegen.div-reg	path.alu	28
+codegen.div-reg	path.alu	26
 codegen.div-reg	path.chain	1
 codegen.div-reg	path.const	28
 codegen.div-reg	path.control	6
@@ -738,30 +738,30 @@ codegen.div-reg	path.flags	0
 codegen.div-reg	path.float	0
 codegen.div-reg	path.guest	0
 codegen.div-reg	path.helper	0
-codegen.div-reg	path.local	38
+codegen.div-reg	path.local	36
 codegen.div-reg	path.other	0
 codegen.div-reg	path.simd	0
 codegen.div-reg	path.state	8
-codegen.div-reg	path.total	115
+codegen.div-reg	path.total	111
 codegen.div-reg	ssa.effects	2
 codegen.div-reg	ssa.exits	0
 codegen.div-reg	ssa.flags	1
 codegen.div-reg	ssa.main	5
-codegen.div-reg	wasm.abi	18
-codegen.div-reg	wasm.alu	36
-codegen.div-reg	wasm.bytes	367
+codegen.div-reg	wasm.abi	10
+codegen.div-reg	wasm.alu	26
+codegen.div-reg	wasm.bytes	297
 codegen.div-reg	wasm.chain	1
-codegen.div-reg	wasm.const	60
+codegen.div-reg	wasm.const	48
 codegen.div-reg	wasm.control	16
 codegen.div-reg	wasm.flags	0
 codegen.div-reg	wasm.float	0
 codegen.div-reg	wasm.guest	0
 codegen.div-reg	wasm.helper	0
-codegen.div-reg	wasm.local	42
+codegen.div-reg	wasm.local	36
 codegen.div-reg	wasm.other	0
 codegen.div-reg	wasm.simd	0
 codegen.div-reg	wasm.state	12
-codegen.div-reg	wasm.total	185
+codegen.div-reg	wasm.total	149
 codegen.epilogue	path.abi	5
 codegen.epilogue	path.alu	33
 codegen.epilogue	path.chain	1
@@ -780,23 +780,23 @@ codegen.epilogue	ssa.effects	2
 codegen.epilogue	ssa.exits	0
 codegen.epilogue	ssa.flags	0
 codegen.epilogue	ssa.main	4
-codegen.epilogue	wasm.abi	15
-codegen.epilogue	wasm.alu	42
-codegen.epilogue	wasm.bytes	504
+codegen.epilogue	wasm.abi	13
+codegen.epilogue	wasm.alu	38
+codegen.epilogue	wasm.bytes	464
 codegen.epilogue	wasm.chain	1
-codegen.epilogue	wasm.const	69
+codegen.epilogue	wasm.const	62
 codegen.epilogue	wasm.control	33
 codegen.epilogue	wasm.flags	0
 codegen.epilogue	wasm.float	0
 codegen.epilogue	wasm.guest	6
 codegen.epilogue	wasm.helper	2
-codegen.epilogue	wasm.local	62
+codegen.epilogue	wasm.local	57
 codegen.epilogue	wasm.other	0
 codegen.epilogue	wasm.simd	0
-codegen.epilogue	wasm.state	18
-codegen.epilogue	wasm.total	248
+codegen.epilogue	wasm.state	16
+codegen.epilogue	wasm.total	228
 codegen.idiv-const	path.abi	6
-codegen.idiv-const	path.alu	19
+codegen.idiv-const	path.alu	17
 codegen.idiv-const	path.chain	1
 codegen.idiv-const	path.const	27
 codegen.idiv-const	path.control	6
@@ -804,32 +804,32 @@ codegen.idiv-const	path.flags	0
 codegen.idiv-const	path.float	0
 codegen.idiv-const	path.guest	0
 codegen.idiv-const	path.helper	0
-codegen.idiv-const	path.local	33
+codegen.idiv-const	path.local	31
 codegen.idiv-const	path.other	0
 codegen.idiv-const	path.simd	0
 codegen.idiv-const	path.state	7
-codegen.idiv-const	path.total	99
+codegen.idiv-const	path.total	95
 codegen.idiv-const	ssa.effects	2
 codegen.idiv-const	ssa.exits	1
 codegen.idiv-const	ssa.flags	1
 codegen.idiv-const	ssa.main	8
-codegen.idiv-const	wasm.abi	18
-codegen.idiv-const	wasm.alu	29
-codegen.idiv-const	wasm.bytes	397
+codegen.idiv-const	wasm.abi	14
+codegen.idiv-const	wasm.alu	21
+codegen.idiv-const	wasm.bytes	345
 codegen.idiv-const	wasm.chain	1
-codegen.idiv-const	wasm.const	65
+codegen.idiv-const	wasm.const	59
 codegen.idiv-const	wasm.control	16
 codegen.idiv-const	wasm.flags	0
 codegen.idiv-const	wasm.float	0
 codegen.idiv-const	wasm.guest	0
 codegen.idiv-const	wasm.helper	0
-codegen.idiv-const	wasm.local	49
+codegen.idiv-const	wasm.local	39
 codegen.idiv-const	wasm.other	0
 codegen.idiv-const	wasm.simd	0
 codegen.idiv-const	wasm.state	15
-codegen.idiv-const	wasm.total	193
+codegen.idiv-const	wasm.total	165
 codegen.imul-jo	path.abi	4
-codegen.imul-jo	path.alu	21
+codegen.imul-jo	path.alu	19
 codegen.imul-jo	path.chain	1
 codegen.imul-jo	path.const	23
 codegen.imul-jo	path.control	4
@@ -837,32 +837,32 @@ codegen.imul-jo	path.flags	0
 codegen.imul-jo	path.float	0
 codegen.imul-jo	path.guest	0
 codegen.imul-jo	path.helper	0
-codegen.imul-jo	path.local	26
+codegen.imul-jo	path.local	24
 codegen.imul-jo	path.other	0
 codegen.imul-jo	path.simd	0
 codegen.imul-jo	path.state	6
-codegen.imul-jo	path.total	85
+codegen.imul-jo	path.total	81
 codegen.imul-jo	ssa.effects	0
 codegen.imul-jo	ssa.exits	0
 codegen.imul-jo	ssa.flags	4
 codegen.imul-jo	ssa.main	10
-codegen.imul-jo	wasm.abi	8
-codegen.imul-jo	wasm.alu	25
-codegen.imul-jo	wasm.bytes	227
+codegen.imul-jo	wasm.abi	4
+codegen.imul-jo	wasm.alu	19
+codegen.imul-jo	wasm.bytes	189
 codegen.imul-jo	wasm.chain	1
-codegen.imul-jo	wasm.const	35
+codegen.imul-jo	wasm.const	29
 codegen.imul-jo	wasm.control	10
 codegen.imul-jo	wasm.flags	0
 codegen.imul-jo	wasm.float	0
 codegen.imul-jo	wasm.guest	0
 codegen.imul-jo	wasm.helper	0
-codegen.imul-jo	wasm.local	28
+codegen.imul-jo	wasm.local	24
 codegen.imul-jo	wasm.other	0
 codegen.imul-jo	wasm.simd	0
 codegen.imul-jo	wasm.state	8
-codegen.imul-jo	wasm.total	115
+codegen.imul-jo	wasm.total	95
 codegen.inc-jb	path.abi	7
-codegen.inc-jb	path.alu	12
+codegen.inc-jb	path.alu	10
 codegen.inc-jb	path.chain	1
 codegen.inc-jb	path.const	23
 codegen.inc-jb	path.control	5
@@ -870,30 +870,30 @@ codegen.inc-jb	path.flags	0
 codegen.inc-jb	path.float	0
 codegen.inc-jb	path.guest	0
 codegen.inc-jb	path.helper	0
-codegen.inc-jb	path.local	24
+codegen.inc-jb	path.local	22
 codegen.inc-jb	path.other	0
 codegen.inc-jb	path.simd	0
 codegen.inc-jb	path.state	5
-codegen.inc-jb	path.total	77
+codegen.inc-jb	path.total	73
 codegen.inc-jb	ssa.effects	0
 codegen.inc-jb	ssa.exits	0
 codegen.inc-jb	ssa.flags	1
 codegen.inc-jb	ssa.main	4
-codegen.inc-jb	wasm.abi	13
-codegen.inc-jb	wasm.alu	16
-codegen.inc-jb	wasm.bytes	243
+codegen.inc-jb	wasm.abi	9
+codegen.inc-jb	wasm.alu	10
+codegen.inc-jb	wasm.bytes	205
 codegen.inc-jb	wasm.chain	1
-codegen.inc-jb	wasm.const	37
+codegen.inc-jb	wasm.const	31
 codegen.inc-jb	wasm.control	12
 codegen.inc-jb	wasm.flags	1
 codegen.inc-jb	wasm.float	0
 codegen.inc-jb	wasm.guest	0
 codegen.inc-jb	wasm.helper	0
-codegen.inc-jb	wasm.local	29
+codegen.inc-jb	wasm.local	25
 codegen.inc-jb	wasm.other	0
 codegen.inc-jb	wasm.simd	0
 codegen.inc-jb	wasm.state	7
-codegen.inc-jb	wasm.total	116
+codegen.inc-jb	wasm.total	96
 codegen.jmp-reg	path.abi	3
 codegen.jmp-reg	path.alu	11
 codegen.jmp-reg	path.chain	1
@@ -912,23 +912,23 @@ codegen.jmp-reg	ssa.effects	0
 codegen.jmp-reg	ssa.exits	0
 codegen.jmp-reg	ssa.flags	0
 codegen.jmp-reg	ssa.main	0
-codegen.jmp-reg	wasm.abi	7
-codegen.jmp-reg	wasm.alu	16
-codegen.jmp-reg	wasm.bytes	169
+codegen.jmp-reg	wasm.abi	5
+codegen.jmp-reg	wasm.alu	13
+codegen.jmp-reg	wasm.bytes	150
 codegen.jmp-reg	wasm.chain	1
-codegen.jmp-reg	wasm.const	26
+codegen.jmp-reg	wasm.const	22
 codegen.jmp-reg	wasm.control	13
 codegen.jmp-reg	wasm.flags	0
 codegen.jmp-reg	wasm.float	0
 codegen.jmp-reg	wasm.guest	0
 codegen.jmp-reg	wasm.helper	0
-codegen.jmp-reg	wasm.local	17
+codegen.jmp-reg	wasm.local	16
 codegen.jmp-reg	wasm.other	0
 codegen.jmp-reg	wasm.simd	0
 codegen.jmp-reg	wasm.state	5
-codegen.jmp-reg	wasm.total	85
+codegen.jmp-reg	wasm.total	75
 codegen.load-store	path.abi	8
-codegen.load-store	path.alu	41
+codegen.load-store	path.alu	39
 codegen.load-store	path.chain	1
 codegen.load-store	path.const	41
 codegen.load-store	path.control	19
@@ -936,32 +936,32 @@ codegen.load-store	path.flags	0
 codegen.load-store	path.float	0
 codegen.load-store	path.guest	9
 codegen.load-store	path.helper	0
-codegen.load-store	path.local	53
+codegen.load-store	path.local	51
 codegen.load-store	path.other	0
 codegen.load-store	path.simd	0
 codegen.load-store	path.state	5
-codegen.load-store	path.total	177
+codegen.load-store	path.total	173
 codegen.load-store	ssa.effects	3
 codegen.load-store	ssa.exits	0
 codegen.load-store	ssa.flags	0
 codegen.load-store	ssa.main	6
-codegen.load-store	wasm.abi	29
-codegen.load-store	wasm.alu	57
-codegen.load-store	wasm.bytes	682
+codegen.load-store	wasm.abi	23
+codegen.load-store	wasm.alu	45
+codegen.load-store	wasm.bytes	606
 codegen.load-store	wasm.chain	2
-codegen.load-store	wasm.const	96
+codegen.load-store	wasm.const	87
 codegen.load-store	wasm.control	42
 codegen.load-store	wasm.flags	0
 codegen.load-store	wasm.float	0
 codegen.load-store	wasm.guest	9
 codegen.load-store	wasm.helper	3
-codegen.load-store	wasm.local	82
+codegen.load-store	wasm.local	68
 codegen.load-store	wasm.other	0
 codegen.load-store	wasm.simd	0
 codegen.load-store	wasm.state	14
-codegen.load-store	wasm.total	334
+codegen.load-store	wasm.total	293
 codegen.mov-jmp	path.abi	3
-codegen.mov-jmp	path.alu	7
+codegen.mov-jmp	path.alu	5
 codegen.mov-jmp	path.chain	1
 codegen.mov-jmp	path.const	13
 codegen.mov-jmp	path.control	4
@@ -969,32 +969,32 @@ codegen.mov-jmp	path.flags	0
 codegen.mov-jmp	path.float	0
 codegen.mov-jmp	path.guest	0
 codegen.mov-jmp	path.helper	0
-codegen.mov-jmp	path.local	12
+codegen.mov-jmp	path.local	10
 codegen.mov-jmp	path.other	0
 codegen.mov-jmp	path.simd	0
 codegen.mov-jmp	path.state	4
-codegen.mov-jmp	path.total	44
+codegen.mov-jmp	path.total	40
 codegen.mov-jmp	ssa.effects	0
 codegen.mov-jmp	ssa.exits	0
 codegen.mov-jmp	ssa.flags	0
 codegen.mov-jmp	ssa.main	0
-codegen.mov-jmp	wasm.abi	7
-codegen.mov-jmp	wasm.alu	11
-codegen.mov-jmp	wasm.bytes	154
+codegen.mov-jmp	wasm.abi	3
+codegen.mov-jmp	wasm.alu	5
+codegen.mov-jmp	wasm.bytes	116
 codegen.mov-jmp	wasm.chain	1
-codegen.mov-jmp	wasm.const	25
+codegen.mov-jmp	wasm.const	19
 codegen.mov-jmp	wasm.control	10
 codegen.mov-jmp	wasm.flags	0
 codegen.mov-jmp	wasm.float	0
 codegen.mov-jmp	wasm.guest	0
 codegen.mov-jmp	wasm.helper	0
-codegen.mov-jmp	wasm.local	14
+codegen.mov-jmp	wasm.local	10
 codegen.mov-jmp	wasm.other	0
 codegen.mov-jmp	wasm.simd	0
 codegen.mov-jmp	wasm.state	6
-codegen.mov-jmp	wasm.total	74
+codegen.mov-jmp	wasm.total	54
 codegen.mul-jc	path.abi	4
-codegen.mul-jc	path.alu	20
+codegen.mul-jc	path.alu	18
 codegen.mul-jc	path.chain	1
 codegen.mul-jc	path.const	24
 codegen.mul-jc	path.control	4
@@ -1002,32 +1002,32 @@ codegen.mul-jc	path.flags	0
 codegen.mul-jc	path.float	0
 codegen.mul-jc	path.guest	0
 codegen.mul-jc	path.helper	0
-codegen.mul-jc	path.local	28
+codegen.mul-jc	path.local	26
 codegen.mul-jc	path.other	0
 codegen.mul-jc	path.simd	0
 codegen.mul-jc	path.state	7
-codegen.mul-jc	path.total	88
+codegen.mul-jc	path.total	84
 codegen.mul-jc	ssa.effects	0
 codegen.mul-jc	ssa.exits	0
 codegen.mul-jc	ssa.flags	4
 codegen.mul-jc	ssa.main	9
-codegen.mul-jc	wasm.abi	8
-codegen.mul-jc	wasm.alu	24
-codegen.mul-jc	wasm.bytes	235
+codegen.mul-jc	wasm.abi	4
+codegen.mul-jc	wasm.alu	18
+codegen.mul-jc	wasm.bytes	197
 codegen.mul-jc	wasm.chain	1
-codegen.mul-jc	wasm.const	36
+codegen.mul-jc	wasm.const	30
 codegen.mul-jc	wasm.control	10
 codegen.mul-jc	wasm.flags	0
 codegen.mul-jc	wasm.float	0
 codegen.mul-jc	wasm.guest	0
 codegen.mul-jc	wasm.helper	0
-codegen.mul-jc	wasm.local	30
+codegen.mul-jc	wasm.local	26
 codegen.mul-jc	wasm.other	0
 codegen.mul-jc	wasm.simd	0
 codegen.mul-jc	wasm.state	9
-codegen.mul-jc	wasm.total	118
+codegen.mul-jc	wasm.total	98
 codegen.partial	path.abi	8
-codegen.partial	path.alu	29
+codegen.partial	path.alu	27
 codegen.partial	path.chain	1
 codegen.partial	path.const	34
 codegen.partial	path.control	8
@@ -1035,32 +1035,32 @@ codegen.partial	path.flags	0
 codegen.partial	path.float	0
 codegen.partial	path.guest	3
 codegen.partial	path.helper	0
-codegen.partial	path.local	45
+codegen.partial	path.local	43
 codegen.partial	path.other	0
 codegen.partial	path.simd	0
 codegen.partial	path.state	7
-codegen.partial	path.total	135
+codegen.partial	path.total	131
 codegen.partial	ssa.effects	1
 codegen.partial	ssa.exits	2
 codegen.partial	ssa.flags	3
 codegen.partial	ssa.main	15
-codegen.partial	wasm.abi	15
-codegen.partial	wasm.alu	35
-codegen.partial	wasm.bytes	382
+codegen.partial	wasm.abi	9
+codegen.partial	wasm.alu	27
+codegen.partial	wasm.bytes	328
 codegen.partial	wasm.chain	1
-codegen.partial	wasm.const	54
+codegen.partial	wasm.const	45
 codegen.partial	wasm.control	19
 codegen.partial	wasm.flags	0
 codegen.partial	wasm.float	0
 codegen.partial	wasm.guest	3
 codegen.partial	wasm.helper	1
-codegen.partial	wasm.local	49
+codegen.partial	wasm.local	44
 codegen.partial	wasm.other	0
 codegen.partial	wasm.simd	0
 codegen.partial	wasm.state	10
-codegen.partial	wasm.total	187
+codegen.partial	wasm.total	159
 codegen.prologue	path.abi	8
-codegen.prologue	path.alu	30
+codegen.prologue	path.alu	28
 codegen.prologue	path.chain	1
 codegen.prologue	path.const	36
 codegen.prologue	path.control	14
@@ -1068,30 +1068,30 @@ codegen.prologue	path.flags	0
 codegen.prologue	path.float	0
 codegen.prologue	path.guest	6
 codegen.prologue	path.helper	0
-codegen.prologue	path.local	42
+codegen.prologue	path.local	40
 codegen.prologue	path.other	0
 codegen.prologue	path.simd	0
 codegen.prologue	path.state	6
-codegen.prologue	path.total	143
+codegen.prologue	path.total	139
 codegen.prologue	ssa.effects	2
 codegen.prologue	ssa.exits	0
 codegen.prologue	ssa.flags	0
 codegen.prologue	ssa.main	3
-codegen.prologue	wasm.abi	28
-codegen.prologue	wasm.alu	51
-codegen.prologue	wasm.bytes	638
+codegen.prologue	wasm.abi	22
+codegen.prologue	wasm.alu	38
+codegen.prologue	wasm.bytes	563
 codegen.prologue	wasm.chain	3
-codegen.prologue	wasm.const	92
+codegen.prologue	wasm.const	83
 codegen.prologue	wasm.control	34
 codegen.prologue	wasm.flags	0
 codegen.prologue	wasm.float	0
 codegen.prologue	wasm.guest	6
 codegen.prologue	wasm.helper	2
-codegen.prologue	wasm.local	79
+codegen.prologue	wasm.local	66
 codegen.prologue	wasm.other	0
 codegen.prologue	wasm.simd	0
 codegen.prologue	wasm.state	17
-codegen.prologue	wasm.total	312
+codegen.prologue	wasm.total	271
 codegen.ram-loop	path.abi	8
 codegen.ram-loop	path.alu	40
 codegen.ram-loop	path.chain	1
@@ -1110,23 +1110,23 @@ codegen.ram-loop	ssa.effects	2
 codegen.ram-loop	ssa.exits	0
 codegen.ram-loop	ssa.flags	3
 codegen.ram-loop	ssa.main	10
-codegen.ram-loop	wasm.abi	35
-codegen.ram-loop	wasm.alu	58
-codegen.ram-loop	wasm.bytes	906
+codegen.ram-loop	wasm.abi	30
+codegen.ram-loop	wasm.alu	53
+codegen.ram-loop	wasm.bytes	818
 codegen.ram-loop	wasm.chain	2
-codegen.ram-loop	wasm.const	123
-codegen.ram-loop	wasm.control	41
+codegen.ram-loop	wasm.const	109
+codegen.ram-loop	wasm.control	39
 codegen.ram-loop	wasm.flags	0
 codegen.ram-loop	wasm.float	0
 codegen.ram-loop	wasm.guest	6
 codegen.ram-loop	wasm.helper	2
-codegen.ram-loop	wasm.local	122
+codegen.ram-loop	wasm.local	111
 codegen.ram-loop	wasm.other	0
 codegen.ram-loop	wasm.simd	0
-codegen.ram-loop	wasm.state	34
-codegen.ram-loop	wasm.total	423
+codegen.ram-loop	wasm.state	30
+codegen.ram-loop	wasm.total	382
 codegen.setcc-cmov	path.abi	6
-codegen.setcc-cmov	path.alu	18
+codegen.setcc-cmov	path.alu	16
 codegen.setcc-cmov	path.chain	1
 codegen.setcc-cmov	path.const	24
 codegen.setcc-cmov	path.control	4
@@ -1134,32 +1134,32 @@ codegen.setcc-cmov	path.flags	0
 codegen.setcc-cmov	path.float	0
 codegen.setcc-cmov	path.guest	0
 codegen.setcc-cmov	path.helper	0
-codegen.setcc-cmov	path.local	33
+codegen.setcc-cmov	path.local	31
 codegen.setcc-cmov	path.other	0
 codegen.setcc-cmov	path.simd	0
 codegen.setcc-cmov	path.state	8
-codegen.setcc-cmov	path.total	94
+codegen.setcc-cmov	path.total	90
 codegen.setcc-cmov	ssa.effects	0
 codegen.setcc-cmov	ssa.exits	0
 codegen.setcc-cmov	ssa.flags	0
 codegen.setcc-cmov	ssa.main	11
-codegen.setcc-cmov	wasm.abi	10
-codegen.setcc-cmov	wasm.alu	22
-codegen.setcc-cmov	wasm.bytes	252
+codegen.setcc-cmov	wasm.abi	6
+codegen.setcc-cmov	wasm.alu	16
+codegen.setcc-cmov	wasm.bytes	214
 codegen.setcc-cmov	wasm.chain	1
-codegen.setcc-cmov	wasm.const	36
+codegen.setcc-cmov	wasm.const	30
 codegen.setcc-cmov	wasm.control	10
 codegen.setcc-cmov	wasm.flags	0
 codegen.setcc-cmov	wasm.float	0
 codegen.setcc-cmov	wasm.guest	0
 codegen.setcc-cmov	wasm.helper	0
-codegen.setcc-cmov	wasm.local	35
+codegen.setcc-cmov	wasm.local	31
 codegen.setcc-cmov	wasm.other	0
 codegen.setcc-cmov	wasm.simd	0
 codegen.setcc-cmov	wasm.state	10
-codegen.setcc-cmov	wasm.total	124
+codegen.setcc-cmov	wasm.total	104
 codegen.shift-jz	path.abi	5
-codegen.shift-jz	path.alu	63
+codegen.shift-jz	path.alu	61
 codegen.shift-jz	path.chain	1
 codegen.shift-jz	path.const	57
 codegen.shift-jz	path.control	5
@@ -1167,30 +1167,30 @@ codegen.shift-jz	path.flags	0
 codegen.shift-jz	path.float	0
 codegen.shift-jz	path.guest	0
 codegen.shift-jz	path.helper	0
-codegen.shift-jz	path.local	61
+codegen.shift-jz	path.local	59
 codegen.shift-jz	path.other	0
 codegen.shift-jz	path.simd	0
 codegen.shift-jz	path.state	8
-codegen.shift-jz	path.total	200
+codegen.shift-jz	path.total	196
 codegen.shift-jz	ssa.effects	0
 codegen.shift-jz	ssa.exits	0
 codegen.shift-jz	ssa.flags	51
 codegen.shift-jz	ssa.main	56
-codegen.shift-jz	wasm.abi	11
-codegen.shift-jz	wasm.alu	67
-codegen.shift-jz	wasm.bytes	443
+codegen.shift-jz	wasm.abi	7
+codegen.shift-jz	wasm.alu	61
+codegen.shift-jz	wasm.bytes	405
 codegen.shift-jz	wasm.chain	1
-codegen.shift-jz	wasm.const	71
+codegen.shift-jz	wasm.const	65
 codegen.shift-jz	wasm.control	12
 codegen.shift-jz	wasm.flags	1
 codegen.shift-jz	wasm.float	0
 codegen.shift-jz	wasm.guest	0
 codegen.shift-jz	wasm.helper	0
-codegen.shift-jz	wasm.local	66
+codegen.shift-jz	wasm.local	62
 codegen.shift-jz	wasm.other	0
 codegen.shift-jz	wasm.simd	0
 codegen.shift-jz	wasm.state	10
-codegen.shift-jz	wasm.total	239
+codegen.shift-jz	wasm.total	219
 codegen.sse-loop	path.abi	19
 codegen.sse-loop	path.alu	56
 codegen.sse-loop	path.chain	1
@@ -1209,23 +1209,23 @@ codegen.sse-loop	ssa.effects	20
 codegen.sse-loop	ssa.exits	0
 codegen.sse-loop	ssa.flags	1
 codegen.sse-loop	ssa.main	16
-codegen.sse-loop	wasm.abi	91
-codegen.sse-loop	wasm.alu	88
-codegen.sse-loop	wasm.bytes	1693
+codegen.sse-loop	wasm.abi	86
+codegen.sse-loop	wasm.alu	84
+codegen.sse-loop	wasm.bytes	1604
 codegen.sse-loop	wasm.chain	2
-codegen.sse-loop	wasm.const	204
-codegen.sse-loop	wasm.control	67
+codegen.sse-loop	wasm.const	193
+codegen.sse-loop	wasm.control	65
 codegen.sse-loop	wasm.flags	1
 codegen.sse-loop	wasm.float	51
 codegen.sse-loop	wasm.guest	6
 codegen.sse-loop	wasm.helper	2
-codegen.sse-loop	wasm.local	220
+codegen.sse-loop	wasm.local	201
 codegen.sse-loop	wasm.other	0
 codegen.sse-loop	wasm.simd	0
-codegen.sse-loop	wasm.state	33
-codegen.sse-loop	wasm.total	765
+codegen.sse-loop	wasm.state	31
+codegen.sse-loop	wasm.total	722
 codegen.sse-move	path.abi	18
-codegen.sse-move	path.alu	53
+codegen.sse-move	path.alu	51
 codegen.sse-move	path.chain	1
 codegen.sse-move	path.const	48
 codegen.sse-move	path.control	15
@@ -1233,30 +1233,30 @@ codegen.sse-move	path.flags	0
 codegen.sse-move	path.float	0
 codegen.sse-move	path.guest	8
 codegen.sse-move	path.helper	0
-codegen.sse-move	path.local	89
+codegen.sse-move	path.local	87
 codegen.sse-move	path.other	0
 codegen.sse-move	path.simd	0
 codegen.sse-move	path.state	5
-codegen.sse-move	path.total	237
+codegen.sse-move	path.total	233
 codegen.sse-move	ssa.effects	28
 codegen.sse-move	ssa.exits	0
 codegen.sse-move	ssa.flags	0
 codegen.sse-move	ssa.main	22
-codegen.sse-move	wasm.abi	46
-codegen.sse-move	wasm.alu	69
-codegen.sse-move	wasm.bytes	832
+codegen.sse-move	wasm.abi	38
+codegen.sse-move	wasm.alu	56
+codegen.sse-move	wasm.bytes	747
 codegen.sse-move	wasm.chain	2
-codegen.sse-move	wasm.const	106
+codegen.sse-move	wasm.const	94
 codegen.sse-move	wasm.control	35
 codegen.sse-move	wasm.flags	0
 codegen.sse-move	wasm.float	0
 codegen.sse-move	wasm.guest	8
 codegen.sse-move	wasm.helper	2
-codegen.sse-move	wasm.local	121
+codegen.sse-move	wasm.local	109
 codegen.sse-move	wasm.other	0
 codegen.sse-move	wasm.simd	0
 codegen.sse-move	wasm.state	11
-codegen.sse-move	wasm.total	400
+codegen.sse-move	wasm.total	355
 codegen.sse-packed	path.abi	26
 codegen.sse-packed	path.alu	45
 codegen.sse-packed	path.chain	1
@@ -1275,23 +1275,23 @@ codegen.sse-packed	ssa.effects	42
 codegen.sse-packed	ssa.exits	0
 codegen.sse-packed	ssa.flags	1
 codegen.sse-packed	ssa.main	34
-codegen.sse-packed	wasm.abi	116
-codegen.sse-packed	wasm.alu	80
-codegen.sse-packed	wasm.bytes	2468
+codegen.sse-packed	wasm.abi	111
+codegen.sse-packed	wasm.alu	76
+codegen.sse-packed	wasm.bytes	2375
 codegen.sse-packed	wasm.chain	2
-codegen.sse-packed	wasm.const	236
-codegen.sse-packed	wasm.control	72
+codegen.sse-packed	wasm.const	225
+codegen.sse-packed	wasm.control	70
 codegen.sse-packed	wasm.flags	1
 codegen.sse-packed	wasm.float	0
 codegen.sse-packed	wasm.guest	8
 codegen.sse-packed	wasm.helper	2
-codegen.sse-packed	wasm.local	273
+codegen.sse-packed	wasm.local	252
 codegen.sse-packed	wasm.other	0
 codegen.sse-packed	wasm.simd	106
-codegen.sse-packed	wasm.state	36
-codegen.sse-packed	wasm.total	932
+codegen.sse-packed	wasm.state	34
+codegen.sse-packed	wasm.total	887
 codegen.test-jz	path.abi	6
-codegen.test-jz	path.alu	9
+codegen.test-jz	path.alu	7
 codegen.test-jz	path.chain	1
 codegen.test-jz	path.const	18
 codegen.test-jz	path.control	4
@@ -1299,30 +1299,30 @@ codegen.test-jz	path.flags	0
 codegen.test-jz	path.float	0
 codegen.test-jz	path.guest	0
 codegen.test-jz	path.helper	0
-codegen.test-jz	path.local	16
+codegen.test-jz	path.local	14
 codegen.test-jz	path.other	0
 codegen.test-jz	path.simd	0
 codegen.test-jz	path.state	3
-codegen.test-jz	path.total	57
+codegen.test-jz	path.total	53
 codegen.test-jz	ssa.effects	0
 codegen.test-jz	ssa.exits	0
 codegen.test-jz	ssa.flags	0
 codegen.test-jz	ssa.main	2
-codegen.test-jz	wasm.abi	10
-codegen.test-jz	wasm.alu	13
-codegen.test-jz	wasm.bytes	182
+codegen.test-jz	wasm.abi	6
+codegen.test-jz	wasm.alu	7
+codegen.test-jz	wasm.bytes	144
 codegen.test-jz	wasm.chain	1
-codegen.test-jz	wasm.const	30
+codegen.test-jz	wasm.const	24
 codegen.test-jz	wasm.control	10
 codegen.test-jz	wasm.flags	0
 codegen.test-jz	wasm.float	0
 codegen.test-jz	wasm.guest	0
 codegen.test-jz	wasm.helper	0
-codegen.test-jz	wasm.local	18
+codegen.test-jz	wasm.local	14
 codegen.test-jz	wasm.other	0
 codegen.test-jz	wasm.simd	0
 codegen.test-jz	wasm.state	5
-codegen.test-jz	wasm.total	87
+codegen.test-jz	wasm.total	67
 compute.baseline	alloc_bytes	6716731
 compute.baseline	alloc_bytes [API]	1749
 compute.baseline	alloc_bytes [段] Effectの処理	1040
@@ -1411,28 +1411,28 @@ compute.baseline	jit.translated	96
 compute.baseline	jit.wasm_bytes	151040
 compute.baseline	peak_guest_bytes	1142784
 compute.baseline	steps	2664012
-compute.optimizing	alloc_bytes	4172161
+compute.optimizing	alloc_bytes	4147210
 compute.optimizing	alloc_bytes [API]	1749
 compute.optimizing	alloc_bytes [段] Effectの処理	4624
 compute.optimizing	alloc_bytes [段] つなぎ	240
 compute.optimizing	alloc_bytes [段] サービス	544
-compute.optimizing	alloc_bytes [段] 初回呼び出し	168256
-compute.optimizing	alloc_bytes [段] 実行	135218
+compute.optimizing	alloc_bytes [段] 初回呼び出し	142408
+compute.optimizing	alloc_bytes [段] 実行	143410
 compute.optimizing	alloc_bytes [段] 持ち上げ(SSA)	398896
-compute.optimizing	alloc_bytes [段] 生成(最適化の段)	197647
+compute.optimizing	alloc_bytes [段] 生成(最適化の段)	193231
 compute.optimizing	alloc_bytes [段] 簡約	319833
-compute.optimizing	alloc_bytes [段] 読み込み(instantiate)	435854
+compute.optimizing	alloc_bytes [段] 読み込み(instantiate)	432975
 compute.optimizing	alloc_bytes [段] 起動	1479568
 compute.optimizing	alloc_bytes [段] 重複ロードの削減	6682
-compute.optimizing	allocs	8394
+compute.optimizing	allocs	8393
 compute.optimizing	allocs [API]	32
 compute.optimizing	allocs [段] Effectの処理	7
 compute.optimizing	allocs [段] つなぎ	4
 compute.optimizing	allocs [段] サービス	1
-compute.optimizing	allocs [段] 初回呼び出し	133
-compute.optimizing	allocs [段] 実行	171
+compute.optimizing	allocs [段] 初回呼び出し	132
+compute.optimizing	allocs [段] 実行	172
 compute.optimizing	allocs [段] 持ち上げ(SSA)	401
-compute.optimizing	allocs [段] 生成(最適化の段)	826
+compute.optimizing	allocs [段] 生成(最適化の段)	825
 compute.optimizing	allocs [段] 簡約	385
 compute.optimizing	allocs [段] 読み込み(instantiate)	6002
 compute.optimizing	allocs [段] 起動	177
@@ -1507,7 +1507,7 @@ compute.optimizing	jit.invalidated	0
 compute.optimizing	jit.optimized	45
 compute.optimizing	jit.optimized_steps	2661053
 compute.optimizing	jit.translated	45
-compute.optimizing	jit.wasm_bytes	34796
+compute.optimizing	jit.wasm_bytes	31915
 compute.optimizing	peak_guest_bytes	1142784
 compute.optimizing	steps	2664012
 compute.reference	alloc_bytes	3448401
@@ -1570,7 +1570,7 @@ compute.reference	host.write_bytes	0
 compute.reference	instructions	4060486237
 compute.reference	peak_guest_bytes	1142784
 compute.reference	steps	2664012
-crt.optimizing	alloc_bytes	23294424
+crt.optimizing	alloc_bytes	23052319
 crt.optimizing	alloc_bytes [API]	7504983
 crt.optimizing	alloc_bytes [入口] DLLの初期化	1096
 crt.optimizing	alloc_bytes [入口] スレッドの復帰	256
@@ -1578,16 +1578,16 @@ crt.optimizing	alloc_bytes [入口] 呼び出しの復帰	240
 crt.optimizing	alloc_bytes [段] Effectの処理	30223
 crt.optimizing	alloc_bytes [段] つなぎ	2032
 crt.optimizing	alloc_bytes [段] サービス	9440
-crt.optimizing	alloc_bytes [段] 初回呼び出し	1305652
+crt.optimizing	alloc_bytes [段] 初回呼び出し	1139004
 crt.optimizing	alloc_bytes [段] 実行	372378
 crt.optimizing	alloc_bytes [段] 持ち上げ(SSA)	2976784
-crt.optimizing	alloc_bytes [段] 生成(最適化の段)	1733913
+crt.optimizing	alloc_bytes [段] 生成(最適化の段)	1685237
 crt.optimizing	alloc_bytes [段] 簡約	2429429
 crt.optimizing	alloc_bytes [段] 翻訳(baseline)	15414
-crt.optimizing	alloc_bytes [段] 読み込み(instantiate)	4345884
+crt.optimizing	alloc_bytes [段] 読み込み(instantiate)	4319103
 crt.optimizing	alloc_bytes [段] 起動	1591552
 crt.optimizing	alloc_bytes [段] 重複ロードの削減	49122
-crt.optimizing	allocs	79005
+crt.optimizing	allocs	78993
 crt.optimizing	allocs [API]	1202
 crt.optimizing	allocs [入口] DLLの初期化	10
 crt.optimizing	allocs [入口] スレッドの復帰	6
@@ -1598,7 +1598,7 @@ crt.optimizing	allocs [段] サービス	5
 crt.optimizing	allocs [段] 初回呼び出し	524
 crt.optimizing	allocs [段] 実行	880
 crt.optimizing	allocs [段] 持ち上げ(SSA)	3723
-crt.optimizing	allocs [段] 生成(最適化の段)	7728
+crt.optimizing	allocs [段] 生成(最適化の段)	7716
 crt.optimizing	allocs [段] 簡約	3728
 crt.optimizing	allocs [段] 翻訳(baseline)	91
 crt.optimizing	allocs [段] 読み込み(instantiate)	59681
@@ -1679,10 +1679,10 @@ crt.optimizing	jit.invalidated	0
 crt.optimizing	jit.optimized	433
 crt.optimizing	jit.optimized_steps	3276990
 crt.optimizing	jit.translated	439
-crt.optimizing	jit.wasm_bytes	352251
+crt.optimizing	jit.wasm_bytes	325456
 crt.optimizing	peak_guest_bytes	3260416
 crt.optimizing	steps	3306349
-ddraw.optimizing	alloc_bytes	10062378
+ddraw.optimizing	alloc_bytes	9993499
 ddraw.optimizing	alloc_bytes [API]	2639828
 ddraw.optimizing	alloc_bytes [入口] 呼び出しの復帰	9744
 ddraw.optimizing	alloc_bytes [参照実行] 冷たい入口	832
@@ -1690,15 +1690,15 @@ ddraw.optimizing	alloc_bytes [段] Effectの処理	18450
 ddraw.optimizing	alloc_bytes [段] つなぎ	48
 ddraw.optimizing	alloc_bytes [段] サービス	24864
 ddraw.optimizing	alloc_bytes [段] 出力	672
-ddraw.optimizing	alloc_bytes [段] 初回呼び出し	575586
+ddraw.optimizing	alloc_bytes [段] 初回呼び出し	531074
 ddraw.optimizing	alloc_bytes [段] 実行	155450
 ddraw.optimizing	alloc_bytes [段] 持ち上げ(SSA)	1397616
-ddraw.optimizing	alloc_bytes [段] 生成(最適化の段)	731936
+ddraw.optimizing	alloc_bytes [段] 生成(最適化の段)	716232
 ddraw.optimizing	alloc_bytes [段] 簡約	1075929
-ddraw.optimizing	alloc_bytes [段] 読み込み(instantiate)	1139261
+ddraw.optimizing	alloc_bytes [段] 読み込み(instantiate)	1130598
 ddraw.optimizing	alloc_bytes [段] 起動	1349292
 ddraw.optimizing	alloc_bytes [段] 重複ロードの削減	7924
-ddraw.optimizing	allocs	21588
+ddraw.optimizing	allocs	21586
 ddraw.optimizing	allocs [API]	920
 ddraw.optimizing	allocs [入口] 呼び出しの復帰	101
 ddraw.optimizing	allocs [参照実行] 冷たい入口	2
@@ -1709,7 +1709,7 @@ ddraw.optimizing	allocs [段] 出力	2
 ddraw.optimizing	allocs [段] 初回呼び出し	178
 ddraw.optimizing	allocs [段] 実行	322
 ddraw.optimizing	allocs [段] 持ち上げ(SSA)	1130
-ddraw.optimizing	allocs [段] 生成(最適化の段)	2327
+ddraw.optimizing	allocs [段] 生成(最適化の段)	2325
 ddraw.optimizing	allocs [段] 簡約	1009
 ddraw.optimizing	allocs [段] 読み込み(instantiate)	15050
 ddraw.optimizing	allocs [段] 起動	225
@@ -1785,7 +1785,7 @@ ddraw.optimizing	jit.invalidated	0
 ddraw.optimizing	jit.optimized	113
 ddraw.optimizing	jit.optimized_steps	468912
 ddraw.optimizing	jit.translated	113
-ddraw.optimizing	jit.wasm_bytes	135718
+ddraw.optimizing	jit.wasm_bytes	127053
 ddraw.optimizing	peak_guest_bytes	1183744
 ddraw.optimizing	steps	479769
 empty.baseline	alloc_bytes	2478229
@@ -1945,17 +1945,17 @@ empty.optimizing	jit.translated	0
 empty.optimizing	jit.wasm_bytes	0
 empty.optimizing	peak_guest_bytes	1081344
 empty.optimizing	steps	2
-floatloop.1x.optimizing	alloc_bytes	2755250
+floatloop.1x.optimizing	alloc_bytes	2754366
 floatloop.1x.optimizing	alloc_bytes [段] Effectの処理	544
 floatloop.1x.optimizing	alloc_bytes [段] つなぎ	112
 floatloop.1x.optimizing	alloc_bytes [段] サービス	544
-floatloop.1x.optimizing	alloc_bytes [段] 初回呼び出し	25983
+floatloop.1x.optimizing	alloc_bytes [段] 初回呼び出し	25295
 floatloop.1x.optimizing	alloc_bytes [段] 実行	127626
 floatloop.1x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	8256
-floatloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	4147
+floatloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	4049
 floatloop.1x.optimizing	alloc_bytes [段] 簡約	8624
 floatloop.1x.optimizing	alloc_bytes [段] 翻訳(baseline)	15484
-floatloop.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	216593
+floatloop.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	216495
 floatloop.1x.optimizing	alloc_bytes [段] 起動	1347256
 floatloop.1x.optimizing	allocs	3476
 floatloop.1x.optimizing	allocs [段] Effectの処理	1
@@ -2038,20 +2038,20 @@ floatloop.1x.optimizing	jit.invalidated	0
 floatloop.1x.optimizing	jit.optimized	2
 floatloop.1x.optimizing	jit.optimized_steps	12263
 floatloop.1x.optimizing	jit.translated	9
-floatloop.1x.optimizing	jit.wasm_bytes	6475
+floatloop.1x.optimizing	jit.wasm_bytes	6377
 floatloop.1x.optimizing	peak_guest_bytes	1081344
 floatloop.1x.optimizing	steps	40973
-floatloop.2x.optimizing	alloc_bytes	2755250
+floatloop.2x.optimizing	alloc_bytes	2754366
 floatloop.2x.optimizing	alloc_bytes [段] Effectの処理	544
 floatloop.2x.optimizing	alloc_bytes [段] つなぎ	112
 floatloop.2x.optimizing	alloc_bytes [段] サービス	544
-floatloop.2x.optimizing	alloc_bytes [段] 初回呼び出し	25983
+floatloop.2x.optimizing	alloc_bytes [段] 初回呼び出し	25295
 floatloop.2x.optimizing	alloc_bytes [段] 実行	127626
 floatloop.2x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	8256
-floatloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	4147
+floatloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	4049
 floatloop.2x.optimizing	alloc_bytes [段] 簡約	8624
 floatloop.2x.optimizing	alloc_bytes [段] 翻訳(baseline)	15484
-floatloop.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	216593
+floatloop.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	216495
 floatloop.2x.optimizing	alloc_bytes [段] 起動	1347256
 floatloop.2x.optimizing	allocs	3476
 floatloop.2x.optimizing	allocs [段] Effectの処理	1
@@ -2134,19 +2134,19 @@ floatloop.2x.optimizing	jit.invalidated	0
 floatloop.2x.optimizing	jit.optimized	2
 floatloop.2x.optimizing	jit.optimized_steps	24551
 floatloop.2x.optimizing	jit.translated	9
-floatloop.2x.optimizing	jit.wasm_bytes	6475
+floatloop.2x.optimizing	jit.wasm_bytes	6377
 floatloop.2x.optimizing	peak_guest_bytes	1081344
 floatloop.2x.optimizing	steps	81933
-floatpacked.1x.optimizing	alloc_bytes	2579828
+floatpacked.1x.optimizing	alloc_bytes	2578208
 floatpacked.1x.optimizing	alloc_bytes [段] Effectの処理	544
 floatpacked.1x.optimizing	alloc_bytes [段] つなぎ	16
 floatpacked.1x.optimizing	alloc_bytes [段] サービス	544
-floatpacked.1x.optimizing	alloc_bytes [段] 初回呼び出し	68592
+floatpacked.1x.optimizing	alloc_bytes [段] 初回呼び出し	67384
 floatpacked.1x.optimizing	alloc_bytes [段] 実行	76162
 floatpacked.1x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	25136
-floatpacked.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	24065
+floatpacked.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	23859
 floatpacked.1x.optimizing	alloc_bytes [段] 簡約	14895
-floatpacked.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	22383
+floatpacked.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	22177
 floatpacked.1x.optimizing	alloc_bytes [段] 起動	1347256
 floatpacked.1x.optimizing	allocs	936
 floatpacked.1x.optimizing	allocs [段] Effectの処理	1
@@ -2226,19 +2226,19 @@ floatpacked.1x.optimizing	jit.invalidated	0
 floatpacked.1x.optimizing	jit.optimized	2
 floatpacked.1x.optimizing	jit.optimized_steps	36791
 floatpacked.1x.optimizing	jit.translated	2
-floatpacked.1x.optimizing	jit.wasm_bytes	4617
+floatpacked.1x.optimizing	jit.wasm_bytes	4411
 floatpacked.1x.optimizing	peak_guest_bytes	1081344
 floatpacked.1x.optimizing	steps	36876
-floatpacked.2x.optimizing	alloc_bytes	2579828
+floatpacked.2x.optimizing	alloc_bytes	2578208
 floatpacked.2x.optimizing	alloc_bytes [段] Effectの処理	544
 floatpacked.2x.optimizing	alloc_bytes [段] つなぎ	16
 floatpacked.2x.optimizing	alloc_bytes [段] サービス	544
-floatpacked.2x.optimizing	alloc_bytes [段] 初回呼び出し	68592
+floatpacked.2x.optimizing	alloc_bytes [段] 初回呼び出し	67384
 floatpacked.2x.optimizing	alloc_bytes [段] 実行	76162
 floatpacked.2x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	25136
-floatpacked.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	24065
+floatpacked.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	23859
 floatpacked.2x.optimizing	alloc_bytes [段] 簡約	14895
-floatpacked.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	22383
+floatpacked.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	22177
 floatpacked.2x.optimizing	alloc_bytes [段] 起動	1347256
 floatpacked.2x.optimizing	allocs	936
 floatpacked.2x.optimizing	allocs [段] Effectの処理	1
@@ -2318,28 +2318,28 @@ floatpacked.2x.optimizing	jit.invalidated	0
 floatpacked.2x.optimizing	jit.optimized	2
 floatpacked.2x.optimizing	jit.optimized_steps	73655
 floatpacked.2x.optimizing	jit.translated	2
-floatpacked.2x.optimizing	jit.wasm_bytes	4617
+floatpacked.2x.optimizing	jit.wasm_bytes	4411
 floatpacked.2x.optimizing	peak_guest_bytes	1081344
 floatpacked.2x.optimizing	steps	73740
-floatsse.1x.optimizing	alloc_bytes	2527659
+floatsse.1x.optimizing	alloc_bytes	2523797
 floatsse.1x.optimizing	alloc_bytes [段] Effectの処理	544
 floatsse.1x.optimizing	alloc_bytes [段] つなぎ	16
 floatsse.1x.optimizing	alloc_bytes [段] サービス	544
-floatsse.1x.optimizing	alloc_bytes [段] 初回呼び出し	42349
+floatsse.1x.optimizing	alloc_bytes [段] 初回呼び出し	41213
 floatsse.1x.optimizing	alloc_bytes [段] 実行	75858
 floatsse.1x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	12592
-floatsse.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	16807
+floatsse.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	14276
 floatsse.1x.optimizing	alloc_bytes [段] 簡約	10704
-floatsse.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	20901
+floatsse.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	20706
 floatsse.1x.optimizing	alloc_bytes [段] 起動	1347256
-floatsse.1x.optimizing	allocs	913
+floatsse.1x.optimizing	allocs	912
 floatsse.1x.optimizing	allocs [段] Effectの処理	1
 floatsse.1x.optimizing	allocs [段] つなぎ	1
 floatsse.1x.optimizing	allocs [段] サービス	1
 floatsse.1x.optimizing	allocs [段] 初回呼び出し	49
 floatsse.1x.optimizing	allocs [段] 実行	87
 floatsse.1x.optimizing	allocs [段] 持ち上げ(SSA)	26
-floatsse.1x.optimizing	allocs [段] 生成(最適化の段)	56
+floatsse.1x.optimizing	allocs [段] 生成(最適化の段)	55
 floatsse.1x.optimizing	allocs [段] 簡約	18
 floatsse.1x.optimizing	allocs [段] 読み込み(instantiate)	271
 floatsse.1x.optimizing	allocs [段] 起動	166
@@ -2410,28 +2410,28 @@ floatsse.1x.optimizing	jit.invalidated	0
 floatsse.1x.optimizing	jit.optimized	2
 floatsse.1x.optimizing	jit.optimized_steps	32703
 floatsse.1x.optimizing	jit.translated	2
-floatsse.1x.optimizing	jit.wasm_bytes	3180
+floatsse.1x.optimizing	jit.wasm_bytes	2985
 floatsse.1x.optimizing	peak_guest_bytes	1081344
 floatsse.1x.optimizing	steps	32776
-floatsse.2x.optimizing	alloc_bytes	2527659
+floatsse.2x.optimizing	alloc_bytes	2523797
 floatsse.2x.optimizing	alloc_bytes [段] Effectの処理	544
 floatsse.2x.optimizing	alloc_bytes [段] つなぎ	16
 floatsse.2x.optimizing	alloc_bytes [段] サービス	544
-floatsse.2x.optimizing	alloc_bytes [段] 初回呼び出し	42349
+floatsse.2x.optimizing	alloc_bytes [段] 初回呼び出し	41213
 floatsse.2x.optimizing	alloc_bytes [段] 実行	75858
 floatsse.2x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	12592
-floatsse.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	16807
+floatsse.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	14276
 floatsse.2x.optimizing	alloc_bytes [段] 簡約	10704
-floatsse.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	20901
+floatsse.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	20706
 floatsse.2x.optimizing	alloc_bytes [段] 起動	1347256
-floatsse.2x.optimizing	allocs	913
+floatsse.2x.optimizing	allocs	912
 floatsse.2x.optimizing	allocs [段] Effectの処理	1
 floatsse.2x.optimizing	allocs [段] つなぎ	1
 floatsse.2x.optimizing	allocs [段] サービス	1
 floatsse.2x.optimizing	allocs [段] 初回呼び出し	49
 floatsse.2x.optimizing	allocs [段] 実行	87
 floatsse.2x.optimizing	allocs [段] 持ち上げ(SSA)	26
-floatsse.2x.optimizing	allocs [段] 生成(最適化の段)	56
+floatsse.2x.optimizing	allocs [段] 生成(最適化の段)	55
 floatsse.2x.optimizing	allocs [段] 簡約	18
 floatsse.2x.optimizing	allocs [段] 読み込み(instantiate)	271
 floatsse.2x.optimizing	allocs [段] 起動	166
@@ -2502,24 +2502,24 @@ floatsse.2x.optimizing	jit.invalidated	0
 floatsse.2x.optimizing	jit.optimized	2
 floatsse.2x.optimizing	jit.optimized_steps	65471
 floatsse.2x.optimizing	jit.translated	2
-floatsse.2x.optimizing	jit.wasm_bytes	3180
+floatsse.2x.optimizing	jit.wasm_bytes	2985
 floatsse.2x.optimizing	peak_guest_bytes	1081344
 floatsse.2x.optimizing	steps	65544
-frame.optimizing	alloc_bytes	6078033
+frame.optimizing	alloc_bytes	6026381
 frame.optimizing	alloc_bytes [API]	12938
 frame.optimizing	alloc_bytes [入口] 呼び出しの復帰	4432
 frame.optimizing	alloc_bytes [段] Effectの処理	18961
 frame.optimizing	alloc_bytes [段] つなぎ	48
 frame.optimizing	alloc_bytes [段] サービス	8896
-frame.optimizing	alloc_bytes [段] 初回呼び出し	431974
+frame.optimizing	alloc_bytes [段] 初回呼び出し	399614
 frame.optimizing	alloc_bytes [段] 実行	114098
 frame.optimizing	alloc_bytes [段] 持ち上げ(SSA)	1026704
-frame.optimizing	alloc_bytes [段] 生成(最適化の段)	526052
+frame.optimizing	alloc_bytes [段] 生成(最適化の段)	513030
 frame.optimizing	alloc_bytes [段] 簡約	777171
-frame.optimizing	alloc_bytes [段] 読み込み(instantiate)	837680
+frame.optimizing	alloc_bytes [段] 読み込み(instantiate)	831410
 frame.optimizing	alloc_bytes [段] 起動	1349552
 frame.optimizing	alloc_bytes [段] 重複ロードの削減	9155
-frame.optimizing	allocs	16154
+frame.optimizing	allocs	16152
 frame.optimizing	allocs [API]	796
 frame.optimizing	allocs [入口] 呼び出しの復帰	60
 frame.optimizing	allocs [段] Effectの処理	12
@@ -2528,7 +2528,7 @@ frame.optimizing	allocs [段] サービス	4
 frame.optimizing	allocs [段] 初回呼び出し	144
 frame.optimizing	allocs [段] 実行	234
 frame.optimizing	allocs [段] 持ち上げ(SSA)	817
-frame.optimizing	allocs [段] 生成(最適化の段)	1720
+frame.optimizing	allocs [段] 生成(最適化の段)	1718
 frame.optimizing	allocs [段] 簡約	741
 frame.optimizing	allocs [段] 読み込み(instantiate)	11060
 frame.optimizing	allocs [段] 起動	250
@@ -2603,24 +2603,24 @@ frame.optimizing	jit.invalidated	0
 frame.optimizing	jit.optimized	83
 frame.optimizing	jit.optimized_steps	45931
 frame.optimizing	jit.translated	83
-frame.optimizing	jit.wasm_bytes	97197
+frame.optimizing	jit.wasm_bytes	90927
 frame.optimizing	peak_guest_bytes	1085440
 frame.optimizing	steps	55509
-gdi.optimizing	alloc_bytes	4596742
+gdi.optimizing	alloc_bytes	4566642
 gdi.optimizing	alloc_bytes [API]	34833
 gdi.optimizing	alloc_bytes [参照実行] 冷たい入口	1664
 gdi.optimizing	alloc_bytes [段] Effectの処理	16404
 gdi.optimizing	alloc_bytes [段] つなぎ	48
 gdi.optimizing	alloc_bytes [段] サービス	9440
-gdi.optimizing	alloc_bytes [段] 初回呼び出し	275802
+gdi.optimizing	alloc_bytes [段] 初回呼び出し	256762
 gdi.optimizing	alloc_bytes [段] 実行	98446
 gdi.optimizing	alloc_bytes [段] 持ち上げ(SSA)	597200
-gdi.optimizing	alloc_bytes [段] 生成(最適化の段)	316321
+gdi.optimizing	alloc_bytes [段] 生成(最適化の段)	308999
 gdi.optimizing	alloc_bytes [段] 簡約	453014
-gdi.optimizing	alloc_bytes [段] 読み込み(instantiate)	475372
+gdi.optimizing	alloc_bytes [段] 読み込み(instantiate)	471634
 gdi.optimizing	alloc_bytes [段] 起動	1349657
 gdi.optimizing	alloc_bytes [段] 重複ロードの削減	3803
-gdi.optimizing	allocs	10323
+gdi.optimizing	allocs	10322
 gdi.optimizing	allocs [API]	1232
 gdi.optimizing	allocs [参照実行] 冷たい入口	4
 gdi.optimizing	allocs [段] Effectの処理	12
@@ -2629,7 +2629,7 @@ gdi.optimizing	allocs [段] サービス	5
 gdi.optimizing	allocs [段] 初回呼び出し	111
 gdi.optimizing	allocs [段] 実行	217
 gdi.optimizing	allocs [段] 持ち上げ(SSA)	483
-gdi.optimizing	allocs [段] 生成(最適化の段)	1002
+gdi.optimizing	allocs [段] 生成(最適化の段)	1001
 gdi.optimizing	allocs [段] 簡約	423
 gdi.optimizing	allocs [段] 読み込み(instantiate)	6268
 gdi.optimizing	allocs [段] 起動	275
@@ -2703,10 +2703,10 @@ gdi.optimizing	jit.invalidated	0
 gdi.optimizing	jit.optimized	47
 gdi.optimizing	jit.optimized_steps	50187
 gdi.optimizing	jit.translated	47
-gdi.optimizing	jit.wasm_bytes	57405
+gdi.optimizing	jit.wasm_bytes	53667
 gdi.optimizing	peak_guest_bytes	1097728
 gdi.optimizing	steps	56997
-gui.optimizing	alloc_bytes	11357336
+gui.optimizing	alloc_bytes	11279487
 gui.optimizing	alloc_bytes [API]	4457430
 gui.optimizing	alloc_bytes [入口] 呼び出しの復帰	10896
 gui.optimizing	alloc_bytes [入口] 音の通知	128
@@ -2714,17 +2714,17 @@ gui.optimizing	alloc_bytes [段] Effectの処理	16920
 gui.optimizing	alloc_bytes [段] つなぎ	112
 gui.optimizing	alloc_bytes [段] サービス	24864
 gui.optimizing	alloc_bytes [段] 出力	24064
-gui.optimizing	alloc_bytes [段] 初回呼び出し	637034
+gui.optimizing	alloc_bytes [段] 初回呼び出し	590946
 gui.optimizing	alloc_bytes [段] 実行	139330
 gui.optimizing	alloc_bytes [段] 待ち	544
 gui.optimizing	alloc_bytes [段] 持ち上げ(SSA)	1047056
-gui.optimizing	alloc_bytes [段] 生成(最適化の段)	682682
+gui.optimizing	alloc_bytes [段] 生成(最適化の段)	659505
 gui.optimizing	alloc_bytes [段] 簡約	805466
 gui.optimizing	alloc_bytes [段] 翻訳(baseline)	2562
-gui.optimizing	alloc_bytes [段] 読み込み(instantiate)	1206861
+gui.optimizing	alloc_bytes [段] 読み込み(instantiate)	1198277
 gui.optimizing	alloc_bytes [段] 起動	1353663
 gui.optimizing	alloc_bytes [段] 重複ロードの削減	11407
-gui.optimizing	allocs	23478
+gui.optimizing	allocs	23474
 gui.optimizing	allocs [API]	1754
 gui.optimizing	allocs [入口] 呼び出しの復帰	116
 gui.optimizing	allocs [入口] 音の通知	2
@@ -2736,7 +2736,7 @@ gui.optimizing	allocs [段] 初回呼び出し	182
 gui.optimizing	allocs [段] 実行	290
 gui.optimizing	allocs [段] 待ち	1
 gui.optimizing	allocs [段] 持ち上げ(SSA)	1091
-gui.optimizing	allocs [段] 生成(最適化の段)	2289
+gui.optimizing	allocs [段] 生成(最適化の段)	2285
 gui.optimizing	allocs [段] 簡約	1017
 gui.optimizing	allocs [段] 翻訳(baseline)	15
 gui.optimizing	allocs [段] 読み込み(instantiate)	15930
@@ -2832,7 +2832,7 @@ gui.optimizing	jit.invalidated	0
 gui.optimizing	jit.optimized	117
 gui.optimizing	jit.optimized_steps	71506
 gui.optimizing	jit.translated	118
-gui.optimizing	jit.wasm_bytes	142271
+gui.optimizing	jit.wasm_bytes	133685
 gui.optimizing	peak_guest_bytes	1232896
 gui.optimizing	steps	80319
 headless.baseline	alloc_bytes	9427151
@@ -2929,22 +2929,22 @@ headless.baseline	jit.translated	107
 headless.baseline	jit.wasm_bytes	178086
 headless.baseline	peak_guest_bytes	2199552
 headless.baseline	steps	992726
-headless.optimizing	alloc_bytes	5482123
+headless.optimizing	alloc_bytes	5469225
 headless.optimizing	alloc_bytes [API]	2366546
 headless.optimizing	alloc_bytes [段] Effectの処理	7801
 headless.optimizing	alloc_bytes [段] I/Oの終端	7750
 headless.optimizing	alloc_bytes [段] つなぎ	48
 headless.optimizing	alloc_bytes [段] サービス	1728
-headless.optimizing	alloc_bytes [段] 初回呼び出し	134758
+headless.optimizing	alloc_bytes [段] 初回呼び出し	128086
 headless.optimizing	alloc_bytes [段] 実行	86378
 headless.optimizing	alloc_bytes [段] 待ち	544
 headless.optimizing	alloc_bytes [段] 持ち上げ(SSA)	173632
-headless.optimizing	alloc_bytes [段] 生成(最適化の段)	99520
+headless.optimizing	alloc_bytes [段] 生成(最適化の段)	94615
 headless.optimizing	alloc_bytes [段] 簡約	133435
-headless.optimizing	alloc_bytes [段] 読み込み(instantiate)	161182
+headless.optimizing	alloc_bytes [段] 読み込み(instantiate)	159861
 headless.optimizing	alloc_bytes [段] 起動	1348960
 headless.optimizing	alloc_bytes [段] 重複ロードの削減	889
-headless.optimizing	allocs	3805
+headless.optimizing	allocs	3804
 headless.optimizing	allocs [API]	234
 headless.optimizing	allocs [段] Effectの処理	16
 headless.optimizing	allocs [段] I/Oの終端	5
@@ -2954,7 +2954,7 @@ headless.optimizing	allocs [段] 初回呼び出し	105
 headless.optimizing	allocs [段] 実行	165
 headless.optimizing	allocs [段] 待ち	1
 headless.optimizing	allocs [段] 持ち上げ(SSA)	160
-headless.optimizing	allocs [段] 生成(最適化の段)	335
+headless.optimizing	allocs [段] 生成(最適化の段)	334
 headless.optimizing	allocs [段] 簡約	144
 headless.optimizing	allocs [段] 読み込み(instantiate)	2140
 headless.optimizing	allocs [段] 起動	234
@@ -3031,25 +3031,25 @@ headless.optimizing	jit.invalidated	0
 headless.optimizing	jit.optimized	16
 headless.optimizing	jit.optimized_steps	991271
 headless.optimizing	jit.translated	16
-headless.optimizing	jit.wasm_bytes	20027
+headless.optimizing	jit.wasm_bytes	18706
 headless.optimizing	peak_guest_bytes	2199552
 headless.optimizing	steps	992726
-headless.optimizing.chunk16	alloc_bytes	5482179
+headless.optimizing.chunk16	alloc_bytes	5469281
 headless.optimizing.chunk16	alloc_bytes [API]	2366546
 headless.optimizing.chunk16	alloc_bytes [段] Effectの処理	7793
 headless.optimizing.chunk16	alloc_bytes [段] I/Oの終端	7814
 headless.optimizing.chunk16	alloc_bytes [段] つなぎ	48
 headless.optimizing.chunk16	alloc_bytes [段] サービス	1728
-headless.optimizing.chunk16	alloc_bytes [段] 初回呼び出し	134758
+headless.optimizing.chunk16	alloc_bytes [段] 初回呼び出し	128086
 headless.optimizing.chunk16	alloc_bytes [段] 実行	86378
 headless.optimizing.chunk16	alloc_bytes [段] 待ち	544
 headless.optimizing.chunk16	alloc_bytes [段] 持ち上げ(SSA)	173632
-headless.optimizing.chunk16	alloc_bytes [段] 生成(最適化の段)	99520
+headless.optimizing.chunk16	alloc_bytes [段] 生成(最適化の段)	94615
 headless.optimizing.chunk16	alloc_bytes [段] 簡約	133435
-headless.optimizing.chunk16	alloc_bytes [段] 読み込み(instantiate)	161182
+headless.optimizing.chunk16	alloc_bytes [段] 読み込み(instantiate)	159861
 headless.optimizing.chunk16	alloc_bytes [段] 起動	1348960
 headless.optimizing.chunk16	alloc_bytes [段] 重複ロードの削減	889
-headless.optimizing.chunk16	allocs	3808
+headless.optimizing.chunk16	allocs	3807
 headless.optimizing.chunk16	allocs [API]	234
 headless.optimizing.chunk16	allocs [段] Effectの処理	16
 headless.optimizing.chunk16	allocs [段] I/Oの終端	8
@@ -3059,7 +3059,7 @@ headless.optimizing.chunk16	allocs [段] 初回呼び出し	105
 headless.optimizing.chunk16	allocs [段] 実行	165
 headless.optimizing.chunk16	allocs [段] 待ち	1
 headless.optimizing.chunk16	allocs [段] 持ち上げ(SSA)	160
-headless.optimizing.chunk16	allocs [段] 生成(最適化の段)	335
+headless.optimizing.chunk16	allocs [段] 生成(最適化の段)	334
 headless.optimizing.chunk16	allocs [段] 簡約	144
 headless.optimizing.chunk16	allocs [段] 読み込み(instantiate)	2140
 headless.optimizing.chunk16	allocs [段] 起動	234
@@ -3136,7 +3136,7 @@ headless.optimizing.chunk16	jit.invalidated	0
 headless.optimizing.chunk16	jit.optimized	16
 headless.optimizing.chunk16	jit.optimized_steps	991271
 headless.optimizing.chunk16	jit.translated	16
-headless.optimizing.chunk16	jit.wasm_bytes	20027
+headless.optimizing.chunk16	jit.wasm_bytes	18706
 headless.optimizing.chunk16	peak_guest_bytes	2199552
 headless.optimizing.chunk16	steps	992726
 headless.reference	alloc_bytes	8635579
@@ -3207,20 +3207,20 @@ headless.reference	host.write_bytes	20
 headless.reference	instructions	1449930807
 headless.reference	peak_guest_bytes	2199552
 headless.reference	steps	992726
-heap.optimizing	alloc_bytes	7792728
+heap.optimizing	alloc_bytes	7748202
 heap.optimizing	alloc_bytes [API]	2491456
 heap.optimizing	alloc_bytes [段] Effectの処理	7443
 heap.optimizing	alloc_bytes [段] つなぎ	112
 heap.optimizing	alloc_bytes [段] サービス	7712
-heap.optimizing	alloc_bytes [段] 初回呼び出し	302258
+heap.optimizing	alloc_bytes [段] 初回呼び出し	271594
 heap.optimizing	alloc_bytes [段] 実行	156874
 heap.optimizing	alloc_bytes [段] 持ち上げ(SSA)	728816
-heap.optimizing	alloc_bytes [段] 生成(最適化の段)	391328
+heap.optimizing	alloc_bytes [段] 生成(最適化の段)	382605
 heap.optimizing	alloc_bytes [段] 簡約	570846
-heap.optimizing	alloc_bytes [段] 読み込み(instantiate)	829173
+heap.optimizing	alloc_bytes [段] 読み込み(instantiate)	824034
 heap.optimizing	alloc_bytes [段] 起動	1349224
 heap.optimizing	alloc_bytes [段] 重複ロードの削減	5923
-heap.optimizing	allocs	17644
+heap.optimizing	allocs	17643
 heap.optimizing	allocs [API]	2394
 heap.optimizing	allocs [段] Effectの処理	10
 heap.optimizing	allocs [段] つなぎ	3
@@ -3228,7 +3228,7 @@ heap.optimizing	allocs [段] サービス	2
 heap.optimizing	allocs [段] 初回呼び出し	148
 heap.optimizing	allocs [段] 実行	271
 heap.optimizing	allocs [段] 持ち上げ(SSA)	760
-heap.optimizing	allocs [段] 生成(最適化の段)	1531
+heap.optimizing	allocs [段] 生成(最適化の段)	1530
 heap.optimizing	allocs [段] 簡約	717
 heap.optimizing	allocs [段] 読み込み(instantiate)	11325
 heap.optimizing	allocs [段] 起動	210
@@ -3303,25 +3303,25 @@ heap.optimizing	jit.invalidated	0
 heap.optimizing	jit.optimized	85
 heap.optimizing	jit.optimized_steps	1677520
 heap.optimizing	jit.translated	85
-heap.optimizing	jit.wasm_bytes	71822
+heap.optimizing	jit.wasm_bytes	66683
 heap.optimizing	peak_guest_bytes	2129920
 heap.optimizing	steps	1681716
-input.optimizing	alloc_bytes	9611352
+input.optimizing	alloc_bytes	9504942
 input.optimizing	alloc_bytes [API]	2413179
 input.optimizing	alloc_bytes [入口] 呼び出しの復帰	23420
 input.optimizing	alloc_bytes [段] Effectの処理	57938
 input.optimizing	alloc_bytes [段] つなぎ	112
 input.optimizing	alloc_bytes [段] サービス	13024
-input.optimizing	alloc_bytes [段] 初回呼び出し	634774
+input.optimizing	alloc_bytes [段] 初回呼び出し	580302
 input.optimizing	alloc_bytes [段] 実行	148362
 input.optimizing	alloc_bytes [段] 待ち	544
 input.optimizing	alloc_bytes [段] 持ち上げ(SSA)	1058080
-input.optimizing	alloc_bytes [段] 生成(最適化の段)	711962
+input.optimizing	alloc_bytes [段] 生成(最適化の段)	669606
 input.optimizing	alloc_bytes [段] 簡約	820229
-input.optimizing	alloc_bytes [段] 読み込み(instantiate)	1413809
+input.optimizing	alloc_bytes [段] 読み込み(instantiate)	1404227
 input.optimizing	alloc_bytes [段] 起動	1353272
 input.optimizing	alloc_bytes [段] 重複ロードの削減	11335
-input.optimizing	allocs	28685
+input.optimizing	allocs	28676
 input.optimizing	allocs [API]	3194
 input.optimizing	allocs [入口] 呼び出しの復帰	258
 input.optimizing	allocs [段] Effectの処理	14
@@ -3331,7 +3331,7 @@ input.optimizing	allocs [段] 初回呼び出し	205
 input.optimizing	allocs [段] 実行	316
 input.optimizing	allocs [段] 待ち	1
 input.optimizing	allocs [段] 持ち上げ(SSA)	1220
-input.optimizing	allocs [段] 生成(最適化の段)	2647
+input.optimizing	allocs [段] 生成(最適化の段)	2638
 input.optimizing	allocs [段] 簡約	1226
 input.optimizing	allocs [段] 読み込み(instantiate)	18909
 input.optimizing	allocs [段] 起動	316
@@ -3416,7 +3416,7 @@ input.optimizing	jit.invalidated	0
 input.optimizing	jit.optimized	142
 input.optimizing	jit.optimized_steps	190766
 input.optimizing	jit.translated	142
-input.optimizing	jit.wasm_bytes	151478
+input.optimizing	jit.wasm_bytes	141884
 input.optimizing	peak_guest_bytes	2138112
 input.optimizing	steps	198993
 ramloop.1x.baseline	alloc_bytes	2573700
@@ -3503,22 +3503,22 @@ ramloop.1x.baseline	jit.translated	3
 ramloop.1x.baseline	jit.wasm_bytes	4527
 ramloop.1x.baseline	peak_guest_bytes	1081344
 ramloop.1x.baseline	steps	24579
-ramloop.1x.optimizing	alloc_bytes	2483064
+ramloop.1x.optimizing	alloc_bytes	2481728
 ramloop.1x.optimizing	alloc_bytes [段] Effectの処理	544
 ramloop.1x.optimizing	alloc_bytes [段] つなぎ	16
 ramloop.1x.optimizing	alloc_bytes [段] サービス	544
-ramloop.1x.optimizing	alloc_bytes [段] 初回呼び出し	24744
+ramloop.1x.optimizing	alloc_bytes [段] 初回呼び出し	23584
 ramloop.1x.optimizing	alloc_bytes [段] 実行	75818
 ramloop.1x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	9040
-ramloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	5659
+ramloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	5571
 ramloop.1x.optimizing	alloc_bytes [段] 簡約	9343
-ramloop.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	10193
+ramloop.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	10105
 ramloop.1x.optimizing	alloc_bytes [段] 起動	1347256
-ramloop.1x.optimizing	allocs	714
+ramloop.1x.optimizing	allocs	713
 ramloop.1x.optimizing	allocs [段] Effectの処理	1
 ramloop.1x.optimizing	allocs [段] つなぎ	1
 ramloop.1x.optimizing	allocs [段] サービス	1
-ramloop.1x.optimizing	allocs [段] 初回呼び出し	45
+ramloop.1x.optimizing	allocs [段] 初回呼び出し	44
 ramloop.1x.optimizing	allocs [段] 実行	86
 ramloop.1x.optimizing	allocs [段] 持ち上げ(SSA)	10
 ramloop.1x.optimizing	allocs [段] 生成(最適化の段)	21
@@ -3592,7 +3592,7 @@ ramloop.1x.optimizing	jit.invalidated	0
 ramloop.1x.optimizing	jit.optimized	1
 ramloop.1x.optimizing	jit.optimized_steps	24522
 ramloop.1x.optimizing	jit.translated	1
-ramloop.1x.optimizing	jit.wasm_bytes	1098
+ramloop.1x.optimizing	jit.wasm_bytes	1010
 ramloop.1x.optimizing	peak_guest_bytes	1081344
 ramloop.1x.optimizing	steps	24579
 ramloop.2x.baseline	alloc_bytes	2573705
@@ -3679,22 +3679,22 @@ ramloop.2x.baseline	jit.translated	3
 ramloop.2x.baseline	jit.wasm_bytes	4528
 ramloop.2x.baseline	peak_guest_bytes	1081344
 ramloop.2x.baseline	steps	49155
-ramloop.2x.optimizing	alloc_bytes	2483064
+ramloop.2x.optimizing	alloc_bytes	2481728
 ramloop.2x.optimizing	alloc_bytes [段] Effectの処理	544
 ramloop.2x.optimizing	alloc_bytes [段] つなぎ	16
 ramloop.2x.optimizing	alloc_bytes [段] サービス	544
-ramloop.2x.optimizing	alloc_bytes [段] 初回呼び出し	24744
+ramloop.2x.optimizing	alloc_bytes [段] 初回呼び出し	23584
 ramloop.2x.optimizing	alloc_bytes [段] 実行	75818
 ramloop.2x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	9040
-ramloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	5659
+ramloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	5571
 ramloop.2x.optimizing	alloc_bytes [段] 簡約	9343
-ramloop.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	10193
+ramloop.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	10105
 ramloop.2x.optimizing	alloc_bytes [段] 起動	1347256
-ramloop.2x.optimizing	allocs	714
+ramloop.2x.optimizing	allocs	713
 ramloop.2x.optimizing	allocs [段] Effectの処理	1
 ramloop.2x.optimizing	allocs [段] つなぎ	1
 ramloop.2x.optimizing	allocs [段] サービス	1
-ramloop.2x.optimizing	allocs [段] 初回呼び出し	45
+ramloop.2x.optimizing	allocs [段] 初回呼び出し	44
 ramloop.2x.optimizing	allocs [段] 実行	86
 ramloop.2x.optimizing	allocs [段] 持ち上げ(SSA)	10
 ramloop.2x.optimizing	allocs [段] 生成(最適化の段)	21
@@ -3768,35 +3768,35 @@ ramloop.2x.optimizing	jit.invalidated	0
 ramloop.2x.optimizing	jit.optimized	1
 ramloop.2x.optimizing	jit.optimized_steps	49098
 ramloop.2x.optimizing	jit.translated	1
-ramloop.2x.optimizing	jit.wasm_bytes	1098
+ramloop.2x.optimizing	jit.wasm_bytes	1010
 ramloop.2x.optimizing	peak_guest_bytes	1081344
 ramloop.2x.optimizing	steps	49155
-window.optimizing	alloc_bytes	6301135
+window.optimizing	alloc_bytes	6215237
 window.optimizing	alloc_bytes [API]	18313
 window.optimizing	alloc_bytes [入口] 呼び出しの復帰	1968
 window.optimizing	alloc_bytes [段] Effectの処理	11793
 window.optimizing	alloc_bytes [段] つなぎ	48
 window.optimizing	alloc_bytes [段] サービス	9440
-window.optimizing	alloc_bytes [段] 初回呼び出し	504022
+window.optimizing	alloc_bytes [段] 初回呼び出し	438054
 window.optimizing	alloc_bytes [段] 実行	114450
 window.optimizing	alloc_bytes [段] 待ち	544
 window.optimizing	alloc_bytes [段] 持ち上げ(SSA)	1093472
-window.optimizing	alloc_bytes [段] 生成(最適化の段)	568111
+window.optimizing	alloc_bytes [段] 生成(最適化の段)	554706
 window.optimizing	alloc_bytes [段] 簡約	823849
-window.optimizing	alloc_bytes [段] 読み込み(instantiate)	838454
+window.optimizing	alloc_bytes [段] 読み込み(instantiate)	831929
 window.optimizing	alloc_bytes [段] 起動	1349848
 window.optimizing	alloc_bytes [段] 重複ロードの削減	9463
-window.optimizing	allocs	15816
+window.optimizing	allocs	15813
 window.optimizing	allocs [API]	575
 window.optimizing	allocs [入口] 呼び出しの復帰	26
 window.optimizing	allocs [段] Effectの処理	11
 window.optimizing	allocs [段] つなぎ	2
 window.optimizing	allocs [段] サービス	5
-window.optimizing	allocs [段] 初回呼び出し	143
+window.optimizing	allocs [段] 初回呼び出し	142
 window.optimizing	allocs [段] 実行	234
 window.optimizing	allocs [段] 待ち	1
 window.optimizing	allocs [段] 持ち上げ(SSA)	841
-window.optimizing	allocs [段] 生成(最適化の段)	1713
+window.optimizing	allocs [段] 生成(最適化の段)	1711
 window.optimizing	allocs [段] 簡約	732
 window.optimizing	allocs [段] 読み込み(instantiate)	10926
 window.optimizing	allocs [段] 起動	280
@@ -3872,7 +3872,7 @@ window.optimizing	jit.invalidated	0
 window.optimizing	jit.optimized	82
 window.optimizing	jit.optimized_steps	28189
 window.optimizing	jit.translated	82
-window.optimizing	jit.wasm_bytes	106603
+window.optimizing	jit.wasm_bytes	100078
 window.optimizing	peak_guest_bytes	1085440
 window.optimizing	steps	36847
 write.full.chunk4k	alloc_bytes	8910045
@@ -4191,18 +4191,18 @@ write.quarter.whole	jit.translated	0
 write.quarter.whole	jit.wasm_bytes	0
 write.quarter.whole	peak_guest_bytes	1343488
 write.quarter.whole	steps	27
-writeloop.1x.optimizing	alloc_bytes	2606993
+writeloop.1x.optimizing	alloc_bytes	2605107
 writeloop.1x.optimizing	alloc_bytes [API]	24468
 writeloop.1x.optimizing	alloc_bytes [段] Effectの処理	1952
 writeloop.1x.optimizing	alloc_bytes [段] I/Oの終端	4128
 writeloop.1x.optimizing	alloc_bytes [段] つなぎ	16
 writeloop.1x.optimizing	alloc_bytes [段] サービス	544
-writeloop.1x.optimizing	alloc_bytes [段] 初回呼び出し	71260
+writeloop.1x.optimizing	alloc_bytes [段] 初回呼び出し	69892
 writeloop.1x.optimizing	alloc_bytes [段] 実行	72354
 writeloop.1x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	12864
-writeloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	20398
+writeloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	20139
 writeloop.1x.optimizing	alloc_bytes [段] 簡約	10404
-writeloop.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	40690
+writeloop.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	40431
 writeloop.1x.optimizing	alloc_bytes [段] 起動	1347424
 writeloop.1x.optimizing	alloc_bytes [段] 重複ロードの削減	570
 writeloop.1x.optimizing	allocs	2254
@@ -4288,21 +4288,21 @@ writeloop.1x.optimizing	jit.invalidated	0
 writeloop.1x.optimizing	jit.optimized	4
 writeloop.1x.optimizing	jit.optimized_steps	1168
 writeloop.1x.optimizing	jit.translated	4
-writeloop.1x.optimizing	jit.wasm_bytes	5842
+writeloop.1x.optimizing	jit.wasm_bytes	5583
 writeloop.1x.optimizing	peak_guest_bytes	1081344
 writeloop.1x.optimizing	steps	1347
-writeloop.2x.optimizing	alloc_bytes	2627729
+writeloop.2x.optimizing	alloc_bytes	2625843
 writeloop.2x.optimizing	alloc_bytes [API]	45204
 writeloop.2x.optimizing	alloc_bytes [段] Effectの処理	1952
 writeloop.2x.optimizing	alloc_bytes [段] I/Oの終端	4128
 writeloop.2x.optimizing	alloc_bytes [段] つなぎ	16
 writeloop.2x.optimizing	alloc_bytes [段] サービス	544
-writeloop.2x.optimizing	alloc_bytes [段] 初回呼び出し	71260
+writeloop.2x.optimizing	alloc_bytes [段] 初回呼び出し	69892
 writeloop.2x.optimizing	alloc_bytes [段] 実行	72354
 writeloop.2x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	12864
-writeloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	20398
+writeloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	20139
 writeloop.2x.optimizing	alloc_bytes [段] 簡約	10404
-writeloop.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	40690
+writeloop.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	40431
 writeloop.2x.optimizing	alloc_bytes [段] 起動	1347424
 writeloop.2x.optimizing	alloc_bytes [段] 重複ロードの削減	570
 writeloop.2x.optimizing	allocs	3214
@@ -4388,6 +4388,6 @@ writeloop.2x.optimizing	jit.invalidated	0
 writeloop.2x.optimizing	jit.optimized	4
 writeloop.2x.optimizing	jit.optimized_steps	2512
 writeloop.2x.optimizing	jit.translated	4
-writeloop.2x.optimizing	jit.wasm_bytes	5842
+writeloop.2x.optimizing	jit.wasm_bytes	5583
 writeloop.2x.optimizing	peak_guest_bytes	1081344
 writeloop.2x.optimizing	steps	2691
