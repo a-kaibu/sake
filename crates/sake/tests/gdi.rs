@@ -35,6 +35,29 @@ mod gdi {
         }
     }
 
+    /// 1bpp/4bpp の DIB は、バイトの上位ビットから画素を詰め、隣の画素と行の詰め物を変えない。
+    #[test]
+    fn indexed_pixels_start_at_the_high_bits_of_each_byte() {
+        for (bits, width, positions, values, packed) in [
+            (1, 9, [0, 7, 8], [1, 1, 1], [0x81, 0x80]),
+            (4, 3, [0, 1, 2], [0xA, 0xB, 0xC], [0xAB, 0xC0]),
+        ] {
+            let depth = Depth::from_bits(bits).unwrap();
+            let layout = Layout::new(width, -1, depth).unwrap();
+            assert_eq!(layout.stride(), 4);
+            let row = layout.band(0, 1).unwrap();
+            let mut bytes = [0, 0, 0x55, 0x55];
+            for (x, value) in positions.into_iter().zip(values) {
+                row.put(&mut bytes, x, 0, value).unwrap();
+            }
+            let [first, next] = packed;
+            assert_eq!(bytes, [first, next, 0x55, 0x55]);
+            for (x, value) in positions.into_iter().zip(values) {
+                assert_eq!(row.get(&bytes, x, 0), Some(value));
+            }
+        }
+    }
+
     fn depth() -> impl Strategy<Value = Depth> {
         prop_oneof![Just(Depth::Indexed8), Just(Depth::Rgb555), Just(Depth::Rgb24), Just(Depth::Rgb32)]
     }
@@ -148,16 +171,24 @@ mod gdi {
             prop_assert_eq!(uses_pattern(code), all.iter().any(|&a| all.iter().any(|&b| rop3(code, 0, a, b) != rop3(code, u32::MAX, a, b))));
         }
 
-        /// 扱う biBitCount は 8・16・24・32 だけで、名前のビット数とバイト数が合う。4 バイトの色は
-        /// 並びのまま戻り、生の値の色は形式の幅の外のビット (32 ビットの上の 8、16 ビットの上の 1) を見ない。
+        /// BI_RGB の 1・4・8・16・24・32bpp を毎回確かめる。1・4bpp は画素をバイトに詰め、
+        /// 16bpp の 5-6-5 はビット数だけでなく BI_BITFIELDS のマスクを必要とする。
+        /// 色表の 4 バイトは並びのまま戻り、生の色の幅の外のビットは見ない。
         #[test]
         fn depths_name_their_bits(bits: u16, quad: [u8; 4], raw: u32, high: u32) {
-            let known = [8u16, 16, 24, 32];
-            prop_assert_eq!(Depth::from_bits(bits).map(Depth::bits), known.contains(&bits).then_some(bits));
-            for depth in [Depth::Indexed8, Depth::Rgb555, Depth::Rgb24, Depth::Rgb32] {
-                prop_assert_eq!(Depth::from_bits(depth.bits()), Some(depth));
-                prop_assert_eq!(usize::from(depth.bits()), depth.bytes().wrapping_mul(8));
+            // Win32 GDI: Bitmap Header Types / BITMAPINFOHEADER (dd183376).
+            let formats = [
+                (1, Depth::Indexed1, 0, true), (4, Depth::Indexed4, 0, true),
+                (8, Depth::Indexed8, 1, false), (16, Depth::Rgb555, 2, false),
+                (24, Depth::Rgb24, 3, false), (32, Depth::Rgb32, 4, false),
+            ];
+            let expected = formats.iter().find_map(|&(count, depth, _, _)| (count == bits).then_some(depth));
+            prop_assert_eq!(Depth::from_bits(bits), expected);
+            for (bits, depth, bytes, packed) in formats {
+                prop_assert_eq!(Depth::from_bits(bits), Some(depth));
+                prop_assert_eq!((depth.bits(), depth.bytes(), depth.packed()), (bits, bytes, packed));
             }
+            prop_assert_eq!((Depth::Rgb565.bits(), Depth::Rgb565.bytes(), Depth::Rgb565.packed()), (16, 2, false));
             prop_assert_eq!(Quad::from_bytes(quad).bytes(), quad);
             prop_assert_eq!(from_raw(raw, Depth::Rgb32, &[]), from_raw((raw & 0x00FF_FFFF) | (high << 24), Depth::Rgb32, &[]));
             prop_assert_eq!(from_raw(raw & 0x7FFF, Depth::Rgb555, &[]), from_raw((raw & 0x7FFF) | 0x8000, Depth::Rgb555, &[]));
