@@ -1852,6 +1852,14 @@ verified = ["affinity.golden: tick.error, tick.moves", "tickcount.golden: error,
 
 [[api]]
 module = "kernel32"
+name = "GetTickCount64"
+args = 0
+contract = "GetTickCount と同じ単調時計の格子を使い、起動からの経過ミリ秒を 64 ビット (x86 の EDX:EAX) で返す。32 ビットを超えても回らず、最後のエラーを変えない。Windows 実機とゲストで、前後の 64 ビット値の間に 32 ビット値があること、時間が進むこと、最後のエラーの保持を照合する。32 ビットの境界は別の仮想時計の試験で確かめる。"
+unsupported = []
+verified = ["tickcount64_native.golden: monotonic, low_word, last_error, advances"]
+
+[[api]]
+module = "kernel32"
 name = "GetTimeZoneInformation"
 args = 1
 contract = "Bias へホストの地方時のずれ (UTC - 地方時、分) を書き、名前・日付・StandardBias・DaylightBias は 0、TIME_ZONE_ID_UNKNOWN を返す (夏時間の規則は持たない)。成功は最後のエラーを 0 にする。"

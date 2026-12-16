@@ -820,6 +820,8 @@ sake::threadexit threadexit::any_working_host_matches_windows
 sake::threadexit threadexit::the_default_host_matches_windows
 sake::tickcount tickcount::any_working_host_matches_windows
 sake::tickcount tickcount::the_default_host_matches_windows
+sake::tickcount64 native_clock_invariants_match_windows
+sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap
 sake::timecaps timecaps::any_working_host_matches_windows
 sake::timecaps timecaps::the_default_host_matches_windows
 sake::tls tls::a_short_tls_directory_is_malformed

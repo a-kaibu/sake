@@ -227,6 +227,7 @@ impl Windows {
     pub(super) fn reply(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, reply: Reply) -> Result<(), End> {
         match reply {
             Reply::Return(value) => self.resume(env, thread, frame, value),
+            Reply::Return64(value) => self.resume64(env, thread, frame, value),
             Reply::Block(pending) => {
                 self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending = Some((pending, frame));
                 Ok(())

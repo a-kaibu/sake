@@ -293,6 +293,8 @@ struct ThreadState {
 pub enum Reply {
     /// 値を返して呼び出し元へ戻る。
     Return(u32),
+    /// x86 の EDX:EAX で 64 ビットの整数を返す。
+    Return64(u64),
     /// スレッドは待機に入った。結果は後で決まる。
     Block(Pending),
     /// スレッドまたはプロセスが終了した。

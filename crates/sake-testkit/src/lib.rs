@@ -1579,6 +1579,16 @@ pub const TICKCOUNT_GOLDEN: &[u8] = include_bytes!("../../../guest/tickcount.gol
 /// `guest/tickcount.c` の終了コード。
 pub const TICKCOUNT_EXIT: u32 = 42;
 
+/// 仮想時計に 32 ビットの境をまたがせるゲスト (Windows 実機の golden は持たない)。
+pub const TICKCOUNT64: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tickcount64.exe"));
+
+/// Windows 実機で採取する安定した API の性質 (起動時刻と 32 ビットの境を仮定しない)。
+pub const TICKCOUNT64_NATIVE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tickcount64_native.exe"));
+/// 実機で経過時間の進み方を測った出力 (guest/tickcount64_native.golden)。
+pub const TICKCOUNT64_NATIVE_GOLDEN: &[u8] = include_bytes!("../../../guest/tickcount64_native.golden");
+/// 同じゲストの Windows 実機での終了コード。
+pub const TICKCOUNT64_NATIVE_EXIT: u32 = 42;
+
 /// MCI の文字列の命令 (mciSendStringA)を確かめるゲスト (`guest/mcistring.c`)。
 pub const MCISTRING: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mcistring.exe"));
 /// `guest/mcistring.c` を Windows 実機で動かしたときの標準出力。

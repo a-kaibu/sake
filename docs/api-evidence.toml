@@ -141,3 +141,21 @@ apis = ["ddraw!IDirectDrawSurface7::BltFast"]
 clauses = []
 test = "sake::translated translated::the_ddclip_scenario_translated_matches_windows"
 domain = "32 ビットのシステムメモリ面。無効な矩形、未設定のキー、両方のキーの旗と、無し・空・有効リスト付きクリッパの選択した組合せ。HRESULT・内外の代表画素、参照実行器と二つの Wasm 翻訳段を照合"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_words_round_trip"
+test = "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap"
+domain = "仮想時計で 32 ビットの境をまたぐ i686 実行ファイル。参照実行と Wasm 翻訳で EDX:EAX、下位語、単調性、最後のエラーを比較。"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+kani = "tick_clock_rounding_stays_monotonic"
+
+[[check]]
+apis = ["kernel32!GetTickCount64"]
+clauses = []
+test = "sake::tickcount64 native_clock_invariants_match_windows"
+domain = "同じ i686 ゲストを Windows 実機と参照・二つの Wasm 翻訳段で実行。単調性、32 ビット値が前後の 64 ビット値の間にあること、最後のエラー保持、時間経過を比較。実機の稼働時間の絶対値や 32 ビット境界の実機観測は含まない。"
