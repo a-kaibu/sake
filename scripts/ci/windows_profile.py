@@ -33,6 +33,9 @@ def difference(name, golden, native):
     if name == "ddver":
         # GetScanLine は垂直帰線中に DDERR_VERTICALBLANKINPROGRESS を返す。
         actual = [re.sub(r"^(dd[24]-scanline=)0x88760219$", r"\g<1>0x00000000", line) for line in actual]
+    if name == "ddenum":
+        # ddver と同じ GetScanLine。垂直帰線中の戻り値だけを DD_OK と同じに扱う。
+        actual = ["scanline=0x00000000" if line == "scanline=0x88760219" else line for line in actual]
     return list(unified_diff(rows(golden), actual, f"guest/{name}.golden", f"windows-2025/{name}", n=0, lineterm=""))
 
 
