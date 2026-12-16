@@ -238,7 +238,7 @@ fn sub_predicates_keep_flags_and_fault_boundaries() {
                     let (code, fault) = match reference.exit {
                         Exit::Budget => (Code::Next, None),
                         Exit::Fault(fault) => (Code::Fault, Some(fault)),
-                        _ => panic!("unexpected reference exit {:?}", reference.exit),
+                        Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) => panic!("unexpected reference exit {:?}", reference.exit),
                     };
                     assert_eq!((actual.code, actual.steps, actual.optimized_steps, actual.fault), (code.number(), reference.steps, reference.steps, fault), "{bytes:02x?}");
                     assert_eq!((state,mem),(reference_cpu,reference_memory),"{bytes:02x?}");
