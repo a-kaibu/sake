@@ -1888,3 +1888,10 @@ pub const GDIFONT0: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/gdifont0.e
 pub const GDIFONT0_GOLDEN: &[u8] = include_bytes!("../../../guest/gdifont0.golden");
 /// `guest/gdifont0.c` の終了コード。
 pub const GDIFONT0_EXIT: u32 = 42;
+
+/// モジュールのアドレスを調べる Windows 実測のゲスト (i386)。
+pub const MODULEOWNER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/moduleowner.exe"));
+/// 実測の三行 (実行ファイル、DLL、イメージではない領域、CRLF)。
+pub const MODULEOWNER_GOLDEN: &[u8] = include_bytes!("../../../guest/moduleowner.golden");
+/// モジュールのアドレスを調べるゲストが読む DLL。
+pub const CAPTURE_OWNER_IMAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/capture_owner_image.dll"));

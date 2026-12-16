@@ -1541,6 +1541,14 @@ unsupported = ["260 文字を超える名前", "ASCII でない名前", "パス�
 verified = ["modules.golden: module.null_wide, module.wide_exe, module.wide_upper, module.wide_missing"]
 
 [[api]]
+module = "kernel32"
+name = "GetModuleHandleExW"
+args = 3
+contract = "FROM_ADDRESS | UNCHANGED_REFCOUNT (0x6) で、アドレスを含む配置済みのゲスト PE (実行ファイルまたは DLL) を引く。在れば 4 バイトの出力先に基底を書き、1 を返して最後のエラーを変えない。像の外の通常のアドレスなら同じ出力先に NULL を書き、0 と ERROR_MOD_NOT_FOUND (126)。参照数は変えない。互換層の入口や疑似 DLL はゲスト PE に含めない。sake では出力先全部を確かめてから書き、書けない出力先はゲストのメモリ例外。"
+unsupported = ["旗が 0x6 でないかアドレスが 0"]
+verified = ["moduleowner.golden: exe, dll, private"]
+
+[[api]]
 module = "user32"
 name = "GetMonitorInfoA"
 args = 2

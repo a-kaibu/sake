@@ -1,0 +1,3 @@
+LIBRARY capture_owner_image.dll
+EXPORTS
+marker
