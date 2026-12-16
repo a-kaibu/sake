@@ -1,0 +1,25 @@
+name: Capture LoadStringW outcomes before GetSystemMetrics (temporary)
+
+on:
+  push:
+    branches:
+      - dot/metrics-loadstring-outcomes-capture
+
+permissions:
+  contents: read
+
+jobs:
+  metrics-loadstring-outcomes:
+    if: github.repository == 'a-kaibu/sake' && github.event_name == 'push' && github.ref == 'refs/heads/dot/metrics-loadstring-outcomes-capture'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Observe eight fresh i386 processes
+        run: python -I -B scripts/ci/capture/metrics-loadstring-outcomes.py
