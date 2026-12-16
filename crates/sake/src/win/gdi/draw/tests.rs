@@ -73,3 +73,52 @@ fn scaled_pixels_match_pointwise_reduction() {
         }
     }
 }
+
+#[test]
+fn window_copy_rows_match_pointwise() {
+    use super::scale_copy::CopyRows;
+
+    let hwnd = super::Hwnd(1);
+    let layout = Layout::new(120, -104, Depth::Rgb32).unwrap();
+    let target = Target {
+        dc: Gdi::default().new_dc(Surface::Window(hwnd), None).state,
+        pixels: Pixels::Window { hwnd, layout },
+        clip: Region::rect(layout.bounds()),
+    };
+    for (sw, sh, dw, dh) in [(3, 2, 4, 2), (2, 3, 2, 4), (3, 5, 7, 11), (12, 10, 96, 80), (1, 1, 1, 1)] {
+        let pixels: Vec<_> = std::iter::successors(Some(0xf000_0102u32), |v| Some(v.wrapping_add(0x2e37_79b9)))
+            .take(usize::try_from(sw * sh).unwrap())
+            .collect();
+        for mode in 0..=4 {
+            let area = Area::at(3, 4, dw, dh);
+            let job = ScaledBlit { target: &target, area, pat: &Pattern::Solid(0), pixels: &pixels, sw, sh, dw, dh, mode, code: SRCCOPY };
+            let partial = Area {
+                left: area.left.saturating_add(1).min(area.right.saturating_sub(1)),
+                top: area.top.saturating_add(1).min(area.bottom.saturating_sub(1)),
+                ..area
+            };
+            assert!(CopyRows::new(&ScaledBlit { code: super::PATCOPY, ..job }, area, layout).is_none());
+            assert!(CopyRows::new(&ScaledBlit { dh: sh.saturating_sub(1), ..job }, area, layout).is_none());
+            for part in [area, partial] {
+                let plan = CopyRows::new(&job, part, layout).unwrap();
+                let mut actual = vec![0x6c; usize::try_from(layout.bytes()).unwrap()];
+                let mut expected = actual.clone();
+                for y in u32::try_from(part.top).unwrap()..u32::try_from(part.bottom).unwrap() {
+                    for x in u32::try_from(part.left).unwrap()..u32::try_from(part.right).unwrap() {
+                        let pos = usize::try_from(y * layout.stride() + x * 4).unwrap();
+                        let bytes = scaled_pixel(&job, x, y).unwrap().to_le_bytes();
+                        expected.get_mut(pos..pos.saturating_add(4)).unwrap().copy_from_slice(&bytes);
+                    }
+                }
+                assert!(plan.apply(&mut actual));
+                assert_eq!(actual, expected);
+                let mut short_surface = vec![17];
+                assert!(!plan.apply(&mut short_surface));
+                assert_eq!(short_surface, [17]);
+                if dw == 96 && dh == 80 && area == part && mode != 4 {
+                    assert_eq!(plan.work(), (176, 960));
+                }
+            }
+        }
+    }
+}

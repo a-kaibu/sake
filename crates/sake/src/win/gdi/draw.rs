@@ -5,6 +5,7 @@
 //! 画素は、ウィンドウのクライアントの面 (32 ビット、上から下への行) にある。
 
 mod region;
+mod scale_copy;
 
 pub(super) use region::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
 
@@ -1158,6 +1159,9 @@ fn paint_scaled(win: &mut Windows, env: &mut Env<'_>, job: &ScaledBlit<'_>) -> R
     let ScaledBlit { target, area, pat, code, .. } = *job;
     for part in target.clip.intersect(area).areas() {
         let part = *part;
+        if scale_copy::copy_window(win, job, part) {
+            continue;
+        }
         paint(win, env, &target.pixels, part, |px, py, old| {
             let src = scaled_pixel(job, px, py)?;
             Ok(rop3(code, pat.at(px, py), src, old))

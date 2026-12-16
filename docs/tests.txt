@@ -20,6 +20,7 @@ sake win::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake win::gdi::device::dibits::tests::all_scanline_orders_and_offsets
 sake win::gdi::draw::tests::scaled_pixels_match_pointwise_reduction
 sake win::gdi::draw::tests::scaled_spans_cover_rounding_boundaries
+sake win::gdi::draw::tests::window_copy_rows_match_pointwise
 sake win::gdi::regions::scanline::tests::exhaustive_region_boolean_algebra
 sake win::gdi::regions::scanline::tests::polygon_rows_match_scanline_crossings
 sake win::gdi::regions::scanline::tests::scanline_combination_matches_point_sets
