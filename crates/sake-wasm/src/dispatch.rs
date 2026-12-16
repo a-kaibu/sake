@@ -28,6 +28,7 @@ use sake_cpu::Cpu;
 use sake_meter::{Frame, Meter, Off, Phase};
 
 use crate::abi::{Code, Running, Span, Watch, trap_from};
+use crate::compiler::Error as CompileError;
 use crate::emit::{TargetProfile, Tiering};
 use crate::translate::Block;
 
@@ -39,7 +40,7 @@ mod stats;
 pub use chain::Chain;
 pub use coverage::{Coverage, Stage};
 pub use stats::{Fallback, Fallbacks, Stats};
-use stages::{Bounds, Heads, Lifted, baseline, interpret, interpret_block, lift};
+use stages::{Bounds, Heads, baseline, interpret, interpret_block, lift};
 
 /// 頁の世代: 頁の対応か保護が変わると `map` が、内容が変わると `contents` が変わる。
 /// どちらかが違えば、その頁の上で翻訳したブロックは捨てる。
@@ -681,9 +682,9 @@ impl<E, M> Translator<E, M> {
             Tiering::Baseline => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
             Tiering::After(_) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Baseline(0)),
             Tiering::Direct => match lift(bus, eip, gate, &heads.optimized, &mut self.stats, meter) {
-                Lifted::Block(block) => (Some(block), Tier::Optimized),
-                Lifted::Unlifted => (baseline(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }, head, meter), Tier::Settled),
-                Lifted::Unemitted => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
+                Ok(block) => (Some(block), Tier::Optimized),
+                Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }, head, meter), Tier::Settled),
+                Err(CompileError::Unemitted) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
             },
         };
         let Some(block) = block else { return Ok(false) };
@@ -763,11 +764,11 @@ impl<E, M> Translator<E, M> {
         }
         entry.tier = Tier::Settled;
         let block = match lift(bus, eip, gate, &self.heads.get_or_insert_with(Heads::new).optimized, &mut self.stats, meter) {
-            Lifted::Block(block) => block,
+            Ok(block) => block,
             // 最初の命令を持ち上げない: その命令だけの baseline のブロックに作り直す。続きの命令は
             // 別の入口になり、数えて最適化の段へ上がれる (作り直さないと、続きも baseline のまま走る)。
-            Lifted::Unlifted => return self.split_unlifted(bus, eip, gate, meter),
-            Lifted::Unemitted => return Ok(()),
+            Err(CompileError::Empty(_)) => return self.split_unlifted(bus, eip, gate, meter),
+            Err(CompileError::Unemitted) => return Ok(()),
         };
         if block.wasm.len() > self.limits.bytes {
             return Ok(());

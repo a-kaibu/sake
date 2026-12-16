@@ -6,6 +6,7 @@ use sake_cpu::exec::{Bus, Gate, Ran, completed, fetch_decode, step};
 use sake_meter::{Frame, Meter, Phase};
 
 use super::{Backing, Coverage, Fallback, Stats};
+use crate::compiler::{Compiler, Error};
 use crate::emit::TargetProfile;
 use crate::head::{Head, Imports};
 use crate::translate::{Block, ends_block, translate};
@@ -14,7 +15,7 @@ use crate::translate::{Block, ends_block, translate};
 /// 読み書きの import だけ)。
 pub(super) struct Heads {
     pub(super) baseline: Head,
-    pub(super) optimized: Head,
+    pub(super) optimized: Compiler,
 }
 
 impl Heads {
@@ -22,18 +23,8 @@ impl Heads {
     /// - 前: なし
     /// - 後: baseline のブロック (全ての演算の import) と最適化の段のブロック (メモリの import だけ) の module の頭
     pub(super) fn new() -> Heads {
-        Heads { baseline: Head::new(Imports::All), optimized: Head::new(Imports::Memory) }
+        Heads { baseline: Head::new(Imports::All), optimized: Compiler::default() }
     }
-}
-
-/// `eip` から Guest SSA に持ち上げて最適化の段で訳した結果。
-pub(super) enum Lifted {
-    /// 最適化の段のブロック。
-    Block(Block),
-    /// 最初の命令を持ち上げない (Guest SSA が式にしない)。
-    Unlifted,
-    /// 持ち上げたが、最適化の段で module を作れない。
-    Unemitted,
 }
 
 /// `eip` から baseline の段で翻訳する (計測器の枠 [`Phase::Translate`] の中で)。
@@ -54,22 +45,16 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `eip` から持ち上げ、簡約と重複ロードの削減をして最適化の段で訳したブロック。持ち上げる命令が無ければ Unlifted、module を作れなければ Unemitted。段ごとに計測器の枠に入る。重複ロードの削減が読み出しを除いたら `stats.deduped` を一つ足す (そのときだけ簡約し直す)
+/// - 拒む: 持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
+/// - 後: `eip` から持ち上げて最適化の段で訳したブロック。段ごとに計測器の枠に入る。重複ロードを除いたら `stats.deduped` を一つ足す
 /// - 変える: bus, meter, stats.deduped
-pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, head: &Head, stats: &mut Stats, meter: &mut R) -> Lifted {
-    let crate::tier::Prepared { block: lifted, deduped } = crate::tier::prepare(bus, eip, gate, meter);
-    if deduped {
+/// - 失敗: 変えうる bus, meter, stats.deduped — 実行した段までの読み出しと計測は残る
+pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, compiler: &Compiler, stats: &mut Stats, meter: &mut R) -> Result<Block, Error> {
+    let prepared = crate::tier::prepare_with(bus, eip, gate, compiler.passes, meter);
+    if prepared.deduped {
         stats.deduped = stats.deduped.saturating_add(1);
     }
-    if lifted.steps.is_empty() {
-        return Lifted::Unlifted;
-    }
-    let open = meter.enter(Frame::Phase(Phase::Emit));
-    let wasm = crate::tier::module(head, &lifted);
-    meter.leave(open);
-    let Some(wasm) = wasm else { return Lifted::Unemitted };
-    let simd = lifted.effects.iter().any(|effect| effect.touches_xmm());
-    Lifted::Block(Block { start: eip, end: lifted.end, insts: lifted.steps.len(), bytes: lifted.end.wrapping_sub(eip), wasm, simd })
+    compiler.emit(&prepared, meter)
 }
 
 /// 参照実行器で一つ実行する。止まったなら、その結果。

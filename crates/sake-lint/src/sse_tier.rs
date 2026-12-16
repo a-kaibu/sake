@@ -17,7 +17,7 @@ use crate::{Repo, Report, Rule};
 const FLOAT: &str = "crates/sake-wasm/src/tier/effect/float.rs";
 const IR: &str = "crates/sake-ssa/src/ir.rs";
 const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
-const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
+const COMPILER: &str = "crates/sake-wasm/src/compiler.rs";
 const WASMI: &str = "crates/sake-wasmi/src/lib.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
@@ -27,7 +27,7 @@ const KEEPS: [(&str, &str, &str); 8] = [
     (FLOAT, "        self.op(Instruction::I32Eqz);\n        self.exit_if(before, step, Code::Interpret);", "MXCSR が既定でないときに参照実行器へ抜けない (fast-mxcsr)"),
     (IR, "            if committed.iter().any(|effect| !matches!(effect, Effect::XmmStore { .. })) {\n                return false;", "書いた後に止まりうる作用を置き、抜けたときに命令の途中の状態が残る (commit-order)"),
     (IR, "            if effects.iter().rev().skip(1).any(|effect| effect.writes_memory()) {\n                return false;", "メモリへの書き込みの後に作用を置き、命令を書き換えたときに命令の後の状態で抜けられない (commit-order)"),
-    (STAGES, "    let simd = lifted.effects.iter().any(|effect| effect.touches_xmm());", "XMM を触るブロックに印を付けず、状態の記憶へ XMM を写さない (sync-simd)"),
+    (COMPILER, "        let simd = ir.effects.iter().any(|effect| effect.touches_xmm());", "XMM を触るブロックに印を付けず、状態の記憶へ XMM を写さない (sync-simd)"),
     (DISPATCH, "        if block.simd {\n            self.sync = crate::abi::Sync::Simd;\n        }", "XMM を触るブロックを読み込んでも XMM を写さず、ブロックが古い XMM を読む (sync-simd)"),
     (WASMI, "pub struct Block(TypedFunc<i64, i32>);", "ブロックの run を呼び出しの度に名前で引く (typed-run)"),
 ];
@@ -70,7 +70,7 @@ fn write_not_last(repo: &mut Repo) {
 
 /// 自己試験: XMM を触るブロックに印を付けない。
 fn unmarked(repo: &mut Repo) {
-    repo.edit(STAGES, |text| text.replace(&["    let simd = lifted.effects.iter().any(|effect| ", "effect.touches_xmm());"].concat(), "    let simd = false;"));
+    repo.edit(COMPILER, |text| text.replace(&["        let simd = ir.effects.iter().any(|effect| ", "effect.touches_xmm());"].concat(), "        let simd = false;"));
 }
 
 /// 自己試験: XMM を触るブロックを読み込んでも XMM を写さない。

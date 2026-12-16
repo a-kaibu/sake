@@ -7,8 +7,9 @@
 use alloc::vec::Vec;
 
 use sake_cpu::alu::Shift;
+use sake_cpu::decode::decode;
 use sake_cpu::exec::{Bus, Gate, fetch_decode};
-use sake_cpu::inst::{AddrSize, Alu, Atomicity, Count, MemRef, Op, Place, Seg, Unary, Value as Operand};
+use sake_cpu::inst::{AddrSize, Alu, Atomicity, Count, Inst, MemRef, Op, Place, Seg, Unary, Value as Operand};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use crate::build::{Builder, Shift3};
@@ -55,6 +56,26 @@ const fn shift3(op: Shift) -> Option<Shift3> {
 /// - 変える: bus
 /// - 順序: 命令のバイトを start から順に読む @test(lifted_blocks_and_their_rewrites_match_the_reference)
 pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
+    lift_with(start, gate, |eip| fetch_decode(bus, eip).ok())
+}
+
+/// メモリや実行器のない入力。先頭を `start` に置いた連続する命令バイトだけを読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: [`lift`] と同じ区切り・命令の意味。番地は 32 ビットで巡回し、入力の末尾を越える命令の前で止まる @test(byte_input_matches_the_lift_from_memory) @test(the_compiler_respects_gate_limit_and_wrapping_addresses)
+#[must_use]
+pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>) -> Block {
+    lift_with(start, gate, |eip| {
+        let offset = usize::try_from(eip.wrapping_sub(start)).ok()?;
+        decode(bytes.get(offset..)?, eip).ok()
+    })
+}
+
+/// # 契約
+/// - 前: fetch は引数の番地の命令を解読し、読めないか解読できなければ None を返す
+/// - 後: LIMIT、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す
+fn lift_with(start: u32, gate: Option<Gate>, mut fetch: impl FnMut(u32) -> Option<Inst>) -> Block {
     let mut b = Builder::default();
     let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
     let flags = b.push(Node::Input(Input::Flags));
@@ -69,7 +90,7 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>) -> Block {
         if !lifter.steps.is_empty() && gate.is_some_and(|gate| gate.contains(eip)) {
             break Stop::Gate;
         }
-        let Ok(inst) = fetch_decode(bus, eip) else { break Stop::Undecodable };
+        let Some(inst) = fetch(eip) else { break Stop::Undecodable };
         let next = eip.wrapping_add(u32::from(inst.len));
         if !lifter.instruction(inst.op, inst.atomicity, next) {
             break Stop::Unlifted;

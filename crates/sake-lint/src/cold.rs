@@ -20,9 +20,9 @@ const KEEPS: [(&str, &str, &str); 7] = [
     (DISPATCH, "        self.cold.clear();\n    }", "置き場を空にしても、冷たい入口の回数が残る"),
     (DISPATCH, "                if self.cold(eip) {", "冷たい入口を数えずに翻訳する"),
     (EMIT, "tiering: Tiering::Direct, translate_after: COLD_RUNS };", "製品の翻訳の形が、冷たい入口を参照実行器で走らせないか、baseline を経て最適化の段へ上がる (翻訳と V8 の読み込みが二度になる)"),
-    (DISPATCH, "Lifted::Unlifted => (baseline(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }, head, meter), Tier::Settled),", "初めから最適化の段で翻訳するとき、最初の命令を持ち上げないブロックの続きが baseline のまま走る"),
+    (DISPATCH, "Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }, head, meter), Tier::Settled),", "初めから最適化の段で翻訳するとき、最初の命令を持ち上げないブロックの続きが baseline のまま走る"),
     (DISPATCH, "Tiering::Baseline | Tiering::Direct => return Ok(()),", "初めから最適化の段で訳したブロックや baseline だけのブロックを、走った回数で作り直す"),
-    (DISPATCH, "Lifted::Unlifted => return self.split_unlifted(bus, eip, gate, meter),", "最初の命令を持ち上げないブロックの続きが、最適化の段へ上がらず baseline のまま走る"),
+    (DISPATCH, "Err(CompileError::Empty(_)) => return self.split_unlifted(bus, eip, gate, meter),", "最初の命令を持ち上げないブロックの続きが、最適化の段へ上がらず baseline のまま走る"),
 ];
 
 /// 冷たい入口は数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせる。
@@ -50,7 +50,7 @@ fn eager(repo: &mut Repo) {
 
 /// 自己試験: 最初の命令を持ち上げないブロックを作り直さない。
 fn unsplit(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replace(&["Lifted::Unlifted => return self.split_", "unlifted(bus, eip, gate, meter),"].concat(), "Lifted::Unlifted => return Ok(()),"));
+    repo.edit(DISPATCH, |text| text.replace(&["Err(CompileError::Empty(_)) => return self.split_", "unlifted(bus, eip, gate, meter),"].concat(), "Err(CompileError::Empty(_)) => return Ok(()),"));
 }
 
 /// 自己試験: 製品の形が baseline を経て最適化の段へ上がる。
@@ -60,7 +60,7 @@ fn through_baseline(repo: &mut Repo) {
 
 /// 自己試験: 初めから最適化の段で翻訳するとき、持ち上げない命令で始まるブロックを一つの命令に区切らない。
 fn direct_unsplit(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replace(&["Lifted::Unlifted => (baseline(bus, eip, gate, TargetProfile { block_", "limit: 1, ..self.profile }, head, meter), Tier::Settled),"].concat(), "Lifted::Unlifted => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),"));
+    repo.edit(DISPATCH, |text| text.replace(&["Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, TargetProfile { block_", "limit: 1, ..self.profile }, head, meter), Tier::Settled),"].concat(), "Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),"));
 }
 
 /// 自己試験: 初めから最適化の段で訳したブロックも数えて作り直す。

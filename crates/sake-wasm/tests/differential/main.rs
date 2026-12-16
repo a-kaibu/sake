@@ -18,6 +18,8 @@ mod cache;
 #[cfg(test)]
 mod cold;
 #[cfg(test)]
+mod compiler;
+#[cfg(test)]
 mod encoding;
 #[cfg(test)]
 mod fast;

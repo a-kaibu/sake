@@ -26,6 +26,7 @@ use wasm_encoder::Instruction;
 
 use crate::abi::{self, Code};
 use crate::body::Body;
+use crate::compiler::Passes;
 use crate::head::Head;
 use crate::emit::at;
 
@@ -520,23 +521,44 @@ pub struct Prepared {
 /// - 後: `eip` から持ち上げ、簡約し、重複ロードを除いたブロック。読み出しを除いたときだけ簡約し直し、`deduped` が真になる。段ごとに計測器の枠に入る @test(optimized_blocks_run_the_same_as_the_reference)
 /// - 変える: bus, meter
 pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Prepared {
+    prepare_with(bus, eip, gate, Passes::default(), meter)
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: 実行時の命令読み出しで持ち上げ、選んだ最適化を順に行う。各段で計測器の枠に入る
+/// - 変える: bus, meter
+pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, meter: &mut R) -> Prepared {
     let open = meter.enter(Frame::Phase(Phase::Lift));
     let lifted = sake_ssa::lift::lift(bus, eip, gate);
     meter.leave(open);
-    let open = meter.enter(Frame::Phase(Phase::Simplify));
-    let simple = sake_ssa::simplify::simplify(&lifted);
-    meter.leave(open);
+    optimize(lifted, passes, meter)
+}
+
+/// # 契約
+/// - 前: lifted は持ち上げたブロック
+/// - 後: 選んだ簡約と重複ロードの除去を順に行う。除いたときだけ deduped を立て、簡約が有効なら再び簡約する
+/// - 変える: meter
+pub(crate) fn optimize<R: Meter + ?Sized>(lifted: Block, passes: Passes, meter: &mut R) -> Prepared {
+    let simplify = |block: Block, meter: &mut R| {
+        if !passes.simplify {
+            return block;
+        }
+        let open = meter.enter(Frame::Phase(Phase::Simplify));
+        let simple = sake_ssa::simplify::simplify(&block);
+        meter.leave(open);
+        simple
+    };
+    let simple = simplify(lifted, meter);
+    if !passes.dedupe_loads {
+        return Prepared { block: simple, deduped: false };
+    }
     let open = meter.enter(Frame::Phase(Phase::Dedupe));
     let deduped = sake_ssa::dedupe::dedupe_loads_changed(&simple);
     meter.leave(open);
     // 除いた読み出しが無ければ、簡約し直さず、無変更のブロックも複製しない。
     match deduped {
-        Some(deduped) => {
-            let open = meter.enter(Frame::Phase(Phase::Simplify));
-            let again = sake_ssa::simplify::simplify(&deduped);
-            meter.leave(open);
-            Prepared { block: again, deduped: true }
-        }
+        Some(block) => Prepared { block: simplify(block, meter), deduped: true },
         None => Prepared { block: simple, deduped: false },
     }
 }
