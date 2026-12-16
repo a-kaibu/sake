@@ -241,7 +241,8 @@ fn tier_module(code: &[u8]) -> Vec<u8> {
 
 /// 繰り返しが入口の値のまま残すレジスタ (`nop; inc eax; dec ecx; jnz 先頭` の EBX) は、どの抜け道でも
 /// 記憶へ書き戻さない。変えるレジスタ (EAX・ECX) と、EFLAGS の `dec` の作り方 (LAZY_OP・LAZY_A・LAZY_B) は
-/// 抜け道 (TF・周の入口へ戻る・終わり) ごとに書く。周を繰り返すときは記憶へ書かない (局所変数に持つ)。
+/// 抜け道 (周の入口へ戻る・終わり) ごとに書く。TF で一度も走らなければ書かない。周を繰り返すときは
+/// 記憶へ書かない (局所変数に持つ)。
 #[test]
 fn registers_the_loop_keeps_are_not_written_back() {
     let wasm = tier_module(&KEEPS_EBX);
@@ -250,10 +251,10 @@ fn registers_the_loop_keeps_are_not_written_back() {
         assert_eq!(accesses(&wasm, slot(kept)).1, 0, "{kept:?}");
     }
     for changed in [slot(sake_cpu::Reg::Eax), slot(sake_cpu::Reg::Ecx)] {
-        assert!(accesses(&wasm, changed).1 >= 3, "{changed}");
+        assert_eq!(accesses(&wasm, changed).1, 2, "{changed}");
     }
     for lazy in [sake_wasm::abi::LAZY_OP, sake_wasm::abi::LAZY_A, sake_wasm::abi::LAZY_B] {
-        assert_eq!(accesses(&wasm, lazy).1, 3, "{lazy}");
+        assert_eq!(accesses(&wasm, lazy).1, 2, "{lazy}");
     }
 }
 

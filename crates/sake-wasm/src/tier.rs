@@ -387,17 +387,44 @@ impl Tier<'_> {
             self.store_loop_flags();
         }
         if let Some(step) = step {
-            self.store_state(step);
+            self.store_state(step, code == Code::Next);
         }
+        // 繰り返さないなら DONE の局所変数は初期値 0 のまま。実行数 0 の足し込みは共有されない状態の記憶を変えない。
         let used = [Instruction::LocalGet(DONE), Instruction::I64Const(i64::from(steps)), Instruction::I64Add];
-        crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optimized, &used);
+        let used = if !self.loops { &used[1..2] } else if steps == 0 { &used[..1] } else { &used[..] };
+        if self.loops || steps != 0 {
+            crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optimized, used);
+        }
         if let (Some(step), Code::Next) = (step, code) {
             // つながらなければ chain が Next を返す。
-            crate::emit::chain(&mut self.code, local(self.block, step.after.eip), &used, self.chain);
+            crate::emit::chain(&mut self.code, local(self.block, step.after.eip), used, self.chain);
         } else {
-            self.op(Instruction::I32Const(code.number()));
-            self.op(Instruction::Return);
+            self.return_code(code);
         }
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: Code を積んで関数から返る命令を足す
+    /// - 変える: self.code
+    fn return_code(&mut self, code: Code) {
+        self.op(Instruction::I32Const(code.number()));
+        self.op(Instruction::Return);
+    }
+
+    /// まだ周に入らない TF の抜け道。レジスタ・EFLAGS・XMM と実行数は入口の記憶のまま。
+    ///
+    /// # 契約
+    /// - 前: スタックの上に TF の真偽、周に入る前 (DONE は 0、レジスタ・EFLAGS・XMM の記憶はまだ変えていない) @caller
+    /// - 後: TF が立っていれば EIP だけをブロック先頭に書き、実行数を変えず Interpret で返る命令を足す @test(trap_flag_exit_preserves_reused_backing_state)
+    /// - 変える: self.code
+    fn trap_flag_exit(&mut self) {
+        self.op(Instruction::If(wasm_encoder::BlockType::Empty));
+        self.konst(0);
+        self.konst(self.block.start);
+        self.op(Instruction::I32Store(at_state(abi::EIP)));
+        self.return_code(Code::Interpret);
+        self.op(Instruction::End);
     }
 
     /// 命令 `step` の後の状態を書くのに要る値 ([`state_uses`]) を計算して、記憶の状態の欄・EFLAGS (書き方は
@@ -407,7 +434,7 @@ impl Tier<'_> {
     /// - 前: なし
     /// - 後: 命令 `step` の後の状態を書くのに要る値を計算して、記憶のレジスタの欄 (入口の値のまま残る欄は書かない)、EFLAGS (store_flags)、EIP へ書く命令を足す
     /// - 変える: self
-    fn store_state(&mut self, step: Step) {
+    fn store_state(&mut self, step: Step, chain: bool) {
         let mut need = core::mem::take(&mut self.need);
         need.clear();
         need.resize(self.block.nodes.len(), false);
@@ -422,7 +449,7 @@ impl Tier<'_> {
             self.store_slot(index, offset, value);
         }
         self.store_flags(&step);
-        self.store_eip(step.after.eip);
+        self.store_eip(step.after.eip, chain);
     }
 
     /// 記憶の `offset` へ値 `value` を書く。
@@ -437,20 +464,25 @@ impl Tier<'_> {
         self.op(Instruction::I32Store(at_state(offset)));
     }
 
-    /// EIP の値 `eip` を局所変数に置き、記憶の EIP の欄へ書く。つなぎは EIP の局所変数を読む。
+    /// EIP の値 `eip` を記憶の EIP の欄へ書く。つなぎのある場合だけ局所変数にも残す。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: EIP の値 `eip` を局所変数に置き、記憶の EIP の欄へ書く命令を足す (つなぎは EIP の局所変数を読む)
+    /// - 後: EIP の値 `eip` を記憶の EIP の欄へ書く命令を足す。chain ならつなぎの読む局所変数にも置く @test(compiled_exit_eip_and_steps_match_each_exit_kind)
     /// - 変える: self
-    fn store_eip(&mut self, eip: Value) {
+    fn store_eip(&mut self, eip: Value, chain: bool) {
+        if !chain {
+            self.store_word(abi::EIP, eip);
+            return;
+        }
         let at = local(self.block, eip);
+        self.konst(0);
         if self.inline.get(eip.index()).copied().unwrap_or(false) {
             self.expression(eip.index());
-            self.op(Instruction::LocalSet(at));
+            self.op(Instruction::LocalTee(at));
+        } else {
+            self.op(Instruction::LocalGet(at));
         }
-        self.konst(0);
-        self.op(Instruction::LocalGet(at));
         self.op(Instruction::I32Store(at_state(abi::EIP)));
     }
 
@@ -646,7 +678,7 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     tier.op(Instruction::LocalGet(ENTRY_FLAGS));
     tier.konst(sake_cpu::Flags::TF);
     tier.op(Instruction::I32And);
-    tier.exit_if(None, 0, Code::Interpret);
+    tier.trap_flag_exit();
     tier.load_halves();
     tier.materialize_entry(need);
     crate::fast::load_bases(&mut tier.code, bases);

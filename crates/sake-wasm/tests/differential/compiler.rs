@@ -90,3 +90,106 @@ fn every_compiler_pass_selection_matches_the_reference() {
         }
     }
 }
+
+/// 生の状態の記憶を使う。連結先と遅い読み書きを記録して、誤った出口を参照実行が隠さないようにする。
+struct Raw {
+    store: wasmi::Store<(u32, Option<(i64, i32)>)>,
+    state: wasmi::Memory,
+    run: wasmi::TypedFunc<i64, i32>,
+}
+
+impl Raw {
+    fn new(bytes: &[u8]) -> Self {
+        let engine = wasmi::Engine::default();
+        let mut store = wasmi::Store::new(&engine, (0u32, None));
+        let state = wasmi::Memory::new(&mut store, wasmi::MemoryType::new(1, None)).unwrap();
+        let guest = wasmi::Memory::new(&mut store, wasmi::MemoryType::new(1, None)).unwrap();
+        for chunk in guest.data_mut(&mut store).as_chunks_mut::<4>().0.iter_mut().take(sake_wasm::abi::TLB_WORDS) {
+            chunk.copy_from_slice(&sake_wasm::abi::TLB_NEVER.to_le_bytes());
+        }
+        let mut linker = wasmi::Linker::new(&engine);
+        linker.define("env", "state", state).unwrap();
+        linker.define("env", "guest", guest).unwrap();
+        linker.func_wrap("env", "load", |mut cx: wasmi::Caller<'_, (u32, Option<(i64, i32)>)>, _: i32, _: i32| {
+            cx.data_mut().0 = cx.data().0.saturating_add(1);
+            1i32
+        }).unwrap();
+        linker.func_wrap("env", "store", |_: i32, _: i32| 1i32).unwrap();
+        linker.func_wrap("env", "chain", |mut cx: wasmi::Caller<'_, (u32, Option<(i64, i32)>)>, budget: i64, eip: i32| {
+            assert!(cx.data_mut().1.replace((budget, eip)).is_none());
+            Code::Next.number()
+        }).unwrap();
+        linker.func_wrap("env", "flags", |op: i32, a: i32, b: i32, prior: i32| {
+            sake_ssa::ir::LazyOp::from_code(op.cast_unsigned()).unwrap().apply(a.cast_unsigned(), b.cast_unsigned(), prior.cast_unsigned()).cast_signed()
+        }).unwrap();
+        let module = Compiler::default().compile(CODE, bytes, None).unwrap();
+        let module = wasmi::Module::new(&engine, module.block.wasm).unwrap();
+        let run = linker.instantiate_and_start(&mut store, &module).unwrap().get_typed_func(&store, "run").unwrap();
+        Self { store, state, run }
+    }
+
+    fn call(&mut self, budget: i64) -> i32 {
+        self.run.call(&mut self.store, budget).unwrap()
+    }
+
+    fn set(&mut self, offset: u32, bytes: &[u8]) {
+        self.state.write(&mut self.store, usize::try_from(offset).unwrap(), bytes).unwrap();
+    }
+
+    fn snapshot(&self) -> Vec<u8> {
+        self.state.data(&self.store)[..sake_wasm::abi::STATE_LEN].to_vec()
+    }
+}
+
+/// 周を走らせてから同じ状態の頁を使い、TF の出口は前の数、遅延フラグ、XMM を上書きしないことを確認。
+#[test]
+fn trap_flag_exit_preserves_reused_backing_state() {
+    use sake_wasm::abi;
+    // movdqu xmm0,xmm1; inc eax; jne -7 (同じブロックへ戻る)。
+    let mut raw = Raw::new(&[0xF3, 0x0F, 0x6F, 0xC1, 0x40, 0x75, 0xF9]);
+    raw.set(abi::MXCSR, &0x1F80u32.to_le_bytes());
+    raw.set(abi::XMM + 16, &[0xC3; 16]);
+    assert_eq!(raw.call(7), Code::Short.number());
+    assert_eq!(&raw.snapshot()[..4], &2u32.to_le_bytes());
+    assert_eq!(&raw.snapshot()[usize::try_from(abi::XMM).unwrap()..][..16], &[0xC3; 16]);
+    let counter = usize::try_from(abi::OPTIMIZED_STEPS).unwrap();
+    assert_eq!(&raw.snapshot()[counter..][..8], &6u64.to_le_bytes());
+    for pattern in [0, 0xA5] {
+        raw.set(abi::FLAGS, &sake_cpu::Flags::TF.to_le_bytes());
+        raw.set(abi::EIP, &0xAABBCCDDu32.to_le_bytes());
+        raw.set(abi::XMM, &[pattern; 128]);
+        let mut expected = raw.snapshot();
+        let eip = usize::try_from(abi::EIP).unwrap();
+        expected[eip..][..4].copy_from_slice(&CODE.to_le_bytes());
+        assert_eq!(raw.call(1), Code::Interpret.number());
+        assert_eq!(raw.snapshot(), expected);
+        assert_eq!(*raw.store.data(), (0, None));
+    }
+}
+
+/// EIP は出口で常に書く。失敗・例外・参照実行への道は連結せず、次へ進むときだけ残りの命令数を渡す。
+#[test]
+fn compiled_exit_eip_and_steps_match_each_exit_kind() {
+    use sake_wasm::abi;
+    // 最初の故障、二番目の故障、ゼロ除算、SSE の遅い MXCSR、最後まで実行。
+    for (bytes, code, used, pc, loads) in [
+        (&[0x8B, 0x00, 0xEB, 0][..], Code::Fault, 0u64, CODE, 1),
+        (&[0x40, 0x8B, 0x00, 0xEB, 0], Code::Fault, 1, CODE + 1, 1),
+        (&[0x40, 0xF7, 0xF1, 0xEB, 0], Code::Trap, 1, CODE + 1, 0),
+        (&[0x40, 0x0F, 0x58, 0xC1, 0xEB, 0], Code::Interpret, 1, CODE + 1, 0),
+        (&[0x40, 0xEB, 0], Code::Next, 2, CODE + 3, 0),
+    ] {
+        let mut raw = Raw::new(bytes);
+        raw.set(abi::OPTIMIZED_STEPS, &42u64.to_le_bytes());
+        raw.set(abi::EIP, &0xAABBCCDDu32.to_le_bytes());
+        raw.set(abi::MXCSR, &0x3F80u32.to_le_bytes());
+        assert_eq!(raw.call(10), code.number(), "{bytes:02x?}");
+        let got = raw.snapshot();
+        let eip = usize::try_from(abi::EIP).unwrap();
+        let steps = usize::try_from(abi::OPTIMIZED_STEPS).unwrap();
+        assert_eq!(&got[eip..][..4], &pc.to_le_bytes());
+        assert_eq!(&got[steps..][..8], &(42 + used).to_le_bytes());
+        assert_eq!(raw.store.data().0, loads);
+        assert_eq!(raw.store.data().1, (code == Code::Next).then_some((8, pc.cast_signed())));
+    }
+}
