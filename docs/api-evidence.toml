@@ -132,7 +132,8 @@ domain = "単一画面 1024×768 の境界前後と i32 の両端から選ぶ点
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface7::BltFast"]
-clauses = ["DDRAW.FAST.BOTHKEYS", "DDRAW.KEY.UNSET"]
+# DDRAW.FAST.BOTHKEYS は参照ケースがキーに一致する画素を含まず、CI の実機で異なる挙動を計測したため結び付けない。
+clauses = ["DDRAW.KEY.UNSET"]
 kani = "ddraw_fast_key"
 
 [[check]]

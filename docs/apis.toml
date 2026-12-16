@@ -3678,7 +3678,7 @@ verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill
 module = "ddraw"
 name = "IDirectDrawSurface7::BltFast"
 args = 6
-contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY は DDBLTFAST_DESTCOLORKEY を同時に指定しても転送元のキーだけを使い、全ビットが一致する画素を写さない。転送元のキーが未設定の場合や DDBLTFAST_DESTCOLORKEY だけの指定は、矩形検査の後に DDERR_INVALIDPARAMS。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
+contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと全ビットが一致する画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
 unsupported = [
     "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ",
     "形式の違う面の間の BltFast",
@@ -6789,7 +6789,7 @@ verified = ["d3d7zbuf.golden: attach"]
 module = "ddraw"
 name = "IDirectDrawSurface::BltFast"
 args = 6
-contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY は DDBLTFAST_DESTCOLORKEY を同時に指定しても転送元のキーだけを使い、全ビットが一致する画素を写さない。転送元のキーが未設定の場合や DDBLTFAST_DESTCOLORKEY だけの指定は、矩形検査の後に DDERR_INVALIDPARAMS。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
+contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと全ビットが一致する画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
 unsupported = [
     "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ",
     "形式の違う面の間の BltFast",

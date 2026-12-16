@@ -614,20 +614,19 @@ fn color_fill(win: &mut Windows, env: &mut Env<'_>, this: u32, to: Option<Rect>,
     Ok(Reply::Return(DD_OK))
 }
 
-/// kikizake DDRAW.FAST.BOTHKEYS・DDRAW.KEY.UNSET。Blt と違い、両指定なら転送元のキーだけを見る。
+/// Windows 実機 (CI 49718657378 の ddkey): 両方の旗が立つと DD_OK で、キーに一致する画素も写す。
+/// kikizake の edge-fast-bothkeys はキー 0 と一致する元の画素を含まず、この違いを判別できない。
 ///
 /// # 契約
 /// - 前: 対応する旗だけ
-/// - 拒む: 転送元のキーが必要なのに無いか、宛先のキーだけを指定すれば DDERR_INVALIDPARAMS
-/// - 後: 転送元の指定があればそのキー、キー指定が無ければ `None`
+/// - 拒む: 転送元だけを指定したがキーが無い、または宛先だけを指定したら DDERR_INVALIDPARAMS
+/// - 後: 転送元だけを指定すればそのキー、無指定か両指定なら `None`
 /// - 失敗: 何も変えない
 pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u32> {
-    if flags & DDBLTFAST_SRCCOLORKEY != 0 {
-        source.map(Some).ok_or(DDERR_INVALIDPARAMS)
-    } else if flags & DDBLTFAST_DESTCOLORKEY != 0 {
-        Err(DDERR_INVALIDPARAMS)
-    } else {
-        Ok(None)
+    match flags & (DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) {
+        DDBLTFAST_SRCCOLORKEY => source.map(Some).ok_or(DDERR_INVALIDPARAMS),
+        DDBLTFAST_DESTCOLORKEY => Err(DDERR_INVALIDPARAMS),
+        _ => Ok(None),
     }
 }
 

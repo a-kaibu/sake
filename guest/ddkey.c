@@ -116,6 +116,13 @@ void entry(void) {
     /* edge-key-unset: BltFast も失敗を返し、ゲストを止めず、書き込まない。 */
     check("fast.nokey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY), 0x80070057u);
     check("fast.nokey.pixel", pixel(dst, 1, 1), 0x00222222u);
+    /* 両フラグはキーを要求せず、未設定でも転送できる。 */
+    {
+        DDRECT one = {1, 1, 2, 2};
+        check("fast.both.unset", (DWORD)dst->vtbl->blt_fast(dst, 1, 1, src, &one, DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY), DD_OK);
+        check("fast.both.unset.copy", pixel(dst, 1, 1), 0x00111111u);
+        poke(dst, 1, 1, 0x00222222u);
+    }
     /* 宛先のキーは決められない。 */
     key.low = 0x222222u;
     key.high = 0x222222u;
@@ -151,14 +158,20 @@ void entry(void) {
     put("p32=");
     put_hex(pixel(dst, 3, 2));
     put("\r\n");
-    /* BltFast: 転送元のキーは透かし、宛先のキーは DDERR_INVALIDPARAMS。 */
-    line("fast.srccolorkey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY));
-    line("fast.destcolorkey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT | DDBLTFAST_DESTCOLORKEY));
-    /* edge-fast-bothkeys: 両指定は転送元のキーだけ。前の転送の結果を残さず、上位 8 ビットだけ違う画素も試す。 */
+    /* 転送元だけを指定: 全 32 ビットが一致する画素だけを透かす。 */
     poke(dst, 1, 1, 0x00222222u);
     poke(src, 2, 1, 0x7fff00ffu);
+    line("fast.srccolorkey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY));
+    check("fast.src.key", pixel(dst, 0, 0), 0x00222222u);
+    check("fast.src.copy", pixel(dst, 1, 1), 0x00111111u);
+    check("fast.src.high", pixel(dst, 2, 1), 0x7fff00ffu);
+    poke(dst, 1, 1, 0x00222222u);
+    line("fast.destcolorkey", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT | DDBLTFAST_DESTCOLORKEY));
+    check("fast.dest.no-copy", pixel(dst, 1, 1), 0x00222222u);
+    /* 実機: 両指定はキーの画素も写す。全ビット一致する画素で転送元だけの指定と区別する。 */
+    poke(dst, 2, 1, 0x00222222u);
     check("fast.both", (DWORD)dst->vtbl->blt_fast(dst, 0, 0, src, NULL, DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY), DD_OK);
-    check("fast.both.key", pixel(dst, 0, 0), 0x00222222u);
+    check("fast.both.key", pixel(dst, 0, 0), 0x00ff00ffu);
     check("fast.both.copy", pixel(dst, 1, 1), 0x00111111u);
     check("fast.both.high", pixel(dst, 2, 1), 0x7fff00ffu);
     /* キーを決めない転送なら全部写る。 */
