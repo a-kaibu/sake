@@ -512,6 +512,7 @@ name = "CreateWindowExA"
 args = 12
 contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。WS_CLIPSIBLINGS と題名の欄・システムメニュー・最小化のボタンのあるものは様式をそのままに拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は送らない) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。最後のエラーは、IDI_APPLICATION のクラスの重なるウィンドウなら最初のメッセージの前に ERROR_INVALID_HANDLE にし、続けてプロセスで最初の GetSystemMetrics の準備 (AdjustWindowRect(Ex) と共にする) がまだなら 0 にし、スレッドに他のウィンドウが無ければ WM_NCCREATE の後でも 0 にする。"
 unsupported = [
+    "W で登録したクラス",
     "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し",
     "測っていないクラスのアイコン",
     "隠れたポップアップ以外の様式",
@@ -1104,7 +1105,7 @@ module = "user32"
 name = "GetClassInfoA"
 args = 3
 contract = "モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (様式・手続き・クラスの追加のバイト 0・ウィンドウの追加のバイト・登録したモジュール・アイコン・カーソル・背景・メニューの名前 NULL・名前は問うたポインタ) を書いてアトムを返し、最後のエラーは変えない。無い (別のモジュールも) なら WNDCLASSA を書かずに 0 と ERROR_CLASS_DOES_NOT_EXIST。"
-unsupported = ["NULL のモジュール (システムのクラスを問う)", "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)", "256 バイトを超える名前", "書けない WNDCLASSA"]
+unsupported = ["W で登録したクラス", "NULL のモジュール (システムのクラスを問う)", "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)", "256 バイトを超える名前", "書けない WNDCLASSA"]
 verified = ["delphiapp.golden: missing, found, lower, atom, other_instance, gone"]
 
 [[api]]
@@ -4877,7 +4878,21 @@ unsupported = [
     "256 バイトを超える名前",
     "登録したメッセージと同じ名前",
 ]
-verified = ["window.golden: class.atom, class.again, class.again.error"]
+verified = ["window.golden: class.atom, class.again, class.again.error", "classexw.golden: cross_a_register"]
+
+[[api]]
+module = "user32"
+name = "RegisterClassExW"
+args = 1
+contract = "i386 の通常のゲストクラス。48 バイトの WNDCLASSEXW、所有者は実行ファイルで手続きも同じ像の中、様式・追加のバイト・メニュー・両アイコン・カーソル・背景は 0。UTF-16 の ASCII 名を大小区別なく同じ所有者の A と W で共有し、手続きは W として登録する。成功はアトムを返し最後のエラーは変えない。重複は 0 と ERROR_CLASS_ALREADY_EXISTS、同じ領域で cbSize だけ 44 にした場合は登録せず 0 と ERROR_INVALID_PARAMETER。読めない入力は sake のメモリ例外。W の問い合わせやウィンドウ作成には対応しない。"
+unsupported = [
+    "実行ファイルの通常の WNDCLASSEXW 以外",
+    "空の名前またはシステムのクラス",
+    "ASCII でないクラスの名前",
+    "終端込みで 256 語を超えるクラスの名前",
+    "登録したメッセージと同じ名前",
+]
+verified = ["classexw.golden: wide_register, folded_register, short_register, cross_w_register, cross_a_register"]
 
 [[api]]
 module = "user32"
@@ -5636,7 +5651,7 @@ module = "user32"
 name = "UnregisterClassA"
 args = 2
 contract = "名前 (大文字と小文字を区別しない) かアトムとモジュールでクラスを消して TRUE。無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。"
-unsupported = ["256 バイトを超える名前"]
+unsupported = ["W で登録したクラス", "256 バイトを超える名前"]
 verified = ["window.golden: unregister"]
 
 [[api]]

@@ -11,6 +11,7 @@
 //! 進める。
 
 pub mod api;
+mod class;
 mod defproc;
 pub mod frame;
 pub mod input;
@@ -196,9 +197,20 @@ impl Filter {
     }
 }
 
+/// クラスを登録した手続きの文字種。呼び出す側の API の文字種とは限らない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClassEncoding {
+    /// WNDCLASSA。
+    Ansi,
+    /// WNDCLASSEXW。
+    Wide,
+}
+
 /// ウィンドウクラス。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Class {
+    /// 手続きへ渡す文字種。
+    pub encoding: ClassEncoding,
     /// 名前 (大文字にした ASCII で比べる)。
     pub key: Vec<u8>,
     /// アトム。

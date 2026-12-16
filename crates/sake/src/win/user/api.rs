@@ -1,10 +1,11 @@
 //! user32 の関数の表と、クラス・ウィンドウの関数。メッセージとタイマの関数は [`super::msg`]。
 
+use super::class::{register_class_a, register_class_ex_w, require_ansi};
 use super::defproc::def_window_proc_a;
 use super::input_api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
 use super::msg::{dispatch_message_a, get_message_a, kill_timer, peek_message_a, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
-use super::{Class, Hwnd, Life, Rect, Window, class_key};
+use super::{Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -16,7 +17,7 @@ use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 38] = [
+pub static APIS: [Api; 39] = [
     api!("user32", "RegisterClassA", register_class_a, 1),
     api!("user32", "UnregisterClassA", unregister_class_a, 2),
     api!("user32", "GetClassInfoA", get_class_info_a, 3),
@@ -55,6 +56,7 @@ pub static APIS: [Api; 38] = [
     api!("user32", "EndPaint", end_paint, 2),
     api!("user32", "InvalidateRect", invalidate_rect, 3),
     api!("user32", "UpdateWindow", update_window, 1),
+    api!("user32", "RegisterClassExW", register_class_ex_w, 1),
 ];
 
 /// WM_NULL。
@@ -84,16 +86,10 @@ pub const WM_USER: u32 = 0x0400;
 
 /// WS_VISIBLE。
 pub const WS_VISIBLE: u32 = 0x1000_0000;
-/// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC。
-const CS_KNOWN: u32 = 0x0001 | 0x0002 | 0x0008 | super::paint::CS_OWNDC;
 /// SIZE_RESTORED。
 const SIZE_RESTORED: u32 = 0;
-/// WNDCLASSA の大きさ。
-const WNDCLASSA_LEN: usize = 40;
 /// 名前の長さの上限 (クラスの名前と題名)。
-const NAME_LIMIT: usize = 256;
-/// ウィンドウごとの追加のバイト数の上限。
-const EXTRA_LIMIT: u32 = 1024;
+pub(super) const NAME_LIMIT: usize = 256;
 /// GWL_* の番号。
 const GWL_WNDPROC: u32 = (-4i32).cast_unsigned();
 const GWL_HINSTANCE: u32 = (-6i32).cast_unsigned();
@@ -103,7 +99,7 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 /// システムのウィンドウクラスの名前 (大文字)。
-const SYSTEM_CLASSES: [&[u8]; 9] =
+pub(super) const SYSTEM_CLASSES: [&[u8]; 9] =
     [b"BUTTON", b"EDIT", b"STATIC", b"LISTBOX", b"COMBOBOX", b"SCROLLBAR", b"MDICLIENT", b"COMBOLBOX", b"#32770"];
 
 /// `addr` からの `N` 個の u32。読めなければその失敗。
@@ -175,50 +171,7 @@ pub(super) fn send(win: &Windows, hwnd: Hwnd, message: u32, wparam: Arg, lparam:
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS 以外の様式、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、メニューの名前、アトムで指定した名前、256 バイトを超える名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
-/// - 後: 同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す
-/// - 変える: env, win.user
-/// - 失敗: 変えうる env, win.user — WNDCLASSA と名前を読むために借りる。アトムを取った後でクラスを登録する前に止まることは無い
-/// - 順序: 名前を確かめてからアトムを取り、クラスを登録する
-fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]) -> Result<Reply, End> {
-    const API: &str = "RegisterClassA";
-    let fields = match words::<{ WNDCLASSA_LEN / 4 }>(win, env, wc)? {
-        Ok(fields) => fields,
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
-    };
-    let [style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu_name, class_name] = fields;
-    if style & !CS_KNOWN != 0 {
-        return Err(unsupported(API, "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC 以外の様式"));
-    }
-    if class_extra != 0 {
-        return Err(unsupported(API, "クラスの追加のバイト"));
-    }
-    if window_extra > EXTRA_LIMIT {
-        return Err(unsupported(API, "1024 バイトを超えるウィンドウの追加のバイト"));
-    }
-    if menu_name != 0 {
-        return Err(unsupported(API, "メニューの名前"));
-    }
-    let text = match name(win, env, at, API, class_name)? {
-        Ok(Ok(text)) => text,
-        Ok(Err(_)) => return Err(unsupported(API, "アトムで指定したクラスの名前")),
-        Err(reply) => return Ok(reply),
-    };
-    let key = class_key(&text);
-    if win.user.messages.contains_key(&key) {
-        return Err(unsupported(API, "登録したメッセージと同じ名前"));
-    }
-    if win.user.find_class(&key, instance).is_some() {
-        return win.fail(env, at.thread, WinError::CLASS_ALREADY_EXISTS, 0);
-    }
-    let atom = win.user.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    win.user.classes.insert(atom, Class { key, atom, instance, proc_addr, style, window_extra, icon, icon_replaced: false, background, cursor, windows: 0 });
-    Ok(Reply::Return(u32::from(atom)))
-}
-
-/// # 契約
-/// - 前: なし
-/// - 拒む: 256 バイトを超える名前か、kome の失敗なら `End`。読めなければ access violation
+/// - 拒む: W で登録したクラス、256 バイトを超える名前か、kome の失敗なら `End`。読めなければ access violation
 /// - 後: 無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
@@ -229,7 +182,9 @@ fn unregister_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [class_name,
         Err(reply) => return Ok(reply),
     };
     let Some(atom) = found else { return win.fail(env, at.thread, WinError::CLASS_DOES_NOT_EXIST, FALSE) };
-    if win.user.classes.get(&atom).is_some_and(|class| class.windows > 0) {
+    let class = win.user.classes.get(&atom).ok_or(state("消すクラスが無い"))?;
+    require_ansi("UnregisterClassA", class.encoding)?;
+    if class.windows > 0 {
         return win.fail(env, at.thread, WinError::CLASS_HAS_WINDOWS, FALSE);
     }
     win.user.classes.remove(&atom);
@@ -238,7 +193,7 @@ fn unregister_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [class_name,
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: NULL のモジュール (システムのクラスを問う)、SetClassLongA で替えたアイコンのクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
+/// - 拒む: W で登録したクラス、NULL のモジュール (システムのクラスを問う)、SetClassLongA で替えたアイコンのクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
 /// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前は NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
@@ -255,6 +210,7 @@ fn get_class_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [instance, cla
     let Some(class) = found.and_then(|atom| win.user.classes.get(&atom)) else {
         return win.fail(env, at.thread, WinError::CLASS_DOES_NOT_EXIST, 0);
     };
+    require_ansi(API, class.encoding)?;
     if class.icon_replaced {
         return Err(unsupported(API, "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)"));
     }
@@ -290,7 +246,7 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: [`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主、ポップアップのメニュー・メニューでないハンドル・他のウィンドウのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主、ポップアップのメニュー・メニューでないハンドル・他のウィンドウのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
 /// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::createerr createerr::the_default_host_matches_windows)
 /// - 変える: env, win.user
 /// - 失敗: 変えうる env, win.user — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
@@ -324,9 +280,11 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         Ok(Err(atom)) => win.user.classes.get(&atom).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
-    let Some(icon) = atom.and_then(|atom| win.user.classes.get(&atom)).map(|class| class.icon) else {
+    let Some(class) = atom.and_then(|atom| win.user.classes.get(&atom)) else {
         return win.fail(env, at.thread, WinError::CANNOT_FIND_WND_CLASS, 0);
     };
+    require_ansi(API, class.encoding)?;
+    let icon = class.icon;
     let entry_error = entry_error(win, API, icon, placement.overlapped)?;
     let Some(class) = atom.and_then(|atom| win.user.classes.get_mut(&atom)) else {
         return win.fail(env, at.thread, WinError::CANNOT_FIND_WND_CLASS, 0);

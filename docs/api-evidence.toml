@@ -215,3 +215,24 @@ domain = "Windows 2025 の i386 実測、0x6 の実行ファイルと読み込�
 # 固定の三行の標準出力 SHA-256 (CRLF): a087bd343f7fb3140f70256e80b1a9e039d10fc625e7ea382e390f7e6ec6defd
 # 通常の比較は引数なしで両方の手順を実行。分けた h/p も同じ三行を照合する。新しいネイティブ記録ではない。
 # kikizake de5b6585ab4c328613e8f34e2c150b744871fd12 の outptr-32/64 は成功と出力先への書き込みだけを補足 (基底との等値・最後のエラー・障害は測っていない)。
+
+[[check]]
+apis = ["user32!RegisterClassExW", "user32!RegisterClassA"]
+clauses = []
+kani = "user_ordinary_wide_class_layout"
+test = "sake::classexw measured_registration_rows_match_windows"
+domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重複、48 バイト領域で cbSize が 44 の拒否、別名の W 登録後の同名 A 重複。成否・直後の最後のエラーを参照実行器と強制した二つの Wasm 段で照合。Kani は W 記述子の判定と値だけ。"
+# Windows 2025: https://github.com/a-kaibu/sake/actions/runs/49916241161/job/153842585528
+# 観測用コミット: 90badd3624ef24aaa29d19c827b231de258c80df
+# 観測時の EXE SHA-256: 2e4e95a62a7bdb0d15fb5c076c6c4357a704087d669a604830b7088395196366
+# 登録の五行だけの SHA-256 (CRLF): f1446008e07c0d0b4c60fe2886728a342f62bd5b667fbb89732f905c44804331
+# 元の w/s/a は別プロセス。classexw は問い合わせを省いた別の PE で、三手順と引数なしの通しを比較。
+# W の照会で所有者と手続きの一致、短い宣言の後は未登録、A の照会で所有者の一致も観測したが、
+# A 用手続きの値は測っていない。これらの照会の出力は golden にも実装の成功範囲にも含めない。
+
+[[check]]
+apis = ["user32!GetClassInfoA", "user32!CreateWindowExA", "user32!UnregisterClassA"]
+clauses = []
+kani = "user_ansi_class_gate"
+test = "sake::classexw unsupported_crossings_stop_by_name_and_atom"
+domain = "sake 限定の境界。W のクラスを名前でもアトムでも、A 用の出力・ウィンドウ作成・解除の前で明示的に止める。Windows の拒否を意味しない。Kani は文字種の判定だけ。"
