@@ -1,0 +1,89 @@
+name: Capture image address ownership (temporary)
+
+on:
+  push:
+    branches:
+      - dot/module-owner-native-capture
+
+permissions:
+  contents: read
+
+jobs:
+  module-owner-native:
+    if: github.repository == 'a-kaibu/sake' && github.event_name == 'push' && github.ref == 'refs/heads/dot/module-owner-native-capture'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Build the observation PE and DLL
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $dest = Join-Path $env:RUNNER_TEMP 'module-owner-fixture'
+          $buildLog = Join-Path $env:RUNNER_TEMP 'module-owner-build.txt'
+          foreach ($tool in @('clang.exe', 'lld-link.exe', 'llvm-dlltool.exe')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $env:SAKE_LLVM_BIN $tool))) { throw 'Required LLVM tool not available' }
+          }
+          & cargo run -q --locked -p sake-guestbuild --example capture_module_owner -- $dest *> $buildLog
+          if ($LASTEXITCODE -ne 0) { throw 'Reviewed fixture build failed' }
+      - name: Read bounded ownership results
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Assert-Pe32([string]$path, [bool]$dll) {
+            $pe = [IO.File]::ReadAllBytes($path)
+            if ($pe.Length -lt 96 -or [BitConverter]::ToUInt16($pe, 0) -ne 0x5a4d) { throw 'Fixture is not PE' }
+            $offset = [BitConverter]::ToInt32($pe, 0x3c)
+            if ($offset -lt 0 -or $offset -gt ($pe.Length - 26) -or
+                [BitConverter]::ToUInt32($pe, $offset) -ne 0x4550 -or
+                [BitConverter]::ToUInt16($pe, ($offset + 4)) -ne 0x14c -or
+                [BitConverter]::ToUInt16($pe, ($offset + 24)) -ne 0x10b) { throw 'Fixture is not i386 PE32' }
+            $hasDllBit = ([BitConverter]::ToUInt16($pe, ($offset + 22)) -band 0x2000) -ne 0
+            if ($hasDllBit -ne $dll) { throw 'Unexpected EXE/DLL fixture kind' }
+          }
+          $dest = Join-Path $env:RUNNER_TEMP 'module-owner-fixture'
+          $exe = Join-Path $dest 'capture_module_owner.exe'
+          $dll = Join-Path $dest 'capture_owner_image.dll'
+          Assert-Pe32 $exe $false
+          Assert-Pe32 $dll $true
+          $rows = [Collections.Generic.List[string]]::new()
+          $flag = '0x0000000[01]'
+          $fields = " ok=$flag owner=$flag null=$flag replaced=$flag canaries=$flag error=0x[0-9a-f]{8}\r\n"
+          foreach ($case in @('h', 'p')) {
+            $start = [Diagnostics.ProcessStartInfo]::new()
+            $start.FileName = $exe
+            $start.WorkingDirectory = $dest
+            $start.UseShellExecute = $false
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $start.Environment.Clear()
+            $start.Environment['SystemRoot'] = $env:SystemRoot
+            $start.Environment['windir'] = $env:windir
+            $start.ArgumentList.Add($case)
+            $proc = [Diagnostics.Process]::Start($start)
+            try {
+              if (-not $proc.WaitForExit(5000)) { $proc.Kill(); throw 'Observation process timed out' }
+              $output = $proc.StandardOutput.ReadToEnd()
+              $err = $proc.StandardError.ReadToEnd()
+              if ($proc.ExitCode -ne 42 -or $err.Length -ne 0 -or $output.Length -gt 400) { throw 'Unexpected observation process outcome' }
+            } finally {
+              $proc.Dispose()
+            }
+            $pattern = if ($case -eq 'h') { "\Aexe${fields}dll${fields}\z" } else { "\Aprivate${fields}\z" }
+            if ($output -cnotmatch $pattern) { throw 'Unexpected observation rows' }
+            foreach ($line in ($output.Substring(0, $output.Length - 2) -split "`r`n")) { $rows.Add($line) }
+          }
+          if ($rows.Count -ne 3) { throw 'Incomplete observation matrix' }
+          Write-Output ("exe_sha256=" + (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant())
+          Write-Output ("dll_sha256=" + (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash.ToLowerInvariant())
+          $rows | Write-Output
