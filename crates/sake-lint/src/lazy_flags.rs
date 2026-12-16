@@ -89,7 +89,7 @@ pub fn flags_slot_owners(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 抜けるときにレジスタと一緒に EFLAGS の欄を直に書く (遅延したフラグの欄を残す)。
 pub(crate) fn flags_stored_beside_registers(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/tier.rs", |text| text.replacen("        self.store_flags(&step);\n        self.store_eip(step.after.eip);", "        self.store_word(abi::FLAGS, step.after.flags);\n        self.store_eip(step.after.eip);", 1));
+    repo.edit("crates/sake-wasm/src/tier.rs", |text| text.replacen("        self.store_flags(&step);", "        self.store_word(abi::FLAGS, step.after.flags);", 1));
 }
 
 /// 自己試験: baseline の入口で作った EFLAGS を書くのに LAZY_OP を 0 にしない (読むのも隣の欄の名で書く)。
