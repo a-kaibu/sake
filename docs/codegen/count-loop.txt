@@ -42,36 +42,8 @@ stop Branch, end 0x1003
 > I32And
 > If { blockty: Empty }
     I32Const { value: 0 }
-    LocalGet { local_index: 3 }
-    I32Store m0+4
-    I32Const { value: 0 }
     I32Const { value: 4096 }
     I32Store m0+32
-    LocalGet { local_index: 1 }
-    I64Const { value: 0 }
-    I64Ne
-    If { blockty: Empty }
-      I32Const { value: 0 }
-      LocalGet { local_index: 10 }
-      I32Store m0+36
-      I32Const { value: 0 }
-      I32Const { value: 12 }
-      I32Store m0+120
-      I32Const { value: 0 }
-      LocalGet { local_index: 69 }
-      I32Store m0+124
-      I32Const { value: 0 }
-      LocalGet { local_index: 70 }
-      I32Store m0+128
-    End
-    I32Const { value: 0 }
-    I32Const { value: 0 }
-    I64Load m0+112
-    LocalGet { local_index: 1 }
-    I64Const { value: 0 }
-    I64Add
-    I64Add
-    I64Store m0+112
     I32Const { value: 4 }
     Return
   End
@@ -203,8 +175,6 @@ stop Branch, end 0x1003
   I32Const { value: 0 }
   I64Load m0+112
   LocalGet { local_index: 1 }
-  I64Const { value: 0 }
-  I64Add
   I64Add
   I64Store m0+112
   I32Const { value: 5 }
