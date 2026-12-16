@@ -488,8 +488,8 @@ pub(super) fn blt(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dest, sour
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 面でない、主面、読み書きできない画素なら `End`
-/// - 後: 転送先の帯を読み、転送元の帯を色のキーと全ビットが一致する画素を除いて写し、書き戻した
+/// - 拒む: 面でない、主面、読み書きできない画素、上の 8 ビットが 0 でない画素の色のキーでの転送なら `End`
+/// - 後: 転送先の帯を読み、転送元の帯を色のキーを除いて写して書き戻した
 /// - 変える: env
 /// - 失敗: 変えうる env — 帯を読むために借りるか、書く途中で止まる
 /// - 順序: 両方の帯を読んでから写し、最後に書き戻す
@@ -504,7 +504,9 @@ pub(super) fn copy(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this
     };
     let origin = read_band(win, env, api, surface(win, api, source)?, transfer.from)?;
     let mut target = read_band(win, env, api, surface(win, api, this)?, transfer.to)?;
-    // kikizake DDRAW.KEY.BITS: 32 ビットの画素は上位バイトも含めて blit::copy で比較する。
+    if transfer.key.is_some() && blit::has_high_bits(&origin.bytes, origin.plane, origin.rect) {
+        return Err(unsupported(api, "上の 8 ビットが 0 でない画素の色のキーでの転送"));
+    }
     let moved = Transfer { from: origin.rect, to: target.rect, key: transfer.key };
     blit::copy(&mut target.bytes, target.plane, &origin.bytes, origin.plane, moved, clip.as_deref()).ok_or(state("確かめた転送ができない"))?;
     write_band(win, env, &target)?;

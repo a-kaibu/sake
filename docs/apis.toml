@@ -3651,7 +3651,7 @@ verified = ["ddraw.golden: add_ref"]
 module = "ddraw"
 name = "IDirectDrawSurface7::Blt"
 args = 6
-contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、大きさの違う矩形は拡大か縮小をする: 縮小は整数の商と剰余の誤差拡散 (実機: ddstretch.golden)、整数倍の拡大は画素を繰り返す (実機: ddstretch.golden)。非整数倍の拡大は実機の描画基盤で結果が変わるので、kikizake の計測機 (windows-2025) の規則 ((2x+1)×元 − 1) ÷ (2×先) の切り捨てに従う。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。 DDBLT_KEYSRC は転送元の面のキーと全ビットが一致する画素を写さず、キーを決めていなければ DDERR_INVALIDPARAMS。DDBLT_KEYDEST は DDERR_INVALIDPARAMS (宛先のキーは決められない)。 転送先にクリッパを付けていればその矩形の中だけに写し、クリッパにリストを決めていなければ DDERR_NOCLIPLIST (実機: ddclip.golden)。重なる矩形の並びの正規化は測っていない。"
+contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、大きさの違う矩形は拡大か縮小をする: 縮小は整数の商と剰余の誤差拡散 (実機: ddstretch.golden)、整数倍の拡大は画素を繰り返す (実機: ddstretch.golden)。非整数倍の拡大は実機の描画基盤で結果が変わるので、kikizake の計測機 (windows-2025) の規則 ((2x+1)×元 − 1) ÷ (2×先) の切り捨てに従う。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。 DDBLT_KEYSRC は転送元の面のキーと同じ画素を写さず、キーを決めていなければ DDERR_INVALIDPARAMS。DDBLT_KEYDEST は DDERR_INVALIDPARAMS (宛先のキーは決められない)。 転送先にクリッパを付けていればその矩形の中だけに写し、クリッパにリストを決めていなければ DDERR_NOCLIPLIST (実機: ddclip.golden)。重なる矩形の並びの正規化は測っていない。"
 unsupported = [
     "DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ",
     "DDBLTFX を伴う転送",
@@ -3663,6 +3663,7 @@ unsupported = [
     "Lock した面への転送か、Lock した面からの転送",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
+    "上の 8 ビットが 0 でない画素の色のキーでの転送",
     "主面の画素への直のアクセス",
     "クリッパの無い主面への転送",
     "ウィンドウを決めていないクリッパの主面への転送",
@@ -3678,7 +3679,7 @@ verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill
 module = "ddraw"
 name = "IDirectDrawSurface7::BltFast"
 args = 6
-contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと全ビットが一致する画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
+contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
 unsupported = [
     "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ",
     "形式の違う面の間の BltFast",
@@ -3688,6 +3689,7 @@ unsupported = [
     "Lock した面への転送か、Lock した面からの転送",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
+    "上の 8 ビットが 0 でない画素の色のキーでの転送",
 ]
 verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
 
@@ -6789,7 +6791,7 @@ verified = ["d3d7zbuf.golden: attach"]
 module = "ddraw"
 name = "IDirectDrawSurface::BltFast"
 args = 6
-contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと全ビットが一致する画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
+contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
 unsupported = [
     "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ",
     "形式の違う面の間の BltFast",
@@ -6799,6 +6801,7 @@ unsupported = [
     "Lock した面への転送か、Lock した面からの転送",
     "種類の違う DirectDraw のオブジェクト",
     "DirectDraw のオブジェクトでないポインタ",
+    "上の 8 ビットが 0 でない画素の色のキーでの転送",
 ]
 verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
 

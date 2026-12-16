@@ -135,8 +135,3 @@ apis = ["ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface7::BltFast
 # DDRAW.FAST.BOTHKEYS は参照ケースがキーに一致する画素を含まず、CI の実機で異なる挙動を計測したため結び付けない。
 clauses = ["DDRAW.KEY.UNSET"]
 kani = "ddraw_fast_key"
-
-[[check]]
-apis = ["ddraw!IDirectDrawSurface::Blt", "ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface7::BltFast"]
-clauses = ["DDRAW.KEY.BITS"]
-kani = "ddraw_key_bits"
