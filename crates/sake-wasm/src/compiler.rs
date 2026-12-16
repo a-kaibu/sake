@@ -1,0 +1,118 @@
+//! 最適化の段のコンパイラ。x86 の命令バイトから一つの基本ブロックを作る。実行、置き場、
+//! 頁の世代、baseline への切り替えは [`crate::dispatch`] の仕事。ここでは何も実行しない。
+//!
+//! ```
+//! use sake_wasm::compiler::Compiler;
+//!
+//! let compiler = Compiler::default();
+//! let compiled = compiler.compile(0x1000, &[0x01, 0xC8, 0xC3], None).unwrap(); // add eax,ecx; ret
+//! assert_eq!((compiled.block.insts, compiled.block.bytes), (2, 3));
+//! assert!(compiled.block.wasm.starts_with(b"\0asm"));
+//! ```
+
+use sake_meter::{Frame, Meter, Off, Phase};
+use sake_ssa::lift::lift_bytes;
+
+use crate::head::{Head, Imports};
+use crate::tier::{self, Prepared};
+use crate::translate::Block;
+
+pub use sake_cpu::exec::Gate;
+pub use sake_ssa::ir::Stop;
+
+/// 翻訳時にだけ選ぶ最適化。通常は両方行い、比較試験で一つずつ外せる。
+/// 命令の解読・持ち上げ・状態の復元・妥当性の検査は常に行う。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Passes {
+    /// 定数畳み込み・共通部分式などの簡約 (重複ロードを除いた後の再簡約も含む)。
+    pub simplify: bool,
+    /// 同じ番地の重複ロードを除く。
+    pub dedupe_loads: bool,
+}
+
+impl Default for Passes {
+    fn default() -> Self {
+        Self { simplify: true, dedupe_loads: true }
+    }
+}
+
+/// 翻訳の履歴やゲストの状態を持たない。最適化の選択と module の頭は生成時に固定する。
+#[derive(Debug)]
+pub struct Compiler {
+    head: Head,
+    pub(crate) passes: Passes,
+}
+
+impl Default for Compiler {
+    fn default() -> Self {
+        Self::new(Passes::default())
+    }
+}
+
+/// 入力のうち翻訳した範囲と、最適化後の Guest SSA の計数。
+#[derive(Debug, PartialEq, Eq)]
+pub struct Compiled {
+    /// 実行時と同じ ABI の module。入力の先頭から `block.bytes` バイトだけ翻訳した。
+    pub block: Block,
+    /// このブロックの終わり方。入力がちょうど尽きた場合も次の命令を読めないので Undecodable。
+    pub stop: Stop,
+    /// 簡約と重複の除去の後の値の数。
+    pub nodes: usize,
+    /// 残った作用の数。
+    pub effects: usize,
+    /// 重複ロードを除き、もう一度簡約したか。
+    pub deduped: bool,
+}
+
+/// 最適化の段がブロックを返さなかった理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Error {
+    /// 最初の命令を解読できない (Undecodable) か、解読したが持ち上げられない (Unlifted)。
+    Empty(Stop),
+    /// 持ち上げたが module を作れない。
+    Unemitted,
+}
+
+impl Compiler {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 選んだ最適化を翻訳時にだけ用いる。実行時の切り替えは生成しない @test(the_default_compiler_enables_both_optional_passes)
+    #[must_use]
+    pub fn new(passes: Passes) -> Self {
+        Self { head: Head::new(Imports::Memory), passes }
+    }
+
+    /// `start` に置いた `bytes` から一つの基本ブロックを翻訳する。実行器の読み出しの代わりに
+    /// バイト列を解読し、同じ持ち上げ・簡約・重複ロードの除去・Wasm 生成を行う。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 先頭で止まれば Empty、持ち上げたが module を作れなければ Unemitted
+    /// - 後: 最大 [`sake_ssa::lift::LIMIT`] 命令。先頭以外の gate、読めない命令、持ち上げられない命令の手前か、分岐の直後までの module と計数 @test(the_compiler_reports_why_it_has_no_block) @test(the_compiler_respects_gate_limit_and_wrapping_addresses) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
+    pub fn compile(&self, start: u32, bytes: &[u8], gate: Option<Gate>) -> Result<Compiled, Error> {
+        let lifted = lift_bytes(start, bytes, gate);
+        let prepared = tier::optimize(lifted, self.passes, &mut Off);
+        let block = self.emit(&prepared, &mut Off)?;
+        let ir = &prepared.block;
+        Ok(Compiled { block, stop: ir.stop, nodes: ir.nodes.len(), effects: ir.effects.len(), deduped: prepared.deduped })
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 命令がなければ Empty、module を作れなければ Unemitted
+    /// - 後: 最適化の段の module とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる
+    /// - 変える: meter
+    /// - 失敗: 変えうる meter — 生成を試みたときだけ Emit の枠に入る
+    pub(crate) fn emit<R: Meter + ?Sized>(&self, prepared: &Prepared, meter: &mut R) -> Result<Block, Error> {
+        let ir = &prepared.block;
+        if ir.steps.is_empty() {
+            return Err(Error::Empty(ir.stop));
+        }
+        let open = meter.enter(Frame::Phase(Phase::Emit));
+        let wasm = tier::module(&self.head, ir);
+        meter.leave(open);
+        let wasm = wasm.ok_or(Error::Unemitted)?;
+        let simd = ir.effects.iter().any(|effect| effect.touches_xmm());
+        Ok(Block { start: ir.start, end: ir.end, insts: ir.steps.len(), bytes: ir.end.wrapping_sub(ir.start), wasm, simd })
+    }
+}
