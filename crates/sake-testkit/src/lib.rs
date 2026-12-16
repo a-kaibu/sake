@@ -1579,6 +1579,9 @@ pub const TICKCOUNT_GOLDEN: &[u8] = include_bytes!("../../../guest/tickcount.gol
 /// `guest/tickcount.c` の終了コード。
 pub const TICKCOUNT_EXIT: u32 = 42;
 
+/// Windows 実機で採取する安定した API の性質 (起動時刻と 32 ビットの境を仮定しない)。
+pub const TICKCOUNT64_NATIVE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tickcount64_native.exe"));
+
 /// MCI の文字列の命令 (mciSendStringA)を確かめるゲスト (`guest/mcistring.c`)。
 pub const MCISTRING: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mcistring.exe"));
 /// `guest/mcistring.c` を Windows 実機で動かしたときの標準出力。

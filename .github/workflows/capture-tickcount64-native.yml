@@ -1,0 +1,76 @@
+name: Capture tickcount64 Windows evidence (temporary)
+
+on:
+  push:
+    branches:
+      - dot/tickcount64-native-capture
+
+permissions:
+  contents: read
+
+jobs:
+  tickcount64-native:
+    if: github.repository == 'a-kaibu/sake' && github.event_name == 'push' && github.ref == 'refs/heads/dot/tickcount64-native-capture'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Build the reviewed x86 fixture
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $buildLog = Join-Path $env:RUNNER_TEMP 'tick64-build.txt'
+          & rustup show active-toolchain *> $buildLog
+          if ($LASTEXITCODE -ne 0) {
+            & rustup toolchain install *> $buildLog
+            if ($LASTEXITCODE -ne 0) { throw 'Pinned Rust toolchain not available' }
+          }
+          foreach ($name in @('clang.exe', 'lld-link.exe', 'llvm-dlltool.exe')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $env:SAKE_LLVM_BIN $name))) { throw 'Required LLVM tool not available' }
+          }
+          & cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest *> $buildLog
+          if ($LASTEXITCODE -ne 0) { throw 'Guest build failed (check the normal build separately)' }
+          & cargo build -q --locked -p sake-testkit --bin exit-code *> $buildLog
+          if ($LASTEXITCODE -ne 0) { throw 'Exit-code harness build failed' }
+      - name: Read the four native invariants
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $fixture = 'target/guest/tickcount64_native.exe'
+          $runner = 'target/debug/exit-code.exe'
+          $out = Join-Path $env:RUNNER_TEMP 'tick64-native.stdout'
+          $err = Join-Path $env:RUNNER_TEMP 'tick64-native.stderr'
+          $runnerErr = Join-Path $env:RUNNER_TEMP 'tick64-harness.stderr'
+          $pe = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $fixture).Path)
+          if ($pe.Length -lt 96 -or [BitConverter]::ToUInt16($pe, 0) -ne 0x5a4d) { throw 'Fixture is not PE' }
+          $offset = [BitConverter]::ToInt32($pe, 0x3c)
+          if ($offset -lt 0 -or $offset -gt ($pe.Length - 26) -or
+              [BitConverter]::ToUInt32($pe, $offset) -ne 0x4550 -or
+              [BitConverter]::ToUInt16($pe, ($offset + 4)) -ne 0x14c -or
+              [BitConverter]::ToUInt16($pe, ($offset + 24)) -ne 0x10b) { throw 'Fixture is not PE32 i386' }
+          $exitText = (& $runner $fixture $out $err 2> $runnerErr | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $exitText -notmatch '^[0-9]{1,10}$') { throw 'Native exit-code wrapper failed' }
+          if ((Get-Item -LiteralPath $out).Length -gt 256 -or (Get-Item -LiteralPath $err).Length -ne 0) { throw 'Unexpected native output format' }
+          $rows = @(Get-Content -LiteralPath $out -Encoding Ascii)
+          $expected = @('monotonic', 'low_word', 'last_error', 'advances')
+          if ($rows.Count -ne $expected.Count) { throw 'Unexpected native output count' }
+          for ($i = 0; $i -lt $expected.Count; $i++) {
+            if ($rows[$i] -cnotmatch ('^' + $expected[$i] + '=[01]$')) { throw 'Unexpected native output key/value' }
+          }
+          Write-Output ("fixture_sha256=" + (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant())
+          Write-Output ("exit=" + $exitText)
+          $rows | Write-Output
+          if ($exitText -ne '42' -or @($rows | Where-Object { $_.EndsWith('=0') }).Count -ne 0) {
+            throw 'Native fixture reported a failed invariant; observed allowlisted fields are above'
+          }
