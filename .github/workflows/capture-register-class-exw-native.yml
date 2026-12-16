@@ -1,0 +1,92 @@
+name: Capture local wide class registration (temporary)
+
+on:
+  push:
+    branches:
+      - dot/register-class-exw-native-capture
+
+permissions:
+  contents: read
+
+jobs:
+  wide-class-native:
+    if: github.repository == 'a-kaibu/sake' && github.event_name == 'push' && github.ref == 'refs/heads/dot/register-class-exw-native-capture'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Build the reviewed i386 observation
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $dest = Join-Path $env:RUNNER_TEMP 'wide-class-fixture'
+          $buildLog = Join-Path $env:RUNNER_TEMP 'wide-class-build.txt'
+          foreach ($tool in @('clang.exe', 'lld-link.exe', 'llvm-dlltool.exe')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $env:SAKE_LLVM_BIN $tool))) { throw 'Required LLVM tool not available' }
+          }
+          & cargo run -q --locked -p sake-guestbuild --example capture_register_class_ex_w -- $dest *> $buildLog
+          if ($LASTEXITCODE -ne 0) { throw 'Reviewed fixture build failed' }
+      - name: Read only the nine scalar observations
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = Join-Path $env:RUNNER_TEMP 'wide-class-fixture'
+          $fixture = Join-Path $dest 'capture_register_class_ex_w.exe'
+          $pe = [IO.File]::ReadAllBytes($fixture)
+          if ($pe.Length -lt 96 -or [BitConverter]::ToUInt16($pe, 0) -ne 0x5a4d) { throw 'Fixture is not PE' }
+          $offset = [BitConverter]::ToInt32($pe, 0x3c)
+          if ($offset -lt 0 -or $offset -gt ($pe.Length - 26) -or
+              [BitConverter]::ToUInt32($pe, $offset) -ne 0x4550 -or
+              [BitConverter]::ToUInt16($pe, ($offset + 4)) -ne 0x14c -or
+              [BitConverter]::ToUInt16($pe, ($offset + 24)) -ne 0x10b -or
+              (([BitConverter]::ToUInt16($pe, ($offset + 22)) -band 0x2000) -ne 0)) {
+            throw 'Fixture is not an i386 PE32 executable'
+          }
+          $flag = '0x0000000[01]'
+          $scalar = '0x[0-9a-f]{8}'
+          $registration = " registered=$flag error=$scalar"
+          $wide = " found=$flag owner=$flag same_proc=$flag size=$scalar style=$scalar class_extra=$scalar window_extra=$scalar error=$scalar"
+          $ansi = " found=$flag owner=$flag error=$scalar"
+          $rows = [Collections.Generic.List[string]]::new()
+          foreach ($mode in @('w', 's', 'a')) {
+            $start = [Diagnostics.ProcessStartInfo]::new()
+            $start.FileName = $fixture
+            $start.WorkingDirectory = $dest
+            $start.UseShellExecute = $false
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $start.Environment.Clear()
+            $start.Environment['SystemRoot'] = $env:SystemRoot
+            $start.Environment['windir'] = $env:windir
+            $start.ArgumentList.Add($mode)
+            $proc = [Diagnostics.Process]::Start($start)
+            try {
+              if (-not $proc.WaitForExit(5000)) { $proc.Kill(); throw 'Observation process timed out' }
+              $output = $proc.StandardOutput.ReadToEnd()
+              $err = $proc.StandardError.ReadToEnd()
+              if ($proc.ExitCode -ne 42 -or $err.Length -ne 0 -or $output.Length -gt 640) { throw 'Unexpected observation process outcome' }
+            } finally {
+              $proc.Dispose()
+            }
+            $expected = switch ($mode) {
+              'w' { @("wide_register$registration", "folded_register$registration", "wide_membership$wide") }
+              's' { @("short_register$registration", "short_membership$wide") }
+              'a' { @("cross_w_register$registration", "cross_a_membership$ansi", "cross_a_register$registration", "cross_w_membership$wide") }
+            }
+            $pattern = '\A' + ($expected -join '\r\n') + '\r\n\z'
+            if ($output -cnotmatch $pattern) { throw 'Unexpected observation rows' }
+            foreach ($line in ($output.Substring(0, $output.Length - 2) -split "`r`n")) { $rows.Add($line) }
+          }
+          if ($rows.Count -ne 9) { throw 'Incomplete observation matrix' }
+          Write-Output ("fixture_sha256=" + (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant())
+          $rows | Write-Output
