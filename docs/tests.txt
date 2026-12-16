@@ -18,6 +18,7 @@ sake win::dsound::gain::tests::mono_preserves_silence_and_ignores_pan
 sake win::dsound::gain::tests::stereo_applies_volume_and_pan
 sake win::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake win::gdi::device::dibits::tests::all_scanline_orders_and_offsets
+sake win::gdi::draw::tests::color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band
 sake win::gdi::draw::tests::scaled_pixels_match_pointwise_reduction
 sake win::gdi::draw::tests::scaled_spans_cover_rounding_boundaries
 sake win::gdi::draw::tests::window_copy_rows_match_pointwise
