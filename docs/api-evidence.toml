@@ -191,3 +191,13 @@ apis = ["kernel32!GetTickCount64"]
 clauses = []
 test = "sake::tickcount64 native_clock_invariants_match_windows"
 domain = "同じ i686 ゲストを Windows 実機と参照・二つの Wasm 翻訳段で実行。単調性、32 ビット値が前後の 64 ビット値の間にあること、最後のエラー保持、時間経過を比較。実機の稼働時間の絶対値や 32 ビット境界の実機観測は含まない。"
+
+[[check]]
+apis = ["user32!GetSystemMetrics"]
+clauses = []
+kani = "user_metric_wide_history_scope"
+test = "sake::metricwide observed_metric_transitions_match_windows"
+domain = "Windows 2025 の同じ i686 ゲストを8プロセスで観測した数値。LoadStringW の正の容量の全文、切詰め、空欄、ない塊と、一般の準備が済んだ場合。SM_CYCAPTION と SM_CXSIZE の初回と再呼出しの値、最後のエラー、参照実行器と二つの Wasm 段を照合。他の共有 API の範囲は広げない。"
+# Windows 2025: https://github.com/a-kaibu/sake/actions/runs/49861392328/job/153646852266
+# 観測用コミット: d209c82d6918c0e81e9a6e67252ac3bfecb4fcc5
+# PE SHA-256: 4deb436f8c58bcec5851580f72e03a31703a9a0a255d0c6a54411c758959ffbb

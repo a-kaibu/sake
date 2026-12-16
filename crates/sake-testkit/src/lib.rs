@@ -1327,6 +1327,9 @@ pub const METRICS_GOLDEN: &[u8] = include_bytes!("../../../guest/metrics.golden"
 /// `guest/metrics.c` の終了コード。
 pub const METRICS_EXIT: u32 = 42;
 
+/// LoadStringW の戻り方と GetSystemMetrics の準備を測った i686 ゲスト。
+pub const METRICWIDE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/metrics_loadstring_outcomes_capture.exe"));
+
 /// GetDeviceCaps の全ての番号を読むゲスト (`guest/devcaps.c`)。
 pub const DEVCAPS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/devcaps.exe"));
 /// `guest/devcaps.c` を Windows 実機で動かしたときの標準出力。

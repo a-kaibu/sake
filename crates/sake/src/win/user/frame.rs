@@ -78,13 +78,73 @@ pub enum Once {
     Unknown,
 }
 
+/// GetSystemMetrics だけで使える LoadStringW の観測を、共有する呼出しの状態と区別する。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum History {
+    #[default]
+    Pending,
+    SharedPending,
+    WidePending,
+    Done,
+    Unknown,
+}
+
+impl History {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 未処理の実測の準備か
+    const fn awaiting(self) -> bool {
+        matches!(self, Self::Pending | Self::SharedPending | Self::WidePending)
+    }
+
+    /// # 契約
+    /// - 前: LoadStringW 後の観測
+    /// - 後: 空の前置きなら W 限定の未処理、共有の前置きと混じれば不明。済みと不明は変えない
+    const fn after_wide(self) -> Self {
+        match self {
+            Self::Pending => Self::WidePending,
+            Self::SharedPending => Self::Unknown,
+            Self::WidePending | Self::Done | Self::Unknown => self,
+        }
+    }
+
+    /// # 契約
+    /// - 前: 共有する準備に対して測った別の呼出し
+    /// - 後: 未処理なら共有の前置き、W と混じれば不明。済みと不明は変えない
+    const fn after_shared_prefix(self) -> Self {
+        match self {
+            Self::Pending => Self::SharedPending,
+            Self::WidePending => Self::Unknown,
+            Self::SharedPending | Self::Done | Self::Unknown => self,
+        }
+    }
+
+    /// # 契約
+    /// - 前: 未測定の前置き
+    /// - 後: 未処理なら不明。済みと不明は変えない
+    const fn unmeasured(self) -> Self {
+        if self.awaiting() { Self::Unknown } else { self }
+    }
+
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 共有 API から見た準備。W 限定の観測は不明
+    const fn for_shared_api(self) -> Once {
+        match self {
+            Self::Pending | Self::SharedPending => Once::Pending,
+            Self::Done => Once::Done,
+            Self::WidePending | Self::Unknown => Once::Unknown,
+        }
+    }
+}
+
 /// GetSystemMetrics の、プロセスで一度だけの準備。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MetricsOnce {
     /// プロセスで最初の GetSystemMetrics。
-    called: Once,
+    called: History,
     /// プロセスで最初の [`ONCE_TRIGGERS`] の番号。
-    sized: Once,
+    sized: History,
 }
 
 /// プロセスで最初の GetSystemMetrics (と準備を共にする [`CALLED_SHARING`]) の前に呼んでも、それが最後のエラーを 0 に
@@ -123,9 +183,11 @@ const CALLED_SHARING: [&str; 3] = ["AdjustWindowRect", "AdjustWindowRectEx", "Cr
 /// 一度だけの準備を共にする関数 (guest/spifirst.c: SystemParametersInfoA の最初の呼び出しは GetSystemMetrics の最初の
 /// 呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最初の SM_CXSIZE と同じ準備)。
 const SHARING: [&str; 2] = ["GetSystemMetrics", "SystemParametersInfoA"];
-/// プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った番号 (guest/metrics.c の 0、guest/oncemetrics.c の
-/// SM_CXSIZE と guest/metricfirst.c の SM_MIDEASTENABLED)。
-const FIRST_MEASURED: [i32; 3] = [0, 0x1E, 0x4A];
+/// GetSystemMetrics の一般の準備を先に済ませる実測の番号 (guest/metrics.c)。
+const SM_CXSCREEN: i32 = 0;
+/// 題名と幅の要求番号。生成表の SM_CYCAPTION は番号ではなく実測した高さ。
+const CAPTION_INDEX: i32 = 4;
+const SM_CXSIZE: i32 = 0x1E;
 
 /// 番号が、一度だけの準備 ([`ONCE_TRIGGERS`]) を共にするか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,17 +215,35 @@ impl MetricsOnce {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `name` が準備を共にする関数なら変えない。他の関数は、それぞれの準備の測った前置きに無ければ `Pending` の準備を `Unknown` にする @test(the_metricfirst_scenario_translated_matches_windows)
+    /// - 後: 準備を共にする関数なら変えない。LoadStringW は未処理の準備を GetSystemMetrics 限定の観測に移す。他の関数は、測った前置きに無ければ未処理の準備を不明にする @test(the_metricfirst_scenario_translated_matches_windows) @test(sake::metricwide observed_metric_transitions_match_windows)
     /// - 変える: self
     pub fn saw(&mut self, name: &str) {
-        if SHARING.contains(&name) {
+        if !self.called.awaiting() && !self.sized.awaiting() {
             return;
         }
-        if self.called == Once::Pending && !MEASURED_PREFIX.contains(&name) && !CALLED_SHARING.contains(&name) {
-            self.called = Once::Unknown;
+        if SHARING.contains(&name) {
+            if name != "GetSystemMetrics" {
+                self.called = self.called.after_shared_prefix();
+                self.sized = self.sized.after_shared_prefix();
+            }
+            return;
         }
-        if self.sized == Once::Pending && !SIZED_PREFIX.contains(&name) {
-            self.sized = Once::Unknown;
+        if name == "LoadStringW" {
+            // 実測の範囲は正の容量で戻る呼出し (全文・切詰め・空欄・ない塊)。
+            // それ以外は LoadStringW の処理で End になり、後続のゲスト呼出しに進まない。
+            self.called = self.called.after_wide();
+            self.sized = self.sized.after_wide();
+            return;
+        }
+        if self.called.awaiting() {
+            self.called = if MEASURED_PREFIX.contains(&name) || CALLED_SHARING.contains(&name) {
+                self.called.after_shared_prefix()
+            } else {
+                self.called.unmeasured()
+            };
+        }
+        if self.sized.awaiting() {
+            self.sized = if SIZED_PREFIX.contains(&name) { self.sized.after_shared_prefix() } else { self.sized.unmeasured() };
         }
     }
 
@@ -174,7 +254,7 @@ impl MetricsOnce {
     /// - 後: その状態 @test(the_spifirst_scenario_translated_matches_windows)
     #[must_use]
     pub const fn called(&self) -> Once {
-        self.called
+        self.called.for_shared_api()
     }
 
     /// 最初の SM_CXSIZE と SPI_GETNONCLIENTMETRICS の準備の状態。
@@ -184,7 +264,7 @@ impl MetricsOnce {
     /// - 後: その状態 @test(the_spifirst_scenario_translated_matches_windows)
     #[must_use]
     pub const fn sized(&self) -> Once {
-        self.sized
+        self.sized.for_shared_api()
     }
 
     /// プロセスで最初の GetSystemMetrics の準備を共にする関数 ([`CALLED_SHARING`]) の `api` が、まだなら準備を済ませる。
@@ -196,9 +276,9 @@ impl MetricsOnce {
     /// - 変える: self
     /// - 失敗: 何も変えない @test(sake::onceadjust onceadjust::the_default_host_matches_windows)
     pub fn first(&mut self, api: &'static str) -> Result<bool, End> {
-        match self.called {
+        match self.called() {
             Once::Pending => {
-                self.called = Once::Done;
+                self.called = History::Done;
                 Ok(true)
             }
             Once::Done => Ok(false),
@@ -213,10 +293,24 @@ impl MetricsOnce {
     /// - 後: プロセスで最初の呼び出しの準備を `Done` にし、`sized` なら最初の SM_CXSIZE の準備も `Done` にする @test(the_spifirst_scenario_translated_matches_windows)
     /// - 変える: self
     pub fn done(&mut self, sized: bool) {
-        self.called = Once::Done;
+        self.called = History::Done;
         if sized {
-            self.sized = Once::Done;
+            self.sized = History::Done;
         }
+    }
+
+    /// 最初の SM_CXSCREEN は一般の準備だけを済ませる。W の後の SM_CYCAPTION は幅の観測を残す。
+    /// # 契約
+    /// - 前: 通る GetSystemMetrics の番号と幅の準備を消費するか
+    /// - 後: 一般と消費する幅の準備を済ませる。後続の W の観測範囲を広げない
+    /// - 変える: self
+    fn finish_metric(&mut self, index: i32, sized: bool) {
+        let seed = self.called == History::Pending && index == SM_CXSCREEN;
+        let caption_after_wide = self.sized == History::WidePending && index == CAPTION_INDEX;
+        if !sized && !seed && !caption_after_wide {
+            self.sized = self.sized.after_shared_prefix();
+        }
+        self.done(sized);
     }
 }
 
@@ -363,29 +457,43 @@ fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u3
         return Err(unsupported(API, "測った範囲の外の番号"));
     };
     let value = metric.value.cast_unsigned();
-    let once = win.user.metrics;
-    let called = match once.called {
-        Once::Pending if FIRST_MEASURED.contains(&index) => true,
-        Once::Pending => return Err(unsupported(API, "測っていない番号のプロセスで最初の呼び出し")),
-        Once::Unknown => return Err(unsupported(API, "測っていない user32 の関数の後の、プロセスで最初の呼び出し")),
-        Once::Done => false,
-    };
-    let sized = match (once.sized, role(index)) {
-        (Once::Pending, Role::Trigger) => true,
-        (Once::Done, _) | (Once::Pending | Once::Unknown, Role::Clean) => false,
-        (Once::Pending | Once::Unknown, Role::Unknown) => return Err(unsupported(API, "一度だけの準備 (SM_CXSIZE) を共にするか測っていない番号")),
-        (Once::Unknown, Role::Trigger) => return Err(unsupported(API, "測っていない user32 の関数の後の、一度だけの準備 (SM_CXSIZE) を共にする番号")),
-    };
+    let (called, sized) = metric_preparation(win.user.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
         (true, Some(_)) => return Err(unsupported(API, "最後のエラーを変える番号の一度だけの準備")),
         (false, error) => error,
     };
-    win.user.metrics.done(sized);
+    win.user.metrics.finish_metric(index, sized);
     match error {
         Some(error) => win.fail(env, at.thread, error, value),
         None => Ok(Reply::Return(value)),
     }
+}
+
+/// 二つの準備のうち、この GetSystemMetrics が消費するもの。W 経由では実測した番号だけ。
+///
+/// # 契約
+/// - 前: role は index の測った幅の準備の役割
+/// - 拒む: 未測定の番号、履歴、一度だけの準備は End
+/// - 後: 一般の準備と幅の準備を消費するか。状態を変えない @test(sake::metricwide observed_metric_transitions_match_windows)
+fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool, bool), End> {
+    const API: &str = "GetSystemMetrics";
+    let called = match once.called {
+        // 0・SM_CXSIZE・SM_MIDEASTENABLED は従来の実測。題名は空の前置きか W だけで測った。
+        History::Pending | History::SharedPending if matches!(index, SM_CXSCREEN | SM_CXSIZE | 0x4A) => true,
+        History::Pending | History::WidePending if index == CAPTION_INDEX => true,
+        History::Pending | History::SharedPending => return Err(unsupported(API, "測っていない番号のプロセスで最初の呼び出し")),
+        History::WidePending | History::Unknown => return Err(unsupported(API, "測っていない user32 の関数の後の、プロセスで最初の呼び出し")),
+        History::Done => false,
+    };
+    let sized = match (once.sized, role) {
+        (History::Pending | History::SharedPending, Role::Trigger) => true,
+        (History::WidePending, Role::Trigger) if index == SM_CXSIZE => true,
+        (History::Done, _) | (_, Role::Clean) => false,
+        (_, Role::Unknown) => return Err(unsupported(API, "一度だけの準備 (SM_CXSIZE) を共にするか測っていない番号")),
+        (History::WidePending | History::Unknown, Role::Trigger) => return Err(unsupported(API, "測っていない user32 の関数の後の、一度だけの準備 (SM_CXSIZE) を共にする番号")),
+    };
+    Ok((called, sized))
 }
 
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
@@ -657,3 +765,9 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     let fit = |value: i32, min: i32, max: i32| value.min(max).max(min).max(0);
     Some(Rect { left: rect.left, top: rect.top, right: rect.left.saturating_add(fit(width, min_x, max_x)), bottom: rect.top.saturating_add(fit(height, min_y, max_y)) })
 }
+
+#[cfg(kani)]
+mod proofs;
+
+#[cfg(test)]
+mod tests;
