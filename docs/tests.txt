@@ -39,6 +39,8 @@ sake win::picture::jpeg::idct::tests::range_limit_wraps_like_libjpeg
 sake win::picture::jpeg::tests::broken_jpegs_are_refused_or_decoded
 sake win::picture::jpeg::tests::every_measured_jpeg_decodes
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
+sake win::resource::tests::checked_entries_distinguish_empty_from_truncated
+sake win::resource::tests::wide_store_checks_the_written_range_before_mutating
 sake win::seh::tests::a_context_round_trips_the_thread_state
 sake win::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::seh::tests::each_disposition_leads_where_windows_goes
@@ -637,6 +639,8 @@ sake::loadex loadex::any_working_host_matches_windows
 sake::loadex loadex::the_default_host_matches_windows
 sake::loadstr loadstr::any_working_host_matches_windows
 sake::loadstr loadstr::the_default_host_matches_windows
+sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations
+sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest
 sake::locale locale::any_working_host_matches_windows
 sake::locale locale::the_default_host_matches_windows
 sake::locks locks::any_working_host_matches_windows

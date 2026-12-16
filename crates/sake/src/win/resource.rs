@@ -1,22 +1,31 @@
-//! 資源 (user32 の `LoadImageA`・`LoadStringA`)。
+//! 資源 (user32 の `LoadImageA`・`LoadStringA/W`)。
 //!
 //! 資源のディレクトリ (.rsrc) の無いモジュール (実行ファイルかゲストの DLL) から読もうとすると、
 //! Windows と同じく名前を見ずに NULL と ERROR_RESOURCE_DATA_NOT_FOUND を返す (guest/image.golden)。
 //! 資源のディレクトリのあるモジュール、系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
+use std::num::NonZeroU32;
+
+use sake_cpu::exec::MemFault;
+
 use super::api::{Api, At, api, unsupported};
-use super::error::WinError;
 use super::codepage::ansi;
+use super::error::WinError;
 use super::{Env, Reply, Windows};
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{Va, host_len};
+use crate::mem::Memory;
 use crate::pe::Key;
 use crate::run::CodePage;
 
-/// 資源の像の関数。
-pub static APIS: [Api; 2] = [
+#[cfg(kani)]
+mod proofs;
+
+/// 資源の関数。
+pub static APIS: [Api; 3] = [
     api!("user32", "LoadImageA", load_image_a, 6),
     api!("user32", "LoadStringA", load_string_a, 4),
+    api!("user32", "LoadStringW", load_string_w, 4),
 ];
 
 /// IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR の最大 (IMAGE_CURSOR)。
@@ -74,6 +83,25 @@ const BLOCK: u32 = 16;
 /// 文字列の表の塊として読む大きさの上限 (16 個の、長さ 65535 の文字列)。
 const BLOCK_LIMIT: u32 = 16 * (2 + 2 * 0xFFFF);
 
+/// 資源を共有する二つの入り口。新しい W だけは塊の 16 個すべての境界を確かめる。
+#[derive(Clone, Copy)]
+enum StringApi {
+    Ansi,
+    Wide,
+}
+
+impl StringApi {
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 止まった理由に載せる入り口の名前
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Ansi => "LoadStringA",
+            Self::Wide => "LoadStringW",
+        }
+    }
+}
+
 /// 文字列の資源を ANSI のバイトで読む。
 ///
 /// # 契約
@@ -88,30 +116,11 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
     let Ok(room) = u32::try_from(size) else {
         return Err(unsupported(API, "負の長さ"));
     };
-    let module = if hinst == 0 { win.image_base } else { hinst };
-    let Some(resources) = win.resources_of(module) else {
-        return Err(unsupported(API, "実行ファイルとゲストの DLL でないハンドル"));
-    };
-    let Some(resources) = resources else {
-        return Err(unsupported(API, "資源のディレクトリの無いモジュール"));
-    };
-    if resources.all().all(|(kind, _, _)| *kind != Key::Id(RT_STRING)) {
-        return Err(unsupported(API, "文字列の表の無いモジュール"));
-    }
-    let block = u16::try_from(((id & 0xFFFF) / BLOCK).saturating_add(1)).map_err(|_| unsupported(API, "塊の番号"))?;
-    let found = match resources.languages(&Key::Id(RT_STRING), &Key::Id(block)) {
-        [] => None,
-        [data] => Some(*data),
-        _ => return Err(unsupported(API, "複数の言語のある文字列の表")),
-    };
-    let text = match found {
-        Some(data) => block_string(win, env, module, data, id % BLOCK)?,
-        None => None,
-    };
+    let text = string_resource(StringApi::Ansi, win, env, hinst, id)?;
     if room == 0 {
         return match text {
-            Some(_) => Ok(Reply::Return(u32::MAX)),
-            None => Err(unsupported(API, "長さ 0 で無い文字列")),
+            Some(text) if !text.is_empty() => Ok(Reply::Return(u32::MAX)),
+            _ => Err(unsupported(API, "長さ 0 で無い文字列")),
         };
     }
     let units = text.as_deref().unwrap_or_default();
@@ -126,42 +135,138 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
         return Err(unsupported(API, "書けない受け取り先"));
     }
     let count = u32::try_from(keep).map_err(|_| unsupported(API, "4 GiB を超える文字列"))?;
-    match found {
+    match text {
         None => win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0),
         Some(_) => Ok(Reply::Return(count)),
     }
 }
 
-/// モジュール `module` の文字列の表の塊 `data` の `index` 番目の文字列 (空なら `None`)。
+/// 文字列の資源を UTF-16 のコード単位で写す。Windows の確認元は固定版 kikizake の res-32。
 ///
 /// # 契約
-/// - 前: `data` は `module` の資源の在りか @caller
-/// - 拒む: 塊が大きすぎる、読めない、文字列がその番号まで続かなければ `Unsupported`
-/// - 後: 16 個の (長さ、UTF-16) の並びの `index` 番目。長さ 0 なら `None` @test(sake::loadstr loadstr::the_default_host_matches_windows)
+/// - 前: なし
+/// - 拒む: 負の長さ、長さ 0 のポインター返却、無効なハンドル、資源の無いモジュール、複数の言語のある塊、壊れた塊、書けない受け取り先は `Unsupported` @test(sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest)
+/// - 後: hinst が NULL なら実行ファイル。指定した UTF-16 を最大 cch - 1 単位と終端 0 だけ写し、書いた単位数 (終端を除く) を返す。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
 /// - 変える: env
-/// - 失敗: 変えうる env — 塊を読んだ後で止まる (ゲストのメモリは読むだけ)
-fn block_string(win: &Windows, env: &mut Env<'_>, module: u32, data: crate::pe::Data, index: u32) -> Result<Option<Vec<u16>>, End> {
-    const API: &str = "LoadStringA";
-    if data.size > BLOCK_LIMIT {
-        return Err(unsupported(API, "大きすぎる文字列の表の塊"));
+/// - 失敗: 変えうる env — 書けない受け取り先の範囲は何も書かない。成功後の最後のエラーの設定で止まりうる
+fn load_string_w(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffer, size]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "LoadStringW";
+    let room = u32::try_from(size.cast_signed()).map_err(|_| unsupported(API, "負の長さ"))?;
+    let room = NonZeroU32::new(room).ok_or(unsupported(API, "長さ 0 のポインター返却"))?;
+    let text = string_resource(StringApi::Wide, win, env, hinst, id)?;
+    let units = text.as_deref().unwrap_or_default();
+    let count = env.mem(win.process, |mem| write_wide(mem, Va::new(buffer), units, room))?
+        .map_err(|_| unsupported(API, "書けない受け取り先"))?;
+    match text {
+        None => win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0),
+        Some(_) => Ok(Reply::Return(count)),
     }
-    let mut bytes = vec![0u8; usize::try_from(data.size).unwrap_or(0)];
-    let at = Va::new(module.wrapping_add(data.rva));
-    if env.mem(win.process, |mem| mem.read(at, &mut bytes))?.is_err() {
-        return Err(unsupported(API, "読めない文字列の表の塊"));
-    }
-    let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
-    let mut cursor = 0usize;
-    for _ in 0..index {
-        let len = usize::from(*units.get(cursor).ok_or(unsupported(API, "壊れた文字列の表の塊"))?);
-        cursor = cursor.saturating_add(1).saturating_add(len);
-    }
-    let len = usize::from(*units.get(cursor).ok_or(unsupported(API, "壊れた文字列の表の塊"))?);
-    if len == 0 {
-        return Ok(None);
-    }
-    let start = cursor.saturating_add(1);
-    let text = units.get(start..start.saturating_add(len)).ok_or(unsupported(API, "壊れた文字列の表の塊"))?;
-    Ok(Some(text.to_vec()))
 }
 
+/// 実際に写すコード単位数。長さの単位はバイトではなく、終端のための 1 単位を空ける。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `len` と `room - 1` の小さい方 @test(wide_store_checks_the_written_range_before_mutating)
+fn wide_count(len: usize, room: NonZeroU32) -> u32 {
+    u32::try_from(len).unwrap_or(u32::MAX).min(room.get().saturating_sub(1))
+}
+
+/// UTF-16LE の出力と終端を、一つの範囲として調べてから書く。宣言された空き領域には触れない。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 実際に書く範囲に書けない所があると fault
+/// - 後: `wide_count` 個と終端 0 を書き、終端を除く個数を返す @test(wide_store_checks_the_written_range_before_mutating)
+/// - 変える: mem
+/// - 失敗: 変えうる mem — fault かメモリの故障を覚える
+fn write_wide(mem: &mut Memory<'_>, buffer: Va, units: &[u16], room: NonZeroU32) -> Result<u32, MemFault> {
+    let count = wide_count(units.len(), room);
+    let mut bytes: Vec<u8> = units.iter().take(host_len(count)).flat_map(|unit| unit.to_le_bytes()).collect();
+    bytes.extend_from_slice(&[0, 0]);
+    mem.write(buffer, &bytes)?;
+    Ok(count)
+}
+
+/// 指定モジュールの RT_STRING。塊が無ければ `None`、在る塊の空きは空の配列。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: モジュールか文字列の資源の種類が無い、塊に複数の言語がある、塊が読めないか壊れている
+/// - 後: 番号の下位 16 ビットによる塊と、その中の文字列の区別を保つ @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
+/// - 変える: env
+/// - 失敗: 変えうる env — 資源を読む途中で止まる
+fn string_resource(api: StringApi, win: &Windows, env: &mut Env<'_>, hinst: u32, id: u32) -> Result<Option<Vec<u16>>, End> {
+    let name = api.name();
+    let module = if hinst == 0 { win.image_base } else { hinst };
+    let Some(resources) = win.resources_of(module) else {
+        return Err(unsupported(name, "実行ファイルとゲストの DLL でないハンドル"));
+    };
+    let Some(resources) = resources else {
+        return Err(unsupported(name, "資源のディレクトリの無いモジュール"));
+    };
+    if !resources.has_kind(&Key::Id(RT_STRING)) {
+        return Err(unsupported(name, "文字列の表の無いモジュール"));
+    }
+    let block = u16::try_from(((id & 0xFFFF) / BLOCK).saturating_add(1)).map_err(|_| unsupported(name, "塊の番号"))?;
+    match resources.languages(&Key::Id(RT_STRING), &Key::Id(block)) {
+        [] => Ok(None),
+        [data] => block_string(api, win, env, module, *data, id % BLOCK).map(Some),
+        _ => Err(unsupported(name, "複数の言語のある文字列の表")),
+    }
+}
+
+/// モジュール `module` の文字列の表の塊 `data` の `index` 番目の文字列。
+///
+/// # 契約
+/// - 前: `data` の RVA と大きさは読み込まれた `module` の PE イメージ内に収まる @caller
+/// - 拒む: 塊が大きすぎる、読めない、A は対象まで、W は 16 個すべての境界を順に読めないなら `Unsupported`
+/// - 後: 塊の `index` 番目の UTF-16。空の欄は空の配列 @test(sake::loadstr loadstr::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 塊を読む途中で止まる
+fn block_string(api: StringApi, win: &Windows, env: &mut Env<'_>, module: u32, data: crate::pe::Data, index: u32) -> Result<Vec<u16>, End> {
+    let name = api.name();
+    if data.size > BLOCK_LIMIT {
+        return Err(unsupported(name, "大きすぎる文字列の表の塊"));
+    }
+    let mut bytes = vec![0u8; host_len(data.size)];
+    // PE の資源表は RVA + 大きさをイメージ内に収め、module はその 32 ビット範囲の基底。
+    // 従来通り VA を作り、Memory::read が指定範囲を改めて検査する。
+    let at = Va::new(module.wrapping_add(data.rva));
+    if env.mem(win.process, |mem| mem.read(at, &mut bytes))?.is_err() {
+        return Err(unsupported(name, "読めない文字列の表の塊"));
+    }
+    let (pairs, remainder) = bytes.as_chunks::<2>();
+    if matches!(api, StringApi::Wide) && !remainder.is_empty() {
+        return Err(unsupported(name, "壊れた文字列の表の塊"));
+    }
+    let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
+    let slots = match api {
+        StringApi::Ansi => index.saturating_add(1),
+        StringApi::Wide => BLOCK,
+    };
+    let text = block_entry(&units, index, slots).ok_or(unsupported(name, "壊れた文字列の表の塊"))?;
+    Ok(text.to_vec())
+}
+
+/// 長さを先頭に持つ各欄から一つを選ぶ。空の欄と読めない欄を区別する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `slots` 欄までの長さや本文が範囲外、または `index` がその範囲外なら `None`
+/// - 後: `index` 番目にある文字列の範囲、空の欄も含む @test(checked_entries_distinguish_empty_from_truncated)
+fn block_entry(mut units: &[u16], index: u32, slots: u32) -> Option<&[u16]> {
+    let mut found = None;
+    for slot in 0..slots {
+        let (&len, body) = units.split_first()?;
+        let (text, rest) = body.split_at_checked(usize::from(len))?;
+        if slot == index {
+            found = Some(text);
+        }
+        units = rest;
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests;

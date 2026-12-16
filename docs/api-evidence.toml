@@ -141,3 +141,15 @@ apis = ["ddraw!IDirectDrawSurface7::BltFast"]
 clauses = []
 test = "sake::translated translated::the_ddclip_scenario_translated_matches_windows"
 domain = "32 ビットのシステムメモリ面。無効な矩形、未設定のキー、両方のキーの旗と、無し・空・有効リスト付きクリッパの選択した組合せ。HRESULT・内外の代表画素、参照実行器と二つの Wasm 翻訳段を照合"
+
+[[check]]
+apis = ["user32!LoadStringW"]
+clauses = []
+kani = "user_load_string_w_count"
+test = "sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations"
+domain = "Sake の同じ i686 ゲストの Windows 実測 11 行と、固定版 kikizake のうち正の容量かつ一言語の実測 10 行。戻り値・UTF-16・最後のエラーを 932 と 1252 の両方で照合。"
+# Windows 2025: https://github.com/a-kaibu/sake/actions/runs/49853456483/job/153618775861
+# 観測用コミット: 46729c7649d8449083ba0505b0cc17db83b40515
+# PE SHA-256: 579a1e433fd30e4cb2176ff3e90d2653b7fe4ba29bd91694a3374d0a02b455ff
+# 観測時の C からはコメントだけ変更。同条件の LLVM 18.1.8 で前処理と生成 PE の全バイトが一致。
+# 標準出力 SHA-256: b3d887cda42429ae51759454859c3cc75a7ffa23d4082ef85d3eacefc1890744
