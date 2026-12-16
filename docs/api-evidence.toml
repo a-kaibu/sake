@@ -135,3 +135,9 @@ apis = ["ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface7::BltFast
 # DDRAW.FAST.BOTHKEYS は参照ケースがキーに一致する画素を含まず、CI の実機で異なる挙動を計測したため結び付けない。
 clauses = ["DDRAW.KEY.UNSET"]
 kani = "ddraw_fast_key"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::BltFast"]
+clauses = []
+test = "sake::translated translated::the_ddclip_scenario_translated_matches_windows"
+domain = "32 ビットのシステムメモリ面。無効な矩形、未設定のキー、両方のキーの旗と、無し・空・有効リスト付きクリッパの選択した組合せ。HRESULT・内外の代表画素、参照実行器と二つの Wasm 翻訳段を照合"

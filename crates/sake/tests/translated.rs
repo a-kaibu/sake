@@ -148,6 +148,15 @@ mod translated {
         }
     }
 
+    /// BltFast の矩形・キー・クリッパの優先順を、参照実行器と両翻訳段で通す。
+    #[test]
+    fn the_ddclip_scenario_translated_matches_windows() {
+        let (outcome, seen, _) = forced(sake_testkit::DDCLIP, Behavior::default(), Options::default());
+        assert_eq!(outcome.end, End::Exited { code: sake_testkit::DDCLIP_EXIT, exception: None });
+        assert_eq!(seen.stdout, sake_testkit::DDCLIP_GOLDEN);
+        assert!(seen.stderr.is_empty());
+    }
+
     /// BltFast の未設定・両指定・上位バイトの検査を、参照実行器と両翻訳段で通す。
     #[test]
     fn the_ddkey_scenario_translated_matches_windows() {

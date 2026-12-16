@@ -634,7 +634,7 @@ pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ、Lock した面、主面、形式の違う面、空か面の外の転送元、読めない引数なら `End`。宛先にクリッパがあれば DDERR_BLTFASTCANTCLIP、転送先が面の外へ出れば DDERR_INVALIDRECT、その後のキーの検査は `fast_key` に従う
+/// - 拒む: WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ、Lock した面、主面、形式の違う面、読めない引数なら `End`。矩形が空か面の外なら DDERR_INVALIDRECT。次に `fast_key` に従い、キーが妥当でも宛先にクリッパがあれば DDERR_BLTFASTCANTCLIP
 /// - 後: 転送元の矩形を (x, y) へ等倍で、キーを指せば色のキーを除いて写し、DD_OK
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 引数か帯を読むために借りるか、書く途中で止まる
@@ -646,25 +646,26 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, _: At, [this, x, y,
     let from = read_rect(win, env, API, from)?;
     let (target, origin) = pair(win, API, this, source)?;
     pixels_of(target, API)?;
-    // 実機: クリッパを付けた面への BltFast は DDERR_BLTFASTCANTCLIP で失敗し何も書かない (ddclip.golden の fast.clipped)。
-    if target.clipper.is_some() {
-        return Ok(Reply::Return(DDERR_BLTFASTCANTCLIP));
-    }
+    let clipped = target.clipper.is_some();
     if target.format() != origin.format() {
-        return Err(unsupported(API, "形式の違う面の間の BltFast"));
+        // 異形式とクリッパの組み合わせには従来の戻り値を保つ。
+        return if clipped { Ok(Reply::Return(DDERR_BLTFASTCANTCLIP)) } else { Err(unsupported(API, "形式の違う面の間の BltFast")) };
     }
+    // 同じ形式のシステムメモリ面では、矩形 → 色のキー → クリッパ (kikizake #669 の Windows 実測)。
     let from = from.unwrap_or(origin.plane.bounds());
     if !origin.plane.contains(from) {
-        return Err(unsupported(API, "空か面の外へ出る転送元の矩形"));
+        return Ok(Reply::Return(DDERR_INVALIDRECT));
     }
     let to = Rect::at(x, y, from.width().ok_or(state("転送元の幅"))?, from.height().ok_or(state("転送元の高さ"))?);
     // 実機: 面の外へ出る位置は DDERR_INVALIDRECT (切り詰めない)。
     let Some(to) = to.filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
-    // BltFast のキー検査は矩形を確かめた後 (kikizake DDRAW.KEY.UNSET)。
     let key = match fast_key(flags, origin.key) {
         Ok(key) => key,
         Err(hr) => return Ok(Reply::Return(hr)),
     };
+    if clipped {
+        return Ok(Reply::Return(DDERR_BLTFASTCANTCLIP));
+    }
     Ok(Reply::Return(copy(win, env, API, this, source, Transfer { from, to, key })?))
 }
 

@@ -3679,11 +3679,10 @@ verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill
 module = "ddraw"
 name = "IDirectDrawSurface7::BltFast"
 args = 6
-contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
+contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK。転送元や転送先の矩形が空か面の外なら切り詰めず DDERR_INVALIDRECT。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。同じ形式のシステムメモリ面では矩形、キー、クリッパの順に判定する。矩形とキーが妥当でも転送先にクリッパがあれば、リストにかかわらず DDERR_BLTFASTCANTCLIP (0x8876023e)。これらの HRESULT を返すとき、画素は変えない (実機: ddclip・kikizake #669)"
 unsupported = [
     "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ",
     "形式の違う面の間の BltFast",
-    "空か面の外へ出る転送元の矩形",
     "読めない引数",
     "主面の画素への直のアクセス",
     "Lock した面への転送か、Lock した面からの転送",
@@ -6791,11 +6790,10 @@ verified = ["d3d7zbuf.golden: attach"]
 module = "ddraw"
 name = "IDirectDrawSurface::BltFast"
 args = 6
-contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK (切り詰めず、面の外へ出るなら DDERR_INVALIDRECT)。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。クリッパを付けた面へは DDERR_BLTFASTCANTCLIP (0x8876023e) を返して何も写さない (実機: ddclip.golden)"
+contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK。転送元や転送先の矩形が空か面の外なら切り詰めず DDERR_INVALIDRECT。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。同じ形式のシステムメモリ面では矩形、キー、クリッパの順に判定する。矩形とキーが妥当でも転送先にクリッパがあれば、リストにかかわらず DDERR_BLTFASTCANTCLIP (0x8876023e)。これらの HRESULT を返すとき、画素は変えない (実機: ddclip・kikizake #669)"
 unsupported = [
     "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ",
     "形式の違う面の間の BltFast",
-    "空か面の外へ出る転送元の矩形",
     "読めない引数",
     "主面の画素への直のアクセス",
     "Lock した面への転送か、Lock した面からの転送",
