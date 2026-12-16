@@ -1,0 +1,96 @@
+name: Capture v6 progress control (temporary)
+
+on:
+  push:
+    branches:
+      - dot/progress-native-capture
+
+permissions:
+  contents: read
+
+jobs:
+  progress-native:
+    if: github.repository == 'a-kaibu/sake' && github.event_name == 'push' && github.ref == 'refs/heads/dot/progress-native-capture'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Build the reviewed i386 fixture
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $dest = Join-Path $env:RUNNER_TEMP 'progress-fixture'
+          $buildLog = Join-Path $env:RUNNER_TEMP 'progress-build.txt'
+          foreach ($name in @('clang.exe', 'lld-link.exe', 'llvm-dlltool.exe', 'llvm-rc.exe')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $env:SAKE_LLVM_BIN $name))) { throw 'Required LLVM tool not available' }
+          }
+          & cargo run -q --locked -p sake-guestbuild --example capture_progress -- $dest *> $buildLog
+          if ($LASTEXITCODE -ne 0) { throw 'Reviewed fixture build failed' }
+      - name: Read four isolated bounded observations
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dest = Join-Path $env:RUNNER_TEMP 'progress-fixture'
+          $fixture = Join-Path $dest 'capture_progress.exe'
+          $pe = [IO.File]::ReadAllBytes($fixture)
+          if ($pe.Length -lt 96 -or [BitConverter]::ToUInt16($pe, 0) -ne 0x5a4d) { throw 'Fixture is not PE' }
+          $offset = [BitConverter]::ToInt32($pe, 0x3c)
+          if ($offset -lt 0 -or $offset -gt ($pe.Length - 26) -or
+              [BitConverter]::ToUInt32($pe, $offset) -ne 0x4550 -or
+              [BitConverter]::ToUInt16($pe, ($offset + 4)) -ne 0x14c -or
+              [BitConverter]::ToUInt16($pe, ($offset + 24)) -ne 0x10b) { throw 'Fixture is not PE32 i386' }
+          $rows = [Collections.Generic.List[string]]::new()
+          $flag = '0x0000000[01]'
+          $num = '0x[0-9a-f]{8}'
+          foreach ($mode in @('q0', 'q1', 'c0', 'c1')) {
+            $start = [Diagnostics.ProcessStartInfo]::new()
+            $start.FileName = $fixture
+            $start.WorkingDirectory = $dest
+            $start.UseShellExecute = $false
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $start.Environment.Clear()
+            $start.Environment['SystemRoot'] = $env:SystemRoot
+            $start.Environment['windir'] = $env:windir
+            $start.ArgumentList.Add($mode)
+            $proc = [Diagnostics.Process]::Start($start)
+            try {
+              if (-not $proc.WaitForExit(5000)) { $proc.Kill(); throw 'Observation process timed out' }
+              $output = $proc.StandardOutput.ReadToEnd()
+              $err = $proc.StandardError.ReadToEnd()
+              if ($proc.ExitCode -ne 42 -or $err.Length -ne 0 -or $output.Length -gt 1200) { throw 'Unexpected observation process outcome' }
+            } finally {
+              $proc.Dispose()
+            }
+            if ($output -cnotmatch '\A(?:[ -~]{1,220}\r\n){3,5}\z') { throw 'Unexpected observation framing' }
+            $lines = $output.Substring(0, $output.Length - 2) -split "`r`n"
+            if ($lines[0] -cnotmatch ('\Ainit called=0x0000000' + $mode.Substring(1) + " ok=$flag error=$num\z")) { throw 'Unexpected init record' }
+            if ($mode.StartsWith('q')) {
+              $query = " ok=$flag error=$num style=$num class_extra=$num window_extra=$num owner=$flag proc=$flag\z"
+              if ($lines.Count -ne 4 -or $lines[1] -cnotmatch ('\Aquery1' + $query) -or
+                  $lines[2] -cnotmatch ('\Aquery2' + $query) -or $lines[3] -cnotmatch "\Arelation same_proc=$flag\z") {
+                throw 'Unexpected query record'
+              }
+            } else {
+              $child = [Regex]::Match($lines[1], "\Achild ok=0x0000000([01]) error=$num\z")
+              if (-not $child.Success -or $lines[-1] -cnotmatch "\Adestroy_parent ok=$flag error=$num\z") { throw 'Unexpected lifecycle record' }
+              if ($child.Groups[1].Value -eq '1') {
+                if ($lines.Count -ne 5 -or $lines[2] -cnotmatch "\Aposition initial=$num initial_error=$num prior=$num set_error=$num current=$num current_error=$num\z" -or
+                    $lines[3] -cnotmatch "\Adestroy_child ok=$flag error=$num\z") { throw 'Unexpected child state record' }
+              } elseif ($lines.Count -ne 3) { throw 'Unexpected failed-creation record' }
+            }
+            foreach ($line in $lines) { $rows.Add("mode=$mode $line") }
+          }
+          if ($rows.Count -lt 14 -or $rows.Count -gt 18) { throw 'Incomplete observation matrix' }
+          Write-Output ("fixture_sha256=" + (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant())
+          $rows | Write-Output
