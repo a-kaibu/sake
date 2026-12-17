@@ -69,6 +69,7 @@ pub(crate) fn uninit_position(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "accel-translate",
+    kind: crate::Kind::Pin,
     about: "TranslateAcceleratorA は渡したウィンドウへ送り、キーのメッセージでなければ表を見る前に 0、修飾のキーの状態を見て、WM_UNINITMENUPOPUP の lParam は 0 (Windows 実機)",
     check: accel_translate,
     breaks: &[msg_window, no_modifiers, table_first, uninit_position],
@@ -114,6 +115,7 @@ pub(crate) fn draw_ignores_gray(repo: &mut Repo) {
 /// 規則。
 pub(crate) const GRAYED_RULE: Rule = Rule {
     id: "menu-grayed",
+    kind: crate::Kind::Pin,
     about: "メニューの項目の印 (.checked) を読む関数は灰色 (grayed) も見る (灰色の項目は WM_COMMAND を送らず、他の扱いは測っていない)",
     check: menu_grayed,
     breaks: &[state_ignores_gray, draw_ignores_gray],

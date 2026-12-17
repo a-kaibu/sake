@@ -12,6 +12,7 @@ pub(crate) const PROOFS_TSV: &str = "docs/proofs.tsv";
 /// 証明の範囲と照合の自己試験。
 pub(crate) const PROOFS_RULE: Rule = Rule {
     id: "proofs-listed",
+    kind: crate::Kind::Ledger,
     about: "Kani の証明と docs/proofs.tsv (検証条件と範囲) が一致する",
     check: proofs_listed,
     breaks: &[

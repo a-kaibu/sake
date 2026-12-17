@@ -67,6 +67,7 @@ pub(crate) fn clear_pending(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "menu-remeasure",
+    kind: crate::Kind::Pin,
     about: "メニューの行は計っていない最上段の項目だけを計り、SetMenuItemInfoA は変えた項目を計り直させ、SetMenu・DrawMenuBar の枠を変える列は WM_SIZE と WM_MOVE の保留を消さない (Windows 実機 guest/setmenu・setmenuerr)",
     check: menu_remeasure,
     breaks: &[measure_all, keep_measured, clear_pending],

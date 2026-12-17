@@ -63,6 +63,7 @@ pub(crate) fn no_nul(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "insert-menu",
+    kind: crate::Kind::Pin,
     about: "InsertMenuItemA は cch を見ず、無い番号は渡したメニューの最後に足し、メニューの行そのものへは差し込まない。GetMenuStringA は無い項目でも NUL を書く (Windows 実機)",
     check: insert_menu,
     breaks: &[reads_cch, missing_fails, bar_allowed, no_nul],

@@ -410,6 +410,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 46] = [hand_fonts, gui_font_first, dead
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "measured-indices",
+    kind: crate::Kind::Pin,
     about: "GetSystemMetrics と GetDeviceCaps の表は Windows 実機の出力から build.rs が作り、一度だけの準備はプロセスごと",
     check: measured_indices,
     breaks: &BREAKS,

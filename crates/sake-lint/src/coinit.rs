@@ -43,6 +43,7 @@ pub(crate) fn other_thread(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "co-init-per-thread",
+    kind: crate::Kind::Pin,
     about: "COM の初期化の回数は ThreadId を鍵にした表で数え、呼んだスレッドの欄だけを引き書きする",
     check: co_init_per_thread,
     breaks: &[process_count, other_thread],

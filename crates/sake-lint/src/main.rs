@@ -1,5 +1,5 @@
 //! `cargo run -q -p sake-lint` で、リポジトリ全体を規則に照らして確かめる。
-//! `--list` で規則の一覧を出す。
+//! `--list` で規則の一覧を出す。`break <規則> <番号>` で規則の壊し方を作業ツリーへ書く。
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -14,6 +14,30 @@ fn main() -> ExitCode {
         let Ok(repo) = sake_lint::Repo::load(&root) else { return ExitCode::FAILURE };
         for line in sake_lint::facts(&repo, path) {
             println!("{line}");
+        }
+        return ExitCode::SUCCESS;
+    }
+    // `break <規則> <番号>`: 規則の壊し方を作業ツリーへ書く (Pin を試験へ移す前に、試験が落ちることを確かめる)。
+    if let [_, command, id, index] = args.as_slice()
+        && command == "break"
+    {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let Ok(repo) = sake_lint::Repo::load(&root) else { return ExitCode::FAILURE };
+        let Some(changed) = index.parse().ok().and_then(|index| sake_lint::breakage(&repo, id, index)) else {
+            eprintln!("規則 {id} に壊し方 {index} が無い");
+            return ExitCode::FAILURE;
+        };
+        for (path, text) in changed {
+            let target = root.join(&path);
+            let written = match text {
+                Some(text) => std::fs::write(&target, text),
+                None => std::fs::remove_file(&target),
+            };
+            if let Err(error) = written {
+                eprintln!("{path} を書けない: {error}");
+                return ExitCode::FAILURE;
+            }
+            println!("{path}");
         }
         return ExitCode::SUCCESS;
     }

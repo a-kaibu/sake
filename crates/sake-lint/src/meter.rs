@@ -140,6 +140,7 @@ const BREAKS: [fn(&mut Repo); 7] = [unclosed, unmeasured, closed_twice, unmeasur
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "meter-frames",
+    kind: crate::Kind::Structure,
     about: "製品のコードは計測器の枠を同じ関数の中で閉じ (入った数と出た数が同じ)、計測器の段・資源の量・入力・参照実行の理由・ブロックの返り方は全てどこかで計り、実行時の観測は計測しない実行器では定数で何もしない",
     check: meter_frames,
     breaks: &BREAKS,

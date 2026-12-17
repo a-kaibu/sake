@@ -89,6 +89,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 9] = [refused, unwrapped_exec, wide_str
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "addr16",
+    kind: crate::Kind::Pin,
     about: "0x67 (16 ビットの番地) を解読し、参照実行器・Guest SSA・翻訳がどれも実効アドレスを 2^16 で回し、文字列命令・LOOP は SI・DI・CX を使い、差分試験が 0x67 を選ぶ",
     check: addr16,
     breaks: &BREAKS,

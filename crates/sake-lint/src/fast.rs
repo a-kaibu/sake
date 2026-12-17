@@ -157,6 +157,7 @@ fn issued_elsewhere(repo: &mut Repo) {
 /// 規則: ブロックの速い道。
 pub(crate) const EMITTED_RULE: crate::Rule = crate::Rule {
     id: "fast-path-emitted",
+    kind: crate::Kind::Pin,
     about: "ブロックは 1・2・4 バイトのアクセスを表で引き、書き込みは書き込みの側で照らし、実行器は遅い経路で答えた頁を表に載せる",
     check: fast_path_emitted,
     breaks: &EMITTED_BREAKS,
@@ -164,6 +165,7 @@ pub(crate) const EMITTED_RULE: crate::Rule = crate::Rule {
 
 pub(crate) const CODE_SET_RULE: crate::Rule = crate::Rule {
     id: "fast-path-code-set",
+    kind: crate::Kind::Pin,
     about: "翻訳したコードの頁の集まりは実行の間に一つだけ kome から発行し、全てのコードを捨てるときは空にし、プロセスのメモリへのアクセスを作るたびに表を合わせる",
     check: code_set_kept,
     breaks: &[unsynced, reissued, issued_elsewhere],
@@ -180,6 +182,7 @@ const PROTECT_BY: &str = "tlb.protect_code(self.kernel, code, kome::GuestAddr::n
 /// 翻訳したブロックを置けず、いつも遅い経路になる。
 pub(crate) const CODE_IN_RUN_RULE: crate::Rule = crate::Rule {
     id: "fast-path-code-in-run",
+    kind: crate::Kind::Pin,
     about: "実行器がゲストを動かすメモリへのアクセスは、その実行の実行権を持ち、コードの頁を守るときに kome へ渡す",
     check: code_in_run,
     breaks: &[outside_run, protected_idle],
@@ -208,6 +211,7 @@ fn protected_idle(repo: &mut Repo) {
 /// 規則: sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す。
 pub(crate) const OBSERVED_RULE: Rule = Rule {
     id: "fast-path-observed",
+    kind: crate::Kind::Pin,
     about: "sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す",
     check: fast_path_observed,
     breaks: &[direct_unmap, unobserved_unmap],

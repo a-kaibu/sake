@@ -115,6 +115,7 @@ fn wrong_interpret(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "v8-first-call",
+    kind: crate::Kind::Pin,
     about: "Node のホストは読み込んだブロックを TF を立てて一度呼び、V8 の遅延コンパイルを読み込みに数える (状態は書き戻し、Interpret でなければ失敗)。TF・EFLAGS の位置・Interpret の番号は Rust と同じ。性能のゲートはブロックのバイト列を毎回違えて測る",
     check: v8_first_call,
     breaks: &BREAKS,

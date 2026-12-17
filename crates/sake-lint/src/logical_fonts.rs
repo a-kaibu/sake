@@ -88,6 +88,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 3] = [whole_logfont, selectable, own_fo
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "logical-fonts",
+    kind: crate::Kind::Pin,
     about: "論理フォントの組み立てを font.rs に集め、GetObjectA は大きさ 60 と 92 で名前を NUL まで書き、DeleteObject はフォントを表から除かずに消したものにする",
     check: logical_fonts,
     breaks: &BREAKS,

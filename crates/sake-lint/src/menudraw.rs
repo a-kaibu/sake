@@ -93,6 +93,7 @@ pub(crate) fn always_deactivate(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "menu-draw",
+    kind: crate::Kind::Pin,
     about: "メニューの行を描く旗は並べたか・活性でない色かのメニューの状態から作り、位置で消すと並べ直させ、WM_GETICON はウィンドウで最初の枠の変化だけ、DestroyWindow は WM_UAHDESTROYWINDOW の前に最後のエラーを 0 にして前面の後ろのウィンドウのフォーカスだけを外す (Windows 実機 guest/showframed・menuicon・killmenu・createerr)",
     check: menu_draw,
     breaks: &[forget_laid_out, fixed_item_flags, keep_layout, every_geticon, destroy_keeps_error, always_deactivate],

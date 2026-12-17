@@ -109,6 +109,7 @@ pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
 /// 規則 api-ledger と、それが検出しなければならない壊し方。
 pub(crate) const RULE: Rule = Rule {
     id: "api-ledger",
+    kind: crate::Kind::Ledger,
     about: "実装している関数の表と docs/apis.toml が一致し、扱わない使い方は全て台帳にある",
     check: api_ledger,
     breaks: &[

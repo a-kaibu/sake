@@ -72,6 +72,7 @@ pub(crate) fn unchecked(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "trials-cross",
+    kind: crate::Kind::Structure,
     about: "CI は docs/trials.tsv の体験版を参照実行器で記録し、baseline と最適化の段で replay --cross して結果が同じことを確かめる (cross_replay は実行器の他の形を全て比べる)",
     check: trials_cross,
     breaks: &[one_engine, not_run, empty_list, unchecked],

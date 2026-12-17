@@ -47,6 +47,7 @@ fn flat_read(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "alias-safe-loads",
+    kind: crate::Kind::Pin,
     about: "重複ロードの削減は書き込みを越えない (別名の頁は同じ実体を書く)。翻訳の検証のメモリの模型は、仮想の頁から実体の頁への任意の対応 (別名) を置く",
     check: alias_safe,
     breaks: &BREAKS,

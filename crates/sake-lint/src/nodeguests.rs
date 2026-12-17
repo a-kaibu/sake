@@ -33,6 +33,7 @@ pub(crate) fn unplaced(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "node-guests",
+    kind: crate::Kind::Structure,
     about: "Node の試験が動かすゲストは試験が自分で置く (前の実行の残りに頼らない)",
     check: node_guests,
     breaks: &[unplaced],

@@ -116,6 +116,7 @@ pub(crate) fn guard_without_select(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "wasm-divisions-guarded",
+    kind: crate::Kind::Structure,
     about: "Wasm の整数の割り算の命令は divide.rs の divide でだけ、除数を select で止まらない値に替えた直後に積む (#DE の入力で Wasm が止まらない)",
     check: wasm_divisions_guarded,
     breaks: &[unguarded_division, guard_without_select],

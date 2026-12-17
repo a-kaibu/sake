@@ -79,6 +79,7 @@ pub(crate) fn fixed_executor(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "trace-outputs",
+    kind: crate::Kind::Pin,
     about: "記録は画面と音を記録し、再生はそれを比べ、どちらも実行器を決め打ちしない",
     check: trace_outputs,
     breaks: &[unrecorded_frame, ignored_sound, fixed_executor],

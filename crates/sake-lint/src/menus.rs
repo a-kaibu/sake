@@ -78,6 +78,7 @@ pub(crate) fn menu_kept(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "menu-measured",
+    kind: crate::Kind::Pin,
     about: "メニューの行は guest/menu.golden から作った表だけで並べ (表に無い文字は拒む)、メニューつきのウィンドウの WM_NCCALCSIZE は計るメッセージを送り、ウィンドウを忘れるときはメニューも壊す",
     check: menu_measured,
     breaks: &[default_width, hand_table, no_measuring, menu_kept],

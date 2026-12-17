@@ -96,6 +96,7 @@ fn head_per_block(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "translator-cost",
+    kind: crate::Kind::Pin,
     about: "翻訳器は命令の値の列を作らず関数の本体へその場で符号にし、簡約の共有の表に木の表を使わない。最適化の段は命令ごとの実行量の抜け道を作らない。module の頭の section をブロックごとに組み立てない (書いた形で守る約束。数で守る約束は sake-bench の契約と数のゲート)",
     check: translator_cost,
     breaks: &[instruction_list, tree_table, budget_per_step, head_per_block],

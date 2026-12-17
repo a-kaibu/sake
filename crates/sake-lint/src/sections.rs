@@ -48,6 +48,7 @@ fn no_abandon(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "sections-rewait",
+    kind: crate::Kind::Pin,
     about: "クリティカルセクションを待つスレッドは、抜けたスレッドに起こされて入り直し、待ったまま終わったスレッドは数えない",
     check: sections_rewait,
     breaks: &BREAKS,

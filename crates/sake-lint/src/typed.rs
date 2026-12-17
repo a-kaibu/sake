@@ -79,6 +79,7 @@ pub(crate) fn raw_dir(repo: &mut Repo) {
 /// 規則 typed-ledgers と、それが検出しなければならない壊し方。
 pub(crate) const RULE: Rule = Rule {
     id: "typed-ledgers",
+    kind: crate::Kind::Structure,
     about: "台帳 (docs/*.toml・architecture.toml・compat/) は crate::doc が型として読む (行ごとの文字列の処理で読まない)",
     check: typed_ledgers,
     breaks: &[raw_lines, raw_literal, own_parser, raw_dir],

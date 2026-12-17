@@ -237,6 +237,7 @@ fn readme_dropped(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "polyform-noncommercial",
+    kind: crate::Kind::Structure,
     about: "LICENSE は Required Notice と PolyForm Noncommercial License 1.0.0 の本文そのもの、他のライセンスの文を置かない、全ての Cargo.toml の license は PolyForm-Noncommercial-1.0.0 (継ぐのは members だけ、license-file は書かない)、README.md は LICENSE へ繋ぐ",
     check: polyform_noncommercial,
     breaks: &[mit_text, edited_clause, trimmed_end, no_notice, no_license, second_license, nested_copying, license_markdown, member_mit, outside_inherits, missing, license_file, dual_root, readme_dropped],

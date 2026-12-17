@@ -69,6 +69,7 @@ pub(crate) fn icon_kept(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "once-first",
+    kind: crate::Kind::Pin,
     about: "CreateWindowExA・AdjustWindowRect・AdjustWindowRectEx はプロセスで最初の GetSystemMetrics の一度だけの準備 (最後のエラーを 0 にする) を共にし、IDI_APPLICATION のクラスの重なるウィンドウはその前に ERROR_INVALID_HANDLE にする (Windows 実機 guest/once*・icon*)",
     check: once_first,
     breaks: &[drop_adjust_ex, adjust_skips, create_skips, icon_kept],

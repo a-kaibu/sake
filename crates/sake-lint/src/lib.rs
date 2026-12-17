@@ -5,6 +5,12 @@
 //!
 //! 型や API で防げる誤りはそちらで防ぐ。ここにあるのは、型では表せない約束である:
 //! 依存の向き、kome の固定、lint を緩めないこと、書いて済ませないこと、台帳と実装の一致。
+//!
+//! 規則は種類 ([`Kind`]) を名乗る。構造 (`Structure`) と台帳 (`Ledger`) だけを足してよい。
+//! 実装の特定の行を文字列で固定する規則 (`Pin`) は、意味を試験が確かめているのに書き方を二重に縛り、
+//! 書き直すたびに規則と自己試験の書き換えを求める。今ある `Pin` は docs/lint-pins.txt に凍結してあり、
+//! 増やせない (規則 `pins-frozen`)。誤りが戻らないことは、型・API の変更、compile-fail の試験、
+//! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
 mod arch;
@@ -63,6 +69,7 @@ mod listed;
 mod outputs;
 mod owned;
 mod payload;
+mod pins;
 mod reclaim;
 mod sse;
 mod x87;
@@ -259,10 +266,23 @@ impl Report {
     }
 }
 
+/// 規則の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// 構造の約束: 依存の向き、副作用の置き場、書き方の禁止、公開の面など、多くのファイルか境界に掛かる形。
+    Structure,
+    /// 台帳と実装の一致: docs/*.toml・*.tsv・*.txt と、コード・試験・実機の出力。
+    Ledger,
+    /// 実装の特定の行を文字列で固定する規則。docs/lint-pins.txt に凍結したものだけが残り、型・試験・構造の規則へ移して消す。
+    Pin,
+}
+
 /// 一つの規則。
 pub struct Rule {
     /// 名前。
     pub id: &'static str,
+    /// 種類。
+    pub kind: Kind,
     /// 何を守るか。
     pub about: &'static str,
     /// 検査。
@@ -309,6 +329,25 @@ pub(crate) fn check_reusing(rule: &Rule, repo: &Repo, trees: &mut Trees) -> Vec<
 #[must_use]
 pub fn facts(repo: &Repo, path: &str) -> Vec<String> {
     contract::facts(&contract::scope(repo), path)
+}
+
+/// 規則 `id` の `index` 番目の壊し方で変わるファイル (パスと壊した内容。消えたファイルは `None`)。規則か壊し方が無ければ `None`。
+///
+/// Pin の規則を試験へ移す前に、壊し方を製品のコードに当てて試験が落ちることを確かめるのに使う (`sake-lint break`)。
+#[must_use]
+pub fn breakage(repo: &Repo, id: &str, index: usize) -> Option<Vec<(String, Option<String>)>> {
+    let rule = RULES.iter().find(|rule| rule.id == id)?;
+    let breakage = rule.breaks.get(index)?;
+    let mut broken = repo.clone();
+    breakage(&mut broken);
+    let mut changed: Vec<(String, Option<String>)> = broken
+        .files
+        .iter()
+        .filter(|(path, text)| repo.files.get(*path) != Some(text))
+        .map(|(path, text)| (path.clone(), Some(text.to_string())))
+        .collect();
+    changed.extend(repo.files.keys().filter(|path| !broken.files.contains_key(*path)).map(|path| (path.clone(), None)));
+    Some(changed)
 }
 
 /// すべての規則を適用する。

@@ -48,6 +48,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 1] = [shadow_in_load];
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "api-shadow",
+    kind: crate::Kind::Structure,
     about: "関数の名前を引数 api で受け取る手続きは const API を宣言せず、引数の名前で報告する",
     check: api_shadow,
     breaks: &BREAKS,

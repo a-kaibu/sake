@@ -154,6 +154,7 @@ pub(crate) fn replace_rev(text: &str, with: &str) -> String {
 /// kome の保持を確かめない読み取り (Kernel::observe) を使わない。
 pub(crate) const KOME_OBSERVE_RULE: crate::Rule = crate::Rule {
     id: "kome-observe",
+    kind: crate::Kind::Structure,
     about: "kome の保持を確かめない読み取り (Kernel::observe) を使わない",
     check: kome_observe,
     breaks: &[observing],

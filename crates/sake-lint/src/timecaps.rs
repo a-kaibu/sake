@@ -40,6 +40,7 @@ pub(crate) fn small_written(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "timecaps-range",
+    kind: crate::Kind::Pin,
     about: "timeGetDevCaps は timeBeginPeriod と同じ範囲の定数を書き、TIMECAPS より小さい入れ物には書かない",
     check: timecaps_range,
     breaks: &[literal_range, small_written],

@@ -72,6 +72,7 @@ fn recount_direct(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "cold-entries",
+    kind: crate::Kind::Pin,
     about: "翻訳する前の冷たい入口は、数えてから翻訳し、翻訳と同じ区切りで参照実行器が走らせ、置き場と一緒に回数を捨てる。最初の命令を持ち上げないブロックは、その命令だけに作り直す。製品の形は baseline を経ずに最適化の段で翻訳する",
     check: cold_entries,
     breaks: &BREAKS,

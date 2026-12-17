@@ -89,6 +89,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 4] = [never_deferred, slow_copies, neve
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "write-copy",
+    kind: crate::Kind::Pin,
     about: "イメージの書き込める節のページを書くまでの写しとして覚え、基準の経路の最初の書き込みで消す (kome の権限は変えない)",
     check: write_copy,
     breaks: &BREAKS,

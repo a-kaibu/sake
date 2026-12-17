@@ -42,6 +42,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 1] = [raise_on_fault];
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "caught-faults",
+    kind: crate::Kind::Pin,
     about: "例外を関数の中で捕まえる文字列の関数 (lstr*) は、例外・扱わない使い方・最後のエラーを出さない",
     check: caught_faults,
     breaks: &BREAKS,

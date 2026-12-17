@@ -145,6 +145,7 @@ fn no_unmasked(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "sse-state",
+    kind: crate::Kind::Pin,
     about: "スレッドは MXCSR 0x1F80 で始め、#XM は MXCSR のフラグだけを立てて Windows の STATUS_FLOAT_MULTIPLE_TRAPS・FAULTS (引数 0 と MXCSR) に、#GP はアドレス 0xFFFFFFFF の読みのアクセス違反にし、FXSAVE は 288 バイトまで書き、命令 (`Op`) は 28 バイトまでにし、一命令の文脈は x87 と SSE の写しを指すだけにし、翻訳は SSE の命令の前で抜け、差分試験の SIGFPE の飛ぶ先はスレッドごと",
     check: sse_state,
     breaks: &BREAKS,

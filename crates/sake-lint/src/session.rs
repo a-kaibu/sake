@@ -82,6 +82,7 @@ pub(crate) fn zero_only_slices(repo: &mut Repo) {
 /// 規則。
 pub(crate) const TESTS_RULE: Rule = Rule {
     id: "session-tests",
+    kind: crate::Kind::Pin,
     about: "接続の試験は出力を一つの列として比べ、終わるまで進める区切りに正の長さを含める",
     check: session_tests,
     breaks: &[split_outputs, zero_only_slices],

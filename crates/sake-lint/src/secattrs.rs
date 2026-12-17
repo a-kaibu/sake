@@ -41,6 +41,7 @@ pub(crate) fn descriptor_accepted(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "security-attributes",
+    kind: crate::Kind::Pin,
     about: "SECURITY_ATTRIBUTES は win/security.rs の attributes で読んで記述子を拒んでから NULL と同じに扱う (CreateFileA・CreateFileW は確かめずに無視しない)",
     check: security_attributes,
     breaks: &[ignored, descriptor_accepted],

@@ -67,6 +67,7 @@ const BREAKS: [fn(&mut Repo); 8] = [wasm_min, relaxed, no_all_lanes, unguarded, 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "packed-simd",
+    kind: crate::Kind::Pin,
     about: "最適化の段の SSE のパックの計算: MIN・MAX は pmin・pmax、relaxed SIMD を使わず、全ての欄の条件を確かめて抜け、結果を写しにだけ置くなら使う前と周の終わりに半分へ戻して抜け道は写しから書き、wasmi は simd の機能で読む",
     check: packed_simd,
     breaks: &BREAKS,

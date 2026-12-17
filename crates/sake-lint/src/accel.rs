@@ -47,6 +47,7 @@ pub(crate) fn mark_kept(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "accel-shared",
+    kind: crate::Kind::Pin,
     about: "資源のアクセラレータの表は (モジュール, 名前) ごとの共有のハンドルを先に引き、写す fVirt から終わりの印 0x80 を除く",
     check: accel_shared,
     breaks: &[fresh_handles, mark_kept],
