@@ -26,17 +26,13 @@ const DEFINERS: [&str; 2] = ["crates/sake-lint/src/lib.rs", "crates/sake-lint/sr
 fn declared(repo: &Repo) -> Vec<(String, String, String)> {
     let mut found = Vec::new();
     for (path, text) in repo.under(LINT_SRC, ".rs") {
-        let mut rest = text;
-        while let Some(at) = rest.find("id: \"") {
-            let after = &rest[at + 5..];
-            let Some(end) = after.find('"') else { break };
-            let id = &after[..end];
-            let tail = after[end + 1..].trim_start_matches([',', ' ', '\n', '\r']);
+        for after in text.split("id: \"").skip(1) {
+            let Some((id, tail)) = after.split_once('"') else { continue };
+            let tail = tail.trim_start_matches([',', ' ', '\n', '\r']);
             if let Some(kind) = tail.strip_prefix("kind: crate::Kind::") {
                 let kind: String = kind.chars().take_while(char::is_ascii_alphanumeric).collect();
                 found.push((id.to_owned(), kind, path.to_owned()));
             }
-            rest = &after[end..];
         }
     }
     found
@@ -46,8 +42,7 @@ fn declared(repo: &Repo) -> Vec<(String, String, String)> {
 fn frozen(repo: &Repo, report: &mut Report) -> Vec<(String, String, usize)> {
     let mut rows = Vec::new();
     let mut last = String::new();
-    for (index, line) in repo.text(PINS).lines().enumerate() {
-        let at = index + 1;
+    for (at, line) in (1..).zip(repo.text(PINS).lines()) {
         if line.starts_with('#') || line.is_empty() {
             continue;
         }
