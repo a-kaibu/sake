@@ -1,0 +1,62 @@
+name: Observe two ordinary Unicode window scopes (one shot)
+
+on:
+  push:
+    branches: [audit/windows-wparent-c889e6b6]
+    paths:
+      - .github/workflows/capture-wparent-native.yml
+      - scripts/ci/capture-wparent/**
+permissions:
+  contents: read
+concurrency:
+  group: native-wparent-c889e6b6-one-shot
+  cancel-in-progress: false
+
+jobs:
+  observe:
+    if: >-
+      github.repository == 'a-kaibu/sake' &&
+      github.ref == 'refs/heads/audit/windows-wparent-c889e6b6' &&
+      github.event.created &&
+      !github.event.deleted &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.run_attempt == '1'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Rebuild exact neutral PE, then observe the two scopes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          $root = Join-Path $env:RUNNER_TEMP "sake-llvm-c889e6b6"
+          $archive = "$root.exe"
+          $bin = Join-Path $root "bin"
+          try {
+            $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/LLVM-19.1.7-win64.exe"
+            & curl.exe -fsSL --proto "=https" --max-time 180 --max-filesize 352071563 -o $archive $url
+            if ($LASTEXITCODE -ne 0) { throw "Pinned LLVM download did not complete" }
+            if ((Get-Item $archive).Length -ne 352071563 -or
+                (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne "F19AE5BC4823AC69EC01DC2DED503EC80A04AD2208DDA1595D1F0413C148EF90") {
+              throw "Pinned LLVM installer did not match"
+            }
+            $tool = Get-Command 7z -ErrorAction SilentlyContinue
+            $seven = if ($tool) { $tool.Source } else { Join-Path $env:ProgramFiles "7-Zip\7z.exe" }
+            & $seven x $archive "-o$root" "-y" "bin\*" *> $null
+            if ($LASTEXITCODE -ne 0 -or !(Test-Path (Join-Path $bin "clang.exe"))) {
+              throw "Pinned LLVM tools could not be extracted"
+            }
+            foreach ($aliasName in @(@{Name="llvm-dlltool.exe"; Impl="llvm-ar.exe"}, @{Name="lld-link.exe"; Impl="lld.exe"})) {
+              $target = Join-Path $bin $aliasName.Name
+              if (!(Test-Path $target)) { Copy-Item -LiteralPath (Join-Path $bin $aliasName.Impl) -Destination $target }
+            }
+            $env:SAKE_CAPTURE_LLVM = $bin
+            python -I -B scripts/ci/capture-wparent/capture.py
+            if ($LASTEXITCODE -ne 0) { throw "Capture blocked or incomplete; do not rerun" }
+          } finally {
+            Remove-Item -LiteralPath $archive,$root -Recurse -Force -ErrorAction SilentlyContinue
+          }
