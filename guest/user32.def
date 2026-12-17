@@ -101,6 +101,7 @@ CharLowerBuffA@8
 CharLowerW@4
 CharNextA@4
 GetClassInfoA@12
+GetClassInfoExW@12
 SetClassLongA@12
 GetClassLongA@8
 GetSystemMenu@8

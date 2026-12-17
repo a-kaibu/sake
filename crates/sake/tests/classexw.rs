@@ -1,4 +1,4 @@
-//! i386 の通常の W クラス。実機との比較は登録だけ。文字種をまたぐ操作の拒否は別に確かめる。
+//! i386 の通常の W クラス。実機との比較は登録と同じ文字種の照会。操作の拒否は別に確かめる。
 
 use sake::end::{End, Unsupported};
 use sake::host::fake::Behavior;
@@ -31,7 +31,7 @@ fn check(arguments: &str, expected: End, stdout: &[u8]) {
 #[test]
 fn measured_registration_rows_match_windows() {
     let mut rows = CLASSEXW_GOLDEN.split_inclusive(|&byte| byte == b'\n');
-    for (arguments, count) in [("w", 2), ("s", 1), ("a", 2)] {
+    for (arguments, count) in [("w", 3), ("s", 1), ("a", 3)] {
         let stdout = rows.by_ref().take(count).flatten().copied().collect::<Vec<_>>();
         assert_eq!(stdout.iter().filter(|&&byte| byte == b'\n').count(), count);
         check(arguments, End::Exited { code: CLASSEXW_EXIT, exception: None }, &stdout);
@@ -62,5 +62,19 @@ fn short_does_not_register_and_unmeasured_inputs_stop() {
         ("i", "実行ファイルの通常の WNDCLASSEXW 以外"),
     ] {
         check(mode, End::Unsupported(Unsupported::Api { api: "RegisterClassExW", case }), &[]);
+    }
+}
+
+#[test]
+fn wide_query_checks_descriptor_bounds_and_class_scope() {
+    check("p", End::Exited { code: CLASSEXW_EXIT, exception: None }, &[]);
+    for (mode, case) in [
+        ("z", "実行ファイルの明示か文字列のクラス名でない照会"),
+        ("v", "実行ファイルの明示か文字列のクラス名でない照会"),
+        ("j", "登録済みの通常の W クラスでない照会"),
+        ("f", "登録済みの通常の W クラスでない照会"),
+        ("k", "読めない cbSize または 48 でない cbSize"),
+    ] {
+        check(mode, End::Unsupported(Unsupported::Api { api: "GetClassInfoExW", case }), &[]);
     }
 }
