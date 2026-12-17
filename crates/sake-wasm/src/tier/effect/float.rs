@@ -231,13 +231,15 @@ impl Tier<'_> {
                 self.op(Instruction::LocalSet(r));
                 // この周に同じ精度で作った値なら入力の番人は不要。二つ目の値は、
                 // 直に読んだ半分だけを調べる (メモリや以前に読んだ値には仮定を置かない)。
-                let known = |at: usize| self.xmm_known.get(at).copied().flatten().filter(|fact| fact.size == size);
-                let a_fact = known(dst_half);
-                let b_fact = direct.and_then(known);
-                // i32 由来の二つの絶対値は 0 か [1, 2^31]。積が 0 なら正確な符号付きの 0、
+                let known = |tier: &Self, at: usize| tier.xmm_known.get(at).copied().flatten() == Some(size);
+                let a_known = known(self, dst_half);
+                let b_known = direct.is_some_and(|source| known(self, source));
+                // 同じ精度で i32 由来の二つなら、絶対値は 0 か [1, 2^31]。一方が 0 なら積は正確な符号付きの 0、
                 // それ以外は [1, 2^62] にあり、両精度で丸めても正規化数。MXCSR の入口検査は必要。
-                if !(op == Arith::Mul && a_fact.is_some_and(|fact| fact.from_i32) && b_fact.is_some_and(|fact| fact.from_i32)) {
-                    self.guard(Shape::Scalar(size), op, Operands { a, b, r, a_known: a_fact.is_some(), b_known: b_fact.is_some(), same }, before, step);
+                let i32_product = op == Arith::Mul && a_known && b_known
+                    && self.xmm_from_i32(dst_half) && direct.is_some_and(|source| self.xmm_from_i32(source));
+                if !i32_product {
+                    self.guard(Shape::Scalar(size), op, Operands { a, b, r, a_known, b_known, same }, before, step);
                 }
                 self.op(Instruction::LocalGet(r));
                 self.op(kd.to_bits);

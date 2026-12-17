@@ -585,7 +585,7 @@ impl super::Tier<'_> {
             self.wrote_half(half, None);
         } else if let Some(source) = self.xmm.copy.get(at).copied().flatten() {
             // 半分を丸ごと写す (値の種類も同じ)。
-            let known = self.xmm_known.get(source).copied().flatten();
+            let known = self.xmm_known.get(source).copied().flatten().map(|size| ScalarFact { size, from_i32: self.xmm_from_i32(source) });
             self.op(Instruction::LocalGet(self.half_local(source)));
             self.op(Instruction::LocalSet(self.half_local(half)));
             self.wrote_half(half, known);
@@ -660,17 +660,42 @@ impl super::Tier<'_> {
         self.op(Instruction::I64Or);
     }
 
+    /// 半分 `half` の値が符号付き i32 から作られたと分かっているか。精度を変えて読むとき、この由来は使わない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: i32 由来の印があれば真
+    pub(super) fn xmm_from_i32(&self, half: usize) -> bool {
+        self.xmm_i32_origin & bit(half) != 0
+    }
+
+    /// 半分 `half` に入れた値の精度と由来を一緒に記す。パックの写しにだけ書いた場合にも使う。
+    ///
+    /// # 契約
+    /// - 前: `fact` は書いた値の精度と由来を表す @caller
+    /// - 後: xmm_known[half] は fact の精度 (未知なら None)、由来の印は i32 由来のときだけ立つ
+    /// - 変える: self.xmm_known, self.xmm_i32_origin
+    pub(super) fn set_xmm_fact(&mut self, half: usize, fact: Option<ScalarFact>) {
+        if let Some(slot) = self.xmm_known.get_mut(half) {
+            *slot = fact.map(|fact| fact.size);
+            let mark = bit(half);
+            if fact.is_some_and(|fact| fact.from_i32) {
+                self.xmm_i32_origin |= mark;
+            } else {
+                self.xmm_i32_origin &= !mark;
+            }
+        }
+    }
+
     /// 半分 `half` を書いたと記す (以後の抜け道が書き戻す)。分かっていた値の種類は `known` にする。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: xmm_dirty に half を足し、xmm_known[half] を known にし、半分の XMM の v128 の写しを古いと記して全ての欄の種類を消す
-    /// - 変える: self.xmm_dirty, self.xmm_known, self.vec_valid, self.vec_known
+    /// - 後: xmm_dirty に half を足し、半分の精度と由来を known の通りにし、XMM の v128 の写しを古いと記して全ての欄の種類を消す
+    /// - 変える: self.xmm_dirty, self.xmm_known, self.xmm_i32_origin, self.vec_valid, self.vec_known
     pub(super) fn wrote_half(&mut self, half: usize, known: Option<ScalarFact>) {
         self.xmm_dirty |= bit(half);
-        if let Some(slot) = self.xmm_known.get_mut(half) {
-            *slot = known;
-        }
+        self.set_xmm_fact(half, known);
         // XMM の v128 の写しは古くなり、全ての欄の種類も分からなくなる (パックの計算は書いた後で記し直す)。
         let xmm = half >> 1;
         self.vec_valid &= !1u8.checked_shl(u32::try_from(xmm).unwrap_or(8)).unwrap_or(0);

@@ -248,9 +248,7 @@ impl Tier<'_> {
         for lane in [0u8, 2] {
             let at = half(dst, lane);
             self.xmm_dirty |= super::super::xmm::bit(at);
-            if let Some(slot) = self.xmm_known.get_mut(at) {
-                *slot = Some(ScalarFact { size, from_i32: false });
-            }
+            self.set_xmm_fact(at, Some(ScalarFact { size, from_i32: false }));
         }
         self.vec_valid |= mark;
         self.vec_stale |= mark;
