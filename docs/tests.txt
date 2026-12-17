@@ -768,6 +768,7 @@ sake::profile profile::any_sampling_interval_gives_the_same_run
 sake::profile profile::captured_calls_carry_arguments_and_results
 sake::profile profile::dll_functions_are_named_by_their_exports
 sake::profile profile::missing_imports_are_listed_before_the_first_one_is_called
+sake::rawread direct_regular_read_matches_native_modes
 sake::reclaim a_host_failure_and_a_hang_return_every_host_file
 sake::reclaim a_reused_host_does_not_give_an_old_completion_to_a_new_run
 sake::reclaim a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record

@@ -261,6 +261,19 @@ int read_fd(int fd, void *buffer, unsigned int count) {
     return (int)(q - out);
 }
 
+/* 通常のファイルの番号を直接読む。流れの緩衝を通さず、いつもの低水準の読み出しを使う。 */
+int _read(int fd, void *buffer, unsigned int count) {
+    if (fd < 3 || fd >= FD_LIMIT || (fd_flags(fd) & (FDEV | FPIPE)) != 0) {
+        CrtUnsupported("_read", "通常のファイル以外の番号");
+        return -1;
+    }
+    if (buffer == NULL || count > 0x7FFFFFFFu) {
+        CrtUnsupported("_read", "NULL のバッファか INT_MAX を超える長さ");
+        return -1;
+    }
+    return read_fd(fd, buffer, count);
+}
+
 /* 文字の形なら LF を CR LF にして書き、元の文字の数を返す (msvcrt の _write)。 */
 int write_fd(int fd, const void *buffer, unsigned int count) {
     const char *data = (const char *)buffer;
