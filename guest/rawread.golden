@@ -1,0 +1,33 @@
+rawread.case=0x00000062
+b.zero=0x00000000
+b.zero.untouched=0x00000001
+b.first=0x00000003
+b.first.bytes=0x00410d0a
+b.first.bounds=0x00000001
+b.second=0x00000003
+b.second.bytes=0x001a0042
+b.second.bounds=0x00000001
+b.eof=0x00000000
+b.eof.untouched=0x00000001
+rawread: complete
+rawread.case=0x00000074
+t.first=0x00000002
+t.first.prefix=0x0000410a
+t.first.bounds=0x00000001
+t.eof=0x00000000
+t.eof.untouched=0x00000001
+t.seek=0x00000000
+t.again=0x00000002
+t.again.prefix=0x0000410a
+t.again.bounds=0x00000001
+rawread: complete
+rawread.case=0x00000077
+err.ret=0xffffffff
+err.errno=0x00000009
+err.untouched=0x00000001
+rawread: complete
+rawread.case=0x00000063
+err.ret=0xffffffff
+err.errno=0x00000009
+err.untouched=0x00000001
+rawread: complete

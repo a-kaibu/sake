@@ -477,6 +477,13 @@ verified = ["stdio.golden: fileno.stdout"]
 
 [[function]]
 module = "msvcrt"
+name = "_read"
+contract = "通常のファイルの番号から現在位置のバイトを読む。二進の形ではそのまま、文字の形では CR LF を LF にし、^Z で終わる。長さ 0 と終わりでは 0 で出力先を変えない。閉じた番号と書き出し専用の番号は、出力先を書き換えず -1 と EBADF。標準の番号・端末・パイプ・番号の範囲外、NULL のバッファや INT_MAX を超える長さは止める。同じ番号の並行操作は実測していない。"
+# i386 の実機で b/t/w/c を個別に走らせ、許可した数値と行の順序だけを rawread.golden に投影した。
+verified = ["rawread.golden: b.zero, b.zero.untouched, b.first, b.first.bytes, b.first.bounds, b.second, b.second.bytes, b.second.bounds, b.eof, b.eof.untouched, t.first, t.first.prefix, t.first.bounds, t.eof, t.eof.untouched, t.seek, t.again, t.again.prefix, t.again.bounds, err.ret, err.errno, err.untouched"]
+
+[[function]]
+module = "msvcrt"
 name = "_setmode"
 contract = "番号を文字の形 (_O_TEXT) か二進の形 (_O_BINARY) にして前の形を返す。開いていない番号は -1 と EBADF、他の形は -1 と EINVAL。"
 verified = ["stdio.golden: setmode.binary, setmode.text, setmode.bad, setmode.bad.errno"]

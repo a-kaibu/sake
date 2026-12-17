@@ -227,6 +227,17 @@ fn rva_u32(contents: &[u8], rva: u32) -> Option<u32> {
 /// - 後: RVA `rva` の 0 で終わる名前
 /// - 失敗: 何も変えない
 fn name_at(contents: &[u8], rva: u32) -> Result<String, PeError> {
+    name_str_at(contents, rva).map(str::to_owned)
+}
+
+/// 名前を所有せずに PE の中から読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: イメージの外、上限の長さまでに 0 が無い、空、または表示できない ASCII を含めば `Malformed(Name)`
+/// - 後: RVA `rva` の 0 で終わる名前
+/// - 失敗: 何も変えない
+fn name_str_at(contents: &[u8], rva: u32) -> Result<&str, PeError> {
     let bad = PeError::Malformed(Defect::Name);
     let tail = contents.get(host_len(rva)..).ok_or(bad)?;
     let len = tail.iter().take(MAX_NAME.saturating_add(1)).position(|byte| *byte == 0).ok_or(bad)?;
@@ -234,7 +245,7 @@ fn name_at(contents: &[u8], rva: u32) -> Result<String, PeError> {
     if text.is_empty() || !text.iter().all(|byte| byte.is_ascii_graphic()) {
         return Err(bad);
     }
-    String::from_utf8(text.to_vec()).map_err(|_| bad)
+    core::str::from_utf8(text).map_err(|_| bad)
 }
 
 /// オプションヘッダのうち、配置に使う項目。
@@ -331,7 +342,7 @@ fn mark(pages: &mut [Option<Prot>], rva: u32, len: u32, prot: Prot) -> Option<()
 /// - 後: 置く前の実行ファイルのイメージ (内容、ページの権限、再配置、import、export、TLS) @test(every_guest_image_reads_the_same_as_object)
 /// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
 pub fn parse(file: &[u8]) -> Result<Image, PeError> {
-    parse_image(file, false)
+    parse_image(file, false, &[])
 }
 
 /// DLL を解析する。
@@ -342,7 +353,18 @@ pub fn parse(file: &[u8]) -> Result<Image, PeError> {
 /// - 後: 置く前の DLL のイメージ @test(exports_are_read_by_name_ordinal_and_forward)
 /// - 失敗: 何も変えない @test(any_damaged_library_keeps_the_runtime_whole)
 pub fn parse_dll(file: &[u8]) -> Result<Image, PeError> {
-    parse_image(file, true)
+    parse_image(file, true, &[])
+}
+
+/// DLL の export 名が組み込みの静的な名前と一致すれば、その名前を共有する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `parse_dll` と同じ
+/// - 後: `parse_dll` と同じ内容。検証済みの export 名と一致する静的な名前を共有する
+/// - 失敗: 何も変えない
+pub(crate) fn parse_dll_with_export_names(file: &[u8], static_names: &'static [&'static str]) -> Result<Image, PeError> {
+    parse_image(file, true, static_names)
 }
 
 /// PE のファイルを解析する。`dll` は DLL を求めるか。
@@ -352,7 +374,7 @@ pub fn parse_dll(file: &[u8]) -> Result<Image, PeError> {
 /// - 拒む: 読めない、壊れた、扱わない形、または `dll` と DLL の印が合わなければ、その理由
 /// - 後: ヘッダとセクションを写した内容、ページの権限、ディレクトリの読み取り
 /// - 失敗: 何も変えない
-fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
+fn parse_image(file: &[u8], dll: bool, static_names: &'static [&'static str]) -> Result<Image, PeError> {
     if file.get(..2) != Some(b"MZ") {
         return Err(if file.len() < 2 { PeError::Truncated(Part::DosHeader) } else { PeError::Malformed(Defect::DosMagic) });
     }
@@ -444,7 +466,7 @@ fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
         None => Vec::new(),
     };
     let exports = match directory(DIR_EXPORT) {
-        Some((rva, len)) => exports::exports(&contents, rva, len)?,
+        Some((rva, len)) => exports::exports(&contents, rva, len, static_names)?,
         None => Exports::default(),
     };
     let resources = directory(DIR_RESOURCE).map(|(rva, len)| resources::resources(&contents, rva, len)).transpose()?;

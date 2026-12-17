@@ -727,6 +727,15 @@ pub const STDIO_GOLDEN: &[u8] = include_bytes!("../../../guest/stdio.golden");
 /// C のランタイムの流れの縦断シナリオのゲストの終了コード。
 pub const STDIO_EXIT: u32 = 42;
 
+/// i386 の msvcrt _read の通常ファイルを四つの手順で読むゲスト。
+pub const RAWREAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/rawread.exe"));
+
+/// 実機で許可した数値と順だけの出力 (b/t/w/c の四つの独立した実行)。
+pub const RAWREAD_GOLDEN: &[u8] = include_bytes!("../../../guest/rawread.golden");
+
+/// 正常な手順の終了コード (四つとも同じ)。
+pub const RAWREAD_EXIT: u32 = 42;
+
 /// C のランタイムの書式つきの書き出しの縦断シナリオのゲスト (`guest/printf.c`)。
 pub const PRINTF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/printf.exe"));
 

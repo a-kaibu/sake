@@ -78,6 +78,7 @@ ungetc
 setbuf
 setvbuf
 _fileno
+_read
 _setmode
 printf
 fprintf
