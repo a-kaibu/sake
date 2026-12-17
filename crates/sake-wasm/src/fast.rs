@@ -7,7 +7,7 @@
 //! ```text
 //! block $done (読み出しなら result i32)
 //!   block $slow
-//!     (2・4 バイト) 頁の中の位置 > 頁の大きさ − 幅 なら br $slow   ;; 頁を跨ぐ
+//!     (1 バイトと頁に収まると分かる番地を除く) 頁の中の位置 > 頁の大きさ − 幅 なら br $slow
 //!     entry = TLB_BASE + ((addr >> 12) & (TLB_SLOTS − 1)) × 12
 //!     guest[entry + 0 (読む) / 4 (書く)] ≠ addr & ~(頁の大きさ − 1) なら br $slow
 //!     guest[REGION_BASE + addr + guest[entry + 8]] を読む・書く
@@ -29,6 +29,8 @@ use wasm_encoder::{BlockType, Instruction, MemArg, MemArgTarget, ValType};
 use crate::abi;
 use crate::body::Body;
 use crate::emit::at;
+
+pub(crate) mod page;
 
 /// 頁の大きさ。
 const PAGE: u32 = 1 << crate::dispatch::PAGE_BITS;
@@ -73,7 +75,7 @@ impl Access {
     /// # 契約
     /// - 前: なし
     /// - 後: アクセスのバイト数
-    const fn bytes(self) -> u32 {
+    pub(crate) const fn bytes(self) -> u32 {
         match self {
             Access::Load(width) | Access::Store(width, _) => width.bytes(),
             Access::LoadWide(span) | Access::StoreWide(span, _) => span.bytes(),
@@ -152,19 +154,31 @@ const ADDEND: u32 = 8;
 /// - 後: 速い経路を書く: 頁の番号の下位で表の項目を選び、印が頁に合い頁をまたがなければ領域の中を直に読み書きして `$done` へ抜ける。合わなければ遅い経路の前 (`$done` の中、`$slow` の後) で止まる。呼び手は遅い経路を書いてから close を呼ぶ @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
 /// - 変える: code.bytes, code.depth
 pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases) {
+    open_checked(code, access, addr, entry, bases, false);
+}
+
+/// 頁の中に収まることを証明したアクセスの速い経路。表の印は同じように確かめる。
+///
+/// # 契約
+/// - 前: 番地から access の幅の範囲は必ず一つの頁に収まる @caller
+/// - 後: open と同じ。頁の境の比較だけは生成しない @test(the_compiler_respects_gate_limit_and_wrapping_addresses)
+/// - 変える: code.bytes, code.depth
+pub(crate) fn open_contained(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases) {
+    open_checked(code, access, addr, entry, bases, true);
+}
+
+/// # 契約
+/// - 前: contained が真なら範囲は必ず一つの頁に収まる @caller
+/// - 後: open の速い経路。contained が真なら頁の境の比較を省く
+/// - 変える: code.bytes, code.depth
+fn open_checked(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases, contained: bool) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
         Access::Store(..) | Access::LoadWide(_) | Access::StoreWide(..) => BlockType::Empty,
     }));
     code.push(Instruction::Block(BlockType::Empty));
-    let bytes = access.bytes();
-    if bytes != 1 {
-        code.push(Instruction::LocalGet(addr));
-        code.push(Instruction::I32Const(IN_PAGE.cast_signed()));
-        code.push(Instruction::I32And);
-        code.push(Instruction::I32Const(PAGE.saturating_sub(bytes).cast_signed()));
-        code.push(Instruction::I32GtU);
-        code.push(Instruction::BrIf(0));
+    if !contained {
+        guard_page(code, addr, access.bytes());
     }
     base(code, bases, abi::TLB_BASE);
     code.push(Instruction::LocalGet(addr));
@@ -229,6 +243,23 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
     }
     code.push(Instruction::Br(1));
     code.push(Instruction::End);
+}
+
+/// 触れる頁が二つなら遅い経路へ分岐する。
+///
+/// # 契約
+/// - 前: 深さ 0 の分岐先は遅い経路 @caller
+/// - 後: 1 バイト以外は、頁を跨ぐなら遅い経路へ分岐する命令を足す
+/// - 変える: code.bytes, code.depth
+fn guard_page(code: &mut Body, addr: u32, bytes: u32) {
+    if bytes != 1 {
+        code.push(Instruction::LocalGet(addr));
+        code.push(Instruction::I32Const(IN_PAGE.cast_signed()));
+        code.push(Instruction::I32And);
+        code.push(Instruction::I32Const(PAGE.saturating_sub(bytes).cast_signed()));
+        code.push(Instruction::I32GtU);
+        code.push(Instruction::BrIf(0));
+    }
 }
 
 /// 受け渡しの領域の `offset` バイト目の 8 バイトの読み書きの即値 (状態の記憶)。

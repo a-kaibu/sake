@@ -31,6 +31,51 @@ fn the_compiler_respects_gate_limit_and_wrapping_addresses() {
     // add eax,ecx; jmp +0。最初の命令の途中で番地が 0 に戻る。分岐の先は読まない。
     let wrapped = compiler.compile(u32::MAX, &[0x01, 0xC8, 0xEB, 0, 0x41], None).unwrap();
     assert_eq!((wrapped.stop, wrapped.block.end, wrapped.block.bytes, wrapped.block.insts), (Stop::Branch, 3, 4, 2));
+
+    // Width, exact lower-bit residue, and an unknown entry operand are all significant.
+    // Check the emitted bounds branch; the differential test also checks a warm TLB.
+    use wasmparser::Operator::{BrIf, I32And, I32Const, I32GtU};
+    use wasmparser::{Parser, Payload, Validator};
+    let fixtures: &[(&[u8], i32, bool)] = &[
+        // mov eax,[ecx*4+0x3000]; jmp +0
+        (&[0x8B, 0x04, 0x8D, 0x00, 0x30, 0, 0, 0xEB, 0], 4092, false),
+        // Even an unaligned address can be proven contained: 8*n+3 reaches at most 4091.
+        (&[0x8B, 0x04, 0xCD, 0x03, 0x30, 0, 0, 0xEB, 0], 4092, false),
+        // 8*n+5 may reach 4093 and cross the page. Both load and store still guard.
+        (&[0x8B, 0x04, 0xCD, 0x05, 0x30, 0, 0, 0xEB, 0], 4092, true),
+        (&[0x89, 0x04, 0xCD, 0x05, 0x30, 0, 0, 0xEB, 0], 4092, true),
+        (&[0x89, 0x04, 0xCD, 0x03, 0x30, 0, 0, 0xEB, 0], 4092, false),
+        // mov ax,[ecx*8+0x3006]; jmp +0, and the one-byte-later negative control.
+        (&[0x66, 0x8B, 0x04, 0xCD, 0x06, 0x30, 0, 0, 0xEB, 0], 4094, false),
+        (&[0x66, 0x8B, 0x04, 0xCD, 0x07, 0x30, 0, 0, 0xEB, 0], 4094, true),
+        // Literal at the largest 32-bit page: contains the last byte, not a wraparound.
+        (&[0xA1, 0xFC, 0xFF, 0xFF, 0xFF, 0xEB, 0], 4092, false),
+        (&[0xA1, 0xFD, 0xFF, 0xFF, 0xFF, 0xEB, 0], 4092, true),
+        // mov eax,[ecx], unknown; movsd xmm0,[ecx*8+0x3000], contained.
+        (&[0x8B, 0x01, 0xEB, 0], 4092, true),
+        (&[0xF2, 0x0F, 0x10, 0x04, 0xCD, 0, 0x30, 0, 0, 0xEB, 0], 4088, false),
+        // movups cannot assume XMM-width alignment; and ecx,-2 supplies the missing bit.
+        (&[0x0F, 0x10, 0x04, 0xCD, 0, 0x30, 0, 0, 0xEB, 0], 4080, true),
+        (&[0x83, 0xE1, 0xFE, 0x0F, 0x10, 0x04, 0xCD, 0, 0x30, 0, 0, 0xEB, 0], 4080, false),
+        (&[0x83, 0xE1, 0xFE, 0x0F, 0x11, 0x04, 0xCD, 0, 0x30, 0, 0, 0xEB, 0], 4080, false),
+    ];
+    for &(code, upper, expected) in fixtures {
+        for simplify in [false, true] {
+            let module = Compiler::new(Passes { simplify, dedupe_loads: true }).compile(START, code, None).unwrap();
+            assert_eq!(usize::try_from(module.block.bytes).unwrap(), code.len());
+            Validator::new().validate_all(&module.block.wasm).unwrap();
+            let mut seen = 0usize;
+            for payload in Parser::new(0).parse_all(&module.block.wasm) {
+                let Payload::CodeSectionEntry(entry) = payload.unwrap() else { continue };
+                let ops = entry.get_operators_reader().unwrap().into_iter().collect::<Result<Vec<_>, _>>().unwrap();
+                let guards = ops.windows(5).filter(|ops| matches!(ops, [
+                    I32Const { value: 4095 }, I32And, I32Const { value }, I32GtU, BrIf { relative_depth: 0 },
+                ] if *value == upper)).count();
+                seen = seen.saturating_add(guards);
+            }
+            assert_eq!(seen, usize::from(expected), "code {code:02x?}, simplify={simplify}");
+        }
+    }
 }
 
 #[test]

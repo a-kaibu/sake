@@ -400,6 +400,31 @@ fn a_loop_over_data_takes_the_fast_path() {
         assert_eq!(reference, 512);
         assert!(slow <= 4, "参照実行器の読み書き {reference} 回のうち、遅い経路へ {slow} 回");
     }
+
+    // 2 回目には表が温まっている。最後の頁に収まるアクセスは当たり、
+    // 1 バイトでもはみ出せば遅い経路で同じ fault になる。
+    let base = END.checked_sub(4096).unwrap();
+    for op in [0x8B, 0x89] {
+        for bias in [4u32, 5] {
+            let mut code = vec![op, 0x15]; // mov edx,[end-8] or mov [end-8],edx: warm the correct tag
+            code.extend_from_slice(&END.checked_sub(8).unwrap().to_le_bytes());
+            code.extend_from_slice(&[op, 0x04, 0xCD]); // [ecx*8+base+bias] and eax
+            code.extend_from_slice(&base.checked_add(bias).unwrap().to_le_bytes());
+            code.push(0xF4);
+            let (ram, mut cpu) = super::harness::program(&code);
+            cpu.set_reg(sake_cpu::Reg::Ecx, 511);
+            cpu.set_reg(sake_cpu::Reg::Eax, 0xC0FFEEA5);
+            let first = sake_cpu::decode::decode(&code, CODE).unwrap().op;
+            let mut translator = eager();
+            let mut kept = None;
+            let mut counts = Counts { reference: 0, slow: 0, stores: 0 };
+            for _ in 0..2 {
+                let case = Case { ram: ram.clone(), cpu, gate: None, budget: 8, first };
+                counts = compare_counts(0, case, 51, &mut translator, &mut kept).unwrap();
+            }
+            assert_eq!((counts.reference, counts.slow), (2, u64::from(bias == 5)));
+        }
+    }
 }
 
 /// データの配列の 8 バイトを XMM へ読み、同じ頁の 2048 バイト先へ書く周 (256 周)。
