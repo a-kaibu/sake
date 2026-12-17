@@ -4,7 +4,9 @@
 //! DLL の名前つきの項目への転送 (`"MODULE.Name"` または `"MODULE.#序数"`) である。名前の表は
 //! 名前の順に並び、序数の表がアドレスの表の位置を引く。
 
-use super::{Defect, MAX_IMPORTS, PeError, name_at, rva_u32};
+use std::borrow::Cow;
+
+use super::{Defect, MAX_IMPORTS, PeError, name_at, name_str_at, rva_u32};
 use crate::guest::host_len;
 
 /// 一つの export。
@@ -23,8 +25,8 @@ pub struct Exports {
     pub base: u32,
     /// アドレスの表 (序数 - base の位置)。空きの項目は `None`。
     pub entries: Vec<Option<Export>>,
-    /// 名前と、アドレスの表の位置。
-    pub names: Vec<(String, u32)>,
+    /// 検証済みの名前と、アドレスの表の位置。組み込みの名前は静的な文字列と共有できる。
+    pub names: Vec<(Cow<'static, str>, u32)>,
 }
 
 impl Exports {
@@ -60,7 +62,7 @@ impl Exports {
 /// - 拒む: 欄や表がイメージの外、数があふれる、名前の数が関数の数より多い、指し先がイメージの外、または名前の序数が表の外なら `Malformed(Export)`
 /// - 後: 基底、関数の表 (0 は空、ディレクトリの中は転送、その他はコード)、名前と表の位置の組
 /// - 失敗: 何も変えない
-pub(super) fn exports(contents: &[u8], rva: u32, len: u32) -> Result<Exports, PeError> {
+pub(super) fn exports(contents: &[u8], rva: u32, len: u32, static_names: &'static [&'static str]) -> Result<Exports, PeError> {
     let bad = PeError::Malformed(Defect::Export);
     let end = rva.checked_add(len).ok_or(bad)?;
     let field = |offset: u32| rva.checked_add(offset).and_then(|at| rva_u32(contents, at)).ok_or(bad);
@@ -89,7 +91,10 @@ pub(super) fn exports(contents: &[u8], rva: u32, len: u32) -> Result<Exports, Pe
         if position >= functions {
             return Err(bad);
         }
-        listed.push((name_at(contents, name)?, position));
+        let text = name_str_at(contents, name)?;
+        let name = static_names.iter().copied().find(|&known| known == text)
+            .map_or_else(|| Cow::Owned(text.to_owned()), Cow::Borrowed);
+        listed.push((name, position));
     }
     Ok(Exports { base, entries, names: listed })
 }
@@ -106,5 +111,61 @@ fn forward(contents: &[u8], rva: u32) -> Result<String, PeError> {
     match text.rsplit_once('.') {
         Some((module, symbol)) if !module.is_empty() && !symbol.is_empty() => Ok(text),
         Some(_) | None => Err(PeError::Malformed(Defect::Export)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pe::{parse_dll, parse_dll_with_export_names};
+
+    #[test]
+    fn embedded_names_keep_the_same_exports() {
+        let bytes = sake_crt::MSVCRT;
+        let generic = parse_dll(bytes).unwrap();
+        let (_, names) = sake_crt::STATIC_EXPORT_NAMES[0];
+        let builtin = parse_dll_with_export_names(bytes, names).unwrap();
+        assert_eq!(generic.exports, builtin.exports);
+        assert!(matches!(builtin.exports.by_name("_read"), Some(Export::Code(_))));
+        assert!(generic.exports.names.iter().all(|(name, _)| matches!(name, Cow::Owned(_))));
+        let interned: Vec<_> = builtin.exports.names.iter().filter_map(|(name, _)| match name {
+            Cow::Borrowed(name) => Some(*name),
+            Cow::Owned(_) => None,
+        }).collect();
+        assert_eq!(interned, names);
+    }
+
+    #[test]
+    fn static_names_do_not_add_or_rescue_malformed_exports() {
+        let mut contents = [0; 256];
+        for (slot, value) in [
+            (0x20, 100u32), (0x24, 3), (0x28, 2), (0x2c, 0x38), (0x30, 0x48), (0x34, 0x50),
+            (0x38, 0xa0), (0x3c, 0x64), (0x48, 0x84), (0x4c, 0x8a),
+        ] {
+            contents[slot..slot + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        contents[0x52] = 1;
+        contents[0x64..0x68].copy_from_slice(b"X.Y\0");
+        contents[0x84..0x8a].copy_from_slice(b"_read\0");
+        contents[0x8a..0x92].copy_from_slice(b"forward\0");
+        let static_names = &["_read", "FORWARD", "missing"];
+        let owned = exports(&contents, 0x10, 0x70, &[]).unwrap();
+        let mixed = exports(&contents, 0x10, 0x70, static_names).unwrap();
+        assert_eq!(owned, mixed);
+        assert!(matches!(mixed.names[0].0, Cow::Borrowed("_read")));
+        assert!(matches!(&mixed.names[1].0, Cow::Owned(name) if name == "forward"));
+        assert_eq!(mixed.by_name("_read"), Some(&Export::Code(0xa0)));
+        assert_eq!(mixed.by_name("forward"), Some(&Export::Forward("X.Y".to_owned())));
+        assert_eq!(mixed.by_name("FORWARD"), None);
+        assert_eq!(mixed.by_name("missing"), None);
+        assert_eq!(mixed.by_ordinal(100), mixed.by_name("_read"));
+        assert_eq!(mixed.by_ordinal(101), mixed.by_name("forward"));
+        assert_eq!(mixed.by_ordinal(102), None);
+        let uncorrupted = contents;
+        contents[0x86] = b' ';
+        assert_eq!(exports(&contents, 0x10, 0x70, static_names), Err(PeError::Malformed(Defect::Name)));
+        contents = uncorrupted;
+        contents[0x50] = 3;
+        assert_eq!(exports(&contents, 0x10, 0x70, static_names), Err(PeError::Malformed(Defect::Export)));
     }
 }

@@ -256,3 +256,19 @@ clauses = []
 kani = "user_wide_class_descriptor_words"
 test = "sake::classexw wide_query_checks_descriptor_bounds_and_class_scope"
 domain = "Sake 内部テストのみ。アトム・NULL の所有者・A クラス・該当クラス無し・cbSize 44 の拒否と、対応する成功時の全欄と前後のカナリアを確認。Windows の拒否を意味しない。"
+
+[[check]]
+apis = ["sake!CrtUnsupported"]
+clauses = []
+kani = "crt_read_unsupported_matches_the_exact_pair"
+
+[[check]]
+apis = ["msvcrt!_read", "kernel32!ReadFile"]
+clauses = []
+kani = "file_read_completion_selects_only_reported_prefix"
+
+[[check]]
+apis = ["msvcrt!_read"]
+clauses = []
+test = "sake::rawread direct_regular_read_matches_native_modes"
+domain = "i386 の b/t/w/c の個別プロセスを、参照実行器・両方の Wasm 段で照合。Kani は _read が使う ReadFile の実装の終端データの選択だけ。C の番号・errno・CRLF・CTRL-Z と実際の書込みはこの縦断照合の範囲。"

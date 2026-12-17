@@ -10,6 +10,9 @@ use super::{Env, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::Va;
 
+#[cfg(kani)]
+mod proofs;
+
 /// C のランタイムだけが呼ぶ関数。
 pub static APIS: [Api; 1] = [
     api!("sake", "CrtUnsupported", crt_unsupported, 2),
@@ -172,9 +175,18 @@ fn crt_unsupported(win: &mut Windows, env: &mut Env<'_>, _: At, [api, case]: [u3
             .ok_or(state("C のランタイムの扱わない使い方を読めない"))
     };
     let (api, case) = (read(api)?, read(case)?);
-    let found = CASES.iter().find(|known| known.api.as_bytes() == api.as_slice() && known.case.as_bytes() == case.as_slice());
+    Err(unsupported_pair(&api, &case))
+}
+
+/// 読み取ったバイト列に、記録された組があるかを調べる。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 記録された完全一致の組だけを `Unsupported` にし、無い組は状態の誤り
+fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
+    let found = CASES.iter().find(|known| known.api.as_bytes() == api && known.case.as_bytes() == case);
     match found {
-        Some(known) => Err(unsupported(known.api, known.case)),
-        None => Err(state("C のランタイムの知らない扱わない使い方")),
+        Some(known) => unsupported(known.api, known.case),
+        None => state("C のランタイムの知らない扱わない使い方"),
     }
 }

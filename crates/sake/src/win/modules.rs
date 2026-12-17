@@ -154,7 +154,12 @@ impl Windows {
             return Err(End::Unsupported(Unsupported::ImportCycle(name)));
         }
         let library = self.libraries.get(&name).ok_or(state("読み込む DLL の中身が無い"))?;
-        let mut image = match crate::pe::parse_dll(&library.bytes) {
+        let static_names = if matches!(library.bytes, Cow::Borrowed(_)) {
+            sake_crt::STATIC_EXPORT_NAMES.iter().find_map(|&(module, names)| (module == name).then_some(names)).unwrap_or(&[])
+        } else {
+            &[]
+        };
+        let mut image = match crate::pe::parse_dll_with_export_names(&library.bytes, static_names) {
             Ok(image) => image,
             Err(crate::pe::PeError::Unsupported(feature)) => return Err(End::Unsupported(Unsupported::Image(feature))),
             Err(error @ (crate::pe::PeError::Truncated(_) | crate::pe::PeError::Malformed(_))) => return Err(End::BadImage(error)),

@@ -3,6 +3,22 @@
 use super::*;
 use crate::win::callback::After;
 
+#[cfg(kani)]
+mod proofs;
+
+/// 読み出しの終端から、ゲストに渡せるバイト列を取り出す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 成功の終端で、届いた内容が報告された転送量より短いなら状態の誤り
+/// - 後: 失敗の終端ならコピー無し。成功なら報告された転送量と同じ長さの、届いた内容の先頭
+fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<&[u8]>, End> {
+    if failed {
+        return Ok(None);
+    }
+    data.get(..crate::guest::host_len(done)).map(Some).ok_or(state("転送量より短い内容"))
+}
+
 /// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
 ///
 /// # 契約
@@ -246,12 +262,10 @@ impl Windows {
         let mut done = u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?;
         let mut error = failure;
         if let Direction::Read { buffer } = direction
-            && failure.is_none()
+            && let Some(bytes) = completed_read_prefix(data, done, failure.is_some())?
+            && env.mem(process, |memory| memory.write(buffer, bytes))?.is_err()
         {
-            let bytes = data.get(..crate::guest::host_len(done)).ok_or(state("転送量より短い内容"))?;
-            if env.mem(process, |memory| memory.write(buffer, bytes))?.is_err() {
-                error = Some(WinError::NOACCESS);
-            }
+            error = Some(WinError::NOACCESS);
         }
         if error.is_some() {
             done = 0;

@@ -114,7 +114,7 @@ mod pe_object {
         }
         let mut names = Vec::new();
         for (pointer, at) in table.name_iter() {
-            names.push((text(table.name_from_pointer(pointer)?), u32::from(at)));
+            names.push((text(table.name_from_pointer(pointer)?).into(), u32::from(at)));
         }
         Ok(Exports { base: table.ordinal_base(), entries, names })
     }

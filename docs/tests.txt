@@ -1,5 +1,7 @@
 sake host::native::tests::a_program_is_read_with_the_dlls_beside_it
 sake host::native::tests::the_meter_clock_moves_forward
+sake pe::exports::tests::embedded_names_keep_the_same_exports
+sake pe::exports::tests::static_names_do_not_add_or_rescue_malformed_exports
 sake pe::seh::tests::safe_handlers_follow_the_image_marks
 sake run::sample::tests::a_call_before_a_return_address_is_recognised
 sake win::affinity::tests::processors_are_the_measured_mask
