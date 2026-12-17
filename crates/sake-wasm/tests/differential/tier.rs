@@ -474,3 +474,54 @@ fn the_fast_path_bases_are_read_once_per_block() {
         assert_eq!(accesses(&wasm, offset).0, 1, "{offset}");
     }
 }
+
+/// In both scalar widths, the small origin fact keeps sign, signed zero, rounding, exits and MXCSR behavior.
+#[test]
+fn integer_derived_products_and_unknown_inputs_match_the_reference() {
+    use sake_cpu::Cpu;
+
+    let double = [0xF2, 0x0F, 0x2A, 0xC0, 0xF2, 0x0F, 0x2A, 0xCA, 0xF2, 0x0F, 0x59, 0xC1, 0xEB, 0, 0xF4];
+    let single = [0xF3, 0x0F, 0x2A, 0xC0, 0xF3, 0x0F, 0x2A, 0xCA, 0x0F, 0x28, 0xD1, 0xF3, 0x0F, 0x59, 0xC2, 0xEB, 0, 0xF4];
+    for (code, product_step) in [(&double[..], 3u64), (&single[..], 4)] {
+        let mut ram = super::harness::Ram::new(false);
+        ram.bytes[..code.len()].copy_from_slice(code);
+        let mut tier = direct();
+        for a in [i32::MIN, -16_777_217, -1, 0, 1, 16_777_217, i32::MAX] {
+            for b in [i32::MIN, -1, 0, 1, i32::MAX] {
+                let mut cpu = Cpu::new(super::harness::CODE);
+                cpu.set_reg(Reg::Eax, a.cast_unsigned());
+                cpu.set_reg(Reg::Edx, b.cast_unsigned());
+                // High lane preservation matters for MULSS (MOVAPS copies another register).
+                cpu.sse.set_xmm(0, 0xfe01_0203_0405_0607_0809_0a0b_0c0d_0e0f);
+                for mxcsr in [0x1FA0, 0x1F80, 0x3FA0, 0x9FA0, 0x1FE0, 0x0FA0] {
+                    cpu.sse.set_mxcsr(mxcsr).unwrap();
+                    let (_, got) = same_for(&mut tier, &ram, cpu, None, product_step);
+                    if mxcsr == 0x1FA0 && a == 0 && b == -1 {
+                        let got = got.sse.reg(0);
+                        if product_step == 3 {
+                            assert_eq!(got & u128::from(u64::MAX), u128::from((-0.0f64).to_bits()));
+                        } else {
+                            assert_eq!(got & u128::from(u32::MAX), u128::from((-0.0f32).to_bits()));
+                        }
+                    }
+                    // Verify the statepoint just before the multiply and the exit just after it.
+                    same_for(&mut tier, &ram, cpu, None, product_step - 1);
+                    same_for(&mut tier, &ram, cpu, None, product_step + 2);
+                }
+            }
+        }
+        assert!(tier.stats().optimized_steps > 500);
+    }
+    // cvtsi2ss xmm0,eax; cvtsi2ss xmm1,edx; movss xmm1,xmm2; mulss xmm0,xmm1
+    let overwritten = [0xF3, 0x0F, 0x2A, 0xC0, 0xF3, 0x0F, 0x2A, 0xCA, 0xF3, 0x0F, 0x10, 0xCA, 0xF3, 0x0F, 0x59, 0xC1, 0xEB, 0, 0xF4];
+    for bits in [0i32, 1, 0x0080_0000, i32::MIN, 0x7F80_0000, 0x7F7F_FFFF, 0x7F80_0001, 0x7FC0_0000] {
+        let mut cpu = Cpu::new(super::harness::CODE);
+        cpu.sse.set_mxcsr(0x1FA0).unwrap();
+        cpu.set_reg(Reg::Eax, i32::MIN.cast_unsigned());
+        cpu.set_reg(Reg::Edx, 1);
+        cpu.sse.set_xmm(2, u128::from(bits.cast_unsigned()));
+        for budget in [3, 4, 8] {
+            loop_matches(&overwritten, cpu, budget);
+        }
+    }
+}

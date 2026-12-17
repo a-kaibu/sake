@@ -18,7 +18,7 @@ use sake_ssa::ir::{Arith, Step, Value};
 use wasm_encoder::Instruction;
 
 use super::super::Tier;
-use super::super::xmm::{Vector, half};
+use super::super::xmm::{ScalarFact, Vector, half};
 use super::guard::{Operands, Shape};
 use crate::abi;
 use crate::emit::at;
@@ -248,9 +248,7 @@ impl Tier<'_> {
         for lane in [0u8, 2] {
             let at = half(dst, lane);
             self.xmm_dirty |= super::super::xmm::bit(at);
-            if let Some(slot) = self.xmm_known.get_mut(at) {
-                *slot = Some(size);
-            }
+            self.set_xmm_fact(at, Some(ScalarFact { size, from_i32: false }));
         }
         self.vec_valid |= mark;
         self.vec_stale |= mark;

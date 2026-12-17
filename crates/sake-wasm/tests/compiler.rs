@@ -73,3 +73,52 @@ fn compact_exits_are_enabled_by_default_and_change_only_the_emission() {
     assert_eq!(legacy, default);
     assert_eq!(compiler.with_compact_exits(true).compile(START, &bytes, None).unwrap(), default);
 }
+
+/// Convert both factors within this block. Removing the result guard is intentionally limited to matching scalar widths + MUL.
+#[test]
+fn only_products_of_two_same_width_integer_conversions_skip_the_scalar_guard() {
+    // cvtsi2sd xmm0,eax; cvtsi2sd xmm1,edx; mulsd xmm0,xmm1; jmp +0
+    let double = [0xF2, 0x0F, 0x2A, 0xC0, 0xF2, 0x0F, 0x2A, 0xCA, 0xF2, 0x0F, 0x59, 0xC1, 0xEB, 0];
+    // cvtsi2ss xmm0,eax; cvtsi2ss xmm1,edx; movaps xmm2,xmm1; mulss xmm0,xmm2; jmp +0
+    let single_copy = [0xF3, 0x0F, 0x2A, 0xC0, 0xF3, 0x0F, 0x2A, 0xCA, 0x0F, 0x28, 0xD1, 0xF3, 0x0F, 0x59, 0xC2, 0xEB, 0];
+    // Replacing only the low lane destroys its old origin.
+    let overwritten = [0xF3, 0x0F, 0x2A, 0xC0, 0xF3, 0x0F, 0x2A, 0xCA, 0xF3, 0x0F, 0x10, 0xCA, 0xF3, 0x0F, 0x59, 0xC1, 0xEB, 0];
+    let mixed_width = [0xF3, 0x0F, 0x2A, 0xC0, 0xF2, 0x0F, 0x2A, 0xCA, 0xF3, 0x0F, 0x59, 0xC1, 0xEB, 0];
+    let dividing = [0xF2, 0x0F, 0x2A, 0xC0, 0xF2, 0x0F, 0x2A, 0xCA, 0xF2, 0x0F, 0x5E, 0xC1, 0xEB, 0];
+    // A multiplication result is not a fresh conversion of a signed i32.
+    let repeated = [0xF3, 0x0F, 0x2A, 0xC0, 0xF3, 0x0F, 0x59, 0xC0, 0xF3, 0x0F, 0x59, 0xC0, 0xF3, 0x0F, 0x59, 0xC0, 0xEB, 0];
+    for (code, insts, products, normal_checks) in [
+        (&double[..], 4, 1, false),
+        (&single_copy[..], 5, 1, false),
+        (&overwritten[..], 5, 1, true),
+        (&mixed_width[..], 4, 1, true),
+        (&dividing[..], 4, 0, true),
+        (&repeated[..], 5, 3, true),
+        (&double[8..], 2, 1, true), // Input registers have no producer evidence at block entry.
+    ] {
+        let block = Compiler::default().compile(START, code, None).unwrap();
+        assert_eq!((block.stop, block.block.insts), (Stop::Branch, insts));
+        let mut normal_guard = false;
+        let mut mul = 0u32;
+        let mut mxcsr = false;
+        for payload in wasmparser::Parser::new(0).parse_all(&block.block.wasm) {
+            let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+            let mut reader = body.get_operators_reader().unwrap();
+            while !reader.eof() {
+                let op = reader.read().unwrap();
+                // In these arithmetic-only blocks, float lt is the result's upper bound, not an input guard.
+                normal_guard |= matches!(op, wasmparser::Operator::F32Lt | wasmparser::Operator::F64Lt);
+                if matches!(op, wasmparser::Operator::F32Mul | wasmparser::Operator::F64Mul) {
+                    mul = mul.wrapping_add(1);
+                }
+                if let wasmparser::Operator::I32Load { memarg } = op
+                    && matches!(memarg.target, wasmparser::MemArgTarget::Memory(0))
+                    && memarg.offset == u64::from(sake_wasm::abi::MXCSR)
+                {
+                    mxcsr = true;
+                }
+            }
+        }
+        assert_eq!((normal_guard, mul, mxcsr), (normal_checks, products, true), "{code:x?}");
+    }
+}

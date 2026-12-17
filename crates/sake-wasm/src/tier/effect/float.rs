@@ -20,7 +20,7 @@ use wasm_encoder::Instruction;
 
 use super::super::Tier;
 use super::guard::{Operands, Shape};
-use super::super::xmm::{HIGH_LANE, half};
+use super::super::xmm::{HIGH_LANE, ScalarFact, half};
 use crate::abi::{self, Code};
 use crate::emit::at;
 
@@ -229,14 +229,21 @@ impl Tier<'_> {
                     }
                 }
                 self.op(Instruction::LocalSet(r));
-                // 入力の条件はこの周の計算が作った値 (正規化数か 0) なら確かめない。
+                // この周に同じ精度で作った値なら入力の番人は不要。二つ目の値は、
+                // 直に読んだ半分だけを調べる (メモリや以前に読んだ値には仮定を置かない)。
                 let known = |tier: &Self, at: usize| tier.xmm_known.get(at).copied().flatten() == Some(size);
                 let a_known = known(self, dst_half);
                 let b_known = direct.is_some_and(|source| known(self, source));
-                self.guard(Shape::Scalar(size), op, Operands { a, b, r, a_known, b_known, same }, before, step);
+                // 同じ精度で i32 由来の二つなら、絶対値は 0 か [1, 2^31]。一方が 0 なら積は正確な符号付きの 0、
+                // それ以外は [1, 2^62] にあり、両精度で丸めても正規化数。MXCSR の入口検査は必要。
+                let i32_product = op == Arith::Mul && a_known && b_known
+                    && self.xmm_from_i32(dst_half) && direct.is_some_and(|source| self.xmm_from_i32(source));
+                if !i32_product {
+                    self.guard(Shape::Scalar(size), op, Operands { a, b, r, a_known, b_known, same }, before, step);
+                }
                 self.op(Instruction::LocalGet(r));
                 self.op(kd.to_bits);
-                self.set_low(size, dst_half);
+                self.set_low(ScalarFact { size, from_i32: false }, dst_half);
             }
             Float::FromInt { size, dst, value } => self.convert_int(size, dst, value, before, step),
             Float::Packed { op, size, dst, src } => self.packed(k, (op, size, dst, src), before, step),
@@ -290,7 +297,7 @@ impl Tier<'_> {
             Size::Double => Instruction::F64ConvertI32S,
         });
         self.op(kind(size).to_bits);
-        self.set_low(size, half(dst, 0));
+        self.set_low(ScalarFact { size, from_i32: true }, half(dst, 0));
     }
 
     /// 作用 `k` の計算の二つ目のオペランドを直に読む半分 ([`crate::tier::xmm::Plan::direct`])。
@@ -317,13 +324,13 @@ impl Tier<'_> {
     }
 
     /// スタックの上の値のビット (単精度は i32、倍精度は i64) を半分 `dst` の下位の値にする (単精度は上位の欄を残す)。
-    /// 値は正規化数か 0 と記す。
     ///
     /// # 契約
-    /// - 前: スタックの上に大きさ `size` のビットがある @caller
-    /// - 後: 半分の局所変数の下位の値を置き換える命令を足し、半分を書いて正規化数か 0 と分かったと記す
+    /// - 前: スタックの上のビットは `fact` の精度と範囲を満たす @caller
+    /// - 後: 半分の局所変数の下位の値を置き換える命令を足し、半分を書いて `fact` の範囲と記す
     /// - 変える: self
-    fn set_low(&mut self, size: Size, dst: usize) {
+    fn set_low(&mut self, fact: ScalarFact, dst: usize) {
+        let size = fact.size;
         let local = self.half_local(dst);
         if let Size::Single = size {
             self.op(Instruction::I64ExtendI32U);
@@ -333,7 +340,7 @@ impl Tier<'_> {
             self.op(Instruction::I64Or);
         }
         self.op(Instruction::LocalSet(local));
-        self.wrote_half(dst, Some(size));
+        self.wrote_half(dst, Some(fact));
     }
 
     /// オペランドのビット (`low`・`high` の値) を積む: 単精度は `low` の i32、倍精度は (`high` << 32) | `low` の i64。
