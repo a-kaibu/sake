@@ -83,6 +83,7 @@ pub(crate) fn forgotten_wide(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "all-listed",
+    kind: crate::Kind::Pin,
     about: "sake-ssa の Bin::ALL・Un::ALL・Wide::ALL・Unlifted::ALL は列挙の全ての種類を一度ずつ並べる (SMT と評価の試験、持ち上げない命令の台帳が回す一覧)",
     check: all_listed,
     breaks: &[forgotten_bin, forgotten_unlifted, forgotten_un, forgotten_wide],

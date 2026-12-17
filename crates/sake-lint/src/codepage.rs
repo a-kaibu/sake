@@ -58,6 +58,7 @@ pub(crate) fn codepage_measured(repo: &Repo, report: &mut Report) {
 /// 規則 codepage-measured と、それが検出しなければならない壊し方。
 pub(crate) const RULE: Rule = Rule {
     id: "codepage-measured",
+    kind: crate::Kind::Structure,
     about: "コードページの変換の表は Windows 実機の出力 (guest/cp932.golden) から build.rs が作り、製品のコードに手で書かず、encoding_rs を製品で使わない",
     check: codepage_measured,
     breaks: &[

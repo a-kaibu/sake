@@ -152,6 +152,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 2] = [edited_value, unmeasured_row];
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "nls-table",
+    kind: crate::Kind::Ledger,
     about: "地域の情報の表 (nls_table.rs) は guest/lcdump.golden の測った値の写しで、手で直した値も測っていない種類も無い",
     check: nls_table,
     breaks: &BREAKS,

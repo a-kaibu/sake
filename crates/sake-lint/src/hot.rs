@@ -205,6 +205,7 @@ fn dynamic_export(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "hot-path",
+    kind: crate::Kind::Structure,
     about: "熱い経路 (docs/hot-paths.toml の関数) は確保・複製・動的な呼び出し (dyn)・ロック・待ち・書き出しを書かない。台帳の関数は実在する",
     check: hot_paths,
     breaks: &[allocating_helper, formatting_answer, dynamic_meter, copying_pull, boxed_copy, stale_entry, dynamic_export],

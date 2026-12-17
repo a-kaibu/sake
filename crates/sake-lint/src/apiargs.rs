@@ -39,6 +39,7 @@ pub(crate) fn clamped(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "api-args",
+    kind: crate::Kind::Pin,
     about: "関数の表の引数の数は api! がコンパイルで MAX_ARGS までと確かめ、呼び出しは数を切り詰めずに読む",
     check: api_args,
     breaks: &[unchecked, clamped],

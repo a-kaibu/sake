@@ -91,6 +91,7 @@ pub(crate) fn matched_directly(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "wc-flags-read",
+    kind: crate::Kind::Pin,
     about: "WideCharToMultiByte のフラグは flags::read で読み、置き換えは WC_COMPOSITECHECK の列を確かめる WcFlags::best_fit で決める",
     check: wc_flags_read,
     breaks: &[matched_directly],

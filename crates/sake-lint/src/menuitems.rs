@@ -55,6 +55,7 @@ pub(crate) fn direct(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "menu-by-command",
+    kind: crate::Kind::Pin,
     about: "メニューの項目を番号で探すのは Menus::find_command だけで、位置の順にサブメニューの中を先に探す (Windows 実機 guest/menustate)",
     check: menu_by_command,
     breaks: &[flat, direct],

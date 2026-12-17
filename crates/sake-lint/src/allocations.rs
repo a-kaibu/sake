@@ -68,6 +68,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 3] = [heap_commits_directly, environmen
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "allocations",
+    kind: crate::Kind::Pin,
     about: "利用者の範囲の確保は全て Windows::allocations に記録する (VirtualQuery が答える)。直にマッピングを置く・外すのはシステムの範囲の決まった行だけ、イメージは置いた次の行で記録する",
     check: allocations,
     breaks: &BREAKS,

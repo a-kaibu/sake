@@ -73,6 +73,7 @@ pub(crate) fn retains_stream(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "ole-picture",
+    kind: crate::Kind::Pin,
     about: "OleLoadPicture の絵は下から上の DIB、CreateStreamOnHGlobal・OleLoadPicture・流れの最後の Release は最後のエラーを 0 にし Render・get・絵の Release は変えない、HIMETRIC は MulDiv(画素, 2540, 96)、流れの参照は増やさない (Windows 実機 guest/olepicture)",
     check: ole_picture,
     breaks: &[top_down, load_keeps_error, render_zeroes, wrong_dpi, retains_stream],

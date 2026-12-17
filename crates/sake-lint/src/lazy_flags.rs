@@ -108,6 +108,7 @@ pub(crate) fn encode_without_lazy(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flags-slot-owners",
+    kind: crate::Kind::Structure,
     about: "sake-wasm で状態の記憶の EFLAGS の欄を扱うのは決めた関数だけで、書く関数は遅延したフラグの欄 (LAZY_OP) も書く (古い遅延したフラグが書いた EFLAGS の上に当たらない)",
     check: flags_slot_owners,
     breaks: &[flags_stored_beside_registers, materialize_keeps_lazy, encode_without_lazy],

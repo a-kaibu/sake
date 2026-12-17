@@ -53,6 +53,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 2] = [no_flags_write, whole_record];
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "unwind-record",
+    kind: crate::Kind::Pin,
     about: "RtlUnwind と配送は渡された例外の記録のフラグだけを書き、書けなければゲストの access violation にする",
     check: unwind_record,
     breaks: &BREAKS,

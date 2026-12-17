@@ -50,6 +50,7 @@ const BREAKS: [fn(&mut Repo); 4] = [uncalled, every_link, every_target, no_build
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "no-pie",
+    kind: crate::Kind::Pin,
     about: "wasmi を使う実行ファイルは build script の no_pie::link_without_pie で Linux の x86-64 だけ non-PIE で link し (起動の再配置を無くす)、-no-pie は rustc-link-arg-bins で実行ファイルにだけ付ける",
     check: no_pie,
     breaks: &BREAKS,

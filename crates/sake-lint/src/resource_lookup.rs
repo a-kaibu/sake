@@ -46,6 +46,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 1] = [read_directly];
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "resource-lookup",
+    kind: crate::Kind::Pin,
     about: "モジュールの資源は Windows::resources_of だけが引く",
     check: resource_lookup,
     breaks: &BREAKS,

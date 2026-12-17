@@ -70,6 +70,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 4] = [zero_is_null, first_in_first_out,
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "atom-refs",
+    kind: crate::Kind::Pin,
     about: "アトムは \"#0\" を誤りにし、消した番号を後入れ先出しで使い直し、壊したウィンドウのプロパティの参照の数を戻す",
     check: atom_refs,
     breaks: &BREAKS,

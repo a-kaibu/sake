@@ -112,6 +112,7 @@ pub(crate) fn name_kept(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "mutex-handles",
+    kind: crate::Kind::Pin,
     about: "mutex のハンドルは opened で数え (名前つきの mutex は何度も開く)、mutex を表から外すなら名前の表からも外す",
     check: mutex_handles,
     breaks: &[uncounted, name_kept],

@@ -95,6 +95,7 @@ pub(crate) fn unproved_module_rewrite(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "rewrites-proved",
+    kind: crate::Kind::Ledger,
     about: "sake-ssa の簡約で値を取り替える関数 (simplify.rs と simplify/ の impl Table の Option<Value> を返す fn) は、簡約の前後を z3 で確かめる tests/ssa/smt.rs の試験を契約の @test に挙げる",
     check: rewrites_proved,
     breaks: &[unproved_rewrite, rewrite_proved_elsewhere, unproved_module_rewrite],

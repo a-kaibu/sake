@@ -78,6 +78,7 @@ pub(crate) fn unmarked(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "ready-kept",
+    kind: crate::Kind::Pin,
     about: "要求の終端の 3 状態 (Ready) は #[must_use] で、next_ready の答えを捨てず、実行統括は Ready::Pending を他の状態と混ぜずに扱う",
     check: ready_kept,
     breaks: &[pending_as_idle, dropped_answer, unmarked],

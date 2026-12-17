@@ -163,6 +163,7 @@ pub(crate) fn not_built(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "crt-ledger",
+    kind: crate::Kind::Ledger,
     about: "ゲストの C のランタイムの export (guest/crt/*.def) は、どれも台帳 docs/crt.toml に契約と Windows 実機の golden の行と一緒に並び、sake-crt がその DLL をビルドする",
     check: crt_ledger,
     breaks: &[new_export, dropped_row, stale_line, not_built, unknown_stop],

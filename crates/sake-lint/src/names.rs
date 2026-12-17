@@ -58,6 +58,7 @@ pub(crate) fn japanese_names(repo: &Repo, report: &mut Report) {
 /// 規則 japanese-names と、それが検出しなければならない壊し方。
 pub(crate) const RULE: Rule = Rule {
     id: "japanese-names",
+    kind: crate::Kind::Pin,
     about: "ファイルの名前は既定の ANSI コードページで読み、全てのホストが fold_name で照合し、日本語版 Windows 実機の出力 (guest/*.ja-golden) は 932 で比べて CI の Windows 実機とは比べない",
     check: japanese_names,
     breaks: &[

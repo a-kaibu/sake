@@ -103,6 +103,7 @@ pub(crate) fn moved_elsewhere(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "current-dir",
+    kind: crate::Kind::Pin,
     about: "ゲストの名前は現在のディレクトリ (&win.current_dir) から読み (resolve・full_name)、現在のディレクトリは SetCurrentDirectoryA だけが変える",
     check: current_dir,
     breaks: &[from_root, moved_elsewhere],
@@ -133,6 +134,7 @@ pub(crate) fn no_system_dirs(repo: &mut Repo) {
 /// 規則 (起動の C: のディレクトリ)。
 pub(crate) const SYSTEM_RULE: Rule = Rule {
     id: "system-dirs",
+    kind: crate::Kind::Pin,
     about: "起動は Windows 実機に常にある C:\\Windows と C:\\Windows\\Temp を記憶域に作る (folders::system_directories)",
     check: system_dirs,
     breaks: &[no_system_dirs],
@@ -163,6 +165,7 @@ pub(crate) fn empty_root_kept(repo: &mut Repo) {
 /// 規則 (空の根)。
 pub(crate) const EMPTY_ROOT_RULE: Rule = Rule {
     id: "native-empty-root",
+    kind: crate::Kind::Pin,
     about: "NativeHost::new は空の根 (名前だけの実行ファイルの親) を現在のディレクトリにする",
     check: empty_root,
     breaks: &[empty_root_kept],

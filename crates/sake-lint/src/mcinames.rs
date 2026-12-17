@@ -48,6 +48,7 @@ pub(crate) fn every_call_clears(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "mci-names",
+    kind: crate::Kind::Pin,
     about: "mciSendStringA は装置の種類の名前 (cdaudio・all など) を拒み、開いていない別名にだけ MCIERR_INVALID_DEVICE_NAME を返し、初めての呼び出しだけが最後のエラーを 0 にする",
     check: mci_names,
     breaks: &[device_types_answered, every_call_clears],

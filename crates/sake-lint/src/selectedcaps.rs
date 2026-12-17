@@ -44,6 +44,7 @@ pub(crate) fn unchecked(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "selected-caps",
+    kind: crate::Kind::Pin,
     about: "GetDeviceCaps はメモリ DC に選んだビットマップによらず画面の DC と同じ値で、build.rs が guest/dibcaps.golden に違う番号の無いことを確かめる (Windows 実機)",
     check: selected_caps,
     breaks: &[refuses_selected, unchecked],

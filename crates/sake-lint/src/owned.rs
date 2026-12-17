@@ -153,6 +153,7 @@ fn principle_dropped(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "owned-state",
+    kind: crate::Kind::Structure,
     about: "実行統括・互換層・CPU・最適化の段は、状態を一人の持ち主が &mut で変える。標準の cell・sync・thread (内側の可変性、錠、原子変数、スレッド) を使わない (別名を通した書き換えと途中の状態の読み出しを借用検査が書けなくする)",
     check: owned_state,
     breaks: &[ref_cell, mutex_path, atomic_group, thread_glob, thread_spawn, principle_dropped],

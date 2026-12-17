@@ -134,6 +134,7 @@ pub(crate) fn size_compares_process(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "heap-handles-checked",
+    kind: crate::Kind::Pin,
     about: "ヒープのハンドルを取る関数は check で作ったヒープとプロセスのヒープを見分け、PROCESS_HEAP を名指すのは check と get_process_heap だけ",
     check: heap_handles_checked,
     breaks: &[alloc_without_check, size_compares_process],

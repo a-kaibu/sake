@@ -60,6 +60,7 @@ pub(crate) fn wrong_scale(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "tick-grid",
+    kind: crate::Kind::Pin,
     about: "GetTickCount は時計の割り込み (15.625 ミリ秒) の格子で進め (1 ミリ秒の位相で timeGetTime より 16 以上遅れない)、timeGetTime のミリ秒をそのまま返さない",
     check: tick_grid,
     breaks: &[same_as_time, no_phase, wrong_wide, wrong_scale],

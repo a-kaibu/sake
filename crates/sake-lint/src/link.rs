@@ -161,6 +161,7 @@ pub(crate) fn node_blocks_get_table(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "jit-link",
+    kind: crate::Kind::Pin,
     about: "つないで移ったブロックの書き込みは走っているブロックに照らし、見張った頁を書いたらつなぎを外し、module を返す前に外す。表を import するのはつなぎの module だけ",
     check: jit_link,
     breaks: &BREAKS,

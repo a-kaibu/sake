@@ -66,6 +66,7 @@ fn no_job(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "testfloat-covers",
+    kind: crate::Kind::Ledger,
     about: "x87 の 80 ビットの演算は全て Berkeley TestFloat の試験と比べ、CI がその比較を動かす",
     check: testfloat_covers,
     breaks: &BREAKS,

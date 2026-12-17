@@ -41,7 +41,7 @@ fn sse_tier(repo: &Repo, report: &mut Report) {
 const BREAKS: [fn(&mut Repo); 8] = [other_mxcsr, drifted_mxcsr, no_exit, store_then_trap, write_not_last, unmarked, unsynced, looked_up];
 
 /// 規則。
-pub(crate) const RULE: Rule = Rule { id: "sse-tier", about: "最適化の段の SSE: 既定の MXCSR でだけ Wasm で計算し、命令の中は止まりうる作用の後に書き、XMM を触るブロックを読み込んだら XMM を写し、run を一度だけ引く", check: sse_tier, breaks: &BREAKS };
+pub(crate) const RULE: Rule = Rule { id: "sse-tier", kind: crate::Kind::Pin, about: "最適化の段の SSE: 既定の MXCSR でだけ Wasm で計算し、命令の中は止まりうる作用の後に書き、XMM を触るブロックを読み込んだら XMM を写し、run を一度だけ引く", check: sse_tier, breaks: &BREAKS };
 
 /// 自己試験: 丸めを 0 への切り捨てにした MXCSR でも自ら計算する。
 fn other_mxcsr(repo: &mut Repo) {

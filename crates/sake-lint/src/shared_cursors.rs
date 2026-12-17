@@ -82,6 +82,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 5] = [keeps_error, destroys_shared, own
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "shared-cursors",
+    kind: crate::Kind::Pin,
     about: "資源のカーソルとアイコンは成功で最後のエラーを 0 にして (モジュール, 名前) ごとに共有し (ハンドルは Cursors の一つの並び)、DestroyCursor・DestroyIcon で消さない",
     check: shared_cursors,
     breaks: &BREAKS,

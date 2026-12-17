@@ -88,6 +88,7 @@ fn no_attach(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "tls-notified",
+    kind: crate::Kind::Pin,
     about: "実行ファイルの TLS はどのスレッドにも置き、DLL の初期化の関数と TLS の関数は、スレッドを作るときに DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH (DLL の初期化の順、TLS は後) で、終わるときに DETACH (DLL は逆の順、TLS はやはり後) で知らせる",
     check: tls_notified,
     breaks: &BREAKS,

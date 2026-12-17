@@ -105,6 +105,7 @@ fn translated(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "x87-state",
+    kind: crate::Kind::Pin,
     about: "スレッドは Windows と同じ x87 の制御語 0x027F で始め、隠していない例外は実機と同じ結果と保留にして待つ命令で #MF (STATUS_FLOAT_*) を起こし、翻訳は x87 の命令の前で抜ける",
     check: x87_state,
     breaks: &BREAKS,
@@ -205,6 +206,7 @@ pub(crate) const OPCODE_BREAKS: [fn(&mut Repo); 5] = [unscaled, unsaved, reserve
 /// 規則。
 pub(crate) const OPCODE_RULE: Rule = Rule {
     id: "x87-opcodes",
+    kind: crate::Kind::Pin,
     about: "Intel SDM の定める x87 の命令を全て解読して予約の番号は実機と同じく #UD にし、差分試験が D9 E0 から FF と 16 ビットの形の環境を選び、一つ分の差は超越関数だけに許す",
     check: x87_opcodes,
     breaks: &OPCODE_BREAKS,

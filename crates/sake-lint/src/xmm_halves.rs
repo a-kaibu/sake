@@ -35,7 +35,7 @@ fn xmm_halves(repo: &Repo, report: &mut Report) {
 const BREAKS: [fn(&mut Repo); 4] = [never_flushed, loop_unflushed, far_store, any_size];
 
 /// 規則。
-pub(crate) const RULE: Rule = Rule { id: "xmm-halves", about: "最適化の段の XMM の半分の局所変数: 抜け道は書いた半分を書き戻し、周を繰り返すなら初めから全て書き戻し、直に読むのはすぐ前の読み出しの代わりだけ、番人を省くのは同じ大きさで作った値だけ", check: xmm_halves, breaks: &BREAKS };
+pub(crate) const RULE: Rule = Rule { id: "xmm-halves", kind: crate::Kind::Pin, about: "最適化の段の XMM の半分の局所変数: 抜け道は書いた半分を書き戻し、周を繰り返すなら初めから全て書き戻し、直に読むのはすぐ前の読み出しの代わりだけ、番人を省くのは同じ大きさで作った値だけ", check: xmm_halves, breaks: &BREAKS };
 
 /// 自己試験: 抜け道が書き戻さない。
 fn never_flushed(repo: &mut Repo) {

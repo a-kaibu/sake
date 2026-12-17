@@ -40,6 +40,7 @@ pub(crate) fn copied_submit(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "payload-once",
+    kind: crate::Kind::Pin,
     about: "書き込みの内容のバッファ (Payload::new) を作るのは要求を作る所と記録を読む所だけ (続きとホストへの写しはバッファを共有する)",
     check: payload_once,
     breaks: &[copied_continuation, copied_submit],

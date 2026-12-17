@@ -41,6 +41,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 1] = [fail_on_missing];
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "registry-codes",
+    kind: crate::Kind::Pin,
     about: "レジストリの関数は最後のエラーを変えず、エラーの番号を関数の値で返す (registry.rs で .fail・set_last_error・WinError を使わない)",
     check: registry_codes,
     breaks: &BREAKS,

@@ -45,6 +45,7 @@ fn borrowed(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "reused-hosts",
+    kind: crate::Kind::Pin,
     about: "再生は記録の開始の識別と違う実行 (再利用したホストの前の実行) の終端を読み飛ばす。Session は借りたホストを持てない (手放すとファイルがホストに残る)",
     check: reused_hosts,
     breaks: &BREAKS,

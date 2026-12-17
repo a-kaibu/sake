@@ -123,6 +123,7 @@ pub(crate) fn inputs_by_host_clock(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "deadlines-caught-up",
+    kind: crate::Kind::Structure,
     about: "kome の時刻を進める権利 (Timekeeper) は実行統括だけが持ち、Runtime::advance だけが期限を処理し終えるまで繰り返して進め、互換層へ渡す完了と入力は kome の時刻で区切る (期限の処理の分け方でゲストの結果が変わらない)",
     check: deadlines_caught_up,
     breaks: &[single_batch, advance_elsewhere, keeper_lent, completions_by_host_clock, inputs_by_host_clock],

@@ -48,6 +48,7 @@ pub(crate) fn ascii_only(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "exe-name-ansi",
+    kind: crate::Kind::Pin,
     about: "実行ファイルの名前は ASCII でない文字も受け、GetModuleFileNameA・GetCommandLineA・lpTitle のバイトは既定の ANSI コードページで作る (表に無い文字は拒む)",
     check: exe_name_ansi,
     breaks: &[utf8_command, ascii_only],

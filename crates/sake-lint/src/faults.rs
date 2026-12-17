@@ -43,6 +43,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 3] = [exec_as_read, dispatch_as_read, e
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "fault-access",
+    kind: crate::Kind::Pin,
     about: "読んで書き戻す命令の読み出しの失敗は参照実行器・翻訳・SSA 評価のすべてで書き込みの失敗として報せ",
     check: fault_access,
     breaks: &BREAKS,

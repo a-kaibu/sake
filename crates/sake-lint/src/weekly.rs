@@ -119,6 +119,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 7] = [
 /// 規則。
 pub(crate) const RULE: crate::Rule = crate::Rule {
     id: "weekly-checks",
+    kind: crate::Kind::Structure,
     about: "週次のジョブが fuzz の全ての対象と製品のコードの変異試験を走らせ、結果を Issue にする",
     check: weekly_checks,
     breaks: &BREAKS,

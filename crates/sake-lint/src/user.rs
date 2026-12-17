@@ -177,6 +177,7 @@ pub(crate) fn silent_recapture(repo: &mut Repo) {
 /// 規則。
 pub(crate) const MOUSE_RULE: Rule = Rule {
     id: "mouse-routes",
+    kind: crate::Kind::Pin,
     about: "マウスの捕まえと離れの届き方 (ボタンを押していない捕まえ、外へ出た離れ、捕まえ直し) が Windows 実機と同じ形を保つ",
     check: mouse_routes,
     breaks: &[capture_everywhere, silent_recapture],

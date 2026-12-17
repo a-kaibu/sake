@@ -40,6 +40,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 1] = [collect_all];
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "query-scan",
+    kind: crate::Kind::Pin,
     about: "VirtualQuery は状態か権限が変わる所で止まり、確保の終わりまでの並びを集める runs を使わない",
     check: query_scan,
     breaks: &BREAKS,

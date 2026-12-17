@@ -75,6 +75,7 @@ pub(crate) fn close_resets(repo: &mut Repo) {
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "mixer-measured",
+    kind: crate::Kind::Pin,
     about: "ミキサーの能力・線・コントロールは guest/mixer.golden から作った表だけから書き (名前の 0 の後ろは Windows も書かない)、範囲の外の値は覚えず、値は閉じても残す",
     check: mixer_measured,
     breaks: &[hand_table, written_rest, stores_out_of_range, close_resets],
