@@ -12,6 +12,16 @@
 use sake_cpu::ieee::Size;
 use sake_ssa::ir::{Block, Effect, Float, Node, Value};
 
+/// 半分の下位にある、入力の番人を通ることが分かったスカラー値。確かな欄の型は `size` に限る。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ScalarFact {
+    /// 単精度の下位 32 ビットか、倍精度の 64 ビットか。
+    pub(super) size: Size,
+    /// 今の周に符号付き i32 から変換した値 (丸めを含めて絶対値は 0 または 1..=2^31)。
+    /// 半分をそのまま写した場合だけ引き継ぐ。普通の演算や欄を書き換えた場合には仮定しない。
+    pub(super) from_i32: bool,
+}
+
 /// 半分の数 (XMM 8 つの二つずつ)。
 pub(crate) const HALVES: usize = 16;
 
@@ -656,7 +666,7 @@ impl super::Tier<'_> {
     /// - 前: なし
     /// - 後: xmm_dirty に half を足し、xmm_known[half] を known にし、半分の XMM の v128 の写しを古いと記して全ての欄の種類を消す
     /// - 変える: self.xmm_dirty, self.xmm_known, self.vec_valid, self.vec_known
-    pub(super) fn wrote_half(&mut self, half: usize, known: Option<Size>) {
+    pub(super) fn wrote_half(&mut self, half: usize, known: Option<ScalarFact>) {
         self.xmm_dirty |= bit(half);
         if let Some(slot) = self.xmm_known.get_mut(half) {
             *slot = known;

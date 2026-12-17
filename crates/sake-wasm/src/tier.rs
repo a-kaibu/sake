@@ -104,8 +104,8 @@ struct Tier<'a> {
     xmm: xmm::Plan,
     /// 抜けるときに記憶へ書き戻す半分 (ここまでに書いた半分。周を繰り返すなら書く半分の全て)。
     xmm_dirty: u16,
-    /// 半分ごとに、その下位の値が正規化数か 0 と分かっている浮動小数点の大きさ (周の中のここまでの計算が作った値)。
-    xmm_known: [Option<sake_cpu::ieee::Size>; xmm::HALVES],
+    /// 半分ごとに、周の中で作った下位のスカラー値について分かること。入口の値には仮定を置かない。
+    xmm_known: [Option<xmm::ScalarFact>; xmm::HALVES],
     /// MXCSR を確かめたか (周の中で最初に確かめる計算の後は、MXCSR は既定と分かっている: ブロックは一本道で、MXCSR は
     /// ブロックの中で変わらない)。
     mxcsr_checked: bool,

@@ -260,6 +260,7 @@ sake-wasm::adapter adapter::every_trap_round_trips_through_its_code
 sake-wasm::adapter adapter::exports_every_import_with_its_type
 sake-wasm::adapter adapter::memory_matches_ram
 sake-wasm::compiler compact_exits_are_enabled_by_default_and_change_only_the_emission
+sake-wasm::compiler only_products_of_two_same_width_integer_conversions_skip_the_scalar_guard
 sake-wasm::compiler the_compiler_reports_why_it_has_no_block
 sake-wasm::compiler the_compiler_respects_gate_limit_and_wrapping_addresses
 sake-wasm::compiler the_default_compiler_enables_both_optional_passes
@@ -330,6 +331,7 @@ sake-wasm::differential tier::conversions_to_int_at_the_range_edges_run_the_same
 sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference
 sake-wasm::differential tier::directly_optimized_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential tier::divisions_in_optimized_blocks_match_the_reference
+sake-wasm::differential tier::integer_derived_products_and_unknown_inputs_match_the_reference
 sake-wasm::differential tier::multiplications_in_optimized_blocks_match_the_reference
 sake-wasm::differential tier::only_the_registers_a_block_uses_are_read_at_entry
 sake-wasm::differential tier::optimized_blocks_run_the_same_as_the_reference

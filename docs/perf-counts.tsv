@@ -1192,38 +1192,38 @@ codegen.shift-jz	wasm.simd	0
 codegen.shift-jz	wasm.state	10
 codegen.shift-jz	wasm.total	219
 codegen.sse-loop	path.abi	19
-codegen.sse-loop	path.alu	56
+codegen.sse-loop	path.alu	52
 codegen.sse-loop	path.chain	1
 codegen.sse-loop	path.const	55
-codegen.sse-loop	path.control	20
+codegen.sse-loop	path.control	19
 codegen.sse-loop	path.flags	0
-codegen.sse-loop	path.float	51
+codegen.sse-loop	path.float	41
 codegen.sse-loop	path.guest	6
 codegen.sse-loop	path.helper	0
-codegen.sse-loop	path.local	106
+codegen.sse-loop	path.local	102
 codegen.sse-loop	path.other	0
 codegen.sse-loop	path.simd	0
 codegen.sse-loop	path.state	6
-codegen.sse-loop	path.total	320
+codegen.sse-loop	path.total	301
 codegen.sse-loop	ssa.effects	20
 codegen.sse-loop	ssa.exits	0
 codegen.sse-loop	ssa.flags	1
 codegen.sse-loop	ssa.main	16
-codegen.sse-loop	wasm.abi	86
-codegen.sse-loop	wasm.alu	84
-codegen.sse-loop	wasm.bytes	1604
+codegen.sse-loop	wasm.abi	78
+codegen.sse-loop	wasm.alu	77
+codegen.sse-loop	wasm.bytes	1452
 codegen.sse-loop	wasm.chain	2
-codegen.sse-loop	wasm.const	193
-codegen.sse-loop	wasm.control	65
+codegen.sse-loop	wasm.const	177
+codegen.sse-loop	wasm.control	60
 codegen.sse-loop	wasm.flags	1
-codegen.sse-loop	wasm.float	51
+codegen.sse-loop	wasm.float	41
 codegen.sse-loop	wasm.guest	6
 codegen.sse-loop	wasm.helper	2
-codegen.sse-loop	wasm.local	201
+codegen.sse-loop	wasm.local	188
 codegen.sse-loop	wasm.other	0
 codegen.sse-loop	wasm.simd	0
-codegen.sse-loop	wasm.state	31
-codegen.sse-loop	wasm.total	722
+codegen.sse-loop	wasm.state	28
+codegen.sse-loop	wasm.total	660
 codegen.sse-move	path.abi	18
 codegen.sse-move	path.alu	51
 codegen.sse-move	path.chain	1
@@ -2321,16 +2321,16 @@ floatpacked.2x.optimizing	jit.translated	2
 floatpacked.2x.optimizing	jit.wasm_bytes	4411
 floatpacked.2x.optimizing	peak_guest_bytes	1081344
 floatpacked.2x.optimizing	steps	73740
-floatsse.1x.optimizing	alloc_bytes	2523797
+floatsse.1x.optimizing	alloc_bytes	2522937
 floatsse.1x.optimizing	alloc_bytes [段] Effectの処理	544
 floatsse.1x.optimizing	alloc_bytes [段] つなぎ	16
 floatsse.1x.optimizing	alloc_bytes [段] サービス	544
-floatsse.1x.optimizing	alloc_bytes [段] 初回呼び出し	41213
+floatsse.1x.optimizing	alloc_bytes [段] 初回呼び出し	40661
 floatsse.1x.optimizing	alloc_bytes [段] 実行	75858
 floatsse.1x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	12592
-floatsse.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	14276
+floatsse.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	14122
 floatsse.1x.optimizing	alloc_bytes [段] 簡約	10704
-floatsse.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	20706
+floatsse.1x.optimizing	alloc_bytes [段] 読み込み(instantiate)	20552
 floatsse.1x.optimizing	alloc_bytes [段] 起動	1347256
 floatsse.1x.optimizing	allocs	912
 floatsse.1x.optimizing	allocs [段] Effectの処理	1
@@ -2410,19 +2410,19 @@ floatsse.1x.optimizing	jit.invalidated	0
 floatsse.1x.optimizing	jit.optimized	2
 floatsse.1x.optimizing	jit.optimized_steps	32703
 floatsse.1x.optimizing	jit.translated	2
-floatsse.1x.optimizing	jit.wasm_bytes	2985
+floatsse.1x.optimizing	jit.wasm_bytes	2831
 floatsse.1x.optimizing	peak_guest_bytes	1081344
 floatsse.1x.optimizing	steps	32776
-floatsse.2x.optimizing	alloc_bytes	2523797
+floatsse.2x.optimizing	alloc_bytes	2522937
 floatsse.2x.optimizing	alloc_bytes [段] Effectの処理	544
 floatsse.2x.optimizing	alloc_bytes [段] つなぎ	16
 floatsse.2x.optimizing	alloc_bytes [段] サービス	544
-floatsse.2x.optimizing	alloc_bytes [段] 初回呼び出し	41213
+floatsse.2x.optimizing	alloc_bytes [段] 初回呼び出し	40661
 floatsse.2x.optimizing	alloc_bytes [段] 実行	75858
 floatsse.2x.optimizing	alloc_bytes [段] 持ち上げ(SSA)	12592
-floatsse.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	14276
+floatsse.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	14122
 floatsse.2x.optimizing	alloc_bytes [段] 簡約	10704
-floatsse.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	20706
+floatsse.2x.optimizing	alloc_bytes [段] 読み込み(instantiate)	20552
 floatsse.2x.optimizing	alloc_bytes [段] 起動	1347256
 floatsse.2x.optimizing	allocs	912
 floatsse.2x.optimizing	allocs [段] Effectの処理	1
@@ -2502,7 +2502,7 @@ floatsse.2x.optimizing	jit.invalidated	0
 floatsse.2x.optimizing	jit.optimized	2
 floatsse.2x.optimizing	jit.optimized_steps	65471
 floatsse.2x.optimizing	jit.translated	2
-floatsse.2x.optimizing	jit.wasm_bytes	2985
+floatsse.2x.optimizing	jit.wasm_bytes	2831
 floatsse.2x.optimizing	peak_guest_bytes	1081344
 floatsse.2x.optimizing	steps	65544
 frame.optimizing	alloc_bytes	6021848
