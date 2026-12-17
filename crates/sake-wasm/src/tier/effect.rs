@@ -26,7 +26,9 @@ impl Tier<'_> {
         match effect {
             Effect::Load { addr, width } => {
                 let len = width.bytes();
-                if !self.open_contained(crate::fast::Access::Load(width), addr) {
+                if crate::fast::page::contains(self.block, addr, len) {
+                    crate::fast::open_contained(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry, self.bases);
+                } else {
                     crate::fast::open(&mut self.code, crate::fast::Access::Load(width), local(self.block, addr), self.entry, self.bases);
                 }
                 self.op(Instruction::LocalGet(local(self.block, addr)));
@@ -44,7 +46,9 @@ impl Tier<'_> {
             }
             // 受け渡しの領域へ写す (欄の読み出しがすぐ後に続く: Block::well_formed)。
             Effect::LoadWide { addr, span } => {
-                if !self.open_contained(crate::fast::Access::LoadWide(span), addr) {
+                if crate::fast::page::contains(self.block, addr, span.bytes()) {
+                    crate::fast::open_contained(&mut self.code, crate::fast::Access::LoadWide(span), local(self.block, addr), self.entry, self.bases);
+                } else {
                     crate::fast::open(&mut self.code, crate::fast::Access::LoadWide(span), local(self.block, addr), self.entry, self.bases);
                 }
                 self.op(Instruction::LocalGet(local(self.block, addr)));
@@ -76,7 +80,9 @@ impl Tier<'_> {
                         crate::fast::Wide::Lanes(lanes)
                     }
                 };
-                if !self.open_contained(crate::fast::Access::StoreWide(span, wide), addr) {
+                if crate::fast::page::contains(self.block, addr, span.bytes()) {
+                    crate::fast::open_contained(&mut self.code, crate::fast::Access::StoreWide(span, wide), local(self.block, addr), self.entry, self.bases);
+                } else {
                     crate::fast::open(&mut self.code, crate::fast::Access::StoreWide(span, wide), local(self.block, addr), self.entry, self.bases);
                 }
                 match halves {
@@ -103,7 +109,9 @@ impl Tier<'_> {
             Effect::Float(float) => self.float(k, float, before, step),
             Effect::Store { addr, value, width } => {
                 let len = width.bytes();
-                if !self.open_contained(crate::fast::Access::Store(width, local(self.block, value)), addr) {
+                if crate::fast::page::contains(self.block, addr, len) {
+                    crate::fast::open_contained(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases);
+                } else {
                     crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases);
                 }
                 self.konst(0);
@@ -125,20 +133,6 @@ impl Tier<'_> {
                 self.op(Instruction::End);
             }
         }
-    }
-
-    /// SSA から頁の中に収まると分かる場合だけ、境の比較を省いた速い経路を出す。
-    ///
-    /// # 契約
-    /// - 前: 局所変数の addr の値は計算してある @caller
-    /// - 後: 真なら速い経路を足した。偽なら何も足さない @test(the_compiler_respects_gate_limit_and_wrapping_addresses)
-    /// - 変える: self
-    fn open_contained(&mut self, access: crate::fast::Access, addr: Value) -> bool {
-        if !crate::fast::page::contains(self.block, addr, access.bytes()) {
-            return false;
-        }
-        crate::fast::open_contained(&mut self.code, access, local(self.block, addr), self.entry, self.bases);
-        true
     }
 
     /// スタックの上の i32 を作用 `k` の値の局所変数へ置く (値を使わなければ捨てる)。
