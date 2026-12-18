@@ -53,6 +53,9 @@ jobs:
     name: test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # 失敗箇所の行番号は残し、多数のテスト実行ファイルに完全なデバッグ情報を入れない。
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
