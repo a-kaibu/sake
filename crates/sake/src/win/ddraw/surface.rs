@@ -39,11 +39,13 @@ pub(super) fn screen() -> Result<Plane, End> {
 /// - 後: 面の大きさ・行の幅・形式・caps と、画素の番地 `pointer` を持つ DDSURFACEDESC2 のバイト列 (フラグは CAPS・HEIGHT・WIDTH・PITCH・PIXELFORMAT)
 pub(super) fn describe(surface: &Surface, pointer: u32) -> Vec<u8> {
     let plane = surface.plane;
-    let (flags, bits, masks) = match plane.format() {
-        Format::Rgb32 => (DDPF_RGB, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]),
-        Format::Rgb565 => (DDPF_RGB, 16, [0xF800, 0x7E0, 0x1F, 0]),
-        Format::Indexed8 => (DDPF_RGB | DDPF_PALETTEINDEXED8, 8, [0; 4]),
+    let format = plane.format();
+    let flags = match format {
+        Format::Rgb32 | Format::Rgb565 => DDPF_RGB,
+        Format::Indexed8 => DDPF_RGB | DDPF_PALETTEINDEXED8,
     };
+    let (bits, [red, green, blue]) = (format.bits(), format.mask_words());
+    let masks = [red, green, blue, 0];
     // 実機: 連鎖の先頭は DDSD_BACKBUFFERCOUNT を持ち、裏の面の数を報告する (裏の面は持たない)。
     let (chain_flags, back_buffers) = match surface.chain {
         Chain::Front { backs, .. } => (DDSD_BACKBUFFERCOUNT, backs),
@@ -1237,11 +1239,8 @@ const DDERR_NOTFOUND: u32 = 0x8876_00ff;
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetPixelFormat";
     let surface = surface(ctx.dll(), API, this)?;
-    let (bits, red, green, blue) = match surface.plane.format() {
-        Format::Rgb32 => (32u32, 0xff0000u32, 0xff00u32, 0xffu32),
-        Format::Rgb565 => (16, 0xf800, 0x7e0, 0x1f),
-        Format::Indexed8 => (8, 0, 0, 0),
-    };
+    let format = surface.plane.format();
+    let (bits, [red, green, blue]) = (format.bits(), format.mask_words());
     let mut pf = [0u8; 0x20];
     pf[0..4].copy_from_slice(&0x20u32.to_le_bytes());
     // 実機: 32 ビットの面でも flags は 0x40 (DDPF_RGB) だけ (ddsurfq.golden)。

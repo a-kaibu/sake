@@ -20,6 +20,7 @@ use env::abi;
 pub mod gdi32;
 pub mod geom;
 mod division;
+pub mod pixels;
 mod mpr;
 pub mod shell32;
 pub mod version;

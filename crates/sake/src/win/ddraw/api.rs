@@ -787,14 +787,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         let format = if flags & DDSD_PIXELFORMAT == 0 {
             Format::Rgb32
         } else {
-            let PixelFormat { size, flags, four_cc, bits, masks } = desc.format;
-            match (size, flags, four_cc, bits, masks) {
-                (FORMAT_LEN, DDPF_RGB, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]) => Format::Rgb32,
-                (FORMAT_LEN, flags, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000]) if flags == DDPF_RGB | DDPF_ALPHAPIXELS => Format::Rgb32,
-                (FORMAT_LEN, DDPF_RGB, 0, 16, [0xF800, 0x7E0, 0x1F, 0]) => Format::Rgb565,
-                (FORMAT_LEN, flags, 0, 8, [0, 0, 0, 0]) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 => Format::Indexed8,
-                _other => return Err(unsupported(API, DdrawCase::OtherPixelFormat)),
-            }
+            requested_format(desc.format).ok_or(unsupported(API, DdrawCase::OtherPixelFormat))?
         };
         let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
         return Ok(Wanted::Chain { plane: Some(plane), backs: desc.back_buffers, primary: false, video });
@@ -822,14 +815,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         // 形式を指定しない面は表示の形式 (実機: 32 ビットの RGB)。
         Format::Rgb32
     } else {
-        let PixelFormat { size, flags, four_cc, bits, masks } = desc.format;
-        match (size, flags, four_cc, bits, masks) {
-            (FORMAT_LEN, DDPF_RGB, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0]) => Format::Rgb32,
-            (FORMAT_LEN, flags, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000]) if flags == DDPF_RGB | DDPF_ALPHAPIXELS => Format::Rgb32,
-            (FORMAT_LEN, DDPF_RGB, 0, 16, [0xF800, 0x7E0, 0x1F, 0]) => Format::Rgb565,
-            (FORMAT_LEN, flags, 0, 8, [0, 0, 0, 0]) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 => Format::Indexed8,
-            _other => return Err(unsupported(API, DdrawCase::OtherPixelFormat)),
-        }
+        requested_format(desc.format).ok_or(unsupported(API, DdrawCase::OtherPixelFormat))?
     };
     let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
     Ok(Wanted::Offscreen { plane, video, d3d, texture })
@@ -854,6 +840,30 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, out
     let bytes = read_in(ctx, API, desc, DESC_LEN)?;
     let parsed = SurfaceDesc::read(&bytes)?;
     create_surface_inner(ctx, API, this, &parsed, out, &IDIRECTDRAWSURFACE7)
+}
+
+/// 作る面に求められた DDPIXELFORMAT の形式。32 ビットの RGB (α のマスクは 0 か上の 8 ビット)、16 ビットの 5-6-5、
+/// 8 ビットの色表のほかは `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱う形式でなければ `None` @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
+/// - 後: 大きさ・旗・ビット数・マスクの合う形式 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
+fn requested_format(PixelFormat { size, flags, four_cc, bits, masks }: PixelFormat) -> Option<Format> {
+    if size != FORMAT_LEN || four_cc != 0 {
+        return None;
+    }
+    let rgb = |format: Format, alpha: u32| {
+        let [red, green, blue] = format.mask_words();
+        [red, green, blue, alpha]
+    };
+    match (flags, bits) {
+        (DDPF_RGB, 32) if masks == rgb(Format::Rgb32, 0) => Some(Format::Rgb32),
+        (flags, 32) if flags == DDPF_RGB | DDPF_ALPHAPIXELS && masks == rgb(Format::Rgb32, 0xFF00_0000) => Some(Format::Rgb32),
+        (DDPF_RGB, 16) if masks == rgb(Format::Rgb565, 0) => Some(Format::Rgb565),
+        (flags, 8) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 && masks == [0; 4] => Some(Format::Indexed8),
+        _other => None,
+    }
 }
 
 /// 記憶域に合う行の幅で面を作る — ビデオメモリ側なら 128 の倍数、SYSTEMMEMORY なら 8 の倍数

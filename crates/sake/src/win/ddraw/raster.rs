@@ -6,6 +6,7 @@
 use crate::win::division::{ceil_div, floor_div};
 
 use super::blit::{Format, Plane};
+use crate::win::pixels::{Masks, Widen};
 use super::desc::{Layout, Tlvertex};
 
 /// 座標の固定小数点: 値 × 2^32 を i128 で。f32 の座標は仮数 24 ビットなので正確に入る。
@@ -163,17 +164,9 @@ fn blend(format: Format, parts: &[(i128, u32)]) -> Option<u32> {
         // 混ぜた値は 8 ビット × 2^WEIGHT_BITS のスケール — 幅へ: numerator×max/(255×2^WEIGHT_BITS)、半分は下
         round_half_down(numerator.checked_mul(max)?, 255i128.checked_shl(WEIGHT_BITS)?)
     };
-    match format {
-        Format::Rgb565 => {
-            let (r, g, b) = (mix(16, 31)?, mix(8, 63)?, mix(0, 31)?);
-            r.checked_shl(11)?.checked_add(g.checked_shl(5)?)?.checked_add(b)
-        }
-        Format::Rgb32 => {
-            let (r, g, b) = (mix(16, 255)?, mix(8, 255)?, mix(0, 255)?);
-            r.checked_shl(16)?.checked_add(g.checked_shl(8)?)?.checked_add(b)
-        }
-        Format::Indexed8 => None,
-    }
+    let masks = format.masks()?;
+    let [red, green, blue] = masks.limits();
+    Some(masks.join(mix(16, i128::from(red))?, mix(8, i128::from(green))?, mix(0, i128::from(blue))?))
 }
 
 /// 重みと色の対から、チャンネルの混合の分子 (重み × チャンネルの和。8 ビット × 2^WEIGHT_BITS の
@@ -234,17 +227,14 @@ pub(super) struct Texture<'a> {
 /// - 後: (赤, 緑, 青) の 8 ビット
 /// - 変える: なし
 fn expand(format: Format, raw: u32) -> Option<(u32, u32, u32, u32)> {
-    match format {
-        Format::Rgb565 => {
-            let r = (raw >> 11) & 0x1f;
-            let g = (raw >> 5) & 0x3f;
-            let b = raw & 0x1f;
-            // 565 にアルファは無い — 不透明 (255)
-            Some((r << 3, g << 2, b << 3, 255))
-        }
-        Format::Rgb32 => Some(((raw >> 16) & 0xff, (raw >> 8) & 0xff, raw & 0xff, (raw >> 24) & 0xff)),
-        Format::Indexed8 => None,
-    }
+    let [r, g, b] = format.masks()?.unpack(raw, Widen::Zero);
+    let alpha = match format {
+        // 565 にアルファは無い — 不透明 (255)
+        Format::Rgb565 => 255,
+        Format::Rgb32 => raw >> 24,
+        Format::Indexed8 => return None,
+    };
+    Some((u32::from(r), u32::from(g), u32::from(b), alpha))
 }
 
 /// uv をアドレッシングの規則で写す (2^32 の固定小数点のまま)。
@@ -364,11 +354,7 @@ fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<
 /// - 後: 形式に収まる生の値
 /// - 変える: なし
 fn pack(format: Format, r: u32, g: u32, b: u32) -> Option<u32> {
-    match format {
-        Format::Rgb565 => Some(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)),
-        Format::Rgb32 => Some((r << 16) | (g << 8) | b),
-        Format::Indexed8 => None,
-    }
+    Some(format.masks()?.pack(r, g, b))
 }
 
 /// テクスチャのステージの色の演算 (D3DTOP)。拡散色とテクセルから最後の 8 ビットの
@@ -558,11 +544,7 @@ fn blend_pixel(bytes: &[u8], plane: Plane, format: Format, blend: Blend, at: (u3
         blend_channel(g, factor(blend.src, a, da, g, dg), dg, factor(blend.dst, a, da, g, dg)),
         blend_channel(b, factor(blend.src, a, da, b, db), db, factor(blend.dst, a, da, b, db)),
     );
-    match format {
-        Format::Rgb565 => Some(((or >> 3) << 11) | ((og >> 2) << 5) | (ob >> 3)),
-        Format::Rgb32 => Some((or << 16) | (og << 8) | ob),
-        Format::Indexed8 => None,
-    }
+    pack(format, or, og, ob)
 }
 
 /// 深度のテストの設定とバッファ — 面は 16 ビットの深度 (記憶は Rgb565 の並び)。
@@ -872,14 +854,7 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
 /// - 後: 形式に収まる生の値。対応しない形式なら `None`
 /// - 変える: なし
 fn flat_raw(format: Format, color: u32) -> Option<u32> {
-    match format {
-        Format::Rgb565 => {
-            let (r, g, b) = ((color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff);
-            (r >> 3).checked_shl(11)?.checked_add((g >> 2).checked_shl(5)?)?.checked_add(b >> 3)
-        }
-        Format::Rgb32 => Some(color & 0x00ff_ffff),
-        Format::Indexed8 => None,
-    }
+    clear_raw(format, color)
 }
 
 /// Clear の色 (0xAARRGGBB) を面の形式の生の値に直す。アルファは落ちる。
@@ -894,18 +869,10 @@ fn flat_raw(format: Format, color: u32) -> Option<u32> {
 /// - 後: 形式に収まる生の値。対応しない形式なら `None`
 /// - 変える: なし
 pub(super) fn clear_raw(format: Format, color: u32) -> Option<u32> {
-    match format {
-        Format::Rgb565 => {
-            // 桁の上のビットを取る切り捨て (実機: d3d7blend.golden — クリアした (240,18,90) は
-            // 30/4/11 で入る。四捨五入なら赤は 29、桁の丸めなら緑は 5 になる)
-            let r = ((color >> 16) & 0xff) >> 3;
-            let g = ((color >> 8) & 0xff) >> 2;
-            let b = (color & 0xff) >> 3;
-            r.checked_shl(11)?.checked_add(g.checked_shl(5)?)?.checked_add(b)
-        }
-        Format::Rgb32 => Some(color & 0x00ff_ffff),
-        Format::Indexed8 => None,
-    }
+    // 桁の上のビットを取る切り捨て (実機: d3d7blend.golden — クリアした (240,18,90) は
+    // 30/4/11 で入る。四捨五入なら赤は 29、桁の丸めなら緑は 5 になる)
+    let [r, g, b] = Masks::RGB888.unpack(color, Widen::Zero);
+    pack(format, u32::from(r), u32::from(g), u32::from(b))
 }
 
 /// 正の denominator を持つ rational n/d を半分は下へ丸める (符号あり — 負の座標で使う)。
