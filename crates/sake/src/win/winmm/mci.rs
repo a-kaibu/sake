@@ -14,7 +14,7 @@ use crate::win::{Env, Reply, Windows};
 
 /// 実装している MCI の関数。
 pub static APIS: [Api; 1] = [
-    api!("winmm", "mciSendStringA", mci_send_string_a, 4),
+    api!("winmm", "mciSendStringA", mci_send_string_a),
 ];
 
 /// 開いていない別名 (MCIERR_INVALID_DEVICE_NAME)。

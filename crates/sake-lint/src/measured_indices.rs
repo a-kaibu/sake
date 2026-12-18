@@ -48,7 +48,6 @@ const PATH_RS: &str = "crates/sake/src/win/path.rs";
 const FOLDERS_RS: &str = "crates/sake/src/win/folders.rs";
 const DOSTIME_RS: &str = "crates/sake/src/win/dostime.rs";
 const RESCURSOR_RS: &str = "crates/sake/src/win/user/rescursor.rs";
-const WINTEXT_RS: &str = "crates/sake/src/win/user/wintext.rs";
 const OBJECT_RS: &str = "crates/sake/src/win/gdi/object.rs";
 const FINDRES_RS: &str = "crates/sake/src/win/findres.rs";
 const ATTRS_RS: &str = "crates/sake/src/win/gdi/attrs.rs";
@@ -56,7 +55,7 @@ const FONTLIST_RS: &str = "crates/sake/src/win/gdi/fontlist.rs";
 const GDI_API_RS: &str = "crates/sake/src/win/gdi/api.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 61] = [
+const KEEPS: [(&str, &str, &str); 59] = [
     (BUILD_RS, "guest.join(\"fontenum.932.txt\")", "932 の設定の書体の列挙の表を日本語の Windows で測った guest/fontenum.932.txt から作らない"),
     (BUILD_RS, "guest.join(\"fontenum.golden\")", "書体の列挙の表を guest/fontenum.golden から作らない"),
     (FONTLIST_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "fontlist.rs が測った書体の列挙の表を読まない"),
@@ -109,8 +108,6 @@ const KEEPS: [(&str, &str, &str); 61] = [
     (FOLDERS_RS, "return Ok(Reply::Return(ROOT_ATTRIBUTES));", "GetFileAttributes が根 (C:\\) の属性を返さない (guest/widefiles.golden の attr.root)"),
     (DOSTIME_RS, "let steps = ticks.div_ceil(STEP);", "FileTimeToDosDateTime が次の 2 秒の境目へ切り上げない (guest/dostime.golden の to.odd・to.before)"),
     (RESCURSOR_RS, "Ok(word(group, GROUP_HEADER.saturating_add(12)))", "資源のカーソルの組の一つだけの項目を、書いた大きさに関わらず使わない (guest/rescursor.golden の krkr.form)"),
-    (WINTEXT_RS, "if let Err(reply) = write_guest(win, env, at, buffer, &[0])? {", "GetWindowTextA がウィンドウを確かめる前に入れ物の先頭を 0 にしない (guest/wintext.golden の silent・gone)"),
-    (WINTEXT_RS, "return match write_guest(win, env, at, buffer, &[0])? {", "DefWindowProcA の WM_GETTEXT が負の大きさで先頭に 0 を書かない (guest/wintext.golden の direct.negative)"),
     (RESCURSOR_RS, "Hash::Number => hashed_id(digits)", "FindResourceA が # に続く十進の数を番号として読まない (guest/findres.golden の find.hash_type)"),
     (DEVICE_RS, "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "白黒のビットマップへの灰色のブラシが市松の網かけにならない (guest/devbitmap.golden の mono.blt.gray)"),
     (OBJECT_RS, "Shape::Device(words) => return device_bitmap_object(win, env, &words, size, out),", "装置のビットマップの GetObjectA が 24 以上の大きさで BITMAP だけを書かない (guest/devbitmap.golden の object.dibsection)"),
@@ -319,16 +316,6 @@ fn missing_window_refused(repo: &mut Repo) {
     repo.edit(ENUMERATE_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);", "return Err(unsupported(API, \"無いウィンドウ\"));"));
 }
 
-/// 自己試験: GetWindowTextA が入れ物の先頭を 0 にしない。
-fn no_preclear(repo: &mut Repo) {
-    repo.edit(WINTEXT_RS, |text| text.replace("if let Err(reply) = write_guest(win, env, at, buffer, &[0])? {", "if let Err(reply) = Ok::<(), Reply>(()) {"));
-}
-
-/// 自己試験: 負の大きさの WM_GETTEXT が何も書かない。
-fn negative_silent(repo: &mut Repo) {
-    repo.edit(WINTEXT_RS, |text| text.replace("return match write_guest(win, env, at, buffer, &[0])? {", "return match Ok::<Result<(), Reply>, End>(Ok(()))? {"));
-}
-
 /// 自己試験: # の名前を拒む。
 fn hash_refused(repo: &mut Repo) {
     repo.edit(RESCURSOR_RS, |text| text.replace("Hash::Number => hashed_id(digits)", "Hash::Number => None"));
@@ -405,7 +392,7 @@ fn stock_palette_refused(repo: &mut Repo) {
     repo.edit(GDI_API_RS, |text| text.replace("if win.gdi.is_stock(object) && matches!(win.gdi.get(object), Some(Object::Palette(_))) {", "if false {"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 46] = [hand_fonts, gui_font_first, dead_dc_unsupported, stock_palette_refused, hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, no_preclear, negative_silent, hash_refused, gray_solid, device_as_dib, null_info_refused, hand_syscolors, null_dc_refused];
+pub(crate) const BREAKS: [fn(&mut Repo); 44] = [hand_fonts, gui_font_first, dead_dc_unsupported, stock_palette_refused, hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, device_as_dib, null_info_refused, hand_syscolors, null_dc_refused];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

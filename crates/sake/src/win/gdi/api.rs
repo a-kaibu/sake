@@ -11,62 +11,63 @@ use crate::end::End;
 use crate::win::error::WinError;
 use crate::guest::{PAGE, Va, align_up, host_len};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::abi::{self, Guest};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している gdi32 の関数。
 pub static APIS: [Api; 52] = [
-    api!("gdi32", "CreateCompatibleDC", create_compatible_dc, 1),
-    api!("gdi32", "DeleteDC", delete_dc, 1),
-    api!("gdi32", "CreateDIBSection", create_dib_section, 6),
-    api!("gdi32", "SelectObject", select_object, 2),
-    api!("gdi32", "DeleteObject", delete_object, 1),
-    api!("gdi32", "CreateSolidBrush", create_solid_brush, 1),
-    api!("gdi32", "CreateHatchBrush", create_hatch_brush, 2),
-    api!("gdi32", "CreateDIBPatternBrushPt", create_dib_pattern_brush_pt, 2),
-    api!("gdi32", "PatBlt", pat_blt, 6),
-    api!("gdi32", "BitBlt", bit_blt, 9),
-    api!("gdi32", "MaskBlt", mask_blt, 12),
-    api!("gdi32", "PlgBlt", plg_blt, 10),
-    api!("gdi32", "GdiGradientFill", gradient_fill, 6),
-    api!("gdi32", "StretchBlt", stretch_blt, 11),
-    api!("gdi32", "StretchDIBits", stretch_di_bits, 13),
-    api!("gdi32", "SetDIBitsToDevice", set_di_bits_to_device, 12),
-    api!("gdi32", "LineTo", line_to, 3),
-    api!("gdi32", "Rectangle", rectangle, 5),
-    api!("gdi32", "Ellipse", ellipse, 5),
-    api!("gdi32", "Arc", arc, 9),
-    api!("gdi32", "ArcTo", arc_to, 9),
-    api!("gdi32", "Chord", chord, 9),
-    api!("gdi32", "Pie", pie, 9),
-    api!("gdi32", "RoundRect", round_rect, 7),
-    api!("gdi32", "Polygon", polygon, 3),
-    api!("gdi32", "Polyline", polyline, 3),
-    api!("gdi32", "PolyBezier", poly_bezier, 3),
-    api!("gdi32", "PolyBezierTo", poly_bezier_to, 3),
-    api!("gdi32", "PolyPolygon", poly_polygon, 4),
-    api!("gdi32", "PolylineTo", polyline_to, 3),
-    api!("gdi32", "GdiAlphaBlend", gdi_alpha_blend, 11),
-    api!("gdi32", "GdiTransparentBlt", gdi_transparent_blt, 11),
-    api!("gdi32", "SetPixel", set_pixel, 4),
-    api!("gdi32", "GetPixel", get_pixel, 3),
-    api!("gdi32", "GetClipBox", get_clip_box, 2),
-    api!("gdi32", "SetViewportOrgEx", set_viewport_org_ex, 4),
-    api!("gdi32", "SetWindowOrgEx", set_window_org_ex, 4),
-    api!("gdi32", "IntersectClipRect", intersect_clip_rect, 5),
-    api!("gdi32", "PtVisible", pt_visible, 3),
-    api!("gdi32", "RectVisible", rect_visible, 2),
-    api!("gdi32", "OffsetClipRgn", offset_clip_rgn, 3),
-    api!("gdi32", "ExcludeClipRect", exclude_clip_rect, 5),
-    api!("gdi32", "SelectClipRgn", select_clip_rgn, 2),
-    api!("gdi32", "ExtSelectClipRgn", ext_select_clip_rgn, 3),
-    api!("gdi32", "GetClipRgn", get_clip_rgn, 2),
-    api!("gdi32", "FillRgn", fill_rgn, 3),
-    api!("gdi32", "PaintRgn", paint_rgn, 2),
-    api!("gdi32", "InvertRgn", invert_rgn, 2),
-    api!("gdi32", "FrameRgn", frame_rgn, 5),
-    api!("gdi32", "GdiFlush", gdi_flush, 0),
-    api!("gdi32", "SetDIBColorTable", set_dib_color_table, 4),
-    api!("gdi32", "GetDIBColorTable", get_dib_color_table, 4),
+    api!("gdi32", "CreateCompatibleDC", create_compatible_dc),
+    api!("gdi32", "DeleteDC", delete_dc),
+    api!("gdi32", "CreateDIBSection", create_dib_section),
+    api!("gdi32", "SelectObject", select_object),
+    api!("gdi32", "DeleteObject", delete_object),
+    api!("gdi32", "CreateSolidBrush", create_solid_brush),
+    api!("gdi32", "CreateHatchBrush", create_hatch_brush),
+    api!("gdi32", "CreateDIBPatternBrushPt", create_dib_pattern_brush_pt),
+    api!("gdi32", "PatBlt", pat_blt),
+    api!("gdi32", "BitBlt", bit_blt),
+    api!("gdi32", "MaskBlt", mask_blt),
+    api!("gdi32", "PlgBlt", plg_blt),
+    api!("gdi32", "GdiGradientFill", gradient_fill),
+    api!("gdi32", "StretchBlt", stretch_blt),
+    api!("gdi32", "StretchDIBits", stretch_di_bits),
+    api!("gdi32", "SetDIBitsToDevice", set_di_bits_to_device),
+    api!("gdi32", "LineTo", line_to),
+    api!("gdi32", "Rectangle", rectangle),
+    api!("gdi32", "Ellipse", ellipse),
+    api!("gdi32", "Arc", arc),
+    api!("gdi32", "ArcTo", arc_to),
+    api!("gdi32", "Chord", chord),
+    api!("gdi32", "Pie", pie),
+    api!("gdi32", "RoundRect", round_rect),
+    api!("gdi32", "Polygon", polygon),
+    api!("gdi32", "Polyline", polyline),
+    api!("gdi32", "PolyBezier", poly_bezier),
+    api!("gdi32", "PolyBezierTo", poly_bezier_to),
+    api!("gdi32", "PolyPolygon", poly_polygon),
+    api!("gdi32", "PolylineTo", polyline_to),
+    api!("gdi32", "GdiAlphaBlend", gdi_alpha_blend),
+    api!("gdi32", "GdiTransparentBlt", gdi_transparent_blt),
+    api!("gdi32", "SetPixel", set_pixel),
+    api!("gdi32", "GetPixel", get_pixel),
+    api!("gdi32", "GetClipBox", get_clip_box),
+    api!("gdi32", "SetViewportOrgEx", set_viewport_org_ex),
+    api!("gdi32", "SetWindowOrgEx", set_window_org_ex),
+    api!("gdi32", "IntersectClipRect", intersect_clip_rect),
+    api!("gdi32", "PtVisible", pt_visible),
+    api!("gdi32", "RectVisible", rect_visible),
+    api!("gdi32", "OffsetClipRgn", offset_clip_rgn),
+    api!("gdi32", "ExcludeClipRect", exclude_clip_rect),
+    api!("gdi32", "SelectClipRgn", select_clip_rgn),
+    api!("gdi32", "ExtSelectClipRgn", ext_select_clip_rgn),
+    api!("gdi32", "GetClipRgn", get_clip_rgn),
+    api!("gdi32", "FillRgn", fill_rgn),
+    api!("gdi32", "PaintRgn", paint_rgn),
+    api!("gdi32", "InvertRgn", invert_rgn),
+    api!("gdi32", "FrameRgn", frame_rgn),
+    api!("gdi32", "GdiFlush", gdi_flush),
+    api!("gdi32", "SetDIBColorTable", set_dib_color_table),
+    api!("gdi32", "GetDIBColorTable", get_dib_color_table),
 ];
 
 /// BITMAPINFOHEADER の大きさ。
@@ -78,31 +79,6 @@ pub(super) const BI_RGB: u32 = 0;
 
 /// BI_BITFIELDS (16 ビットの画素のマスクが見出しに続く)。
 pub(super) const BI_BITFIELDS: u32 = 3;
-
-/// ゲストのメモリを読む。読めなければ `None`。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 読めれば `addr` からの `len` バイト、読めなければ `None`
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(super) fn read_guest(win: &Windows, env: &mut Env<'_>, addr: u32, len: usize) -> Result<Option<Vec<u8>>, End> {
-    let mut bytes = vec![0u8; len];
-    Ok(env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.ok().map(|()| bytes))
-}
-
-/// ゲストのメモリへ書く。書けなければ `false`。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 全て書ければ `true`、書けなければ `false`
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn write_guest(win: &Windows, env: &mut Env<'_>, addr: u32, bytes: &[u8]) -> Result<bool, End> {
-    Ok(env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.is_ok())
-}
 
 /// # 契約
 /// - 前: なし
@@ -165,7 +141,7 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
     if section != 0 {
         return Err(unsupported(API, "ファイルの写像の指定"));
     }
-    let header = read_guest(win, env, info, HEADER_LEN)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+    let header = abi::read_vec(win, env, Va::new(info), HEADER_LEN).or_unsupported(API, "読めない BITMAPINFO")?;
     if header_word(&header, 0) != 40 {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
@@ -179,7 +155,7 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
         Depth::from_bits(bits).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?
     } else if compression == BI_BITFIELDS && bits == 16 {
         // 5-6-5 のマスク (0xF800・0x07E0・0x001F) だけを扱う。マスクは見出しに続く 3 DWORD。
-        let masks = read_guest(win, env, info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?, 12)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+        let masks = abi::read_vec(win, env, Va::new(info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?), 12).or_unsupported(API, "読めない BITMAPINFO")?;
         if masks != [0x00, 0xF8, 0x00, 0x00, 0xE0, 0x07, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00] {
             return Err(unsupported(API, "5-6-5 でないマスク"));
         }
@@ -199,13 +175,13 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
                 return Err(unsupported(API, "色数がビット数の色表を超える"));
             }
             let table = info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
-            let bytes = read_guest(win, env, table, host_len(count.saturating_mul(4)))?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+            let bytes = abi::read_vec(win, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(API, "読めない BITMAPINFO")?;
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
     };
     let bits = dib_bits(win, env, layout)?;
-    if bits_out != 0 && !write_guest(win, env, bits_out, &bits.get().to_le_bytes())? {
+    if bits_out != 0 && abi::write_bytes(win, env, Va::new(bits_out), &bits.get().to_le_bytes()).or_none()?.is_none() {
         win.release(env, bits)?;
         return Err(unsupported(API, "書けない ppvBits"));
     }
@@ -270,7 +246,7 @@ pub(crate) fn picture_dib(win: &mut Windows, env: &mut Env<'_>, api: &'static st
         target.get_mut(..row).ok_or(state("DIB の行"))?.copy_from_slice(line);
     }
     let bits = dib_bits(win, env, layout)?;
-    if !write_guest(win, env, bits.get(), &bytes)? {
+    if abi::write_bytes(win, env, Va::new(bits.get()), &bytes).or_none()?.is_none() {
         win.release(env, bits)?;
         return Err(state("DIB の画素を書けない"));
     }
@@ -447,7 +423,7 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
     if packed == 0 {
         return Ok(Reply::Return(0));
     }
-    let header = read_guest(win, env, packed, HEADER_LEN)?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+    let header = abi::read_vec(win, env, Va::new(packed), HEADER_LEN).or_unsupported(API, "読めない BITMAPINFO")?;
     if header_word(&header, 0) != 40 {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
@@ -471,13 +447,13 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
             let cap = 1u32 << depth.bits();
             let count = if used == 0 { cap } else { used };
             let table = packed.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
-            let bytes = read_guest(win, env, table, host_len(count.saturating_mul(4)))?.ok_or(unsupported(API, "読めない BITMAPINFO"))?;
+            let bytes = abi::read_vec(win, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(API, "読めない BITMAPINFO")?;
             (bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect::<Vec<Quad>>(), count)
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => (Vec::new(), 0),
     };
     let bits_addr = packed.checked_add(40).and_then(|addr| addr.checked_add(table_len.saturating_mul(4))).ok_or(unsupported(API, "読めない画素"))?;
-    let bits = read_guest(win, env, bits_addr, host_len(layout.bytes()))?.ok_or(unsupported(API, "読めない画素"))?;
+    let bits = abi::read_vec(win, env, Va::new(bits_addr), host_len(layout.bytes())).or_unsupported(API, "読めない画素")?;
     const BLACK_PATTERN: [Rgb; 64] = [Rgb { red: 0, green: 0, blue: 0 }; 64];
     let mut pattern = BLACK_PATTERN;
     for (index, cell) in pattern.iter_mut().enumerate() {
@@ -529,7 +505,7 @@ fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32
 fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetDIBColorTable";
     let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
-    let bytes = read_guest(win, env, colors, end.saturating_sub(first).saturating_mul(4))?.ok_or(unsupported(API, "読めない色"))?;
+    let bytes = abi::read_vec(win, env, Va::new(colors), end.saturating_sub(first).saturating_mul(4)).or_unsupported(API, "読めない色")?;
     let palette = win.gdi.palette_mut(bitmap).ok_or(state("色表が無い"))?;
     for (slot, quad) in palette.get_mut(first..end).ok_or(state("色表の範囲"))?.iter_mut().zip(bytes.as_chunks::<4>().0) {
         *slot = Quad::from_bytes(*quad);
@@ -551,8 +527,6 @@ fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, 
         Some(Bitmap::Default | Bitmap::Device(_)) | None => return Err(state("色表が無い")),
     };
     let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
-    if !write_guest(win, env, colors, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
+    abi::write_bytes(win, env, Va::new(colors), &bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(count))
 }

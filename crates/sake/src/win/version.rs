@@ -11,8 +11,8 @@ use crate::guest::Va;
 
 /// OS の版の関数。
 pub static APIS: [Api; 2] = [
-    api!("kernel32", "GetVersionExA", get_version_ex_a, 1),
-    api!("kernel32", "GetVersion", get_version, 0),
+    api!("kernel32", "GetVersionExA", get_version_ex_a),
+    api!("kernel32", "GetVersion", get_version),
 ];
 
 /// OSVERSIONINFOA の大きさ。

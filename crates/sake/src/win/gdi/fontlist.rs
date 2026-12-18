@@ -13,12 +13,14 @@
 //! CP932 のバイト。縦書きの @ の付いたビットマップの書体の形の名前は、実機が書き残した 1 バイトのまま)。測った組の他は
 //! (書体があるかを sake が知らないので) `Unsupported`。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use kome::ThreadId;
 
 use super::api::dc_ref_of;
 use crate::end::End;
 use crate::run::CodePage;
-use crate::win::api::{Api, At, api, read_bytes, unsupported};
+use crate::win::api::{Api, At, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::{Env, Reply, Windows, state};
 
@@ -26,7 +28,7 @@ include!(concat!(env!("OUT_DIR"), "/fontlist_table.rs"));
 
 /// 書体の列挙の関数。
 pub static APIS: [Api; 1] = [
-    api!("gdi32", "EnumFontFamiliesExA", enum_font_families_ex_a, 5),
+    api!("gdi32", "EnumFontFamiliesExA", enum_font_families_ex_a),
 ];
 
 const API: &str = "EnumFontFamiliesExA";
@@ -191,7 +193,7 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 /// - 失敗: 変えうる win.gdi — 列挙を積んだ後で止まる
 fn enum_font_families_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, font, proc_addr, data, _flags]: [u32; 5]) -> Result<Reply, End> {
     dc_ref_of(win, API, dc)?;
-    let Ok(bytes) = read_bytes::<LOGFONT_LEN>(win, env, at, font)? else {
+    let Ok(bytes) = abi::read_value::<[u8; LOGFONT_LEN]>(win, env, Va::new(font)).or_raise(at)? else {
         return Err(unsupported(API, "読めない LOGFONTA"));
     };
     let charset = bytes.get(CHARSET_AT).copied().unwrap_or_default();

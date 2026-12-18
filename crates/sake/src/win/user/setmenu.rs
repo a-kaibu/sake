@@ -32,8 +32,8 @@ use crate::win::{Env, Reply, Windows};
 
 /// ウィンドウのメニューを替える関数。
 pub static APIS: [Api; 2] = [
-    api!("user32", "SetMenu", set_menu, 2),
-    api!("user32", "DrawMenuBar", draw_menu_bar, 1),
+    api!("user32", "SetMenu", set_menu),
+    api!("user32", "DrawMenuBar", draw_menu_bar),
 ];
 
 /// WM_NCCALCSIZE。

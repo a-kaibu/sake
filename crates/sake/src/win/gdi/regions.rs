@@ -4,8 +4,10 @@
 //! 重なりも接しも無いように併合し、同じ区間の並びが続く帯は縦に繋げる。矩形は上から下へ、同じ上なら
 //! 左から右へ並ぶ。GetRegionData の並びがこの正規の形。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use crate::end::End;
-use crate::win::api::{Api, At, api, read_bytes, read_rect_16, unsupported, write_guest};
+use crate::win::api::{Api, At, api, read_rect_16, unsupported};
 use crate::win::gdi::surface::{Area, Region};
 use crate::win::gdi::{Hgdi, Object};
 use crate::win::{Env, Reply, Windows};
@@ -18,18 +20,18 @@ use scanline::polygon_rows;
 
 /// 領域の関数。
 pub static APIS: [Api; 12] = [
-    api!("gdi32", "CreateEllipticRgn", create_elliptic_rgn, 4),
-    api!("gdi32", "CreateRectRgn", create_rect_rgn, 4),
-    api!("gdi32", "CreateRectRgnIndirect", create_rect_rgn_indirect, 1),
-    api!("gdi32", "CombineRgn", combine_rgn, 4),
-    api!("gdi32", "PtInRegion", pt_in_region, 3),
-    api!("gdi32", "RectInRegion", rect_in_region, 2),
-    api!("gdi32", "OffsetRgn", offset_rgn, 3),
-    api!("gdi32", "EqualRgn", equal_rgn, 2),
-    api!("gdi32", "GetRegionData", get_region_data, 3),
-    api!("gdi32", "GetRgnBox", get_rgn_box, 2),
-    api!("gdi32", "CreatePolygonRgn", create_polygon_rgn, 3),
-    api!("gdi32", "ExtCreateRegion", ext_create_region, 3),
+    api!("gdi32", "CreateEllipticRgn", create_elliptic_rgn),
+    api!("gdi32", "CreateRectRgn", create_rect_rgn),
+    api!("gdi32", "CreateRectRgnIndirect", create_rect_rgn_indirect),
+    api!("gdi32", "CombineRgn", combine_rgn),
+    api!("gdi32", "PtInRegion", pt_in_region),
+    api!("gdi32", "RectInRegion", rect_in_region),
+    api!("gdi32", "OffsetRgn", offset_rgn),
+    api!("gdi32", "EqualRgn", equal_rgn),
+    api!("gdi32", "GetRegionData", get_region_data),
+    api!("gdi32", "GetRgnBox", get_rgn_box),
+    api!("gdi32", "CreatePolygonRgn", create_polygon_rgn),
+    api!("gdi32", "ExtCreateRegion", ext_create_region),
 ];
 
 /// 領域の複雑さ: 空なら 1、1 つの矩形なら 2、他は 3。
@@ -260,7 +262,7 @@ const RGNDATA_HEADER: u32 = 32;
 /// - 前: なし
 /// - 拒む: 領域でないハンドル、足りない大きさ、書けない出力先なら `End`
 /// - 後: 0 か NULL なら必要な大きさ。他は RGNDATAHEADER と矩形の並びを書いて書いた大きさ。NULL の領域なら 0
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, data]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetRegionData";
@@ -290,7 +292,7 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
             bytes.extend_from_slice(&clamp32(word).to_le_bytes());
         }
     }
-    if write_guest(win, env, at, data, &bytes)?.is_err() {
+    if abi::write_bytes(win, env, Va::new(data), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(size))
@@ -300,7 +302,7 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
 /// - 前: なし
 /// - 拒む: 領域でないハンドル、書けない RECT なら `End`
 /// - 後: 囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_rgn_box(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetRgnBox";
@@ -313,7 +315,7 @@ fn get_rgn_box(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 
     for word in [bound.left, bound.top, bound.right, bound.bottom] {
         bytes.extend_from_slice(&clamp32(word).to_le_bytes());
     }
-    if write_guest(win, env, at, rect, &bytes)?.is_err() {
+    if abi::write_bytes(win, env, Va::new(rect), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない RECT"));
     }
     Ok(Reply::Return(complexity(&region)))
@@ -338,7 +340,7 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = points.wrapping_add(i.wrapping_mul(8));
-        let bytes = match read_bytes::<8>(win, env, at, addr)? {
+        let bytes = match abi::read_value::<[u8; 8]>(win, env, Va::new(addr)).or_raise(at)? {
             Ok(bytes) => bytes,
             Err(_) => return Err(unsupported(API, "読めない点")),
         };
@@ -370,8 +372,8 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
     }
     if xform != 0 {
         // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。
-        use crate::win::api::read_bytes;
-        let bytes = match read_bytes::<24>(win, env, at, xform)? {
+        
+        let bytes = match abi::read_value::<[u8; 24]>(win, env, Va::new(xform)).or_raise(at)? {
             Ok(bytes) => bytes,
             Err(_) => return Err(unsupported(API, "読めない xform")),
         };
@@ -381,8 +383,8 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
             return Err(unsupported(API, "単位行列でない xform"));
         }
     }
-    use crate::win::api::read_bytes;
-    let header = match read_bytes::<32>(win, env, at, data)? {
+    
+    let header = match abi::read_value::<[u8; 32]>(win, env, Va::new(data)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(_) => return Err(unsupported(API, "読めないデータ")),
     };

@@ -17,6 +17,8 @@
 //! サブメニューの項目、255 を超える項目のサブメニュー、負の位置、16 ビットを超える番号、MF_BYCOMMAND と MF_BYPOSITION
 //! の他の旗、読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組) は `Unsupported`。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use super::menu::Target;
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -25,8 +27,8 @@ use crate::win::{Env, Reply, Windows};
 
 /// メニューの項目の印の関数。
 pub static APIS: [Api; 2] = [
-    api!("user32", "GetMenuState", get_menu_state, 3),
-    api!("user32", "SetMenuItemInfoA", set_menu_item_info_a, 4),
+    api!("user32", "GetMenuState", get_menu_state),
+    api!("user32", "SetMenuItemInfoA", set_menu_item_info_a),
 ];
 
 /// 番号で項目を探す旗 (MF_BYCOMMAND)。
@@ -104,7 +106,7 @@ fn get_menu_state(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, fla
 /// - 失敗: 変えうる env — MENUITEMINFOA を読むか、最後のエラーを書く途中で止まる。印は変えない
 fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, by_position, info]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetMenuItemInfoA";
-    let Ok([size, mask, _, state]) = super::api::words::<INFO_HEAD>(win, env, info)? else {
+    let Ok([size, mask, _, state]) = abi::read_value::<[u32; INFO_HEAD]>(win, env, Va::new(info)).or_fault()? else {
         return Err(unsupported(API, "読めない MENUITEMINFOA"));
     };
     if let Some(reply) = refuse_size(win, env, at, API, menu, size)? {

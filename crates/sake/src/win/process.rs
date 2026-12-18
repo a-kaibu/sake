@@ -9,7 +9,9 @@
 //! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
 //! (guest/modules.golden)。
 
-use super::api::{Api, At, api, unsupported, write_guest};
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
+use super::api::{Api, At, api, unsupported};
 use super::codepage::ansi;
 use super::error::WinError;
 use super::{Env, PAGE, Reply, Windows, state};
@@ -19,10 +21,10 @@ use kome::Resource;
 
 /// プロセスの名前とコマンド行の関数。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "GetCommandLineA", get_command_line_a, 0),
-    api!("kernel32", "GetModuleFileNameA", get_module_file_name_a, 3),
-    api!("kernel32", "GetStartupInfoA", get_startup_info_a, 1),
-    api!("kernel32", "SetHandleCount", set_handle_count, 1),
+    api!("kernel32", "GetCommandLineA", get_command_line_a),
+    api!("kernel32", "GetModuleFileNameA", get_module_file_name_a),
+    api!("kernel32", "GetStartupInfoA", get_startup_info_a),
+    api!("kernel32", "SetHandleCount", set_handle_count),
 ];
 
 /// `STARTUPINFOA` の大きさ。
@@ -120,8 +122,8 @@ fn get_command_line_a(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -
 /// - 前: なし
 /// - 拒む: パスやバッファの大きさを表せなければ `End`
 /// - 後: 無いモジュールは MOD_NOT_FOUND で 0。収まれば 0 で終えて書き、長さを返して最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と INSUFFICIENT_BUFFER。書けなければ例外
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — バッファへ書いた後、最後のエラーを書く途中で止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — バッファへ書いた後、最後のエラーを書く途中で止まる
 fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, buffer, size]: [u32; 3]) -> Result<Reply, End> {
     let Some(path) = win.module_path(module) else {
         return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
@@ -134,7 +136,7 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
     }
     if size != 0 {
         text.push(0);
-        if let Err(reply) = write_guest(win, env, at, buffer, &text)? {
+        if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &text).or_raise(at)? {
             return Ok(reply);
         }
     }
@@ -152,8 +154,8 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
 /// - 前: なし
 /// - 拒む: 書けなければ例外
 /// - 後: cb は 68、lpDesktop と lpTitle は置いた名前とパス、dwFlags は STARTF_USESTDHANDLES、標準のハンドルは `GetStdHandle` と同じ、他は 0 @test(sake::modules modules::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 書く途中で止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
     let [input, output, error] = win.std_handles;
     let words: [u32; 17] = [
@@ -177,7 +179,7 @@ fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32
         error.0,
     ];
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if let Err(reply) = write_guest(win, env, at, info, &bytes)? {
+    if let Err(reply) = abi::write_bytes(win, env, Va::new(info), &bytes).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))

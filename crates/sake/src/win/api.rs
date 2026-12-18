@@ -14,6 +14,7 @@ use kome::{
 use super::error::{INFINITE, INVALID_HANDLE_VALUE, STILL_ACTIVE, WAIT_FAILED, WinError};
 use super::handles::{Handle, Object};
 use super::mutex::{Name, read_name};
+use super::abi::{self, Guest};
 use super::{Direction, Env, Outgoing, Pending, Reply, Windows, access_violation, state};
 use crate::end::{End, Unsupported, or_limit};
 use crate::guest::{Va, host_len};
@@ -22,6 +23,21 @@ use sake_cpu::exec::Access;
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
 pub const MAX_ARGS: usize = 14;
+// [`arity`] は数の下位のバイトを数とする。
+const _: () = assert!(MAX_ARGS <= 0xFF, "MAX_ARGS が u8 に収まらない");
+
+/// 処理の関数の引数の数 (配列の長さ)。[`MAX_ARGS`] を超える関数はコンパイルで拒む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 引数が [`MAX_ARGS`] より多い処理の関数 (定数の評価が止まり、コンパイルの誤りになる)
+/// - 後: 処理の関数の引数の配列の長さ
+pub(crate) const fn arity<const N: usize>(_: fn(&mut Windows, &mut Env<'_>, At, [u32; N]) -> Result<Reply, End>) -> u8 {
+    assert!(N <= MAX_ARGS, "引数の数が MAX_ARGS を超える");
+    // MAX_ARGS は u8 に収まるので、下位のバイトが数そのもの。
+    let [low, ..] = N.to_le_bytes();
+    low
+}
 
 /// 一つの呼び出し。
 #[derive(Debug)]
@@ -61,19 +77,15 @@ pub(crate) struct At {
     pub(crate) eip: u32,
 }
 
-/// 表の一行を作る。引数の数を処理の関数の配列の長さから決める。
+/// 表の一行を作る。引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。
 macro_rules! api {
-    ($module:literal, $name:literal, $handler:ident, $count:literal) => {
+    ($module:literal, $name:literal, $handler:ident) => {
         Api {
             module: $module,
             name: $name,
-            args: {
-                const _: () = assert!($crate::win::api::MAX_ARGS.checked_sub($count).is_some(), "引数の数が MAX_ARGS を超える");
-                $count
-            },
+            args: $crate::win::api::arity($handler),
             call: $crate::win::api::Handler(|win, env, call| {
-                let args: [u32; $count] =
-                    call.args.try_into().map_err(|_| $crate::end::End::Broken($crate::end::Broken::State("引数の数が表と違う")))?;
+                let args = call.args.try_into().map_err(|_| $crate::end::End::Broken($crate::end::Broken::State("引数の数が表と違う")))?;
                 $handler(win, env, $crate::win::api::At { thread: call.thread, eip: call.eip }, args)
             }),
         }
@@ -83,25 +95,25 @@ pub(crate) use api;
 
 /// 実装している関数。
 pub static APIS: [Api; 19] = [
-    api!("kernel32", "GetStdHandle", get_std_handle, 1),
-    api!("kernel32", "WriteFile", write_file, 5),
-    api!("kernel32", "ReadFile", read_file, 5),
-    api!("kernel32", "VirtualAlloc", virtual_alloc, 4),
-    api!("kernel32", "VirtualFree", virtual_free, 3),
-    api!("kernel32", "VirtualQuery", virtual_query, 3),
-    api!("kernel32", "VirtualProtect", virtual_protect, 4),
-    api!("kernel32", "CreateEventA", create_event_a, 4),
-    api!("kernel32", "SetEvent", set_event, 1),
-    api!("kernel32", "WaitForSingleObject", wait_for_single_object, 2),
-    api!("kernel32", "CreateThread", create_thread, 6),
-    api!("kernel32", "GetExitCodeThread", get_exit_code_thread, 2),
-    api!("kernel32", "GetLastError", get_last_error, 0),
-    api!("kernel32", "SetLastError", set_last_error, 1),
-    api!("kernel32", "SetErrorMode", set_error_mode, 1),
-    api!("kernel32", "ExitProcess", exit_process, 1),
-    api!("kernel32", "GetCurrentThreadId", get_current_thread_id, 0),
-    api!("kernel32", "GetCurrentProcessId", get_current_process_id, 0),
-    api!("kernel32", "GetCurrentProcess", get_current_process, 0),
+    api!("kernel32", "GetStdHandle", get_std_handle),
+    api!("kernel32", "WriteFile", write_file),
+    api!("kernel32", "ReadFile", read_file),
+    api!("kernel32", "VirtualAlloc", virtual_alloc),
+    api!("kernel32", "VirtualFree", virtual_free),
+    api!("kernel32", "VirtualQuery", virtual_query),
+    api!("kernel32", "VirtualProtect", virtual_protect),
+    api!("kernel32", "CreateEventA", create_event_a),
+    api!("kernel32", "SetEvent", set_event),
+    api!("kernel32", "WaitForSingleObject", wait_for_single_object),
+    api!("kernel32", "CreateThread", create_thread),
+    api!("kernel32", "GetExitCodeThread", get_exit_code_thread),
+    api!("kernel32", "GetLastError", get_last_error),
+    api!("kernel32", "SetLastError", set_last_error),
+    api!("kernel32", "SetErrorMode", set_error_mode),
+    api!("kernel32", "ExitProcess", exit_process),
+    api!("kernel32", "GetCurrentThreadId", get_current_thread_id),
+    api!("kernel32", "GetCurrentProcessId", get_current_process_id),
+    api!("kernel32", "GetCurrentProcess", get_current_process),
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
@@ -172,33 +184,6 @@ pub(crate) const fn unsupported(api: &'static str, case: &'static str) -> End {
     End::Unsupported(Unsupported::Api { api, case })
 }
 
-/// ゲストのバッファ `addr` へ `bytes` を書く。書けなければ、呼び出し元のスレッドのアクセス違反の
-/// 例外 (`Err` の返事)。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 全て書いた。書けなければ呼び出し元のスレッドの access violation の答え
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(crate) fn write_guest(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
-    Ok(env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
-}
-
-/// ゲストのバッファ `addr` から `N` バイトを読む。読めなければ、呼び出し元のスレッドのアクセス違反の
-/// 例外 (`Err` の返事)。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: kome の失敗なら `End`
-/// - 後: `addr` からの `N` バイト。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::clock clock::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(crate) fn read_bytes<const N: usize>(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[u8; N], Reply>, End> {
-    let mut bytes = [0u8; N];
-    Ok(env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.map(|()| bytes).map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
-}
-
 /// バイト列の `index` 番目の little-endian の i32。範囲が無ければ 0。
 ///
 /// # 契約
@@ -221,7 +206,7 @@ pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(crate) fn read_rect_16(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
-    let bytes = match read_bytes::<16>(win, env, at, addr)? {
+    let bytes = match abi::read_value::<[u8; 16]>(win, env, Va::new(addr)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
     };
@@ -402,7 +387,7 @@ fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, leng
 fn virtual_protect(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, protect, old]: [u32; 4]) -> Result<Reply, End> {
     match win.virtual_protect(env, addr, size, protect)? {
         Ok(before) => {
-            match write_guest(win, env, at, old, &before.to_le_bytes())? {
+            match abi::write_bytes(win, env, Va::new(old), &before.to_le_bytes()).or_raise(at)? {
                 Ok(()) => Ok(Reply::Return(TRUE)),
                 Err(reply) => Ok(reply),
             }
@@ -410,7 +395,7 @@ fn virtual_protect(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, pr
         Err(error) => {
             // 実機は失敗でも受け取り先へ書く: 無効な指定は 0、確定していないページは PAGE_NOACCESS。
             let reported: u32 = match error { WinError::INVALID_PARAMETER => 0, WinError::INVALID_ADDRESS => 1, _ => 0 };
-            match write_guest(win, env, at, old, &reported.to_le_bytes())? {
+            match abi::write_bytes(win, env, Va::new(old), &reported.to_le_bytes()).or_raise(at)? {
                 Ok(()) => win.fail(env, at.thread, error, FALSE),
                 Err(reply) => Ok(reply),
             }

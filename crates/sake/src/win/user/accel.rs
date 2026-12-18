@@ -18,6 +18,7 @@
 //!
 //! [`Menus::find_command`]: super::menu::Menus::find_command
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
@@ -34,9 +35,9 @@ use crate::win::{Env, Reply, Windows, state};
 
 /// アクセラレータの表の関数。
 pub static APIS: [Api; 3] = [
-    api!("user32", "LoadAcceleratorsA", load_accelerators_a, 2),
-    api!("user32", "CopyAcceleratorTableA", copy_accelerator_table_a, 3),
-    api!("user32", "TranslateAcceleratorA", translate_accelerator_a, 3),
+    api!("user32", "LoadAcceleratorsA", load_accelerators_a),
+    api!("user32", "CopyAcceleratorTableA", copy_accelerator_table_a),
+    api!("user32", "TranslateAcceleratorA", translate_accelerator_a),
 ];
 
 /// アクセラレータの表の資源の種類 (RT_ACCELERATOR)。
@@ -351,7 +352,7 @@ pub fn same_place(win: &Windows, hwnd: Hwnd, cmd: u16, before: (u32, Place)) -> 
 /// - 順序: WM_INITMENU → WM_INITMENUPOPUP → WM_COMMAND → WM_UNINITMENUPOPUP @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
 fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, table, msg]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "TranslateAcceleratorA";
-    let Ok([_, message, wparam]) = super::api::words::<3>(win, env, msg)? else {
+    let Ok([_, message, wparam]) = abi::read_value::<[u32; 3]>(win, env, Va::new(msg)).or_fault()? else {
         return Err(unsupported(API, "読めない MSG"));
     };
     let input = match message {

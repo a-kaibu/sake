@@ -26,12 +26,12 @@ use cp932::{Encoded, Invalid};
 
 /// コードページの関数。
 pub static APIS: [Api; 6] = [
-    api!("kernel32", "GetACP", get_acp, 0),
-    api!("kernel32", "IsDBCSLeadByte", is_dbcs_lead_byte, 1),
-    api!("kernel32", "MultiByteToWideChar", multi_byte_to_wide_char, 6),
-    api!("kernel32", "WideCharToMultiByte", wide_char_to_multi_byte, 8),
-    api!("kernel32", "IsDBCSLeadByteEx", is_dbcs_lead_byte_ex, 2),
-    api!("kernel32", "GetCPInfo", get_cp_info, 2),
+    api!("kernel32", "GetACP", get_acp),
+    api!("kernel32", "IsDBCSLeadByte", is_dbcs_lead_byte),
+    api!("kernel32", "MultiByteToWideChar", multi_byte_to_wide_char),
+    api!("kernel32", "WideCharToMultiByte", wide_char_to_multi_byte),
+    api!("kernel32", "IsDBCSLeadByteEx", is_dbcs_lead_byte_ex),
+    api!("kernel32", "GetCPInfo", get_cp_info),
 ];
 
 /// 変換するコードページ。

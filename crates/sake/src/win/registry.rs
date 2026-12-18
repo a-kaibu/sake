@@ -28,15 +28,15 @@ use crate::guest::Va;
 
 /// レジストリの関数。
 pub static APIS: [Api; 9] = [
-    api!("advapi32", "RegOpenKeyExA", reg_open_key_ex_a, 5),
-    api!("advapi32", "RegCreateKeyExA", reg_create_key_ex_a, 9),
-    api!("advapi32", "RegCloseKey", reg_close_key, 1),
-    api!("advapi32", "RegQueryValueExA", reg_query_value_ex_a, 6),
-    api!("advapi32", "RegSetValueExA", reg_set_value_ex_a, 6),
-    api!("advapi32", "RegFlushKey", reg_flush_key, 1),
-    api!("advapi32", "RegEnumKeyExA", reg_enum_key_ex_a, 8),
-    api!("advapi32", "RegDeleteKeyA", reg_delete_key_a, 2),
-    api!("advapi32", "RegDeleteValueA", reg_delete_value_a, 2),
+    api!("advapi32", "RegOpenKeyExA", reg_open_key_ex_a),
+    api!("advapi32", "RegCreateKeyExA", reg_create_key_ex_a),
+    api!("advapi32", "RegCloseKey", reg_close_key),
+    api!("advapi32", "RegQueryValueExA", reg_query_value_ex_a),
+    api!("advapi32", "RegSetValueExA", reg_set_value_ex_a),
+    api!("advapi32", "RegFlushKey", reg_flush_key),
+    api!("advapi32", "RegEnumKeyExA", reg_enum_key_ex_a),
+    api!("advapi32", "RegDeleteKeyA", reg_delete_key_a),
+    api!("advapi32", "RegDeleteValueA", reg_delete_value_a),
 ];
 
 /// HKEY_CURRENT_USER

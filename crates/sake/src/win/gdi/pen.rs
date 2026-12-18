@@ -5,20 +5,21 @@
 //! 正にし、PS_NULL の色を 0 にする。色の上位のバイト (PALETTEINDEX・PALETTERGB と他の値) は変えない。
 //! LOGPEN の太さの y は常に 0 (CreatePenIndirect の y は読まない)。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use kome::Resource;
 
-use super::api::write_guest;
 use super::{Life, Object};
 use crate::end::End;
-use crate::win::api::{Api, At, api, read_bytes, unsupported};
+use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// ペンの関数。
 pub static APIS: [Api; 3] = [
-    api!("gdi32", "CreatePen", create_pen, 3),
-    api!("gdi32", "CreatePenIndirect", create_pen_indirect, 1),
-    api!("gdi32", "ExtCreatePen", ext_create_pen, 5),
+    api!("gdi32", "CreatePen", create_pen),
+    api!("gdi32", "CreatePenIndirect", create_pen_indirect),
+    api!("gdi32", "ExtCreatePen", ext_create_pen),
 ];
 
 /// PS_NULL (何も描かないペン)。
@@ -137,7 +138,7 @@ fn create_pen(win: &mut Windows, _: &mut Env<'_>, _: At, [style, width, color]: 
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 fn create_pen_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [logical]: [u32; 1]) -> Result<Reply, End> {
-    let bytes = match read_bytes::<16>(win, env, at, logical)? {
+    let bytes = match abi::read_value::<[u8; 16]>(win, env, Va::new(logical)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -162,15 +163,13 @@ fn ext_create_pen(win: &mut Windows, env: &mut Env<'_>, at: At, [style, width, b
     if style_count != 0 || user_style != 0 {
         return Err(unsupported(API, "利用者の模様の指定"));
     }
-    let bytes = match read_bytes::<12>(win, env, at, brush)? {
-        Ok(bytes) => bytes,
+    let [brush_style, color, _] = match abi::read_value::<[u32; 3]>(win, env, Va::new(brush)).or_raise(at)? {
+        Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    let [b0, b1, b2, b3, c0, c1, c2, c3, ..] = bytes;
-    if u32::from_le_bytes([b0, b1, b2, b3]) != 0 {
+    if brush_style != 0 {
         return Err(unsupported(API, "単色でないブラシ"));
     }
-    let color = u32::from_le_bytes([c0, c1, c2, c3]);
     let kind = style & 0xF;
     let geometric = style & PS_GEOMETRIC != 0;
     if !geometric {
@@ -201,9 +200,7 @@ pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, pen: Pen, size: u32, 
         if size < EXTLOGPEN_LEN {
             return Ok(Reply::Return(0));
         }
-        if !write_guest(win, env, out, &pen.extlogpen())? {
-            return Err(unsupported("GetObjectA", "書けない出力先"));
-        }
+        abi::write_bytes(win, env, Va::new(out), &pen.extlogpen()).or_unsupported("GetObjectA", "書けない出力先")?;
         return Ok(Reply::Return(EXTLOGPEN_LEN));
     }
     if out == 0 {
@@ -212,8 +209,6 @@ pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, pen: Pen, size: u32, 
     if size < LOGPEN_LEN {
         return Ok(Reply::Return(0));
     }
-    if !write_guest(win, env, out, &pen.logpen())? {
-        return Err(unsupported("GetObjectA", "書けない出力先"));
-    }
+    abi::write_bytes(win, env, Va::new(out), &pen.logpen()).or_unsupported("GetObjectA", "書けない出力先")?;
     Ok(Reply::Return(LOGPEN_LEN))
 }

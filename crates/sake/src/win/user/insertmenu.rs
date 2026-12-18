@@ -15,11 +15,12 @@
 //! 測っていない使い方 (他の欄と種類、NULL の名前、メニューの行そのものへ差し込むこと、大きさの誤りとメニューでないハンドルの組、
 //! NULL の入れ物と 0 でない大きさ (実機は例外)、1252 の表に無い他の文字、932 で CP932 として正しくない名前など) は `Unsupported`。
 
+use crate::win::abi::{self, Guest};
 use super::menu::{Item, Target};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported, write_guest};
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::codepage::cp932::{self, Invalid};
 use crate::win::codepage::{ansi, western, western_unit};
 use crate::win::error::WinError;
@@ -27,8 +28,8 @@ use crate::win::{Env, Reply, Windows};
 
 /// 項目を差し込む・名前を読む関数。
 pub static APIS: [Api; 2] = [
-    api!("user32", "InsertMenuItemA", insert_menu_item_a, 4),
-    api!("user32", "GetMenuStringA", get_menu_string_a, 5),
+    api!("user32", "InsertMenuItemA", insert_menu_item_a),
+    api!("user32", "GetMenuStringA", get_menu_string_a),
 ];
 
 /// 番号で項目を探す旗 (MF_BYCOMMAND)。
@@ -92,7 +93,7 @@ fn is_bar(win: &Windows, menu: u32) -> bool {
 /// - 失敗: 変えうる env — 読むか最後のエラーを書く途中で止まる。メニューは変えない
 fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, by_position, info]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "InsertMenuItemA";
-    let Ok([size, mask, kind, _, id, _, _, _, _, name, _]) = super::api::words::<INFO_WORDS>(win, env, info)? else {
+    let Ok([size, mask, kind, _, id, _, _, _, _, name, _]) = abi::read_value::<[u32; INFO_WORDS]>(win, env, Va::new(info)).or_fault()? else {
         return Err(unsupported(API, "読めない MENUITEMINFOA"));
     };
     if let Some(reply) = super::menustate::refuse_size(win, env, at, API, menu, size)? {
@@ -134,8 +135,8 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
 /// - 前: なし
 /// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、メニューでないハンドル、16 ビットを超える番号、NULL の入れ物と 0 でない大きさ、負の大きさ、[`narrow`] の拒む名前、kome の失敗なら `End`
 /// - 後: 大きさ 0 なら何も書かずに名前の ANSI のバイトの数。他は大きさ - 1 バイトまでの名前と NUL を書いて書いたバイトの数 (最後のエラーは変えない)。無い番号と範囲の外の位置は入れ物の初めに NUL を書いて 0 と ERROR_MENU_ITEM_NOT_FOUND。書けなければ access violation @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 書くか最後のエラーを書く途中で止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
 fn get_menu_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, out, size, flags]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "GetMenuStringA";
     let menus = &win.user.menus;
@@ -157,7 +158,7 @@ fn get_menu_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, 
     let Some(entry) = found.and_then(|(owner, index)| menus.get(owner).and_then(|owner| owner.items.get(index))) else {
         if out != 0
             && size != 0
-            && let Err(reply) = write_guest(win, env, at, out, &[0])?
+            && let Err(reply) = abi::write_bytes(win, env, Va::new(out), &[0]).or_raise(at)?
         {
             return Ok(reply);
         }
@@ -170,7 +171,7 @@ fn get_menu_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, 
     let shown = text.get(..size.saturating_sub(1).min(text.len())).unwrap_or_default();
     let mut bytes = shown.to_vec();
     bytes.push(0);
-    if let Err(reply) = write_guest(win, env, at, out, &bytes)? {
+    if let Err(reply) = abi::write_bytes(win, env, Va::new(out), &bytes).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(u32::try_from(shown.len()).map_err(|_| unsupported(API, "長すぎる名前"))?))

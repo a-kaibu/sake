@@ -25,10 +25,10 @@ use crate::pe::Symbol;
 
 /// 後からの読み込みの関数。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "LoadLibraryA", load_library_a, 1),
-    api!("kernel32", "LoadLibraryExA", load_library_ex_a, 3),
-    api!("kernel32", "FreeLibrary", free_library, 1),
-    api!("kernel32", "GetProcAddress", get_proc_address, 2),
+    api!("kernel32", "LoadLibraryA", load_library_a),
+    api!("kernel32", "LoadLibraryExA", load_library_ex_a),
+    api!("kernel32", "FreeLibrary", free_library),
+    api!("kernel32", "GetProcAddress", get_proc_address),
 ];
 
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。

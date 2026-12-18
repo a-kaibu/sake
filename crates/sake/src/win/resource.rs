@@ -23,9 +23,9 @@ mod proofs;
 
 /// 資源の関数。
 pub static APIS: [Api; 3] = [
-    api!("user32", "LoadImageA", load_image_a, 6),
-    api!("user32", "LoadStringA", load_string_a, 4),
-    api!("user32", "LoadStringW", load_string_w, 4),
+    api!("user32", "LoadImageA", load_image_a),
+    api!("user32", "LoadStringA", load_string_a),
+    api!("user32", "LoadStringW", load_string_w),
 ];
 
 /// IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR の最大 (IMAGE_CURSOR)。

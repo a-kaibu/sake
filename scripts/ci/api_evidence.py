@@ -82,7 +82,7 @@ def implementation(read):
             name = row["module"] + "!" + row["name"]
             if name in apis:
                 raise ValueError(f"重複した API: {name}")
-            apis[name] = Api((row.get("args"), row["contract"], frozenset(row.get("unsupported", []))))
+            apis[name] = Api((row["contract"], frozenset(row.get("unsupported", []))))
     tests = set(read("tests.txt").splitlines())
     harnesses = {}
     for line in read("proofs.tsv").splitlines():

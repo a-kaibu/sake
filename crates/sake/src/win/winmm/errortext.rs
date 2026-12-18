@@ -10,7 +10,7 @@ use crate::win::{Env, Reply, Windows, access_violation};
 
 /// エラーの文の関数。
 pub static APIS: [Api; 1] = [
-    api!("winmm", "waveOutGetErrorTextA", wave_out_get_error_text_a, 3),
+    api!("winmm", "waveOutGetErrorTextA", wave_out_get_error_text_a),
 ];
 
 /// MMSYSERR_NOERROR・MMSYSERR_BADERRNUM・MMSYSERR_INVALPARAM。

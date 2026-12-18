@@ -12,7 +12,7 @@ use crate::win::{Env, Reply, Windows, access_violation};
 
 /// 画面の設定の関数。
 pub static APIS: [Api; 1] = [
-    api!("user32", "EnumDisplaySettingsA", enum_display_settings_a, 3),
+    api!("user32", "EnumDisplaySettingsA", enum_display_settings_a),
 ];
 
 /// ENUM_CURRENT_SETTINGS。

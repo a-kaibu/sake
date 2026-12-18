@@ -9,7 +9,9 @@ mod scale_copy;
 
 pub(super) use region::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
 
-use super::api::{dc_ref_of, read_guest, write_guest};
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
+use super::api::dc_ref_of;
 use super::arc;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
@@ -310,7 +312,7 @@ fn read_band(win: &Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band) -> R
     match pixels {
         Pixels::Guest(dib) => {
             let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
-            read_guest(win, env, at, host_len(band.len))?.ok_or(state("DIB のメモリを読めない"))
+            abi::read_vec(win, env, Va::new(at), host_len(band.len)).or_none()?.ok_or(state("DIB のメモリを読めない"))
         }
         Pixels::Window { hwnd, .. } => {
             let window = win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
@@ -354,7 +356,7 @@ fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band,
     match pixels {
         Pixels::Guest(dib) => {
             let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
-            if write_guest(win, env, at, bytes)? { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
+            if abi::write_bytes(win, env, Va::new(at), bytes).or_none()?.is_some() { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
         }
         Pixels::Window { hwnd, layout } => {
             let window = win.user.windows.get_mut(hwnd).ok_or(state("DC のウィンドウが無い"))?;
@@ -826,7 +828,7 @@ pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, _: At, args: [
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = vertices.checked_add(u32::try_from(i).ok().and_then(|i| i.checked_mul(16)).ok_or(state("頂点の場所"))?).ok_or(state("頂点の場所"))?;
-        let bytes = read_guest(win, env, addr, 16)?.ok_or(unsupported(API, "読めない頂点"))?;
+        let bytes = abi::read_vec(win, env, Va::new(addr), 16).or_unsupported(API, "読めない頂点")?;
         let word = |at: usize| -> Result<u32, End> {
             let pair: [u8; 2] = bytes.get(at..at.checked_add(2).ok_or(state("頂点の並び"))?).and_then(|b| b.try_into().ok()).ok_or(state("頂点の並び"))?;
             Ok(u32::from(u16::from_le_bytes(pair)))
@@ -844,7 +846,7 @@ pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, _: At, args: [
     // 矩形の要素ごとに塗る。
     for i in 0..nelements {
         let addr = elements.checked_add(i.checked_mul(8).ok_or(state("要素の場所"))?).ok_or(state("要素の場所"))?;
-        let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(API, "読めない要素"))?;
+        let bytes = abi::read_vec(win, env, Va::new(addr), 8).or_unsupported(API, "読めない要素")?;
         let pair: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
         let upper = u32::from_le_bytes(pair);
         let pair: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
@@ -945,6 +947,20 @@ pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u3
     Ok(Reply::Return(TRUE))
 }
 
+/// 32 ビットの DIB のメモリ `bits` の `row` 行目 (`row_bytes` バイト) を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 行の場所が 32 ビットを越えれば `State`。読めなければ `api` の扱わない使い方。kome の失敗は `End`
+/// - 後: `bits + row * row_bytes` からの `row_bytes` バイト
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
+fn dib_row(win: &Windows, env: &mut Env<'_>, api: &'static str, bits: u32, row: u32, row_bytes: u32) -> Result<Vec<u8>, End> {
+    let at = row.checked_mul(row_bytes).and_then(|offset| bits.checked_add(offset)).ok_or(state("画素の場所"))?;
+    let len = usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?;
+    abi::read_vec(win, env, Va::new(at), len).or_unsupported(api, "読めない画素")
+}
+
 /// gdi32 の StretchDIBits: メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ規則
 /// (拡大は真ん中・縮小は伸縮のモードで畳む — 実機で測った)。走査線は画像の下から数える。
 ///
@@ -990,9 +1006,7 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args:
         let scanline = i64::from(ys.cast_signed()).checked_add(sh.checked_sub(1).and_then(|w| w.checked_sub(v)).ok_or(state("走査線"))?).ok_or(state("走査線"))?;
         // メモリの行: 下向きなら走査線のまま、上向きなら裏返す。
         let memory = if top_down { i64::from(image_height).checked_sub(scanline.checked_add(1).ok_or(state("走査線"))?).ok_or(state("走査線"))? } else { scanline };
-        let at = bits.checked_add(u32::try_from(memory).ok().and_then(|m| m.checked_mul(row_bytes)).ok_or(state("画素の場所"))?).ok_or(state("画素の場所"))?;
-        let len = usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?;
-        let bytes = read_guest(win, env, at, len)?.ok_or(unsupported(API, "読めない画素"))?;
+        let bytes = dib_row(win, env, API, bits, u32::try_from(memory).map_err(|_| state("画素の場所"))?, row_bytes)?;
         let mut cx: i64 = 0;
         while cx < sw {
             let col = i64::from(xs.cast_signed()).checked_add(cx).ok_or(state("画素の位置"))?;
@@ -1057,9 +1071,7 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, _: At,
         let row_y = dy.checked_add(i64::from(from_top)).ok_or(state("行の位置"))?;
         // バッファのメモリの行は scanline - start。
         let memory = scanline.checked_sub(start).ok_or(state("走査線"))?;
-        let at = bits.checked_add(memory.checked_mul(row_bytes).ok_or(state("画素の場所"))?).ok_or(state("画素の場所"))?;
-        let len = usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?;
-        let bytes = read_guest(win, env, at, len)?.ok_or(unsupported(API, "読めない画素"))?;
+        let bytes = dib_row(win, env, API, bits, memory, row_bytes)?;
         let xoff = i64::from(xs.cast_signed());
         let w = i64::from(width);
         let area = Area { left: dx, top: row_y, right: dx.checked_add(w).ok_or(state("矩形"))?, bottom: row_y.checked_add(1).ok_or(state("矩形"))? };
@@ -1085,7 +1097,7 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, _: At,
 /// - 変える: env
 /// - 失敗: 変えうる env — 見出しを読むために借りる
 fn read_dib_header(win: &Windows, env: &mut Env<'_>, api: &'static str, info: u32, usage: u32) -> Result<(u32, i32), End> {
-    let header = read_guest(win, env, info, 40)?.ok_or(unsupported(api, "読めない BITMAPINFO"))?;
+    let header = abi::read_vec(win, env, Va::new(info), 40).or_unsupported(api, "読めない BITMAPINFO")?;
     let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     if usize::try_from(word(0)) != Ok(40) {
         return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
@@ -2483,7 +2495,7 @@ pub(super) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u
     let mut total = 0u32;
     for i in 0..npoly {
         let addr = counts.checked_add(i.checked_mul(4).ok_or(state("数の場所"))?).ok_or(state("数の場所"))?;
-        let bytes = read_guest(win, env, addr, 4)?.ok_or(unsupported(API, "読めない数"))?;
+        let bytes = abi::read_vec(win, env, Va::new(addr), 4).or_unsupported(API, "読めない数")?;
         let n = u32::from_le_bytes(<[u8; 4]>::try_from(bytes.as_slice()).map_err(|_| unsupported(API, "読めない数"))?);
         if n < 2 {
             return Err(unsupported(API, "頂点が 2 つより少ない多角形"));
@@ -2673,9 +2685,7 @@ fn set_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str, which: Or
     };
     if old != 0 {
         let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
-        if !write_guest(win, env, old, &bytes)? {
-            return Err(unsupported(api, "書けない POINT"));
-        }
+        abi::write_bytes(win, env, Va::new(old), &bytes).or_unsupported(api, "書けない POINT")?;
     }
     let slot = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let value = (x.cast_signed(), y.cast_signed());
@@ -2847,7 +2857,7 @@ pub(super) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, 
 /// - 前: なし
 /// - 拒む: DC でない (NULL 以外)、書けない RECT なら `End`
 /// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3)。NULL の DC は 0
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — RECT を書く途中で止まる
 pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetClipBox";
@@ -2864,9 +2874,7 @@ pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rec
     for v in [area.left, area.top, area.right, area.bottom] {
         bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());
     }
-    if !write_guest(win, env, rect, &bytes)? {
-        return Err(unsupported(API, "書けない RECT"));
-    }
+    abi::write_bytes(win, env, Va::new(rect), &bytes).or_unsupported(API, "書けない RECT")?;
     Ok(Reply::Return(code))
 }
 
@@ -3484,7 +3492,7 @@ pub(crate) fn invert_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect
 /// - 変える: env
 /// - 失敗: 変えうる env — RECT を読むために借りる
 fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
-    let bytes = read_guest(win, env, rect, 16)?.ok_or(unsupported(api, "読めない RECT"))?;
+    let bytes = abi::read_vec(win, env, Va::new(rect), 16).or_unsupported(api, "読めない RECT")?;
     let word = |at: usize| bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
     Ok([word(0), word(4), word(8), word(12)])
 }
@@ -3518,7 +3526,7 @@ fn read_rect_normalized(win: &Windows, env: &mut Env<'_>, api: &'static str, rec
 /// - 失敗: 変えうる env — 点を読むために借りる
 fn read_logical_point(win: &Windows, env: &mut Env<'_>, api: &'static str, points: u32, index: u32) -> Result<[i32; 2], End> {
     let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-    let bytes = read_guest(win, env, addr, 8)?.ok_or(unsupported(api, "読めない点"))?;
+    let bytes = abi::read_vec(win, env, Va::new(addr), 8).or_unsupported(api, "読めない点")?;
     let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     Ok([i32::from_le_bytes(xb), i32::from_le_bytes(yb)])

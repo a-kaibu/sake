@@ -21,14 +21,14 @@ use crate::win::{Env, GateTarget, Pending, Reply, Windows, state};
 
 /// マルチメディアの時計の関数。
 pub static APIS: [Api; 8] = [
-    api!("winmm", "timeGetTime", time_get_time, 0),
-    api!("kernel32", "GetTickCount", get_tick_count, 0),
-    api!("kernel32", "GetTickCount64", get_tick_count64, 0),
-    api!("winmm", "timeBeginPeriod", time_begin_period, 1),
-    api!("winmm", "timeEndPeriod", time_end_period, 1),
-    api!("winmm", "timeSetEvent", time_set_event, 5),
-    api!("winmm", "timeKillEvent", time_kill_event, 1),
-    api!("winmm", "timeGetDevCaps", time_get_dev_caps, 2),
+    api!("winmm", "timeGetTime", time_get_time),
+    api!("kernel32", "GetTickCount", get_tick_count),
+    api!("kernel32", "GetTickCount64", get_tick_count64),
+    api!("winmm", "timeBeginPeriod", time_begin_period),
+    api!("winmm", "timeEndPeriod", time_end_period),
+    api!("winmm", "timeSetEvent", time_set_event),
+    api!("winmm", "timeKillEvent", time_kill_event),
+    api!("winmm", "timeGetDevCaps", time_get_dev_caps),
 ];
 
 /// 成功 (TIMERR_NOERROR)。

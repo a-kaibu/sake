@@ -13,11 +13,11 @@ use crate::pe::Data;
 
 /// 資源を引いて読む関数。
 pub static APIS: [Api; 5] = [
-    api!("kernel32", "FindResourceA", find_resource_a, 3),
-    api!("kernel32", "LoadResource", load_resource, 2),
-    api!("kernel32", "LockResource", lock_resource, 1),
-    api!("kernel32", "SizeofResource", sizeof_resource, 2),
-    api!("kernel32", "FreeResource", free_resource, 1),
+    api!("kernel32", "FindResourceA", find_resource_a),
+    api!("kernel32", "LoadResource", load_resource),
+    api!("kernel32", "LockResource", lock_resource),
+    api!("kernel32", "SizeofResource", sizeof_resource),
+    api!("kernel32", "FreeResource", free_resource),
 ];
 
 /// # 契約

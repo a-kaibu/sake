@@ -6,7 +6,9 @@
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
 
-use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER, begin_destroy, name, words};
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
+use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER, begin_destroy, name};
 use super::accel::{WM_COMMAND, WM_INITMENU, WM_INITMENUPOPUP, WM_UNINITMENUPOPUP};
 use super::input::{WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
 use super::retrieve::{HTCLIENT, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
@@ -120,7 +122,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
     let handle = Hwnd(hwnd);
     match message {
         WM_NCCREATE => {
-            let fields = match words::<12>(win, env, lparam)? {
+            let fields = match abi::read_value::<[u32; 12]>(win, env, Va::new(lparam)).or_fault()? {
                 Ok(fields) => fields,
                 Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
             };
@@ -145,7 +147,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         // 変われば WM_MOVE (クライアントの左上の画面の座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
         // 付け外しした SetMenu)。
         WM_WINDOWPOSCHANGED => {
-            let fields = match words::<WINDOWPOS_WORDS>(win, env, lparam)? {
+            let fields = match abi::read_value::<[u32; WINDOWPOS_WORDS]>(win, env, Va::new(lparam)).or_fault()? {
                 Ok(fields) => fields,
                 Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
             };
@@ -328,7 +330,7 @@ fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam
     if wparam == 0 && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION {
         win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     }
-    let [left, top, right, bottom] = match words::<4>(win, env, lparam)? {
+    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win, env, Va::new(lparam)).or_fault()? {
         Ok(fields) => fields.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };

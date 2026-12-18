@@ -14,6 +14,7 @@
 //!   幅は guest/menu.golden の一文字ずつの項目で測った表) に [`ITEM_PAD`] を足したもの。行の右から [`WRAP_ROOM`] の内に
 //!   収まらない項目は次の行の左へ移る。行の高さは [`ITEM_HEIGHT`]、メニューの行の全体は行の数 × [`ITEM_HEIGHT`] + 1。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::rescursor::{resource_key, table_bytes};
@@ -31,11 +32,11 @@ include!(concat!(env!("OUT_DIR"), "/menu_table.rs"));
 
 /// メニューの関数。
 pub static APIS: [Api; 5] = [
-    api!("user32", "LoadMenuA", load_menu_a, 2),
-    api!("user32", "GetMenuItemCount", get_menu_item_count, 1),
-    api!("user32", "GetSubMenu", get_sub_menu, 2),
-    api!("user32", "GetMenuItemID", get_menu_item_id, 2),
-    api!("user32", "GetMenuItemRect", get_menu_item_rect, 4),
+    api!("user32", "LoadMenuA", load_menu_a),
+    api!("user32", "GetMenuItemCount", get_menu_item_count),
+    api!("user32", "GetSubMenu", get_sub_menu),
+    api!("user32", "GetMenuItemID", get_menu_item_id),
+    api!("user32", "GetMenuItemRect", get_menu_item_rect),
 ];
 
 /// メニューの行を並べる処理の名前 (WM_NCCALCSIZE と WM_UAHMEASUREMENUITEM の既定の処理)。
@@ -655,7 +656,7 @@ fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 /// - 失敗: 変えうる env — 書いた後で最後のエラーを書く途中で止まる
 pub(super) fn measure_item(win: &Windows, env: &mut Env<'_>, at: At, lparam: u32) -> Result<Reply, End> {
     const API: &str = "DefWindowProcA";
-    let mut words = match super::api::words::<MEASURE_WORDS>(win, env, lparam)? {
+    let mut words = match abi::read_value::<[u32; MEASURE_WORDS]>(win, env, Va::new(lparam)).or_fault()? {
         Ok(words) => words,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };

@@ -13,7 +13,8 @@
 //!   大きさ - 1 バイトと NUL を、0 なら何も書かず、ERROR_MORE_DATA で 0。整数のアトムの名前は "#10 進"。
 //! - 見つからない名前の GlobalFindAtomA は ERROR_FILE_NOT_FOUND で 0。
 
-use super::api::{Api, At, api, unsupported, write_guest};
+use crate::win::abi::{self, Guest};
+use super::api::{Api, At, api, unsupported};
 use super::error::WinError;
 use super::{Env, Reply, Windows, access_violation};
 use crate::end::End;
@@ -21,10 +22,10 @@ use crate::guest::Va;
 
 /// グローバルのアトム。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "GlobalAddAtomA", global_add_atom_a, 1),
-    api!("kernel32", "GlobalFindAtomA", global_find_atom_a, 1),
-    api!("kernel32", "GlobalGetAtomNameA", global_get_atom_name_a, 3),
-    api!("kernel32", "GlobalDeleteAtom", global_delete_atom, 1),
+    api!("kernel32", "GlobalAddAtomA", global_add_atom_a),
+    api!("kernel32", "GlobalFindAtomA", global_find_atom_a),
+    api!("kernel32", "GlobalGetAtomNameA", global_get_atom_name_a),
+    api!("kernel32", "GlobalDeleteAtom", global_delete_atom),
 ];
 
 /// 最初の名前のアトム (MAXINTATOM)。
@@ -306,7 +307,7 @@ fn global_find_atom_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32
 /// - 前: なし
 /// - 拒む: アトム 0、負の大きさ、名前より小さい大きさの整数のアトム、書けない出力先なら `End`
 /// - 後: 名前の長さより大きい大きさなら名前と NUL を書いて長さ。1 から長さまでなら大きさ - 1 バイトと NUL を、0 なら何も書かず ERROR_MORE_DATA で 0。消えた番号は ERROR_INVALID_HANDLE で 0。整数のアトムの名前は "#10 進" @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 名前か最後のエラーを書く途中で止まる
 fn global_get_atom_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [atom, buffer, size]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GlobalGetAtomNameA";
@@ -331,7 +332,7 @@ fn global_get_atom_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [atom, b
     };
     let mut bytes: Vec<u8> = name.iter().copied().take(kept).collect();
     bytes.push(0);
-    if write_guest(win, env, at, buffer, &bytes)?.is_err() {
+    if abi::write_bytes(win, env, Va::new(buffer), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
     if fits {

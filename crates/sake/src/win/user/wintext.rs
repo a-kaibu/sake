@@ -4,17 +4,19 @@
 //! 自分のスレッドのウィンドウへは WM_GETTEXT・WM_GETTEXTLENGTH を送り、手続きの答えを返す。既定の処理は
 //! 覚えている題名を写す。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use super::Hwnd;
 use super::api::{send, window_or_fail};
 use crate::end::End;
-use crate::win::api::{Api, At, api, unsupported, write_guest};
+use crate::win::api::{Api, At, api, unsupported};
 use crate::win::callback::{Arg, Then};
 use crate::win::{Env, Reply, Windows};
 
 /// 題名を読む関数。
 pub static APIS: [Api; 2] = [
-    api!("user32", "GetWindowTextA", get_window_text_a, 3),
-    api!("user32", "GetWindowTextLengthA", get_window_text_length_a, 1),
+    api!("user32", "GetWindowTextA", get_window_text_a),
+    api!("user32", "GetWindowTextLengthA", get_window_text_length_a),
 ];
 
 /// WM_GETTEXT。
@@ -26,7 +28,7 @@ pub(super) const WM_GETTEXTLENGTH: u32 = 0x000E;
 /// - 前: なし
 /// - 拒む: 別のスレッドのウィンドウ、0 でない大きさで NULL の入れ物なら `Unsupported`
 /// - 後: 大きさが 0 でなければ先に入れ物の先頭を 0 にする (書けなければアクセス違反)。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::wintext wintext::the_default_host_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 入れ物の先頭か最後のエラーを書く途中で止まる
 fn get_window_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, buffer, size]: [u32; 3]) -> Result<Reply, End> {
     // 大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする (guest/wintext.golden の silent・gone)。
@@ -34,7 +36,7 @@ fn get_window_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, buffer
         if buffer == 0 {
             return Err(unsupported("GetWindowTextA", "NULL の入れ物"));
         }
-        if let Err(reply) = write_guest(win, env, at, buffer, &[0])? {
+        if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &[0]).or_raise(at)? {
             return Ok(reply);
         }
     }
@@ -83,7 +85,7 @@ pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle:
     };
     // 負の大きさは先頭に終わりの 0 だけを書いて 0 (guest/wintext.golden の direct.negative)。
     if size.cast_signed() < 0 {
-        return match write_guest(win, env, at, buffer, &[0])? {
+        return match abi::write_bytes(win, env, Va::new(buffer), &[0]).or_raise(at)? {
             Ok(()) => Ok(Reply::Return(0)),
             Err(reply) => Ok(reply),
         };
@@ -97,7 +99,7 @@ pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle:
     }
     let mut copied = text.get(..count).map(<[u8]>::to_vec).unwrap_or_default();
     copied.push(0);
-    if let Err(reply) = write_guest(win, env, at, buffer, &copied)? {
+    if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &copied).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(u32::try_from(count).unwrap_or(u32::MAX)))

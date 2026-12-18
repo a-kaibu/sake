@@ -4,6 +4,7 @@
 //! ない、作ったカーソルとは違うカーソル。今のカーソルの DestroyCursor は FALSE で、選ばれなくなったときに
 //! 消え、それを外す SetCursor は NULL を返す)。カーソルの形は覚えるが、ホストの画面のポインタには映さない。
 
+use crate::win::abi::{self, Guest};
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
@@ -16,11 +17,11 @@ use crate::win::{Env, Reply, Windows, access_violation};
 
 /// カーソルの関数。
 pub static APIS: [Api; 5] = [
-    api!("user32", "CreateCursor", create_cursor, 7),
-    api!("user32", "DestroyCursor", destroy_cursor, 1),
-    api!("user32", "GetCursor", get_cursor, 0),
-    api!("user32", "SetCursor", set_cursor, 1),
-    api!("user32", "PtInRect", pt_in_rect, 3),
+    api!("user32", "CreateCursor", create_cursor),
+    api!("user32", "DestroyCursor", destroy_cursor),
+    api!("user32", "GetCursor", get_cursor),
+    api!("user32", "SetCursor", set_cursor),
+    api!("user32", "PtInRect", pt_in_rect),
 ];
 
 /// カーソルのハンドル。
@@ -241,7 +242,7 @@ fn pt_in_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, x, y]: [u32; 
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let [left, top, right, bottom] = match super::api::words::<4>(win, env, rect)? {
+    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win, env, Va::new(rect)).or_fault()? {
         Ok(words) => words.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };

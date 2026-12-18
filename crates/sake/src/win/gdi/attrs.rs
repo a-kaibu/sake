@@ -3,41 +3,43 @@
 //!
 //! 属性は値を確かめずに覚え、前の値を返す。NULL の DC は ERROR_INVALID_HANDLE で失敗の値を返す。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use super::api::{dc_ref_of, solid_brush};
 use super::{Attributes, Hgdi, Object};
 use crate::end::End;
-use crate::win::api::{Api, At, FALSE, TRUE, api, read_bytes, unsupported, write_guest};
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 
 /// DC の属性とブラシの関数。
 pub static APIS: [Api; 26] = [
-    api!("gdi32", "SetBkColor", set_bk_color, 2),
-    api!("gdi32", "GetBkColor", get_bk_color, 1),
-    api!("gdi32", "GetTextColor", get_text_color, 1),
-    api!("gdi32", "GetBkMode", get_bk_mode, 1),
-    api!("gdi32", "GetROP2", get_rop2, 1),
-    api!("gdi32", "GetStretchBltMode", get_stretch_blt_mode, 1),
-    api!("gdi32", "GetPolyFillMode", get_poly_fill_mode, 1),
-    api!("gdi32", "SetBkMode", set_bk_mode, 2),
-    api!("gdi32", "SetStretchBltMode", set_stretch_blt_mode, 2),
-    api!("gdi32", "SetPolyFillMode", set_poly_fill_mode, 2),
-    api!("gdi32", "SetROP2", set_rop2, 2),
-    api!("gdi32", "SetTextColor", set_text_color, 2),
-    api!("gdi32", "SetBrushOrgEx", set_brush_org_ex, 4),
-    api!("gdi32", "GetBrushOrgEx", get_brush_org_ex, 2),
-    api!("gdi32", "MoveToEx", move_to_ex, 4),
-    api!("gdi32", "GetCurrentPositionEx", get_current_position_ex, 2),
-    api!("gdi32", "CreateBrushIndirect", create_brush_indirect, 1),
-    api!("gdi32", "UnrealizeObject", unrealize_object, 1),
-    api!("gdi32", "SetTextAlign", set_text_align, 2),
-    api!("gdi32", "GetTextAlign", get_text_align, 1),
-    api!("gdi32", "SetTextCharacterExtra", set_text_character_extra, 2),
-    api!("gdi32", "GetTextCharacterExtra", get_text_character_extra, 1),
-    api!("gdi32", "SetArcDirection", set_arc_direction, 2),
-    api!("gdi32", "SaveDC", save_dc, 1),
-    api!("gdi32", "RestoreDC", restore_dc, 2),
-    api!("gdi32", "GetArcDirection", get_arc_direction, 1),
+    api!("gdi32", "SetBkColor", set_bk_color),
+    api!("gdi32", "GetBkColor", get_bk_color),
+    api!("gdi32", "GetTextColor", get_text_color),
+    api!("gdi32", "GetBkMode", get_bk_mode),
+    api!("gdi32", "GetROP2", get_rop2),
+    api!("gdi32", "GetStretchBltMode", get_stretch_blt_mode),
+    api!("gdi32", "GetPolyFillMode", get_poly_fill_mode),
+    api!("gdi32", "SetBkMode", set_bk_mode),
+    api!("gdi32", "SetStretchBltMode", set_stretch_blt_mode),
+    api!("gdi32", "SetPolyFillMode", set_poly_fill_mode),
+    api!("gdi32", "SetROP2", set_rop2),
+    api!("gdi32", "SetTextColor", set_text_color),
+    api!("gdi32", "SetBrushOrgEx", set_brush_org_ex),
+    api!("gdi32", "GetBrushOrgEx", get_brush_org_ex),
+    api!("gdi32", "MoveToEx", move_to_ex),
+    api!("gdi32", "GetCurrentPositionEx", get_current_position_ex),
+    api!("gdi32", "CreateBrushIndirect", create_brush_indirect),
+    api!("gdi32", "UnrealizeObject", unrealize_object),
+    api!("gdi32", "SetTextAlign", set_text_align),
+    api!("gdi32", "GetTextAlign", get_text_align),
+    api!("gdi32", "SetTextCharacterExtra", set_text_character_extra),
+    api!("gdi32", "GetTextCharacterExtra", get_text_character_extra),
+    api!("gdi32", "SetArcDirection", set_arc_direction),
+    api!("gdi32", "SaveDC", save_dc),
+    api!("gdi32", "RestoreDC", restore_dc),
+    api!("gdi32", "GetArcDirection", get_arc_direction),
 ];
 
 /// CLR_INVALID。
@@ -282,7 +284,7 @@ fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     let mut attributes = dc_ref_of(win, api, dc)?.attributes;
     let previous = *point_of(&mut attributes, which);
     if old != 0
-        && let Err(reply) = write_guest(win, env, at, old, &point_bytes(previous))?
+        && let Err(reply) = abi::write_bytes(win, env, Va::new(old), &point_bytes(previous)).or_raise(at)?
     {
         return Ok(reply);
     }
@@ -301,7 +303,7 @@ fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
 /// - 前: なし
 /// - 拒む: DC でないハンドル、NULL の出力先なら `Unsupported`
 /// - 後: 点を `out` へ書いて TRUE (書けなければアクセス違反)。最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [dc, out]: [u32; 2], which: Point) -> Result<Reply, End> {
     let mut attributes = dc_ref_of(win, api, dc)?.attributes;
@@ -309,7 +311,7 @@ fn get_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
         return Err(unsupported(api, "NULL の出力先"));
     }
     let point = *point_of(&mut attributes, which);
-    Ok(write_guest(win, env, at, out, &point_bytes(point))?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(abi::write_bytes(win, env, Va::new(out), &point_bytes(point)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// # 契約
@@ -335,7 +337,7 @@ fn set_brush_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]
 /// - 前: なし
 /// - 拒む: `get_point` の拒むもの
 /// - 後: ブラシの原点を書く (`get_point`) @test(sake::dcstate dcstate::the_default_host_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — `get_point` に従う
 fn get_brush_org_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     get_point(win, env, at, "GetBrushOrgEx", args, Point::BrushOrigin)
@@ -355,7 +357,7 @@ fn move_to_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 4]) -> R
 /// - 前: なし
 /// - 拒む: `get_point` の拒むもの
 /// - 後: ペンの位置を書く (`get_point`) @test(sake::dcstate dcstate::the_default_host_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — `get_point` に従う
 fn get_current_position_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     get_point(win, env, at, "GetCurrentPositionEx", args, Point::Position)
@@ -369,13 +371,12 @@ fn get_current_position_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [
 /// - 失敗: 変えうる env — 読むために借りる
 fn create_brush_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [brush]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "CreateBrushIndirect";
-    let bytes = match read_bytes::<12>(win, env, at, brush)? {
-        Ok(bytes) => bytes,
+    let [style, color, _] = match abi::read_value::<[u32; 3]>(win, env, Va::new(brush)).or_raise(at)? {
+        Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
-    let [s0, s1, s2, s3, c0, c1, c2, c3, ..] = bytes;
-    match u32::from_le_bytes([s0, s1, s2, s3]) {
-        BS_SOLID => solid_brush(win, API, u32::from_le_bytes([c0, c1, c2, c3])),
+    match style {
+        BS_SOLID => solid_brush(win, API, color),
         BS_NULL => Ok(Reply::Return(win.gdi.stock(NULL_BRUSH).ok_or(state("標準の NULL_BRUSH"))?.0)),
         _ => Err(unsupported(API, "BS_SOLID と BS_NULL 以外のブラシの形")),
     }

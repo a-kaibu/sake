@@ -6,9 +6,9 @@
 //! ([`crate::host::Storage::change`]) に任せる。記憶域の失敗を Windows のエラーへ写す表は関数ごとに違う
 //! (guest/folders.golden)。
 
+use crate::win::abi::{self, Guest};
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
-use super::api::write_guest;
 use super::path::{MAX_PATH_CHARS, PathError, current_name, full_name, resolve, resolve_wide};
 use super::{Env, Reply, Windows, access_violation, state};
 use crate::end::End;
@@ -17,16 +17,16 @@ use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
 pub static APIS: [Api; 10] = [
-    api!("kernel32", "CreateDirectoryA", create_directory_a, 2),
-    api!("kernel32", "CreateDirectoryW", create_directory_w, 2),
-    api!("kernel32", "RemoveDirectoryA", remove_directory_a, 1),
-    api!("kernel32", "DeleteFileA", delete_file_a, 1),
-    api!("kernel32", "GetFileAttributesA", get_file_attributes_a, 1),
-    api!("kernel32", "GetFileAttributesW", get_file_attributes_w, 1),
-    api!("kernel32", "GetFullPathNameA", get_full_path_name_a, 4),
-    api!("kernel32", "GetCurrentDirectoryA", get_current_directory_a, 2),
-    api!("kernel32", "SetCurrentDirectoryA", set_current_directory_a, 1),
-    api!("kernel32", "GetWindowsDirectoryA", get_windows_directory_a, 2),
+    api!("kernel32", "CreateDirectoryA", create_directory_a),
+    api!("kernel32", "CreateDirectoryW", create_directory_w),
+    api!("kernel32", "RemoveDirectoryA", remove_directory_a),
+    api!("kernel32", "DeleteFileA", delete_file_a),
+    api!("kernel32", "GetFileAttributesA", get_file_attributes_a),
+    api!("kernel32", "GetFileAttributesW", get_file_attributes_w),
+    api!("kernel32", "GetFullPathNameA", get_full_path_name_a),
+    api!("kernel32", "GetCurrentDirectoryA", get_current_directory_a),
+    api!("kernel32", "SetCurrentDirectoryA", set_current_directory_a),
+    api!("kernel32", "GetWindowsDirectoryA", get_windows_directory_a),
 ];
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
@@ -334,8 +334,8 @@ fn file_attributes(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static s
 /// - 前: なし
 /// - 拒む: NULL の入れ物、`full_name` の拒む名前、名前の誤りなら `Unsupported`
 /// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (日本語版 Windows 実機、guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 書く途中で止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
 fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, size, buffer, file_part]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetFullPathNameA";
     if buffer == 0 {
@@ -356,7 +356,7 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
     }
     let mut written = full.bytes.clone();
     written.push(0);
-    if let Err(reply) = write_guest(win, env, at, buffer, &written)? {
+    if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &written).or_raise(at)? {
         return Ok(reply);
     }
     if file_part != 0 {
@@ -364,7 +364,7 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
             Some(offset) => buffer.checked_add(u32::try_from(offset).map_err(|_| state("名前の部分の位置"))?).ok_or_else(|| state("名前の部分の番地"))?,
             None => 0,
         };
-        if let Err(reply) = write_guest(win, env, at, file_part, &part.to_le_bytes())? {
+        if let Err(reply) = abi::write_bytes(win, env, Va::new(file_part), &part.to_le_bytes()).or_raise(at)? {
             return Ok(reply);
         }
     }
@@ -398,7 +398,7 @@ fn write_directory(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     }
     let mut written = name.to_vec();
     written.push(0);
-    if let Err(reply) = write_guest(win, env, at, buffer, &written)? {
+    if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &written).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(length))

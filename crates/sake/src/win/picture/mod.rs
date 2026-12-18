@@ -30,8 +30,8 @@ use crate::guest::Va;
 
 /// OLE の絵の関数。
 pub static APIS: [Api; 2] = [
-    api!("ole32", "CreateStreamOnHGlobal", create_stream_on_hglobal, 3),
-    api!("oleaut32", "OleLoadPicture", ole_load_picture, 5),
+    api!("ole32", "CreateStreamOnHGlobal", create_stream_on_hglobal),
+    api!("oleaut32", "OleLoadPicture", ole_load_picture),
 ];
 
 /// IStream (objidl.h の宣言の順)。
@@ -41,7 +41,7 @@ pub static ISTREAM: Interface = Interface {
     slots: &[
         Slot::Missing("IStream::QueryInterface"),
         Slot::Missing("IStream::AddRef"),
-        Slot::Api(api!("ole32", "IStream::Release", stream_release, 1)),
+        Slot::Api(api!("ole32", "IStream::Release", stream_release)),
         Slot::Missing("IStream::Read"),
         Slot::Missing("IStream::Write"),
         Slot::Missing("IStream::Seek"),
@@ -63,13 +63,13 @@ pub static IPICTURE: Interface = Interface {
     slots: &[
         Slot::Missing("IPicture::QueryInterface"),
         Slot::Missing("IPicture::AddRef"),
-        Slot::Api(api!("oleaut32", "IPicture::Release", picture_release, 1)),
-        Slot::Api(api!("oleaut32", "IPicture::get_Handle", get_handle, 2)),
+        Slot::Api(api!("oleaut32", "IPicture::Release", picture_release)),
+        Slot::Api(api!("oleaut32", "IPicture::get_Handle", get_handle)),
         Slot::Missing("IPicture::get_hPal"),
-        Slot::Api(api!("oleaut32", "IPicture::get_Type", get_type, 2)),
-        Slot::Api(api!("oleaut32", "IPicture::get_Width", get_width, 2)),
-        Slot::Api(api!("oleaut32", "IPicture::get_Height", get_height, 2)),
-        Slot::Api(api!("oleaut32", "IPicture::Render", render, 11)),
+        Slot::Api(api!("oleaut32", "IPicture::get_Type", get_type)),
+        Slot::Api(api!("oleaut32", "IPicture::get_Width", get_width)),
+        Slot::Api(api!("oleaut32", "IPicture::get_Height", get_height)),
+        Slot::Api(api!("oleaut32", "IPicture::Render", render)),
         Slot::Missing("IPicture::set_hPal"),
         Slot::Missing("IPicture::get_CurDC"),
         Slot::Missing("IPicture::SelectPicture"),

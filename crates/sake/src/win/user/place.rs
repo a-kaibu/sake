@@ -17,10 +17,10 @@ use crate::win::{Env, Reply, Windows};
 
 /// ウィンドウを置く関数。
 pub static APIS: [Api; 4] = [
-    api!("user32", "SetWindowPos", set_window_pos, 7),
-    api!("user32", "IsWindowVisible", is_window_visible, 1),
-    api!("user32", "IsZoomed", is_zoomed, 1),
-    api!("user32", "GetParent", get_parent, 1),
+    api!("user32", "SetWindowPos", set_window_pos),
+    api!("user32", "IsWindowVisible", is_window_visible),
+    api!("user32", "IsZoomed", is_zoomed),
+    api!("user32", "GetParent", get_parent),
 ];
 
 /// HWND_NOTOPMOST。

@@ -13,21 +13,23 @@
 //!   (隠れていても) で決め、無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。NULL の窓は旗 0 で NULL、他は画面。
 //!   旗は窓や矩形より先に確かめる。見つかったときも見つからないときも最後のエラーは変えない。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use super::input::SCREEN;
 use super::{Point, Rect, rects};
 use crate::end::End;
-use crate::win::api::{Api, At, FALSE, TRUE, api, read_bytes, unsupported, write_guest};
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// 画面の関数。
 pub static APIS: [Api; 5] = [
-    api!("user32", "EnumDisplayMonitors", enum_display_monitors, 4),
-    api!("user32", "GetMonitorInfoA", get_monitor_info_a, 2),
-    api!("user32", "MonitorFromPoint", monitor_from_point, 3),
-    api!("user32", "MonitorFromRect", monitor_from_rect, 2),
-    api!("user32", "MonitorFromWindow", monitor_from_window, 2),
+    api!("user32", "EnumDisplayMonitors", enum_display_monitors),
+    api!("user32", "GetMonitorInfoA", get_monitor_info_a),
+    api!("user32", "MonitorFromPoint", monitor_from_point),
+    api!("user32", "MonitorFromRect", monitor_from_rect),
+    api!("user32", "MonitorFromWindow", monitor_from_window),
 ];
 
 /// 唯一の画面の値 (Windows 実機の HMONITOR)。
@@ -114,8 +116,8 @@ const fn chosen(found: bool, default: Default) -> u32 {
 /// - 前: なし
 /// - 拒む: DC を渡されたら `End` (呼び返しへ渡す DC を測っていない)。kome の失敗なら `End`
 /// - 後: 画面と範囲 (NULL なら画面全体) の重なりが空でなければ、呼び返しを (画面、NULL、重なりの RECT、データ) で呼んでその答えを返す。空なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 範囲を読むために借りる。ゲストの状態は変えない
+/// - 変える: env
+/// - 失敗: 変えうる env — 範囲を読むために借りる。ゲストの状態は変えない
 fn enum_display_monitors(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, clip, proc, data]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "EnumDisplayMonitors";
     if dc != 0 {
@@ -124,7 +126,7 @@ fn enum_display_monitors(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, clip
     let rect = if clip == 0 {
         screen()
     } else {
-        match read_bytes::<16>(win, env, at, clip)? {
+        match abi::read_value::<[u8; 16]>(win, env, Va::new(clip)).or_raise(at)? {
             Ok(bytes) => match clipped(Rect::from_bytes(bytes)) {
                 Some(rect) => rect,
                 None => return Ok(Reply::Return(TRUE)),
@@ -140,14 +142,14 @@ fn enum_display_monitors(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, clip
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 画面でない値なら ERROR_INVALID_MONITOR_HANDLE で FALSE。cbSize が 40 か 72 でなければ ERROR_INVALID_PARAMETER で FALSE。他は画面の矩形・作業の領域・MONITORINFOF_PRIMARY (72 なら装置名も NUL まで) を書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 最後のエラーか中身を書く途中で止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーか中身を書く途中で止まる
 fn get_monitor_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [monitor, info]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetMonitorInfoA";
     if monitor != PRIMARY {
         return win.fail(env, at.thread, WinError::INVALID_MONITOR_HANDLE, FALSE);
     }
-    let size = match read_bytes::<4>(win, env, at, info)? {
+    let size = match abi::read_value::<[u8; 4]>(win, env, Va::new(info)).or_raise(at)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
@@ -162,7 +164,7 @@ fn get_monitor_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [monitor, in
     if size == INFO_EX_SIZE {
         bytes.extend_from_slice(DEVICE);
     }
-    match write_guest(win, env, at, info.wrapping_add(4), &bytes)? {
+    match abi::write_bytes(win, env, Va::new(info.wrapping_add(4)), &bytes).or_raise(at)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }
@@ -198,13 +200,13 @@ fn monitor_from_point(win: &mut Windows, env: &mut Env<'_>, at: At, [x, y, flags
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は矩形が [`on_screen`] かと旗から [`answer`]。読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn monitor_from_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, flags]: [u32; 2]) -> Result<Reply, End> {
     if default_of(flags).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0);
     }
-    match read_bytes::<16>(win, env, at, rect)? {
+    match abi::read_value::<[u8; 16]>(win, env, Va::new(rect)).or_raise(at)? {
         Ok(bytes) => answer(win, env, at, on_screen(Rect::from_bytes(bytes)), flags),
         Err(reply) => Ok(reply),
     }

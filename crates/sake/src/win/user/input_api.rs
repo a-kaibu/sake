@@ -5,6 +5,8 @@
 //! WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED を送り、
 //! 0 を返す。見えるウィンドウへの SW_SHOW は何も送らず 0x18 を返す。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use super::api::{WM_MOVE, WM_SIZE};
 use super::defproc::SIZE_RESTORED;
 use super::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver, point_lparam};
@@ -472,7 +474,7 @@ pub(super) fn send_input(win: &mut Windows, env: &mut Env<'_>, at: At, [count, i
     let mut events = Vec::new();
     for index in 0..count {
         let addr = inputs.wrapping_add(index.wrapping_mul(INPUT_LEN));
-        let words = match super::api::words::<7>(win, env, addr)? {
+        let words = match abi::read_value::<[u32; 7]>(win, env, Va::new(addr)).or_fault()? {
             Ok(words) => words,
             Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
         };

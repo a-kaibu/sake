@@ -6,7 +6,8 @@
 //! ビットマップは 24 より小さければ何も書かずに 0、フォントは 28 から 124 までの大きさをそのまま返す、既定の色空間は
 //! 0 と ERROR_INSUFFICIENT_BUFFER。
 
-use super::api::write_guest;
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use super::{Bitmap, Brush, Hgdi, Life, Object, Surface, device, font, palette, pen};
 use crate::end::End;
 use crate::win::api::{Api, At, api, unsupported};
@@ -15,10 +16,10 @@ use crate::win::{Env, Reply, Windows};
 
 /// オブジェクトを問う関数。
 pub static APIS: [Api; 4] = [
-    api!("gdi32", "GetStockObject", get_stock_object, 1),
-    api!("gdi32", "GetObjectType", get_object_type, 1),
-    api!("gdi32", "GetObjectA", get_object_a, 3),
-    api!("gdi32", "GetCurrentObject", get_current_object, 2),
+    api!("gdi32", "GetStockObject", get_stock_object),
+    api!("gdi32", "GetObjectType", get_object_type),
+    api!("gdi32", "GetObjectA", get_object_a),
+    api!("gdi32", "GetCurrentObject", get_current_object),
 ];
 
 /// BITMAP の大きさ。
@@ -223,9 +224,7 @@ fn shape_of(object: &Object) -> Shape {
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn write_words(win: &Windows, env: &mut Env<'_>, words: &[u32], out: u32) -> Result<(), End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported("GetObjectA", "書けない出力先"));
-    }
+    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported("GetObjectA", "書けない出力先")?;
     Ok(())
 }
 
@@ -289,8 +288,6 @@ fn brush_object(win: &Windows, env: &mut Env<'_>, brush: Brush, size: u32, out: 
         Brush::Dib(_) => [5, 0, 0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();
-    if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported("GetObjectA", "書けない出力先"));
-    }
+    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported("GetObjectA", "書けない出力先")?;
     Ok(Reply::Return(LOGBRUSH_LEN))
 }

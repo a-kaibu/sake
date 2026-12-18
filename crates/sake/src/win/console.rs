@@ -13,7 +13,7 @@ use crate::guest::Va;
 
 /// コンソールの制御の関数。
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "SetConsoleCtrlHandler", set_console_ctrl_handler, 2),
+    api!("kernel32", "SetConsoleCtrlHandler", set_console_ctrl_handler),
 ];
 
 /// プロセスのコンソールの制御の知らせの状態。

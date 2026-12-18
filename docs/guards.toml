@@ -195,3 +195,35 @@ tests = [
     "sake::sjispath sjispath::shift_jis_names_decode_like_windows",
     "sake::sjispath sjispath::the_japanese_host_matches_japanese_windows",
 ]
+
+[[guard]]
+replaces = "api-args"
+keeps = "関数の表の引数の数は処理の関数の引数の配列の長さから決まり (api::arity)、MAX_ARGS (14) を超える処理の関数は定数の評価が止まってコンパイルの誤りになる。数は表に書かないので、呼び出しが読む数と処理の関数の受ける数は食い違わない (切り詰める壊し方は届かない)。14 の引数の CreateFontA が Windows 実機と同じに動く"
+tests = [
+    "sake::createfont createfont::any_working_host_matches_windows",
+    "sake::createfont createfont::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "insert-menu:menu-string-nul"
+keeps = "GetMenuStringA は無い項目でも入れ物の初めに NUL を書く (guest/insertmenu.golden)"
+tests = [
+    "sake::insertmenu insertmenu::any_working_host_matches_windows",
+    "sake::insertmenu insertmenu::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "measured-indices:wintext-preclear"
+keeps = "GetWindowTextA はウィンドウを確かめる前に入れ物の先頭を 0 にする (guest/wintext.golden の silent・gone)"
+tests = [
+    "sake::wintext wintext::any_working_host_matches_windows",
+    "sake::wintext wintext::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "measured-indices:wintext-negative"
+keeps = "DefWindowProcA の WM_GETTEXT は負の大きさでも先頭に 0 を書く (guest/wintext.golden の direct.negative)"
+tests = [
+    "sake::wintext wintext::any_working_host_matches_windows",
+    "sake::wintext wintext::the_default_host_matches_windows",
+]

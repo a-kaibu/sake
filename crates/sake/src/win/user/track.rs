@@ -13,7 +13,7 @@ use crate::win::{Env, Reply, Windows, access_violation};
 
 /// 離れの追跡の関数。
 pub static APIS: [Api; 1] = [
-    api!("user32", "TrackMouseEvent", track_mouse_event, 1),
+    api!("user32", "TrackMouseEvent", track_mouse_event),
 ];
 
 /// TRACKMOUSEEVENT の大きさ。

@@ -53,7 +53,7 @@ class ApiCoverage(unittest.TestCase):
     def setUp(self):
         self.docs = {
             "apis.toml": ('api = [{module="win", name="A", contract="a"}, '
-                          '{module="com", name="I::B", args=2, contract="b", unsupported=["x","y"]}]'),
+                          '{module="com", name="I::B", contract="b", unsupported=["x","y"]}]'),
             "crt.toml": 'function = [{module="crt", name="C", contract="c"}]',
             "tests.txt": "sake test_a\n",
             "proofs.tsv": "first\t1\tbit\nsecond\t2\tbyte\n",
@@ -92,7 +92,7 @@ class ApiCoverage(unittest.TestCase):
 
     def test_changes_to_existing_contracts_require_kani(self):
         for file, old, new, api in [
-            ("apis.toml", "args=2", "args=3", "com!I::B"),
+            ("apis.toml", 'contract="b"', 'contract="changed"', "com!I::B"),
             ("apis.toml", '["x","y"]', '["x"]', "com!I::B"),
             ("crt.toml", 'contract="c"', 'contract="updated"', "crt!C"),
         ]:
