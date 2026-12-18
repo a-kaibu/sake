@@ -39,7 +39,6 @@ const COMPARE_RS: &str = "crates/sake/src/win/kernel32/compare.rs";
 const MEMSTATUS_RS: &str = "crates/sake/src/win/kernel32/memstatus.rs";
 const INTERLOCKED_RS: &str = "crates/sake/src/win/kernel32/interlocked.rs";
 const FILEVERSION_RS: &str = "crates/sake/src/win/version/fileversion.rs";
-const SPECIAL_RS: &str = "crates/sake/src/win/shell32/special.rs";
 const ENUMERATE_RS: &str = "crates/sake/src/win/user32/enumerate.rs";
 const FIND_RS: &str = "crates/sake/src/win/kernel32/find.rs";
 const PATH_RS: &str = "crates/sake/src/win/kernel32/path.rs";
@@ -50,7 +49,7 @@ const FINDRES_RS: &str = "crates/sake/src/win/kernel32/findres.rs";
 const FONTLIST_RS: &str = "crates/sake/src/win/gdi32/text/fontlist.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 52] = [
+const KEEPS: [(&str, &str, &str); 51] = [
     (BUILD_RS, "guest.join(\"fontenum.932.txt\")", "932 の設定の書体の列挙の表を日本語の Windows で測った guest/fontenum.932.txt から作らない"),
     (BUILD_RS, "guest.join(\"fontenum.golden\")", "書体の列挙の表を guest/fontenum.golden から作らない"),
     (FONTLIST_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "fontlist.rs が測った書体の列挙の表を読まない"),
@@ -102,7 +101,6 @@ const KEEPS: [(&str, &str, &str); 52] = [
     (DEVICE_RS, "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "白黒のビットマップへの灰色のブラシが市松の網かけにならない (guest/devbitmap.golden の mono.blt.gray)"),
     (FINDRES_RS, "return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);", "LoadResource の NULL の HRSRC が ERROR_INVALID_PARAMETER にならない (guest/findres.golden の load.null)"),
     (BUILD_RS, "indexed::system_colors(&fs::read_to_string(&dcstate)?)", "GetSysColor の表を guest/dcstate.golden から作らない"),
-    (SPECIAL_RS, "win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "SHGetSpecialFolderPathA の成功が最後のエラーを ERROR_NO_TOKEN にしない (guest/krkrpaths.golden の personal)"),
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
@@ -289,11 +287,6 @@ fn ansi_in_place(repo: &mut Repo) {
     repo.edit(FILEVERSION_RS, |text| text.replace("found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "Some(found.at)"));
 }
 
-/// 自己試験: SHGetSpecialFolderPathA の成功が最後のエラーを 0 にする。
-fn quiet_special_folder(repo: &mut Repo) {
-    repo.edit(SPECIAL_RS, |text| text.replace("win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "win.set_last_error(env, at.thread, WinError::SUCCESS)?;"));
-}
-
 /// 自己試験: 白黒の装置のビットマップで 0x80 の灰色を黒にする。
 fn mono_gray_black(repo: &mut Repo) {
     repo.edit(DEVICE_RS, |text| text.replace("Ok(if red >= MONO_WHITE { WHITE } else { BLACK })", "Ok(if red > MONO_WHITE { WHITE } else { BLACK })"));
@@ -364,7 +357,7 @@ fn gui_font_first(repo: &mut Repo) {
 
 
 
-pub(crate) const BREAKS: [fn(&mut Repo); 37] = [hand_fonts, gui_font_first, hand_table, no_include, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, null_info_refused, hand_syscolors];
+pub(crate) const BREAKS: [fn(&mut Repo); 36] = [hand_fonts, gui_font_first, hand_table, no_include, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, null_info_refused, hand_syscolors];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

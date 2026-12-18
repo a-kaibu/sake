@@ -16,7 +16,7 @@ const CRT_DIR: &str = "guest/crt/";
 /// DLL を作るビルド。
 const BUILD_RS: &str = "crates/sake-crt/build.rs";
 /// C のランタイムの扱わない使い方を止める所。
-const CASES_RS: &str = "crates/sake/src/win/crt.rs";
+const CASES_RS: &str = "crates/sake/src/win/crt/mod.rs";
 /// C の側の止める呼び出し。
 const STOP_CALL: &str = "CrtUnsupported(\"";
 

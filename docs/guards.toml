@@ -380,3 +380,11 @@ tests = [
     "sake::resicon resicon::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows",
 ]
+
+[[guard]]
+replaces = "measured-indices:special-folder-no-token"
+keeps = "SHGetSpecialFolderPathA の成功は最後のエラーを ERROR_NO_TOKEN にする (guest/krkrpaths.golden の personal)"
+tests = [
+    "sake::krkrpaths krkrpaths::any_working_host_matches_windows",
+    "sake::krkrpaths krkrpaths::the_default_host_matches_windows",
+]

@@ -16,13 +16,13 @@ pub mod jpeg;
 
 use crate::win::abi::{self, Guest};
 
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::ole32::com::{Counted, Interface, S_OK, Slot, com_out};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
 use crate::win::ctx::Ctx;
-use crate::win::{Env, Reply, Windows, state};
-use crate::win::kernel32::global;
+use crate::win::{Reply, state};
+use crate::win::oleaut32::Oleaut32;
 use crate::end::End;
 use crate::guest::Va;
 
@@ -100,11 +100,11 @@ fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
 ///   JPEG として扱えない中身 ([`jpeg::decode`] の理由)、NULL か書けない出力先なら `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: 流れの HGLOBAL の全てを JPEG として読み、下から上の 24 ビットの DIB のビットマップの絵を参照 1 で作って出力先へ書き、
 ///   最後のエラーを 0 にして S_OK。流れの参照は変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — ビットマップや絵を作った後で書けずに止まる
-fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size, run_mode, iid, out]: [u32; 5]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ビットマップや絵を作った後で書けずに止まる
+fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, iid, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OleLoadPicture";
-    let Some(memory) = crate::win::ole32::stream::hglobal(win, stream) else {
+    let Some(memory) = crate::win::oleaut32::needs::hglobal(ctx, stream) else {
         return Err(unsupported(API, "CreateStreamOnHGlobal の流れでない IStream"));
     };
     if size != 0 {
@@ -114,27 +114,27 @@ fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size,
         return Err(unsupported(API, "fRunmode が TRUE"));
     }
     let mut guid = [0u8; 16];
-    if abi::read_into(win.core.process, env, Va::new(iid), &mut guid).or_fault()?.is_err() {
+    if abi::read_into(ctx.process(), ctx.env(), Va::new(iid), &mut guid).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない IID"));
     }
     if guid != IID_IPICTURE {
         return Err(unsupported(API, "IID_IPicture でない IID"));
     }
-    let (data, len) = global::moveable_contents(win, API, memory)?;
+    let (data, len) = crate::win::oleaut32::needs::picture_contents(ctx, API, memory)?;
     let mut bytes = vec![0u8; crate::guest::host_len(len)];
-    if abi::read_into(win.core.process, env, Va::new(data), &mut bytes).or_fault()?.is_err() {
+    if abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_fault()?.is_err() {
         return Err(state("動かせるブロックの中身を読めない"));
     }
     let image = jpeg::decode(&bytes).map_err(|refusal| match refusal {
         jpeg::Refusal::Unsupported(why) => unsupported(API, why),
         jpeg::Refusal::Invariant(why) => state(why),
     })?;
-    let bitmap = crate::win::gdi32::api::picture_dib(&mut Ctx::new(win, env, at), API, image.width, image.height, &image.bgr)?;
+    let bitmap = crate::win::oleaut32::needs::picture_dib(ctx, API, image.width, image.height, &image.bgr)?;
     let picture = Picture { bitmap, pixels: (image.width, image.height), himetric: (himetric(API, image.width)?, himetric(API, image.height)?) };
-    let addr = win.com_new(env, &IPICTURE)?.map_err(End::Limit)?;
-    win.oleaut32.pictures.counted_insert(addr, picture);
-    com_out(win, env, API, out, &addr.to_le_bytes())?;
-    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    let addr = ctx.com_object(&IPICTURE)?;
+    ctx.dll_mut().pictures.counted_insert(addr, picture);
+    com_out(ctx.process(), ctx.env(), API, out, &addr.to_le_bytes())?;
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -145,23 +145,23 @@ fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size,
 /// - 拒む: 絵でなければ `End`
 /// - 後: その絵
 /// - 失敗: 何も変えない
-fn picture(win: &Windows, api: &'static str, this: u32) -> Result<Picture, End> {
-    win.oleaut32.pictures.counted_value(this).ok_or(unsupported(api, "絵でないポインタ"))
+fn picture(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32) -> Result<Picture, End> {
+    ctx.dll().pictures.counted_value(this).ok_or(unsupported(api, "絵でないポインタ"))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 絵でなければ `End`
 /// - 後: 参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 外した後で消す途中で止まる
-fn picture_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 外した後で消す途中で止まる
+fn picture_release(ctx: &mut Ctx<'_, '_, Oleaut32>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IPicture::Release";
-    picture(win, API, this)?;
-    let (refs, removed) = win.oleaut32.pictures.counted_release(this)?;
+    picture(ctx, API, this)?;
+    let (refs, removed) = ctx.dll_mut().pictures.counted_release(this)?;
     if let Some(picture) = removed {
-        win.com_free(env, this)?;
-        crate::win::gdi32::api::delete_dib(&mut Ctx::new(win, env, at), API, picture.bitmap)?;
+        ctx.free_com_object(this)?;
+        crate::win::oleaut32::needs::delete_dib(ctx, API, picture.bitmap)?;
     }
     Ok(Reply::Return(refs))
 }
@@ -170,12 +170,12 @@ fn picture_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1
 /// - 前: なし
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: ビットマップのハンドルを書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_handle(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_handle(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Handle";
-    let picture = picture(win, API, this)?;
-    com_out(win, env, API, out, &picture.bitmap.0.to_le_bytes())?;
+    let picture = picture(ctx, API, this)?;
+    com_out(ctx.process(), ctx.env(), API, out, &picture.bitmap.0.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -183,12 +183,12 @@ fn get_handle(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]
 /// - 前: なし
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: PICTYPE_BITMAP の 16 ビットを書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_type(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Type";
-    picture(win, API, this)?;
-    com_out(win, env, API, out, &u16::try_from(PICTYPE_BITMAP).map_err(|_| state("絵の種類"))?.to_le_bytes())?;
+    picture(ctx, API, this)?;
+    com_out(ctx.process(), ctx.env(), API, out, &u16::try_from(PICTYPE_BITMAP).map_err(|_| state("絵の種類"))?.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -196,12 +196,12 @@ fn get_type(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) 
 /// - 前: なし
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: HIMETRIC の幅を書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_width(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Width";
-    let picture = picture(win, API, this)?;
-    com_out(win, env, API, out, &picture.himetric.0.to_le_bytes())?;
+    let picture = picture(ctx, API, this)?;
+    com_out(ctx.process(), ctx.env(), API, out, &picture.himetric.0.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -209,12 +209,12 @@ fn get_width(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2])
 /// - 前: なし
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: HIMETRIC の高さを書いて S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_height(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_height(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Height";
-    let picture = picture(win, API, this)?;
-    com_out(win, env, API, out, &picture.himetric.1.to_le_bytes())?;
+    let picture = picture(ctx, API, this)?;
+    com_out(ctx.process(), ctx.env(), API, out, &picture.himetric.1.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -245,16 +245,16 @@ fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i
 /// - 前: なし
 /// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、`placement` の拒む形、[`crate::win::gdi32::draw_bitmap`] の拒むものは `End`
 /// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 写す途中で止まる
-fn render(win: &mut Windows, env: &mut Env<'_>, at: At, [this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds]: [u32; 11]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す途中で止まる
+fn render(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IPicture::Render";
-    let picture = picture(win, API, this)?;
+    let picture = picture(ctx, API, this)?;
     if bounds != 0 {
         return Err(unsupported(API, "NULL でない prcWBounds (メタファイルの DC)"));
     }
     let args = [x, y, cx, cy, src_x, src_y, src_cx, src_cy].map(u32::cast_signed);
     let origin = placement(&picture, args).ok_or(unsupported(API, "絵と違う大きさ・絵の一部・左右か上下を返す描画"))?;
-    crate::win::gdi32::draw_bitmap(&mut Ctx::new(win, env, at), API, dc, origin, picture.bitmap)?;
+    crate::win::oleaut32::needs::draw_bitmap(ctx, API, dc, origin, picture.bitmap)?;
     Ok(Reply::Return(S_OK))
 }

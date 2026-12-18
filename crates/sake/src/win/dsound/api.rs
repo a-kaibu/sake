@@ -109,7 +109,7 @@ pub(super) fn u32_at(bytes: &[u8], at: usize) -> u32 {
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる。オブジェクトは覚えない
 /// - 順序: 区画を作ってからオブジェクトを覚える
 pub(super) fn dnew_object(ctx: &mut Ctx<'_, '_, Dsound>, interface: &'static Interface, dobject: Kind) -> Result<u32, End> {
-    let addr = super::needs::com_object(ctx, interface)?;
+    let addr = ctx.com_object(interface)?;
     ctx.dll_mut().objects.insert(addr, Object { refs: 1, kind: dobject });
     Ok(addr)
 }
@@ -202,7 +202,7 @@ fn remove_object(ctx: &mut Ctx<'_, '_, Dsound>, this: u32) -> Result<(), End> {
             super::needs::release_sound(ctx, Va::new(base))?;
         }
     }
-    super::needs::free_com_object(ctx, this)?;
+    ctx.free_com_object(this)?;
     Ok(())
 }
 

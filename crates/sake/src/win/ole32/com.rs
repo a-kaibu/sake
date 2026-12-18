@@ -303,8 +303,8 @@ pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
 /// - 後: `addr` へ `bytes` を書いた
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(in crate::win) fn com_out(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    if addr == 0 || abi::write_bytes(win.core.process, env, Va::new(addr), bytes).or_fault()?.is_err() {
+pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
+    if addr == 0 || abi::write_bytes(process, env, Va::new(addr), bytes).or_fault()?.is_err() {
         return Err(crate::win::api::unsupported(api, "NULL か書けない出力先"));
     }
     Ok(())
