@@ -24,8 +24,8 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::gdi::Hgdi;
-use crate::win::gdi::surface::Region;
+use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::surface::Region;
 use crate::win::{Env, Reply, Windows, access_violation};
 
 include!(concat!(env!("OUT_DIR"), "/menu_table.rs"));

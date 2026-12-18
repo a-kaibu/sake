@@ -7,9 +7,9 @@ use super::{BI_BITFIELDS, DEFAULT_ENTRIES, DIB_RGB_COLORS, HEADER_LEN, header_wo
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::unsupported;
-use crate::win::gdi::Dib;
-use crate::win::gdi::api::BI_RGB;
-use crate::win::gdi::surface::{Depth, Layout, Quad, from_raw, to_raw};
+use crate::win::gdi32::Dib;
+use crate::win::gdi32::api::BI_RGB;
+use crate::win::gdi32::surface::{Depth, Layout, Quad, from_raw, to_raw};
 use crate::win::{Env, Reply, Windows, state};
 
 /// 転送の向き。

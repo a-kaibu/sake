@@ -33,7 +33,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use kome::ThreadId;
 
 use crate::guest::Va;
-use crate::win::user::Hwnd;
+use crate::win::user32::Hwnd;
 use font::Font;
 use pen::Pen;
 use surface::{Layout, Quad, Region, Rgb};

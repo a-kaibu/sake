@@ -193,7 +193,7 @@ impl Windows {
                 if matches!(outcome, WaitOutcome::Interrupted) {
                     return Err(state("中断を受け付けない待機が中断された"));
                 }
-                let reply = user::msg::retrieve(self, env, thread, msg, filter)?;
+                let reply = user32::msg::retrieve(self, env, thread, msg, filter)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Transfer { io, error, fault, settled, file: _, direction: _, count: _ } => {
@@ -306,7 +306,7 @@ impl Windows {
         let alive = env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive);
         super::mutex::thread_exited(self, env, entry.id, alive)?;
         let (queue, props) = self.user.thread_exited(thread);
-        super::user::atoms::release_props(self, &props);
+        super::user32::atoms::release_props(self, &props);
         if alive {
             if let Some(queue) = queue {
                 env.kernel.release_object(self.process, queue.wake)?;

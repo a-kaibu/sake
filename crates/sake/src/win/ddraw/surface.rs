@@ -6,12 +6,12 @@ use super::api::*;
 use super::blit::{self, Format, Plane, Rect, Transfer};
 use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
 use super::{Chain, Clipper, Kind, Palette, Role, Surface};
-use crate::win::gdi::surface::{Depth, Layout as GdiLayout, Quad};
-use crate::win::gdi::{Bitmap as GdiBitmap, Dib, Hgdi, Object as GdiObject, Surface as GdiSurface};
+use crate::win::gdi32::surface::{Depth, Layout as GdiLayout, Quad};
+use crate::win::gdi32::{Bitmap as GdiBitmap, Dib, Hgdi, Object as GdiObject, Surface as GdiSurface};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::api::{At, unsupported};
-use crate::win::user::{Hwnd, input::SCREEN};
+use crate::win::user32::{Hwnd, input::SCREEN};
 use kome::Resource;
 
 use crate::win::{Env, Reply, Windows, state};
@@ -574,7 +574,7 @@ fn to_primary(win: &mut Windows, env: &mut Env<'_>, this: u32, source: u32, tran
         blit::copy(&mut window.surface, face, &scratch, whole, region, None).ok_or(state("確かめた転送ができない"))?;
     }
     window.drawn = true;
-    crate::win::user::paint::present(win, env, hwnd);
+    crate::win::user32::paint::present(win, env, hwnd);
     Ok(())
 }
 

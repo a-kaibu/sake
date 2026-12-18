@@ -144,8 +144,8 @@ pub(super) enum MemfontError {
 /// - 拒む: 大きさが決まらなければ `Unsized`
 /// - 後: glyph 0 の幅
 /// - 変える: なし
-fn missing_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font) -> Result<i64, MemfontError> {
-    crate::win::gdi::textfont::width(ttf, logical, u32::MAX).ok_or(MemfontError::Unsized)
+fn missing_width(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32::font::Font) -> Result<i64, MemfontError> {
+    crate::win::gdi32::textfont::width(ttf, logical, u32::MAX).ok_or(MemfontError::Unsized)
 }
 
 /// 読めた Unicode の番号の幅。
@@ -155,9 +155,9 @@ fn missing_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::fon
 /// - 拒む: 大きさが決まらなければ `Unsized`
 /// - 後: 最初の文字の幅
 /// - 変える: なし
-fn decoded_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, decoded: &[u16]) -> Result<i64, MemfontError> {
+fn decoded_width(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32::font::Font, decoded: &[u16]) -> Result<i64, MemfontError> {
     let cp = u32::from(decoded.first().copied().unwrap_or(0));
-    crate::win::gdi::textfont::width(ttf, logical, cp).ok_or(MemfontError::Unsized)
+    crate::win::gdi32::textfont::width(ttf, logical, cp).ok_or(MemfontError::Unsized)
 }
 
 /// SHIFTJIS_CHARSET の GetCharWidth32A の番号の幅。0x82a0 は cp932 の 82 a0 (あ)。
@@ -167,7 +167,7 @@ fn decoded_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::fon
 /// - 拒む: 0xffff を越える番号か制御文字なら `NonAscii`、大きさが決まらなければ `Unsized`
 /// - 後: 文字の幅。cp932 として正しくない番号は glyph 0 の幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
-fn memfont_sjis_code_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, code: u32) -> Result<i64, MemfontError> {
+fn memfont_sjis_code_width(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32::font::Font, code: u32) -> Result<i64, MemfontError> {
     use crate::win::codepage::cp932::{self, Invalid};
     if code > 0xffff {
         return Err(MemfontError::NonAscii);
@@ -199,7 +199,7 @@ fn memfont_sjis_code_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win
 /// - 後: 両端を含む範囲の幅の列 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-pub(super) fn memfont_width_range(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, first: u32, last: u32) -> Result<Vec<i64>, MemfontError> {
+pub(super) fn memfont_width_range(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32::font::Font, first: u32, last: u32) -> Result<Vec<i64>, MemfontError> {
     let mut widths = Vec::new();
     for code in first..=last {
         if logical.is_shiftjis() {
@@ -223,14 +223,14 @@ pub(super) fn memfont_width_range(ttf: &crate::win::gdi::ttf::Ttf, logical: &cra
 /// - 後: 両端を含む範囲の ABC の列 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-pub(super) fn memfont_abc_range(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, first: u32, last: u32) -> Result<Vec<(i64, i64, i64)>, MemfontError> {
+pub(super) fn memfont_abc_range(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32::font::Font, first: u32, last: u32) -> Result<Vec<(i64, i64, i64)>, MemfontError> {
     let mut widths = Vec::new();
     for code in first..=last {
         let byte = u8::try_from(code).map_err(|_| MemfontError::NonAscii)?;
         if !(0x20..=0x7E).contains(&byte) {
             return Err(MemfontError::NonAscii);
         }
-        widths.push(crate::win::gdi::textfont::abc(ttf, logical, u32::from(byte)).ok_or(MemfontError::NoOutline)?);
+        widths.push(crate::win::gdi32::textfont::abc(ttf, logical, u32::from(byte)).ok_or(MemfontError::NoOutline)?);
     }
     Ok(widths)
 }
@@ -250,7 +250,7 @@ pub(super) struct MemfontMeasure {
 /// - 拒む: 制御文字なら `NonAscii`
 /// - 後: Unicode の番号 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
-fn memfont_unit_code(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, unit: Unit) -> Result<Option<u32>, MemfontError> {
+fn memfont_unit_code(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32::font::Font, unit: Unit) -> Result<Option<u32>, MemfontError> {
     use crate::win::codepage::cp932::{self, Invalid};
     let first = unit.first();
     if !logical.is_shiftjis() {
@@ -267,7 +267,7 @@ fn memfont_unit_code(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi:
         return Ok(None);
     };
     let cp = u32::from(decoded.first().copied().unwrap_or(0));
-    if cp > 0x7f && crate::win::gdi::ttf::glyph_of(ttf, cp) == 0 {
+    if cp > 0x7f && crate::win::gdi32::ttf::glyph_of(ttf, cp) == 0 {
         return Err(MemfontError::NonAscii);
     }
     Ok(Some(cp))
@@ -325,7 +325,7 @@ const LINKED_INVALID_NEGATIVE: [u8; 256] = [
 /// - 拒む: 失敗しない
 /// - 後: 論理フォントの高さと太さに対応する幅
 /// - 変える: なし
-fn linked_invalid_width(logical: &crate::win::gdi::font::Font) -> i64 {
+fn linked_invalid_width(logical: &crate::win::gdi32::font::Font) -> i64 {
     let height = logical.effective_height();
     let negative = height < 0;
     let magnitude = i64::from(height).abs();
@@ -348,12 +348,12 @@ fn linked_invalid_width(logical: &crate::win::gdi::font::Font) -> i64 {
 /// - 後: 文字列の幅と、各バイトまでの累積幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-pub(super) fn measure_memfont(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, bytes: &[u8], extra: i64, cumulative: bool) -> Result<MemfontMeasure, MemfontError> {
+pub(super) fn measure_memfont(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32::font::Font, bytes: &[u8], extra: i64, cumulative: bool) -> Result<MemfontMeasure, MemfontError> {
     let mut width = 0i64;
     let mut cumulative_by_byte = if cumulative { Vec::with_capacity(bytes.len()) } else { Vec::new() };
     for unit in encoding::units(bytes) {
         let base = match memfont_unit_code(ttf, logical, unit)? {
-            Some(cp) => crate::win::gdi::textfont::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?,
+            Some(cp) => crate::win::gdi32::textfont::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?,
             None => linked_invalid_width(logical),
         };
         let w = memfont_extra(base, extra);
@@ -384,6 +384,6 @@ pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
 /// - 拒む: 大きさが決まらなければ `None`
 /// - 後: 文字の幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
-pub(super) fn memfont_width(ttf: &crate::win::gdi::ttf::Ttf, logical: &crate::win::gdi::font::Font, byte: u8) -> Option<i64> {
-    crate::win::gdi::textfont::width(ttf, logical, u32::from(byte))
+pub(super) fn memfont_width(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32::font::Font, byte: u8) -> Option<i64> {
+    crate::win::gdi32::textfont::width(ttf, logical, u32::from(byte))
 }

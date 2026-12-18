@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use kome::{ObjectId, ThreadId};
 
-use crate::win::user::Hwnd;
+use crate::win::user32::Hwnd;
 use device::Device;
 
 /// 通知の仕方。

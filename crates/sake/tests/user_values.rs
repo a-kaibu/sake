@@ -1,4 +1,4 @@
-//! USER の値 (`win::user`) の性質: MSG と RECT のバイトの形は往復し、幅と高さは負にならない。
+//! USER の値 (`win::user32`) の性質: MSG と RECT のバイトの形は往復し、幅と高さは負にならない。
 //! 時刻のミリ秒は 32 ビットで回る。アトムは 0xC000 から、ウィンドウのハンドルは 0x0001_0002 から
 //! 2 ずつ、尽きるまで二度と同じ値を返さない。クラスの名前は ASCII の大文字で比べる。
 
@@ -8,7 +8,7 @@ mod user_values {
 
     use kome::Instant;
     use proptest::prelude::*;
-    use sake::win::user::{Message, Point, Rect, User, class_key, millis};
+    use sake::win::user32::{Message, Point, Rect, User, class_key, millis};
 
     proptest! {
         #[test]

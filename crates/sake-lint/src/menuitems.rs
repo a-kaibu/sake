@@ -11,7 +11,7 @@ use crate::pinned::body;
 use crate::{Repo, Report, Rule};
 
 /// メニューの集まり。
-const MENU: &str = "crates/sake/src/win/user/menu.rs";
+const MENU: &str = "crates/sake/src/win/user32/menu.rs";
 /// サブメニューへ先に入る行。
 const DESCEND: &str = "Target::Popup(sub) => pending.push((sub, 0)),";
 /// 位置の順に次の項目へ進む行 (サブメニューより先に積む)。

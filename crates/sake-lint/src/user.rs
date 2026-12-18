@@ -5,9 +5,9 @@
 use crate::{Repo, Report};
 
 /// DefWindowProcA。
-const DEFPROC_RS: &str = "crates/sake/src/win/user/defproc.rs";
+const DEFPROC_RS: &str = "crates/sake/src/win/user32/defproc.rs";
 /// sake が手続きへメッセージを送る所。
-const USER_DIR: &str = "crates/sake/src/win/user/";
+const USER_DIR: &str = "crates/sake/src/win/user32/";
 
 /// 手続きへ送る形 (`send(`・`Send::values(`・`Send {`・取り出しの `call(win,`)。
 const SENDS: [&str; 4] = ["send(", "Send::values(", "Send {", "call(win,"];
@@ -73,7 +73,7 @@ pub(crate) fn unhandled_activation(repo: &mut Repo) {
 }
 
 /// スレッドのメッセージの列を作る所 (msg::queue)。
-const MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
+const MSG_RS: &str = "crates/sake/src/win/user32/msg.rs";
 /// 列が無ければ黙って書き込みを飛ばす形。
 const SKIPPING: [&str; 3] = ["if let Some(", "for_each(", ".map(|"];
 
@@ -95,15 +95,15 @@ pub fn queue_writes(repo: &Repo, report: &mut Report) {
 /// 自己試験: 列が無ければフォーカスを捨てる書き込み。
 pub(crate) fn skipped_focus(repo: &mut Repo) {
     repo.append(
-        "crates/sake/src/win/user/seq.rs",
+        "crates/sake/src/win/user32/seq.rs",
         "fn focus_if_queued(win: &mut Windows, thread: ThreadId, hwnd: Hwnd) {\n    if let Some(queue) = win.user.queues.get_mut(&thread) {\n        queue.focus = Some(hwnd);\n    }\n}\n",
     );
 }
 
 /// ウィンドウの構造体。
-pub(crate) const WINDOW_RS: &str = "crates/sake/src/win/user/mod.rs";
+pub(crate) const WINDOW_RS: &str = "crates/sake/src/win/user32/mod.rs";
 /// GDI の描画。
-pub(crate) const DRAW_RS: &str = "crates/sake/src/win/gdi/draw.rs";
+pub(crate) const DRAW_RS: &str = "crates/sake/src/win/gdi32/draw.rs";
 /// PE の解析。
 pub(crate) const PE_RS: &str = "crates/sake/src/pe.rs";
 /// イメージの配置。

@@ -12,8 +12,8 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Frame, Output};
 use crate::win::api::{At, TRUE, unsupported};
-use crate::win::gdi::Hgdi;
-use crate::win::gdi::surface::{Area, Region};
+use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::surface::{Area, Region};
 use crate::win::{Env, Reply, Windows, access_violation, state};
 
 /// ウィンドウの DC の出どころ (返す関数が違う)。

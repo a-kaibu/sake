@@ -17,7 +17,7 @@ use crate::guest::Va;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::calls::return_words_64;
-use crate::win::user::millis;
+use crate::win::user32::millis;
 use crate::win::{Env, GateTarget, Pending, Reply, Windows, state};
 
 /// マルチメディアの時計の関数。

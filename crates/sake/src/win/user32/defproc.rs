@@ -183,7 +183,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
                 return Ok(Reply::Return(0));
             }
             let (width, height) = client_rect.size();
-            crate::win::gdi::erase_background(win, env, wparam, background, width.cast_signed(), height.cast_signed())?;
+            crate::win::gdi32::erase_background(win, env, wparam, background, width.cast_signed(), height.cast_signed())?;
             Ok(Reply::Return(TRUE))
         }
         // BeginPaint と EndPaint と同じ: 消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
