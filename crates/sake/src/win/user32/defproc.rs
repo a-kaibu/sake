@@ -201,10 +201,10 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         }
         WM_NCHITTEST => {
             let pt = point(lparam);
-            if client_rect.contains(pt) {
+            if client_rect.contains(pt.x, pt.y) {
                 return Ok(Reply::Return(HTCLIENT));
             }
-            if frame.contains(pt) {
+            if frame.contains(pt.x, pt.y) {
                 return Err(unsupported(API, User32Case::NcHitTestOnFrame));
             }
             Ok(Reply::Return(HTNOWHERE))

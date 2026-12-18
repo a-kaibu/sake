@@ -241,7 +241,7 @@ impl super::User {
     #[must_use]
     pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
         self.desktop.zorder.iter().copied().find(|hwnd| {
-            self.window(hwnd.0).is_some_and(|window| window.visible && window.window.contains(pt))
+            self.window(hwnd.0).is_some_and(|window| window.visible && window.window.contains(pt.x, pt.y))
         })
     }
 }

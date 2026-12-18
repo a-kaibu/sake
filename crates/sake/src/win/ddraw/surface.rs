@@ -559,7 +559,7 @@ fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Tr
     let (width, height) = (transfer.to.width().ok_or(state("転送先の幅"))?, transfer.to.height().ok_or(state("転送先の高さ"))?);
     let whole = Plane::packed(width, height, Format::Rgb32).ok_or(state("転送先の大きさ"))?;
     let origin = read_surface_band(ctx, API, source, transfer.from)?;
-    let Some(part) = transfer.to.intersect(client) else { return Ok(()) };
+    let Some(part) = transfer.to.overlap(client) else { return Ok(()) };
     let face = Plane::packed(layout.width(), layout.height(), Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
     super::needs::draw_on_window(ctx, hwnd, |surface| {
         // クライアント全体なら中間面への拡大と再転送を一回にまとめる。

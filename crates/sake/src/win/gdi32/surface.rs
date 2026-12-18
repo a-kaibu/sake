@@ -3,6 +3,8 @@
 //! ここはゲストのメモリに触れない。呼び出し側が DIB のメモリから行の帯を読み、ここで画素を
 //! 書き換え、書き戻す。規則は Windows 実機の出力 (guest/gdi.golden) で確かめる。
 
+use crate::win::geom::Rect;
+
 /// 画素の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Depth {
@@ -301,102 +303,10 @@ pub const fn uses_pattern(code: u8) -> bool {
     (code ^ (code >> 4)) & 0x0F != 0
 }
 
+
+
 /// 装置の座標の矩形 (右と下は含まない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Area {
-    /// 左。
-    pub left: i64,
-    /// 上。
-    pub top: i64,
-    /// 右。
-    pub right: i64,
-    /// 下。
-    pub bottom: i64,
-}
-
-impl Area {
-    /// 左上と大きさから。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 左上が (x, y)、右下が大きさを (上限で止めて) 足した点の矩形 @test(layouts_refuse_what_they_cannot_hold)
-    #[must_use]
-    pub const fn at(x: i64, y: i64, width: i64, height: i64) -> Area {
-        Area { left: x, top: y, right: x.saturating_add(width), bottom: y.saturating_add(height) }
-    }
-
-    /// 重なり。重ならなければ空の矩形。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 両方に含まれる点だけを含む矩形 (重ならなければ空) @test(intersection_is_the_common_points)
-    #[must_use]
-    pub fn intersect(self, other: Area) -> Area {
-        Area {
-            left: self.left.max(other.left),
-            top: self.top.max(other.top),
-            right: self.right.min(other.right),
-            bottom: self.bottom.min(other.bottom),
-        }
-    }
-
-    /// 空か。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 含む点が無ければ真 @test(intersection_is_the_common_points)
-    #[must_use]
-    pub const fn is_empty(self) -> bool {
-        self.left >= self.right || self.top >= self.bottom
-    }
-
-    /// 点を含むか。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 左と上を含み、右と下を含まない範囲に点があれば真 @test(intersection_is_the_common_points)
-    #[must_use]
-    pub const fn contains(self, x: i64, y: i64) -> bool {
-        self.left <= x && x < self.right && self.top <= y && y < self.bottom
-    }
-
-    /// 平行に動かす。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 各点を (dx, dy) だけ動かした矩形 @test(regions_hold_exactly_their_points)
-    #[must_use]
-    pub const fn shift(self, dx: i64, dy: i64) -> Area {
-        Area {
-            left: self.left.saturating_add(dx),
-            top: self.top.saturating_add(dy),
-            right: self.right.saturating_add(dx),
-            bottom: self.bottom.saturating_add(dy),
-        }
-    }
-}
-
-impl Area {
-    /// `cut` に重ならない部分 (互いに重ならない 4 つまでの矩形。上・下の帯と、その間の左・右)。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: `cut` に含まれない点をちょうど一度ずつ含む、空でない 4 つまでの矩形 @test(regions_hold_exactly_their_points)
-    #[must_use]
-    pub fn subtract(self, cut: Area) -> Vec<Area> {
-        let overlap = self.intersect(cut);
-        if overlap.is_empty() {
-            return if self.is_empty() { Vec::new() } else { vec![self] };
-        }
-        let pieces = [
-            Area { left: self.left, top: self.top, right: self.right, bottom: overlap.top },
-            Area { left: self.left, top: overlap.bottom, right: self.right, bottom: self.bottom },
-            Area { left: self.left, top: overlap.top, right: overlap.left, bottom: overlap.bottom },
-            Area { left: overlap.right, top: overlap.top, right: self.right, bottom: overlap.bottom },
-        ];
-        pieces.into_iter().filter(|piece| !piece.is_empty()).collect()
-    }
-}
+pub type Area = Rect<i64>;
 
 /// 互いに重ならない空でない矩形の組 (更新の領域と描く範囲)。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -661,7 +571,7 @@ impl Layout {
         }
         let first = if self.top_down { top } else { self.height.checked_sub(bottom)? };
         let rows = bottom.checked_sub(top)?;
-        Some(Band { layout: self, top, bottom, left: 0, right: self.width, offset: first.checked_mul(self.stride)?, len: rows.checked_mul(self.stride)? })
+        Some(Band { layout: self, rect: Rect { left: 0, top, right: self.width, bottom }, offset: first.checked_mul(self.stride)?, len: rows.checked_mul(self.stride)? })
     }
 
     /// 画面の行 `y` の列 `left..right` だけのメモリの帯 (行の他の画素は含まない)。
@@ -685,11 +595,11 @@ impl Layout {
             let first = left.checked_mul(u32::from(self.depth.bits()))? / 8;
             let last = right.checked_mul(u32::from(self.depth.bits()))?.checked_add(7)? / 8;
             let offset = row.offset.checked_add(first)?;
-            return Some(Band { left, right, offset, len: last.checked_sub(first)?, ..row });
+            return Some(Band { rect: Rect { left, right, ..row.rect }, offset, len: last.checked_sub(first)?, ..row });
         }
         let size = u32::try_from(self.depth.bytes()).ok()?;
         let offset = row.offset.checked_add(left.checked_mul(size)?)?;
-        Some(Band { left, right, offset, len: right.checked_sub(left)?.checked_mul(size)?, ..row })
+        Some(Band { rect: Rect { left, right, ..row.rect }, offset, len: right.checked_sub(left)?.checked_mul(size)?, ..row })
     }
 }
 
@@ -697,11 +607,8 @@ impl Layout {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Band {
     layout: Layout,
-    top: u32,
-    bottom: u32,
-    /// 帯が含む列 `left..right` (行の全体か、一行の一部)。
-    left: u32,
-    right: u32,
+    /// 帯が含む画面の行 `top..bottom` と列 `left..right` (行の全体か、一行の一部)。
+    rect: Rect<u32>,
     /// DIB の先頭から帯の先頭までのバイト数。
     pub offset: u32,
     /// 帯のバイト数。
@@ -716,11 +623,11 @@ impl Band {
     /// - 拒む: 帯の外の画素なら `None`
     /// - 後: 帯の先頭からの画素の位置 (行の並びの順に従う)
     fn at(self, x: u32, y: u32) -> Option<usize> {
-        if x < self.left || x >= self.right || y < self.top || y >= self.bottom {
+        if !self.rect.contains(x, y) {
             return None;
         }
-        let row = if self.layout.top_down { y.checked_sub(self.top)? } else { self.bottom.checked_sub(1)?.checked_sub(y)? };
-        let column = x.checked_sub(self.left)?;
+        let row = if self.layout.top_down { y.checked_sub(self.rect.top)? } else { self.rect.bottom.checked_sub(1)?.checked_sub(y)? };
+        let column = x.checked_sub(self.rect.left)?;
         if self.layout.depth.packed() {
             // バイトの境に揃わない画素: 帯の左端はバイトの境に揃えてある (span が丸める) ので、
             // 画素のビットは帯の先頭から column・bits ビットの位置。画素はバイトをまたがない。
@@ -740,11 +647,11 @@ impl Band {
     /// - 拒む: 帯の外の画素なら `None`
     /// - 後: 帯の先頭のバイトの最上位ビットを 0 とする、画素の最上位ビットの位置
     fn bit_at(self, x: u32, y: u32) -> Option<u32> {
-        if x < self.left || x >= self.right || y < self.top || y >= self.bottom {
+        if !self.rect.contains(x, y) {
             return None;
         }
-        let column = x.checked_sub(self.left)?;
-        let row = if self.layout.top_down { y.checked_sub(self.top)? } else { self.bottom.checked_sub(1)?.checked_sub(y)? };
+        let column = x.checked_sub(self.rect.left)?;
+        let row = if self.layout.top_down { y.checked_sub(self.rect.top)? } else { self.rect.bottom.checked_sub(1)?.checked_sub(y)? };
         let bits = u32::from(self.layout.depth.bits());
         row.checked_mul(self.layout.stride.checked_mul(8)?)?.checked_add(column.checked_mul(bits)?)
     }

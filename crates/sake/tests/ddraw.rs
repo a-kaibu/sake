@@ -137,7 +137,7 @@ mod ddraw {
             prop_assert_eq!(rect.width(), span(rect.left, rect.right));
             prop_assert_eq!(rect.height(), span(rect.top, rect.bottom));
             let b = Rect { left: other[0], top: other[1], right: other[2], bottom: other[3] };
-            let common = rect.intersect(b);
+            let common = rect.overlap(b);
             let mut any = false;
             for y in -45i32..45 {
                 for x in -45i32..45 {

@@ -18,6 +18,7 @@ pub mod error;
 pub use env::Env;
 use env::abi;
 pub mod gdi32;
+pub mod geom;
 mod mpr;
 pub mod shell32;
 pub mod version;
