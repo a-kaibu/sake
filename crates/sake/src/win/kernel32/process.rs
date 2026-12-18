@@ -1,5 +1,6 @@
 //! プロセスの名前とコマンド行と起動の情報 (kernel32 の `GetCommandLineA`・`GetModuleFileNameA`・
-//! `GetStartupInfoA`)。
+//! `GetStartupInfoA`) と、プロセスの番号・終わり・エラーの表示の方法 (`GetCurrentProcessId`・
+//! `GetCurrentProcess`・`ExitProcess`・`SetErrorMode`)。
 //!
 //! 実行ファイルは記憶域の根に置いたことにする: パスは `C:\<名前>`、コマンド行は `"C:\<名前>"` に
 //! 空白一つと引数を続けたもの ([`crate::run::Program::command_line`])。コマンド行はプロセスを作るときに
@@ -18,13 +19,18 @@ use crate::win::{Env, PAGE, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::align_up;
 use kome::Resource;
+use crate::win::api::CURRENT_PROCESS;
 
 /// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 8] = [
     api!("kernel32", "GetCommandLineA", get_command_line_a),
     api!("kernel32", "GetModuleFileNameA", get_module_file_name_a),
     api!("kernel32", "GetStartupInfoA", get_startup_info_a),
     api!("kernel32", "SetHandleCount", set_handle_count),
+    api!("kernel32", "GetCurrentProcessId", get_current_process_id),
+    api!("kernel32", "GetCurrentProcess", get_current_process),
+    api!("kernel32", "ExitProcess", exit_process),
+    api!("kernel32", "SetErrorMode", set_error_mode),
 ];
 
 /// `STARTUPINFOA` の大きさ。
@@ -194,4 +200,47 @@ fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32
 /// - 失敗: 何も変えない
 fn set_handle_count(_: &mut Windows, _: &mut Env<'_>, _: At, [count]: [u32; 1]) -> Result<Reply, End> {
     Ok(Reply::Return(count))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: ゲストに見せるプロセス ID (0 でない 4 の倍数で、スレッドの ID と違う。最後のエラーは変えない) @test(sake::procid procid::the_default_host_matches_windows)
+/// - 変える: なし
+fn get_current_process_id(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return(crate::win::PROCESS_ID))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 現在のプロセスの疑似ハンドル 0xFFFFFFFF (最後のエラーは変えない) @test(sake::procid procid::the_default_host_matches_windows)
+/// - 変える: なし
+fn get_current_process(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return(CURRENT_PROCESS))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 終わらせる途中の失敗
+/// - 後: プロセスを `code` で終わらせる答え
+/// - 変える: env
+/// - 失敗: 変えうる env — 終わらせる途中で止まる
+fn exit_process(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
+    win.exit_process(env, at.thread, code)
+}
+
+/// SetErrorMode: プロセスのエラーモードを `mode` にし、前の値を返す。最後のエラーは変えない
+/// (guest/kmisc.golden)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: エラーモードを `mode` にし、前の値を返す
+/// - 変える: win.error_mode
+/// - 失敗: 何も変えない
+fn set_error_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [mode]: [u32; 1]) -> Result<Reply, End> {
+    let before = win.error_mode;
+    win.error_mode = mode;
+    Ok(Reply::Return(before))
 }

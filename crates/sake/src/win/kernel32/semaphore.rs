@@ -39,7 +39,7 @@ fn create_semaphore_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, i
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     let spec = SignalSpec::new(SignalMode::Consume, u64::from(maximum.cast_unsigned())).starting_at(u64::from(initial.cast_unsigned()));
-    crate::win::api::signal_handle(win, env, at, spec, Object::Semaphore)
+    crate::win::kernel32::event::signal_handle(win, env, at, spec, Object::Semaphore)
 }
 
 /// # 契約

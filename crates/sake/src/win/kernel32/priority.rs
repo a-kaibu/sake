@@ -58,7 +58,7 @@ fn set_thread_priority(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, pr
 /// - 変える: env
 /// - 失敗: 変えうる env — 待ちを始める途中で止まる
 fn sleep(_: &mut Windows, env: &mut Env<'_>, at: At, [millis]: [u32; 1]) -> Result<Reply, End> {
-    let deadline = crate::win::api::deadline_after(env, millis);
+    let deadline = crate::win::kernel32::wait::deadline_after(env, millis);
     match or_limit(env.kernel.wait(at.thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
         Ok(WaitStart::Done(_)) | Err(_) => Ok(Reply::Return(0)),

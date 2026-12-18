@@ -2,7 +2,7 @@
 //!
 //! `Payload` は要求の時点のゲストのメモリの写しで、短い転送の続きとホストへ渡す写しはバッファを共有する。
 //! 新しいバッファを作る `Payload::new` を呼んでよいのは、ゲストのメモリから内容を読んで要求を作る所
-//! (`win/api.rs`) と、記録から要求を読み直す所 (`trace/text.rs`) だけ。続きを作る所で `Payload::new` を
+//! (`win/kernel32/file.rs`) と、記録から要求を読み直す所 (`trace/text.rs`) だけ。続きを作る所で `Payload::new` を
 //! 呼ぶと、続きごとに残りを写す (O(N²/c)) 形に戻る。
 //!
 //! 写した量そのものは試験 `sake::copies` が確保のバイト数で確かめる (ここでは呼ぶ場所だけを見る)。
@@ -10,7 +10,7 @@
 use crate::{Repo, Report, Rule};
 
 /// `Payload::new` を呼んでよいファイル。
-const ALLOWED: [&str; 2] = ["crates/sake/src/win/api.rs", "crates/sake/src/trace/text.rs"];
+const ALLOWED: [&str; 2] = ["crates/sake/src/win/kernel32/file.rs", "crates/sake/src/trace/text.rs"];
 
 /// `Payload::new` は要求を作る所と記録を読む所だけで呼ぶ。
 pub fn payload_once(repo: &Repo, report: &mut Report) {
@@ -21,7 +21,7 @@ pub fn payload_once(repo: &Repo, report: &mut Report) {
         for (at, line) in text.lines().enumerate() {
             let code = line.split("//").next().unwrap_or("");
             if code.contains("Payload::new(") {
-                report.add(path, at.saturating_add(1), "書き込みの内容のバッファを新しく作っている (要求を作る win/api.rs の外では、続きもホストへの写しもバッファを共有する)");
+                report.add(path, at.saturating_add(1), "書き込みの内容のバッファを新しく作っている (要求を作る win/kernel32/file.rs の外では、続きもホストへの写しもバッファを共有する)");
             }
         }
     }
