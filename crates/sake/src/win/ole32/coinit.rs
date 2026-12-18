@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use kome::ThreadId;
 
 use crate::win::api::{Api, At, api, unsupported};
+use crate::win::ole32::com::S_OK;
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 use crate::end::End;
@@ -27,8 +28,6 @@ pub static APIS: [Api; 3] = [
     api!("ole32", "CoCreateGuid", co_create_guid),
 ];
 
-/// S_OK。
-const S_OK: u32 = 0;
 /// S_FALSE (既に初期化してある)。
 const S_FALSE: u32 = 1;
 /// E_INVALIDARG。

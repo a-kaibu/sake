@@ -21,7 +21,7 @@ mod scenario;
 mod cp932 {
     use proptest::prelude::*;
     use sake::host::fake::Behavior;
-    use sake::win::codepage::cp932::{Encoded, Invalid, decode, encode, is_lead};
+    use sake::win::kernel32::codepage::cp932::{Encoded, Invalid, decode, encode, is_lead};
     use sake_testkit::{CP932, CP932_EXIT, CP932_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {

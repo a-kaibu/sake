@@ -2,3 +2,4 @@
 
 pub(super) mod coinit;
 pub mod com;
+pub(super) mod stream;

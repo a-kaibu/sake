@@ -12,7 +12,7 @@
 
 use crate::host::HostPath;
 use crate::run::CodePage;
-use crate::win::codepage::cp932::{Encoded, Invalid, decode_one, encode, is_lead};
+use crate::win::kernel32::codepage::cp932::{Encoded, Invalid, decode_one, encode, is_lead};
 use crate::win::error::WinError;
 
 /// 名前から道筋を作れなかった理由。

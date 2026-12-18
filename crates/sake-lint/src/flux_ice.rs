@@ -265,7 +265,7 @@ fn sliced(repo: &mut Repo) {
 
 /// 自己試験: CONTEXT の拡張の部分を読み込む結果を `.ok()?` で読む。
 fn restore_read(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/seh/context.rs", |text| format!("{text}\nfn broken(cpu: &mut Cpu, image: &[u8; FX_BYTES]) -> Option<()> {{\n    cpu.{}image).ok()?;\n    Some(())\n}}\n", "fx_restore("));
+    repo.edit("crates/sake/src/win/kernel32/seh/context.rs", |text| format!("{text}\nfn broken(cpu: &mut Cpu, image: &[u8; FX_BYTES]) -> Option<()> {{\n    cpu.{}image).ok()?;\n    Some(())\n}}\n", "fx_restore("));
 }
 
 /// 自己試験: 符号付きで詰める演算を、組の配列の for 文の中の for 文で書く。

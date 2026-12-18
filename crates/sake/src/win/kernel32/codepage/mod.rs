@@ -13,13 +13,11 @@
 
 pub mod cp932;
 mod flags;
-pub mod bytemap;
-pub mod compare;
 
 use crate::win::abi::{self, Guest};
-use super::api::{Api, At, FALSE, TRUE, api, unsupported};
-use super::error::WinError;
-use super::{Env, Reply, Windows};
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -121,7 +119,7 @@ fn get_acp(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Re
 
 /// 入力の長さ (`-1` は終わりの 0 まで、終わりの 0 を含む)。
 #[derive(Clone, Copy)]
-pub(super) enum Length {
+pub(in crate::win) enum Length {
     Terminated,
     Counted(u32),
 }
@@ -395,7 +393,7 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
 /// - 後: `len` のバイト (-1 なら終わりの 0 を含む) @test(sake::cp932 cp932::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(super) fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
+pub(in crate::win) fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
     match len {
         Length::Counted(count) => abi::read_vec(win.process, env, Va::new(at), crate::guest::host_len(count)).or_none(),
         Length::Terminated => Ok(abi::read_c_string(win.process, env, Va::new(at), usize::MAX).or_none()?.flatten().map(|mut bytes| {
@@ -413,7 +411,7 @@ pub(super) fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length)
 /// - 後: `len` の UTF-16 (-1 なら終わりの 0 を含む) @test(sake::cp932 cp932::the_default_host_matches_windows) @test(sake::ctype ctype::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(super) fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
+pub(in crate::win) fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
     let mut units = Vec::new();
     let mut next = Va::new(at);
     loop {

@@ -57,7 +57,7 @@ impl Windows {
     /// - 後: 続けるなら、配送からは CONTEXT で続け (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION を上げ)、ゲストが底のハンドラを呼んだのなら ExceptionContinueExecution で呼び出し元へ戻る。他は底まで巻き戻す @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
     /// - 変える: env, self.exception, self.threads
     /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
-    pub(super) fn filter_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: Record, value: u32) -> Result<(), End> {
+    pub(super) fn filter_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, value: u32) -> Result<(), End> {
         match (verdict(value), block.kind) {
             (Verdict::Continue, Kind::Called) => self.resume(env, thread, Frame { ret: block.target, esp: block.origin }, 0),
             (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final) if record.flags & EXCEPTION_NONCONTINUABLE != 0 => {
@@ -79,7 +79,7 @@ impl Windows {
     fn final_unwind(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
         let local = at.wrapping_sub(RECORD_BYTES);
         let below = local.wrapping_sub(BLOCK_BYTES);
-        let record = Record::plain(STATUS_UNWIND, EXCEPTION_UNWINDING, 0, self.bottom_gate());
+        let record = ExceptionRecord::plain(STATUS_UNWIND, EXCEPTION_UNWINDING, 0, self.bottom_gate());
         let mut unwind = Block::new(Kind::Final, local, block.context, block.current);
         unwind.origin = block.record;
         let pieces: [(u32, &[u8]); 2] = [(local, &record.bytes()), (below, &unwind.bytes(below))];
@@ -101,7 +101,7 @@ impl Windows {
     pub(super) fn final_arrived(&mut self, env: &mut Env<'_>, block: Block) -> Result<(), End> {
         let mut bytes = [0u8; 80];
         abi::read_into(self.process, env, Va::new(block.origin), &mut bytes).or_fault()?.map_err(|_| state("元の例外の記録を読めない"))?;
-        self.terminate(env, Record::from_bytes(&bytes))
+        self.terminate(env, ExceptionRecord::from_bytes(&bytes))
     }
 
     /// ゲストが底のハンドラを直接呼んだ (cdecl の `(記録, 登録, CONTEXT, 配送の文脈)`): 巻き戻しなら
@@ -145,7 +145,7 @@ impl Windows {
     /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(sake::seh seh::the_unhandled_seh_scenarios_match_windows)
     /// - 変える: env, self.exception
     /// - 失敗: 変えうる self.exception — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)
-    pub(super) fn terminate(&mut self, env: &mut Env<'_>, record: Record) -> Result<(), End> {
+    pub(super) fn terminate(&mut self, env: &mut Env<'_>, record: ExceptionRecord) -> Result<(), End> {
         self.exception = Some(record.exception());
         env.kernel.exit_process(self.process, ExitCode::new(u64::from(record.code)))?;
         Ok(())

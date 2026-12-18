@@ -1,0 +1,40 @@
+//! 網の名前 (mpr の `WNetGetUniversalNameA`)。
+//!
+//! Windows 実機 (guest/krkrpaths.golden) で測った: UNIVERSAL_NAME_INFO_LEVEL で手元のドライブの道筋は、在っても
+//! 無くても ERROR_NOT_CONNECTED を返して最後のエラーにも書き、大きさの出力は変えない。
+
+use crate::win::api::{Api, At, api, unsupported};
+use crate::win::error::WinError;
+use crate::win::kernel32::folders::read_name;
+use crate::win::{Env, Reply, Windows};
+use crate::end::End;
+
+/// 網の名前の関数。
+pub static APIS: [Api; 1] = [
+    api!("mpr", "WNetGetUniversalNameA", w_net_get_universal_name_a),
+];
+
+/// UNC の名前だけを求める段 (UNIVERSAL_NAME_INFO_LEVEL)。
+const UNIVERSAL_NAME_INFO_LEVEL: u32 = 1;
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: UNIVERSAL_NAME_INFO_LEVEL でない段、`C:\` で始まらない道筋、読めない道筋は `Unsupported`
+/// - 後: ERROR_NOT_CONNECTED を返して最後のエラーにも書く。入れ物と大きさの出力は変えない @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 変える: env, win
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn w_net_get_universal_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [local, level, _buffer, _size]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "WNetGetUniversalNameA";
+    if level != UNIVERSAL_NAME_INFO_LEVEL {
+        return Err(unsupported(API, "UNIVERSAL_NAME_INFO_LEVEL でない段"));
+    }
+    let Ok(text) = read_name(win, env, at, API, local)? else {
+        return Err(unsupported(API, "読めない道筋"));
+    };
+    let drive = text.get(..3).is_some_and(|head| head.eq_ignore_ascii_case(b"C:\\"));
+    if !drive {
+        return Err(unsupported(API, "ドライブ C の根で始まらない道筋"));
+    }
+    let error = WinError::NOT_CONNECTED;
+    win.fail(env, at.thread, error, error.0)
+}

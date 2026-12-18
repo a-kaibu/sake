@@ -10,7 +10,7 @@
 //!   結果を guest/icons.golden から作った表で引く。user32/spi.rs は SystemParametersInfoA の結果と構造の中身を
 //!   guest/spi.golden から作った表で引き、一度だけの準備は GetSystemMetrics と共にする (guest/spifirst.golden、`SpiOnce` が無い)。
 //!   user32/monitors.rs は GetMonitorInfoA の作業の領域を同じ表の SPI_GETWORKAREA から引き (`spi::work_area`)、手で書かない。
-//!   codepage/bytemap.rs は OemToCharA・CharToOemA の写しを guest/oemchar.golden から作った表で引き、日本語の設定 (OEM も 932)
+//!   user32/bytemap.rs は OemToCharA・CharToOemA の写しを guest/oemchar.golden から作った表で引き、日本語の設定 (OEM も 932)
 //!   はそのまま写すと思い込まずに測った 932 の表で読んで戻す。CharLowerA・CharLowerW は LCMapStringW の測った小文字の
 //!   写し (`ctype::lower`) で引き、ASCII だけの写しを書かない。
 //! - frame.rs と device.rs は作った表を include! し、番号の表を自分で書かない (`const METRICS`、`const LAST_METRIC`、
@@ -31,11 +31,11 @@ const USER_API_RS: &str = "crates/sake/src/win/user32/api.rs";
 const MENUS_RS: &str = "crates/sake/src/win/user32/menus.rs";
 const DEFPROC_RS: &str = "crates/sake/src/win/user32/defproc.rs";
 const DYNAMIC_RS: &str = "crates/sake/src/win/kernel32/dynamic.rs";
-const OEM_RS: &str = "crates/sake/src/win/codepage/bytemap.rs";
+const OEM_RS: &str = "crates/sake/src/win/user32/bytemap.rs";
 const PRIORITY_RS: &str = "crates/sake/src/win/kernel32/priority.rs";
 const AFFINITY_RS: &str = "crates/sake/src/win/kernel32/affinity.rs";
 const THREADS_RS: &str = "crates/sake/src/win/threads.rs";
-const COMPARE_RS: &str = "crates/sake/src/win/codepage/compare.rs";
+const COMPARE_RS: &str = "crates/sake/src/win/kernel32/compare.rs";
 const MEMSTATUS_RS: &str = "crates/sake/src/win/kernel32/memstatus.rs";
 const INTERLOCKED_RS: &str = "crates/sake/src/win/kernel32/interlocked.rs";
 const FILEVERSION_RS: &str = "crates/sake/src/win/version/fileversion.rs";

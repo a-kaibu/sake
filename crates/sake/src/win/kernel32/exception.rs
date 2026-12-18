@@ -1,7 +1,7 @@
 //! 未処理の例外の関数 (kernel32 の `SetUnhandledExceptionFilter`)。
 //!
 //! 置いた関数を覚え、前の関数を返す (初めは NULL)。関数が置いてあるときに例外がどのハンドラにも
-//! 処理されなければ、配送がその関数を呼んで続きを決める ([`crate::win::seh`]、guest/modules.golden・
+//! 処理されなければ、配送がその関数を呼んで続きを決める ([`crate::win::kernel32::seh`]、guest/modules.golden・
 //! guest/seh.golden・guest/sehunhandled.golden)。
 
 use crate::win::api::{Api, At, api};

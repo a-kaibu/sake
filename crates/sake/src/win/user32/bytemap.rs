@@ -20,8 +20,8 @@
 //! 文字の無いバイトは `Unsupported`。
 
 use crate::win::abi::{self, Guest};
-use super::cp932::{self, Encoded, Invalid};
-use super::{Length, read_bytes, read_units, western, western_unit};
+use crate::win::kernel32::codepage::cp932::{self, Encoded, Invalid};
+use crate::win::kernel32::codepage::{Length, read_bytes, read_units, western, western_unit};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;

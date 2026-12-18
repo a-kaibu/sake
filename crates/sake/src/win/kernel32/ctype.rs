@@ -9,7 +9,7 @@
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::codepage::{Length, read_units};
+use crate::win::kernel32::codepage::{Length, read_units};
 use crate::win::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::Va;

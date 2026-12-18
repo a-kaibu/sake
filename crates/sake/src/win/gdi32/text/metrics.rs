@@ -168,7 +168,7 @@ fn decoded_width(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32:
 /// - 後: 文字の幅。cp932 として正しくない番号は glyph 0 の幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
 fn memfont_sjis_code_width(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32::font::Font, code: u32) -> Result<i64, MemfontError> {
-    use crate::win::codepage::cp932::{self, Invalid};
+    use crate::win::kernel32::codepage::cp932::{self, Invalid};
     if code > 0xffff {
         return Err(MemfontError::NonAscii);
     }
@@ -251,7 +251,7 @@ pub(super) struct MemfontMeasure {
 /// - 後: Unicode の番号 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 /// - 変える: なし
 fn memfont_unit_code(ttf: &crate::win::gdi32::ttf::Ttf, logical: &crate::win::gdi32::font::Font, unit: Unit) -> Result<Option<u32>, MemfontError> {
-    use crate::win::codepage::cp932::{self, Invalid};
+    use crate::win::kernel32::codepage::cp932::{self, Invalid};
     let first = unit.first();
     if !logical.is_shiftjis() {
         if unit.is_double() || !(0x20..=0x7e).contains(&first) {

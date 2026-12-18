@@ -11,15 +11,18 @@ use crate::win::api::{Api, At, FALSE, TRUE, api};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 use crate::end::End;
+use crate::win::winmm::timer::tick_count_millis;
 
 /// 時計の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 8] = [
     api!("kernel32", "GetSystemTimeAsFileTime", get_system_time_as_file_time),
     api!("kernel32", "GetSystemTime", get_system_time),
     api!("kernel32", "GetLocalTime", get_local_time),
     api!("kernel32", "GetTimeZoneInformation", get_time_zone_information),
     api!("kernel32", "FileTimeToLocalFileTime", file_time_to_local_file_time),
     api!("kernel32", "FileTimeToSystemTime", file_time_to_system_time),
+    api!("kernel32", "GetTickCount", get_tick_count),
+    api!("kernel32", "GetTickCount64", get_tick_count64),
 ];
 
 /// FILETIME の 1 秒。
@@ -237,4 +240,27 @@ fn calendar(ticks: u64) -> [u8; 16] {
         *slot = field(value);
     }
     bytes
+}
+
+/// 起動からのミリ秒を、時計の割り込みの格子で数える。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: kome の時刻に 1 ミリ秒の位相を足した時刻までの割り込みの数 × 15.625 の切り捨て (32 ビットで回る)。timeGetTime より 16 以上小さくならない。最後のエラーは変えない @test(sake::tickcount tickcount::the_default_host_matches_windows)
+/// - 変える: なし
+fn get_tick_count(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    let (low, _) = crate::win::calls::return_words_64(tick_count_millis(env.kernel.now()));
+    Ok(Reply::Return(low))
+}
+
+/// 同じ単調時計を 64 ビットで数える。32 ビットの境界では回らず、最後のエラーは変えない。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 同じ時計のミリ秒を 64 ビットで返し、最後のエラーを変えない @test(sake::tickcount64 native_clock_invariants_match_windows)
+/// - 変える: なし
+fn get_tick_count64(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return64(tick_count_millis(env.kernel.now())))
 }

@@ -35,6 +35,9 @@ sake win::kernel32::affinity::tests::processors_are_the_measured_mask
 sake win::kernel32::dostime::tests::the_round_trip_lands_on_the_next_even_second
 sake win::kernel32::library::tests::address_reply_only_claims_the_observed_contract
 sake win::kernel32::open::tests::every_disposition_has_one_meaning
+sake win::kernel32::seh::tests::a_context_round_trips_the_thread_state
+sake win::kernel32::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
+sake win::kernel32::seh::tests::each_disposition_leads_where_windows_goes
 sake win::kernel32::vm::tests::alloc_kinds_accept_only_reserve_and_commit
 sake win::kernel32::vm::tests::every_protect_value_has_one_meaning
 sake win::kernel32::vm::tests::pages_cover_partial_pages_on_both_ends
@@ -45,9 +48,6 @@ sake win::oleaut32::picture::jpeg::idct::tests::range_limit_wraps_like_libjpeg
 sake win::oleaut32::picture::jpeg::tests::broken_jpegs_are_refused_or_decoded
 sake win::oleaut32::picture::jpeg::tests::every_measured_jpeg_decodes
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
-sake win::seh::tests::a_context_round_trips_the_thread_state
-sake win::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
-sake win::seh::tests::each_disposition_leads_where_windows_goes
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding
 sake win::user32::frame::tests::wide_evidence_does_not_admit_other_callers_or_unknown_history

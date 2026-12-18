@@ -2,7 +2,7 @@
 //!
 //! 表は実機の出力だけから作り、推測で埋めない。出力が表の形 (一つの先頭のバイトの組の結果、
 //! 変換できないものの扱い) に収まらなければ、ビルドを失敗させる。表の形は
-//! crates/sake/src/win/codepage/cp932.rs の型 (`Single`・`Pair`・`Loose`・`Encoded`) と同じ。
+//! crates/sake/src/win/kernel32/codepage/cp932.rs の型 (`Single`・`Pair`・`Loose`・`Encoded`) と同じ。
 //!
 //! 読む行 (書き方は guest/cp932.c):
 //! - single.XX: 先頭のバイトでない 1 バイトの変換 (16 個ずつ、`lead` か `----` か UTF-16)。

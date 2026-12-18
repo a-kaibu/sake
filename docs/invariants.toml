@@ -107,7 +107,7 @@ not_shown = "object が読めない表 (一つのセクションに収まらな�
 [[invariant]]
 id = "CP-1"
 statement = "コードページ 932 の変換 (MultiByteToWideChar・WideCharToMultiByte・IsDBCSLeadByteEx・GetCPInfo) は Windows 実機の出力から作った表だけで決まる。フラグ無しの 932 から UTF-16 への変換はどのバイト列でも失敗せず、MB_ERR_INVALID_CHARS で変換できる列はフラグ無しと同じになる。WC_NO_BEST_FIT_CHARS で既定の文字にならない一文字は、フラグ無しの変換で同じ一文字へ戻る。"
-owner = "crates/sake/src/win/codepage/cp932.rs"
+owner = "crates/sake/src/win/kernel32/codepage/cp932.rs"
 types = "表は build.rs が guest/cp932.golden から作る生成物で、Single・Pair・Loose・Encoded の型が一つのバイト・組・変換できない組の扱い・一文字の結果の形を限る (lint codepage-measured が手書きの表を拒む)。"
 tests = [
     "crates/sake/tests/cp932.rs::the_default_host_matches_windows",

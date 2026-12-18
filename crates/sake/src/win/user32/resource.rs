@@ -9,7 +9,7 @@ use std::num::NonZeroU32;
 
 
 use crate::win::api::{Api, At, api, unsupported};
-use crate::win::codepage::ansi;
+use crate::win::kernel32::codepage::ansi;
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 use crate::end::End;

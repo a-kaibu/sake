@@ -78,6 +78,7 @@ mod meter;
 mod codepage;
 mod names;
 mod kernel_names;
+mod dll_layout;
 mod crt;
 mod sections;
 mod testfloat;

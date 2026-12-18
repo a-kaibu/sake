@@ -16,15 +16,12 @@ use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::calls::return_words_64;
 use crate::win::user32::millis;
 use crate::win::{Env, GateTarget, Pending, Reply, Windows, state};
 
 /// マルチメディアの時計の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 6] = [
     api!("winmm", "timeGetTime", time_get_time),
-    api!("kernel32", "GetTickCount", get_tick_count),
-    api!("kernel32", "GetTickCount64", get_tick_count64),
     api!("winmm", "timeBeginPeriod", time_begin_period),
     api!("winmm", "timeEndPeriod", time_end_period),
     api!("winmm", "timeSetEvent", time_set_event),
@@ -93,29 +90,6 @@ pub(super) const EIGHT_TICKS_MILLIS: u64 = 125;
 /// 位相 0 では切り捨てで差が 16 になりうるので、1 ミリ秒進めてその測った性質を保つ。
 pub(super) const TICK_PHASE_NANOS: u64 = 1_000_000;
 
-/// 起動からのミリ秒を、時計の割り込みの格子で数える。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: なし
-/// - 後: kome の時刻に 1 ミリ秒の位相を足した時刻までの割り込みの数 × 15.625 の切り捨て (32 ビットで回る)。timeGetTime より 16 以上小さくならない。最後のエラーは変えない @test(sake::tickcount tickcount::the_default_host_matches_windows)
-/// - 変える: なし
-fn get_tick_count(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    let (low, _) = return_words_64(tick_count_millis(env.kernel.now()));
-    Ok(Reply::Return(low))
-}
-
-/// 同じ単調時計を 64 ビットで数える。32 ビットの境界では回らず、最後のエラーは変えない。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: なし
-/// - 後: 同じ時計のミリ秒を 64 ビットで返し、最後のエラーを変えない @test(sake::tickcount64 native_clock_invariants_match_windows)
-/// - 変える: なし
-fn get_tick_count64(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return64(tick_count_millis(env.kernel.now())))
-}
-
 /// GetTickCount と GetTickCount64 が共有する、割り込みの格子上のミリ秒。
 ///
 /// # 契約
@@ -123,7 +97,7 @@ fn get_tick_count64(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> 
 /// - 拒む: なし
 /// - 後: 位相を足した単調時刻が通過した割り込み数に 15.625 ミリ秒を掛け、端数を切り捨てる
 /// - 変える: なし
-pub(super) fn tick_count_millis(now: Instant) -> u64 {
+pub(in crate::win) fn tick_count_millis(now: Instant) -> u64 {
     let ticks = now.nanos().saturating_add(TICK_PHASE_NANOS) / TICK_NANOS;
     ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8
 }

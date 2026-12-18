@@ -21,7 +21,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
-use crate::win::codepage::cp932::{self, Invalid};
+use crate::win::kernel32::codepage::cp932::{self, Invalid};
 use crate::win::{Env, Reply, Windows};
 use kome::Resource;
 

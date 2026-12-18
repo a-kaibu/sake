@@ -13,7 +13,7 @@
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, api, unsupported};
-use crate::win::codepage::ansi;
+use crate::win::kernel32::codepage::ansi;
 use crate::win::error::WinError;
 use crate::win::{Env, PAGE, Reply, Windows, state};
 use crate::end::End;

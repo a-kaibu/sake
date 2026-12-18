@@ -90,8 +90,8 @@ impl Windows {
             }
             GateTarget::CallbackReturn => return self.callback_returned(env, thread),
             GateTarget::ExceptionReturn => return self.exception_returned(env, thread, addr),
-            GateTarget::NestedException => return self.nested_called(env, thread, addr, seh::Nested::Exception),
-            GateTarget::NestedUnwind => return self.nested_called(env, thread, addr, seh::Nested::Unwind),
+            GateTarget::NestedException => return self.nested_called(env, thread, addr, kernel32::seh::Nested::Exception),
+            GateTarget::NestedUnwind => return self.nested_called(env, thread, addr, kernel32::seh::Nested::Unwind),
             GateTarget::BottomHandler => return self.bottom_called(env, thread, addr),
             GateTarget::WaveService => {
                 // 戻る所の無いスレッド。待ちが解けたらまた入口から処理する。

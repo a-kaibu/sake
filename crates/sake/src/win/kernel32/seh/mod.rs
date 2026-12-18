@@ -1,7 +1,7 @@
 //! 構造化例外 (SEH) の配送: FS:[0] に積んだ例外ハンドラの連なりを、Windows の x86 の
 //! KiUserExceptionDispatcher・RtlDispatchException・RtlUnwind と同じ順と引数で呼ぶ。
 //!
-//! 例外が起きると、スレッドのスタックの下へ CONTEXT ([`context`])、例外の記録 ([`Record`])、配送の
+//! 例外が起きると、スレッドのスタックの下へ CONTEXT ([`context`])、例外の記録 ([`ExceptionRecord`])、配送の
 //! 状態 ([`Block`]) を置き、連なりの登録を内側から順に確かめて、ハンドラを
 //! `handler(記録, 登録, CONTEXT, 配送の文脈)` (cdecl) で呼ぶ。呼ぶ間は、入れ子の例外のための登録を
 //! 連なりの先頭に積む (Windows の RtlpExecuteHandler2 と同じ)。ハンドラは境界の入口
@@ -23,7 +23,7 @@ mod unwind;
 
 pub use unwind::{APIS, Request};
 
-use super::*;
+use crate::win::*;
 use crate::win::error::{STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS, STATUS_FLOAT_UNDERFLOW};
 
 /// 例外の記録 (EXCEPTION_RECORD) のバイト数。
@@ -85,7 +85,7 @@ impl Disposition {
 
 /// 例外の記録 (EXCEPTION_RECORD)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Record {
+struct ExceptionRecord {
     code: u32,
     flags: u32,
     /// 前の例外の記録のアドレス (無ければ 0)。
@@ -95,14 +95,14 @@ struct Record {
     info: [u32; 15],
 }
 
-impl Record {
+impl ExceptionRecord {
     /// 引数の無い記録。
     ///
     /// # 契約
     /// - 前: なし
     /// - 後: 番号 `code`、フラグ `flags`、前の記録 `record`、アドレス `address` で、引数の無い記録
-    const fn plain(code: u32, flags: u32, record: u32, address: u32) -> Record {
-        Record { code, flags, record, address, params: 0, info: [0; 15] }
+    const fn plain(code: u32, flags: u32, record: u32, address: u32) -> ExceptionRecord {
+        ExceptionRecord { code, flags, record, address, params: 0, info: [0; 15] }
     }
 
     /// CPU が起こした例外の記録。アクセス違反は触れ方 (読み 0、書き 1、実行 8) とアドレスの二つの引数を
@@ -112,8 +112,8 @@ impl Record {
     /// # 契約
     /// - 前: なし
     /// - 後: 例外の番号とアドレス、アクセス違反なら触れ方とアドレスの二つの引数、SSE の例外なら 0 と MXCSR の二つの引数、ブレークポイントと x87 の例外なら 0 の引数一つ、他は引数なし @test(the_seh_scenario_matches_windows)
-    fn of(exception: Exception) -> Record {
-        let mut record = Record::plain(exception.code, 0, 0, exception.eip);
+    fn of(exception: Exception) -> ExceptionRecord {
+        let mut record = ExceptionRecord::plain(exception.code, 0, 0, exception.eip);
         if exception.code == STATUS_BREAKPOINT || (STATUS_FLOAT_DENORMAL_OPERAND..=STATUS_FLOAT_UNDERFLOW).contains(&exception.code) {
             record.params = 1;
         }
@@ -176,15 +176,15 @@ impl Record {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: [`Record::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
-    fn from_bytes(bytes: &[u8; 80]) -> Record {
+    /// - 後: [`ExceptionRecord::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
+    fn from_bytes(bytes: &[u8; 80]) -> ExceptionRecord {
         // 残りの切れ端の型紙 (`[.., info @ ..]`) は Flux が扱えないので、引数は 5 語目から読む。
         let [code, flags, record, address, params]: [u32; 5] = bytes_words(bytes);
         let mut info = [0u32; 15];
         for (word, chunk) in info.iter_mut().zip(bytes.as_chunks::<4>().0.iter().skip(5)) {
             *word = u32::from_le_bytes(*chunk);
         }
-        Record { code, flags, record, address, params, info }
+        ExceptionRecord { code, flags, record, address, params, info }
     }
 }
 
@@ -328,7 +328,7 @@ fn bytes_words<const N: usize, const M: usize>(bytes: &[u8; N]) -> [u32; M] {
 
 /// 入れ子の登録のハンドラ (Windows の RtlpExceptionHandler と RtlpUnwindHandler)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Nested {
+pub(in crate::win) enum Nested {
     /// 例外のハンドラを呼ぶ間に積む登録: 例外の配送には入れ子の答え、巻き戻しには探し続ける。
     Exception,
     /// 巻き戻しのハンドラを呼ぶ間に積む登録: 巻き戻しには衝突の答え、例外の配送には探し続ける。

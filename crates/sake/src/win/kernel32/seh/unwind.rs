@@ -41,7 +41,7 @@ pub enum Request {
 
 /// 関数が上げる例外の記録 (外から見えない形)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RaisedRecord(Record);
+pub struct RaisedRecord(ExceptionRecord);
 
 /// `arguments` から `count` 個の語。
 ///
@@ -67,10 +67,10 @@ fn read_arguments(mem: &mut abi::Batch<'_, '_>, arguments: u32, count: u32) -> R
 /// - 後: `at` からの 80 バイトの記録
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 読めない理由を覚える
-fn read_record(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<Record, MemFault> {
+fn read_record(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<ExceptionRecord, MemFault> {
     let mut bytes = [0u8; 80];
     mem.read(Va::new(at), &mut bytes)?;
-    Ok(Record::from_bytes(&bytes))
+    Ok(ExceptionRecord::from_bytes(&bytes))
 }
 
 /// 例外を上げる。フラグは続けられない印だけを残し、引数は 15 までにする (引数の配列が NULL なら 0 個)。
@@ -89,7 +89,7 @@ fn raise_exception(win: &mut Windows, env: &mut Env<'_>, at: At, [code, flags, c
         Ok(info) => info,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let record = Record { code, flags: flags & EXCEPTION_NONCONTINUABLE, record: 0, address: at.eip.wrapping_add(RAISE_SITE), params, info };
+    let record = ExceptionRecord { code, flags: flags & EXCEPTION_NONCONTINUABLE, record: 0, address: at.eip.wrapping_add(RAISE_SITE), params, info };
     Ok(Reply::Seh(Request::Raise(RaisedRecord(record))))
 }
 
@@ -140,7 +140,7 @@ impl Windows {
                 let local = ctx.wrapping_sub(RECORD_BYTES);
                 let at = local.wrapping_sub(BLOCK_BYTES);
                 let rec = if record == 0 { local } else { record };
-                let mut found = Record::plain(STATUS_UNWIND, 0, 0, frame.ret);
+                let mut found = ExceptionRecord::plain(STATUS_UNWIND, 0, 0, frame.ret);
                 if record != 0 {
                     match abi::batch(self.process, env, |mem| read_record(mem, rec))? {
                         Ok(given) => found = given,
@@ -182,7 +182,7 @@ impl Windows {
     /// - 後: 行き先 (行き先が無い巻き戻しは連なりの終わり) に着けば CONTEXT で続ける (底の巻き戻しは元の例外の番号で終える)。行き先がある巻き戻しで連なりが終われば記録の番号でプロセスを終える。行き先より外の登録なら STATUS_INVALID_UNWIND_TARGET、スタックの外の登録なら STATUS_BAD_STACK を上げる。入れ子の登録と底の登録はその場で答えて外し、他はハンドラを呼ぶ @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
     /// - 変える: env, self.exception, self.threads
     /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
-    pub(super) fn unwind_from(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: Record, start: u32) -> Result<(), End> {
+    pub(super) fn unwind_from(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, start: u32) -> Result<(), End> {
         let mut block = block;
         let limits = self.stack_limits(env, thread)?;
         let mut reg = start;
@@ -245,7 +245,7 @@ impl Windows {
     /// - 後: 探し続けるなら呼んだ登録、衝突なら配送の文脈の登録を外して次から巻き戻す。他の答えは STATUS_INVALID_DISPOSITION を上げる @test(the_seh_scenario_matches_windows)
     /// - 変える: env, self.exception, self.threads
     /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
-    pub(super) fn unwind_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: Record, disposition: Disposition) -> Result<(), End> {
+    pub(super) fn unwind_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, disposition: Disposition) -> Result<(), End> {
         match after_unwind(disposition, block.current, block.dispatcher) {
             Ok(done) => {
                 let limits = self.stack_limits(env, thread)?;

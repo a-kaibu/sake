@@ -6,7 +6,6 @@
 
 pub mod api;
 pub mod callback;
-pub mod codepage;
 mod calls;
 mod crt;
 pub mod ddraw;
@@ -16,6 +15,7 @@ pub mod error;
 pub use env::Env;
 use env::abi;
 pub mod gdi32;
+mod mpr;
 pub mod shell32;
 pub mod version;
 pub mod oleaut32;
@@ -26,7 +26,6 @@ pub mod handles;
 mod modules;
 mod records;
 mod security;
-mod seh;
 mod threads;
 pub mod user32;
 pub mod winmm;
@@ -269,7 +268,7 @@ pub enum Reply {
     /// ゲストの関数を呼び、戻ったら続きを処理する。
     Call(callback::Callback),
     /// 例外を配るか巻き戻す (RaiseException・RtlUnwind)。
-    Seh(seh::Request),
+    Seh(kernel32::seh::Request),
 }
 
 /// 一つの Windows プロセス。
@@ -305,7 +304,7 @@ pub struct Windows {
     /// 既定の ANSI コードページ。
     code_page: crate::run::CodePage,
     /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
-    sorting: codepage::compare::Sorting,
+    sorting: kernel32::compare::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
     current_dir: crate::host::HostPath,
     /// プロセスのエラーモード (SetErrorMode)。
@@ -313,6 +312,8 @@ pub struct Windows {
     /// スレッドごとの COM の初期化の回数。
     co_init: ole32::coinit::Com,
     pictures: oleaut32::picture::Pictures,
+    /// HGLOBAL の上の流れ。
+    streams: ole32::stream::Streams,
     /// ファイルの検索のハンドル。
     finds: kernel32::find::Finds,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
@@ -469,11 +470,12 @@ impl Windows {
             image_resources: None,
             image_handlers: crate::pe::Handlers::Any,
             code_page,
-            sorting: codepage::compare::Sorting::Unready,
+            sorting: kernel32::compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
             error_mode: 0,
             co_init: ole32::coinit::Com::default(),
             pictures: oleaut32::picture::Pictures::default(),
+            streams: ole32::stream::Streams::default(),
             finds: kernel32::find::Finds::default(),
             tls: None,
             sections: BTreeMap::new(),
@@ -743,10 +745,10 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 後: 例外の入れ子なら入口 5、巻き戻しの入れ子なら入口 6 のアドレス
-    fn nested_gate(&self, nested: seh::Nested) -> u32 {
+    fn nested_gate(&self, nested: kernel32::seh::Nested) -> u32 {
         let index = match nested {
-            seh::Nested::Exception => 5,
-            seh::Nested::Unwind => 6,
+            kernel32::seh::Nested::Exception => 5,
+            kernel32::seh::Nested::Unwind => 6,
         };
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(index))
     }
@@ -766,8 +768,8 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: なし
     /// - 後: 入口 5 なら例外、入口 6 なら巻き戻しの入れ子。他は `None`
-    fn nested_of(&self, addr: u32) -> Option<seh::Nested> {
-        [seh::Nested::Exception, seh::Nested::Unwind].into_iter().find(|nested| self.nested_gate(*nested) == addr)
+    fn nested_of(&self, addr: u32) -> Option<kernel32::seh::Nested> {
+        [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| self.nested_gate(*nested) == addr)
     }
 
     /// 知らせの入口のアドレス (境界の入口 3)。

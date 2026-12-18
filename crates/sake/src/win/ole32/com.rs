@@ -54,7 +54,7 @@ pub static INTERFACES: [&Interface; 19] = [
     &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE7,
     &crate::win::ddraw::vtables::IDIRECTDRAWPALETTE,
     &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,
-    &crate::win::oleaut32::picture::ISTREAM,
+    &crate::win::ole32::stream::ISTREAM,
     &crate::win::oleaut32::picture::IPICTURE,
 ];
 
@@ -203,3 +203,80 @@ impl Windows {
         Ok(())
     }
 }
+
+/// S_OK。
+pub(in crate::win) const S_OK: u32 = 0;
+
+/// 参照の数を数える COM のオブジェクトの表 (区画の番地から、参照の数と値へ)。区画を作る・空けるのは caller。
+#[derive(Debug)]
+pub struct Counted<T> {
+    objects: BTreeMap<u32, (u32, T)>,
+}
+
+impl<T> Default for Counted<T> {
+    fn default() -> Self {
+        Self { objects: BTreeMap::new() }
+    }
+}
+
+impl<T: Copy> Counted<T> {
+    /// `addr` のオブジェクトの値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 表にあればその値、無ければ None
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn counted_value(&self, addr: u32) -> Option<T> {
+        self.objects.get(&addr).map(|(_, value)| *value)
+    }
+
+    /// 区画 `addr` の新しいオブジェクトを参照 1 で覚える。
+    ///
+    /// # 契約
+    /// - 前: `addr` は作ったばかりの区画 @caller
+    /// - 拒む: なし
+    /// - 後: `addr` の参照は 1 で値は `value`
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
+        self.objects.insert(addr, (1, value));
+    }
+
+    /// 参照を一つ減らし、0 になったら表から外す。区画を空けるのは caller。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 表に無いか参照が 0 なら `state` の失敗
+    /// - 後: 残りの数と、0 になったなら外した値 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn counted_release(&mut self, addr: u32) -> Result<(u32, Option<T>), End> {
+        let (refs, value) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
+        let left = refs.checked_sub(1).ok_or(state("参照の数が 0 のオブジェクト"))?;
+        if left > 0 {
+            *refs = left;
+            return Ok((left, None));
+        }
+        let value = *value;
+        self.objects.remove(&addr);
+        Ok((0, Some(value)))
+    }
+}
+
+/// ゲストへ書く。書けなければ扱わない使い方。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けなければ `End` (Windows で測っていない)
+/// - 後: `addr` へ `bytes` を書いた
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(in crate::win) fn com_out(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
+    if addr == 0 || abi::write_bytes(win.process, env, Va::new(addr), bytes).or_fault()?.is_err() {
+        return Err(crate::win::api::unsupported(api, "NULL か書けない出力先"));
+    }
+    Ok(())
+}
+

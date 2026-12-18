@@ -5,10 +5,10 @@
 //! (ERROR_SUCCESS) にし、それより後の呼び出しは変えない。違う列の並びの順は、Windows の並べ方の重みを実機で
 //! 測るまで扱わない。
 
-use super::super::api::{Api, At, api, unsupported};
-use super::super::error::WinError;
-use super::super::{Env, Reply, Windows};
-use super::{Length, read_bytes};
+use crate::win::api::{Api, At, api, unsupported};
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows};
+use crate::win::kernel32::codepage::{Length, read_bytes};
 use crate::end::End;
 
 /// 文字列を比べる関数。

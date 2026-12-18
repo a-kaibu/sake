@@ -17,8 +17,8 @@ const KINDS: [Kind; 4] = [Kind::Exception, Kind::Unwind, Kind::Final, Kind::Call
 const STAGES: [Stage; 2] = [Stage::Handler, Stage::Filter];
 
 prop_compose! {
-    fn any_record()(code: u32, flags: u32, record: u32, address: u32, params: u32, info: [u32; 15]) -> Record {
-        Record { code, flags, record, address, params, info }
+    fn any_record()(code: u32, flags: u32, record: u32, address: u32, params: u32, info: [u32; 15]) -> ExceptionRecord {
+        ExceptionRecord { code, flags, record, address, params, info }
     }
 }
 
@@ -40,7 +40,7 @@ proptest! {
     /// 記録と配送の状態は、バイトの形から元に戻る。配送の状態は置いた所の印を持ち、別の所では読めない。
     #[test]
     fn a_record_and_a_block_round_trip_through_their_bytes(record in any_record(), block in any_block(), at: u32, other: u32) {
-        prop_assert_eq!(Record::from_bytes(&record.bytes()), record);
+        prop_assert_eq!(ExceptionRecord::from_bytes(&record.bytes()), record);
         prop_assert_eq!(Block::from_bytes(&block.bytes(at), at), Some(block));
         prop_assume!(other != at);
         prop_assert_eq!(Block::from_bytes(&block.bytes(at), other), None);
@@ -121,7 +121,7 @@ proptest! {
 fn check_exception(disposition: Disposition, flags: u32, nested: u32, dispatcher: u32, current: u32, next: u32) -> Result<(), TestCaseError> {
     let mut block = Block::new(Kind::Exception, 0, 0, 0);
     (block.current, block.nested, block.dispatcher) = (current, nested, dispatcher);
-    let mut record = Record::plain(1, flags, 0, 0);
+    let mut record = ExceptionRecord::plain(1, flags, 0, 0);
     let got = after_exception(&mut block, &mut record, disposition, next);
     // 答えた登録が入れ子の一番外なら、入れ子の印と一番外の登録を消してから扱う。
     let (mut flags, mut nested) = (flags, nested);

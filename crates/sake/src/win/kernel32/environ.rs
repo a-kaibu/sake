@@ -165,7 +165,7 @@ fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> 
     let units: Vec<u16> = match code_page {
         crate::run::CodePage::Western if block.is_ascii() => block.iter().map(|byte| u16::from(*byte)).collect(),
         crate::run::CodePage::Western => return Err(unsupported("GetEnvironmentStringsW", "1252 で ASCII 以外の文字を含む環境")),
-        crate::run::CodePage::Japanese => crate::win::codepage::cp932::decode(block, crate::win::codepage::cp932::Invalid::Replace).map_err(|_| state("932 の置き換える変換が失敗した"))?,
+        crate::run::CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(block, crate::win::kernel32::codepage::cp932::Invalid::Replace).map_err(|_| state("932 の置き換える変換が失敗した"))?,
     };
     Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect())
 }
