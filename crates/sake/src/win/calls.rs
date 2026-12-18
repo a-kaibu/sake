@@ -108,7 +108,7 @@ impl Windows {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
             GateTarget::Api(table, index) => api::get(table, index).ok_or(state("関数の表に無い入口"))?,
-            GateTarget::Method(interface, slot) => com::method(interface, slot).ok_or(state("インターフェイスの表に無い入口"))?,
+            GateTarget::Method(interface, slot) => ole32::com::method(interface, slot).ok_or(state("インターフェイスの表に無い入口"))?,
         };
         let esp = Va::new(cpu.reg(Reg::Esp));
         let count = usize::from(spec.args);

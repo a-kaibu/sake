@@ -8,10 +8,10 @@ use crate::win::abi::{self, Guest};
 use std::num::NonZeroU32;
 
 
-use super::api::{Api, At, api, unsupported};
-use super::codepage::ansi;
-use super::error::WinError;
-use super::{Env, Reply, Windows};
+use crate::win::api::{Api, At, api, unsupported};
+use crate::win::codepage::ansi;
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::pe::Key;
@@ -39,7 +39,7 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 実行ファイルとゲストの DLL のどちらの基底でもなければ `None`
     /// - 後: そのモジュールの資源のディレクトリ (無ければ `Some(None)`) @test(sake::image image::the_default_host_matches_windows)
-    pub(super) fn resources_of(&self, hinst: u32) -> Option<Option<&crate::pe::Resources>> {
+    pub(in crate::win) fn resources_of(&self, hinst: u32) -> Option<Option<&crate::pe::Resources>> {
         if hinst == self.image_base {
             return Some(self.image_resources.as_ref());
         }

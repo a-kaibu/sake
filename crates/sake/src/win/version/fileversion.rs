@@ -12,10 +12,10 @@
 //!   長さの出力に 0 を書き、値の出力は触らない。
 
 use crate::win::abi::{self, Guest};
-use super::api::{Api, At, FALSE, TRUE, api, unsupported};
-use super::error::WinError;
-use super::kernel32::folders::{Named, read_name, read_path};
-use super::{Env, Reply, Windows};
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::error::WinError;
+use crate::win::kernel32::folders::{Named, read_name, read_path};
+use crate::win::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Create, HostPath, OpenHow, StorageError};
@@ -358,7 +358,7 @@ mod tests {
 
     /// guest/krkrpaths.golden の GetFileVersionInfoA の資源の部分 (bytes.* の行を len まで)。
     fn measured_tree() -> Vec<u8> {
-        let golden = include_str!("../../../../guest/krkrpaths.golden");
+        let golden = include_str!("../../../../../guest/krkrpaths.golden");
         let mut bytes = Vec::new();
         for line in golden.lines() {
             let Some(line) = line.trim_end().strip_prefix("bytes.") else { continue };

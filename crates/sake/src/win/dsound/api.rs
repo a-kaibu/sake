@@ -9,7 +9,7 @@ use crate::end::End;
 use crate::guest::{PAGE, Va, align_up};
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::com::Interface;
+use crate::win::ole32::com::Interface;
 use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している dsound の関数。

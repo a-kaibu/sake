@@ -30,7 +30,7 @@ pub enum Object {
     /// セマフォ (数が残りの数の kome の合図)。
     Semaphore(ObjectId),
     /// レジストリのキー。
-    Key(super::registry::KeyId),
+    Key(super::advapi32::registry::KeyId),
     /// 自分のプロセス (`OpenProcess` で開いた。中身は求めた権利)。
     Process(u32),
 }

@@ -4,7 +4,8 @@
 use sake_meter::{Frame, Gate, Meter};
 
 use crate::win::modules::Module;
-use crate::win::{GATE_FIRST, GATE_SLOT, GateTarget, Windows, api, com};
+use crate::win::{GATE_FIRST, GATE_SLOT, GateTarget, Windows, api};
+use crate::win::ole32::com;
 use crate::pe::{Export, Exports};
 
 impl Windows {

@@ -21,9 +21,9 @@
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use super::api::{Api, At, api, unsupported};
-use super::handles::{Handle, Object};
-use super::{Env, Reply, Windows, state};
+use crate::win::api::{Api, At, api, unsupported};
+use crate::win::handles::{Handle, Object};
+use crate::win::{Env, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::Va;
 
@@ -132,7 +132,7 @@ fn folded(name: &str) -> String {
 
 /// プロセスのレジストリ (キーの番号から引くキーの集まり)。
 #[derive(Debug)]
-pub(super) struct Registry {
+pub(in crate::win) struct Registry {
     nodes: BTreeMap<KeyId, Node>,
     next: u64,
 }

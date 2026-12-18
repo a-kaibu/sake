@@ -14,9 +14,9 @@ use std::collections::BTreeMap;
 
 use kome::ThreadId;
 
-use super::api::{Api, At, api, unsupported};
-use super::error::WinError;
-use super::{Env, Reply, Windows};
+use crate::win::api::{Api, At, api, unsupported};
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::Va;
 

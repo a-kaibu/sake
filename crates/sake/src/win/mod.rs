@@ -5,12 +5,9 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
-mod fileversion;
-mod special;
 pub mod callback;
 pub mod codepage;
 mod calls;
-pub mod com;
 mod crt;
 pub mod ddraw;
 pub mod dsound;
@@ -19,18 +16,19 @@ pub mod error;
 pub use env::Env;
 use env::abi;
 pub mod gdi32;
+pub mod shell32;
+pub mod version;
+pub mod oleaut32;
+pub mod ole32;
+pub mod advapi32;
 pub mod kernel32;
 pub mod handles;
 mod modules;
 mod records;
-mod resource;
 mod security;
-mod registry;
 mod seh;
 mod threads;
 pub mod user32;
-mod ole32;
-mod picture;
 pub mod winmm;
 
 use abi::Guest;
@@ -151,7 +149,7 @@ enum GateTarget {
     Attach,
     /// 実装している関数 ([`api::TABLES`] の表の番号と位置)。
     Api(usize, usize),
-    /// 実装している COM の方法 ([`com::INTERFACES`] の番号と仮想関数の表の位置)。
+    /// 実装している COM の方法 ([`ole32::com::INTERFACES`] の番号と仮想関数の表の位置)。
     Method(usize, usize),
     /// 実装していない関数。
     Missing { module: String, symbol: String },
@@ -313,8 +311,8 @@ pub struct Windows {
     /// プロセスのエラーモード (SetErrorMode)。
     error_mode: u32,
     /// スレッドごとの COM の初期化の回数。
-    co_init: ole32::Com,
-    pictures: picture::Pictures,
+    co_init: ole32::coinit::Com,
+    pictures: oleaut32::picture::Pictures,
     /// ファイルの検索のハンドル。
     finds: kernel32::find::Finds,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
@@ -350,13 +348,13 @@ pub struct Windows {
     /// Global と Local のメモリの動かせるブロック。
     globals: kernel32::global::Globals,
     /// レジストリ。
-    registry: registry::Registry,
+    registry: advapi32::registry::Registry,
     /// グローバルのアトムの表。
     atoms: kernel32::atoms::Atoms,
     /// 開いた音の出力装置。
     winmm: winmm::Winmm,
     /// COM のオブジェクトの領域。
-    com: com::Com,
+    com: ole32::com::Com,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
     dsound: dsound::Dsound,
@@ -474,8 +472,8 @@ impl Windows {
             sorting: codepage::compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
             error_mode: 0,
-            co_init: ole32::Com::default(),
-            pictures: picture::Pictures::default(),
+            co_init: ole32::coinit::Com::default(),
+            pictures: oleaut32::picture::Pictures::default(),
             finds: kernel32::find::Finds::default(),
             tls: None,
             sections: BTreeMap::new(),
@@ -493,10 +491,10 @@ impl Windows {
             gdi: gdi32::Gdi::default(),
             heaps: kernel32::heap::Heaps::default(),
             globals: kernel32::global::Globals::default(),
-            registry: registry::Registry::default(),
+            registry: advapi32::registry::Registry::default(),
             atoms: kernel32::atoms::Atoms::default(),
             winmm: winmm::Winmm::new(speakers),
-            com: com::Com::default(),
+            com: ole32::com::Com::default(),
             ddraw: ddraw::Ddraw::default(),
             dsound: dsound::Dsound::default(),
         };

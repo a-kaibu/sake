@@ -1,4 +1,4 @@
-//! モジュールの資源は `Windows::resources_of` だけが引く (crates/sake/src/win/resource.rs)。資源の関数
+//! モジュールの資源は `Windows::resources_of` だけが引く (crates/sake/src/win/user32/resource.rs)。資源の関数
 //! (`LoadImageA`・`LoadStringA`) がそれぞれ実行ファイルと DLL の資源を引き分けると、hInstance の扱い
 //! (NULL は実行ファイル、どのモジュールでもないハンドル) が関数ごとにずれる。
 //!
@@ -8,7 +8,7 @@
 use crate::{Repo, Report, Rule};
 
 /// 引いてよいファイル。
-const HOME: &str = "crates/sake/src/win/resource.rs";
+const HOME: &str = "crates/sake/src/win/user32/resource.rs";
 
 /// 置くときの代入と宣言 (読まない行)。
 const ALLOWED: [&str; 4] = [

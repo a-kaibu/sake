@@ -8,10 +8,10 @@
 //!   返して最後のエラーにも書き、大きさの出力は変えない。
 
 use crate::win::abi::{self, Guest};
-use super::api::{Api, At, TRUE, api, unsupported};
-use super::error::WinError;
-use super::kernel32::folders::read_name;
-use super::{Env, Reply, Windows};
+use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::error::WinError;
+use crate::win::kernel32::folders::read_name;
+use crate::win::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::Va;
 

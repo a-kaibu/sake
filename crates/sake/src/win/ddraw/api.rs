@@ -10,7 +10,7 @@ use super::{Chain, Clipper, Device, Kind, Object, Palette, Role, Surface};
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_up, host_len};
 use crate::win::api::{Api, At, api, unsupported};
-use crate::win::com::Interface;
+use crate::win::ole32::com::Interface;
 use crate::win::user32::Hwnd;
 use crate::win::{Env, Reply, Windows, state};
 
@@ -862,7 +862,7 @@ fn plane_for(width: u32, height: u32, format: Format, video: bool) -> Option<Pla
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — メモリを確保した後や面を作った後で止まる
 /// - 順序: メモリを確保してから面を作り、子に数え、主面を覚え、番地を書く
-pub(super) fn create_surface_inner(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, parsed: &SurfaceDesc, out: u32, vtable: &'static crate::win::com::Interface) -> Result<Reply, End> {
+pub(super) fn create_surface_inner(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, parsed: &SurfaceDesc, out: u32, vtable: &'static crate::win::ole32::com::Interface) -> Result<Reply, End> {
     let Device { level, primary, legacy: _, d3d: _, children: _, exclusive, mode: _ } = *device(win, api, this)?;
     match wanted(parsed)? {
         Wanted::InvalidCaps => Ok(Reply::Return(DDERR_INVALIDCAPS)),

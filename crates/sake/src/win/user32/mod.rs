@@ -758,3 +758,4 @@ impl User {
         (self.queues.remove(&thread), props)
     }
 }
+pub(super) mod resource;

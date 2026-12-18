@@ -1,8 +1,8 @@
 //! COM のオブジェクト: ゲストのメモリに置く仮想関数の表 (vtable) と、オブジェクトの番地。
 //!
 //! 一つのインターフェイスは [`Interface`] の表で、並びは SDK のヘッダの宣言の順と同じである。
-//! 実装した方法は境界の入口 ([`super::GateTarget::Method`]) に、実装していない方法は実装していない
-//! import と同じ入口 ([`super::GateTarget::Missing`]) に結びつく。表はインターフェイスごとに一度だけ
+//! 実装した方法は境界の入口 ([`crate::win::GateTarget::Method`]) に、実装していない方法は実装していない
+//! import と同じ入口 ([`crate::win::GateTarget::Missing`]) に結びつく。表はインターフェイスごとに一度だけ
 //! ゲストのメモリに置き、オブジェクトは先頭の語がその表を指す 16 バイトの区画である。
 
 use crate::win::abi::{self, Guest};
@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 
 use kome::Resource;
 
-use super::api::Api;
-use super::{Env, GateTarget, Windows, state};
+use crate::win::api::Api;
+use crate::win::{Env, GateTarget, Windows, state};
 use crate::end::End;
 use crate::guest::{GRANULE, Va};
 
@@ -35,27 +35,27 @@ pub struct Interface {
     pub slots: &'static [Slot],
 }
 
-/// 実装しているインターフェイス。[`super::GateTarget::Method`] はここの番号を持つ。
+/// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
 pub static INTERFACES: [&Interface; 19] = [
-    &super::dsound::vtables::IDIRECTSOUND,
-    &super::dsound::vtables::IDIRECTSOUND_UNKNOWN,
-    &super::dsound::vtables::IDIRECTSOUNDBUFFER,
-    &super::dsound::vtables::IDIRECTSOUNDBUFFER_UNKNOWN,
-    &super::dsound::vtables::IDIRECTSOUNDNOTIFY,
-    &super::dsound::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN,
-    &super::ddraw::vtables::IDIRECTDRAW7,
-    &super::ddraw::vtables::IDIRECT3D7,
-    &super::ddraw::vtables::IDIRECT3DDEVICE7,
-    &super::ddraw::vtables::IDIRECT3DVERTEXBUFFER7,
-    &super::ddraw::vtables::IDIRECTDRAW,
-    &super::ddraw::vtables::IDIRECTDRAW4,
-    &super::ddraw::vtables::IDIRECTDRAW2,
-    &super::ddraw::vtables::IDIRECTDRAWSURFACE1,
-    &super::ddraw::vtables::IDIRECTDRAWSURFACE7,
-    &super::ddraw::vtables::IDIRECTDRAWPALETTE,
-    &super::ddraw::vtables::IDIRECTDRAWCLIPPER,
-    &super::picture::ISTREAM,
-    &super::picture::IPICTURE,
+    &crate::win::dsound::vtables::IDIRECTSOUND,
+    &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
+    &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
+    &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER_UNKNOWN,
+    &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY,
+    &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN,
+    &crate::win::ddraw::vtables::IDIRECTDRAW7,
+    &crate::win::ddraw::vtables::IDIRECT3D7,
+    &crate::win::ddraw::vtables::IDIRECT3DDEVICE7,
+    &crate::win::ddraw::vtables::IDIRECT3DVERTEXBUFFER7,
+    &crate::win::ddraw::vtables::IDIRECTDRAW,
+    &crate::win::ddraw::vtables::IDIRECTDRAW4,
+    &crate::win::ddraw::vtables::IDIRECTDRAW2,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE1,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE7,
+    &crate::win::ddraw::vtables::IDIRECTDRAWPALETTE,
+    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,
+    &crate::win::oleaut32::picture::ISTREAM,
+    &crate::win::oleaut32::picture::IPICTURE,
 ];
 
 /// インターフェイスの番号。
@@ -115,7 +115,7 @@ impl Windows {
         if len > GRANULE {
             return Err(state("COM の区画が確保の粒度より大きい"));
         }
-        let base = match self.allocate(env, GRANULE, super::kernel32::vm::Origin::Com)? {
+        let base = match self.allocate(env, GRANULE, crate::win::kernel32::vm::Origin::Com)? {
             Ok(base) => base,
             Err(resource) => return Ok(Err(resource)),
         };

@@ -21,12 +21,12 @@ pub mod jpeg;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use super::api::{Api, At, api, unsupported};
-use super::com::{Interface, Slot};
-use super::error::WinError;
-use super::gdi32::Hgdi;
-use super::{Env, Reply, Windows, state};
-use super::kernel32::global;
+use crate::win::api::{Api, At, api, unsupported};
+use crate::win::ole32::com::{Interface, Slot};
+use crate::win::error::WinError;
+use crate::win::gdi32::Hgdi;
+use crate::win::{Env, Reply, Windows, state};
+use crate::win::kernel32::global;
 use crate::end::End;
 use crate::guest::Va;
 
@@ -140,7 +140,7 @@ pub struct Pictures {
 /// - 後: MulDiv(画素, 2540, 96) (0 から遠い側へ丸める) @test(sake::olepicture olepicture::the_default_host_matches_windows)
 fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
     let pixels = i32::try_from(pixels).map_err(|_| unsupported(api, "大きすぎる絵"))?;
-    let value = super::kernel32::muldiv::mul_div(pixels, HIMETRIC_INCH, SCREEN_DPI);
+    let value = crate::win::kernel32::muldiv::mul_div(pixels, HIMETRIC_INCH, SCREEN_DPI);
     if value < 0 {
         return Err(unsupported(api, "大きすぎる絵"));
     }
@@ -233,7 +233,7 @@ fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size,
         jpeg::Refusal::Unsupported(why) => unsupported(API, why),
         jpeg::Refusal::Invariant(why) => state(why),
     })?;
-    let bitmap = super::gdi32::api::picture_dib(win, env, API, image.width, image.height, &image.bgr)?;
+    let bitmap = crate::win::gdi32::api::picture_dib(win, env, API, image.width, image.height, &image.bgr)?;
     let picture = Picture { bitmap, pixels: (image.width, image.height), himetric: (himetric(API, image.width)?, himetric(API, image.height)?) };
     let addr = new_object(win, env, &IPICTURE, Kind::Picture(picture))?;
     put(win, env, API, out, &addr.to_le_bytes())?;
@@ -305,7 +305,7 @@ fn picture_release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]
     picture(win, API, this)?;
     let (refs, removed) = drop_ref(win, env, API, this)?;
     if let Some(Kind::Picture(picture)) = removed {
-        super::gdi32::api::delete_dib(win, env, API, picture.bitmap)?;
+        crate::win::gdi32::api::delete_dib(win, env, API, picture.bitmap)?;
     }
     Ok(Reply::Return(refs))
 }
@@ -387,7 +387,7 @@ fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i
 
 /// # 契約
 /// - 前: なし
-/// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、`placement` の拒む形、[`super::gdi32::draw_bitmap`] の拒むものは `End`
+/// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、`placement` の拒む形、[`crate::win::gdi32::draw_bitmap`] の拒むものは `End`
 /// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 写す途中で止まる
@@ -399,6 +399,6 @@ fn render(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dc, x, y, cx, cy, 
     }
     let args = [x, y, cx, cy, src_x, src_y, src_cx, src_cy].map(u32::cast_signed);
     let origin = placement(&picture, args).ok_or(unsupported(API, "絵と違う大きさ・絵の一部・左右か上下を返す描画"))?;
-    super::gdi32::draw_bitmap(win, env, API, dc, origin, picture.bitmap)?;
+    crate::win::gdi32::draw_bitmap(win, env, API, dc, origin, picture.bitmap)?;
     Ok(Reply::Return(S_OK))
 }

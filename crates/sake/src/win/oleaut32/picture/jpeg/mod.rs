@@ -469,7 +469,7 @@ mod tests {
 
     /// guest/olepicture.rc の RCDATA (16 ビットの語の並び) の JPEG。
     fn fixtures() -> Vec<Vec<u8>> {
-        let rc = include_str!("../../../../../../guest/olepicture.rc");
+        let rc = include_str!("../../../../../../../guest/olepicture.rc");
         let mut images = Vec::new();
         for block in rc.split("BEGIN").skip(1) {
             let body = block.split("END").next().unwrap();

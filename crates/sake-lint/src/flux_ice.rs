@@ -217,7 +217,7 @@ fn take_while_tuple(repo: &mut Repo) {
 
 /// 自己試験: 途中のキーを作る繰り返しで、match の値を入れ直す。
 fn reassigned(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/registry.rs", |text| {
+    repo.edit("crates/sake/src/win/advapi32/registry.rs", |text| {
         format!("{text}\nfn broken(registry: &mut Registry, at: KeyId) -> Result<KeyId, End> {{\n    let mut at = at;\n    at = match child(registry, \"x\", at, \"y\")? {{\n        Some(id) => id,\n        None => registry.add(at, \"y\", Known::All),\n    }};\n    Ok(at)\n}}\n")
     });
 }
