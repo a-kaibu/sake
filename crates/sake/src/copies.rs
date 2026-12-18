@@ -11,9 +11,7 @@
 
 use kome::{Access, BackingId, ProcessId, Prot};
 
-/// ページの大きさ (kome の頁と同じ) のビット数と大きさ。
-const PAGE_BITS: u32 = 12;
-const PAGE: u32 = 1 << PAGE_BITS;
+use sake_guestmem::{PAGE, PAGE_BITS};
 
 /// 確定したページの見え方: kome の権限と、書くまでの写しかどうか (`VirtualQuery` の並びを分ける)。
 #[derive(Clone, Copy, PartialEq, Eq)]

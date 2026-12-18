@@ -12,9 +12,10 @@ use crate::doc;
 use crate::{Repo, Report};
 
 /// 製品のコード (互換層・カーネルとの接続・実行器・ホスト)。
-const PRODUCT: [(&str, &str); 7] = [
+const PRODUCT: [(&str, &str); 8] = [
     ("crates/sake/src/", ".rs"),
     ("crates/sake-cpu/src/", ".rs"),
+    ("crates/sake-guestmem/src/", ".rs"),
     ("crates/sake-wasm/src/", ".rs"),
     ("crates/sake-ssa/src/", ".rs"),
     ("crates/sake-wasmi/src/", ".rs"),

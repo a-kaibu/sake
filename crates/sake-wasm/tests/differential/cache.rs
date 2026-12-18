@@ -74,7 +74,7 @@ proptest! {
 /// module を読み込めない実行器。他は wasmi のまま。
 struct Refusing(Wasmi);
 
-impl sake_wasm::region::RegionSource for Refusing {
+impl sake_guestmem::region::RegionSource for Refusing {
     type Region = sake_wasmi::WasmiRegion;
 
     fn region(&mut self) -> sake_wasmi::WasmiRegion {
@@ -90,7 +90,7 @@ impl Engine for Refusing {
         Err(sake_wasmi::Failure::State)
     }
 
-    fn call<B: sake_wasm::dispatch::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, run: sake_wasm::abi::Run, code: sake_wasm::abi::Running, chain: &sake_wasm::dispatch::Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
+    fn call<B: sake_guestmem::backing::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, run: sake_wasm::abi::Run, code: sake_wasm::abi::Running, chain: &sake_wasm::dispatch::Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
         self.0.call(module, cpu, bus, run, code, chain)
     }
 

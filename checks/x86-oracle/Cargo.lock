@@ -178,10 +178,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-guestmem"
+version = "0.1.0"
+dependencies = [
+ "sake-cpu",
+]
+
+[[package]]
 name = "sake-harness"
 version = "0.1.0"
 dependencies = [
  "sake-cpu",
+ "sake-guestmem",
 ]
 
 [[package]]

@@ -12,13 +12,13 @@ use crate::{Repo, Report};
 /// 規則の説明。
 pub(crate) const ABOUT: &str = "領域 (Region) はバイトの置き場だけで、ブロックの記憶の中の番地は BlockRegion が持つ。参照実行器の領域は BlockRegion でない";
 /// 領域の契約。
-const REGION_RS: &str = "crates/sake-wasm/src/region.rs";
+const REGION_RS: &str = "crates/sake-guestmem/src/region.rs";
 /// 実行器。
 const EXECUTOR_RS: &str = "crates/sake/src/run/executor.rs";
 /// メモリへのアクセス。
 const MEM_RS: &str = "crates/sake/src/mem.rs";
 /// 参照実行器の領域が BlockRegion でないことを確かめる試験。
-const NOT_BLOCKS: &str = "//! ```compile_fail\n//! // 参照実行器の領域は、ブロックの記憶の中の番地を持たない。\n//! fn blocks<R: sake_wasm::region::BlockRegion>() {}\n//! blocks::<sake_wasm::region::VecRegion>();\n//! ```";
+const NOT_BLOCKS: &str = "//! ```compile_fail\n//! // 参照実行器の領域は、ブロックの記憶の中の番地を持たない。\n//! fn blocks<R: sake_guestmem::region::BlockRegion>() {}\n//! blocks::<sake_guestmem::region::VecRegion>();\n//! ```";
 
 /// 領域の契約を確かめる。
 pub fn neutral_region(repo: &Repo, report: &mut Report) {

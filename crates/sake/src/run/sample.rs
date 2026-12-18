@@ -174,7 +174,7 @@ pub(crate) fn stop_stack<B: Bus>(cpu: &Cpu, bus: &mut B, images: &[(u32, u32)], 
 }
 
 /// 頁の先頭を残す印。
-const PAGE_MASK: u32 = !0xfff;
+const PAGE_MASK: u32 = !(sake_guestmem::PAGE - 1);
 
 /// 番地 `addr` の 4 バイトの語。
 ///

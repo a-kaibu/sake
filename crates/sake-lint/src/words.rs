@@ -91,3 +91,11 @@ pub(crate) fn no_skipped_tests(repo: &Repo, report: &mut Report) {
         }
     }
 }
+
+/// 規則 no-skipped-tests と、それが検出しなければならない壊し方。
+pub(crate) const NO_SKIPPED_TESTS: crate::Rule = crate::Rule {
+    id: "no-skipped-tests", kind: crate::Kind::Structure,
+    about: "試験を外す属性を書かない (走らない試験は合格に混ざる)",
+    check: no_skipped_tests,
+    breaks: &[|repo| repo.append("crates/sake/tests/headless.rs", &format!("#[test]\n#[{}]\nfn later() {{}}", skip_word()))],
+};

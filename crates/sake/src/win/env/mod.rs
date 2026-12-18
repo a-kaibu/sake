@@ -10,7 +10,7 @@ pub(crate) mod abi;
 use std::collections::BTreeMap;
 
 use kome::{BackingId, BackingOffset, GuestRange, IoId, Kernel, MapGen, MapSource, ProcessId, Prot, Resource};
-use sake_wasm::region::Region;
+use sake_guestmem::region::Region;
 
 use super::Outgoing;
 use crate::end::{Broken, End, or_limit};

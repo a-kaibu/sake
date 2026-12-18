@@ -23,7 +23,7 @@
 
 use std::collections::BTreeMap;
 
-use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, fetch_decode};
+use sake_cpu::exec::{Exit, Gate, MemFault, Ran, fetch_decode};
 use sake_cpu::Cpu;
 use sake_meter::{Frame, Meter, Off, Phase};
 
@@ -31,6 +31,8 @@ use crate::abi::{Code, Running, Span, Watch, trap_from};
 use crate::compiler::Error as CompileError;
 use crate::emit::{TargetProfile, Tiering};
 use crate::translate::Block;
+use sake_guestmem::backing::{Backing, Generation, Space, Stamp};
+use sake_guestmem::PAGE_BITS;
 
 mod chain;
 mod coverage;
@@ -41,176 +43,6 @@ pub use chain::Chain;
 pub use coverage::{Coverage, Stage};
 pub use stats::{Fallback, Fallbacks, Stats};
 use stages::{Bounds, Heads, baseline, interpret, interpret_block, lift};
-
-/// 頁の世代: 頁の対応か保護が変わると `map` が、内容が変わると `contents` が変わる。
-/// どちらかが違えば、その頁の上で翻訳したブロックは捨てる。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Generation {
-    /// 頁の対応と保護。
-    pub map: MapId,
-    /// 頁の内容の世代 (別名で見せた同じ内容への書き込みも数える)。
-    pub contents: u64,
-}
-
-/// 頁の対応と保護の識別。頁に見えるバイト (どの実体のどこか) か頁の権限が変われば、前と違う値になる。
-///
-/// 頁の全体が一つの実体の一続きの区間に見えていれば、その区間と権限そのもの ([`MapId::Page`]) で、
-/// 他の頁の対応の変更 (ヒープの確保・ファイルの対応づけ) では変わらない。アドレス空間の世代
-/// ([`MapId::Space`]) で表すと、どこかの対応が変わるたびに全てのブロックを訳し直す
-/// (docs/measurements.md「頁ごとの対応の識別」)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MapId {
-    /// 頁の全体が、実体 `backing` の `offset` バイト目から見え、権限が `prot` (読み・書き・実行の
-    /// ビット)。
-    Page {
-        /// 実体の識別。
-        backing: u64,
-        /// 頁の先頭に対応する、実体の中の位置。
-        offset: u64,
-        /// 権限 (1: 読み、2: 書き、4: 実行)。
-        prot: u8,
-    },
-    /// アドレス空間の対応と保護の世代 (どこかの対応か保護が変わるたびに進む)。頁が一つの区間に
-    /// 見えていないときに使う。
-    Space(u64),
-}
-
-impl Default for MapId {
-    fn default() -> MapId {
-        MapId::Space(0)
-    }
-}
-
-/// メモリ全体の印: 対応の世代と内容の書き込みの数。同じ印を返した二つの時点の間で、どの頁の
-/// [`Generation`] も変わっていない (統括は印が同じならブロックの頁の世代を数え直さない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Stamp {
-    /// 対応の世代 (実行インスタンスと、アドレス空間の世代)。
-    pub map: (u64, u64),
-    /// 内容の世代: どこかの頁の書き込みの数が変わるたびに変わる。
-    pub contents: u64,
-}
-
-/// メモリの識別。同じ [`Translator`] に渡しうる別のメモリ (別の実行・別のアドレス空間) とは違う値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Space(pub u64, pub u64);
-
-/// ゲストのメモリ。頁 (4 KiB) ごとに世代を持つ。
-pub trait Backing: Bus {
-    /// 頁 `page` (アドレスを 12 ビット右へずらした値) の世代。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 頁 `page` の世代。その頁に見えている実体の頁の内容か、頁の対応・保護が変わるたびに違う値になる @test(a_host_write_between_runs_retranslates_the_block)
-    fn generation(&self, page: u32) -> Generation;
-    /// このメモリの識別。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: このメモリの識別 (同じ統括に渡しうる別のメモリとは違う値) @test(another_memory_with_the_same_generations_is_translated_again)
-    fn space(&self) -> Space;
-    /// メモリ全体の印。分からなければ `None` (統括はいつも頁の世代を数え直す)。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: 印を持たないメモリは `None`
-    /// - 後: 同じ印を返した二つの時点の間で、どの頁の世代も同じ @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
-    fn stamp(&self) -> Option<Stamp>;
-    /// 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁への書き込みは (どの別名の
-    /// アドレスからでも) [`Backing::watched_writes`] を増やす。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁へのどの別名からの書き込みも watched_writes を増やす @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
-    /// - 変える: self
-    fn watch(&mut self, page: u32);
-    /// 見張りを全て外す。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 見張りを全て外す @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
-    /// - 変える: self
-    fn unwatch(&mut self);
-    /// 見張った実体の頁への書き込みの数 (増えたかだけを比べる)。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 見張った実体の頁への書き込みの数 (増えるだけ) @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
-    fn watched_writes(&self) -> u64;
-    /// 速い経路の表と領域。無ければ `None` (ブロックの全てのアクセスは遅い経路を通る)。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: 速い経路の表が無ければ `None` (ブロックの全てのアクセスは遅い経路を通る)
-    /// - 後: 速い経路の表と領域の先頭 @test(a_loop_over_data_takes_the_fast_path)
-    fn fast(&self) -> Option<Fast<'_>>;
-    /// ブロックが速い経路で外れて遅い経路で答えたアクセスの頁を、載せられれば表に載せる (次からは
-    /// 速い経路で当たる)。載せられない頁 (翻訳したコードの頁への書き込みなど) は載せない。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 速い経路で外れて遅い経路で答えた `addr` の頁を、載せられれば表に載せる (翻訳したコードの頁への書き込みは載せない) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
-    /// - 変える: self
-    fn missed(&mut self, addr: u32, write: bool);
-    /// 頁 `page` に見えている実体の頁を、翻訳したコードの頁にする。以後その実体の頁への書き込みは
-    /// (どの別名・どのプロセスからでも) 速い経路を通らない。できなければ `false` (その頁の上の
-    /// ブロックは置かない)。翻訳した直後、ブロックを置く前に呼ぶ。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 頁 `page` に見えている実体の頁を翻訳したコードの頁にして `true` (以後その実体の頁への書き込みは速い経路を通らない)。できなければ `false` @test(a_write_to_code_read_through_the_table_takes_the_slow_path)
-    /// - 変える: self
-    fn protect_code(&mut self, page: u32) -> bool;
-    /// 翻訳したコードの頁を全て外す (置き場を空にした後)。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 翻訳したコードの頁を全て外す @test(a_full_cache_is_emptied_and_a_block_larger_than_the_cache_is_interpreted)
-    /// - 変える: self
-    fn release_code(&mut self);
-}
-
-/// 速い経路の表 ([`crate::abi::TLB_SLOTS`] 項目、一項目は読み出しの頁・書き込みの頁・位置の差の三語)。
-pub trait FastTable {
-    /// 項目の数。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 表の項目の数 @test(a_loop_over_data_takes_the_fast_path)
-    fn slots(&self) -> u32;
-    /// 最初の項目の、ホスト (sake) のメモリの中の番地。表はこの番地から動かない。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 最初の項目のホストのメモリの中の番地 (表はこの番地から動かない) @test(a_loop_over_data_takes_the_fast_path)
-    fn host_addr(&self) -> usize;
-    /// 全ての項目を `out` へ書く (一語 4 バイト、小さい方から)。長さが合わなければ `false`。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 長さが表と同じなら全ての項目を `out` へ書いて `true` (一語 4 バイト、リトルエンディアン)。合わなければ何も書かずに `false` @test(a_loop_over_data_takes_the_fast_path)
-    /// - 変える: out
-    fn copy_to(&self, out: &mut [u8]) -> bool;
-    /// 変更の番号。項目が変わりうるたびに違う値になる (同じ値なら、前に [`FastTable::copy_to`] で写した
-    /// 内容が今も同じ)。実行器は写しを持つとき、番号が同じなら写し直さない。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 項目が変わりうる操作のたびに違う値 (同じ値の間は項目が変わらない) @test(a_loop_over_data_takes_the_fast_path)
-    fn epoch(&self) -> u64;
-}
-
-/// 速い経路: 表と、領域の先頭の `env.guest` の中の番地 ([`crate::region::BlockRegion::base`])。
-#[derive(Clone, Copy)]
-pub struct Fast<'a> {
-    /// 表。
-    pub table: &'a dyn FastTable,
-    /// 領域の先頭の番地。
-    pub region: u32,
-}
-
-/// 頁の大きさのビット数。
-pub const PAGE_BITS: u32 = 12;
 
 /// コードキャッシュの上限。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -271,7 +103,7 @@ fn pages_of<B: Backing>(bus: &B, block: &Block) -> Vec<(u32, Generation)> {
 }
 
 /// Wasm の実行器 (試験では Wasm の解釈器、製品ではホストの JavaScript の実行環境)。
-pub trait Engine: crate::region::RegionSource {
+pub trait Engine: sake_guestmem::region::RegionSource {
     /// 読み込んだ module。
     type Module;
     /// 実行器の失敗。

@@ -11,8 +11,10 @@ use std::collections::BTreeMap;
 use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapChange, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SoftTlb, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
 
-use sake_wasm::dispatch::{Generation, MapId, Stamp};
-use sake_wasm::region::{Region, RegionFull};
+use sake_guestmem::backing::Generation;
+use sake_guestmem::backing::MapId;
+use sake_guestmem::backing::Stamp;
+use sake_guestmem::region::{Region, RegionFull};
 
 use crate::copies::Copies;
 use crate::guest::{Va, len64};
@@ -47,8 +49,7 @@ pub struct Backings {
     peak: u64,
 }
 
-/// 頁の大きさのビット数 (翻訳したブロックの頁と同じ)。
-const PAGE_BITS: u32 = sake_wasm::dispatch::PAGE_BITS;
+use sake_guestmem::PAGE_BITS;
 /// 頁の中の最後のバイトの位置 (頁の先頭からの差)。
 const PAGE_LAST: u64 = (1 << PAGE_BITS) - 1;
 /// 実体を置く位置と長さの粒度 (頁)。
@@ -400,7 +401,7 @@ impl Tlbs {
         if self.0.contains_key(&process) {
             return true;
         }
-        let Some(table) = usize::try_from(sake_wasm::abi::TLB_SLOTS).ok().and_then(|slots| SoftTlb::new(process, PAGE, slots).ok()) else { return false };
+        let Some(table) = usize::try_from(sake_guestmem::tlb::TLB_SLOTS).ok().and_then(|slots| SoftTlb::new(process, PAGE, slots).ok()) else { return false };
         self.0.insert(process, Table::new(table));
         true
     }
@@ -784,7 +785,7 @@ impl Bus for Memory<'_> {
     }
 }
 
-impl sake_wasm::dispatch::Backing for Memory<'_> {
+impl sake_guestmem::backing::Backing for Memory<'_> {
     /// 対応と保護は、頁の全体が一つのマッピングの実体の区間なら、その実体・位置・権限 ([`MapId::Page`])、
     /// でなければ kome のアドレス空間の世代。内容の世代はその頁に見えている実体の頁の書き込みの数の和
     /// (どれかの書き込みで必ず増える)。kome がこのプロセスを知らないなら、どの世代とも違う値を返し、
@@ -860,10 +861,10 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
     /// - 前: なし
     /// - 拒む: ブロックに速い経路を開いていないか、このプロセスの速い経路の表が無ければ `None`
     /// - 後: 速い経路の表と、領域の先頭
-    fn fast(&self) -> Option<sake_wasm::dispatch::Fast<'_>> {
+    fn fast(&self) -> Option<sake_guestmem::backing::Fast<'_>> {
         let region = self.blocks?;
         let table = self.backings.tlbs.0.get(&self.process)?;
-        Some(sake_wasm::dispatch::Fast { table, region })
+        Some(sake_guestmem::backing::Fast { table, region })
     }
 
     /// # 契約
@@ -914,8 +915,8 @@ impl sake_wasm::dispatch::Backing for Memory<'_> {
     /// # 契約
     /// - 前: なし
     /// - 後: 実行の識別と、プロセスの番号と世代を一つにした値
-    fn space(&self) -> sake_wasm::dispatch::Space {
+    fn space(&self) -> sake_guestmem::backing::Space {
         let process = (u64::from(self.process.slot()) << 32) | u64::from(self.process.generation());
-        sake_wasm::dispatch::Space(self.process.issuer().get(), process)
+        sake_guestmem::backing::Space(self.process.issuer().get(), process)
     }
 }

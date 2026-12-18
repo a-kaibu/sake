@@ -14,9 +14,17 @@ use std::collections::BTreeSet;
 use proptest::prelude::*;
 use sake_cpu::exec::{Bus, MemFault, run};
 use sake_cpu::Cpu;
-use sake_wasm::abi::{TLB_NEVER, TLB_SLOTS};
-use sake_wasm::dispatch::{Backing, Fast, FastTable, Generation, Limits, PAGE_BITS, Space, Stamp};
-use sake_wasm::region::{BlockRegion, Region, RegionSource};
+use sake_guestmem::tlb::TLB_NEVER;
+use sake_guestmem::tlb::TLB_SLOTS;
+use sake_wasm::dispatch::Limits;
+use sake_guestmem::backing::Backing;
+use sake_guestmem::backing::Fast;
+use sake_guestmem::backing::FastTable;
+use sake_guestmem::backing::Generation;
+use sake_guestmem::PAGE_BITS;
+use sake_guestmem::backing::Space;
+use sake_guestmem::backing::Stamp;
+use sake_guestmem::region::{BlockRegion, Region, RegionSource};
 
 use super::harness::{CODE, Case, DATA, Jit, Ram, case, eager};
 

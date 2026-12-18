@@ -19,9 +19,10 @@ use std::rc::Rc;
 use sake_cpu::Cpu;
 use sake_cpu::exec::MemFault;
 use sake_wasm::abi::{self, Import, LINK_SLOTS, LINK_TAGS, RUNNING, Running, SCRATCH, Stored};
-use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
+use sake_wasm::dispatch::{Called, Chain, Engine};
+use sake_guestmem::backing::Backing;
 use sake_wasm::helpers::{self, BadCall};
-use sake_wasm::region::{BlockRegion, Region, RegionFull, RegionSource};
+use sake_guestmem::region::{BlockRegion, Region, RegionFull, RegionSource};
 /// 読み込んだブロック: module の `run` (呼び出しのたびに名前で引かない)。
 #[derive(Clone, Copy, Debug)]
 pub struct Block(TypedFunc<i64, i32>);
@@ -118,7 +119,7 @@ enum Copied {
     /// 何も載っていない表 ([`abi::NEVER_TABLE`])。
     Never,
     /// メモリ `space` の、項目の番地 `addr` の表の、変更の番号 `epoch` の内容。
-    Table { space: sake_wasm::dispatch::Space, addr: usize, epoch: u64 },
+    Table { space: sake_guestmem::backing::Space, addr: usize, epoch: u64 },
 }
 
 /// wasmi の Store と、その中のゲストのメモリの領域の記憶。
@@ -133,7 +134,7 @@ const REGION_AT: u64 = 1 << 16;
 /// Wasm の記憶の頁の大きさ。
 const WASM_PAGE: u64 = 1 << 16;
 /// 表の写しのバイト数 (`env.guest` の先頭から)。
-const TABLE_BYTES: usize = abi::TLB_WORDS * 4;
+const TABLE_BYTES: usize = sake_guestmem::tlb::TLB_WORDS * 4;
 const _: () = assert!(TABLE_BYTES <= 1 << 16, "表の写しは領域の前に収める (REGION_AT)");
 /// 受け渡しの領域のバイト数 ([`abi::SCRATCH_BYTES`])。メモリの import の一度のアクセスはこれを超えない。
 const SCRATCH_LEN: usize = 32;
@@ -416,7 +417,7 @@ impl Wasmi {
     /// 速い経路の表の写しを `env.guest` の先頭へ書く。ブロックは呼び出しの間これを引く。表が無い、
     /// 項目の数が違う、または表の領域がこの実行器の領域でなければ、何も載っていない表
     /// ([`abi::NEVER_TABLE`]) にする (全てのアクセスが遅い経路を通る)。前に写した表と同じメモリ・同じ番地・
-    /// 同じ変更の番号 ([`sake_wasm::dispatch::FastTable::epoch`]) なら、写しは今も同じなので写し直さない
+    /// 同じ変更の番号 ([`sake_guestmem::backing::FastTable::epoch`]) なら、写しは今も同じなので写し直さない
     /// (ブロックの呼び出しごとに表の全体を写さない)。
     ///
     /// # 契約
@@ -426,7 +427,7 @@ impl Wasmi {
     /// - 変える: self.copied, self.shared
     /// - 失敗: 変えうる self.copied, self.shared — 借りるだけで、表の写しの範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)。覚えは写す前に消す
     fn copy_table<B: Backing>(&mut self, bus: &B) -> Result<(), Failure> {
-        let ours = bus.fast().filter(|fast| fast.table.slots() == abi::TLB_SLOTS && u64::from(fast.region) == REGION_AT);
+        let ours = bus.fast().filter(|fast| fast.table.slots() == sake_guestmem::tlb::TLB_SLOTS && u64::from(fast.region) == REGION_AT);
         let wanted = ours.map_or(Copied::Never, |fast| Copied::Table { space: bus.space(), addr: fast.table.host_addr(), epoch: fast.table.epoch() });
         if wanted == self.copied {
             return Ok(());

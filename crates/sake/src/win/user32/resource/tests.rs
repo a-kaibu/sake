@@ -1,5 +1,5 @@
 use kome::{AddrWidth, BackingOffset, GuestAddr, GuestRange, Kernel, Limits, MapSource, PageSize, Prot};
-use sake_wasm::region::VecRegion;
+use sake_guestmem::region::VecRegion;
 
 use sake_cpu::exec::MemFault;
 

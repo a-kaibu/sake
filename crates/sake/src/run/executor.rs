@@ -4,7 +4,7 @@ use sake_cpu::Cpu;
 use sake_cpu::exec::{self, Gate, Ran};
 
 use sake_meter::{Meter, Off};
-use sake_wasm::region::{Region, VecRegion};
+use sake_guestmem::region::{Region, VecRegion};
 
 use crate::mem::Memory;
 
@@ -205,7 +205,7 @@ where
     }
 
     fn blocks(region: &E::Region) -> Option<u32> {
-        Some(sake_wasm::region::BlockRegion::base(region))
+        Some(sake_guestmem::region::BlockRegion::base(region))
     }
 
     fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {

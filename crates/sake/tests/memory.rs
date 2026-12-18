@@ -1,8 +1,8 @@
-//! ゲストのメモリの見張り ([`sake_wasm::dispatch::Backing::watch`]): 見張った頁に見えている実体の頁への
+//! ゲストのメモリの見張り ([`sake_guestmem::backing::Backing::watch`]): 見張った頁に見えている実体の頁への
 //! 書き込みは、どのアドレス (同じ実体の別名の頁) から書いても数え、それ以外の書き込みは数えない。
 //! 無作為な見張りと書き込みの列を、実体の頁の模型と比べる (性質試験)。
 //!
-//! 頁の世代 ([`sake_wasm::dispatch::Backing::generation`]): 頁に見えるバイト (どの実体のどの頁か)・頁の
+//! 頁の世代 ([`sake_guestmem::backing::Backing::generation`]): 頁に見えるバイト (どの実体のどの頁か)・頁の
 //! 権限・その実体の頁の内容のどれかが変われば必ず変わり、一つの実体の区間に見えている頁では、他の
 //! 頁の対応・保護の変更では変わらない。無作為な対応・保護・書き込みの列を模型と比べる。
 
@@ -14,10 +14,10 @@ mod memory {
     use proptest::prelude::*;
     use sake::guest::Va;
     use sake::mem::{Backings, Memory, OutOfHostMemory, Reclaimed, UnknownBacking};
-    use sake_wasm::dispatch::Backing;
-    use sake_wasm::region::{Region, RegionFull, RegionSource, VecRegion};
+    use sake_guestmem::backing::Backing;
+    use sake_guestmem::region::{Region, RegionFull, RegionSource, VecRegion};
 
-    const PAGE: u64 = 0x1000;
+    const PAGE: u64 = 1 << sake_guestmem::PAGE_BITS;
 
     /// ゲストの頁 (アドレスを 12 ビットずらした番号) と、そこに見える (実体、実体の中の頁)。
     /// 0x10・0x11 は実体 b の頁 0・1、0x20 は b の頁 1 の別名、0x30 は別の実体 c の頁 0。
@@ -143,12 +143,12 @@ mod memory {
             let model = |seen: &[Option<(BackingId, u64, usize)>], writes: &std::collections::BTreeMap<(BackingId, u64), u32>, index: usize| {
                 seen[index].map(|(backing, at, prot)| (backing, at, prot, writes.get(&(backing, at)).copied().unwrap_or(0)))
             };
-            let generations = |layout: &mut Layout| -> (Option<sake_wasm::dispatch::Stamp>, Vec<sake_wasm::dispatch::Generation>) {
+            let generations = |layout: &mut Layout| -> (Option<sake_guestmem::backing::Stamp>, Vec<sake_guestmem::backing::Generation>) {
                 let memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                 (memory.stamp(), SEEN.iter().map(|page| memory.generation(*page)).collect())
             };
             // 印が前のどれかと同じなら、全ての頁の世代もその時と同じ (統括は印が同じ間は世代を数え直さない)。
-            let mut stamps: Vec<(sake_wasm::dispatch::Stamp, Vec<sake_wasm::dispatch::Generation>)> = Vec::new();
+            let mut stamps: Vec<(sake_guestmem::backing::Stamp, Vec<sake_guestmem::backing::Generation>)> = Vec::new();
             for op in ops {
                 let before: Vec<_> = (0..5).map(|index| model(&seen, &writes, index)).collect();
                 let (stamp, old) = generations(&mut layout);

@@ -419,6 +419,7 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-crt",
+ "sake-guestmem",
  "sake-harness",
  "sake-meter",
  "sake-testkit",
@@ -474,10 +475,18 @@ name = "sake-guestbuild"
 version = "0.1.0"
 
 [[package]]
+name = "sake-guestmem"
+version = "0.1.0"
+dependencies = [
+ "sake-cpu",
+]
+
+[[package]]
 name = "sake-harness"
 version = "0.1.0"
 dependencies = [
  "sake-cpu",
+ "sake-guestmem",
 ]
 
 [[package]]
@@ -507,6 +516,7 @@ dependencies = [
  "kome",
  "sake",
  "sake-cpu",
+ "sake-guestmem",
  "sake-meter",
  "sake-testkit",
  "sake-wasm",
@@ -557,6 +567,7 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "sake-cpu",
+ "sake-guestmem",
  "sake-harness",
  "sake-meter",
  "sake-ssa",
@@ -571,6 +582,7 @@ name = "sake-wasmi"
 version = "0.1.0"
 dependencies = [
  "sake-cpu",
+ "sake-guestmem",
  "sake-wasm",
  "wasmi",
 ]
