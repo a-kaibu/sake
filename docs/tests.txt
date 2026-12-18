@@ -723,6 +723,7 @@ sake::oemchar oemchar::the_default_host_matches_windows
 sake::olepicture olepicture::any_working_host_matches_windows
 sake::olepicture olepicture::the_default_host_matches_windows
 sake::onceadjust onceadjust::any_working_host_matches_windows
+sake::onceadjust onceadjust::only_measured_user32_calls_may_come_before_the_first_preparation
 sake::onceadjust onceadjust::the_default_host_matches_windows
 sake::onceadjustex onceadjustex::any_working_host_matches_windows
 sake::onceadjustex onceadjustex::the_default_host_matches_windows
