@@ -90,8 +90,8 @@ impl Windows {
             }
             GateTarget::CallbackReturn => return self.callback_returned(env, thread),
             GateTarget::ExceptionReturn => return self.exception_returned(env, thread, addr),
-            GateTarget::NestedException => return self.nested_called(env, thread, addr, seh::Nested::Exception),
-            GateTarget::NestedUnwind => return self.nested_called(env, thread, addr, seh::Nested::Unwind),
+            GateTarget::NestedException => return self.nested_called(env, thread, addr, kernel32::seh::Nested::Exception),
+            GateTarget::NestedUnwind => return self.nested_called(env, thread, addr, kernel32::seh::Nested::Unwind),
             GateTarget::BottomHandler => return self.bottom_called(env, thread, addr),
             GateTarget::WaveService => {
                 // 戻る所の無いスレッド。待ちが解けたらまた入口から処理する。
@@ -108,7 +108,7 @@ impl Windows {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
             GateTarget::Api(table, index) => api::get(table, index).ok_or(state("関数の表に無い入口"))?,
-            GateTarget::Method(interface, slot) => com::method(interface, slot).ok_or(state("インターフェイスの表に無い入口"))?,
+            GateTarget::Method(interface, slot) => ole32::com::method(interface, slot).ok_or(state("インターフェイスの表に無い入口"))?,
         };
         let esp = Va::new(cpu.reg(Reg::Esp));
         let count = usize::from(spec.args);
@@ -173,12 +173,12 @@ impl Windows {
         match pending {
             Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
             Pending::Mutex { key } => {
-                let value = super::mutex::woken(self, thread, key, outcome)?;
+                let value = super::kernel32::mutex::woken(self, thread, key, outcome)?;
                 self.resume(env, thread, frame, value)
             }
             Pending::Section { cs } => {
                 let at = api::At { thread, eip: frame.ret };
-                let reply = super::sync::woken(self, env, at, cs, outcome)?;
+                let reply = super::kernel32::sync::woken(self, env, at, cs, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Wave => {
@@ -298,13 +298,13 @@ impl Windows {
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
-            super::sync::abandon(self, cs)?;
+            super::kernel32::sync::abandon(self, cs)?;
         }
         if let Some((Pending::Mutex { key }, _)) = entry.pending {
-            super::mutex::left_waiting(self, key)?;
+            super::kernel32::mutex::left_waiting(self, key)?;
         }
         let alive = env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive);
-        super::mutex::thread_exited(self, env, entry.id, alive)?;
+        super::kernel32::mutex::thread_exited(self, env, entry.id, alive)?;
         let (queue, props) = self.user.thread_exited(thread);
         super::user32::atoms::release_props(self, &props);
         if alive {

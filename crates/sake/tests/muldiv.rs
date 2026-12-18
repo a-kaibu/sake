@@ -55,7 +55,7 @@ mod muldiv {
 
         #[test]
         fn rounds_half_away_from_zero_without_int_min(a in (i32::MIN + 1)..=i32::MAX, b in (i32::MIN + 1)..=i32::MAX, c in (i32::MIN + 1)..=i32::MAX) {
-            prop_assert_eq!(sake::win::muldiv::mul_div(a, b, c), rounded(a, b, c));
+            prop_assert_eq!(sake::win::kernel32::muldiv::mul_div(a, b, c), rounded(a, b, c));
         }
     }
 }

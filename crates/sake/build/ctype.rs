@@ -1,5 +1,5 @@
 //! Windows 実機で測った文字の種類 (guest/ctype.golden) と大文字・小文字の写し (guest/casemap.golden) から、sake の表
-//! (`OUT_DIR/ctype_table.rs`) を作る。表の形は crates/sake/src/win/ctype.rs と同じ。
+//! (`OUT_DIR/ctype_table.rs`) を作る。表の形は crates/sake/src/win/kernel32/ctype.rs と同じ。
 //!
 //! 表は実機の出力だけから作り、推測で埋めない。出力が表の形に収まらなければ (256 単位の問いが TRUE でない、
 //! 入れ物の後ろに書いた、一単位ずつ問うと値が違う、写しの長さが変わる、ロケールで写しが違う)、ビルドを失敗させる。

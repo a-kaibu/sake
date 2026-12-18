@@ -8,7 +8,7 @@ use super::api::{add_ref, compact, create_sound_buffer, duplicate_sound_buffer, 
 use super::notify::set_notification_positions;
 use super::buffer::{get_caps, get_current_position, get_format, get_frequency, get_pan, get_status, get_volume, initialize as buffer_initialize, lock, play, restore, set_current_position, set_format, set_frequency, set_pan, set_volume, stop, unlock};
 use crate::win::api::{Api, api};
-use crate::win::com::{Interface, Slot};
+use crate::win::ole32::com::{Interface, Slot};
 
 /// IDirectSound。
 pub static IDIRECTSOUND: Interface = Interface {

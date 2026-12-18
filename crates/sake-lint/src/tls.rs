@@ -10,10 +10,10 @@ use crate::{Repo, Report, Rule};
 
 const THREADS: &str = "crates/sake/src/win/threads.rs";
 const CALLS: &str = "crates/sake/src/win/calls.rs";
-const API: &str = "crates/sake/src/win/api.rs";
+const API: &str = "crates/sake/src/win/kernel32/process.rs";
 const MOD: &str = "crates/sake/src/win/mod.rs";
 const MODULES: &str = "crates/sake/src/win/modules.rs";
-const THREADING: &str = "crates/sake/src/win/threading.rs";
+const THREADING: &str = "crates/sake/src/win/kernel32/threading.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
 const KEEPS: [(&str, &str, &str); 13] = [

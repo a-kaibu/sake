@@ -6,7 +6,7 @@ pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
 pub(crate) const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
 pub(crate) const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
-pub(crate) const VM_RS: &str = "crates/sake/src/win/vm.rs";
+pub(crate) const VM_RS: &str = "crates/sake/src/win/kernel32/vm.rs";
 /// 互換層 (関数の表と、扱わない使い方を止める所)。
 pub(crate) const USER_MSG_RS: &str = "crates/sake/src/win/user32/msg.rs";
 use apis::API_RS;
@@ -409,6 +409,7 @@ pub const RULES: &[Rule] = &[
     codepage::RULE,
     names::RULE,
     crate::kernel_names::RULE,
+    crate::dll_layout::RULE,
     Rule {
         id: "com-vtables", kind: crate::Kind::Ledger,
         about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
@@ -416,7 +417,7 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             com::swapped,
             |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Flip\"", "\"IDirectDraw7::Flip\"", 1)),
-            |repo| repo.edit(com::COM_RS, |text| text.replacen("    &super::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
+            |repo| repo.edit(com::COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
             |repo| repo.edit(com::DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
             |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("        Slot::Api(api!(\"ddraw\", \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
         ],

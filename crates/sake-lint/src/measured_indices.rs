@@ -10,7 +10,7 @@
 //!   結果を guest/icons.golden から作った表で引く。user32/spi.rs は SystemParametersInfoA の結果と構造の中身を
 //!   guest/spi.golden から作った表で引き、一度だけの準備は GetSystemMetrics と共にする (guest/spifirst.golden、`SpiOnce` が無い)。
 //!   user32/monitors.rs は GetMonitorInfoA の作業の領域を同じ表の SPI_GETWORKAREA から引き (`spi::work_area`)、手で書かない。
-//!   codepage/bytemap.rs は OemToCharA・CharToOemA の写しを guest/oemchar.golden から作った表で引き、日本語の設定 (OEM も 932)
+//!   user32/bytemap.rs は OemToCharA・CharToOemA の写しを guest/oemchar.golden から作った表で引き、日本語の設定 (OEM も 932)
 //!   はそのまま写すと思い込まずに測った 932 の表で読んで戻す。CharLowerA・CharLowerW は LCMapStringW の測った小文字の
 //!   写し (`ctype::lower`) で引き、ASCII だけの写しを書かない。
 //! - frame.rs と device.rs は作った表を include! し、番号の表を自分で書かない (`const METRICS`、`const LAST_METRIC`、
@@ -30,24 +30,24 @@ const MONITORS_RS: &str = "crates/sake/src/win/user32/monitors.rs";
 const USER_API_RS: &str = "crates/sake/src/win/user32/api.rs";
 const MENUS_RS: &str = "crates/sake/src/win/user32/menus.rs";
 const DEFPROC_RS: &str = "crates/sake/src/win/user32/defproc.rs";
-const DYNAMIC_RS: &str = "crates/sake/src/win/dynamic.rs";
-const OEM_RS: &str = "crates/sake/src/win/codepage/bytemap.rs";
-const PRIORITY_RS: &str = "crates/sake/src/win/priority.rs";
-const AFFINITY_RS: &str = "crates/sake/src/win/affinity.rs";
+const DYNAMIC_RS: &str = "crates/sake/src/win/kernel32/dynamic.rs";
+const OEM_RS: &str = "crates/sake/src/win/user32/bytemap.rs";
+const PRIORITY_RS: &str = "crates/sake/src/win/kernel32/priority.rs";
+const AFFINITY_RS: &str = "crates/sake/src/win/kernel32/affinity.rs";
 const THREADS_RS: &str = "crates/sake/src/win/threads.rs";
-const COMPARE_RS: &str = "crates/sake/src/win/codepage/compare.rs";
-const MEMSTATUS_RS: &str = "crates/sake/src/win/memstatus.rs";
-const INTERLOCKED_RS: &str = "crates/sake/src/win/interlocked.rs";
-const FILEVERSION_RS: &str = "crates/sake/src/win/fileversion.rs";
-const SPECIAL_RS: &str = "crates/sake/src/win/special.rs";
+const COMPARE_RS: &str = "crates/sake/src/win/kernel32/compare.rs";
+const MEMSTATUS_RS: &str = "crates/sake/src/win/kernel32/memstatus.rs";
+const INTERLOCKED_RS: &str = "crates/sake/src/win/kernel32/interlocked.rs";
+const FILEVERSION_RS: &str = "crates/sake/src/win/version/fileversion.rs";
+const SPECIAL_RS: &str = "crates/sake/src/win/shell32/special.rs";
 const ENUMERATE_RS: &str = "crates/sake/src/win/user32/enumerate.rs";
-const FIND_RS: &str = "crates/sake/src/win/find.rs";
-const PATH_RS: &str = "crates/sake/src/win/path.rs";
-const FOLDERS_RS: &str = "crates/sake/src/win/folders.rs";
-const DOSTIME_RS: &str = "crates/sake/src/win/dostime.rs";
+const FIND_RS: &str = "crates/sake/src/win/kernel32/find.rs";
+const PATH_RS: &str = "crates/sake/src/win/kernel32/path.rs";
+const FOLDERS_RS: &str = "crates/sake/src/win/kernel32/folders.rs";
+const DOSTIME_RS: &str = "crates/sake/src/win/kernel32/dostime.rs";
 const RESCURSOR_RS: &str = "crates/sake/src/win/user32/rescursor.rs";
 const OBJECT_RS: &str = "crates/sake/src/win/gdi32/object.rs";
-const FINDRES_RS: &str = "crates/sake/src/win/findres.rs";
+const FINDRES_RS: &str = "crates/sake/src/win/kernel32/findres.rs";
 const ATTRS_RS: &str = "crates/sake/src/win/gdi32/attrs.rs";
 const FONTLIST_RS: &str = "crates/sake/src/win/gdi32/fontlist.rs";
 const GDI_API_RS: &str = "crates/sake/src/win/gdi32/api.rs";
@@ -86,9 +86,9 @@ const KEEPS: [(&str, &str, &str); 58] = [
     (MENUS_RS, "const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];", "システムメニューの項目を実機 (guest/delphiapp.golden) の 7 つと違えた"),
     (MENUS_RS, "win.fail(env, at.thread, WinError::INVALID_HANDLE, old)", "SetClassLongA(GCL_HICON) が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
     (DEFPROC_RS, "0 => win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),", "前のアイコンの無い WM_SETICON が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
-    (OEM_RS, "use crate::win::ctype::lower;", "CharLowerA・CharLowerW を LCMapStringW の測った小文字の写し (guest/casemap.golden) で引かない"),
+    (OEM_RS, "use crate::win::kernel32::ctype::lower;", "CharLowerA・CharLowerW を LCMapStringW の測った小文字の写し (guest/casemap.golden) で引かない"),
     (PRIORITY_RS, "Aimed::Exited => Ok(Reply::Return(0)),", "終わったスレッドの ResumeThread が実機 (guest/suspended.golden の resume.exited) のように 0 を返し最後のエラーを変えない、にならない"),
-    (THREADS_RS, "affinity: super::affinity::PROCESSORS", "新しいスレッドの CPU のマスクがプロセスのマスク (guest/affinity.golden の pin.first) から始まらない"),
+    (THREADS_RS, "affinity: super::kernel32::affinity::PROCESSORS", "新しいスレッドの CPU のマスクがプロセスのマスク (guest/affinity.golden の pin.first) から始まらない"),
     (AFFINITY_RS, "let allowed = mask != 0 && mask & !PROCESSORS == 0;", "SetThreadAffinityMask が 0 とプロセスの外のマスクを拒まない (guest/affinity.golden の pin.zero・pin.outside)"),
     (COMPARE_RS, "if win.sorting == Sorting::Unready {", "CompareStringA のプロセスで最初の呼び出しだけが最後のエラーを 0 にする (guest/krkrboot.golden の compare.same と compare.terminated)、にならない"),
     (MEMSTATUS_RS, "let fields = [LENGTH, LOAD,", "GlobalMemoryStatus が渡した dwLength に関わらず 32 を書く (guest/krkrboot.golden の memory.zero_length)、にならない"),
@@ -245,7 +245,7 @@ fn oem_identity(repo: &mut Repo) {
 
 /// 自己試験: 小文字を ASCII だけにする。
 fn ascii_lower(repo: &mut Repo) {
-    repo.edit(OEM_RS, |text| text.replace("use crate::win::ctype::lower;", "fn lower(unit: u16) -> u16 { u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase())) }"));
+    repo.edit(OEM_RS, |text| text.replace("use crate::win::kernel32::ctype::lower;", "fn lower(unit: u16) -> u16 { u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase())) }"));
 }
 
 /// 自己試験: 枠より小さいウィンドウのクライアントを揃えない。
@@ -275,7 +275,7 @@ fn exited_resume_fails(repo: &mut Repo) {
 
 /// 自己試験: 新しいスレッドの CPU のマスクを最初の CPU だけにする。
 fn first_cpu_only(repo: &mut Repo) {
-    repo.edit(THREADS_RS, |text| text.replace("affinity: super::affinity::PROCESSORS", "affinity: 1"));
+    repo.edit(THREADS_RS, |text| text.replace("affinity: super::kernel32::affinity::PROCESSORS", "affinity: 1"));
 }
 
 /// 自己試験: SetThreadAffinityMask がどのマスクも受け入れる。

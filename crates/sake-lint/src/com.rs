@@ -3,14 +3,14 @@
 //! - 方法の並びは、SDK の宣言の順を写したゲストのヘッダ (guest/ddraw.h、表の後の注記がインター
 //!   フェイスの名前) と同じ。並びがずれると、ゲストの呼んだ方法と違う方法が動く。
 //! - 表の各行の名前の前半 (`インターフェイス::`) は、その表のインターフェイスの名前。
-//! - 表はどれも crates/sake/src/win/com.rs の INTERFACES にある (無ければ境界の入口を作れない)。
+//! - 表はどれも crates/sake/src/win/ole32/com.rs の INTERFACES にある (無ければ境界の入口を作れない)。
 
 use crate::{Repo, Report};
 
 /// 仮想関数の表。
 pub(crate) const VTABLES_RS: &str = "crates/sake/src/win/ddraw/vtables.rs";
 /// インターフェイスの一覧。
-pub(crate) const COM_RS: &str = "crates/sake/src/win/com.rs";
+pub(crate) const COM_RS: &str = "crates/sake/src/win/ole32/com.rs";
 /// ゲストのヘッダ。
 pub(crate) const DDRAW_H: &str = "guest/ddraw.h";
 
@@ -78,7 +78,7 @@ pub(crate) fn com_vtables(repo: &Repo, report: &mut Report) {
     }
     let listed = repo.text(COM_RS);
     for table in &tables {
-        if !listed.contains(&format!("&super::ddraw::vtables::{},", table.item)) {
+        if !listed.contains(&format!("&crate::win::ddraw::vtables::{},", table.item)) {
             report.add(COM_RS, 1, format!("{} が INTERFACES に無い", table.item));
         }
         for (line, full) in &table.slots {

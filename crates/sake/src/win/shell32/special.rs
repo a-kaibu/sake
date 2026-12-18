@@ -1,0 +1,60 @@
+//! 特別なフォルダー (shell32 の `SHGetSpecialFolderPathA`)。
+//!
+//! 全て Windows 実機 (guest/krkrpaths.golden) で測った。
+//! - SHGetSpecialFolderPathA: CSIDL_PERSONAL は `C:\Users\<利用者>\Documents`、CSIDL_APPDATA は
+//!   `C:\Users\<利用者>\AppData\Roaming` を書いて TRUE。成功しても最後のエラーは ERROR_NO_TOKEN になる。
+//!   利用者の名前は機械ごとなので、sake の利用者は `sake` とする。
+
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows};
+use crate::end::End;
+use crate::guest::Va;
+
+/// 特別なフォルダーの関数。
+pub static APIS: [Api; 1] = [
+    api!("shell32", "SHGetSpecialFolderPathA", sh_get_special_folder_path_a),
+];
+
+/// 文書のフォルダー (CSIDL_PERSONAL)。
+const CSIDL_PERSONAL: u32 = 5;
+/// 利用者ごとのアプリケーションのデータ (CSIDL_APPDATA)。
+const CSIDL_APPDATA: u32 = 0x1A;
+
+/// 特別なフォルダー `folder` の道筋。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 測った CSIDL_PERSONAL・CSIDL_APPDATA でなければ `None`
+/// - 後: 利用者 `sake` のその道筋 @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+const fn folder_path(folder: u32) -> Option<&'static [u8]> {
+    match folder {
+        CSIDL_PERSONAL => Some(b"C:\\Users\\sake\\Documents"),
+        CSIDL_APPDATA => Some(b"C:\\Users\\sake\\AppData\\Roaming"),
+        _ => None,
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 測った二つでないフォルダー、作る指定 (fCreate)、書けない入れ物は `Unsupported`
+/// - 後: 道筋と終わりの 0 を書いて TRUE、最後のエラーは ERROR_NO_TOKEN @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 道筋を書いた後で最後のエラーを書く途中で止まる
+fn sh_get_special_folder_path_a(win: &mut Windows, env: &mut Env<'_>, at: At, [_owner, path, folder, create]: [u32; 4]) -> Result<Reply, End> {
+    const API: &str = "SHGetSpecialFolderPathA";
+    let Some(text) = folder_path(folder) else {
+        return Err(unsupported(API, "測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー"));
+    };
+    if create != 0 {
+        return Err(unsupported(API, "作る指定"));
+    }
+    let mut bytes = text.to_vec();
+    bytes.push(0);
+    if abi::write_bytes(win.process, env, Va::new(path), &bytes).or_fault()?.is_err() {
+        return Err(unsupported(API, "書けない入れ物"));
+    }
+    win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;
+    Ok(Reply::Return(TRUE))
+}

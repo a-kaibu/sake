@@ -5,67 +5,29 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
-mod affinity;
-mod interlocked;
-mod memstatus;
-mod fileversion;
-mod special;
-mod find;
-mod open;
-pub mod atoms;
 pub mod callback;
-pub mod codepage;
 mod calls;
-mod clock;
-mod dostime;
-mod findres;
-mod close;
-pub mod com;
-mod console;
 mod crt;
-mod ctype;
-mod dynamic;
 pub mod ddraw;
 pub mod dsound;
 mod env;
-mod environ;
-mod folders;
-mod exception;
-mod library;
-mod lstr;
-pub mod muldiv;
 pub mod error;
 pub use env::Env;
 use env::abi;
 pub mod gdi32;
+mod mpr;
+pub mod shell32;
+pub mod version;
+pub mod oleaut32;
+pub mod ole32;
+pub mod advapi32;
+pub mod kernel32;
 pub mod handles;
 mod modules;
-mod mutex;
-mod objects;
-mod nls;
-mod nls_table;
-pub mod path;
-mod process;
-mod profile;
 mod records;
-mod resource;
-mod seek;
 mod security;
-mod slots;
-mod heap;
-mod global;
-mod registry;
-mod semaphore;
-mod seh;
-mod priority;
-pub mod sync;
-mod threading;
 mod threads;
 pub mod user32;
-mod version;
-mod ole32;
-mod picture;
-pub mod vm;
 pub mod winmm;
 
 use abi::Guest;
@@ -186,7 +148,7 @@ enum GateTarget {
     Attach,
     /// 実装している関数 ([`api::TABLES`] の表の番号と位置)。
     Api(usize, usize),
-    /// 実装している COM の方法 ([`com::INTERFACES`] の番号と仮想関数の表の位置)。
+    /// 実装している COM の方法 ([`ole32::com::INTERFACES`] の番号と仮想関数の表の位置)。
     Method(usize, usize),
     /// 実装していない関数。
     Missing { module: String, symbol: String },
@@ -229,7 +191,7 @@ pub enum Pending {
     /// mutex の待機。合図を取れば持ち主になる。
     Mutex {
         /// 待っている mutex。
-        key: mutex::MutexKey,
+        key: kernel32::mutex::MutexKey,
     },
     /// クリティカルセクションの待機。起こされたら入り直す。
     Section {
@@ -306,7 +268,7 @@ pub enum Reply {
     /// ゲストの関数を呼び、戻ったら続きを処理する。
     Call(callback::Callback),
     /// 例外を配るか巻き戻す (RaiseException・RtlUnwind)。
-    Seh(seh::Request),
+    Seh(kernel32::seh::Request),
 }
 
 /// 一つの Windows プロセス。
@@ -317,7 +279,7 @@ pub struct Windows {
     handles: Handles,
     files: Files,
     /// 利用者の範囲の確保 (VirtualAlloc の領域、イメージ、スタック、ヒープなど): 先頭から確保へ。
-    allocations: BTreeMap<u32, vm::Allocation>,
+    allocations: BTreeMap<u32, kernel32::vm::Allocation>,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
     patched_pages: BTreeSet<u32>,
     threads: BTreeMap<ThreadId, ThreadState>,
@@ -342,16 +304,18 @@ pub struct Windows {
     /// 既定の ANSI コードページ。
     code_page: crate::run::CodePage,
     /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
-    sorting: codepage::compare::Sorting,
+    sorting: kernel32::compare::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
     current_dir: crate::host::HostPath,
     /// プロセスのエラーモード (SetErrorMode)。
     error_mode: u32,
     /// スレッドごとの COM の初期化の回数。
-    co_init: ole32::Com,
-    pictures: picture::Pictures,
+    co_init: ole32::coinit::Com,
+    pictures: oleaut32::picture::Pictures,
+    /// HGLOBAL の上の流れ。
+    streams: ole32::stream::Streams,
     /// ファイルの検索のハンドル。
-    finds: find::Finds,
+    finds: kernel32::find::Finds,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
@@ -359,21 +323,21 @@ pub struct Windows {
     /// 読み込んだ DLL (初期化の順)。
     modules: Vec<modules::Module>,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
-    sections: BTreeMap<u32, sync::Section>,
+    sections: BTreeMap<u32, kernel32::sync::Section>,
     /// イベントと mutex の名前空間とハンドルの数。
-    objects: objects::Objects,
+    objects: kernel32::objects::Objects,
     /// mutex。
-    mutexes: mutex::Mutexes,
+    mutexes: kernel32::mutex::Mutexes,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
-    table_modules: dynamic::TableModules,
+    table_modules: kernel32::dynamic::TableModules,
     /// `TlsAlloc` の番号。
-    slots: slots::Slots,
+    slots: kernel32::slots::Slots,
     /// 実行ファイルのパスとコマンド行。
-    process_text: process::Process,
+    process_text: kernel32::process::Process,
     /// 環境変数。
-    environment: environ::Environment,
+    environment: kernel32::environ::Environment,
     /// コンソールの制御の知らせ。
-    console: console::Console,
+    console: kernel32::console::Console,
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     top_filter: u32,
     /// ウィンドウとメッセージ。
@@ -381,17 +345,17 @@ pub struct Windows {
     /// GDI のオブジェクト。
     gdi: gdi32::Gdi,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
-    heaps: heap::Heaps,
+    heaps: kernel32::heap::Heaps,
     /// Global と Local のメモリの動かせるブロック。
-    globals: global::Globals,
+    globals: kernel32::global::Globals,
     /// レジストリ。
-    registry: registry::Registry,
+    registry: advapi32::registry::Registry,
     /// グローバルのアトムの表。
-    atoms: atoms::Atoms,
+    atoms: kernel32::atoms::Atoms,
     /// 開いた音の出力装置。
     winmm: winmm::Winmm,
     /// COM のオブジェクトの領域。
-    com: com::Com,
+    com: ole32::com::Com,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
     dsound: dsound::Dsound,
@@ -506,32 +470,33 @@ impl Windows {
             image_resources: None,
             image_handlers: crate::pe::Handlers::Any,
             code_page,
-            sorting: codepage::compare::Sorting::Unready,
+            sorting: kernel32::compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
             error_mode: 0,
-            co_init: ole32::Com::default(),
-            pictures: picture::Pictures::default(),
-            finds: find::Finds::default(),
+            co_init: ole32::coinit::Com::default(),
+            pictures: oleaut32::picture::Pictures::default(),
+            streams: ole32::stream::Streams::default(),
+            finds: kernel32::find::Finds::default(),
             tls: None,
             sections: BTreeMap::new(),
-            objects: objects::Objects::default(),
-            mutexes: mutex::Mutexes::default(),
-            table_modules: dynamic::TableModules::new(),
-            slots: slots::Slots::default(),
-            process_text: process::Process::default(),
-            environment: environ::Environment::default(),
-            console: console::Console::default(),
+            objects: kernel32::objects::Objects::default(),
+            mutexes: kernel32::mutex::Mutexes::default(),
+            table_modules: kernel32::dynamic::TableModules::new(),
+            slots: kernel32::slots::Slots::default(),
+            process_text: kernel32::process::Process::default(),
+            environment: kernel32::environ::Environment::default(),
+            console: kernel32::console::Console::default(),
             top_filter: 0,
             libraries,
             modules: Vec::new(),
             user: user32::User::default(),
             gdi: gdi32::Gdi::default(),
-            heaps: heap::Heaps::default(),
-            globals: global::Globals::default(),
-            registry: registry::Registry::default(),
-            atoms: atoms::Atoms::default(),
+            heaps: kernel32::heap::Heaps::default(),
+            globals: kernel32::global::Globals::default(),
+            registry: advapi32::registry::Registry::default(),
+            atoms: kernel32::atoms::Atoms::default(),
             winmm: winmm::Winmm::new(speakers),
-            com: com::Com::default(),
+            com: ole32::com::Com::default(),
             ddraw: ddraw::Ddraw::default(),
             dsound: dsound::Dsound::default(),
         };
@@ -571,7 +536,7 @@ impl Windows {
         win.peb = peb;
 
         win.place_process_text(env, program)?.map_err(End::Limit)?;
-        folders::system_directories(env)?;
+        kernel32::folders::system_directories(env)?;
 
         let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
         for (slot, object) in win.std_handles.iter_mut().zip(streams) {
@@ -780,10 +745,10 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 後: 例外の入れ子なら入口 5、巻き戻しの入れ子なら入口 6 のアドレス
-    fn nested_gate(&self, nested: seh::Nested) -> u32 {
+    fn nested_gate(&self, nested: kernel32::seh::Nested) -> u32 {
         let index = match nested {
-            seh::Nested::Exception => 5,
-            seh::Nested::Unwind => 6,
+            kernel32::seh::Nested::Exception => 5,
+            kernel32::seh::Nested::Unwind => 6,
         };
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(index))
     }
@@ -803,8 +768,8 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: なし
     /// - 後: 入口 5 なら例外、入口 6 なら巻き戻しの入れ子。他は `None`
-    fn nested_of(&self, addr: u32) -> Option<seh::Nested> {
-        [seh::Nested::Exception, seh::Nested::Unwind].into_iter().find(|nested| self.nested_gate(*nested) == addr)
+    fn nested_of(&self, addr: u32) -> Option<kernel32::seh::Nested> {
+        [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| self.nested_gate(*nested) == addr)
     }
 
     /// 知らせの入口のアドレス (境界の入口 3)。

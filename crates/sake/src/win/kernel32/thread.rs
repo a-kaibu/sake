@@ -1,0 +1,94 @@
+//! スレッド (kernel32 の CreateThread・GetExitCodeThread・GetCurrentThreadId)。
+
+use kome::Resource;
+
+use crate::win::error::{STILL_ACTIVE, WinError};
+use crate::win::handles::{Handle, Object};
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::{Env, Reply, Windows, access_violation, state};
+use crate::end::End;
+use crate::guest::Va;
+
+/// 関数の表。
+pub static APIS: [Api; 3] = [
+    api!("kernel32", "GetCurrentThreadId", get_current_thread_id),
+    api!("kernel32", "CreateThread", create_thread),
+    api!("kernel32", "GetExitCodeThread", get_exit_code_thread),
+];
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: スレッドの状態が無ければ内部の不変条件の違反
+/// - 後: 呼んだスレッドの番号
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn get_current_thread_id(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
+    let id = win.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
+    Ok(Reply::Return(id))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: セキュリティ属性か CREATE_SUSPENDED の他の作成のフラグなら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反
+/// - 後: スレッドを (CREATE_SUSPENDED なら止めて) 作ってハンドルを返し、求めれば ID を書く (書けなければスレッドは動いたまま access violation)。作れなければ ERROR_NOT_ENOUGH_MEMORY で 0
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
+/// - 順序: スレッドを作ってからハンドルを作り、その後で ID を書く
+fn create_thread(
+    win: &mut Windows,
+    env: &mut Env<'_>,
+    at: At,
+    [security, stack, start, parameter, flags, id_out]: [u32; 6],
+) -> Result<Reply, End> {
+    const API: &str = "CreateThread";
+    if security != 0 {
+        return Err(unsupported(API, "セキュリティ属性の指定"));
+    }
+    let begin = match flags {
+        0 => kome::Start::Ready,
+        CREATE_SUSPENDED => kome::Start::Suspended,
+        _ => return Err(unsupported(API, "CREATE_SUSPENDED の他の作成フラグ")),
+    };
+    let stack = if stack == 0 { win.default_stack } else { stack };
+    let id = match win.spawn(env, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach, begin)? {
+        Ok(id) => id,
+        Err(_) => return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
+    };
+    let handle = win.handles.insert(Object::Thread(id)).ok_or(End::Limit(Resource::HostMemory))?;
+    win.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
+    if id_out != 0 {
+        // ID は作成の後に呼び出し元のスレッドの中で書く。書けなければ、スレッドは動いたまま例外になる。
+        if let Err(fault) = abi::write_u32(win.process, env, Va::new(id_out), id).or_fault()? {
+            return Ok(Reply::Raise(access_violation(at.eip, fault)));
+        }
+    }
+    Ok(Reply::Return(handle.0))
+}
+
+/// CreateThread の CREATE_SUSPENDED。
+pub(super) const CREATE_SUSPENDED: u32 = 0x4;
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 疑似ハンドルなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
+/// - 後: 終了コード (まだ動いていれば STILL_ACTIVE) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE で FALSE
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, code_out]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetExitCodeThread";
+    pseudo(API, handle)?;
+    let id = match win.handles.get(Handle(handle)) {
+        Some(Object::Thread(id)) => id,
+        Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
+            return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+        }
+    };
+    let code = win.records.code(id).ok_or(state("スレッドのハンドルに記録が無い"))?.unwrap_or(STILL_ACTIVE);
+    // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。
+    if let Err(fault) = abi::write_u32(win.process, env, Va::new(code_out), code).or_fault()? {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    }
+    Ok(Reply::Return(TRUE))
+}

@@ -3551,7 +3551,6 @@ name = "IPicture::Release"
 contract = "参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない。"
 unsupported = [
     "絵でないポインタ",
-    "流れか絵でないポインタ",
     "消えた絵のビットマップ",
     "DC に選んである絵のビットマップ",
 ]
@@ -3621,7 +3620,6 @@ name = "IStream::Release"
 contract = "参照を一つ減らして残りの数を返す。0 になれば HGLOBAL を GlobalFree と同じく解放し (後の GlobalSize は 0 と ERROR_INVALID_HANDLE)、最後のエラーを 0 にする。"
 unsupported = [
     "流れでないポインタ",
-    "流れか絵でないポインタ",
 ]
 verified = ["olepicture.golden: picture.release"]
 

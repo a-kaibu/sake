@@ -6,15 +6,15 @@
 
 use crate::{Repo, Report, Rule};
 
-const SYNC: &str = "crates/sake/src/win/sync.rs";
+const SYNC: &str = "crates/sake/src/win/kernel32/sync.rs";
 const CALLS: &str = "crates/sake/src/win/calls.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
 const KEEPS: [(&str, &str, &str); 5] = [
     (SYNC, "env.kernel.signal(win.process, wake, SignalOp::Set(1))?;", "抜けたスレッドが、待つスレッドを起こさない"),
     (SYNC, "WaitOutcome::Signaled { .. } => enter(win, env, at, cs, true),", "起こされたスレッドが入り直さない"),
-    (CALLS, "let reply = super::sync::woken(self, env, at, cs, outcome)?;", "セクションの待ちが解けても、入り直しを経ずに戻る"),
-    (CALLS, "super::sync::abandon(self, cs)?;", "待ったまま終わったスレッドを、待つスレッドに数え続ける"),
+    (CALLS, "let reply = super::kernel32::sync::woken(self, env, at, cs, outcome)?;", "セクションの待ちが解けても、入り直しを経ずに戻る"),
+    (CALLS, "super::kernel32::sync::abandon(self, cs)?;", "待ったまま終わったスレッドを、待つスレッドに数え続ける"),
     (CALLS, "self.sections.clear();", "終わったプロセスのセクションの状態が残る"),
 ];
 
@@ -42,7 +42,7 @@ fn no_retry(repo: &mut Repo) {
 
 /// 自己試験: 待ったまま終わったスレッドを数え続ける。
 fn no_abandon(repo: &mut Repo) {
-    repo.edit(CALLS, |text| text.replace(&["super::sync::abandon(self, ", "cs)?;"].concat(), "let _ = cs;"));
+    repo.edit(CALLS, |text| text.replace(&["super::kernel32::sync::abandon(self, ", "cs)?;"].concat(), "let _ = cs;"));
 }
 
 /// 規則。

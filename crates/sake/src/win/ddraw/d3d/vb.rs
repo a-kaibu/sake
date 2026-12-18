@@ -30,7 +30,7 @@ pub(in crate::win::ddraw) fn create_vertex_buffer(win: &mut Windows, env: &mut E
     let stride = fvf_stride(fvf);
     let size = stride.checked_mul(numverts).ok_or(unsupported(API, "大きすぎる頂点バッファ"))?;
     let reserved = align_up(size.max(1), PAGE).ok_or(unsupported(API, "大きすぎる頂点バッファ"))?;
-    let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
+    let base = win.allocate(env, reserved, crate::win::kernel32::vm::Origin::Surface)?.map_err(End::Limit)?;
     let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { device, fvf, numverts, memory: base.get() });
     let addr = new_object(win, env, &super::super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;
     adopt(win, API, device)?;

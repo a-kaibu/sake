@@ -10,7 +10,7 @@
 
 use crate::{Repo, Report, Rule};
 
-const ATOMS_RS: &str = "crates/sake/src/win/atoms.rs";
+const ATOMS_RS: &str = "crates/sake/src/win/kernel32/atoms.rs";
 const USER_API_RS: &str = "crates/sake/src/win/user32/api.rs";
 const CALLS_RS: &str = "crates/sake/src/win/calls.rs";
 

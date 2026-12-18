@@ -10,7 +10,7 @@ use super::legacy::{query_interface_versioned, create_surface4, create_surface2,
 use super::tex::{get_texture, get_texture_stage_state, set_texture, set_texture_stage_state};
 use super::surface::{add_overlay_dirty_rect, blt_batch, enum_overlay_z_orders, get_overlay_position, initialize_surface, set_overlay_position, set_surface_desc, update_overlay, update_overlay_display, update_overlay_z_order, add_attached_surface, blt, blt_fast, change_uniqueness_value, delete_attached_surface, enum_attached_surfaces, flip, free_private_data, get_attached_surface, get_blt_status, get_caps, get_clip_list, get_clipper, get_color_key, get_dc, get_dd_interface, get_entries, get_flip_status, get_hwnd, get_lod, get_palette, get_pixel_format, get_priority, get_private_data, get_surface_desc, get_uniqueness_value, is_lost, lock, page_lock, page_unlock, query_interface_surface, query_interface_clipper, query_interface_palette, initialize_clipper, initialize_palette, is_clip_list_changed, release_dc, restore, set_clip_list, set_clipper, set_color_key, set_entries, set_hwnd, set_lod, set_palette, set_priority, set_private_data, surface_get_caps, unlock, wait_for_vertical_blank};
 use crate::win::api::{Api, api};
-use crate::win::com::{Interface, Slot};
+use crate::win::ole32::com::{Interface, Slot};
 
 /// IDirectDraw7。
 pub static IDIRECTDRAW7: Interface = Interface {

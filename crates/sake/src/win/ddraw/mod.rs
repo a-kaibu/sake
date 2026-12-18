@@ -1,7 +1,7 @@
 //! DirectDraw 7: ddraw.dll の `DirectDrawCreateEx` と、IDirectDraw7・IDirectDraw・
 //! IDirectDrawSurface7・IDirectDrawPalette・IDirectDrawClipper の方法。
 //!
-//! オブジェクトはゲストのメモリの COM の区画 ([`super::com`]) で、その番地から状態を引く。面の画素は
+//! オブジェクトはゲストのメモリの COM の区画 ([`super::ole32::com`]) で、その番地から状態を引く。面の画素は
 //! ゲストのメモリに置き、Lock はその番地を返す。主面への転送は、クリッパのウィンドウの面へ書いて
 //! ホストへ見せる。返す値は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 

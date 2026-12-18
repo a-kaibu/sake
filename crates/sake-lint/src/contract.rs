@@ -102,9 +102,9 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
         no_library,
         own_check,
         // 49 個ある名前の試験を、名前だけで指す (どの試験が確かめるか決まらない)。
-        |repo| repo.edit("crates/sake/src/win/mutex.rs", |text| text.replacen("@test(sake::mutex mutex::the_default_host_matches_windows)", "@test(the_default_host_matches_windows)", 1)),
+        |repo| repo.edit("crates/sake/src/win/kernel32/mutex.rs", |text| text.replacen("@test(sake::mutex mutex::the_default_host_matches_windows)", "@test(the_default_host_matches_windows)", 1)),
         // 無い試験の識別で指す (binary が違う)。
-        |repo| repo.edit("crates/sake/src/win/mutex.rs", |text| text.replacen("@test(sake::mutex mutex::the_default_host_matches_windows)", "@test(sake::heap mutex::the_default_host_matches_windows)", 1)),
+        |repo| repo.edit("crates/sake/src/win/kernel32/mutex.rs", |text| text.replacen("@test(sake::mutex mutex::the_default_host_matches_windows)", "@test(sake::heap mutex::the_default_host_matches_windows)", 1)),
         // 一覧に無いファイルに、契約の無い関数を足す。
         |repo| repo.append("crates/sake-cpu/src/fresh.rs", "/// 足す。\nfn plus(a: u32) -> u32 { a }"),
         // 書き込むのに「変える」が「なし」の契約。

@@ -15,9 +15,9 @@ mod sjispath {
     use proptest::prelude::*;
     use sake::host::fake::Behavior;
     use sake::run::CodePage;
-    use sake::win::codepage::cp932::{Invalid, decode};
+    use sake::win::kernel32::codepage::cp932::{Invalid, decode};
     use sake::host::HostPath;
-    use sake::win::path::{FullName, PathError, full_name, resolve};
+    use sake::win::kernel32::path::{FullName, PathError, full_name, resolve};
     use sake_testkit::{SJISPATH, SJISPATH_EXIT, SJISPATH_GOLDEN};
 
     #[test]

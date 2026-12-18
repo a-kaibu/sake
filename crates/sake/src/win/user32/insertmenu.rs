@@ -21,8 +21,8 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
-use crate::win::codepage::cp932::{self, Invalid};
-use crate::win::codepage::{ansi, western, western_unit};
+use crate::win::kernel32::codepage::cp932::{self, Invalid};
+use crate::win::kernel32::codepage::{ansi, western, western_unit};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 

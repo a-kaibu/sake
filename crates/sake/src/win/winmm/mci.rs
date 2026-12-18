@@ -10,7 +10,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::folders::read_name;
+use crate::win::kernel32::folders::read_name;
 use crate::win::{Env, Reply, Windows};
 
 /// 実装している MCI の関数。

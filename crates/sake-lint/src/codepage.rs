@@ -2,7 +2,7 @@
 //! 表や、他の資料 (WHATWG の Shift_JIS の表など) から作った表を製品に入れると、実機と違う文字が
 //! 黙って混ざる (WHATWG は変換できない列を U+FFFD にし、私用領域を変換しない)。
 //!
-//! - 変換の所 (crates/sake/src/win/codepage/) は、表を `OUT_DIR` の生成物から取り込む。
+//! - 変換の所 (crates/sake/src/win/kernel32/codepage/) は、表を `OUT_DIR` の生成物から取り込む。
 //! - build.rs は guest/cp932.golden から表を作り、golden をビルドの識別のハッシュに含める。
 //! - 製品のコードは、表の名前 (`SINGLE`・`ENCODE`・`COMPOSITE`・`PAGES`・`CP932_INFO`) の static を
 //!   自分で定めない。encoding_rs を製品の依存にしない (試験だけが使う)。
@@ -10,9 +10,9 @@
 use crate::{Repo, Report, Rule};
 
 /// 932 の変換。
-const CP932_RS: &str = "crates/sake/src/win/codepage/cp932.rs";
+const CP932_RS: &str = "crates/sake/src/win/kernel32/codepage/cp932.rs";
 /// コードページの関数。
-const CODEPAGE_RS: &str = "crates/sake/src/win/codepage/mod.rs";
+const CODEPAGE_RS: &str = "crates/sake/src/win/kernel32/codepage/mod.rs";
 /// 表を作る build script。
 const BUILD_RS: &str = "crates/sake/build.rs";
 /// sake の依存。

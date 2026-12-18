@@ -47,6 +47,8 @@ pub mod seq;
 mod proofs;
 #[cfg(test)]
 mod geometry_tests;
+pub(super) mod resource;
+pub(super) mod bytemap;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroU64;

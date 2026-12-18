@@ -2,12 +2,12 @@
 //! までの並びを全て集める `runs` (確定と確定の取り消しの戻しに使う) を使うと、大きな予約の中の
 //! 一ページを問うたびに確保の全てのマッピングを読んで集める (こたのレビュー ada52fb7 §3)。
 //!
-//! crates/sake/src/win/vm.rs の `fn virtual_query` の本体で `.runs(` を使わない。
+//! crates/sake/src/win/kernel32/vm.rs の `fn virtual_query` の本体で `.runs(` を使わない。
 
 use crate::{Repo, Report, Rule};
 
 /// 問い合わせの実装。
-const FILE: &str = "crates/sake/src/win/vm.rs";
+const FILE: &str = "crates/sake/src/win/kernel32/vm.rs";
 
 /// 問い合わせの関数の始まり。
 const START: &str = "pub fn virtual_query(";

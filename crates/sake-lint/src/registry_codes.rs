@@ -1,13 +1,13 @@
 //! レジストリの関数は最後のエラーを変えない (guest/registry.golden: 各行の前に 1234 にした最後の
 //! エラーが、成功でも失敗でもそのまま残る)。関数の値がエラーの番号そのもの。
 //!
-//! レジストリの実装 (crates/sake/src/win/registry.rs) で、最後のエラーを書く道 (`.fail(`・
+//! レジストリの実装 (crates/sake/src/win/advapi32/registry.rs) で、最後のエラーを書く道 (`.fail(`・
 //! `set_last_error`) と、最後のエラーの型 (`WinError`) を使わない。
 
 use crate::{Repo, Report, Rule};
 
 /// レジストリの実装。
-const FILE: &str = "crates/sake/src/win/registry.rs";
+const FILE: &str = "crates/sake/src/win/advapi32/registry.rs";
 
 /// 最後のエラーを書く印。
 const MARKS: [&str; 3] = [".fail(", "set_last_error", "WinError"];

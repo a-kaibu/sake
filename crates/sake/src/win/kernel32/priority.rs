@@ -1,0 +1,118 @@
+//! スレッドの進め方 (kernel32 の `GetCurrentThread`・`SetThreadPriority`・`Sleep`・`ResumeThread`)。
+//!
+//! SDL 1.2 の音のスレッドは、始めに自分の優先度を THREAD_PRIORITY_HIGHEST にする
+//! (guest/semaphore.golden)。sake のスレッドの進め方は優先度で変わらないので、優先度は受け入れるだけ。
+//! `Sleep` は何も待たない期限つきの待機で、期限まで呼んだスレッドを止める (SDL_Delay)。
+
+use crate::win::api::{Api, At, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
+use crate::win::error::WinError;
+use crate::win::handles::{Handle, Object};
+use kome::{Interruptible, WaitMode, WaitStart};
+
+use crate::win::{Env, Pending, Reply, Windows};
+use crate::end::or_limit;
+use crate::end::End;
+
+/// スレッドの疑似ハンドルと優先度の関数。
+pub static APIS: [Api; 4] = [
+    api!("kernel32", "ResumeThread", resume_thread),
+    api!("kernel32", "GetCurrentThread", get_current_thread),
+    api!("kernel32", "SetThreadPriority", set_thread_priority),
+    api!("kernel32", "Sleep", sleep),
+];
+
+/// 受け入れる優先度 (THREAD_PRIORITY_IDLE・LOWEST・BELOW_NORMAL・NORMAL・ABOVE_NORMAL・HIGHEST・TIME_CRITICAL)。
+const PRIORITIES: [i32; 7] = [-15, -2, -1, 0, 1, 2, 15];
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 呼んだスレッドの疑似ハンドル 0xFFFFFFFE
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn get_current_thread(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return(CURRENT_THREAD))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 疑似ハンドルかスレッドのハンドルで、決まった優先度なら TRUE (進め方は変えない)。他の優先度は ERROR_INVALID_PARAMETER、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn set_thread_priority(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, priority]: [u32; 2]) -> Result<Reply, End> {
+    let thread = handle == CURRENT_THREAD || matches!(win.handles.get(Handle(handle)), Some(Object::Thread(_)));
+    if !thread {
+        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    }
+    if !PRIORITIES.contains(&priority.cast_signed()) {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    }
+    Ok(Reply::Return(TRUE))
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 0 なら直ぐに戻る。INFINITE なら戻らない。他は今から `millis` ミリ秒後の期限まで呼んだスレッドを止める (戻る値は無い)。待ちを始められなければ直ぐに戻る
+/// - 変える: env
+/// - 失敗: 変えうる env — 待ちを始める途中で止まる
+fn sleep(_: &mut Windows, env: &mut Env<'_>, at: At, [millis]: [u32; 1]) -> Result<Reply, End> {
+    let deadline = crate::win::kernel32::wait::deadline_after(env, millis);
+    match or_limit(env.kernel.wait(at.thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
+        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
+        Ok(WaitStart::Done(_)) | Err(_) => Ok(Reply::Return(0)),
+    }
+}
+
+/// スレッドを指すハンドルの指す先。
+#[derive(Clone, Copy, Debug)]
+pub(in crate::win) enum Aimed {
+    /// 動いているスレッド (止まっているものも含む)。
+    Live(kome::ThreadId),
+    /// 終わったスレッド。
+    Exited,
+    /// スレッドでないハンドルか、無いハンドル。
+    NotThread,
+}
+
+/// スレッドの関数に渡されたハンドルの指す先を引く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 現在のプロセスの疑似ハンドルかレジストリのキーのハンドルなら `Unsupported`
+/// - 後: 現在のスレッドの疑似ハンドルは呼んだスレッド、スレッドのハンドルは記録のスレッド (終わっていれば `Exited`)、他は `NotThread`
+/// - 失敗: 何も変えない
+pub(in crate::win) fn aimed(win: &Windows, api: &'static str, at: At, handle: u32) -> Result<Aimed, End> {
+    if handle == CURRENT_THREAD {
+        return Ok(Aimed::Live(at.thread));
+    }
+    if handle == CURRENT_PROCESS {
+        return Err(unsupported(api, "現在のプロセスの疑似ハンドル"));
+    }
+    match win.handles.get(Handle(handle)) {
+        Some(Object::Thread(id)) => Ok(win.records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
+        Some(Object::Key(_)) => Err(unsupported(api, "レジストリのキーのハンドル")),
+        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
+            Ok(Aimed::NotThread)
+        }
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: 現在のプロセスの疑似ハンドルとレジストリのキーのハンドルは `Unsupported`。kome の失敗なら `End`
+/// - 後: 前の停止の数を返して一つ減らす。止まっていないスレッド (自分の疑似ハンドル・終わったスレッドを含む) は 0 で最後のエラーを変えない。スレッドでないハンドルは ERROR_INVALID_HANDLE で 0xFFFFFFFF (guest/suspended.golden) @test(the_suspended_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+fn resume_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    match aimed(win, "ResumeThread", at, handle)? {
+        Aimed::Live(thread) => match env.kernel.unsuspend_thread(thread) {
+            Ok(previous) => Ok(Reply::Return(previous)),
+            Err(kome::Error::Refused(kome::Refusal::NotSuspended)) => Ok(Reply::Return(0)),
+            Err(error) => Err(End::from(error)),
+        },
+        Aimed::Exited => Ok(Reply::Return(0)),
+        Aimed::NotThread => win.fail(env, at.thread, WinError::INVALID_HANDLE, u32::MAX),
+    }
+}

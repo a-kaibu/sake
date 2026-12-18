@@ -1,0 +1,312 @@
+//! COM のオブジェクト: ゲストのメモリに置く仮想関数の表 (vtable) と、オブジェクトの番地。
+//!
+//! 一つのインターフェイスは [`Interface`] の表で、並びは SDK のヘッダの宣言の順と同じである。
+//! 実装した方法は境界の入口 ([`crate::win::GateTarget::Method`]) に、実装していない方法は実装していない
+//! import と同じ入口 ([`crate::win::GateTarget::Missing`]) に結びつく。表はインターフェイスごとに一度だけ
+//! ゲストのメモリに置き、オブジェクトは先頭の語がその表を指す 16 バイトの区画である。
+
+use crate::win::abi::{self, Guest};
+use std::collections::BTreeMap;
+
+use kome::Resource;
+
+use crate::win::api::Api;
+use crate::win::{Env, GateTarget, Windows, state};
+use crate::end::End;
+use crate::guest::{GRANULE, Va};
+
+/// 仮想関数の表の一つの位置。
+#[derive(Clone, Copy, Debug)]
+pub enum Slot {
+    /// 実装した方法 (名前は `インターフェイス::方法`、引数の数は this を含む)。
+    Api(Api),
+    /// 実装していない方法 (呼ばれたら実装していない import として止まる)。
+    Missing(&'static str),
+}
+
+/// 一つのインターフェイス。
+#[derive(Debug)]
+pub struct Interface {
+    /// モジュール (小文字、拡張子なし)。
+    pub module: &'static str,
+    /// インターフェイスの名前。
+    pub name: &'static str,
+    /// 仮想関数の表。
+    pub slots: &'static [Slot],
+}
+
+/// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
+pub static INTERFACES: [&Interface; 19] = [
+    &crate::win::dsound::vtables::IDIRECTSOUND,
+    &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
+    &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
+    &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER_UNKNOWN,
+    &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY,
+    &crate::win::dsound::vtables::IDIRECTSOUNDNOTIFY_UNKNOWN,
+    &crate::win::ddraw::vtables::IDIRECTDRAW7,
+    &crate::win::ddraw::vtables::IDIRECT3D7,
+    &crate::win::ddraw::vtables::IDIRECT3DDEVICE7,
+    &crate::win::ddraw::vtables::IDIRECT3DVERTEXBUFFER7,
+    &crate::win::ddraw::vtables::IDIRECTDRAW,
+    &crate::win::ddraw::vtables::IDIRECTDRAW4,
+    &crate::win::ddraw::vtables::IDIRECTDRAW2,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE1,
+    &crate::win::ddraw::vtables::IDIRECTDRAWSURFACE7,
+    &crate::win::ddraw::vtables::IDIRECTDRAWPALETTE,
+    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,
+    &crate::win::ole32::stream::ISTREAM,
+    &crate::win::oleaut32::picture::IPICTURE,
+];
+
+/// インターフェイスの番号。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 表に無いインターフェイスなら `None`
+/// - 後: インターフェイスの表の中の番号 (同じ静的な値かで比べる) @test(the_ddraw_scenario_matches_windows)
+pub fn index_of(interface: &'static Interface) -> Option<usize> {
+    INTERFACES.iter().position(|known| core::ptr::eq(*known, interface))
+}
+
+/// 実装した方法。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 番号か欄が表の外、または実装していない欄なら `None`
+/// - 後: インターフェイス `interface` の欄 `slot` の実装 @test(the_ddraw_scenario_matches_windows)
+pub fn method(interface: usize, slot: usize) -> Option<&'static Api> {
+    match INTERFACES.get(interface)?.slots.get(slot)? {
+        Slot::Api(api) => Some(api),
+        Slot::Missing(_) => None,
+    }
+}
+
+/// オブジェクトの区画の大きさ。
+const OBJECT: u32 = 16;
+
+/// ゲストのメモリの COM の領域。
+#[derive(Debug, Default)]
+pub struct Com {
+    /// インターフェイスの番号から、ゲストに置いた仮想関数の表へ。
+    vtables: BTreeMap<usize, u32>,
+    /// 空いた区画。
+    free: Vec<u32>,
+    /// 今の確保の領域の次に使う番地と終わり。
+    cursor: Option<(u32, u32)>,
+}
+
+impl Windows {
+    /// COM の領域から `len` バイト (16 の倍数に切り上げる) を確保する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 大きさがあふれる、確保の粒度より大きい、または区画の終わりを表せなければ `End`。空きが無い・確定できなければ `Ok(Err(資源))`
+    /// - 後: 今の領域に収まればそこから、収まらなければ新しい粒度の領域を確定してその先頭から、16 の倍数に切り上げた `len` バイトの番地
+    /// - 変える: env, self.com, self.allocations
+    /// - 失敗: 変えうる env, self.allocations — 新しい領域を確定した後で止まる (領域は使われずに残る)
+    fn com_bytes(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<u32, Resource>, End> {
+        let len = len.div_ceil(OBJECT).checked_mul(OBJECT).ok_or(state("COM の区画の大きさ"))?;
+        if let Some((next, end)) = self.com.cursor
+            && let Some(after) = next.checked_add(len).filter(|after| *after <= end)
+        {
+            self.com.cursor = Some((after, end));
+            return Ok(Ok(next));
+        }
+        if len > GRANULE {
+            return Err(state("COM の区画が確保の粒度より大きい"));
+        }
+        let base = match self.allocate(env, GRANULE, crate::win::kernel32::vm::Origin::Com)? {
+            Ok(base) => base,
+            Err(resource) => return Ok(Err(resource)),
+        };
+        let end = base.get().checked_add(GRANULE).ok_or(state("COM の領域の終わり"))?;
+        self.com.cursor = Some((base.get().checked_add(len).ok_or(state("COM の区画"))?, end));
+        Ok(Ok(base.get()))
+    }
+
+    /// インターフェイスの仮想関数の表を (無ければ置いて) 返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 無いインターフェイス、境界の入口を作れない、大きさを表せない、または表を書けなければ `End`。区画を確保できなければ `Ok(Err(資源))`
+    /// - 後: インターフェイスの仮想関数の表の番地。無ければ各欄の入口 (実装か、無いことを知らせる入口) を並べて置き、覚える
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 入口や区画を作った後で止まる
+    fn vtable(&mut self, env: &mut Env<'_>, interface: usize) -> Result<Result<u32, Resource>, End> {
+        if let Some(addr) = self.com.vtables.get(&interface) {
+            return Ok(Ok(*addr));
+        }
+        let spec = INTERFACES.get(interface).ok_or(state("無いインターフェイス"))?;
+        let mut words = Vec::with_capacity(spec.slots.len().saturating_mul(4));
+        for (at, slot) in spec.slots.iter().enumerate() {
+            let target = match slot {
+                Slot::Api(_) => GateTarget::Method(interface, at),
+                Slot::Missing(name) => GateTarget::Missing { module: format!("{}.dll", spec.module), symbol: (*name).to_owned() },
+            };
+            let gate = self.gate_address(target).ok_or(End::Limit(Resource::Objects))?;
+            words.extend_from_slice(&gate.to_le_bytes());
+        }
+        let len = u32::try_from(words.len()).map_err(|_| state("仮想関数の表の大きさ"))?;
+        let addr = match self.com_bytes(env, len)? {
+            Ok(addr) => addr,
+            Err(resource) => return Ok(Err(resource)),
+        };
+        if abi::write_bytes(self.process, env, Va::new(addr), &words).or_fault()?.is_err() {
+            return Err(state("仮想関数の表を書けない"));
+        }
+        self.com.vtables.insert(interface, addr);
+        Ok(Ok(addr))
+    }
+
+    /// `interface` のオブジェクトの区画を作り、その番地 (ゲストに渡すポインタ) を返す。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 表に無いインターフェイス、表を作れない、またはオブジェクトを書けなければ `End`。区画を確保できなければ `Ok(Err(資源))`
+    /// - 後: 空いた区画 (無ければ新しい区画) の先頭に仮想関数の表の番地を書き、残りを 0 にしてその番地を返す
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 区画を取り出した後で書けずに止まる
+    pub(crate) fn com_new(&mut self, env: &mut Env<'_>, interface: &'static Interface) -> Result<Result<u32, Resource>, End> {
+        let index = index_of(interface).ok_or(state("表に無いインターフェイス"))?;
+        let vtable = match self.vtable(env, index)? {
+            Ok(vtable) => vtable,
+            Err(resource) => return Ok(Err(resource)),
+        };
+        let addr = match self.com.free.pop() {
+            Some(addr) => addr,
+            None => match self.com_bytes(env, OBJECT)? {
+                Ok(addr) => addr,
+                Err(resource) => return Ok(Err(resource)),
+            },
+        };
+        let mut bytes = [0u8; 16];
+        bytes[..4].copy_from_slice(&vtable.to_le_bytes());
+        if abi::write_bytes(self.process, env, Va::new(addr), &bytes).or_fault()?.is_err() {
+            return Err(state("COM のオブジェクトを書けない"));
+        }
+        Ok(Ok(addr))
+    }
+
+    /// オブジェクトの区画を空ける (先頭の語を 0 にして、古いポインタからの呼び出しを捕まえる)。
+    ///
+    /// # 契約
+    /// - 前: `addr` は `com_new` が返して空けていない区画 @caller
+    /// - 拒む: 区画を 0 にできなければ `End` で何も覚えない
+    /// - 後: 区画の 16 バイトを 0 にして空きに足す
+    /// - 変える: env, self.com
+    /// - 失敗: 変えうる env — 書く途中で止まる
+    pub(crate) fn com_free(&mut self, env: &mut Env<'_>, addr: u32) -> Result<(), End> {
+        if abi::write_bytes(self.process, env, Va::new(addr), &[0u8; 16]).or_fault()?.is_err() {
+            return Err(state("COM のオブジェクトを消せない"));
+        }
+        self.com.free.push(addr);
+        Ok(())
+    }
+}
+
+/// S_OK。
+pub(in crate::win) const S_OK: u32 = 0;
+
+/// 参照の数を数える COM のオブジェクトの表 (区画の番地から、参照の数と値へ)。区画を作る・空けるのは caller。
+#[derive(Debug)]
+pub struct Counted<T> {
+    objects: BTreeMap<u32, (u32, T)>,
+}
+
+impl<T> Default for Counted<T> {
+    fn default() -> Self {
+        Self { objects: BTreeMap::new() }
+    }
+}
+
+impl<T: Copy> Counted<T> {
+    /// `addr` のオブジェクトの値。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 表にあればその値、無ければ None
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn counted_value(&self, addr: u32) -> Option<T> {
+        self.objects.get(&addr).map(|(_, value)| *value)
+    }
+
+    /// 区画 `addr` の新しいオブジェクトを参照 1 で覚える。
+    ///
+    /// # 契約
+    /// - 前: `addr` は作ったばかりの区画 @caller
+    /// - 拒む: なし
+    /// - 後: `addr` の参照は 1 で値は `value`
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn counted_insert(&mut self, addr: u32, value: T) {
+        self.objects.insert(addr, (1, value));
+    }
+
+    /// 参照を一つ減らし、0 になったら表から外す。区画を空けるのは caller。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 表に無いか参照が 0 なら `state` の失敗
+    /// - 後: 残りの数と、0 になったなら外した値 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn counted_release(&mut self, addr: u32) -> Result<(u32, Option<T>), End> {
+        let (refs, value) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
+        match released(*refs).ok_or(state("参照の数が 0 のオブジェクト"))? {
+            Released::Left(left) => {
+                *refs = left.get();
+                Ok((left.get(), None))
+            }
+            Released::Last => {
+                let value = *value;
+                self.objects.remove(&addr);
+                Ok((0, Some(value)))
+            }
+        }
+    }
+}
+
+/// 参照を一つ減らした後。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Released {
+    /// まだ参照が残る (残りの数)。
+    Left(core::num::NonZeroU32),
+    /// 最後の参照だった: オブジェクトを消す。
+    Last,
+}
+
+/// `refs` 個の参照から一つ減らした後 (IUnknown::Release の数え方)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 0 なら None、1 なら最後、他は一つ減らした残り @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
+    match refs.checked_sub(1) {
+        None => None,
+        Some(left) => match core::num::NonZeroU32::new(left) {
+            Some(left) => Some(Released::Left(left)),
+            None => Some(Released::Last),
+        },
+    }
+}
+
+/// ゲストへ書く。書けなければ扱わない使い方。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けなければ `End` (Windows で測っていない)
+/// - 後: `addr` へ `bytes` を書いた
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+pub(in crate::win) fn com_out(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
+    if addr == 0 || abi::write_bytes(win.process, env, Va::new(addr), bytes).or_fault()?.is_err() {
+        return Err(crate::win::api::unsupported(api, "NULL か書けない出力先"));
+    }
+    Ok(())
+}
+

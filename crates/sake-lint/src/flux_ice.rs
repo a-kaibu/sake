@@ -212,12 +212,12 @@ fn closure_tuple_filter(repo: &mut Repo) {
 
 /// 自己試験: VirtualQuery の並びの長さを take_while で数える。
 fn take_while_tuple(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/vm.rs", |text| format!("{text}\nfn broken(runs: &[(u32, bool)]) -> usize {{ runs.iter(){}_, kept)| *kept).count() }}\n", ".take_while(|("));
+    repo.edit("crates/sake/src/win/kernel32/vm.rs", |text| format!("{text}\nfn broken(runs: &[(u32, bool)]) -> usize {{ runs.iter(){}_, kept)| *kept).count() }}\n", ".take_while(|("));
 }
 
 /// 自己試験: 途中のキーを作る繰り返しで、match の値を入れ直す。
 fn reassigned(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/registry.rs", |text| {
+    repo.edit("crates/sake/src/win/advapi32/registry.rs", |text| {
         format!("{text}\nfn broken(registry: &mut Registry, at: KeyId) -> Result<KeyId, End> {{\n    let mut at = at;\n    at = match child(registry, \"x\", at, \"y\")? {{\n        Some(id) => id,\n        None => registry.add(at, \"y\", Known::All),\n    }};\n    Ok(at)\n}}\n")
     });
 }
@@ -236,7 +236,7 @@ fn guarded(repo: &mut Repo) {
 
 /// 自己試験: 測った誤りの一つを filter と map の続きで選ぶ。
 fn filter_then_map(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/ctype.rs", |text| {
+    repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
         format!("{text}\nfn broken(errors: &[(bool, WinError)]) -> Option<WinError> {{ errors.iter(){}holds, _)| *holds){}_, error)| error).next() }}\n", ".filter(|(", ".map(|&(")
     });
 }
@@ -265,7 +265,7 @@ fn sliced(repo: &mut Repo) {
 
 /// 自己試験: CONTEXT の拡張の部分を読み込む結果を `.ok()?` で読む。
 fn restore_read(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/seh/context.rs", |text| format!("{text}\nfn broken(cpu: &mut Cpu, image: &[u8; FX_BYTES]) -> Option<()> {{\n    cpu.{}image).ok()?;\n    Some(())\n}}\n", "fx_restore("));
+    repo.edit("crates/sake/src/win/kernel32/seh/context.rs", |text| format!("{text}\nfn broken(cpu: &mut Cpu, image: &[u8; FX_BYTES]) -> Option<()> {{\n    cpu.{}image).ok()?;\n    Some(())\n}}\n", "fx_restore("));
 }
 
 /// 自己試験: 符号付きで詰める演算を、組の配列の for 文の中の for 文で書く。
