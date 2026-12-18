@@ -1,4 +1,5 @@
 //! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt・StretchDIBits・SetDIBitsToDevice。
+use crate::win::division::floor_div;
 
 use crate::win::cases::Gdi32Case;
 use super::*;
@@ -211,17 +212,6 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     Ok(Reply::Return(TRUE))
 }
 
-/// 床への除算 (負でも小さい方へ)。`b` は 0 でない。
-///
-/// # 契約
-/// - 前: `b` は 0 でない
-/// - 拒む: なし
-/// - 後: `a / b` の床 (余りがあって符号が違えば商を 1 下げる)
-pub(super) fn floor_div(a: i64, b: i64) -> i64 {
-    let q = a.checked_div(b).unwrap_or(0);
-    let r = a.checked_rem(b).unwrap_or(0);
-    if r != 0 && (a < 0) != (b < 0) { q.wrapping_sub(1) } else { q }
-}
 
 /// GDI の PlgBlt: 転送元の矩形を平行四辺形に写す。
 ///

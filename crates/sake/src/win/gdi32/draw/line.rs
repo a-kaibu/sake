@@ -1,4 +1,5 @@
 //! 線: ペンの画素・ROP2・破線・太いペン・LineTo・Polyline・PolylineTo。
+use crate::win::division::ceil_div;
 
 use crate::win::cases::Gdi32Case;
 use super::*;
@@ -161,17 +162,6 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
     Ok(spots)
 }
 
-/// 天井への除算 (負の値でも天井)。
-///
-/// # 契約
-/// - 前: `divisor > 0`
-/// - 後: `value / divisor` を天井へ丸めた値
-/// - 変える: なし
-/// - 失敗: 何も変えない
-pub(super) fn ceil_div(value: i64, divisor: i64) -> i64 {
-    let answer = ceil_div128(i128::from(value), i128::from(divisor));
-    i64::try_from(answer).unwrap_or(i64::MAX)
-}
 
 /// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
 ///

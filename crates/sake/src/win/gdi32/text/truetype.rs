@@ -13,7 +13,7 @@
 //!   入れば灯す。走査線が画素の真ん中の間で矩形を横切るときはドロップアウトの画素を灯す (kikizake の
 //!   GDI.TEXT.BITMAP と同じ規則)。斜体の合成は y に 0x5700/2^16 を掛けたずらし。
 //! - 太字の合成は各画素に左の隣の値を足す (mono なら 1 まで)。
-
+use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdi32::text::font::Font;
 use crate::win::gdi32::text::ttf::{self, Ttf};
 
@@ -23,17 +23,9 @@ use crate::win::gdi32::text::ttf::{self, Ttf};
 /// - 前: d は正
 /// - 後: n / d の半分上の丸め
 fn rnd(n: i64, d: i64) -> i64 {
-    (n.checked_mul(2).unwrap_or(i64::MAX)).checked_add(d).unwrap_or(i64::MAX).div_euclid(d.checked_mul(2).unwrap_or(1))
+    floor_div(n.checked_mul(2).unwrap_or(i64::MAX).checked_add(d).unwrap_or(i64::MAX), d.checked_mul(2).unwrap_or(1))
 }
 
-/// n / d を切り上げる (d > 0)。
-///
-/// # 契約
-/// - 前: d は正
-/// - 後: n / d の切り上げ
-fn ceil(n: i64, d: i64) -> i64 {
-    n.checked_neg().unwrap_or(i64::MIN).div_euclid(d).checked_neg().unwrap_or(i64::MAX)
-}
 
 /// フォントと要求から決まる大きさの情報。
 #[derive(Clone, Copy, Debug)]
@@ -210,8 +202,8 @@ pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
     } else {
         (z.q(x0), z.q(x1))
     };
-    let a = ceil(l.checked_sub(32)?, 64);
-    let right = r.checked_add(32)?.div_euclid(64);
+    let a = ceil_div(l.checked_sub(32)?, 64);
+    let right = floor_div(r.checked_add(32)?, 64);
     let bold = if z.bold { 1 } else { 0 };
     let b = right.checked_sub(a)?.max(1).checked_add(bold)?;
     Some((a, b, w.checked_sub(a)?.checked_sub(b)?))
@@ -259,18 +251,18 @@ fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
     let (Some(mx), Some(my)) = (rs.iter().map(|x| x.0).min(), rs.iter().map(|x| x.1).min()) else {
         return Some(lit);
     };
-    let (bx, by) = (ceil(mx.wrapping_sub(32), 64), ceil(my.wrapping_sub(32), 64));
+    let (bx, by) = (ceil_div(mx.wrapping_sub(32), 64), ceil_div(my.wrapping_sub(32), 64));
     // 横切りのドロップアウトの画素ともう片方: 矩形の辺のある画素の真ん中より左なら右の画素がドロップアウト、
     // 黒い箱 (左辺を半分下に丸めた) より前なら左右が入れ替わる。
     let drop = |lo: i64, b: i64| {
-        let p = lo.wrapping_sub(32).div_euclid(64);
+        let p = floor_div(lo.wrapping_sub(32), 64);
         if p < b { (p.wrapping_add(1), p) } else { (p, p.wrapping_add(1)) }
     };
     let mut across = Vec::new();
     let mut down = Vec::new();
     for &(x0, y0, x1, y1) in &rs {
-        let cols: Vec<i64> = (ceil(x0.wrapping_sub(32), 64)..=x1.wrapping_sub(32).div_euclid(64)).collect();
-        let rows: Vec<i64> = (ceil(y0.wrapping_sub(32), 64)..=y1.wrapping_sub(32).div_euclid(64)).collect();
+        let cols: Vec<i64> = (ceil_div(x0.wrapping_sub(32), 64)..=floor_div(x1.wrapping_sub(32), 64)).collect();
+        let rows: Vec<i64> = (ceil_div(y0.wrapping_sub(32), 64)..=floor_div(y1.wrapping_sub(32), 64)).collect();
         for &i in &cols {
             for &j in &rows {
                 lit.insert((i, j));
@@ -324,18 +316,18 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
         }
         paras.push((a0, b0, a1, b1, c0, c1));
         // 横の辺の y における x: x0 + dx (y - y0) / dy (dy を分母とする分数のまま)
-        for j in ceil(b0.wrapping_sub(32), 64)..=b1.wrapping_sub(32).div_euclid(64) {
+        for j in ceil_div(b0.wrapping_sub(32), 64)..=floor_div(b1.wrapping_sub(32), 64) {
             let y = 64i64.wrapping_mul(j).wrapping_add(32);
             let (ln, rn) = (
                 a0.wrapping_mul(dy).wrapping_add(dx.wrapping_mul(y.wrapping_sub(b0))),
                 c0.wrapping_mul(dy).wrapping_add(dx.wrapping_mul(y.wrapping_sub(b0))),
             );
             // 画素 i の真ん中 64 i + 32 が [ln / dy, rn / dy] に入るもの
-            let (i0, i1) = (ceil(ln.wrapping_sub(32i64.wrapping_mul(dy)), 64i64.wrapping_mul(dy)), rn.wrapping_sub(32i64.wrapping_mul(dy)).div_euclid(64i64.wrapping_mul(dy)));
+            let (i0, i1) = (ceil_div(ln.wrapping_sub(32i64.wrapping_mul(dy)), 64i64.wrapping_mul(dy)), floor_div(rn.wrapping_sub(32i64.wrapping_mul(dy)), 64i64.wrapping_mul(dy)));
             if i0 > i1 {
                 // 走査線が画素の真ん中を外す行のドロップアウト: 両方の交差が同じ中心間の線分に入るなら、
                 // その左の画素を灯す (simple dropout control の規則 3)。
-                let il = ln.wrapping_sub(32i64.wrapping_mul(dy)).div_euclid(64i64.wrapping_mul(dy));
+                let il = floor_div(ln.wrapping_sub(32i64.wrapping_mul(dy)), 64i64.wrapping_mul(dy));
                 if rn <= 64i64.wrapping_mul(il).wrapping_add(96).wrapping_mul(dy) {
                     lit.insert((il, j));
                 }
@@ -350,8 +342,8 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
     // 交差し (平行四辺形との 2 つの交点が同じ線分に入り)、両端の画素が灯っていなければ下の画素を灯す。
     let scan = lit.clone();
     for &(a0, b0, a1, b1, c0, c1) in &paras {
-        let imin = a0.min(a1).wrapping_sub(32).div_euclid(64).wrapping_sub(1);
-        let imax = c0.max(c1).wrapping_sub(32).div_euclid(64).wrapping_add(1);
+        let imin = floor_div(a0.min(a1).wrapping_sub(32), 64).wrapping_sub(1);
+        let imax = floor_div(c0.max(c1).wrapping_sub(32), 64).wrapping_add(1);
         // 輪郭の 4 辺: (a0,b0)->(a1,b1) 左、(a1,b1)->(c1,b1) 上、(c1,b1)->(c0,b0) 右、(c0,b0)->(a0,b0) 底
         let edges = [(a0, b0, a1, b1), (a1, b1, c1, b1), (c1, b1, c0, b0), (c0, b0, a0, b0)];
         for i in imin..=imax {
@@ -391,7 +383,7 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
             // jj = floor((lo - 32) / 64)
             let jj_num = lo.0.wrapping_sub(32i128.wrapping_mul(lo.1));
             let jj_den = 64i128.wrapping_mul(lo.1);
-            let jj128 = jj_num.div_euclid(jj_den);
+            let jj128 = floor_div(jj_num, jj_den);
             if jj128 < i128::from(i64::MIN) || jj128 > i128::from(i64::MAX) {
                 continue;
             }

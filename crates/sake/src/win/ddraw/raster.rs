@@ -3,6 +3,7 @@
 //! 画素の中心で標本を取り、中心が三角形の中か境界の上なら灯す (実機: d3d7tri.golden)。
 //! 色の内挿は辺の関数の比を WEIGHT_BITS の固定小数点へ量子化した重みで混ぜる
 //! (実機の固定小数点の振る舞い — 全画素で一致)。
+use crate::win::division::{ceil_div, floor_div};
 
 use super::blit::{Format, Plane};
 use super::desc::{Layout, Tlvertex};
@@ -323,7 +324,7 @@ fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<
     let sv = vv.checked_mul(high)?.checked_sub(HALF)?;
     let tap = |s: i128, len: i128| -> Option<(i128, i128, i128)> {
         // 床への除法 (負も手前へ) — 分数は 0 以上 1 未満
-        let base = s.checked_div_euclid(ONE_DIV)?;
+        let base = floor_div(s, ONE_DIV);
         let frac = s.checked_rem_euclid(ONE_DIV)?;
         let last = len.saturating_sub(1);
         let t0 = base.clamp(0, last);
@@ -917,7 +918,7 @@ pub(super) fn clear_raw(format: Format, color: u32) -> Option<u32> {
 /// - 変える: なし
 fn round_half_down_signed(n: i128, d: i128) -> Option<i128> {
     let twice = n.checked_mul(2)?.checked_add(d)?.checked_sub(1)?;
-    twice.checked_div_euclid(d.checked_mul(2)?)
+    Some(floor_div(twice, d.checked_mul(2)?))
 }
 
 /// ライン 1 本を帯へラスタライズする。長い軸に沿って整数の位置を歩き、短い軸の座標を
@@ -954,11 +955,9 @@ pub(super) fn rasterize_line(bytes: &mut [u8], plane: Plane, format: Format, va:
         Some(span) if span > 0 => span,
         _ => return,
     };
-    let ceil_div = |value: i128| value.checked_add(unit).and_then(|v| v.checked_sub(1)).and_then(|v| v.checked_div_euclid(unit)).unwrap_or(0);
-    let floor_div = |value: i128| value.checked_div_euclid(unit).unwrap_or(0);
-    let lo = ceil_div(a_major).max(0);
+    let lo = ceil_div(a_major, unit).max(0);
     let limit = if x_major { i128::from(plane.width()) } else { i128::from(plane.height()) };
-    let hi = floor_div(b_major).min(limit.saturating_sub(1));
+    let hi = floor_div(b_major, unit).min(limit.saturating_sub(1));
     let flat = if a.color == b.color { flat_raw(format, a.color) } else { None };
     let minor_delta = match b_minor.checked_sub(a_minor) {
         Some(d) => d,

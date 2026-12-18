@@ -1,5 +1,5 @@
 //! 図形: Rectangle・Arc・ArcTo・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
-
+use crate::win::division::{ceil_div, floor_div};
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -151,8 +151,8 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
     let end_fixed = if target0.dc.attributes.arc_direction == 2 { geometry.controls.first() } else { geometry.controls.last() };
     if let Some(&(xfix, yfix)) = end_fixed {
         let logical = [
-            i32::try_from(xfix.div_euclid(16).saturating_add(i64::from(target0.dc.window.0)).saturating_sub(i64::from(target0.dc.viewport.0))).unwrap_or(0),
-            i32::try_from(yfix.div_euclid(16).saturating_add(i64::from(target0.dc.window.1)).saturating_sub(i64::from(target0.dc.viewport.1))).unwrap_or(0),
+            i32::try_from(floor_div(xfix, 16).saturating_add(i64::from(target0.dc.window.0)).saturating_sub(i64::from(target0.dc.viewport.0))).unwrap_or(0),
+            i32::try_from(floor_div(yfix, 16).saturating_add(i64::from(target0.dc.window.1)).saturating_sub(i64::from(target0.dc.viewport.1))).unwrap_or(0),
         ];
         if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
             current.attributes.position = logical;
@@ -200,7 +200,7 @@ pub(super) fn ellipse_inset_floor(value: i64, divisor: i64) -> i64 {
     let v = i128::from(value);
     let square = v.saturating_mul(v).saturating_mul(32).isqrt();
     let n = v.saturating_mul(7).saturating_sub(square);
-    i64::try_from(n.saturating_sub(1).div_euclid(i128::from(divisor))).unwrap_or(i64::MAX)
+    i64::try_from(floor_div(n.saturating_sub(1), i128::from(divisor))).unwrap_or(i64::MAX)
 }
 
 /// 符号つきの幅の制御点の距離。`up` なら正の側で天井にする。
@@ -295,18 +295,6 @@ pub(super) fn flatten_ellipse_fixed(api: &'static str, points: [(i64, i64); 13])
     Ok(out)
 }
 
-/// 正の除数での天井への除算。
-///
-/// # 契約
-/// - 前: `divisor > 0`
-/// - 後: `value / divisor` を天井へ丸めた値
-/// - 変える: なし
-/// - 失敗: 何も変えない
-pub(super) fn ceil_div128(value: i128, divisor: i128) -> i128 {
-    let q = value.checked_div(divisor).unwrap_or(0);
-    let r = value.checked_rem(divisor).unwrap_or(0);
-    if r != 0 && value > 0 { q.saturating_add(1) } else { q }
-}
 
 /// 28.4 の多角形の水平でない辺。
 ///
@@ -362,8 +350,8 @@ pub(super) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: b
     let edges = fixed_edges(polys);
     let Some(lo) = edges.iter().map(|e| e.0.1.min(e.1.1)).min() else { return Vec::new() };
     let hi = edges.iter().map(|e| e.0.1.max(e.1.1)).max().unwrap_or(lo);
-    let first = lo.div_euclid(16).max(i128::from(rows_to_draw.start));
-    let end = hi.div_euclid(16).saturating_add(2).min(i128::from(rows_to_draw.end));
+    let first = floor_div(lo, 16).max(i128::from(rows_to_draw.start));
+    let end = floor_div(hi, 16).saturating_add(2).min(i128::from(rows_to_draw.end));
     let mut rows = Vec::new();
     for y128 in first..end {
         let yc = y128.saturating_mul(16);
@@ -373,7 +361,7 @@ pub(super) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: b
                 let den0 = y1.saturating_sub(y0);
                 let num = x0.saturating_mul(den0).saturating_add(x1.saturating_sub(x0).saturating_mul(yc.saturating_sub(y0)));
                 let (num, den) = if den0 < 0 { (num.saturating_neg(), den0.saturating_neg()) } else { (num, den0) };
-                xs.push((ceil_div128(num, den.saturating_mul(16)), if y1 > y0 { 1 } else { -1 }));
+                xs.push((ceil_div(num, den.saturating_mul(16)), if y1 > y0 { 1 } else { -1 }));
             }
         }
         xs.sort();

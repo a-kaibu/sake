@@ -3,6 +3,7 @@
 //!
 //! 既定のフォント (SYSTEM_FONT) の規則は Windows 実機 (guest/gditext.golden)、メモリの
 //! フォントの規則は Windows 実機 (guest/gdifont.golden) で測った。
+use crate::win::division::floor_div;
 
 use super::encoding::{self, Unit};
 
@@ -335,7 +336,7 @@ fn linked_invalid_width(logical: &crate::win::gdi32::text::font::Font) -> i64 {
     } else {
         // 測った範囲の外: 256 の幅の比で伸ばす。半分は上に丸める。
         let end = i64::from(*table.last().unwrap_or(&0));
-        magnitude.saturating_mul(end).saturating_mul(2).saturating_add(256).div_euclid(512)
+        floor_div(magnitude.saturating_mul(end).saturating_mul(2).saturating_add(256), 512)
     };
     base.saturating_add(i64::from(logical.is_bold()))
 }

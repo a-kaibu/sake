@@ -2,7 +2,7 @@
 //!
 //! `regions.rs` の API の本体から分け、矩形の帯と多角形の active edge の計算量を
 //! ここで閉じる。
-
+use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdi32::surface::{Area, Region};
 
 /// CombineRgn のモード。
@@ -360,17 +360,6 @@ impl PolyEdge {
     }
 }
 
-/// 床への除算 (b は正)。
-///
-/// # 契約
-/// - 前: b は正
-/// - 後: a ÷ b の床
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn floor_div128(a: i128, b: i128) -> i128 {
-    let q = a.checked_div(b).unwrap_or(0);
-    if a.checked_rem(b).unwrap_or(0) != 0 && ((a < 0) != (b < 0)) { q.saturating_sub(1) } else { q }
-}
 
 /// i128 を i64 の両端に潰す。
 ///
@@ -445,8 +434,8 @@ pub(super) fn polygon_rows(verts: &[(i64, i64)], winding: bool) -> Vec<Area> {
         for (lo, hi) in pair_crossings(&ordered, winding) {
             // 整数の x で lo より大きく hi より小さい (両端を含まない — guest/gdirgn2.golden の頂点の行)。
             // 左は floor(lo)+1、右は ceil(hi) (排他)。den は正に直してある。
-            let left = clamp64(floor_div128(lo.num, lo.den).saturating_add(1));
-            let right = clamp64(floor_div128(hi.num.saturating_add(hi.den).saturating_sub(1), hi.den));
+            let left = clamp64(floor_div(lo.num, lo.den).saturating_add(1));
+            let right = clamp64(ceil_div(hi.num, hi.den));
             if right > left {
                 spans.push((left, right));
             }
