@@ -58,7 +58,7 @@ pub enum Then {
         /// 呼び返しのアドレス。
         target: u32,
         /// 呼び返しに渡すデータ。
-        ctx: u32,
+        context: u32,
         /// 次に呼ぶ装置の番号。
         next: usize,
     },
@@ -67,7 +67,7 @@ pub enum Then {
         /// 呼び返しのアドレス。
         target: u32,
         /// 呼び返しに渡すデータ。
-        ctx: u32,
+        context: u32,
         /// 次に呼ぶ装置の番号。
         next: usize,
     },
@@ -76,7 +76,7 @@ pub enum Then {
         /// 呼び返しのアドレス。
         target: u32,
         /// 呼び返しに渡すデータ。
-        ctx: u32,
+        context: u32,
         /// 残りの面のアドレス。
         rest: Vec<u32>,
     },
@@ -85,7 +85,7 @@ pub enum Then {
         /// 呼び返しのアドレス。
         target: u32,
         /// 呼び返しに渡すデータ。
-        ctx: u32,
+        context: u32,
         /// 次に呼ぶモードの番号。
         next: usize,
     },
@@ -94,7 +94,7 @@ pub enum Then {
         /// 呼び返しのアドレス。
         target: u32,
         /// 呼び返しに渡すデータ。
-        ctx: u32,
+        context: u32,
         /// 次に呼ぶ形式の番号。
         next: usize,
     },

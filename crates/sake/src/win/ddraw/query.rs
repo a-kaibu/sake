@@ -10,10 +10,12 @@ use super::vtables::IDIRECTDRAWSURFACE7;
 use super::surface::describe;
 use super::Kind;
 use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::ddraw::Ddraw;
 use kome::Resource;
-use crate::win::api::{At, unsupported};
+use crate::win::api::unsupported;
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::{Env, Reply, Windows};
+use crate::win::{Reply, Windows};
 
 const API_CAPS: &str = "IDirectDraw7::GetCaps";
 
@@ -106,10 +108,10 @@ fn fill_caps(out: &mut [u8], size: u32, table: &[(usize, u32)]) {
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機の答えを構造に書いて DD_OK。大きさの合わない構造や NULL なら E_INVALIDARG @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, driver, hel]: [u32; 3]) -> Result<Reply, End> {
-    device(win, API_CAPS, this)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, driver, hel): (u32, u32, u32)) -> Result<Reply, End> {
+    device(ctx.dll(), API_CAPS, this)?;
     if driver == 0 && hel == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -117,7 +119,7 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, drive
     let mut sides = Vec::new();
     for (target, table) in [(driver, CAPS_DRIVER), (hel, CAPS_HEL)] {
         if target != 0 {
-            let size = read_word(win, env, API_CAPS, target)?;
+            let size = read_word(ctx, API_CAPS, target)?;
             if !matches!(size, 0x13c | 0x16c | 0x17c) {
                 return Ok(Reply::Return(E_INVALIDARG));
             }
@@ -127,7 +129,7 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, drive
     for (target, table, size) in sides {
         let mut out = vec![0u8; usize::try_from(size).unwrap_or(0)];
         fill_caps(&mut out, size, table);
-        write_out(win, env, API_CAPS, target, &out)?;
+        write_out(ctx, API_CAPS, target, &out)?;
     }
     Ok(Reply::Return(DD_OK))
 }
@@ -136,13 +138,13 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, drive
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機の表示 (2560×1440・32bpp) を構造に書いて DD_OK @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_display_mode(win: &mut Windows, env: &mut Env<'_>, _: At, [this, desc]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetDisplayMode";
-    device(win, API, this)?;
+    device(ctx.dll(), API, this)?;
     // 実機の答え (ddcaps.golden): dwFlags=0x4100e。縦横と深さは SetDisplayMode で変わる (ddmode.golden)。
-    let (width, height, bpp) = device(win, API, this)?.mode;
+    let (width, height, bpp) = device(ctx.dll(), API, this)?.mode;
     let mut out = [0u8; 0x7c];
     out[0..4].copy_from_slice(&0x7cu32.to_le_bytes());
     out[4..8].copy_from_slice(&0x4100eu32.to_le_bytes());
@@ -151,7 +153,7 @@ pub(super) fn get_display_mode(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
     out[0x48..0x4c].copy_from_slice(&0x20u32.to_le_bytes());
     out[0x4c..0x50].copy_from_slice(&0x40u32.to_le_bytes());
     out[0x54..0x58].copy_from_slice(&bpp.to_le_bytes());
-    write_out(win, env, API, desc, &out)?;
+    write_out(ctx, API, desc, &out)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -161,8 +163,8 @@ pub(super) fn get_display_mode(win: &mut Windows, env: &mut Env<'_>, _: At, [thi
 /// - 後: 実機どおり DD_OK。個数は呼んだ側の値のまま @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn get_four_cc_codes(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _count, _codes]: [u32; 3]) -> Result<Reply, End> {
-    device(win, "IDirectDraw7::GetFourCCCodes", this)?;
+pub(super) fn get_four_cc_codes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _count, _codes): (u32, u32, u32)) -> Result<Reply, End> {
+    device(ctx.dll(), "IDirectDraw7::GetFourCCCodes", this)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -176,14 +178,14 @@ const API_ENUM: &str = "IDirectDraw7::EnumSurfaces";
 /// - 後: 面と説明で呼び返しを呼び、続きは残りの面
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn call_surface(win: &Windows, target: u32, ctx: u32, mut rest: Vec<u32>) -> Result<Reply, End> {
+fn call_surface(ddraw: &super::Ddraw, target: u32, context: u32, mut rest: Vec<u32>) -> Result<Reply, End> {
     let surface = rest.pop().ok_or(crate::win::state("列挙の面の並び"))?;
-    let object = win.ddraw.objects.get(&surface).ok_or(crate::win::state("列挙の面のオブジェクト"))?;
+    let object = ddraw.objects.get(&surface).ok_or(crate::win::state("列挙の面のオブジェクト"))?;
     let Kind::Surface(surface_object) = &object.kind else {
         return Err(crate::win::state("列挙の面の種類"));
     };
-    let args = vec![Arg::Value(surface), Arg::Block(describe(surface_object, 0)), Arg::Value(ctx)];
-    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumSurfaces { target, ctx, rest } }))
+    let args = vec![Arg::Value(surface), Arg::Block(describe(surface_object, 0)), Arg::Value(context)];
+    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumSurfaces { target, context, rest } }))
 }
 
 /// # 契約
@@ -193,8 +195,8 @@ fn call_surface(win: &Windows, target: u32, ctx: u32, mut rest: Vec<u32>) -> Res
 ///   組み合わせでない旗なら E_INVALIDARG @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
-pub(super) fn enum_surfaces(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, _desc, ctx, target]: [u32; 5]) -> Result<Reply, End> {
-    device(win, API_ENUM, this)?;
+pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, _desc, context, target): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    device(ctx.dll(), API_ENUM, this)?;
     if target == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -207,7 +209,7 @@ pub(super) fn enum_surfaces(win: &mut Windows, _: &mut Env<'_>, _: At, [this, fl
     // 実機: 面は作ったのと逆の順で並ぶ (ddcaps.golden — 先に 3D の面)。
     // 小さいアドレスから積み、呼び返しごとに末尾から取り出す。
     let mut surfaces = Vec::new();
-    for (&at, object) in &win.ddraw.objects {
+    for (&at, object) in &ctx.dll().objects {
         if matches!(object.kind, Kind::Surface(_)) {
             surfaces.push(at);
         }
@@ -215,7 +217,7 @@ pub(super) fn enum_surfaces(win: &mut Windows, _: &mut Env<'_>, _: At, [this, fl
     if surfaces.is_empty() {
         return Ok(Reply::Return(DD_OK));
     }
-    call_surface(win, target, ctx, surfaces)
+    call_surface(ctx.dll(), target, context, surfaces)
 }
 
 /// 呼び返しが戻った後。0 ならそこで止めて DD_OK、残りが無くても DD_OK。
@@ -226,11 +228,11 @@ pub(super) fn enum_surfaces(win: &mut Windows, _: &mut Env<'_>, _: At, [this, fl
 /// - 後: 結果が 0 か残りが無ければ DD_OK、さもなければ次の面を呼ぶ @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
-pub fn enum_surfaces_returned(win: &mut Windows, _: &mut Env<'_>, target: u32, ctx: u32, rest: Vec<u32>, result: u32) -> Result<Reply, End> {
+pub fn enum_surfaces_returned(win: &Windows, target: u32, context: u32, rest: Vec<u32>, result: u32) -> Result<Reply, End> {
     if result == 0 || rest.is_empty() {
         return Ok(Reply::Return(DD_OK));
     }
-    call_surface(win, target, ctx, rest)
+    call_surface(&win.ddraw, target, context, rest)
 }
 
 const API_MODES: &str = "IDirectDraw7::EnumDisplayModes";
@@ -271,7 +273,7 @@ const MODES: &[(u32, u32, u32)] = &[
 /// - 後: モードの記述で呼び返しを呼び、続きは次のモード
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn call_mode(next: usize, target: u32, ctx: u32) -> Result<Reply, End> {
+fn call_mode(next: usize, target: u32, context: u32) -> Result<Reply, End> {
     let &(width, height, bpp) = MODES.get(next).ok_or(crate::win::state("列挙のモードの番号"))?;
     // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。
     let mut desc = [0u8; 0x7c];
@@ -282,8 +284,8 @@ fn call_mode(next: usize, target: u32, ctx: u32) -> Result<Reply, End> {
     desc[0x48..0x4c].copy_from_slice(&0x20u32.to_le_bytes());
     desc[0x4c..0x50].copy_from_slice(&0x40u32.to_le_bytes());
     desc[0x54..0x58].copy_from_slice(&bpp.to_le_bytes());
-    let args = vec![Arg::Block(desc.to_vec()), Arg::Value(ctx)];
-    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumModes { target, ctx, next: next.wrapping_add(1) } }))
+    let args = vec![Arg::Block(desc.to_vec()), Arg::Value(context)];
+    Ok(Reply::Call(Callback { target, args, then: Then::DDrawEnumModes { target, context, next: next.wrapping_add(1) } }))
 }
 
 /// # 契約
@@ -293,15 +295,15 @@ fn call_mode(next: usize, target: u32, ctx: u32) -> Result<Reply, End> {
 ///   実機は呼び返しが 0 を返しても止めない (ddenum.golden の edm-stop-n) @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
-pub(super) fn enum_display_modes(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, desc, ctx, target]: [u32; 5]) -> Result<Reply, End> {
-    device(win, API_MODES, this)?;
+pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    device(ctx.dll(), API_MODES, this)?;
     if target == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if flags != 0 || desc != 0 {
         return Err(unsupported(API_MODES, "旗か絞り込みの記述のある列挙"));
     }
-    call_mode(0, target, ctx)
+    call_mode(0, target, context)
 }
 
 /// 呼び返しが戻った後。実機は結果に関わらず最後まで列挙する。
@@ -312,11 +314,11 @@ pub(super) fn enum_display_modes(win: &mut Windows, _: &mut Env<'_>, _: At, [thi
 /// - 後: 結果に関わらず次のモードを呼び、最後なら DD_OK @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
-pub fn enum_modes_returned(_win: &mut Windows, _: &mut Env<'_>, target: u32, ctx: u32, next: usize, _result: u32) -> Result<Reply, End> {
+pub fn enum_modes_returned(target: u32, context: u32, next: usize, _result: u32) -> Result<Reply, End> {
     if next >= MODES.len() {
         return Ok(Reply::Return(DD_OK));
     }
-    call_mode(next, target, ctx)
+    call_mode(next, target, context)
 }
 
 /// # 契約
@@ -324,16 +326,16 @@ pub fn enum_modes_returned(_win: &mut Windows, _: &mut Env<'_>, target: u32, ctx
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機の答え — caps に 0x1000 (DDSCAPS_TEXTURE) があれば total 0xffff0000・free 0xff1e0000、
 ///   なければ total 0xc0000000・free 0xbf1f0000 を書いて DD_OK @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_available_vid_mem(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps, total, free]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_available_vid_mem(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, total, free): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetAvailableVidMem";
-    device(win, API, this)?;
-    let caps_word = read_word(win, env, API, caps)?;
+    device(ctx.dll(), API, this)?;
+    let caps_word = read_word(ctx, API, caps)?;
     // 実機 (ddenum.golden): free は total よりちょうど 0xe10000 少ない。
     let (total_v, free_v) = if caps_word & 0x1000 != 0 { (0xffff0000u32, 0xff1e0000u32) } else { (0xc0000000u32, 0xbf1f0000u32) };
-    write_out(win, env, API, total, &total_v.to_le_bytes())?;
-    write_out(win, env, API, free, &free_v.to_le_bytes())?;
+    write_out(ctx, API, total, &total_v.to_le_bytes())?;
+    write_out(ctx, API, free, &free_v.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -341,12 +343,12 @@ pub(super) fn get_available_vid_mem(win: &mut Windows, env: &mut Env<'_>, _: At,
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 走査線の番号 (0 とする) を書いて DD_OK — 実機の値は時刻で変わるので戻り値だけ測定 @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_scan_line(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_scan_line(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetScanLine";
-    device(win, API, this)?;
-    write_out(win, env, API, out, &0u32.to_le_bytes())?;
+    device(ctx.dll(), API, this)?;
+    write_out(ctx, API, out, &0u32.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -354,12 +356,12 @@ pub(super) fn get_scan_line(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 垂直帰線の状態 (0 とする) を書いて DD_OK — 実機の値は時刻で変わるので戻り値だけ測定 @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_vertical_blank_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_vertical_blank_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetVerticalBlankStatus";
-    device(win, API, this)?;
-    write_out(win, env, API, out, &0u32.to_le_bytes())?;
+    device(ctx.dll(), API, this)?;
+    write_out(ctx, API, out, &0u32.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -411,12 +413,12 @@ const DEVICE_IDENTIFIER: &[(usize, u32)] = &[
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機の答え — 100 (0x64) Hz を書いて DD_OK @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_monitor_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_monitor_frequency(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetMonitorFrequency";
-    device(win, API, this)?;
-    write_out(win, env, API, out, &0x64u32.to_le_bytes())?;
+    device(ctx.dll(), API, this)?;
+    write_out(ctx, API, out, &0x64u32.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -426,8 +428,8 @@ pub(super) fn get_monitor_frequency(win: &mut Windows, env: &mut Env<'_>, _: At,
 /// - 後: 実機 (主面の無い・排他でない状態) は 0x887600ff で面を書かない @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn get_gdi_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _out]: [u32; 2]) -> Result<Reply, End> {
-    device(win, "IDirectDraw7::GetGDISurface", this)?;
+pub(super) fn get_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (u32, u32)) -> Result<Reply, End> {
+    device(ctx.dll(), "IDirectDraw7::GetGDISurface", this)?;
     Ok(Reply::Return(0x8876_00ff))
 }
 
@@ -437,8 +439,8 @@ pub(super) fn get_gdi_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this, 
 /// - 後: 実機 (主面の無い・排他でない状態) は 0x887600ff @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn flip_to_gdi_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
-    device(win, "IDirectDraw7::FlipToGDISurface", this)?;
+pub(super) fn flip_to_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
+    device(ctx.dll(), "IDirectDraw7::FlipToGDISurface", this)?;
     Ok(Reply::Return(0x8876_00ff))
 }
 
@@ -448,8 +450,8 @@ pub(super) fn flip_to_gdi_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [th
 /// - 後: 実機 (NULL の DC) は 0x887600ff で面を書かない @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn get_surface_from_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _dc, _out]: [u32; 3]) -> Result<Reply, End> {
-    device(win, "IDirectDraw7::GetSurfaceFromDC", this)?;
+pub(super) fn get_surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dc, _out): (u32, u32, u32)) -> Result<Reply, End> {
+    device(ctx.dll(), "IDirectDraw7::GetSurfaceFromDC", this)?;
     Ok(Reply::Return(0x8876_00ff))
 }
 
@@ -458,19 +460,19 @@ pub(super) fn get_surface_from_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [th
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機は大きさを検査せず、参照機の識別 (nvldumd.dll・NVIDIA GeForce RTX 2080 Ti) を
 ///   大きさに収まる欄まで書いて DD_OK。NULL なら E_INVALIDARG @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_device_identifier(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out, _flags]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_device_identifier(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, _flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::GetDeviceIdentifier";
-    device(win, API, this)?;
+    device(ctx.dll(), API, this)?;
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // 実機: 大きさの欄は検査しない (0x20 から 0x7e0 まで全部通る — ddquery.golden)。
-    let size = read_word(win, env, API, out)?;
+    let size = read_word(ctx, API, out)?;
     let mut bytes = vec![0u8; usize::try_from(size).unwrap_or(0)];
     fill_caps(&mut bytes, size, DEVICE_IDENTIFIER);
-    write_out(win, env, API, out, &bytes)?;
+    write_out(ctx, API, out, &bytes)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -479,11 +481,11 @@ pub(super) fn get_device_identifier(win: &mut Windows, env: &mut Env<'_>, _: At,
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機の規則 — 列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。
 ///   無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG @test(sake::ddmode ddmode::the_ddmode_scenario_matches_windows)
-/// - 変える: win.ddraw
+/// - 変える: ctx
 /// - 失敗: 何も変えない @test(sake::ddmode ddmode::the_ddmode_scenario_matches_windows)
-pub(super) fn set_display_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [this, width, height, bpp, refresh, flags]: [u32; 6]) -> Result<Reply, End> {
+pub(super) fn set_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp, refresh, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::SetDisplayMode";
-    device(win, API, this)?;
+    device(ctx.dll(), API, this)?;
     // 実機: flags は STANDARDVGAMODE (1) まで通り、未知のビットは E_INVALIDARG (ddmode.golden の sdm-flagx)。
     if flags & !1 != 0 {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -495,7 +497,7 @@ pub(super) fn set_display_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [this,
     if !MODES.contains(&(width, height, bpp)) {
         return Ok(Reply::Return(0x8000_4001));
     }
-    device_mut(win, API, this)?.mode = (width, height, bpp);
+    device_mut(ctx.dll_mut(), API, this)?.mode = (width, height, bpp);
     Ok(Reply::Return(DD_OK))
 }
 
@@ -503,12 +505,12 @@ pub(super) fn set_display_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [this,
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK @test(sake::ddmode ddmode::the_ddmode_scenario_matches_windows)
-/// - 変える: win.ddraw
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-pub(super) fn restore_display_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+pub(super) fn restore_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::RestoreDisplayMode";
-    device(win, API, this)?;
-    device_mut(win, API, this)?.mode = (2560, 1440, 32);
+    device(ctx.dll(), API, this)?;
+    device_mut(ctx.dll_mut(), API, this)?.mode = (2560, 1440, 32);
     Ok(Reply::Return(DD_OK))
 }
 
@@ -518,9 +520,9 @@ pub(super) fn restore_display_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [t
 /// - 後: 作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn initialize_dd(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _guid]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn initialize_dd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::Initialize";
-    device(win, API, this)?;
+    device(ctx.dll(), API, this)?;
     // 実機: GUID に関わらず 0x88760005 (ddrest.golden)。
     Ok(Reply::Return(0x8876_0005))
 }
@@ -531,10 +533,10 @@ pub(super) fn initialize_dd(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _g
 /// - 後: 排他でなければ DDERR_NOEXCLUSIVEMODE (0x887600e1)。排他なら縮めるものの無いエミュレーションでは DD_OK @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn compact(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+pub(super) fn compact(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::Compact";
     // 実機: 排他でないとき 0x887600e1 (ddrest.golden)。
-    if device(win, API, this)?.exclusive {
+    if device(ctx.dll(), API, this)?.exclusive {
         Ok(Reply::Return(DD_OK))
     } else {
         Ok(Reply::Return(0x8876_00e1))
@@ -545,20 +547,20 @@ pub(super) fn compact(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1
 /// - 前: なし
 /// - 拒む: DirectDraw 本体か面でない、読めない引数か書けない出力先なら `End`
 /// - 後: 面か出力先が NULL なら E_INVALIDARG。面の写し — 同じ画素の番地を見るもう一つのオブジェクトを作って DD_OK @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 面を作った後や番地を書く途中で止まる @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
-pub(super) fn duplicate_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [this, surf, out]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を作った後や番地を書く途中で止まる @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::DuplicateSurface";
-    device(win, API, this)?;
+    device(ctx.dll(), API, this)?;
     if surf == 0 || out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let mut cloned = surface(win, API, surf)?.clone();
+    let mut cloned = surface(ctx.dll(), API, surf)?.clone();
     cloned.owns_backing = false;
-    let addr = new_object(win, env, &IDIRECTDRAWSURFACE7, Kind::Surface(cloned))?;
-    let children = device(win, API, this)?.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-    device_mut(win, API, this)?.children = children;
-    write_out(win, env, API, out, &addr.to_le_bytes())?;
+    let addr = new_object(ctx, &IDIRECTDRAWSURFACE7, Kind::Surface(cloned))?;
+    let children = device(ctx.dll(), API, this)?.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+    device_mut(ctx.dll_mut(), API, this)?.children = children;
+    write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -568,10 +570,10 @@ pub(super) fn duplicate_surface(win: &mut Windows, env: &mut Env<'_>, _: At, [th
 /// - 後: 排他でなければ 0x887602b4 @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn start_mode_test(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _modes, _count, _flags]: [u32; 4]) -> Result<Reply, End> {
+pub(super) fn start_mode_test(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _modes, _count, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::StartModeTest";
     // 実機: 排他でないとき NULL でも flags でも 0x887602b4 (ddrest.golden)。排他での試験は測っていない。
-    if device(win, API, this)?.exclusive {
+    if device(ctx.dll(), API, this)?.exclusive {
         return Err(unsupported(API, "排他でのモードの試験"));
     }
     Ok(Reply::Return(0x8876_02b4))
@@ -583,10 +585,10 @@ pub(super) fn start_mode_test(win: &mut Windows, _: &mut Env<'_>, _: At, [this, 
 /// - 後: 排他でなければ E_INVALIDARG で timeout を変えない @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn evaluate_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [this, _flags, _timeout]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn evaluate_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, _timeout): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::EvaluateMode";
     // 実機: 排他でないとき flags 0 でも 1 でも E_INVALIDARG、timeout は変わらない (ddrest.golden)。排他での評価は測っていない。
-    if device(win, API, this)?.exclusive {
+    if device(ctx.dll(), API, this)?.exclusive {
         return Err(unsupported(API, "排他での評価"));
     }
     Ok(Reply::Return(E_INVALIDARG))

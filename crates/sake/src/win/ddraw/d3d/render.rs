@@ -6,8 +6,10 @@ use super::super::raster::{self, Vertex, rasterize, vertex};
 use super::super::surface::{read_band, write_band};
 use super::{device7, device7_mut};
 use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::ddraw::Ddraw;
 use crate::win::api::unsupported;
-use crate::win::{Env, Reply, Windows, state};
+use crate::win::{Reply, state};
 
 /// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。
 ///
@@ -110,19 +112,19 @@ pub(super) fn triangles_of<T: Copy>(primtype: u32, verts: &[T]) -> Vec<[T; 3]> {
 /// - 前: this は装置、next は描画に使った頂点バッファまたは None
 /// - 拒む: 参照の増減や装置の取得に失敗すると End
 /// - 後: 同じバッファなら何もせず、切り替えたときは前の参照を返す
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 古いバッファを解放する途中で止まる
-fn bind_vertices(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, next: Option<u32>) -> Result<(), End> {
-    let previous = device7(win, api, this)?.vertex_buffer;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 古いバッファを解放する途中で止まる
+fn bind_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, next: Option<u32>) -> Result<(), End> {
+    let previous = device7(ctx.dll(), api, this)?.vertex_buffer;
     if previous == next {
         return Ok(());
     }
     if let Some(buffer) = next {
-        retain(win, api, buffer)?;
+        retain(ctx, api, buffer)?;
     }
-    device7_mut(win, api, this)?.vertex_buffer = next;
+    device7_mut(ctx.dll_mut(), api, this)?.vertex_buffer = next;
     if let Some(buffer) = previous {
-        drop_ref(win, env, buffer)?;
+        drop_ref(ctx, buffer)?;
     }
     Ok(())
 }
@@ -133,10 +135,12 @@ fn bind_vertices(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: 
 /// - 前: なし
 /// - 拒む: 主面の描画先なら `End`
 /// - 後: 描画先へプリミティブを塗り、直接使った頂点バッファを装置が保持する
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 帯の読み書きや前の頂点バッファの解放の途中で止まる
-pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32, primtype: u32, verts: &[Vertex], buffer: Option<u32>) -> Result<Reply, End> {
-    let dev = device7(win, api, this)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 帯の読み書きや前の頂点バッファの解放の途中で止まる
+pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, primtype: u32, verts: &[Vertex], buffer: Option<u32>) -> Result<Reply, End> {
+    let (ddraw, core, env) = ctx.parts();
+    let process = core.process;
+    let dev = device7(ddraw, api, this)?;
     let cull = dev.states.get(22).copied().unwrap_or(3);
     let surface_id = dev.surface;
     // BOTHSRCALPHA (12)・BOTHINVSRCALPHA (13) を src に据えると dst の因子は据えた値に関わらず
@@ -175,28 +179,28 @@ pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, th
     let key_enabled = dev.states.get(41).copied().unwrap_or(0) != 0;
     let mut tex_band = None;
     if tex_handle != 0
-        && let Ok(texsurf) = surface(win, api, tex_handle)
+        && let Ok(texsurf) = surface(ddraw, api, tex_handle)
         && texsurf.format() != Format::Indexed8
     {
         // 実機: COLORKEYENABLE (41) が立っていて面にキーがあれば、合うテクセルは透ける (d3d7ckey.golden)
         let key = if key_enabled { texsurf.key } else { None };
-        tex_band = read_band(win, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format(), key));
+        tex_band = read_band(process, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format(), key));
     }
     // 深度 — 描画先に深度の面が貼り付いていて、テスト (ステート 7) が効いていれば読む
-    let zbuf_id = surface(win, api, surface_id)?.zbuf;
+    let zbuf_id = surface(ddraw, api, surface_id)?.zbuf;
     let zenable = dev.states.get(7).copied().unwrap_or(0) != 0;
     let zwrite = dev.states.get(14).copied().unwrap_or(1) != 0;
     let zfunc = dev.states.get(23).copied().unwrap_or(4);
     let mut zband = None;
-    if zenable && let Some(zbuf) = zbuf_id && let Ok(zsurface) = surface(win, api, zbuf) {
+    if zenable && let Some(zbuf) = zbuf_id && let Ok(zsurface) = surface(ddraw, api, zbuf) {
         let zbounds = zsurface.plane.bounds();
-        zband = read_band(win, env, api, zsurface, zbounds).ok();
+        zband = read_band(process, env, api, zsurface, zbounds).ok();
     }
-    let target = surface(win, api, surface_id)?;
+    let target = surface(ddraw, api, surface_id)?;
     let plane = target.plane;
     let format = target.format();
     let bounds = plane.bounds();
-    let mut band = read_band(win, env, api, target, bounds)?;
+    let mut band = read_band(process, env, api, target, bounds)?;
     for pair in &segments {
         raster::rasterize_line(&mut band.bytes, band.plane, format, &pair[0], &pair[1]);
     }
@@ -238,10 +242,10 @@ pub(super) fn render(win: &mut Windows, env: &mut Env<'_>, api: &'static str, th
             rasterize(&mut band.bytes, band.plane, format, triple, area, raster::Pipe { texture: view.as_ref(), blend, depth: depth.as_mut(), fog });
         }
     }
-    write_band(win, env, &band)?;
+    write_band(ctx, &band)?;
     if let Some(zb) = zband {
-        write_band(win, env, &zb)?;
+        write_band(ctx, &zb)?;
     }
-    bind_vertices(win, env, api, this, buffer)?;
+    bind_vertices(ctx, api, this, buffer)?;
     Ok(Reply::Return(DD_OK))
 }

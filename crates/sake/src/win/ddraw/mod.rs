@@ -6,6 +6,7 @@
 //! ホストへ見せる。返す値は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 
 pub mod api;
+mod needs;
 pub mod d3d;
 pub mod blit;
 mod desc;
@@ -381,3 +382,13 @@ pub(crate) const DDSCAPS_3DDEVICE: u32 = 0x2000;
 pub(crate) const DDSCAPS_VIDEOMEMORY: u32 = 0x4000;
 pub(crate) const DDSCAPS_VISIBLE: u32 = 0x8000;
 pub(crate) const DDSCAPS_LOCALVIDMEM: u32 = 0x1000_0000;
+
+impl crate::win::ctx::Dll for Ddraw {
+    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
+        (&mut win.ddraw, &mut win.core)
+    }
+
+    fn of(win: &crate::win::Windows) -> &Self {
+        &win.ddraw
+    }
+}
