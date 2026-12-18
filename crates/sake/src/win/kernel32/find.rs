@@ -103,7 +103,7 @@ fn write_found(win: &Windows, env: &mut Env<'_>, api: &'static str, out: u32, fo
     }
     bytes.extend_from_slice(&found.name);
     bytes.resize(bytes.len().saturating_add(NAME_LEN.saturating_sub(found.name.len())).saturating_add(ALTERNATE_LEN), 0);
-    if abi::write_bytes(win.process, env, Va::new(out), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(out), &bytes).or_fault()?.is_err() {
         return Err(unsupported(api, "書けない出力先"));
     }
     Ok(())
@@ -123,7 +123,7 @@ fn matching(win: &Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Resul
         Ok(text) => text,
         Err(reply) => return Ok(Err(Err(reply))),
     };
-    let wanted = match search(&text, win.code_page, &win.kernel32.current_dir) {
+    let wanted = match search(&text, win.core.code_page, &win.kernel32.current_dir) {
         Ok(wanted) => wanted,
         Err(PathError::Guest(error)) => return Ok(Err(Ok(error))),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
@@ -150,7 +150,7 @@ fn matching(win: &Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Resul
         if !matches(&wanted.pattern, &entry) {
             continue;
         }
-        let name = encode_text(&entry, win.code_page).map_err(|_| unsupported(API, "ANSI にできない名前"))?;
+        let name = encode_text(&entry, win.core.code_page).map_err(|_| unsupported(API, "ANSI にできない名前"))?;
         let (attributes, len) = match kind {
             ListedKind::File { len } => (FILE_ATTRIBUTE_ARCHIVE, len),
             ListedKind::Directory => (FILE_ATTRIBUTE_DIRECTORY, 0),

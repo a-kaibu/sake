@@ -31,7 +31,7 @@ const VERSION: [u32; 4] = [6, 2, 9200, 2];
 /// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
 fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetVersionExA";
-    let size = abi::read_value::<u32>(win.process, env, Va::new(info)).or_fault()?.map_err(|_| unsupported(API, "読めない場所"))?;
+    let size = abi::read_value::<u32>(win.core.process, env, Va::new(info)).or_fault()?.map_err(|_| unsupported(API, "読めない場所"))?;
     if size == OSVERSIONINFOEXA_LEN {
         return Err(unsupported(API, "OSVERSIONINFOEXA"));
     }
@@ -41,7 +41,7 @@ fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 
     let mut bytes: Vec<u8> = VERSION.iter().flat_map(|word| word.to_le_bytes()).collect();
     // Windows 実機は szCSDVersion の先頭の 0 の一バイトだけを書き、残りの 127 バイトは変えない。
     bytes.push(0);
-    abi::write_bytes(win.process, env, Va::new(info).wrapping_add(4), &bytes).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
+    abi::write_bytes(win.core.process, env, Va::new(info).wrapping_add(4), &bytes).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
     Ok(Reply::Return(TRUE))
 }
 

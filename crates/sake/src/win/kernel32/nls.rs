@@ -45,7 +45,7 @@ const LOCALIZED: [u32; 3] = [0x0002, 0x0006, 0x006F];
 /// - 前: なし
 /// - 後: 932 の設定なら日本語 (日本)、他は英語 (米国)
 fn default_locale(win: &Windows) -> u32 {
-    match win.code_page {
+    match win.core.code_page {
         CodePage::Japanese => JA_JP,
         CodePage::Western => EN_US,
     }
@@ -86,12 +86,12 @@ fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind
     let japanese = match locale {
         EN_US => false,
         JA_JP => true,
-        default if DEFAULTS.contains(&default) => win.code_page == CodePage::Japanese,
+        default if DEFAULTS.contains(&default) => win.core.code_page == CodePage::Japanese,
         _ => return Err(unsupported(API, "英語 (米国)・日本語 (日本)・既定でない地域")),
     };
     let number = kind & LOCALE_RETURN_NUMBER != 0;
     let base = kind & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
-    if LOCALIZED.contains(&base) && win.code_page == CodePage::Japanese {
+    if LOCALIZED.contains(&base) && win.core.code_page == CodePage::Japanese {
         return Err(unsupported(API, "画面の言語で変わる名前 (日本語の設定)"));
     }
     let (_, english, japan) = TABLE.iter().find(|(candidate, _, _)| *candidate == base).ok_or(unsupported(API, "測っていない種類"))?;
@@ -120,11 +120,11 @@ fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind
         // Windows 実機は文字列なら場所に入るだけ書いてから失敗し、LOCALE_RETURN_NUMBER なら何も書かない。
         if !number {
             let part = bytes.get(..usize::try_from(len).map_err(|_| crate::win::state("場所の長さ"))?).ok_or(crate::win::state("場所の長さ"))?;
-            abi::write_bytes(win.process, env, Va::new(out), part).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
+            abi::write_bytes(win.core.process, env, Va::new(out), part).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
         }
         return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0);
     }
-    abi::write_bytes(win.process, env, Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
+    abi::write_bytes(win.core.process, env, Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
     if clears {
         win.set_last_error(env, at.thread, WinError(0))?;
     }

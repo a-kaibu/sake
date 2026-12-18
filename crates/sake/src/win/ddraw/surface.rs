@@ -389,7 +389,7 @@ pub(super) fn read_band(win: &Windows, env: &mut Env<'_>, api: &'static str, sur
     let (offset, plane) = surface.plane.band(top, bottom).ok_or(state("面の外の帯"))?;
     let addr = pixels.checked_add(offset).ok_or(state("帯の番地"))?;
     let mut bytes = vec![0u8; host_len(plane.bytes())];
-    if abi::read_into(win.process, env, Va::new(addr), &mut bytes).or_fault()?.is_err() {
+    if abi::read_into(win.core.process, env, Va::new(addr), &mut bytes).or_fault()?.is_err() {
         return Err(state("面の画素を読めない"));
     }
     let shift = rect.top.checked_neg().ok_or(state("帯の上"))?;
@@ -403,7 +403,7 @@ pub(super) fn read_band(win: &Windows, env: &mut Env<'_>, api: &'static str, sur
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn write_band(win: &Windows, env: &mut Env<'_>, band: &Band) -> Result<(), End> {
-    if abi::write_bytes(win.process, env, Va::new(band.addr), &band.bytes).or_fault()?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(band.addr), &band.bytes).or_fault()?.is_err() {
         return Err(state("面の画素へ書けない"));
     }
     Ok(())

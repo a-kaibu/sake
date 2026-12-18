@@ -151,7 +151,7 @@ impl Windows {
             Ok(addr) => addr,
             Err(resource) => return Ok(Err(resource)),
         };
-        if abi::write_bytes(self.process, env, Va::new(addr), &words).or_fault()?.is_err() {
+        if abi::write_bytes(self.core.process, env, Va::new(addr), &words).or_fault()?.is_err() {
             return Err(state("仮想関数の表を書けない"));
         }
         self.ole32.com.vtables.insert(interface, addr);
@@ -181,7 +181,7 @@ impl Windows {
         };
         let mut bytes = [0u8; 16];
         bytes[..4].copy_from_slice(&vtable.to_le_bytes());
-        if abi::write_bytes(self.process, env, Va::new(addr), &bytes).or_fault()?.is_err() {
+        if abi::write_bytes(self.core.process, env, Va::new(addr), &bytes).or_fault()?.is_err() {
             return Err(state("COM のオブジェクトを書けない"));
         }
         Ok(Ok(addr))
@@ -196,7 +196,7 @@ impl Windows {
     /// - 変える: env, self.ole32
     /// - 失敗: 変えうる env — 書く途中で止まる
     pub(crate) fn com_free(&mut self, env: &mut Env<'_>, addr: u32) -> Result<(), End> {
-        if abi::write_bytes(self.process, env, Va::new(addr), &[0u8; 16]).or_fault()?.is_err() {
+        if abi::write_bytes(self.core.process, env, Va::new(addr), &[0u8; 16]).or_fault()?.is_err() {
             return Err(state("COM のオブジェクトを消せない"));
         }
         self.ole32.com.free.push(addr);
@@ -304,7 +304,7 @@ pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(in crate::win) fn com_out(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    if addr == 0 || abi::write_bytes(win.process, env, Va::new(addr), bytes).or_fault()?.is_err() {
+    if addr == 0 || abi::write_bytes(win.core.process, env, Va::new(addr), bytes).or_fault()?.is_err() {
         return Err(crate::win::api::unsupported(api, "NULL か書けない出力先"));
     }
     Ok(())

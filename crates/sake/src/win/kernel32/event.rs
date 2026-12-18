@@ -31,12 +31,12 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
     let name = objects::read_name(win, env, API, name)?.given();
     match name.as_ref().and_then(|name| win.kernel32.objects.find(name)) {
         Some(Shared::Event(object)) => {
-            match or_limit(env.kernel.retain_object(win.process, object))? {
+            match or_limit(env.kernel.retain_object(win.core.process, object))? {
                 Ok(()) => {}
                 Err(_) => return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, 0),
             }
-            let Some(handle) = win.handles.insert(Object::Event(object)) else {
-                env.kernel.release_object(win.process, object)?;
+            let Some(handle) = win.core.handles.insert(Object::Event(object)) else {
+                env.kernel.release_object(win.core.process, object)?;
                 return Err(End::Limit(Resource::HostMemory));
             };
             win.kernel32.objects.opened(Shared::Event(object))?;
@@ -50,7 +50,7 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
     let spec = SignalSpec::new(mode, 1).starting_at(u64::from(initial != 0));
     let made = signal_handle(win, env, at, spec, Object::Event)?;
     if let Reply::Return(handle) = made
-        && let Some(Object::Event(object)) = win.handles.get(Handle(handle))
+        && let Some(Object::Event(object)) = win.core.handles.get(Handle(handle))
     {
         win.kernel32.objects.insert(Shared::Event(object), name)?;
     }
@@ -66,12 +66,12 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
 /// - 変える: env, win
 /// - 失敗: 変えうる env — ハンドルが尽きれば作った合図を放してから止まる
 pub(super) fn signal_handle(win: &mut Windows, env: &mut Env<'_>, at: At, spec: SignalSpec, wrap: fn(kome::ObjectId) -> Object) -> Result<Reply, End> {
-    let object = match or_limit(env.kernel.create_object(win.process, spec))? {
+    let object = match or_limit(env.kernel.create_object(win.core.process, spec))? {
         Ok(object) => object,
         Err(_) => return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, 0),
     };
-    let Some(handle) = win.handles.insert(wrap(object)) else {
-        env.kernel.release_object(win.process, object)?;
+    let Some(handle) = win.core.handles.insert(wrap(object)) else {
+        env.kernel.release_object(win.core.process, object)?;
         return Err(End::Limit(Resource::HostMemory));
     };
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
@@ -86,9 +86,9 @@ pub(super) fn signal_handle(win: &mut Windows, env: &mut Env<'_>, at: At, spec: 
 /// - 失敗: 変えうる env — 印を立てるか最後のエラーを書く途中で止まる
 fn set_event(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
     pseudo("SetEvent", handle)?;
-    match win.handles.get(Handle(handle)) {
+    match win.core.handles.get(Handle(handle)) {
         Some(Object::Event(object)) => {
-            env.kernel.signal(win.process, object, SignalOp::Set(1))?;
+            env.kernel.signal(win.core.process, object, SignalOp::Set(1))?;
             Ok(Reply::Return(TRUE))
         }
         Some(Object::Key(_)) => Err(unsupported("SetEvent", "レジストリのキーのハンドル")),

@@ -69,7 +69,7 @@ fn key(name: &[u8]) -> Vec<u8> {
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn read_text(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<Option<Vec<u8>>, Reply>, End> {
-    match abi::read_c_string(win.process, env, Va::new(addr), MAX_TEXT.saturating_add(1)).or_fault()? {
+    match abi::read_c_string(win.core.process, env, Va::new(addr), MAX_TEXT.saturating_add(1)).or_fault()? {
         Ok(text) => Ok(Ok(text)),
         Err(fault) => Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
     }
@@ -96,7 +96,7 @@ fn get_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
         // 収まらなければ、0 を含めた要る大きさを返し、何も書かない。
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    if let Err(reply) = abi::write_c_string(win.process, env, Va::new(buffer), value).or_raise(at)? {
+    if let Err(reply) = abi::write_c_string(win.core.process, env, Va::new(buffer), value).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(length))
@@ -182,13 +182,13 @@ fn copy_out(win: &mut Windows, env: &mut Env<'_>, at: At, width: Width) -> Resul
     let narrow = narrow_block(win);
     let block = match width {
         Width::Narrow => narrow,
-        Width::Wide => widen(&narrow, win.code_page)?,
+        Width::Wide => widen(&narrow, win.core.code_page)?,
     };
     let len = u32::try_from(block.len()).ok().and_then(|len| align_up(len, GRANULE)).ok_or(state("環境の長さ"))?;
     let Ok(base) = win.allocate(env, len, crate::win::kernel32::vm::Origin::Environment)? else {
         return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0);
     };
-    abi::write_bytes(win.process, env, base, &block).or_fault()?.map_err(|_| state("環境の写しを書けない"))?;
+    abi::write_bytes(win.core.process, env, base, &block).or_fault()?.map_err(|_| state("環境の写しを書けない"))?;
     let blocks = match width {
         Width::Narrow => &mut win.kernel32.environment.blocks,
         Width::Wide => &mut win.kernel32.environment.wide_blocks,

@@ -52,7 +52,7 @@ fn sh_get_special_folder_path_a(win: &mut Windows, env: &mut Env<'_>, at: At, [_
     }
     let mut bytes = text.to_vec();
     bytes.push(0);
-    if abi::write_bytes(win.process, env, Va::new(path), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(path), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない入れ物"));
     }
     win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;

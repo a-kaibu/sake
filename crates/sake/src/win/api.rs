@@ -231,7 +231,7 @@ pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(crate) fn read_rect_16(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
-    let bytes = match abi::read_value::<[u8; 16]>(win.process, env, Va::new(addr)).or_raise(at)? {
+    let bytes = match abi::read_value::<[u8; 16]>(win.core.process, env, Va::new(addr)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
     };

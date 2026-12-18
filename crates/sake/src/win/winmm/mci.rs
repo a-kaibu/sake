@@ -63,7 +63,7 @@ fn mci_send_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [command, ans
         if size == 0 {
             return Err(unsupported(API, "大きさ 0 の答えの入れ物"));
         }
-        if abi::write_bytes(win.process, env, Va::new(answer), &[0]).or_fault()?.is_err() {
+        if abi::write_bytes(win.core.process, env, Va::new(answer), &[0]).or_fault()?.is_err() {
             return Err(unsupported(API, "書けない答えの入れ物"));
         }
     }

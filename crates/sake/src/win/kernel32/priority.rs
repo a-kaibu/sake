@@ -41,7 +41,7 @@ fn get_current_thread(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> 
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn set_thread_priority(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, priority]: [u32; 2]) -> Result<Reply, End> {
-    let thread = handle == CURRENT_THREAD || matches!(win.handles.get(Handle(handle)), Some(Object::Thread(_)));
+    let thread = handle == CURRENT_THREAD || matches!(win.core.handles.get(Handle(handle)), Some(Object::Thread(_)));
     if !thread {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     }
@@ -90,8 +90,8 @@ pub(in crate::win) fn aimed(win: &Windows, api: &'static str, at: At, handle: u3
     if handle == CURRENT_PROCESS {
         return Err(unsupported(api, "現在のプロセスの疑似ハンドル"));
     }
-    match win.handles.get(Handle(handle)) {
-        Some(Object::Thread(id)) => Ok(win.records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
+    match win.core.handles.get(Handle(handle)) {
+        Some(Object::Thread(id)) => Ok(win.core.records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
         Some(Object::Key(_)) => Err(unsupported(api, "レジストリのキーのハンドル")),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             Ok(Aimed::NotThread)

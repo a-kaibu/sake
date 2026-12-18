@@ -34,8 +34,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 関数があれば入れ子の登録を積み、戻り先と EXCEPTION_POINTERS を置いて関数へ移る。無ければ底まで巻き戻す @test(the_unhandled_seh_scenarios_match_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn bottom(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
         if self.kernel32.top_filter == 0 {
             return self.final_unwind(env, thread, at, block);
@@ -55,8 +55,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 続けるなら、配送からは CONTEXT で続け (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION を上げ)、ゲストが底のハンドラを呼んだのなら ExceptionContinueExecution で呼び出し元へ戻る。他は底まで巻き戻す @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn filter_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, value: u32) -> Result<(), End> {
         match (verdict(value), block.kind) {
             (Verdict::Continue, Kind::Called) => self.resume(env, thread, Frame { ret: block.target, esp: block.origin }, 0),
@@ -74,8 +74,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 配送の状態の下に巻き戻しの記録 (STATUS_UNWIND、EXCEPTION_UNWINDING) と状態を置き、連なりの先頭から底まで巻き戻す。置けなければ元の例外の番号で終える @test(the_unhandled_seh_scenarios_match_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     fn final_unwind(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
         let local = at.wrapping_sub(RECORD_BYTES);
         let below = local.wrapping_sub(BLOCK_BYTES);
@@ -83,7 +83,7 @@ impl Windows {
         let mut unwind = Block::new(Kind::Final, local, block.context, block.current);
         unwind.origin = block.record;
         let pieces: [(u32, &[u8]); 2] = [(local, &record.bytes()), (below, &unwind.bytes(below))];
-        if abi::write_pieces(self.process, env, &pieces).or_fault()?.is_err() {
+        if abi::write_pieces(self.core.process, env, &pieces).or_fault()?.is_err() {
             return self.final_arrived(env, unwind);
         }
         let head = self.exception_list(env, thread)?;
@@ -96,11 +96,11 @@ impl Windows {
     /// - 前: `block` は底の巻き戻し @caller
     /// - 拒む: 元の記録を読めない、またはプロセスを終えられなければ `End`
     /// - 後: 元の記録の例外を覚え、プロセスをその番号で終える @test(the_unhandled_seh_scenarios_match_windows)
-    /// - 変える: env, self.exception
-    /// - 失敗: 変えうる self.exception — 例外を覚えた後でプロセスを終えられずに止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる self.core — 例外を覚えた後でプロセスを終えられずに止まる
     pub(super) fn final_arrived(&mut self, env: &mut Env<'_>, block: Block) -> Result<(), End> {
         let mut bytes = [0u8; 80];
-        abi::read_into(self.process, env, Va::new(block.origin), &mut bytes).or_fault()?.map_err(|_| state("元の例外の記録を読めない"))?;
+        abi::read_into(self.core.process, env, Va::new(block.origin), &mut bytes).or_fault()?.map_err(|_| state("元の例外の記録を読めない"))?;
         self.terminate(env, ExceptionRecord::from_bytes(&bytes))
     }
 
@@ -111,16 +111,16 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 引数を読めなければアクセス違反を上げる。巻き戻しの記録なら 1 を返して戻る。他は ESP の下に配送の状態を置き、底に着いた扱い (関数が続けると答えれば 0 を返して戻る) @test(the_seh_scenario_matches_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn bottom_called(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32) -> Result<(), End> {
-        let esp = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
+        let esp = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
         let mut bytes = [0u8; 20];
-        if abi::read_into(self.process, env, Va::new(esp), &mut bytes).or_fault()?.is_err() {
+        if abi::read_into(self.core.process, env, Va::new(esp), &mut bytes).or_fault()?.is_err() {
             return self.raise(env, thread, violation(gate, esp, Touch::Read));
         }
         let [ret, record, frame, context, _]: [u32; 5] = bytes_words(&bytes);
-        let Ok(flags) = abi::read_value::<u32>(self.process, env, Va::new(record).wrapping_add(4)).or_fault()? else {
+        let Ok(flags) = abi::read_value::<u32>(self.core.process, env, Va::new(record).wrapping_add(4)).or_fault()? else {
             return self.raise(env, thread, violation(gate, record, Touch::Read));
         };
         let after = esp.wrapping_add(4);
@@ -131,7 +131,7 @@ impl Windows {
         let mut block = Block::new(Kind::Called, record, context, ret);
         block.current = frame;
         block.origin = after;
-        if abi::write_bytes(self.process, env, Va::new(at), &block.bytes(at)).or_fault()?.is_err() {
+        if abi::write_bytes(self.core.process, env, Va::new(at), &block.bytes(at)).or_fault()?.is_err() {
             return self.raise(env, thread, violation(gate, at, Touch::Write));
         }
         self.bottom(env, thread, at, block)
@@ -143,11 +143,11 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: プロセスを終えられなければ `End`
     /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(sake::seh seh::the_unhandled_seh_scenarios_match_windows)
-    /// - 変える: env, self.exception
-    /// - 失敗: 変えうる self.exception — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる self.core — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)
     pub(super) fn terminate(&mut self, env: &mut Env<'_>, record: ExceptionRecord) -> Result<(), End> {
-        self.exception = Some(record.exception());
-        env.kernel.exit_process(self.process, ExitCode::new(u64::from(record.code)))?;
+        self.core.exception = Some(record.exception());
+        env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(record.code)))?;
         Ok(())
     }
 }

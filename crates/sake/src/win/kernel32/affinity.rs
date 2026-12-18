@@ -41,13 +41,13 @@ fn open_process(win: &mut Windows, env: &mut Env<'_>, at: At, [access, _inherit,
     if access & !ALL_ACCESS != 0 {
         return Err(unsupported(API, "PROCESS_ALL_ACCESS の外の権利"));
     }
-    if win.threads.values().any(|thread| thread.id == id) {
+    if win.core.threads.values().any(|thread| thread.id == id) {
         return Err(unsupported(API, "スレッドの ID"));
     }
     if id != crate::win::PROCESS_ID {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    let handle = win.handles.insert(Object::Process(access)).ok_or(End::Limit(Resource::HostMemory))?;
+    let handle = win.core.handles.insert(Object::Process(access)).ok_or(End::Limit(Resource::HostMemory))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -60,7 +60,7 @@ fn open_process(win: &mut Windows, env: &mut Env<'_>, at: At, [access, _inherit,
 fn get_process_affinity_mask(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, process_out, system_out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetProcessAffinityMask";
     if handle != CURRENT_PROCESS {
-        match win.handles.get(Handle(handle)) {
+        match win.core.handles.get(Handle(handle)) {
             Some(Object::Process(access)) if access & QUERY_INFORMATION != 0 => {}
             Some(Object::Process(_)) => return Err(unsupported(API, "PROCESS_QUERY_INFORMATION の無いハンドル")),
             Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
@@ -69,8 +69,8 @@ fn get_process_affinity_mask(win: &mut Windows, env: &mut Env<'_>, at: At, [hand
             }
         }
     }
-    abi::write_u32(win.process, env, Va::new(process_out), PROCESSORS)
-        .and_then(|()| abi::write_u32(win.process, env, Va::new(system_out), PROCESSORS))
+    abi::write_u32(win.core.process, env, Va::new(process_out), PROCESSORS)
+        .and_then(|()| abi::write_u32(win.core.process, env, Va::new(system_out), PROCESSORS))
         .or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(TRUE))
 }
@@ -87,7 +87,7 @@ fn set_thread_affinity_mask(win: &mut Windows, env: &mut Env<'_>, at: At, [handl
     match aimed(win, API, at, handle)? {
         Aimed::Live(_) if !allowed => win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0),
         Aimed::Live(thread) => {
-            let state = win.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+            let state = win.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
             let previous = state.affinity;
             state.affinity = mask;
             Ok(Reply::Return(previous))

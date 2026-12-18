@@ -57,7 +57,7 @@ fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, leng
         Err(error) => return win.fail(env, at.thread, error, 0),
     };
     // NULL の受け取り先は、何も書かずに成功する (guest/vquery.golden の buffer.null)。
-    if info != 0 && abi::write_bytes(win.process, env, Va::new(info), &answer.bytes()).or_fault()?.is_err() {
+    if info != 0 && abi::write_bytes(win.core.process, env, Va::new(info), &answer.bytes()).or_fault()?.is_err() {
         return win.fail(env, at.thread, WinError::NOACCESS, 0);
     }
     Ok(Reply::Return(crate::win::kernel32::vm::BasicInfo::LEN))
@@ -72,7 +72,7 @@ fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, leng
 fn virtual_protect(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, protect, old]: [u32; 4]) -> Result<Reply, End> {
     match win.virtual_protect(env, addr, size, protect)? {
         Ok(before) => {
-            match abi::write_bytes(win.process, env, Va::new(old), &before.to_le_bytes()).or_raise(at)? {
+            match abi::write_bytes(win.core.process, env, Va::new(old), &before.to_le_bytes()).or_raise(at)? {
                 Ok(()) => Ok(Reply::Return(TRUE)),
                 Err(reply) => Ok(reply),
             }
@@ -80,7 +80,7 @@ fn virtual_protect(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, pr
         Err(error) => {
             // 実機は失敗でも受け取り先へ書く: 無効な指定は 0、確定していないページは PAGE_NOACCESS。
             let reported: u32 = match error { WinError::INVALID_PARAMETER => 0, WinError::INVALID_ADDRESS => 1, _ => 0 };
-            match abi::write_bytes(win.process, env, Va::new(old), &reported.to_le_bytes()).or_raise(at)? {
+            match abi::write_bytes(win.core.process, env, Va::new(old), &reported.to_le_bytes()).or_raise(at)? {
                 Ok(()) => win.fail(env, at.thread, error, FALSE),
                 Err(reply) => Ok(reply),
             }

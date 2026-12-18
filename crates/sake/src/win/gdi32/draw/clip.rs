@@ -26,7 +26,7 @@ pub(super) fn set_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str
     };
     if old != 0 {
         let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
-        abi::write_bytes(win.process, env, Va::new(old), &bytes).or_unsupported(api, "書けない POINT")?;
+        abi::write_bytes(win.core.process, env, Va::new(old), &bytes).or_unsupported(api, "書けない POINT")?;
     }
     let slot = win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let value = (x.cast_signed(), y.cast_signed());
@@ -215,7 +215,7 @@ pub(in crate::win::gdi32) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, 
     for v in [area.left, area.top, area.right, area.bottom] {
         bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());
     }
-    abi::write_bytes(win.process, env, Va::new(rect), &bytes).or_unsupported(API, "書けない RECT")?;
+    abi::write_bytes(win.core.process, env, Va::new(rect), &bytes).or_unsupported(API, "書けない RECT")?;
     Ok(Reply::Return(code))
 }
 

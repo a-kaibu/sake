@@ -37,17 +37,17 @@ impl Windows {
             win.unmap(env, teb, PAGE)
         };
         let spec = SignalSpec::new(SignalMode::Consume, 1);
-        let io_done = match or_limit(env.kernel.create_object(self.process, spec))? {
+        let io_done = match or_limit(env.kernel.create_object(self.core.process, spec))? {
             Ok(object) => object,
             Err(resource) => {
                 undo(self, env)?;
                 return Ok(Err(resource));
             }
         };
-        let (thread, exit) = match or_limit(env.kernel.create_thread(self.process, begin))? {
+        let (thread, exit) = match or_limit(env.kernel.create_thread(self.core.process, begin))? {
             Ok(created) => created,
             Err(resource) => {
-                env.kernel.release_object(self.process, io_done)?;
+                env.kernel.release_object(self.core.process, io_done)?;
                 undo(self, env)?;
                 return Ok(Err(resource));
             }
@@ -56,16 +56,16 @@ impl Windows {
         // まだ一命令も実行していないスレッドを終わらせる。終了の知らせは捨てる。
         let abandon = |win: &mut Windows, env: &mut Env<'_>| -> Result<(), End> {
             env.kernel.terminate_thread(thread, ExitCode::new(0))?;
-            win.records.discard(thread);
-            env.kernel.release_object(win.process, io_done)?;
+            win.core.records.discard(thread);
+            env.kernel.release_object(win.core.process, io_done)?;
             undo(win, env)
         };
-        if let Err(resource) = or_limit(env.kernel.retain_object(self.process, exit))? {
+        if let Err(resource) = or_limit(env.kernel.retain_object(self.core.process, exit))? {
             abandon(self, env)?;
             return Ok(Err(resource));
         }
 
-        let id = self.records.mint();
+        let id = self.core.records.mint();
         let top = stack_base.wrapping_add(stack_len);
         // 開始関数から見て、復帰先 (境界の入口 0) と引数が積んである。その上に例外ハンドラの連なりの
         // 底の登録 (次は連なりの終わり、ハンドラは底のハンドラ) を置く (guest/seh.golden の initial)。
@@ -78,7 +78,7 @@ impl Windows {
             (TEB_SELF, teb.get()),
             (TEB_PROCESS_ID, PROCESS_ID),
             (TEB_THREAD_ID, id),
-            (TEB_PEB, self.peb.get()),
+            (TEB_PEB, self.core.peb.get()),
             (TEB_LAST_ERROR, 0),
         ];
         let words = fields.map(|(offset, value)| (teb.wrapping_add(offset), value)).into_iter().chain([
@@ -89,16 +89,16 @@ impl Windows {
         ]);
         words
             .into_iter()
-            .try_for_each(|(at, value)| abi::write_u32(self.process, env, at, value))
+            .try_for_each(|(at, value)| abi::write_u32(self.core.process, env, at, value))
             .or_fault()?
             .map_err(|_| state("新しいスレッドの領域へ書けない"))?;
 
-        let tls = match self.tls {
+        let tls = match self.core.tls {
             None => None,
             Some(dir) => match self.thread_tls(env, dir, teb)? {
                 Ok(block) => Some(block),
                 Err(resource) => {
-                    env.kernel.release_object(self.process, exit)?;
+                    env.kernel.release_object(self.core.process, exit)?;
                     abandon(self, env)?;
                     return Ok(Err(resource));
                 }
@@ -115,8 +115,8 @@ impl Windows {
         // (guest/x87.golden の initial.control と thread.control)。
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
-        self.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new(), affinity: super::kernel32::affinity::PROCESSORS });
-        self.records.open(id, thread, exit);
+        self.core.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new(), affinity: super::kernel32::affinity::PROCESSORS });
+        self.core.records.open(id, thread, exit);
         Ok(Ok(id))
     }
 
@@ -132,7 +132,7 @@ impl Windows {
     fn thread_tls(&mut self, env: &mut Env<'_>, dir: crate::pe::Tls, teb: Va) -> Result<Result<(Va, u32), Resource>, End> {
         let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
         let mut data = vec![0u8; template];
-        abi::read_into(self.process, env, Va::new(dir.start), &mut data).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
+        abi::read_into(self.core.process, env, Va::new(dir.start), &mut data).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
         let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
         let table_at = align_up(content, 4).ok_or(state("TLS の内容の長さ"))?;
         let Some(len) = table_at.checked_add(4).and_then(|end| align_up(end, GRANULE)) else { return Ok(Err(Resource::BackingBytes)) };
@@ -142,9 +142,9 @@ impl Windows {
         };
         let table = block.wrapping_add(table_at);
         // 確保したばかりの領域は 0 なので、埋め草は書かない。
-        abi::write_bytes(self.process, env, block, &data)
-            .and_then(|()| abi::write_u32(self.process, env, table, block.get()))
-            .and_then(|()| abi::write_u32(self.process, env, teb.wrapping_add(TEB_TLS_POINTER), table.get()))
+        abi::write_bytes(self.core.process, env, block, &data)
+            .and_then(|()| abi::write_u32(self.core.process, env, table, block.get()))
+            .and_then(|()| abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_TLS_POINTER), table.get()))
             .or_fault()?
             .map_err(|_| state("TLS の領域へ書けない"))?;
         Ok(Ok((block, len)))
@@ -165,7 +165,7 @@ impl Windows {
         }
         for index in 0..MAX_TLS_CALLBACKS {
             let at = Va::new(dir.callbacks).wrapping_add(index.wrapping_mul(4));
-            let callback = abi::read_value::<u32>(self.process, env, at).or_fault()?.map_err(|_| state("TLS の関数の表を読めない"))?;
+            let callback = abi::read_value::<u32>(self.core.process, env, at).or_fault()?.map_err(|_| state("TLS の関数の表を読めない"))?;
             if callback == 0 {
                 return Ok(found);
             }
@@ -191,7 +191,7 @@ impl Windows {
         match (after, reason) {
             (After::Start, TlsReason::ProcessAttach | TlsReason::ThreadAttach) => Ok(Reply::Return(0)),
             (After::Exit(code), TlsReason::ProcessDetach) => {
-                env.kernel.exit_process(self.process, ExitCode::new(u64::from(code)))?;
+                env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
                 Ok(Reply::Ended)
             }
             (After::Exit(code), TlsReason::ThreadDetach) => {
@@ -252,10 +252,10 @@ impl Windows {
     /// - 順序: 他のスレッドを終わらせてから知らせる
     pub(crate) fn exit_process(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
-            env.kernel.exit_process(self.process, ExitCode::new(u64::from(code)))?;
+            env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);
         }
-        let others: Vec<ThreadId> = self.threads.keys().copied().filter(|other| *other != thread).collect();
+        let others: Vec<ThreadId> = self.core.threads.keys().copied().filter(|other| *other != thread).collect();
         for other in others {
             env.kernel.terminate_thread(other, ExitCode::new(u64::from(code)))?;
         }
@@ -271,8 +271,8 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 書く途中で止まる
     pub(super) fn set_last_error(&self, env: &mut Env<'_>, thread: ThreadId, error: WinError) -> Result<(), End> {
-        let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        abi::write_u32(self.process, env, teb.wrapping_add(TEB_LAST_ERROR), error.0).or_fault()?
+        let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
+        abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR), error.0).or_fault()?
             .map_err(|_| state("スレッド環境へ書けない"))
     }
 
@@ -285,8 +285,8 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
     pub(super) fn last_error(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
-        let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        abi::read_value::<u32>(self.process, env, teb.wrapping_add(TEB_LAST_ERROR)).or_fault()?
+        let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
+        abi::read_value::<u32>(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR)).or_fault()?
             .map_err(|_| state("スレッド環境を読めない"))
     }
 

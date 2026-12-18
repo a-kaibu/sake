@@ -274,38 +274,8 @@ pub enum Reply {
 /// 一つの Windows プロセス。
 #[derive(Debug)]
 pub struct Windows {
-    process: ProcessId,
-    gates: Vec<GateTarget>,
-    handles: Handles,
-    files: Files,
-    /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
-    patched_pages: BTreeSet<u32>,
-    threads: BTreeMap<ThreadId, ThreadState>,
-    /// スレッドの記録 (スレッド ID から)、次に渡す ID、作りかけで取りやめたスレッド。
-    records: records::Records<ThreadId, ObjectId>,
-    /// 進行中の同期の読み書き: 要求から、待っているスレッドへ。
-    transfers: BTreeMap<IoId, ThreadId>,
-    peb: Va,
-    default_stack: u32,
-    exit: Option<u32>,
-    exception: Option<Exception>,
-    /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
-    image_base: u32,
-    /// 実行ファイルのイメージの大きさ (バイト) と export (プロファイラーが名前を付けるのに使う)。
-    image_size: u32,
-    image_exports: crate::pe::Exports,
-    /// 実行ファイルに資源のディレクトリがある。
-    image_resources: Option<crate::pe::Resources>,
-    /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
-    image_handlers: crate::pe::Handlers,
-    /// 既定の ANSI コードページ。
-    code_page: crate::run::CodePage,
-    /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
-    tls: Option<crate::pe::Tls>,
-    /// 実行ファイルと同じ所の DLL の中身。
-    libraries: modules::Libraries,
-    /// 読み込んだ DLL (初期化の順)。
-    modules: Vec<modules::Module>,
+    /// プロセスの核 (スレッド・ハンドル・記録・モジュール・イメージ)。
+    core: Core,
     /// ウィンドウとメッセージ。
     user32: user32::User,
     /// GDI のオブジェクト。
@@ -323,6 +293,43 @@ pub struct Windows {
     oleaut32: oleaut32::Oleaut32,
     /// advapi32 の状態。
     advapi32: advapi32::Advapi32,
+}
+
+/// プロセスの核: どの DLL にも属さない、スレッド・ハンドル・記録・モジュール・イメージの状態。
+#[derive(Debug)]
+pub struct Core {
+    pub(in crate::win) process: ProcessId,
+    pub(in crate::win) gates: Vec<GateTarget>,
+    pub(in crate::win) handles: Handles,
+    pub(in crate::win) files: Files,
+    /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
+    pub(in crate::win) patched_pages: BTreeSet<u32>,
+    pub(in crate::win) threads: BTreeMap<ThreadId, ThreadState>,
+    /// スレッドの記録 (スレッド ID から)、次に渡す ID、作りかけで取りやめたスレッド。
+    pub(in crate::win) records: records::Records<ThreadId, ObjectId>,
+    /// 進行中の同期の読み書き: 要求から、待っているスレッドへ。
+    pub(in crate::win) transfers: BTreeMap<IoId, ThreadId>,
+    pub(in crate::win) peb: Va,
+    pub(in crate::win) default_stack: u32,
+    pub(in crate::win) exit: Option<u32>,
+    pub(in crate::win) exception: Option<Exception>,
+    /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
+    pub(in crate::win) image_base: u32,
+    /// 実行ファイルのイメージの大きさ (バイト) と export (プロファイラーが名前を付けるのに使う)。
+    pub(in crate::win) image_size: u32,
+    pub(in crate::win) image_exports: crate::pe::Exports,
+    /// 実行ファイルに資源のディレクトリがある。
+    pub(in crate::win) image_resources: Option<crate::pe::Resources>,
+    /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
+    pub(in crate::win) image_handlers: crate::pe::Handlers,
+    /// 既定の ANSI コードページ。
+    pub(in crate::win) code_page: crate::run::CodePage,
+    /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
+    pub(in crate::win) tls: Option<crate::pe::Tls>,
+    /// 実行ファイルと同じ所の DLL の中身。
+    pub(in crate::win) libraries: modules::Libraries,
+    /// 読み込んだ DLL (初期化の順)。
+    pub(in crate::win) modules: Vec<modules::Module>,
 }
 
 /// # 契約
@@ -414,27 +421,29 @@ impl Windows {
         }
 
         let mut win = Windows {
-            process,
-            gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
-            handles: Handles::default(),
-            files: Files::default(),
-            patched_pages: BTreeSet::new(),
-            threads: BTreeMap::new(),
-            records: records::Records::new(MAIN_THREAD_ID),
-            transfers: BTreeMap::new(),
-            peb: Va::new(0),
-            default_stack: if image.stack_reserve == 0 { DEFAULT_STACK } else { image.stack_reserve },
-            exit: None,
-            exception: None,
-            image_base: 0,
-            image_size: 0,
-            image_exports: crate::pe::Exports::default(),
-            image_resources: None,
-            image_handlers: crate::pe::Handlers::Any,
-            code_page,
-            tls: None,
-            libraries,
-            modules: Vec::new(),
+            core: Core {
+                process,
+                gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
+                handles: Handles::default(),
+                files: Files::default(),
+                patched_pages: BTreeSet::new(),
+                threads: BTreeMap::new(),
+                records: records::Records::new(MAIN_THREAD_ID),
+                transfers: BTreeMap::new(),
+                peb: Va::new(0),
+                default_stack: if image.stack_reserve == 0 { DEFAULT_STACK } else { image.stack_reserve },
+                exit: None,
+                exception: None,
+                image_base: 0,
+                image_size: 0,
+                image_exports: crate::pe::Exports::default(),
+                image_resources: None,
+                image_handlers: crate::pe::Handlers::Any,
+                code_page,
+                tls: None,
+                libraries,
+                modules: Vec::new(),
+            },
             user32: user32::User::default(),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),
@@ -447,10 +456,10 @@ impl Windows {
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
-        win.image_resources = core::mem::take(&mut image.resources);
-        win.image_handlers = core::mem::take(&mut image.handlers);
-        win.image_size = image.size();
-        win.image_exports = core::mem::take(&mut image.exports);
+        win.core.image_resources = core::mem::take(&mut image.resources);
+        win.core.image_handlers = core::mem::take(&mut image.handlers);
+        win.core.image_size = image.size();
+        win.core.image_exports = core::mem::take(&mut image.exports);
         let mut needed: Vec<String> = Vec::new();
         for import in &image.imports {
             if win.beside_exe(&import.module) && !needed.contains(&import.module) {
@@ -464,7 +473,7 @@ impl Windows {
         let placed = load::place(env, process, image, |import| win.bind(import))?;
         win.record_image(&placed, size)?;
         let base = placed.base;
-        win.image_base = base.get();
+        win.core.image_base = base.get();
         if let Some(tls) = tls {
             // ディレクトリの値は望む基底での仮想アドレス (表の中身は再配置が直してある)。
             let delta = base.get().wrapping_sub(preferred);
@@ -472,25 +481,25 @@ impl Windows {
             let tls = crate::pe::Tls { start: moved(tls.start), end: moved(tls.end), index: moved(tls.index), callbacks: moved(tls.callbacks), zero_fill: tls.zero_fill };
             // 実行ファイルの TLS の番号は 0。
             abi::write_u32(process, env, Va::new(tls.index), 0).or_fault()?.map_err(|_| state("TLS の番号の場所へ書けない"))?;
-            win.tls = Some(tls);
+            win.core.tls = Some(tls);
         }
 
         let peb = win.system_page(env)?.map_err(End::Limit)?;
         abi::write_u32(process, env, peb.wrapping_add(PEB_IMAGE_BASE), base.get()).or_fault()?
             .map_err(|_| state("プロセス環境へ書けない"))?;
-        win.peb = peb;
+        win.core.peb = peb;
 
         win.place_process_text(env, program)?.map_err(End::Limit)?;
         kernel32::folders::system_directories(env)?;
 
         let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
         for (slot, object) in win.kernel32.std_handles.iter_mut().zip(streams) {
-            *slot = win.handles.insert(object).ok_or(state("ハンドルの数値"))?;
+            *slot = win.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
         }
 
         let start = base.wrapping_add(entry);
         // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。
-        let stack = win.default_stack;
+        let stack = win.core.default_stack;
         win.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
         Ok(win)
     }
@@ -502,7 +511,7 @@ impl Windows {
     /// - 後: このプロセス @test(sake::process process::the_default_host_matches_windows)
     #[must_use]
     pub const fn process(&self) -> ProcessId {
-        self.process
+        self.core.process
     }
 
     /// プロセスの終了コード。終了していなければ `None`。
@@ -513,7 +522,7 @@ impl Windows {
     /// - 後: プロセスの終了コード @test(sake::process process::the_default_host_matches_windows)
     #[must_use]
     pub const fn exit_code(&self) -> Option<u32> {
-        self.exit
+        self.core.exit
     }
 
     /// プロセスを終わらせた、処理されなかった例外。
@@ -524,7 +533,7 @@ impl Windows {
     /// - 後: プロセスを終わらせた、処理されなかった例外 @test(sake::seh seh::the_unhandled_seh_scenarios_match_windows)
     #[must_use]
     pub const fn exception(&self) -> Option<Exception> {
-        self.exception
+        self.core.exception
     }
 
     /// 開いているハンドルの数。
@@ -534,7 +543,7 @@ impl Windows {
     /// - 後: 開いているハンドルの数 @test(a_host_failure_and_a_hang_return_every_host_file)
     #[must_use]
     pub fn open_handles(&self) -> usize {
-        self.handles.len()
+        self.core.handles.len()
     }
 
     /// `io` の終端を待っているスレッドがあるか。
@@ -544,7 +553,7 @@ impl Windows {
     /// - 後: `io` の終端を待っているスレッドがあるか @test(cancelling_anywhere_returns_every_host_file)
     #[must_use]
     pub fn waiting_on(&self, io: IoId) -> bool {
-        self.transfers.contains_key(&io)
+        self.core.transfers.contains_key(&io)
     }
 
     /// スレッドの CPU の状態。
@@ -555,7 +564,7 @@ impl Windows {
     /// - 後: スレッドの CPU の状態 @test(sake::frame frame::the_default_host_matches_windows)
     #[must_use]
     pub fn cpu(&self, thread: ThreadId) -> Option<Cpu> {
-        self.threads.get(&thread).map(|state| state.cpu)
+        self.core.threads.get(&thread).map(|state| state.cpu)
     }
 
     /// 実行した後の CPU の状態を保存する。
@@ -564,10 +573,10 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 無いスレッドなら内部の不変条件の違反 @test(sake::frame frame::the_default_host_matches_windows)
     /// - 後: スレッドの CPU の状態を `cpu` にする @test(sake::frame frame::the_default_host_matches_windows)
-    /// - 変える: self.threads
+    /// - 変える: self.core
     /// - 失敗: 何も変えない @test(sake::frame frame::the_default_host_matches_windows)
     pub fn set_cpu(&mut self, thread: ThreadId, cpu: Cpu) -> Result<(), End> {
-        self.threads.get_mut(&thread).ok_or(state("実行したスレッドの状態が無い"))?.cpu = cpu;
+        self.core.threads.get_mut(&thread).ok_or(state("実行したスレッドの状態が無い"))?.cpu = cpu;
         Ok(())
     }
 
@@ -593,8 +602,8 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 入口が尽きれば `None`
     /// - 後: 互換層の表にあればその関数、無ければ扱わない関数の入口 (同じ相手は同じ入口) のアドレス
-    /// - 変える: self.gates
-    /// - 失敗: 変えうる self.gates — 新しい入口を足した後で範囲を超えると分かる
+    /// - 変える: self.core
+    /// - 失敗: 変えうる self.core — 新しい入口を足した後で範囲を超えると分かる
     fn host_gate(&mut self, import: &Import) -> Option<u32> {
         let module = import.module.to_ascii_lowercase();
         let module = module.strip_suffix(".dll").unwrap_or(&module);
@@ -618,7 +627,7 @@ impl Windows {
     /// - 拒む: 入口が無いか境界の範囲を超えれば `None`
     /// - 後: `target` の入口のアドレス @test(sake::sse sse::the_default_host_matches_windows)
     fn gate_of(&self, target: &GateTarget) -> Option<u32> {
-        gate_at(self.gates.iter().position(|gate| gate == target)?)
+        gate_at(self.core.gates.iter().position(|gate| gate == target)?)
     }
 
     /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
@@ -627,14 +636,14 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 入口が境界の範囲を超えれば `None`
     /// - 後: `target` の入口 (無ければ足す) のアドレス
-    /// - 変える: self.gates
-    /// - 失敗: 変えうる self.gates — 新しい入口を足した後で範囲を超えると分かる
+    /// - 変える: self.core
+    /// - 失敗: 変えうる self.core — 新しい入口を足した後で範囲を超えると分かる
     fn gate_address(&mut self, target: GateTarget) -> Option<u32> {
         if let Some(addr) = self.gate_of(&target) {
             return Some(addr);
         }
-        self.gates.push(target);
-        gate_at(self.gates.len().checked_sub(1)?)
+        self.core.gates.push(target);
+        gate_at(self.core.gates.len().checked_sub(1)?)
     }
 
     /// プロセスとスレッドの環境のための一ページを確保する。
@@ -660,11 +669,11 @@ impl Windows {
     fn system_block(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
         let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_LAST - SYSTEM_FIRST) + 1).ok_or(state("環境の範囲"))?;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
-        let Some(addr) = env.kernel.find_free(self.process, u64::from(len), page, within)? else {
+        let Some(addr) = env.kernel.find_free(self.core.process, u64::from(len), page, within)? else {
             return Ok(Err(Resource::Mappings));
         };
         let addr = Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))?;
-        Ok(env.commit(self.process, addr, len, Prot::READ_WRITE)?.map(|()| addr))
+        Ok(env.commit(self.core.process, addr, len, Prot::READ_WRITE)?.map(|()| addr))
     }
 
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。
@@ -735,10 +744,10 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 外す途中で止まる
     fn unmap(&self, env: &mut Env<'_>, base: Va, len: u32) -> Result<(), End> {
-        if env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive)
+        if env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive)
             && let Some(range) = base.range(u64::from(len))
         {
-            env.unmap(self.process, range)?;
+            env.unmap(self.core.process, range)?;
         }
         Ok(())
     }

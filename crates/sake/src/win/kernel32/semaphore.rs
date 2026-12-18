@@ -51,20 +51,20 @@ fn create_semaphore_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, i
 /// - 順序: 数を増やしてから前の数を書く
 fn release_semaphore(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, count, previous]: [u32; 3]) -> Result<Reply, End> {
     pseudo("ReleaseSemaphore", handle)?;
-    let Some(Object::Semaphore(object)) = win.handles.get(Handle(handle)) else {
+    let Some(Object::Semaphore(object)) = win.core.handles.get(Handle(handle)) else {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     };
     if count.cast_signed() <= 0 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
     }
-    let before = match env.kernel.signal(win.process, object, SignalOp::Add(u64::from(count))) {
+    let before = match env.kernel.signal(win.core.process, object, SignalOp::Add(u64::from(count))) {
         Ok(before) => before,
         Err(kome::Error::Refused(kome::Refusal::SignalOverflow)) => return win.fail(env, at.thread, WinError::TOO_MANY_POSTS, FALSE),
         Err(error) => return Err(End::from(error)),
     };
     if previous != 0 {
         let before = u32::try_from(before).unwrap_or(u32::MAX);
-        if let Err(fault) = abi::write_u32(win.process, env, Va::new(previous), before).or_fault()? {
+        if let Err(fault) = abi::write_u32(win.core.process, env, Va::new(previous), before).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
     }

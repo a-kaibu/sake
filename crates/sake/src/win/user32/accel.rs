@@ -211,7 +211,7 @@ fn copy_accelerator_table_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [tabl
         let (key, cmd) = tail.split_at_mut(2);
         key.copy_from_slice(&row.key.to_le_bytes());
         cmd.copy_from_slice(&row.cmd.to_le_bytes());
-        let wrote = abi::write_bytes(win.process, env, Va::new(at), &[row.flags]).and_then(|()| abi::write_bytes(win.process, env, Va::new(at.wrapping_add(2)), &tail)).or_fault()?;
+        let wrote = abi::write_bytes(win.core.process, env, Va::new(at), &[row.flags]).and_then(|()| abi::write_bytes(win.core.process, env, Va::new(at.wrapping_add(2)), &tail)).or_fault()?;
         if wrote.is_err() {
             return Err(unsupported(API, "書けない入れ物"));
         }
@@ -352,7 +352,7 @@ pub fn same_place(win: &Windows, hwnd: Hwnd, cmd: u16, before: (u32, Place)) -> 
 /// - 順序: WM_INITMENU → WM_INITMENUPOPUP → WM_COMMAND → WM_UNINITMENUPOPUP @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
 fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, table, msg]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "TranslateAcceleratorA";
-    let Ok([_, message, wparam]) = abi::read_value::<[u32; 3]>(win.process, env, Va::new(msg)).or_fault()? else {
+    let Ok([_, message, wparam]) = abi::read_value::<[u32; 3]>(win.core.process, env, Va::new(msg)).or_fault()? else {
         return Err(unsupported(API, "読めない MSG"));
     };
     let input = match message {

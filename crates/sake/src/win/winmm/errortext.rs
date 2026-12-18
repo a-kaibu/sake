@@ -78,7 +78,7 @@ fn wave_out_get_error_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [erro
     let keep = usize::try_from(size.saturating_sub(1)).unwrap_or(usize::MAX).min(message.len());
     let mut bytes = message.as_bytes().get(..keep).unwrap_or_default().to_vec();
     bytes.push(0);
-    if let Err(fault) = abi::write_bytes(win.process, env, Va::new(text), &bytes).or_fault()? {
+    if let Err(fault) = abi::write_bytes(win.core.process, env, Va::new(text), &bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     Ok(Reply::Return(result))

@@ -193,7 +193,7 @@ pub(crate) fn read_atom_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'st
     if let Ok(value) = u16::try_from(addr) {
         return Ok(integer(u32::from(value)));
     }
-    let text = match abi::read_name(win.process, env, Va::new(addr), NAME_MEASURED, unsupported(api, "256 バイトより長いアトムの名前")).or_raise(at)? {
+    let text = match abi::read_name(win.core.process, env, Va::new(addr), NAME_MEASURED, unsupported(api, "256 バイトより長いアトムの名前")).or_raise(at)? {
         Ok(text) => text,
         Err(reply) => return Ok(Named::Raise(reply)),
     };
@@ -331,7 +331,7 @@ fn global_get_atom_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [atom, b
     };
     let mut bytes: Vec<u8> = name.iter().copied().take(kept).collect();
     bytes.push(0);
-    if abi::write_bytes(win.process, env, Va::new(buffer), &bytes).or_raise(at)?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(buffer), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
     if fits {

@@ -207,8 +207,8 @@ fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> 
 fn store(win: &mut Windows, env: &mut Env<'_>, handle: u32, block: Moveable) -> Result<(), End> {
     win.kernel32.globals.moveable.insert(handle, block);
     let entry = handle.wrapping_sub(4);
-    abi::write_u32(win.process, env, Va::new(entry), block.entry())
-        .and_then(|()| abi::write_u32(win.process, env, Va::new(handle), block.data.unwrap_or(0)))
+    abi::write_u32(win.core.process, env, Va::new(entry), block.entry())
+        .and_then(|()| abi::write_u32(win.core.process, env, Va::new(handle), block.data.unwrap_or(0)))
         .or_fault()?
         .map_err(|_| crate::win::state("動かせるブロックの項目へ書けない"))
 }

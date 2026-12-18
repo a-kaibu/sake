@@ -230,7 +230,7 @@ impl Windows {
             Reply::Return(value) => self.resume(env, thread, frame, value),
             Reply::Return64(value) => self.resume64(env, thread, frame, value),
             Reply::Block(pending) => {
-                self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending = Some((pending, frame));
+                self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending = Some((pending, frame));
                 Ok(())
             }
             Reply::Ended => Ok(()),
@@ -250,7 +250,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
     /// - 順序: スタックへ積んでから、続きを覚えてスレッドを続ける
     fn call_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, callback: Callback) -> Result<(), End> {
-        let cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
         let mut top = Va::new(esp);
         let mut blocks = Vec::new();
@@ -284,11 +284,11 @@ impl Windows {
         let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::try_from(CALLBACK_RETURN).unwrap_or(0)));
         let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
         let entry = top.wrapping_add(count.wrapping_add(1).wrapping_mul(4).wrapping_neg());
-        let written = abi::batch(self.process, env, |mem| push_frame(mem, &placed, entry, return_gate, &values))?;
+        let written = abi::batch(self.core.process, env, |mem| push_frame(mem, &placed, entry, return_gate, &values))?;
         if let Err(fault) = written {
             return self.raise(env, thread, access_violation(cpu.eip, fault));
         }
-        let entry_state = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+        let entry_state = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         entry_state.callbacks.push(Saved { then: callback.then, frame, esp, blocks });
         entry_state.cpu.set_reg(Reg::Esp, entry.get());
         entry_state.cpu.eip = callback.target;
@@ -305,7 +305,7 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 続きを取り出してスタックを戻した後で止まる
     pub(super) fn callback_returned(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-        let entry = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+        let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         let Some(saved) = entry.callbacks.pop() else {
             // 呼んでいない所へ戻ってきた。そこに命令は無い。
             let eip = entry.cpu.eip;
@@ -316,7 +316,7 @@ impl Windows {
         let mut contents = Vec::new();
         for (at, len) in &saved.blocks {
             let mut bytes = vec![0; *len];
-            let read = abi::read_into(self.process, env, *at, &mut bytes).or_fault()?;
+            let read = abi::read_into(self.core.process, env, *at, &mut bytes).or_fault()?;
             if read.is_err() {
                 // 手続きがスタックを壊した。中身は手続きに渡したままとみなさず、例外にする。
                 return self.raise(env, thread, violation(saved.frame.ret, at.get(), Touch::Read));

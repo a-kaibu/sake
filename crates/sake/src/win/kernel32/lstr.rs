@@ -106,7 +106,7 @@ fn length_of(mem: &mut abi::Batch<'_, '_>, text: u32) -> Result<u32, MemFault> {
 /// - 変える: env
 /// - 失敗: 変えうる env — 写す途中で止まる
 fn lstrcpy_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from]: [u32; 2]) -> Result<Reply, End> {
-    match abi::batch(win.process, env, |mem| copy_all(mem, to, from))? {
+    match abi::batch(win.core.process, env, |mem| copy_all(mem, to, from))? {
         Ok(()) => Ok(Reply::Return(to)),
         Err(_) => Ok(Reply::Return(0)),
     }
@@ -119,7 +119,7 @@ fn lstrcpy_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from]: [u32; 2]) 
 /// - 変える: env
 /// - 失敗: 変えうる env — 写す途中で止まる
 fn lstrcpyn_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from, count]: [u32; 3]) -> Result<Reply, End> {
-    match abi::batch(win.process, env, |mem| copy_counted(mem, to, from, count))? {
+    match abi::batch(win.core.process, env, |mem| copy_counted(mem, to, from, count))? {
         Ok(()) => Ok(Reply::Return(to)),
         Err(_) => Ok(Reply::Return(0)),
     }
@@ -132,7 +132,7 @@ fn lstrcpyn_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from, count]: [u
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
 fn lstrlen_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -> Result<Reply, End> {
-    match abi::batch(win.process, env, |mem| length_of(mem, text))? {
+    match abi::batch(win.core.process, env, |mem| length_of(mem, text))? {
         Ok(len) => Ok(Reply::Return(len)),
         Err(_) => Ok(Reply::Return(0)),
     }

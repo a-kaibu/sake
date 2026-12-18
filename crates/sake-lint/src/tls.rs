@@ -24,7 +24,7 @@ const KEEPS: [(&str, &str, &str); 13] = [
     (THREADS, "self.notify(env, thread, TlsReason::ThreadDetach, 0, After::Exit(code))", "終えるスレッドを DLL_THREAD_DETACH で知らせずに終わらせる"),
     (THREADING, "win.end_thread(env, at.thread, code)", "ExitThread が DLL_THREAD_DETACH で知らせずに終わる"),
     (THREADING, "return win.exit_process(env, at.thread, code);", "最後のスレッドの ExitThread がプロセスを DLL_PROCESS_DETACH で知らせて終えない"),
-    (CALLS, "if self.threads.get(&thread).is_some_and(|entry| entry.id == MAIN_THREAD_ID) {", "入口から戻った最初のスレッドを、ExitProcess と同じに終わらせない"),
+    (CALLS, "if self.core.threads.get(&thread).is_some_and(|entry| entry.id == MAIN_THREAD_ID) {", "入口から戻った最初のスレッドを、ExitProcess と同じに終わらせない"),
     (API, "win.exit_process(env, at.thread, code)", "ExitProcess が DLL_PROCESS_DETACH で知らせずに終わる"),
     (MOD, "win.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach, Start::Ready)?", "最初のスレッドを DLL_PROCESS_ATTACH で知らせない"),
     (MODULES, "TlsReason::ProcessAttach | TlsReason::ThreadAttach => dlls.into_iter().chain(tls).collect(),", "初めの知らせが DLL の初期化の順でない"),
@@ -76,7 +76,7 @@ fn return_terminates(repo: &mut Repo) {
 
 /// 自己試験: ExitProcess がその場で終わる。
 fn direct_exit(repo: &mut Repo) {
-    repo.edit(API, |text| text.replace(&["win.exit_process(env, at.thread, ", "code)"].concat(), "{ env.kernel.exit_process(win.process, kome::ExitCode::new(u64::from(code)))?; Ok(Reply::Ended) }"));
+    repo.edit(API, |text| text.replace(&["win.exit_process(env, at.thread, ", "code)"].concat(), "{ env.kernel.exit_process(win.core.process, kome::ExitCode::new(u64::from(code)))?; Ok(Reply::Ended) }"));
 }
 
 /// 自己試験: スレッドの初めに知らせない。

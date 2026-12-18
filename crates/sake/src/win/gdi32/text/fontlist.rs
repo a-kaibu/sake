@@ -131,7 +131,7 @@ fn next(win: &mut Windows, thread: ThreadId, mut walk: Walk, last: u32) -> Resul
     let Some(index) = walk.rest.pop() else {
         return Ok(Reply::Return(last));
     };
-    let listed = rows_of(win.code_page).get(usize::from(index)).ok_or(state("書体の表に無い番号"))?;
+    let listed = rows_of(win.core.code_page).get(usize::from(index)).ok_or(state("書体の表に無い番号"))?;
     let args = vec![Arg::Block(listed.enum_log_font()), Arg::Block(listed.metrics()), Arg::Value(listed.kind), Arg::Value(walk.data)];
     let target = walk.proc_addr;
     win.gdi32.fonts_walking.entry(thread).or_default().push(walk);
@@ -193,7 +193,7 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 /// - 失敗: 変えうる win.gdi32 — 列挙を積んだ後で止まる
 fn enum_font_families_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, font, proc_addr, data, _flags]: [u32; 5]) -> Result<Reply, End> {
     dc_ref_of(win, API, dc)?;
-    let Ok(bytes) = abi::read_value::<[u8; LOGFONT_LEN]>(win.process, env, Va::new(font)).or_raise(at)? else {
+    let Ok(bytes) = abi::read_value::<[u8; LOGFONT_LEN]>(win.core.process, env, Va::new(font)).or_raise(at)? else {
         return Err(unsupported(API, "読めない LOGFONTA"));
     };
     let charset = bytes.get(CHARSET_AT).copied().unwrap_or_default();
@@ -201,7 +201,7 @@ fn enum_font_families_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, fo
     let Some(end) = face.iter().position(|&byte| byte == 0) else {
         return Err(unsupported(API, "NUL の無い名前"));
     };
-    let rows = measured(win.code_page, charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, "測っていない文字集合と名前の組"))?;
+    let rows = measured(win.core.code_page, charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, "測っていない文字集合と名前の組"))?;
     let mut rest = rows.to_vec();
     rest.reverse();
     next(win, at.thread, Walk { proc_addr, data, rest }, NOTHING)

@@ -24,7 +24,7 @@ pub static APIS: [Api; 3] = [
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_current_thread_id(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
-    let id = win.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
+    let id = win.core.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     Ok(Reply::Return(id))
 }
 
@@ -50,16 +50,16 @@ fn create_thread(
         CREATE_SUSPENDED => kome::Start::Suspended,
         _ => return Err(unsupported(API, "CREATE_SUSPENDED の他の作成フラグ")),
     };
-    let stack = if stack == 0 { win.default_stack } else { stack };
+    let stack = if stack == 0 { win.core.default_stack } else { stack };
     let id = match win.spawn(env, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach, begin)? {
         Ok(id) => id,
         Err(_) => return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
     };
-    let handle = win.handles.insert(Object::Thread(id)).ok_or(End::Limit(Resource::HostMemory))?;
-    win.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
+    let handle = win.core.handles.insert(Object::Thread(id)).ok_or(End::Limit(Resource::HostMemory))?;
+    win.core.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
     if id_out != 0 {
         // ID は作成の後に呼び出し元のスレッドの中で書く。書けなければ、スレッドは動いたまま例外になる。
-        if let Err(fault) = abi::write_u32(win.process, env, Va::new(id_out), id).or_fault()? {
+        if let Err(fault) = abi::write_u32(win.core.process, env, Va::new(id_out), id).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
     }
@@ -78,16 +78,16 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, code_out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetExitCodeThread";
     pseudo(API, handle)?;
-    let id = match win.handles.get(Handle(handle)) {
+    let id = match win.core.handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
         Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
         }
     };
-    let code = win.records.code(id).ok_or(state("スレッドのハンドルに記録が無い"))?.unwrap_or(STILL_ACTIVE);
+    let code = win.core.records.code(id).ok_or(state("スレッドのハンドルに記録が無い"))?.unwrap_or(STILL_ACTIVE);
     // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。
-    if let Err(fault) = abi::write_u32(win.process, env, Va::new(code_out), code).or_fault()? {
+    if let Err(fault) = abi::write_u32(win.core.process, env, Va::new(code_out), code).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     Ok(Reply::Return(TRUE))
