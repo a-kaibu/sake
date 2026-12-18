@@ -10,15 +10,15 @@ use super::input::SCREEN;
 use super::{Point, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::api::{Api, At, FirstUse, Measured, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, access_violation};
 
 /// 枠の大きさの関数。
 pub static APIS: [Api; 8] = [
-    api!("user32", "GetSystemMetrics", get_system_metrics),
-    api!("user32", "AdjustWindowRectEx", adjust_window_rect_ex),
-    api!("user32", "AdjustWindowRect", adjust_window_rect),
+    api!("user32", "GetSystemMetrics", get_system_metrics, crate::win::api::FirstUse::Metrics),
+    api!("user32", "AdjustWindowRectEx", adjust_window_rect_ex, crate::win::api::FirstUse::CALLED),
+    api!("user32", "AdjustWindowRect", adjust_window_rect, crate::win::api::FirstUse::CALLED),
     api!("user32", "GetWindowRect", get_window_rect),
     api!("user32", "GetClientRect", get_client_rect),
     api!("user32", "ClientToScreen", client_to_screen),
@@ -70,7 +70,7 @@ include!(concat!(env!("OUT_DIR"), "/metrics_table.rs"));
 /// プロセスで最初の [`ONCE_TRIGGERS`] の番号 (SM_CXSIZE など) が 0 にする。スレッドごとではない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Once {
-    /// まだ起きていない (前に呼んだ user32 の関数は、測った前置き [`MEASURED_PREFIX`] だけ)。
+    /// まだ起きていない (前に呼んだ user32 の関数は、測った前置き [`FirstUse::Prefix`] の測った関数 だけ)。
     #[default]
     Pending,
     /// 起きた。
@@ -129,6 +129,16 @@ impl History {
 
     /// # 契約
     /// - 前: なし
+    /// - 後: 測った前置きなら [`History::after_shared_prefix`]、測っていなければ [`History::unmeasured`]
+    const fn after_prefix(self, measured: Measured) -> Self {
+        match measured {
+            Measured::Yes => self.after_shared_prefix(),
+            Measured::No => self.unmeasured(),
+        }
+    }
+
+    /// # 契約
+    /// - 前: なし
     /// - 後: 共有 API から見た準備。W 限定の観測は不明
     const fn for_shared_api(self) -> Once {
         match self {
@@ -148,42 +158,6 @@ pub struct MetricsOnce {
     sized: History,
 }
 
-/// プロセスで最初の GetSystemMetrics (と準備を共にする [`CALLED_SHARING`]) の前に呼んでも、それが最後のエラーを 0 に
-/// することを測った user32 の関数 (guest/metricfirst.c の前置き (吉里吉里2 と同じ) と、guest/createerr.c・oncemenu.c・
-/// onceinfo.c・oncemisc.c・oncesetitem.c・onceinput.c・oncedraw.c・oncepeek.c・iconerr.c・iconfirst.c の CreateWindowExA・AdjustWindowRect の前置き)。
-const MEASURED_PREFIX: [&str; 20] = [
-    "GetKeyboardType",
-    "LoadStringA",
-    "RegisterClassA",
-    "LoadMenuA",
-    "LoadAcceleratorsA",
-    "GetMenuItemCount",
-    "GetSubMenu",
-    "GetMenuItemID",
-    "GetMenuState",
-    "RegisterWindowMessageA",
-    "LoadIconA",
-    "SetMenuItemInfoA",
-    "SendInput",
-    "GetDC",
-    "ReleaseDC",
-    "FillRect",
-    "LoadCursorA",
-    "EnumDisplayMonitors",
-    "SetCursorPos",
-    "PeekMessageA",
-];
-/// 最初の SM_CXSIZE か SPI_GETNONCLIENTMETRICS の前に呼んでも、それが最後のエラーを 0 にすることを測った user32 の関数
-/// (guest/spi.c の前置きと、guest/spikrkr.c の吉里吉里2 と同じ順の LoadCursorA・GetKeyboardLayout・EnumDisplayMonitors)。
-const SIZED_PREFIX: [&str; 8] = ["GetKeyboardType", "LoadStringA", "GetDC", "ReleaseDC", "LoadIconA", "LoadCursorA", "GetKeyboardLayout", "EnumDisplayMonitors"];
-/// プロセスで最初の GetSystemMetrics と同じ準備を、まだなら済ませて最後のエラーを 0 にする関数 (guest/onceadjust.c・
-/// onceadjustex.c・oncemetrics.c・oncepopup.c・createerr.c・frame.c: 先に呼んだ GetSystemMetrics・AdjustWindowRect・
-/// AdjustWindowRectEx かウィンドウの作成の後は 0 にせず、何も先に呼ばなければ 0 にする)。自分で [`MetricsOnce::first`]
-/// を呼ぶ。
-const CALLED_SHARING: [&str; 3] = ["AdjustWindowRect", "AdjustWindowRectEx", "CreateWindowExA"];
-/// 一度だけの準備を共にする関数 (guest/spifirst.c: SystemParametersInfoA の最初の呼び出しは GetSystemMetrics の最初の
-/// 呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最初の SM_CXSIZE と同じ準備)。
-const SHARING: [&str; 2] = ["GetSystemMetrics", "SystemParametersInfoA"];
 /// GetSystemMetrics の一般の準備を先に済ませる実測の番号 (guest/metrics.c)。
 const SM_CXSCREEN: i32 = 0;
 /// 題名と幅の要求番号。生成表の SM_CYCAPTION は番号ではなく実測した高さ。
@@ -212,39 +186,38 @@ fn role(index: i32) -> Role {
 }
 
 impl MetricsOnce {
-    /// user32 の関数 `name` を呼ぶ前に、まだ起きていない準備を、測っていない関数の後なら `Unknown` にする。
+    /// user32 の関数を呼ぶ前に、その行の [`FirstUse`] で、まだ起きていない準備の観測を進める。測っていない関数の後なら
+    /// `Unknown` にする。
+    ///
+    /// 測った前置き: 最初の GetSystemMetrics は guest/metricfirst.c (吉里吉里2 と同じ) と createerr.c・oncemenu.c・
+    /// onceinfo.c・oncemisc.c・oncesetitem.c・onceinput.c・oncedraw.c・oncepeek.c・iconerr.c・iconfirst.c、
+    /// 準備を共にする AdjustWindowRect・AdjustWindowRectEx・CreateWindowExA は onceadjust.c・onceadjustex.c・
+    /// oncemetrics.c・oncepopup.c・frame.c。最初の SM_CXSIZE は guest/spi.c と spikrkr.c。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 準備を共にする関数なら変えない。LoadStringW は未処理の準備を GetSystemMetrics 限定の観測に移す。他の関数は、測った前置きに無ければ未処理の準備を不明にする @test(the_metricfirst_scenario_translated_matches_windows) @test(sake::metricwide observed_metric_transitions_match_windows)
+    /// - 後: user32 でない関数と GetSystemMetrics なら変えない。SystemParametersInfoA は準備を共にする前置き。LoadStringW は未処理の準備を GetSystemMetrics 限定の観測に移す。他の関数は、測った前置きでなければ未処理の準備を不明にする @test(the_metricfirst_scenario_translated_matches_windows) @test(sake::metricwide observed_metric_transitions_match_windows)
     /// - 変える: self
-    pub fn saw(&mut self, name: &str) {
+    pub fn saw(&mut self, first_use: FirstUse) {
         if !self.called.awaiting() && !self.sized.awaiting() {
             return;
         }
-        if SHARING.contains(&name) {
-            if name != "GetSystemMetrics" {
+        match first_use {
+            FirstUse::Outside | FirstUse::Metrics => {}
+            FirstUse::SharesMetrics => {
                 self.called = self.called.after_shared_prefix();
                 self.sized = self.sized.after_shared_prefix();
             }
-            return;
-        }
-        if name == "LoadStringW" {
-            // 実測の範囲は正の容量で戻る呼出し (全文・切詰め・空欄・ない塊)。
-            // それ以外は LoadStringW の処理で End になり、後続のゲスト呼出しに進まない。
-            self.called = self.called.after_wide();
-            self.sized = self.sized.after_wide();
-            return;
-        }
-        if self.called.awaiting() {
-            self.called = if MEASURED_PREFIX.contains(&name) || CALLED_SHARING.contains(&name) {
-                self.called.after_shared_prefix()
-            } else {
-                self.called.unmeasured()
-            };
-        }
-        if self.sized.awaiting() {
-            self.sized = if SIZED_PREFIX.contains(&name) { self.sized.after_shared_prefix() } else { self.sized.unmeasured() };
+            FirstUse::WideString => {
+                // 実測の範囲は正の容量で戻る呼出し (全文・切詰め・空欄・ない塊)。
+                // それ以外は LoadStringW の処理で End になり、後続のゲスト呼出しに進まない。
+                self.called = self.called.after_wide();
+                self.sized = self.sized.after_wide();
+            }
+            FirstUse::Prefix { called, sized } => {
+                self.called = History::after_prefix(self.called, called);
+                self.sized = History::after_prefix(self.sized, sized);
+            }
         }
     }
 
@@ -268,7 +241,7 @@ impl MetricsOnce {
         self.sized.for_shared_api()
     }
 
-    /// プロセスで最初の GetSystemMetrics の準備を共にする関数 ([`CALLED_SHARING`]) の `api` が、まだなら準備を済ませる。
+    /// プロセスで最初の GetSystemMetrics の準備を共にする関数 (AdjustWindowRect・AdjustWindowRectEx・CreateWindowExA) の `api` が、まだなら準備を済ませる。
     ///
     /// # 契約
     /// - 前: なし

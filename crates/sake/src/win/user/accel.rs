@@ -35,7 +35,7 @@ use crate::win::{Env, Reply, Windows, state};
 
 /// アクセラレータの表の関数。
 pub static APIS: [Api; 3] = [
-    api!("user32", "LoadAcceleratorsA", load_accelerators_a),
+    api!("user32", "LoadAcceleratorsA", load_accelerators_a, crate::win::api::FirstUse::CALLED),
     api!("user32", "CopyAcceleratorTableA", copy_accelerator_table_a),
     api!("user32", "TranslateAcceleratorA", translate_accelerator_a),
 ];

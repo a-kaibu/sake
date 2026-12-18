@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(wide_input(fields, owner, None), None);
         assert_eq!(wide_input(fields, owner, Some(0x0050_0000)), None);
         let mut metrics = super::super::frame::MetricsOnce::default();
-        metrics.saw("RegisterClassExW");
+        metrics.saw(crate::win::api::FirstUse::UNMEASURED);
         assert!(metrics.first("CreateWindowExA").is_err());
     }
 }

@@ -23,8 +23,8 @@ mod proofs;
 /// 資源の関数。
 pub static APIS: [Api; 3] = [
     api!("user32", "LoadImageA", load_image_a),
-    api!("user32", "LoadStringA", load_string_a),
-    api!("user32", "LoadStringW", load_string_w),
+    api!("user32", "LoadStringA", load_string_a, crate::win::api::FirstUse::BOTH),
+    api!("user32", "LoadStringW", load_string_w, crate::win::api::FirstUse::WideString),
 ];
 
 /// IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR の最大 (IMAGE_CURSOR)。

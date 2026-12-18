@@ -25,7 +25,7 @@ use crate::win::{Env, Reply, Windows};
 
 /// 画面の関数。
 pub static APIS: [Api; 5] = [
-    api!("user32", "EnumDisplayMonitors", enum_display_monitors),
+    api!("user32", "EnumDisplayMonitors", enum_display_monitors, crate::win::api::FirstUse::BOTH),
     api!("user32", "GetMonitorInfoA", get_monitor_info_a),
     api!("user32", "MonitorFromPoint", monitor_from_point),
     api!("user32", "MonitorFromRect", monitor_from_rect),

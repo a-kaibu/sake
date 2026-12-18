@@ -66,6 +66,50 @@ pub struct Api {
     pub args: u8,
     /// 処理。
     pub call: Handler,
+    /// プロセスで一度だけの user32 の準備 (GetSystemMetrics の最初の呼び出しなど) との関わり。
+    pub first_use: FirstUse,
+}
+
+/// user32 の関数を前に呼んだことが、プロセスで一度だけの準備 ([`crate::win::user::frame::MetricsOnce`]) の
+/// 観測をどう変えるか。表の行が持ち、関数の名前を比べない。user32 でない行は [`FirstUse::Outside`]。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FirstUse {
+    /// user32 の関数ではない (準備に関わらない)。
+    Outside,
+    /// GetSystemMetrics: 準備そのもの (呼んだ後の状態は自分で決める)。
+    Metrics,
+    /// SystemParametersInfoA: GetSystemMetrics と準備を共にする (guest/spifirst.c)。
+    SharesMetrics,
+    /// LoadStringW: GetSystemMetrics だけで使える観測 (guest/metricwide)。
+    WideString,
+    /// 他の user32 の関数。前に呼んでも最初の GetSystemMetrics (`called`) と最初の SM_CXSIZE (`sized`) が
+    /// 最後のエラーを 0 にすることを測ったかどうか。
+    Prefix {
+        /// 最初の GetSystemMetrics の前置きとして測った (guest/metricfirst.c など)。
+        called: Measured,
+        /// 最初の SM_CXSIZE・SPI_GETNONCLIENTMETRICS の前置きとして測った (guest/spi.c・spikrkr.c)。
+        sized: Measured,
+    },
+}
+
+/// 前置きとして Windows 実機で測ったか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Measured {
+    /// 測った。
+    Yes,
+    /// 測っていない (先に呼ぶと準備の状態が分からなくなる)。
+    No,
+}
+
+impl FirstUse {
+    /// 測っていない user32 の関数 (表の行の既定)。
+    pub const UNMEASURED: FirstUse = FirstUse::Prefix { called: Measured::No, sized: Measured::No };
+    /// 最初の GetSystemMetrics の前置きとしてだけ測った。
+    pub const CALLED: FirstUse = FirstUse::Prefix { called: Measured::Yes, sized: Measured::No };
+    /// 最初の SM_CXSIZE の前置きとしてだけ測った。
+    pub const SIZED: FirstUse = FirstUse::Prefix { called: Measured::No, sized: Measured::Yes };
+    /// 両方の前置きとして測った。
+    pub const BOTH: FirstUse = FirstUse::Prefix { called: Measured::Yes, sized: Measured::Yes };
 }
 
 /// 呼び出したスレッドと位置。
@@ -77,9 +121,19 @@ pub(crate) struct At {
     pub(crate) eip: u32,
 }
 
-/// 表の一行を作る。引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。
+/// 表の一行を作る。引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。user32 の行は
+/// 一度だけの準備との関わり ([`FirstUse`]) を四つ目に書ける (書かなければ測っていない関数)。他の DLL の行は関わらない。
 macro_rules! api {
+    ("user32", $name:literal, $handler:ident) => {
+        $crate::win::api::api!(@row "user32", $name, $handler, $crate::win::api::FirstUse::UNMEASURED)
+    };
+    ("user32", $name:literal, $handler:ident, $first:expr) => {
+        $crate::win::api::api!(@row "user32", $name, $handler, $first)
+    };
     ($module:literal, $name:literal, $handler:ident) => {
+        $crate::win::api::api!(@row $module, $name, $handler, $crate::win::api::FirstUse::Outside)
+    };
+    (@row $module:literal, $name:literal, $handler:ident, $first:expr) => {
         Api {
             module: $module,
             name: $name,
@@ -88,6 +142,7 @@ macro_rules! api {
                 let args = call.args.try_into().map_err(|_| $crate::end::End::Broken($crate::end::Broken::State("引数の数が表と違う")))?;
                 $handler(win, env, $crate::win::api::At { thread: call.thread, eip: call.eip }, args)
             }),
+            first_use: $first,
         }
     };
 }

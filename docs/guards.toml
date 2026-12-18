@@ -243,3 +243,10 @@ tests = [
     "sake::tls tls::any_working_host_matches_windows",
     "sake::tls tls::the_default_host_matches_windows",
 ]
+
+[[guard]]
+replaces = "measured-indices:first-use-observed"
+keeps = "関数の入口は、呼ぶ前に表の行の FirstUse で一度だけの準備の観測を進める (測っていない user32 の関数の後の最初の準備を断る)"
+tests = [
+    "sake::onceadjust onceadjust::only_measured_user32_calls_may_come_before_the_first_preparation",
+]

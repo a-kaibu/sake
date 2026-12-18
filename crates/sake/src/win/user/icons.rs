@@ -14,8 +14,8 @@ use crate::win::{Env, Reply, Windows};
 
 /// アイコンの関数。
 pub static APIS: [Api; 3] = [
-    api!("user32", "LoadIconA", load_icon_a),
-    api!("user32", "LoadCursorA", load_cursor_a),
+    api!("user32", "LoadIconA", load_icon_a, crate::win::api::FirstUse::BOTH),
+    api!("user32", "LoadCursorA", load_cursor_a, crate::win::api::FirstUse::BOTH),
     api!("user32", "DestroyIcon", destroy_icon),
 ];
 

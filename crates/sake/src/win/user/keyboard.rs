@@ -16,14 +16,14 @@ use crate::win::{Env, Reply, Windows};
 
 /// キーボードの配列の関数。
 pub static APIS: [Api; 8] = [
-    api!("user32", "GetKeyboardLayout", get_keyboard_layout),
+    api!("user32", "GetKeyboardLayout", get_keyboard_layout, crate::win::api::FirstUse::SIZED),
     api!("user32", "GetKeyboardLayoutNameA", get_keyboard_layout_name_a),
     api!("user32", "LoadKeyboardLayoutA", load_keyboard_layout_a),
     api!("user32", "GetKeyboardState", get_keyboard_state),
     api!("user32", "MapVirtualKeyExA", map_virtual_key_ex_a),
     api!("user32", "ToAsciiEx", to_ascii_ex),
     api!("user32", "ToUnicode", to_unicode),
-    api!("user32", "GetKeyboardType", get_keyboard_type),
+    api!("user32", "GetKeyboardType", get_keyboard_type, crate::win::api::FirstUse::BOTH),
 ];
 
 /// 米国の配列の HKL。

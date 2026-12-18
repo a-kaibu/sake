@@ -5,8 +5,8 @@ use super::*;
 #[test]
 fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
     let mut observe = MetricsOnce::default();
-    observe.saw("LoadStringW");
-    observe.saw("LoadStringW");
+    observe.saw(FirstUse::WideString);
+    observe.saw(FirstUse::WideString);
     assert_eq!(observe.called(), Once::Unknown);
     assert_eq!(observe.sized(), Once::Unknown);
     assert!(observe.first("AdjustWindowRect").is_err());
@@ -17,21 +17,21 @@ fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
     assert_eq!(observe.sized(), Once::Unknown);
     assert_eq!(metric_preparation(observe, SM_CXSIZE, role(SM_CXSIZE)), Ok((false, true)));
     let mut unknown = MetricsOnce::default();
-    unknown.saw("LoadStringW");
-    unknown.saw("GetCursorPos");
-    unknown.saw("LoadStringW");
+    unknown.saw(FirstUse::WideString);
+    unknown.saw(FirstUse::UNMEASURED);
+    unknown.saw(FirstUse::WideString);
     assert_eq!(unknown.called, History::Unknown);
     assert_eq!(unknown.sized, History::Unknown);
     assert!(metric_preparation(unknown, CAPTION_INDEX, role(CAPTION_INDEX)).is_err());
 
     let mut ansi = MetricsOnce::default();
-    ansi.saw("LoadStringA");
+    ansi.saw(FirstUse::BOTH);
     assert_eq!(ansi.called(), Once::Pending);
     assert_eq!(ansi.sized(), Once::Pending);
     assert!(metric_preparation(ansi, CAPTION_INDEX, role(CAPTION_INDEX)).is_err());
     assert_eq!(ansi.first("AdjustWindowRect"), Ok(true));
 
-    for names in [["LoadStringA", "LoadStringW"], ["LoadStringW", "LoadStringA"]] {
+    for names in [[FirstUse::BOTH, FirstUse::WideString], [FirstUse::WideString, FirstUse::BOTH]] {
         let mut mixed = MetricsOnce::default();
         for name in names {
             mixed.saw(name);
@@ -44,13 +44,13 @@ fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
     let mut warm = MetricsOnce::default();
     assert_eq!(metric_preparation(warm, SM_CXSCREEN, role(SM_CXSCREEN)), Ok((true, false)));
     warm.finish_metric(SM_CXSCREEN, false);
-    warm.saw("LoadStringW");
+    warm.saw(FirstUse::WideString);
     assert_eq!(warm.called(), Once::Done);
     assert_eq!(warm.sized(), Once::Unknown);
     assert_eq!(metric_preparation(warm, CAPTION_INDEX, role(CAPTION_INDEX)), Ok((false, false)));
     warm.finish_metric(CAPTION_INDEX, false);
     let mut unobserved = warm;
-    unobserved.saw("SystemParametersInfoA");
+    unobserved.saw(FirstUse::SharesMetrics);
     assert_eq!(unobserved.called(), Once::Done);
     assert_eq!(unobserved.sized, History::Unknown);
     assert!(metric_preparation(unobserved, SM_CXSIZE, role(SM_CXSIZE)).is_err());

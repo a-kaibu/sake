@@ -15,8 +15,6 @@
 //!   写し (`ctype::lower`) で引き、ASCII だけの写しを書かない。
 //! - frame.rs と device.rs は作った表を include! し、番号の表を自分で書かない (`const METRICS`、`const LAST_METRIC`、
 //!   スレッドごとの `metrics_threads` が無い)。frame.rs の定数は build.rs が書き出す名前 (`SM_CXFRAME` など) から引く。
-//! - 関数の入口 (calls.rs) は user32 の関数を呼ぶ前に `metrics.saw` で一度だけの準備の状態を進める (測っていない関数の
-//!   後の最初の呼び出しを断るため)。
 
 use crate::{Repo, Report, Rule};
 
@@ -55,7 +53,7 @@ const FONTLIST_RS: &str = "crates/sake/src/win/gdi/fontlist.rs";
 const GDI_API_RS: &str = "crates/sake/src/win/gdi/api.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 59] = [
+const KEEPS: [(&str, &str, &str); 58] = [
     (BUILD_RS, "guest.join(\"fontenum.932.txt\")", "932 の設定の書体の列挙の表を日本語の Windows で測った guest/fontenum.932.txt から作らない"),
     (BUILD_RS, "guest.join(\"fontenum.golden\")", "書体の列挙の表を guest/fontenum.golden から作らない"),
     (FONTLIST_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "fontlist.rs が測った書体の列挙の表を読まない"),
@@ -67,7 +65,6 @@ const KEEPS: [(&str, &str, &str); 59] = [
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
     (FRAME_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/metrics_table.rs\"));", "frame.rs が測った GetSystemMetrics の表を読まない"),
     (DEVICE_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/devcaps_table.rs\"));", "device.rs が測った GetDeviceCaps の表を読まない"),
-    (CALLS_RS, "self.user.metrics.saw(spec.name);", "user32 の関数を呼ぶ前に一度だけの準備の状態を進めない (測っていない関数の後の最初の呼び出しを断れない)"),
     (FRAME_RS, "const FRAME: i32 = SM_CXFRAME;", "枠の幅を測った表から引かない"),
     (BUILD_RS, "guest.join(\"palette.golden\")", "標準のパレットを guest/palette.golden から作らない"),
     (PALETTE_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/palette_table.rs\"));", "palette.rs が測った標準のパレットを読まない"),
@@ -153,26 +150,41 @@ pub fn measured_indices(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 一度だけの準備の前に呼んでよい user32 の関数 (frame.rs の `MEASURED_PREFIX` と `SIZED_PREFIX`) は、どれも
-/// その前置きを測ったゲスト (guest/metricfirst.c・guest/spi.c・guest/spikrkr.c) が呼ぶ (測らずに足さない)。
+/// 一度だけの準備を測ったゲスト (guest/*.c)。前置きとして測ったと表の行 (`FirstUse` の BOTH・CALLED・SIZED) に書く
+/// user32 の関数は、どれもこのどれかが準備の前に呼ぶ (測らずに足さない)。
+const PREFIX_GUESTS: [&str; 18] = [
+    "metricfirst", "spi", "spikrkr", "createerr", "oncemenu", "onceinfo", "oncemisc", "oncesetitem", "onceinput", "oncedraw", "oncepeek",
+    "iconerr", "iconfirst", "onceadjust", "onceadjustex", "oncemetrics", "oncepopup", "frame",
+];
+/// 前置きとして測ったことを表す表の行の属性。
+const MEASURED_ATTRS: [&str; 3] = ["FirstUse::BOTH)", "FirstUse::CALLED)", "FirstUse::SIZED)"];
+
+/// 前置きとして測ったと書く user32 の行の関数は、測ったゲストが呼ぶ。
 fn prefixes_measured(repo: &Repo, report: &mut Report) {
-    let guests = [repo.text("guest/metricfirst.c"), repo.text("guest/spi.c"), repo.text("guest/spikrkr.c")];
-    for (at, line) in repo.text(FRAME_RS).lines().enumerate() {
-        if !(line.starts_with("const MEASURED_PREFIX:") || line.starts_with("const SIZED_PREFIX:")) {
-            continue;
-        }
-        for name in line.split('"').skip(1).step_by(2) {
+    let guests: Vec<&str> = PREFIX_GUESTS.iter().map(|name| repo.text(&format!("guest/{name}.c"))).collect();
+    let mut rows = 0usize;
+    for (path, text) in repo.under("crates/sake/src/win/", ".rs") {
+        for (at, line) in text.lines().enumerate() {
+            let row = line.trim_start();
+            if !row.starts_with("api!(\"user32\", ") || !MEASURED_ATTRS.iter().any(|attr| row.trim_end_matches(',').ends_with(attr)) {
+                continue;
+            }
+            rows = rows.saturating_add(1);
+            let Some(name) = row.split('"').nth(3) else { continue };
             let call = format!("{name}(");
             if !guests.iter().any(|guest| guest.contains(&call)) {
-                report.add(FRAME_RS, at.saturating_add(1), format!("前置きの {name} を一度だけの準備の前に呼ぶゲストで測っていない"));
+                report.add(path, at.saturating_add(1), format!("前置きの {name} を一度だけの準備の前に呼ぶゲストで測っていない"));
             }
         }
+    }
+    if rows == 0 {
+        report.add(CALLS_RS, 1, "前置きとして測った user32 の行 (FirstUse::BOTH・CALLED・SIZED) が無い");
     }
 }
 
 /// 自己試験: 測っていない関数を前置きに足す。
 fn guessed_prefix(repo: &mut Repo) {
-    repo.edit(FRAME_RS, |text| text.replacen("\"EnumDisplayMonitors\"]", "\"EnumDisplayMonitors\", \"GetCursorPos\"]", 1));
+    repo.edit("crates/sake/src/win/user/api.rs", |text| text.replacen("api!(\"user32\", \"GetCursorPos\", get_cursor_pos),", "api!(\"user32\", \"GetCursorPos\", get_cursor_pos, crate::win::api::FirstUse::CALLED),", 1));
 }
 
 /// 自己試験: 手で書いた GetSystemMetrics の表を戻す。
@@ -183,11 +195,6 @@ fn hand_table(repo: &mut Repo) {
 /// 自己試験: 作った表を読まない。
 fn no_include(repo: &mut Repo) {
     repo.edit(DEVICE_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/devcaps_table.rs\"));", ""));
-}
-
-/// 自己試験: user32 の関数で準備の状態を進めない。
-fn no_saw(repo: &mut Repo) {
-    repo.edit(CALLS_RS, |text| text.replace("self.user.metrics.saw(spec.name);", ""));
 }
 
 /// 自己試験: 準備をスレッドごとに戻す。
@@ -392,7 +399,7 @@ fn stock_palette_refused(repo: &mut Repo) {
     repo.edit(GDI_API_RS, |text| text.replace("if win.gdi.is_stock(object) && matches!(win.gdi.get(object), Some(Object::Palette(_))) {", "if false {"));
 }
 
-pub(crate) const BREAKS: [fn(&mut Repo); 44] = [hand_fonts, gui_font_first, dead_dc_unsupported, stock_palette_refused, hand_table, no_include, no_saw, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, device_as_dib, null_info_refused, hand_syscolors, null_dc_refused];
+pub(crate) const BREAKS: [fn(&mut Repo); 43] = [hand_fonts, gui_font_first, dead_dc_unsupported, stock_palette_refused, hand_table, no_include, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, device_as_dib, null_info_refused, hand_syscolors, null_dc_refused];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
