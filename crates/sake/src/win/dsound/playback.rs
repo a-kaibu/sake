@@ -3,8 +3,10 @@
 
 use super::{Buffer, Kind, api, gain};
 use crate::end::End;
+use crate::win::ctx::Ctx;
+use super::Dsound;
 use crate::host::{Output, Sound, SoundFormat, SoundStream};
-use crate::win::{Env, Windows, state};
+use crate::win::{Env, state};
 
 const API: &str = "IDirectSoundBuffer::Play";
 
@@ -52,28 +54,30 @@ pub(crate) fn close(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) {
 /// - 前: target はバッファの本体の番地
 /// - 拒む: バッファが無いか音のデータを読めなければ End
 /// - 後: 既に渡した区間を除き、折り返した回数も含めて順に出力する。自然終了なら流れを閉じる
-/// - 変える: env, win.dsound
-/// - 失敗: 変えうる env — 音の読み出しや出力の途中で止まる
-pub(super) fn advance(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
-    let Kind::Buffer(buffer) = api::dobject(win, API, target)? else { return Err(state("音のバッファが無い")) };
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 音の読み出しや出力の途中で止まる
+pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
+    let now = ctx.now();
+    let Kind::Buffer(buffer) = api::dobject(ctx, API, target)? else { return Err(state("音のバッファが無い")) };
     let Some(mut sent) = buffer.output else { return Ok(()) };
     let play = buffer.playing.ok_or(state("音の再生の起点が無い"))?;
     let (base, len) = buffer.memory.ok_or(state("音のメモリが無い"))?;
-    let now = env.kernel.now();
     let total = u64::from(play.base).saturating_add(buffer.advanced(play, now));
+    let (bits, channels, volume, pan, align) = (buffer.bits, buffer.channels, buffer.volume, buffer.pan, buffer.align);
     let size = u64::from(len);
     let ended = !play.looping && total >= size;
-    let until = aligned(if ended { size } else { total }, buffer.align);
+    let until = aligned(if ended { size } else { total }, align);
     while sent < until {
         let offset = sent.checked_rem(size).ok_or(state("空の音のバッファ"))?;
         let count = until.saturating_sub(sent).min(size.saturating_sub(offset));
         let addr = base.checked_add(u32::try_from(offset).map_err(|_| state("音の位置"))?).ok_or(state("音の番地"))?;
-        let mut bytes = api::dread(win, env, API, addr, u32::try_from(count).map_err(|_| state("音の長さ"))?)?;
-        gain::apply(&mut bytes, buffer.bits, buffer.channels, buffer.volume, buffer.pan);
-        env.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(target), at: now, bytes }));
+        let mut bytes = api::dread(ctx, API, addr, u32::try_from(count).map_err(|_| state("音の長さ"))?)?;
+        gain::apply(&mut bytes, bits, channels, volume, pan);
+        ctx.env().outputs.push(Output::Sound(Sound::Play { stream: SoundStream(target), at: now, bytes }));
         sent = sent.saturating_add(count);
     }
-    let Kind::Buffer(buffer) = api::dobject_mut(win, API, target)? else { return Err(state("音のバッファが無い")) };
+    let (dsound, _, env) = ctx.parts();
+    let Some(Kind::Buffer(buffer)) = dsound.objects.get_mut(&target).map(|object| &mut object.kind) else { return Err(state("音のバッファが無い")) };
     if ended {
         close(buffer, env, target);
     } else {

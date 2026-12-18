@@ -9,8 +9,10 @@
 use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Play, playback};
 use crate::end::End;
-use crate::win::api::{At, unsupported};
-use crate::win::{Env, Reply, Windows};
+use crate::win::ctx::Ctx;
+use super::Dsound;
+use crate::win::api::unsupported;
+use crate::win::{Env, Reply};
 
 const API: &str = "IDirectSoundBuffer";
 
@@ -21,9 +23,9 @@ const API: &str = "IDirectSoundBuffer";
 /// - 拒む: DirectSound のオブジェクトでないか、バッファでなければ `End`
 /// - 後: そのバッファの状態
 /// - 失敗: 何も変えない
-fn buffer<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a super::Buffer, End> {
-    let target = super::api::resolve_buffer(win, api, this)?;
-    let Kind::Buffer(buffer) = dobject(win, api, target)? else { return Err(unsupported(api, "バッファでない DirectSound のオブジェクト")) };
+fn buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a super::Buffer, End> {
+    let target = super::api::resolve_buffer(ctx, api, this)?;
+    let Kind::Buffer(buffer) = dobject(ctx, api, target)? else { return Err(unsupported(api, "バッファでない DirectSound のオブジェクト")) };
     Ok(buffer)
 }
 
@@ -31,12 +33,27 @@ fn buffer<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a supe
 /// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでないか、バッファでなければ `End`
 /// - 後: そのバッファの状態を書き換えられる形で返す (自らは変えない)
-/// - 変える: win.dsound
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn buffer_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<&'a mut super::Buffer, End> {
-    let target = super::api::resolve_buffer(win, api, this)?;
-    let Kind::Buffer(buffer) = dobject_mut(win, api, target)? else { return Err(unsupported(api, "バッファでない DirectSound のオブジェクト")) };
+fn buffer_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a mut super::Buffer, End> {
+    let target = super::api::resolve_buffer(ctx, api, this)?;
+    let Kind::Buffer(buffer) = dobject_mut(ctx, api, target)? else { return Err(unsupported(api, "バッファでない DirectSound のオブジェクト")) };
     Ok(buffer)
+}
+
+/// バッファの状態と、ゲストのメモリの入口を同時に借りる (ホストへ出力を知らせるため)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
+/// - 後: 本体のバッファと入口 (自らは変えない)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn buffer_env<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Dsound>, api: &'static str, this: u32) -> Result<(&'a mut super::Buffer, &'a mut Env<'e>), End> {
+    let target = super::api::resolve_buffer(ctx, api, this)?;
+    let (dsound, _, env) = ctx.parts();
+    let Some(Kind::Buffer(buffer)) = dsound.objects.get_mut(&target).map(|object| &mut object.kind) else { return Err(unsupported(api, "バッファでない DirectSound のオブジェクト")) };
+    Ok((buffer, env))
 }
 
 /// バッファの QueryInterface — 実機: 自身は同じポインタ、IUnknown は別のポインタ、
@@ -46,54 +63,54 @@ fn buffer_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<
 /// - 前: なし
 /// - 拒む: 読めない IID・書けない出力先なら `End`
 /// - 後: 実機の行列通りに出力先を埋めて返す
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 参照を増やすか facade を作るか書く途中で止まる
-pub(super) fn query_interface_buffer(win: &mut Windows, env: &mut Env<'_>, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
-    let wanted = dread(win, env, API, iid, 16)?;
-    let is_buffer = matches!(dobject(win, API, this)?, Kind::Buffer(_));
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やすか facade を作るか書く途中で止まる
+pub(super) fn query_interface_buffer(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
+    let wanted = dread(ctx, API, iid, 16)?;
+    let is_buffer = matches!(dobject(ctx, API, this)?, Kind::Buffer(_));
     if is_buffer {
         if wanted == IID_IDIRECTSOUNDBUFFER {
-            dretain(win, API, this)?;
-            dwrite(win, env, API, out, &this.to_le_bytes())?;
+            dretain(ctx, API, this)?;
+            dwrite(ctx, API, out, &this.to_le_bytes())?;
             return Ok(Reply::Return(DS_OK));
         }
         if wanted == IID_IUNKNOWN {
-            let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDBUFFER_UNKNOWN, Kind::BufferUnknown { buffer: this })?;
-            dwrite(win, env, API, out, &addr.to_le_bytes())?;
+            let addr = dnew_object(ctx, &super::vtables::IDIRECTSOUNDBUFFER_UNKNOWN, Kind::BufferUnknown { buffer: this })?;
+            dwrite(ctx, API, out, &addr.to_le_bytes())?;
             return Ok(Reply::Return(DS_OK));
         }
-        if wanted == IID_IDIRECTSOUNDNOTIFY && matches!(dobject(win, API, this)?, Kind::Buffer(buffer) if buffer.flags & 0x100 != 0) {
-            let cached = match dobject(win, API, this)? {
+        if wanted == IID_IDIRECTSOUNDNOTIFY && matches!(dobject(ctx, API, this)?, Kind::Buffer(buffer) if buffer.flags & 0x100 != 0) {
+            let cached = match dobject(ctx, API, this)? {
                 Kind::Buffer(buffer) => buffer.notify_object,
                 Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => None,
             };
             let addr = if let Some(cached) = cached {
-                dretain(win, API, cached)?;
+                dretain(ctx, API, cached)?;
                 cached
             } else {
-                let addr = dnew_object(win, env, &super::vtables::IDIRECTSOUNDNOTIFY, Kind::Notify { buffer: this })?;
-                let Kind::Buffer(buffer) = dobject_mut(win, API, this)? else { return Err(unsupported(API, "バッファでない DirectSound のオブジェクト")) };
+                let addr = dnew_object(ctx, &super::vtables::IDIRECTSOUNDNOTIFY, Kind::Notify { buffer: this })?;
+                let Kind::Buffer(buffer) = dobject_mut(ctx, API, this)? else { return Err(unsupported(API, "バッファでない DirectSound のオブジェクト")) };
                 buffer.notify_object = Some(addr);
                 buffer.notify_hold = true;
                 addr
             };
-            dwrite(win, env, API, out, &addr.to_le_bytes())?;
+            dwrite(ctx, API, out, &addr.to_le_bytes())?;
             return Ok(Reply::Return(DS_OK));
         }
-    } else if let Kind::BufferUnknown { buffer: target } = dobject(win, API, this)? {
+    } else if let Kind::BufferUnknown { buffer: target } = dobject(ctx, API, this)? {
         let target = *target;
         if wanted == IID_IUNKNOWN {
-            dretain(win, API, this)?;
-            dwrite(win, env, API, out, &this.to_le_bytes())?;
+            dretain(ctx, API, this)?;
+            dwrite(ctx, API, out, &this.to_le_bytes())?;
             return Ok(Reply::Return(DS_OK));
         }
         if wanted == IID_IDIRECTSOUNDBUFFER {
-            dretain(win, API, target)?;
-            dwrite(win, env, API, out, &target.to_le_bytes())?;
+            dretain(ctx, API, target)?;
+            dwrite(ctx, API, out, &target.to_le_bytes())?;
             return Ok(Reply::Return(DS_OK));
         }
     }
-    dwrite(win, env, API, out, &0u32.to_le_bytes())?;
+    dwrite(ctx, API, out, &0u32.to_le_bytes())?;
     Ok(Reply::Return(E_NOINTERFACE))
 }
 
@@ -104,15 +121,15 @@ pub(super) fn query_interface_buffer(win: &mut Windows, env: &mut Env<'_>, this:
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 実機のバッファの能力 (制御に LOCSOFTWARE を足した flags と大きさ) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps]: [u32; 2]) -> Result<Reply, End> {
-    let buffer = buffer(win, API, this)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) -> Result<Reply, End> {
+    let buffer = buffer(ctx, API, this)?;
     let mut bytes = [0u8; 20];
     bytes[0..4].copy_from_slice(&20u32.to_le_bytes());
     bytes[4..8].copy_from_slice(&(buffer.flags | 0x8).to_le_bytes());
     bytes[8..12].copy_from_slice(&buffer.bytes.to_le_bytes());
-    dwrite(win, env, API, caps, &bytes)?;
+    dwrite(ctx, API, caps, &bytes)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -123,11 +140,11 @@ pub(super) fn get_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [this, caps]
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 再生位置を書く。write は再生中なら少し先、止まっていれば同じ位置 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, [this, play, write]: [u32; 3]) -> Result<Reply, End> {
-    let now = env.kernel.now();
-    let buffer = buffer(win, API, this)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, play, write): (u32, u32, u32)) -> Result<Reply, End> {
+    let now = ctx.now();
+    let buffer = buffer(ctx, API, this)?;
     let pos = buffer.position(now);
     let spare = u32::try_from(buffer.bytes_per_second() / 100).unwrap_or(u32::MAX);
     let write_pos = if buffer.is_playing(now) {
@@ -136,10 +153,10 @@ pub(super) fn get_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
         pos
     };
     if play != 0 {
-        dwrite(win, env, API, play, &pos.to_le_bytes())?;
+        dwrite(ctx, API, play, &pos.to_le_bytes())?;
     }
     if write != 0 {
-        dwrite(win, env, API, write, &write_pos.to_le_bytes())?;
+        dwrite(ctx, API, write, &write_pos.to_le_bytes())?;
     }
     Ok(Reply::Return(DS_OK))
 }
@@ -150,10 +167,10 @@ pub(super) fn get_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 作ったときの PCM 形式を size の分だけ書き、written に 18 を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx, size, written]: [u32; 4]) -> Result<Reply, End> {
-    let buffer = buffer(win, API, this)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_format(ctx: &mut Ctx<'_, '_, Dsound>, (this, wfx, size, written): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let buffer = buffer(ctx, API, this)?;
     let mut format = Vec::with_capacity(18);
     format.extend_from_slice(&1u16.to_le_bytes());
     format.extend_from_slice(&buffer.channels.to_le_bytes());
@@ -163,9 +180,9 @@ pub(super) fn get_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx
     format.extend_from_slice(&buffer.bits.to_le_bytes());
     format.extend_from_slice(&0u16.to_le_bytes());
     format.truncate(usize::try_from(size.min(18)).unwrap_or(0));
-    dwrite(win, env, API, wfx, &format)?;
+    dwrite(ctx, API, wfx, &format)?;
     if written != 0 {
-        dwrite(win, env, API, written, &18u32.to_le_bytes())?;
+        dwrite(ctx, API, written, &18u32.to_le_bytes())?;
     }
     Ok(Reply::Return(DS_OK))
 }
@@ -176,11 +193,11 @@ pub(super) fn get_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 再生 1・ループ 4 の状態を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, status]: [u32; 2]) -> Result<Reply, End> {
-    let now = env.kernel.now();
-    let buffer = buffer(win, API, this)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_status(ctx: &mut Ctx<'_, '_, Dsound>, (this, status): (u32, u32)) -> Result<Reply, End> {
+    let now = ctx.now();
+    let buffer = buffer(ctx, API, this)?;
     let mut value = 0u32;
     if buffer.is_playing(now) {
         value |= 1;
@@ -188,7 +205,7 @@ pub(super) fn get_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, sta
             value |= 4;
         }
     }
-    dwrite(win, env, API, status, &value.to_le_bytes())?;
+    dwrite(ctx, API, status, &value.to_le_bytes())?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -198,11 +215,11 @@ pub(super) fn get_status(win: &mut Windows, env: &mut Env<'_>, _: At, [this, sta
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 音量を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_volume(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
-    let buffer = buffer(win, API, this)?;
-    dwrite(win, env, API, out, &u32::from_le_bytes(buffer.volume.to_le_bytes()).to_le_bytes())?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    let buffer = buffer(ctx, API, this)?;
+    dwrite(ctx, API, out, &u32::from_le_bytes(buffer.volume.to_le_bytes()).to_le_bytes())?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -212,15 +229,15 @@ pub(super) fn get_volume(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる env — 既に鳴った音を渡す途中で止まる
-pub(super) fn set_volume(win: &mut Windows, env: &mut Env<'_>, _: At, [this, volume]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 既に鳴った音を渡す途中で止まる
+pub(super) fn set_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, volume): (u32, u32)) -> Result<Reply, End> {
     let volume = i32::from_le_bytes(volume.to_le_bytes());
     if !(-10000..=0).contains(&volume) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    playback::advance(win, env, super::api::resolve_buffer(win, API, this)?)?;
-    buffer_mut(win, API, this)?.volume = volume;
+    playback::advance(ctx, super::api::resolve_buffer(ctx, API, this)?)?;
+    buffer_mut(ctx, API, this)?.volume = volume;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -230,11 +247,11 @@ pub(super) fn set_volume(win: &mut Windows, env: &mut Env<'_>, _: At, [this, vol
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: パンを書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_pan(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
-    let buffer = buffer(win, API, this)?;
-    dwrite(win, env, API, out, &u32::from_le_bytes(buffer.pan.to_le_bytes()).to_le_bytes())?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    let buffer = buffer(ctx, API, this)?;
+    dwrite(ctx, API, out, &u32::from_le_bytes(buffer.pan.to_le_bytes()).to_le_bytes())?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -244,15 +261,15 @@ pub(super) fn get_pan(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: 
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる env — 既に鳴った音を渡す途中で止まる
-pub(super) fn set_pan(win: &mut Windows, env: &mut Env<'_>, _: At, [this, pan]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 既に鳴った音を渡す途中で止まる
+pub(super) fn set_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, pan): (u32, u32)) -> Result<Reply, End> {
     let pan = i32::from_le_bytes(pan.to_le_bytes());
     if !(-10000..=10000).contains(&pan) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    playback::advance(win, env, super::api::resolve_buffer(win, API, this)?)?;
-    buffer_mut(win, API, this)?.pan = pan;
+    playback::advance(ctx, super::api::resolve_buffer(ctx, API, this)?)?;
+    buffer_mut(ctx, API, this)?.pan = pan;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -262,11 +279,11 @@ pub(super) fn set_pan(win: &mut Windows, env: &mut Env<'_>, _: At, [this, pan]: 
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 再生の周波数 (0 なら元の rate) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [u32; 2]) -> Result<Reply, End> {
-    let buffer = buffer(win, API, this)?;
-    dwrite(win, env, API, out, &buffer.frequency().to_le_bytes())?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn get_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    let buffer = buffer(ctx, API, this)?;
+    dwrite(ctx, API, out, &buffer.frequency().to_le_bytes())?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -276,17 +293,17 @@ pub(super) fn get_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 周波数を変えた後で通知のスレッドの合図に失敗することがある
-pub(super) fn set_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, freq]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 周波数を変えた後で通知のスレッドの合図に失敗することがある
+pub(super) fn set_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, freq): (u32, u32)) -> Result<Reply, End> {
     if freq != 0 && !(100..=200000).contains(&freq) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let target = super::api::resolve_buffer(win, API, this)?;
-    let now = env.kernel.now();
-    sync_playback(win, env, target)?;
+    let target = super::api::resolve_buffer(ctx, API, this)?;
+    let now = ctx.now();
+    sync_playback(ctx, target)?;
     {
-        let buffer = buffer_mut(win, API, this)?;
+        let (buffer, env) = buffer_env(ctx, API, this)?;
         let rate = if freq == 0 { buffer.rate } else { freq };
         if rate != buffer.frequency() {
             let current = buffer.position(now);
@@ -302,7 +319,7 @@ pub(super) fn set_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
             buffer.freq = freq;
         }
     }
-    super::notify::poke_service(win, env, target)?;
+    super::notify::poke_service(ctx, target)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -313,10 +330,10 @@ pub(super) fn set_frequency(win: &mut Windows, env: &mut Env<'_>, _: At, [this, 
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 範囲を確かめ、折り返すときは二つの部分の番地と長さを書いて DS_OK。範囲の外・あふれ・0 は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env, win.dsound
-/// - 失敗: 変えうる env, win.dsound — 再生した分を渡した後に書く途中で止まる
-pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, offset, bytes, p1, b1, p2, b2, _flags]: [u32; 8]) -> Result<Reply, End> {
-    let buffer = buffer(win, API, this)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 再生した分を渡した後に書く途中で止まる
+pub(super) fn lock(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p1, b1, p2, b2, _flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let buffer = buffer(ctx, API, this)?;
     // 実機: offset が長さ以上・要求が長さを超える・長さ 0 は E_INVALIDARG。終端を跨ぐ要求は折り返す。
     if bytes == 0 || bytes > buffer.bytes || offset >= buffer.bytes {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -330,17 +347,17 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, offset, b
     let first = base.wrapping_add(offset);
     let second = if second_len == 0 { 0 } else { base };
     // 複製元・複製先のどちらで書き換えても、既に消費した音は変えない。
-    let pending: Vec<_> = win.dsound.objects.iter().filter_map(|(&addr, object)| {
+    let pending: Vec<_> = ctx.dll().objects.iter().filter_map(|(&addr, object)| {
         let Kind::Buffer(other) = &object.kind else { return None };
         (other.memory == buffer.memory && other.output.is_some()).then_some(addr)
     }).collect();
     for addr in pending {
-        playback::advance(win, env, addr)?;
+        playback::advance(ctx, addr)?;
     }
-    dwrite(win, env, API, p1, &first.to_le_bytes())?;
-    dwrite(win, env, API, b1, &first_len.to_le_bytes())?;
-    dwrite(win, env, API, p2, &second.to_le_bytes())?;
-    dwrite(win, env, API, b2, &second_len.to_le_bytes())?;
+    dwrite(ctx, API, p1, &first.to_le_bytes())?;
+    dwrite(ctx, API, b1, &first_len.to_le_bytes())?;
+    dwrite(ctx, API, p2, &second.to_le_bytes())?;
+    dwrite(ctx, API, b2, &second_len.to_le_bytes())?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -352,9 +369,8 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, offset, b
 /// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, _p1, _b1, _p2, _b2]: [u32; 5]) -> Result<Reply, End> {
-    let _ = env;
-    buffer(win, API, this)?;
+pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Dsound>, (this, _p1, _b1, _p2, _b2): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    buffer(ctx, API, this)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -364,11 +380,11 @@ pub(super) fn unlock(win: &mut Windows, env: &mut Env<'_>, _: At, [this, _p1, _b
 /// - 前: target はバッファの本体の番地
 /// - 拒む: バッファの読み出しやイベントの合図に失敗すれば End
 /// - 後: 現在までの音と越えた通知を処理した
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 出力や合図の途中で止まる
-fn sync_playback(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<(), End> {
-    playback::advance(win, env, target)?;
-    super::notify::scan(win, env, target)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力や合図の途中で止まる
+fn sync_playback(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
+    playback::advance(ctx, target)?;
+    super::notify::scan(ctx, target)
 }
 
 /// Play — 状態のビット 1 (ループなら 4 も)。位置は時計に錨を下ろして進む。
@@ -377,19 +393,19 @@ fn sync_playback(win: &mut Windows, env: &mut Env<'_>, target: u32) -> Result<()
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 再生の錨を現在時刻に据えて DS_OK。ループのビットを覚える @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 再生を始めた後で通知のスレッドの合図に失敗することがある
-pub(super) fn play(win: &mut Windows, env: &mut Env<'_>, _: At, [this, reserved, _priority, flags]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 再生を始めた後で通知のスレッドの合図に失敗することがある
+pub(super) fn play(ctx: &mut Ctx<'_, '_, Dsound>, (this, reserved, _priority, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
     if reserved != 0 {
         return Err(unsupported(API, "Play の reserved が 0 でない"));
     }
     if flags & !1 != 0 {
         return Err(unsupported(API, "DSBPLAY_LOOPING 以外のフラグ"));
     }
-    let now = env.kernel.now();
-    let target = super::api::resolve_buffer(win, API, this)?;
-    sync_playback(win, env, target)?;
-    let buffer = buffer_mut(win, API, this)?;
+    let now = ctx.now();
+    let target = super::api::resolve_buffer(ctx, API, this)?;
+    sync_playback(ctx, target)?;
+    let (buffer, env) = buffer_env(ctx, API, this)?;
     let looping = flags & 1 != 0;
     if buffer.is_playing(now) {
         if looping == buffer.is_looping() {
@@ -405,11 +421,11 @@ pub(super) fn play(win: &mut Windows, env: &mut Env<'_>, _: At, [this, reserved,
     playback::seek(buffer);
     playback::open(buffer, env, target)?;
     let output = buffer.output.is_some();
-    super::notify::scan(win, env, target)?;
+    super::notify::scan(ctx, target)?;
     if output {
-        super::notify::wake_service(win, env, target)?;
+        super::notify::wake_service(ctx, target)?;
     } else {
-        super::notify::poke_service(win, env, target)?;
+        super::notify::poke_service(ctx, target)?;
     }
     Ok(Reply::Return(DS_OK))
 }
@@ -420,15 +436,15 @@ pub(super) fn play(win: &mut Windows, env: &mut Env<'_>, _: At, [this, reserved,
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 再生を止めて位置を保ち DS_OK。止まっていても DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 再生を止めた後で通知のスレッドの合図に失敗することがある
-pub(super) fn stop(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
-    let now = env.kernel.now();
-    let target = super::api::resolve_buffer(win, API, this)?;
-    sync_playback(win, env, target)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 再生を止めた後で通知のスレッドの合図に失敗することがある
+pub(super) fn stop(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Reply, End> {
+    let now = ctx.now();
+    let target = super::api::resolve_buffer(ctx, API, this)?;
+    sync_playback(ctx, target)?;
     let was_playing;
     {
-        let buffer = buffer_mut(win, API, this)?;
+        let (buffer, env) = buffer_env(ctx, API, this)?;
         was_playing = buffer.is_playing(now);
         playback::close(buffer, env, target);
         if buffer.playing.is_some() {
@@ -437,9 +453,9 @@ pub(super) fn stop(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]
         }
     }
     if was_playing {
-        super::notify::scan_stop(win, env, target)?;
+        super::notify::scan_stop(ctx, target)?;
     }
-    super::notify::poke_service(win, env, target)?;
+    super::notify::poke_service(ctx, target)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -449,21 +465,21 @@ pub(super) fn stop(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 範囲の内なら位置を据えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 位置を変えた後で通知のスレッドの合図に失敗することがある
-pub(super) fn set_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, [this, pos]: [u32; 2]) -> Result<Reply, End> {
-    let now = env.kernel.now();
-    let target = super::api::resolve_buffer(win, API, this)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 位置を変えた後で通知のスレッドの合図に失敗することがある
+pub(super) fn set_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, pos): (u32, u32)) -> Result<Reply, End> {
+    let now = ctx.now();
+    let target = super::api::resolve_buffer(ctx, API, this)?;
     {
-        let buffer = buffer_mut(win, API, this)?;
+        let buffer = buffer_mut(ctx, API, this)?;
         if pos > buffer.bytes {
             return Ok(Reply::Return(E_INVALIDARG));
         }
     }
-    sync_playback(win, env, target)?;
-    let before = buffer(win, API, target)?.position(now);
+    sync_playback(ctx, target)?;
+    let before = buffer(ctx, API, target)?.position(now);
     {
-        let buffer = buffer_mut(win, API, this)?;
+        let buffer = buffer_mut(ctx, API, this)?;
         if !buffer.is_playing(now) {
             buffer.playing = None;
         } else if let Some(play) = buffer.playing.as_mut() {
@@ -473,8 +489,8 @@ pub(super) fn set_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
         buffer.pos = pos;
         playback::seek(buffer);
     }
-    super::notify::scan_seek(win, env, target, before, pos)?;
-    super::notify::poke_service(win, env, target)?;
+    super::notify::scan_seek(ctx, target, before, pos)?;
+    super::notify::poke_service(ctx, target)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -488,9 +504,8 @@ pub(super) fn set_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
 /// - 後: 装置か記述が NULL なら E_INVALIDARG、両方あれば DSERR_ALREADYINITIALIZED @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn initialize(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ds, desc]: [u32; 3]) -> Result<Reply, End> {
-    let _ = env;
-    let _ = buffer(win, API, this)?;
+pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, ds, desc): (u32, u32, u32)) -> Result<Reply, End> {
+    let _ = buffer(ctx, API, this)?;
     if ds == 0 || desc == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -505,9 +520,8 @@ pub(super) fn initialize(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ds,
 /// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn restore(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
-    let _ = env;
-    let _ = buffer(win, API, this)?;
+pub(super) fn restore(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Reply, End> {
+    let _ = buffer(ctx, API, this)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -518,17 +532,17 @@ pub(super) fn restore(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32;
 /// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクト、読めない形式、PCM でない形式なら `End`
 /// - 後: NULL は E_INVALIDARG、二次は DSERR_INVALIDCALL、一次は形式を覚えて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 読む途中で止まる。バッファの形式は変えない
-pub(super) fn set_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる。バッファの形式は変えない
+pub(super) fn set_format(ctx: &mut Ctx<'_, '_, Dsound>, (this, wfx): (u32, u32)) -> Result<Reply, End> {
     if wfx == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let primary = buffer(win, API, this)?.primary;
+    let primary = buffer(ctx, API, this)?.primary;
     if !primary {
         return Ok(Reply::Return(0x8878_0032));
     }
-    let format = dread(win, env, API, wfx, 18)?;
+    let format = dread(ctx, API, wfx, 18)?;
     let tag = super::api::u16_at(&format, 0);
     if tag != 1 {
         return Err(unsupported(API, "PCM でない形式"));
@@ -537,7 +551,7 @@ pub(super) fn set_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx
     let rate = super::api::u32_at(&format, 4);
     let align = super::api::u16_at(&format, 12);
     let bits = super::api::u16_at(&format, 14);
-    let buffer = buffer_mut(win, API, this)?;
+    let buffer = buffer_mut(ctx, API, this)?;
     buffer.rate = rate;
     buffer.channels = channels;
     buffer.bits = bits;

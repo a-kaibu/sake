@@ -8,6 +8,24 @@ use crate::win::callback::{After, Arg, Callback, Then};
 const THREAD_CONTROL: u16 = 0x027F;
 
 impl Windows {
+    /// 入口 `gate` から引数 `parameter` で始まる、DLL の通知や時計のスレッド (戻る所の無いスレッド) と、
+    /// それを起こす消費する印を作る。winmm と dsound の `needs.rs` が使う。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 資源かスレッドを作れなければ `Limit`。スレッドの記録が無ければ内部の不変条件の違反
+    /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 印を作った後でスレッドを作る途中で止まる
+    pub(in crate::win) fn start_service(&mut self, env: &mut Env<'_>, gate: u32, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
+        /// 通知のスレッドのスタックの大きさ。
+        const SERVICE_STACK: u32 = 0x1_0000;
+        let wake = or_limit(env.kernel.create_object(self.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
+        let id = self.spawn(env, Va::new(gate), parameter, SERVICE_STACK, TlsReason::ThreadAttach, Start::Ready)?.map_err(End::Limit)?;
+        let thread = self.core.records.thread(id).ok_or(state("通知のスレッドが無い"))?;
+        Ok((thread, wake))
+    }
+
     /// スレッドを作り、`start(parameter)` から実行できる状態にする。スレッド ID を返す。実行ファイルに
     /// TLS があれば、スレッドの TLS の内容を置く。知らせる関数 ([`Windows::notices`]) があれば、
     /// スレッドは知らせの入口から始まり、関数を `reason` で呼んでから `start` へ移る。

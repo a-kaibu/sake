@@ -144,6 +144,43 @@ impl<'w, 'e, D: Dll> Ctx<'w, 'e, D> {
         &self.win.core
     }
 
+    /// ゲストのメモリと kome の入口。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 文脈が借りている入口
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(crate) fn env(&mut self) -> &mut Env<'e> {
+        self.env
+    }
+
+    /// プロセス (kome の ProcessId)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 核のプロセス
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(crate) fn process(&self) -> kome::ProcessId {
+        self.win.core.process
+    }
+
+    /// kome の資源 `object` の印を一つ立てる (イベントを知らせる・スレッドを起こす)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: `object` の印が一つ立つ
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — kome の失敗
+    pub(crate) fn raise_signal(&mut self, object: kome::ObjectId) -> Result<(), End> {
+        self.env.kernel.signal(self.win.core.process, object, kome::SignalOp::Set(1))?;
+        Ok(())
+    }
+
     /// kome の今の時刻。
     ///
     /// # 契約

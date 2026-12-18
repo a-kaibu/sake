@@ -1,13 +1,12 @@
 //! winmm が他の DLL とプロセス全体に頼むこと。winmm の処理の関数が自分の状態 ([`super::Winmm`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
-use kome::{ObjectId, SignalMode, SignalSpec, ThreadId};
+use kome::{ObjectId, ThreadId};
 
-use crate::end::{End, or_limit};
-use crate::guest::Va;
+use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::user32::{Hwnd, Message, millis};
-use crate::win::{GateTarget, TlsReason, state};
+use crate::win::GateTarget;
 
 use super::Winmm;
 
@@ -20,9 +19,6 @@ pub(super) enum Service {
     Timer,
 }
 
-/// 通知のスレッドと時計のスレッドのスタックの大きさ。
-const SERVICE_STACK: u32 = 0x1_0000;
-
 /// `service` の入口から始まるスレッドを引数 `parameter` で作り、そのスレッドを起こす資源 (消費する印) も作る。
 ///
 /// # 契約
@@ -33,14 +29,11 @@ const SERVICE_STACK: u32 = 0x1_0000;
 /// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
 pub(super) fn spawn_service(ctx: &mut Ctx<'_, '_, Winmm>, service: Service, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
     let (win, env) = ctx.whole();
-    let wake = or_limit(env.kernel.create_object(win.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
     let gate = match service {
         Service::Wave => win.wave_service_gate(),
         Service::Timer => win.gate_address(GateTarget::TimerService).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?,
     };
-    let id = win.spawn(env, Va::new(gate), parameter, SERVICE_STACK, TlsReason::ThreadAttach, kome::Start::Ready)?.map_err(End::Limit)?;
-    let thread = win.core.records.thread(id).ok_or(state("winmm のスレッドが無い"))?;
-    Ok((thread, wake))
+    win.start_service(env, gate, parameter)
 }
 
 /// ウィンドウ `hwnd` があるか。
