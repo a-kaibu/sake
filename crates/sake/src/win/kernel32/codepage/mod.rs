@@ -14,6 +14,7 @@
 pub mod cp932;
 mod flags;
 
+use kome::ProcessId;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -294,7 +295,7 @@ fn multi_byte_to_wide_char(
         0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x8000_0000 => return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0),
         _ => return Err(unsupported(API, "実機で測っていないフラグ")),
     };
-    let bytes = match read_bytes(win, env, text, length(API, text_len)?)? {
+    let bytes = match read_bytes(win.core.process, env, text, length(API, text_len)?)? {
         Some(bytes) => bytes,
         None => return Err(unsupported(API, "読めない・書けないメモリ")),
     };
@@ -343,7 +344,7 @@ fn wide_char_to_multi_byte(
     let Some(flags) = flags::read(API, flags)? else {
         return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0);
     };
-    let units = match read_units(win, env, wide, length(API, wide_len)?)? {
+    let units = match read_units(win.core.process, env, wide, length(API, wide_len)?)? {
         Some(units) => units,
         None => return Err(unsupported(API, "読めない・書けないメモリ")),
     };
@@ -393,10 +394,10 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
 /// - 後: `len` のバイト (-1 なら終わりの 0 を含む) @test(sake::cp932 cp932::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(in crate::win) fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
+pub(in crate::win) fn read_bytes(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
     match len {
-        Length::Counted(count) => abi::read_vec(win.core.process, env, Va::new(at), crate::guest::host_len(count)).or_none(),
-        Length::Terminated => Ok(abi::read_c_string(win.core.process, env, Va::new(at), usize::MAX).or_none()?.flatten().map(|mut bytes| {
+        Length::Counted(count) => abi::read_vec(process, env, Va::new(at), crate::guest::host_len(count)).or_none(),
+        Length::Terminated => Ok(abi::read_c_string(process, env, Va::new(at), usize::MAX).or_none()?.flatten().map(|mut bytes| {
             bytes.push(0);
             bytes
         })),
@@ -411,7 +412,7 @@ pub(in crate::win) fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len:
 /// - 後: `len` の UTF-16 (-1 なら終わりの 0 を含む) @test(sake::cp932 cp932::the_default_host_matches_windows) @test(sake::ctype ctype::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(in crate::win) fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
+pub(in crate::win) fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
     let mut units = Vec::new();
     let mut next = Va::new(at);
     loop {
@@ -420,7 +421,7 @@ pub(in crate::win) fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len:
         {
             return Ok(Some(units));
         }
-        let Some(unit) = abi::read_value::<[u8; 2]>(win.core.process, env, next).or_none()? else { return Ok(None) };
+        let Some(unit) = abi::read_value::<[u8; 2]>(process, env, next).or_none()? else { return Ok(None) };
         let unit = u16::from_le_bytes(unit);
         units.push(unit);
         if matches!(len, Length::Terminated) && unit == 0 {

@@ -17,7 +17,7 @@ const NO_CCH: &str = "let Ok([size, mask, kind, _, id, _, _, _, _, name, _])";
 /// 無い番号を渡したメニューの最後にする式。
 const APPEND: &str = ".flatten().unwrap_or((menu, usize::MAX))";
 /// メニューの行を拒む行。
-const BAR: &str = "if is_bar(win, owner) {";
+const BAR: &str = "if is_bar(ctx, owner) {";
 
 /// 実機の通りの形を外さない。
 pub fn insert_menu(repo: &Repo, report: &mut Report) {

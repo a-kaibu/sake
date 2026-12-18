@@ -6,11 +6,13 @@
 //! ([`ARROW`]) は IDC_ARROW の共有のハンドルとは違う。資源のディレクトリの無いモジュールは NULL と
 //! ERROR_RESOURCE_DATA_NOT_FOUND。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use super::cursor::{ARROW, Hcursor};
 use crate::end::End;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 
 /// アイコンの関数。
 pub static APIS: [Api; 3] = [
@@ -143,15 +145,15 @@ pub fn shared_icon(handle: Hcursor) -> Option<u32> {
 /// - 前: なし
 /// - 拒む: 番号でない名前、測っていない番号、モジュールでないハンドル、[`super::rescursor::load`]・[`super::rescursor::load_icon`] の拒むものなら `End`
 /// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは資源のカーソル (guest/rescursor.golden) @test(the_icons_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn load(win: &mut Windows, env: &mut Env<'_>, at: At, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn load(ctx: &mut Ctx<'_, '_, User>, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
     if module != 0 {
-        let resources = win.resources_of(module).ok_or(unsupported(kind.api(), "実行ファイルとゲストの DLL でないハンドル"))?;
+        let resources = ctx.core().resources_of(module).ok_or(unsupported(kind.api(), "実行ファイルとゲストの DLL でないハンドル"))?;
         return match (resources.is_some(), kind) {
-            (false, Kind::Icon | Kind::Cursor) => win.fail(env, at.thread, WinError::RESOURCE_DATA_NOT_FOUND, 0),
-            (true, Kind::Cursor) => super::rescursor::load(win, env, at, module, name),
-            (true, Kind::Icon) => super::rescursor::load_icon(win, env, at, module, name),
+            (false, Kind::Icon | Kind::Cursor) => ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0),
+            (true, Kind::Cursor) => super::rescursor::load(ctx, module, name),
+            (true, Kind::Icon) => super::rescursor::load_icon(ctx, module, name),
         };
     }
     if name > u32::from(u16::MAX) {
@@ -170,7 +172,7 @@ fn load(win: &mut Windows, env: &mut Env<'_>, at: At, kind: Kind, module: u32, n
     match found {
         None => Err(unsupported(kind.api(), "測っていない番号")),
         Some(Loaded::Null) => Ok(Reply::Return(0)),
-        Some(Loaded::Missing(error)) => win.fail(env, at.thread, error, 0),
+        Some(Loaded::Missing(error)) => ctx.fail(error, 0),
         Some(Loaded::Shared) => Ok(Reply::Return(handle_of(kind, name).map_or(0, |handle| handle.0))),
     }
 }
@@ -179,33 +181,35 @@ fn load(win: &mut Windows, env: &mut Env<'_>, at: At, kind: Kind, module: u32, n
 /// - 前: なし
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のアイコン @test(the_icons_scenario_translated_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn load_icon_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name]: [u32; 2]) -> Result<Reply, End> {
-    load(win, env, at, Kind::Icon, module, name)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
+    load(ctx, Kind::Icon, module, name)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のカーソル @test(the_icons_scenario_translated_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn load_cursor_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name]: [u32; 2]) -> Result<Reply, End> {
-    load(win, env, at, Kind::Cursor, module, name)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
+    load(ctx, Kind::Cursor, module, name)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 共有のアイコンと NULL の他のハンドルなら `End`
 /// - 後: 共有のアイコン (システムと資源の) は消さずに TRUE (最後のエラーは変えない)。NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE @test(the_icons_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn destroy_icon(win: &mut Windows, env: &mut Env<'_>, at: At, [icon]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (u32,)) -> Result<Reply, End> {
     if icon == 0 {
-        return win.fail(env, at.thread, WinError::INVALID_CURSOR_HANDLE, FALSE);
+        return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);
     }
-    if shared_kind(Hcursor(icon)) == Some(Kind::Icon) || super::rescursor::is_loaded_icon(win, Hcursor(icon)) {
+    if shared_kind(Hcursor(icon)) == Some(Kind::Icon) || super::rescursor::is_loaded_icon(ctx.dll(), Hcursor(icon)) {
         return Ok(Reply::Return(TRUE));
     }
     Err(unsupported("DestroyIcon", "共有のアイコンでないハンドル"))

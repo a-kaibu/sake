@@ -1,6 +1,8 @@
 //! 描画の関数: GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow と、描いた
 //! ウィンドウの面をホストへ見せること。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
@@ -11,10 +13,10 @@ use super::{Hwnd, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Frame, Output};
-use crate::win::api::{At, TRUE, unsupported};
+use crate::win::api::{TRUE, unsupported};
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::surface::{Area, Region};
-use crate::win::{Env, Reply, Windows, access_violation, state};
+use crate::win::{Env, Reply, access_violation, state};
 
 /// ウィンドウの DC の出どころ (返す関数が違う)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,25 +40,24 @@ pub const CS_OWNDC: u32 = 0x0020;
 /// - 前: なし
 /// - 拒む: DC を作れなければ `Limit(Objects)`
 /// - 後: CS_OWNDC のクラスのウィンドウなら、描ける範囲を `system` にしたそのウィンドウの DC (選んだものと原点は前のまま)。他は `None` @test(sake::owndc owndc::the_default_host_matches_windows)
-/// - 変える: win
-/// - 失敗: 変えうる win — DC を作った後で、その状態が無いと分かる
-fn own_dc(win: &mut Windows, hwnd: Hwnd, system: Region) -> Result<Option<Hgdi>, End> {
-    let window = win.user32.windows.get(&hwnd).ok_or(state("ウィンドウが無い"))?;
-    let style = win.user32.classes.get(&window.atom).map_or(0, |class| class.style);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC を作った後で、その状態が無いと分かる
+fn own_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Option<Hgdi>, End> {
+    let window = ctx.dll().windows.get(&hwnd).ok_or(state("ウィンドウが無い"))?;
+    let style = ctx.dll().classes.get(&window.atom).map_or(0, |class| class.style);
     if style & CS_OWNDC == 0 {
         return Ok(None);
     }
-    let found = win.user32.dcs.iter().find(|(_, dc)| dc.hwnd == hwnd && dc.kind == DcKind::Own).map(|(handle, _)| *handle);
+    let found = ctx.dll().dcs.iter().find(|(_, dc)| dc.hwnd == hwnd && dc.kind == DcKind::Own).map(|(handle, _)| *handle);
     let handle = match found {
         Some(handle) => handle,
         None => {
-            let dc = win.gdi32.window_dc(hwnd, Region::default()).ok_or(End::Limit(kome::Resource::Objects))?;
-            win.user32.dcs.insert(dc, WindowDc { hwnd, kind: DcKind::Own });
+            let dc = super::needs::window_dc(ctx, hwnd, Region::default())?;
+            ctx.dll_mut().dcs.insert(dc, WindowDc { hwnd, kind: DcKind::Own });
             dc
         }
     };
-    let dc = win.gdi32.dc_state_mut(handle).ok_or(state("ウィンドウの DC が無い"))?;
-    dc.system = Some(system);
+    super::needs::set_dc_system(ctx, handle, system)?;
     Ok(Some(handle))
 }
 
@@ -77,14 +78,15 @@ pub type Dcs = BTreeMap<Hgdi, WindowDc>;
 /// # 契約
 /// - 前: なし
 /// - 後: 前に見せてから描いていれば、ウィンドウの面の画面をホストへの出力に足し、描いた印を消す。描いていなければ何もしない @test(the_gui_scenario_matches_windows)
-/// - 変える: env, win
-pub fn present(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd) {
-    let Some(window) = win.user32.windows.get_mut(&hwnd) else { return };
+/// - 変える: env, user
+pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
+    let now = env.kernel.now();
+    let Some(window) = user.windows.get_mut(&hwnd) else { return };
     if !window.drawn {
         return;
     }
     window.drawn = false;
-    if let Some(frame) = frame(window, hwnd, env) {
+    if let Some(frame) = frame(window, hwnd, now) {
         env.outputs.push(Output::Frame(frame));
     }
 }
@@ -94,35 +96,36 @@ pub fn present(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd) {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面の大きさが無ければ `None`
-/// - 後: クライアントの位置と大きさ、今の時刻、大きさに合わせた画素のウィンドウの画面
-fn frame(window: &Window, hwnd: Hwnd, env: &Env<'_>) -> Option<Frame> {
+/// - 後: クライアントの位置と大きさ、時刻 `now`、大きさに合わせた画素のウィンドウの画面
+fn frame(window: &Window, hwnd: Hwnd, now: kome::Instant) -> Option<Frame> {
     let layout = window.layout()?;
     let mut pixels = window.surface.clone();
     pixels.resize(crate::guest::host_len(layout.bytes()), 0);
-    Some(Frame { window: hwnd.0, left: window.client.left, top: window.client.top, width: layout.width(), height: layout.height(), at: env.kernel.now(), pixels })
+    Some(Frame { window: hwnd.0, left: window.client.left, top: window.client.top, width: layout.width(), height: layout.height(), at: now, pixels })
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 無いウィンドウ、別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
 /// - 後: hWnd が NULL なら画面の DC を作って返す。他はクライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(sake::screen screen::the_default_host_matches_windows) @test(sake::owndc owndc::the_default_host_matches_windows)
-/// - 変える: win
-/// - 失敗: 変えうる win — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
-pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
+pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "GetDC";
     if hwnd == 0 {
-        return Ok(Reply::Return(win.gdi32.screen_dc().ok_or(End::Limit(kome::Resource::Objects))?.0));
+        return Ok(Reply::Return(super::needs::screen_dc(ctx)?.0));
     }
-    let window = win.user32.window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
     if window.thread != at.thread {
         return Err(unsupported(API, "別のスレッドのウィンドウ"));
     }
-    let bounds = super::seq::window_bounds(win, Hwnd(hwnd))?;
-    if let Some(own) = own_dc(win, Hwnd(hwnd), Region::rect(bounds))? {
+    let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
+    if let Some(own) = own_dc(ctx, Hwnd(hwnd), Region::rect(bounds))? {
         return Ok(Reply::Return(own.0));
     }
-    let dc = win.gdi32.window_dc(Hwnd(hwnd), Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))?;
-    win.user32.dcs.insert(dc, WindowDc { hwnd: Hwnd(hwnd), kind: DcKind::Get });
+    let dc = super::needs::window_dc(ctx, Hwnd(hwnd), Region::rect(bounds))?;
+    ctx.dll_mut().dcs.insert(dc, WindowDc { hwnd: Hwnd(hwnd), kind: DcKind::Get });
     Ok(Reply::Return(dc.0))
 }
 
@@ -130,27 +133,31 @@ pub(super) fn get_dc(win: &mut Windows, _: &mut Env<'_>, at: At, [hwnd]: [u32; 1
 /// - 前: なし
 /// - 拒む: GetDC で得ていない、BeginPaint の、または別のウィンドウの DC なら `End`
 /// - 後: 画面の DC (hWnd が NULL) なら消して TRUE。他は DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(sake::screen screen::the_default_host_matches_windows) @test(sake::owndc owndc::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる win — DC の覚えを消した後で、DC そのものが無いと分かる
-pub(super) fn release_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [hwnd, dc]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC の覚えを消した後で、DC そのものが無いと分かる
+pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ReleaseDC";
-    if hwnd == 0 && win.gdi32.is_screen(Hgdi(dc)) {
-        win.gdi32.remove(Hgdi(dc));
+    if hwnd == 0 && super::needs::is_screen_dc(ctx, Hgdi(dc)) {
+        let _ = super::needs::remove_dc(ctx, Hgdi(dc));
         return Ok(Reply::Return(TRUE));
     }
-    match win.user32.dcs.get(&Hgdi(dc)).copied() {
+    match ctx.dll().dcs.get(&Hgdi(dc)).copied() {
         Some(WindowDc { hwnd: owner, kind: DcKind::Get }) if owner.0 == hwnd => {}
         Some(WindowDc { hwnd: owner, kind: DcKind::Own }) if owner.0 == hwnd => {
-            present(win, env, Hwnd(hwnd));
+            let (user, _, env) = ctx.parts();
+            present(user, env, Hwnd(hwnd));
             return Ok(Reply::Return(TRUE));
         }
         Some(WindowDc { kind: DcKind::Paint, .. }) => return Err(unsupported(API, "BeginPaint の DC")),
         Some(WindowDc { kind: DcKind::Get | DcKind::Own, .. }) => return Err(unsupported(API, "別のウィンドウの DC")),
         None => return Err(unsupported(API, "GetDC で得ていない DC")),
     }
-    win.user32.dcs.remove(&Hgdi(dc));
-    win.gdi32.remove(Hgdi(dc)).ok_or(state("ウィンドウの DC が無い"))?;
-    present(win, env, Hwnd(hwnd));
+    ctx.dll_mut().dcs.remove(&Hgdi(dc));
+    if !super::needs::remove_dc(ctx, Hgdi(dc)) {
+        return Err(state("ウィンドウの DC が無い"));
+    }
+    let (user, _, env) = ctx.parts();
+    present(user, env, Hwnd(hwnd));
     Ok(Reply::Return(TRUE))
 }
 
@@ -179,8 +186,9 @@ pub struct Painting {
 /// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
 /// - 後: 呼んだスレッドのウィンドウである
 /// - 失敗: 何も変えない
-fn own(win: &Windows, at: At, api: &'static str, hwnd: u32) -> Result<(), End> {
-    let window = win.user32.window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
+fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
+    let at = ctx.at();
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
     if window.thread != at.thread {
         return Err(unsupported(api, "別のスレッドのウィンドウ"));
     }
@@ -191,14 +199,15 @@ fn own(win: &Windows, at: At, api: &'static str, hwnd: u32) -> Result<(), End> {
 /// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
 /// - 後: 更新の領域を空にしてその領域だけへ描く DC を作り、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める
-/// - 変える: env, win
-/// - 失敗: 変えうる win — 更新の領域を取り出した後で DC を作れずに止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 更新の領域を取り出した後で DC を作れずに止まる
 /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
-pub(super) fn begin_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, out]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "BeginPaint";
-    own(win, at, API, hwnd)?;
+    own(ctx, API, hwnd)?;
     let handle = Hwnd(hwnd);
-    let window = win.user32.windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     // 更新の領域は BeginPaint で空になり、DC はその領域だけへ描く (Windows 実機: 離れた二つの
     // 矩形の間は描かれない)。
     let update = core::mem::take(&mut window.update);
@@ -207,11 +216,11 @@ pub(super) fn begin_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, o
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
     });
-    let dc = match own_dc(win, handle, update.clone())? {
+    let dc = match own_dc(ctx, handle, update.clone())? {
         Some(own) => own,
         None => {
-            let dc = win.gdi32.window_dc(handle, update).ok_or(End::Limit(kome::Resource::Objects))?;
-            win.user32.dcs.insert(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
+            let dc = super::needs::window_dc(ctx, handle, update)?;
+            ctx.dll_mut().dcs.insert(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
             dc
         }
     };
@@ -220,7 +229,7 @@ pub(super) fn begin_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, o
     if erase {
         steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Value(dc.0), lparam: Param::Value(0), check: Check::Erase(handle) }));
     }
-    seq::run(win, env, at.thread, steps, Done::BeginPaint(painting))
+    seq::run(ctx, at.thread, steps, Done::BeginPaint(painting))
 }
 
 /// BeginPaint の終わり: PAINTSTRUCT を書いて DC を返す。
@@ -229,16 +238,16 @@ pub(super) fn begin_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, o
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: PAINTSTRUCT の先頭 (DC、消していない印、更新の矩形) を書いて DC を返す。書けなければ access violation
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn begin_paint_done(win: &mut Windows, env: &mut Env<'_>, painting: Painting) -> Result<Reply, End> {
-    let unerased = win.user32.window(painting.hwnd.0).is_some_and(|window| window.unerased);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn begin_paint_done(ctx: &mut Ctx<'_, '_, User>, painting: Painting) -> Result<Reply, End> {
+    let unerased = ctx.dll().window(painting.hwnd.0).is_some_and(|window| window.unerased);
     let mut bytes = Vec::with_capacity(PAINTSTRUCT_HEAD);
     bytes.extend_from_slice(&painting.dc.0.to_le_bytes());
     bytes.extend_from_slice(&u32::from(unerased).to_le_bytes());
     bytes.extend_from_slice(&painting.rect.bytes());
     bytes.extend_from_slice(&[0; 8]);
-    if let Err(fault) = abi::write_bytes(win.core.process, env, Va::new(painting.out), &bytes).or_fault()? {
+    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(painting.out), &bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(painting.eip, fault)));
     }
     Ok(Reply::Return(painting.dc.0))
@@ -248,31 +257,36 @@ pub(super) fn begin_paint_done(win: &mut Windows, env: &mut Env<'_>, painting: P
 /// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでない、または BeginPaint で得たそのウィンドウの DC でなければ `End`
 /// - 後: PAINTSTRUCT の DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さずに描ける範囲をクライアントの全体へ戻す。読めなければ access violation @test(sake::owndc owndc::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — DC の覚えを消した後で、DC そのものが無いと分かる
-pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, paint]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC の覚えを消した後で、DC そのものが無いと分かる
+pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "EndPaint";
-    own(win, at, API, hwnd)?;
+    own(ctx, API, hwnd)?;
     let mut head = [0u8; 4];
-    if let Err(fault) = abi::read_into(win.core.process, env, Va::new(paint), &mut head).or_fault()? {
+    if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), Va::new(paint), &mut head).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     let dc = Hgdi(u32::from_le_bytes(head));
-    match win.user32.dcs.get(&dc).copied() {
+    match ctx.dll().dcs.get(&dc).copied() {
         Some(WindowDc { hwnd: owner, kind: DcKind::Paint }) if owner.0 == hwnd => {}
         Some(WindowDc { hwnd: owner, kind: DcKind::Own }) if owner.0 == hwnd => {
-            let bounds = super::seq::window_bounds(win, Hwnd(hwnd))?;
-            win.gdi32.dc_state_mut(dc).ok_or(state("ウィンドウの DC が無い"))?.system = Some(Region::rect(bounds));
-            present(win, env, Hwnd(hwnd));
+            let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
+            super::needs::set_dc_system(ctx, dc, Region::rect(bounds))?;
+            let (user, _, env) = ctx.parts();
+            present(user, env, Hwnd(hwnd));
             return Ok(Reply::Return(TRUE));
         }
         Some(WindowDc { kind: DcKind::Get, .. }) => return Err(unsupported(API, "GetDC の DC")),
         Some(WindowDc { kind: DcKind::Paint | DcKind::Own, .. }) => return Err(unsupported(API, "別のウィンドウの BeginPaint の DC")),
         None => return Err(unsupported(API, "BeginPaint で得ていない DC")),
     }
-    win.user32.dcs.remove(&dc);
-    win.gdi32.remove(dc).ok_or(state("ウィンドウの DC が無い"))?;
-    present(win, env, Hwnd(hwnd));
+    ctx.dll_mut().dcs.remove(&dc);
+    if !super::needs::remove_dc(ctx, dc) {
+        return Err(state("ウィンドウの DC が無い"));
+    }
+    let (user, _, env) = ctx.parts();
+    present(user, env, Hwnd(hwnd));
     Ok(Reply::Return(TRUE))
 }
 
@@ -280,26 +294,27 @@ pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, pai
 /// - 前: なし
 /// - 拒む: 全てのウィンドウ、呼んだスレッドのでない、または隠れたウィンドウなら `End`
 /// - 後: 矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
-pub(super) fn invalidate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect, erase]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
+pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "InvalidateRect";
     if hwnd == 0 {
         return Err(unsupported(API, "全てのウィンドウ (hWnd が NULL)"));
     }
-    own(win, at, API, hwnd)?;
-    let bounds = super::seq::window_bounds(win, Hwnd(hwnd))?;
+    own(ctx, API, hwnd)?;
+    let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
     let area = if rect == 0 {
         bounds
     } else {
         let mut bytes = [0u8; 16];
-        if let Err(fault) = abi::read_into(win.core.process, env, Va::new(rect), &mut bytes).or_fault()? {
+        if let Err(fault) = abi::read_into(ctx.core().process, ctx.env(), Va::new(rect), &mut bytes).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
         let given = Rect::from_bytes(bytes);
         Area { left: i64::from(given.left), top: i64::from(given.top), right: i64::from(given.right), bottom: i64::from(given.bottom) }.intersect(bounds)
     };
-    let window = win.user32.windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
     if !window.visible {
         return Err(unsupported(API, "隠れたウィンドウ"));
     }
@@ -314,16 +329,17 @@ pub(super) fn invalidate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwn
 /// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでなければ `End`
 /// - 後: 見えていて更新の領域があれば WM_PAINT を直に送ってから TRUE、なければそのまま TRUE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — WM_PAINT を送る列を積んだ後で止まる
-pub(super) fn update_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — WM_PAINT を送る列を積んだ後で止まる
+pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "UpdateWindow";
-    own(win, at, API, hwnd)?;
-    let window = win.user32.window(hwnd).ok_or(state("ウィンドウが無い"))?;
+    own(ctx, API, hwnd)?;
+    let window = ctx.dll().window(hwnd).ok_or(state("ウィンドウが無い"))?;
     if !window.visible || window.update.is_empty() {
         return Ok(Reply::Return(TRUE));
     }
     // 更新の領域があれば WM_PAINT を直に送り、TRUE を返す (Windows 実機)。
     let send = Send { hwnd: Hwnd(hwnd), message: WM_PAINT, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Nothing };
-    seq::run(win, env, at.thread, vec![Step::Send(send)], Done::Value(TRUE))
+    seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(TRUE))
 }

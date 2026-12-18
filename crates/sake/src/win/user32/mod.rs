@@ -13,6 +13,7 @@
 pub mod api;
 mod class;
 mod defproc;
+mod needs;
 pub mod frame;
 pub mod input;
 mod layout;
@@ -749,5 +750,15 @@ impl User {
         }
         self.timers.retain(|timer| timer.thread != thread);
         (self.queues.remove(&thread), props)
+    }
+}
+
+impl crate::win::ctx::Dll for User {
+    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
+        (&mut win.user32, &mut win.core)
+    }
+
+    fn of(win: &crate::win::Windows) -> &Self {
+        &win.user32
     }
 }

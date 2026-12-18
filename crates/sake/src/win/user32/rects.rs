@@ -2,11 +2,13 @@
 //!
 //! 矩形はゲストのメモリの 4 つの i32 (左・上・右・下)。幅か高さが 0 か負なら空。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::end::End;
-use crate::win::api::{Api, At, FALSE, TRUE, api, read_rect_16, unsupported};
-use crate::win::{Env, Reply, Windows};
+use crate::win::api::{Api, FALSE, TRUE, api, read_rect_16, unsupported};
+use crate::win::Reply;
 use super::Rect;
 
 /// RECT の関数。
@@ -29,10 +31,11 @@ pub static APIS: [Api; 10] = [
 /// - 前: なし
 /// - 拒む: 読めない矩形なら `End`
 /// - 後: [左, 上, 右, 下]
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる
-fn read_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<[i32; 4], End> {
-    match read_rect_16(win.core.process, env, at, addr)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+fn read_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<[i32; 4], End> {
+    let at = ctx.at();
+    match read_rect_16(ctx.core().process, ctx.env(), at, addr)? {
         Ok(words) => Ok(words),
         Err(_) => Err(unsupported(api, "読めない RECT")),
     }
@@ -44,11 +47,12 @@ fn read_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, add
 /// - 前: なし
 /// - 拒む: 書けない矩形なら `End`
 /// - 後: 4 つの語を書く
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn write_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32, [left, top, right, bottom]: [i32; 4]) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32, [left, top, right, bottom]: [i32; 4]) -> Result<(), End> {
+    let at = ctx.at();
     let bytes = Rect { left, top, right, bottom }.bytes();
-    if abi::write_bytes(win.core.process, env, Va::new(addr), &bytes).or_raise(at)?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(api, "書けない RECT"));
     }
     Ok(())
@@ -70,13 +74,14 @@ pub(super) fn empty([l, t, r, b]: [i32; 4]) -> bool {
 /// - 前: なし
 /// - 拒む: 書けない RECT なら `End`
 /// - 後: 矩形を立てて TRUE。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn set_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, l, t, r, b]: [u32; 5]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn set_rect(ctx: &mut Ctx<'_, '_, User>, (rect, l, t, r, b): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    write_rect_at(win, env, at, "SetRect", rect, [l.cast_signed(), t.cast_signed(), r.cast_signed(), b.cast_signed()])?;
+    write_rect_at(ctx, "SetRect", rect, [l.cast_signed(), t.cast_signed(), r.cast_signed(), b.cast_signed()])?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -84,13 +89,14 @@ fn set_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, l, t, r, b]: [u
 /// - 前: なし
 /// - 拒む: 書けない RECT なら `End`
 /// - 後: 矩形を 0 にして TRUE。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn set_rect_empty(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn set_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
+    let _at = ctx.at();
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    write_rect_at(win, env, at, "SetRectEmpty", rect, [0, 0, 0, 0])?;
+    write_rect_at(ctx, "SetRectEmpty", rect, [0, 0, 0, 0])?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -98,14 +104,15 @@ fn set_rect_empty(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]: [u32; 1]
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 矩形を複写して TRUE。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn copy_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dst, src]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn copy_rect(ctx: &mut Ctx<'_, '_, User>, (dst, src): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     if dst == 0 || src == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let rect = read_rect_at(win, env, at, "CopyRect", src)?;
-    write_rect_at(win, env, at, "CopyRect", dst, rect)?;
+    let rect = read_rect_at(ctx, "CopyRect", src)?;
+    write_rect_at(ctx, "CopyRect", dst, rect)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -113,15 +120,15 @@ fn copy_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [dst, src]: [u32; 2])
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 4 辺を変換して書き戻し TRUE。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn transform(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, [rect, dx, dy]: [u32; 3], op: fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn transform(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [rect, dx, dy]: [u32; 3], op: fn([i32; 4], i32, i32) -> [i32; 4]) -> Result<Reply, End> {
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let original = read_rect_at(win, env, at, api, rect)?;
+    let original = read_rect_at(ctx, api, rect)?;
     let out = op(original, dx.cast_signed(), dy.cast_signed());
-    write_rect_at(win, env, at, api, rect, out)?;
+    write_rect_at(ctx, api, rect, out)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -143,33 +150,36 @@ pub(super) const fn offset([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4]
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 左右に dx・上下に dy だけ膨らませて TRUE。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn inflate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
-    transform(win, env, at, "InflateRect", args, inflate)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn inflate_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+    let _at = ctx.at();
+    transform(ctx, "InflateRect", args, inflate)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: dx・dy だけずらして TRUE。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn offset_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
-    transform(win, env, at, "OffsetRect", args, offset)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn offset_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+    let _at = ctx.at();
+    transform(ctx, "OffsetRect", args, offset)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない RECT なら `End`
 /// - 後: 幅か高さが 0 か負なら TRUE。NULL なら TRUE (実機で測った)
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn is_rect_empty(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn is_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, End> {
+    let _at = ctx.at();
     if rect == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    Ok(Reply::Return(if empty(read_rect_at(win, env, at, "IsRectEmpty", rect)?) { TRUE } else { FALSE }))
+    Ok(Reply::Return(if empty(read_rect_at(ctx, "IsRectEmpty", rect)?) { TRUE } else { FALSE }))
 }
 
 /// 二つの矩形を両方とも読み終えてから結果を書き戻す。出力先と入力の番地が同じでもよい。
@@ -178,16 +188,16 @@ fn is_rect_empty(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]: [u32; 1])
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 結果を書き、空なら FALSE。NULL があれば書かずに FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn combine(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, [dst, a, b]: [u32; 3], op: fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn combine(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [dst, a, b]: [u32; 3], op: fn([i32; 4], [i32; 4]) -> [i32; 4]) -> Result<Reply, End> {
     if dst == 0 || a == 0 || b == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let first = read_rect_at(win, env, at, api, a)?;
-    let second = read_rect_at(win, env, at, api, b)?;
+    let first = read_rect_at(ctx, api, a)?;
+    let second = read_rect_at(ctx, api, b)?;
     let out = op(first, second);
-    write_rect_at(win, env, at, api, dst, out)?;
+    write_rect_at(ctx, api, dst, out)?;
     Ok(Reply::Return(u32::from(!empty(out))))
 }
 
@@ -250,44 +260,48 @@ pub(super) fn difference(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 空でない入力を囲む矩形を書いて TRUE。両方空なら 0 を書いて FALSE。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn union_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
-    combine(win, env, at, "UnionRect", args, union)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn union_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+    let _at = ctx.at();
+    combine(ctx, "UnionRect", args, union)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 重なりを書く。重なりが空 (接するだけも) なら 0 を書いて FALSE。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn intersect_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
-    combine(win, env, at, "IntersectRect", args, intersection)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn intersect_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+    let _at = ctx.at();
+    combine(ctx, "IntersectRect", args, intersection)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: a から b を引いた残りを囲む矩形を書く。初めから a が空ならそのまま FALSE。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn subtract_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 3]) -> Result<Reply, End> {
-    combine(win, env, at, "SubtractRect", args, difference)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn subtract_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End> {
+    let _at = ctx.at();
+    combine(ctx, "SubtractRect", args, difference)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない RECT なら `End`
 /// - 後: 4 つの欄が全て同じなら TRUE。NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読み書きするために借りる
-fn equal_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [a, b]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読み書きするために借りる
+fn equal_rect(ctx: &mut Ctx<'_, '_, User>, (a, b): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     const API: &str = "EqualRect";
     if a == 0 || b == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let ra = read_rect_at(win, env, at, API, a)?;
-    let rb = read_rect_at(win, env, at, API, b)?;
+    let ra = read_rect_at(ctx, API, a)?;
+    let rb = read_rect_at(ctx, API, b)?;
     Ok(Reply::Return(if ra == rb { TRUE } else { FALSE }))
 }

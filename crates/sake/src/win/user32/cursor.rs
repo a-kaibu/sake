@@ -4,6 +4,8 @@
 //! ない、作ったカーソルとは違うカーソル。今のカーソルの DestroyCursor は FALSE で、選ばれなくなったときに
 //! 消え、それを外す SetCursor は NULL を返す)。カーソルの形は覚えるが、ホストの画面のポインタには映さない。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,9 +13,9 @@ use kome::ThreadId;
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows, access_violation};
+use crate::win::{Reply, access_violation};
 
 /// カーソルの関数。
 pub static APIS: [Api; 5] = [
@@ -146,9 +148,10 @@ const fn plane_len(width: u32, height: u32) -> u32 {
 /// - 前: なし
 /// - 拒む: 正でない大きさ、ハンドルが尽きたなら `End`
 /// - 後: AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 面を読むために借りる
-fn create_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [_instance, x, y, width, height, and, xor]: [u32; 7]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を読むために借りる
+fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, and, xor): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "CreateCursor";
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
         return Err(unsupported(API, "正でない大きさ"));
@@ -156,12 +159,12 @@ fn create_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [_instance, x, y,
     let len = crate::guest::host_len(plane_len(width, height));
     let mut planes = [vec![0u8; len], vec![0u8; len]];
     let [and_plane, xor_plane] = &mut planes;
-    let read = abi::read_into(win.core.process, env, Va::new(and), and_plane).and_then(|()| abi::read_into(win.core.process, env, Va::new(xor), xor_plane));
+    let read = abi::read_into(ctx.core().process, ctx.env(), Va::new(and), and_plane).and_then(|()| abi::read_into(ctx.core().process, ctx.env(), Va::new(xor), xor_plane));
     if let Err(reply) = read.or_raise(at)? {
         return Ok(reply);
     }
     let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), planes };
-    let handle = win.user32.cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
+    let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -169,19 +172,19 @@ fn create_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [_instance, x, y,
 /// - 前: なし
 /// - 拒む: 始めの今のカーソル ([`ARROW`])、kome の失敗なら `End`
 /// - 後: LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn destroy_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [cursor]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
     let handle = Hcursor(cursor);
     if handle == ARROW {
         return Err(unsupported("DestroyCursor", "システムのカーソル"));
     }
-    if super::icons::is_shared_cursor(handle) || super::rescursor::is_loaded(win, handle) {
+    if super::icons::is_shared_cursor(handle) || super::rescursor::is_loaded(ctx.dll(), handle) {
         return Ok(Reply::Return(TRUE));
     }
-    let cursors = &mut win.user32.cursors;
+    let cursors = &mut ctx.dll_mut().cursors;
     if !cursors.cursors.contains_key(&handle) {
-        return win.fail(env, at.thread, WinError::INVALID_CURSOR_HANDLE, FALSE);
+        return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);
     }
     if cursors.is_current(handle) {
         cursors.doomed.insert(handle);
@@ -197,26 +200,28 @@ fn destroy_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [cursor]: [u32; 
 /// - 後: 呼んだスレッドの今のカーソル (無ければ NULL)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn get_cursor(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(win.user32.cursors.of(at.thread).map_or(0, |cursor| cursor.0)))
+fn get_cursor(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
+    let at = ctx.at();
+    Ok(Reply::Return(ctx.dll().cursors.of(at.thread).map_or(0, |cursor| cursor.0)))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 作っていないか消える印のついたカーソル (LoadCursorA の共有のカーソルは選べる) なら `End`
 /// - 後: 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して NULL を返す
-/// - 変える: win.user32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn set_cursor(win: &mut Windows, _: &mut Env<'_>, at: At, [cursor]: [u32; 1]) -> Result<Reply, End> {
+fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
     let next = (cursor != 0).then_some(Hcursor(cursor));
     if let Some(next) = next
         && next != ARROW
         && !super::icons::is_shared_cursor(next)
-        && (!win.user32.cursors.cursors.contains_key(&next) || win.user32.cursors.doomed.contains(&next))
+        && (!ctx.dll().cursors.cursors.contains_key(&next) || ctx.dll().cursors.doomed.contains(&next))
     {
         return Err(unsupported("SetCursor", "作っていないか消える印のついたカーソル"));
     }
-    let cursors = &mut win.user32.cursors;
+    let cursors = &mut ctx.dll_mut().cursors;
     let previous = cursors.of(at.thread);
     cursors.current.insert(at.thread, next);
     match previous {
@@ -233,13 +238,14 @@ fn set_cursor(win: &mut Windows, _: &mut Env<'_>, at: At, [cursor]: [u32; 1]) ->
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation
-/// - 変える: env
-/// - 失敗: 変えうる env — 長方形を読むために借りる
-fn pt_in_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, x, y]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 長方形を読むために借りる
+fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win.core.process, env, Va::new(rect)).or_fault()? {
+    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(ctx.core().process, ctx.env(), Va::new(rect)).or_fault()? {
         Ok(words) => words.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };

@@ -19,6 +19,8 @@ pub(crate) mod state;
 pub(crate) mod insert;
 pub(crate) mod set;
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
@@ -31,7 +33,7 @@ use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::surface::Region;
-use crate::win::{Env, Reply, Windows, access_violation};
+use crate::win::{Reply, access_violation};
 
 include!(concat!(env!("OUT_DIR"), "/menu_table.rs"));
 
@@ -429,22 +431,23 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
 /// - 前: なし
 /// - 拒む: [`resource_key`]・[`table_bytes`]・[`parse`] の拒むもの、拡張の形 (版か見出しの大きさが 0 でない) の資源なら `End`
 /// - 後: モジュールが NULL なら実行ファイル。在るメニューは新しいメニュー (サブメニューも新しく作る) のハンドルを返し、最後のエラーは変えない。無いメニューは NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::menu menu::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 名前と内容を読むか、サブメニューを作るか、最後のエラーを書く途中で止まる
-fn load_menu_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前と内容を読むか、サブメニューを作るか、最後のエラーを書く途中で止まる
+fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "LoadMenuA";
-    let (module, key) = match resource_key(win, env, at, API, args)? {
+    let (module, key) = match resource_key(ctx, API, args)? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    let Some(bytes) = table_bytes(win, env, API, module, RT_MENU, &key)? else {
-        return win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0);
+    let (_, core, env) = ctx.parts();
+    let Some(bytes) = table_bytes(core, env, API, module, RT_MENU, &key)? else {
+        return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0);
     };
     let mut reader = Reader { bytes: &bytes, at: 0 };
     if reader.word()? != 0 || reader.word()? != 0 {
         return Err(unsupported(API, "拡張の形のメニューの資源"));
     }
-    let handle = parse(&mut reader, &mut win.user32.menus, 0)?;
+    let handle = parse(&mut reader, &mut ctx.dll_mut().menus, 0)?;
     Ok(Reply::Return(handle))
 }
 
@@ -452,11 +455,11 @@ fn load_menu_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> 
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: メニューなら項目の数 (最後のエラーは変えない)。他は ERROR_INVALID_MENU_HANDLE で -1 @test(sake::menu menu::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn get_menu_item_count(win: &mut Windows, env: &mut Env<'_>, at: At, [menu]: [u32; 1]) -> Result<Reply, End> {
-    let Some(found) = win.user32.menus.get(menu) else {
-        return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, u32::MAX);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<Reply, End> {
+    let Some(found) = ctx.dll().menus.get(menu) else {
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX);
     };
     Ok(Reply::Return(u32::try_from(found.items.len()).unwrap_or(u32::MAX)))
 }
@@ -465,11 +468,11 @@ fn get_menu_item_count(win: &mut Windows, env: &mut Env<'_>, at: At, [menu]: [u3
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: その位置の項目がサブメニューならそのハンドル。サブメニューでない項目と範囲の外 (負も) は NULL (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で NULL @test(sake::menu menu::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn get_sub_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, position]: [u32; 2]) -> Result<Reply, End> {
-    match win.user32.menus.target(menu, position) {
-        None => win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, 0),
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
+    match ctx.dll().menus.target(menu, position) {
+        None => ctx.fail(WinError::INVALID_MENU_HANDLE, 0),
         Some(Some(Target::Popup(sub))) => Ok(Reply::Return(sub)),
         Some(Some(Target::Command(_)) | None) => Ok(Reply::Return(0)),
     }
@@ -479,17 +482,17 @@ fn get_sub_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, position]: 
 /// - 前: なし
 /// - 拒む: 負の位置、kome の失敗なら `End`
 /// - 後: その位置の項目の番号。サブメニューの項目は -1 (最後のエラーは変えない)。範囲の外は ERROR_INVALID_PARAMETER で -1。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::menu menu::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn get_menu_item_id(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, position]: [u32; 2]) -> Result<Reply, End> {
-    if win.user32.menus.get(menu).is_some() && position.cast_signed() < 0 {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
+    if ctx.dll().menus.get(menu).is_some() && position.cast_signed() < 0 {
         return Err(unsupported("GetMenuItemID", "負の位置"));
     }
-    match win.user32.menus.target(menu, position) {
-        None => win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, u32::MAX),
+    match ctx.dll().menus.target(menu, position) {
+        None => ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX),
         Some(Some(Target::Command(id))) => Ok(Reply::Return(u32::from(id))),
         Some(Some(Target::Popup(_))) => Ok(Reply::Return(u32::MAX)),
-        Some(None) => win.fail(env, at.thread, WinError::INVALID_PARAMETER, u32::MAX),
+        Some(None) => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
     }
 }
 
@@ -497,11 +500,12 @@ fn get_menu_item_id(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, positio
 /// - 前: なし
 /// - 拒む: 無いウィンドウ、ウィンドウのメニューでないメニュー、まだ並べていないメニューの行、範囲の外の項目なら `End`
 /// - 後: 最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::menu menu::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_menu_item_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, menu, item, rect]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     const API: &str = "GetMenuItemRect";
-    let Some(window) = win.user32.window(hwnd) else {
+    let Some(window) = ctx.dll().window(hwnd) else {
         return Err(unsupported(API, "無いウィンドウ"));
     };
     let Some(placed) = window.menu.as_ref().filter(|placed| placed.handle == menu) else {
@@ -515,7 +519,8 @@ fn get_menu_item_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, menu,
     };
     let (left, top) = (window.window.left, window.window.top);
     let screen = Rect { left: found.left.saturating_add(left), top: found.top.saturating_add(top), right: found.right.saturating_add(left), bottom: found.bottom.saturating_add(top) };
-    super::frame::write_rect(win, env, at, rect, screen, 1)
+    let at = ctx.at();
+    super::frame::write_rect(ctx, at, rect, screen, 1)
 }
 
 /// 名前の文字の幅の和 (メニューの文字の幅の表から)。
@@ -542,8 +547,8 @@ pub fn text_width(text: &[u16]) -> Result<i32, End> {
 /// - 前: なし
 /// - 拒む: メニューでない、項目が無い、[`text_width`] の拒む名前なら `End`
 /// - 後: 位置の順の各項目の (文字の幅の和、項目の幅) @test(sake::menu menu::the_default_host_matches_windows)
-fn widths(win: &Windows, handle: u32) -> Result<Vec<(i32, i32)>, End> {
-    let menu = win.user32.menus.get(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
+fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i32)>, End> {
+    let menu = ctx.dll().menus.get(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
     if menu.items.is_empty() {
         return Err(unsupported(LAYOUT, "項目の無いメニュー"));
     }
@@ -657,20 +662,21 @@ fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 /// - 拒む: メニューでない、範囲の外の位置、[`text_width`] の拒む名前なら `End`
 /// - 後: 項目の幅と高さと文字の大きさを書き、最後のエラーを 0 にして (Windows 実機 guest/menuicon.golden: 次の
 ///   WM_UAHMEASUREMENUITEM に入るときに 0) 0。読み書きできなければ access violation @test(sake::menu menu::the_default_host_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書いた後で最後のエラーを書く途中で止まる
-pub(super) fn measure_item(win: &Windows, env: &mut Env<'_>, at: At, lparam: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書いた後で最後のエラーを書く途中で止まる
+pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "DefWindowProcA";
-    let mut words = match abi::read_value::<[u32; MEASURE_WORDS]>(win.core.process, env, Va::new(lparam)).or_fault()? {
+    let mut words = match abi::read_value::<[u32; MEASURE_WORDS]>(ctx.core().process, ctx.env(), Va::new(lparam)).or_fault()? {
         Ok(words) => words,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let menu = win.user32.menus.get(words[6]).ok_or(unsupported(API, "メニューでない UAHMEASUREMENUITEM"))?;
+    let menu = ctx.dll().menus.get(words[6]).ok_or(unsupported(API, "メニューでない UAHMEASUREMENUITEM"))?;
     let item = usize::try_from(words[9]).ok().and_then(|index| menu.items.get(index)).ok_or(unsupported(API, "範囲の外の UAHMEASUREMENUITEM"))?;
     measured(&mut words, text_width(&item.text)?);
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    match abi::write_bytes(win.core.process, env, Va::new(lparam), &bytes).or_fault()? {
-        Ok(()) => win.fail(env, at.thread, WinError::SUCCESS, 0),
+    match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(lparam), &bytes).or_fault()? {
+        Ok(()) => ctx.fail(WinError::SUCCESS, 0),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
     }
 }
@@ -696,14 +702,15 @@ pub struct Placing {
 /// - 前: なし
 /// - 拒む: [`widths`] の拒むメニュー、灰色の最上段の項目、DC を作れない、列を処理できなければ `End`
 /// - 後: 計る DC を作り、WM_UAHINITMENU (今のメニューの旗。答えが 1 でなければ拒む) と、メニューを並べたことにした後の旗で、まだ計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (手続きが既定の処理と違う中身を返せば拒む) を位置の順に送る列を始め、最上段の項目を全て計ったことにする @test(sake::menu menu::the_default_host_matches_windows) @test(sake::setmenu setmenu::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — DC を作った後で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC を作った後で止まる
 /// - 順序: WM_UAHINITMENU → 位置の順の WM_UAHMEASUREMENUITEM → 並べて長方形を書く
-pub(super) fn calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, handle: u32, lparam: u32, rect: Rect) -> Result<Reply, End> {
-    let widths = widths(win, handle)?;
-    let bounds = seq::window_bounds(win, hwnd)?;
-    let dc = win.gdi32.window_dc(hwnd, Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))?;
-    let menu = win.user32.menus.get_mut(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
+pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lparam: u32, rect: Rect) -> Result<Reply, End> {
+    let at = ctx.at();
+    let widths = widths(ctx, handle)?;
+    let bounds = seq::window_bounds(ctx, hwnd)?;
+    let dc = super::needs::window_dc(ctx, hwnd, Region::rect(bounds))?;
+    let menu = ctx.dll_mut().menus.get_mut(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
     if menu.items.iter().any(|item| item.grayed) {
         return Err(unsupported(LAYOUT, "灰色の最上段の項目を並べる"));
     }
@@ -727,7 +734,7 @@ pub(super) fn calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd
     for item in &mut menu.items {
         item.measured = true;
     }
-    seq::run(win, env, at.thread, steps, Done::MenuBar(Placing { hwnd, lparam, rect, dc, at }))
+    seq::run(ctx, at.thread, steps, Done::MenuBar(Placing { hwnd, lparam, rect, dc, at }))
 }
 
 /// 計るメッセージを送り終えた: DC を消し、項目を並べてウィンドウに覚え、クライアントの長方形を書く。
@@ -736,21 +743,21 @@ pub(super) fn calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd
 /// - 前: なし
 /// - 拒む: ウィンドウかメニューが無い、[`widths`]・[`layout`] の拒むもの、様式の枠を測っていなければ `End`
 /// - 後: 計った DC を消し、行に並べた項目をウィンドウに覚え、渡された長方形を枠とメニューの行だけ縮めて書いて 0。書けなければ access violation @test(sake::menu menu::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — DC を消した後で止まる
-pub(super) fn placed(win: &mut Windows, env: &mut Env<'_>, placing: Placing) -> Result<Reply, End> {
-    win.gdi32.remove(placing.dc);
-    let window = win.user32.window(placing.hwnd.0).ok_or(unsupported(LAYOUT, "計る途中で壊したウィンドウ"))?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC を消した後で止まる
+pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Reply, End> {
+    let _ = super::needs::remove_dc(ctx, placing.dc);
+    let window = ctx.dll().window(placing.hwnd.0).ok_or(unsupported(LAYOUT, "計る途中で壊したウィンドウ"))?;
     let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, "計る途中で外したメニュー"))?;
     let insets = super::frame::window_insets("DefWindowProcA", window)?;
     let width = placing.rect.right.saturating_sub(placing.rect.left);
-    let item_widths: Vec<i32> = widths(win, handle)?.into_iter().map(|(_, item)| item).collect();
+    let item_widths: Vec<i32> = widths(ctx, handle)?.into_iter().map(|(_, item)| item).collect();
     let (items, height) = layout(&item_widths, insets.border, insets.top, width.saturating_sub(insets.border))?;
-    if let Some(menu) = win.user32.windows.get_mut(&placing.hwnd).and_then(|window| window.menu.as_mut()) {
+    if let Some(menu) = ctx.dll_mut().windows.get_mut(&placing.hwnd).and_then(|window| window.menu.as_mut()) {
         menu.items = items;
     }
     let bar = super::frame::Insets { border: insets.border, top: insets.top.saturating_add(height) };
-    super::frame::write_rect(win, env, placing.at, placing.lparam, bar.client(placing.rect), 0)
+    super::frame::write_rect(ctx, placing.at, placing.lparam, bar.client(placing.rect), 0)
 }
 
 /// 描くウィンドウのメニューの行と、そのメニュー。
@@ -759,9 +766,9 @@ pub(super) fn placed(win: &mut Windows, env: &mut Env<'_>, placing: Placing) -> 
 /// - 前: なし
 /// - 拒む: ウィンドウかメニューの行が無い、壊したメニューなら `End`
 /// - 後: ウィンドウの並べたメニューの行と、そのメニュー @test(sake::showframed showframed::the_default_host_matches_windows)
-fn drawn_bar(win: &Windows, hwnd: Hwnd) -> Result<(&WindowMenu, &Menu), End> {
-    let placed = win.user32.window(hwnd.0).and_then(|window| window.menu.as_ref()).ok_or(unsupported(DRAW, "メニューの行の無いウィンドウを描く"))?;
-    let menu = win.user32.menus.get(placed.handle).ok_or(unsupported(DRAW, "壊したメニューの行を描く"))?;
+fn drawn_bar<'a>(ctx: &'a Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(&'a WindowMenu, &'a Menu), End> {
+    let placed = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).ok_or(unsupported(DRAW, "メニューの行の無いウィンドウを描く"))?;
+    let menu = ctx.dll().menus.get(placed.handle).ok_or(unsupported(DRAW, "壊したメニューの行を描く"))?;
     Ok((placed, menu))
 }
 
@@ -773,8 +780,8 @@ fn drawn_bar(win: &Windows, hwnd: Hwnd) -> Result<(&WindowMenu, &Menu), End> {
 /// - 前: なし
 /// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、印のある最上段の項目、灰色の最上段の項目なら `End`
 /// - 後: 上の順の段 @test(sake::showframed showframed::the_default_host_matches_windows)
-pub(super) fn draw_steps(win: &Windows, hwnd: Hwnd, inactive: bool) -> Result<Vec<Step>, End> {
-    let (placed, menu) = drawn_bar(win, hwnd)?;
+pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) -> Result<Vec<Step>, End> {
+    let (placed, menu) = drawn_bar(ctx, hwnd)?;
     if placed.items.len() != menu.items.len() {
         return Err(unsupported(DRAW, "並べていないメニューの行を描く"));
     }
@@ -804,8 +811,8 @@ pub(super) fn draw_steps(win: &Windows, hwnd: Hwnd, inactive: bool) -> Result<Ve
 /// - 前: なし
 /// - 拒む: ウィンドウかメニューの行が無ければ `End`
 /// - 後: ウィンドウのメニューと `dc` と今の旗の 3 語 @test(sake::showframed showframed::the_default_host_matches_windows)
-pub(super) fn draw_menu_bytes(win: &Windows, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8>, End> {
-    let (placed, menu) = drawn_bar(win, hwnd)?;
+pub(super) fn draw_menu_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8>, End> {
+    let (placed, menu) = drawn_bar(ctx, hwnd)?;
     Ok([placed.handle, dc.0, menu.bar.flags()].iter().flat_map(|word| word.to_le_bytes()).collect())
 }
 
@@ -818,8 +825,8 @@ pub(super) fn draw_menu_bytes(win: &Windows, hwnd: Hwnd, dc: Hgdi) -> Result<Vec
 /// - 前: なし
 /// - 拒む: ウィンドウかメニューの行が無い、範囲の外の位置、[`text_width`] の拒む名前なら `End`
 /// - 後: 上の 29 語 @test(sake::showframed showframed::the_default_host_matches_windows)
-pub(super) fn draw_item_bytes(win: &Windows, hwnd: Hwnd, position: u32, dc: Hgdi) -> Result<Vec<u8>, End> {
-    let (placed, menu) = drawn_bar(win, hwnd)?;
+pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32, dc: Hgdi) -> Result<Vec<u8>, End> {
+    let (placed, menu) = drawn_bar(ctx, hwnd)?;
     let index = usize::try_from(position).map_err(|_| unsupported(DRAW, "範囲の外の項目を描く"))?;
     let (Some(item), Some(rect)) = (menu.items.get(index), placed.items.get(index)) else {
         return Err(unsupported(DRAW, "範囲の外の項目を描く"));

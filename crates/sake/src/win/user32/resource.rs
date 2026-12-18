@@ -4,14 +4,16 @@
 //! Windows と同じく名前を見ずに NULL と ERROR_RESOURCE_DATA_NOT_FOUND を返す (guest/image.golden)。
 //! 資源のディレクトリのあるモジュール、系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::num::NonZeroU32;
 
 
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::kernel32::codepage::ansi;
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::pe::Key;
@@ -32,7 +34,7 @@ const IMAGE_LAST: u32 = 2;
 /// ファイルから読む (LR_LOADFROMFILE)。
 const LR_LOADFROMFILE: u32 = 0x0010;
 
-impl Windows {
+impl crate::win::Core {
     /// モジュールのハンドル `hinst` (実行ファイルかゲストの DLL の基底) の資源のディレクトリ。
     ///
     /// # 契約
@@ -40,10 +42,10 @@ impl Windows {
     /// - 拒む: 実行ファイルとゲストの DLL のどちらの基底でもなければ `None`
     /// - 後: そのモジュールの資源のディレクトリ (無ければ `Some(None)`) @test(sake::image image::the_default_host_matches_windows)
     pub(in crate::win) fn resources_of(&self, hinst: u32) -> Option<Option<&crate::pe::Resources>> {
-        if hinst == self.core.image_base {
-            return Some(self.core.image_resources.as_ref());
+        if hinst == self.image_base {
+            return Some(self.image_resources.as_ref());
         }
-        self.core.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.resources.as_ref())
+        self.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.resources.as_ref())
     }
 }
 
@@ -53,9 +55,9 @@ impl Windows {
 /// - 前: なし
 /// - 拒む: hinst が NULL (系の像)、LR_LOADFROMFILE、IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類、資源のディレクトリのあるモジュール、どのモジュールでもないハンドルは `Unsupported`
 /// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND @test(sake::image image::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn load_image_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, _name, kind, _cx, _cy, flags]: [u32; 6]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, _name, kind, _cx, _cy, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LoadImageA";
     if hinst == 0 {
         return Err(unsupported(API, "hinst が NULL の系の像"));
@@ -66,13 +68,13 @@ fn load_image_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, _name, kin
     if kind > IMAGE_LAST {
         return Err(unsupported(API, "IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類"));
     }
-    let Some(resources) = win.resources_of(hinst) else {
+    let Some(resources) = ctx.core().resources_of(hinst) else {
         return Err(unsupported(API, "実行ファイルとゲストの DLL でないハンドル"));
     };
     if resources.is_some() {
         return Err(unsupported(API, "資源のディレクトリのあるモジュールの像"));
     }
-    win.fail(env, at.thread, WinError::RESOURCE_DATA_NOT_FOUND, 0)
+    ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0)
 }
 
 /// 文字列の表の資源の種類 (RT_STRING)。
@@ -107,15 +109,15 @@ impl StringApi {
 /// - 前: なし
 /// - 拒む: 実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか文字列の表の無いモジュール、複数の言語のある塊、壊れた塊、ANSI にできない文字、932 で ASCII でない文字列の切り詰め、負の長さ、長さ 0 で無い文字列、書けない受け取り先は `Unsupported`
 /// - 後: hinst が NULL なら実行ファイル。番号の文字列 (塊の言語が一つならその言語) を ANSI にして、長さ - 1 バイトまでと 0 を書き、書いたバイト数 (0 を除く) を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::loadstr loadstr::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 文字列を書いた後で最後のエラーを書く途中で止まる
-fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffer, size]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 文字列を書いた後で最後のエラーを書く途中で止まる
+fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LoadStringA";
     let size = i32::from_ne_bytes(size.to_ne_bytes());
     let Ok(room) = u32::try_from(size) else {
         return Err(unsupported(API, "負の長さ"));
     };
-    let text = string_resource(StringApi::Ansi, win, env, hinst, id)?;
+    let text = string_resource(StringApi::Ansi, ctx, hinst, id)?;
     if room == 0 {
         return match text {
             Some(text) if !text.is_empty() => Ok(Reply::Return(u32::MAX)),
@@ -123,19 +125,19 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
         };
     }
     let units = text.as_deref().unwrap_or_default();
-    let bytes = ansi(units, win.core.code_page).ok_or(unsupported(API, "ANSI にできない文字"))?;
+    let bytes = ansi(units, ctx.core().code_page).ok_or(unsupported(API, "ANSI にできない文字"))?;
     let keep = usize::try_from(room.saturating_sub(1)).unwrap_or(usize::MAX).min(bytes.len());
-    if keep < bytes.len() && win.core.code_page == CodePage::Japanese && !units.iter().all(|unit| *unit < 0x80) {
+    if keep < bytes.len() && ctx.core().code_page == CodePage::Japanese && !units.iter().all(|unit| *unit < 0x80) {
         return Err(unsupported(API, "932 で ASCII でない文字列の切り詰め"));
     }
     let mut written = bytes.get(..keep).unwrap_or_default().to_vec();
     written.push(0);
-    if abi::write_bytes(win.core.process, env, Va::new(buffer), &written).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &written).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない受け取り先"));
     }
     let count = u32::try_from(keep).map_err(|_| unsupported(API, "4 GiB を超える文字列"))?;
     match text {
-        None => win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0),
+        None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
         Some(_) => Ok(Reply::Return(count)),
     }
 }
@@ -146,18 +148,18 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
 /// - 前: なし
 /// - 拒む: 負の長さ、長さ 0 のポインター返却、無効なハンドル、資源の無いモジュール、複数の言語のある塊、壊れた塊、書けない受け取り先は `Unsupported` @test(sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest)
 /// - 後: hinst が NULL なら実行ファイル。指定した UTF-16 を最大 cch - 1 単位と終端 0 だけ写し、書いた単位数 (終端を除く) を返す。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書けない受け取り先の範囲は何も書かない。成功後の最後のエラーの設定で止まりうる
-fn load_string_w(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffer, size]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書けない受け取り先の範囲は何も書かない。成功後の最後のエラーの設定で止まりうる
+fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LoadStringW";
     let room = u32::try_from(size.cast_signed()).map_err(|_| unsupported(API, "負の長さ"))?;
     let room = NonZeroU32::new(room).ok_or(unsupported(API, "長さ 0 のポインター返却"))?;
-    let text = string_resource(StringApi::Wide, win, env, hinst, id)?;
+    let text = string_resource(StringApi::Wide, ctx, hinst, id)?;
     let units = text.as_deref().unwrap_or_default();
     let (bytes, count) = wide_bytes(units, room);
-    abi::write_bytes(win.core.process, env, Va::new(buffer), &bytes).or_unsupported(API, "書けない受け取り先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_unsupported(API, "書けない受け取り先")?;
     match text {
-        None => win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0),
+        None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
         Some(_) => Ok(Reply::Return(count)),
     }
 }
@@ -190,12 +192,12 @@ fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
 /// - 前: なし
 /// - 拒む: モジュールか文字列の資源の種類が無い、塊に複数の言語がある、塊が読めないか壊れている
 /// - 後: 番号の下位 16 ビットによる塊と、その中の文字列の区別を保つ @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
-/// - 変える: env
-/// - 失敗: 変えうる env — 資源を読む途中で止まる
-fn string_resource(api: StringApi, win: &Windows, env: &mut Env<'_>, hinst: u32, id: u32) -> Result<Option<Vec<u16>>, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 資源を読む途中で止まる
+fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: u32) -> Result<Option<Vec<u16>>, End> {
     let name = api.name();
-    let module = if hinst == 0 { win.core.image_base } else { hinst };
-    let Some(resources) = win.resources_of(module) else {
+    let module = if hinst == 0 { ctx.core().image_base } else { hinst };
+    let Some(resources) = ctx.core().resources_of(module) else {
         return Err(unsupported(name, "実行ファイルとゲストの DLL でないハンドル"));
     };
     let Some(resources) = resources else {
@@ -207,7 +209,7 @@ fn string_resource(api: StringApi, win: &Windows, env: &mut Env<'_>, hinst: u32,
     let block = u16::try_from(((id & 0xFFFF) / BLOCK).saturating_add(1)).map_err(|_| unsupported(name, "塊の番号"))?;
     match resources.languages(&Key::Id(RT_STRING), &Key::Id(block)) {
         [] => Ok(None),
-        [data] => block_string(api, win, env, module, *data, id % BLOCK).map(Some),
+        [data] => block_string(api, ctx, module, *data, id % BLOCK).map(Some),
         _ => Err(unsupported(name, "複数の言語のある文字列の表")),
     }
 }
@@ -218,9 +220,9 @@ fn string_resource(api: StringApi, win: &Windows, env: &mut Env<'_>, hinst: u32,
 /// - 前: `data` の RVA と大きさは読み込まれた `module` の PE イメージ内に収まる @caller
 /// - 拒む: 塊が大きすぎる、読めない、A は対象まで、W は 16 個すべての境界を順に読めないなら `Unsupported`
 /// - 後: 塊の `index` 番目の UTF-16。空の欄は空の配列 @test(sake::loadstr loadstr::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 塊を読む途中で止まる
-fn block_string(api: StringApi, win: &Windows, env: &mut Env<'_>, module: u32, data: crate::pe::Data, index: u32) -> Result<Vec<u16>, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 塊を読む途中で止まる
+fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: crate::pe::Data, index: u32) -> Result<Vec<u16>, End> {
     let name = api.name();
     if data.size > BLOCK_LIMIT {
         return Err(unsupported(name, "大きすぎる文字列の表の塊"));
@@ -229,7 +231,7 @@ fn block_string(api: StringApi, win: &Windows, env: &mut Env<'_>, module: u32, d
     // PE の資源表は RVA + 大きさをイメージ内に収め、module はその 32 ビット範囲の基底。
     // 従来通り VA を作り、Memory::read が指定範囲を改めて検査する。
     let at = Va::new(module.wrapping_add(data.rva));
-    if abi::read_into(win.core.process, env, at, &mut bytes).or_fault()?.is_err() {
+    if abi::read_into(ctx.core().process, ctx.env(), at, &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(name, "読めない文字列の表の塊"));
     }
     let (pairs, remainder) = bytes.as_chunks::<2>();

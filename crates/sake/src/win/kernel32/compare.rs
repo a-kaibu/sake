@@ -57,7 +57,7 @@ fn length(value: u32) -> Result<Length, End> {
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 fn text(win: &Windows, env: &mut Env<'_>, at: u32, len: u32) -> Result<Vec<u8>, End> {
     let len = length(len)?;
-    let mut bytes = read_bytes(win, env, at, len)?.ok_or(unsupported("CompareStringA", "読めない文字列"))?;
+    let mut bytes = read_bytes(win.core.process, env, at, len)?.ok_or(unsupported("CompareStringA", "読めない文字列"))?;
     if let Length::Terminated = len {
         bytes.pop();
     }

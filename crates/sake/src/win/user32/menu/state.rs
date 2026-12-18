@@ -17,13 +17,15 @@
 //! サブメニューの項目、255 を超える項目のサブメニュー、負の位置、16 ビットを超える番号、MF_BYCOMMAND と MF_BYPOSITION
 //! の他の旗、読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組) は `Unsupported`。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::user32::menu::Target;
 use crate::end::End;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 
 /// メニューの項目の印の関数。
 pub static APIS: [Api; 2] = [
@@ -56,13 +58,13 @@ const INFO_HEAD: usize = 4;
 /// - 前: なし
 /// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、16 ビットを超える番号、負の位置、印のあるサブメニューの項目、255 を超える項目のサブメニュー、灰色の項目、番号で読むときに印のあるサブメニュー、kome の失敗なら `End`
 /// - 後: 番号の項目は印 (MF_CHECKED か 0)、位置で読むサブメニューの項目は (項目の数 << 8) | MF_POPUP、無い番号と範囲の外の位置は -1 (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::menustate menustate::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn get_menu_state(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, flags]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetMenuState";
-    let menus = &win.user32.menus;
+    let menus = &ctx.dll().menus;
     if menus.get(menu).is_none() {
-        return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, MISSING);
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, MISSING);
     }
     let found = match flags {
         MF_BYCOMMAND => {
@@ -102,17 +104,18 @@ fn get_menu_state(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, fla
 /// - 前: なし
 /// - 拒む: 範囲の外の位置、16 ビットを超える番号、読めない MENUITEMINFOA、MIIM_STATE の他の欄、MFS_CHECKED の他の状態、灰色の項目、大きさの誤りとメニューでないハンドルの組、kome の失敗なら `End`
 /// - 後: 番号 (MF_BYCOMMAND) か位置の項目の印を fState の MFS_CHECKED にし、計っていないことにして TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、無い番号は ERROR_MENU_ITEM_NOT_FOUND、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE (印は変えない) @test(sake::menustate menustate::the_default_host_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — MENUITEMINFOA を読むか、最後のエラーを書く途中で止まる。印は変えない
-fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, by_position, info]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — MENUITEMINFOA を読むか、最後のエラーを書く途中で止まる。印は変えない
+fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     const API: &str = "SetMenuItemInfoA";
-    let Ok([size, mask, _, state]) = abi::read_value::<[u32; INFO_HEAD]>(win.core.process, env, Va::new(info)).or_fault()? else {
+    let Ok([size, mask, _, state]) = abi::read_value::<[u32; INFO_HEAD]>(ctx.core().process, ctx.env(), Va::new(info)).or_fault()? else {
         return Err(unsupported(API, "読めない MENUITEMINFOA"));
     };
-    if let Some(reply) = refuse_size(win, env, at, API, menu, size)? {
+    if let Some(reply) = refuse_size(ctx, API, menu, size)? {
         return Ok(reply);
     }
-    let known = win.user32.menus.get(menu).is_some();
+    let known = ctx.dll().menus.get(menu).is_some();
     if mask != MIIM_STATE {
         return Err(unsupported(API, "MIIM_STATE の他の欄"));
     }
@@ -120,23 +123,23 @@ fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, ite
         return Err(unsupported(API, "MFS_CHECKED の他の状態"));
     }
     if !known {
-        return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, FALSE);
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
     let found = match by_position {
         FALSE => {
             let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
-            win.user32.menus.find_command(menu, id).flatten()
+            ctx.dll().menus.find_command(menu, id).flatten()
         }
         _ => {
             let index = usize::try_from(item).map_err(|_| unsupported(API, "範囲の外の位置"))?;
-            if win.user32.menus.get(menu).is_none_or(|entries| index >= entries.items.len()) {
+            if ctx.dll().menus.get(menu).is_none_or(|entries| index >= entries.items.len()) {
                 return Err(unsupported(API, "範囲の外の位置"));
             }
             Some((menu, index))
         }
     };
-    let Some(entry) = found.and_then(|(owner, index)| win.user32.menus.item_mut(owner, index)) else {
-        return win.fail(env, at.thread, WinError::MENU_ITEM_NOT_FOUND, FALSE);
+    let Some(entry) = found.and_then(|(owner, index)| ctx.dll_mut().menus.item_mut(owner, index)) else {
+        return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);
     };
     if entry.grayed {
         return Err(unsupported(API, "灰色の項目"));
@@ -152,14 +155,14 @@ fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, ite
 /// - 前: なし
 /// - 拒む: 大きさの誤りとメニューでないハンドルの組、kome の失敗なら `End`
 /// - 後: 44 と 48 なら `None`。他は ERROR_INVALID_PARAMETER と FALSE の答え @test(sake::menustate menustate::the_default_host_matches_windows) @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-pub(in crate::win::user32) fn refuse_size(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, menu: u32, size: u32) -> Result<Option<Reply>, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+pub(in crate::win::user32) fn refuse_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: u32, size: u32) -> Result<Option<Reply>, End> {
     if INFO_SIZES.contains(&size) {
         return Ok(None);
     }
-    if win.user32.menus.get(menu).is_none() {
+    if ctx.dll().menus.get(menu).is_none() {
         return Err(unsupported(api, "大きさの誤りとメニューでないハンドルの組"));
     }
-    win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE).map(Some)
+    ctx.fail(WinError::INVALID_PARAMETER, FALSE).map(Some)
 }

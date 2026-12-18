@@ -13,6 +13,7 @@
 //!   大きさ - 1 バイトと NUL を、0 なら何も書かず、ERROR_MORE_DATA で 0。整数のアトムの名前は "#10 進"。
 //! - 見つからない名前の GlobalFindAtomA は ERROR_FILE_NOT_FOUND で 0。
 
+use kome::ProcessId;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
@@ -189,11 +190,11 @@ fn index_of(atom: u16) -> Option<usize> {
 /// - 後: 測った規則の読み方 (モジュールの説明)。読めなければ呼び出し元のスレッドの access violation の `Raise` @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
-pub(crate) fn read_atom_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Named, End> {
+pub(crate) fn read_atom_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Named, End> {
     if let Ok(value) = u16::try_from(addr) {
         return Ok(integer(u32::from(value)));
     }
-    let text = match abi::read_name(win.core.process, env, Va::new(addr), NAME_MEASURED, unsupported(api, "256 バイトより長いアトムの名前")).or_raise(at)? {
+    let text = match abi::read_name(process, env, Va::new(addr), NAME_MEASURED, unsupported(api, "256 バイトより長いアトムの名前")).or_raise(at)? {
         Ok(text) => text,
         Err(reply) => return Ok(Named::Raise(reply)),
     };
@@ -264,7 +265,7 @@ fn classify(api: &'static str, text: Vec<u8>) -> Result<Named, End> {
 /// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
 fn global_add_atom_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GlobalAddAtomA";
-    match read_atom_name(win, env, at, API, name)? {
+    match read_atom_name(win.core.process, env, at, API, name)? {
         Named::Null => Ok(Reply::Return(0)),
         Named::Integer(atom) => Ok(Reply::Return(u32::from(atom))),
         Named::Text(text) => match win.kernel32.atoms.add(&text) {
@@ -289,7 +290,7 @@ fn global_find_atom_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32
     if name >> 16 == 0 {
         return Err(unsupported(API, "MAKEINTATOM の名前"));
     }
-    match read_atom_name(win, env, at, API, name)? {
+    match read_atom_name(win.core.process, env, at, API, name)? {
         Named::Integer(atom) => Ok(Reply::Return(u32::from(atom))),
         Named::Text(text) => match win.kernel32.atoms.find(&text) {
             Some(atom) => Ok(Reply::Return(u32::from(atom))),

@@ -194,7 +194,7 @@ fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(
 /// - 失敗: 変えうる win, env — 出力先を全部確かめてから書く。最後のエラーを書けないときは出力先を書いた後で止まる
 fn get_module_handle_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, [flags, address, output]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleExW";
-    let base = win.guest_image_at(address).map(|(base, _, _)| base);
+    let base = win.core.guest_image_at(address).map(|(base, _, _)| base);
     let (value, error) = address_module_reply(flags, address, base).ok_or(unsupported(API, "旗が 0x6 でないかアドレスが 0"))?;
     if let Err(fault) = abi::write_u32(win.core.process, env, Va::new(output), value).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));

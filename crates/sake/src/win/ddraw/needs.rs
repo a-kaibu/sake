@@ -91,7 +91,7 @@ pub(super) fn draw_on_window(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: imp
     let window = win.user32.windows.get_mut(&hwnd).ok_or(state("クリッパのウィンドウが無い"))?;
     draw(&mut window.surface)?;
     window.drawn = true;
-    crate::win::user32::paint::present(win, env, hwnd);
+    crate::win::user32::paint::present(&mut win.user32, env, hwnd);
     Ok(())
 }
 

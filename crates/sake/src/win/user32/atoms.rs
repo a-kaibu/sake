@@ -10,13 +10,15 @@
 //! - RegisterWindowMessageA は 0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別
 //!   しない名前に同じ番号を返す。空の名前は最後のエラーを変えずに 0。番号は user32 の表 (クラスのアトムと同じ表) から取る。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use super::api::{name, window_or_fail};
 use super::{Hwnd, class_key};
 use crate::end::End;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
 use crate::win::kernel32::atoms::{Named, read_atom_name};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 
 /// プロパティと登録したメッセージ。
 pub static APIS: [Api; 5] = [
@@ -55,16 +57,17 @@ enum Key {
 /// - 前: なし
 /// - 拒む: MAKEINTATOM(0)、整数のアトムの形の名前、名前の誤り、[`read_atom_name`] の拒む名前なら `api` の `Unsupported`
 /// - 後: MAKEINTATOM はアトム、他は名前 @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-fn key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Key, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Key, End> {
     if let Ok(atom) = u16::try_from(addr) {
         if atom == 0 {
             return Err(unsupported(api, "MAKEINTATOM(0) のプロパティ"));
         }
         return Ok(Key::Atom(atom));
     }
-    match read_atom_name(win, env, at, api, addr)? {
+    let at = ctx.at();
+    match read_atom_name(ctx.process(), ctx.env(), at, api, addr)? {
         Named::Text(text) => Ok(Key::Text(text)),
         Named::Raise(reply) => Ok(Key::Raise(reply)),
         Named::Null | Named::Integer(_) | Named::Fail(_) => Err(unsupported(api, "整数のアトムの形か誤りのあるプロパティの名前")),
@@ -77,19 +80,20 @@ fn key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -
 /// - 前: なし
 /// - 拒む: [`key`] の拒む名前、アトムの番号が尽きれば `End`
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。名前ならグローバルのアトムを足し、そのアトムのプロパティのデータを置き換えるか足して TRUE (最後のエラーは変えない) @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: env, win.kernel32, win.user32
-/// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
-fn set_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name, data]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     const API: &str = "SetPropA";
-    if let Err(reply) = window_or_fail(win, env, at, hwnd, 0)? {
+    if let Err(reply) = window_or_fail(ctx, hwnd, 0)? {
         return Ok(reply);
     }
-    let (atom, named) = match key(win, env, at, API, name)? {
+    let (atom, named) = match key(ctx, API, name)? {
         Key::Atom(atom) => (atom, false),
-        Key::Text(text) => (win.kernel32.atoms.add(&text).ok_or(unsupported(API, "アトムの番号か参照の数が尽きた"))?, true),
+        Key::Text(text) => (super::needs::add_atom(ctx, &text).ok_or(unsupported(API, "アトムの番号か参照の数が尽きた"))?, true),
         Key::Raise(reply) => return Ok(reply),
     };
-    let window = win.user32.windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, "無いウィンドウ"))?;
     match window.props.iter_mut().find(|prop| prop.atom == atom) {
         Some(prop) => {
             prop.data = data;
@@ -106,19 +110,20 @@ fn set_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name, data]: 
 /// - 前: なし
 /// - 拒む: [`key`] の拒む名前なら `End`
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。表に無い名前は ERROR_FILE_NOT_FOUND で 0。他はそのアトムのプロパティのデータ (無ければ 0。最後のエラーは変えない) @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
-fn get_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     const API: &str = "GetPropA";
-    let props = match window_or_fail(win, env, at, hwnd, 0)? {
+    let props = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window.props.clone(),
         Err(reply) => return Ok(reply),
     };
-    let atom = match key(win, env, at, API, name)? {
+    let atom = match key(ctx, API, name)? {
         Key::Atom(atom) => atom,
-        Key::Text(text) => match win.kernel32.atoms.find(&text) {
+        Key::Text(text) => match super::needs::find_atom(ctx, &text) {
             Some(atom) => atom,
-            None => return win.fail(env, at.thread, WinError::FILE_NOT_FOUND, 0),
+            None => return ctx.fail(WinError::FILE_NOT_FOUND, 0),
         },
         Key::Raise(reply) => return Ok(reply),
     };
@@ -132,19 +137,20 @@ fn get_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name]: [u32; 
 /// - 前: なし
 /// - 拒む: 無いウィンドウ、[`key`] の拒む名前、表に無い名前、アトムで付けたプロパティを名前で外すこと、名前で付けたプロパティをアトムで外すことなら `End`
 /// - 後: そのアトムのプロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外したならグローバルのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: env, win.kernel32, win.user32
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-fn remove_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     const API: &str = "RemovePropA";
-    if win.user32.window(hwnd).is_none() {
+    if ctx.dll().window(hwnd).is_none() {
         return Err(unsupported(API, "無いウィンドウ"));
     }
-    let (atom, by_name) = match key(win, env, at, API, name)? {
+    let (atom, by_name) = match key(ctx, API, name)? {
         Key::Atom(atom) => (atom, false),
-        Key::Text(text) => (win.kernel32.atoms.find(&text).ok_or(unsupported(API, "表に無い名前"))?, true),
+        Key::Text(text) => (super::needs::find_atom(ctx, &text).ok_or(unsupported(API, "表に無い名前"))?, true),
         Key::Raise(reply) => return Ok(reply),
     };
-    let window = win.user32.windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, "無いウィンドウ"))?;
     let Some(index) = window.props.iter().position(|prop| prop.atom == atom) else {
         return Ok(Reply::Return(0));
     };
@@ -153,7 +159,7 @@ fn remove_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name]: [u3
         return Err(unsupported(API, "付けたときと違う形の名前で外すプロパティ"));
     }
     if by_name {
-        win.kernel32.atoms.delete(atom);
+        super::needs::delete_atom(ctx, atom);
     }
     Ok(Reply::Return(removed.data))
 }
@@ -163,11 +169,11 @@ fn remove_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name]: [u3
 /// # 契約
 /// - 前: なし
 /// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: win.kernel32
-pub(crate) fn release_props(win: &mut Windows, props: &[Prop]) {
+/// - 変える: atoms
+pub(crate) fn release_props(atoms: &mut crate::win::kernel32::atoms::Atoms, props: &[Prop]) {
     for prop in props {
         if prop.named {
-            win.kernel32.atoms.delete(prop.atom);
+            atoms.delete(prop.atom);
         }
     }
 }
@@ -178,10 +184,11 @@ pub(crate) fn release_props(win: &mut Windows, props: &[Prop]) {
 /// - 前: なし
 /// - 拒む: MAKEINTATOM、256 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
 /// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-fn register_window_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [text]: [u32; 1]) -> Result<Reply, End> {
-    register_name("RegisterWindowMessageA", win, env, at, text)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+fn register_window_message_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    register_name("RegisterWindowMessageA", ctx, at, text)
 }
 
 /// RegisterClipboardFormatA。実機 (guest/delphiapp.golden) では RegisterWindowMessageA と同じ表で、同じ名前には同じ番号、
@@ -191,10 +198,11 @@ fn register_window_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [text
 /// - 前: なし
 /// - 拒む: RegisterWindowMessageA と同じ
 /// - 後: RegisterWindowMessageA と同じ番号 @test(the_delphiapp_scenario_translated_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-fn register_clipboard_format_a(win: &mut Windows, env: &mut Env<'_>, at: At, [text]: [u32; 1]) -> Result<Reply, End> {
-    register_name("RegisterClipboardFormatA", win, env, at, text)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    register_name("RegisterClipboardFormatA", ctx, at, text)
 }
 
 /// RegisterWindowMessageA と RegisterClipboardFormatA の共通の登録。
@@ -203,10 +211,10 @@ fn register_clipboard_format_a(win: &mut Windows, env: &mut Env<'_>, at: At, [te
 /// - 前: なし
 /// - 拒む: MAKEINTATOM、256 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
 /// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-fn register_name(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At, text: u32) -> Result<Reply, End> {
-    let text = match name(win, env, at, api, text)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+fn register_name(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, text: u32) -> Result<Reply, End> {
+    let text = match name(ctx, api, text)? {
         Ok(Ok(text)) => text,
         Ok(Err(_)) => return Err(unsupported(api, "MAKEINTATOM の名前")),
         Err(reply) => return Ok(reply),
@@ -218,13 +226,13 @@ fn register_name(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At
         return Err(unsupported(api, "255 バイトを超えるか ASCII でない名前"));
     }
     let key = class_key(&text);
-    if let Some(&atom) = win.user32.messages.get(&key) {
+    if let Some(&atom) = ctx.dll().messages.get(&key) {
         return Ok(Reply::Return(u32::from(atom)));
     }
-    if win.user32.classes.values().any(|class| class.key == key) {
+    if ctx.dll().classes.values().any(|class| class.key == key) {
         return Err(unsupported(api, "クラスと同じ名前"));
     }
-    let atom = win.user32.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    win.user32.messages.insert(key, atom);
+    let atom = ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
+    ctx.dll_mut().messages.insert(key, atom);
     Ok(Reply::Return(u32::from(atom)))
 }

@@ -191,18 +191,6 @@ impl Windows {
         Ok(())
     }
 
-    /// 置いたゲスト PE だけを探す。互換層の API の入口やメモリ上の疑似 DLL はイメージではない。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: 置いたゲスト PE の外なら None
-    /// - 後: 実行ファイルを先に、読み込んだ DLL をその順に調べ、最初に `at` を含む基底・RVA・例外ハンドラの印を返す。無ければ `None` @test(the_unhandled_seh_scenarios_match_windows)
-    pub(super) fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
-        let exe = core::iter::once((self.core.image_base, self.core.image_size, &self.core.image_handlers));
-        let dlls = self.core.modules.iter().map(|module| (module.base, module.size, &module.handlers));
-        containing_image(at, exe.chain(dlls))
-    }
-
     /// アドレス `at` を含むイメージ (実行ファイルか読み込んだ DLL) の印が、そこを例外のハンドラとして
     /// 呼ぶのを許すか。どのイメージにも無ければ許す。
     ///
@@ -210,7 +198,7 @@ impl Windows {
     /// - 前: なし
     /// - 後: 含むイメージがあればその印 ([`crate::pe::Handlers::allow`]) の答え、無ければ真 @test(the_unhandled_seh_scenarios_match_windows)
     pub(super) fn image_allows(&self, at: u32) -> bool {
-        self.guest_image_at(at).is_none_or(|(_, rva, handlers)| handlers.allow(rva))
+        self.core.guest_image_at(at).is_none_or(|(_, rva, handlers)| handlers.allow(rva))
     }
 
     /// 読み込んだ DLL `module` の export `symbol` のアドレス。転送なら転送先を引く。
@@ -335,6 +323,20 @@ impl Windows {
     /// - 後: 初期化の関数が `entry` の DLL の名前
     pub(super) fn notice_module(&self, entry: u32) -> Option<&str> {
         self.core.modules.iter().find(|loaded| loaded.entry == Some(entry)).map(|loaded| loaded.name.as_str())
+    }
+}
+
+impl crate::win::Core {
+    /// 置いたゲスト PE だけを探す。互換層の API の入口やメモリ上の疑似 DLL はイメージではない。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 置いたゲスト PE の外なら None
+    /// - 後: 実行ファイルを先に、読み込んだ DLL をその順に調べ、最初に `at` を含む基底・RVA・例外ハンドラの印を返す。無ければ `None` @test(the_unhandled_seh_scenarios_match_windows)
+    pub(in crate::win) fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
+        let exe = core::iter::once((self.image_base, self.image_size, &self.image_handlers));
+        let dlls = self.modules.iter().map(|module| (module.base, module.size, &module.handlers));
+        containing_image(at, exe.chain(dlls))
     }
 }
 

@@ -12,6 +12,8 @@
 //! 移す)、フォーカスを移すと WM_IME_SETCONTEXT・WM_SETFOCUS を、外すと WM_KILLFOCUS・
 //! WM_IME_SETCONTEXT を送る。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use std::collections::VecDeque;
 
 use kome::ThreadId;
@@ -23,7 +25,7 @@ use crate::win::api::unsupported;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::surface::{Area, Region};
-use crate::win::{Env, Reply, Windows, state};
+use crate::win::{Reply, state};
 
 /// WM_SETFOCUS。
 pub const WM_SETFOCUS: u32 = 0x0007;
@@ -289,12 +291,12 @@ const API: &str = "メッセージの列";
 /// - 前: なし
 /// - 拒む: 段を処理できなければ `End`
 /// - 後: スレッドの列の積み重ねに新しい列を積み、送る段で止まるか尽きるまで処理する @test(the_gui_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 列を積んで段を処理する途中で止まる @test(an_unmappable_host_failure_stops_the_run)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を積んで段を処理する途中で止まる @test(an_unmappable_host_failure_stops_the_run)
 /// - 順序: 段を積んだ順に処理し、尽きたら続きへ進む @test(the_window_scenario_translated_matches_windows)
-pub fn run(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, steps: Vec<Step>, done: Done) -> Result<Reply, End> {
-    win.user32.sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None });
-    next(win, env, thread)
+pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step>, done: Done) -> Result<Reply, End> {
+    ctx.dll_mut().sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None });
+    next(ctx, thread)
 }
 
 /// 送ったメッセージの手続きが戻った。
@@ -303,26 +305,26 @@ pub fn run(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, steps: Vec<St
 /// - 前: なし
 /// - 拒む: 送っている列か送った記録が無い、確かめる値が 0、または手続きが WINDOWPOS を書き換えれば `End`
 /// - 後: 送った DC を消し、結果を確かめて (消去の印を書き) 次の段を処理する @test(the_gui_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 送った記録を取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
-pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-    let sequence = win.user32.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 送った記録を取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
+pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+    let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     let sent = sequence.sent.take().ok_or(state("送ったメッセージの記録が無い"))?;
     if let Some(dc) = sent.dc {
-        win.gdi32.remove(dc);
+        let _ = super::needs::remove_dc(ctx, dc);
     }
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
         Check::Nothing => {}
         Check::Track(hwnd) => {
-            let rect = win.user32.placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
+            let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
             let tracked = first.and_then(|info| super::frame::track(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
-            win.user32.placing.insert(hwnd, tracked);
+            ctx.dll_mut().placing.insert(hwnd, tracked);
         }
         Check::CalcSize(hwnd) | Check::Framed(hwnd) => {
-            let rect = win.user32.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
+            let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
             let client: [u8; 16] = first.and_then(|bytes| bytes.get(..16)).and_then(|bytes| bytes.try_into().ok()).ok_or(state("NCCALCSIZE_PARAMS"))?;
-            let window = win.user32.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
+            let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
             window.window = rect;
             window.client = super::Rect::from_bytes(client);
             if matches!(sent.check, Check::CalcSize(_)) {
@@ -334,14 +336,14 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
                 return Err(unsupported(API, case));
             }
         }
-        Check::SamePlace { hwnd, cmd, before } => super::accel::same_place(win, hwnd, cmd, before)?,
+        Check::SamePlace { hwnd, cmd, before } => super::accel::same_place(ctx, hwnd, cmd, before)?,
         Check::Equals(expected) => {
             if result != expected {
                 return Err(unsupported(API, "既定の処理と違う答えを返す手続き"));
             }
         }
         Check::Erase(hwnd) => {
-            if let Some(window) = win.user32.windows.get_mut(&hwnd) {
+            if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
                 window.erase = false;
                 window.unerased = result == 0;
             }
@@ -356,7 +358,7 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
             Fixed::Measure => unsupported(API, "手続きが既定の処理と違えた UAHMEASUREMENUITEM"),
         });
     }
-    next(win, env, thread)
+    next(ctx, thread)
 }
 
 /// 次の段を処理する。送る段で止まり、尽きたら続きへ進む。
@@ -365,42 +367,43 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
 /// - 前: なし
 /// - 拒む: 送っている列が無い、または段を処理できなければ `End`
 /// - 後: 送る段で手続きを呼ぶ答えを返す。尽きたら列を降ろして続きへ進む。焦点・効果・最後のエラーの段はその場で処理し、生まれた段を先頭へ戻す
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 段を取り出した後で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 段を取り出した後で止まる
 /// - 順序: 生まれた段は残りの段の前に、生まれた順に置く
-fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
+fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     loop {
-        let sequence = win.user32.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+        let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
         let Some(step) = sequence.steps.pop_front() else {
             let done = sequence.done;
-            win.user32.sequences.get_mut(&thread).and_then(Vec::pop);
-            return finish(win, env, thread, done);
+            ctx.dll_mut().sequences.get_mut(&thread).and_then(Vec::pop);
+            return finish(ctx, thread, done);
         };
         let expanded = match step {
             Step::Send(send) => {
-                if let Some(reply) = send_now(win, thread, send)? {
+                if let Some(reply) = send_now(ctx, thread, send)? {
                     return Ok(reply);
                 }
                 Vec::new()
             }
-            Step::Focus(hwnd) => focus(win, env, thread, hwnd)?,
+            Step::Focus(hwnd) => focus(ctx, thread, hwnd)?,
             Step::FocusIfNone(hwnd) => {
-                let active = win.user32.desktop.active == Some(hwnd);
-                let none = win.user32.queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
-                if active && none { focus(win, env, thread, hwnd)? } else { Vec::new() }
+                let active = ctx.dll().desktop.active == Some(hwnd);
+                let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
+                if active && none { focus(ctx, thread, hwnd)? } else { Vec::new() }
             }
-            Step::Unfocus => unfocus(win, thread),
-            Step::DropFocus => drop_focus(win, thread),
+            Step::Unfocus => unfocus(ctx, thread),
+            Step::DropFocus => drop_focus(ctx, thread),
             Step::Effect(effect) => {
-                input::apply(win, env, effect)?;
+                let (user, core, env) = ctx.parts();
+                input::apply(user, core.process, env, effect)?;
                 Vec::new()
             }
             Step::Succeed => {
-                win.set_last_error(env, thread, crate::win::error::WinError::SUCCESS)?;
+                ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;
                 Vec::new()
             }
         };
-        let sequence = win.user32.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+        let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
         for step in expanded.into_iter().rev() {
             sequence.steps.push_front(step);
         }
@@ -414,8 +417,8 @@ fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply,
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: クライアントの全体 (クライアントの座標)
 /// - 失敗: 何も変えない
-pub(super) fn window_bounds(win: &Windows, hwnd: Hwnd) -> Result<Area, End> {
-    let (width, height) = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
+pub(super) fn window_bounds(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Area, End> {
+    let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
     Ok(Area::at(0, 0, i64::from(width), i64::from(height)))
 }
 
@@ -425,11 +428,11 @@ pub(super) fn window_bounds(win: &Windows, hwnd: Hwnd) -> Result<Area, End> {
 /// - 前: なし
 /// - 拒む: ウィンドウが無いか、DC を作れなければ `End`
 /// - 後: 新しいウィンドウの DC (送り終えたら消す) @test(sake::showframed showframed::the_default_host_matches_windows)
-/// - 変える: win.gdi32
-/// - 失敗: 何も変えない
-fn send_dc(win: &mut Windows, hwnd: Hwnd) -> Result<Hgdi, End> {
-    let bounds = window_bounds(win, hwnd)?;
-    win.gdi32.window_dc(hwnd, Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC を作る途中で止まる
+fn send_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hgdi, End> {
+    let bounds = window_bounds(ctx, hwnd)?;
+    super::needs::window_dc(ctx, hwnd, Region::rect(bounds))
 }
 
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
@@ -438,14 +441,14 @@ fn send_dc(win: &mut Windows, hwnd: Hwnd) -> Result<Hgdi, End> {
 /// - 前: なし
 /// - 拒む: DC を作れない、または送っている列が無ければ `End`
 /// - 後: 宛先が無ければ `None`。あれば引数 (DC と WINDOWPOS は用意して) を作り、送った記録を残して手続きを呼ぶ答え
-/// - 変える: win
-/// - 失敗: 変えうる win — DC を作った後で止まる
-fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Reply>, End> {
-    let Some(window) = win.user32.window(send.hwnd.0) else { return Ok(None) };
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC を作った後で止まる
+fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result<Option<Reply>, End> {
+    let Some(window) = ctx.dll().window(send.hwnd.0) else { return Ok(None) };
     let target = window.proc_addr;
     let mut dc = None;
     let mut fixed = None;
-    let mut arg = |param: Param, win: &mut Windows| -> Result<Arg, End> {
+    let mut arg = |param: Param, ctx: &mut Ctx<'_, '_, User>| -> Result<Arg, End> {
         Ok(match param {
             Param::Value(value) => Arg::Value(value),
             Param::Pos(value) => {
@@ -453,7 +456,7 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
                 Arg::Block(value.bytes())
             }
             Param::Placed { hwnd, after, flags } => {
-                let rect = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.window;
+                let rect = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.window;
                 let value = WindowPos { hwnd, after, rect: position(rect), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
@@ -464,36 +467,36 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
                 Arg::Block(bytes)
             }
             Param::MinMax(hwnd) => {
-                let window = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+                let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 Arg::Block(super::frame::min_max(super::frame::window_insets(API, window)?))
             }
             Param::CalcSize { hwnd, after, flags } => {
-                let window = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let rect = win.user32.placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
+                let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+                let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
                 let mut bytes: Vec<u8> = [rect, window.window, window.client].iter().flat_map(|rect| rect.bytes()).collect();
                 bytes.extend_from_slice(&0u32.to_le_bytes());
                 bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
             }
             Param::MenuInit(hwnd) => {
-                let menu = win.user32.window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
-                let flags = win.user32.menus.get(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
-                let handle = send_dc(win, hwnd)?;
+                let menu = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
+                let flags = ctx.dll().menus.get(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
+                let handle = send_dc(ctx, hwnd)?;
                 dc = Some(handle);
                 Arg::Block(super::menu::Measure::Init { menu, dc: handle, flags }.bytes().0)
             }
             Param::MenuDraw(hwnd) => {
-                let handle = send_dc(win, hwnd)?;
+                let handle = send_dc(ctx, hwnd)?;
                 dc = Some(handle);
-                Arg::Block(super::menu::draw_menu_bytes(win, hwnd, handle)?)
+                Arg::Block(super::menu::draw_menu_bytes(ctx, hwnd, handle)?)
             }
             Param::MenuItem { hwnd, position } => {
-                let handle = send_dc(win, hwnd)?;
+                let handle = send_dc(ctx, hwnd)?;
                 dc = Some(handle);
-                Arg::Block(super::menu::draw_item_bytes(win, hwnd, position, handle)?)
+                Arg::Block(super::menu::draw_item_bytes(ctx, hwnd, position, handle)?)
             }
             Param::Framed { hwnd, client, flags } => {
-                let window = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+                let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let moved = (window.client.left, window.client.top) != (client.left, client.top);
                 let sized = window.client.size() != client.size();
                 let flags = match (moved, sized) {
@@ -513,17 +516,17 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
                 Arg::Block(bytes)
             }
             Param::Dc => {
-                let update = win.user32.window(send.hwnd.0).map(|window| window.update.clone()).unwrap_or_default();
-                let system = if update.is_empty() { Region::rect(window_bounds(win, send.hwnd)?) } else { update };
-                let handle = win.gdi32.window_dc(send.hwnd, system).ok_or(End::Limit(kome::Resource::Objects))?;
+                let update = ctx.dll().window(send.hwnd.0).map(|window| window.update.clone()).unwrap_or_default();
+                let system = if update.is_empty() { Region::rect(window_bounds(ctx, send.hwnd)?) } else { update };
+                let handle = super::needs::window_dc(ctx, send.hwnd, system)?;
                 dc = Some(handle);
                 Arg::Value(handle.0)
             }
         })
     };
-    let wparam = arg(send.wparam, win)?;
-    let lparam = arg(send.lparam, win)?;
-    let sequence = win.user32.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+    let wparam = arg(send.wparam, ctx)?;
+    let lparam = arg(send.lparam, ctx)?;
+    let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     sequence.sent = Some(Sent { check: send.check, fixed, dc });
     let args = vec![Arg::Value(send.hwnd.0), Arg::Value(send.message), wparam, lparam];
     Ok(Some(Reply::Call(Callback { target, args, then: Then::Sequence })))
@@ -548,11 +551,11 @@ pub fn position(rect: super::Rect) -> [i32; 4] {
 /// - 前: なし
 /// - 拒む: 別のウィンドウからの移動、またはキューを作れなければ `End`
 /// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — キューを作った後で止まる
-fn focus(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    super::msg::ensure_queue(win, env, thread)?;
-    let queue = super::msg::queue(win, thread)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — キューを作った後で止まる
+fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
+    super::msg::ensure_queue_in(ctx, thread)?;
+    let queue = super::msg::queue(ctx.dll_mut(), thread)?;
     // 借りた欄を読みながら同じ欄へ書くと Flux が止まるので、先に写す。
     let focused = queue.focus;
     match focused {
@@ -570,9 +573,9 @@ fn focus(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwnd) -> 
 /// # 契約
 /// - 前: なし
 /// - 後: 焦点があれば外し、WM_KILLFOCUS と WM_IME_SETCONTEXT を送る段。無ければ何もしない
-/// - 変える: win
-fn unfocus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
-    let Some(hwnd) = win.user32.queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
+/// - 変える: ctx
+fn unfocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
+    let Some(hwnd) = ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
     vec![Step::Send(Send::values(hwnd, WM_KILLFOCUS, 0, 0)), Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
 }
 
@@ -581,9 +584,9 @@ fn unfocus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
 /// # 契約
 /// - 前: なし
 /// - 後: フォーカスがあれば外し、WM_IME_SETCONTEXT (0、ISC_SHOWUIALL) の段。無ければ何もしない @test(sake::showframed showframed::the_default_host_matches_windows)
-/// - 変える: win
-fn drop_focus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
-    let Some(hwnd) = win.user32.queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
+/// - 変える: ctx
+fn drop_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
+    let Some(hwnd) = ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
     vec![Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
 }
 
@@ -593,14 +596,14 @@ fn drop_focus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
 /// - 前: なし
 /// - 拒む: 続きを処理できなければ `End`
 /// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く) の答え
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 続きの途中で止まる
-fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, done: Done) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 続きの途中で止まる
+fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),
-        Done::Retrieve(retrieve) => super::retrieve::retrieve_with(win, env, thread, retrieve),
-        Done::Destroy { hwnd, done } => super::api::destroy_hidden(win, hwnd, done),
-        Done::BeginPaint(painting) => super::paint::begin_paint_done(win, env, painting),
-        Done::MenuBar(placing) => super::menu::placed(win, env, placing),
+        Done::Retrieve(retrieve) => super::retrieve::retrieve_with(ctx, thread, retrieve),
+        Done::Destroy { hwnd, done } => super::api::destroy_hidden(ctx, hwnd, done),
+        Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
+        Done::MenuBar(placing) => super::menu::placed(ctx, placing),
     }
 }
