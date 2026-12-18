@@ -445,6 +445,8 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(ssa::SMT_TESTS, |text| text.replace("fn simplify_is_equivalent_", "fn simplify_runs_")),
             |repo| repo.edit(ssa::SMT_TESTS, |text| text.replace("assert_eq!(answer, \"unsat\"", "assert_ne!(answer, \"unknown\"")),
             |repo| repo.edit(CI, |text| text.replace("command -v z3 || sudo apt-get install -y --no-install-recommends z3", "command -v z3 || true")),
+            |repo| repo.edit(CI, |text| text.replace("if: matrix.shard == 1", "if: matrix.shard == 0")),
+            |repo| repo.edit(ssa::TEST_SHARD_PLAN, |text| text.replace("\"ssa\"", "\"without_solver\"")),
             |repo| repo.edit(crate::weekly::WEEKLY, |text| text.replace("          command -v z3 || sudo apt-get install -y --no-install-recommends z3\n", "")),
         ],
     },
