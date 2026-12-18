@@ -20,6 +20,7 @@ cd "$(dirname "$0")/../.."
 shard=""
 selectors=()
 require_tests=()
+cargo_profile=()
 if (( $# )); then
     if [[ $# != 2 || $1 != --shard || ! $2 =~ ^[0-3]$ ]]; then
         echo 'usage: scripts/ci/test.sh [--shard 0|1|2|3]' >&2
@@ -37,19 +38,22 @@ if [[ -z "$shard" || "$shard" == 2 ]]; then
 fi
 # 全対象を指定しない nextest が通常ビルドする example を分割でも落とさない。
 if [[ "$shard" == 0 ]]; then
-    cargo build --workspace --examples --profile test --locked
+    # sake-guestbuild は doctest では通常のライブラリとしても作る。先に作るビルド用と
+    # 行番号情報をそろえ、ゲストと依存するライブラリの作り直しを避ける。
+    cargo_profile=(--config 'profile.test.package.sake-guestbuild.debug="line-tables-only"')
+    cargo build --workspace --examples --profile test --locked "${cargo_profile[@]}"
 fi
 junit="target/nextest/ci/junit.xml"
 if [[ -n "$shard" ]]; then
     # 分割では今回の nextest が新しく作った結果だけを受け付ける。
     rm -f -- "$junit"
 fi
-cargo nextest run --workspace --locked --no-run "${selectors[@]}"
+cargo nextest run --workspace --locked --no-run "${cargo_profile[@]}" "${selectors[@]}"
 started=$SECONDS
-cargo nextest run --workspace --locked --profile ci "${selectors[@]}" "${require_tests[@]}"
+cargo nextest run --workspace --locked --profile ci "${cargo_profile[@]}" "${selectors[@]}" "${require_tests[@]}"
 elapsed=$((SECONDS - started))
 if [[ -z "$shard" || "$shard" == 0 ]]; then
-    cargo test --workspace --locked --doc
+    cargo test --workspace --locked --doc "${cargo_profile[@]}"
 fi
 
 read -r tests skipped < <(python3 -I - "$junit" <<'PY'
