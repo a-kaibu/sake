@@ -36,3 +36,10 @@ BEGIN
     END
     MENUITEM "Help", 104
 END
+
+// sake の試験だけが使う (guest/translateaccel.c の手順 d): 灰色の最上段の項目を持つメニューの行。
+GRAYBAR MENU
+BEGIN
+    MENUITEM "Gray", 110, GRAYED
+    MENUITEM "Help", 111
+END

@@ -16,7 +16,7 @@ mod filesec {
     use sake::end::{End, Unsupported};
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
-    use sake_testkit::synth::{Arg, Call, Name, program};
+    use sake_testkit::synth::{Arg, Call, Dll, Name, program};
     use sake_testkit::{FILESEC, FILESEC_EXIT, FILESEC_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
@@ -34,6 +34,7 @@ mod filesec {
     fn a_security_descriptor_is_unsupported() {
         let attributes = [12u32, 0x100, 1].map(u32::to_le_bytes).concat();
         let open = Call {
+            dll: Dll::Kernel32,
             function: "CreateFileA",
             args: vec![Arg::Name(Name::Data), Arg::Value(0x8000_0000), Arg::Value(3), Arg::Data(0), Arg::Value(3), Arg::Value(0x80), Arg::Value(0)],
         };

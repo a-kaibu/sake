@@ -68,13 +68,73 @@ pub enum Arg {
     Name(Name),
 }
 
+/// 関数を import する DLL (sake が関数の表を持つもの)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dll {
+    /// kernel32.dll
+    Kernel32,
+    /// user32.dll
+    User32,
+    /// gdi32.dll
+    Gdi32,
+    /// winmm.dll
+    Winmm,
+    /// advapi32.dll
+    Advapi32,
+    /// ole32.dll
+    Ole32,
+    /// oleaut32.dll
+    Oleaut32,
+    /// version.dll
+    Version,
+    /// shell32.dll
+    Shell32,
+    /// mpr.dll
+    Mpr,
+    /// ddraw.dll
+    Ddraw,
+    /// dsound.dll
+    Dsound,
+}
+
+impl Dll {
+    /// import の表に書く名前 (NUL で終わる)。
+    #[must_use]
+    pub const fn file(self) -> &'static [u8] {
+        match self {
+            Dll::Kernel32 => b"kernel32.dll\0",
+            Dll::User32 => b"user32.dll\0",
+            Dll::Gdi32 => b"gdi32.dll\0",
+            Dll::Winmm => b"winmm.dll\0",
+            Dll::Advapi32 => b"advapi32.dll\0",
+            Dll::Ole32 => b"ole32.dll\0",
+            Dll::Oleaut32 => b"oleaut32.dll\0",
+            Dll::Version => b"version.dll\0",
+            Dll::Shell32 => b"shell32.dll\0",
+            Dll::Mpr => b"mpr.dll\0",
+            Dll::Ddraw => b"ddraw.dll\0",
+            Dll::Dsound => b"dsound.dll\0",
+        }
+    }
+}
+
 /// 呼び出し一つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Call {
-    /// kernel32 の関数の名前。
+    /// 関数を import する DLL。
+    pub dll: Dll,
+    /// 関数の名前。
     pub function: &'static str,
     /// 引数 (stdcall で呼び出し先が捨てる数だけ渡す)。
     pub args: Vec<Arg>,
+}
+
+impl Call {
+    /// kernel32 の関数 `function` を `args` で呼ぶ。
+    #[must_use]
+    pub fn kernel32(function: &'static str, args: &[Arg]) -> Call {
+        Call { dll: Dll::Kernel32, function, args: args.to_vec() }
+    }
 }
 
 fn align(value: u32, to: u32) -> u32 {
@@ -100,7 +160,7 @@ fn len32(len: usize) -> u32 {
 /// 書き込みをホストが少しずつ終える場合の試験と、性能契約の copy-once)。
 #[must_use]
 pub fn writer(size: u32) -> Vec<u8> {
-    let call = |function, args: &[Arg]| Call { function, args: args.to_vec() };
+    let call = Call::kernel32;
     program(
         &[
             call("CreateFileA", &[Arg::Name(Name::Written), Arg::Value(0x4000_0000), Arg::Value(0), Arg::Value(0), Arg::Value(2), Arg::Value(0x80), Arg::Value(0)]),
@@ -138,13 +198,23 @@ pub fn program_repeated(calls: &[Call], data: &[u8], times: core::num::NonZeroU3
 fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZeroU32>) -> Vec<u8> {
     let prologue = code;
     let data = data.get(..DATA_MAX.min(data.len())).unwrap_or(&[]);
-    let mut names: Vec<&str> = Vec::new();
-    for name in calls.iter().map(|call| call.function).chain(["ExitProcess"]) {
-        if !names.contains(&name) {
-            names.push(name);
+    // import する関数 (DLL と名前)。同じ DLL の関数は一つの記述子に並べる。
+    let mut imports: Vec<(Dll, &str)> = Vec::new();
+    for import in calls.iter().map(|call| (call.dll, call.function)).chain([(Dll::Kernel32, "ExitProcess")]) {
+        if !imports.contains(&import) {
+            imports.push(import);
         }
     }
-    let slots = len32(names.len()).saturating_add(1).saturating_mul(4);
+    let mut dlls: Vec<Dll> = Vec::new();
+    for (dll, _) in &imports {
+        if !dlls.contains(dll) {
+            dlls.push(*dll);
+        }
+    }
+    let functions = |dll: Dll| imports.iter().filter(move |(owner, _)| *owner == dll).map(|(_, name)| *name);
+    // DLL ごとの名前の表とアドレスの表の大きさ (終わりの 0 を含む)。
+    let table_len = |dll: Dll| len32(functions(dll).count()).saturating_add(1).saturating_mul(4);
+    let tables_len = dlls.iter().fold(0u32, |len, &dll| len.saturating_add(table_len(dll)));
 
     // コードの大きさ: 引数ごとに push imm32 (5) か push [imm32] (6)、呼び出しごとに
     // call [imm32] (6) と mov [imm32], eax (5)、終わりの push eax (1) と call [imm32] (6)。
@@ -153,28 +223,36 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
     let looping = if times.is_some() { 12u32 } else { 0 };
     let code_len = calls.iter().fold(len32(prologue.len()).saturating_add(7).saturating_add(looping), |len, call| call.args.iter().fold(len.saturating_add(11), |len, arg| len.saturating_add(arg_len(arg))));
     let idata_rva = align(CODE_RVA.saturating_add(code_len), ALIGN);
-    // import の表: 記述子 2 つ (終わりの 0 を含む)、名前の表、アドレスの表、名前。
-    let lookup = idata_rva.saturating_add(40);
-    let iat = lookup.saturating_add(slots);
-    let mut hints = iat.saturating_add(slots);
+    // import の表: 記述子 (DLL ごとに一つと終わりの 0)、名前の表、アドレスの表、関数の名前、DLL の名前。
+    let lookups = idata_rva.saturating_add(len32(dlls.len()).saturating_add(1).saturating_mul(20));
+    let iats = lookups.saturating_add(tables_len);
+    let mut hints = iats.saturating_add(tables_len);
     let mut idata = Vec::new();
-    let mut thunks = Vec::new();
-    for name in &names {
-        thunks.push(hints);
-        let entry = hints.saturating_sub(idata_rva);
-        put(&mut idata, entry.saturating_add(2), name.as_bytes());
-        hints = align(hints.saturating_add(3).saturating_add(len32(name.len())), 2);
+    // 関数ごとのアドレスの表の欄 (呼び出しが `call [欄]` で使う)。
+    let mut slots: Vec<((Dll, &str), u32)> = Vec::new();
+    let (mut lookup, mut iat) = (lookups, iats);
+    for (index, &dll) in dlls.iter().enumerate() {
+        let descriptor_at = len32(index).saturating_mul(20);
+        let mut offset = 0u32;
+        for name in functions(dll) {
+            put(&mut idata, hints.saturating_sub(idata_rva).saturating_add(2), name.as_bytes());
+            put(&mut idata, lookup.saturating_sub(idata_rva).saturating_add(offset), &hints.to_le_bytes());
+            put(&mut idata, iat.saturating_sub(idata_rva).saturating_add(offset), &hints.to_le_bytes());
+            slots.push(((dll, name), iat.saturating_add(offset)));
+            hints = align(hints.saturating_add(3).saturating_add(len32(name.len())), 2);
+            offset = offset.saturating_add(4);
+        }
+        put(&mut idata, descriptor_at, &[lookup, 0, 0, 0, iat].map(u32::to_le_bytes).concat());
+        lookup = lookup.saturating_add(table_len(dll));
+        iat = iat.saturating_add(table_len(dll));
     }
-    let module = hints;
-    put(&mut idata, module.saturating_sub(idata_rva), b"kernel32.dll\0");
-    let idata_len = module.saturating_sub(idata_rva).saturating_add(13);
-    let descriptor = [lookup, 0, 0, module, iat].map(u32::to_le_bytes).concat();
-    put(&mut idata, 0, &descriptor);
-    for (index, thunk) in thunks.iter().enumerate() {
-        let offset = len32(index).saturating_mul(4);
-        put(&mut idata, lookup.saturating_sub(idata_rva).saturating_add(offset), &thunk.to_le_bytes());
-        put(&mut idata, iat.saturating_sub(idata_rva).saturating_add(offset), &thunk.to_le_bytes());
+    let mut end = hints;
+    for (index, &dll) in dlls.iter().enumerate() {
+        put(&mut idata, len32(index).saturating_mul(20).saturating_add(12), &end.to_le_bytes());
+        put(&mut idata, end.saturating_sub(idata_rva), dll.file());
+        end = end.saturating_add(len32(dll.file().len()));
     }
+    let idata_len = end.saturating_sub(idata_rva);
     let data_rva = align(idata_rva.saturating_add(idata_len), ALIGN);
     let results_rva = data_rva.saturating_add(len32(DATA_MAX));
     let names_rva = results_rva.saturating_add(len32(calls.len()).saturating_mul(4));
@@ -191,10 +269,7 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
     data_section.resize(usize::try_from(names_rva.saturating_sub(data_rva)).unwrap_or(usize::MAX), 0);
     data_section.extend_from_slice(&names_area);
 
-    let slot = |name: &str| {
-        let index = names.iter().position(|known| *known == name).unwrap_or(0);
-        BASE.saturating_add(iat).saturating_add(len32(index).saturating_mul(4))
-    };
+    let slot = |dll: Dll, name: &str| BASE.saturating_add(slots.iter().find(|(import, _)| *import == (dll, name)).map_or(0, |(_, at)| *at));
     let result = |index: usize| BASE.saturating_add(results_rva).saturating_add(len32(index).saturating_mul(4));
     let mut code = prologue.to_vec();
     if let Some(times) = times {
@@ -219,7 +294,7 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
             code.extend_from_slice(&value.to_le_bytes());
         }
         code.extend_from_slice(&[0xFF, 0x15]);
-        code.extend_from_slice(&slot(call.function).to_le_bytes());
+        code.extend_from_slice(&slot(call.dll, call.function).to_le_bytes());
         code.push(0xA3);
         code.extend_from_slice(&result(index).to_le_bytes());
     }
@@ -229,7 +304,7 @@ fn build(code: &[u8], calls: &[Call], data: &[u8], times: Option<core::num::NonZ
         code.extend_from_slice(&0u32.wrapping_sub(back).to_le_bytes());
     }
     code.extend_from_slice(&[0x50, 0xFF, 0x15]);
-    code.extend_from_slice(&slot("ExitProcess").to_le_bytes());
+    code.extend_from_slice(&slot(Dll::Kernel32, "ExitProcess").to_le_bytes());
 
     // データ領域は内容の長さによらず DATA_MAX バイトで、結果の表と名前の表が続く。
     let sections: [Section<'_>; 3] = [
@@ -322,7 +397,7 @@ pub fn from_bytes(bytes: &[u8], functions: &[Signature]) -> (Vec<Call>, Vec<u8>)
                 _ => Arg::Value(0),
             });
         }
-        calls.push(Call { function, args });
+        calls.push(Call { dll: Dll::Kernel32, function, args });
     }
     (calls, data)
 }

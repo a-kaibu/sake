@@ -113,3 +113,29 @@ tests = [
     "sake::compcheck compcheck::any_working_host_matches_windows",
     "sake::compcheck compcheck::the_default_host_matches_windows",
 ]
+
+[[guard]]
+replaces = "accel-translate"
+keeps = "TranslateAcceleratorA は MSG のウィンドウでなく渡したウィンドウへ送り (ゲストは受けたウィンドウを書く)、キーのメッセージでなければ 0 を返し、Shift などの修飾のキーを押していれば止まり、WM_UNINITMENUPOPUP の lParam は 0。表を先に引く壊し方は振る舞いを変えない (同じ値の読み出し)"
+tests = [
+    "sake::translateaccel translateaccel::any_working_host_matches_windows",
+    "sake::translateaccel translateaccel::the_default_host_matches_windows",
+    "sake::translateaccel translateaccel::unmeasured_cases_stop",
+]
+
+[[guard]]
+replaces = "menu-grayed"
+keeps = "灰色の項目は WM_COMMAND を送らず (Windows 実機)、測っていない GetMenuState と灰色の最上段の項目を持つメニューの行を並べることは止まる。描くのは必ず並べた後なので、描くときの拒みを外す壊し方は振る舞いを変えない"
+tests = [
+    "sake::translateaccel translateaccel::the_default_host_matches_windows",
+    "sake::translateaccel translateaccel::unmeasured_cases_stop",
+]
+
+[[guard]]
+replaces = "mci-names"
+keeps = "mciSendStringA は開いていない別名に MCIERR_INVALID_DEVICE_NAME を返し、初めての呼び出しだけが最後のエラーを 0 にし、開かずに使える装置の種類の名前 (cdaudio・all など) は止まる"
+tests = [
+    "sake::mcistring mcistring::any_working_host_matches_windows",
+    "sake::mcistring mcistring::device_type_names_are_unsupported",
+    "sake::mcistring mcistring::the_default_host_matches_windows",
+]

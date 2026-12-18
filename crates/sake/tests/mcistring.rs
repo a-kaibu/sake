@@ -13,7 +13,10 @@ mod scenario;
 mod mcistring {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake::end::{End, Unsupported};
+    use sake::host::fake::{Behavior, FakeHost};
+    use sake::run::{Options, run};
+    use sake_testkit::synth::{Arg, Call, Dll, program};
     use sake_testkit::{MCISTRING, MCISTRING_EXIT, MCISTRING_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
@@ -23,6 +26,25 @@ mod mcistring {
     #[test]
     fn the_default_host_matches_windows() {
         assert_eq!(matches_windows(Behavior::default()), Ok(()));
+    }
+
+    /// `command` を一度送る実行の終わり。
+    fn send(command: &str) -> End {
+        let call = Call { dll: Dll::Winmm, function: "mciSendStringA", args: vec![Arg::Data(0), Arg::Value(0), Arg::Value(0), Arg::Value(0)] };
+        let mut host = FakeHost::new(Behavior::default());
+        run(&mut host, &program(&[call], format!("{command}\0").as_bytes()), Options::default()).end
+    }
+
+    /// 開いていない別名は MCIERR_INVALID_DEVICE_NAME (263) を返す。開かずに使える装置の種類の名前 (と全ての
+    /// 装置 all) は開いた装置へ届くので、測っていない sake は同じ答えを返さずに対応範囲の外として止まる。
+    #[test]
+    fn device_type_names_are_unsupported() {
+        assert_eq!(send("close myalias"), End::Exited { code: 263, exception: None });
+        for name in ["all", "cdaudio", "waveaudio", "sequencer", "avivideo", "mpegvideo", "videodisc", "vcr", "overlay", "scanner", "digitalvideo", "dat", "other", "mmmovie"] {
+            for command in [format!("close {name}"), format!("stop {name} wait"), format!("status {name} mode")] {
+                assert_eq!(send(&command), End::Unsupported(Unsupported::Api { api: "mciSendStringA", case: "装置の種類の名前か空の名前" }), "{command}");
+            }
+        }
     }
 
     proptest! {

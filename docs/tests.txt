@@ -665,6 +665,7 @@ sake::mbcs mbcs::any_working_host_matches_windows
 sake::mbcs mbcs::the_default_code_page_is_japanese
 sake::mbcs mbcs::the_default_host_matches_windows
 sake::mcistring mcistring::any_working_host_matches_windows
+sake::mcistring mcistring::device_type_names_are_unsupported
 sake::mcistring mcistring::the_default_host_matches_windows
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
@@ -876,6 +877,7 @@ sake::track track::any_working_host_matches_windows
 sake::track track::the_default_host_matches_windows
 sake::translateaccel translateaccel::any_working_host_matches_windows
 sake::translateaccel translateaccel::the_default_host_matches_windows
+sake::translateaccel translateaccel::unmeasured_cases_stop
 sake::translated translated::a_small_code_cache_gives_the_same_run
 sake::translated translated::any_calls_give_the_same_run
 sake::translated translated::any_host_and_quantum_give_the_same_run

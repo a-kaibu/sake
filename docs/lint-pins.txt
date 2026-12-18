@@ -5,7 +5,6 @@
 # - 実装の行を文字列で切り出す道具 (accel::body・Report::keeps) を呼んでよいのは、ここにあるファイルだけ。
 # - Pin を型・API の変更・compile-fail の試験・構造の規則・試験の台帳 (docs/guards.toml) へ移したら、行を消す。
 accel-shared	crates/sake-lint/src/accel.rs
-accel-translate	crates/sake-lint/src/translateaccel.rs
 addr16	crates/sake-lint/src/addr16.rs
 alias-safe-loads	crates/sake-lint/src/alias.rs
 all-listed	crates/sake-lint/src/listed.rs
@@ -30,11 +29,9 @@ jit-shadow	crates/sake-lint/src/jit.rs
 jit-store	crates/sake-lint/src/jit.rs
 jit-tier	crates/sake-lint/src/jit.rs
 logical-fonts	crates/sake-lint/src/logical_fonts.rs
-mci-names	crates/sake-lint/src/mcinames.rs
 measured-indices	crates/sake-lint/src/measured_indices.rs
 menu-by-command	crates/sake-lint/src/menuitems.rs
 menu-draw	crates/sake-lint/src/menudraw.rs
-menu-grayed	crates/sake-lint/src/translateaccel.rs
 menu-measured	crates/sake-lint/src/menus.rs
 minimize-keeps	crates/sake-lint/src/replay.rs
 mixer-measured	crates/sake-lint/src/mixers.rs
