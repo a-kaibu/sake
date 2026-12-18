@@ -1,4 +1,4 @@
-//! sake-prof: sake と kome のプロファイラー。
+//! sake prof: sake と kome のプロファイラー。
 //!
 //! | モジュール | 中身 |
 //! | --- | --- |
@@ -11,12 +11,14 @@
 //! | [`page`] | 一目で読む HTML のレポート (時系列・止まった所・実装していない import・熱いブロック) |
 //! | [`mirror`] | 体験版の目録 (manifest.json) を引いて、体験版を落として確かめて展開する |
 //!
-//! 計測点と記録の形式は sake-meter にある。`sake-prof run` は sake のネイティブのホストで実行し
+//! 計測点と記録の形式は sake-meter にある。`sake prof run` は sake のネイティブのホストで実行し
 //! (参照実行器か、翻訳したブロックを wasmi で動かす統括)、Node (V8) の記録は node/prof.mjs が同じ
 //! 形式で書く。どちらの記録も `top`・`folded`・`flame`・`diff` で読む。使い方は docs/profiler.md。
 
 pub mod alloc;
 pub mod cli;
+pub mod command;
+mod fetch;
 pub mod flame;
 pub mod mirror;
 pub mod page;

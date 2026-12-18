@@ -1,6 +1,6 @@
 # epilogue — leave; ret: 関数の出口
 # bytes: c9 c3
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax

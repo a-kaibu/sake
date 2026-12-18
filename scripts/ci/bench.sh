@@ -16,8 +16,8 @@ node node/bench.mjs "$wasm" "$guests"
 
 # 数のゲート (sake-bench): 試験のゲストを偽のホストで動かし、ホストの CPU の命令 (Cachegrind)・確保・翻訳・
 # 参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts.tsv と照らす。
-cargo build --release --locked -p sake-bench
-target/release/sake-bench
+cargo build --release --locked -p sake-cli
+target/release/sake bench
 
 # ゲートが退行を検出できることも確かめる: 呼び返しの数の基準を一つ減らした写し、実行時間の比の
 # 下限を測った比より上げた写し、記憶の予算を測った値より下げた写しでは落ちなければならない。
@@ -80,7 +80,7 @@ if not found:
     sys.exit(f"{scenario} の {name} が表に無い")
 open(out, "w", encoding="utf-8").writelines(lines)
 PY
-    if target/release/sake-bench --table "$counts" --only "${change%% *}" > /dev/null 2>&1; then
+    if target/release/sake bench --table "$counts" --only "${change%% *}" > /dev/null 2>&1; then
         echo "数を変えた写し ($change) を数のゲートが通した (ゲートが効いていない)" >&2
         exit 1
     fi
@@ -98,7 +98,7 @@ if cmp -s "$listing" "$saved"; then
     echo "生成物の一覧を変えられなかった ($listing に I32Store が無い。置き換える語を選び直す)" >&2
     exit 1
 fi
-if target/release/sake-bench --no-instructions --only codegen.cmp-jb > /dev/null 2>&1; then
+if target/release/sake bench --no-instructions --only codegen.cmp-jb > /dev/null 2>&1; then
     echo "生成物の一覧を変えた写しを数のゲートが通した (一覧の照合が効いていない)" >&2
     exit 1
 fi

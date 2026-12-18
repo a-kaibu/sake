@@ -26,8 +26,8 @@ sake の実行統括が kome を呼ぶ所で取る。
 細かく見るときに `top`・`summary`・`diff` を使う。`report`・`flame` (HTML) は人が目で見るときだけ。
 
 ```sh
-cargo build --release -p sake-prof
-P=target/release/sake-prof
+cargo build --release -p sake-cli
+P="target/release/sake prof"   # 以下 $P は引用符で囲まない
 $P fetch 体験版の名前 --list                       # VN Mirror Archive の目録から探す
 $P fetch 973a889120be                               # SHA-256 の頭で一つに絞って落とし、確かめて展開 (場所と実行ファイルを出す)
 $P run game.exe -o game.sakeprof --codepage 932 --args 'kernel32!Create*,user32!*' --record game.trace
@@ -157,7 +157,7 @@ event <実時間 ns> <仮想の時刻 ns> <種類> …
 
 ## 確保の数
 
-`sake-prof run` は大域のアロケータを包み (`crates/sake-prof/src/alloc.rs`、unsafe は
+`sake prof run` は大域のアロケータを包み (`crates/sake-prof/src/alloc.rs`、unsafe は
 docs/exceptions.toml に載せる)、枠ごとの確保のバイト数と回数を数える。Node の記録は確保を数えない
 (Rust 側の確保の経路はネイティブと同じなので、確保はネイティブの記録で読む)。
 

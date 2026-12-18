@@ -1,6 +1,6 @@
 # load-store — mov eax, [esi+8]; add eax, [esi+12]; mov [edi+4], eax; jmp: 読み書き
 # bytes: 8b 46 08 03 46 0c 89 47 04 eb 10
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Ecx

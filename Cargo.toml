@@ -25,6 +25,7 @@ sake-guestmem = { path = "crates/sake-guestmem" }
 sake-jit = { path = "crates/sake-jit" }
 sake-host-native = { path = "crates/sake-host-native" }
 sake-prof = { path = "crates/sake-prof" }
+sake-bench = { path = "crates/sake-bench" }
 sake-census = { path = "crates/sake-census" }
 sake-harness = { path = "crates/sake-harness" }
 sake = { path = "crates/sake" }

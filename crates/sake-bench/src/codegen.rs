@@ -161,7 +161,7 @@ pub fn measure(table: &mut Table, fixture: Fixture) -> Result<Generated, String>
 pub fn listing(fixture: Fixture, generated: &Generated) -> String {
     let bytes: Vec<String> = fixture.code.iter().map(|byte| format!("{byte:02x}")).collect();
     format!(
-        "# {} — {}\n# bytes: {}\n# sake-bench --update が書く (docs/perf.md「生成した命令の数」)\n\n## Guest SSA\n{}\n## Wasm (> は抜け道を通らない筋)\n{}",
+        "# {} — {}\n# bytes: {}\n# sake bench --update が書く (docs/perf.md「生成した命令の数」)\n\n## Guest SSA\n{}\n## Wasm (> は抜け道を通らない筋)\n{}",
         fixture.name,
         fixture.about,
         bytes.join(" "),

@@ -166,13 +166,13 @@ def play(work, variant):
     build(work, variant)
     # 面の末尾の空白はクリア後の「次へ」。終了操作は送らない。
     (work / "moves.txt").write_bytes("".join(m + " " for m in MOVES).encode())
-    profiler = ROOT / "target/release" / ("sake-prof.exe" if os.name == "nt" else "sake-prof")
+    sake = ROOT / "target/release" / ("sake.exe" if os.name == "nt" else "sake")
     for engine in ["reference", "baseline", "optimizing"]:
         trace = "game.trace"
         args = (["run", "sokoban.exe", "--steps", "50000000", "--record", trace]
                 if engine == "reference" else ["replay", "sokoban.exe", trace, "--cross"])
         profile = f"{engine}.sakeprof"
-        result = subprocess.run([profiler, *args, "--engine", engine, "-o", profile],
+        result = subprocess.run([sake, "prof", *args, "--engine", engine, "-o", profile],
                                 cwd=work, stdout=subprocess.PIPE, timeout=180, check=True)
         if engine == "reference":
             output = result.stdout
@@ -187,7 +187,7 @@ def play(work, variant):
             (work / "boards.txt").write_bytes(boards)
             if variant != "console":
                 check_window(boards.decode("ascii"), work / trace)
-        report = subprocess.check_output([profiler, "triage", profile], cwd=work)
+        report = subprocess.check_output([sake, "prof", "triage", profile], cwd=work)
         data = json.loads(report)
         if data["end"] != "Exited { code: 0, exception: None }":
             raise ValueError(f"{engine} が正常終了しなかった: {data['end']}")

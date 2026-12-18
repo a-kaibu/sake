@@ -1,6 +1,6 @@
 # sse-move — movaps xmm0, [esi]; xorps xmm1, xmm1; movdqu [edi], xmm0; movd eax, xmm2; jmp: 128 ビットの読み書きとビットの演算
 # bytes: 0f 28 06 0f 57 c9 f3 0f 7f 07 66 0f 7e d0 eb 10
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 exit  v0 = in Eax

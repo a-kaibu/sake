@@ -1,6 +1,6 @@
 # prologue — push ebp; mov ebp, esp; sub esp, 16; call: 関数の入口
 # bytes: 55 89 e5 83 ec 10 e8 00 00 00 00
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax

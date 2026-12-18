@@ -474,7 +474,7 @@ pub(crate) const ISOLATION_BREAKS: [fn(&mut Repo); 7] = [
     // 試験が決まった名前の一時ディレクトリを使う。
     |repo| repo.append("crates/sake/tests/native.rs", "fn dir() -> std::path::PathBuf { std::env::temp_dir().join(\"sake-x\") }\n"),
     // 別名で一時ディレクトリを取る。
-    |repo| repo.append("crates/sake-prof/tests/command.rs", "use std::env as host;\nfn dir() -> std::path::PathBuf { host::temp_dir() }\n"),
+    |repo| repo.append("crates/sake-cli/tests/prof.rs", "use std::env as host;\nfn dir() -> std::path::PathBuf { host::temp_dir() }\n"),
     // 作業ディレクトリを変える。
     |repo| repo.append("crates/sake/tests/trace.rs", "fn go() { std::env::set_current_dir(\"/\").unwrap(); }\n"),
     // 環境変数を変える (unsafe の中でも)。
@@ -501,7 +501,7 @@ pub(crate) const HOST_IO_BREAKS: [fn(&mut Repo); 16] = [
     |repo| repo.append(crate::rules::VM_RS, &["fn leak() { let _ = std::", "fs::read(\"x\"); }"].concat()),
     |repo| repo.append(crate::rules::VM_RS, &["use std::{f", "s, io};"].concat()),
     |repo| repo.append("crates/sake-cpu/src/exec.rs", &["fn out() { let _ = std::io::std", "out(); }"].concat()),
-    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/main.rs\"]\nio_paths = []\nreal_time = []\nthread_locals = []\nprocess_globals = []\n\n[component.sake-jit]", "host_io = [\"build.rs\"]\nio_paths = []\nreal_time = []\nthread_locals = []\nprocess_globals = []\n\n[component.sake-jit]")),
+    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/main.rs\", \"tests/prof.rs\"]", "host_io = [\"build.rs\", \"tests/prof.rs\"]")),
     printing, aliased_std, extern_std, inside_macro, glob_io,
     path_query, foreign_import, wrapped_io, panic_hook, cpu_probe,
     // 外の関数を宣言するモジュールを io_paths から外す。
