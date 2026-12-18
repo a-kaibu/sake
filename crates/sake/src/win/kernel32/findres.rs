@@ -4,6 +4,7 @@
 //! HRSRC はモジュールのイメージの中の葉 (`IMAGE_RESOURCE_DATA_ENTRY`) の番地、LoadResource の答えは内容の番地
 //! (モジュール + 葉の OffsetToData)。LockResource はそれをそのまま返す。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::user32::rescursor::{Hash, key_of, one_language};
@@ -42,8 +43,8 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, 
     };
     let resources = match ctx.core().resources_of(module) {
         Some(Some(resources)) => resources,
-        Some(None) => return Err(unsupported(API, "資源のディレクトリの無いモジュール")),
-        None => return Err(unsupported(API, "実行ファイルとゲストの DLL でないハンドル")),
+        Some(None) => return Err(unsupported(API, Kernel32Case::ModuleWithoutResources)),
+        None => return Err(unsupported(API, Kernel32Case::NotImageHandle)),
     };
     if !resources.has_kind(&kind) {
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
@@ -88,7 +89,7 @@ fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (u32, u32)) ->
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let Some(data) = located(ctx, module, info) else {
-        return Err(unsupported("LoadResource", "資源の葉でない HRSRC"));
+        return Err(unsupported("LoadResource", Kernel32Case::NotResourceLeaf));
     };
     let module = if module == 0 { ctx.core().image_base } else { module };
     Ok(Reply::Return(module.wrapping_add(data.rva)))
@@ -112,7 +113,7 @@ fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (u32,)) -> Result<Reply
 /// - 失敗: 何も変えない
 fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (u32, u32)) -> Result<Reply, End> {
     let Some(data) = located(ctx, module, info) else {
-        return Err(unsupported("SizeofResource", "資源の葉でない HRSRC"));
+        return Err(unsupported("SizeofResource", Kernel32Case::NotResourceLeaf));
     };
     Ok(Reply::Return(data.size))
 }

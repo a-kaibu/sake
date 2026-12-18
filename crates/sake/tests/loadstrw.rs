@@ -7,6 +7,7 @@ mod translate;
 #[cfg(test)]
 mod loadstrw {
     use sake::end::{End, Unsupported};
+    use sake::win::cases::{Case, User32Case};
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Arguments, CodePage, Options, Program, Reference, run_program};
     use sake_testkit::{LOADSTRW, LOADSTRW_EXIT, LOADSTRW_GOLDEN};
@@ -38,14 +39,14 @@ mod loadstrw {
     #[test]
     fn unsupported_forms_stop_without_returning_to_the_guest() {
         for (argument, case) in [
-            ("z", "長さ 0 のポインター返却"),
-            ("n", "負の長さ"),
-            ("m", "複数の言語のある文字列の表"),
+            ("z", User32Case::ZeroLengthPointerReturn),
+            ("n", User32Case::NegativeLength),
+            ("m", User32Case::MultilingualStringTable),
         ] {
             let program = Program::exe(LOADSTRW).with_arguments(Arguments::new(argument).unwrap());
             let mut host = FakeHost::new(Behavior::default());
             let outcome = run_program(&mut host, &mut Reference, program, Options::default());
-            assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "LoadStringW", case }));
+            assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "LoadStringW", case: Case::User32(case) }));
             assert!(host.stdout().is_empty());
             assert!(host.stderr().is_empty());
         }

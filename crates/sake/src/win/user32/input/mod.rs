@@ -13,6 +13,7 @@ pub mod keys;
 pub(crate) mod capture;
 pub(crate) mod track;
 
+use crate::win::cases::User32Case;
 use kome::{ProcessId, ThreadId};
 
 use keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
@@ -261,7 +262,7 @@ impl super::User {
         let thread = self.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
         match self.queues.get(&thread).and_then(|queue| queue.focus) {
             Some(focus) => Ok(Some((thread, focus))),
-            None => Err(unsupported(INPUT, "フォーカスの無い活性のウィンドウへのキー")),
+            None => Err(unsupported(INPUT, User32Case::KeyToActiveWithoutFocus)),
         }
     }
 }
@@ -501,7 +502,7 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
             let Some((hwnd, captured)) = mouse_target(user, pt, true) else { return Ok(()) };
             deliver_leaving(user, process, env)?;
             if down && (!user.desktop.focused || user.desktop.active != Some(hwnd)) {
-                return Err(unsupported(INPUT, "活性でないウィンドウでのボタン"));
+                return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
             }
             let lparam = client_lparam(user, hwnd, pt)?;
             let mk = user.desktop.mk();
@@ -517,7 +518,7 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
         InputEvent::Key { vk, scan, down } => key(user, process, env, vk, scan, down, None),
         InputEvent::Text { unit, down } => key(user, process, env, VK_PACKET, Scan { code: 0, extended: false }, down, Some(unit)),
         InputEvent::Focus { focused } => host_focus(user, process, env, focused),
-        InputEvent::Ime(_) => Err(unsupported(INPUT, "IME の入力")),
+        InputEvent::Ime(_) => Err(unsupported(INPUT, User32Case::ImeInput)),
     }
 }
 
@@ -533,7 +534,7 @@ fn key(user: &mut User, process: ProcessId, env: &mut Env<'_>, vk: Vk, scan: Sca
     let was_down = user.desktop.keys.down(side.unwrap_or(generic));
     user.desktop.keys.press_async(generic, side, down);
     if user.desktop.keys.down(VK_MENU) || generic == VK_F10 || generic == VK_MENU {
-        return Err(unsupported(INPUT, "Alt か F10 のキー (WM_SYSKEYDOWN)"));
+        return Err(unsupported(INPUT, User32Case::AltOrF10Key));
     }
     let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
     let message = if down { WM_KEYDOWN } else { WM_KEYUP };
@@ -582,7 +583,7 @@ pub fn activation_steps(user: &User, hwnd: Hwnd, previous_thread: u32) -> Result
 #[must_use]
 pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
     vec![
-        Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported("非活性化を拒む WM_NCACTIVATE") }),
+        Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported(User32Case::NcActivateRefused) }),
         Step::Send(Send::values(hwnd, WM_ACTIVATE, 0, 0)),
         Step::Send(Send::values(hwnd, WM_ACTIVATEAPP, 0, next_thread)),
         Step::Unfocus,

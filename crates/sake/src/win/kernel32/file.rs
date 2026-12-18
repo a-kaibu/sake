@@ -1,5 +1,6 @@
 //! 標準のハンドルとファイルの読み書き (kernel32 の GetStdHandle・ReadFile・WriteFile)。
 
+use crate::win::cases::Kernel32Case;
 use kome::{
     Deadline, Interruptible, IoLinks, WaitMode, WaitStart,
 };
@@ -90,10 +91,10 @@ fn transfer(
     let process = ctx.process();
     let reading = buffer_access == Access::Write;
     if overlapped != 0 {
-        return Err(unsupported(api, "OVERLAPPED の指定"));
+        return Err(unsupported(api, Kernel32Case::OverlappedGiven));
     }
     if count == 0 {
-        return Err(unsupported(api, "OVERLAPPED も転送量の出力先も無い呼び出し"));
+        return Err(unsupported(api, Kernel32Case::NoOverlappedNoCountOut));
     }
     pseudo(api, handle)?;
     // 転送量は、要求を出す前に呼び出し元のスレッドの中で 0 にする。
@@ -107,9 +108,9 @@ fn transfer(
     let (file, stream) = match object {
         Object::File(key) => (Some(key), None),
         Object::ConsoleOutput(stream) if !reading => (None, Some(stream)),
-        Object::ConsoleOutput(_) => return Err(unsupported(api, "コンソールの出力からの読み出し")),
-        Object::ConsoleInput => return Err(unsupported(api, "コンソールの入力")),
-        Object::Key(_) => return Err(unsupported(api, "レジストリのキーのハンドル")),
+        Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
+        Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
+        Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
@@ -120,7 +121,7 @@ fn transfer(
                 return ctx.fail(WinError::ACCESS_DENIED, FALSE);
             }
             if open.busy() {
-                return Err(unsupported(api, "同じファイルへの同時の同期読み書き"));
+                return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
             }
             Some((key, open.token(), open.position()))
         }

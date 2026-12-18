@@ -1,5 +1,6 @@
 //! 矩形の塗り: FillRect・FrameRect・InvertRect。
 
+use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -15,7 +16,7 @@ use crate::win::gdi32::Gdi;
 pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "FrameRect";
     let target = draw_target(ctx, API, dc)?;
-    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
     let [left, top, right, bottom] = read_rect(ctx, API, rect)?;
     // 実機は逆の矩形だと FALSE で何も描かない (kikizake lines-32 の framerect-0)。
     if right < left || bottom < top {
@@ -73,9 +74,9 @@ pub(crate) fn fill_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (u32, u32
     const API: &str = "FillRect";
     let target = draw_target(ctx, API, dc)?;
     if brush <= SYSTEM_COLORS {
-        return Err(unsupported(API, "システムの色の番号のブラシ"));
+        return Err(unsupported(API, Gdi32Case::SystemColorBrush));
     }
-    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
     // 実機は逆の矩形を正規化して塗る (kikizake lines-32 の fillrect-2・fillrect-23)。
     let [left, top, right, bottom] = read_rect_normalized(ctx, API, rect)?;
     let (x0, y0) = target.dc.device(left, top);

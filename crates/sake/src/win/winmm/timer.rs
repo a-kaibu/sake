@@ -7,6 +7,7 @@
 //! 時計は前の期限に周期を足した時刻を次の期限にする (手続きが遅れても期限は前へずれない)。手続きの
 //! 呼び出しは一つずつで、手続きの中で作った・消した時計は次の期限から効く (guest/mmtimer.golden)。
 
+use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
@@ -123,7 +124,7 @@ fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> R
     let bytes: Vec<u8> = [PERIOD_MIN, PERIOD_MAX].iter().flat_map(|word| word.to_le_bytes()).collect();
     let (_, core, env) = ctx.parts();
     if abi::write_bytes(core.process, env, caps, &bytes).or_fault()?.is_err() {
-        return Err(unsupported("timeGetDevCaps", "書けない入れ物"));
+        return Err(unsupported("timeGetDevCaps", WinmmCase::UnwritableBuffer));
     }
     Ok(Reply::Return(TIMERR_NOERROR))
 }
@@ -151,7 +152,7 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<
     if !(PERIOD_MIN..=PERIOD_MAX).contains(&period) {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     }
-    let count = requested_count(&ctx.dll().timers, period).ok_or(unsupported("timeBeginPeriod", "同じ分解能を 2^32 回要求する"))?;
+    let count = requested_count(&ctx.dll().timers, period).ok_or(unsupported("timeBeginPeriod", WinmmCase::ResolutionOverflow))?;
     ctx.dll_mut().timers.periods.insert(period, count);
     Ok(Reply::Return(TIMERR_NOERROR))
 }
@@ -187,7 +188,7 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Re
 fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "timeSetEvent";
     if flags & !TIME_PERIODIC != 0 {
-        return Err(unsupported(API, "TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE・TIME_KILL_SYNCHRONOUS"));
+        return Err(unsupported(API, WinmmCase::TimeEventCallback));
     }
     if !(PERIOD_MIN..=PERIOD_MAX).contains(&delay) {
         return Ok(Reply::Return(0));
@@ -195,7 +196,7 @@ fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, u
     let span = Duration::from_nanos(u64::from(delay).saturating_mul(1_000_000));
     let due = ctx.now().checked_add(span).ok_or(state("時計の期限"))?;
     let period = (flags & TIME_PERIODIC != 0).then_some(span);
-    let id = ctx.dll().timers.last.checked_add(1).ok_or(unsupported(API, "2^32 個の時計"))?;
+    let id = ctx.dll().timers.last.checked_add(1).ok_or(unsupported(API, WinmmCase::ClockOverflow))?;
     let wake = match ctx.dll().timers.service {
         Some((_, wake)) => wake,
         None => start_service(ctx)?,

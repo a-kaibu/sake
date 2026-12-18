@@ -12,6 +12,7 @@
 //!   0x12 は 0 を書いて ERROR_INVALID_SPI_VALUE で FALSE。
 //! - 読む操作に fWinIni (SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) を付けると、同じ値を書いて最後のエラーを変えずに FALSE。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
@@ -106,7 +107,7 @@ fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
     let at = ctx.at();
     match abi::read_value::<[u8; 4]>(ctx.core().process, ctx.env(), Va::new(out)).or_raise(at)? {
         Ok(bytes) => Ok(u32::from_le_bytes(bytes)),
-        Err(_) => Err(unsupported("SystemParametersInfoA", "読めない構造の出力先")),
+        Err(_) => Err(unsupported("SystemParametersInfoA", User32Case::UnreadableStructOut)),
     }
 }
 
@@ -121,7 +122,7 @@ fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
 fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32]) -> Result<Answer, End> {
     let size = u32::try_from(words.len().saturating_mul(4)).unwrap_or(0);
     if param != size || read_size(ctx, out)? != size {
-        return Err(unsupported("SystemParametersInfoA", "測っていない構造の uiParam か cbSize"));
+        return Err(unsupported("SystemParametersInfoA", User32Case::UnmeasuredStructParam));
     }
     Ok(sized(words))
 }
@@ -142,23 +143,23 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
             344 => Ok(sized(&NONCLIENT_METRICS)),
             340 => Ok(sized(NONCLIENT_METRICS.get(..85).unwrap_or(&[]))),
             size if NONCLIENT_REFUSED.contains(&size) => Ok(REFUSED),
-            _ => Err(unsupported(API, "測っていない NONCLIENTMETRICSA の cbSize")),
+            _ => Err(unsupported(API, User32Case::UnmeasuredMetricsSize)),
         },
         ICON_TITLE_LOGFONT if out != 0 && ICON_TITLE_PARAMS.contains(&param) => Ok(Answer { offset: 0, words: &ICON_TITLE_FONT, ok: true, error: None }),
         ICON if out != 0 => fixed(ctx, param, out, &ICON_METRICS),
         MINIMIZED if out != 0 => fixed(ctx, param, out, &MINIMIZED_METRICS),
         ANIMATION if out != 0 => fixed(ctx, param, out, &ANIMATION_INFO),
-        ICON_TITLE_LOGFONT | ICON | MINIMIZED | ANIMATION => Err(unsupported(API, "測っていない構造の操作の呼び方")),
+        ICON_TITLE_LOGFONT | ICON | MINIMIZED | ANIMATION => Err(unsupported(API, User32Case::UnmeasuredStructCall)),
         _ => {
             let Some(simple) = SPI_SIMPLE.iter().find(|simple| simple.action == action) else {
-                return Err(unsupported(API, "測っていない操作"));
+                return Err(unsupported(API, User32Case::UnmeasuredAction));
             };
             if param != 0 && !SPI_PARAMS.contains(&(action, param)) {
-                return Err(unsupported(API, "測っていない uiParam"));
+                return Err(unsupported(API, User32Case::UnmeasuredUiParam));
             }
             if out == 0 {
                 let Some(&(_, error)) = SPI_NULLS.iter().find(|(measured, _)| *measured == action) else {
-                    return Err(unsupported(API, "測っていない NULL の出力先"));
+                    return Err(unsupported(API, User32Case::UnmeasuredNullOut));
                 };
                 return Ok(Answer { offset: 0, words: &[], ok: false, error: Some(error) });
             }
@@ -181,28 +182,28 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
     let mut answer = answer(ctx, action, param, out)?;
     if flags != 0 {
         let Some(&(_, _, ok)) = SPI_FLAGS.iter().find(|&&(measured, value, _)| measured == action && value == flags) else {
-            return Err(unsupported(API, "測っていない fWinIni"));
+            return Err(unsupported(API, User32Case::UnmeasuredWinIni));
         };
         if answer.error.is_some() || !answer.ok {
-            return Err(unsupported(API, "失敗する操作の 0 でない fWinIni"));
+            return Err(unsupported(API, User32Case::NonzeroWinIniOnFailure));
         }
         answer.ok = ok;
     }
     let once = ctx.dll().metrics;
     let called = match once.called() {
         Once::Pending if SPI_FIRST.contains(&action) && answer.ok && answer.error.is_none() => true,
-        Once::Pending => return Err(unsupported(API, "測っていない操作のプロセスで最初の呼び出し")),
-        Once::Unknown => return Err(unsupported(API, "測っていない user32 の関数の後の、プロセスで最初の呼び出し")),
+        Once::Pending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredAction)),
+        Once::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),
         Once::Done => false,
     };
     let nonclient = match (once.sized(), action == NONCLIENT && answer.ok) {
         (Once::Pending, true) => true,
-        (Once::Unknown, true) => return Err(unsupported(API, "測っていない user32 の関数の後の、最初の SPI_GETNONCLIENTMETRICS")),
+        (Once::Unknown, true) => return Err(unsupported(API, User32Case::FirstNonClientMetricsAfterUnmeasured)),
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
     let bytes: Vec<u8> = answer.words.iter().flat_map(|word| word.to_le_bytes()).collect();
     if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
-        return Err(unsupported(API, "書けない出力先"));
+        return Err(unsupported(API, User32Case::UnwritableOut));
     }
     ctx.dll_mut().metrics.done(nonclient);
     let value = u32::from(answer.ok);

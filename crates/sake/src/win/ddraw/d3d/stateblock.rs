@@ -8,6 +8,7 @@
 //! - 消したトークンの apply は何もせず DD_OK、もう一度消すと 0x88760834
 //! - 割り当てたことのないトークンの apply は実機でクラッシュする — ここでは契約違反として終わる
 
+use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, write_out};
 use super::super::tables::STATE_DEFAULTS;
 use super::{E_INVALIDARG, device7, device7_mut};
@@ -78,7 +79,7 @@ fn capture_states(states: &[u32; 256], kind: u32) -> Vec<(u32, u32)> {
 fn block_slot<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32, token: u32) -> Result<(&'a mut Option<StateBlock>, &'a [u32; 256]), End> {
     let index = block_index(api, token)?;
     let dev = device7_mut(ddraw, api, this)?;
-    let slot = dev.state_blocks.get_mut(index).ok_or(unsupported(api, "割り当てたことのない状態ブロックのトークン"))?;
+    let slot = dev.state_blocks.get_mut(index).ok_or(unsupported(api, DdrawCase::UnallocatedStateBlock))?;
     Ok((slot, &dev.states))
 }
 
@@ -91,7 +92,7 @@ fn block_slot<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32, token: u32
 /// - 変える: なし
 fn block_index(api: &'static str, token: u32) -> Result<usize, End> {
     if token == 0 {
-        return Err(unsupported(api, "トークン 0 の状態ブロック"));
+        return Err(unsupported(api, DdrawCase::StateBlockTokenZero));
     }
     Ok(usize::try_from(token.saturating_sub(1)).unwrap_or(usize::MAX))
 }
@@ -172,7 +173,7 @@ pub(in crate::win::ddraw) fn apply_state_block(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     let index = block_index(API, token)?;
     // 先に確かめて写すものを撮ってから書く — 失敗は書き込みより前に閉じる
     let pairs = match device7(ctx.dll(), API, this)?.state_blocks.get(index) {
-        None => return Err(unsupported(API, "割り当てたことのない状態ブロックのトークン")),
+        None => return Err(unsupported(API, DdrawCase::UnallocatedStateBlock)),
         Some(None) => return Ok(Reply::Return(DD_OK)),
         Some(Some(super::super::StateBlock(_, pairs))) => pairs.clone(),
     };

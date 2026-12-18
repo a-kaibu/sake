@@ -9,6 +9,7 @@
 //! 合図を取ったスレッドが持ち主になる。持ったまま終わったスレッドの mutex は捨てられ (持ち主を外して
 //! 合図を 1 にする)、次に持つスレッドへ一度だけ WAIT_ABANDONED を返す (guest/mutex.golden)。
 
+use crate::win::cases::Kernel32Case;
 use std::collections::BTreeMap;
 
 use kome::{Deadline, Interruptible, ObjectId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
@@ -98,7 +99,7 @@ fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32
     let process = ctx.process();
     const API: &str = "CreateMutexA";
     if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
+        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
     }
     let name = objects::read_name(ctx.process(), ctx.env(), API, name)?.given();
     match name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
@@ -147,13 +148,13 @@ const ACCESS: [u32; 3] = [0x001F_0001, 0x0010_0000, 0x0010_0001];
 fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OpenMutexA";
     if access != 0 && !ACCESS.contains(&access) {
-        return Err(unsupported(API, "測っていない権利"));
+        return Err(unsupported(API, Kernel32Case::UnmeasuredRights));
     }
     if inherit > 1 {
-        return Err(unsupported(API, "0 と 1 の他の継承の印"));
+        return Err(unsupported(API, Kernel32Case::InheritFlagNotZeroOrOne));
     }
     if access == 0 && inherit != 0 {
-        return Err(unsupported(API, "権利 0 と継承する印の組"));
+        return Err(unsupported(API, Kernel32Case::ZeroRightsAndInherit));
     }
     let usual = access != 0 && inherit == 0;
     let error = match objects::read_name(ctx.process(), ctx.env(), API, name)? {
@@ -167,7 +168,7 @@ fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
         },
     };
     if !usual && error != WinError::ACCESS_DENIED {
-        return Err(unsupported(API, "権利 0 か継承する印と開けない名前の組"));
+        return Err(unsupported(API, Kernel32Case::ZeroRightsOrInheritWithUnopenable));
     }
     ctx.fail(error, 0)
 }
@@ -213,7 +214,7 @@ pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadl
     let me = caller(ctx, ctx.thread())?;
     let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
     if mutex.owner == Some(me) {
-        mutex.recursion = mutex.recursion.checked_add(1).ok_or(unsupported("WaitForSingleObject", "mutex を 2^32 回重ねて持つ"))?;
+        mutex.recursion = mutex.recursion.checked_add(1).ok_or(unsupported("WaitForSingleObject", Kernel32Case::MutexRecursionOverflow))?;
         return Ok(Reply::Return(WAIT_OBJECT_0));
     }
     let signal = mutex.signal;
@@ -303,7 +304,7 @@ pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> R
         Closed::Last => {
             let mutex = ctx.dll_mut().mutexes.table.remove(&key).ok_or(state("閉じる mutex の状態が無い"))?;
             if mutex.waiters != 0 {
-                return Err(unsupported("CloseHandle", "スレッドが待っている mutex を閉じる"));
+                return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedMutex));
             }
             ctx.env().kernel.release_object(process, mutex.signal)?;
             Ok(())

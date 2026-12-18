@@ -4,6 +4,7 @@
 //! ([`crate::svc::files::Files`])。終わりより先へ動かしてもよく、書けばそこまで長さが伸びる
 //! (guest/seek.golden)。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -52,12 +53,12 @@ fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
         Some(Object::File(key)) => {
             let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
             if open.busy() {
-                return Err(unsupported(api, "同じファイルへの同時の同期読み書き"));
+                return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
             }
             Ok(Target::File(key))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(unsupported(api, "コンソールのハンドル")),
-        Some(Object::Key(_)) => Err(unsupported(api, "レジストリのキーのハンドル")),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_)) => Err(unsupported(api, Kernel32Case::ConsoleHandle)),
+        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
     }
 }
@@ -211,7 +212,7 @@ fn get_file_type(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<R
         // 標準出力と標準エラーはホストが受け取る流れで、端末ではない (Windows で出力を別のプロセスか
         // ファイルへ渡したときと同じく、C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
         Some(Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_PIPE)),
-        Some(Object::Key(_)) => Err(unsupported("GetFileType", "レジストリのキーのハンドル")),
+        Some(Object::Key(_)) => Err(unsupported("GetFileType", Kernel32Case::RegistryKeyHandle)),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => ctx.fail(WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
     }
 }

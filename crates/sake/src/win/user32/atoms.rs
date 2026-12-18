@@ -10,6 +10,7 @@
 //! - RegisterWindowMessageA は 0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別
 //!   しない名前に同じ番号を返す。空の名前は最後のエラーを変えずに 0。番号は user32 の表 (クラスのアトムと同じ表) から取る。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use super::api::{name, window_or_fail};
@@ -62,7 +63,7 @@ enum Key {
 fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Key, End> {
     if let Ok(atom) = u16::try_from(addr) {
         if atom == 0 {
-            return Err(unsupported(api, "MAKEINTATOM(0) のプロパティ"));
+            return Err(unsupported(api, User32Case::PropertyAtomZero));
         }
         return Ok(Key::Atom(atom));
     }
@@ -70,7 +71,7 @@ fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Key,
     match read_atom_name(ctx.process(), ctx.env(), at, api, addr)? {
         Named::Text(text) => Ok(Key::Text(text)),
         Named::Raise(reply) => Ok(Key::Raise(reply)),
-        Named::Null | Named::Integer(_) | Named::Fail(_) => Err(unsupported(api, "整数のアトムの形か誤りのあるプロパティの名前")),
+        Named::Null | Named::Integer(_) | Named::Fail(_) => Err(unsupported(api, User32Case::IntAtomOrInvalidPropName)),
     }
 }
 
@@ -90,10 +91,10 @@ fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) 
     }
     let (atom, named) = match key(ctx, API, name)? {
         Key::Atom(atom) => (atom, false),
-        Key::Text(text) => (super::needs::add_atom(ctx, &text).ok_or(unsupported(API, "アトムの番号か参照の数が尽きた"))?, true),
+        Key::Text(text) => (super::needs::add_atom(ctx, &text).ok_or(unsupported(API, User32Case::AtomsExhausted))?, true),
         Key::Raise(reply) => return Ok(reply),
     };
-    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, User32Case::MissingWindow))?;
     match window.props.iter_mut().find(|prop| prop.atom == atom) {
         Some(prop) => {
             prop.data = data;
@@ -143,20 +144,20 @@ fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Resul
     let _at = ctx.at();
     const API: &str = "RemovePropA";
     if ctx.dll().window(hwnd).is_none() {
-        return Err(unsupported(API, "無いウィンドウ"));
+        return Err(unsupported(API, User32Case::MissingWindow));
     }
     let (atom, by_name) = match key(ctx, API, name)? {
         Key::Atom(atom) => (atom, false),
-        Key::Text(text) => (super::needs::find_atom(ctx, &text).ok_or(unsupported(API, "表に無い名前"))?, true),
+        Key::Text(text) => (super::needs::find_atom(ctx, &text).ok_or(unsupported(API, User32Case::NameNotInTable))?, true),
         Key::Raise(reply) => return Ok(reply),
     };
-    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let Some(index) = window.props.iter().position(|prop| prop.atom == atom) else {
         return Ok(Reply::Return(0));
     };
     let removed = window.props.remove(index);
     if removed.named != by_name {
-        return Err(unsupported(API, "付けたときと違う形の名前で外すプロパティ"));
+        return Err(unsupported(API, User32Case::RemovePropOtherNameForm));
     }
     if by_name {
         super::needs::delete_atom(ctx, atom);
@@ -216,21 +217,21 @@ fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> 
 fn register_name(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, text: u32) -> Result<Reply, End> {
     let text = match name(ctx, api, text)? {
         Ok(Ok(text)) => text,
-        Ok(Err(_)) => return Err(unsupported(api, "MAKEINTATOM の名前")),
+        Ok(Err(_)) => return Err(unsupported(api, User32Case::IntAtomName)),
         Err(reply) => return Ok(reply),
     };
     if text.is_empty() {
         return Ok(Reply::Return(0));
     }
     if text.len() > MESSAGE_NAME_MAX || !text.is_ascii() {
-        return Err(unsupported(api, "255 バイトを超えるか ASCII でない名前"));
+        return Err(unsupported(api, User32Case::NameOver255BytesOrNonAscii));
     }
     let key = class_key(&text);
     if let Some(&atom) = ctx.dll().messages.get(&key) {
         return Ok(Reply::Return(u32::from(atom)));
     }
     if ctx.dll().classes.values().any(|class| class.key == key) {
-        return Err(unsupported(api, "クラスと同じ名前"));
+        return Err(unsupported(api, User32Case::ClassNameSameAsWindow));
     }
     let atom = ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
     ctx.dll_mut().messages.insert(key, atom);

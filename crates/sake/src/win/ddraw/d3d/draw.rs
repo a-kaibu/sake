@@ -1,5 +1,6 @@
 //! IDirect3DDevice7 の Clear と、メモリの頂点の列からの DrawPrimitive 系。
 
+use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, surface};
 use super::super::blit::{self, Rect};
 use super::super::raster;
@@ -29,10 +30,10 @@ pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, r
     const D3DCLEAR_STENCIL: u32 = 4;
     const D3DERR_ZBUFFER_NOTPRESENT: u32 = 0x8876_0816;
     if flags & !(D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) != 0 {
-        return Err(unsupported(API, "D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ"));
+        return Err(unsupported(API, DdrawCase::OtherClearFlags));
     }
     if flags & D3DCLEAR_STENCIL != 0 {
-        return Err(unsupported(API, "ステンシルの消去"));
+        return Err(unsupported(API, DdrawCase::StencilClear));
     }
     if flags & (D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER) == 0 {
         // 実機: フラグ 0 は E_INVALIDARG (d3d7draw.golden の clear-noflags)。
@@ -52,7 +53,7 @@ pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, r
     let target = surface(ctx.dll(), API, surface_id)?;
     let bounds = target.plane.bounds();
     let color_raw = if flags & D3DCLEAR_TARGET != 0 {
-        Some(raster::clear_raw(target.format(), color).ok_or(unsupported(API, "対応しない形式の描画先の消去"))?)
+        Some(raster::clear_raw(target.format(), color).ok_or(unsupported(API, DdrawCase::ClearOtherTargetFormat))?)
     } else {
         None
     };
@@ -135,7 +136,7 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
     const D3DPT_TRIANGLESTRIP: u32 = 5;
     let TlDrawArgs { api, this, primtype, vertices, count, flags, indices } = args;
     if flags != 0 {
-        return Err(unsupported(api, "0 でないフラグ"));
+        return Err(unsupported(api, DdrawCase::NonzeroFlag));
     }
     let _ = device7(ctx.dll(), api, this)?;
     if primtype != D3DPT_TRIANGLELIST && primtype != D3DPT_TRIANGLESTRIP && primtype != D3DPT_LINELIST && primtype != D3DPT_LINESTRIP {
@@ -228,7 +229,7 @@ fn draw_strided_xyz(ctx: &mut Ctx<'_, '_, Ddraw>, args: StridedDrawArgs) -> Resu
     let StridedDrawArgs { api, this, primtype, fvf, data, count, flags, indices } = args;
     const D3DERR_INVALIDVERTEXTYPE: u32 = 0x8876_02e1;
     if flags != 0 {
-        return Err(unsupported(api, "0 でないフラグ"));
+        return Err(unsupported(api, DdrawCase::NonzeroFlag));
     }
     let dev = device7(ctx.dll(), api, this)?;
     if fvf & 0x0e != 0x02 {

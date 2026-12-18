@@ -6,6 +6,7 @@
 //! ([`crate::host::Storage::change`]) に任せる。記憶域の失敗を Windows のエラーへ写す表は関数ごとに違う
 //! (guest/folders.golden)。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -129,7 +130,7 @@ pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
         return read_path(ctx, api, name);
     }
     if name == 0 {
-        return Err(unsupported(api, "NULL の名前"));
+        return Err(unsupported(api, Kernel32Case::NullName));
     }
     let mut units = Vec::new();
     loop {
@@ -143,11 +144,11 @@ pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
             break;
         }
         if units.len() >= MAX_PATH_CHARS {
-            return Err(unsupported(api, "MAX_PATH を超える名前"));
+            return Err(unsupported(api, Kernel32Case::NameOverMaxPath));
         }
         units.push(unit);
     }
-    let text = String::from_utf16(&units).map_err(|_| unsupported(api, "対にならないサロゲート"))?;
+    let text = String::from_utf16(&units).map_err(|_| unsupported(api, Kernel32Case::UnpairedSurrogate))?;
     match resolve_wide(&text, &ctx.dll().current_dir) {
         Ok(path) => Ok(Named::Path(path)),
         Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
@@ -186,10 +187,10 @@ pub(crate) fn read_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
 /// - 失敗: 変えうる env — kome の失敗
 pub(crate) fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if name == 0 {
-        return Err(unsupported(api, "NULL の名前"));
+        return Err(unsupported(api, Kernel32Case::NullName));
     }
     // 名前の変換は呼び出し元のスレッドの中で行うので、読めなければ例外になる。
-    abi::read_name(process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_raise(at)
+    abi::read_name(process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, Kernel32Case::NameOverMaxPath)).or_raise(at)
 }
 
 /// 名前 `name` の道筋を `change` で変える。
@@ -208,10 +209,10 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
         Named::Raise(reply) => return Ok(reply),
     };
     if path.parts().is_empty() {
-        return Err(unsupported(api, "名前の無い道筋 (根か現在のディレクトリ)"));
+        return Err(unsupported(api, Kernel32Case::PathWithoutName));
     }
     if matches!(change, Change::RemoveDirectory) && path.folded() == ctx.dll().current_dir.folded() {
-        return Err(unsupported(api, "現在のディレクトリを消す"));
+        return Err(unsupported(api, Kernel32Case::DeleteCurrentDirectory));
     }
     if matches!(change, Change::RemoveFile) {
         let shares = ctx.core().files.shares(&path.folded());
@@ -219,7 +220,7 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
             return ctx.fail(WinError::SHARING_VIOLATION, FALSE);
         }
         if !shares.is_empty() {
-            return Err(unsupported(api, "FILE_SHARE_DELETE で開いているファイル"));
+            return Err(unsupported(api, Kernel32Case::OpenedWithShareDelete));
         }
     }
     match ctx.env().host.change(&path, change) {
@@ -240,7 +241,7 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
 fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryA";
     if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
+        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
     }
     change(ctx, API, name, Chars::Ansi, Change::CreateDirectory)
 }
@@ -254,7 +255,7 @@ fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u
 fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDirectoryW";
     if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
+        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
     }
     change(ctx, API, name, Chars::Wide, Change::CreateDirectory)
 }
@@ -340,7 +341,7 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
     let at = ctx.at();
     const API: &str = "GetFullPathNameA";
     if buffer == 0 {
-        return Err(unsupported(API, "NULL の入れ物"));
+        return Err(unsupported(API, Kernel32Case::NullBuffer));
     }
     let text = match read_name(ctx.process(), ctx.env(), at, API, name)? {
         Ok(text) => text,
@@ -348,7 +349,7 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
     };
     let full = match full_name(&text, ctx.core().code_page, &ctx.dll().current_dir) {
         Ok(full) => full,
-        Err(PathError::Guest(_)) => return Err(unsupported(API, "誤りのある名前")),
+        Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::InvalidName)),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
     };
     let length = u32::try_from(full.bytes.len()).map_err(|_| state("完全な名前の長さ"))?;
@@ -390,7 +391,7 @@ struct Out {
 fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, name: &[u8]) -> Result<Reply, End> {
     let at = ctx.at();
     if buffer == 0 && size != 0 {
-        return Err(unsupported(api, "NULL の入れ物と 0 でない大きさ"));
+        return Err(unsupported(api, Kernel32Case::NullBufferNonzeroSize));
     }
     let length = u32::try_from(name.len()).map_err(|_| state("ディレクトリの名前の長さ"))?;
     if length >= size {
@@ -456,7 +457,7 @@ fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> 
     }
     let path = match resolve(&text, ctx.core().code_page, &ctx.dll().current_dir) {
         Ok(path) => path,
-        Err(PathError::Guest(WinError::PATH_NOT_FOUND)) => return Err(unsupported(API, "文字にすると空になる名前")),
+        Err(PathError::Guest(WinError::PATH_NOT_FOUND)) => return Err(unsupported(API, Kernel32Case::NameEmptyAsText)),
         Err(PathError::Guest(error)) => return ctx.fail(error, FALSE),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
     };

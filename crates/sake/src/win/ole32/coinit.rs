@@ -9,6 +9,7 @@
 //!   NULL は E_INVALIDARG。どちらも最後のエラーは変えない。sake は記録と再生で同じ実行になるように、プロセスの中の
 //!   通し番号を SplitMix64 で混ぜた値を使う (実機の GUID は実行ごとに違うが、ゲストは値の中身に頼れない)。
 
+use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
@@ -88,7 +89,7 @@ fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (u32,)) -> Result<Reply,
     }
     let bytes = guid(ctx.dll().co_init.guids);
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_fault()?.is_err() {
-        return Err(unsupported("CoCreateGuid", "書けない出力先"));
+        return Err(unsupported("CoCreateGuid", Ole32Case::UnwritableOut));
     }
     ctx.dll_mut().co_init.guids = ctx.dll_mut().co_init.guids.wrapping_add(1);
     Ok(Reply::Return(S_OK))
@@ -106,12 +107,12 @@ fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Re
     let count = ctx.dll().co_init.counts.get(&thread).copied().unwrap_or(0);
     if reserved != 0 {
         if count == 0 {
-            return Err(unsupported(API, "初期化していないスレッドへの NULL でない予約の引数"));
+            return Err(unsupported(API, Ole32Case::ReservedOnUninitializedThread));
         }
         ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let next = count.checked_add(1).ok_or(unsupported(API, "尽きた初期化の回数"))?;
+    let next = count.checked_add(1).ok_or(unsupported(API, Ole32Case::InitCountExhausted))?;
     ctx.dll_mut().co_init.counts.insert(thread, next);
     if count != 0 {
         return Ok(Reply::Return(S_FALSE));

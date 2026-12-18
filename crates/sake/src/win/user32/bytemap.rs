@@ -19,6 +19,7 @@
 //! Windows 実機の 932 の表で文字のあるもの) だけを、測った 932 の表で文字へ読んでバイトへ戻して写す。二バイトの文字と
 //! 文字の無いバイトは `Unsupported`。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -140,20 +141,20 @@ fn reads_back(from: u32, len: usize, to: u32) -> bool {
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, '_, User>, [from, to]: [u32; 2]) -> Result<(), End> {
     let Some(bytes) = read_bytes(ctx.process(), ctx.env(), from, span)? else {
-        return Err(unsupported(api, "読めない・書けないメモリ"));
+        return Err(unsupported(api, User32Case::UnreadableWritableMemory));
     };
     if reads_back(from, bytes.len(), to) {
-        return Err(unsupported(api, "元の中の後ろの先 (Windows は access violation)"));
+        return Err(unsupported(api, User32Case::DestInsideSourceTail));
     }
     let mut mapped = Vec::with_capacity(bytes.len());
     for byte in &bytes {
         match map(ctx.core().code_page, mapping, *byte) {
             Some(byte) => mapped.push(byte),
-            None => return Err(unsupported(api, "日本語の設定の、932 の二バイトの文字か文字の無いバイト")),
+            None => return Err(unsupported(api, User32Case::Cp932DoubleByteOrUnmapped)),
         }
     }
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(to), &mapped).or_fault()?.is_err() {
-        return Err(unsupported(api, "読めない・書けないメモリ"));
+        return Err(unsupported(api, User32Case::UnreadableWritableMemory));
     }
     Ok(())
 }
@@ -184,7 +185,7 @@ fn convert(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, [fr
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
 fn convert_buff(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, [from, to, length]: [u32; 3]) -> Result<Reply, End> {
     if from == 0 || to == 0 {
-        return Err(unsupported(api, "実機で測っていない NULL の元か先"));
+        return Err(unsupported(api, User32Case::UnmeasuredNullSourceOrDest));
     }
     rewrite(api, mapping, Length::Counted(length), ctx, [from, to])?;
     Ok(Reply::Return(TRUE))
@@ -250,10 +251,10 @@ fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
     const API: &str = "CharLowerA";
     if let Some(unit) = single(text) {
         let Ok(byte) = u8::try_from(unit) else {
-            return Err(unsupported(API, "実機で測っていない 0x100 以上の一つの文字"));
+            return Err(unsupported(API, User32Case::UnmeasuredWideChar));
         };
         let Some(lowered) = lower_byte(ctx.core().code_page, byte) else {
-            return Err(unsupported(API, "日本語の設定の、932 の二バイトの文字か文字の無いバイト"));
+            return Err(unsupported(API, User32Case::Cp932DoubleByteOrUnmapped));
         };
         return Ok(Reply::Return(u32::from(lowered)));
     }
@@ -273,7 +274,7 @@ fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, (text, length): (u32, u32)) ->
         return Ok(Reply::Return(0));
     }
     if text == 0 {
-        return Err(unsupported(API, "実機で測っていない NULL と 0 でない長さ"));
+        return Err(unsupported(API, User32Case::UnmeasuredNullNonzeroLength));
     }
     rewrite(API, Mapping::Lower, Length::Counted(length), ctx, [text, text])?;
     Ok(Reply::Return(length))
@@ -291,11 +292,11 @@ fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
         return Ok(Reply::Return(u32::from(lower(unit))));
     }
     let Some(units) = read_units(ctx.process(), ctx.env(), text, Length::Terminated)? else {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+        return Err(unsupported(API, User32Case::UnreadableWritableMemory));
     };
     let data: Vec<u8> = units.iter().flat_map(|unit| lower(*unit).to_le_bytes()).collect();
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(text), &data).or_fault()?.is_err() {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+        return Err(unsupported(API, User32Case::UnreadableWritableMemory));
     }
     Ok(Reply::Return(text))
 }
@@ -309,15 +310,15 @@ fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
 fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, End> {
     const API: &str = "CharNextA";
     if text == 0 {
-        return Err(unsupported(API, "実機で測っていない NULL"));
+        return Err(unsupported(API, User32Case::UnmeasuredNull));
     }
     let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text, Length::Counted(1))? else {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+        return Err(unsupported(API, User32Case::UnreadableWritableMemory));
     };
     match (bytes.first().copied(), ctx.core().code_page) {
         (Some(0), _) => Ok(Reply::Return(text)),
-        (Some(byte), CodePage::Japanese) if cp932::is_lead(byte) => Err(unsupported(API, "日本語の設定の、932 の先頭のバイト")),
+        (Some(byte), CodePage::Japanese) if cp932::is_lead(byte) => Err(unsupported(API, User32Case::Cp932LeadByte)),
         (Some(_), CodePage::Western | CodePage::Japanese) => Ok(Reply::Return(text.wrapping_add(1))),
-        (None, _) => Err(unsupported(API, "読めない・書けないメモリ")),
+        (None, _) => Err(unsupported(API, User32Case::UnreadableWritableMemory)),
     }
 }

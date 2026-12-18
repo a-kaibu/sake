@@ -5,6 +5,7 @@
 //! GetDisplayMode は参照機の表示 (2560×1440・32bpp) を答える。EnumSurfaces は DOESEXIST の
 //! 組み合わせを要し、面は作ったのと逆の順で列挙する。GetFourCCCodes は DD_OK で個数を変えない。
 
+use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_word, surface, write_out};
 use super::vtables::IDIRECTDRAWSURFACE7;
 use super::surface::describe;
@@ -301,7 +302,7 @@ pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, des
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if flags != 0 || desc != 0 {
-        return Err(unsupported(API_MODES, "旗か絞り込みの記述のある列挙"));
+        return Err(unsupported(API_MODES, DdrawCase::EnumFlagsOrFilter));
     }
     call_mode(0, target, context)
 }
@@ -491,7 +492,7 @@ pub(super) fn set_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, heigh
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if refresh != 0 {
-        return Err(unsupported(API, "refresh のあるモード"));
+        return Err(unsupported(API, DdrawCase::RefreshRate));
     }
     // 実機: 列挙するモードに無い幅・高さ・深さは E_NOTIMPL (0x80004001 — sdm-w0/h0/bpp0/bpp12/huge/bogus)。
     if !MODES.contains(&(width, height, bpp)) {
@@ -574,7 +575,7 @@ pub(super) fn start_mode_test(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _modes, _coun
     const API: &str = "IDirectDraw7::StartModeTest";
     // 実機: 排他でないとき NULL でも flags でも 0x887602b4 (ddrest.golden)。排他での試験は測っていない。
     if device(ctx.dll(), API, this)?.exclusive {
-        return Err(unsupported(API, "排他でのモードの試験"));
+        return Err(unsupported(API, DdrawCase::ExclusiveTestMode));
     }
     Ok(Reply::Return(0x8876_02b4))
 }
@@ -589,7 +590,7 @@ pub(super) fn evaluate_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, _timeou
     const API: &str = "IDirectDraw7::EvaluateMode";
     // 実機: 排他でないとき flags 0 でも 1 でも E_INVALIDARG、timeout は変わらない (ddrest.golden)。排他での評価は測っていない。
     if device(ctx.dll(), API, this)?.exclusive {
-        return Err(unsupported(API, "排他での評価"));
+        return Err(unsupported(API, DdrawCase::ExclusiveEvaluate));
     }
     Ok(Reply::Return(E_INVALIDARG))
 }

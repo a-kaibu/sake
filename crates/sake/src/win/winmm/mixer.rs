@@ -9,6 +9,7 @@
 //!
 //! 値はミキサーの装置の状態で、開き直しても残る (guest/mixer.golden の keep)。変えられるのは音量のコントロールの値だけ。
 
+use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -253,7 +254,7 @@ impl Mixers {
 fn speakers(winmm: &Winmm, api: &'static str) -> Result<(), End> {
     match winmm.speakers {
         Speakers::Virtual => Ok(()),
-        Speakers::None => Err(unsupported(api, "音の装置の無い機械のミキサー")),
+        Speakers::None => Err(unsupported(api, WinmmCase::MixerWithoutDevice)),
     }
 }
 
@@ -268,7 +269,7 @@ fn opened(winmm: &Winmm, api: &'static str, mixer: u32) -> Result<(), End> {
     if winmm.mixers.open.contains(&mixer) {
         return Ok(());
     }
-    Err(unsupported(api, "開いていないミキサーのハンドルか装置の番号"))
+    Err(unsupported(api, WinmmCase::UnopenedMixer))
 }
 
 /// ゲストへ部分ごとに書く。書けなければ `false`。
@@ -315,19 +316,19 @@ fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags)
     let (winmm, core, env) = ctx.parts();
     speakers(winmm, API)?;
     if callback != 0 || instance != 0 || flags != 0 {
-        return Err(unsupported(API, "通知や MIXER_OBJECTF の指定"));
+        return Err(unsupported(API, WinmmCase::NotifyOrObjectFlags));
     }
     if id != 0 {
         return Ok(Reply::Return(MMSYSERR_BADDEVICEID));
     }
     if out == 0 {
-        return Err(unsupported(API, "NULL の HMIXER の出力先"));
+        return Err(unsupported(API, WinmmCase::NullMixerOut));
     }
     let mixers = &mut winmm.mixers;
     let handle = if mixers.next == 0 { FIRST_MIXER } else { mixers.next };
-    let next = handle.checked_add(MIXER_STEP).ok_or(unsupported(API, "HMIXER の値を使い切る"))?;
+    let next = handle.checked_add(MIXER_STEP).ok_or(unsupported(API, WinmmCase::MixerHandlesExhausted))?;
     if !write_word(core.process, env, out, handle)? {
-        return Err(unsupported(API, "書けない HMIXER の出力先"));
+        return Err(unsupported(API, WinmmCase::UnwritableMixerOut));
     }
     mixers.next = next;
     mixers.open.insert(handle);
@@ -366,12 +367,12 @@ fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (u32, u3
         opened(winmm, API, id)?;
     }
     if size != CAPS_LEN && size != CAPS_SHORT {
-        return Err(unsupported(API, "測っていない大きさの MIXERCAPSA"));
+        return Err(unsupported(API, WinmmCase::UnmeasuredMixerCapsSize));
     }
     let mut data = caps_bytes();
     data.truncate(usize::try_from(size).unwrap_or(0));
     if !write_parts(core.process, env, caps, &[(0, data)])? {
-        return Err(unsupported(API, "書けない MIXERCAPSA"));
+        return Err(unsupported(API, WinmmCase::UnwritableMixerCaps));
     }
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }
@@ -386,24 +387,24 @@ fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u3
     const API: &str = "mixerGetLineInfoA";
     let (winmm, core, env) = ctx.parts();
     opened(winmm, API, mixer)?;
-    let [size, destination, source, id] = read_words::<4>(core.process, env, addr)?.ok_or(unsupported(API, "読めない MIXERLINEA"))?;
+    let [size, destination, source, id] = read_words::<4>(core.process, env, addr)?.ok_or(unsupported(API, WinmmCase::UnreadableMixerLine))?;
     if size != LINE_LEN {
-        return Err(unsupported(API, "測っていない大きさの MIXERLINEA"));
+        return Err(unsupported(API, WinmmCase::UnmeasuredMixerLineSize));
     }
     let found = match flags {
         BY_DESTINATION => MIXER_LINES.iter().find(|line| !is_source(line) && line.words[DESTINATION_AT] == destination),
         BY_SOURCE => {
             if !MIXER_LINES.iter().any(|line| !is_source(line) && line.words[DESTINATION_AT] == destination) {
-                return Err(unsupported(API, "無い行き先の源"));
+                return Err(unsupported(API, WinmmCase::MissingDestinationSource));
             }
             MIXER_LINES.iter().find(|line| is_source(line) && line.words[DESTINATION_AT] == destination && line.words[SOURCE_AT] == source)
         }
         BY_LINE_ID => MIXER_LINES.iter().find(|line| line.words[LINE_ID_AT] == id),
-        _ => return Err(unsupported(API, "測っていない MIXER_GETLINEINFOF の引き方")),
+        _ => return Err(unsupported(API, WinmmCase::UnmeasuredLineInfoQuery)),
     };
     let Some(line) = found else { return Ok(Reply::Return(MIXERR_INVALLINE)) };
     if !write_parts(core.process, env, addr, &line.parts())? {
-        return Err(unsupported(API, "書けない MIXERLINEA"));
+        return Err(unsupported(API, WinmmCase::UnwritableMixerLine));
     }
     if !is_source(line) {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;
@@ -422,20 +423,20 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
     let (winmm, core, env) = ctx.parts();
     opened(winmm, API, mixer)?;
     if flags != 0 {
-        return Err(unsupported(API, "MIXER_GETLINECONTROLSF_ONEBYID・ONEBYTYPE の引き方"));
+        return Err(unsupported(API, WinmmCase::ControlsOneByIdOrType));
     }
-    let [size, id, _, count, control_size, array] = read_words::<6>(core.process, env, addr)?.ok_or(unsupported(API, "読めない MIXERLINECONTROLSA"))?;
+    let [size, id, _, count, control_size, array] = read_words::<6>(core.process, env, addr)?.ok_or(unsupported(API, WinmmCase::UnreadableLineControls))?;
     if size != LIST_LEN || control_size != CONTROL_LEN {
-        return Err(unsupported(API, "測っていない大きさの MIXERLINECONTROLSA か MIXERCONTROLA"));
+        return Err(unsupported(API, WinmmCase::UnmeasuredControlsSize));
     }
-    let line = MIXER_LINES.iter().find(|line| line.words[LINE_ID_AT] == id).ok_or(unsupported(API, "無い線のコントロール"))?;
+    let line = MIXER_LINES.iter().find(|line| line.words[LINE_ID_AT] == id).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
     if usize::try_from(count).ok() != Some(line.controls.len()) {
-        return Err(unsupported(API, "線のコントロールの数と違う cControls"));
+        return Err(unsupported(API, WinmmCase::ControlCountMismatch));
     }
     for (index, control) in (0u32..).zip(line.controls) {
-        let at = index.checked_mul(CONTROL_LEN).and_then(|offset| array.checked_add(offset)).ok_or(unsupported(API, "書けない MIXERCONTROLA"))?;
+        let at = index.checked_mul(CONTROL_LEN).and_then(|offset| array.checked_add(offset)).ok_or(unsupported(API, WinmmCase::UnwritableMixerControl))?;
         if !write_parts(core.process, env, at, &control.parts())? {
-            return Err(unsupported(API, "書けない MIXERCONTROLA"));
+            return Err(unsupported(API, WinmmCase::UnwritableMixerControl));
         }
     }
     Ok(Reply::Return(MMSYSERR_NOERROR))
@@ -452,11 +453,11 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
 fn details(winmm: &Winmm, process: ProcessId, env: &mut Env<'_>, api: &'static str, mixer: u32, addr: u32, flags: u32) -> Result<(u32, u32), End> {
     opened(winmm, api, mixer)?;
     if flags != 0 {
-        return Err(unsupported(api, "MIXER_GETCONTROLDETAILSF_LISTTEXT・MIXER_OBJECTF の指定"));
+        return Err(unsupported(api, WinmmCase::ListTextOrObjectFlags));
     }
-    let [size, id, channels, multiple, value_size, values] = read_words::<6>(process, env, addr)?.ok_or(unsupported(api, "読めない MIXERCONTROLDETAILS"))?;
+    let [size, id, channels, multiple, value_size, values] = read_words::<6>(process, env, addr)?.ok_or(unsupported(api, WinmmCase::UnreadableControlDetails))?;
     if size != DETAILS_LEN || channels != 1 || multiple != 0 || value_size != VALUE_LEN {
-        return Err(unsupported(api, "測っていない形の MIXERCONTROLDETAILS"));
+        return Err(unsupported(api, WinmmCase::UnmeasuredControlDetailsForm));
     }
     Ok((id, values))
 }
@@ -473,7 +474,7 @@ fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags
     let (id, values) = details(winmm, core.process, env, API, mixer, addr, flags)?;
     let Some(control) = control(id) else { return Ok(Reply::Return(MIXERR_INVALCONTROL)) };
     if !write_word(core.process, env, values, winmm.mixers.value(control))? {
-        return Err(unsupported(API, "書けない MIXERCONTROLDETAILS の値"));
+        return Err(unsupported(API, WinmmCase::UnwritableControlDetails));
     }
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }
@@ -488,8 +489,8 @@ fn mixer_set_control_details(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
     const API: &str = "mixerSetControlDetails";
     let (winmm, core, env) = ctx.parts();
     let (id, values) = details(winmm, core.process, env, API, mixer, addr, flags)?;
-    let control = control(id).filter(|control| control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME).ok_or(unsupported(API, "無いか音量でないコントロールの値を変える"))?;
-    let [value] = read_words::<1>(core.process, env, values)?.ok_or(unsupported(API, "読めない MIXERCONTROLDETAILS の値"))?;
+    let control = control(id).filter(|control| control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME).ok_or(unsupported(API, WinmmCase::SetMissingOrNonVolume))?;
+    let [value] = read_words::<1>(core.process, env, values)?.ok_or(unsupported(API, WinmmCase::UnreadableControlDetailsValue))?;
     if !(control.bounds[MINIMUM_AT]..=control.bounds[MAXIMUM_AT]).contains(&value) {
         ctx.set_last_error(WinError::TOO_MANY_POSTS)?;
         return Ok(Reply::Return(MMSYSERR_NOERROR));

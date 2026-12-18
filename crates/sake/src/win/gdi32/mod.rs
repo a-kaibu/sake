@@ -4,6 +4,7 @@
 //! ゲストが直に書いた内容は、GdiFlush の有無に関わらず次の GDI の関数から見える (Windows も
 //! DIB セクションへの描画を GdiFlush までに必ず終える)。
 
+pub mod cases;
 pub mod api;
 mod arc;
 mod dc;

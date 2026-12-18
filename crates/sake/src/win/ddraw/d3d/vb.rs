@@ -1,5 +1,6 @@
 //! IDirect3DVertexBuffer7 の生成・ロックと、頂点バッファからの描画。
 
+use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, adopt, new_object, read_in, write_out};
 use super::super::Kind;
 use super::render::{parse_vertices, remap_by_indices, render};
@@ -30,8 +31,8 @@ pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, 
         return Ok(Reply::Return(E_INVALIDARG_VB));
     }
     let stride = fvf_stride(fvf);
-    let size = stride.checked_mul(numverts).ok_or(unsupported(API, "大きすぎる頂点バッファ"))?;
-    let reserved = align_up(size.max(1), PAGE).ok_or(unsupported(API, "大きすぎる頂点バッファ"))?;
+    let size = stride.checked_mul(numverts).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
+    let reserved = align_up(size.max(1), PAGE).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
     let base = super::super::needs::allocate_pixels(ctx, reserved)?;
     let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { device, fvf, numverts, memory: base.get() });
     let addr = new_object(ctx, &super::super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;
@@ -147,10 +148,10 @@ pub(in crate::win::ddraw) fn process_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
     let dst_fields = (dst.fvf, dst.memory, dst.numverts);
     let (src_fvf, src_memory, src_numverts, src_stride) = (source.fvf, source.memory, source.numverts, fvf_stride(source.fvf));
     if src_fvf & 0x0e != 0x02 {
-        return Err(unsupported(API, "XYZ でない源の頂点バッファ"));
+        return Err(unsupported(API, DdrawCase::SourceVertexNotXyz));
     }
     if dst_stride == 0 || src_stride == 0 {
-        return Err(unsupported(API, "位置の形のない頂点バッファ"));
+        return Err(unsupported(API, DdrawCase::VertexBufferWithoutPosition));
     }
     let available = src_numverts.saturating_sub(src_idx).min(count);
     if available == 0 {
@@ -195,7 +196,7 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let dst_stride = fvf_stride(dst_fvf);
     let src_stride = fvf_stride(src_fvf);
     if dst_stride == 0 || src_stride == 0 {
-        return Err(unsupported(api, "位置の形のない頂点バッファ"));
+        return Err(unsupported(api, DdrawCase::VertexBufferWithoutPosition));
     }
     let transformed = xyz_transform(ctx, api, device, bytes, src_fvf, op & D3DVOP_LIGHT != 0)?;
     let dev = device7(ctx.dll(), api, device)?;
@@ -249,7 +250,7 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
         let length = match dst_fvf & 0x0e {
             0x04 => 4,
             0x02 => 3,
-            _ => return Err(unsupported(api, "XYZ か XYZRHW でない行き先の頂点バッファ")),
+            _ => return Err(unsupported(api, DdrawCase::DestVertexNotXyzOrRhw)),
         };
         for (word, value) in words.iter_mut().zip(position.iter().take(length)) {
             *word = *value;
@@ -336,7 +337,7 @@ fn vb_draw_parts(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32
     const E_FAIL: u32 = 0x8000_4005;
     let _ = device7(ctx.dll(), api, this)?;
     if vb == 0 {
-        return Err(unsupported(api, "NULL の頂点バッファ (実機はクラッシュする)"));
+        return Err(unsupported(api, DdrawCase::NullVertexBuffer));
     }
     let buffer = vertex_buffer(ctx.dll(), api, vb)?;
     let (fvf, numverts, memory) = (buffer.fvf, buffer.numverts, buffer.memory);
@@ -347,7 +348,7 @@ fn vb_draw_parts(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32
         return Ok(VbDraw::Reply(DD_OK));
     }
     if fvf != D3DFVF_TLVERTEX && fvf & 0x0e != 0x02 {
-        return Err(unsupported(api, "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画"));
+        return Err(unsupported(api, DdrawCase::DrawVertexBufferOtherFvf));
     }
     Ok(VbDraw::Ready(numverts, memory, fvf))
 }

@@ -86,6 +86,27 @@ fn flatten(stream: TokenStream, out: &mut Vec<String>) {
     }
 }
 
+/// 扱わない使い方の列挙子 (`XCase::名前`) を一つの字句にする。列挙子は理由の文字列の代わりなので、文字列と同じ重さで比べる。
+fn merge_cases(tokens: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::with_capacity(tokens.len());
+    let mut rest = tokens.into_iter().peekable();
+    while let Some(token) = rest.next() {
+        if token.ends_with("Case") && rest.peek().is_some_and(|next| next == ":") {
+            let mut path = token;
+            while rest.peek().is_some_and(|next| next == ":") {
+                path.push_str(&rest.next().unwrap_or_default());
+            }
+            if let Some(variant) = rest.next() {
+                path.push_str(&variant);
+            }
+            out.push(path);
+        } else {
+            out.push(token);
+        }
+    }
+    out
+}
+
 /// 関数の中で束ねた局所の名前。
 #[derive(Default)]
 struct Bound {
@@ -110,6 +131,7 @@ fn function_units(site: String, line: usize, sig: &syn::Signature, block: &syn::
     tokens.extend(block.to_token_stream());
     let mut exact = Vec::new();
     flatten(tokens, &mut exact);
+    let exact = merge_cases(exact);
     let mut bound = Bound::default();
     bound.visit_signature(&sig);
     bound.visit_block(block);
@@ -156,7 +178,7 @@ fn fragments(site: &str, block: &syn::Block, out: &mut Vec<Unit>) {
             .map(|stmt| {
                 let mut tokens = Vec::new();
                 flatten(stmt.to_token_stream(), &mut tokens);
-                (stmt_line(stmt), tokens)
+                (stmt_line(stmt), merge_cases(tokens))
             })
             .collect();
         for (start, (line, _)) in statements.iter().enumerate() {

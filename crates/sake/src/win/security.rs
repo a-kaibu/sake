@@ -1,5 +1,6 @@
 //! SECURITY_ATTRIBUTES の引数 (CreateFileA など、CRT の fopen が渡す形)。
 
+use crate::win::cases::CoreCase;
 use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
@@ -19,14 +20,14 @@ use crate::win::Env;
 pub(crate) fn attributes(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, security: u32) -> Result<(), End> {
     let mut bytes = [0u8; 12];
     if abi::read_into(process, env, Va::new(security), &mut bytes).or_fault()?.is_err() {
-        return Err(unsupported(api, "読めないセキュリティ属性"));
+        return Err(unsupported(api, CoreCase::UnreadableSecurityAttributes));
     }
     let [_, _, _, _, d0, d1, d2, d3, i0, i1, i2, i3] = bytes;
     if u32::from_le_bytes([d0, d1, d2, d3]) != 0 {
-        return Err(unsupported(api, "セキュリティ記述子の指定"));
+        return Err(unsupported(api, CoreCase::SecurityDescriptorGiven));
     }
     if u32::from_le_bytes([i0, i1, i2, i3]) > 1 {
-        return Err(unsupported(api, "0 と 1 の他の継承の印"));
+        return Err(unsupported(api, CoreCase::InheritFlagNotZeroOrOne));
     }
     Ok(())
 }

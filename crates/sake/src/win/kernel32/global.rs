@@ -10,6 +10,7 @@
 //! Global と Local の違いは、捨てられる印の値 (GMEM_DISCARDABLE 0x100、LMEM_DISCARDABLE 0xF00)、DDE の
 //! 共有の印 (Global だけ)、固定のブロックの鍵外し (Global は TRUE、Local は FALSE と ERROR_NOT_LOCKED)。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
@@ -190,12 +191,12 @@ fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
         return Ok(Target::Moveable(*found));
     }
     if ctx.dll().globals.owners.contains_key(&handle) {
-        return Err(unsupported(api, "動かせるブロックの中身の指し先を手として渡す"));
+        return Err(unsupported(api, Kernel32Case::MoveablePointerAsHandle));
     }
     if heap::size_of(ctx, handle).is_some() {
         return Ok(Target::Fixed);
     }
-    Err(unsupported(api, "Global・Local のブロックでない手"))
+    Err(unsupported(api, Kernel32Case::NotGlobalBlock))
 }
 
 /// 動かせるブロックの覚えを変えて、項目へ書き写す。
@@ -226,12 +227,12 @@ fn store(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Moveable) -> Resul
 fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32) -> Result<Reply, End> {
     let api = family.name("GlobalAlloc", "LocalAlloc");
     if flags & !(family.known() & !MODIFY) != 0 {
-        return Err(unsupported(api, "動かせる・0 で埋める・捨てられる・DDE の共有の印 以外の旗"));
+        return Err(unsupported(api, Kernel32Case::OtherAllocFlags));
     }
     let zeroed = flags & ZEROINIT != 0;
     if flags & MOVEABLE == 0 {
         if flags & (family.discardable() | DDESHARE) != 0 {
-            return Err(unsupported(api, "固定のブロックの捨てられる印か DDE の共有の印"));
+            return Err(unsupported(api, Kernel32Case::FixedBlockDiscardableOrDdeShare));
         }
         let size = match family {
             Family::Global => bytes.max(1),
@@ -276,20 +277,20 @@ fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32
 fn re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32, bytes: u32, flags: u32) -> Result<Reply, End> {
     let api = family.name("GlobalReAlloc", "LocalReAlloc");
     if flags & !family.known() != 0 {
-        return Err(unsupported(api, "動かせる・0 で埋める・変えるだけ・捨てられる・DDE の共有の印 以外の旗"));
+        return Err(unsupported(api, Kernel32Case::OtherReallocFlags));
     }
     let zeroed = flags & ZEROINIT != 0;
     let may_move = flags & MOVEABLE != 0;
     match target(ctx, api, handle)? {
         Target::Fixed if flags & MODIFY != 0 => {
             if may_move {
-                return Err(unsupported(api, "固定のブロックを動かせるブロックにする MODIFY"));
+                return Err(unsupported(api, Kernel32Case::ModifyFixedToMoveable));
             }
             Ok(Reply::Return(handle))
         }
         Target::Fixed => {
             if bytes == 0 {
-                return Err(unsupported(api, "固定のブロックを 0 バイトにする"));
+                return Err(unsupported(api, Kernel32Case::ResizeFixedToZero));
             }
             match heap::resize_bytes(ctx, handle, bytes, zeroed, may_move)? {
                 Some(block) => Ok(Reply::Return(block)),
@@ -302,7 +303,7 @@ fn re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32, bytes:
         }
         Target::Moveable(block) if bytes == 0 => {
             if !may_move {
-                return Err(unsupported(api, "動かせる印の無い 0 バイトへの伸縮"));
+                return Err(unsupported(api, Kernel32Case::ResizeFixedToZeroWithoutMoveable));
             }
             if block.locks != 0 {
                 // 最後のエラーは変えない (guest/globalmem.golden の moveable.discard_locked)。
@@ -466,8 +467,8 @@ fn free(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
 pub(in crate::win) fn moveable_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
     match target(ctx, api, handle)? {
         Target::Moveable(Moveable { data: Some(data), size, .. }) => Ok((data, size)),
-        Target::Moveable(Moveable { data: None, .. }) => Err(unsupported(api, "捨てた動かせるブロック")),
-        Target::Fixed => Err(unsupported(api, "固定のブロック")),
+        Target::Moveable(Moveable { data: None, .. }) => Err(unsupported(api, Kernel32Case::DiscardedMoveableBlock)),
+        Target::Fixed => Err(unsupported(api, Kernel32Case::FixedBlock)),
     }
 }
 

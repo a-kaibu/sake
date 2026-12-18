@@ -1,5 +1,6 @@
 //! 待機 (kernel32 の WaitForSingleObject)。
 
+use crate::win::cases::Kernel32Case;
 use kome::{
     Deadline, Duration, Interruptible, WaitMode, WaitStart,
 };
@@ -46,10 +47,10 @@ fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (u3
         Some(Object::Thread(id)) => ctx.core().records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
         Some(Object::Mutex(key)) => return crate::win::kernel32::mutex::wait(ctx, key, deadline),
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
-            return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
+            return Err(unsupported(API, Kernel32Case::WaitFileOrConsole));
         }
-        Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
-        Some(Object::Process(_)) => return Err(unsupported(API, "プロセスのハンドルの待機")),
+        Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::WaitProcess)),
         None => return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED),
     };
     match or_limit(ctx.env().kernel.wait(thread, &[object], WaitMode::Any, deadline, Interruptible::No))? {

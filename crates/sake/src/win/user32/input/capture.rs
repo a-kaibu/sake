@@ -7,6 +7,7 @@
 //! WM_CAPTURECHANGED (0、新しく捕まえたウィンドウ) を送る。捕まえが替わると、カーソルの位置の WM_MOUSEMOVE を
 //! 新しい宛先へ積む (Windows 実機: ReleaseCapture の後でカーソルの下のウィンドウが受ける)。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
@@ -58,7 +59,7 @@ fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result
 fn set_capture(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     if ctx.dll().window(hwnd).is_none_or(|window| window.thread != at.thread) {
-        return Err(unsupported("SetCapture", "無いか別のスレッドのウィンドウか NULL"));
+        return Err(unsupported("SetCapture", User32Case::MissingOrForeignOrNullWindow));
     }
     let previous = ctx.dll().desktop.capture.map_or(0, |hwnd| hwnd.0);
     change(ctx, Some(Hwnd(hwnd)), previous)

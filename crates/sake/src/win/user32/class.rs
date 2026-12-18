@@ -1,6 +1,7 @@
 //! 通常のゲストクラスの登録と W の照会。A と W は同じ名前とアトムの表を使う。
 //! 手続きは登録した文字種でだけ返す。文字種をまたぐ手続きや CREATESTRUCT は作らない。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
 use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name};
@@ -36,20 +37,20 @@ pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) -> Re
     };
     let [style, proc_addr, class_extra, window_extra, instance, icon, cursor, background, menu_name, class_name] = fields;
     if style & !CS_KNOWN != 0 {
-        return Err(unsupported(API, "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC 以外の様式"));
+        return Err(unsupported(API, User32Case::OtherClassStyle));
     }
     if class_extra != 0 {
-        return Err(unsupported(API, "クラスの追加のバイト"));
+        return Err(unsupported(API, User32Case::ClassExtraBytes));
     }
     if window_extra > EXTRA_LIMIT {
-        return Err(unsupported(API, "1024 バイトを超えるウィンドウの追加のバイト"));
+        return Err(unsupported(API, User32Case::WindowExtraOver1024));
     }
     if menu_name != 0 {
-        return Err(unsupported(API, "メニューの名前"));
+        return Err(unsupported(API, User32Case::MenuName));
     }
     let text = match name(ctx, API, class_name)? {
         Ok(Ok(text)) => text,
-        Ok(Err(_)) => return Err(unsupported(API, "アトムで指定したクラスの名前")),
+        Ok(Err(_)) => return Err(unsupported(API, User32Case::ClassNameByAtom)),
         Err(reply) => return Ok(reply),
     };
     let class = Class {
@@ -116,17 +117,17 @@ fn wide_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result
         let unit = u16::from_le_bytes(bytes);
         if unit == 0 {
             if text.is_empty() || SYSTEM_CLASSES.contains(&text.as_slice()) {
-                return Err(unsupported(api, "空の名前またはシステムのクラス"));
+                return Err(unsupported(api, User32Case::EmptyNameOrSystemClass));
             }
             return Ok(Ok(text));
         }
         let Some(byte) = u8::try_from(unit).ok().filter(u8::is_ascii) else {
-            return Err(unsupported(api, "ASCII でないクラスの名前"));
+            return Err(unsupported(api, User32Case::NonAsciiClassName));
         };
         text.push(byte.to_ascii_uppercase());
         addr = addr.wrapping_add(2);
     }
-    Err(unsupported(api, "終端込みで 256 語を超えるクラスの名前"))
+    Err(unsupported(api, User32Case::ClassNameOver256Words))
 }
 
 /// # 契約
@@ -145,7 +146,7 @@ pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) ->
     };
     let [_, _, proc_addr, ..] = fields;
     let proc_image = ctx.core().guest_image_at(proc_addr).map(|(base, _, _)| base);
-    let input = wide_input(fields, ctx.core().image_base, proc_image).ok_or(unsupported(API, "実行ファイルの通常の WNDCLASSEXW 以外"))?;
+    let input = wide_input(fields, ctx.core().image_base, proc_image).ok_or(unsupported(API, User32Case::OtherWideClassForm))?;
     let key = match wide_key(ctx, API, input.name)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
@@ -178,27 +179,27 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
     let _at = ctx.at();
     const API: &str = "GetClassInfoExW";
     if instance == 0 || instance != ctx.core().image_base || class_name >> 16 == 0 {
-        return Err(unsupported(API, "実行ファイルの明示か文字列のクラス名でない照会"));
+        return Err(unsupported(API, User32Case::OtherClassQuery));
     }
     let key = match wide_key(ctx, API, class_name)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    let atom = ctx.dll().find_class(&key, instance).ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
+    let atom = ctx.dll().find_class(&key, instance).ok_or(unsupported(API, User32Case::OtherClassForm))?;
     let class = ctx.dll().classes.get(&atom).filter(|class| class.encoding == ClassEncoding::Wide)
-        .ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
+        .ok_or(unsupported(API, User32Case::OtherClassForm))?;
     let fields = wide_info(class, class_name);
     if !matches!(abi::read_value::<[u32; 1]>(ctx.core().process, ctx.env(), Va::new(wc)).or_fault()?, Ok([WNDCLASSEXW_LEN])) {
-        return Err(unsupported(API, "読めない cbSize または 48 でない cbSize"));
+        return Err(unsupported(API, User32Case::UnreadableOrWrongCbSize));
     }
-    let body = wc.checked_add(4).ok_or(unsupported(API, "書けない WNDCLASSEXW"))?;
+    let body = wc.checked_add(4).ok_or(unsupported(API, User32Case::UnwritableWndClassExW))?;
     let mut bytes = [0; core::mem::size_of::<[u32; 11]>()];
     let (slots, _) = bytes.as_chunks_mut::<4>();
     for (field, slot) in fields.into_iter().skip(1).zip(slots) {
         *slot = field.to_le_bytes();
     }
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(body), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, "書けない WNDCLASSEXW"));
+        return Err(unsupported(API, User32Case::UnwritableWndClassExW));
     }
     Ok(Reply::Return(u32::from(atom)))
 }
@@ -211,7 +212,7 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
 /// - 失敗: 何も変えない
 fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Option<u16>, End> {
     if user.messages.contains_key(&class.key) {
-        return Err(unsupported(api, "登録したメッセージと同じ名前"));
+        return Err(unsupported(api, User32Case::NameOfRegisteredMessage));
     }
     if user.find_class(&class.key, class.instance).is_some() {
         return Ok(None);
@@ -242,7 +243,7 @@ fn register(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Class) -> Res
 pub(super) fn require_ansi(api: &'static str, encoding: ClassEncoding) -> Result<(), End> {
     match encoding {
         ClassEncoding::Ansi => Ok(()),
-        ClassEncoding::Wide => Err(unsupported(api, "W で登録したクラス")),
+        ClassEncoding::Wide => Err(unsupported(api, User32Case::WideClass)),
     }
 }
 

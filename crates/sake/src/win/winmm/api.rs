@@ -1,5 +1,6 @@
 //! winmm の waveOut の関数の表と処理、通知のスレッドの一回分の処理 ([`service`])。
 
+use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, ProcessId, Resource, SignalOp, ThreadId, WaitMode, WaitStart};
 
@@ -123,7 +124,7 @@ fn wave_out_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, 
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn format(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<Result<Pcm, u32>, End> {
-    let words = read_words::<4>(process, env, addr)?.ok_or(unsupported(api, "読めない WAVEFORMATEX"))?;
+    let words = read_words::<4>(process, env, addr)?.ok_or(unsupported(api, WinmmCase::UnreadableWaveFormat))?;
     let [tag_channels, rate, avg, align_bits] = words;
     let [tag_low, tag_high, channels_low, channels_high] = tag_channels.to_le_bytes();
     let [align_low, align_high, bits_low, bits_high] = align_bits.to_le_bytes();
@@ -156,15 +157,15 @@ fn notify(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, kind: u32, callback: u32,
         CALLBACK_EVENT => match ctx.core().handles.get(Handle(callback)) {
             Some(Object::Event(object)) => Ok(Notify::Event(object)),
             Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
-                Err(unsupported(api, "イベントでないハンドルの CALLBACK_EVENT"))
+                Err(unsupported(api, WinmmCase::CallbackEventNotEvent))
             }
         },
         CALLBACK_WINDOW => {
-            if needs::window_exists(ctx, Hwnd(callback)) { Ok(Notify::Window(Hwnd(callback))) } else { Err(unsupported(api, "無いウィンドウの CALLBACK_WINDOW")) }
+            if needs::window_exists(ctx, Hwnd(callback)) { Ok(Notify::Window(Hwnd(callback))) } else { Err(unsupported(api, WinmmCase::CallbackWindowMissing)) }
         }
         CALLBACK_FUNCTION => Ok(Notify::Function { proc_addr: callback, instance }),
-        CALLBACK_THREAD => Err(unsupported(api, "CALLBACK_THREAD")),
-        _ => Err(unsupported(api, "知らない種類の通知")),
+        CALLBACK_THREAD => Err(unsupported(api, WinmmCase::CallbackThread)),
+        _ => Err(unsupported(api, WinmmCase::UnknownNotification)),
     }
 }
 
@@ -179,7 +180,7 @@ fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callba
     const API: &str = "waveOutOpen";
     let query = flags & WAVE_FORMAT_QUERY != 0;
     if flags & !(WAVE_FORMAT_QUERY | CALLBACK_TYPE) != 0 {
-        return Err(unsupported(API, "WAVE_ALLOWSYNC・WAVE_MAPPED・WAVE_FORMAT_DIRECT の指定"));
+        return Err(unsupported(API, WinmmCase::WaveOpenFlags));
     }
     // 調べる順は Windows 実機と同じ: 出力先の NULL、装置の番号、形式。
     if !query && out == 0 {
@@ -202,7 +203,7 @@ fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callba
     let (service, wake) = needs::spawn_service(ctx, Service::Wave, handle)?;
     let (winmm, core, env) = ctx.parts();
     if !write_word(core.process, env, out, handle)? {
-        return Err(unsupported(API, "書けない HWAVEOUT の出力先"));
+        return Err(unsupported(API, WinmmCase::UnwritableWaveOutOut));
     }
     winmm.services.insert(service, handle);
     winmm.waves.insert(handle, Wave { device: Device::new(pcm), notify, service, wake, calls: Default::default(), closed: false });
@@ -272,7 +273,7 @@ fn settle(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32) -> Result<Settled, End> {
         let mut bytes = vec![0u8; host_len(len)];
         // ゲストがバッファを外していれば、鳴らす音は無音とみなさずに実行を止める。
         if abi::read_into(core.process, env, Va::new(data), &mut bytes).or_fault()?.is_err() {
-            return Err(unsupported("waveOutWrite", "鳴らす前に読めなくなったバッファ"));
+            return Err(unsupported("waveOutWrite", WinmmCase::BufferUnreadableBeforePlay));
         }
         env.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(handle), at: now, bytes }));
     }
@@ -299,10 +300,10 @@ fn settle(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32) -> Result<Settled, End> {
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn mark_done(process: ProcessId, env: &mut Env<'_>, header: u32) -> Result<(), End> {
     let at = header.wrapping_add(FLAGS_AT);
-    let flags = read_words::<1>(process, env, at)?.ok_or(unsupported("waveOutWrite", "返す前に読めなくなった WAVEHDR"))?;
+    let flags = read_words::<1>(process, env, at)?.ok_or(unsupported("waveOutWrite", WinmmCase::WaveHeaderUnreadableBeforeReturn))?;
     let [flags] = flags;
     if !write_word(process, env, at, (flags | WHDR_DONE) & !WHDR_INQUEUE)? {
-        return Err(unsupported("waveOutWrite", "返す前に読めなくなった WAVEHDR"));
+        return Err(unsupported("waveOutWrite", WinmmCase::WaveHeaderUnreadableBeforeReturn));
     }
     Ok(())
 }
@@ -369,9 +370,9 @@ fn wave_out_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Rep
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn header(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, size: u32) -> Result<[u32; 4], End> {
     if size < WAVEHDR_LEN {
-        return Err(unsupported(api, "WAVEHDR より小さい大きさ"));
+        return Err(unsupported(api, WinmmCase::WaveHeaderTooSmall));
     }
-    let words = read_words::<6>(process, env, addr)?.ok_or(unsupported(api, "読めない WAVEHDR"))?;
+    let words = read_words::<6>(process, env, addr)?.ok_or(unsupported(api, WinmmCase::UnreadableWaveHeader))?;
     let [data, len, _, _, flags, loops] = words;
     Ok([data, len, flags, loops])
 }
@@ -383,7 +384,7 @@ fn header(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, s
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn set_flags(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, flags: u32) -> Result<(), End> {
-    if write_word(process, env, addr.wrapping_add(FLAGS_AT), flags)? { Ok(()) } else { Err(unsupported(api, "書けない WAVEHDR")) }
+    if write_word(process, env, addr.wrapping_add(FLAGS_AT), flags)? { Ok(()) } else { Err(unsupported(api, WinmmCase::UnwritableWaveHeader)) }
 }
 
 /// # 契約
@@ -443,17 +444,17 @@ fn wave_out_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (u32, u32,
         return Ok(Reply::Return(WAVERR_UNPREPARED));
     }
     if flags & (WHDR_BEGINLOOP | WHDR_ENDLOOP) != 0 {
-        return Err(unsupported(API, "WHDR_BEGINLOOP・WHDR_ENDLOOP (繰り返し)"));
+        return Err(unsupported(API, WinmmCase::WaveLoop));
     }
     let settled = settle(ctx, handle)?;
     let (winmm, core, env) = ctx.parts();
     let wave = winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?;
     if wave.device.queued(addr) {
-        return Err(unsupported(API, "列にあるバッファをもう一度送る"));
+        return Err(unsupported(API, WinmmCase::ResendQueuedBuffer));
     }
     let block = u32::from(wave.device.pcm().block());
     if !len.is_multiple_of(block) {
-        return Err(unsupported(API, "フレームの倍数でない長さ"));
+        return Err(unsupported(API, WinmmCase::LengthNotFrameMultiple));
     }
     set_flags(core.process, env, API, addr, (flags | WHDR_INQUEUE) & !WHDR_DONE)?;
     winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?.device.write(addr, data, len, settled);
@@ -540,9 +541,9 @@ fn wave_out_get_position(ctx: &mut Ctx<'_, '_, Winmm>, (handle, time, size): (u3
         return Ok(reply);
     }
     if size < MMTIME_LEN {
-        return Err(unsupported(API, "MMTIME より小さい大きさ"));
+        return Err(unsupported(API, WinmmCase::MmTimeTooSmall));
     }
-    let [kind] = read_words::<1>(core.process, env, time)?.ok_or(unsupported(API, "読めない MMTIME"))?;
+    let [kind] = read_words::<1>(core.process, env, time)?.ok_or(unsupported(API, WinmmCase::UnreadableMmTime))?;
     let now = env.kernel.now();
     let wave = winmm.waves.get(&handle).ok_or(state("装置が無い"))?;
     let bytes = wave.device.position(now);
@@ -551,15 +552,15 @@ fn wave_out_get_position(ctx: &mut Ctx<'_, '_, Winmm>, (handle, time, size): (u3
     let (kind, value) = match kind {
         TIME_BYTES | TIME_MS => (TIME_BYTES, bytes),
         TIME_SAMPLES => (TIME_SAMPLES, bytes.checked_div(u64::from(wave.device.pcm().block())).ok_or(state("フレームの大きさが 0"))?),
-        _ => return Err(unsupported(API, "TIME_MS・TIME_BYTES・TIME_SAMPLES 以外の単位")),
+        _ => return Err(unsupported(API, WinmmCase::OtherTimeUnit)),
     };
     if !write_word(core.process, env, time, kind)? {
-        return Err(unsupported(API, "書けない MMTIME"));
+        return Err(unsupported(API, WinmmCase::UnwritableMmTime));
     }
     // DWORD に収まらない位置は 2^32 で回る。
     let low = u32::try_from(value & 0xFFFF_FFFF).map_err(|_| state("下の 32 ビット"))?;
     if !write_word(core.process, env, time.wrapping_add(4), low)? {
-        return Err(unsupported(API, "書けない MMTIME"));
+        return Err(unsupported(API, WinmmCase::UnwritableMmTime));
     }
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }

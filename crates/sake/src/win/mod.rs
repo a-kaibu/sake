@@ -5,6 +5,8 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
+#[macro_use]
+pub mod cases;
 pub mod callback;
 mod calls;
 mod crt;

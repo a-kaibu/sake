@@ -75,7 +75,7 @@ pub enum Unsupported {
         /// 関数の名前。
         api: &'static str,
         /// 扱わない使い方。
-        case: &'static str,
+        case: crate::win::cases::Case,
     },
     /// 扱わない形の実行ファイル。
     Image(pe::Feature),

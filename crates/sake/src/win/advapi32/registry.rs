@@ -18,6 +18,7 @@
 //!
 //! 関数の値はエラーの番号 (0 が成功) で、最後のエラーは変えない。
 
+use crate::win::cases::Advapi32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
@@ -219,10 +220,10 @@ fn read_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> R
     if addr == 0 {
         return Ok(String::new());
     }
-    let bytes = abi::read_name(ctx.process(), ctx.env(), Va::new(addr), MAX_NAME, unsupported(api, "255 バイトを超える名前")).or_unsupported(api, "読めない名前")?;
+    let bytes = abi::read_name(ctx.process(), ctx.env(), Va::new(addr), MAX_NAME, unsupported(api, Advapi32Case::NameOver255Bytes)).or_unsupported(api, Advapi32Case::UnreadableName)?;
     match String::from_utf8(bytes) {
         Ok(text) if text.is_ascii() => Ok(text),
-        Ok(_) | Err(_) => Err(unsupported(api, "ASCII でない名前")),
+        Ok(_) | Err(_) => Err(unsupported(api, Advapi32Case::NonAsciiName)),
     }
 }
 
@@ -238,7 +239,7 @@ fn put(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, value: u32
     if addr == 0 {
         return Ok(());
     }
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(addr), value).or_fault()?.map_err(|_| unsupported(api, "書けない受け取り先"))
+    abi::write_u32(ctx.process(), ctx.env(), Va::new(addr), value).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnwritableReceiver))
 }
 
 /// ゲストへバイトを書く。
@@ -250,7 +251,7 @@ fn put(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, value: u32
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn put_bytes(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_fault()?.map_err(|_| unsupported(api, "書けない受け取り先"))
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnwritableReceiver))
 }
 
 /// ゲストから 32 ビットの値を読む。
@@ -262,7 +263,7 @@ fn put_bytes(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, byte
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
 fn read_arg(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> Result<u32, End> {
-    abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(addr)).or_fault()?.map_err(|_| unsupported(api, "読めない引数"))
+    abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(addr)).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnreadableArgs))
 }
 
 /// ハンドルのキー。
@@ -275,12 +276,12 @@ fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Resul
     match handle {
         HKEY_CURRENT_USER => return Ok(Some(USER_ROOT)),
         HKEY_LOCAL_MACHINE => return Ok(Some(MACHINE_ROOT)),
-        _ if handle >= PREDEFINED_FIRST => return Err(unsupported(api, "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー")),
+        _ if handle >= PREDEFINED_FIRST => return Err(unsupported(api, Advapi32Case::OtherPredefinedKey)),
         _ => {}
     }
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Key(id)) if ctx.dll().registry.node(id).is_some() => Ok(Some(id)),
-        Some(Object::Key(_)) => Err(unsupported(api, "消したキーのハンドル")),
+        Some(Object::Key(_)) => Err(unsupported(api, Advapi32Case::DeletedKeyHandle)),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
     }
 }
@@ -294,7 +295,7 @@ fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Resul
 fn parts<'a>(api: &'static str, name: &'a str) -> Result<Vec<&'a str>, End> {
     let parts: Vec<&str> = name.split('\\').collect();
     if parts.contains(&"") {
-        return Err(unsupported(api, "空の区切りのあるキーの名前"));
+        return Err(unsupported(api, Advapi32Case::KeyNameEmptySegment));
     }
     Ok(parts)
 }
@@ -310,7 +311,7 @@ fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &str) -> R
     match (node.children.get(&folded(name)), node.known) {
         (Some(id), _) => Ok(Some(*id)),
         (None, Known::All | Known::Names) => Ok(None),
-        (None, Known::Partial) => Err(unsupported(api, "Windows の持つキーの、中身を測っていない子")),
+        (None, Known::Partial) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
     }
 }
 
@@ -344,7 +345,7 @@ fn known_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result
     let Some(id) = resolve(ctx, api, key)? else { return Ok(None) };
     match ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.known {
         Known::All => Ok(Some(id)),
-        Known::Names | Known::Partial => Err(unsupported(api, "Windows の持つキーの値と並び")),
+        Known::Names | Known::Partial => Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder)),
     }
 }
 
@@ -406,14 +407,14 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, id: KeyId, resul
 fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, options, access, result): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegOpenKeyExA";
     if options != 0 {
-        return Err(unsupported(API, "0 でない options"));
+        return Err(unsupported(API, Advapi32Case::NonzeroOptions));
     }
     if access & 0x300 != 0 {
-        return Err(unsupported(API, "KEY_WOW64_32KEY・KEY_WOW64_64KEY"));
+        return Err(unsupported(API, Advapi32Case::Wow64KeyView));
     }
     let name = read_name(ctx, API, name)?;
     if name.is_empty() && key >= PREDEFINED_FIRST {
-        return Err(unsupported(API, "予め決まったキーを空の名前で開く"));
+        return Err(unsupported(API, Advapi32Case::PredefinedKeyEmptyName));
     }
     let Some(from) = resolve(ctx, API, key)? else {
         put(ctx, API, result, 0)?;
@@ -466,21 +467,21 @@ fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &s
 fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, class, options, access, security, result, disposition): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegCreateKeyExA";
     if reserved != 0 || options != 0 {
-        return Err(unsupported(API, "0 でない reserved・options"));
+        return Err(unsupported(API, Advapi32Case::NonzeroReservedOrOptions));
     }
     let class_name = read_name(ctx, API, class)?;
     if !class_name.is_empty() {
-        return Err(unsupported(API, "クラスの名前"));
+        return Err(unsupported(API, Advapi32Case::ClassName));
     }
     if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性"));
+        return Err(unsupported(API, Advapi32Case::SecurityAttributes));
     }
     if access & 0x300 != 0 {
-        return Err(unsupported(API, "KEY_WOW64_32KEY・KEY_WOW64_64KEY"));
+        return Err(unsupported(API, Advapi32Case::Wow64KeyView));
     }
     let name = read_name(ctx, API, name)?;
     if name.is_empty() {
-        return Err(unsupported(API, "空の名前"));
+        return Err(unsupported(API, Advapi32Case::EmptyName));
     }
     let Some(from) = resolve(ctx, API, key)? else {
         return Ok(Reply::Return(INVALID_HANDLE));
@@ -501,7 +502,7 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
     const API: &str = "RegCloseKey";
     match key {
         HKEY_CURRENT_USER | HKEY_LOCAL_MACHINE => return Ok(Reply::Return(SUCCESS)),
-        _ if key >= PREDEFINED_FIRST => return Err(unsupported(API, "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー")),
+        _ if key >= PREDEFINED_FIRST => return Err(unsupported(API, Advapi32Case::OtherPredefinedKey)),
         _ => {}
     }
     match ctx.core().handles.get(Handle(key)) {
@@ -522,7 +523,7 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
 fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
     let mut bytes = Vec::with_capacity(units.len().saturating_add(1));
     for unit in units {
-        bytes.push(u8::try_from(*unit).ok().filter(u8::is_ascii).ok_or(unsupported(api, "ASCII でない文字列の値"))?);
+        bytes.push(u8::try_from(*unit).ok().filter(u8::is_ascii).ok_or(unsupported(api, Advapi32Case::NonAsciiStringValue))?);
     }
     if bytes.last() != Some(&0) {
         bytes.push(0);
@@ -578,10 +579,10 @@ fn answer_of(api: &'static str, data: &Data) -> Result<Answer, End> {
 fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kind, data, size): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegQueryValueExA";
     if reserved != 0 {
-        return Err(unsupported(API, "reserved"));
+        return Err(unsupported(API, Advapi32Case::Reserved));
     }
     if data != 0 && size == 0 {
-        return Err(unsupported(API, "大きさの無い受け取り先"));
+        return Err(unsupported(API, Advapi32Case::SizelessOut));
     }
     let name = read_name(ctx, API, name)?;
     let Some(id) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
@@ -622,10 +623,10 @@ fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, k
 fn stored_of(api: &'static str, kind: u32, bytes: Vec<u8>) -> Result<Data, End> {
     match kind {
         REG_SZ if bytes.is_ascii() => Ok(Data::Text(bytes.iter().map(|byte| u16::from(*byte)).collect())),
-        REG_SZ => Err(unsupported(api, "ASCII でない文字列")),
-        REG_DWORD if bytes.len() != 4 => Err(unsupported(api, "4 バイトでない REG_DWORD")),
+        REG_SZ => Err(unsupported(api, Advapi32Case::NonAsciiString)),
+        REG_DWORD if bytes.len() != 4 => Err(unsupported(api, Advapi32Case::RegDwordNotFourBytes)),
         REG_DWORD | REG_BINARY => Ok(Data::Bytes(kind, bytes)),
-        _ => Err(unsupported(api, "REG_SZ・REG_DWORD・REG_BINARY 以外の種類")),
+        _ => Err(unsupported(api, Advapi32Case::OtherValueType)),
     }
 }
 
@@ -638,11 +639,11 @@ fn stored_of(api: &'static str, kind: u32, bytes: Vec<u8>) -> Result<Data, End> 
 fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kind, data, size): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegSetValueExA";
     if reserved != 0 {
-        return Err(unsupported(API, "reserved"));
+        return Err(unsupported(API, Advapi32Case::Reserved));
     }
     let name = read_name(ctx, API, name)?;
     let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_fault()?.map_err(|_| unsupported(API, "読めない引数"))?;
+    abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_fault()?.map_err(|_| unsupported(API, Advapi32Case::UnreadableArgs))?;
     let stored = stored_of(API, kind, bytes)?;
     let Some(node) = known_node_mut(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     match node.value_index(&name) {
@@ -678,7 +679,7 @@ fn reg_flush_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
 fn reg_enum_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, reserved, class, class_len, time): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegEnumKeyExA";
     if reserved != 0 || class != 0 || class_len != 0 || time != 0 {
-        return Err(unsupported(API, "reserved・クラス・時刻の受け取り先"));
+        return Err(unsupported(API, Advapi32Case::ReservedClassOrTimeOut));
     }
     let Some(id) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let children = &ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.children;
@@ -707,14 +708,14 @@ fn reg_delete_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) ->
     const API: &str = "RegDeleteKeyA";
     let name = read_name(ctx, API, name)?;
     if name.is_empty() {
-        return Err(unsupported(API, "空の名前"));
+        return Err(unsupported(API, Advapi32Case::EmptyName));
     }
     let Some(from) = resolve(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let Some(id) = walk(&ctx.dll().registry, API, from, &name)? else { return Ok(Reply::Return(FILE_NOT_FOUND)) };
     let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
     match node.known {
         Known::All => {}
-        Known::Names | Known::Partial => return Err(unsupported(API, "Windows の持つキーの値と並び")),
+        Known::Names | Known::Partial => return Err(unsupported(API, Advapi32Case::WindowsKeyValuesAndOrder)),
     }
     if !node.children.is_empty() {
         return Ok(Reply::Return(ACCESS_DENIED));

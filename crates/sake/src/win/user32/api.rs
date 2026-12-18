@@ -1,5 +1,6 @@
 //! user32 の関数の表と、クラス・ウィンドウの関数。メッセージとタイマの関数は [`super::msg`]。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -117,7 +118,7 @@ pub(crate) fn guest_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'s
     if addr >> 16 == 0 {
         return Ok(Ok(Err(u16::try_from(addr).unwrap_or(0))));
     }
-    Ok(abi::read_name(process, env, Va::new(addr), NAME_LIMIT.saturating_sub(1), unsupported(api, "256 バイトを超える名前")).or_raise(at)?.map(Ok))
+    Ok(abi::read_name(process, env, Va::new(addr), NAME_LIMIT.saturating_sub(1), unsupported(api, User32Case::NameOver256Bytes)).or_raise(at)?.map(Ok))
 }
 
 /// 文脈のスレッドから読む [`guest_name`]。
@@ -193,7 +194,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     let _at = ctx.at();
     const API: &str = "GetClassInfoA";
     if instance == 0 {
-        return Err(unsupported(API, "NULL のモジュール (システムのクラスを問う)"));
+        return Err(unsupported(API, User32Case::NullModuleSystemClass));
     }
     let found = match name(ctx, API, class_name)? {
         Ok(Ok(text)) => ctx.dll().find_class(&class_key(&text), instance),
@@ -205,13 +206,13 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     };
     require_ansi(API, class.encoding)?;
     if class.icon_replaced {
-        return Err(unsupported(API, "SetClassLongA で替えたアイコンのクラス (実機は別のハンドルを書く)"));
+        return Err(unsupported(API, User32Case::ClassIconReplaced));
     }
     let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
     let bytes: Vec<u8> = fields.iter().flat_map(|word| word.to_le_bytes()).collect();
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(wc), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, "書けない WNDCLASSA"));
+        return Err(unsupported(API, User32Case::UnwritableWndClassA));
     }
     Ok(Reply::Return(u32::from(atom)))
 }
@@ -250,24 +251,24 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, menu, instance, _param] = args;
     let placement = super::frame::placement(style, ex_style, [x, y, cx, cy])?;
     if parent != 0 {
-        return Err(unsupported(API, "親・持ち主の指定"));
+        return Err(unsupported(API, User32Case::ParentOrOwner));
     }
     if menu != 0 {
         if !placement.overlapped {
-            return Err(unsupported(API, "メニューつきのポップアップ"));
+            return Err(unsupported(API, User32Case::PopupWithMenu));
         }
         if ctx.dll().menus.get(menu).is_none() {
-            return Err(unsupported(API, "メニューでないメニューのハンドル"));
+            return Err(unsupported(API, User32Case::NotMenuMenuHandle));
         }
         if ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu)) {
-            return Err(unsupported(API, "他のウィンドウのメニュー"));
+            return Err(unsupported(API, User32Case::OtherWindowMenu));
         }
     }
     let atom = match name(ctx, API, class_name)? {
         Ok(Ok(text)) => {
             let key = class_key(&text);
             if SYSTEM_CLASSES.contains(&key.as_slice()) {
-                return Err(unsupported(API, "システムのウィンドウクラス"));
+                return Err(unsupported(API, User32Case::SystemClass));
             }
             ctx.dll().find_class(&key, instance)
         }
@@ -342,7 +343,7 @@ fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, icon: u32, overla
     let system = super::icons::shared_icon(super::cursor::Hcursor(icon));
     let known = icon == 0 || system == Some(IDI_APPLICATION) || super::rescursor::is_loaded_icon(ctx.dll(), super::cursor::Hcursor(icon));
     if !known {
-        return Err(unsupported(api, "測っていないクラスのアイコン"));
+        return Err(unsupported(api, User32Case::UnmeasuredClassIcon));
     }
     if ctx.dll_mut().metrics.first(api)? {
         return Ok(Some(WinError::SUCCESS));
@@ -376,7 +377,7 @@ fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: 
         }
         CreateStep::NcCreate => {
             if result == 0 {
-                return Err(unsupported(API, "WM_NCCREATE か WM_CREATE が作成を拒む"));
+                return Err(unsupported(API, User32Case::CreateRefused));
             }
             let rect = window.window.bytes().to_vec();
             // スレッドの最初のウィンドウ (他のウィンドウが無い) は、WM_NCCREATE の後、WM_NCCALCSIZE の前に最後のエラーが 0 になる
@@ -394,7 +395,7 @@ fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: 
         }
         CreateStep::Create => {
             if result == u32::MAX {
-                return Err(unsupported(API, "WM_NCCREATE か WM_CREATE が作成を拒む"));
+                return Err(unsupported(API, User32Case::CreateRefused));
             }
             if window.size_pending {
                 return Ok(created_window(ctx, hwnd));
@@ -448,7 +449,7 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
     }
     match window.life {
         Life::Alive => {}
-        Life::Creating | Life::Destroying => return Err(unsupported(API, "作成か破棄の途中のウィンドウの破棄")),
+        Life::Creating | Life::Destroying => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
     }
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.life = Life::Destroying;
@@ -509,7 +510,7 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
     if ctx.dll().desktop.active == Some(hwnd) {
         let others = ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.visible);
         if others {
-            return Err(unsupported(API, "他に見えるウィンドウがあるときの活性のウィンドウの破棄"));
+            return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
         }
         let behind = ctx.dll().desktop.behind;
         ctx.dll_mut().desktop.active = None;
@@ -642,7 +643,7 @@ fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u3
         GWL_USERDATA => core::mem::replace(&mut window.user_data, value),
         GWL_STYLE => return super::place::set_style(ctx, Hwnd(hwnd), value),
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID | GWL_EXSTYLE => {
-            return Err(unsupported(API, "様式・モジュール・親・番号の書き換え"));
+            return Err(unsupported(API, User32Case::RewriteStyleModuleParentId));
         }
         offset => {
             let Some(old) = extra_word(&window.extra, offset) else {

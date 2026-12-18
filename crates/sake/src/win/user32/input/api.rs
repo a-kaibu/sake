@@ -5,6 +5,7 @@
 //! WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED を送り、
 //! 0 を返す。見えるウィンドウへの SW_SHOW は何も送らず 0x18 を返す。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
@@ -75,9 +76,9 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 /// - 失敗: 何も変えない
 fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
     let at = ctx.at();
-    let window = ctx.dll().window(hwnd).ok_or_else(|| unsupported(api, "無いウィンドウ"))?;
+    let window = ctx.dll().window(hwnd).ok_or_else(|| unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
-        return Err(unsupported(api, "別のスレッドのウィンドウ"));
+        return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
     Ok(window)
 }
@@ -98,7 +99,7 @@ pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: 
     let Some(active) = ctx.dll().desktop.active else { return Ok(OTHER_APP_THREAD) };
     let thread = ctx.dll().window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
     if thread == at.thread && active != hwnd {
-        return Err(unsupported(api, "同じスレッドの別のウィンドウからの活性化"));
+        return Err(unsupported(api, User32Case::ActivateFromSameThreadWindow));
     }
     let previous = ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     ctx.dll_mut().desktop.active = None;
@@ -130,11 +131,11 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     match (visible, command) {
         (true, SW_SHOW) => return Ok(Reply::Return(WAS_VISIBLE)),
         (false, SW_SHOW | SW_SHOWNORMAL) => {}
-        (true, SW_SHOWNORMAL) => return Err(unsupported(API, "見えるウィンドウへの SW_SHOWNORMAL")),
-        (_, _) => return Err(unsupported(API, "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定")),
+        (true, SW_SHOWNORMAL) => return Err(unsupported(API, User32Case::ShowNormalVisible)),
+        (_, _) => return Err(unsupported(API, User32Case::OtherShowCommand)),
     }
     if !ctx.dll().desktop.focused {
-        return Err(unsupported(API, "他のアプリが前面のときにウィンドウを見せる"));
+        return Err(unsupported(API, User32Case::ShowForegroundElsewhere));
     }
     let handle = Hwnd(hwnd);
     let previous = take_activation(ctx, API, handle)?;
@@ -177,20 +178,20 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     let at = ctx.at();
     const API: &str = "ShowWindow";
     if command != SW_SHOWDEFAULT {
-        return Err(unsupported(API, "枠つきのウィンドウへの SW_SHOWDEFAULT の他の表示の指定"));
+        return Err(unsupported(API, User32Case::OtherShowForFramed));
     }
     let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
     if window.visible {
-        return Err(unsupported(API, "見える枠つきのウィンドウを見せる"));
+        return Err(unsupported(API, User32Case::ShowVisibleFramed));
     }
     if window.menu.is_none() {
-        return Err(unsupported(API, "メニューの行の無い枠つきのウィンドウを見せる"));
+        return Err(unsupported(API, User32Case::ShowFramedWithoutMenuBar));
     }
     if !window.size_pending {
-        return Err(unsupported(API, "WM_SIZE と WM_MOVE を送った後の枠つきのウィンドウを見せる"));
+        return Err(unsupported(API, User32Case::ShowFramedAfterSizeMove));
     }
     if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
-        return Err(unsupported(API, "他のアプリが前面でないか活性のウィンドウがあるときに枠つきのウィンドウを見せる"));
+        return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
     let client = window.client;
     let (width, height) = client.size();
@@ -236,10 +237,10 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
     const API: &str = "SetForegroundWindow";
     let window = own_window(ctx, API, hwnd)?;
     if !window.visible {
-        return Err(unsupported(API, "隠れたウィンドウ"));
+        return Err(unsupported(API, User32Case::HiddenWindow));
     }
     if !ctx.dll().desktop.focused {
-        return Err(unsupported(API, "他のアプリが前面のとき"));
+        return Err(unsupported(API, User32Case::ForegroundElsewhere));
     }
     let handle = Hwnd(hwnd);
     match ctx.dll().desktop.active {
@@ -248,7 +249,7 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
         }
         Some(active) if active == handle => return Ok(Reply::Return(TRUE)),
         Some(_) => {}
-        None => return Err(unsupported(API, "活性のウィンドウが無いとき")),
+        None => return Err(unsupported(API, User32Case::NoActiveWindow)),
     }
     let previous = take_activation(ctx, API, handle)?;
     let steps = activation_steps(ctx.dll(), handle, previous)?;
@@ -290,7 +291,7 @@ pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>,
         (true, Some(active)) => Ok(Reply::Return(active.0)),
         // まだ活性のウィンドウが無い: 前面は他のアプリのウィンドウ (Windows 実機 guest/sdlwindow.golden)。
         (true, None) => Ok(Reply::Return(OTHER_APP_WINDOW)),
-        (false, _) => Err(unsupported("GetForegroundWindow", "他のアプリのウィンドウが前面のとき")),
+        (false, _) => Err(unsupported("GetForegroundWindow", User32Case::OtherAppWindowForeground)),
     }
 }
 
@@ -304,7 +305,7 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
     let at = ctx.at();
     const API: &str = "SetFocus";
     if hwnd == 0 {
-        return Err(unsupported(API, "NULL (フォーカスを外す)"));
+        return Err(unsupported(API, User32Case::NullFocus));
     }
     own_window(ctx, API, hwnd)?;
     let handle = Hwnd(hwnd);
@@ -312,9 +313,9 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
     let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus;
     match current {
         Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
-        Some(_) => Err(unsupported(API, "別のウィンドウからのフォーカスの移動")),
+        Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
         None if ctx.dll().desktop.active == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
-        None => Err(unsupported(API, "活性でないウィンドウ")),
+        None => Err(unsupported(API, User32Case::InactiveWindow)),
     }
 }
 
@@ -342,7 +343,7 @@ pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y)
         if ctx.dll().window_at(Point { x, y }).is_none() {
             return Ok(Reply::Return(TRUE));
         }
-        return Err(unsupported("SetCursorPos", "ウィンドウの上で位置の変わらない SetCursorPos"));
+        return Err(unsupported("SetCursorPos", User32Case::SetCursorPosSameSpot));
     }
     let (user, core, env) = ctx.parts();
     input::move_cursor(user, core.process, env, x, y)?;
@@ -369,7 +370,7 @@ pub(in crate::win::user32) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point
 /// - 失敗: 何も変えない
 pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
-    let vk = u8::try_from(vk).map_err(|_| unsupported("GetKeyState", "256 以上の仮想キー"))?;
+    let vk = u8::try_from(vk).map_err(|_| unsupported("GetKeyState", User32Case::VirtualKeyAbove255))?;
     let value = ctx.dll().queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk)));
     Ok(Reply::Return(value))
 }
@@ -381,7 +382,7 @@ pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): 
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(in crate::win::user32) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
-    let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", "256 以上の仮想キー"))?;
+    let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", User32Case::VirtualKeyAbove255))?;
     Ok(Reply::Return(ctx.dll_mut().desktop.keys.async_state(Vk(vk))))
 }
 
@@ -438,35 +439,35 @@ fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
     match raw_input(words) {
         RawInput::Keyboard(KeybdInput { vk, scan, flags, time }) => {
             if time != 0 {
-                return Err(unsupported(API, "時刻を指定した INPUT"));
+                return Err(unsupported(API, User32Case::TimedInput));
             }
             if flags & !(KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP | KEYEVENTF_UNICODE) != 0 {
-                return Err(unsupported(API, "KEYEVENTF_SCANCODE と知らない KEYEVENTF の組"));
+                return Err(unsupported(API, User32Case::OtherKeyEventFlags));
             }
             let down = flags & KEYEVENTF_KEYUP == 0;
             if flags & KEYEVENTF_UNICODE != 0 {
                 if vk != 0 || flags & KEYEVENTF_EXTENDEDKEY != 0 {
-                    return Err(unsupported(API, "仮想キーか拡張キーを伴う KEYEVENTF_UNICODE"));
+                    return Err(unsupported(API, User32Case::UnicodeWithVirtualKey));
                 }
                 return Ok(InputEvent::Text { unit: scan, down });
             }
-            let vk = u8::try_from(vk).map_err(|_| unsupported(API, "256 以上の仮想キー"))?;
-            let code = u8::try_from(scan).map_err(|_| unsupported(API, "8 ビットを超える走査コード"))?;
+            let vk = u8::try_from(vk).map_err(|_| unsupported(API, User32Case::VirtualKeyAbove255))?;
+            let code = u8::try_from(scan).map_err(|_| unsupported(API, User32Case::ScanCodeOver8Bits))?;
             Ok(InputEvent::Key { vk: Vk(vk), scan: Scan { code, extended: flags & KEYEVENTF_EXTENDEDKEY != 0 }, down })
         }
         RawInput::Mouse(MouseInput { data, flags, time }) => {
             if time != 0 {
-                return Err(unsupported(API, "時刻を指定した INPUT"));
+                return Err(unsupported(API, User32Case::TimedInput));
             }
             let mut found = MOUSE_FLAGS.iter().filter(|(flag, _)| flags & flag != 0);
             let known = MOUSE_FLAGS.iter().fold(0, |all, (flag, _)| all | flag);
             match (found.next(), found.next(), flags & !known) {
                 (Some((_, Some((button, down)))), None, 0) => Ok(InputEvent::Button { button: *button, down: *down }),
-                (Some((_, None)), None, 0) => Ok(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, "16 ビットを超えるホイールの量"))? }),
-                (_, _, _) => Err(unsupported(API, "ボタンかホイールの一つ以外の MOUSEEVENTF (移動・XBUTTON・横のホイール・組)")),
+                (Some((_, None)), None, 0) => Ok(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, User32Case::WheelOver16Bits))? }),
+                (_, _, _) => Err(unsupported(API, User32Case::OtherMouseEvent)),
             }
         }
-        RawInput::Other => Err(unsupported(API, "INPUT_HARDWARE と知らない種類の INPUT")),
+        RawInput::Other => Err(unsupported(API, User32Case::OtherInputType)),
     }
 }
 
@@ -484,7 +485,7 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if count > INPUT_LIMIT {
-        return Err(unsupported(API, "1024 個を超える INPUT"));
+        return Err(unsupported(API, User32Case::InputsOver1024));
     }
     let mut events = Vec::new();
     for index in 0..count {
@@ -517,7 +518,7 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
     };
     match message {
         WM_KEYUP => return Ok(Reply::Return(TRUE)),
-        WM_SYSKEYDOWN | WM_SYSKEYUP => return Err(unsupported(API, "WM_SYSKEYDOWN・WM_SYSKEYUP")),
+        WM_SYSKEYDOWN | WM_SYSKEYUP => return Err(unsupported(API, User32Case::SysKeyMessage)),
         WM_KEYDOWN => {}
         _ => return Ok(Reply::Return(FALSE)),
     }
@@ -526,12 +527,12 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
     let unit = if wparam == u32::from(VK_PACKET.0) {
         Some(queue.packet)
     } else {
-        let vk = u8::try_from(wparam).map_err(|_| unsupported(API, "256 以上の仮想キー"))?;
+        let vk = u8::try_from(wparam).map_err(|_| unsupported(API, User32Case::VirtualKeyAbove255))?;
         us_char(Vk(vk), &queue.keys).map(u16::from)
     };
     if let Some(unit) = unit {
         if unit > 0x7F {
-            return Err(unsupported(API, "ASCII 以外の文字 (コードページの変換)"));
+            return Err(unsupported(API, User32Case::NonAsciiCodePageChar));
         }
         let (user, core, env) = ctx.parts();
         post(user, core.process, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;

@@ -1,5 +1,6 @@
 //! kernel32 の CloseHandle。ハンドルを表から消し、指すものを種類ごとに放す。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
@@ -25,7 +26,7 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
     let process = ctx.process();
     pseudo("CloseHandle", handle)?;
     if let Some(Object::Key(_)) = ctx.core().handles.get(Handle(handle)) {
-        return Err(unsupported("CloseHandle", "レジストリのキーのハンドル"));
+        return Err(unsupported("CloseHandle", Kernel32Case::RegistryKeyHandle));
     }
     match ctx.parts().1.handles.remove(Handle(handle)) {
         None => ctx.fail(WinError::INVALID_HANDLE, FALSE),

@@ -20,6 +20,7 @@
 //! 測っていない使い方 (無いウィンドウ、別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子の
 //! ウィンドウなど)) は `Unsupported`。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
@@ -56,12 +57,12 @@ const SWP_CALC: u32 = SWP_FRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SW
 /// - 後: 列を始められる
 /// - 失敗: 何も変えない
 fn framable(ctx: &Ctx<'_, '_, User>, api: &'static str, at: At, hwnd: u32) -> Result<(), End> {
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
-        return Err(unsupported(api, "別のスレッドのウィンドウ"));
+        return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
     if window.visible {
-        return Err(unsupported(api, "見えるウィンドウ"));
+        return Err(unsupported(api, User32Case::VisibleWindow));
     }
     crate::win::user32::frame::window_insets(api, window)?;
     Ok(())

@@ -4,6 +4,7 @@
 //! waveOut の音は、出し終えた区画ごとに ReleaseSemaphore し、音のスレッドがそれを待つ
 //! (guest/semaphore.golden)。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec};
 
@@ -31,10 +32,10 @@ pub static APIS: [Api; 2] = [
 fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maximum, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateSemaphoreA";
     if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
+        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
     }
     if name != 0 {
-        return Err(unsupported(API, "名前つきのセマフォ"));
+        return Err(unsupported(API, Kernel32Case::NamedSemaphore));
     }
     let (initial, maximum) = (initial.cast_signed(), maximum.cast_signed());
     if maximum <= 0 || initial < 0 || initial > maximum {

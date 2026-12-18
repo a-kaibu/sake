@@ -4,6 +4,7 @@
 //! Windows と同じく名前を見ずに NULL と ERROR_RESOURCE_DATA_NOT_FOUND を返す (guest/image.golden)。
 //! 資源のディレクトリのあるモジュール、系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -60,19 +61,19 @@ impl crate::win::Core {
 fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, _name, kind, _cx, _cy, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LoadImageA";
     if hinst == 0 {
-        return Err(unsupported(API, "hinst が NULL の系の像"));
+        return Err(unsupported(API, User32Case::NullInstanceSystemImage));
     }
     if flags & LR_LOADFROMFILE != 0 {
-        return Err(unsupported(API, "LR_LOADFROMFILE"));
+        return Err(unsupported(API, User32Case::LoadFromFile));
     }
     if kind > IMAGE_LAST {
-        return Err(unsupported(API, "IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類"));
+        return Err(unsupported(API, User32Case::OtherImageType));
     }
     let Some(resources) = ctx.core().resources_of(hinst) else {
-        return Err(unsupported(API, "実行ファイルとゲストの DLL でないハンドル"));
+        return Err(unsupported(API, User32Case::NotImageHandle));
     };
     if resources.is_some() {
-        return Err(unsupported(API, "資源のディレクトリのあるモジュールの像"));
+        return Err(unsupported(API, User32Case::ModuleImageWithResources));
     }
     ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0)
 }
@@ -115,27 +116,27 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
     const API: &str = "LoadStringA";
     let size = i32::from_ne_bytes(size.to_ne_bytes());
     let Ok(room) = u32::try_from(size) else {
-        return Err(unsupported(API, "負の長さ"));
+        return Err(unsupported(API, User32Case::NegativeLength));
     };
     let text = string_resource(StringApi::Ansi, ctx, hinst, id)?;
     if room == 0 {
         return match text {
             Some(text) if !text.is_empty() => Ok(Reply::Return(u32::MAX)),
-            _ => Err(unsupported(API, "長さ 0 で無い文字列")),
+            _ => Err(unsupported(API, User32Case::ZeroLengthMissingString)),
         };
     }
     let units = text.as_deref().unwrap_or_default();
-    let bytes = ansi(units, ctx.core().code_page).ok_or(unsupported(API, "ANSI にできない文字"))?;
+    let bytes = ansi(units, ctx.core().code_page).ok_or(unsupported(API, User32Case::CharNotAnsi))?;
     let keep = usize::try_from(room.saturating_sub(1)).unwrap_or(usize::MAX).min(bytes.len());
     if keep < bytes.len() && ctx.core().code_page == CodePage::Japanese && !units.iter().all(|unit| *unit < 0x80) {
-        return Err(unsupported(API, "932 で ASCII でない文字列の切り詰め"));
+        return Err(unsupported(API, User32Case::TruncateNonAscii932));
     }
     let mut written = bytes.get(..keep).unwrap_or_default().to_vec();
     written.push(0);
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &written).or_fault()?.is_err() {
-        return Err(unsupported(API, "書けない受け取り先"));
+        return Err(unsupported(API, User32Case::UnwritableReceiver));
     }
-    let count = u32::try_from(keep).map_err(|_| unsupported(API, "4 GiB を超える文字列"))?;
+    let count = u32::try_from(keep).map_err(|_| unsupported(API, User32Case::StringOver4GiB))?;
     match text {
         None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
         Some(_) => Ok(Reply::Return(count)),
@@ -152,12 +153,12 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
 /// - 失敗: 変えうる ctx — 書けない受け取り先の範囲は何も書かない。成功後の最後のエラーの設定で止まりうる
 fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LoadStringW";
-    let room = u32::try_from(size.cast_signed()).map_err(|_| unsupported(API, "負の長さ"))?;
-    let room = NonZeroU32::new(room).ok_or(unsupported(API, "長さ 0 のポインター返却"))?;
+    let room = u32::try_from(size.cast_signed()).map_err(|_| unsupported(API, User32Case::NegativeLength))?;
+    let room = NonZeroU32::new(room).ok_or(unsupported(API, User32Case::ZeroLengthPointerReturn))?;
     let text = string_resource(StringApi::Wide, ctx, hinst, id)?;
     let units = text.as_deref().unwrap_or_default();
     let (bytes, count) = wide_bytes(units, room);
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_unsupported(API, "書けない受け取り先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_unsupported(API, User32Case::UnwritableReceiver)?;
     match text {
         None => ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0),
         Some(_) => Ok(Reply::Return(count)),
@@ -198,19 +199,19 @@ fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: 
     let name = api.name();
     let module = if hinst == 0 { ctx.core().image_base } else { hinst };
     let Some(resources) = ctx.core().resources_of(module) else {
-        return Err(unsupported(name, "実行ファイルとゲストの DLL でないハンドル"));
+        return Err(unsupported(name, User32Case::NotImageHandle));
     };
     let Some(resources) = resources else {
-        return Err(unsupported(name, "資源のディレクトリの無いモジュール"));
+        return Err(unsupported(name, User32Case::ModuleWithoutResources));
     };
     if !resources.has_kind(&Key::Id(RT_STRING)) {
-        return Err(unsupported(name, "文字列の表の無いモジュール"));
+        return Err(unsupported(name, User32Case::ModuleWithoutStringTable));
     }
-    let block = u16::try_from(((id & 0xFFFF) / BLOCK).saturating_add(1)).map_err(|_| unsupported(name, "塊の番号"))?;
+    let block = u16::try_from(((id & 0xFFFF) / BLOCK).saturating_add(1)).map_err(|_| unsupported(name, User32Case::BlockNumber))?;
     match resources.languages(&Key::Id(RT_STRING), &Key::Id(block)) {
         [] => Ok(None),
         [data] => block_string(api, ctx, module, *data, id % BLOCK).map(Some),
-        _ => Err(unsupported(name, "複数の言語のある文字列の表")),
+        _ => Err(unsupported(name, User32Case::MultilingualStringTable)),
     }
 }
 
@@ -225,25 +226,25 @@ fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: 
 fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: crate::pe::Data, index: u32) -> Result<Vec<u16>, End> {
     let name = api.name();
     if data.size > BLOCK_LIMIT {
-        return Err(unsupported(name, "大きすぎる文字列の表の塊"));
+        return Err(unsupported(name, User32Case::StringBlockTooLarge));
     }
     let mut bytes = vec![0u8; host_len(data.size)];
     // PE の資源表は RVA + 大きさをイメージ内に収め、module はその 32 ビット範囲の基底。
     // 従来通り VA を作り、Memory::read が指定範囲を改めて検査する。
     let at = Va::new(module.wrapping_add(data.rva));
     if abi::read_into(ctx.core().process, ctx.env(), at, &mut bytes).or_fault()?.is_err() {
-        return Err(unsupported(name, "読めない文字列の表の塊"));
+        return Err(unsupported(name, User32Case::UnreadableStringBlock));
     }
     let (pairs, remainder) = bytes.as_chunks::<2>();
     if matches!(api, StringApi::Wide) && !remainder.is_empty() {
-        return Err(unsupported(name, "壊れた文字列の表の塊"));
+        return Err(unsupported(name, User32Case::BrokenStringBlock));
     }
     let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
     let slots = match api {
         StringApi::Ansi => index.saturating_add(1),
         StringApi::Wide => BLOCK,
     };
-    let text = block_entry(&units, index, slots).ok_or(unsupported(name, "壊れた文字列の表の塊"))?;
+    let text = block_entry(&units, index, slots).ok_or(unsupported(name, User32Case::BrokenStringBlock))?;
     Ok(text.to_vec())
 }
 

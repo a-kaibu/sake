@@ -14,6 +14,7 @@
 
 pub mod jpeg;
 
+use crate::win::cases::Oleaut32Case;
 use crate::win::abi::{self, Guest};
 
 use crate::win::api::{Api, api, unsupported};
@@ -86,10 +87,10 @@ pub type Pictures = Counted<Picture>;
 /// - 拒む: 大きすぎる数なら `End`
 /// - 後: MulDiv(画素, 2540, 96) (0 から遠い側へ丸める) @test(sake::olepicture olepicture::the_default_host_matches_windows)
 fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
-    let pixels = i32::try_from(pixels).map_err(|_| unsupported(api, "大きすぎる絵"))?;
+    let pixels = i32::try_from(pixels).map_err(|_| unsupported(api, Oleaut32Case::PictureTooLarge))?;
     let value = crate::win::kernel32::muldiv::mul_div(pixels, HIMETRIC_INCH, SCREEN_DPI);
     if value < 0 {
-        return Err(unsupported(api, "大きすぎる絵"));
+        return Err(unsupported(api, Oleaut32Case::PictureTooLarge));
     }
     Ok(value)
 }
@@ -105,20 +106,20 @@ fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
 fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, iid, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OleLoadPicture";
     let Some(memory) = crate::win::oleaut32::needs::hglobal(ctx, stream) else {
-        return Err(unsupported(API, "CreateStreamOnHGlobal の流れでない IStream"));
+        return Err(unsupported(API, Oleaut32Case::StreamNotFromHglobal));
     };
     if size != 0 {
-        return Err(unsupported(API, "0 でない lSize"));
+        return Err(unsupported(API, Oleaut32Case::NonzeroSizeArg));
     }
     if run_mode != 0 {
-        return Err(unsupported(API, "fRunmode が TRUE"));
+        return Err(unsupported(API, Oleaut32Case::RunMode));
     }
     let mut guid = [0u8; 16];
     if abi::read_into(ctx.process(), ctx.env(), Va::new(iid), &mut guid).or_fault()?.is_err() {
-        return Err(unsupported(API, "読めない IID"));
+        return Err(unsupported(API, Oleaut32Case::UnreadableIid));
     }
     if guid != IID_IPICTURE {
-        return Err(unsupported(API, "IID_IPicture でない IID"));
+        return Err(unsupported(API, Oleaut32Case::OtherPictureIid));
     }
     let (data, len) = crate::win::oleaut32::needs::picture_contents(ctx, API, memory)?;
     let mut bytes = vec![0u8; crate::guest::host_len(len)];
@@ -146,7 +147,7 @@ fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, ii
 /// - 後: その絵
 /// - 失敗: 何も変えない
 fn picture(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32) -> Result<Picture, End> {
-    ctx.dll().pictures.counted_value(this).ok_or(unsupported(api, "絵でないポインタ"))
+    ctx.dll().pictures.counted_value(this).ok_or(unsupported(api, Oleaut32Case::NotPicture))
 }
 
 /// # 契約
@@ -251,10 +252,10 @@ fn render(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, dc, x, y, cx, cy, src_x, src_y
     const API: &str = "IPicture::Render";
     let picture = picture(ctx, API, this)?;
     if bounds != 0 {
-        return Err(unsupported(API, "NULL でない prcWBounds (メタファイルの DC)"));
+        return Err(unsupported(API, Oleaut32Case::MetafileBounds));
     }
     let args = [x, y, cx, cy, src_x, src_y, src_cx, src_cy].map(u32::cast_signed);
-    let origin = placement(&picture, args).ok_or(unsupported(API, "絵と違う大きさ・絵の一部・左右か上下を返す描画"))?;
+    let origin = placement(&picture, args).ok_or(unsupported(API, Oleaut32Case::RenderPartOrFlipped))?;
     crate::win::oleaut32::needs::draw_bitmap(ctx, API, dc, origin, picture.bitmap)?;
     Ok(Reply::Return(S_OK))
 }

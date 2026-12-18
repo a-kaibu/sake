@@ -1,5 +1,6 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
+use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, adopt, drop_ref, new_object, read_in, read_rect, retain, surface, write_out};
 use super::super::blit::Transfer;
 use super::super::surface::copy as copy_surface;
@@ -35,8 +36,8 @@ pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
     }
     let surface_d3d = match ctx.dll().objects.get(&surface).map(|object| &object.kind) {
         Some(Kind::Surface(target)) => target.d3d,
-        Some(_) => return Err(unsupported(API, "DirectDraw の面でないポインタ")),
-        None => return Err(unsupported(API, "DirectDraw のオブジェクトでないポインタ")),
+        Some(_) => return Err(unsupported(API, DdrawCase::NotDirectDrawSurface)),
+        None => return Err(unsupported(API, DdrawCase::NotDirectDrawObject)),
     };
     if !surface_d3d {
         return Ok(Reply::Return(DDERR_INVALIDSURFACETYPE));
@@ -324,7 +325,7 @@ pub(in crate::win::ddraw) fn multiply_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (t
     const API: &str = "IDirect3DDevice7::MultiplyTransform";
     const E_INVALIDARG: u32 = 0x8007_0057;
     if matrix == 0 {
-        return Err(unsupported(API, "NULL の行列"));
+        return Err(unsupported(API, DdrawCase::NullMatrix));
     }
     let _ = device7(ctx.dll(), API, this)?;
     if !(1..=6).contains(&st) {
@@ -368,8 +369,8 @@ pub(in crate::win::ddraw) fn set_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     }
     let surface_d3d = match ctx.dll().objects.get(&surface).map(|object| &object.kind) {
         Some(Kind::Surface(state)) => state.d3d,
-        Some(_) => return Err(unsupported(API, "面でないオブジェクト")),
-        None => return Err(unsupported(API, "DirectDraw のオブジェクトでないポインタ")),
+        Some(_) => return Err(unsupported(API, DdrawCase::NotSurface)),
+        None => return Err(unsupported(API, DdrawCase::NotDirectDrawObject)),
     };
     if !surface_d3d {
         return Ok(Reply::Return(DDERR_INVALIDSURFACETYPE));
@@ -444,7 +445,7 @@ pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, poin
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
     if dst_plane.format() != src_plane.format() {
-        return Err(unsupported(API, "形式の違うテクスチャの間の Load"));
+        return Err(unsupported(API, DdrawCase::LoadMixedTextureFormats));
     }
     let from = match read_rect(ctx, API, rect)? {
         Some(rect) => rect,

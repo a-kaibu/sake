@@ -35,6 +35,7 @@ proofs = [
     "sake:dsound_notification_distance",
     "sake:gdi_rop2_bit",
     "sake:gdi_restore_index",
+    "sake:gdi_mono_stride",
     "sake:address_module_reply_is_bounded_to_no_refcount",
     "sake:user_ordinary_wide_class_layout",
     "sake:user_ansi_class_gate",

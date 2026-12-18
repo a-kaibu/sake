@@ -1,0 +1,14 @@
+//! ole32 の関数が止める、扱わない使い方。台帳 docs/apis.toml は列挙子の名前で照合する。
+
+cases! {
+    /// ole32 の、扱わない使い方。
+    Ole32Case, Ole32 {
+        InitCountExhausted = "尽きた初期化の回数",
+        KeepOnRelease = "fDeleteOnRelease が FALSE",
+        NotStream = "流れでないポインタ",
+        NullHglobal = "NULL の HGLOBAL (新しく確保する)",
+        NullOrUnwritableOut = "NULL か書けない出力先",
+        ReservedOnUninitializedThread = "初期化していないスレッドへの NULL でない予約の引数",
+        UnwritableOut = "書けない出力先",
+    }
+}

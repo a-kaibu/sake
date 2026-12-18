@@ -14,6 +14,7 @@ mod filesec {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
+    use sake::win::cases::{Case, CoreCase};
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::synth::{Arg, Call, Dll, Name, program};
@@ -40,7 +41,7 @@ mod filesec {
         };
         let mut host = FakeHost::new(Behavior::default());
         let outcome = run(&mut host, &program(&[open], &attributes), Options::default());
-        assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "CreateFileA", case: "セキュリティ記述子の指定" }));
+        assert_eq!(outcome.end, End::Unsupported(Unsupported::Api { api: "CreateFileA", case: Case::Core(CoreCase::SecurityDescriptorGiven) }));
     }
 
     proptest! {

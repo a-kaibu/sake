@@ -4,6 +4,7 @@
 //! バッファの音のデータはゲストのメモリに置き、Lock はその番地を返す。再生の位置は時計に
 //! 錨を下ろして進める。返す値は Windows 実機の出力 (guest/dsound.golden) で確かめる。
 
+pub mod cases;
 pub mod api;
 pub mod buffer;
 mod gain;

@@ -7,11 +7,13 @@
 //! 表と台帳の一致を確かめる。
 
 
+use crate::win::cases::CoreCase;
 use kome::{ProcessId, ThreadId};
 
 use super::abi::{self, Guest};
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
+use crate::win::cases::Case;
 use crate::guest::Va;
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
@@ -189,8 +191,8 @@ pub fn get(table: usize, index: usize) -> Option<&'static Api> {
 /// # 契約
 /// - 前: なし
 /// - 後: その API の、扱わない使い方 `case` での終わり
-pub(crate) const fn unsupported(api: &'static str, case: &'static str) -> End {
-    End::Unsupported(Unsupported::Api { api, case })
+pub(crate) fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
+    End::Unsupported(Unsupported::Api { api, case: case.into() })
 }
 
 /// バイト列の `index` 番目の little-endian の i32。範囲が無ければ 0。
@@ -239,7 +241,7 @@ pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 /// - 失敗: 何も変えない
 pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
     if value == CURRENT_PROCESS || value == CURRENT_THREAD {
-        return Err(unsupported(api, "現在のプロセスまたはスレッドの疑似ハンドル"));
+        return Err(unsupported(api, CoreCase::PseudoHandle));
     }
     Ok(())
 }

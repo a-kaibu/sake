@@ -1,6 +1,7 @@
 //! ファイルを開く (kernel32 の `CreateFileA`・`CreateFileW`)。開いたファイルは [`crate::svc::files::Files`] の表と
 //! ハンドルに登録する (読み書きは [`crate::win::api`] の ReadFile・WriteFile)。
 
+use crate::win::cases::Kernel32Case;
 use kome::Resource;
 
 use crate::win::api::{Api, api, unsupported};
@@ -83,23 +84,23 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
         crate::win::security::attributes(ctx.process(), ctx.env(), api, security)?;
     }
     if template != 0 {
-        return Err(unsupported(api, "テンプレートのファイル"));
+        return Err(unsupported(api, Kernel32Case::TemplateFile));
     }
     if flags != 0 && flags != FILE_ATTRIBUTE_NORMAL {
-        return Err(unsupported(api, "FILE_ATTRIBUTE_NORMAL 以外の属性とフラグ"));
+        return Err(unsupported(api, Kernel32Case::OtherFileAttributes));
     }
     if access == 0 || access & !(GENERIC_READ | GENERIC_WRITE) != 0 {
-        return Err(unsupported(api, "GENERIC_READ と GENERIC_WRITE 以外のアクセス"));
+        return Err(unsupported(api, Kernel32Case::OtherAccess));
     }
     if share & !(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE) != 0 {
-        return Err(unsupported(api, "FILE_SHARE_* 以外の共有の指定"));
+        return Err(unsupported(api, Kernel32Case::OtherShareMode));
     }
     let (read, write) = (access & GENERIC_READ != 0, access & GENERIC_WRITE != 0);
     let Some((create, truncate)) = disposition(how) else {
         return ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE);
     };
     if how == TRUNCATE_EXISTING && !write {
-        return Err(unsupported(api, "GENERIC_WRITE の無い TRUNCATE_EXISTING"));
+        return Err(unsupported(api, Kernel32Case::TruncateWithoutWrite));
     }
     let path = match read_path_in(ctx, api, name, chars)? {
         Named::Path(path) => path,

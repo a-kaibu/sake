@@ -4,6 +4,7 @@
 //! 自分のスレッドのウィンドウへは WM_GETTEXT・WM_GETTEXTLENGTH を送り、手続きの答えを返す。既定の処理は
 //! 覚えている題名を写す。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
@@ -37,7 +38,7 @@ fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u3
     // 大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする (guest/wintext.golden の silent・gone)。
     if size != 0 {
         if buffer == 0 {
-            return Err(unsupported("GetWindowTextA", "NULL の入れ物"));
+            return Err(unsupported("GetWindowTextA", User32Case::NullBuffer));
         }
         if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0]).or_raise(at)? {
             return Ok(reply);
@@ -48,7 +49,7 @@ fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u3
         Err(reply) => return Ok(reply),
     };
     if window.thread != at.thread {
-        return Err(unsupported("GetWindowTextA", "別のスレッドのウィンドウ"));
+        return Err(unsupported("GetWindowTextA", User32Case::OtherThreadsWindow));
     }
     // 大きさ 0 は送らずに 0 (guest/wintext.golden の own.zero)。
     if size == 0 {
@@ -70,7 +71,7 @@ fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Res
         Err(reply) => return Ok(reply),
     };
     if window.thread != at.thread {
-        return Err(unsupported("GetWindowTextLengthA", "別のスレッドのウィンドウ"));
+        return Err(unsupported("GetWindowTextLengthA", User32Case::OtherThreadsWindow));
     }
     send(ctx, Hwnd(hwnd), WM_GETTEXTLENGTH, Arg::Value(0), Arg::Value(0), Then::Result)
 }
@@ -100,7 +101,7 @@ pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, size: 
     };
     let count = text.len().min(room);
     if count < text.len() && text.iter().any(|&byte| byte >= 0x80) {
-        return Err(unsupported("DefWindowProcA", "2 バイト文字を含む題名の切り詰め"));
+        return Err(unsupported("DefWindowProcA", User32Case::TruncateDoubleByteTitle));
     }
     let mut copied = text.get(..count).map(<[u8]>::to_vec).unwrap_or_default();
     copied.push(0);

@@ -7,6 +7,7 @@
 //! (guest/environ.golden)。`GetEnvironmentStringsW` は同じ並びを既定の ANSI コードページから UTF-16 にした写しを
 //! 置く (guest/envw.golden)。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
@@ -91,7 +92,7 @@ fn get_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, si
     const API: &str = "GetEnvironmentVariableA";
     let name = match read_text(ctx, name)? {
         Ok(Some(name)) => name,
-        Ok(None) => return Err(unsupported(API, "32767 文字を超える名前")),
+        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver32767Chars)),
         Err(reply) => return Ok(reply),
     };
     if !ctx.dll().environment.vars.contains_key(&key(&name)) {
@@ -122,7 +123,7 @@ fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (u
     const API: &str = "SetEnvironmentVariableA";
     let name = match read_text(ctx, name)? {
         Ok(Some(name)) => name,
-        Ok(None) => return Err(unsupported(API, "32767 文字を超える名前か値")),
+        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
         Err(reply) => return Ok(reply),
     };
     // 先頭の後の = は名前に入らない (先頭の = は "=C:" などの隠れた変数の名前)。
@@ -135,7 +136,7 @@ fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (u
     }
     let value = match read_text(ctx, value)? {
         Ok(Some(value)) => value,
-        Ok(None) => return Err(unsupported(API, "32767 文字を超える名前か値")),
+        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
         Err(reply) => return Ok(reply),
     };
     let upper = key(&name);
@@ -174,7 +175,7 @@ fn narrow_block(ctx: &Ctx<'_, '_, Kernel32>) -> Vec<u8> {
 fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> {
     let units: Vec<u16> = match code_page {
         crate::run::CodePage::Western if block.is_ascii() => block.iter().map(|byte| u16::from(*byte)).collect(),
-        crate::run::CodePage::Western => return Err(unsupported("GetEnvironmentStringsW", "1252 で ASCII 以外の文字を含む環境")),
+        crate::run::CodePage::Western => return Err(unsupported("GetEnvironmentStringsW", Kernel32Case::EnvironmentNonAsciiIn1252)),
         crate::run::CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(block, crate::win::kernel32::codepage::cp932::Invalid::Replace).map_err(|_| state("932 の置き換える変換が失敗した"))?,
     };
     Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect())
@@ -253,7 +254,7 @@ fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, block: u32, width: Width) -> Resu
 /// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
 fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,)) -> Result<Reply, End> {
     if !ctx.dll().environment.blocks.contains_key(&block) {
-        return Err(unsupported("FreeEnvironmentStringsA", "GetEnvironmentStringsA の返していない指し先"));
+        return Err(unsupported("FreeEnvironmentStringsA", Kernel32Case::NotEnvironmentStringsA));
     }
     free_block(ctx, block, Width::Narrow)
 }
@@ -266,7 +267,7 @@ fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,))
 /// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
 fn free_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,)) -> Result<Reply, End> {
     if !ctx.dll().environment.wide_blocks.contains_key(&block) {
-        return Err(unsupported("FreeEnvironmentStringsW", "GetEnvironmentStringsW の返していない指し先"));
+        return Err(unsupported("FreeEnvironmentStringsW", Kernel32Case::NotEnvironmentStringsW));
     }
     free_block(ctx, block, Width::Wide)
 }

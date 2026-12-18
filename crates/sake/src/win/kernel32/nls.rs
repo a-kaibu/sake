@@ -7,6 +7,7 @@
 //! guest/nls.golden・guest/lcdump.golden)。画面の言語で変わる名前は英語の画面で測ったので、
 //! 日本語の設定では扱わない。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
@@ -89,22 +90,22 @@ fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): 
         EN_US => false,
         JA_JP => true,
         default if DEFAULTS.contains(&default) => ctx.core().code_page == CodePage::Japanese,
-        _ => return Err(unsupported(API, "英語 (米国)・日本語 (日本)・既定でない地域")),
+        _ => return Err(unsupported(API, Kernel32Case::OtherRegion)),
     };
     let number = kind & LOCALE_RETURN_NUMBER != 0;
     let base = kind & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
     if LOCALIZED.contains(&base) && ctx.core().code_page == CodePage::Japanese {
-        return Err(unsupported(API, "画面の言語で変わる名前 (日本語の設定)"));
+        return Err(unsupported(API, Kernel32Case::LocalizedName));
     }
-    let (_, english, japan) = TABLE.iter().find(|(candidate, _, _)| *candidate == base).ok_or(unsupported(API, "測っていない種類"))?;
+    let (_, english, japan) = TABLE.iter().find(|(candidate, _, _)| *candidate == base).ok_or(unsupported(API, Kernel32Case::UnmeasuredKind))?;
     let (text, clears) = match if japanese { *japan } else { *english } {
         Entry::Value(text) => (text, false),
         Entry::ClearsError(text) => (text, true),
-        Entry::InvalidFlags if len == 0 || number => return Err(unsupported(API, "無い種類の、長さだけの問い合わせか数での問い合わせ")),
+        Entry::InvalidFlags if len == 0 || number => return Err(unsupported(API, Kernel32Case::MissingKindQuery)),
         Entry::InvalidFlags => return ctx.fail(WinError::INVALID_FLAGS, 0),
     };
     let bytes = if number {
-        let (_, radix) = NUMBERS.iter().find(|(candidate, _)| *candidate == base).ok_or(unsupported(API, "数で返せない種類"))?;
+        let (_, radix) = NUMBERS.iter().find(|(candidate, _)| *candidate == base).ok_or(unsupported(API, Kernel32Case::KindNotNumeric))?;
         let digits = text.strip_suffix(&[0]).and_then(|digits| core::str::from_utf8(digits).ok()).ok_or(crate::win::state("数の種類の値"))?;
         let value = u32::from_str_radix(digits, *radix).map_err(|_| crate::win::state("数の種類の値"))?;
         value.to_le_bytes().to_vec()
@@ -112,7 +113,7 @@ fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): 
         text.to_vec()
     };
     if clears && (number || len < u32::try_from(bytes.len()).map_err(|_| crate::win::state("地域の情報の長さ"))?) {
-        return Err(unsupported(API, "最後のエラーを 0 にする名前の、長さだけの問い合わせ・足りない場所・数での問い合わせ"));
+        return Err(unsupported(API, Kernel32Case::ZeroingNameQuery));
     }
     let need = u32::try_from(bytes.len()).map_err(|_| crate::win::state("地域の情報の長さ"))?;
     if len == 0 {
@@ -122,11 +123,11 @@ fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): 
         // Windows 実機は文字列なら場所に入るだけ書いてから失敗し、LOCALE_RETURN_NUMBER なら何も書かない。
         if !number {
             let part = bytes.get(..usize::try_from(len).map_err(|_| crate::win::state("場所の長さ"))?).ok_or(crate::win::state("場所の長さ"))?;
-            abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), part).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
+            abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), part).or_fault()?.map_err(|_| unsupported(API, Kernel32Case::UnwritablePlace))?;
         }
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported(API, Kernel32Case::UnwritablePlace))?;
     if clears {
         ctx.set_last_error(WinError(0))?;
     }

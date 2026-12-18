@@ -1,5 +1,6 @@
 //! 多角形: 辺の表による走査の塗り、Polygon・PolyPolygon。
 
+use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -253,12 +254,12 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
     let mut total = 0u32;
     for i in 0..npoly {
         let addr = counts.checked_add(i.checked_mul(4).ok_or(state("数の場所"))?).ok_or(state("数の場所"))?;
-        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 4).or_unsupported(API, "読めない数")?;
-        let n = u32::from_le_bytes(<[u8; 4]>::try_from(bytes.as_slice()).map_err(|_| unsupported(API, "読めない数"))?);
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 4).or_unsupported(API, Gdi32Case::UnreadableCount)?;
+        let n = u32::from_le_bytes(<[u8; 4]>::try_from(bytes.as_slice()).map_err(|_| unsupported(API, Gdi32Case::UnreadableCount))?);
         if n < 2 {
-            return Err(unsupported(API, "頂点が 2 つより少ない多角形"));
+            return Err(unsupported(API, Gdi32Case::PolygonUnderTwoVertices));
         }
-        total = total.checked_add(n).ok_or(unsupported(API, "多すぎる頂点"))?;
+        total = total.checked_add(n).ok_or(unsupported(API, Gdi32Case::TooManyVertices))?;
         ns.push(n);
     }
     let all = read_points(ctx, API, &target, points, total)?;
