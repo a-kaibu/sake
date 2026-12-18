@@ -282,14 +282,14 @@ const SUB_LIMIT: usize = 259;
 /// - 前: なし
 /// - 拒む: NULL の入れ物か道筋、ASCII でない道筋、"FE2X" の印の無い入れ物、壊れた木、空か ASCII でない文字の値、読めないか書けない場所は `Unsupported`
 /// - 後: 見つかれば値の位置 (文字の値は ANSI の写しを書いたその位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 写しと出力を書いた後で最後のエラーを書く途中で止まる
 fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, value, len]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "VerQueryValueA";
     if block == 0 {
         return Err(unsupported(API, "NULL の入れ物"));
     }
-    let path = match read_name(win, env, at, API, sub)? {
+    let path = match read_name(win.core.process, env, at, API, sub)? {
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };

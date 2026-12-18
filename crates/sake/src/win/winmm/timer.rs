@@ -10,14 +10,19 @@
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use kome::{Deadline, Duration, Instant, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
+use kome::{Deadline, Duration, Instant, Interruptible, ObjectId, SignalOp, ThreadId, WaitMode, WaitStart};
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::user32::millis;
+use crate::win::ctx::Ctx;
+use crate::win::api::At;
 use crate::win::{Env, GateTarget, Pending, Reply, Windows, state};
+
+use super::needs::{self, Service};
+use super::Winmm;
 
 /// マルチメディアの時計の関数。
 pub static APIS: [Api; 6] = [
@@ -38,8 +43,6 @@ const PERIOD_MIN: u32 = 1;
 const PERIOD_MAX: u32 = 1_000_000;
 /// 一度だけの時計 (TIME_ONESHOT) と周期の時計 (TIME_PERIODIC)。
 const TIME_PERIODIC: u32 = 1;
-/// 時計のスレッドのスタックの大きさ。
-const SERVICE_STACK: u32 = 0x1_0000;
 /// 待ちが期限より先に解けたとき、もう一度確かめる回数。
 const RETRIES: u32 = 4;
 
@@ -76,8 +79,8 @@ pub struct Timers {
 /// - 拒む: なし
 /// - 後: kome の時刻のミリ秒 (32 ビットで回る。最後のエラーは変えない) @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
-fn time_get_time(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(millis(env.kernel.now())))
+fn time_get_time(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(millis(ctx.now())))
 }
 
 /// GetTickCount が進む間隔 (時計の割り込み、15.625 ミリ秒) のナノ秒。Windows 実機の GetTickCount は
@@ -111,17 +114,29 @@ const TIMECAPS_LEN: u32 = 8;
 /// - 前: なし
 /// - 拒む: 書けない (NULL でない) 入れ物は `Unsupported`
 /// - 後: 大きさが TIMECAPS (8) 以上なら最初の 8 バイトに 1 と 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない @test(sake::timecaps timecaps::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn time_get_dev_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [caps, size]: [u32; 2]) -> Result<Reply, End> {
-    if caps == 0 || size < TIMECAPS_LEN {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> Result<Reply, End> {
+    if caps.get() == 0 || size < TIMECAPS_LEN {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     }
     let bytes: Vec<u8> = [PERIOD_MIN, PERIOD_MAX].iter().flat_map(|word| word.to_le_bytes()).collect();
-    if abi::write_bytes(win.core.process, env, Va::new(caps), &bytes).or_fault()?.is_err() {
+    let (_, core, env) = ctx.parts();
+    if abi::write_bytes(core.process, env, caps, &bytes).or_fault()?.is_err() {
         return Err(unsupported("timeGetDevCaps", "書けない入れ物"));
     }
     Ok(Reply::Return(TIMERR_NOERROR))
+}
+
+/// 分解能 `period` の要求を一つ足した数。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 足すと 2^32 になれば `None`
+/// - 後: 今の要求の数 + 1 @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 変える: なし
+fn requested_count(timers: &Timers, period: u32) -> Option<u32> {
+    timers.periods.get(&period).copied().unwrap_or(0).checked_add(1)
 }
 
 /// 分解能を要求する。
@@ -130,14 +145,14 @@ fn time_get_dev_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [caps, size]: 
 /// - 前: なし
 /// - 拒む: 同じ分解能を 2^32 回要求すれば `Unsupported`
 /// - 後: 1 から 1000000 なら要求を数えて TIMERR_NOERROR、範囲の外は TIMERR_NOCANDO @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
-/// - 変える: win
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn time_begin_period(win: &mut Windows, _: &mut Env<'_>, _: At, [period]: [u32; 1]) -> Result<Reply, End> {
+fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
     if !(PERIOD_MIN..=PERIOD_MAX).contains(&period) {
         return Ok(Reply::Return(TIMERR_NOCANDO));
     }
-    let count = win.winmm.timers.periods.get(&period).copied().unwrap_or(0).checked_add(1).ok_or(unsupported("timeBeginPeriod", "同じ分解能を 2^32 回要求する"))?;
-    win.winmm.timers.periods.insert(period, count);
+    let count = requested_count(&ctx.dll().timers, period).ok_or(unsupported("timeBeginPeriod", "同じ分解能を 2^32 回要求する"))?;
+    ctx.dll_mut().timers.periods.insert(period, count);
     Ok(Reply::Return(TIMERR_NOERROR))
 }
 
@@ -147,10 +162,10 @@ fn time_begin_period(win: &mut Windows, _: &mut Env<'_>, _: At, [period]: [u32; 
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: 同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
-/// - 変える: win
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn time_end_period(win: &mut Windows, _: &mut Env<'_>, _: At, [period]: [u32; 1]) -> Result<Reply, End> {
-    let periods = &mut win.winmm.timers.periods;
+fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
+    let periods = &mut ctx.dll_mut().timers.periods;
     match periods.get_mut(&period) {
         Some(count) if *count > 1 => *count = count.saturating_sub(1),
         Some(_) => {
@@ -167,9 +182,9 @@ fn time_end_period(win: &mut Windows, _: &mut Env<'_>, _: At, [period]: [u32; 1]
 /// - 前: なし
 /// - 拒む: TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE と TIME_KILL_SYNCHRONOUS は止める
 /// - 後: 期限 `delay` (1 から 1000000 ミリ秒) の後に時計のスレッドが手続きを呼ぶ時計の番号 (0 でない)。範囲の外の期限は 0 (分解能は見ない) @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 時計のスレッドを作る途中で止まる
-fn time_set_event(win: &mut Windows, env: &mut Env<'_>, _: At, [delay, _resolution, callback, user, flags]: [u32; 5]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 時計のスレッドを作る途中で止まる
+fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "timeSetEvent";
     if flags & !TIME_PERIODIC != 0 {
         return Err(unsupported(API, "TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE・TIME_KILL_SYNCHRONOUS"));
@@ -178,16 +193,17 @@ fn time_set_event(win: &mut Windows, env: &mut Env<'_>, _: At, [delay, _resoluti
         return Ok(Reply::Return(0));
     }
     let span = Duration::from_nanos(u64::from(delay).saturating_mul(1_000_000));
-    let due = env.kernel.now().checked_add(span).ok_or(state("時計の期限"))?;
+    let due = ctx.now().checked_add(span).ok_or(state("時計の期限"))?;
     let period = (flags & TIME_PERIODIC != 0).then_some(span);
-    let id = win.winmm.timers.last.checked_add(1).ok_or(unsupported(API, "2^32 個の時計"))?;
-    let wake = match win.winmm.timers.service {
+    let id = ctx.dll().timers.last.checked_add(1).ok_or(unsupported(API, "2^32 個の時計"))?;
+    let wake = match ctx.dll().timers.service {
         Some((_, wake)) => wake,
-        None => start_service(win, env)?,
+        None => start_service(ctx)?,
     };
-    win.winmm.timers.last = id;
-    win.winmm.timers.events.insert(id, Event { due, period, callback, user });
-    env.kernel.signal(win.core.process, wake, SignalOp::Set(1))?;
+    let (winmm, core, env) = ctx.parts();
+    winmm.timers.last = id;
+    winmm.timers.events.insert(id, Event { due, period, callback, user });
+    env.kernel.signal(core.process, wake, SignalOp::Set(1))?;
     Ok(Reply::Return(id))
 }
 
@@ -197,14 +213,11 @@ fn time_set_event(win: &mut Windows, env: &mut Env<'_>, _: At, [delay, _resoluti
 /// - 前: 時計のスレッドはまだ無い @caller
 /// - 拒む: 資源を作れなければ `Limit`
 /// - 後: 時計のスレッドとそれを起こす資源を覚え、資源を返す @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — スレッドを作る途中で止まる
-fn start_service(win: &mut Windows, env: &mut Env<'_>) -> Result<ObjectId, End> {
-    let wake = or_limit(env.kernel.create_object(win.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
-    let gate = win.gate_address(GateTarget::TimerService).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
-    let id = win.spawn(env, Va::new(gate), 0, SERVICE_STACK, crate::win::TlsReason::ThreadAttach, kome::Start::Ready)?.map_err(End::Limit)?;
-    let thread = win.core.records.thread(id).ok_or(state("時計のスレッドが無い"))?;
-    win.winmm.timers.service = Some((thread, wake));
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
+fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
+    let (thread, wake) = needs::spawn_service(ctx, Service::Timer, 0)?;
+    ctx.dll_mut().timers.service = Some((thread, wake));
     Ok(wake)
 }
 
@@ -214,12 +227,13 @@ fn start_service(win: &mut Windows, env: &mut Env<'_>) -> Result<ObjectId, End> 
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: 時計 `id` があれば消して TIMERR_NOERROR、時計のスレッドを作った後の 0 は TIMERR_NOERROR、他は TIMERR_NOCANDO @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
-/// - 変える: win
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn time_kill_event(win: &mut Windows, _: &mut Env<'_>, _: At, [id]: [u32; 1]) -> Result<Reply, End> {
+fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (u32,)) -> Result<Reply, End> {
+    let timers = &mut ctx.dll_mut().timers;
     // Windows 実機は、時計のスレッドを作った後の番号 0 に TIMERR_NOERROR を返す。
-    let zero = id == 0 && win.winmm.timers.service.is_some();
-    Ok(Reply::Return(if win.winmm.timers.events.remove(&id).is_some() || zero { TIMERR_NOERROR } else { TIMERR_NOCANDO }))
+    let zero = id == 0 && timers.service.is_some();
+    Ok(Reply::Return(if timers.events.remove(&id).is_some() || zero { TIMERR_NOERROR } else { TIMERR_NOCANDO }))
 }
 
 /// 時計のスレッドの一回分: 期限の来た最も早い時計の手続きを呼び (周期なら次の期限を決め、一度だけなら
@@ -232,25 +246,40 @@ fn time_kill_event(win: &mut Windows, _: &mut Env<'_>, _: At, [id]: [u32; 1]) ->
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 待ちを登録する途中で止まる
 pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
-    let (owner, wake) = win.winmm.timers.service.ok_or(state("時計のスレッドが無い"))?;
+    let eip = win.gate_address(GateTarget::TimerService).ok_or(state("時計のスレッドの入口が無い"))?;
+    serve(&mut Ctx::new(win, env, At { thread, eip }))
+}
+
+/// [`service`] の本体。文脈の位置は時計のスレッドの入口。
+///
+/// # 契約
+/// - 前: 文脈のスレッドは時計のスレッド @caller
+/// - 拒む: 時計のスレッドでなければ `state` の失敗
+/// - 後: 手続きの呼び出しか待ち @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 待ちを登録する途中で止まる
+fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let (winmm, _, env) = ctx.parts();
+    let (owner, wake) = winmm.timers.service.ok_or(state("時計のスレッドが無い"))?;
     if owner != thread {
         return Err(state("時計のスレッドでないスレッドの時計の処理"));
     }
     for _ in 0..RETRIES {
         let now = env.kernel.now();
-        let earliest = win.winmm.timers.events.iter().min_by_key(|(id, event)| (event.due, **id)).map(|(id, event)| (*id, *event));
+        let earliest = winmm.timers.events.iter().min_by_key(|(id, event)| (event.due, **id)).map(|(id, event)| (*id, *event));
         if let Some((id, event)) = earliest
             && event.due <= now
         {
             match event.period {
                 Some(period) => {
                     let next = event.due.checked_add(period).ok_or(state("時計の次の期限"))?;
-                    if let Some(entry) = win.winmm.timers.events.get_mut(&id) {
+                    if let Some(entry) = winmm.timers.events.get_mut(&id) {
                         entry.due = next;
                     }
                 }
                 None => {
-                    win.winmm.timers.events.remove(&id);
+                    winmm.timers.events.remove(&id);
                 }
             }
             let args = [id, 0, event.user, 0, 0].map(Arg::Value).to_vec();

@@ -8,6 +8,7 @@ pub mod api;
 pub mod callback;
 mod calls;
 mod crt;
+pub(crate) mod ctx;
 pub mod ddraw;
 pub mod dsound;
 mod env;

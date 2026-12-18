@@ -21,14 +21,14 @@ const UNIVERSAL_NAME_INFO_LEVEL: u32 = 1;
 /// - 前: なし
 /// - 拒む: UNIVERSAL_NAME_INFO_LEVEL でない段、`C:\` で始まらない道筋、読めない道筋は `Unsupported`
 /// - 後: ERROR_NOT_CONNECTED を返して最後のエラーにも書く。入れ物と大きさの出力は変えない @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn w_net_get_universal_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [local, level, _buffer, _size]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "WNetGetUniversalNameA";
     if level != UNIVERSAL_NAME_INFO_LEVEL {
         return Err(unsupported(API, "UNIVERSAL_NAME_INFO_LEVEL でない段"));
     }
-    let Ok(text) = read_name(win, env, at, API, local)? else {
+    let Ok(text) = read_name(win.core.process, env, at, API, local)? else {
         return Err(unsupported(API, "読めない道筋"));
     };
     let drive = text.get(..3).is_some_and(|head| head.eq_ignore_ascii_case(b"C:\\"));

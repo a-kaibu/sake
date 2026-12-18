@@ -12,6 +12,7 @@ pub mod errortext;
 pub mod joystick;
 pub mod mci;
 pub mod mixer;
+mod needs;
 pub mod timer;
 
 #[cfg(kani)]
@@ -21,7 +22,9 @@ use std::collections::{BTreeMap, VecDeque};
 
 use kome::{ObjectId, ThreadId};
 
+use crate::win::ctx::Dll;
 use crate::win::user32::Hwnd;
+use crate::win::{Core, Windows};
 use device::Device;
 
 /// 通知の仕方。
@@ -104,5 +107,15 @@ impl Winmm {
         let handle = if self.next == 0 { FIRST_WAVE } else { self.next };
         self.next = handle.checked_add(2)?;
         Some(handle)
+    }
+}
+
+impl Dll for Winmm {
+    fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
+        (&mut win.winmm, &mut win.core)
+    }
+
+    fn of(win: &Windows) -> &Self {
+        &win.winmm
     }
 }
