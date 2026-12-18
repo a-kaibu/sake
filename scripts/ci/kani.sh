@@ -27,8 +27,25 @@ if [ "${#checks[@]}" -eq 0 ]; then
     exit 1
 fi
 
+shard=
+if [ "$#" -ne 0 ]; then
+    if [ "$#" -eq 1 ] && [ "$1" = --list ]; then
+        printf '%s\n' "${checks[@]}"
+        exit 0
+    fi
+    if [ "$#" -ne 2 ] || [ "$1" != --shard ] || [[ ! "$2" =~ ^[01]$ ]]; then
+        echo "usage: kani.sh [--list | --shard 0|1]" >&2
+        exit 2
+    fi
+    shard=$2
+    selected="$(python3 -I scripts/ci/kani_shards.py select "$shard")"
+    test -n "$selected"
+    mapfile -t checks <<< "$selected"
+fi
+passed=()
+
 # 一つの証明の時間の上限 (秒)。超えた証明は失敗にし、どれが遅いかを出す。全ての証明が
-# CI の kani ジョブの時間 (ci.yml の timeout-minutes) に収まるように保つ。
+# CI の各証明ジョブの時間 (ci.yml の kani_shards の timeout-minutes) に収まるように保つ。
 limit=300
 for check in "${checks[@]}"; do
     package=${check%%:*}
@@ -47,10 +64,14 @@ for check in "${checks[@]}"; do
             exit 1
         fi
         echo "ok        $harness ($((SECONDS - started)) 秒、$bounds)"
+        passed+=("$check")
     else
         echo "FAILED    $harness" >&2
         echo "$out" | tail -60 >&2
         exit 1
     fi
 done
+if [ -n "$shard" ]; then
+    printf '%s\n' "${passed[@]}" | python3 -I scripts/ci/kani_shards.py write "$shard"
+fi
 echo "${#checks[@]} 個の証明が成功した"

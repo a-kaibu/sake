@@ -247,16 +247,21 @@ jobs:
       - name: testfloat
         run: cargo test --release --locked --manifest-path checks/testfloat/Cargo.toml
 
-  kani:
-    name: kani
+  kani_shards:
+    name: kani shard ${{ matrix.shard }}/2
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: kani
+          key: kani-shard-${{ matrix.shard }}
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-directories: ~/.kani
@@ -267,7 +272,35 @@ jobs:
           fi
           cargo kani setup
       - name: kani
-        run: scripts/ci/kani.sh
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: scripts/ci/kani.sh --shard "$SHARD"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sake-kani-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/sake-kani-receipt.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # 必須チェック名は変えない。一方の分割だけでは成功にしない。
+  kani:
+    name: kani
+    needs: kani_shards
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: python3 -B scripts/ci/test_kani_shards.py
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.kani_shards.result == 'success'
+        with:
+          pattern: sake-kani-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/sake-kani-results
+      - name: 全証明の照合
+        env:
+          KANI_SHARDS_RESULT: ${{ needs.kani_shards.result }}
+        run: python3 -I scripts/ci/kani_shards.py verify "$RUNNER_TEMP/sake-kani-results"
 
   flux:
     name: flux
