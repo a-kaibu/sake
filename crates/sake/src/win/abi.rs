@@ -90,44 +90,40 @@ impl<T> Guest<T> for Result<T, GuestError> {
     }
 }
 
-/// ゲストのメモリに置く値の配置 (小さい端の順のバイト列)。
+/// ゲストのメモリに置く値の配置 (小さい端の順のバイト列)。読むためのバイトはスタックに置き、ヒープから取らない。
 pub(crate) trait Layout: Sized {
-    /// バイト数。
-    const SIZE: usize;
-    /// `bytes` (長さ [`Layout::SIZE`]) から読む。
+    /// 値のバイトを `fill` で埋めて読む。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 小さい端の順の `bytes` の値。足りないバイトは 0
+    /// - 拒む: `fill` の失敗
+    /// - 後: `fill` が埋めた値の大きさのバイトを小さい端の順に読んだ値
     /// - 変える: なし
     /// - 失敗: 何も変えない
-    fn decode(bytes: &[u8]) -> Self;
+    fn read_with(fill: impl FnOnce(&mut [u8]) -> Result<(), GuestError>) -> Result<Self, GuestError>;
 }
 
 impl Layout for u32 {
-    const SIZE: usize = 4;
-    fn decode(bytes: &[u8]) -> u32 {
-        let mut word = [0u8; 4];
-        word.iter_mut().zip(bytes).for_each(|(to, from)| *to = *from);
-        u32::from_le_bytes(word)
+    fn read_with(fill: impl FnOnce(&mut [u8]) -> Result<(), GuestError>) -> Result<u32, GuestError> {
+        let mut bytes = [0u8; 4];
+        fill(&mut bytes)?;
+        Ok(u32::from_le_bytes(bytes))
     }
 }
 
 impl<const N: usize> Layout for [u32; N] {
-    const SIZE: usize = N.saturating_mul(4);
-    fn decode(bytes: &[u8]) -> [u32; N] {
-        let mut words = [0u32; N];
-        words.iter_mut().zip(bytes.chunks(4)).for_each(|(word, chunk)| *word = u32::decode(chunk));
-        words
+    fn read_with(fill: impl FnOnce(&mut [u8]) -> Result<(), GuestError>) -> Result<[u32; N], GuestError> {
+        let mut words = [[0u8; 4]; N];
+        fill(words.as_flattened_mut())?;
+        Ok(words.map(u32::from_le_bytes))
     }
 }
 
 impl<const N: usize> Layout for [u8; N] {
-    const SIZE: usize = N;
-    fn decode(bytes: &[u8]) -> [u8; N] {
-        let mut out = [0u8; N];
-        out.iter_mut().zip(bytes).for_each(|(to, from)| *to = *from);
-        out
+    fn read_with(fill: impl FnOnce(&mut [u8]) -> Result<(), GuestError>) -> Result<[u8; N], GuestError> {
+        let mut bytes = [0u8; N];
+        fill(&mut bytes)?;
+        Ok(bytes)
     }
 }
 
@@ -136,11 +132,11 @@ impl<const N: usize> Layout for [u8; N] {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
-/// - 後: `addr` からの [`Layout::SIZE`] バイトを読んだ値
+/// - 後: `addr` からの値の大きさのバイトを読んだ値
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(crate) fn read_value<T: Layout>(win: &Windows, env: &mut Env<'_>, addr: Va) -> Result<T, GuestError> {
-    Ok(T::decode(&read_vec(win, env, addr, T::SIZE)?))
+    T::read_with(|bytes| read_into(win, env, addr, bytes))
 }
 
 /// `addr` から `out` の長さだけ読む。
