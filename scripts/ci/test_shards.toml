@@ -6,19 +6,18 @@ targets = [
     "delphiapp", "dibcaps", "dynamic", "findfile", "findres", "folders", "fontselect", "gdiblend",
     "gdidraw", "gdiline", "gdiplg", "gdipoly", "gdirect", "gdiround", "gditext", "joystick",
     "killmenu", "kmisc", "krkrboot", "krkrpaths", "mmtimer", "native", "oemchar", "procid",
-    "semaphore", "setmenu", "spifirst", "suspended", "wavetext"
+    "semaphore", "setmenu", "spifirst", "suspended", "wavetext", "weekly_report"
   ],
   [
     "accel", "acp", "adapter", "addr16", "audio", "charlower", "clock", "codeset",
     "critsec", "crtstart", "ctype", "d3d7blend", "d3d7dev", "d3d7dps", "d3d7fog", "d3d7light",
     "d3d7rt", "d3d7sb", "d3d7tex", "d3d7tex32", "dcstate", "dddc", "ddkey", "ddmode",
-    "devcaps", "differential", "dll", "dostime", "envw", "exename", "fake_host", "files",
-    "gdiellrgn", "gdifont", "gdifont0", "gdiget", "gdimask", "gditrans", "gui", "headless",
+    "devcaps", "dll", "dostime", "envw", "exename", "fake_host", "files",
+    "gdiellrgn", "gdifont", "gdifont0", "gdiget", "gdimask", "gditrans", "gui",
     "heapcreate", "image", "insertmenu", "loadex", "loadstr", "loadstrw", "locale", "mbcs",
     "metricfirst", "metricwide", "mixer", "modules", "namedmutex", "nls", "olepicture", "onceadjust",
     "oncedraw", "onceinput", "oncemetrics", "oncepeek", "pe_object", "rawread", "rebuild", "registry",
-    "seh", "spikrkr", "ssa", "sse", "tickcount", "tickcount64", "timecaps", "tls",
-    "weekly_report"
+    "seh", "spikrkr", "ssa", "sse", "tickcount", "tickcount64", "timecaps", "tls"
   ],
   [
     "atoms", "bench", "coinit", "command", "compat", "compcheck", "compiler", "cp932",
@@ -36,8 +35,8 @@ targets = [
     "abort", "amsgexit", "atof", "capture", "casemap", "classexw", "crt", "curdir",
     "d3d7atest", "d3d7enum", "d3d7line", "d3d7pv", "d3d7pvs", "d3d7tss", "d3d7vert", "d3d7vp",
     "d3d7zbuf", "ddover", "ddquery", "ddraw", "ddrest", "ddstretch", "ddver", "decode",
-    "devbitmap", "dsound", "environ", "frame", "gate", "gdibits", "gdicurve", "gdiellsweep",
-    "gdirgn", "gdistr", "gditodev", "guest", "iconadjust", "icons", "ieee", "input",
+    "devbitmap", "differential", "dsound", "environ", "frame", "gate", "gdibits", "gdicurve", "gdiellsweep",
+    "gdirgn", "gdistr", "gditodev", "guest", "headless", "iconadjust", "icons", "ieee", "input",
     "krkrmisc", "locks", "mcistring", "menuicon", "menustate", "metrics", "mf", "muldiv",
     "native_host", "onceinfo", "oncemenu", "oncemisc", "oncepopup", "oncesetitem", "palette", "printf",
     "process", "profile", "reclaim", "screen", "seek", "session", "sjispath", "spi",
