@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 
 use blit::{Format, Plane, Rect};
 
-use super::user::Hwnd;
+use super::user32::Hwnd;
 
 /// 一つのオブジェクト。
 #[derive(Debug)]

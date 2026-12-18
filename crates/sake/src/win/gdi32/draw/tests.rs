@@ -1,7 +1,7 @@
 //! 伸縮転送の境界と、行単位の処理を画素ごとの集約で確かめる試験。
 
 use super::{Area, Depth, Format, Layout, Pattern, Pixels, Region, SRCCOPY, ScaledBlit, Surface, Target, scaled_pixel, scaled_span};
-use crate::win::gdi::Gdi;
+use crate::win::gdi32::Gdi;
 use std::ops::Range;
 
 #[test]
@@ -128,7 +128,7 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
     use super::{PATCOPY, Rgb, fill_color_device, from_raw, rop3, to_raw};
     use crate::host::fake::{Behavior, FakeHost};
     use crate::run::{Delivery, Options, Program, Reference, Runtime};
-    use crate::win::gdi::{Bitmap, Device, Object};
+    use crate::win::gdi32::{Bitmap, Device, Object};
 
     let (_runtime, mut win) = Runtime::launch(
         FakeHost::new(Behavior::default()), Reference, Program::exe(sake_testkit::DEVBITMAP), Options::default(), Delivery::Host,

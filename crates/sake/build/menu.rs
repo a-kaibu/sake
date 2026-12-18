@@ -1,5 +1,5 @@
 //! Windows 実機で測ったメニューの行の項目の大きさ (guest/menu.golden) から、sake の表 (`OUT_DIR/menu_table.rs`) を作る。
-//! 表の形は crates/sake/src/win/user/menu.rs と同じ。
+//! 表の形は crates/sake/src/win/user32/menu.rs と同じ。
 //!
 //! guest/menu.golden の `proc msg=0x00000094 ... item=0x... ... before=... after=...` の行は WM_UAHMEASUREMENUITEM の
 //! UAHMEASUREMENUITEM の 23 語のうちハンドルでない語 (0・1・3・4・5・8・9・10..22) を書いたもの。after の 2 番目 (語 3) が

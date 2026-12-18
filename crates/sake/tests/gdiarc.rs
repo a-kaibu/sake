@@ -1,4 +1,4 @@
-//! GDI の Arc / Chord / Pie (guest/gdiarc.c と sake::win::gdi::draw)。
+//! GDI の Arc / Chord / Pie (guest/gdiarc.c と sake::win::gdi32::draw)。
 //!
 //! 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (guest/gdiarc.golden) と同じ。
 

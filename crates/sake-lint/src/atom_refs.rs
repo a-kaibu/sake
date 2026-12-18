@@ -11,7 +11,7 @@
 use crate::{Repo, Report, Rule};
 
 const ATOMS_RS: &str = "crates/sake/src/win/atoms.rs";
-const USER_API_RS: &str = "crates/sake/src/win/user/api.rs";
+const USER_API_RS: &str = "crates/sake/src/win/user32/api.rs";
 const CALLS_RS: &str = "crates/sake/src/win/calls.rs";
 
 /// "#0" を誤りにする行。
@@ -20,7 +20,7 @@ const ZERO_FAILS: &str = "Named::Null => Ok(Named::Fail(WinError::INVALID_PARAME
 const LIFO: &str = "self.free.last()";
 /// 壊したウィンドウのプロパティを戻す行。
 const DESTROY_RELEASE: &str = "super::atoms::release_props(win, &window.props);";
-const EXIT_RELEASE: &str = "super::user::atoms::release_props(self, &props);";
+const EXIT_RELEASE: &str = "super::user32::atoms::release_props(self, &props);";
 
 /// アトムの決まりを保つ。
 pub fn atom_refs(repo: &Repo, report: &mut Report) {

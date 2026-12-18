@@ -3,7 +3,7 @@
 //! `regions.rs` の API の本体から分け、矩形の帯と多角形の active edge の計算量を
 //! ここで閉じる。
 
-use crate::win::gdi::surface::{Area, Region};
+use crate::win::gdi32::surface::{Area, Region};
 
 /// CombineRgn のモード。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

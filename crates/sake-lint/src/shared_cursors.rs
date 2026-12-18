@@ -12,8 +12,8 @@
 
 use crate::{Repo, Report, Rule};
 
-const RESCURSOR_RS: &str = "crates/sake/src/win/user/rescursor.rs";
-const CURSOR_RS: &str = "crates/sake/src/win/user/cursor.rs";
+const RESCURSOR_RS: &str = "crates/sake/src/win/user32/rescursor.rs";
+const CURSOR_RS: &str = "crates/sake/src/win/user32/cursor.rs";
 
 /// 前に作った共有のカーソルを返す行と、新しく作ったものを返す行。
 const AGAIN: &str = "return win.fail(env, at.thread, WinError::SUCCESS, handle.0);";
@@ -22,7 +22,7 @@ const FRESH: &str = "    win.fail(env, at.thread, WinError::SUCCESS, handle.0)\n
 const KEEP: &str = "if super::icons::is_shared_cursor(handle) || super::rescursor::is_loaded(win, handle) {";
 /// DestroyIcon が資源のアイコンを残す行。
 const KEEP_ICON: &str = "if shared_kind(Hcursor(icon)) == Some(Kind::Icon) || super::rescursor::is_loaded_icon(win, Hcursor(icon)) {";
-const ICONS_RS: &str = "crates/sake/src/win/user/icons.rs";
+const ICONS_RS: &str = "crates/sake/src/win/user32/icons.rs";
 
 /// 資源のカーソルを共有する。
 pub fn shared_cursors(repo: &Repo, report: &mut Report) {

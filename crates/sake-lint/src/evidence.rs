@@ -16,7 +16,7 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
     about: "Kani の証明と docs/proofs.tsv (検証条件と範囲) が一致する",
     check: proofs_listed,
     breaks: &[
-        |repo| repo.append("crates/sake/src/win/gdi/proofs.rs", "#[kani::proof]\nfn unlisted_gdi_proof() {}"),
+        |repo| repo.append("crates/sake/src/win/gdi32/proofs.rs", "#[kani::proof]\nfn unlisted_gdi_proof() {}"),
         |repo| repo.append(PROOFS_RS, "#[kani::proof]\nfn another() {}"),
         |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).map(|line| format!("{line}\n")).collect()),
     ],

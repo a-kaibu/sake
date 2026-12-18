@@ -8,8 +8,8 @@ use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::win::api::{Api, At, api, read_rect_16, unsupported};
-use crate::win::gdi::surface::{Area, Region};
-use crate::win::gdi::{Hgdi, Object};
+use crate::win::gdi32::surface::{Area, Region};
+use crate::win::gdi32::{Hgdi, Object};
 use crate::win::{Env, Reply, Windows};
 
 mod elliptic;

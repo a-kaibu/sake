@@ -1,7 +1,7 @@
 //! DC の状態の所有権の試験。
 
 use super::{Bitmap, Device, Format, Gdi, Hgdi, Object, Surface};
-use crate::win::gdi::surface::Rgb;
+use crate::win::gdi32::surface::Rgb;
 
 /// SaveDC の積み場は DC のオブジェクトの中にあり、RestoreDC は深さの規則と
 /// ビットマップの持ち主を一緒に戻す。

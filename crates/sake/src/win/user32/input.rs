@@ -15,7 +15,7 @@ use super::{Hwnd, Message, Point, millis};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::unsupported;
-use crate::win::gdi::surface::{Area, Region};
+use crate::win::gdi32::surface::{Area, Region};
 use crate::win::{Env, Windows, state};
 
 /// 画面の大きさ (Windows 実機の CI の画面と同じ 1024×768)。カーソルは中央から始まる。

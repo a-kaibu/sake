@@ -14,8 +14,8 @@ use syn::visit::Visit;
 
 use crate::{Repo, Report, Rule};
 
-const FONT_RS: &str = "crates/sake/src/win/gdi/font.rs";
-const GDI_API_RS: &str = "crates/sake/src/win/gdi/api.rs";
+const FONT_RS: &str = "crates/sake/src/win/gdi32/font.rs";
+const GDI_API_RS: &str = "crates/sake/src/win/gdi32/api.rs";
 
 /// GetObjectA が名前を NUL まで書く行。
 const WHOLE: &str = "(logfont.get(..HEADER_LEN.saturating_add(font.face_len())).unwrap_or(&logfont).to_vec(), LOGFONT_LEN)";
@@ -26,7 +26,7 @@ const KEEP: &str = "if win.gdi.pen_in_use(object) || matches!(win.gdi.get(object
 /// 消したものにするのがフォントも扱う行。
 const KEEP_FONT: &str = "if let Some(Object::Pen(_, life) | Object::Font(_, life)) = self.objects.get_mut(&handle) {";
 /// GDI のオブジェクトの表。
-const GDI_MOD_RS: &str = "crates/sake/src/win/gdi/mod.rs";
+const GDI_MOD_RS: &str = "crates/sake/src/win/gdi32/mod.rs";
 
 /// 名前・欄の順・改行に左右されず、式だけを調べる。分解の型紙やコメントは対象外。
 #[derive(Default)]

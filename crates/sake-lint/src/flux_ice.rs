@@ -198,7 +198,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 借りたオブジェクトの match の条件付きの腕から win.fail で抜ける。
 fn guarded_fail(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/gdi/api.rs", |text| {
+    repo.edit("crates/sake/src/win/gdi32/api.rs", |text| {
         text.replacen("        Some(Object::Font(_, Life::Live)) =>", "        Some(Object::Palette(_)) if win.gdi.is_stock(object) => return win.fail(env, at.thread, WinError::INVALID_FUNCTION, 0),\n        Some(Object::Font(_, Life::Live)) =>", 1)
     });
 }
@@ -229,7 +229,7 @@ fn dyn_tuples(repo: &mut Repo) {
 
 /// 自己試験: 測った表の行を、条件付きの腕で写す。
 fn guarded(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user/frame.rs", |text| {
+    repo.edit("crates/sake/src/win/user32/frame.rs", |text| {
         format!("{text}\nfn broken(index: i32) -> Option<Metric> {{\n    match MEASURED_METRICS.first() {{\n        Some(metric) if metric.first <= index => Some(*metric),\n        Some(metric) if metric.last >= index => *metric,\n        _ => None,\n    }}\n}}\n")
     });
 }
@@ -260,7 +260,7 @@ fn inclusive_get(repo: &mut Repo) {
 
 /// 自己試験: 作業の領域の 4 語を配列の形で分ける。
 fn sliced(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user/spi.rs", |text| format!("{text}\nfn broken(words: &[u32]) -> Option<u32> {{\n    let [left, _, _, _] = *words else {{\n        return None;\n    }};\n    Some(left)\n}}\n"));
+    repo.edit("crates/sake/src/win/user32/spi.rs", |text| format!("{text}\nfn broken(words: &[u32]) -> Option<u32> {{\n    let [left, _, _, _] = *words else {{\n        return None;\n    }};\n    Some(left)\n}}\n"));
 }
 
 /// 自己試験: CONTEXT の拡張の部分を読み込む結果を `.ok()?` で読む。

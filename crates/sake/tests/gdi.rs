@@ -1,4 +1,4 @@
-//! GDI と DIB (guest/gdi.c と sake::win::gdi::surface)。
+//! GDI と DIB (guest/gdi.c と sake::win::gdi32::surface)。
 //!
 //! - 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (`guest/gdi.golden`) と同じ。
 //! - 画素の規則の性質試験: 行の帯の位置は単純な模型 (向き・行の幅) と同じ、色の変換は表せる
@@ -10,7 +10,7 @@ mod gdi {
     use sake::end::End;
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
-    use sake::win::gdi::surface::{Area, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
+    use sake::win::gdi32::surface::{Area, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};
 
     #[test]

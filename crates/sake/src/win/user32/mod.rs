@@ -354,7 +354,7 @@ pub struct Window {
     /// 見えるか (WS_VISIBLE)。
     pub visible: bool,
     /// 更新の領域 (クライアントの座標)。空でなければ WM_PAINT を作る。
-    pub update: crate::win::gdi::surface::Region,
+    pub update: crate::win::gdi32::surface::Region,
     /// 次の BeginPaint が WM_ERASEBKGND を送るか (InvalidateRect の bErase、見せたとき)。
     pub erase: bool,
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
@@ -387,11 +387,11 @@ impl Window {
     /// - 拒む: クライアントの大きさが 0 か大きすぎれば `None`
     /// - 後: クライアントの大きさの、上から下への行の 32 ビットの面の並び @test(the_gui_scenario_matches_windows)
     #[must_use]
-    pub fn layout(&self) -> Option<crate::win::gdi::surface::Layout> {
+    pub fn layout(&self) -> Option<crate::win::gdi32::surface::Layout> {
         let (width, height) = self.client.size();
         let width = i32::try_from(width).ok()?;
         let height = i32::try_from(height).ok()?;
-        crate::win::gdi::surface::Layout::new(width, height.checked_neg()?, crate::win::gdi::surface::Depth::Rgb32)
+        crate::win::gdi32::surface::Layout::new(width, height.checked_neg()?, crate::win::gdi32::surface::Depth::Rgb32)
     }
 }
 

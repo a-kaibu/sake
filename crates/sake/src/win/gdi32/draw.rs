@@ -21,7 +21,7 @@ use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::{At, FALSE, TRUE, unsupported};
-use crate::win::user::Hwnd;
+use crate::win::user32::Hwnd;
 use crate::win::{Env, Reply, Windows, state};
 
 /// CLR_INVALID。
@@ -2935,7 +2935,7 @@ fn select_clip(win: &mut Windows, api: &'static str, dc: u32, region: u32, mode:
 /// - 失敗: 何も変えない
 pub(super) fn get_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetClipRgn";
-    use crate::win::gdi::Object;
+    use crate::win::gdi32::Object;
     let current = dc_ref_of(win, API, dc)?;
     if region == 0 {
         return Ok(Reply::Return(0));

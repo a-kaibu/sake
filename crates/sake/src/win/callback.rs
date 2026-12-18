@@ -9,7 +9,7 @@
 
 use crate::win::abi::{self, Guest};
 use super::*;
-use crate::win::user::Hwnd;
+use crate::win::user32::Hwnd;
 
 /// 手続きから戻ってくる境界の入口の番号 (`GateTarget::CallbackReturn`)。
 pub const CALLBACK_RETURN: usize = 1;
@@ -51,7 +51,7 @@ pub enum Then {
         /// 戻ってきたメッセージ。
         step: CreateStep,
     },
-    /// EnumWindows の次のウィンドウ ([`crate::win::user::enumerate`])。
+    /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
     /// DirectSoundEnumerateA の続き。
     DsoundEnum {
@@ -98,12 +98,12 @@ pub enum Then {
         /// 次に呼ぶ形式の番号。
         next: usize,
     },
-    /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi::fontlist`])。
+    /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::fontlist`])。
     Fonts,
-    /// 順に送るメッセージの列の続き ([`crate::win::user::seq`])。
+    /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
-    Retrieve(crate::win::user::retrieve::Retrieve),
+    Retrieve(crate::win::user32::retrieve::Retrieve),
     /// DLL の初期化の関数と TLS の関数 ([`Windows::notices`]) の、`next` 番目からを呼ぶ。
     Notify {
         /// 関数に渡す理由。
@@ -323,7 +323,7 @@ impl Windows {
             }
             contents.push(bytes);
         }
-        let reply = user::api::then(self, env, thread, saved.then, result, &contents)?;
+        let reply = user32::api::then(self, env, thread, saved.then, result, &contents)?;
         self.reply(env, thread, saved.frame, reply)
     }
 }

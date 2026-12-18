@@ -8,7 +8,7 @@ pub(crate) const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
 pub(crate) const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
 pub(crate) const VM_RS: &str = "crates/sake/src/win/vm.rs";
 /// 互換層 (関数の表と、扱わない使い方を止める所)。
-pub(crate) const USER_MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
+pub(crate) const USER_MSG_RS: &str = "crates/sake/src/win/user32/msg.rs";
 use apis::API_RS;
 pub(crate) const CI: &str = ".github/workflows/ci.yml";
 
@@ -188,7 +188,7 @@ pub const RULES: &[Rule] = &[
         check: crate::user::no_bulk_copies,
         breaks: &[
             |repo| repo.edit(crate::user::WINDOW_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Window {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Window {")),
-            |repo| repo.append("crates/sake/src/win/user/api.rs", &["fn f(win: &Windows) { let _ = win.user.window(1)", ".cloned(); }"].concat()),
+            |repo| repo.append("crates/sake/src/win/user32/api.rs", &["fn f(win: &Windows) { let _ = win.user.window(1)", ".cloned(); }"].concat()),
             |repo| repo.edit(crate::user::DRAW_RS, |text| text.replace(&["layout", ".span("].concat(), "layout.band_span(")),
             |repo| repo.edit(crate::user::PE_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Image {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Image {")),
             |repo| repo.edit(crate::user::LOAD_RS, |text| text.replace("    image: Image,\n", "    image: &Image,\n")),
@@ -426,7 +426,7 @@ pub const RULES: &[Rule] = &[
         about: "製品のコードは作品で分岐しない (実行ファイルの名前・互換設定の作品の名前と SHA-256 を書かず、実行ファイルを計るのは照合と記録だけ)。互換設定は対象と、回避策ごとに設定・値・理由・条件・検証結果を持つ",
         check: compat::compat_titles,
         breaks: &[
-            |repo| repo.append("crates/sake/src/win/user/api.rs", "fn quirk(name: &str) -> bool { name == \"Game.EXE\" }"),
+            |repo| repo.append("crates/sake/src/win/user32/api.rs", "fn quirk(name: &str) -> bool { name == \"Game.EXE\" }"),
             |repo| {
                 repo.append("compat/sample.toml", "[target]\ntitle = \"見本の作品\"\nsha256 = \"00\"\n");
                 repo.append("crates/sake/src/run.rs", "const TITLE: &str = \"見本の作品\";");

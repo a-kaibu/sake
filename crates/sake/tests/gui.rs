@@ -1,4 +1,4 @@
-//! 小さな GUI (guest/gui.c と sake::win::user::paint・sake::win::gdi::surface::Region)。
+//! 小さな GUI (guest/gui.c と sake::win::user32::paint・sake::win::gdi32::surface::Region)。
 //!
 //! - 縦断シナリオ: 偽のホストで、ゲストの出力が Windows 実機 (`guest/gui.golden`、仮想の音声装置を
 //!   入れた CI) と同じ。'S' のキーで鳴らした音が CALLBACK_WINDOW の通知と一緒に届き、ホストの
@@ -24,7 +24,7 @@ mod gui {
     use sake::host::{Frame, Sound, SoundFormat};
     use sake::run::{Options, Reference, Speakers, run};
     use sake::trace::{self, text};
-    use sake::win::gdi::surface::{Area, Region};
+    use sake::win::gdi32::surface::{Area, Region};
     use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN};
 
     fn without_speakers() -> Options {

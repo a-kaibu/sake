@@ -37,7 +37,7 @@ pub mod muldiv;
 pub mod error;
 pub use env::Env;
 use env::abi;
-pub mod gdi;
+pub mod gdi32;
 pub mod handles;
 mod modules;
 mod mutex;
@@ -61,7 +61,7 @@ mod priority;
 pub mod sync;
 mod threading;
 mod threads;
-pub mod user;
+pub mod user32;
 mod version;
 mod ole32;
 mod picture;
@@ -245,7 +245,7 @@ pub enum Pending {
         /// MSG を書く場所。
         msg: Va,
         /// 取り出すメッセージの選び方。
-        filter: user::Filter,
+        filter: user32::Filter,
     },
     /// 同期の読み書き。
     Transfer {
@@ -377,9 +377,9 @@ pub struct Windows {
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     top_filter: u32,
     /// ウィンドウとメッセージ。
-    user: user::User,
+    user: user32::User,
     /// GDI のオブジェクト。
-    gdi: gdi::Gdi,
+    gdi: gdi32::Gdi,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
     heaps: heap::Heaps,
     /// Global と Local のメモリの動かせるブロック。
@@ -524,8 +524,8 @@ impl Windows {
             top_filter: 0,
             libraries,
             modules: Vec::new(),
-            user: user::User::default(),
-            gdi: gdi::Gdi::default(),
+            user: user32::User::default(),
+            gdi: gdi32::Gdi::default(),
             heaps: heap::Heaps::default(),
             globals: global::Globals::default(),
             registry: registry::Registry::default(),

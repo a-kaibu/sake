@@ -5,11 +5,11 @@
 //!
 //! - crates/sake/build.rs が guest/metrics.golden・guest/metricfirst.golden・guest/devcaps.golden・guest/palette.golden
 //!   ・guest/stock.golden から表を作る。palette.rs は標準のパレットの 20 個の項目を自分で書かない (`const DEFAULT_ENTRIES`
-//!   が無い)。gdi/mod.rs は標準のオブジェクトを作った表 (`stock_objects`) から作り、手で書いた灰色の表 (`STOCK_GRAYS`)
-//!   を持たない (前は 6 個のブラシだけを手で書き、ペンとフォントが無かった)。user/icons.rs は LoadIconA・LoadCursorA の
-//!   結果を guest/icons.golden から作った表で引く。user/spi.rs は SystemParametersInfoA の結果と構造の中身を
+//!   が無い)。gdi32/mod.rs は標準のオブジェクトを作った表 (`stock_objects`) から作り、手で書いた灰色の表 (`STOCK_GRAYS`)
+//!   を持たない (前は 6 個のブラシだけを手で書き、ペンとフォントが無かった)。user32/icons.rs は LoadIconA・LoadCursorA の
+//!   結果を guest/icons.golden から作った表で引く。user32/spi.rs は SystemParametersInfoA の結果と構造の中身を
 //!   guest/spi.golden から作った表で引き、一度だけの準備は GetSystemMetrics と共にする (guest/spifirst.golden、`SpiOnce` が無い)。
-//!   user/monitors.rs は GetMonitorInfoA の作業の領域を同じ表の SPI_GETWORKAREA から引き (`spi::work_area`)、手で書かない。
+//!   user32/monitors.rs は GetMonitorInfoA の作業の領域を同じ表の SPI_GETWORKAREA から引き (`spi::work_area`)、手で書かない。
 //!   codepage/bytemap.rs は OemToCharA・CharToOemA の写しを guest/oemchar.golden から作った表で引き、日本語の設定 (OEM も 932)
 //!   はそのまま写すと思い込まずに測った 932 の表で読んで戻す。CharLowerA・CharLowerW は LCMapStringW の測った小文字の
 //!   写し (`ctype::lower`) で引き、ASCII だけの写しを書かない。
@@ -19,17 +19,17 @@
 use crate::{Repo, Report, Rule};
 
 const BUILD_RS: &str = "crates/sake/build.rs";
-const FRAME_RS: &str = "crates/sake/src/win/user/frame.rs";
-const DEVICE_RS: &str = "crates/sake/src/win/gdi/device.rs";
+const FRAME_RS: &str = "crates/sake/src/win/user32/frame.rs";
+const DEVICE_RS: &str = "crates/sake/src/win/gdi32/device.rs";
 const CALLS_RS: &str = "crates/sake/src/win/calls.rs";
-const PALETTE_RS: &str = "crates/sake/src/win/gdi/palette.rs";
-const GDI_RS: &str = "crates/sake/src/win/gdi/mod.rs";
-const ICONS_RS: &str = "crates/sake/src/win/user/icons.rs";
-const SPI_RS: &str = "crates/sake/src/win/user/spi.rs";
-const MONITORS_RS: &str = "crates/sake/src/win/user/monitors.rs";
-const USER_API_RS: &str = "crates/sake/src/win/user/api.rs";
-const MENUS_RS: &str = "crates/sake/src/win/user/menus.rs";
-const DEFPROC_RS: &str = "crates/sake/src/win/user/defproc.rs";
+const PALETTE_RS: &str = "crates/sake/src/win/gdi32/palette.rs";
+const GDI_RS: &str = "crates/sake/src/win/gdi32/mod.rs";
+const ICONS_RS: &str = "crates/sake/src/win/user32/icons.rs";
+const SPI_RS: &str = "crates/sake/src/win/user32/spi.rs";
+const MONITORS_RS: &str = "crates/sake/src/win/user32/monitors.rs";
+const USER_API_RS: &str = "crates/sake/src/win/user32/api.rs";
+const MENUS_RS: &str = "crates/sake/src/win/user32/menus.rs";
+const DEFPROC_RS: &str = "crates/sake/src/win/user32/defproc.rs";
 const DYNAMIC_RS: &str = "crates/sake/src/win/dynamic.rs";
 const OEM_RS: &str = "crates/sake/src/win/codepage/bytemap.rs";
 const PRIORITY_RS: &str = "crates/sake/src/win/priority.rs";
@@ -40,17 +40,17 @@ const MEMSTATUS_RS: &str = "crates/sake/src/win/memstatus.rs";
 const INTERLOCKED_RS: &str = "crates/sake/src/win/interlocked.rs";
 const FILEVERSION_RS: &str = "crates/sake/src/win/fileversion.rs";
 const SPECIAL_RS: &str = "crates/sake/src/win/special.rs";
-const ENUMERATE_RS: &str = "crates/sake/src/win/user/enumerate.rs";
+const ENUMERATE_RS: &str = "crates/sake/src/win/user32/enumerate.rs";
 const FIND_RS: &str = "crates/sake/src/win/find.rs";
 const PATH_RS: &str = "crates/sake/src/win/path.rs";
 const FOLDERS_RS: &str = "crates/sake/src/win/folders.rs";
 const DOSTIME_RS: &str = "crates/sake/src/win/dostime.rs";
-const RESCURSOR_RS: &str = "crates/sake/src/win/user/rescursor.rs";
-const OBJECT_RS: &str = "crates/sake/src/win/gdi/object.rs";
+const RESCURSOR_RS: &str = "crates/sake/src/win/user32/rescursor.rs";
+const OBJECT_RS: &str = "crates/sake/src/win/gdi32/object.rs";
 const FINDRES_RS: &str = "crates/sake/src/win/findres.rs";
-const ATTRS_RS: &str = "crates/sake/src/win/gdi/attrs.rs";
-const FONTLIST_RS: &str = "crates/sake/src/win/gdi/fontlist.rs";
-const GDI_API_RS: &str = "crates/sake/src/win/gdi/api.rs";
+const ATTRS_RS: &str = "crates/sake/src/win/gdi32/attrs.rs";
+const FONTLIST_RS: &str = "crates/sake/src/win/gdi32/fontlist.rs";
+const GDI_API_RS: &str = "crates/sake/src/win/gdi32/api.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
 const KEEPS: [(&str, &str, &str); 58] = [
@@ -69,7 +69,7 @@ const KEEPS: [(&str, &str, &str); 58] = [
     (BUILD_RS, "guest.join(\"palette.golden\")", "標準のパレットを guest/palette.golden から作らない"),
     (PALETTE_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/palette_table.rs\"));", "palette.rs が測った標準のパレットを読まない"),
     (BUILD_RS, "guest.join(\"stock.golden\")", "標準のオブジェクトを guest/stock.golden から作らない"),
-    (GDI_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/stock_table.rs\"));", "gdi/mod.rs が測った標準のオブジェクトを読まない"),
+    (GDI_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/stock_table.rs\"));", "gdi32/mod.rs が測った標準のオブジェクトを読まない"),
     (BUILD_RS, "guest.join(\"icons.golden\")", "システムのアイコンとカーソルの表を guest/icons.golden から作らない"),
     (ICONS_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/icons_table.rs\"));", "icons.rs が測ったアイコンとカーソルの表を読まない"),
     (BUILD_RS, "guest.join(\"spi.golden\")", "SystemParametersInfoA の表を guest/spi.golden から作らない"),
@@ -145,8 +145,8 @@ pub fn measured_indices(repo: &Repo, report: &mut Report) {
         }
     }
     prefixes_measured(repo, report);
-    if repo.text("crates/sake/src/win/user/mod.rs").contains("metrics_threads") {
-        report.add("crates/sake/src/win/user/mod.rs", 1, "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)");
+    if repo.text("crates/sake/src/win/user32/mod.rs").contains("metrics_threads") {
+        report.add("crates/sake/src/win/user32/mod.rs", 1, "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)");
     }
 }
 
@@ -184,7 +184,7 @@ fn prefixes_measured(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 測っていない関数を前置きに足す。
 fn guessed_prefix(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user/api.rs", |text| text.replacen("api!(\"user32\", \"GetCursorPos\", get_cursor_pos),", "api!(\"user32\", \"GetCursorPos\", get_cursor_pos, crate::win::api::FirstUse::CALLED),", 1));
+    repo.edit("crates/sake/src/win/user32/api.rs", |text| text.replacen("api!(\"user32\", \"GetCursorPos\", get_cursor_pos),", "api!(\"user32\", \"GetCursorPos\", get_cursor_pos, crate::win::api::FirstUse::CALLED),", 1));
 }
 
 /// 自己試験: 手で書いた GetSystemMetrics の表を戻す。
@@ -199,7 +199,7 @@ fn no_include(repo: &mut Repo) {
 
 /// 自己試験: 準備をスレッドごとに戻す。
 fn per_thread(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/user/mod.rs", "\npub struct _Old { pub metrics_threads: u32 }\n");
+    repo.append("crates/sake/src/win/user32/mod.rs", "\npub struct _Old { pub metrics_threads: u32 }\n");
 }
 
 /// 自己試験: 標準のパレットの項目を手で書く。
