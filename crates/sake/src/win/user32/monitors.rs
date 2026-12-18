@@ -19,7 +19,7 @@ use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::input::SCREEN;
-use super::{Point, Rect, rects};
+use super::{Rect, rects};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
@@ -97,7 +97,7 @@ pub(super) fn clipped(rect: Rect) -> Option<Rect> {
 /// - 後: 空でなければ画面との重なりが空でないか、空なら左上の点を画面が含むか @test(exhaustive_monitor_edges)
 pub(super) fn on_screen(rect: Rect) -> bool {
     if rects::empty([rect.left, rect.top, rect.right, rect.bottom]) {
-        screen().contains(Point { x: rect.left, y: rect.top })
+        screen().contains(rect.left, rect.top)
     } else {
         clipped(rect).is_some()
     }
@@ -198,7 +198,7 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply,
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (u32, u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
-    let found = screen().contains(Point { x: x.cast_signed(), y: y.cast_signed() });
+    let found = screen().contains(x.cast_signed(), y.cast_signed());
     answer(ctx, found, flags)
 }
 

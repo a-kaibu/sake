@@ -51,7 +51,7 @@ fn exhaustive_rect_geometry() {
         for pt in points() {
             let x = i64::from(pt.x).saturating_sub(i64::from(left));
             let y = i64::from(pt.y).saturating_sub(i64::from(top));
-            assert_eq!(rect.contains(pt), (0..i64::from(width)).contains(&x) && (0..i64::from(height)).contains(&y));
+            assert_eq!(rect.contains(pt.x, pt.y), (0..i64::from(width)).contains(&x) && (0..i64::from(height)).contains(&y));
         }
     }
 }
@@ -114,7 +114,7 @@ fn exhaustive_monitor_edges() {
     };
     for a in corners() {
         let inside = (0..1024).contains(&a.x) && (0..768).contains(&a.y);
-        assert_eq!(monitors::screen().contains(a), inside);
+        assert_eq!(monitors::screen().contains(a.x, a.y), inside);
         for b in corners() {
             let rect = Rect { left: a.x, top: a.y, right: b.x, bottom: b.y };
             let overlap = pixels(a.x, b.x, 1024).zip(pixels(a.y, b.y, 768));

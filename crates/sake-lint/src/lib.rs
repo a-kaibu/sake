@@ -77,6 +77,7 @@ mod first_call;
 mod meter;
 mod codepage;
 mod names;
+mod geom_types;
 mod kernel_names;
 mod dll_layout;
 mod ctx_needs;

@@ -252,5 +252,5 @@ fn pt_in_rect(ctx: &mut Ctx<'_, '_, User>, (rect, x, y): (u32, u32, u32)) -> Res
     };
     let area = super::Rect { left, top, right, bottom };
     let point = super::Point { x: x.cast_signed(), y: y.cast_signed() };
-    Ok(Reply::Return(u32::from(area.contains(point))))
+    Ok(Reply::Return(u32::from(area.contains(point.x, point.y))))
 }

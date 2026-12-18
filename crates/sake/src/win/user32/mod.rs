@@ -78,14 +78,9 @@ pub fn millis(now: Instant) -> u32 {
     u32::from_le_bytes([b0, b1, b2, b3])
 }
 
+
 /// 画面の座標の点。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Point {
-    /// 横。
-    pub x: i32,
-    /// 縦。
-    pub y: i32,
-}
+pub type Point = crate::win::geom::Point<i32>;
 
 /// 一つのメッセージ (MSG の全て)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -241,83 +236,9 @@ pub enum Life {
     Destroying,
 }
 
+
 /// 長方形 (left, top, right, bottom)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Rect {
-    /// 左。
-    pub left: i32,
-    /// 上。
-    pub top: i32,
-    /// 右。
-    pub right: i32,
-    /// 下。
-    pub bottom: i32,
-}
-
-impl Rect {
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 点が長方形の中か。左と上の辺を含み、右と下は含まない @test(exhaustive_rect_geometry)
-    const fn contains(self, pt: Point) -> bool {
-        self.left <= pt.x && pt.x < self.right && self.top <= pt.y && pt.y < self.bottom
-    }
-
-    /// # 契約
-    /// - 前: なし
-    /// - 後: クライアントの左上を足して画面の座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
-    const fn to_screen(self, pt: Point) -> Point {
-        Point { x: pt.x.wrapping_add(self.left), y: pt.y.wrapping_add(self.top) }
-    }
-
-    /// # 契約
-    /// - 前: なし
-    /// - 後: クライアントの左上を引いてクライアントの座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
-    const fn to_client(self, pt: Point) -> Point {
-        Point { x: pt.x.wrapping_sub(self.left), y: pt.y.wrapping_sub(self.top) }
-    }
-
-    /// RECT の 16 バイト。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: left・top・right・bottom を小さい端で並べた 16 バイト @test(rectangles_round_trip_and_never_have_a_negative_size)
-    #[must_use]
-    pub fn bytes(self) -> [u8; 16] {
-        let mut out = [0u8; 16];
-        for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip([self.left, self.top, self.right, self.bottom]) {
-            slot.copy_from_slice(&value.to_le_bytes());
-        }
-        out
-    }
-
-    /// RECT の 16 バイトから。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: [`Rect::bytes`] の逆 @test(rectangles_round_trip_and_never_have_a_negative_size)
-    #[must_use]
-    pub fn from_bytes(bytes: [u8; 16]) -> Rect {
-        let word = |at: usize| -> i32 {
-            let mut four = [0u8; 4];
-            if let Some(part) = bytes.get(at..at.saturating_add(4)) {
-                four.copy_from_slice(part);
-            }
-            i32::from_le_bytes(four)
-        };
-        Rect { left: word(0), top: word(4), right: word(8), bottom: word(12) }
-    }
-
-    /// 幅と高さ (負なら 0)。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 後: 幅と高さ (負なら 0、u32 に収まらなければ 0) @test(rectangles_round_trip_and_never_have_a_negative_size)
-    #[must_use]
-    pub fn size(self) -> (u32, u32) {
-        let span = |from: i32, to: i32| u32::try_from(i64::from(to).saturating_sub(i64::from(from))).unwrap_or(0);
-        (span(self.left, self.right), span(self.top, self.bottom))
-    }
-}
+pub type Rect = crate::win::geom::Rect<i32>;
 
 /// 一つのウィンドウ。面の画素を持つので複製しない (Clone を実装しない。読むときは借りる)。
 #[derive(Debug, PartialEq, Eq)]
