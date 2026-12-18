@@ -256,7 +256,7 @@ impl<T: Copy> Counted<T> {
         let (refs, value) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
         match released(*refs).ok_or(state("参照の数が 0 のオブジェクト"))? {
             Released::Left(left) => {
-                *refs = left;
+                *refs = left.get();
                 Ok((left.get(), None))
             }
             Released::Last => {
