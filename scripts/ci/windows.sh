@@ -22,10 +22,19 @@ declare -A options=([insertmenu]="--codepage 1252" [createfont]="--codepage 1252
 # 番号 STATUS_FLOAT_*、xmunhandled は SSE の例外の STATUS_FLOAT_MULTIPLE_TRAPS)。
 declare -A exits=([abort]=3 [amsgexit]=255 [mfstack]=3221225618 [mfinvalid]=3221225616 [mfzero]=3221225614 [mfdenormal]=3221225616 [mfoverflow]=3221225617 [mfunderflow]=3221225619 [mfinexact]=3221225615 [sehunhandled]=3221225477 [sehsearch]=3221225477 [sehsafe]=3221225477 [sehnoseh]=3221225477 [xmunhandled]=3221226165)
 
+build_step() {
+    local label="$1" started=$SECONDS
+    shift
+    printf 'build     %s (start)\n' "$label"
+    "$@"
+    printf 'build     %s (%ss)\n' "$label" "$((SECONDS - started))"
+}
+
 out="target/guest"
-cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
+# rawread-host と同じ release プロファイルでゲストを生成し、sake-testkit のビルドを再利用する。
+build_step guest-export cargo run -q --locked --release -p sake-testkit --bin sake-guest -- "$out"
 # 実機の終了コードは 32 ビットで読む (bash の $? は下位 8 ビットだけ)。
-cargo build -q --locked -p sake-testkit --bin exit-code
+build_step exit-code cargo build -q --locked --release -p sake-testkit --bin exit-code
 failed=0
 
 # CI の仮想機で実測した差分は Windows 実機だけに適用する。sake は常に元の記録と比較する。
@@ -86,14 +95,15 @@ for name in "${guests[@]}"; do
         continue
     fi
     set +e
-    code=$(timeout 120 target/debug/exit-code "$(exe_of "$name")" "target/windows-$name.txt" "target/windows-$name.err")
+    code=$(timeout 120 target/release/exit-code "$(exe_of "$name")" "target/windows-$name.txt" "target/windows-$name.err")
     set -e
     code="${code:-時間切れか動かせない}"
     check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err"
 done
 # 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
-cargo build -q --locked --release -p sake
-cargo build -q --locked --release -p sake --example rawread-host
+# sake 本体は dev-dependencies の機能を有効にしないよう、例と別にビルドする。
+build_step sake cargo build -q --locked --release -p sake
+build_step rawread-host cargo build -q --locked --release -p sake --example rawread-host
 for name in "${guests[@]}"; do
     if [ "$name" = rawread ]; then
         if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")" --host target/release/examples/rawread-host.exe; then failed=1; fi

@@ -33,7 +33,7 @@ const KEEPS: [(&str, &str, &str); 14] = [
     (EXEC, "let done = if raised.flags & !old.control() & EXCEPTIONS == 0 { done } else { self.unmasked(op, &mut raised, done) };", "隠していない例外でも、隠したときの結果を書いてしまう"),
     (EXEC, "        if let Some(wrapped) = unmasked::wrapped(rounded, self.control) {", "隠していない上位桁あふれ・下位桁あふれで、指数をずらした値を書かない"),
     (RUN, "        Trap::FloatError(pending) => plain(float_status(pending)),", "#MF を Windows の例外 STATUS_FLOAT_* にしない"),
-    (WINDOWS, "    code=$(timeout 120 target/debug/exit-code ", "実機の終了コードを下位 8 ビットで比べ、例外の番号の違いを見逃す"),
+    (WINDOWS, "    code=$(timeout 120 target/release/exit-code ", "実機の終了コードを下位 8 ビットで比べ、例外の番号の違いを見逃す"),
     (ORACLE, "    fn x87_unmasked_exceptions_match_the_real_cpu(", "隠していない例外の振る舞いを実機と比べない"),
     (ORACLE, "    let masks = if unmask { rng.below(0x40) as u16 } else { 0x3F };", "隠していない例外の試験が、例外を隠したまま始める"),
     (OPS, "        Op::X87(_) | Op::Sse(_) => e.exit(Code::Interpret, eip),", "翻訳したブロックが x87 の状態を持たずに x87 の命令を実行する"),
@@ -89,7 +89,7 @@ fn unmapped(repo: &mut Repo) {
 
 /// 自己試験: 実機の終了コードを bash の `$?` (下位 8 ビット) で読む。
 fn truncated(repo: &mut Repo) {
-    repo.edit(WINDOWS, |text| text.replace(&["code=$(timeout 120 ", "target/debug/exit-code "].concat(), "code=$(timeout 120 true "));
+    repo.edit(WINDOWS, |text| text.replace(&["code=$(timeout 120 ", "target/release/exit-code "].concat(), "code=$(timeout 120 true "));
 }
 
 /// 自己試験: 隠していない例外の試験も、例外を全て隠して始める。
