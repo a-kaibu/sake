@@ -173,12 +173,12 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("                return queue.posted.remove(at);\n", "                queue.posted.make_contiguous();\n                return queue.posted.remove(at);\n", 1)),
     // 書いてから `a.or_else(|| b)` の失敗で抜ける。
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        self.take_posted(thread, filter, remove, now).or_else(", "        self.timers.shrink_to_fit();\n        self.take_posted(thread, filter, remove, now).or_else(", 1)),
-    // 書き換えられる参照を返す関数 (`clipper_mut(win, ..)`) を通した代入は、その関数の「変える」の欄 (`win.ddraw`) を書く。
-    |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: win.ddraw\n/// - 失敗: 何も変えない\npub(super) fn set_hwnd(", "/// - 変える: win.user32\n/// - 失敗: 何も変えない\npub(super) fn set_hwnd(", 1)),
-    // 貸すだけの関数の呼び出しは、それ自身では書かない (読むだけなら「変える」に書くと古い)。
-    |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: env\n/// - 失敗: 変えうる env — 書く途中で止まる\npub(super) fn get_hwnd(", "/// - 変える: env, win.ddraw\n/// - 失敗: 変えうる env — 書く途中で止まる\npub(super) fn get_hwnd(", 1)),
+    // 書き換えられる参照を返す関数 (`clipper_mut(ctx.dll_mut(), ..)`) を通した代入は、その関数の「変える」の欄 (`ctx`) を書く。
+    |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: ctx\n/// - 失敗: 何も変えない\npub(super) fn set_hwnd(", "/// - 変える: なし\n/// - 失敗: 何も変えない\npub(super) fn set_hwnd(", 1)),
+    // 貸すだけの関数の呼び出しは、それ自身では書かない (確かめるだけなら「変える」に書くと古い)。
+    |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: なし\n/// - 失敗: 何も変えない\npub(super) fn initialize_clipper(", "/// - 変える: ctx\n/// - 失敗: 何も変えない\npub(super) fn initialize_clipper(", 1)),
     // 貸す関数の結果を束ねた変数を通して書いてから、失敗で抜ける。
-    |repo| repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replacen("    let device = device_mut(win, api, this)?;\n    device.children = device.children.checked_add(1)", "    let device = device_mut(win, api, this)?;\n    device.children = 0;\n    device.children = device.children.checked_add(1)", 1)),
+    |repo| repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replacen("    let device = device_mut(ctx.dll_mut(), api, this)?;\n    device.children = device.children.checked_add(1)", "    let device = device_mut(ctx.dll_mut(), api, this)?;\n    device.children = 0;\n    device.children = device.children.checked_add(1)", 1)),
     // `Option::get_or_insert` は、貸す関数の外では空きを埋める書き込みである。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("の「無い」の fault を返す\n    /// - 変える: self.broken\n", "の「無い」の fault を返す\n    /// - 変える: なし\n", 1)),
     // 共有の参照の欄 (`kernel: &'a Kernel`) の上のメソッドは書かない (「変える」に挙げると古い)。

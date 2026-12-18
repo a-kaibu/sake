@@ -23,8 +23,9 @@ pub(super) use xyz::{compute_sphere_visibility, get_light, get_light_enable, get
 
 use super::{Device7 as Device7State, Kind};
 use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::ddraw::Ddraw;
 use crate::win::api::unsupported;
-use crate::win::Windows;
 
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 
@@ -41,8 +42,8 @@ pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
 /// - 後: 装置の状態への参照
 /// - 失敗: 何も変えない
-pub(super) fn device7<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
-    match win.ddraw.objects.get(&this).map(|object| &object.kind) {
+pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
+    match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, "IDirect3DDevice7 のオブジェクトでないポインタ")),
         None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
@@ -55,10 +56,10 @@ pub(super) fn device7<'a>(win: &'a Windows, api: &'static str, this: u32) -> Res
 /// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
 /// - 後: 装置の状態への可変の参照
-/// - 変える: win.ddraw
+/// - 変える: ddraw
 /// - 失敗: 何も変えない
-pub(super) fn device7_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
-    match win.ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
+pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
+    match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, "IDirect3DDevice7 のオブジェクトでないポインタ")),
         None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
@@ -73,8 +74,8 @@ pub(super) fn device7_mut<'a>(win: &'a mut Windows, api: &'static str, this: u32
 /// - 後: DirectDraw の装置の番号
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn d3d7_device(win: &Windows, api: &'static str, this: u32) -> Result<u32, End> {
-    match win.ddraw.objects.get(&this).map(|object| &object.kind) {
+pub(super) fn d3d7_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
+    match ctx.dll().objects.get(&this).map(|object| &object.kind) {
         Some(Kind::D3d7 { device }) => Ok(*device),
         Some(_) => Err(unsupported(api, "IDirect3D7 のオブジェクトでないポインタ")),
         None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
@@ -115,8 +116,8 @@ pub(super) fn fvf_stride(fvf: u32) -> u32 {
 /// - 拒む: Direct3D の頂点バッファでなければ `End`
 /// - 後: そのバッファの状態
 /// - 失敗: 何も変えない
-fn vertex_buffer<'a>(win: &'a Windows, api: &'static str, this: u32) -> Result<&'a super::VertexBuffer7, End> {
-    match win.ddraw.objects.get(&this).map(|object| &object.kind) {
+fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a super::VertexBuffer7, End> {
+    match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::VertexBuffer7(state)) => Ok(state),
         Some(_) => Err(unsupported(api, "IDirect3DVertexBuffer7 のオブジェクトでないポインタ")),
         None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),

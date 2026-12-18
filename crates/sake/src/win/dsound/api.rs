@@ -324,7 +324,7 @@ fn call_enumerate_device(target: u32, ctx: u32, index: usize) -> Result<Reply, E
         None => Arg::Value(0),
     };
     let args = vec![guid_arg, Arg::Block(nulstr(device.desc)), Arg::Block(nulstr(device.module)), Arg::Value(ctx)];
-    Ok(Reply::Call(Callback { target, args, then: Then::DsoundEnum { target, ctx, next: index.wrapping_add(1) } }))
+    Ok(Reply::Call(Callback { target, args, then: Then::DsoundEnum { target, context: ctx, next: index.wrapping_add(1) } }))
 }
 
 /// DirectSoundEnumerateA — callback が NULL なら E_INVALIDARG。さもなければ実機の装置を順に返す。
