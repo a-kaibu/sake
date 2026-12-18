@@ -134,7 +134,7 @@ fn measured(exe: &Path, measure: &Measure, drive: Drive<'_>) -> Result<Outcome, 
                 Engine::Baseline | Engine::Optimizing => {
                     let tiers = if measure.engine == Engine::Baseline { TargetProfile::BASELINE } else { TargetProfile::OPTIMIZING };
                     let wasmi = Wasmi::new().map_err(|error| Failure::Usage(format!("wasmi を作れない: {error:?}")))?;
-                    with_meter(Translator::new(wasmi, tiers, Limits::DEFAULT), recorder, program, drive)
+                    with_meter(sake_jit::Jit(Translator::new(wasmi, tiers, Limits::DEFAULT)), recorder, program, drive)
                 }
             }
         })

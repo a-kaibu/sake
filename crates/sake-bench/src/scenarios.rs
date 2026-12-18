@@ -15,8 +15,9 @@ use sake_meter::recorder::{Allocs, Clock, Recorder};
 use sake_prof::alloc::Counting;
 use sake_prof::cli::Engine;
 use sake_wasm::TargetProfile;
-use sake_wasm::dispatch::{Limits, Stats, Translator};
-use sake_wasmi::{Block, Wasmi};
+use sake_wasm::dispatch::{Limits, Translator};
+use sake_meter::jit::Stats;
+use sake_wasmi::Wasmi;
 
 use crate::synth;
 use crate::table::Table;
@@ -180,7 +181,7 @@ fn host(scenario: Scenario) -> Tally<FakeHost> {
 }
 
 /// wasmi で動かす翻訳の統括。
-type Jit = Translator<Wasmi, Block>;
+type Jit = sake_jit::Jit<Wasmi>;
 
 /// `scenario` の実行器の段の選び方。参照実行器なら `None`。
 ///
@@ -221,7 +222,7 @@ pub fn plain_run(scenario: Scenario) -> Result<Plain, String> {
             (outcome, None, 0, crossings)
         }
         Some(profile) => {
-            let mut jit: Jit = Translator::new(Wasmi::new().map_err(|error| format!("wasmi を作れない: {error:?}"))?, profile, Limits::DEFAULT);
+            let mut jit: Jit = sake_jit::Jit(Translator::new(Wasmi::new().map_err(|error| format!("wasmi を作れない: {error:?}"))?, profile, Limits::DEFAULT));
             let (outcome, crossings) = execute(scenario, &mut jit);
             (outcome, Some(jit.stats()), u64::try_from(jit.bytes()).unwrap_or(u64::MAX), crossings)
         }
@@ -245,7 +246,7 @@ pub fn recorded_run(scenario: Scenario) -> Result<Profile, String> {
             Ok(metered.meter.finish())
         }
         Some(profile) => {
-            let jit: Jit = Translator::new(Wasmi::new().map_err(|error| format!("wasmi を作れない: {error:?}"))?, profile, Limits::DEFAULT);
+            let jit: Jit = sake_jit::Jit(Translator::new(Wasmi::new().map_err(|error| format!("wasmi を作れない: {error:?}"))?, profile, Limits::DEFAULT));
             let mut metered = Metered { inner: jit, meter: recorder };
             execute(scenario, &mut metered);
             Ok(metered.meter.finish())

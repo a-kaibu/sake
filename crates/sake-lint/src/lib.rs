@@ -81,6 +81,8 @@ mod geom_types;
 mod rounding;
 mod pixel_masks;
 mod page_size;
+mod nested_locks;
+mod runtime_alone;
 mod kernel_names;
 mod dll_layout;
 mod ctx_needs;

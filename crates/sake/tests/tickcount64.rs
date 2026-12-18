@@ -17,7 +17,7 @@ fn check_both_stages(program: &[u8], host: impl Fn() -> FakeHost, code: u32, std
 
     for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZED_AT_ONCE] {
         let mut translated = host();
-        let mut translator = Translator::new(Wasmi::new()?, profile, Limits::DEFAULT);
+        let mut translator = sake_jit::Jit(Translator::new(Wasmi::new()?, profile, Limits::DEFAULT));
         assert_eq!(run_with(&mut translated, &mut translator, program, Options::default()), expected, "{profile:?}");
         assert_eq!(translated.seen(), reference.seen(), "{profile:?}");
         let stats = translator.stats();

@@ -406,6 +406,8 @@ pub const RULES: &[Rule] = &[
     crate::rounding::RULE,
     crate::pixel_masks::RULE,
     crate::page_size::RULE,
+    crate::nested_locks::RULE,
+    crate::runtime_alone::RULE,
     crate::dll_layout::RULE,
     crate::windows_fields::RULE,
     crate::ctx_needs::RULE,

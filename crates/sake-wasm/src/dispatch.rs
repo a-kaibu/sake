@@ -37,11 +37,10 @@ use sake_guestmem::PAGE_BITS;
 mod chain;
 mod coverage;
 mod stages;
-mod stats;
 
 pub use chain::Chain;
 pub use coverage::{Coverage, Stage};
-pub use stats::{Fallback, Fallbacks, Stats};
+use sake_meter::jit::{Fallback, Fallbacks, Stats};
 use stages::{Bounds, Heads, baseline, interpret, interpret_block, lift};
 
 /// コードキャッシュの上限。

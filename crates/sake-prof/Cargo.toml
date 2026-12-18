@@ -11,6 +11,7 @@ description = "sake と kome のプロファイラー: 計測した実行、top 
 [dependencies]
 sake.workspace = true
 sake-meter.workspace = true
+sake-jit.workspace = true
 sake-wasm.workspace = true
 sake-wasmi.workspace = true
 sha2.workspace = true

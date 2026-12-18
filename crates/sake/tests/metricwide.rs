@@ -46,7 +46,7 @@ fn observed_metric_transitions_match_windows() {
         let program = Program::exe(METRICWIDE).with_arguments(Arguments::new(&digit).unwrap());
         let expected = matches(&mut Reference, program, exit, &stdout, scope);
         for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZED_AT_ONCE] {
-            let mut translator = Translator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT);
+            let mut translator = sake_jit::Jit(Translator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT));
             assert_eq!(matches(&mut translator, program, exit, &stdout, scope), expected, "{scope}");
             let stats = translator.stats();
             assert!(stats.compiled > 0, "{scope}: {stats:?}");

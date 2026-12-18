@@ -8,8 +8,8 @@ use sake_guestmem::region::{Region, VecRegion};
 
 use crate::mem::Memory;
 
-/// 命令を実行するもの: 参照実行器 ([`Reference`]) か、翻訳したコードを動かす統括
-/// (`sake_wasm::dispatch::Translator`)。どちらも [`exec::run`] と同じ契約で止まる。
+/// 命令を実行するもの: 参照実行器 ([`Reference`]) か、翻訳したコードを動かす統括 (sake-jit の `Jit`。
+/// sake は翻訳器を知らず、前段が注入する)。どちらも [`exec::run`] と同じ契約で止まる。
 pub trait Executor {
     /// 計測器を持つか。持たない実行器の実行では、実行統括の計測点は型の上で消える (計測しない実行は
     /// 枠の出入りも出来事の組み立ても、時計も読まない)。[`Executor::meter`] が `Some` を返すのは、
@@ -92,7 +92,7 @@ pub trait Executor {
     /// - 前: なし
     /// - 拒む: 翻訳しない実行器なら `None`
     /// - 後: 翻訳の統括が今までに数えた数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    fn counts(&self) -> Option<sake_wasm::dispatch::Stats>;
+    fn counts(&self) -> Option<sake_meter::jit::Stats>;
 
     /// 実行器の識別: 種類と、実行の結果を変えうる設定 (段の選び方とコードキャッシュの上限)。
     /// 記録はこれを持ち、再生は同じ識別の実行器でだけ行う。
@@ -141,7 +141,7 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
         Some(&mut self.meter)
     }
 
-    fn counts(&self) -> Option<sake_wasm::dispatch::Stats> {
+    fn counts(&self) -> Option<sake_meter::jit::Stats> {
         self.inner.counts()
     }
 
@@ -179,57 +179,12 @@ impl Executor for Reference {
         None
     }
 
-    fn counts(&self) -> Option<sake_wasm::dispatch::Stats> {
+    fn counts(&self) -> Option<sake_meter::jit::Stats> {
         None
     }
 
     fn identity(&self) -> String {
         "reference".to_owned()
-    }
-}
-
-impl<E, M> Executor for sake_wasm::dispatch::Translator<E, M>
-where
-    E: sake_wasm::dispatch::Engine<Module = M>,
-{
-    const METERED: bool = false;
-
-    type Region = E::Region;
-
-    fn begin(&mut self) {
-        self.forget::<Memory<'_>>();
-    }
-
-    fn region(&mut self) -> E::Region {
-        self.engine_mut().region()
-    }
-
-    fn blocks(region: &E::Region) -> Option<u32> {
-        Some(sake_guestmem::region::BlockRegion::base(region))
-    }
-
-    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
-        use sake_wasm::dispatch::Broken as Jit;
-        sake_wasm::dispatch::Translator::run_metered(self, cpu, memory, Some(gate), budget, meter).map_err(|broken| match broken {
-            Jit::Engine(_) => "Wasm の実行器が失敗した",
-            Jit::Code(_) => "生成したコードが知らない理由で返った",
-            Jit::Trap(_, _) => "生成したコードが知らないトラップを返した",
-            Jit::NoFault => "生成したコードが失敗したアクセス無しに Fault で返った",
-            Jit::Overrun => "生成したコードが実行量より多く実行した",
-        })
-    }
-
-    fn meter(&mut self) -> Option<&mut dyn Meter> {
-        None
-    }
-
-    fn counts(&self) -> Option<sake_wasm::dispatch::Stats> {
-        Some(self.stats())
-    }
-
-    fn identity(&self) -> String {
-        let (profile, limits) = self.setup();
-        format!("translator {} {profile:?} {limits:?}", core::any::type_name::<E>())
     }
 }
 
@@ -263,7 +218,7 @@ impl<E: Executor + ?Sized> Executor for &mut E {
         (**self).meter()
     }
 
-    fn counts(&self) -> Option<sake_wasm::dispatch::Stats> {
+    fn counts(&self) -> Option<sake_meter::jit::Stats> {
         (**self).counts()
     }
 
