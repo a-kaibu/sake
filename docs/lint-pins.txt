@@ -12,7 +12,6 @@ api-args	crates/sake-lint/src/apiargs.rs
 atom-refs	crates/sake-lint/src/atom_refs.rs
 backing-reclaims	crates/sake-lint/src/reclaim.rs
 bench-hosts	crates/sake-lint/src/evidence.rs
-co-init-per-thread	crates/sake-lint/src/coinit.rs
 cold-entries	crates/sake-lint/src/cold.rs
 fast-path-code-in-run	crates/sake-lint/src/fast.rs
 fast-path-code-set	crates/sake-lint/src/fast.rs

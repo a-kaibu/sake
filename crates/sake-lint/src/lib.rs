@@ -47,7 +47,6 @@ mod selectedcaps;
 mod menus;
 mod nodeguests;
 mod mixers;
-mod coinit;
 mod tickgrid;
 mod trials;
 mod ready;

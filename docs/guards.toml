@@ -165,3 +165,11 @@ tests = [
     "sake::olepicture olepicture::any_working_host_matches_windows",
     "sake::olepicture olepicture::the_default_host_matches_windows",
 ]
+
+[[guard]]
+replaces = "co-init-per-thread"
+keeps = "COM の初期化の回数はスレッドごと: 初期化したスレッドの他のスレッドの CoInitialize(NULL) は S_OK を返し、そのスレッドの CoUninitialize は他のスレッドの回数を変えない (guest/coinit。CI の Windows 実機が確かめる)"
+tests = [
+    "sake::coinit coinit::any_working_host_matches_windows",
+    "sake::coinit coinit::the_default_host_matches_windows",
+]
