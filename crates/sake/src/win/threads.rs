@@ -127,8 +127,8 @@ impl Windows {
     /// - 前: `dir` は実行ファイルの TLS のディレクトリ @caller
     /// - 拒む: 長さがあふれる、初めの内容を読めない、または領域へ書けなければ `End`。領域を取れなければ `Ok(Err(資源))`
     /// - 後: 初めの内容と 0 の埋め草をページの境から置き、その後の指し先の表 (番号 0 が実行ファイル) をスレッド環境から指して、置いた領域を返す
-    /// - 変える: env, self.allocations
-    /// - 失敗: 変えうる env, self.allocations — 領域を確定した後で書けずに止まる
+    /// - 変える: env, self.kernel32
+    /// - 失敗: 変えうる env, self.kernel32 — 領域を確定した後で書けずに止まる
     fn thread_tls(&mut self, env: &mut Env<'_>, dir: crate::pe::Tls, teb: Va) -> Result<Result<(Va, u32), Resource>, End> {
         let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
         let mut data = vec![0u8; template];

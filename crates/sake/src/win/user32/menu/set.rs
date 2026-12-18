@@ -54,7 +54,7 @@ const SWP_CALC: u32 = SWP_FRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SW
 /// - 後: 列を始められる
 /// - 失敗: 何も変えない
 fn framable(win: &Windows, api: &'static str, at: At, hwnd: u32) -> Result<(), End> {
-    let window = win.user.window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
+    let window = win.user32.window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
     if window.thread != at.thread {
         return Err(unsupported(api, "別のスレッドのウィンドウ"));
     }
@@ -75,11 +75,11 @@ fn framable(win: &Windows, api: &'static str, at: At, hwnd: u32) -> Result<(), E
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 移す先と枠を変えた印を覚えた後で列を始める途中で止まる
 fn frame_changed(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
-    let process_first = !core::mem::replace(&mut win.user.menus.framed_once, true);
-    let window = win.user.windows.get_mut(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
+    let process_first = !core::mem::replace(&mut win.user32.menus.framed_once, true);
+    let window = win.user32.windows.get_mut(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
     let window_first = !core::mem::replace(&mut window.frame_changed, true);
     let (rect, client, menu) = (window.window, window.client, window.menu.is_some());
-    win.user.placing.insert(hwnd, rect);
+    win.user32.placing.insert(hwnd, rect);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     let mut steps = vec![
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: 0, rect: [0; 4], flags: SWP_FRAME }), Check::Nothing),
@@ -108,11 +108,11 @@ fn frame_changed(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, value
 fn set_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, menu]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SetMenu";
     framable(win, API, at, hwnd)?;
-    if menu != 0 && win.user.menus.get(menu).is_none() {
+    if menu != 0 && win.user32.menus.get(menu).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, FALSE);
     }
     let handle = Hwnd(hwnd);
-    if let Some(window) = win.user.windows.get_mut(&handle) {
+    if let Some(window) = win.user32.windows.get_mut(&handle) {
         window.menu = (menu != 0).then(|| WindowMenu { handle: menu, items: Vec::new() });
     }
     frame_changed(win, env, at, handle, TRUE)

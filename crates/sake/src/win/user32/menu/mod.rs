@@ -444,7 +444,7 @@ fn load_menu_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> 
     if reader.word()? != 0 || reader.word()? != 0 {
         return Err(unsupported(API, "拡張の形のメニューの資源"));
     }
-    let handle = parse(&mut reader, &mut win.user.menus, 0)?;
+    let handle = parse(&mut reader, &mut win.user32.menus, 0)?;
     Ok(Reply::Return(handle))
 }
 
@@ -455,7 +455,7 @@ fn load_menu_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> 
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_menu_item_count(win: &mut Windows, env: &mut Env<'_>, at: At, [menu]: [u32; 1]) -> Result<Reply, End> {
-    let Some(found) = win.user.menus.get(menu) else {
+    let Some(found) = win.user32.menus.get(menu) else {
         return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, u32::MAX);
     };
     Ok(Reply::Return(u32::try_from(found.items.len()).unwrap_or(u32::MAX)))
@@ -468,7 +468,7 @@ fn get_menu_item_count(win: &mut Windows, env: &mut Env<'_>, at: At, [menu]: [u3
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_sub_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, position]: [u32; 2]) -> Result<Reply, End> {
-    match win.user.menus.target(menu, position) {
+    match win.user32.menus.target(menu, position) {
         None => win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, 0),
         Some(Some(Target::Popup(sub))) => Ok(Reply::Return(sub)),
         Some(Some(Target::Command(_)) | None) => Ok(Reply::Return(0)),
@@ -482,10 +482,10 @@ fn get_sub_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, position]: 
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_menu_item_id(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, position]: [u32; 2]) -> Result<Reply, End> {
-    if win.user.menus.get(menu).is_some() && position.cast_signed() < 0 {
+    if win.user32.menus.get(menu).is_some() && position.cast_signed() < 0 {
         return Err(unsupported("GetMenuItemID", "負の位置"));
     }
-    match win.user.menus.target(menu, position) {
+    match win.user32.menus.target(menu, position) {
         None => win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, u32::MAX),
         Some(Some(Target::Command(id))) => Ok(Reply::Return(u32::from(id))),
         Some(Some(Target::Popup(_))) => Ok(Reply::Return(u32::MAX)),
@@ -501,7 +501,7 @@ fn get_menu_item_id(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, positio
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_menu_item_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, menu, item, rect]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetMenuItemRect";
-    let Some(window) = win.user.window(hwnd) else {
+    let Some(window) = win.user32.window(hwnd) else {
         return Err(unsupported(API, "無いウィンドウ"));
     };
     let Some(placed) = window.menu.as_ref().filter(|placed| placed.handle == menu) else {
@@ -543,7 +543,7 @@ pub fn text_width(text: &[u16]) -> Result<i32, End> {
 /// - 拒む: メニューでない、項目が無い、[`text_width`] の拒む名前なら `End`
 /// - 後: 位置の順の各項目の (文字の幅の和、項目の幅) @test(sake::menu menu::the_default_host_matches_windows)
 fn widths(win: &Windows, handle: u32) -> Result<Vec<(i32, i32)>, End> {
-    let menu = win.user.menus.get(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
+    let menu = win.user32.menus.get(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
     if menu.items.is_empty() {
         return Err(unsupported(LAYOUT, "項目の無いメニュー"));
     }
@@ -665,7 +665,7 @@ pub(super) fn measure_item(win: &Windows, env: &mut Env<'_>, at: At, lparam: u32
         Ok(words) => words,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let menu = win.user.menus.get(words[6]).ok_or(unsupported(API, "メニューでない UAHMEASUREMENUITEM"))?;
+    let menu = win.user32.menus.get(words[6]).ok_or(unsupported(API, "メニューでない UAHMEASUREMENUITEM"))?;
     let item = usize::try_from(words[9]).ok().and_then(|index| menu.items.get(index)).ok_or(unsupported(API, "範囲の外の UAHMEASUREMENUITEM"))?;
     measured(&mut words, text_width(&item.text)?);
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -702,8 +702,8 @@ pub struct Placing {
 pub(super) fn calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, handle: u32, lparam: u32, rect: Rect) -> Result<Reply, End> {
     let widths = widths(win, handle)?;
     let bounds = seq::window_bounds(win, hwnd)?;
-    let dc = win.gdi.window_dc(hwnd, Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))?;
-    let menu = win.user.menus.get_mut(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
+    let dc = win.gdi32.window_dc(hwnd, Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))?;
+    let menu = win.user32.menus.get_mut(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
     if menu.items.iter().any(|item| item.grayed) {
         return Err(unsupported(LAYOUT, "灰色の最上段の項目を並べる"));
     }
@@ -739,14 +739,14 @@ pub(super) fn calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — DC を消した後で止まる
 pub(super) fn placed(win: &mut Windows, env: &mut Env<'_>, placing: Placing) -> Result<Reply, End> {
-    win.gdi.remove(placing.dc);
-    let window = win.user.window(placing.hwnd.0).ok_or(unsupported(LAYOUT, "計る途中で壊したウィンドウ"))?;
+    win.gdi32.remove(placing.dc);
+    let window = win.user32.window(placing.hwnd.0).ok_or(unsupported(LAYOUT, "計る途中で壊したウィンドウ"))?;
     let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, "計る途中で外したメニュー"))?;
     let insets = super::frame::window_insets("DefWindowProcA", window)?;
     let width = placing.rect.right.saturating_sub(placing.rect.left);
     let item_widths: Vec<i32> = widths(win, handle)?.into_iter().map(|(_, item)| item).collect();
     let (items, height) = layout(&item_widths, insets.border, insets.top, width.saturating_sub(insets.border))?;
-    if let Some(menu) = win.user.windows.get_mut(&placing.hwnd).and_then(|window| window.menu.as_mut()) {
+    if let Some(menu) = win.user32.windows.get_mut(&placing.hwnd).and_then(|window| window.menu.as_mut()) {
         menu.items = items;
     }
     let bar = super::frame::Insets { border: insets.border, top: insets.top.saturating_add(height) };
@@ -760,8 +760,8 @@ pub(super) fn placed(win: &mut Windows, env: &mut Env<'_>, placing: Placing) -> 
 /// - 拒む: ウィンドウかメニューの行が無い、壊したメニューなら `End`
 /// - 後: ウィンドウの並べたメニューの行と、そのメニュー @test(sake::showframed showframed::the_default_host_matches_windows)
 fn drawn_bar(win: &Windows, hwnd: Hwnd) -> Result<(&WindowMenu, &Menu), End> {
-    let placed = win.user.window(hwnd.0).and_then(|window| window.menu.as_ref()).ok_or(unsupported(DRAW, "メニューの行の無いウィンドウを描く"))?;
-    let menu = win.user.menus.get(placed.handle).ok_or(unsupported(DRAW, "壊したメニューの行を描く"))?;
+    let placed = win.user32.window(hwnd.0).and_then(|window| window.menu.as_ref()).ok_or(unsupported(DRAW, "メニューの行の無いウィンドウを描く"))?;
+    let menu = win.user32.menus.get(placed.handle).ok_or(unsupported(DRAW, "壊したメニューの行を描く"))?;
     Ok((placed, menu))
 }
 

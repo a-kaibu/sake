@@ -81,10 +81,10 @@ const MAX_PIXELS: u32 = 1 << 24;
 /// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: ハンドルの返り値
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 fn insert_device(win: &mut Windows, bitmap: Device) -> Result<Reply, End> {
-    let handle = win.gdi.insert(Object::Bitmap(Bitmap::Device(bitmap), None)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = win.gdi32.insert(Object::Bitmap(Bitmap::Device(bitmap), None)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -124,12 +124,12 @@ fn create_bitmap(win: &mut Windows, env: &mut Env<'_>, _: At, [width, height, pl
 /// - 前: なし
 /// - 拒む: DC でない、既定でないビットマップを選んだメモリ DC、大きさが正でない、画素が多すぎれば `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 画面かウィンドウの DC なら画面と同じ 32 ビット、既定のビットマップを選んだメモリ DC なら白黒の、全ての画素が黒の装置のビットマップを作り、ハンドルを返す。最後のエラーは変えない @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 fn create_compatible_bitmap(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, cx, cy]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "CreateCompatibleBitmap";
-    let default = win.gdi.default_bitmap();
-    let format = match win.gdi.dc_ref(Hgdi(dc)).map(|dc| dc.surface) {
+    let default = win.gdi32.default_bitmap();
+    let format = match win.gdi32.dc_ref(Hgdi(dc)).map(|dc| dc.surface) {
         Some(Surface::Screen | Surface::Window(_)) => Format::Screen,
         Some(Surface::Bitmap(bitmap)) if bitmap == default => Format::Mono,
         Some(Surface::Bitmap(_)) => return Err(unsupported(API, "既定でないビットマップを選んだメモリ DC と互換のビットマップ")),
@@ -207,17 +207,17 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
     if dc == 0 || bitmap == 0 {
         return Ok(Reply::Return(0));
     }
-    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+    if win.gdi32.dc_ref(Hgdi(dc)).is_none() {
         return Err(unsupported(API, "DC でないハンドル"));
     }
     if bits != 0 {
         // 画素の転送: DIB セクションからの読み出し (実機で測った規則)。
-        let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
+        let Some(Bitmap::Dib(dib)) = win.gdi32.bitmap(Hgdi(bitmap)) else {
             return Err(unsupported(API, "画素を読むのは DIB セクション以外"));
         };
         return dibits::copy(win, env, dib, dibits::Direction::Read, [start, lines, bits, info, usage]);
     }
-    let Some(Bitmap::Device(Device { width, height, format: Format::Screen, .. })) = win.gdi.bitmap(Hgdi(bitmap)) else {
+    let Some(Bitmap::Device(Device { width, height, format: Format::Screen, .. })) = win.gdi32.bitmap(Hgdi(bitmap)) else {
         return Err(unsupported(API, "画面と同じ形式の装置のビットマップ以外"));
     };
     let (width, height) = (*width, *height);
@@ -259,10 +259,10 @@ fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
     if bitmap == 0 {
         return Ok(Reply::Return(0));
     }
-    if dc != 0 && win.gdi.dc_ref(Hgdi(dc)).is_none() {
+    if dc != 0 && win.gdi32.dc_ref(Hgdi(dc)).is_none() {
         return Err(unsupported(API, "DC でないハンドル"));
     }
-    let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(Hgdi(bitmap)) else {
+    let Some(Bitmap::Dib(dib)) = win.gdi32.bitmap(Hgdi(bitmap)) else {
         return Err(unsupported(API, "DIB セクション以外"));
     };
     dibits::copy(win, env, dib, dibits::Direction::Write, [start, lines, bits, info, usage])
@@ -276,7 +276,7 @@ fn set_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetDeviceGammaRamp";
-    if win.gdi.dc_ref(Hgdi(dc)).is_none() {
+    if win.gdi32.dc_ref(Hgdi(dc)).is_none() {
         return Err(unsupported(API, "DC でないハンドル"));
     }
     let bytes: Vec<u8> = (0..RAMP_STEPS).flat_map(|step| u16::try_from((step % 256).saturating_mul(257)).unwrap_or(u16::MAX).to_le_bytes()).collect();
@@ -294,7 +294,7 @@ fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp
 fn get_device_caps(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, index]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetDeviceCaps";
     // 選んだビットマップは値を変えない (guest/dibcaps.golden)。DC の有無だけを調べる。
-    let object = win.gdi.get(Hgdi(dc));
+    let object = win.gdi32.get(Hgdi(dc));
     if object.is_some() && !matches!(object, Some(Object::Dc(_))) {
         return Err(unsupported(API, "DC でない GDI のオブジェクト"));
     }
@@ -344,7 +344,7 @@ fn mono_bits(device: &Device) -> Vec<u8> {
 /// - 失敗: 変えうる env
 fn get_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, bits]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetBitmapBits";
-    let Some(Bitmap::Device(device)) = win.gdi.bitmap(Hgdi(bitmap)) else {
+    let Some(Bitmap::Device(device)) = win.gdi32.bitmap(Hgdi(bitmap)) else {
         return Ok(Reply::Return(0));
     };
     if device.format != Format::Mono {
@@ -369,7 +369,7 @@ fn get_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, 
 /// - 失敗: 変えうる env, win
 fn set_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, bits]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "SetBitmapBits";
-    let Some(Bitmap::Device(device)) = win.gdi.bitmap(Hgdi(bitmap)) else {
+    let Some(Bitmap::Device(device)) = win.gdi32.bitmap(Hgdi(bitmap)) else {
         return Ok(Reply::Return(0));
     };
     if device.format != Format::Mono {
@@ -382,7 +382,7 @@ fn set_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, 
         let Some(byte) = abi::read_vec(win.process, env, Va::new(bits.checked_add(u32::try_from(i).unwrap_or(0)).ok_or(state("ビット列のメモリ"))?), 1).or_none()? else { return Err(unsupported(API, "読めないビット列")) };
         bytes.push(byte.first().copied().unwrap_or(0));
     }
-    let Some(device) = win.gdi.device_mut(Hgdi(bitmap)) else {
+    let Some(device) = win.gdi32.device_mut(Hgdi(bitmap)) else {
         return Err(state("ビットマップの参照"));
     };
     apply_mono_bits(device, &bytes);

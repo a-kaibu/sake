@@ -144,7 +144,7 @@ pub(crate) fn read_path_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'stat
         units.push(unit);
     }
     let text = String::from_utf16(&units).map_err(|_| unsupported(api, "対にならないサロゲート"))?;
-    match resolve_wide(&text, &win.current_dir) {
+    match resolve_wide(&text, &win.kernel32.current_dir) {
         Ok(path) => Ok(Named::Path(path)),
         Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
         Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
@@ -164,7 +164,7 @@ pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
         Ok(text) => text,
         Err(reply) => return Ok(Named::Raise(reply)),
     };
-    match resolve(&text, win.code_page, &win.current_dir) {
+    match resolve(&text, win.code_page, &win.kernel32.current_dir) {
         Ok(path) => Ok(Named::Path(path)),
         Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
         Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
@@ -205,7 +205,7 @@ fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name:
     if path.parts().is_empty() {
         return Err(unsupported(api, "名前の無い道筋 (根か現在のディレクトリ)"));
     }
-    if matches!(change, Change::RemoveDirectory) && path.folded() == win.current_dir.folded() {
+    if matches!(change, Change::RemoveDirectory) && path.folded() == win.kernel32.current_dir.folded() {
         return Err(unsupported(api, "現在のディレクトリを消す"));
     }
     if matches!(change, Change::RemoveFile) {
@@ -340,7 +340,7 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let full = match full_name(&text, win.code_page, &win.current_dir) {
+    let full = match full_name(&text, win.code_page, &win.kernel32.current_dir) {
         Ok(full) => full,
         Err(PathError::Guest(_)) => return Err(unsupported(API, "誤りのある名前")),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
@@ -405,7 +405,7 @@ fn write_directory(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [size, buffer]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetCurrentDirectoryA";
-    let name = current_name(&win.current_dir, win.code_page).map_err(|error| match error {
+    let name = current_name(&win.kernel32.current_dir, win.code_page).map_err(|error| match error {
         PathError::Unsupported(case) => unsupported(API, case),
         PathError::Guest(_) => state("現在のディレクトリの名前の誤り"),
     })?;
@@ -446,7 +446,7 @@ fn set_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]:
     if text.is_empty() {
         return win.fail(env, at.thread, WinError::INVALID_NAME, FALSE);
     }
-    let path = match resolve(&text, win.code_page, &win.current_dir) {
+    let path = match resolve(&text, win.code_page, &win.kernel32.current_dir) {
         Ok(path) => path,
         Err(PathError::Guest(WinError::PATH_NOT_FOUND)) => return Err(unsupported(API, "文字にすると空になる名前")),
         Err(PathError::Guest(error)) => return win.fail(env, at.thread, error, FALSE),
@@ -464,6 +464,6 @@ fn set_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]:
             Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
         }
     }
-    win.current_dir = path;
+    win.kernel32.current_dir = path;
     Ok(Reply::Return(TRUE))
 }

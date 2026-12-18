@@ -131,7 +131,7 @@ fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size,
     let bitmap = crate::win::gdi32::api::picture_dib(win, env, API, image.width, image.height, &image.bgr)?;
     let picture = Picture { bitmap, pixels: (image.width, image.height), himetric: (himetric(API, image.width)?, himetric(API, image.height)?) };
     let addr = win.com_new(env, &IPICTURE)?.map_err(End::Limit)?;
-    win.pictures.counted_insert(addr, picture);
+    win.oleaut32.pictures.counted_insert(addr, picture);
     com_out(win, env, API, out, &addr.to_le_bytes())?;
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
@@ -145,7 +145,7 @@ fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size,
 /// - 後: その絵
 /// - 失敗: 何も変えない
 fn picture(win: &Windows, api: &'static str, this: u32) -> Result<Picture, End> {
-    win.pictures.counted_value(this).ok_or(unsupported(api, "絵でないポインタ"))
+    win.oleaut32.pictures.counted_value(this).ok_or(unsupported(api, "絵でないポインタ"))
 }
 
 /// # 契約
@@ -157,7 +157,7 @@ fn picture(win: &Windows, api: &'static str, this: u32) -> Result<Picture, End> 
 fn picture_release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "IPicture::Release";
     picture(win, API, this)?;
-    let (refs, removed) = win.pictures.counted_release(this)?;
+    let (refs, removed) = win.oleaut32.pictures.counted_release(this)?;
     if let Some(picture) = removed {
         win.com_free(env, this)?;
         crate::win::gdi32::api::delete_dib(win, env, API, picture.bitmap)?;

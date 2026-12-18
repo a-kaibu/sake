@@ -30,7 +30,7 @@ pub(crate) fn refuses_selected(repo: &mut Repo) {
     repo.edit(DEVICE, |text| {
         text.replacen(
             "    if object.is_none() {",
-            "    if matches!(object, Some(Object::Dc(dc)) if matches!(dc.state.surface, Surface::Bitmap(bitmap) if bitmap != win.gdi.default_bitmap())) {\n        return Err(unsupported(API, \"既定でないビットマップを選んだメモリ DC\"));\n    }\n    if object.is_none() {",
+            "    if matches!(object, Some(Object::Dc(dc)) if matches!(dc.state.surface, Surface::Bitmap(bitmap) if bitmap != win.gdi32.default_bitmap())) {\n        return Err(unsupported(API, \"既定でないビットマップを選んだメモリ DC\"));\n    }\n    if object.is_none() {",
             1,
         )
     });

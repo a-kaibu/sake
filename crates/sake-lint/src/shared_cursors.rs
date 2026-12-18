@@ -63,7 +63,7 @@ fn destroys_shared(repo: &mut Repo) {
 
 /// 自己試験: ハンドルを別に振る。
 fn own_handles(repo: &mut Repo) {
-    repo.append(RESCURSOR_RS, "\nfn _put(win: &mut Windows, cursor: Cursor) { win.user.cursors.cursors.insert(Hcursor(1), cursor); }\n");
+    repo.append(RESCURSOR_RS, "\nfn _put(win: &mut Windows, cursor: Cursor) { win.user32.cursors.cursors.insert(Hcursor(1), cursor); }\n");
 }
 
 /// 自己試験: 資源のアイコンを DestroyIcon で消すものにする。
@@ -73,7 +73,7 @@ fn destroys_icon(repo: &mut Repo) {
 
 /// 自己試験: 資源のアイコンのハンドルを別に振る。
 fn own_icon_handles(repo: &mut Repo) {
-    repo.append(RESCURSOR_RS, "\nfn _icon(win: &mut Windows, key: Key) { win.user.cursors.icons.insert((0, key), Hcursor(1)); }\n");
+    repo.append(RESCURSOR_RS, "\nfn _icon(win: &mut Windows, key: Key) { win.user32.cursors.icons.insert((0, key), Hcursor(1)); }\n");
 }
 
 /// 自己試験の壊し方。

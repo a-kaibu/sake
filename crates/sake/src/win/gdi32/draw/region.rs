@@ -11,7 +11,7 @@ fn region_target<'a>(win: &'a Windows, api: &'static str, dc: u32, rgn: u32) -> 
         return Ok(None);
     }
     let target = draw_target(win, api, dc)?;
-    let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(api, "領域でないハンドル"))?;
+    let region = win.gdi32.region(Hgdi(rgn)).ok_or(unsupported(api, "領域でないハンドル"))?;
     Ok(Some((target, region)))
 }
 
@@ -50,7 +50,7 @@ fn fill_region(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc: u32,
         return Ok(Reply::Return(0));
     };
     let brush = match brush {
-        Some(handle) => win.gdi.brush(handle).ok_or(unsupported(api, "ブラシでないハンドル"))?,
+        Some(handle) => win.gdi32.brush(handle).ok_or(unsupported(api, "ブラシでないハンドル"))?,
         None => selected_brush(win, &target.dc)?,
     };
     for area in region_device_areas(&target.dc, region)? {
@@ -109,7 +109,7 @@ pub(in crate::win::gdi32) fn frame_rgn(win: &mut Windows, env: &mut Env<'_>, _: 
     let Some((target, region)) = region_target(win, API, dc, rgn)? else {
         return Ok(Reply::Return(0));
     };
-    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let brush = win.gdi32.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
     let (w, h) = (i64::from(w.cast_signed()), i64::from(h.cast_signed()));
     // 縁の判定は領域の座標 (論理) で行い、塗りは装置の座標に直す。原点のずらしだけなので形は変わらない。
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;

@@ -53,7 +53,7 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// - 順序: 移す先を覚え、WM_DWMNCRENDERINGCHANGED を積んでから列を始める
 fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x, y, cx, cy, flags]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
-    let window = win.user.window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = win.user32.window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
     if window.thread != at.thread {
         return Err(unsupported(API, "別のスレッドのウィンドウ"));
     }
@@ -66,13 +66,13 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
     if window.visible || window.window == window.client {
         return Err(unsupported(API, "見えるか枠の無いウィンドウ"));
     }
-    if !win.user.desktop.focused || win.user.desktop.active.is_some() {
+    if !win.user32.desktop.focused || win.user32.desktop.active.is_some() {
         return Err(unsupported(API, "他のアプリが前面か活性のウィンドウがあるとき"));
     }
     let handle = Hwnd(hwnd);
     let origin = window.window;
     let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.cast_signed()), bottom: origin.top.saturating_add(cy.cast_signed()) };
-    win.user.placing.insert(handle, target);
+    win.user32.placing.insert(handle, target);
     deliver(win, env, handle, vec![Step::Send(Send::values(handle, WM_DWMNCRENDERINGCHANGED, 1, 0))])?;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
@@ -103,7 +103,7 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn is_window_visible(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    let window = win.user.window(hwnd).ok_or(unsupported("IsWindowVisible", "無いウィンドウ"))?;
+    let window = win.user32.window(hwnd).ok_or(unsupported("IsWindowVisible", "無いウィンドウ"))?;
     Ok(Reply::Return(u32::from(window.visible)))
 }
 
@@ -114,7 +114,7 @@ fn is_window_visible(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn is_zoomed(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    win.user.window(hwnd).ok_or(unsupported("IsZoomed", "無いウィンドウ"))?;
+    win.user32.window(hwnd).ok_or(unsupported("IsZoomed", "無いウィンドウ"))?;
     Ok(Reply::Return(FALSE))
 }
 
@@ -141,7 +141,7 @@ fn get_parent(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) ->
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 列を始める途中で止まる
 pub(super) fn set_style(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
-    let old = win.user.window(hwnd.0).map_or(0, |window| window.style);
+    let old = win.user32.window(hwnd.0).map_or(0, |window| window.style);
     if old != value {
         return Err(unsupported("SetWindowLongA", "今と違う様式の書き換え"));
     }

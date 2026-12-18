@@ -37,7 +37,7 @@ impl Windows {
     /// - 変える: env, self.exception, self.threads
     /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn bottom(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
-        if self.top_filter == 0 {
+        if self.kernel32.top_filter == 0 {
             return self.final_unwind(env, thread, at, block);
         }
         let mut block = block;
@@ -45,7 +45,7 @@ impl Windows {
         let establisher = block.current;
         self.push_nested(env, thread, at, &mut block, Nested::Exception, establisher)?;
         let args = [self.exception_return_gate(), at.wrapping_add(BLOCK_POINTERS)];
-        let filter = self.top_filter;
+        let filter = self.kernel32.top_filter;
         self.enter_guest(env, thread, at, &block, filter, &args)
     }
 

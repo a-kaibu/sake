@@ -96,7 +96,7 @@ pub fn queue_writes(repo: &Repo, report: &mut Report) {
 pub(crate) fn skipped_focus(repo: &mut Repo) {
     repo.append(
         "crates/sake/src/win/user32/seq.rs",
-        "fn focus_if_queued(win: &mut Windows, thread: ThreadId, hwnd: Hwnd) {\n    if let Some(queue) = win.user.queues.get_mut(&thread) {\n        queue.focus = Some(hwnd);\n    }\n}\n",
+        "fn focus_if_queued(win: &mut Windows, thread: ThreadId, hwnd: Hwnd) {\n    if let Some(queue) = win.user32.queues.get_mut(&thread) {\n        queue.focus = Some(hwnd);\n    }\n}\n",
     );
 }
 

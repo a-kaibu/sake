@@ -225,7 +225,7 @@ fn monitor_from_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, flag
     if hwnd == 0 {
         return answer(win, env, at, false, flags);
     }
-    let Some(window) = win.user.window(hwnd) else {
+    let Some(window) = win.user32.window(hwnd) else {
         return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);
     };
     let found = on_screen(window.window);

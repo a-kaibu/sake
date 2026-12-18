@@ -34,7 +34,7 @@ const WM_CAPTURECHANGED: u32 = 0x0215;
 /// - 失敗: 変えうる env, win — 捕まえを替えた後で積むか手順を積む途中で止まる
 /// - 順序: 捕まえを替えてから WM_MOUSEMOVE を積み、WM_CAPTURECHANGED を送る
 fn change(win: &mut Windows, env: &mut Env<'_>, at: At, next: Option<Hwnd>, value: u32) -> Result<Reply, End> {
-    let previous = std::mem::replace(&mut win.user.desktop.capture, next);
+    let previous = std::mem::replace(&mut win.user32.desktop.capture, next);
     crate::win::user32::input::mouse_move(win, env)?;
     match previous {
         Some(lost) => {
@@ -52,10 +52,10 @@ fn change(win: &mut Windows, env: &mut Env<'_>, at: At, next: Option<Hwnd>, valu
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — [`change`] の失敗
 fn set_capture(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    if win.user.window(hwnd).is_none_or(|window| window.thread != at.thread) {
+    if win.user32.window(hwnd).is_none_or(|window| window.thread != at.thread) {
         return Err(unsupported("SetCapture", "無いか別のスレッドのウィンドウか NULL"));
     }
-    let previous = win.user.desktop.capture.map_or(0, |hwnd| hwnd.0);
+    let previous = win.user32.desktop.capture.map_or(0, |hwnd| hwnd.0);
     change(win, env, at, Some(Hwnd(hwnd)), previous)
 }
 
@@ -76,5 +76,5 @@ fn release_capture(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_capture(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(win.user.desktop.capture.map_or(0, |hwnd| hwnd.0)))
+    Ok(Reply::Return(win.user32.desktop.capture.map_or(0, |hwnd| hwnd.0)))
 }

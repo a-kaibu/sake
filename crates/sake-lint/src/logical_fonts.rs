@@ -22,7 +22,7 @@ const WHOLE: &str = "(logfont.get(..HEADER_LEN.saturating_add(font.face_len())).
 /// 名前を NUL まで書く大きさ。
 const SIZES: &str = "const WHOLE_SIZES: [u32; 2] = [LOGFONT_LEN, 92];";
 /// DeleteObject がフォントを除かずに消したものにする行。
-const KEEP: &str = "if win.gdi.pen_in_use(object) || matches!(win.gdi.get(object), Some(Object::Font(..))) {";
+const KEEP: &str = "if win.gdi32.pen_in_use(object) || matches!(win.gdi32.get(object), Some(Object::Font(..))) {";
 /// 消したものにするのがフォントも扱う行。
 const KEEP_FONT: &str = "if let Some(Object::Pen(_, life) | Object::Font(_, life)) = self.objects.get_mut(&handle) {";
 /// GDI のオブジェクトの表。
@@ -74,7 +74,7 @@ fn whole_logfont(repo: &mut Repo) {
 
 /// 自己試験: DeleteObject がフォントを表から除く。
 fn selectable(repo: &mut Repo) {
-    repo.edit(GDI_API_RS, |text| text.replace(KEEP, "if win.gdi.pen_in_use(object) {"));
+    repo.edit(GDI_API_RS, |text| text.replace(KEEP, "if win.gdi32.pen_in_use(object) {"));
 }
 
 /// 自己試験: 名前を切らずにフォントを作る。

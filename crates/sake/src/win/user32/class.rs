@@ -179,8 +179,8 @@ pub(super) fn get_class_info_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, 
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    let atom = win.user.find_class(&key, instance).ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
-    let class = win.user.classes.get(&atom).filter(|class| class.encoding == ClassEncoding::Wide)
+    let atom = win.user32.find_class(&key, instance).ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
+    let class = win.user32.classes.get(&atom).filter(|class| class.encoding == ClassEncoding::Wide)
         .ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
     if !matches!(abi::read_value::<[u32; 1]>(win.process, env, Va::new(wc)).or_fault()?, Ok([WNDCLASSEXW_LEN])) {
         return Err(unsupported(API, "読めない cbSize または 48 でない cbSize"));
@@ -224,7 +224,7 @@ fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Optio
 /// - 変える: win, env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる。クラスの表は変えない
 fn register(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, class: Class) -> Result<Reply, End> {
-    match install(&mut win.user, api, class)? {
+    match install(&mut win.user32, api, class)? {
         Some(atom) => Ok(Reply::Return(u32::from(atom))),
         None => win.fail(env, at.thread, WinError::CLASS_ALREADY_EXISTS, 0),
     }

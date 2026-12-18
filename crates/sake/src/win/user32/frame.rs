@@ -418,8 +418,8 @@ pub fn min_max(insets: Insets) -> Vec<u8> {
 /// - 前: なし
 /// - 拒む: 測った範囲の外の番号、最後のエラーを 0 以外へ変える番号の一度だけの準備、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
 /// - 後: 測った値を返す。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
-/// - 変える: env, win.user
-/// - 失敗: 変えうる env, win.user — 準備を済ませた後で最後のエラーを書く途中で止まる
+/// - 変える: env, win.user32
+/// - 失敗: 変えうる env, win.user32 — 準備を済ませた後で最後のエラーを書く途中で止まる
 fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetSystemMetrics";
     let index = index.cast_signed();
@@ -431,13 +431,13 @@ fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u3
         return Err(unsupported(API, "測った範囲の外の番号"));
     };
     let value = metric.value.cast_unsigned();
-    let (called, sized) = metric_preparation(win.user.metrics, index, role(index))?;
+    let (called, sized) = metric_preparation(win.user32.metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
         (true, Some(_)) => return Err(unsupported(API, "最後のエラーを変える番号の一度だけの準備")),
         (false, error) => error,
     };
-    win.user.metrics.finish_metric(index, sized);
+    win.user32.metrics.finish_metric(index, sized);
     match error {
         Some(error) => win.fail(env, at.thread, error, value),
         None => Ok(Reply::Return(value)),
@@ -505,8 +505,8 @@ pub(super) fn write_rect(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, re
 /// - 前: なし
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: 長方形をその様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備がまだなら済ませて 0 にし、他は変えない。読み書きできなければ access violation @test(sake::onceadjustex onceadjustex::the_default_host_matches_windows)
-/// - 変える: env, win.user
-/// - 失敗: 変えうる env, win.user — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
+/// - 変える: env, win.user32
+/// - 失敗: 変えうる env, win.user32 — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
 fn adjust_window_rect_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
     adjust("AdjustWindowRectEx", win, env, at, [rect, style, menu, ex_style])
 }
@@ -515,8 +515,8 @@ fn adjust_window_rect_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, st
 /// - 前: なし
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: 拡張の様式を 0 にした AdjustWindowRectEx と同じ。ただしプロセスで最初の GetSystemMetrics の準備がまだなら済ませて、最後のエラーを 0 にする @test(sake::onceadjust onceadjust::the_default_host_matches_windows)
-/// - 変える: env, win.user
-/// - 失敗: 変えうる env, win.user — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
+/// - 変える: env, win.user32
+/// - 失敗: 変えうる env, win.user32 — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
 fn adjust_window_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style, menu]: [u32; 3]) -> Result<Reply, End> {
     adjust("AdjustWindowRect", win, env, at, [rect, style, menu, 0])
 }
@@ -527,11 +527,11 @@ fn adjust_window_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style
 /// - 前: なし
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: プロセスで最初の GetSystemMetrics の準備がまだなら済ませて最後のエラーを 0 にし、長方形をその様式の枠だけ広げて TRUE。読み書きできなければ access violation @test(sake::onceadjust onceadjust::the_default_host_matches_windows)
-/// - 変える: env, win.user
-/// - 失敗: 変えうる env, win.user — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
+/// - 変える: env, win.user32
+/// - 失敗: 変えうる env, win.user32 — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
 fn adjust(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
     let insets = insets(api, style, ex_style, menu != 0)?;
-    if win.user.metrics.first(api)? {
+    if win.user32.metrics.first(api)? {
         win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     }
     grow(win, env, at, rect, insets)
@@ -642,7 +642,7 @@ pub(super) fn write_point(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, p
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     match window_or_fail(win, env, at, hwnd, 0)? {
-        Ok(_) => Ok(Reply::Return(win.user.window(hwnd).and_then(|window| window.menu.as_ref()).map_or(0, |menu| menu.handle))),
+        Ok(_) => Ok(Reply::Return(win.user32.window(hwnd).and_then(|window| window.menu.as_ref()).map_or(0, |menu| menu.handle))),
         Err(reply) => Ok(reply),
     }
 }

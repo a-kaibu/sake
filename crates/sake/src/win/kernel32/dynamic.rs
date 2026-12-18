@@ -76,7 +76,7 @@ impl Windows {
     /// - 変える: self
     pub(in crate::win) fn imported_table(&mut self, module: &str) {
         let stem = module_stem(&compared(module)).to_owned();
-        self.table_modules.entry(stem).or_default().imported = true;
+        self.kernel32.table_modules.entry(stem).or_default().imported = true;
     }
 
     /// 読み込んだ表の DLL のハンドル (初めてならページを置く)。読み込んでいなければ `None`。
@@ -88,15 +88,15 @@ impl Windows {
     /// - 変える: self, env
     /// - 失敗: 変えうる env — ページを置く途中で止まる
     pub(in crate::win) fn table_handle(&mut self, env: &mut Env<'_>, stem: &str) -> Result<Option<u32>, End> {
-        let loaded = self.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0);
+        let loaded = self.kernel32.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0);
         if !loaded {
             return Ok(None);
         }
-        if let Some(base) = self.table_modules.get(stem).and_then(|module| module.base) {
+        if let Some(base) = self.kernel32.table_modules.get(stem).and_then(|module| module.base) {
             return Ok(Some(base));
         }
         let page = self.system_page(env)?.map_err(End::Limit)?;
-        let module = self.table_modules.get_mut(stem).ok_or(state("表の DLL の状態が無い"))?;
+        let module = self.kernel32.table_modules.get_mut(stem).ok_or(state("表の DLL の状態が無い"))?;
         module.base = Some(page.get());
         Ok(Some(page.get()))
     }
@@ -108,7 +108,7 @@ impl Windows {
     /// - 拒む: なし
     /// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(sake::dynamic dynamic::the_default_host_matches_windows)
     fn table_named(&self, base: u32) -> Option<String> {
-        self.table_modules.iter().find(|(_, module)| module.base == Some(base)).map(|(stem, _)| stem.clone())
+        self.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)).map(|(stem, _)| stem.clone())
     }
 }
 
@@ -184,7 +184,7 @@ fn data_file(win: &mut Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<
         // 区切りの無い名前は DLL を探す所を順に探すので、無いことを一つのパスでは決められない。
         return Err(unsupported(API, "パスの無いデータファイルの名前"));
     }
-    let path = match resolve(&text, win.code_page, &win.current_dir) {
+    let path = match resolve(&text, win.code_page, &win.kernel32.current_dir) {
         Ok(path) => path,
         Err(PathError::Guest(error)) => return win.fail(env, at.thread, error, 0),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
@@ -233,7 +233,7 @@ fn load(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u
     if !served(&stem) {
         return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
     }
-    let module = win.table_modules.entry(stem.clone()).or_default();
+    let module = win.kernel32.table_modules.entry(stem.clone()).or_default();
     let fresh = !module.imported && module.loads == 0;
     module.loads = module.loads.checked_add(1).ok_or(unsupported(api, "2^32 回重ねて読み込む"))?;
     let handle = win.table_handle(env, &stem)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
@@ -259,7 +259,7 @@ fn free_library(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
     let Some(stem) = win.table_named(handle) else {
         return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, FALSE);
     };
-    let module = win.table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;
+    let module = win.kernel32.table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;
     if module.loads == 0 && !module.imported {
         return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, FALSE);
     }
@@ -300,7 +300,7 @@ fn get_proc_address(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, name]
             None => win.fail(env, at.thread, not_found(&symbol), 0),
         };
     }
-    let Some(stem) = win.table_named(handle).filter(|stem| win.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)) else {
+    let Some(stem) = win.table_named(handle).filter(|stem| win.kernel32.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)) else {
         return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
     };
     let target = match (crate::win::api::find_symbol(&stem, &symbol), symbol) {

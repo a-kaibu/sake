@@ -90,7 +90,7 @@ fn point(lparam: u32) -> Point {
 /// - 前: なし
 /// - 拒む: 資源の番号の題名、256 バイトを超える題名なら `End`
 /// - 後: ウィンドウの題名を替えて TRUE。読めなければ access violation
-/// - 変える: env, win.user
+/// - 変える: env, win.user32
 /// - 失敗: 変えうる env — 文字列を読むために借りる
 fn set_title(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, title: u32) -> Result<Reply, End> {
     let text = if title == 0 {
@@ -102,7 +102,7 @@ fn set_title(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, title: 
             Err(reply) => return Ok(reply),
         }
     };
-    if let Some(window) = win.user.windows.get_mut(&handle) {
+    if let Some(window) = win.user32.windows.get_mut(&handle) {
         window.text = text;
     }
     Ok(Reply::Return(TRUE))
@@ -116,7 +116,7 @@ fn set_title(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, title: 
 /// - 失敗: 変えうる env, win — 題名を読むためにゲストのメモリを借りた後や、手順を積む途中で止まる
 pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, message, wparam, lparam]: [u32; 4]) -> Result<Reply, End> {
     // 呼ばれた時点のウィンドウの値 (面の画素は複製しない)。
-    let Some((atom, erase, frame, client_rect)) = win.user.window(hwnd).map(|window| (window.atom, window.erase, window.window, window.client)) else {
+    let Some((atom, erase, frame, client_rect)) = win.user32.window(hwnd).map(|window| (window.atom, window.erase, window.window, window.client)) else {
         return Ok(Reply::Return(0));
     };
     let handle = Hwnd(hwnd);
@@ -132,9 +132,9 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         // 題名の見える (見えて題名の枠を持つ) ウィンドウには WM_NCUAHDRAWCAPTION を送る (Windows 実機 guest/sdlwindow.golden)。
         WM_SETTEXT => {
             let reply = set_title(win, env, at, handle, lparam)?;
-            let shown = win.user.window(hwnd).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
+            let shown = win.user32.window(hwnd).is_some_and(|window| window.visible && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
             // wparam は DrawCaption の旗: 題名の文字 (DC_TEXT) と、活性なら DC_ACTIVE (Windows 実機で 9)。
-            let active = win.user.desktop.active == Some(handle) && !win.user.desktop.behind;
+            let active = win.user32.desktop.active == Some(handle) && !win.user32.desktop.behind;
             let flags = DC_TEXT | if active { DC_ACTIVE } else { 0 };
             match reply {
                 Reply::Return(TRUE) if shown => seq::run(win, env, at.thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, flags, 0))], Done::Value(TRUE)),
@@ -164,10 +164,10 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
             seq::run(win, env, at.thread, steps, Done::Value(0))
         }
         WM_NCACTIVATE => nc_activate(win, env, at, handle, wparam),
-        WM_NCPAINT if win.user.window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(win, env, at, handle, wparam),
+        WM_NCPAINT if win.user32.window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(win, env, at, handle, wparam),
         super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM => Ok(Reply::Return(0)),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
-            if win.user.desktop.active != Some(handle) {
+            if win.user32.desktop.active != Some(handle) {
                 return Err(unsupported(API, "活性でないウィンドウの活性化の WM_ACTIVATE"));
             }
             seq::run(win, env, at.thread, vec![Step::Focus(handle)], Done::Value(0))
@@ -178,7 +178,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         }
         // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
         WM_ERASEBKGND => {
-            let background = win.user.classes.get(&atom).map_or(0, |class| class.background);
+            let background = win.user32.classes.get(&atom).map_or(0, |class| class.background);
             if background == 0 {
                 return Ok(Reply::Return(0));
             }
@@ -212,7 +212,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         super::wintext::WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(win, handle))),
         WM_SETICON | WM_GETICON => icon_message(win, env, at, handle, message, [wparam, lparam]),
         WM_SETCURSOR => {
-            let cursor = win.user.classes.get(&atom).map_or(0, |class| class.cursor);
+            let cursor = win.user32.classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
                 return Err(unsupported(API, "クラスのカーソルを使う WM_SETCURSOR"));
             }
@@ -244,7 +244,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 描く列を始める途中で止まる
 fn nc_activate(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
-    match win.user.window(handle.0).map(|window| (window.menu.is_some(), window.visible)) {
+    match win.user32.window(handle.0).map(|window| (window.menu.is_some(), window.visible)) {
         Some((true, true)) => {
             let steps = super::menu::draw_steps(win, handle, wparam == 0)?;
             seq::run(win, env, at.thread, steps, Done::Value(TRUE))
@@ -267,7 +267,7 @@ fn nc_paint_menu(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, wpa
     if wparam != 1 {
         return Err(unsupported(API, "メニューの行のあるウィンドウの一部の WM_NCPAINT"));
     }
-    if win.user.desktop.active != Some(handle) {
+    if win.user32.desktop.active != Some(handle) {
         return Err(unsupported(API, "メニューの行のある活性でないウィンドウの WM_NCPAINT"));
     }
     let steps = super::menu::draw_steps(win, handle, false)?;
@@ -282,15 +282,15 @@ fn nc_paint_menu(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, wpa
 /// - 前: `message` は WM_SETICON か WM_GETICON @caller
 /// - 拒む: ICON_BIG の他か NULL のアイコンの WM_SETICON、大きいアイコンを替えた後の ICON_SMALL2 と他の種類の WM_GETICON は `Unsupported`
 /// - 後: 上の答え @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
-/// - 変える: env, win.user
-/// - 失敗: 変えうる env, win.user — アイコンを替えた後、最後のエラーを書く途中で止まる
+/// - 変える: env, win.user32
+/// - 失敗: 変えうる env, win.user32 — アイコンを替えた後、最後のエラーを書く途中で止まる
 fn icon_message(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, message: u32, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     if message == WM_GETICON {
         return match wparam {
-            ICON_BIG => Ok(Reply::Return(win.user.window(handle.0).map_or(0, |window| window.big_icon))),
+            ICON_BIG => Ok(Reply::Return(win.user32.window(handle.0).map_or(0, |window| window.big_icon))),
             ICON_SMALL => Ok(Reply::Return(0)),
             // WM_SETICON で大きいアイコンを替えていなければ、クラスのアイコンがあっても 0 (Windows 実機 guest/menuicon.golden)。
-            ICON_SMALL2 => match win.user.window(handle.0).map_or(0, |window| window.big_icon) {
+            ICON_SMALL2 => match win.user32.window(handle.0).map_or(0, |window| window.big_icon) {
                 0 => Ok(Reply::Return(0)),
                 _ => Err(unsupported(API, "WM_SETICON で替えた大きいアイコンから作る ICON_SMALL2 の WM_GETICON")),
             },
@@ -300,7 +300,7 @@ fn icon_message(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, mess
     if wparam != ICON_BIG || lparam == 0 {
         return Err(unsupported(API, "ICON_BIG の他か NULL のアイコンの WM_SETICON"));
     }
-    let window = win.user.windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
+    let window = win.user32.windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     match core::mem::replace(&mut window.big_icon, lparam) {
         0 => win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),
         old => Ok(Reply::Return(old)),
@@ -321,7 +321,7 @@ fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam
     if wparam > 1 {
         return Err(unsupported(API, "wParam が 0 と 1 でない WM_NCCALCSIZE"));
     }
-    let Some(window) = win.user.window(hwnd.0) else { return Ok(Reply::Return(0)) };
+    let Some(window) = win.user32.window(hwnd.0) else { return Ok(Reply::Return(0)) };
     let insets = super::frame::window_insets(API, window)?;
     let menu = window.menu.as_ref().map(|menu| menu.handle);
     let current = window.window;

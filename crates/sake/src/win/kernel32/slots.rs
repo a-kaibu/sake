@@ -134,10 +134,10 @@ impl Windows {
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn tls_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
-    let Some(index) = (0..ALL).find(|index| !win.slots.used.contains(index)) else {
+    let Some(index) = (0..ALL).find(|index| !win.kernel32.slots.used.contains(index)) else {
         return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
     };
-    win.slots.used.insert(index);
+    win.kernel32.slots.used.insert(index);
     // 前に同じ番号を使ったスレッドの値は TlsFree が消した。
     Ok(Reply::Return(index))
 }
@@ -149,7 +149,7 @@ fn tls_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Resu
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 番号を放して一部のスレッドの値を 0 にした後で止まる
 fn tls_free(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
-    if !win.slots.used.remove(&index) {
+    if !win.kernel32.slots.used.remove(&index) {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
     }
     let threads: Vec<ThreadId> = win.threads.keys().copied().collect();

@@ -8,12 +8,12 @@ use crate::guest::host_len;
 /// # 契約
 /// - 前: `part` は転送先の矩形と clip の重なり
 /// - 後: 対応する拡大転送では書き込みと描画印を付けて真、それ以外は偽
-/// - 変える: win.user
+/// - 変える: win.user32
 /// - 失敗: 何も変えない
 pub(super) fn copy_window(win: &mut Windows, job: &ScaledBlit<'_>, part: Area) -> bool {
     let Pixels::Window { hwnd, layout } = job.target.pixels else { return false };
     let Some(plan) = CopyRows::new(job, part, layout) else { return false };
-    let Some(window) = win.user.windows.get_mut(&hwnd) else { return false };
+    let Some(window) = win.user32.windows.get_mut(&hwnd) else { return false };
     if !plan.apply(&mut window.surface) {
         return false;
     }

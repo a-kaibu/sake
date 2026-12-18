@@ -103,14 +103,14 @@ fn point_of(attributes: &mut Attributes, which: Point) -> &mut [i32; 2] {
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性を `value` にして前の値。最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
-/// - 変える: env, win.gdi
+/// - 変える: env, win.gdi32
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn set_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [dc, value]: [u32; 2], which: Value, fail: u32) -> Result<Reply, End> {
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
     }
     dc_ref_of(win, api, dc)?;
-    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let slot = value_of(&mut current.attributes, which);
     let previous = *slot;
     *slot = value;
@@ -121,7 +121,7 @@ fn set_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 背景の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::dcstate dcstate::the_default_host_matches_windows)
-/// - 変える: env, win.gdi
+/// - 変える: env, win.gdi32
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_bk_color(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     set_value(win, env, at, "SetBkColor", args, Value::Background, CLR_INVALID)
@@ -222,7 +222,7 @@ fn get_poly_fill_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 背景の形を (0 や 3 も確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::dcstate dcstate::the_default_host_matches_windows)
-/// - 変える: env, win.gdi
+/// - 変える: env, win.gdi32
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_bk_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     set_value(win, env, at, "SetBkMode", args, Value::Mode, 0)
@@ -232,7 +232,7 @@ fn set_bk_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> 
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 伸縮の形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::gdistr gdistr::the_gdistr_scenario_matches_windows)
-/// - 変える: env, win.gdi
+/// - 変える: env, win.gdi32
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_stretch_blt_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     set_value(win, env, at, "SetStretchBltMode", args, Value::Stretch, 0)
@@ -242,7 +242,7 @@ fn set_stretch_blt_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 多角形の塗りの形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows)
-/// - 変える: env, win.gdi
+/// - 変える: env, win.gdi32
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_poly_fill_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     set_value(win, env, at, "SetPolyFillMode", args, Value::Polyfill, 0)
@@ -252,7 +252,7 @@ fn set_poly_fill_mode(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
 /// - 後: ペンの混ぜ方を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::gdiline gdiline::the_gdiline_scenario_matches_windows)
-/// - 変える: env, win.gdi
+/// - 変える: env, win.gdi32
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_rop2(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     set_value(win, env, at, "SetROP2", args, Value::Rop2, 0)
@@ -262,7 +262,7 @@ fn set_rop2(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Res
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 文字の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::dcstate dcstate::the_default_host_matches_windows)
-/// - 変える: env, win.gdi
+/// - 変える: env, win.gdi32
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_text_color(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     set_value(win, env, at, "SetTextColor", args, Value::Text, CLR_INVALID)
@@ -288,7 +288,7 @@ fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     {
         return Ok(reply);
     }
-    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     *point_of(&mut current.attributes, which) = [x.cast_signed(), y.cast_signed()];
     if matches!(which, Point::Position) {
         // 破線の位相は位置を動かすと 0 に戻る (kikizake lines の style-* で測った規則)。
@@ -377,7 +377,7 @@ fn create_brush_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [brush]: 
     };
     match style {
         BS_SOLID => solid_brush(win, API, color),
-        BS_NULL => Ok(Reply::Return(win.gdi.stock(NULL_BRUSH).ok_or(state("標準の NULL_BRUSH"))?.0)),
+        BS_NULL => Ok(Reply::Return(win.gdi32.stock(NULL_BRUSH).ok_or(state("標準の NULL_BRUSH"))?.0)),
         _ => Err(unsupported(API, "BS_SOLID と BS_NULL 以外のブラシの形")),
     }
 }
@@ -386,7 +386,7 @@ fn create_brush_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [brush]: 
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 文字の揃えを (確かめずに) 替えて前の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win.gdi
+/// - 変える: env, win.gdi32
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_text_align(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
     set_value(win, env, at, "SetTextAlign", args, Value::Align, 0xFFFF_FFFF)
@@ -406,7 +406,7 @@ fn get_text_align(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 1]) 
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
 /// - 後: 文字の間隔を (負も確かめずに) 替えて前の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000 @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win.gdi
+/// - 変える: env, win.gdi32
 /// - 失敗: 変えうる env — `set_value` に従う
 fn set_text_character_extra(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, extra]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SetTextCharacterExtra";
@@ -414,7 +414,7 @@ fn set_text_character_extra(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, e
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0x8000_0000);
     }
     dc_ref_of(win, API, dc)?;
-    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let previous = current.attributes.extra;
     current.attributes.extra = i32::from_le_bytes(extra.to_le_bytes());
     Ok(Reply::Return(u32::from_le_bytes(previous.to_le_bytes())))
@@ -439,7 +439,7 @@ fn get_text_character_extra(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: 
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
 /// - 後: 1 (反時計回り) か 2 (時計回り) なら向きを替えて前の向き。他の値は 0 で変えない。NULL の DC は 0 と ERROR_INVALID_HANDLE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win.gdi
+/// - 変える: env, win.gdi32
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn set_arc_direction(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, dir]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "SetArcDirection";
@@ -450,7 +450,7 @@ fn set_arc_direction(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, dir]: [u
     if dir != 1 && dir != 2 {
         return Ok(Reply::Return(0));
     }
-    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let previous = current.attributes.arc_direction;
     current.attributes.arc_direction = dir;
     Ok(Reply::Return(previous))
@@ -481,7 +481,7 @@ fn unrealize_object(win: &mut Windows, _: &mut Env<'_>, _: At, [object]: [u32; 1
     if object == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    match win.gdi.get(Hgdi(object)) {
+    match win.gdi32.get(Hgdi(object)) {
         Some(Object::Brush(_)) => Ok(Reply::Return(TRUE)),
         Some(Object::Pen(..)) => Ok(Reply::Return(FALSE)),
         Some(Object::Bitmap(..) | Object::Palette(_) | Object::Font(..) | Object::ColorSpace | Object::Dc(_) | Object::Region(_)) | None => Err(unsupported("UnrealizeObject", "ブラシとペンでないハンドル")),
@@ -503,7 +503,7 @@ fn save_dc(win: &mut Windows, _env: &mut Env<'_>, _at: At, [dc]: [u32; 1]) -> Re
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let depth = win.gdi.save_dc(Hgdi(dc)).ok_or(unsupported(API, "DC でないハンドル"))?;
+    let depth = win.gdi32.save_dc(Hgdi(dc)).ok_or(unsupported(API, "DC でないハンドル"))?;
     Ok(Reply::Return(depth))
 }
 
@@ -525,6 +525,6 @@ fn restore_dc(win: &mut Windows, _env: &mut Env<'_>, _at: At, [dc, level]: [u32;
         return Ok(Reply::Return(FALSE));
     }
     let level = i32::from_le_bytes(level.to_le_bytes());
-    let restored = win.gdi.restore_dc(Hgdi(dc), level).ok_or(unsupported(API, "DC でないハンドル"))?;
+    let restored = win.gdi32.restore_dc(Hgdi(dc), level).ok_or(unsupported(API, "DC でないハンドル"))?;
     Ok(Reply::Return(if restored { TRUE } else { FALSE }))
 }

@@ -181,8 +181,8 @@ pub(super) fn dretain(win: &mut Windows, api: &'static str, this: u32) -> Result
 /// - 前: `this` は DirectSound のオブジェクト @caller
 /// - 拒む: オブジェクトが無いか、区画を空けられなければ `End`
 /// - 後: オブジェクトと区画が無い
-/// - 変える: win.dsound, win.com, win.allocations, env
-/// - 失敗: 変えうる win.dsound, win.allocations, env — オブジェクトを外した後で区画を空ける途中で止まる
+/// - 変える: win.dsound, win.ole32, win.kernel32, env
+/// - 失敗: 変えうる win.dsound, win.kernel32, env — オブジェクトを外した後で区画を空ける途中で止まる
 fn remove_object(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<(), End> {
     if matches!(win.dsound.objects.get(&this).map(|obj| &obj.kind), Some(Kind::Buffer(_))) {
         super::playback::advance(win, env, this)?;
@@ -212,8 +212,8 @@ fn remove_object(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<(), 
 /// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでなければ `End`
 /// - 後: 参照を一つ減らし、0 でも Notify に支えられたバッファでなければオブジェクトを忘れて区画を空ける。減らした後の数を返す
-/// - 変える: win.dsound, win.com, win.allocations, env
-/// - 失敗: 変えうる win.dsound, win.allocations, env — オブジェクトを外した後で区画を空ける途中で止まる
+/// - 変える: win.dsound, win.ole32, win.kernel32, env
+/// - 失敗: 変えうる win.dsound, win.kernel32, env — オブジェクトを外した後で区画を空ける途中で止まる
 pub(super) fn ddrop(win: &mut Windows, env: &mut Env<'_>, api: &'static str, this: u32) -> Result<u32, End> {
     let object = win.dsound.objects.get_mut(&this).ok_or(unsupported(api, "DirectSound のオブジェクトでないポインタ"))?;
     object.refs = object.refs.saturating_sub(1);

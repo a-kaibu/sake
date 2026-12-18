@@ -22,6 +22,6 @@ pub static APIS: [Api; 1] = [
 /// - 変える: win
 /// - 失敗: 何も変えない
 fn set_unhandled_exception_filter(win: &mut Windows, _: &mut Env<'_>, _: At, [filter]: [u32; 1]) -> Result<Reply, End> {
-    let previous = core::mem::replace(&mut win.top_filter, filter);
+    let previous = core::mem::replace(&mut win.kernel32.top_filter, filter);
     Ok(Reply::Return(previous))
 }

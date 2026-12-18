@@ -96,7 +96,7 @@ pub(in crate::win) fn caller(win: &Windows, thread: ThreadId) -> Result<u32, End
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn mirror(win: &mut Windows, env: &mut Env<'_>, at: Va, eip: u32) -> Result<Option<Reply>, End> {
-    let section = win.sections.get(&at.get()).ok_or(state("クリティカルセクションの状態が無い"))?;
+    let section = win.kernel32.sections.get(&at.get()).ok_or(state("クリティカルセクションの状態が無い"))?;
     let fields = [
         (LOCK_COUNT, section.lock_count()),
         (RECURSION_COUNT, section.recursion),
@@ -125,7 +125,7 @@ fn unknown(api: &'static str) -> End {
 /// - 順序: ゲストの欄を書いてから状態を作る
 fn initialize_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "InitializeCriticalSection";
-    if win.sections.contains_key(&cs) {
+    if win.kernel32.sections.contains_key(&cs) {
         return Err(unsupported(API, "初期化済みのクリティカルセクションの初期化し直し"));
     }
     let mut image = [0u8; SECTION_LEN];
@@ -143,7 +143,7 @@ fn initialize_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs
         Ok(object) => object,
         Err(resource) => return Err(End::Limit(resource)),
     };
-    win.sections.insert(cs, Section { owner: None, recursion: 0, waiters: 0, woken: false, contended: false, wake });
+    win.kernel32.sections.insert(cs, Section { owner: None, recursion: 0, waiters: 0, woken: false, contended: false, wake });
     Ok(Reply::Return(0))
 }
 
@@ -155,7 +155,7 @@ fn initialize_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs
 /// - 失敗: 変えうる env, win — 状態を消した後で合図を手放せずに止まる
 fn delete_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "DeleteCriticalSection";
-    let section = win.sections.get(&cs).ok_or(unknown(API))?;
+    let section = win.kernel32.sections.get(&cs).ok_or(unknown(API))?;
     if section.waiters != 0 {
         return Err(unsupported(API, "スレッドが待っているクリティカルセクションの削除"));
     }
@@ -163,7 +163,7 @@ fn delete_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [
         return Err(unsupported(API, "他のスレッドが持つクリティカルセクションの削除"));
     }
     let wake = section.wake;
-    win.sections.remove(&cs);
+    win.kernel32.sections.remove(&cs);
     env.kernel.release_object(win.process, wake)?;
     if let Err(fault) = abi::write_bytes(win.process, env, Va::new(cs), &[0u8; SECTION_LEN]).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
@@ -180,7 +180,7 @@ fn delete_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [
 /// - 変える: win
 /// - 失敗: 何も変えない
 fn acquire(win: &mut Windows, cs: u32, me: u32) -> Result<bool, End> {
-    let section = win.sections.get_mut(&cs).ok_or(state("クリティカルセクションの状態が無い"))?;
+    let section = win.kernel32.sections.get_mut(&cs).ok_or(state("クリティカルセクションの状態が無い"))?;
     // 借りた欄を読みながら同じ欄へ書くと Flux が止まるので、先に写す。
     let owner = section.owner;
     match owner {
@@ -210,7 +210,7 @@ pub(in crate::win) fn enter(win: &mut Windows, env: &mut Env<'_>, at: At, cs: u3
     let me = caller(win, at.thread)?;
     let mut retry = retry;
     loop {
-        let section = win.sections.get_mut(&cs).ok_or(unknown("EnterCriticalSection"))?;
+        let section = win.kernel32.sections.get_mut(&cs).ok_or(unknown("EnterCriticalSection"))?;
         if retry {
             section.waiters = section.waiters.checked_sub(1).ok_or(state("待つスレッドの数"))?;
             section.woken = false;
@@ -218,7 +218,7 @@ pub(in crate::win) fn enter(win: &mut Windows, env: &mut Env<'_>, at: At, cs: u3
         if acquire(win, cs, me)? {
             return Ok(mirror(win, env, Va::new(cs), at.eip)?.unwrap_or(Reply::Return(0)));
         }
-        let section = win.sections.get_mut(&cs).ok_or(state("クリティカルセクションの状態が無い"))?;
+        let section = win.kernel32.sections.get_mut(&cs).ok_or(state("クリティカルセクションの状態が無い"))?;
         section.waiters = section.waiters.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
         section.contended = true;
         let wake = section.wake;
@@ -262,7 +262,7 @@ pub(in crate::win) fn woken(win: &mut Windows, env: &mut Env<'_>, at: At, cs: u3
 /// - 変える: win
 /// - 失敗: 何も変えない
 pub(in crate::win) fn abandon(win: &mut Windows, cs: u32) -> Result<(), End> {
-    if let Some(section) = win.sections.get_mut(&cs) {
+    if let Some(section) = win.kernel32.sections.get_mut(&cs) {
         section.waiters = section.waiters.checked_sub(1).ok_or(state("待つスレッドの数"))?;
     }
     Ok(())
@@ -286,7 +286,7 @@ fn enter_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u
 /// - 失敗: 変えうる env, win — 入った後で書き写せずに止まる
 fn try_enter_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "TryEnterCriticalSection";
-    if !win.sections.contains_key(&cs) {
+    if !win.kernel32.sections.contains_key(&cs) {
         return Err(unknown(API));
     }
     let me = caller(win, at.thread)?;
@@ -306,7 +306,7 @@ fn try_enter_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]
 fn leave_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "LeaveCriticalSection";
     let me = caller(win, at.thread)?;
-    let section = win.sections.get_mut(&cs).ok_or(unknown(API))?;
+    let section = win.kernel32.sections.get_mut(&cs).ok_or(unknown(API))?;
     if section.owner != Some(me) {
         return Err(unsupported(API, "持っていないスレッドが抜ける"));
     }

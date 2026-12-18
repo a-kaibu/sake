@@ -101,7 +101,7 @@ impl Pen {
 /// - 前: なし
 /// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 fn make(win: &mut Windows, api: &'static str, style: u32, width: i32, color: u32) -> Result<Reply, End> {
     let pen = Pen::made(style, width, color).ok_or(unsupported(api, "測っていない線の種類"))?;
@@ -114,10 +114,10 @@ fn make(win: &mut Windows, api: &'static str, style: u32, width: i32, color: u32
 /// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: ペンのハンドル (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 fn insert_pen(win: &mut Windows, pen: Pen) -> Result<Reply, End> {
-    let handle = win.gdi.insert(Object::Pen(pen, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = win.gdi32.insert(Object::Pen(pen, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -125,7 +125,7 @@ fn insert_pen(win: &mut Windows, pen: Pen) -> Result<Reply, End> {
 /// - 前: なし
 /// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 fn create_pen(win: &mut Windows, _: &mut Env<'_>, _: At, [style, width, color]: [u32; 3]) -> Result<Reply, End> {
     make(win, "CreatePen", style, width.cast_signed(), color)
