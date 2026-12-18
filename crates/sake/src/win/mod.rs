@@ -5,7 +5,6 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
-mod abi;
 mod affinity;
 mod interlocked;
 mod memstatus;
@@ -37,6 +36,7 @@ mod lstr;
 pub mod muldiv;
 pub mod error;
 pub use env::Env;
+use env::abi;
 pub mod gdi;
 pub mod handles;
 mod modules;
@@ -67,6 +67,7 @@ mod picture;
 pub mod vm;
 pub mod winmm;
 
+use abi::Guest;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{
@@ -80,7 +81,6 @@ use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, 
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::load;
-use crate::mem::Memory;
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::{FileKey, Files};
 use error::{
@@ -560,12 +560,12 @@ impl Windows {
             let moved = |va: u32| if va == 0 { 0 } else { va.wrapping_add(delta) };
             let tls = crate::pe::Tls { start: moved(tls.start), end: moved(tls.end), index: moved(tls.index), callbacks: moved(tls.callbacks), zero_fill: tls.zero_fill };
             // 実行ファイルの TLS の番号は 0。
-            env.mem(process, |mem| mem.write_u32(Va::new(tls.index), 0))?.map_err(|_| state("TLS の番号の場所へ書けない"))?;
+            abi::write_u32(process, env, Va::new(tls.index), 0).or_fault()?.map_err(|_| state("TLS の番号の場所へ書けない"))?;
             win.tls = Some(tls);
         }
 
         let peb = win.system_page(env)?.map_err(End::Limit)?;
-        env.mem(process, |mem| mem.write_u32(peb.wrapping_add(PEB_IMAGE_BASE), base.get()))?
+        abi::write_u32(process, env, peb.wrapping_add(PEB_IMAGE_BASE), base.get()).or_fault()?
             .map_err(|_| state("プロセス環境へ書けない"))?;
         win.peb = peb;
 

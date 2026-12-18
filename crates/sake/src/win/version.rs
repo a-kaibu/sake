@@ -3,6 +3,7 @@
 //! 互換の宣言 (manifest の supportedOS) の無い実行ファイルに Windows 8 以後の Windows が見せる版
 //! 6.2.9200 (Windows 8) を返す (sake は実行ファイルの manifest を読まない。guest/version.golden)。
 
+use crate::win::abi::{self, Guest};
 use super::api::{Api, At, TRUE, api, unsupported};
 use super::error::WinError;
 use super::{Env, Reply, Windows};
@@ -30,7 +31,7 @@ const VERSION: [u32; 4] = [6, 2, 9200, 2];
 /// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
 fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetVersionExA";
-    let size = env.mem(win.process, |mem| mem.read_u32(Va::new(info)))?.map_err(|_| unsupported(API, "読めない場所"))?;
+    let size = abi::read_value::<u32>(win.process, env, Va::new(info)).or_fault()?.map_err(|_| unsupported(API, "読めない場所"))?;
     if size == OSVERSIONINFOEXA_LEN {
         return Err(unsupported(API, "OSVERSIONINFOEXA"));
     }
@@ -40,7 +41,7 @@ fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 
     let mut bytes: Vec<u8> = VERSION.iter().flat_map(|word| word.to_le_bytes()).collect();
     // Windows 実機は szCSDVersion の先頭の 0 の一バイトだけを書き、残りの 127 バイトは変えない。
     bytes.push(0);
-    env.mem(win.process, |mem| mem.write(Va::new(info).wrapping_add(4), &bytes))?.map_err(|_| unsupported(API, "書けない場所"))?;
+    abi::write_bytes(win.process, env, Va::new(info).wrapping_add(4), &bytes).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
     Ok(Reply::Return(TRUE))
 }
 

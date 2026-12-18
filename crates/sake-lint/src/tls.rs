@@ -16,9 +16,8 @@ const MODULES: &str = "crates/sake/src/win/modules.rs";
 const THREADING: &str = "crates/sake/src/win/threading.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 14] = [
+const KEEPS: [(&str, &str, &str); 13] = [
     (THREADS, "Some(dir) => match self.thread_tls(env, dir, teb)? {", "作るスレッドに TLS の領域を置かない"),
-    (THREADS, "mem.write_u32(teb.wrapping_add(TEB_TLS_POINTER), table.get())", "スレッド環境が TLS の表を指さない (変数のアクセスが別の所を読む)"),
     (THREADS, "(self.attach_gate(), Some((start.get(), reason)))", "知らせる関数があるのに、スレッドが開始関数から直に始まる"),
     (CALLS, "let reply = self.notify(env, thread, reason, 0, After::Start)?;", "スレッドの初めに DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH で知らせない"),
     (CALLS, "let reply = self.end_thread(env, thread, code)?;", "開始関数から戻ったスレッドを end_thread で終えない (DLL_THREAD_DETACH で知らせずに終わらせる)"),

@@ -4,11 +4,12 @@
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
 //! 全ての設定を読む。
 
+use crate::win::abi::{self, Guest};
 use super::input::SCREEN;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
-use crate::win::{Env, Reply, Windows, access_violation};
+use crate::win::{Env, Reply, Windows};
 
 /// 画面の設定の関数。
 pub static APIS: [Api; 1] = [
@@ -88,13 +89,8 @@ fn enum_display_settings_a(win: &mut Windows, env: &mut Env<'_>, at: At, [device
     let union = bytes(&[0, 0, 0, 0]);
     let tail = bytes(&[bits, width, height, 0, FREQUENCY]);
     let base = Va::new(devmode);
-    let written = env.mem(win.process, |mem| {
-        mem.write(base.wrapping_add(DM_SIZE), &head)?;
-        mem.write(base.wrapping_add(DM_POSITION), &union)?;
-        mem.write(base.wrapping_add(DM_BITS), &tail)
-    })?;
-    match written {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
-    }
+    let written = [(DM_SIZE, &head), (DM_POSITION, &union), (DM_BITS, &tail)]
+        .into_iter()
+        .try_for_each(|(offset, bytes)| abi::write_bytes(win.process, env, base.wrapping_add(offset), bytes));
+    Ok(written.or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }

@@ -8,6 +8,7 @@
 //! 測っていない使い方 (見えるウィンドウのある列挙: 活性化で Z 順が変わる、作成か破棄の途中のウィンドウ、
 //! 呼び返しの中で壊されて次に来るはずのウィンドウ) は `Unsupported`。
 
+use crate::win::abi::{self, Guest};
 use kome::ThreadId;
 
 use super::{Hwnd, Life};
@@ -104,7 +105,7 @@ fn get_window_thread_process_id(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);
     };
     let id = win.threads.get(&window.thread).map(|entry| entry.id).ok_or(state("ウィンドウのスレッドの状態が無い"))?;
-    if process != 0 && env.mem(win.process, |mem| mem.write_u32(Va::new(process), crate::win::PROCESS_ID))?.is_err() {
+    if process != 0 && abi::write_u32(win.process, env, Va::new(process), crate::win::PROCESS_ID).or_fault()?.is_err() {
         return Err(unsupported(API, "書けないプロセスの番号の出力"));
     }
     Ok(Reply::Return(id))

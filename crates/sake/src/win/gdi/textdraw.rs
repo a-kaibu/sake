@@ -207,7 +207,7 @@ fn drawing_codes(win: &Windows, env: &mut Env<'_>, api: &'static str, dc: u32, t
         return Err(unsupported(api, "メモリのフォントでないフォントの描画"));
     }
     let len = usize::try_from(len).unwrap_or_default();
-    let bytes = if len == 0 { Vec::new() } else { abi::read_vec(win, env, Va::new(text), len).or_unsupported(api, "読めない文字列")? };
+    let bytes = if len == 0 { Vec::new() } else { abi::read_vec(win.process, env, Va::new(text), len).or_unsupported(api, "読めない文字列")? };
     cps_of(&bytes).ok_or(unsupported(api, "ASCII でない文字"))
 }
 
@@ -260,7 +260,7 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
     let area = if rect == 0 {
         None
     } else {
-        let bytes = abi::read_vec(win, env, Va::new(rect), 16).or_unsupported(API, "読めない矩形")?;
+        let bytes = abi::read_vec(win.process, env, Va::new(rect), 16).or_unsupported(API, "読めない矩形")?;
         let v: Vec<i64> = bytes.as_chunks::<4>().0.iter().map(|w| i64::from(i32::from_le_bytes(*w))).collect();
         let (l, r) = (v.first().copied().unwrap_or(0).min(v.get(2).copied().unwrap_or(0)), v.first().copied().unwrap_or(0).max(v.get(2).copied().unwrap_or(0)));
         let (t, b) = (v.get(1).copied().unwrap_or(0).min(v.get(3).copied().unwrap_or(0)), v.get(1).copied().unwrap_or(0).max(v.get(3).copied().unwrap_or(0)));
@@ -272,7 +272,7 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
     let dxs = if dx == 0 {
         None
     } else {
-        let bytes = abi::read_vec(win, env, Va::new(dx), usize::try_from(len).unwrap_or_default().saturating_mul(4)).or_unsupported(API, "読めない dx の列")?;
+        let bytes = abi::read_vec(win.process, env, Va::new(dx), usize::try_from(len).unwrap_or_default().saturating_mul(4)).or_unsupported(API, "読めない dx の列")?;
         Some(bytes.as_chunks::<4>().0.iter().map(|w| i32::from_le_bytes(*w)).collect::<Vec<i32>>())
     };
     draw_text(win, env, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque, clip: clipped, dx: dxs })?;

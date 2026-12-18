@@ -131,7 +131,7 @@ pub(crate) fn read_path_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'stat
     loop {
         let offset = u32::try_from(units.len().saturating_mul(2)).unwrap_or(u32::MAX);
         let mut pair = [0u8; 2];
-        if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(name.wrapping_add(offset)), &mut pair))? {
+        if let Err(fault) = abi::read_into(win.process, env, Va::new(name.wrapping_add(offset)), &mut pair).or_fault()? {
             return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault))));
         }
         let unit = u16::from_le_bytes(pair);
@@ -183,13 +183,8 @@ pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
     if name == 0 {
         return Err(unsupported(api, "NULL の名前"));
     }
-    let limit = MAX_PATH_CHARS.saturating_add(1);
-    match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
-        Ok(Some(text)) => Ok(Ok(text)),
-        Ok(None) => Err(unsupported(api, "MAX_PATH を超える名前")),
-        // 名前の変換は呼び出し元のスレッドの中で行うので、読めなければ例外になる。
-        Err(fault) => Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
-    }
+    // 名前の変換は呼び出し元のスレッドの中で行うので、読めなければ例外になる。
+    abi::read_name(win.process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_raise(at)
 }
 
 /// 名前 `name` の道筋を `change` で変える。
@@ -354,9 +349,7 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
     if length >= size {
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    let mut written = full.bytes.clone();
-    written.push(0);
-    if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &written).or_raise(at)? {
+    if let Err(reply) = abi::write_c_string(win.process, env, Va::new(buffer), &full.bytes).or_raise(at)? {
         return Ok(reply);
     }
     if file_part != 0 {
@@ -364,7 +357,7 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
             Some(offset) => buffer.checked_add(u32::try_from(offset).map_err(|_| state("名前の部分の位置"))?).ok_or_else(|| state("名前の部分の番地"))?,
             None => 0,
         };
-        if let Err(reply) = abi::write_bytes(win, env, Va::new(file_part), &part.to_le_bytes()).or_raise(at)? {
+        if let Err(reply) = abi::write_bytes(win.process, env, Va::new(file_part), &part.to_le_bytes()).or_raise(at)? {
             return Ok(reply);
         }
     }
@@ -396,9 +389,7 @@ fn write_directory(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     if length >= size {
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    let mut written = name.to_vec();
-    written.push(0);
-    if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &written).or_raise(at)? {
+    if let Err(reply) = abi::write_c_string(win.process, env, Va::new(buffer), name).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(length))

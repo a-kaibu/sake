@@ -474,7 +474,7 @@ pub(super) fn send_input(win: &mut Windows, env: &mut Env<'_>, at: At, [count, i
     let mut events = Vec::new();
     for index in 0..count {
         let addr = inputs.wrapping_add(index.wrapping_mul(INPUT_LEN));
-        let words = match abi::read_value::<[u32; 7]>(win, env, Va::new(addr)).or_fault()? {
+        let words = match abi::read_value::<[u32; 7]>(win.process, env, Va::new(addr)).or_fault()? {
             Ok(words) => words,
             Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
         };

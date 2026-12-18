@@ -284,7 +284,7 @@ fn set_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     let mut attributes = dc_ref_of(win, api, dc)?.attributes;
     let previous = *point_of(&mut attributes, which);
     if old != 0
-        && let Err(reply) = abi::write_bytes(win, env, Va::new(old), &point_bytes(previous)).or_raise(at)?
+        && let Err(reply) = abi::write_bytes(win.process, env, Va::new(old), &point_bytes(previous)).or_raise(at)?
     {
         return Ok(reply);
     }
@@ -311,7 +311,7 @@ fn get_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
         return Err(unsupported(api, "NULL の出力先"));
     }
     let point = *point_of(&mut attributes, which);
-    Ok(abi::write_bytes(win, env, Va::new(out), &point_bytes(point)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &point_bytes(point)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// # 契約
@@ -371,7 +371,7 @@ fn get_current_position_ex(win: &mut Windows, env: &mut Env<'_>, at: At, args: [
 /// - 失敗: 変えうる env — 読むために借りる
 fn create_brush_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [brush]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "CreateBrushIndirect";
-    let [style, color, _] = match abi::read_value::<[u32; 3]>(win, env, Va::new(brush)).or_raise(at)? {
+    let [style, color, _] = match abi::read_value::<[u32; 3]>(win.process, env, Va::new(brush)).or_raise(at)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };

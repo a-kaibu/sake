@@ -10,6 +10,7 @@
 //! `LoadLibraryExA` の LOAD_LIBRARY_AS_DATAFILE は、無いファイル (Delphi・C++Builder の実行時が探す
 //! 言語の資源の DLL「<実行ファイル>.JPN」) を ERROR_FILE_NOT_FOUND で断る (guest/loadex.golden)。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -18,7 +19,7 @@ use super::path::{PathError, resolve};
 use crate::host::{Create, OpenHow, StorageError};
 use super::error::WinError;
 use super::library::{compared, module_stem, served};
-use super::{Env, GateTarget, Reply, Windows, access_violation, state};
+use super::{Env, GateTarget, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::Va;
 use crate::pe::Symbol;
@@ -120,10 +121,9 @@ impl Windows {
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読む途中で止まる
 fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<String, Reply>, End> {
-    let bytes = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), MAX_NAME.saturating_add(1)))? {
-        Ok(Some(bytes)) => bytes,
-        Ok(None) => return Err(unsupported(api, "260 バイトを超える名前")),
-        Err(fault) => return Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
+    let bytes = match abi::read_name(win.process, env, Va::new(addr), MAX_NAME, unsupported(api, "260 バイトを超える名前")).or_raise(at)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
     };
     match String::from_utf8(bytes) {
         Ok(text) if text.is_ascii() => Ok(Ok(text)),

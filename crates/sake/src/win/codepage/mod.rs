@@ -16,6 +16,7 @@ mod flags;
 pub mod bytemap;
 pub mod compare;
 
+use crate::win::abi::{self, Guest};
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
 use super::{Env, Reply, Windows};
@@ -211,7 +212,7 @@ fn default_byte(api: &'static str, win: &Windows, env: &mut Env<'_>, at: u32) ->
         return Ok(byte);
     }
     let mut byte = [0];
-    if env.mem(win.process, |mem| mem.read(Va::new(at), &mut byte))?.is_err() {
+    if abi::read_into(win.process, env, Va::new(at), &mut byte).or_fault()?.is_err() {
         return Err(unsupported(api, "読めない・書けないメモリ"));
     }
     let [byte] = byte;
@@ -313,7 +314,7 @@ fn multi_byte_to_wide_char(
     };
     if capacity.is_some() {
         let data: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-        if env.mem(win.process, |mem| mem.write(Va::new(wide), &data))?.is_err() {
+        if abi::write_bytes(win.process, env, Va::new(wide), &data).or_fault()?.is_err() {
             return Err(unsupported(API, "読めない・書けないメモリ"));
         }
     }
@@ -356,12 +357,12 @@ fn wide_char_to_multi_byte(
     }
     let Filled { bytes, short, used } = encode_into(&units, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
-    if capacity.is_some() && env.mem(win.process, |mem| mem.write(Va::new(text), &bytes))?.is_err() {
+    if capacity.is_some() && abi::write_bytes(win.process, env, Va::new(text), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     }
     if used_default != 0 {
         let flag = if used { TRUE } else { FALSE };
-        if env.mem(win.process, |mem| mem.write_u32(Va::new(used_default), flag))?.is_err() {
+        if abi::write_u32(win.process, env, Va::new(used_default), flag).or_fault()?.is_err() {
             return Err(unsupported(API, "読めない・書けないメモリ"));
         }
     }
@@ -395,17 +396,13 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
-    env.mem(win.process, |mem| match len {
-        Length::Counted(count) => {
-            let mut bytes = vec![0; crate::guest::host_len(count)];
-            mem.read(Va::new(at), &mut bytes).ok().map(|()| bytes)
-        }
-        Length::Terminated => {
-            let mut bytes = mem.read_c_string(Va::new(at), usize::MAX).ok().flatten()?;
+    match len {
+        Length::Counted(count) => abi::read_vec(win.process, env, Va::new(at), crate::guest::host_len(count)).or_none(),
+        Length::Terminated => Ok(abi::read_c_string(win.process, env, Va::new(at), usize::MAX).or_none()?.flatten().map(|mut bytes| {
             bytes.push(0);
-            Some(bytes)
-        }
-    })
+            bytes
+        })),
+    }
 }
 
 /// ゲストの UTF-16 の列 (終わりの 0 まで読むなら、終わりの 0 を含む)。読めなければ `None`。
@@ -417,25 +414,22 @@ pub(super) fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
-    env.mem(win.process, |mem| {
-        let mut units = Vec::new();
-        let mut next = Va::new(at);
-        loop {
-            if let Length::Counted(count) = len
-                && units.len() >= crate::guest::host_len(count)
-            {
-                return Some(units);
-            }
-            let mut unit = [0; 2];
-            mem.read(next, &mut unit).ok()?;
-            let unit = u16::from_le_bytes(unit);
-            units.push(unit);
-            if matches!(len, Length::Terminated) && unit == 0 {
-                return Some(units);
-            }
-            next = next.wrapping_add(2);
+    let mut units = Vec::new();
+    let mut next = Va::new(at);
+    loop {
+        if let Length::Counted(count) = len
+            && units.len() >= crate::guest::host_len(count)
+        {
+            return Ok(Some(units));
         }
-    })
+        let Some(unit) = abi::read_value::<[u8; 2]>(win.process, env, next).or_none()? else { return Ok(None) };
+        let unit = u16::from_le_bytes(unit);
+        units.push(unit);
+        if matches!(len, Length::Terminated) && unit == 0 {
+            return Ok(Some(units));
+        }
+        next = next.wrapping_add(2);
+    }
 }
 
 /// 測った CPINFO の LeadByte の範囲 (下と上の組の並び。0 と 0 の組で終わる) に `byte` が入るか。
@@ -502,7 +496,7 @@ fn get_cp_info(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, info]: 
     data.extend(found.max_char_size.to_le_bytes());
     data.extend(found.default_char);
     data.extend(found.lead_byte);
-    if env.mem(win.process, |mem| mem.write(Va::new(info), &data))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(info), &data).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     }
     Ok(Reply::Return(TRUE))

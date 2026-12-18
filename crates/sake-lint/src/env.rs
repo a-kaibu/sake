@@ -1,5 +1,5 @@
 //! 互換層へ貸す環境 (Env) のうち、メモリの実体の表・領域・まだ出していない要求は private な欄で、
-//! win/env.rs の操作だけが触れる (レビュー c874c9f §3.3)。
+//! win/env/mod.rs の操作だけが触れる (レビュー c874c9f §3.3)。
 //!
 //! 欄が private なら、互換層の API が実体の表と領域を別々に書き換えることはコンパイルで拒まれる。
 //! ここでは、欄を公開に戻すことと、Env を別の所へ置き直すことを拒む。
@@ -7,13 +7,13 @@
 use crate::{Repo, Report};
 
 /// 規則の説明。
-pub(crate) const ABOUT: &str = "互換層の Env の backings・region・outgoing は win/env.rs の private な欄で、互換層は Env の操作でだけ触れる";
+pub(crate) const ABOUT: &str = "互換層の Env の backings・region・outgoing は win/env/mod.rs の private な欄で、互換層は Env の操作でだけ触れる";
 /// 環境の型。
-const ENV_RS: &str = "crates/sake/src/win/env.rs";
+const ENV_RS: &str = "crates/sake/src/win/env/mod.rs";
 /// private のままにする欄。
 const PRIVATE: [&str; 3] = ["backings", "region", "outgoing"];
 
-/// Env が win/env.rs にあり、決めた欄が private なことを確かめる。
+/// Env が win/env/mod.rs にあり、決めた欄が private なことを確かめる。
 pub fn narrow_env(repo: &Repo, report: &mut Report) {
     let mut found = false;
     if let Ok(file) = report.parsed(repo.text(ENV_RS)) {
@@ -37,7 +37,7 @@ pub fn narrow_env(repo: &Repo, report: &mut Report) {
         }
     }
     if !found {
-        report.add(ENV_RS, 1, "互換層へ貸す Env が win/env.rs に無い");
+        report.add(ENV_RS, 1, "互換層へ貸す Env が win/env/mod.rs に無い");
     }
 }
 

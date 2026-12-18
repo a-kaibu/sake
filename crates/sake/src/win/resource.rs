@@ -4,9 +4,9 @@
 //! Windows と同じく名前を見ずに NULL と ERROR_RESOURCE_DATA_NOT_FOUND を返す (guest/image.golden)。
 //! 資源のディレクトリのあるモジュール、系の像 (hinst が NULL)、ファイルからの読み込みは止める。
 
+use crate::win::abi::{self, Guest};
 use std::num::NonZeroU32;
 
-use sake_cpu::exec::MemFault;
 
 use super::api::{Api, At, api, unsupported};
 use super::codepage::ansi;
@@ -14,7 +14,6 @@ use super::error::WinError;
 use super::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::{Va, host_len};
-use crate::mem::Memory;
 use crate::pe::Key;
 use crate::run::CodePage;
 
@@ -131,7 +130,7 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
     }
     let mut written = bytes.get(..keep).unwrap_or_default().to_vec();
     written.push(0);
-    if env.mem(win.process, |mem| mem.write(Va::new(buffer), &written))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(buffer), &written).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない受け取り先"));
     }
     let count = u32::try_from(keep).map_err(|_| unsupported(API, "4 GiB を超える文字列"))?;
@@ -155,8 +154,8 @@ fn load_string_w(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
     let room = NonZeroU32::new(room).ok_or(unsupported(API, "長さ 0 のポインター返却"))?;
     let text = string_resource(StringApi::Wide, win, env, hinst, id)?;
     let units = text.as_deref().unwrap_or_default();
-    let count = env.mem(win.process, |mem| write_wide(mem, Va::new(buffer), units, room))?
-        .map_err(|_| unsupported(API, "書けない受け取り先"))?;
+    let (bytes, count) = wide_bytes(units, room);
+    abi::write_bytes(win.process, env, Va::new(buffer), &bytes).or_unsupported(API, "書けない受け取り先")?;
     match text {
         None => win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0),
         Some(_) => Ok(Reply::Return(count)),
@@ -172,20 +171,17 @@ fn wide_count(len: usize, room: NonZeroU32) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX).min(room.get().saturating_sub(1))
 }
 
-/// UTF-16LE の出力と終端を、一つの範囲として調べてから書く。宣言された空き領域には触れない。
+/// UTF-16LE の出力と終端のバイトと、終端を除く個数。一つの範囲として書くので、書けない所があれば何も書かない
+/// (宣言された空き領域には触れない)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 実際に書く範囲に書けない所があると fault
-/// - 後: `wide_count` 個と終端 0 を書き、終端を除く個数を返す @test(wide_store_checks_the_written_range_before_mutating)
-/// - 変える: mem
-/// - 失敗: 変えうる mem — fault かメモリの故障を覚える
-fn write_wide(mem: &mut Memory<'_>, buffer: Va, units: &[u16], room: NonZeroU32) -> Result<u32, MemFault> {
+/// - 後: `wide_count` 個の単位と終端 0 の UTF-16LE のバイトと、終端を除く個数 @test(wide_store_checks_the_written_range_before_mutating)
+fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
     let count = wide_count(units.len(), room);
     let mut bytes: Vec<u8> = units.iter().take(host_len(count)).flat_map(|unit| unit.to_le_bytes()).collect();
     bytes.extend_from_slice(&[0, 0]);
-    mem.write(buffer, &bytes)?;
-    Ok(count)
+    (bytes, count)
 }
 
 /// 指定モジュールの RT_STRING。塊が無ければ `None`、在る塊の空きは空の配列。
@@ -233,7 +229,7 @@ fn block_string(api: StringApi, win: &Windows, env: &mut Env<'_>, module: u32, d
     // PE の資源表は RVA + 大きさをイメージ内に収め、module はその 32 ビット範囲の基底。
     // 従来通り VA を作り、Memory::read が指定範囲を改めて検査する。
     let at = Va::new(module.wrapping_add(data.rva));
-    if env.mem(win.process, |mem| mem.read(at, &mut bytes))?.is_err() {
+    if abi::read_into(win.process, env, at, &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(name, "読めない文字列の表の塊"));
     }
     let (pairs, remainder) = bytes.as_chunks::<2>();

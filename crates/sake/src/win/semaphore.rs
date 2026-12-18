@@ -4,6 +4,7 @@
 //! waveOut の音は、出し終えた区画ごとに ReleaseSemaphore し、音のスレッドがそれを待つ
 //! (guest/semaphore.golden)。
 
+use crate::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec};
 
 use super::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
@@ -63,7 +64,7 @@ fn release_semaphore(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, coun
     };
     if previous != 0 {
         let before = u32::try_from(before).unwrap_or(u32::MAX);
-        if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(previous), before))? {
+        if let Err(fault) = abi::write_u32(win.process, env, Va::new(previous), before).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
     }

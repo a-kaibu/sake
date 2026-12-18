@@ -1,6 +1,7 @@
 //! 例外の配送 (KiUserExceptionDispatcher と RtlDispatchException): 連なりの登録を内側から確かめて
 //! ハンドラを呼び、その答えで続けるか、次へ進むか、プロセスを終える。底の登録は [`super::bottom`]。
 
+use crate::win::abi::{self, Guest};
 use super::context::{CONTEXT_BYTES, decode, encode};
 use super::*;
 
@@ -57,47 +58,18 @@ pub(super) const fn on_stack(reg: u32, limit: u32, base: u32) -> bool {
     }
 }
 
-/// `at` から `bytes` を書く (書けなければその fault)。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: 書けない番地があれば、その fault
-/// - 後: 順に全て書いた
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 前の部分を書いた後で止まる
-pub(super) fn write_all(mem: &mut Memory<'_>, pieces: &[(u32, &[u8])]) -> Result<(), MemFault> {
-    for (at, bytes) in pieces {
-        mem.write(Va::new(*at), bytes)?;
-    }
-    Ok(())
-}
-
-/// `at` からの `N` バイト。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: 読めなければ、その fault
-/// - 後: `at` からの `N` バイト
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 読めない理由を覚える
-fn read_array<const N: usize>(mem: &mut Memory<'_>, at: u32) -> Result<[u8; N], MemFault> {
-    let mut out = [0u8; N];
-    mem.read(Va::new(at), &mut out)?;
-    Ok(out)
-}
-
 /// 入れ子の登録のハンドラの引数から、記録のフラグと登録の三つ目の語 (呼んでいた登録)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 読めなければ、その fault
-/// - 後: 記録 `record` のフラグと、登録 `frame` の三つ目の語
-/// - 変える: mem
-/// - 失敗: 変えうる mem — 読めない理由を覚える
-fn nested_fields(mem: &mut Memory<'_>, record: u32, frame: u32) -> Result<(u32, u32), MemFault> {
-    let flags = mem.read_u32(Va::new(record).wrapping_add(4))?;
-    let establisher = mem.read_u32(Va::new(frame).wrapping_add(8))?;
-    Ok((flags, establisher))
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 記録 `record` のフラグと、登録 `frame` の三つ目の語。読めなければ、その fault
+/// - 変える: env
+/// - 失敗: 変えうる env — 読むために借りる
+fn nested_fields(process: ProcessId, env: &mut Env<'_>, record: u32, frame: u32) -> Result<Result<(u32, u32), MemFault>, End> {
+    let flags = abi::read_value::<u32>(process, env, Va::new(record).wrapping_add(4));
+    let establisher = flags.and_then(|flags| Ok((flags, abi::read_value::<u32>(process, env, Va::new(frame).wrapping_add(8))?)));
+    establisher.or_fault()
 }
 
 impl Windows {
@@ -133,7 +105,7 @@ impl Windows {
         let at = rec.wrapping_sub(BLOCK_BYTES);
         let block = Block::new(Kind::Exception, rec, ctx, 0);
         let pieces: [(u32, &[u8]); 3] = [(ctx, context.as_slice()), (rec, &record.bytes()), (at, &block.bytes(at))];
-        if env.mem(self.process, |mem| write_all(mem, &pieces))?.is_err() {
+        if abi::write_pieces(self.process, env, &pieces).or_fault()?.is_err() {
             return self.terminate(env, record);
         }
         let head = self.exception_list(env, thread)?;
@@ -150,7 +122,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読めない理由を覚える
     pub(super) fn exception_list(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        env.mem(self.process, |mem| mem.read_u32(teb.wrapping_add(TEB_EXCEPTION_LIST)))?.map_err(|_| state("スレッド環境を読めない"))
+        abi::read_value::<u32>(self.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST)).or_fault()?.map_err(|_| state("スレッド環境を読めない"))
     }
 
     /// 例外ハンドラの連なりの先頭 (FS:[0]) を `head` にする。
@@ -163,7 +135,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書いた後で止まる
     pub(super) fn set_exception_list(&mut self, env: &mut Env<'_>, thread: ThreadId, head: u32) -> Result<(), End> {
         let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        env.mem(self.process, |mem| mem.write_u32(teb.wrapping_add(TEB_EXCEPTION_LIST), head))?.map_err(|_| state("スレッド環境へ書けない"))
+        abi::write_u32(self.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST), head).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
     }
 
     /// スレッドのスタックの範囲 (StackLimit と StackBase)。
@@ -176,7 +148,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読めない理由を覚える
     pub(super) fn stack_limits(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
         let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        let read = env.mem(self.process, |mem| read_array::<8>(mem, teb.wrapping_add(TEB_STACK_BASE).get()))?.map_err(|_| state("スレッド環境を読めない"))?;
+        let read = abi::read_value::<[u8; 8]>(self.process, env, Va::new(teb.wrapping_add(TEB_STACK_BASE).get())).or_fault()?.map_err(|_| state("スレッド環境を読めない"))?;
         let [b0, b1, b2, b3, l0, l1, l2, l3] = read;
         Ok((u32::from_le_bytes([l0, l1, l2, l3]), u32::from_le_bytes([b0, b1, b2, b3])))
     }
@@ -189,18 +161,18 @@ impl Windows {
     /// - 拒む: スタックの外、4 バイトの境でない、または二つの語を読めなければ `None`
     /// - 後: 登録の二つの語 (次の登録、ハンドラ) と、三つ目の語 (スタックの外か読めなければ 0。底の登録はスタックの終わりにある) @test(the_unhandled_seh_scenarios_match_windows)
     /// - 変える: env
-    /// - 失敗: 何も変えない
+    /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
     pub(super) fn registration(&mut self, env: &mut Env<'_>, reg: u32, limits: (u32, u32)) -> Result<Option<[u32; 3]>, End> {
         let (limit, base) = limits;
         if !on_stack(reg, limit, base) {
             return Ok(None);
         }
-        let read = env.mem(self.process, |mem| read_array::<8>(mem, reg))?;
+        let read = abi::read_value::<[u8; 8]>(self.process, env, Va::new(reg)).or_fault()?;
         let Ok(bytes) = read else { return Ok(None) };
         let [next, handler]: [u32; 2] = bytes_words(&bytes);
         let third = reg.wrapping_add(8);
         let establisher = if on_stack(third, limit, base.saturating_add(4)) {
-            env.mem(self.process, |mem| mem.read_u32(Va::new(third)))?.unwrap_or(0)
+            abi::read_value::<u32>(self.process, env, Va::new(third)).or_fault()?.unwrap_or(0)
         } else {
             0
         };
@@ -215,7 +187,7 @@ impl Windows {
     /// - 拒む: メモリを扱えなければ `End`
     /// - 後: スタックの範囲の外で、含むイメージがあればその印が許し、実行を許すページなら真 @test(the_unhandled_seh_scenarios_match_windows)
     /// - 変える: env
-    /// - 失敗: 何も変えない
+    /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
     pub(super) fn valid_handler(&mut self, env: &mut Env<'_>, handler: u32, limits: (u32, u32)) -> Result<bool, End> {
         let (limit, base) = limits;
         if (limit..base).contains(&handler) {
@@ -227,21 +199,22 @@ impl Windows {
         if !self.image_allows(handler) {
             return Ok(false);
         }
-        Ok(env.mem(self.process, |mem| mem.probe(Va::new(handler), 1, sake_cpu::exec::Access::Execute))?.is_ok())
+        Ok(abi::probe(self.process, env, Va::new(handler), 1, sake_cpu::exec::Access::Execute).or_fault()?.is_ok())
     }
 
-    /// 配送の記録のフラグと状態を書き戻す。記録の他の欄は書かない (Windows 実機も配る間に書き換えるのはフラグだけ。
-    /// 渡された記録が読めて書けない所なら、書き足す前に access violation にしてある)。
+    /// 配送の記録のフラグ `flags` と状態を書き戻す。記録の他の欄は書かない (Windows 実機も配る間に書き換えるのはフラグだけ。
+    /// 渡された記録が読めて書けない所なら、書き足す前に access violation にしてある)。記録の全体を書き直せないように、
+    /// 記録ではなくフラグだけを受け取る。
     ///
     /// # 契約
     /// - 前: なし
     /// - 拒む: 書けなければ `End` (置いた所か、フラグを書けると確かめた記録なので書ける)
-    /// - 後: 記録のフラグを `block.record + 4`、状態を `at` に書いた
+    /// - 後: `flags` を記録のフラグ `block.record + 4` に、状態を `at` に書いた
     /// - 変える: env
     /// - 失敗: 変えうる env — 書いた後で止まる
-    pub(super) fn save_block(&mut self, env: &mut Env<'_>, at: u32, block: &Block, record: &Record) -> Result<(), End> {
-        let pieces: [(u32, &[u8]); 2] = [(block.record.wrapping_add(4), &record.flags.to_le_bytes()), (at, &block.bytes(at))];
-        env.mem(self.process, |mem| write_all(mem, &pieces))?.map_err(|_| state("配送の状態へ書けない"))
+    pub(super) fn save_block(&mut self, env: &mut Env<'_>, at: u32, block: &Block, flags: u32) -> Result<(), End> {
+        let pieces: [(u32, &[u8]); 2] = [(block.record.wrapping_add(4), &flags.to_le_bytes()), (at, &block.bytes(at))];
+        abi::write_pieces(self.process, env, &pieces).or_fault()?.map_err(|_| state("配送の状態へ書けない"))
     }
 
     /// 登録 `reg` から連なりを探す。入れ子の登録はその場で答え、他の登録はハンドラを呼ぶ。
@@ -270,11 +243,11 @@ impl Windows {
             };
             block.current = reg;
             if handler == self.bottom_gate() {
-                self.save_block(env, at, &block, &record)?;
+                self.save_block(env, at, &block, record.flags)?;
                 return self.bottom(env, thread, at, block);
             }
             let Some(nested) = self.nested_of(handler) else {
-                self.save_block(env, at, &block, &record)?;
+                self.save_block(env, at, &block, record.flags)?;
                 return self.call_handler(env, thread, at, block, handler, Nested::Exception);
             };
             let (disposition, written) = nested.answer(record.flags, establisher);
@@ -282,7 +255,7 @@ impl Windows {
             match after_exception(&mut block, &mut record, disposition, next) {
                 Next::Search(following) => reg = following,
                 other @ (Next::Continue | Next::Unhandled | Next::Raise(_)) => {
-                    self.save_block(env, at, &block, &record)?;
+                    self.save_block(env, at, &block, record.flags)?;
                     return self.finish(env, thread, at, block, record, other);
                 }
             }
@@ -316,7 +289,7 @@ impl Windows {
     /// - 変える: env, self.exception, self.threads
     /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn raise_nested(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, record: &Record, code: u32) -> Result<(), End> {
-        let context = env.mem(self.process, |mem| read_array::<0x2CC>(mem, block.context))?.map_err(|_| state("配送の CONTEXT を読めない"))?;
+        let context = abi::read_value::<[u8; 0x2CC]>(self.process, env, Va::new(block.context)).or_fault()?.map_err(|_| state("配送の CONTEXT を読めない"))?;
         let raised = Record::plain(code, EXCEPTION_NONCONTINUABLE, block.record, record.address);
         self.dispatch(env, thread, at, raised, &context)
     }
@@ -367,8 +340,8 @@ impl Windows {
         let words: Vec<u8> = args.iter().flat_map(|arg| arg.to_le_bytes()).collect();
         let record_at = block.record;
         let pieces: [(u32, &[u8]); 2] = [(at, &block.bytes(at)), (esp, words.as_slice())];
-        if env.mem(self.process, |mem| write_all(mem, &pieces))?.is_err() {
-            let read = env.mem(self.process, |mem| read_array::<80>(mem, record_at))?;
+        if abi::write_pieces(self.process, env, &pieces).or_fault()?.is_err() {
+            let read = abi::read_value::<[u8; 80]>(self.process, env, Va::new(record_at)).or_fault()?;
             let record = read.map(|bytes| Record::from_bytes(&bytes)).map_err(|_| state("配送の記録を読めない"))?;
             return self.terminate(env, record);
         }
@@ -391,7 +364,7 @@ impl Windows {
     /// - 変える: env, self.exception, self.threads
     /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn continue_from(&mut self, env: &mut Env<'_>, thread: ThreadId, context: u32) -> Result<(), End> {
-        let read = env.mem(self.process, |mem| read_array::<0x2CC>(mem, context))?;
+        let read = abi::read_value::<[u8; 0x2CC]>(self.process, env, Va::new(context)).or_fault()?;
         let Ok(bytes) = read else {
             return self.terminate(env, Record::of(violation(context, context, Touch::Read)));
         };
@@ -419,7 +392,7 @@ impl Windows {
         let esp = cpu.reg(Reg::Esp);
         let mut found = None;
         for at in [esp.wrapping_add(16), esp.wrapping_add(4), esp] {
-            let read = env.mem(self.process, |mem| read_array::<60>(mem, at))?;
+            let read = abi::read_value::<[u8; 60]>(self.process, env, Va::new(at)).or_fault()?;
             if let Ok(bytes) = read
                 && let Some(block) = Block::from_bytes(&bytes, at)
             {
@@ -432,7 +405,7 @@ impl Windows {
         };
         let [head, _, _] = block.frame;
         self.set_exception_list(env, thread, head)?;
-        let read = env.mem(self.process, |mem| read_array::<80>(mem, block.record))?;
+        let read = abi::read_value::<[u8; 80]>(self.process, env, Va::new(block.record)).or_fault()?;
         let record = read.map(|bytes| Record::from_bytes(&bytes)).map_err(|_| state("配送の記録を読めない"))?;
         let disposition = Disposition::of(cpu.reg(Reg::Eax));
         match (block.kind, block.stage) {
@@ -441,7 +414,7 @@ impl Windows {
                 let next = self.registration(env, block.current, limits)?.map_or(NO_HANDLER, |[next, _, _]| next);
                 let (mut block, mut record) = (block, record);
                 let after = after_exception(&mut block, &mut record, disposition, next);
-                self.save_block(env, at, &block, &record)?;
+                self.save_block(env, at, &block, record.flags)?;
                 self.finish(env, thread, at, block, record, after)
             }
             (Kind::Exception | Kind::Called, Stage::Filter) => self.filter_returned(env, thread, at, block, record, cpu.reg(Reg::Eax)),
@@ -462,18 +435,18 @@ impl Windows {
     pub(in crate::win) fn nested_called(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32, nested: Nested) -> Result<(), End> {
         let cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
-        let read = env.mem(self.process, |mem| read_array::<20>(mem, esp))?;
+        let read = abi::read_value::<[u8; 20]>(self.process, env, Va::new(esp)).or_fault()?;
         let Ok(bytes) = read else {
             return self.raise(env, thread, violation(gate, esp, Touch::Read));
         };
         let [ret, record, frame, _, dispatcher]: [u32; 5] = bytes_words(&bytes);
-        let fields = env.mem(self.process, |mem| nested_fields(mem, record, frame))?;
+        let fields = nested_fields(self.process, env, record, frame)?;
         let Ok((flags, establisher)) = fields else {
             return self.raise(env, thread, violation(gate, record, Touch::Read));
         };
         let (disposition, written) = nested.answer(flags, establisher);
         if let Some(value) = written
-            && let Err(fault) = env.mem(self.process, |mem| mem.write_u32(Va::new(dispatcher), value))?
+            && let Err(fault) = abi::write_u32(self.process, env, Va::new(dispatcher), value).or_fault()?
         {
             return self.raise(env, thread, access_violation(gate, fault));
         }

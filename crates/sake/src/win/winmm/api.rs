@@ -1,5 +1,6 @@
 //! winmm の waveOut の関数の表と処理、通知のスレッドの一回分の処理 ([`service`])。
 
+use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
 
 use super::device::{Device, FormatError, Pcm, Settled};
@@ -79,7 +80,7 @@ const RETRIES: u32 = 4;
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn read_words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<Option<[u32; N]>, End> {
     let mut bytes = vec![0u8; N.saturating_mul(4)];
-    if env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.is_err() {
+    if abi::read_into(win.process, env, Va::new(addr), &mut bytes).or_fault()?.is_err() {
         return Ok(None);
     }
     let mut words = [0u32; N];
@@ -98,7 +99,7 @@ pub(super) fn read_words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr:
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn write_word(win: &Windows, env: &mut Env<'_>, addr: u32, value: u32) -> Result<bool, End> {
-    Ok(env.mem(win.process, |mem| mem.write_u32(Va::new(addr), value))?.is_ok())
+    Ok(abi::write_u32(win.process, env, Va::new(addr), value).or_fault()?.is_ok())
 }
 
 /// # 契約
@@ -273,7 +274,7 @@ fn settle(win: &mut Windows, env: &mut Env<'_>, handle: u32) -> Result<Settled, 
     for (data, len) in progress.played {
         let mut bytes = vec![0u8; host_len(len)];
         // ゲストがバッファを外していれば、鳴らす音は無音とみなさずに実行を止める。
-        if env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))?.is_err() {
+        if abi::read_into(win.process, env, Va::new(data), &mut bytes).or_fault()?.is_err() {
             return Err(unsupported("waveOutWrite", "鳴らす前に読めなくなったバッファ"));
         }
         env.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(handle), at: now, bytes }));

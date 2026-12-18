@@ -7,6 +7,7 @@
 //! guest/nls.golden・guest/lcdump.golden)。画面の言語で変わる名前は英語の画面で測ったので、
 //! 日本語の設定では扱わない。
 
+use crate::win::abi::{self, Guest};
 use super::api::{Api, At, api, unsupported};
 use super::error::WinError;
 use super::nls_table::{Entry, TABLE};
@@ -119,11 +120,11 @@ fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind
         // Windows 実機は文字列なら場所に入るだけ書いてから失敗し、LOCALE_RETURN_NUMBER なら何も書かない。
         if !number {
             let part = bytes.get(..usize::try_from(len).map_err(|_| super::state("場所の長さ"))?).ok_or(super::state("場所の長さ"))?;
-            env.mem(win.process, |mem| mem.write(Va::new(out), part))?.map_err(|_| unsupported(API, "書けない場所"))?;
+            abi::write_bytes(win.process, env, Va::new(out), part).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
         }
         return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0);
     }
-    env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.map_err(|_| unsupported(API, "書けない場所"))?;
+    abi::write_bytes(win.process, env, Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
     if clears {
         win.set_last_error(env, at.thread, WinError(0))?;
     }

@@ -69,7 +69,7 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
         let offset = pixel_offset(mem_row, stride, col, 4).ok_or(state("画素の位置"))?;
         let addr = usize::try_from(dib.bits.get()).ok().and_then(|bits| bits.checked_add(offset)).ok_or(state("画素のアドレス"))?;
         let mut pixel = [0u8; 4];
-        let read = abi::read_vec(win, env, Va::new(u32::try_from(addr).map_err(|_| state("画素のアドレス"))?), 4).or_none()?;
+        let read = abi::read_vec(win.process, env, Va::new(u32::try_from(addr).map_err(|_| state("画素のアドレス"))?), 4).or_none()?;
         if let Some(bytes) = read {
             pixel.copy_from_slice(&bytes);
         }
@@ -84,7 +84,7 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
     for (addr, src_x, src_y) in spots {
             let spx = read_pixel(win, env, &source, stride_s, src_y, src_x, sw)?;
             let mut dpx = [0u8; 4];
-            if let Some(bytes) = abi::read_vec(win, env, Va::new(addr), 4).or_none()? {
+            if let Some(bytes) = abi::read_vec(win.process, env, Va::new(addr), 4).or_none()? {
                 dpx.copy_from_slice(&bytes);
             }
             let [sb, sg, sr, sa0] = spx;
@@ -113,7 +113,7 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
                 };
                 [blend_ch(sb, db)?, blend_ch(sg, dg)?, blend_ch(sr, dr)?, blend_ch(sa0, da)?]
             };
-            abi::write_bytes(win, env, Va::new(addr), &out).or_unsupported(API, "書けない画素のメモリ")?;
+            abi::write_bytes(win.process, env, Va::new(addr), &out).or_unsupported(API, "書けない画素のメモリ")?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -258,7 +258,7 @@ pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, a
             .and_then(|offset| usize::try_from(source.bits.get()).ok()?.checked_add(offset))
             .and_then(|addr| u32::try_from(addr).ok());
         if let Some(source_addr) = source_addr
-            && let Some(bytes) = abi::read_vec(win, env, Va::new(source_addr), source_bytes).or_none()?
+            && let Some(bytes) = abi::read_vec(win.process, env, Va::new(source_addr), source_bytes).or_none()?
         {
             sb = bytes.first().copied().unwrap_or(0);
             sg = bytes.get(1).copied().unwrap_or(0);
@@ -268,7 +268,7 @@ pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, a
         if u32::from(sb) == kb && u32::from(sg) == kg && u32::from(sr) == kr {
             continue;
         }
-        abi::write_bytes(win, env, Va::new(addr), &[sb, sg, sr, 0]).or_unsupported(API, "書けない画素のメモリ")?;
+        abi::write_bytes(win.process, env, Va::new(addr), &[sb, sg, sr, 0]).or_unsupported(API, "書けない画素のメモリ")?;
     }
     Ok(Reply::Return(TRUE))
 }

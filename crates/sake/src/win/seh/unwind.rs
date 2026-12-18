@@ -6,8 +6,9 @@
 //! EXCEPTION_EXIT_UNWIND も) を立てた記録で順に呼んで連なりから外し、行き先に着いたら EAX を ReturnValue
 //! にして呼び出し元へ戻る。記録を渡されなければ STATUS_UNWIND の記録を作る。
 
+use crate::win::abi::{self, Guest};
 use super::context::{CONTEXT_BYTES, encode};
-use super::dispatch::{on_stack, write_all};
+use super::dispatch::on_stack;
 use super::*;
 use crate::win::api::{Api, At, api};
 
@@ -50,7 +51,7 @@ pub struct RaisedRecord(Record);
 /// - 後: `arguments` から順に `count` 個 (15 まで) の語
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 読めない理由を覚える
-fn read_arguments(mem: &mut Memory<'_>, arguments: u32, count: u32) -> Result<[u32; 15], MemFault> {
+fn read_arguments(mem: &mut abi::Batch<'_, '_>, arguments: u32, count: u32) -> Result<[u32; 15], MemFault> {
     let mut out = [0u32; 15];
     for (at, slot) in (0..count).zip(out.iter_mut()) {
         *slot = mem.read_u32(Va::new(arguments).wrapping_add(at.wrapping_mul(4)))?;
@@ -66,7 +67,7 @@ fn read_arguments(mem: &mut Memory<'_>, arguments: u32, count: u32) -> Result<[u
 /// - 後: `at` からの 80 バイトの記録
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 読めない理由を覚える
-fn read_record(mem: &mut Memory<'_>, at: u32) -> Result<Record, MemFault> {
+fn read_record(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<Record, MemFault> {
     let mut bytes = [0u8; 80];
     mem.read(Va::new(at), &mut bytes)?;
     Ok(Record::from_bytes(&bytes))
@@ -79,11 +80,11 @@ fn read_record(mem: &mut Memory<'_>, at: u32) -> Result<Record, MemFault> {
 /// - 拒む: メモリを扱えなければ `End`
 /// - 後: 番号 `code`、フラグ `flags` の続けられない印、アドレスがこの関数の本体の中 (入口から RAISE_SITE)、引数が `arguments` の先頭の `count` 個 (15 まで、NULL なら無し) の記録を配る。引数を読めなければアクセス違反 @test(the_seh_scenario_matches_windows)
 /// - 変える: env
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 fn raise_exception(win: &mut Windows, env: &mut Env<'_>, at: At, [code, flags, count, arguments]: [u32; 4]) -> Result<Reply, End> {
     let params = if arguments == 0 { 0 } else { count.min(MAX_PARAMS) };
     let process = win.process;
-    let read = env.mem(process, |mem| read_arguments(mem, arguments, params))?;
+    let read = abi::batch(process, env, |mem| read_arguments(mem, arguments, params))?;
     let info = match read {
         Ok(info) => info,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
@@ -141,7 +142,7 @@ impl Windows {
                 let rec = if record == 0 { local } else { record };
                 let mut found = Record::plain(STATUS_UNWIND, 0, 0, frame.ret);
                 if record != 0 {
-                    match env.mem(self.process, |mem| read_record(mem, rec))? {
+                    match abi::batch(self.process, env, |mem| read_record(mem, rec))? {
                         Ok(given) => found = given,
                         Err(fault) => return self.raise(env, thread, access_violation(frame.ret, fault)),
                     }
@@ -154,7 +155,7 @@ impl Windows {
                     // Windows 実機は渡された記録のフラグへ巻き戻しの印を書き足す (読めて書けない記録は書き込みの
                     // access violation。guest/sehunwindro.golden)。
                     let flags = Va::new(record).wrapping_add(4);
-                    if let Err(fault) = env.mem(self.process, |mem| mem.write(flags, &found.flags.to_le_bytes()))? {
+                    if let Err(fault) = abi::write_bytes(self.process, env, flags, &found.flags.to_le_bytes()).or_fault()? {
                         return self.raise(env, thread, access_violation(frame.ret, fault));
                     }
                 }
@@ -162,11 +163,11 @@ impl Windows {
                 let context = encode(&cpu, frame.ret);
                 let local_record = found.bytes();
                 let pieces: [(u32, &[u8]); 2] = [(ctx, context.as_slice()), (local, if record == 0 { local_record.as_slice() } else { &[] })];
-                let written = env.mem(self.process, |mem| write_all(mem, &pieces))?;
+                let written = abi::write_pieces(self.process, env, &pieces).or_fault()?;
                 if written.is_err() {
                     return self.terminate(env, found);
                 }
-                self.save_block(env, at, &block, &found)?;
+                self.save_block(env, at, &block, found.flags)?;
                 let head = self.exception_list(env, thread)?;
                 self.unwind_from(env, thread, at, block, found, head)
             }
@@ -210,7 +211,7 @@ impl Windows {
                 continue;
             }
             let Some(nested) = self.nested_of(handler) else {
-                self.save_block(env, at, &block, &record)?;
+                self.save_block(env, at, &block, record.flags)?;
                 return self.call_handler(env, thread, at, block, handler, Nested::Unwind);
             };
             let (disposition, written) = nested.answer(record.flags, establisher);

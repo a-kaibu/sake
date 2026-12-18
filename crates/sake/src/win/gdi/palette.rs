@@ -44,7 +44,7 @@ fn create_palette(win: &mut Windows, env: &mut Env<'_>, at: At, [logical]: [u32;
     if logical == 0 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    let header = abi::read_vec(win, env, Va::new(logical), 4).or_unsupported(API, "読めない LOGPALETTE")?;
+    let header = abi::read_vec(win.process, env, Va::new(logical), 4).or_unsupported(API, "読めない LOGPALETTE")?;
     let [v0, v1, c0, c1] = <[u8; 4]>::try_from(header.as_slice()).map_err(|_| unsupported(API, "読めない LOGPALETTE"))?;
     let (version, count) = (u16::from_le_bytes([v0, v1]), u16::from_le_bytes([c0, c1]));
     if version != VERSION || count == 0 {
@@ -53,7 +53,7 @@ fn create_palette(win: &mut Windows, env: &mut Env<'_>, at: At, [logical]: [u32;
     if count > MEASURED_MAX {
         return Err(unsupported(API, "1025 より多い項目"));
     }
-    let bytes = abi::read_vec(win, env, Va::new(logical.wrapping_add(4)), usize::from(count).saturating_mul(4)).or_unsupported(API, "読めない LOGPALETTE")?;
+    let bytes = abi::read_vec(win.process, env, Va::new(logical.wrapping_add(4)), usize::from(count).saturating_mul(4)).or_unsupported(API, "読めない LOGPALETTE")?;
     let (words, _) = bytes.as_chunks::<4>();
     let entries: Vec<u32> = words.iter().map(|word| u32::from_le_bytes(*word)).collect();
     let handle = win.gdi.insert(Object::Palette(entries)).ok_or(End::Limit(Resource::Objects))?;
@@ -91,7 +91,7 @@ fn get_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, s
             bytes.extend_from_slice(&entry.to_le_bytes());
         }
     }
-    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(shown))
 }
 
@@ -134,7 +134,7 @@ fn set_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, s
     let mut bytes = Vec::new();
     for index in 0..shown {
         let at_entry = entries.wrapping_add(index.wrapping_mul(4));
-        let word = abi::read_vec(win, env, Va::new(at_entry), 4).or_unsupported(API, "読めない項目")?;
+        let word = abi::read_vec(win.process, env, Va::new(at_entry), 4).or_unsupported(API, "読めない項目")?;
         bytes.push(u32::from_le_bytes(<[u8; 4]>::try_from(word.as_slice()).map_err(|_| unsupported(API, "読めない項目"))?));
     }
     let target = match win.gdi.get_mut(Hgdi(palette)) {
@@ -189,7 +189,7 @@ pub(super) fn palette_object(win: &Windows, env: &mut Env<'_>, entries: &[u32], 
     if size < OBJECT_LEN {
         return Ok(Reply::Return(0));
     }
-    abi::write_bytes(win, env, Va::new(out), &count_of(entries).to_le_bytes()).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(out), &count_of(entries).to_le_bytes()).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(OBJECT_LEN))
 }
 

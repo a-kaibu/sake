@@ -9,6 +9,7 @@
 //!   NULL は E_INVALIDARG。どちらも最後のエラーは変えない。sake は記録と再生で同じ実行になるように、プロセスの中の
 //!   通し番号を SplitMix64 で混ぜた値を使う (実機の GUID は実行ごとに違うが、ゲストは値の中身に頼れない)。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use kome::ThreadId;
@@ -85,7 +86,7 @@ fn co_create_guid(win: &mut Windows, env: &mut Env<'_>, _: At, [out]: [u32; 1]) 
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let bytes = guid(win.co_init.guids);
-    if env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(out), &bytes).or_fault()?.is_err() {
         return Err(unsupported("CoCreateGuid", "書けない出力先"));
     }
     win.co_init.guids = win.co_init.guids.wrapping_add(1);

@@ -4,11 +4,11 @@
 //! 着いたらそこで止めて 0 (NULL) を返す。止まるまでに書いたバイトは残る (guest/lstr.golden の
 //! cpy.edge・cpy.edge_from・cpyn.edge)。最後のエラーは変えない。
 
+use crate::win::abi;
 use super::api::{Api, At, api};
 use super::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::Va;
-use crate::mem::Memory;
 use sake_cpu::exec::MemFault;
 
 /// 文字列の関数。
@@ -26,7 +26,7 @@ pub static APIS: [Api; 3] = [
 /// - 後: `at` のバイト
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 理由を覚える
-fn byte_at(mem: &mut Memory<'_>, at: u32) -> Result<u8, MemFault> {
+fn byte_at(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<u8, MemFault> {
     let mut byte = [0];
     mem.read(Va::new(at), &mut byte)?;
     let [byte] = byte;
@@ -42,7 +42,7 @@ fn byte_at(mem: &mut Memory<'_>, at: u32) -> Result<u8, MemFault> {
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 着いた所までは書いてある
 /// - 順序: 一バイト読んでは書く
-fn copy_all(mem: &mut Memory<'_>, to: u32, from: u32) -> Result<(), MemFault> {
+fn copy_all(mem: &mut abi::Batch<'_, '_>, to: u32, from: u32) -> Result<(), MemFault> {
     let mut offset = 0u32;
     loop {
         let byte = byte_at(mem, from.wrapping_add(offset))?;
@@ -65,7 +65,7 @@ fn copy_all(mem: &mut Memory<'_>, to: u32, from: u32) -> Result<(), MemFault> {
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 着いた所までは書いてある
 /// - 順序: 一バイト読んでから、0 か残りが 1 以下かを確かめ、そうでなければ書く
-fn copy_counted(mem: &mut Memory<'_>, to: u32, from: u32, count: u32) -> Result<(), MemFault> {
+fn copy_counted(mem: &mut abi::Batch<'_, '_>, to: u32, from: u32, count: u32) -> Result<(), MemFault> {
     if count == 0 {
         return Ok(());
     }
@@ -91,7 +91,7 @@ fn copy_counted(mem: &mut Memory<'_>, to: u32, from: u32, count: u32) -> Result<
 /// - 後: 終わりの 0 を含めない長さ
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 理由を覚える
-fn length_of(mem: &mut Memory<'_>, text: u32) -> Result<u32, MemFault> {
+fn length_of(mem: &mut abi::Batch<'_, '_>, text: u32) -> Result<u32, MemFault> {
     let mut len = 0u32;
     while byte_at(mem, text.wrapping_add(len))? != 0 {
         len = len.wrapping_add(1);
@@ -106,7 +106,7 @@ fn length_of(mem: &mut Memory<'_>, text: u32) -> Result<u32, MemFault> {
 /// - 変える: env
 /// - 失敗: 変えうる env — 写す途中で止まる
 fn lstrcpy_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from]: [u32; 2]) -> Result<Reply, End> {
-    match env.mem(win.process, |mem| copy_all(mem, to, from))? {
+    match abi::batch(win.process, env, |mem| copy_all(mem, to, from))? {
         Ok(()) => Ok(Reply::Return(to)),
         Err(_) => Ok(Reply::Return(0)),
     }
@@ -119,7 +119,7 @@ fn lstrcpy_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from]: [u32; 2]) 
 /// - 変える: env
 /// - 失敗: 変えうる env — 写す途中で止まる
 fn lstrcpyn_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from, count]: [u32; 3]) -> Result<Reply, End> {
-    match env.mem(win.process, |mem| copy_counted(mem, to, from, count))? {
+    match abi::batch(win.process, env, |mem| copy_counted(mem, to, from, count))? {
         Ok(()) => Ok(Reply::Return(to)),
         Err(_) => Ok(Reply::Return(0)),
     }
@@ -132,7 +132,7 @@ fn lstrcpyn_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from, count]: [u
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
 fn lstrlen_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -> Result<Reply, End> {
-    match env.mem(win.process, |mem| length_of(mem, text))? {
+    match abi::batch(win.process, env, |mem| length_of(mem, text))? {
         Ok(len) => Ok(Reply::Return(len)),
         Err(_) => Ok(Reply::Return(0)),
     }

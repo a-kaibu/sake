@@ -7,6 +7,7 @@
 //! 持ち越さない)、EAX を手続きの結果として続きへ渡す。続きはまた手続きを呼んでもよく、
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
+use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::user::Hwnd;
 
@@ -202,7 +203,7 @@ fn padded(len: usize) -> Option<u32> {
 /// - 後: 引数の中身を置き、`entry` に戻り先 `return_gate`、その上の 4 バイトごとに `values` を順に書いた
 /// - 変える: mem
 /// - 失敗: 変えうる mem — 前の部分を書いた後で止まる (呼ぶ側はアクセス違反を上げる)
-fn push_frame(mem: &mut Memory<'_>, placed: &[(Va, Vec<u8>)], entry: Va, return_gate: u32, values: &[u32]) -> Result<(), MemFault> {
+fn push_frame(mem: &mut abi::Batch<'_, '_>, placed: &[(Va, Vec<u8>)], entry: Va, return_gate: u32, values: &[u32]) -> Result<(), MemFault> {
     for (at, bytes) in placed {
         mem.write(*at, bytes)?;
     }
@@ -283,7 +284,7 @@ impl Windows {
         let return_gate = GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(u32::try_from(CALLBACK_RETURN).unwrap_or(0)));
         let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
         let entry = top.wrapping_add(count.wrapping_add(1).wrapping_mul(4).wrapping_neg());
-        let written = env.mem(self.process, |mem| push_frame(mem, &placed, entry, return_gate, &values))?;
+        let written = abi::batch(self.process, env, |mem| push_frame(mem, &placed, entry, return_gate, &values))?;
         if let Err(fault) = written {
             return self.raise(env, thread, access_violation(cpu.eip, fault));
         }
@@ -315,7 +316,7 @@ impl Windows {
         let mut contents = Vec::new();
         for (at, len) in &saved.blocks {
             let mut bytes = vec![0; *len];
-            let read = env.mem(self.process, |mem| mem.read(*at, &mut bytes))?;
+            let read = abi::read_into(self.process, env, *at, &mut bytes).or_fault()?;
             if read.is_err() {
                 // 手続きがスタックを壊した。中身は手続きに渡したままとみなさず、例外にする。
                 return self.raise(env, thread, violation(saved.frame.ret, at.get(), Touch::Read));

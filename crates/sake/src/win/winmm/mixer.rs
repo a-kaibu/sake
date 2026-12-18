@@ -9,6 +9,7 @@
 //!
 //! 値はミキサーの装置の状態で、開き直しても残る (guest/mixer.golden の keep)。変えられるのは音量のコントロールの値だけ。
 
+use crate::win::abi::{self, Guest};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::end::End;
@@ -275,9 +276,13 @@ fn opened(win: &Windows, api: &'static str, mixer: u32) -> Result<(), End> {
 /// - 変える: env
 /// - 失敗: 変えうる env — 書けた部分は残る
 fn write_parts(win: &Windows, env: &mut Env<'_>, addr: u32, parts: &[(u32, Vec<u8>)]) -> Result<bool, End> {
-    env.mem(win.process, |mem| {
-        parts.iter().all(|(offset, data)| addr.checked_add(*offset).is_some_and(|at| mem.write(Va::new(at), data).is_ok()))
-    })
+    for (offset, data) in parts {
+        let Some(at) = addr.checked_add(*offset) else { return Ok(false) };
+        if abi::write_bytes(win.process, env, Va::new(at), data).or_none()?.is_none() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// # 契約

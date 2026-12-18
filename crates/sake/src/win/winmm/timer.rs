@@ -7,6 +7,7 @@
 //! 時計は前の期限に周期を足した時刻を次の期限にする (手続きが遅れても期限は前へずれない)。手続きの
 //! 呼び出しは一つずつで、手続きの中で作った・消した時計は次の期限から効く (guest/mmtimer.golden)。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use kome::{Deadline, Duration, Instant, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitStart};
@@ -143,7 +144,7 @@ fn time_get_dev_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [caps, size]: 
         return Ok(Reply::Return(TIMERR_NOCANDO));
     }
     let bytes: Vec<u8> = [PERIOD_MIN, PERIOD_MAX].iter().flat_map(|word| word.to_le_bytes()).collect();
-    if env.mem(win.process, |mem| mem.write(Va::new(caps), &bytes))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(caps), &bytes).or_fault()?.is_err() {
         return Err(unsupported("timeGetDevCaps", "書けない入れ物"));
     }
     Ok(Reply::Return(TIMERR_NOERROR))

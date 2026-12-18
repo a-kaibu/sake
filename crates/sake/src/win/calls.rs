@@ -1,5 +1,6 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
+use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::After;
 
@@ -110,23 +111,17 @@ impl Windows {
             GateTarget::Method(interface, slot) => com::method(interface, slot).ok_or(state("インターフェイスの表に無い入口"))?,
         };
         let esp = Va::new(cpu.reg(Reg::Esp));
-        let mut args = [0u32; api::MAX_ARGS];
         let count = usize::from(spec.args);
-        let read = env.mem(self.process, |mem| {
-            let ret = mem.read_u32(esp)?;
-            let mut at = esp;
-            for arg in args.iter_mut().take(count) {
-                at = at.wrapping_add(4);
-                *arg = mem.read_u32(at)?;
-            }
-            Ok(ret)
-        })?;
-        let ret = match read {
-            Ok(ret) => ret,
-            Err(fault) => return self.raise(env, thread, access_violation(addr, fault)),
-        };
+        // 戻り先と引数を一度に読む。
+        let mut words = [[0u8; 4]; api::MAX_ARGS.saturating_add(1)];
+        let frame_words = words.get_mut(..count.saturating_add(1)).ok_or(state("引数の数"))?;
+        if let Err(fault) = abi::read_into(self.process, env, esp, frame_words.as_flattened_mut()).or_fault()? {
+            return self.raise(env, thread, access_violation(addr, fault));
+        }
+        let words = words.map(u32::from_le_bytes);
+        let ret = words.first().copied().ok_or(state("戻り先"))?;
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
-        let call = api::Call { thread, eip: addr, args: args.get(..count).ok_or(state("引数の数"))? };
+        let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
         if spec.module == "user32" {
             self.user.metrics.saw(spec.name);
         }
@@ -263,14 +258,14 @@ impl Windows {
         let mut error = failure;
         if let Direction::Read { buffer } = direction
             && let Some(bytes) = completed_read_prefix(data, done, failure.is_some())?
-            && env.mem(process, |memory| memory.write(buffer, bytes))?.is_err()
+            && abi::write_bytes(process, env, buffer, bytes).or_fault()?.is_err()
         {
             error = Some(WinError::NOACCESS);
         }
         if error.is_some() {
             done = 0;
         }
-        let count_written = env.mem(process, |memory| memory.write_u32(count, done))?;
+        let count_written = abi::write_u32(process, env, count, done).or_fault()?;
         let fault = count_written.err().map(|memory_fault| access_violation(eip, memory_fault));
         // 待ちは写せる値なので、書き換えた全体を置き直す。
         let entry = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;

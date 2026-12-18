@@ -16,6 +16,7 @@
 //! 測っていない使い方 (根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、閉じたハンドルの
 //! FindNextFileA、検索のハンドルでない値) は `Unsupported`。
 
+use crate::win::abi::{self, Guest};
 use std::collections::{BTreeMap, VecDeque};
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -102,7 +103,7 @@ fn write_found(win: &Windows, env: &mut Env<'_>, api: &'static str, out: u32, fo
     }
     bytes.extend_from_slice(&found.name);
     bytes.resize(bytes.len().saturating_add(NAME_LEN.saturating_sub(found.name.len())).saturating_add(ALTERNATE_LEN), 0);
-    if env.mem(win.process, |mem| mem.write(Va::new(out), &bytes))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(out), &bytes).or_fault()?.is_err() {
         return Err(unsupported(api, "書けない出力先"));
     }
     Ok(())

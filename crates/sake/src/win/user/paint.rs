@@ -1,6 +1,7 @@
 //! 描画の関数: GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow と、描いた
 //! ウィンドウの面をホストへ見せること。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::defproc::WM_ERASEBKGND;
@@ -237,7 +238,7 @@ pub(super) fn begin_paint_done(win: &mut Windows, env: &mut Env<'_>, painting: P
     bytes.extend_from_slice(&u32::from(unerased).to_le_bytes());
     bytes.extend_from_slice(&painting.rect.bytes());
     bytes.extend_from_slice(&[0; 8]);
-    if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(painting.out), &bytes))? {
+    if let Err(fault) = abi::write_bytes(win.process, env, Va::new(painting.out), &bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(painting.eip, fault)));
     }
     Ok(Reply::Return(painting.dc.0))
@@ -253,7 +254,7 @@ pub(super) fn end_paint(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, pai
     const API: &str = "EndPaint";
     own(win, at, API, hwnd)?;
     let mut head = [0u8; 4];
-    if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(paint), &mut head))? {
+    if let Err(fault) = abi::read_into(win.process, env, Va::new(paint), &mut head).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     let dc = Hgdi(u32::from_le_bytes(head));
@@ -292,7 +293,7 @@ pub(super) fn invalidate_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwn
         bounds
     } else {
         let mut bytes = [0u8; 16];
-        if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(rect), &mut bytes))? {
+        if let Err(fault) = abi::read_into(win.process, env, Va::new(rect), &mut bytes).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
         let given = Rect::from_bytes(bytes);

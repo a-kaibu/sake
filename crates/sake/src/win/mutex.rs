@@ -9,6 +9,7 @@
 //! 合図を取ったスレッドが持ち主になる。持ったまま終わったスレッドの mutex は捨てられ (持ち主を外して
 //! 合図を 1 にする)、次に持つスレッドへ一度だけ WAIT_ABANDONED を返す (guest/mutex.golden)。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use kome::{Deadline, Interruptible, ObjectId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
@@ -127,12 +128,7 @@ pub(super) fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static str, nam
     if name == 0 {
         return Ok(Name::Null);
     }
-    let limit = MAX_PATH_CHARS.saturating_add(1);
-    let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), limit))? {
-        Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(api, "MAX_PATH を超える名前")),
-        Err(_) => return Err(unsupported(api, "読めない名前")),
-    };
+    let text = abi::read_name(win.process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_unsupported(api, "読めない名前")?;
     if text.contains(&b'\\') {
         return Err(unsupported(api, "バックスラッシュを含む名前 (名前空間)"));
     }

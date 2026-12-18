@@ -126,7 +126,7 @@ fn enum_display_monitors(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, clip
     let rect = if clip == 0 {
         screen()
     } else {
-        match abi::read_value::<[u8; 16]>(win, env, Va::new(clip)).or_raise(at)? {
+        match abi::read_value::<[u8; 16]>(win.process, env, Va::new(clip)).or_raise(at)? {
             Ok(bytes) => match clipped(Rect::from_bytes(bytes)) {
                 Some(rect) => rect,
                 None => return Ok(Reply::Return(TRUE)),
@@ -149,7 +149,7 @@ fn get_monitor_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [monitor, in
     if monitor != PRIMARY {
         return win.fail(env, at.thread, WinError::INVALID_MONITOR_HANDLE, FALSE);
     }
-    let size = match abi::read_value::<[u8; 4]>(win, env, Va::new(info)).or_raise(at)? {
+    let size = match abi::read_value::<[u8; 4]>(win.process, env, Va::new(info)).or_raise(at)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
@@ -164,7 +164,7 @@ fn get_monitor_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [monitor, in
     if size == INFO_EX_SIZE {
         bytes.extend_from_slice(DEVICE);
     }
-    match abi::write_bytes(win, env, Va::new(info.wrapping_add(4)), &bytes).or_raise(at)? {
+    match abi::write_bytes(win.process, env, Va::new(info.wrapping_add(4)), &bytes).or_raise(at)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }
@@ -206,7 +206,7 @@ fn monitor_from_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, flags]
     if default_of(flags).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0);
     }
-    match abi::read_value::<[u8; 16]>(win, env, Va::new(rect)).or_raise(at)? {
+    match abi::read_value::<[u8; 16]>(win.process, env, Va::new(rect)).or_raise(at)? {
         Ok(bytes) => answer(win, env, at, on_screen(Rect::from_bytes(bytes)), flags),
         Err(reply) => Ok(reply),
     }

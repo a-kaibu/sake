@@ -7,6 +7,7 @@
 //! - WNetGetUniversalNameA: UNIVERSAL_NAME_INFO_LEVEL で手元のドライブの道筋は、在っても無くても ERROR_NOT_CONNECTED を
 //!   返して最後のエラーにも書き、大きさの出力は変えない。
 
+use crate::win::abi::{self, Guest};
 use super::api::{Api, At, TRUE, api, unsupported};
 use super::error::WinError;
 use super::folders::read_name;
@@ -57,7 +58,7 @@ fn sh_get_special_folder_path_a(win: &mut Windows, env: &mut Env<'_>, at: At, [_
     }
     let mut bytes = text.to_vec();
     bytes.push(0);
-    if env.mem(win.process, |mem| mem.write(Va::new(path), &bytes))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(path), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない入れ物"));
     }
     win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;

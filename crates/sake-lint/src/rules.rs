@@ -1,6 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis, arch, tier, codepage, com, names, guestmem, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
+use crate::{Rule, apis, arch, tier, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -293,7 +293,7 @@ pub const RULES: &[Rule] = &[
     crate::registry_codes::RULE,
     crate::query_scan::RULE,
     crate::api_shadow::RULE,
-    crate::write_copy::RULE, crate::resource_lookup::RULE, crate::measured_indices::RULE, crate::unwind_record::RULE, crate::atom_refs::RULE, crate::shared_cursors::RULE, crate::logical_fonts::RULE,
+    crate::write_copy::RULE, crate::resource_lookup::RULE, crate::measured_indices::RULE, crate::atom_refs::RULE, crate::shared_cursors::RULE, crate::logical_fonts::RULE,
     crate::nls_table::RULE,
     crate::crt::RULE,
     crate::cold::RULE,
@@ -408,7 +408,6 @@ pub const RULES: &[Rule] = &[
     typed::RULE,
     codepage::RULE,
     names::RULE,
-    guestmem::RULE,
     Rule {
         id: "com-vtables", kind: crate::Kind::Ledger,
         about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",

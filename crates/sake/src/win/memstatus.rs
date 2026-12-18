@@ -42,5 +42,5 @@ fn global_memory_status(win: &mut Windows, env: &mut Env<'_>, at: At, [status]: 
     for (slot, value) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(fields) {
         *slot = value.to_le_bytes();
     }
-    Ok(abi::write_bytes(win, env, Va::new(status), &bytes).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+    Ok(abi::write_bytes(win.process, env, Va::new(status), &bytes).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
 }

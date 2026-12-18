@@ -4,7 +4,8 @@
 //! 巻き戻して (RtlUnwind(底, NULL, NULL, 0)、内側のハンドラが STATUS_UNWIND と EXCEPTION_UNWINDING
 //! で呼ばれる) プロセスを例外の番号で終える (guest/sehunhandled.golden、guest/sehsearch.golden)。
 
-use super::dispatch::write_all;
+use crate::win::abi::{self, Guest};
+
 use super::*;
 
 /// 未処理の例外の関数の答えの後。
@@ -82,7 +83,7 @@ impl Windows {
         let mut unwind = Block::new(Kind::Final, local, block.context, block.current);
         unwind.origin = block.record;
         let pieces: [(u32, &[u8]); 2] = [(local, &record.bytes()), (below, &unwind.bytes(below))];
-        if env.mem(self.process, |mem| write_all(mem, &pieces))?.is_err() {
+        if abi::write_pieces(self.process, env, &pieces).or_fault()?.is_err() {
             return self.final_arrived(env, unwind);
         }
         let head = self.exception_list(env, thread)?;
@@ -99,7 +100,7 @@ impl Windows {
     /// - 失敗: 変えうる self.exception — 例外を覚えた後でプロセスを終えられずに止まる
     pub(super) fn final_arrived(&mut self, env: &mut Env<'_>, block: Block) -> Result<(), End> {
         let mut bytes = [0u8; 80];
-        env.mem(self.process, |mem| mem.read(Va::new(block.origin), &mut bytes))?.map_err(|_| state("元の例外の記録を読めない"))?;
+        abi::read_into(self.process, env, Va::new(block.origin), &mut bytes).or_fault()?.map_err(|_| state("元の例外の記録を読めない"))?;
         self.terminate(env, Record::from_bytes(&bytes))
     }
 
@@ -115,11 +116,11 @@ impl Windows {
     pub(in crate::win) fn bottom_called(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32) -> Result<(), End> {
         let esp = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
         let mut bytes = [0u8; 20];
-        if env.mem(self.process, |mem| mem.read(Va::new(esp), &mut bytes))?.is_err() {
+        if abi::read_into(self.process, env, Va::new(esp), &mut bytes).or_fault()?.is_err() {
             return self.raise(env, thread, violation(gate, esp, Touch::Read));
         }
         let [ret, record, frame, context, _]: [u32; 5] = bytes_words(&bytes);
-        let Ok(flags) = env.mem(self.process, |mem| mem.read_u32(Va::new(record).wrapping_add(4)))? else {
+        let Ok(flags) = abi::read_value::<u32>(self.process, env, Va::new(record).wrapping_add(4)).or_fault()? else {
             return self.raise(env, thread, violation(gate, record, Touch::Read));
         };
         let after = esp.wrapping_add(4);
@@ -130,7 +131,7 @@ impl Windows {
         let mut block = Block::new(Kind::Called, record, context, ret);
         block.current = frame;
         block.origin = after;
-        if env.mem(self.process, |mem| mem.write(Va::new(at), &block.bytes(at)))?.is_err() {
+        if abi::write_bytes(self.process, env, Va::new(at), &block.bytes(at)).or_fault()?.is_err() {
             return self.raise(env, thread, violation(gate, at, Touch::Write));
         }
         self.bottom(env, thread, at, block)

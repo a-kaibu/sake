@@ -11,6 +11,7 @@
 //!   (終わりの 0 を含む文字数) を返す。成功は最後のエラーを 0、無い名前は FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND で
 //!   長さの出力に 0 を書き、値の出力は触らない。
 
+use crate::win::abi::{self, Guest};
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
 use super::folders::{Named, read_name, read_path};
@@ -88,7 +89,7 @@ fn target(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32
     }
     let mut bytes = vec![0u8; usize::try_from(data.size).unwrap_or(0)];
     let from = Va::new(win.image_base.wrapping_add(data.rva));
-    if env.mem(win.process, |mem| mem.read(from, &mut bytes))?.is_err() {
+    if abi::read_into(win.process, env, from, &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, "読めない版の情報"));
     }
     if node_len(&bytes) != Some(bytes.len()) {
@@ -118,7 +119,7 @@ fn get_file_version_info_size_a(win: &mut Windows, env: &mut Env<'_>, at: At, [n
     if let Target::Raise(reply) = found {
         return Ok(reply);
     }
-    if env.mem(win.process, |mem| mem.write_u32(Va::new(handle), 0))?.is_err() {
+    if abi::write_u32(win.process, env, Va::new(handle), 0).or_fault()?.is_err() {
         return Err(unsupported(API, "書けないハンドルの出力"));
     }
     match found {
@@ -152,7 +153,7 @@ fn get_file_version_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, 
         return Err(unsupported(API, "資源より大きく全ての大きさと違う入れ物"));
     }
     bytes.extend_from_slice(&SIGNATURE);
-    if env.mem(win.process, |mem| mem.write(Va::new(data), &bytes))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(data), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない入れ物"));
     }
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
@@ -296,12 +297,12 @@ fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, 
         return Err(unsupported(API, "長いか ASCII でない道筋"));
     }
     let mut head = [0u8; 2];
-    if env.mem(win.process, |mem| mem.read(Va::new(block), &mut head))?.is_err() {
+    if abi::read_into(win.process, env, Va::new(block), &mut head).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない入れ物"));
     }
     let tree_len = usize::from(u16::from_le_bytes(head));
     let mut tree = vec![0u8; tree_len.saturating_add(SIGNATURE.len())];
-    if env.mem(win.process, |mem| mem.read(Va::new(block), &mut tree))?.is_err() {
+    if abi::read_into(win.process, env, Va::new(block), &mut tree).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない入れ物"));
     }
     if tree.get(tree_len..) != Some(SIGNATURE.as_slice()) {
@@ -309,7 +310,7 @@ fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, 
     }
     tree.truncate(tree_len);
     let Some(found) = find(&tree, &path).map_err(|()| unsupported(API, "壊れた版の情報"))? else {
-        if env.mem(win.process, |mem| mem.write_u32(Va::new(len), 0))?.is_err() {
+        if abi::write_u32(win.process, env, Va::new(len), 0).or_fault()?.is_err() {
             return Err(unsupported(API, "書けない長さの出力"));
         }
         return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, FALSE);
@@ -318,17 +319,17 @@ fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, 
         let ansi = ansi_text(&tree, found).ok_or(unsupported(API, "空か ASCII でない文字の値"))?;
         let copy = found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len())).ok_or(unsupported(API, "値の位置"))?;
         let copy = u32::try_from(copy).map_err(|_| unsupported(API, "値の位置"))?;
-        if env.mem(win.process, |mem| mem.write(Va::new(block.wrapping_add(copy)), &ansi))?.is_err() {
+        if abi::write_bytes(win.process, env, Va::new(block.wrapping_add(copy)), &ansi).or_fault()?.is_err() {
             return Err(unsupported(API, "書けない入れ物"));
         }
         copy
     } else {
         u32::try_from(found.at).map_err(|_| unsupported(API, "値の位置"))?
     };
-    if env.mem(win.process, |mem| mem.write_u32(Va::new(value), block.wrapping_add(offset)))?.is_err() {
+    if abi::write_u32(win.process, env, Va::new(value), block.wrapping_add(offset)).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない値の出力"));
     }
-    if env.mem(win.process, |mem| mem.write_u32(Va::new(len), u32::from(found.len)))?.is_err() {
+    if abi::write_u32(win.process, env, Va::new(len), u32::from(found.len)).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない長さの出力"));
     }
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;

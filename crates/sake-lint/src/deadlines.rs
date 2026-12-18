@@ -107,7 +107,7 @@ pub(crate) fn advance_elsewhere(repo: &mut Repo) {
 
 /// 自己試験: 互換層へ貸す環境に、時刻を進める権利を渡す。
 pub(crate) fn keeper_lent(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/env.rs", "\npub(crate) fn lend(keeper: &mut kome::Timekeeper) -> &mut kome::Timekeeper {\n    keeper\n}\n");
+    repo.append("crates/sake/src/win/env/mod.rs", "\npub(crate) fn lend(keeper: &mut kome::Timekeeper) -> &mut kome::Timekeeper {\n    keeper\n}\n");
 }
 
 /// 自己試験: 完了をホストの時計で区切る。

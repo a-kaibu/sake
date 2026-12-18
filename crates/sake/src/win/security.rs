@@ -1,5 +1,6 @@
 //! SECURITY_ATTRIBUTES の引数 (CreateFileA など、CRT の fopen が渡す形)。
 
+use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::unsupported;
@@ -17,7 +18,7 @@ use crate::win::{Env, Windows};
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(crate) fn attributes(win: &Windows, env: &mut Env<'_>, api: &'static str, security: u32) -> Result<(), End> {
     let mut bytes = [0u8; 12];
-    if env.mem(win.process, |mem| mem.read(Va::new(security), &mut bytes))?.is_err() {
+    if abi::read_into(win.process, env, Va::new(security), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, "読めないセキュリティ属性"));
     }
     let [_, _, _, _, d0, d1, d2, d3, i0, i1, i2, i3] = bytes;

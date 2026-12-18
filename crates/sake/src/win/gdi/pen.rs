@@ -138,7 +138,7 @@ fn create_pen(win: &mut Windows, _: &mut Env<'_>, _: At, [style, width, color]: 
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 fn create_pen_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [logical]: [u32; 1]) -> Result<Reply, End> {
-    let bytes = match abi::read_value::<[u8; 16]>(win, env, Va::new(logical)).or_raise(at)? {
+    let bytes = match abi::read_value::<[u8; 16]>(win.process, env, Va::new(logical)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -163,7 +163,7 @@ fn ext_create_pen(win: &mut Windows, env: &mut Env<'_>, at: At, [style, width, b
     if style_count != 0 || user_style != 0 {
         return Err(unsupported(API, "利用者の模様の指定"));
     }
-    let [brush_style, color, _] = match abi::read_value::<[u32; 3]>(win, env, Va::new(brush)).or_raise(at)? {
+    let [brush_style, color, _] = match abi::read_value::<[u32; 3]>(win.process, env, Va::new(brush)).or_raise(at)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
@@ -200,7 +200,7 @@ pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, pen: Pen, size: u32, 
         if size < EXTLOGPEN_LEN {
             return Ok(Reply::Return(0));
         }
-        abi::write_bytes(win, env, Va::new(out), &pen.extlogpen()).or_unsupported("GetObjectA", "書けない出力先")?;
+        abi::write_bytes(win.process, env, Va::new(out), &pen.extlogpen()).or_unsupported("GetObjectA", "書けない出力先")?;
         return Ok(Reply::Return(EXTLOGPEN_LEN));
     }
     if out == 0 {
@@ -209,6 +209,6 @@ pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, pen: Pen, size: u32, 
     if size < LOGPEN_LEN {
         return Ok(Reply::Return(0));
     }
-    abi::write_bytes(win, env, Va::new(out), &pen.logpen()).or_unsupported("GetObjectA", "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(out), &pen.logpen()).or_unsupported("GetObjectA", "書けない出力先")?;
     Ok(Reply::Return(LOGPEN_LEN))
 }

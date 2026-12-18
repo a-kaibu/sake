@@ -5,6 +5,7 @@
 //! 番号は空いた最も小さいものを渡し、`TlsFree` は全てのスレッドのその番号の値を 0 にする
 //! (guest/slots.golden)。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeSet;
 
 use super::api::{Api, At, FALSE, TRUE, api};
@@ -92,7 +93,7 @@ impl Windows {
             (Some(Cell::Expansion(_)), None) => return Ok(0),
             (None, _) => return Err(state("TLS の番号の範囲")),
         };
-        env.mem(self.process, |mem| mem.read_u32(at))?.map_err(|_| state("TLS の値を読めない"))
+        abi::read_value::<u32>(self.process, env, at).or_fault()?.map_err(|_| state("TLS の値を読めない"))
     }
 
     /// スレッド `thread` の番号 `index` へ書く。追加の欄が要れば取る。取れなければ `Err(資源)`。
@@ -114,14 +115,14 @@ impl Windows {
                     Ok(base) => base,
                     Err(resource) => return Ok(Err(resource)),
                 };
-                env.mem(self.process, |mem| mem.write_u32(teb.wrapping_add(TEB_TLS_EXPANSION), base.get()))?
+                abi::write_u32(self.process, env, teb.wrapping_add(TEB_TLS_EXPANSION), base.get()).or_fault()?
                     .map_err(|_| state("スレッド環境へ書けない"))?;
                 self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.expansion = Some(base);
                 base.wrapping_add(offset)
             }
             (None, _) => return Err(state("TLS の番号の範囲")),
         };
-        env.mem(self.process, |mem| mem.write_u32(at, value))?.map_err(|_| state("TLS の値へ書けない"))?;
+        abi::write_u32(self.process, env, at, value).or_fault()?.map_err(|_| state("TLS の値へ書けない"))?;
         Ok(Ok(()))
     }
 }

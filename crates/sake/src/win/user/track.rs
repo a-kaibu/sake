@@ -4,6 +4,7 @@
 //! (guest/track.golden)。追跡するのはデスクトップに一つのウィンドウで、ポインタがそのウィンドウを
 //! 出れば WM_MOUSELEAVE を積んで追跡を終える ([`super::input::leave`])。
 
+use crate::win::abi::{self, Guest};
 use super::Hwnd;
 use crate::end::End;
 use crate::guest::Va;
@@ -32,7 +33,7 @@ fn track_mouse_event(win: &mut Windows, env: &mut Env<'_>, at: At, [event]: [u32
     const API: &str = "TrackMouseEvent";
     let base = Va::new(event);
     let mut bytes = [0u8; 16];
-    if let Err(fault) = env.mem(win.process, |mem| mem.read(base, &mut bytes))? {
+    if let Err(fault) = abi::read_into(win.process, env, base, &mut bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     let [s0, s1, s2, s3, f0, f1, f2, f3, h0, h1, h2, h3, _, _, _, _] = bytes;
@@ -45,7 +46,7 @@ fn track_mouse_event(win: &mut Windows, env: &mut Env<'_>, at: At, [event]: [u32
             let tracked = win.user.desktop.tracking;
             let words = [SIZE, if tracked.is_some() { TME_LEAVE } else { 0 }, tracked.map_or(0, |hwnd| hwnd.0), 0];
             let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-            if let Err(fault) = env.mem(win.process, |mem| mem.write(base, &bytes))? {
+            if let Err(fault) = abi::write_bytes(win.process, env, base, &bytes).or_fault()? {
                 return Ok(Reply::Raise(access_violation(at.eip, fault)));
             }
             Ok(Reply::Return(TRUE))

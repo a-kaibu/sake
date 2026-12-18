@@ -3,6 +3,7 @@
 //! 文は Windows 実機 (英語の版) の winmm が返すもの (guest/wavetext.golden)。SDL 1.2 は waveOutOpen などが
 //! 失敗すると、この文を SDL_SetError に渡す。
 
+use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, api};
@@ -77,7 +78,7 @@ fn wave_out_get_error_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [erro
     let keep = usize::try_from(size.saturating_sub(1)).unwrap_or(usize::MAX).min(message.len());
     let mut bytes = message.as_bytes().get(..keep).unwrap_or_default().to_vec();
     bytes.push(0);
-    if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(text), &bytes))? {
+    if let Err(fault) = abi::write_bytes(win.process, env, Va::new(text), &bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     Ok(Reply::Return(result))

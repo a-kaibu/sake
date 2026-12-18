@@ -5,6 +5,7 @@
 //! [`CASES`] の同じ組の文字で止める (ゲストへ推測した値を返さない)。C の側が渡す組は、どれも
 //! [`CASES`] にあることを lint crt-ledger が確かめる。
 
+use crate::win::abi::{self, Guest};
 use super::api::{Api, At, api, unsupported};
 use super::{Env, Reply, Windows, state};
 use crate::end::End;
@@ -169,7 +170,7 @@ const LIMIT: usize = 256;
 /// - 失敗: 変えうる env — 文字列を読むために `Env::mem` で書き換えられる形で借りる。読むだけで、ゲストの状態は変えない
 fn crt_unsupported(win: &mut Windows, env: &mut Env<'_>, _: At, [api, case]: [u32; 2]) -> Result<Reply, End> {
     let mut read = |addr: u32| -> Result<Vec<u8>, End> {
-        env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), LIMIT))?
+        abi::read_c_string(win.process, env, Va::new(addr), LIMIT).or_fault()?
             .ok()
             .flatten()
             .ok_or(state("C のランタイムの扱わない使い方を読めない"))

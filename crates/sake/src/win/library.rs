@@ -5,6 +5,7 @@
 //! 外す。見つからなければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL (kernel32 など) は
 //! ゲストのメモリに像が無いので、その名前は扱わない (guest/modules.golden)。
 
+use crate::win::abi::{self, Guest};
 use super::api::{Api, At, api, unsupported};
 use super::error::WinError;
 use super::modules::file_name;
@@ -115,7 +116,7 @@ fn get_module_handle_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
     if name == 0 {
         return Ok(Reply::Return(win.image_base));
     }
-    let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(name), MAX_NAME.saturating_add(1)))? {
+    let text = match abi::read_c_string(win.process, env, Va::new(name), MAX_NAME.saturating_add(1)).or_fault()? {
         Ok(Some(text)) => text,
         Ok(None) => return Err(unsupported(API, "260 バイトを超える名前")),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
@@ -150,7 +151,7 @@ fn get_module_handle_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
             return Err(unsupported(API, "260 文字を超える名前"));
         }
         let mut unit = [0u8; 2];
-        if let Err(fault) = env.mem(win.process, |mem| mem.read(addr, &mut unit))? {
+        if let Err(fault) = abi::read_into(win.process, env, addr, &mut unit).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
         let unit = u16::from_le_bytes(unit);
@@ -195,7 +196,7 @@ fn get_module_handle_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, [flags, 
     const API: &str = "GetModuleHandleExW";
     let base = win.guest_image_at(address).map(|(base, _, _)| base);
     let (value, error) = address_module_reply(flags, address, base).ok_or(unsupported(API, "旗が 0x6 でないかアドレスが 0"))?;
-    if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(output), value))? {
+    if let Err(fault) = abi::write_u32(win.process, env, Va::new(output), value).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     match error {

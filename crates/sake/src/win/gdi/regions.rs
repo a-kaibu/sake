@@ -292,7 +292,7 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
             bytes.extend_from_slice(&clamp32(word).to_le_bytes());
         }
     }
-    if abi::write_bytes(win, env, Va::new(data), &bytes).or_raise(at)?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(data), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(size))
@@ -315,7 +315,7 @@ fn get_rgn_box(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 
     for word in [bound.left, bound.top, bound.right, bound.bottom] {
         bytes.extend_from_slice(&clamp32(word).to_le_bytes());
     }
-    if abi::write_bytes(win, env, Va::new(rect), &bytes).or_raise(at)?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(rect), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない RECT"));
     }
     Ok(Reply::Return(complexity(&region)))
@@ -340,7 +340,7 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = points.wrapping_add(i.wrapping_mul(8));
-        let bytes = match abi::read_value::<[u8; 8]>(win, env, Va::new(addr)).or_raise(at)? {
+        let bytes = match abi::read_value::<[u8; 8]>(win.process, env, Va::new(addr)).or_raise(at)? {
             Ok(bytes) => bytes,
             Err(_) => return Err(unsupported(API, "読めない点")),
         };
@@ -373,7 +373,7 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
     if xform != 0 {
         // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。
         
-        let bytes = match abi::read_value::<[u8; 24]>(win, env, Va::new(xform)).or_raise(at)? {
+        let bytes = match abi::read_value::<[u8; 24]>(win.process, env, Va::new(xform)).or_raise(at)? {
             Ok(bytes) => bytes,
             Err(_) => return Err(unsupported(API, "読めない xform")),
         };
@@ -384,7 +384,7 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
         }
     }
     
-    let header = match abi::read_value::<[u8; 32]>(win, env, Va::new(data)).or_raise(at)? {
+    let header = match abi::read_value::<[u8; 32]>(win.process, env, Va::new(data)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(_) => return Err(unsupported(API, "読めないデータ")),
     };

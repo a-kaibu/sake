@@ -1,5 +1,6 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
+use crate::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 use super::api::{WM_CLOSE, WM_NULL, WM_USER, send, window_or_fail};
@@ -214,7 +215,7 @@ pub(crate) fn retrieve(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, m
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn read_msg(win: &Windows, env: &mut Env<'_>, at: At, msg: u32) -> Result<Result<Message, Reply>, End> {
     let mut bytes = [0u8; Message::LEN];
-    Ok(match env.mem(win.process, |mem| mem.read(Va::new(msg), &mut bytes))? {
+    Ok(match abi::read_into(win.process, env, Va::new(msg), &mut bytes).or_fault()? {
         Ok(()) => Ok(Message::from_bytes(&bytes)),
         Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
     })
