@@ -91,7 +91,7 @@ fn every_code_has_its_own_block_exit() {
 /// 数の名前は重ならず、どの欄もちょうど一つの名前で出る (欄ごとに違う値を置いて確かめる)。
 #[test]
 fn stats_are_named_once_each() {
-    use sake_wasm::dispatch::{Fallbacks, Stats};
+    use sake_meter::jit::{Fallbacks, Stats};
     let stats = Stats { compiled: 1, interpreted: 2, translated: 3, invalidated: 4, flushes: 5, optimized: 6, optimized_steps: 7, calls: 8, deduped: 9, fallbacks: Fallbacks { cold: 10, unplaced: 11, inside: 12, short: 13 } };
     let named = stats.named();
     let names: std::collections::BTreeSet<&str> = named.iter().map(|(name, _)| *name).collect();

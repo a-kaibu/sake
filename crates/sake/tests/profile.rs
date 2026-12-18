@@ -21,7 +21,7 @@ mod profile {
     use sake_testkit::{AUDIO, DDRAW, DLL, DLLBASE, DLLMOD, DLL_EXIT, HEADLESS, GDI, HEADLESS_DATA, WINDOW};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits, Translator};
-    use sake_wasmi::{Block, Wasmi};
+    use sake_wasmi::Wasmi;
 
     /// 読むたびに 1 進む時計 (記録を決定的にする)。
     struct Ticks(u64);
@@ -40,8 +40,8 @@ mod profile {
         (outcome, host.seen())
     }
 
-    fn jit() -> Translator<Wasmi, Block> {
-        Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, Limits::DEFAULT)
+    fn jit() -> sake_jit::Jit<Wasmi> {
+        sake_jit::Jit(Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, Limits::DEFAULT))
     }
 
     /// 計測した実行が計測しない実行と同じで、記録が全ての命令を数え、枠が閉じていることを確かめ、記録を返す。
@@ -107,8 +107,8 @@ mod profile {
         }
         // baseline の段だけの翻訳。置き場が小さければ空にする段も現れる。
         let small = Limits { blocks: 2, bytes: 1 << 16 };
-        let baseline = Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, small);
-        let again = Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, small);
+        let baseline = sake_jit::Jit(Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, small));
+        let again = sake_jit::Jit(Translator::new(Wasmi::new().unwrap(), TargetProfile::BASELINE, small));
         let seen = names(&profiled(Program::exe(HEADLESS), baseline, again, None));
         assert!(seen.contains("[段] 翻訳(baseline)") && seen.contains("[段] 置き場を空にする"), "{seen:?}");
     }

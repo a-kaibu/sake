@@ -23,7 +23,7 @@ fn measured_owner_results_match_windows() -> Result<(), Failure> {
         assert_eq!(host.open_files(), 0);
         for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZED_AT_ONCE] {
             let mut translated = FakeHost::new(Behavior::default());
-            let mut translator = Translator::new(Wasmi::new()?, profile, Limits::DEFAULT);
+            let mut translator = sake_jit::Jit(Translator::new(Wasmi::new()?, profile, Limits::DEFAULT));
             assert_eq!(run_program(&mut translated, &mut translator, program, Options::default()), reference, "{arguments:?} {profile:?}");
             assert_eq!(translated.seen(), host.seen(), "{arguments:?} {profile:?}");
             let stats = translator.stats();

@@ -12,7 +12,8 @@ use sake::run::{Executor, Metered, Options, Outcome, Reference, Speakers, run_wi
 use sake_meter::capture::Capture;
 use sake_meter::recorder::{NoAllocs, Recorder};
 use sake_wasm::TargetProfile;
-use sake_wasm::dispatch::{Limits, Stats, Translator};
+use sake_wasm::dispatch::{Limits, Translator};
+use sake_meter::jit::Stats;
 use sake_wasm::abi::Import;
 use sake_wasm::adapter;
 
@@ -345,7 +346,7 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, record: R
     };
     let options = Options { step_limit, speakers, ..Options::default() };
     let (outcome, stats) = if translate != 0 {
-        let mut translator = Translator::new(JsEngine::default(), TargetProfile::OPTIMIZING, Limits::DEFAULT);
+        let mut translator = sake_jit::Jit(Translator::new(JsEngine::default(), TargetProfile::OPTIMIZING, Limits::DEFAULT));
         let outcome = measured(&mut host, &mut translator, &exe, options, record);
         (outcome, Some((translator.stats(), translator.blocks(), translator.bytes())))
     } else {

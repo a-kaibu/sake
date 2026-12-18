@@ -53,7 +53,7 @@ proptest! {
 /// 冷たい入口を数えるとき (`translate_after` > 0) だけで、参照実行器が命令を実行したなら落ちた回数もある。
 #[test]
 fn fallbacks_count_each_reason_once() {
-    use sake_wasm::dispatch::{Fallback, Fallbacks};
+    use sake_meter::jit::{Fallback, Fallbacks};
     for (why, expected) in [
         (Fallback::Cold, Fallbacks { cold: 1, ..Fallbacks::default() }),
         (Fallback::Unplaced, Fallbacks { unplaced: 1, ..Fallbacks::default() }),

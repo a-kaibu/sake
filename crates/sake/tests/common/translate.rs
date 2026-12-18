@@ -5,12 +5,12 @@ use sake::run::{Options, Outcome, Program, Reference, run_program};
 use sake_testkit::HEADLESS_DATA;
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
-use sake_wasmi::{Block, Wasmi};
+use sake_wasmi::Wasmi;
 
-pub type Jit = Translator<Wasmi, Block>;
+pub type Jit = sake_jit::Jit<Wasmi>;
 
 pub fn jit(profile: TargetProfile, limits: CacheLimits) -> Jit {
-    Translator::new(Wasmi::new().unwrap(), profile, limits)
+    sake_jit::Jit(Translator::new(Wasmi::new().unwrap(), profile, limits))
 }
 
 /// 実行の結果と、ホストから見えた全て (出力・画面・音・ファイル・開いたファイル・要求の数)。

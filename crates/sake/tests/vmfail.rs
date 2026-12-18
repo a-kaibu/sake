@@ -80,7 +80,7 @@ mod vmfail {
             None
         }
 
-        fn counts(&self) -> Option<sake_wasm::dispatch::Stats> {
+        fn counts(&self) -> Option<sake_meter::jit::Stats> {
             None
         }
 

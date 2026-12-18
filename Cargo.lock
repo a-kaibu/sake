@@ -421,6 +421,7 @@ dependencies = [
  "sake-crt",
  "sake-guestmem",
  "sake-harness",
+ "sake-jit",
  "sake-meter",
  "sake-testkit",
  "sake-wasm",
@@ -437,6 +438,7 @@ dependencies = [
  "sake",
  "sake-census",
  "sake-harness",
+ "sake-jit",
  "sake-meter",
  "sake-prof",
  "sake-ssa",
@@ -490,6 +492,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-jit"
+version = "0.1.0"
+dependencies = [
+ "sake",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-meter",
+ "sake-wasm",
+]
+
+[[package]]
 name = "sake-lint"
 version = "0.1.0"
 dependencies = [
@@ -517,6 +530,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-guestmem",
+ "sake-jit",
  "sake-meter",
  "sake-testkit",
  "sake-wasm",
@@ -529,6 +543,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-harness",
+ "sake-jit",
  "sake-meter",
  "sake-testkit",
  "sake-wasm",

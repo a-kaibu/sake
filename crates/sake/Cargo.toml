@@ -14,7 +14,6 @@ kome.workspace = true
 sake-crt.workspace = true
 sake-cpu.workspace = true
 sha2.workspace = true
-sake-wasm.workspace = true
 sake-meter.workspace = true
 jiff.workspace = true
 
@@ -29,6 +28,8 @@ object.workspace = true
 proptest.workspace = true
 sake-harness.workspace = true
 sake-testkit.workspace = true
+sake-jit.workspace = true
+sake-wasm.workspace = true
 sake-wasmi.workspace = true
 
 [lints]

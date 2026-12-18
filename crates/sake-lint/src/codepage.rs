@@ -66,6 +66,6 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(BUILD_RS, |text| text.replace("golden.clone()", "golden")),
         |repo| repo.append(CODEPAGE_RS, "static PAGES: [(u32, Option<PageInfo>); 0] = [];"),
         |repo| repo.append(CP932_RS, "fn whatwg(bytes: &[u8]) -> bool { encoding_rs::SHIFT_JIS.decode_without_bom_handling(bytes).1 }"),
-        |repo| repo.edit(SAKE_TOML, |text| text.replace("sha2.workspace = true\nsake-wasm", "sha2.workspace = true\nencoding_rs.workspace = true\nsake-wasm")),
+        |repo| repo.edit(SAKE_TOML, |text| text.replace("sha2.workspace = true\nsake-meter", "sha2.workspace = true\nencoding_rs.workspace = true\nsake-meter")),
     ],
 };

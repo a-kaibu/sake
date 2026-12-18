@@ -39,7 +39,7 @@ mod translated {
         let expected = execute(program, behavior, options, &mut Reference);
         let mut coverages = [Coverage::default(), Coverage::default()];
         for (profile, coverage) in [TargetProfile::BASELINE, TargetProfile::OPTIMIZED_AT_ONCE].into_iter().zip(&mut coverages) {
-            let mut translator = jit(profile, CacheLimits::DEFAULT).with_coverage();
+            let mut translator = sake_jit::Jit(jit(profile, CacheLimits::DEFAULT).0.with_coverage());
             assert_eq!(execute(program, behavior, options, &mut translator), expected, "{profile:?}");
             *coverage = translator.coverage().cloned().unwrap_or_default();
         }

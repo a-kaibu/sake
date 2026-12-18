@@ -16,8 +16,8 @@ fn twice(seed: u64, count: usize, rewrite: bool, translator: &mut Jit) -> Result
 
 /// 場合ごとに `make` で作った新しい置き場 (同じアドレスに違うコードを置くので) で、`seeds` の無作為な
 /// 命令の列を二度ずつ参照実行器と比べ、統括の数を足し合わせる。
-fn random_programs(seeds: u64, make: fn() -> Jit) -> sake_wasm::dispatch::Stats {
-    let mut total = sake_wasm::dispatch::Stats::default();
+fn random_programs(seeds: u64, make: fn() -> Jit) -> sake_meter::jit::Stats {
+    let mut total = sake_meter::jit::Stats::default();
     for seed in 0..seeds {
         let mut translator = make();
         let count = 1usize.wrapping_add(usize::try_from(seed % 40).unwrap());
@@ -43,7 +43,7 @@ fn optimized_blocks_run_the_same_as_the_reference() {
 /// (Wasm の f64・f32) と参照実行器へ抜ける道の両方を通る。
 #[test]
 fn sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
-    let mut total = sake_wasm::dispatch::Stats::default();
+    let mut total = sake_meter::jit::Stats::default();
     for seed in 0..1500u64 {
         let mut translator = eager();
         let count = 1usize.wrapping_add(usize::try_from(seed % 10).unwrap());
