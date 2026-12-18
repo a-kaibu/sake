@@ -188,7 +188,7 @@ pub(super) fn read_rect(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる。オブジェクトは覚えない
 /// - 順序: 区画を作ってからオブジェクトを覚える
 pub(super) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'static Interface, kind: Kind) -> Result<u32, End> {
-    let addr = super::needs::com_object(ctx, interface)?;
+    let addr = ctx.com_object(interface)?;
     ctx.dll_mut().objects.insert(addr, Object { refs: 1, kind });
     Ok(addr)
 }
@@ -461,7 +461,7 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
             orphan(ctx, api, vb.device)?;
         }
     }
-    super::needs::free_com_object(ctx, this)?;
+    ctx.free_com_object(this)?;
     Ok(0)
 }
 

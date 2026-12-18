@@ -1,0 +1,34 @@
+//! version が他の DLL とプロセス全体に頼むこと。version の処理の関数がプロセスの核の外へ手を伸ばすのは、
+//! ここの関数を通すときだけ (規則 ctx-needs)。
+
+use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::folders::Named;
+
+use super::Version;
+
+/// ANSI の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: kernel32 の `read_path` の拒む名前なら `End`
+/// - 後: 道筋。誤りのある名前は `Fail`、読めなければ access violation の `Raise` @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる (ゲストのメモリは読むだけ)
+pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Result<Named, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::kernel32::folders::read_path(win, env, at, api, name)
+}
+
+/// kernel32 の覚えている実行ファイルのファイルの名前 (パスの最後の部分)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 実行ファイルのパスの最後の部分 @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn exe_file_name(ctx: &Ctx<'_, '_, Version>) -> String {
+    ctx.view().exe_file_name().to_owned()
+}

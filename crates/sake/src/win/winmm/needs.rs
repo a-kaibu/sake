@@ -60,5 +60,5 @@ pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: 
     let Some(owner) = win.user32.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
     let time = millis(env.kernel.now());
     let pt = win.user32.desktop.cursor;
-    crate::win::user32::msg::post(win, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
+    crate::win::user32::msg::post(&mut win.user32, win.core.process, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
 }

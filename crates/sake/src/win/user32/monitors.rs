@@ -13,15 +13,17 @@
 //!   (隠れていても) で決め、無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。NULL の窓は旗 0 で NULL、他は画面。
 //!   旗は窓や矩形より先に確かめる。見つかったときも見つからないときも最後のエラーは変えない。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::input::SCREEN;
 use super::{Point, Rect, rects};
 use crate::end::End;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 
 /// 画面の関数。
 pub static APIS: [Api; 5] = [
@@ -116,9 +118,10 @@ const fn chosen(found: bool, default: Default) -> u32 {
 /// - 前: なし
 /// - 拒む: DC を渡されたら `End` (呼び返しへ渡す DC を測っていない)。kome の失敗なら `End`
 /// - 後: 画面と範囲 (NULL なら画面全体) の重なりが空でなければ、呼び返しを (画面、NULL、重なりの RECT、データ) で呼んでその答えを返す。空なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 範囲を読むために借りる。ゲストの状態は変えない
-fn enum_display_monitors(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, clip, proc, data]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 範囲を読むために借りる。ゲストの状態は変えない
+fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "EnumDisplayMonitors";
     if dc != 0 {
         return Err(unsupported(API, "DC を渡した列挙"));
@@ -126,7 +129,7 @@ fn enum_display_monitors(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, clip
     let rect = if clip == 0 {
         screen()
     } else {
-        match abi::read_value::<[u8; 16]>(win.core.process, env, Va::new(clip)).or_raise(at)? {
+        match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(clip)).or_raise(at)? {
             Ok(bytes) => match clipped(Rect::from_bytes(bytes)) {
                 Some(rect) => rect,
                 None => return Ok(Reply::Return(TRUE)),
@@ -142,19 +145,20 @@ fn enum_display_monitors(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, clip
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 画面でない値なら ERROR_INVALID_MONITOR_HANDLE で FALSE。cbSize が 40 か 72 でなければ ERROR_INVALID_PARAMETER で FALSE。他は画面の矩形・作業の領域・MONITORINFOF_PRIMARY (72 なら装置名も NUL まで) を書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーか中身を書く途中で止まる
-fn get_monitor_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [monitor, info]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーか中身を書く途中で止まる
+fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, (monitor, info): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "GetMonitorInfoA";
     if monitor != PRIMARY {
-        return win.fail(env, at.thread, WinError::INVALID_MONITOR_HANDLE, FALSE);
+        return ctx.fail(WinError::INVALID_MONITOR_HANDLE, FALSE);
     }
-    let size = match abi::read_value::<[u8; 4]>(win.core.process, env, Va::new(info)).or_raise(at)? {
+    let size = match abi::read_value::<[u8; 4]>(ctx.core().process, ctx.env(), Va::new(info)).or_raise(at)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
     if size != INFO_SIZE && size != INFO_EX_SIZE {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     let work = super::spi::work_area().ok_or(unsupported(API, "測っていない作業の領域"))?;
     let mut bytes = Vec::with_capacity(52);
@@ -164,7 +168,7 @@ fn get_monitor_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [monitor, in
     if size == INFO_EX_SIZE {
         bytes.extend_from_slice(DEVICE);
     }
-    match abi::write_bytes(win.core.process, env, Va::new(info.wrapping_add(4)), &bytes).or_raise(at)? {
+    match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(info.wrapping_add(4)), &bytes).or_raise(at)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(reply) => Ok(reply),
     }
@@ -176,12 +180,12 @@ fn get_monitor_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [monitor, in
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は [`chosen`] (最後のエラーは変えない) @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn answer(win: &mut Windows, env: &mut Env<'_>, at: At, found: bool, flags: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply, End> {
     match default_of(flags) {
         Some(default) => Ok(Reply::Return(chosen(found, default))),
-        None => win.fail(env, at.thread, WinError::INVALID_FLAGS, 0),
+        None => ctx.fail(WinError::INVALID_FLAGS, 0),
     }
 }
 
@@ -189,25 +193,27 @@ fn answer(win: &mut Windows, env: &mut Env<'_>, at: At, found: bool, flags: u32)
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点が画面にあるかと旗から [`answer`] @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn monitor_from_point(win: &mut Windows, env: &mut Env<'_>, at: At, [x, y, flags]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (u32, u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     let found = screen().contains(Point { x: x.cast_signed(), y: y.cast_signed() });
-    answer(win, env, at, found, flags)
+    answer(ctx, found, flags)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は矩形が [`on_screen`] かと旗から [`answer`]。読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn monitor_from_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, flags]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     if default_of(flags).is_none() {
-        return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0);
+        return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
-    match abi::read_value::<[u8; 16]>(win.core.process, env, Va::new(rect)).or_raise(at)? {
-        Ok(bytes) => answer(win, env, at, on_screen(Rect::from_bytes(bytes)), flags),
+    match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(rect)).or_raise(at)? {
+        Ok(bytes) => answer(ctx, on_screen(Rect::from_bytes(bytes)), flags),
         Err(reply) => Ok(reply),
     }
 }
@@ -216,18 +222,19 @@ fn monitor_from_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, flags]
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ (無い窓でも) ERROR_INVALID_FLAGS で NULL。NULL の窓は旗から [`answer`] (見つからない)。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。他は窓の矩形が [`on_screen`] かと旗から [`answer`] @test(the_monitors_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn monitor_from_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, flags]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn monitor_from_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     if default_of(flags).is_none() {
-        return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0);
+        return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
     if hwnd == 0 {
-        return answer(win, env, at, false, flags);
+        return answer(ctx, false, flags);
     }
-    let Some(window) = win.user32.window(hwnd) else {
-        return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);
+    let Some(window) = ctx.dll().window(hwnd) else {
+        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
     };
     let found = on_screen(window.window);
-    answer(win, env, at, found, flags)
+    answer(ctx, found, flags)
 }

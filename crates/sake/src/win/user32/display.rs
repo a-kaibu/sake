@@ -4,12 +4,14 @@
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
 //! 全ての設定を読む。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::input::SCREEN;
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
-use crate::win::{Env, Reply, Windows};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::Reply;
 
 /// 画面の設定の関数。
 pub static APIS: [Api; 1] = [
@@ -69,9 +71,10 @@ fn mode(index: u32) -> Option<(u32, (u32, u32))> {
 /// - 前: なし
 /// - 拒む: NULL 以外の装置名なら `End`
 /// - 後: 今の設定 (ENUM_CURRENT_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn enum_display_settings_a(win: &mut Windows, env: &mut Env<'_>, at: At, [device, index, devmode]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "EnumDisplaySettingsA";
     if device != 0 {
         return Err(unsupported(API, "NULL 以外の装置名"));
@@ -91,6 +94,6 @@ fn enum_display_settings_a(win: &mut Windows, env: &mut Env<'_>, at: At, [device
     let base = Va::new(devmode);
     let written = [(DM_SIZE, &head), (DM_POSITION, &union), (DM_BITS, &tail)]
         .into_iter()
-        .try_for_each(|(offset, bytes)| abi::write_bytes(win.core.process, env, base.wrapping_add(offset), bytes));
+        .try_for_each(|(offset, bytes)| abi::write_bytes(ctx.core().process, ctx.env(), base.wrapping_add(offset), bytes));
     Ok(written.or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }

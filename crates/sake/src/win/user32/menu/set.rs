@@ -20,6 +20,8 @@
 //! 測っていない使い方 (無いウィンドウ、別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子の
 //! ウィンドウなど)) は `Unsupported`。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::win::user32::Hwnd;
 use crate::win::user32::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU, WindowMenu};
@@ -28,7 +30,7 @@ use crate::win::user32::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 
 /// ウィンドウのメニューを替える関数。
 pub static APIS: [Api; 2] = [
@@ -53,8 +55,8 @@ const SWP_CALC: u32 = SWP_FRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SW
 /// - 拒む: 無いウィンドウ、別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子のウィンドウなど。[`crate::win::user32::frame::window_insets`]) なら `End`
 /// - 後: 列を始められる
 /// - 失敗: 何も変えない
-fn framable(win: &Windows, api: &'static str, at: At, hwnd: u32) -> Result<(), End> {
-    let window = win.user32.window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
+fn framable(ctx: &Ctx<'_, '_, User>, api: &'static str, at: At, hwnd: u32) -> Result<(), End> {
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
     if window.thread != at.thread {
         return Err(unsupported(api, "別のスレッドのウィンドウ"));
     }
@@ -72,14 +74,15 @@ fn framable(win: &Windows, api: &'static str, at: At, hwnd: u32) -> Result<(), E
 /// - 前: [`framable`] が通ったウィンドウ
 /// - 拒む: 列を処理できなければ `End`。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 移す先を今の長方形にし、Windows と同じ順の列を始める。プロセスで最初に枠を変えるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウで最初に枠を変えるなら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::setmenu setmenu::the_default_host_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 移す先と枠を変えた印を覚えた後で列を始める途中で止まる
-fn frame_changed(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
-    let process_first = !core::mem::replace(&mut win.user32.menus.framed_once, true);
-    let window = win.user32.windows.get_mut(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 移す先と枠を変えた印を覚えた後で列を始める途中で止まる
+fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
+    let at = ctx.at();
+    let process_first = !core::mem::replace(&mut ctx.dll_mut().menus.framed_once, true);
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
     let window_first = !core::mem::replace(&mut window.frame_changed, true);
     let (rect, client, menu) = (window.window, window.client, window.menu.is_some());
-    win.user32.placing.insert(hwnd, rect);
+    ctx.dll_mut().placing.insert(hwnd, rect);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     let mut steps = vec![
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: 0, rect: [0; 4], flags: SWP_FRAME }), Check::Nothing),
@@ -95,37 +98,39 @@ fn frame_changed(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, value
     if window_first {
         steps.extend([ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(hwnd, WM_GETICON, kind, 0))));
     }
-    seq::run(win, env, at.thread, steps, Done::Value(value))
+    seq::run(ctx, at.thread, steps, Done::Value(value))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`framable`] の拒むウィンドウ、kome の失敗なら `End`
 /// - 後: メニューでないハンドルは何も送らずに ERROR_INVALID_MENU_HANDLE で FALSE。他はウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::setmenu setmenu::the_default_host_matches_windows) @test(sake::setmenuerr setmenuerr::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — メニューを替えた後で列を始める途中で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メニューを替えた後で列を始める途中で止まる
 /// - 順序: メニューを替えてから列を始める (WM_NCCALCSIZE は新しいメニューで並べる)
-fn set_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, menu]: [u32; 2]) -> Result<Reply, End> {
+fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "SetMenu";
-    framable(win, API, at, hwnd)?;
-    if menu != 0 && win.user32.menus.get(menu).is_none() {
-        return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, FALSE);
+    framable(ctx, API, at, hwnd)?;
+    if menu != 0 && ctx.dll().menus.get(menu).is_none() {
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
     let handle = Hwnd(hwnd);
-    if let Some(window) = win.user32.windows.get_mut(&handle) {
+    if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
         window.menu = (menu != 0).then(|| WindowMenu { handle: menu, items: Vec::new() });
     }
-    frame_changed(win, env, at, handle, TRUE)
+    frame_changed(ctx, handle, TRUE)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`framable`] の拒むウィンドウなら `End`
 /// - 後: 枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::setmenu setmenu::the_default_host_matches_windows) @test(sake::killmenu killmenu::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 列を始める途中で止まる
-fn draw_menu_bar(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+fn draw_menu_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "DrawMenuBar";
-    framable(win, API, at, hwnd)?;
-    frame_changed(win, env, at, Hwnd(hwnd), TRUE)
+    framable(ctx, API, at, hwnd)?;
+    frame_changed(ctx, Hwnd(hwnd), TRUE)
 }

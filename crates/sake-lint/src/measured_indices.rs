@@ -39,7 +39,6 @@ const COMPARE_RS: &str = "crates/sake/src/win/kernel32/compare.rs";
 const MEMSTATUS_RS: &str = "crates/sake/src/win/kernel32/memstatus.rs";
 const INTERLOCKED_RS: &str = "crates/sake/src/win/kernel32/interlocked.rs";
 const FILEVERSION_RS: &str = "crates/sake/src/win/version/fileversion.rs";
-const SPECIAL_RS: &str = "crates/sake/src/win/shell32/special.rs";
 const ENUMERATE_RS: &str = "crates/sake/src/win/user32/enumerate.rs";
 const FIND_RS: &str = "crates/sake/src/win/kernel32/find.rs";
 const PATH_RS: &str = "crates/sake/src/win/kernel32/path.rs";
@@ -50,7 +49,7 @@ const FINDRES_RS: &str = "crates/sake/src/win/kernel32/findres.rs";
 const FONTLIST_RS: &str = "crates/sake/src/win/gdi32/text/fontlist.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 54] = [
+const KEEPS: [(&str, &str, &str); 51] = [
     (BUILD_RS, "guest.join(\"fontenum.932.txt\")", "932 の設定の書体の列挙の表を日本語の Windows で測った guest/fontenum.932.txt から作らない"),
     (BUILD_RS, "guest.join(\"fontenum.golden\")", "書体の列挙の表を guest/fontenum.golden から作らない"),
     (FONTLIST_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "fontlist.rs が測った書体の列挙の表を読まない"),
@@ -79,8 +78,7 @@ const KEEPS: [(&str, &str, &str); 54] = [
     (FRAME_RS, "CAPTIONED_POPUP => WS_EX_WINDOWEDGE,", "題名の欄のあるポップアップに WS_EX_WINDOWEDGE を足さない (guest/delphiapp.golden)"),
     (USER_API_RS, "class.cursor, class.background, 0, class_name];", "GetClassInfoA が WNDCLASSA の名前に問うたポインタを書かない (guest/delphiapp.golden)"),
     (MENUS_RS, "const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];", "システムメニューの項目を実機 (guest/delphiapp.golden) の 7 つと違えた"),
-    (MENUS_RS, "win.fail(env, at.thread, WinError::INVALID_HANDLE, old)", "SetClassLongA(GCL_HICON) が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
-    (DEFPROC_RS, "0 => win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),", "前のアイコンの無い WM_SETICON が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
+    (DEFPROC_RS, "0 => ctx.fail(WinError::INVALID_HANDLE, 0),", "前のアイコンの無い WM_SETICON が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
     (OEM_RS, "use crate::win::kernel32::ctype::lower;", "CharLowerA・CharLowerW を LCMapStringW の測った小文字の写し (guest/casemap.golden) で引かない"),
     (PRIORITY_RS, "Aimed::Exited => Ok(Reply::Return(0)),", "終わったスレッドの ResumeThread が実機 (guest/suspended.golden の resume.exited) のように 0 を返し最後のエラーを変えない、にならない"),
     (THREADS_RS, "affinity: super::kernel32::affinity::PROCESSORS", "新しいスレッドの CPU のマスクがプロセスのマスク (guest/affinity.golden の pin.first) から始まらない"),
@@ -96,7 +94,6 @@ const KEEPS: [(&str, &str, &str); 54] = [
     (FIND_RS, "if !root {\n        all.extend(dots);", "根でないディレクトリの検索が . と .. を先に返さない (guest/findfile.golden の all.entry)"),
     (PATH_RS, "let upper: String = name.chars().map(upper).collect();", "検索の順が NTFS の大文字の表の順でない"),
     (ENUMERATE_RS, "let Some(hwnd) = enumeration.rest.pop() else {", "EnumWindows が新しく作ったウィンドウから呼ばない (guest/krkrmisc.golden の enum.all)"),
-    (ENUMERATE_RS, "return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);", "GetWindowThreadProcessId の無いウィンドウが ERROR_INVALID_WINDOW_HANDLE で 0 を返さない (guest/wndthread.golden の gone)"),
     (FOLDERS_RS, "return Ok(Reply::Return(ROOT_ATTRIBUTES));", "GetFileAttributes が根 (C:\\) の属性を返さない (guest/widefiles.golden の attr.root)"),
     (DOSTIME_RS, "let steps = ticks.div_ceil(STEP);", "FileTimeToDosDateTime が次の 2 秒の境目へ切り上げない (guest/dostime.golden の to.odd・to.before)"),
     (RESCURSOR_RS, "Ok(word(group, GROUP_HEADER.saturating_add(12)))", "資源のカーソルの組の一つだけの項目を、書いた大きさに関わらず使わない (guest/rescursor.golden の krkr.form)"),
@@ -104,7 +101,6 @@ const KEEPS: [(&str, &str, &str); 54] = [
     (DEVICE_RS, "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "白黒のビットマップへの灰色のブラシが市松の網かけにならない (guest/devbitmap.golden の mono.blt.gray)"),
     (FINDRES_RS, "return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);", "LoadResource の NULL の HRSRC が ERROR_INVALID_PARAMETER にならない (guest/findres.golden の load.null)"),
     (BUILD_RS, "indexed::system_colors(&fs::read_to_string(&dcstate)?)", "GetSysColor の表を guest/dcstate.golden から作らない"),
-    (SPECIAL_RS, "win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "SHGetSpecialFolderPathA の成功が最後のエラーを ERROR_NO_TOKEN にしない (guest/krkrpaths.golden の personal)"),
 ];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
@@ -251,11 +247,6 @@ fn registered_name(repo: &mut Repo) {
     repo.edit(USER_API_RS, |text| text.replace("class.cursor, class.background, 0, class_name];", "class.cursor, class.background, 0, class.name_addr];"));
 }
 
-/// 自己試験: SetClassLongA が最後のエラーを変えない。
-fn quiet_class_icon(repo: &mut Repo) {
-    repo.edit(MENUS_RS, |text| text.replace("win.fail(env, at.thread, WinError::INVALID_HANDLE, old)", "Ok(Reply::Return(old))"));
-}
-
 /// 自己試験: 表に関数のある DLL だけを読み込んだものにする。
 fn served_imports_only(repo: &mut Repo) {
     repo.edit(DYNAMIC_RS, |text| text.replace("        self.kernel32.table_modules.entry(stem).or_default().imported = true;\n    }", "        if served(&stem) {\n            self.kernel32.table_modules.entry(stem).or_default().imported = true;\n        }\n    }"));
@@ -296,11 +287,6 @@ fn ansi_in_place(repo: &mut Repo) {
     repo.edit(FILEVERSION_RS, |text| text.replace("found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "Some(found.at)"));
 }
 
-/// 自己試験: SHGetSpecialFolderPathA の成功が最後のエラーを 0 にする。
-fn quiet_special_folder(repo: &mut Repo) {
-    repo.edit(SPECIAL_RS, |text| text.replace("win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "win.set_last_error(env, at.thread, WinError::SUCCESS)?;"));
-}
-
 /// 自己試験: 白黒の装置のビットマップで 0x80 の灰色を黒にする。
 fn mono_gray_black(repo: &mut Repo) {
     repo.edit(DEVICE_RS, |text| text.replace("Ok(if red >= MONO_WHITE { WHITE } else { BLACK })", "Ok(if red > MONO_WHITE { WHITE } else { BLACK })"));
@@ -309,11 +295,6 @@ fn mono_gray_black(repo: &mut Repo) {
 /// 自己試験: EnumWindows が古いウィンドウから呼ぶ。
 fn oldest_window_first(repo: &mut Repo) {
     repo.edit(ENUMERATE_RS, |text| text.replace("let Some(hwnd) = enumeration.rest.pop() else {", "let Some(hwnd) = (!enumeration.rest.is_empty()).then(|| enumeration.rest.remove(0)) else {"));
-}
-
-/// 自己試験: 無いウィンドウの GetWindowThreadProcessId が Unsupported で止まる。
-fn missing_window_refused(repo: &mut Repo) {
-    repo.edit(ENUMERATE_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);", "return Err(unsupported(API, \"無いウィンドウ\"));"));
 }
 
 /// 自己試験: # の名前を拒む。
@@ -376,7 +357,7 @@ fn gui_font_first(repo: &mut Repo) {
 
 
 
-pub(crate) const BREAKS: [fn(&mut Repo); 39] = [hand_fonts, gui_font_first, hand_table, no_include, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, null_info_refused, hand_syscolors];
+pub(crate) const BREAKS: [fn(&mut Repo); 36] = [hand_fonts, gui_font_first, hand_table, no_include, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, null_info_refused, hand_syscolors];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

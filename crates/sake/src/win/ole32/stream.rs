@@ -7,11 +7,12 @@
 //!   エラーを 0 にする。
 //! - 流れの中身は oleaut32 の OleLoadPicture が読む ([`hglobal`])。
 
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::global;
 use crate::win::ole32::com::{Counted, Interface, S_OK, Slot, com_out};
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
+use crate::win::ctx::Ctx;
+use crate::win::ole32::Ole32;
 use crate::end::End;
 
 /// 流れの関数。
@@ -52,8 +53,8 @@ pub type Streams = Counted<u32>;
 /// - 後: CreateStreamOnHGlobal の流れならその HGLOBAL、他は None @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(in crate::win) fn hglobal(win: &Windows, stream: u32) -> Option<u32> {
-    win.ole32.streams.counted_value(stream)
+pub(in crate::win) fn hglobal(ole32: &Ole32, stream: u32) -> Option<u32> {
+    ole32.streams.counted_value(stream)
 }
 
 /// # 契約
@@ -61,9 +62,9 @@ pub(in crate::win) fn hglobal(win: &Windows, stream: u32) -> Option<u32> {
 /// - 拒む: NULL の HGLOBAL (新しく確保する)、fDeleteOnRelease が FALSE、動かせるブロックでない手 (Windows で測っていない)、
 ///   NULL か書けない出力先なら `End`。区画が尽きれば `Limit`
 /// - 後: 参照 1 の流れを作って出力先へ書き、最後のエラーを 0 にして S_OK @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 流れを作った後で書けずに止まる (流れは残る)
-fn create_stream_on_hglobal(win: &mut Windows, env: &mut Env<'_>, at: At, [memory, delete, out]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる (流れは残る)
+fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateStreamOnHGlobal";
     if memory == 0 {
         return Err(unsupported(API, "NULL の HGLOBAL (新しく確保する)"));
@@ -71,11 +72,11 @@ fn create_stream_on_hglobal(win: &mut Windows, env: &mut Env<'_>, at: At, [memor
     if delete == 0 {
         return Err(unsupported(API, "fDeleteOnRelease が FALSE"));
     }
-    global::moveable_contents(win, API, memory)?;
-    let stream = win.com_new(env, &ISTREAM)?.map_err(End::Limit)?;
-    win.ole32.streams.counted_insert(stream, memory);
-    com_out(win, env, API, out, &stream.to_le_bytes())?;
-    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    super::needs::moveable_contents(ctx, API, memory)?;
+    let stream = ctx.com_object(&ISTREAM)?;
+    ctx.dll_mut().streams.counted_insert(stream, memory);
+    com_out(ctx.process(), ctx.env(), API, out, &stream.to_le_bytes())?;
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -83,18 +84,18 @@ fn create_stream_on_hglobal(win: &mut Windows, env: &mut Env<'_>, at: At, [memor
 /// - 前: なし
 /// - 拒む: 流れでなければ `End`
 /// - 後: 参照を一つ減らして残りの数を返す。0 になれば HGLOBAL を解放して最後のエラーを 0 にする @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 外した後で解放か最後のエラーを書く途中で止まる
-fn stream_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 外した後で解放か最後のエラーを書く途中で止まる
+fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IStream::Release";
-    if win.ole32.streams.counted_value(this).is_none() {
+    if ctx.dll().streams.counted_value(this).is_none() {
         return Err(unsupported(API, "流れでないポインタ"));
     }
-    let (refs, removed) = win.ole32.streams.counted_release(this)?;
+    let (refs, removed) = ctx.dll_mut().streams.counted_release(this)?;
     if let Some(memory) = removed {
-        win.com_free(env, this)?;
-        global::free_moveable(win, API, memory)?;
-        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+        ctx.free_com_object(this)?;
+        super::needs::free_moveable(ctx, API, memory)?;
+        ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(Reply::Return(refs))
 }

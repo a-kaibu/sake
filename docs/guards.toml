@@ -306,3 +306,85 @@ tests = [
     "sake::fontselect fontselect::any_working_host_matches_windows",
     "sake::fontselect fontselect::the_default_host_matches_windows",
 ]
+
+[[guard]]
+replaces = "menu-measured:calc-size"
+keeps = "メニューつきのウィンドウの WM_NCCALCSIZE の既定の処理は WM_UAHINITMENU・WM_UAHMEASUREMENUITEM を手続きへ送る (guest/menu.golden の proc msg=0x00000093・0x00000094)"
+tests = [
+    "sake::menu menu::any_working_host_matches_windows",
+    "sake::menu menu::the_default_host_matches_windows",
+    "sake::setmenu setmenu::any_working_host_matches_windows",
+    "sake::setmenu setmenu::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "menu-draw:destroy-zero"
+keeps = "DestroyWindow の成功は最後のエラーを変えない (guest/createerr.golden・guest/menuicon.golden)"
+tests = [
+    "sake::createerr createerr::any_working_host_matches_windows",
+    "sake::createerr createerr::the_default_host_matches_windows",
+    "sake::menuicon menuicon::any_working_host_matches_windows",
+    "sake::menuicon menuicon::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "measured-indices:set-class-icon"
+keeps = "SetClassLongA(GCL_HICON) は前のアイコンを返して最後のエラーを ERROR_INVALID_HANDLE にする (guest/delphiapp.golden)"
+tests = [
+    "sake::delphiapp delphiapp::any_working_host_matches_windows",
+    "sake::delphiapp delphiapp::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "measured-indices:wndthread-gone"
+keeps = "GetWindowThreadProcessId の無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 を返す (guest/wndthread.golden の gone)"
+tests = [
+    "sake::translated_api translated_api::the_wndthread_scenario_translated_matches_windows",
+    "sake::wndthread wndthread::any_working_host_matches_windows",
+    "sake::wndthread wndthread::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "atom-refs:destroy-release"
+keeps = "DestroyWindow は名前で付けたプロパティのアトムの参照の数を戻す (guest/atoms.golden)"
+tests = [
+    "sake::atoms atoms::any_working_host_matches_windows",
+    "sake::atoms atoms::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_atoms_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "shared-cursors:success-error"
+keeps = "資源のカーソルの LoadCursorA は前に作ったものも新しいものも最後のエラーを 0 にして返す (guest/rescursor.golden)"
+tests = [
+    "sake::rescursor rescursor::any_working_host_matches_windows",
+    "sake::rescursor rescursor::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "shared-cursors:destroy-keeps"
+keeps = "DestroyCursor は資源の共有のカーソルを TRUE を返して残す (guest/rescursor.golden)"
+tests = [
+    "sake::rescursor rescursor::any_working_host_matches_windows",
+    "sake::rescursor rescursor::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "shared-cursors:destroy-icon-keeps"
+keeps = "DestroyIcon は資源のアイコンを TRUE を返して残す (guest/resicon.golden)"
+tests = [
+    "sake::resicon resicon::any_working_host_matches_windows",
+    "sake::resicon resicon::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "measured-indices:special-folder-no-token"
+keeps = "SHGetSpecialFolderPathA の成功は最後のエラーを ERROR_NO_TOKEN にする (guest/krkrpaths.golden の personal)"
+tests = [
+    "sake::krkrpaths krkrpaths::any_working_host_matches_windows",
+    "sake::krkrpaths krkrpaths::the_default_host_matches_windows",
+]

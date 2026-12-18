@@ -6,9 +6,11 @@
 //!   利用者の名前は機械ごとなので、sake の利用者は `sake` とする。
 
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::ctx::Ctx;
+use crate::win::shell32::Shell32;
+use crate::win::{Reply};
 use crate::end::End;
 use crate::guest::Va;
 
@@ -40,9 +42,9 @@ const fn folder_path(folder: u32) -> Option<&'static [u8]> {
 /// - 前: なし
 /// - 拒む: 測った二つでないフォルダー、作る指定 (fCreate)、書けない入れ物は `Unsupported`
 /// - 後: 道筋と終わりの 0 を書いて TRUE、最後のエラーは ERROR_NO_TOKEN @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 道筋を書いた後で最後のエラーを書く途中で止まる
-fn sh_get_special_folder_path_a(win: &mut Windows, env: &mut Env<'_>, at: At, [_owner, path, folder, create]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
+fn sh_get_special_folder_path_a(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, path, folder, create): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SHGetSpecialFolderPathA";
     let Some(text) = folder_path(folder) else {
         return Err(unsupported(API, "測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー"));
@@ -52,9 +54,9 @@ fn sh_get_special_folder_path_a(win: &mut Windows, env: &mut Env<'_>, at: At, [_
     }
     let mut bytes = text.to_vec();
     bytes.push(0);
-    if abi::write_bytes(win.core.process, env, Va::new(path), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(path), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない入れ物"));
     }
-    win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;
+    ctx.set_last_error(WinError::NO_TOKEN)?;
     Ok(Reply::Return(TRUE))
 }

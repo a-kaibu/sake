@@ -18,6 +18,8 @@
 //!
 //! [`Menus::find_command`]: super::menu::Menus::find_command
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
@@ -29,9 +31,9 @@ use super::seq::{self, Check, Done, Param, Send, Step};
 use crate::end::End;
 use crate::guest::Va;
 use crate::pe::Key;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows, state};
+use crate::win::{Reply, state};
 
 /// アクセラレータの表の関数。
 pub static APIS: [Api; 3] = [
@@ -162,22 +164,23 @@ fn parse(bytes: &[u8]) -> Result<Vec<Row>, End> {
 /// - 前: なし
 /// - 拒む: [`resource_key`]・[`table_bytes`]・[`parse`] の拒むもの、ハンドルが尽きれば `End`
 /// - 後: モジュールが NULL なら実行ファイル。在る表は (モジュール, 名前) ごとの共有のハンドルを返し、最後のエラーは変えない。無い表は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::accel accel::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 名前と内容を読むか最後のエラーを書く途中で止まる
-fn load_accelerators_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前と内容を読むか最後のエラーを書く途中で止まる
+fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "LoadAcceleratorsA";
-    let (module, key) = match resource_key(win, env, at, API, args)? {
+    let (module, key) = match resource_key(ctx, API, args)? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    if let Some(handle) = win.user32.accels.loaded.get(&(module, key.clone())).copied() {
+    if let Some(handle) = ctx.dll().accels.loaded.get(&(module, key.clone())).copied() {
         return Ok(Reply::Return(handle));
     }
-    let Some(bytes) = table_bytes(win, env, API, module, RT_ACCELERATOR, &key)? else {
-        return win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0);
+    let (_, core, env) = ctx.parts();
+    let Some(bytes) = table_bytes(core, env, API, module, RT_ACCELERATOR, &key)? else {
+        return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0);
     };
     let rows = parse(&bytes)?;
-    let handle = win.user32.accels.insert(module, key, rows).ok_or(unsupported(API, "尽きたアクセラレータの表のハンドル"))?;
+    let handle = ctx.dll_mut().accels.insert(module, key, rows).ok_or(unsupported(API, "尽きたアクセラレータの表のハンドル"))?;
     Ok(Reply::Return(handle))
 }
 
@@ -187,11 +190,12 @@ fn load_accelerators_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32;
 /// - 前: なし
 /// - 拒む: 読み込んだ表でないハンドル、NULL の入れ物と 0 でない数、入れ物と 0 以下の数、書けない入れ物は `Unsupported`
 /// - 後: 入れ物が NULL なら行の数を返す。他は min(数, 行の数) の行を ACCEL の形で書いて (fVirt の後の詰め物は書かない) その数を返す。どちらも最後のエラーは変えない @test(sake::accel accel::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn copy_accelerator_table_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [table, entries, count]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, [table, entries, count]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "CopyAcceleratorTableA";
-    let rows = win.user32.accels.rows(table).ok_or(unsupported(API, "読み込んだアクセラレータの表でないハンドル"))?;
+    let (user, core, env) = ctx.parts();
+    let rows = user.accels.rows(table).ok_or(unsupported(API, "読み込んだアクセラレータの表でないハンドル"))?;
     let total = u32::try_from(rows.len()).map_err(|_| unsupported(API, "行の数"))?;
     if entries == 0 {
         if count != 0 {
@@ -211,7 +215,7 @@ fn copy_accelerator_table_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [tabl
         let (key, cmd) = tail.split_at_mut(2);
         key.copy_from_slice(&row.key.to_le_bytes());
         cmd.copy_from_slice(&row.cmd.to_le_bytes());
-        let wrote = abi::write_bytes(win.core.process, env, Va::new(at), &[row.flags]).and_then(|()| abi::write_bytes(win.core.process, env, Va::new(at.wrapping_add(2)), &tail)).or_fault()?;
+        let wrote = abi::write_bytes(core.process, env, Va::new(at), &[row.flags]).and_then(|()| abi::write_bytes(core.process, env, Va::new(at.wrapping_add(2)), &tail)).or_fault()?;
         if wrote.is_err() {
             return Err(unsupported(API, "書けない入れ物"));
         }
@@ -276,9 +280,9 @@ pub enum Place {
 /// - 前: なし
 /// - 拒む: メニューでないハンドル、灰色の最上段の項目、灰色のポップアップを通る項目、多すぎる項目は `End`
 /// - 後: 最上段の項目なら `Top`、ポップアップの中なら、それを含む最上段のポップアップの位置とサブメニューと項目が灰色か、無ければ `Missing` @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
-pub fn place(win: &Windows, menu: u32, cmd: u16) -> Result<Place, End> {
+pub fn place(ctx: &Ctx<'_, '_, User>, menu: u32, cmd: u16) -> Result<Place, End> {
     const API: &str = "TranslateAcceleratorA";
-    let menus = &win.user32.menus;
+    let menus = &ctx.dll().menus;
     let Some((owner, index)) = menus.find_command(menu, cmd).ok_or(unsupported(API, "壊したウィンドウのメニュー"))? else {
         return Ok(Place::Missing);
     };
@@ -295,7 +299,7 @@ pub fn place(win: &Windows, menu: u32, cmd: u16) -> Result<Place, End> {
         if menus.find_command(sub, cmd).flatten() != Some((owner, index)) {
             continue;
         }
-        if item.grayed || popup_path_grayed(win, sub, owner) {
+        if item.grayed || popup_path_grayed(ctx, sub, owner) {
             return Err(unsupported(API, "灰色のポップアップの中の項目"));
         }
         let position = u32::try_from(position).map_err(|_| unsupported(API, "多すぎる項目"))?;
@@ -309,8 +313,8 @@ pub fn place(win: &Windows, menu: u32, cmd: u16) -> Result<Place, End> {
 /// # 契約
 /// - 前: なし
 /// - 後: `sub` の中から `owner` へ辿るポップアップの項目のどれかが灰色なら `true` @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
-fn popup_path_grayed(win: &Windows, sub: u32, owner: u32) -> bool {
-    let menus = &win.user32.menus;
+fn popup_path_grayed(ctx: &Ctx<'_, '_, User>, sub: u32, owner: u32) -> bool {
+    let menus = &ctx.dll().menus;
     let mut pending = vec![(sub, false)];
     while let Some((at, grayed)) = pending.pop() {
         if at == owner {
@@ -332,10 +336,10 @@ fn popup_path_grayed(win: &Windows, sub: u32, owner: u32) -> bool {
 /// - 前: なし
 /// - 拒む: ウィンドウのメニューか番号の場所が `before` と違えば、[`place`] の拒むものなら `End`
 /// - 後: 同じなら `Ok(())` @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
-pub fn same_place(win: &Windows, hwnd: Hwnd, cmd: u16, before: (u32, Place)) -> Result<(), End> {
+pub fn same_place(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, cmd: u16, before: (u32, Place)) -> Result<(), End> {
     const API: &str = "TranslateAcceleratorA";
-    let menu = win.user32.window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle);
-    if menu != Some(before.0) || place(win, before.0, cmd)? != before.1 {
+    let menu = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle);
+    if menu != Some(before.0) || place(ctx, before.0, cmd)? != before.1 {
         return Err(unsupported(API, "メニューの知らせの手続きが変えたメニュー"));
     }
     Ok(())
@@ -347,12 +351,13 @@ pub fn same_place(win: &Windows, hwnd: Hwnd, cmd: u16, before: (u32, Place)) -> 
 /// - 前: なし
 /// - 拒む: 読めない MSG、WM_SYSCHAR、表でない値と NULL のウィンドウの組、ウィンドウでない値、他のスレッドのウィンドウ、修飾のキーを押したスレッド、[`matching`] の拒むもの、システムメニューの番号、無効か最小化したウィンドウ、マウスを捕まえたウィンドウのあるとき、[`place`] の拒むもの、列を処理できなければ `End`
 /// - 後: WM_KEYDOWN・WM_SYSKEYDOWN・WM_CHAR の他は 0。表でない値は ERROR_INVALID_ACCEL_HANDLE で 0。NULL のウィンドウと合わないキーは 0。合えば上の (モジュールの説明の) 順にメッセージを送って 1。どれも他に最後のエラーは変えない @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — メッセージを送る途中で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メッセージを送る途中で止まる
 /// - 順序: WM_INITMENU → WM_INITMENUPOPUP → WM_COMMAND → WM_UNINITMENUPOPUP @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
-fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, table, msg]: [u32; 3]) -> Result<Reply, End> {
+fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, table, msg): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "TranslateAcceleratorA";
-    let Ok([_, message, wparam]) = abi::read_value::<[u32; 3]>(win.core.process, env, Va::new(msg)).or_fault()? else {
+    let Ok([_, message, wparam]) = abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), Va::new(msg)).or_fault()? else {
         return Err(unsupported(API, "読めない MSG"));
     };
     let input = match message {
@@ -361,20 +366,20 @@ fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, 
         WM_SYSCHAR => return Err(unsupported(API, "WM_SYSCHAR")),
         _ => return Ok(Reply::Return(0)),
     };
-    let Some(rows) = win.user32.accels.rows(table) else {
+    let Some(rows) = ctx.dll().accels.rows(table) else {
         if hwnd == 0 {
             return Err(unsupported(API, "表でない値と NULL のウィンドウの組"));
         }
-        return win.fail(env, at.thread, WinError::INVALID_ACCEL_HANDLE, 0);
+        return ctx.fail(WinError::INVALID_ACCEL_HANDLE, 0);
     };
     if hwnd == 0 {
         return Ok(Reply::Return(0));
     }
-    let window = win.user32.window(hwnd).ok_or(unsupported(API, "ウィンドウでない値"))?;
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, "ウィンドウでない値"))?;
     if window.thread != at.thread {
         return Err(unsupported(API, "他のスレッドのウィンドウ"));
     }
-    let keys = win.user32.queues.get(&at.thread).map(|queue| &queue.keys);
+    let keys = ctx.dll().queues.get(&at.thread).map(|queue| &queue.keys);
     if keys.is_some_and(|keys| [VK_SHIFT, VK_CONTROL, VK_MENU].iter().any(|&vk| keys.down(vk))) {
         return Err(unsupported(API, "修飾のキーを押したスレッド"));
     }
@@ -387,13 +392,13 @@ fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, 
     if window.style & (WS_DISABLED | WS_MINIMIZE) != 0 {
         return Err(unsupported(API, "無効か最小化したウィンドウ"));
     }
-    if win.user32.desktop.capture.is_some() {
+    if ctx.dll().desktop.capture.is_some() {
         return Err(unsupported(API, "マウスを捕まえたウィンドウのあるとき"));
     }
     let target = Hwnd(hwnd);
     let command = Step::Send(Send::values(target, WM_COMMAND, FROM_ACCELERATOR | u32::from(cmd), 0));
     let place = match window.menu.as_ref().map(|menu| menu.handle) {
-        Some(menu) => Some((menu, place(win, menu, cmd)?)),
+        Some(menu) => Some((menu, place(ctx, menu, cmd)?)),
         None => None,
     };
     let kept = |found| Check::SamePlace { hwnd: target, cmd, before: found };
@@ -407,5 +412,5 @@ fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, 
             if grayed { vec![init(found), popup, uninit] } else { vec![init(found), popup, command, uninit] }
         }
     };
-    seq::run(win, env, at.thread, steps, Done::Value(1))
+    seq::run(ctx, at.thread, steps, Done::Value(1))
 }

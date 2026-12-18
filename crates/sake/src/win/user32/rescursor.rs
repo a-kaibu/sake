@@ -20,7 +20,10 @@ use crate::guest::Va;
 use crate::pe::{Data, Key};
 use crate::win::api::{At, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::ctx::Ctx;
+use crate::win::{Core, Env, Reply};
+use kome::ProcessId;
+use super::User;
 
 /// RT_CURSOR。
 const RT_CURSOR: u16 = 1;
@@ -63,8 +66,8 @@ pub(crate) enum Hash {
 /// - 後: HIWORD が 0 なら番号、`Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前。読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::findres findres::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
-fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Name, End> {
-    let text = match super::api::name(win, env, at, api, name)? {
+fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Name, End> {
+    let text = match super::api::guest_name(process, env, at, api, name)? {
         Ok(Ok(text)) => text,
         Ok(Err(id)) => return Ok(Name::Key(Key::Id(id))),
         Err(reply) => return Ok(Name::Raise(reply)),
@@ -89,11 +92,24 @@ fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: 
 /// - 後: 名前か番号の鍵、読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::findres findres::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
-pub(crate) fn key_of(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
-    Ok(match read_name(win, env, at, api, name, hash)? {
+pub(crate) fn key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
+    Ok(match read_name(process, env, at, api, name, hash)? {
         Name::Key(key) => Ok(key),
         Name::Raise(reply) => Err(reply),
     })
+}
+
+/// 文脈のスレッドから読む資源の名前 ([`key_of`]。`#` で始まる名前は断る)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`key_of`] の拒むもの
+/// - 後: [`key_of`] と同じ @test(the_rescursor_scenario_translated_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+fn name_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<Key, Reply>, End> {
+    let at = ctx.at();
+    key_of(ctx.process(), ctx.env(), at, api, name, Hash::Refuse)
 }
 
 /// "#" の後の十進の数字の番号。
@@ -122,8 +138,8 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
 /// - 前: なし
 /// - 拒む: 資源のディレクトリの無いモジュールか、複数の言語なら `End`
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
-pub(super) fn single(win: &Windows, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
-    let Some(Some(resources)) = win.resources_of(module) else {
+pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
+    let Some(Some(resources)) = core.resources_of(module) else {
         return Err(unsupported(api, "資源のディレクトリの無いモジュール"));
     };
     one_language(api, resources.languages(&Key::Id(kind), name))
@@ -149,11 +165,11 @@ pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Opti
 /// - 前: なし
 /// - 拒む: [`read_name`] の拒むものなら `End`
 /// - 後: (モジュール、名前) か、名前を読めなかったときの access violation の答え @test(sake::accel accel::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読む途中で止まる
-pub(super) fn resource_key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
-    let module = if module == 0 { win.core.image_base } else { module };
-    Ok(key_of(win, env, at, api, name, Hash::Refuse)?.map(|key| (module, key)))
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+pub(super) fn resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
+    let module = if module == 0 { ctx.core().image_base } else { module };
+    Ok(name_key(ctx, api, name)?.map(|key| (module, key)))
 }
 
 /// 表の資源 (アクセラレータの表・メニュー) の読む最も大きいバイト数。
@@ -167,15 +183,15 @@ const TABLE_LIMIT: u32 = 0x1_0000;
 /// - 後: 在れば内容のバイト、無ければ `None` @test(sake::accel accel::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読む途中で止まる
-pub(super) fn table_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Vec<u8>>, End> {
-    let Some(data) = single(win, api, module, kind, name)? else {
+pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Vec<u8>>, End> {
+    let Some(data) = single(core, api, module, kind, name)? else {
         return Ok(None);
     };
     if data.size > TABLE_LIMIT {
         return Err(unsupported(api, "大きすぎる表の資源"));
     }
     let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if abi::read_into(win.core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
+    if abi::read_into(core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, "読めない表の資源"));
     }
     Ok(Some(bytes))
@@ -189,13 +205,13 @@ pub(super) fn table_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, m
 /// - 後: 内容のバイト @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読む途中で止まる
-fn bytes_of(win: &Windows, env: &mut Env<'_>, module: u32, data: Data) -> Result<Vec<u8>, End> {
+fn bytes_of(core: &Core, env: &mut Env<'_>, module: u32, data: Data) -> Result<Vec<u8>, End> {
     const API: &str = "LoadCursorA";
     if data.size > IMAGE_LIMIT {
         return Err(unsupported(API, "大きすぎる資源のカーソル"));
     }
     let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if abi::read_into(win.core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
+    if abi::read_into(core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない資源のカーソル"));
     }
     Ok(bytes)
@@ -276,28 +292,29 @@ fn shape(image: &[u8]) -> Result<Cursor, End> {
 /// - 前: なし
 /// - 拒む: [`read_name`]・[`single`]・[`image_id`]・[`shape`] の拒むもの、像の無い組、ハンドルが尽きれば `End`
 /// - 後: 在る組は最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドルを返す。無い組は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND @test(the_rescursor_scenario_translated_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 名前と内容を読むか最後のエラーを書く途中で止まる
-pub(super) fn load(win: &mut Windows, env: &mut Env<'_>, at: At, module: u32, name: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前と内容を読むか最後のエラーを書く途中で止まる
+pub(super) fn load(ctx: &mut Ctx<'_, '_, User>, module: u32, name: u32) -> Result<Reply, End> {
     const API: &str = "LoadCursorA";
-    let key = match key_of(win, env, at, API, name, Hash::Refuse)? {
+    let key = match name_key(ctx, API, name)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    if let Some(handle) = win.user32.cursors.loaded.get(&(module, key.clone())).copied() {
-        return win.fail(env, at.thread, WinError::SUCCESS, handle.0);
+    if let Some(handle) = ctx.dll().cursors.loaded.get(&(module, key.clone())).copied() {
+        return ctx.fail(WinError::SUCCESS, handle.0);
     }
-    let Some(group) = single(win, API, module, RT_GROUP_CURSOR, &key)? else {
-        return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0);
+    let (user, core, env) = ctx.parts();
+    let Some(group) = single(core, API, module, RT_GROUP_CURSOR, &key)? else {
+        return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     };
-    let id = image_id(&bytes_of(win, env, module, group)?)?;
-    let Some(image) = single(win, API, module, RT_CURSOR, &Key::Id(id))? else {
+    let id = image_id(&bytes_of(core, env, module, group)?)?;
+    let Some(image) = single(core, API, module, RT_CURSOR, &Key::Id(id))? else {
         return Err(unsupported(API, "像の無いカーソルの組"));
     };
-    let cursor = shape(&bytes_of(win, env, module, image)?)?;
-    let handle = win.user32.cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
-    win.user32.cursors.loaded.insert((module, key), handle);
-    win.fail(env, at.thread, WinError::SUCCESS, handle.0)
+    let cursor = shape(&bytes_of(core, env, module, image)?)?;
+    let handle = user.cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
+    user.cursors.loaded.insert((module, key), handle);
+    ctx.fail(WinError::SUCCESS, handle.0)
 }
 
 /// 共有の資源のアイコンか。
@@ -306,8 +323,8 @@ pub(super) fn load(win: &mut Windows, env: &mut Env<'_>, at: At, module: u32, na
 /// - 前: なし
 /// - 後: LoadIconA が資源のアイコンの組に振った共有のハンドルなら真 @test(the_resicon_scenario_translated_matches_windows)
 #[must_use]
-pub fn is_loaded_icon(win: &Windows, handle: Hcursor) -> bool {
-    win.user32.cursors.icons.values().any(|loaded| *loaded == handle)
+pub fn is_loaded_icon(user: &User, handle: Hcursor) -> bool {
+    user.cursors.icons.values().any(|loaded| *loaded == handle)
 }
 
 /// 共有の資源のカーソルか。
@@ -316,8 +333,8 @@ pub fn is_loaded_icon(win: &Windows, handle: Hcursor) -> bool {
 /// - 前: なし
 /// - 後: LoadCursorA が資源から作った共有のハンドルなら真 @test(the_rescursor_scenario_translated_matches_windows)
 #[must_use]
-pub fn is_loaded(win: &Windows, handle: Hcursor) -> bool {
-    win.user32.cursors.loaded.values().any(|loaded| *loaded == handle)
+pub fn is_loaded(user: &User, handle: Hcursor) -> bool {
+    user.cursors.loaded.values().any(|loaded| *loaded == handle)
 }
 
 /// LoadIconA(モジュール, 名前) の資源のディレクトリのあるモジュール。
@@ -326,20 +343,20 @@ pub fn is_loaded(win: &Windows, handle: Hcursor) -> bool {
 /// - 前: なし
 /// - 拒む: [`read_name`]・[`single`] の拒むもの、ハンドルが尽きれば `End`
 /// - 後: 在るアイコンの組は最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドルを返す (番号と名前は別の組なら別のハンドル)。無い組 (像の番号も) とアイコンの組の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND @test(the_rescursor_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
-pub(super) fn load_icon(win: &mut Windows, env: &mut Env<'_>, at: At, module: u32, name: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+pub(super) fn load_icon(ctx: &mut Ctx<'_, '_, User>, module: u32, name: u32) -> Result<Reply, End> {
     const API: &str = "LoadIconA";
-    let key = match key_of(win, env, at, API, name, Hash::Refuse)? {
+    let key = match name_key(ctx, API, name)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    if let Some(handle) = win.user32.cursors.icons.get(&(module, key.clone())).copied() {
-        return win.fail(env, at.thread, WinError::SUCCESS, handle.0);
+    if let Some(handle) = ctx.dll().cursors.icons.get(&(module, key.clone())).copied() {
+        return ctx.fail(WinError::SUCCESS, handle.0);
     }
-    if single(win, API, module, RT_GROUP_ICON, &key)?.is_none() {
-        return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0);
+    if single(ctx.core(), API, module, RT_GROUP_ICON, &key)?.is_none() {
+        return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }
-    let handle = win.user32.cursors.insert_icon(module, key).ok_or(unsupported(API, "尽きたアイコンのハンドル"))?;
-    win.fail(env, at.thread, WinError::SUCCESS, handle.0)
+    let handle = ctx.dll_mut().cursors.insert_icon(module, key).ok_or(unsupported(API, "尽きたアイコンのハンドル"))?;
+    ctx.fail(WinError::SUCCESS, handle.0)
 }

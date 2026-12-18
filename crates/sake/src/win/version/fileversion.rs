@@ -12,10 +12,12 @@
 //!   長さの出力に 0 を書き、値の出力は触らない。
 
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::folders::{Named, read_name, read_path};
-use crate::win::{Env, Reply, Windows};
+use crate::win::kernel32::folders::{Named, read_name};
+use crate::win::ctx::Ctx;
+use crate::win::version::Version;
+use crate::win::{Reply};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Create, HostPath, OpenHow, StorageError};
@@ -53,25 +55,25 @@ enum Target {
 /// - 前: なし
 /// - 拒む: 誤りのある名前、途中の無い道筋、実行ファイルでない在るファイル、版の情報が一つの言語の一つでない実行ファイル、壊れた資源は `api` の `Unsupported`
 /// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND の `Fail` @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前と資源を読む途中で止まる (ゲストのメモリは読むだけ)
-fn target(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Target, End> {
-    let path = match read_path(win, env, at, api, name)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前と資源を読む途中で止まる (ゲストのメモリは読むだけ)
+fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Result<Target, End> {
+    let path = match super::needs::read_path(ctx, api, name)? {
         Named::Path(path) => path,
         Named::Fail(_) => return Err(unsupported(api, "誤りのある名前")),
         Named::Raise(reply) => return Ok(Target::Raise(reply)),
     };
-    if path.folded() != HostPath::new(vec![win.exe_file_name().to_owned()]).folded() {
-        return match env.host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
+    if path.folded() != HostPath::new(vec![super::needs::exe_file_name(ctx)]).folded() {
+        return match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
             Err(StorageError::NotFound) => Ok(Target::Fail(WinError::FILE_NOT_FOUND)),
             Ok(opened) => {
-                env.host.close(opened.file);
+                ctx.env().host.close(opened.file);
                 Err(unsupported(api, "実行ファイルでないファイル"))
             }
             Err(_) => Err(unsupported(api, "開けないファイル")),
         };
     }
-    let Some(Some(resources)) = win.resources_of(win.core.image_base) else {
+    let Some(Some(resources)) = ctx.core().resources_of(ctx.core().image_base) else {
         return Err(unsupported(api, "資源のディレクトリの無い実行ファイル"));
     };
     let mut found = Vec::new();
@@ -88,8 +90,8 @@ fn target(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32
         return Err(unsupported(api, "大きすぎる版の情報"));
     }
     let mut bytes = vec![0u8; usize::try_from(data.size).unwrap_or(0)];
-    let from = Va::new(win.core.image_base.wrapping_add(data.rva));
-    if abi::read_into(win.core.process, env, from, &mut bytes).or_fault()?.is_err() {
+    let from = Va::new(ctx.core().image_base.wrapping_add(data.rva));
+    if abi::read_into(ctx.process(), ctx.env(), from, &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, "読めない版の情報"));
     }
     if node_len(&bytes) != Some(bytes.len()) {
@@ -111,23 +113,23 @@ const fn full_size(len: u32) -> u32 {
 /// - 前: なし
 /// - 拒む: `target` の拒むファイル、書けないハンドルの出力は `Unsupported`
 /// - 後: ハンドルの出力に 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — ハンドルを書いた後で最後のエラーを書く途中で止まる
-fn get_file_version_info_size_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, handle]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ハンドルを書いた後で最後のエラーを書く途中で止まる
+fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetFileVersionInfoSizeA";
-    let found = target(win, env, at, API, name)?;
+    let found = target(ctx, API, name)?;
     if let Target::Raise(reply) = found {
         return Ok(reply);
     }
-    if abi::write_u32(win.core.process, env, Va::new(handle), 0).or_fault()?.is_err() {
+    if abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), 0).or_fault()?.is_err() {
         return Err(unsupported(API, "書けないハンドルの出力"));
     }
     match found {
         Target::Own(bytes) => {
-            win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+            ctx.set_last_error(WinError::SUCCESS)?;
             Ok(Reply::Return(full_size(u32::try_from(bytes.len()).unwrap_or(u32::MAX))))
         }
-        Target::Fail(error) => win.fail(env, at.thread, error, 0),
+        Target::Fail(error) => ctx.fail(error, 0),
         Target::Raise(reply) => Ok(reply),
     }
 }
@@ -136,27 +138,27 @@ fn get_file_version_info_size_a(win: &mut Windows, env: &mut Env<'_>, at: At, [n
 /// - 前: なし
 /// - 拒む: `target` の拒むファイル、無いファイル、資源より大きく全ての大きさと違う入れ物、書けない入れ物は `Unsupported`
 /// - 後: 入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0。資源より小さければ何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 写した後で最後のエラーを書く途中で止まる
-fn get_file_version_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, _handle, size, data]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写した後で最後のエラーを書く途中で止まる
+fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetFileVersionInfoA";
-    let mut bytes = match target(win, env, at, API, name)? {
+    let mut bytes = match target(ctx, API, name)? {
         Target::Own(bytes) => bytes,
         Target::Fail(_) => return Err(unsupported(API, "無いファイル")),
         Target::Raise(reply) => return Ok(reply),
     };
     let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
     if size < len {
-        return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, FALSE);
+        return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
     }
     if size != full_size(len) {
         return Err(unsupported(API, "資源より大きく全ての大きさと違う入れ物"));
     }
     bytes.extend_from_slice(&SIGNATURE);
-    if abi::write_bytes(win.core.process, env, Va::new(data), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(data), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない入れ物"));
     }
-    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -282,14 +284,15 @@ const SUB_LIMIT: usize = 259;
 /// - 前: なし
 /// - 拒む: NULL の入れ物か道筋、ASCII でない道筋、"FE2X" の印の無い入れ物、壊れた木、空か ASCII でない文字の値、読めないか書けない場所は `Unsupported`
 /// - 後: 見つかれば値の位置 (文字の値は ANSI の写しを書いたその位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 写しと出力を書いた後で最後のエラーを書く途中で止まる
-fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, value, len]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写しと出力を書いた後で最後のエラーを書く途中で止まる
+fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "VerQueryValueA";
     if block == 0 {
         return Err(unsupported(API, "NULL の入れ物"));
     }
-    let path = match read_name(win.core.process, env, at, API, sub)? {
+    let path = match read_name(ctx.process(), ctx.env(), at, API, sub)? {
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };
@@ -297,12 +300,12 @@ fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, 
         return Err(unsupported(API, "長いか ASCII でない道筋"));
     }
     let mut head = [0u8; 2];
-    if abi::read_into(win.core.process, env, Va::new(block), &mut head).or_fault()?.is_err() {
+    if abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut head).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない入れ物"));
     }
     let tree_len = usize::from(u16::from_le_bytes(head));
     let mut tree = vec![0u8; tree_len.saturating_add(SIGNATURE.len())];
-    if abi::read_into(win.core.process, env, Va::new(block), &mut tree).or_fault()?.is_err() {
+    if abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut tree).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない入れ物"));
     }
     if tree.get(tree_len..) != Some(SIGNATURE.as_slice()) {
@@ -310,29 +313,29 @@ fn ver_query_value_a(win: &mut Windows, env: &mut Env<'_>, at: At, [block, sub, 
     }
     tree.truncate(tree_len);
     let Some(found) = find(&tree, &path).map_err(|()| unsupported(API, "壊れた版の情報"))? else {
-        if abi::write_u32(win.core.process, env, Va::new(len), 0).or_fault()?.is_err() {
+        if abi::write_u32(ctx.process(), ctx.env(), Va::new(len), 0).or_fault()?.is_err() {
             return Err(unsupported(API, "書けない長さの出力"));
         }
-        return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, FALSE);
+        return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, FALSE);
     };
     let offset = if found.text {
         let ansi = ansi_text(&tree, found).ok_or(unsupported(API, "空か ASCII でない文字の値"))?;
         let copy = found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len())).ok_or(unsupported(API, "値の位置"))?;
         let copy = u32::try_from(copy).map_err(|_| unsupported(API, "値の位置"))?;
-        if abi::write_bytes(win.core.process, env, Va::new(block.wrapping_add(copy)), &ansi).or_fault()?.is_err() {
+        if abi::write_bytes(ctx.process(), ctx.env(), Va::new(block.wrapping_add(copy)), &ansi).or_fault()?.is_err() {
             return Err(unsupported(API, "書けない入れ物"));
         }
         copy
     } else {
         u32::try_from(found.at).map_err(|_| unsupported(API, "値の位置"))?
     };
-    if abi::write_u32(win.core.process, env, Va::new(value), block.wrapping_add(offset)).or_fault()?.is_err() {
+    if abi::write_u32(ctx.process(), ctx.env(), Va::new(value), block.wrapping_add(offset)).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない値の出力"));
     }
-    if abi::write_u32(win.core.process, env, Va::new(len), u32::from(found.len)).or_fault()?.is_err() {
+    if abi::write_u32(ctx.process(), ctx.env(), Va::new(len), u32::from(found.len)).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない長さの出力"));
     }
-    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
 }
 

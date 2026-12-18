@@ -4,6 +4,8 @@
 //! 96 DPI の Windows 実機で、題名の欄のある枠は左右と下が 8、上が 8 + 題名の欄の 23。
 //! WS_THICKFRAME だけの枠は 7。点の移動と枠の拡張は 32 ビットで回る。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::api::window_or_fail;
 use super::input::SCREEN;
@@ -12,7 +14,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FirstUse, Measured, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows, access_violation};
+use crate::win::{Reply, access_violation};
 
 /// 枠の大きさの関数。
 pub static APIS: [Api; 8] = [
@@ -418,9 +420,9 @@ pub fn min_max(insets: Insets) -> Vec<u8> {
 /// - 前: なし
 /// - 拒む: 測った範囲の外の番号、最後のエラーを 0 以外へ変える番号の一度だけの準備、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
 /// - 後: 測った値を返す。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env, win.user32 — 準備を済ませた後で最後のエラーを書く途中で止まる
-fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 準備を済ませた後で最後のエラーを書く途中で止まる
+fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<Reply, End> {
     const API: &str = "GetSystemMetrics";
     let index = index.cast_signed();
     let found = MEASURED_METRICS.partition_point(|metric| metric.last < index);
@@ -431,15 +433,15 @@ fn get_system_metrics(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u3
         return Err(unsupported(API, "測った範囲の外の番号"));
     };
     let value = metric.value.cast_unsigned();
-    let (called, sized) = metric_preparation(win.user32.metrics, index, role(index))?;
+    let (called, sized) = metric_preparation(ctx.dll().metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
         (true, Some(_)) => return Err(unsupported(API, "最後のエラーを変える番号の一度だけの準備")),
         (false, error) => error,
     };
-    win.user32.metrics.finish_metric(index, sized);
+    ctx.dll_mut().metrics.finish_metric(index, sized);
     match error {
-        Some(error) => win.fail(env, at.thread, error, value),
+        Some(error) => ctx.fail(error, value),
         None => Ok(Reply::Return(value)),
     }
 }
@@ -476,26 +478,28 @@ fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 読み書きできれば広げた長方形を書いて TRUE。できなければ access violation
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn grow(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, insets: Insets) -> Result<Reply, End> {
-    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win.core.process, env, Va::new(addr)).or_fault()? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn grow(ctx: &mut Ctx<'_, '_, User>, addr: u32, insets: Insets) -> Result<Reply, End> {
+    let at = ctx.at();
+    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(ctx.core().process, ctx.env(), Va::new(addr)).or_fault()? {
         Ok(fields) => fields.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    write_rect(win, env, at, addr, insets.window(Rect { left, top, right, bottom }), TRUE)
+    let at = ctx.at();
+    write_rect(ctx, at, addr, insets.window(Rect { left, top, right, bottom }), TRUE)
 }
 
-/// `addr` へ長方形 `rect` を書き、`value` を返す。
+/// `addr` へ長方形 `rect` を書き、`value` を返す。書けなければ `at` の呼び出しの例外。
 ///
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 書ければ `value`、書けなければ access violation @test(the_frame_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn write_rect(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, rect: Rect, value: u32) -> Result<Reply, End> {
-    match abi::write_bytes(win.core.process, env, Va::new(addr), &rect.bytes()).or_fault()? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn write_rect(ctx: &mut Ctx<'_, '_, User>, at: At, addr: u32, rect: Rect, value: u32) -> Result<Reply, End> {
+    match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &rect.bytes()).or_fault()? {
         Ok(()) => Ok(Reply::Return(value)),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
     }
@@ -505,20 +509,22 @@ pub(super) fn write_rect(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, re
 /// - 前: なし
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: 長方形をその様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備がまだなら済ませて 0 にし、他は変えない。読み書きできなければ access violation @test(sake::onceadjustex onceadjustex::the_default_host_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env, win.user32 — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
-fn adjust_window_rect_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
-    adjust("AdjustWindowRectEx", win, env, at, [rect, style, menu, ex_style])
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
+fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_style): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    adjust("AdjustWindowRectEx", ctx, at, [rect, style, menu, ex_style])
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: 拡張の様式を 0 にした AdjustWindowRectEx と同じ。ただしプロセスで最初の GetSystemMetrics の準備がまだなら済ませて、最後のエラーを 0 にする @test(sake::onceadjust onceadjust::the_default_host_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env, win.user32 — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
-fn adjust_window_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style, menu]: [u32; 3]) -> Result<Reply, End> {
-    adjust("AdjustWindowRect", win, env, at, [rect, style, menu, 0])
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
+fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    adjust("AdjustWindowRect", ctx, at, [rect, style, menu, 0])
 }
 
 /// AdjustWindowRect・AdjustWindowRectEx (`api`) の共通の処理。
@@ -527,14 +533,14 @@ fn adjust_window_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style
 /// - 前: なし
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: プロセスで最初の GetSystemMetrics の準備がまだなら済ませて最後のエラーを 0 にし、長方形をその様式の枠だけ広げて TRUE。読み書きできなければ access violation @test(sake::onceadjust onceadjust::the_default_host_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env, win.user32 — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
-fn adjust(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
+fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
     let insets = insets(api, style, ex_style, menu != 0)?;
-    if win.user32.metrics.first(api)? {
-        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    if ctx.dll_mut().metrics.first(api)? {
+        ctx.set_last_error(WinError::SUCCESS)?;
     }
-    grow(win, env, at, rect, insets)
+    grow(ctx, rect, insets)
 }
 
 /// `hwnd` の長方形 (`pick` が選ぶ) を `rect` に書く。
@@ -543,35 +549,38 @@ fn adjust(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At, [rect
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば選んだ長方形を書いて TRUE。書けなければ access violation
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーか長方形を書く途中で止まる
-fn put_rect(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
-    let window = match window_or_fail(win, env, at, hwnd, 0)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーか長方形を書く途中で止まる
+fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
+    let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
     let picked = pick(window);
-    write_rect(win, env, at, rect, picked, TRUE)
+    let at = ctx.at();
+    write_rect(ctx, at, rect, picked, TRUE)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 画面の座標のウィンドウの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_window_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [u32; 2]) -> Result<Reply, End> {
-    put_rect(win, env, at, hwnd, rect, |window| window.window)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
+    put_rect(ctx, hwnd, rect, |window| window.window)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_client_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [u32; 2]) -> Result<Reply, End> {
-    put_rect(win, env, at, hwnd, rect, |window| {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
+    put_rect(ctx, hwnd, rect, |window| {
         let (width, height) = window.client.size();
         Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() }
     })
@@ -581,20 +590,22 @@ fn get_client_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, rect]: [
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点にクライアントの左上の画面の座標を足して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn client_to_screen(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, point]: [u32; 2]) -> Result<Reply, End> {
-    move_point(win, env, at, hwnd, point, Rect::to_screen)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn client_to_screen(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
+    move_point(ctx, hwnd, point, Rect::to_screen)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点からクライアントの左上の画面の座標を引いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn screen_to_client(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, point]: [u32; 2]) -> Result<Reply, End> {
-    move_point(win, env, at, hwnd, point, Rect::to_client)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn screen_to_client(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
+    move_point(ctx, hwnd, point, Rect::to_client)
 }
 
 /// クライアントの左上を原点として点の座標を変換する。
@@ -603,19 +614,20 @@ fn screen_to_client(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, point]:
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点を動かして TRUE (32 ビットで回る)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn move_point(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, point: u32, convert: fn(Rect, Point) -> Point) -> Result<Reply, End> {
-    let client = match window_or_fail(win, env, at, hwnd, 0)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn move_point(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, point: u32, convert: fn(Rect, Point) -> Point) -> Result<Reply, End> {
+    let at = ctx.at();
+    let client = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window.client,
         Err(reply) => return Ok(reply),
     };
-    let [x, y] = match abi::read_value::<[u32; 2]>(win.core.process, env, Va::new(point)).or_fault()? {
+    let [x, y] = match abi::read_value::<[u32; 2]>(ctx.core().process, ctx.env(), Va::new(point)).or_fault()? {
         Ok(words) => words.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
     let moved = convert(client, Point { x, y });
-    write_point(win, env, at, point, [moved.x, moved.y])
+    write_point(ctx, point, [moved.x, moved.y])
 }
 
 /// POINT を書いて TRUE。書けなければ access violation。
@@ -624,11 +636,12 @@ fn move_point(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, point: u3
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: `addr` へ x と y を書いて TRUE。書けなければ access violation
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn write_point(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, point: [i32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2]) -> Result<Reply, End> {
+    let at = ctx.at();
     let bytes: Vec<u8> = point.iter().flat_map(|value| value.to_le_bytes()).collect();
-    match abi::write_bytes(win.core.process, env, Va::new(addr), &bytes).or_fault()? {
+    match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &bytes).or_fault()? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
     }
@@ -638,11 +651,12 @@ pub(super) fn write_point(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, p
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: あるウィンドウには作成に渡したメニュー (無ければ 0。最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn get_menu(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    match window_or_fail(win, env, at, hwnd, 0)? {
-        Ok(_) => Ok(Reply::Return(win.user32.window(hwnd).and_then(|window| window.menu.as_ref()).map_or(0, |menu| menu.handle))),
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    let _at = ctx.at();
+    match window_or_fail(ctx, hwnd, 0)? {
+        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd).and_then(|window| window.menu.as_ref()).map_or(0, |menu| menu.handle))),
         Err(reply) => Ok(reply),
     }
 }

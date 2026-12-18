@@ -1,0 +1,128 @@
+//! user32 が他の DLL とプロセス全体に頼むこと。user32 の処理の関数が自分の状態 ([`super::User`]) と
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+
+use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::surface::Region;
+
+use super::{Hwnd, User};
+
+/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC を作れなければ `Limit(Objects)`
+/// - 後: 新しいウィンドウの DC @test(sake::owndc owndc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Hgdi, End> {
+    let (win, _) = ctx.whole();
+    win.gdi32.window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
+}
+
+/// 画面の DC を gdi32 に作る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: DC を作れなければ `Limit(Objects)`
+/// - 後: 新しい画面の DC @test(sake::screen screen::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, User>) -> Result<Hgdi, End> {
+    let (win, _) = ctx.whole();
+    win.gdi32.screen_dc().ok_or(End::Limit(kome::Resource::Objects))
+}
+
+/// `dc` が画面の DC か。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: gdi32 の画面の DC なら真 @test(sake::screen screen::the_default_host_matches_windows)
+pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
+    ctx.view().gdi32.is_screen(dc)
+}
+
+/// DC を gdi32 から消す。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: DC が無い。あって消したなら真 @test(sake::owndc owndc::the_default_host_matches_windows)
+/// - 変える: ctx
+#[must_use]
+pub(super) fn remove_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) -> bool {
+    let (win, _) = ctx.whole();
+    win.gdi32.remove(dc).is_some()
+}
+
+/// ウィンドウの DC の描ける範囲を `system` にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: そういう DC が無ければ内部の不変条件の違反
+/// - 後: DC の描ける範囲が `system` @test(sake::owndc owndc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, system: Region) -> Result<(), End> {
+    let (win, _) = ctx.whole();
+    win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.system = Some(system);
+    Ok(())
+}
+
+/// 大域のアトムの表 (kernel32) に名前を足す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 名前のアトム (あれば参照を一つ増やす)。番号か参照の数が尽きれば `None` @test(the_atoms_scenario_translated_matches_windows)
+/// - 変える: ctx
+pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
+    let (win, _) = ctx.whole();
+    win.kernel32.atoms.add(name)
+}
+
+/// 大域のアトムの表 (kernel32) で名前を探す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 無ければ `None`
+/// - 後: 名前のアトム @test(the_atoms_scenario_translated_matches_windows)
+pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
+    ctx.view().kernel32.atoms.find(name)
+}
+
+/// 大域のアトムの表 (kernel32) のアトムの参照を一つ減らす。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 参照が減る。0 になれば消える @test(the_atoms_scenario_translated_matches_windows)
+/// - 変える: ctx
+pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
+    let (win, _) = ctx.whole();
+    win.kernel32.atoms.delete(atom);
+}
+
+/// 壊したウィンドウのプロパティの、名前で付けたものの大域のアトムを放す ([`super::atoms::release_props`])。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
+/// - 変える: ctx
+pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::Prop]) {
+    let (win, _) = ctx.whole();
+    super::atoms::release_props(&mut win.kernel32.atoms, props);
+}
+
+/// gdi32 の DC `dc` でクライアント (`width` × `height`) をブラシ `brush` で塗る (WM_ERASEBKGND の既定の処理)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`crate::win::gdi32::erase_background`] の拒むもの
+/// - 後: [`crate::win::gdi32::erase_background`] と同じ @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`crate::win::gdi32::erase_background`] に従う
+pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::erase_background(&mut Ctx::new(win, env, at), dc, brush, width, height)
+}

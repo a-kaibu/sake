@@ -4,14 +4,16 @@
 //! 自分のスレッドのウィンドウへは WM_GETTEXT・WM_GETTEXTLENGTH を送り、手続きの答えを返す。既定の処理は
 //! 覚えている題名を写す。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::Hwnd;
 use super::api::{send, window_or_fail};
 use crate::end::End;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Then};
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 
 /// 題名を読む関数。
 pub static APIS: [Api; 2] = [
@@ -28,19 +30,20 @@ pub(super) const WM_GETTEXTLENGTH: u32 = 0x000E;
 /// - 前: なし
 /// - 拒む: 別のスレッドのウィンドウ、0 でない大きさで NULL の入れ物なら `Unsupported`
 /// - 後: 大きさが 0 でなければ先に入れ物の先頭を 0 にする (書けなければアクセス違反)。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::wintext wintext::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 入れ物の先頭か最後のエラーを書く途中で止まる
-fn get_window_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, buffer, size]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 入れ物の先頭か最後のエラーを書く途中で止まる
+fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     // 大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする (guest/wintext.golden の silent・gone)。
     if size != 0 {
         if buffer == 0 {
             return Err(unsupported("GetWindowTextA", "NULL の入れ物"));
         }
-        if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(buffer), &[0]).or_raise(at)? {
+        if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0]).or_raise(at)? {
             return Ok(reply);
         }
     }
-    let window = match window_or_fail(win, env, at, hwnd, 0)? {
+    let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
@@ -51,24 +54,25 @@ fn get_window_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, buffer
     if size == 0 {
         return Ok(Reply::Return(0));
     }
-    send(win, Hwnd(hwnd), WM_GETTEXT, Arg::Value(size), Arg::Value(buffer), Then::Result)
+    send(ctx, Hwnd(hwnd), WM_GETTEXT, Arg::Value(size), Arg::Value(buffer), Then::Result)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 別のスレッドのウィンドウなら `Unsupported`
 /// - 後: WM_GETTEXTLENGTH を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::wintext wintext::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn get_window_text_length_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    let window = match window_or_fail(win, env, at, hwnd, 0)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
     if window.thread != at.thread {
         return Err(unsupported("GetWindowTextLengthA", "別のスレッドのウィンドウ"));
     }
-    send(win, Hwnd(hwnd), WM_GETTEXTLENGTH, Arg::Value(0), Arg::Value(0), Then::Result)
+    send(ctx, Hwnd(hwnd), WM_GETTEXTLENGTH, Arg::Value(0), Arg::Value(0), Then::Result)
 }
 
 /// DefWindowProcA の WM_GETTEXT: 題名を `size` - 1 バイトまで写して終わりの 0 を書き、写したバイトの数を返す。
@@ -77,15 +81,16 @@ fn get_window_text_length_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]
 /// - 前: なし
 /// - 拒む: 2 バイト文字を含む題名を切り詰めるなら `Unsupported`
 /// - 後: `size` が 0 なら何も書かずに 0、負なら先頭に 0 だけを書いて 0。そうでなければ題名の先頭の min(長さ, `size` - 1) バイトと 0 を書き、その数。書けなければアクセス違反 @test(sake::wintext wintext::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle: Hwnd, size: u32, buffer: u32) -> Result<Reply, End> {
-    let Some(text) = win.user32.window(handle.0).map(|window| window.text.clone()) else {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, size: u32, buffer: u32) -> Result<Reply, End> {
+    let at = ctx.at();
+    let Some(text) = ctx.dll().window(handle.0).map(|window| window.text.clone()) else {
         return Ok(Reply::Return(0));
     };
     // 負の大きさは先頭に終わりの 0 だけを書いて 0 (guest/wintext.golden の direct.negative)。
     if size.cast_signed() < 0 {
-        return match abi::write_bytes(win.core.process, env, Va::new(buffer), &[0]).or_raise(at)? {
+        return match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0]).or_raise(at)? {
             Ok(()) => Ok(Reply::Return(0)),
             Err(reply) => Ok(reply),
         };
@@ -99,7 +104,7 @@ pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle:
     }
     let mut copied = text.get(..count).map(<[u8]>::to_vec).unwrap_or_default();
     copied.push(0);
-    if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(buffer), &copied).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &copied).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(u32::try_from(count).unwrap_or(u32::MAX)))
@@ -110,6 +115,6 @@ pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle:
 /// # 契約
 /// - 前: なし
 /// - 後: 題名のバイトの数 (無いウィンドウは 0) @test(sake::wintext wintext::the_default_host_matches_windows)
-pub(super) fn default_text_length(win: &Windows, handle: Hwnd) -> u32 {
-    win.user32.window(handle.0).map_or(0, |window| u32::try_from(window.text.len()).unwrap_or(u32::MAX))
+pub(super) fn default_text_length(ctx: &Ctx<'_, '_, User>, handle: Hwnd) -> u32 {
+    ctx.dll().window(handle.0).map_or(0, |window| u32::try_from(window.text.len()).unwrap_or(u32::MAX))
 }

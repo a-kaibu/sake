@@ -7,13 +7,15 @@
 //! フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (既定の処理が WM_SIZE を送る) の順に
 //! 送る。見せた後で、DWM の WM_DWMNCRENDERINGCHANGED が届く。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use super::input::{OTHER_APP_THREAD, SWP_ZORDER, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deliver};
 use super::input::api::OTHER_APP_WINDOW;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Hwnd, Rect};
 use crate::end::End;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
-use crate::win::{Env, Reply, Windows};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::Reply;
 
 /// ウィンドウを置く関数。
 pub static APIS: [Api; 4] = [
@@ -48,12 +50,13 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでない、HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
 /// - 後: 移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE。見せた後の WM_DWMNCRENDERINGCHANGED をスレッドへ積む @test(the_sdlwindow_scenario_translated_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 移す先を覚えるか WM_DWMNCRENDERINGCHANGED を積んだ後で列を始める途中で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 移す先を覚えるか WM_DWMNCRENDERINGCHANGED を積んだ後で列を始める途中で止まる
 /// - 順序: 移す先を覚え、WM_DWMNCRENDERINGCHANGED を積んでから列を始める
-fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x, y, cx, cy, flags]: [u32; 7]) -> Result<Reply, End> {
+fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "SetWindowPos";
-    let window = win.user32.window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
     if window.thread != at.thread {
         return Err(unsupported(API, "別のスレッドのウィンドウ"));
     }
@@ -66,14 +69,15 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
     if window.visible || window.window == window.client {
         return Err(unsupported(API, "見えるか枠の無いウィンドウ"));
     }
-    if !win.user32.desktop.focused || win.user32.desktop.active.is_some() {
+    if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
         return Err(unsupported(API, "他のアプリが前面か活性のウィンドウがあるとき"));
     }
     let handle = Hwnd(hwnd);
     let origin = window.window;
     let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.cast_signed()), bottom: origin.top.saturating_add(cy.cast_signed()) };
-    win.user32.placing.insert(handle, target);
-    deliver(win, env, handle, vec![Step::Send(Send::values(handle, WM_DWMNCRENDERINGCHANGED, 1, 0))])?;
+    ctx.dll_mut().placing.insert(handle, target);
+    let (user, core, env) = ctx.parts();
+    deliver(user, core.process, env, handle, vec![Step::Send(Send::values(handle, WM_DWMNCRENDERINGCHANGED, 1, 0))])?;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
     let requested = [x, y, cx, cy].map(u32::cast_signed);
@@ -93,7 +97,7 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
         send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED }, Check::Nothing),
         Step::Effect(Effect::Arranged),
     ];
-    seq::run(win, env, at.thread, steps, Done::Value(TRUE))
+    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
 /// # 契約
@@ -102,8 +106,8 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
 /// - 後: 見えれば TRUE、隠れていれば FALSE
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn is_window_visible(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    let window = win.user32.window(hwnd).ok_or(unsupported("IsWindowVisible", "無いウィンドウ"))?;
+fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    let window = ctx.dll().window(hwnd).ok_or(unsupported("IsWindowVisible", "無いウィンドウ"))?;
     Ok(Reply::Return(u32::from(window.visible)))
 }
 
@@ -113,8 +117,8 @@ fn is_window_visible(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]
 /// - 後: ウィンドウは最大化できない (WS_MAXIMIZE を持たない) ので FALSE
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn is_zoomed(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    win.user32.window(hwnd).ok_or(unsupported("IsZoomed", "無いウィンドウ"))?;
+fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    ctx.dll().window(hwnd).ok_or(unsupported("IsZoomed", "無いウィンドウ"))?;
     Ok(Reply::Return(FALSE))
 }
 
@@ -122,10 +126,11 @@ fn is_zoomed(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd]: [u32; 1]) -> Res
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 親も持ち主も持つウィンドウは作れないので、あるウィンドウには NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn get_parent(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
-    match super::api::window_or_fail(win, env, at, hwnd, 0)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
+    let _at = ctx.at();
+    match super::api::window_or_fail(ctx, hwnd, 0)? {
         Ok(_) => Ok(Reply::Return(0)),
         Err(reply) => Ok(reply),
     }
@@ -138,13 +143,14 @@ fn get_parent(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) ->
 /// - 前: なし
 /// - 拒む: 今と違う様式なら `End`
 /// - 後: WM_STYLECHANGING と WM_STYLECHANGED (GWL_STYLE、前と後の様式) を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 列を始める途中で止まる
-pub(super) fn set_style(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
-    let old = win.user32.window(hwnd.0).map_or(0, |window| window.style);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
+    let at = ctx.at();
+    let old = ctx.dll().window(hwnd.0).map_or(0, |window| window.style);
     if old != value {
         return Err(unsupported("SetWindowLongA", "今と違う様式の書き換え"));
     }
     let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([old, value]), check: Check::Nothing });
-    seq::run(win, env, at.thread, vec![send(WM_STYLECHANGING), send(WM_STYLECHANGED)], Done::Value(old))
+    seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING), send(WM_STYLECHANGED)], Done::Value(old))
 }

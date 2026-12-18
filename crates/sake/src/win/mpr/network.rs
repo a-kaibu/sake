@@ -3,10 +3,12 @@
 //! Windows 実機 (guest/krkrpaths.golden) で測った: UNIVERSAL_NAME_INFO_LEVEL で手元のドライブの道筋は、在っても
 //! 無くても ERROR_NOT_CONNECTED を返して最後のエラーにも書き、大きさの出力は変えない。
 
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::folders::read_name;
-use crate::win::{Env, Reply, Windows};
+use crate::win::ctx::Ctx;
+use crate::win::mpr::Mpr;
+use crate::win::{Reply};
 use crate::end::End;
 
 /// 網の名前の関数。
@@ -21,14 +23,15 @@ const UNIVERSAL_NAME_INFO_LEVEL: u32 = 1;
 /// - 前: なし
 /// - 拒む: UNIVERSAL_NAME_INFO_LEVEL でない段、`C:\` で始まらない道筋、読めない道筋は `Unsupported`
 /// - 後: ERROR_NOT_CONNECTED を返して最後のエラーにも書く。入れ物と大きさの出力は変えない @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn w_net_get_universal_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [local, level, _buffer, _size]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn w_net_get_universal_name_a(ctx: &mut Ctx<'_, '_, Mpr>, (local, level, _buffer, _size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "WNetGetUniversalNameA";
     if level != UNIVERSAL_NAME_INFO_LEVEL {
         return Err(unsupported(API, "UNIVERSAL_NAME_INFO_LEVEL でない段"));
     }
-    let Ok(text) = read_name(win.core.process, env, at, API, local)? else {
+    let Ok(text) = read_name(ctx.process(), ctx.env(), at, API, local)? else {
         return Err(unsupported(API, "読めない道筋"));
     };
     let drive = text.get(..3).is_some_and(|head| head.eq_ignore_ascii_case(b"C:\\"));
@@ -36,5 +39,5 @@ fn w_net_get_universal_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [loc
         return Err(unsupported(API, "ドライブ C の根で始まらない道筋"));
     }
     let error = WinError::NOT_CONNECTED;
-    win.fail(env, at.thread, error, error.0)
+    ctx.fail(error, error.0)
 }

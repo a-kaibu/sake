@@ -294,6 +294,14 @@ pub struct Windows {
     oleaut32: oleaut32::Oleaut32,
     /// advapi32 の状態。
     advapi32: advapi32::Advapi32,
+    /// mpr の状態 (無い)。
+    mpr: mpr::Mpr,
+    /// shell32 の状態 (無い)。
+    shell32: shell32::Shell32,
+    /// version の状態 (無い)。
+    version: version::Version,
+    /// sake の C のランタイムの口の状態 (無い)。
+    crt: crt::Crt,
 }
 
 /// プロセスの核: どの DLL にも属さない、スレッド・ハンドル・記録・モジュール・イメージの状態。
@@ -454,6 +462,10 @@ impl Windows {
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
+            mpr: mpr::Mpr,
+            shell32: shell32::Shell32,
+            version: version::Version,
+            crt: crt::Crt,
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
