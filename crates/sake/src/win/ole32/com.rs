@@ -5,6 +5,7 @@
 //! import と同じ入口 ([`crate::win::GateTarget::Missing`]) に結びつく。表はインターフェイスごとに一度だけ
 //! ゲストのメモリに置き、オブジェクトは先頭の語がその表を指す 16 バイトの区画である。
 
+use crate::win::cases::Ole32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
@@ -305,7 +306,7 @@ pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     if addr == 0 || abi::write_bytes(process, env, Va::new(addr), bytes).or_fault()?.is_err() {
-        return Err(crate::win::api::unsupported(api, "NULL か書けない出力先"));
+        return Err(crate::win::api::unsupported(api, Ole32Case::NullOrUnwritableOut));
     }
     Ok(())
 }

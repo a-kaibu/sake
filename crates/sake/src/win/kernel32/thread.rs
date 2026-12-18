@@ -1,14 +1,18 @@
 //! スレッド (kernel32 の CreateThread・GetExitCodeThread・GetCurrentThreadId)。
 
+use crate::win::cases::Kernel32Case;
 use kome::Resource;
 
 use crate::win::error::{STILL_ACTIVE, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
-use crate::win::{Env, Reply, Windows, access_violation, state};
+use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::{Reply, access_violation, state};
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::needs;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
@@ -21,10 +25,10 @@ pub static APIS: [Api; 3] = [
 /// - 前: なし
 /// - 拒む: スレッドの状態が無ければ内部の不変条件の違反
 /// - 後: 呼んだスレッドの番号
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn get_current_thread_id(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
-    let id = win.core.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — スレッドの状態が無いと分かった所で止まる
+fn get_current_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    let id = ctx.core().threads.get(&ctx.thread()).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     Ok(Reply::Return(id))
 }
 
@@ -32,34 +36,33 @@ fn get_current_thread_id(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0
 /// - 前: なし
 /// - 拒む: セキュリティ属性か CREATE_SUSPENDED の他の作成のフラグなら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反
 /// - 後: スレッドを (CREATE_SUSPENDED なら止めて) 作ってハンドルを返し、求めれば ID を書く (書けなければスレッドは動いたまま access violation)。作れなければ ERROR_NOT_ENOUGH_MEMORY で 0
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
 /// - 順序: スレッドを作ってからハンドルを作り、その後で ID を書く
 fn create_thread(
-    win: &mut Windows,
-    env: &mut Env<'_>,
-    at: At,
+    ctx: &mut Ctx<'_, '_, Kernel32>,
     [security, stack, start, parameter, flags, id_out]: [u32; 6],
 ) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "CreateThread";
     if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
+        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
     }
     let begin = match flags {
         0 => kome::Start::Ready,
         CREATE_SUSPENDED => kome::Start::Suspended,
-        _ => return Err(unsupported(API, "CREATE_SUSPENDED の他の作成フラグ")),
+        _ => return Err(unsupported(API, Kernel32Case::OtherCreationFlags)),
     };
-    let stack = if stack == 0 { win.core.default_stack } else { stack };
-    let id = match win.spawn(env, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach, begin)? {
+    let stack = if stack == 0 { ctx.core().default_stack } else { stack };
+    let id = match needs::spawn(ctx, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach, begin)? {
         Ok(id) => id,
-        Err(_) => return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
+        Err(_) => return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
     };
-    let handle = win.core.handles.insert(Object::Thread(id)).ok_or(End::Limit(Resource::HostMemory))?;
-    win.core.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
+    let handle = ctx.parts().1.handles.insert(Object::Thread(id)).ok_or(End::Limit(Resource::HostMemory))?;
+    ctx.parts().1.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
     if id_out != 0 {
         // ID は作成の後に呼び出し元のスレッドの中で書く。書けなければ、スレッドは動いたまま例外になる。
-        if let Err(fault) = abi::write_u32(win.core.process, env, Va::new(id_out), id).or_fault()? {
+        if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), Va::new(id_out), id).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
     }
@@ -73,21 +76,22 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 /// - 前: なし
 /// - 拒む: 疑似ハンドルなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
 /// - 後: 終了コード (まだ動いていれば STILL_ACTIVE) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE で FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, code_out]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "GetExitCodeThread";
     pseudo(API, handle)?;
-    let id = match win.core.handles.get(Handle(handle)) {
+    let id = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
-        Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
+        Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
-            return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+            return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }
     };
-    let code = win.core.records.code(id).ok_or(state("スレッドのハンドルに記録が無い"))?.unwrap_or(STILL_ACTIVE);
+    let code = ctx.core().records.code(id).ok_or(state("スレッドのハンドルに記録が無い"))?.unwrap_or(STILL_ACTIVE);
     // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。
-    if let Err(fault) = abi::write_u32(win.core.process, env, Va::new(code_out), code).or_fault()? {
+    if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), Va::new(code_out), code).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     Ok(Reply::Return(TRUE))

@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/krkrpaths.golden) で測った: UNIVERSAL_NAME_INFO_LEVEL で手元のドライブの道筋は、在っても
 //! 無くても ERROR_NOT_CONNECTED を返して最後のエラーにも書き、大きさの出力は変えない。
 
+use crate::win::cases::MprCase;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::folders::read_name;
@@ -29,14 +30,14 @@ fn w_net_get_universal_name_a(ctx: &mut Ctx<'_, '_, Mpr>, (local, level, _buffer
     let at = ctx.at();
     const API: &str = "WNetGetUniversalNameA";
     if level != UNIVERSAL_NAME_INFO_LEVEL {
-        return Err(unsupported(API, "UNIVERSAL_NAME_INFO_LEVEL でない段"));
+        return Err(unsupported(API, MprCase::OtherNameInfoLevel));
     }
     let Ok(text) = read_name(ctx.process(), ctx.env(), at, API, local)? else {
-        return Err(unsupported(API, "読めない道筋"));
+        return Err(unsupported(API, MprCase::UnreadablePath));
     };
     let drive = text.get(..3).is_some_and(|head| head.eq_ignore_ascii_case(b"C:\\"));
     if !drive {
-        return Err(unsupported(API, "ドライブ C の根で始まらない道筋"));
+        return Err(unsupported(API, MprCase::PathNotOnDriveCRoot));
     }
     let error = WinError::NOT_CONNECTED;
     ctx.fail(error, error.0)

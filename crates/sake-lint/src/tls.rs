@@ -22,10 +22,10 @@ const KEEPS: [(&str, &str, &str); 13] = [
     (CALLS, "let reply = self.notify(env, thread, reason, 0, After::Start)?;", "スレッドの初めに DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH で知らせない"),
     (CALLS, "let reply = self.end_thread(env, thread, code)?;", "開始関数から戻ったスレッドを end_thread で終えない (DLL_THREAD_DETACH で知らせずに終わらせる)"),
     (THREADS, "self.notify(env, thread, TlsReason::ThreadDetach, 0, After::Exit(code))", "終えるスレッドを DLL_THREAD_DETACH で知らせずに終わらせる"),
-    (THREADING, "win.end_thread(env, at.thread, code)", "ExitThread が DLL_THREAD_DETACH で知らせずに終わる"),
-    (THREADING, "return win.exit_process(env, at.thread, code);", "最後のスレッドの ExitThread がプロセスを DLL_PROCESS_DETACH で知らせて終えない"),
+    (THREADING, "needs::end_thread(ctx, ctx.thread(), code)", "ExitThread が DLL_THREAD_DETACH で知らせずに終わる"),
+    (THREADING, "return needs::exit_process(ctx, ctx.thread(), code);", "最後のスレッドの ExitThread がプロセスを DLL_PROCESS_DETACH で知らせて終えない"),
     (CALLS, "if self.core.threads.get(&thread).is_some_and(|entry| entry.id == MAIN_THREAD_ID) {", "入口から戻った最初のスレッドを、ExitProcess と同じに終わらせない"),
-    (API, "win.exit_process(env, at.thread, code)", "ExitProcess が DLL_PROCESS_DETACH で知らせずに終わる"),
+    (API, "needs::exit_process(ctx, ctx.thread(), code)", "ExitProcess が DLL_PROCESS_DETACH で知らせずに終わる"),
     (MOD, "win.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach, Start::Ready)?", "最初のスレッドを DLL_PROCESS_ATTACH で知らせない"),
     (MODULES, "TlsReason::ProcessAttach | TlsReason::ThreadAttach => dlls.into_iter().chain(tls).collect(),", "初めの知らせが DLL の初期化の順でない"),
     (MODULES, "TlsReason::ProcessDetach | TlsReason::ThreadDetach => dlls.into_iter().rev().chain(tls).collect(),", "終わりの知らせが、DLL の逆の順の後に TLS の関数の順 (Windows 実機) でない"),
@@ -66,7 +66,7 @@ fn no_detach(repo: &mut Repo) {
 
 /// 自己試験: ExitThread がその場で終わる。
 fn exit_thread_skips_detach(repo: &mut Repo) {
-    repo.edit(THREADING, |text| text.replace(&["win.end_thread(env, at.", "thread, code)"].concat(), "{ env.kernel.terminate_thread(at.thread, kome::ExitCode::new(u64::from(code)))?; Ok(Reply::Ended) }"));
+    repo.edit(THREADING, |text| text.replace(&["needs::end_thread(ctx, ctx.", "thread(), code)"].concat(), "{ ctx.env().kernel.terminate_thread(ctx.thread(), kome::ExitCode::new(u64::from(code)))?; Ok(Reply::Ended) }"));
 }
 
 /// 自己試験: 開始関数から戻ったスレッドを直に終わらせる。
@@ -76,7 +76,7 @@ fn return_terminates(repo: &mut Repo) {
 
 /// 自己試験: ExitProcess がその場で終わる。
 fn direct_exit(repo: &mut Repo) {
-    repo.edit(API, |text| text.replace(&["win.exit_process(env, at.thread, ", "code)"].concat(), "{ env.kernel.exit_process(win.core.process, kome::ExitCode::new(u64::from(code)))?; Ok(Reply::Ended) }"));
+    repo.edit(API, |text| text.replace(&["needs::exit_process(ctx, ctx.thread(), ", "code)"].concat(), "{ ctx.env().kernel.exit_process(ctx.process(), kome::ExitCode::new(u64::from(code)))?; Ok(Reply::Ended) }"));
 }
 
 /// 自己試験: スレッドの初めに知らせない。

@@ -11,6 +11,7 @@ pub(crate) mod draw;
 pub(crate) mod truetype;
 pub mod ttf;
 
+use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -91,7 +92,7 @@ fn default_font(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<()
     let state = dc_ref_of(ctx.dll(), api, dc)?;
     let stock = ctx.dll().stock(SYSTEM_FONT).ok_or(crate::win::state("標準の SYSTEM_FONT"))?;
     if state.font != stock {
-        return Err(unsupported(api, "既定でないフォント"));
+        return Err(unsupported(api, Gdi32Case::NonDefaultFont));
     }
     Ok(())
 }
@@ -105,10 +106,10 @@ fn default_font(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<()
 /// - 失敗: 何も変えない
 fn memfont_error(api: &'static str, error: metrics::MemfontError) -> End {
     match error {
-        metrics::MemfontError::NonAscii => unsupported(api, "ASCII 外の文字"),
-        metrics::MemfontError::Unsized => unsupported(api, "大きさの決まらないフォント"),
-        metrics::MemfontError::Overflow => unsupported(api, "大きすぎる幅"),
-        metrics::MemfontError::NoOutline => unsupported(api, "アウトラインの無いグリフ"),
+        metrics::MemfontError::NonAscii => unsupported(api, Gdi32Case::NonAsciiCharacter),
+        metrics::MemfontError::Unsized => unsupported(api, Gdi32Case::FontSizeUndetermined),
+        metrics::MemfontError::Overflow => unsupported(api, Gdi32Case::TooWide),
+        metrics::MemfontError::NoOutline => unsupported(api, Gdi32Case::GlyphWithoutOutline),
     }
 }
 
@@ -121,7 +122,7 @@ fn memfont_error(api: &'static str, error: metrics::MemfontError) -> End {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn written_true(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, bytes: &[u8]) -> Result<Reply, End> {
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), bytes).or_unsupported(api, "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), bytes).or_unsupported(api, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(1))
 }
 
@@ -134,7 +135,7 @@ fn written_true(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, bytes: 
 fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTextMetricsA";
     if let Some((ttf, logical)) = memfont_of(ctx.dll(), dc) {
-        let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+        let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, Gdi32Case::FontSizeUndetermined))?;
         let italic = u8::try_from(m[8]).unwrap_or(0);
         let longs = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], 0, 96, 96];
         let bytes = wire::textmetrica_bytes(longs, [0x20, 0xff, 0x80, 0x20, italic, 0, 0, 0, 0]);
@@ -160,29 +161,29 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     if len & 0x8000_0000 != 0 {
-        return Err(unsupported(API, "負の長さ"));
+        return Err(unsupported(API, Gdi32Case::NegativeLength));
     }
     let (gdi, core, env) = ctx.parts();
     if let Some((ttf, logical)) = memfont_of(gdi, dc) {
         let len = usize::try_from(len).unwrap_or_default();
         let extra = i64::from(dc_ref_of(gdi, API, dc)?.attributes.extra);
         let width = if len > 0 {
-            let bytes = abi::read_vec(core.process, env, Va::new(text), len).or_unsupported(API, "読めない文字列")?;
+            let bytes = abi::read_vec(core.process, env, Va::new(text), len).or_unsupported(API, Gdi32Case::UnreadableString)?;
             metrics::measure_memfont(ttf, logical, &bytes, extra, false).map_err(|error| memfont_error(API, error))?.width
         } else {
             0
         };
-        let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+        let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, Gdi32Case::FontSizeUndetermined))?;
         let height = if len == 0 { 0 } else { m.first().copied().unwrap_or(0) };
         let size = wire::size_bytes(i32::try_from(width).unwrap_or(0), i32::try_from(height).unwrap_or(0));
-        abi::write_bytes(core.process, env, Va::new(out), &size).or_unsupported(API, "書けない出力先")?;
+        abi::write_bytes(core.process, env, Va::new(out), &size).or_unsupported(API, Gdi32Case::UnwritableOut)?;
         return Ok(Reply::Return(1));
     }
     default_font(ctx, API, dc)?;
     let len = usize::try_from(len).unwrap_or_default();
     let (mut width, chars) = if len > 0 {
-        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(API, "読めない文字列")?;
-        let measured = metrics::measure_system(&bytes, false).ok_or(unsupported(API, "制御文字"))?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(API, Gdi32Case::UnreadableString)?;
+        let measured = metrics::measure_system(&bytes, false).ok_or(unsupported(API, Gdi32Case::ControlCharacter))?;
         (measured.width, measured.chars)
     } else {
         (0, 0)
@@ -193,7 +194,7 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
     }
     let height = if len == 0 { 0 } else { metrics::HEIGHT };
     let size = wire::size_bytes(width.cast_signed(), height.cast_signed());
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &size).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &size).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(1))
 }
 
@@ -208,12 +209,12 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
 fn width_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, first: u32, last: u32) -> Result<u32, End> {
     default_font(ctx, api, dc)?;
     if last < first {
-        return Err(unsupported(api, "逆の範囲"));
+        return Err(unsupported(api, Gdi32Case::ReversedRange));
     }
     let count = last.wrapping_sub(first).wrapping_add(1);
     for code in first..=last {
         if metrics::charcode_width(code).is_none() {
-            return Err(unsupported(api, "測っていない文字の番号"));
+            return Err(unsupported(api, Gdi32Case::UnmeasuredCharacter));
         }
     }
     Ok(count)
@@ -252,7 +253,7 @@ fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, 
     }
     let expect = usize::try_from(count).unwrap_or_default().saturating_mul(4);
     if bytes.len() != expect || abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_none()?.is_none() {
-        return Err(unsupported(API, "書けない出力先"));
+        return Err(unsupported(API, Gdi32Case::UnwritableOut));
     }
     Ok(Reply::Return(1))
 }
@@ -309,20 +310,20 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if len & 0x8000_0000 != 0 {
-        return Err(unsupported(API, "負の長さ"));
+        return Err(unsupported(API, Gdi32Case::NegativeLength));
     }
     let len = usize::try_from(len).unwrap_or_default();
     let bytes = if len == 0 { Vec::new() } else {
-        abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(API, "読めない文字列")?
+        abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(API, Gdi32Case::UnreadableString)?
     };
     let cumulative = fit != 0 || partial != 0;
     let (total, height, widths) = if let Some((ttf, logical)) = memfont_of(ctx.dll(), dc) {
         let extra = i64::from(dc_ref_of(ctx.dll(), API, dc)?.attributes.extra);
         let measured = metrics::measure_memfont(ttf, logical, &bytes, extra, cumulative).map_err(|error| memfont_error(API, error))?;
-        let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+        let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, Gdi32Case::FontSizeUndetermined))?;
         (measured.width, m.first().copied().unwrap_or(0), measured.cumulative_by_byte)
     } else {
-        let measured = metrics::measure_system(&bytes, cumulative).ok_or(unsupported(API, "制御文字"))?;
+        let measured = metrics::measure_system(&bytes, cumulative).ok_or(unsupported(API, Gdi32Case::ControlCharacter))?;
         (i64::from(measured.width.cast_signed()), i64::from(metrics::HEIGHT), measured.cumulative_by_byte)
     };
     let fitted = if fit == 0 {
@@ -333,7 +334,7 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
         u32::try_from(widths.iter().take_while(|v| **v <= i64::from(maxwidth)).count()).unwrap_or(u32::MAX)
     };
     if fit != 0 && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(fit), &fitted.to_le_bytes()).or_none()?.is_none() {
-        return Err(unsupported(API, "書けない出力先"));
+        return Err(unsupported(API, Gdi32Case::UnwritableOut));
     }
     if partial != 0 {
         let count = usize::try_from(fitted).unwrap_or_default();
@@ -341,11 +342,11 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
         for value in widths.iter().take(count) {
             bytes.extend_from_slice(&i32::try_from(*value).unwrap_or(0).to_le_bytes());
         }
-        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(partial), &bytes).or_unsupported(API, "書けない出力先")?;
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(partial), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     }
     let height = if len == 0 { 0 } else { i32::try_from(height).unwrap_or(0) };
     let size_bytes = wire::size_bytes(i32::try_from(total).unwrap_or(0), height);
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(size), &size_bytes).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(size), &size_bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(1))
 }
 
@@ -363,14 +364,14 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
     }
     default_font(ctx, API, dc)?;
     if size == 0 {
-        return Err(unsupported(API, "0 の大きさ"));
+        return Err(unsupported(API, Gdi32Case::ZeroSize));
     }
     let room = usize::try_from(size).unwrap_or_default().saturating_sub(1);
     let shown = room.min(FACE.len());
     let mut bytes = Vec::with_capacity(shown.saturating_add(1));
     bytes.extend_from_slice(FACE.get(..shown).unwrap_or(&[]));
     bytes.push(0);
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(u32::try_from(shown).unwrap_or_default()))
 }
 
@@ -385,24 +386,24 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
 fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, buf, _mat): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetGlyphOutlineA";
     if format != 1 {
-        return Err(unsupported(API, "GGO_BITMAP でない形式"));
+        return Err(unsupported(API, Gdi32Case::OtherGlyphFormat));
     }
     let Some((font, logical)) = memfont_of(ctx.dll(), dc) else {
-        return Err(unsupported(API, "メモリのフォントでないフォント"));
+        return Err(unsupported(API, Gdi32Case::NotMemoryFont));
     };
     if ch > 0xFF {
-        return Err(unsupported(API, "ASCII 外の文字"));
+        return Err(unsupported(API, Gdi32Case::NonAsciiCharacter));
     }
     let Some(outline) = super::text::truetype::glyph_outline(font, logical, ch) else {
-        return Err(unsupported(API, "走査変換できないグリフ"));
+        return Err(unsupported(API, Gdi32Case::GlyphNotScanConvertible));
     };
     let super::text::truetype::Outline { need, bx, by, ox, oy, inc, bits } = outline;
     let gmb = wire::glyphmetrics_bytes(bx, by, ox, oy, inc);
     if gm != 0 && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(gm), &gmb).or_none()?.is_none() {
-        return Err(unsupported(API, "書けない GLYPHMETRICS"));
+        return Err(unsupported(API, Gdi32Case::UnwritableGlyphMetrics));
     }
     if buf != 0 && u64::from(size) >= u64::try_from(need).unwrap_or(0) && !bits.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buf), &bits).or_none()?.is_none() {
-        return Err(unsupported(API, "書けないビットマップ"));
+        return Err(unsupported(API, Gdi32Case::UnwritableBitmap));
     }
     ctx.fail(WinError::SUCCESS, u32::try_from(need).unwrap_or(0))
 }

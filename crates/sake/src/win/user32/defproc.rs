@@ -6,6 +6,7 @@
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
@@ -100,7 +101,7 @@ fn set_title(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, title: u32) -> Result<Re
     } else {
         match name(ctx, API, title)? {
             Ok(Ok(text)) => text,
-            Ok(Err(_)) => return Err(unsupported(API, "資源の番号の題名")),
+            Ok(Err(_)) => return Err(unsupported(API, User32Case::ResourceIdTitle)),
             Err(reply) => return Ok(reply),
         }
     };
@@ -162,7 +163,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 (true, true) => return Ok(Reply::Return(0)),
                 (true, false) => vec![Step::Send(size)],
                 (false, false) => vec![Step::Send(origin), Step::Send(size)],
-                (false, true) => return Err(unsupported(API, "クライアントの位置だけが変わった WM_WINDOWPOSCHANGED")),
+                (false, true) => return Err(unsupported(API, User32Case::ClientMoveOnly)),
             };
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
@@ -171,7 +172,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         super::menu::WM_UAHDRAWMENU | super::menu::WM_UAHDRAWMENUITEM => Ok(Reply::Return(0)),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
             if ctx.dll().desktop.active != Some(handle) {
-                return Err(unsupported(API, "活性でないウィンドウの活性化の WM_ACTIVATE"));
+                return Err(unsupported(API, User32Case::ActivateInactiveWindow));
             }
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
         }
@@ -204,7 +205,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
                 return Ok(Reply::Return(HTCLIENT));
             }
             if frame.contains(pt) {
-                return Err(unsupported(API, "枠の上の WM_NCHITTEST"));
+                return Err(unsupported(API, User32Case::NcHitTestOnFrame));
             }
             Ok(Reply::Return(HTNOWHERE))
         }
@@ -217,7 +218,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_SETCURSOR => {
             let cursor = ctx.dll().classes.get(&atom).map_or(0, |class| class.cursor);
             if cursor != 0 {
-                return Err(unsupported(API, "クラスのカーソルを使う WM_SETCURSOR"));
+                return Err(unsupported(API, User32Case::ClassCursorSetCursor));
             }
             Ok(Reply::Return(0))
         }
@@ -233,7 +234,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         | WM_MOUSEWHEEL | WM_STYLECHANGING | WM_STYLECHANGED | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP => Ok(Reply::Return(0)),
         message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),
-        _ => Err(unsupported(API, "上に挙げていない WM_USER より下のメッセージ")),
+        _ => Err(unsupported(API, User32Case::OtherLowMessage)),
     }
 }
 
@@ -253,7 +254,7 @@ fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result
             let steps = super::menu::draw_steps(ctx, handle, wparam == 0)?;
             seq::run(ctx, at.thread, steps, Done::Value(TRUE))
         }
-        Some((true, false)) => Err(unsupported(API, "メニューの行のある隠れたウィンドウの WM_NCACTIVATE")),
+        Some((true, false)) => Err(unsupported(API, User32Case::NcActivateHiddenWithMenu)),
         Some((false, _)) | None => Ok(Reply::Return(TRUE)),
     }
 }
@@ -270,10 +271,10 @@ fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result
 fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     if wparam != 1 {
-        return Err(unsupported(API, "メニューの行のあるウィンドウの一部の WM_NCPAINT"));
+        return Err(unsupported(API, User32Case::PartialNcPaintWithMenu));
     }
     if ctx.dll().desktop.active != Some(handle) {
-        return Err(unsupported(API, "メニューの行のある活性でないウィンドウの WM_NCPAINT"));
+        return Err(unsupported(API, User32Case::NcPaintInactiveWithMenu));
     }
     let steps = super::menu::draw_steps(ctx, handle, false)?;
     seq::run(ctx, at.thread, steps, Done::Value(0))
@@ -297,13 +298,13 @@ fn icon_message(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, message: u32, [wparam
             // WM_SETICON で大きいアイコンを替えていなければ、クラスのアイコンがあっても 0 (Windows 実機 guest/menuicon.golden)。
             ICON_SMALL2 => match ctx.dll().window(handle.0).map_or(0, |window| window.big_icon) {
                 0 => Ok(Reply::Return(0)),
-                _ => Err(unsupported(API, "WM_SETICON で替えた大きいアイコンから作る ICON_SMALL2 の WM_GETICON")),
+                _ => Err(unsupported(API, User32Case::SmallIconFromSetBigIcon)),
             },
-            _ => Err(unsupported(API, "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON")),
+            _ => Err(unsupported(API, User32Case::OtherGetIcon)),
         };
     }
     if wparam != ICON_BIG || lparam == 0 {
-        return Err(unsupported(API, "ICON_BIG の他か NULL のアイコンの WM_SETICON"));
+        return Err(unsupported(API, User32Case::OtherSetIcon));
     }
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     match core::mem::replace(&mut window.big_icon, lparam) {
@@ -325,7 +326,7 @@ fn icon_message(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, message: u32, [wparam
 fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     if wparam > 1 {
-        return Err(unsupported(API, "wParam が 0 と 1 でない WM_NCCALCSIZE"));
+        return Err(unsupported(API, User32Case::NcCalcSizeOtherWparam));
     }
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(Reply::Return(0)) };
     let insets = super::frame::window_insets(API, window)?;
@@ -345,7 +346,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
         // wParam 1 は、枠の変わった (SetMenu・DrawMenuBar の SWP_FRAMECHANGED) 今の長方形だけを測った
         // (guest/setmenu.golden)。
         if wparam != 0 && rect != current {
-            return Err(unsupported(API, "メニューつきのウィンドウの移動と大きさの変更の WM_NCCALCSIZE"));
+            return Err(unsupported(API, User32Case::NcCalcSizeMenuWindow));
         }
         return super::menu::calc_size(ctx, hwnd, menu, lparam, rect);
     }

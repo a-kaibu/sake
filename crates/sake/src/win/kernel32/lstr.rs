@@ -5,11 +5,13 @@
 //! cpy.edge・cpy.edge_from・cpyn.edge)。最後のエラーは変えない。
 
 use crate::win::abi;
-use crate::win::api::{Api, At, api};
-use crate::win::{Env, Reply, Windows};
+use crate::win::api::{Api, api};
+use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
 use sake_cpu::exec::MemFault;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// 文字列の関数。
 pub static APIS: [Api; 3] = [
@@ -103,10 +105,10 @@ fn length_of(mem: &mut abi::Batch<'_, '_>, text: u32) -> Result<u32, MemFault> {
 /// - 前: なし
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 写し終えれば `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::lstr lstr::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 写す途中で止まる
-fn lstrcpy_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from]: [u32; 2]) -> Result<Reply, End> {
-    match abi::batch(win.core.process, env, |mem| copy_all(mem, to, from))? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す途中で止まる
+fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<Reply, End> {
+    match abi::batch(ctx.process(), ctx.env(), |mem| copy_all(mem, to, from))? {
         Ok(()) => Ok(Reply::Return(to)),
         Err(_) => Ok(Reply::Return(0)),
     }
@@ -116,10 +118,10 @@ fn lstrcpy_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from]: [u32; 2]) 
 /// - 前: なし
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: `count` (符号なし) が 0 なら何もせずに `to`。他は読み元のバイトを読んでは、0 でなく残りが 2 以上の間写し、0 を書いて `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::lstr lstr::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 写す途中で止まる
-fn lstrcpyn_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from, count]: [u32; 3]) -> Result<Reply, End> {
-    match abi::batch(win.core.process, env, |mem| copy_counted(mem, to, from, count))? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写す途中で止まる
+fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (u32, u32, u32)) -> Result<Reply, End> {
+    match abi::batch(ctx.process(), ctx.env(), |mem| copy_counted(mem, to, from, count))? {
         Ok(()) => Ok(Reply::Return(to)),
         Err(_) => Ok(Reply::Return(0)),
     }
@@ -129,10 +131,10 @@ fn lstrcpyn_a(win: &mut Windows, env: &mut Env<'_>, _: At, [to, from, count]: [u
 /// - 前: なし
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 終わりの 0 を含めないバイトの数。NULL か、終わりまでに読めないアドレスがあれば 0 (最後のエラーは変えない) @test(sake::lstr lstr::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
-fn lstrlen_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -> Result<Reply, End> {
-    match abi::batch(win.core.process, env, |mem| length_of(mem, text))? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
+fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, End> {
+    match abi::batch(ctx.process(), ctx.env(), |mem| length_of(mem, text))? {
         Ok(len) => Ok(Reply::Return(len)),
         Err(_) => Ok(Reply::Return(0)),
     }

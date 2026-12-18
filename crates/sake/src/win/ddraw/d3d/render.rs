@@ -1,5 +1,6 @@
 //! 画面の固定小数点の頂点を、線分・三角形として描画先の帯へ走査する。
 
+use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, drop_ref, retain, surface};
 use super::super::blit::Format;
 use super::super::raster::{self, Vertex, rasterize, vertex};
@@ -27,7 +28,7 @@ pub(super) fn remap_by_indices<T: Copy>(api: &'static str, idx_bytes: &[u8], ind
         let mut two = [0u8; 2];
         two.copy_from_slice(pair);
         let pick = usize::from(u16::from_le_bytes(two));
-        remapped.push(*verts.get(pick).ok_or(unsupported(api, "頂点の数を超える索引"))?);
+        remapped.push(*verts.get(pick).ok_or(unsupported(api, DdrawCase::IndexBeyondVertices))?);
     }
     Ok(remapped)
 }

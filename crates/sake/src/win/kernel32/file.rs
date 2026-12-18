@@ -1,5 +1,6 @@
 //! 標準のハンドルとファイルの読み書き (kernel32 の GetStdHandle・ReadFile・WriteFile)。
 
+use crate::win::cases::Kernel32Case;
 use kome::{
     Deadline, Interruptible, IoLinks, WaitMode, WaitStart,
 };
@@ -7,12 +8,14 @@ use kome::{
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
-use crate::win::{Direction, Env, Outgoing, Pending, Reply, Windows, access_violation, state};
+use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::{Direction, Outgoing, Pending, Reply, access_violation, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
 use crate::host::Transfer;
 use sake_cpu::exec::Access;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
@@ -29,15 +32,15 @@ const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
 /// - 前: なし
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 標準の入力・出力・エラーのハンドル。他の番号なら ERROR_INVALID_HANDLE で INVALID_HANDLE_VALUE
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn get_std_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [which]: [u32; 1]) -> Result<Reply, End> {
-    let [input, output, error] = win.kernel32.std_handles;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (u32,)) -> Result<Reply, End> {
+    let [input, output, error] = ctx.dll().std_handles;
     let handle = match which {
         STD_INPUT_HANDLE => input,
         STD_OUTPUT_HANDLE => output,
         STD_ERROR_HANDLE => error,
-        _ => return win.fail(env, at.thread, WinError::INVALID_HANDLE, INVALID_HANDLE_VALUE),
+        _ => return ctx.fail(WinError::INVALID_HANDLE, INVALID_HANDLE_VALUE),
     };
     Ok(Reply::Return(handle.0))
 }
@@ -52,20 +55,20 @@ enum Request {
 /// - 前: なし
 /// - 拒む: `transfer` の拒むもの
 /// - 後: 読み出しの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
-/// - 変える: env, win.core
-/// - 失敗: 変えうる env, win.core — `transfer` の失敗
-fn read_file(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, buffer, len, count, overlapped]: [u32; 5]) -> Result<Reply, End> {
-    transfer(win, env, at, "ReadFile", [handle, buffer, len, count, overlapped], Access::Write)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `transfer` に従う
+fn read_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    transfer(ctx, "ReadFile", [handle, buffer, len, count, overlapped], Access::Write)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: `transfer` の拒むもの
 /// - 後: 書き込みの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
-/// - 変える: env, win.core
-/// - 失敗: 変えうる env, win.core — `transfer` の失敗
-fn write_file(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, buffer, len, count, overlapped]: [u32; 5]) -> Result<Reply, End> {
-    transfer(win, env, at, "WriteFile", [handle, buffer, len, count, overlapped], Access::Read)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `transfer` に従う
+fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    transfer(ctx, "WriteFile", [handle, buffer, len, count, overlapped], Access::Read)
 }
 
 /// `ReadFile` (`buffer_access` が書き込み) と `WriteFile` (読み出し)。
@@ -74,50 +77,51 @@ fn write_file(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, buffer, len
 /// - 前: なし
 /// - 拒む: OVERLAPPED、転送量の出力先が無い、疑似ハンドル、コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
 /// - 後: 転送量を 0 にしてから、無いハンドル・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは ERROR_NOACCESS で FALSE。長さ 0 なら TRUE。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる
-/// - 変える: env, win.core
-/// - 失敗: 変えうる env, win.core — 転送量を 0 にした後で拒むか、待機を登録した後で要求を出す途中で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 転送量を 0 にした後で拒むか、待機を登録した後で要求を出す途中で止まる
 /// - 順序: 転送量を 0 にしてからハンドルを確かめ、バッファを確かめてから待機を登録し、その後で要求を出す
 fn transfer(
-    win: &mut Windows,
-    env: &mut Env<'_>,
-    at: At,
+    ctx: &mut Ctx<'_, '_, Kernel32>,
     api: &'static str,
     [handle, buffer, len, count, overlapped]: [u32; 5],
     buffer_access: Access,
 ) -> Result<Reply, End> {
+    let at = ctx.at();
+    let thread = ctx.thread();
+    let process = ctx.process();
     let reading = buffer_access == Access::Write;
     if overlapped != 0 {
-        return Err(unsupported(api, "OVERLAPPED の指定"));
+        return Err(unsupported(api, Kernel32Case::OverlappedGiven));
     }
     if count == 0 {
-        return Err(unsupported(api, "OVERLAPPED も転送量の出力先も無い呼び出し"));
+        return Err(unsupported(api, Kernel32Case::NoOverlappedNoCountOut));
     }
     pseudo(api, handle)?;
     // 転送量は、要求を出す前に呼び出し元のスレッドの中で 0 にする。
     let count = Va::new(count);
-    if let Err(fault) = abi::write_u32(win.core.process, env, count, 0).or_fault()? {
+    if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), count, 0).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
-    let Some(object) = win.core.handles.get(Handle(handle)) else {
-        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    let Some(object) = ctx.core().handles.get(Handle(handle)) else {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
     let (file, stream) = match object {
         Object::File(key) => (Some(key), None),
         Object::ConsoleOutput(stream) if !reading => (None, Some(stream)),
-        Object::ConsoleOutput(_) => return Err(unsupported(api, "コンソールの出力からの読み出し")),
-        Object::ConsoleInput => return Err(unsupported(api, "コンソールの入力")),
-        Object::Key(_) => return Err(unsupported(api, "レジストリのキーのハンドル")),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
+        Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
+        Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
+        Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {
         Some(key) => {
-            let open = win.core.files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
+            let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
             let allowed = if reading { open.readable() } else { open.writable() };
             if !allowed {
-                return win.fail(env, at.thread, WinError::ACCESS_DENIED, FALSE);
+                return ctx.fail(WinError::ACCESS_DENIED, FALSE);
             }
             if open.busy() {
-                return Err(unsupported(api, "同じファイルへの同時の同期読み書き"));
+                return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
             }
             Some((key, open.token(), open.position()))
         }
@@ -129,14 +133,14 @@ fn transfer(
     // カーネルは要求を受け付ける前にバッファの全体を確かめ、触れなければエラーを返す。
     let buffer = Va::new(buffer);
     let request = if reading {
-        if abi::probe(win.core.process, env, buffer, host_len(len), Access::Write).or_fault()?.is_err() {
-            return win.fail(env, at.thread, WinError::NOACCESS, FALSE);
+        if abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()?.is_err() {
+            return ctx.fail(WinError::NOACCESS, FALSE);
         }
         Request::Read { buffer, len }
     } else {
         let mut data = vec![0u8; host_len(len)];
-        if abi::read_into(win.core.process, env, buffer, &mut data).or_fault()?.is_err() {
-            return win.fail(env, at.thread, WinError::NOACCESS, FALSE);
+        if abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()?.is_err() {
+            return ctx.fail(WinError::NOACCESS, FALSE);
         }
         Request::Write { data }
     };
@@ -150,26 +154,27 @@ fn transfer(
         (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),
     };
-    let io_done = win.core.threads.get(&at.thread).ok_or(state("スレッドの状態が無い"))?.io_done;
-    let io = match or_limit(env.kernel.prepare_io(win.core.process, IoLinks::NONE.with_notify(io_done)))? {
+    let io_done = ctx.core().threads.get(&ctx.thread()).ok_or(state("スレッドの状態が無い"))?.io_done;
+    let io = match or_limit(ctx.env().kernel.prepare_io(process, IoLinks::NONE.with_notify(io_done)))? {
         Ok(io) => io,
-        Err(_) => return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, FALSE),
+        Err(_) => return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE),
     };
     // 待機を先に登録する。登録できなければ、要求はまだ出していないので取り下げられる。
-    match or_limit(env.kernel.wait(at.thread, &[io_done], WaitMode::Any, Deadline::Never, Interruptible::No))? {
+    match or_limit(ctx.env().kernel.wait(thread, &[io_done], WaitMode::Any, Deadline::Never, Interruptible::No))? {
         Ok(WaitStart::Blocked) => {}
         Ok(WaitStart::Done(_)) => return Err(state("終端の通知が要求の前に届いている")),
         Err(_) => {
-            env.kernel.release_io(io)?;
-            return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, FALSE);
+            ctx.env().kernel.release_io(io)?;
+            return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE);
         }
     }
-    env.send(io, outgoing);
-    env.kernel.issue_io(io)?;
+    ctx.env().send(io, outgoing);
+    ctx.env().kernel.issue_io(io)?;
     let file = file_state.map(|(key, _, _)| key);
     if let Some(key) = file {
-        win.core.files.begin(key);
+        ctx.parts().1.files.begin(key);
     }
-    win.core.transfers.insert(io, at.thread);
+    let thread = ctx.thread();
+    ctx.parts().1.transfers.insert(io, thread);
     Ok(Reply::Block(Pending::Transfer { io, direction, file, count, error: None, fault: None, settled: false }))
 }

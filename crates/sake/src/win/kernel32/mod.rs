@@ -1,5 +1,7 @@
 //! kernel32 の関数と、その状態。
 
+pub mod cases;
+mod needs;
 pub(super) mod affinity;
 pub mod atoms;
 pub(super) mod clock;
@@ -120,5 +122,15 @@ impl Kernel32 {
             globals: global::Globals::default(),
             atoms: atoms::Atoms::default(),
         }
+    }
+}
+
+impl crate::win::ctx::Dll for Kernel32 {
+    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
+        (&mut win.kernel32, &mut win.core)
+    }
+
+    fn of(win: &crate::win::Windows) -> &Self {
+        &win.kernel32
     }
 }

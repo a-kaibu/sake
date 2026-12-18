@@ -1,6 +1,7 @@
 //! DIB セクションとゲストのバッファの間で走査線を写す。
 //! 走査線の番号は下から、メモリの行は高さの符号に従う。部分転送のバッファは写す行だけを詰める。
 
+use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::{BI_BITFIELDS, DEFAULT_ENTRIES, DIB_RGB_COLORS, HEADER_LEN, header_word};
@@ -95,8 +96,8 @@ fn write_info(process: ProcessId, env: &mut Env<'_>, info: u32, header: &[u8], l
     } else {
         data.extend(palette.iter().flat_map(|q| q.bytes()));
     }
-    let addr = info.checked_add(20).ok_or(unsupported("GetDIBits", "書けない BITMAPINFO"))?;
-    abi::write_bytes(process, env, Va::new(addr), &data).or_unsupported("GetDIBits", "書けない BITMAPINFO")?;
+    let addr = info.checked_add(20).ok_or(unsupported("GetDIBits", Gdi32Case::UnwritableBitmapInfo))?;
+    abi::write_bytes(process, env, Va::new(addr), &data).or_unsupported("GetDIBits", Gdi32Case::UnwritableBitmapInfo)?;
     Ok(())
 }
 
@@ -109,35 +110,35 @@ fn write_info(process: ProcessId, env: &mut Env<'_>, info: u32, header: &[u8], l
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを借りる。見出しを書く途中で止まる
 fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Dib, direction: Direction, info: u32) -> Result<(Layout, Vec<Quad>), End> {
-    let header = abi::read_vec(process, env, Va::new(info), HEADER_LEN).or_unsupported(api, "読めない BITMAPINFO")?;
+    let header = abi::read_vec(process, env, Va::new(info), HEADER_LEN).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
     if header_word(&header, 0) != 40 {
-        return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
+        return Err(unsupported(api, Gdi32Case::OtherInfoHeader));
     }
     let width = header_word(&header, 4);
     let height = header_word(&header, 8).cast_signed();
     let format = header_word(&header, 12);
     let compression = header_word(&header, 16);
-    let bad_format = unsupported(api, "幅かビット数か圧縮が違う形");
+    let bad_format = unsupported(api, Gdi32Case::FormMismatch);
     if width != dib.layout.width() || format & 0xffff != 1 {
         return Err(bad_format);
     }
     if height == 0 {
-        return Err(unsupported(api, "高さが 0 の形"));
+        return Err(unsupported(api, Gdi32Case::ZeroHeightForm));
     }
-    let table = info.checked_add(40).ok_or(unsupported(api, "読めない BITMAPINFO"))?;
+    let table = info.checked_add(40).ok_or(unsupported(api, Gdi32Case::UnreadableBitmapInfo))?;
     let depth = match (compression, u16::try_from(format >> 16).unwrap_or(0)) {
         (BI_RGB, bits) => Depth::from_bits(bits),
         (BI_BITFIELDS, 16) if direction == Direction::Read => {
             Some(if dib.layout.depth() == Depth::Rgb565 { Depth::Rgb565 } else { Depth::Rgb555 })
         }
         (BI_BITFIELDS, 16) => {
-            let bytes = abi::read_vec(process, env, Va::new(table), 12).or_unsupported(api, "読めない BITMAPINFO")?;
+            let bytes = abi::read_vec(process, env, Va::new(table), 12).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
             if bytes == masks(Depth::Rgb565) {
                 Some(Depth::Rgb565)
             } else if bytes == masks(Depth::Rgb555) {
                 Some(Depth::Rgb555)
             } else {
-                return Err(unsupported(api, "5-5-5 でも 5-6-5 でもないマスク"));
+                return Err(unsupported(api, Gdi32Case::MaskNot555Or565));
             }
         }
         _ => None,
@@ -149,17 +150,17 @@ fn buffer(process: ProcessId, env: &mut Env<'_>, api: &'static str, dib: &Dib, d
         Direction::Write => (depth, dib.layout.depth()),
     };
     if from.bits() > 8 && to == Depth::Indexed8 {
-        return Err(unsupported(api, "真の色から 8 ビット色表への変換"));
+        return Err(unsupported(api, Gdi32Case::TrueColorTo8BitPalette));
     }
     let palette = if depth.bits() <= 8 {
         let cap = 1u32 << depth.bits();
         let used = header_word(&header, 32);
         let count = if used == 0 { cap } else { used };
         if count > cap {
-            return Err(unsupported(api, "色数がビット数の色表を超える"));
+            return Err(unsupported(api, Gdi32Case::ColorsBeyondBitCount));
         }
         if direction == Direction::Write {
-            let bytes = abi::read_vec(process, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(api, "読めない BITMAPINFO")?;
+            let bytes = abi::read_vec(process, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         } else {
             let mut colors = if depth == dib.layout.depth() { dib.palette.clone() } else { default_table(host_len(cap)) };
@@ -210,7 +211,7 @@ impl Plane<'_> {
 pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, dib: &Dib, direction: Direction, [start, lines, bits, info, usage]: [u32; 5]) -> Result<Reply, End> {
     let api = match direction { Direction::Read => "GetDIBits", Direction::Write => "SetDIBits" };
     if usage != DIB_RGB_COLORS {
-        return Err(unsupported(api, "DIB_PAL_COLORS"));
+        return Err(unsupported(api, Gdi32Case::DibPalColors));
     }
     let (layout, colors) = buffer(process, env, api, dib, direction, info)?;
     let (count, rows) = transfer_rows(direction, layout, dib.layout.height(), start, lines);
@@ -226,13 +227,13 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, dib: &Dib, direction: 
     let output = dst.layout.span(0, 0, width).ok_or(state("行の長さ"))?;
     let same = from == to && src.palette == dst.palette;
     for j in 0..count {
-        let bytes = abi::read_vec(process, env, Va::new(src.address(j)?), host_len(input.len)).or_unsupported(api, "読めない画素のメモリ")?;
+        let bytes = abi::read_vec(process, env, Va::new(src.address(j)?), host_len(input.len)).or_unsupported(api, Gdi32Case::UnreadablePixelMemory)?;
         let address = dst.address(j)?;
         let result = if same && !to.packed() {
             bytes
         } else {
             let mut row = if to.packed() {
-                abi::read_vec(process, env, Va::new(address), host_len(output.len)).or_unsupported(api, "読めない画素のメモリ")?
+                abi::read_vec(process, env, Va::new(address), host_len(output.len)).or_unsupported(api, Gdi32Case::UnreadablePixelMemory)?
             } else {
                 vec![0; host_len(output.len)]
             };
@@ -241,15 +242,15 @@ pub(super) fn copy(process: ProcessId, env: &mut Env<'_>, dib: &Dib, direction: 
                 let value = if same {
                     raw
                 } else {
-                    let rgb = from_raw(raw, from, src.palette).ok_or(unsupported(api, "色表の外の番号の画素"))?;
+                    let rgb = from_raw(raw, from, src.palette).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
                     let mapped = if to == Depth::Indexed1 { rgb.nearest(dst.palette) } else { to_raw(rgb, to, dst.palette) };
-                    mapped.ok_or(unsupported(api, "色表の外の番号の画素"))?
+                    mapped.ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?
                 };
                 output.put(&mut row, x, 0, value).ok_or(state("画素の位置"))?;
             }
             row
         };
-        abi::write_bytes(process, env, Va::new(address), &result).or_unsupported(api, "書けない画素のメモリ")?;
+        abi::write_bytes(process, env, Va::new(address), &result).or_unsupported(api, Gdi32Case::UnwritablePixelMemory)?;
     }
     Ok(Reply::Return(if direction == Direction::Read { count.max(1) } else { rows }))
 }

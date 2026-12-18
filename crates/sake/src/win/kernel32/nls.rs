@@ -7,14 +7,17 @@
 //! guest/nls.golden・guest/lcdump.golden)。画面の言語で変わる名前は英語の画面で測ったので、
 //! 日本語の設定では扱わない。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::nls_table::{Entry, TABLE};
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// 地域の情報の関数。
 pub static APIS: [Api; 4] = [
@@ -44,8 +47,8 @@ const LOCALIZED: [u32; 3] = [0x0002, 0x0006, 0x006F];
 /// # 契約
 /// - 前: なし
 /// - 後: 932 の設定なら日本語 (日本)、他は英語 (米国)
-fn default_locale(win: &Windows) -> u32 {
-    match win.core.code_page {
+fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
+    match ctx.core().code_page {
         CodePage::Japanese => JA_JP,
         CodePage::Western => EN_US,
     }
@@ -59,8 +62,8 @@ fn default_locale(win: &Windows) -> u32 {
 /// - 後: 既定の地域 (最後のエラーは変えない) @test(sake::lcdump lcdump::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn default_lcid(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(default_locale(win)))
+fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(default_locale(ctx)))
 }
 
 /// # 契約
@@ -69,8 +72,8 @@ fn default_lcid(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Resu
 /// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(sake::lcdump lcdump::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn get_system_default_lang_id(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(default_locale(win) & 0xFFFF))
+fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(default_locale(ctx) & 0xFFFF))
 }
 
 /// 地域の情報を書く。
@@ -79,30 +82,30 @@ fn get_system_default_lang_id(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u3
 /// - 前: なし
 /// - 拒む: 英語 (米国)・日本語 (日本)・既定でない地域、測っていない種類、数で返せない種類、日本語の設定での画面の言語で変わる名前、測っていない形の問い合わせ (無い種類や最後のエラーを 0 にする名前の、長さだけ・足りない場所・数で)、書けない場所は `Unsupported`
 /// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD の数を書いて 4。無い種類は 0 と ERROR_INVALID_FLAGS。英語の地域の表示の名前は書いた後で最後のエラーを 0 にする @test(sake::nls nls::the_default_host_matches_windows) @test(sake::lcdump lcdump::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
-fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind, out, len]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
+fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetLocaleInfoA";
     let japanese = match locale {
         EN_US => false,
         JA_JP => true,
-        default if DEFAULTS.contains(&default) => win.core.code_page == CodePage::Japanese,
-        _ => return Err(unsupported(API, "英語 (米国)・日本語 (日本)・既定でない地域")),
+        default if DEFAULTS.contains(&default) => ctx.core().code_page == CodePage::Japanese,
+        _ => return Err(unsupported(API, Kernel32Case::OtherRegion)),
     };
     let number = kind & LOCALE_RETURN_NUMBER != 0;
     let base = kind & !(LOCALE_RETURN_NUMBER | LOCALE_NOUSEROVERRIDE);
-    if LOCALIZED.contains(&base) && win.core.code_page == CodePage::Japanese {
-        return Err(unsupported(API, "画面の言語で変わる名前 (日本語の設定)"));
+    if LOCALIZED.contains(&base) && ctx.core().code_page == CodePage::Japanese {
+        return Err(unsupported(API, Kernel32Case::LocalizedName));
     }
-    let (_, english, japan) = TABLE.iter().find(|(candidate, _, _)| *candidate == base).ok_or(unsupported(API, "測っていない種類"))?;
+    let (_, english, japan) = TABLE.iter().find(|(candidate, _, _)| *candidate == base).ok_or(unsupported(API, Kernel32Case::UnmeasuredKind))?;
     let (text, clears) = match if japanese { *japan } else { *english } {
         Entry::Value(text) => (text, false),
         Entry::ClearsError(text) => (text, true),
-        Entry::InvalidFlags if len == 0 || number => return Err(unsupported(API, "無い種類の、長さだけの問い合わせか数での問い合わせ")),
-        Entry::InvalidFlags => return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0),
+        Entry::InvalidFlags if len == 0 || number => return Err(unsupported(API, Kernel32Case::MissingKindQuery)),
+        Entry::InvalidFlags => return ctx.fail(WinError::INVALID_FLAGS, 0),
     };
     let bytes = if number {
-        let (_, radix) = NUMBERS.iter().find(|(candidate, _)| *candidate == base).ok_or(unsupported(API, "数で返せない種類"))?;
+        let (_, radix) = NUMBERS.iter().find(|(candidate, _)| *candidate == base).ok_or(unsupported(API, Kernel32Case::KindNotNumeric))?;
         let digits = text.strip_suffix(&[0]).and_then(|digits| core::str::from_utf8(digits).ok()).ok_or(crate::win::state("数の種類の値"))?;
         let value = u32::from_str_radix(digits, *radix).map_err(|_| crate::win::state("数の種類の値"))?;
         value.to_le_bytes().to_vec()
@@ -110,7 +113,7 @@ fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind
         text.to_vec()
     };
     if clears && (number || len < u32::try_from(bytes.len()).map_err(|_| crate::win::state("地域の情報の長さ"))?) {
-        return Err(unsupported(API, "最後のエラーを 0 にする名前の、長さだけの問い合わせ・足りない場所・数での問い合わせ"));
+        return Err(unsupported(API, Kernel32Case::ZeroingNameQuery));
     }
     let need = u32::try_from(bytes.len()).map_err(|_| crate::win::state("地域の情報の長さ"))?;
     if len == 0 {
@@ -120,13 +123,13 @@ fn get_locale_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, kind
         // Windows 実機は文字列なら場所に入るだけ書いてから失敗し、LOCALE_RETURN_NUMBER なら何も書かない。
         if !number {
             let part = bytes.get(..usize::try_from(len).map_err(|_| crate::win::state("場所の長さ"))?).ok_or(crate::win::state("場所の長さ"))?;
-            abi::write_bytes(win.core.process, env, Va::new(out), part).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
+            abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), part).or_fault()?.map_err(|_| unsupported(API, Kernel32Case::UnwritablePlace))?;
         }
-        return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0);
+        return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
-    abi::write_bytes(win.core.process, env, Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported(API, Kernel32Case::UnwritablePlace))?;
     if clears {
-        win.set_last_error(env, at.thread, WinError(0))?;
+        ctx.set_last_error(WinError(0))?;
     }
     Ok(Reply::Return(need))
 }

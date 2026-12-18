@@ -6,6 +6,7 @@
 //! 時刻まで待ち、起きたら装置を今まで進めて、返ったバッファに印を付けて通知する
 //! (CALLBACK_FUNCTION の手続きはこのスレッドで呼ぶ)。
 
+pub mod cases;
 pub mod api;
 pub mod device;
 pub mod errortext;

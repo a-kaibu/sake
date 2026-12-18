@@ -7,11 +7,13 @@
 
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::kernel32::clock::{DAY_SECONDS, SECOND, civil, month_length};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// DOS の日時の関数。
 pub static APIS: [Api; 2] = [
@@ -32,20 +34,21 @@ const STEP: u64 = SECOND * 2;
 /// - 前: なし
 /// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
 /// - 後: 次の 2 秒の境目へ切り上げた時刻が 1980 年から 2107 年なら日付と時刻を書いて TRUE (最後のエラーは変えない)、外なら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::dostime dostime::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn file_time_to_dos_date_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input, date, time]: [u32; 3]) -> Result<Reply, End> {
-    let ticks = match abi::read_value::<[u8; 8]>(win.core.process, env, Va::new(input)).or_raise(at)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, time): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let ticks = match abi::read_value::<[u8; 8]>(ctx.process(), ctx.env(), Va::new(input)).or_raise(at)? {
         Ok(bytes) => u64::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
     let Some((dos_date, dos_time)) = to_dos(ticks) else {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(date), &dos_date.to_le_bytes()).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(date), &dos_date.to_le_bytes()).or_raise(at)? {
         return Ok(reply);
     }
-    Ok(abi::write_bytes(win.core.process, env, Va::new(time), &dos_time.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(time), &dos_time.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// FILETIME の DOS の日付と時刻。
@@ -73,13 +76,14 @@ fn to_dos(ticks: u64) -> Option<(u16, u16)> {
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
 /// - 後: 月・日 (その月の長さまで)・時・分・秒が正しければ FILETIME を書いて TRUE (最後のエラーは変えない)、誤りなら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::dostime dostime::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn dos_date_time_to_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [date, time, out]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     let Some(ticks) = from_dos(date & 0xFFFF, time & 0xFFFF) else {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    Ok(abi::write_bytes(win.core.process, env, Va::new(out), &ticks.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &ticks.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// DOS の日付と時刻の FILETIME。

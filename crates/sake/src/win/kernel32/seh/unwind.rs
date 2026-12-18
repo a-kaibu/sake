@@ -10,7 +10,9 @@ use crate::win::abi::{self, Guest};
 use super::context::{CONTEXT_BYTES, encode};
 use super::dispatch::on_stack;
 use super::*;
-use crate::win::api::{Api, At, api};
+use crate::win::api::{Api, api};
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// 例外の関数。
 pub static APIS: [Api; 2] = [
@@ -79,12 +81,13 @@ fn read_record(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<ExceptionRecord,
 /// - 前: なし
 /// - 拒む: メモリを扱えなければ `End`
 /// - 後: 番号 `code`、フラグ `flags` の続けられない印、アドレスがこの関数の本体の中 (入口から RAISE_SITE)、引数が `arguments` の先頭の `count` 個 (15 まで、NULL なら無し) の記録を配る。引数を読めなければアクセス違反 @test(the_seh_scenario_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-fn raise_exception(win: &mut Windows, env: &mut Env<'_>, at: At, [code, flags, count, arguments]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, arguments): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     let params = if arguments == 0 { 0 } else { count.min(MAX_PARAMS) };
-    let process = win.core.process;
-    let read = abi::batch(process, env, |mem| read_arguments(mem, arguments, params))?;
+    let process = ctx.process();
+    let read = abi::batch(process, ctx.env(), |mem| read_arguments(mem, arguments, params))?;
     let info = match read {
         Ok(info) => info,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
@@ -101,7 +104,7 @@ fn raise_exception(win: &mut Windows, env: &mut Env<'_>, at: At, [code, flags, c
 /// - 後: 巻き戻しを求める (行き先・記録・戻す値) @test(the_seh_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn rtl_unwind(_: &mut Windows, _: &mut Env<'_>, _: At, [target, _, record, value]: [u32; 4]) -> Result<Reply, End> {
+fn rtl_unwind(_: &mut Ctx<'_, '_, Kernel32>, (target, _, record, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
     Ok(Reply::Seh(Request::Unwind { target, record, value }))
 }
 

@@ -1,4 +1,4 @@
-//! 互換層の関数の台帳: 実装の表 (`api!`) と docs/apis.toml の関数・扱わない使い方が一致する。引数の数は処理の関数の
+//! 互換層の関数の台帳: 実装の表 (`api!`) と docs/apis.toml の関数、扱わない使い方の列挙子 (`<DLL>Case::<名前>`) が一致する。引数の数は処理の関数の
 //! 引数の型から決まる (`api::arity`) ので台帳に書かない。
 
 use std::collections::BTreeSet;
@@ -12,6 +12,8 @@ use crate::{Repo, Report, Rule};
 pub(crate) const APIS_TOML: &str = "docs/apis.toml";
 /// 関数の表のある所。
 const WIN_DIR: &str = "crates/sake/src/win/";
+/// kernel32 の扱わない使い方の列挙。
+const KERNEL32_CASES: &str = "crates/sake/src/win/kernel32/cases.rs";
 /// 表が読めないときに指す所。
 pub(crate) const API_RS: &str = "crates/sake/src/win/api.rs";
 
@@ -72,33 +74,80 @@ pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
     if ledger.len() != entries.len() {
         report.add(APIS_TOML, 1, "同じ API を重複して登録している");
     }
-    let listed: BTreeSet<&str> = entries.iter().flat_map(|(_, api)| api.unsupported.iter().map(String::as_str)).collect();
     for missing in table.difference(&ledger) {
         report.add(APIS_TOML, 1, format!("{}!{} が台帳に無い", missing.0, missing.1));
     }
     for extra in ledger.difference(&table) {
         report.add(APIS_TOML, 1, format!("{}!{} は実装の表に無い", extra.0, extra.1));
     }
-    // 扱わない使い方は、ゲストの誤りでも黙った近似でもなく、台帳に載せた範囲の外である。
-    let mut cases = BTreeSet::new();
-    for (path, text) in sources {
+    cases_listed(&sources, &entries, report);
+}
+
+/// 列挙 (`cases!`) の宣言のファイルか。
+fn declares_cases(path: &str) -> bool {
+    path.ends_with("/cases.rs")
+}
+
+/// `<DLL>Case::<列挙子>` の形の名前を、行の中から順に返す。
+fn case_paths(line: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = line;
+    while let Some(at) = rest.find("Case::") {
+        let head = &rest[..at];
+        let start = head.rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).map_or(0, |i| i.saturating_add(1));
+        let ty = &head[start..];
+        let tail = &rest[at.saturating_add("Case::".len())..];
+        let end = tail.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(tail.len());
+        let variant = &tail[..end];
+        if ty.starts_with(|c: char| c.is_ascii_uppercase()) && variant.starts_with(|c: char| c.is_ascii_uppercase()) {
+            found.push(format!("{ty}Case::{variant}"));
+        }
+        rest = &tail[end..];
+    }
+    found
+}
+
+/// 扱わない使い方の列挙子の、宣言・実装での使用・台帳 (docs/apis.toml) の三つが一致する。
+fn cases_listed(sources: &[(&str, &str)], entries: &[(usize, Api)], report: &mut Report) {
+    // 宣言: `cases! { …  XCase, X {` の後の `名前 = "説明",` の行。
+    let mut declared = Vec::new();
+    for (path, text) in sources.iter().filter(|(path, _)| declares_cases(path)) {
+        let mut current: Option<&str> = None;
         for (at, line) in text.lines().enumerate() {
-            let marked = line.contains("unsupported(") || line.contains("case: \"") || line.contains("Unsupported(\"");
-            if !marked {
-                continue;
-            }
-            for case in literals(line).into_iter().filter(|case| table.iter().all(|(_, name)| name != case)) {
-                if !listed.contains(case) {
-                    report.add(path, at.saturating_add(1), format!("扱わない使い方「{case}」が {APIS_TOML} に無い"));
-                }
-                cases.insert(case.to_owned());
+            let line = line.trim();
+            if let Some((ty, _)) = line.split_once("Case, ").filter(|(_, rest)| rest.ends_with('{')) {
+                current = Some(ty);
+            } else if line == "}" {
+                current = None;
+            } else if let (Some(ty), Some((variant, _))) = (current, line.split_once(" = \"")) {
+                declared.push((format!("{ty}Case::{variant}"), *path, at.saturating_add(1)));
             }
         }
     }
-    // 台帳の扱わない使い方は、実装が実際に止める場合である (古い項目を残さない)。
-    for (at, api) in &entries {
-        for case in api.unsupported.iter().filter(|case| !cases.contains(case.as_str())) {
-            report.add(APIS_TOML, *at, format!("{}: 台帳の扱わない使い方「{case}」を実装が止めない", api.name));
+    if declared.is_empty() {
+        report.add(API_RS, 1, "扱わない使い方の列挙 (cases.rs) を読めない");
+    }
+    let names: BTreeSet<&str> = declared.iter().map(|(name, _, _)| name.as_str()).collect();
+    let listed: BTreeSet<&str> = entries.iter().flat_map(|(_, api)| api.unsupported.iter().map(String::as_str)).collect();
+    // 使用: 宣言のファイルの外の `XCase::名前`。
+    let mut used = BTreeSet::new();
+    for (path, text) in sources.iter().filter(|(path, _)| !declares_cases(path)) {
+        for (at, line) in text.lines().enumerate().filter(|(_, line)| !line.trim_start().starts_with("//")) {
+            for case in case_paths(line) {
+                if !listed.contains(case.as_str()) {
+                    report.add(path, at.saturating_add(1), format!("扱わない使い方 {case} が {APIS_TOML} に無い"));
+                }
+                used.insert(case);
+            }
+        }
+    }
+    for (name, path, at) in declared.iter().filter(|(name, _, _)| !used.contains(name)) {
+        report.add(path, *at, format!("扱わない使い方 {name} を実装が使わない (列挙から消す)"));
+    }
+    // 台帳の扱わない使い方は、列挙にある列挙子である (古い項目を残さない)。
+    for (at, api) in entries {
+        for case in api.unsupported.iter().filter(|case| !names.contains(case.as_str())) {
+            report.add(APIS_TOML, *at, format!("{}: 台帳の扱わない使い方 {case} は列挙に無い", api.name));
         }
     }
 }
@@ -107,7 +156,7 @@ pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "api-ledger",
     kind: crate::Kind::Ledger,
-    about: "実装している関数の表と docs/apis.toml が一致し、扱わない使い方は全て台帳にある",
+    about: "実装している関数の表と docs/apis.toml が一致し、扱わない使い方の列挙子は宣言・使用・台帳が一致する",
     check: api_ledger,
     breaks: &[
         |repo| repo.append(API_RS, "\napi!(\"user32\", \"PtInRect\", pt_in_rect),\n"),
@@ -116,10 +165,10 @@ pub(crate) const RULE: Rule = Rule {
             format!("{text}\n[[api]]{last}")
         }),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"SetEvent\"", "name = \"ResetEvent\"", 1)),
-        |repo| repo.edit("crates/sake/src/win/kernel32/file.rs", |text| text.replacen("\"OVERLAPPED の指定\"", "\"未知の OVERLAPPED\"", 1)),
-        |repo| repo.edit(crate::rules::VM_RS, |text| text.replacen("\"PAGE_EXECUTE\"", "\"PAGE_EXECUTE (実行だけ)\"", 1)),
-        |repo| repo.edit(crate::rules::USER_MSG_RS, |text| text.replacen("\"別のスレッドのウィンドウへの送信\"", "\"別のスレッドへの送信\"", 1)),
-        |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [", "unsupported = [\"もう止めない使い方\", ", 1)),
+        |repo| repo.edit("crates/sake/src/win/kernel32/file.rs", |text| text.replacen("Kernel32Case::OverlappedGiven", "Kernel32Case::UnknownOverlapped", 1)),
+        |repo| repo.edit(KERNEL32_CASES, |text| text.replacen("Kernel32Case, Kernel32 {\n", "Kernel32Case, Kernel32 {\n        Unused = \"使われない使い方\",\n", 1)),
+        |repo| repo.edit(APIS_TOML, |text| text.replacen("\"User32Case::Broadcast\", \"User32Case::SendToOtherThreadWindow\"", "\"User32Case::Broadcast\"", 1)),
+        |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [", "unsupported = [\"Kernel32Case::NoLongerStopped\", ", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("contract = \"", "contract = \" \"\n# ", 1)),
     ],
 };

@@ -7,14 +7,18 @@
 //! (guest/environ.golden)。`GetEnvironmentStringsW` は同じ並びを既定の ANSI コードページから UTF-16 にした写しを
 //! 置く (guest/envw.golden)。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, GRANULE, Reply, Windows, access_violation, state};
+use crate::win::{GRANULE, Reply, access_violation, state};
 use crate::end::End;
 use crate::guest::{Va, align_up};
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::needs;
 
 /// 環境変数の関数。
 pub static APIS: [Api; 7] = [
@@ -66,10 +70,11 @@ fn key(name: &[u8]) -> Vec<u8> {
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: `addr` の 0 で終わる文字。長すぎれば `None`、読めなければ access violation を上げる答え
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-fn read_text(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<Option<Vec<u8>>, Reply>, End> {
-    match abi::read_c_string(win.core.process, env, Va::new(addr), MAX_TEXT.saturating_add(1)).or_fault()? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<Option<Vec<u8>>, Reply>, End> {
+    let at = ctx.at();
+    match abi::read_c_string(ctx.process(), ctx.env(), Va::new(addr), MAX_TEXT.saturating_add(1)).or_fault()? {
         Ok(text) => Ok(Ok(text)),
         Err(fault) => Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
     }
@@ -79,24 +84,30 @@ fn read_text(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Resu
 /// - 前: なし
 /// - 拒む: 名前が長すぎる、または値の長さを表せなければ `End`
 /// - 後: 無い変数は ENVVAR_NOT_FOUND で 0。収まらなければ何も書かず 0 を含めた要る大きさ。収まれば 0 で終えて書き長さを返す。読み書きできなければ例外
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn get_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, buffer, size]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn get_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
+    let process = ctx.process();
+    let at = ctx.at();
     const API: &str = "GetEnvironmentVariableA";
-    let name = match read_text(win, env, at, name)? {
+    let name = match read_text(ctx, name)? {
         Ok(Some(name)) => name,
-        Ok(None) => return Err(unsupported(API, "32767 文字を超える名前")),
+        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver32767Chars)),
         Err(reply) => return Ok(reply),
     };
-    let Some((_, value)) = win.kernel32.environment.vars.get(&key(&name)) else {
-        return win.fail(env, at.thread, WinError::ENVVAR_NOT_FOUND, 0);
+    if !ctx.dll().environment.vars.contains_key(&key(&name)) {
+        return ctx.fail(WinError::ENVVAR_NOT_FOUND, 0);
+    }
+    let (kernel32, _, env) = ctx.parts();
+    let Some((_, value)) = kernel32.environment.vars.get(&key(&name)) else {
+        return Err(state("確かめた環境変数が無い"));
     };
     let length = u32::try_from(value.len()).map_err(|_| state("値の長さ"))?;
     if length >= size {
         // 収まらなければ、0 を含めた要る大きさを返し、何も書かない。
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    if let Err(reply) = abi::write_c_string(win.core.process, env, Va::new(buffer), value).or_raise(at)? {
+    if let Err(reply) = abi::write_c_string(process, env, Va::new(buffer), value).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(length))
@@ -106,32 +117,32 @@ fn get_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
 /// - 前: なし
 /// - 拒む: 名前か値が長すぎれば `End`
 /// - 後: 空の名前か先頭の後に = のある名前は INVALID_PARAMETER。値の指し先が 0 なら消す。そうでなければ値を入れる (既にある変数は元の綴りを保つ)。読めなければ例外
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
-fn set_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, value]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetEnvironmentVariableA";
-    let name = match read_text(win, env, at, name)? {
+    let name = match read_text(ctx, name)? {
         Ok(Some(name)) => name,
-        Ok(None) => return Err(unsupported(API, "32767 文字を超える名前か値")),
+        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
         Err(reply) => return Ok(reply),
     };
     // 先頭の後の = は名前に入らない (先頭の = は "=C:" などの隠れた変数の名前)。
     if name.is_empty() || name.iter().skip(1).any(|&byte| byte == b'=') {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     if value == 0 {
-        win.kernel32.environment.vars.remove(&key(&name));
+        ctx.dll_mut().environment.vars.remove(&key(&name));
         return Ok(Reply::Return(TRUE));
     }
-    let value = match read_text(win, env, at, value)? {
+    let value = match read_text(ctx, value)? {
         Ok(Some(value)) => value,
-        Ok(None) => return Err(unsupported(API, "32767 文字を超える名前か値")),
+        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
         Err(reply) => return Ok(reply),
     };
     let upper = key(&name);
     // 既にある変数は、元の名前の綴りを保って値だけを変える。
-    let spelled = win.kernel32.environment.vars.get(&upper).map_or(name, |(spelled, _)| spelled.clone());
-    win.kernel32.environment.vars.insert(upper, (spelled, value));
+    let spelled = ctx.dll().environment.vars.get(&upper).map_or(name, |(spelled, _)| spelled.clone());
+    ctx.dll_mut().environment.vars.insert(upper, (spelled, value));
     Ok(Reply::Return(TRUE))
 }
 
@@ -140,9 +151,9 @@ fn set_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
 /// # 契約
 /// - 前: なし
 /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::environ environ::the_default_host_matches_windows)
-fn narrow_block(win: &Windows) -> Vec<u8> {
+fn narrow_block(ctx: &Ctx<'_, '_, Kernel32>) -> Vec<u8> {
     let mut block = Vec::new();
-    for (name, value) in win.kernel32.environment.vars.values() {
+    for (name, value) in ctx.dll().environment.vars.values() {
         block.extend_from_slice(name);
         block.push(b'=');
         block.extend_from_slice(value);
@@ -164,7 +175,7 @@ fn narrow_block(win: &Windows) -> Vec<u8> {
 fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> {
     let units: Vec<u16> = match code_page {
         crate::run::CodePage::Western if block.is_ascii() => block.iter().map(|byte| u16::from(*byte)).collect(),
-        crate::run::CodePage::Western => return Err(unsupported("GetEnvironmentStringsW", "1252 で ASCII 以外の文字を含む環境")),
+        crate::run::CodePage::Western => return Err(unsupported("GetEnvironmentStringsW", Kernel32Case::EnvironmentNonAsciiIn1252)),
         crate::run::CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(block, crate::win::kernel32::codepage::cp932::Invalid::Replace).map_err(|_| state("932 の置き換える変換が失敗した"))?,
     };
     Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect())
@@ -176,22 +187,22 @@ fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> 
 /// - 前: なし
 /// - 拒む: 長さを表せない、または写しを書けなければ `End`
 /// - 後: 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた写し (`width` の文字) を新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::environ environ::the_default_host_matches_windows) @test(sake::envw envw::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 区画を確定した後で書けずに止まる
-fn copy_out(win: &mut Windows, env: &mut Env<'_>, at: At, width: Width) -> Result<Reply, End> {
-    let narrow = narrow_block(win);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を確定した後で書けずに止まる
+fn copy_out(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width) -> Result<Reply, End> {
+    let narrow = narrow_block(ctx);
     let block = match width {
         Width::Narrow => narrow,
-        Width::Wide => widen(&narrow, win.core.code_page)?,
+        Width::Wide => widen(&narrow, ctx.core().code_page)?,
     };
     let len = u32::try_from(block.len()).ok().and_then(|len| align_up(len, GRANULE)).ok_or(state("環境の長さ"))?;
-    let Ok(base) = win.allocate(env, len, crate::win::kernel32::vm::Origin::Environment)? else {
-        return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0);
+    let Ok(base) = needs::allocate(ctx, len, crate::win::kernel32::vm::Origin::Environment)? else {
+        return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
     };
-    abi::write_bytes(win.core.process, env, base, &block).or_fault()?.map_err(|_| state("環境の写しを書けない"))?;
+    abi::write_bytes(ctx.process(), ctx.env(), base, &block).or_fault()?.map_err(|_| state("環境の写しを書けない"))?;
     let blocks = match width {
-        Width::Narrow => &mut win.kernel32.environment.blocks,
-        Width::Wide => &mut win.kernel32.environment.wide_blocks,
+        Width::Narrow => &mut ctx.dll_mut().environment.blocks,
+        Width::Wide => &mut ctx.dll_mut().environment.wide_blocks,
     };
     blocks.insert(base.get(), len);
     Ok(Reply::Return(base.get()))
@@ -201,20 +212,20 @@ fn copy_out(win: &mut Windows, env: &mut Env<'_>, at: At, width: Width) -> Resul
 /// - 前: なし
 /// - 拒む: 長さを表せない、または写しを書けなければ `End`
 /// - 後: 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 区画を確定した後で書けずに止まる
-fn get_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
-    copy_out(win, env, at, Width::Narrow)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を確定した後で書けずに止まる
+fn get_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    copy_out(ctx, Width::Narrow)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 1252 で ASCII でない環境、長さを表せない、または写しを書けなければ `End`
 /// - 後: GetEnvironmentStringsA と同じ並びを既定の ANSI コードページから UTF-16 にした写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::envw envw::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 区画を確定した後で書けずに止まる
-fn get_environment_strings_w(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
-    copy_out(win, env, at, Width::Wide)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を確定した後で書けずに止まる
+fn get_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    copy_out(ctx, Width::Wide)
 }
 
 /// 写しを返す。
@@ -223,15 +234,15 @@ fn get_environment_strings_w(win: &mut Windows, env: &mut Env<'_>, at: At, []: [
 /// - 前: なし
 /// - 拒む: `width` の写しを返す関数が返していなければ `End` (呼ぶ側が確かめてある内部の不変条件の違反)、外せなければ `End`
 /// - 後: 写しの区画を外して TRUE @test(sake::environ environ::the_default_host_matches_windows) @test(sake::envw envw::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
-fn free_block(win: &mut Windows, env: &mut Env<'_>, block: u32, width: Width) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
+fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, block: u32, width: Width) -> Result<Reply, End> {
     let blocks = match width {
-        Width::Narrow => &mut win.kernel32.environment.blocks,
-        Width::Wide => &mut win.kernel32.environment.wide_blocks,
+        Width::Narrow => &mut ctx.dll_mut().environment.blocks,
+        Width::Wide => &mut ctx.dll_mut().environment.wide_blocks,
     };
     blocks.remove(&block).ok_or(crate::win::state("返していない環境の写し"))?;
-    win.release(env, Va::new(block))?;
+    needs::release(ctx, Va::new(block))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -239,24 +250,24 @@ fn free_block(win: &mut Windows, env: &mut Env<'_>, block: u32, width: Width) ->
 /// - 前: なし
 /// - 拒む: GetEnvironmentStringsA の返していない指し先、または外せなければ `End`
 /// - 後: 写しの区画を外して TRUE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
-fn free_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, _: At, [block]: [u32; 1]) -> Result<Reply, End> {
-    if !win.kernel32.environment.blocks.contains_key(&block) {
-        return Err(unsupported("FreeEnvironmentStringsA", "GetEnvironmentStringsA の返していない指し先"));
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
+fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,)) -> Result<Reply, End> {
+    if !ctx.dll().environment.blocks.contains_key(&block) {
+        return Err(unsupported("FreeEnvironmentStringsA", Kernel32Case::NotEnvironmentStringsA));
     }
-    free_block(win, env, block, Width::Narrow)
+    free_block(ctx, block, Width::Narrow)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: GetEnvironmentStringsW の返していない指し先、または外せなければ `End`
 /// - 後: 写しの区画を外して TRUE @test(sake::envw envw::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
-fn free_environment_strings_w(win: &mut Windows, env: &mut Env<'_>, _: At, [block]: [u32; 1]) -> Result<Reply, End> {
-    if !win.kernel32.environment.wide_blocks.contains_key(&block) {
-        return Err(unsupported("FreeEnvironmentStringsW", "GetEnvironmentStringsW の返していない指し先"));
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
+fn free_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,)) -> Result<Reply, End> {
+    if !ctx.dll().environment.wide_blocks.contains_key(&block) {
+        return Err(unsupported("FreeEnvironmentStringsW", Kernel32Case::NotEnvironmentStringsW));
     }
-    free_block(win, env, block, Width::Wide)
+    free_block(ctx, block, Width::Wide)
 }

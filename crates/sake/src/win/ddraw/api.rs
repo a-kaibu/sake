@@ -1,6 +1,7 @@
 //! ddraw の関数の表 (`DirectDrawCreateEx`)、オブジェクトを引くことと参照の数、IDirectDraw7 の方法。
 //! 面・色表・クリッパの方法は [`super::surface`]、仮想関数の表は [`super::vtables`]。
 
+use crate::win::cases::DdrawCase;
 use crate::win::abi::{self, Guest};
 use kome::Resource;
 
@@ -126,7 +127,7 @@ pub(super) fn read_in(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32
     let mut bytes = vec![0u8; host_len(len)];
     match abi::read_into(ctx.core().process, ctx.env(), Va::new(addr), &mut bytes).or_fault()? {
         Ok(()) => Ok(bytes),
-        Err(_) => Err(unsupported(api, "読めない引数")),
+        Err(_) => Err(unsupported(api, DdrawCase::UnreadableArgs)),
     }
 }
 
@@ -141,7 +142,7 @@ pub(super) fn read_in(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32
 pub(super) fn write_out(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), bytes).or_fault()? {
         Ok(()) => Ok(()),
-        Err(_) => Err(unsupported(api, "書けない出力先")),
+        Err(_) => Err(unsupported(api, DdrawCase::UnwritableOut)),
     }
 }
 
@@ -201,7 +202,7 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'static Inter
 /// - 後: そのオブジェクトの状態
 /// - 失敗: 何も変えない
 pub(super) fn kind<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Kind, End> {
-    ddraw.objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, "DirectDraw のオブジェクトでないポインタ"))
+    ddraw.objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))
 }
 
 /// # 契約
@@ -211,7 +212,7 @@ pub(super) fn kind<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result
 /// - 変える: ddraw
 /// - 失敗: 何も変えない
 pub(super) fn kind_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Kind, End> {
-    ddraw.objects.get_mut(&this).map(|object| &mut object.kind).ok_or(unsupported(api, "DirectDraw のオブジェクトでないポインタ"))
+    ddraw.objects.get_mut(&this).map(|object| &mut object.kind).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))
 }
 
 /// # 契約
@@ -220,7 +221,7 @@ pub(super) fn kind_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -
 /// - 後: その DirectDraw 本体の状態
 /// - 失敗: 何も変えない
 pub(super) fn device<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device, End> {
-    let Kind::Device(device) = kind(ddraw, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
+    let Kind::Device(device) = kind(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(device)
 }
 
@@ -231,7 +232,7 @@ pub(super) fn device<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Resu
 /// - 変える: ddraw
 /// - 失敗: 何も変えない
 pub(super) fn device_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device, End> {
-    let Kind::Device(device) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
+    let Kind::Device(device) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(device)
 }
 
@@ -241,7 +242,7 @@ pub(super) fn device_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32)
 /// - 後: その面の状態
 /// - 失敗: 何も変えない
 pub(super) fn surface<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Surface, End> {
-    let Kind::Surface(surface) = kind(ddraw, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
+    let Kind::Surface(surface) = kind(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(surface)
 }
 
@@ -252,7 +253,7 @@ pub(super) fn surface<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
 /// - 変える: ddraw
 /// - 失敗: 何も変えない
 pub(super) fn surface_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Surface, End> {
-    let Kind::Surface(surface) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
+    let Kind::Surface(surface) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(surface)
 }
 
@@ -263,7 +264,7 @@ pub(super) fn surface_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 /// - 変える: ddraw
 /// - 失敗: 何も変えない
 pub(super) fn palette_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Palette, End> {
-    let Kind::Palette(palette) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
+    let Kind::Palette(palette) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(palette)
 }
 
@@ -274,7 +275,7 @@ pub(super) fn palette_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 /// - 変える: ddraw
 /// - 失敗: 何も変えない
 pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Clipper, End> {
-    let Kind::Clipper(clipper) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")) };
+    let Kind::Clipper(clipper) = kind_mut(ddraw, api, this)? else { return Err(unsupported(api, DdrawCase::OtherDirectDrawKind)) };
     Ok(clipper)
 }
 
@@ -358,7 +359,7 @@ const ANY_RELEASE: &str = "IDirectDraw7::Release";
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
-    let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, "DirectDraw のオブジェクトでないポインタ"))?;
+    let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
     object.refs = object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
     Ok(object.refs)
 }
@@ -371,7 +372,7 @@ pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
 /// - 失敗: 変えうる ctx — `drop_ref` に従う
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     if !ctx.dll().objects.contains_key(&this) {
-        return Err(unsupported(ANY_RELEASE, "DirectDraw のオブジェクトでないポインタ"));
+        return Err(unsupported(ANY_RELEASE, DdrawCase::NotDirectDrawObject));
     }
     Ok(Reply::Return(drop_ref(ctx, this)?))
 }
@@ -410,7 +411,7 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
             return Ok(0);
         }
         Kind::Device(device) if device.children > 0 || device.legacy.is_some() => {
-            return Err(unsupported(api, "面・色表・クリッパか古いインターフェイスが残る DirectDraw の解放"));
+            return Err(unsupported(api, DdrawCase::ReleaseWithLiveChildren));
         }
                 Kind::Device(_) | Kind::Legacy { .. } | Kind::LegacyVersioned { .. } | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => {}
     }
@@ -489,10 +490,10 @@ fn orphan(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<
 fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, iid, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateEx";
     if driver != 0 {
-        return Err(unsupported(API, "既定以外の表示装置"));
+        return Err(unsupported(API, DdrawCase::OtherDisplayDevice));
     }
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        return Err(unsupported(API, DdrawCase::Aggregation));
     }
     if read_in(ctx, API, iid, 16)? != IID_IDIRECTDRAW7 {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -516,7 +517,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
     if matches!(ctx.dll().objects.get(&this).map(|object| &object.kind), Some(Kind::D3d7 { .. })) {
         let wanted = read_in(ctx, API, iid, 16)?;
         if wanted != IID_IDIRECT3D7 {
-            return Err(unsupported(API, "IDirect3D7 に IID_IDirect3D7 以外のインターフェイスを問い合わせる"));
+            return Err(unsupported(API, DdrawCase::D3d7OtherInterface));
         }
         retain(ctx, API, this)?;
         write_out(ctx, API, out, &this.to_le_bytes())?;
@@ -553,14 +554,14 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
         this
     } else if wanted == IID_IDIRECTDRAW {
         if legacy.is_some() {
-            return Err(unsupported(API, "古い IDirectDraw を二度目に問い合わせる"));
+            return Err(unsupported(API, DdrawCase::OldDirectDrawQueriedTwice));
         }
         let addr = new_object(ctx, &IDIRECTDRAW, Kind::Legacy { device: this })?;
         device_mut(ctx.dll_mut(), API, this)?.legacy = Some(addr);
         addr
     } else if wanted == IID_IDIRECT3D7 {
         if device(ctx.dll(), API, this)?.d3d.is_some() {
-            return Err(unsupported(API, "IDirect3D7 を二度目に問い合わせる"));
+            return Err(unsupported(API, DdrawCase::D3d7QueriedTwice));
         }
         let addr = new_object(ctx, &super::vtables::IDIRECT3D7, Kind::D3d7 { device: this })?;
         // 実機: 本体は IDirect3D7 の参照を一つ持つ — 利用者の参照が尽きても 1 で残り、
@@ -596,14 +597,14 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hwnd, f
     let exclusive = match flags {
         DDSCL_NORMAL => false,
         f if f == DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN => true,
-        _ => return Err(unsupported(API, "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル")),
+        _ => return Err(unsupported(API, DdrawCase::OtherCooperativeLevel)),
     };
     // 実機: DDSCL_NORMAL なら hWnd は NULL でよい (ddpal.golden)。
     if hwnd != 0 && super::needs::window_of(ctx, Hwnd(hwnd)).is_none() {
-        return Err(unsupported(API, "ウィンドウでない hWnd"));
+        return Err(unsupported(API, DdrawCase::NotWindow));
     }
     if hwnd == 0 && exclusive {
-        return Err(unsupported(API, "排他レベルの NULL の hWnd"));
+        return Err(unsupported(API, DdrawCase::ExclusiveNullWindow));
     }
     let device = device_mut(ctx.dll_mut(), API, this)?;
     device.level = Some(Hwnd(hwnd));
@@ -632,7 +633,7 @@ pub(super) fn restore_all_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)
 pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::TestCooperativeLevel";
     if device(ctx.dll(), API, this)?.level.is_none() {
-        return Err(unsupported(API, "協調レベルを決める前の問い合わせ"));
+        return Err(unsupported(API, DdrawCase::QueryBeforeCooperativeLevel));
     }
     Ok(Reply::Return(DD_OK))
 }
@@ -648,7 +649,7 @@ pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, ou
     const API: &str = "IDirectDraw7::CreateClipper";
     device(ctx.dll(), API, this)?;
     if flags != 0 || outer != 0 {
-        return Err(unsupported(API, "0 以外のフラグか集約 (pUnkOuter)"));
+        return Err(unsupported(API, DdrawCase::OtherFlagsOrAggregation));
     }
     let addr = new_object(ctx, &IDIRECTDRAWCLIPPER, Kind::Clipper(Clipper { device: this, hwnd: None, rects: None }))?;
     adopt(ctx, API, this)?;
@@ -669,7 +670,7 @@ pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries
     const API: &str = "IDirectDraw7::CreatePalette";
     device(ctx.dll(), API, this)?;
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        return Err(unsupported(API, DdrawCase::Aggregation));
     }
     const DEPTHS: u32 = DDPCAPS_1BIT | DDPCAPS_2BIT | DDPCAPS_4BIT | DDPCAPS_8BIT;
     // 実機 (ddpal.golden): 深さは 1 つだけ要る。PRIMARY は常に、ALLOW256 は 8 ビット以外で、
@@ -749,11 +750,11 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
             return Ok(Wanted::InvalidParams);
         }
         let video = caps & super::DDSCAPS_SYSTEMMEMORY == 0;
-        let plane = plane_for(desc.width, desc.height, Format::Rgb565, video).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+        let plane = plane_for(desc.width, desc.height, Format::Rgb565, video).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
         return Ok(Wanted::Zbuffer { plane, video });
     }
     if [caps2, caps3, caps4] != [0; 3] {
-        return Err(unsupported(API, "DDSCAPS2 の caps2・caps3・caps4"));
+        return Err(unsupported(API, DdrawCase::Caps2To4));
     }
     if flags == DDSD_CAPS && caps == super::DDSCAPS_PRIMARYSURFACE {
         return Ok(Wanted::Primary);
@@ -761,7 +762,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     // Flip の連鎖: DDSCAPS_FLIP | DDSCAPS_COMPLEX と DDSD_BACKBUFFERCOUNT の裏の面の数。
     if caps & (super::DDSCAPS_FLIP | super::DDSCAPS_COMPLEX) == (super::DDSCAPS_FLIP | super::DDSCAPS_COMPLEX) {
         if flags & DDSD_BACKBUFFERCOUNT == 0 || desc.back_buffers == 0 {
-            return Err(unsupported(API, "裏の面の数の無い連鎖"));
+            return Err(unsupported(API, DdrawCase::ChainWithoutBackCount));
         }
         // 実機: 面の種類 (主面・オフスクリーン・テクスチャ) が無いか DDSCAPS_3DDEVICE だけなら DDERR_INVALIDCAPS。
         let primary = caps & super::DDSCAPS_PRIMARYSURFACE != 0;
@@ -772,16 +773,16 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         let video = caps & super::DDSCAPS_SYSTEMMEMORY == 0;
         if primary {
             if flags != DDSD_CAPS | DDSD_BACKBUFFERCOUNT {
-                return Err(unsupported(API, "主面の連鎖以外の DDSURFACEDESC2 のフラグ"));
+                return Err(unsupported(API, DdrawCase::OtherPrimaryChainFlags));
             }
             return Ok(Wanted::Chain { plane: None, backs: desc.back_buffers, primary: true, video });
         }
         let sized = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT | DDSD_BACKBUFFERCOUNT;
         if flags != sized && flags != sized | DDSD_PIXELFORMAT {
-            return Err(unsupported(API, "連鎖以外の DDSURFACEDESC2 のフラグ"));
+            return Err(unsupported(API, DdrawCase::OtherChainFlags));
         }
         if caps & !(super::DDSCAPS_FLIP | super::DDSCAPS_COMPLEX | super::DDSCAPS_OFFSCREENPLAIN | super::DDSCAPS_TEXTURE | super::DDSCAPS_3DDEVICE | super::DDSCAPS_SYSTEMMEMORY | super::DDSCAPS_VIDEOMEMORY) != 0 {
-            return Err(unsupported(API, "連鎖の性質として知らない caps"));
+            return Err(unsupported(API, DdrawCase::UnknownChainCaps));
         }
         let format = if flags & DDSD_PIXELFORMAT == 0 {
             Format::Rgb32
@@ -792,15 +793,15 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
                 (FORMAT_LEN, flags, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000]) if flags == DDPF_RGB | DDPF_ALPHAPIXELS => Format::Rgb32,
                 (FORMAT_LEN, DDPF_RGB, 0, 16, [0xF800, 0x7E0, 0x1F, 0]) => Format::Rgb565,
                 (FORMAT_LEN, flags, 0, 8, [0, 0, 0, 0]) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 => Format::Indexed8,
-                _other => return Err(unsupported(API, "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式")),
+                _other => return Err(unsupported(API, DdrawCase::OtherPixelFormat)),
             }
         };
-        let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+        let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
         return Ok(Wanted::Chain { plane: Some(plane), backs: desc.back_buffers, primary: false, video });
     }
     let sized = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
     if flags != sized && flags != sized | DDSD_PIXELFORMAT {
-        return Err(unsupported(API, "主面とオフスクリーン面以外の DDSURFACEDESC2 のフラグ"));
+        return Err(unsupported(API, DdrawCase::OtherPrimaryOrOffscreenFlags));
     }
     let d3d = caps & super::DDSCAPS_3DDEVICE != 0;
     let plain = caps & !super::DDSCAPS_3DDEVICE;
@@ -809,7 +810,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         both if both == super::DDSCAPS_OFFSCREENPLAIN | super::DDSCAPS_SYSTEMMEMORY => false,
         both if both == super::DDSCAPS_TEXTURE | super::DDSCAPS_SYSTEMMEMORY => false,
         super::DDSCAPS_TEXTURE => true,
-        _other => return Err(unsupported(API, "DDSCAPS_OFFSCREENPLAIN と DDSCAPS_SYSTEMMEMORY と DDSCAPS_TEXTURE と DDSCAPS_3DDEVICE 以外の面の性質")),
+        _other => return Err(unsupported(API, DdrawCase::OtherSurfaceCaps)),
     };
     let texture = caps & super::DDSCAPS_TEXTURE != 0;
     // 実機: 明示しないメモリ (ビデオメモリ側) のテクスチャは幅と高さが 2 のべき乗でなければ作れない。
@@ -827,10 +828,10 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
             (FORMAT_LEN, flags, 0, 32, [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000]) if flags == DDPF_RGB | DDPF_ALPHAPIXELS => Format::Rgb32,
             (FORMAT_LEN, DDPF_RGB, 0, 16, [0xF800, 0x7E0, 0x1F, 0]) => Format::Rgb565,
             (FORMAT_LEN, flags, 0, 8, [0, 0, 0, 0]) if flags == DDPF_RGB | DDPF_PALETTEINDEXED8 => Format::Indexed8,
-            _other => return Err(unsupported(API, "32 ビットと 16 ビット (565) の RGB と 8 ビットの色表以外の画素の形式")),
+            _other => return Err(unsupported(API, DdrawCase::OtherPixelFormat)),
         }
     };
-    let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+    let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
     Ok(Wanted::Offscreen { plane, video, d3d, texture })
 }
 
@@ -845,10 +846,10 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, out
     const API: &str = "IDirectDraw7::CreateSurface";
     device(ctx.dll(), API, this)?;
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        return Err(unsupported(API, DdrawCase::Aggregation));
     }
     if read_word(ctx, API, desc)? != DESC_LEN {
-        return Err(unsupported(API, "DDSURFACEDESC2 でない大きさ"));
+        return Err(unsupported(API, DdrawCase::SurfaceDesc2WrongSize));
     }
     let bytes = read_in(ctx, API, desc, DESC_LEN)?;
     let parsed = SurfaceDesc::read(&bytes)?;
@@ -915,7 +916,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
-                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, "幅か高さが 0 の面か、大きすぎる面"))?;
+                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, texture, zbuffer: false, zbuf: None, owns_backing: true }
                 }
@@ -923,7 +924,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
-                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, "幅か高さが 0 の面か、大きすぎる面"))?;
+                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: true, zbuf: None, owns_backing: true }
                 }
@@ -965,7 +966,7 @@ fn create_chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, spec: ChainSpec, out: u
     // 面を順に作る。画素は面ごとに確保する。
     let mut addrs = Vec::new();
     for position in 0..count {
-        let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
+        let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
         let base = super::needs::allocate_pixels(ctx, reserved)?;
         let role = if primary {
             Role::PrimaryChain { pixels: base.get(), reserved }

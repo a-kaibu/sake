@@ -4,6 +4,7 @@
 //! フレーム、列が空になれば (underrun) 送ったバイト数で止まり、一時停止の間は止まる。
 //! バッファは、その終わりまで消費された時刻に返る (送った順)。ゲストのメモリには触れない。
 
+use crate::win::cases::WinmmCase;
 use std::collections::VecDeque;
 
 use kome::Instant;
@@ -26,7 +27,7 @@ pub enum FormatError {
     /// Windows が WAVERR_BADFORMAT で拒む形式。
     Bad,
     /// sake が扱わない形式。
-    Unsupported(&'static str),
+    Unsupported(WinmmCase),
 }
 
 /// WAVE_FORMAT_PCM。
@@ -44,7 +45,7 @@ impl Pcm {
             return Err(FormatError::Bad);
         }
         if channels > 2 {
-            return Err(FormatError::Unsupported("3 チャンネル以上"));
+            return Err(FormatError::Unsupported(WinmmCase::ThreeOrMoreChannels));
         }
         let expected = channels.checked_mul(bits / 8).ok_or(FormatError::Bad)?;
         if block != expected || u64::from(avg) != u64::from(rate).saturating_mul(u64::from(block)) {

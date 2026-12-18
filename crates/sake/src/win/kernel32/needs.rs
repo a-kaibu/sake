@@ -1,0 +1,337 @@
+//! kernel32 がプロセス全体に頼むこと。kernel32 の処理の関数が自分の状態 ([`super::Kernel32`]) と
+//! プロセスの核の外 (仮想メモリ・スレッド・モジュール・境界の入口など、プロセス全体の操作) へ手を伸ばすのは、
+//! ここの関数を通すときだけ (規則 ctx-needs)。
+
+use kome::{ObjectId, Resource, ThreadId};
+
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::vm::Origin;
+use crate::pe::Symbol;
+use crate::win::error::WinError;
+use crate::win::kernel32::vm::BasicInfo;
+use crate::win::{GateTarget, Reply, Start, TlsReason};
+
+use super::Kernel32;
+
+/// 消えたスレッドの記録の終了の資源 (`last`) を、プロセスが生きていれば手放す。
+///
+/// # 契約
+/// - 前: `last` は [`records::Records`] が記録を消したときに返した資源 @caller
+/// - 拒む: 終了の資源を手放せなければ `End`
+/// - 後: `last` があってプロセスが生きていれば、それを手放す @test(sake::threadexit threadexit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 手放す途中で止まる
+pub(super) fn release_exit(ctx: &mut Ctx<'_, '_, Kernel32>, last: Option<ObjectId>) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    win.release_exit(env, last)
+}
+
+/// 実行ファイルのファイルの名前 (パスの最後の部分)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 実行ファイルのパスの最後の部分
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn exe_file_name<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a str {
+    ctx.view().exe_file_name()
+}
+
+/// # 契約
+/// - 前: なし
+/// - 後: ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn beside_exe(ctx: &Ctx<'_, '_, Kernel32>, module: &str) -> bool {
+    ctx.view().beside_exe(module)
+}
+
+/// 読み込んだ表の DLL のハンドル (初めてならページを置く)。読み込んでいなければ `None`。
+///
+/// # 契約
+/// - 前: `stem` は互換層が作る DLL の名前 @caller
+/// - 拒む: ページを置けなければ `Resource` の失敗
+/// - 後: import に書かれたか読み込まれたままなら、その DLL のハンドル @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ページを置く途中で止まる
+pub(super) fn table_handle(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Result<Option<u32>, End> {
+    let (win, env) = ctx.whole();
+    win.table_handle(env, stem)
+}
+
+/// ハンドル `base` の表の DLL の名前。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<String> {
+    ctx.view().table_named(base)
+}
+
+/// 実行ファイル自身の export `symbol` のアドレス。無ければ `None`。転送なら転送先を引く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 転送先を引けなければ `End`
+/// - 後: 実行ファイルの export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 転送先の入口を作った後で止まりうる
+pub(super) fn find_image_export(ctx: &mut Ctx<'_, '_, Kernel32>, symbol: &Symbol) -> Result<Option<u32>, End> {
+    ctx.whole().0.find_image_export(symbol)
+}
+
+/// 読み込んだ DLL `module` の export `symbol` のアドレス。無ければ `None`。転送なら転送先を引く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読み込んでいない DLL、または転送先を引けなければ `End`
+/// - 後: export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::modules modules::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 転送先の入口を作った後で止まりうる
+pub(super) fn find_export(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
+    ctx.whole().0.find_export(module, symbol)
+}
+
+/// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 入口が境界の範囲を超えれば `None`
+/// - 後: `target` の入口 (無ければ足す) のアドレス
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
+pub(super) fn gate_address(ctx: &mut Ctx<'_, '_, Kernel32>, target: GateTarget) -> Option<u32> {
+    ctx.whole().0.gate_address(target)
+}
+
+/// 利用者の範囲に `len` バイト (ページの倍数) の読み書きできる確保を取り、`origin` として記録する。
+///
+/// # 契約
+/// - 前: `len` はページの倍数 @caller
+/// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
+/// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::vquery vquery::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確定の途中で止まる
+pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+    let (win, env) = ctx.whole();
+    win.allocate(env, len, origin)
+}
+
+/// [`crate::win::Windows::allocate`] で取った確保を外し、記録を消す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 記録の無い先頭、または外せなければ `End`
+/// - 後: 記録を消し、プロセスが生きていればマッピングを外す
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記録を消した後で外せずに止まる
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    win.release(env, base)
+}
+
+/// スレッドの最後のエラーコードを読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: スレッドの状態が無い、またはスレッド環境を読めなければ `End`
+/// - 後: スレッドの最後のエラーコード
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+pub(super) fn last_error(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<u32, End> {
+    let (win, env) = ctx.whole();
+    win.last_error(env, thread)
+}
+
+/// 名前のモジュールの基底。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: パスを含む名前と、一度も読み込んでいない互換層が作る DLL の名前は `Unsupported`
+/// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ `None` @test(sake::modules modules::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 表の DLL のページを置く途中で止まる
+pub(super) fn module_named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
+    let (win, env) = ctx.whole();
+    win.module_named(env, api, name)
+}
+
+/// 見つけた基底を返すか、NULL と ERROR_MOD_NOT_FOUND で失敗する。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 最後のエラーを書けなければ失敗
+/// - 後: 見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::modules modules::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+pub(super) fn module_reply(ctx: &mut Ctx<'_, '_, Kernel32>, found: Option<u32>) -> Result<Reply, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    win.module_reply(env, at, found)
+}
+
+/// `VirtualFree`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 領域の途中からの長さ 0 の MEM_DECOMMIT、または外せなければ `End`
+/// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(sake::headless the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
+pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, kind: u32) -> Result<Result<(), WinError>, End> {
+    let (win, env) = ctx.whole();
+    win.virtual_free(env, addr, size, kind)
+}
+
+/// `VirtualQuery`。`addr` のページから、状態と権限が同じページの並びを答える。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: Windows と形の違う確保 (ヒープなど)、イメージの書き込めるページ、sake の境界の入口や
+///   システムの範囲、または並びを読めなければ `End`
+/// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
+///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::vquery vquery::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 調べるためにプロセス全体を借りるだけで、確保の状態は変えない
+pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
+    let (win, env) = ctx.whole();
+    win.virtual_query(env, addr)
+}
+
+/// `VirtualAlloc`。成功すれば領域の中のアドレスを、失敗すれば `Err(エラー)` を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない種類か権限か範囲なら `End`
+/// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 予約した後や確定を戻す途中で止まる @test(sake::gate any_calls_keep_the_runtime_whole)
+pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, kind: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
+    let (win, env) = ctx.whole();
+    win.virtual_alloc(env, addr, size, kind, protect_value)
+}
+
+/// `VirtualProtect`。成功すれば、変える前の先頭のページの権限 (`PAGE_*`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 扱わない権限か確保なら `End`
+/// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域の中で確定していれば権限を変えて前の権限。違えば INVALID_ADDRESS @test(sake::vquery vquery::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::vquery vquery::the_default_host_matches_windows)
+pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
+    let (win, env) = ctx.whole();
+    win.virtual_protect(env, addr, size, protect_value)
+}
+
+/// 利用者の範囲の確保の長さの和 (GlobalMemoryStatus の仮想の空き)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
+    ctx.view().allocated_bytes()
+}
+
+/// 基底が `module` のモジュール (0 は実行ファイル) のパス。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 基底が `module` の読み込んだモジュールが無ければ `None`
+/// - 後: 0 か実行ファイルの基底なら実行ファイルのパスの ANSI のバイト、そうでなければそのモジュールのパス (ASCII) のバイト
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Option<&'a [u8]> {
+    ctx.view().module_path(module)
+}
+
+/// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、DLL の初期化の関数と TLS の関数を
+/// DLL_PROCESS_DETACH で呼び、`code` で終わる。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 知らせる関数を読めない、またはスレッドかプロセスを終えられなければ `End`
+/// - 後: 知らせる関数が無ければ `code` で終える。あれば他のスレッドを終わらせてから、DLL_PROCESS_DETACH で知らせ始める
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 他のスレッドを終わらせた後で止まる
+/// - 順序: 他のスレッドを終わらせてから知らせる
+pub(super) fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+    let (win, env) = ctx.whole();
+    win.exit_process(env, thread, code)
+}
+
+/// スレッドの環境と、追加の欄 (まだ無ければ `None`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: スレッドの環境の番地と、追加の欄の番地 (まだ無ければ `None`)
+/// - 失敗: 何も変えない
+/// - 変える: なし
+pub(super) fn slot_area(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<(Va, Option<Va>), End> {
+    ctx.view().slot_area(thread)
+}
+
+/// スレッド `thread` の番号 `index` へ書く。追加の欄が要れば取る。取れなければ `Err(資源)`。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: スレッドの状態が無い、番号が範囲の外、またはスレッド環境や欄へ書けなければ `End`。追加の欄を取れなければ `Ok(Err(資源))` で何も変えない
+/// - 後: スレッド `thread` の番号 `index` へ `value` を書く。追加の欄が要れば取ってスレッド環境から指す
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 追加の欄を取ってスレッド環境へ書いた後で止まる
+/// - 順序: 追加の欄を取り、スレッド環境から指し、覚えてから値を書く
+pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
+    let (win, env) = ctx.whole();
+    win.write_slot(env, thread, index, value)
+}
+
+/// スレッド `thread` の番号 `index` の値を読む。追加の欄がまだ無ければ 0。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: スレッドの状態が無い、番号が範囲の外、または読めなければ `End`
+/// - 後: スレッド `thread` の番号 `index` の値。追加の欄がまだ無ければ 0
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+pub(super) fn read_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32) -> Result<u32, End> {
+    let (win, env) = ctx.whole();
+    win.read_slot(env, thread, index)
+}
+
+/// スレッドを作り、`start(parameter)` から実行できる状態にする。スレッド ID を返す。実行ファイルに
+/// TLS があれば、スレッドの TLS の内容を置く。知らせる関数 ([`crate::win::Windows::notices`]) があれば、
+/// スレッドは知らせの入口から始まり、関数を `reason` で呼んでから `start` へ移る。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 資源の上限でない kome の失敗、作りかけを戻せない、またはスタックやスレッド環境を書けなければ `End`。資源が足りなければ `Ok(Err(資源))` で、作りかけを戻す
+/// - 後: スタック、スレッド環境 (と TLS) を置き、`start(parameter)` から (知らせる関数があれば知らせの入口から) 実行できるスレッドを作って、その ID を返す。`begin` が `Start::Suspended` なら停止要求を一つ持って始まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 作りかけを戻す途中か、スタックを書いた後で止まる
+/// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
+pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
+    let (win, env) = ctx.whole();
+    win.spawn(env, start, parameter, stack, reason, begin)
+}
+
+/// スレッドを `code` で終える。知らせる関数があれば DLL_THREAD_DETACH で呼んでから終わる。
+///
+/// # 契約
+/// - 前: `thread` は動いているスレッド @caller
+/// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
+/// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::tls tls::the_default_host_matches_windows) @test(sake::threadexit threadexit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 知らせる関数の表を読んだ後で、スレッドを終えられずに止まる
+pub(super) fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+    let (win, env) = ctx.whole();
+    win.end_thread(env, thread, code)
+}
+

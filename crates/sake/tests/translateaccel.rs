@@ -14,6 +14,7 @@ mod translateaccel {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
+    use sake::win::cases::{Case, User32Case};
     use sake::host::fake::{Behavior, FakeHost};
     use sake::host::{InputEvent, Scan, Vk};
     use sake::run::{Arguments, CodePage, Options, Program, Reference, run_program};
@@ -43,9 +44,9 @@ mod translateaccel {
     /// 押した修飾のキーとアクセラレータの行の合い方も測っていないので、Shift を押していれば止まる。
     #[test]
     fn unmeasured_cases_stop() {
-        assert_eq!(local("g", false), End::Unsupported(Unsupported::Api { api: "GetMenuState", case: "灰色の項目" }));
-        assert_eq!(local("d", false), End::Unsupported(Unsupported::Api { api: "DefWindowProcA", case: "灰色の最上段の項目を並べる" }));
-        assert_eq!(local("s", true), End::Unsupported(Unsupported::Api { api: "TranslateAcceleratorA", case: "修飾のキーを押したスレッド" }));
+        assert_eq!(local("g", false), End::Unsupported(Unsupported::Api { api: "GetMenuState", case: Case::User32(User32Case::GrayItem) }));
+        assert_eq!(local("d", false), End::Unsupported(Unsupported::Api { api: "DefWindowProcA", case: Case::User32(User32Case::LayOutGrayTopItem) }));
+        assert_eq!(local("s", true), End::Unsupported(Unsupported::Api { api: "TranslateAcceleratorA", case: Case::User32(User32Case::ModifierHeldByThread) }));
     }
 
     proptest! {

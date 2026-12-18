@@ -8,6 +8,7 @@
 //! - ExtTextOutA の ETO_OPAQUE は渡した矩形を背景で塗り (角はどちらの順でも)、ETO_CLIPPED は
 //!   文字を矩形で切る。dx の列は文字ごとのペンの進みを取り替える。
 
+use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::gdi32::api::dc_ref_of;
@@ -104,7 +105,7 @@ struct Opts {
 fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: (i64, i64), cps: &[u32], opts: Opts) -> Result<(), End> {
     let (x, y) = at;
     let Opts { opaque: opaque_rect, clip: clip_rect, dx } = opts;
-    let (ttf, logical) = memfont_of(ctx.dll(), dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
+    let (ttf, logical) = memfont_of(ctx.dll(), dc_handle).ok_or(unsupported(api, Gdi32Case::DrawNonMemoryFont))?;
     let (attributes, dx0, dy0, dx1, dy1) = {
         let state = dc_ref_of(ctx.dll(), api, dc_handle)?;
         let (dx0, dy0) = state.device(0, 0);
@@ -112,9 +113,9 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         (state.attributes, dx0, dy0, dx1, dy1)
     };
     let extra = i64::from(attributes.extra);
-    let adv = advances(ttf, logical, cps, extra, dx.as_deref()).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
-    let width = adv.iter().try_fold(0i64, |a, &b| a.checked_add(b)).ok_or(unsupported(api, "大きすぎる幅"))?;
-    let m = crate::win::gdi32::text::truetype::metrics(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+    let adv = advances(ttf, logical, cps, extra, dx.as_deref()).ok_or(unsupported(api, Gdi32Case::FontSizeUndetermined))?;
+    let width = adv.iter().try_fold(0i64, |a, &b| a.checked_add(b)).ok_or(unsupported(api, Gdi32Case::TooWide))?;
+    let m = crate::win::gdi32::text::truetype::metrics(ttf, logical).ok_or(unsupported(api, Gdi32Case::FontSizeUndetermined))?;
     let height = m.first().copied().unwrap_or(0);
     let ascent = m.get(1).copied().unwrap_or(0);
     let align = attributes.align;
@@ -128,7 +129,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
     let (x, y) = aligned(align, x, y, width, height, ascent);
     // 装置の座標に (原点のずれだけ。拡大は測っていない)。
     if dx1.wrapping_sub(dx0) != 1 || dy1.wrapping_sub(dy0) != 1 {
-        return Err(unsupported(api, "拡大のある装置へのテキスト描画"));
+        return Err(unsupported(api, Gdi32Case::TextToScaledDevice));
     }
     let (ox, oy) = (x.wrapping_add(dx0), y.wrapping_add(dy0));
 
@@ -147,23 +148,23 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         None => None,
     };
     if let Some(area) = fill_area {
-        let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
+        let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
         let (l, t) = (area.left.wrapping_add(dx0), area.top.wrapping_add(dy0));
         let (r, b) = (area.right.wrapping_add(dx0), area.bottom.wrapping_add(dy0));
         fill(ctx, api, &target, Area { left: l, top: t, right: r, bottom: b }, Brush::Solid(back), crate::win::gdi32::draw::PATCOPY)?;
     }
 
     // 文字の画素: ペンは文字ごとの進みで進む。
-    let color = Rgb::from_colorref(attributes.text).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の文字の色"))?;
-    let raw = crate::win::gdi32::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
+    let color = Rgb::from_colorref(attributes.text).ok_or(unsupported(api, Gdi32Case::PaletteTextColor))?;
+    let raw = crate::win::gdi32::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
     let mut set = std::collections::BTreeSet::new();
     if !cps.is_empty() {
-        let (ttf, logical) = memfont_of(ctx.dll(), dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
-        let z = crate::win::gdi32::text::truetype::sized(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+        let (ttf, logical) = memfont_of(ctx.dll(), dc_handle).ok_or(unsupported(api, Gdi32Case::DrawNonMemoryFont))?;
+        let z = crate::win::gdi32::text::truetype::sized(ttf, logical).ok_or(unsupported(api, Gdi32Case::FontSizeUndetermined))?;
         let (lo, hi) = crate::win::gdi32::text::truetype::clip_rows(&z);
         let mut pen = ox;
         for (at, &c) in cps.iter().enumerate() {
-            let px = crate::win::gdi32::text::truetype::glyph_pixels(ttf, logical, &z, c).ok_or(unsupported(api, "走査変換できないグリフ"))?;
+            let px = crate::win::gdi32::text::truetype::glyph_pixels(ttf, logical, &z, c).ok_or(unsupported(api, Gdi32Case::GlyphNotScanConvertible))?;
             for (i, j) in px {
                 if (lo..hi).contains(&j) {
                     set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));
@@ -206,11 +207,11 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 /// - 失敗: 変えうる ctx — 読むために借りる
 fn drawing_codes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u32>, End> {
     if memfont_of(ctx.dll(), dc).is_none() {
-        return Err(unsupported(api, "メモリのフォントでないフォントの描画"));
+        return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
     let len = usize::try_from(len).unwrap_or_default();
-    let bytes = if len == 0 { Vec::new() } else { abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, "読めない文字列")? };
-    cps_of(&bytes).ok_or(unsupported(api, "ASCII でない文字"))
+    let bytes = if len == 0 { Vec::new() } else { abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)? };
+    cps_of(&bytes).ok_or(unsupported(api, Gdi32Case::NonAsciiChar))
 }
 
 /// GDI の TextOutA: 文字列を描く。
@@ -230,7 +231,7 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     if len & 0x8000_0000 != 0 {
-        return Err(unsupported(API, "負の長さ"));
+        return Err(unsupported(API, Gdi32Case::NegativeLength));
     }
     let cps = drawing_codes(ctx, API, dc, text, len)?;
     draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque: None, clip: None, dx: None })?;
@@ -255,14 +256,14 @@ fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, le
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     if options & !6 != 0 {
-        return Err(unsupported(API, "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢"));
+        return Err(unsupported(API, Gdi32Case::OtherTextOutOptions));
     }
     let cps = drawing_codes(ctx, API, dc, text, len)?;
     // 矩形: 角はどちらの順でも入れ替える (実機で測った)。
     let area = if rect == 0 {
         None
     } else {
-        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(API, "読めない矩形")?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(API, Gdi32Case::UnreadableRectangle)?;
         let v: Vec<i64> = bytes.as_chunks::<4>().0.iter().map(|w| i64::from(i32::from_le_bytes(*w))).collect();
         let (l, r) = (v.first().copied().unwrap_or(0).min(v.get(2).copied().unwrap_or(0)), v.first().copied().unwrap_or(0).max(v.get(2).copied().unwrap_or(0)));
         let (t, b) = (v.get(1).copied().unwrap_or(0).min(v.get(3).copied().unwrap_or(0)), v.get(1).copied().unwrap_or(0).max(v.get(3).copied().unwrap_or(0)));
@@ -274,7 +275,7 @@ fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, le
     let dxs = if dx == 0 {
         None
     } else {
-        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(dx), usize::try_from(len).unwrap_or_default().saturating_mul(4)).or_unsupported(API, "読めない dx の列")?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(dx), usize::try_from(len).unwrap_or_default().saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableDx)?;
         Some(bytes.as_chunks::<4>().0.iter().map(|w| i32::from_le_bytes(*w)).collect::<Vec<i32>>())
     };
     draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque, clip: clipped, dx: dxs })?;

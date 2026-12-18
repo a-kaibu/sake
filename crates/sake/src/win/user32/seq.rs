@@ -12,6 +12,7 @@
 //! 移す)、フォーカスを移すと WM_IME_SETCONTEXT・WM_SETFOCUS を、外すと WM_KILLFOCUS・
 //! WM_IME_SETCONTEXT を送る。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use std::collections::VecDeque;
@@ -136,7 +137,7 @@ pub enum Check {
     /// (次の BeginPaint の fErase。Windows 実機 guest/gui.golden)。
     Erase(Hwnd),
     /// 0 なら扱わない (変化を拒む結果)。
-    ZeroUnsupported(&'static str),
+    ZeroUnsupported(User32Case),
     /// WM_GETMINMAXINFO の答えの追う大きさの範囲に、移す先の長方形を収める。
     Track(Hwnd),
     /// WM_NCCALCSIZE の答え: 移す先の長方形をウィンドウの長方形に、答えの長方形をクライアントにする。
@@ -339,7 +340,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::SamePlace { hwnd, cmd, before } => super::accel::same_place(ctx, hwnd, cmd, before)?,
         Check::Equals(expected) => {
             if result != expected {
-                return Err(unsupported(API, "既定の処理と違う答えを返す手続き"));
+                return Err(unsupported(API, User32Case::NonDefaultAnswer));
             }
         }
         Check::Erase(hwnd) => {
@@ -353,9 +354,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         && first.is_none_or(|got| got != bytes.as_slice())
     {
         return Err(match fixed {
-            Fixed::Pos => unsupported(API, "手続きが書き換えた WINDOWPOS"),
-            Fixed::Style => unsupported(API, "手続きが書き換えた STYLESTRUCT"),
-            Fixed::Measure => unsupported(API, "手続きが既定の処理と違えた UAHMEASUREMENUITEM"),
+            Fixed::Pos => unsupported(API, User32Case::WindowPosRewritten),
+            Fixed::Style => unsupported(API, User32Case::StyleStructRewritten),
+            Fixed::Measure => unsupported(API, User32Case::UahMeasureChanged),
         });
     }
     next(ctx, thread)
@@ -502,7 +503,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 let flags = match (moved, sized) {
                     (false, false) => flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE,
                     (true, true) => flags,
-                    (true, false) | (false, true) => return Err(unsupported(API, "クライアントの位置か大きさの片方だけが変わる枠の変化")),
+                    (true, false) | (false, true) => return Err(unsupported(API, User32Case::ClientMoveOrSizeOnly)),
                 };
                 let value = WindowPos { hwnd, after: 0, rect: position(window.window), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
@@ -560,7 +561,7 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
     let focused = queue.focus;
     match focused {
         Some(current) if current == hwnd => Ok(Vec::new()),
-        Some(_) => Err(unsupported(API, "別のウィンドウからのフォーカスの移動")),
+        Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
         None => {
             queue.focus = Some(hwnd);
             Ok(vec![Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)), Step::Send(Send::values(hwnd, WM_SETFOCUS, 0, 0))])

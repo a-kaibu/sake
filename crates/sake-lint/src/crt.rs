@@ -17,6 +17,8 @@ const CRT_DIR: &str = "guest/crt/";
 const BUILD_RS: &str = "crates/sake-crt/build.rs";
 /// C のランタイムの扱わない使い方を止める所。
 const CASES_RS: &str = "crates/sake/src/win/crt/mod.rs";
+/// C のランタイムの扱わない使い方の列挙。
+const CRT_CASES_RS: &str = "crates/sake/src/win/crt/cases.rs";
 /// C の側の止める呼び出し。
 const STOP_CALL: &str = "CrtUnsupported(\"";
 
@@ -73,6 +75,8 @@ fn row(repo: &Repo, report: &mut Report, at: usize, row: &Row) {
 /// (無ければ、止めたつもりの所が「知らない使い方」で壊れる)。
 fn stop_cases(repo: &Repo, report: &mut Report) {
     let known = repo.text(CASES_RS).replace("\r\n", "\n");
+    // 列挙子の説明の文から名前へ (`名前 = "説明",` の行)。
+    let names: Vec<(&str, &str)> = repo.text(CRT_CASES_RS).lines().filter_map(|line| line.trim().split_once(" = \"")).map(|(name, text)| (text.trim_end_matches("\",").trim_end_matches('"'), name)).collect();
     let mut seen = 0usize;
     for (path, text) in repo.under(CRT_DIR, ".c") {
         for (at, line) in text.lines().enumerate() {
@@ -80,15 +84,15 @@ fn stop_cases(repo: &Repo, report: &mut Report) {
             seen = seen.saturating_add(1);
             let quoted: Vec<&str> = rest.split('"').step_by(2).take(2).collect();
             let pair = match quoted.as_slice() {
-                [api, case] => format!("        api: \"{api}\",\n        case: \"{case}\",\n"),
+                [api, case] => names.iter().find(|(text, _)| text == case).map_or_else(String::new, |(_, name)| format!("        api: \"{api}\",\n        case: CrtCase::{name},\n")),
                 _ => String::new(),
             };
             if pair.is_empty() || !known.contains(&pair) {
-                report.add(path, at.saturating_add(1), format!("止める組が {CASES_RS} の CASES に無い (api と case の二つの文字で書く)"));
+                report.add(path, at.saturating_add(1), format!("止める組が {CASES_RS} の CASES に無い (api の文字と CrtCase の列挙子の組で書く)"));
             }
         }
     }
-    if seen == 0 && known.contains("case: \"") {
+    if seen == 0 && known.contains("case: CrtCase::") {
         report.add(CASES_RS, 1, "C のランタイムが一度も CrtUnsupported を呼ばない (使わない組を消す)");
     }
 }

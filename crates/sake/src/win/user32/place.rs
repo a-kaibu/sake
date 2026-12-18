@@ -7,6 +7,7 @@
 //! フォーカス)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (既定の処理が WM_SIZE を送る) の順に
 //! 送る。見せた後で、DWM の WM_DWMNCRENDERINGCHANGED が届く。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use super::input::{OTHER_APP_THREAD, SWP_ZORDER, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deliver};
@@ -56,21 +57,21 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetWindowPos";
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if window.thread != at.thread {
-        return Err(unsupported(API, "別のスレッドのウィンドウ"));
+        return Err(unsupported(API, User32Case::OtherThreadsWindow));
     }
     if after != HWND_NOTOPMOST {
-        return Err(unsupported(API, "HWND_NOTOPMOST 以外の Z 順"));
+        return Err(unsupported(API, User32Case::OtherZOrder));
     }
     if flags != SWP_NOMOVE | SWP_NOCOPYBITS | SWP_SHOWWINDOW {
-        return Err(unsupported(API, "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組"));
+        return Err(unsupported(API, User32Case::OtherSetWindowPosFlags));
     }
     if window.visible || window.window == window.client {
-        return Err(unsupported(API, "見えるか枠の無いウィンドウ"));
+        return Err(unsupported(API, User32Case::VisibleOrFrameless));
     }
     if !ctx.dll().desktop.focused || ctx.dll().desktop.active.is_some() {
-        return Err(unsupported(API, "他のアプリが前面か活性のウィンドウがあるとき"));
+        return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
     }
     let handle = Hwnd(hwnd);
     let origin = window.window;
@@ -107,7 +108,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    let window = ctx.dll().window(hwnd).ok_or(unsupported("IsWindowVisible", "無いウィンドウ"))?;
+    let window = ctx.dll().window(hwnd).ok_or(unsupported("IsWindowVisible", User32Case::MissingWindow))?;
     Ok(Reply::Return(u32::from(window.visible)))
 }
 
@@ -118,7 +119,7 @@ fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    ctx.dll().window(hwnd).ok_or(unsupported("IsZoomed", "無いウィンドウ"))?;
+    ctx.dll().window(hwnd).ok_or(unsupported("IsZoomed", User32Case::MissingWindow))?;
     Ok(Reply::Return(FALSE))
 }
 
@@ -149,7 +150,7 @@ pub(super) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> 
     let at = ctx.at();
     let old = ctx.dll().window(hwnd.0).map_or(0, |window| window.style);
     if old != value {
-        return Err(unsupported("SetWindowLongA", "今と違う様式の書き換え"));
+        return Err(unsupported("SetWindowLongA", User32Case::ChangeStyle));
     }
     let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(GWL_STYLE), lparam: Param::Style([old, value]), check: Check::Nothing });
     seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING), send(WM_STYLECHANGED)], Done::Value(old))

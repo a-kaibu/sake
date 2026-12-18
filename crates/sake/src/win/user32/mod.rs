@@ -10,6 +10,7 @@
 //! ときに作る。期限を何周期過ぎても一つだけ作り、取り出したら次の期限を周期の倍数だけ先へ
 //! 進める。
 
+pub mod cases;
 pub mod api;
 mod class;
 mod defproc;

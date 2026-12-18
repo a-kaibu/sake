@@ -173,12 +173,13 @@ impl Windows {
         match pending {
             Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
             Pending::Mutex { key } => {
-                let value = super::kernel32::mutex::woken(self, thread, key, outcome)?;
+                let at = api::At { thread, eip: frame.ret };
+                let value = super::kernel32::mutex::woken(&mut ctx::Ctx::new(self, env, at), thread, key, outcome)?;
                 self.resume(env, thread, frame, value)
             }
             Pending::Section { cs } => {
                 let at = api::At { thread, eip: frame.ret };
-                let reply = super::kernel32::sync::woken(self, env, at, cs, outcome)?;
+                let reply = super::kernel32::sync::woken(&mut ctx::Ctx::new(self, env, at), cs, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Wave => {
@@ -299,13 +300,13 @@ impl Windows {
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
-            super::kernel32::sync::abandon(self, cs)?;
+            super::kernel32::sync::abandon(&mut self.kernel32, cs)?;
         }
         if let Some((Pending::Mutex { key }, _)) = entry.pending {
-            super::kernel32::mutex::left_waiting(self, key)?;
+            super::kernel32::mutex::left_waiting(&mut self.kernel32, key)?;
         }
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
-        super::kernel32::mutex::thread_exited(self, env, entry.id, alive)?;
+        super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         let (queue, props) = self.user32.thread_exited(thread);
         super::user32::atoms::release_props(&mut self.kernel32.atoms, &props);
         if alive {

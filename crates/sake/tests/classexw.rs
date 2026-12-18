@@ -1,6 +1,7 @@
 //! i386 の通常の W クラス。実機との比較は登録と同じ文字種の照会。操作の拒否は別に確かめる。
 
 use sake::end::{End, Unsupported};
+use sake::win::cases::{Case, User32Case};
 use sake::host::fake::Behavior;
 use sake::run::{Arguments, Options, Program};
 use sake_testkit::{CLASSEXW, CLASSEXW_EXIT, CLASSEXW_GOLDEN};
@@ -44,7 +45,7 @@ fn measured_registration_rows_match_windows() {
 fn unsupported_crossings_stop_by_name_and_atom() {
     for (api, modes) in [("GetClassInfoA", ["q", "Q"]), ("CreateWindowExA", ["c", "C"]), ("UnregisterClassA", ["u", "U"])] {
         for mode in modes {
-            check(mode, End::Unsupported(Unsupported::Api { api, case: "W で登録したクラス" }), &[]);
+            check(mode, End::Unsupported(Unsupported::Api { api, case: Case::User32(User32Case::WideClass) }), &[]);
         }
     }
 }
@@ -53,15 +54,15 @@ fn unsupported_crossings_stop_by_name_and_atom() {
 fn short_does_not_register_and_unmeasured_inputs_stop() {
     check("m", End::Exited { code: CLASSEXW_EXIT, exception: None }, &[]);
     for (mode, case) in [
-        ("b", "空の名前またはシステムのクラス"),
-        ("e", "空の名前またはシステムのクラス"),
-        ("l", "終端込みで 256 語を超えるクラスの名前"),
-        ("x", "ASCII でないクラスの名前"),
-        ("n", "実行ファイルの通常の WNDCLASSEXW 以外"),
-        ("t", "実行ファイルの通常の WNDCLASSEXW 以外"),
-        ("i", "実行ファイルの通常の WNDCLASSEXW 以外"),
+        ("b", User32Case::EmptyNameOrSystemClass),
+        ("e", User32Case::EmptyNameOrSystemClass),
+        ("l", User32Case::ClassNameOver256Words),
+        ("x", User32Case::NonAsciiClassName),
+        ("n", User32Case::OtherWideClassForm),
+        ("t", User32Case::OtherWideClassForm),
+        ("i", User32Case::OtherWideClassForm),
     ] {
-        check(mode, End::Unsupported(Unsupported::Api { api: "RegisterClassExW", case }), &[]);
+        check(mode, End::Unsupported(Unsupported::Api { api: "RegisterClassExW", case: Case::User32(case) }), &[]);
     }
 }
 
@@ -69,12 +70,12 @@ fn short_does_not_register_and_unmeasured_inputs_stop() {
 fn wide_query_checks_descriptor_bounds_and_class_scope() {
     check("p", End::Exited { code: CLASSEXW_EXIT, exception: None }, &[]);
     for (mode, case) in [
-        ("z", "実行ファイルの明示か文字列のクラス名でない照会"),
-        ("v", "実行ファイルの明示か文字列のクラス名でない照会"),
-        ("j", "登録済みの通常の W クラスでない照会"),
-        ("f", "登録済みの通常の W クラスでない照会"),
-        ("k", "読めない cbSize または 48 でない cbSize"),
+        ("z", User32Case::OtherClassQuery),
+        ("v", User32Case::OtherClassQuery),
+        ("j", User32Case::OtherClassForm),
+        ("f", User32Case::OtherClassForm),
+        ("k", User32Case::UnreadableOrWrongCbSize),
     ] {
-        check(mode, End::Unsupported(Unsupported::Api { api: "GetClassInfoExW", case }), &[]);
+        check(mode, End::Unsupported(Unsupported::Api { api: "GetClassInfoExW", case: Case::User32(case) }), &[]);
     }
 }

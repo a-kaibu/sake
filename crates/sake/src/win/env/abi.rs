@@ -9,6 +9,7 @@
 //!
 //! ゲストの構造体は [`Layout`] で一度だけ配置を書き、[`read_value`] で読む。
 
+use crate::win::cases::Case;
 use sake_cpu::exec::MemFault;
 
 use crate::win::api::{At, unsupported};
@@ -68,7 +69,7 @@ pub(crate) trait Guest<T> {
     /// - 拒む: 触れられなければ `api` の `case` の `Unsupported`、止める失敗は `End`
     /// - 後: 読み書きできた値
     /// - 失敗: 何も変えない
-    fn or_unsupported(self, api: &'static str, case: &'static str) -> Result<T, End>;
+    fn or_unsupported(self, api: &'static str, case: impl Into<Case>) -> Result<T, End>;
 }
 
 impl<T> Guest<T> for Result<T, GuestError> {
@@ -89,7 +90,7 @@ impl<T> Guest<T> for Result<T, GuestError> {
             Err(GuestError::End(end)) => Err(end),
         }
     }
-    fn or_unsupported(self, api: &'static str, case: &'static str) -> Result<T, End> {
+    fn or_unsupported(self, api: &'static str, case: impl Into<Case>) -> Result<T, End> {
         self.or_fault()?.map_err(|_| unsupported(api, case))
     }
 }

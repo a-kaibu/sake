@@ -17,6 +17,7 @@
 //! サブメニューの項目、255 を超える項目のサブメニュー、負の位置、16 ビットを超える番号、MF_BYCOMMAND と MF_BYPOSITION
 //! の他の旗、読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組) は `Unsupported`。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
@@ -68,33 +69,33 @@ fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u
     }
     let found = match flags {
         MF_BYCOMMAND => {
-            let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
+            let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
             menus.find_command(menu, id).flatten()
         }
         MF_BYPOSITION => {
             if item.cast_signed() < 0 {
-                return Err(unsupported(API, "負の位置"));
+                return Err(unsupported(API, User32Case::NegativePosition));
             }
             usize::try_from(item).ok().filter(|&index| menus.get(menu).is_some_and(|found| index < found.items.len())).map(|index| (menu, index))
         }
-        _ => return Err(unsupported(API, "MF_BYCOMMAND と MF_BYPOSITION の他の旗")),
+        _ => return Err(unsupported(API, User32Case::OtherMenuFlags)),
     };
     let Some(entry) = found.and_then(|(owner, index)| menus.get(owner).and_then(|owner| owner.items.get(index))) else {
         return Ok(Reply::Return(MISSING));
     };
     if entry.grayed {
-        return Err(unsupported(API, "灰色の項目"));
+        return Err(unsupported(API, User32Case::GrayItem));
     }
     let mark = if entry.checked { MF_CHECKED } else { 0 };
     match entry.target {
         Target::Command(_) => Ok(Reply::Return(mark)),
-        Target::Popup(_) if entry.checked => Err(unsupported(API, "印のあるサブメニューの項目")),
+        Target::Popup(_) if entry.checked => Err(unsupported(API, User32Case::SubmenuItemWithMark)),
         Target::Popup(sub) => {
             let count = menus.get(sub).map_or(0, |found| found.items.len());
             if count > COUNT_LIMIT {
-                return Err(unsupported(API, "255 を超える項目のサブメニュー"));
+                return Err(unsupported(API, User32Case::SubmenuOver255Items));
             }
-            let count = u32::try_from(count).map_err(|_| unsupported(API, "255 を超える項目のサブメニュー"))?;
+            let count = u32::try_from(count).map_err(|_| unsupported(API, User32Case::SubmenuOver255Items))?;
             Ok(Reply::Return(count << COUNT_SHIFT | MF_POPUP))
         }
     }
@@ -110,30 +111,30 @@ fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, i
     let _at = ctx.at();
     const API: &str = "SetMenuItemInfoA";
     let Ok([size, mask, _, state]) = abi::read_value::<[u32; INFO_HEAD]>(ctx.core().process, ctx.env(), Va::new(info)).or_fault()? else {
-        return Err(unsupported(API, "読めない MENUITEMINFOA"));
+        return Err(unsupported(API, User32Case::UnreadableMenuItemInfo));
     };
     if let Some(reply) = refuse_size(ctx, API, menu, size)? {
         return Ok(reply);
     }
     let known = ctx.dll().menus.get(menu).is_some();
     if mask != MIIM_STATE {
-        return Err(unsupported(API, "MIIM_STATE の他の欄"));
+        return Err(unsupported(API, User32Case::OtherMenuStateMask));
     }
     if state & !MF_CHECKED != 0 {
-        return Err(unsupported(API, "MFS_CHECKED の他の状態"));
+        return Err(unsupported(API, User32Case::OtherMenuState));
     }
     if !known {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
     let found = match by_position {
         FALSE => {
-            let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
+            let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
             ctx.dll().menus.find_command(menu, id).flatten()
         }
         _ => {
-            let index = usize::try_from(item).map_err(|_| unsupported(API, "範囲の外の位置"))?;
+            let index = usize::try_from(item).map_err(|_| unsupported(API, User32Case::PositionOutOfRange))?;
             if ctx.dll().menus.get(menu).is_none_or(|entries| index >= entries.items.len()) {
-                return Err(unsupported(API, "範囲の外の位置"));
+                return Err(unsupported(API, User32Case::PositionOutOfRange));
             }
             Some((menu, index))
         }
@@ -142,7 +143,7 @@ fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, i
         return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);
     };
     if entry.grayed {
-        return Err(unsupported(API, "灰色の項目"));
+        return Err(unsupported(API, User32Case::GrayItem));
     }
     entry.checked = state == MF_CHECKED;
     entry.measured = false;
@@ -162,7 +163,7 @@ pub(in crate::win::user32) fn refuse_size(ctx: &mut Ctx<'_, '_, User>, api: &'st
         return Ok(None);
     }
     if ctx.dll().menus.get(menu).is_none() {
-        return Err(unsupported(api, "大きさの誤りとメニューでないハンドルの組"));
+        return Err(unsupported(api, User32Case::WrongSizeAndNotMenu));
     }
     ctx.fail(WinError::INVALID_PARAMETER, FALSE).map(Some)
 }

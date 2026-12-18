@@ -1,5 +1,6 @@
 //! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt・StretchDIBits・SetDIBitsToDevice。
 
+use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -14,7 +15,7 @@ pub(in crate::win::gdi32) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
     const API: &str = "PatBlt";
     let code = rop_code(rop);
     if uses_source(code) {
-        return Err(unsupported(API, "転送元を使う ROP"));
+        return Err(unsupported(API, Gdi32Case::RopWithSource));
     }
     let target = draw_target(ctx, API, dc)?;
     let area = area(API, &target.dc, x, y, width, height)?;
@@ -36,8 +37,8 @@ pub(super) fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -
     if source == dest && same_table {
         return Ok(raw);
     }
-    let color = from_raw(raw, source, from.palette()).ok_or(unsupported(api, "色表の外の番号の画素"))?;
-    to_raw(color, dest, to.palette()).ok_or(unsupported(api, "色表が空の DIB"))
+    let color = from_raw(raw, source, from.palette()).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
+    to_raw(color, dest, to.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
 }
 
 /// ブリット系の転送の入り口で作るもの: 転送先と転送元の面、矩形、ずらし、パターン。
@@ -65,7 +66,7 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     let source = target_of_source(ctx, api, source_dc)?;
     let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     if mono(&source.pixels) != mono(&target.pixels) {
-        return Err(unsupported(api, "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"));
+        return Err(unsupported(api, Gdi32Case::MonoColorBlt));
     }
     let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
     let shift = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
@@ -121,7 +122,7 @@ pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, tar
     for part in target.clip.intersect(area).areas() {
         let from = part.shift(dx, dy);
         if from.intersect(source.layout().bounds()) != from {
-            return Err(unsupported(api, "転送元のビットマップの外を含む転送"));
+            return Err(unsupported(api, Gdi32Case::BltOutsideSourceBitmap));
         }
         parts.push((*part, source_pixels(ctx, api, source, from, &target.pixels)?));
     }
@@ -182,7 +183,7 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
         match ctx.dll().bitmap(Hgdi(mask)) {
             Some(Bitmap::Device(device)) if matches!(device.format, Format::Mono) => Some(device.clone()),
             Some(_) => return Ok(Reply::Return(FALSE)),
-            None => return Err(unsupported(API, "ビットマップでないマスク")),
+            None => return Err(unsupported(API, Gdi32Case::MaskNotBitmap)),
         }
     };
     // 転送の矩形の並びごとに、転送元を全部読んでから書く。マスクの位置は転送先の矩形の原点からのずれ。
@@ -245,7 +246,7 @@ pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, so
         return Ok(Reply::Return(TRUE));
     }
     if mask != 0 {
-        return Err(unsupported(API, "マスクを使う転送"));
+        return Err(unsupported(API, Gdi32Case::MaskBlt));
     }
     // 3 つの点を読む: 上左・上右・下左。
     let target = draw_target(ctx, API, dc)?;
@@ -256,14 +257,14 @@ pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, so
     };
     let source = target_of_source(ctx, API, source_dc)?;
     if !matches!(source.pixels.layout().depth(), Depth::Rgb32) || !matches!(target.pixels.layout().depth(), Depth::Rgb32) {
-        return Err(unsupported(API, "32 ビットでない面"));
+        return Err(unsupported(API, Gdi32Case::SurfaceNot32));
     }
     // 転送元の矩形全体を読む。
     let sw = i64::from(swidth.cast_signed());
     let sh = i64::from(sheight.cast_signed());
     let source_area = Area { left: i64::from(sx.cast_signed()), top: i64::from(sy.cast_signed()), right: i64::from(sx.cast_signed()).checked_add(sw).ok_or(state("転送元の矩形"))?, bottom: i64::from(sy.cast_signed()).checked_add(sh).ok_or(state("転送元の矩形"))? };
     if source_area.intersect(source.pixels.layout().bounds()) != source_area {
-        return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
+        return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
     let pixels = source_pixels(ctx, API, &source.pixels, source_area, &target.pixels)?;
     // 逆のアフィン写像を整数の有理数演算で: dst = p0 + (u/sw)(p1-p0) + (v/sh)(p2-p0) を
@@ -325,14 +326,14 @@ pub(in crate::win::gdi32) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, (dc, vert
         return Ok(Reply::Return(FALSE));
     }
     if mode > 1 {
-        return Err(unsupported(API, "三角形の要素"));
+        return Err(unsupported(API, Gdi32Case::TriangleMesh));
     }
     // 頂点を全部読む: 1 つは 16 バイト (x, y, 赤・緑・青・アルファの 16 ビット)。
     let count = usize::try_from(nvertices).map_err(|_| state("頂点の数"))?;
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = vertices.checked_add(u32::try_from(i).ok().and_then(|i| i.checked_mul(16)).ok_or(state("頂点の場所"))?).ok_or(state("頂点の場所"))?;
-        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 16).or_unsupported(API, "読めない頂点")?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 16).or_unsupported(API, Gdi32Case::UnreadableVertex)?;
         let word = |at: usize| -> Result<u32, End> {
             let pair: [u8; 2] = bytes.get(at..at.checked_add(2).ok_or(state("頂点の並び"))?).and_then(|b| b.try_into().ok()).ok_or(state("頂点の並び"))?;
             Ok(u32::from(u16::from_le_bytes(pair)))
@@ -345,12 +346,12 @@ pub(in crate::win::gdi32) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, (dc, vert
     }
     let target = draw_target(ctx, API, dc)?;
     if !matches!(target.pixels.layout().depth(), Depth::Rgb32) {
-        return Err(unsupported(API, "32 ビットでない面"));
+        return Err(unsupported(API, Gdi32Case::SurfaceNot32));
     }
     // 矩形の要素ごとに塗る。
     for i in 0..nelements {
         let addr = elements.checked_add(i.checked_mul(8).ok_or(state("要素の場所"))?).ok_or(state("要素の場所"))?;
-        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_unsupported(API, "読めない要素")?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_unsupported(API, Gdi32Case::UnreadableElement)?;
         let pair: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
         let upper = u32::from_le_bytes(pair);
         let pair: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
@@ -434,12 +435,12 @@ pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
     // 転送元の矩形を全部読む。形式の変換は転送先の形式で。
     let mode = input.target.dc.attributes.stretch;
     if mode > 4 {
-        return Err(unsupported(API, "4 より大きい伸縮の形"));
+        return Err(unsupported(API, Gdi32Case::StretchModeAbove4));
     }
     let (sx, sy) = input.source.dc.device(source_x.cast_signed(), source_y.cast_signed());
     let srect = Area { left: sx, top: sy, right: sx.checked_add(i64::from(swidth.cast_signed())).ok_or(state("転送元の矩形"))?, bottom: sy.checked_add(i64::from(sheight.cast_signed())).ok_or(state("転送元の矩形"))? };
     if swidth != 0 && sheight != 0 && width != 0 && height != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
-        return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
+        return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
     let pixels = if width != 0 && height != 0 && swidth != 0 && sheight != 0 { source_pixels(ctx, API, &input.source.pixels, srect, &input.target.pixels)? } else { Vec::new() };
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
@@ -461,7 +462,7 @@ pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
 pub(super) fn dib_row(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, row: u32, row_bytes: u32) -> Result<Vec<u8>, End> {
     let at = row.checked_mul(row_bytes).and_then(|offset| bits.checked_add(offset)).ok_or(state("画素の場所"))?;
     let len = usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?;
-    abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), len).or_unsupported(api, "読めない画素")
+    abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), len).or_unsupported(api, Gdi32Case::UnreadablePixels)
 }
 
 /// gdi32 の StretchDIBits: メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ規則
@@ -480,7 +481,7 @@ pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
     }
     let target = draw_target(ctx, API, dc)?;
     if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
-        return Err(unsupported(API, "白黒と色の混ざった転送"));
+        return Err(unsupported(API, Gdi32Case::MixedMonoAndColorBlt));
     }
     // 見出しを読む。
     let (src_width, src_height) = read_dib_header(ctx, API, info, usage)?;
@@ -496,7 +497,7 @@ pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
     }
     let mode = target.dc.attributes.stretch;
     if mode > 4 {
-        return Err(unsupported(API, "4 より大きい伸縮の形"));
+        return Err(unsupported(API, Gdi32Case::StretchModeAbove4));
     }
     // 転送元の画素を上の行から並べて読む (走査線は画像の下から数える)。
     let mut pixels = Vec::new();
@@ -513,7 +514,7 @@ pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
         while cx < sw {
             let col = i64::from(xs.cast_signed()).checked_add(cx).ok_or(state("画素の位置"))?;
             let offset = usize::try_from(col).ok().and_then(|c| c.checked_mul(4)).ok_or(state("画素の位置"))?;
-            let px: [u8; 4] = bytes.get(offset..offset.saturating_add(4)).and_then(|part| part.try_into().ok()).ok_or(unsupported(API, "読めない画素"))?;
+            let px: [u8; 4] = bytes.get(offset..offset.saturating_add(4)).and_then(|part| part.try_into().ok()).ok_or(unsupported(API, Gdi32Case::UnreadablePixels))?;
             pixels.push(u32::from_le_bytes(px));
             cx = cx.checked_add(1).ok_or(state("画素の位置"))?;
         }
@@ -598,18 +599,18 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しを読むために借りる
 pub(super) fn read_dib_header(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: u32) -> Result<(u32, i32), End> {
-    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), 40).or_unsupported(api, "読めない BITMAPINFO")?;
+    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), 40).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
     let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     if usize::try_from(word(0)) != Ok(40) {
-        return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
+        return Err(unsupported(api, Gdi32Case::OtherInfoHeader));
     }
     let depth = word(12) >> 16;
     let compression = word(16);
     if depth != 32 || compression != 0 {
-        return Err(unsupported(api, "32 ビットの BI_RGB 以外の形"));
+        return Err(unsupported(api, Gdi32Case::Other32BitCompression));
     }
     if usage != 0 {
-        return Err(unsupported(api, "DIB_PAL_COLORS"));
+        return Err(unsupported(api, Gdi32Case::DibPalColors));
     }
     Ok((word(4), word(8).cast_signed()))
 }

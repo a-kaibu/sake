@@ -1,5 +1,6 @@
 //! version の関数と、その状態。
 
+pub mod cases;
 pub(super) mod fileversion;
 mod needs;
 

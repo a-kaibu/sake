@@ -6,6 +6,7 @@
 //! ビットマップは 24 より小さければ何も書かずに 0、フォントは 28 から 124 までの大きさをそのまま返す、既定の色空間は
 //! 0 と ERROR_INSUFFICIENT_BUFFER。
 
+use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::{Bitmap, Brush, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
@@ -52,7 +53,7 @@ fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (u32,)) -> Result<Repl
     if ctx.dll().absent_stock(index) {
         return Ok(Reply::Return(0));
     }
-    let handle = ctx.dll().stock(index).ok_or(unsupported("GetStockObject", "測っていない番号"))?;
+    let handle = ctx.dll().stock(index).ok_or(unsupported("GetStockObject", Gdi32Case::UnmeasuredIndex))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -70,8 +71,8 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Repl
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     match kind {
-        None => Err(unsupported(API, "NULL 以外の GDI のオブジェクトでない値")),
-        Some(None) => Err(unsupported(API, "画面とウィンドウの DC")),
+        None => Err(unsupported(API, Gdi32Case::NotGdiObjectNotNull)),
+        Some(None) => Err(unsupported(API, Gdi32Case::ScreenAndWindowDc)),
         Some(Some(kind)) => Ok(Reply::Return(kind)),
     }
 }
@@ -95,7 +96,7 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (u32, u32)) -> Res
         OBJ_FONT => state.font.0,
         OBJ_BITMAP => match state.bitmap() {
             Some(bitmap) => bitmap.0,
-            None => return Err(unsupported(API, "ビットマップの無い DC")),
+            None => return Err(unsupported(API, Gdi32Case::DcWithoutBitmap)),
         },
         _ => 0,
     };
@@ -134,16 +135,16 @@ fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (u32, u32, u32)
     const API: &str = "GetObjectA";
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、写した値にしてから分ける。
     let words = match ctx.dll().get(Hgdi(object)).map_or(Shape::NotObject, shape_of) {
-        Shape::NotObject => return Err(unsupported(API, "DC か GDI のオブジェクトでない値")),
-        Shape::DeletedPen => return Err(unsupported(API, "選んだまま消したペン")),
-        Shape::DeletedFont => return Err(unsupported(API, "消したフォント")),
+        Shape::NotObject => return Err(unsupported(API, Gdi32Case::NotDcOrGdiObject)),
+        Shape::DeletedPen => return Err(unsupported(API, Gdi32Case::DeletedSelectedPen)),
+        Shape::DeletedFont => return Err(unsupported(API, Gdi32Case::DeletedFont)),
         Shape::Pen(pen) => return pen::pen_object(ctx, pen, size, out),
         Shape::Font(font) => return font::font_object(ctx, &font, size, out),
         Shape::Palette(entries) => return palette::palette_object(ctx, &entries, size, out),
         Shape::Brush(brush) => return brush_object(ctx, brush, size, out),
-        Shape::Region => return Err(unsupported(API, "領域の GetObjectA")),
+        Shape::Region => return Err(unsupported(API, Gdi32Case::RegionGetObject)),
         Shape::ColorSpace if MEASURED_COLORSPACE.contains(&size) => return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0),
-        Shape::ColorSpace => return Err(unsupported(API, "既定の色空間に 0 と 124 以外の大きさ")),
+        Shape::ColorSpace => return Err(unsupported(API, Gdi32Case::ColorSpaceOtherSize)),
         Shape::DefaultBitmap => return default_bitmap_object(ctx, size, out),
         Shape::Device(words) => return device_bitmap_object(ctx, &words, size, out),
         Shape::Bitmap(words) => words,
@@ -153,10 +154,10 @@ fn get_object_a(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (u32, u32, u32)
             // 出力先が NULL で大きさ 0 なら、何も書かずに BITMAP の大きさを返す (gdi.golden の dib565.getobject)。
             return Ok(Reply::Return(BITMAP_LEN));
         }
-        return Err(unsupported(API, "出力先が NULL で 0 でない大きさ"));
+        return Err(unsupported(API, Gdi32Case::NullOutNonzeroSize));
     }
     if size != BITMAP_LEN {
-        return Err(unsupported(API, "DIB に BITMAP 以外の大きさ (DIBSECTION など)"));
+        return Err(unsupported(API, Gdi32Case::DibOtherObjectSize));
     }
     write_words(ctx, &words, out)?;
     Ok(Reply::Return(BITMAP_LEN))
@@ -226,7 +227,7 @@ fn shape_of(object: &Object) -> Shape {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn write_words(ctx: &mut Ctx<'_, '_, Gdi>, words: &[u32], out: u32) -> Result<(), End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported("GetObjectA", "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported("GetObjectA", Gdi32Case::UnwritableOut)?;
     Ok(())
 }
 
@@ -259,7 +260,7 @@ fn default_bitmap_object(ctx: &mut Ctx<'_, '_, Gdi>, size: u32, out: u32) -> Res
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn device_bitmap_object(ctx: &mut Ctx<'_, '_, Gdi>, words: &[u32; 6], size: u32, out: u32) -> Result<Reply, End> {
     if out == 0 {
-        return Err(unsupported("GetObjectA", "出力先が NULL"));
+        return Err(unsupported("GetObjectA", Gdi32Case::NullDestination));
     }
     if size < BITMAP_LEN {
         return Ok(Reply::Return(0));
@@ -281,7 +282,7 @@ fn brush_object(ctx: &mut Ctx<'_, '_, Gdi>, brush: Brush, size: u32, out: u32) -
         return Ok(Reply::Return(LOGBRUSH_LEN));
     }
     if size < MEASURED_BRUSH {
-        return Err(unsupported("GetObjectA", "ブラシに 8 より小さい大きさ"));
+        return Err(unsupported("GetObjectA", Gdi32Case::BrushSizeBelow8));
     }
     let words = match brush {
         Brush::Solid(color) => [0, color.colorref(), 0],
@@ -290,6 +291,6 @@ fn brush_object(ctx: &mut Ctx<'_, '_, Gdi>, brush: Brush, size: u32, out: u32) -
         Brush::Dib(_) => [5, 0, 0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported("GetObjectA", "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported("GetObjectA", Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(LOGBRUSH_LEN))
 }

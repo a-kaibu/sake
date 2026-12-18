@@ -15,14 +15,18 @@
 //! プロセスのヒープと同じく領域を足す。最大の大きさを決めたヒープは初めの大きさと最大の大きい方の区画だけを
 //! 使い、足りない確保は NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。`HeapDestroy` は全ての領域を返す。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use crate::end::End;
 use crate::guest::{PAGE, Va, align_up, host_len};
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::needs;
 
 /// ヒープの関数。
 pub static APIS: [Api; 7] = [
@@ -231,10 +235,10 @@ enum Which {
 /// - 前: なし
 /// - 拒む: 伸びないヒープで足りないか、領域を確保できなければ `None` (ヒープは前のまま)
 /// - 後: 新しいブロックの先頭。足した領域は読み書きできる @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 場所を探して確保する途中で止まる
-fn allocate_in(win: &mut Windows, env: &mut Env<'_>, which: Which, block: Block) -> Result<Option<u32>, End> {
-    let (heap, growable) = win.kernel32.heaps.get(which)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 場所を探して確保する途中で止まる
+fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> Result<Option<u32>, End> {
+    let (heap, growable) = ctx.dll_mut().heaps.get(which)?;
     if let Some(start) = heap.take(block) {
         return Ok(Some(start));
     }
@@ -242,13 +246,13 @@ fn allocate_in(win: &mut Windows, env: &mut Env<'_>, which: Which, block: Block)
         return Ok(None);
     }
     let Some(chunk) = align_up(block.capacity.get().max(CHUNK), PAGE) else { return Ok(None) };
-    let Ok(base) = win.allocate(env, chunk, crate::win::kernel32::vm::Origin::Heap)? else { return Ok(None) };
+    let Ok(base) = needs::allocate(ctx, chunk, crate::win::kernel32::vm::Origin::Heap)? else { return Ok(None) };
     if let Which::Made(handle) = which
-        && let Some(made) = win.kernel32.heaps.made.get_mut(&handle)
+        && let Some(made) = ctx.dll_mut().heaps.made.get_mut(&handle)
     {
         made.regions.push(base.get());
     }
-    let (heap, _) = win.kernel32.heaps.get(which)?;
+    let (heap, _) = ctx.dll_mut().heaps.get(which)?;
     heap.release(base.get(), chunk);
     Ok(heap.take(block))
 }
@@ -259,11 +263,11 @@ fn allocate_in(win: &mut Windows, env: &mut Env<'_>, which: Which, block: Block)
 /// - 前: なし
 /// - 拒む: 書けなければ `End` (ヒープの領域は読み書きできるので内部の不変条件の違反)
 /// - 後: `[start, start + len)` が 0
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn zero(win: &Windows, env: &mut Env<'_>, start: u32, len: u32) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn zero(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, len: u32) -> Result<(), End> {
     let bytes = vec![0u8; host_len(len)];
-    abi::write_bytes(win.core.process, env, Va::new(start), &bytes).or_fault()?.map_err(|_| crate::win::state("ヒープの領域へ書けない"))
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(start), &bytes).or_fault()?.map_err(|_| crate::win::state("ヒープの領域へ書けない"))
 }
 
 /// ヒープ `which` から `size` バイトのブロックを取る (`zeroed` なら中身を 0 にする)。
@@ -272,14 +276,14 @@ fn zero(win: &Windows, env: &mut Env<'_>, start: u32, len: u32) -> Result<(), En
 /// - 前: なし
 /// - 拒む: 作ったヒープの無いハンドルなら `End`。取れなければ `None` (ヒープは前のまま)
 /// - 後: 8 バイトの境の、頼まれた大きさ `size` のブロックの先頭 @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 領域を足す途中で止まる
-fn alloc_in(win: &mut Windows, env: &mut Env<'_>, which: Which, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
+fn alloc_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
     let size = Requested(size);
     let Some(capacity) = Capacity::of(size) else { return Ok(None) };
-    let Some(start) = allocate_in(win, env, which, Block { size, capacity })? else { return Ok(None) };
+    let Some(start) = allocate_in(ctx, which, Block { size, capacity })? else { return Ok(None) };
     if zeroed {
-        zero(win, env, start, size.0)?;
+        zero(ctx, start, size.0)?;
     }
     Ok(Some(start))
 }
@@ -290,10 +294,10 @@ fn alloc_in(win: &mut Windows, env: &mut Env<'_>, which: Which, size: u32, zeroe
 /// - 前: なし
 /// - 拒む: 取れなければ `None` (ヒープは前のまま)
 /// - 後: 8 バイトの境の、頼まれた大きさ `size` のブロックの先頭 @test(the_heap_scenario_translated_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 領域を足す途中で止まる
-pub(in crate::win) fn alloc_bytes(win: &mut Windows, env: &mut Env<'_>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
-    alloc_in(win, env, Which::Process, size, zeroed)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
+pub(in crate::win) fn alloc_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
+    alloc_in(ctx, Which::Process, size, zeroed)
 }
 
 /// ヒープ `which` の使っているブロックの頼まれた大きさ。
@@ -302,10 +306,10 @@ pub(in crate::win) fn alloc_bytes(win: &mut Windows, env: &mut Env<'_>, size: u3
 /// - 前: なし
 /// - 拒む: ヒープが無いか、使っているブロックの先頭でなければ `None`
 /// - 後: ブロックに最後に頼まれた大きさ @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-fn size_in(win: &Windows, which: Which, start: u32) -> Option<u32> {
+fn size_in(ctx: &Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Option<u32> {
     let heap = match which {
-        Which::Process => &win.kernel32.heaps.process,
-        Which::Made(handle) => &win.kernel32.heaps.made.get(&handle)?.heap,
+        Which::Process => &ctx.dll().heaps.process,
+        Which::Made(handle) => &ctx.dll().heaps.made.get(&handle)?.heap,
     };
     heap.used.get(&start).map(|block| block.size.0)
 }
@@ -316,8 +320,8 @@ fn size_in(win: &Windows, which: Which, start: u32) -> Option<u32> {
 /// - 前: なし
 /// - 拒む: 使っているブロックの先頭でなければ `None`
 /// - 後: ブロックに最後に頼まれた大きさ @test(the_heap_scenario_translated_matches_windows)
-pub(in crate::win) fn size_of(win: &Windows, start: u32) -> Option<u32> {
-    size_in(win, Which::Process, start)
+pub(in crate::win) fn size_of(ctx: &Ctx<'_, '_, Kernel32>, start: u32) -> Option<u32> {
+    size_in(ctx, Which::Process, start)
 }
 
 /// ヒープ `which` の使っているブロックを解放する。
@@ -326,10 +330,10 @@ pub(in crate::win) fn size_of(win: &Windows, start: u32) -> Option<u32> {
 /// - 前: なし
 /// - 拒む: 作ったヒープの無いハンドルなら `End`。使っているブロックの先頭でなければ `false` で何も変えない
 /// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: win.kernel32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn free_in(win: &mut Windows, which: Which, start: u32) -> Result<bool, End> {
-    let (heap, _) = win.kernel32.heaps.get(which)?;
+fn free_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Result<bool, End> {
+    let (heap, _) = ctx.dll_mut().heaps.get(which)?;
     Ok(heap.free(start))
 }
 
@@ -339,9 +343,9 @@ fn free_in(win: &mut Windows, which: Which, start: u32) -> Result<bool, End> {
 /// - 前: なし
 /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
 /// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
-/// - 変える: win.kernel32
-pub(in crate::win) fn free_bytes(win: &mut Windows, start: u32) -> bool {
-    win.kernel32.heaps.process.free(start)
+/// - 変える: ctx
+pub(in crate::win) fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) -> bool {
+    ctx.dll_mut().heaps.process.free(start)
 }
 
 /// ヒープ `which` の使っているブロックを `size` バイトに伸縮する。容量が足りるか後ろが空いていればその場で、他は
@@ -353,11 +357,11 @@ pub(in crate::win) fn free_bytes(win: &mut Windows, start: u32) -> bool {
 /// - 拒む: 使っているブロックでなければ `End`。その場で伸ばせず動かせない (`may_move` でない) か、
 ///   確保できなければ `None` (前のブロックは残る)
 /// - 後: 伸縮したブロックの先頭 @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 新しいブロックを取った後で写す途中で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
-fn resize_in(win: &mut Windows, env: &mut Env<'_>, which: Which, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
-    let (heap, _) = win.kernel32.heaps.get(which)?;
+fn resize_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
+    let (heap, _) = ctx.dll_mut().heaps.get(which)?;
     let old = *heap.used.get(&start).ok_or(crate::win::state("ヒープのブロックでない"))?;
     let size = Requested(size);
     let Some(capacity) = Capacity::of(size) else { return Ok(None) };
@@ -370,17 +374,17 @@ fn resize_in(win: &mut Windows, env: &mut Env<'_>, which: Which, start: u32, siz
     } else if !may_move {
         return Ok(None);
     } else {
-        let Some(moved) = allocate_in(win, env, which, new)? else { return Ok(None) };
+        let Some(moved) = allocate_in(ctx, which, new)? else { return Ok(None) };
         let mut bytes = vec![0u8; host_len(old.size.min(size).0)];
-        abi::read_into(win.core.process, env, Va::new(start), &mut bytes)
-            .and_then(|()| abi::write_bytes(win.core.process, env, Va::new(moved), &bytes))
+        abi::read_into(ctx.process(), ctx.env(), Va::new(start), &mut bytes)
+            .and_then(|()| abi::write_bytes(ctx.process(), ctx.env(), Va::new(moved), &bytes))
             .or_fault()?
             .map_err(|_| crate::win::state("ヒープの領域を写せない"))?;
-        win.kernel32.heaps.get(which)?.0.free(start);
+        ctx.dll_mut().heaps.get(which)?.0.free(start);
         moved
     };
     if zeroed && size > old.size {
-        zero(win, env, target.saturating_add(old.size.0), size.0.saturating_sub(old.size.0))?;
+        zero(ctx, target.saturating_add(old.size.0), size.0.saturating_sub(old.size.0))?;
     }
     Ok(Some(target))
 }
@@ -391,11 +395,11 @@ fn resize_in(win: &mut Windows, env: &mut Env<'_>, which: Which, start: u32, siz
 /// - 前: `start` はプロセスのヒープの使っているブロックの先頭 @caller
 /// - 拒む: 使っているブロックでなければ `End`。その場で伸ばせず動かせないか、確保できなければ `None` (前のブロックは残る)
 /// - 後: 伸縮したブロックの先頭 @test(the_heap_scenario_translated_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 新しいブロックを取った後で写す途中で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
-pub(in crate::win) fn resize_bytes(win: &mut Windows, env: &mut Env<'_>, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
-    resize_in(win, env, Which::Process, start, size, zeroed, may_move)
+pub(in crate::win) fn resize_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, size: u32, zeroed: bool, may_move: bool) -> Result<Option<u32>, End> {
+    resize_in(ctx, Which::Process, start, size, zeroed, may_move)
 }
 
 /// ハンドルの指すヒープと、扱える旗か。
@@ -405,17 +409,17 @@ pub(in crate::win) fn resize_bytes(win: &mut Windows, env: &mut Env<'_>, start: 
 /// - 拒む: プロセスのヒープでも作ったヒープでもない、HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗なら `End`
 /// - 後: ハンドルの指すヒープ @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-fn check(win: &Windows, api: &'static str, heap: u32, flags: u32) -> Result<Which, End> {
+fn check(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) -> Result<Which, End> {
     if flags & !(HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY) != 0 {
-        return Err(unsupported(api, "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗"));
+        return Err(unsupported(api, Kernel32Case::OtherHeapFlags));
     }
     if heap == PROCESS_HEAP {
         return Ok(Which::Process);
     }
-    if win.kernel32.heaps.made.contains_key(&heap) {
+    if ctx.dll().heaps.made.contains_key(&heap) {
         return Ok(Which::Made(heap));
     }
-    Err(unsupported(api, "プロセスのヒープでも作ったヒープでもない"))
+    Err(unsupported(api, Kernel32Case::NotProcessOrCreatedHeap))
 }
 
 /// # 契約
@@ -424,7 +428,7 @@ fn check(win: &Windows, api: &'static str, heap: u32, flags: u32) -> Result<Whic
 /// - 後: プロセスのヒープのハンドル (いつも同じ)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn get_process_heap(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(PROCESS_HEAP))
 }
 
@@ -432,13 +436,13 @@ fn get_process_heap(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Re
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗なら `End`
 /// - 後: 8 バイトの境の、少なくとも `size` バイトのブロックを返す (HEAP_ZERO_MEMORY なら中身は 0)。確保できなければ (伸びないヒープで足りなければ) ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 領域を足す途中で止まる
-fn heap_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, size]: [u32; 3]) -> Result<Reply, End> {
-    let which = check(win, "HeapAlloc", heap, flags)?;
-    match alloc_in(win, env, which, size, flags & HEAP_ZERO_MEMORY != 0)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
+fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (u32, u32, u32)) -> Result<Reply, End> {
+    let which = check(ctx, "HeapAlloc", heap, flags)?;
+    match alloc_in(ctx, which, size, flags & HEAP_ZERO_MEMORY != 0)? {
         Some(start) => Ok(Reply::Return(start)),
-        None => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
+        None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
     }
 }
 
@@ -446,18 +450,18 @@ fn heap_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, size]:
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでない (NULL を含む) なら `End`
 /// - 後: ブロックを `size` バイトに伸縮して先頭を返す。容量が足りるか後ろが空いていればその場で、他は同じヒープの新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を解放する。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら `[前に頼まれた大きさ, size)` を 0 にする (容量が変わらなくても)。確保できなければ ERROR_NOT_ENOUGH_MEMORY で NULL (前のブロックは残る) @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 新しいブロックを取った後で写す途中で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しいブロックを取った後で写す途中で止まる
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
-fn heap_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, block, size]: [u32; 4]) -> Result<Reply, End> {
+fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "HeapReAlloc";
-    let which = check(win, API, heap, flags)?;
-    if size_in(win, which, block).is_none() {
-        return Err(unsupported(API, "このヒープのブロックでない"));
+    let which = check(ctx, API, heap, flags)?;
+    if size_in(ctx, which, block).is_none() {
+        return Err(unsupported(API, Kernel32Case::NotThisHeapBlock));
     }
-    match resize_in(win, env, which, block, size, flags & HEAP_ZERO_MEMORY != 0, true)? {
+    match resize_in(ctx, which, block, size, flags & HEAP_ZERO_MEMORY != 0, true)? {
         Some(target) => Ok(Reply::Return(target)),
-        None => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
+        None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
     }
 }
 
@@ -467,10 +471,10 @@ fn heap_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [heap, flags, blo
 /// - 後: ブロックに最後に頼まれた大きさ (容量ではない) を返す @test(the_heap_scenario_translated_matches_windows) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn heap_size(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u32; 3]) -> Result<Reply, End> {
+fn heap_size(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "HeapSize";
-    let which = check(win, API, heap, flags)?;
-    let size = size_in(win, which, block).ok_or(unsupported(API, "このヒープのブロックでない"))?;
+    let which = check(ctx, API, heap, flags)?;
+    let size = size_in(ctx, which, block).ok_or(unsupported(API, Kernel32Case::NotThisHeapBlock))?;
     Ok(Reply::Return(size))
 }
 
@@ -478,18 +482,18 @@ fn heap_size(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u
 /// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでないなら `End`
 /// - 後: NULL なら何もせず TRUE。他はブロックを解放して TRUE @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: win.kernel32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn heap_free(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u32; 3]) -> Result<Reply, End> {
+fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "HeapFree";
-    let which = check(win, API, heap, flags)?;
+    let which = check(ctx, API, heap, flags)?;
     if block == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    if size_in(win, which, block).is_none() {
-        return Err(unsupported(API, "このヒープのブロックでない"));
+    if size_in(ctx, which, block).is_none() {
+        return Err(unsupported(API, Kernel32Case::NotThisHeapBlock));
     }
-    free_in(win, which, block)?;
+    free_in(ctx, which, block)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -497,23 +501,23 @@ fn heap_free(win: &mut Windows, _: &mut Env<'_>, _: At, [heap, flags, block]: [u
 /// - 前: なし
 /// - 拒む: HEAP_NO_SERIALIZE 以外の選択、1 ページ以下の伸びないヒープ、区画を取れなければ `End`
 /// - 後: 64 KiB の境の区画を取り、その先頭をハンドルにして返す (最後のエラーは変えない)。先頭のページはブロックに使わない。最大の大きさが 0 なら初めの大きさと 1 MiB の大きい方の区画で伸びるヒープ、他は初めの大きさと最大の大きい方の区画だけの伸びないヒープ @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env — 区画を確定する途中で止まる
-fn heap_create(win: &mut Windows, env: &mut Env<'_>, _: At, [options, initial, maximum]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を確定する途中で止まる
+fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "HeapCreate";
     if options & !HEAP_NO_SERIALIZE != 0 {
-        return Err(unsupported(API, "HEAP_NO_SERIALIZE 以外の選択"));
+        return Err(unsupported(API, Kernel32Case::OtherHeapOption));
     }
     let growable = maximum == 0;
     let want = if growable { initial.max(CHUNK) } else { initial.max(maximum) };
-    let len = align_up(want, PAGE).ok_or(unsupported(API, "32 ビットを超える大きさ"))?;
+    let len = align_up(want, PAGE).ok_or(unsupported(API, Kernel32Case::SizeOver32Bits))?;
     if len <= HEADER {
-        return Err(unsupported(API, "1 ページ以下の伸びないヒープ"));
+        return Err(unsupported(API, Kernel32Case::FixedHeapUnderOnePage));
     }
-    let base = win.allocate(env, len, crate::win::kernel32::vm::Origin::Heap)?.map_err(|_| unsupported(API, "区画を取れない"))?;
+    let base = needs::allocate(ctx, len, crate::win::kernel32::vm::Origin::Heap)?.map_err(|_| unsupported(API, Kernel32Case::SlotsExhausted))?;
     let mut heap = Heap::default();
     heap.release(base.get().saturating_add(HEADER), len.saturating_sub(HEADER));
-    win.kernel32.heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable });
+    ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable });
     Ok(Reply::Return(base.get()))
 }
 
@@ -521,12 +525,12 @@ fn heap_create(win: &mut Windows, env: &mut Env<'_>, _: At, [options, initial, m
 /// - 前: なし
 /// - 拒む: 作ったヒープでない (プロセスのヒープを含む) なら `End`
 /// - 後: ヒープの全ての領域を返して覚えを消し、TRUE を返す (最後のエラーは変えない) @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 領域を返す途中で止まる
-fn heap_destroy(win: &mut Windows, env: &mut Env<'_>, _: At, [heap]: [u32; 1]) -> Result<Reply, End> {
-    let made = win.kernel32.heaps.made.remove(&heap).ok_or(unsupported("HeapDestroy", "作ったヒープでない"))?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を返す途中で止まる
+fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (u32,)) -> Result<Reply, End> {
+    let made = ctx.dll_mut().heaps.made.remove(&heap).ok_or(unsupported("HeapDestroy", Kernel32Case::NotCreatedHeap))?;
     for region in made.regions {
-        win.release(env, Va::new(region))?;
+        needs::release(ctx, Va::new(region))?;
     }
     Ok(Reply::Return(TRUE))
 }

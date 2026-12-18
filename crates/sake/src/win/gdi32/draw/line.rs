@@ -1,5 +1,6 @@
 //! 線: ペンの画素・ROP2・破線・太いペン・LineTo・Polyline・PolylineTo。
 
+use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -16,13 +17,13 @@ pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixe
         return Ok(None);
     }
     if pen.width > 1 {
-        return Err(unsupported(api, "太いペン"));
+        return Err(unsupported(api, Gdi32Case::WidePen));
     }
     if pen.style & 0x0001_0000 != 0 {
-        return Err(unsupported(api, "幾何のペン"));
+        return Err(unsupported(api, Gdi32Case::GeometricPen));
     }
     if pen.style != 0 && pen.style != 6 {
-        return Err(unsupported(api, "破線のペンの枠"));
+        return Err(unsupported(api, Gdi32Case::DashedPenFrame));
     }
     Ok(Some(pen.color))
 }
@@ -56,7 +57,7 @@ pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixel
     };
     let byte = |shift: u32| u8::try_from(pen.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
     let color = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
-    let raw = to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
+    let raw = to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
     Ok(PenDraw { color: raw, style: pen.style, width: pen.width, ext: pen.ext })
 }
 
@@ -223,19 +224,19 @@ pub(super) fn wide_pen_spec(api: &'static str, pen: &PenDraw) -> Result<Option<(
     }
     let kind = pen.style & 0xF;
     if kind != 0 && kind != 6 {
-        return Err(unsupported(api, "破線の太いペン"));
+        return Err(unsupported(api, Gdi32Case::DashedWidePen));
     }
     let cap = match pen.style.checked_shr(8).unwrap_or(0) & 3 {
         0 => wide::Cap::Round,
         1 => wide::Cap::Square,
         2 => wide::Cap::Flat,
-        _ => return Err(unsupported(api, "測っていないキャップの値")),
+        _ => return Err(unsupported(api, Gdi32Case::UnmeasuredCap)),
     };
     let join = match pen.style.checked_shr(12).unwrap_or(0) & 3 {
         0 => wide::Join::Round,
         1 => wide::Join::Bevel,
         2 => wide::Join::Miter,
-        _ => return Err(unsupported(api, "測っていないジョインの値")),
+        _ => return Err(unsupported(api, Gdi32Case::UnmeasuredJoin)),
     };
     let width = i64::from(pen.width.max(1)).checked_mul(16).ok_or(state("ペンの幅"))?;
     Ok(Some((width, cap, join)))
@@ -258,7 +259,7 @@ pub(super) fn draw_wide_open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, targ
         fixed.push((x.checked_mul(16).ok_or(state("太いペンの座標"))?, y.checked_mul(16).ok_or(state("太いペンの座標"))?));
     }
     let Some(figures) = wide::widen_open_fixed(&fixed, width, cap, join) else {
-        return Err(unsupported(api, "6.5 画素以上の太いペン"));
+        return Err(unsupported(api, Gdi32Case::PenWiderThan6_5));
     };
     let rows = fixed_polygon_rows(&figures, true, 0..i64::from(target.pixels.layout().height()));
     fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))?;
@@ -347,17 +348,17 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     let mut figures = None;
     if width_px == pen_width && height_px == pen_width {
         let center = (fixed(l)?.checked_add(half).ok_or(state("矩形の中心"))?, fixed(t)?.checked_add(half).ok_or(state("矩形の中心"))?);
-        figures = Some(wide::widen_open_fixed(&[center], width, wide::Cap::Round, wide::Join::Round).ok_or(unsupported(api, "6.5 画素以上の太いペン"))?);
+        figures = Some(wide::widen_open_fixed(&[center], width, wide::Cap::Round, wide::Join::Round).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5))?);
     } else if width_px == pen_width && height_px > pen_width {
         let x = fixed(l)?.checked_add(half).ok_or(state("矩形の中心"))?;
         let y0 = fixed(t)?.checked_add(half).ok_or(state("矩形の中心線"))?;
         let y1 = fixed(b)?.checked_sub(half).ok_or(state("矩形の中心線"))?;
-        figures = Some(wide::widen_open_fixed(&[(x, y0), (x, y1)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, "6.5 画素以上の太いペン"))?);
+        figures = Some(wide::widen_open_fixed(&[(x, y0), (x, y1)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5))?);
     } else if height_px == pen_width && width_px > pen_width {
         let y = fixed(t)?.checked_add(half).ok_or(state("矩形の中心"))?;
         let x0 = fixed(l)?.checked_add(half).ok_or(state("矩形の中心線"))?;
         let x1 = fixed(r)?.checked_sub(half).ok_or(state("矩形の中心線"))?;
-        figures = Some(wide::widen_open_fixed(&[(x0, y), (x1, y)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, "6.5 画素以上の太いペン"))?);
+        figures = Some(wide::widen_open_fixed(&[(x0, y), (x1, y)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, Gdi32Case::PenWiderThan6_5))?);
     }
     if let Some(figures) = figures {
         fill_wide_figures(ctx, target, &figures, pen)?;
@@ -394,7 +395,7 @@ pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: 
     let mode = target.dc.attributes.mode;
     let byte = |shift: u32| u8::try_from(target.dc.attributes.background.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
     let back = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
-    let back = to_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported("LineTo", "色表が空の DIB"))?;
+    let back = to_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported("LineTo", Gdi32Case::DibEmptyColorTable))?;
     let start = target.dc.attributes.dash;
     // ExtCreatePen で作ったペン (と PS_ALTERNATE) は消灯の画素に背景を塗らない。
     // 塗るのは CreatePen で作った破線の 1..=4 だけ (kikizake lines-32 の style-7/8 群で測定)。

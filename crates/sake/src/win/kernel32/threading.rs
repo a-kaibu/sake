@@ -4,9 +4,12 @@
 //! スレッドを終える。プロセスの最後のスレッドなら、ExitProcess と同じくプロセスを終える
 //! (guest/threadexit.golden)。
 
-use crate::win::api::{Api, At, api};
-use crate::win::{Env, Reply, Windows};
+use crate::win::api::{Api, api};
+use crate::win::Reply;
 use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::needs;
 
 /// スレッドを終える関数。
 pub static APIS: [Api; 1] = [
@@ -19,11 +22,11 @@ pub static APIS: [Api; 1] = [
 /// - 前: なし
 /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドかプロセスを終えられなければ失敗
 /// - 後: 他にスレッドがあれば呼んだスレッドだけを終え、無ければプロセスを `code` で終える。どちらも呼び出し元へは戻らない @test(sake::threadexit threadexit::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 他のスレッドを終えた後か、知らせる関数を探した後で止まる
-fn exit_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
-    if win.core.threads.len() <= 1 {
-        return win.exit_process(env, at.thread, code);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 他のスレッドを終えた後か、知らせる関数を探した後で止まる
+fn exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (code,): (u32,)) -> Result<Reply, End> {
+    if ctx.core().threads.len() <= 1 {
+        return needs::exit_process(ctx, ctx.thread(), code);
     }
-    win.end_thread(env, at.thread, code)
+    needs::end_thread(ctx, ctx.thread(), code)
 }

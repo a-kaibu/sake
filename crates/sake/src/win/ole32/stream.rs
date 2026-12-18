@@ -7,6 +7,7 @@
 //!   エラーを 0 にする。
 //! - 流れの中身は oleaut32 の OleLoadPicture が読む ([`hglobal`])。
 
+use crate::win::cases::Ole32Case;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::ole32::com::{Counted, Interface, S_OK, Slot, com_out};
@@ -67,10 +68,10 @@ pub(in crate::win) fn hglobal(ole32: &Ole32, stream: u32) -> Option<u32> {
 fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateStreamOnHGlobal";
     if memory == 0 {
-        return Err(unsupported(API, "NULL の HGLOBAL (新しく確保する)"));
+        return Err(unsupported(API, Ole32Case::NullHglobal));
     }
     if delete == 0 {
-        return Err(unsupported(API, "fDeleteOnRelease が FALSE"));
+        return Err(unsupported(API, Ole32Case::KeepOnRelease));
     }
     super::needs::moveable_contents(ctx, API, memory)?;
     let stream = ctx.com_object(&ISTREAM)?;
@@ -89,7 +90,7 @@ fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out):
 fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IStream::Release";
     if ctx.dll().streams.counted_value(this).is_none() {
-        return Err(unsupported(API, "流れでないポインタ"));
+        return Err(unsupported(API, Ole32Case::NotStream));
     }
     let (refs, removed) = ctx.dll_mut().streams.counted_release(this)?;
     if let Some(memory) = removed {

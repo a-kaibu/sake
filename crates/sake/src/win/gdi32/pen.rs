@@ -5,6 +5,7 @@
 //! 正にし、PS_NULL の色を 0 にする。色の上位のバイト (PALETTEINDEX・PALETTERGB と他の値) は変えない。
 //! LOGPEN の太さの y は常に 0 (CreatePenIndirect の y は読まない)。
 
+use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use kome::Resource;
@@ -106,7 +107,7 @@ impl Pen {
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 fn make(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, style: u32, width: i32, color: u32) -> Result<Reply, End> {
-    let pen = Pen::made(style, width, color).ok_or(unsupported(api, "測っていない線の種類"))?;
+    let pen = Pen::made(style, width, color).ok_or(unsupported(api, Gdi32Case::UnmeasuredLineStyle))?;
     insert_pen(ctx, pen)
 }
 
@@ -164,14 +165,14 @@ fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count,
     let at = ctx.at();
     const API: &str = "ExtCreatePen";
     if style_count != 0 || user_style != 0 {
-        return Err(unsupported(API, "利用者の模様の指定"));
+        return Err(unsupported(API, Gdi32Case::UserStyle));
     }
     let [brush_style, color, _] = match abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), Va::new(brush)).or_raise(at)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
     if brush_style != 0 {
-        return Err(unsupported(API, "単色でないブラシ"));
+        return Err(unsupported(API, Gdi32Case::NonSolidBrush));
     }
     let kind = style & 0xF;
     let geometric = style & PS_GEOMETRIC != 0;
@@ -203,7 +204,7 @@ pub(super) fn pen_object(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen, size: u32, out: u
         if size < EXTLOGPEN_LEN {
             return Ok(Reply::Return(0));
         }
-        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &pen.extlogpen()).or_unsupported("GetObjectA", "書けない出力先")?;
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &pen.extlogpen()).or_unsupported("GetObjectA", Gdi32Case::UnwritableOut)?;
         return Ok(Reply::Return(EXTLOGPEN_LEN));
     }
     if out == 0 {
@@ -212,6 +213,6 @@ pub(super) fn pen_object(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen, size: u32, out: u
     if size < LOGPEN_LEN {
         return Ok(Reply::Return(0));
     }
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &pen.logpen()).or_unsupported("GetObjectA", "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &pen.logpen()).or_unsupported("GetObjectA", Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(LOGPEN_LEN))
 }

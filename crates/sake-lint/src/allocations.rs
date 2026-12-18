@@ -48,13 +48,13 @@ pub fn allocations(repo: &Repo, report: &mut Report) {
 /// 自己試験: ヒープが記録せずに確定する。
 fn heap_commits_directly(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/heap.rs", |text| {
-        text.replace("    let Ok(base) = win.allocate(", &["    env.", "commit(win.core.process, Va::new(0), 0, Prot::READ_WRITE)?;\n    let Ok(base) = win.allocate("].concat())
+        text.replace("    let Ok(base) = needs::allocate(", &["    let process = ctx.process();\n    let env = ctx.env();\n    env.", "commit(process, Va::new(0), 0, Prot::READ_WRITE)?;\n    let Ok(base) = needs::allocate("].concat())
     });
 }
 
 /// 自己試験: 環境の写しを記録を消さずに外す。
 fn environment_unmaps_directly(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/environ.rs", |text| text.replace("    win.release(env, Va::new(block))?;", &["    win.", "unmap(env, Va::new(block), PAGE)?;"].concat()));
+    repo.edit("crates/sake/src/win/kernel32/environ.rs", |text| text.replace("    needs::release(ctx, Va::new(block))?;", &["    ctx.parts().1.", "unmap(env, Va::new(block), PAGE)?;"].concat()));
 }
 
 /// 自己試験: 読み込んだ DLL を記録しない。

@@ -7,8 +7,6 @@ pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
 pub(crate) const SAKE_MANIFEST: &str = "crates/sake/Cargo.toml";
 pub(crate) const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
 pub(crate) const VM_RS: &str = "crates/sake/src/win/kernel32/vm.rs";
-/// 互換層 (関数の表と、扱わない使い方を止める所)。
-pub(crate) const USER_MSG_RS: &str = "crates/sake/src/win/user32/msg.rs";
 use apis::API_RS;
 pub(crate) const CI: &str = ".github/workflows/ci.yml";
 

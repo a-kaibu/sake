@@ -1,5 +1,6 @@
 //! gdi32 のアルファとキーの転送 (GdiAlphaBlend・GdiTransparentBlt)。画素を直接読み書きする。
 
+use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
@@ -50,7 +51,7 @@ pub(crate) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, heig
     let target = dib_for_blend(ctx, API, dc_ref_of(ctx.dll(), API, dc)?)?;
     let source = dib_for_blend(ctx, API, dc_ref_of(ctx.dll(), API, source_dc)?)?;
     if target.layout.depth() != Depth::Rgb32 || source.layout.depth() != Depth::Rgb32 {
-        return Err(unsupported(API, "32 ビットでない面"));
+        return Err(unsupported(API, Gdi32Case::SurfaceNot32));
     }
     let constant = (blend >> 16) & 0xFF;
     let perpixel = blend >> 24 & 1 == 1;
@@ -114,7 +115,7 @@ pub(crate) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, heig
                 };
                 [blend_ch(sb, db)?, blend_ch(sg, dg)?, blend_ch(sr, dr)?, blend_ch(sa0, da)?]
             };
-            abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &out).or_unsupported(API, "書けない画素のメモリ")?;
+            abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &out).or_unsupported(API, Gdi32Case::UnwritablePixelMemory)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -173,8 +174,8 @@ fn blend_spots(layout: &Layout, bits: u32, stride: usize, area: &BlendArea) -> R
 /// - 拒む: DC でないハンドル、ビットマップでない面、DIB でないビットマップなら `End`
 /// - 後: その DC が選んでいるビットマップの DIB の写し
 fn dib_for_blend(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: &DcState) -> Result<Dib, End> {
-    let Surface::Bitmap(handle) = dc.surface else { return Err(unsupported(api, "ビットマップでない面")) };
-    let Some(Bitmap::Dib(dib)) = ctx.dll().bitmap(handle) else { return Err(unsupported(api, "DIB でないビットマップ")) };
+    let Surface::Bitmap(handle) = dc.surface else { return Err(unsupported(api, Gdi32Case::SurfaceNotBitmap)) };
+    let Some(Bitmap::Dib(dib)) = ctx.dll().bitmap(handle) else { return Err(unsupported(api, Gdi32Case::NotDibBitmap)) };
     Ok(dib.clone())
 }
 
@@ -227,12 +228,12 @@ pub(crate) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, 
     let target = dib_for_blend(ctx, API, dc_ref_of(ctx.dll(), API, dc)?)?;
     let source = dib_for_blend(ctx, API, dc_ref_of(ctx.dll(), API, source_dc)?)?;
     if target.layout.depth() != Depth::Rgb32 {
-        return Err(unsupported(API, "32 ビットでない転送先"));
+        return Err(unsupported(API, Gdi32Case::DestNot32));
     }
     let source_bytes = match source.layout.depth() {
         Depth::Rgb32 => 4usize,
         Depth::Rgb24 => 3usize,
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 | Depth::Rgb555 | Depth::Rgb565 => return Err(unsupported(API, "32 か 24 ビットでない転送元")),
+        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 | Depth::Rgb555 | Depth::Rgb565 => return Err(unsupported(API, Gdi32Case::SourceNot32Or24)),
     };
     let kr = key & 0xFF;
     let kg = key >> 8 & 0xFF;
@@ -268,7 +269,7 @@ pub(crate) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, 
         if u32::from(sb) == kb && u32::from(sg) == kg && u32::from(sr) == kr {
             continue;
         }
-        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &[sb, sg, sr, 0]).or_unsupported(API, "書けない画素のメモリ")?;
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &[sb, sg, sr, 0]).or_unsupported(API, Gdi32Case::UnwritablePixelMemory)?;
     }
     Ok(Reply::Return(TRUE))
 }

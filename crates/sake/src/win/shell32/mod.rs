@@ -1,5 +1,6 @@
 //! shell32 の関数と、その状態。
 
+pub mod cases;
 pub(super) mod special;
 
 /// shell32 の状態 (プロセスの [`crate::win::Windows`] の一部)。shell32 の関数は自分の状態を持たず、触れるのはプロセスの核と

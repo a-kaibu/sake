@@ -13,6 +13,7 @@
 //! 測った像は 32x32 の白黒 (BITMAPINFOHEADER、XOR と AND の面) の一つだけの組。カーソルの形は CreateCursor と同じ形
 //! (上から下への行、2 バイトの境) で覚える。
 
+use crate::win::cases::User32Case;
 use crate::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor};
 use crate::end::End;
@@ -73,12 +74,12 @@ fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, n
         Err(reply) => return Ok(Name::Raise(reply)),
     };
     if !text.is_ascii() {
-        return Err(unsupported(api, "ASCII でない資源の名前"));
+        return Err(unsupported(api, User32Case::NonAsciiResourceName));
     }
     if let Some(digits) = text.strip_prefix(b"#") {
         return match hash {
-            Hash::Refuse => Err(unsupported(api, "# で始まる資源の名前")),
-            Hash::Number => hashed_id(digits).map(|id| Name::Key(Key::Id(id))).ok_or(unsupported(api, "# の後が 16 ビットの十進の数でない資源の名前")),
+            Hash::Refuse => Err(unsupported(api, User32Case::ResourceNameWithHash)),
+            Hash::Number => hashed_id(digits).map(|id| Name::Key(Key::Id(id))).ok_or(unsupported(api, User32Case::ResourceNameHashNotDecimal)),
         };
     }
     Ok(Name::Key(Key::Name(text.to_ascii_uppercase().iter().map(|byte| u16::from(*byte)).collect())))
@@ -140,7 +141,7 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
 pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
     let Some(Some(resources)) = core.resources_of(module) else {
-        return Err(unsupported(api, "資源のディレクトリの無いモジュール"));
+        return Err(unsupported(api, User32Case::ModuleWithoutResources));
     };
     one_language(api, resources.languages(&Key::Id(kind), name))
 }
@@ -155,7 +156,7 @@ pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Opti
     match languages {
         [] => Ok(None),
         [data] => Ok(Some(*data)),
-        _ => Err(unsupported(api, "複数の言語のある資源")),
+        _ => Err(unsupported(api, User32Case::MultilingualResource)),
     }
 }
 
@@ -188,11 +189,11 @@ pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, mod
         return Ok(None);
     };
     if data.size > TABLE_LIMIT {
-        return Err(unsupported(api, "大きすぎる表の資源"));
+        return Err(unsupported(api, User32Case::TableResourceTooLarge));
     }
     let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
     if abi::read_into(core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
-        return Err(unsupported(api, "読めない表の資源"));
+        return Err(unsupported(api, User32Case::UnreadableTableResource));
     }
     Ok(Some(bytes))
 }
@@ -208,11 +209,11 @@ pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, mod
 fn bytes_of(core: &Core, env: &mut Env<'_>, module: u32, data: Data) -> Result<Vec<u8>, End> {
     const API: &str = "LoadCursorA";
     if data.size > IMAGE_LIMIT {
-        return Err(unsupported(API, "大きすぎる資源のカーソル"));
+        return Err(unsupported(API, User32Case::CursorResourceTooLarge));
     }
     let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
     if abi::read_into(core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, "読めない資源のカーソル"));
+        return Err(unsupported(API, User32Case::UnreadableCursorResource));
     }
     Ok(bytes)
 }
@@ -240,10 +241,10 @@ fn dword(bytes: &[u8], at: usize) -> u32 {
 fn image_id(group: &[u8]) -> Result<u16, End> {
     const API: &str = "LoadCursorA";
     if group.len() < GROUP_HEADER.saturating_add(GROUP_ENTRY) || word(group, 0) != 0 || word(group, 2) != 2 {
-        return Err(unsupported(API, "壊れたカーソルの組"));
+        return Err(unsupported(API, User32Case::BrokenCursorSet));
     }
     if word(group, 4) != 1 {
-        return Err(unsupported(API, "一つでない像のカーソルの組"));
+        return Err(unsupported(API, User32Case::CursorSetMultiImage));
     }
     // 一つだけの項目は、書いた大きさ・面・色に関わらずその像を使う (guest/rescursor.golden の krkr.form・wide.form)。
     Ok(word(group, GROUP_HEADER.saturating_add(12)))
@@ -265,7 +266,7 @@ fn shape(image: &[u8]) -> Result<Cursor, End> {
         && word(image, info.saturating_add(14)) == 1
         && dword(image, info.saturating_add(16)) == 0;
     if !fits {
-        return Err(unsupported(API, "32x32 の白黒でない資源のカーソル"));
+        return Err(unsupported(API, User32Case::CursorNot32x32Mono));
     }
     let row = 4usize;
     let rows = 32usize;
@@ -280,7 +281,7 @@ fn shape(image: &[u8]) -> Result<Cursor, End> {
         Some(out)
     };
     let (Some(and), Some(xor)) = (plane(and_start), plane(xor_start)) else {
-        return Err(unsupported(API, "短い資源のカーソルの像"));
+        return Err(unsupported(API, User32Case::ShortCursorImage));
     };
     let hot = (i32::from(word(image, 0)), i32::from(word(image, 2)));
     Ok(Cursor { hot, size: (MEASURED_SIDE, MEASURED_SIDE), planes: [and, xor] })
@@ -309,10 +310,10 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, User>, module: u32, name: u32) -> Resul
     };
     let id = image_id(&bytes_of(core, env, module, group)?)?;
     let Some(image) = single(core, API, module, RT_CURSOR, &Key::Id(id))? else {
-        return Err(unsupported(API, "像の無いカーソルの組"));
+        return Err(unsupported(API, User32Case::CursorSetWithoutImage));
     };
     let cursor = shape(&bytes_of(core, env, module, image)?)?;
-    let handle = user.cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
+    let handle = user.cursors.insert(cursor).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     user.cursors.loaded.insert((module, key), handle);
     ctx.fail(WinError::SUCCESS, handle.0)
 }
@@ -357,6 +358,6 @@ pub(super) fn load_icon(ctx: &mut Ctx<'_, '_, User>, module: u32, name: u32) -> 
     if single(ctx.core(), API, module, RT_GROUP_ICON, &key)?.is_none() {
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }
-    let handle = ctx.dll_mut().cursors.insert_icon(module, key).ok_or(unsupported(API, "尽きたアイコンのハンドル"))?;
+    let handle = ctx.dll_mut().cursors.insert_icon(module, key).ok_or(unsupported(API, User32Case::IconHandlesExhausted))?;
     ctx.fail(WinError::SUCCESS, handle.0)
 }

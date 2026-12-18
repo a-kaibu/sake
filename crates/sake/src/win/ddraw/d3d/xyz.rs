@@ -1,5 +1,6 @@
 //! XYZ 系の頂点の変換と、material/light の状態とライティング。
 
+use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, read_in, write_out};
 use super::super::Device7 as Device7State;
 use super::super::raster;
@@ -54,7 +55,7 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
     const D3DPT_TRIANGLELIST: u32 = 4;
     const D3DPT_TRIANGLESTRIP: u32 = 5;
     if flags != 0 {
-        return Err(unsupported(api, "0 でないフラグ"));
+        return Err(unsupported(api, DdrawCase::NonzeroFlag));
     }
     // XYZRHW は変換済み — x・y・z・rhw、diffuse・specular・uv の順で読み、そのまま画面へ描く。
     // 頂点フォグでは specular の alpha が係数になる (実機: d3d7fog.golden)
@@ -97,7 +98,7 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
     }
     // 位置の形は XYZ (0x2) だけ — それ以外は扱えない
     if fvf & 0x0e != 0x02 {
-        return Err(unsupported(api, "D3DFVF_XYZ・XYZRHW でない位置の形"));
+        return Err(unsupported(api, DdrawCase::OtherPositionFvf));
     }
     let stride = fvf_stride(fvf);
     let bytes_len = count.checked_mul(stride).ok_or(state("頂点の大きさ"))?;
@@ -414,7 +415,7 @@ fn light_vertex(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, rv: &Xyz
         }
         let light_type = data.first().copied().unwrap_or(0);
         if light_type != 3 && light_type != 1 && light_type != 2 {
-            return Err(unsupported(api, "方向光でも点光でもスポットでもない光"));
+            return Err(unsupported(api, DdrawCase::OtherLightType));
         }
         // 光の向きと減衰 — 方向光 (3) は direction を正規化、点光 (1) は頂点への
         // ベクトルを正規化し距離で減衰する (実機: d3d7light.golden の pl- 系列)

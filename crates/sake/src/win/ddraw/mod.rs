@@ -5,6 +5,7 @@
 //! ゲストのメモリに置き、Lock はその番地を返す。主面への転送は、クリッパのウィンドウの面へ書いて
 //! ホストへ見せる。返す値は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 
+pub mod cases;
 pub mod api;
 mod needs;
 pub mod d3d;

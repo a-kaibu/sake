@@ -1,5 +1,6 @@
 //! Huffman の符号と圧縮のデータのビット (jdhuff.c)。
 
+use crate::win::cases::Oleaut32Case;
 use super::Refusal::{self, Invariant, Unsupported};
 
 /// Huffman の表 (jdhuff.c の maxcode・valoffset の方式)。
@@ -34,7 +35,7 @@ impl Huffman {
             if count > 0 {
                 let last = code.wrapping_add(i32::try_from(count).map_err(|_| Invariant("Huffman の符号の数"))?).wrapping_sub(1);
                 if last >= 1i32.wrapping_shl(u32::try_from(length).map_err(|_| Invariant("Huffman の符号の長さ"))?) {
-                    return Err(Unsupported("長さに収まらない Huffman の符号"));
+                    return Err(Unsupported(Oleaut32Case::HuffmanCodeBeyondLength));
                 }
                 *table.max.get_mut(length).ok_or(Invariant("Huffman の符号の長さ"))? = last;
                 code = last.wrapping_add(1);
@@ -43,7 +44,7 @@ impl Huffman {
             code = code.wrapping_shl(1);
         }
         if at != table.values.len() {
-            return Err(Unsupported("Huffman の表の数と値の数が違う"));
+            return Err(Unsupported(Oleaut32Case::HuffmanCountMismatch));
         }
         Ok(table)
     }
@@ -72,11 +73,11 @@ impl Bits<'_> {
     /// - 失敗: 変えうる self — 読んだバイトの後で止まる
     fn bit(&mut self) -> Result<u32, Refusal> {
         if self.count == 0 {
-            let byte = *self.data.get(self.at).ok_or(Unsupported("途中で切れた圧縮のデータ"))?;
+            let byte = *self.data.get(self.at).ok_or(Unsupported(Oleaut32Case::TruncatedData))?;
             if byte == 0xFF {
-                let next = *self.data.get(self.at.wrapping_add(1)).ok_or(Unsupported("途中で切れた圧縮のデータ"))?;
+                let next = *self.data.get(self.at.wrapping_add(1)).ok_or(Unsupported(Oleaut32Case::TruncatedData))?;
                 if next != 0 {
-                    return Err(Unsupported("圧縮のデータの途中の印"));
+                    return Err(Unsupported(Oleaut32Case::MarkerInsideData));
                 }
                 self.at = self.at.wrapping_add(2);
             } else {
@@ -121,11 +122,11 @@ impl Bits<'_> {
                 let min = *table.min.get(length).ok_or(Invariant("Huffman の符号の長さ"))?;
                 let offset = usize::try_from(code.wrapping_sub(min)).map_err(|_| Invariant("Huffman の符号"))?;
                 let first = *table.first.get(length).ok_or(Invariant("Huffman の符号の長さ"))?;
-                return table.values.get(first.wrapping_add(offset)).copied().ok_or(Unsupported("Huffman の表の外の値"));
+                return table.values.get(first.wrapping_add(offset)).copied().ok_or(Unsupported(Oleaut32Case::ValueOutsideHuffmanTable));
             }
             code = code.wrapping_shl(1) | i32::try_from(self.bit()?).map_err(|_| Invariant("ビット"))?;
         }
-        Err(Unsupported("16 ビットで終わらない Huffman の符号"))
+        Err(Unsupported(Oleaut32Case::HuffmanCodeOver16Bits))
     }
 
     /// restart の印 (RSTn) を読む。残りのビットを捨てる。
@@ -140,7 +141,7 @@ impl Bits<'_> {
         self.count = 0;
         let expected = 0xD0u8.wrapping_add(u8::try_from(n % 8).map_err(|_| Invariant("restart の番号"))?);
         if self.data.get(self.at) != Some(&0xFF) || self.data.get(self.at.wrapping_add(1)) != Some(&expected) {
-            return Err(Unsupported("並びの合わない restart の印"));
+            return Err(Unsupported(Oleaut32Case::RestartOutOfSequence));
         }
         self.at = self.at.wrapping_add(2);
         Ok(())

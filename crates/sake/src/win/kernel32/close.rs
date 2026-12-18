@@ -1,11 +1,15 @@
 //! kernel32 の CloseHandle。ハンドルを表から消し、指すものを種類ごとに放す。
 
-use crate::win::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::cases::Kernel32Case;
+use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::objects::{Closed, Shared};
-use crate::win::{Env, Reply, Windows, state};
+use crate::win::{Reply, state};
 use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::needs;
 
 pub static APIS: [Api; 1] = [
     api!("kernel32", "CloseHandle", close_handle),
@@ -15,33 +19,37 @@ pub static APIS: [Api; 1] = [
 /// - 前: なし
 /// - 拒む: 疑似ハンドルか、放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
 /// - 後: ハンドルを消し、ファイルは閉じ、イベントとセマフォは放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — ハンドルを消した後で放す途中で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ハンドルを消した後で放す途中で止まる
 /// - 順序: ハンドルを消してから指すものを放す
-fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    let process = ctx.process();
     pseudo("CloseHandle", handle)?;
-    if let Some(Object::Key(_)) = win.core.handles.get(Handle(handle)) {
-        return Err(unsupported("CloseHandle", "レジストリのキーのハンドル"));
+    if let Some(Object::Key(_)) = ctx.core().handles.get(Handle(handle)) {
+        return Err(unsupported("CloseHandle", Kernel32Case::RegistryKeyHandle));
     }
-    match win.core.handles.remove(Handle(handle)) {
-        None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
+    match ctx.parts().1.handles.remove(Handle(handle)) {
+        None => ctx.fail(WinError::INVALID_HANDLE, FALSE),
         Some(object) => {
             match object {
                 Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) => {}
                 Object::Key(_) => return Err(state("確かめた後で消したハンドルがキーになった")),
-                Object::File(key) => win.core.files.close(key, env.host),
+                Object::File(key) => {
+                    let (_, core, env) = ctx.parts();
+                    core.files.close(key, env.host);
+                }
                 Object::Event(object) => {
                     // 最後のハンドルでも、合図はハンドルごとに保持した分を放すだけでよい。
-                    match win.kernel32.objects.closed(Shared::Event(object))? {
+                    match ctx.dll_mut().objects.closed(Shared::Event(object))? {
                         Closed::Open | Closed::Last => {}
                     }
-                    env.kernel.release_object(win.core.process, object)?;
+                    ctx.env().kernel.release_object(process, object)?;
                 }
-                Object::Semaphore(object) => env.kernel.release_object(win.core.process, object)?,
-                Object::Mutex(key) => crate::win::kernel32::mutex::close(win, env, key)?,
+                Object::Semaphore(object) => ctx.env().kernel.release_object(process, object)?,
+                Object::Mutex(key) => crate::win::kernel32::mutex::close(ctx, key)?,
                 Object::Thread(id) => {
-                    let last = win.core.records.close(id).ok_or(state("スレッドのハンドルの数"))?;
-                    win.release_exit(env, last)?;
+                    let last = ctx.parts().1.records.close(id).ok_or(state("スレッドのハンドルの数"))?;
+                    needs::release_exit(ctx, last)?;
                 }
             }
             Ok(Reply::Return(TRUE))

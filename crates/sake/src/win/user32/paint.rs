@@ -1,6 +1,7 @@
 //! 描画の関数: GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow と、描いた
 //! ウィンドウの面をホストへ見せること。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -116,9 +117,9 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
     if hwnd == 0 {
         return Ok(Reply::Return(super::needs::screen_dc(ctx)?.0));
     }
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, "無いウィンドウ"))?;
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if window.thread != at.thread {
-        return Err(unsupported(API, "別のスレッドのウィンドウ"));
+        return Err(unsupported(API, User32Case::OtherThreadsWindow));
     }
     let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
     if let Some(own) = own_dc(ctx, Hwnd(hwnd), Region::rect(bounds))? {
@@ -148,9 +149,9 @@ pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (u32, u32)) ->
             present(user, env, Hwnd(hwnd));
             return Ok(Reply::Return(TRUE));
         }
-        Some(WindowDc { kind: DcKind::Paint, .. }) => return Err(unsupported(API, "BeginPaint の DC")),
-        Some(WindowDc { kind: DcKind::Get | DcKind::Own, .. }) => return Err(unsupported(API, "別のウィンドウの DC")),
-        None => return Err(unsupported(API, "GetDC で得ていない DC")),
+        Some(WindowDc { kind: DcKind::Paint, .. }) => return Err(unsupported(API, User32Case::BeginPaintDc)),
+        Some(WindowDc { kind: DcKind::Get | DcKind::Own, .. }) => return Err(unsupported(API, User32Case::OtherWindowDc)),
+        None => return Err(unsupported(API, User32Case::DcNotFromGetDc)),
     }
     ctx.dll_mut().dcs.remove(&Hgdi(dc));
     if !super::needs::remove_dc(ctx, Hgdi(dc)) {
@@ -188,9 +189,9 @@ pub struct Painting {
 /// - 失敗: 何も変えない
 fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
     let at = ctx.at();
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(api, "無いウィンドウ"))?;
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
     if window.thread != at.thread {
-        return Err(unsupported(api, "別のスレッドのウィンドウ"));
+        return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
     Ok(())
 }
@@ -277,9 +278,9 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) 
             present(user, env, Hwnd(hwnd));
             return Ok(Reply::Return(TRUE));
         }
-        Some(WindowDc { kind: DcKind::Get, .. }) => return Err(unsupported(API, "GetDC の DC")),
-        Some(WindowDc { kind: DcKind::Paint | DcKind::Own, .. }) => return Err(unsupported(API, "別のウィンドウの BeginPaint の DC")),
-        None => return Err(unsupported(API, "BeginPaint で得ていない DC")),
+        Some(WindowDc { kind: DcKind::Get, .. }) => return Err(unsupported(API, User32Case::GetDcDc)),
+        Some(WindowDc { kind: DcKind::Paint | DcKind::Own, .. }) => return Err(unsupported(API, User32Case::OtherWindowBeginPaintDc)),
+        None => return Err(unsupported(API, User32Case::DcNotFromBeginPaint)),
     }
     ctx.dll_mut().dcs.remove(&dc);
     if !super::needs::remove_dc(ctx, dc) {
@@ -300,7 +301,7 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
     let at = ctx.at();
     const API: &str = "InvalidateRect";
     if hwnd == 0 {
-        return Err(unsupported(API, "全てのウィンドウ (hWnd が NULL)"));
+        return Err(unsupported(API, User32Case::AllWindows));
     }
     own(ctx, API, hwnd)?;
     let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
@@ -316,7 +317,7 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
     };
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
     if !window.visible {
-        return Err(unsupported(API, "隠れたウィンドウ"));
+        return Err(unsupported(API, User32Case::HiddenWindow));
     }
     window.update.add(area);
     if erase != 0 && !area.is_empty() {

@@ -1,6 +1,7 @@
 //! 面・色表・クリッパの方法: 記述、Lock と Unlock、色のキー、色表とクリッパを付けること、
 //! 転送 (Blt・BltFast、塗りつぶし、主面への転送)、色表の色、クリッパのウィンドウ。
 
+use crate::win::cases::DdrawCase;
 use crate::win::abi::{self, Guest};
 use super::api::*;
 use super::blit::{self, Format, Plane, Rect, Transfer};
@@ -75,7 +76,7 @@ pub(super) fn get_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32,
     // 実機: 記述は 0x6c (v1 型) でも 0x7c でも通る — Lock と同じ (ddver.golden の s-getdesc)。
     let size = read_word(ctx, API, desc)?;
     if size != DESC_LEN && size != 0x6c {
-        return Err(unsupported(API, "DDSURFACEDESC2・DDSURFACEDESC でない大きさ"));
+        return Err(unsupported(API, DdrawCase::SurfaceDescEitherWrongSize));
     }
     let bytes = describe(surface(ctx.dll(), API, this)?, 0);
     let len = usize::try_from(size).map_err(|_| state("記述の大きさ"))?;
@@ -117,7 +118,7 @@ pub(super) fn restore(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
     match surface.role {
         Role::PrimaryChain { pixels, reserved: _ } | Role::Offscreen { pixels, reserved: _, video: _ } => Ok(pixels),
-        Role::Primary => Err(unsupported(api, "主面の画素への直のアクセス")),
+        Role::Primary => Err(unsupported(api, DdrawCase::PrimaryDirectAccess)),
     }
 }
 
@@ -162,7 +163,7 @@ pub(super) fn lock_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     let current = surface(ctx.dll(), api, this)?;
     let pixels = pixels_of(current, api)?;
     if event != 0 || flags & !(DDLOCK_WAIT | DDLOCK_READONLY | DDLOCK_WRITEONLY) != 0 {
-        return Err(unsupported(api, "DDLOCK_WAIT・READONLY・WRITEONLY 以外のフラグか hEvent"));
+        return Err(unsupported(api, DdrawCase::OtherLockFlagsOrEvent));
     }
     // 実機: GetDC が開いている面の Lock は DDERR_SURFACEBUSY (dddc.golden の dc-lock)。
     if current.dc.is_some() {
@@ -211,7 +212,7 @@ pub(super) fn lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, event
     // (ddver.golden の s-lock/s-lockother/s1-lock7c/s7-lock6c)。書き戻す大きさは入力に合わせる。
     let size = read_word(ctx, API, desc)?;
     if size != DESC_LEN && size != 0x6c {
-        return Err(unsupported(API, "DDSURFACEDESC2・DDSURFACEDESC でない大きさ"));
+        return Err(unsupported(API, DdrawCase::SurfaceDescEitherWrongSize));
     }
     match lock_core(ctx, API, this, rect, flags, event)? {
         LockResult::Error(hr) => Ok(Reply::Return(hr)),
@@ -270,7 +271,7 @@ pub(super) fn set_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (u
         return Ok(Reply::Return(DDERR_NOBLTHW));
     }
     if flags != DDCKEY_SRCBLT {
-        return Err(unsupported(API, "DDCKEY_SRCBLT 以外の色のキー"));
+        return Err(unsupported(API, DdrawCase::OtherColorKey));
     }
     if key == 0 {
         surface_mut(ctx.dll_mut(), API, this)?.key = None;
@@ -281,7 +282,7 @@ pub(super) fn set_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (u
     // 実機: 範囲のキー (low ≠ high) も DD_OK で受理される — テクスチャでは high を見ず
     // low との完全一致でだけ透ける (d3d7ckey.golden の keyrange・keylow)
     if low & !mask != 0 || (mask == u32::MAX && low >> 24 != 0) {
-        return Err(unsupported(API, "色に使わないビットのある色のキー"));
+        return Err(unsupported(API, DdrawCase::ColorKeyUnusedBits));
     }
     let _ = high;
     surface_mut(ctx.dll_mut(), API, this)?.key = Some(low);
@@ -318,7 +319,7 @@ pub(super) fn set_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, palette): (u32, u
     const API: &str = "IDirectDrawSurface7::SetPalette";
     let current = surface(ctx.dll(), API, this)?;
     if current.format() != Format::Indexed8 || current.palette.is_some() || palette == 0 {
-        return Err(unsupported(API, "8 ビットの面でないか、色表を付けた面か、色表を外す呼び出し"));
+        return Err(unsupported(API, DdrawCase::Not8BitOrPaletteAttachedOrDetach));
     }
     palette_mut(ctx.dll_mut(), API, palette)?;
     retain(ctx, API, palette)?;
@@ -337,7 +338,7 @@ pub(super) fn get_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32))
     const API: &str = "IDirectDrawSurface7::GetPalette";
     let current = surface(ctx.dll(), API, this)?;
     if current.format() != Format::Indexed8 {
-        return Err(unsupported(API, "8 ビットでない面の色表"));
+        return Err(unsupported(API, DdrawCase::PaletteNot8Bit));
     }
     let Some(palette) = current.palette else { return Ok(Reply::Return(DDERR_NOPALETTEATTACHED)) };
     // 渡す色表は参照を一つ増やす (実機: 受け取った色表の Release が 2 を返す)。
@@ -435,7 +436,7 @@ fn pair<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32, source: u32) -> Resu
     let target = surface(ddraw, api, this)?;
     let from = surface(ddraw, api, source)?;
     if !target.locks.is_empty() || !from.locks.is_empty() {
-        return Err(unsupported(api, "Lock した面への転送か、Lock した面からの転送"));
+        return Err(unsupported(api, DdrawCase::BltLockedSurface));
     }
     Ok((target, from))
 }
@@ -449,7 +450,7 @@ fn pair<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32, source: u32) -> Resu
 pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags, fx): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
     if flags & !(DDBLT_WAIT | DDBLT_COLORFILL | DDBLT_KEYSRC | DDBLT_KEYDEST) != 0 {
-        return Err(unsupported(API, "DDBLT_WAIT・COLORFILL・KEYSRC・KEYDEST 以外のフラグ"));
+        return Err(unsupported(API, DdrawCase::OtherBltFlags));
     }
     // 実機: 宛先のキーは SetColorKey が 0x887600dc で拒むので決まらず、転送は DDERR_INVALIDPARAMS (ddkey.golden)。
     if flags & DDBLT_KEYDEST != 0 {
@@ -460,7 +461,7 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
         return color_fill(ctx, this, to, source, fx);
     }
     if fx != 0 {
-        return Err(unsupported(API, "DDBLTFX を伴う転送"));
+        return Err(unsupported(API, DdrawCase::BltWithFx));
     }
     let from = read_rect(ctx, API, from)?;
     let (target, origin) = pair(ctx.dll(), API, this, source)?;
@@ -472,16 +473,16 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
         (Format::Rgb32, Format::Rgb32) | (Format::Rgb565, Format::Rgb565) | (Format::Indexed8, Format::Indexed8) => {}
         // 実機: 8 ビットの面から 32 ビットの面への Blt は E_NOTIMPL。
         (Format::Rgb32, Format::Indexed8) => return Ok(Reply::Return(E_NOTIMPL)),
-        (Format::Indexed8, Format::Rgb32) => return Err(unsupported(API, "32 ビットの面から 8 ビットの面への転送")),
-        _other => return Err(unsupported(API, "16 ビットの面と違う形式の面の間の転送")),
+        (Format::Indexed8, Format::Rgb32) => return Err(unsupported(API, DdrawCase::Blt32To8)),
+        _other => return Err(unsupported(API, DdrawCase::Blt16BitMixedFormat)),
     }
     let from = from.unwrap_or(origin.plane.bounds());
     if !origin.plane.contains(from) {
-        return Err(unsupported(API, "空か面の外へ出る転送元の矩形"));
+        return Err(unsupported(API, DdrawCase::SourceRectEmptyOrOutside));
     }
     let to = to.unwrap_or(target.plane.bounds());
     if !target.plane.contains(to) {
-        return Err(unsupported(API, "空か面の外へ出る転送先の矩形"));
+        return Err(unsupported(API, DdrawCase::DestRectEmptyOrOutside));
     }
     // 実機: DDBLT_KEYSRC は転送元の面のキーで透かす。キーを決めていなければ DDERR_INVALIDPARAMS (edge-key-unset)。
     let key = if flags & DDBLT_KEYSRC != 0 {
@@ -521,7 +522,7 @@ pub(super) fn copy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, s
     let origin = read_surface_band(ctx, api, source, transfer.from)?;
     let mut target = read_surface_band(ctx, api, this, transfer.to)?;
     if transfer.key.is_some() && blit::has_high_bits(&origin.bytes, origin.plane, origin.rect) {
-        return Err(unsupported(api, "上の 8 ビットが 0 でない画素の色のキーでの転送"));
+        return Err(unsupported(api, DdrawCase::ColorKeyHighByte));
     }
     let moved = Transfer { from: origin.rect, to: target.rect, key: transfer.key };
     blit::copy(&mut target.bytes, target.plane, &origin.bytes, origin.plane, moved, clip.as_deref()).ok_or(state("確かめた転送ができない"))?;
@@ -542,15 +543,15 @@ pub(super) fn copy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, s
 fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Transfer) -> Result<(), End> {
     const API: &str = "IDirectDrawSurface7::Blt";
     let target = surface(ctx.dll(), API, this)?;
-    let clipper = target.clipper.ok_or(unsupported(API, "クリッパの無い主面への転送"))?;
+    let clipper = target.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
     let Kind::Clipper(Clipper { hwnd, device: _, rects: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
-    let hwnd = hwnd.ok_or(unsupported(API, "ウィンドウを決めていないクリッパの主面への転送"))?;
-    let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, "壊したウィンドウのクリッパの主面への転送"))?;
+    let hwnd = hwnd.ok_or(unsupported(API, DdrawCase::ClipperWithoutWindowToPrimary))?;
+    let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, DdrawCase::ClipperDestroyedWindowToPrimary))?;
     if !window.visible {
         return Ok(());
     }
     if window.window != window.client {
-        return Err(unsupported(API, "枠のあるウィンドウのクリッパの主面への転送"));
+        return Err(unsupported(API, DdrawCase::FramedWindowClipperToPrimary));
     }
     let client = window.client;
     let client = Rect { left: client.left, top: client.top, right: client.right, bottom: client.bottom };
@@ -605,20 +606,20 @@ fn color_fill(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Option<Rect>, source:
     const API: &str = "IDirectDrawSurface7::Blt";
     let target = surface(ctx.dll(), API, this)?;
     if source != 0 || fx == 0 {
-        return Err(unsupported(API, "転送元のある塗りつぶしか、DDBLTFX の無い塗りつぶし"));
+        return Err(unsupported(API, DdrawCase::FillWithSourceOrWithoutFx));
     }
     if !target.locks.is_empty() {
-        return Err(unsupported(API, "Lock した面への転送か、Lock した面からの転送"));
+        return Err(unsupported(API, DdrawCase::BltLockedSurface));
     }
     pixels_of(target, API)?;
     let mask = target.format().mask();
     let plane = target.plane;
     let BltFx { size, fill_color: color, .. } = BltFx::read(&read_in(ctx, API, fx, FX_LEN)?)?;
     if size != FX_LEN {
-        return Err(unsupported(API, "DDBLTFX でない大きさ"));
+        return Err(unsupported(API, DdrawCase::BltFxWrongSize));
     }
     if color & !mask != 0 {
-        return Err(unsupported(API, "面の画素に収まらない塗りの色"));
+        return Err(unsupported(API, DdrawCase::FillColorOutsidePixel));
     }
     let to = to.unwrap_or(plane.bounds());
     // 実機: 面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT (切り詰めない)。
@@ -656,7 +657,7 @@ pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u
 pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::BltFast";
     if flags & !(DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) != 0 {
-        return Err(unsupported(API, "DDBLTFAST_WAIT・SRCCOLORKEY・DESTCOLORKEY 以外のフラグ"));
+        return Err(unsupported(API, DdrawCase::OtherBltFastFlags));
     }
     let from = read_rect(ctx, API, from)?;
     let (target, origin) = pair(ctx.dll(), API, this, source)?;
@@ -664,7 +665,7 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     let clipped = target.clipper.is_some();
     if target.format() != origin.format() {
         // 異形式とクリッパの組み合わせには従来の戻り値を保つ。
-        return if clipped { Ok(Reply::Return(DDERR_BLTFASTCANTCLIP)) } else { Err(unsupported(API, "形式の違う面の間の BltFast")) };
+        return if clipped { Ok(Reply::Return(DDERR_BLTFASTCANTCLIP)) } else { Err(unsupported(API, DdrawCase::BltFastMixedFormats)) };
     }
     // 同じ形式のシステムメモリ面では、矩形 → 色のキー → クリッパ (kikizake #669 の Windows 実測)。
     let from = from.unwrap_or(origin.plane.bounds());
@@ -693,7 +694,7 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
 /// - 失敗: 何も変えない
 fn entry_range(api: &'static str, flags: u32, first: u32, count: u32, colors: u32) -> Result<Result<core::ops::Range<usize>, u32>, End> {
     if flags != 0 || count == 0 {
-        return Err(unsupported(api, "0 以外のフラグか、空の範囲"));
+        return Err(unsupported(api, DdrawCase::OtherFlagsOrEmptyRange));
     }
     if first.checked_add(count).is_none_or(|end| end > colors) {
         return Ok(Err(DDERR_INVALIDPARAMS));
@@ -776,7 +777,7 @@ pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) ->
 pub(super) fn set_hwnd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, hwnd): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::SetHWnd";
     if flags != 0 || super::needs::window_of(ctx, Hwnd(hwnd)).is_none() {
-        return Err(unsupported(API, "0 以外のフラグか、ウィンドウでない hWnd"));
+        return Err(unsupported(API, DdrawCase::OtherFlagsOrNotWindow));
     }
     clipper_mut(ctx.dll_mut(), API, this)?.hwnd = Some(Hwnd(hwnd));
     Ok(Reply::Return(DD_OK))
@@ -791,7 +792,7 @@ pub(super) fn set_hwnd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, hwnd): (u32, 
 pub(super) fn set_clip_list(ctx: &mut Ctx<'_, '_, Ddraw>, (this, list, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::SetClipList";
     if flags != 0 {
-        return Err(unsupported(API, "0 以外のフラグ"));
+        return Err(unsupported(API, DdrawCase::OtherFlags));
     }
     // 実機: NULL のリストは DD_OK (ddobj.golden の clip-setlist) — リストを外す。
     if list == 0 {
@@ -802,7 +803,7 @@ pub(super) fn set_clip_list(ctx: &mut Ctx<'_, '_, Ddraw>, (this, list, flags): (
     let kind = read_word(ctx, API, list.checked_add(4).ok_or(state("リストの番地"))?)?;
     let count = read_word(ctx, API, list.checked_add(8).ok_or(state("リストの番地"))?)?;
     if size != 32 || kind != 1 {
-        return Err(unsupported(API, "RGNDATAHEADER でない大きさか RECTANGLES でない種類のリスト"));
+        return Err(unsupported(API, DdrawCase::RegionDataWrongHeaderOrType));
     }
     let count = usize::try_from(count).map_err(|_| state("リストの矩形の数"))?;
     let mut rects = Vec::with_capacity(count);
@@ -1004,7 +1005,7 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
     const API: &str = "IDirectDrawSurface7::AddAttachedSurface";
     let is_z = surface(ctx.dll(), API, attached)?.zbuffer;
     if !is_z {
-        return Err(unsupported(API, "深度でない面の貼り付け"));
+        return Err(unsupported(API, DdrawCase::AttachNonDepth));
     }
     surface_mut(ctx.dll_mut(), API, this)?.zbuf = Some(attached);
     let _ = retain(ctx, API, attached);
@@ -1058,7 +1059,7 @@ pub(super) fn flip(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, flags): (u32, u3
     // 実機: DDFLIP_* の組み合わせは待ちや同期の制御で、描画の意味は変わらない。
     let known = DDFLIP_WAIT | DDFLIP_EVEN | DDFLIP_ODD | DDFLIP_NOVSYNC | DDFLIP_INTERVAL2;
     if flags & !known != 0 {
-        return Err(unsupported(API, "DDFLIP_* 以外のフラグ"));
+        return Err(unsupported(API, DdrawCase::OtherFlipFlags));
     }
     // 実機: Flip は連鎖の先頭で呼ぶ。裏の面や連鎖でない面では DDERR_NOTFLIPPABLE。
     let (backs, owner, primary) = match surface(ctx.dll(), API, this)?.chain {
@@ -1151,7 +1152,7 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> R
     let depth = match plane.format() {
         Format::Rgb32 => Depth::Rgb32,
         Format::Indexed8 => Depth::Indexed8,
-        Format::Rgb565 => return Err(unsupported(API, "16 ビットの面の DC")),
+        Format::Rgb565 => return Err(unsupported(API, DdrawCase::Dc16BitSurface)),
     };
     let layout = GdiLayout::borrowed(plane.width(), plane.height(), depth, plane.pitch()).ok_or(state("面の並び"))?;
     // 8 ビット: 付けた色表を写す。付けていない面の色の立方体は Windows の実機で測っていない。
@@ -1160,7 +1161,7 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> R
             let entries = &palette_mut(ctx.dll_mut(), API, palette)?.entries;
             entries.iter().map(|entry| quad_of(u32::from_le_bytes(*entry))).collect()
         }
-        (Depth::Indexed8, None) => return Err(unsupported(API, "色表を付けていない 8 ビットの面の DC")),
+        (Depth::Indexed8, None) => return Err(unsupported(API, DdrawCase::DcPaletteless8Bit)),
         (Depth::Rgb32 | Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Indexed1 | Depth::Indexed4, _) => Vec::new(),
     };
     let dib = Dib { bits: Va::new(pixels), mapped: plane.bytes(), layout, palette: colors };
@@ -1186,7 +1187,7 @@ pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc): (u32, u32)) 
         Some(_) => {}
     }
     let Some(bitmap) = super::needs::dc_bitmap(ctx, Hgdi(hdc)) else {
-        return Err(unsupported(API, "面の DC でないハンドル"));
+        return Err(unsupported(API, DdrawCase::NotSurfaceDc));
     };
     surface_mut(ctx.dll_mut(), API, this)?;
     // ここから先は失敗しない (面と DC とビットマップは全て確かめた)。
@@ -1487,7 +1488,7 @@ pub(super) fn enum_attached_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _ctx, 
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if surface(ctx.dll(), API, this)?.zbuf.is_some() {
-        return Err(unsupported(API, "付けた面のある列挙"));
+        return Err(unsupported(API, DdrawCase::EnumAttached));
     }
     Ok(Reply::Return(DD_OK))
 }
@@ -1539,7 +1540,7 @@ pub(super) fn set_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, flags)
     if desc == 0 || flags != 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    Err(unsupported(API, "記述の差し替え"))
+    Err(unsupported(API, DdrawCase::ReplaceDescription))
 }
 
 /// # 契約
@@ -1623,7 +1624,7 @@ pub(super) fn update_overlay(ctx: &mut Ctx<'_, '_, Ddraw>, (this, src, dst, _dst
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let _ = flags;
-    Err(unsupported(API, "オーバレイの実働"))
+    Err(unsupported(API, DdrawCase::OverlayInUse))
 }
 
 /// # 契約

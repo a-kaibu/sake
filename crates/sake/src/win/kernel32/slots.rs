@@ -8,12 +8,15 @@
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeSet;
 
-use crate::win::api::{Api, At, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::Va;
 use kome::{Resource, ThreadId};
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::needs;
 
 /// スレッドごとの記憶域の関数。
 pub static APIS: [Api; 4] = [
@@ -72,7 +75,7 @@ impl Windows {
     /// - 拒む: スレッドの状態が無ければ `End`
     /// - 後: スレッドの環境の番地と、追加の欄の番地 (まだ無ければ `None`)
     /// - 失敗: 何も変えない
-    fn slot_area(&self, thread: ThreadId) -> Result<(Va, Option<Va>), End> {
+    pub(in crate::win) fn slot_area(&self, thread: ThreadId) -> Result<(Va, Option<Va>), End> {
         let entry = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
         Ok((entry.teb, entry.expansion))
     }
@@ -85,7 +88,7 @@ impl Windows {
     /// - 後: スレッド `thread` の番号 `index` の値。追加の欄がまだ無ければ 0
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-    fn read_slot(&self, env: &mut Env<'_>, thread: ThreadId, index: u32) -> Result<u32, End> {
+    pub(in crate::win) fn read_slot(&self, env: &mut Env<'_>, thread: ThreadId, index: u32) -> Result<u32, End> {
         let (teb, expansion) = self.slot_area(thread)?;
         let at = match (cell(teb, index), expansion) {
             (Some(Cell::Direct(at)), _) => at,
@@ -105,7 +108,7 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 追加の欄を取ってスレッド環境へ書いた後で止まる
     /// - 順序: 追加の欄を取り、スレッド環境から指し、覚えてから値を書く
-    fn write_slot(&mut self, env: &mut Env<'_>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
+    pub(in crate::win) fn write_slot(&mut self, env: &mut Env<'_>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
         let (teb, expansion) = self.slot_area(thread)?;
         let at = match (cell(teb, index), expansion) {
             (Some(Cell::Direct(at)), _) => at,
@@ -131,13 +134,13 @@ impl Windows {
 /// - 前: なし
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 使っていない一番小さい番号を使うことにして返す。無ければ NOT_ENOUGH_MEMORY で OUT_OF_INDEXES
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn tls_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
-    let Some(index) = (0..ALL).find(|index| !win.kernel32.slots.used.contains(index)) else {
-        return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn tls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    let Some(index) = (0..ALL).find(|index| !ctx.dll().slots.used.contains(index)) else {
+        return ctx.fail(WinError::NOT_ENOUGH_MEMORY, OUT_OF_INDEXES);
     };
-    win.kernel32.slots.used.insert(index);
+    ctx.dll_mut().slots.used.insert(index);
     // 前に同じ番号を使ったスレッドの値は TlsFree が消した。
     Ok(Reply::Return(index))
 }
@@ -146,18 +149,18 @@ fn tls_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Resu
 /// - 前: なし
 /// - 拒む: 欄を読み書きできなければ `End`
 /// - 後: 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を 0 にして TRUE (追加の欄の無いスレッドには欄を取らない)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 番号を放して一部のスレッドの値を 0 にした後で止まる
-fn tls_free(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
-    if !win.kernel32.slots.used.remove(&index) {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 番号を放して一部のスレッドの値を 0 にした後で止まる
+fn tls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (u32,)) -> Result<Reply, End> {
+    if !ctx.dll_mut().slots.used.remove(&index) {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let threads: Vec<ThreadId> = win.core.threads.keys().copied().collect();
+    let threads: Vec<ThreadId> = ctx.core().threads.keys().copied().collect();
     for thread in threads {
         // 追加の欄の無いスレッドの値は既に 0 (欄を取らない)。
-        let (_, expansion) = win.slot_area(thread)?;
+        let (_, expansion) = needs::slot_area(ctx, thread)?;
         if index < DIRECT || expansion.is_some() {
-            win.write_slot(env, thread, index, 0)?.map_err(|_| state("既にある TLS の欄へ書けない"))?;
+            needs::write_slot(ctx, thread, index, 0)?.map_err(|_| state("既にある TLS の欄へ書けない"))?;
         }
     }
     Ok(Reply::Return(TRUE))
@@ -167,15 +170,15 @@ fn tls_free(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> 
 /// - 前: なし
 /// - 拒む: 欄を読めない、または最後のエラーを書けなければ `End`
 /// - 後: 範囲の外なら INVALID_PARAMETER で 0。そうでなければ呼んだスレッドの値を返し、最後のエラーを 0 にする
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn tls_get_value(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn tls_get_value(ctx: &mut Ctx<'_, '_, Kernel32>, (index,): (u32,)) -> Result<Reply, End> {
     if index >= ALL {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let value = win.read_slot(env, at.thread, index)?;
+    let value = needs::read_slot(ctx, ctx.thread(), index)?;
     // 成功でも最後のエラーを 0 にする (0 の値と失敗を見分けるため)。
-    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(value))
 }
 
@@ -183,14 +186,14 @@ fn tls_get_value(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]
 /// - 前: なし
 /// - 拒む: 欄へ書けなければ `End`
 /// - 後: 範囲の外なら INVALID_PARAMETER で FALSE。そうでなければ呼んだスレッドの値を書いて TRUE。追加の欄を取れなければ NOT_ENOUGH_MEMORY で FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 追加の欄を取った後で止まる
-fn tls_set_value(win: &mut Windows, env: &mut Env<'_>, at: At, [index, value]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 追加の欄を取った後で止まる
+fn tls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (index, value): (u32, u32)) -> Result<Reply, End> {
     if index >= ALL {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    match win.write_slot(env, at.thread, index, value)? {
+    match needs::write_slot(ctx, ctx.thread(), index, value)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(_) => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, FALSE),
+        Err(_) => ctx.fail(WinError::NOT_ENOUGH_MEMORY, FALSE),
     }
 }

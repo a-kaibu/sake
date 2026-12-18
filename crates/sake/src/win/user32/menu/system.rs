@@ -15,6 +15,7 @@
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、
 //! GCL_HICON の他の番号、NULL のアイコン、無いウィンドウやメニュー) は `Unsupported`。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
@@ -50,13 +51,13 @@ const MF_BYPOSITION: u32 = 0x0400;
 fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetSystemMenu";
     if revert != FALSE {
-        return Err(unsupported(API, "元に戻す GetSystemMenu(TRUE)"));
+        return Err(unsupported(API, User32Case::RevertSystemMenu));
     }
     let Some(window) = ctx.dll().windows.get(&Hwnd(hwnd)) else {
-        return Err(unsupported(API, "実機で測っていない無いウィンドウ"));
+        return Err(unsupported(API, User32Case::UnmeasuredMissingWindow));
     };
     if !crate::win::user32::frame::is_captioned_popup(window.style) {
-        return Err(unsupported(API, "測った様式 (題名の欄のあるポップアップ) でないウィンドウのシステムメニュー"));
+        return Err(unsupported(API, User32Case::SystemMenuUnmeasuredStyle));
     }
     if let Some(menu) = window.system_menu {
         return Ok(Reply::Return(menu));
@@ -80,11 +81,11 @@ fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)
     let deleted = match flags {
         MF_BYCOMMAND => {
             if item == 0 {
-                return Err(unsupported(API, "区切りの ID"));
+                return Err(unsupported(API, User32Case::SeparatorId));
             }
-            let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える ID"))?;
+            let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IdOver16Bits))?;
             if ctx.dll().menus.get(menu).is_none() {
-                return Err(unsupported(API, "実機で測っていない無いメニュー"));
+                return Err(unsupported(API, User32Case::UnmeasuredMissingMenu));
             }
             ctx.dll_mut().menus.delete_command(menu, id).unwrap_or(false)
         }
@@ -99,7 +100,7 @@ fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)
             }
             deleted
         }
-        _ => return Err(unsupported(API, "MF_BYCOMMAND と MF_BYPOSITION の他の旗")),
+        _ => return Err(unsupported(API, User32Case::OtherMenuFlags)),
     };
     Ok(Reply::Return(if deleted { TRUE } else { FALSE }))
 }
@@ -125,7 +126,7 @@ fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
 /// - 拒む: 無いウィンドウは `Unsupported`
 /// - 後: ウィンドウのクラスのアトム
 fn class_of(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<u16, End> {
-    ctx.dll().windows.get(&Hwnd(hwnd)).map(|window| window.atom).ok_or_else(|| unsupported(api, "実機で測っていない無いウィンドウ"))
+    ctx.dll().windows.get(&Hwnd(hwnd)).map(|window| window.atom).ok_or_else(|| unsupported(api, User32Case::UnmeasuredMissingWindow))
 }
 
 /// # 契約
@@ -137,13 +138,13 @@ fn class_of(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<u16
 fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetClassLongA";
     if index != GCL_HICON {
-        return Err(unsupported(API, "GCL_HICON の他の番号"));
+        return Err(unsupported(API, User32Case::OtherClassIndex));
     }
     if value == 0 {
-        return Err(unsupported(API, "実機で測っていない NULL のアイコン"));
+        return Err(unsupported(API, User32Case::UnmeasuredNullIcon));
     }
     let atom = class_of(ctx, API, hwnd)?;
-    let class = ctx.dll_mut().classes.get_mut(&atom).ok_or_else(|| unsupported(API, "クラスの無いウィンドウ"))?;
+    let class = ctx.dll_mut().classes.get_mut(&atom).ok_or_else(|| unsupported(API, User32Case::WindowWithoutClass))?;
     let old = core::mem::replace(&mut class.icon, value);
     class.icon_replaced = true;
     ctx.fail(WinError::INVALID_HANDLE, old)
@@ -158,9 +159,9 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
 fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetClassLongA";
     if index != GCL_HICON {
-        return Err(unsupported(API, "GCL_HICON の他の番号"));
+        return Err(unsupported(API, User32Case::OtherClassIndex));
     }
     let atom = class_of(ctx, API, hwnd)?;
-    let icon = ctx.dll().classes.get(&atom).map(|class| class.icon).ok_or_else(|| unsupported(API, "クラスの無いウィンドウ"))?;
+    let icon = ctx.dll().classes.get(&atom).map(|class| class.icon).ok_or_else(|| unsupported(API, User32Case::WindowWithoutClass))?;
     Ok(Reply::Return(icon))
 }

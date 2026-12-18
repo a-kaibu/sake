@@ -3,6 +3,7 @@
 //!
 //! 属性は値を確かめずに覚え、前の値を返す。NULL の DC は ERROR_INVALID_HANDLE で失敗の値を返す。
 
+use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::api::{dc_ref_of, solid_brush};
@@ -312,7 +313,7 @@ fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2],
     let at = ctx.at();
     let mut attributes = dc_ref_of(ctx.dll(), api, dc)?.attributes;
     if out == 0 {
-        return Err(unsupported(api, "NULL の出力先"));
+        return Err(unsupported(api, Gdi32Case::NullOut));
     }
     let point = *point_of(&mut attributes, which);
     Ok(abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &point_bytes(point)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
@@ -383,7 +384,7 @@ fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (u32,)) -> Result
     match style {
         BS_SOLID => solid_brush(ctx, API, color),
         BS_NULL => Ok(Reply::Return(ctx.dll().stock(NULL_BRUSH).ok_or(state("標準の NULL_BRUSH"))?.0)),
-        _ => Err(unsupported(API, "BS_SOLID と BS_NULL 以外のブラシの形")),
+        _ => Err(unsupported(API, Gdi32Case::OtherBrushStyle)),
     }
 }
 
@@ -489,7 +490,7 @@ fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Rep
     match ctx.dll().get(Hgdi(object)) {
         Some(Object::Brush(_)) => Ok(Reply::Return(TRUE)),
         Some(Object::Pen(..)) => Ok(Reply::Return(FALSE)),
-        Some(Object::Bitmap(..) | Object::Palette(_) | Object::Font(..) | Object::ColorSpace | Object::Dc(_) | Object::Region(_)) | None => Err(unsupported("UnrealizeObject", "ブラシとペンでないハンドル")),
+        Some(Object::Bitmap(..) | Object::Palette(_) | Object::Font(..) | Object::ColorSpace | Object::Dc(_) | Object::Region(_)) | None => Err(unsupported("UnrealizeObject", Gdi32Case::NotBrushOrPen)),
     }
 }
 
@@ -508,7 +509,7 @@ fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let depth = ctx.dll_mut().save_dc(Hgdi(dc)).ok_or(unsupported(API, "DC でないハンドル"))?;
+    let depth = ctx.dll_mut().save_dc(Hgdi(dc)).ok_or(unsupported(API, Gdi32Case::NotDc))?;
     Ok(Reply::Return(depth))
 }
 
@@ -530,6 +531,6 @@ fn restore_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, level): (u32, u32)) -> Result<Rep
         return Ok(Reply::Return(FALSE));
     }
     let level = i32::from_le_bytes(level.to_le_bytes());
-    let restored = ctx.dll_mut().restore_dc(Hgdi(dc), level).ok_or(unsupported(API, "DC でないハンドル"))?;
+    let restored = ctx.dll_mut().restore_dc(Hgdi(dc), level).ok_or(unsupported(API, Gdi32Case::NotDc))?;
     Ok(Reply::Return(if restored { TRUE } else { FALSE }))
 }

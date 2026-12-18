@@ -1,6 +1,7 @@
 //! 二次バッファごとに、仮想時計で消費した完全なフレームをホストへ渡す。
 //! COM の番地は 16 の倍数なので、奇数の waveOut の流れとは重ならない。
 
+use crate::win::cases::DsoundCase;
 use super::{Buffer, Kind, api, gain};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -32,7 +33,7 @@ pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Resul
     if rate > 200_000 || crate::win::winmm::device::Pcm::new(1, buffer.channels, rate, avg, buffer.align, buffer.bits).is_err()
         || buffer.bytes.checked_rem(u32::from(buffer.align)) != Some(0)
     {
-        return Err(crate::win::api::unsupported(API, "出力できない PCM 形式またはフレームに揃わない長さ"));
+        return Err(crate::win::api::unsupported(API, DsoundCase::UnplayablePcmOrUnaligned));
     }
     let format = SoundFormat { rate, channels: buffer.channels, bits: buffer.bits };
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(target), format }));

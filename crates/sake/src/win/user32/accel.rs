@@ -18,6 +18,7 @@
 //!
 //! [`Menus::find_command`]: super::menu::Menus::find_command
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -142,7 +143,7 @@ fn parse(bytes: &[u8]) -> Result<Vec<Row>, End> {
     const API: &str = "LoadAcceleratorsA";
     let (chunks, rest) = bytes.as_chunks::<RESOURCE_ROW>();
     if !rest.is_empty() || chunks.is_empty() {
-        return Err(unsupported(API, "壊れたアクセラレータの表の資源"));
+        return Err(unsupported(API, User32Case::BrokenAcceleratorResource));
     }
     let mut rows = Vec::with_capacity(chunks.len());
     for (index, chunk) in chunks.iter().enumerate() {
@@ -150,7 +151,7 @@ fn parse(bytes: &[u8]) -> Result<Vec<Row>, End> {
         let flags = u16::from_le_bytes([f0, f1]);
         let last = index.saturating_add(1) == chunks.len();
         if (flags & LAST != 0) != last || flags & !(LAST | 0x7F) != 0 {
-            return Err(unsupported(API, "壊れたアクセラレータの表の資源"));
+            return Err(unsupported(API, User32Case::BrokenAcceleratorResource));
         }
         let [low, _] = (flags & !LAST).to_le_bytes();
         rows.push(Row { flags: low, key: u16::from_le_bytes([k0, k1]), cmd: u16::from_le_bytes([c0, c1]) });
@@ -180,7 +181,7 @@ fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Re
         return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, 0);
     };
     let rows = parse(&bytes)?;
-    let handle = ctx.dll_mut().accels.insert(module, key, rows).ok_or(unsupported(API, "尽きたアクセラレータの表のハンドル"))?;
+    let handle = ctx.dll_mut().accels.insert(module, key, rows).ok_or(unsupported(API, User32Case::AcceleratorHandlesExhausted))?;
     Ok(Reply::Return(handle))
 }
 
@@ -195,17 +196,17 @@ fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Re
 fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, [table, entries, count]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "CopyAcceleratorTableA";
     let (user, core, env) = ctx.parts();
-    let rows = user.accels.rows(table).ok_or(unsupported(API, "読み込んだアクセラレータの表でないハンドル"))?;
-    let total = u32::try_from(rows.len()).map_err(|_| unsupported(API, "行の数"))?;
+    let rows = user.accels.rows(table).ok_or(unsupported(API, User32Case::NotLoadedAccelerator))?;
+    let total = u32::try_from(rows.len()).map_err(|_| unsupported(API, User32Case::RowCount))?;
     if entries == 0 {
         if count != 0 {
-            return Err(unsupported(API, "NULL の入れ物と 0 でない数"));
+            return Err(unsupported(API, User32Case::NullBufferNonzeroCount));
         }
         return Ok(Reply::Return(total));
     }
     let room = i32::from_ne_bytes(count.to_ne_bytes());
     let Some(room) = u32::try_from(room).ok().filter(|room| *room > 0) else {
-        return Err(unsupported(API, "入れ物と 0 以下の数"));
+        return Err(unsupported(API, User32Case::BufferNonPositiveCount));
     };
     let written = room.min(total);
     // 詰め物のバイト (fVirt の次) は測っていないので書かない。
@@ -217,7 +218,7 @@ fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, [table, entries, count]
         cmd.copy_from_slice(&row.cmd.to_le_bytes());
         let wrote = abi::write_bytes(core.process, env, Va::new(at), &[row.flags]).and_then(|()| abi::write_bytes(core.process, env, Va::new(at.wrapping_add(2)), &tail)).or_fault()?;
         if wrote.is_err() {
-            return Err(unsupported(API, "書けない入れ物"));
+            return Err(unsupported(API, User32Case::UnwritableBuffer));
         }
         at = at.wrapping_add(ACCEL_ROW_U32);
     }
@@ -248,7 +249,7 @@ fn matching(rows: &[Row], input: Input) -> Result<Option<u16>, End> {
             Input::Virtual(vk) if vk == key && virtual_row => return Ok(Some(row.cmd)),
             Input::Char(ch) if ch == key && !virtual_row => return Ok(Some(row.cmd)),
             Input::Virtual(value) | Input::Char(value) if value == key => {
-                return Err(unsupported(API, "仮想キーと文字を取り違えた行と同じ値のキー"));
+                return Err(unsupported(API, User32Case::KeyMatchingSwappedRow));
             }
             Input::Virtual(_) | Input::Char(_) => {}
         }
@@ -283,13 +284,13 @@ pub enum Place {
 pub fn place(ctx: &Ctx<'_, '_, User>, menu: u32, cmd: u16) -> Result<Place, End> {
     const API: &str = "TranslateAcceleratorA";
     let menus = &ctx.dll().menus;
-    let Some((owner, index)) = menus.find_command(menu, cmd).ok_or(unsupported(API, "壊したウィンドウのメニュー"))? else {
+    let Some((owner, index)) = menus.find_command(menu, cmd).ok_or(unsupported(API, User32Case::DestroyedWindowMenu))? else {
         return Ok(Place::Missing);
     };
     let grayed = menus.get(owner).and_then(|found| found.items.get(index)).is_some_and(|found| found.grayed);
     if owner == menu {
         if grayed {
-            return Err(unsupported(API, "灰色の最上段の項目"));
+            return Err(unsupported(API, User32Case::GrayTopItem));
         }
         return Ok(Place::Top);
     }
@@ -300,9 +301,9 @@ pub fn place(ctx: &Ctx<'_, '_, User>, menu: u32, cmd: u16) -> Result<Place, End>
             continue;
         }
         if item.grayed || popup_path_grayed(ctx, sub, owner) {
-            return Err(unsupported(API, "灰色のポップアップの中の項目"));
+            return Err(unsupported(API, User32Case::GrayItemInPopup));
         }
-        let position = u32::try_from(position).map_err(|_| unsupported(API, "多すぎる項目"))?;
+        let position = u32::try_from(position).map_err(|_| unsupported(API, User32Case::TooManyItems))?;
         return Ok(Place::Popup { position, sub, grayed });
     }
     Err(state("最上段のポップアップに見つからない項目"))
@@ -340,7 +341,7 @@ pub fn same_place(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, cmd: u16, before: (u32, P
     const API: &str = "TranslateAcceleratorA";
     let menu = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle);
     if menu != Some(before.0) || place(ctx, before.0, cmd)? != before.1 {
-        return Err(unsupported(API, "メニューの知らせの手続きが変えたメニュー"));
+        return Err(unsupported(API, User32Case::MenuChangedByNotification));
     }
     Ok(())
 }
@@ -358,42 +359,42 @@ fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, table, msg): (u32
     let at = ctx.at();
     const API: &str = "TranslateAcceleratorA";
     let Ok([_, message, wparam]) = abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), Va::new(msg)).or_fault()? else {
-        return Err(unsupported(API, "読めない MSG"));
+        return Err(unsupported(API, User32Case::UnreadableMsg));
     };
     let input = match message {
         WM_KEYDOWN | WM_SYSKEYDOWN => Input::Virtual(wparam),
         WM_CHAR => Input::Char(wparam),
-        WM_SYSCHAR => return Err(unsupported(API, "WM_SYSCHAR")),
+        WM_SYSCHAR => return Err(unsupported(API, User32Case::SysChar)),
         _ => return Ok(Reply::Return(0)),
     };
     let Some(rows) = ctx.dll().accels.rows(table) else {
         if hwnd == 0 {
-            return Err(unsupported(API, "表でない値と NULL のウィンドウの組"));
+            return Err(unsupported(API, User32Case::NonTableValueNullWindow));
         }
         return ctx.fail(WinError::INVALID_ACCEL_HANDLE, 0);
     };
     if hwnd == 0 {
         return Ok(Reply::Return(0));
     }
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, "ウィンドウでない値"))?;
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::NotWindowValue))?;
     if window.thread != at.thread {
-        return Err(unsupported(API, "他のスレッドのウィンドウ"));
+        return Err(unsupported(API, User32Case::OtherThreadWindow));
     }
     let keys = ctx.dll().queues.get(&at.thread).map(|queue| &queue.keys);
     if keys.is_some_and(|keys| [VK_SHIFT, VK_CONTROL, VK_MENU].iter().any(|&vk| keys.down(vk))) {
-        return Err(unsupported(API, "修飾のキーを押したスレッド"));
+        return Err(unsupported(API, User32Case::ModifierHeldByThread));
     }
     let Some(cmd) = matching(rows, input)? else {
         return Ok(Reply::Return(0));
     };
     if super::menu::system::SYSTEM_ITEMS.contains(&cmd) {
-        return Err(unsupported(API, "システムメニューの番号"));
+        return Err(unsupported(API, User32Case::SystemMenuIndex));
     }
     if window.style & (WS_DISABLED | WS_MINIMIZE) != 0 {
-        return Err(unsupported(API, "無効か最小化したウィンドウ"));
+        return Err(unsupported(API, User32Case::DisabledOrMinimized));
     }
     if ctx.dll().desktop.capture.is_some() {
-        return Err(unsupported(API, "マウスを捕まえたウィンドウのあるとき"));
+        return Err(unsupported(API, User32Case::WhileCaptured));
     }
     let target = Hwnd(hwnd);
     let command = Step::Send(Send::values(target, WM_COMMAND, FROM_ACCELERATOR | u32::from(cmd), 0));

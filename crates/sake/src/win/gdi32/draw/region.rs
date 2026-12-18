@@ -1,5 +1,6 @@
 //! FillRgn・PaintRgn・InvertRgn・FrameRgn の描画先と領域の扱い。
 
+use crate::win::cases::Gdi32Case;
 use super::{Area, DcState, End, Hgdi, PATCOPY, Region, Reply, Target, fill, paint, pattern, selected_brush, state, draw_target, unsupported};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -13,7 +14,7 @@ fn region_target<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn:
         return Ok(None);
     }
     let target = draw_target(ctx, api, dc)?;
-    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported(api, "領域でないハンドル"))?;
+    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported(api, Gdi32Case::NotRegion))?;
     Ok(Some((target, region)))
 }
 
@@ -52,7 +53,7 @@ fn fill_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, rgn: u32,
         return Ok(Reply::Return(0));
     };
     let brush = match brush {
-        Some(handle) => ctx.dll().brush(handle).ok_or(unsupported(api, "ブラシでないハンドル"))?,
+        Some(handle) => ctx.dll().brush(handle).ok_or(unsupported(api, Gdi32Case::NotBrush))?,
         None => selected_brush(ctx, &target.dc)?,
     };
     for area in region_device_areas(&target.dc, region)? {
@@ -111,7 +112,7 @@ pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, bru
     let Some((target, region)) = region_target(ctx, API, dc, rgn)? else {
         return Ok(Reply::Return(0));
     };
-    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
     let (w, h) = (i64::from(w.cast_signed()), i64::from(h.cast_signed()));
     // 縁の判定は領域の座標 (論理) で行い、塗りは装置の座標に直す。原点のずらしだけなので形は変わらない。
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;

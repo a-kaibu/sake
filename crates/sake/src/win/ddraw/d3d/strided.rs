@@ -1,5 +1,6 @@
 //! D3DDRAWPRIMITIVESTRIDEDDATA から、FVF の並びにした平らな頂点のバイト列を組み立てる。
 
+use crate::win::cases::DdrawCase;
 use super::super::api::read_in;
 use super::vb::vertex_slots;
 use super::fvf_stride;
@@ -33,7 +34,7 @@ pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static 
     let build_fvf = if fvf & 0x0e == 0 { fvf | 0x02 } else { fvf };
     let stride = fvf_stride(build_fvf);
     if stride == 0 {
-        return Err(unsupported(api, "位置の形のない源の頂点"));
+        return Err(unsupported(api, DdrawCase::SourceVertexWithoutPosition));
     }
     let (diffuse_slot, specular_slot, uv_slot) = vertex_slots(build_fvf);
     let tex_pairs = build_fvf.checked_shr(8).unwrap_or(0) & 0x0f;

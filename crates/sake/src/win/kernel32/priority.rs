@@ -4,14 +4,17 @@
 //! (guest/semaphore.golden)。sake のスレッドの進め方は優先度で変わらないので、優先度は受け入れるだけ。
 //! `Sleep` は何も待たない期限つきの待機で、期限まで呼んだスレッドを止める (SDL_Delay)。
 
-use crate::win::api::{Api, At, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
+use crate::win::cases::Kernel32Case;
+use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use kome::{Interruptible, WaitMode, WaitStart};
 
-use crate::win::{Env, Pending, Reply, Windows};
+use crate::win::{Pending, Reply};
 use crate::end::or_limit;
 use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// スレッドの疑似ハンドルと優先度の関数。
 pub static APIS: [Api; 4] = [
@@ -30,7 +33,7 @@ const PRIORITIES: [i32; 7] = [-15, -2, -1, 0, 1, 2, 15];
 /// - 後: 呼んだスレッドの疑似ハンドル 0xFFFFFFFE
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn get_current_thread(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(CURRENT_THREAD))
 }
 
@@ -38,15 +41,15 @@ fn get_current_thread(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> 
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 疑似ハンドルかスレッドのハンドルで、決まった優先度なら TRUE (進め方は変えない)。他の優先度は ERROR_INVALID_PARAMETER、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn set_thread_priority(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, priority]: [u32; 2]) -> Result<Reply, End> {
-    let thread = handle == CURRENT_THREAD || matches!(win.core.handles.get(Handle(handle)), Some(Object::Thread(_)));
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (u32, u32)) -> Result<Reply, End> {
+    let thread = handle == CURRENT_THREAD || matches!(ctx.core().handles.get(Handle(handle)), Some(Object::Thread(_)));
     if !thread {
-        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     if !PRIORITIES.contains(&priority.cast_signed()) {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     Ok(Reply::Return(TRUE))
 }
@@ -55,11 +58,12 @@ fn set_thread_priority(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, pr
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 0 なら直ぐに戻る。INFINITE なら戻らない。他は今から `millis` ミリ秒後の期限まで呼んだスレッドを止める (戻る値は無い)。待ちを始められなければ直ぐに戻る
-/// - 変える: env
-/// - 失敗: 変えうる env — 待ちを始める途中で止まる
-fn sleep(_: &mut Windows, env: &mut Env<'_>, at: At, [millis]: [u32; 1]) -> Result<Reply, End> {
-    let deadline = crate::win::kernel32::wait::deadline_after(env, millis);
-    match or_limit(env.kernel.wait(at.thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 待ちを始める途中で止まる
+fn sleep(ctx: &mut Ctx<'_, '_, Kernel32>, (millis,): (u32,)) -> Result<Reply, End> {
+    let deadline = crate::win::kernel32::wait::deadline_after(ctx.env(), millis);
+    let thread = ctx.thread();
+    match or_limit(ctx.env().kernel.wait(thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
         Ok(WaitStart::Done(_)) | Err(_) => Ok(Reply::Return(0)),
     }
@@ -83,16 +87,16 @@ pub(in crate::win) enum Aimed {
 /// - 拒む: 現在のプロセスの疑似ハンドルかレジストリのキーのハンドルなら `Unsupported`
 /// - 後: 現在のスレッドの疑似ハンドルは呼んだスレッド、スレッドのハンドルは記録のスレッド (終わっていれば `Exited`)、他は `NotThread`
 /// - 失敗: 何も変えない
-pub(in crate::win) fn aimed(win: &Windows, api: &'static str, at: At, handle: u32) -> Result<Aimed, End> {
+pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Aimed, End> {
     if handle == CURRENT_THREAD {
-        return Ok(Aimed::Live(at.thread));
+        return Ok(Aimed::Live(ctx.thread()));
     }
     if handle == CURRENT_PROCESS {
-        return Err(unsupported(api, "現在のプロセスの疑似ハンドル"));
+        return Err(unsupported(api, Kernel32Case::CurrentProcessPseudoHandle));
     }
-    match win.core.handles.get(Handle(handle)) {
-        Some(Object::Thread(id)) => Ok(win.core.records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
-        Some(Object::Key(_)) => Err(unsupported(api, "レジストリのキーのハンドル")),
+    match ctx.core().handles.get(Handle(handle)) {
+        Some(Object::Thread(id)) => Ok(ctx.core().records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
+        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             Ok(Aimed::NotThread)
         }
@@ -103,16 +107,17 @@ pub(in crate::win) fn aimed(win: &Windows, api: &'static str, at: At, handle: u3
 /// - 前: なし
 /// - 拒む: 現在のプロセスの疑似ハンドルとレジストリのキーのハンドルは `Unsupported`。kome の失敗なら `End`
 /// - 後: 前の停止の数を返して一つ減らす。止まっていないスレッド (自分の疑似ハンドル・終わったスレッドを含む) は 0 で最後のエラーを変えない。スレッドでないハンドルは ERROR_INVALID_HANDLE で 0xFFFFFFFF (guest/suspended.golden) @test(the_suspended_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn resume_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    match aimed(win, "ResumeThread", at, handle)? {
-        Aimed::Live(thread) => match env.kernel.unsuspend_thread(thread) {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn resume_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    let _at = ctx.at();
+    match aimed(ctx, "ResumeThread", handle)? {
+        Aimed::Live(thread) => match ctx.env().kernel.unsuspend_thread(thread) {
             Ok(previous) => Ok(Reply::Return(previous)),
             Err(kome::Error::Refused(kome::Refusal::NotSuspended)) => Ok(Reply::Return(0)),
             Err(error) => Err(End::from(error)),
         },
         Aimed::Exited => Ok(Reply::Return(0)),
-        Aimed::NotThread => win.fail(env, at.thread, WinError::INVALID_HANDLE, u32::MAX),
+        Aimed::NotThread => ctx.fail(WinError::INVALID_HANDLE, u32::MAX),
     }
 }

@@ -4,6 +4,7 @@
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
 //! 全ての設定を読む。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -77,7 +78,7 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
     let at = ctx.at();
     const API: &str = "EnumDisplaySettingsA";
     if device != 0 {
-        return Err(unsupported(API, "NULL 以外の装置名"));
+        return Err(unsupported(API, User32Case::DeviceName));
     }
     let (fields, bits, (width, height)) = if index == ENUM_CURRENT_SETTINGS {
         (CURRENT_FIELDS, BITS, (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned()))

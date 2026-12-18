@@ -74,15 +74,38 @@ class Api:
         }
 
 
-def implementation(read):
+CASE_ROW = re.compile(r'^\s*(\w+) = "((?:[^"\\]|\\.)*)",$')
+CASE_HEAD = re.compile(r'^\s*(\w+Case), \w+ \{$')
+
+
+def case_texts(sources):
+    # 扱わない使い方の列挙子 (`XCase::名前`) から説明の文へ。台帳は列挙子の名前で書くので、比べるときは文にそろえる
+    # (列挙子の改名や DLL の付け替えだけなら、引き受ける契約は変わっていない)。
+    texts = {}
+    for text in sources:
+        current = None
+        for line in text.splitlines():
+            head = CASE_HEAD.match(line)
+            row = CASE_ROW.match(line)
+            if head:
+                current = head.group(1)
+            elif line.strip() == "}":
+                current = None
+            elif current and row:
+                texts[f"{current}::{row.group(1)}"] = row.group(2)
+    return texts
+
+
+def implementation(read, sources=()):
     # docs/apis.toml と docs/crt.toml を母集団にする。検査の無い API も省かない。
+    texts = case_texts(sources)
     apis = {}
     for file, key in [("apis", "api"), ("crt", "function")]:
         for row in tomllib.loads(read(f"{file}.toml"))[key]:
             name = row["module"] + "!" + row["name"]
             if name in apis:
                 raise ValueError(f"重複した API: {name}")
-            apis[name] = Api((row["contract"], frozenset(row.get("unsupported", []))))
+            apis[name] = Api((row["contract"], frozenset(texts.get(case, case) for case in row.get("unsupported", []))))
     tests = set(read("tests.txt").splitlines())
     harnesses = {}
     for line in read("proofs.tsv").splitlines():
@@ -115,6 +138,10 @@ def working_copy(name):
     return (ROOT / "docs" / name).read_text("utf-8")
 
 
+def working_cases():
+    return [path.read_text("utf-8") for path in sorted((ROOT / "crates/sake/src/win").rglob("cases.rs"))]
+
+
 def baseline(ref):
     # checkout せずに比較元の台帳だけを読む。履歴不足を空の台帳として扱わない。
     commit = subprocess.check_output(
@@ -124,7 +151,10 @@ def baseline(ref):
     def read(name):
         return subprocess.check_output(["git", "show", f"{commit}:docs/{name}"], cwd=ROOT).decode()
 
-    return implementation(read)[0]
+    listed = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", commit, "crates/sake/src/win"], cwd=ROOT).decode()
+    sources = [subprocess.check_output(["git", "show", f"{commit}:{path}"], cwd=ROOT).decode()
+               for path in listed.splitlines() if path.endswith("/cases.rs")]
+    return implementation(read, sources)[0]
 
 
 def identity(kind, name):
@@ -210,7 +240,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         self_test()
-        apis, harnesses = implementation(working_copy)
+        apis, harnesses = implementation(working_copy, working_cases())
         if args.repo:
             report(args.repo.resolve(), apis, harnesses)
         linked = sum(bool(entry.checks) for entry in apis.values())

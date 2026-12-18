@@ -7,6 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -237,7 +238,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
         Stage::Fresh => Err(state("取り出しの途中でない手続きの戻り")),
         Stage::Hitting { serial } => {
             if result != HTCLIENT {
-                return Err(unsupported("GetMessageA", "クライアントの外の当たり (WM_NCHITTEST が HTCLIENT 以外)"));
+                return Err(unsupported("GetMessageA", User32Case::HitOutsideClient));
             }
             match (entry.kind, retrieve.removes()) {
                 (Kind::Wheel { .. }, true) => finish(ctx, thread, retrieve, serial),

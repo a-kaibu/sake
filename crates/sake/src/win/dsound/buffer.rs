@@ -6,6 +6,7 @@
 //! - 周波数は 100 から 200000、0 は元に戻す (freq-after=44100)
 //! - 再生は状態のビット 1、ループは 4。止めても位置は戻らない (pos-after-stop-zero=0)
 
+use crate::win::cases::DsoundCase;
 use super::api::{DS_OK, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Play, playback};
 use crate::end::End;
@@ -25,7 +26,7 @@ const API: &str = "IDirectSoundBuffer";
 /// - 失敗: 何も変えない
 fn buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a super::Buffer, End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
-    let Kind::Buffer(buffer) = dobject(ctx, api, target)? else { return Err(unsupported(api, "バッファでない DirectSound のオブジェクト")) };
+    let Kind::Buffer(buffer) = dobject(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotSoundBuffer)) };
     Ok(buffer)
 }
 
@@ -37,7 +38,7 @@ fn buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Res
 /// - 失敗: 何も変えない
 fn buffer_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a mut super::Buffer, End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
-    let Kind::Buffer(buffer) = dobject_mut(ctx, api, target)? else { return Err(unsupported(api, "バッファでない DirectSound のオブジェクト")) };
+    let Kind::Buffer(buffer) = dobject_mut(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotSoundBuffer)) };
     Ok(buffer)
 }
 
@@ -52,7 +53,7 @@ fn buffer_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32
 fn buffer_env<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Dsound>, api: &'static str, this: u32) -> Result<(&'a mut super::Buffer, &'a mut Env<'e>), End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
     let (dsound, _, env) = ctx.parts();
-    let Some(Kind::Buffer(buffer)) = dsound.objects.get_mut(&target).map(|object| &mut object.kind) else { return Err(unsupported(api, "バッファでない DirectSound のオブジェクト")) };
+    let Some(Kind::Buffer(buffer)) = dsound.objects.get_mut(&target).map(|object| &mut object.kind) else { return Err(unsupported(api, DsoundCase::NotSoundBuffer)) };
     Ok((buffer, env))
 }
 
@@ -89,7 +90,7 @@ pub(super) fn query_interface_buffer(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, i
                 cached
             } else {
                 let addr = dnew_object(ctx, &super::vtables::IDIRECTSOUNDNOTIFY, Kind::Notify { buffer: this })?;
-                let Kind::Buffer(buffer) = dobject_mut(ctx, API, this)? else { return Err(unsupported(API, "バッファでない DirectSound のオブジェクト")) };
+                let Kind::Buffer(buffer) = dobject_mut(ctx, API, this)? else { return Err(unsupported(API, DsoundCase::NotSoundBuffer)) };
                 buffer.notify_object = Some(addr);
                 buffer.notify_hold = true;
                 addr
@@ -339,9 +340,9 @@ pub(super) fn lock(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p1, b1, 
         return Ok(Reply::Return(E_INVALIDARG));
     }
     if buffer.primary {
-        return Err(unsupported(API, "一次バッファの Lock"));
+        return Err(unsupported(API, DsoundCase::LockPrimaryBuffer));
     }
-    let Some((base, _len)) = buffer.memory else { return Err(unsupported(API, "一次バッファの Lock")) };
+    let Some((base, _len)) = buffer.memory else { return Err(unsupported(API, DsoundCase::LockPrimaryBuffer)) };
     let first_len = bytes.min(buffer.bytes.saturating_sub(offset));
     let second_len = bytes.saturating_sub(first_len);
     let first = base.wrapping_add(offset);
@@ -397,10 +398,10 @@ fn sync_playback(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> 
 /// - 失敗: 変えうる ctx — 再生を始めた後で通知のスレッドの合図に失敗することがある
 pub(super) fn play(ctx: &mut Ctx<'_, '_, Dsound>, (this, reserved, _priority, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
     if reserved != 0 {
-        return Err(unsupported(API, "Play の reserved が 0 でない"));
+        return Err(unsupported(API, DsoundCase::NonzeroPlayReserved));
     }
     if flags & !1 != 0 {
-        return Err(unsupported(API, "DSBPLAY_LOOPING 以外のフラグ"));
+        return Err(unsupported(API, DsoundCase::OtherPlayFlags));
     }
     let now = ctx.now();
     let target = super::api::resolve_buffer(ctx, API, this)?;
@@ -545,7 +546,7 @@ pub(super) fn set_format(ctx: &mut Ctx<'_, '_, Dsound>, (this, wfx): (u32, u32))
     let format = dread(ctx, API, wfx, 18)?;
     let tag = super::api::u16_at(&format, 0);
     if tag != 1 {
-        return Err(unsupported(API, "PCM でない形式"));
+        return Err(unsupported(API, DsoundCase::NonPcmFormat));
     }
     let channels = super::api::u16_at(&format, 2);
     let rate = super::api::u32_at(&format, 4);

@@ -1,6 +1,7 @@
 //! dsound の関数の表 (`DirectSoundCreate`・`DirectSoundEnumerateA`)、オブジェクトを引くことと
 //! 参照の数、IDirectSound の方法。バッファの方法は [`super::buffer`]、仮想関数の表は [`super::vtables`]。
 
+use crate::win::cases::DsoundCase;
 use crate::win::abi::{self, Guest};
 use kome::{Instant, Resource};
 
@@ -62,7 +63,7 @@ pub(super) fn dread(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32,
     let mut bytes = vec![0u8; usize::try_from(len).unwrap_or(0)];
     match abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut bytes).or_fault()? {
         Ok(()) => Ok(bytes),
-        Err(_) => Err(unsupported(api, "読めない引数")),
+        Err(_) => Err(unsupported(api, DsoundCase::UnreadableArgs)),
     }
 }
 
@@ -77,7 +78,7 @@ pub(super) fn dread(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32,
 pub(super) fn dwrite(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     match abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_fault()? {
         Ok(()) => Ok(()),
-        Err(_) => Err(unsupported(api, "書けない出力先")),
+        Err(_) => Err(unsupported(api, DsoundCase::UnwritableOut)),
     }
 }
 
@@ -122,7 +123,7 @@ pub(super) fn dnew_object(ctx: &mut Ctx<'_, '_, Dsound>, interface: &'static Int
 /// - 後: そのオブジェクトの状態
 /// - 失敗: 何も変えない
 pub(super) fn dobject<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a Kind, End> {
-    ctx.dll().objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, "DirectSound のオブジェクトでないポインタ"))
+    ctx.dll().objects.get(&this).map(|object| &object.kind).ok_or(unsupported(api, DsoundCase::NotDirectSoundObject))
 }
 
 /// # 契約
@@ -132,7 +133,7 @@ pub(super) fn dobject<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this:
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn dobject_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a mut Kind, End> {
-    ctx.dll_mut().objects.get_mut(&this).map(|object| &mut object.kind).ok_or(unsupported(api, "DirectSound のオブジェクトでないポインタ"))
+    ctx.dll_mut().objects.get_mut(&this).map(|object| &mut object.kind).ok_or(unsupported(api, DsoundCase::NotDirectSoundObject))
 }
 
 /// 装置のオブジェクトの番地 — IUnknown の facade なら本体に辿る (集約の内側)。
@@ -172,7 +173,7 @@ pub(super) fn resolve_buffer(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this:
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn dretain(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<u32, End> {
-    let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, "DirectSound のオブジェクトでないポインタ"))?;
+    let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, DsoundCase::NotDirectSoundObject))?;
     object.refs = object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
     Ok(object.refs)
 }
@@ -217,7 +218,7 @@ fn remove_object(ctx: &mut Ctx<'_, '_, Dsound>, this: u32) -> Result<(), End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを外した後で区画を空ける途中で止まる
 pub(super) fn ddrop(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<u32, End> {
-    let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, "DirectSound のオブジェクトでないポインタ"))?;
+    let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, DsoundCase::NotDirectSoundObject))?;
     object.refs = object.refs.saturating_sub(1);
     let refs = object.refs;
     if refs != 0 {
@@ -262,7 +263,7 @@ pub(super) fn ddrop(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32)
 fn direct_sound_create(ctx: &mut Ctx<'_, '_, Dsound>, (guid, out, outer): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectSoundCreate";
     if guid != 0 {
-        return Err(unsupported(API, "規定でない装置の GUID"));
+        return Err(unsupported(API, DsoundCase::OtherDeviceGuid));
     }
     if outer != 0 {
         return Ok(Reply::Return(CLASS_E_NOAGGREGATION));
@@ -447,7 +448,7 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dsound>, (this, hwnd, 
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let target = resolve_device(ctx, API, this)?;
-    let Kind::Device(device) = dobject_mut(ctx, API, target)? else { return Err(unsupported(API, "装置でないオブジェクトの協調レベル")) };
+    let Kind::Device(device) = dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::CooperativeLevelNotDevice)) };
     device.coop_level = level;
     device.coop_hwnd = hwnd;
     Ok(Reply::Return(DS_OK))
@@ -467,7 +468,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) 
     let size_bytes = dread(ctx, API, caps, 4)?;
     let size = u32_at(&size_bytes, 0);
     if usize::try_from(size).map(|s| s < 0x60).unwrap_or(true) {
-        return Err(unsupported(API, "DSCAPS より小さい大きさ"));
+        return Err(unsupported(API, DsoundCase::CapsTooSmall));
     }
     let mut bytes = Vec::with_capacity(0x60);
     for value in [0x60u32, 0xf1f, 100, 200000] {
@@ -533,7 +534,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     let head = dread(ctx, API, desc, 0x14)?;
     let size = u32_at(&head, 0);
     if size != 0x14 {
-        return Err(unsupported(API, "0x14 でない DSBUFFERDESC の大きさ"));
+        return Err(unsupported(API, DsoundCase::BufferDescNot0x14));
     }
     let flags = u32_at(&head, 4);
     let bytes = u32_at(&head, 8);
@@ -554,7 +555,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         let format = dread(ctx, API, wfx, 18)?;
         let tag = u16_at(&format, 0);
         if tag != 1 {
-            return Err(unsupported(API, "PCM でない形式"));
+            return Err(unsupported(API, DsoundCase::NonPcmFormat));
         }
         let channels = u16_at(&format, 2);
         let rate = u32_at(&format, 4);
@@ -566,7 +567,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     let memory = if primary {
         None
     } else {
-        let reserved = align_up(bytes, PAGE).ok_or(unsupported(API, "大きすぎる音のバッファ"))?;
+        let reserved = align_up(bytes, PAGE).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
         let base = super::needs::allocate_sound(ctx, reserved)?;
         Some((base.get(), bytes))
     };
@@ -653,7 +654,7 @@ pub(super) fn duplicate_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, buf, 
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let target = resolve_buffer(ctx, API, buf)?;
-    let Kind::Buffer(buffer) = dobject(ctx, API, target)? else { return Err(unsupported(API, "バッファでないオブジェクトの複写")) };
+    let Kind::Buffer(buffer) = dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::DuplicateNonBuffer)) };
     // PCM のみ共有し、複製に元の通知先・再生位置・出力を継承させない。
     let format = (buffer.rate, buffer.channels, buffer.bits, buffer.align);
     let copied = Buffer {

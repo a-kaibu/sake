@@ -5,6 +5,7 @@
 //! 文字のある結合する記号を含む列は止める。似た文字に置き換えるかは
 //! [`WcFlags::best_fit`] でだけ読め、それが列を確かめる (フィールドは外から読めない)。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::api::unsupported;
 use crate::win::kernel32::ctype::{C3_ALPHA, C3_NONSPACING, ctype3};
 use crate::end::End;
@@ -37,7 +38,7 @@ pub(super) fn read(api: &'static str, flags: u32) -> Result<Option<WcFlags>, End
         WC_COMPOSITECHECK | 0x220 => Ok(Some(WcFlags { best_fit: true, composite: true })),
         0x600 => Ok(Some(WcFlags { best_fit: false, composite: true })),
         0x8 | 0x10 | WC_SEPCHARS | 0x40 | 0x80 | 0x100 | 0x480 | 0x800 | 0x2A0 | 0x8000_0000 => Ok(None),
-        _ => Err(unsupported(api, "実機で測っていないフラグ")),
+        _ => Err(unsupported(api, Kernel32Case::UnmeasuredFlagOnWindows)),
     }
 }
 
@@ -50,7 +51,7 @@ impl WcFlags {
     /// - 後: 似た文字に置き換えるか @test(sake::compcheck compcheck::the_default_host_matches_windows) @test(sake::cp932 cp932::the_default_host_matches_windows)
     pub(super) fn best_fit(&self, api: &'static str, units: &[u16]) -> Result<bool, End> {
         if self.composite && units.iter().skip(1).any(|&unit| ctype3(unit) & (C3_NONSPACING | C3_ALPHA) == C3_NONSPACING) {
-            return Err(unsupported(api, "WC_COMPOSITECHECK で前に文字のある結合する記号を含む列"));
+            return Err(unsupported(api, Kernel32Case::CompositeCheckCombining));
         }
         Ok(self.best_fit)
     }

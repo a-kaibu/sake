@@ -8,6 +8,7 @@
 //! 名前のバイトは [`ObjectName`] の中にあって外からは取り出せないので、種類ごとに名前の表を作り直すことは
 //! できない (規則 kernel-names も見る)。
 
+use crate::win::cases::Kernel32Case;
 use std::collections::BTreeMap;
 
 use crate::win::abi::{self, Guest};
@@ -15,7 +16,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::kernel32::mutex::MutexKey;
 use crate::win::kernel32::path::MAX_PATH_CHARS;
-use crate::win::{Env, Windows, state};
+use crate::win::{Env, state};
 use crate::end::End;
 use crate::guest::Va;
 
@@ -68,13 +69,13 @@ impl Name {
 /// - 後: NULL・空・名前 @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-pub(in crate::win) fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static str, name: u32) -> Result<Name, End> {
+pub(in crate::win) fn read_name(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, name: u32) -> Result<Name, End> {
     if name == 0 {
         return Ok(Name::Null);
     }
-    let text = abi::read_name(win.core.process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_unsupported(api, "読めない名前")?;
+    let text = abi::read_name(process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, Kernel32Case::NameOverMaxPath)).or_unsupported(api, Kernel32Case::UnreadableName)?;
     if text.contains(&b'\\') {
-        return Err(unsupported(api, "バックスラッシュを含む名前 (名前空間)"));
+        return Err(unsupported(api, Kernel32Case::NameWithBackslash));
     }
     Ok(if text.is_empty() { Name::Empty } else { Name::Text(ObjectName(text)) })
 }
