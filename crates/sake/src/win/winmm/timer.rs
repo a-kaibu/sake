@@ -118,7 +118,7 @@ fn time_get_dev_caps(win: &mut Windows, env: &mut Env<'_>, _: At, [caps, size]: 
         return Ok(Reply::Return(TIMERR_NOCANDO));
     }
     let bytes: Vec<u8> = [PERIOD_MIN, PERIOD_MAX].iter().flat_map(|word| word.to_le_bytes()).collect();
-    if abi::write_bytes(win.process, env, Va::new(caps), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(caps), &bytes).or_fault()?.is_err() {
         return Err(unsupported("timeGetDevCaps", "書けない入れ物"));
     }
     Ok(Reply::Return(TIMERR_NOERROR))
@@ -187,7 +187,7 @@ fn time_set_event(win: &mut Windows, env: &mut Env<'_>, _: At, [delay, _resoluti
     };
     win.winmm.timers.last = id;
     win.winmm.timers.events.insert(id, Event { due, period, callback, user });
-    env.kernel.signal(win.process, wake, SignalOp::Set(1))?;
+    env.kernel.signal(win.core.process, wake, SignalOp::Set(1))?;
     Ok(Reply::Return(id))
 }
 
@@ -200,10 +200,10 @@ fn time_set_event(win: &mut Windows, env: &mut Env<'_>, _: At, [delay, _resoluti
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — スレッドを作る途中で止まる
 fn start_service(win: &mut Windows, env: &mut Env<'_>) -> Result<ObjectId, End> {
-    let wake = or_limit(env.kernel.create_object(win.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
+    let wake = or_limit(env.kernel.create_object(win.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
     let gate = win.gate_address(GateTarget::TimerService).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
     let id = win.spawn(env, Va::new(gate), 0, SERVICE_STACK, crate::win::TlsReason::ThreadAttach, kome::Start::Ready)?.map_err(End::Limit)?;
-    let thread = win.records.thread(id).ok_or(state("時計のスレッドが無い"))?;
+    let thread = win.core.records.thread(id).ok_or(state("時計のスレッドが無い"))?;
     win.winmm.timers.service = Some((thread, wake));
     Ok(wake)
 }

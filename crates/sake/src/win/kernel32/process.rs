@@ -67,7 +67,7 @@ impl Windows {
         let exe_path = format!("C:\\{}", program.name.get());
         let to_ansi = |text: &str| {
             let units: Vec<u16> = text.encode_utf16().collect();
-            ansi(&units, self.code_page).ok_or(unsupported("GetCommandLineA", "既定の ANSI コードページの表に無い文字を含む実行ファイルの名前"))
+            ansi(&units, self.core.code_page).ok_or(unsupported("GetCommandLineA", "既定の ANSI コードページの表に無い文字を含む実行ファイルの名前"))
         };
         let exe_ansi = to_ansi(&exe_path)?;
         let mut text = to_ansi(&program.command_line())?;
@@ -83,7 +83,7 @@ impl Windows {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
         };
-        abi::write_bytes(self.process, env, block, &text).or_fault()?.map_err(|_| state("コマンド行を書けない"))?;
+        abi::write_bytes(self.core.process, env, block, &text).or_fault()?.map_err(|_| state("コマンド行を書けない"))?;
         let at = |offset: u32| block.get().checked_add(offset).ok_or(state("コマンド行の位置"));
         self.kernel32.process_text = Process { exe_path, exe_ansi, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)? };
         Ok(Ok(()))
@@ -105,10 +105,10 @@ impl Windows {
     /// - 拒む: 基底が `module` の読み込んだモジュールが無ければ `None`
     /// - 後: 0 か実行ファイルの基底なら実行ファイルのパスの ANSI のバイト、そうでなければそのモジュールのパス (ASCII) のバイト
     fn module_path(&self, module: u32) -> Option<&[u8]> {
-        if module == 0 || module == self.image_base {
+        if module == 0 || module == self.core.image_base {
             return Some(&self.kernel32.process_text.exe_ansi);
         }
-        self.modules.iter().find(|loaded| loaded.base == module).map(|loaded| loaded.path.as_bytes())
+        self.core.modules.iter().find(|loaded| loaded.base == module).map(|loaded| loaded.path.as_bytes())
     }
 }
 
@@ -141,7 +141,7 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
         text.truncate(usize::try_from(size.saturating_sub(1)).map_err(|_| state("バッファの大きさ"))?);
     }
     if size != 0
-        && let Err(reply) = abi::write_c_string(win.process, env, Va::new(buffer), &text).or_raise(at)?
+        && let Err(reply) = abi::write_c_string(win.core.process, env, Va::new(buffer), &text).or_raise(at)?
     {
         return Ok(reply);
     }
@@ -184,7 +184,7 @@ fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32
         error.0,
     ];
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(info), &bytes).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(info), &bytes).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))

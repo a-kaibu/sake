@@ -20,27 +20,27 @@ pub static APIS: [Api; 1] = [
 /// - 順序: ハンドルを消してから指すものを放す
 fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
     pseudo("CloseHandle", handle)?;
-    if let Some(Object::Key(_)) = win.handles.get(Handle(handle)) {
+    if let Some(Object::Key(_)) = win.core.handles.get(Handle(handle)) {
         return Err(unsupported("CloseHandle", "レジストリのキーのハンドル"));
     }
-    match win.handles.remove(Handle(handle)) {
+    match win.core.handles.remove(Handle(handle)) {
         None => win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE),
         Some(object) => {
             match object {
                 Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) => {}
                 Object::Key(_) => return Err(state("確かめた後で消したハンドルがキーになった")),
-                Object::File(key) => win.files.close(key, env.host),
+                Object::File(key) => win.core.files.close(key, env.host),
                 Object::Event(object) => {
                     // 最後のハンドルでも、合図はハンドルごとに保持した分を放すだけでよい。
                     match win.kernel32.objects.closed(Shared::Event(object))? {
                         Closed::Open | Closed::Last => {}
                     }
-                    env.kernel.release_object(win.process, object)?;
+                    env.kernel.release_object(win.core.process, object)?;
                 }
-                Object::Semaphore(object) => env.kernel.release_object(win.process, object)?,
+                Object::Semaphore(object) => env.kernel.release_object(win.core.process, object)?,
                 Object::Mutex(key) => crate::win::kernel32::mutex::close(win, env, key)?,
                 Object::Thread(id) => {
-                    let last = win.records.close(id).ok_or(state("スレッドのハンドルの数"))?;
+                    let last = win.core.records.close(id).ok_or(state("スレッドのハンドルの数"))?;
                     win.release_exit(env, last)?;
                 }
             }

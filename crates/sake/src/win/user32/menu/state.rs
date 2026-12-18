@@ -106,7 +106,7 @@ fn get_menu_state(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, fla
 /// - 失敗: 変えうる env — MENUITEMINFOA を読むか、最後のエラーを書く途中で止まる。印は変えない
 fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, by_position, info]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetMenuItemInfoA";
-    let Ok([size, mask, _, state]) = abi::read_value::<[u32; INFO_HEAD]>(win.process, env, Va::new(info)).or_fault()? else {
+    let Ok([size, mask, _, state]) = abi::read_value::<[u32; INFO_HEAD]>(win.core.process, env, Va::new(info)).or_fault()? else {
         return Err(unsupported(API, "読めない MENUITEMINFOA"));
     };
     if let Some(reply) = refuse_size(win, env, at, API, menu, size)? {

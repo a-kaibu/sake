@@ -152,7 +152,7 @@ pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Opti
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 pub(super) fn resource_key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
-    let module = if module == 0 { win.image_base } else { module };
+    let module = if module == 0 { win.core.image_base } else { module };
     Ok(key_of(win, env, at, api, name, Hash::Refuse)?.map(|key| (module, key)))
 }
 
@@ -175,7 +175,7 @@ pub(super) fn table_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, m
         return Err(unsupported(api, "大きすぎる表の資源"));
     }
     let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if abi::read_into(win.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
+    if abi::read_into(win.core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, "読めない表の資源"));
     }
     Ok(Some(bytes))
@@ -195,7 +195,7 @@ fn bytes_of(win: &Windows, env: &mut Env<'_>, module: u32, data: Data) -> Result
         return Err(unsupported(API, "大きすぎる資源のカーソル"));
     }
     let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if abi::read_into(win.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
+    if abi::read_into(win.core.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない資源のカーソル"));
     }
     Ok(bytes)

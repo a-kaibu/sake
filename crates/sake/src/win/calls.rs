@@ -57,11 +57,11 @@ impl Windows {
     pub fn gate(&mut self, env: &mut Env<'_>, thread: ThreadId, addr: u32) -> Result<(), End> {
         let offset = addr.wrapping_sub(GATE_FIRST);
         let target = if offset.is_multiple_of(GATE_SLOT) {
-            usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.gates.get(index)).cloned()
+            usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index)).cloned()
         } else {
             None
         };
-        let cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let Some(target) = target else {
             // どの入口でもないアドレスへ飛んだ。そこに命令は無い。
             return self.raise(env, thread, violation(addr, addr, Touch::Execute));
@@ -73,7 +73,7 @@ impl Windows {
                 // DLL_THREAD_DETACH で呼ぶ。
                 let code = cpu.reg(Reg::Eax);
                 let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
-                if self.threads.get(&thread).is_some_and(|entry| entry.id == MAIN_THREAD_ID) {
+                if self.core.threads.get(&thread).is_some_and(|entry| entry.id == MAIN_THREAD_ID) {
                     let reply = self.exit_process(env, thread, code)?;
                     return self.reply(env, thread, frame, reply);
                 }
@@ -83,7 +83,7 @@ impl Windows {
             GateTarget::Attach => {
                 // スレッドの初め: 知らせる関数を順に呼び、呼び終えたら開始関数へ移る (ESP は開始関数の
                 // 戻り先と引数を指したまま)。
-                let (start, reason) = self.threads.get_mut(&thread).and_then(|entry| entry.attach.take()).ok_or(state("知らせの入口から始まらないスレッド"))?;
+                let (start, reason) = self.core.threads.get_mut(&thread).and_then(|entry| entry.attach.take()).ok_or(state("知らせの入口から始まらないスレッド"))?;
                 let frame = Frame { ret: start, esp: cpu.reg(Reg::Esp) };
                 let reply = self.notify(env, thread, reason, 0, After::Start)?;
                 return self.reply(env, thread, frame, reply);
@@ -115,7 +115,7 @@ impl Windows {
         // 戻り先と引数を一度に読む。
         let mut words = [[0u8; 4]; api::MAX_ARGS.saturating_add(1)];
         let frame_words = words.get_mut(..count.saturating_add(1)).ok_or(state("引数の数"))?;
-        if let Err(fault) = abi::read_into(self.process, env, esp, frame_words.as_flattened_mut()).or_fault()? {
+        if let Err(fault) = abi::read_into(self.core.process, env, esp, frame_words.as_flattened_mut()).or_fault()? {
             return self.raise(env, thread, access_violation(addr, fault));
         }
         let words = words.map(u32::from_le_bytes);
@@ -133,10 +133,10 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: EAX を `value`、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
-    /// - 変える: env, self.threads
-    /// - 失敗: 変えうる self.threads — レジスタを書いた後でスレッドを続けられずに止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる self.core — レジスタを書いた後でスレッドを続けられずに止まる
     pub(super) fn resume(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u32) -> Result<(), End> {
-        let cpu = &mut self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         cpu.set_reg(Reg::Eax, value);
         cpu.set_reg(Reg::Esp, frame.esp);
         cpu.eip = frame.ret;
@@ -150,11 +150,11 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: EDX:EAX を上位と下位の 32 ビット、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
-    /// - 変える: env, self.threads
-    /// - 失敗: 変えうる self.threads — レジスタを書いた後でスレッドを続けられずに止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる self.core — レジスタを書いた後でスレッドを続けられずに止まる
     pub(super) fn resume64(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, value: u64) -> Result<(), End> {
         let (low, high) = return_words_64(value);
-        let cpu = &mut self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         cpu.set_reg(Reg::Edx, high);
         self.resume(env, thread, frame, low)
     }
@@ -168,7 +168,7 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 待ちを取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn wait_done(&mut self, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
-        let waiting = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
+        let waiting = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending.take();
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         match pending {
             Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
@@ -201,7 +201,7 @@ impl Windows {
                     return Err(state("終端していない読み書きの待機が解けた"));
                 }
                 env.kernel.release_io(io)?;
-                self.transfers.remove(&io);
+                self.core.transfers.remove(&io);
                 if let Some(exception) = fault {
                     return self.raise(env, thread, exception);
                 }
@@ -227,10 +227,10 @@ impl Windows {
     /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     /// - 順序: ゲストから見える出力を全て書いてから終端を覚える (公開はその後で実行統括が行う) @test(a_denied_read_fails_inside_the_guest)
     pub fn io_settled(&mut self, env: &mut Env<'_>, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
-        let thread = *self.transfers.get(&io).ok_or(state("待つスレッドの無い読み書きが終端した"))?;
-        let process = self.process;
+        let thread = *self.core.transfers.get(&io).ok_or(state("待つスレッドの無い読み書きが終端した"))?;
+        let process = self.core.process;
         // 待ちの欄を借りたまま枝を進めると Flux が止まるので、待ちを写してから書き、最後に一度だけ借りて置き直す。
-        let entry = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
+        let entry = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
         let (eip, pending) = (entry.cpu.eip, entry.pending);
         let Some((Pending::Transfer { io: waited, direction, file, count, error: _, fault: kept, settled: _ }, frame)) = pending else {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
@@ -266,10 +266,10 @@ impl Windows {
         let count_written = abi::write_u32(process, env, count, done).or_fault()?;
         let fault = count_written.err().map(|memory_fault| access_violation(eip, memory_fault));
         // 待ちは写せる値なので、書き換えた全体を置き直す。
-        let entry = self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+        let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         entry.pending = Some((Pending::Transfer { io: waited, direction, file, count, error, fault: fault.or(kept), settled: true }, frame));
         if let Some(key) = file {
-            self.files.end(key, u64::from(done), matches!(direction, Direction::Write), env.host);
+            self.core.files.end(key, u64::from(done), matches!(direction, Direction::Write), env.host);
         }
         Ok(())
     }
@@ -284,17 +284,17 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 状態を外した後で手放す途中で止まる @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
     /// - 順序: 待ちの資源を片付けてから領域を手放し、最後に記録を書く @test(sake::threadexit threadexit::the_default_host_matches_windows)
     pub fn thread_exited(&mut self, env: &mut Env<'_>, thread: ThreadId, code: ExitCode) -> Result<(), End> {
-        if self.records.take_discarded(thread) {
+        if self.core.records.take_discarded(thread) {
             return Ok(());
         }
-        let Some(entry) = self.threads.remove(&thread) else { return Err(state("知らないスレッドが終了した")) };
+        let Some(entry) = self.core.threads.remove(&thread) else { return Err(state("知らないスレッドが終了した")) };
         if let Some((Pending::Transfer { io, file, settled, .. }, _)) = entry.pending {
             // 読み書きを待ったまま終わった。要求は kome が取消を求め、終端したら回収する。
-            self.transfers.remove(&io);
+            self.core.transfers.remove(&io);
             if let Some(key) = file
                 && !settled
             {
-                self.files.end(key, 0, false, env.host);
+                self.core.files.end(key, 0, false, env.host);
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
@@ -303,13 +303,13 @@ impl Windows {
         if let Some((Pending::Mutex { key }, _)) = entry.pending {
             super::kernel32::mutex::left_waiting(self, key)?;
         }
-        let alive = env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive);
+        let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(self, env, entry.id, alive)?;
         let (queue, props) = self.user32.thread_exited(thread);
         super::user32::atoms::release_props(self, &props);
         if alive {
             if let Some(queue) = queue {
-                env.kernel.release_object(self.process, queue.wake)?;
+                env.kernel.release_object(self.core.process, queue.wake)?;
             }
             self.release(env, entry.stack)?;
             self.unmap(env, entry.teb, PAGE)?;
@@ -319,10 +319,10 @@ impl Windows {
             if let Some(expansion) = entry.expansion {
                 self.unmap(env, expansion, PAGE)?;
             }
-            env.kernel.release_object(self.process, entry.io_done)?;
+            env.kernel.release_object(self.core.process, entry.io_done)?;
         }
         let code = u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?;
-        let last = self.records.finish(entry.id, code).ok_or(state("スレッドの記録が無い"))?;
+        let last = self.core.records.finish(entry.id, code).ok_or(state("スレッドの記録が無い"))?;
         self.release_exit(env, last)
     }
 
@@ -336,9 +336,9 @@ impl Windows {
     /// - 失敗: 変えうる env — 手放す途中で止まる
     pub(super) fn release_exit(&self, env: &mut Env<'_>, last: Option<ObjectId>) -> Result<(), End> {
         if let Some(exit) = last
-            && env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive)
+            && env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive)
         {
-            env.kernel.release_object(self.process, exit)?;
+            env.kernel.release_object(self.core.process, exit)?;
         }
         Ok(())
     }
@@ -349,9 +349,9 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
-    /// - 変える: env, self.files, self.winmm, self.dsound
+    /// - 変える: env, self.core, self.winmm, self.dsound
     pub fn release_host(&mut self, env: &mut Env<'_>) {
-        self.files.close_all(env.host);
+        self.core.files.close_all(env.host);
         for (target, object) in &mut self.dsound.objects {
             if let dsound::Kind::Buffer(buffer) = &mut object.kind {
                 dsound::playback::close(buffer, env, *target);
@@ -374,13 +374,13 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 片付けた後でスレッドが残っていると分かる @test(cancelling_anywhere_returns_every_host_file)
     pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
-        self.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
-        self.handles.clear();
+        self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
+        self.core.handles.clear();
         self.release_host(env);
-        self.records.clear();
+        self.core.records.clear();
         self.kernel32.allocations.clear();
-        self.transfers.clear();
+        self.core.transfers.clear();
         self.kernel32.sections.clear();
-        if self.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
+        if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }
 }

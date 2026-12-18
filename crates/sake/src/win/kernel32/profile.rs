@@ -16,7 +16,7 @@ impl Windows {
     /// - 後: `addr` の入口が実装している関数か COM の方法ならその名前の枠、他の入口はその種類、どの入口でもなければ Gate::Unknown @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     pub(crate) fn gate_frame(&self, addr: u32) -> Frame {
         let offset = addr.wrapping_sub(GATE_FIRST);
-        let target = if offset.is_multiple_of(GATE_SLOT) { usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.gates.get(index)) } else { None };
+        let target = if offset.is_multiple_of(GATE_SLOT) { usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index)) } else { None };
         let spec = match target {
             None => return Frame::Gate(Gate::Unknown),
             Some(GateTarget::ThreadReturn) => return Frame::Gate(Gate::ThreadReturn),
@@ -43,7 +43,7 @@ impl Windows {
         if !offset.is_multiple_of(GATE_SLOT) {
             return None;
         }
-        let spec = match usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.gates.get(index))? {
+        let spec = match usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index))? {
             GateTarget::Api(table, index) => api::get(*table, *index),
             GateTarget::Method(interface, slot) => com::method(*interface, *slot),
             GateTarget::ThreadReturn
@@ -67,7 +67,7 @@ impl Windows {
     /// - 後: 実装していない関数の入口のモジュールと名前を、入口を作った順に重複なく @test(missing_imports_are_listed_before_the_first_one_is_called)
     pub(crate) fn missing_imports(&self) -> Vec<(String, String)> {
         let mut found: Vec<(String, String)> = Vec::new();
-        for target in &self.gates {
+        for target in &self.core.gates {
             if let GateTarget::Missing { module, symbol } = target
                 && !found.iter().any(|(m, s)| m == module && s == symbol)
             {
@@ -105,7 +105,7 @@ impl Windows {
     /// - 拒む: スレッドが無ければ `None`
     /// - 後: スレッドを作ったときの開始関数のアドレス @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     pub(crate) fn thread_start(&self, thread: kome::ThreadId) -> Option<u32> {
-        self.threads.get(&thread).map(|state| state.start)
+        self.core.threads.get(&thread).map(|state| state.start)
     }
 
     /// 置いたイメージ (実行ファイルと DLL) の数。
@@ -114,7 +114,7 @@ impl Windows {
     /// - 前: なし
     /// - 後: 置いた DLL の数に実行ファイルの一つを足した数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     pub(crate) fn image_count(&self) -> usize {
-        self.modules.len().saturating_add(1)
+        self.core.modules.len().saturating_add(1)
     }
 
     /// 置いたイメージ (実行ファイルと DLL) の基底と大きさ。
@@ -123,8 +123,8 @@ impl Windows {
     /// - 前: なし
     /// - 後: 実行ファイルと、置いた DLL の、基底と大きさ (バイト) @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     pub(crate) fn image_ranges(&self) -> Vec<(u32, u32)> {
-        let mut ranges = vec![(self.image_base, self.image_size)];
-        ranges.extend(self.modules.iter().map(|module| (module.base, module.size)));
+        let mut ranges = vec![(self.core.image_base, self.core.image_size)];
+        ranges.extend(self.core.modules.iter().map(|module| (module.base, module.size)));
         ranges
     }
 
@@ -135,9 +135,9 @@ impl Windows {
     /// - 後: 実行ファイルと置いた DLL の名前・基底・大きさと、その export の関数 (イメージの中を指すもの) の名前とアドレスを計測器へ伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: meter
     pub(crate) fn name_images(&self, meter: &mut dyn Meter) {
-        meter.module(self.exe_file_name(), self.image_base, self.image_size);
-        name_exports(meter, self.image_base, &self.image_exports);
-        for module in &self.modules {
+        meter.module(self.exe_file_name(), self.core.image_base, self.core.image_size);
+        name_exports(meter, self.core.image_base, &self.core.image_exports);
+        for module in &self.core.modules {
             let Module { name, base, size, .. } = module;
             meter.module(name, *base, *size);
             name_exports(meter, *base, module.exports());

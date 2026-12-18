@@ -51,8 +51,8 @@ fn disposition(value: u32) -> Option<(Create, bool)> {
 /// - 前: なし
 /// - 拒む: `create_file` の拒むもの
 /// - 後: `create_file` の答え (名前は既定の ANSI コードページ)
-/// - 変える: env, win.files, win.handles
-/// - 失敗: 変えうる env, win.files, win.handles — `create_file` の失敗
+/// - 変える: env, win.core
+/// - 失敗: 変えうる env, win.core — `create_file` の失敗
 fn create_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 7]) -> Result<Reply, End> {
     create_file(win, env, at, "CreateFileA", Chars::Ansi, args)
 }
@@ -61,8 +61,8 @@ fn create_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 7]) -
 /// - 前: なし
 /// - 拒む: CreateFileA と同じ (名前は UTF-16。対にならないサロゲートも)
 /// - 後: CreateFileA と同じ @test(sake::widefiles widefiles::the_default_host_matches_windows)
-/// - 変える: env, win.files, win.handles
-/// - 失敗: 変えうる env, win.files, win.handles — CreateFileA と同じ
+/// - 変える: env, win.core
+/// - 失敗: 変えうる env, win.core — CreateFileA と同じ
 fn create_file_w(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 7]) -> Result<Reply, End> {
     create_file(win, env, at, "CreateFileW", Chars::Wide, args)
 }
@@ -73,8 +73,8 @@ fn create_file_w(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 7]) -
 /// - 前: なし
 /// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、FILE_ATTRIBUTE_NORMAL 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、`read_path_in` の拒む名前なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
 /// - 後: SECURITY_ATTRIBUTES は NULL と同じに扱う (guest/filesec.golden)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す @test(sake::widefiles widefiles::the_default_host_matches_windows)
-/// - 変える: env, win.files, win.handles
-/// - 失敗: 変えうる env, win.files, win.handles — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
+/// - 変える: env, win.core
+/// - 失敗: 変えうる env, win.core — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、共有の衝突を確かめてから記憶域で開き、表に登録してからハンドルを作る
 fn create_file(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, chars: Chars, [name, access, share, security, how, flags, template]: [u32; 7]) -> Result<Reply, End> {
     if security != 0 {
@@ -106,7 +106,7 @@ fn create_file(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     };
     let folded = path.folded();
     let share = Share { read: share & FILE_SHARE_READ != 0, write: share & FILE_SHARE_WRITE != 0, delete: share & FILE_SHARE_DELETE != 0 };
-    if win.files.conflicts(&folded, read, write, share) {
+    if win.core.files.conflicts(&folded, read, write, share) {
         return win.fail(env, at.thread, WinError::SHARING_VIOLATION, INVALID_HANDLE_VALUE);
     }
     let opened = match env.host.open(&path, OpenHow { read, write, create, truncate }) {
@@ -122,9 +122,9 @@ fn create_file(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, 
             return win.fail(env, at.thread, error, INVALID_HANDLE_VALUE);
         }
     };
-    let key = win.files.insert(opened.file, folded, read, write, share, opened.len);
-    let Some(handle) = win.handles.insert(Object::File(key)) else {
-        win.files.close(key, env.host);
+    let key = win.core.files.insert(opened.file, folded, read, write, share, opened.len);
+    let Some(handle) = win.core.handles.insert(Object::File(key)) else {
+        win.core.files.close(key, env.host);
         return Err(End::Limit(Resource::HostMemory));
     };
     let reopened = opened.existed && (how == CREATE_ALWAYS || how == OPEN_ALWAYS);

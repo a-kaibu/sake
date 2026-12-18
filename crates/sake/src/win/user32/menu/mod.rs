@@ -661,7 +661,7 @@ fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 /// - 失敗: 変えうる env — 書いた後で最後のエラーを書く途中で止まる
 pub(super) fn measure_item(win: &Windows, env: &mut Env<'_>, at: At, lparam: u32) -> Result<Reply, End> {
     const API: &str = "DefWindowProcA";
-    let mut words = match abi::read_value::<[u32; MEASURE_WORDS]>(win.process, env, Va::new(lparam)).or_fault()? {
+    let mut words = match abi::read_value::<[u32; MEASURE_WORDS]>(win.core.process, env, Va::new(lparam)).or_fault()? {
         Ok(words) => words,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
@@ -669,7 +669,7 @@ pub(super) fn measure_item(win: &Windows, env: &mut Env<'_>, at: At, lparam: u32
     let item = usize::try_from(words[9]).ok().and_then(|index| menu.items.get(index)).ok_or(unsupported(API, "範囲の外の UAHMEASUREMENUITEM"))?;
     measured(&mut words, text_width(&item.text)?);
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    match abi::write_bytes(win.process, env, Va::new(lparam), &bytes).or_fault()? {
+    match abi::write_bytes(win.core.process, env, Va::new(lparam), &bytes).or_fault()? {
         Ok(()) => win.fail(env, at.thread, WinError::SUCCESS, 0),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
     }

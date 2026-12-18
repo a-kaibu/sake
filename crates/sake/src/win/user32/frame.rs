@@ -479,7 +479,7 @@ fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn grow(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, insets: Insets) -> Result<Reply, End> {
-    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win.process, env, Va::new(addr)).or_fault()? {
+    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win.core.process, env, Va::new(addr)).or_fault()? {
         Ok(fields) => fields.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
@@ -495,7 +495,7 @@ fn grow(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, insets: Insets) -> 
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn write_rect(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, rect: Rect, value: u32) -> Result<Reply, End> {
-    match abi::write_bytes(win.process, env, Va::new(addr), &rect.bytes()).or_fault()? {
+    match abi::write_bytes(win.core.process, env, Va::new(addr), &rect.bytes()).or_fault()? {
         Ok(()) => Ok(Reply::Return(value)),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
     }
@@ -610,7 +610,7 @@ fn move_point(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, point: u3
         Ok(window) => window.client,
         Err(reply) => return Ok(reply),
     };
-    let [x, y] = match abi::read_value::<[u32; 2]>(win.process, env, Va::new(point)).or_fault()? {
+    let [x, y] = match abi::read_value::<[u32; 2]>(win.core.process, env, Va::new(point)).or_fault()? {
         Ok(words) => words.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
@@ -628,7 +628,7 @@ fn move_point(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, point: u3
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn write_point(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, point: [i32; 2]) -> Result<Reply, End> {
     let bytes: Vec<u8> = point.iter().flat_map(|value| value.to_le_bytes()).collect();
-    match abi::write_bytes(win.process, env, Va::new(addr), &bytes).or_fault()? {
+    match abi::write_bytes(win.core.process, env, Va::new(addr), &bytes).or_fault()? {
         Ok(()) => Ok(Reply::Return(TRUE)),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
     }

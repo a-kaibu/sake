@@ -119,7 +119,7 @@ pub(super) fn set_notification_positions(win: &mut Windows, env: &mut Env<'_>, _
         let offset = super::api::u32_at(&bytes, at);
         let event = super::api::u32_at(&bytes, at.saturating_add(4));
         let valid_offset = offset == STOP || offset < size;
-        let valid_event = event != 0 && matches!(win.handles.get(Handle(event)), Some(Object::Event(_)));
+        let valid_event = event != 0 && matches!(win.core.handles.get(Handle(event)), Some(Object::Event(_)));
         if !valid_offset || !valid_event || found.iter().any(|entry: &Notification| entry.offset == offset) {
             return Ok(Reply::Return(E_INVALIDARG));
         }
@@ -255,8 +255,8 @@ fn scan_mode(win: &mut Windows, env: &mut Env<'_>, target: u32, stop_fires: bool
         buffer.notify_looping = looping;
     }
     for handle in fire {
-        if let Some(Object::Event(object)) = win.handles.get(Handle(handle)) {
-            env.kernel.signal(win.process, object, kome::SignalOp::Set(1))?;
+        if let Some(Object::Event(object)) = win.core.handles.get(Handle(handle)) {
+            env.kernel.signal(win.core.process, object, kome::SignalOp::Set(1))?;
         }
     }
     Ok(())
@@ -276,7 +276,7 @@ pub(crate) fn poke_service(win: &mut Windows, env: &mut Env<'_>, target: u32) ->
         buffer.notify_service
     };
     if let Some((_, wake)) = existing {
-        env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
+        env.kernel.signal(win.core.process, wake, kome::SignalOp::Set(1))?;
     }
     Ok(())
 }
@@ -300,16 +300,16 @@ pub(super) fn wake_service(win: &mut Windows, env: &mut Env<'_>, target: u32) ->
     if existing.is_some() {
         return poke_service(win, env, target);
     }
-    let wake = crate::end::or_limit(env.kernel.create_object(win.process, kome::SignalSpec::new(kome::SignalMode::Consume, 1)))?.map_err(End::Limit)?;
+    let wake = crate::end::or_limit(env.kernel.create_object(win.core.process, kome::SignalSpec::new(kome::SignalMode::Consume, 1)))?.map_err(End::Limit)?;
     let gate = win.wave_service_gate();
     let id = win.spawn(env, crate::guest::Va::new(gate), target, SERVICE_STACK, crate::win::TlsReason::ThreadAttach, kome::Start::Ready)?.map_err(End::Limit)?;
-    let service = win.records.thread(id).ok_or(crate::win::state("通知のスレッドが無い"))?;
+    let service = win.core.records.thread(id).ok_or(crate::win::state("通知のスレッドが無い"))?;
     win.dsound.services.insert(service, (target, wake));
     {
         let Kind::Buffer(buffer) = super::api::dobject_mut(win, API, target)? else { return Err(unsupported(API, "バッファでない通知対象")) };
         buffer.notify_service = Some((service, wake));
     }
-    env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
+    env.kernel.signal(win.core.process, wake, kome::SignalOp::Set(1))?;
     Ok(())
 }
 
@@ -378,7 +378,7 @@ pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: kome::Thread
     if !matches!(win.dsound.objects.get(&target).map(|object| &object.kind),
         Some(Kind::Buffer(buffer)) if buffer.notify_service == Some((thread, wake))) {
         win.dsound.services.remove(&thread);
-        env.kernel.release_object(win.process, wake)?;
+        env.kernel.release_object(win.core.process, wake)?;
         env.kernel.terminate_thread(thread, kome::ExitCode::new(0))?;
         return Ok(Reply::Ended);
     }

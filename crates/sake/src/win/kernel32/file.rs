@@ -52,8 +52,8 @@ enum Request {
 /// - 前: なし
 /// - 拒む: `transfer` の拒むもの
 /// - 後: 読み出しの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
-/// - 変える: env, win.files, win.transfers
-/// - 失敗: 変えうる env, win.files, win.transfers — `transfer` の失敗
+/// - 変える: env, win.core
+/// - 失敗: 変えうる env, win.core — `transfer` の失敗
 fn read_file(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, buffer, len, count, overlapped]: [u32; 5]) -> Result<Reply, End> {
     transfer(win, env, at, "ReadFile", [handle, buffer, len, count, overlapped], Access::Write)
 }
@@ -62,8 +62,8 @@ fn read_file(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, buffer, len,
 /// - 前: なし
 /// - 拒む: `transfer` の拒むもの
 /// - 後: 書き込みの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
-/// - 変える: env, win.files, win.transfers
-/// - 失敗: 変えうる env, win.files, win.transfers — `transfer` の失敗
+/// - 変える: env, win.core
+/// - 失敗: 変えうる env, win.core — `transfer` の失敗
 fn write_file(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, buffer, len, count, overlapped]: [u32; 5]) -> Result<Reply, End> {
     transfer(win, env, at, "WriteFile", [handle, buffer, len, count, overlapped], Access::Read)
 }
@@ -74,8 +74,8 @@ fn write_file(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, buffer, len
 /// - 前: なし
 /// - 拒む: OVERLAPPED、転送量の出力先が無い、疑似ハンドル、コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
 /// - 後: 転送量を 0 にしてから、無いハンドル・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは ERROR_NOACCESS で FALSE。長さ 0 なら TRUE。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる
-/// - 変える: env, win.files, win.transfers
-/// - 失敗: 変えうる env, win.files, win.transfers — 転送量を 0 にした後で拒むか、待機を登録した後で要求を出す途中で止まる
+/// - 変える: env, win.core
+/// - 失敗: 変えうる env, win.core — 転送量を 0 にした後で拒むか、待機を登録した後で要求を出す途中で止まる
 /// - 順序: 転送量を 0 にしてからハンドルを確かめ、バッファを確かめてから待機を登録し、その後で要求を出す
 fn transfer(
     win: &mut Windows,
@@ -95,10 +95,10 @@ fn transfer(
     pseudo(api, handle)?;
     // 転送量は、要求を出す前に呼び出し元のスレッドの中で 0 にする。
     let count = Va::new(count);
-    if let Err(fault) = abi::write_u32(win.process, env, count, 0).or_fault()? {
+    if let Err(fault) = abi::write_u32(win.core.process, env, count, 0).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
-    let Some(object) = win.handles.get(Handle(handle)) else {
+    let Some(object) = win.core.handles.get(Handle(handle)) else {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     };
     let (file, stream) = match object {
@@ -111,7 +111,7 @@ fn transfer(
     };
     let file_state = match file {
         Some(key) => {
-            let open = win.files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
+            let open = win.core.files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
             let allowed = if reading { open.readable() } else { open.writable() };
             if !allowed {
                 return win.fail(env, at.thread, WinError::ACCESS_DENIED, FALSE);
@@ -129,13 +129,13 @@ fn transfer(
     // カーネルは要求を受け付ける前にバッファの全体を確かめ、触れなければエラーを返す。
     let buffer = Va::new(buffer);
     let request = if reading {
-        if abi::probe(win.process, env, buffer, host_len(len), Access::Write).or_fault()?.is_err() {
+        if abi::probe(win.core.process, env, buffer, host_len(len), Access::Write).or_fault()?.is_err() {
             return win.fail(env, at.thread, WinError::NOACCESS, FALSE);
         }
         Request::Read { buffer, len }
     } else {
         let mut data = vec![0u8; host_len(len)];
-        if abi::read_into(win.process, env, buffer, &mut data).or_fault()?.is_err() {
+        if abi::read_into(win.core.process, env, buffer, &mut data).or_fault()?.is_err() {
             return win.fail(env, at.thread, WinError::NOACCESS, FALSE);
         }
         Request::Write { data }
@@ -150,8 +150,8 @@ fn transfer(
         (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),
     };
-    let io_done = win.threads.get(&at.thread).ok_or(state("スレッドの状態が無い"))?.io_done;
-    let io = match or_limit(env.kernel.prepare_io(win.process, IoLinks::NONE.with_notify(io_done)))? {
+    let io_done = win.core.threads.get(&at.thread).ok_or(state("スレッドの状態が無い"))?.io_done;
+    let io = match or_limit(env.kernel.prepare_io(win.core.process, IoLinks::NONE.with_notify(io_done)))? {
         Ok(io) => io,
         Err(_) => return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, FALSE),
     };
@@ -168,8 +168,8 @@ fn transfer(
     env.kernel.issue_io(io)?;
     let file = file_state.map(|(key, _, _)| key);
     if let Some(key) = file {
-        win.files.begin(key);
+        win.core.files.begin(key);
     }
-    win.transfers.insert(io, at.thread);
+    win.core.transfers.insert(io, at.thread);
     Ok(Reply::Block(Pending::Transfer { io, direction, file, count, error: None, fault: None, settled: false }))
 }

@@ -22,7 +22,7 @@ pub static APIS: [Api; 1] = [
 /// - 変える: env
 /// - 失敗: 変えうる env — 他のスレッドを終えた後か、知らせる関数を探した後で止まる
 fn exit_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
-    if win.threads.len() <= 1 {
+    if win.core.threads.len() <= 1 {
         return win.exit_process(env, at.thread, code);
     }
     win.end_thread(env, at.thread, code)

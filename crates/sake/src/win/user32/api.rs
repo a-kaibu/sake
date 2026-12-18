@@ -115,7 +115,7 @@ pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     if addr >> 16 == 0 {
         return Ok(Ok(Err(u16::try_from(addr).unwrap_or(0))));
     }
-    Ok(abi::read_name(win.process, env, Va::new(addr), NAME_LIMIT.saturating_sub(1), unsupported(api, "256 バイトを超える名前")).or_raise(at)?.map(Ok))
+    Ok(abi::read_name(win.core.process, env, Va::new(addr), NAME_LIMIT.saturating_sub(1), unsupported(api, "256 バイトを超える名前")).or_raise(at)?.map(Ok))
 }
 
 /// `hwnd` のウィンドウ。無ければ ERROR_INVALID_WINDOW_HANDLE で `value` を返す。
@@ -193,7 +193,7 @@ fn get_class_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [instance, cla
     let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
     let bytes: Vec<u8> = fields.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if abi::write_bytes(win.process, env, Va::new(wc), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(wc), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない WNDCLASSA"));
     }
     Ok(Reply::Return(u32::from(atom)))

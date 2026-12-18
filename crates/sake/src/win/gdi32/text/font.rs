@@ -187,7 +187,7 @@ fn create_font_indirect_a(win: &mut Windows, env: &mut Env<'_>, at: At, [logfont
     if logfont == 0 {
         return Ok(Reply::Return(0));
     }
-    let bytes = match abi::read_value::<[u8; 60]>(win.process, env, Va::new(logfont)).or_raise(at)? {
+    let bytes = match abi::read_value::<[u8; 60]>(win.core.process, env, Va::new(logfont)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -215,7 +215,7 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
     if name != 0 {
         for (offset, slot) in (0u32..).zip(face.iter_mut()) {
             let mut byte = [0u8; 1];
-            match abi::read_into(win.process, env, Va::new(name.wrapping_add(offset)), &mut byte).or_fault()? {
+            match abi::read_into(win.core.process, env, Va::new(name.wrapping_add(offset)), &mut byte).or_fault()? {
                 Ok(()) => {}
                 Err(_) => return Err(unsupported(API, "読めない名前")),
             }
@@ -227,7 +227,7 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
     }
     let mut font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face, memfont: 0 };
     font.memfont = match_memfont(win, &font.face);
-    if win.code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
+    if win.core.code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, "932 の画面で CP932 として正しくない名前"));
     }
     let handle = win.gdi32.insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
@@ -262,7 +262,7 @@ pub(in crate::win::gdi32) fn font_object(win: &Windows, env: &mut Env<'_>, font:
     } else {
         (logfont.iter().copied().chain(core::iter::repeat(0)).zip(0..size).map(|(byte, _)| byte).collect(), size)
     };
-    abi::write_bytes(win.process, env, Va::new(out), &shown).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.core.process, env, Va::new(out), &shown).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(answer))
 }
 
@@ -283,7 +283,7 @@ fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font
         return Ok(Reply::Return(0));
     }
     let len = usize::try_from(size).unwrap_or(0);
-    let bytes = abi::read_vec(win.process, env, Va::new(font), len).or_unsupported(API, "読めないフォントのバイト列")?;
+    let bytes = abi::read_vec(win.core.process, env, Va::new(font), len).or_unsupported(API, "読めないフォントのバイト列")?;
     let parsed = crate::win::gdi32::text::ttf::parse(&bytes).ok_or(unsupported(API, "TrueType でないか読めない表か複合のグリフのフォント"))?;
     if count == 0 {
         return Err(unsupported(API, "NULL の数の出力先"));
@@ -294,7 +294,7 @@ fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font
     // (charset つきの face が別に数えられる。guest/gdifont.golden)。
     let count_value: u32 = if parsed.os2.map(|os2| os2.cp932).unwrap_or(false) { 2 } else { 1 };
     win.gdi32.memfonts.push((handle, parsed));
-    abi::write_bytes(win.process, env, Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.core.process, env, Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(handle))
 }
 

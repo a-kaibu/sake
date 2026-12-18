@@ -145,12 +145,12 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, win: &Windows, env
     }
     let mut mapped = Vec::with_capacity(bytes.len());
     for byte in &bytes {
-        match map(win.code_page, mapping, *byte) {
+        match map(win.core.code_page, mapping, *byte) {
             Some(byte) => mapped.push(byte),
             None => return Err(unsupported(api, "日本語の設定の、932 の二バイトの文字か文字の無いバイト")),
         }
     }
-    if abi::write_bytes(win.process, env, Va::new(to), &mapped).or_fault()?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(to), &mapped).or_fault()?.is_err() {
         return Err(unsupported(api, "読めない・書けないメモリ"));
     }
     Ok(())
@@ -250,7 +250,7 @@ fn char_lower_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -
         let Ok(byte) = u8::try_from(unit) else {
             return Err(unsupported(API, "実機で測っていない 0x100 以上の一つの文字"));
         };
-        let Some(lowered) = lower_byte(win.code_page, byte) else {
+        let Some(lowered) = lower_byte(win.core.code_page, byte) else {
             return Err(unsupported(API, "日本語の設定の、932 の二バイトの文字か文字の無いバイト"));
         };
         return Ok(Reply::Return(u32::from(lowered)));
@@ -292,7 +292,7 @@ fn char_lower_w(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -
         return Err(unsupported(API, "読めない・書けないメモリ"));
     };
     let data: Vec<u8> = units.iter().flat_map(|unit| lower(*unit).to_le_bytes()).collect();
-    if abi::write_bytes(win.process, env, Va::new(text), &data).or_fault()?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(text), &data).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     }
     Ok(Reply::Return(text))
@@ -312,7 +312,7 @@ fn char_next_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) ->
     let Some(bytes) = read_bytes(win, env, text, Length::Counted(1))? else {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     };
-    match (bytes.first().copied(), win.code_page) {
+    match (bytes.first().copied(), win.core.code_page) {
         (Some(0), _) => Ok(Reply::Return(text)),
         (Some(byte), CodePage::Japanese) if cp932::is_lead(byte) => Err(unsupported(API, "日本語の設定の、932 の先頭のバイト")),
         (Some(_), CodePage::Western | CodePage::Japanese) => Ok(Reply::Return(text.wrapping_add(1))),

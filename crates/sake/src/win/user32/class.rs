@@ -28,7 +28,7 @@ const EXTRA_LIMIT: u32 = 1024;
 /// - 順序: 名前を確かめてからアトムを取り、クラスを登録する
 pub(super) fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "RegisterClassA";
-    let fields = match abi::read_value::<[u32; WNDCLASSA_LEN / 4]>(win.process, env, Va::new(wc)).or_fault()? {
+    let fields = match abi::read_value::<[u32; WNDCLASSA_LEN / 4]>(win.core.process, env, Va::new(wc)).or_fault()? {
         Ok(fields) => fields,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
@@ -107,7 +107,7 @@ fn wide_key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u
     let mut addr = Va::new(name);
     while text.len() < NAME_LIMIT {
         let mut bytes = [0; 2];
-        if let Err(fault) = abi::read_into(win.process, env, addr, &mut bytes).or_fault()? {
+        if let Err(fault) = abi::read_into(win.core.process, env, addr, &mut bytes).or_fault()? {
             return Ok(Err(Reply::Raise(access_violation(at.eip, fault))));
         }
         let unit = u16::from_le_bytes(bytes);
@@ -135,13 +135,13 @@ fn wide_key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u
 /// - 順序: 12 語と名前を読み、短い宣言を除いてから登録する
 pub(super) fn register_class_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "RegisterClassExW";
-    let fields = match abi::read_value::<[u32; 12]>(win.process, env, Va::new(wc)).or_fault()? {
+    let fields = match abi::read_value::<[u32; 12]>(win.core.process, env, Va::new(wc)).or_fault()? {
         Ok(fields) => fields,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
     let [_, _, proc_addr, ..] = fields;
     let proc_image = win.guest_image_at(proc_addr).map(|(base, _, _)| base);
-    let input = wide_input(fields, win.image_base, proc_image).ok_or(unsupported(API, "実行ファイルの通常の WNDCLASSEXW 以外"))?;
+    let input = wide_input(fields, win.core.image_base, proc_image).ok_or(unsupported(API, "実行ファイルの通常の WNDCLASSEXW 以外"))?;
     let key = match wide_key(win, env, at, API, input.name)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
@@ -172,7 +172,7 @@ const fn wide_info(class: &Class, name: u32) -> [u32; 12] {
 /// - 順序: 所有者・名前・文字種・出力先のサイズを確かめてからまとめて書く
 pub(super) fn get_class_info_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, [instance, class_name, wc]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetClassInfoExW";
-    if instance == 0 || instance != win.image_base || class_name >> 16 == 0 {
+    if instance == 0 || instance != win.core.image_base || class_name >> 16 == 0 {
         return Err(unsupported(API, "実行ファイルの明示か文字列のクラス名でない照会"));
     }
     let key = match wide_key(win, env, at, API, class_name)? {
@@ -182,7 +182,7 @@ pub(super) fn get_class_info_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, 
     let atom = win.user32.find_class(&key, instance).ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
     let class = win.user32.classes.get(&atom).filter(|class| class.encoding == ClassEncoding::Wide)
         .ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
-    if !matches!(abi::read_value::<[u32; 1]>(win.process, env, Va::new(wc)).or_fault()?, Ok([WNDCLASSEXW_LEN])) {
+    if !matches!(abi::read_value::<[u32; 1]>(win.core.process, env, Va::new(wc)).or_fault()?, Ok([WNDCLASSEXW_LEN])) {
         return Err(unsupported(API, "読めない cbSize または 48 でない cbSize"));
     }
     let body = wc.checked_add(4).ok_or(unsupported(API, "書けない WNDCLASSEXW"))?;
@@ -192,7 +192,7 @@ pub(super) fn get_class_info_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, 
     for (field, slot) in fields.into_iter().skip(1).zip(slots) {
         *slot = field.to_le_bytes();
     }
-    if abi::write_bytes(win.process, env, Va::new(body), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(body), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない WNDCLASSEXW"));
     }
     Ok(Reply::Return(u32::from(atom)))

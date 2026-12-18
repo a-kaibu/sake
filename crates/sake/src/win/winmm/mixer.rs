@@ -278,7 +278,7 @@ fn opened(win: &Windows, api: &'static str, mixer: u32) -> Result<(), End> {
 fn write_parts(win: &Windows, env: &mut Env<'_>, addr: u32, parts: &[(u32, Vec<u8>)]) -> Result<bool, End> {
     for (offset, data) in parts {
         let Some(at) = addr.checked_add(*offset) else { return Ok(false) };
-        if abi::write_bytes(win.process, env, Va::new(at), data).or_none()?.is_none() {
+        if abi::write_bytes(win.core.process, env, Va::new(at), data).or_none()?.is_none() {
             return Ok(false);
         }
     }

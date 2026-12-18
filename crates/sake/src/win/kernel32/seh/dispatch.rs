@@ -79,15 +79,15 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 共有の利用者データの例外、スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 例外のアドレスを EIP にした CONTEXT と記録を置いて連なりへ配る。どれも処理せず未処理の例外の関数も無ければ、例外を覚えてプロセスを例外の番号で終える @test(sake::seh seh::the_seh_scenario_matches_windows) @test(sake::seh seh::the_unhandled_seh_scenarios_match_windows) @test(the_seh_scenario_matches_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
         if let Detail::Access(touched) = exception.detail
             && (SHARED_FIRST..=SHARED_LAST).contains(&touched.addr)
         {
             return Err(End::Unsupported(Unsupported::SharedUserData(exception)));
         }
-        let cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         self.dispatch(env, thread, cpu.reg(Reg::Esp), ExceptionRecord::of(exception), &encode(&cpu, exception.eip))
     }
 
@@ -97,15 +97,15 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: `sp` の下の 4 バイトの境に CONTEXT、その下に記録と配送の状態を置いて連なりの先頭から配る。置けなければ (スタックが尽きた) プロセスを例外の番号で終える @test(the_seh_scenario_matches_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックへ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックへ書いた後で止まる
     pub(super) fn dispatch(&mut self, env: &mut Env<'_>, thread: ThreadId, sp: u32, record: ExceptionRecord, context: &[u8; 0x2CC]) -> Result<(), End> {
         let ctx = sp.wrapping_sub(CONTEXT_BYTES) & !3;
         let rec = ctx.wrapping_sub(RECORD_BYTES);
         let at = rec.wrapping_sub(BLOCK_BYTES);
         let block = Block::new(Kind::Exception, rec, ctx, 0);
         let pieces: [(u32, &[u8]); 3] = [(ctx, context.as_slice()), (rec, &record.bytes()), (at, &block.bytes(at))];
-        if abi::write_pieces(self.process, env, &pieces).or_fault()?.is_err() {
+        if abi::write_pieces(self.core.process, env, &pieces).or_fault()?.is_err() {
             return self.terminate(env, record);
         }
         let head = self.exception_list(env, thread)?;
@@ -121,8 +121,8 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 読めない理由を覚える
     pub(super) fn exception_list(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
-        let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        abi::read_value::<u32>(self.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST)).or_fault()?.map_err(|_| state("スレッド環境を読めない"))
+        let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
+        abi::read_value::<u32>(self.core.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST)).or_fault()?.map_err(|_| state("スレッド環境を読めない"))
     }
 
     /// 例外ハンドラの連なりの先頭 (FS:[0]) を `head` にする。
@@ -134,8 +134,8 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 書いた後で止まる
     pub(super) fn set_exception_list(&mut self, env: &mut Env<'_>, thread: ThreadId, head: u32) -> Result<(), End> {
-        let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        abi::write_u32(self.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST), head).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
+        let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
+        abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST), head).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
     }
 
     /// スレッドのスタックの範囲 (StackLimit と StackBase)。
@@ -147,8 +147,8 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 読めない理由を覚える
     pub(super) fn stack_limits(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
-        let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        let read = abi::read_value::<[u8; 8]>(self.process, env, Va::new(teb.wrapping_add(TEB_STACK_BASE).get())).or_fault()?.map_err(|_| state("スレッド環境を読めない"))?;
+        let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
+        let read = abi::read_value::<[u8; 8]>(self.core.process, env, Va::new(teb.wrapping_add(TEB_STACK_BASE).get())).or_fault()?.map_err(|_| state("スレッド環境を読めない"))?;
         let [b0, b1, b2, b3, l0, l1, l2, l3] = read;
         Ok((u32::from_le_bytes([l0, l1, l2, l3]), u32::from_le_bytes([b0, b1, b2, b3])))
     }
@@ -167,12 +167,12 @@ impl Windows {
         if !on_stack(reg, limit, base) {
             return Ok(None);
         }
-        let read = abi::read_value::<[u8; 8]>(self.process, env, Va::new(reg)).or_fault()?;
+        let read = abi::read_value::<[u8; 8]>(self.core.process, env, Va::new(reg)).or_fault()?;
         let Ok(bytes) = read else { return Ok(None) };
         let [next, handler]: [u32; 2] = bytes_words(&bytes);
         let third = reg.wrapping_add(8);
         let establisher = if on_stack(third, limit, base.saturating_add(4)) {
-            abi::read_value::<u32>(self.process, env, Va::new(third)).or_fault()?.unwrap_or(0)
+            abi::read_value::<u32>(self.core.process, env, Va::new(third)).or_fault()?.unwrap_or(0)
         } else {
             0
         };
@@ -199,7 +199,7 @@ impl Windows {
         if !self.image_allows(handler) {
             return Ok(false);
         }
-        Ok(abi::probe(self.process, env, Va::new(handler), 1, sake_cpu::exec::Access::Execute).or_fault()?.is_ok())
+        Ok(abi::probe(self.core.process, env, Va::new(handler), 1, sake_cpu::exec::Access::Execute).or_fault()?.is_ok())
     }
 
     /// 配送の記録のフラグ `flags` と状態を書き戻す。記録の他の欄は書かない (Windows 実機も配る間に書き換えるのはフラグだけ。
@@ -214,7 +214,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書いた後で止まる
     pub(super) fn save_block(&mut self, env: &mut Env<'_>, at: u32, block: &Block, flags: u32) -> Result<(), End> {
         let pieces: [(u32, &[u8]); 2] = [(block.record.wrapping_add(4), &flags.to_le_bytes()), (at, &block.bytes(at))];
-        abi::write_pieces(self.process, env, &pieces).or_fault()?.map_err(|_| state("配送の状態へ書けない"))
+        abi::write_pieces(self.core.process, env, &pieces).or_fault()?.map_err(|_| state("配送の状態へ書けない"))
     }
 
     /// 登録 `reg` から連なりを探す。入れ子の登録はその場で答え、他の登録はハンドラを呼ぶ。
@@ -223,8 +223,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 連なりの終わり、スタックの外の登録、または呼べないハンドラなら (底に届かない) プロセスを例外の番号で終える。底の登録は底の扱い、入れ子の登録はその答えで進み、他はそのハンドラを呼ぶ @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — 配送の状態を書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — 配送の状態を書いた後で止まる
     fn search(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, start: u32) -> Result<(), End> {
         let (mut block, mut record) = (block, record);
         let limits = self.stack_limits(env, thread)?;
@@ -268,8 +268,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 続けるなら CONTEXT で続け、未処理ならプロセスを例外の番号で終え、例外なら元の例外を指す例外を上げ、探し続けるなら次の登録から探す
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     fn finish(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, next: Next) -> Result<(), End> {
         match next {
             Next::Search(reg) => self.search(env, thread, at, block, record, reg),
@@ -286,10 +286,10 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: CONTEXT を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 番号 `code`、続けられない印、元の記録を指し、元のアドレスの記録を新しく配る @test(the_seh_scenario_matches_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn raise_nested(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, record: &ExceptionRecord, code: u32) -> Result<(), End> {
-        let context = abi::read_value::<[u8; 0x2CC]>(self.process, env, Va::new(block.context)).or_fault()?.map_err(|_| state("配送の CONTEXT を読めない"))?;
+        let context = abi::read_value::<[u8; 0x2CC]>(self.core.process, env, Va::new(block.context)).or_fault()?.map_err(|_| state("配送の CONTEXT を読めない"))?;
         let raised = ExceptionRecord::plain(code, EXCEPTION_NONCONTINUABLE, block.record, record.address);
         self.dispatch(env, thread, at, raised, &context)
     }
@@ -315,8 +315,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 入れ子の登録を積み、配送の状態の下に戻り先と四つの引数を置いて、方向のフラグを消してハンドラへ移る。置けなければプロセスを例外の番号で終える @test(the_seh_scenario_matches_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn call_handler(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, handler: u32, nested: Nested) -> Result<(), End> {
         let mut block = block;
         block.stage = Stage::Handler;
@@ -332,20 +332,20 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 状態を書き、ESP を置いた戻り先、EIP を `target` にして方向のフラグを消し、スレッドを続ける。置けなければプロセスを例外の番号で終える
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn enter_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, target: u32, args: &[u32]) -> Result<(), End> {
         let count = u32::try_from(args.len()).map_err(|_| state("引数の数"))?;
         let esp = at.wrapping_sub(count.wrapping_mul(4));
         let words: Vec<u8> = args.iter().flat_map(|arg| arg.to_le_bytes()).collect();
         let record_at = block.record;
         let pieces: [(u32, &[u8]); 2] = [(at, &block.bytes(at)), (esp, words.as_slice())];
-        if abi::write_pieces(self.process, env, &pieces).or_fault()?.is_err() {
-            let read = abi::read_value::<[u8; 80]>(self.process, env, Va::new(record_at)).or_fault()?;
+        if abi::write_pieces(self.core.process, env, &pieces).or_fault()?.is_err() {
+            let read = abi::read_value::<[u8; 80]>(self.core.process, env, Va::new(record_at)).or_fault()?;
             let record = read.map(|bytes| ExceptionRecord::from_bytes(&bytes)).map_err(|_| state("配送の記録を読めない"))?;
             return self.terminate(env, record);
         }
-        let cpu = &mut self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         cpu.set_reg(Reg::Esp, esp);
         cpu.eip = target;
         cpu.flags = sake_cpu::Flags::from_bits(cpu.flags.bits() & !sake_cpu::Flags::DF);
@@ -361,14 +361,14 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、境界の入口が尽きた、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: CONTEXT の ContextFlags の部分をスレッドへ読み戻して続ける。読めなければプロセスを STATUS_ACCESS_VIOLATION で終える。MXCSR の予約のビットが立っていれば、同じ CONTEXT でアクセス違反を配る @test(the_seh_scenario_matches_windows) @test(sake::sse sse::the_default_host_matches_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn continue_from(&mut self, env: &mut Env<'_>, thread: ThreadId, context: u32) -> Result<(), End> {
-        let read = abi::read_value::<[u8; 0x2CC]>(self.process, env, Va::new(context)).or_fault()?;
+        let read = abi::read_value::<[u8; 0x2CC]>(self.core.process, env, Va::new(context)).or_fault()?;
         let Ok(bytes) = read else {
             return self.terminate(env, ExceptionRecord::of(violation(context, context, Touch::Read)));
         };
-        let cpu = &mut self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         if decode(cpu, &bytes).is_none() {
             let sp = cpu.reg(Reg::Esp);
             let at = self.gate_of(&GateTarget::ExceptionReturn).ok_or(state("例外の境界の入口が無い"))?;
@@ -385,14 +385,14 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 配送の状態が無ければアクセス違反を上げる。例外のハンドラの答えなら RtlDispatchException の扱い、未処理の例外の関数の答えなら底の扱い ([`Windows::filter_returned`])、巻き戻しのハンドラの答えなら巻き戻しを続ける @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn exception_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32) -> Result<(), End> {
-        let cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
         let mut found = None;
         for at in [esp.wrapping_add(16), esp.wrapping_add(4), esp] {
-            let read = abi::read_value::<[u8; 60]>(self.process, env, Va::new(at)).or_fault()?;
+            let read = abi::read_value::<[u8; 60]>(self.core.process, env, Va::new(at)).or_fault()?;
             if let Ok(bytes) = read
                 && let Some(block) = Block::from_bytes(&bytes, at)
             {
@@ -405,7 +405,7 @@ impl Windows {
         };
         let [head, _, _] = block.frame;
         self.set_exception_list(env, thread, head)?;
-        let read = abi::read_value::<[u8; 80]>(self.process, env, Va::new(block.record)).or_fault()?;
+        let read = abi::read_value::<[u8; 80]>(self.core.process, env, Va::new(block.record)).or_fault()?;
         let record = read.map(|bytes| ExceptionRecord::from_bytes(&bytes)).map_err(|_| state("配送の記録を読めない"))?;
         let disposition = Disposition::of(cpu.reg(Reg::Eax));
         match (block.kind, block.stage) {
@@ -430,23 +430,23 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: 引数の記録のフラグと登録の三つ目の語から答えを決め、配送の文脈を書き、EAX を答えにして戻り先へ戻る。引数を読めなければアクセス違反 @test(the_seh_scenario_matches_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn nested_called(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32, nested: Nested) -> Result<(), End> {
-        let cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
-        let read = abi::read_value::<[u8; 20]>(self.process, env, Va::new(esp)).or_fault()?;
+        let read = abi::read_value::<[u8; 20]>(self.core.process, env, Va::new(esp)).or_fault()?;
         let Ok(bytes) = read else {
             return self.raise(env, thread, violation(gate, esp, Touch::Read));
         };
         let [ret, record, frame, _, dispatcher]: [u32; 5] = bytes_words(&bytes);
-        let fields = nested_fields(self.process, env, record, frame)?;
+        let fields = nested_fields(self.core.process, env, record, frame)?;
         let Ok((flags, establisher)) = fields else {
             return self.raise(env, thread, violation(gate, record, Touch::Read));
         };
         let (disposition, written) = nested.answer(flags, establisher);
         if let Some(value) = written
-            && let Err(fault) = abi::write_u32(self.process, env, Va::new(dispatcher), value).or_fault()?
+            && let Err(fault) = abi::write_u32(self.core.process, env, Va::new(dispatcher), value).or_fault()?
         {
             return self.raise(env, thread, access_violation(gate, fault));
         }

@@ -62,7 +62,7 @@ pub(crate) fn stop_without_release(repo: &mut Repo) {
 
 /// 自己試験: プロセスの終了が資源を返さない。
 pub(crate) fn exit_without_release(repo: &mut Repo) {
-    repo.edit(CALLS_RS, |text| text.replace("        self.release_host(env);\n", "        self.files.close_all(env.storage);\n"));
+    repo.edit(CALLS_RS, |text| text.replace("        self.release_host(env);\n", "        self.core.files.close_all(env.storage);\n"));
 }
 
 /// 自己試験: stop の資源を返す呼び出しをコメントにする (語はコメントに残る)。

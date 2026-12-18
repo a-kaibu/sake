@@ -123,7 +123,7 @@ fn deliver(win: &Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retriev
         How::Get => u32::from(message.message != WM_QUIT),
         How::Peek { .. } => TRUE,
     };
-    match abi::write_bytes(win.process, env, retrieve.msg, &message.to_bytes()).or_fault()? {
+    match abi::write_bytes(win.core.process, env, retrieve.msg, &message.to_bytes()).or_fault()? {
         Ok(()) => Ok(Reply::Return(value)),
         Err(fault) => Ok(Reply::Raise(access_violation(eip, fault))),
     }

@@ -73,7 +73,7 @@ impl Windows {
     /// - 後: スレッドの環境の番地と、追加の欄の番地 (まだ無ければ `None`)
     /// - 失敗: 何も変えない
     fn slot_area(&self, thread: ThreadId) -> Result<(Va, Option<Va>), End> {
-        let entry = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
+        let entry = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
         Ok((entry.teb, entry.expansion))
     }
 
@@ -93,7 +93,7 @@ impl Windows {
             (Some(Cell::Expansion(_)), None) => return Ok(0),
             (None, _) => return Err(state("TLS の番号の範囲")),
         };
-        abi::read_value::<u32>(self.process, env, at).or_fault()?.map_err(|_| state("TLS の値を読めない"))
+        abi::read_value::<u32>(self.core.process, env, at).or_fault()?.map_err(|_| state("TLS の値を読めない"))
     }
 
     /// スレッド `thread` の番号 `index` へ書く。追加の欄が要れば取る。取れなければ `Err(資源)`。
@@ -115,14 +115,14 @@ impl Windows {
                     Ok(base) => base,
                     Err(resource) => return Ok(Err(resource)),
                 };
-                abi::write_u32(self.process, env, teb.wrapping_add(TEB_TLS_EXPANSION), base.get()).or_fault()?
+                abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_TLS_EXPANSION), base.get()).or_fault()?
                     .map_err(|_| state("スレッド環境へ書けない"))?;
-                self.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.expansion = Some(base);
+                self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.expansion = Some(base);
                 base.wrapping_add(offset)
             }
             (None, _) => return Err(state("TLS の番号の範囲")),
         };
-        abi::write_u32(self.process, env, at, value).or_fault()?.map_err(|_| state("TLS の値へ書けない"))?;
+        abi::write_u32(self.core.process, env, at, value).or_fault()?.map_err(|_| state("TLS の値へ書けない"))?;
         Ok(Ok(()))
     }
 }
@@ -152,7 +152,7 @@ fn tls_free(win: &mut Windows, env: &mut Env<'_>, at: At, [index]: [u32; 1]) -> 
     if !win.kernel32.slots.used.remove(&index) {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
     }
-    let threads: Vec<ThreadId> = win.threads.keys().copied().collect();
+    let threads: Vec<ThreadId> = win.core.threads.keys().copied().collect();
     for thread in threads {
         // 追加の欄の無いスレッドの値は既に 0 (欄を取らない)。
         let (_, expansion) = win.slot_area(thread)?;

@@ -217,7 +217,7 @@ fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> 
     if addr == 0 {
         return Ok(String::new());
     }
-    let bytes = abi::read_name(win.process, env, Va::new(addr), MAX_NAME, unsupported(api, "255 バイトを超える名前")).or_unsupported(api, "読めない名前")?;
+    let bytes = abi::read_name(win.core.process, env, Va::new(addr), MAX_NAME, unsupported(api, "255 バイトを超える名前")).or_unsupported(api, "読めない名前")?;
     match String::from_utf8(bytes) {
         Ok(text) if text.is_ascii() => Ok(text),
         Ok(_) | Err(_) => Err(unsupported(api, "ASCII でない名前")),
@@ -236,7 +236,7 @@ fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, value: u3
     if addr == 0 {
         return Ok(());
     }
-    abi::write_u32(win.process, env, Va::new(addr), value).or_fault()?.map_err(|_| unsupported(api, "書けない受け取り先"))
+    abi::write_u32(win.core.process, env, Va::new(addr), value).or_fault()?.map_err(|_| unsupported(api, "書けない受け取り先"))
 }
 
 /// ゲストへバイトを書く。
@@ -248,7 +248,7 @@ fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, value: u3
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn put_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    abi::write_bytes(win.process, env, Va::new(addr), bytes).or_fault()?.map_err(|_| unsupported(api, "書けない受け取り先"))
+    abi::write_bytes(win.core.process, env, Va::new(addr), bytes).or_fault()?.map_err(|_| unsupported(api, "書けない受け取り先"))
 }
 
 /// ゲストから 32 ビットの値を読む。
@@ -260,7 +260,7 @@ fn put_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, byt
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
 fn read_arg(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<u32, End> {
-    abi::read_value::<u32>(win.process, env, Va::new(addr)).or_fault()?.map_err(|_| unsupported(api, "読めない引数"))
+    abi::read_value::<u32>(win.core.process, env, Va::new(addr)).or_fault()?.map_err(|_| unsupported(api, "読めない引数"))
 }
 
 /// ハンドルのキー。
@@ -276,7 +276,7 @@ fn resolve(win: &Windows, api: &'static str, handle: u32) -> Result<Option<KeyId
         _ if handle >= PREDEFINED_FIRST => return Err(unsupported(api, "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー")),
         _ => {}
     }
-    match win.handles.get(Handle(handle)) {
+    match win.core.handles.get(Handle(handle)) {
         Some(Object::Key(id)) if win.advapi32.registry.node(id).is_some() => Ok(Some(id)),
         Some(Object::Key(_)) => Err(unsupported(api, "消したキーのハンドル")),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
@@ -388,10 +388,10 @@ fn known_node_mut<'a>(win: &'a mut Windows, api: &'static str, key: u32) -> Resu
 /// - 前: なし
 /// - 拒む: ハンドルの表が尽きた、書けない受け取り先なら `End`
 /// - 後: キーを指す新しいハンドルを `*result` に書く (NULL なら書かない)
-/// - 変える: env, win.handles
-/// - 失敗: 変えうる win.handles — ハンドルを作った後で書けずに止まる
+/// - 変える: env, win.core
+/// - 失敗: 変えうる win.core — ハンドルを作った後で書けずに止まる
 fn hand_out(win: &mut Windows, env: &mut Env<'_>, api: &'static str, id: KeyId, result: u32) -> Result<(), End> {
-    let handle = win.handles.insert(Object::Key(id)).ok_or(End::Limit(kome::Resource::Objects))?;
+    let handle = win.core.handles.insert(Object::Key(id)).ok_or(End::Limit(kome::Resource::Objects))?;
     put(win, env, api, result, handle.0)
 }
 
@@ -399,8 +399,8 @@ fn hand_out(win: &mut Windows, env: &mut Env<'_>, api: &'static str, id: KeyId, 
 /// - 前: なし
 /// - 拒む: 0 でない options、WOW64 の見え方を選ぶ access、空の名前で予め決まったキーを開く、[`resolve`]・[`walk`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを開いて `*result` にハンドルを書き 0。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::registry registry::the_default_host_matches_windows)
-/// - 変える: env, win.handles
-/// - 失敗: 変えうる env, win.handles — ハンドルを作った後で書けずに止まる
+/// - 変える: env, win.core
+/// - 失敗: 変えうる env, win.core — ハンドルを作った後で書けずに止まる
 fn reg_open_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, options, access, result]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "RegOpenKeyExA";
     if options != 0 {
@@ -459,8 +459,8 @@ fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &s
 /// - 前: なし
 /// - 拒む: 0 でない reserved・options、クラスの名前、セキュリティ属性、WOW64 の見え方を選ぶ access、空の名前、[`resolve`]・[`parts`]・[`child`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを (無ければ途中も) 作って開き、`*result` にハンドル、`*disposition` に REG_CREATED_NEW_KEY か REG_OPENED_EXISTING_KEY を書いて 0 @test(sake::registry registry::the_default_host_matches_windows)
-/// - 変える: env, win.handles, win.advapi32
-/// - 失敗: 変えうる env, win.handles, win.advapi32 — 作った後で書けずに止まる
+/// - 変える: env, win.core, win.advapi32
+/// - 失敗: 変えうる env, win.core, win.advapi32 — 作った後で書けずに止まる
 fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, reserved, class, options, access, security, result, disposition]: [u32; 9]) -> Result<Reply, End> {
     const API: &str = "RegCreateKeyExA";
     if reserved != 0 || options != 0 {
@@ -493,7 +493,7 @@ fn reg_create_key_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, 
 /// - 前: なし
 /// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキーなら `End`
 /// - 後: 予め決まったキーは何もせず 0。開いたキーのハンドルは閉じて 0。他は ERROR_INVALID_HANDLE (最後のエラーは変えない) @test(sake::registry registry::the_default_host_matches_windows)
-/// - 変える: win.handles
+/// - 変える: win.core
 /// - 失敗: 何も変えない
 fn reg_close_key(win: &mut Windows, _: &mut Env<'_>, _: At, [key]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "RegCloseKey";
@@ -502,9 +502,9 @@ fn reg_close_key(win: &mut Windows, _: &mut Env<'_>, _: At, [key]: [u32; 1]) -> 
         _ if key >= PREDEFINED_FIRST => return Err(unsupported(API, "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー")),
         _ => {}
     }
-    match win.handles.get(Handle(key)) {
+    match win.core.handles.get(Handle(key)) {
         Some(Object::Key(_)) => {
-            win.handles.remove(Handle(key));
+            win.core.handles.remove(Handle(key));
             Ok(Reply::Return(SUCCESS))
         }
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
@@ -640,7 +640,7 @@ fn reg_set_value_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, r
     }
     let name = read_name(win, env, API, name)?;
     let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
-    abi::read_into(win.process, env, Va::new(data), &mut bytes).or_fault()?.map_err(|_| unsupported(API, "読めない引数"))?;
+    abi::read_into(win.core.process, env, Va::new(data), &mut bytes).or_fault()?.map_err(|_| unsupported(API, "読めない引数"))?;
     let stored = stored_of(API, kind, bytes)?;
     let Some(node) = known_node_mut(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     match node.value_index(&name) {

@@ -48,7 +48,7 @@ fn read_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, add
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn write_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32, [left, top, right, bottom]: [i32; 4]) -> Result<(), End> {
     let bytes = Rect { left, top, right, bottom }.bytes();
-    if abi::write_bytes(win.process, env, Va::new(addr), &bytes).or_raise(at)?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(addr), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(api, "書けない RECT"));
     }
     Ok(())

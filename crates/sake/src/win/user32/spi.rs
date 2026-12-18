@@ -101,7 +101,7 @@ fn sized(words: &'static [u32]) -> Answer {
 /// - 変える: env
 /// - 失敗: 変えうる env — 読む途中で止まる
 fn read_size(win: &Windows, env: &mut Env<'_>, at: At, out: u32) -> Result<u32, End> {
-    match abi::read_value::<[u8; 4]>(win.process, env, Va::new(out)).or_raise(at)? {
+    match abi::read_value::<[u8; 4]>(win.core.process, env, Va::new(out)).or_raise(at)? {
         Ok(bytes) => Ok(u32::from_le_bytes(bytes)),
         Err(_) => Err(unsupported("SystemParametersInfoA", "読めない構造の出力先")),
     }
@@ -197,7 +197,7 @@ fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [actio
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
     let bytes: Vec<u8> = answer.words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if !bytes.is_empty() && abi::write_bytes(win.process, env, Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
+    if !bytes.is_empty() && abi::write_bytes(win.core.process, env, Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
     win.user32.metrics.done(nonclient);
