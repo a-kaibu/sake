@@ -92,6 +92,31 @@ static void integer(const char *name, LPCSTR text_name) {
     }
 }
 
+/* 数字の後に文字が続く名前は文字列のアトム。消した別の名前の番号と比べない。 */
+static ATOM hash_prefixed_name(void) {
+    char name[8];
+    DWORD error;
+    ATOM value;
+    BOOL is_string;
+    BOOL matches = FALSE;
+    unsigned i;
+    SetLastError(MARK);
+    value = GlobalAddAtomA("#12a");
+    error = GetLastError();
+    is_string = value >= 0xC000;
+    line("int.12a.is_string", (DWORD)is_string);
+    line("int.12a.add_error", error);
+    if (is_string) {
+        for (i = 0; i < sizeof(name); i++) {
+            name[i] = (char)0xEE;
+        }
+        matches = GlobalGetAtomNameA(value, name, sizeof(name)) == 4 &&
+            name[0] == '#' && name[1] == '1' && name[2] == '2' && name[3] == 'a' && name[4] == 0;
+    }
+    line("int.12a.name", (DWORD)matches);
+    return is_string ? value : 0;
+}
+
 /* 消したアトムの番号をどの順で使い直すか: 三つ足して一つ目と二つ目を消し、二つ足す (番号の差は実行ごとに違うので書かない)。 */
 static void reuse(void) {
     ATOM a1 = GlobalAddAtomA("SakeReuse1");
@@ -130,6 +155,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
 void entry(void) {
     ATOM again;
     ATOM other;
+    ATOM hash_name;
     UINT message;
     int i;
     WNDCLASSA wc;
@@ -173,7 +199,7 @@ void entry(void) {
     integer("int.49152", "#49152");
     integer("int.65535", "#65535");
     integer("int.65536", "#65536");
-    integer("int.12a", "#12a");
+    hash_name = hash_prefixed_name();
     integer("int.empty", "#");
     integer("int.make7", NAME_ATOM(7));
     integer("int.make0", NAME_ATOM(0));
@@ -280,6 +306,10 @@ void entry(void) {
     references("prop.refs.destroyed", "SakeKept");
     references("prop.refs.twice_destroyed", "SakeTwice");
     references("prop.refs.atom_destroyed", "SakeByAtom");
+    /* 後の測定で再利用される番号を変えないよう、この参照は最後に放す。 */
+    if (hash_name != 0) {
+        GlobalDeleteAtom(hash_name);
+    }
     put("atoms: exit\r\n");
     ExitProcess(42);
 }
