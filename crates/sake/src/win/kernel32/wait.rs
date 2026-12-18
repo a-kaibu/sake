@@ -6,9 +6,11 @@ use kome::{
 
 use crate::win::error::{INFINITE, WAIT_FAILED, WinError};
 use crate::win::handles::{Handle, Object};
-use crate::win::api::{Api, At, api, pseudo, unsupported};
-use crate::win::{Env, Pending, Reply, Windows, state};
+use crate::win::api::{Api, api, pseudo, unsupported};
+use crate::win::{Env, Pending, Reply, state};
 use crate::end::{End, or_limit};
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
@@ -32,26 +34,27 @@ pub(super) fn deadline_after(env: &Env<'_>, millis: u32) -> Deadline {
 /// - 前: なし
 /// - 拒む: 疑似ハンドル、ファイルとコンソールのハンドルの待機なら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
 /// - 後: イベントとスレッドは待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 待ちを始める途中か、最後のエラーを書く途中で止まる
-fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, millis]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
+fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (u32, u32)) -> Result<Reply, End> {
+    let thread = ctx.thread();
     const API: &str = "WaitForSingleObject";
     pseudo(API, handle)?;
-    let deadline = deadline_after(env, millis);
-    let object = match win.core.handles.get(Handle(handle)) {
+    let deadline = deadline_after(ctx.env(), millis);
+    let object = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Event(object) | Object::Semaphore(object)) => object,
-        Some(Object::Thread(id)) => win.core.records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
-        Some(Object::Mutex(key)) => return crate::win::kernel32::mutex::wait(win, env, at, key, deadline),
+        Some(Object::Thread(id)) => ctx.core().records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
+        Some(Object::Mutex(key)) => return crate::win::kernel32::mutex::wait(ctx, key, deadline),
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
         }
         Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
         Some(Object::Process(_)) => return Err(unsupported(API, "プロセスのハンドルの待機")),
-        None => return win.fail(env, at.thread, WinError::INVALID_HANDLE, WAIT_FAILED),
+        None => return ctx.fail(WinError::INVALID_HANDLE, WAIT_FAILED),
     };
-    match or_limit(env.kernel.wait(at.thread, &[object], WaitMode::Any, deadline, Interruptible::No))? {
+    match or_limit(ctx.env().kernel.wait(thread, &[object], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Done(outcome)) => Ok(Reply::Return(crate::win::wait_value(outcome)?)),
         Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
-        Err(_) => win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
+        Err(_) => ctx.fail(WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
     }
 }

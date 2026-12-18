@@ -7,11 +7,13 @@
 
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use crate::end::End;
 use crate::win::winmm::timer::tick_count_millis;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// 時計の関数。
 pub static APIS: [Api; 8] = [
@@ -52,10 +54,11 @@ const MONTH_DAYS: [u64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /// - 前: なし
 /// - 拒む: 読めなければアクセス違反の返事
 /// - 後: `addr` の 8 バイト (リトルエンディアン) @test(sake::clock clock::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — メモリを読む途中で止まる
-fn read_file_time(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<u64, Reply>, End> {
-    Ok(abi::read_value::<[u8; 8]>(win.core.process, env, Va::new(addr)).or_raise(at)?.map(u64::from_le_bytes))
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読む途中で止まる
+fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u64, Reply>, End> {
+    let at = ctx.at();
+    Ok(abi::read_value::<[u8; 8]>(ctx.process(), ctx.env(), Va::new(addr)).or_raise(at)?.map(u64::from_le_bytes))
 }
 
 /// 壁時計の今を書く。
@@ -64,11 +67,12 @@ fn read_file_time(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
 /// - 後: `out` へホストの壁時計 (1601 年からの 100 ナノ秒、UTC) を書く。書けなければアクセス違反。最後のエラーは変えない @test(sake::clock clock::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_system_time_as_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
-    let now = env.host.wall().utc;
-    Ok(abi::write_bytes(win.core.process, env, Va::new(out), &now.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let now = ctx.env().host.wall().utc;
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &now.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 地方時の情報を書く。
@@ -77,18 +81,19 @@ fn get_system_time_as_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [o
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
 /// - 後: `out` の Bias へホストのずれ (UTC - 地方時、分)、名前と日付と他のずれは 0 を書き、TIME_ZONE_ID_UNKNOWN を返し、最後のエラーを 0 にする。書けなければアクセス違反 @test(sake::clock clock::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_time_zone_information(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
     let mut info = [0u8; ZONE_INFO_LEN];
-    let [b0, b1, b2, b3] = env.host.wall().bias.to_le_bytes();
+    let [b0, b1, b2, b3] = ctx.env().host.wall().bias.to_le_bytes();
     let [i0, i1, i2, i3, ..] = &mut info;
     (*i0, *i1, *i2, *i3) = (b0, b1, b2, b3);
-    if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(out), &info).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &info).or_raise(at)? {
         return Ok(reply);
     }
     // 成功は最後のエラーを 0 にする (guest/clock.golden の zone.id)。
-    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TIME_ZONE_ID_UNKNOWN))
 }
 
@@ -98,15 +103,16 @@ fn get_time_zone_information(win: &mut Windows, env: &mut Env<'_>, at: At, [out]
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
 /// - 後: `out` へ `input` からホストの今のずれ (分) を引いた値を書いて TRUE (64 ビットで回る)。読めないか書けなければアクセス違反。最後のエラーは変えない @test(sake::clock clock::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn file_time_to_local_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input, out]: [u32; 2]) -> Result<Reply, End> {
-    let utc = match read_file_time(win, env, at, input)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn file_time_to_local_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let utc = match read_file_time(ctx, input)? {
         Ok(utc) => utc,
         Err(reply) => return Ok(reply),
     };
-    let local = to_local(utc, env.host.wall().bias);
-    Ok(abi::write_bytes(win.core.process, env, Va::new(out), &local.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    let local = to_local(utc, ctx.env().host.wall().bias);
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &local.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// UTC の FILETIME から、ずれ (UTC - 地方時、分) を引く。
@@ -124,11 +130,12 @@ fn to_local(utc: u64, bias: i32) -> u64 {
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
 /// - 後: `out` へ壁時計の今の SYSTEMTIME (FileTimeToSystemTime と同じ欄) を書く。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
-    let now = env.host.wall().utc;
-    Ok(abi::write_bytes(win.core.process, env, Va::new(out), &calendar(now)).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let now = ctx.env().host.wall().utc;
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &calendar(now)).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 壁時計の今を地方時の暦の時刻で書く。
@@ -137,11 +144,12 @@ fn get_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
 /// - 後: `out` へ壁時計の今からホストのずれを引いた SYSTEMTIME を書く (FileTimeToLocalFileTime と FileTimeToSystemTime を続けたものと同じ)。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_local_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
-    let wall = env.host.wall();
-    Ok(abi::write_bytes(win.core.process, env, Va::new(out), &calendar(to_local(wall.utc, wall.bias))).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let wall = ctx.env().host.wall();
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &calendar(to_local(wall.utc, wall.bias))).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 1601 年 1 月 1 日からの日の数を (年、月 (1 から)、日 (1 から)) にする。
@@ -210,17 +218,18 @@ fn field(value: u64) -> [u8; 2] {
 /// - 前: なし
 /// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
 /// - 後: `input` が 0x7FFF_FFFF_FFFF_FFFF 以下なら `out` へ年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒を書いて TRUE、より大きければ FALSE と ERROR_INVALID_PARAMETER。読めないか書けなければアクセス違反 @test(sake::clock clock::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn file_time_to_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input, out]: [u32; 2]) -> Result<Reply, End> {
-    let ticks = match read_file_time(win, env, at, input)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let ticks = match read_file_time(ctx, input)? {
         Ok(ticks) => ticks,
         Err(reply) => return Ok(reply),
     };
     if ticks > LARGEST {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    Ok(abi::write_bytes(win.core.process, env, Va::new(out), &calendar(ticks)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &calendar(ticks)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// FILETIME の SYSTEMTIME の 16 バイト。
@@ -249,8 +258,8 @@ fn calendar(ticks: u64) -> [u8; 16] {
 /// - 拒む: なし
 /// - 後: kome の時刻に 1 ミリ秒の位相を足した時刻までの割り込みの数 × 15.625 の切り捨て (32 ビットで回る)。timeGetTime より 16 以上小さくならない。最後のエラーは変えない @test(sake::tickcount tickcount::the_default_host_matches_windows)
 /// - 変える: なし
-fn get_tick_count(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    let (low, _) = crate::win::calls::return_words_64(tick_count_millis(env.kernel.now()));
+fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    let (low, _) = crate::win::calls::return_words_64(tick_count_millis(ctx.now()));
     Ok(Reply::Return(low))
 }
 
@@ -261,6 +270,6 @@ fn get_tick_count(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Re
 /// - 拒む: なし
 /// - 後: 同じ時計のミリ秒を 64 ビットで返し、最後のエラーを変えない @test(sake::tickcount64 native_clock_invariants_match_windows)
 /// - 変える: なし
-fn get_tick_count64(_: &mut Windows, env: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return64(tick_count_millis(env.kernel.now())))
+fn get_tick_count64(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return64(tick_count_millis(ctx.now())))
 }

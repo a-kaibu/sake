@@ -83,14 +83,14 @@ const KEEPS: [(&str, &str, &str); 51] = [
     (PRIORITY_RS, "Aimed::Exited => Ok(Reply::Return(0)),", "終わったスレッドの ResumeThread が実機 (guest/suspended.golden の resume.exited) のように 0 を返し最後のエラーを変えない、にならない"),
     (THREADS_RS, "affinity: super::kernel32::affinity::PROCESSORS", "新しいスレッドの CPU のマスクがプロセスのマスク (guest/affinity.golden の pin.first) から始まらない"),
     (AFFINITY_RS, "let allowed = mask != 0 && mask & !PROCESSORS == 0;", "SetThreadAffinityMask が 0 とプロセスの外のマスクを拒まない (guest/affinity.golden の pin.zero・pin.outside)"),
-    (COMPARE_RS, "if win.kernel32.sorting == Sorting::Unready {", "CompareStringA のプロセスで最初の呼び出しだけが最後のエラーを 0 にする (guest/krkrboot.golden の compare.same と compare.terminated)、にならない"),
+    (COMPARE_RS, "if ctx.dll().sorting == Sorting::Unready {", "CompareStringA のプロセスで最初の呼び出しだけが最後のエラーを 0 にする (guest/krkrboot.golden の compare.same と compare.terminated)、にならない"),
     (MEMSTATUS_RS, "let fields = [LENGTH, LOAD,", "GlobalMemoryStatus が渡した dwLength に関わらず 32 を書く (guest/krkrboot.golden の memory.zero_length)、にならない"),
-    (INTERLOCKED_RS, "exchange(win, env, at, target, move |_| value, Answer::Old)", "InterlockedExchange が前の値を返さない (guest/krkrboot.golden の exchange)"),
+    (INTERLOCKED_RS, "exchange(ctx, target, move |_| value, Answer::Old)", "InterlockedExchange が前の値を返さない (guest/krkrboot.golden の exchange)"),
     (FILEVERSION_RS, "len.saturating_mul(2).saturating_add(4)", "GetFileVersionInfoSizeA が資源の長さの 2 倍 + 4 を返さない (guest/krkrpaths.golden の size)"),
     (FILEVERSION_RS, "found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "VerQueryValueA の文字の値の ANSI の写しが資源の長さ + 4 + 値の位置に無い (guest/krkrpaths.golden の query.version)"),
     (DEVICE_RS, "Ok(if red >= MONO_WHITE { WHITE } else { BLACK })", "白黒の装置のビットマップの SetPixel が 0x80 の灰色を白、0x7F を黒にしない (guest/devbitmap.golden の mono.gray・mono.dark)"),
     (DEVICE_RS, "let entry = DEFAULT_ENTRIES.get(", "32 ビットの装置のビットマップの PALETTEINDEX が標準のパレットの色にならない (guest/devbitmap.golden の palette_index)"),
-    (FIND_RS, "return win.fail(env, at.thread, WinError::NOACCESS, FALSE);", "閉じた検索のハンドルの FindClose が ERROR_NOACCESS にならない (guest/findfile.golden の list.close.again.error)"),
+    (FIND_RS, "return ctx.fail(WinError::NOACCESS, FALSE);", "閉じた検索のハンドルの FindClose が ERROR_NOACCESS にならない (guest/findfile.golden の list.close.again.error)"),
     (FIND_RS, "if !root {\n        all.extend(dots);", "根でないディレクトリの検索が . と .. を先に返さない (guest/findfile.golden の all.entry)"),
     (PATH_RS, "let upper: String = name.chars().map(upper).collect();", "検索の順が NTFS の大文字の表の順でない"),
     (ENUMERATE_RS, "let Some(hwnd) = enumeration.rest.pop() else {", "EnumWindows が新しく作ったウィンドウから呼ばない (guest/krkrmisc.golden の enum.all)"),
@@ -99,7 +99,7 @@ const KEEPS: [(&str, &str, &str); 51] = [
     (RESCURSOR_RS, "Ok(word(group, GROUP_HEADER.saturating_add(12)))", "資源のカーソルの組の一つだけの項目を、書いた大きさに関わらず使わない (guest/rescursor.golden の krkr.form)"),
     (RESCURSOR_RS, "Hash::Number => hashed_id(digits)", "FindResourceA が # に続く十進の数を番号として読まない (guest/findres.golden の find.hash_type)"),
     (DEVICE_RS, "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "白黒のビットマップへの灰色のブラシが市松の網かけにならない (guest/devbitmap.golden の mono.blt.gray)"),
-    (FINDRES_RS, "return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);", "LoadResource の NULL の HRSRC が ERROR_INVALID_PARAMETER にならない (guest/findres.golden の load.null)"),
+    (FINDRES_RS, "return ctx.fail(WinError::INVALID_PARAMETER, 0);", "LoadResource の NULL の HRSRC が ERROR_INVALID_PARAMETER にならない (guest/findres.golden の load.null)"),
     (BUILD_RS, "indexed::system_colors(&fs::read_to_string(&dcstate)?)", "GetSysColor の表を guest/dcstate.golden から作らない"),
 ];
 
@@ -269,7 +269,7 @@ fn any_mask(repo: &mut Repo) {
 
 /// 自己試験: CompareStringA が毎回最後のエラーを 0 にする。
 fn every_compare_clears(repo: &mut Repo) {
-    repo.edit(COMPARE_RS, |text| text.replace("if win.kernel32.sorting == Sorting::Unready {", "if win.kernel32.sorting == Sorting::Unready || win.kernel32.sorting == Sorting::Ready {"));
+    repo.edit(COMPARE_RS, |text| text.replace("if ctx.dll().sorting == Sorting::Unready {", "if ctx.dll().sorting == Sorting::Unready || ctx.dll().sorting == Sorting::Ready {"));
 }
 
 /// 自己試験: GlobalMemoryStatus が渡した長さを残す。
@@ -279,7 +279,7 @@ fn echoed_length(repo: &mut Repo) {
 
 /// 自己試験: InterlockedExchange が書いた値を返す。
 fn exchange_returns_new(repo: &mut Repo) {
-    repo.edit(INTERLOCKED_RS, |text| text.replace("exchange(win, env, at, target, move |_| value, Answer::Old)", "exchange(win, env, at, target, move |_| value, Answer::New)"));
+    repo.edit(INTERLOCKED_RS, |text| text.replace("exchange(ctx, target, move |_| value, Answer::Old)", "exchange(ctx, target, move |_| value, Answer::New)"));
 }
 
 /// 自己試験: VerQueryValueA が文字の値の ANSI の写しを木の中の値に重ねて書く。
@@ -310,7 +310,7 @@ fn gray_solid(repo: &mut Repo) {
 
 /// 自己試験: NULL の HRSRC を拒む。
 fn null_info_refused(repo: &mut Repo) {
-    repo.edit(FINDRES_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);", "return Err(unsupported(\"LoadResource\", \"NULL\"));"));
+    repo.edit(FINDRES_RS, |text| text.replace("return ctx.fail(WinError::INVALID_PARAMETER, 0);", "return Err(unsupported(\"LoadResource\", \"NULL\"));"));
 }
 
 /// 自己試験: GetSysColor の表を手で書く。
@@ -336,7 +336,7 @@ fn group_size_refused(repo: &mut Repo) {
 
 /// 自己試験: 閉じた検索のハンドルの FindClose が ERROR_INVALID_HANDLE になる。
 fn closed_find_invalid(repo: &mut Repo) {
-    repo.edit(FIND_RS, |text| text.replace("return win.fail(env, at.thread, WinError::NOACCESS, FALSE);", "return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);"));
+    repo.edit(FIND_RS, |text| text.replace("return ctx.fail(WinError::NOACCESS, FALSE);", "return ctx.fail(WinError::INVALID_HANDLE, FALSE);"));
 }
 
 /// 自己試験: 検索の順を小文字の順にする。

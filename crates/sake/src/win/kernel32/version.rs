@@ -4,11 +4,13 @@
 //! 6.2.9200 (Windows 8) を返す (sake は実行ファイルの manifest を読まない。guest/version.golden)。
 
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// OS の版の関数。
 pub static APIS: [Api; 2] = [
@@ -27,21 +29,21 @@ const VERSION: [u32; 4] = [6, 2, 9200, 2];
 /// - 前: なし
 /// - 拒む: OSVERSIONINFOEXA、読めないか書けない場所は `Unsupported`
 /// - 後: 大きさが OSVERSIONINFOA なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ) を書いて TRUE、他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::version version::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
-fn get_version_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
+fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<Reply, End> {
     const API: &str = "GetVersionExA";
-    let size = abi::read_value::<u32>(win.core.process, env, Va::new(info)).or_fault()?.map_err(|_| unsupported(API, "読めない場所"))?;
+    let size = abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(info)).or_fault()?.map_err(|_| unsupported(API, "読めない場所"))?;
     if size == OSVERSIONINFOEXA_LEN {
         return Err(unsupported(API, "OSVERSIONINFOEXA"));
     }
     if size != OSVERSIONINFOA_LEN {
-        return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0);
+        return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
     let mut bytes: Vec<u8> = VERSION.iter().flat_map(|word| word.to_le_bytes()).collect();
     // Windows 実機は szCSDVersion の先頭の 0 の一バイトだけを書き、残りの 127 バイトは変えない。
     bytes.push(0);
-    abi::write_bytes(win.core.process, env, Va::new(info).wrapping_add(4), &bytes).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(info).wrapping_add(4), &bytes).or_fault()?.map_err(|_| unsupported(API, "書けない場所"))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -61,6 +63,6 @@ const fn packed_version() -> u32 {
 /// - 拒む: なし
 /// - 後: GetVersionExA と同じ版 6.2.9200 を詰めた 0x23F00206 を返し、最後のエラーを変えない @test(sake::version version::the_default_host_matches_windows)
 /// - 変える: なし
-fn get_version(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+fn get_version(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(packed_version()))
 }

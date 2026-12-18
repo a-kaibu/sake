@@ -12,9 +12,9 @@ use crate::win::user32::layout::{Mapping, map};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::Vk;
-use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 
 /// キーボードの配列の関数。
 pub static APIS: [Api; 8] = [
@@ -137,7 +137,7 @@ fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
 /// - 後: 米国の配列の対応 (無ければ 0) @test(sake::keyboard keyboard::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn map_virtual_key_ex_a(_: &mut Windows, _: &mut Env<'_>, _: At, [code, kind, hkl]: [u32; 3]) -> Result<Reply, End> {
+fn map_virtual_key_ex_a(_: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "MapVirtualKeyExA";
     us_layout(API, hkl)?;
     let mapping = Mapping::from_code(kind).ok_or(unsupported(API, "0 から 3 でない種類"))?;
@@ -225,7 +225,7 @@ const KEYBOARD_TYPE: [u32; 3] = [4, 0, 12];
 /// - 後: 種類 0・1・2 は [`KEYBOARD_TYPE`] のその値、他の種類は 0。最後のエラーは変えない @test(sake::keyboard keyboard::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn get_keyboard_type(_: &mut Windows, _: &mut Env<'_>, _: At, [kind]: [u32; 1]) -> Result<Reply, End> {
+fn get_keyboard_type(_: &mut Ctx<'_, '_, User>, (kind,): (u32,)) -> Result<Reply, End> {
     let value = usize::try_from(kind).ok().and_then(|at| KEYBOARD_TYPE.get(at)).copied().unwrap_or(0);
     Ok(Reply::Return(value))
 }

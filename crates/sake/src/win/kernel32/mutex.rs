@@ -13,13 +13,15 @@ use std::collections::BTreeMap;
 
 use kome::{Deadline, Interruptible, ObjectId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
-use crate::win::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::kernel32::objects::{self, Closed, Name, Shared};
 use crate::win::error::{WAIT_ABANDONED, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::sync::caller;
-use crate::win::{Env, Pending, Reply, Windows, state};
+use crate::win::{Env, Pending, Reply, state};
 use crate::end::{End, or_limit};
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// mutex の関数。
 pub static APIS: [Api; 3] = [
@@ -76,11 +78,11 @@ pub(in crate::win) struct Mutexes {
 /// - 前: `key` の mutex は開いている @caller
 /// - 拒む: ハンドルが尽きれば `Limit`、登録が無ければ `state` の失敗
 /// - 後: `key` の新しいハンドルで、ハンドルの数が一つ増える @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
-/// - 変える: win
-/// - 失敗: 変えうる win — ハンドルを入れた後で数えられなければ止まる
-fn another_handle(win: &mut Windows, key: MutexKey) -> Result<Handle, End> {
-    let handle = win.core.handles.insert(Object::Mutex(key)).ok_or(End::Limit(Resource::HostMemory))?;
-    win.kernel32.objects.opened(Shared::Mutex(key))?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ハンドルを入れた後で数えられなければ止まる
+fn another_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Handle, End> {
+    let handle = ctx.parts().1.handles.insert(Object::Mutex(key)).ok_or(End::Limit(Resource::HostMemory))?;
+    ctx.dll_mut().objects.opened(Shared::Mutex(key))?;
     Ok(handle)
 }
 
@@ -90,43 +92,44 @@ fn another_handle(win: &mut Windows, key: MutexKey) -> Result<Handle, End> {
 /// - 前: なし
 /// - 拒む: セキュリティ属性の指定と `read_name` の拒む名前は止める
 /// - 後: 同じ名前の mutex があればその mutex の新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (`owned` は見ない)。同じ名前のイベントがあれば ERROR_INVALID_HANDLE で 0。無ければ持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドルで最後のエラーは 0。NULL と空の名前は名前の無い mutex @test(sake::mutex mutex::the_default_host_matches_windows) @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 合図を作れなければ ERROR_NO_SYSTEM_RESOURCES と 0
-fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned, name]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 合図を作れなければ ERROR_NO_SYSTEM_RESOURCES と 0
+fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32, u32, u32)) -> Result<Reply, End> {
+    let process = ctx.process();
     const API: &str = "CreateMutexA";
     if security != 0 {
         return Err(unsupported(API, "セキュリティ属性の指定"));
     }
-    let name = objects::read_name(win, env, API, name)?.given();
-    match name.as_ref().and_then(|name| win.kernel32.objects.find(name)) {
+    let name = objects::read_name(ctx.process(), ctx.env(), API, name)?.given();
+    match name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
         Some(Shared::Mutex(key)) => {
-            let handle = another_handle(win, key)?;
-            win.set_last_error(env, at.thread, WinError::ALREADY_EXISTS)?;
+            let handle = another_handle(ctx, key)?;
+            ctx.set_last_error(WinError::ALREADY_EXISTS)?;
             return Ok(Reply::Return(handle.0));
         }
-        Some(Shared::Event(_)) => return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),
+        Some(Shared::Event(_)) => return ctx.fail(WinError::INVALID_HANDLE, 0),
         None => {}
     }
-    let owner = if owned != 0 { Some(caller(win, at.thread)?) } else { None };
+    let owner = if owned != 0 { Some(caller(ctx, ctx.thread())?) } else { None };
     let spec = SignalSpec::new(SignalMode::Consume, 1).starting_at(u64::from(owner.is_none()));
-    let signal = match or_limit(env.kernel.create_object(win.core.process, spec))? {
+    let signal = match or_limit(ctx.env().kernel.create_object(process, spec))? {
         Ok(signal) => signal,
-        Err(_) => return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, 0),
+        Err(_) => return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0),
     };
-    let key = MutexKey(win.kernel32.mutexes.next);
-    let Some(next) = win.kernel32.mutexes.next.checked_add(1) else {
-        env.kernel.release_object(win.core.process, signal)?;
+    let key = MutexKey(ctx.dll().mutexes.next);
+    let Some(next) = ctx.dll().mutexes.next.checked_add(1) else {
+        ctx.env().kernel.release_object(process, signal)?;
         return Err(End::Limit(Resource::HostMemory));
     };
-    let Some(handle) = win.core.handles.insert(Object::Mutex(key)) else {
-        env.kernel.release_object(win.core.process, signal)?;
+    let Some(handle) = ctx.parts().1.handles.insert(Object::Mutex(key)) else {
+        ctx.env().kernel.release_object(process, signal)?;
         return Err(End::Limit(Resource::HostMemory));
     };
-    win.kernel32.mutexes.next = next;
+    ctx.dll_mut().mutexes.next = next;
     let recursion = u32::from(owner.is_some());
-    win.kernel32.objects.insert(Shared::Mutex(key), name)?;
-    win.kernel32.mutexes.table.insert(key, Mutex { signal, owner, recursion, abandoned: false, waiters: 0 });
-    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    ctx.dll_mut().objects.insert(Shared::Mutex(key), name)?;
+    ctx.dll_mut().mutexes.table.insert(key, Mutex { signal, owner, recursion, abandoned: false, waiters: 0 });
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -139,9 +142,9 @@ const ACCESS: [u32; 3] = [0x001F_0001, 0x0010_0000, 0x0010_0001];
 /// - 前: なし
 /// - 拒む: 測っていない権利 (ACCESS と 0 の他)、0 と 1 の他の継承の印、`read_name` の拒む名前、権利 0 か継承する印と開けない名前の組、権利 0 と継承する印の組は止める
 /// - 後: 名前の mutex があれば新しいハンドル (最後のエラーは変えない)。イベントの名前は ERROR_INVALID_HANDLE、権利 0 なら ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE で NULL @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
-fn open_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [access, inherit, name]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OpenMutexA";
     if access != 0 && !ACCESS.contains(&access) {
         return Err(unsupported(API, "測っていない権利"));
@@ -153,20 +156,20 @@ fn open_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [access, inherit, 
         return Err(unsupported(API, "権利 0 と継承する印の組"));
     }
     let usual = access != 0 && inherit == 0;
-    let error = match objects::read_name(win, env, API, name)? {
+    let error = match objects::read_name(ctx.process(), ctx.env(), API, name)? {
         Name::Null => WinError::INVALID_PARAMETER,
         Name::Empty => WinError::INVALID_HANDLE,
-        Name::Text(text) => match win.kernel32.objects.find(&text) {
+        Name::Text(text) => match ctx.dll().objects.find(&text) {
             None => WinError::FILE_NOT_FOUND,
             Some(Shared::Event(_)) => WinError::INVALID_HANDLE,
             Some(Shared::Mutex(_)) if access == 0 => WinError::ACCESS_DENIED,
-            Some(Shared::Mutex(key)) => return Ok(Reply::Return(another_handle(win, key)?.0)),
+            Some(Shared::Mutex(key)) => return Ok(Reply::Return(another_handle(ctx, key)?.0)),
         },
     };
     if !usual && error != WinError::ACCESS_DENIED {
         return Err(unsupported(API, "権利 0 か継承する印と開けない名前の組"));
     }
-    win.fail(env, at.thread, error, 0)
+    ctx.fail(error, 0)
 }
 
 /// 一度放す。
@@ -175,23 +178,24 @@ fn open_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [access, inherit, 
 /// - 前: なし
 /// - 拒む: 現在のプロセスとスレッドの疑似ハンドルは止める
 /// - 後: 持ち主なら数を一つ減らして TRUE (0 になれば持ち主を外して合図を 1 にする)。持ち主でなければ ERROR_NOT_OWNER、mutex でないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::mutex mutex::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 合図を変えられなければ止まる
-fn release_mutex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 合図を変えられなければ止まる
+fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    let process = ctx.process();
     pseudo("ReleaseMutex", handle)?;
-    let Some(Object::Mutex(key)) = win.core.handles.get(Handle(handle)) else {
-        return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
+    let Some(Object::Mutex(key)) = ctx.core().handles.get(Handle(handle)) else {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
-    let me = caller(win, at.thread)?;
-    let mutex = win.kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
+    let me = caller(ctx, ctx.thread())?;
+    let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
     if mutex.owner != Some(me) {
-        return win.fail(env, at.thread, WinError::NOT_OWNER, FALSE);
+        return ctx.fail(WinError::NOT_OWNER, FALSE);
     }
     mutex.recursion = mutex.recursion.checked_sub(1).ok_or(state("mutex を持った回数"))?;
     if mutex.recursion == 0 {
         mutex.owner = None;
         let signal = mutex.signal;
-        env.kernel.signal(win.core.process, signal, SignalOp::Add(1))?;
+        ctx.env().kernel.signal(process, signal, SignalOp::Add(1))?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -202,28 +206,29 @@ fn release_mutex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1
 /// - 前: `key` は開いているハンドルの mutex @caller
 /// - 拒む: mutex の状態が無ければ `state` の失敗、2^32 回重ねて持つことは止める
 /// - 後: 持ち主なら数を重ねて WAIT_OBJECT_0。合図を取れれば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED。取れなければ期限まで待つ。最後のエラーは変えない @test(sake::mutex mutex::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 待機を登録できなければ ERROR_NO_SYSTEM_RESOURCES と WAIT_FAILED
-pub(in crate::win) fn wait(win: &mut Windows, env: &mut Env<'_>, at: At, key: MutexKey, deadline: Deadline) -> Result<Reply, End> {
-    let me = caller(win, at.thread)?;
-    let mutex = win.kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 待機を登録できなければ ERROR_NO_SYSTEM_RESOURCES と WAIT_FAILED
+pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadline: Deadline) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let me = caller(ctx, ctx.thread())?;
+    let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
     if mutex.owner == Some(me) {
         mutex.recursion = mutex.recursion.checked_add(1).ok_or(unsupported("WaitForSingleObject", "mutex を 2^32 回重ねて持つ"))?;
         return Ok(Reply::Return(WAIT_OBJECT_0));
     }
     let signal = mutex.signal;
-    match or_limit(env.kernel.wait(at.thread, &[signal], WaitMode::Any, deadline, Interruptible::No))? {
+    match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Done(WaitOutcome::TimedOut)) => Ok(Reply::Return(WAIT_TIMEOUT)),
         Ok(WaitStart::Done(_)) => {
-            let mutex = win.kernel32.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
+            let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
             Ok(Reply::Return(mutex.take(me)))
         }
         Ok(WaitStart::Blocked) => {
-            let mutex = win.kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex の状態が無い"))?;
+            let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("mutex の状態が無い"))?;
             mutex.waiters = mutex.waiters.checked_add(1).ok_or(state("mutex を待つスレッドの数"))?;
             Ok(Reply::Block(Pending::Mutex { key }))
         }
-        Err(_) => win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
+        Err(_) => ctx.fail(WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
     }
 }
 
@@ -233,11 +238,11 @@ pub(in crate::win) fn wait(win: &mut Windows, env: &mut Env<'_>, at: At, key: Mu
 /// - 前: `thread` は `key` の mutex を待っていた @caller
 /// - 拒む: 中断は状態の誤り
 /// - 後: 合図を取れば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED、時間切れなら WAIT_TIMEOUT @test(sake::mutex mutex::the_default_host_matches_windows)
-/// - 変える: win
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-pub(in crate::win) fn woken(win: &mut Windows, thread: ThreadId, key: MutexKey, outcome: WaitOutcome) -> Result<u32, End> {
-    let me = caller(win, thread)?;
-    let mutex = win.kernel32.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
+pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, key: MutexKey, outcome: WaitOutcome) -> Result<u32, End> {
+    let me = caller(ctx, thread)?;
+    let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
     let waiters = mutex.waiters.checked_sub(1).ok_or(state("mutex を待つスレッドの数"))?;
     let took = match outcome {
         WaitOutcome::TimedOut => false,
@@ -254,10 +259,10 @@ pub(in crate::win) fn woken(win: &mut Windows, thread: ThreadId, key: MutexKey, 
 /// - 前: なし
 /// - 拒む: 待つスレッドの数が 0 なら `state` の失敗
 /// - 後: `key` の mutex を待つスレッドの数が一つ減る @test(sake::mutex mutex::the_default_host_matches_windows)
-/// - 変える: win
+/// - 変える: kernel32
 /// - 失敗: 何も変えない
-pub(in crate::win) fn left_waiting(win: &mut Windows, key: MutexKey) -> Result<(), End> {
-    if let Some(mutex) = win.kernel32.mutexes.table.get_mut(&key) {
+pub(in crate::win) fn left_waiting(kernel32: &mut Kernel32, key: MutexKey) -> Result<(), End> {
+    if let Some(mutex) = kernel32.mutexes.table.get_mut(&key) {
         mutex.waiters = mutex.waiters.checked_sub(1).ok_or(state("mutex を待つスレッドの数"))?;
     }
     Ok(())
@@ -269,15 +274,15 @@ pub(in crate::win) fn left_waiting(win: &mut Windows, key: MutexKey) -> Result<(
 /// - 前: なし
 /// - 拒む: 合図を変えられなければ止まる
 /// - 後: スレッド `id` が持っていた mutex は持ち主が無くなり、捨てられた印が立ち、`alive` なら合図が 1 になる @test(sake::mutex mutex::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 合図を変えられなければ途中で止まる
-pub(in crate::win) fn thread_exited(win: &mut Windows, env: &mut Env<'_>, id: u32, alive: bool) -> Result<(), End> {
-    for mutex in win.kernel32.mutexes.table.values_mut().filter(|mutex| mutex.owner == Some(id)) {
+/// - 変える: env, kernel32
+/// - 失敗: 変えうる env, kernel32 — 合図を変えられなければ途中で止まる
+pub(in crate::win) fn thread_exited(kernel32: &mut Kernel32, process: kome::ProcessId, env: &mut Env<'_>, id: u32, alive: bool) -> Result<(), End> {
+    for mutex in kernel32.mutexes.table.values_mut().filter(|mutex| mutex.owner == Some(id)) {
         mutex.owner = None;
         mutex.recursion = 0;
         mutex.abandoned = true;
         if alive {
-            env.kernel.signal(win.core.process, mutex.signal, SignalOp::Add(1))?;
+            env.kernel.signal(process, mutex.signal, SignalOp::Add(1))?;
         }
     }
     Ok(())
@@ -289,17 +294,18 @@ pub(in crate::win) fn thread_exited(win: &mut Windows, env: &mut Env<'_>, id: u3
 /// - 前: `key` のハンドルは表から外した @caller
 /// - 拒む: 待っているスレッドのある mutex の最後のハンドルを閉じることは止める
 /// - 後: ハンドルの数が一つ減り、0 になれば mutex の状態と名前と合図が無くなる @test(sake::mutex mutex::the_default_host_matches_windows) @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 合図を手放せなければ止まる
-pub(in crate::win) fn close(win: &mut Windows, env: &mut Env<'_>, key: MutexKey) -> Result<(), End> {
-    match win.kernel32.objects.closed(Shared::Mutex(key))? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 合図を手放せなければ止まる
+pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<(), End> {
+    let process = ctx.process();
+    match ctx.dll_mut().objects.closed(Shared::Mutex(key))? {
         Closed::Open => Ok(()),
         Closed::Last => {
-            let mutex = win.kernel32.mutexes.table.remove(&key).ok_or(state("閉じる mutex の状態が無い"))?;
+            let mutex = ctx.dll_mut().mutexes.table.remove(&key).ok_or(state("閉じる mutex の状態が無い"))?;
             if mutex.waiters != 0 {
                 return Err(unsupported("CloseHandle", "スレッドが待っている mutex を閉じる"));
             }
-            env.kernel.release_object(win.core.process, mutex.signal)?;
+            ctx.env().kernel.release_object(process, mutex.signal)?;
             Ok(())
         }
     }

@@ -13,12 +13,14 @@
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use crate::win::kernel32::heap;
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// Global と Local のメモリの関数。
 pub static APIS: [Api; 16] = [
@@ -183,14 +185,14 @@ enum Target {
 /// - 拒む: 動かせるブロックの手でも、固定のブロックでもない (NULL、動かせるブロックの中身の指し先を含む) なら `End`
 /// - 後: 動かせるブロックの覚えか、固定のブロック @test(sake::globalmem globalmem::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
-    if let Some(found) = win.kernel32.globals.moveable.get(&handle) {
+fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Target, End> {
+    if let Some(found) = ctx.dll().globals.moveable.get(&handle) {
         return Ok(Target::Moveable(*found));
     }
-    if win.kernel32.globals.owners.contains_key(&handle) {
+    if ctx.dll().globals.owners.contains_key(&handle) {
         return Err(unsupported(api, "動かせるブロックの中身の指し先を手として渡す"));
     }
-    if heap::size_of(win, handle).is_some() {
+    if heap::size_of(ctx, handle).is_some() {
         return Ok(Target::Fixed);
     }
     Err(unsupported(api, "Global・Local のブロックでない手"))
@@ -202,13 +204,13 @@ fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> 
 /// - 前: `handle` は動かせるブロックの手 @caller
 /// - 拒む: 項目へ書けなければ `End` (項目はヒープのブロックなので内部の不変条件の違反)
 /// - 後: 覚えを `block` にし、項目に旗の語と中身の指し先 (捨てたなら 0) を書く @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env — 覚えを変えた後で書く途中で止まる
-fn store(win: &mut Windows, env: &mut Env<'_>, handle: u32, block: Moveable) -> Result<(), End> {
-    win.kernel32.globals.moveable.insert(handle, block);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 覚えを変えた後で書く途中で止まる
+fn store(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Moveable) -> Result<(), End> {
+    ctx.dll_mut().globals.moveable.insert(handle, block);
     let entry = handle.wrapping_sub(4);
-    abi::write_u32(win.core.process, env, Va::new(entry), block.entry())
-        .and_then(|()| abi::write_u32(win.core.process, env, Va::new(handle), block.data.unwrap_or(0)))
+    abi::write_u32(ctx.process(), ctx.env(), Va::new(entry), block.entry())
+        .and_then(|()| abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), block.data.unwrap_or(0)))
         .or_fault()?
         .map_err(|_| crate::win::state("動かせるブロックの項目へ書けない"))
 }
@@ -219,9 +221,9 @@ fn store(win: &mut Windows, env: &mut Env<'_>, handle: u32, block: Moveable) -> 
 /// - 前: なし
 /// - 拒む: 組の扱わない旗、固定のブロックの捨てられる印か DDE の共有の印なら `End`
 /// - 後: 固定なら `bytes` バイト (Global は 0 なら 1) のヒープのブロック、動かせるなら項目と中身 (0 バイトなら捨てたブロック) を置いた手。ZEROINIT なら中身は 0。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — ヒープを足すか項目を書く途中で止まる
-fn alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, flags: u32, bytes: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ヒープを足すか項目を書く途中で止まる
+fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32) -> Result<Reply, End> {
     let api = family.name("GlobalAlloc", "LocalAlloc");
     if flags & !(family.known() & !MODIFY) != 0 {
         return Err(unsupported(api, "動かせる・0 で埋める・捨てられる・DDE の共有の印 以外の旗"));
@@ -235,31 +237,31 @@ fn alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, flags: u3
             Family::Global => bytes.max(1),
             Family::Local => bytes,
         };
-        return match heap::alloc_bytes(win, env, size, zeroed)? {
+        return match heap::alloc_bytes(ctx, size, zeroed)? {
             Some(block) => Ok(Reply::Return(block)),
-            None => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
+            None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
         };
     }
-    let Some(entry) = heap::alloc_bytes(win, env, 8, false)? else {
-        return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0);
+    let Some(entry) = heap::alloc_bytes(ctx, 8, false)? else {
+        return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
     };
     let data = if bytes == 0 {
         None
     } else {
-        match heap::alloc_bytes(win, env, bytes, zeroed)? {
+        match heap::alloc_bytes(ctx, bytes, zeroed)? {
             Some(data) => Some(data),
             None => {
-                heap::free_bytes(win, entry);
-                return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0);
+                heap::free_bytes(ctx, entry);
+                return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
             }
         }
     };
     let handle = entry.wrapping_add(4);
     if let Some(data) = data {
-        win.kernel32.globals.owners.insert(data, handle);
+        ctx.dll_mut().globals.owners.insert(data, handle);
     }
     let block = Moveable { data, size: bytes, locks: 0, discardable: flags & family.discardable() != 0, shared: flags & DDESHARE != 0 };
-    store(win, env, handle, block)?;
+    store(ctx, handle, block)?;
     Ok(Reply::Return(handle))
 }
 
@@ -269,16 +271,16 @@ fn alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, flags: u3
 /// - 前: なし
 /// - 拒む: [`target`] の拒む手、組の扱わない旗、固定のブロックを動かせるブロックにする MODIFY、固定のブロックを 0 バイトにする、動かせる印の無い 0 バイトへの伸縮なら `End`
 /// - 後: MODIFY は動かせるブロックの捨てられる印だけを変えて手を返す (固定のブロックは何も変えない)。固定のブロックは伸縮した指し先 (MOVEABLE なら動かしてよい)。動かせるブロックは、0 バイトなら鍵が無ければ中身を捨て (鍵があれば最後のエラーを変えずに NULL)、捨てたブロックには新しい中身を置き、他は中身を伸縮して (鍵があれば MOVEABLE のときだけ動かしてよい) 手を返す。ZEROINIT なら伸びた所は 0。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 中身を写すか項目を書く途中で止まる
-fn re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32, bytes: u32, flags: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 中身を写すか項目を書く途中で止まる
+fn re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32, bytes: u32, flags: u32) -> Result<Reply, End> {
     let api = family.name("GlobalReAlloc", "LocalReAlloc");
     if flags & !family.known() != 0 {
         return Err(unsupported(api, "動かせる・0 で埋める・変えるだけ・捨てられる・DDE の共有の印 以外の旗"));
     }
     let zeroed = flags & ZEROINIT != 0;
     let may_move = flags & MOVEABLE != 0;
-    match target(win, api, handle)? {
+    match target(ctx, api, handle)? {
         Target::Fixed if flags & MODIFY != 0 => {
             if may_move {
                 return Err(unsupported(api, "固定のブロックを動かせるブロックにする MODIFY"));
@@ -289,13 +291,13 @@ fn re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle
             if bytes == 0 {
                 return Err(unsupported(api, "固定のブロックを 0 バイトにする"));
             }
-            match heap::resize_bytes(win, env, handle, bytes, zeroed, may_move)? {
+            match heap::resize_bytes(ctx, handle, bytes, zeroed, may_move)? {
                 Some(block) => Ok(Reply::Return(block)),
-                None => win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0),
+                None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
             }
         }
         Target::Moveable(block) if flags & MODIFY != 0 => {
-            store(win, env, handle, Moveable { discardable: flags & family.discardable() != 0, ..block })?;
+            store(ctx, handle, Moveable { discardable: flags & family.discardable() != 0, ..block })?;
             Ok(Reply::Return(handle))
         }
         Target::Moveable(block) if bytes == 0 => {
@@ -307,23 +309,23 @@ fn re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle
                 return Ok(Reply::Return(0));
             }
             if let Some(data) = block.data {
-                win.kernel32.globals.owners.remove(&data);
-                heap::free_bytes(win, data);
+                ctx.dll_mut().globals.owners.remove(&data);
+                heap::free_bytes(ctx, data);
             }
-            store(win, env, handle, Moveable { data: None, size: 0, ..block })?;
+            store(ctx, handle, Moveable { data: None, size: 0, ..block })?;
             Ok(Reply::Return(handle))
         }
         Target::Moveable(block) => {
             let moved = match block.data {
-                None => heap::alloc_bytes(win, env, bytes, zeroed)?,
-                Some(data) => heap::resize_bytes(win, env, data, bytes, zeroed, may_move || block.locks == 0)?,
+                None => heap::alloc_bytes(ctx, bytes, zeroed)?,
+                Some(data) => heap::resize_bytes(ctx, data, bytes, zeroed, may_move || block.locks == 0)?,
             };
-            let Some(data) = moved else { return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0) };
+            let Some(data) = moved else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
             if let Some(old) = block.data {
-                win.kernel32.globals.owners.remove(&old);
+                ctx.dll_mut().globals.owners.remove(&old);
             }
-            win.kernel32.globals.owners.insert(data, handle);
-            store(win, env, handle, Moveable { data: Some(data), size: bytes, ..block })?;
+            ctx.dll_mut().globals.owners.insert(data, handle);
+            store(ctx, handle, Moveable { data: Some(data), size: bytes, ..block })?;
             Ok(Reply::Return(handle))
         }
     }
@@ -335,18 +337,18 @@ fn re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle
 /// - 前: なし
 /// - 拒む: NULL でなく [`target`] の拒む手なら `End`
 /// - 後: NULL なら NULL。固定のブロックはその指し先。動かせるブロックは鍵を一つ足して (上限 255 で止まる) 中身の指し先、捨てたブロックは ERROR_DISCARDED で NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 項目を書く途中で止まる
-fn lock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 項目を書く途中で止まる
+fn lock(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
     if handle == 0 {
         return Ok(Reply::Return(0));
     }
-    match target(win, family.name("GlobalLock", "LocalLock"), handle)? {
+    match target(ctx, family.name("GlobalLock", "LocalLock"), handle)? {
         Target::Fixed => Ok(Reply::Return(handle)),
-        Target::Moveable(Moveable { data: None, .. }) => win.fail(env, at.thread, ERROR_DISCARDED, 0),
+        Target::Moveable(Moveable { data: None, .. }) => ctx.fail(ERROR_DISCARDED, 0),
         Target::Moveable(block @ Moveable { data: Some(data), .. }) => {
             let locks = if block.locks == MAX_LOCKS { MAX_LOCKS } else { block.locks.saturating_add(1) };
-            store(win, env, handle, Moveable { locks, ..block })?;
+            store(ctx, handle, Moveable { locks, ..block })?;
             Ok(Reply::Return(data))
         }
     }
@@ -358,19 +360,19 @@ fn lock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u3
 /// - 前: なし
 /// - 拒む: [`target`] の拒む手 (NULL を含む) なら `End`
 /// - 後: 固定のブロックは Global なら TRUE、Local なら ERROR_NOT_LOCKED で FALSE。動かせるブロックは、鍵が無ければ ERROR_NOT_LOCKED で FALSE、鍵を一つ外して残れば TRUE、残らなければ最後のエラーを 0 にして FALSE @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — 項目か最後のエラーを書く途中で止まる
-fn unlock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) -> Result<Reply, End> {
-    match target(win, family.name("GlobalUnlock", "LocalUnlock"), handle)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 項目か最後のエラーを書く途中で止まる
+fn unlock(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
+    match target(ctx, family.name("GlobalUnlock", "LocalUnlock"), handle)? {
         Target::Fixed => match family {
             Family::Global => Ok(Reply::Return(TRUE)),
-            Family::Local => win.fail(env, at.thread, ERROR_NOT_LOCKED, FALSE),
+            Family::Local => ctx.fail(ERROR_NOT_LOCKED, FALSE),
         },
-        Target::Moveable(Moveable { locks: 0, .. }) => win.fail(env, at.thread, ERROR_NOT_LOCKED, FALSE),
+        Target::Moveable(Moveable { locks: 0, .. }) => ctx.fail(ERROR_NOT_LOCKED, FALSE),
         Target::Moveable(block) => {
             let locks = block.locks.saturating_sub(1);
-            store(win, env, handle, Moveable { locks, ..block })?;
-            if locks == 0 { win.fail(env, at.thread, WinError::SUCCESS, FALSE) } else { Ok(Reply::Return(TRUE)) }
+            store(ctx, handle, Moveable { locks, ..block })?;
+            if locks == 0 { ctx.fail(WinError::SUCCESS, FALSE) } else { Ok(Reply::Return(TRUE)) }
         }
     }
 }
@@ -381,16 +383,16 @@ fn unlock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: 
 /// - 前: なし
 /// - 拒む: NULL でなく、動かせるブロックの中身・手でも固定のブロックでもなければ `End`
 /// - 後: NULL は ERROR_INVALID_HANDLE で NULL。動かせるブロックの中身の指し先ならその手、手か固定のブロックならそのもの @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn handle_of(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, pointer: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn handle_of(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, pointer: u32) -> Result<Reply, End> {
     if pointer == 0 {
-        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+        return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    if let Some(handle) = win.kernel32.globals.owners.get(&pointer) {
+    if let Some(handle) = ctx.dll().globals.owners.get(&pointer) {
         return Ok(Reply::Return(*handle));
     }
-    match target(win, family.name("GlobalHandle", "LocalHandle"), pointer)? {
+    match target(ctx, family.name("GlobalHandle", "LocalHandle"), pointer)? {
         Target::Fixed | Target::Moveable(_) => Ok(Reply::Return(pointer)),
     }
 }
@@ -403,10 +405,10 @@ fn handle_of(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, point
 /// - 後: 固定のブロックはヒープの頼まれた大きさ、動かせるブロックは頼まれた大きさ (捨てたなら 0) @test(sake::globalmem globalmem::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn size(win: &Windows, family: Family, handle: u32) -> Result<Reply, End> {
+fn size(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
     let api = family.name("GlobalSize", "LocalSize");
-    match target(win, api, handle)? {
-        Target::Fixed => Ok(Reply::Return(heap::size_of(win, handle).ok_or(crate::win::state("固定のブロックの大きさ"))?)),
+    match target(ctx, api, handle)? {
+        Target::Fixed => Ok(Reply::Return(heap::size_of(ctx, handle).ok_or(crate::win::state("固定のブロックの大きさ"))?)),
         Target::Moveable(block) => Ok(Reply::Return(block.size)),
     }
 }
@@ -419,8 +421,8 @@ fn size(win: &Windows, family: Family, handle: u32) -> Result<Reply, End> {
 /// - 後: 固定のブロックは 0、動かせるブロックは [`Moveable::flags`] @test(sake::globalmem globalmem::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn flags(win: &Windows, family: Family, handle: u32) -> Result<Reply, End> {
-    match target(win, family.name("GlobalFlags", "LocalFlags"), handle)? {
+fn flags(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
+    match target(ctx, family.name("GlobalFlags", "LocalFlags"), handle)? {
         Target::Fixed => Ok(Reply::Return(0)),
         Target::Moveable(block) => Ok(Reply::Return(block.flags(family))),
     }
@@ -432,23 +434,23 @@ fn flags(win: &Windows, family: Family, handle: u32) -> Result<Reply, End> {
 /// - 前: なし
 /// - 拒む: NULL でなく [`target`] の拒む手なら `End`
 /// - 後: NULL は何もせず NULL。固定のブロックは解放、動かせるブロックは鍵があっても中身と項目を解放して NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
-/// - 変える: win.kernel32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn free(win: &mut Windows, family: Family, handle: u32) -> Result<Reply, End> {
+fn free(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
     if handle == 0 {
         return Ok(Reply::Return(0));
     }
-    match target(win, family.name("GlobalFree", "LocalFree"), handle)? {
+    match target(ctx, family.name("GlobalFree", "LocalFree"), handle)? {
         Target::Fixed => {
-            heap::free_bytes(win, handle);
+            heap::free_bytes(ctx, handle);
         }
         Target::Moveable(block) => {
-            win.kernel32.globals.moveable.remove(&handle);
+            ctx.dll_mut().globals.moveable.remove(&handle);
             if let Some(data) = block.data {
-                win.kernel32.globals.owners.remove(&data);
-                heap::free_bytes(win, data);
+                ctx.dll_mut().globals.owners.remove(&data);
+                heap::free_bytes(ctx, data);
             }
-            heap::free_bytes(win, handle.wrapping_sub(4));
+            heap::free_bytes(ctx, handle.wrapping_sub(4));
         }
     }
     Ok(Reply::Return(0))
@@ -461,8 +463,8 @@ fn free(win: &mut Windows, family: Family, handle: u32) -> Result<Reply, End> {
 /// - 拒む: 動かせるブロックでない手 (固定のブロックを含む)、捨てたブロックなら `End` (Windows で測っていない)
 /// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-pub(in crate::win) fn moveable_contents(win: &Windows, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
-    match target(win, api, handle)? {
+pub(in crate::win) fn moveable_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+    match target(ctx, api, handle)? {
         Target::Moveable(Moveable { data: Some(data), size, .. }) => Ok((data, size)),
         Target::Moveable(Moveable { data: None, .. }) => Err(unsupported(api, "捨てた動かせるブロック")),
         Target::Fixed => Err(unsupported(api, "固定のブロック")),
@@ -475,111 +477,111 @@ pub(in crate::win) fn moveable_contents(win: &Windows, api: &'static str, handle
 /// - 前: なし
 /// - 拒む: [`target`] の拒む手なら `End`
 /// - 後: [`free`] と同じに解放する。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: win.kernel32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-pub(in crate::win) fn free_moveable(win: &mut Windows, api: &'static str, handle: u32) -> Result<(), End> {
-    target(win, api, handle)?;
-    free(win, Family::Global, handle).map(|_| ())
+pub(in crate::win) fn free_moveable(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(), End> {
+    target(ctx, api, handle)?;
+    free(ctx, Family::Global, handle).map(|_| ())
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`alloc`] と同じ
 /// - 後: [`alloc`] (Global の組)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — [`alloc`] と同じ
-fn global_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [flags, bytes]: [u32; 2]) -> Result<Reply, End> {
-    alloc(win, env, at, Family::Global, flags, bytes)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`alloc`] と同じ
+fn global_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (u32, u32)) -> Result<Reply, End> {
+    alloc(ctx, Family::Global, flags, bytes)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`alloc`] と同じ
 /// - 後: [`alloc`] (Local の組)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — [`alloc`] と同じ
-fn local_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [flags, bytes]: [u32; 2]) -> Result<Reply, End> {
-    alloc(win, env, at, Family::Local, flags, bytes)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`alloc`] と同じ
+fn local_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (u32, u32)) -> Result<Reply, End> {
+    alloc(ctx, Family::Local, flags, bytes)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`re_alloc`] と同じ
 /// - 後: [`re_alloc`] (Global の組)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — [`re_alloc`] と同じ
-fn global_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, bytes, flags]: [u32; 3]) -> Result<Reply, End> {
-    re_alloc(win, env, at, Family::Global, handle, bytes, flags)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`re_alloc`] と同じ
+fn global_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (u32, u32, u32)) -> Result<Reply, End> {
+    re_alloc(ctx, Family::Global, handle, bytes, flags)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`re_alloc`] と同じ
 /// - 後: [`re_alloc`] (Local の組)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — [`re_alloc`] と同じ
-fn local_re_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, bytes, flags]: [u32; 3]) -> Result<Reply, End> {
-    re_alloc(win, env, at, Family::Local, handle, bytes, flags)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`re_alloc`] と同じ
+fn local_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (u32, u32, u32)) -> Result<Reply, End> {
+    re_alloc(ctx, Family::Local, handle, bytes, flags)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`lock`] と同じ
 /// - 後: [`lock`] (Global の組)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — [`lock`] と同じ
-fn global_lock(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    lock(win, env, at, Family::Global, handle)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`lock`] と同じ
+fn global_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    lock(ctx, Family::Global, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`lock`] と同じ
 /// - 後: [`lock`] (Local の組)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — [`lock`] と同じ
-fn local_lock(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    lock(win, env, at, Family::Local, handle)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`lock`] と同じ
+fn local_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    lock(ctx, Family::Local, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`unlock`] と同じ
 /// - 後: [`unlock`] (Global の組)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — [`unlock`] と同じ
-fn global_unlock(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    unlock(win, env, at, Family::Global, handle)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`unlock`] と同じ
+fn global_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    unlock(ctx, Family::Global, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`unlock`] と同じ
 /// - 後: [`unlock`] (Local の組)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env, win.kernel32 — [`unlock`] と同じ
-fn local_unlock(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    unlock(win, env, at, Family::Local, handle)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`unlock`] と同じ
+fn local_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    unlock(ctx, Family::Local, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`handle_of`] と同じ
 /// - 後: [`handle_of`] (Global の組)
-/// - 変える: env
-/// - 失敗: 変えうる env — [`handle_of`] と同じ
-fn global_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [pointer]: [u32; 1]) -> Result<Reply, End> {
-    handle_of(win, env, at, Family::Global, pointer)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`handle_of`] と同じ
+fn global_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (u32,)) -> Result<Reply, End> {
+    handle_of(ctx, Family::Global, pointer)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`handle_of`] と同じ
 /// - 後: [`handle_of`] (Local の組)
-/// - 変える: env
-/// - 失敗: 変えうる env — [`handle_of`] と同じ
-fn local_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [pointer]: [u32; 1]) -> Result<Reply, End> {
-    handle_of(win, env, at, Family::Local, pointer)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`handle_of`] と同じ
+fn local_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (u32,)) -> Result<Reply, End> {
+    handle_of(ctx, Family::Local, pointer)
 }
 
 /// # 契約
@@ -588,8 +590,8 @@ fn local_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [pointer]: [u32; 1
 /// - 後: [`size`] (Global の組)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn global_size(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    size(win, Family::Global, handle)
+fn global_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    size(ctx, Family::Global, handle)
 }
 
 /// # 契約
@@ -598,8 +600,8 @@ fn global_size(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) ->
 /// - 後: [`size`] (Local の組)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn local_size(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    size(win, Family::Local, handle)
+fn local_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    size(ctx, Family::Local, handle)
 }
 
 /// # 契約
@@ -608,8 +610,8 @@ fn local_size(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> 
 /// - 後: [`flags`] (Global の組)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn global_flags(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    flags(win, Family::Global, handle)
+fn global_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    flags(ctx, Family::Global, handle)
 }
 
 /// # 契約
@@ -618,26 +620,26 @@ fn global_flags(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -
 /// - 後: [`flags`] (Local の組)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn local_flags(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    flags(win, Family::Local, handle)
+fn local_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    flags(ctx, Family::Local, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`free`] と同じ
 /// - 後: [`free`] (Global の組)
-/// - 変える: win.kernel32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn global_free(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    free(win, Family::Global, handle)
+fn global_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    free(ctx, Family::Global, handle)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`free`] と同じ
 /// - 後: [`free`] (Local の組)
-/// - 変える: win.kernel32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn local_free(win: &mut Windows, _: &mut Env<'_>, _: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    free(win, Family::Local, handle)
+fn local_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
+    free(ctx, Family::Local, handle)
 }

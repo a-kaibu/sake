@@ -16,13 +16,15 @@ mod flags;
 
 use kome::ProcessId;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::{Env, Reply};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use cp932::{Encoded, Invalid};
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// コードページの関数。
 pub static APIS: [Api; 6] = [
@@ -112,10 +114,10 @@ fn convertible(api: &'static str, code_page: u32, acp: u32) -> Result<bool, End>
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: 実行の設定の既定の ANSI コードページ (932 か 1252) @test(sake::acp acp::the_default_host_matches_windows)
-/// - 変える: なし
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn get_acp(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(win.core.code_page.number()))
+fn get_acp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.core().code_page.number()))
 }
 
 /// 入力の長さ (`-1` は終わりの 0 まで、終わりの 0 を含む)。
@@ -203,15 +205,15 @@ pub(crate) fn decode_into(bytes: &[u8], how: Decoding, capacity: Option<usize>) 
 /// - 前: なし
 /// - 拒む: 読めない番地と、先頭のバイトで始まる既定の文字は `Unsupported`
 /// - 後: `at` が 0 なら CPINFO の既定の文字、それ以外なら `at` の最初のバイト @test(sake::cp932 cp932::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-fn default_byte(api: &'static str, win: &Windows, env: &mut Env<'_>, at: u32) -> Result<u8, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+fn default_byte(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> Result<u8, End> {
     let [byte, _] = CP932_INFO.default_char;
     if at == 0 {
         return Ok(byte);
     }
     let mut byte = [0];
-    if abi::read_into(win.core.process, env, Va::new(at), &mut byte).or_fault()?.is_err() {
+    if abi::read_into(ctx.process(), ctx.env(), Va::new(at), &mut byte).or_fault()?.is_err() {
         return Err(unsupported(api, "読めない・書けないメモリ"));
     }
     let [byte] = byte;
@@ -272,19 +274,17 @@ fn count(api: &'static str, written: usize) -> Result<u32, End> {
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の MultiByteToWideChar(932) と同じ値・最後のエラーコード・出力先の内容 @test(sake::cp932 cp932::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 出力先へ書いた後に書けないメモリに出会えば、書いた分を残して止める
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力先へ書いた後に書けないメモリに出会えば、書いた分を残して止める
 fn multi_byte_to_wide_char(
-    win: &mut Windows,
-    env: &mut Env<'_>,
-    at: At,
+    ctx: &mut Ctx<'_, '_, Kernel32>,
     [code_page, flags, text, text_len, wide, wide_len]: [u32; 6],
 ) -> Result<Reply, End> {
     const API: &str = "MultiByteToWideChar";
     let wide_room = wide_len.cast_signed();
     let invalid_parameter = text == 0 || text_len == 0 || wide_room < 0 || (wide == 0 && wide_room > 0);
-    if !convertible(API, code_page, win.core.code_page.number())? || invalid_parameter {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    if !convertible(API, code_page, ctx.core().code_page.number())? || invalid_parameter {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     // MB_PRECOMPOSED (0x1) と MB_USEGLYPHCHARS (0x4) は、実機で 932 のどの 1・2 バイトの列も変えなかった。
     let how = match flags {
@@ -292,10 +292,10 @@ fn multi_byte_to_wide_char(
         MB_COMPOSITE => Decoding { invalid: Invalid::Replace, composite: true },
         0x8 | 0x9 | 0xC => Decoding { invalid: Invalid::Fail, composite: false },
         0xA => Decoding { invalid: Invalid::Fail, composite: true },
-        0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x8000_0000 => return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0),
+        0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x8000_0000 => return ctx.fail(WinError::INVALID_FLAGS, 0),
         _ => return Err(unsupported(API, "実機で測っていないフラグ")),
     };
-    let bytes = match read_bytes(win.core.process, env, text, length(API, text_len)?)? {
+    let bytes = match read_bytes(ctx.process(), ctx.env(), text, length(API, text_len)?)? {
         Some(bytes) => bytes,
         None => return Err(unsupported(API, "読めない・書けないメモリ")),
     };
@@ -313,12 +313,12 @@ fn multi_byte_to_wide_char(
     };
     if capacity.is_some() {
         let data: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-        if abi::write_bytes(win.core.process, env, Va::new(wide), &data).or_fault()?.is_err() {
+        if abi::write_bytes(ctx.process(), ctx.env(), Va::new(wide), &data).or_fault()?.is_err() {
             return Err(unsupported(API, "読めない・書けないメモリ"));
         }
     }
     match error {
-        Some(error) => win.fail(env, at.thread, error, 0),
+        Some(error) => ctx.fail(error, 0),
         None => Ok(Reply::Return(count(API, units.len())?)),
     }
 }
@@ -327,46 +327,44 @@ fn multi_byte_to_wide_char(
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の WideCharToMultiByte(932) と同じ値・最後のエラーコード・出力先と used の内容 @test(sake::cp932 cp932::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 出力先へ書いた後に used を書けなければ、書いた分を残して止める
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力先へ書いた後に used を書けなければ、書いた分を残して止める
 fn wide_char_to_multi_byte(
-    win: &mut Windows,
-    env: &mut Env<'_>,
-    at: At,
+    ctx: &mut Ctx<'_, '_, Kernel32>,
     [code_page, flags, wide, wide_len, text, text_len, default_char, used_default]: [u32; 8],
 ) -> Result<Reply, End> {
     const API: &str = "WideCharToMultiByte";
     let text_room = text_len.cast_signed();
     let invalid_parameter = wide == 0 || wide_len == 0 || text_room < 0 || (text == 0 && text_room > 0);
-    if !convertible(API, code_page, win.core.code_page.number())? || invalid_parameter {
-        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
+    if !convertible(API, code_page, ctx.core().code_page.number())? || invalid_parameter {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let Some(flags) = flags::read(API, flags)? else {
-        return win.fail(env, at.thread, WinError::INVALID_FLAGS, 0);
+        return ctx.fail(WinError::INVALID_FLAGS, 0);
     };
-    let units = match read_units(win.core.process, env, wide, length(API, wide_len)?)? {
+    let units = match read_units(ctx.process(), ctx.env(), wide, length(API, wide_len)?)? {
         Some(units) => units,
         None => return Err(unsupported(API, "読めない・書けないメモリ")),
     };
     let best_fit = flags.best_fit(API, &units)?;
-    let default = default_byte(API, win, env, default_char)?;
+    let default = default_byte(API, ctx, default_char)?;
     let capacity = if text_room == 0 { None } else { Some(usize::try_from(text_room).map_err(|_| unsupported(API, "4 GiB を超える変換"))?) };
     if let Some(room) = capacity {
         overlap(API, wide, units.len().saturating_mul(2), text, room)?;
     }
     let Filled { bytes, short, used } = encode_into(&units, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
-    if capacity.is_some() && abi::write_bytes(win.core.process, env, Va::new(text), &bytes).or_fault()?.is_err() {
+    if capacity.is_some() && abi::write_bytes(ctx.process(), ctx.env(), Va::new(text), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     }
     if used_default != 0 {
         let flag = if used { TRUE } else { FALSE };
-        if abi::write_u32(win.core.process, env, Va::new(used_default), flag).or_fault()?.is_err() {
+        if abi::write_u32(ctx.process(), ctx.env(), Va::new(used_default), flag).or_fault()?.is_err() {
             return Err(unsupported(API, "読めない・書けないメモリ"));
         }
     }
     match error {
-        Some(error) => win.fail(env, at.thread, error, 0),
+        Some(error) => ctx.fail(error, 0),
         None => Ok(Reply::Return(count(API, bytes.len())?)),
     }
 }
@@ -453,27 +451,27 @@ fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
 /// - 前: なし
 /// - 拒む: IsDBCSLeadByteEx の扱わない使い方は `Unsupported`
 /// - 後: IsDBCSLeadByteEx(CP_ACP, byte) と同じ値で、最後のエラーを変えない (guest/krkrboot.golden の lead.differ) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — IsDBCSLeadByteEx と同じ
-fn is_dbcs_lead_byte(win: &mut Windows, env: &mut Env<'_>, at: At, [byte]: [u32; 1]) -> Result<Reply, End> {
-    is_dbcs_lead_byte_ex(win, env, at, [ANSI_PAGES[0], byte])
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — IsDBCSLeadByteEx と同じ
+fn is_dbcs_lead_byte(ctx: &mut Ctx<'_, '_, Kernel32>, (byte,): (u32,)) -> Result<Reply, End> {
+    is_dbcs_lead_byte_ex(ctx, (ANSI_PAGES[0], byte))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の IsDBCSLeadByteEx と同じ値と最後のエラーコード @test(sake::cp932 cp932::the_default_host_matches_windows) @test(sake::acp acp::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 最後のエラーコードを書いた後の kome の失敗
-fn is_dbcs_lead_byte_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, byte]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーコードを書いた後の kome の失敗
+fn is_dbcs_lead_byte_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, byte): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IsDBCSLeadByteEx";
     // 引数は BYTE で、上位のバイトは呼ぶ側の残りなので読まない。
     let [byte, ..] = byte.to_le_bytes();
-    let lead = match page(API, code_page, win.core.code_page.number())? {
+    let lead = match page(API, code_page, ctx.core().code_page.number())? {
         Page::Cp932 => cp932::is_lead(byte),
         // 測った CPINFO の LeadByte の範囲 (0 と 0 の組で終わる)。
         Page::Measured(info) => in_lead_ranges(&info.lead_byte, byte),
-        Page::Missing => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE),
+        Page::Missing => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     Ok(Reply::Return(if lead { TRUE } else { FALSE }))
 }
@@ -482,20 +480,20 @@ fn is_dbcs_lead_byte_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の GetCPInfo と同じ値・最後のエラーコード・CPINFO @test(sake::cp932 cp932::the_default_host_matches_windows) @test(sake::acp acp::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — CPINFO を書けなければ止める
-fn get_cp_info(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, info]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — CPINFO を書けなければ止める
+fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetCPInfo";
-    let found = match page(API, code_page, win.core.code_page.number())? {
+    let found = match page(API, code_page, ctx.core().code_page.number())? {
         Page::Cp932 => &CP932_INFO,
         Page::Measured(info) => info,
-        Page::Missing => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE),
+        Page::Missing => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     let mut data = Vec::with_capacity(18);
     data.extend(found.max_char_size.to_le_bytes());
     data.extend(found.default_char);
     data.extend(found.lead_byte);
-    if abi::write_bytes(win.core.process, env, Va::new(info), &data).or_fault()?.is_err() {
+    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(info), &data).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     }
     Ok(Reply::Return(TRUE))

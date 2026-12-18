@@ -6,8 +6,10 @@
 //! c が 0 も -1。最後のエラーは変えない。INT_MIN を含まない数では、正確な商を 0 から遠い側へ丸めた値と同じ。
 
 use crate::end::End;
-use crate::win::api::{Api, At, api};
-use crate::win::{Env, Reply, Windows};
+use crate::win::api::{Api, api};
+use crate::win::Reply;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// MulDiv。
 pub static APIS: [Api; 1] = [
@@ -42,6 +44,6 @@ pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
 /// - 後: [`mul_div`] の値 (最後のエラーは変えない) @test(the_muldiv_scenario_translated_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn mul_div_api(_: &mut Windows, _: &mut Env<'_>, _: At, [a, b, c]: [u32; 3]) -> Result<Reply, End> {
+fn mul_div_api(_: &mut Ctx<'_, '_, Kernel32>, (a, b, c): (u32, u32, u32)) -> Result<Reply, End> {
     Ok(Reply::Return(mul_div(a.cast_signed(), b.cast_signed(), c.cast_signed()).cast_unsigned()))
 }

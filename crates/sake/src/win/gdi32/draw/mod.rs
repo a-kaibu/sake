@@ -40,9 +40,9 @@ use super::Attributes;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
-use crate::win::api::{At, FALSE, TRUE, unsupported};
+use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::user32::Hwnd;
-use crate::win::{Env, Reply, Windows, state};
+use crate::win::{Reply, state};
 
 /// CLR_INVALID。
 const CLR_INVALID: u32 = 0xFFFF_FFFF;

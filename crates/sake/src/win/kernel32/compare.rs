@@ -5,11 +5,13 @@
 //! (ERROR_SUCCESS) にし、それより後の呼び出しは変えない。違う列の並びの順は、Windows の並べ方の重みを実機で
 //! 測るまで扱わない。
 
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use crate::win::kernel32::codepage::{Length, read_bytes};
 use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// 文字列を比べる関数。
 pub static APIS: [Api; 1] = [
@@ -53,11 +55,11 @@ fn length(value: u32) -> Result<Length, End> {
 /// - 前: なし
 /// - 拒む: 読めなければ `Unsupported`
 /// - 後: `len` のバイト (-1 なら終わりの 0 の前まで) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-fn text(win: &Windows, env: &mut Env<'_>, at: u32, len: u32) -> Result<Vec<u8>, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+fn text(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, len: u32) -> Result<Vec<u8>, End> {
     let len = length(len)?;
-    let mut bytes = read_bytes(win.core.process, env, at, len)?.ok_or(unsupported("CompareStringA", "読めない文字列"))?;
+    let mut bytes = read_bytes(ctx.process(), ctx.env(), at, len)?.ok_or(unsupported("CompareStringA", "読めない文字列"))?;
     if let Length::Terminated = len {
         bytes.pop();
     }
@@ -68,9 +70,9 @@ fn text(win: &Windows, env: &mut Env<'_>, at: u32, len: u32) -> Result<Vec<u8>, 
 /// - 前: なし
 /// - 拒む: LOCALE_USER_DEFAULT の他の地域、0・NORM_IGNORECASE の他の比べ方、-1 より小さい長さ、読めない文字列、違うバイトの列は `Unsupported`
 /// - 後: 同じバイトの列なら CSTR_EQUAL。プロセスで最初の呼び出しなら最後のエラーを 0 にする (guest/krkrboot.golden の compare.*) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
-fn compare_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, flags, first, first_len, second, second_len]: [u32; 6]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, first_len, second, second_len): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CompareStringA";
     if locale != LOCALE_USER_DEFAULT {
         return Err(unsupported(API, "LOCALE_USER_DEFAULT の他の地域"));
@@ -78,12 +80,12 @@ fn compare_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, flags
     if flags & !NORM_IGNORECASE != 0 {
         return Err(unsupported(API, "0・NORM_IGNORECASE の他の比べ方"));
     }
-    if text(win, env, first, first_len)? != text(win, env, second, second_len)? {
+    if text(ctx, first, first_len)? != text(ctx, second, second_len)? {
         return Err(unsupported(API, "違うバイトの列"));
     }
-    if win.kernel32.sorting == Sorting::Unready {
-        win.kernel32.sorting = Sorting::Ready;
-        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    if ctx.dll().sorting == Sorting::Unready {
+        ctx.dll_mut().sorting = Sorting::Ready;
+        ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(Reply::Return(CSTR_EQUAL))
 }

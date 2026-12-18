@@ -6,9 +6,11 @@
 
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, api};
-use crate::win::{Env, Reply, Windows};
+use crate::win::api::{Api, api};
+use crate::win::Reply;
 use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// 不可分の操作の関数。
 pub static APIS: [Api; 3] = [
@@ -32,15 +34,16 @@ enum Answer {
 /// - 前: なし
 /// - 拒む: 読めないか書けなければ呼び出し元のスレッドのアクセス違反の返事
 /// - 後: `target` へ `change(前の値)` を書き、`answer` が `New` なら書いた値、`Old` なら前の値を返す。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読んだ後で書けずに止まる
-fn exchange(win: &Windows, env: &mut Env<'_>, at: At, target: u32, change: impl FnOnce(u32) -> u32, answer: Answer) -> Result<Reply, End> {
-    let old = match abi::read_value::<[u8; 4]>(win.core.process, env, Va::new(target)).or_raise(at)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読んだ後で書けずに止まる
+fn exchange(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: impl FnOnce(u32) -> u32, answer: Answer) -> Result<Reply, End> {
+    let at = ctx.at();
+    let old = match abi::read_value::<[u8; 4]>(ctx.process(), ctx.env(), Va::new(target)).or_raise(at)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
     let new = change(old);
-    if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(target), &new.to_le_bytes()).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(target), &new.to_le_bytes()).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(match answer {
@@ -53,28 +56,28 @@ fn exchange(win: &Windows, env: &mut Env<'_>, at: At, target: u32, change: impl 
 /// - 前: なし
 /// - 拒む: 読めないか書けなければアクセス違反の返事
 /// - 後: 1 を足して (32 ビットで回る) 新しい値を返す (guest/krkrboot.golden の increment・increment.wrap・increment.odd) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — [`exchange`] と同じ
-fn interlocked_increment(win: &mut Windows, env: &mut Env<'_>, at: At, [target]: [u32; 1]) -> Result<Reply, End> {
-    exchange(win, env, at, target, |value| value.wrapping_add(1), Answer::New)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`exchange`] と同じ
+fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> Result<Reply, End> {
+    exchange(ctx, target, |value| value.wrapping_add(1), Answer::New)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めないか書けなければアクセス違反の返事
 /// - 後: 1 を引いて (32 ビットで回る) 新しい値を返す (guest/krkrboot.golden の decrement・decrement.wrap) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — [`exchange`] と同じ
-fn interlocked_decrement(win: &mut Windows, env: &mut Env<'_>, at: At, [target]: [u32; 1]) -> Result<Reply, End> {
-    exchange(win, env, at, target, |value| value.wrapping_sub(1), Answer::New)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`exchange`] と同じ
+fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> Result<Reply, End> {
+    exchange(ctx, target, |value| value.wrapping_sub(1), Answer::New)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めないか書けなければアクセス違反の返事
 /// - 後: `value` を書いて前の値を返す (guest/krkrboot.golden の exchange・exchange.odd) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — [`exchange`] と同じ
-fn interlocked_exchange(win: &mut Windows, env: &mut Env<'_>, at: At, [target, value]: [u32; 2]) -> Result<Reply, End> {
-    exchange(win, env, at, target, move |_| value, Answer::Old)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`exchange`] と同じ
+fn interlocked_exchange(ctx: &mut Ctx<'_, '_, Kernel32>, (target, value): (u32, u32)) -> Result<Reply, End> {
+    exchange(ctx, target, move |_| value, Answer::Old)
 }
