@@ -173,3 +173,13 @@ tests = [
     "sake::coinit coinit::any_working_host_matches_windows",
     "sake::coinit coinit::the_default_host_matches_windows",
 ]
+
+[[guard]]
+replaces = "tick-grid"
+keeps = "GetTickCount と GetTickCount64 は時計の割り込み (15.625 ミリ秒) の格子で進み (timeGetTime のミリ秒をそのまま返さない)、GetTickCount64 は 32 ビットの境界で回らず 64 ビットで返す"
+tests = [
+    "sake::tickcount tickcount::any_working_host_matches_windows",
+    "sake::tickcount tickcount::the_default_host_matches_windows",
+    "sake::tickcount64 native_clock_invariants_match_windows",
+    "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap",
+]

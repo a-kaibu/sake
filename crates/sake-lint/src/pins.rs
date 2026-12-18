@@ -151,9 +151,12 @@ fn structure_to_pin(repo: &mut Repo) {
     repo.edit("crates/sake-lint/src/rules.rs", |text| text.replacen("id: \"dup\", kind: crate::Kind::Structure,", "id: \"dup\", kind: crate::Kind::Pin,", 1));
 }
 
-/// 自己試験: 一覧から Pin を一つ落とす。
+/// 自己試験: 一覧から Pin を一つ (注釈でない最初の行を) 落とす。
 fn unlisted_pin(repo: &mut Repo) {
-    repo.edit(PINS, |text| text.replacen("tick-grid\tcrates/sake-lint/src/tickgrid.rs\n", "", 1));
+    repo.edit(PINS, |text| {
+        let first = text.lines().find(|line| !line.starts_with('#') && !line.trim().is_empty()).unwrap_or("");
+        text.replacen(&format!("{first}\n"), "", 1)
+    });
 }
 
 /// 自己試験: 構造の規則のファイルで行を切り出す。
