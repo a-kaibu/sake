@@ -183,3 +183,15 @@ tests = [
     "sake::tickcount64 native_clock_invariants_match_windows",
     "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap",
 ]
+
+[[guard]]
+replaces = "japanese-names"
+keeps = "ファイルの名前は既定の ANSI コードページ (932) で読み (ASCII だけに戻さない)、全てのホスト (偽のホスト・実ホスト・Node) が大文字と小文字を ASCII の外まで畳んで照合する。日本語版 Windows 実機の出力の置き場所は規則 ja-goldens が照合する"
+tests = [
+    "sake-node::node node::node_names_are_matched_with_unicode_case_folding",
+    "sake::native_host native_host::names_are_matched_with_unicode_case_folding",
+    "sake::sjispath sjispath::any_shift_jis_name_is_plain_parts_or_refused",
+    "sake::sjispath sjispath::measured_cases_fold_together",
+    "sake::sjispath sjispath::shift_jis_names_decode_like_windows",
+    "sake::sjispath sjispath::the_japanese_host_matches_japanese_windows",
+]

@@ -175,6 +175,7 @@ sake-node::node node::a_profiled_v8_run_matches_the_plain_run_and_writes_a_profi
 sake-node::node node::a_stopped_run_leaves_no_code_for_the_next_run
 sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
 sake-node::node node::fresh_block_bytes_run_the_same_as_windows
+sake-node::node node::node_names_are_matched_with_unicode_case_folding
 sake-node::node node::repeated_translated_runs_return_every_module_to_javascript
 sake-node::node node::the_audio_scenario_on_node_matches_windows
 sake-node::node node::the_clock_scenario_on_node_matches_windows
@@ -712,6 +713,7 @@ sake::native_host native_host::an_empty_root_is_the_current_directory
 sake::native_host native_host::directory_changes_agree_between_the_native_and_fake_hosts
 sake::native_host native_host::each_open_gets_its_own_token_and_each_run_its_own_identity
 sake::native_host native_host::listings_agree_between_the_native_and_fake_hosts
+sake::native_host native_host::names_are_matched_with_unicode_case_folding
 sake::native_host native_host::opening_follows_the_create_rules
 sake::nls nls::any_working_host_matches_windows
 sake::nls nls::the_default_code_page_is_japanese

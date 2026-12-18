@@ -19,7 +19,6 @@ fast-path-emitted	crates/sake-lint/src/fast.rs
 fast-path-observed	crates/sake-lint/src/fast.rs
 fault-access	crates/sake-lint/src/faults.rs
 insert-menu	crates/sake-lint/src/insertmenu.rs
-japanese-names	crates/sake-lint/src/names.rs
 jit-cache	crates/sake-lint/src/jit.rs
 jit-hot-path	crates/sake-lint/src/jit.rs
 jit-link	crates/sake-lint/src/link.rs

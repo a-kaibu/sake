@@ -89,17 +89,33 @@ mod native_host {
         assert!(host.now().nanos() >= before.nanos().saturating_add(1_000_000), "眠った分だけ時刻が進む");
         assert_eq!(millis(3).nanos(), 3_000_000);
     }
+    /// `names` のどれも、中身のある既存のファイルとして開ける。
+    fn opens_existing(host: &mut NativeHost, names: &[&str]) {
+        let how = OpenHow { read: true, write: false, create: Create::Never, truncate: false };
+        for name in names {
+            let opened = host.open(&HostPath::new(vec![(*name).to_owned()]), how);
+            assert!(matches!(opened, Ok(opened) if opened.existed && opened.len > 0), "{name}: {opened:?}");
+        }
+    }
+
     /// 空の根は現在のディレクトリ (cargo の試験はクレートのディレクトリで走るので Cargo.toml を開ける)。名前だけの
     /// 実行ファイルの `Path::parent` は空の道筋で、前の sake は起動で記憶域を読めずに止まった。大文字と小文字の
     /// 違う名前はディレクトリを読んで探すので、空の道筋のままでは読めずに失敗する。
     #[test]
     fn an_empty_root_is_the_current_directory() {
         let mut host = NativeHost::new(std::path::PathBuf::new());
-        let how = OpenHow { read: true, write: false, create: Create::Never, truncate: false };
-        for name in ["Cargo.toml", "CARGO.toml"] {
-            let opened = host.open(&HostPath::new(vec![name.to_owned()]), how);
-            assert!(matches!(opened, Ok(opened) if opened.existed && opened.len > 0), "{name}: {opened:?}");
-        }
+        opens_existing(&mut host, &["Cargo.toml", "CARGO.toml"]);
+    }
+
+    /// 名前の大文字と小文字は ASCII の外 (全角の英字、アクセントのある文字) も畳んで照合する (Windows の名前の
+    /// 照合と同じ。ASCII だけを畳むと、ゲストが小文字で書いた日本語版の名前を開けない)。
+    #[test]
+    fn names_are_matched_with_unicode_case_folding() {
+        let dir = Scratch::new("native-fold").unwrap();
+        std::fs::write(dir.join("ＤＡＴＡ.txt"), b"wide").unwrap();
+        std::fs::write(dir.join("É.txt"), b"accent").unwrap();
+        let mut host = NativeHost::new(dir.path().to_path_buf());
+        opens_existing(&mut host, &["ｄａｔａ.TXT", "é.txt"]);
     }
 
     /// 要求が無ければ、終端を待つ口は限りまで眠る (要求は受けた時点で終端するので、他に待つものは無い)。
