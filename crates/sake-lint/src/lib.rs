@@ -78,6 +78,7 @@ mod meter;
 mod codepage;
 mod names;
 mod geom_types;
+mod rounding;
 mod kernel_names;
 mod dll_layout;
 mod ctx_needs;

@@ -1,6 +1,7 @@
 //! 楕円の弧の幾何。win32k の角度表・3 次ベジェ・28.4 固定小数点の規則。
 //!
 //! ここでは画素を書かず、弧の制御点と平坦化した点を返す。描画は `draw` が行う。
+use crate::win::division::floor_div;
 
 use super::draw::bezier_flatten_hfd;
 use crate::end::End;
@@ -360,8 +361,8 @@ impl ArcBox {
         let d = (rr, bb);
         let raw_w = (a.0.saturating_sub(bp.0), a.1.saturating_sub(bp.1));
         let raw_h = (bp.0.saturating_sub(c.0), bp.1.saturating_sub(c.1));
-        let w = ((raw_w.0.saturating_add(1)).div_euclid(2), (raw_w.1.saturating_add(1)).div_euclid(2));
-        let h = ((raw_h.0.saturating_add(1)).div_euclid(2), (raw_h.1.saturating_add(1)).div_euclid(2));
+        let w = (floor_div(raw_w.0.saturating_add(1), 2), floor_div(raw_w.1.saturating_add(1), 2));
+        let h = (floor_div(raw_h.0.saturating_add(1), 2), floor_div(raw_h.1.saturating_add(1), 2));
         let center = (c.0.saturating_add(w.0).saturating_add(h.0), c.1.saturating_add(w.1).saturating_add(h.1));
         Self { a, b: bp, c, d, w, h, center }
     }

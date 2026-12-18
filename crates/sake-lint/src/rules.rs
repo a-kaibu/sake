@@ -408,6 +408,7 @@ pub const RULES: &[Rule] = &[
     names::RULE,
     crate::kernel_names::RULE,
     crate::geom_types::RULE,
+    crate::rounding::RULE,
     crate::dll_layout::RULE,
     crate::windows_fields::RULE,
     crate::ctx_needs::RULE,

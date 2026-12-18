@@ -3,6 +3,7 @@
 //! ここでは画素を書かず、開いた折れ線を塗るべき閉じた輪郭へ変える。走査と ROP2 の適用は
 //! `draw` が行う。幾何は WidenPath/GetPath の実機測定と、直接描いた画素への照合で決めた。
 //! 零長さの線では、整数画素の中心に置くペン頂点を 1/16 画素だけ中心へ寄せる。
+use crate::win::division::floor_div;
 
 use core::cmp::Ordering;
 
@@ -84,14 +85,6 @@ fn neg(a: i128) -> i128 {
     a.saturating_neg()
 }
 
-/// 正の除数での床への除算。
-///
-/// # 契約
-/// - 前: `divisor > 0`
-/// - 後: `value / divisor` の床
-fn floor_div(value: i128, divisor: i128) -> i128 {
-    value.div_euclid(divisor)
-}
 
 /// 幅に対応する Hobby pen。6.5 画素以上の扁平な楕円ペンはまだ測っていない。
 ///

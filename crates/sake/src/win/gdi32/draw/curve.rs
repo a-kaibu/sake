@@ -1,4 +1,5 @@
 //! ベジエ曲線: 前進差分 (HFD) による平らな線への分割と PolyBezier。
+use crate::win::division::floor_div;
 
 use crate::win::cases::Gdi32Case;
 use super::*;
@@ -214,7 +215,7 @@ pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i
     if dx == 0 && dy == 0 {
         return Ok(Vec::new());
     }
-    let px = |v: i128| v.div_euclid(16);
+    let px = |v: i128| floor_div(v, 16);
     let x0 = i64::try_from(px(ax.min(bx)).checked_sub(1).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;
     let x1 = i64::try_from(px(ax.max(bx)).checked_add(2).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;
     let y0 = i64::try_from(px(ay.min(by)).checked_sub(1).ok_or(state("線の範囲"))?).map_err(|_| state("線の範囲"))?;

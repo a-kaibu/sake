@@ -3,6 +3,7 @@
 
     use proptest::prelude::*;
     use super::*;
+    use crate::win::division::{ceil_div, floor_div};
 
     fn area() -> impl Strategy<Value = Area> {
         (-8i64..8, -8i64..8, 1i64..6, 1i64..6).prop_map(|(left, top, width, height)| Area { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) })
@@ -65,8 +66,8 @@
         while y <= ymax {
             let crossings = naive_crossings_at(verts, y);
             for (lo, hi) in pair_crossings(&crossings, winding) {
-                let left = clamp64(floor_div128(lo.num, lo.den).saturating_add(1));
-                let right = clamp64(floor_div128(hi.num.saturating_add(hi.den).saturating_sub(1), hi.den));
+                let left = clamp64(floor_div(lo.num, lo.den).saturating_add(1));
+                let right = clamp64(ceil_div(hi.num, hi.den));
                 if right > left {
                     out.push(Area { left, top: y, right, bottom: y.saturating_add(1) });
                 }

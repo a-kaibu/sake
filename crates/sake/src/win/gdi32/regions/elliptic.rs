@@ -2,6 +2,7 @@
 //!
 //! 1 から 40 の幅と高さは Windows 実機で測った行ごとの区間をそのまま使う。
 //! それより大きい幅と高さは、測っていないので整数の楕円式による近似にする。
+use crate::win::division::{ceil_div, floor_div};
 
 /// 測った区間。幅と高さの組ごとに、各行の左端と右端 (排他) を 1 バイトずつ、
 /// 空の行は 0xff 0xff として hex にしたもの。幅が外側で高さが内側。
@@ -64,28 +65,7 @@ fn measured_row(width: i64, height: i64, row: i64) -> Option<Row> {
     Some((i64::from(left), i64::from(right)))
 }
 
-/// 床への除算。
-///
-/// # 契約
-/// - 前: `divisor > 0`
-/// - 後: `value / divisor` を床へ丸めた値
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn div_floor(value: i128, divisor: i128) -> i128 {
-    let q = value.checked_div(divisor).unwrap_or(0);
-    if value.checked_rem(divisor).unwrap_or(0) != 0 && (value < 0) != (divisor < 0) { q.saturating_sub(1) } else { q }
-}
 
-/// 天井への除算。
-///
-/// # 契約
-/// - 前: `divisor > 0`
-/// - 後: `value / divisor` を天井へ丸めた値
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn div_ceil(value: i128, divisor: i128) -> i128 {
-    div_floor(value.saturating_add(divisor).saturating_sub(1), divisor)
-}
 
 /// 測っていない大きさの 1 行を楕円式で近似する。
 ///
@@ -121,8 +101,8 @@ fn approximate_row(width: i64, height: i64, row: i64) -> Option<Row> {
         return None;
     }
     let center = i128::from(width.saturating_sub(2));
-    let left = div_ceil(center.saturating_sub(lo), 2).max(0).min(i128::from(width));
-    let right = div_floor(center.saturating_add(lo), 2).saturating_add(1);
+    let left = ceil_div(center.saturating_sub(lo), 2).max(0).min(i128::from(width));
+    let right = floor_div(center.saturating_add(lo), 2).saturating_add(1);
     let right = right.max(0).min(i128::from(width));
     if right <= left {
         return None;
