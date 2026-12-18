@@ -306,6 +306,37 @@ fn encoded_source(encoded: Encoded) -> String {
     }
 }
 
+/// 型の付いた小さな表を生成し、コンパイル時に元と同じ一枚の表に連結する。
+fn write_encode(out: &mut String, rows: &[(u16, Encoded, Encoded)]) -> std::fmt::Result {
+    let blocks = rows.chunks(256);
+    for (index, block) in blocks.clone().enumerate() {
+        writeln!(out, "\nstatic ENCODE_BLOCK_{index}: [(u16, Encoded, Encoded); {}] = [", block.len())?;
+        for (unit, best, strict) in block {
+            writeln!(out, "    (0x{unit:04x}, {}, {}),", encoded_source(*best), encoded_source(*strict))?;
+        }
+        out.push_str("];\n");
+    }
+    writeln!(out, "\n/// 表にある UTF-16 の一文字の、既定の変換と WC_NO_BEST_FIT_CHARS の変換 (UTF-16 の順)。")?;
+    write!(out, "pub(super) static ENCODE: [(u16, Encoded, Encoded); {}] = ", rows.len())?;
+    if rows.is_empty() {
+        return writeln!(out, "[];");
+    }
+    writeln!(out, "{{\n    let mut rows = [(0, Encoded::Default, Encoded::Default); {}];", rows.len())?;
+    out.push_str("    let remaining = rows.as_mut_slice();\n");
+    let last = blocks.len().saturating_sub(1);
+    for (index, block) in blocks.enumerate() {
+        if index == last {
+            writeln!(out, "    remaining.copy_from_slice(&ENCODE_BLOCK_{index});")?;
+        } else {
+            writeln!(out, "    assert!(remaining.len() >= {});", block.len())?;
+            writeln!(out, "    let (prefix, remaining) = remaining.split_at_mut({});", block.len())?;
+            writeln!(out, "    prefix.copy_from_slice(&ENCODE_BLOCK_{index});")?;
+        }
+    }
+    out.push_str("    rows\n};\n");
+    Ok(())
+}
+
 /// 表を Rust の文として書く。
 fn source(table: &Table) -> Result<String, String> {
     let mut out = String::from("// guest/cp932.golden から crates/sake/build/cp932.rs が作った表。手で書き換えない。\n\n");
@@ -334,12 +365,7 @@ fn source(table: &Table) -> Result<String, String> {
         }
         out.push_str("    ],\n};\n");
     }
-    writeln!(out, "\n/// 表にある UTF-16 の一文字の、既定の変換と WC_NO_BEST_FIT_CHARS の変換 (UTF-16 の順)。\npub(super) static ENCODE: [(u16, Encoded, Encoded); {}] = [", table.encode.len())
-        .map_err(fail)?;
-    for (unit, best, strict) in &table.encode {
-        writeln!(out, "    (0x{unit:04x}, {}, {}),", encoded_source(*best), encoded_source(*strict)).map_err(fail)?;
-    }
-    out.push_str("];\n");
+    write_encode(&mut out, &table.encode).map_err(fail)?;
     writeln!(out, "\n/// MB_COMPOSITE で二つに分かれる文字 (UTF-16 の順)。\npub(super) static COMPOSITE: [(u16, [u16; 2]); {}] = [", table.composite.len()).map_err(fail)?;
     for (unit, [first, second]) in &table.composite {
         writeln!(out, "    (0x{unit:04x}, [0x{first:04x}, 0x{second:04x}]),").map_err(fail)?;
