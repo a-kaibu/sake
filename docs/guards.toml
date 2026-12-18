@@ -266,3 +266,43 @@ tests = [
     "sake::mixer mixer::any_working_host_matches_windows",
     "sake::mixer mixer::the_default_host_matches_windows",
 ]
+
+[[guard]]
+replaces = "measured-indices:dead-dc"
+keeps = "SelectObject は DeleteDC で消した DC を ERROR_INVALID_PARAMETER で断る (guest/fontselect.golden の dead.dc)"
+tests = [
+    "sake::fontselect fontselect::any_working_host_matches_windows",
+    "sake::fontselect fontselect::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "measured-indices:stock-palette"
+keeps = "SelectObject は標準のパレットを ERROR_INVALID_FUNCTION で断る (guest/fontselect.golden の memory.stock15)"
+tests = [
+    "sake::fontselect fontselect::any_working_host_matches_windows",
+    "sake::fontselect fontselect::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "measured-indices:device-object"
+keeps = "装置のビットマップの GetObjectA は 24 以上の大きさでも BITMAP だけを書く (guest/devbitmap.golden の object.dibsection)"
+tests = [
+    "sake::devbitmap devbitmap::any_working_host_matches_windows",
+    "sake::devbitmap devbitmap::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "measured-indices:null-dc-attrs"
+keeps = "NULL の DC の SetBkColor・SetBkMode・SetTextColor などは ERROR_INVALID_HANDLE で失敗の値を返す (guest/dcstate.golden の bkcolor.null_dc)"
+tests = [
+    "sake::dcstate dcstate::any_working_host_matches_windows",
+    "sake::dcstate dcstate::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "logical-fonts:delete-keeps-fonts"
+keeps = "DeleteObject はフォントを表から除かず、消したもの (GetObjectType は OBJ_FONT のまま) にする (guest/fontselect.golden)"
+tests = [
+    "sake::fontselect fontselect::any_working_host_matches_windows",
+    "sake::fontselect fontselect::the_default_host_matches_windows",
+]

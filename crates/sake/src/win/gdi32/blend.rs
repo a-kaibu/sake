@@ -6,10 +6,12 @@ use super::api::dc_ref_of;
 use super::surface::{Depth, Layout};
 use super::{Bitmap, DcState, Dib, Surface};
 use crate::end::End;
-use crate::win::api::{At, FALSE, TRUE, unsupported};
+use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::state;
 
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 /// 1 つの画素の 4 つの道を、割合 127/255 の丸めで混ぜる `(a*x + 127) / 255`。
 ///
@@ -35,19 +37,18 @@ fn scale255(x: u32, scale: u32) -> Option<u32> {
 /// - 前: なし
 /// - 拒む: DC でないハンドル、DIB でない面、32 ビットでない面、範囲を読み書きできなければ `End`
 /// - 後: 混ぜたら TRUE。幅か高さが負なら FALSE、0 なら何もせず TRUE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 11]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(crate) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GdiAlphaBlend";
-    let [dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend] = args;
     if width.cast_signed() < 0 || height.cast_signed() < 0 {
         return Ok(Reply::Return(FALSE));
     }
     if width == 0 || height == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let target = dib_for_blend(win, API, dc_ref_of(win, API, dc)?)?;
-    let source = dib_for_blend(win, API, dc_ref_of(win, API, source_dc)?)?;
+    let target = dib_for_blend(ctx, API, dc_ref_of(ctx.dll(), API, dc)?)?;
+    let source = dib_for_blend(ctx, API, dc_ref_of(ctx.dll(), API, source_dc)?)?;
     if target.layout.depth() != Depth::Rgb32 || source.layout.depth() != Depth::Rgb32 {
         return Err(unsupported(API, "32 ビットでない面"));
     }
@@ -61,7 +62,7 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
     let stride_s = row_bytes(&source.layout)?;
     let sw = i64::from(source.layout.width());
     let _sh = i64::from(source.layout.height());
-    let read_pixel = |win: &Windows, env: &mut Env<'_>, dib: &Dib, stride: usize, row: i64, col: i64, width: i64| -> Result<[u8; 4], End> {
+    let read_pixel = |ctx: &mut Ctx<'_, '_, Gdi>, dib: &Dib, stride: usize, row: i64, col: i64, width: i64| -> Result<[u8; 4], End> {
         if col < 0 || col >= width {
             return Ok([0; 4]);
         }
@@ -69,7 +70,7 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
         let offset = pixel_offset(mem_row, stride, col, 4).ok_or(state("画素の位置"))?;
         let addr = usize::try_from(dib.bits.get()).ok().and_then(|bits| bits.checked_add(offset)).ok_or(state("画素のアドレス"))?;
         let mut pixel = [0u8; 4];
-        let read = abi::read_vec(win.core.process, env, Va::new(u32::try_from(addr).map_err(|_| state("画素のアドレス"))?), 4).or_none()?;
+        let read = abi::read_vec(ctx.core().process, ctx.env(), Va::new(u32::try_from(addr).map_err(|_| state("画素のアドレス"))?), 4).or_none()?;
         if let Some(bytes) = read {
             pixel.copy_from_slice(&bytes);
         }
@@ -82,9 +83,9 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
     let area = BlendArea { x: dx0, y: dy0, width, height, sx: i64::from(sx.cast_signed()), sy: i64::from(sy.cast_signed()), swidth, sheight };
     let spots = blend_spots(&target.layout, target.bits.get(), stride_t, &area)?;
     for (addr, src_x, src_y) in spots {
-            let spx = read_pixel(win, env, &source, stride_s, src_y, src_x, sw)?;
+            let spx = read_pixel(ctx, &source, stride_s, src_y, src_x, sw)?;
             let mut dpx = [0u8; 4];
-            if let Some(bytes) = abi::read_vec(win.core.process, env, Va::new(addr), 4).or_none()? {
+            if let Some(bytes) = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 4).or_none()? {
                 dpx.copy_from_slice(&bytes);
             }
             let [sb, sg, sr, sa0] = spx;
@@ -113,7 +114,7 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
                 };
                 [blend_ch(sb, db)?, blend_ch(sg, dg)?, blend_ch(sr, dr)?, blend_ch(sa0, da)?]
             };
-            abi::write_bytes(win.core.process, env, Va::new(addr), &out).or_unsupported(API, "書けない画素のメモリ")?;
+            abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &out).or_unsupported(API, "書けない画素のメモリ")?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -171,9 +172,9 @@ fn blend_spots(layout: &Layout, bits: u32, stride: usize, area: &BlendArea) -> R
 /// - 前: なし
 /// - 拒む: DC でないハンドル、ビットマップでない面、DIB でないビットマップなら `End`
 /// - 後: その DC が選んでいるビットマップの DIB の写し
-fn dib_for_blend(win: &Windows, api: &'static str, dc: &DcState) -> Result<Dib, End> {
+fn dib_for_blend(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: &DcState) -> Result<Dib, End> {
     let Surface::Bitmap(handle) = dc.surface else { return Err(unsupported(api, "ビットマップでない面")) };
-    let Some(Bitmap::Dib(dib)) = win.gdi32.bitmap(handle) else { return Err(unsupported(api, "DIB でないビットマップ")) };
+    let Some(Bitmap::Dib(dib)) = ctx.dll().bitmap(handle) else { return Err(unsupported(api, "DIB でないビットマップ")) };
     Ok(dib.clone())
 }
 
@@ -213,19 +214,18 @@ fn pixel_offset(mem_row: i64, stride: usize, col: i64, pixel_bytes: usize) -> Op
 /// - 前: なし
 /// - 拒む: DC でないハンドル、ビットマップでない面、DIB でないビットマップ、測っていない深さの面なら `End`
 /// - 後: 写したら TRUE。幅か高さが 0 か負、DC が NULL なら FALSE
-/// - 変える: env
-/// - 失敗: 変えうる env
-pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 11]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(crate) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GdiTransparentBlt";
-    let [dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key] = args;
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
         return Ok(Reply::Return(FALSE));
     }
     if dc == 0 || source_dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = dib_for_blend(win, API, dc_ref_of(win, API, dc)?)?;
-    let source = dib_for_blend(win, API, dc_ref_of(win, API, source_dc)?)?;
+    let target = dib_for_blend(ctx, API, dc_ref_of(ctx.dll(), API, dc)?)?;
+    let source = dib_for_blend(ctx, API, dc_ref_of(ctx.dll(), API, source_dc)?)?;
     if target.layout.depth() != Depth::Rgb32 {
         return Err(unsupported(API, "32 ビットでない転送先"));
     }
@@ -258,7 +258,7 @@ pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, a
             .and_then(|offset| usize::try_from(source.bits.get()).ok()?.checked_add(offset))
             .and_then(|addr| u32::try_from(addr).ok());
         if let Some(source_addr) = source_addr
-            && let Some(bytes) = abi::read_vec(win.core.process, env, Va::new(source_addr), source_bytes).or_none()?
+            && let Some(bytes) = abi::read_vec(ctx.core().process, ctx.env(), Va::new(source_addr), source_bytes).or_none()?
         {
             sb = bytes.first().copied().unwrap_or(0);
             sg = bytes.get(1).copied().unwrap_or(0);
@@ -268,7 +268,7 @@ pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, a
         if u32::from(sb) == kb && u32::from(sg) == kg && u32::from(sr) == kr {
             continue;
         }
-        abi::write_bytes(win.core.process, env, Va::new(addr), &[sb, sg, sr, 0]).or_unsupported(API, "書けない画素のメモリ")?;
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &[sb, sg, sr, 0]).or_unsupported(API, "書けない画素のメモリ")?;
     }
     Ok(Reply::Return(TRUE))
 }

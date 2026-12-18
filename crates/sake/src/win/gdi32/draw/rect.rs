@@ -1,6 +1,8 @@
 //! 矩形の塗り: FillRect・FrameRect・InvertRect。
 
 use super::*;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 /// user32 の FrameRect: 論理の矩形の枠を渡したブラシで塗る (幅は 1 画素、右と下の端は含まない)。
 ///
@@ -8,13 +10,13 @@ use super::*;
 /// - 前: なし
 /// - 拒む: DC でない、ブラシでないハンドル、読めない RECT、`fill` の拒むものは `End`
 /// - 後: 枠をブラシで PATCOPY して 1
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — RECT を読むために借りるか、`fill` に従う
-pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — RECT を読むために借りるか、`fill` に従う
+pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "FrameRect";
-    let target = draw_target(win, API, dc)?;
-    let brush = win.gdi32.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
-    let [left, top, right, bottom] = read_rect(win, env, API, rect)?;
+    let target = draw_target(ctx, API, dc)?;
+    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let [left, top, right, bottom] = read_rect(ctx, API, rect)?;
     // 実機は逆の矩形だと FALSE で何も描かない (kikizake lines-32 の framerect-0)。
     if right < left || bottom < top {
         return Ok(Reply::Return(FALSE));
@@ -29,7 +31,7 @@ pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect,
         Area { left: r.checked_sub(one).ok_or(state("矩形の枠"))?, top: t.checked_add(one).ok_or(state("矩形の枠"))?, right: r, bottom: b.checked_sub(one).ok_or(state("矩形の枠"))? },
     ];
     for area in areas {
-        fill(win, env, API, &target, area, brush, PATCOPY)?;
+        fill(ctx, API, &target, area, brush, PATCOPY)?;
     }
     Ok(Reply::Return(1))
 }
@@ -40,21 +42,21 @@ pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect,
 /// - 前: なし
 /// - 拒む: DC でない、読めない RECT、`paint` の拒むものは `End`
 /// - 後: 矩形の画素をビットごとに反転して 1
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — RECT を読むために借りるか、`paint` に従う
-pub(crate) fn invert_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — RECT を読むために借りるか、`paint` に従う
+pub(crate) fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "InvertRect";
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, API, dc)?;
+    let target = draw_target(ctx, API, dc)?;
     // 実機は逆の矩形でも 1 を返す (kikizake lines-32 の invertrect-1)。FillRect と同じく正規化して反転する。
-    let [left, top, right, bottom] = read_rect_normalized(win, env, API, rect)?;
+    let [left, top, right, bottom] = read_rect_normalized(ctx, API, rect)?;
     let (l, t) = target.dc.device(left, top);
     let (r, b) = target.dc.device(right, bottom);
     let area = Area { left: l, top: t, right: r, bottom: b };
     for part in target.clip.intersect(area).areas() {
-        paint(win, env, &target.pixels, *part, |_, _, old| Ok(!old))?;
+        paint(ctx, &target.pixels, *part, |_, _, old| Ok(!old))?;
     }
     Ok(Reply::Return(1))
 }
@@ -65,19 +67,19 @@ pub(crate) fn invert_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect
 /// - 前: なし
 /// - 拒む: DC でない、システムの色の番号かブラシでないハンドル、読めない RECT、`fill` の拒むものは `End`
 /// - 後: 論理の矩形を装置の座標にし、渡したブラシで PATCOPY して 1
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — RECT を読むために借りるか、`fill` に従う
-pub(crate) fn fill_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — RECT を読むために借りるか、`fill` に従う
+pub(crate) fn fill_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "FillRect";
-    let target = draw_target(win, API, dc)?;
+    let target = draw_target(ctx, API, dc)?;
     if brush <= SYSTEM_COLORS {
         return Err(unsupported(API, "システムの色の番号のブラシ"));
     }
-    let brush = win.gdi32.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
     // 実機は逆の矩形を正規化して塗る (kikizake lines-32 の fillrect-2・fillrect-23)。
-    let [left, top, right, bottom] = read_rect_normalized(win, env, API, rect)?;
+    let [left, top, right, bottom] = read_rect_normalized(ctx, API, rect)?;
     let (x0, y0) = target.dc.device(left, top);
     let (x1, y1) = target.dc.device(right, bottom);
-    fill(win, env, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)?;
+    fill(ctx, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)?;
     Ok(Reply::Return(1))
 }

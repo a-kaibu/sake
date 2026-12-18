@@ -19,6 +19,7 @@ pub mod regions;
 pub mod surface;
 pub(crate) mod text;
 pub(crate) mod wide;
+mod needs;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use draw::draw_bitmap;
@@ -760,3 +761,13 @@ mod proofs;
 
 #[cfg(test)]
 mod state_tests;
+
+impl crate::win::ctx::Dll for Gdi {
+    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
+        (&mut win.gdi32, &mut win.core)
+    }
+
+    fn of(win: &crate::win::Windows) -> &Self {
+        &win.gdi32
+    }
+}

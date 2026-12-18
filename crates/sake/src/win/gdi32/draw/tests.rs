@@ -163,7 +163,7 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
             let color = from_raw(raw, Depth::Rgb32, &[]).unwrap();
             for part in clip.map(|area| area.intersect(layout.bounds()).intersect(rect)) {
                 if !part.is_empty() {
-                    fill_color_device(&mut win, &pixels, bitmap, part, color).unwrap();
+                    fill_color_device(&mut win.gdi32, &pixels, bitmap, part, color).unwrap();
                 }
             }
 
@@ -182,11 +182,11 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
         // 不正な行と、正しい範囲でも末尾の画素が無い帯は、前の画素も書き換えない。
         let color = Rgb { red: 0xF1, green: 0x92, blue: 0x63 };
         let outside = Area { left: 0, top: 0, right: 1, bottom: i64::MAX };
-        assert!(fill_color_device(&mut win, &pixels, bitmap, outside, color).is_err());
+        assert!(fill_color_device(&mut win.gdi32, &pixels, bitmap, outside, color).is_err());
         assert_eq!(win.gdi32.device_mut(bitmap).unwrap().pixels, expected);
         let _ = expected.pop();
         let _ = win.gdi32.device_mut(bitmap).unwrap().pixels.pop();
-        assert!(fill_color_device(&mut win, &pixels, bitmap, layout.bounds(), color).is_err());
+        assert!(fill_color_device(&mut win.gdi32, &pixels, bitmap, layout.bounds(), color).is_err());
         assert_eq!(win.gdi32.device_mut(bitmap).unwrap().pixels, expected);
     }
 }

@@ -1,6 +1,8 @@
 //! 図形: Rectangle・Arc・ArcTo・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
 
 use super::*;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 /// GDI の Rectangle: 枠をペンで、中をブラシで塗る。
 ///
@@ -10,16 +12,15 @@ use super::*;
 /// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 枠をペンの色・中をブラシで塗って TRUE。DC が NULL なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "Rectangle";
-    let [dc, left, top, right, bottom] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, API, dc)?;
-    let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
+    let target = draw_target(ctx, API, dc)?;
+    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
     let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
     let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
     // 逆なら正規化する。幅か高さが 0 なら枠も中も描かず TRUE (kikizake lines-32 の rect-both で測定)。
@@ -29,17 +30,17 @@ pub(in crate::win::gdi32) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: 
         return Ok(Reply::Return(TRUE));
     }
     if pen.style & 0xF == 6 && let Some((width, _, _)) = wide_pen_spec(API, &pen)? {
-        draw_insideframe_rectangle(win, env, API, &target, Area { left: l, top: t, right: r, bottom: b }, &pen, width)?;
+        draw_insideframe_rectangle(ctx, API, &target, Area { left: l, top: t, right: r, bottom: b }, &pen, width)?;
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
-    let brush = selected_brush(win, &target.dc)?;
+    let brush = selected_brush(ctx, &target.dc)?;
     let inset = i64::from(frame.is_some());
     let area = Area { left: l.saturating_add(inset), top: t.saturating_add(inset), right: r.saturating_sub(1), bottom: b.saturating_sub(1) };
     if !matches!(brush, Brush::Hollow) {
-        fill_shape(win, env, API, &target, area, brush)?;
+        fill_shape(ctx, API, &target, area, brush)?;
     }
     if let Some(color) = frame {
         // 枠は角を結ぶ閉じた折れ線: (l,t)→(r-1,t)→(r-1,b-1)→(l,b-1)→(l,t)。
@@ -47,7 +48,7 @@ pub(in crate::win::gdi32) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: 
         let right_edge = r.saturating_sub(1);
         let bottom_edge = b.saturating_sub(1);
         for ((x0, y0), (x1, y1)) in [((l, t), (right_edge, t)), ((right_edge, t), (right_edge, bottom_edge)), ((right_edge, bottom_edge), (l, bottom_edge)), ((l, bottom_edge), (l, t))] {
-            draw_line(win, env, &target, (x0, y0), (x1, y1), color)?;
+            draw_line(ctx, &target, (x0, y0), (x1, y1), color)?;
         }
     }
     Ok(Reply::Return(TRUE))
@@ -58,14 +59,14 @@ pub(in crate::win::gdi32) fn rectangle(win: &mut Windows, env: &mut Env<'_>, _: 
 /// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
 /// - 後: 弧・弦・扇を描いて TRUE。NULL の DC なら FALSE @test(sake::gdiarc gdiarc::the_gdiarc_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, args: [u32; 9], kind: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 9], kind: u32) -> Result<Reply, End> {
     let [dc, left, top, right, bottom, sx, sy, ex, ey] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, api, dc)?;
+    let target = draw_target(ctx, api, dc)?;
     let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
     let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
     let (xs, ys) = target.dc.device(sx.cast_signed(), sy.cast_signed());
@@ -73,8 +74,8 @@ pub(super) fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static
     if r <= l || b <= t {
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(win, api, &target.pixels, &target.dc)?;
-    let brush = selected_brush(win, &target.dc)?;
+    let frame = pen_frame(ctx, api, &target.pixels, &target.dc)?;
+    let brush = selected_brush(ctx, &target.dc)?;
     let (arc_start, arc_end) = if target.dc.attributes.arc_direction == 2 { ((xe, ye), (xs, ys)) } else { ((xs, ys), (xe, ye)) };
     let mut geometry = arc::arc_geometry(api, l, t, r, b, arc_start, arc_end)?;
     if target.dc.attributes.arc_direction == 2 {
@@ -90,11 +91,11 @@ pub(super) fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static
         }
         if !matches!(brush, Brush::Hollow) {
             let rows = fixed_polygon_rows(std::slice::from_ref(&outline), target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
-            fill_fixed_rows(win, env, api, &target, &rows, brush)?;
+            fill_fixed_rows(ctx, api, &target, &rows, brush)?;
         }
     }
     if let Some(color) = frame {
-        paint_fixed_polyline(win, env, &target, &outline, color)?;
+        paint_fixed_polyline(ctx, &target, &outline, color)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -105,10 +106,10 @@ pub(super) fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static
 /// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
 /// - 後: 弧を引いて TRUE。NULL の DC なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
-    draw_arc_shape(win, env, "Arc", args, 0)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    draw_arc_shape(ctx, "Arc", [dc, left, top, right, bottom, sx, sy, ex, ey], 0)
 }
 
 /// GDI の ArcTo: 楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。
@@ -120,15 +121,14 @@ pub(in crate::win::gdi32) fn arc(win: &mut Windows, env: &mut Env<'_>, _: At, ar
 /// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
 /// - 後: 線と弧を引いて位置を終点にして TRUE。NULL の DC なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn arc_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ArcTo";
-    let [dc, left, top, right, bottom, sx, sy, ex, ey] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target0 = draw_target(win, API, dc)?;
+    let target0 = draw_target(ctx, API, dc)?;
     let (l, t) = target0.dc.device(left.cast_signed(), top.cast_signed());
     let (r, b) = target0.dc.device(right.cast_signed(), bottom.cast_signed());
     let (xs, ys) = target0.dc.device(sx.cast_signed(), sy.cast_signed());
@@ -141,12 +141,12 @@ pub(in crate::win::gdi32) fn arc_to(win: &mut Windows, env: &mut Env<'_>, _: At,
     if target0.dc.attributes.arc_direction == 2 {
         geometry.flattened.reverse();
     }
-    if let Some(color) = pen_frame(win, API, &target0.pixels, &target0.dc)? {
+    if let Some(color) = pen_frame(ctx, API, &target0.pixels, &target0.dc)? {
         let pos = target0.dc.attributes.position;
         let (px, py) = target0.dc.device(pos[0], pos[1]);
         let mut line = vec![(px.saturating_mul(16), py.saturating_mul(16))];
         line.extend(geometry.flattened.iter().copied());
-        paint_fixed_polyline(win, env, &target0, &line, color)?;
+        paint_fixed_polyline(ctx, &target0, &line, color)?;
     }
     let end_fixed = if target0.dc.attributes.arc_direction == 2 { geometry.controls.first() } else { geometry.controls.last() };
     if let Some(&(xfix, yfix)) = end_fixed {
@@ -154,7 +154,7 @@ pub(in crate::win::gdi32) fn arc_to(win: &mut Windows, env: &mut Env<'_>, _: At,
             i32::try_from(xfix.div_euclid(16).saturating_add(i64::from(target0.dc.window.0)).saturating_sub(i64::from(target0.dc.viewport.0))).unwrap_or(0),
             i32::try_from(yfix.div_euclid(16).saturating_add(i64::from(target0.dc.window.1)).saturating_sub(i64::from(target0.dc.viewport.1))).unwrap_or(0),
         ];
-        if let Some(current) = win.gdi32.dc_state_mut(Hgdi(dc)) {
+        if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
             current.attributes.position = logical;
         }
     }
@@ -167,10 +167,10 @@ pub(in crate::win::gdi32) fn arc_to(win: &mut Windows, env: &mut Env<'_>, _: At,
 /// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
 /// - 後: 測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn chord(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
-    draw_arc_shape(win, env, "Chord", args, 1)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn chord(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    draw_arc_shape(ctx, "Chord", [dc, left, top, right, bottom, sx, sy, ex, ey], 1)
 }
 
 /// GDI の Pie: 楕円の弧と中心への線で囲んだ中を塗り、輪郭をペンで引く。
@@ -179,10 +179,10 @@ pub(in crate::win::gdi32) fn chord(win: &mut Windows, env: &mut Env<'_>, _: At, 
 /// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
 /// - 後: 測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn pie(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
-    draw_arc_shape(win, env, "Pie", args, 2)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn pie(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    draw_arc_shape(ctx, "Pie", [dc, left, top, right, bottom, sx, sy, ex, ey], 2)
 }
 
 /// 楕円のベジェの制御点が辺から入る距離 `value × (7 − 4√2) / divisor` の床。
@@ -421,14 +421,14 @@ pub(super) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: b
 /// - 前: `target` は用意済み
 /// - 拒む: 中空でないブラシを作れない、帯を読み書きできなければ `End`
 /// - 後: 行ごとの区間を塗る。中空なら何もしない
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn fill_fixed_rows(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], brush: Brush) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn fill_fixed_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], brush: Brush) -> Result<(), End> {
     if matches!(brush, Brush::Hollow) {
         return Ok(());
     }
     let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
-    fill_fixed_rows_pattern(win, env, target, rows, &pat)
+    fill_fixed_rows_pattern(ctx, target, rows, &pat)
 }
 
 /// 28.4 の走査で得た行の区間を、用意済みの模様で塗る。
@@ -437,15 +437,15 @@ pub(super) fn fill_fixed_rows(win: &mut Windows, env: &mut Env<'_>, api: &'stati
 /// - 前: `target` は用意済み
 /// - 拒む: 帯を読み書きできなければ `End`
 /// - 後: 行ごとの区間を DC の ROP2 で塗る
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn fill_fixed_rows_pattern(win: &mut Windows, env: &mut Env<'_>, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], pat: &Pattern) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn fill_fixed_rows_pattern(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], pat: &Pattern) -> Result<(), End> {
     for (y, spans) in rows {
         for (left, right) in spans {
             let area = Area { left: *left, top: *y, right: *right, bottom: y.checked_add(1).ok_or(state("図形の行"))? };
             for part in target.clip.intersect(area).areas() {
                 let part = *part;
-                paint(win, env, &target.pixels, part, |px, py, old| Ok(scan_fill_value(target, px, pat.at(px, py), old)))?;
+                paint(ctx, &target.pixels, part, |px, py, old| Ok(scan_fill_value(target, px, pat.at(px, py), old)))?;
             }
         }
     }
@@ -458,15 +458,15 @@ pub(super) fn fill_fixed_rows_pattern(win: &mut Windows, env: &mut Env<'_>, targ
 /// - 前: `line` は 28.4 固定小数点の閉じた折れ線。`frame` はペンの色 (PS_NULL なら `None`)
 /// - 拒む: 中空でないブラシを作れない、座標の計算か帯の読み書きが失敗すれば `End`
 /// - 後: 平坦化した形を走査線で塗り、輪郭を grid intersect quantization の線で書く
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 前の画素を書いた後で止まる
-pub(super) fn fill_and_stroke_fixed(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, line: &[(i64, i64)], brush: Brush, frame: Option<u32>) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
+pub(super) fn fill_and_stroke_fixed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, line: &[(i64, i64)], brush: Brush, frame: Option<u32>) -> Result<(), End> {
     if !matches!(brush, Brush::Hollow) {
         let rows = fixed_polygon_rows(std::slice::from_ref(&line), target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()));
-        fill_fixed_rows(win, env, api, target, &rows, brush)?;
+        fill_fixed_rows(ctx, api, target, &rows, brush)?;
     }
     if let Some(color) = frame {
-        paint_fixed_polyline(win, env, target, line, color)?;
+        paint_fixed_polyline(ctx, target, line, color)?;
     }
     Ok(())
 }
@@ -477,13 +477,13 @@ pub(super) fn fill_and_stroke_fixed(win: &mut Windows, env: &mut Env<'_>, api: &
 /// - 前: `points` は 28.4 固定小数点の連なった頂点
 /// - 拒む: 座標の計算か帯の読み書きが失敗すれば `End`
 /// - 後: 隣り合う点を grid intersect quantization の線で書く
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn paint_fixed_polyline(win: &mut Windows, env: &mut Env<'_>, target: &Target, points: &[(i64, i64)], color: u32) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn paint_fixed_polyline(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, points: &[(i64, i64)], color: u32) -> Result<(), End> {
     for pair in points.windows(2) {
         let (Some(&a), Some(&b)) = (pair.first(), pair.get(1)) else { continue };
         for (x, y) in giq_line_spots(a, b)? {
-            paint_pixel(win, env, target, x, y, color)?;
+            paint_pixel(ctx, target, x, y, color)?;
         }
     }
     Ok(())
@@ -502,15 +502,14 @@ pub(super) fn paint_fixed_polyline(win: &mut Windows, env: &mut Env<'_>, target:
 /// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で中を塗り枠を引いて TRUE。DC が NULL なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 5]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "Ellipse";
-    let [dc, left, top, right, bottom] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, API, dc)?;
+    let target = draw_target(ctx, API, dc)?;
     let (l0, t0) = target.dc.device(left.cast_signed(), top.cast_signed());
     let (r0, b0) = target.dc.device(right.cast_signed(), bottom.cast_signed());
     let (l, r) = (l0.min(r0), l0.max(r0));
@@ -520,8 +519,8 @@ pub(in crate::win::gdi32) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At
     if width <= 0 || height <= 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
-    let brush = selected_brush(win, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let brush = selected_brush(ctx, &target.dc)?;
     if frame.is_none() {
         if matches!(brush, Brush::Hollow) {
             return Ok(Reply::Return(TRUE));
@@ -533,7 +532,7 @@ pub(in crate::win::gdi32) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At
                 right: l.saturating_add(x1),
                 bottom: t.saturating_add(row).saturating_add(1),
             };
-            fill(win, env, API, &target, area, brush, PATCOPY)?;
+            fill(ctx, API, &target, area, brush, PATCOPY)?;
         }
         return Ok(Reply::Return(TRUE));
     }
@@ -541,7 +540,7 @@ pub(in crate::win::gdi32) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At
         return Ok(Reply::Return(TRUE));
     };
     let line = flatten_ellipse_fixed(API, points)?;
-    fill_and_stroke_fixed(win, env, API, &target, &line, brush, frame)?;
+    fill_and_stroke_fixed(ctx, API, &target, &line, brush, frame)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -553,30 +552,29 @@ pub(in crate::win::gdi32) fn ellipse(win: &mut Windows, env: &mut Env<'_>, _: At
 /// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で中を塗り枠を引いて TRUE。DC が NULL なら FALSE。角が 0x0 なら Rectangle と同じ
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 7]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, corner_w, corner_h): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RoundRect";
-    let [dc, left, top, right, bottom, corner_w, corner_h] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
     if corner_w == 0 || corner_h == 0 {
-        return rectangle(win, env, at, [dc, left, top, right, bottom]);
+        return rectangle(ctx, (dc, left, top, right, bottom));
     }
-    let target = draw_target(win, API, dc)?;
+    let target = draw_target(ctx, API, dc)?;
     let (l, t) = target.dc.device(left.cast_signed(), top.cast_signed());
     let (r, b) = target.dc.device(right.cast_signed(), bottom.cast_signed());
     if r <= l || b <= t {
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
-    let brush = selected_brush(win, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let brush = selected_brush(ctx, &target.dc)?;
     let line = arc::roundrect_geometry(API, l, t, r, b, (corner_w.cast_signed(), corner_h.cast_signed()))?;
     let mut outline = line;
     if let Some(first) = outline.first().copied() {
         outline.push(first);
     }
-    fill_and_stroke_fixed(win, env, API, &target, &outline, brush, frame)?;
+    fill_and_stroke_fixed(ctx, API, &target, &outline, brush, frame)?;
     Ok(Reply::Return(TRUE))
 }

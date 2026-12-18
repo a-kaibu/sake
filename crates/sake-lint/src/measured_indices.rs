@@ -46,20 +46,15 @@ const PATH_RS: &str = "crates/sake/src/win/kernel32/path.rs";
 const FOLDERS_RS: &str = "crates/sake/src/win/kernel32/folders.rs";
 const DOSTIME_RS: &str = "crates/sake/src/win/kernel32/dostime.rs";
 const RESCURSOR_RS: &str = "crates/sake/src/win/user32/rescursor.rs";
-const OBJECT_RS: &str = "crates/sake/src/win/gdi32/object.rs";
 const FINDRES_RS: &str = "crates/sake/src/win/kernel32/findres.rs";
-const ATTRS_RS: &str = "crates/sake/src/win/gdi32/attrs.rs";
 const FONTLIST_RS: &str = "crates/sake/src/win/gdi32/text/fontlist.rs";
-const GDI_API_RS: &str = "crates/sake/src/win/gdi32/api.rs";
 
 /// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 58] = [
+const KEEPS: [(&str, &str, &str); 54] = [
     (BUILD_RS, "guest.join(\"fontenum.932.txt\")", "932 の設定の書体の列挙の表を日本語の Windows で測った guest/fontenum.932.txt から作らない"),
     (BUILD_RS, "guest.join(\"fontenum.golden\")", "書体の列挙の表を guest/fontenum.golden から作らない"),
     (FONTLIST_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "fontlist.rs が測った書体の列挙の表を読まない"),
     (GDI_RS, "font: stock(SYSTEM_FONT)", "DC の作成時のフォントが SYSTEM_FONT でない (guest/fontselect.golden の memory.first・screen.first)"),
-    (GDI_API_RS, "if win.gdi32.is_dead_dc(Hgdi(dc)) {", "SelectObject が DeleteDC で消した DC を ERROR_INVALID_PARAMETER で断らない (guest/fontselect.golden の dead.dc)"),
-    (GDI_API_RS, "if win.gdi32.is_stock(object) && matches!(win.gdi32.get(object), Some(Object::Palette(_))) {", "SelectObject が標準のパレットを ERROR_INVALID_FUNCTION で断らない (guest/fontselect.golden の memory.stock15)"),
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -107,10 +102,8 @@ const KEEPS: [(&str, &str, &str); 58] = [
     (RESCURSOR_RS, "Ok(word(group, GROUP_HEADER.saturating_add(12)))", "資源のカーソルの組の一つだけの項目を、書いた大きさに関わらず使わない (guest/rescursor.golden の krkr.form)"),
     (RESCURSOR_RS, "Hash::Number => hashed_id(digits)", "FindResourceA が # に続く十進の数を番号として読まない (guest/findres.golden の find.hash_type)"),
     (DEVICE_RS, "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "白黒のビットマップへの灰色のブラシが市松の網かけにならない (guest/devbitmap.golden の mono.blt.gray)"),
-    (OBJECT_RS, "Shape::Device(words) => return device_bitmap_object(win, env, &words, size, out),", "装置のビットマップの GetObjectA が 24 以上の大きさで BITMAP だけを書かない (guest/devbitmap.golden の object.dibsection)"),
     (FINDRES_RS, "return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);", "LoadResource の NULL の HRSRC が ERROR_INVALID_PARAMETER にならない (guest/findres.golden の load.null)"),
     (BUILD_RS, "indexed::system_colors(&fs::read_to_string(&dcstate)?)", "GetSysColor の表を guest/dcstate.golden から作らない"),
-    (ATTRS_RS, "return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);", "NULL の DC の SetBkColor・SetBkMode・SetTextColor が ERROR_INVALID_HANDLE にならない (guest/dcstate.golden の bkcolor.null_dc)"),
     (SPECIAL_RS, "win.set_last_error(env, at.thread, WinError::NO_TOKEN)?;", "SHGetSpecialFolderPathA の成功が最後のエラーを ERROR_NO_TOKEN にしない (guest/krkrpaths.golden の personal)"),
 ];
 
@@ -333,10 +326,6 @@ fn gray_solid(repo: &mut Repo) {
     repo.edit(DEVICE_RS, |text| text.replace("MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, WHITE]),"));
 }
 
-/// 自己試験: 装置のビットマップを DIB と同じ大きさの規則で書く。
-fn device_as_dib(repo: &mut Repo) {
-    repo.edit(OBJECT_RS, |text| text.replace("Shape::Device(words) => return device_bitmap_object(win, env, &words, size, out),", "Shape::Device(words) => words,"));
-}
 
 /// 自己試験: NULL の HRSRC を拒む。
 fn null_info_refused(repo: &mut Repo) {
@@ -348,10 +337,6 @@ fn hand_syscolors(repo: &mut Repo) {
     repo.edit(BUILD_RS, |text| text.replace("indexed::system_colors(&fs::read_to_string(&dcstate)?)", "Ok::<String, String>(String::new())"));
 }
 
-/// 自己試験: NULL の DC を DC でないハンドルとして拒む。
-fn null_dc_refused(repo: &mut Repo) {
-    repo.edit(ATTRS_RS, |text| text.replace("return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);", "return Err(unsupported(api, \"NULL の DC\"));"));
-}
 
 /// 自己試験: 根の属性を拒む。
 fn root_refused(repo: &mut Repo) {
@@ -389,17 +374,9 @@ fn gui_font_first(repo: &mut Repo) {
     repo.edit(GDI_RS, |text| text.replace("font: stock(SYSTEM_FONT)", "font: stock(17)"));
 }
 
-/// 自己試験: 消した DC を DC でないハンドルとして断る。
-fn dead_dc_unsupported(repo: &mut Repo) {
-    repo.edit(GDI_API_RS, |text| text.replace("if win.gdi32.is_dead_dc(Hgdi(dc)) {", "if false {"));
-}
 
-/// 自己試験: 標準のパレットも Unsupported にする。
-fn stock_palette_refused(repo: &mut Repo) {
-    repo.edit(GDI_API_RS, |text| text.replace("if win.gdi32.is_stock(object) && matches!(win.gdi32.get(object), Some(Object::Palette(_))) {", "if false {"));
-}
 
-pub(crate) const BREAKS: [fn(&mut Repo); 43] = [hand_fonts, gui_font_first, dead_dc_unsupported, stock_palette_refused, hand_table, no_include, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, device_as_dib, null_info_refused, hand_syscolors, null_dc_refused];
+pub(crate) const BREAKS: [fn(&mut Repo); 39] = [hand_fonts, gui_font_first, hand_table, no_include, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, null_info_refused, hand_syscolors];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

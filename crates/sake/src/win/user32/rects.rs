@@ -32,7 +32,7 @@ pub static APIS: [Api; 10] = [
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる
 fn read_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<[i32; 4], End> {
-    match read_rect_16(win, env, at, addr)? {
+    match read_rect_16(win.core.process, env, at, addr)? {
         Ok(words) => Ok(words),
         Err(_) => Err(unsupported(api, "読めない RECT")),
     }

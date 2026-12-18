@@ -11,9 +11,11 @@ use kome::Resource;
 
 use super::{Life, Object};
 use crate::end::End;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 /// ペンの関数。
 pub static APIS: [Api; 3] = [
@@ -101,11 +103,11 @@ impl Pen {
 /// - 前: なし
 /// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-/// - 変える: win.gdi32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn make(win: &mut Windows, api: &'static str, style: u32, width: i32, color: u32) -> Result<Reply, End> {
+fn make(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, style: u32, width: i32, color: u32) -> Result<Reply, End> {
     let pen = Pen::made(style, width, color).ok_or(unsupported(api, "測っていない線の種類"))?;
-    insert_pen(win, pen)
+    insert_pen(ctx, pen)
 }
 
 /// ペンを登録してハンドルを返す。
@@ -114,10 +116,10 @@ fn make(win: &mut Windows, api: &'static str, style: u32, width: i32, color: u32
 /// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: ペンのハンドル (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-/// - 変える: win.gdi32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn insert_pen(win: &mut Windows, pen: Pen) -> Result<Reply, End> {
-    let handle = win.gdi32.insert(Object::Pen(pen, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
+fn insert_pen(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen) -> Result<Reply, End> {
+    let handle = ctx.dll_mut().insert(Object::Pen(pen, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -125,25 +127,26 @@ fn insert_pen(win: &mut Windows, pen: Pen) -> Result<Reply, End> {
 /// - 前: なし
 /// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-/// - 変える: win.gdi32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn create_pen(win: &mut Windows, _: &mut Env<'_>, _: At, [style, width, color]: [u32; 3]) -> Result<Reply, End> {
-    make(win, "CreatePen", style, width.cast_signed(), color)
+fn create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, color): (u32, u32, u32)) -> Result<Reply, End> {
+    make(ctx, "CreatePen", style, width.cast_signed(), color)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 読めない LOGPEN は access violation。他は線の種類・太さの x・色から測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-fn create_pen_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [logical]: [u32; 1]) -> Result<Reply, End> {
-    let bytes = match abi::read_value::<[u8; 16]>(win.core.process, env, Va::new(logical)).or_raise(at)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let bytes = match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(logical)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
     let [s0, s1, s2, s3, w0, w1, w2, w3, _, _, _, _, c0, c1, c2, c3] = bytes;
-    make(win, "CreatePenIndirect", u32::from_le_bytes([s0, s1, s2, s3]), i32::from_le_bytes([w0, w1, w2, w3]), u32::from_le_bytes([c0, c1, c2, c3]))
+    make(ctx, "CreatePenIndirect", u32::from_le_bytes([s0, s1, s2, s3]), i32::from_le_bytes([w0, w1, w2, w3]), u32::from_le_bytes([c0, c1, c2, c3]))
 }
 
 /// GDI の ExtCreatePen。化粧のペンは線の種類 0 から 5 と 8 (PS_ALTERNATE) で太さは 1 のみ、
@@ -155,15 +158,15 @@ fn create_pen_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [logical]: 
 /// - 前: なし
 /// - 拒む: 読めない LOGBRUSH、単色でないブラシ、利用者の模様の指定なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 化粧で種類や太さの合わないものは NULL と ERROR_INVALID_PARAMETER。他はペンを作ってハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 読むために借りる
-fn ext_create_pen(win: &mut Windows, env: &mut Env<'_>, at: At, [style, width, brush, style_count, user_style]: [u32; 5]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count, user_style): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "ExtCreatePen";
-    let invalid = |win: &mut Windows, env: &mut Env<'_>| win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     if style_count != 0 || user_style != 0 {
         return Err(unsupported(API, "利用者の模様の指定"));
     }
-    let [brush_style, color, _] = match abi::read_value::<[u32; 3]>(win.core.process, env, Va::new(brush)).or_raise(at)? {
+    let [brush_style, color, _] = match abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), Va::new(brush)).or_raise(at)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
@@ -175,11 +178,11 @@ fn ext_create_pen(win: &mut Windows, env: &mut Env<'_>, at: At, [style, width, b
     if !geometric {
         // 化粧のペン: 種類 0 から 5 と 8、太さは 1 のみ。
         if !(kind <= 5 || kind == 8) || style & !0xF != 0 || width != 1 {
-            return invalid(win, env);
+            return ctx.fail(WinError::INVALID_PARAMETER, 0);
         }
     }
     let color = if kind == PS_NULL { 0 } else { color };
-    insert_pen(win, Pen { style, width, color, ext: kind != PS_NULL })
+    insert_pen(ctx, Pen { style, width, color, ext: kind != PS_NULL })
 }
 
 /// GetObjectA のペン: LOGPEN を書く。
@@ -188,9 +191,9 @@ fn ext_create_pen(win: &mut Windows, env: &mut Env<'_>, at: At, [style, width, b
 /// - 前: なし
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 出力先が NULL なら 16。大きさが 16 より小さければ何も書かずに 0。他は LOGPEN の 16 バイトを書いて 16 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, pen: Pen, size: u32, out: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(super) fn pen_object(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen, size: u32, out: u32) -> Result<Reply, End> {
     if pen.ext {
         // ExtCreatePen のペン (PS_NULL 以外): EXTLOGPEN。16 バイト (LOGPEN) では 0、24 バイトなら書いて 24。
         const EXTLOGPEN_LEN: u32 = 24;
@@ -200,7 +203,7 @@ pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, pen: Pen, size: u32, 
         if size < EXTLOGPEN_LEN {
             return Ok(Reply::Return(0));
         }
-        abi::write_bytes(win.core.process, env, Va::new(out), &pen.extlogpen()).or_unsupported("GetObjectA", "書けない出力先")?;
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &pen.extlogpen()).or_unsupported("GetObjectA", "書けない出力先")?;
         return Ok(Reply::Return(EXTLOGPEN_LEN));
     }
     if out == 0 {
@@ -209,6 +212,6 @@ pub(super) fn pen_object(win: &Windows, env: &mut Env<'_>, pen: Pen, size: u32, 
     if size < LOGPEN_LEN {
         return Ok(Reply::Return(0));
     }
-    abi::write_bytes(win.core.process, env, Va::new(out), &pen.logpen()).or_unsupported("GetObjectA", "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &pen.logpen()).or_unsupported("GetObjectA", "書けない出力先")?;
     Ok(Reply::Return(LOGPEN_LEN))
 }

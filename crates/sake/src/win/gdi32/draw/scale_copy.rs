@@ -2,23 +2,20 @@
 
 use std::ops::Range;
 
-use super::{Area, Depth, Layout, Pixels, SRCCOPY, ScaledBlit, Windows, band_range, scaled_span};
+use super::{Area, Depth, Layout, Pixels, SRCCOPY, ScaledBlit, band_range, scaled_span};
 use crate::guest::host_len;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 /// # 契約
 /// - 前: `part` は転送先の矩形と clip の重なり
 /// - 後: 対応する拡大転送では書き込みと描画印を付けて真、それ以外は偽
-/// - 変える: win.user32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-pub(super) fn copy_window(win: &mut Windows, job: &ScaledBlit<'_>, part: Area) -> bool {
+pub(super) fn copy_window(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>, part: Area) -> bool {
     let Pixels::Window { hwnd, layout } = job.target.pixels else { return false };
     let Some(plan) = CopyRows::new(job, part, layout) else { return false };
-    let Some(window) = win.user32.windows.get_mut(&hwnd) else { return false };
-    if !plan.apply(&mut window.surface) {
-        return false;
-    }
-    window.drawn = true;
-    true
+    crate::win::gdi32::needs::try_draw_window(ctx, hwnd, |surface| plan.apply(surface))
 }
 
 /// 各軸の写像と書き込める範囲を先に確かめた 32 ビット面の行転送。

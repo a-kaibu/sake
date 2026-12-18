@@ -7,7 +7,7 @@
 //! 表と台帳の一致を確かめる。
 
 
-use kome::ThreadId;
+use kome::{ProcessId, ThreadId};
 
 use super::abi::{self, Guest};
 use super::{Env, Reply, Windows};
@@ -214,8 +214,8 @@ pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
 /// - 後: [左, 上, 右, 下]。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::gdirect gdirect::the_gdirect_scenario_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(crate) fn read_rect_16(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
-    let bytes = match abi::read_value::<[u8; 16]>(win.core.process, env, Va::new(addr)).or_raise(at)? {
+pub(crate) fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
+    let bytes = match abi::read_value::<[u8; 16]>(process, env, Va::new(addr)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
     };
