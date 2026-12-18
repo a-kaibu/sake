@@ -18,7 +18,7 @@ use super::Version;
 pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Result<Named, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::kernel32::folders::read_path(win, env, at, api, name)
+    crate::win::kernel32::folders::read_path(&mut Ctx::new(win, env, at), api, name)
 }
 
 /// kernel32 の覚えている実行ファイルのファイルの名前 (パスの最後の部分)。

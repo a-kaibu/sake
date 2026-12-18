@@ -300,7 +300,7 @@ pub(in crate::win::gdi32) fn get_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, regio
 /// - 拒む: なし
 /// - 後: 待つものが無いので TRUE
 /// - 変える: なし
-pub(in crate::win::gdi32) fn gdi_flush(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+pub(in crate::win::gdi32) fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End> {
     // 描画は関数の中で DIB のメモリへ書き終えているので、待つものは無い。
     Ok(Reply::Return(TRUE))
 }

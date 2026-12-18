@@ -7,12 +7,14 @@
 //! MSVC6 の C 実行時ライブラリは起動で、ANSI コードページの 256 バイトを UTF-16 にして種類と写しを引く。
 
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, TRUE, api, unsupported};
+use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::kernel32::codepage::{Length, read_units};
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 include!(concat!(env!("OUT_DIR"), "/ctype_table.rs"));
 
@@ -145,11 +147,11 @@ fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
 /// - 前: なし
 /// - 拒む: 書けなければ `Ok(false)`。kome の失敗は `End`
 /// - 後: `at` から `units` を書いた @test(sake::casemap casemap::the_default_host_matches_windows) @test(sake::ctype ctype::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn write_units(win: &Windows, env: &mut Env<'_>, at: u32, units: &[u16]) -> Result<bool, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn write_units(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, units: &[u16]) -> Result<bool, End> {
     let bytes: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-    Ok(abi::write_bytes(win.core.process, env, Va::new(at), &bytes).or_fault()?.is_ok())
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &bytes).or_fault()?.is_ok())
 }
 
 /// 測った誤りの一つ。二つ以上なら、実機で順を測っていないので止める。
@@ -176,9 +178,9 @@ fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<Wi
 /// - 前: なし
 /// - 拒む: 測っていない種類、-2 より小さい長さ、測っていない誤りの組、読めない・書けないメモリ、一部だけ重なる入れ物なら `End`
 /// - 後: 列の単位ごとに実機で測った種類の値を書いて TRUE (長さ -1・-2 は終わりの 0 まで、0 の値も書く。最後のエラーは変えない)。NULL の列・NULL の出力先・長さ 0・列と同じ出力先は FALSE と ERROR_INVALID_PARAMETER、測った誤った種類 (0・3・5・6・7・8・0x10) は FALSE と ERROR_INVALID_FLAGS (何も書かない) @test(sake::ctype ctype::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_string_type_w(win: &mut Windows, env: &mut Env<'_>, at: At, [kind, text, len, types]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetStringTypeW";
     let known = match kind {
         1 => Some(Kind::Ctype1),
@@ -195,16 +197,16 @@ fn get_string_type_w(win: &mut Windows, env: &mut Env<'_>, at: At, [kind, text, 
         (known.is_none(), WinError::INVALID_FLAGS),
     ];
     if let Some(error) = one_error(API, &invalid)? {
-        return win.fail(env, at.thread, error, 0);
+        return ctx.fail(error, 0);
     }
     let kind = known.ok_or(crate::win::state("確かめた種類"))?;
-    let units = read_units(win.core.process, env, text, length(API, len)?)?.ok_or(unsupported(API, "読めない・書けないメモリ"))?;
+    let units = read_units(ctx.process(), ctx.env(), text, length(API, len)?)?.ok_or(unsupported(API, "読めない・書けないメモリ"))?;
     let bytes = units.len().saturating_mul(2);
     if overlaps(text, bytes, types, bytes) {
         return Err(unsupported(API, "一部だけ重なる入れ物"));
     }
     let values: Vec<u16> = units.iter().map(|&unit| look(kind.table(), unit)).collect();
-    if !write_units(win, env, types, &values)? {
+    if !write_units(ctx, types, &values)? {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     }
     Ok(Reply::Return(TRUE))
@@ -214,9 +216,9 @@ fn get_string_type_w(win: &mut Windows, env: &mut Env<'_>, at: At, [kind, text, 
 /// - 前: なし
 /// - 拒む: 測っていないフラグ (LCMAP_TITLECASE などの組) とロケール、-2 より小さい長さ、大きさを問わない 0 の入れ物、測っていない誤りの組、読めない・書けないメモリ、一部だけ重なる入れ物なら `End`
 /// - 後: 列 (長さ -1・-2 は終わりの 0 まで、0 も含む) の単位ごとに実機で測った写しをして、入れ物の長さ 0 なら要る数を、他は書いた数を返す (最後のエラーは変えない。列と同じ入れ物も書ける)。入れ物が足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。NULL の列・長さ 0・負の入れ物の長さ・NULL の入れ物・測った誤ったロケール (0x12345) は 0 と ERROR_INVALID_PARAMETER、測った誤ったフラグ (0・0x80000000) は 0 と ERROR_INVALID_FLAGS @test(sake::casemap casemap::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn lc_map_string_w(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, flags, text, len, dest, room]: [u32; 6]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn lc_map_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, text, len, dest, room): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LCMapStringW";
     let case = match flags {
         LCMAP_LOWERCASE => Some(Case::Lower),
@@ -237,13 +239,13 @@ fn lc_map_string_w(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, flags,
         (case.is_none(), WinError::INVALID_FLAGS),
     ];
     if let Some(error) = one_error(API, &invalid)? {
-        return win.fail(env, at.thread, error, 0);
+        return ctx.fail(error, 0);
     }
     let case = case.ok_or(crate::win::state("確かめたフラグ"))?;
     if dest != 0 && room == 0 {
         return Err(unsupported(API, "大きさを問わない 0 の入れ物"));
     }
-    let units = read_units(win.core.process, env, text, length(API, len)?)?.ok_or(unsupported(API, "読めない・書けないメモリ"))?;
+    let units = read_units(ctx.process(), ctx.env(), text, length(API, len)?)?.ok_or(unsupported(API, "読めない・書けないメモリ"))?;
     let mapped: Vec<u16> = units.iter().map(|&unit| map(case, unit)).collect();
     let count = u32::try_from(mapped.len()).map_err(|_| unsupported(API, "4 GiB を超える列"))?;
     let Ok(room) = usize::try_from(room) else { return Err(unsupported(API, "4 GiB を超える列")) };
@@ -251,13 +253,13 @@ fn lc_map_string_w(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, flags,
         return Ok(Reply::Return(count));
     }
     if room < mapped.len() {
-        return win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, 0);
+        return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
     let bytes = mapped.len().saturating_mul(2);
     if dest != text && overlaps(text, bytes, dest, bytes) {
         return Err(unsupported(API, "一部だけ重なる入れ物"));
     }
-    if !write_units(win, env, dest, &mapped)? {
+    if !write_units(ctx, dest, &mapped)? {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     }
     Ok(Reply::Return(count))

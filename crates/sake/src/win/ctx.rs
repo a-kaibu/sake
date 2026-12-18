@@ -8,8 +8,8 @@
 //! sake-lint の規則 ctx-needs が `whole` をそこの外で呼ばないことを確かめる。
 //!
 //! 引数はスタックの 4 バイトの語から [`FromArg`] で型に変える。表の行の引数の数は処理の関数の
-//! 引数の組の長さ ([`Args::COUNT`]) から決まる。古い形 `fn(&mut Windows, &mut Env, At, [u32; N])` も
-//! [`Handle`] で表に置け、DLL を一つずつこの形へ移す。
+//! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
+//! `Windows` 全体を取る処理の関数は書けない。
 
 use core::marker::PhantomData;
 
@@ -386,9 +386,6 @@ const fn arg_byte(count: usize) -> u8 {
     low
 }
 
-/// 古い形の処理の関数 (`fn(&mut Windows, &mut Env, At, [u32; N])`) の印。
-pub(crate) struct Raw<const N: usize>;
-
 /// 文脈の形の処理の関数 (`fn(&mut Ctx<D>, A)`) の印。
 pub(crate) struct Typed<D, A>(PhantomData<fn() -> (D, A)>);
 
@@ -410,18 +407,6 @@ pub(crate) trait Handle<M>: Copy {
 
 /// 表と違う数の引数。
 const WRONG_COUNT: End = End::Broken(Broken::State("引数の数が表と違う"));
-
-impl<F, const N: usize> Handle<Raw<N>> for F
-where
-    F: Copy + Fn(&mut Windows, &mut Env<'_>, At, [u32; N]) -> Result<Reply, End>,
-{
-    const ARGS: u8 = arg_byte(N);
-
-    fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
-        let words = call.args.try_into().map_err(|_| WRONG_COUNT)?;
-        self(win, env, At { thread: call.thread, eip: call.eip }, words)
-    }
-}
 
 impl<F, D: Dll, A: Args> Handle<Typed<D, A>> for F
 where

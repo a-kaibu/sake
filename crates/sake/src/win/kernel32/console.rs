@@ -5,11 +5,13 @@
 //! コンソールの出来事 (Ctrl+C・Ctrl+Break・閉じること) を起こさないので、登録した関数は呼ばれない
 //! (guest/signal.golden)。
 
-use crate::win::api::{Api, At, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// コンソールの制御の関数。
 pub static APIS: [Api; 1] = [
@@ -53,16 +55,16 @@ impl Console {
 /// - 前: なし
 /// - 拒む: 最後のエラーを書けなければ失敗
 /// - 後: NULL なら印を `add` にして TRUE。登録は TRUE。登録していない関数を外せば FALSE と ERROR_INVALID_PARAMETER。成功は最後のエラーを変えない @test(sake::signal signal::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn set_console_ctrl_handler(win: &mut Windows, env: &mut Env<'_>, at: At, [handler, add]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn set_console_ctrl_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (handler, add): (u32, u32)) -> Result<Reply, End> {
     let add = add != 0;
     if handler == 0 {
-        win.kernel32.console.ignore_ctrl_c = add;
+        ctx.dll_mut().console.ignore_ctrl_c = add;
         return Ok(Reply::Return(TRUE));
     }
-    if win.kernel32.console.set(Va::new(handler), add) {
+    if ctx.dll_mut().console.set(Va::new(handler), add) {
         return Ok(Reply::Return(TRUE));
     }
-    win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE)
+    ctx.fail(WinError::INVALID_PARAMETER, FALSE)
 }

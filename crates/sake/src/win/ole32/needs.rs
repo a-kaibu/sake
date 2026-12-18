@@ -13,10 +13,12 @@ use super::Ole32;
 /// - 前: なし
 /// - 拒む: 動かせるブロックでない手、捨てたブロックなら `End`
 /// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::olepicture olepicture::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-pub(super) fn moveable_contents(ctx: &Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
-    global::moveable_contents(ctx.view(), api, handle)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
+pub(super) fn moveable_contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::moveable_contents(&Ctx::new(win, env, at), api, handle)
 }
 
 /// 動かせるブロック `handle` を GlobalFree と同じく解放する (流れの Release の fDeleteOnRelease)。
@@ -26,7 +28,9 @@ pub(super) fn moveable_contents(ctx: &Ctx<'_, '_, Ole32>, api: &'static str, han
 /// - 拒む: 動かせるブロックでない手なら `End`
 /// - 後: ブロックを解放した。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 確かめた後で解放の途中で止まる
 pub(super) fn free_moveable(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(), End> {
-    global::free_moveable(ctx.whole().0, api, handle)
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::free_moveable(&mut Ctx::new(win, env, at), api, handle)
 }

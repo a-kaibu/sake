@@ -11,10 +11,10 @@ const CALLS: &str = "crates/sake/src/win/calls.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
 const KEEPS: [(&str, &str, &str); 5] = [
-    (SYNC, "env.kernel.signal(win.core.process, wake, SignalOp::Set(1))?;", "抜けたスレッドが、待つスレッドを起こさない"),
-    (SYNC, "WaitOutcome::Signaled { .. } => enter(win, env, at, cs, true),", "起こされたスレッドが入り直さない"),
-    (CALLS, "let reply = super::kernel32::sync::woken(self, env, at, cs, outcome)?;", "セクションの待ちが解けても、入り直しを経ずに戻る"),
-    (CALLS, "super::kernel32::sync::abandon(self, cs)?;", "待ったまま終わったスレッドを、待つスレッドに数え続ける"),
+    (SYNC, "ctx.env().kernel.signal(process, wake, SignalOp::Set(1))?;", "抜けたスレッドが、待つスレッドを起こさない"),
+    (SYNC, "WaitOutcome::Signaled { .. } => enter(ctx, cs, true),", "起こされたスレッドが入り直さない"),
+    (CALLS, "let reply = super::kernel32::sync::woken(&mut ctx::Ctx::new(self, env, at), cs, outcome)?;", "セクションの待ちが解けても、入り直しを経ずに戻る"),
+    (CALLS, "super::kernel32::sync::abandon(&mut self.kernel32, cs)?;", "待ったまま終わったスレッドを、待つスレッドに数え続ける"),
     (CALLS, "self.kernel32.sections.clear();", "終わったプロセスのセクションの状態が残る"),
 ];
 
@@ -32,17 +32,17 @@ pub(crate) const BREAKS: [fn(&mut Repo); 3] = [no_signal, no_retry, no_abandon];
 
 /// 自己試験: 抜けても起こさない。
 fn no_signal(repo: &mut Repo) {
-    repo.edit(SYNC, |text| text.replace(&["env.kernel.signal(win.core.process, wake, SignalOp::", "Set(1))?;"].concat(), "let _ = wake;"));
+    repo.edit(SYNC, |text| text.replace(&["ctx.env().kernel.signal(process, wake, SignalOp::", "Set(1))?;"].concat(), "let _ = wake;"));
 }
 
 /// 自己試験: 起こされたら入り直さずに戻る。
 fn no_retry(repo: &mut Repo) {
-    repo.edit(SYNC, |text| text.replace(&["WaitOutcome::Signaled { .. } => enter(win, env, at, cs, ", "true),"].concat(), "WaitOutcome::Signaled { .. } => Ok(Reply::Return(0)),"));
+    repo.edit(SYNC, |text| text.replace(&["WaitOutcome::Signaled { .. } => enter(ctx, cs, ", "true),"].concat(), "WaitOutcome::Signaled { .. } => Ok(Reply::Return(0)),"));
 }
 
 /// 自己試験: 待ったまま終わったスレッドを数え続ける。
 fn no_abandon(repo: &mut Repo) {
-    repo.edit(CALLS, |text| text.replace(&["super::kernel32::sync::abandon(self, ", "cs)?;"].concat(), "let _ = cs;"));
+    repo.edit(CALLS, |text| text.replace(&["super::kernel32::sync::abandon(&mut self.kernel32, ", "cs)?;"].concat(), "let _ = cs;"));
 }
 
 /// 規則。

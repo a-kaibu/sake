@@ -17,9 +17,11 @@ use kome::ProcessId;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::{Env, Reply};
 use crate::end::End;
 use crate::guest::Va;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
 
 /// グローバルのアトム。
 pub static APIS: [Api; 4] = [
@@ -261,18 +263,19 @@ fn classify(api: &'static str, text: Vec<u8>) -> Result<Named, End> {
 /// - 前: なし
 /// - 拒む: [`read_atom_name`] の拒む名前、番号が尽きるか参照の数があふれれば `End`
 /// - 後: 名前の誤りはそのエラーで 0。NULL は 0、整数のアトムはその数 (最後のエラーは変えない)。名前は [`Atoms::add`] の番号 @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
-fn global_add_atom_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+fn global_add_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "GlobalAddAtomA";
-    match read_atom_name(win.core.process, env, at, API, name)? {
+    match read_atom_name(ctx.process(), ctx.env(), at, API, name)? {
         Named::Null => Ok(Reply::Return(0)),
         Named::Integer(atom) => Ok(Reply::Return(u32::from(atom))),
-        Named::Text(text) => match win.kernel32.atoms.add(&text) {
+        Named::Text(text) => match ctx.dll_mut().atoms.add(&text) {
             Some(atom) => Ok(Reply::Return(u32::from(atom))),
             None => Err(unsupported(API, "アトムの番号か参照の数が尽きた")),
         },
-        Named::Fail(error) => win.fail(env, at.thread, error, 0),
+        Named::Fail(error) => ctx.fail(error, 0),
         Named::Raise(reply) => Ok(reply),
     }
 }
@@ -283,18 +286,19 @@ fn global_add_atom_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32;
 /// - 前: なし
 /// - 拒む: [`read_atom_name`] の拒む名前、MAKEINTATOM、整数のアトムにならない "#" と数字、空か長すぎる名前なら `End`
 /// - 後: 整数のアトムはその数、名前は大文字と小文字を区別しない [`Atoms::find`] の番号 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND で 0 @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
-fn global_find_atom_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+fn global_find_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "GlobalFindAtomA";
     if name >> 16 == 0 {
         return Err(unsupported(API, "MAKEINTATOM の名前"));
     }
-    match read_atom_name(win.core.process, env, at, API, name)? {
+    match read_atom_name(ctx.process(), ctx.env(), at, API, name)? {
         Named::Integer(atom) => Ok(Reply::Return(u32::from(atom))),
-        Named::Text(text) => match win.kernel32.atoms.find(&text) {
+        Named::Text(text) => match ctx.dll().atoms.find(&text) {
             Some(atom) => Ok(Reply::Return(u32::from(atom))),
-            None => win.fail(env, at.thread, WinError::FILE_NOT_FOUND, 0),
+            None => ctx.fail(WinError::FILE_NOT_FOUND, 0),
         },
         Named::Null | Named::Fail(_) => Err(unsupported(API, "アトムにならない名前")),
         Named::Raise(reply) => Ok(reply),
@@ -307,9 +311,10 @@ fn global_find_atom_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32
 /// - 前: なし
 /// - 拒む: アトム 0、負の大きさ、名前より小さい大きさの整数のアトム、書けない出力先なら `End`
 /// - 後: 名前の長さより大きい大きさなら名前と NUL を書いて長さ。1 から長さまでなら大きさ - 1 バイトと NUL を、0 なら何も書かず ERROR_MORE_DATA で 0。消えた番号は ERROR_INVALID_HANDLE で 0。整数のアトムの名前は "#10 進" @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 名前か最後のエラーを書く途中で止まる
-fn global_get_atom_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [atom, buffer, size]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
+fn global_get_atom_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (atom, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "GlobalGetAtomNameA";
     let atom = low_word(atom);
     let Ok(size) = usize::try_from(size.cast_signed()) else {
@@ -318,9 +323,9 @@ fn global_get_atom_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [atom, b
     let name = match atom {
         0 => return Err(unsupported(API, "アトム 0")),
         atom if atom < FIRST_STRING_ATOM => format!("#{atom}").into_bytes(),
-        atom => match win.kernel32.atoms.name(atom) {
+        atom => match ctx.dll().atoms.name(atom) {
             Some(name) => name.to_vec(),
-            None => return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),
+            None => return ctx.fail(WinError::INVALID_HANDLE, 0),
         },
     };
     let fits = size > name.len();
@@ -328,17 +333,17 @@ fn global_get_atom_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [atom, b
         return Err(unsupported(API, "名前より小さい大きさの整数のアトム"));
     }
     let Some(kept) = size.checked_sub(1) else {
-        return win.fail(env, at.thread, WinError::MORE_DATA, 0);
+        return ctx.fail(WinError::MORE_DATA, 0);
     };
     let mut bytes: Vec<u8> = name.iter().copied().take(kept).collect();
     bytes.push(0);
-    if abi::write_bytes(win.core.process, env, Va::new(buffer), &bytes).or_raise(at)?.is_err() {
+    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(buffer), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
     if fits {
         return Ok(Reply::Return(u32::try_from(name.len()).unwrap_or(u32::MAX)));
     }
-    win.fail(env, at.thread, WinError::MORE_DATA, 0)
+    ctx.fail(WinError::MORE_DATA, 0)
 }
 
 /// GlobalDeleteAtom。
@@ -347,14 +352,14 @@ fn global_get_atom_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [atom, b
 /// - 前: なし
 /// - 拒む: アトム 0 なら `End`
 /// - 後: 整数のアトムは何もしない。生きている名前のアトムは [`Atoms::delete`]。どちらも 0 (最後のエラーは変えない)。消えた番号は ERROR_INVALID_HANDLE で 0 @test(the_atoms_scenario_translated_matches_windows)
-/// - 変える: env, win.kernel32
-/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn global_delete_atom(win: &mut Windows, env: &mut Env<'_>, at: At, [atom]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn global_delete_atom(ctx: &mut Ctx<'_, '_, Kernel32>, (atom,): (u32,)) -> Result<Reply, End> {
     const API: &str = "GlobalDeleteAtom";
     match low_word(atom) {
         0 => Err(unsupported(API, "アトム 0")),
         atom if atom < FIRST_STRING_ATOM => Ok(Reply::Return(0)),
-        atom if win.kernel32.atoms.delete(atom) => Ok(Reply::Return(0)),
-        _ => win.fail(env, at.thread, WinError::INVALID_HANDLE, 0),
+        atom if ctx.dll_mut().atoms.delete(atom) => Ok(Reply::Return(0)),
+        _ => ctx.fail(WinError::INVALID_HANDLE, 0),
     }
 }

@@ -12,7 +12,7 @@
 
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::kernel32::codepage::ansi;
 use crate::win::error::WinError;
 use crate::win::{Env, PAGE, Reply, Windows, state};
@@ -20,6 +20,9 @@ use crate::end::End;
 use crate::guest::align_up;
 use kome::Resource;
 use crate::win::api::CURRENT_PROCESS;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::needs;
 
 /// プロセスの名前とコマンド行の関数。
 pub static APIS: [Api; 8] = [
@@ -104,7 +107,7 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 基底が `module` の読み込んだモジュールが無ければ `None`
     /// - 後: 0 か実行ファイルの基底なら実行ファイルのパスの ANSI のバイト、そうでなければそのモジュールのパス (ASCII) のバイト
-    fn module_path(&self, module: u32) -> Option<&[u8]> {
+    pub(in crate::win) fn module_path(&self, module: u32) -> Option<&[u8]> {
         if module == 0 || module == self.core.image_base {
             return Some(&self.kernel32.process_text.exe_ansi);
         }
@@ -117,8 +120,8 @@ impl Windows {
 /// - 拒む: なし
 /// - 後: 置いたコマンド行の番地を返す
 /// - 変える: なし
-fn get_command_line_a(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(win.kernel32.process_text.command_line))
+fn get_command_line_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+    Ok(Reply::Return(ctx.dll().process_text.command_line))
 }
 
 /// Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を
@@ -128,11 +131,12 @@ fn get_command_line_a(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -
 /// - 前: なし
 /// - 拒む: パスやバッファの大きさを表せなければ `End`
 /// - 後: 無いモジュールは MOD_NOT_FOUND で 0。収まれば 0 で終えて書き、長さを返して最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と INSUFFICIENT_BUFFER。書けなければ例外
-/// - 変える: env
-/// - 失敗: 変えうる env — バッファへ書いた後、最後のエラーを書く途中で止まる
-fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, buffer, size]: [u32; 3]) -> Result<Reply, End> {
-    let Some(path) = win.module_path(module) else {
-        return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — バッファへ書いた後、最後のエラーを書く途中で止まる
+fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let Some(path) = needs::module_path(ctx, module) else {
+        return ctx.fail(WinError::MOD_NOT_FOUND, 0);
     };
     let mut text = path.to_vec();
     let length = u32::try_from(text.len()).map_err(|_| state("パスの長さ"))?;
@@ -141,16 +145,16 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
         text.truncate(usize::try_from(size.saturating_sub(1)).map_err(|_| state("バッファの大きさ"))?);
     }
     if size != 0
-        && let Err(reply) = abi::write_c_string(win.core.process, env, Va::new(buffer), &text).or_raise(at)?
+        && let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), Va::new(buffer), &text).or_raise(at)?
     {
         return Ok(reply);
     }
     if fits {
         // 成功は最後のエラーを 0 にする (guest/process.golden の module.error)。
-        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+        ctx.set_last_error(WinError::SUCCESS)?;
         return Ok(Reply::Return(length));
     }
-    win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, size)
+    ctx.fail(WinError::INSUFFICIENT_BUFFER, size)
 }
 
 /// 起動の情報を書く。
@@ -159,15 +163,16 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
 /// - 前: なし
 /// - 拒む: 書けなければ例外
 /// - 後: cb は 68、lpDesktop と lpTitle は置いた名前とパス、dwFlags は STARTF_USESTDHANDLES、標準のハンドルは `GetStdHandle` と同じ、他は 0 @test(sake::modules modules::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
-    let [input, output, error] = win.kernel32.std_handles;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let [input, output, error] = ctx.dll().std_handles;
     let words: [u32; 17] = [
         STARTUP_INFO_LEN,
         0,
-        win.kernel32.process_text.desktop,
-        win.kernel32.process_text.title,
+        ctx.dll().process_text.desktop,
+        ctx.dll().process_text.title,
         0,
         0,
         0,
@@ -184,7 +189,7 @@ fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32
         error.0,
     ];
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(info), &bytes).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(info), &bytes).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))
@@ -198,7 +203,7 @@ fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32
 /// - 後: 渡した数 (最後のエラーは変えない) @test(sake::process process::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn set_handle_count(_: &mut Windows, _: &mut Env<'_>, _: At, [count]: [u32; 1]) -> Result<Reply, End> {
+fn set_handle_count(_: &mut Ctx<'_, '_, Kernel32>, (count,): (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(count))
 }
 
@@ -207,7 +212,7 @@ fn set_handle_count(_: &mut Windows, _: &mut Env<'_>, _: At, [count]: [u32; 1]) 
 /// - 拒む: なし
 /// - 後: ゲストに見せるプロセス ID (0 でない 4 の倍数で、スレッドの ID と違う。最後のエラーは変えない) @test(sake::procid procid::the_default_host_matches_windows)
 /// - 変える: なし
-fn get_current_process_id(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+fn get_current_process_id(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(crate::win::PROCESS_ID))
 }
 
@@ -216,7 +221,7 @@ fn get_current_process_id(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0])
 /// - 拒む: なし
 /// - 後: 現在のプロセスの疑似ハンドル 0xFFFFFFFF (最後のエラーは変えない) @test(sake::procid procid::the_default_host_matches_windows)
 /// - 変える: なし
-fn get_current_process(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(CURRENT_PROCESS))
 }
 
@@ -224,10 +229,10 @@ fn get_current_process(_: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) ->
 /// - 前: なし
 /// - 拒む: 終わらせる途中の失敗
 /// - 後: プロセスを `code` で終わらせる答え
-/// - 変える: env
-/// - 失敗: 変えうる env — 終わらせる途中で止まる
-fn exit_process(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) -> Result<Reply, End> {
-    win.exit_process(env, at.thread, code)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 終わらせる途中で止まる
+fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, (code,): (u32,)) -> Result<Reply, End> {
+    needs::exit_process(ctx, ctx.thread(), code)
 }
 
 /// SetErrorMode: プロセスのエラーモードを `mode` にし、前の値を返す。最後のエラーは変えない
@@ -237,10 +242,10 @@ fn exit_process(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) 
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: エラーモードを `mode` にし、前の値を返す
-/// - 変える: win.kernel32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn set_error_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [mode]: [u32; 1]) -> Result<Reply, End> {
-    let before = win.kernel32.error_mode;
-    win.kernel32.error_mode = mode;
+fn set_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode,): (u32,)) -> Result<Reply, End> {
+    let before = ctx.dll().error_mode;
+    ctx.dll_mut().error_mode = mode;
     Ok(Reply::Return(before))
 }
