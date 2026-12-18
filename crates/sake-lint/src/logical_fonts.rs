@@ -14,7 +14,7 @@ use syn::visit::Visit;
 
 use crate::{Repo, Report, Rule};
 
-const FONT_RS: &str = "crates/sake/src/win/gdi32/font.rs";
+const FONT_RS: &str = "crates/sake/src/win/gdi32/text/font.rs";
 const GDI_API_RS: &str = "crates/sake/src/win/gdi32/api.rs";
 
 /// GetObjectA が名前を NUL まで書く行。

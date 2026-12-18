@@ -111,7 +111,7 @@ pub(super) fn field(repo: &mut crate::Repo) {
 }
 
 pub(super) fn variants(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/gdi32/draw.rs", VARIANTS);
+    repo.append("crates/sake/src/win/gdi32/draw/mod.rs", VARIANTS);
 }
 
 #[cfg(test)]

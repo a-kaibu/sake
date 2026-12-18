@@ -11,7 +11,7 @@ use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 
 use super::input::{Kind, Queued, point_lparam};
-use super::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
+use super::input::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Done};
 use super::{Filter, Hwnd, Message, WM_QUIT, millis};
 use crate::end::{End, or_limit};

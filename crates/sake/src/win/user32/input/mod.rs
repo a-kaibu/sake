@@ -7,9 +7,15 @@
 //! メッセージはスレッドの入力の列に積み、列の最後が同じウィンドウの WM_MOUSEMOVE なら置き換え、
 //! 同じキーを押したままの WM_KEYDOWN なら繰り返しの数に足す (Windows 実機)。
 
+pub(in crate::win::user32) mod api;
+pub(crate) mod keyboard;
+pub mod keys;
+pub(crate) mod capture;
+pub(crate) mod track;
+
 use kome::ThreadId;
 
-use super::keys::{self, Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
+use keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::{Check, Effect, Send, Param, Step, WindowPos};
 use super::{Hwnd, Message, Point, millis};
 use crate::end::End;

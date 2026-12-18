@@ -7,14 +7,14 @@
 
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use super::api::{WM_MOVE, WM_SIZE};
-use super::defproc::SIZE_RESTORED;
-use super::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver, point_lparam};
-use super::menu::{INIT_RESULT, WM_UAHINITMENU};
-use super::keys::{VK_PACKET, us_char};
-use super::msg::{post, read_msg};
-use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
-use super::{Hwnd, Message, Point};
+use crate::win::user32::api::{WM_MOVE, WM_SIZE};
+use crate::win::user32::defproc::SIZE_RESTORED;
+use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver, point_lparam};
+use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
+use crate::win::user32::input::keys::{VK_PACKET, us_char};
+use crate::win::user32::msg::{post, read_msg};
+use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use crate::win::user32::{Hwnd, Message, Point};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::api::{At, FALSE, TRUE, unsupported};
@@ -71,7 +71,7 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 /// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
 /// - 後: 呼んだスレッドの、見えるか隠れたそのウィンドウ
 /// - 失敗: 何も変えない
-fn own_window<'w>(win: &'w Windows, at: At, api: &'static str, hwnd: u32) -> Result<&'w super::Window, End> {
+fn own_window<'w>(win: &'w Windows, at: At, api: &'static str, hwnd: u32) -> Result<&'w crate::win::user32::Window, End> {
     let window = win.user.window(hwnd).ok_or_else(|| unsupported(api, "無いウィンドウ"))?;
     if window.thread != at.thread {
         return Err(unsupported(api, "別のスレッドのウィンドウ"));
@@ -89,7 +89,7 @@ fn own_window<'w>(win: &'w Windows, at: At, api: &'static str, hwnd: u32) -> Res
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 活性を外した後で列を積む途中で止まる
 /// - 順序: 活性を外してから非活性化の列を積む
-pub(super) fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
+pub(in crate::win::user32) fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
     let own = win.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     let Some(active) = win.user.desktop.active else { return Ok(OTHER_APP_THREAD) };
     let thread = win.user.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
@@ -110,7 +110,7 @@ pub(super) fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api:
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 前の活性を外した後で列を始める途中で止まる
 /// - 順序: 前の活性を外してから、見せる・活性にする・描く列を Windows と同じ順で送る
-pub(super) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, command]: [u32; 2]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn show_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, command]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "ShowWindow";
     let window = own_window(win, at, API, hwnd)?;
     // 隠れたウィンドウを隠しても何も送らず、前は隠れていたと返す (SDL 1.2 は作った直後に隠す)。
@@ -187,9 +187,9 @@ fn show_framed(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, comma
     }
     let client = window.client;
     let (width, height) = client.size();
-    let time = super::millis(env.kernel.now());
+    let time = crate::win::user32::millis(env.kernel.now());
     let pt = win.user.desktop.cursor;
-    post(win, env, at.thread, Message { hwnd: handle.0, message: super::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
+    post(win, env, at.thread, Message { hwnd: handle.0, message: crate::win::user32::defproc::WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0, time, pt })?;
     if let Some(window) = win.user.windows.get_mut(&handle) {
         window.size_pending = false;
     }
@@ -223,7 +223,7 @@ fn show_framed(win: &mut Windows, env: &mut Env<'_>, at: At, handle: Hwnd, comma
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 前の活性を外した後で列を作る途中で止まる
 /// - 順序: 前の活性を外してから活性化の列を送る
-pub(super) fn set_foreground_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn set_foreground_window(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "SetForegroundWindow";
     let window = own_window(win, at, API, hwnd)?;
     if !window.visible {
@@ -267,7 +267,7 @@ fn foreground_steps(hwnd: Hwnd) -> Vec<Step> {
 
 /// 他のアプリのウィンドウのハンドル (前面でない活性のウィンドウがあるときの前面のウィンドウと、
 /// Z 順でその前にあるウィンドウ。sake のウィンドウの番号は偶数なので、奇数のこの値と重ならない)。
-pub(super) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
+pub(in crate::win::user32) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 
 /// # 契約
 /// - 前: なし
@@ -275,7 +275,7 @@ pub(super) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 /// - 後: 活性のウィンドウ。それが無いか前面でなければ他のアプリのウィンドウ
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn get_foreground_window(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn get_foreground_window(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
     match (win.user.desktop.focused, win.user.desktop.active) {
         (true, Some(_)) if win.user.desktop.behind => Ok(Reply::Return(OTHER_APP_WINDOW)),
         (true, Some(active)) => Ok(Reply::Return(active.0)),
@@ -291,15 +291,15 @@ pub(super) fn get_foreground_window(win: &mut Windows, _: &mut Env<'_>, _: At, [
 /// - 後: もうフォーカスがあればそのハンドル。フォーカスが無く活性なら、フォーカスを移す列を始める
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 呼んだスレッドの待ち行列を作った後で拒む
-pub(super) fn set_focus(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn set_focus(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "SetFocus";
     if hwnd == 0 {
         return Err(unsupported(API, "NULL (フォーカスを外す)"));
     }
     own_window(win, at, API, hwnd)?;
     let handle = Hwnd(hwnd);
-    super::msg::ensure_queue(win, env, at.thread)?;
-    let current = super::msg::queue(win, at.thread)?.focus;
+    crate::win::user32::msg::ensure_queue(win, env, at.thread)?;
+    let current = crate::win::user32::msg::queue(win, at.thread)?.focus;
     match current {
         Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
         Some(_) => Err(unsupported(API, "別のウィンドウからのフォーカスの移動")),
@@ -313,7 +313,7 @@ pub(super) fn set_focus(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]: [u
 /// - 拒む: なし
 /// - 後: 呼んだスレッドのフォーカスのウィンドウ。無ければ 0
 /// - 変える: なし
-pub(super) fn get_focus(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn get_focus(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
     let focus = win.user.queues.get(&at.thread).and_then(|queue| queue.focus);
     Ok(Reply::Return(focus.map_or(0, |hwnd| hwnd.0)))
 }
@@ -324,7 +324,7 @@ pub(super) fn get_focus(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]
 /// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かして WM_MOUSEMOVE を積み、TRUE を返す
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — カーソルを動かす途中で止まる
-pub(super) fn set_cursor_pos(win: &mut Windows, env: &mut Env<'_>, _: At, [x, y]: [u32; 2]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn set_cursor_pos(win: &mut Windows, env: &mut Env<'_>, _: At, [x, y]: [u32; 2]) -> Result<Reply, End> {
     let (x, y) = (x.cast_signed(), y.cast_signed());
     if win.user.desktop.cursor == (Point { x, y }) {
         // 下にこのアプリのウィンドウが無ければ、WM_MOUSEMOVE を作るかに関わらず何も届かない。
@@ -343,9 +343,9 @@ pub(super) fn set_cursor_pos(win: &mut Windows, env: &mut Env<'_>, _: At, [x, y]
 /// - 後: カーソルの位置を POINT に書いて TRUE。書けなければ access violation
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn get_cursor_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [point]: [u32; 1]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn get_cursor_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [point]: [u32; 1]) -> Result<Reply, End> {
     let cursor = win.user.desktop.cursor;
-    super::frame::write_point(win, env, at, point, [cursor.x, cursor.y])
+    crate::win::user32::frame::write_point(win, env, at, point, [cursor.x, cursor.y])
 }
 
 /// # 契約
@@ -354,7 +354,7 @@ pub(super) fn get_cursor_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [poin
 /// - 後: 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn get_key_state(win: &mut Windows, _: &mut Env<'_>, at: At, [vk]: [u32; 1]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn get_key_state(win: &mut Windows, _: &mut Env<'_>, at: At, [vk]: [u32; 1]) -> Result<Reply, End> {
     let vk = u8::try_from(vk).map_err(|_| unsupported("GetKeyState", "256 以上の仮想キー"))?;
     let value = win.user.queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk)));
     Ok(Reply::Return(value))
@@ -366,7 +366,7 @@ pub(super) fn get_key_state(win: &mut Windows, _: &mut Env<'_>, at: At, [vk]: [u
 /// - 後: 今のキーの状態と、前に尋ねてから押されたかの印。その印は消す
 /// - 変える: win.user
 /// - 失敗: 何も変えない
-pub(super) fn get_async_key_state(win: &mut Windows, _: &mut Env<'_>, _: At, [vk]: [u32; 1]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn get_async_key_state(win: &mut Windows, _: &mut Env<'_>, _: At, [vk]: [u32; 1]) -> Result<Reply, End> {
     let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", "256 以上の仮想キー"))?;
     Ok(Reply::Return(win.user.desktop.keys.async_state(Vk(vk))))
 }
@@ -463,7 +463,7 @@ fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — INPUT を読むために借りる。注入の途中で止まれば、それまでの出来事が残る
 /// - 順序: 全ての INPUT を読んで確かめ終えてから注入する
-pub(super) fn send_input(win: &mut Windows, env: &mut Env<'_>, at: At, [count, inputs, size]: [u32; 3]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn send_input(win: &mut Windows, env: &mut Env<'_>, at: At, [count, inputs, size]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "SendInput";
     if size != INPUT_LEN || count == 0 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
@@ -492,7 +492,7 @@ pub(super) fn send_input(win: &mut Windows, env: &mut Env<'_>, at: At, [count, i
 /// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — MSG を読むために借り、呼んだスレッドの待ち行列を作った後で拒む
-pub(super) fn translate_message(win: &mut Windows, env: &mut Env<'_>, at: At, [msg]: [u32; 1]) -> Result<Reply, End> {
+pub(in crate::win::user32) fn translate_message(win: &mut Windows, env: &mut Env<'_>, at: At, [msg]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "TranslateMessage";
     let Message { hwnd, message, wparam, lparam, time, pt } = match read_msg(win, env, at, msg)? {
         Ok(read) => read,
@@ -504,8 +504,8 @@ pub(super) fn translate_message(win: &mut Windows, env: &mut Env<'_>, at: At, [m
         WM_KEYDOWN => {}
         _ => return Ok(Reply::Return(FALSE)),
     }
-    super::msg::ensure_queue(win, env, at.thread)?;
-    let queue = super::msg::queue(win, at.thread)?;
+    crate::win::user32::msg::ensure_queue(win, env, at.thread)?;
+    let queue = crate::win::user32::msg::queue(win, at.thread)?;
     let unit = if wparam == u32::from(VK_PACKET.0) {
         Some(queue.packet)
     } else {

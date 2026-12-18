@@ -11,7 +11,7 @@ use crate::pinned::body;
 use crate::{Repo, Report, Rule};
 
 /// 関数の所。
-const INSERT: &str = "crates/sake/src/win/user32/insertmenu.rs";
+const INSERT: &str = "crates/sake/src/win/user32/menu/insert.rs";
 /// cch (最後の語) を読まない形。
 const NO_CCH: &str = "let Ok([size, mask, kind, _, id, _, _, _, _, name, _])";
 /// 無い番号を渡したメニューの最後にする式。

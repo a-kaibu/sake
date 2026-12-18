@@ -14,8 +14,8 @@
 //!   GDI.TEXT.BITMAP と同じ規則)。斜体の合成は y に 0x5700/2^16 を掛けたずらし。
 //! - 太字の合成は各画素に左の隣の値を足す (mono なら 1 まで)。
 
-use super::font::Font;
-use super::ttf::{self, Ttf};
+use crate::win::gdi32::text::font::Font;
+use crate::win::gdi32::text::ttf::{self, Ttf};
 
 /// n / d を半分上に丸める (d > 0)。
 ///

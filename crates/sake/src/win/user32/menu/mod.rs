@@ -14,6 +14,11 @@
 //!   幅は guest/menu.golden の一文字ずつの項目で測った表) に [`ITEM_PAD`] を足したもの。行の右から [`WRAP_ROOM`] の内に
 //!   収まらない項目は次の行の左へ移る。行の高さは [`ITEM_HEIGHT`]、メニューの行の全体は行の数 × [`ITEM_HEIGHT`] + 1。
 
+pub(crate) mod system;
+pub(crate) mod state;
+pub(crate) mod insert;
+pub(crate) mod set;
+
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 

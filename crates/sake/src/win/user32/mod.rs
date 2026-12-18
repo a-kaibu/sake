@@ -15,9 +15,6 @@ mod class;
 mod defproc;
 pub mod frame;
 pub mod input;
-mod input_api;
-pub(crate) mod keyboard;
-pub mod keys;
 mod layout;
 pub mod msg;
 pub mod rects;
@@ -31,13 +28,7 @@ pub(crate) mod accel;
 pub(crate) mod menu;
 pub(crate) mod spi;
 pub(crate) mod monitors;
-pub(crate) mod menus;
-pub(crate) mod insertmenu;
-pub(crate) mod menustate;
-pub(crate) mod setmenu;
 pub(crate) mod atoms;
-pub(crate) mod track;
-pub(crate) mod capture;
 pub(crate) mod enumerate;
 pub(crate) mod wintext;
 pub(crate) mod syscolor;
@@ -444,7 +435,7 @@ pub struct Queue {
     /// 他から送られた、まだ手続きへ渡していない処理 (活性化の変化)。取り出すときに先に処理する。
     pub incoming: VecDeque<seq::Step>,
     /// 同期のキーの状態。
-    pub keys: keys::Keys,
+    pub keys: input::keys::Keys,
     /// キーボードのフォーカス。
     pub focus: Option<Hwnd>,
     /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
@@ -467,7 +458,7 @@ impl Queue {
             wake,
             input: VecDeque::new(),
             incoming: VecDeque::new(),
-            keys: keys::Keys::default(),
+            keys: input::keys::Keys::default(),
             focus: None,
             packet: 0,
             click: None,

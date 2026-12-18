@@ -17,7 +17,7 @@ use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use kome::ThreadId;
 
-use super::api::dc_ref_of;
+use crate::win::gdi32::api::dc_ref_of;
 use crate::end::End;
 use crate::run::CodePage;
 use crate::win::api::{Api, At, api, unsupported};

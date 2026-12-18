@@ -5,6 +5,12 @@
 //! 一律 16、0x80-0xFF の単バイト (半角カナなど) も 1 バイトずつ測った表。高さは空でなければ
 //! tmHeight の 18 (空なら 0)。制御文字 (0x00-0x1F・0x7F) と既定でないフォントは測っていないので拒む。
 
+pub mod font;
+pub mod fontlist;
+pub(crate) mod draw;
+pub(crate) mod truetype;
+pub mod ttf;
+
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
@@ -39,7 +45,7 @@ const SYSTEM_FONT: u32 = 13;
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: メモリのフォントに対応づいていれば参照、なければ `None` @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-pub(super) fn memfont_of(win: &Windows, dc: u32) -> Option<(&super::ttf::Ttf, &super::font::Font)> {
+pub(super) fn memfont_of(win: &Windows, dc: u32) -> Option<(&super::text::ttf::Ttf, &super::text::font::Font)> {
     let state = win.gdi.dc_ref(Hgdi(dc))?;
     let object = win.gdi.get(state.font)?;
     let super::Object::Font(logical, super::Life::Live) = object else {
@@ -98,7 +104,7 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
     if let Some((ttf, logical)) = memfont_of(win, dc) {
-        let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+        let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
         let italic = u8::try_from(m[8]).unwrap_or(0);
         let longs = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], 0, 96, 96];
         let bytes = wire::textmetrica_bytes(longs, [0x20, 0xff, 0x80, 0x20, italic, 0, 0, 0, 0]);
@@ -134,7 +140,7 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         } else {
             0
         };
-        let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+        let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
         let height = if len == 0 { 0 } else { m.first().copied().unwrap_or(0) };
         let size = wire::size_bytes(i32::try_from(width).unwrap_or(0), i32::try_from(height).unwrap_or(0));
         abi::write_bytes(win.process, env, Va::new(out), &size).or_unsupported(API, "書けない出力先")?;
@@ -285,7 +291,7 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
     let (total, height, widths) = if let Some((ttf, logical)) = memfont {
         let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);
         let measured = metrics::measure_memfont(ttf, logical, &bytes, extra, cumulative).map_err(|error| memfont_error(API, error))?;
-        let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
+        let m = super::text::truetype::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
         (measured.width, m.first().copied().unwrap_or(0), measured.cumulative_by_byte)
     } else {
         let measured = metrics::measure_system(&bytes, cumulative).ok_or(unsupported(API, "制御文字"))?;
@@ -359,10 +365,10 @@ fn get_glyph_outline_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ch, fo
     if ch > 0xFF {
         return Err(unsupported(API, "ASCII 外の文字"));
     }
-    let Some(outline) = super::textfont::glyph_outline(font, logical, ch) else {
+    let Some(outline) = super::text::truetype::glyph_outline(font, logical, ch) else {
         return Err(unsupported(API, "走査変換できないグリフ"));
     };
-    let super::textfont::Outline { need, bx, by, ox, oy, inc, bits } = outline;
+    let super::text::truetype::Outline { need, bx, by, ox, oy, inc, bits } = outline;
     let gmb = wire::glyphmetrics_bytes(bx, by, ox, oy, inc);
     if gm != 0 && abi::write_bytes(win.process, env, Va::new(gm), &gmb).or_none()?.is_none() {
         return Err(unsupported(API, "書けない GLYPHMETRICS"));

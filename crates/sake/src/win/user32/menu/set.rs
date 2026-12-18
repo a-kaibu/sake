@@ -7,7 +7,7 @@
 //!   (今の位置と大きさ、旗に SWP_NOREDRAW を足し、クライアントが変わらなければ SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE も
 //!   足す。変われば既定の処理が WM_MOVE と WM_SIZE を送る) を送り、メニューがあれば最後に WM_UAHINITMENU を送る。
 //!   メニューつきのウィンドウの WM_NCCALCSIZE の既定の処理は WM_UAHINITMENU を送り、まだ計っていないメニューなら
-//!   項目ごとの WM_UAHMEASUREMENUITEM も送る ([`super::menu::calc_size`])。
+//!   項目ごとの WM_UAHMEASUREMENUITEM も送る ([`crate::win::user32::menu::calc_size`])。
 //! - SetMenu はメニューを替えて TRUE。外したメニューは壊さない。メニューでないハンドルは何も送らずに FALSE と
 //!   ERROR_INVALID_MENU_HANDLE。DrawMenuBar は TRUE。
 //! - 最後のエラー (guest/menuicon.golden の手続きに入ったときのエラー): プロセスで最初に枠を変える SetMenu・DrawMenuBar は
@@ -15,16 +15,16 @@
 //!   いない最上段の項目のあるメニューを並べるとき)。他は変えない。
 //! - ウィンドウで最初に枠を変える SetMenu・DrawMenuBar は、最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に
 //!   送る (guest/menuicon.golden・killmenu.golden)。
-//! - WM_UAHINITMENU の UAHMENU の旗は、メニューの今の旗 ([`super::menu::Bar`])。
+//! - WM_UAHINITMENU の UAHMENU の旗は、メニューの今の旗 ([`crate::win::user32::menu::Bar`])。
 //!
 //! 測っていない使い方 (無いウィンドウ、別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子の
 //! ウィンドウなど)) は `Unsupported`。
 
-use super::Hwnd;
-use super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::menu::{INIT_RESULT, WM_UAHINITMENU, WindowMenu};
-use super::defproc::{ICON_BIG, ICON_SMALL, ICON_SMALL2, WM_GETICON};
-use super::seq::{self, Check, Done, Param, Send, Step, WindowPos};
+use crate::win::user32::Hwnd;
+use crate::win::user32::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
+use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU, WindowMenu};
+use crate::win::user32::defproc::{ICON_BIG, ICON_SMALL, ICON_SMALL2, WM_GETICON};
+use crate::win::user32::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -50,7 +50,7 @@ const SWP_CALC: u32 = SWP_FRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SW
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 無いウィンドウ、別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子のウィンドウなど。[`super::frame::window_insets`]) なら `End`
+/// - 拒む: 無いウィンドウ、別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子のウィンドウなど。[`crate::win::user32::frame::window_insets`]) なら `End`
 /// - 後: 列を始められる
 /// - 失敗: 何も変えない
 fn framable(win: &Windows, api: &'static str, at: At, hwnd: u32) -> Result<(), End> {
@@ -61,7 +61,7 @@ fn framable(win: &Windows, api: &'static str, at: At, hwnd: u32) -> Result<(), E
     if window.visible {
         return Err(unsupported(api, "見えるウィンドウ"));
     }
-    super::frame::window_insets(api, window)?;
+    crate::win::user32::frame::window_insets(api, window)?;
     Ok(())
 }
 

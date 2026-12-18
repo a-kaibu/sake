@@ -16,7 +16,7 @@
 //!   同じ引数からでも別のハンドルを作り、最後のエラーは変えない。
 
 use crate::win::abi::{self, Guest};
-use super::{Life, Object};
+use crate::win::gdi32::{Life, Object};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -63,7 +63,7 @@ impl Font {
     /// - 前: なし
     /// - 後: 符号付きの lfHeight。0 は em 高さ 18 を指定する -18 として扱う @test(sake::gdifont0 gdifont0::the_gdifont0_scenario_matches_windows)
     #[must_use]
-    pub(super) const fn effective_height(&self) -> i32 {
+    pub(in crate::win::gdi32) const fn effective_height(&self) -> i32 {
         match self.header[0].cast_signed() {
             0 => -18,
             height => height,
@@ -74,7 +74,7 @@ impl Font {
     /// - 前: なし
     /// - 後: lfWeight の 32 ビットの値 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
     #[must_use]
-    pub(super) const fn weight(&self) -> u32 {
+    pub(in crate::win::gdi32) const fn weight(&self) -> u32 {
         self.header[4]
     }
 
@@ -82,7 +82,7 @@ impl Font {
     /// - 前: なし
     /// - 後: 太字を合成する太さ (700 以上) なら真 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
     #[must_use]
-    pub(super) const fn is_bold(&self) -> bool {
+    pub(in crate::win::gdi32) const fn is_bold(&self) -> bool {
         self.weight() >= 700
     }
 
@@ -90,7 +90,7 @@ impl Font {
     /// - 前: なし
     /// - 後: lfItalic が 0 以外なら真 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
     #[must_use]
-    pub(super) const fn is_italic(&self) -> bool {
+    pub(in crate::win::gdi32) const fn is_italic(&self) -> bool {
         self.header[5].to_le_bytes()[0] != 0
     }
 
@@ -98,7 +98,7 @@ impl Font {
     /// - 前: なし
     /// - 後: lfCharSet が SHIFTJIS_CHARSET (128) なら真 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
     #[must_use]
-    pub(super) const fn is_shiftjis(&self) -> bool {
+    pub(in crate::win::gdi32) const fn is_shiftjis(&self) -> bool {
         self.header[5].to_le_bytes()[3] == 0x80
     }
 
@@ -242,7 +242,7 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
 /// - 後: 出力先が NULL なら 60。大きさ 0 は何も書かずに 0。60 と 92 は名前の前の 28 バイトと名前を NUL まで書いて 60。他は LOGFONTA (60 バイトより後ろは 0) を大きさの分まで書いて大きさを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-pub(super) fn font_object(win: &Windows, env: &mut Env<'_>, font: &Font, size: u32, out: u32) -> Result<Reply, End> {
+pub(in crate::win::gdi32) fn font_object(win: &Windows, env: &mut Env<'_>, font: &Font, size: u32, out: u32) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     if out == 0 {
         if size != 0 && size != LOGFONT_LEN {
@@ -284,7 +284,7 @@ fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font
     }
     let len = usize::try_from(size).unwrap_or(0);
     let bytes = abi::read_vec(win.process, env, Va::new(font), len).or_unsupported(API, "読めないフォントのバイト列")?;
-    let parsed = super::ttf::parse(&bytes).ok_or(unsupported(API, "TrueType でないか読めない表か複合のグリフのフォント"))?;
+    let parsed = crate::win::gdi32::text::ttf::parse(&bytes).ok_or(unsupported(API, "TrueType でないか読めない表か複合のグリフのフォント"))?;
     if count == 0 {
         return Err(unsupported(API, "NULL の数の出力先"));
     }

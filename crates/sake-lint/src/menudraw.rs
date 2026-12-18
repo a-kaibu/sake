@@ -14,11 +14,11 @@ use crate::pinned::body;
 use crate::{Repo, Report, Rule};
 
 /// メニューの行。
-const MENU: &str = "crates/sake/src/win/user32/menu.rs";
+const MENU: &str = "crates/sake/src/win/user32/menu/mod.rs";
 /// メニューを消す関数。
-const MENUS: &str = "crates/sake/src/win/user32/menus.rs";
+const MENUS: &str = "crates/sake/src/win/user32/menu/system.rs";
 /// 枠を変える関数。
-const SETMENU: &str = "crates/sake/src/win/user32/setmenu.rs";
+const SETMENU: &str = "crates/sake/src/win/user32/menu/set.rs";
 /// 作成と破棄。
 const API: &str = "crates/sake/src/win/user32/api.rs";
 /// 並べたことを覚える行。

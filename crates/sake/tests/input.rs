@@ -17,7 +17,7 @@ mod input {
     use sake::host::{Button, InputEvent, Scan, Vk};
     use sake::run::{Options, Reference, run};
     use sake::trace::{self, text};
-    use sake::win::user32::keys::{Keys, VK_CONTROL, VK_SHIFT, key_lparam, repeat, sides, us_char};
+    use sake::win::user32::input::keys::{Keys, VK_CONTROL, VK_SHIFT, key_lparam, repeat, sides, us_char};
     use sake_testkit::{INPUT, INPUT_EXIT, INPUT_GOLDEN};
 
     #[test]

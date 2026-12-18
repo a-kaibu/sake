@@ -2,10 +2,10 @@
 //!
 //! SDL 1.2 は WM_MOUSEMOVE のたびに TME_LEAVE を頼み、WM_MOUSELEAVE でマウスのフォーカスを失う
 //! (guest/track.golden)。追跡するのはデスクトップに一つのウィンドウで、ポインタがそのウィンドウを
-//! 出れば WM_MOUSELEAVE を積んで追跡を終える ([`super::input::leave`])。
+//! 出れば WM_MOUSELEAVE を積んで追跡を終える ([`crate::win::user32::input::leave`])。
 
 use crate::win::abi::{self, Guest};
-use super::Hwnd;
+use crate::win::user32::Hwnd;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -56,7 +56,7 @@ fn track_mouse_event(win: &mut Windows, env: &mut Env<'_>, at: At, [event]: [u32
                 return Err(unsupported(API, "無いか別のスレッドのウィンドウの TME_LEAVE"));
             }
             win.user.desktop.tracking = Some(Hwnd(hwnd));
-            super::input::leave(win, env)?;
+            crate::win::user32::input::leave(win, env)?;
             Ok(Reply::Return(TRUE))
         }
         _ => Err(unsupported(API, "TME_LEAVE と TME_QUERY 以外の旗")),

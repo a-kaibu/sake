@@ -1,5 +1,5 @@
 //! user32 のシステムメニューとクラスのアイコン: GetSystemMenu・DeleteMenu (NScripter のスクリプトの killmenu も)・SetClassLongA・GetClassLongA
-//! (Delphi の TApplication.CreateHandle が呼ぶもの)。システムメニューは [`super::menu::Menus`] のメニューなので、
+//! (Delphi の TApplication.CreateHandle が呼ぶもの)。システムメニューは [`crate::win::user32::menu::Menus`] のメニューなので、
 //! GetMenuItemCount・GetMenuItemID はメニューの資源と同じ関数が答える。
 //!
 //! Windows 実機 (guest/delphiapp.golden、題名の欄・システムメニュー・最小化のボタンのある隠れたポップアップ) で測った規則:
@@ -15,8 +15,8 @@
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、
 //! GCL_HICON の他の番号、NULL のアイコン、無いウィンドウやメニュー) は `Unsupported`。
 
-use super::Hwnd;
-use super::menu::{Bar, Item, Menu, Target};
+use crate::win::user32::Hwnd;
+use crate::win::user32::menu::{Bar, Item, Menu, Target};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -31,7 +31,7 @@ pub static APIS: [Api; 4] = [
 ];
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。
-pub(super) const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
+pub(in crate::win::user32) const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
 /// GCL_HICON。
 const GCL_HICON: u32 = (-14i32).cast_unsigned();
 /// MF_BYCOMMAND。
@@ -53,7 +53,7 @@ fn get_system_menu(win: &mut Windows, _: &mut Env<'_>, _: At, [hwnd, revert]: [u
     let Some(window) = win.user.windows.get(&Hwnd(hwnd)) else {
         return Err(unsupported(API, "実機で測っていない無いウィンドウ"));
     };
-    if !super::frame::is_captioned_popup(window.style) {
+    if !crate::win::user32::frame::is_captioned_popup(window.style) {
         return Err(unsupported(API, "測った様式 (題名の欄のあるポップアップ) でないウィンドウのシステムメニュー"));
     }
     if let Some(menu) = window.system_menu {

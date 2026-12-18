@@ -13,7 +13,7 @@ use crate::pinned::body;
 use crate::{Repo, Report, Rule};
 
 /// メニューの実装。
-const MENU: &str = "crates/sake/src/win/user32/menu.rs";
+const MENU: &str = "crates/sake/src/win/user32/menu/mod.rs";
 /// ビルドの script。
 const BUILD: &str = "crates/sake/build.rs";
 /// 既定の処理。

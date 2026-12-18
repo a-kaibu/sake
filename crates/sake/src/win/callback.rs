@@ -98,7 +98,7 @@ pub enum Then {
         /// 次に呼ぶ形式の番号。
         next: usize,
     },
-    /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::fontlist`])。
+    /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
