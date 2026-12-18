@@ -30,14 +30,14 @@ use crate::win::{Env, Reply, Windows};
 
 /// バイトごとの写しの関数。
 pub static APIS: [Api; 8] = [
-    api!("user32", "OemToCharA", oem_to_char_a, 2),
-    api!("user32", "CharToOemA", char_to_oem_a, 2),
-    api!("user32", "OemToCharBuffA", oem_to_char_buff_a, 3),
-    api!("user32", "CharToOemBuffA", char_to_oem_buff_a, 3),
-    api!("user32", "CharLowerA", char_lower_a, 1),
-    api!("user32", "CharLowerBuffA", char_lower_buff_a, 2),
-    api!("user32", "CharLowerW", char_lower_w, 1),
-    api!("user32", "CharNextA", char_next_a, 1),
+    api!("user32", "OemToCharA", oem_to_char_a),
+    api!("user32", "CharToOemA", char_to_oem_a),
+    api!("user32", "OemToCharBuffA", oem_to_char_buff_a),
+    api!("user32", "CharToOemBuffA", char_to_oem_buff_a),
+    api!("user32", "CharLowerA", char_lower_a),
+    api!("user32", "CharLowerBuffA", char_lower_buff_a),
+    api!("user32", "CharLowerW", char_lower_w),
+    api!("user32", "CharNextA", char_next_a),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/oem_table.rs"));
@@ -301,7 +301,7 @@ fn char_lower_w(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -
 /// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharNextA と同じ答え @test(the_charlower_scenario_translated_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn char_next_a(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "CharNextA";

@@ -11,7 +11,7 @@ use crate::win::{Env, Reply, Windows};
 
 /// MulDiv。
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "MulDiv", mul_div_api, 3),
+    api!("kernel32", "MulDiv", mul_div_api),
 ];
 
 /// 割れないとき・あふれたときの答え。

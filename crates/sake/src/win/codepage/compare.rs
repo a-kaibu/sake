@@ -13,7 +13,7 @@ use crate::end::End;
 
 /// 文字列を比べる関数。
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "CompareStringA", compare_string_a, 6),
+    api!("kernel32", "CompareStringA", compare_string_a),
 ];
 
 /// LOCALE_USER_DEFAULT。

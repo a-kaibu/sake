@@ -112,8 +112,8 @@ pub(crate) fn com_vtables(repo: &Repo, report: &mut Report) {
 pub(crate) fn swapped(repo: &mut Repo) {
     repo.edit(VTABLES_RS, |text| {
         text.replacen(
-            "        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::Lock\", lock, 5)),\n        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::ReleaseDC\", release_dc, 2)),\n",
-            "        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::ReleaseDC\", release_dc, 2)),\n        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::Lock\", lock, 5)),\n",
+            "        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::Lock\", lock)),\n        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::ReleaseDC\", release_dc)),\n",
+            "        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::ReleaseDC\", release_dc)),\n        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::Lock\", lock)),\n",
             1,
         )
     });

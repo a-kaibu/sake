@@ -15,10 +15,10 @@ use crate::end::End;
 
 /// スレッドの疑似ハンドルと優先度の関数。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "ResumeThread", resume_thread, 1),
-    api!("kernel32", "GetCurrentThread", get_current_thread, 0),
-    api!("kernel32", "SetThreadPriority", set_thread_priority, 2),
-    api!("kernel32", "Sleep", sleep, 1),
+    api!("kernel32", "ResumeThread", resume_thread),
+    api!("kernel32", "GetCurrentThread", get_current_thread),
+    api!("kernel32", "SetThreadPriority", set_thread_priority),
+    api!("kernel32", "Sleep", sleep),
 ];
 
 /// 受け入れる優先度 (THREAD_PRIORITY_IDLE・LOWEST・BELOW_NORMAL・NORMAL・ABOVE_NORMAL・HIGHEST・TIME_CRITICAL)。

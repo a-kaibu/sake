@@ -15,7 +15,7 @@ mod proofs;
 
 /// C のランタイムだけが呼ぶ関数。
 pub static APIS: [Api; 1] = [
-    api!("sake", "CrtUnsupported", crt_unsupported, 2),
+    api!("sake", "CrtUnsupported", crt_unsupported),
 ];
 
 /// C のランタイムの扱わない使い方の一つ。

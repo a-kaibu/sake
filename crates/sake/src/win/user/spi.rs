@@ -12,15 +12,17 @@
 //!   0x12 は 0 を書いて ERROR_INVALID_SPI_VALUE で FALSE。
 //! - 読む操作に fWinIni (SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) を付けると、同じ値を書いて最後のエラーを変えずに FALSE。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use super::frame::Once;
 use crate::end::End;
-use crate::win::api::{Api, At, api, read_bytes, unsupported, write_guest};
+use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 
 /// SystemParametersInfoA。
 pub static APIS: [Api; 1] = [
-    api!("user32", "SystemParametersInfoA", system_parameters_info_a, 4),
+    api!("user32", "SystemParametersInfoA", system_parameters_info_a),
 ];
 
 /// 単純な操作の測った結果。
@@ -99,7 +101,7 @@ fn sized(words: &'static [u32]) -> Answer {
 /// - 変える: env
 /// - 失敗: 変えうる env — 読む途中で止まる
 fn read_size(win: &Windows, env: &mut Env<'_>, at: At, out: u32) -> Result<u32, End> {
-    match read_bytes::<4>(win, env, at, out)? {
+    match abi::read_value::<[u8; 4]>(win, env, Va::new(out)).or_raise(at)? {
         Ok(bytes) => Ok(u32::from_le_bytes(bytes)),
         Err(_) => Err(unsupported("SystemParametersInfoA", "読めない構造の出力先")),
     }
@@ -195,7 +197,7 @@ fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [actio
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
     let bytes: Vec<u8> = answer.words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if !bytes.is_empty() && write_guest(win, env, at, out.wrapping_add(answer.offset), &bytes)?.is_err() {
+    if !bytes.is_empty() && abi::write_bytes(win, env, Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
     win.user.metrics.done(nonclient);

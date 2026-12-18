@@ -14,9 +14,9 @@ use crate::guest::Va;
 
 /// モジュールのハンドルの関数。
 pub static APIS: [Api; 3] = [
-    api!("kernel32", "GetModuleHandleA", get_module_handle_a, 1),
-    api!("kernel32", "GetModuleHandleW", get_module_handle_w, 1),
-    api!("kernel32", "GetModuleHandleExW", get_module_handle_ex_w, 3),
+    api!("kernel32", "GetModuleHandleA", get_module_handle_a),
+    api!("kernel32", "GetModuleHandleW", get_module_handle_w),
+    api!("kernel32", "GetModuleHandleExW", get_module_handle_ex_w),
 ];
 
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。

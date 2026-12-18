@@ -15,9 +15,9 @@ use crate::win::{Env, Reply, Windows};
 
 /// マウスの捕まえの関数。
 pub static APIS: [Api; 3] = [
-    api!("user32", "SetCapture", set_capture, 1),
-    api!("user32", "ReleaseCapture", release_capture, 0),
-    api!("user32", "GetCapture", get_capture, 0),
+    api!("user32", "SetCapture", set_capture),
+    api!("user32", "ReleaseCapture", release_capture),
+    api!("user32", "GetCapture", get_capture),
 ];
 
 /// WM_CAPTURECHANGED。

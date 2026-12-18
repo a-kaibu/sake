@@ -10,9 +10,9 @@ use crate::win::{Env, Reply, Windows, access_violation};
 
 /// ジョイスティックの関数。
 pub static APIS: [Api; 3] = [
-    api!("winmm", "joyGetNumDevs", joy_get_num_devs, 0),
-    api!("winmm", "joyGetPosEx", joy_get_pos_ex, 2),
-    api!("winmm", "joyGetDevCapsA", joy_get_dev_caps_a, 3),
+    api!("winmm", "joyGetNumDevs", joy_get_num_devs),
+    api!("winmm", "joyGetPosEx", joy_get_pos_ex),
+    api!("winmm", "joyGetDevCapsA", joy_get_dev_caps_a),
 ];
 
 /// ドライバの扱える番号の数。

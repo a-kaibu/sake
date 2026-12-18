@@ -13,9 +13,9 @@ use sake_cpu::exec::MemFault;
 
 /// 文字列の関数。
 pub static APIS: [Api; 3] = [
-    api!("kernel32", "lstrcpyA", lstrcpy_a, 2),
-    api!("kernel32", "lstrcpynA", lstrcpyn_a, 3),
-    api!("kernel32", "lstrlenA", lstrlen_a, 1),
+    api!("kernel32", "lstrcpyA", lstrcpy_a),
+    api!("kernel32", "lstrcpynA", lstrcpyn_a),
+    api!("kernel32", "lstrlenA", lstrlen_a),
 ];
 
 /// 一バイト読む。

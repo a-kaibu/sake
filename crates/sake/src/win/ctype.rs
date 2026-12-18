@@ -17,8 +17,8 @@ include!(concat!(env!("OUT_DIR"), "/ctype_table.rs"));
 
 /// 文字の種類と写しの関数。
 pub static APIS: [Api; 2] = [
-    api!("kernel32", "GetStringTypeW", get_string_type_w, 4),
-    api!("kernel32", "LCMapStringW", lc_map_string_w, 6),
+    api!("kernel32", "GetStringTypeW", get_string_type_w),
+    api!("kernel32", "LCMapStringW", lc_map_string_w),
 ];
 
 /// CT_CTYPE3 の C3_NONSPACING (非スペーシング文字)。

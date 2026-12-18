@@ -5,6 +5,7 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
+mod abi;
 mod affinity;
 mod interlocked;
 mod memstatus;

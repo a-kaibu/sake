@@ -4,9 +4,10 @@
 //! 持ち、peFlags (PC_RESERVED・PC_EXPLICIT・PC_NOCOLLAPSE と他の値) も変えない。32 ビットの画面では
 //! RealizePalette は何も対応づけずに 0 を返す。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use kome::Resource;
 
-use super::api::{read_guest, write_guest};
 use super::{Hgdi, Object, Surface};
 use crate::end::End;
 use crate::win::api::{Api, At, api, unsupported};
@@ -15,11 +16,11 @@ use crate::win::{Env, Reply, Windows};
 
 /// 論理パレットの関数。
 pub static APIS: [Api; 5] = [
-    api!("gdi32", "CreatePalette", create_palette, 1),
-    api!("gdi32", "GetPaletteEntries", get_palette_entries, 4),
-    api!("gdi32", "SelectPalette", select_palette, 3),
-    api!("gdi32", "RealizePalette", realize_palette, 1),
-    api!("gdi32", "SetPaletteEntries", set_palette_entries, 4),
+    api!("gdi32", "CreatePalette", create_palette),
+    api!("gdi32", "GetPaletteEntries", get_palette_entries),
+    api!("gdi32", "SelectPalette", select_palette),
+    api!("gdi32", "RealizePalette", realize_palette),
+    api!("gdi32", "SetPaletteEntries", set_palette_entries),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/palette_table.rs"));
@@ -43,7 +44,7 @@ fn create_palette(win: &mut Windows, env: &mut Env<'_>, at: At, [logical]: [u32;
     if logical == 0 {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
-    let header = read_guest(win, env, logical, 4)?.ok_or(unsupported(API, "読めない LOGPALETTE"))?;
+    let header = abi::read_vec(win, env, Va::new(logical), 4).or_unsupported(API, "読めない LOGPALETTE")?;
     let [v0, v1, c0, c1] = <[u8; 4]>::try_from(header.as_slice()).map_err(|_| unsupported(API, "読めない LOGPALETTE"))?;
     let (version, count) = (u16::from_le_bytes([v0, v1]), u16::from_le_bytes([c0, c1]));
     if version != VERSION || count == 0 {
@@ -52,7 +53,7 @@ fn create_palette(win: &mut Windows, env: &mut Env<'_>, at: At, [logical]: [u32;
     if count > MEASURED_MAX {
         return Err(unsupported(API, "1025 より多い項目"));
     }
-    let bytes = read_guest(win, env, logical.wrapping_add(4), usize::from(count).saturating_mul(4))?.ok_or(unsupported(API, "読めない LOGPALETTE"))?;
+    let bytes = abi::read_vec(win, env, Va::new(logical.wrapping_add(4)), usize::from(count).saturating_mul(4)).or_unsupported(API, "読めない LOGPALETTE")?;
     let (words, _) = bytes.as_chunks::<4>();
     let entries: Vec<u32> = words.iter().map(|word| u32::from_le_bytes(*word)).collect();
     let handle = win.gdi.insert(Object::Palette(entries)).ok_or(End::Limit(Resource::Objects))?;
@@ -63,7 +64,7 @@ fn create_palette(win: &mut Windows, env: &mut Env<'_>, at: At, [logical]: [u32;
 /// - 前: なし
 /// - 拒む: パレットでない GDI のオブジェクト、NULL の出力先で 0 でない始め、項目の数より後の始め、書けない出力先なら `End`
 /// - 後: GDI のオブジェクトでないハンドル (消したパレットなど) は 0 と ERROR_INVALID_HANDLE。出力先が NULL なら項目の数。他は `start` からの項目を `count` 個まで (項目の終わりまで) 書いてその数を返す。最後のエラーは変えない @test(the_palette_scenario_translated_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, start, count, out]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetPaletteEntries";
@@ -90,9 +91,7 @@ fn get_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, s
             bytes.extend_from_slice(&entry.to_le_bytes());
         }
     }
-    if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
+    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(shown))
 }
 
@@ -135,7 +134,7 @@ fn set_palette_entries(win: &mut Windows, env: &mut Env<'_>, at: At, [palette, s
     let mut bytes = Vec::new();
     for index in 0..shown {
         let at_entry = entries.wrapping_add(index.wrapping_mul(4));
-        let word = read_guest(win, env, at_entry, 4)?.ok_or(unsupported(API, "読めない項目"))?;
+        let word = abi::read_vec(win, env, Va::new(at_entry), 4).or_unsupported(API, "読めない項目")?;
         bytes.push(u32::from_le_bytes(<[u8; 4]>::try_from(word.as_slice()).map_err(|_| unsupported(API, "読めない項目"))?));
     }
     let target = match win.gdi.get_mut(Hgdi(palette)) {
@@ -190,9 +189,7 @@ pub(super) fn palette_object(win: &Windows, env: &mut Env<'_>, entries: &[u32], 
     if size < OBJECT_LEN {
         return Ok(Reply::Return(0));
     }
-    if !write_guest(win, env, out, &count_of(entries).to_le_bytes())? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
+    abi::write_bytes(win, env, Va::new(out), &count_of(entries).to_le_bytes()).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(OBJECT_LEN))
 }
 

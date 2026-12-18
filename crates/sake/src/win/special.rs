@@ -16,8 +16,8 @@ use crate::guest::Va;
 
 /// 特別なフォルダーと網の名前の関数。
 pub static APIS: [Api; 2] = [
-    api!("shell32", "SHGetSpecialFolderPathA", sh_get_special_folder_path_a, 4),
-    api!("mpr", "WNetGetUniversalNameA", w_net_get_universal_name_a, 4),
+    api!("shell32", "SHGetSpecialFolderPathA", sh_get_special_folder_path_a),
+    api!("mpr", "WNetGetUniversalNameA", w_net_get_universal_name_a),
 ];
 
 /// 文書のフォルダー (CSIDL_PERSONAL)。

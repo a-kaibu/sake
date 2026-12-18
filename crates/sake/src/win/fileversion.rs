@@ -22,9 +22,9 @@ use crate::pe::Key;
 
 /// ファイルの版の情報の関数。
 pub static APIS: [Api; 3] = [
-    api!("version", "GetFileVersionInfoSizeA", get_file_version_info_size_a, 2),
-    api!("version", "GetFileVersionInfoA", get_file_version_info_a, 4),
-    api!("version", "VerQueryValueA", ver_query_value_a, 4),
+    api!("version", "GetFileVersionInfoSizeA", get_file_version_info_size_a),
+    api!("version", "GetFileVersionInfoA", get_file_version_info_a),
+    api!("version", "VerQueryValueA", ver_query_value_a),
 ];
 
 /// 版の情報の資源の種類 (RT_VERSION)。

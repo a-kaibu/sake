@@ -16,10 +16,10 @@ use kome::{Resource, ThreadId};
 
 /// スレッドごとの記憶域の関数。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "TlsAlloc", tls_alloc, 0),
-    api!("kernel32", "TlsFree", tls_free, 1),
-    api!("kernel32", "TlsGetValue", tls_get_value, 1),
-    api!("kernel32", "TlsSetValue", tls_set_value, 2),
+    api!("kernel32", "TlsAlloc", tls_alloc),
+    api!("kernel32", "TlsFree", tls_free),
+    api!("kernel32", "TlsGetValue", tls_get_value),
+    api!("kernel32", "TlsSetValue", tls_set_value),
 ];
 
 /// スレッド環境の TlsSlots の位置。

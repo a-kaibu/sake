@@ -5,10 +5,12 @@
 //! 一律 16、0x80-0xFF の単バイト (半角カナなど) も 1 バイトずつ測った表。高さは空でなければ
 //! tmHeight の 18 (空なら 0)。制御文字 (0x00-0x1F・0x7F) と既定でないフォントは測っていないので拒む。
 
-use super::api::{dc_ref_of, read_guest, write_guest};
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
+use super::api::dc_ref_of;
 use super::Hgdi;
 
-mod abi;
+mod wire;
 mod encoding;
 mod metrics;
 
@@ -20,13 +22,13 @@ use crate::win::{Env, Reply, Windows};
 
 /// テキストの計測の関数。
 pub static APIS: [Api; 7] = [
-    api!("gdi32", "GetTextMetricsA", get_text_metrics_a, 2),
-    api!("gdi32", "GetTextExtentPoint32A", get_text_extent_point32_a, 4),
-    api!("gdi32", "GetCharWidth32A", get_char_width32_a, 4),
-    api!("gdi32", "GetCharABCWidthsA", get_char_abc_widths_a, 4),
-    api!("gdi32", "GetTextExtentExPointA", get_text_extent_ex_point_a, 7),
-    api!("gdi32", "GetTextFaceA", get_text_face_a, 3),
-    api!("gdi32", "GetGlyphOutlineA", get_glyph_outline_a, 7),
+    api!("gdi32", "GetTextMetricsA", get_text_metrics_a),
+    api!("gdi32", "GetTextExtentPoint32A", get_text_extent_point32_a),
+    api!("gdi32", "GetCharWidth32A", get_char_width32_a),
+    api!("gdi32", "GetCharABCWidthsA", get_char_abc_widths_a),
+    api!("gdi32", "GetTextExtentExPointA", get_text_extent_ex_point_a),
+    api!("gdi32", "GetTextFaceA", get_text_face_a),
+    api!("gdi32", "GetGlyphOutlineA", get_glyph_outline_a),
 ];
 
 /// SYSTEM_FONT の番号。
@@ -88,7 +90,7 @@ fn memfont_error(api: &'static str, error: metrics::MemfontError) -> End {
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は TEXTMETRICA の 53 バイトを書いて TRUE: 11 個の LONG と 9 個の BYTE。構造体の末尾の padding (3 バイト) は書かない。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetTextMetricsA";
@@ -99,17 +101,13 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
         let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
         let italic = u8::try_from(m[8]).unwrap_or(0);
         let longs = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], 0, 96, 96];
-        let bytes = abi::textmetrica_bytes(longs, [0x20, 0xff, 0x80, 0x20, italic, 0, 0, 0, 0]);
-        if !write_guest(win, env, out, &bytes)? {
-            return Err(unsupported(API, "書けない出力先"));
-        }
+        let bytes = wire::textmetrica_bytes(longs, [0x20, 0xff, 0x80, 0x20, italic, 0, 0, 0, 0]);
+        abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
         return Ok(Reply::Return(1));
     }
     default_font(win, API, dc)?;
-    let bytes = abi::textmetrica_bytes(metrics::METRICS.map(i64::from), metrics::METRIC_BYTES);
-    if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
+    let bytes = wire::textmetrica_bytes(metrics::METRICS.map(i64::from), metrics::METRIC_BYTES);
+    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(1))
 }
 
@@ -117,7 +115,7 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字 (0x00-0x1F・0x7F)、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, text, len, out]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetTextExtentPoint32A";
@@ -131,23 +129,21 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         let len = usize::try_from(len).unwrap_or_default();
         let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);
         let width = if len > 0 {
-            let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
+            let bytes = abi::read_vec(win, env, Va::new(text), len).or_unsupported(API, "読めない文字列")?;
             metrics::measure_memfont(ttf, logical, &bytes, extra, false).map_err(|error| memfont_error(API, error))?.width
         } else {
             0
         };
         let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
         let height = if len == 0 { 0 } else { m.first().copied().unwrap_or(0) };
-        let size = abi::size_bytes(i32::try_from(width).unwrap_or(0), i32::try_from(height).unwrap_or(0));
-        if !write_guest(win, env, out, &size)? {
-            return Err(unsupported(API, "書けない出力先"));
-        }
+        let size = wire::size_bytes(i32::try_from(width).unwrap_or(0), i32::try_from(height).unwrap_or(0));
+        abi::write_bytes(win, env, Va::new(out), &size).or_unsupported(API, "書けない出力先")?;
         return Ok(Reply::Return(1));
     }
     default_font(win, API, dc)?;
     let len = usize::try_from(len).unwrap_or_default();
     let (mut width, chars) = if len > 0 {
-        let bytes = read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?;
+        let bytes = abi::read_vec(win, env, Va::new(text), len).or_unsupported(API, "読めない文字列")?;
         let measured = metrics::measure_system(&bytes, false).ok_or(unsupported(API, "制御文字"))?;
         (measured.width, measured.chars)
     } else {
@@ -158,10 +154,8 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         width = width.wrapping_add(u32::from_le_bytes(extra.to_le_bytes()).wrapping_mul(chars));
     }
     let height = if len == 0 { 0 } else { metrics::HEIGHT };
-    let size = abi::size_bytes(width.cast_signed(), height.cast_signed());
-    if !write_guest(win, env, out, &size)? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
+    let size = wire::size_bytes(width.cast_signed(), height.cast_signed());
+    abi::write_bytes(win, env, Va::new(out), &size).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(1))
 }
 
@@ -191,7 +185,7 @@ fn width_range(win: &Windows, api: &'static str, dc: u32, first: u32, last: u32)
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、逆の範囲、測っていない文字の番号、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は `first` から `last` までの幅を DWORD の列に書いて TRUE (1 バイトはそのバイトの幅、cp932 の対は 16)。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, last, out]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetCharWidth32A";
@@ -211,9 +205,7 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
         for w in widths {
             bytes.extend_from_slice(&i32::try_from(w).unwrap_or(0).to_le_bytes());
         }
-        if !write_guest(win, env, out, &bytes)? {
-            return Err(unsupported(API, "書けない出力先"));
-        }
+        abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
         return Ok(Reply::Return(1));
     }
     let count = width_range(win, API, dc, first, last)?;
@@ -222,7 +214,7 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
         bytes.extend_from_slice(&metrics::charcode_width(code).unwrap_or_default().to_le_bytes());
     }
     let expect = usize::try_from(count).unwrap_or_default().saturating_mul(4);
-    if bytes.len() != expect || !write_guest(win, env, out, &bytes)? {
+    if bytes.len() != expect || abi::write_bytes(win, env, Va::new(out), &bytes).or_none()?.is_none() {
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(1))
@@ -232,7 +224,7 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、逆の範囲、測っていない文字の番号、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は `first` から `last` までの ABC (前の隙間 0・幅・後の隙間 0) を ABC の列に書いて TRUE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, last, out]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "GetCharABCWidthsA";
@@ -250,9 +242,7 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
             bytes.extend_from_slice(&i32::try_from(b).unwrap_or(0).to_le_bytes());
             bytes.extend_from_slice(&i32::try_from(c).unwrap_or(0).to_le_bytes());
         }
-        if !write_guest(win, env, out, &bytes)? {
-            return Err(unsupported(API, "書けない出力先"));
-        }
+        abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
         return Ok(Reply::Return(1));
     }
     let _count = width_range(win, API, dc, first, last)?;
@@ -262,9 +252,7 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
         bytes.extend_from_slice(&metrics::charcode_width(code).unwrap_or_default().to_le_bytes());
         bytes.extend_from_slice(&0u32.to_le_bytes());
     }
-    if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
+    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(1))
 }
 
@@ -272,7 +260,7 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。fit が NULL でなければ最大の幅に収まるバイト数を `fit` に、各バイトまでの累積の幅 (2 バイト文字は両バイトに同じ値) を収まる分だけ `partial` に。fit が NULL なら最大の幅は無視する。文字列全体の幅と高さを `size` に書いて TRUE。fit と partial は NULL でもよい。size が NULL なら FALSE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win
+/// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, text, len, maxwidth, fit, partial, size]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "GetTextExtentExPointA";
@@ -291,7 +279,7 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
     }
     let len = usize::try_from(len).unwrap_or_default();
     let bytes = if len == 0 { Vec::new() } else {
-        read_guest(win, env, text, len)?.ok_or(unsupported(API, "読めない文字列"))?
+        abi::read_vec(win, env, Va::new(text), len).or_unsupported(API, "読めない文字列")?
     };
     let cumulative = fit != 0 || partial != 0;
     let (total, height, widths) = if let Some((ttf, logical)) = memfont {
@@ -310,7 +298,7 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
     } else {
         u32::try_from(widths.iter().take_while(|v| **v <= i64::from(maxwidth)).count()).unwrap_or(u32::MAX)
     };
-    if fit != 0 && !write_guest(win, env, fit, &fitted.to_le_bytes())? {
+    if fit != 0 && abi::write_bytes(win, env, Va::new(fit), &fitted.to_le_bytes()).or_none()?.is_none() {
         return Err(unsupported(API, "書けない出力先"));
     }
     if partial != 0 {
@@ -319,15 +307,11 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
         for value in widths.iter().take(count) {
             bytes.extend_from_slice(&i32::try_from(*value).unwrap_or(0).to_le_bytes());
         }
-        if !write_guest(win, env, partial, &bytes)? {
-            return Err(unsupported(API, "書けない出力先"));
-        }
+        abi::write_bytes(win, env, Va::new(partial), &bytes).or_unsupported(API, "書けない出力先")?;
     }
     let height = if len == 0 { 0 } else { i32::try_from(height).unwrap_or(0) };
-    let size_bytes = abi::size_bytes(i32::try_from(total).unwrap_or(0), height);
-    if !write_guest(win, env, size, &size_bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
+    let size_bytes = wire::size_bytes(i32::try_from(total).unwrap_or(0), height);
+    abi::write_bytes(win, env, Va::new(size), &size_bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(1))
 }
 
@@ -335,8 +319,8 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、0 の大きさ、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他はフォントの名前 ("System") を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetTextFaceA";
     const FACE: &[u8] = b"System";
@@ -352,9 +336,7 @@ fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]
     let mut bytes = Vec::with_capacity(shown.saturating_add(1));
     bytes.extend_from_slice(FACE.get(..shown).unwrap_or(&[]));
     bytes.push(0);
-    if !write_guest(win, env, out, &bytes)? {
-        return Err(unsupported(API, "書けない出力先"));
-    }
+    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(u32::try_from(shown).unwrap_or_default()))
 }
 
@@ -364,8 +346,8 @@ fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]
 /// - 前: なし
 /// - 拒む: GGO_BITMAP でない形式、メモリのフォントでないフォント、ASCII 外の文字、走査変換できないグリフ、書けない出力先なら `End`
 /// - 後: 必要なバイト数を返す。バッファが足りればビットマップを、gm が NULL でなければ GLYPHMETRICS を書く @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
+/// - 変える: env
+/// - 失敗: 変えうる env
 fn get_glyph_outline_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ch, format, gm, size, buf, _mat]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "GetGlyphOutlineA";
     if format != 1 {
@@ -381,11 +363,11 @@ fn get_glyph_outline_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ch, fo
         return Err(unsupported(API, "走査変換できないグリフ"));
     };
     let super::textfont::Outline { need, bx, by, ox, oy, inc, bits } = outline;
-    let gmb = abi::glyphmetrics_bytes(bx, by, ox, oy, inc);
-    if gm != 0 && !write_guest(win, env, gm, &gmb)? {
+    let gmb = wire::glyphmetrics_bytes(bx, by, ox, oy, inc);
+    if gm != 0 && abi::write_bytes(win, env, Va::new(gm), &gmb).or_none()?.is_none() {
         return Err(unsupported(API, "書けない GLYPHMETRICS"));
     }
-    if buf != 0 && u64::from(size) >= u64::try_from(need).unwrap_or(0) && !bits.is_empty() && !write_guest(win, env, buf, &bits)? {
+    if buf != 0 && u64::from(size) >= u64::try_from(need).unwrap_or(0) && !bits.is_empty() && abi::write_bytes(win, env, Va::new(buf), &bits).or_none()?.is_none() {
         return Err(unsupported(API, "書けないビットマップ"));
     }
     win.fail(env, at.thread, WinError::SUCCESS, u32::try_from(need).unwrap_or(0))

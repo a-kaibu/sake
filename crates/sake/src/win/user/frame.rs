@@ -4,7 +4,8 @@
 //! 96 DPI の Windows 実機で、題名の欄のある枠は左右と下が 8、上が 8 + 題名の欄の 23。
 //! WS_THICKFRAME だけの枠は 7。点の移動と枠の拡張は 32 ビットで回る。
 
-use super::api::{words, window_or_fail};
+use crate::win::abi::{self, Guest};
+use super::api::window_or_fail;
 use super::input::SCREEN;
 use super::{Point, Rect, Window};
 use crate::end::End;
@@ -15,14 +16,14 @@ use crate::win::{Env, Reply, Windows, access_violation};
 
 /// 枠の大きさの関数。
 pub static APIS: [Api; 8] = [
-    api!("user32", "GetSystemMetrics", get_system_metrics, 1),
-    api!("user32", "AdjustWindowRectEx", adjust_window_rect_ex, 4),
-    api!("user32", "AdjustWindowRect", adjust_window_rect, 3),
-    api!("user32", "GetWindowRect", get_window_rect, 2),
-    api!("user32", "GetClientRect", get_client_rect, 2),
-    api!("user32", "ClientToScreen", client_to_screen, 2),
-    api!("user32", "ScreenToClient", screen_to_client, 2),
-    api!("user32", "GetMenu", get_menu, 1),
+    api!("user32", "GetSystemMetrics", get_system_metrics),
+    api!("user32", "AdjustWindowRectEx", adjust_window_rect_ex),
+    api!("user32", "AdjustWindowRect", adjust_window_rect),
+    api!("user32", "GetWindowRect", get_window_rect),
+    api!("user32", "GetClientRect", get_client_rect),
+    api!("user32", "ClientToScreen", client_to_screen),
+    api!("user32", "ScreenToClient", screen_to_client),
+    api!("user32", "GetMenu", get_menu),
 ];
 
 /// WS_POPUP。
@@ -505,7 +506,7 @@ fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn grow(win: &Windows, env: &mut Env<'_>, at: At, addr: u32, insets: Insets) -> Result<Reply, End> {
-    let [left, top, right, bottom] = match words::<4>(win, env, addr)? {
+    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win, env, Va::new(addr)).or_fault()? {
         Ok(fields) => fields.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
@@ -636,7 +637,7 @@ fn move_point(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, point: u3
         Ok(window) => window.client,
         Err(reply) => return Ok(reply),
     };
-    let [x, y] = match words::<2>(win, env, point)? {
+    let [x, y] = match abi::read_value::<[u32; 2]>(win, env, Va::new(point)).or_fault()? {
         Ok(words) => words.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };

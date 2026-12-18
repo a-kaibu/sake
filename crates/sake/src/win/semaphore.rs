@@ -15,8 +15,8 @@ use crate::guest::Va;
 
 /// セマフォの関数。
 pub static APIS: [Api; 2] = [
-    api!("kernel32", "CreateSemaphoreA", create_semaphore_a, 4),
-    api!("kernel32", "ReleaseSemaphore", release_semaphore, 3),
+    api!("kernel32", "CreateSemaphoreA", create_semaphore_a),
+    api!("kernel32", "ReleaseSemaphore", release_semaphore),
 ];
 
 /// # 契約

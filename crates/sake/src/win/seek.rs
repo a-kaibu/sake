@@ -4,7 +4,8 @@
 //! ([`crate::svc::files::Files`])。終わりより先へ動かしてもよく、書けばそこまで長さが伸びる
 //! (guest/seek.golden)。
 
-use super::api::{Api, At, FALSE, TRUE, api, unsupported, write_guest};
+use crate::win::abi::{self, Guest};
+use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
 use super::handles::{Handle, Object};
 use super::{Env, Reply, Windows, state};
@@ -14,10 +15,10 @@ use crate::svc::files::FileKey;
 
 /// ファイルの位置と長さの関数。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "SetFilePointer", set_file_pointer, 4),
-    api!("kernel32", "GetFileSize", get_file_size, 2),
-    api!("kernel32", "GetFileSizeEx", get_file_size_ex, 2),
-    api!("kernel32", "GetFileType", get_file_type, 1),
+    api!("kernel32", "SetFilePointer", set_file_pointer),
+    api!("kernel32", "GetFileSize", get_file_size),
+    api!("kernel32", "GetFileSizeEx", get_file_size_ex),
+    api!("kernel32", "GetFileType", get_file_type),
 ];
 
 /// `SetFilePointer` と `GetFileSize` の失敗の値 (INVALID_SET_FILE_POINTER・INVALID_FILE_SIZE)。
@@ -123,7 +124,7 @@ fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, 
     }
     win.files.seek(key, position);
     if high_at != 0
-        && let Err(reply) = write_guest(win, env, at, high_at, &new_high.to_le_bytes())?
+        && let Err(reply) = abi::write_bytes(win, env, Va::new(high_at), &new_high.to_le_bytes()).or_raise(at)?
     {
         return Ok(reply);
     }
@@ -154,8 +155,8 @@ fn length(win: &Windows, api: &'static str, handle: u32) -> Result<Result<u64, W
 /// - 前: なし
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
 /// - 後: 長さの下の半分を返し、指し先があれば上の半分を書く (最後のエラーは変えない)。ファイルでなければ INVALID_FILE_SIZE と ERROR_INVALID_HANDLE @test(sake::seek seek::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 上の半分を書きかけて止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 上の半分を書きかけて止まる
 fn get_file_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, high_at]: [u32; 2]) -> Result<Reply, End> {
     let len = match length(win, "GetFileSize", handle)? {
         Ok(len) => len,
@@ -163,7 +164,7 @@ fn get_file_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, high_at]
     };
     let (low, high) = split(len);
     if high_at != 0
-        && let Err(reply) = write_guest(win, env, at, high_at, &high.to_le_bytes())?
+        && let Err(reply) = abi::write_bytes(win, env, Va::new(high_at), &high.to_le_bytes()).or_raise(at)?
     {
         return Ok(reply);
     }
@@ -177,14 +178,14 @@ fn get_file_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, high_at]
 /// - 前: なし
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
 /// - 後: 長さを書いて TRUE を返す (最後のエラーは変えない)。ファイルでなければ FALSE と ERROR_INVALID_HANDLE @test(sake::seek seek::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 長さを書きかけて止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 長さを書きかけて止まる
 fn get_file_size_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, size_at]: [u32; 2]) -> Result<Reply, End> {
     let len = match length(win, "GetFileSizeEx", handle)? {
         Ok(len) => len,
         Err(error) => return win.fail(env, at.thread, error, FALSE),
     };
-    if let Err(reply) = write_guest(win, env, at, size_at, &len.to_le_bytes())? {
+    if let Err(reply) = abi::write_bytes(win, env, Va::new(size_at), &len.to_le_bytes()).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))

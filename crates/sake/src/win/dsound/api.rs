@@ -13,8 +13,8 @@ use crate::win::{Env, Reply, Windows, state};
 
 /// 実装している dsound の関数。
 pub static APIS: [Api; 2] = [
-    api!("dsound", "DirectSoundCreate", direct_sound_create, 3),
-    api!("dsound", "DirectSoundEnumerateA", direct_sound_enumerate_a, 2),
+    api!("dsound", "DirectSoundCreate", direct_sound_create),
+    api!("dsound", "DirectSoundEnumerateA", direct_sound_enumerate_a),
 ];
 
 pub(super) const DS_OK: u32 = 0;

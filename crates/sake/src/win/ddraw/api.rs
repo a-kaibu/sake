@@ -19,8 +19,8 @@ use super::surface::screen;
 
 /// 実装している ddraw の関数。
 pub static APIS: [Api; 2] = [
-    api!("ddraw", "DirectDrawCreate", direct_draw_create, 3),
-    api!("ddraw", "DirectDrawCreateEx", direct_draw_create_ex, 4),
+    api!("ddraw", "DirectDrawCreate", direct_draw_create),
+    api!("ddraw", "DirectDrawCreateEx", direct_draw_create_ex),
 ];
 
 pub(super) const DD_OK: u32 = 0;

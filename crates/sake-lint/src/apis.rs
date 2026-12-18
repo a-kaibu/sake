@@ -1,4 +1,5 @@
-//! 互換層の関数の台帳: 実装の表 (`api!`) と docs/apis.toml の関数・引数の数・扱わない使い方が一致する。
+//! 互換層の関数の台帳: 実装の表 (`api!`) と docs/apis.toml の関数・扱わない使い方が一致する。引数の数は処理の関数の
+//! 引数の型から決まる (`api::arity`) ので台帳に書かない。
 
 use std::collections::BTreeSet;
 
@@ -20,7 +21,6 @@ pub(crate) const API_RS: &str = "crates/sake/src/win/api.rs";
 pub(crate) struct Api {
     pub(crate) module: String,
     pub(crate) name: String,
-    pub(crate) args: u8,
     pub(crate) contract: String,
     pub(crate) unsupported: Vec<String>,
     /// 確かめる Windows 実機の出力。欄の無いことは lint verified-lines が名指しで拒む。
@@ -54,11 +54,9 @@ pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
     let rows = sources.iter().flat_map(|(_, text)| text.lines()).filter(|line| line.trim_start().trim_start_matches("Slot::Api(").starts_with("api!(\""));
     for line in rows {
         let quoted = literals(line);
-        let inner = line.trim().trim_end_matches(',').trim_end_matches(')');
-        let args = inner.rsplit(',').next().unwrap_or("").trim().to_owned();
         if let [module, name, ..] = quoted.as_slice() {
             // 継承した COM のメソッドは複数の仮想関数表に載る。通常の import は一意。
-            if !table.insert(((*module).to_owned(), (*name).to_owned(), args)) && !line.trim_start().starts_with("Slot::Api(") {
+            if !table.insert(((*module).to_owned(), (*name).to_owned())) && !line.trim_start().starts_with("Slot::Api(") {
                 report.add(API_RS, 1, format!("{module}!{name} が実装の表に重複している"));
             }
         }
@@ -70,17 +68,16 @@ pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
     for (at, api) in entries.iter().filter(|(_, api)| api.contract.trim().is_empty()) {
         report.add(APIS_TOML, *at, format!("{}!{} の contract が空", api.module, api.name));
     }
-    let ledger: BTreeSet<(String, String, String)> =
-        entries.iter().map(|(_, api)| (api.module.clone(), api.name.clone(), api.args.to_string())).collect();
+    let ledger: BTreeSet<(String, String)> = entries.iter().map(|(_, api)| (api.module.clone(), api.name.clone())).collect();
     if ledger.len() != entries.len() {
         report.add(APIS_TOML, 1, "同じ API を重複して登録している");
     }
     let listed: BTreeSet<&str> = entries.iter().flat_map(|(_, api)| api.unsupported.iter().map(String::as_str)).collect();
     for missing in table.difference(&ledger) {
-        report.add(APIS_TOML, 1, format!("{}!{} (引数 {}) が台帳に無い", missing.0, missing.1, missing.2));
+        report.add(APIS_TOML, 1, format!("{}!{} が台帳に無い", missing.0, missing.1));
     }
     for extra in ledger.difference(&table) {
-        report.add(APIS_TOML, 1, format!("{}!{} (引数 {}) は実装の表に無い", extra.0, extra.1, extra.2));
+        report.add(APIS_TOML, 1, format!("{}!{} は実装の表に無い", extra.0, extra.1));
     }
     // 扱わない使い方は、ゲストの誤りでも黙った近似でもなく、台帳に載せた範囲の外である。
     let mut cases = BTreeSet::new();
@@ -90,7 +87,7 @@ pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
             if !marked {
                 continue;
             }
-            for case in literals(line).into_iter().filter(|case| table.iter().all(|(_, name, _)| name != case)) {
+            for case in literals(line).into_iter().filter(|case| table.iter().all(|(_, name)| name != case)) {
                 if !listed.contains(case) {
                     report.add(path, at.saturating_add(1), format!("扱わない使い方「{case}」が {APIS_TOML} に無い"));
                 }
@@ -113,18 +110,16 @@ pub(crate) const RULE: Rule = Rule {
     about: "実装している関数の表と docs/apis.toml が一致し、扱わない使い方は全て台帳にある",
     check: api_ledger,
     breaks: &[
-        |repo| repo.append(API_RS, "\napi!(\"user32\", \"PtInRect\", pt_in_rect, 3),\n"),
+        |repo| repo.append(API_RS, "\napi!(\"user32\", \"PtInRect\", pt_in_rect),\n"),
         |repo| repo.edit(APIS_TOML, |text| {
             let last = text.rsplit_once("[[api]]").map_or("", |(_, entry)| entry);
             format!("{text}\n[[api]]{last}")
         }),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"SetEvent\"", "name = \"ResetEvent\"", 1)),
-        |repo| repo.edit(APIS_TOML, |text| text.replacen("args = 2", "args = 3", 1)),
         |repo| repo.edit(API_RS, |text| text.replacen("\"OVERLAPPED の指定\"", "\"未知の OVERLAPPED\"", 1)),
         |repo| repo.edit(crate::rules::VM_RS, |text| text.replacen("\"PAGE_EXECUTE\"", "\"PAGE_EXECUTE (実行だけ)\"", 1)),
         |repo| repo.edit(crate::rules::USER_MSG_RS, |text| text.replacen("\"別のスレッドのウィンドウへの送信\"", "\"別のスレッドへの送信\"", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [", "unsupported = [\"もう止めない使い方\", ", 1)),
-        |repo| repo.edit(crate::rules::DDRAW_VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Lock\", lock, 5", "\"IDirectDrawSurface7::Lock\", lock, 4", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("contract = \"", "contract = \" \"\n# ", 1)),
     ],
 };

@@ -14,50 +14,49 @@ use crate::win::callback::{Arg, Callback, CreateStep, DestroyStep, Then};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, access_violation, state};
 use kome::ThreadId;
-use sake_cpu::exec::MemFault;
 
 /// 実装している user32 の関数。
 pub static APIS: [Api; 40] = [
-    api!("user32", "RegisterClassA", register_class_a, 1),
-    api!("user32", "UnregisterClassA", unregister_class_a, 2),
-    api!("user32", "GetClassInfoA", get_class_info_a, 3),
-    api!("user32", "CreateWindowExA", create_window_ex_a, 12),
-    api!("user32", "DestroyWindow", destroy_window, 1),
-    api!("user32", "IsWindow", is_window, 1),
-    api!("user32", "DefWindowProcA", def_window_proc_a, 4),
-    api!("user32", "GetWindowLongA", get_window_long_a, 2),
-    api!("user32", "SetWindowLongA", set_window_long_a, 3),
-    api!("user32", "SendMessageA", send_message_a, 4),
-    api!("user32", "SetWindowTextA", set_window_text_a, 2),
-    api!("user32", "PostMessageA", post_message_a, 4),
-    api!("user32", "PeekMessageA", peek_message_a, 5),
-    api!("user32", "GetMessageA", get_message_a, 4),
-    api!("user32", "DispatchMessageA", dispatch_message_a, 1),
-    api!("user32", "PostQuitMessage", post_quit_message, 1),
-    api!("user32", "SetTimer", set_timer, 4),
-    api!("user32", "KillTimer", kill_timer, 2),
-    api!("user32", "FillRect", fill_rect, 3),
-    api!("user32", "FrameRect", frame_rect, 3),
-    api!("user32", "InvertRect", invert_rect, 2),
-    api!("user32", "ShowWindow", show_window, 2),
-    api!("user32", "SetForegroundWindow", set_foreground_window, 1),
-    api!("user32", "GetForegroundWindow", get_foreground_window, 0),
-    api!("user32", "SetFocus", set_focus, 1),
-    api!("user32", "GetFocus", get_focus, 0),
-    api!("user32", "SetCursorPos", set_cursor_pos, 2),
-    api!("user32", "GetCursorPos", get_cursor_pos, 1),
-    api!("user32", "SendInput", send_input, 3),
-    api!("user32", "GetKeyState", get_key_state, 1),
-    api!("user32", "GetAsyncKeyState", get_async_key_state, 1),
-    api!("user32", "TranslateMessage", translate_message, 1),
-    api!("user32", "GetDC", get_dc, 1),
-    api!("user32", "ReleaseDC", release_dc, 2),
-    api!("user32", "BeginPaint", begin_paint, 2),
-    api!("user32", "EndPaint", end_paint, 2),
-    api!("user32", "InvalidateRect", invalidate_rect, 3),
-    api!("user32", "UpdateWindow", update_window, 1),
-    api!("user32", "RegisterClassExW", register_class_ex_w, 1),
-    api!("user32", "GetClassInfoExW", get_class_info_ex_w, 3),
+    api!("user32", "RegisterClassA", register_class_a),
+    api!("user32", "UnregisterClassA", unregister_class_a),
+    api!("user32", "GetClassInfoA", get_class_info_a),
+    api!("user32", "CreateWindowExA", create_window_ex_a),
+    api!("user32", "DestroyWindow", destroy_window),
+    api!("user32", "IsWindow", is_window),
+    api!("user32", "DefWindowProcA", def_window_proc_a),
+    api!("user32", "GetWindowLongA", get_window_long_a),
+    api!("user32", "SetWindowLongA", set_window_long_a),
+    api!("user32", "SendMessageA", send_message_a),
+    api!("user32", "SetWindowTextA", set_window_text_a),
+    api!("user32", "PostMessageA", post_message_a),
+    api!("user32", "PeekMessageA", peek_message_a),
+    api!("user32", "GetMessageA", get_message_a),
+    api!("user32", "DispatchMessageA", dispatch_message_a),
+    api!("user32", "PostQuitMessage", post_quit_message),
+    api!("user32", "SetTimer", set_timer),
+    api!("user32", "KillTimer", kill_timer),
+    api!("user32", "FillRect", fill_rect),
+    api!("user32", "FrameRect", frame_rect),
+    api!("user32", "InvertRect", invert_rect),
+    api!("user32", "ShowWindow", show_window),
+    api!("user32", "SetForegroundWindow", set_foreground_window),
+    api!("user32", "GetForegroundWindow", get_foreground_window),
+    api!("user32", "SetFocus", set_focus),
+    api!("user32", "GetFocus", get_focus),
+    api!("user32", "SetCursorPos", set_cursor_pos),
+    api!("user32", "GetCursorPos", get_cursor_pos),
+    api!("user32", "SendInput", send_input),
+    api!("user32", "GetKeyState", get_key_state),
+    api!("user32", "GetAsyncKeyState", get_async_key_state),
+    api!("user32", "TranslateMessage", translate_message),
+    api!("user32", "GetDC", get_dc),
+    api!("user32", "ReleaseDC", release_dc),
+    api!("user32", "BeginPaint", begin_paint),
+    api!("user32", "EndPaint", end_paint),
+    api!("user32", "InvalidateRect", invalidate_rect),
+    api!("user32", "UpdateWindow", update_window),
+    api!("user32", "RegisterClassExW", register_class_ex_w),
+    api!("user32", "GetClassInfoExW", get_class_info_ex_w),
 ];
 
 /// WM_NULL。
@@ -102,27 +101,6 @@ const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 /// システムのウィンドウクラスの名前 (大文字)。
 pub(super) const SYSTEM_CLASSES: [&[u8]; 9] =
     [b"BUTTON", b"EDIT", b"STATIC", b"LISTBOX", b"COMBOBOX", b"SCROLLBAR", b"MDICLIENT", b"COMBOLBOX", b"#32770"];
-
-/// `addr` からの `N` 個の u32。読めなければその失敗。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: kome の失敗なら `End`
-/// - 後: `addr` からの `N` 個の小さい端の語。途中で読めなければその失敗
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(super) fn words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<Result<[u32; N], MemFault>, End> {
-    let mut out = [0u32; N];
-    let read = env.mem(win.process, |mem| {
-        let mut at = Va::new(addr);
-        for word in &mut out {
-            *word = mem.read_u32(at)?;
-            at = at.wrapping_add(4);
-        }
-        Ok(())
-    })?;
-    Ok(read.map(|()| out))
-}
 
 /// ゲストの名前 (C の文字列)。HIWORD が 0 ならアトムとして `Err(atom)`。
 ///

@@ -1,6 +1,8 @@
 //! gdi32 のアルファとキーの転送 (GdiAlphaBlend・GdiTransparentBlt)。画素を直接読み書きする。
 
-use super::api::{dc_ref_of, read_guest, write_guest};
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
+use super::api::dc_ref_of;
 use super::surface::{Depth, Layout};
 use super::{Bitmap, DcState, Dib, Surface};
 use crate::end::End;
@@ -67,7 +69,7 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
         let offset = pixel_offset(mem_row, stride, col, 4).ok_or(state("画素の位置"))?;
         let addr = usize::try_from(dib.bits.get()).ok().and_then(|bits| bits.checked_add(offset)).ok_or(state("画素のアドレス"))?;
         let mut pixel = [0u8; 4];
-        let read = read_guest(win, env, u32::try_from(addr).map_err(|_| state("画素のアドレス"))?, 4)?;
+        let read = abi::read_vec(win, env, Va::new(u32::try_from(addr).map_err(|_| state("画素のアドレス"))?), 4).or_none()?;
         if let Some(bytes) = read {
             pixel.copy_from_slice(&bytes);
         }
@@ -82,7 +84,7 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
     for (addr, src_x, src_y) in spots {
             let spx = read_pixel(win, env, &source, stride_s, src_y, src_x, sw)?;
             let mut dpx = [0u8; 4];
-            if let Some(bytes) = read_guest(win, env, addr, 4)? {
+            if let Some(bytes) = abi::read_vec(win, env, Va::new(addr), 4).or_none()? {
                 dpx.copy_from_slice(&bytes);
             }
             let [sb, sg, sr, sa0] = spx;
@@ -111,7 +113,7 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, _: At, args:
                 };
                 [blend_ch(sb, db)?, blend_ch(sg, dg)?, blend_ch(sr, dr)?, blend_ch(sa0, da)?]
             };
-            write_guest(win, env, addr, &out)?;
+            abi::write_bytes(win, env, Va::new(addr), &out).or_unsupported(API, "書けない画素のメモリ")?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -211,8 +213,8 @@ fn pixel_offset(mem_row: i64, stride: usize, col: i64, pixel_bytes: usize) -> Op
 /// - 前: なし
 /// - 拒む: DC でないハンドル、ビットマップでない面、DIB でないビットマップ、測っていない深さの面なら `End`
 /// - 後: 写したら TRUE。幅か高さが 0 か負、DC が NULL なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
+/// - 変える: env
+/// - 失敗: 変えうる env
 pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 11]) -> Result<Reply, End> {
     const API: &str = "GdiTransparentBlt";
     let [dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key] = args;
@@ -256,7 +258,7 @@ pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, a
             .and_then(|offset| usize::try_from(source.bits.get()).ok()?.checked_add(offset))
             .and_then(|addr| u32::try_from(addr).ok());
         if let Some(source_addr) = source_addr
-            && let Some(bytes) = read_guest(win, env, source_addr, source_bytes)?
+            && let Some(bytes) = abi::read_vec(win, env, Va::new(source_addr), source_bytes).or_none()?
         {
             sb = bytes.first().copied().unwrap_or(0);
             sg = bytes.get(1).copied().unwrap_or(0);
@@ -266,7 +268,7 @@ pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, _: At, a
         if u32::from(sb) == kb && u32::from(sg) == kg && u32::from(sr) == kr {
             continue;
         }
-        write_guest(win, env, addr, &[sb, sg, sr, 0])?;
+        abi::write_bytes(win, env, Va::new(addr), &[sb, sg, sr, 0]).or_unsupported(API, "書けない画素のメモリ")?;
     }
     Ok(Reply::Return(TRUE))
 }

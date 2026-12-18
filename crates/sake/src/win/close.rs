@@ -7,7 +7,7 @@ use super::{Env, Reply, Windows, state};
 use crate::end::End;
 
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "CloseHandle", close_handle, 1),
+    api!("kernel32", "CloseHandle", close_handle),
 ];
 
 /// # 契約

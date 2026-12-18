@@ -4,15 +4,17 @@
 //! Windows 実機 (guest/krkrboot.golden) で測った規則: 増減は新しい値を、交換は前の値を返し、32 ビットで回る。
 //! 4 の倍数でない番地も同じ。最後のエラーは変えない。
 
-use super::api::{Api, At, api, read_bytes, write_guest};
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
+use super::api::{Api, At, api};
 use super::{Env, Reply, Windows};
 use crate::end::End;
 
 /// 不可分の操作の関数。
 pub static APIS: [Api; 3] = [
-    api!("kernel32", "InterlockedIncrement", interlocked_increment, 1),
-    api!("kernel32", "InterlockedDecrement", interlocked_decrement, 1),
-    api!("kernel32", "InterlockedExchange", interlocked_exchange, 2),
+    api!("kernel32", "InterlockedIncrement", interlocked_increment),
+    api!("kernel32", "InterlockedDecrement", interlocked_decrement),
+    api!("kernel32", "InterlockedExchange", interlocked_exchange),
 ];
 
 /// 返す値。
@@ -33,12 +35,12 @@ enum Answer {
 /// - 変える: env
 /// - 失敗: 変えうる env — 読んだ後で書けずに止まる
 fn exchange(win: &Windows, env: &mut Env<'_>, at: At, target: u32, change: impl FnOnce(u32) -> u32, answer: Answer) -> Result<Reply, End> {
-    let old = match read_bytes::<4>(win, env, at, target)? {
+    let old = match abi::read_value::<[u8; 4]>(win, env, Va::new(target)).or_raise(at)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
     let new = change(old);
-    if let Err(reply) = write_guest(win, env, at, target, &new.to_le_bytes())? {
+    if let Err(reply) = abi::write_bytes(win, env, Va::new(target), &new.to_le_bytes()).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(match answer {

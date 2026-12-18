@@ -2,23 +2,25 @@
 //!
 //! 矩形はゲストのメモリの 4 つの i32 (左・上・右・下)。幅か高さが 0 か負なら空。
 
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
 use crate::end::End;
-use crate::win::api::{Api, At, FALSE, TRUE, api, read_rect_16, unsupported, write_guest};
+use crate::win::api::{Api, At, FALSE, TRUE, api, read_rect_16, unsupported};
 use crate::win::{Env, Reply, Windows};
 use super::Rect;
 
 /// RECT の関数。
 pub static APIS: [Api; 10] = [
-    api!("user32", "SetRect", set_rect, 5),
-    api!("user32", "SetRectEmpty", set_rect_empty, 1),
-    api!("user32", "CopyRect", copy_rect, 2),
-    api!("user32", "InflateRect", inflate_rect, 3),
-    api!("user32", "OffsetRect", offset_rect, 3),
-    api!("user32", "IsRectEmpty", is_rect_empty, 1),
-    api!("user32", "UnionRect", union_rect, 3),
-    api!("user32", "IntersectRect", intersect_rect, 3),
-    api!("user32", "SubtractRect", subtract_rect, 3),
-    api!("user32", "EqualRect", equal_rect, 2),
+    api!("user32", "SetRect", set_rect),
+    api!("user32", "SetRectEmpty", set_rect_empty),
+    api!("user32", "CopyRect", copy_rect),
+    api!("user32", "InflateRect", inflate_rect),
+    api!("user32", "OffsetRect", offset_rect),
+    api!("user32", "IsRectEmpty", is_rect_empty),
+    api!("user32", "UnionRect", union_rect),
+    api!("user32", "IntersectRect", intersect_rect),
+    api!("user32", "SubtractRect", subtract_rect),
+    api!("user32", "EqualRect", equal_rect),
 ];
 
 /// 矩形を読む。
@@ -46,7 +48,7 @@ fn read_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, add
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn write_rect_at(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32, [left, top, right, bottom]: [i32; 4]) -> Result<(), End> {
     let bytes = Rect { left, top, right, bottom }.bytes();
-    if write_guest(win, env, at, addr, &bytes)?.is_err() {
+    if abi::write_bytes(win, env, Va::new(addr), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(api, "書けない RECT"));
     }
     Ok(())

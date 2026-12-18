@@ -1,6 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis, arch, tier, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
+use crate::{Rule, apis, arch, tier, codepage, com, names, guestmem, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -9,8 +9,6 @@ pub(crate) const TESTKIT_MANIFEST: &str = "crates/sake-testkit/Cargo.toml";
 pub(crate) const VM_RS: &str = "crates/sake/src/win/vm.rs";
 /// 互換層 (関数の表と、扱わない使い方を止める所)。
 pub(crate) const USER_MSG_RS: &str = "crates/sake/src/win/user/msg.rs";
-/// COM の仮想関数の表。
-pub(crate) const DDRAW_VTABLES_RS: &str = "crates/sake/src/win/ddraw/vtables.rs";
 use apis::API_RS;
 pub(crate) const CI: &str = ".github/workflows/ci.yml";
 
@@ -274,7 +272,7 @@ pub const RULES: &[Rule] = &[
     crate::outputs::RULE,
     crate::owned::RULE,
     crate::rewrites::RULE,
-    crate::ready::RULE, crate::divisions::RULE, crate::sse_tier::RULE, crate::xmm_halves::RULE, crate::packed_simd::RULE, crate::no_pie::RULE, crate::menus::RULE, crate::mixers::RULE, crate::trials::RULE, crate::nodeguests::RULE, crate::menuitems::RULE, crate::menudraw::RULE, crate::selectedcaps::RULE, crate::apiargs::RULE, crate::insertmenu::RULE,
+    crate::ready::RULE, crate::divisions::RULE, crate::sse_tier::RULE, crate::xmm_halves::RULE, crate::packed_simd::RULE, crate::no_pie::RULE, crate::menus::RULE, crate::mixers::RULE, crate::trials::RULE, crate::nodeguests::RULE, crate::menuitems::RULE, crate::menudraw::RULE, crate::selectedcaps::RULE, crate::insertmenu::RULE,
     crate::payload::RULE, crate::lazy_flags::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,
@@ -410,6 +408,7 @@ pub const RULES: &[Rule] = &[
     typed::RULE,
     codepage::RULE,
     names::RULE,
+    guestmem::RULE,
     Rule {
         id: "com-vtables", kind: crate::Kind::Ledger,
         about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
@@ -419,7 +418,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Flip\"", "\"IDirectDraw7::Flip\"", 1)),
             |repo| repo.edit(com::COM_RS, |text| text.replacen("    &super::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
             |repo| repo.edit(com::DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
-            |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("        Slot::Api(api!(\"ddraw\", \"IDirectDrawClipper::SetClipList\", set_clip_list, 3)),\n", "", 1)),
+            |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("        Slot::Api(api!(\"ddraw\", \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
         ],
     },
     Rule {

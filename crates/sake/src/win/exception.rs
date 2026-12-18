@@ -10,7 +10,7 @@ use crate::end::End;
 
 /// 未処理の例外の関数。
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "SetUnhandledExceptionFilter", set_unhandled_exception_filter, 1),
+    api!("kernel32", "SetUnhandledExceptionFilter", set_unhandled_exception_filter),
 ];
 
 /// 関数を置き、前の関数を返す。

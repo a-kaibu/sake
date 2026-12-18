@@ -17,10 +17,10 @@ use crate::run::CodePage;
 
 /// 地域の情報の関数。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "GetLocaleInfoA", get_locale_info_a, 4),
-    api!("kernel32", "GetThreadLocale", default_lcid, 0),
-    api!("kernel32", "GetUserDefaultLCID", default_lcid, 0),
-    api!("kernel32", "GetSystemDefaultLangID", get_system_default_lang_id, 0),
+    api!("kernel32", "GetLocaleInfoA", get_locale_info_a),
+    api!("kernel32", "GetThreadLocale", default_lcid),
+    api!("kernel32", "GetUserDefaultLCID", default_lcid),
+    api!("kernel32", "GetSystemDefaultLangID", get_system_default_lang_id),
 ];
 
 /// LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT。

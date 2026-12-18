@@ -10,7 +10,7 @@ use crate::end::End;
 
 /// スレッドを終える関数。
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "ExitThread", exit_thread, 1),
+    api!("kernel32", "ExitThread", exit_thread),
 ];
 
 /// 呼んだスレッドを `code` で終える。

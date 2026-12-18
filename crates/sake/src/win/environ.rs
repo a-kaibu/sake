@@ -7,9 +7,10 @@
 //! (guest/environ.golden)。`GetEnvironmentStringsW` は同じ並びを既定の ANSI コードページから UTF-16 にした写しを
 //! 置く (guest/envw.golden)。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use super::api::{Api, At, FALSE, TRUE, api, unsupported, write_guest};
+use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
 use super::{Env, GRANULE, Reply, Windows, access_violation, state};
 use crate::end::End;
@@ -17,14 +18,14 @@ use crate::guest::{Va, align_up};
 
 /// 環境変数の関数。
 pub static APIS: [Api; 7] = [
-    api!("kernel32", "GetEnvironmentVariableA", get_environment_variable_a, 3),
-    api!("kernel32", "SetEnvironmentVariableA", set_environment_variable_a, 2),
-    api!("kernel32", "GetEnvironmentStringsA", get_environment_strings_a, 0),
+    api!("kernel32", "GetEnvironmentVariableA", get_environment_variable_a),
+    api!("kernel32", "SetEnvironmentVariableA", set_environment_variable_a),
+    api!("kernel32", "GetEnvironmentStringsA", get_environment_strings_a),
     // kernel32 は接尾辞の無い名前も ANSI の写しとして出す (guest/environ.golden の plain.*)。
-    api!("kernel32", "GetEnvironmentStrings", get_environment_strings_a, 0),
-    api!("kernel32", "FreeEnvironmentStringsA", free_environment_strings_a, 1),
-    api!("kernel32", "GetEnvironmentStringsW", get_environment_strings_w, 0),
-    api!("kernel32", "FreeEnvironmentStringsW", free_environment_strings_w, 1),
+    api!("kernel32", "GetEnvironmentStrings", get_environment_strings_a),
+    api!("kernel32", "FreeEnvironmentStringsA", free_environment_strings_a),
+    api!("kernel32", "GetEnvironmentStringsW", get_environment_strings_w),
+    api!("kernel32", "FreeEnvironmentStringsW", free_environment_strings_w),
 ];
 
 /// 名前と値の長さの上限 (Windows の環境変数の上限、0 を含まない)。
@@ -78,8 +79,8 @@ fn read_text(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Resu
 /// - 前: なし
 /// - 拒む: 名前が長すぎる、または値の長さを表せなければ `End`
 /// - 後: 無い変数は ENVVAR_NOT_FOUND で 0。収まらなければ何も書かず 0 を含めた要る大きさ。収まれば 0 で終えて書き長さを返す。読み書きできなければ例外
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 最後のエラーを書く途中で止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, buffer, size]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetEnvironmentVariableA";
     let name = match read_text(win, env, at, name)? {
@@ -97,7 +98,7 @@ fn get_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
     }
     let mut text = value.clone();
     text.push(0);
-    if let Err(reply) = write_guest(win, env, at, buffer, &text)? {
+    if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &text).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(length))
