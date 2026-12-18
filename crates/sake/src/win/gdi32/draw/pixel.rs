@@ -1,5 +1,6 @@
 //! 画素: ビットマップの描画、SetPixel・GetPixel。
 
+use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -17,13 +18,13 @@ use crate::win::gdi32::Gdi;
 pub(crate) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i32, i32), bitmap: Hgdi) -> Result<(), End> {
     let target = draw_target(ctx, api, dc)?;
     let Some(Bitmap::Dib(dib)) = ctx.dll().bitmap(bitmap) else {
-        return Err(unsupported(api, "DIB でない絵のビットマップ"));
+        return Err(unsupported(api, Gdi32Case::PictureNotDib));
     };
     let source = Pixels::Guest(dib.clone());
     let layout = source.layout();
     let area = area(api, &target.dc, x.cast_unsigned(), y.cast_unsigned(), layout.width(), layout.height())?;
     if target.clip.intersect(area).areas() != [area] {
-        return Err(unsupported(api, "DC の clip で欠ける描画"));
+        return Err(unsupported(api, Gdi32Case::DrawingClippedByDc));
     }
     blit(ctx, api, &target, area, (&source, (area.left.wrapping_neg(), area.top.wrapping_neg())), (SRCCOPY, &Pattern::Solid(0)))
 }
@@ -59,7 +60,7 @@ pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sourc
 /// - 失敗: 何も変えない
 pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
     if handle == 0 {
-        return Err(unsupported(api, "転送元を使う ROP で転送元の DC が NULL"));
+        return Err(unsupported(api, Gdi32Case::RopWithSourceNullDc));
     }
     draw_target(ctx, api, handle)
 }
@@ -72,7 +73,7 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
 /// - 後: COLORREF の赤・緑・青
 /// - 失敗: 何も変えない
 pub(super) fn color(api: &'static str, value: u32) -> Result<Rgb, End> {
-    Rgb::from_colorref(value).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の色"))
+    Rgb::from_colorref(value).ok_or(unsupported(api, Gdi32Case::PaletteColor))
 }
 
 /// 論理の点の装置の座標。clip の外なら `None`。
@@ -108,7 +109,7 @@ pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, va
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。
     let raw = if depth == Depth::Indexed1 { wanted.nearest(palette) } else { to_raw(wanted, depth, palette) };
-    let raw = raw.ok_or(unsupported(API, "色表が空の DIB"))?;
+    let raw = raw.ok_or(unsupported(API, Gdi32Case::DibEmptyColorTable))?;
     paint(ctx, &target.pixels, at, |_, _, _| Ok(raw))?;
     // 返すのは書いた画素の色 (形式で表せる色へ丸めた後)。
     let written = from_raw(raw, depth, palette).ok_or(state("書いた画素の色"))?;
@@ -135,6 +136,6 @@ pub(in crate::win::gdi32) fn get_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (
     let bytes = read_target_band(ctx, &target.pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     let raw = band.get(&bytes, coord(at.left)?, coord(at.top)?).ok_or(state("帯の外の画素"))?;
-    let found = from_raw(raw, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(API, "色表の外の番号の画素"))?;
+    let found = from_raw(raw, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(API, Gdi32Case::PixelOutsideColorTable))?;
     Ok(Reply::Return(found.colorref()))
 }

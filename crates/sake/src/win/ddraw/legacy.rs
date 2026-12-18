@@ -4,6 +4,7 @@
 //! v1 の記述は v2 の先頭 0x6c バイトと同じ並び (caps が 1 語で終わる) なので、
 //! 読むときは後ろに 0 を足し、書くときは先頭を切り出す。
 
+use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_in, read_word, retain, write_out};
 use super::desc::{Layout, SurfaceDesc};
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
@@ -41,8 +42,8 @@ fn legacy_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Resu
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Legacy { device }) => Ok(*device),
         Some(Kind::LegacyVersioned { device, .. }) => Ok(*device),
-        Some(_) => Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")),
-        None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
+        Some(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
+        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
 }
 
@@ -57,8 +58,8 @@ fn legacy_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Resu
 fn versioned_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<(u32, u8), End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
         Some(Kind::LegacyVersioned { device, version }) => Ok((*device, *version)),
-        Some(_) => Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")),
-        None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
+        Some(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
+        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
 }
 
@@ -72,10 +73,10 @@ fn versioned_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> R
 pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, outer): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreate";
     if driver != 0 {
-        return Err(unsupported(API, "既定以外の表示装置"));
+        return Err(unsupported(API, DdrawCase::OtherDisplayDevice));
     }
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        return Err(unsupported(API, DdrawCase::Aggregation));
     }
     let device = new_object(ctx, &IDIRECTDRAW7, Kind::Device(Device::default()))?;
     let legacy = new_object(ctx, &IDIRECTDRAW, Kind::Legacy { device })?;
@@ -114,7 +115,7 @@ pub(super) fn query_interface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, o
         write_out(ctx, API, out, &device.to_le_bytes())?;
         return Ok(Reply::Return(DD_OK));
     }
-    Err(unsupported(API, "IDirectDraw・IDirectDraw7 以外のインターフェイスを問い合わせる"))
+    Err(unsupported(API, DdrawCase::DirectDrawOtherInterface))
 }
 
 /// 本体のスロットに委ねる — 古いインターフェイスから本体を引いて、v7 の実装を本体で呼ぶ。
@@ -205,7 +206,7 @@ pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, o
     const API: &str = "IDirectDraw::CreateSurface";
     let device_addr = legacy_device(ctx, API, this)?;
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        return Err(unsupported(API, DdrawCase::Aggregation));
     }
     // 実機: 大きさが 0x6c でなければ E_INVALIDARG (ddlegacy.golden の surf-bigsize)。
     if read_word(ctx, API, desc)? != DESC1_LEN {
@@ -283,7 +284,7 @@ pub(super) fn lock1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, even
     // 実機: v1 の Lock は小さい記述を要求する。検証と書き込みは v7 の実装を真似るが、
     // 大きさの検査だけ 0x6c に変える — v7 の lock に大きさで分けてもらう筋は無いのでここで捌く。
     if read_word(ctx, API, desc)? != DESC1_LEN {
-        return Err(unsupported(API, "DDSURFACEDESC でない大きさ"));
+        return Err(unsupported(API, DdrawCase::SurfaceDescWrongSize));
     }
     match super::surface::lock_core(ctx, API, this, rect, flags, event)? {
         super::surface::LockResult::Error(hr) => Ok(Reply::Return(hr)),
@@ -351,7 +352,7 @@ pub(super) fn query_interface_versioned(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid
     } else if wanted == IID_V1 {
         // v1 は本体に一つだけ — 既にあれば二度目は測っていない。
         if super::api::device(ctx.dll(), API, device)?.legacy.is_some() {
-            return Err(unsupported(API, "古い IDirectDraw を二度目に問い合わせる"));
+            return Err(unsupported(API, DdrawCase::OldDirectDrawQueriedTwice));
         }
         let addr = new_object(ctx, &super::vtables::IDIRECTDRAW, Kind::Legacy { device })?;
         device_mut(ctx.dll_mut(), API, device)?.legacy = Some(addr);
@@ -373,7 +374,7 @@ pub(super) fn create_surface4(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
     const API: &str = "IDirectDraw4::CreateSurface";
     let (device, _) = versioned_device(ctx, API, this)?;
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        return Err(unsupported(API, DdrawCase::Aggregation));
     }
     // 実機: v4 の記述は v7 と同じ 0x7c で、他の大きさは E_INVALIDARG (ddver.golden — 0x6c/0x68/4 は失敗)。
     if read_word(ctx, API, desc)? != super::desc::SurfaceDesc::LEN {
@@ -392,7 +393,7 @@ pub(super) fn create_surface2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
     const API: &str = "IDirectDraw2::CreateSurface";
     let (device, _) = versioned_device(ctx, API, this)?;
     if outer != 0 {
-        return Err(unsupported(API, "集約 (pUnkOuter)"));
+        return Err(unsupported(API, DdrawCase::Aggregation));
     }
     // 実機: v2 の記述は 0x6c (ddver.golden — 0x7c は失敗) — v1 と同じく小さい記述を広げる。
     if read_word(ctx, API, desc)? != DESC1_LEN {

@@ -27,6 +27,11 @@ clauses = ["GDI.RGN.RECT"]
 kani = "gdi_rect_membership"
 
 [[check]]
+apis = ["gdi32!CreateBitmap", "gdi32!SetBitmapBits"]
+clauses = []
+kani = "gdi_mono_stride"
+
+[[check]]
 apis = ["gdi32!RestoreDC"]
 clauses = []
 kani = "gdi_restore_index"

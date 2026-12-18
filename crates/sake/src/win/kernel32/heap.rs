@@ -15,6 +15,7 @@
 //! プロセスのヒープと同じく領域を足す。最大の大きさを決めたヒープは初めの大きさと最大の大きい方の区画だけを
 //! 使い、足りない確保は NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。`HeapDestroy` は全ての領域を返す。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
@@ -410,7 +411,7 @@ pub(in crate::win) fn resize_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, 
 /// - 失敗: 何も変えない
 fn check(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) -> Result<Which, End> {
     if flags & !(HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY) != 0 {
-        return Err(unsupported(api, "HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗"));
+        return Err(unsupported(api, Kernel32Case::OtherHeapFlags));
     }
     if heap == PROCESS_HEAP {
         return Ok(Which::Process);
@@ -418,7 +419,7 @@ fn check(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) 
     if ctx.dll().heaps.made.contains_key(&heap) {
         return Ok(Which::Made(heap));
     }
-    Err(unsupported(api, "プロセスのヒープでも作ったヒープでもない"))
+    Err(unsupported(api, Kernel32Case::NotProcessOrCreatedHeap))
 }
 
 /// # 契約
@@ -456,7 +457,7 @@ fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (u
     const API: &str = "HeapReAlloc";
     let which = check(ctx, API, heap, flags)?;
     if size_in(ctx, which, block).is_none() {
-        return Err(unsupported(API, "このヒープのブロックでない"));
+        return Err(unsupported(API, Kernel32Case::NotThisHeapBlock));
     }
     match resize_in(ctx, which, block, size, flags & HEAP_ZERO_MEMORY != 0, true)? {
         Some(target) => Ok(Reply::Return(target)),
@@ -473,7 +474,7 @@ fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (u
 fn heap_size(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "HeapSize";
     let which = check(ctx, API, heap, flags)?;
-    let size = size_in(ctx, which, block).ok_or(unsupported(API, "このヒープのブロックでない"))?;
+    let size = size_in(ctx, which, block).ok_or(unsupported(API, Kernel32Case::NotThisHeapBlock))?;
     Ok(Reply::Return(size))
 }
 
@@ -490,7 +491,7 @@ fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u
         return Ok(Reply::Return(TRUE));
     }
     if size_in(ctx, which, block).is_none() {
-        return Err(unsupported(API, "このヒープのブロックでない"));
+        return Err(unsupported(API, Kernel32Case::NotThisHeapBlock));
     }
     free_in(ctx, which, block)?;
     Ok(Reply::Return(TRUE))
@@ -505,15 +506,15 @@ fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u
 fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "HeapCreate";
     if options & !HEAP_NO_SERIALIZE != 0 {
-        return Err(unsupported(API, "HEAP_NO_SERIALIZE 以外の選択"));
+        return Err(unsupported(API, Kernel32Case::OtherHeapOption));
     }
     let growable = maximum == 0;
     let want = if growable { initial.max(CHUNK) } else { initial.max(maximum) };
-    let len = align_up(want, PAGE).ok_or(unsupported(API, "32 ビットを超える大きさ"))?;
+    let len = align_up(want, PAGE).ok_or(unsupported(API, Kernel32Case::SizeOver32Bits))?;
     if len <= HEADER {
-        return Err(unsupported(API, "1 ページ以下の伸びないヒープ"));
+        return Err(unsupported(API, Kernel32Case::FixedHeapUnderOnePage));
     }
-    let base = needs::allocate(ctx, len, crate::win::kernel32::vm::Origin::Heap)?.map_err(|_| unsupported(API, "区画を取れない"))?;
+    let base = needs::allocate(ctx, len, crate::win::kernel32::vm::Origin::Heap)?.map_err(|_| unsupported(API, Kernel32Case::SlotsExhausted))?;
     let mut heap = Heap::default();
     heap.release(base.get().saturating_add(HEADER), len.saturating_sub(HEADER));
     ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable });
@@ -527,7 +528,7 @@ fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (u3
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域を返す途中で止まる
 fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (u32,)) -> Result<Reply, End> {
-    let made = ctx.dll_mut().heaps.made.remove(&heap).ok_or(unsupported("HeapDestroy", "作ったヒープでない"))?;
+    let made = ctx.dll_mut().heaps.made.remove(&heap).ok_or(unsupported("HeapDestroy", Kernel32Case::NotCreatedHeap))?;
     for region in made.regions {
         needs::release(ctx, Va::new(region))?;
     }

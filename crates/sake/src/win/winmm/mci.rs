@@ -5,6 +5,7 @@
 //! MCI の呼び出しだけが最後のエラーを 0 にする (guest/mcistring.golden)。装置の種類の名前 (cdaudio など) は
 //! Windows が開かずに使える装置を指すので、測るまで扱わない。
 
+use crate::win::cases::WinmmCase;
 use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
@@ -45,7 +46,7 @@ pub struct Mci {
 fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (command, answer, size, callback): (u32, Va, u32, u32)) -> Result<Reply, End> {
     const API: &str = "mciSendStringA";
     if callback != 0 {
-        return Err(unsupported(API, "通知のウィンドウ"));
+        return Err(unsupported(API, WinmmCase::NotifyWindow));
     }
     let at = ctx.at();
     let (winmm, core, env) = ctx.parts();
@@ -53,23 +54,23 @@ fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (command, answer, size, callb
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let text = String::from_utf8(text).map_err(|_| unsupported(API, "ASCII でない命令"))?;
+    let text = String::from_utf8(text).map_err(|_| unsupported(API, WinmmCase::NonAsciiCommand))?;
     let words: Vec<&str> = text.split(' ').collect();
-    let (Some(verb), Some(name)) = (words.first(), words.get(1)) else { return Err(unsupported(API, "装置の名前の無い命令")) };
+    let (Some(verb), Some(name)) = (words.first(), words.get(1)) else { return Err(unsupported(API, WinmmCase::CommandWithoutDevice)) };
     let rest = words.get(2..).unwrap_or(&[]);
-    let Some((_, tails)) = COMMANDS.iter().find(|(known, _)| known == verb) else { return Err(unsupported(API, "測っていない MCI の命令")) };
+    let Some((_, tails)) = COMMANDS.iter().find(|(known, _)| known == verb) else { return Err(unsupported(API, WinmmCase::UnmeasuredMciCommand)) };
     if !tails.contains(&rest) {
-        return Err(unsupported(API, "測っていない MCI の命令の語"));
+        return Err(unsupported(API, WinmmCase::UnmeasuredMciWord));
     }
     if DEVICE_TYPES.contains(name) || name.is_empty() {
-        return Err(unsupported(API, "装置の種類の名前か空の名前"));
+        return Err(unsupported(API, WinmmCase::DeviceTypeOrEmptyName));
     }
     if answer.get() != 0 {
         if size == 0 {
-            return Err(unsupported(API, "大きさ 0 の答えの入れ物"));
+            return Err(unsupported(API, WinmmCase::ZeroAnswerBuffer));
         }
         if abi::write_bytes(core.process, env, answer, &[0]).or_fault()?.is_err() {
-            return Err(unsupported(API, "書けない答えの入れ物"));
+            return Err(unsupported(API, WinmmCase::UnwritableAnswerBuffer));
         }
     }
     if !winmm.mci.used {

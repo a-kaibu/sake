@@ -2,6 +2,7 @@
 //! ステート (SetTextureStageState・GetTextureStageState)。実機はどちらも検査しない
 //! (d3d7tex.golden・d3d7tss.golden)。
 
+use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, drop_ref, retain, write_out};
 use super::d3d::{device7, device7_mut};
 use crate::end::End;
@@ -64,7 +65,7 @@ pub(super) fn set_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, texture): 
 pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, index, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetTextureStageState";
     if out == 0 {
-        return Err(unsupported(API, "NULL の出力先"));
+        return Err(unsupported(API, DdrawCase::NullOut));
     }
     let dev = device7(ctx.dll(), API, this)?;
     let value = dev

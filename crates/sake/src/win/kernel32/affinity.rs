@@ -5,6 +5,7 @@
 //! (guest/affinity.golden の `ask.pseudo`)。スレッドの進め方は割り当てで変わらないので、マスクは覚えて返すだけ。
 //! 開けるプロセスは自分だけ。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -41,10 +42,10 @@ const QUERY_INFORMATION: u32 = 0x400;
 fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OpenProcess";
     if access & !ALL_ACCESS != 0 {
-        return Err(unsupported(API, "PROCESS_ALL_ACCESS の外の権利"));
+        return Err(unsupported(API, Kernel32Case::RightsBeyondAllAccess));
     }
     if ctx.core().threads.values().any(|thread| thread.id == id) {
-        return Err(unsupported(API, "スレッドの ID"));
+        return Err(unsupported(API, Kernel32Case::ThreadId));
     }
     if id != crate::win::PROCESS_ID {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
@@ -64,8 +65,8 @@ fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_o
     if handle != CURRENT_PROCESS {
         match ctx.core().handles.get(Handle(handle)) {
             Some(Object::Process(access)) if access & QUERY_INFORMATION != 0 => {}
-            Some(Object::Process(_)) => return Err(unsupported(API, "PROCESS_QUERY_INFORMATION の無いハンドル")),
-            Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
+            Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::WithoutQueryInformation)),
+            Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
             Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
                 return ctx.fail(WinError::INVALID_HANDLE, FALSE);
             }
@@ -73,7 +74,7 @@ fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_o
     }
     abi::write_u32(ctx.process(), ctx.env(), Va::new(process_out), PROCESSORS)
         .and_then(|()| abi::write_u32(ctx.process(), ctx.env(), Va::new(system_out), PROCESSORS))
-        .or_unsupported(API, "書けない出力先")?;
+        .or_unsupported(API, Kernel32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -95,8 +96,8 @@ fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u3
             state.affinity = mask;
             Ok(Reply::Return(previous))
         }
-        Aimed::Exited => Err(unsupported(API, "終わったスレッド")),
-        Aimed::NotThread if !allowed => Err(unsupported(API, "スレッドでないハンドルに割り当てられないマスク")),
+        Aimed::Exited => Err(unsupported(API, Kernel32Case::EndedThread)),
+        Aimed::NotThread if !allowed => Err(unsupported(API, Kernel32Case::MaskForNonThread)),
         Aimed::NotThread => ctx.fail(WinError::INVALID_HANDLE, 0),
     }
 }

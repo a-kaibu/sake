@@ -4,6 +4,7 @@
 //! (guest/semaphore.golden)。sake のスレッドの進め方は優先度で変わらないので、優先度は受け入れるだけ。
 //! `Sleep` は何も待たない期限つきの待機で、期限まで呼んだスレッドを止める (SDL_Delay)。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
@@ -91,11 +92,11 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
         return Ok(Aimed::Live(ctx.thread()));
     }
     if handle == CURRENT_PROCESS {
-        return Err(unsupported(api, "現在のプロセスの疑似ハンドル"));
+        return Err(unsupported(api, Kernel32Case::CurrentProcessPseudoHandle));
     }
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => Ok(ctx.core().records.thread(id).map_or(Aimed::Exited, Aimed::Live)),
-        Some(Object::Key(_)) => Err(unsupported(api, "レジストリのキーのハンドル")),
+        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             Ok(Aimed::NotThread)
         }

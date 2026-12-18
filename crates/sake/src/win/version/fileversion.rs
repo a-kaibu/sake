@@ -11,6 +11,7 @@
 //!   (終わりの 0 を含む文字数) を返す。成功は最後のエラーを 0、無い名前は FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND で
 //!   長さの出力に 0 を書き、値の出力は触らない。
 
+use crate::win::cases::VersionCase;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -60,7 +61,7 @@ enum Target {
 fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Result<Target, End> {
     let path = match super::needs::read_path(ctx, api, name)? {
         Named::Path(path) => path,
-        Named::Fail(_) => return Err(unsupported(api, "誤りのある名前")),
+        Named::Fail(_) => return Err(unsupported(api, VersionCase::InvalidName)),
         Named::Raise(reply) => return Ok(Target::Raise(reply)),
     };
     if path.folded() != HostPath::new(vec![super::needs::exe_file_name(ctx)]).folded() {
@@ -68,13 +69,13 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Resul
             Err(StorageError::NotFound) => Ok(Target::Fail(WinError::FILE_NOT_FOUND)),
             Ok(opened) => {
                 ctx.env().host.close(opened.file);
-                Err(unsupported(api, "実行ファイルでないファイル"))
+                Err(unsupported(api, VersionCase::NotExecutable))
             }
-            Err(_) => Err(unsupported(api, "開けないファイル")),
+            Err(_) => Err(unsupported(api, VersionCase::UnopenableFile)),
         };
     }
     let Some(Some(resources)) = ctx.core().resources_of(ctx.core().image_base) else {
-        return Err(unsupported(api, "資源のディレクトリの無い実行ファイル"));
+        return Err(unsupported(api, VersionCase::ExecutableWithoutResources));
     };
     let mut found = Vec::new();
     for (kind, _, data) in resources.all() {
@@ -83,19 +84,19 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Resul
         }
     }
     let [data] = found.as_slice() else {
-        return Err(unsupported(api, "版の情報が一つの言語の一つでない実行ファイル"));
+        return Err(unsupported(api, VersionCase::NotOneLanguage));
     };
     let data = *data;
     if data.size > u32::from(u16::MAX) {
-        return Err(unsupported(api, "大きすぎる版の情報"));
+        return Err(unsupported(api, VersionCase::VersionInfoTooLarge));
     }
     let mut bytes = vec![0u8; usize::try_from(data.size).unwrap_or(0)];
     let from = Va::new(ctx.core().image_base.wrapping_add(data.rva));
     if abi::read_into(ctx.process(), ctx.env(), from, &mut bytes).or_fault()?.is_err() {
-        return Err(unsupported(api, "読めない版の情報"));
+        return Err(unsupported(api, VersionCase::UnreadableVersionInfo));
     }
     if node_len(&bytes) != Some(bytes.len()) {
-        return Err(unsupported(api, "資源の大きさと長さの違う版の情報"));
+        return Err(unsupported(api, VersionCase::VersionSizeMismatch));
     }
     Ok(Target::Own(bytes))
 }
@@ -122,7 +123,7 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
         return Ok(reply);
     }
     if abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), 0).or_fault()?.is_err() {
-        return Err(unsupported(API, "書けないハンドルの出力"));
+        return Err(unsupported(API, VersionCase::UnwritableHandleOut));
     }
     match found {
         Target::Own(bytes) => {
@@ -144,7 +145,7 @@ fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size,
     const API: &str = "GetFileVersionInfoA";
     let mut bytes = match target(ctx, API, name)? {
         Target::Own(bytes) => bytes,
-        Target::Fail(_) => return Err(unsupported(API, "無いファイル")),
+        Target::Fail(_) => return Err(unsupported(API, VersionCase::MissingFile)),
         Target::Raise(reply) => return Ok(reply),
     };
     let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
@@ -152,11 +153,11 @@ fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size,
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
     }
     if size != full_size(len) {
-        return Err(unsupported(API, "資源より大きく全ての大きさと違う入れ物"));
+        return Err(unsupported(API, VersionCase::BufferSizeMismatch));
     }
     bytes.extend_from_slice(&SIGNATURE);
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(data), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, "書けない入れ物"));
+        return Err(unsupported(API, VersionCase::UnwritableBuffer));
     }
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
@@ -290,50 +291,50 @@ fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (
     let at = ctx.at();
     const API: &str = "VerQueryValueA";
     if block == 0 {
-        return Err(unsupported(API, "NULL の入れ物"));
+        return Err(unsupported(API, VersionCase::NullBuffer));
     }
     let path = match read_name(ctx.process(), ctx.env(), at, API, sub)? {
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };
     if path.len() > SUB_LIMIT || !path.is_ascii() {
-        return Err(unsupported(API, "長いか ASCII でない道筋"));
+        return Err(unsupported(API, VersionCase::LongOrNonAsciiPath));
     }
     let mut head = [0u8; 2];
     if abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut head).or_fault()?.is_err() {
-        return Err(unsupported(API, "読めない入れ物"));
+        return Err(unsupported(API, VersionCase::UnreadableBuffer));
     }
     let tree_len = usize::from(u16::from_le_bytes(head));
     let mut tree = vec![0u8; tree_len.saturating_add(SIGNATURE.len())];
     if abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut tree).or_fault()?.is_err() {
-        return Err(unsupported(API, "読めない入れ物"));
+        return Err(unsupported(API, VersionCase::UnreadableBuffer));
     }
     if tree.get(tree_len..) != Some(SIGNATURE.as_slice()) {
-        return Err(unsupported(API, "印 FE2X の無い入れ物"));
+        return Err(unsupported(API, VersionCase::BufferWithoutFe2x));
     }
     tree.truncate(tree_len);
-    let Some(found) = find(&tree, &path).map_err(|()| unsupported(API, "壊れた版の情報"))? else {
+    let Some(found) = find(&tree, &path).map_err(|()| unsupported(API, VersionCase::BrokenVersionInfo))? else {
         if abi::write_u32(ctx.process(), ctx.env(), Va::new(len), 0).or_fault()?.is_err() {
-            return Err(unsupported(API, "書けない長さの出力"));
+            return Err(unsupported(API, VersionCase::UnwritableLengthOut));
         }
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, FALSE);
     };
     let offset = if found.text {
-        let ansi = ansi_text(&tree, found).ok_or(unsupported(API, "空か ASCII でない文字の値"))?;
-        let copy = found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len())).ok_or(unsupported(API, "値の位置"))?;
-        let copy = u32::try_from(copy).map_err(|_| unsupported(API, "値の位置"))?;
+        let ansi = ansi_text(&tree, found).ok_or(unsupported(API, VersionCase::EmptyOrNonAsciiValue))?;
+        let copy = found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len())).ok_or(unsupported(API, VersionCase::ValuePosition))?;
+        let copy = u32::try_from(copy).map_err(|_| unsupported(API, VersionCase::ValuePosition))?;
         if abi::write_bytes(ctx.process(), ctx.env(), Va::new(block.wrapping_add(copy)), &ansi).or_fault()?.is_err() {
-            return Err(unsupported(API, "書けない入れ物"));
+            return Err(unsupported(API, VersionCase::UnwritableBuffer));
         }
         copy
     } else {
-        u32::try_from(found.at).map_err(|_| unsupported(API, "値の位置"))?
+        u32::try_from(found.at).map_err(|_| unsupported(API, VersionCase::ValuePosition))?
     };
     if abi::write_u32(ctx.process(), ctx.env(), Va::new(value), block.wrapping_add(offset)).or_fault()?.is_err() {
-        return Err(unsupported(API, "書けない値の出力"));
+        return Err(unsupported(API, VersionCase::UnwritableValueOut));
     }
     if abi::write_u32(ctx.process(), ctx.env(), Va::new(len), u32::from(found.len)).or_fault()?.is_err() {
-        return Err(unsupported(API, "書けない長さの出力"));
+        return Err(unsupported(API, VersionCase::UnwritableLengthOut));
     }
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))

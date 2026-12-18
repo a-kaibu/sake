@@ -10,6 +10,7 @@
 //! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
 //! (guest/modules.golden)。
 
+use crate::win::cases::Kernel32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -70,7 +71,7 @@ impl Windows {
         let exe_path = format!("C:\\{}", program.name.get());
         let to_ansi = |text: &str| {
             let units: Vec<u16> = text.encode_utf16().collect();
-            ansi(&units, self.core.code_page).ok_or(unsupported("GetCommandLineA", "既定の ANSI コードページの表に無い文字を含む実行ファイルの名前"))
+            ansi(&units, self.core.code_page).ok_or(unsupported("GetCommandLineA", Kernel32Case::ExeNameNotInAnsiTable))
         };
         let exe_ansi = to_ansi(&exe_path)?;
         let mut text = to_ansi(&program.command_line())?;

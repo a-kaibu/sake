@@ -16,6 +16,7 @@
 //! 測っていない使い方 (根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、閉じたハンドルの
 //! FindNextFileA、検索のハンドルでない値) は `Unsupported`。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::{BTreeMap, VecDeque};
 
@@ -92,7 +93,7 @@ impl Finds {
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, found: &Found, now: u64) -> Result<(), End> {
     if found.name.len() >= NAME_LEN {
-        return Err(unsupported(api, "長すぎる名前"));
+        return Err(unsupported(api, Kernel32Case::NameTooLong));
     }
     let [low, high] = [found.len & 0xFFFF_FFFF, found.len >> 32].map(|half| u32::try_from(half).unwrap_or(u32::MAX));
     let mut bytes = Vec::with_capacity(4 + 24 + 16 + NAME_LEN + ALTERNATE_LEN);
@@ -106,7 +107,7 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, fou
     bytes.extend_from_slice(&found.name);
     bytes.resize(bytes.len().saturating_add(NAME_LEN.saturating_sub(found.name.len())).saturating_add(ALTERNATE_LEN), 0);
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(api, "書けない出力先"));
+        return Err(unsupported(api, Kernel32Case::UnwritableOut));
     }
     Ok(())
 }
@@ -134,14 +135,14 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
     let mut listed = match ctx.env().host.list(&wanted.dir) {
         Ok(listed) => listed,
         Err(StorageError::NotFound | StorageError::PathNotFound) => return Ok(Err(Ok(WinError::PATH_NOT_FOUND))),
-        Err(StorageError::NotDirectory) => return Err(unsupported(API, "ファイルの中を探す道筋")),
+        Err(StorageError::NotDirectory) => return Err(unsupported(API, Kernel32Case::SearchPathInFile)),
         Err(error @ (StorageError::AccessDenied | StorageError::IsDirectory | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::Failed)) => return Err(End::Host(error)),
     };
     listed.sort_by_cached_key(|entry| ntfs_order(&entry.name));
     let dots = [".", ".."].map(|dot| (dot.to_owned(), ListedKind::Directory));
     let root = wanted.dir.parts().is_empty();
     if root && dots.iter().any(|(dot, _)| matches(&wanted.pattern, dot)) {
-        return Err(unsupported(API, "根のディレクトリの . と .. に合う型紙"));
+        return Err(unsupported(API, Kernel32Case::PatternMatchesRootDots));
     }
     let mut found = Vec::new();
     let mut all = Vec::with_capacity(listed.len().saturating_add(2));
@@ -153,7 +154,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
         if !matches(&wanted.pattern, &entry) {
             continue;
         }
-        let name = encode_text(&entry, ctx.core().code_page).map_err(|_| unsupported(API, "ANSI にできない名前"))?;
+        let name = encode_text(&entry, ctx.core().code_page).map_err(|_| unsupported(API, Kernel32Case::NameNotAnsi))?;
         let (attributes, len) = match kind {
             ListedKind::File { len } => (FILE_ATTRIBUTE_ARCHIVE, len),
             ListedKind::Directory => (FILE_ATTRIBUTE_DIRECTORY, 0),
@@ -180,7 +181,7 @@ fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) 
         return ctx.fail(WinError::FILE_NOT_FOUND, INVALID_HANDLE_VALUE);
     };
     let handle = ctx.dll().finds.next;
-    let next = handle.checked_add(HANDLE_STEP).ok_or(unsupported(API, "尽きた検索のハンドル"))?;
+    let next = handle.checked_add(HANDLE_STEP).ok_or(unsupported(API, Kernel32Case::ExhaustedFindHandle))?;
     let now = ctx.env().host.wall().utc;
     write_found(ctx, API, data, &first, now)?;
     ctx.dll_mut().finds.next = next;
@@ -197,7 +198,7 @@ fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) 
 fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "FindNextFileA";
     let Some(rest) = ctx.dll_mut().finds.open.get_mut(&handle) else {
-        return Err(unsupported(API, "開いている検索のハンドルでない値"));
+        return Err(unsupported(API, Kernel32Case::NotOpenFindHandle));
     };
     let Some(next) = rest.pop_front() else {
         return ctx.fail(WinError::NO_MORE_FILES, FALSE);
@@ -220,5 +221,5 @@ fn find_close(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Repl
     if ctx.dll().finds.closed(handle) {
         return ctx.fail(WinError::NOACCESS, FALSE);
     }
-    Err(unsupported("FindClose", "渡したことのない値"))
+    Err(unsupported("FindClose", Kernel32Case::UnknownValue))
 }

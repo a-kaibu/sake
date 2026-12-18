@@ -5,6 +5,7 @@
 //! (ERROR_SUCCESS) にし、それより後の呼び出しは変えない。違う列の並びの順は、Windows の並べ方の重みを実機で
 //! 測るまで扱わない。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
@@ -45,7 +46,7 @@ fn length(value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -1 => Ok(Length::Terminated),
         count if count >= 0 => Ok(Length::Counted(value)),
-        _ => Err(unsupported("CompareStringA", "-1 より小さい長さ")),
+        _ => Err(unsupported("CompareStringA", Kernel32Case::LengthBelowMinus1)),
     }
 }
 
@@ -59,7 +60,7 @@ fn length(value: u32) -> Result<Length, End> {
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 fn text(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, len: u32) -> Result<Vec<u8>, End> {
     let len = length(len)?;
-    let mut bytes = read_bytes(ctx.process(), ctx.env(), at, len)?.ok_or(unsupported("CompareStringA", "読めない文字列"))?;
+    let mut bytes = read_bytes(ctx.process(), ctx.env(), at, len)?.ok_or(unsupported("CompareStringA", Kernel32Case::UnreadableString))?;
     if let Length::Terminated = len {
         bytes.pop();
     }
@@ -75,13 +76,13 @@ fn text(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, len: u32) -> Result<Vec<u8>, E
 fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, first_len, second, second_len): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CompareStringA";
     if locale != LOCALE_USER_DEFAULT {
-        return Err(unsupported(API, "LOCALE_USER_DEFAULT の他の地域"));
+        return Err(unsupported(API, Kernel32Case::OtherLocale));
     }
     if flags & !NORM_IGNORECASE != 0 {
-        return Err(unsupported(API, "0・NORM_IGNORECASE の他の比べ方"));
+        return Err(unsupported(API, Kernel32Case::OtherCompareFlags));
     }
     if text(ctx, first, first_len)? != text(ctx, second, second_len)? {
-        return Err(unsupported(API, "違うバイトの列"));
+        return Err(unsupported(API, Kernel32Case::DifferentBytes));
     }
     if ctx.dll().sorting == Sorting::Unready {
         ctx.dll_mut().sorting = Sorting::Ready;

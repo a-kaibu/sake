@@ -6,6 +6,7 @@
 //! 合図を待つ。抜けるときに待つスレッドがあれば一つを起こし、起きたスレッドは入り直す
 //! (Windows と同じく、起こしたスレッドへ所有を渡さない)。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
@@ -115,7 +116,7 @@ fn mirror(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va, eip: u32) -> Result<Option<Re
 /// - 前: なし
 /// - 後: 初期化していないクリティカルセクションを扱わない `End`
 fn unknown(api: &'static str) -> End {
-    unsupported(api, "初期化していないクリティカルセクション")
+    unsupported(api, Kernel32Case::UninitializedCriticalSection)
 }
 
 /// # 契約
@@ -130,7 +131,7 @@ fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -
     let at = ctx.at();
     const API: &str = "InitializeCriticalSection";
     if ctx.dll().sections.contains_key(&cs) {
-        return Err(unsupported(API, "初期化済みのクリティカルセクションの初期化し直し"));
+        return Err(unsupported(API, Kernel32Case::ReinitializeCriticalSection));
     }
     let mut image = [0u8; SECTION_LEN];
     for (offset, value) in [(DEBUG_INFO, NO_DEBUG_INFO), (LOCK_COUNT, 0xFFFF_FFFF), (LOCK_SEMAPHORE, 0), (SPIN_COUNT, DEFAULT_SPIN)] {
@@ -163,10 +164,10 @@ fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Re
     const API: &str = "DeleteCriticalSection";
     let section = ctx.dll().sections.get(&cs).ok_or(unknown(API))?;
     if section.waiters != 0 {
-        return Err(unsupported(API, "スレッドが待っているクリティカルセクションの削除"));
+        return Err(unsupported(API, Kernel32Case::DeleteWaitedCriticalSection));
     }
     if section.owner.is_some_and(|owner| Some(owner) != caller(ctx, ctx.thread()).ok()) {
-        return Err(unsupported(API, "他のスレッドが持つクリティカルセクションの削除"));
+        return Err(unsupported(API, Kernel32Case::DeleteCriticalSectionOwnedElsewhere));
     }
     let wake = section.wake;
     ctx.dll_mut().sections.remove(&cs);
@@ -319,7 +320,7 @@ fn leave_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Res
     let me = caller(ctx, ctx.thread())?;
     let section = ctx.dll_mut().sections.get_mut(&cs).ok_or(unknown(API))?;
     if section.owner != Some(me) {
-        return Err(unsupported(API, "持っていないスレッドが抜ける"));
+        return Err(unsupported(API, Kernel32Case::LeaveByNonOwner));
     }
     section.recursion = section.recursion.checked_sub(1).ok_or(state("入った回数"))?;
     if section.recursion == 0 {

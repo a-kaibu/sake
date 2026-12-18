@@ -8,6 +8,7 @@
 //! 測っていない使い方 (見えるウィンドウのある列挙: 活性化で Z 順が変わる、作成か破棄の途中のウィンドウ、
 //! 呼び返しの中で壊されて次に来るはずのウィンドウ) は `Unsupported`。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -50,7 +51,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumerat
         return Ok(Reply::Return(TRUE));
     };
     if !ctx.dll().windows.contains_key(&hwnd) {
-        return Err(unsupported(API, "呼び返しの中で壊されたウィンドウ"));
+        return Err(unsupported(API, User32Case::WindowDestroyedInCallback));
     }
     let args = vec![Arg::Value(hwnd.0), Arg::Value(enumeration.data)];
     let target = enumeration.proc_addr;
@@ -70,10 +71,10 @@ fn enum_windows(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (u32, u32)) -> R
     let mut rest = Vec::with_capacity(ctx.dll().windows.len());
     for (hwnd, window) in &ctx.dll().windows {
         if window.visible {
-            return Err(unsupported(API, "見えるウィンドウのある列挙"));
+            return Err(unsupported(API, User32Case::EnumWithVisible));
         }
         if window.life != Life::Alive {
-            return Err(unsupported(API, "作成か破棄の途中のウィンドウのある列挙"));
+            return Err(unsupported(API, User32Case::EnumWithDyingWindow));
         }
         rest.push(*hwnd);
     }
@@ -109,7 +110,7 @@ fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (u
     };
     let id = ctx.core().threads.get(&window.thread).map(|entry| entry.id).ok_or(state("ウィンドウのスレッドの状態が無い"))?;
     if process != 0 && abi::write_u32(ctx.core().process, ctx.env(), Va::new(process), crate::win::PROCESS_ID).or_fault()?.is_err() {
-        return Err(unsupported(API, "書けないプロセスの番号の出力"));
+        return Err(unsupported(API, User32Case::UnwritableProcessIdOut));
     }
     Ok(Reply::Return(id))
 }

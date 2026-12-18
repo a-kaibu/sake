@@ -1,5 +1,6 @@
 //! スレッド (kernel32 の CreateThread・GetExitCodeThread・GetCurrentThreadId)。
 
+use crate::win::cases::Kernel32Case;
 use kome::Resource;
 
 use crate::win::error::{STILL_ACTIVE, WinError};
@@ -45,12 +46,12 @@ fn create_thread(
     let at = ctx.at();
     const API: &str = "CreateThread";
     if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
+        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
     }
     let begin = match flags {
         0 => kome::Start::Ready,
         CREATE_SUSPENDED => kome::Start::Suspended,
-        _ => return Err(unsupported(API, "CREATE_SUSPENDED の他の作成フラグ")),
+        _ => return Err(unsupported(API, Kernel32Case::OtherCreationFlags)),
     };
     let stack = if stack == 0 { ctx.core().default_stack } else { stack };
     let id = match needs::spawn(ctx, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach, begin)? {
@@ -83,7 +84,7 @@ fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u3
     pseudo(API, handle)?;
     let id = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
-        Some(Object::Key(_)) => return Err(unsupported(API, "レジストリのキーのハンドル")),
+        Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }

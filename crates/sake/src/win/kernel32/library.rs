@@ -5,6 +5,7 @@
 //! 外す。見つからなければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL (kernel32 など) は
 //! ゲストのメモリに像が無いので、その名前は扱わない (guest/modules.golden)。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;
@@ -49,7 +50,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
     pub(in crate::win) fn module_named(&mut self, env: &mut Env<'_>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
         if name.contains(['\\', '/']) {
-            return Err(unsupported(api, "パスを含む名前"));
+            return Err(unsupported(api, Kernel32Case::NameWithPath));
         }
         let wanted = compared(name);
         if let Some(loaded) = self.core.modules.iter().find(|loaded| loaded.name == wanted) {
@@ -64,10 +65,10 @@ impl Windows {
             if self.kernel32.table_modules.contains_key(&stem) {
                 return self.table_handle(env, &stem);
             }
-            return Err(unsupported(api, "互換層が作る DLL (kernel32 など) の、読み込んでいない名前"));
+            return Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll));
         }
         if !self.beside_exe(&wanted) && self.known_dll(&wanted) {
-            return Err(unsupported(api, "互換層が作る DLL (kernel32 など) の名前"));
+            return Err(unsupported(api, Kernel32Case::BuiltinDllName));
         }
         Ok(None)
     }
@@ -122,14 +123,14 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
     }
     let text = match abi::read_c_string(ctx.process(), ctx.env(), Va::new(name), MAX_NAME.saturating_add(1)).or_fault()? {
         Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(API, "260 バイトを超える名前")),
+        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver260Bytes)),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
     let Ok(text) = String::from_utf8(text) else {
-        return Err(unsupported(API, "ASCII でない名前"));
+        return Err(unsupported(API, Kernel32Case::NonAsciiName));
     };
     if !text.is_ascii() {
-        return Err(unsupported(API, "ASCII でない名前"));
+        return Err(unsupported(API, Kernel32Case::NonAsciiName));
     }
     let found = needs::module_named(ctx, API, &text)?;
     needs::module_reply(ctx, found)
@@ -153,7 +154,7 @@ fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
     let mut addr = Va::new(name);
     loop {
         if text.len() > MAX_NAME {
-            return Err(unsupported(API, "260 文字を超える名前"));
+            return Err(unsupported(API, Kernel32Case::NameOver260Chars));
         }
         let mut unit = [0u8; 2];
         if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), addr, &mut unit).or_fault()? {
@@ -165,7 +166,7 @@ fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
         }
         match u8::try_from(unit).ok().filter(u8::is_ascii) {
             Some(byte) => text.push(char::from(byte)),
-            None => return Err(unsupported(API, "ASCII でない名前")),
+            None => return Err(unsupported(API, Kernel32Case::NonAsciiName)),
         }
         addr = addr.wrapping_add(2);
     }
@@ -201,7 +202,7 @@ fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, address, outp
     let at = ctx.at();
     const API: &str = "GetModuleHandleExW";
     let base = ctx.core().guest_image_at(address).map(|(base, _, _)| base);
-    let (value, error) = address_module_reply(flags, address, base).ok_or(unsupported(API, "旗が 0x6 でないかアドレスが 0"))?;
+    let (value, error) = address_module_reply(flags, address, base).ok_or(unsupported(API, Kernel32Case::FlagsNot6OrZeroAddress))?;
     if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), Va::new(output), value).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }

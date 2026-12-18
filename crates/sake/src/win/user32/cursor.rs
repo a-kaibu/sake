@@ -4,6 +4,7 @@
 //! ない、作ったカーソルとは違うカーソル。今のカーソルの DestroyCursor は FALSE で、選ばれなくなったときに
 //! 消え、それを外す SetCursor は NULL を返す)。カーソルの形は覚えるが、ホストの画面のポインタには映さない。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -154,7 +155,7 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
     let at = ctx.at();
     const API: &str = "CreateCursor";
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
-        return Err(unsupported(API, "正でない大きさ"));
+        return Err(unsupported(API, User32Case::NonPositiveSize));
     }
     let len = crate::guest::host_len(plane_len(width, height));
     let mut planes = [vec![0u8; len], vec![0u8; len]];
@@ -164,7 +165,7 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
         return Ok(reply);
     }
     let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), planes };
-    let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
+    let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -177,7 +178,7 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
 fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, End> {
     let handle = Hcursor(cursor);
     if handle == ARROW {
-        return Err(unsupported("DestroyCursor", "システムのカーソル"));
+        return Err(unsupported("DestroyCursor", User32Case::SystemCursor));
     }
     if super::icons::is_shared_cursor(handle) || super::rescursor::is_loaded(ctx.dll(), handle) {
         return Ok(Reply::Return(TRUE));
@@ -219,7 +220,7 @@ fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, E
         && !super::icons::is_shared_cursor(next)
         && (!ctx.dll().cursors.cursors.contains_key(&next) || ctx.dll().cursors.doomed.contains(&next))
     {
-        return Err(unsupported("SetCursor", "作っていないか消える印のついたカーソル"));
+        return Err(unsupported("SetCursor", User32Case::UncreatedOrDyingCursor));
     }
     let cursors = &mut ctx.dll_mut().cursors;
     let previous = cursors.of(at.thread);

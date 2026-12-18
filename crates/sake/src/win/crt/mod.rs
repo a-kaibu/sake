@@ -5,6 +5,7 @@
 //! [`CASES`] の同じ組の文字で止める (ゲストへ推測した値を返さない)。C の側が渡す組は、どれも
 //! [`CASES`] にあることを lint crt-ledger が確かめる。
 
+use crate::win::cases::CrtCase;
 use crate::win::abi::{self, Guest};
 use super::api::{Api, api, unsupported};
 use crate::win::ctx::Ctx;
@@ -13,6 +14,7 @@ use super::{Reply, state};
 use crate::end::End;
 use crate::guest::Va;
 
+pub mod cases;
 #[cfg(kani)]
 mod proofs;
 
@@ -24,138 +26,138 @@ pub static APIS: [Api; 1] = [
 /// C のランタイムの扱わない使い方の一つ。
 struct Case {
     api: &'static str,
-    case: &'static str,
+    case: CrtCase,
 }
 
 /// C のランタイムの扱わない使い方。
 static CASES: [Case; 32] = [
     Case {
         api: "__getmainargs",
-        case: "ワイルドカードを含む引数の展開 (dowildcard)",
+        case: CrtCase::WildcardExpansion,
     },
     Case {
         api: "_amsg_exit",
-        case: "コンソールでないアプリケーションの実行時のエラーの窓",
+        case: CrtCase::RuntimeErrorBoxNotConsole,
     },
     Case {
         api: "_amsg_exit",
-        case: "測っていない実行時のエラーの番号",
+        case: CrtCase::UnmeasuredRuntimeError,
     },
     Case {
         api: "_fdopen",
-        case: "開き方の S・R・T・D (CreateFile の印)",
+        case: CrtCase::OpenModeCreateFlags,
     },
     Case {
         api: "_lock",
-        case: "範囲の外の錠の番号",
+        case: CrtCase::LockOutOfRange,
     },
     Case {
         api: "_read",
-        case: "通常のファイル以外の番号",
+        case: CrtCase::NonRegularFile,
     },
     Case {
         api: "_read",
-        case: "NULL のバッファか INT_MAX を超える長さ",
+        case: CrtCase::NullBufferOrLengthOverIntMax,
     },
     Case {
         api: "_setmbcp",
-        case: "_MB_CP_OEM・_MB_CP_LOCALE",
+        case: CrtCase::MbCpOemOrLocale,
     },
     Case {
         api: "_unlock",
-        case: "範囲の外の錠の番号",
+        case: CrtCase::LockOutOfRange,
     },
     Case {
         api: "fclose",
-        case: "コンソールのアプリケーションの標準の番号の差し替え",
+        case: CrtCase::ConsoleStdHandleSwap,
     },
     Case {
         api: "fflush",
-        case: "書き出しを OS に確かめる流れ (開き方の c)",
+        case: CrtCase::CommitStream,
     },
     Case {
         api: "fopen",
-        case: "^Z で終わるファイルを読み書きの文字の形で開くこと",
+        case: CrtCase::CtrlZTextFile,
     },
     Case {
         api: "fopen",
-        case: "コンソールのアプリケーションの標準の番号の差し替え",
+        case: CrtCase::ConsoleStdHandleSwap,
     },
     Case {
         api: "fopen",
-        case: "開き方の S・R・T・D (CreateFile の印)",
+        case: CrtCase::OpenModeCreateFlags,
     },
     Case {
         api: "fprintf",
-        case: "512 を超える浮動小数点数の精度",
+        case: CrtCase::PrecisionOver512,
     },
     Case {
         api: "fprintf",
-        case: "広い文字の変換 (C・S・lc・ls・w)",
+        case: CrtCase::WideConversion,
     },
     Case {
         api: "freopen",
-        case: "^Z で終わるファイルを読み書きの文字の形で開くこと",
+        case: CrtCase::CtrlZTextFile,
     },
     Case {
         api: "freopen",
-        case: "コンソールのアプリケーションの標準の番号の差し替え",
+        case: CrtCase::ConsoleStdHandleSwap,
     },
     Case {
         api: "freopen",
-        case: "開き方の S・R・T・D (CreateFile の印)",
+        case: CrtCase::OpenModeCreateFlags,
     },
     Case {
         api: "localtime",
-        case: "1970 年の 3 日目まで と 2038 年の最後の 3 日の時刻",
+        case: CrtCase::TimeNearEpochOr2038End,
     },
     Case {
         api: "localtime",
-        case: "夏時間の規則のある時間帯",
+        case: CrtCase::DaylightSavingZone,
     },
     Case {
         api: "localtime",
-        case: "環境変数 TZ の時間帯",
+        case: CrtCase::TzVariable,
     },
     Case {
         api: "longjmp",
-        case: "SEH の枠をまたぐ longjmp",
+        case: CrtCase::LongjmpAcrossSeh,
     },
     Case {
         api: "longjmp",
-        case: "後始末の関数を持つ jmp_buf (C++ の巻き戻し)",
+        case: CrtCase::JmpBufWithUnwind,
     },
     Case {
         api: "setlocale",
-        case: "C のロケール以外",
+        case: CrtCase::NonCLocale,
     },
     Case {
         api: "tan",
-        case: "絶対値が 2^63 以上の引数",
+        case: CrtCase::ArgAbove2Pow63,
     },
     Case {
         api: "time",
-        case: "1970 年より前の時刻",
+        case: CrtCase::TimeBefore1970,
     },
     Case {
         api: "time",
-        case: "2038 年 1 月 19 日より後の時刻",
+        case: CrtCase::TimeAfter2038,
     },
     Case {
         api: "vfprintf",
-        case: "512 を超える浮動小数点数の精度",
+        case: CrtCase::PrecisionOver512,
     },
     Case {
         api: "vfprintf",
-        case: "広い文字の変換 (C・S・lc・ls・w)",
+        case: CrtCase::WideConversion,
     },
     Case {
         api: "vsprintf",
-        case: "512 を超える浮動小数点数の精度",
+        case: CrtCase::PrecisionOver512,
     },
     Case {
         api: "vsprintf",
-        case: "広い文字の変換 (C・S・lc・ls・w)",
+        case: CrtCase::WideConversion,
     },
 ];
 
@@ -187,7 +189,7 @@ fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (u32, u32)) -> Resul
 /// - 前: なし
 /// - 後: 記録された完全一致の組だけを `Unsupported` にし、無い組は状態の誤り
 fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
-    let found = CASES.iter().find(|known| known.api.as_bytes() == api && known.case.as_bytes() == case);
+    let found = CASES.iter().find(|known| known.api.as_bytes() == api && known.case.text().as_bytes() == case);
     match found {
         Some(known) => unsupported(known.api, known.case),
         None => state("C のランタイムの知らない扱わない使い方"),

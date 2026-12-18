@@ -19,6 +19,7 @@ pub(crate) mod state;
 pub(crate) mod insert;
 pub(crate) mod set;
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -386,7 +387,7 @@ impl Reader<'_> {
 /// - 前: なし
 /// - 後: LoadMenuA の壊れたメニューの資源の `End` @test(sake::menu menu::the_default_host_matches_windows)
 fn broken() -> End {
-    unsupported("LoadMenuA", "壊れたメニューの資源")
+    unsupported("LoadMenuA", User32Case::BrokenMenuResource)
 }
 
 /// 資源の一つの段 (と入れ子のサブメニュー) を読み、メニューを作る。
@@ -400,18 +401,18 @@ fn broken() -> End {
 fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32, End> {
     const API: &str = "LoadMenuA";
     if depth > DEPTH_LIMIT {
-        return Err(unsupported(API, "深すぎるサブメニューの入れ子"));
+        return Err(unsupported(API, User32Case::SubmenusTooDeep));
     }
     let mut menu = Menu::default();
     loop {
         let flags = reader.word()?;
         if flags & !(MF_GRAYED | MF_CHECKED | MF_POPUP | MF_END) != 0 {
-            return Err(unsupported(API, "測っていないメニューの項目の印"));
+            return Err(unsupported(API, User32Case::UnmeasuredItemMark));
         }
         let id = if flags & MF_POPUP == 0 { Some(reader.word()?) } else { None };
         let text = reader.text()?;
         if text.is_empty() {
-            return Err(unsupported(API, "名前の空のメニューの項目 (区切り)"));
+            return Err(unsupported(API, User32Case::EmptyNameItem));
         }
         let target = match id {
             Some(id) => Target::Command(id),
@@ -422,7 +423,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
             break;
         }
     }
-    menus.insert(menu).ok_or(unsupported(API, "尽きたメニューのハンドル"))
+    menus.insert(menu).ok_or(unsupported(API, User32Case::MenuHandlesExhausted))
 }
 
 /// 資源のメニューを読む。
@@ -445,7 +446,7 @@ fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End
     };
     let mut reader = Reader { bytes: &bytes, at: 0 };
     if reader.word()? != 0 || reader.word()? != 0 {
-        return Err(unsupported(API, "拡張の形のメニューの資源"));
+        return Err(unsupported(API, User32Case::ExtendedMenuResource));
     }
     let handle = parse(&mut reader, &mut ctx.dll_mut().menus, 0)?;
     Ok(Reply::Return(handle))
@@ -486,7 +487,7 @@ fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
     if ctx.dll().menus.get(menu).is_some() && position.cast_signed() < 0 {
-        return Err(unsupported("GetMenuItemID", "負の位置"));
+        return Err(unsupported("GetMenuItemID", User32Case::NegativePosition));
     }
     match ctx.dll().menus.target(menu, position) {
         None => ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX),
@@ -506,16 +507,16 @@ fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (u3
     let _at = ctx.at();
     const API: &str = "GetMenuItemRect";
     let Some(window) = ctx.dll().window(hwnd) else {
-        return Err(unsupported(API, "無いウィンドウ"));
+        return Err(unsupported(API, User32Case::MissingWindow));
     };
     let Some(placed) = window.menu.as_ref().filter(|placed| placed.handle == menu) else {
-        return Err(unsupported(API, "ウィンドウのメニューの行でないメニュー"));
+        return Err(unsupported(API, User32Case::NotWindowMenuBar));
     };
     if placed.items.is_empty() {
-        return Err(unsupported(API, "まだ並べていないメニューの行"));
+        return Err(unsupported(API, User32Case::MenuBarNotLaidOut));
     }
     let Some(found) = usize::try_from(item).ok().and_then(|index| placed.items.get(index)) else {
-        return Err(unsupported(API, "範囲の外の項目"));
+        return Err(unsupported(API, User32Case::ItemOutOfRange));
     };
     let (left, top) = (window.window.left, window.window.top);
     let screen = Rect { left: found.left.saturating_add(left), top: found.top.saturating_add(top), right: found.right.saturating_add(left), bottom: found.bottom.saturating_add(top) };
@@ -533,9 +534,9 @@ pub fn text_width(text: &[u16]) -> Result<i32, End> {
     let mut width: i32 = 0;
     for unit in text {
         let Ok(found) = MENU_CHARS.binary_search_by_key(unit, |&(code, _)| code) else {
-            return Err(unsupported(LAYOUT, "幅を測っていない文字"));
+            return Err(unsupported(LAYOUT, User32Case::UnmeasuredCharWidth));
         };
-        let (_, advance) = MENU_CHARS.get(found).copied().ok_or(unsupported(LAYOUT, "幅を測っていない文字"))?;
+        let (_, advance) = MENU_CHARS.get(found).copied().ok_or(unsupported(LAYOUT, User32Case::UnmeasuredCharWidth))?;
         width = width.saturating_add(i32::from(advance));
     }
     Ok(width)
@@ -548,9 +549,9 @@ pub fn text_width(text: &[u16]) -> Result<i32, End> {
 /// - 拒む: メニューでない、項目が無い、[`text_width`] の拒む名前なら `End`
 /// - 後: 位置の順の各項目の (文字の幅の和、項目の幅) @test(sake::menu menu::the_default_host_matches_windows)
 fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i32)>, End> {
-    let menu = ctx.dll().menus.get(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
+    let menu = ctx.dll().menus.get(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     if menu.items.is_empty() {
-        return Err(unsupported(LAYOUT, "項目の無いメニュー"));
+        return Err(unsupported(LAYOUT, User32Case::MenuWithoutItems));
     }
     let mut out = Vec::with_capacity(menu.items.len());
     for item in &menu.items {
@@ -577,7 +578,7 @@ pub fn layout(widths: &[i32], left: i32, top: i32, right: i32) -> Result<(Vec<Re
             lines = lines.saturating_add(1);
         }
         if x.saturating_add(width) > limit {
-            return Err(unsupported(LAYOUT, "一つで行に収まらない項目"));
+            return Err(unsupported(LAYOUT, User32Case::ItemOverflowsRow));
         }
         rects.push(Rect { left: x, top: y, right: x.saturating_add(width), bottom: y.saturating_add(ITEM_HEIGHT) });
         x = x.saturating_add(width);
@@ -671,8 +672,8 @@ pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<R
         Ok(words) => words,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let menu = ctx.dll().menus.get(words[6]).ok_or(unsupported(API, "メニューでない UAHMEASUREMENUITEM"))?;
-    let item = usize::try_from(words[9]).ok().and_then(|index| menu.items.get(index)).ok_or(unsupported(API, "範囲の外の UAHMEASUREMENUITEM"))?;
+    let menu = ctx.dll().menus.get(words[6]).ok_or(unsupported(API, User32Case::UahMeasureNotMenu))?;
+    let item = usize::try_from(words[9]).ok().and_then(|index| menu.items.get(index)).ok_or(unsupported(API, User32Case::UahMeasureOutOfRange))?;
     measured(&mut words, text_width(&item.text)?);
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(lparam), &bytes).or_fault()? {
@@ -710,9 +711,9 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let widths = widths(ctx, handle)?;
     let bounds = seq::window_bounds(ctx, hwnd)?;
     let dc = super::needs::window_dc(ctx, hwnd, Region::rect(bounds))?;
-    let menu = ctx.dll_mut().menus.get_mut(handle).ok_or(unsupported(LAYOUT, "壊したメニュー"))?;
+    let menu = ctx.dll_mut().menus.get_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     if menu.items.iter().any(|item| item.grayed) {
-        return Err(unsupported(LAYOUT, "灰色の最上段の項目を並べる"));
+        return Err(unsupported(LAYOUT, User32Case::LayOutGrayTopItem));
     }
     let mut steps = vec![Step::Send(Send {
         hwnd,
@@ -728,7 +729,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
             Target::Command(id) => u32::from(id),
             Target::Popup(sub) => sub,
         };
-        let position = u32::try_from(position).map_err(|_| unsupported(LAYOUT, "多すぎる項目"))?;
+        let position = u32::try_from(position).map_err(|_| unsupported(LAYOUT, User32Case::TooManyItems))?;
         steps.push(Step::Send(Send { hwnd, message: WM_UAHMEASUREMENUITEM, wparam: Param::Value(0), lparam: Param::Measure(Measure::Item { menu: handle, dc, position, item, text, flags }), check: Check::Nothing }));
     }
     for item in &mut menu.items {
@@ -747,8 +748,8 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Reply, End> {
     let _ = super::needs::remove_dc(ctx, placing.dc);
-    let window = ctx.dll().window(placing.hwnd.0).ok_or(unsupported(LAYOUT, "計る途中で壊したウィンドウ"))?;
-    let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, "計る途中で外したメニュー"))?;
+    let window = ctx.dll().window(placing.hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
+    let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, User32Case::RemovedWhileMeasuring))?;
     let insets = super::frame::window_insets("DefWindowProcA", window)?;
     let width = placing.rect.right.saturating_sub(placing.rect.left);
     let item_widths: Vec<i32> = widths(ctx, handle)?.into_iter().map(|(_, item)| item).collect();
@@ -767,8 +768,8 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Re
 /// - 拒む: ウィンドウかメニューの行が無い、壊したメニューなら `End`
 /// - 後: ウィンドウの並べたメニューの行と、そのメニュー @test(sake::showframed showframed::the_default_host_matches_windows)
 fn drawn_bar<'a>(ctx: &'a Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(&'a WindowMenu, &'a Menu), End> {
-    let placed = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).ok_or(unsupported(DRAW, "メニューの行の無いウィンドウを描く"))?;
-    let menu = ctx.dll().menus.get(placed.handle).ok_or(unsupported(DRAW, "壊したメニューの行を描く"))?;
+    let placed = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).ok_or(unsupported(DRAW, User32Case::DrawWithoutMenuBar))?;
+    let menu = ctx.dll().menus.get(placed.handle).ok_or(unsupported(DRAW, User32Case::DrawDestroyedMenuBar))?;
     Ok((placed, menu))
 }
 
@@ -783,13 +784,13 @@ fn drawn_bar<'a>(ctx: &'a Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(&'a WindowMe
 pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) -> Result<Vec<Step>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
     if placed.items.len() != menu.items.len() {
-        return Err(unsupported(DRAW, "並べていないメニューの行を描く"));
+        return Err(unsupported(DRAW, User32Case::DrawUnlaidMenuBar));
     }
     if menu.items.iter().any(|item| item.checked) {
-        return Err(unsupported(DRAW, "印のある最上段の項目を描く"));
+        return Err(unsupported(DRAW, User32Case::DrawTopItemWithMark));
     }
     if menu.items.iter().any(|item| item.grayed) {
-        return Err(unsupported(DRAW, "灰色の最上段の項目を描く"));
+        return Err(unsupported(DRAW, User32Case::DrawGrayTopItem));
     }
     let send = |message, lparam, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check });
     let mut steps = vec![
@@ -799,7 +800,7 @@ pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) ->
         send(WM_UAHDRAWMENU, Param::MenuDraw(hwnd), Check::Nothing),
     ];
     for position in 0..menu.items.len() {
-        let position = u32::try_from(position).map_err(|_| unsupported(DRAW, "多すぎる項目"))?;
+        let position = u32::try_from(position).map_err(|_| unsupported(DRAW, User32Case::TooManyItems))?;
         steps.push(send(WM_UAHDRAWMENUITEM, Param::MenuItem { hwnd, position }, Check::Nothing));
     }
     Ok(steps)
@@ -827,9 +828,9 @@ pub(super) fn draw_menu_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> 
 /// - 後: 上の 29 語 @test(sake::showframed showframed::the_default_host_matches_windows)
 pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32, dc: Hgdi) -> Result<Vec<u8>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
-    let index = usize::try_from(position).map_err(|_| unsupported(DRAW, "範囲の外の項目を描く"))?;
+    let index = usize::try_from(position).map_err(|_| unsupported(DRAW, User32Case::DrawItemOutOfRange))?;
     let (Some(item), Some(rect)) = (menu.items.get(index), placed.items.get(index)) else {
-        return Err(unsupported(DRAW, "範囲の外の項目を描く"));
+        return Err(unsupported(DRAW, User32Case::DrawItemOutOfRange));
     };
     let mut words = [0u32; DRAW_ITEM_WORDS];
     words[0] = ODT_MENU;

@@ -14,6 +14,7 @@
 pub mod cp932;
 mod flags;
 
+use crate::win::cases::Kernel32Case;
 use kome::ProcessId;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -85,12 +86,12 @@ fn page(api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
         return Ok(Page::Cp932);
     }
     if OTHER_PAGES.contains(&code_page) {
-        return Err(unsupported(api, "CP_OEMCP・CP_MACCP"));
+        return Err(unsupported(api, Kernel32Case::OemOrMacCodePage));
     }
     match PAGES.iter().find(|(number, _)| *number == code_page) {
         Some((_, Some(info))) => Ok(Page::Measured(info)),
         Some((_, None)) => Ok(Page::Missing),
-        None => Err(unsupported(api, "実機で測っていないコードページ")),
+        None => Err(unsupported(api, Kernel32Case::UnmeasuredCodePage)),
     }
 }
 
@@ -104,7 +105,7 @@ fn convertible(api: &'static str, code_page: u32, acp: u32) -> Result<bool, End>
     match page(api, code_page, acp)? {
         Page::Cp932 => Ok(true),
         Page::Missing => Ok(false),
-        Page::Measured(_) => Err(unsupported(api, "932 以外のコードページの変換")),
+        Page::Measured(_) => Err(unsupported(api, Kernel32Case::ConversionOtherThan932)),
     }
 }
 
@@ -137,7 +138,7 @@ fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -1 => Ok(Length::Terminated),
         count if count > 0 => Ok(Length::Counted(value)),
-        _ => Err(unsupported(api, "-1 より小さい入力の長さ")),
+        _ => Err(unsupported(api, Kernel32Case::InputLengthBelowMinus1)),
     }
 }
 
@@ -214,11 +215,11 @@ fn default_byte(api: &'static str, ctx: &mut Ctx<'_, '_, Kernel32>, at: u32) -> 
     }
     let mut byte = [0];
     if abi::read_into(ctx.process(), ctx.env(), Va::new(at), &mut byte).or_fault()?.is_err() {
-        return Err(unsupported(api, "読めない・書けないメモリ"));
+        return Err(unsupported(api, Kernel32Case::UnreadableWritableMemory));
     }
     let [byte] = byte;
     if cp932::is_lead(byte) {
-        return Err(unsupported(api, "先頭のバイトで始まる既定の文字"));
+        return Err(unsupported(api, Kernel32Case::DefaultCharLeadByte));
     }
     Ok(byte)
 }
@@ -267,7 +268,7 @@ pub(crate) struct Filled {
 /// - 拒む: u32 に入らない数は `Unsupported`
 /// - 後: `written` を u32 にした値 @test(sake::cp932 cp932::the_default_host_matches_windows)
 fn count(api: &'static str, written: usize) -> Result<u32, End> {
-    u32::try_from(written).map_err(|_| unsupported(api, "4 GiB を超える変換"))
+    u32::try_from(written).map_err(|_| unsupported(api, Kernel32Case::ConversionOver4GiB))
 }
 
 /// # 契約
@@ -293,18 +294,18 @@ fn multi_byte_to_wide_char(
         0x8 | 0x9 | 0xC => Decoding { invalid: Invalid::Fail, composite: false },
         0xA => Decoding { invalid: Invalid::Fail, composite: true },
         0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x8000_0000 => return ctx.fail(WinError::INVALID_FLAGS, 0),
-        _ => return Err(unsupported(API, "実機で測っていないフラグ")),
+        _ => return Err(unsupported(API, Kernel32Case::UnmeasuredFlagOnWindows)),
     };
     let bytes = match read_bytes(ctx.process(), ctx.env(), text, length(API, text_len)?)? {
         Some(bytes) => bytes,
-        None => return Err(unsupported(API, "読めない・書けないメモリ")),
+        None => return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory)),
     };
-    let capacity = if wide_room == 0 { None } else { Some(usize::try_from(wide_room).map_err(|_| unsupported(API, "4 GiB を超える変換"))?) };
+    let capacity = if wide_room == 0 { None } else { Some(usize::try_from(wide_room).map_err(|_| unsupported(API, Kernel32Case::ConversionOver4GiB))?) };
     if let Some(room) = capacity {
         overlap(API, text, bytes.len(), wide, room.saturating_mul(2))?;
     }
     let Some(written) = decode_into(&bytes, how, capacity) else {
-        return Err(unsupported(API, "MB_COMPOSITE で分けた文字が、列の途中で入れ物の境目にかかる"));
+        return Err(unsupported(API, Kernel32Case::CompositeAcrossBuffer));
     };
     let (units, error) = match written {
         Written::Done(units) => (units, None),
@@ -314,7 +315,7 @@ fn multi_byte_to_wide_char(
     if capacity.is_some() {
         let data: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
         if abi::write_bytes(ctx.process(), ctx.env(), Va::new(wide), &data).or_fault()?.is_err() {
-            return Err(unsupported(API, "読めない・書けないメモリ"));
+            return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
         }
     }
     match error {
@@ -344,23 +345,23 @@ fn wide_char_to_multi_byte(
     };
     let units = match read_units(ctx.process(), ctx.env(), wide, length(API, wide_len)?)? {
         Some(units) => units,
-        None => return Err(unsupported(API, "読めない・書けないメモリ")),
+        None => return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory)),
     };
     let best_fit = flags.best_fit(API, &units)?;
     let default = default_byte(API, ctx, default_char)?;
-    let capacity = if text_room == 0 { None } else { Some(usize::try_from(text_room).map_err(|_| unsupported(API, "4 GiB を超える変換"))?) };
+    let capacity = if text_room == 0 { None } else { Some(usize::try_from(text_room).map_err(|_| unsupported(API, Kernel32Case::ConversionOver4GiB))?) };
     if let Some(room) = capacity {
         overlap(API, wide, units.len().saturating_mul(2), text, room)?;
     }
     let Filled { bytes, short, used } = encode_into(&units, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
     if capacity.is_some() && abi::write_bytes(ctx.process(), ctx.env(), Va::new(text), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+        return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
     }
     if used_default != 0 {
         let flag = if used { TRUE } else { FALSE };
         if abi::write_u32(ctx.process(), ctx.env(), Va::new(used_default), flag).or_fault()?.is_err() {
-            return Err(unsupported(API, "読めない・書けないメモリ"));
+            return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
         }
     }
     match error {
@@ -379,7 +380,7 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
     let span = |start: u32, len: usize| (u64::from(start), u64::from(start).saturating_add(u64::try_from(len).unwrap_or(u64::MAX)));
     let ((a, b), (c, d)) = (span(input, input_len), span(output, output_len));
     if a < d && c < b {
-        return Err(unsupported(api, "入力と出力の入れ物が重なる"));
+        return Err(unsupported(api, Kernel32Case::OverlappingInOut));
     }
     Ok(())
 }
@@ -494,7 +495,7 @@ fn get_cp_info(ctx: &mut Ctx<'_, '_, Kernel32>, (code_page, info): (u32, u32)) -
     data.extend(found.default_char);
     data.extend(found.lead_byte);
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(info), &data).or_fault()?.is_err() {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+        return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
     }
     Ok(Reply::Return(TRUE))
 }

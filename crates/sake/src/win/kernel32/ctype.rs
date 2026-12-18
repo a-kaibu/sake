@@ -6,6 +6,7 @@
 //! ロケール (0・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・英語 0x409・日本語 0x411) で同じ。
 //! MSVC6 の C 実行時ライブラリは起動で、ANSI コードページの 256 バイトを UTF-16 にして種類と写しを引く。
 
+use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -126,7 +127,7 @@ fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -2 | -1 => Ok(Length::Terminated),
         count if count > 0 => Ok(Length::Counted(value)),
-        _ => Err(unsupported(api, "-2 より小さい入力の長さ")),
+        _ => Err(unsupported(api, Kernel32Case::InputLengthBelowMinus2)),
     }
 }
 
@@ -167,7 +168,7 @@ fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<Wi
             continue;
         }
         if first.is_some() {
-            return Err(unsupported(api, "測っていない誤りの組"));
+            return Err(unsupported(api, Kernel32Case::UnmeasuredErrorPair));
         }
         first = Some(error);
     }
@@ -187,7 +188,7 @@ fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): 
         2 => Some(Kind::Ctype2),
         4 => Some(Kind::Ctype3),
         _ if BAD_TYPES.contains(&kind) => None,
-        _ => return Err(unsupported(API, "測っていない種類")),
+        _ => return Err(unsupported(API, Kernel32Case::UnmeasuredKind)),
     };
     let invalid = [
         (text == 0, WinError::INVALID_PARAMETER),
@@ -200,14 +201,14 @@ fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): 
         return ctx.fail(error, 0);
     }
     let kind = known.ok_or(crate::win::state("確かめた種類"))?;
-    let units = read_units(ctx.process(), ctx.env(), text, length(API, len)?)?.ok_or(unsupported(API, "読めない・書けないメモリ"))?;
+    let units = read_units(ctx.process(), ctx.env(), text, length(API, len)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
     let bytes = units.len().saturating_mul(2);
     if overlaps(text, bytes, types, bytes) {
-        return Err(unsupported(API, "一部だけ重なる入れ物"));
+        return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
     }
     let values: Vec<u16> = units.iter().map(|&unit| look(kind.table(), unit)).collect();
     if !write_units(ctx, types, &values)? {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+        return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
     }
     Ok(Reply::Return(TRUE))
 }
@@ -224,10 +225,10 @@ fn lc_map_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, text, len, d
         LCMAP_LOWERCASE => Some(Case::Lower),
         LCMAP_UPPERCASE => Some(Case::Upper),
         _ if BAD_FLAGS.contains(&flags) => None,
-        _ => return Err(unsupported(API, "測っていないフラグ")),
+        _ => return Err(unsupported(API, Kernel32Case::UnmeasuredFlag)),
     };
     if !LOCALES.contains(&locale) && !BAD_LOCALES.contains(&locale) {
-        return Err(unsupported(API, "測っていないロケール"));
+        return Err(unsupported(API, Kernel32Case::UnmeasuredLocale));
     }
     let room = room.cast_signed();
     let invalid = [
@@ -243,12 +244,12 @@ fn lc_map_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, text, len, d
     }
     let case = case.ok_or(crate::win::state("確かめたフラグ"))?;
     if dest != 0 && room == 0 {
-        return Err(unsupported(API, "大きさを問わない 0 の入れ物"));
+        return Err(unsupported(API, Kernel32Case::NullBufferAnySize));
     }
-    let units = read_units(ctx.process(), ctx.env(), text, length(API, len)?)?.ok_or(unsupported(API, "読めない・書けないメモリ"))?;
+    let units = read_units(ctx.process(), ctx.env(), text, length(API, len)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
     let mapped: Vec<u16> = units.iter().map(|&unit| map(case, unit)).collect();
-    let count = u32::try_from(mapped.len()).map_err(|_| unsupported(API, "4 GiB を超える列"))?;
-    let Ok(room) = usize::try_from(room) else { return Err(unsupported(API, "4 GiB を超える列")) };
+    let count = u32::try_from(mapped.len()).map_err(|_| unsupported(API, Kernel32Case::SequenceOver4GiB))?;
+    let Ok(room) = usize::try_from(room) else { return Err(unsupported(API, Kernel32Case::SequenceOver4GiB)) };
     if room == 0 {
         return Ok(Reply::Return(count));
     }
@@ -257,10 +258,10 @@ fn lc_map_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, text, len, d
     }
     let bytes = mapped.len().saturating_mul(2);
     if dest != text && overlaps(text, bytes, dest, bytes) {
-        return Err(unsupported(API, "一部だけ重なる入れ物"));
+        return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
     }
     if !write_units(ctx, dest, &mapped)? {
-        return Err(unsupported(API, "読めない・書けないメモリ"));
+        return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory));
     }
     Ok(Reply::Return(count))
 }

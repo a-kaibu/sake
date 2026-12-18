@@ -10,6 +10,7 @@
 //! kome のマッピング (予約だけのマッピングか、実体のあるマッピングか) が唯一の記録で、ここでは
 //! 写しを持たない。
 
+use crate::win::cases::Kernel32Case;
 use kome::{MapSource, PageSize, Prot, Resource};
 
 use crate::win::{Env, Windows, state};
@@ -138,7 +139,7 @@ pub enum Protect {
     /// Windows が `ERROR_INVALID_PARAMETER` で拒む指定。
     Invalid,
     /// 対応範囲に無い指定。
-    Unsupported(&'static str),
+    Unsupported(Kernel32Case),
 }
 
 /// `PAGE_*` の値を解釈する。
@@ -150,7 +151,7 @@ pub enum Protect {
 pub const fn protect(value: u32) -> Protect {
     // 修飾 (PAGE_GUARD、PAGE_NOCACHE、PAGE_WRITECOMBINE) は扱わない。
     if value & 0x700 != 0 {
-        return Protect::Unsupported("PAGE_GUARD、PAGE_NOCACHE、PAGE_WRITECOMBINE");
+        return Protect::Unsupported(Kernel32Case::PageGuardOrCache);
     }
     match value {
         0x01 => Protect::Valid(PageProtect::NoAccess),
@@ -158,8 +159,8 @@ pub const fn protect(value: u32) -> Protect {
         0x04 => Protect::Valid(PageProtect::ReadWrite),
         0x20 => Protect::Valid(PageProtect::ExecuteRead),
         0x40 => Protect::Valid(PageProtect::ExecuteReadWrite),
-        0x08 | 0x80 => Protect::Unsupported("PAGE_WRITECOPY、PAGE_EXECUTE_WRITECOPY"),
-        0x10 => Protect::Unsupported("PAGE_EXECUTE"),
+        0x08 | 0x80 => Protect::Unsupported(Kernel32Case::PageWriteCopy),
+        0x10 => Protect::Unsupported(Kernel32Case::PageExecute),
         _ => Protect::Invalid,
     }
 }
@@ -213,12 +214,12 @@ impl Origin {
         match self {
             Origin::Virtual | Origin::SoundBuffer | Origin::Stack => Shape::Same(MEM_PRIVATE),
             Origin::Image => Shape::Same(MEM_IMAGE),
-            Origin::Heap => Shape::Unsupported("ヒープの区画の中のアドレス"),
-            Origin::Environment => Shape::Unsupported("環境の写しの中のアドレス"),
-            Origin::ThreadTls => Shape::Unsupported("スレッドの TLS の区画の中のアドレス"),
-            Origin::Com => Shape::Unsupported("COM の物の区画の中のアドレス"),
-            Origin::DibBits => Shape::Unsupported("DIB セクションの画素の中のアドレス"),
-            Origin::Surface => Shape::Unsupported("DirectDraw の面の画素の中のアドレス"),
+            Origin::Heap => Shape::Unsupported(Kernel32Case::AddressInHeap),
+            Origin::Environment => Shape::Unsupported(Kernel32Case::AddressInEnvironmentCopy),
+            Origin::ThreadTls => Shape::Unsupported(Kernel32Case::AddressInTls),
+            Origin::Com => Shape::Unsupported(Kernel32Case::AddressInComObject),
+            Origin::DibBits => Shape::Unsupported(Kernel32Case::AddressInDibPixels),
+            Origin::Surface => Shape::Unsupported(Kernel32Case::AddressInSurfacePixels),
         }
     }
 }
@@ -229,7 +230,7 @@ enum Shape {
     /// 同じ形。種類 (`Type`) の値。
     Same(u32),
     /// Windows と形が違う。扱わない場合の名前。
-    Unsupported(&'static str),
+    Unsupported(Kernel32Case),
 }
 
 /// 利用者の範囲の一つの確保。
@@ -290,7 +291,7 @@ pub enum Kind {
     /// Windows が `ERROR_INVALID_PARAMETER` で拒む指定。
     Invalid,
     /// 対応範囲に無い指定。
-    Unsupported(&'static str),
+    Unsupported(Kernel32Case),
 }
 
 /// `MEM_*` の値を解釈する。
@@ -302,7 +303,7 @@ pub enum Kind {
 pub const fn alloc_kind(value: u32) -> Kind {
     let special = MEM_RESET | MEM_RESET_UNDO | MEM_TOP_DOWN | MEM_WRITE_WATCH | MEM_PHYSICAL | MEM_LARGE_PAGES;
     if value & special != 0 && value & !(special | MEM_COMMIT | MEM_RESERVE) == 0 {
-        return Kind::Unsupported("MEM_RESET、MEM_TOP_DOWN、MEM_WRITE_WATCH、MEM_PHYSICAL、MEM_LARGE_PAGES");
+        return Kind::Unsupported(Kernel32Case::OtherAllocationType);
     }
     match value {
         MEM_RESERVE => Kind::Valid(AllocKind::Reserve),
@@ -380,7 +381,7 @@ impl Windows {
             None => Ok(None),
             Some((base, Allocation { len, protect: _, origin: Origin::Virtual })) => Ok(Some((base, len))),
             Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. })) => {
-                Err(End::Unsupported(Unsupported::Api { api, case: "VirtualAlloc で取っていない確保の中のアドレス" }))
+                Err(End::Unsupported(Unsupported::Api { api, case: Kernel32Case::AddressInForeignAllocation.into() }))
             }
         }
     }
@@ -456,7 +457,7 @@ impl Windows {
     ///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::vquery vquery::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::vquery vquery::any_working_host_matches_windows)
     pub fn virtual_query(&self, env: &Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
-        let unsupported = |case| End::Unsupported(Unsupported::Api { api: API_QUERY, case });
+        let unsupported = |case: Kernel32Case| End::Unsupported(Unsupported::Api { api: API_QUERY, case: case.into() });
         let page = align_down(addr, PAGE);
         if (HIGH_FIRST..HIGH_END).contains(&addr) {
             let protect = PageProtect::ReadOnly.value();
@@ -473,7 +474,7 @@ impl Windows {
                 Some(mapping) => {
                     let start = u32::try_from(mapping.range().start().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
                     if start <= page {
-                        return Err(unsupported("sake の境界の入口やシステムの範囲のアドレス"));
+                        return Err(unsupported(Kernel32Case::AddressInGateOrSystem));
                     }
                     start.min(USER_LIMIT.wrapping_add(1))
                 }
@@ -490,7 +491,7 @@ impl Windows {
         let next = page.wrapping_add(size);
         if allocation.origin == Origin::Image && self.core.patched_pages.range(page..=next).next().is_some() {
             // 置くときに書き換えた書き込めるページ (import の表、再配置) を Windows がどう答えるかは測っていない。
-            return Err(unsupported("置くときに書き換えたイメージの書き込めるページ"));
+            return Err(unsupported(Kernel32Case::RelocatedWritablePage));
         }
         let (mem_state, protect) = match state_of {
             None => (MEM_RESERVE, 0),
@@ -645,7 +646,7 @@ impl Windows {
         kind: u32,
         protect_value: u32,
     ) -> Result<Result<u32, WinError>, End> {
-        let unsupported = |case| End::Unsupported(Unsupported::Api { api: API_ALLOC, case });
+        let unsupported = |case: Kernel32Case| End::Unsupported(Unsupported::Api { api: API_ALLOC, case: case.into() });
         let kind = match alloc_kind(kind) {
             Kind::Valid(kind) => kind,
             Kind::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),
@@ -691,7 +692,7 @@ impl Windows {
         let page_protect = match protect(protect_value) {
             Protect::Valid(page_protect) => page_protect,
             Protect::Invalid => return Ok(Err(WinError::INVALID_PARAMETER)),
-            Protect::Unsupported(case) => return Err(End::Unsupported(Unsupported::Api { api: API, case })),
+            Protect::Unsupported(case) => return Err(End::Unsupported(Unsupported::Api { api: API, case: case.into() })),
         };
         if size == 0 {
             return Ok(Err(WinError::INVALID_PARAMETER));
@@ -740,7 +741,7 @@ impl Windows {
                 return Ok(Err(WinError::INVALID_ADDRESS));
             };
             if base < USER_FIRST || end.wrapping_sub(1) > USER_LAST {
-                return Err(End::Unsupported(Unsupported::Api { api: API_ALLOC, case: "利用者の範囲の外のアドレス" }));
+                return Err(End::Unsupported(Unsupported::Api { api: API_ALLOC, case: Kernel32Case::AddressOutsideUserRange.into() }));
             }
             let len = end.wrapping_sub(base);
             let range = Va::new(base).range(u64::from(len)).ok_or(state("長さ 0 の領域"))?;
@@ -785,7 +786,7 @@ impl Windows {
                         Ok(Ok(()))
                     }
                     Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. }) => {
-                        Err(End::Unsupported(Unsupported::Api { api: API_FREE, case: "VirtualAlloc で取っていない確保の解放" }))
+                        Err(End::Unsupported(Unsupported::Api { api: API_FREE, case: Kernel32Case::FreeForeignAllocation.into() }))
                     }
                 }
             }
@@ -795,7 +796,7 @@ impl Windows {
                     if addr != base {
                         return Err(End::Unsupported(Unsupported::Api {
                             api: API_FREE,
-                            case: "領域の途中からの長さ 0 の MEM_DECOMMIT",
+                            case: Kernel32Case::PartialDecommitZero.into(),
                         }));
                     }
                     Pages { first: base, end: base.wrapping_add(len) }

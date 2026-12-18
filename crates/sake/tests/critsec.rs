@@ -18,6 +18,7 @@ mod critsec {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
+    use sake::win::cases::{Case, Kernel32Case};
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::synth::{Arg, Call, Dll, program};
@@ -119,7 +120,7 @@ mod critsec {
             let calls = [Call { dll: Dll::Kernel32, function: op.function(), args: vec![Arg::Data(0x100)] }];
             let mut host = FakeHost::new(Behavior::default());
             let outcome = run(&mut host, &program(&calls, &[]), Options::default());
-            assert!(matches!(outcome.end, End::Unsupported(Unsupported::Api { case: "初期化していないクリティカルセクション", .. })), "{op:?}: {:?}", outcome.end);
+            assert!(matches!(outcome.end, End::Unsupported(Unsupported::Api { case: Case::Kernel32(Kernel32Case::UninitializedCriticalSection), .. })), "{op:?}: {:?}", outcome.end);
         }
     }
 }

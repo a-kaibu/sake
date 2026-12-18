@@ -1,5 +1,6 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -109,14 +110,14 @@ pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
     let at = ctx.at();
     const API: &str = "SendMessageA";
     if hwnd == HWND_BROADCAST {
-        return Err(unsupported(API, "HWND_BROADCAST"));
+        return Err(unsupported(API, User32Case::Broadcast));
     }
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
     };
     if window.thread != at.thread {
-        return Err(unsupported(API, "別のスレッドのウィンドウへの送信"));
+        return Err(unsupported(API, User32Case::SendToOtherThreadWindow));
     }
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
 }
@@ -134,7 +135,7 @@ pub(super) fn set_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, text): (u32,
         Err(reply) => return Ok(reply),
     };
     if window.thread != at.thread {
-        return Err(unsupported("SetWindowTextA", "別のスレッドのウィンドウ"));
+        return Err(unsupported("SetWindowTextA", User32Case::OtherThreadsWindow));
     }
     send(ctx, Hwnd(hwnd), super::defproc::WM_SETTEXT, Arg::Value(0), Arg::Value(text), Then::Result)
 }
@@ -149,12 +150,12 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
     let at = ctx.at();
     const API: &str = "PostMessageA";
     if hwnd == HWND_BROADCAST {
-        return Err(unsupported(API, "HWND_BROADCAST"));
+        return Err(unsupported(API, User32Case::Broadcast));
     }
     // 投函されたキーは機器入力と違い、キーの状態を変えず、繰り返しをまとめない。
     let postable = matches!(message, WM_NULL | WM_CLOSE | WM_QUIT | WM_KEYDOWN | WM_KEYUP) || (WM_USER..0x1_0000).contains(&message);
     if !postable {
-        return Err(unsupported(API, "WM_NULL・WM_CLOSE・WM_QUIT・WM_KEYDOWN・WM_KEYUP 以外の WM_USER より下か 0xFFFF より上のメッセージ"));
+        return Err(unsupported(API, User32Case::OtherSystemRangeMessage));
     }
     let owner = if hwnd == 0 {
         at.thread
@@ -196,7 +197,7 @@ pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (u32,)) ->
 pub(super) fn peek_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     if flags & !(PM_REMOVE | PM_NOYIELD) != 0 {
-        return Err(unsupported("PeekMessageA", "PM_QS_* の指定"));
+        return Err(unsupported("PeekMessageA", User32Case::QueueStatusFilter));
     }
     let Some(target) = target(ctx, hwnd) else { return ctx.fail(WinError::INVALID_WINDOW_HANDLE, FALSE) };
     let how = How::Peek { remove: flags & PM_REMOVE != 0 };
@@ -260,7 +261,7 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) ->
     if message == WM_TIMER && lparam != 0 {
         let registered = ctx.dll().timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == wparam && timer.proc_addr == lparam);
         if !registered {
-            return Err(unsupported(API, "登録していない TIMERPROC の WM_TIMER"));
+            return Err(unsupported(API, User32Case::TimerWithoutProc));
         }
         let now = millis(ctx.now());
         let args = [hwnd, WM_TIMER, wparam, now].map(Arg::Value).to_vec();
@@ -275,7 +276,7 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) ->
         Err(reply) => return Ok(reply),
     };
     if window.thread != at.thread {
-        return Err(unsupported(API, "別のスレッドのウィンドウへのメッセージ"));
+        return Err(unsupported(API, User32Case::MessageToOtherThreadWindow));
     }
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), Then::Result)
 }
@@ -295,10 +296,10 @@ pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_add
             Err(reply) => return Ok(reply),
         };
         if window.thread != at.thread {
-            return Err(unsupported(API, "別のスレッドのウィンドウのタイマ"));
+            return Err(unsupported(API, User32Case::OtherThreadWindowTimer));
         }
         if id == 0 {
-            return Err(unsupported(API, "ウィンドウのタイマの番号 0"));
+            return Err(unsupported(API, User32Case::WindowTimerZero));
         }
     }
     let now = ctx.now();

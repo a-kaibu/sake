@@ -1,5 +1,6 @@
 //! IDirect3D7 の列挙の呼び返し (EnumDevices) と、装置の texture 形式の列挙。
 
+use crate::win::cases::DdrawCase;
 use kome::ThreadId;
 
 use super::super::api::DD_OK;
@@ -124,9 +125,9 @@ pub fn returned_formats(thread: ThreadId, target: u32, context: u32, next: usize
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn require_d3d7(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<(), End> {
-    let object = ddraw.objects.get(&this).ok_or(unsupported(api, "DirectDraw のオブジェクトでないポインタ"))?;
+    let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
     if !matches!(object.kind, Kind::D3d7 { .. }) {
-        return Err(unsupported(api, "IDirect3D7 のオブジェクトでないポインタ"));
+        return Err(unsupported(api, DdrawCase::NotDirect3d7));
     }
     Ok(())
 }

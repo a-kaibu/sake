@@ -28,7 +28,7 @@ pub struct Image {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     /// Windows で測っていない形か壊れたデータ (OleLoadPicture の扱わない使い方。docs/apis.toml に載せる)。
-    Unsupported(&'static str),
+    Unsupported(Oleaut32Case),
     /// 内部の不変条件の違反 (どの入力でも起きない)。
     Invariant(&'static str),
 }
@@ -44,6 +44,7 @@ mod bits;
 mod color;
 mod idct;
 
+use crate::win::cases::Oleaut32Case;
 use Refusal::{Invariant, Unsupported};
 use bits::{Bits, Huffman, extend};
 use color::{Plane, Sampling, colors};
@@ -98,8 +99,8 @@ struct Header {
 /// - 拒む: データの外なら理由
 /// - 後: `at` からの 2 バイトの大きい端の値 @test(sake::olepicture olepicture::the_default_host_matches_windows)
 fn word(data: &[u8], at: usize) -> Result<usize, Refusal> {
-    let high = *data.get(at).ok_or(Unsupported("途中で切れた JPEG"))?;
-    let low = *data.get(at.wrapping_add(1)).ok_or(Unsupported("途中で切れた JPEG"))?;
+    let high = *data.get(at).ok_or(Unsupported(Oleaut32Case::TruncatedJpeg))?;
+    let low = *data.get(at.wrapping_add(1)).ok_or(Unsupported(Oleaut32Case::TruncatedJpeg))?;
     Ok(usize::from(high).wrapping_shl(8) | usize::from(low))
 }
 
@@ -112,10 +113,10 @@ fn word(data: &[u8], at: usize) -> Result<usize, Refusal> {
 fn segment(data: &[u8], at: usize) -> Result<(&[u8], usize), Refusal> {
     let length = word(data, at)?;
     if length < 2 {
-        return Err(Unsupported("長さが 2 未満の印"));
+        return Err(Unsupported(Oleaut32Case::MarkerLengthBelow2));
     }
-    let end = at.checked_add(length).ok_or(Unsupported("途中で切れた JPEG"))?;
-    let body = data.get(at.wrapping_add(2)..end).ok_or(Unsupported("途中で切れた JPEG"))?;
+    let end = at.checked_add(length).ok_or(Unsupported(Oleaut32Case::TruncatedJpeg))?;
+    let body = data.get(at.wrapping_add(2)..end).ok_or(Unsupported(Oleaut32Case::TruncatedJpeg))?;
     Ok((body, end))
 }
 
@@ -131,13 +132,13 @@ impl Header {
     fn quant(&mut self, mut body: &[u8]) -> Result<(), Refusal> {
         while let Some((&head, rest)) = body.split_first() {
             let wide = head >> 4;
-            let slot = self.quant.get_mut(usize::from(head & 15)).ok_or(Unsupported("4 以上の量子化の表の番号"))?;
+            let slot = self.quant.get_mut(usize::from(head & 15)).ok_or(Unsupported(Oleaut32Case::QuantTableIndexAbove3))?;
             let size = match wide {
                 0 => 1usize,
                 1 => 2,
-                _ => return Err(Unsupported("精度が 8・16 ビット以外の量子化の表")),
+                _ => return Err(Unsupported(Oleaut32Case::QuantPrecisionOther)),
             };
-            let bytes = rest.get(..BLOCK.wrapping_mul(size)).ok_or(Unsupported("途中で切れた量子化の表"))?;
+            let bytes = rest.get(..BLOCK.wrapping_mul(size)).ok_or(Unsupported(Oleaut32Case::TruncatedQuantTable))?;
             let mut table = [0i32; BLOCK];
             for (zigzag, value) in bytes.chunks(size).enumerate() {
                 let natural = usize::from(*NATURAL.get(zigzag).ok_or(Invariant("量子化の表の位置"))?);
@@ -145,7 +146,7 @@ impl Header {
                 *table.get_mut(natural).ok_or(Invariant("量子化の表の位置"))? = number;
             }
             *slot = Some(table);
-            body = rest.get(BLOCK.wrapping_mul(size)..).ok_or(Unsupported("途中で切れた量子化の表"))?;
+            body = rest.get(BLOCK.wrapping_mul(size)..).ok_or(Unsupported(Oleaut32Case::TruncatedQuantTable))?;
         }
         Ok(())
     }
@@ -160,18 +161,18 @@ impl Header {
     /// - 失敗: 変えうる self — 前の表や成分を覚えた後で止まる
     fn huffman(&mut self, mut body: &[u8]) -> Result<(), Refusal> {
         while let Some((&head, rest)) = body.split_first() {
-            let head16 = rest.get(..16).ok_or(Unsupported("途中で切れた Huffman の表"))?;
+            let head16 = rest.get(..16).ok_or(Unsupported(Oleaut32Case::TruncatedHuffmanTable))?;
             let counts: [u8; 16] = head16.try_into().map_err(|_| Invariant("Huffman の表"))?;
             let total = counts.iter().map(|count| usize::from(*count)).fold(0usize, usize::wrapping_add);
-            let values = rest.get(16..16usize.wrapping_add(total)).ok_or(Unsupported("途中で切れた Huffman の表"))?.to_vec();
+            let values = rest.get(16..16usize.wrapping_add(total)).ok_or(Unsupported(Oleaut32Case::TruncatedHuffmanTable))?.to_vec();
             let table = Huffman::new(&counts, values)?;
             let slots = match head >> 4 {
                 0 => &mut self.dc,
                 1 => &mut self.ac,
-                _ => return Err(Unsupported("DC・AC 以外の Huffman の表")),
+                _ => return Err(Unsupported(Oleaut32Case::OtherHuffmanTableClass)),
             };
-            *slots.get_mut(usize::from(head & 15)).ok_or(Unsupported("4 以上の Huffman の表の番号"))? = Some(table);
-            body = rest.get(16usize.wrapping_add(total)..).ok_or(Unsupported("途中で切れた Huffman の表"))?;
+            *slots.get_mut(usize::from(head & 15)).ok_or(Unsupported(Oleaut32Case::HuffmanTableIndexAbove3))? = Some(table);
+            body = rest.get(16usize.wrapping_add(total)..).ok_or(Unsupported(Oleaut32Case::TruncatedHuffmanTable))?;
         }
         Ok(())
     }
@@ -187,25 +188,25 @@ impl Header {
     /// - 失敗: 変えうる self — 前の表や成分を覚えた後で止まる
     fn frame(&mut self, body: &[u8]) -> Result<(), Refusal> {
         if self.size.is_some() {
-            return Err(Unsupported("二つ目の SOF"));
+            return Err(Unsupported(Oleaut32Case::SecondSof));
         }
         if body.first() != Some(&PRECISION) {
-            return Err(Unsupported("8 ビット以外の標本の精度"));
+            return Err(Unsupported(Oleaut32Case::SamplePrecisionNot8));
         }
         let height = u32::try_from(word(body, 1)?).map_err(|_| Invariant("高さ"))?;
         let width = u32::try_from(word(body, 3)?).map_err(|_| Invariant("幅"))?;
         if width == 0 || height == 0 {
-            return Err(Unsupported("幅か高さが 0 の JPEG (DNL の高さ)"));
+            return Err(Unsupported(Oleaut32Case::JpegZeroSize));
         }
-        let count = *body.get(5).ok_or(Unsupported("途中で切れた SOF"))?;
+        let count = *body.get(5).ok_or(Unsupported(Oleaut32Case::TruncatedSof))?;
         if count != 1 && count != 3 {
-            return Err(Unsupported("成分の数が 1・3 以外の JPEG"));
+            return Err(Unsupported(Oleaut32Case::ComponentCountOther));
         }
-        let table = body.get(6..6usize.wrapping_add(usize::from(count).wrapping_mul(3))).ok_or(Unsupported("途中で切れた SOF"))?;
+        let table = body.get(6..6usize.wrapping_add(usize::from(count).wrapping_mul(3))).ok_or(Unsupported(Oleaut32Case::TruncatedSof))?;
         for [id, factors, quant] in table.as_chunks::<3>().0.iter().copied() {
             let (h, v) = (factors >> 4, factors & 15);
             if !(1..=4).contains(&h) || !(1..=4).contains(&v) {
-                return Err(Unsupported("1..=4 の外の標本化の倍率"));
+                return Err(Unsupported(Oleaut32Case::SamplingFactorOutside1To4));
             }
             self.components.push(Component { id, h, v, quant, dc: 0, ac: 0 });
         }
@@ -224,23 +225,23 @@ impl Header {
     /// - 失敗: 変えうる self — 前の表や成分を覚えた後で止まる
     fn scan(&mut self, body: &[u8]) -> Result<(), Refusal> {
         if self.size.is_none() {
-            return Err(Unsupported("SOF の前の SOS"));
+            return Err(Unsupported(Oleaut32Case::SosBeforeSof));
         }
-        let count = usize::from(*body.first().ok_or(Unsupported("途中で切れた SOS"))?);
+        let count = usize::from(*body.first().ok_or(Unsupported(Oleaut32Case::TruncatedSos))?);
         if count != self.components.len() {
-            return Err(Unsupported("成分ごとに分かれた scan"));
+            return Err(Unsupported(Oleaut32Case::NonInterleavedScan));
         }
-        let table = body.get(1..1usize.wrapping_add(count.wrapping_mul(2))).ok_or(Unsupported("途中で切れた SOS"))?;
+        let table = body.get(1..1usize.wrapping_add(count.wrapping_mul(2))).ok_or(Unsupported(Oleaut32Case::TruncatedSos))?;
         for (component, [id, tables]) in self.components.iter_mut().zip(table.as_chunks::<2>().0.iter().copied()) {
             if component.id != id {
-                return Err(Unsupported("SOF と違う順か番号の scan の成分"));
+                return Err(Unsupported(Oleaut32Case::ScanComponentOrder));
             }
             component.dc = tables >> 4;
             component.ac = tables & 15;
         }
-        let tail = body.get(1usize.wrapping_add(count.wrapping_mul(2))..).ok_or(Unsupported("途中で切れた SOS"))?;
+        let tail = body.get(1usize.wrapping_add(count.wrapping_mul(2))..).ok_or(Unsupported(Oleaut32Case::TruncatedSos))?;
         if tail != [0, 63, 0] {
-            return Err(Unsupported("baseline でない scan (Ss・Se・Ah・Al)"));
+            return Err(Unsupported(Oleaut32Case::NonBaselineScan));
         }
         Ok(())
     }
@@ -255,14 +256,14 @@ impl Header {
 fn sampling(components: &[Component]) -> Result<Sampling, Refusal> {
     match components {
         [gray] if (gray.h, gray.v) == (1, 1) => Ok(Sampling::Gray),
-        [_] => Err(Unsupported("1x1 でない倍率の灰色の JPEG")),
+        [_] => Err(Unsupported(Oleaut32Case::GrayNot1x1)),
         [y, cb, cr] if (cb.h, cb.v, cr.h, cr.v) == (1, 1, 1, 1) => match (y.h, y.v) {
             (1, 1) => Ok(Sampling::Full),
             (2, 1) => Ok(Sampling::H2V1),
             (2, 2) => Ok(Sampling::H2V2),
-            _ => Err(Unsupported("Y の倍率が 1x1・2x1・2x2 以外の JPEG")),
+            _ => Err(Unsupported(Oleaut32Case::LumaFactorOther)),
         },
-        _ => Err(Unsupported("色差の倍率が 1x1 でない JPEG")),
+        _ => Err(Unsupported(Oleaut32Case::ChromaNot1x1)),
     }
 }
 
@@ -288,38 +289,38 @@ const fn up(a: usize, b: usize) -> usize {
 /// - 後: 上から下の B G R の画素 (libjpeg の islow と滑らかな拡大と同じ値) @test(sake::olepicture olepicture::the_default_host_matches_windows)
 pub fn decode(data: &[u8]) -> Result<Image, Refusal> {
     if data.get(..2) != Some(&[0xFF, 0xD8]) {
-        return Err(Unsupported("SOI で始まらないデータ"));
+        return Err(Unsupported(Oleaut32Case::DataNotStartingWithSoi));
     }
     let mut header = Header::default();
     let mut at = 2usize;
     loop {
         if data.get(at) != Some(&0xFF) {
-            return Err(Unsupported("印でない位置"));
+            return Err(Unsupported(Oleaut32Case::NotAtMarker));
         }
-        let marker = *data.get(at.wrapping_add(1)).ok_or(Unsupported("途中で切れた JPEG"))?;
+        let marker = *data.get(at.wrapping_add(1)).ok_or(Unsupported(Oleaut32Case::TruncatedJpeg))?;
         at = at.wrapping_add(2);
         match marker {
             0xFF => at = at.wrapping_sub(1),
-            0xD8 | 0xD9 | 0x01 | 0xD0..=0xD7 => return Err(Unsupported("見出しの中の SOI・EOI・TEM・RST")),
+            0xD8 | 0xD9 | 0x01 | 0xD0..=0xD7 => return Err(Unsupported(Oleaut32Case::StandaloneMarkerInHeader)),
             0xC0 => {
                 let (body, next) = segment(data, at)?;
                 header.frame(body)?;
                 at = next;
             }
-            0xC1..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF => return Err(Unsupported("SOF0 以外の SOF (拡張・プログレッシブ・可逆・算術)")),
+            0xC1..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF => return Err(Unsupported(Oleaut32Case::OtherSofKind)),
             0xC4 => {
                 let (body, next) = segment(data, at)?;
                 header.huffman(body)?;
                 at = next;
             }
-            0xC8 => return Err(Unsupported("JPG の印")),
-            0xCC => return Err(Unsupported("算術符号の表 (DAC)")),
+            0xC8 => return Err(Unsupported(Oleaut32Case::JpgMarker)),
+            0xCC => return Err(Unsupported(Oleaut32Case::ArithmeticTable)),
             0xDB => {
                 let (body, next) = segment(data, at)?;
                 header.quant(body)?;
                 at = next;
             }
-            0xDC => return Err(Unsupported("DNL の印")),
+            0xDC => return Err(Unsupported(Oleaut32Case::DnlMarker)),
             0xDD => {
                 let (body, next) = segment(data, at)?;
                 header.restart = u32::try_from(word(body, 0)?).map_err(|_| Invariant("restart の間隔"))?;
@@ -329,7 +330,7 @@ pub fn decode(data: &[u8]) -> Result<Image, Refusal> {
                 let (body, next) = segment(data, at)?;
                 if body.get(..5) == Some(b"JFIF\0") && !header.jfif {
                     if body.get(7) != Some(&0) {
-                        return Err(Unsupported("JFIF の解像度の単位が 0 (縦横の比だけ) でない JPEG"));
+                        return Err(Unsupported(Oleaut32Case::JfifUnitsNotZero));
                     }
                     header.jfif = true;
                 }
@@ -344,7 +345,7 @@ pub fn decode(data: &[u8]) -> Result<Image, Refusal> {
                 let (_, next) = segment(data, at)?;
                 at = next;
             }
-            0x00 => return Err(Unsupported("印の後の 0")),
+            0x00 => return Err(Unsupported(Oleaut32Case::ZeroAfterMarker)),
         }
     }
 }
@@ -358,14 +359,14 @@ pub fn decode(data: &[u8]) -> Result<Image, Refusal> {
 /// - 後: 上から下の B G R の画素 @test(sake::olepicture olepicture::the_default_host_matches_windows)
 fn entropy(header: &Header, data: &[u8], start: usize) -> Result<Image, Refusal> {
     if !header.jfif {
-        return Err(Unsupported("JFIF の APP0 の無い JPEG"));
+        return Err(Unsupported(Oleaut32Case::JpegWithoutJfif));
     }
-    let (width, height) = header.size.ok_or(Unsupported("SOF の無い JPEG"))?;
+    let (width, height) = header.size.ok_or(Unsupported(Oleaut32Case::JpegWithoutSof))?;
     let shape = sampling(&header.components)?;
     let (hmax, vmax) = header.components.iter().fold((1usize, 1usize), |(h, v), c| (h.max(usize::from(c.h)), v.max(usize::from(c.v))));
     let (w, h) = (usize::try_from(width).map_err(|_| Invariant("幅"))?, usize::try_from(height).map_err(|_| Invariant("高さ"))?);
     if shape != Sampling::Gray && shape != Sampling::Full && up(w, hmax) <= 2 {
-        return Err(Unsupported("色差の縮めた幅が 2 以下の JPEG (libjpeg-turbo は滑らかに拡大しない)"));
+        return Err(Unsupported(Oleaut32Case::ChromaWidthAtMost2));
     }
     let (mcu_x, mcu_y) = if header.components.len() == 1 { (up(w, EDGE), up(h, EDGE)) } else { (up(w, EDGE.wrapping_mul(hmax)), up(h, EDGE.wrapping_mul(vmax))) };
     let mut planes = Vec::new();
@@ -373,17 +374,17 @@ fn entropy(header: &Header, data: &[u8], start: usize) -> Result<Image, Refusal>
     for component in &header.components {
         let (ch, cv) = (usize::from(component.h), usize::from(component.v));
         let (bw, bh) = if header.components.len() == 1 { (mcu_x, mcu_y) } else { (mcu_x.wrapping_mul(ch), mcu_y.wrapping_mul(cv)) };
-        let pw = bw.checked_mul(EDGE).ok_or(Unsupported("大きすぎる JPEG"))?;
-        let ph = bh.checked_mul(EDGE).ok_or(Unsupported("大きすぎる JPEG"))?;
-        planes.push(Plane { width: pw, samples: vec![0u8; pw.checked_mul(ph).ok_or(Unsupported("大きすぎる JPEG"))?] });
-        let quant = header.quant.get(usize::from(component.quant)).and_then(Option::as_ref).ok_or(Unsupported("無い量子化の表"))?;
-        let dc = header.dc.get(usize::from(component.dc)).and_then(Option::as_ref).ok_or(Unsupported("無い DC の Huffman の表"))?;
-        let ac = header.ac.get(usize::from(component.ac)).and_then(Option::as_ref).ok_or(Unsupported("無い AC の Huffman の表"))?;
+        let pw = bw.checked_mul(EDGE).ok_or(Unsupported(Oleaut32Case::JpegTooLarge))?;
+        let ph = bh.checked_mul(EDGE).ok_or(Unsupported(Oleaut32Case::JpegTooLarge))?;
+        planes.push(Plane { width: pw, samples: vec![0u8; pw.checked_mul(ph).ok_or(Unsupported(Oleaut32Case::JpegTooLarge))?] });
+        let quant = header.quant.get(usize::from(component.quant)).and_then(Option::as_ref).ok_or(Unsupported(Oleaut32Case::MissingQuantTable))?;
+        let dc = header.dc.get(usize::from(component.dc)).and_then(Option::as_ref).ok_or(Unsupported(Oleaut32Case::MissingDcTable))?;
+        let ac = header.ac.get(usize::from(component.ac)).and_then(Option::as_ref).ok_or(Unsupported(Oleaut32Case::MissingAcTable))?;
         tables.push((quant, dc, ac, ch, cv));
     }
     let mut bits = Bits { data, at: start, buffer: 0, count: 0 };
     let mut predictions = vec![0i32; header.components.len()];
-    let total = mcu_x.checked_mul(mcu_y).ok_or(Unsupported("大きすぎる JPEG"))?;
+    let total = mcu_x.checked_mul(mcu_y).ok_or(Unsupported(Oleaut32Case::JpegTooLarge))?;
     let mut restarts = 0u32;
     for mcu in 0..total {
         if mcu != 0 && u32::try_from(mcu).map_err(|_| Invariant("MCU の数"))?.checked_rem(header.restart) == Some(0) {
@@ -413,7 +414,7 @@ fn entropy(header: &Header, data: &[u8], start: usize) -> Result<Image, Refusal>
         end = end.wrapping_add(1);
     }
     if data.get(end..end.wrapping_add(2)) != Some(&[0xFF, 0xD9]) {
-        return Err(Unsupported("圧縮のデータの後が EOI でない JPEG"));
+        return Err(Unsupported(Oleaut32Case::JpegNotEndingWithEoi));
     }
     let bgr = colors(&planes, shape, w, h)?;
     Ok(Image { width, height, components: u8::try_from(header.components.len()).map_err(|_| Invariant("成分の数"))?, bgr })
@@ -431,7 +432,7 @@ fn block(bits: &mut Bits<'_>, quant: &[i32; BLOCK], dc: &Huffman, ac: &Huffman, 
     let mut coefficients = [0i32; BLOCK];
     let size = bits.decode(dc)?;
     if size > 15 {
-        return Err(Unsupported("15 ビットを超える DC の差"));
+        return Err(Unsupported(Oleaut32Case::DcDiffOver15Bits));
     }
     let diff = extend(bits.number(size)?, size);
     *prediction = prediction.wrapping_add(diff);
@@ -449,14 +450,14 @@ fn block(bits: &mut Bits<'_>, quant: &[i32; BLOCK], dc: &Huffman, ac: &Huffman, 
             continue;
         }
         k = k.wrapping_add(run);
-        let natural = usize::from(*NATURAL.get(k).ok_or(Unsupported("63 を超える AC の位置"))?);
+        let natural = usize::from(*NATURAL.get(k).ok_or(Unsupported(Oleaut32Case::AcPositionOver63))?);
         let value = extend(bits.number(size)?, size);
         let q = quant.get(natural).copied().ok_or(Invariant("量子化の表"))?;
         *coefficients.get_mut(natural).ok_or(Invariant("係数"))? = value.wrapping_mul(q);
         k = k.wrapping_add(1);
     }
     if k > BLOCK {
-        return Err(Unsupported("63 を超える AC の位置"));
+        return Err(Unsupported(Oleaut32Case::AcPositionOver63));
     }
     Ok(coefficients)
 }

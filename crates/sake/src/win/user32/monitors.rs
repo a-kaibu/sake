@@ -13,6 +13,7 @@
 //!   (隠れていても) で決め、無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。NULL の窓は旗 0 で NULL、他は画面。
 //!   旗は窓や矩形より先に確かめる。見つかったときも見つからないときも最後のエラーは変えない。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
@@ -124,7 +125,7 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u
     let at = ctx.at();
     const API: &str = "EnumDisplayMonitors";
     if dc != 0 {
-        return Err(unsupported(API, "DC を渡した列挙"));
+        return Err(unsupported(API, User32Case::EnumWithDc));
     }
     let rect = if clip == 0 {
         screen()
@@ -160,7 +161,7 @@ fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, (monitor, info): (u32, u32)) 
     if size != INFO_SIZE && size != INFO_EX_SIZE {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
-    let work = super::spi::work_area().ok_or(unsupported(API, "測っていない作業の領域"))?;
+    let work = super::spi::work_area().ok_or(unsupported(API, User32Case::UnmeasuredWorkArea))?;
     let mut bytes = Vec::with_capacity(52);
     bytes.extend_from_slice(&screen().bytes());
     bytes.extend_from_slice(&work.bytes());

@@ -4,6 +4,7 @@
 //! 重なりも接しも無いように併合し、同じ区間の並びが続く帯は縦に繋げる。矩形は上から下へ、同じ上なら
 //! 左から右へ並ぶ。GetRegionData の並びがこの正規の形。
 
+use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::end::End;
@@ -76,7 +77,7 @@ fn clamp32(v: i64) -> i32 {
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) -> Result<u32, End> {
-    Ok(ctx.dll_mut().insert(Object::Region(region)).ok_or(unsupported(api, "ハンドルの番号が尽きた"))?.0)
+    Ok(ctx.dll_mut().insert(Object::Region(region)).ok_or(unsupported(api, Gdi32Case::HandlesExhausted))?.0)
 }
 
 /// 楕円の領域を作る。
@@ -148,7 +149,7 @@ fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (u32,)) -> Resu
     }
     let [l, t, r, b] = match read_rect_16(ctx.core().process, ctx.env(), at, rect)? {
         Ok(words) => words,
-        Err(_) => return Err(unsupported(API, "読めない RECT")),
+        Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableRect)),
     };
     let area = ordered_box([l, t, r, b]);
     let handle = insert_region(ctx, API, Region::rect(area))?;
@@ -171,17 +172,17 @@ fn combine_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dst, a, b, mode): (u32, u32, u32, u3
     if dst == 0 || a == 0 || (mode != Mode::Copy && b == 0) {
         return Ok(Reply::Return(0));
     }
-    let ra = ctx.dll().region(Hgdi(a)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    let ra = ctx.dll().region(Hgdi(a)).ok_or(unsupported(API, Gdi32Case::NotRegion))?;
     let combined = if mode == Mode::Copy {
         ra.clone()
     } else {
-        let rb = ctx.dll().region(Hgdi(b)).ok_or(unsupported(API, "領域でないハンドル"))?;
+        let rb = ctx.dll().region(Hgdi(b)).ok_or(unsupported(API, Gdi32Case::NotRegion))?;
         combine_scanline(ra.areas(), rb.areas(), mode)
     };
     let complexity = complexity(&combined);
     match ctx.dll_mut().get_mut(Hgdi(dst)) {
         Some(Object::Region(region)) => *region = combined,
-        _ => return Err(unsupported(API, "領域でないハンドル")),
+        _ => return Err(unsupported(API, Gdi32Case::NotRegion)),
     }
     Ok(Reply::Return(complexity))
 }
@@ -196,7 +197,7 @@ fn pt_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, x, y): (u32, u32, u32)) -> Res
     if rgn == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported("PtInRegion", "領域でないハンドル"))?;
+    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported("PtInRegion", Gdi32Case::NotRegion))?;
     let inside = region.contains(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
     Ok(Reply::Return(if inside { 1 } else { 0 }))
 }
@@ -214,10 +215,10 @@ fn rect_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result
         return Ok(Reply::Return(0));
     }
     let (gdi, core, env) = ctx.parts();
-    let region = gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    let region = gdi.region(Hgdi(rgn)).ok_or(unsupported(API, Gdi32Case::NotRegion))?;
     let area = match read_rect_16(core.process, env, at, rect)? {
         Ok(words) => ordered_box(words),
-        Err(_) => return Err(unsupported(API, "読めない RECT")),
+        Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableRect)),
     };
     Ok(Reply::Return(u32::from(region.overlaps_rect(area))))
 }
@@ -239,7 +240,7 @@ fn offset_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, dx, dy): (u32, u32, u32)) -> Res
             *region = region.offset(dx, dy);
             Ok(Reply::Return(complexity(region)))
         }
-        _ => Err(unsupported(API, "領域でないハンドル")),
+        _ => Err(unsupported(API, Gdi32Case::NotRegion)),
     }
 }
 
@@ -254,8 +255,8 @@ fn equal_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (a, b): (u32, u32)) -> Result<Reply, En
     if a == 0 || b == 0 {
         return Ok(Reply::Return(0));
     }
-    let ra = ctx.dll().region(Hgdi(a)).ok_or(unsupported(API, "領域でないハンドル"))?;
-    let rb = ctx.dll().region(Hgdi(b)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    let ra = ctx.dll().region(Hgdi(a)).ok_or(unsupported(API, Gdi32Case::NotRegion))?;
+    let rb = ctx.dll().region(Hgdi(b)).ok_or(unsupported(API, Gdi32Case::NotRegion))?;
     // 領域は常に正規の形で持つので、並びの比較で点の一致になる。
     Ok(Reply::Return(if ra == rb { 1 } else { 0 }))
 }
@@ -275,14 +276,14 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u3
     if rgn == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported(API, Gdi32Case::NotRegion))?.clone();
     let rects = u32::try_from(region.areas().len()).unwrap_or(u32::MAX);
     let size = RGNDATA_HEADER.saturating_add(rects.saturating_mul(16));
     if count == 0 || data == 0 {
         return Ok(Reply::Return(size));
     }
     if count < size {
-        return Err(unsupported(API, "足りない大きさ"));
+        return Err(unsupported(API, Gdi32Case::SizeTooSmall));
     }
     let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or(0));
     let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
@@ -299,7 +300,7 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u3
         }
     }
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(data), &bytes).or_raise(at)?.is_err() {
-        return Err(unsupported(API, "書けない出力先"));
+        return Err(unsupported(API, Gdi32Case::UnwritableOut));
     }
     Ok(Reply::Return(size))
 }
@@ -316,14 +317,14 @@ fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Re
     if rgn == 0 || rect == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported(API, Gdi32Case::NotRegion))?.clone();
     let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
     let mut bytes = Vec::with_capacity(16);
     for word in [bound.left, bound.top, bound.right, bound.bottom] {
         bytes.extend_from_slice(&clamp32(word).to_le_bytes());
     }
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_raise(at)?.is_err() {
-        return Err(unsupported(API, "書けない RECT"));
+        return Err(unsupported(API, Gdi32Case::UnwritableRect));
     }
     Ok(Reply::Return(complexity(&region)))
 }
@@ -350,7 +351,7 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u
         let addr = points.wrapping_add(i.wrapping_mul(8));
         let bytes = match abi::read_value::<[u8; 8]>(ctx.core().process, ctx.env(), Va::new(addr)).or_raise(at)? {
             Ok(bytes) => bytes,
-            Err(_) => return Err(unsupported(API, "読めない点")),
+            Err(_) => return Err(unsupported(API, Gdi32Case::UnreadablePoint)),
         };
         verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
     }
@@ -384,18 +385,18 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32
         
         let bytes = match abi::read_value::<[u8; 24]>(ctx.core().process, ctx.env(), Va::new(xform)).or_raise(at)? {
             Ok(bytes) => bytes,
-            Err(_) => return Err(unsupported(API, "読めない xform")),
+            Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableXform)),
         };
         let f32at = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(f32::from_le_bytes);
         let identity = f32at(0) == Some(1.0) && f32at(3) == Some(1.0) && f32at(1) == Some(0.0) && f32at(2) == Some(0.0) && f32at(4) == Some(0.0) && f32at(5) == Some(0.0);
         if !identity {
-            return Err(unsupported(API, "単位行列でない xform"));
+            return Err(unsupported(API, Gdi32Case::NonIdentityXform));
         }
     }
     
     let header = match abi::read_value::<[u8; 32]>(ctx.core().process, ctx.env(), Va::new(data)).or_raise(at)? {
         Ok(bytes) => bytes,
-        Err(_) => return Err(unsupported(API, "読めないデータ")),
+        Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableData)),
     };
     let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     let nrects = dword(&header, 2);
@@ -409,7 +410,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32
         let addr = data.wrapping_add(32).wrapping_add(i.wrapping_mul(16));
         let [left, top, right, bottom] = match read_rect_16(ctx.core().process, ctx.env(), at, addr)? {
             Ok(words) => words,
-            Err(_) => return Err(unsupported(API, "読めない矩形")),
+            Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableRectangle)),
         };
         if right > left && bottom > top {
             rows.push(Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) });

@@ -14,6 +14,7 @@ mod mcistring {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
+    use sake::win::cases::{Case, WinmmCase};
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::synth::{Arg, Call, Dll, program};
@@ -42,7 +43,7 @@ mod mcistring {
         assert_eq!(send("close myalias"), End::Exited { code: 263, exception: None });
         for name in ["all", "cdaudio", "waveaudio", "sequencer", "avivideo", "mpegvideo", "videodisc", "vcr", "overlay", "scanner", "digitalvideo", "dat", "other", "mmmovie"] {
             for command in [format!("close {name}"), format!("stop {name} wait"), format!("status {name} mode")] {
-                assert_eq!(send(&command), End::Unsupported(Unsupported::Api { api: "mciSendStringA", case: "装置の種類の名前か空の名前" }), "{command}");
+                assert_eq!(send(&command), End::Unsupported(Unsupported::Api { api: "mciSendStringA", case: Case::Winmm(WinmmCase::DeviceTypeOrEmptyName) }), "{command}");
             }
         }
     }

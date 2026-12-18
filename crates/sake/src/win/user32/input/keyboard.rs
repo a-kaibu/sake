@@ -4,6 +4,7 @@
 //! 配列は米国の配列 (kbdus、HKL 0x04090409、名前 "00000409") の一つだけで、全てのスレッドが使う。
 //! 文字は [`crate::win::user32::input::keys::us_char`]、走査コードは [`crate::win::user32::layout`] (guest/keyboard.golden)。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -49,7 +50,7 @@ fn get_keyboard_layout(ctx: &mut Ctx<'_, '_, User>, (thread,): (u32,)) -> Result
     let at = ctx.at();
     let own = super::own_thread_is(ctx.core(), at.thread, thread);
     if thread != 0 && !own {
-        return Err(unsupported("GetKeyboardLayout", "呼んだスレッドでないスレッドの番号"));
+        return Err(unsupported("GetKeyboardLayout", User32Case::ForeignThreadId));
     }
     Ok(Reply::Return(HKL_US))
 }
@@ -61,7 +62,7 @@ fn get_keyboard_layout(ctx: &mut Ctx<'_, '_, User>, (thread,): (u32,)) -> Result
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_keyboard_layout_name_a(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Reply, End> {
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), NAME_US).or_fault()?.map_err(|_| unsupported("GetKeyboardLayoutNameA", "書けない場所"))?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), NAME_US).or_fault()?.map_err(|_| unsupported("GetKeyboardLayoutNameA", User32Case::UnwritablePlace))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -74,12 +75,12 @@ fn get_keyboard_layout_name_a(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Re
 fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "LoadKeyboardLayoutA";
     if flags & !KLF_KNOWN != 0 {
-        return Err(unsupported(API, "KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印"));
+        return Err(unsupported(API, User32Case::OtherLayoutFlags));
     }
-    let text = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_US.len()).or_fault()?.map_err(|_| unsupported(API, "読めない名前"))?;
+    let text = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_US.len()).or_fault()?.map_err(|_| unsupported(API, User32Case::UnreadableName))?;
     let us = NAME_US.strip_suffix(b"\0").unwrap_or(NAME_US);
     if text.as_deref() != Some(us) {
-        return Err(unsupported(API, "米国の配列でない名前"));
+        return Err(unsupported(API, User32Case::NonUsLayoutName));
     }
     // Windows 実機は最後のエラーを 0 にする。
     ctx.fail(WinError::SUCCESS, HKL_US)
@@ -94,7 +95,7 @@ fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (u32, u32)
 fn get_keyboard_state(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     let bytes = ctx.dll().queues.get(&at.thread).map_or_else(queueless, |queue| queue.keys.bytes());
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported("GetKeyboardState", "書けない場所"))?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported("GetKeyboardState", User32Case::UnwritablePlace))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -126,7 +127,7 @@ fn queueless() -> [u8; 256] {
 /// - 失敗: 何も変えない
 fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
     if hkl != 0 && hkl != HKL_US {
-        return Err(unsupported(api, "米国の配列でない HKL"));
+        return Err(unsupported(api, User32Case::NonUsLayout));
     }
     Ok(())
 }
@@ -140,7 +141,7 @@ fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
 fn map_virtual_key_ex_a(_: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "MapVirtualKeyExA";
     us_layout(API, hkl)?;
-    let mapping = Mapping::from_code(kind).ok_or(unsupported(API, "0 から 3 でない種類"))?;
+    let mapping = Mapping::from_code(kind).ok_or(unsupported(API, User32Case::KindNot0To3))?;
     Ok(Reply::Return(map(code, mapping)))
 }
 
@@ -153,9 +154,9 @@ fn map_virtual_key_ex_a(_: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u32,
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を読む途中で止まる
 fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32, state: u32) -> Result<Option<u8>, End> {
-    let vk = u8::try_from(vk).map_err(|_| unsupported(api, "256 以上の仮想キー"))?;
+    let vk = u8::try_from(vk).map_err(|_| unsupported(api, User32Case::VirtualKeyAbove255))?;
     let mut bytes = [0u8; 256];
-    abi::read_into(ctx.core().process, ctx.env(), Va::new(state), &mut bytes).or_fault()?.map_err(|_| unsupported(api, "読めないキーの状態"))?;
+    abi::read_into(ctx.core().process, ctx.env(), Va::new(state), &mut bytes).or_fault()?.map_err(|_| unsupported(api, User32Case::UnreadableKeyState))?;
     if scan & KEY_UP != 0 {
         return Ok(None);
     }
@@ -171,7 +172,7 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32,
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), bytes).or_fault()?.map_err(|_| unsupported(api, "書けない場所"))
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), bytes).or_fault()?.map_err(|_| unsupported(api, User32Case::UnwritablePlace))
 }
 
 /// # 契約
@@ -184,7 +185,7 @@ fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags, hkl): 
     const API: &str = "ToAsciiEx";
     us_layout(API, hkl)?;
     if flags != 0 {
-        return Err(unsupported(API, "メニューの印"));
+        return Err(unsupported(API, User32Case::MenuCheckMark));
     }
     let Some(char) = translate(ctx, API, vk, scan, state)? else { return Ok(Reply::Return(0)) };
     put(ctx, API, out, &[char])?;
@@ -200,10 +201,10 @@ fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags, hkl): 
 fn to_unicode(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ToUnicode";
     if flags != 0 {
-        return Err(unsupported(API, "印"));
+        return Err(unsupported(API, User32Case::Mark));
     }
     if len == 0 || len > UNICODE_LIMIT {
-        return Err(unsupported(API, "長さが 0 か 256 を超える場所"));
+        return Err(unsupported(API, User32Case::PlaceZeroOrOver256));
     }
     let char = translate(ctx, API, vk, scan, state)?;
     let units = usize::try_from(len).map_err(|_| crate::win::state("長さ"))?;

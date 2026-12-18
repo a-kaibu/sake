@@ -2,6 +2,7 @@
 //!
 //! 矩形はゲストのメモリの 4 つの i32 (左・上・右・下)。幅か高さが 0 か負なら空。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
@@ -37,7 +38,7 @@ fn read_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Re
     let at = ctx.at();
     match read_rect_16(ctx.core().process, ctx.env(), at, addr)? {
         Ok(words) => Ok(words),
-        Err(_) => Err(unsupported(api, "読めない RECT")),
+        Err(_) => Err(unsupported(api, User32Case::UnreadableRect)),
     }
 }
 
@@ -53,7 +54,7 @@ fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32, [lef
     let at = ctx.at();
     let bytes = Rect { left, top, right, bottom }.bytes();
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &bytes).or_raise(at)?.is_err() {
-        return Err(unsupported(api, "書けない RECT"));
+        return Err(unsupported(api, User32Case::UnwritableRect));
     }
     Ok(())
 }

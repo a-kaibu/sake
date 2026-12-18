@@ -15,6 +15,7 @@
 //!   名前。CP932 の名前のバイトもそのまま覚える (1252 の画面で測った。932 の画面では CP932 として正しい名前だけを扱う)。
 //!   同じ引数からでも別のハンドルを作り、最後のエラーは変えない。
 
+use crate::win::cases::Gdi32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::gdi32::{Life, Object};
 use crate::end::End;
@@ -219,7 +220,7 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, (height, width, escapement, orienta
             let mut byte = [0u8; 1];
             match abi::read_into(ctx.core().process, ctx.env(), Va::new(name.wrapping_add(offset)), &mut byte).or_fault()? {
                 Ok(()) => {}
-                Err(_) => return Err(unsupported(API, "読めない名前")),
+                Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableName)),
             }
             if byte == [0] {
                 break;
@@ -230,7 +231,7 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, (height, width, escapement, orienta
     let mut font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face, memfont: 0 };
     font.memfont = match_memfont(ctx, &font.face);
     if ctx.core().code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
-        return Err(unsupported(API, "932 の画面で CP932 として正しくない名前"));
+        return Err(unsupported(API, Gdi32Case::NameInvalidCp932));
     }
     let handle = ctx.dll_mut().insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
@@ -248,7 +249,7 @@ pub(in crate::win::gdi32) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, font: &Font
     const API: &str = "GetObjectA";
     if out == 0 {
         if size != 0 && size != LOGFONT_LEN {
-            return Err(unsupported(API, "フォントの出力先が NULL で 0 と 60 でない大きさ"));
+            return Err(unsupported(API, Gdi32Case::FontNullOutOtherSize));
         }
         return Ok(Reply::Return(LOGFONT_LEN));
     }
@@ -256,7 +257,7 @@ pub(in crate::win::gdi32) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, font: &Font
         return Ok(Reply::Return(0));
     }
     if !(MEASURED_MIN..=MEASURED_MAX).contains(&size) {
-        return Err(unsupported(API, "フォントに 1 から 26 か 124 より大きい大きさ"));
+        return Err(unsupported(API, Gdi32Case::FontSizeOneTo26OrAbove124));
     }
     let logfont = font.logfont();
     let (shown, answer): (Vec<u8>, u32) = if WHOLE_SIZES.contains(&size) {
@@ -264,7 +265,7 @@ pub(in crate::win::gdi32) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, font: &Font
     } else {
         (logfont.iter().copied().chain(core::iter::repeat(0)).zip(0..size).map(|(byte, _)| byte).collect(), size)
     };
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &shown).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &shown).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(answer))
 }
 
@@ -285,10 +286,10 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
         return Ok(Reply::Return(0));
     }
     let len = usize::try_from(size).unwrap_or(0);
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(font), len).or_unsupported(API, "読めないフォントのバイト列")?;
-    let parsed = crate::win::gdi32::text::ttf::parse(&bytes).ok_or(unsupported(API, "TrueType でないか読めない表か複合のグリフのフォント"))?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(font), len).or_unsupported(API, Gdi32Case::UnreadableFontBytes)?;
+    let parsed = crate::win::gdi32::text::ttf::parse(&bytes).ok_or(unsupported(API, Gdi32Case::UnreadableTrueTypeFont))?;
     if count == 0 {
-        return Err(unsupported(API, "NULL の数の出力先"));
+        return Err(unsupported(API, Gdi32Case::NullCountOut));
     }
     let handle = ctx.dll().next_memfont;
     ctx.dll_mut().next_memfont = ctx.dll_mut().next_memfont.wrapping_add(1);
@@ -296,7 +297,7 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
     // (charset つきの face が別に数えられる。guest/gdifont.golden)。
     let count_value: u32 = if parsed.os2.map(|os2| os2.cp932).unwrap_or(false) { 2 } else { 1 };
     ctx.dll_mut().memfonts.push((handle, parsed));
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(handle))
 }
 

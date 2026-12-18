@@ -1,5 +1,6 @@
 //! ベジエ曲線: 前進差分 (HFD) による平らな線への分割と PolyBezier。
 
+use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -158,7 +159,7 @@ pub(in crate::win::gdi32) fn bezier_flatten_hfd(api: &'static str, p: [(i64, i64
     let px = p.map(|q| i128::from(q.0).saturating_sub(left));
     let py = p.map(|q| i128::from(q.1).saturating_sub(top));
     if px.iter().chain(py.iter()).any(|&v| v >= BEZIER_MAX_SIZE) {
-        return Err(unsupported(api, "32 ビットの平坦化器を越える大きい曲線"));
+        return Err(unsupported(api, Gdi32Case::CurveBeyondFlattener));
     }
     let mut x = BezierBasis::new(px);
     let mut y = BezierBasis::new(py);
@@ -282,13 +283,13 @@ pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target:
         *iter.next().ok_or(state("点の列"))?
     };
     if pen.width > 1 {
-        return Err(unsupported(api, "太いペン"));
+        return Err(unsupported(api, Gdi32Case::WidePen));
     }
     if pen.style & 0x0001_0000 != 0 {
-        return Err(unsupported(api, "幾何のペン"));
+        return Err(unsupported(api, Gdi32Case::GeometricPen));
     }
     if !matches!(pen.style, 0 | 5 | 6) {
-        return Err(unsupported(api, "破線のペン"));
+        return Err(unsupported(api, Gdi32Case::DashedPen));
     }
     while let (Some(&c1), Some(&c2), Some(&end)) = (iter.next(), iter.next(), iter.next()) {
         let mut q = [cur, c1, c2, end];

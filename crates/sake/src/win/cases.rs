@@ -1,0 +1,116 @@
+//! 実装している関数の、扱わない使い方。DLL ごとの列挙 (`<DLL>Case`) と、それを束ねる [`Case`]。
+//!
+//! 理由を自由な文字列で書かないので、同じ理由の書き方が揃い、台帳 docs/apis.toml は列挙子の名前で照合する
+//! (sake-lint の規則 api-ledger)。列挙子の文はその使い方の説明で、実行の終わりを表示するときに使う。
+//!
+//! 理由を文字列で書くことは型が許さない:
+//!
+//! ```compile_fail,E0308
+//! let _ = sake::end::Unsupported::Api { api: "CreateFileA", case: "自由な文字の理由" };
+//! ```
+
+pub use super::kernel32::cases::Kernel32Case;
+pub use super::user32::cases::User32Case;
+pub use super::gdi32::cases::Gdi32Case;
+pub use super::ddraw::cases::DdrawCase;
+pub use super::dsound::cases::DsoundCase;
+pub use super::winmm::cases::WinmmCase;
+pub use super::advapi32::cases::Advapi32Case;
+pub use super::ole32::cases::Ole32Case;
+pub use super::oleaut32::cases::Oleaut32Case;
+pub use super::crt::cases::CrtCase;
+pub use super::version::cases::VersionCase;
+pub use super::shell32::cases::Shell32Case;
+pub use super::mpr::cases::MprCase;
+
+/// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
+macro_rules! cases {
+    ($(#[$meta:meta])* $name:ident, $dll:ident { $($variant:ident = $text:literal,)* }) => {
+        $(#[$meta])*
+        #[derive(Clone, Copy, PartialEq, Eq)]
+        pub enum $name {
+            $(
+                #[doc = $text]
+                $variant,
+            )*
+        }
+
+        impl $name {
+            /// # 契約
+            /// - 前: なし
+            /// - 後: 列挙子の説明の文
+            #[must_use]
+            pub const fn text(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $text,)*
+                }
+            }
+
+            /// # 契約
+            /// - 前: なし
+            /// - 後: 列挙子の名前 (台帳 docs/apis.toml に書く名前)
+            #[must_use]
+            pub const fn name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => stringify!($variant),)*
+                }
+            }
+        }
+
+        impl core::fmt::Debug for $name {
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                write!(f, "{}::{}「{}」", stringify!($name), self.name(), self.text())
+            }
+        }
+
+        impl From<$name> for crate::win::cases::Case {
+            fn from(case: $name) -> Self {
+                Self::$dll(case)
+            }
+        }
+    };
+}
+
+
+cases! {
+    /// プロセスの核 (win 直下) の、扱わない使い方。
+    CoreCase, Core {
+        InheritFlagNotZeroOrOne = "0 と 1 の他の継承の印",
+        PseudoHandle = "現在のプロセスまたはスレッドの疑似ハンドル",
+        SecurityDescriptorGiven = "セキュリティ記述子の指定",
+        UnreadableSecurityAttributes = "読めないセキュリティ属性",
+    }
+}
+
+/// 扱わない使い方。止めた関数の DLL の列挙子 (共有の部品が止めたときは、その部品の DLL の列挙子)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Case {
+    /// プロセスの核 (win 直下) の使い方。
+    Core(CoreCase),
+    /// kernel32 の使い方。
+    Kernel32(Kernel32Case),
+    /// user32 の使い方。
+    User32(User32Case),
+    /// gdi32 の使い方。
+    Gdi32(Gdi32Case),
+    /// ddraw の使い方。
+    Ddraw(DdrawCase),
+    /// dsound の使い方。
+    Dsound(DsoundCase),
+    /// winmm の使い方。
+    Winmm(WinmmCase),
+    /// advapi32 の使い方。
+    Advapi32(Advapi32Case),
+    /// ole32 の使い方。
+    Ole32(Ole32Case),
+    /// oleaut32 の使い方。
+    Oleaut32(Oleaut32Case),
+    /// crt の使い方。
+    Crt(CrtCase),
+    /// version の使い方。
+    Version(VersionCase),
+    /// shell32 の使い方。
+    Shell32(Shell32Case),
+    /// mpr の使い方。
+    Mpr(MprCase),
+}

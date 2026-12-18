@@ -15,6 +15,7 @@
 //! 測っていない使い方 (他の欄と種類、NULL の名前、メニューの行そのものへ差し込むこと、大きさの誤りとメニューでないハンドルの組、
 //! NULL の入れ物と 0 でない大きさ (実機は例外)、1252 の表に無い他の文字、932 で CP932 として正しくない名前など) は `Unsupported`。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -97,7 +98,7 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
     let _at = ctx.at();
     const API: &str = "InsertMenuItemA";
     let Ok([size, mask, kind, _, id, _, _, _, _, name, _]) = abi::read_value::<[u32; INFO_WORDS]>(ctx.core().process, ctx.env(), Va::new(info)).or_fault()? else {
-        return Err(unsupported(API, "読めない MENUITEMINFOA"));
+        return Err(unsupported(API, User32Case::UnreadableMenuItemInfo));
     };
     if let Some(reply) = crate::win::user32::menu::state::refuse_size(ctx, API, menu, size)? {
         return Ok(reply);
@@ -106,31 +107,31 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
     if mask != MIIM_ID_TYPE {
-        return Err(unsupported(API, "MIIM_ID | MIIM_TYPE の他の欄"));
+        return Err(unsupported(API, User32Case::OtherMenuItemMask));
     }
     if kind != MFT_STRING {
-        return Err(unsupported(API, "MFT_STRING の他の種類"));
+        return Err(unsupported(API, User32Case::OtherMenuType));
     }
-    let id = u16::try_from(id).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
+    let id = u16::try_from(id).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
     if name == 0 {
-        return Err(unsupported(API, "NULL の名前"));
+        return Err(unsupported(API, User32Case::NullName));
     }
     let bytes = match abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_LIMIT).or_fault()? {
         Ok(Some(bytes)) => bytes,
-        Ok(None) | Err(_) => return Err(unsupported(API, "読めないか長すぎる名前")),
+        Ok(None) | Err(_) => return Err(unsupported(API, User32Case::UnreadableOrLongName)),
     };
-    let text = wide(&bytes, ctx.core().code_page).ok_or(unsupported(API, "932 で CP932 として正しくない名前"))?;
+    let text = wide(&bytes, ctx.core().code_page).ok_or(unsupported(API, User32Case::NameInvalidCp932In932))?;
     let (owner, index) = if by_position == FALSE {
-        let wanted = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
+        let wanted = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
         ctx.dll().menus.find_command(menu, wanted).flatten().unwrap_or((menu, usize::MAX))
     } else {
         (menu, usize::try_from(item).unwrap_or(usize::MAX))
     };
     if is_bar(ctx, owner) {
-        return Err(unsupported(API, "メニューの行そのものへ差し込む"));
+        return Err(unsupported(API, User32Case::InsertIntoMenuBar));
     }
     let entry = Item { checked: false, grayed: false, target: Target::Command(id), text, measured: false };
-    ctx.dll_mut().menus.insert_item(owner, index, entry).ok_or(unsupported(API, "壊したメニュー"))?;
+    ctx.dll_mut().menus.insert_item(owner, index, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -145,19 +146,19 @@ fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags)
     const API: &str = "GetMenuStringA";
     let menus = &ctx.dll().menus;
     if menus.get(menu).is_none() {
-        return Err(unsupported(API, "メニューでないハンドル"));
+        return Err(unsupported(API, User32Case::NotMenuHandle));
     }
-    let size = usize::try_from(size.cast_signed()).map_err(|_| unsupported(API, "負の大きさ"))?;
+    let size = usize::try_from(size.cast_signed()).map_err(|_| unsupported(API, User32Case::NegativeSize))?;
     if out == 0 && size != 0 {
-        return Err(unsupported(API, "NULL の入れ物と 0 でない大きさ"));
+        return Err(unsupported(API, User32Case::NullBufferNonzeroSize));
     }
     let found = match flags {
         MF_BYCOMMAND => {
-            let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
+            let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
             menus.find_command(menu, id).flatten()
         }
         MF_BYPOSITION => usize::try_from(item).ok().filter(|&index| menus.get(menu).is_some_and(|found| index < found.items.len())).map(|index| (menu, index)),
-        _ => return Err(unsupported(API, "MF_BYCOMMAND と MF_BYPOSITION の他の旗")),
+        _ => return Err(unsupported(API, User32Case::OtherMenuFlags)),
     };
     let Some(entry) = found.and_then(|(owner, index)| menus.get(owner).and_then(|owner| owner.items.get(index))) else {
         if out != 0
@@ -168,9 +169,9 @@ fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags)
         }
         return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, 0);
     };
-    let text = narrow(&entry.text, ctx.core().code_page).ok_or(unsupported(API, "ANSI にできない名前"))?;
+    let text = narrow(&entry.text, ctx.core().code_page).ok_or(unsupported(API, User32Case::NameNotAnsi))?;
     if size == 0 {
-        return Ok(Reply::Return(u32::try_from(text.len()).map_err(|_| unsupported(API, "長すぎる名前"))?));
+        return Ok(Reply::Return(u32::try_from(text.len()).map_err(|_| unsupported(API, User32Case::NameTooLong))?));
     }
     let shown = text.get(..size.saturating_sub(1).min(text.len())).unwrap_or_default();
     let mut bytes = shown.to_vec();
@@ -178,5 +179,5 @@ fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags)
     if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_raise(at)? {
         return Ok(reply);
     }
-    Ok(Reply::Return(u32::try_from(shown.len()).map_err(|_| unsupported(API, "長すぎる名前"))?))
+    Ok(Reply::Return(u32::try_from(shown.len()).map_err(|_| unsupported(API, User32Case::NameTooLong))?))
 }

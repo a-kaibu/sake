@@ -8,6 +8,7 @@
 //! 名前のバイトは [`ObjectName`] の中にあって外からは取り出せないので、種類ごとに名前の表を作り直すことは
 //! できない (規則 kernel-names も見る)。
 
+use crate::win::cases::Kernel32Case;
 use std::collections::BTreeMap;
 
 use crate::win::abi::{self, Guest};
@@ -72,9 +73,9 @@ pub(in crate::win) fn read_name(process: kome::ProcessId, env: &mut Env<'_>, api
     if name == 0 {
         return Ok(Name::Null);
     }
-    let text = abi::read_name(process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_unsupported(api, "読めない名前")?;
+    let text = abi::read_name(process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, Kernel32Case::NameOverMaxPath)).or_unsupported(api, Kernel32Case::UnreadableName)?;
     if text.contains(&b'\\') {
-        return Err(unsupported(api, "バックスラッシュを含む名前 (名前空間)"));
+        return Err(unsupported(api, Kernel32Case::NameWithBackslash));
     }
     Ok(if text.is_empty() { Name::Empty } else { Name::Text(ObjectName(text)) })
 }

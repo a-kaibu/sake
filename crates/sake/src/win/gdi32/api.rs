@@ -1,6 +1,7 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
+use crate::win::cases::Gdi32Case;
 use kome::Resource;
 
 use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
@@ -88,7 +89,7 @@ pub(super) const BI_BITFIELDS: u32 = 3;
 /// - 後: そのハンドルの DC の現在の状態
 /// - 失敗: 何も変えない
 pub(super) fn dc_ref_of<'a>(gdi: &'a Gdi, api: &'static str, handle: u32) -> Result<&'a DcState, End> {
-    gdi.dc_ref(Hgdi(handle)).ok_or(unsupported(api, "DC でないハンドル"))
+    gdi.dc_ref(Hgdi(handle)).ok_or(unsupported(api, Gdi32Case::NotDc))
 }
 
 /// # 契約
@@ -100,7 +101,7 @@ pub(super) fn dc_ref_of<'a>(gdi: &'a Gdi, api: &'static str, handle: u32) -> Res
 fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     // 画面とウィンドウの DC は同じ 32 ビットの形式なので、NULL (画面) と同じ DC を作る。
     if dc != 0 && dc_ref_of(ctx.dll(), "CreateCompatibleDC", dc)?.bitmap().is_some() {
-        return Err(unsupported("CreateCompatibleDC", "メモリ DC と互換の DC"));
+        return Err(unsupported("CreateCompatibleDC", Gdi32Case::CompatibleWithMemoryDc));
     }
     let state = ctx.dll().new_dc(Surface::Bitmap(ctx.dll().default_bitmap()), None);
     let handle = ctx.dll_mut().insert(Object::Dc(state)).ok_or(End::Limit(Resource::Objects))?;
@@ -114,7 +115,7 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Rep
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    dc_ref_of(ctx.dll(), "DeleteDC", dc)?.bitmap().ok_or(unsupported("DeleteDC", "ウィンドウの DC (ReleaseDC・EndPaint で返す)"))?;
+    dc_ref_of(ctx.dll(), "DeleteDC", dc)?.bitmap().ok_or(unsupported("DeleteDC", Gdi32Case::WindowDcReleasable))?;
     ctx.dll_mut().retire_dc(Hgdi(dc));
     Ok(Reply::Return(TRUE))
 }
@@ -138,46 +139,46 @@ pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
 fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, section, _offset): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDIBSection";
     if usage != DIB_RGB_COLORS {
-        return Err(unsupported(API, "DIB_PAL_COLORS"));
+        return Err(unsupported(API, Gdi32Case::DibPalColors));
     }
     if section != 0 {
-        return Err(unsupported(API, "ファイルの写像の指定"));
+        return Err(unsupported(API, Gdi32Case::FileMapping));
     }
-    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), HEADER_LEN).or_unsupported(API, "読めない BITMAPINFO")?;
+    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), HEADER_LEN).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
     if header_word(&header, 0) != 40 {
-        return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
+        return Err(unsupported(API, Gdi32Case::OtherInfoHeader));
     }
     let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
     if u16::from_le_bytes([planes_low, planes_high]) != 1 {
-        return Err(unsupported(API, "planes が 1 でない"));
+        return Err(unsupported(API, Gdi32Case::PlanesNotOne));
     }
     let bits = u16::from_le_bytes([bits_low, bits_high]);
     let compression = header_word(&header, 16);
     let depth = if compression == BI_RGB {
-        Depth::from_bits(bits).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?
+        Depth::from_bits(bits).ok_or(unsupported(API, Gdi32Case::OtherBitCount))?
     } else if compression == BI_BITFIELDS && bits == 16 {
         // 5-6-5 のマスク (0xF800・0x07E0・0x001F) だけを扱う。マスクは見出しに続く 3 DWORD。
-        let masks = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?), 12).or_unsupported(API, "読めない BITMAPINFO")?;
+        let masks = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info.checked_add(40).ok_or(unsupported(API, Gdi32Case::UnreadableBitmapInfo))?), 12).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
         if masks != [0x00, 0xF8, 0x00, 0x00, 0xE0, 0x07, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00] {
-            return Err(unsupported(API, "5-6-5 でないマスク"));
+            return Err(unsupported(API, Gdi32Case::MaskNot565));
         }
         Depth::Rgb565
     } else {
-        return Err(unsupported(API, "BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮"));
+        return Err(unsupported(API, Gdi32Case::OtherCompressionNot16Bitfields));
     };
     let width = header_word(&header, 4).cast_signed();
     let height = header_word(&header, 8).cast_signed();
-    let layout = Layout::new(width, height, depth).ok_or(unsupported(API, "幅が正でないか高さが 0 か大きすぎる DIB"))?;
+    let layout = Layout::new(width, height, depth).ok_or(unsupported(API, Gdi32Case::DibBadSize))?;
     let palette = match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
             let cap = 1u32 << depth.bits();
             let count = if used == 0 { cap } else { used };
             if count > cap {
-                return Err(unsupported(API, "色数がビット数の色表を超える"));
+                return Err(unsupported(API, Gdi32Case::ColorsBeyondBitCount));
             }
-            let table = info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
-            let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(API, "読めない BITMAPINFO")?;
+            let table = info.checked_add(40).ok_or(unsupported(API, Gdi32Case::UnreadableBitmapInfo))?;
+            let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
@@ -185,7 +186,7 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
     let bits = dib_bits(ctx, layout)?;
     if bits_out != 0 && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(bits_out), &bits.get().to_le_bytes()).or_none()?.is_none() {
         super::needs::release_dib_bits(ctx, bits)?;
-        return Err(unsupported(API, "書けない ppvBits"));
+        return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
     }
     Ok(Reply::Return(insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?, layout, palette })?.0))
 }
@@ -234,10 +235,10 @@ fn insert_dib(ctx: &mut Ctx<'_, '_, Gdi>, dib: Dib) -> Result<Hgdi, End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保した後で書けなければ確保を戻してから止まる
 pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, height: u32, bgr: &[u8]) -> Result<Hgdi, End> {
-    let wide = i32::try_from(width).map_err(|_| unsupported(api, "大きすぎる絵"))?;
-    let high = i32::try_from(height).map_err(|_| unsupported(api, "大きすぎる絵"))?;
-    let layout = Layout::new(wide, high, Depth::Rgb24).ok_or(unsupported(api, "幅か高さが 0 か大きすぎる絵"))?;
-    let row = host_len(width.checked_mul(3).ok_or(unsupported(api, "大きすぎる絵"))?);
+    let wide = i32::try_from(width).map_err(|_| unsupported(api, Gdi32Case::PictureTooLarge))?;
+    let high = i32::try_from(height).map_err(|_| unsupported(api, Gdi32Case::PictureTooLarge))?;
+    let layout = Layout::new(wide, high, Depth::Rgb24).ok_or(unsupported(api, Gdi32Case::PictureZeroOrTooLarge))?;
+    let row = host_len(width.checked_mul(3).ok_or(unsupported(api, Gdi32Case::PictureTooLarge))?);
     let stride = host_len(layout.stride());
     let mut bytes = vec![0u8; host_len(layout.bytes())];
     let rows = bgr.chunks_exact(row.max(1));
@@ -265,10 +266,10 @@ pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: 
 /// - 失敗: 変えうる ctx — 外した後で解放の途中で止まる
 pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(), End> {
     let Some(Object::Bitmap(Bitmap::Dib(_), owner)) = ctx.dll().get(bitmap) else {
-        return Err(unsupported(api, "消えた絵のビットマップ"));
+        return Err(unsupported(api, Gdi32Case::DeletedPictureBitmap));
     };
     if owner.is_some() {
-        return Err(unsupported(api, "DC に選んである絵のビットマップ"));
+        return Err(unsupported(api, Gdi32Case::PictureBitmapSelectedInDc));
     }
     if let Some(Object::Bitmap(Bitmap::Dib(dib), _)) = ctx.dll_mut().remove(bitmap) {
         super::needs::release_dib_bits(ctx, dib.bits)?;
@@ -303,21 +304,21 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result
         Some(Object::Bitmap(bitmap, owner)) => {
             if owner.is_some_and(|owner| owner != dc) {
                 if matches!(bitmap, Bitmap::Dib(_)) {
-                    return Err(unsupported(API, "別の DC に選んであるビットマップ"));
+                    return Err(unsupported(API, Gdi32Case::BitmapSelectedInOtherDc));
                 }
                 return Ok(Reply::Return(0));
             }
-            let old = ctx.dll_mut().select_bitmap(dc, object).ok_or(unsupported(API, "ウィンドウの DC へのビットマップ"))?;
+            let old = ctx.dll_mut().select_bitmap(dc, object).ok_or(unsupported(API, Gdi32Case::BitmapIntoWindowDc))?;
             return Ok(Reply::Return(old.0));
         }
         Some(Object::Brush(_)) => |state| &mut state.brush,
         Some(Object::Pen(_, Life::Live)) => |state| &mut state.pen,
-        Some(Object::Pen(_, Life::Deleted)) => return Err(unsupported(API, "選んだまま消したペン")),
+        Some(Object::Pen(_, Life::Deleted)) => return Err(unsupported(API, Gdi32Case::DeletedSelectedPen)),
         Some(Object::Font(_, Life::Live)) => |state| &mut state.font,
         // 消したフォントは選べず、NULL を返して最後のエラーを変えない (guest/fontselect.golden の deleted.select)。
         Some(Object::Font(_, Life::Deleted)) => return Ok(Reply::Return(0)),
-        Some(Object::Palette(_)) => return Err(unsupported(API, "パレット (SelectPalette で選ぶ)")),
-        Some(Object::Dc(_) | Object::ColorSpace | Object::Region(_)) | None => return Err(unsupported(API, "選べないハンドル")),
+        Some(Object::Palette(_)) => return Err(unsupported(API, Gdi32Case::SelectedPalette)),
+        Some(Object::Dc(_) | Object::ColorSpace | Object::Region(_)) | None => return Err(unsupported(API, Gdi32Case::UnselectableHandle)),
     };
     let current = ctx.dll_mut().dc_state_mut(dc).ok_or(state("選んだ DC が無い"))?;
     let old = std::mem::replace(field(current), object);
@@ -341,12 +342,12 @@ fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply,
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、止める理由を決めてから抜ける。
     let refusal = match ctx.dll().get(object) {
         None | Some(Object::Pen(_, Life::Deleted) | Object::Font(_, Life::Deleted)) => return Ok(Reply::Return(FALSE)),
-        Some(Object::Dc(_)) => Some(unsupported(API, "DC のハンドル")),
-        Some(Object::Bitmap(_, selected)) => selected.map(|_| unsupported(API, "DC に選んであるビットマップ")),
-        Some(Object::Brush(_)) => ctx.dll().brush_in_use(object).then(|| unsupported(API, "DC に選んであるブラシ")),
-        Some(Object::Palette(_)) => ctx.dll().palette_in_use(object).then(|| unsupported(API, "DC に選んであるパレット")),
+        Some(Object::Dc(_)) => Some(unsupported(API, Gdi32Case::DcHandle)),
+        Some(Object::Bitmap(_, selected)) => selected.map(|_| unsupported(API, Gdi32Case::BitmapSelectedInDc)),
+        Some(Object::Brush(_)) => ctx.dll().brush_in_use(object).then(|| unsupported(API, Gdi32Case::BrushSelectedInDc)),
+        Some(Object::Palette(_)) => ctx.dll().palette_in_use(object).then(|| unsupported(API, Gdi32Case::PaletteSelectedInDc)),
         Some(Object::Pen(_, Life::Live) | Object::Font(_, Life::Live) | Object::Region(_)) => None,
-        Some(Object::ColorSpace) => Some(unsupported(API, "標準でない色空間")),
+        Some(Object::ColorSpace) => Some(unsupported(API, Gdi32Case::NonStandardColorSpace)),
     };
     if let Some(end) = refusal {
         return Err(end);
@@ -383,7 +384,7 @@ fn create_hatch_brush(ctx: &mut Ctx<'_, '_, Gdi>, (style, color): (u32, u32)) ->
     if style.cast_signed() < 0 {
         return Ok(Reply::Return(0));
     }
-    let color = Rgb::from_colorref(color).ok_or(unsupported(API, "PALETTEINDEX・PALETTERGB の色"))?;
+    let color = Rgb::from_colorref(color).ok_or(unsupported(API, Gdi32Case::PaletteColor))?;
     let handle = ctx.dll_mut().insert(Object::Brush(Brush::Hatch(color, style))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -420,46 +421,46 @@ fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) ->
 fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateDIBPatternBrushPt";
     if usage != DIB_RGB_COLORS {
-        return Err(unsupported(API, "DIB_PAL_COLORS"));
+        return Err(unsupported(API, Gdi32Case::DibPalColors));
     }
     if packed == 0 {
         return Ok(Reply::Return(0));
     }
-    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(packed), HEADER_LEN).or_unsupported(API, "読めない BITMAPINFO")?;
+    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(packed), HEADER_LEN).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
     if header_word(&header, 0) != 40 {
-        return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
+        return Err(unsupported(API, Gdi32Case::OtherInfoHeader));
     }
     let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
     if u16::from_le_bytes([planes_low, planes_high]) != 1 {
-        return Err(unsupported(API, "planes が 1 でない"));
+        return Err(unsupported(API, Gdi32Case::PlanesNotOne));
     }
-    let depth = Depth::from_bits(u16::from_le_bytes([bits_low, bits_high])).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?;
+    let depth = Depth::from_bits(u16::from_le_bytes([bits_low, bits_high])).ok_or(unsupported(API, Gdi32Case::OtherBitCount))?;
     if header_word(&header, 16) != BI_RGB {
-        return Err(unsupported(API, "BI_RGB 以外の圧縮"));
+        return Err(unsupported(API, Gdi32Case::OtherCompression));
     }
     let width = header_word(&header, 4).cast_signed();
     let height = header_word(&header, 8).cast_signed();
-    let layout = Layout::new(width, height, depth).ok_or(unsupported(API, "幅が正でないか高さが 0 か大きすぎる DIB"))?;
+    let layout = Layout::new(width, height, depth).ok_or(unsupported(API, Gdi32Case::DibBadSize))?;
     if layout.width() < 8 || layout.height() < 8 {
-        return Err(unsupported(API, "8x8 より小さいビットマップ"));
+        return Err(unsupported(API, Gdi32Case::BitmapSmallerThan8x8));
     }
     let (colors, table_len) = match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let used = header_word(&header, 32);
             let cap = 1u32 << depth.bits();
             let count = if used == 0 { cap } else { used };
-            let table = packed.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
-            let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(API, "読めない BITMAPINFO")?;
+            let table = packed.checked_add(40).ok_or(unsupported(API, Gdi32Case::UnreadableBitmapInfo))?;
+            let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
             (bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect::<Vec<Quad>>(), count)
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => (Vec::new(), 0),
     };
-    let bits_addr = packed.checked_add(40).and_then(|addr| addr.checked_add(table_len.saturating_mul(4))).ok_or(unsupported(API, "読めない画素"))?;
-    let bits = abi::read_vec(ctx.core().process, ctx.env(), Va::new(bits_addr), host_len(layout.bytes())).or_unsupported(API, "読めない画素")?;
+    let bits_addr = packed.checked_add(40).and_then(|addr| addr.checked_add(table_len.saturating_mul(4))).ok_or(unsupported(API, Gdi32Case::UnreadablePixels))?;
+    let bits = abi::read_vec(ctx.core().process, ctx.env(), Va::new(bits_addr), host_len(layout.bytes())).or_unsupported(API, Gdi32Case::UnreadablePixels)?;
     const BLACK_PATTERN: [Rgb; 64] = [Rgb { red: 0, green: 0, blue: 0 }; 64];
     let mut pattern = BLACK_PATTERN;
     for (index, cell) in pattern.iter_mut().enumerate() {
-        *cell = pattern_color(&bits, layout, &colors, index).ok_or(unsupported(API, "色表の外の番号の画素"))?;
+        *cell = pattern_color(&bits, layout, &colors, index).ok_or(unsupported(API, Gdi32Case::PixelOutsideColorTable))?;
     }
     let handle = ctx.dll_mut().insert(Object::Brush(Brush::Dib(pattern))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
@@ -474,7 +475,7 @@ fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, color: u32) -> Result<Reply, End> {
-    let color = Rgb::from_colorref(color).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の色"))?;
+    let color = Rgb::from_colorref(color).ok_or(unsupported(api, Gdi32Case::PaletteColor))?;
     let handle = ctx.dll_mut().insert(Object::Brush(Brush::Solid(color))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -488,12 +489,12 @@ pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, color: 
 /// - 失敗: 何も変えない
 fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
     let current = dc_ref_of(ctx.dll(), api, dc)?;
-    let dib = ctx.dll().dib_of(current).ok_or(unsupported(api, "色表の無い DIB"))?;
+    let dib = ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DibWithoutColorTable))?;
     if !matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
-        return Err(unsupported(api, "色表の無い DIB"));
+        return Err(unsupported(api, Gdi32Case::DibWithoutColorTable));
     }
     let first = host_len(start);
-    let end = first.checked_add(host_len(count)).filter(|end| *end <= dib.palette.len()).ok_or(unsupported(api, "色表を超える範囲"))?;
+    let end = first.checked_add(host_len(count)).filter(|end| *end <= dib.palette.len()).ok_or(unsupported(api, Gdi32Case::RangeBeyondColorTable))?;
     Ok((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end))
 }
 
@@ -507,7 +508,7 @@ fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, c
 fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetDIBColorTable";
     let (bitmap, first, end) = table_range(ctx, API, dc, start, count)?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(colors), end.saturating_sub(first).saturating_mul(4)).or_unsupported(API, "読めない色")?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(colors), end.saturating_sub(first).saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableColor)?;
     let palette = ctx.dll_mut().palette_mut(bitmap).ok_or(state("色表が無い"))?;
     for (slot, quad) in palette.get_mut(first..end).ok_or(state("色表の範囲"))?.iter_mut().zip(bytes.as_chunks::<4>().0) {
         *slot = Quad::from_bytes(*quad);
@@ -529,6 +530,6 @@ fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (
         Some(Bitmap::Default | Bitmap::Device(_)) | None => return Err(state("色表が無い")),
     };
     let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(colors), &bytes).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(colors), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(count))
 }

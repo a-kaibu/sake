@@ -1,5 +1,6 @@
 //! 原点と clip: SetViewportOrgEx・SetWindowOrgEx・IntersectClipRect・PtVisible・RectVisible・OffsetClipRgn・ExcludeClipRect・GetClipBox・SelectClipRgn・ExtSelectClipRgn・GetClipRgn・GdiFlush と背景の消去。
 
+use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -28,7 +29,7 @@ pub(super) fn set_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, which: O
     };
     if old != 0 {
         let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
-        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(old), &bytes).or_unsupported(api, "書けない POINT")?;
+        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(old), &bytes).or_unsupported(api, Gdi32Case::UnwritablePoint)?;
     }
     let slot = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let value = (x.cast_signed(), y.cast_signed());
@@ -137,7 +138,7 @@ pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     }
     let [left, top, right, bottom] = match crate::win::api::read_rect_16(ctx.core().process, ctx.env(), at, rect)? {
         Ok(words) => words,
-        Err(_) => return Err(unsupported(API, "読めない RECT")),
+        Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableRect)),
     };
     let current = dc_ref_of(ctx.dll(), API, dc)?;
     let bounds = surface_bounds(ctx, API, current)?;
@@ -218,7 +219,7 @@ pub(in crate::win::gdi32) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
     for v in [area.left, area.top, area.right, area.bottom] {
         bytes.extend_from_slice(&i32::try_from(v).unwrap_or(0).to_le_bytes());
     }
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_unsupported(API, "書けない RECT")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_unsupported(API, Gdi32Case::UnwritableRect)?;
     Ok(Reply::Return(code))
 }
 
@@ -258,7 +259,7 @@ pub(super) fn select_clip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
         ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
         return Ok(Reply::Return(SIMPLEREGION));
     }
-    let rgn = ctx.dll().region(Hgdi(region)).ok_or(unsupported(api, "領域でないハンドル"))?;
+    let rgn = ctx.dll().region(Hgdi(region)).ok_or(unsupported(api, Gdi32Case::NotRegion))?;
     let bounds = surface_bounds(ctx, api, current)?;
     let clip = match (&current.clip, mode) {
         (_, Mode::Copy) | (None, Mode::And) => rgn.clone(),
@@ -290,7 +291,7 @@ pub(in crate::win::gdi32) fn get_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, regio
     };
     match ctx.dll_mut().get_mut(Hgdi(region)) {
         Some(Object::Region(into)) => *into = clip,
-        _ => return Err(unsupported(API, "領域でないハンドル")),
+        _ => return Err(unsupported(API, Gdi32Case::NotRegion)),
     }
     Ok(Reply::Return(1))
 }
@@ -318,9 +319,9 @@ pub(crate) fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: u32, 
     const API: &str = "DefWindowProcA";
     let target = draw_target(ctx, API, dc)?;
     if brush <= SYSTEM_COLORS {
-        return Err(unsupported(API, "システムの色の番号のクラスのブラシ"));
+        return Err(unsupported(API, Gdi32Case::ClassBrushSystemColor));
     }
-    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないクラスのブラシ"))?;
+    let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
     let (x0, y0) = target.dc.device(0, 0);
     let (x1, y1) = target.dc.device(width, height);
     fill(ctx, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)

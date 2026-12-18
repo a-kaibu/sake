@@ -1,5 +1,6 @@
 //! イベント (kernel32 の CreateEventA・SetEvent)。名前は [`crate::win::objects`] の名前空間にある。
 
+use crate::win::cases::Kernel32Case;
 use kome::{
     Resource, SignalMode, SignalOp, SignalSpec,
 };
@@ -29,7 +30,7 @@ fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, n
     let process = ctx.process();
     const API: &str = "CreateEventA";
     if security != 0 {
-        return Err(unsupported(API, "セキュリティ属性の指定"));
+        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
     }
     let name = objects::read_name(ctx.process(), ctx.env(), API, name)?.given();
     match name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
@@ -96,7 +97,7 @@ fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply
             ctx.env().kernel.signal(process, object, SignalOp::Set(1))?;
             Ok(Reply::Return(TRUE))
         }
-        Some(Object::Key(_)) => Err(unsupported("SetEvent", "レジストリのキーのハンドル")),
+        Some(Object::Key(_)) => Err(unsupported("SetEvent", Kernel32Case::RegistryKeyHandle)),
         Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
             ctx.fail(WinError::INVALID_HANDLE, FALSE)
         }

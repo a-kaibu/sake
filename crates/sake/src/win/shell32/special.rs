@@ -5,6 +5,7 @@
 //!   `C:\Users\<利用者>\AppData\Roaming` を書いて TRUE。成功しても最後のエラーは ERROR_NO_TOKEN になる。
 //!   利用者の名前は機械ごとなので、sake の利用者は `sake` とする。
 
+use crate::win::cases::Shell32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -47,15 +48,15 @@ const fn folder_path(folder: u32) -> Option<&'static [u8]> {
 fn sh_get_special_folder_path_a(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, path, folder, create): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SHGetSpecialFolderPathA";
     let Some(text) = folder_path(folder) else {
-        return Err(unsupported(API, "測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー"));
+        return Err(unsupported(API, Shell32Case::UnmeasuredFolder));
     };
     if create != 0 {
-        return Err(unsupported(API, "作る指定"));
+        return Err(unsupported(API, Shell32Case::CreateFlag));
     }
     let mut bytes = text.to_vec();
     bytes.push(0);
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(path), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, "書けない入れ物"));
+        return Err(unsupported(API, Shell32Case::UnwritableBuffer));
     }
     ctx.set_last_error(WinError::NO_TOKEN)?;
     Ok(Reply::Return(TRUE))

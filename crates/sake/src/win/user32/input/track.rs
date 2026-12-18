@@ -4,6 +4,7 @@
 //! (guest/track.golden)。追跡するのはデスクトップに一つのウィンドウで、ポインタがそのウィンドウを
 //! 出れば WM_MOUSELEAVE を積んで追跡を終える ([`crate::win::user32::input::leave`])。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -56,13 +57,13 @@ fn track_mouse_event(ctx: &mut Ctx<'_, '_, User>, (event,): (u32,)) -> Result<Re
         }
         TME_LEAVE => {
             if ctx.dll().window(hwnd).is_none_or(|window| window.thread != at.thread) {
-                return Err(unsupported(API, "無いか別のスレッドのウィンドウの TME_LEAVE"));
+                return Err(unsupported(API, User32Case::TrackLeaveMissingOrForeign));
             }
             ctx.dll_mut().desktop.tracking = Some(Hwnd(hwnd));
             let (user, core, env) = ctx.parts();
             crate::win::user32::input::leave(user, core.process, env)?;
             Ok(Reply::Return(TRUE))
         }
-        _ => Err(unsupported(API, "TME_LEAVE と TME_QUERY 以外の旗")),
+        _ => Err(unsupported(API, User32Case::OtherTrackFlags)),
     }
 }

@@ -13,6 +13,7 @@
 //! CP932 のバイト。縦書きの @ の付いたビットマップの書体の形の名前は、実機が書き残した 1 バイトのまま)。測った組の他は
 //! (書体があるかを sake が知らないので) `Unsupported`。
 
+use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use kome::ThreadId;
@@ -197,14 +198,14 @@ fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, dat
     let at = ctx.at();
     dc_ref_of(ctx.dll(), API, dc)?;
     let Ok(bytes) = abi::read_value::<[u8; LOGFONT_LEN]>(ctx.core().process, ctx.env(), Va::new(font)).or_raise(at)? else {
-        return Err(unsupported(API, "読めない LOGFONTA"));
+        return Err(unsupported(API, Gdi32Case::UnreadableLogFont));
     };
     let charset = bytes.get(CHARSET_AT).copied().unwrap_or_default();
     let face = bytes.get(FACE_AT..).unwrap_or_default();
     let Some(end) = face.iter().position(|&byte| byte == 0) else {
-        return Err(unsupported(API, "NUL の無い名前"));
+        return Err(unsupported(API, Gdi32Case::NameWithoutNul));
     };
-    let rows = measured(ctx.core().code_page, charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, "測っていない文字集合と名前の組"))?;
+    let rows = measured(ctx.core().code_page, charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
     let mut rest = rows.to_vec();
     rest.reverse();
     let (gdi, core, _) = ctx.parts();

@@ -27,6 +27,7 @@ pub(crate) use pixel::draw_bitmap;
 pub(crate) use rect::{fill_rect, frame_rect, invert_rect};
 pub(super) use shape::*;
 
+use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
@@ -100,9 +101,9 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
     let pixels = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
-            _ => Pixels::Guest(ctx.dll().dib_of(current).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
+            _ => Pixels::Guest(ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DrawDefaultMonoBitmap))?.clone()),
         },
-        Surface::Screen => return Err(unsupported(api, "画面の DC への描画")),
+        Surface::Screen => return Err(unsupported(api, Gdi32Case::DrawToScreenDc)),
         Surface::Window(hwnd) => Pixels::Window { hwnd, layout: super::needs::window_layout(ctx, hwnd)? },
     };
     let clip = clipped(current, pixels.layout().bounds());
@@ -163,7 +164,7 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
             Some(Bitmap::Dib(_)) => ctx.dll().dib_of(current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
             _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
         },
-        Surface::Screen => return Err(unsupported(api, "画面の DC")),
+        Surface::Screen => return Err(unsupported(api, Gdi32Case::ScreenDc)),
         Surface::Window(hwnd) => {
             super::needs::window_layout(ctx, hwnd)?.bounds()
         }
@@ -210,7 +211,7 @@ fn rop_code(rop: u32) -> u8 {
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
     let (width, height) = (width.cast_signed(), height.cast_signed());
     if width < 0 || height < 0 {
-        return Err(unsupported(api, "負の幅か高さ"));
+        return Err(unsupported(api, Gdi32Case::NegativeWidthOrHeight));
     }
     let (left, top) = dc.device(x.cast_signed(), y.cast_signed());
     Ok(Area::at(left, top, i64::from(width), i64::from(height)))
@@ -271,7 +272,7 @@ impl Pattern {
 fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attributes) -> Result<Pattern, End> {
     let mono = matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
-    let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"));
+    let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable));
     match brush {
         Brush::Solid(color) => {
             if mono {
@@ -281,18 +282,18 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
                 Ok(Pattern::Solid(color_of(color)?))
             }
         }
-        Brush::Hollow => Err(unsupported(api, "中空のブラシで塗る ROP")),
+        Brush::Hollow => Err(unsupported(api, Gdi32Case::RopWithHollowBrush)),
         Brush::Hatch(color, style) => {
             if mono {
-                return Err(unsupported(api, "白黒のビットマップへの網かけのブラシ"));
+                return Err(unsupported(api, Gdi32Case::HatchBrushToMono));
             }
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
-            let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
+            let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
             Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
         }
         Brush::Dib(pattern) => {
             if mono {
-                return Err(unsupported(api, "白黒のビットマップへのビットマップのブラシ"));
+                return Err(unsupported(api, Gdi32Case::BitmapBrushToMono));
             }
             let mut cells = [0u32; 64];
             for (cell, color) in cells.iter_mut().zip(pattern.iter()) {
@@ -522,7 +523,7 @@ fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — RECT を読むために借りる
 fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(api, "読めない RECT")?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(api, Gdi32Case::UnreadableRect)?;
     let word = |at: usize| bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
     Ok([word(0), word(4), word(8), word(12)])
 }
@@ -556,7 +557,7 @@ fn read_rect_normalized(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32
 /// - 失敗: 変えうる ctx — 点を読むために借りる
 fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, points: u32, index: u32) -> Result<[i32; 2], End> {
     let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_unsupported(api, "読めない点")?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_unsupported(api, Gdi32Case::UnreadablePoint)?;
     let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     Ok([i32::from_le_bytes(xb), i32::from_le_bytes(yb)])

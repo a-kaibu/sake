@@ -1,5 +1,6 @@
 //! kernel32 の関数と、その状態。
 
+pub mod cases;
 mod needs;
 pub(super) mod affinity;
 pub mod atoms;

@@ -21,6 +21,7 @@ pub(super) use stateblock::{apply_state_block, begin_state_block, capture_state_
 pub(super) use vb::{create_vertex_buffer, draw_indexed_primitive_vb, draw_primitive_vb, optimize, process_vertices, process_vertices_strided, vb_get_desc, vb_lock, vb_unlock};
 pub(super) use xyz::{compute_sphere_visibility, get_light, get_light_enable, get_material, light_enable, set_light, set_material};
 
+use crate::win::cases::DdrawCase;
 use super::{Device7 as Device7State, Kind};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -45,8 +46,8 @@ pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
-        Some(_) => Err(unsupported(api, "IDirect3DDevice7 のオブジェクトでないポインタ")),
-        None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
+        Some(_) => Err(unsupported(api, DdrawCase::NotDirect3dDevice7)),
+        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
 }
 
@@ -61,8 +62,8 @@ pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
 pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
     match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
-        Some(_) => Err(unsupported(api, "IDirect3DDevice7 のオブジェクトでないポインタ")),
-        None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
+        Some(_) => Err(unsupported(api, DdrawCase::NotDirect3dDevice7)),
+        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
 }
 
@@ -77,8 +78,8 @@ pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 pub(super) fn d3d7_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
         Some(Kind::D3d7 { device }) => Ok(*device),
-        Some(_) => Err(unsupported(api, "IDirect3D7 のオブジェクトでないポインタ")),
-        None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
+        Some(_) => Err(unsupported(api, DdrawCase::NotDirect3d7)),
+        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
 }
 
@@ -119,8 +120,8 @@ pub(super) fn fvf_stride(fvf: u32) -> u32 {
 fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a super::VertexBuffer7, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::VertexBuffer7(state)) => Ok(state),
-        Some(_) => Err(unsupported(api, "IDirect3DVertexBuffer7 のオブジェクトでないポインタ")),
-        None => Err(unsupported(api, "DirectDraw のオブジェクトでないポインタ")),
+        Some(_) => Err(unsupported(api, DdrawCase::NotVertexBuffer7)),
+        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
 }
 

@@ -4,6 +4,7 @@
 //! 96 DPI の Windows 実機で、題名の欄のある枠は左右と下が 8、上が 8 + 題名の欄の 23。
 //! WS_THICKFRAME だけの枠は 7。点の移動と枠の拡張は 32 ビットで回る。
 
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
@@ -258,7 +259,7 @@ impl MetricsOnce {
                 Ok(true)
             }
             Once::Done => Ok(false),
-            Once::Unknown => Err(unsupported(api, "測っていない user32 の関数の後の、プロセスで最初の GetSystemMetrics の準備を共にする呼び出し")),
+            Once::Unknown => Err(unsupported(api, User32Case::FirstSharedMetricsCall)),
         }
     }
 
@@ -354,10 +355,10 @@ impl Insets {
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
     if style & !KNOWN_STYLES != 0 {
-        return Err(unsupported(api, "測っていない様式の枠"));
+        return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
     if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE) != 0 {
-        return Err(unsupported(api, "測っていない拡張の様式の枠"));
+        return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;
     let full = FRAME.saturating_add(PADDED_BORDER);
@@ -427,16 +428,16 @@ fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<R
     let index = index.cast_signed();
     let found = MEASURED_METRICS.partition_point(|metric| metric.last < index);
     if VARYING_METRICS.contains(&index) {
-        return Err(unsupported(API, "実行ごとに値が変わる番号"));
+        return Err(unsupported(API, User32Case::VaryingIndex));
     }
     let Some(metric) = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index) else {
-        return Err(unsupported(API, "測った範囲の外の番号"));
+        return Err(unsupported(API, User32Case::IndexOutsideMeasured));
     };
     let value = metric.value.cast_unsigned();
     let (called, sized) = metric_preparation(ctx.dll().metrics, index, role(index))?;
     let error = match (called || sized, metric.error) {
         (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
-        (true, Some(_)) => return Err(unsupported(API, "最後のエラーを変える番号の一度だけの準備")),
+        (true, Some(_)) => return Err(unsupported(API, User32Case::LastErrorSetupIndex)),
         (false, error) => error,
     };
     ctx.dll_mut().metrics.finish_metric(index, sized);
@@ -458,16 +459,16 @@ fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool
         // 0・SM_CXSIZE・SM_MIDEASTENABLED は従来の実測。題名は空の前置きか W だけで測った。
         History::Pending | History::SharedPending if matches!(index, SM_CXSCREEN | SM_CXSIZE | 0x4A) => true,
         History::Pending | History::WidePending if index == CAPTION_INDEX => true,
-        History::Pending | History::SharedPending => return Err(unsupported(API, "測っていない番号のプロセスで最初の呼び出し")),
-        History::WidePending | History::Unknown => return Err(unsupported(API, "測っていない user32 の関数の後の、プロセスで最初の呼び出し")),
+        History::Pending | History::SharedPending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredIndex)),
+        History::WidePending | History::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),
         History::Done => false,
     };
     let sized = match (once.sized, role) {
         (History::Pending | History::SharedPending, Role::Trigger) => true,
         (History::WidePending, Role::Trigger) if index == SM_CXSIZE => true,
         (History::Done, _) | (_, Role::Clean) => false,
-        (_, Role::Unknown) => return Err(unsupported(API, "一度だけの準備 (SM_CXSIZE) を共にするか測っていない番号")),
-        (History::WidePending | History::Unknown, Role::Trigger) => return Err(unsupported(API, "測っていない user32 の関数の後の、一度だけの準備 (SM_CXSIZE) を共にする番号")),
+        (_, Role::Unknown) => return Err(unsupported(API, User32Case::SharedSetupOrUnmeasured)),
+        (History::WidePending | History::Unknown, Role::Trigger) => return Err(unsupported(API, User32Case::SharedSetupIndexAfterUnmeasured)),
     };
     Ok((called, sized))
 }
@@ -694,20 +695,20 @@ pub struct Placement {
 pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     const API: &str = "CreateWindowExA";
     if ex_style != 0 {
-        return Err(unsupported(API, "拡張の様式"));
+        return Err(unsupported(API, User32Case::ExtendedStyle));
     }
     if [cx, cy].contains(&CW_USEDEFAULT) {
-        return Err(unsupported(API, "CW_USEDEFAULT の大きさ"));
+        return Err(unsupported(API, User32Case::DefaultSize));
     }
     let overlapped = style & WS_POPUP == 0;
     let (style, ex_style, (left, top)) = if overlapped {
         if style & !OVERLAPPED_STYLES != 0 || style & WS_CAPTION != WS_CAPTION {
-            return Err(unsupported(API, "題名の欄・システムメニュー・最小化のボタン以外の様式の重なるウィンドウ"));
+            return Err(unsupported(API, User32Case::OtherOverlappedStyle));
         }
         let origin = match (x == CW_USEDEFAULT, y == CW_USEDEFAULT) {
             (true, true) => DEFAULT_POSITION,
             (false, false) => (x.cast_signed(), y.cast_signed()),
-            (true, false) | (false, true) => return Err(unsupported(API, "位置の片方だけの CW_USEDEFAULT")),
+            (true, false) | (false, true) => return Err(unsupported(API, User32Case::DefaultOnlyOneCoordinate)),
         };
         (style | WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE, origin)
     } else {
@@ -716,10 +717,10 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
         let ex_style = match style & !(WS_POPUP | WS_CLIPCHILDREN) {
             0 | WS_CLIPSIBLINGS => 0,
             CAPTIONED_POPUP => WS_EX_WINDOWEDGE,
-            _ => return Err(unsupported(API, "隠れたポップアップ以外の様式")),
+            _ => return Err(unsupported(API, User32Case::OtherThanHiddenPopup)),
         };
         if [x, y].contains(&CW_USEDEFAULT) {
-            return Err(unsupported(API, "ポップアップの CW_USEDEFAULT の位置"));
+            return Err(unsupported(API, User32Case::PopupDefaultPosition));
         }
         (style, ex_style, (x.cast_signed(), y.cast_signed()))
     };

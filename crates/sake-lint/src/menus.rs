@@ -25,7 +25,7 @@ const GENERATE: &str = "menu::generate(&fs::read_to_string(&menu_golden)?";
 /// golden の在りか。
 const GOLDEN: &str = "guest.join(\"menu.golden\")";
 /// 表に無い文字を拒む行。
-const REFUSE: &str = "return Err(unsupported(LAYOUT, \"幅を測っていない文字\"));";
+const REFUSE: &str = "return Err(unsupported(LAYOUT, User32Case::UnmeasuredCharWidth));";
 /// ウィンドウのメニューを壊す行。
 const DESTROY: &str = "self.menus.destroy(menu.handle);";
 
