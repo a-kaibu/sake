@@ -5,6 +5,7 @@
 //! import と同じ入口 ([`super::GateTarget::Missing`]) に結びつく。表はインターフェイスごとに一度だけ
 //! ゲストのメモリに置き、オブジェクトは先頭の語がその表を指す 16 バイトの区画である。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use kome::Resource;
@@ -150,7 +151,7 @@ impl Windows {
             Ok(addr) => addr,
             Err(resource) => return Ok(Err(resource)),
         };
-        if env.mem(self.process, |mem| mem.write(Va::new(addr), &words))?.is_err() {
+        if abi::write_bytes(self.process, env, Va::new(addr), &words).or_fault()?.is_err() {
             return Err(state("仮想関数の表を書けない"));
         }
         self.com.vtables.insert(interface, addr);
@@ -180,7 +181,7 @@ impl Windows {
         };
         let mut bytes = [0u8; 16];
         bytes[..4].copy_from_slice(&vtable.to_le_bytes());
-        if env.mem(self.process, |mem| mem.write(Va::new(addr), &bytes))?.is_err() {
+        if abi::write_bytes(self.process, env, Va::new(addr), &bytes).or_fault()?.is_err() {
             return Err(state("COM のオブジェクトを書けない"));
         }
         Ok(Ok(addr))
@@ -195,7 +196,7 @@ impl Windows {
     /// - 変える: env, self.com
     /// - 失敗: 変えうる env — 書く途中で止まる
     pub(crate) fn com_free(&mut self, env: &mut Env<'_>, addr: u32) -> Result<(), End> {
-        if env.mem(self.process, |mem| mem.write(Va::new(addr), &[0u8; 16]))?.is_err() {
+        if abi::write_bytes(self.process, env, Va::new(addr), &[0u8; 16]).or_fault()?.is_err() {
             return Err(state("COM のオブジェクトを消せない"));
         }
         self.com.free.push(addr);

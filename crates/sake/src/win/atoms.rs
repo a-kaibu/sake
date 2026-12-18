@@ -16,7 +16,7 @@
 use crate::win::abi::{self, Guest};
 use super::api::{Api, At, api, unsupported};
 use super::error::WinError;
-use super::{Env, Reply, Windows, access_violation};
+use super::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::Va;
 
@@ -193,10 +193,9 @@ pub(crate) fn read_atom_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'st
     if let Ok(value) = u16::try_from(addr) {
         return Ok(integer(u32::from(value)));
     }
-    let text = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), NAME_MEASURED.saturating_add(1)))? {
-        Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(api, "256 バイトより長いアトムの名前")),
-        Err(fault) => return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault)))),
+    let text = match abi::read_name(win.process, env, Va::new(addr), NAME_MEASURED, unsupported(api, "256 バイトより長いアトムの名前")).or_raise(at)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(Named::Raise(reply)),
     };
     classify(api, text)
 }
@@ -332,7 +331,7 @@ fn global_get_atom_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [atom, b
     };
     let mut bytes: Vec<u8> = name.iter().copied().take(kept).collect();
     bytes.push(0);
-    if abi::write_bytes(win, env, Va::new(buffer), &bytes).or_raise(at)?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(buffer), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
     if fits {

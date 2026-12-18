@@ -6,6 +6,7 @@
 //! 合図を待つ。抜けるときに待つスレッドがあれば一つを起こし、起きたスレッドは入り直す
 //! (Windows と同じく、起こしたスレッドへ所有を渡さない)。
 
+use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -102,7 +103,7 @@ fn mirror(win: &mut Windows, env: &mut Env<'_>, at: Va, eip: u32) -> Result<Opti
         (OWNING_THREAD, section.owner.unwrap_or(0)),
         (LOCK_SEMAPHORE, if section.contended { CONTENDED } else { 0 }),
     ];
-    let written = env.mem(win.process, |mem| fields.iter().try_for_each(|&(offset, value)| mem.write_u32(at.wrapping_add(offset), value)))?;
+    let written = fields.iter().try_for_each(|&(offset, value)| abi::write_u32(win.process, env, at.wrapping_add(offset), value)).or_fault()?;
     Ok(written.err().map(|fault| Reply::Raise(access_violation(eip, fault))))
 }
 
@@ -134,7 +135,7 @@ fn initialize_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs
         image.get_mut(start..end).ok_or(state("欄の位置"))?.copy_from_slice(&value.to_le_bytes());
     }
     let base = Va::new(cs);
-    if let Err(fault) = env.mem(win.process, |mem| mem.write(base, &image))? {
+    if let Err(fault) = abi::write_bytes(win.process, env, base, &image).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     let spec = SignalSpec::new(SignalMode::Consume, 1);
@@ -164,7 +165,7 @@ fn delete_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [
     let wake = section.wake;
     win.sections.remove(&cs);
     env.kernel.release_object(win.process, wake)?;
-    if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(cs), &[0u8; SECTION_LEN]))? {
+    if let Err(fault) = abi::write_bytes(win.process, env, Va::new(cs), &[0u8; SECTION_LEN]).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     Ok(Reply::Return(0))

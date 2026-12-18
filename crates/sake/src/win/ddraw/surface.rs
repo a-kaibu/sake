@@ -1,6 +1,7 @@
 //! 面・色表・クリッパの方法: 記述、Lock と Unlock、色のキー、色表とクリッパを付けること、
 //! 転送 (Blt・BltFast、塗りつぶし、主面への転送)、色表の色、クリッパのウィンドウ。
 
+use crate::win::abi::{self, Guest};
 use super::api::*;
 use super::blit::{self, Format, Plane, Rect, Transfer};
 use super::desc::{BltFx, Caps2, ColorKey, Layout, PixelFormat, SurfaceDesc};
@@ -388,7 +389,7 @@ pub(super) fn read_band(win: &Windows, env: &mut Env<'_>, api: &'static str, sur
     let (offset, plane) = surface.plane.band(top, bottom).ok_or(state("面の外の帯"))?;
     let addr = pixels.checked_add(offset).ok_or(state("帯の番地"))?;
     let mut bytes = vec![0u8; host_len(plane.bytes())];
-    if env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))?.is_err() {
+    if abi::read_into(win.process, env, Va::new(addr), &mut bytes).or_fault()?.is_err() {
         return Err(state("面の画素を読めない"));
     }
     let shift = rect.top.checked_neg().ok_or(state("帯の上"))?;
@@ -402,7 +403,7 @@ pub(super) fn read_band(win: &Windows, env: &mut Env<'_>, api: &'static str, sur
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn write_band(win: &Windows, env: &mut Env<'_>, band: &Band) -> Result<(), End> {
-    if env.mem(win.process, |mem| mem.write(Va::new(band.addr), &band.bytes))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(band.addr), &band.bytes).or_fault()?.is_err() {
         return Err(state("面の画素へ書けない"));
     }
     Ok(())

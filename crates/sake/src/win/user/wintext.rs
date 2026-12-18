@@ -36,7 +36,7 @@ fn get_window_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, buffer
         if buffer == 0 {
             return Err(unsupported("GetWindowTextA", "NULL の入れ物"));
         }
-        if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &[0]).or_raise(at)? {
+        if let Err(reply) = abi::write_bytes(win.process, env, Va::new(buffer), &[0]).or_raise(at)? {
             return Ok(reply);
         }
     }
@@ -85,7 +85,7 @@ pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle:
     };
     // 負の大きさは先頭に終わりの 0 だけを書いて 0 (guest/wintext.golden の direct.negative)。
     if size.cast_signed() < 0 {
-        return match abi::write_bytes(win, env, Va::new(buffer), &[0]).or_raise(at)? {
+        return match abi::write_bytes(win.process, env, Va::new(buffer), &[0]).or_raise(at)? {
             Ok(()) => Ok(Reply::Return(0)),
             Err(reply) => Ok(reply),
         };
@@ -99,7 +99,7 @@ pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle:
     }
     let mut copied = text.get(..count).map(<[u8]>::to_vec).unwrap_or_default();
     copied.push(0);
-    if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &copied).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(buffer), &copied).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(u32::try_from(count).unwrap_or(u32::MAX)))

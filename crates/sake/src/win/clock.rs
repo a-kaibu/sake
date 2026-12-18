@@ -52,7 +52,7 @@ const MONTH_DAYS: [u64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読む途中で止まる
 fn read_file_time(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<u64, Reply>, End> {
-    Ok(abi::read_value::<[u8; 8]>(win, env, Va::new(addr)).or_raise(at)?.map(u64::from_le_bytes))
+    Ok(abi::read_value::<[u8; 8]>(win.process, env, Va::new(addr)).or_raise(at)?.map(u64::from_le_bytes))
 }
 
 /// 壁時計の今を書く。
@@ -65,7 +65,7 @@ fn read_file_time(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_system_time_as_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
     let now = env.host.wall().utc;
-    Ok(abi::write_bytes(win, env, Va::new(out), &now.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &now.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 地方時の情報を書く。
@@ -81,7 +81,7 @@ fn get_time_zone_information(win: &mut Windows, env: &mut Env<'_>, at: At, [out]
     let [b0, b1, b2, b3] = env.host.wall().bias.to_le_bytes();
     let [i0, i1, i2, i3, ..] = &mut info;
     (*i0, *i1, *i2, *i3) = (b0, b1, b2, b3);
-    if let Err(reply) = abi::write_bytes(win, env, Va::new(out), &info).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(out), &info).or_raise(at)? {
         return Ok(reply);
     }
     // 成功は最後のエラーを 0 にする (guest/clock.golden の zone.id)。
@@ -103,7 +103,7 @@ fn file_time_to_local_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [i
         Err(reply) => return Ok(reply),
     };
     let local = to_local(utc, env.host.wall().bias);
-    Ok(abi::write_bytes(win, env, Va::new(out), &local.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &local.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// UTC の FILETIME から、ずれ (UTC - 地方時、分) を引く。
@@ -125,7 +125,7 @@ fn to_local(utc: u64, bias: i32) -> u64 {
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
     let now = env.host.wall().utc;
-    Ok(abi::write_bytes(win, env, Va::new(out), &calendar(now)).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &calendar(now)).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 壁時計の今を地方時の暦の時刻で書く。
@@ -138,7 +138,7 @@ fn get_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_local_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
     let wall = env.host.wall();
-    Ok(abi::write_bytes(win, env, Va::new(out), &calendar(to_local(wall.utc, wall.bias))).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &calendar(to_local(wall.utc, wall.bias))).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
 }
 
 /// 1601 年 1 月 1 日からの日の数を (年、月 (1 から)、日 (1 から)) にする。
@@ -217,7 +217,7 @@ fn file_time_to_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input
     if ticks > LARGEST {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
     }
-    Ok(abi::write_bytes(win, env, Va::new(out), &calendar(ticks)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &calendar(ticks)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// FILETIME の SYSTEMTIME の 16 バイト。

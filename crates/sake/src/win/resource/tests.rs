@@ -1,7 +1,10 @@
 use kome::{AddrWidth, BackingOffset, GuestAddr, GuestRange, Kernel, Limits, MapSource, PageSize, Prot};
 use sake_wasm::region::VecRegion;
 
-use super::{BLOCK, Memory, NonZeroU32, Va, block_entry, write_wide};
+use sake_cpu::exec::MemFault;
+
+use super::{BLOCK, NonZeroU32, Va, block_entry, wide_bytes};
+use crate::mem::Memory;
 use crate::host::Control;
 use crate::host::fake::{Behavior, FakeHost};
 use crate::mem::Backings;
@@ -18,6 +21,12 @@ fn checked_entries_distinguish_empty_from_truncated() {
     // A は対象より後ろの欄を読まなかった。
     assert_eq!(block_entry(&units[..3], 0, 1), Some([0xd83d, 0xde00].as_slice()));
     assert_eq!(block_entry(&[0xffff, 0], 0, 1), None);
+}
+
+/// LoadStringW と同じく、出力と終端を一つの範囲として書く。
+fn write_wide(mem: &mut Memory<'_>, buffer: Va, units: &[u16], room: NonZeroU32) -> Result<u32, MemFault> {
+    let (bytes, count) = wide_bytes(units, room);
+    mem.write(buffer, &bytes).map(|()| count)
 }
 
 #[test]

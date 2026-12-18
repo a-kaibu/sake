@@ -77,7 +77,7 @@ impl Windows {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
         };
-        env.mem(self.process, |mem| mem.write(block, &text))?.map_err(|_| state("コマンド行を書けない"))?;
+        abi::write_bytes(self.process, env, block, &text).or_fault()?.map_err(|_| state("コマンド行を書けない"))?;
         let at = |offset: u32| block.get().checked_add(offset).ok_or(state("コマンド行の位置"));
         self.process_text = Process { exe_path, exe_ansi, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)? };
         Ok(Ok(()))
@@ -134,11 +134,10 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
     if !fits {
         text.truncate(usize::try_from(size.saturating_sub(1)).map_err(|_| state("バッファの大きさ"))?);
     }
-    if size != 0 {
-        text.push(0);
-        if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &text).or_raise(at)? {
-            return Ok(reply);
-        }
+    if size != 0
+        && let Err(reply) = abi::write_c_string(win.process, env, Va::new(buffer), &text).or_raise(at)?
+    {
+        return Ok(reply);
     }
     if fits {
         // 成功は最後のエラーを 0 にする (guest/process.golden の module.error)。
@@ -179,7 +178,7 @@ fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32
         error.0,
     ];
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if let Err(reply) = abi::write_bytes(win, env, Va::new(info), &bytes).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(info), &bytes).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))

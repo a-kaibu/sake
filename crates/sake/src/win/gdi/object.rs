@@ -224,7 +224,7 @@ fn shape_of(object: &Object) -> Shape {
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn write_words(win: &Windows, env: &mut Env<'_>, words: &[u32], out: u32) -> Result<(), End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported("GetObjectA", "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(out), &bytes).or_unsupported("GetObjectA", "書けない出力先")?;
     Ok(())
 }
 
@@ -288,6 +288,6 @@ fn brush_object(win: &Windows, env: &mut Env<'_>, brush: Brush, size: u32, out: 
         Brush::Dib(_) => [5, 0, 0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();
-    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported("GetObjectA", "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(out), &bytes).or_unsupported("GetObjectA", "書けない出力先")?;
     Ok(Reply::Return(LOGBRUSH_LEN))
 }

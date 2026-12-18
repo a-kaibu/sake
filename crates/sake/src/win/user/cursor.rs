@@ -155,13 +155,10 @@ fn create_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [_instance, x, y,
     }
     let len = crate::guest::host_len(plane_len(width, height));
     let mut planes = [vec![0u8; len], vec![0u8; len]];
-    let read = env.mem(win.process, |mem| {
-        let [and_plane, xor_plane] = &mut planes;
-        mem.read(Va::new(and), and_plane)?;
-        mem.read(Va::new(xor), xor_plane)
-    })?;
-    if let Err(fault) = read {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    let [and_plane, xor_plane] = &mut planes;
+    let read = abi::read_into(win.process, env, Va::new(and), and_plane).and_then(|()| abi::read_into(win.process, env, Va::new(xor), xor_plane));
+    if let Err(reply) = read.or_raise(at)? {
+        return Ok(reply);
     }
     let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), planes };
     let handle = win.user.cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
@@ -242,7 +239,7 @@ fn pt_in_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect, x, y]: [u32; 
     if rect == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win, env, Va::new(rect)).or_fault()? {
+    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win.process, env, Va::new(rect)).or_fault()? {
         Ok(words) => words.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };

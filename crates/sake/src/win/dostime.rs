@@ -35,17 +35,17 @@ const STEP: u64 = SECOND * 2;
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn file_time_to_dos_date_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input, date, time]: [u32; 3]) -> Result<Reply, End> {
-    let ticks = match abi::read_value::<[u8; 8]>(win, env, Va::new(input)).or_raise(at)? {
+    let ticks = match abi::read_value::<[u8; 8]>(win.process, env, Va::new(input)).or_raise(at)? {
         Ok(bytes) => u64::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
     let Some((dos_date, dos_time)) = to_dos(ticks) else {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
     };
-    if let Err(reply) = abi::write_bytes(win, env, Va::new(date), &dos_date.to_le_bytes()).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(date), &dos_date.to_le_bytes()).or_raise(at)? {
         return Ok(reply);
     }
-    Ok(abi::write_bytes(win, env, Va::new(time), &dos_time.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(abi::write_bytes(win.process, env, Va::new(time), &dos_time.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// FILETIME の DOS の日付と時刻。
@@ -79,7 +79,7 @@ fn dos_date_time_to_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [dat
     let Some(ticks) = from_dos(date & 0xFFFF, time & 0xFFFF) else {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
     };
-    Ok(abi::write_bytes(win, env, Va::new(out), &ticks.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &ticks.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
 
 /// DOS の日付と時刻の FILETIME。

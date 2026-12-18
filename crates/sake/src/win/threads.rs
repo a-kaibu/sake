@@ -1,5 +1,6 @@
 //! スレッドの作成と、スレッド環境の最後のエラー。
 
+use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::{After, Arg, Callback, Then};
 
@@ -80,16 +81,17 @@ impl Windows {
             (TEB_PEB, self.peb.get()),
             (TEB_LAST_ERROR, 0),
         ];
-        env.mem(self.process, |mem| {
-            for (offset, value) in fields {
-                mem.write_u32(teb.wrapping_add(offset), value)?;
-            }
-            mem.write_u32(esp, GATE_FIRST)?;
-            mem.write_u32(esp.wrapping_add(4), parameter)?;
-            mem.write_u32(bottom, NO_HANDLER)?;
-            mem.write_u32(bottom.wrapping_add(4), self.bottom_gate())
-        })?
-        .map_err(|_| state("新しいスレッドの領域へ書けない"))?;
+        let words = fields.map(|(offset, value)| (teb.wrapping_add(offset), value)).into_iter().chain([
+            (esp, GATE_FIRST),
+            (esp.wrapping_add(4), parameter),
+            (bottom, NO_HANDLER),
+            (bottom.wrapping_add(4), self.bottom_gate()),
+        ]);
+        words
+            .into_iter()
+            .try_for_each(|(at, value)| abi::write_u32(self.process, env, at, value))
+            .or_fault()?
+            .map_err(|_| state("新しいスレッドの領域へ書けない"))?;
 
         let tls = match self.tls {
             None => None,
@@ -130,7 +132,7 @@ impl Windows {
     fn thread_tls(&mut self, env: &mut Env<'_>, dir: crate::pe::Tls, teb: Va) -> Result<Result<(Va, u32), Resource>, End> {
         let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
         let mut data = vec![0u8; template];
-        env.mem(self.process, |mem| mem.read(Va::new(dir.start), &mut data))?.map_err(|_| state("TLS の初めの内容を読めない"))?;
+        abi::read_into(self.process, env, Va::new(dir.start), &mut data).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
         let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
         let table_at = align_up(content, 4).ok_or(state("TLS の内容の長さ"))?;
         let Some(len) = table_at.checked_add(4).and_then(|end| align_up(end, GRANULE)) else { return Ok(Err(Resource::BackingBytes)) };
@@ -139,13 +141,12 @@ impl Windows {
             Err(resource) => return Ok(Err(resource)),
         };
         let table = block.wrapping_add(table_at);
-        env.mem(self.process, |mem| {
-            // 確保したばかりの領域は 0 なので、埋め草は書かない。
-            mem.write(block, &data)?;
-            mem.write_u32(table, block.get())?;
-            mem.write_u32(teb.wrapping_add(TEB_TLS_POINTER), table.get())
-        })?
-        .map_err(|_| state("TLS の領域へ書けない"))?;
+        // 確保したばかりの領域は 0 なので、埋め草は書かない。
+        abi::write_bytes(self.process, env, block, &data)
+            .and_then(|()| abi::write_u32(self.process, env, table, block.get()))
+            .and_then(|()| abi::write_u32(self.process, env, teb.wrapping_add(TEB_TLS_POINTER), table.get()))
+            .or_fault()?
+            .map_err(|_| state("TLS の領域へ書けない"))?;
         Ok(Ok((block, len)))
     }
 
@@ -164,7 +165,7 @@ impl Windows {
         }
         for index in 0..MAX_TLS_CALLBACKS {
             let at = Va::new(dir.callbacks).wrapping_add(index.wrapping_mul(4));
-            let callback = env.mem(self.process, |mem| mem.read_u32(at))?.map_err(|_| state("TLS の関数の表を読めない"))?;
+            let callback = abi::read_value::<u32>(self.process, env, at).or_fault()?.map_err(|_| state("TLS の関数の表を読めない"))?;
             if callback == 0 {
                 return Ok(found);
             }
@@ -271,7 +272,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書く途中で止まる
     pub(super) fn set_last_error(&self, env: &mut Env<'_>, thread: ThreadId, error: WinError) -> Result<(), End> {
         let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        env.mem(self.process, |mem| mem.write_u32(teb.wrapping_add(TEB_LAST_ERROR), error.0))?
+        abi::write_u32(self.process, env, teb.wrapping_add(TEB_LAST_ERROR), error.0).or_fault()?
             .map_err(|_| state("スレッド環境へ書けない"))
     }
 
@@ -285,7 +286,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
     pub(super) fn last_error(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        env.mem(self.process, |mem| mem.read_u32(teb.wrapping_add(TEB_LAST_ERROR)))?
+        abi::read_value::<u32>(self.process, env, teb.wrapping_add(TEB_LAST_ERROR)).or_fault()?
             .map_err(|_| state("スレッド環境を読めない"))
     }
 

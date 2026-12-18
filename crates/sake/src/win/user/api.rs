@@ -1,5 +1,6 @@
 //! user32 の関数の表と、クラス・ウィンドウの関数。メッセージとタイマの関数は [`super::msg`]。
 
+use crate::win::abi::{self, Guest};
 use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_w, require_ansi};
 use super::defproc::def_window_proc_a;
 use super::input_api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
@@ -12,7 +13,7 @@ use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::gdi::{fill_rect, frame_rect, invert_rect};
 use crate::win::callback::{Arg, Callback, CreateStep, DestroyStep, Then};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows, access_violation, state};
+use crate::win::{Env, Reply, Windows, state};
 use kome::ThreadId;
 
 /// 実装している user32 の関数。
@@ -114,11 +115,7 @@ pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     if addr >> 16 == 0 {
         return Ok(Ok(Err(u16::try_from(addr).unwrap_or(0))));
     }
-    match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), NAME_LIMIT))? {
-        Ok(Some(text)) => Ok(Ok(Ok(text))),
-        Ok(None) => Err(unsupported(api, "256 バイトを超える名前")),
-        Err(fault) => Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
-    }
+    Ok(abi::read_name(win.process, env, Va::new(addr), NAME_LIMIT.saturating_sub(1), unsupported(api, "256 バイトを超える名前")).or_raise(at)?.map(Ok))
 }
 
 /// `hwnd` のウィンドウ。無ければ ERROR_INVALID_WINDOW_HANDLE で `value` を返す。
@@ -196,7 +193,7 @@ fn get_class_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [instance, cla
     let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
     let bytes: Vec<u8> = fields.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if env.mem(win.process, |mem| mem.write(Va::new(wc), &bytes))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(wc), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない WNDCLASSA"));
     }
     Ok(Reply::Return(u32::from(atom)))

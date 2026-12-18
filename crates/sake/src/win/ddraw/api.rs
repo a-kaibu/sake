@@ -1,6 +1,7 @@
 //! ddraw の関数の表 (`DirectDrawCreateEx`)、オブジェクトを引くことと参照の数、IDirectDraw7 の方法。
 //! 面・色表・クリッパの方法は [`super::surface`]、仮想関数の表は [`super::vtables`]。
 
+use crate::win::abi::{self, Guest};
 use kome::Resource;
 
 use super::blit::{Format, Plane, Rect};
@@ -121,7 +122,7 @@ const IID_IDIRECT3DVERTEXBUFFER7: [u8; 16] = guid(0xF504_9E7D, 0x4861, 0x11D2, [
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn read_in(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
     let mut bytes = vec![0u8; host_len(len)];
-    match env.mem(win.process, |mem| mem.read(Va::new(addr), &mut bytes))? {
+    match abi::read_into(win.process, env, Va::new(addr), &mut bytes).or_fault()? {
         Ok(()) => Ok(bytes),
         Err(_) => Err(unsupported(api, "読めない引数")),
     }
@@ -136,7 +137,7 @@ pub(super) fn read_in(win: &Windows, env: &mut Env<'_>, api: &'static str, addr:
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn write_out(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    match env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))? {
+    match abi::write_bytes(win.process, env, Va::new(addr), bytes).or_fault()? {
         Ok(()) => Ok(()),
         Err(_) => Err(unsupported(api, "書けない出力先")),
     }

@@ -5,6 +5,7 @@
 //! MCI の呼び出しだけが最後のエラーを 0 にする (guest/mcistring.golden)。装置の種類の名前 (cdaudio など) は
 //! Windows が開かずに使える装置を指すので、測るまで扱わない。
 
+use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, api, unsupported};
@@ -62,7 +63,7 @@ fn mci_send_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [command, ans
         if size == 0 {
             return Err(unsupported(API, "大きさ 0 の答えの入れ物"));
         }
-        if env.mem(win.process, |mem| mem.write(Va::new(answer), &[0]))?.is_err() {
+        if abi::write_bytes(win.process, env, Va::new(answer), &[0]).or_fault()?.is_err() {
             return Err(unsupported(API, "書けない答えの入れ物"));
         }
     }

@@ -7,6 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
+use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 
 use super::input::{Kind, Queued, point_lparam};
@@ -122,7 +123,7 @@ fn deliver(win: &Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retriev
         How::Get => u32::from(message.message != WM_QUIT),
         How::Peek { .. } => TRUE,
     };
-    match env.mem(win.process, |mem| mem.write(retrieve.msg, &message.to_bytes()))? {
+    match abi::write_bytes(win.process, env, retrieve.msg, &message.to_bytes()).or_fault()? {
         Ok(()) => Ok(Reply::Return(value)),
         Err(fault) => Ok(Reply::Raise(access_violation(eip, fault))),
     }

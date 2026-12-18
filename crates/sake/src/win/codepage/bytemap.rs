@@ -19,6 +19,7 @@
 //! Windows 実機の 932 の表で文字のあるもの) だけを、測った 932 の表で文字へ読んでバイトへ戻して写す。二バイトの文字と
 //! 文字の無いバイトは `Unsupported`。
 
+use crate::win::abi::{self, Guest};
 use super::cp932::{self, Encoded, Invalid};
 use super::{Length, read_bytes, read_units, western, western_unit};
 use crate::end::End;
@@ -149,7 +150,7 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, win: &Windows, env
             None => return Err(unsupported(api, "日本語の設定の、932 の二バイトの文字か文字の無いバイト")),
         }
     }
-    if env.mem(win.process, |mem| mem.write(Va::new(to), &mapped))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(to), &mapped).or_fault()?.is_err() {
         return Err(unsupported(api, "読めない・書けないメモリ"));
     }
     Ok(())
@@ -291,7 +292,7 @@ fn char_lower_w(win: &mut Windows, env: &mut Env<'_>, _: At, [text]: [u32; 1]) -
         return Err(unsupported(API, "読めない・書けないメモリ"));
     };
     let data: Vec<u8> = units.iter().flat_map(|unit| lower(*unit).to_le_bytes()).collect();
-    if env.mem(win.process, |mem| mem.write(Va::new(text), &data))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(text), &data).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     }
     Ok(Reply::Return(text))

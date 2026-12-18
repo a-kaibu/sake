@@ -227,3 +227,19 @@ tests = [
     "sake::wintext wintext::any_working_host_matches_windows",
     "sake::wintext wintext::the_default_host_matches_windows",
 ]
+
+[[guard]]
+replaces = "unwind-record"
+keeps = "RtlUnwind は渡された記録のフラグへ巻き戻しの印を書き、書けなければゲストの access violation を上げる (guest/sehunwindro.golden)。配送の状態を書き戻す save_block は記録ではなくフラグだけを受け取るので、記録の全体を書き直せない"
+tests = [
+    "sake::seh seh::any_working_host_runs_the_seh_scenarios_like_windows",
+    "sake::seh seh::the_seh_scenario_matches_windows",
+]
+
+[[guard]]
+replaces = "tls-notified:teb-tls-pointer"
+keeps = "作るスレッドのスレッド環境 (TEB+0x2C) が TLS の表を指す (変数のアクセスが別の所を読まない)"
+tests = [
+    "sake::tls tls::any_working_host_matches_windows",
+    "sake::tls tls::the_default_host_matches_windows",
+]

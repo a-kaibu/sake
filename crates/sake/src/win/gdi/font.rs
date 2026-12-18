@@ -187,7 +187,7 @@ fn create_font_indirect_a(win: &mut Windows, env: &mut Env<'_>, at: At, [logfont
     if logfont == 0 {
         return Ok(Reply::Return(0));
     }
-    let bytes = match abi::read_value::<[u8; 60]>(win, env, Va::new(logfont)).or_raise(at)? {
+    let bytes = match abi::read_value::<[u8; 60]>(win.process, env, Va::new(logfont)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
@@ -215,7 +215,7 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
     if name != 0 {
         for (offset, slot) in (0u32..).zip(face.iter_mut()) {
             let mut byte = [0u8; 1];
-            match env.mem(win.process, |mem| mem.read(Va::new(name.wrapping_add(offset)), &mut byte))? {
+            match abi::read_into(win.process, env, Va::new(name.wrapping_add(offset)), &mut byte).or_fault()? {
                 Ok(()) => {}
                 Err(_) => return Err(unsupported(API, "読めない名前")),
             }
@@ -262,7 +262,7 @@ pub(super) fn font_object(win: &Windows, env: &mut Env<'_>, font: &Font, size: u
     } else {
         (logfont.iter().copied().chain(core::iter::repeat(0)).zip(0..size).map(|(byte, _)| byte).collect(), size)
     };
-    abi::write_bytes(win, env, Va::new(out), &shown).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(out), &shown).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(answer))
 }
 
@@ -283,7 +283,7 @@ fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font
         return Ok(Reply::Return(0));
     }
     let len = usize::try_from(size).unwrap_or(0);
-    let bytes = abi::read_vec(win, env, Va::new(font), len).or_unsupported(API, "読めないフォントのバイト列")?;
+    let bytes = abi::read_vec(win.process, env, Va::new(font), len).or_unsupported(API, "読めないフォントのバイト列")?;
     let parsed = super::ttf::parse(&bytes).ok_or(unsupported(API, "TrueType でないか読めない表か複合のグリフのフォント"))?;
     if count == 0 {
         return Err(unsupported(API, "NULL の数の出力先"));
@@ -294,7 +294,7 @@ fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font
     // (charset つきの face が別に数えられる。guest/gdifont.golden)。
     let count_value: u32 = if parsed.os2.map(|os2| os2.cp932).unwrap_or(false) { 2 } else { 1 };
     win.gdi.memfonts.push((handle, parsed));
-    abi::write_bytes(win, env, Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(handle))
 }
 

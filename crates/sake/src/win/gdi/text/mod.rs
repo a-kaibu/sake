@@ -102,12 +102,12 @@ fn get_text_metrics_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, out]: [
         let italic = u8::try_from(m[8]).unwrap_or(0);
         let longs = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], 0, 96, 96];
         let bytes = wire::textmetrica_bytes(longs, [0x20, 0xff, 0x80, 0x20, italic, 0, 0, 0, 0]);
-        abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
+        abi::write_bytes(win.process, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
         return Ok(Reply::Return(1));
     }
     default_font(win, API, dc)?;
     let bytes = wire::textmetrica_bytes(metrics::METRICS.map(i64::from), metrics::METRIC_BYTES);
-    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(1))
 }
 
@@ -129,7 +129,7 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         let len = usize::try_from(len).unwrap_or_default();
         let extra = i64::from(dc_ref_of(win, API, dc)?.attributes.extra);
         let width = if len > 0 {
-            let bytes = abi::read_vec(win, env, Va::new(text), len).or_unsupported(API, "読めない文字列")?;
+            let bytes = abi::read_vec(win.process, env, Va::new(text), len).or_unsupported(API, "読めない文字列")?;
             metrics::measure_memfont(ttf, logical, &bytes, extra, false).map_err(|error| memfont_error(API, error))?.width
         } else {
             0
@@ -137,13 +137,13 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
         let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(API, "大きさの決まらないフォント"))?;
         let height = if len == 0 { 0 } else { m.first().copied().unwrap_or(0) };
         let size = wire::size_bytes(i32::try_from(width).unwrap_or(0), i32::try_from(height).unwrap_or(0));
-        abi::write_bytes(win, env, Va::new(out), &size).or_unsupported(API, "書けない出力先")?;
+        abi::write_bytes(win.process, env, Va::new(out), &size).or_unsupported(API, "書けない出力先")?;
         return Ok(Reply::Return(1));
     }
     default_font(win, API, dc)?;
     let len = usize::try_from(len).unwrap_or_default();
     let (mut width, chars) = if len > 0 {
-        let bytes = abi::read_vec(win, env, Va::new(text), len).or_unsupported(API, "読めない文字列")?;
+        let bytes = abi::read_vec(win.process, env, Va::new(text), len).or_unsupported(API, "読めない文字列")?;
         let measured = metrics::measure_system(&bytes, false).ok_or(unsupported(API, "制御文字"))?;
         (measured.width, measured.chars)
     } else {
@@ -155,7 +155,7 @@ fn get_text_extent_point32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, 
     }
     let height = if len == 0 { 0 } else { metrics::HEIGHT };
     let size = wire::size_bytes(width.cast_signed(), height.cast_signed());
-    abi::write_bytes(win, env, Va::new(out), &size).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(out), &size).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(1))
 }
 
@@ -205,7 +205,7 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
         for w in widths {
             bytes.extend_from_slice(&i32::try_from(w).unwrap_or(0).to_le_bytes());
         }
-        abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
+        abi::write_bytes(win.process, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
         return Ok(Reply::Return(1));
     }
     let count = width_range(win, API, dc, first, last)?;
@@ -214,7 +214,7 @@ fn get_char_width32_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, first, 
         bytes.extend_from_slice(&metrics::charcode_width(code).unwrap_or_default().to_le_bytes());
     }
     let expect = usize::try_from(count).unwrap_or_default().saturating_mul(4);
-    if bytes.len() != expect || abi::write_bytes(win, env, Va::new(out), &bytes).or_none()?.is_none() {
+    if bytes.len() != expect || abi::write_bytes(win.process, env, Va::new(out), &bytes).or_none()?.is_none() {
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(1))
@@ -242,7 +242,7 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
             bytes.extend_from_slice(&i32::try_from(b).unwrap_or(0).to_le_bytes());
             bytes.extend_from_slice(&i32::try_from(c).unwrap_or(0).to_le_bytes());
         }
-        abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
+        abi::write_bytes(win.process, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
         return Ok(Reply::Return(1));
     }
     let _count = width_range(win, API, dc, first, last)?;
@@ -252,7 +252,7 @@ fn get_char_abc_widths_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, firs
         bytes.extend_from_slice(&metrics::charcode_width(code).unwrap_or_default().to_le_bytes());
         bytes.extend_from_slice(&0u32.to_le_bytes());
     }
-    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(1))
 }
 
@@ -279,7 +279,7 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
     }
     let len = usize::try_from(len).unwrap_or_default();
     let bytes = if len == 0 { Vec::new() } else {
-        abi::read_vec(win, env, Va::new(text), len).or_unsupported(API, "読めない文字列")?
+        abi::read_vec(win.process, env, Va::new(text), len).or_unsupported(API, "読めない文字列")?
     };
     let cumulative = fit != 0 || partial != 0;
     let (total, height, widths) = if let Some((ttf, logical)) = memfont {
@@ -298,7 +298,7 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
     } else {
         u32::try_from(widths.iter().take_while(|v| **v <= i64::from(maxwidth)).count()).unwrap_or(u32::MAX)
     };
-    if fit != 0 && abi::write_bytes(win, env, Va::new(fit), &fitted.to_le_bytes()).or_none()?.is_none() {
+    if fit != 0 && abi::write_bytes(win.process, env, Va::new(fit), &fitted.to_le_bytes()).or_none()?.is_none() {
         return Err(unsupported(API, "書けない出力先"));
     }
     if partial != 0 {
@@ -307,11 +307,11 @@ fn get_text_extent_ex_point_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc,
         for value in widths.iter().take(count) {
             bytes.extend_from_slice(&i32::try_from(*value).unwrap_or(0).to_le_bytes());
         }
-        abi::write_bytes(win, env, Va::new(partial), &bytes).or_unsupported(API, "書けない出力先")?;
+        abi::write_bytes(win.process, env, Va::new(partial), &bytes).or_unsupported(API, "書けない出力先")?;
     }
     let height = if len == 0 { 0 } else { i32::try_from(height).unwrap_or(0) };
     let size_bytes = wire::size_bytes(i32::try_from(total).unwrap_or(0), height);
-    abi::write_bytes(win, env, Va::new(size), &size_bytes).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(size), &size_bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(1))
 }
 
@@ -336,7 +336,7 @@ fn get_text_face_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, size, out]
     let mut bytes = Vec::with_capacity(shown.saturating_add(1));
     bytes.extend_from_slice(FACE.get(..shown).unwrap_or(&[]));
     bytes.push(0);
-    abi::write_bytes(win, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(out), &bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(u32::try_from(shown).unwrap_or_default()))
 }
 
@@ -364,10 +364,10 @@ fn get_glyph_outline_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ch, fo
     };
     let super::textfont::Outline { need, bx, by, ox, oy, inc, bits } = outline;
     let gmb = wire::glyphmetrics_bytes(bx, by, ox, oy, inc);
-    if gm != 0 && abi::write_bytes(win, env, Va::new(gm), &gmb).or_none()?.is_none() {
+    if gm != 0 && abi::write_bytes(win.process, env, Va::new(gm), &gmb).or_none()?.is_none() {
         return Err(unsupported(API, "書けない GLYPHMETRICS"));
     }
-    if buf != 0 && u64::from(size) >= u64::try_from(need).unwrap_or(0) && !bits.is_empty() && abi::write_bytes(win, env, Va::new(buf), &bits).or_none()?.is_none() {
+    if buf != 0 && u64::from(size) >= u64::try_from(need).unwrap_or(0) && !bits.is_empty() && abi::write_bytes(win.process, env, Va::new(buf), &bits).or_none()?.is_none() {
         return Err(unsupported(API, "書けないビットマップ"));
     }
     win.fail(env, at.thread, WinError::SUCCESS, u32::try_from(need).unwrap_or(0))

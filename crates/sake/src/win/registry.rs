@@ -18,6 +18,7 @@
 //!
 //! 関数の値はエラーの番号 (0 が成功) で、最後のエラーは変えない。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::api::{Api, At, api, unsupported};
@@ -216,11 +217,7 @@ fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> 
     if addr == 0 {
         return Ok(String::new());
     }
-    let bytes = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), MAX_NAME.saturating_add(1)))? {
-        Ok(Some(bytes)) => bytes,
-        Ok(None) => return Err(unsupported(api, "255 バイトを超える名前")),
-        Err(_) => return Err(unsupported(api, "読めない名前")),
-    };
+    let bytes = abi::read_name(win.process, env, Va::new(addr), MAX_NAME, unsupported(api, "255 バイトを超える名前")).or_unsupported(api, "読めない名前")?;
     match String::from_utf8(bytes) {
         Ok(text) if text.is_ascii() => Ok(text),
         Ok(_) | Err(_) => Err(unsupported(api, "ASCII でない名前")),
@@ -239,7 +236,7 @@ fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, value: u3
     if addr == 0 {
         return Ok(());
     }
-    env.mem(win.process, |mem| mem.write_u32(Va::new(addr), value))?.map_err(|_| unsupported(api, "書けない受け取り先"))
+    abi::write_u32(win.process, env, Va::new(addr), value).or_fault()?.map_err(|_| unsupported(api, "書けない受け取り先"))
 }
 
 /// ゲストへバイトを書く。
@@ -251,7 +248,7 @@ fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, value: u3
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn put_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))?.map_err(|_| unsupported(api, "書けない受け取り先"))
+    abi::write_bytes(win.process, env, Va::new(addr), bytes).or_fault()?.map_err(|_| unsupported(api, "書けない受け取り先"))
 }
 
 /// ゲストから 32 ビットの値を読む。
@@ -263,7 +260,7 @@ fn put_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, byt
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
 fn read_arg(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<u32, End> {
-    env.mem(win.process, |mem| mem.read_u32(Va::new(addr)))?.map_err(|_| unsupported(api, "読めない引数"))
+    abi::read_value::<u32>(win.process, env, Va::new(addr)).or_fault()?.map_err(|_| unsupported(api, "読めない引数"))
 }
 
 /// ハンドルのキー。
@@ -643,7 +640,7 @@ fn reg_set_value_ex_a(win: &mut Windows, env: &mut Env<'_>, _: At, [key, name, r
     }
     let name = read_name(win, env, API, name)?;
     let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
-    env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))?.map_err(|_| unsupported(API, "読めない引数"))?;
+    abi::read_into(win.process, env, Va::new(data), &mut bytes).or_fault()?.map_err(|_| unsupported(API, "読めない引数"))?;
     let stored = stored_of(API, kind, bytes)?;
     let Some(node) = known_node_mut(win, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     match node.value_index(&name) {

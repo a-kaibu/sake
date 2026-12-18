@@ -5,6 +5,8 @@
 //! だけで触れる。実体の表と領域を別々に書き換えて速い経路の表とずれる誤りは、この module の外では
 //! 書けない。
 
+pub(crate) mod abi;
+
 use std::collections::BTreeMap;
 
 use kome::{BackingId, BackingOffset, GuestRange, IoId, Kernel, MapGen, MapSource, ProcessId, Prot, Resource};
@@ -50,13 +52,21 @@ impl<'a> Env<'a> {
     }
     /// `process` のメモリへアクセスする。経路そのものの障害は実行を止める。
     ///
+    /// ゲストのメモリを触るのは [`abi`] だけで、ここは env の外から呼べない (処理の関数は abi の関数を使う)。
+    ///
+    /// ```compile_fail,E0624
+    /// fn peek(env: &mut sake::win::Env<'_>, process: kome::ProcessId) {
+    ///     let _ = env.mem(process, |_| ());
+    /// }
+    /// ```
+    ///
     /// # 契約
     /// - 前: なし
     /// - 拒む: メモリの経路そのものが壊れれば `Broken`@test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 後: `access` をそのプロセスのメモリで行った結果 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — `access` が書いた後で経路の障害が分かる @test(a_host_failure_and_a_hang_return_every_host_file)
-    pub fn mem<R>(&mut self, process: ProcessId, access: impl FnOnce(&mut Memory<'_>) -> R) -> Result<R, End> {
+    fn mem<R>(&mut self, process: ProcessId, access: impl FnOnce(&mut Memory<'_>) -> R) -> Result<R, End> {
         let mut memory = Memory::new(self.kernel, process, self.backings, self.region);
         let result = access(&mut memory);
         match memory.broken() {

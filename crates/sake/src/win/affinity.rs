@@ -5,6 +5,7 @@
 //! (guest/affinity.golden の `ask.pseudo`)。スレッドの進め方は割り当てで変わらないので、マスクは覚えて返すだけ。
 //! 開けるプロセスは自分だけ。
 
+use crate::win::abi::{self, Guest};
 use super::api::{Api, At, CURRENT_PROCESS, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
 use super::handles::{Handle, Object};
@@ -68,13 +69,9 @@ fn get_process_affinity_mask(win: &mut Windows, env: &mut Env<'_>, at: At, [hand
             }
         }
     }
-    let written = env.mem(win.process, |mem| {
-        mem.write_u32(Va::new(process_out), PROCESSORS)?;
-        mem.write_u32(Va::new(system_out), PROCESSORS)
-    })?;
-    if written.is_err() {
-        return Err(unsupported(API, "書けない出力先"));
-    }
+    abi::write_u32(win.process, env, Va::new(process_out), PROCESSORS)
+        .and_then(|()| abi::write_u32(win.process, env, Va::new(system_out), PROCESSORS))
+        .or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(TRUE))
 }
 

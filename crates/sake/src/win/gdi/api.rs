@@ -141,7 +141,7 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
     if section != 0 {
         return Err(unsupported(API, "ファイルの写像の指定"));
     }
-    let header = abi::read_vec(win, env, Va::new(info), HEADER_LEN).or_unsupported(API, "読めない BITMAPINFO")?;
+    let header = abi::read_vec(win.process, env, Va::new(info), HEADER_LEN).or_unsupported(API, "読めない BITMAPINFO")?;
     if header_word(&header, 0) != 40 {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
@@ -155,7 +155,7 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
         Depth::from_bits(bits).ok_or(unsupported(API, "1・4・8・16・24・32 以外のビット数"))?
     } else if compression == BI_BITFIELDS && bits == 16 {
         // 5-6-5 のマスク (0xF800・0x07E0・0x001F) だけを扱う。マスクは見出しに続く 3 DWORD。
-        let masks = abi::read_vec(win, env, Va::new(info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?), 12).or_unsupported(API, "読めない BITMAPINFO")?;
+        let masks = abi::read_vec(win.process, env, Va::new(info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?), 12).or_unsupported(API, "読めない BITMAPINFO")?;
         if masks != [0x00, 0xF8, 0x00, 0x00, 0xE0, 0x07, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00] {
             return Err(unsupported(API, "5-6-5 でないマスク"));
         }
@@ -175,13 +175,13 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, _: At, [_dc, info, u
                 return Err(unsupported(API, "色数がビット数の色表を超える"));
             }
             let table = info.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
-            let bytes = abi::read_vec(win, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(API, "読めない BITMAPINFO")?;
+            let bytes = abi::read_vec(win.process, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(API, "読めない BITMAPINFO")?;
             bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Vec::new(),
     };
     let bits = dib_bits(win, env, layout)?;
-    if bits_out != 0 && abi::write_bytes(win, env, Va::new(bits_out), &bits.get().to_le_bytes()).or_none()?.is_none() {
+    if bits_out != 0 && abi::write_bytes(win.process, env, Va::new(bits_out), &bits.get().to_le_bytes()).or_none()?.is_none() {
         win.release(env, bits)?;
         return Err(unsupported(API, "書けない ppvBits"));
     }
@@ -246,7 +246,7 @@ pub(crate) fn picture_dib(win: &mut Windows, env: &mut Env<'_>, api: &'static st
         target.get_mut(..row).ok_or(state("DIB の行"))?.copy_from_slice(line);
     }
     let bits = dib_bits(win, env, layout)?;
-    if abi::write_bytes(win, env, Va::new(bits.get()), &bytes).or_none()?.is_none() {
+    if abi::write_bytes(win.process, env, Va::new(bits.get()), &bytes).or_none()?.is_none() {
         win.release(env, bits)?;
         return Err(state("DIB の画素を書けない"));
     }
@@ -423,7 +423,7 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
     if packed == 0 {
         return Ok(Reply::Return(0));
     }
-    let header = abi::read_vec(win, env, Va::new(packed), HEADER_LEN).or_unsupported(API, "読めない BITMAPINFO")?;
+    let header = abi::read_vec(win.process, env, Va::new(packed), HEADER_LEN).or_unsupported(API, "読めない BITMAPINFO")?;
     if header_word(&header, 0) != 40 {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
@@ -447,13 +447,13 @@ fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, _: At, [pac
             let cap = 1u32 << depth.bits();
             let count = if used == 0 { cap } else { used };
             let table = packed.checked_add(40).ok_or(unsupported(API, "読めない BITMAPINFO"))?;
-            let bytes = abi::read_vec(win, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(API, "読めない BITMAPINFO")?;
+            let bytes = abi::read_vec(win.process, env, Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(API, "読めない BITMAPINFO")?;
             (bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect::<Vec<Quad>>(), count)
         }
         Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => (Vec::new(), 0),
     };
     let bits_addr = packed.checked_add(40).and_then(|addr| addr.checked_add(table_len.saturating_mul(4))).ok_or(unsupported(API, "読めない画素"))?;
-    let bits = abi::read_vec(win, env, Va::new(bits_addr), host_len(layout.bytes())).or_unsupported(API, "読めない画素")?;
+    let bits = abi::read_vec(win.process, env, Va::new(bits_addr), host_len(layout.bytes())).or_unsupported(API, "読めない画素")?;
     const BLACK_PATTERN: [Rgb; 64] = [Rgb { red: 0, green: 0, blue: 0 }; 64];
     let mut pattern = BLACK_PATTERN;
     for (index, cell) in pattern.iter_mut().enumerate() {
@@ -505,7 +505,7 @@ fn table_range(win: &Windows, api: &'static str, dc: u32, start: u32, count: u32
 fn set_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, count, colors]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetDIBColorTable";
     let (bitmap, first, end) = table_range(win, API, dc, start, count)?;
-    let bytes = abi::read_vec(win, env, Va::new(colors), end.saturating_sub(first).saturating_mul(4)).or_unsupported(API, "読めない色")?;
+    let bytes = abi::read_vec(win.process, env, Va::new(colors), end.saturating_sub(first).saturating_mul(4)).or_unsupported(API, "読めない色")?;
     let palette = win.gdi.palette_mut(bitmap).ok_or(state("色表が無い"))?;
     for (slot, quad) in palette.get_mut(first..end).ok_or(state("色表の範囲"))?.iter_mut().zip(bytes.as_chunks::<4>().0) {
         *slot = Quad::from_bytes(*quad);
@@ -527,6 +527,6 @@ fn get_dib_color_table(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, start, 
         Some(Bitmap::Default | Bitmap::Device(_)) | None => return Err(state("色表が無い")),
     };
     let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
-    abi::write_bytes(win, env, Va::new(colors), &bytes).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(colors), &bytes).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(count))
 }

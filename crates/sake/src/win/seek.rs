@@ -98,7 +98,7 @@ fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, 
     let distance = if high_at == 0 {
         i64::from(i32::from_ne_bytes(low.to_ne_bytes()))
     } else {
-        match env.mem(win.process, |mem| mem.read_u32(Va::new(high_at)))? {
+        match abi::read_value::<u32>(win.process, env, Va::new(high_at)).or_fault()? {
             Ok(high) => i64::from_ne_bytes(join(low, high).to_ne_bytes()),
             Err(fault) => return Ok(Reply::Raise(super::access_violation(at.eip, fault))),
         }
@@ -124,7 +124,7 @@ fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, 
     }
     win.files.seek(key, position);
     if high_at != 0
-        && let Err(reply) = abi::write_bytes(win, env, Va::new(high_at), &new_high.to_le_bytes()).or_raise(at)?
+        && let Err(reply) = abi::write_bytes(win.process, env, Va::new(high_at), &new_high.to_le_bytes()).or_raise(at)?
     {
         return Ok(reply);
     }
@@ -164,7 +164,7 @@ fn get_file_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, high_at]
     };
     let (low, high) = split(len);
     if high_at != 0
-        && let Err(reply) = abi::write_bytes(win, env, Va::new(high_at), &high.to_le_bytes()).or_raise(at)?
+        && let Err(reply) = abi::write_bytes(win.process, env, Va::new(high_at), &high.to_le_bytes()).or_raise(at)?
     {
         return Ok(reply);
     }
@@ -185,7 +185,7 @@ fn get_file_size_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, size_
         Ok(len) => len,
         Err(error) => return win.fail(env, at.thread, error, FALSE),
     };
-    if let Err(reply) = abi::write_bytes(win, env, Va::new(size_at), &len.to_le_bytes()).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(size_at), &len.to_le_bytes()).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))

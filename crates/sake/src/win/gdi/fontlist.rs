@@ -193,7 +193,7 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 /// - 失敗: 変えうる win.gdi — 列挙を積んだ後で止まる
 fn enum_font_families_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, font, proc_addr, data, _flags]: [u32; 5]) -> Result<Reply, End> {
     dc_ref_of(win, API, dc)?;
-    let Ok(bytes) = abi::read_value::<[u8; LOGFONT_LEN]>(win, env, Va::new(font)).or_raise(at)? else {
+    let Ok(bytes) = abi::read_value::<[u8; LOGFONT_LEN]>(win.process, env, Va::new(font)).or_raise(at)? else {
         return Err(unsupported(API, "読めない LOGFONTA"));
     };
     let charset = bytes.get(CHARSET_AT).copied().unwrap_or_default();

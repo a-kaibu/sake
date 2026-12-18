@@ -28,7 +28,7 @@ const EXTRA_LIMIT: u32 = 1024;
 /// - 順序: 名前を確かめてからアトムを取り、クラスを登録する
 pub(super) fn register_class_a(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "RegisterClassA";
-    let fields = match abi::read_value::<[u32; WNDCLASSA_LEN / 4]>(win, env, Va::new(wc)).or_fault()? {
+    let fields = match abi::read_value::<[u32; WNDCLASSA_LEN / 4]>(win.process, env, Va::new(wc)).or_fault()? {
         Ok(fields) => fields,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
@@ -107,7 +107,7 @@ fn wide_key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u
     let mut addr = Va::new(name);
     while text.len() < NAME_LIMIT {
         let mut bytes = [0; 2];
-        if let Err(fault) = env.mem(win.process, |mem| mem.read(addr, &mut bytes))? {
+        if let Err(fault) = abi::read_into(win.process, env, addr, &mut bytes).or_fault()? {
             return Ok(Err(Reply::Raise(access_violation(at.eip, fault))));
         }
         let unit = u16::from_le_bytes(bytes);
@@ -135,7 +135,7 @@ fn wide_key(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u
 /// - 順序: 12 語と名前を読み、短い宣言を除いてから登録する
 pub(super) fn register_class_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, [wc]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "RegisterClassExW";
-    let fields = match abi::read_value::<[u32; 12]>(win, env, Va::new(wc)).or_fault()? {
+    let fields = match abi::read_value::<[u32; 12]>(win.process, env, Va::new(wc)).or_fault()? {
         Ok(fields) => fields,
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
@@ -182,7 +182,7 @@ pub(super) fn get_class_info_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, 
     let atom = win.user.find_class(&key, instance).ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
     let class = win.user.classes.get(&atom).filter(|class| class.encoding == ClassEncoding::Wide)
         .ok_or(unsupported(API, "登録済みの通常の W クラスでない照会"))?;
-    if !matches!(abi::read_value::<[u32; 1]>(win, env, Va::new(wc)).or_fault()?, Ok([WNDCLASSEXW_LEN])) {
+    if !matches!(abi::read_value::<[u32; 1]>(win.process, env, Va::new(wc)).or_fault()?, Ok([WNDCLASSEXW_LEN])) {
         return Err(unsupported(API, "読めない cbSize または 48 でない cbSize"));
     }
     let body = wc.checked_add(4).ok_or(unsupported(API, "書けない WNDCLASSEXW"))?;
@@ -192,7 +192,7 @@ pub(super) fn get_class_info_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, 
     for (field, slot) in fields.into_iter().skip(1).zip(slots) {
         *slot = field.to_le_bytes();
     }
-    if env.mem(win.process, |mem| mem.write(Va::new(body), &bytes))?.is_err() {
+    if abi::write_bytes(win.process, env, Va::new(body), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "書けない WNDCLASSEXW"));
     }
     Ok(Reply::Return(u32::from(atom)))

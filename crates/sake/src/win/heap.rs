@@ -15,6 +15,7 @@
 //! プロセスのヒープと同じく領域を足す。最大の大きさを決めたヒープは初めの大きさと最大の大きい方の区画だけを
 //! 使い、足りない確保は NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。`HeapDestroy` は全ての領域を返す。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::api::{Api, At, TRUE, api, unsupported};
@@ -262,7 +263,7 @@ fn allocate_in(win: &mut Windows, env: &mut Env<'_>, which: Which, block: Block)
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn zero(win: &Windows, env: &mut Env<'_>, start: u32, len: u32) -> Result<(), End> {
     let bytes = vec![0u8; host_len(len)];
-    env.mem(win.process, |mem| mem.write(Va::new(start), &bytes))?.map_err(|_| super::state("ヒープの領域へ書けない"))
+    abi::write_bytes(win.process, env, Va::new(start), &bytes).or_fault()?.map_err(|_| super::state("ヒープの領域へ書けない"))
 }
 
 /// ヒープ `which` から `size` バイトのブロックを取る (`zeroed` なら中身を 0 にする)。
@@ -371,11 +372,10 @@ fn resize_in(win: &mut Windows, env: &mut Env<'_>, which: Which, start: u32, siz
     } else {
         let Some(moved) = allocate_in(win, env, which, new)? else { return Ok(None) };
         let mut bytes = vec![0u8; host_len(old.size.min(size).0)];
-        env.mem(win.process, |mem| {
-            mem.read(Va::new(start), &mut bytes)?;
-            mem.write(Va::new(moved), &bytes)
-        })?
-        .map_err(|_| super::state("ヒープの領域を写せない"))?;
+        abi::read_into(win.process, env, Va::new(start), &mut bytes)
+            .and_then(|()| abi::write_bytes(win.process, env, Va::new(moved), &bytes))
+            .or_fault()?
+            .map_err(|_| super::state("ヒープの領域を写せない"))?;
         win.heaps.get(which)?.0.free(start);
         moved
     };

@@ -13,6 +13,7 @@
 //! 測った像は 32x32 の白黒 (BITMAPINFOHEADER、XOR と AND の面) の一つだけの組。カーソルの形は CreateCursor と同じ形
 //! (上から下への行、2 バイトの境) で覚える。
 
+use crate::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor};
 use crate::end::End;
 use crate::guest::Va;
@@ -174,7 +175,7 @@ pub(super) fn table_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, m
         return Err(unsupported(api, "大きすぎる表の資源"));
     }
     let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if env.mem(win.process, |mem| mem.read(Va::new(module.wrapping_add(data.rva)), &mut bytes))?.is_err() {
+    if abi::read_into(win.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, "読めない表の資源"));
     }
     Ok(Some(bytes))
@@ -194,7 +195,7 @@ fn bytes_of(win: &Windows, env: &mut Env<'_>, module: u32, data: Data) -> Result
         return Err(unsupported(API, "大きすぎる資源のカーソル"));
     }
     let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
-    if env.mem(win.process, |mem| mem.read(Va::new(module.wrapping_add(data.rva)), &mut bytes))?.is_err() {
+    if abi::read_into(win.process, env, Va::new(module.wrapping_add(data.rva)), &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない資源のカーソル"));
     }
     Ok(bytes)

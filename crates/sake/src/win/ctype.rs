@@ -6,6 +6,7 @@
 //! ロケール (0・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・英語 0x409・日本語 0x411) で同じ。
 //! MSVC6 の C 実行時ライブラリは起動で、ANSI コードページの 256 バイトを UTF-16 にして種類と写しを引く。
 
+use crate::win::abi::{self, Guest};
 use super::api::{Api, At, TRUE, api, unsupported};
 use super::error::WinError;
 use super::codepage::{Length, read_units};
@@ -148,7 +149,7 @@ fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn write_units(win: &Windows, env: &mut Env<'_>, at: u32, units: &[u16]) -> Result<bool, End> {
     let bytes: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-    Ok(env.mem(win.process, |mem| mem.write(Va::new(at), &bytes))?.is_ok())
+    Ok(abi::write_bytes(win.process, env, Va::new(at), &bytes).or_fault()?.is_ok())
 }
 
 /// 測った誤りの一つ。二つ以上なら、実機で順を測っていないので止める。

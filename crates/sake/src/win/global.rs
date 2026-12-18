@@ -10,6 +10,7 @@
 //! Global と Local の違いは、捨てられる印の値 (GMEM_DISCARDABLE 0x100、LMEM_DISCARDABLE 0xF00)、DDE の
 //! 共有の印 (Global だけ)、固定のブロックの鍵外し (Global は TRUE、Local は FALSE と ERROR_NOT_LOCKED)。
 
+use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -205,11 +206,10 @@ fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> 
 fn store(win: &mut Windows, env: &mut Env<'_>, handle: u32, block: Moveable) -> Result<(), End> {
     win.globals.moveable.insert(handle, block);
     let entry = handle.wrapping_sub(4);
-    env.mem(win.process, |mem| {
-        mem.write_u32(Va::new(entry), block.entry())?;
-        mem.write_u32(Va::new(handle), block.data.unwrap_or(0))
-    })?
-    .map_err(|_| super::state("動かせるブロックの項目へ書けない"))
+    abi::write_u32(win.process, env, Va::new(entry), block.entry())
+        .and_then(|()| abi::write_u32(win.process, env, Va::new(handle), block.data.unwrap_or(0)))
+        .or_fault()?
+        .map_err(|_| super::state("動かせるブロックの項目へ書けない"))
 }
 
 /// `GlobalAlloc`・`LocalAlloc`。

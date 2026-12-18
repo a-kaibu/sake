@@ -122,7 +122,7 @@ pub fn owned_state(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 互換層が `RefCell` で状態を共有する。
 fn ref_cell(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/env.rs", "\nuse core::cell::RefCell;\n");
+    repo.append("crates/sake/src/win/env/mod.rs", "\nuse core::cell::RefCell;\n");
 }
 
 /// 自己試験: 実行統括が錠を道の形で書く。
@@ -142,7 +142,7 @@ fn thread_glob(repo: &mut Repo) {
 
 /// 自己試験: 互換層が道の形でスレッドを作る (`sleep` と同じ `thread` の下でも、スレッドを分ける関数は拒む)。
 fn thread_spawn(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/env.rs", "\npub(crate) fn split() {\n    let _ = std::thread::spawn(|| ());\n}\n");
+    repo.append("crates/sake/src/win/env/mod.rs", "\npub(crate) fn split() {\n    let _ = std::thread::spawn(|| ());\n}\n");
 }
 
 /// 自己試験: 原則を文書から外す。

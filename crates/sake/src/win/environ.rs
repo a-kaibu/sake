@@ -69,7 +69,7 @@ fn key(name: &[u8]) -> Vec<u8> {
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 fn read_text(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<Option<Vec<u8>>, Reply>, End> {
-    match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), MAX_TEXT.saturating_add(1)))? {
+    match abi::read_c_string(win.process, env, Va::new(addr), MAX_TEXT.saturating_add(1)).or_fault()? {
         Ok(text) => Ok(Ok(text)),
         Err(fault) => Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
     }
@@ -96,9 +96,7 @@ fn get_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
         // 収まらなければ、0 を含めた要る大きさを返し、何も書かない。
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    let mut text = value.clone();
-    text.push(0);
-    if let Err(reply) = abi::write_bytes(win, env, Va::new(buffer), &text).or_raise(at)? {
+    if let Err(reply) = abi::write_c_string(win.process, env, Va::new(buffer), value).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(length))
@@ -190,7 +188,7 @@ fn copy_out(win: &mut Windows, env: &mut Env<'_>, at: At, width: Width) -> Resul
     let Ok(base) = win.allocate(env, len, super::vm::Origin::Environment)? else {
         return win.fail(env, at.thread, WinError::NOT_ENOUGH_MEMORY, 0);
     };
-    env.mem(win.process, |mem| mem.write(base, &block))?.map_err(|_| state("環境の写しを書けない"))?;
+    abi::write_bytes(win.process, env, base, &block).or_fault()?.map_err(|_| state("環境の写しを書けない"))?;
     let blocks = match width {
         Width::Narrow => &mut win.environment.blocks,
         Width::Wide => &mut win.environment.wide_blocks,

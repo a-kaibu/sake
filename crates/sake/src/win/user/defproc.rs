@@ -122,7 +122,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
     let handle = Hwnd(hwnd);
     match message {
         WM_NCCREATE => {
-            let fields = match abi::read_value::<[u32; 12]>(win, env, Va::new(lparam)).or_fault()? {
+            let fields = match abi::read_value::<[u32; 12]>(win.process, env, Va::new(lparam)).or_fault()? {
                 Ok(fields) => fields,
                 Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
             };
@@ -147,7 +147,7 @@ pub(super) fn def_window_proc_a(win: &mut Windows, env: &mut Env<'_>, at: At, [h
         // 変われば WM_MOVE (クライアントの左上の画面の座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
         // 付け外しした SetMenu)。
         WM_WINDOWPOSCHANGED => {
-            let fields = match abi::read_value::<[u32; WINDOWPOS_WORDS]>(win, env, Va::new(lparam)).or_fault()? {
+            let fields = match abi::read_value::<[u32; WINDOWPOS_WORDS]>(win.process, env, Va::new(lparam)).or_fault()? {
                 Ok(fields) => fields,
                 Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
             };
@@ -330,7 +330,7 @@ fn nc_calc_size(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: Hwnd, wparam
     if wparam == 0 && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION {
         win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     }
-    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win, env, Va::new(lparam)).or_fault()? {
+    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(win.process, env, Va::new(lparam)).or_fault()? {
         Ok(fields) => fields.map(u32::cast_signed),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };

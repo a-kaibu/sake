@@ -54,7 +54,6 @@ tls-notified	crates/sake-lint/src/tls.rs
 trace-outputs	crates/sake-lint/src/outputs.rs
 translated-sees-all	crates/sake-lint/src/jit.rs
 translator-cost	crates/sake-lint/src/cost.rs
-unwind-record	crates/sake-lint/src/unwind_record.rs
 v8-first-call	crates/sake-lint/src/first_call.rs
 write-copy	crates/sake-lint/src/write_copy.rs
 x87-opcodes	crates/sake-lint/src/x87.rs

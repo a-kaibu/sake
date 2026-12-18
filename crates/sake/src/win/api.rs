@@ -206,7 +206,7 @@ pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(crate) fn read_rect_16(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
-    let bytes = match abi::read_value::<[u8; 16]>(win, env, Va::new(addr)).or_raise(at)? {
+    let bytes = match abi::read_value::<[u8; 16]>(win.process, env, Va::new(addr)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
     };
@@ -371,7 +371,7 @@ fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, leng
         Err(error) => return win.fail(env, at.thread, error, 0),
     };
     // NULL の受け取り先は、何も書かずに成功する (guest/vquery.golden の buffer.null)。
-    if info != 0 && env.mem(win.process, |mem| mem.write(Va::new(info), &answer.bytes()))?.is_err() {
+    if info != 0 && abi::write_bytes(win.process, env, Va::new(info), &answer.bytes()).or_fault()?.is_err() {
         return win.fail(env, at.thread, WinError::NOACCESS, 0);
     }
     Ok(Reply::Return(super::vm::BasicInfo::LEN))
@@ -387,7 +387,7 @@ fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, leng
 fn virtual_protect(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, protect, old]: [u32; 4]) -> Result<Reply, End> {
     match win.virtual_protect(env, addr, size, protect)? {
         Ok(before) => {
-            match abi::write_bytes(win, env, Va::new(old), &before.to_le_bytes()).or_raise(at)? {
+            match abi::write_bytes(win.process, env, Va::new(old), &before.to_le_bytes()).or_raise(at)? {
                 Ok(()) => Ok(Reply::Return(TRUE)),
                 Err(reply) => Ok(reply),
             }
@@ -395,7 +395,7 @@ fn virtual_protect(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, pr
         Err(error) => {
             // 実機は失敗でも受け取り先へ書く: 無効な指定は 0、確定していないページは PAGE_NOACCESS。
             let reported: u32 = match error { WinError::INVALID_PARAMETER => 0, WinError::INVALID_ADDRESS => 1, _ => 0 };
-            match abi::write_bytes(win, env, Va::new(old), &reported.to_le_bytes()).or_raise(at)? {
+            match abi::write_bytes(win.process, env, Va::new(old), &reported.to_le_bytes()).or_raise(at)? {
                 Ok(()) => win.fail(env, at.thread, error, FALSE),
                 Err(reply) => Ok(reply),
             }
@@ -456,7 +456,7 @@ fn transfer(
     pseudo(api, handle)?;
     // 転送量は、要求を出す前に呼び出し元のスレッドの中で 0 にする。
     let count = Va::new(count);
-    if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(count, 0))? {
+    if let Err(fault) = abi::write_u32(win.process, env, count, 0).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     let Some(object) = win.handles.get(Handle(handle)) else {
@@ -490,13 +490,13 @@ fn transfer(
     // カーネルは要求を受け付ける前にバッファの全体を確かめ、触れなければエラーを返す。
     let buffer = Va::new(buffer);
     let request = if reading {
-        if env.mem(win.process, |mem| mem.probe(buffer, host_len(len), Access::Write))?.is_err() {
+        if abi::probe(win.process, env, buffer, host_len(len), Access::Write).or_fault()?.is_err() {
             return win.fail(env, at.thread, WinError::NOACCESS, FALSE);
         }
         Request::Read { buffer, len }
     } else {
         let mut data = vec![0u8; host_len(len)];
-        if env.mem(win.process, |mem| mem.read(buffer, &mut data))?.is_err() {
+        if abi::read_into(win.process, env, buffer, &mut data).or_fault()?.is_err() {
             return win.fail(env, at.thread, WinError::NOACCESS, FALSE);
         }
         Request::Write { data }
@@ -770,7 +770,7 @@ fn create_thread(
     win.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
     if id_out != 0 {
         // ID は作成の後に呼び出し元のスレッドの中で書く。書けなければ、スレッドは動いたまま例外になる。
-        if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(id_out), id))? {
+        if let Err(fault) = abi::write_u32(win.process, env, Va::new(id_out), id).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
     }
@@ -798,7 +798,7 @@ fn get_exit_code_thread(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, c
     };
     let code = win.records.code(id).ok_or(state("スレッドのハンドルに記録が無い"))?.unwrap_or(STILL_ACTIVE);
     // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。
-    if let Err(fault) = env.mem(win.process, |mem| mem.write_u32(Va::new(code_out), code))? {
+    if let Err(fault) = abi::write_u32(win.process, env, Va::new(code_out), code).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     Ok(Reply::Return(TRUE))

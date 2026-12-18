@@ -112,7 +112,7 @@ fn create_bitmap(win: &mut Windows, env: &mut Env<'_>, _: At, [width, height, pl
         let total = mono_stride(width).saturating_mul(height);
         let mut bytes = Vec::new();
         for i in 0..total {
-            let Some(byte) = abi::read_vec(win, env, Va::new(data.checked_add(i).ok_or(state("画素のメモリ"))?), 1).or_none()? else { return Err(unsupported(API, "画素を読めない")) };
+            let Some(byte) = abi::read_vec(win.process, env, Va::new(data.checked_add(i).ok_or(state("画素のメモリ"))?), 1).or_none()? else { return Err(unsupported(API, "画素を読めない")) };
             bytes.push(byte.first().copied().unwrap_or(0));
         }
         apply_mono_bits(&mut device, &bytes);
@@ -227,7 +227,7 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
     if usage != DIB_RGB_COLORS {
         return Err(unsupported(API, "DIB_PAL_COLORS"));
     }
-    let header = abi::read_vec(win, env, Va::new(info), HEADER_LEN).or_unsupported(API, "読めない BITMAPINFO")?;
+    let header = abi::read_vec(win.process, env, Va::new(info), HEADER_LEN).or_unsupported(API, "読めない BITMAPINFO")?;
     if usize::try_from(header_word(&header, 0)) != Ok(HEADER_LEN) {
         return Err(unsupported(API, "BITMAPINFOHEADER 以外の見出し"));
     }
@@ -241,7 +241,7 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, bitmap, start, 
         _ => return Err(unsupported(API, "ビット数が 0 か 32 の BI_BITFIELDS 以外の形")),
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    abi::write_bytes(win, env, Va::new(at), &bytes).or_unsupported(API, "書けない BITMAPINFO")?;
+    abi::write_bytes(win.process, env, Va::new(at), &bytes).or_unsupported(API, "書けない BITMAPINFO")?;
     Ok(Reply::Return(lines.min(height)))
 }
 
@@ -280,7 +280,7 @@ fn get_device_gamma_ramp(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, ramp
         return Err(unsupported(API, "DC でないハンドル"));
     }
     let bytes: Vec<u8> = (0..RAMP_STEPS).flat_map(|step| u16::try_from((step % 256).saturating_mul(257)).unwrap_or(u16::MAX).to_le_bytes()).collect();
-    abi::write_bytes(win, env, Va::new(ramp), &bytes).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(win.process, env, Va::new(ramp), &bytes).or_unsupported(API, "書けない出力先")?;
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
 }
@@ -353,7 +353,7 @@ fn get_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, 
     let bytes = mono_bits(device);
     let total = bytes.len();
     let want = if count.cast_signed() < 0 { total } else { usize::try_from(count).unwrap_or(usize::MAX).min(total) };
-    if bits != 0 && want > 0 && abi::write_bytes(win, env, Va::new(bits), bytes.get(..want).unwrap_or(&[])).or_none()?.is_none() {
+    if bits != 0 && want > 0 && abi::write_bytes(win.process, env, Va::new(bits), bytes.get(..want).unwrap_or(&[])).or_none()?.is_none() {
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(u32::try_from(want).unwrap_or(0)))
@@ -379,7 +379,7 @@ fn set_bitmap_bits(win: &mut Windows, env: &mut Env<'_>, _: At, [bitmap, count, 
     let want = usize::try_from(count).unwrap_or(usize::MAX).min(total);
     let mut bytes = Vec::new();
     for i in 0..want {
-        let Some(byte) = abi::read_vec(win, env, Va::new(bits.checked_add(u32::try_from(i).unwrap_or(0)).ok_or(state("ビット列のメモリ"))?), 1).or_none()? else { return Err(unsupported(API, "読めないビット列")) };
+        let Some(byte) = abi::read_vec(win.process, env, Va::new(bits.checked_add(u32::try_from(i).unwrap_or(0)).ok_or(state("ビット列のメモリ"))?), 1).or_none()? else { return Err(unsupported(API, "読めないビット列")) };
         bytes.push(byte.first().copied().unwrap_or(0));
     }
     let Some(device) = win.gdi.device_mut(Hgdi(bitmap)) else {

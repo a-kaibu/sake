@@ -3,6 +3,7 @@
 //! ジョイスティックは一つもつながっていない (guest/joystick.golden の Windows 実機と同じ答え)。
 //! SDL 1.2 の SDL_SYS_JoystickInit は番号ごとに joyGetPosEx を呼び、成功した番号だけ数える。
 
+use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, api};
@@ -55,7 +56,7 @@ fn joy_get_dev_caps_a(win: &mut Windows, env: &mut Env<'_>, at: At, [id, caps, s
     }
     if size == JOYCAPS_SIZE {
         let zeros = vec![0u8; crate::guest::host_len(JOYCAPS_SIZE)];
-        if let Err(fault) = env.mem(win.process, |mem| mem.write(Va::new(caps), &zeros))? {
+        if let Err(fault) = abi::write_bytes(win.process, env, Va::new(caps), &zeros).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
     }
