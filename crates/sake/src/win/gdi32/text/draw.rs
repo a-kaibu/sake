@@ -10,11 +10,11 @@
 
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use super::api::dc_ref_of;
-use super::draw::{fill, paint, target};
-use super::surface::{Area, Region, Rgb};
-use super::text::{memfont_extra, memfont_of};
-use super::{Brush, Hgdi};
+use crate::win::gdi32::api::dc_ref_of;
+use crate::win::gdi32::draw::{fill, paint, draw_target};
+use crate::win::gdi32::surface::{Area, Region, Rgb};
+use crate::win::gdi32::text::{memfont_extra, memfont_of};
+use crate::win::gdi32::{Brush, Hgdi};
 use crate::end::End;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::{Env, Reply, Windows, WinError};
@@ -48,13 +48,13 @@ fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
 /// - 前: `cps` は符号位置の列
 /// - 拒む: 大きさが決まらなければ `None`
 /// - 後: 文字ごとの進みの列
-fn advances(font: &super::ttf::Ttf, logical: &super::font::Font, cps: &[u32], extra: i64, dx: Option<&[i32]>) -> Option<Vec<i64>> {
+fn advances(font: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, cps: &[u32], extra: i64, dx: Option<&[i32]>) -> Option<Vec<i64>> {
     let mut out = Vec::new();
     for (at, &c) in cps.iter().enumerate() {
         if let Some(dx) = dx {
             out.push(i64::from(dx.get(at).copied().unwrap_or(0)));
         } else {
-            let w = super::textfont::width(font, logical, c)?;
+            let w = crate::win::gdi32::text::truetype::width(font, logical, c)?;
             out.push(memfont_extra(w, extra));
         }
     }
@@ -112,7 +112,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     let extra = i64::from(attributes.extra);
     let adv = advances(ttf, logical, cps, extra, dx.as_deref()).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
     let width = adv.iter().try_fold(0i64, |a, &b| a.checked_add(b)).ok_or(unsupported(api, "大きすぎる幅"))?;
-    let m = super::textfont::metrics(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+    let m = crate::win::gdi32::text::truetype::metrics(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
     let height = m.first().copied().unwrap_or(0);
     let ascent = m.get(1).copied().unwrap_or(0);
     let align = attributes.align;
@@ -130,7 +130,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     }
     let (ox, oy) = (x.wrapping_add(dx0), y.wrapping_add(dy0));
 
-    let target = target(win, api, dc_handle)?;
+    let target = draw_target(win, api, dc_handle)?;
     let mut clip = target.clip.clone();
     if let Some(area) = clip_rect {
         let (l, t) = (area.left.wrapping_add(dx0), area.top.wrapping_add(dy0));
@@ -148,20 +148,20 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
         let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
         let (l, t) = (area.left.wrapping_add(dx0), area.top.wrapping_add(dy0));
         let (r, b) = (area.right.wrapping_add(dx0), area.bottom.wrapping_add(dy0));
-        fill(win, env, api, &target, Area { left: l, top: t, right: r, bottom: b }, Brush::Solid(back), super::draw::PATCOPY)?;
+        fill(win, env, api, &target, Area { left: l, top: t, right: r, bottom: b }, Brush::Solid(back), crate::win::gdi32::draw::PATCOPY)?;
     }
 
     // 文字の画素: ペンは文字ごとの進みで進む。
     let color = Rgb::from_colorref(attributes.text).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の文字の色"))?;
-    let raw = super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
+    let raw = crate::win::gdi32::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
     let mut set = std::collections::BTreeSet::new();
     if !cps.is_empty() {
         let (ttf, logical) = memfont_of(win, dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
-        let z = super::textfont::sized(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
-        let (lo, hi) = super::textfont::clip_rows(&z);
+        let z = crate::win::gdi32::text::truetype::sized(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
+        let (lo, hi) = crate::win::gdi32::text::truetype::clip_rows(&z);
         let mut pen = ox;
         for (at, &c) in cps.iter().enumerate() {
-            let px = super::textfont::glyph_pixels(ttf, logical, &z, c).ok_or(unsupported(api, "走査変換できないグリフ"))?;
+            let px = crate::win::gdi32::text::truetype::glyph_pixels(ttf, logical, &z, c).ok_or(unsupported(api, "走査変換できないグリフ"))?;
             for (i, j) in px {
                 if (lo..hi).contains(&j) {
                     set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));

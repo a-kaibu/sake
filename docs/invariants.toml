@@ -322,7 +322,7 @@ not_shown = "実機の比較は仮想の音声装置の上で、実際の音声�
 [[invariant]]
 id = "INPUT-1"
 statement = "ホストの入力は届いた時刻の順に機器の状態 (カーソル・非同期のキーの状態) を変え、キーはフォーカスのウィンドウの、マウスはカーソルの下のウィンドウのスレッドの入力の列へ入る。列のマウスの移動は続けば一つにまとまり、押し続けたキーの WM_KEYDOWN は繰り返しの数へまとまる。同期のキーの状態は取り出したキーのメッセージまでで変わり、切り替えは離した状態から押したときにだけ反転する。活性化・非活性化・フォーカスで送るメッセージの順は Windows 実機と同じで、手続きが既定の処理へ渡さなくてもフォーカスは移る。"
-owner = "crates/sake/src/win/user32/input.rs"
+owner = "crates/sake/src/win/user32/input/mod.rs"
 types = "ホストの入力は InputEvent の網羅した match (Vk・Scan・Button は newtype と列挙)。送る列は Step と Effect の列挙で、続きは Then::Sequence・Then::Retrieve。取り出しの段階は Stage (Fresh・Hitting・Cursoring)。INPUT は名前のある欄 (KeybdInput・MouseInput) に分けてから読む。sake が送るメッセージは全て DefWindowProcA が扱い (lint user-default)、列への書き込みは列を作る msg::queue を通す (lint user-queue-writes)。"
 tests = [
     "crates/sake/tests/input.rs::the_input_scenario_matches_windows",

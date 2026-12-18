@@ -1,6 +1,6 @@
 //! FillRgn・PaintRgn・InvertRgn・FrameRgn の描画先と領域の扱い。
 
-use super::{Area, At, DcState, End, Env, Hgdi, PATCOPY, Region, Reply, Target, Windows, fill, paint, pattern, selected_brush, state, target, unsupported};
+use super::{Area, At, DcState, End, Env, Hgdi, PATCOPY, Region, Reply, Target, Windows, fill, paint, pattern, selected_brush, state, draw_target, unsupported};
 
 /// # 契約
 /// - 前: なし
@@ -10,7 +10,7 @@ fn region_target<'a>(win: &'a Windows, api: &'static str, dc: u32, rgn: u32) -> 
     if dc == 0 || rgn == 0 {
         return Ok(None);
     }
-    let target = target(win, api, dc)?;
+    let target = draw_target(win, api, dc)?;
     let region = win.gdi.region(Hgdi(rgn)).ok_or(unsupported(api, "領域でないハンドル"))?;
     Ok(Some((target, region)))
 }

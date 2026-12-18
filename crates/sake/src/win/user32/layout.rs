@@ -4,7 +4,7 @@
 //! 区別しないものに直す。仮想キーから走査コードへは、走査コードの表で先に現れる走査コードか、無ければ
 //! 他の表の走査コード (guest/keyboard.golden)。
 
-use super::keys::{sides, us_char, Keys};
+use super::input::keys::{sides, us_char, Keys};
 use crate::host::{Scan, Vk};
 
 /// 走査コード (拡張キーでない) と、その左右を区別する仮想キー (kbdus の走査コードの表、テンキーは

@@ -1,6 +1,6 @@
 //! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
-use super::{Filter, Hwnd, Point, Rect, Target, frame::Insets, keys, monitors, rects};
+use super::{Filter, Hwnd, Point, Rect, Target, frame::Insets, input::keys, monitors, rects};
 use crate::host::Vk;
 
 /// # 契約

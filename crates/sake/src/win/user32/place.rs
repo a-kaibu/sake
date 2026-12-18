@@ -8,7 +8,7 @@
 //! 送る。見せた後で、DWM の WM_DWMNCRENDERINGCHANGED が届く。
 
 use super::input::{OTHER_APP_THREAD, SWP_ZORDER, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deliver};
-use super::input_api::OTHER_APP_WINDOW;
+use super::input::api::OTHER_APP_WINDOW;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Hwnd, Rect};
 use crate::end::End;

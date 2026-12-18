@@ -2,7 +2,7 @@
 //! EnumFontFamiliesExA の呼び戻しで、フォントの名前の項目を「フォント」のポップアップの「デフォルト」の前に足す)。
 //!
 //! Windows 実機 (guest/insertmenu.golden、1252 の画面) で測った規則:
-//! - InsertMenuItemA(MIIM_ID | MIIM_TYPE、MFT_STRING) は番号 (MF_BYCOMMAND) なら、その項目 ([`super::menu::Menus::find_command`]
+//! - InsertMenuItemA(MIIM_ID | MIIM_TYPE、MFT_STRING) は番号 (MF_BYCOMMAND) なら、その項目 ([`crate::win::user32::menu::Menus::find_command`]
 //!   の順で最初のもの、ポップアップの中も) の前に、無い番号なら渡したメニューの最後に足す。位置なら、その位置の前に、
 //!   項目の数以上の位置 (-1 も) なら最後に足す。名前は最初の NUL まで (cch は見ない。短くても 0 でも名前の全て)。
 //!   TRUE を返し、最後のエラーは変えず、メニューのあるウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ
@@ -16,7 +16,7 @@
 //! NULL の入れ物と 0 でない大きさ (実機は例外)、1252 の表に無い他の文字、932 で CP932 として正しくない名前など) は `Unsupported`。
 
 use crate::win::abi::{self, Guest};
-use super::menu::{Item, Target};
+use crate::win::user32::menu::{Item, Target};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
@@ -96,7 +96,7 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
     let Ok([size, mask, kind, _, id, _, _, _, _, name, _]) = abi::read_value::<[u32; INFO_WORDS]>(win.process, env, Va::new(info)).or_fault()? else {
         return Err(unsupported(API, "読めない MENUITEMINFOA"));
     };
-    if let Some(reply) = super::menustate::refuse_size(win, env, at, API, menu, size)? {
+    if let Some(reply) = crate::win::user32::menu::state::refuse_size(win, env, at, API, menu, size)? {
         return Ok(reply);
     }
     if win.user.menus.get(menu).is_none() {

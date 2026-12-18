@@ -2,13 +2,13 @@
 //!
 //! SDL 1.2 はボタンを押すと SetCapture し、全て離すと ReleaseCapture する (guest/capture.golden)。
 //! 捕まえたウィンドウはポインタがどこにあってもマウスのメッセージを受け、当たりもカーソルも
-//! 確かめない ([`super::input::Kind::Mouse`] の `captured`)。ただしボタンを押していなければ、このアプリの
+//! 確かめない ([`crate::win::user32::input::Kind::Mouse`] の `captured`)。ただしボタンを押していなければ、このアプリの
 //! どのウィンドウの上でもない所の動きは届かない。捕まえていたウィンドウには、同じウィンドウを捕まえ直しても
 //! WM_CAPTURECHANGED (0、新しく捕まえたウィンドウ) を送る。捕まえが替わると、カーソルの位置の WM_MOUSEMOVE を
 //! 新しい宛先へ積む (Windows 実機: ReleaseCapture の後でカーソルの下のウィンドウが受ける)。
 
-use super::Hwnd;
-use super::seq::{self, Done, Send, Step};
+use crate::win::user32::Hwnd;
+use crate::win::user32::seq::{self, Done, Send, Step};
 use crate::end::End;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
 use crate::win::{Env, Reply, Windows};
@@ -29,13 +29,13 @@ const WM_CAPTURECHANGED: u32 = 0x0215;
 /// # 契約
 /// - 前: なし
 /// - 拒む: 手順を積めなければ `End`
-/// - 後: 捕まえを `next` にし、カーソルの位置の WM_MOUSEMOVE を宛先があれば積み ([`super::input::mouse_move`])、前に捕まえていたウィンドウ (`next` と同じでも) へ WM_CAPTURECHANGED (0、`next`) を送ってから `value` を返す @test(the_capture_scenario_translated_matches_windows)
+/// - 後: 捕まえを `next` にし、カーソルの位置の WM_MOUSEMOVE を宛先があれば積み ([`crate::win::user32::input::mouse_move`])、前に捕まえていたウィンドウ (`next` と同じでも) へ WM_CAPTURECHANGED (0、`next`) を送ってから `value` を返す @test(the_capture_scenario_translated_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 捕まえを替えた後で積むか手順を積む途中で止まる
 /// - 順序: 捕まえを替えてから WM_MOUSEMOVE を積み、WM_CAPTURECHANGED を送る
 fn change(win: &mut Windows, env: &mut Env<'_>, at: At, next: Option<Hwnd>, value: u32) -> Result<Reply, End> {
     let previous = std::mem::replace(&mut win.user.desktop.capture, next);
-    super::input::mouse_move(win, env)?;
+    crate::win::user32::input::mouse_move(win, env)?;
     match previous {
         Some(lost) => {
             let send = Send::values(lost, WM_CAPTURECHANGED, 0, next.map_or(0, |hwnd| hwnd.0));

@@ -3,7 +3,7 @@
 use crate::win::abi::{self, Guest};
 use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_w, require_ansi};
 use super::defproc::def_window_proc_a;
-use super::input_api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
+use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
 use super::msg::{dispatch_message_a, get_message_a, kill_timer, peek_message_a, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
 use super::{Hwnd, Life, Rect, Window, class_key};
@@ -541,7 +541,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::D3dEnumFormats { target, ctx, next } => crate::win::ddraw::d3d::returned_formats(win, env, thread, target, ctx, next, result),
         Then::DDrawEnumSurfaces { target, ctx, rest } => crate::win::ddraw::query::enum_surfaces_returned(win, env, target, ctx, rest, result),
         Then::DDrawEnumModes { target, ctx, next } => crate::win::ddraw::query::enum_modes_returned(win, env, target, ctx, next, result),
-        Then::Fonts => crate::win::gdi32::fontlist::returned(win, thread, result),
+        Then::Fonts => crate::win::gdi32::text::fontlist::returned(win, thread, result),
         Then::Retrieve(retrieve) => super::retrieve::returned(win, env, thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
     }

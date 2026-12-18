@@ -2,11 +2,11 @@
 //! GetKeyboardState・MapVirtualKeyExA・ToAsciiEx・ToUnicode・GetKeyboardType)。
 //!
 //! 配列は米国の配列 (kbdus、HKL 0x04090409、名前 "00000409") の一つだけで、全てのスレッドが使う。
-//! 文字は [`super::keys::us_char`]、走査コードは [`super::layout`] (guest/keyboard.golden)。
+//! 文字は [`crate::win::user32::input::keys::us_char`]、走査コードは [`crate::win::user32::layout`] (guest/keyboard.golden)。
 
 use crate::win::abi::{self, Guest};
-use super::keys::{Keys, us_char};
-use super::layout::{Mapping, map};
+use crate::win::user32::input::keys::{Keys, us_char};
+use crate::win::user32::layout::{Mapping, map};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::Vk;

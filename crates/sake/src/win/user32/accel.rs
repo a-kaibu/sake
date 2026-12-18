@@ -21,7 +21,7 @@
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use super::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
+use super::input::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
 use super::menu::Target;
 use super::rescursor::{resource_key, table_bytes};
 use super::Hwnd;
@@ -381,7 +381,7 @@ fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, 
     let Some(cmd) = matching(rows, input)? else {
         return Ok(Reply::Return(0));
     };
-    if super::menus::SYSTEM_ITEMS.contains(&cmd) {
+    if super::menu::system::SYSTEM_ITEMS.contains(&cmd) {
         return Err(unsupported(API, "システムメニューの番号"));
     }
     if window.style & (WS_DISABLED | WS_MINIMIZE) != 0 {

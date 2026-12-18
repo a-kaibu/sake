@@ -8,7 +8,7 @@
 
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use super::{Bitmap, Brush, Hgdi, Life, Object, Surface, device, font, palette, pen};
+use super::{Bitmap, Brush, Hgdi, Life, Object, Surface, device, palette, pen, text::font};
 use crate::end::End;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::error::WinError;

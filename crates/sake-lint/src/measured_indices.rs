@@ -28,7 +28,7 @@ const ICONS_RS: &str = "crates/sake/src/win/user32/icons.rs";
 const SPI_RS: &str = "crates/sake/src/win/user32/spi.rs";
 const MONITORS_RS: &str = "crates/sake/src/win/user32/monitors.rs";
 const USER_API_RS: &str = "crates/sake/src/win/user32/api.rs";
-const MENUS_RS: &str = "crates/sake/src/win/user32/menus.rs";
+const MENUS_RS: &str = "crates/sake/src/win/user32/menu/system.rs";
 const DEFPROC_RS: &str = "crates/sake/src/win/user32/defproc.rs";
 const DYNAMIC_RS: &str = "crates/sake/src/win/kernel32/dynamic.rs";
 const OEM_RS: &str = "crates/sake/src/win/user32/bytemap.rs";
@@ -49,7 +49,7 @@ const RESCURSOR_RS: &str = "crates/sake/src/win/user32/rescursor.rs";
 const OBJECT_RS: &str = "crates/sake/src/win/gdi32/object.rs";
 const FINDRES_RS: &str = "crates/sake/src/win/kernel32/findres.rs";
 const ATTRS_RS: &str = "crates/sake/src/win/gdi32/attrs.rs";
-const FONTLIST_RS: &str = "crates/sake/src/win/gdi32/fontlist.rs";
+const FONTLIST_RS: &str = "crates/sake/src/win/gdi32/text/fontlist.rs";
 const GDI_API_RS: &str = "crates/sake/src/win/gdi32/api.rs";
 
 /// 在るべき行の断片と、無いときの誤り。

@@ -103,7 +103,7 @@ pub(crate) fn skipped_focus(repo: &mut Repo) {
 /// ウィンドウの構造体。
 pub(crate) const WINDOW_RS: &str = "crates/sake/src/win/user32/mod.rs";
 /// GDI の描画。
-pub(crate) const DRAW_RS: &str = "crates/sake/src/win/gdi32/draw.rs";
+pub(crate) const DRAW_RS: &str = "crates/sake/src/win/gdi32/draw/mod.rs";
 /// PE の解析。
 pub(crate) const PE_RS: &str = "crates/sake/src/pe.rs";
 /// イメージの配置。

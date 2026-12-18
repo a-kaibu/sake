@@ -1,18 +1,18 @@
 # 意図した写し: 種類<TAB>場所 (パス#名前、空白で区切る)<TAB>理由。sake-lint の dup が照合する。
 fragment	crates/sake/src/win/ddraw/api.rs#wanted crates/sake/src/win/ddraw/api.rs#wanted	連鎖の記述と通常の面の記述はフラグの組と caps の表が違う別の解釈で、検査の順序が同じ形になるのは意図した写し。共通にすると分岐が増えて読めない
 fragment	crates/sake/src/win/gdi32/api.rs#create_dib_pattern_brush_pt crates/sake/src/win/gdi32/api.rs#create_dib_section	DIB の見出しの検査は同じ規則だが、片方はビットマップを作り、片方は見出しの後ろに続く画素を読んでブラシを作る。使う値 (色表の扱い・大きさの検査) が違うので、共通にすると分岐が増えて読めない。意図した写し
-fragment	crates/sake/src/win/gdi32/draw.rs#bit_blt crates/sake/src/win/gdi32/draw.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
+fragment	crates/sake/src/win/gdi32/draw/blit.rs#bit_blt crates/sake/src/win/gdi32/draw/blit.rs#stretch_blt	共通の入り口は blit_entry に抽出済みで、残りの形は ROP を転送先に写す骨格が転送ごとに並行するだけ (写す中身は伸縮の写像で別)
 fragment	crates/sake/src/win/gdi32/blend.rs#gdi_alpha_blend crates/sake/src/win/gdi32/blend.rs#gdi_transparent_blt	画素の並びは blend_spots に抽出済みで、残りの形は画素ごとに書く骨格が転送ごとに並行するだけ (合成と鍵の規則は別)。意図した写し
-fragment	crates/sake/src/win/gdi32/draw.rs#draw_arc_shape crates/sake/src/win/gdi32/draw.rs#rectangle crates/sake/src/win/gdi32/draw.rs#round_rect	入り口 (NULL の検査・DC・ペンとブラシの用意) は図形ごとに並行するだけで、画素の選び方は別。意図した写し
-fragment	crates/sake/src/win/gdi32/draw.rs#fill_fixed_rows_pattern crates/sake/src/win/gdi32/draw.rs#scan_fill	行や区間の両端の間を模様で塗る骨格は共通だが、fill_fixed_rows_pattern は 28.4 の走査の区間を一度に塗り、scan_fill は多角形の辺との有理数の交点を画素ごとに塗る。意図した写し
-fragment	crates/sake/src/win/gdi32/draw.rs#polygon crates/sake/src/win/gdi32/draw.rs#polyline	入り口 (NULL の検査・個数の検査・DC・ペンの用意) は点の列を扱う関数に共通の骨格で、点の使い方 (塗りと線) は別。意図した写し
+fragment	crates/sake/src/win/gdi32/draw/shape.rs#draw_arc_shape crates/sake/src/win/gdi32/draw/shape.rs#rectangle crates/sake/src/win/gdi32/draw/shape.rs#round_rect	入り口 (NULL の検査・DC・ペンとブラシの用意) は図形ごとに並行するだけで、画素の選び方は別。意図した写し
+fragment	crates/sake/src/win/gdi32/draw/shape.rs#fill_fixed_rows_pattern crates/sake/src/win/gdi32/draw/polygon.rs#scan_fill	行や区間の両端の間を模様で塗る骨格は共通だが、fill_fixed_rows_pattern は 28.4 の走査の区間を一度に塗り、scan_fill は多角形の辺との有理数の交点を画素ごとに塗る。意図した写し
+fragment	crates/sake/src/win/gdi32/draw/polygon.rs#polygon crates/sake/src/win/gdi32/draw/line.rs#polyline	入り口 (NULL の検査・個数の検査・DC・ペンの用意) は点の列を扱う関数に共通の骨格で、点の使い方 (塗りと線) は別。意図した写し
 fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi32/regions/scanline/tests.rs#naive_crossings_at	試験の参照実装は本実装とは独立に全ての辺を毎行調べる。AET の最適化を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
 fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/src/win/gdi32/regions/scanline/tests.rs#naive_polygon_rows	試験の参照実装は本実装とは独立に全ての辺を毎行調べ、行を縦に繋げない。AET と行の併合を参照へ共通化するとオラクルが実装の間違いをそのまま受け継ぐので、意図した写し
-fragment	crates/sake/src/win/gdi32/draw.rs#poly_polygon crates/sake/src/win/gdi32/draw.rs#polygon	入り口 (NULL の検査と DC とペンとブラシの用意) と scan_fill・draw_loop への委譲は描くものの個数が違うだけで並行する。走査と辺の描画は scan_fill と draw_loop に抽出済みで、残りは小さい骨格。意図した写し
-fragment	crates/sake/src/win/gdi32/draw.rs#polyline crates/sake/src/win/gdi32/draw.rs#polyline_to	入り口 (NULL の検査と DC とペンの色の用意と点の列の読み出し) は線の引き方が同じで並行するだけで、始点と位置の扱いが違う。小さい断片なので共通にすると読めない。意図した写し
-fragment	crates/sake/src/win/gdi32/font.rs#create_font_a crates/sake/src/win/gdi32/font.rs#create_font_indirect_a	入り口 (NULL の検査と読み出しとメモリフォントの対応づけと挿入) は同じ骨格だが、片方は引数から LOGFONT を組み立て、片方は読むだけ。意図した写し
-fragment	crates/sake/src/win/gdi32/ttf.rs#simple_glyph crates/sake/src/win/gdi32/ttf.rs#simple_glyph	グリフの点の x と y の読み出しは同じフラグの規則の座標ごとの並行で、圧縮の仕組み上同じ形になる。意図した写し
-fragment	crates/sake/src/win/gdi32/textdraw.rs#draw_text crates/sake/src/win/gdi32/textdraw.rs#draw_text	描画の中で、切る矩形と背景の矩形を装置の座標にずらす断片は同じ変換の並行。小さい断片なので共通にすると読めない。意図した写し
+fragment	crates/sake/src/win/gdi32/draw/polygon.rs#poly_polygon crates/sake/src/win/gdi32/draw/polygon.rs#polygon	入り口 (NULL の検査と DC とペンとブラシの用意) と scan_fill・draw_loop への委譲は描くものの個数が違うだけで並行する。走査と辺の描画は scan_fill と draw_loop に抽出済みで、残りは小さい骨格。意図した写し
+fragment	crates/sake/src/win/gdi32/draw/line.rs#polyline crates/sake/src/win/gdi32/draw/line.rs#polyline_to	入り口 (NULL の検査と DC とペンの色の用意と点の列の読み出し) は線の引き方が同じで並行するだけで、始点と位置の扱いが違う。小さい断片なので共通にすると読めない。意図した写し
+fragment	crates/sake/src/win/gdi32/text/font.rs#create_font_a crates/sake/src/win/gdi32/text/font.rs#create_font_indirect_a	入り口 (NULL の検査と読み出しとメモリフォントの対応づけと挿入) は同じ骨格だが、片方は引数から LOGFONT を組み立て、片方は読むだけ。意図した写し
+fragment	crates/sake/src/win/gdi32/text/ttf.rs#simple_glyph crates/sake/src/win/gdi32/text/ttf.rs#simple_glyph	グリフの点の x と y の読み出しは同じフラグの規則の座標ごとの並行で、圧縮の仕組み上同じ形になる。意図した写し
+fragment	crates/sake/src/win/gdi32/text/draw.rs#draw_text crates/sake/src/win/gdi32/text/draw.rs#draw_text	描画の中で、切る矩形と背景の矩形を装置の座標にずらす断片は同じ変換の並行。小さい断片なので共通にすると読めない。意図した写し
 fragment	crates/sake/src/win/gdi32/device.rs#get_bitmap_bits crates/sake/src/win/gdi32/device.rs#set_bitmap_bits	ビットマップのオブジェクトの確かめと白黒の検査とバイト数の計算は読み書きで並行するだけ。小さい骨格。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/enumerate.rs#enum_devices crates/sake/src/win/ddraw/d3d/enumerate.rs#enum_zbuffer_formats	列挙の入口は呼び返しの検査と最初の呼び出しという同じ骨格だが、渡す値と個数が違う。意図した写し
 fragment	crates/sake/src/win/ddraw/d3d/draw.rs#draw_tl_primitive crates/sake/src/win/ddraw/d3d/xyz.rs#draw_xyz_primitive	TLVERTEX と XYZRHW の入口は頂点を読み索引で並べ替えて render へ渡す骨格が並行するだけで、頂点の形式と変換の有無が違う。意図した写し
@@ -23,4 +23,4 @@ fragment	crates/sake/src/win/ddraw/surface.rs#get_surface_desc crates/sake/src/w
 exact	crates/sake/src/win/ddraw/api.rs#guid crates/sake/src/win/dsound/api.rs#guid	GUID の小さい端の並べ方は COM の規格そのもので、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 exact	crates/sake/src/win/ddraw/api.rs#write_out crates/sake/src/win/dsound/api.rs#dwrite	ゲストメモリへの書き出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
 fragment	crates/sake/src/win/ddraw/api.rs#read_in crates/sake/src/win/dsound/api.rs#dread	ゲストメモリの読み出しは同じ低水準の形だが、ddraw と dsound の境界を跨いだ共用にすると独立したモジュールが互いの内部へ依存する。意図した写し
-fragment	crates/sake/src/win/gdi32/draw.rs#line_to crates/sake/src/win/gdi32/draw.rs#rectangle	入り口 (NULL の検査・DC・ペンの用意と座標の読み出し) は線と矩形に共通の骨格で、線を引くか矩形を塗るかの本体は別。意図した写し
+fragment	crates/sake/src/win/gdi32/draw/line.rs#line_to crates/sake/src/win/gdi32/draw/shape.rs#rectangle	入り口 (NULL の検査・DC・ペンの用意と座標の読み出し) は線と矩形に共通の骨格で、線を引くか矩形を塗るかの本体は別。意図した写し

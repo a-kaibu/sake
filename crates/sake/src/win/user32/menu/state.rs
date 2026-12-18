@@ -3,7 +3,7 @@
 //!
 //! Windows 実機 (guest/menustate.golden) で測った規則:
 //! - 番号で探す (MF_BYCOMMAND) ときは、位置の順に見て、サブメニューの項目はその中 (入れ子も) を先に探す
-//!   ([`super::menu::Menus::find_command`])。
+//!   ([`crate::win::user32::menu::Menus::find_command`])。
 //! - GetMenuState は番号の項目なら印 (MF_CHECKED か 0)、位置で読むサブメニューの項目なら項目の数を 8 ビット左へずらして
 //!   MF_POPUP を足したもの。無い番号と範囲の外の位置は -1 で、最後のエラーは変えない。メニューでないハンドルは -1 と
 //!   ERROR_INVALID_MENU_HANDLE。
@@ -19,7 +19,7 @@
 
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use super::menu::Target;
+use crate::win::user32::menu::Target;
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -48,7 +48,7 @@ const MISSING: u32 = u32::MAX;
 /// MENUITEMINFOA の fMask の MIIM_STATE。
 const MIIM_STATE: u32 = 0x0001;
 /// 受ける MENUITEMINFOA の大きさ (WINVER 0x0400 の 44 と 0x0500 の 48)。
-pub(super) const INFO_SIZES: [u32; 2] = [44, 48];
+pub(in crate::win::user32) const INFO_SIZES: [u32; 2] = [44, 48];
 /// MENUITEMINFOA の読む語 (cbSize・fMask・fType・fState)。
 const INFO_HEAD: usize = 4;
 
@@ -154,7 +154,7 @@ fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, ite
 /// - 後: 44 と 48 なら `None`。他は ERROR_INVALID_PARAMETER と FALSE の答え @test(sake::menustate menustate::the_default_host_matches_windows) @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-pub(super) fn refuse_size(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, menu: u32, size: u32) -> Result<Option<Reply>, End> {
+pub(in crate::win::user32) fn refuse_size(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, menu: u32, size: u32) -> Result<Option<Reply>, End> {
     if INFO_SIZES.contains(&size) {
         return Ok(None);
     }

@@ -12,17 +12,12 @@ pub(crate) mod attrs;
 pub mod device;
 mod draw;
 pub(crate) use draw::erase_background;
-pub mod font;
-pub mod fontlist;
 pub mod object;
 pub mod palette;
 pub mod pen;
 pub mod regions;
 pub mod surface;
 pub(crate) mod text;
-pub mod ttf;
-pub(crate) mod textdraw;
-pub(crate) mod textfont;
 pub(crate) mod wide;
 
 pub(crate) use draw::{fill_rect, frame_rect, invert_rect};
@@ -34,7 +29,7 @@ use kome::ThreadId;
 
 use crate::guest::Va;
 use crate::win::user32::Hwnd;
-use font::Font;
+use text::font::Font;
 use pen::Pen;
 use surface::{Layout, Quad, Region, Rgb};
 
@@ -297,11 +292,11 @@ pub struct Gdi {
     objects: BTreeMap<Hgdi, Object>,
     next: u32,
     /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
-    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<fontlist::Walk>>,
+    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::Walk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
     /// AddFontMemResourceEx で登録したフォント (ハンドルと読んだフォント)。同じフォントを重ねて登録できる (参照で数える)。
-    pub(crate) memfonts: Vec<(u32, ttf::Ttf)>,
+    pub(crate) memfonts: Vec<(u32, text::ttf::Ttf)>,
     /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
     pub(crate) next_memfont: u32,
 }
