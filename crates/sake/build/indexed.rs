@@ -3,8 +3,8 @@
 //!
 //! 表は実機の出力だけから作り、推測で埋めない。出力が表の形に収まらなければ (同じ実行の中で値が
 //! 変わる番号、測った範囲の抜けや重なり、DC の種類で違う値、最後のエラーを変える GetDeviceCaps の番号)、
-//! ビルドを失敗させる。表の形は crates/sake/src/win/user/frame.rs の `Metric` と
-//! crates/sake/src/win/gdi/device.rs の `DEVICE_CAPS` と同じ。
+//! ビルドを失敗させる。表の形は crates/sake/src/win/user32/frame.rs の `Metric` と
+//! crates/sake/src/win/gdi32/device.rs の `DEVICE_CAPS` と同じ。
 //!
 //! guest/metrics.golden の行 (書き方は guest/metrics.c):
 //! - fresh.I=E0 E1 E2: 新しいスレッドで番号 0、番号 I、もう一度番号 I を呼んだ後の最後のエラー。最初の行の E0 だけが 0

@@ -127,6 +127,14 @@ def baseline(ref):
     return implementation(read)[0]
 
 
+def identity(kind, name):
+    # 試験は binary と関数の名前で同じものとみなす。モジュールの改名・移動 (win::user → win::user32) では消えたことにしない。
+    if kind != "test":
+        return name
+    binary, _, path = name.partition(" ")
+    return (binary, path.rsplit("::", 1)[-1])
+
+
 def lint(current, previous):
     # 既存分も一度検査を登録したら、他の API で件数を埋め合わせることはできない。
     errors = []
@@ -138,8 +146,10 @@ def lint(current, previous):
         if old is None:
             continue
         for kind, names in old.coverage().items():
-            for name in sorted(names - now[kind]):
-                errors.append(f"{api}: {kind} の登録が消えた ({name})")
+            kept = {identity(kind, name) for name in now[kind]}
+            for name in sorted(names):
+                if identity(kind, name) not in kept:
+                    errors.append(f"{api}: {kind} の登録が消えた ({name})")
     if errors:
         raise ValueError("docs/api-evidence.toml の検査不足\n" + "\n".join(errors))
 
@@ -171,6 +181,26 @@ def report(repo, apis, harnesses):
     (OUT / "kikizake-clauses.tsv").write_text("\n".join(clauses) + "\n", encoding="utf-8")
 
 
+def self_test():
+    # 改名だけなら消えたことにせず、関数が消えれば検出する。
+    class Fake:
+        def __init__(self, tests):
+            self.contract = "c"
+            self.tests = set(tests)
+
+        def coverage(self):
+            return {"kani": {"proof"}, "test": self.tests, "clauses": set()}
+
+    old = {"user32!SetRect": Fake(["sake win::user::geometry_tests::exhaustive_rect_sets"])}
+    lint({"user32!SetRect": Fake(["sake win::user32::geometry_tests::exhaustive_rect_sets"])}, old)
+    for broken in (["sake win::user32::geometry_tests::exhaustive_rect_unions"], ["other win::user::geometry_tests::exhaustive_rect_sets"]):
+        try:
+            lint({"user32!SetRect": Fake(broken)}, old)
+        except ValueError:
+            continue
+        raise ValueError(f"自己試験: 消えた試験 {broken} を検出しない")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", type=Path, nargs="?", help="TSV を出力する場合の kikizake リポジトリ")
@@ -179,6 +209,7 @@ if __name__ == "__main__":
     mode.add_argument("--strict", action="store_true", help="既存分を含め全 API の Kani 登録を要求")
     args = parser.parse_args()
     try:
+        self_test()
         apis, harnesses = implementation(working_copy)
         if args.repo:
             report(args.repo.resolve(), apis, harnesses)

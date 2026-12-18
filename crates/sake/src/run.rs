@@ -593,11 +593,11 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let now = self.kernel.now();
         while let Some(event) = self.host.input(now) {
             self.note_input(&event);
-            crate::win::user::input::inject(win, &mut self.env(), event)?;
+            crate::win::user32::input::inject(win, &mut self.env(), event)?;
         }
         while let Some((_, event)) = self.inputs.pop_front_if(|(at, _)| *at <= now) {
             self.note_input(&event);
-            crate::win::user::input::inject(win, &mut self.env(), event)?;
+            crate::win::user32::input::inject(win, &mut self.env(), event)?;
         }
         Ok(())
     }

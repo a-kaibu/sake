@@ -1,6 +1,6 @@
 # 実装している Win32 の関数の台帳。
 #
-# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs・user/api.rs・gdi/api.rs・winmm/api.rs・ddraw/api.rs の APIS) か、COM の仮想関数の表 (ddraw/vtables.rs の Slot::Api) の一行に対応する。sake-lint の
+# 一つの [[api]] が crates/sake/src/win/ の関数の表 (api.rs・user32/api.rs・gdi32/api.rs・winmm/api.rs・ddraw/api.rs の APIS) か、COM の仮想関数の表 (ddraw/vtables.rs の Slot::Api) の一行に対応する。sake-lint の
 # api-ledger が、名前の一致と、実装が「扱わない使い方」として止める全ての場合が
 # unsupported に載っていることを確かめる。
 #

@@ -65,7 +65,7 @@ fn fill_region(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc: u32,
 /// - 後: 領域の矩形を論理の座標から装置の座標にし、ブラシで PATCOPY して 1。NULL なら 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `fill` に従う
-pub(in crate::win::gdi) fn fill_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, brush]: [u32; 3]) -> Result<Reply, End> {
+pub(in crate::win::gdi32) fn fill_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, brush]: [u32; 3]) -> Result<Reply, End> {
     fill_region(win, env, "FillRgn", dc, rgn, Some(Hgdi(brush)))
 }
 
@@ -75,7 +75,7 @@ pub(in crate::win::gdi) fn fill_rgn(win: &mut Windows, env: &mut Env<'_>, _: At,
 /// - 後: 領域を DC の選んであるブラシで PATCOPY して 1。NULL なら 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `fill` に従う
-pub(in crate::win::gdi) fn paint_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn]: [u32; 2]) -> Result<Reply, End> {
+pub(in crate::win::gdi32) fn paint_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn]: [u32; 2]) -> Result<Reply, End> {
     fill_region(win, env, "PaintRgn", dc, rgn, None)
 }
 
@@ -85,7 +85,7 @@ pub(in crate::win::gdi) fn paint_rgn(win: &mut Windows, env: &mut Env<'_>, _: At
 /// - 後: 領域の画素を反転して 1。NULL なら 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 読み書きの途中で止まる
-pub(in crate::win::gdi) fn invert_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn]: [u32; 2]) -> Result<Reply, End> {
+pub(in crate::win::gdi32) fn invert_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "InvertRgn";
     let Some((target, region)) = region_target(win, API, dc, rgn)? else {
         return Ok(Reply::Return(0));
@@ -104,7 +104,7 @@ pub(in crate::win::gdi) fn invert_rgn(win: &mut Windows, env: &mut Env<'_>, _: A
 /// - 後: 領域の縁をブラシで塗って 1。縁は領域の画素で、左右 w・上下 h 以内の近傍に領域の外があるもの (guest/gdirgn2.golden)。NULL なら 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 読み書きの途中で止まる
-pub(in crate::win::gdi) fn frame_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, brush, w, h]: [u32; 5]) -> Result<Reply, End> {
+pub(in crate::win::gdi32) fn frame_rgn(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rgn, brush, w, h]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "FrameRgn";
     let Some((target, region)) = region_target(win, API, dc, rgn)? else {
         return Ok(Reply::Return(0));

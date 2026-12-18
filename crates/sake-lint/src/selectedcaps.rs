@@ -8,7 +8,7 @@ use crate::pinned::body;
 use crate::{Repo, Report, Rule};
 
 /// GetDeviceCaps。
-const DEVICE: &str = "crates/sake/src/win/gdi/device.rs";
+const DEVICE: &str = "crates/sake/src/win/gdi32/device.rs";
 /// 表を作る所。
 const INDEXED: &str = "crates/sake/build/indexed.rs";
 /// 表を作る前に確かめる行。

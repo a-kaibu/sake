@@ -21,8 +21,8 @@ use super::{Hwnd, input};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::gdi::Hgdi;
-use crate::win::gdi::surface::{Area, Region};
+use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::surface::{Area, Region};
 use crate::win::{Env, Reply, Windows, state};
 
 /// WM_SETFOCUS。

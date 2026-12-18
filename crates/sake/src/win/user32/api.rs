@@ -10,7 +10,7 @@ use super::{Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
-use crate::win::gdi::{fill_rect, frame_rect, invert_rect};
+use crate::win::gdi32::{fill_rect, frame_rect, invert_rect};
 use crate::win::callback::{Arg, Callback, CreateStep, DestroyStep, Then};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
@@ -283,7 +283,7 @@ fn create_window_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
         extra: vec![0; usize::try_from(extra).unwrap_or(0)],
         life: Life::Creating,
         visible: false,
-        update: crate::win::gdi::surface::Region::default(),
+        update: crate::win::gdi32::surface::Region::default(),
         erase: false,
         unerased: false,
         surface: Vec::new(),
@@ -541,7 +541,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::D3dEnumFormats { target, ctx, next } => crate::win::ddraw::d3d::returned_formats(win, env, thread, target, ctx, next, result),
         Then::DDrawEnumSurfaces { target, ctx, rest } => crate::win::ddraw::query::enum_surfaces_returned(win, env, target, ctx, rest, result),
         Then::DDrawEnumModes { target, ctx, next } => crate::win::ddraw::query::enum_modes_returned(win, env, target, ctx, next, result),
-        Then::Fonts => crate::win::gdi::fontlist::returned(win, thread, result),
+        Then::Fonts => crate::win::gdi32::fontlist::returned(win, thread, result),
         Then::Retrieve(retrieve) => super::retrieve::returned(win, env, thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
     }

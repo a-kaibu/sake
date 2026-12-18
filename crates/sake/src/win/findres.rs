@@ -6,7 +6,7 @@
 
 use super::api::{Api, At, FALSE, api, unsupported};
 use super::error::WinError;
-use super::user::rescursor::{Hash, key_of, one_language};
+use super::user32::rescursor::{Hash, key_of, one_language};
 use super::{Env, Reply, Windows};
 use crate::end::End;
 use crate::pe::Data;

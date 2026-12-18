@@ -11,7 +11,7 @@ use crate::end::End;
 use crate::guest::{PAGE, Va, align_up, host_len};
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::com::Interface;
-use crate::win::user::Hwnd;
+use crate::win::user32::Hwnd;
 use crate::win::{Env, Reply, Windows, state};
 
 use super::legacy::direct_draw_create;

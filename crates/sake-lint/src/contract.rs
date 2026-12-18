@@ -154,7 +154,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // ホストのファイルを書く (`std::fs::write`) のに、「変える」から `外のファイル` を外す。
     |repo| repo.edit("crates/sake/src/main.rs", |text| text.replacen("/// - 変える: 外のファイル\n/// - 失敗: 変えうる 外のファイル — 書く途中で", "/// - 失敗: 何も変えない — 書く途中で", 1)),
     // 標準の入れ物の `remove` の前に書いてから、何も消さずに `None` で抜ける。
-    |repo| repo.edit("crates/sake/src/win/gdi/mod.rs", |text| text.replacen("        self.objects.remove(&handle)\n", "        self.objects.retain(|_, _| true);\n        self.objects.remove(&handle)\n", 1)),
+    |repo| repo.edit("crates/sake/src/win/gdi32/mod.rs", |text| text.replacen("        self.objects.remove(&handle)\n", "        self.objects.retain(|_, _| true);\n        self.objects.remove(&handle)\n", 1)),
     // 欄へ代入してから失敗で抜ける (ローカル変数への書き込みを数えないことが、欄への代入を見逃さない)。
     |repo| repo.edit("crates/sake/src/win/handles.rs", |text| text.replacen("        let index = Handles::index(handle)?;\n        // 開いている", "        self.free = Vec::new();\n        let index = Handles::index(handle)?;\n        // 開いている", 1)),
     // 開いたファイル (`File`) を持つ欄から取り出して書く (`write_all`) のに、「変える」から `外のファイル` を外す。
@@ -166,13 +166,13 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 標準の `Instant` の `elapsed` は読むだけである (書き込みと数えると、「変える」に書いても古いと言えない)。
     |repo| repo.edit("crates/sake/src/host/native.rs", |text| text.replacen("    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)\n    fn elapsed(&self)", "    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)\n    /// - 変える: self.start\n    fn elapsed(&self)", 1)),
     // 必ず `return` で抜けない枝の書き込みは、その後の失敗の経路へ続く。
-    |repo| repo.edit("crates/sake/src/win/user/mod.rs", |text| text.replacen("        let code = queue.quit?;\n", "        if remove {\n            queue.quit = None;\n        }\n        let code = queue.quit?;\n", 1)),
+    |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        let code = queue.quit?;\n", "        if remove {\n            queue.quit = None;\n        }\n        let code = queue.quit?;\n", 1)),
     // `iter_mut()` から取り出した要素 (`min_by_key`) のメソッドは、入れ物の欄を書く。
-    |repo| repo.edit("crates/sake/src/win/user/mod.rs", |text| text.replacen("`remove` なら期限を進める @test(taking_follows_the_windows_order)\n    /// - 変える: self.timers\n", "`remove` なら期限を進める @test(taking_follows_the_windows_order)\n", 1)),
+    |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("`remove` なら期限を進める @test(taking_follows_the_windows_order)\n    /// - 変える: self.timers\n", "`remove` なら期限を進める @test(taking_follows_the_windows_order)\n", 1)),
     // 書いてから、標準の入れ物の `remove` の結果 (無ければ `None`) をそのまま返す。
-    |repo| repo.edit("crates/sake/src/win/user/mod.rs", |text| text.replacen("                return queue.posted.remove(at);\n", "                queue.posted.make_contiguous();\n                return queue.posted.remove(at);\n", 1)),
+    |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("                return queue.posted.remove(at);\n", "                queue.posted.make_contiguous();\n                return queue.posted.remove(at);\n", 1)),
     // 書いてから `a.or_else(|| b)` の失敗で抜ける。
-    |repo| repo.edit("crates/sake/src/win/user/mod.rs", |text| text.replacen("        self.take_posted(thread, filter, remove, now).or_else(", "        self.timers.shrink_to_fit();\n        self.take_posted(thread, filter, remove, now).or_else(", 1)),
+    |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        self.take_posted(thread, filter, remove, now).or_else(", "        self.timers.shrink_to_fit();\n        self.take_posted(thread, filter, remove, now).or_else(", 1)),
     // 書き換えられる参照を返す関数 (`clipper_mut(win, ..)`) を通した代入は、その関数の「変える」の欄 (`win.ddraw`) を書く。
     |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: win.ddraw\n/// - 失敗: 何も変えない\npub(super) fn set_hwnd(", "/// - 変える: win.user\n/// - 失敗: 何も変えない\npub(super) fn set_hwnd(", 1)),
     // 貸すだけの関数の呼び出しは、それ自身では書かない (読むだけなら「変える」に書くと古い)。

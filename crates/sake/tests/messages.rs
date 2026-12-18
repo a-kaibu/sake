@@ -1,4 +1,4 @@
-//! メッセージの列の規則 (sake::win::user::User::take) の性質試験。
+//! メッセージの列の規則 (sake::win::user32::User::take) の性質試験。
 //!
 //! 無作為な投函・PostQuitMessage・タイマの設定と削除・時刻の進みの列の上で、取り出すたびに
 //! 次を確かめる。投函したメッセージは単純な模型 (FIFO の列と終了コード) と比べる。
@@ -15,7 +15,7 @@ mod messages {
 
     use kome::{AddrWidth, Instant, InstanceId, Kernel, Limits, PageSize, SignalMode, SignalSpec, Start, ThreadId};
     use proptest::prelude::*;
-    use sake::win::user::{Filter, Hwnd, Message, Point, Queue, Target, User, WM_QUIT, WM_TIMER};
+    use sake::win::user32::{Filter, Hwnd, Message, Point, Queue, Target, User, WM_QUIT, WM_TIMER};
 
     const WINDOWS: [u32; 2] = [0x0001_0002, 0x0001_0004];
 

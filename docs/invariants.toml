@@ -276,7 +276,7 @@ not_shown = "ブラウザのホスト (記憶域とコンソールが違う) は
 [[invariant]]
 id = "USER-1"
 statement = "スレッドのメッセージは、選び方に合う投函したメッセージ (古い順)、WM_QUIT、期限を過ぎたタイマの WM_TIMER (期限の順、何周期過ぎても一つ) の順に取り出され、取り出したタイマの期限は今より後へ進む。GetMessageA の待ちは、選び方に合うタイマの今より後の期限か、列に何か入るまでで、空回りしない。"
-owner = "crates/sake/src/win/user/mod.rs"
+owner = "crates/sake/src/win/user32/mod.rs"
 types = "選び方は Filter (宛先 Target と範囲)、タイマの周期は NonZeroU64、ウィンドウのハンドルは Hwnd。CreateWindowExA・DestroyWindow が送る順は CreateStep・DestroyStep の列挙で、続きは Then の網羅した match。sake が送るメッセージは全て sake の DefWindowProcA が扱う (lint user-default)。"
 tests = ["crates/sake/tests/messages.rs::taking_follows_the_windows_order", "crates/sake/tests/window.rs::the_default_host_matches_windows", "crates/sake/tests/window.rs::any_speed_gives_the_windows_output", "crates/sake/tests/translated.rs::the_window_scenario_translated_matches_windows"]
 proofs = []
@@ -286,7 +286,7 @@ not_shown = "別のスレッドのウィンドウへの送信は扱わない。�
 [[invariant]]
 id = "GDI-1"
 statement = "DIB の画素はゲストのメモリにだけあり、GDI の関数は呼ぶたびにそのメモリの行の帯を読んで書く。画素 (x, y) は DIB の先頭から (向きで決まる行 × 4 バイトの境へ揃えた行の幅 + x × 画素のバイト数) にある。ROP は生の画素のビットごとの三項の演算で、形式の違う転送と 8 ビットへの色は色表の最も近い色 (二乗の距離、同じなら小さい番号) を通す。"
-owner = "crates/sake/src/win/gdi/surface.rs"
+owner = "crates/sake/src/win/gdi32/surface.rs"
 types = "Layout は作るときに行の幅と全体の大きさを確かめ、フィールドは非公開。画素の位置は Band だけが計算する。画素の形式は Depth の網羅した match、色は上の 8 ビットが 0 の Rgb、ハンドルは Hgdi。台帳の verified は golden に実在する行を指す (lint verified-lines)。"
 tests = [
     "crates/sake/tests/gdi.rs::bands_follow_the_row_order",
@@ -322,7 +322,7 @@ not_shown = "実機の比較は仮想の音声装置の上で、実際の音声�
 [[invariant]]
 id = "INPUT-1"
 statement = "ホストの入力は届いた時刻の順に機器の状態 (カーソル・非同期のキーの状態) を変え、キーはフォーカスのウィンドウの、マウスはカーソルの下のウィンドウのスレッドの入力の列へ入る。列のマウスの移動は続けば一つにまとまり、押し続けたキーの WM_KEYDOWN は繰り返しの数へまとまる。同期のキーの状態は取り出したキーのメッセージまでで変わり、切り替えは離した状態から押したときにだけ反転する。活性化・非活性化・フォーカスで送るメッセージの順は Windows 実機と同じで、手続きが既定の処理へ渡さなくてもフォーカスは移る。"
-owner = "crates/sake/src/win/user/input.rs"
+owner = "crates/sake/src/win/user32/input.rs"
 types = "ホストの入力は InputEvent の網羅した match (Vk・Scan・Button は newtype と列挙)。送る列は Step と Effect の列挙で、続きは Then::Sequence・Then::Retrieve。取り出しの段階は Stage (Fresh・Hitting・Cursoring)。INPUT は名前のある欄 (KeybdInput・MouseInput) に分けてから読む。sake が送るメッセージは全て DefWindowProcA が扱い (lint user-default)、列への書き込みは列を作る msg::queue を通す (lint user-queue-writes)。"
 tests = [
     "crates/sake/tests/input.rs::the_input_scenario_matches_windows",
@@ -340,7 +340,7 @@ not_shown = "IME の入力 (Ime の出来事は記録できるが、届くと En
 [[invariant]]
 id = "PAINT-1"
 statement = "ウィンドウの更新の領域は互いに重ならない矩形の組で、InvalidateRect がクライアントとの重なりを足し、BeginPaint が空にする。BeginPaint・GetDC の DC はウィンドウの面 (32 ビット) の、システムの領域 (BeginPaint は更新の領域、GetDC はクライアント) と clip の重なりにだけ描く。PAINTSTRUCT の fErase は最後の WM_ERASEBKGND が 0 を返したかで、消すまで立つ。描いた面は返した EndPaint・ReleaseDC でホストの Screen へ渡す。"
-owner = "crates/sake/src/win/user/paint.rs"
+owner = "crates/sake/src/win/user32/paint.rs"
 types = "領域は Region (互いに重ならない空でない Area、足すときに重なりを引く)。DC の描く先は Surface (Bitmap・Window) の網羅した match で、ウィンドウの DC は DcKind (Get・Paint) で返す関数を区別し、DeleteDC と SelectObject のビットマップはウィンドウの DC を拒む。BeginPaint の続きは Done::BeginPaint、WM_ERASEBKGND の結果は Check::Erase。音の装置の有無は Speakers の列挙で、記録の見出しにある。ゲストは書く前に標準出力のハンドルを取る (lint guest-stdout)。"
 tests = [
     "crates/sake/tests/gui.rs::the_gui_scenario_matches_windows",

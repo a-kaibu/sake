@@ -13,13 +13,13 @@ use crate::pinned::body;
 use crate::{Repo, Report, Rule};
 
 /// メニューの実装。
-const MENU: &str = "crates/sake/src/win/user/menu.rs";
+const MENU: &str = "crates/sake/src/win/user32/menu.rs";
 /// ビルドの script。
 const BUILD: &str = "crates/sake/build.rs";
 /// 既定の処理。
-const DEFPROC: &str = "crates/sake/src/win/user/defproc.rs";
+const DEFPROC: &str = "crates/sake/src/win/user32/defproc.rs";
 /// ウィンドウの集まり。
-const USER: &str = "crates/sake/src/win/user/mod.rs";
+const USER: &str = "crates/sake/src/win/user32/mod.rs";
 /// 測った表を取り込む行。
 const TABLE: &str = "include!(concat!(env!(\"OUT_DIR\"), \"/menu_table.rs\"));";
 /// 表を golden から作る行。
