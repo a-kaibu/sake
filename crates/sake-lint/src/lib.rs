@@ -77,6 +77,7 @@ mod first_call;
 mod meter;
 mod codepage;
 mod names;
+mod kernel_names;
 mod crt;
 mod sections;
 mod testfloat;

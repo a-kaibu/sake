@@ -8,6 +8,7 @@
  *   継承する印。
  * - NULL と空の名前。
  * - 最後のハンドルを閉じると名前が消えるか。一つ閉じても他のハンドルで開けるか。
+ * - イベントと mutex が名前空間を共有するか (別の種類の名前で作る・開く。イベントを閉じた後の同じ名前)。
  *
  * 各行の前に最後のエラーを 1234 にし、関数の値 (ハンドルは 0 でないか) と最後のエラーを書く。
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -52,6 +53,8 @@ void entry(void) {
     HANDLE b;
     HANDLE b2;
     HANDLE h;
+    HANDLE m;
+    HANDLE e;
     DWORD sync_wait;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("namedmutex: start\r\n");
@@ -155,6 +158,28 @@ void entry(void) {
     result("owned.release.again", (DWORD)ReleaseMutex(b));
     CloseHandle(b);
     CloseHandle(b2);
+
+    SetLastError(MARK);
+    m = CreateMutexA(NULL, FALSE, "sake-kind-a");
+    result("kind.mutex", m != NULL);
+    SetLastError(MARK);
+    h = CreateEventA(NULL, TRUE, FALSE, "sake-kind-a");
+    result("kind.event_on_mutex", h != NULL);
+    SetLastError(MARK);
+    e = CreateEventA(NULL, TRUE, FALSE, "sake-kind-b");
+    result("kind.event", e != NULL);
+    SetLastError(MARK);
+    h = CreateMutexA(NULL, FALSE, "sake-kind-b");
+    result("kind.mutex_on_event", h != NULL);
+    SetLastError(MARK);
+    h = OpenMutexA(MUTEX_ALL_ACCESS, FALSE, "sake-kind-b");
+    result("kind.open_on_event", h != NULL);
+    CloseHandle(e);
+    SetLastError(MARK);
+    h = CreateMutexA(NULL, FALSE, "sake-kind-b");
+    result("kind.after_close", h != NULL);
+    CloseHandle(h);
+    CloseHandle(m);
     put("namedmutex: exit\r\n");
     ExitProcess(42);
 }
