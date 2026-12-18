@@ -229,7 +229,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   全てのつなぎを外す。置き場から module を返す前・置き場を捨てる前・実行の始まりにも外す (lint
   jit-link)。計算のゲスト (guest/compute.c) のブロックの呼び出しは 340,596 回から 1,289 回になり、
   参照実行器との実行時間の比は 1.76 倍から約 3 倍になった (docs/measurements.md)。メモリの直接の道:
-  ゲストのメモリの実体は全て実行器が持つ一続きの領域 (crates/sake-wasm/src/region.rs) に置き、プロセス
+  ゲストのメモリの実体は全て実行器が持つ一続きの領域 (crates/sake-guestmem/src/region.rs) に置き、プロセス
   ごとの kome の `SoftTlb` (1024 項目) を、ブロックは 1・2・4 バイトのアクセスごとに引く
   (crates/sake-wasm/src/fast.rs、baseline と最適化の段の両方)。当たれば `env.guest` の領域を直に読み
   書きし、外れたら import で答えて、その頁を表に載せる。表の番地と領域の番地は状態の記憶の

@@ -22,7 +22,7 @@ pub const DATA: u32 = 0x3000;
 /// メモリの終わり。
 pub const END: u32 = 0x7000;
 /// 世代を数える頁の大きさ (2 の冪の指数)。
-pub const PAGE_BITS: u32 = 12;
+pub use sake_guestmem::PAGE_BITS;
 
 /// 決まった種からの乱数 (SplitMix64)。
 #[derive(Clone, Debug)]

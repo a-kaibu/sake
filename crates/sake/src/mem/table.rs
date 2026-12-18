@@ -79,7 +79,7 @@ impl SpaceObserver for Table {
     }
 }
 
-impl sake_wasm::dispatch::FastTable for Table {
+impl sake_guestmem::backing::FastTable for Table {
     /// # 契約
     /// - 前: なし
     /// - 後: 表の項目の数 (32 ビットに収まらなければ 0)

@@ -7,7 +7,7 @@
 //! メモリは全て書いて常駐させてから作り直す。内容は作り直しの後も同じ。
 
 use sake_wasm::dispatch::Engine;
-use sake_wasm::region::{Region, RegionSource};
+use sake_guestmem::region::{Region, RegionSource};
 
 /// 試験の失敗 (何が起きたか)。
 type Outcome<T> = Result<T, String>;

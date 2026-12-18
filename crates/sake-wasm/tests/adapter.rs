@@ -7,7 +7,10 @@ mod adapter {
     use proptest::prelude::*;
     use sake_cpu::exec::{Bus, MemFault};
     use sake_wasm::abi::{Import, RUNNING, Running, SCRATCH, Span, Stored, Watch};
-    use sake_wasm::dispatch::{Backing, Generation, Space, Stamp};
+    use sake_guestmem::backing::Backing;
+use sake_guestmem::backing::Generation;
+use sake_guestmem::backing::Space;
+use sake_guestmem::backing::Stamp;
     use sake_wasm::adapter;
     use sake_wasm::helpers;
     use wasmi::{Caller, Engine, FuncType, Instance, Linker, Memory, MemoryType, Module, Store, Val, ValType};
@@ -85,7 +88,7 @@ mod adapter {
         }
 
         /// 速い経路の表を持たない (全てのアクセスは遅い経路で答える)。
-        fn fast(&self) -> Option<sake_wasm::dispatch::Fast<'_>> {
+        fn fast(&self) -> Option<sake_guestmem::backing::Fast<'_>> {
             None
         }
 

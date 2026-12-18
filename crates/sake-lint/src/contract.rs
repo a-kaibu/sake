@@ -16,10 +16,11 @@ pub(crate) const CONTRACTS_MD: &str = "docs/contracts.md";
 const LEDGER: &str = "docs/invariants.toml";
 
 /// 契約を求める範囲: 製品の crate。試験・検査・計測・lint の crate は外す。
-pub(crate) const SCOPE: [&str; 7] = [
+pub(crate) const SCOPE: [&str; 8] = [
     "crates/sake/src/",
     "crates/sake-cpu/src/",
     "crates/sake-crt/src/",
+    "crates/sake-guestmem/src/",
     "crates/sake-node/src/",
     "crates/sake-ssa/src/",
     "crates/sake-wasm/src/",
@@ -129,7 +130,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     |repo| repo.edit("crates/sake-wasm/src/emit.rs", |text| text.replacen("/// - 変える: types\n", "", 1)),
     // 範囲の中の trait の実装が、閉包の引数 (`get_mut(..).is_some_and(|bytes| ..)`) を通して、宣言の
     // 「変える」に無い場所を書く。
-    |repo| repo.edit("crates/sake-wasm/src/region.rs", |text| text.replacen("    fn read(&self, at: u64, out: &mut [u8]) -> bool {\n", "    fn read(&mut self, at: u64, out: &mut [u8]) -> bool {\n        let _ = self.bytes.get_mut(0..0).is_some_and(|bytes| { bytes.fill(0); true });\n", 1)),
+    |repo| repo.edit("crates/sake-guestmem/src/region.rs", |text| text.replacen("    fn read(&self, at: u64, out: &mut [u8]) -> bool {\n", "    fn read(&mut self, at: u64, out: &mut [u8]) -> bool {\n        let _ = self.bytes.get_mut(0..0).is_some_and(|bytes| { bytes.fill(0); true });\n", 1)),
     // `RefCell::try_borrow_mut` で借りて書く関数 (内側の可変性) の「変える」から、借りた入れ物を外す。
     |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("    /// - 変える: self.shared\n    /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ", "    /// - 失敗: 何も変えない — 借りるだけで、範囲が無ければ", 1)),
     // 組への代入 `(self.engine, ..) = (..)` で書く欄を「変える」から外す。

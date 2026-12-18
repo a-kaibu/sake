@@ -17,7 +17,7 @@
 //! end
 //! ```
 //!
-//! 表の印 (読み出しの頁・書き込みの頁) は、載せていない側が [`abi::TLB_NEVER`] で、頁の先頭の
+//! 表の印 (読み出しの頁・書き込みの頁) は、載せていない側が [`sake_guestmem::tlb::TLB_NEVER`] で、頁の先頭の
 //! 番地とは決して一致しない。翻訳したコードの頁は書き込みの側を載せない (kome の `protect_code`)
 //! ので、命令のバイトへの書き込みは必ず遅い経路を通り、[`crate::abi::Stored::Code`]・見張り・
 //! 世代の数え方はそのまま成り立つ。
@@ -30,13 +30,12 @@ use crate::abi;
 use crate::body::Body;
 use crate::emit::at;
 
-/// 頁の大きさ。
-const PAGE: u32 = 1 << crate::dispatch::PAGE_BITS;
+use sake_guestmem::PAGE;
 const _: () = assert!(PAGE == 4096, "表の一項目は 4 KiB の頁");
 /// 頁の中の位置のビット。
 const IN_PAGE: u32 = PAGE - 1;
 /// 項目の番号のビット (頁の番号の下位)。
-const SLOT_MASK: u32 = abi::TLB_SLOTS - 1;
+const SLOT_MASK: u32 = sake_guestmem::tlb::TLB_SLOTS - 1;
 
 /// `env.guest` (記憶 1) の読み書きの即値。
 ///
@@ -168,11 +167,11 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
     }
     base(code, bases, abi::TLB_BASE);
     code.push(Instruction::LocalGet(addr));
-    code.push(Instruction::I32Const(crate::dispatch::PAGE_BITS.cast_signed()));
+    code.push(Instruction::I32Const(sake_guestmem::PAGE_BITS.cast_signed()));
     code.push(Instruction::I32ShrU);
     code.push(Instruction::I32Const(SLOT_MASK.cast_signed()));
     code.push(Instruction::I32And);
-    code.push(Instruction::I32Const(abi::TLB_ENTRY_BYTES.cast_signed()));
+    code.push(Instruction::I32Const(sake_guestmem::tlb::TLB_ENTRY_BYTES.cast_signed()));
     code.push(Instruction::I32Mul);
     code.push(Instruction::I32Add);
     code.push(Instruction::LocalTee(entry));

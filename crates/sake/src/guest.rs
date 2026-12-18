@@ -3,7 +3,7 @@
 use kome::{GuestAddr, GuestRange};
 
 /// ページの大きさ (マッピングの粒度)。
-pub const PAGE: u32 = 0x1000;
+pub use sake_guestmem::PAGE;
 /// 領域を確保するときの粒度。
 pub const GRANULE: u32 = 0x1_0000;
 

@@ -4,7 +4,8 @@ use sake_cpu::Reg;
 use sake_cpu::exec::{Bus, Exit, Gate, run};
 use sake_wasm::abi::{Code, Run, Running, Span, Sync, Watch};
 use sake_wasm::compiler::{Compiler, Passes};
-use sake_wasm::dispatch::{Chain, Engine, PAGE_BITS};
+use sake_wasm::dispatch::{Chain, Engine};
+use sake_guestmem::PAGE_BITS;
 
 use super::harness::{CODE, DATA, Wasmi, direct, eager, program, same_for};
 
@@ -102,8 +103,8 @@ impl Raw {
         let mut store = wasmi::Store::new(&engine, (0u32, None));
         let state = wasmi::Memory::new(&mut store, wasmi::MemoryType::new(1, None)).unwrap();
         let guest = wasmi::Memory::new(&mut store, wasmi::MemoryType::new(1, None)).unwrap();
-        for chunk in guest.data_mut(&mut store).as_chunks_mut::<4>().0.iter_mut().take(sake_wasm::abi::TLB_WORDS) {
-            chunk.copy_from_slice(&sake_wasm::abi::TLB_NEVER.to_le_bytes());
+        for chunk in guest.data_mut(&mut store).as_chunks_mut::<4>().0.iter_mut().take(sake_guestmem::tlb::TLB_WORDS) {
+            chunk.copy_from_slice(&sake_guestmem::tlb::TLB_NEVER.to_le_bytes());
         }
         let mut linker = wasmi::Linker::new(&engine);
         linker.define("env", "state", state).unwrap();

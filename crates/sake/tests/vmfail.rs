@@ -18,7 +18,7 @@ mod vmfail {
     use sake_cpu::exec::{Gate, Ran};
     use sake_meter::Meter;
     use sake_testkit::{VMFAIL, VMFAIL_EXIT, VMFAIL_GOLDEN};
-    use sake_wasm::region::{Region, RegionFull, VecRegion};
+    use sake_guestmem::region::{Region, RegionFull, VecRegion};
 
     /// 1 MiB。
     const MIB: u64 = 1 << 20;

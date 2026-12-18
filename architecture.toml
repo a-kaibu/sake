@@ -29,6 +29,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-guestmem]
+about = "ゲストのメモリの約束: 頁の大きさ、内容を置く領域、頁の世代、速い経路の表の配置。実行時と翻訳器が共に使う"
+dependencies = ["sake-cpu"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
 dependencies = ["sake-cpu"]
@@ -41,7 +51,7 @@ process_globals = []
 
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["jiff", "kome", "sake-cpu", "sake-crt", "sake-meter", "sake-wasm", "sha2"]
+dependencies = ["jiff", "kome", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sake-wasm", "sha2"]
 unsafe = false
 host_io = ["build.rs", "src/host/native.rs", "src/main.rs"]
 io_paths = []
@@ -51,7 +61,7 @@ process_globals = []
 
 [component.sake-harness]
 about = "試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない"
-dependencies = ["sake-cpu"]
+dependencies = ["sake-cpu", "sake-guestmem"]
 unsafe = false
 host_io = ["src/scratch.rs"]
 io_paths = []
@@ -151,7 +161,7 @@ process_globals = ["src/main.rs"]
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト"
-dependencies = ["sake-cpu", "sake-meter", "sake-ssa", "wasm-encoder"]
+dependencies = ["sake-cpu", "sake-guestmem", "sake-meter", "sake-ssa", "wasm-encoder"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -161,7 +171,7 @@ process_globals = []
 
 [component.sake-wasmi]
 about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"
-dependencies = ["sake-cpu", "sake-wasm", "wasmi"]
+dependencies = ["sake-cpu", "sake-guestmem", "sake-wasm", "wasmi"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -171,7 +181,7 @@ process_globals = []
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
-dependencies = ["kome", "sake", "sake-cpu", "sake-meter", "sake-wasm"]
+dependencies = ["kome", "sake", "sake-cpu", "sake-guestmem", "sake-meter", "sake-wasm"]
 unsafe = true
 host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/node.rs"]
 io_paths = ["crate::imports"]

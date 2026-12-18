@@ -23,7 +23,9 @@ use sake_cpu::alu::{Cond, DivideError, Shift};
 use sake_cpu::inst::{MulDiv, Trap};
 use sake_cpu::Width;
 
-use crate::dispatch::{Backing, Generation};
+use sake_guestmem::backing::Backing;
+use sake_guestmem::backing::Generation;
+use sake_guestmem::tlb::{TLB_NEVER, TLB_WORDS};
 
 /// 汎用レジスタ 8 つ (`Reg::ALL` の順、4 バイトずつ)。
 pub const REGS: u32 = 0;
@@ -60,7 +62,7 @@ pub const fn fills(len: usize) -> bool {
 /// ホストがこの値で実行中のブロックの命令を引いて照らす ([`Stored::of`])。
 pub const RUNNING: u32 = 96;
 const _: () = assert!(RUNNING == SCRATCH + SCRATCH_BYTES, "受け渡しの領域のすぐ後");
-/// 速い経路の表 ([`TLB_SLOTS`] 項目) の先頭の、`env.guest` の中の番地。ホストが呼び出しごとに書く
+/// 速い経路の表 ([`sake_guestmem::tlb::TLB_SLOTS`] 項目) の先頭の、`env.guest` の中の番地。ホストが呼び出しごとに書く
 /// ([`Bases`])。
 pub const TLB_BASE: u32 = 100;
 /// ゲストのメモリの領域の先頭の、`env.guest` の中の番地。ホストが呼び出しごとに書く ([`Bases`])。
@@ -150,16 +152,6 @@ pub const fn link_slot(eip: u32) -> u32 {
     eip.wrapping_mul(LINK_HASH) >> LINK_SHIFT
 }
 
-/// 速い経路の表 (kome の `SoftTlb`) の項目の数。ブロックは頁の番号の下位 10 ビットで項目を選ぶ。
-pub const TLB_SLOTS: u32 = 1024;
-/// 速い経路の表の一項目のバイト数 (読み出しの頁、書き込みの頁、位置の差の三語)。
-pub const TLB_ENTRY_BYTES: u32 = 12;
-const _: () = assert!(TLB_SLOTS.is_power_of_two(), "項目は頁の番号の下位のビットで選ぶ");
-/// 表の語の数 (一語 4 バイト)。
-pub const TLB_WORDS: usize = 3072;
-const _: () = assert!(TLB_SLOTS * TLB_ENTRY_BYTES == 12288 && TLB_WORDS * 4 == 12288, "項目の数 × 項目のバイト数");
-/// 表の中の、読めない・書けない頁の印 (頁の先頭の番地は頁の大きさの倍数なので、決して一致しない)。
-pub const TLB_NEVER: u32 = 1;
 /// 何も載っていない表 (どの語も [`TLB_NEVER`])。表を持たないメモリで、ブロックの全てのアクセスを
 /// 遅い経路へ回す。
 pub const NEVER_TABLE: [u32; TLB_WORDS] = [TLB_NEVER; TLB_WORDS];

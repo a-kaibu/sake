@@ -9,7 +9,6 @@
 //! | [`body`] | 書き出し途中の関数の本体 (命令を足すたびに符号にする) |
 //! | [`abi`] | 生成した module とホストの約束 (状態の記憶、import、返る理由) |
 //! | [`helpers`] | 演算の import のホスト側 (sake-cpu の alu を呼ぶ) |
-//! | [`region`] | ゲストのメモリの内容を置く一続きの領域 (実行器が置き場所を決める) |
 //! | [`translate`] | ブロックの切り出し |
 //! | [`tier`] | 最適化の段: Guest SSA のブロックから、演算をその場で計算し途中の状態を出口でだけ作る Wasm |
 //! | [`compiler`] | 実行器なしで x86 の命令バイトから最適化したブロックを作る入口 |
@@ -34,7 +33,6 @@ mod flags;
 mod ops;
 pub mod head;
 pub mod helpers;
-pub mod region;
 pub mod tier;
 pub mod translate;
 

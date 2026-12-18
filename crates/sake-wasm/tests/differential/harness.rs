@@ -5,7 +5,12 @@ use sake_cpu::exec::{Bus, Gate, MemFault, Ran, run};
 use sake_cpu::inst::Op;
 use sake_cpu::{Cpu, Reg};
 use sake_wasm::TargetProfile;
-use sake_wasm::dispatch::{Backing, Generation, Limits, PAGE_BITS, Space, Stamp, Translator};
+use sake_wasm::dispatch::{Limits, Translator};
+use sake_guestmem::backing::Backing;
+use sake_guestmem::backing::Generation;
+use sake_guestmem::PAGE_BITS;
+use sake_guestmem::backing::Space;
+use sake_guestmem::backing::Stamp;
 pub(super) use sake_wasmi::Wasmi;
 
 pub(super) use sake_harness::{CODE, DATA, Rng};
@@ -54,7 +59,7 @@ pub(super) const ALIAS: u32 = 0x6000;
 
 impl Backing for Ram {
     fn generation(&self, page: u32) -> Generation {
-        Generation { map: sake_wasm::dispatch::MapId::Space(0), contents: self.mem.generation(page) }
+        Generation { map: sake_guestmem::backing::MapId::Space(0), contents: self.mem.generation(page) }
     }
 
     fn space(&self) -> Space {
@@ -79,7 +84,7 @@ impl Backing for Ram {
     }
 
     /// 速い経路の表を持たない (全てのアクセスは遅い経路で答える)。
-    fn fast(&self) -> Option<sake_wasm::dispatch::Fast<'_>> {
+    fn fast(&self) -> Option<sake_guestmem::backing::Fast<'_>> {
         None
     }
 

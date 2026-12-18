@@ -6,10 +6,10 @@
 mod codeset {
     use kome::{AddrWidth, BackingOffset, GuestAddr, GuestRange, InstanceId, Kernel, Limits, MapSource, PageSize, Prot, Start, WorkerId};
     use sake::mem::{Backings, Memory};
-    use sake_wasm::dispatch::Backing;
-    use sake_wasm::region::VecRegion;
+    use sake_guestmem::backing::Backing;
+    use sake_guestmem::region::VecRegion;
 
-    const PAGE: u64 = 0x1000;
+    const PAGE: u64 = 1 << sake_guestmem::PAGE_BITS;
 
     /// 速い経路の表で `addr` への書き込みが当たるか。翻訳したブロックが行う照合と同じ: 項目は
     /// `(addr >> 12) mod 項目数` で、項目の二語めが頁の先頭と等しければ当たる。

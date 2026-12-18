@@ -18,8 +18,9 @@ use sake_cpu::exec::MemFault;
 use std::collections::BTreeMap;
 
 use sake_wasm::abi::{self, Running, Stored};
-use sake_wasm::dispatch::{Backing, Called, Chain, Engine};
-use sake_wasm::region::{LinearRegion, RegionSource};
+use sake_wasm::dispatch::{Called, Chain, Engine};
+use sake_guestmem::backing::Backing;
+use sake_guestmem::region::{LinearRegion, RegionSource};
 
 use crate::imports;
 
@@ -171,7 +172,7 @@ pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
 }
 
 /// 表を持たないメモリのブロックが引く、何も載っていない表 (sake_node.wasm の記憶の中)。
-static NEVER_TABLE: [u32; abi::TLB_WORDS] = abi::NEVER_TABLE;
+static NEVER_TABLE: [u32; sake_guestmem::tlb::TLB_WORDS] = abi::NEVER_TABLE;
 
 /// 状態の記憶に書く速い経路の番地。ブロックは sake_node.wasm の記憶を `env.guest` として import
 /// するので、表も領域もこの Wasm の記憶の中の番地のまま渡す。表が無いか項目の数が違えば、何も
@@ -183,7 +184,7 @@ static NEVER_TABLE: [u32; abi::TLB_WORDS] = abi::NEVER_TABLE;
 /// - 後: 状態の記憶に書く速い経路の表と領域の番地。表が無いか項目の数が違えば、何も載っていない表と領域 0
 fn bases<B: Backing>(bus: &B) -> Result<abi::Bases, &'static str> {
     const FAR: &str = "速い経路の表が sake_node.wasm の記憶の中に無い";
-    match bus.fast().filter(|fast| fast.table.slots() == abi::TLB_SLOTS) {
+    match bus.fast().filter(|fast| fast.table.slots() == sake_guestmem::tlb::TLB_SLOTS) {
         Some(fast) => Ok(abi::Bases { tlb: u32::try_from(fast.table.host_addr()).map_err(|_| FAR)?, region: fast.region }),
         None => Ok(abi::Bases { tlb: u32::try_from(NEVER_TABLE.as_ptr().addr()).map_err(|_| FAR)?, region: 0 }),
     }

@@ -13,12 +13,12 @@
 //!
 //! ```compile_fail
 //! // 参照実行器の領域は、ブロックの記憶の中の番地を持たない。
-//! fn blocks<R: sake_wasm::region::BlockRegion>() {}
-//! blocks::<sake_wasm::region::VecRegion>();
+//! fn blocks<R: sake_guestmem::region::BlockRegion>() {}
+//! blocks::<sake_guestmem::region::VecRegion>();
 //! ```
 //!
 //! 領域が伸びると中身の番地が動くことがある。ブロックは呼ばれるたびに、状態の記憶の
-//! [`crate::abi::REGION_BASE`] から先頭の番地を読むので、呼び出しの間で動いても構わない。呼び出しの
+//! sake-wasm の `abi::REGION_BASE` から先頭の番地を読むので、呼び出しの間で動いても構わない。呼び出しの
 //! 間 (ブロックの実行中) には伸ばさない。
 
 /// 領域を伸ばせなかった (ホストのメモリが足りない、または上限を越える)。
