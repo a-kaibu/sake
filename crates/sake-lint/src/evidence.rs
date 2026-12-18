@@ -173,7 +173,7 @@ pub(crate) const SYNTH_BREAKS: [fn(&mut Repo); 2] = [
 ];
 
 /// ベンチの台本の駆動を入力の機器にするホスト (ネイティブと Node)。
-pub(crate) const BENCH_HOSTS: [&str; 2] = ["crates/sake/src/host/native.rs", "crates/sake-node/src/host.rs"];
+pub(crate) const BENCH_HOSTS: [&str; 2] = ["crates/sake-host-native/src/lib.rs", "crates/sake-node/src/host.rs"];
 
 /// どちらのホストも同じ駆動 (sake::host::bench::Driver) に画面の位置・標準出力・入力を渡し、
 /// 駆動の試験が両方のホストで走る (片方だけ別の手順でクリックしない)。
@@ -192,7 +192,7 @@ pub(crate) fn bench_hosts(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    for (path, test) in [("crates/sake/tests/bench.rs", "fn the_command_clicks_a_waiting_guest_with_bench()"), ("crates/sake-node/tests/node.rs", "fn the_node_bench_driver_clicks_through_a_wait()")] {
+    for (path, test) in [("crates/sake-cli/tests/cli.rs", "fn the_command_clicks_a_waiting_guest_with_bench()"), ("crates/sake-node/tests/node.rs", "fn the_node_bench_driver_clicks_through_a_wait()")] {
         if !repo.text(path).contains(test) {
             report.add(path, 1, "ベンチの台本の駆動でクリックを待つゲストを進める試験が無い");
         }

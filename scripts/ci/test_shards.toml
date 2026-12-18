@@ -2,7 +2,7 @@
 targets = [
   [
     "cursor", "d3d7fmt", "d3d7xform", "d3dver", "ddlock", "ddpal", "ddsurfq", "findfile",
-    "findres", "gdiround", "krkrboot", "native", "procid", "suspended", "weekly_report"
+    "findres", "gdiround", "krkrboot", "cli", "procid", "suspended", "weekly_report"
   ],
   [
     "accel", "acp", "adapter", "addr16", "audio", "charlower", "clock", "codeset",

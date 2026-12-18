@@ -5,7 +5,7 @@ use std::io::Read;
 use std::process::ExitCode;
 
 use sake::end::End;
-use sake::host::native::NativeHost;
+use sake_host_native::NativeHost;
 use sake::run::{Arguments, Options, Program, Reference, run_program};
 use sake_testkit::{RAWREAD, RAWREAD_EXIT};
 

@@ -1,8 +1,6 @@
 //! 記録と再生: 偽のホストの様々な振る舞いで記録した実行が、テキストを通しても同じに再生
 //! されること、記録の改変・実行ファイルの違い・設定の違いを再生が見つけること、縮めた記録が
-//! 同じ終わり方で再生されることを確かめる。実ホストの記録はコマンドとして確かめる。
-
-use std::process::Command;
+//! 同じ終わり方で再生されることを確かめる。実ホストの記録は sake-cli の試験がコマンドとして確かめる。
 
 use kome::{Budget, Duration, Limits};
 use proptest::prelude::*;
@@ -11,7 +9,7 @@ use sake::host::fake::{Behavior, CancelPolicy, FakeHost, Timing};
 use sake::host::StorageError;
 use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};
-use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+use sake_testkit::{AUDIO, CLOCK, CLOCK_GOLDEN, EXIT_DURING_READ, FINDFILE, FINDFILE_EXIT, FOLDERS, FOLDERS_EXIT, GUI, HEADLESS, HEADLESS_DATA, HEADLESS_GOLDEN};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
 use sake_wasmi::{Block, Wasmi};
@@ -341,52 +339,6 @@ fn the_text_format_is_refused_line_by_line() {
     assert!(matches!(text::event("list 61 ok 1 62 link", 1), Err(ReplayError::Format { .. })));
     assert!(matches!(text::event("list 61 ok 2 62 dir", 1), Err(ReplayError::Format { .. })));
     assert!(matches!(text::event("list . err not-found", 1), Ok(Event::List { result: Err(StorageError::NotFound), .. })));
-}
-
-fn sake(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {
-    Command::new(env!("CARGO_BIN_EXE_sake")).args(args).output()
-}
-
-#[test]
-fn the_command_records_replays_and_minimizes_a_native_run() {
-    let dir = sake_harness::Scratch::new("trace").unwrap();
-    let exe = dir.join("headless.exe");
-    std::fs::write(&exe, HEADLESS).unwrap();
-    std::fs::write(dir.join("data.txt"), HEADLESS_DATA).unwrap();
-    let recorded = dir.join("run.trace");
-    let small = dir.join("small.trace");
-    let output = sake(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
-    assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
-    assert_eq!(output.status.code(), Some(i32::try_from(HEADLESS_EXIT).unwrap()));
-    // 再生は実ホストのファイルを読まない。
-    std::fs::remove_file(dir.join("data.txt")).unwrap();
-    let replayed = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
-    assert_eq!(replayed.status.code(), Some(0), "{}", String::from_utf8_lossy(&replayed.stderr));
-    assert!(replayed.stdout.is_empty());
-    let minimized = sake(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str()]).unwrap();
-    assert_eq!(minimized.status.code(), Some(0), "{}", String::from_utf8_lossy(&minimized.stderr));
-    let again = sake(&["replay".as_ref(), exe.as_os_str(), small.as_os_str()]).unwrap();
-    assert_eq!(again.status.code(), Some(0), "{}", String::from_utf8_lossy(&again.stderr));
-    let keep = |text: &str| sake(&["minimize".as_ref(), exe.as_os_str(), recorded.as_os_str(), small.as_os_str(), "--keep-output".as_ref(), text.as_ref()]).unwrap();
-    let kept = keep("write.read.text=sake-wrote");
-    assert_eq!(kept.status.code(), Some(0), "{}", String::from_utf8_lossy(&kept.stderr));
-    assert_eq!(keep("not-in-the-output").status.code(), Some(1));
-    let original = std::fs::read_to_string(&recorded).unwrap();
-    let broken = original.lines().filter(|line| !line.starts_with("write ")).collect::<Vec<_>>().join("\n");
-    std::fs::write(&recorded, broken).unwrap();
-    let refused = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
-    drop(dir);
-    assert_eq!(refused.status.code(), Some(1), "{}", String::from_utf8_lossy(&refused.stderr));
-}
-
-#[test]
-fn replay_takes_its_settings_from_the_record() {
-    let output = sake(&["replay".as_ref(), "a.exe".as_ref(), "b.trace".as_ref(), "--steps".as_ref(), "5".as_ref()]).unwrap();
-    assert_eq!(output.status.code(), Some(2));
-    for command in ["run", "record", "replay"] {
-        let output = sake(&[command.as_ref(), "a.exe".as_ref(), "b.trace".as_ref(), "--keep-output".as_ref(), "x".as_ref()]).unwrap();
-        assert_eq!(output.status.code(), Some(2), "{command} は --keep-output を受け付けない");
-    }
 }
 
 #[test]

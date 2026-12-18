@@ -21,7 +21,7 @@ use std::process::ExitCode;
 
 use sake::compat::{NotTarget, Profile};
 use sake::end::End;
-use sake::host::native::{NativeHost, read_program};
+use sake_host_native::{NativeHost, read_program};
 use sake::run::{CodePage, Options, Outcome, Program, Reference, Speakers, run_program};
 use sake::trace::{self, Keep, ReplayError, text};
 

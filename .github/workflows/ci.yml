@@ -163,7 +163,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld mingw-w64-i686-dev
-      - run: cargo build --release --locked -p sake
+      - run: cargo build --release --locked -p sake-cli
       - name: Windows の記録と sake の照合
         run: python3 scripts/ci/kikizake.py target/kikizake-src
 

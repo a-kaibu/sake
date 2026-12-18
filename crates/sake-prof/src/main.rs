@@ -14,7 +14,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use sake::end::End;
-use sake::host::native::{MeterClock, NativeHost, read_program};
+use sake_host_native::{MeterClock, NativeHost, read_program};
 use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
 use sake::trace::{self, ReplayError, Trace, text};
 use sake_meter::capture::Capture;

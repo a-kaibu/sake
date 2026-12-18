@@ -9,7 +9,7 @@
 
 use crate::{Repo, Report, Rule};
 
-const NO_PIE: &str = "crates/sake/build/no_pie.rs";
+const NO_PIE: &str = "crates/sake-cli/build/no_pie.rs";
 const BENCH_BUILD: &str = "crates/sake-bench/build.rs";
 /// build script の中の呼び出し。
 const CALL: &str = "    no_pie::link_without_pie();\n";

@@ -16,11 +16,13 @@ pub(crate) const CONTRACTS_MD: &str = "docs/contracts.md";
 const LEDGER: &str = "docs/invariants.toml";
 
 /// 契約を求める範囲: 製品の crate。試験・検査・計測・lint の crate は外す。
-pub(crate) const SCOPE: [&str; 9] = [
+pub(crate) const SCOPE: [&str; 11] = [
     "crates/sake/src/",
+    "crates/sake-cli/src/",
     "crates/sake-cpu/src/",
     "crates/sake-crt/src/",
     "crates/sake-guestmem/src/",
+    "crates/sake-host-native/src/",
     "crates/sake-jit/src/",
     "crates/sake-node/src/",
     "crates/sake-ssa/src/",
@@ -154,19 +156,19 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // `&mut` で受け取る引数へ欄 (`Memory::new(env.kernel, process, env.backings)`) を渡すのに、「変える」から外す。
     |repo| repo.edit("crates/sake/src/win/calls.rs", |text| text.replacen("    /// - 変える: env, self\n    /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる", "    /// - 変える: self\n    /// - 失敗: 変えうる self — バッファへ書いた後で止まる", 1)),
     // ホストのファイルを書く (`std::fs::write`) のに、「変える」から `外のファイル` を外す。
-    |repo| repo.edit("crates/sake/src/main.rs", |text| text.replacen("/// - 変える: 外のファイル\n/// - 失敗: 変えうる 外のファイル — 書く途中で", "/// - 失敗: 何も変えない — 書く途中で", 1)),
+    |repo| repo.edit("crates/sake-cli/src/main.rs", |text| text.replacen("/// - 変える: 外のファイル\n/// - 失敗: 変えうる 外のファイル — 書く途中で", "/// - 失敗: 何も変えない — 書く途中で", 1)),
     // 標準の入れ物の `remove` の前に書いてから、何も消さずに `None` で抜ける。
     |repo| repo.edit("crates/sake/src/win/gdi32/mod.rs", |text| text.replacen("        self.objects.remove(&handle)\n", "        self.objects.retain(|_, _| true);\n        self.objects.remove(&handle)\n", 1)),
     // 欄へ代入してから失敗で抜ける (ローカル変数への書き込みを数えないことが、欄への代入を見逃さない)。
     |repo| repo.edit("crates/sake/src/win/handles.rs", |text| text.replacen("        let index = Handles::index(handle)?;\n        // 開いている", "        self.free = Vec::new();\n        let index = Handles::index(handle)?;\n        // 開いている", 1)),
     // 開いたファイル (`File`) を持つ欄から取り出して書く (`write_all`) のに、「変える」から `外のファイル` を外す。
-    |repo| repo.edit("crates/sake/src/host/native.rs", |text| text.replacen("    /// - 変える: self.open, 外のファイル\n    /// - 失敗: 変えうる self.open, 外のファイル", "    /// - 変える: self.open\n    /// - 失敗: 変えうる self.open", 1)),
+    |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("    /// - 変える: self.open, 外のファイル\n    /// - 失敗: 変えうる self.open, 外のファイル", "    /// - 変える: self.open\n    /// - 失敗: 変えうる self.open", 1)),
     // 開き方 (`OpenOptions`) の `open` で作る・切り詰めるのに、「変える」から `外のファイル` を外す。
-    |repo| repo.edit("crates/sake/src/host/native.rs", |text| text.replacen("    /// - 変える: self.next_token, self.open, 外のファイル\n    /// - 失敗: 変えうる 外のファイル — 作るか", "    /// - 変える: self.next_token, self.open\n    /// - 失敗: 何も変えない — 作るか", 1)),
+    |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("    /// - 変える: self.next_token, self.open, 外のファイル\n    /// - 失敗: 変えうる 外のファイル — 作るか", "    /// - 変える: self.next_token, self.open\n    /// - 失敗: 何も変えない — 作るか", 1)),
     // 範囲の中の trait の実装が自分の契約を書いたなら、それも確かめる (宣言の「変える」の内でも、実装の「変える」から外せば誤り)。
     |repo| repo.edit("crates/sake/src/trace/recorder.rs", |text| text.replacen("`Close` を記録の終わりに足す @test(any_recorded_run_replays_the_same)\n    /// - 変える: self.events, self.host\n", "`Close` を記録の終わりに足す @test(any_recorded_run_replays_the_same)\n    /// - 変える: self.host\n", 1)),
     // 標準の `Instant` の `elapsed` は読むだけである (書き込みと数えると、「変える」に書いても古いと言えない)。
-    |repo| repo.edit("crates/sake/src/host/native.rs", |text| text.replacen("    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)\n    fn elapsed(&self)", "    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)\n    /// - 変える: self.start\n    fn elapsed(&self)", 1)),
+    |repo| repo.edit("crates/sake-host-native/src/lib.rs", |text| text.replacen("    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)\n    fn elapsed(&self)", "    /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)\n    /// - 変える: self.start\n    fn elapsed(&self)", 1)),
     // 必ず `return` で抜けない枝の書き込みは、その後の失敗の経路へ続く。
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        let code = queue.quit?;\n", "        if remove {\n            queue.quit = None;\n        }\n        let code = queue.quit?;\n", 1)),
     // `iter_mut()` から取り出した要素 (`min_by_key`) のメソッドは、入れ物の欄を書く。

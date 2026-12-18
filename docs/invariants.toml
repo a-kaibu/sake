@@ -82,7 +82,7 @@ types = "API の表 (APIS) の引数の数は配列の長さで、呼び出し�
 tests = [
     "crates/sake/src/win/api.rs::names_are_unique_within_a_module",
     "crates/sake/tests/headless.rs::the_default_host_matches_windows",
-    "crates/sake/tests/native.rs::the_command_runs_headless_like_windows",
+    "crates/sake-cli/tests/cli.rs::the_command_runs_headless_like_windows",
     "crates/sake/tests/gate.rs::any_calls_keep_the_runtime_whole",
     "crates/sake/tests/gate.rs::every_function_with_zero_arguments_keeps_the_runtime_whole",
 ]
@@ -196,7 +196,7 @@ id = "DET-2"
 statement = "記録した実行は、記録だけを応答として同じ要求の列・終わり方・命令の数で再生される。要求が一つでも違えば、その位置で食い違いとして止まる。"
 owner = "crates/sake/src/trace/mod.rs"
 types = "記録と再生のホストはホストの契約の全ての要求を実装する (既定の実装を禁じる: replay-complete)。kome の I/O の ID は記録から作れないので、受けた要求の ID とだけ対応づける。"
-tests = ["crates/sake/tests/trace.rs::any_recorded_run_replays_the_same", "crates/sake/tests/trace.rs::a_removed_event_is_found", "crates/sake/tests/trace.rs::a_changed_answer_is_found", "crates/sake/tests/trace.rs::the_command_records_replays_and_minimizes_a_native_run"]
+tests = ["crates/sake/tests/trace.rs::any_recorded_run_replays_the_same", "crates/sake/tests/trace.rs::a_removed_event_is_found", "crates/sake/tests/trace.rs::a_changed_answer_is_found", "crates/sake-cli/tests/cli.rs::the_command_records_replays_and_minimizes_a_native_run"]
 proofs = []
 shown = "偽ホストの任意の振る舞い (失敗・取消・重複・短い転送) と実ホストの記録が、テキストを通して同じに再生される。やり取りを一つ消す・応答を変えると食い違いになる。"
 not_shown = "記録は実行ファイル・ゲストが読むファイルの内容をハッシュでなく応答の列として持つ。記録の外で変わったホストの状態 (再生の後のファイル) は扱わない。"
@@ -402,7 +402,7 @@ tests = [
     "crates/sake/tests/compat.rs::other_executables_are_not_targets",
     "crates/sake/tests/compat.rs::broken_documents_are_refused_with_the_reason",
     "crates/sake/tests/compat.rs::an_applied_profile_runs_like_the_setting_itself",
-    "crates/sake/tests/compat.rs::the_command_applies_profiles_only_to_their_target",
+    "crates/sake-cli/tests/cli.rs::the_command_applies_profiles_only_to_their_target",
 ]
 proofs = []
 shown = "任意の互換設定が書いて読むと同じ値に戻る。任意の違う実行ファイルには当たらない。当てた実行は同じ設定を直に渡した実行と同じ出力になる (偽ホストと sake コマンド)。"
