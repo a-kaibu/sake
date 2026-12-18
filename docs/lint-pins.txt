@@ -4,7 +4,6 @@
 # - Kind::Pin の規則は全てここにあり、ここの規則は全て Kind::Pin。行を足して Pin を増やさない。
 # - 実装の行を文字列で切り出す道具 (accel::body・Report::keeps) を呼んでよいのは、ここにあるファイルだけ。
 # - Pin を型・API の変更・compile-fail の試験・構造の規則・試験の台帳 (docs/guards.toml) へ移したら、行を消す。
-accel-shared	crates/sake-lint/src/accel.rs
 addr16	crates/sake-lint/src/addr16.rs
 alias-safe-loads	crates/sake-lint/src/alias.rs
 all-listed	crates/sake-lint/src/listed.rs
@@ -35,9 +34,7 @@ menu-draw	crates/sake-lint/src/menudraw.rs
 menu-measured	crates/sake-lint/src/menus.rs
 minimize-keeps	crates/sake-lint/src/replay.rs
 mixer-measured	crates/sake-lint/src/mixers.rs
-mouse-routes	crates/sake-lint/src/user.rs
 no-pie	crates/sake-lint/src/no_pie.rs
-ole-picture	crates/sake-lint/src/olepicture.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
 payload-once	crates/sake-lint/src/payload.rs
 query-scan	crates/sake-lint/src/query_scan.rs

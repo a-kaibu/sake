@@ -1,7 +1,7 @@
 //! 規則の種類の約束: 実装の行を文字列で固定する規則 (`Kind::Pin`) を増やさず、誤りが戻らないことを試験で守る。
 //!
 //! - `pins-frozen`: `Kind::Pin` の規則は docs/lint-pins.txt に凍結したものだけ。行を文字列で切り出す道具
-//!   (`accel::body`・`Report::keeps`) を呼んでよいのは、そこに挙げたファイルだけ。
+//!   (`pinned::body`・`Report::keeps`) を呼んでよいのは、そこに挙げたファイルだけ。
 //! - `guards-tested`: Pin を消した代わりに誤りを捕まえる試験を docs/guards.toml に挙げ、その試験が docs/tests.txt に
 //!   ある (docs/tests.txt の試験が実在し、CI で走ったことは test-budget と scripts/ci/test.sh が確かめる)。
 //!
@@ -20,7 +20,7 @@ pub(crate) const GUARDS: &str = "docs/guards.toml";
 /// 規則を書くディレクトリ。
 const LINT_SRC: &str = "crates/sake-lint/src/";
 /// 道具を定めるファイル (定める所は呼び出しに数えない)。
-const DEFINERS: [&str; 2] = ["crates/sake-lint/src/lib.rs", "crates/sake-lint/src/accel.rs"];
+const DEFINERS: [&str; 2] = ["crates/sake-lint/src/lib.rs", "crates/sake-lint/src/pinned.rs"];
 
 /// 規則の宣言から読んだ名前と種類。
 fn declared(repo: &Repo) -> Vec<(String, String, String)> {
@@ -158,7 +158,7 @@ fn unlisted_pin(repo: &mut Repo) {
 
 /// 自己試験: 構造の規則のファイルで行を切り出す。
 fn body_in_structure(repo: &mut Repo) {
-    repo.append("crates/sake-lint/src/size.rs", "fn pinned(text: &str) -> bool { crate::accel::body(text, \"x\").is_empty() }");
+    repo.append("crates/sake-lint/src/size.rs", "fn pinned(text: &str) -> bool { crate::pinned::body(text, \"x\").is_empty() }");
 }
 
 /// 自己試験: 一覧に無い規則の名前を残す。

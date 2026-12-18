@@ -10,7 +10,7 @@
 //!
 //! 意味は試験 `sake::showframed`・`sake::menuicon`・`sake::killmenu`・`sake::createerr` が Windows 実機の結果と比べる。
 
-use crate::accel::body;
+use crate::pinned::body;
 use crate::{Repo, Report, Rule};
 
 /// メニューの行。

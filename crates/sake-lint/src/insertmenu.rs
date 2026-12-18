@@ -8,7 +8,7 @@
 //! `insert_menu_item_a`・`get_menu_string_a` がこれらを外さないことを確かめる。意味は試験
 //! `sake::insertmenu insertmenu::the_default_host_matches_windows` が実機の結果と比べる。
 
-use crate::accel::body;
+use crate::pinned::body;
 use crate::{Repo, Report, Rule};
 
 /// 関数の所。

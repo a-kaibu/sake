@@ -7,7 +7,7 @@
 //!
 //! 意味は試験 `sake::menustate menustate::the_default_host_matches_windows` が Windows 実機の結果と比べる。
 
-use crate::accel::body;
+use crate::pinned::body;
 use crate::{Repo, Report, Rule};
 
 /// メニューの集まり。
