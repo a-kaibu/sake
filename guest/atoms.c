@@ -97,21 +97,16 @@ static ATOM hash_prefixed_name(void) {
     char name[8];
     DWORD error;
     ATOM value;
+    BOOL is_string;
     BOOL matches = FALSE;
     unsigned i;
     SetLastError(MARK);
     value = GlobalAddAtomA("#12a");
     error = GetLastError();
-    put("int.12a=");
-    if (value >= 0xC000) {
-        put("string");
-    } else {
-        put_hex(value);
-    }
-    put(" error=");
-    put_hex(error);
-    put("\r\n");
-    if (value >= 0xC000) {
+    is_string = value >= 0xC000;
+    line("int.12a.is_string", (DWORD)is_string);
+    line("int.12a.add_error", error);
+    if (is_string) {
         for (i = 0; i < sizeof(name); i++) {
             name[i] = (char)0xEE;
         }
@@ -119,7 +114,7 @@ static ATOM hash_prefixed_name(void) {
             name[0] == '#' && name[1] == '1' && name[2] == '2' && name[3] == 'a' && name[4] == 0;
     }
     line("int.12a.name", (DWORD)matches);
-    return value >= 0xC000 ? value : 0;
+    return is_string ? value : 0;
 }
 
 /* 消したアトムの番号をどの順で使い直すか: 三つ足して一つ目と二つ目を消し、二つ足す (番号の差は実行ごとに違うので書かない)。 */

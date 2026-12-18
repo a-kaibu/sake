@@ -32,4 +32,10 @@ owned.create=0x00000001 error=0x00000000
 owned.open=0x00000001 error=0x000004d2
 owned.release=0x00000001 error=0x000004d2
 owned.release.again=0x00000000 error=0x00000120
+kind.mutex=0x00000001 error=0x00000000
+kind.event_on_mutex=0x00000000 error=0x00000006
+kind.event=0x00000001 error=0x00000000
+kind.mutex_on_event=0x00000000 error=0x00000006
+kind.open_on_event=0x00000000 error=0x00000006
+kind.after_close=0x00000001 error=0x00000000
 namedmutex: exit

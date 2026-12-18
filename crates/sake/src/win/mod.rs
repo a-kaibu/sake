@@ -41,6 +41,7 @@ pub mod gdi;
 pub mod handles;
 mod modules;
 mod mutex;
+mod objects;
 mod nls;
 mod nls_table;
 pub mod path;
@@ -359,8 +360,8 @@ pub struct Windows {
     modules: Vec<modules::Module>,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
     sections: BTreeMap<u32, sync::Section>,
-    /// 名前つきイベント。
-    events: api::Events,
+    /// イベントと mutex の名前空間とハンドルの数。
+    objects: objects::Objects,
     /// mutex。
     mutexes: mutex::Mutexes,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
@@ -513,7 +514,7 @@ impl Windows {
             finds: find::Finds::default(),
             tls: None,
             sections: BTreeMap::new(),
-            events: api::Events::default(),
+            objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
             table_modules: dynamic::TableModules::new(),
             slots: slots::Slots::default(),
