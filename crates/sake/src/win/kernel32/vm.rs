@@ -355,7 +355,7 @@ impl Windows {
     /// - 前: なし
     /// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
     pub(in crate::win) fn allocated_bytes(&self) -> u32 {
-        self.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
+        self.kernel32.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
     }
 
     /// `addr` を含む確保の先頭と確保。
@@ -365,7 +365,7 @@ impl Windows {
     /// - 拒む: どの確保にも入らなければ `None`
     /// - 後: `addr` を含む確保の先頭と確保
     fn allocation_of(&self, addr: u32) -> Option<(u32, Allocation)> {
-        let (&base, &allocation) = self.allocations.range(..=addr).next_back()?;
+        let (&base, &allocation) = self.kernel32.allocations.range(..=addr).next_back()?;
         (addr.wrapping_sub(base) < allocation.len).then_some((base, allocation))
     }
 
@@ -406,14 +406,14 @@ impl Windows {
     /// - 前: `len` はページの倍数 @caller
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
     /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::vquery vquery::the_default_host_matches_windows)
-    /// - 変える: env, self.allocations
+    /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env — 確定の途中で止まる
     pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
         if let Err(resource) = env.commit(self.process, base, len, Prot::READ_WRITE)? {
             return Ok(Err(resource));
         }
-        self.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
+        self.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
         Ok(Ok(base))
     }
 
@@ -423,10 +423,10 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 記録の無い先頭、または外せなければ `End`
     /// - 後: 記録を消し、プロセスが生きていればマッピングを外す
-    /// - 変える: env, self.allocations
-    /// - 失敗: 変えうる env, self.allocations — 記録を消した後で外せずに止まる
+    /// - 変える: env, self.kernel32
+    /// - 失敗: 変えうる env, self.kernel32 — 記録を消した後で外せずに止まる
     pub(in crate::win) fn release(&mut self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
-        let allocation = self.allocations.remove(&base.get()).ok_or(state("記録の無い確保を外す"))?;
+        let allocation = self.kernel32.allocations.remove(&base.get()).ok_or(state("記録の無い確保を外す"))?;
         self.unmap(env, base, allocation.len)
     }
 
@@ -437,11 +437,11 @@ impl Windows {
     /// - 前: `placed` は `load::place` が `len` バイトのイメージを置いた結果 @caller
     /// - 拒む: 長さ 0 なら `End`
     /// - 後: イメージを確保として記録し、書き換えたページを覚える @test(sake::vquery vquery::the_default_host_matches_windows)
-    /// - 変える: self.allocations, self.patched_pages
+    /// - 変える: self.kernel32, self.patched_pages
     /// - 失敗: 何も変えない
     pub(in crate::win) fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
         let len = align_up(len, PAGE).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
-        self.allocations.insert(placed.base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
+        self.kernel32.allocations.insert(placed.base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
         self.patched_pages.extend(placed.patched.iter().copied());
         Ok(())
     }
@@ -635,8 +635,8 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 扱わない種類か権限か範囲なら `End`
     /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: env, self.allocations
-    /// - 失敗: 変えうる env, self.allocations — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
+    /// - 変える: env, self.kernel32
+    /// - 失敗: 変えうる env, self.kernel32 — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     pub fn virtual_alloc(
         &mut self,
         env: &mut Env<'_>,
@@ -725,8 +725,8 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 利用者の範囲の外のアドレス、または予約や確定を戻せなければ `End`
     /// - 後: アドレスが 0 なら空きに、そうでなければ粒度の境から予約して覚え、`commit` なら全体を確定する。空きが無い・資源が足りなければ NOT_ENOUGH_MEMORY (予約も戻す)、重なれば INVALID_ADDRESS
-    /// - 変える: env, self.allocations
-    /// - 失敗: 変えうる env, self.allocations — 予約した後で止まる
+    /// - 変える: env, self.kernel32
+    /// - 失敗: 変えうる env, self.kernel32 — 予約した後で止まる
     fn reserve_region(&mut self, env: &mut Env<'_>, addr: u32, size: u32, page_protect: PageProtect, commit: bool) -> Result<Result<u32, WinError>, End> {
         let (base, len) = if addr == 0 {
             let Some(len) = align_up(size, PAGE) else { return Ok(Err(WinError::NOT_ENOUGH_MEMORY)) };
@@ -756,7 +756,7 @@ impl Windows {
         if env.reserve(self.process, Va::new(base), u64::from(len))?.is_err() {
             return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
         }
-        self.allocations.insert(base, Allocation { len, protect: page_protect.value(), origin: Origin::Virtual });
+        self.kernel32.allocations.insert(base, Allocation { len, protect: page_protect.value(), origin: Origin::Virtual });
         if commit && self.commit_pages(env, Pages { first: base, end: base.wrapping_add(len) }, page_protect.prot())?.is_err() {
             self.release(env, Va::new(base))?;
             return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
@@ -770,15 +770,15 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 領域の途中からの長さ 0 の MEM_DECOMMIT、または外せなければ `End`
     /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(sake::headless the_default_host_matches_windows)
-    /// - 変える: env, self.allocations
-    /// - 失敗: 変えうる env, self.allocations — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
+    /// - 変える: env, self.kernel32
+    /// - 失敗: 変えうる env, self.kernel32 — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
     pub fn virtual_free(&mut self, env: &mut Env<'_>, addr: u32, size: u32, kind: u32) -> Result<Result<(), WinError>, End> {
         match kind {
             MEM_RELEASE => {
                 if size != 0 {
                     return Ok(Err(WinError::INVALID_PARAMETER));
                 }
-                match self.allocations.get(&addr) {
+                match self.kernel32.allocations.get(&addr) {
                     None => Ok(Err(WinError::INVALID_ADDRESS)),
                     Some(Allocation { origin: Origin::Virtual, .. }) => {
                         self.release(env, Va::new(addr))?;

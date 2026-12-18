@@ -46,8 +46,8 @@ const SYSTEM_FONT: u32 = 13;
 /// - 拒む: なし
 /// - 後: メモリのフォントに対応づいていれば参照、なければ `None` @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 pub(super) fn memfont_of(win: &Windows, dc: u32) -> Option<(&super::text::ttf::Ttf, &super::text::font::Font)> {
-    let state = win.gdi.dc_ref(Hgdi(dc))?;
-    let object = win.gdi.get(state.font)?;
+    let state = win.gdi32.dc_ref(Hgdi(dc))?;
+    let object = win.gdi32.get(state.font)?;
     let super::Object::Font(logical, super::Life::Live) = object else {
         return None;
     };
@@ -55,7 +55,7 @@ pub(super) fn memfont_of(win: &Windows, dc: u32) -> Option<(&super::text::ttf::T
         return None;
     }
     let index = usize::try_from(logical.memfont.checked_sub(1)?).ok()?;
-    let (_, ttf) = win.gdi.memfonts.get(index)?;
+    let (_, ttf) = win.gdi32.memfonts.get(index)?;
     Some((ttf, logical))
 }
 
@@ -69,7 +69,7 @@ pub(super) fn memfont_of(win: &Windows, dc: u32) -> Option<(&super::text::ttf::T
 /// - 失敗: 何も変えない
 fn default_font(win: &Windows, api: &'static str, dc: u32) -> Result<(), End> {
     let state = dc_ref_of(win, api, dc)?;
-    let stock = win.gdi.stock(SYSTEM_FONT).ok_or(crate::win::state("標準の SYSTEM_FONT"))?;
+    let stock = win.gdi32.stock(SYSTEM_FONT).ok_or(crate::win::state("標準の SYSTEM_FONT"))?;
     if state.font != stock {
         return Err(unsupported(api, "既定でないフォント"));
     }

@@ -58,10 +58,10 @@ impl Console {
 fn set_console_ctrl_handler(win: &mut Windows, env: &mut Env<'_>, at: At, [handler, add]: [u32; 2]) -> Result<Reply, End> {
     let add = add != 0;
     if handler == 0 {
-        win.console.ignore_ctrl_c = add;
+        win.kernel32.console.ignore_ctrl_c = add;
         return Ok(Reply::Return(TRUE));
     }
-    if win.console.set(Va::new(handler), add) {
+    if win.kernel32.console.set(Va::new(handler), add) {
         return Ok(Reply::Return(TRUE));
     }
     win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE)

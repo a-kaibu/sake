@@ -53,7 +53,7 @@ pub type Streams = Counted<u32>;
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(in crate::win) fn hglobal(win: &Windows, stream: u32) -> Option<u32> {
-    win.streams.counted_value(stream)
+    win.ole32.streams.counted_value(stream)
 }
 
 /// # 契約
@@ -73,7 +73,7 @@ fn create_stream_on_hglobal(win: &mut Windows, env: &mut Env<'_>, at: At, [memor
     }
     global::moveable_contents(win, API, memory)?;
     let stream = win.com_new(env, &ISTREAM)?.map_err(End::Limit)?;
-    win.streams.counted_insert(stream, memory);
+    win.ole32.streams.counted_insert(stream, memory);
     com_out(win, env, API, out, &stream.to_le_bytes())?;
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(S_OK))
@@ -87,10 +87,10 @@ fn create_stream_on_hglobal(win: &mut Windows, env: &mut Env<'_>, at: At, [memor
 /// - 失敗: 変えうる env, win — 外した後で解放か最後のエラーを書く途中で止まる
 fn stream_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "IStream::Release";
-    if win.streams.counted_value(this).is_none() {
+    if win.ole32.streams.counted_value(this).is_none() {
         return Err(unsupported(API, "流れでないポインタ"));
     }
-    let (refs, removed) = win.streams.counted_release(this)?;
+    let (refs, removed) = win.ole32.streams.counted_release(this)?;
     if let Some(memory) = removed {
         win.com_free(env, this)?;
         global::free_moveable(win, API, memory)?;

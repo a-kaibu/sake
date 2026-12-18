@@ -295,7 +295,7 @@ fn process_vertices_core(win: &mut Windows, env: &mut Env<'_>, api: &'static str
 /// - 前: なし
 /// - 拒む: 頂点バッファでない、装置でない、読めない構造や頂点、書けない行き先なら `End`
 /// - 後: 頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
-/// - 変える: env, win, win
+/// - 変える: env, win
 /// - 失敗: 変えうる env — 読み書きの途中で止まる
 pub(in crate::win::ddraw) fn process_vertices_strided(win: &mut Windows, env: &mut Env<'_>, _: At, [this, op, dst_idx, count, data, fvf, device, flags]: [u32; 8]) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVerticesStrided";

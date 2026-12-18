@@ -143,7 +143,7 @@ pub fn shared_icon(handle: Hcursor) -> Option<u32> {
 /// - 前: なし
 /// - 拒む: 番号でない名前、測っていない番号、モジュールでないハンドル、[`super::rescursor::load`]・[`super::rescursor::load_icon`] の拒むものなら `End`
 /// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは資源のカーソル (guest/rescursor.golden) @test(the_icons_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
-/// - 変える: env, win.user
+/// - 変える: env, win.user32
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn load(win: &mut Windows, env: &mut Env<'_>, at: At, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
     if module != 0 {
@@ -179,7 +179,7 @@ fn load(win: &mut Windows, env: &mut Env<'_>, at: At, kind: Kind, module: u32, n
 /// - 前: なし
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のアイコン @test(the_icons_scenario_translated_matches_windows)
-/// - 変える: env, win.user
+/// - 変える: env, win.user32
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn load_icon_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name]: [u32; 2]) -> Result<Reply, End> {
     load(win, env, at, Kind::Icon, module, name)
@@ -189,7 +189,7 @@ fn load_icon_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name]: [u3
 /// - 前: なし
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のカーソル @test(the_icons_scenario_translated_matches_windows)
-/// - 変える: env, win.user
+/// - 変える: env, win.user32
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn load_cursor_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name]: [u32; 2]) -> Result<Reply, End> {
     load(win, env, at, Kind::Cursor, module, name)

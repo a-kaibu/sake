@@ -173,7 +173,7 @@ fn blend_spots(layout: &Layout, bits: u32, stride: usize, area: &BlendArea) -> R
 /// - 後: その DC が選んでいるビットマップの DIB の写し
 fn dib_for_blend(win: &Windows, api: &'static str, dc: &DcState) -> Result<Dib, End> {
     let Surface::Bitmap(handle) = dc.surface else { return Err(unsupported(api, "ビットマップでない面")) };
-    let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(handle) else { return Err(unsupported(api, "DIB でないビットマップ")) };
+    let Some(Bitmap::Dib(dib)) = win.gdi32.bitmap(handle) else { return Err(unsupported(api, "DIB でないビットマップ")) };
     Ok(dib.clone())
 }
 

@@ -137,7 +137,7 @@ fn deliver(win: &Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retriev
 /// - 後: ウィンドウの手続きを、取り出しの続きとして呼ぶ答え
 /// - 失敗: 何も変えない
 fn call(win: &Windows, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Retrieve) -> Result<Reply, End> {
-    let window = win.user.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
+    let window = win.user32.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
     let args = [hwnd.0, message, wparam, lparam].map(Arg::Value).to_vec();
     Ok(Reply::Call(Callback { target: window.proc_addr, args, then: Then::Retrieve(then) }))
 }
@@ -160,17 +160,17 @@ pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, ret
         if let Some(step) = queue.incoming.pop_front() {
             return seq::run(win, env, thread, vec![step], Done::Retrieve(fresh));
         }
-        if let Some(message) = win.user.take_posted(thread, fresh.filter, fresh.removes(), now) {
+        if let Some(message) = win.user32.take_posted(thread, fresh.filter, fresh.removes(), now) {
             return deliver(win, env, thread, fresh, message);
         }
-        let queue = win.user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
+        let queue = win.user32.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
         if let Some(entry) = queue.input.iter().find(|entry| fresh.filter.accepts(entry.message.hwnd, entry.message.message)).copied() {
             return input(win, env, thread, fresh, entry);
         }
         if let Some(message) = paint(win, thread, fresh.filter, now) {
             return deliver(win, env, thread, fresh, message);
         }
-        if let Some(message) = win.user.take_timer(thread, fresh.filter, fresh.removes(), now) {
+        if let Some(message) = win.user32.take_timer(thread, fresh.filter, fresh.removes(), now) {
             return deliver(win, env, thread, fresh, message);
         }
         if let How::Peek { .. } = retrieve.how {
@@ -178,7 +178,7 @@ pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, ret
         }
         super::msg::ensure_queue(win, env, thread)?;
         let wake = super::msg::queue(win, thread)?.wake;
-        let deadline = win.user.next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
+        let deadline = win.user32.next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
         match or_limit(env.kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
             Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Message { msg: fresh.msg, filter: fresh.filter })),
             Ok(WaitStart::Done(_)) => {}
@@ -195,8 +195,8 @@ pub fn retrieve_with(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, ret
 /// - 拒む: 描き直しの要る見えるウィンドウが無ければ `None`
 /// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない)
 fn paint(win: &Windows, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
-    let (hwnd, _) = win.user.windows.iter().find(|(hwnd, window)| window.thread == thread && window.visible && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT))?;
-    Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: millis(now), pt: win.user.desktop.cursor })
+    let (hwnd, _) = win.user32.windows.iter().find(|(hwnd, window)| window.thread == thread && window.visible && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT))?;
+    Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: millis(now), pt: win.user32.desktop.cursor })
 }
 
 /// 入力のメッセージ。マウスとホイールは当たりを確かめてから。
@@ -228,7 +228,7 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve
         Stage::Fresh => return Err(state("取り出しの途中でない手続きの戻り")),
         Stage::Hitting { serial } | Stage::Cursoring { serial } => serial,
     };
-    let found = win.user.queues.get(&thread).and_then(|queue| queue.input.iter().find(|entry| entry.serial == serial)).copied();
+    let found = win.user32.queues.get(&thread).and_then(|queue| queue.input.iter().find(|entry| entry.serial == serial)).copied();
     // 手続きの中で入力が取り出された。初めから選び直す。
     let Some(entry) = found else { return retrieve_with(win, env, thread, retrieve.at(Stage::Fresh)) };
     match retrieve.stage {
@@ -263,9 +263,9 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve
 /// - 後: 二度押しのメッセージ (押しのメッセージの番号 + 2)
 fn double_click(win: &Windows, thread: ThreadId, entry: &Queued) -> Option<Message> {
     let Kind::Mouse { button: Some((button, true)), .. } = entry.kind else { return None };
-    let window = win.user.window(entry.message.hwnd)?;
-    let style = win.user.classes.get(&window.atom).map_or(0, |class| class.style);
-    let click = win.user.queues.get(&thread)?.click?;
+    let window = win.user32.window(entry.message.hwnd)?;
+    let style = win.user32.classes.get(&window.atom).map_or(0, |class| class.style);
+    let click = win.user32.queues.get(&thread)?.click?;
     let near = |a: i32, b: i32| a.saturating_sub(DOUBLE_CLICK_HALF) <= b && b < a.saturating_add(DOUBLE_CLICK_HALF);
     let quick = entry.message.time.wrapping_sub(click.time) <= DOUBLE_CLICK_TIME;
     let same = click.button == button && click.hwnd.0 == entry.message.hwnd && near(click.pt.x, entry.message.pt.x) && near(click.pt.y, entry.message.pt.y);
@@ -281,13 +281,13 @@ fn double_click(win: &Windows, thread: ThreadId, entry: &Queued) -> Option<Messa
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 列から外した後で書けずに止まる
 fn finish(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, retrieve: Retrieve, serial: u64) -> Result<Reply, End> {
-    let queue = win.user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
+    let queue = win.user32.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
     let entry = queue.input.iter().find(|entry| entry.serial == serial).copied().ok_or(state("入力のメッセージが無い"))?;
     if !retrieve.removes() {
         return deliver(win, env, thread, retrieve, entry.message);
     }
     let double = double_click(win, thread, &entry);
-    let queue = win.user.queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
+    let queue = win.user32.queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
     queue.input.retain(|queued| queued.serial != serial);
     let message = double.unwrap_or(entry.message);
     match entry.kind {

@@ -82,14 +82,14 @@ fn narrow(text: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 /// - 前: なし
 /// - 後: どれかのウィンドウのメニューのハンドルなら `true` @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
 fn is_bar(win: &Windows, menu: u32) -> bool {
-    win.user.windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
+    win.user32.windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組、MIIM_ID | MIIM_TYPE の他の欄、MFT_STRING の他の種類、16 ビットを超える番号、NULL・読めない・長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
 /// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後)、位置の前 (範囲の外なら最後) に、名前 (cch は見ない) と番号の項目を足して TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
-/// - 変える: env, win.user
+/// - 変える: env, win.user32
 /// - 失敗: 変えうる env — 読むか最後のエラーを書く途中で止まる。メニューは変えない
 fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, by_position, info]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "InsertMenuItemA";
@@ -99,7 +99,7 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
     if let Some(reply) = crate::win::user32::menu::state::refuse_size(win, env, at, API, menu, size)? {
         return Ok(reply);
     }
-    if win.user.menus.get(menu).is_none() {
+    if win.user32.menus.get(menu).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, FALSE);
     }
     if mask != MIIM_ID_TYPE {
@@ -119,7 +119,7 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
     let text = wide(&bytes, win.code_page).ok_or(unsupported(API, "932 で CP932 として正しくない名前"))?;
     let (owner, index) = if by_position == FALSE {
         let wanted = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
-        win.user.menus.find_command(menu, wanted).flatten().unwrap_or((menu, usize::MAX))
+        win.user32.menus.find_command(menu, wanted).flatten().unwrap_or((menu, usize::MAX))
     } else {
         (menu, usize::try_from(item).unwrap_or(usize::MAX))
     };
@@ -127,7 +127,7 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
         return Err(unsupported(API, "メニューの行そのものへ差し込む"));
     }
     let entry = Item { checked: false, grayed: false, target: Target::Command(id), text, measured: false };
-    win.user.menus.insert_item(owner, index, entry).ok_or(unsupported(API, "壊したメニュー"))?;
+    win.user32.menus.insert_item(owner, index, entry).ok_or(unsupported(API, "壊したメニュー"))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -139,7 +139,7 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
 /// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
 fn get_menu_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, out, size, flags]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "GetMenuStringA";
-    let menus = &win.user.menus;
+    let menus = &win.user32.menus;
     if menus.get(menu).is_none() {
         return Err(unsupported(API, "メニューでないハンドル"));
     }

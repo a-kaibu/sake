@@ -238,8 +238,8 @@ impl Windows {
     /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のもの @test(the_input_scenario_matches_windows)
     #[must_use]
     pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
-        self.user.desktop.zorder.iter().copied().find(|hwnd| {
-            self.user.window(hwnd.0).is_some_and(|window| window.visible && window.window.contains(pt))
+        self.user32.desktop.zorder.iter().copied().find(|hwnd| {
+            self.user32.window(hwnd.0).is_some_and(|window| window.visible && window.window.contains(pt))
         })
     }
 
@@ -251,12 +251,12 @@ impl Windows {
     /// - 後: このアプリが前面で活性のウィンドウがあれば、そのスレッドとフォーカス。他は `None`
     /// - 失敗: 何も変えない
     fn keyboard(&self) -> Result<Option<(ThreadId, Hwnd)>, End> {
-        if !self.user.desktop.focused {
+        if !self.user32.desktop.focused {
             return Ok(None);
         }
-        let Some(active) = self.user.desktop.active else { return Ok(None) };
-        let thread = self.user.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
-        match self.user.queues.get(&thread).and_then(|queue| queue.focus) {
+        let Some(active) = self.user32.desktop.active else { return Ok(None) };
+        let thread = self.user32.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
+        match self.user32.queues.get(&thread).and_then(|queue| queue.focus) {
             Some(focus) => Ok(Some((thread, focus))),
             None => Err(unsupported(INPUT, "フォーカスの無い活性のウィンドウへのキー")),
         }
@@ -271,7 +271,7 @@ impl Windows {
 /// - 後: 画面の点をクライアントの左上からの座標にした lParam
 /// - 失敗: 何も変えない
 fn client_lparam(win: &Windows, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
-    let client = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
+    let client = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client;
     Ok(point_lparam(client.to_client(pt)))
 }
 
@@ -296,10 +296,10 @@ pub fn point_lparam(pt: Point) -> u32 {
 /// - 失敗: 変えうる env, win — 通し番号を取り、待ち行列を作った後で止まる
 /// - 順序: 列へ積んでからスレッドを起こす
 fn queue_input(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, kind: Kind) -> Result<(), End> {
-    let thread = win.user.window(hwnd.0).ok_or(state("入力の宛先のウィンドウが無い"))?.thread;
-    let pt = win.user.desktop.cursor;
+    let thread = win.user32.window(hwnd.0).ok_or(state("入力の宛先のウィンドウが無い"))?.thread;
+    let pt = win.user32.desktop.cursor;
     let time = millis(env.kernel.now());
-    let serial = win.user.desktop.take_serial();
+    let serial = win.user32.desktop.take_serial();
     let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind };
     super::msg::ensure_queue(win, env, thread)?;
     let queue = super::msg::queue(win, thread)?;
@@ -332,11 +332,11 @@ fn queue_input(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, message: u32, w
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 追跡を終えた後で `queue_input` が止まる
 pub(super) fn leave(win: &mut Windows, env: &mut Env<'_>) -> Result<(), End> {
-    let Some(tracked) = win.user.desktop.tracking else { return Ok(()) };
-    if win.window_at(win.user.desktop.cursor) == Some(tracked) {
+    let Some(tracked) = win.user32.desktop.tracking else { return Ok(()) };
+    if win.window_at(win.user32.desktop.cursor) == Some(tracked) {
         return Ok(());
     }
-    win.user.desktop.tracking = None;
+    win.user32.desktop.tracking = None;
     queue_input(win, env, tracked, WM_MOUSELEAVE, 0, 0, Kind::Leave)
 }
 
@@ -353,16 +353,16 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 追跡を終えた後で `queue_input` が止まる
 fn moved_out(win: &mut Windows, env: &mut Env<'_>) -> Result<(), End> {
-    let Some(tracked) = win.user.desktop.tracking else { return Ok(()) };
-    match win.window_at(win.user.desktop.cursor) {
+    let Some(tracked) = win.user32.desktop.tracking else { return Ok(()) };
+    match win.window_at(win.user32.desktop.cursor) {
         Some(hwnd) if hwnd == tracked => Ok(()),
         Some(_) => {
-            win.user.desktop.tracking = None;
+            win.user32.desktop.tracking = None;
             queue_input(win, env, tracked, WM_MOUSELEAVE, 0, 0, Kind::Leave)
         }
         None => {
-            win.user.desktop.tracking = None;
-            win.user.desktop.leaving = Some(tracked);
+            win.user32.desktop.tracking = None;
+            win.user32.desktop.leaving = Some(tracked);
             Ok(())
         }
     }
@@ -377,7 +377,7 @@ fn moved_out(win: &mut Windows, env: &mut Env<'_>) -> Result<(), End> {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 離れを消した後で `queue_input` が止まる
 fn deliver_leaving(win: &mut Windows, env: &mut Env<'_>) -> Result<(), End> {
-    match win.user.desktop.leaving.take() {
+    match win.user32.desktop.leaving.take() {
         Some(left) => queue_input(win, env, left, WM_MOUSELEAVE, 0, 0, Kind::Leave),
         None => Ok(()),
     }
@@ -394,11 +394,11 @@ fn deliver_leaving(win: &mut Windows, env: &mut Env<'_>) -> Result<(), End> {
 /// - 失敗: 変えうる env, win — `queue_input` の失敗
 pub(super) fn mouse_move(win: &mut Windows, env: &mut Env<'_>) -> Result<(), End> {
     moved_out(win, env)?;
-    let pt = win.user.desktop.cursor;
+    let pt = win.user32.desktop.cursor;
     let Some((hwnd, captured)) = mouse_target(win, pt, false) else { return Ok(()) };
     deliver_leaving(win, env)?;
     let lparam = client_lparam(win, hwnd, pt)?;
-    let mk = win.user.desktop.mk();
+    let mk = win.user32.desktop.mk();
     queue_input(win, env, hwnd, WM_MOUSEMOVE, mk, lparam, Kind::Mouse { button: None, captured })
 }
 
@@ -415,8 +415,8 @@ const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;
 /// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows)
 fn mouse_target(win: &Windows, pt: Point, button: bool) -> Option<(Hwnd, bool)> {
     let under = win.window_at(pt);
-    match win.user.desktop.capture {
-        Some(hwnd) if under.is_some() || button || win.user.desktop.mk() & BUTTONS != 0 => Some((hwnd, true)),
+    match win.user32.desktop.capture {
+        Some(hwnd) if under.is_some() || button || win.user32.desktop.mk() & BUTTONS != 0 => Some((hwnd, true)),
         Some(_) => None,
         None => under.map(|hwnd| (hwnd, false)),
     }
@@ -460,10 +460,10 @@ const fn button_vk(button: Button) -> Vk {
 /// - 順序: カーソルを動かしてから積む @test(the_input_scenario_matches_windows)
 pub fn move_cursor(win: &mut Windows, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
     let pt = Point { x: x.clamp(0, SCREEN.x.saturating_sub(1)), y: y.clamp(0, SCREEN.y.saturating_sub(1)) };
-    if pt == win.user.desktop.cursor {
+    if pt == win.user32.desktop.cursor {
         return Ok(());
     }
-    win.user.desktop.cursor = pt;
+    win.user32.desktop.cursor = pt;
     mouse_move(win, env)
 }
 
@@ -480,22 +480,22 @@ pub fn inject(win: &mut Windows, env: &mut Env<'_>, event: InputEvent) -> Result
     match event {
         InputEvent::Move { x, y } => move_cursor(win, env, x, y),
         InputEvent::Button { button, down } => {
-            win.user.desktop.keys.press_async(button_vk(button), None, down);
-            let pt = win.user.desktop.cursor;
+            win.user32.desktop.keys.press_async(button_vk(button), None, down);
+            let pt = win.user32.desktop.cursor;
             let Some((hwnd, captured)) = mouse_target(win, pt, true) else { return Ok(()) };
             deliver_leaving(win, env)?;
-            if down && (!win.user.desktop.focused || win.user.desktop.active != Some(hwnd)) {
+            if down && (!win.user32.desktop.focused || win.user32.desktop.active != Some(hwnd)) {
                 return Err(unsupported(INPUT, "活性でないウィンドウでのボタン"));
             }
             let lparam = client_lparam(win, hwnd, pt)?;
-            let mk = win.user.desktop.mk();
+            let mk = win.user32.desktop.mk();
             queue_input(win, env, hwnd, button_message(button, down), mk, lparam, Kind::Mouse { button: Some((button, down)), captured })
         }
         InputEvent::Wheel { delta } => {
-            let pt = win.user.desktop.cursor;
+            let pt = win.user32.desktop.cursor;
             let Some(hit) = win.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = win.keyboard()? else { return Ok(()) };
-            let wparam = u32::from(delta.cast_unsigned()) << 16 | win.user.desktop.mk();
+            let wparam = u32::from(delta.cast_unsigned()) << 16 | win.user32.desktop.mk();
             queue_input(win, env, focus, WM_MOUSEWHEEL, wparam, point_lparam(pt), Kind::Wheel { hit })
         }
         InputEvent::Key { vk, scan, down } => key(win, env, vk, scan, down, None),
@@ -514,9 +514,9 @@ pub fn inject(win: &mut Windows, env: &mut Env<'_>, event: InputEvent) -> Result
 /// - 順序: 前の状態を読んでから非同期の状態を変え、その後でメッセージを積む
 fn key(win: &mut Windows, env: &mut Env<'_>, vk: Vk, scan: Scan, down: bool, packet: Option<u16>) -> Result<(), End> {
     let (generic, side) = keys::sides(vk, scan);
-    let was_down = win.user.desktop.keys.down(side.unwrap_or(generic));
-    win.user.desktop.keys.press_async(generic, side, down);
-    if win.user.desktop.keys.down(VK_MENU) || generic == VK_F10 || generic == VK_MENU {
+    let was_down = win.user32.desktop.keys.down(side.unwrap_or(generic));
+    win.user32.desktop.keys.press_async(generic, side, down);
+    if win.user32.desktop.keys.down(VK_MENU) || generic == VK_F10 || generic == VK_MENU {
         return Err(unsupported(INPUT, "Alt か F10 のキー (WM_SYSKEYDOWN)"));
     }
     let Some((_, focus)) = win.keyboard()? else { return Ok(()) };
@@ -542,7 +542,7 @@ fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
 /// - 後: WM_WINDOWPOSCHANGING・活性にする・WM_WINDOWPOSCHANGED・WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE・フォーカス・並べ直しの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
 /// - 失敗: 何も変えない @test(the_gui_scenario_matches_windows)
 pub fn activation_steps(win: &Windows, hwnd: Hwnd, previous_thread: u32) -> Result<Vec<Step>, End> {
-    let window = win.user.window(hwnd.0).ok_or(state("活性にするウィンドウが無い"))?;
+    let window = win.user32.window(hwnd.0).ok_or(state("活性にするウィンドウが無い"))?;
     let rect = window.window;
     let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
     let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
@@ -583,21 +583,21 @@ pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
 /// - 失敗: 変えうる env, win — 前面の印と活性の印を変えた後で積む途中で止まる
 /// - 順序: 活性の印を変えてから段を積む
 fn host_focus(win: &mut Windows, env: &mut Env<'_>, focused: bool) -> Result<(), End> {
-    if win.user.desktop.focused == focused {
+    if win.user32.desktop.focused == focused {
         return Ok(());
     }
-    win.user.desktop.focused = focused;
+    win.user32.desktop.focused = focused;
     if focused {
-        let Some(hwnd) = win.user.desktop.last_active.take().filter(|hwnd| win.user.window(hwnd.0).is_some_and(|window| window.visible)) else {
+        let Some(hwnd) = win.user32.desktop.last_active.take().filter(|hwnd| win.user32.window(hwnd.0).is_some_and(|window| window.visible)) else {
             return Ok(());
         };
-        win.user.desktop.active = Some(hwnd);
+        win.user32.desktop.active = Some(hwnd);
         let steps = activation_steps(win, hwnd, OTHER_APP_THREAD)?;
         deliver(win, env, hwnd, steps)
     } else {
-        let Some(hwnd) = win.user.desktop.active.take() else { return Ok(()) };
-        win.user.desktop.behind = false;
-        win.user.desktop.last_active = Some(hwnd);
+        let Some(hwnd) = win.user32.desktop.active.take() else { return Ok(()) };
+        win.user32.desktop.behind = false;
+        win.user32.desktop.last_active = Some(hwnd);
         deliver(win, env, hwnd, deactivation_steps(hwnd, OTHER_APP_THREAD))
     }
 }
@@ -612,7 +612,7 @@ fn host_focus(win: &mut Windows, env: &mut Env<'_>, focused: bool) -> Result<(),
 /// - 失敗: 変えうる env, win — 待ち行列を作るか段を積んだ後で起こす途中で止まる @test(the_gui_scenario_matches_windows)
 /// - 順序: 段を積んでからスレッドを起こす @test(the_gui_scenario_matches_windows)
 pub fn deliver(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>) -> Result<(), End> {
-    let thread = win.user.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?.thread;
+    let thread = win.user32.window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?.thread;
     super::msg::ensure_queue(win, env, thread)?;
     let queue = super::msg::queue(win, thread)?;
     queue.incoming.extend(steps);
@@ -632,45 +632,45 @@ pub fn deliver(win: &mut Windows, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step
 pub fn apply(win: &mut Windows, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
     match effect {
         Effect::Show(hwnd) => {
-            let window = win.user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
+            let window = win.user32.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
             window.visible = true;
             let (width, height) = window.client.size();
             window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
             window.erase = true;
             window.style |= super::api::WS_VISIBLE;
-            win.user.desktop.raise(hwnd);
+            win.user32.desktop.raise(hwnd);
         }
         Effect::Hide(hwnd) => {
-            let window = win.user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
+            let window = win.user32.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
             window.visible = false;
             window.update = Region::default();
             window.erase = false;
             window.style &= !super::api::WS_VISIBLE;
-            win.user.desktop.zorder.retain(|entry| *entry != hwnd);
+            win.user32.desktop.zorder.retain(|entry| *entry != hwnd);
         }
         Effect::Activate(hwnd) => {
-            win.user.desktop.active = Some(hwnd);
-            win.user.desktop.behind = false;
-            win.user.desktop.raise(hwnd);
+            win.user32.desktop.active = Some(hwnd);
+            win.user32.desktop.behind = false;
+            win.user32.desktop.raise(hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
-            win.user.desktop.active = Some(hwnd);
-            win.user.desktop.behind = true;
-            win.user.desktop.raise(hwnd);
+            win.user32.desktop.active = Some(hwnd);
+            win.user32.desktop.behind = true;
+            win.user32.desktop.raise(hwnd);
         }
-        Effect::Foreground => win.user.desktop.behind = false,
+        Effect::Foreground => win.user32.desktop.behind = false,
         Effect::Deactivate => {
-            win.user.desktop.active = None;
-            win.user.desktop.behind = false;
+            win.user32.desktop.active = None;
+            win.user32.desktop.behind = false;
         }
         Effect::Arranged => mouse_move(win, env)?,
         Effect::Validate(hwnd) => {
-            if let Some(window) = win.user.windows.get_mut(&hwnd) {
+            if let Some(window) = win.user32.windows.get_mut(&hwnd) {
                 window.update = Region::default();
             }
         }
         Effect::BarDrawn { menu, inactive } => {
-            if let Some(entry) = win.user.menus.get_mut(menu) {
+            if let Some(entry) = win.user32.menus.get_mut(menu) {
                 entry.bar.inactive = inactive;
             }
         }

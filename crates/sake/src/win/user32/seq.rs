@@ -293,7 +293,7 @@ const API: &str = "メッセージの列";
 /// - 失敗: 変えうる env, win — 列を積んで段を処理する途中で止まる @test(an_unmappable_host_failure_stops_the_run)
 /// - 順序: 段を積んだ順に処理し、尽きたら続きへ進む @test(the_window_scenario_translated_matches_windows)
 pub fn run(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, steps: Vec<Step>, done: Done) -> Result<Reply, End> {
-    win.user.sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None });
+    win.user32.sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None });
     next(win, env, thread)
 }
 
@@ -306,23 +306,23 @@ pub fn run(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, steps: Vec<St
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 送った記録を取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
 pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-    let sequence = win.user.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+    let sequence = win.user32.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     let sent = sequence.sent.take().ok_or(state("送ったメッセージの記録が無い"))?;
     if let Some(dc) = sent.dc {
-        win.gdi.remove(dc);
+        win.gdi32.remove(dc);
     }
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
         Check::Nothing => {}
         Check::Track(hwnd) => {
-            let rect = win.user.placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
+            let rect = win.user32.placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
             let tracked = first.and_then(|info| super::frame::track(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
-            win.user.placing.insert(hwnd, tracked);
+            win.user32.placing.insert(hwnd, tracked);
         }
         Check::CalcSize(hwnd) | Check::Framed(hwnd) => {
-            let rect = win.user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
+            let rect = win.user32.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
             let client: [u8; 16] = first.and_then(|bytes| bytes.get(..16)).and_then(|bytes| bytes.try_into().ok()).ok_or(state("NCCALCSIZE_PARAMS"))?;
-            let window = win.user.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
+            let window = win.user32.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
             window.window = rect;
             window.client = super::Rect::from_bytes(client);
             if matches!(sent.check, Check::CalcSize(_)) {
@@ -341,7 +341,7 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
             }
         }
         Check::Erase(hwnd) => {
-            if let Some(window) = win.user.windows.get_mut(&hwnd) {
+            if let Some(window) = win.user32.windows.get_mut(&hwnd) {
                 window.erase = false;
                 window.unerased = result == 0;
             }
@@ -370,10 +370,10 @@ pub fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, result: 
 /// - 順序: 生まれた段は残りの段の前に、生まれた順に置く
 fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
     loop {
-        let sequence = win.user.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+        let sequence = win.user32.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
         let Some(step) = sequence.steps.pop_front() else {
             let done = sequence.done;
-            win.user.sequences.get_mut(&thread).and_then(Vec::pop);
+            win.user32.sequences.get_mut(&thread).and_then(Vec::pop);
             return finish(win, env, thread, done);
         };
         let expanded = match step {
@@ -385,8 +385,8 @@ fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply,
             }
             Step::Focus(hwnd) => focus(win, env, thread, hwnd)?,
             Step::FocusIfNone(hwnd) => {
-                let active = win.user.desktop.active == Some(hwnd);
-                let none = win.user.queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
+                let active = win.user32.desktop.active == Some(hwnd);
+                let none = win.user32.queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
                 if active && none { focus(win, env, thread, hwnd)? } else { Vec::new() }
             }
             Step::Unfocus => unfocus(win, thread),
@@ -400,7 +400,7 @@ fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply,
                 Vec::new()
             }
         };
-        let sequence = win.user.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+        let sequence = win.user32.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
         for step in expanded.into_iter().rev() {
             sequence.steps.push_front(step);
         }
@@ -415,7 +415,7 @@ fn next(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply,
 /// - 後: クライアントの全体 (クライアントの座標)
 /// - 失敗: 何も変えない
 pub(super) fn window_bounds(win: &Windows, hwnd: Hwnd) -> Result<Area, End> {
-    let (width, height) = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
+    let (width, height) = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client.size();
     Ok(Area::at(0, 0, i64::from(width), i64::from(height)))
 }
 
@@ -425,11 +425,11 @@ pub(super) fn window_bounds(win: &Windows, hwnd: Hwnd) -> Result<Area, End> {
 /// - 前: なし
 /// - 拒む: ウィンドウが無いか、DC を作れなければ `End`
 /// - 後: 新しいウィンドウの DC (送り終えたら消す) @test(sake::showframed showframed::the_default_host_matches_windows)
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 fn send_dc(win: &mut Windows, hwnd: Hwnd) -> Result<Hgdi, End> {
     let bounds = window_bounds(win, hwnd)?;
-    win.gdi.window_dc(hwnd, Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))
+    win.gdi32.window_dc(hwnd, Region::rect(bounds)).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
@@ -441,7 +441,7 @@ fn send_dc(win: &mut Windows, hwnd: Hwnd) -> Result<Hgdi, End> {
 /// - 変える: win
 /// - 失敗: 変えうる win — DC を作った後で止まる
 fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Reply>, End> {
-    let Some(window) = win.user.window(send.hwnd.0) else { return Ok(None) };
+    let Some(window) = win.user32.window(send.hwnd.0) else { return Ok(None) };
     let target = window.proc_addr;
     let mut dc = None;
     let mut fixed = None;
@@ -453,7 +453,7 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
                 Arg::Block(value.bytes())
             }
             Param::Placed { hwnd, after, flags } => {
-                let rect = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.window;
+                let rect = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.window;
                 let value = WindowPos { hwnd, after, rect: position(rect), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
@@ -464,20 +464,20 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
                 Arg::Block(bytes)
             }
             Param::MinMax(hwnd) => {
-                let window = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+                let window = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 Arg::Block(super::frame::min_max(super::frame::window_insets(API, window)?))
             }
             Param::CalcSize { hwnd, after, flags } => {
-                let window = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let rect = win.user.placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
+                let window = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+                let rect = win.user32.placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
                 let mut bytes: Vec<u8> = [rect, window.window, window.client].iter().flat_map(|rect| rect.bytes()).collect();
                 bytes.extend_from_slice(&0u32.to_le_bytes());
                 bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
             }
             Param::MenuInit(hwnd) => {
-                let menu = win.user.window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
-                let flags = win.user.menus.get(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
+                let menu = win.user32.window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
+                let flags = win.user32.menus.get(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
                 let handle = send_dc(win, hwnd)?;
                 dc = Some(handle);
                 Arg::Block(super::menu::Measure::Init { menu, dc: handle, flags }.bytes().0)
@@ -493,7 +493,7 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
                 Arg::Block(super::menu::draw_item_bytes(win, hwnd, position, handle)?)
             }
             Param::Framed { hwnd, client, flags } => {
-                let window = win.user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+                let window = win.user32.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let moved = (window.client.left, window.client.top) != (client.left, client.top);
                 let sized = window.client.size() != client.size();
                 let flags = match (moved, sized) {
@@ -513,9 +513,9 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
                 Arg::Block(bytes)
             }
             Param::Dc => {
-                let update = win.user.window(send.hwnd.0).map(|window| window.update.clone()).unwrap_or_default();
+                let update = win.user32.window(send.hwnd.0).map(|window| window.update.clone()).unwrap_or_default();
                 let system = if update.is_empty() { Region::rect(window_bounds(win, send.hwnd)?) } else { update };
-                let handle = win.gdi.window_dc(send.hwnd, system).ok_or(End::Limit(kome::Resource::Objects))?;
+                let handle = win.gdi32.window_dc(send.hwnd, system).ok_or(End::Limit(kome::Resource::Objects))?;
                 dc = Some(handle);
                 Arg::Value(handle.0)
             }
@@ -523,7 +523,7 @@ fn send_now(win: &mut Windows, thread: ThreadId, send: Send) -> Result<Option<Re
     };
     let wparam = arg(send.wparam, win)?;
     let lparam = arg(send.lparam, win)?;
-    let sequence = win.user.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+    let sequence = win.user32.sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     sequence.sent = Some(Sent { check: send.check, fixed, dc });
     let args = vec![Arg::Value(send.hwnd.0), Arg::Value(send.message), wparam, lparam];
     Ok(Some(Reply::Call(Callback { target, args, then: Then::Sequence })))
@@ -572,7 +572,7 @@ fn focus(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, hwnd: Hwnd) -> 
 /// - 後: 焦点があれば外し、WM_KILLFOCUS と WM_IME_SETCONTEXT を送る段。無ければ何もしない
 /// - 変える: win
 fn unfocus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
-    let Some(hwnd) = win.user.queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
+    let Some(hwnd) = win.user32.queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
     vec![Step::Send(Send::values(hwnd, WM_KILLFOCUS, 0, 0)), Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
 }
 
@@ -583,7 +583,7 @@ fn unfocus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
 /// - 後: フォーカスがあれば外し、WM_IME_SETCONTEXT (0、ISC_SHOWUIALL) の段。無ければ何もしない @test(sake::showframed showframed::the_default_host_matches_windows)
 /// - 変える: win
 fn drop_focus(win: &mut Windows, thread: ThreadId) -> Vec<Step> {
-    let Some(hwnd) = win.user.queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
+    let Some(hwnd) = win.user32.queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
     vec![Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
 }
 

@@ -168,7 +168,7 @@ impl Font {
 /// - 後: 一致する登録があれば添字 + 1、無ければ 0 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
 fn match_memfont(win: &Windows, face: &[u8]) -> u32 {
     let want: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
-    for (index, (_, ttf)) in win.gdi.memfonts.iter().enumerate() {
+    for (index, (_, ttf)) in win.gdi32.memfonts.iter().enumerate() {
         let have: Vec<u8> = ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
         if !have.is_empty() && have == want {
             return u32::try_from(index).unwrap_or(0).saturating_add(1);
@@ -193,7 +193,7 @@ fn create_font_indirect_a(win: &mut Windows, env: &mut Env<'_>, at: At, [logfont
     };
     let mut font = Font::from_logfont(&bytes);
     font.memfont = match_memfont(win, &font.face);
-    let handle = win.gdi.insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = win.gdi32.insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -230,7 +230,7 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
     if win.code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, "932 の画面で CP932 として正しくない名前"));
     }
-    let handle = win.gdi.insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = win.gdi32.insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -288,12 +288,12 @@ fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font
     if count == 0 {
         return Err(unsupported(API, "NULL の数の出力先"));
     }
-    let handle = win.gdi.next_memfont;
-    win.gdi.next_memfont = win.gdi.next_memfont.wrapping_add(1);
+    let handle = win.gdi32.next_memfont;
+    win.gdi32.next_memfont = win.gdi32.next_memfont.wrapping_add(1);
     // 実機では cp932 のカバレッジを持つこのフォントで、登録数が 2 になる
     // (charset つきの face が別に数えられる。guest/gdifont.golden)。
     let count_value: u32 = if parsed.os2.map(|os2| os2.cp932).unwrap_or(false) { 2 } else { 1 };
-    win.gdi.memfonts.push((handle, parsed));
+    win.gdi32.memfonts.push((handle, parsed));
     abi::write_bytes(win.process, env, Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(handle))
 }
@@ -307,8 +307,8 @@ fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font
 /// - 変える: win
 /// - 失敗: 変えうる win — なし
 fn remove_font_mem_resource_ex(win: &mut Windows, _env: &mut Env<'_>, _at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    if let Some(at) = win.gdi.memfonts.iter().position(|(h, _)| *h == handle) {
-        win.gdi.memfonts.remove(at);
+    if let Some(at) = win.gdi32.memfonts.iter().position(|(h, _)| *h == handle) {
+        win.gdi32.memfonts.remove(at);
         return Ok(Reply::Return(TRUE));
     }
     Ok(Reply::Return(FALSE))

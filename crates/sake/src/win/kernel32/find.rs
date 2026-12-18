@@ -123,7 +123,7 @@ fn matching(win: &Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Resul
         Ok(text) => text,
         Err(reply) => return Ok(Err(Err(reply))),
     };
-    let wanted = match search(&text, win.code_page, &win.current_dir) {
+    let wanted = match search(&text, win.code_page, &win.kernel32.current_dir) {
         Ok(wanted) => wanted,
         Err(PathError::Guest(error)) => return Ok(Err(Ok(error))),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
@@ -176,12 +176,12 @@ fn find_first_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, data]:
     let Some(first) = found.pop_front() else {
         return win.fail(env, at.thread, WinError::FILE_NOT_FOUND, INVALID_HANDLE_VALUE);
     };
-    let handle = win.finds.next;
+    let handle = win.kernel32.finds.next;
     let next = handle.checked_add(HANDLE_STEP).ok_or(unsupported(API, "尽きた検索のハンドル"))?;
     let now = env.host.wall().utc;
     write_found(win, env, API, data, &first, now)?;
-    win.finds.next = next;
-    win.finds.open.insert(handle, found);
+    win.kernel32.finds.next = next;
+    win.kernel32.finds.open.insert(handle, found);
     Ok(Reply::Return(handle))
 }
 
@@ -193,7 +193,7 @@ fn find_first_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, data]:
 /// - 失敗: 変えうる env, win — 次を取り出した後で書く途中で止まる
 fn find_next_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, data]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "FindNextFileA";
-    let Some(rest) = win.finds.open.get_mut(&handle) else {
+    let Some(rest) = win.kernel32.finds.open.get_mut(&handle) else {
         return Err(unsupported(API, "開いている検索のハンドルでない値"));
     };
     let Some(next) = rest.pop_front() else {
@@ -211,10 +211,10 @@ fn find_next_file_a(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, data]
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn find_close(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    if win.finds.open.remove(&handle).is_some() {
+    if win.kernel32.finds.open.remove(&handle).is_some() {
         return Ok(Reply::Return(TRUE));
     }
-    if win.finds.closed(handle) {
+    if win.kernel32.finds.closed(handle) {
         return win.fail(env, at.thread, WinError::NOACCESS, FALSE);
     }
     Err(unsupported("FindClose", "渡したことのない値"))

@@ -58,8 +58,8 @@ const KEEPS: [(&str, &str, &str); 58] = [
     (BUILD_RS, "guest.join(\"fontenum.golden\")", "書体の列挙の表を guest/fontenum.golden から作らない"),
     (FONTLIST_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "fontlist.rs が測った書体の列挙の表を読まない"),
     (GDI_RS, "font: stock(SYSTEM_FONT)", "DC の作成時のフォントが SYSTEM_FONT でない (guest/fontselect.golden の memory.first・screen.first)"),
-    (GDI_API_RS, "if win.gdi.is_dead_dc(Hgdi(dc)) {", "SelectObject が DeleteDC で消した DC を ERROR_INVALID_PARAMETER で断らない (guest/fontselect.golden の dead.dc)"),
-    (GDI_API_RS, "if win.gdi.is_stock(object) && matches!(win.gdi.get(object), Some(Object::Palette(_))) {", "SelectObject が標準のパレットを ERROR_INVALID_FUNCTION で断らない (guest/fontselect.golden の memory.stock15)"),
+    (GDI_API_RS, "if win.gdi32.is_dead_dc(Hgdi(dc)) {", "SelectObject が DeleteDC で消した DC を ERROR_INVALID_PARAMETER で断らない (guest/fontselect.golden の dead.dc)"),
+    (GDI_API_RS, "if win.gdi32.is_stock(object) && matches!(win.gdi32.get(object), Some(Object::Palette(_))) {", "SelectObject が標準のパレットを ERROR_INVALID_FUNCTION で断らない (guest/fontselect.golden の memory.stock15)"),
     (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
     (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
     (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
@@ -90,7 +90,7 @@ const KEEPS: [(&str, &str, &str); 58] = [
     (PRIORITY_RS, "Aimed::Exited => Ok(Reply::Return(0)),", "終わったスレッドの ResumeThread が実機 (guest/suspended.golden の resume.exited) のように 0 を返し最後のエラーを変えない、にならない"),
     (THREADS_RS, "affinity: super::kernel32::affinity::PROCESSORS", "新しいスレッドの CPU のマスクがプロセスのマスク (guest/affinity.golden の pin.first) から始まらない"),
     (AFFINITY_RS, "let allowed = mask != 0 && mask & !PROCESSORS == 0;", "SetThreadAffinityMask が 0 とプロセスの外のマスクを拒まない (guest/affinity.golden の pin.zero・pin.outside)"),
-    (COMPARE_RS, "if win.sorting == Sorting::Unready {", "CompareStringA のプロセスで最初の呼び出しだけが最後のエラーを 0 にする (guest/krkrboot.golden の compare.same と compare.terminated)、にならない"),
+    (COMPARE_RS, "if win.kernel32.sorting == Sorting::Unready {", "CompareStringA のプロセスで最初の呼び出しだけが最後のエラーを 0 にする (guest/krkrboot.golden の compare.same と compare.terminated)、にならない"),
     (MEMSTATUS_RS, "let fields = [LENGTH, LOAD,", "GlobalMemoryStatus が渡した dwLength に関わらず 32 を書く (guest/krkrboot.golden の memory.zero_length)、にならない"),
     (INTERLOCKED_RS, "exchange(win, env, at, target, move |_| value, Answer::Old)", "InterlockedExchange が前の値を返さない (guest/krkrboot.golden の exchange)"),
     (FILEVERSION_RS, "len.saturating_mul(2).saturating_add(4)", "GetFileVersionInfoSizeA が資源の長さの 2 倍 + 4 を返さない (guest/krkrpaths.golden の size)"),
@@ -265,7 +265,7 @@ fn quiet_class_icon(repo: &mut Repo) {
 
 /// 自己試験: 表に関数のある DLL だけを読み込んだものにする。
 fn served_imports_only(repo: &mut Repo) {
-    repo.edit(DYNAMIC_RS, |text| text.replace("        self.table_modules.entry(stem).or_default().imported = true;\n    }", "        if served(&stem) {\n            self.table_modules.entry(stem).or_default().imported = true;\n        }\n    }"));
+    repo.edit(DYNAMIC_RS, |text| text.replace("        self.kernel32.table_modules.entry(stem).or_default().imported = true;\n    }", "        if served(&stem) {\n            self.kernel32.table_modules.entry(stem).or_default().imported = true;\n        }\n    }"));
 }
 
 /// 自己試験: 終わったスレッドの ResumeThread をエラーにする。
@@ -285,7 +285,7 @@ fn any_mask(repo: &mut Repo) {
 
 /// 自己試験: CompareStringA が毎回最後のエラーを 0 にする。
 fn every_compare_clears(repo: &mut Repo) {
-    repo.edit(COMPARE_RS, |text| text.replace("if win.sorting == Sorting::Unready {", "if win.sorting == Sorting::Unready || win.sorting == Sorting::Ready {"));
+    repo.edit(COMPARE_RS, |text| text.replace("if win.kernel32.sorting == Sorting::Unready {", "if win.kernel32.sorting == Sorting::Unready || win.kernel32.sorting == Sorting::Ready {"));
 }
 
 /// 自己試験: GlobalMemoryStatus が渡した長さを残す。
@@ -391,12 +391,12 @@ fn gui_font_first(repo: &mut Repo) {
 
 /// 自己試験: 消した DC を DC でないハンドルとして断る。
 fn dead_dc_unsupported(repo: &mut Repo) {
-    repo.edit(GDI_API_RS, |text| text.replace("if win.gdi.is_dead_dc(Hgdi(dc)) {", "if false {"));
+    repo.edit(GDI_API_RS, |text| text.replace("if win.gdi32.is_dead_dc(Hgdi(dc)) {", "if false {"));
 }
 
 /// 自己試験: 標準のパレットも Unsupported にする。
 fn stock_palette_refused(repo: &mut Repo) {
-    repo.edit(GDI_API_RS, |text| text.replace("if win.gdi.is_stock(object) && matches!(win.gdi.get(object), Some(Object::Palette(_))) {", "if false {"));
+    repo.edit(GDI_API_RS, |text| text.replace("if win.gdi32.is_stock(object) && matches!(win.gdi32.get(object), Some(Object::Palette(_))) {", "if false {"));
 }
 
 pub(crate) const BREAKS: [fn(&mut Repo); 43] = [hand_fonts, gui_font_first, dead_dc_unsupported, stock_palette_refused, hand_table, no_include, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, quiet_class_icon, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, quiet_special_folder, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, missing_window_refused, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, device_as_dib, null_info_refused, hand_syscolors, null_dc_refused];

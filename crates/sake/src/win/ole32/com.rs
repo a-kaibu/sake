@@ -102,14 +102,14 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: 大きさがあふれる、確保の粒度より大きい、または区画の終わりを表せなければ `End`。空きが無い・確定できなければ `Ok(Err(資源))`
     /// - 後: 今の領域に収まればそこから、収まらなければ新しい粒度の領域を確定してその先頭から、16 の倍数に切り上げた `len` バイトの番地
-    /// - 変える: env, self.com, self.allocations
-    /// - 失敗: 変えうる env, self.allocations — 新しい領域を確定した後で止まる (領域は使われずに残る)
+    /// - 変える: env, self.ole32, self.kernel32
+    /// - 失敗: 変えうる env, self.kernel32 — 新しい領域を確定した後で止まる (領域は使われずに残る)
     fn com_bytes(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<u32, Resource>, End> {
         let len = len.div_ceil(OBJECT).checked_mul(OBJECT).ok_or(state("COM の区画の大きさ"))?;
-        if let Some((next, end)) = self.com.cursor
+        if let Some((next, end)) = self.ole32.com.cursor
             && let Some(after) = next.checked_add(len).filter(|after| *after <= end)
         {
-            self.com.cursor = Some((after, end));
+            self.ole32.com.cursor = Some((after, end));
             return Ok(Ok(next));
         }
         if len > GRANULE {
@@ -120,7 +120,7 @@ impl Windows {
             Err(resource) => return Ok(Err(resource)),
         };
         let end = base.get().checked_add(GRANULE).ok_or(state("COM の領域の終わり"))?;
-        self.com.cursor = Some((base.get().checked_add(len).ok_or(state("COM の区画"))?, end));
+        self.ole32.com.cursor = Some((base.get().checked_add(len).ok_or(state("COM の区画"))?, end));
         Ok(Ok(base.get()))
     }
 
@@ -133,7 +133,7 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 入口や区画を作った後で止まる
     fn vtable(&mut self, env: &mut Env<'_>, interface: usize) -> Result<Result<u32, Resource>, End> {
-        if let Some(addr) = self.com.vtables.get(&interface) {
+        if let Some(addr) = self.ole32.com.vtables.get(&interface) {
             return Ok(Ok(*addr));
         }
         let spec = INTERFACES.get(interface).ok_or(state("無いインターフェイス"))?;
@@ -154,7 +154,7 @@ impl Windows {
         if abi::write_bytes(self.process, env, Va::new(addr), &words).or_fault()?.is_err() {
             return Err(state("仮想関数の表を書けない"));
         }
-        self.com.vtables.insert(interface, addr);
+        self.ole32.com.vtables.insert(interface, addr);
         Ok(Ok(addr))
     }
 
@@ -172,7 +172,7 @@ impl Windows {
             Ok(vtable) => vtable,
             Err(resource) => return Ok(Err(resource)),
         };
-        let addr = match self.com.free.pop() {
+        let addr = match self.ole32.com.free.pop() {
             Some(addr) => addr,
             None => match self.com_bytes(env, OBJECT)? {
                 Ok(addr) => addr,
@@ -193,13 +193,13 @@ impl Windows {
     /// - 前: `addr` は `com_new` が返して空けていない区画 @caller
     /// - 拒む: 区画を 0 にできなければ `End` で何も覚えない
     /// - 後: 区画の 16 バイトを 0 にして空きに足す
-    /// - 変える: env, self.com
+    /// - 変える: env, self.ole32
     /// - 失敗: 変えうる env — 書く途中で止まる
     pub(crate) fn com_free(&mut self, env: &mut Env<'_>, addr: u32) -> Result<(), End> {
         if abi::write_bytes(self.process, env, Va::new(addr), &[0u8; 16]).or_fault()?.is_err() {
             return Err(state("COM のオブジェクトを消せない"));
         }
-        self.com.free.push(addr);
+        self.ole32.com.free.push(addr);
         Ok(())
     }
 }

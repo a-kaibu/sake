@@ -20,8 +20,8 @@ pub static APIS: [Api; 4] = [
 /// - 前: なし
 /// - 拒む: 確保の途中の失敗
 /// - 後: 確保か予約した場所。できなければ最後のエラーを付けて 0
-/// - 変える: env, win.allocations
-/// - 失敗: 変えうる env, win.allocations — 確保の途中か、最後のエラーを書く途中で止まる
+/// - 変える: env, win.kernel32
+/// - 失敗: 変えうる env, win.kernel32 — 確保の途中か、最後のエラーを書く途中で止まる
 fn virtual_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind, protect]: [u32; 4]) -> Result<Reply, End> {
     match win.virtual_alloc(env, addr, size, kind, protect)? {
         Ok(base) => Ok(Reply::Return(base)),
@@ -33,8 +33,8 @@ fn virtual_alloc(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind
 /// - 前: なし
 /// - 拒む: 解放の途中の失敗
 /// - 後: 解放して TRUE。できなければ最後のエラーを付けて FALSE
-/// - 変える: env, win.allocations
-/// - 失敗: 変えうる env, win.allocations — 解放の途中か、最後のエラーを書く途中で止まる
+/// - 変える: env, win.kernel32
+/// - 失敗: 変えうる env, win.kernel32 — 解放の途中か、最後のエラーを書く途中で止まる
 fn virtual_free(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind]: [u32; 3]) -> Result<Reply, End> {
     match win.virtual_free(env, addr, size, kind)? {
         Ok(()) => Ok(Reply::Return(TRUE)),

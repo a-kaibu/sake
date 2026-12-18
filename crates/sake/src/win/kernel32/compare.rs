@@ -81,8 +81,8 @@ fn compare_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [locale, flags
     if text(win, env, first, first_len)? != text(win, env, second, second_len)? {
         return Err(unsupported(API, "違うバイトの列"));
     }
-    if win.sorting == Sorting::Unready {
-        win.sorting = Sorting::Ready;
+    if win.kernel32.sorting == Sorting::Unready {
+        win.kernel32.sorting = Sorting::Ready;
         win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     }
     Ok(Reply::Return(CSTR_EQUAL))

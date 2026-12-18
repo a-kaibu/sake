@@ -154,7 +154,7 @@ pub(in crate::win::gdi32) fn arc_to(win: &mut Windows, env: &mut Env<'_>, _: At,
             i32::try_from(xfix.div_euclid(16).saturating_add(i64::from(target0.dc.window.0)).saturating_sub(i64::from(target0.dc.viewport.0))).unwrap_or(0),
             i32::try_from(yfix.div_euclid(16).saturating_add(i64::from(target0.dc.window.1)).saturating_sub(i64::from(target0.dc.viewport.1))).unwrap_or(0),
         ];
-        if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+        if let Some(current) = win.gdi32.dc_state_mut(Hgdi(dc)) {
             current.attributes.position = logical;
         }
     }

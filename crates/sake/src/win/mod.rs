@@ -49,7 +49,7 @@ use crate::svc::files::{FileKey, Files};
 use error::{
     STATUS_ACCESS_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
 };
-use handles::{Handle, Handles, Object};
+use handles::{Handles, Object};
 
 /// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
 pub const USER_FIRST: u32 = 0x0001_0000;
@@ -278,8 +278,6 @@ pub struct Windows {
     gates: Vec<GateTarget>,
     handles: Handles,
     files: Files,
-    /// 利用者の範囲の確保 (VirtualAlloc の領域、イメージ、スタック、ヒープなど): 先頭から確保へ。
-    allocations: BTreeMap<u32, kernel32::vm::Allocation>,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
     patched_pages: BTreeSet<u32>,
     threads: BTreeMap<ThreadId, ThreadState>,
@@ -289,7 +287,6 @@ pub struct Windows {
     transfers: BTreeMap<IoId, ThreadId>,
     peb: Va,
     default_stack: u32,
-    std_handles: [Handle; 3],
     exit: Option<u32>,
     exception: Option<Exception>,
     /// 実行ファイルを置いた基底 (GetModuleHandleA(NULL))。
@@ -303,62 +300,29 @@ pub struct Windows {
     image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
     code_page: crate::run::CodePage,
-    /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
-    sorting: kernel32::compare::Sorting,
-    /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
-    current_dir: crate::host::HostPath,
-    /// プロセスのエラーモード (SetErrorMode)。
-    error_mode: u32,
-    /// スレッドごとの COM の初期化の回数。
-    co_init: ole32::coinit::Com,
-    pictures: oleaut32::picture::Pictures,
-    /// HGLOBAL の上の流れ。
-    streams: ole32::stream::Streams,
-    /// ファイルの検索のハンドル。
-    finds: kernel32::find::Finds,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
     libraries: modules::Libraries,
     /// 読み込んだ DLL (初期化の順)。
     modules: Vec<modules::Module>,
-    /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
-    sections: BTreeMap<u32, kernel32::sync::Section>,
-    /// イベントと mutex の名前空間とハンドルの数。
-    objects: kernel32::objects::Objects,
-    /// mutex。
-    mutexes: kernel32::mutex::Mutexes,
-    /// 互換層が関数の表で作る DLL の、読み込みの状態。
-    table_modules: kernel32::dynamic::TableModules,
-    /// `TlsAlloc` の番号。
-    slots: kernel32::slots::Slots,
-    /// 実行ファイルのパスとコマンド行。
-    process_text: kernel32::process::Process,
-    /// 環境変数。
-    environment: kernel32::environ::Environment,
-    /// コンソールの制御の知らせ。
-    console: kernel32::console::Console,
-    /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
-    top_filter: u32,
     /// ウィンドウとメッセージ。
-    user: user32::User,
+    user32: user32::User,
     /// GDI のオブジェクト。
-    gdi: gdi32::Gdi,
-    /// プロセスのヒープと `HeapCreate` で作ったヒープ。
-    heaps: kernel32::heap::Heaps,
-    /// Global と Local のメモリの動かせるブロック。
-    globals: kernel32::global::Globals,
-    /// レジストリ。
-    registry: advapi32::registry::Registry,
-    /// グローバルのアトムの表。
-    atoms: kernel32::atoms::Atoms,
+    gdi32: gdi32::Gdi,
     /// 開いた音の出力装置。
     winmm: winmm::Winmm,
-    /// COM のオブジェクトの領域。
-    com: ole32::com::Com,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
     dsound: dsound::Dsound,
+    /// kernel32 の状態。
+    kernel32: kernel32::Kernel32,
+    /// ole32 の状態。
+    ole32: ole32::Ole32,
+    /// oleaut32 の状態。
+    oleaut32: oleaut32::Oleaut32,
+    /// advapi32 の状態。
+    advapi32: advapi32::Advapi32,
 }
 
 /// # 契約
@@ -454,14 +418,12 @@ impl Windows {
             gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
             handles: Handles::default(),
             files: Files::default(),
-            allocations: BTreeMap::new(),
             patched_pages: BTreeSet::new(),
             threads: BTreeMap::new(),
             records: records::Records::new(MAIN_THREAD_ID),
             transfers: BTreeMap::new(),
             peb: Va::new(0),
             default_stack: if image.stack_reserve == 0 { DEFAULT_STACK } else { image.stack_reserve },
-            std_handles: [Handle(0); 3],
             exit: None,
             exception: None,
             image_base: 0,
@@ -470,35 +432,18 @@ impl Windows {
             image_resources: None,
             image_handlers: crate::pe::Handlers::Any,
             code_page,
-            sorting: kernel32::compare::Sorting::Unready,
-            current_dir: crate::host::HostPath::new(Vec::new()),
-            error_mode: 0,
-            co_init: ole32::coinit::Com::default(),
-            pictures: oleaut32::picture::Pictures::default(),
-            streams: ole32::stream::Streams::default(),
-            finds: kernel32::find::Finds::default(),
             tls: None,
-            sections: BTreeMap::new(),
-            objects: kernel32::objects::Objects::default(),
-            mutexes: kernel32::mutex::Mutexes::default(),
-            table_modules: kernel32::dynamic::TableModules::new(),
-            slots: kernel32::slots::Slots::default(),
-            process_text: kernel32::process::Process::default(),
-            environment: kernel32::environ::Environment::default(),
-            console: kernel32::console::Console::default(),
-            top_filter: 0,
             libraries,
             modules: Vec::new(),
-            user: user32::User::default(),
-            gdi: gdi32::Gdi::default(),
-            heaps: kernel32::heap::Heaps::default(),
-            globals: kernel32::global::Globals::default(),
-            registry: advapi32::registry::Registry::default(),
-            atoms: kernel32::atoms::Atoms::default(),
+            user32: user32::User::default(),
+            gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),
-            com: ole32::com::Com::default(),
             ddraw: ddraw::Ddraw::default(),
             dsound: dsound::Dsound::default(),
+            kernel32: kernel32::Kernel32::new(),
+            ole32: ole32::Ole32::default(),
+            oleaut32: oleaut32::Oleaut32::default(),
+            advapi32: advapi32::Advapi32::default(),
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
@@ -539,7 +484,7 @@ impl Windows {
         kernel32::folders::system_directories(env)?;
 
         let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
-        for (slot, object) in win.std_handles.iter_mut().zip(streams) {
+        for (slot, object) in win.kernel32.std_handles.iter_mut().zip(streams) {
             *slot = win.handles.insert(object).ok_or(state("ハンドルの数値"))?;
         }
 

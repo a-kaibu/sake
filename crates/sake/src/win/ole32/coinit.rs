@@ -78,17 +78,17 @@ fn guid(serial: u64) -> [u8; 16] {
 /// - 前: なし
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: NULL は E_INVALIDARG。他は次の通し番号の GUID を書いて S_OK。どちらも最後のエラーは変えない @test(sake::krkrmisc krkrmisc::the_default_host_matches_windows)
-/// - 変える: env, win.co_init
+/// - 変える: env, win.ole32
 /// - 失敗: 変えうる env — 書く途中で止まる。番号は書けた後で進める
 fn co_create_guid(win: &mut Windows, env: &mut Env<'_>, _: At, [out]: [u32; 1]) -> Result<Reply, End> {
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let bytes = guid(win.co_init.guids);
+    let bytes = guid(win.ole32.co_init.guids);
     if abi::write_bytes(win.process, env, Va::new(out), &bytes).or_fault()?.is_err() {
         return Err(unsupported("CoCreateGuid", "書けない出力先"));
     }
-    win.co_init.guids = win.co_init.guids.wrapping_add(1);
+    win.ole32.co_init.guids = win.ole32.co_init.guids.wrapping_add(1);
     Ok(Reply::Return(S_OK))
 }
 
@@ -96,11 +96,11 @@ fn co_create_guid(win: &mut Windows, env: &mut Env<'_>, _: At, [out]: [u32; 1]) 
 /// - 前: なし
 /// - 拒む: 初期化していないスレッドへの NULL でない予約の引数 (測っていない)、回数が尽きれば `End`
 /// - 後: 予約の引数が NULL でなければ E_INVALIDARG と最後のエラー 0。NULL なら回数を一つ足し、初めてなら S_OK と最後のエラー 0、二度目からは S_FALSE (最後のエラーは変えない) @test(sake::coinit coinit::the_default_host_matches_windows)
-/// - 変える: env, win.co_init
-/// - 失敗: 変えうる env, win.co_init — 回数を足した後で最後のエラーを書く途中で止まる
+/// - 変える: env, win.ole32
+/// - 失敗: 変えうる env, win.ole32 — 回数を足した後で最後のエラーを書く途中で止まる
 fn co_initialize(win: &mut Windows, env: &mut Env<'_>, at: At, [reserved]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "CoInitialize";
-    let count = win.co_init.counts.get(&at.thread).copied().unwrap_or(0);
+    let count = win.ole32.co_init.counts.get(&at.thread).copied().unwrap_or(0);
     if reserved != 0 {
         if count == 0 {
             return Err(unsupported(API, "初期化していないスレッドへの NULL でない予約の引数"));
@@ -109,7 +109,7 @@ fn co_initialize(win: &mut Windows, env: &mut Env<'_>, at: At, [reserved]: [u32;
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let next = count.checked_add(1).ok_or(unsupported(API, "尽きた初期化の回数"))?;
-    win.co_init.counts.insert(at.thread, next);
+    win.ole32.co_init.counts.insert(at.thread, next);
     if count != 0 {
         return Ok(Reply::Return(S_FALSE));
     }
@@ -121,17 +121,17 @@ fn co_initialize(win: &mut Windows, env: &mut Env<'_>, at: At, [reserved]: [u32;
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 回数を一つ減らす。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND にする。初期化していないスレッドは何もしない @test(sake::coinit coinit::the_default_host_matches_windows)
-/// - 変える: env, win.co_init
-/// - 失敗: 変えうる env, win.co_init — 回数を減らした後で最後のエラーを書く途中で止まる
+/// - 変える: env, win.ole32
+/// - 失敗: 変えうる env, win.ole32 — 回数を減らした後で最後のエラーを書く途中で止まる
 fn co_uninitialize(win: &mut Windows, env: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
-    match win.co_init.counts.get(&at.thread).copied() {
+    match win.ole32.co_init.counts.get(&at.thread).copied() {
         None | Some(0) => {}
         Some(1) => {
-            win.co_init.counts.remove(&at.thread);
+            win.ole32.co_init.counts.remove(&at.thread);
             win.set_last_error(env, at.thread, WinError::MOD_NOT_FOUND)?;
         }
         Some(count) => {
-            win.co_init.counts.insert(at.thread, count.saturating_sub(1));
+            win.ole32.co_init.counts.insert(at.thread, count.saturating_sub(1));
         }
     }
     Ok(Reply::Return(0))

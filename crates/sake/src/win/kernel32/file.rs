@@ -32,7 +32,7 @@ const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_std_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [which]: [u32; 1]) -> Result<Reply, End> {
-    let [input, output, error] = win.std_handles;
+    let [input, output, error] = win.kernel32.std_handles;
     let handle = match which {
         STD_INPUT_HANDLE => input,
         STD_OUTPUT_HANDLE => output,

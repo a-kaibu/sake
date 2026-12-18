@@ -146,7 +146,7 @@ const fn plane_len(width: u32, height: u32) -> u32 {
 /// - 前: なし
 /// - 拒む: 正でない大きさ、ハンドルが尽きたなら `End`
 /// - 後: AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation
-/// - 変える: env, win.user
+/// - 変える: env, win.user32
 /// - 失敗: 変えうる env — 面を読むために借りる
 fn create_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [_instance, x, y, width, height, and, xor]: [u32; 7]) -> Result<Reply, End> {
     const API: &str = "CreateCursor";
@@ -161,7 +161,7 @@ fn create_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [_instance, x, y,
         return Ok(reply);
     }
     let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), planes };
-    let handle = win.user.cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
+    let handle = win.user32.cursors.insert(cursor).ok_or(unsupported(API, "尽きたカーソルのハンドル"))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -169,7 +169,7 @@ fn create_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [_instance, x, y,
 /// - 前: なし
 /// - 拒む: 始めの今のカーソル ([`ARROW`])、kome の失敗なら `End`
 /// - 後: LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE
-/// - 変える: env, win.user
+/// - 変える: env, win.user32
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn destroy_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [cursor]: [u32; 1]) -> Result<Reply, End> {
     let handle = Hcursor(cursor);
@@ -179,7 +179,7 @@ fn destroy_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [cursor]: [u32; 
     if super::icons::is_shared_cursor(handle) || super::rescursor::is_loaded(win, handle) {
         return Ok(Reply::Return(TRUE));
     }
-    let cursors = &mut win.user.cursors;
+    let cursors = &mut win.user32.cursors;
     if !cursors.cursors.contains_key(&handle) {
         return win.fail(env, at.thread, WinError::INVALID_CURSOR_HANDLE, FALSE);
     }
@@ -198,25 +198,25 @@ fn destroy_cursor(win: &mut Windows, env: &mut Env<'_>, at: At, [cursor]: [u32; 
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_cursor(win: &mut Windows, _: &mut Env<'_>, at: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(win.user.cursors.of(at.thread).map_or(0, |cursor| cursor.0)))
+    Ok(Reply::Return(win.user32.cursors.of(at.thread).map_or(0, |cursor| cursor.0)))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 作っていないか消える印のついたカーソル (LoadCursorA の共有のカーソルは選べる) なら `End`
 /// - 後: 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して NULL を返す
-/// - 変える: win.user
+/// - 変える: win.user32
 /// - 失敗: 何も変えない
 fn set_cursor(win: &mut Windows, _: &mut Env<'_>, at: At, [cursor]: [u32; 1]) -> Result<Reply, End> {
     let next = (cursor != 0).then_some(Hcursor(cursor));
     if let Some(next) = next
         && next != ARROW
         && !super::icons::is_shared_cursor(next)
-        && (!win.user.cursors.cursors.contains_key(&next) || win.user.cursors.doomed.contains(&next))
+        && (!win.user32.cursors.cursors.contains_key(&next) || win.user32.cursors.doomed.contains(&next))
     {
         return Err(unsupported("SetCursor", "作っていないか消える印のついたカーソル"));
     }
-    let cursors = &mut win.user.cursors;
+    let cursors = &mut win.user32.cursors;
     let previous = cursors.of(at.thread);
     cursors.current.insert(at.thread, next);
     match previous {

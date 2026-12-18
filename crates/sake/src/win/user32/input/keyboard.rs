@@ -89,7 +89,7 @@ fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, f
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_keyboard_state(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
-    let bytes = win.user.queues.get(&at.thread).map_or_else(queueless, |queue| queue.keys.bytes());
+    let bytes = win.user32.queues.get(&at.thread).map_or_else(queueless, |queue| queue.keys.bytes());
     abi::write_bytes(win.process, env, Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported("GetKeyboardState", "書けない場所"))?;
     Ok(Reply::Return(TRUE))
 }

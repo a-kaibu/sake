@@ -29,7 +29,7 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
         return Err(unsupported(API, "セキュリティ属性の指定"));
     }
     let name = objects::read_name(win, env, API, name)?.given();
-    match name.as_ref().and_then(|name| win.objects.find(name)) {
+    match name.as_ref().and_then(|name| win.kernel32.objects.find(name)) {
         Some(Shared::Event(object)) => {
             match or_limit(env.kernel.retain_object(win.process, object))? {
                 Ok(()) => {}
@@ -39,7 +39,7 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
                 env.kernel.release_object(win.process, object)?;
                 return Err(End::Limit(Resource::HostMemory));
             };
-            win.objects.opened(Shared::Event(object))?;
+            win.kernel32.objects.opened(Shared::Event(object))?;
             win.set_last_error(env, at.thread, WinError::ALREADY_EXISTS)?;
             return Ok(Reply::Return(handle.0));
         }
@@ -52,7 +52,7 @@ fn create_event_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, manua
     if let Reply::Return(handle) = made
         && let Some(Object::Event(object)) = win.handles.get(Handle(handle))
     {
-        win.objects.insert(Shared::Event(object), name)?;
+        win.kernel32.objects.insert(Shared::Event(object), name)?;
     }
     Ok(made)
 }

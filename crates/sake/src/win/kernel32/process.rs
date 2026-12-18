@@ -85,7 +85,7 @@ impl Windows {
         };
         abi::write_bytes(self.process, env, block, &text).or_fault()?.map_err(|_| state("コマンド行を書けない"))?;
         let at = |offset: u32| block.get().checked_add(offset).ok_or(state("コマンド行の位置"));
-        self.process_text = Process { exe_path, exe_ansi, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)? };
+        self.kernel32.process_text = Process { exe_path, exe_ansi, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)? };
         Ok(Ok(()))
     }
 
@@ -95,7 +95,7 @@ impl Windows {
     /// - 前: なし
     /// - 後: 実行ファイルのパスの最後の部分
     pub(in crate::win) fn exe_file_name(&self) -> &str {
-        self.process_text.exe_path.rsplit('\\').next().unwrap_or(&self.process_text.exe_path)
+        self.kernel32.process_text.exe_path.rsplit('\\').next().unwrap_or(&self.kernel32.process_text.exe_path)
     }
 
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
@@ -106,7 +106,7 @@ impl Windows {
     /// - 後: 0 か実行ファイルの基底なら実行ファイルのパスの ANSI のバイト、そうでなければそのモジュールのパス (ASCII) のバイト
     fn module_path(&self, module: u32) -> Option<&[u8]> {
         if module == 0 || module == self.image_base {
-            return Some(&self.process_text.exe_ansi);
+            return Some(&self.kernel32.process_text.exe_ansi);
         }
         self.modules.iter().find(|loaded| loaded.base == module).map(|loaded| loaded.path.as_bytes())
     }
@@ -118,7 +118,7 @@ impl Windows {
 /// - 後: 置いたコマンド行の番地を返す
 /// - 変える: なし
 fn get_command_line_a(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(win.process_text.command_line))
+    Ok(Reply::Return(win.kernel32.process_text.command_line))
 }
 
 /// Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を
@@ -162,12 +162,12 @@ fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module,
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
-    let [input, output, error] = win.std_handles;
+    let [input, output, error] = win.kernel32.std_handles;
     let words: [u32; 17] = [
         STARTUP_INFO_LEN,
         0,
-        win.process_text.desktop,
-        win.process_text.title,
+        win.kernel32.process_text.desktop,
+        win.kernel32.process_text.title,
         0,
         0,
         0,
@@ -237,10 +237,10 @@ fn exit_process(win: &mut Windows, env: &mut Env<'_>, at: At, [code]: [u32; 1]) 
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: エラーモードを `mode` にし、前の値を返す
-/// - 変える: win.error_mode
+/// - 変える: win.kernel32
 /// - 失敗: 何も変えない
 fn set_error_mode(win: &mut Windows, _: &mut Env<'_>, _: At, [mode]: [u32; 1]) -> Result<Reply, End> {
-    let before = win.error_mode;
-    win.error_mode = mode;
+    let before = win.kernel32.error_mode;
+    win.kernel32.error_mode = mode;
     Ok(Reply::Return(before))
 }

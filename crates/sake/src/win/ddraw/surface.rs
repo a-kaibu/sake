@@ -530,7 +530,7 @@ fn to_primary(win: &mut Windows, env: &mut Env<'_>, this: u32, source: u32, tran
     let clipper = target.clipper.ok_or(unsupported(API, "クリッパの無い主面への転送"))?;
     let Kind::Clipper(Clipper { hwnd, device: _, rects: _ }) = kind(win, API, clipper)? else { return Err(state("主面のクリッパが無い")) };
     let hwnd = hwnd.ok_or(unsupported(API, "ウィンドウを決めていないクリッパの主面への転送"))?;
-    let window = win.user.window(hwnd.0).ok_or(unsupported(API, "壊したウィンドウのクリッパの主面への転送"))?;
+    let window = win.user32.window(hwnd.0).ok_or(unsupported(API, "壊したウィンドウのクリッパの主面への転送"))?;
     if !window.visible {
         return Ok(());
     }
@@ -545,7 +545,7 @@ fn to_primary(win: &mut Windows, env: &mut Env<'_>, this: u32, source: u32, tran
     let Some(part) = transfer.to.intersect(client) else { return Ok(()) };
     let layout = window.layout().ok_or(state("ウィンドウの面の大きさ"))?;
     let face = Plane::packed(layout.width(), layout.height(), Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
-    let window = win.user.windows.get_mut(&hwnd).ok_or(state("クリッパのウィンドウが無い"))?;
+    let window = win.user32.windows.get_mut(&hwnd).ok_or(state("クリッパのウィンドウが無い"))?;
     // クライアント全体なら中間面への拡大と再転送を一回にまとめる。
     let direct = transfer.to == client && whole == face;
     window.surface.resize(host_len(face.bytes()), 0);
@@ -761,7 +761,7 @@ pub(super) fn get_hwnd(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]:
 /// - 失敗: 何も変えない
 pub(super) fn set_hwnd(win: &mut Windows, _: &mut Env<'_>, _: At, [this, flags, hwnd]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::SetHWnd";
-    if flags != 0 || win.user.window(hwnd).is_none() {
+    if flags != 0 || win.user32.window(hwnd).is_none() {
         return Err(unsupported(API, "0 以外のフラグか、ウィンドウでない hWnd"));
     }
     clipper_mut(win, API, this)?.hwnd = Some(Hwnd(hwnd));
@@ -1150,10 +1150,10 @@ pub(super) fn get_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [
         (Depth::Rgb32 | Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Indexed1 | Depth::Indexed4, _) => Vec::new(),
     };
     let dib = Dib { bits: Va::new(pixels), mapped: plane.bytes(), layout, palette: colors };
-    let bitmap = win.gdi.insert(GdiObject::Bitmap(GdiBitmap::Dib(dib), None)).ok_or(End::Limit(Resource::Objects))?;
-    let state = win.gdi.new_dc(GdiSurface::Bitmap(bitmap), None);
-    let Some(dc) = win.gdi.insert(GdiObject::Dc(state)) else {
-        win.gdi.remove(bitmap);
+    let bitmap = win.gdi32.insert(GdiObject::Bitmap(GdiBitmap::Dib(dib), None)).ok_or(End::Limit(Resource::Objects))?;
+    let state = win.gdi32.new_dc(GdiSurface::Bitmap(bitmap), None);
+    let Some(dc) = win.gdi32.insert(GdiObject::Dc(state)) else {
+        win.gdi32.remove(bitmap);
         return Err(End::Limit(Resource::Objects));
     };
     write_out(win, env, API, out, &dc.0.to_le_bytes())?;
@@ -1165,7 +1165,7 @@ pub(super) fn get_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [
 /// - 前: なし
 /// - 拒む: 面でなければ `End`。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS
 /// - 後: DC を消して (画素のメモリは面のものなので解放しない) DD_OK
-/// - 変える: win.ddraw, win.gdi
+/// - 変える: win.ddraw, win.gdi32
 /// - 失敗: 何も変えない
 pub(super) fn release_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [this, hdc]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::ReleaseDC";
@@ -1176,13 +1176,13 @@ pub(super) fn release_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [this, hdc]:
         Some(dc) if dc != hdc => return Ok(Reply::Return(DDERR_INVALIDPARAMS)),
         Some(_) => {}
     }
-    let Some(bitmap) = win.gdi.dc_ref(Hgdi(hdc)).and_then(|dc| dc.bitmap()) else {
+    let Some(bitmap) = win.gdi32.dc_ref(Hgdi(hdc)).and_then(|dc| dc.bitmap()) else {
         return Err(unsupported(API, "面の DC でないハンドル"));
     };
     surface_mut(win, API, this)?;
     // ここから先は失敗しない (面と DC とビットマップは全て確かめた)。
-    win.gdi.retire_dc(Hgdi(hdc));
-    win.gdi.remove(bitmap);
+    win.gdi32.retire_dc(Hgdi(hdc));
+    win.gdi32.remove(bitmap);
     if let Some(object) = win.ddraw.objects.get_mut(&this)
         && let Kind::Surface(surface) = &mut object.kind
     {
