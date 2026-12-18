@@ -5,3 +5,111 @@
 # - replaces: 消した規則の名前 (今ある規則の名前は書けない)。
 # - keeps: 守る振る舞い。
 # - tests: 壊すと落ちる試験 (docs/tests.txt の名前)。
+
+[[guard]]
+replaces = "caught-faults"
+keeps = "例外を関数の中で捕まえる文字列の関数 (lstr*) は、例外・扱わない使い方・最後のエラーを出さない"
+tests = [
+    "sake::lstr lstr::any_working_host_matches_windows",
+    "sake::lstr lstr::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "current-dir"
+keeps = "ゲストの名前は現在のディレクトリ (&win.current_dir) から読み (resolve・full_name)、現在のディレクトリは SetCurrentDirectoryA だけが変える"
+tests = [
+    "sake::curdir curdir::any_working_host_matches_windows",
+    "sake::curdir curdir::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "exe-name-ansi"
+keeps = "実行ファイルの名前は ASCII でない文字も受け、GetModuleFileNameA・GetCommandLineA・lpTitle のバイトは既定の ANSI コードページで作る (表に無い文字は拒む)"
+tests = [
+    "sake::exename exename::any_working_host_matches_windows",
+    "sake::exename exename::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "heap-handles-checked"
+keeps = "ヒープのハンドルを取る関数は check で作ったヒープとプロセスのヒープを見分け、PROCESS_HEAP を名指すのは check と get_process_heap だけ"
+tests = [
+    "sake::heap heap::any_working_host_matches_windows",
+    "sake::heap heap::the_default_host_matches_windows",
+    "sake::heapcreate heapcreate::any_working_host_matches_windows",
+    "sake::heapcreate heapcreate::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "menu-remeasure"
+keeps = "メニューの行は計っていない最上段の項目だけを計り、SetMenuItemInfoA は変えた項目を計り直させ、SetMenu・DrawMenuBar の枠を変える列は WM_SIZE と WM_MOVE の保留を消さない (Windows 実機 guest/setmenu・setmenuerr)"
+tests = [
+    "sake::setmenu setmenu::any_working_host_matches_windows",
+    "sake::setmenu setmenu::the_default_host_matches_windows",
+    "sake::setmenuerr setmenuerr::any_working_host_matches_windows",
+    "sake::setmenuerr setmenuerr::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "mutex-handles"
+keeps = "mutex のハンドルは opened で数え (名前つきの mutex は何度も開く)、mutex を表から外すなら名前の表からも外す"
+tests = [
+    "sake::namedmutex namedmutex::any_working_host_matches_windows",
+    "sake::namedmutex namedmutex::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "native-empty-root"
+keeps = "NativeHost::new は空の根 (名前だけの実行ファイルの親) を現在のディレクトリにする"
+tests = [
+    "sake::native_host native_host::an_empty_root_is_the_current_directory",
+]
+
+[[guard]]
+replaces = "once-first"
+keeps = "CreateWindowExA・AdjustWindowRect・AdjustWindowRectEx はプロセスで最初の GetSystemMetrics の一度だけの準備 (最後のエラーを 0 にする) を共にし、IDI_APPLICATION のクラスの重なるウィンドウはその前に ERROR_INVALID_HANDLE にする (Windows 実機 guest/once*・icon*)"
+tests = [
+    "sake::createerr createerr::any_working_host_matches_windows",
+    "sake::createerr createerr::the_default_host_matches_windows",
+    "sake::iconadjust iconadjust::any_working_host_matches_windows",
+    "sake::iconadjust iconadjust::the_default_host_matches_windows",
+    "sake::iconfirst iconfirst::any_working_host_matches_windows",
+    "sake::iconfirst iconfirst::the_default_host_matches_windows",
+    "sake::onceadjust onceadjust::any_working_host_matches_windows",
+    "sake::onceadjust onceadjust::the_default_host_matches_windows",
+    "sake::onceadjustex onceadjustex::any_working_host_matches_windows",
+    "sake::onceadjustex onceadjustex::the_default_host_matches_windows",
+    "sake::oncepopup oncepopup::any_working_host_matches_windows",
+    "sake::oncepopup oncepopup::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "security-attributes"
+keeps = "SECURITY_ATTRIBUTES は win/security.rs の attributes で読んで記述子を拒んでから NULL と同じに扱う (CreateFileA・CreateFileW は確かめずに無視しない)"
+tests = [
+    "sake::filesec filesec::a_security_descriptor_is_unsupported",
+]
+
+[[guard]]
+replaces = "system-dirs"
+keeps = "起動は Windows 実機に常にある C:\\Windows と C:\\Windows\\Temp を記憶域に作る (folders::system_directories)"
+tests = [
+    "sake::windir windir::any_working_host_matches_windows",
+    "sake::windir windir::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "timecaps-range"
+keeps = "timeGetDevCaps は timeBeginPeriod と同じ範囲の定数を書き、TIMECAPS より小さい入れ物には書かない"
+tests = [
+    "sake::timecaps timecaps::any_working_host_matches_windows",
+    "sake::timecaps timecaps::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "wc-flags-read"
+keeps = "WideCharToMultiByte のフラグは flags::read で読み、置き換えは WC_COMPOSITECHECK の列を確かめる WcFlags::best_fit で決める"
+tests = [
+    "sake::compcheck compcheck::any_working_host_matches_windows",
+    "sake::compcheck compcheck::the_default_host_matches_windows",
+]

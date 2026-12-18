@@ -90,13 +90,16 @@ mod native_host {
         assert_eq!(millis(3).nanos(), 3_000_000);
     }
     /// 空の根は現在のディレクトリ (cargo の試験はクレートのディレクトリで走るので Cargo.toml を開ける)。名前だけの
-    /// 実行ファイルの `Path::parent` は空の道筋で、前の sake は起動で記憶域を読めずに止まった。
+    /// 実行ファイルの `Path::parent` は空の道筋で、前の sake は起動で記憶域を読めずに止まった。大文字と小文字の
+    /// 違う名前はディレクトリを読んで探すので、空の道筋のままでは読めずに失敗する。
     #[test]
     fn an_empty_root_is_the_current_directory() {
         let mut host = NativeHost::new(std::path::PathBuf::new());
         let how = OpenHow { read: true, write: false, create: Create::Never, truncate: false };
-        let opened = host.open(&HostPath::new(vec!["Cargo.toml".to_owned()]), how);
-        assert!(matches!(opened, Ok(opened) if opened.existed && opened.len > 0), "{opened:?}");
+        for name in ["Cargo.toml", "CARGO.toml"] {
+            let opened = host.open(&HostPath::new(vec![name.to_owned()]), how);
+            assert!(matches!(opened, Ok(opened) if opened.existed && opened.len > 0), "{name}: {opened:?}");
+        }
     }
 
     /// 要求が無ければ、終端を待つ口は限りまで眠る (要求は受けた時点で終端するので、他に待つものは無い)。

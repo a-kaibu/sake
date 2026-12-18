@@ -511,6 +511,7 @@ sake::exename exename::the_default_host_matches_windows
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
+sake::filesec filesec::a_security_descriptor_is_unsupported
 sake::filesec filesec::any_working_host_matches_windows
 sake::filesec filesec::the_default_host_matches_windows
 sake::findfile findfile::any_working_host_matches_windows
