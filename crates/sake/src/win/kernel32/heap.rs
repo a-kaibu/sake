@@ -263,7 +263,7 @@ fn allocate_in(win: &mut Windows, env: &mut Env<'_>, which: Which, block: Block)
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn zero(win: &Windows, env: &mut Env<'_>, start: u32, len: u32) -> Result<(), End> {
     let bytes = vec![0u8; host_len(len)];
-    abi::write_bytes(win.process, env, Va::new(start), &bytes).or_fault()?.map_err(|_| crate::win::state("ヒープの領域へ書けない"))
+    abi::write_bytes(win.core.process, env, Va::new(start), &bytes).or_fault()?.map_err(|_| crate::win::state("ヒープの領域へ書けない"))
 }
 
 /// ヒープ `which` から `size` バイトのブロックを取る (`zeroed` なら中身を 0 にする)。
@@ -372,8 +372,8 @@ fn resize_in(win: &mut Windows, env: &mut Env<'_>, which: Which, start: u32, siz
     } else {
         let Some(moved) = allocate_in(win, env, which, new)? else { return Ok(None) };
         let mut bytes = vec![0u8; host_len(old.size.min(size).0)];
-        abi::read_into(win.process, env, Va::new(start), &mut bytes)
-            .and_then(|()| abi::write_bytes(win.process, env, Va::new(moved), &bytes))
+        abi::read_into(win.core.process, env, Va::new(start), &mut bytes)
+            .and_then(|()| abi::write_bytes(win.core.process, env, Va::new(moved), &bytes))
             .or_fault()?
             .map_err(|_| crate::win::state("ヒープの領域を写せない"))?;
         win.kernel32.heaps.get(which)?.0.free(start);

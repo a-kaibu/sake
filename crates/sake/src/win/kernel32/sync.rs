@@ -84,7 +84,7 @@ impl Section {
 /// - 後: 呼んだスレッドの Windows のスレッド ID
 /// - 失敗: 何も変えない
 pub(in crate::win) fn caller(win: &Windows, thread: ThreadId) -> Result<u32, End> {
-    win.threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
+    win.core.threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))
 }
 
 /// 状態をゲストの欄へ書き写す。書けなければアクセス違反の例外。
@@ -103,7 +103,7 @@ fn mirror(win: &mut Windows, env: &mut Env<'_>, at: Va, eip: u32) -> Result<Opti
         (OWNING_THREAD, section.owner.unwrap_or(0)),
         (LOCK_SEMAPHORE, if section.contended { CONTENDED } else { 0 }),
     ];
-    let written = fields.iter().try_for_each(|&(offset, value)| abi::write_u32(win.process, env, at.wrapping_add(offset), value)).or_fault()?;
+    let written = fields.iter().try_for_each(|&(offset, value)| abi::write_u32(win.core.process, env, at.wrapping_add(offset), value)).or_fault()?;
     Ok(written.err().map(|fault| Reply::Raise(access_violation(eip, fault))))
 }
 
@@ -135,11 +135,11 @@ fn initialize_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs
         image.get_mut(start..end).ok_or(state("欄の位置"))?.copy_from_slice(&value.to_le_bytes());
     }
     let base = Va::new(cs);
-    if let Err(fault) = abi::write_bytes(win.process, env, base, &image).or_fault()? {
+    if let Err(fault) = abi::write_bytes(win.core.process, env, base, &image).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     let spec = SignalSpec::new(SignalMode::Consume, 1);
-    let wake = match or_limit(env.kernel.create_object(win.process, spec))? {
+    let wake = match or_limit(env.kernel.create_object(win.core.process, spec))? {
         Ok(object) => object,
         Err(resource) => return Err(End::Limit(resource)),
     };
@@ -164,8 +164,8 @@ fn delete_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [
     }
     let wake = section.wake;
     win.kernel32.sections.remove(&cs);
-    env.kernel.release_object(win.process, wake)?;
-    if let Err(fault) = abi::write_bytes(win.process, env, Va::new(cs), &[0u8; SECTION_LEN]).or_fault()? {
+    env.kernel.release_object(win.core.process, wake)?;
+    if let Err(fault) = abi::write_bytes(win.core.process, env, Va::new(cs), &[0u8; SECTION_LEN]).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     Ok(Reply::Return(0))
@@ -316,7 +316,7 @@ fn leave_critical_section(win: &mut Windows, env: &mut Env<'_>, at: At, [cs]: [u
         if section.waiters != 0 && !section.woken {
             section.woken = true;
             let wake = section.wake;
-            env.kernel.signal(win.process, wake, SignalOp::Set(1))?;
+            env.kernel.signal(win.core.process, wake, SignalOp::Set(1))?;
         }
     }
     Ok(mirror(win, env, Va::new(cs), at.eip)?.unwrap_or(Reply::Return(0)))

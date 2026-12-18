@@ -133,7 +133,7 @@ impl Windows {
     pub(super) fn beside_exe(&self, module: &str) -> bool {
         let name = file_name(module);
         let guest = runtime(&name).is_some() || !KNOWN_DLLS.contains(&name.as_str());
-        guest && (self.libraries.contains_key(&name) || self.modules.iter().any(|loaded| loaded.name == name))
+        guest && (self.core.libraries.contains_key(&name) || self.core.modules.iter().any(|loaded| loaded.name == name))
     }
 
     /// `module` (実行ファイルと同じ所の DLL) と、その依存を読み込む。`chain` は読み込みの途中の DLL。
@@ -147,13 +147,13 @@ impl Windows {
     /// - 順序: 依存を読み込み終えてから自分を置く (初期化の順)
     pub(super) fn load_library(&mut self, env: &mut Env<'_>, module: &str, chain: &mut Vec<String>) -> Result<(), End> {
         let name = file_name(module);
-        if self.modules.iter().any(|loaded| loaded.name == name) {
+        if self.core.modules.iter().any(|loaded| loaded.name == name) {
             return Ok(());
         }
         if chain.contains(&name) {
             return Err(End::Unsupported(Unsupported::ImportCycle(name)));
         }
-        let library = self.libraries.get(&name).ok_or(state("読み込む DLL の中身が無い"))?;
+        let library = self.core.libraries.get(&name).ok_or(state("読み込む DLL の中身が無い"))?;
         let static_names = if matches!(library.bytes, Cow::Borrowed(_)) {
             sake_crt::STATIC_EXPORT_NAMES.iter().find_map(|&(module, names)| (module == name).then_some(names)).unwrap_or(&[])
         } else {
@@ -183,11 +183,11 @@ impl Windows {
         let handlers = core::mem::take(&mut image.handlers);
         let resources = core::mem::take(&mut image.resources);
         let (entry, size) = (image.entry, image.size());
-        let placed = load::place(env, self.process, image, |import| self.bind(import))?;
+        let placed = load::place(env, self.core.process, image, |import| self.bind(import))?;
         self.record_image(&placed, size)?;
         let base = placed.base;
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
-        self.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers });
+        self.core.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers });
         Ok(())
     }
 
@@ -198,8 +198,8 @@ impl Windows {
     /// - 拒む: 置いたゲスト PE の外なら None
     /// - 後: 実行ファイルを先に、読み込んだ DLL をその順に調べ、最初に `at` を含む基底・RVA・例外ハンドラの印を返す。無ければ `None` @test(the_unhandled_seh_scenarios_match_windows)
     pub(super) fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
-        let exe = core::iter::once((self.image_base, self.image_size, &self.image_handlers));
-        let dlls = self.modules.iter().map(|module| (module.base, module.size, &module.handlers));
+        let exe = core::iter::once((self.core.image_base, self.core.image_size, &self.core.image_handlers));
+        let dlls = self.core.modules.iter().map(|module| (module.base, module.size, &module.handlers));
         containing_image(at, exe.chain(dlls))
     }
 
@@ -243,7 +243,7 @@ impl Windows {
     /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
     pub(super) fn find_export(&mut self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
         let name = file_name(module);
-        let loaded = self.modules.iter().find(|loaded| loaded.name == name).ok_or(state("読み込んでいない DLL の export"))?;
+        let loaded = self.core.modules.iter().find(|loaded| loaded.name == name).ok_or(state("読み込んでいない DLL の export"))?;
         let found = match symbol {
             Symbol::Name(text) => loaded.exports.by_name(text),
             Symbol::Ordinal(ordinal) => loaded.exports.by_ordinal(u32::from(*ordinal)),
@@ -265,12 +265,12 @@ impl Windows {
     /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
     pub(super) fn find_image_export(&mut self, symbol: &Symbol) -> Result<Option<u32>, End> {
         let found = match symbol {
-            Symbol::Name(text) => self.image_exports.by_name(text),
-            Symbol::Ordinal(ordinal) => self.image_exports.by_ordinal(u32::from(*ordinal)),
+            Symbol::Name(text) => self.core.image_exports.by_name(text),
+            Symbol::Ordinal(ordinal) => self.core.image_exports.by_ordinal(u32::from(*ordinal)),
         };
         match found.cloned() {
             None => Ok(None),
-            Some(Export::Code(rva)) => Ok(Some(self.image_base.wrapping_add(rva))),
+            Some(Export::Code(rva)) => Ok(Some(self.core.image_base.wrapping_add(rva))),
             Some(Export::Forward(target)) => self.forward(&target).map(Some),
         }
     }
@@ -290,7 +290,7 @@ impl Windows {
             Some(Err(_)) | None => Symbol::Name(rest.to_owned()),
         };
         if self.beside_exe(module) {
-            if !self.modules.iter().any(|loaded| loaded.name == file_name(module)) {
+            if !self.core.modules.iter().any(|loaded| loaded.name == file_name(module)) {
                 return Err(End::Unsupported(Unsupported::Forward(target.to_owned())));
             }
             return self.export(module, &symbol);
@@ -316,9 +316,9 @@ impl Windows {
             TlsReason::ThreadAttach | TlsReason::ThreadDetach => 0,
         };
         let dlls: Vec<(u32, u32, u32)> =
-            self.modules.iter().filter_map(|loaded| loaded.entry.map(|entry| (entry, loaded.base, reserved))).collect();
-        let tls: Vec<(u32, u32, u32)> = match self.tls {
-            Some(dir) => self.tls_callbacks(env, dir)?.into_iter().map(|callback| (callback, self.image_base, 0)).collect(),
+            self.core.modules.iter().filter_map(|loaded| loaded.entry.map(|entry| (entry, loaded.base, reserved))).collect();
+        let tls: Vec<(u32, u32, u32)> = match self.core.tls {
+            Some(dir) => self.tls_callbacks(env, dir)?.into_iter().map(|callback| (callback, self.core.image_base, 0)).collect(),
             None => Vec::new(),
         };
         Ok(match reason {
@@ -334,7 +334,7 @@ impl Windows {
     /// - 拒む: どの DLL の初期化の関数でもなければ `None`
     /// - 後: 初期化の関数が `entry` の DLL の名前
     pub(super) fn notice_module(&self, entry: u32) -> Option<&str> {
-        self.modules.iter().find(|loaded| loaded.entry == Some(entry)).map(|loaded| loaded.name.as_str())
+        self.core.modules.iter().find(|loaded| loaded.entry == Some(entry)).map(|loaded| loaded.name.as_str())
     }
 }
 

@@ -104,8 +104,8 @@ fn get_window_thread_process_id(win: &mut Windows, env: &mut Env<'_>, at: At, [h
     let Some(window) = win.user32.windows.get(&Hwnd(hwnd)) else {
         return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);
     };
-    let id = win.threads.get(&window.thread).map(|entry| entry.id).ok_or(state("ウィンドウのスレッドの状態が無い"))?;
-    if process != 0 && abi::write_u32(win.process, env, Va::new(process), crate::win::PROCESS_ID).or_fault()?.is_err() {
+    let id = win.core.threads.get(&window.thread).map(|entry| entry.id).ok_or(state("ウィンドウのスレッドの状態が無い"))?;
+    if process != 0 && abi::write_u32(win.core.process, env, Va::new(process), crate::win::PROCESS_ID).or_fault()?.is_err() {
         return Err(unsupported(API, "書けないプロセスの番号の出力"));
     }
     Ok(Reply::Return(id))

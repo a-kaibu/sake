@@ -44,7 +44,7 @@ const UNICODE_LIMIT: u32 = 256;
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_keyboard_layout(win: &mut Windows, _: &mut Env<'_>, at: At, [thread]: [u32; 1]) -> Result<Reply, End> {
-    let own = win.threads.get(&at.thread).is_some_and(|entry| entry.id == thread);
+    let own = win.core.threads.get(&at.thread).is_some_and(|entry| entry.id == thread);
     if thread != 0 && !own {
         return Err(unsupported("GetKeyboardLayout", "呼んだスレッドでないスレッドの番号"));
     }
@@ -58,7 +58,7 @@ fn get_keyboard_layout(win: &mut Windows, _: &mut Env<'_>, at: At, [thread]: [u3
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_keyboard_layout_name_a(win: &mut Windows, env: &mut Env<'_>, _: At, [out]: [u32; 1]) -> Result<Reply, End> {
-    abi::write_bytes(win.process, env, Va::new(out), NAME_US).or_fault()?.map_err(|_| unsupported("GetKeyboardLayoutNameA", "書けない場所"))?;
+    abi::write_bytes(win.core.process, env, Va::new(out), NAME_US).or_fault()?.map_err(|_| unsupported("GetKeyboardLayoutNameA", "書けない場所"))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -73,7 +73,7 @@ fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, f
     if flags & !KLF_KNOWN != 0 {
         return Err(unsupported(API, "KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印"));
     }
-    let text = abi::read_c_string(win.process, env, Va::new(name), NAME_US.len()).or_fault()?.map_err(|_| unsupported(API, "読めない名前"))?;
+    let text = abi::read_c_string(win.core.process, env, Va::new(name), NAME_US.len()).or_fault()?.map_err(|_| unsupported(API, "読めない名前"))?;
     let us = NAME_US.strip_suffix(b"\0").unwrap_or(NAME_US);
     if text.as_deref() != Some(us) {
         return Err(unsupported(API, "米国の配列でない名前"));
@@ -90,7 +90,7 @@ fn load_keyboard_layout_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, f
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_keyboard_state(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
     let bytes = win.user32.queues.get(&at.thread).map_or_else(queueless, |queue| queue.keys.bytes());
-    abi::write_bytes(win.process, env, Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported("GetKeyboardState", "書けない場所"))?;
+    abi::write_bytes(win.core.process, env, Va::new(out), &bytes).or_fault()?.map_err(|_| unsupported("GetKeyboardState", "書けない場所"))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -151,7 +151,7 @@ fn map_virtual_key_ex_a(_: &mut Windows, _: &mut Env<'_>, _: At, [code, kind, hk
 fn translate(win: &Windows, env: &mut Env<'_>, api: &'static str, vk: u32, scan: u32, state: u32) -> Result<Option<u8>, End> {
     let vk = u8::try_from(vk).map_err(|_| unsupported(api, "256 以上の仮想キー"))?;
     let mut bytes = [0u8; 256];
-    abi::read_into(win.process, env, Va::new(state), &mut bytes).or_fault()?.map_err(|_| unsupported(api, "読めないキーの状態"))?;
+    abi::read_into(win.core.process, env, Va::new(state), &mut bytes).or_fault()?.map_err(|_| unsupported(api, "読めないキーの状態"))?;
     if scan & KEY_UP != 0 {
         return Ok(None);
     }
@@ -167,7 +167,7 @@ fn translate(win: &Windows, env: &mut Env<'_>, api: &'static str, vk: u32, scan:
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
-    abi::write_bytes(win.process, env, Va::new(out), bytes).or_fault()?.map_err(|_| unsupported(api, "書けない場所"))
+    abi::write_bytes(win.core.process, env, Va::new(out), bytes).or_fault()?.map_err(|_| unsupported(api, "書けない場所"))
 }
 
 /// # 契約

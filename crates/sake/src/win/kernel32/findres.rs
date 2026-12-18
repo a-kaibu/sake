@@ -28,7 +28,7 @@ pub static APIS: [Api; 5] = [
 /// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
 fn find_resource_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name, kind]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "FindResourceA";
-    let module = if module == 0 { win.image_base } else { module };
+    let module = if module == 0 { win.core.image_base } else { module };
     let name = match key_of(win, env, at, API, name, Hash::Number)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
@@ -58,7 +58,7 @@ fn find_resource_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name, 
 /// - 拒む: `info` がモジュールの資源の葉の番地でなければ `None`
 /// - 後: その資源の在りか @test(sake::findres findres::the_default_host_matches_windows)
 fn located(win: &Windows, module: u32, info: u32) -> Option<Data> {
-    let module = if module == 0 { win.image_base } else { module };
+    let module = if module == 0 { win.core.image_base } else { module };
     let entry = info.checked_sub(module)?;
     let Some(Some(resources)) = win.resources_of(module) else {
         return None;
@@ -87,7 +87,7 @@ fn load_resource(win: &mut Windows, env: &mut Env<'_>, at: At, [module, info]: [
     let Some(data) = located(win, module, info) else {
         return Err(unsupported("LoadResource", "資源の葉でない HRSRC"));
     };
-    let module = if module == 0 { win.image_base } else { module };
+    let module = if module == 0 { win.core.image_base } else { module };
     Ok(Reply::Return(module.wrapping_add(data.rva)))
 }
 

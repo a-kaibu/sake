@@ -131,7 +131,7 @@ pub(crate) fn read_path_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'stat
     loop {
         let offset = u32::try_from(units.len().saturating_mul(2)).unwrap_or(u32::MAX);
         let mut pair = [0u8; 2];
-        if let Err(fault) = abi::read_into(win.process, env, Va::new(name.wrapping_add(offset)), &mut pair).or_fault()? {
+        if let Err(fault) = abi::read_into(win.core.process, env, Va::new(name.wrapping_add(offset)), &mut pair).or_fault()? {
             return Ok(Named::Raise(Reply::Raise(access_violation(at.eip, fault))));
         }
         let unit = u16::from_le_bytes(pair);
@@ -164,7 +164,7 @@ pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
         Ok(text) => text,
         Err(reply) => return Ok(Named::Raise(reply)),
     };
-    match resolve(&text, win.code_page, &win.kernel32.current_dir) {
+    match resolve(&text, win.core.code_page, &win.kernel32.current_dir) {
         Ok(path) => Ok(Named::Path(path)),
         Err(PathError::Guest(error)) => Ok(Named::Fail(error)),
         Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
@@ -184,7 +184,7 @@ pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
         return Err(unsupported(api, "NULL の名前"));
     }
     // 名前の変換は呼び出し元のスレッドの中で行うので、読めなければ例外になる。
-    abi::read_name(win.process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_raise(at)
+    abi::read_name(win.core.process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_raise(at)
 }
 
 /// 名前 `name` の道筋を `change` で変える。
@@ -209,7 +209,7 @@ fn change(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name:
         return Err(unsupported(api, "現在のディレクトリを消す"));
     }
     if matches!(change, Change::RemoveFile) {
-        let shares = win.files.shares(&path.folded());
+        let shares = win.core.files.shares(&path.folded());
         if shares.iter().any(|share| !share.delete) {
             return win.fail(env, at.thread, WinError::SHARING_VIOLATION, FALSE);
         }
@@ -340,7 +340,7 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let full = match full_name(&text, win.code_page, &win.kernel32.current_dir) {
+    let full = match full_name(&text, win.core.code_page, &win.kernel32.current_dir) {
         Ok(full) => full,
         Err(PathError::Guest(_)) => return Err(unsupported(API, "誤りのある名前")),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
@@ -349,7 +349,7 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
     if length >= size {
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    if let Err(reply) = abi::write_c_string(win.process, env, Va::new(buffer), &full.bytes).or_raise(at)? {
+    if let Err(reply) = abi::write_c_string(win.core.process, env, Va::new(buffer), &full.bytes).or_raise(at)? {
         return Ok(reply);
     }
     if file_part != 0 {
@@ -357,7 +357,7 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
             Some(offset) => buffer.checked_add(u32::try_from(offset).map_err(|_| state("名前の部分の位置"))?).ok_or_else(|| state("名前の部分の番地"))?,
             None => 0,
         };
-        if let Err(reply) = abi::write_bytes(win.process, env, Va::new(file_part), &part.to_le_bytes()).or_raise(at)? {
+        if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(file_part), &part.to_le_bytes()).or_raise(at)? {
             return Ok(reply);
         }
     }
@@ -389,7 +389,7 @@ fn write_directory(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     if length >= size {
         return Ok(Reply::Return(length.saturating_add(1)));
     }
-    if let Err(reply) = abi::write_c_string(win.process, env, Va::new(buffer), name).or_raise(at)? {
+    if let Err(reply) = abi::write_c_string(win.core.process, env, Va::new(buffer), name).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(length))
@@ -405,7 +405,7 @@ fn write_directory(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [size, buffer]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetCurrentDirectoryA";
-    let name = current_name(&win.kernel32.current_dir, win.code_page).map_err(|error| match error {
+    let name = current_name(&win.kernel32.current_dir, win.core.code_page).map_err(|error| match error {
         PathError::Unsupported(case) => unsupported(API, case),
         PathError::Guest(_) => state("現在のディレクトリの名前の誤り"),
     })?;
@@ -422,7 +422,7 @@ fn get_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [size, 
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn get_windows_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [buffer, size]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetWindowsDirectoryA";
-    let name = current_name(&HostPath::new(vec![WINDOWS.to_owned()]), win.code_page).map_err(|error| match error {
+    let name = current_name(&HostPath::new(vec![WINDOWS.to_owned()]), win.core.code_page).map_err(|error| match error {
         PathError::Unsupported(case) => unsupported(API, case),
         PathError::Guest(_) => state("Windows のディレクトリの名前の誤り"),
     })?;
@@ -446,7 +446,7 @@ fn set_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]:
     if text.is_empty() {
         return win.fail(env, at.thread, WinError::INVALID_NAME, FALSE);
     }
-    let path = match resolve(&text, win.code_page, &win.kernel32.current_dir) {
+    let path = match resolve(&text, win.core.code_page, &win.kernel32.current_dir) {
         Ok(path) => path,
         Err(PathError::Guest(WinError::PATH_NOT_FOUND)) => return Err(unsupported(API, "文字にすると空になる名前")),
         Err(PathError::Guest(error)) => return win.fail(env, at.thread, error, FALSE),

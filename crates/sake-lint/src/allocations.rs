@@ -17,7 +17,7 @@ const OWNERS: [&str; 2] = ["crates/sake/src/win/kernel32/vm.rs", "crates/sake/sr
 /// システムの範囲を直に置く・外す、許された行 (ファイルと行の断片)。
 const SYSTEM: [(&str, &str); 5] = [
     ("crates/sake/src/win/mod.rs", "            env.reserve(process, Va::new(first), len)?.map_err(End::Limit)?;"),
-    ("crates/sake/src/win/mod.rs", "        Ok(env.commit(self.process, addr, len, Prot::READ_WRITE)?.map(|()| addr))"),
+    ("crates/sake/src/win/mod.rs", "        Ok(env.commit(self.core.process, addr, len, Prot::READ_WRITE)?.map(|()| addr))"),
     ("crates/sake/src/win/threads.rs", "            win.unmap(env, teb, PAGE)"),
     ("crates/sake/src/win/calls.rs", "            self.unmap(env, entry.teb, PAGE)?;"),
     ("crates/sake/src/win/calls.rs", "                self.unmap(env, expansion, PAGE)?;"),
@@ -48,7 +48,7 @@ pub fn allocations(repo: &Repo, report: &mut Report) {
 /// 自己試験: ヒープが記録せずに確定する。
 fn heap_commits_directly(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/heap.rs", |text| {
-        text.replace("    let Ok(base) = win.allocate(", &["    env.", "commit(win.process, Va::new(0), 0, Prot::READ_WRITE)?;\n    let Ok(base) = win.allocate("].concat())
+        text.replace("    let Ok(base) = win.allocate(", &["    env.", "commit(win.core.process, Va::new(0), 0, Prot::READ_WRITE)?;\n    let Ok(base) = win.allocate("].concat())
     });
 }
 

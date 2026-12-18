@@ -80,7 +80,7 @@ const RETRIES: u32 = 4;
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn read_words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<Option<[u32; N]>, End> {
     let mut bytes = vec![0u8; N.saturating_mul(4)];
-    if abi::read_into(win.process, env, Va::new(addr), &mut bytes).or_fault()?.is_err() {
+    if abi::read_into(win.core.process, env, Va::new(addr), &mut bytes).or_fault()?.is_err() {
         return Ok(None);
     }
     let mut words = [0u32; N];
@@ -99,7 +99,7 @@ pub(super) fn read_words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr:
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn write_word(win: &Windows, env: &mut Env<'_>, addr: u32, value: u32) -> Result<bool, End> {
-    Ok(abi::write_u32(win.process, env, Va::new(addr), value).or_fault()?.is_ok())
+    Ok(abi::write_u32(win.core.process, env, Va::new(addr), value).or_fault()?.is_ok())
 }
 
 /// # 契約
@@ -152,7 +152,7 @@ fn format(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32) -> Res
 fn notify(win: &Windows, api: &'static str, kind: u32, callback: u32, instance: u32) -> Result<Notify, End> {
     match kind {
         CALLBACK_NULL => Ok(Notify::Nothing),
-        CALLBACK_EVENT => match win.handles.get(Handle(callback)) {
+        CALLBACK_EVENT => match win.core.handles.get(Handle(callback)) {
             Some(Object::Event(object)) => Ok(Notify::Event(object)),
             Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Key(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
                 Err(unsupported(api, "イベントでないハンドルの CALLBACK_EVENT"))
@@ -198,10 +198,10 @@ fn wave_out_open(win: &mut Windows, env: &mut Env<'_>, _: At, [out, device, form
     }
     let notify = notify(win, API, flags & CALLBACK_TYPE, callback, instance)?;
     let handle = win.winmm.take_handle().ok_or(End::Limit(Resource::Objects))?;
-    let wake = or_limit(env.kernel.create_object(win.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
+    let wake = or_limit(env.kernel.create_object(win.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
     let gate = win.wave_service_gate();
     let id = win.spawn(env, Va::new(gate), handle, SERVICE_STACK, crate::win::TlsReason::ThreadAttach, kome::Start::Ready)?.map_err(End::Limit)?;
-    let service = win.records.thread(id).ok_or(state("通知のスレッドが無い"))?;
+    let service = win.core.records.thread(id).ok_or(state("通知のスレッドが無い"))?;
     if !write_word(win, env, out, handle)? {
         return Err(unsupported(API, "書けない HWAVEOUT の出力先"));
     }
@@ -245,7 +245,7 @@ fn deliver(win: &mut Windows, env: &mut Env<'_>, handle: u32, notify: Notify, me
     match notify {
         Notify::Nothing | Notify::Function { .. } => Ok(()),
         Notify::Event(object) => {
-            env.kernel.signal(win.process, object, SignalOp::Set(1))?;
+            env.kernel.signal(win.core.process, object, SignalOp::Set(1))?;
             Ok(())
         }
         Notify::Window(hwnd) => {
@@ -274,7 +274,7 @@ fn settle(win: &mut Windows, env: &mut Env<'_>, handle: u32) -> Result<Settled, 
     for (data, len) in progress.played {
         let mut bytes = vec![0u8; host_len(len)];
         // ゲストがバッファを外していれば、鳴らす音は無音とみなさずに実行を止める。
-        if abi::read_into(win.process, env, Va::new(data), &mut bytes).or_fault()?.is_err() {
+        if abi::read_into(win.core.process, env, Va::new(data), &mut bytes).or_fault()?.is_err() {
             return Err(unsupported("waveOutWrite", "鳴らす前に読めなくなったバッファ"));
         }
         env.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(handle), at: now, bytes }));
@@ -283,7 +283,7 @@ fn settle(win: &mut Windows, env: &mut Env<'_>, handle: u32) -> Result<Settled, 
         mark_done(win, env, header)?;
         if let Notify::Function { .. } = notify {
             win.winmm.waves.get_mut(&handle).ok_or(state("装置が無い"))?.calls.push_back((WOM_DONE, header));
-            env.kernel.signal(win.process, wake, SignalOp::Set(1))?;
+            env.kernel.signal(win.core.process, wake, SignalOp::Set(1))?;
         } else {
             deliver(win, env, handle, notify, WOM_DONE, header)?;
         }
@@ -333,7 +333,7 @@ fn wave_of(win: &Windows, handle: u32) -> Result<(), Reply> {
 /// - 失敗: 変えうる env — 印を立てる途中で止まる
 fn wake(win: &Windows, env: &mut Env<'_>, handle: u32) -> Result<(), End> {
     let wake = win.winmm.waves.get(&handle).map(|wave| wave.wake).ok_or(state("装置が無い"))?;
-    env.kernel.signal(win.process, wake, SignalOp::Set(1))?;
+    env.kernel.signal(win.core.process, wake, SignalOp::Set(1))?;
     Ok(())
 }
 
@@ -584,7 +584,7 @@ pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) ->
         if wave.closed {
             let wave = win.winmm.waves.remove(&handle).ok_or(state("装置が無い"))?;
             win.winmm.services.remove(&thread);
-            env.kernel.release_object(win.process, wave.wake)?;
+            env.kernel.release_object(win.core.process, wave.wake)?;
             env.kernel.terminate_thread(thread, kome::ExitCode::new(0))?;
             return Ok(Reply::Ended);
         }

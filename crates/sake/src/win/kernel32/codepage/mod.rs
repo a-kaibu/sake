@@ -114,7 +114,7 @@ fn convertible(api: &'static str, code_page: u32, acp: u32) -> Result<bool, End>
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_acp(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
-    Ok(Reply::Return(win.code_page.number()))
+    Ok(Reply::Return(win.core.code_page.number()))
 }
 
 /// 入力の長さ (`-1` は終わりの 0 まで、終わりの 0 を含む)。
@@ -210,7 +210,7 @@ fn default_byte(api: &'static str, win: &Windows, env: &mut Env<'_>, at: u32) ->
         return Ok(byte);
     }
     let mut byte = [0];
-    if abi::read_into(win.process, env, Va::new(at), &mut byte).or_fault()?.is_err() {
+    if abi::read_into(win.core.process, env, Va::new(at), &mut byte).or_fault()?.is_err() {
         return Err(unsupported(api, "読めない・書けないメモリ"));
     }
     let [byte] = byte;
@@ -282,7 +282,7 @@ fn multi_byte_to_wide_char(
     const API: &str = "MultiByteToWideChar";
     let wide_room = wide_len.cast_signed();
     let invalid_parameter = text == 0 || text_len == 0 || wide_room < 0 || (wide == 0 && wide_room > 0);
-    if !convertible(API, code_page, win.code_page.number())? || invalid_parameter {
+    if !convertible(API, code_page, win.core.code_page.number())? || invalid_parameter {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     // MB_PRECOMPOSED (0x1) と MB_USEGLYPHCHARS (0x4) は、実機で 932 のどの 1・2 バイトの列も変えなかった。
@@ -312,7 +312,7 @@ fn multi_byte_to_wide_char(
     };
     if capacity.is_some() {
         let data: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-        if abi::write_bytes(win.process, env, Va::new(wide), &data).or_fault()?.is_err() {
+        if abi::write_bytes(win.core.process, env, Va::new(wide), &data).or_fault()?.is_err() {
             return Err(unsupported(API, "読めない・書けないメモリ"));
         }
     }
@@ -337,7 +337,7 @@ fn wide_char_to_multi_byte(
     const API: &str = "WideCharToMultiByte";
     let text_room = text_len.cast_signed();
     let invalid_parameter = wide == 0 || wide_len == 0 || text_room < 0 || (text == 0 && text_room > 0);
-    if !convertible(API, code_page, win.code_page.number())? || invalid_parameter {
+    if !convertible(API, code_page, win.core.code_page.number())? || invalid_parameter {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     }
     let Some(flags) = flags::read(API, flags)? else {
@@ -355,12 +355,12 @@ fn wide_char_to_multi_byte(
     }
     let Filled { bytes, short, used } = encode_into(&units, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
-    if capacity.is_some() && abi::write_bytes(win.process, env, Va::new(text), &bytes).or_fault()?.is_err() {
+    if capacity.is_some() && abi::write_bytes(win.core.process, env, Va::new(text), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     }
     if used_default != 0 {
         let flag = if used { TRUE } else { FALSE };
-        if abi::write_u32(win.process, env, Va::new(used_default), flag).or_fault()?.is_err() {
+        if abi::write_u32(win.core.process, env, Va::new(used_default), flag).or_fault()?.is_err() {
             return Err(unsupported(API, "読めない・書けないメモリ"));
         }
     }
@@ -395,8 +395,8 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(in crate::win) fn read_bytes(win: &Windows, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
     match len {
-        Length::Counted(count) => abi::read_vec(win.process, env, Va::new(at), crate::guest::host_len(count)).or_none(),
-        Length::Terminated => Ok(abi::read_c_string(win.process, env, Va::new(at), usize::MAX).or_none()?.flatten().map(|mut bytes| {
+        Length::Counted(count) => abi::read_vec(win.core.process, env, Va::new(at), crate::guest::host_len(count)).or_none(),
+        Length::Terminated => Ok(abi::read_c_string(win.core.process, env, Va::new(at), usize::MAX).or_none()?.flatten().map(|mut bytes| {
             bytes.push(0);
             bytes
         })),
@@ -420,7 +420,7 @@ pub(in crate::win) fn read_units(win: &Windows, env: &mut Env<'_>, at: u32, len:
         {
             return Ok(Some(units));
         }
-        let Some(unit) = abi::read_value::<[u8; 2]>(win.process, env, next).or_none()? else { return Ok(None) };
+        let Some(unit) = abi::read_value::<[u8; 2]>(win.core.process, env, next).or_none()? else { return Ok(None) };
         let unit = u16::from_le_bytes(unit);
         units.push(unit);
         if matches!(len, Length::Terminated) && unit == 0 {
@@ -468,7 +468,7 @@ fn is_dbcs_lead_byte_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page
     const API: &str = "IsDBCSLeadByteEx";
     // 引数は BYTE で、上位のバイトは呼ぶ側の残りなので読まない。
     let [byte, ..] = byte.to_le_bytes();
-    let lead = match page(API, code_page, win.code_page.number())? {
+    let lead = match page(API, code_page, win.core.code_page.number())? {
         Page::Cp932 => cp932::is_lead(byte),
         // 測った CPINFO の LeadByte の範囲 (0 と 0 の組で終わる)。
         Page::Measured(info) => in_lead_ranges(&info.lead_byte, byte),
@@ -485,7 +485,7 @@ fn is_dbcs_lead_byte_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page
 /// - 失敗: 変えうる env — CPINFO を書けなければ止める
 fn get_cp_info(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, info]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetCPInfo";
-    let found = match page(API, code_page, win.code_page.number())? {
+    let found = match page(API, code_page, win.core.code_page.number())? {
         Page::Cp932 => &CP932_INFO,
         Page::Measured(info) => info,
         Page::Missing => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE),
@@ -494,7 +494,7 @@ fn get_cp_info(win: &mut Windows, env: &mut Env<'_>, at: At, [code_page, info]: 
     data.extend(found.max_char_size.to_le_bytes());
     data.extend(found.default_char);
     data.extend(found.lead_byte);
-    if abi::write_bytes(win.process, env, Va::new(info), &data).or_fault()?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(info), &data).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない・書けないメモリ"));
     }
     Ok(Reply::Return(TRUE))

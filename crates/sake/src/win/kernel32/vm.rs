@@ -395,7 +395,7 @@ impl Windows {
     fn find_user(&self, env: &Env<'_>, len: u32) -> Result<Option<Va>, End> {
         let within = Va::new(USER_FIRST).range(u64::from(USER_LAST - USER_FIRST) + 1).ok_or(state("利用者の範囲"))?;
         let granule = PageSize::new(u64::from(GRANULE)).ok_or(state("確保の粒度"))?;
-        let found = env.kernel.find_free(self.process, u64::from(len), granule, within)?;
+        let found = env.kernel.find_free(self.core.process, u64::from(len), granule, within)?;
         found.map(|addr| Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))).transpose()
     }
 
@@ -410,7 +410,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 確定の途中で止まる
     pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
-        if let Err(resource) = env.commit(self.process, base, len, Prot::READ_WRITE)? {
+        if let Err(resource) = env.commit(self.core.process, base, len, Prot::READ_WRITE)? {
             return Ok(Err(resource));
         }
         self.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
@@ -437,12 +437,12 @@ impl Windows {
     /// - 前: `placed` は `load::place` が `len` バイトのイメージを置いた結果 @caller
     /// - 拒む: 長さ 0 なら `End`
     /// - 後: イメージを確保として記録し、書き換えたページを覚える @test(sake::vquery vquery::the_default_host_matches_windows)
-    /// - 変える: self.kernel32, self.patched_pages
+    /// - 変える: self.kernel32, self.core
     /// - 失敗: 何も変えない
     pub(in crate::win) fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
         let len = align_up(len, PAGE).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
         self.kernel32.allocations.insert(placed.base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
-        self.patched_pages.extend(placed.patched.iter().copied());
+        self.core.patched_pages.extend(placed.patched.iter().copied());
         Ok(())
     }
 
@@ -468,7 +468,7 @@ impl Windows {
         let Some((allocation_base, allocation)) = self.allocation_of(addr) else {
             // sake は 64 KiB より下を予約で塞ぐ。Windows ではそこも空きで、空きは上の最初の確保まで続く
             // (guest/vquery.golden の free.zero)。
-            let next = env.kernel.next_mapping(self.process, Va::new(page.max(USER_FIRST)).kome())?;
+            let next = env.kernel.next_mapping(self.core.process, Va::new(page.max(USER_FIRST)).kome())?;
             let end = match next {
                 Some(mapping) => {
                     let start = u32::try_from(mapping.range().start().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
@@ -488,7 +488,7 @@ impl Windows {
         let end = allocation_base.checked_add(allocation.len).ok_or(state("確保の終わり"))?;
         let (state_of, size) = self.same_run(env, Pages { first: page, end })?;
         let next = page.wrapping_add(size);
-        if allocation.origin == Origin::Image && self.patched_pages.range(page..=next).next().is_some() {
+        if allocation.origin == Origin::Image && self.core.patched_pages.range(page..=next).next().is_some() {
             // 置くときに書き換えた書き込めるページ (import の表、再配置) を Windows がどう答えるかは測っていない。
             return Err(unsupported("置くときに書き換えたイメージの書き込めるページ"));
         }
@@ -532,7 +532,7 @@ impl Windows {
         match self.mapping_span(env, at, end)? {
             (None, until) => Ok((None, until)),
             (Some(prot), until) => {
-                let (copy, split) = env.copies().unwritten_run(self.process, at, until);
+                let (copy, split) = env.copies().unwritten_run(self.core.process, at, until);
                 Ok((Some(Shown { prot, copy }), split))
             }
         }
@@ -546,7 +546,7 @@ impl Windows {
     /// - 後: 確定していればその kome の権限 (予約だけなら `None`) と、マッピングの終わりと `end` の小さい方
     /// - 失敗: 何も変えない
     fn mapping_span(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<Prot>, u32), End> {
-        let mapping = env.kernel.mapping_at(self.process, Va::new(at).kome())?.ok_or(state("領域の中に穴がある"))?;
+        let mapping = env.kernel.mapping_at(self.core.process, Va::new(at).kome())?.ok_or(state("領域の中に穴がある"))?;
         let last = u32::try_from(mapping.range().last().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
         let committed = match mapping.source() {
             MapSource::Reserved => None,
@@ -589,16 +589,16 @@ impl Windows {
             let range = Va::new(run.first).range(u64::from(run.len())).ok_or(state("長さ 0 の並び"))?;
             let outcome = match committed {
                 Some(current) if current == prot => Ok(()),
-                Some(_) => or_limit(env.protect(self.process, range, prot))?.map(|_| ()),
+                Some(_) => or_limit(env.protect(self.core.process, range, prot))?.map(|_| ()),
                 None => {
-                    env.unmap(self.process, range)?;
-                    match env.commit(self.process, Va::new(run.first), run.len(), prot)? {
+                    env.unmap(self.core.process, range)?;
+                    match env.commit(self.core.process, Va::new(run.first), run.len(), prot)? {
                         Ok(()) => {
                             done.push(run);
                             Ok(())
                         }
                         Err(resource) => {
-                            env.reserve(self.process, Va::new(run.first), u64::from(run.len()))?.map_err(End::Limit)?;
+                            env.reserve(self.core.process, Va::new(run.first), u64::from(run.len()))?.map_err(End::Limit)?;
                             Err(resource)
                         }
                     }
@@ -624,9 +624,9 @@ impl Windows {
     /// - 失敗: 変えうる env — 外した後で予約へ戻せずに止まる
     fn decommit_run(&self, env: &mut Env<'_>, run: Pages) -> Result<(), End> {
         let range = Va::new(run.first).range(u64::from(run.len())).ok_or(state("長さ 0 の並び"))?;
-        env.unmap(self.process, range)?;
+        env.unmap(self.core.process, range)?;
         // 外した直後の同じ範囲なので、マッピングの数は増えない。
-        env.reserve(self.process, Va::new(run.first), u64::from(run.len()))?.map_err(End::Limit)
+        env.reserve(self.core.process, Va::new(run.first), u64::from(run.len()))?.map_err(End::Limit)
     }
 
     /// `VirtualAlloc`。成功すれば領域の中のアドレスを、失敗すれば `Err(エラー)` を返す。
@@ -713,7 +713,7 @@ impl Windows {
             let Some(current) = committed else { return Ok(Err(WinError::INVALID_ADDRESS)) };
             if current != page_protect.prot() {
                 let range = Va::new(run.first).range(u64::from(run.len())).ok_or(state("長さ 0 の並び"))?;
-                or_limit(env.protect(self.process, range, page_protect.prot()))?.map_err(End::Limit).map(|_| ())?;
+                or_limit(env.protect(self.core.process, range, page_protect.prot()))?.map_err(End::Limit).map(|_| ())?;
             }
         }
         Ok(Ok(old.unwrap_or(0)))
@@ -746,14 +746,14 @@ impl Windows {
             let range = Va::new(base).range(u64::from(len)).ok_or(state("長さ 0 の領域"))?;
             let occupied = env
                 .kernel
-                .next_mapping(self.process, range.start())?
+                .next_mapping(self.core.process, range.start())?
                 .is_some_and(|mapping| mapping.range().overlaps(range));
             if occupied {
                 return Ok(Err(WinError::INVALID_ADDRESS));
             }
             (base, len)
         };
-        if env.reserve(self.process, Va::new(base), u64::from(len))?.is_err() {
+        if env.reserve(self.core.process, Va::new(base), u64::from(len))?.is_err() {
             return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
         }
         self.kernel32.allocations.insert(base, Allocation { len, protect: page_protect.value(), origin: Origin::Virtual });

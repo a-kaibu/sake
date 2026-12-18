@@ -90,13 +90,13 @@ fn own_window<'w>(win: &'w Windows, at: At, api: &'static str, hwnd: u32) -> Res
 /// - 失敗: 変えうる env, win — 活性を外した後で列を積む途中で止まる
 /// - 順序: 活性を外してから非活性化の列を積む
 pub(in crate::win::user32) fn take_activation(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
-    let own = win.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
+    let own = win.core.threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     let Some(active) = win.user32.desktop.active else { return Ok(OTHER_APP_THREAD) };
     let thread = win.user32.window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
     if thread == at.thread && active != hwnd {
         return Err(unsupported(api, "同じスレッドの別のウィンドウからの活性化"));
     }
-    let previous = win.threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
+    let previous = win.core.threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     win.user32.desktop.active = None;
     win.user32.desktop.behind = false;
     deliver(win, env, active, deactivation_steps(active, own))?;
@@ -474,7 +474,7 @@ pub(in crate::win::user32) fn send_input(win: &mut Windows, env: &mut Env<'_>, a
     let mut events = Vec::new();
     for index in 0..count {
         let addr = inputs.wrapping_add(index.wrapping_mul(INPUT_LEN));
-        let words = match abi::read_value::<[u32; 7]>(win.process, env, Va::new(addr)).or_fault()? {
+        let words = match abi::read_value::<[u32; 7]>(win.core.process, env, Va::new(addr)).or_fault()? {
             Ok(words) => words,
             Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
         };

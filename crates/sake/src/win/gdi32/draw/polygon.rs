@@ -253,7 +253,7 @@ pub(in crate::win::gdi32) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, 
     let mut total = 0u32;
     for i in 0..npoly {
         let addr = counts.checked_add(i.checked_mul(4).ok_or(state("数の場所"))?).ok_or(state("数の場所"))?;
-        let bytes = abi::read_vec(win.process, env, Va::new(addr), 4).or_unsupported(API, "読めない数")?;
+        let bytes = abi::read_vec(win.core.process, env, Va::new(addr), 4).or_unsupported(API, "読めない数")?;
         let n = u32::from_le_bytes(<[u8; 4]>::try_from(bytes.as_slice()).map_err(|_| unsupported(API, "読めない数"))?);
         if n < 2 {
             return Err(unsupported(API, "頂点が 2 つより少ない多角形"));

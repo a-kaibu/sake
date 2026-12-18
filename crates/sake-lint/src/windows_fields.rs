@@ -2,8 +2,9 @@
 //!
 //! `Windows` に DLL の状態を一つずつ足すと、全ての処理の関数が全ての DLL の状態に触れられる神の構造体に
 //! 戻る。DLL の状態は `win/<DLL>/` の struct (`kernel32::Kernel32` など) に置き、`Windows` はその欄を
-//! 一つ持つだけにする。プロセスの核 (スレッド・ハンドル・記録・モジュール・イメージ) の欄は [`CORE`] に
-//! 名前で書いたものだけで、核を増やすときはここを直して理由を残す。
+//! 一つ持つだけにする。プロセスの核 (スレッド・ハンドル・記録・モジュール・イメージ) は `Windows` の欄
+//! `core` の struct `Core` にまとめ、その欄は [`CORE`] に名前で書いたものだけ。核を増やすときはここを直して
+//! 理由を残す。
 
 use syn::{Fields, Item, Type};
 
@@ -27,7 +28,16 @@ fn first_segment(ty: &Type) -> Option<String> {
     path.path.segments.first().map(|segment| segment.ident.to_string())
 }
 
-/// `Windows` の欄は、核の欄か、名前が DLL のディレクトリで型がそのディレクトリの struct の欄。
+/// `WIN_MOD_RS` の名前つきの欄の struct `name` の欄。
+fn fields_of(file: &syn::File, name: &str) -> Option<syn::punctuated::Punctuated<syn::Field, syn::token::Comma>> {
+    file.items.iter().find_map(|item| {
+        let Item::Struct(item) = item else { return None };
+        let Fields::Named(fields) = &item.fields else { return None };
+        (item.ident == name).then(|| fields.named.clone())
+    })
+}
+
+/// `Windows` の欄は、核の `core` か、名前が DLL のディレクトリで型がそのディレクトリの struct の欄。`Core` の欄は [`CORE`] だけ。
 fn windows_fields(repo: &Repo, report: &mut Report) {
     let file = match report.parsed(repo.text(WIN_MOD_RS)) {
         Ok(file) => file,
@@ -36,20 +46,26 @@ fn windows_fields(repo: &Repo, report: &mut Report) {
             return;
         }
     };
-    let Some(fields) = file.items.iter().find_map(|item| {
-        let Item::Struct(item) = item else { return None };
-        let Fields::Named(fields) = &item.fields else { return None };
-        (item.ident == "Windows").then(|| fields.named.clone())
-    }) else {
-        report.add(WIN_MOD_RS, 1, "名前つきの欄を持つ struct Windows が無い");
+    let (Some(fields), Some(core)) = (fields_of(&file, "Windows"), fields_of(&file, "Core")) else {
+        report.add(WIN_MOD_RS, 1, "名前つきの欄を持つ struct Windows と Core が無い");
         return;
     };
+    for field in &core {
+        let Some(name) = field.ident.as_ref().map(ToString::to_string) else { continue };
+        if !CORE.contains(&name.as_str()) {
+            let line = field.ident.as_ref().map_or(1, |ident| ident.span().start().line);
+            report.add(WIN_MOD_RS, line, format!("核の欄 {name} は sake-lint の CORE に無い (DLL の状態は win/<DLL>/ の struct に置く)"));
+        }
+    }
     for field in &fields {
         let Some(name) = field.ident.as_ref().map(ToString::to_string) else { continue };
-        if CORE.contains(&name.as_str()) {
+        let line = field.ident.as_ref().map_or(1, |ident| ident.span().start().line);
+        if name == "core" {
+            if first_segment(&field.ty).as_deref() != Some("Core") {
+                report.add(WIN_MOD_RS, line, "Windows の欄 core の型が Core でない");
+            }
             continue;
         }
-        let line = field.ident.as_ref().map_or(1, |ident| ident.span().start().line);
         let dll = repo.under(&format!("{WIN}{name}/"), "mod.rs").next().is_some();
         if !dll {
             report.add(WIN_MOD_RS, line, format!("Windows の欄 {name} は核でも DLL の状態でもない (DLL の状態は win/<DLL>/ の struct に置く)"));
@@ -63,10 +79,11 @@ fn windows_fields(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "windows-fields",
     kind: crate::Kind::Structure,
-    about: "Windows の欄はプロセスの核と DLL ごとの状態の struct だけ (DLL の状態を Windows に直に足さない)",
+    about: "Windows の欄は核の Core と DLL ごとの状態の struct だけで、Core の欄は決めた 21 個だけ (DLL の状態を Windows や Core に直に足さない)",
     check: windows_fields,
     breaks: &[
         |repo| repo.edit(WIN_MOD_RS, |text| text.replacen("    dsound: dsound::Dsound,\n", "    dsound: dsound::Dsound,\n    error_mode: u32,\n", 1)),
         |repo| repo.edit(WIN_MOD_RS, |text| text.replacen("    dsound: dsound::Dsound,\n", "    dsound: winmm::Winmm,\n", 1)),
+        |repo| repo.edit(WIN_MOD_RS, |text| text.replacen("    pub(in crate::win) modules: Vec<modules::Module>,\n", "    pub(in crate::win) modules: Vec<modules::Module>,\n    pub(in crate::win) error_mode: u32,\n", 1)),
     ],
 };

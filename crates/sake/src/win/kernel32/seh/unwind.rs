@@ -83,7 +83,7 @@ fn read_record(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<ExceptionRecord,
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 fn raise_exception(win: &mut Windows, env: &mut Env<'_>, at: At, [code, flags, count, arguments]: [u32; 4]) -> Result<Reply, End> {
     let params = if arguments == 0 { 0 } else { count.min(MAX_PARAMS) };
-    let process = win.process;
+    let process = win.core.process;
     let read = abi::batch(process, env, |mem| read_arguments(mem, arguments, params))?;
     let info = match read {
         Ok(info) => info,
@@ -126,10 +126,10 @@ impl Windows {
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 例外なら呼び出し元へ戻る所の CONTEXT で配る。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す。渡された記録が読めなければ読み込み、書けなければ書き込みの access violation を上げる @test(the_seh_scenario_matches_windows) @test(unwinding_with_a_read_only_record_keeps_the_runtime_whole)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn seh(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, request: Request) -> Result<(), End> {
-        let mut cpu = self.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let mut cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let sp = cpu.reg(Reg::Esp);
         cpu.set_reg(Reg::Esp, frame.esp);
         match request {
@@ -142,7 +142,7 @@ impl Windows {
                 let rec = if record == 0 { local } else { record };
                 let mut found = ExceptionRecord::plain(STATUS_UNWIND, 0, 0, frame.ret);
                 if record != 0 {
-                    match abi::batch(self.process, env, |mem| read_record(mem, rec))? {
+                    match abi::batch(self.core.process, env, |mem| read_record(mem, rec))? {
                         Ok(given) => found = given,
                         Err(fault) => return self.raise(env, thread, access_violation(frame.ret, fault)),
                     }
@@ -155,7 +155,7 @@ impl Windows {
                     // Windows 実機は渡された記録のフラグへ巻き戻しの印を書き足す (読めて書けない記録は書き込みの
                     // access violation。guest/sehunwindro.golden)。
                     let flags = Va::new(record).wrapping_add(4);
-                    if let Err(fault) = abi::write_bytes(self.process, env, flags, &found.flags.to_le_bytes()).or_fault()? {
+                    if let Err(fault) = abi::write_bytes(self.core.process, env, flags, &found.flags.to_le_bytes()).or_fault()? {
                         return self.raise(env, thread, access_violation(frame.ret, fault));
                     }
                 }
@@ -163,7 +163,7 @@ impl Windows {
                 let context = encode(&cpu, frame.ret);
                 let local_record = found.bytes();
                 let pieces: [(u32, &[u8]); 2] = [(ctx, context.as_slice()), (local, if record == 0 { local_record.as_slice() } else { &[] })];
-                let written = abi::write_pieces(self.process, env, &pieces).or_fault()?;
+                let written = abi::write_pieces(self.core.process, env, &pieces).or_fault()?;
                 if written.is_err() {
                     return self.terminate(env, found);
                 }
@@ -180,8 +180,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 行き先 (行き先が無い巻き戻しは連なりの終わり) に着けば CONTEXT で続ける (底の巻き戻しは元の例外の番号で終える)。行き先がある巻き戻しで連なりが終われば記録の番号でプロセスを終える。行き先より外の登録なら STATUS_INVALID_UNWIND_TARGET、スタックの外の登録なら STATUS_BAD_STACK を上げる。入れ子の登録と底の登録はその場で答えて外し、他はハンドラを呼ぶ @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn unwind_from(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, start: u32) -> Result<(), End> {
         let mut block = block;
         let limits = self.stack_limits(env, thread)?;
@@ -243,8 +243,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 探し続けるなら呼んだ登録、衝突なら配送の文脈の登録を外して次から巻き戻す。他の答えは STATUS_INVALID_DISPOSITION を上げる @test(the_seh_scenario_matches_windows)
-    /// - 変える: env, self.exception, self.threads
-    /// - 失敗: 変えうる env, self.exception, self.threads — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self.core
+    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn unwind_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, disposition: Disposition) -> Result<(), End> {
         match after_unwind(disposition, block.current, block.dispatcher) {
             Ok(done) => {

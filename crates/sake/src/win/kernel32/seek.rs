@@ -46,9 +46,9 @@ enum Target {
 /// - 拒む: ファイルを指すハンドルの登録が無ければ `state` の失敗。コンソールのハンドルと、読み書きの途中のファイルは `Unsupported`
 /// - 後: ファイルなら `Target::File`、イベント・スレッド・mutex・無効なハンドルなら `Target::Fail(ERROR_INVALID_HANDLE)` @test(sake::seek seek::the_default_host_matches_windows)
 fn target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
-    match win.handles.get(Handle(handle)) {
+    match win.core.handles.get(Handle(handle)) {
         Some(Object::File(key)) => {
-            let open = win.files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
+            let open = win.core.files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
             if open.busy() {
                 return Err(unsupported(api, "同じファイルへの同時の同期読み書き"));
             }
@@ -98,16 +98,16 @@ fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, 
     let distance = if high_at == 0 {
         i64::from(i32::from_ne_bytes(low.to_ne_bytes()))
     } else {
-        match abi::read_value::<u32>(win.process, env, Va::new(high_at)).or_fault()? {
+        match abi::read_value::<u32>(win.core.process, env, Va::new(high_at)).or_fault()? {
             Ok(high) => i64::from_ne_bytes(join(low, high).to_ne_bytes()),
             Err(fault) => return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault))),
         }
     };
-    let open = win.files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
+    let open = win.core.files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
     let origin = match method {
         FILE_BEGIN => 0,
         FILE_CURRENT => open.position(),
-        FILE_END => win.files.length(key).ok_or(state("ファイルの長さが無い"))?,
+        FILE_END => win.core.files.length(key).ok_or(state("ファイルの長さが無い"))?,
         _ => return win.fail(env, at.thread, WinError::INVALID_PARAMETER, INVALID),
     };
     let target = i128::from(origin).saturating_add(i128::from(distance));
@@ -122,9 +122,9 @@ fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, 
         // 上の半分を返せないので失敗にし、位置を動かさない。
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, INVALID);
     }
-    win.files.seek(key, position);
+    win.core.files.seek(key, position);
     if high_at != 0
-        && let Err(reply) = abi::write_bytes(win.process, env, Va::new(high_at), &new_high.to_le_bytes()).or_raise(at)?
+        && let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(high_at), &new_high.to_le_bytes()).or_raise(at)?
     {
         return Ok(reply);
     }
@@ -144,7 +144,7 @@ fn set_file_pointer(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, low, 
 /// - 後: ファイルの、全てのハンドルで共有する長さ。ファイルでないハンドルは `Err(ERROR_INVALID_HANDLE)` @test(sake::seek seek::the_default_host_matches_windows)
 fn length(win: &Windows, api: &'static str, handle: u32) -> Result<Result<u64, WinError>, End> {
     match target(win, api, handle)? {
-        Target::File(key) => Ok(Ok(win.files.length(key).ok_or(state("ファイルの長さが無い"))?)),
+        Target::File(key) => Ok(Ok(win.core.files.length(key).ok_or(state("ファイルの長さが無い"))?)),
         Target::Fail(error) => Ok(Err(error)),
     }
 }
@@ -164,7 +164,7 @@ fn get_file_size(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, high_at]
     };
     let (low, high) = split(len);
     if high_at != 0
-        && let Err(reply) = abi::write_bytes(win.process, env, Va::new(high_at), &high.to_le_bytes()).or_raise(at)?
+        && let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(high_at), &high.to_le_bytes()).or_raise(at)?
     {
         return Ok(reply);
     }
@@ -185,7 +185,7 @@ fn get_file_size_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, size_
         Ok(len) => len,
         Err(error) => return win.fail(env, at.thread, error, FALSE),
     };
-    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(size_at), &len.to_le_bytes()).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(size_at), &len.to_le_bytes()).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))
@@ -200,7 +200,7 @@ fn get_file_size_ex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, size_
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーをゲストのメモリへ書けずに止まる
 fn get_file_type(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    match win.handles.get(Handle(handle)) {
+    match win.core.handles.get(Handle(handle)) {
         Some(Object::File(_)) => Ok(Reply::Return(FILE_TYPE_DISK)),
         Some(Object::ConsoleInput) => Ok(Reply::Return(FILE_TYPE_CHAR)),
         // 標準出力と標準エラーはホストが受け取る流れで、端末ではない (Windows で出力を別のプロセスか

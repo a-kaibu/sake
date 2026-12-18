@@ -79,7 +79,7 @@ pub(in crate::win) struct Mutexes {
 /// - 変える: win
 /// - 失敗: 変えうる win — ハンドルを入れた後で数えられなければ止まる
 fn another_handle(win: &mut Windows, key: MutexKey) -> Result<Handle, End> {
-    let handle = win.handles.insert(Object::Mutex(key)).ok_or(End::Limit(Resource::HostMemory))?;
+    let handle = win.core.handles.insert(Object::Mutex(key)).ok_or(End::Limit(Resource::HostMemory))?;
     win.kernel32.objects.opened(Shared::Mutex(key))?;
     Ok(handle)
 }
@@ -109,17 +109,17 @@ fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned
     }
     let owner = if owned != 0 { Some(caller(win, at.thread)?) } else { None };
     let spec = SignalSpec::new(SignalMode::Consume, 1).starting_at(u64::from(owner.is_none()));
-    let signal = match or_limit(env.kernel.create_object(win.process, spec))? {
+    let signal = match or_limit(env.kernel.create_object(win.core.process, spec))? {
         Ok(signal) => signal,
         Err(_) => return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, 0),
     };
     let key = MutexKey(win.kernel32.mutexes.next);
     let Some(next) = win.kernel32.mutexes.next.checked_add(1) else {
-        env.kernel.release_object(win.process, signal)?;
+        env.kernel.release_object(win.core.process, signal)?;
         return Err(End::Limit(Resource::HostMemory));
     };
-    let Some(handle) = win.handles.insert(Object::Mutex(key)) else {
-        env.kernel.release_object(win.process, signal)?;
+    let Some(handle) = win.core.handles.insert(Object::Mutex(key)) else {
+        env.kernel.release_object(win.core.process, signal)?;
         return Err(End::Limit(Resource::HostMemory));
     };
     win.kernel32.mutexes.next = next;
@@ -179,7 +179,7 @@ fn open_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [access, inherit, 
 /// - 失敗: 変えうる win, env — 合図を変えられなければ止まる
 fn release_mutex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
     pseudo("ReleaseMutex", handle)?;
-    let Some(Object::Mutex(key)) = win.handles.get(Handle(handle)) else {
+    let Some(Object::Mutex(key)) = win.core.handles.get(Handle(handle)) else {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     };
     let me = caller(win, at.thread)?;
@@ -191,7 +191,7 @@ fn release_mutex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1
     if mutex.recursion == 0 {
         mutex.owner = None;
         let signal = mutex.signal;
-        env.kernel.signal(win.process, signal, SignalOp::Add(1))?;
+        env.kernel.signal(win.core.process, signal, SignalOp::Add(1))?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -277,7 +277,7 @@ pub(in crate::win) fn thread_exited(win: &mut Windows, env: &mut Env<'_>, id: u3
         mutex.recursion = 0;
         mutex.abandoned = true;
         if alive {
-            env.kernel.signal(win.process, mutex.signal, SignalOp::Add(1))?;
+            env.kernel.signal(win.core.process, mutex.signal, SignalOp::Add(1))?;
         }
     }
     Ok(())
@@ -299,7 +299,7 @@ pub(in crate::win) fn close(win: &mut Windows, env: &mut Env<'_>, key: MutexKey)
             if mutex.waiters != 0 {
                 return Err(unsupported("CloseHandle", "スレッドが待っている mutex を閉じる"));
             }
-            env.kernel.release_object(win.process, mutex.signal)?;
+            env.kernel.release_object(win.core.process, mutex.signal)?;
             Ok(())
         }
     }

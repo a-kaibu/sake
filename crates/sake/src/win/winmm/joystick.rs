@@ -56,7 +56,7 @@ fn joy_get_dev_caps_a(win: &mut Windows, env: &mut Env<'_>, at: At, [id, caps, s
     }
     if size == JOYCAPS_SIZE {
         let zeros = vec![0u8; crate::guest::host_len(JOYCAPS_SIZE)];
-        if let Err(fault) = abi::write_bytes(win.process, env, Va::new(caps), &zeros).or_fault()? {
+        if let Err(fault) = abi::write_bytes(win.core.process, env, Va::new(caps), &zeros).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
     }

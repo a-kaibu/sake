@@ -91,6 +91,6 @@ fn enum_display_settings_a(win: &mut Windows, env: &mut Env<'_>, at: At, [device
     let base = Va::new(devmode);
     let written = [(DM_SIZE, &head), (DM_POSITION, &union), (DM_BITS, &tail)]
         .into_iter()
-        .try_for_each(|(offset, bytes)| abi::write_bytes(win.process, env, base.wrapping_add(offset), bytes));
+        .try_for_each(|(offset, bytes)| abi::write_bytes(win.core.process, env, base.wrapping_add(offset), bytes));
     Ok(written.or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }

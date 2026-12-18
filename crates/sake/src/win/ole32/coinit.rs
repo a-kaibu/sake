@@ -85,7 +85,7 @@ fn co_create_guid(win: &mut Windows, env: &mut Env<'_>, _: At, [out]: [u32; 1]) 
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let bytes = guid(win.ole32.co_init.guids);
-    if abi::write_bytes(win.process, env, Va::new(out), &bytes).or_fault()?.is_err() {
+    if abi::write_bytes(win.core.process, env, Va::new(out), &bytes).or_fault()?.is_err() {
         return Err(unsupported("CoCreateGuid", "書けない出力先"));
     }
     win.ole32.co_init.guids = win.ole32.co_init.guids.wrapping_add(1);

@@ -93,7 +93,7 @@ fn is_bar(win: &Windows, menu: u32) -> bool {
 /// - 失敗: 変えうる env — 読むか最後のエラーを書く途中で止まる。メニューは変えない
 fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, by_position, info]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "InsertMenuItemA";
-    let Ok([size, mask, kind, _, id, _, _, _, _, name, _]) = abi::read_value::<[u32; INFO_WORDS]>(win.process, env, Va::new(info)).or_fault()? else {
+    let Ok([size, mask, kind, _, id, _, _, _, _, name, _]) = abi::read_value::<[u32; INFO_WORDS]>(win.core.process, env, Va::new(info)).or_fault()? else {
         return Err(unsupported(API, "読めない MENUITEMINFOA"));
     };
     if let Some(reply) = crate::win::user32::menu::state::refuse_size(win, env, at, API, menu, size)? {
@@ -112,11 +112,11 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
     if name == 0 {
         return Err(unsupported(API, "NULL の名前"));
     }
-    let bytes = match abi::read_c_string(win.process, env, Va::new(name), NAME_LIMIT).or_fault()? {
+    let bytes = match abi::read_c_string(win.core.process, env, Va::new(name), NAME_LIMIT).or_fault()? {
         Ok(Some(bytes)) => bytes,
         Ok(None) | Err(_) => return Err(unsupported(API, "読めないか長すぎる名前")),
     };
-    let text = wide(&bytes, win.code_page).ok_or(unsupported(API, "932 で CP932 として正しくない名前"))?;
+    let text = wide(&bytes, win.core.code_page).ok_or(unsupported(API, "932 で CP932 として正しくない名前"))?;
     let (owner, index) = if by_position == FALSE {
         let wanted = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
         win.user32.menus.find_command(menu, wanted).flatten().unwrap_or((menu, usize::MAX))
@@ -158,20 +158,20 @@ fn get_menu_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, 
     let Some(entry) = found.and_then(|(owner, index)| menus.get(owner).and_then(|owner| owner.items.get(index))) else {
         if out != 0
             && size != 0
-            && let Err(reply) = abi::write_bytes(win.process, env, Va::new(out), &[0]).or_raise(at)?
+            && let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(out), &[0]).or_raise(at)?
         {
             return Ok(reply);
         }
         return win.fail(env, at.thread, WinError::MENU_ITEM_NOT_FOUND, 0);
     };
-    let text = narrow(&entry.text, win.code_page).ok_or(unsupported(API, "ANSI にできない名前"))?;
+    let text = narrow(&entry.text, win.core.code_page).ok_or(unsupported(API, "ANSI にできない名前"))?;
     if size == 0 {
         return Ok(Reply::Return(u32::try_from(text.len()).map_err(|_| unsupported(API, "長すぎる名前"))?));
     }
     let shown = text.get(..size.saturating_sub(1).min(text.len())).unwrap_or_default();
     let mut bytes = shown.to_vec();
     bytes.push(0);
-    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(out), &bytes).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(out), &bytes).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(u32::try_from(shown.len()).map_err(|_| unsupported(API, "長すぎる名前"))?))

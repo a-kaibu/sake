@@ -38,9 +38,9 @@ fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle,
     const API: &str = "WaitForSingleObject";
     pseudo(API, handle)?;
     let deadline = deadline_after(env, millis);
-    let object = match win.handles.get(Handle(handle)) {
+    let object = match win.core.handles.get(Handle(handle)) {
         Some(Object::Event(object) | Object::Semaphore(object)) => object,
-        Some(Object::Thread(id)) => win.records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
+        Some(Object::Thread(id)) => win.core.records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
         Some(Object::Mutex(key)) => return crate::win::kernel32::mutex::wait(win, env, at, key, deadline),
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));

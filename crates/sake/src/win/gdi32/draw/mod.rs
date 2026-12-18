@@ -330,7 +330,7 @@ fn read_target_band(win: &Windows, env: &mut Env<'_>, pixels: &Pixels, band: Ban
     match pixels {
         Pixels::Guest(dib) => {
             let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
-            abi::read_vec(win.process, env, Va::new(at), host_len(band.len)).or_none()?.ok_or(state("DIB のメモリを読めない"))
+            abi::read_vec(win.core.process, env, Va::new(at), host_len(band.len)).or_none()?.ok_or(state("DIB のメモリを読めない"))
         }
         Pixels::Window { hwnd, .. } => {
             let window = win.user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
@@ -374,7 +374,7 @@ fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band,
     match pixels {
         Pixels::Guest(dib) => {
             let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
-            if abi::write_bytes(win.process, env, Va::new(at), bytes).or_none()?.is_some() { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
+            if abi::write_bytes(win.core.process, env, Va::new(at), bytes).or_none()?.is_some() { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
         }
         Pixels::Window { hwnd, layout } => {
             let window = win.user32.windows.get_mut(hwnd).ok_or(state("DC のウィンドウが無い"))?;
@@ -523,7 +523,7 @@ fn selected_brush(win: &Windows, dc: &DcState) -> Result<Brush, End> {
 /// - 変える: env
 /// - 失敗: 変えうる env — RECT を読むために借りる
 fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
-    let bytes = abi::read_vec(win.process, env, Va::new(rect), 16).or_unsupported(api, "読めない RECT")?;
+    let bytes = abi::read_vec(win.core.process, env, Va::new(rect), 16).or_unsupported(api, "読めない RECT")?;
     let word = |at: usize| bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
     Ok([word(0), word(4), word(8), word(12)])
 }
@@ -557,7 +557,7 @@ fn read_rect_normalized(win: &Windows, env: &mut Env<'_>, api: &'static str, rec
 /// - 失敗: 変えうる env — 点を読むために借りる
 fn read_logical_point(win: &Windows, env: &mut Env<'_>, api: &'static str, points: u32, index: u32) -> Result<[i32; 2], End> {
     let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-    let bytes = abi::read_vec(win.process, env, Va::new(addr), 8).or_unsupported(api, "読めない点")?;
+    let bytes = abi::read_vec(win.core.process, env, Va::new(addr), 8).or_unsupported(api, "読めない点")?;
     let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     Ok([i32::from_le_bytes(xb), i32::from_le_bytes(yb)])

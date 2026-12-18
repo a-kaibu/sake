@@ -334,7 +334,7 @@ pub(in crate::win::gdi32) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>,
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = vertices.checked_add(u32::try_from(i).ok().and_then(|i| i.checked_mul(16)).ok_or(state("頂点の場所"))?).ok_or(state("頂点の場所"))?;
-        let bytes = abi::read_vec(win.process, env, Va::new(addr), 16).or_unsupported(API, "読めない頂点")?;
+        let bytes = abi::read_vec(win.core.process, env, Va::new(addr), 16).or_unsupported(API, "読めない頂点")?;
         let word = |at: usize| -> Result<u32, End> {
             let pair: [u8; 2] = bytes.get(at..at.checked_add(2).ok_or(state("頂点の並び"))?).and_then(|b| b.try_into().ok()).ok_or(state("頂点の並び"))?;
             Ok(u32::from(u16::from_le_bytes(pair)))
@@ -352,7 +352,7 @@ pub(in crate::win::gdi32) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>,
     // 矩形の要素ごとに塗る。
     for i in 0..nelements {
         let addr = elements.checked_add(i.checked_mul(8).ok_or(state("要素の場所"))?).ok_or(state("要素の場所"))?;
-        let bytes = abi::read_vec(win.process, env, Va::new(addr), 8).or_unsupported(API, "読めない要素")?;
+        let bytes = abi::read_vec(win.core.process, env, Va::new(addr), 8).or_unsupported(API, "読めない要素")?;
         let pair: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
         let upper = u32::from_le_bytes(pair);
         let pair: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
@@ -464,7 +464,7 @@ pub(in crate::win::gdi32) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _
 pub(super) fn dib_row(win: &Windows, env: &mut Env<'_>, api: &'static str, bits: u32, row: u32, row_bytes: u32) -> Result<Vec<u8>, End> {
     let at = row.checked_mul(row_bytes).and_then(|offset| bits.checked_add(offset)).ok_or(state("画素の場所"))?;
     let len = usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?;
-    abi::read_vec(win.process, env, Va::new(at), len).or_unsupported(api, "読めない画素")
+    abi::read_vec(win.core.process, env, Va::new(at), len).or_unsupported(api, "読めない画素")
 }
 
 /// gdi32 の StretchDIBits: メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ規則
@@ -603,7 +603,7 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(win: &mut Windows, env: &mut 
 /// - 変える: env
 /// - 失敗: 変えうる env — 見出しを読むために借りる
 pub(super) fn read_dib_header(win: &Windows, env: &mut Env<'_>, api: &'static str, info: u32, usage: u32) -> Result<(u32, i32), End> {
-    let header = abi::read_vec(win.process, env, Va::new(info), 40).or_unsupported(api, "読めない BITMAPINFO")?;
+    let header = abi::read_vec(win.core.process, env, Va::new(info), 40).or_unsupported(api, "読めない BITMAPINFO")?;
     let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     if usize::try_from(word(0)) != Ok(40) {
         return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));

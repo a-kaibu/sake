@@ -58,7 +58,7 @@ pub(super) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn dread(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
     let mut bytes = vec![0u8; usize::try_from(len).unwrap_or(0)];
-    match abi::read_into(win.process, env, Va::new(addr), &mut bytes).or_fault()? {
+    match abi::read_into(win.core.process, env, Va::new(addr), &mut bytes).or_fault()? {
         Ok(()) => Ok(bytes),
         Err(_) => Err(unsupported(api, "読めない引数")),
     }
@@ -73,7 +73,7 @@ pub(super) fn dread(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn dwrite(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    match abi::write_bytes(win.process, env, Va::new(addr), bytes).or_fault()? {
+    match abi::write_bytes(win.core.process, env, Va::new(addr), bytes).or_fault()? {
         Ok(()) => Ok(()),
         Err(_) => Err(unsupported(api, "書けない出力先")),
     }
@@ -191,7 +191,7 @@ fn remove_object(win: &mut Windows, env: &mut Env<'_>, this: u32) -> Result<(), 
     if let Kind::Buffer(mut buffer) = object.kind {
         super::playback::close(&mut buffer, env, this);
         if let Some((_, wake)) = buffer.notify_service {
-            env.kernel.signal(win.process, wake, kome::SignalOp::Set(1))?;
+            env.kernel.signal(win.core.process, wake, kome::SignalOp::Set(1))?;
         }
         // DuplicateSoundBuffer が共有する PCM は最後のバッファで返す。
         if let Some((base, _)) = buffer.memory

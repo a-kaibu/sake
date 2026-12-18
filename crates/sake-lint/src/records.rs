@@ -44,7 +44,7 @@ pub fn private_records(repo: &Repo, report: &mut Report) {
                 if item.ident == "ThreadRecord" {
                     report.add(MOD_RS, syn::spanned::Spanned::span(item).start().line, "スレッドの記録を win/records.rs の外に置いている");
                 }
-                if item.ident == "Windows" {
+                if item.ident == "Windows" || item.ident == "Core" {
                     for field in &item.fields {
                         if let Some(name) = &field.ident
                             && TABLES.iter().any(|table| name == table)
@@ -66,7 +66,7 @@ pub(crate) fn public_field(repo: &mut Repo) {
 
 /// 自己試験: Windows に次の ID を直に置き直す。
 pub(crate) fn id_in_windows(repo: &mut Repo) {
-    repo.edit(MOD_RS, |text| text.replacen("    records: records::Records<ThreadId, ObjectId>,\n", "    records: records::Records<ThreadId, ObjectId>,\n    next_thread_id: u32,\n", 1));
+    repo.edit(MOD_RS, |text| text.replacen("    pub(in crate::win) records: records::Records<ThreadId, ObjectId>,\n", "    pub(in crate::win) records: records::Records<ThreadId, ObjectId>,\n    pub(in crate::win) next_thread_id: u32,\n", 1));
 }
 
 /// 自己試験: 記録の型を mod.rs に戻す。

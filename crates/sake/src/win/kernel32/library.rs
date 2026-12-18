@@ -49,11 +49,11 @@ impl Windows {
             return Err(unsupported(api, "パスを含む名前"));
         }
         let wanted = compared(name);
-        if let Some(loaded) = self.modules.iter().find(|loaded| loaded.name == wanted) {
+        if let Some(loaded) = self.core.modules.iter().find(|loaded| loaded.name == wanted) {
             return Ok(Some(loaded.base));
         }
         if self.exe_file_name().eq_ignore_ascii_case(&wanted) {
-            return Ok(Some(self.image_base));
+            return Ok(Some(self.core.image_base));
         }
         let stem = module_stem(&wanted).to_owned();
         if !self.beside_exe(&wanted) && (served(&stem) || self.kernel32.table_modules.contains_key(&stem)) {
@@ -114,9 +114,9 @@ pub(in crate::win) fn module_stem(name: &str) -> &str {
 fn get_module_handle_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleA";
     if name == 0 {
-        return Ok(Reply::Return(win.image_base));
+        return Ok(Reply::Return(win.core.image_base));
     }
-    let text = match abi::read_c_string(win.process, env, Va::new(name), MAX_NAME.saturating_add(1)).or_fault()? {
+    let text = match abi::read_c_string(win.core.process, env, Va::new(name), MAX_NAME.saturating_add(1)).or_fault()? {
         Ok(Some(text)) => text,
         Ok(None) => return Err(unsupported(API, "260 バイトを超える名前")),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
@@ -142,7 +142,7 @@ fn get_module_handle_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
 fn get_module_handle_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetModuleHandleW";
     if name == 0 {
-        return Ok(Reply::Return(win.image_base));
+        return Ok(Reply::Return(win.core.image_base));
     }
     let mut text = String::new();
     let mut addr = Va::new(name);
@@ -151,7 +151,7 @@ fn get_module_handle_w(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u3
             return Err(unsupported(API, "260 文字を超える名前"));
         }
         let mut unit = [0u8; 2];
-        if let Err(fault) = abi::read_into(win.process, env, addr, &mut unit).or_fault()? {
+        if let Err(fault) = abi::read_into(win.core.process, env, addr, &mut unit).or_fault()? {
             return Ok(Reply::Raise(access_violation(at.eip, fault)));
         }
         let unit = u16::from_le_bytes(unit);
@@ -196,7 +196,7 @@ fn get_module_handle_ex_w(win: &mut Windows, env: &mut Env<'_>, at: At, [flags, 
     const API: &str = "GetModuleHandleExW";
     let base = win.guest_image_at(address).map(|(base, _, _)| base);
     let (value, error) = address_module_reply(flags, address, base).ok_or(unsupported(API, "旗が 0x6 でないかアドレスが 0"))?;
-    if let Err(fault) = abi::write_u32(win.process, env, Va::new(output), value).or_fault()? {
+    if let Err(fault) = abi::write_u32(win.core.process, env, Va::new(output), value).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
     match error {

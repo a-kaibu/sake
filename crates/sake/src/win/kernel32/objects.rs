@@ -72,7 +72,7 @@ pub(in crate::win) fn read_name(win: &Windows, env: &mut Env<'_>, api: &'static 
     if name == 0 {
         return Ok(Name::Null);
     }
-    let text = abi::read_name(win.process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_unsupported(api, "読めない名前")?;
+    let text = abi::read_name(win.core.process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_unsupported(api, "読めない名前")?;
     if text.contains(&b'\\') {
         return Err(unsupported(api, "バックスラッシュを含む名前 (名前空間)"));
     }

@@ -35,12 +35,12 @@ enum Answer {
 /// - 変える: env
 /// - 失敗: 変えうる env — 読んだ後で書けずに止まる
 fn exchange(win: &Windows, env: &mut Env<'_>, at: At, target: u32, change: impl FnOnce(u32) -> u32, answer: Answer) -> Result<Reply, End> {
-    let old = match abi::read_value::<[u8; 4]>(win.process, env, Va::new(target)).or_raise(at)? {
+    let old = match abi::read_value::<[u8; 4]>(win.core.process, env, Va::new(target)).or_raise(at)? {
         Ok(bytes) => u32::from_le_bytes(bytes),
         Err(reply) => return Ok(reply),
     };
     let new = change(old);
-    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(target), &new.to_le_bytes()).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(target), &new.to_le_bytes()).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(match answer {

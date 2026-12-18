@@ -149,7 +149,7 @@ fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn write_units(win: &Windows, env: &mut Env<'_>, at: u32, units: &[u16]) -> Result<bool, End> {
     let bytes: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-    Ok(abi::write_bytes(win.process, env, Va::new(at), &bytes).or_fault()?.is_ok())
+    Ok(abi::write_bytes(win.core.process, env, Va::new(at), &bytes).or_fault()?.is_ok())
 }
 
 /// 測った誤りの一つ。二つ以上なら、実機で順を測っていないので止める。

@@ -121,7 +121,7 @@ impl Windows {
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読む途中で止まる
 fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<String, Reply>, End> {
-    let bytes = match abi::read_name(win.process, env, Va::new(addr), MAX_NAME, unsupported(api, "260 バイトを超える名前")).or_raise(at)? {
+    let bytes = match abi::read_name(win.core.process, env, Va::new(addr), MAX_NAME, unsupported(api, "260 バイトを超える名前")).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(Err(reply)),
     };
@@ -184,7 +184,7 @@ fn data_file(win: &mut Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<
         // 区切りの無い名前は DLL を探す所を順に探すので、無いことを一つのパスでは決められない。
         return Err(unsupported(API, "パスの無いデータファイルの名前"));
     }
-    let path = match resolve(&text, win.code_page, &win.kernel32.current_dir) {
+    let path = match resolve(&text, win.core.code_page, &win.kernel32.current_dir) {
         Ok(path) => path,
         Err(PathError::Guest(error)) => return win.fail(env, at.thread, error, 0),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
@@ -220,11 +220,11 @@ fn load(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u
         return Err(unsupported(api, "パスを含む名前"));
     }
     let wanted = compared(&text);
-    if let Some(loaded) = win.modules.iter().find(|loaded| loaded.name == wanted) {
+    if let Some(loaded) = win.core.modules.iter().find(|loaded| loaded.name == wanted) {
         return Ok(Reply::Return(loaded.base));
     }
     if win.exe_file_name().eq_ignore_ascii_case(&wanted) {
-        return Ok(Reply::Return(win.image_base));
+        return Ok(Reply::Return(win.core.image_base));
     }
     if win.beside_exe(&wanted) {
         return Err(unsupported(api, "実行ファイルと同じ所の DLL を後から読み込む"));
@@ -253,7 +253,7 @@ fn load(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
 fn free_library(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    if handle == win.image_base || win.modules.iter().any(|loaded| loaded.base == handle) {
+    if handle == win.core.image_base || win.core.modules.iter().any(|loaded| loaded.base == handle) {
         return Ok(Reply::Return(TRUE));
     }
     let Some(stem) = win.table_named(handle) else {
@@ -287,13 +287,13 @@ fn get_proc_address(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, name]
         }
     };
     // NULL のハンドルも実行ファイルとして引く (guest/dynamic.golden の exe.null)。
-    if handle == 0 || handle == win.image_base {
+    if handle == 0 || handle == win.core.image_base {
         return match win.find_image_export(&symbol)? {
             Some(addr) => Ok(Reply::Return(addr)),
             None => win.fail(env, at.thread, not_found(&symbol), 0),
         };
     }
-    if let Some(loaded) = win.modules.iter().find(|loaded| loaded.base == handle) {
+    if let Some(loaded) = win.core.modules.iter().find(|loaded| loaded.base == handle) {
         let module = loaded.name.clone();
         return match win.find_export(&module, &symbol)? {
             Some(addr) => Ok(Reply::Return(addr)),

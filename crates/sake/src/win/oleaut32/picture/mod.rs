@@ -113,7 +113,7 @@ fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size,
         return Err(unsupported(API, "fRunmode が TRUE"));
     }
     let mut guid = [0u8; 16];
-    if abi::read_into(win.process, env, Va::new(iid), &mut guid).or_fault()?.is_err() {
+    if abi::read_into(win.core.process, env, Va::new(iid), &mut guid).or_fault()?.is_err() {
         return Err(unsupported(API, "読めない IID"));
     }
     if guid != IID_IPICTURE {
@@ -121,7 +121,7 @@ fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size,
     }
     let (data, len) = global::moveable_contents(win, API, memory)?;
     let mut bytes = vec![0u8; crate::guest::host_len(len)];
-    if abi::read_into(win.process, env, Va::new(data), &mut bytes).or_fault()?.is_err() {
+    if abi::read_into(win.core.process, env, Va::new(data), &mut bytes).or_fault()?.is_err() {
         return Err(state("動かせるブロックの中身を読めない"));
     }
     let image = jpeg::decode(&bytes).map_err(|refusal| match refusal {
