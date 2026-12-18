@@ -38,6 +38,9 @@ fi
 # 全対象を指定しない nextest が通常ビルドする example を分割でも落とさない。
 if [[ "$shard" == 0 ]]; then
     cargo build --workspace --examples --profile test --locked
+    if [[ "${SAKE_DOC_FINGERPRINTS:-0}" == 1 ]]; then
+        python3 -I scripts/ci/doc_fingerprints.py after-examples
+    fi
 fi
 junit="target/nextest/ci/junit.xml"
 if [[ -n "$shard" ]]; then
@@ -49,7 +52,11 @@ started=$SECONDS
 cargo nextest run --workspace --locked --profile ci "${selectors[@]}" "${require_tests[@]}"
 elapsed=$((SECONDS - started))
 if [[ -z "$shard" || "$shard" == 0 ]]; then
-    cargo test --workspace --locked --doc
+    if [[ "$shard" == 0 && "${SAKE_DOC_FINGERPRINTS:-0}" == 1 ]]; then
+        python3 -I scripts/ci/doc_fingerprints.py
+    else
+        cargo test --workspace --locked --doc
+    fi
 fi
 
 read -r tests skipped < <(python3 -I - "$junit" <<'PY'

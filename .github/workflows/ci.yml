@@ -101,6 +101,8 @@ jobs:
       - name: ビルドと試験
         env:
           SHARD: ${{ matrix.shard }}
+          # 指定の一時 PR の shard 0 だけで、通常の照合に診断を添える。
+          SAKE_DOC_FINGERPRINTS: ${{ github.event_name == 'pull_request' && github.head_ref == 'dot/sake-doc-fingerprint-c904' && matrix.shard == 0 && '1' || '0' }}
         run: scripts/ci/test.sh --shard "$SHARD"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
