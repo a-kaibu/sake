@@ -7,7 +7,7 @@ mod bench {
     use kome::Instant;
     use proptest::prelude::*;
     use sake::host::bench::Driver;
-    use sake::host::native::{NativeHost, millis};
+    use sake_host_native::{NativeHost, millis};
     use sake::host::{Button, Clock, Console, Control, Frame, Input, InputEvent, Screen, Stream};
 
     fn frame(left: i32, top: i32) -> Frame {
@@ -98,20 +98,5 @@ mod bench {
         assert!(!host.halted());
         host.write(Stream::Out, b"BENCH-END\n").unwrap();
         assert!(host.halted());
-    }
-
-    /// 駆動の無い `sake run` では待ち続けるゲストが、`--bench` ではクリックを受けて終わる。
-    #[test]
-    fn the_command_clicks_a_waiting_guest_with_bench() {
-        let dir = sake_harness::Scratch::new("bench").unwrap();
-        std::fs::write(dir.join("benchclick.exe"), sake_testkit::BENCHCLICK).unwrap();
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_sake")).arg("run").arg(dir.join("benchclick.exe")).arg("--bench").output().unwrap();
-        drop(dir);
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            "window=0x00000001\r\nBENCH-WAIT 1 click\ndown x=0x00000280 y=0x00000258\r\nup x=0x00000280 y=0x00000258\r\nbenchclick: done\r\nBENCH-END\n"
-        );
-        assert!(String::from_utf8_lossy(&output.stderr).starts_with("sake: ベンチの台本が終わった"), "{}", String::from_utf8_lossy(&output.stderr));
-        assert_eq!(output.status.code(), Some(0));
     }
 }

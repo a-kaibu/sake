@@ -4,7 +4,7 @@
 //! AlreadyExists。開けばホストに置かれ、切り詰めれば長さは 0。識別は開くたびに違う。
 //! ディレクトリを作る・消す、ファイルを作る・消すの任意の並びで、実ホストと偽のホストの答えが同じ。
 
-#[path = "common/storage.rs"]
+#[path = "../../sake/tests/common/storage.rs"]
 mod storage;
 
 #[cfg(test)]
@@ -14,7 +14,7 @@ mod native_host {
     use proptest::prelude::*;
     use sake_harness::Scratch;
     use super::storage::creates;
-    use sake::host::native::{NativeHost, millis};
+    use sake_host_native::{NativeHost, millis};
     use sake::host::fake::{Behavior, FakeHost};
     use sake::host::{Change, Clock, Control, Create, HostPath, OpenHow, Ready, Storage, StorageError};
 

@@ -51,11 +51,31 @@ process_globals = []
 
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["jiff", "kome", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sha2"]
+dependencies = ["kome", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sha2"]
 unsafe = false
-host_io = ["build.rs", "src/host/native.rs", "src/main.rs"]
+host_io = ["build.rs"]
 io_paths = []
-real_time = ["src/host/native.rs"]
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-host-native]
+about = "OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。地方時は jiff で読む"
+dependencies = ["jiff", "kome", "sake", "sake-meter"]
+unsafe = false
+host_io = ["src/lib.rs"]
+io_paths = []
+real_time = ["src/lib.rs"]
+thread_locals = []
+process_globals = []
+
+[component.sake-cli]
+about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する"
+dependencies = ["sake", "sake-host-native"]
+unsafe = false
+host_io = ["build.rs", "src/main.rs"]
+io_paths = []
+real_time = []
 thread_locals = []
 process_globals = []
 
@@ -111,7 +131,7 @@ process_globals = []
 
 [component.sake-rawread-ci]
 about = "Windows CI が使う rawread の実ホストの照合。製品の依存や引数を増やさない"
-dependencies = ["sake", "sake-testkit"]
+dependencies = ["sake", "sake-host-native", "sake-testkit"]
 unsafe = false
 host_io = ["examples/rawread-host.rs"]
 io_paths = []
@@ -151,7 +171,7 @@ process_globals = []
 
 [component.sake-prof]
 about = "プロファイラーのコマンド: 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
-dependencies = ["sake", "sake-jit", "sake-meter", "sake-wasm", "sake-wasmi", "sha2"]
+dependencies = ["sake", "sake-host-native", "sake-jit", "sake-meter", "sake-wasm", "sake-wasmi", "sha2"]
 unsafe = true
 host_io = ["build.rs", "src/alloc.rs", "src/fetch.rs", "src/main.rs", "tests/command.rs"]
 io_paths = []

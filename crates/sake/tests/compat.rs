@@ -4,12 +4,10 @@
 //! - 断る形: 欄が足りない・重なる・知らない・空、知らない設定、同じ設定の二つの回避策、形の違う
 //!   SHA-256、[target] より前の回避策は、その理由で断る。
 //! - 当て方: 対象の実行ファイルにだけ当て、違う実行ファイル (任意のバイト列) には当てない。当てた
-//!   実行は、同じ設定を直に渡した実行と同じ出力になる (偽ホストと `sake` コマンド)。
+//!   実行は、同じ設定を直に渡した実行と同じ出力になる (偽ホスト。`sake` コマンドは sake-cli の試験が確かめる)。
 
 #[cfg(test)]
 mod compat {
-    use std::process::Command;
-
     use proptest::prelude::*;
     use sake::compat::{CompatError, NotTarget, Profile, Setting, Workaround};
     use sake::host::fake::{Behavior, FakeHost};
@@ -102,25 +100,5 @@ mod compat {
         assert_eq!(first, second);
         assert_eq!(first.end, sake::end::End::Exited { code: AUDIO_EXIT, exception: None });
         assert_eq!(applied.stdout(), direct.stdout());
-    }
-
-    /// `sake run --compat` は対象にだけ当て、違う実行ファイルには当てずに止める。
-    #[test]
-    fn the_command_applies_profiles_only_to_their_target() {
-        let dir = sake_harness::Scratch::new("compat").unwrap();
-        std::fs::write(dir.join("audio.exe"), AUDIO).unwrap();
-        std::fs::write(dir.join("other.exe"), [AUDIO, b"x"].concat()).unwrap();
-        std::fs::write(dir.join("audio.compat"), audio_profile()).unwrap();
-        let sake = |exe: &str, extra: &[&str]| Command::new(env!("CARGO_BIN_EXE_sake")).arg("run").arg(dir.join(exe)).arg("--compat").arg(dir.join("audio.compat")).args(extra).output().unwrap();
-        let applied = sake("audio.exe", &[]);
-        let direct = Command::new(env!("CARGO_BIN_EXE_sake")).arg("run").arg(dir.join("audio.exe")).args(["--speakers", "none"]).output().unwrap();
-        let other = sake("other.exe", &[]);
-        let both = sake("audio.exe", &["--speakers", "virtual"]);
-        drop(dir);
-        assert_eq!(applied.stdout, direct.stdout);
-        assert_eq!(applied.status.code(), Some(i32::try_from(AUDIO_EXIT).unwrap()));
-        assert_eq!(other.status.code(), Some(2));
-        assert!(String::from_utf8_lossy(&other.stderr).contains("対象 (sha256) と違う"));
-        assert_eq!(both.status.code(), Some(2));
     }
 }

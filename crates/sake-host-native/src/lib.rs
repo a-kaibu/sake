@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
-use crate::guest::{host_len, len64};
+use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use sake::guest::{host_len, len64};
 
 /// OS の機能を使うホスト。
 #[derive(Debug)]
@@ -20,7 +20,7 @@ pub struct NativeHost {
     finished: VecDeque<Finished>,
     runs: Runs,
     /// ベンチの台本の駆動 (`sake run --bench`)。無ければ入力の機器が無い。
-    bench: Option<super::bench::Driver>,
+    bench: Option<sake::host::bench::Driver>,
 }
 
 /// ゲストの結果へ対応づける OS の失敗。`io::ErrorKind` は種類が増えうるので、表に無いものは
@@ -94,7 +94,7 @@ impl NativeHost {
         }
     }
 
-    /// ベンチの台本の駆動 ([`super::bench::Driver`]) を入力の機器にする。
+    /// ベンチの台本の駆動 ([`sake::host::bench::Driver`]) を入力の機器にする。
     ///
     /// # 契約
     /// - 前: なし
@@ -102,7 +102,7 @@ impl NativeHost {
     /// - 変える: なし
     #[must_use]
     pub fn with_bench(mut self) -> NativeHost {
-        self.bench = Some(super::bench::Driver::default());
+        self.bench = Some(sake::host::bench::Driver::default());
         self
     }
 
@@ -333,7 +333,7 @@ impl Clock for NativeHost {
 
 impl Screen for NativeHost {
     // コマンドの実ホストは画面を持たない。画面はゲストへ何も返さないので、捨ててもゲストの
-    // 振る舞いは変わらない (画面を受け取るのは公開の接続 crate::session::Session の出力)。
+    // 振る舞いは変わらない (画面を受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
     /// - 前: なし
     /// - 後: ベンチの駆動があればクライアントの左上を伝え、画素は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
@@ -347,7 +347,7 @@ impl Screen for NativeHost {
 
 impl Speaker for NativeHost {
     // コマンドの実ホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
-    // ゲストの振る舞いは変わらない (音を受け取るのは公開の接続 crate::session::Session の出力)。
+    // ゲストの振る舞いは変わらない (音を受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
     /// - 前: なし
     /// - 後: 何もしない (端末の実ホストには音の出力が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
@@ -356,7 +356,7 @@ impl Speaker for NativeHost {
 }
 
 impl Input for NativeHost {
-    // コマンドの実ホストの入力の機器はベンチの駆動だけ (他の入力は公開の接続 crate::session::Session::input で渡す)。
+    // コマンドの実ホストの入力の機器はベンチの駆動だけ (他の入力は公開の接続 sake::session::Session::input で渡す)。
     /// # 契約
     /// - 前: なし
     /// - 拒む: ベンチの駆動が無いか、時刻 `now` までに届くクリックが無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
@@ -372,7 +372,7 @@ impl Input for NativeHost {
     /// - 後: ベンチの駆動の次の出来事の時刻 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
     /// - 変える: なし
     fn next_input(&mut self) -> Option<Instant> {
-        self.bench.as_ref().and_then(super::bench::Driver::next_input)
+        self.bench.as_ref().and_then(sake::host::bench::Driver::next_input)
     }
 }
 
@@ -418,7 +418,7 @@ impl Control for NativeHost {
     /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
     /// - 変える: なし
     fn halted(&mut self) -> bool {
-        self.bench.as_ref().is_some_and(super::bench::Driver::ended)
+        self.bench.as_ref().is_some_and(sake::host::bench::Driver::ended)
     }
 }
 
@@ -501,7 +501,7 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
 }
 
 impl ProgramFiles {
-    /// 実行するもの ([`crate::run::Program`]: 実行ファイル、DLL、名前) として `use_it` へ渡す。
+    /// 実行するもの ([`sake::run::Program`]: 実行ファイル、DLL、名前) として `use_it` へ渡す。
     ///
     /// # Errors
     ///
@@ -511,10 +511,10 @@ impl ProgramFiles {
     /// - 前: なし
     /// - 拒む: 実行ファイルの名前が空か、制御文字か \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
     /// - 後: DLL を添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it)
-    pub fn with<R>(&self, use_it: impl FnOnce(crate::run::Program<'_>) -> R) -> Result<R, String> {
-        let shelf: Vec<crate::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| crate::run::Library { name, bytes }).collect();
-        let name = crate::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", self.file))?;
-        Ok(use_it(crate::run::Program::exe(&self.image).with_libraries(&shelf).named(name)))
+    pub fn with<R>(&self, use_it: impl FnOnce(sake::run::Program<'_>) -> R) -> Result<R, String> {
+        let shelf: Vec<sake::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| sake::run::Library { name, bytes }).collect();
+        let name = sake::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", self.file))?;
+        Ok(use_it(sake::run::Program::exe(&self.image).with_libraries(&shelf).named(name)))
     }
 }
 

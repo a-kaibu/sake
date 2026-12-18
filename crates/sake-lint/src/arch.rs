@@ -501,7 +501,7 @@ pub(crate) const HOST_IO_BREAKS: [fn(&mut Repo); 16] = [
     |repo| repo.append(crate::rules::VM_RS, &["fn leak() { let _ = std::", "fs::read(\"x\"); }"].concat()),
     |repo| repo.append(crate::rules::VM_RS, &["use std::{f", "s, io};"].concat()),
     |repo| repo.append("crates/sake-cpu/src/exec.rs", &["fn out() { let _ = std::io::std", "out(); }"].concat()),
-    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/host/native.rs\", \"src/main.rs\"]", "host_io = [\"build.rs\", \"src/main.rs\"]")),
+    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/main.rs\"]\nio_paths = []\nreal_time = []\nthread_locals = []\nprocess_globals = []\n\n[component.sake-jit]", "host_io = [\"build.rs\"]\nio_paths = []\nreal_time = []\nthread_locals = []\nprocess_globals = []\n\n[component.sake-jit]")),
     printing, aliased_std, extern_std, inside_macro, glob_io,
     path_query, foreign_import, wrapped_io, panic_hook, cpu_probe,
     // 外の関数を宣言するモジュールを io_paths から外す。
@@ -515,6 +515,6 @@ pub(crate) const REAL_TIME_BREAKS: [fn(&mut Repo); 5] = [
     |repo| repo.append("crates/sake/src/run.rs", &["fn now() { let _ = std::time::Ins", "tant::now(); }"].concat()),
     |repo| repo.append("crates/sake/src/run.rs", &["use std::{ti", "me::Instant};"].concat()),
     |repo| repo.append("crates/sake/src/run.rs", &["use std::{\n    collections::BTreeMap,\n    ti", "me::{Duration as D, Instant},\n};"].concat()),
-    |repo| repo.edit(ARCHITECTURE, |text| text.replace("real_time = [\"src/host/native.rs\"]", "real_time = [\"src/host/gone.rs\"]")),
+    |repo| repo.edit(ARCHITECTURE, |text| text.replace("real_time = [\"src/lib.rs\"]", "real_time = [\"src/gone.rs\"]")),
     aliased_time,
 ];

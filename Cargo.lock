@@ -413,7 +413,6 @@ version = "0.1.0"
 dependencies = [
  "allocation-counter",
  "encoding_rs",
- "jiff",
  "kome",
  "object",
  "proptest",
@@ -457,6 +456,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-cli"
+version = "0.1.0"
+dependencies = [
+ "sake",
+ "sake-harness",
+ "sake-host-native",
+ "sake-testkit",
+ "sha2",
+]
+
+[[package]]
 name = "sake-cpu"
 version = "0.1.0"
 dependencies = [
@@ -489,6 +499,18 @@ version = "0.1.0"
 dependencies = [
  "sake-cpu",
  "sake-guestmem",
+]
+
+[[package]]
+name = "sake-host-native"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-harness",
+ "sake-meter",
 ]
 
 [[package]]
@@ -543,6 +565,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-harness",
+ "sake-host-native",
  "sake-jit",
  "sake-meter",
  "sake-testkit",
@@ -556,6 +579,7 @@ name = "sake-rawread-ci"
 version = "0.1.0"
 dependencies = [
  "sake",
+ "sake-host-native",
  "sake-testkit",
 ]
 

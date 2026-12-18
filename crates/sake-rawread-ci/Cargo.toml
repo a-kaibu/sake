@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 sake.workspace = true
+sake-host-native.workspace = true
 sake-testkit.workspace = true
 
 [lints]

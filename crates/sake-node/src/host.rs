@@ -1,4 +1,4 @@
-//! JavaScript の関数の上の [`sake::host::Host`]。振る舞いは [`sake::host::native::NativeHost`]
+//! JavaScript の関数の上の [`sake::host::Host`]。振る舞いは sake-host-native の `NativeHost`
 //! と同じ: 記憶域の根のディレクトリは JavaScript が決め、要求は受けた時点で終端する。
 
 use std::collections::VecDeque;
