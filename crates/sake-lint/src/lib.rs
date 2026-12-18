@@ -79,6 +79,7 @@ mod codepage;
 mod names;
 mod geom_types;
 mod rounding;
+mod pixel_masks;
 mod kernel_names;
 mod dll_layout;
 mod ctx_needs;

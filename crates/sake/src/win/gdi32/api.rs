@@ -7,6 +7,7 @@ use kome::Resource;
 use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
 use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
+use crate::win::pixels::Masks;
 use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
 use crate::end::End;
 use crate::win::error::WinError;
@@ -157,9 +158,9 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
     let depth = if compression == BI_RGB {
         Depth::from_bits(bits).ok_or(unsupported(API, Gdi32Case::OtherBitCount))?
     } else if compression == BI_BITFIELDS && bits == 16 {
-        // 5-6-5 のマスク (0xF800・0x07E0・0x001F) だけを扱う。マスクは見出しに続く 3 DWORD。
+        // 5-6-5 のマスクだけを扱う。マスクは見出しに続く 3 DWORD。
         let masks = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info.checked_add(40).ok_or(unsupported(API, Gdi32Case::UnreadableBitmapInfo))?), 12).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
-        if masks != [0x00, 0xF8, 0x00, 0x00, 0xE0, 0x07, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00] {
+        if masks != Masks::RGB565.bitfields() {
             return Err(unsupported(API, Gdi32Case::MaskNot565));
         }
         Depth::Rgb565

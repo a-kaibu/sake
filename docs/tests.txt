@@ -48,6 +48,8 @@ sake win::oleaut32::picture::jpeg::bits::tests::extend_matches_the_jpeg_rule
 sake win::oleaut32::picture::jpeg::idct::tests::range_limit_wraps_like_libjpeg
 sake win::oleaut32::picture::jpeg::tests::broken_jpegs_are_refused_or_decoded
 sake win::oleaut32::picture::jpeg::tests::every_measured_jpeg_decodes
+sake win::pixels::tests::masks_pack_and_unpack_each_channel
+sake win::pixels::tests::pixels_read_and_write_their_bytes
 sake win::records::tests::the_records_follow_a_model_of_threads_and_handles
 sake win::user32::class::tests::wide_layout_keeps_the_measured_boundary
 sake win::user32::class::tests::wide_registration_keeps_one_owner_procedure_and_encoding

@@ -4,6 +4,7 @@
 //! 書き換え、書き戻す。規則は Windows 実機の出力 (guest/gdi.golden) で確かめる。
 
 use crate::win::geom::Rect;
+use crate::win::pixels::{self, Masks, Widen};
 
 /// 画素の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,6 +103,22 @@ impl Depth {
             Depth::Rgb32 => 0xFFFF_FFFF,
         }
     }
+
+    /// 色マスク。色表の番号の形式なら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 色表の番号の形式なら `None` @test(colors_round_trip)
+    /// - 後: 16 ビットは 5-5-5 か 5-6-5、24・32 ビットは 8-8-8、色表の番号は `None` @test(colors_round_trip)
+    #[must_use]
+    pub const fn masks(self) -> Option<Masks> {
+        match self {
+            Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => None,
+            Depth::Rgb555 => Some(Masks::RGB555),
+            Depth::Rgb565 => Some(Masks::RGB565),
+            Depth::Rgb24 | Depth::Rgb32 => Some(Masks::RGB888),
+        }
+    }
 }
 
 /// 色表の一つの色 (RGBQUAD)。
@@ -198,28 +215,6 @@ impl Rgb {
     }
 }
 
-/// 5 ビットの値を 8 ビットへ広げる (上の 3 ビットを下へ繰り返す)。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: 下の 5 ビットを上へ寄せ、その上の 3 ビットを下へ繰り返した 8 ビット
-const fn widen5(value: u32) -> u8 {
-    let value = value & 0x1F;
-    let [low, ..] = ((value << 3) | (value >> 2)).to_le_bytes();
-    low
-}
-
-/// 6 ビットの値を 8 ビットへ広げる (上の 2 ビットを下へ繰り返す)。
-///
-/// # 契約
-/// - 前: なし
-/// - 後: 下の 6 ビットを上へ寄せ、その上の 2 ビットを下へ繰り返した 8 ビット
-const fn widen6(value: u32) -> u8 {
-    let value = value & 0x3F;
-    let [low, ..] = ((value << 2) | (value >> 4)).to_le_bytes();
-    low
-}
-
 /// 色を `depth` の生の画素にする。8 ビットは `palette` の最も近い色の番号。
 ///
 /// # 契約
@@ -234,9 +229,7 @@ pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
         // 外れは 0 へ落とす (kikizake lines の random-105 と mono probe で実測)。
         Depth::Indexed1 => Some(u32::try_from(palette.iter().rposition(|quad| quad.rgb() == color).unwrap_or(0)).unwrap_or(0)),
         Depth::Indexed4 | Depth::Indexed8 => color.nearest(palette),
-        Depth::Rgb555 => Some(((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3)),
-        Depth::Rgb565 => Some(((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)),
-        Depth::Rgb24 | Depth::Rgb32 => Some((red << 16) | (green << 8) | blue),
+        Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => Some(depth.masks()?.pack(red, green, blue)),
     }
 }
 
@@ -249,12 +242,12 @@ pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
 /// - 後: 8 ビットは色表の色、16 ビットは 5 ビットを広げた色、24・32 ビットは下の 3 バイトの色。形式の幅の外のビットは見ない @test(depths_name_their_bits)
 #[must_use]
 pub fn from_raw(raw: u32, depth: Depth, palette: &[Quad]) -> Option<Rgb> {
-    let [blue, green, red, _] = raw.to_le_bytes();
     match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => palette.get(usize::try_from(raw & depth.mask()).ok()?).map(|quad| quad.rgb()),
-        Depth::Rgb555 => Some(Rgb { red: widen5(raw >> 10), green: widen5(raw >> 5), blue: widen5(raw) }),
-        Depth::Rgb565 => Some(Rgb { red: widen5(raw >> 11), green: widen6(raw >> 5), blue: widen5(raw) }),
-        Depth::Rgb24 | Depth::Rgb32 => Some(Rgb { red, green, blue }),
+        Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => {
+            let [red, green, blue] = depth.masks()?.unpack(raw, Widen::Repeat);
+            Some(Rgb { red, green, blue })
+        }
     }
 }
 
@@ -672,11 +665,7 @@ impl Band {
             let mask = self.layout.depth.mask();
             return Some((u32::from(*bytes.get(byte)?) >> shift) & mask);
         }
-        let at = self.at(x, y)?;
-        let part = bytes.get(at..at.checked_add(self.layout.depth.bytes())?)?;
-        let mut word = [0u8; 4];
-        word.get_mut(..part.len())?.copy_from_slice(part);
-        Some(u32::from_le_bytes(word))
+        pixels::read_le(bytes, self.at(x, y)?, self.layout.depth.bytes())
     }
 
     /// 帯 `bytes` の画素 (x, y) へ生の値を書く (形式の幅の外のビットは捨てる)。
@@ -701,9 +690,6 @@ impl Band {
             *cell = (*cell & !clearing) | value;
             return Some(());
         }
-        let at = self.at(x, y)?;
-        let word = (raw & depth.mask()).to_le_bytes();
-        bytes.get_mut(at..at.checked_add(depth.bytes())?)?.copy_from_slice(word.get(..depth.bytes())?);
-        Some(())
+        pixels::write_le(bytes, self.at(x, y)?, depth.bytes(), raw)
     }
 }

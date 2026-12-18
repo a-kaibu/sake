@@ -4,6 +4,8 @@
 //! ここはゲストのメモリに触れない。呼び出し側が面のメモリから行の帯を読み、ここで画素を書き換え、
 //! 書き戻す。規則は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 
+use crate::win::pixels::{self, Masks};
+
 /// 面の画素の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
@@ -41,6 +43,44 @@ impl Format {
             Format::Rgb32 => 0xFFFF_FFFF,
             Format::Rgb565 => 0xFFFF,
             Format::Indexed8 => 0xFF,
+        }
+    }
+
+    /// 一画素のビット数 (DDPIXELFORMAT の dwRGBBitCount)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 一画素のバイト数の 8 倍 @test(planes_address_each_pixel_once)
+    #[must_use]
+    pub const fn bits(self) -> u32 {
+        self.bytes().saturating_mul(8)
+    }
+
+    /// 赤・緑・青の色マスク (DDPIXELFORMAT の欄)。色表の番号なら全て 0。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: `masks` の赤・緑・青、色表の番号なら 0 @test(planes_address_each_pixel_once)
+    #[must_use]
+    pub const fn mask_words(self) -> [u32; 3] {
+        match self.masks() {
+            Some(masks) => masks.words(),
+            None => [0; 3],
+        }
+    }
+
+    /// 色マスク。色表の番号なら `None`。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 8 ビットの索引なら `None` @test(planes_address_each_pixel_once)
+    /// - 後: 32 ビットは 8-8-8、16 ビットは 5-6-5、8 ビットの索引は `None` @test(planes_address_each_pixel_once)
+    #[must_use]
+    pub const fn masks(self) -> Option<Masks> {
+        match self {
+            Format::Rgb32 => Some(Masks::RGB888),
+            Format::Rgb565 => Some(Masks::RGB565),
+            Format::Indexed8 => None,
         }
     }
 }
@@ -224,19 +264,7 @@ impl Plane {
     #[must_use]
     pub fn get(self, bytes: &[u8], x: u32, y: u32) -> Option<u32> {
         let at = usize::try_from(self.offset(x, y)?).ok()?;
-        match self.format {
-            Format::Rgb32 => {
-                let mut four = [0u8; 4];
-                four.copy_from_slice(bytes.get(at..at.checked_add(4)?)?);
-                Some(u32::from_le_bytes(four))
-            }
-            Format::Rgb565 => {
-                let mut two = [0u8; 2];
-                two.copy_from_slice(bytes.get(at..at.checked_add(2)?)?);
-                Some(u32::from(u16::from_le_bytes(two)))
-            }
-            Format::Indexed8 => bytes.get(at).copied().map(u32::from),
-        }
+        pixels::read_le(bytes, at, usize::try_from(self.format.bytes()).ok()?)
     }
 
     /// 画素の生の値を書く。
@@ -248,18 +276,7 @@ impl Plane {
     /// - 変える: bytes
     pub fn put(self, bytes: &mut [u8], x: u32, y: u32, raw: u32) -> Option<()> {
         let at = usize::try_from(self.offset(x, y)?).ok()?;
-        match self.format {
-            Format::Rgb32 => bytes.get_mut(at..at.checked_add(4)?)?.copy_from_slice(&raw.to_le_bytes()),
-            Format::Rgb565 => {
-                let [low, high, ..] = raw.to_le_bytes();
-                bytes.get_mut(at..at.checked_add(2)?)?.copy_from_slice(&[low, high]);
-            }
-            Format::Indexed8 => {
-                let [low, ..] = raw.to_le_bytes();
-                *bytes.get_mut(at)? = low;
-            }
-        }
-        Some(())
+        pixels::write_le(bytes, at, usize::try_from(self.format.bytes()).ok()?, raw)
     }
 }
 

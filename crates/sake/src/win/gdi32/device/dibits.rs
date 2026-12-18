@@ -11,6 +11,7 @@ use crate::win::api::unsupported;
 use crate::win::gdi32::Dib;
 use crate::win::gdi32::api::BI_RGB;
 use crate::win::gdi32::surface::{Depth, Layout, Quad, from_raw, to_raw};
+use crate::win::pixels::Masks;
 use crate::win::{Env, Reply, state};
 use kome::ProcessId;
 
@@ -68,16 +69,12 @@ fn default_table(count: usize) -> Vec<Quad> {
     }
 }
 
-/// 16 ビットの BI_BITFIELDS の色マスク (赤・緑・青の順)。
-const MASK555: [u32; 3] = [0x7c00, 0x03e0, 0x001f];
-const MASK565: [u32; 3] = [0xf800, 0x07e0, 0x001f];
-
 /// # 契約
 /// - 前: なし
 /// - 後: 色マスクを見出しに続く 3 DWORD にする
 fn masks(depth: Depth) -> Vec<u8> {
-    let words = if depth == Depth::Rgb565 { MASK565 } else { MASK555 };
-    words.into_iter().flat_map(u32::to_le_bytes).collect()
+    let masks = if depth == Depth::Rgb565 { Masks::RGB565 } else { Masks::RGB555 };
+    masks.bitfields().to_vec()
 }
 
 /// GetDIBits の画素取得時には画像全体のバイト数を返し、色数の二欄を 0 にする。
