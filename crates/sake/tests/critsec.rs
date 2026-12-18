@@ -20,7 +20,7 @@ mod critsec {
     use sake::end::{End, Unsupported};
     use sake::host::fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
-    use sake_testkit::synth::{Arg, Call, program};
+    use sake_testkit::synth::{Arg, Call, Dll, program};
     use sake_testkit::{CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
@@ -94,10 +94,10 @@ mod critsec {
         #[test]
         fn a_single_thread_matches_the_model(ops in ops(), delete in any::<bool>()) {
             let section = Arg::Data(0x100);
-            let mut calls = vec![Call { function: "InitializeCriticalSection", args: vec![section] }];
-            calls.extend(ops.iter().map(|op| Call { function: op.function(), args: vec![section] }));
+            let mut calls = vec![Call { dll: Dll::Kernel32, function: "InitializeCriticalSection", args: vec![section] }];
+            calls.extend(ops.iter().map(|op| Call { dll: Dll::Kernel32, function: op.function(), args: vec![section] }));
             if delete {
-                calls.push(Call { function: "DeleteCriticalSection", args: vec![section] });
+                calls.push(Call { dll: Dll::Kernel32, function: "DeleteCriticalSection", args: vec![section] });
             }
             let mut host = FakeHost::new(Behavior::default());
             let outcome = run(&mut host, &program(&calls, &[]), Options { step_limit: 200_000, ..Options::default() });
@@ -116,7 +116,7 @@ mod critsec {
     #[test]
     fn an_uninitialized_section_is_unsupported() {
         for op in [Op::Enter, Op::Try, Op::Leave] {
-            let calls = [Call { function: op.function(), args: vec![Arg::Data(0x100)] }];
+            let calls = [Call { dll: Dll::Kernel32, function: op.function(), args: vec![Arg::Data(0x100)] }];
             let mut host = FakeHost::new(Behavior::default());
             let outcome = run(&mut host, &program(&calls, &[]), Options::default());
             assert!(matches!(outcome.end, End::Unsupported(Unsupported::Api { case: "初期化していないクリティカルセクション", .. })), "{op:?}: {:?}", outcome.end);

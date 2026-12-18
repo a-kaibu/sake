@@ -5,3 +5,193 @@
 # - replaces: 消した規則の名前 (今ある規則の名前は書けない)。
 # - keeps: 守る振る舞い。
 # - tests: 壊すと落ちる試験 (docs/tests.txt の名前)。
+
+[[guard]]
+replaces = "caught-faults"
+keeps = "例外を関数の中で捕まえる文字列の関数 (lstr*) は、例外・扱わない使い方・最後のエラーを出さない"
+tests = [
+    "sake::lstr lstr::any_working_host_matches_windows",
+    "sake::lstr lstr::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "current-dir"
+keeps = "ゲストの名前は現在のディレクトリ (&win.current_dir) から読み (resolve・full_name)、現在のディレクトリは SetCurrentDirectoryA だけが変える"
+tests = [
+    "sake::curdir curdir::any_working_host_matches_windows",
+    "sake::curdir curdir::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "exe-name-ansi"
+keeps = "実行ファイルの名前は ASCII でない文字も受け、GetModuleFileNameA・GetCommandLineA・lpTitle のバイトは既定の ANSI コードページで作る (表に無い文字は拒む)"
+tests = [
+    "sake::exename exename::any_working_host_matches_windows",
+    "sake::exename exename::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "heap-handles-checked"
+keeps = "ヒープのハンドルを取る関数は check で作ったヒープとプロセスのヒープを見分け、PROCESS_HEAP を名指すのは check と get_process_heap だけ"
+tests = [
+    "sake::heap heap::any_working_host_matches_windows",
+    "sake::heap heap::the_default_host_matches_windows",
+    "sake::heapcreate heapcreate::any_working_host_matches_windows",
+    "sake::heapcreate heapcreate::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "menu-remeasure"
+keeps = "メニューの行は計っていない最上段の項目だけを計り、SetMenuItemInfoA は変えた項目を計り直させ、SetMenu・DrawMenuBar の枠を変える列は WM_SIZE と WM_MOVE の保留を消さない (Windows 実機 guest/setmenu・setmenuerr)"
+tests = [
+    "sake::setmenu setmenu::any_working_host_matches_windows",
+    "sake::setmenu setmenu::the_default_host_matches_windows",
+    "sake::setmenuerr setmenuerr::any_working_host_matches_windows",
+    "sake::setmenuerr setmenuerr::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "mutex-handles"
+keeps = "mutex のハンドルは opened で数え (名前つきの mutex は何度も開く)、mutex を表から外すなら名前の表からも外す"
+tests = [
+    "sake::namedmutex namedmutex::any_working_host_matches_windows",
+    "sake::namedmutex namedmutex::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "native-empty-root"
+keeps = "NativeHost::new は空の根 (名前だけの実行ファイルの親) を現在のディレクトリにする"
+tests = [
+    "sake::native_host native_host::an_empty_root_is_the_current_directory",
+]
+
+[[guard]]
+replaces = "once-first"
+keeps = "CreateWindowExA・AdjustWindowRect・AdjustWindowRectEx はプロセスで最初の GetSystemMetrics の一度だけの準備 (最後のエラーを 0 にする) を共にし、IDI_APPLICATION のクラスの重なるウィンドウはその前に ERROR_INVALID_HANDLE にする (Windows 実機 guest/once*・icon*)"
+tests = [
+    "sake::createerr createerr::any_working_host_matches_windows",
+    "sake::createerr createerr::the_default_host_matches_windows",
+    "sake::iconadjust iconadjust::any_working_host_matches_windows",
+    "sake::iconadjust iconadjust::the_default_host_matches_windows",
+    "sake::iconfirst iconfirst::any_working_host_matches_windows",
+    "sake::iconfirst iconfirst::the_default_host_matches_windows",
+    "sake::onceadjust onceadjust::any_working_host_matches_windows",
+    "sake::onceadjust onceadjust::the_default_host_matches_windows",
+    "sake::onceadjustex onceadjustex::any_working_host_matches_windows",
+    "sake::onceadjustex onceadjustex::the_default_host_matches_windows",
+    "sake::oncepopup oncepopup::any_working_host_matches_windows",
+    "sake::oncepopup oncepopup::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "security-attributes"
+keeps = "SECURITY_ATTRIBUTES は win/security.rs の attributes で読んで記述子を拒んでから NULL と同じに扱う (CreateFileA・CreateFileW は確かめずに無視しない)"
+tests = [
+    "sake::filesec filesec::a_security_descriptor_is_unsupported",
+]
+
+[[guard]]
+replaces = "system-dirs"
+keeps = "起動は Windows 実機に常にある C:\\Windows と C:\\Windows\\Temp を記憶域に作る (folders::system_directories)"
+tests = [
+    "sake::windir windir::any_working_host_matches_windows",
+    "sake::windir windir::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "timecaps-range"
+keeps = "timeGetDevCaps は timeBeginPeriod と同じ範囲の定数を書き、TIMECAPS より小さい入れ物には書かない"
+tests = [
+    "sake::timecaps timecaps::any_working_host_matches_windows",
+    "sake::timecaps timecaps::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "wc-flags-read"
+keeps = "WideCharToMultiByte のフラグは flags::read で読み、置き換えは WC_COMPOSITECHECK の列を確かめる WcFlags::best_fit で決める"
+tests = [
+    "sake::compcheck compcheck::any_working_host_matches_windows",
+    "sake::compcheck compcheck::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "accel-translate"
+keeps = "TranslateAcceleratorA は MSG のウィンドウでなく渡したウィンドウへ送り (ゲストは受けたウィンドウを書く)、キーのメッセージでなければ 0 を返し、Shift などの修飾のキーを押していれば止まり、WM_UNINITMENUPOPUP の lParam は 0。表を先に引く壊し方は振る舞いを変えない (同じ値の読み出し)"
+tests = [
+    "sake::translateaccel translateaccel::any_working_host_matches_windows",
+    "sake::translateaccel translateaccel::the_default_host_matches_windows",
+    "sake::translateaccel translateaccel::unmeasured_cases_stop",
+]
+
+[[guard]]
+replaces = "menu-grayed"
+keeps = "灰色の項目は WM_COMMAND を送らず (Windows 実機)、測っていない GetMenuState と灰色の最上段の項目を持つメニューの行を並べることは止まる。描くのは必ず並べた後なので、描くときの拒みを外す壊し方は振る舞いを変えない"
+tests = [
+    "sake::translateaccel translateaccel::the_default_host_matches_windows",
+    "sake::translateaccel translateaccel::unmeasured_cases_stop",
+]
+
+[[guard]]
+replaces = "mci-names"
+keeps = "mciSendStringA は開いていない別名に MCIERR_INVALID_DEVICE_NAME を返し、初めての呼び出しだけが最後のエラーを 0 にし、開かずに使える装置の種類の名前 (cdaudio・all など) は止まる"
+tests = [
+    "sake::mcistring mcistring::any_working_host_matches_windows",
+    "sake::mcistring mcistring::device_type_names_are_unsupported",
+    "sake::mcistring mcistring::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "accel-shared"
+keeps = "資源のアクセラレータの表は (モジュール, 名前) ごとに一つの共有のハンドルを返し (名前の大文字と小文字・NULL のモジュールでも同じ)、CopyAcceleratorTableA の fVirt に終わりの印 0x80 を残さない (Windows 実機 guest/accel)"
+tests = [
+    "sake::accel accel::any_working_host_matches_windows",
+    "sake::accel accel::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "mouse-routes"
+keeps = "マウスの捕まえと離れの届き方: ボタンを押していなければ捕まえたウィンドウへ他のアプリの上の動きを届けず、外へ出た WM_MOUSELEAVE を次の WM_MOUSEMOVE より先に届け、捕まえが替わればカーソルの位置の WM_MOUSEMOVE を積み、同じウィンドウを捕まえ直しても WM_CAPTURECHANGED を送る (Windows 実機 guest/track・capture)"
+tests = [
+    "sake::capture capture::any_working_host_matches_windows",
+    "sake::capture capture::the_default_host_matches_windows",
+    "sake::track track::any_working_host_matches_windows",
+    "sake::track track::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "ole-picture"
+keeps = "OleLoadPicture の絵は下から上の DIB、CreateStreamOnHGlobal・OleLoadPicture・流れの最後の Release は最後のエラーを 0 にし Render・get・絵の Release は変えない、HIMETRIC は MulDiv(画素, 2540, 96)、流れの参照は増やさない (Windows 実機 guest/olepicture)"
+tests = [
+    "sake::olepicture olepicture::any_working_host_matches_windows",
+    "sake::olepicture olepicture::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "co-init-per-thread"
+keeps = "COM の初期化の回数はスレッドごと: 初期化したスレッドの他のスレッドの CoInitialize(NULL) は S_OK を返し、そのスレッドの CoUninitialize は他のスレッドの回数を変えない (guest/coinit。CI の Windows 実機が確かめる)"
+tests = [
+    "sake::coinit coinit::any_working_host_matches_windows",
+    "sake::coinit coinit::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "tick-grid"
+keeps = "GetTickCount と GetTickCount64 は時計の割り込み (15.625 ミリ秒) の格子で進み (timeGetTime のミリ秒をそのまま返さない)、GetTickCount64 は 32 ビットの境界で回らず 64 ビットで返す"
+tests = [
+    "sake::tickcount tickcount::any_working_host_matches_windows",
+    "sake::tickcount tickcount::the_default_host_matches_windows",
+    "sake::tickcount64 native_clock_invariants_match_windows",
+    "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap",
+]
+
+[[guard]]
+replaces = "japanese-names"
+keeps = "ファイルの名前は既定の ANSI コードページ (932) で読み (ASCII だけに戻さない)、全てのホスト (偽のホスト・実ホスト・Node) が大文字と小文字を ASCII の外まで畳んで照合する。日本語版 Windows 実機の出力の置き場所は規則 ja-goldens が照合する"
+tests = [
+    "sake-node::node node::node_names_are_matched_with_unicode_case_folding",
+    "sake::native_host native_host::names_are_matched_with_unicode_case_folding",
+    "sake::sjispath sjispath::any_shift_jis_name_is_plain_parts_or_refused",
+    "sake::sjispath sjispath::measured_cases_fold_together",
+    "sake::sjispath sjispath::shift_jis_names_decode_like_windows",
+    "sake::sjispath sjispath::the_japanese_host_matches_japanese_windows",
+]

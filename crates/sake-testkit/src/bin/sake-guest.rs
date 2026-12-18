@@ -266,9 +266,9 @@ fn main() -> ExitCode {
     };
     let synth = synth::program(
         &[
-            synth::Call { function: "SetLastError", args: vec![synth::Arg::Value(7)] },
-            synth::Call { function: "VirtualAlloc", args: [0, 0x1000, 0x3000, 4].map(synth::Arg::Value).to_vec() },
-            synth::Call { function: "GetLastError", args: Vec::new() },
+            synth::Call { dll: synth::Dll::Kernel32, function: "SetLastError", args: vec![synth::Arg::Value(7)] },
+            synth::Call { dll: synth::Dll::Kernel32, function: "VirtualAlloc", args: [0, 0x1000, 0x3000, 4].map(synth::Arg::Value).to_vec() },
+            synth::Call { dll: synth::Dll::Kernel32, function: "GetLastError", args: Vec::new() },
         ],
         b"C:\\data.txt\0",
     );

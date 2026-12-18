@@ -8,4 +8,9 @@ uninit.second error=0x0000007e
 init.again=0x00000000 error=0x00000000
 uninit.again error=0x0000007e
 uninit.extra error=0x000004d2
+init.main=0x00000000 error=0x00000000
+thread.init=0x00000000 error=0x00000000
+thread.uninit error=0x0000007e
+thread.extra error=0x000004d2
+uninit.main error=0x0000007e
 coinit: end

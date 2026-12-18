@@ -4,7 +4,7 @@
 //!
 //! 意味は上の縦断シナリオの試験が Windows 実機の結果と比べる。
 
-use crate::accel::body;
+use crate::pinned::body;
 use crate::{Repo, Report, Rule};
 
 /// GetDeviceCaps。

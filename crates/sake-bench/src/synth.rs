@@ -16,7 +16,7 @@ pub const WRITE: u32 = 1 << 20;
 
 /// 呼び出し一つ。
 fn call(function: &'static str, args: &[Arg]) -> Call {
-    Call { function, args: args.to_vec() }
+    Call::kernel32(function, args)
 }
 
 /// 回数 `TIMES` (0 なら 1)。

@@ -175,6 +175,7 @@ sake-node::node node::a_profiled_v8_run_matches_the_plain_run_and_writes_a_profi
 sake-node::node node::a_stopped_run_leaves_no_code_for_the_next_run
 sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
 sake-node::node node::fresh_block_bytes_run_the_same_as_windows
+sake-node::node node::node_names_are_matched_with_unicode_case_folding
 sake-node::node node::repeated_translated_runs_return_every_module_to_javascript
 sake-node::node node::the_audio_scenario_on_node_matches_windows
 sake-node::node node::the_clock_scenario_on_node_matches_windows
@@ -511,6 +512,7 @@ sake::exename exename::the_default_host_matches_windows
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
+sake::filesec filesec::a_security_descriptor_is_unsupported
 sake::filesec filesec::any_working_host_matches_windows
 sake::filesec filesec::the_default_host_matches_windows
 sake::findfile findfile::any_working_host_matches_windows
@@ -664,6 +666,7 @@ sake::mbcs mbcs::any_working_host_matches_windows
 sake::mbcs mbcs::the_default_code_page_is_japanese
 sake::mbcs mbcs::the_default_host_matches_windows
 sake::mcistring mcistring::any_working_host_matches_windows
+sake::mcistring mcistring::device_type_names_are_unsupported
 sake::mcistring mcistring::the_default_host_matches_windows
 sake::memory memory::a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ
 sake::memory memory::a_write_counts_exactly_when_it_reaches_a_watched_backing_page
@@ -710,6 +713,7 @@ sake::native_host native_host::an_empty_root_is_the_current_directory
 sake::native_host native_host::directory_changes_agree_between_the_native_and_fake_hosts
 sake::native_host native_host::each_open_gets_its_own_token_and_each_run_its_own_identity
 sake::native_host native_host::listings_agree_between_the_native_and_fake_hosts
+sake::native_host native_host::names_are_matched_with_unicode_case_folding
 sake::native_host native_host::opening_follows_the_create_rules
 sake::nls nls::any_working_host_matches_windows
 sake::nls nls::the_default_code_page_is_japanese
@@ -875,6 +879,7 @@ sake::track track::any_working_host_matches_windows
 sake::track track::the_default_host_matches_windows
 sake::translateaccel translateaccel::any_working_host_matches_windows
 sake::translateaccel translateaccel::the_default_host_matches_windows
+sake::translateaccel translateaccel::unmeasured_cases_stop
 sake::translated translated::a_small_code_cache_gives_the_same_run
 sake::translated translated::any_calls_give_the_same_run
 sake::translated translated::any_host_and_quantum_give_the_same_run

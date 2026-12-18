@@ -13,7 +13,10 @@ mod scenario;
 mod translateaccel {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake::end::{End, Unsupported};
+    use sake::host::fake::{Behavior, FakeHost};
+    use sake::host::{InputEvent, Scan, Vk};
+    use sake::run::{Arguments, CodePage, Options, Program, Reference, run_program};
     use sake_testkit::{TRANSLATEACCEL, TRANSLATEACCEL_EXIT, TRANSLATEACCEL_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
@@ -23,6 +26,26 @@ mod translateaccel {
     #[test]
     fn the_default_host_matches_windows() {
         assert_eq!(matches_windows(Behavior::default()), Ok(()));
+    }
+
+    /// 引数 `mode` の手順で動かした終わり。`shift` なら 1 ミリ秒で Shift を押す。
+    fn local(mode: &str, shift: bool) -> End {
+        let program = Program::exe(TRANSLATEACCEL).with_arguments(Arguments::new(mode).unwrap());
+        let mut host = FakeHost::new(Behavior::default());
+        if shift {
+            host.add_input(kome::Instant::from_nanos(1_000_000), InputEvent::Key { vk: Vk(0x10), scan: Scan { code: 0x2A, extended: false }, down: true });
+        }
+        run_program(&mut host, &mut Reference, program, Options { code_page: CodePage::Western, step_limit: 20_000_000, ..Options::default() }).end
+    }
+
+    /// 灰色の項目の扱いは測っていない: GetMenuState と、灰色の最上段の項目を持つメニューの行を並べる (描く前に必ず
+    /// 並べる) ことは止まる。
+    /// 押した修飾のキーとアクセラレータの行の合い方も測っていないので、Shift を押していれば止まる。
+    #[test]
+    fn unmeasured_cases_stop() {
+        assert_eq!(local("g", false), End::Unsupported(Unsupported::Api { api: "GetMenuState", case: "灰色の項目" }));
+        assert_eq!(local("d", false), End::Unsupported(Unsupported::Api { api: "DefWindowProcA", case: "灰色の最上段の項目を並べる" }));
+        assert_eq!(local("s", true), End::Unsupported(Unsupported::Api { api: "TranslateAcceleratorA", case: "修飾のキーを押したスレッド" }));
     }
 
     proptest! {

@@ -7,7 +7,7 @@ use proptest::prelude::*;
 use sake::end::End;
 use sake::host::fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome, run};
-use sake_testkit::synth::{Arg, Call, Name, from_bytes, program};
+use sake_testkit::synth::{Arg, Call, Dll, Name, from_bytes, program};
 use sake::win::api::module;
 use sake_testkit::HEADLESS_DATA;
 
@@ -21,7 +21,7 @@ fn execute(exe: &[u8]) -> Outcome {
 }
 
 fn call(function: &'static str, args: &[Arg]) -> Call {
-    Call { function, args: args.to_vec() }
+    Call::kernel32(function, args)
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn a_built_program_passes_addresses_in_its_data() {
 fn every_function_with_zero_arguments_keeps_the_runtime_whole() {
     for api in module("kernel32") {
         let args = vec![Arg::Value(0); usize::from(api.args)];
-        let outcome = execute(&program(&[Call { function: api.name, args }], &[]));
+        let outcome = execute(&program(&[Call { dll: Dll::Kernel32, function: api.name, args }], &[]));
         assert!(!matches!(outcome.end, End::Broken(_)), "{}: {:?}", api.name, outcome.end);
     }
 }

@@ -322,6 +322,21 @@ mod node {
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::FINDFILE_GOLDEN));
     }
 
+    /// Node のホストも名前の大文字と小文字を ASCII の外まで畳んで照合する (実ホストの fold_name と同じ):
+    /// 932 の「ａｂ.txt」で、置いてある「ＡＢ.txt」を開ける。
+    #[test]
+    fn node_names_are_matched_with_unicode_case_folding() {
+        use sake_testkit::synth::{Arg, Call, program};
+        let dir = guests("fold");
+        std::fs::write(dir.join("ＡＢ.txt"), b"wide").unwrap();
+        let open = Call::kernel32("CreateFileA", &[Arg::Data(0), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
+        let calls = [Call::kernel32("SetLastError", &[Arg::Value(5)]), open, Call::kernel32("GetLastError", &[])];
+        std::fs::write(dir.join("fold.exe"), program(&calls, b"C:\\\x82\x81\x82\x82.txt\0")).unwrap();
+        for reference in [false, true] {
+            assert_eq!(run(&dir, "fold.exe", reference).code, Some(0), "reference={reference}");
+        }
+    }
+
     #[test]
     fn exiting_during_a_read_on_node_gives_the_same_run() {
         let dir = guests("exit-during-read");
