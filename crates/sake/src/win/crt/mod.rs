@@ -6,8 +6,10 @@
 //! [`CASES`] にあることを lint crt-ledger が確かめる。
 
 use crate::win::abi::{self, Guest};
-use super::api::{Api, At, api, unsupported};
-use super::{Env, Reply, Windows, state};
+use super::api::{Api, api, unsupported};
+use crate::win::ctx::Ctx;
+
+use super::{Reply, state};
 use crate::end::End;
 use crate::guest::Va;
 
@@ -166,11 +168,11 @@ const LIMIT: usize = 256;
 /// - 前: `api` と `case` は、ゲストのメモリの中の、終わりのある文字列の番地 @caller
 /// - 拒む: 組が [`CASES`] にあれば、その組の `Unsupported`。読めないか知らない組なら `state` の失敗。成功は返さない
 /// - 後: 成功しない
-/// - 変える: env
-/// - 失敗: 変えうる env — 文字列を読むために `Env::mem` で書き換えられる形で借りる。読むだけで、ゲストの状態は変えない
-fn crt_unsupported(win: &mut Windows, env: &mut Env<'_>, _: At, [api, case]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 文字列を読むために `Env::mem` で書き換えられる形で借りる。読むだけで、ゲストの状態は変えない
+fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (u32, u32)) -> Result<Reply, End> {
     let mut read = |addr: u32| -> Result<Vec<u8>, End> {
-        abi::read_c_string(win.core.process, env, Va::new(addr), LIMIT).or_fault()?
+        abi::read_c_string(ctx.process(), ctx.env(), Va::new(addr), LIMIT).or_fault()?
             .ok()
             .flatten()
             .ok_or(state("C のランタイムの扱わない使い方を読めない"))
@@ -189,5 +191,20 @@ fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
     match found {
         Some(known) => unsupported(known.api, known.case),
         None => state("C のランタイムの知らない扱わない使い方"),
+    }
+}
+
+/// sake の C のランタイムの口の状態 (プロセスの [`crate::win::Windows`] の一部)。この口は自分の状態を持たず、
+/// 触れるのはプロセスの核だけであることを、空の型で表す。
+#[derive(Debug, Default)]
+pub struct Crt;
+
+impl crate::win::ctx::Dll for Crt {
+    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
+        (&mut win.crt, &mut win.core)
+    }
+
+    fn of(win: &crate::win::Windows) -> &Self {
+        &win.crt
     }
 }

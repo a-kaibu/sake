@@ -1,0 +1,75 @@
+//! oleaut32 が他の DLL とプロセス全体に頼むこと。oleaut32 の処理の関数が自分の状態 ([`super::Oleaut32`]) と
+//! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
+
+use crate::end::End;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Hgdi;
+use crate::win::kernel32::global;
+
+use super::Oleaut32;
+
+/// ole32 の流れ `stream` の HGLOBAL。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: CreateStreamOnHGlobal の流れならその HGLOBAL、他は None @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn hglobal(ctx: &Ctx<'_, '_, Oleaut32>, stream: u32) -> Option<u32> {
+    crate::win::ole32::stream::hglobal(&ctx.view().ole32, stream)
+}
+
+/// 動かせるブロック `handle` の中身の場所と頼まれた大きさ (kernel32 のブロックの表)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 動かせるブロックでない手、捨てたブロックなら `End`
+/// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn picture_contents(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+    global::moveable_contents(ctx.view(), api, handle)
+}
+
+/// 絵の画素 `bgr` から gdi32 の DIB のビットマップを作る。
+///
+/// # 契約
+/// - 前: `bgr` は `width * height * 3` バイト @caller
+/// - 拒む: gdi32 の `picture_dib` の拒むものは `End`
+/// - 後: DIB のビットマップのハンドル @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `picture_dib` に従う
+pub(super) fn picture_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, width: u32, height: u32, bgr: &[u8]) -> Result<Hgdi, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::api::picture_dib(&mut Ctx::new(win, env, at), api, width, height, bgr)
+}
+
+/// [`picture_dib`] で作ったビットマップを消す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: gdi32 の `delete_dib` の拒むものは `End`
+/// - 後: ビットマップを消して画素のメモリを解放した @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `delete_dib` に従う
+pub(super) fn delete_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, bitmap: Hgdi) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::api::delete_dib(&mut Ctx::new(win, env, at), api, bitmap)
+}
+
+/// 絵のビットマップを DC `dc` の `origin` へそのまま写す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: gdi32 の `draw_bitmap` の拒むものは `End`
+/// - 後: ビットマップを DC へ写した @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `draw_bitmap` に従う
+pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, dc: u32, origin: (i32, i32), bitmap: Hgdi) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::draw_bitmap(&mut Ctx::new(win, env, at), api, dc, origin, bitmap)
+}

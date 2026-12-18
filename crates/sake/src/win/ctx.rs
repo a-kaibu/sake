@@ -18,6 +18,7 @@ use kome::ThreadId;
 use super::api::{At, Call, MAX_ARGS};
 use super::error::WinError;
 use super::handles::Handle as KernelHandle;
+use super::ole32::com::Interface;
 use super::user32::Hwnd;
 use super::{Core, Env, Reply, Windows};
 use crate::end::{Broken, End};
@@ -216,6 +217,30 @@ impl<'w, 'e, D: Dll> Ctx<'w, 'e, D> {
     pub(crate) fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
         self.set_last_error(error)?;
         Ok(Reply::Return(value))
+    }
+
+    /// `interface` の COM の区画をゲストのメモリに作る (ole32 の区画の表。COM を返す DLL が共に使う)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 区画を作れなければ `End` (尽きれば `Limit`)
+    /// - 後: 新しい区画の番地 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
+    /// - 変える: self.win, self.env
+    /// - 失敗: 変えうる self.win, self.env — 区画を作る途中で止まる
+    pub(crate) fn com_object(&mut self, interface: &'static Interface) -> Result<u32, End> {
+        self.win.com_new(self.env, interface)?.map_err(End::Limit)
+    }
+
+    /// [`Ctx::com_object`] で作った COM の区画 `addr` を空ける。
+    ///
+    /// # 契約
+    /// - 前: `addr` は [`Ctx::com_object`] で作って空けていない区画 @caller
+    /// - 拒む: 区画を空けられなければ `End`
+    /// - 後: 区画が空きに戻る @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
+    /// - 変える: self.win, self.env
+    /// - 失敗: 変えうる self.env — 空ける途中で止まる
+    pub(crate) fn free_com_object(&mut self, addr: u32) -> Result<(), End> {
+        self.win.com_free(self.env, addr)
     }
 
     /// プロセス全体とメモリの入口。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う (規則 ctx-needs)。

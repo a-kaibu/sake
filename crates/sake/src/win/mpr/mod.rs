@@ -1,3 +1,18 @@
 //! mpr の関数。
 
 pub(super) mod network;
+
+/// mpr の状態 (プロセスの [`crate::win::Windows`] の一部)。mpr の関数は自分の状態を持たず、触れるのはプロセスの核と
+/// 他の DLL への口 (`needs.rs`) だけであることを、空の型で表す。
+#[derive(Debug, Default)]
+pub struct Mpr;
+
+impl crate::win::ctx::Dll for Mpr {
+    fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
+        (&mut win.mpr, &mut win.core)
+    }
+
+    fn of(win: &crate::win::Windows) -> &Self {
+        &win.mpr
+    }
+}
