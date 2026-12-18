@@ -89,6 +89,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-rawread-ci]
+about = "Windows CI が使う rawread の実ホストの照合。製品の依存や引数を増やさない"
+dependencies = ["sake", "sake-testkit"]
+unsafe = false
+host_io = ["examples/rawread-host.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-lint]
 about = "設計上の規則の検査"
 dependencies = ["kome-contract", "proc-macro2", "quote", "serde", "syn", "toml"]

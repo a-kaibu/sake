@@ -93,7 +93,8 @@ for name in "${guests[@]}"; do
 done
 # 実機の環境差があっても sake 側の退行を同じ回で報告する。終了時に両方の失敗を反映する。
 cargo build -q --locked --release -p sake
-cargo build -q --locked --release -p sake --example rawread-host
+# rawread の実ホストは製品と同じ依存でビルドし、sake を試験用の依存で作り直さない。
+cargo build -q --locked --release -p sake-rawread-ci --example rawread-host
 for name in "${guests[@]}"; do
     if [ "$name" = rawread ]; then
         if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")" --host target/release/examples/rawread-host.exe; then failed=1; fi
