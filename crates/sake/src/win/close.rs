@@ -3,6 +3,7 @@
 use super::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
 use super::error::WinError;
 use super::handles::{Handle, Object};
+use super::objects::{Closed, Shared};
 use super::{Env, Reply, Windows, state};
 use crate::end::End;
 
@@ -30,7 +31,10 @@ fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
                 Object::Key(_) => return Err(state("確かめた後で消したハンドルがキーになった")),
                 Object::File(key) => win.files.close(key, env.host),
                 Object::Event(object) => {
-                    win.events.closed(object)?;
+                    // 最後のハンドルでも、合図はハンドルごとに保持した分を放すだけでよい。
+                    match win.objects.closed(Shared::Event(object))? {
+                        Closed::Open | Closed::Last => {}
+                    }
                     env.kernel.release_object(win.process, object)?;
                 }
                 Object::Semaphore(object) => env.kernel.release_object(win.process, object)?,
