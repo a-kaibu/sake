@@ -254,14 +254,44 @@ impl<T: Copy> Counted<T> {
     /// - 失敗: 何も変えない
     pub(in crate::win) fn counted_release(&mut self, addr: u32) -> Result<(u32, Option<T>), End> {
         let (refs, value) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
-        let left = refs.checked_sub(1).ok_or(state("参照の数が 0 のオブジェクト"))?;
-        if left > 0 {
-            *refs = left;
-            return Ok((left, None));
+        match released(*refs).ok_or(state("参照の数が 0 のオブジェクト"))? {
+            Released::Left(left) => {
+                *refs = left;
+                Ok((left.get(), None))
+            }
+            Released::Last => {
+                let value = *value;
+                self.objects.remove(&addr);
+                Ok((0, Some(value)))
+            }
         }
-        let value = *value;
-        self.objects.remove(&addr);
-        Ok((0, Some(value)))
+    }
+}
+
+/// 参照を一つ減らした後。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Released {
+    /// まだ参照が残る (残りの数)。
+    Left(core::num::NonZeroU32),
+    /// 最後の参照だった: オブジェクトを消す。
+    Last,
+}
+
+/// `refs` 個の参照から一つ減らした後 (IUnknown::Release の数え方)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 0 なら None、1 なら最後、他は一つ減らした残り @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
+    match refs.checked_sub(1) {
+        None => None,
+        Some(left) => match core::num::NonZeroU32::new(left) {
+            Some(left) => Some(Released::Left(left)),
+            None => Some(Released::Last),
+        },
     }
 }
 

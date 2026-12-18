@@ -272,3 +272,8 @@ apis = ["msvcrt!_read"]
 clauses = []
 test = "sake::rawread direct_regular_read_matches_native_modes"
 domain = "i386 の b/t/w/c の個別プロセスを、参照実行器・両方の Wasm 段で照合。Kani は _read が使う ReadFile の実装の終端データの選択だけ。C の番号・errno・CRLF・CTRL-Z と実際の書込みはこの縦断照合の範囲。"
+
+[[check]]
+apis = ["ole32!IStream::Release", "oleaut32!IPicture::Release"]
+clauses = []
+kani = "ole_release_count"
