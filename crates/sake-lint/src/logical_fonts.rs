@@ -21,8 +21,6 @@ const GDI_API_RS: &str = "crates/sake/src/win/gdi32/api.rs";
 const WHOLE: &str = "(logfont.get(..HEADER_LEN.saturating_add(font.face_len())).unwrap_or(&logfont).to_vec(), LOGFONT_LEN)";
 /// 名前を NUL まで書く大きさ。
 const SIZES: &str = "const WHOLE_SIZES: [u32; 2] = [LOGFONT_LEN, 92];";
-/// DeleteObject がフォントを除かずに消したものにする行。
-const KEEP: &str = "if win.gdi32.pen_in_use(object) || matches!(win.gdi32.get(object), Some(Object::Font(..))) {";
 /// 消したものにするのがフォントも扱う行。
 const KEEP_FONT: &str = "if let Some(Object::Pen(_, life) | Object::Font(_, life)) = self.objects.get_mut(&handle) {";
 /// GDI のオブジェクトの表。
@@ -50,8 +48,7 @@ pub fn logical_fonts(repo: &Repo, report: &mut Report) {
     if !font.contains(WHOLE) || !font.contains(SIZES) {
         report.add(FONT_RS, 1, "GetObjectA がフォントの大きさ 60 と 92 で名前を NUL まで書いて 60 を返さない (実機は NUL の後ろを書かない)");
     }
-    let api = repo.text(GDI_API_RS);
-    if !api.contains(KEEP) || !repo.text(GDI_MOD_RS).contains(KEEP_FONT) {
+    if !repo.text(GDI_MOD_RS).contains(KEEP_FONT) {
         report.add(GDI_API_RS, 1, "DeleteObject がフォントを表から除く (実機は消したフォントも GetObjectType が 6 のまま、DC が指したまま残る)");
     }
     for (path, text) in repo.under("crates/sake/src/", ".rs") {
@@ -74,7 +71,7 @@ fn whole_logfont(repo: &mut Repo) {
 
 /// 自己試験: DeleteObject がフォントを表から除く。
 fn selectable(repo: &mut Repo) {
-    repo.edit(GDI_API_RS, |text| text.replace(KEEP, "if win.gdi32.pen_in_use(object) {"));
+    repo.edit(GDI_MOD_RS, |text| text.replace(KEEP_FONT, "if let Some(Object::Pen(_, life)) = self.objects.get_mut(&handle) {"));
 }
 
 /// 自己試験: 名前を切らずにフォントを作る。

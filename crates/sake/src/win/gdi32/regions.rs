@@ -7,10 +7,12 @@
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::end::End;
-use crate::win::api::{Api, At, api, read_rect_16, unsupported};
+use crate::win::api::{Api, api, read_rect_16, unsupported};
 use crate::win::gdi32::surface::{Area, Region};
 use crate::win::gdi32::{Hgdi, Object};
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 mod elliptic;
 mod scanline;
@@ -71,10 +73,10 @@ fn clamp32(v: i64) -> i32 {
 /// - 前: なし
 /// - 拒む: ハンドルの番号が尽きたら `End`
 /// - 後: 領域を登録してハンドルを返す
-/// - 変える: win.gdi32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn insert_region(win: &mut Windows, api: &'static str, region: Region) -> Result<u32, End> {
-    Ok(win.gdi32.insert(Object::Region(region)).ok_or(unsupported(api, "ハンドルの番号が尽きた"))?.0)
+fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) -> Result<u32, End> {
+    Ok(ctx.dll_mut().insert(Object::Region(region)).ok_or(unsupported(api, "ハンドルの番号が尽きた"))?.0)
 }
 
 /// 楕円の領域を作る。
@@ -83,9 +85,9 @@ fn insert_region(win: &mut Windows, api: &'static str, region: Region) -> Result
 /// - 前: なし
 /// - 拒む: ハンドルの番号が尽きたら `End`
 /// - 後: 楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域 (ハンドルはできる)。幅と高さが 1 から 16 なら実機で測った行ごとの区間 @test(sake::gdiellrgn gdiellrgn::the_gdiellrgn_scenario_matches_windows)
-/// - 変える: win.gdi32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn create_elliptic_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: [u32; 4]) -> Result<Reply, End> {
+fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let Area { left, top, right, bottom } = ordered_box([l, t, r, b].map(u32::cast_signed));
     let width = right.saturating_sub(left);
     let height = bottom.saturating_sub(top);
@@ -105,7 +107,7 @@ fn create_elliptic_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: 
         }
         areas.push(area);
     }
-    let handle = insert_region(win, "CreateEllipticRgn", Region::of_sorted(areas))?;
+    let handle = insert_region(ctx, "CreateEllipticRgn", Region::of_sorted(areas))?;
     Ok(Reply::Return(handle))
 }
 
@@ -124,11 +126,11 @@ pub(super) fn ordered_box(points: [i32; 4]) -> Area {
 /// - 前: なし
 /// - 拒む: ハンドルの番号が尽きたら `End`
 /// - 後: 矩形の領域を作ってハンドルを返す。対角の二点の順は任意。幅か高さが 0 なら空の領域 (ハンドルはできる)
-/// - 変える: win.gdi32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn create_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: [u32; 4]) -> Result<Reply, End> {
+fn create_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let area = ordered_box([l, t, r, b].map(u32::cast_signed));
-    let handle = insert_region(win, "CreateRectRgn", Region::rect(area))?;
+    let handle = insert_region(ctx, "CreateRectRgn", Region::rect(area))?;
     Ok(Reply::Return(handle))
 }
 
@@ -136,19 +138,20 @@ fn create_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: [u32
 /// - 前: なし
 /// - 拒む: 読めない RECT、ハンドルの番号が尽きたら `End`
 /// - 後: 矩形の領域を作ってハンドルを返す。NULL なら 0
-/// - 変える: env, win.gdi32
-/// - 失敗: 変えうる env — 読むために借りる
-fn create_rect_rgn_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "CreateRectRgnIndirect";
     if rect == 0 {
         return Ok(Reply::Return(0));
     }
-    let [l, t, r, b] = match read_rect_16(win, env, at, rect)? {
+    let [l, t, r, b] = match read_rect_16(ctx.core().process, ctx.env(), at, rect)? {
         Ok(words) => words,
         Err(_) => return Err(unsupported(API, "読めない RECT")),
     };
     let area = ordered_box([l, t, r, b]);
-    let handle = insert_region(win, API, Region::rect(area))?;
+    let handle = insert_region(ctx, API, Region::rect(area))?;
     Ok(Reply::Return(handle))
 }
 
@@ -156,9 +159,9 @@ fn create_rect_rgn_indirect(win: &mut Windows, env: &mut Env<'_>, at: At, [rect]
 /// - 前: なし
 /// - 拒む: 領域でないハンドルなら `End`
 /// - 後: 2 つの領域をモードで組み合わせて dst に入れ、結果の複雑さを返す。COPY は第二の入力を見ない。必要なハンドルが NULL か知らないモードなら 0
-/// - 変える: win.gdi32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn combine_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dst, a, b, mode]: [u32; 4]) -> Result<Reply, End> {
+fn combine_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dst, a, b, mode): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CombineRgn";
     let mode = match Mode::of(mode) {
         // 測っていない番号は 0 を返す (guest/gdirgn.golden の bad.mode)。
@@ -168,15 +171,15 @@ fn combine_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dst, a, b, mode]: [u3
     if dst == 0 || a == 0 || (mode != Mode::Copy && b == 0) {
         return Ok(Reply::Return(0));
     }
-    let ra = win.gdi32.region(Hgdi(a)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    let ra = ctx.dll().region(Hgdi(a)).ok_or(unsupported(API, "領域でないハンドル"))?;
     let combined = if mode == Mode::Copy {
         ra.clone()
     } else {
-        let rb = win.gdi32.region(Hgdi(b)).ok_or(unsupported(API, "領域でないハンドル"))?;
+        let rb = ctx.dll().region(Hgdi(b)).ok_or(unsupported(API, "領域でないハンドル"))?;
         combine_scanline(ra.areas(), rb.areas(), mode)
     };
     let complexity = complexity(&combined);
-    match win.gdi32.get_mut(Hgdi(dst)) {
+    match ctx.dll_mut().get_mut(Hgdi(dst)) {
         Some(Object::Region(region)) => *region = combined,
         _ => return Err(unsupported(API, "領域でないハンドル")),
     }
@@ -189,11 +192,11 @@ fn combine_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dst, a, b, mode]: [u3
 /// - 後: 点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn pt_in_region(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, x, y]: [u32; 3]) -> Result<Reply, End> {
+fn pt_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     if rgn == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = win.gdi32.region(Hgdi(rgn)).ok_or(unsupported("PtInRegion", "領域でないハンドル"))?;
+    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported("PtInRegion", "領域でないハンドル"))?;
     let inside = region.contains(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
     Ok(Reply::Return(if inside { 1 } else { 0 }))
 }
@@ -202,15 +205,17 @@ fn pt_in_region(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, x, y]: [u32; 3]
 /// - 前: なし
 /// - 拒む: 領域でないハンドル、読めない RECT なら `End`
 /// - 後: 矩形が領域と少しでも重なれば 1。NULL なら 0
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる
-fn rect_in_region(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+fn rect_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "RectInRegion";
     if rgn == 0 || rect == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = win.gdi32.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?;
-    let area = match read_rect_16(win, env, at, rect)? {
+    let (gdi, core, env) = ctx.parts();
+    let region = gdi.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    let area = match read_rect_16(core.process, env, at, rect)? {
         Ok(words) => ordered_box(words),
         Err(_) => return Err(unsupported(API, "読めない RECT")),
     };
@@ -221,15 +226,15 @@ fn rect_in_region(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u3
 /// - 前: なし
 /// - 拒む: 領域でないハンドルなら `End`
 /// - 後: 領域をずらして複雑さを返す。NULL なら 0
-/// - 変える: win.gdi32
+/// - 変える: ctx
 /// - 失敗: 何も変えない
-fn offset_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, dx, dy]: [u32; 3]) -> Result<Reply, End> {
+fn offset_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, dx, dy): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OffsetRgn";
     if rgn == 0 {
         return Ok(Reply::Return(0));
     }
     let (dx, dy) = (i64::from(dx.cast_signed()), i64::from(dy.cast_signed()));
-    match win.gdi32.get_mut(Hgdi(rgn)) {
+    match ctx.dll_mut().get_mut(Hgdi(rgn)) {
         Some(Object::Region(region)) => {
             *region = region.offset(dx, dy);
             Ok(Reply::Return(complexity(region)))
@@ -244,13 +249,13 @@ fn offset_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [rgn, dx, dy]: [u32; 3]
 /// - 後: 2 つの領域が同じ点を持てば 1。NULL なら 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn equal_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [a, b]: [u32; 2]) -> Result<Reply, End> {
+fn equal_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (a, b): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "EqualRgn";
     if a == 0 || b == 0 {
         return Ok(Reply::Return(0));
     }
-    let ra = win.gdi32.region(Hgdi(a)).ok_or(unsupported(API, "領域でないハンドル"))?;
-    let rb = win.gdi32.region(Hgdi(b)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    let ra = ctx.dll().region(Hgdi(a)).ok_or(unsupported(API, "領域でないハンドル"))?;
+    let rb = ctx.dll().region(Hgdi(b)).ok_or(unsupported(API, "領域でないハンドル"))?;
     // 領域は常に正規の形で持つので、並びの比較で点の一致になる。
     Ok(Reply::Return(if ra == rb { 1 } else { 0 }))
 }
@@ -262,14 +267,15 @@ const RGNDATA_HEADER: u32 = 32;
 /// - 前: なし
 /// - 拒む: 領域でないハンドル、足りない大きさ、書けない出力先なら `End`
 /// - 後: 0 か NULL なら必要な大きさ。他は RGNDATAHEADER と矩形の並びを書いて書いた大きさ。NULL の領域なら 0
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, data]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "GetRegionData";
     if rgn == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = win.gdi32.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
     let rects = u32::try_from(region.areas().len()).unwrap_or(u32::MAX);
     let size = RGNDATA_HEADER.saturating_add(rects.saturating_mul(16));
     if count == 0 || data == 0 {
@@ -292,7 +298,7 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
             bytes.extend_from_slice(&clamp32(word).to_le_bytes());
         }
     }
-    if abi::write_bytes(win.core.process, env, Va::new(data), &bytes).or_raise(at)?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(data), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
     Ok(Reply::Return(size))
@@ -302,20 +308,21 @@ fn get_region_data(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, count, da
 /// - 前: なし
 /// - 拒む: 領域でないハンドル、書けない RECT なら `End`
 /// - 後: 囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_rgn_box(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "GetRgnBox";
     if rgn == 0 || rect == 0 {
         return Ok(Reply::Return(0));
     }
-    let region = win.gdi32.region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
+    let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported(API, "領域でないハンドル"))?.clone();
     let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
     let mut bytes = Vec::with_capacity(16);
     for word in [bound.left, bound.top, bound.right, bound.bottom] {
         bytes.extend_from_slice(&clamp32(word).to_le_bytes());
     }
-    if abi::write_bytes(win.core.process, env, Va::new(rect), &bytes).or_raise(at)?.is_err() {
+    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない RECT"));
     }
     Ok(Reply::Return(complexity(&region)))
@@ -325,9 +332,10 @@ fn get_rgn_box(win: &mut Windows, env: &mut Env<'_>, at: At, [rgn, rect]: [u32; 
 /// - 前: なし
 /// - 拒む: 読めない点、ハンドルの番号が尽きたら `End`
 /// - 後: 多角形の領域を作ってハンドルを返す。整数の x で両端を含まない走査。NULL や頂数が 2 より小さいか知らない形なら 0
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 読むために借りる
-fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, count, mode]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "CreatePolygonRgn";
     if points == 0 || count < 2 {
         return Ok(Reply::Return(0));
@@ -340,14 +348,14 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = points.wrapping_add(i.wrapping_mul(8));
-        let bytes = match abi::read_value::<[u8; 8]>(win.core.process, env, Va::new(addr)).or_raise(at)? {
+        let bytes = match abi::read_value::<[u8; 8]>(ctx.core().process, ctx.env(), Va::new(addr)).or_raise(at)? {
             Ok(bytes) => bytes,
             Err(_) => return Err(unsupported(API, "読めない点")),
         };
         verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
     }
     let region = Region::of_sorted(polygon_rows(&verts, winding));
-    let handle = insert_region(win, API, region)?;
+    let handle = insert_region(ctx, API, region)?;
     Ok(Reply::Return(handle))
 }
 
@@ -360,9 +368,10 @@ fn create_polygon_rgn(win: &mut Windows, env: &mut Env<'_>, at: At, [points, cou
 /// - 前: なし
 /// - 拒む: 読めないデータ、単位行列でない xform、ハンドルの番号が尽きたら `End`
 /// - 後: データの矩形の領域を作ってハンドルを返す。0 や NULL、数の足りないデータなら 0
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 読むために借りる
-fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count, data]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "ExtCreateRegion";
     if data == 0 || count == 0 {
         return Ok(Reply::Return(0));
@@ -373,7 +382,7 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
     if xform != 0 {
         // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。
         
-        let bytes = match abi::read_value::<[u8; 24]>(win.core.process, env, Va::new(xform)).or_raise(at)? {
+        let bytes = match abi::read_value::<[u8; 24]>(ctx.core().process, ctx.env(), Va::new(xform)).or_raise(at)? {
             Ok(bytes) => bytes,
             Err(_) => return Err(unsupported(API, "読めない xform")),
         };
@@ -384,7 +393,7 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
         }
     }
     
-    let header = match abi::read_value::<[u8; 32]>(win.core.process, env, Va::new(data)).or_raise(at)? {
+    let header = match abi::read_value::<[u8; 32]>(ctx.core().process, ctx.env(), Va::new(data)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(_) => return Err(unsupported(API, "読めないデータ")),
     };
@@ -398,7 +407,7 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
     let mut i = 0u32;
     while i < nrects {
         let addr = data.wrapping_add(32).wrapping_add(i.wrapping_mul(16));
-        let [left, top, right, bottom] = match read_rect_16(win, env, at, addr)? {
+        let [left, top, right, bottom] = match read_rect_16(ctx.core().process, ctx.env(), at, addr)? {
             Ok(words) => words,
             Err(_) => return Err(unsupported(API, "読めない矩形")),
         };
@@ -408,6 +417,6 @@ fn ext_create_region(win: &mut Windows, env: &mut Env<'_>, at: At, [xform, count
         i = i.saturating_add(1);
     }
     let region = combine_scanline(&rows, &[], Mode::Or);
-    let handle = insert_region(win, API, region)?;
+    let handle = insert_region(ctx, API, region)?;
     Ok(Reply::Return(handle))
 }

@@ -205,6 +205,19 @@ impl<'w, 'e, D: Dll> Ctx<'w, 'e, D> {
         self.win.set_last_error(self.env, self.at.thread, error)
     }
 
+    /// 呼び出したスレッドの最後のエラーを `error` にして、`value` を返す答え。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`
+    /// - 後: 呼び出したスレッドの最後のエラーは `error` で、`value` を返す答え
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 書く途中で止まる
+    pub(crate) fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
+        self.set_last_error(error)?;
+        Ok(Reply::Return(value))
+    }
+
     /// プロセス全体とメモリの入口。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う (規則 ctx-needs)。
     ///
     /// # 契約

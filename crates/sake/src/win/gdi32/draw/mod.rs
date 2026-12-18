@@ -28,6 +28,8 @@ pub(crate) use rect::{fill_rect, frame_rect, invert_rect};
 pub(super) use shape::*;
 
 use crate::guest::Va;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 use crate::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::arc;
@@ -93,15 +95,15 @@ pub(super) struct Target {
 /// - 拒む: DC でない、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域
 /// - 失敗: 何も変えない
-pub(super) fn draw_target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
-    let current = dc_ref_of(win, api, handle)?;
+pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
+    let current = dc_ref_of(ctx.dll(), api, handle)?;
     let pixels = match current.surface {
-        Surface::Bitmap(bitmap) => match win.gdi32.bitmap(bitmap) {
+        Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
-            _ => Pixels::Guest(win.gdi32.dib_of(current).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
+            _ => Pixels::Guest(ctx.dll().dib_of(current).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
         },
         Surface::Screen => return Err(unsupported(api, "画面の DC への描画")),
-        Surface::Window(hwnd) => Pixels::Window { hwnd, layout: win.user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))? },
+        Surface::Window(hwnd) => Pixels::Window { hwnd, layout: super::needs::window_layout(ctx, hwnd)? },
     };
     let clip = clipped(current, pixels.layout().bounds());
     Ok(Target { dc: current.without_clips(), pixels, clip })
@@ -154,17 +156,16 @@ fn clip_to_rect(region: &Region, rect: Area) -> Region {
 /// - 後: DC の面の範囲 (装置の座標)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn surface_bounds(win: &Windows, api: &'static str, current: &DcState) -> Result<Area, End> {
+fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Area, End> {
     let bounds = match current.surface {
-        Surface::Bitmap(bitmap) => match win.gdi32.bitmap(bitmap) {
+        Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
-            Some(Bitmap::Dib(_)) => win.gdi32.dib_of(current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
+            Some(Bitmap::Dib(_)) => ctx.dll().dib_of(current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
             _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
         },
         Surface::Screen => return Err(unsupported(api, "画面の DC")),
         Surface::Window(hwnd) => {
-            let layout = win.user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))?;
-            layout.bounds()
+            super::needs::window_layout(ctx, hwnd)?.bounds()
         }
     };
     Ok(bounds)
@@ -176,10 +177,10 @@ fn surface_bounds(win: &Windows, api: &'static str, current: &DcState) -> Result
 /// - 前: なし
 /// - 拒む: DC が装置のビットマップを選んでいなければ `None`
 /// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
-fn device_point(win: &Windows, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
-    let dc = win.gdi32.dc_ref(Hgdi(handle))?;
+fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
+    let dc = ctx.dll().dc_ref(Hgdi(handle))?;
     let bitmap = dc.bitmap()?;
-    let Some(Bitmap::Device(device)) = win.gdi32.bitmap(bitmap) else { return None };
+    let Some(Bitmap::Device(device)) = ctx.dll().bitmap(bitmap) else { return None };
     let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));
     let (left, top) = dc.device(x.cast_signed(), y.cast_signed());
     if !clipped(dc, bounds).contains(left, top) {
@@ -324,21 +325,19 @@ fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
 /// - 前: なし
 /// - 拒む: DIB の位置があふれるか、読めなければ `End` (内部の不変条件の違反)
 /// - 後: DIB ならゲストのメモリの帯、ウィンドウなら面の帯 (まだ描いていない面は 0)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-fn read_target_band(win: &Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band) -> Result<Vec<u8>, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> Result<Vec<u8>, End> {
     match pixels {
         Pixels::Guest(dib) => {
             let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
-            abi::read_vec(win.core.process, env, Va::new(at), host_len(band.len)).or_none()?.ok_or(state("DIB のメモリを読めない"))
+            abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), host_len(band.len)).or_none()?.ok_or(state("DIB のメモリを読めない"))
         }
         Pixels::Window { hwnd, .. } => {
-            let window = win.user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
-            let range = band_range(band)?;
-            Ok(window.surface.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
+            super::needs::read_window(ctx, *hwnd, band_range(band)?)
         }
         Pixels::Device { bitmap, .. } => {
-            let Some(Bitmap::Device(device)) = win.gdi32.bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
+            let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
             let range = band_range(band)?;
             let mut bytes = Vec::with_capacity(range.len());
             for color in device.pixels.get(range.start / 4..range.end / 4).ok_or(state("装置のビットマップの外の帯"))? {
@@ -367,25 +366,25 @@ fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
 /// - 前: なし
 /// - 拒む: DIB の位置があふれるか書けない、ウィンドウが無いか面の外の帯なら `End` (内部の不変条件の違反)
 /// - 後: DIB ならゲストのメモリへ、ウィンドウなら面 (足りなければ並びの大きさへ 0 で伸ばす) へ帯を書き、描いた印を付けた
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 書く途中か、面を伸ばした後で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中か、面を伸ばした後で止まる
 /// - 順序: 面を伸ばしてから帯を書き、描いた印を付ける
-fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band, bytes: &[u8]) -> Result<(), End> {
+fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[u8]) -> Result<(), End> {
     match pixels {
         Pixels::Guest(dib) => {
             let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
-            if abi::write_bytes(win.core.process, env, Va::new(at), bytes).or_none()?.is_some() { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
+            if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(at), bytes).or_none()?.is_some() { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
         }
         Pixels::Window { hwnd, layout } => {
-            let window = win.user32.windows.get_mut(hwnd).ok_or(state("DC のウィンドウが無い"))?;
-            window.surface.resize(host_len(layout.bytes()), 0);
-            window.surface.get_mut(band_range(band)?).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
-            window.drawn = true;
-            Ok(())
+            let range = band_range(band)?;
+            super::needs::draw_window(ctx, *hwnd, *layout, |surface| {
+                surface.get_mut(range).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
+                Ok(())
+            })
         }
         Pixels::Device { bitmap, format, .. } => {
             let range = band_range(band)?;
-            let device = win.gdi32.device_mut(*bitmap).ok_or(state("装置のビットマップが無い"))?;
+            let device = ctx.dll_mut().device_mut(*bitmap).ok_or(state("装置のビットマップが無い"))?;
             let slots = device.pixels.get_mut(range.start / 4..range.end / 4).ok_or(state("装置のビットマップの外の帯"))?;
             for (slot, &[blue, green, red, _]) in slots.iter_mut().zip(bytes.as_chunks::<4>().0) {
                 let color = Rgb { red, green, blue };
@@ -406,12 +405,12 @@ fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band,
 /// - 前: なし
 /// - 拒む: `pixel` が拒めばそれ。帯を読み書きできなければ `End`
 /// - 後: 矩形の各画素を、行の順に `pixel(x, y, 今の値)` の値にして帯を書き戻した
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 帯を読むために借りるか、書く途中で止まる。`pixel` が拒めば書き戻さない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる。`pixel` が拒めば書き戻さない
 /// - 順序: 帯を全て読み、全ての画素を決めてから一度に書き戻す
-pub(super) fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area: Area, mut pixel: impl FnMut(u32, u32, u32) -> Result<u32, End>) -> Result<(), End> {
+pub(super) fn paint(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, mut pixel: impl FnMut(u32, u32, u32) -> Result<u32, End>) -> Result<(), End> {
     let band = band_of(pixels, area)?;
-    let mut bytes = read_target_band(win, env, pixels, band)?;
+    let mut bytes = read_target_band(ctx, pixels, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     for y in coord(area.top)?..coord(area.bottom)? {
         for x in coord(area.left)?..coord(area.right)? {
@@ -420,7 +419,7 @@ pub(super) fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area:
             band.put(&mut bytes, x, y, new).ok_or(state("帯の外の画素"))?;
         }
     }
-    write_band(win, env, pixels, band, &bytes)
+    write_band(ctx, pixels, band, &bytes)
 }
 
 /// ホストが持つカラー装置ビットマップの矩形に一色の PATCOPY を適用する。
@@ -429,12 +428,12 @@ pub(super) fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area:
 /// - 前: `pixels` と `bitmap` は同じ装置ビットマップ。 `area` は clip 後の空でない矩形
 /// - 拒む: 帯か列の範囲が面の外、またはビットマップが無ければ `End`
 /// - 後: 矩形の画素だけ `color` にする。ゲストの DIB やウィンドウの状態には触れない
-/// - 変える: win
+/// - 変える: gdi
 /// - 失敗: 何も変えない
-fn fill_color_device(win: &mut Windows, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb) -> Result<(), End> {
+fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb) -> Result<(), End> {
     // 従来の読み書きと同じ帯を先に検査する。一行だけの帯は既に必要な列に切られている。
     let band = band_range(band_of(pixels, area)?)?;
-    let device = win.gdi32.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
+    let device = gdi.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
     let slots = device.pixels.get_mut(band.start / 4..band.end / 4).ok_or(state("装置のビットマップの外の帯"))?;
     if area.top.checked_add(1) == Some(area.bottom) {
         slots.fill(color);
@@ -458,10 +457,10 @@ fn fill_color_device(win: &mut Windows, pixels: &Pixels, bitmap: Hgdi, area: Are
 /// - 前: なし
 /// - 拒む: パターンを使う ROP で `pattern` が拒めば `End`。帯を読み書きできなければ `End`
 /// - 後: clip と重なる部分が無ければ何もしない。あれば重なる矩形ごとに、各画素を ROP (パターン、転送元 0、転送先) の値にする
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 前の矩形を塗った後で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の矩形を塗った後で止まる
 /// - 順序: 重なる矩形を順に塗る
-pub(super) fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
+pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, brush: Brush, code: u8) -> Result<(), End> {
     let clipped = target.clip.intersect(area);
     if clipped.is_empty() {
         return Ok(());
@@ -472,12 +471,12 @@ pub(super) fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
         let [blue, green, red, _] = raw.to_le_bytes();
         let color = Rgb { red, green, blue };
         for part in clipped.areas() {
-            fill_color_device(win, &target.pixels, *bitmap, *part, color)?;
+            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color)?;
         }
         return Ok(());
     }
     for part in clipped.areas() {
-        paint(win, env, &target.pixels, *part, |x, y, old| Ok(rop3(code, pat.at(x, y), 0, old)))?;
+        paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop3(code, pat.at(x, y), 0, old)))?;
     }
     Ok(())
 }
@@ -488,9 +487,9 @@ pub(super) fn fill(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
 /// - 前: `area` は装置の座標。右と下は含まない
 /// - 拒む: 色表が空の 8 ビット以下の DIB、帯を読み書きできなければ `End`
 /// - 後: 切り抜きの中の矩形をブラシと ROP2 で塗る
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 前の矩形を書いた後で止まる
-fn fill_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, brush: Brush) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の矩形を書いた後で止まる
+fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, brush: Brush) -> Result<(), End> {
     let clipped = target.clip.intersect(area);
     if clipped.is_empty() {
         return Ok(());
@@ -498,7 +497,7 @@ fn fill_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &
     let pat = pattern(api, brush, &target.pixels, &target.dc.attributes)?;
     let mode = target.dc.attributes.rop2;
     for part in clipped.areas() {
-        paint(win, env, &target.pixels, *part, |x, y, old| Ok(rop2(mode, pat.at(x, y), old)))?;
+        paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop2(mode, pat.at(x, y), old)))?;
     }
     Ok(())
 }
@@ -510,8 +509,8 @@ fn fill_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &
 /// - 拒む: DC のブラシが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の選んでいるブラシ
 /// - 失敗: 何も変えない
-fn selected_brush(win: &Windows, dc: &DcState) -> Result<Brush, End> {
-    win.gdi32.brush(dc.brush).ok_or(state("DC のブラシが無い"))
+fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
+    ctx.dll().brush(dc.brush).ok_or(state("DC のブラシが無い"))
 }
 
 /// RECT を読んで 4 つの語にする。
@@ -520,10 +519,10 @@ fn selected_brush(win: &Windows, dc: &DcState) -> Result<Brush, End> {
 /// - 前: なし
 /// - 拒む: 読めない RECT は `End`
 /// - 後: 左・上・右・下の並び
-/// - 変える: env
-/// - 失敗: 変えうる env — RECT を読むために借りる
-fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
-    let bytes = abi::read_vec(win.core.process, env, Va::new(rect), 16).or_unsupported(api, "読めない RECT")?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — RECT を読むために借りる
+fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(api, "読めない RECT")?;
     let word = |at: usize| bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
     Ok([word(0), word(4), word(8), word(12)])
 }
@@ -534,10 +533,10 @@ fn read_rect(win: &Windows, env: &mut Env<'_>, api: &'static str, rect: u32) -> 
 /// - 前: なし
 /// - 拒む: `read_rect` の拒むものは `End`
 /// - 後: 左≦右・上≦下の並び
-/// - 変える: env
-/// - 失敗: 変えうる env — `read_rect` に従う
-fn read_rect_normalized(win: &Windows, env: &mut Env<'_>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
-    let [mut left, mut top, mut right, mut bottom] = read_rect(win, env, api, rect)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `read_rect` に従う
+fn read_rect_normalized(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
+    let [mut left, mut top, mut right, mut bottom] = read_rect(ctx, api, rect)?;
     if right < left {
         std::mem::swap(&mut left, &mut right);
     }
@@ -553,11 +552,11 @@ fn read_rect_normalized(win: &Windows, env: &mut Env<'_>, api: &'static str, rec
 /// - 前: `points` に `index` 番目の点がある
 /// - 拒む: 読めない点なら `End`
 /// - 後: その点の論理の座標
-/// - 変える: env
-/// - 失敗: 変えうる env — 点を読むために借りる
-fn read_logical_point(win: &Windows, env: &mut Env<'_>, api: &'static str, points: u32, index: u32) -> Result<[i32; 2], End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 点を読むために借りる
+fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, points: u32, index: u32) -> Result<[i32; 2], End> {
     let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-    let bytes = abi::read_vec(win.core.process, env, Va::new(addr), 8).or_unsupported(api, "読めない点")?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_unsupported(api, "読めない点")?;
     let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     Ok([i32::from_le_bytes(xb), i32::from_le_bytes(yb)])
@@ -569,12 +568,12 @@ fn read_logical_point(win: &Windows, env: &mut Env<'_>, api: &'static str, point
 /// - 前: `target` は選ばれた DC
 /// - 拒む: 読めない点は `End`
 /// - 後: 装置の座標の点の並び
-/// - 変える: env
-/// - 失敗: 変えうる env — 点を読むために借りる
-fn read_points(win: &Windows, env: &mut Env<'_>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 点を読むために借りる
+fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
     let mut spots = Vec::new();
     for i in 0..count {
-        let logical = read_logical_point(win, env, api, points, i)?;
+        let logical = read_logical_point(ctx, api, points, i)?;
         spots.push(target.dc.device(logical[0], logical[1]));
     }
     Ok(spots)

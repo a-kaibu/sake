@@ -3,3 +3,5 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-panic-in-tests = true
+# ハンドラは引数を u32 の組で受ける (最大 14 個)。組の長さは複雑さではないので閾値を上げる。
+type-complexity-threshold = 400

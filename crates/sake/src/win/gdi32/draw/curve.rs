@@ -1,6 +1,8 @@
 //! ベジエ曲線: 前進差分 (HFD) による平らな線への分割と PolyBezier。
 
 use super::*;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 pub(super) const BEZIER_INITIAL_SHIFT: u32 = 10;
 pub(super) const BEZIER_ADDITIONAL_SHIFT: u32 = 3;
@@ -267,10 +269,10 @@ pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i
 /// - 前: spots は装置の座標。use_position なら最初の点は現在の位置
 /// - 拒む: ペンの拒むもの、破線のペン、32 ビットの平坦化器を越える曲線、帯を読み書きできなければ `End`
 /// - 後: 区間ごとに 28.4 固定小数点で平坦化した折れ線を引く
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 画素を書くために借りる
-pub(super) fn draw_bezier(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, spots: &[(i64, i64)], use_position: bool) -> Result<(), End> {
-    let pen = pen_draw(win, api, &target.pixels, &target.dc)?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 画素を書くために借りる
+pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, spots: &[(i64, i64)], use_position: bool) -> Result<(), End> {
+    let pen = pen_draw(ctx, api, &target.pixels, &target.dc)?;
     let mut iter = spots.iter();
     let mut cur = if use_position {
         let start = target.dc.attributes.position;
@@ -299,7 +301,7 @@ pub(super) fn draw_bezier(win: &mut Windows, env: &mut Env<'_>, api: &'static st
         for next in flattened {
             for (x, y) in giq_line_spots(prev, next)? {
                 if pen.style != 5 {
-                    paint_pixel(win, env, target, x, y, pen.color)?;
+                    paint_pixel(ctx, target, x, y, pen.color)?;
                 }
             }
             prev = next;
@@ -315,11 +317,10 @@ pub(super) fn draw_bezier(win: &mut Windows, env: &mut Env<'_>, api: &'static st
 /// - 前: なし
 /// - 拒む: DC でない、読めない点の列、`draw_bezier` の拒むものは `End`
 /// - 後: 点の数が 3n+1 でなければ FALSE。そうでなければ 3 点ごとの区間を曲線で結んで TRUE (位置は変えない)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 点の列を読むために借りる
-pub(in crate::win::gdi32) fn poly_bezier(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 点の列を読むために借りる
+pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PolyBezier";
-    let [dc, points, count] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
@@ -327,9 +328,9 @@ pub(in crate::win::gdi32) fn poly_bezier(win: &mut Windows, env: &mut Env<'_>, _
     if count < 4 || count.saturating_sub(1) % 3 != 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, API, dc)?;
-    let spots = read_points(win, env, API, &target, points, count)?;
-    draw_bezier(win, env, API, &target, &spots, false)?;
+    let target = draw_target(ctx, API, dc)?;
+    let spots = read_points(ctx, API, &target, points, count)?;
+    draw_bezier(ctx, API, &target, &spots, false)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -339,11 +340,10 @@ pub(in crate::win::gdi32) fn poly_bezier(win: &mut Windows, env: &mut Env<'_>, _
 /// - 前: なし
 /// - 拒む: DC でない、読めない点の列、`draw_bezier` の拒むものは `End`
 /// - 後: 点の数が 3 の倍数でなければ FALSE。そうでなければ現在の位置から 3 点ごとの区間を曲線で結び、位置を最後に使った点 (論理の座標) にして TRUE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 点の列を読むために借りる
-pub(in crate::win::gdi32) fn poly_bezier_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 点の列を読むために借りる
+pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PolyBezierTo";
-    let [dc, points, count] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
@@ -351,13 +351,13 @@ pub(in crate::win::gdi32) fn poly_bezier_to(win: &mut Windows, env: &mut Env<'_>
     if count < 3 || count % 3 != 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, API, dc)?;
-    let spots = read_points(win, env, API, &target, points, count)?;
-    draw_bezier(win, env, API, &target, &spots, true)?;
+    let target = draw_target(ctx, API, dc)?;
+    let spots = read_points(ctx, API, &target, points, count)?;
+    draw_bezier(ctx, API, &target, &spots, true)?;
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
     let used = count.checked_div(3).unwrap_or(0).saturating_mul(3);
     let last_index = used.checked_sub(1).ok_or(state("点の列"))?;
-    set_position_to_point(win, env, API, dc, points, last_index)?;
+    set_position_to_point(ctx, API, dc, points, last_index)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -367,11 +367,11 @@ pub(in crate::win::gdi32) fn poly_bezier_to(win: &mut Windows, env: &mut Env<'_>
 /// - 前: `points` に `index` 番目の点がある
 /// - 拒む: 読めない点なら `End`
 /// - 後: 位置はその点の論理の座標 @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env — 点を読むために借りる
-pub(super) fn set_position_to_point(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc: u32, points: u32, index: u32) -> Result<(), End> {
-    let logical = read_logical_point(win, env, api, points, index)?;
-    let current = win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 点を読むために借りる
+pub(super) fn set_position_to_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, points: u32, index: u32) -> Result<(), End> {
+    let logical = read_logical_point(ctx, api, points, index)?;
+    let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     current.attributes.position = logical;
     Ok(())
 }

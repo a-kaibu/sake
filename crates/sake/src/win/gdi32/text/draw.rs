@@ -16,8 +16,10 @@ use crate::win::gdi32::surface::{Area, Region, Rgb};
 use crate::win::gdi32::text::{memfont_extra, memfont_of};
 use crate::win::gdi32::{Brush, Hgdi};
 use crate::end::End;
-use crate::win::api::{Api, At, api, unsupported};
-use crate::win::{Env, Reply, Windows, WinError};
+use crate::win::api::{Api, api, unsupported};
+use crate::win::{Reply, WinError};
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 /// GDI のテキスト描画の API。
 pub static APIS: [Api; 2] = [
@@ -97,14 +99,14 @@ struct Opts {
 /// - 前: `cps` は符号位置の列。`opts.dx` は文字の数の列か `None`
 /// - 拒む: 画素を読み書きできない、色が表せない、走査変換できないグリフなら `End`
 /// - 後: 不透明なら矩形 (ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲) を背景で塗り、文字の画素を文字の色で書く。TA_UPDATECP ならペンの位置を進める
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 塗った後で止まる
-fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle: u32, at: (i64, i64), cps: &[u32], opts: Opts) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 塗った後で止まる
+fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: (i64, i64), cps: &[u32], opts: Opts) -> Result<(), End> {
     let (x, y) = at;
     let Opts { opaque: opaque_rect, clip: clip_rect, dx } = opts;
-    let (ttf, logical) = memfont_of(win, dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
+    let (ttf, logical) = memfont_of(ctx.dll(), dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
     let (attributes, dx0, dy0, dx1, dy1) = {
-        let state = dc_ref_of(win, api, dc_handle)?;
+        let state = dc_ref_of(ctx.dll(), api, dc_handle)?;
         let (dx0, dy0) = state.device(0, 0);
         let (dx1, dy1) = state.device(1, 1);
         (state.attributes, dx0, dy0, dx1, dy1)
@@ -130,7 +132,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     }
     let (ox, oy) = (x.wrapping_add(dx0), y.wrapping_add(dy0));
 
-    let target = draw_target(win, api, dc_handle)?;
+    let target = draw_target(ctx, api, dc_handle)?;
     let mut clip = target.clip.clone();
     if let Some(area) = clip_rect {
         let (l, t) = (area.left.wrapping_add(dx0), area.top.wrapping_add(dy0));
@@ -148,7 +150,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
         let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, "PALETTEINDEX・PALETTERGB の背景の色"))?;
         let (l, t) = (area.left.wrapping_add(dx0), area.top.wrapping_add(dy0));
         let (r, b) = (area.right.wrapping_add(dx0), area.bottom.wrapping_add(dy0));
-        fill(win, env, api, &target, Area { left: l, top: t, right: r, bottom: b }, Brush::Solid(back), crate::win::gdi32::draw::PATCOPY)?;
+        fill(ctx, api, &target, Area { left: l, top: t, right: r, bottom: b }, Brush::Solid(back), crate::win::gdi32::draw::PATCOPY)?;
     }
 
     // 文字の画素: ペンは文字ごとの進みで進む。
@@ -156,7 +158,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     let raw = crate::win::gdi32::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, "色表が空の DIB"))?;
     let mut set = std::collections::BTreeSet::new();
     if !cps.is_empty() {
-        let (ttf, logical) = memfont_of(win, dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
+        let (ttf, logical) = memfont_of(ctx.dll(), dc_handle).ok_or(unsupported(api, "メモリのフォントでないフォントの描画"))?;
         let z = crate::win::gdi32::text::truetype::sized(ttf, logical).ok_or(unsupported(api, "大きさの決まらないフォント"))?;
         let (lo, hi) = crate::win::gdi32::text::truetype::clip_rows(&z);
         let mut pen = ox;
@@ -175,7 +177,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     for part in clip.areas() {
         let bounds = *part;
         if set.iter().any(|&(px, py)| px >= bounds.left && px < bounds.right && py >= bounds.top && py < bounds.bottom) {
-            paint(win, env, &target.pixels, bounds, |px, py, old| {
+            paint(ctx, &target.pixels, bounds, |px, py, old| {
                 let (px, py) = (i64::from(px), i64::from(py));
                 if set.contains(&(px, py)) {
                     Ok(raw)
@@ -189,7 +191,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     // TA_UPDATECP なら位置を進める (論理の座標)。
     if align & 1 != 0 {
         let nx = x.wrapping_add(width);
-        if let Some(state) = win.gdi32.dc_state_mut(Hgdi(dc_handle)) {
+        if let Some(state) = ctx.dll_mut().dc_state_mut(Hgdi(dc_handle)) {
             state.attributes.position = [i32::try_from(nx).unwrap_or(0), i32::try_from(y).unwrap_or(0)];
         }
     }
@@ -200,14 +202,14 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
 /// - 前: なし
 /// - 拒む: メモリのフォントでないか、読めない文字列か ASCII 外なら End
 /// - 後: 描画する文字の番号の列
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる
-fn drawing_codes(win: &Windows, env: &mut Env<'_>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u32>, End> {
-    if memfont_of(win, dc).is_none() {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+fn drawing_codes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u32>, End> {
+    if memfont_of(ctx.dll(), dc).is_none() {
         return Err(unsupported(api, "メモリのフォントでないフォントの描画"));
     }
     let len = usize::try_from(len).unwrap_or_default();
-    let bytes = if len == 0 { Vec::new() } else { abi::read_vec(win.core.process, env, Va::new(text), len).or_unsupported(api, "読めない文字列")? };
+    let bytes = if len == 0 { Vec::new() } else { abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, "読めない文字列")? };
     cps_of(&bytes).ok_or(unsupported(api, "ASCII でない文字"))
 }
 
@@ -220,18 +222,18 @@ fn drawing_codes(win: &Windows, env: &mut Env<'_>, api: &'static str, dc: u32, t
 /// - 前: `text` に長さの分だけゲストのメモリがある
 /// - 拒む: メモリのフォントでないフォント、ASCII でない文字、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE。最後のエラーは変えない @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 読むために借りる。描きかけで止まることがある
-fn text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, text, len]: [u32; 5]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
+fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "TextOutA";
     if dc == 0 {
-        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+        return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     if len & 0x8000_0000 != 0 {
         return Err(unsupported(API, "負の長さ"));
     }
-    let cps = drawing_codes(win, env, API, dc, text, len)?;
-    draw_text(win, env, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque: None, clip: None, dx: None })?;
+    let cps = drawing_codes(ctx, API, dc, text, len)?;
+    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque: None, clip: None, dx: None })?;
     Ok(Reply::Return(1))
 }
 
@@ -245,22 +247,22 @@ fn text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, text, len
 /// - 前: `text` に長さの分だけゲストのメモリがある。`dx` が NULL でなければ文字の数の INT がある
 /// - 拒む: メモリのフォントでないフォント、ASCII でない文字、読めない文字列か矩形か dx、測っていない選択肢、拡大のある装置、走査変換できないグリフなら `End`
 /// - 後: 選択肢に従って文字列を描いて TRUE。最後のエラーは変えない @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 読むために借りる。描きかけで止まることがある
-fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, options, rect, text, len, dx]: [u32; 8]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
+fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, len, dx): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ExtTextOutA";
     if dc == 0 {
-        return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
+        return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     if options & !6 != 0 {
         return Err(unsupported(API, "ETO_OPAQUE・ETO_CLIPPED 以外の選択肢"));
     }
-    let cps = drawing_codes(win, env, API, dc, text, len)?;
+    let cps = drawing_codes(ctx, API, dc, text, len)?;
     // 矩形: 角はどちらの順でも入れ替える (実機で測った)。
     let area = if rect == 0 {
         None
     } else {
-        let bytes = abi::read_vec(win.core.process, env, Va::new(rect), 16).or_unsupported(API, "読めない矩形")?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(API, "読めない矩形")?;
         let v: Vec<i64> = bytes.as_chunks::<4>().0.iter().map(|w| i64::from(i32::from_le_bytes(*w))).collect();
         let (l, r) = (v.first().copied().unwrap_or(0).min(v.get(2).copied().unwrap_or(0)), v.first().copied().unwrap_or(0).max(v.get(2).copied().unwrap_or(0)));
         let (t, b) = (v.get(1).copied().unwrap_or(0).min(v.get(3).copied().unwrap_or(0)), v.get(1).copied().unwrap_or(0).max(v.get(3).copied().unwrap_or(0)));
@@ -272,9 +274,9 @@ fn ext_text_out_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, optio
     let dxs = if dx == 0 {
         None
     } else {
-        let bytes = abi::read_vec(win.core.process, env, Va::new(dx), usize::try_from(len).unwrap_or_default().saturating_mul(4)).or_unsupported(API, "読めない dx の列")?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(dx), usize::try_from(len).unwrap_or_default().saturating_mul(4)).or_unsupported(API, "読めない dx の列")?;
         Some(bytes.as_chunks::<4>().0.iter().map(|w| i32::from_le_bytes(*w)).collect::<Vec<i32>>())
     };
-    draw_text(win, env, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque, clip: clipped, dx: dxs })?;
+    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque, clip: clipped, dx: dxs })?;
     Ok(Reply::Return(1))
 }

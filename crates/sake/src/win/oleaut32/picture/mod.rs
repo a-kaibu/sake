@@ -20,6 +20,7 @@ use crate::win::api::{Api, At, api, unsupported};
 use crate::win::ole32::com::{Counted, Interface, S_OK, Slot, com_out};
 use crate::win::error::WinError;
 use crate::win::gdi32::Hgdi;
+use crate::win::ctx::Ctx;
 use crate::win::{Env, Reply, Windows, state};
 use crate::win::kernel32::global;
 use crate::end::End;
@@ -128,7 +129,7 @@ fn ole_load_picture(win: &mut Windows, env: &mut Env<'_>, at: At, [stream, size,
         jpeg::Refusal::Unsupported(why) => unsupported(API, why),
         jpeg::Refusal::Invariant(why) => state(why),
     })?;
-    let bitmap = crate::win::gdi32::api::picture_dib(win, env, API, image.width, image.height, &image.bgr)?;
+    let bitmap = crate::win::gdi32::api::picture_dib(&mut Ctx::new(win, env, at), API, image.width, image.height, &image.bgr)?;
     let picture = Picture { bitmap, pixels: (image.width, image.height), himetric: (himetric(API, image.width)?, himetric(API, image.height)?) };
     let addr = win.com_new(env, &IPICTURE)?.map_err(End::Limit)?;
     win.oleaut32.pictures.counted_insert(addr, picture);
@@ -154,13 +155,13 @@ fn picture(win: &Windows, api: &'static str, this: u32) -> Result<Picture, End> 
 /// - 後: 参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 外した後で消す途中で止まる
-fn picture_release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32; 1]) -> Result<Reply, End> {
+fn picture_release(win: &mut Windows, env: &mut Env<'_>, at: At, [this]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "IPicture::Release";
     picture(win, API, this)?;
     let (refs, removed) = win.oleaut32.pictures.counted_release(this)?;
     if let Some(picture) = removed {
         win.com_free(env, this)?;
-        crate::win::gdi32::api::delete_dib(win, env, API, picture.bitmap)?;
+        crate::win::gdi32::api::delete_dib(&mut Ctx::new(win, env, at), API, picture.bitmap)?;
     }
     Ok(Reply::Return(refs))
 }
@@ -246,7 +247,7 @@ fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i
 /// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 写す途中で止まる
-fn render(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds]: [u32; 11]) -> Result<Reply, End> {
+fn render(win: &mut Windows, env: &mut Env<'_>, at: At, [this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds]: [u32; 11]) -> Result<Reply, End> {
     const API: &str = "IPicture::Render";
     let picture = picture(win, API, this)?;
     if bounds != 0 {
@@ -254,6 +255,6 @@ fn render(win: &mut Windows, env: &mut Env<'_>, _: At, [this, dc, x, y, cx, cy, 
     }
     let args = [x, y, cx, cy, src_x, src_y, src_cx, src_cy].map(u32::cast_signed);
     let origin = placement(&picture, args).ok_or(unsupported(API, "絵と違う大きさ・絵の一部・左右か上下を返す描画"))?;
-    crate::win::gdi32::draw_bitmap(win, env, API, dc, origin, picture.bitmap)?;
+    crate::win::gdi32::draw_bitmap(&mut Ctx::new(win, env, at), API, dc, origin, picture.bitmap)?;
     Ok(Reply::Return(S_OK))
 }

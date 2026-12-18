@@ -1,6 +1,8 @@
 //! 線: ペンの画素・ROP2・破線・太いペン・LineTo・Polyline・PolylineTo。
 
 use super::*;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 /// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
 ///
@@ -8,8 +10,8 @@ use super::*;
 /// - 前: なし
 /// - 拒む: 破線 (1 から 4 と 8) か太いペンか幾何のペン、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: 枠の色 (PS_NULL なら `None`、PS_INSIDEFRAME は実線の色)
-pub(super) fn pen_frame(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<Option<u32>, End> {
-    let pen = pen_draw(win, api, pixels, dc)?;
+pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<Option<u32>, End> {
+    let pen = pen_draw(ctx, api, pixels, dc)?;
     if pen.style == 5 {
         return Ok(None);
     }
@@ -48,8 +50,8 @@ pub(super) struct PenDraw {
 /// - 前: なし
 /// - 拒む: 太いペン、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値と線の種類
-pub(super) fn pen_draw(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<PenDraw, End> {
-    let Some(pen) = win.gdi32.pen(dc.pen) else {
+pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<PenDraw, End> {
+    let Some(pen) = ctx.dll().pen(dc.pen) else {
         return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
     };
     let byte = |shift: u32| u8::try_from(pen.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
@@ -95,13 +97,13 @@ pub(in crate::win::gdi32) const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
 /// - 前: `target` は用意済み
 /// - 拒む: 帯を読み書きできなければ `End`
 /// - 後: 画素を書く
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn paint_pixel(win: &mut Windows, env: &mut Env<'_>, target: &Target, x: i64, y: i64, color: u32) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn paint_pixel(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, x: i64, y: i64, color: u32) -> Result<(), End> {
     let area = Area { left: x, top: y, right: x.checked_add(1).ok_or(state("図形の画素"))?, bottom: y.checked_add(1).ok_or(state("図形の画素"))? };
     let mode = target.dc.attributes.rop2;
     for part in target.clip.intersect(area).areas() {
-        paint(win, env, &target.pixels, *part, |_, _, old| Ok(rop2(mode, color, old)))?;
+        paint(ctx, &target.pixels, *part, |_, _, old| Ok(rop2(mode, color, old)))?;
     }
     Ok(())
 }
@@ -110,11 +112,11 @@ pub(super) fn paint_pixel(win: &mut Windows, env: &mut Env<'_>, target: &Target,
 /// - 前: `target` は用意済み
 /// - 拒む: 帯を読み書きできなければ `End`
 /// - 後: (x0,y0) から (x1,y1) へ、終点を含まずに進めた画素を色で書く
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn draw_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), color: u32) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn draw_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), color: u32) -> Result<(), End> {
     for (x, y) in line_spots((x0, y0), (x1, y1))? {
-        paint_pixel(win, env, target, x, y, color)?;
+        paint_pixel(ctx, target, x, y, color)?;
     }
     Ok(())
 }
@@ -245,9 +247,9 @@ pub(super) fn wide_pen_spec(api: &'static str, pen: &PenDraw) -> Result<Option<(
 /// - 前: `points` は装置の座標。`pen` は PS_NULL でない
 /// - 拒む: 破線か 6.5 画素以上の太いペン、帯を読み書きできなければ `End`
 /// - 後: 太いか幾何のペンなら、widened outline を WINDING で走査してペンの色と ROP2 で塗り `true`
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn draw_wide_open(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, points: &[(i64, i64)], pen: &PenDraw) -> Result<bool, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn draw_wide_open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: &[(i64, i64)], pen: &PenDraw) -> Result<bool, End> {
     let Some((width, cap, join)) = wide_pen_spec(api, pen)? else {
         return Ok(false);
     };
@@ -259,7 +261,7 @@ pub(super) fn draw_wide_open(win: &mut Windows, env: &mut Env<'_>, api: &'static
         return Err(unsupported(api, "6.5 画素以上の太いペン"));
     };
     let rows = fixed_polygon_rows(&figures, true, 0..i64::from(target.pixels.layout().height()));
-    fill_fixed_rows_pattern(win, env, target, &rows, &Pattern::Solid(pen.color))?;
+    fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))?;
     Ok(true)
 }
 
@@ -269,11 +271,11 @@ pub(super) fn draw_wide_open(win: &mut Windows, env: &mut Env<'_>, api: &'static
 /// - 前: `figures` は 28.4 の閉じた輪郭。`pen` は PS_NULL でない
 /// - 拒む: 帯を読み書きできなければ `End`
 /// - 後: 輪郭を WINDING で走査し、DC の ROP2 で塗る
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn fill_wide_figures(win: &mut Windows, env: &mut Env<'_>, target: &Target, figures: &[Vec<(i64, i64)>], pen: &PenDraw) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn fill_wide_figures(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, figures: &[Vec<(i64, i64)>], pen: &PenDraw) -> Result<(), End> {
     let rows = fixed_polygon_rows(figures, true, 0..i64::from(target.pixels.layout().height()));
-    fill_fixed_rows_pattern(win, env, target, &rows, &Pattern::Solid(pen.color))
+    fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))
 }
 
 /// 太い PS_INSIDEFRAME の矩形の枠の行ごとの区間。
@@ -323,12 +325,12 @@ pub(super) fn inside_frame_rows(target: &Target, l: i64, t: i64, r: i64, b: i64,
 /// - 前: `area` は空でない装置の座標の矩形。`width` は 28.4 のペンの幅。`pen` は PS_INSIDEFRAME
 /// - 拒む: 6.5 画素以上の太いペン、座標の計算か帯の読み書きが失敗すれば `End`
 /// - 後: 中をブラシで、枠をペンの色と ROP2 で塗る
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn draw_insideframe_rectangle(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, pen: &PenDraw, width: i64) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, pen: &PenDraw, width: i64) -> Result<(), End> {
     let (l, t, r, b) = (area.left, area.top, area.right, area.bottom);
     let pen_width = width.checked_div(16).ok_or(state("ペンの幅"))?;
-    let brush = selected_brush(win, &target.dc)?;
+    let brush = selected_brush(ctx, &target.dc)?;
     if !matches!(brush, Brush::Hollow) {
         let area = Area {
             left: l.saturating_add(pen_width),
@@ -336,7 +338,7 @@ pub(super) fn draw_insideframe_rectangle(win: &mut Windows, env: &mut Env<'_>, a
             right: r.saturating_sub(pen_width),
             bottom: b.saturating_sub(pen_width),
         };
-        fill_shape(win, env, api, target, area, brush)?;
+        fill_shape(ctx, api, target, area, brush)?;
     }
     let width_px = r.saturating_sub(l);
     let height_px = b.saturating_sub(t);
@@ -358,10 +360,10 @@ pub(super) fn draw_insideframe_rectangle(win: &mut Windows, env: &mut Env<'_>, a
         figures = Some(wide::widen_open_fixed(&[(x0, y), (x1, y)], width, wide::Cap::Flat, wide::Join::Miter).ok_or(unsupported(api, "6.5 画素以上の太いペン"))?);
     }
     if let Some(figures) = figures {
-        fill_wide_figures(win, env, target, &figures, pen)?;
+        fill_wide_figures(ctx, target, &figures, pen)?;
     } else {
         let rows = inside_frame_rows(target, l, t, r, b, pen_width);
-        fill_fixed_rows_pattern(win, env, target, &rows, &Pattern::Solid(pen.color))?;
+        fill_fixed_rows_pattern(ctx, target, &rows, &Pattern::Solid(pen.color))?;
     }
     Ok(())
 }
@@ -373,9 +375,9 @@ pub(super) fn draw_insideframe_rectangle(win: &mut Windows, env: &mut Env<'_>, a
 /// - 前: `target` は用意済み
 /// - 拒む: `line_spots` か帯を読み書きできなければ `End`
 /// - 後: 画素を線の種類で書き、破線なら DC の位相を進める
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn draw_styled_line(win: &mut Windows, env: &mut Env<'_>, target: &Target, dc: u32, (x0, y0): (i64, i64), (x1, y1): (i64, i64), pen: &PenDraw) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: u32, (x0, y0): (i64, i64), (x1, y1): (i64, i64), pen: &PenDraw) -> Result<(), End> {
     let spots = line_spots((x0, y0), (x1, y1))?;
     let pattern = dash_pattern(pen.style);
     if pen.style == 5 {
@@ -385,7 +387,7 @@ pub(super) fn draw_styled_line(win: &mut Windows, env: &mut Env<'_>, target: &Ta
     if pattern.is_empty() {
         // 実線 (PS_INSIDEFRAME は線では実線と同じ)。
         for (x, y) in spots {
-            paint_pixel(win, env, target, x, y, pen.color)?;
+            paint_pixel(ctx, target, x, y, pen.color)?;
         }
         return Ok(());
     }
@@ -400,13 +402,13 @@ pub(super) fn draw_styled_line(win: &mut Windows, env: &mut Env<'_>, target: &Ta
     for (index, (x, y)) in spots.iter().enumerate() {
         let phase = start.saturating_add(u32::try_from(index).unwrap_or(u32::MAX));
         if dash_lit(pattern, phase) {
-            paint_pixel(win, env, target, *x, *y, pen.color)?;
+            paint_pixel(ctx, target, *x, *y, pen.color)?;
         } else if mode == 2 && gaps_have_background {
-            paint_pixel(win, env, target, *x, *y, back)?;
+            paint_pixel(ctx, target, *x, *y, back)?;
         }
     }
     let steps = u32::try_from(spots.len()).unwrap_or(u32::MAX);
-    if let Some(current) = win.gdi32.dc_state_mut(Hgdi(dc)) {
+    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
         current.attributes.dash = start.saturating_add(steps);
     }
     Ok(())
@@ -423,24 +425,23 @@ pub(super) fn draw_styled_line(win: &mut Windows, env: &mut Env<'_>, target: &Ta
 /// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で線を引き位置を終点にして TRUE。DC が NULL なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn line_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LineTo";
-    let [dc, x, y] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, API, dc)?;
-    let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
+    let target = draw_target(ctx, API, dc)?;
+    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
     let (x0, y0) = target.dc.device(target.dc.attributes.position[0], target.dc.attributes.position[1]);
     let (x1, y1) = target.dc.device(x.cast_signed(), y.cast_signed());
-    let wide = pen.style & 0xF != 5 && draw_wide_open(win, env, API, &target, &[(x0, y0), (x1, y1)], &pen)?;
+    let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &[(x0, y0), (x1, y1)], &pen)?;
     if !wide {
-        draw_styled_line(win, env, &target, dc, (x0, y0), (x1, y1), &pen)?;
+        draw_styled_line(ctx, &target, dc, (x0, y0), (x1, y1), &pen)?;
     }
     // 位置を終点に (装置の座標ではなく論理のまま)。
-    if let Some(current) = win.gdi32.dc_state_mut(Hgdi(dc)) {
+    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
         current.attributes.position = [x.cast_signed(), y.cast_signed()];
     }
     Ok(Reply::Return(TRUE))
@@ -452,26 +453,25 @@ pub(in crate::win::gdi32) fn line_to(win: &mut Windows, env: &mut Env<'_>, _: At
 /// - 前: なし
 /// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
 /// - 後: 点が 2 つ未満なら FALSE。そうでなければ隣り合う点をペンで結んで TRUE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 点の列を読むために借りるか、`draw_line` に従う
-pub(in crate::win::gdi32) fn polyline(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`draw_line` に従う
+pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "Polyline";
-    let [dc, points, count] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
     if count < 2 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, API, dc)?;
-    let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
-    let spots = read_points(win, env, API, &target, points, count)?;
-    let wide = pen.style & 0xF != 5 && draw_wide_open(win, env, API, &target, &spots, &pen)?;
+    let target = draw_target(ctx, API, dc)?;
+    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
+    let spots = read_points(ctx, API, &target, points, count)?;
+    let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &spots, &pen)?;
     if !wide {
         let mut iter = spots.iter();
         let mut prev = *iter.next().ok_or(state("点の列"))?;
         for next in iter {
-            draw_styled_line(win, env, &target, dc, prev, *next, &pen)?;
+            draw_styled_line(ctx, &target, dc, prev, *next, &pen)?;
             prev = *next;
         }
     }
@@ -484,34 +484,33 @@ pub(in crate::win::gdi32) fn polyline(win: &mut Windows, env: &mut Env<'_>, _: A
 /// - 前: なし
 /// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
 /// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 点の列を読むために借りるか、`draw_line` に従う
-pub(in crate::win::gdi32) fn polyline_to(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`draw_line` に従う
+pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PolylineTo";
-    let [dc, points, count] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
     if count < 1 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, API, dc)?;
-    let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
-    let spots = read_points(win, env, API, &target, points, count)?;
+    let target = draw_target(ctx, API, dc)?;
+    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
+    let spots = read_points(ctx, API, &target, points, count)?;
     let start = target.dc.attributes.position;
     let (sx, sy) = target.dc.device(start[0], start[1]);
     let mut whole = vec![(sx, sy)];
     whole.extend(spots.iter().copied());
-    let wide = pen.style & 0xF != 5 && draw_wide_open(win, env, API, &target, &whole, &pen)?;
+    let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &whole, &pen)?;
     if !wide {
         let mut prev = (sx, sy);
         for next in spots.iter() {
-            draw_styled_line(win, env, &target, dc, prev, *next, &pen)?;
+            draw_styled_line(ctx, &target, dc, prev, *next, &pen)?;
             prev = *next;
         }
     }
     // 位置は最後の点の論理の座標。
     let last_index = count.checked_sub(1).ok_or(state("点の列"))?;
-    set_position_to_point(win, env, API, dc, points, last_index)?;
+    set_position_to_point(ctx, API, dc, points, last_index)?;
     Ok(Reply::Return(TRUE))
 }

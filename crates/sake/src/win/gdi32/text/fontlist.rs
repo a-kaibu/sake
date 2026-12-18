@@ -20,9 +20,11 @@ use kome::ThreadId;
 use crate::win::gdi32::api::dc_ref_of;
 use crate::end::End;
 use crate::run::CodePage;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::{Env, Reply, Windows, state};
+use crate::win::{Reply, state};
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 include!(concat!(env!("OUT_DIR"), "/fontlist_table.rs"));
 
@@ -125,16 +127,16 @@ impl Listed {
 /// - 前: なし
 /// - 拒む: 表に無い番号なら `End`
 /// - 後: 残りが在れば次の書体で呼び戻しを呼び (列挙を `thread` の列に戻す)、無ければ `last` @test(sake::fontenum fontenum::the_default_host_matches_windows)
-/// - 変える: win.gdi32
-/// - 失敗: 変えうる win.gdi32 — 列挙を外した後で止まる
-fn next(win: &mut Windows, thread: ThreadId, mut walk: Walk, last: u32) -> Result<Reply, End> {
+/// - 変える: gdi
+/// - 失敗: 何も変えない
+fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: Walk, last: u32) -> Result<Reply, End> {
     let Some(index) = walk.rest.pop() else {
         return Ok(Reply::Return(last));
     };
-    let listed = rows_of(win.core.code_page).get(usize::from(index)).ok_or(state("書体の表に無い番号"))?;
+    let listed = rows_of(page).get(usize::from(index)).ok_or(state("書体の表に無い番号"))?;
     let args = vec![Arg::Block(listed.enum_log_font()), Arg::Block(listed.metrics()), Arg::Value(listed.kind), Arg::Value(walk.data)];
     let target = walk.proc_addr;
-    win.gdi32.fonts_walking.entry(thread).or_default().push(walk);
+    gdi.fonts_walking.entry(thread).or_default().push(walk);
     Ok(Reply::Call(Callback { target, args, then: Then::Fonts }))
 }
 
@@ -144,14 +146,14 @@ fn next(win: &mut Windows, thread: ThreadId, mut walk: Walk, last: u32) -> Resul
 /// - 前: なし
 /// - 拒む: `thread` に途中の列挙が無ければ `End`。`next` の拒むもの
 /// - 後: 呼び戻しが 0 なら列挙を終えて 0、他は次の書体へ (最後なら呼び戻しの答え) @test(sake::fontenum fontenum::the_default_host_matches_windows)
-/// - 変える: win.gdi32
-/// - 失敗: 変えうる win.gdi32 — 列挙を外した後で止まる
-pub(crate) fn returned(win: &mut Windows, thread: ThreadId, result: u32) -> Result<Reply, End> {
-    let walk = win.gdi32.fonts_walking.get_mut(&thread).and_then(Vec::pop).ok_or(state("途中の書体の列挙が無い"))?;
+/// - 変える: gdi
+/// - 失敗: 変えうる gdi — 列挙を外した後で止まる
+pub(crate) fn returned(gdi: &mut Gdi, page: CodePage, thread: ThreadId, result: u32) -> Result<Reply, End> {
+    let walk = gdi.fonts_walking.get_mut(&thread).and_then(Vec::pop).ok_or(state("途中の書体の列挙が無い"))?;
     if result == 0 {
         return Ok(Reply::Return(0));
     }
-    next(win, thread, walk, result)
+    next(gdi, page, thread, walk, result)
 }
 
 /// ANSI のコードページの Windows で測った書体の表。
@@ -189,11 +191,12 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 /// - 前: なし
 /// - 拒む: DC でないハンドル、読めない LOGFONTA、NUL の無い名前、測っていない文字集合と名前の組なら `End`
 /// - 後: 測った組の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::fontenum fontenum::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる win.gdi32 — 列挙を積んだ後で止まる
-fn enum_font_families_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, font, proc_addr, data, _flags]: [u32; 5]) -> Result<Reply, End> {
-    dc_ref_of(win, API, dc)?;
-    let Ok(bytes) = abi::read_value::<[u8; LOGFONT_LEN]>(win.core.process, env, Va::new(font)).or_raise(at)? else {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
+fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, data, _flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
+    dc_ref_of(ctx.dll(), API, dc)?;
+    let Ok(bytes) = abi::read_value::<[u8; LOGFONT_LEN]>(ctx.core().process, ctx.env(), Va::new(font)).or_raise(at)? else {
         return Err(unsupported(API, "読めない LOGFONTA"));
     };
     let charset = bytes.get(CHARSET_AT).copied().unwrap_or_default();
@@ -201,8 +204,9 @@ fn enum_font_families_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, fo
     let Some(end) = face.iter().position(|&byte| byte == 0) else {
         return Err(unsupported(API, "NUL の無い名前"));
     };
-    let rows = measured(win.core.code_page, charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, "測っていない文字集合と名前の組"))?;
+    let rows = measured(ctx.core().code_page, charset, face.get(..end).unwrap_or_default()).ok_or(unsupported(API, "測っていない文字集合と名前の組"))?;
     let mut rest = rows.to_vec();
     rest.reverse();
-    next(win, at.thread, Walk { proc_addr, data, rest }, NOTHING)
+    let (gdi, core, _) = ctx.parts();
+    next(gdi, core.code_page, at.thread, Walk { proc_addr, data, rest }, NOTHING)
 }

@@ -1,22 +1,24 @@
 //! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt・StretchDIBits・SetDIBitsToDevice。
 
 use super::*;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 転送元を使う ROP、DC でない、負の大きさ、`fill` の拒むものは `End`
 /// - 後: 論理の矩形を選んだブラシと ROP で塗って TRUE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — `fill` に従う
-pub(in crate::win::gdi32) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, x, y, width, height, rop]: [u32; 6]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `fill` に従う
+pub(in crate::win::gdi32) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, rop): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PatBlt";
     let code = rop_code(rop);
     if uses_source(code) {
         return Err(unsupported(API, "転送元を使う ROP"));
     }
-    let target = draw_target(win, API, dc)?;
+    let target = draw_target(ctx, API, dc)?;
     let area = area(API, &target.dc, x, y, width, height)?;
-    fill(win, env, API, &target, area, selected_brush(win, &target.dc)?, code)?;
+    fill(ctx, API, &target, area, selected_brush(ctx, &target.dc)?, code)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -55,12 +57,12 @@ pub(super) struct BlitInput {
 /// - 後: 転送先と転送元の面と、矩形と、転送元の位置のずらしと、パターン
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn blit_input(win: &Windows, api: &'static str, args: [u32; 8], use_pattern: bool) -> Result<BlitInput, End> {
+pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 8], use_pattern: bool) -> Result<BlitInput, End> {
     let [dc, x, y, width, height, source_dc, source_x, source_y] = args;
-    let target = draw_target(win, api, dc)?;
+    let target = draw_target(ctx, api, dc)?;
     let area = area(api, &target.dc, x, y, width, height)?;
-    let brush = selected_brush(win, &target.dc)?;
-    let source = target_of_source(win, api, source_dc)?;
+    let brush = selected_brush(ctx, &target.dc)?;
+    let source = target_of_source(ctx, api, source_dc)?;
     let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     if mono(&source.pixels) != mono(&target.pixels) {
         return Err(unsupported(api, "白黒のビットマップと色の面の間の転送 (文字と背景の色で変える)"));
@@ -75,16 +77,15 @@ pub(super) fn blit_input(win: &Windows, api: &'static str, args: [u32; 8], use_p
 /// - 前: なし
 /// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
-pub(in crate::win::gdi32) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 9]) -> Result<Reply, End> {
+pub(in crate::win::gdi32) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, source_x, source_y, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "BitBlt";
-    let [dc, x, y, width, height, source_dc, source_x, source_y, rop] = args;
-    let Some((code, input)) = blit_entry(win, env, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
+    let Some((code, input)) = blit_entry(ctx, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
         return Ok(Reply::Return(TRUE));
     };
-    blit(win, env, API, &input.target, input.area, (&input.source.pixels, input.shift), (code, &input.pat))?;
+    blit(ctx, API, &input.target, input.area, (&input.source.pixels, input.shift), (code, &input.pat))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -94,14 +95,14 @@ pub(in crate::win::gdi32) fn bit_blt(win: &mut Windows, env: &mut Env<'_>, _: At
 /// - 前: なし
 /// - 拒む: `blit_input`・`fill` の拒むもの
 /// - 後: 転送元を使う番号なら番号と入力。使わない番号なら塗りつぶして `None` (呼び出し側は TRUE で返る)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(super) fn blit_entry(win: &mut Windows, env: &mut Env<'_>, api: &'static str, rop: u32, args: [u32; 8]) -> Result<Option<(u8, BlitInput)>, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn blit_entry(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rop: u32, args: [u32; 8]) -> Result<Option<(u8, BlitInput)>, End> {
     let code = rop_code(rop);
-    let input = blit_input(win, api, args, uses_pattern(code))?;
+    let input = blit_input(ctx, api, args, uses_pattern(code))?;
     if !uses_source(code) {
-        let brush = selected_brush(win, &input.target.dc)?;
-        fill(win, env, api, &input.target, input.area, brush, code)?;
+        let brush = selected_brush(ctx, &input.target.dc)?;
+        fill(ctx, api, &input.target, input.area, brush, code)?;
         return Ok(None);
     }
     Ok(Some((code, input)))
@@ -113,16 +114,16 @@ pub(super) fn blit_entry(win: &mut Windows, env: &mut Env<'_>, api: &'static str
 /// - 前: なし
 /// - 拒む: 転送元のビットマップの外を含む転送、`source_pixels` の拒むものなら `End`
 /// - 後: clip と重なる矩形ごとに、その矩形と、`shift` だけずらした転送元の画素を転送先の形式にして全て読んだ並び
-/// - 変える: env
-/// - 失敗: 変えうる env
-pub(super) fn read_blit_parts(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, (source, (dx, dy)): (&Pixels, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, (dx, dy)): (&Pixels, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End> {
     let mut parts = Vec::new();
     for part in target.clip.intersect(area).areas() {
         let from = part.shift(dx, dy);
         if from.intersect(source.layout().bounds()) != from {
             return Err(unsupported(api, "転送元のビットマップの外を含む転送"));
         }
-        parts.push((*part, source_pixels(win, env, api, source, from, &target.pixels)?));
+        parts.push((*part, source_pixels(ctx, api, source, from, &target.pixels)?));
     }
     Ok(parts)
 }
@@ -133,14 +134,14 @@ pub(super) fn read_blit_parts(win: &mut Windows, env: &mut Env<'_>, api: &'stati
 /// - 前: なし
 /// - 拒む: 転送元のビットマップの外を含む転送、`source_pixels` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: clip と重なる矩形ごとに、`shift` だけずらした転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書く
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
-pub(super) fn blit(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, area: Area, (source, (dx, dy)): (&Pixels, (i64, i64)), (code, pat): (u8, &Pattern)) -> Result<(), End> {
-    let parts = read_blit_parts(win, env, api, target, area, (source, (dx, dy)))?;
+pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, (dx, dy)): (&Pixels, (i64, i64)), (code, pat): (u8, &Pattern)) -> Result<(), End> {
+    let parts = read_blit_parts(ctx, api, target, area, (source, (dx, dy)))?;
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
-        paint(win, env, &target.pixels, part, |x, y, old| Ok(rop3(code, pat.at(x, y), next.next().ok_or(state("転送元の画素の数"))?, old)))?;
+        paint(ctx, &target.pixels, part, |x, y, old| Ok(rop3(code, pat.at(x, y), next.next().ok_or(state("転送元の画素の数"))?, old)))?;
     }
     Ok(())
 }
@@ -156,12 +157,11 @@ pub(super) fn blit(win: &mut Windows, env: &mut Env<'_>, api: &'static str, targ
 /// - 前: なし
 /// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、白黒でないマスクの DIB、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL、色のマスクなら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
-pub(in crate::win::gdi32) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 12]) -> Result<Reply, End> {
+pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, source_x, source_y, mask, mx, my, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "MaskBlt";
-    let [dc, x, y, width, height, source_dc, source_x, source_y, mask, mx, my, rop] = args;
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
         return Ok(Reply::Return(TRUE));
     }
@@ -169,7 +169,7 @@ pub(in crate::win::gdi32) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: A
         return Ok(Reply::Return(FALSE));
     }
     let [_, _, fore, back] = rop.to_le_bytes();
-    let input = blit_input(win, API, [dc, x, y, width, height, source_dc, source_x, source_y], uses_pattern(fore) || uses_pattern(back))?;
+    let input = blit_input(ctx, API, [dc, x, y, width, height, source_dc, source_x, source_y], uses_pattern(fore) || uses_pattern(back))?;
     let target = input.target;
     let area = input.area;
     let source = input.source;
@@ -179,19 +179,19 @@ pub(in crate::win::gdi32) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: A
     let mask_pixels = if mask == 0 {
         None
     } else {
-        match win.gdi32.bitmap(Hgdi(mask)) {
+        match ctx.dll().bitmap(Hgdi(mask)) {
             Some(Bitmap::Device(device)) if matches!(device.format, Format::Mono) => Some(device.clone()),
             Some(_) => return Ok(Reply::Return(FALSE)),
             None => return Err(unsupported(API, "ビットマップでないマスク")),
         }
     };
     // 転送の矩形の並びごとに、転送元を全部読んでから書く。マスクの位置は転送先の矩形の原点からのずれ。
-    let parts = read_blit_parts(win, env, API, &target, area, (&source.pixels, shift))?;
+    let parts = read_blit_parts(ctx, API, &target, area, (&source.pixels, shift))?;
     let (origin_x, origin_y) = (area.left, area.top);
     let (mx, my) = (i64::from(mx.cast_signed()), i64::from(my.cast_signed()));
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
-        paint(win, env, &target.pixels, part, |x, y, old| {
+        paint(ctx, &target.pixels, part, |x, y, old| {
             let s = next.next().ok_or(state("転送元の画素の数"))?;
             // マスクの画素: 白なら前景、他は背景。面の外は背景とみなす。
             let foreground = mask_pixels.as_ref().is_some_and(|mask| {
@@ -234,11 +234,10 @@ pub(super) fn floor_div(a: i64, b: i64) -> i64 {
 /// - 前: `points` に POINT の 3 つの並びがゲストのメモリにある
 /// - 拒む: DC でないハンドル、読めない points、マスクを使う転送、32 ビットでない面なら `End`
 /// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 10]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, source_dc, sx, sy, swidth, sheight, mask, _mx, _my): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PlgBlt";
-    let [dc, points, source_dc, sx, sy, swidth, sheight, mask, _mx, _my] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
@@ -249,13 +248,13 @@ pub(in crate::win::gdi32) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At
         return Err(unsupported(API, "マスクを使う転送"));
     }
     // 3 つの点を読む: 上左・上右・下左。
-    let target = draw_target(win, API, dc)?;
-    let pts = read_points(win, env, API, &target, points, 3)?;
+    let target = draw_target(ctx, API, dc)?;
+    let pts = read_points(ctx, API, &target, points, 3)?;
     let [(x0, y0), (x1, y1), (x2, y2)] = match pts.as_slice() {
         [a, b, c] => [*a, *b, *c],
         _ => return Err(state("点の並び")),
     };
-    let source = target_of_source(win, API, source_dc)?;
+    let source = target_of_source(ctx, API, source_dc)?;
     if !matches!(source.pixels.layout().depth(), Depth::Rgb32) || !matches!(target.pixels.layout().depth(), Depth::Rgb32) {
         return Err(unsupported(API, "32 ビットでない面"));
     }
@@ -266,7 +265,7 @@ pub(in crate::win::gdi32) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At
     if source_area.intersect(source.pixels.layout().bounds()) != source_area {
         return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
     }
-    let pixels = source_pixels(win, env, API, &source.pixels, source_area, &target.pixels)?;
+    let pixels = source_pixels(ctx, API, &source.pixels, source_area, &target.pixels)?;
     // 逆のアフィン写像を整数の有理数演算で: dst = p0 + (u/sw)(p1-p0) + (v/sh)(p2-p0) を
     // u,v について解くと u = sw·sh·(dx·D - B·dy)/det (切り捨ては床)。実機で測った規則と一致する
     // (guest/gdiplg.golden の shear: ちょうど半分の位置は下へ切り捨て)。
@@ -289,7 +288,7 @@ pub(in crate::win::gdi32) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At
     let bounds = Area { left, top, right: right.checked_add(1).ok_or(state("走査の矩形"))?, bottom: bottom.checked_add(1).ok_or(state("走査の矩形"))? };
     for part in target.clip.intersect(bounds).areas() {
         let part = *part;
-        paint(win, env, &target.pixels, part, |x, y, _old| {
+        paint(ctx, &target.pixels, part, |x, y, _old| {
             let dx = i64::from(x).checked_sub(x0).ok_or(state("画素の位置"))?;
             let dy = i64::from(y).checked_sub(y0).ok_or(state("画素の位置"))?;
             let unum = dx.checked_mul(d).and_then(|xd| b.checked_mul(dy).and_then(|bd| xd.checked_sub(bd))).and_then(|v| v.checked_mul(scale)).ok_or(state("写像の分子"))?;
@@ -318,11 +317,10 @@ pub(in crate::win::gdi32) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, _: At
 /// - 前: `vertices` に TRIVERTEX の並び、`elements` に GRADIENT_RECT の並びがゲストのメモリにある
 /// - 拒む: DC でないハンドル、読めない頂点か要素、三角形の要素、32 ビットでない面なら `End`
 /// - 後: 測った規則で塗って TRUE。DC が NULL・番号が範囲の外・要素か頂点が NULL なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 6]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, (dc, vertices, nvertices, elements, nelements, mode): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GdiGradientFill";
-    let [dc, vertices, nvertices, elements, nelements, mode] = args;
     if dc == 0 || vertices == 0 || elements == 0 {
         return Ok(Reply::Return(FALSE));
     }
@@ -334,7 +332,7 @@ pub(in crate::win::gdi32) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>,
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = vertices.checked_add(u32::try_from(i).ok().and_then(|i| i.checked_mul(16)).ok_or(state("頂点の場所"))?).ok_or(state("頂点の場所"))?;
-        let bytes = abi::read_vec(win.core.process, env, Va::new(addr), 16).or_unsupported(API, "読めない頂点")?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 16).or_unsupported(API, "読めない頂点")?;
         let word = |at: usize| -> Result<u32, End> {
             let pair: [u8; 2] = bytes.get(at..at.checked_add(2).ok_or(state("頂点の並び"))?).and_then(|b| b.try_into().ok()).ok_or(state("頂点の並び"))?;
             Ok(u32::from(u16::from_le_bytes(pair)))
@@ -345,14 +343,14 @@ pub(in crate::win::gdi32) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>,
         };
         verts.push((dword(0)?, dword(4)?, word(8)?, word(10)?, word(12)?, word(14)?));
     }
-    let target = draw_target(win, API, dc)?;
+    let target = draw_target(ctx, API, dc)?;
     if !matches!(target.pixels.layout().depth(), Depth::Rgb32) {
         return Err(unsupported(API, "32 ビットでない面"));
     }
     // 矩形の要素ごとに塗る。
     for i in 0..nelements {
         let addr = elements.checked_add(i.checked_mul(8).ok_or(state("要素の場所"))?).ok_or(state("要素の場所"))?;
-        let bytes = abi::read_vec(win.core.process, env, Va::new(addr), 8).or_unsupported(API, "読めない要素")?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_unsupported(API, "読めない要素")?;
         let pair: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
         let upper = u32::from_le_bytes(pair);
         let pair: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("要素の並び"))?;
@@ -379,7 +377,7 @@ pub(in crate::win::gdi32) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>,
         // 頂点の色は矩形の端ごとに対応する: 上左の頂点が小さい方の端とは限らない。
         for part in target.clip.intersect(area).areas() {
             let part = *part;
-            paint(win, env, &target.pixels, part, |x, y, _old| {
+            paint(ctx, &target.pixels, part, |x, y, _old| {
                 // 位置の比: 横なら x、縦なら y。頂点のどちらが始まりかで向きを決める。
                 let (pos, span, invert) = if mode == 0 {
                     let pos = i64::from(x).checked_sub(left).ok_or(state("位置"))?;
@@ -418,12 +416,11 @@ pub(in crate::win::gdi32) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>,
 /// - 前: なし
 /// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、転送元のビットマップの外を含む転送、4 より大きい伸縮の形、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 転送元を読むために借りるか、前の矩形を書いた後で止まる
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の矩形を全部読んでから転送先を書く
-pub(in crate::win::gdi32) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 11]) -> Result<Reply, End> {
+pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, source_x, source_y, swidth, sheight, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "StretchBlt";
-    let [dc, x, y, width, height, source_dc, source_x, source_y, swidth, sheight, rop] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
@@ -431,7 +428,7 @@ pub(in crate::win::gdi32) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let Some((code, input)) = blit_entry(win, env, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
+    let Some((code, input)) = blit_entry(ctx, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
         return Ok(Reply::Return(TRUE));
     };
     // 転送元の矩形を全部読む。形式の変換は転送先の形式で。
@@ -444,12 +441,12 @@ pub(in crate::win::gdi32) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _
     if swidth != 0 && sheight != 0 && width != 0 && height != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
         return Err(unsupported(API, "転送元のビットマップの外を含む転送"));
     }
-    let pixels = if width != 0 && height != 0 && swidth != 0 && sheight != 0 { source_pixels(win, env, API, &input.source.pixels, srect, &input.target.pixels)? } else { Vec::new() };
+    let pixels = if width != 0 && height != 0 && swidth != 0 && sheight != 0 { source_pixels(ctx, API, &input.source.pixels, srect, &input.target.pixels)? } else { Vec::new() };
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
     let job = ScaledBlit { target: &input.target, area: input.area, pat: &input.pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
-    paint_scaled(win, env, &job)?;
+    paint_scaled(ctx, &job)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -459,12 +456,12 @@ pub(in crate::win::gdi32) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, _
 /// - 前: なし
 /// - 拒む: 行の場所が 32 ビットを越えれば `State`。読めなければ `api` の扱わない使い方。kome の失敗は `End`
 /// - 後: `bits + row * row_bytes` からの `row_bytes` バイト
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-pub(super) fn dib_row(win: &Windows, env: &mut Env<'_>, api: &'static str, bits: u32, row: u32, row_bytes: u32) -> Result<Vec<u8>, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+pub(super) fn dib_row(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, row: u32, row_bytes: u32) -> Result<Vec<u8>, End> {
     let at = row.checked_mul(row_bytes).and_then(|offset| bits.checked_add(offset)).ok_or(state("画素の場所"))?;
     let len = usize::try_from(row_bytes).map_err(|_| state("行の長さ"))?;
-    abi::read_vec(win.core.process, env, Va::new(at), len).or_unsupported(api, "読めない画素")
+    abi::read_vec(ctx.core().process, ctx.env(), Va::new(at), len).or_unsupported(api, "読めない画素")
 }
 
 /// gdi32 の StretchDIBits: メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ規則
@@ -474,20 +471,19 @@ pub(super) fn dib_row(win: &Windows, env: &mut Env<'_>, api: &'static str, bits:
 /// - 前: なし
 /// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、`pattern` の拒むものは `End`
 /// - 後: 成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 画素か見出しを読むために借りるか、帯を借りる
-pub(in crate::win::gdi32) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 13]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
+pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "StretchDIBits";
-    let [dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop] = args;
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let target = draw_target(win, API, dc)?;
+    let target = draw_target(ctx, API, dc)?;
     if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
         return Err(unsupported(API, "白黒と色の混ざった転送"));
     }
     // 見出しを読む。
-    let (src_width, src_height) = read_dib_header(win, env, API, info, usage)?;
+    let (src_width, src_height) = read_dib_header(ctx, API, info, usage)?;
     let image_height = src_height.unsigned_abs();
     let success = image_height;
     // 幅か高さが 0 か負なら何もせず成功 (実機で測った — zero.dw・neg.dw)。
@@ -512,7 +508,7 @@ pub(in crate::win::gdi32) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_
         let scanline = i64::from(ys.cast_signed()).checked_add(sh.checked_sub(1).and_then(|w| w.checked_sub(v)).ok_or(state("走査線"))?).ok_or(state("走査線"))?;
         // メモリの行: 下向きなら走査線のまま、上向きなら裏返す。
         let memory = if top_down { i64::from(image_height).checked_sub(scanline.checked_add(1).ok_or(state("走査線"))?).ok_or(state("走査線"))? } else { scanline };
-        let bytes = dib_row(win, env, API, bits, u32::try_from(memory).map_err(|_| state("画素の場所"))?, row_bytes)?;
+        let bytes = dib_row(ctx, API, bits, u32::try_from(memory).map_err(|_| state("画素の場所"))?, row_bytes)?;
         let mut cx: i64 = 0;
         while cx < sw {
             let col = i64::from(xs.cast_signed()).checked_add(cx).ok_or(state("画素の位置"))?;
@@ -528,14 +524,14 @@ pub(in crate::win::gdi32) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_
     let (dx, dy) = target.dc.device(x.cast_signed(), y.cast_signed());
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
     let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
-    let brush = selected_brush(win, &target.dc)?;
+    let brush = selected_brush(ctx, &target.dc)?;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     if !uses_source(code) {
-        fill(win, env, API, &target, area, brush, code)?;
+        fill(ctx, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));
     }
     let job = ScaledBlit { target: &target, area, pat: &pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
-    paint_scaled(win, env, &job)?;
+    paint_scaled(ctx, &job)?;
     Ok(Reply::Return(success))
 }
 
@@ -549,16 +545,15 @@ pub(in crate::win::gdi32) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_
 /// - 前: なし
 /// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出しは `End`
 /// - 後: 行走用を写して上の式の数を返す。DC が NULL なら 0
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 画素か見出しを読むために借りるか、帯を借りる
-pub(in crate::win::gdi32) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 12]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
+pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, start, lines, bits, info, usage): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetDIBitsToDevice";
-    let [dc, x, y, width, height, xs, ys, start, lines, bits, info, usage] = args;
     if dc == 0 {
         return Ok(Reply::Return(0));
     }
-    let target = draw_target(win, API, dc)?;
-    let (src_width, _) = read_dib_header(win, env, API, info, usage)?;
+    let target = draw_target(ctx, API, dc)?;
+    let (src_width, _) = read_dib_header(ctx, API, info, usage)?;
     // 戻り値: min(start+行数, ys+高さ) - start (0 未満なら 0)。
     let end = start.saturating_add(lines).min(ys.cast_signed().checked_add(height.cast_signed()).and_then(|v| u32::try_from(v).ok()).unwrap_or(0));
     let result = end.saturating_sub(start);
@@ -577,12 +572,12 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(win: &mut Windows, env: &mut 
         let row_y = dy.checked_add(i64::from(from_top)).ok_or(state("行の位置"))?;
         // バッファのメモリの行は scanline - start。
         let memory = scanline.checked_sub(start).ok_or(state("走査線"))?;
-        let bytes = dib_row(win, env, API, bits, memory, row_bytes)?;
+        let bytes = dib_row(ctx, API, bits, memory, row_bytes)?;
         let xoff = i64::from(xs.cast_signed());
         let w = i64::from(width);
         let area = Area { left: dx, top: row_y, right: dx.checked_add(w).ok_or(state("矩形"))?, bottom: row_y.checked_add(1).ok_or(state("矩形"))? };
         for part in target.clip.intersect(area).areas() {
-            paint(win, env, &target.pixels, *part, |px, _, _| {
+            paint(ctx, &target.pixels, *part, |px, _, _| {
                 let col = i64::from(px).checked_sub(dx).and_then(|c| c.checked_add(xoff)).ok_or(state("画素の位置"))?;
                 let offset = usize::try_from(col).ok().and_then(|c| c.checked_mul(4)).ok_or(state("画素の位置"))?;
                 let raw: [u8; 4] = bytes.get(offset..offset.saturating_add(4)).and_then(|part| part.try_into().ok()).unwrap_or([0, 0, 0, 0]);
@@ -600,10 +595,10 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(win: &mut Windows, env: &mut 
 /// - 前: なし
 /// - 拒む: 読めない、BITMAPINFOHEADER 以外、32 ビットの BI_RGB 以外、DIB_PAL_COLORS なら `End`
 /// - 後: (幅, 高さ) を返す
-/// - 変える: env
-/// - 失敗: 変えうる env — 見出しを読むために借りる
-pub(super) fn read_dib_header(win: &Windows, env: &mut Env<'_>, api: &'static str, info: u32, usage: u32) -> Result<(u32, i32), End> {
-    let header = abi::read_vec(win.core.process, env, Va::new(info), 40).or_unsupported(api, "読めない BITMAPINFO")?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 見出しを読むために借りる
+pub(super) fn read_dib_header(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: u32) -> Result<(u32, i32), End> {
+    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), 40).or_unsupported(api, "読めない BITMAPINFO")?;
     let word = |at: usize| header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     if usize::try_from(word(0)) != Ok(40) {
         return Err(unsupported(api, "BITMAPINFOHEADER 以外の見出し"));
@@ -709,16 +704,16 @@ pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32
 /// - 前: `pixels` は sw × sh の並び、`target` は用意済み
 /// - 拒む: 帯を読み書きできなければ `End`
 /// - 後: 転送先の矩形を ROP で書く
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 帯を借りる
-pub(super) fn paint_scaled(win: &mut Windows, env: &mut Env<'_>, job: &ScaledBlit<'_>) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 帯を借りる
+pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> Result<(), End> {
     let ScaledBlit { target, area, pat, code, .. } = *job;
     for part in target.clip.intersect(area).areas() {
         let part = *part;
-        if scale_copy::copy_window(win, job, part) {
+        if scale_copy::copy_window(ctx, job, part) {
             continue;
         }
-        paint(win, env, &target.pixels, part, |px, py, old| {
+        paint(ctx, &target.pixels, part, |px, py, old| {
             let src = scaled_pixel(job, px, py)?;
             Ok(rop3(code, pat.at(px, py), src, old))
         })?;

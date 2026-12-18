@@ -1,6 +1,8 @@
 //! 多角形: 辺の表による走査の塗り、Polygon・PolyPolygon。
 
 use super::*;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 /// X11 型の整数の走査変換で進める多角形の辺。GDI は有理数の交点を毎行求めるのではなく、
 /// 辺の x をこの増分規則で進める (kikizake lines-32 の polygon 60 件と random-34 で実測)。
@@ -96,9 +98,9 @@ pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
 /// - 前: `loops` の頂点は装置の座標
 /// - 拒む: `paint` の拒むものは `End`
 /// - 後: 測った規則で loop を塗る @test(sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — `paint` に従う
-pub(super) fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `paint` に従う
+pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
     let mut buckets: std::collections::BTreeMap<i64, Vec<ScanEdge>> = std::collections::BTreeMap::new();
     let mut ymax = i64::MIN;
     for verts in loops.iter().filter(|verts| verts.len() >= 2) {
@@ -157,7 +159,7 @@ pub(super) fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, l
                 let area = Area { left, top: y, right, bottom: y.saturating_add(1) };
                 for part in target.clip.intersect(area).areas() {
                     let part = *part;
-                    paint(win, env, &target.pixels, part, |px, py, old| Ok(scan_fill_value(target, px, pat.at(px, py), old)))?;
+                    paint(ctx, &target.pixels, part, |px, py, old| Ok(scan_fill_value(target, px, pat.at(px, py), old)))?;
                 }
             }
         }
@@ -181,14 +183,14 @@ pub(super) fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, l
 /// - 前: `verts` は装置の座標
 /// - 拒む: `draw_line` の拒むものは `End`
 /// - 後: 辺を引く @test(sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — `draw_line` に従う
-pub(super) fn draw_loop(win: &mut Windows, env: &mut Env<'_>, target: &Target, verts: &[(i64, i64)], color: u32) -> Result<(), End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `draw_line` に従う
+pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i64, i64)], color: u32) -> Result<(), End> {
     let n = verts.len();
     for i in 0..n {
         let next = if i.checked_add(1) == Some(n) { 0 } else { i.checked_add(1).unwrap_or(0) };
         let (Some(&from), Some(&to)) = (verts.get(i), verts.get(next)) else { continue };
-        draw_line(win, env, target, from, to, color)?;
+        draw_line(ctx, target, from, to, color)?;
     }
     Ok(())
 }
@@ -204,28 +206,27 @@ pub(super) fn draw_loop(win: &mut Windows, env: &mut Env<'_>, target: &Target, v
 /// - 前: `points` に POINT の並びが count だけゲストのメモリにある
 /// - 拒む: DC でない、読めない点、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、頂点が 2 つより少ないなら FALSE
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "Polygon";
-    let [dc, points, count] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
     if count < 2 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, API, dc)?;
+    let target = draw_target(ctx, API, dc)?;
     // 頂点を読んで装置の座標にする。
-    let verts = read_points(win, env, API, &target, points, count)?;
-    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
-    let brush = selected_brush(win, &target.dc)?;
+    let verts = read_points(ctx, API, &target, points, count)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
-    scan_fill(win, env, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
+    scan_fill(ctx, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
     if let Some(color) = frame {
-        draw_loop(win, env, &target, &verts, color)?;
+        draw_loop(ctx, &target, &verts, color)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -236,24 +237,23 @@ pub(in crate::win::gdi32) fn polygon(win: &mut Windows, env: &mut Env<'_>, _: At
 /// - 前: `points` に POINT の並びが合計の数だけ、`counts` に多角形ごとの頂点の数が `npoly` だけゲストのメモリにある
 /// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win
-pub(in crate::win::gdi32) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx
+pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npoly): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PolyPolygon";
-    let [dc, points, counts, npoly] = args;
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
     if npoly < 1 {
         return Ok(Reply::Return(FALSE));
     }
-    let target = draw_target(win, API, dc)?;
+    let target = draw_target(ctx, API, dc)?;
     // 多角形ごとの頂点の数を読む。
     let mut ns = Vec::new();
     let mut total = 0u32;
     for i in 0..npoly {
         let addr = counts.checked_add(i.checked_mul(4).ok_or(state("数の場所"))?).ok_or(state("数の場所"))?;
-        let bytes = abi::read_vec(win.core.process, env, Va::new(addr), 4).or_unsupported(API, "読めない数")?;
+        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 4).or_unsupported(API, "読めない数")?;
         let n = u32::from_le_bytes(<[u8; 4]>::try_from(bytes.as_slice()).map_err(|_| unsupported(API, "読めない数"))?);
         if n < 2 {
             return Err(unsupported(API, "頂点が 2 つより少ない多角形"));
@@ -261,7 +261,7 @@ pub(in crate::win::gdi32) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, 
         total = total.checked_add(n).ok_or(unsupported(API, "多すぎる頂点"))?;
         ns.push(n);
     }
-    let all = read_points(win, env, API, &target, points, total)?;
+    let all = read_points(ctx, API, &target, points, total)?;
     // loop に分ける。
     let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
     let mut at = 0usize;
@@ -270,15 +270,15 @@ pub(in crate::win::gdi32) fn poly_polygon(win: &mut Windows, env: &mut Env<'_>, 
         loops.push(all.iter().skip(at).take(len).copied().collect());
         at = at.saturating_add(len);
     }
-    let frame = pen_frame(win, API, &target.pixels, &target.dc)?;
-    let brush = selected_brush(win, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
-    scan_fill(win, env, &target, &loops, winding, &pat, hollow)?;
+    scan_fill(ctx, &target, &loops, winding, &pat, hollow)?;
     if let Some(color) = frame {
         for verts in &loops {
-            draw_loop(win, env, &target, verts, color)?;
+            draw_loop(ctx, &target, verts, color)?;
         }
     }
     Ok(Reply::Return(TRUE))

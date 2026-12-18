@@ -20,10 +20,12 @@ use crate::win::gdi32::{Life, Object};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::kernel32::codepage::cp932::{self, Invalid};
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 use kome::Resource;
+use crate::win::ctx::Ctx;
+use crate::win::gdi32::Gdi;
 
 /// 論理フォントを作る関数。
 pub static APIS: [Api; 4] = [
@@ -166,9 +168,9 @@ impl Font {
 /// # 契約
 /// - 前: なし
 /// - 後: 一致する登録があれば添字 + 1、無ければ 0 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-fn match_memfont(win: &Windows, face: &[u8]) -> u32 {
+fn match_memfont(ctx: &Ctx<'_, '_, Gdi>, face: &[u8]) -> u32 {
     let want: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
-    for (index, (_, ttf)) in win.gdi32.memfonts.iter().enumerate() {
+    for (index, (_, ttf)) in ctx.dll().memfonts.iter().enumerate() {
         let have: Vec<u8> = ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
         if !have.is_empty() && have == want {
             return u32::try_from(index).unwrap_or(0).saturating_add(1);
@@ -181,19 +183,20 @@ fn match_memfont(win: &Windows, face: &[u8]) -> u32 {
 /// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
 /// - 後: NULL なら NULL (最後のエラーは変えない)。他は LOGFONTA を [`Font::from_logfont`] で覚えた新しいフォントのハンドル。読めなければ access violation @test(the_fonts_scenario_translated_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
-fn create_font_indirect_a(win: &mut Windows, env: &mut Env<'_>, at: At, [logfont]: [u32; 1]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
+fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Result<Reply, End> {
+    let at = ctx.at();
     if logfont == 0 {
         return Ok(Reply::Return(0));
     }
-    let bytes = match abi::read_value::<[u8; 60]>(win.core.process, env, Va::new(logfont)).or_raise(at)? {
+    let bytes = match abi::read_value::<[u8; 60]>(ctx.core().process, ctx.env(), Va::new(logfont)).or_raise(at)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
     let mut font = Font::from_logfont(&bytes);
-    font.memfont = match_memfont(win, &font.face);
-    let handle = win.gdi32.insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
+    font.memfont = match_memfont(ctx, &font.face);
+    let handle = ctx.dll_mut().insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -203,11 +206,10 @@ fn create_font_indirect_a(win: &mut Windows, env: &mut Env<'_>, at: At, [logfont
 /// - 前: なし
 /// - 拒む: 読めない名前、932 の画面で CP932 として正しくない名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
 /// - 後: 高さ・幅・傾き 2 つ・太さの語、BYTE の欄の 8 つの引数の下位のバイト、名前の最初の NUL の前の多くても 31 バイト (NULL は空) の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::createfont createfont::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
-fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
+fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, (height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, name): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateFontA";
-    let [height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, name] = args;
     let low = |value: u32| value.to_le_bytes()[0];
     let marks = u32::from_le_bytes([low(italic), low(underline), low(strike_out), low(char_set)]);
     let shape = u32::from_le_bytes([low(out_precision), low(clip_precision), low(quality), low(pitch_and_family)]);
@@ -215,7 +217,7 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
     if name != 0 {
         for (offset, slot) in (0u32..).zip(face.iter_mut()) {
             let mut byte = [0u8; 1];
-            match abi::read_into(win.core.process, env, Va::new(name.wrapping_add(offset)), &mut byte).or_fault()? {
+            match abi::read_into(ctx.core().process, ctx.env(), Va::new(name.wrapping_add(offset)), &mut byte).or_fault()? {
                 Ok(()) => {}
                 Err(_) => return Err(unsupported(API, "読めない名前")),
             }
@@ -226,11 +228,11 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
         }
     }
     let mut font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face, memfont: 0 };
-    font.memfont = match_memfont(win, &font.face);
-    if win.core.code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
+    font.memfont = match_memfont(ctx, &font.face);
+    if ctx.core().code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, "932 の画面で CP932 として正しくない名前"));
     }
-    let handle = win.gdi32.insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = ctx.dll_mut().insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -240,9 +242,9 @@ fn create_font_a(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32; 14]) -
 /// - 前: なし
 /// - 拒む: 出力先が NULL で 0 と 60 でない大きさ、1 から 26 か 124 より大きい大きさ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら 60。大きさ 0 は何も書かずに 0。60 と 92 は名前の前の 28 バイトと名前を NUL まで書いて 60。他は LOGFONTA (60 バイトより後ろは 0) を大きさの分まで書いて大きさを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-pub(in crate::win::gdi32) fn font_object(win: &Windows, env: &mut Env<'_>, font: &Font, size: u32, out: u32) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+pub(in crate::win::gdi32) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, font: &Font, size: u32, out: u32) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     if out == 0 {
         if size != 0 && size != LOGFONT_LEN {
@@ -262,7 +264,7 @@ pub(in crate::win::gdi32) fn font_object(win: &Windows, env: &mut Env<'_>, font:
     } else {
         (logfont.iter().copied().chain(core::iter::repeat(0)).zip(0..size).map(|(byte, _)| byte).collect(), size)
     };
-    abi::write_bytes(win.core.process, env, Va::new(out), &shown).or_unsupported(API, "書けない出力先")?;
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &shown).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(answer))
 }
 
@@ -275,26 +277,26 @@ pub(in crate::win::gdi32) fn font_object(win: &Windows, env: &mut Env<'_>, font:
 /// - 前: `font` に大きさの分だけゲストのメモリがある
 /// - 拒む: 読めないフォントのバイト列、TrueType でないか読めない表、複合のグリフのあるフォント、NULL の数の出力先、書けない出力先なら `End`
 /// - 後: NULL か大きさ 0 なら NULL。他は登録してハンドルを返し、数にフォントの数 (cp932 のカバレッジがなければ 1、あれば 2) を書く。最後のエラーは変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 読むために借りる
-fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font, size, _reserved, count]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "AddFontMemResourceEx";
     if font == 0 || size == 0 {
         return Ok(Reply::Return(0));
     }
     let len = usize::try_from(size).unwrap_or(0);
-    let bytes = abi::read_vec(win.core.process, env, Va::new(font), len).or_unsupported(API, "読めないフォントのバイト列")?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(font), len).or_unsupported(API, "読めないフォントのバイト列")?;
     let parsed = crate::win::gdi32::text::ttf::parse(&bytes).ok_or(unsupported(API, "TrueType でないか読めない表か複合のグリフのフォント"))?;
     if count == 0 {
         return Err(unsupported(API, "NULL の数の出力先"));
     }
-    let handle = win.gdi32.next_memfont;
-    win.gdi32.next_memfont = win.gdi32.next_memfont.wrapping_add(1);
+    let handle = ctx.dll().next_memfont;
+    ctx.dll_mut().next_memfont = ctx.dll_mut().next_memfont.wrapping_add(1);
     // 実機では cp932 のカバレッジを持つこのフォントで、登録数が 2 になる
     // (charset つきの face が別に数えられる。guest/gdifont.golden)。
     let count_value: u32 = if parsed.os2.map(|os2| os2.cp932).unwrap_or(false) { 2 } else { 1 };
-    win.gdi32.memfonts.push((handle, parsed));
-    abi::write_bytes(win.core.process, env, Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, "書けない出力先")?;
+    ctx.dll_mut().memfonts.push((handle, parsed));
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, "書けない出力先")?;
     Ok(Reply::Return(handle))
 }
 
@@ -304,11 +306,11 @@ fn add_font_mem_resource_ex(win: &mut Windows, env: &mut Env<'_>, _at: At, [font
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: 登録のあるハンドルなら外して TRUE。無ければ FALSE。最後のエラーは変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
-/// - 変える: win
-/// - 失敗: 変えうる win — なし
-fn remove_font_mem_resource_ex(win: &mut Windows, _env: &mut Env<'_>, _at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
-    if let Some(at) = win.gdi32.memfonts.iter().position(|(h, _)| *h == handle) {
-        win.gdi32.memfonts.remove(at);
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — なし
+fn remove_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (u32,)) -> Result<Reply, End> {
+    if let Some(at) = ctx.dll().memfonts.iter().position(|(h, _)| *h == handle) {
+        ctx.dll_mut().memfonts.remove(at);
         return Ok(Reply::Return(TRUE));
     }
     Ok(Reply::Return(FALSE))
