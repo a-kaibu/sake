@@ -34,7 +34,7 @@ fn user_rect_geometry() {
     assert_eq!((i64::from(w), i64::from(h)), (width, height));
     let dx = i64::from(x) - i64::from(left);
     let dy = i64::from(y) - i64::from(top);
-    assert_eq!(rect.contains(Point { x, y }), (0..width).contains(&dx) && (0..height).contains(&dy));
+    assert_eq!(rect.contains(x, y), (0..width).contains(&dx) && (0..height).contains(&dy));
 }
 
 /// 枠を付けた四辺の変位。様式から幅を選ぶ処理は別の全数試験で確かめる。
@@ -95,7 +95,7 @@ fn user_monitor_overlap() {
     let [left, top, right, bottom]: [i32; 4] = kani::any();
     let rect = Rect { left, top, right, bottom };
     let inside = left.cast_unsigned() < 1024 && top.cast_unsigned() < 768;
-    assert_eq!(monitors::screen().contains(Point { x: left, y: top }), inside);
+    assert_eq!(monitors::screen().contains(left, top), inside);
     let (l, r) = (left.clamp(0, 1024), right.clamp(0, 1024));
     let (t, b) = (top.clamp(0, 768), bottom.clamp(0, 768));
     let overlap = l < r && t < b;
