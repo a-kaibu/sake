@@ -15,16 +15,18 @@
 //! 測っていない使い方 (他の欄と種類、NULL の名前、メニューの行そのものへ差し込むこと、大きさの誤りとメニューでないハンドルの組、
 //! NULL の入れ物と 0 でない大きさ (実機は例外)、1252 の表に無い他の文字、932 で CP932 として正しくない名前など) は `Unsupported`。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use crate::win::user32::menu::{Item, Target};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::kernel32::codepage::cp932::{self, Invalid};
 use crate::win::kernel32::codepage::{ansi, western, western_unit};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 
 /// 項目を差し込む・名前を読む関数。
 pub static APIS: [Api; 2] = [
@@ -81,26 +83,27 @@ fn narrow(text: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 /// # 契約
 /// - 前: なし
 /// - 後: どれかのウィンドウのメニューのハンドルなら `true` @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
-fn is_bar(win: &Windows, menu: u32) -> bool {
-    win.user32.windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
+fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
+    ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組、MIIM_ID | MIIM_TYPE の他の欄、MFT_STRING の他の種類、16 ビットを超える番号、NULL・読めない・長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
 /// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後)、位置の前 (範囲の外なら最後) に、名前 (cch は見ない) と番号の項目を足して TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
-/// - 変える: env, win.user32
-/// - 失敗: 変えうる env — 読むか最後のエラーを書く途中で止まる。メニューは変えない
-fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, by_position, info]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる。メニューは変えない
+fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let _at = ctx.at();
     const API: &str = "InsertMenuItemA";
-    let Ok([size, mask, kind, _, id, _, _, _, _, name, _]) = abi::read_value::<[u32; INFO_WORDS]>(win.core.process, env, Va::new(info)).or_fault()? else {
+    let Ok([size, mask, kind, _, id, _, _, _, _, name, _]) = abi::read_value::<[u32; INFO_WORDS]>(ctx.core().process, ctx.env(), Va::new(info)).or_fault()? else {
         return Err(unsupported(API, "読めない MENUITEMINFOA"));
     };
-    if let Some(reply) = crate::win::user32::menu::state::refuse_size(win, env, at, API, menu, size)? {
+    if let Some(reply) = crate::win::user32::menu::state::refuse_size(ctx, API, menu, size)? {
         return Ok(reply);
     }
-    if win.user32.menus.get(menu).is_none() {
-        return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, FALSE);
+    if ctx.dll().menus.get(menu).is_none() {
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
     if mask != MIIM_ID_TYPE {
         return Err(unsupported(API, "MIIM_ID | MIIM_TYPE の他の欄"));
@@ -112,22 +115,22 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
     if name == 0 {
         return Err(unsupported(API, "NULL の名前"));
     }
-    let bytes = match abi::read_c_string(win.core.process, env, Va::new(name), NAME_LIMIT).or_fault()? {
+    let bytes = match abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_LIMIT).or_fault()? {
         Ok(Some(bytes)) => bytes,
         Ok(None) | Err(_) => return Err(unsupported(API, "読めないか長すぎる名前")),
     };
-    let text = wide(&bytes, win.core.code_page).ok_or(unsupported(API, "932 で CP932 として正しくない名前"))?;
+    let text = wide(&bytes, ctx.core().code_page).ok_or(unsupported(API, "932 で CP932 として正しくない名前"))?;
     let (owner, index) = if by_position == FALSE {
         let wanted = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
-        win.user32.menus.find_command(menu, wanted).flatten().unwrap_or((menu, usize::MAX))
+        ctx.dll().menus.find_command(menu, wanted).flatten().unwrap_or((menu, usize::MAX))
     } else {
         (menu, usize::try_from(item).unwrap_or(usize::MAX))
     };
-    if is_bar(win, owner) {
+    if is_bar(ctx, owner) {
         return Err(unsupported(API, "メニューの行そのものへ差し込む"));
     }
     let entry = Item { checked: false, grayed: false, target: Target::Command(id), text, measured: false };
-    win.user32.menus.insert_item(owner, index, entry).ok_or(unsupported(API, "壊したメニュー"))?;
+    ctx.dll_mut().menus.insert_item(owner, index, entry).ok_or(unsupported(API, "壊したメニュー"))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -135,11 +138,12 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
 /// - 前: なし
 /// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、メニューでないハンドル、16 ビットを超える番号、NULL の入れ物と 0 でない大きさ、負の大きさ、[`narrow`] の拒む名前、kome の失敗なら `End`
 /// - 後: 大きさ 0 なら何も書かずに名前の ANSI のバイトの数。他は大きさ - 1 バイトまでの名前と NUL を書いて書いたバイトの数 (最後のエラーは変えない)。無い番号と範囲の外の位置は入れ物の初めに NUL を書いて 0 と ERROR_MENU_ITEM_NOT_FOUND。書けなければ access violation @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書くか最後のエラーを書く途中で止まる
-fn get_menu_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, out, size, flags]: [u32; 5]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
+fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "GetMenuStringA";
-    let menus = &win.user32.menus;
+    let menus = &ctx.dll().menus;
     if menus.get(menu).is_none() {
         return Err(unsupported(API, "メニューでないハンドル"));
     }
@@ -158,20 +162,20 @@ fn get_menu_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, 
     let Some(entry) = found.and_then(|(owner, index)| menus.get(owner).and_then(|owner| owner.items.get(index))) else {
         if out != 0
             && size != 0
-            && let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(out), &[0]).or_raise(at)?
+            && let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &[0]).or_raise(at)?
         {
             return Ok(reply);
         }
-        return win.fail(env, at.thread, WinError::MENU_ITEM_NOT_FOUND, 0);
+        return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, 0);
     };
-    let text = narrow(&entry.text, win.core.code_page).ok_or(unsupported(API, "ANSI にできない名前"))?;
+    let text = narrow(&entry.text, ctx.core().code_page).ok_or(unsupported(API, "ANSI にできない名前"))?;
     if size == 0 {
         return Ok(Reply::Return(u32::try_from(text.len()).map_err(|_| unsupported(API, "長すぎる名前"))?));
     }
     let shown = text.get(..size.saturating_sub(1).min(text.len())).unwrap_or_default();
     let mut bytes = shown.to_vec();
     bytes.push(0);
-    if let Err(reply) = abi::write_bytes(win.core.process, env, Va::new(out), &bytes).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(u32::try_from(shown.len()).map_err(|_| unsupported(API, "長すぎる名前"))?))

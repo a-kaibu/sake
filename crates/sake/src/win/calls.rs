@@ -193,7 +193,8 @@ impl Windows {
                 if matches!(outcome, WaitOutcome::Interrupted) {
                     return Err(state("中断を受け付けない待機が中断された"));
                 }
-                let reply = user32::msg::retrieve(self, env, thread, msg, filter)?;
+                let eip = self.cpu(thread).map_or(0, |cpu| cpu.eip);
+                let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, msg, filter)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Transfer { io, error, fault, settled, file: _, direction: _, count: _ } => {
@@ -306,7 +307,7 @@ impl Windows {
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(self, env, entry.id, alive)?;
         let (queue, props) = self.user32.thread_exited(thread);
-        super::user32::atoms::release_props(self, &props);
+        super::user32::atoms::release_props(&mut self.kernel32.atoms, &props);
         if alive {
             if let Some(queue) = queue {
                 env.kernel.release_object(self.core.process, queue.wake)?;

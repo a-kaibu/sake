@@ -8,16 +8,18 @@
 //! 測っていない使い方 (見えるウィンドウのある列挙: 活性化で Z 順が変わる、作成か破棄の途中のウィンドウ、
 //! 呼び返しの中で壊されて次に来るはずのウィンドウ) は `Unsupported`。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use kome::ThreadId;
 
 use super::{Hwnd, Life};
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows, state};
+use crate::win::{Reply, state};
 
 /// 最上位のウィンドウの列挙の関数。
 pub static APIS: [Api; 2] = [
@@ -41,18 +43,18 @@ pub struct Enumeration {
 /// - 前: なし
 /// - 拒む: 次に呼ぶウィンドウが壊されていれば `Unsupported`
 /// - 後: 残りが在れば次のウィンドウで呼び返しを呼び (列挙を `thread` の列に戻す)、無ければ TRUE @test(sake::krkrmisc krkrmisc::the_default_host_matches_windows)
-/// - 変える: win.user32
-/// - 失敗: 変えうる win.user32 — 列挙を外した後で止まる
-fn next(win: &mut Windows, thread: ThreadId, mut enumeration: Enumeration) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列挙を外した後で止まる
+fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumeration) -> Result<Reply, End> {
     let Some(hwnd) = enumeration.rest.pop() else {
         return Ok(Reply::Return(TRUE));
     };
-    if !win.user32.windows.contains_key(&hwnd) {
+    if !ctx.dll().windows.contains_key(&hwnd) {
         return Err(unsupported(API, "呼び返しの中で壊されたウィンドウ"));
     }
     let args = vec![Arg::Value(hwnd.0), Arg::Value(enumeration.data)];
     let target = enumeration.proc_addr;
-    win.user32.enumerations.entry(thread).or_default().push(enumeration);
+    ctx.dll_mut().enumerations.entry(thread).or_default().push(enumeration);
     Ok(Reply::Call(Callback { target, args, then: Then::Enumerate }))
 }
 
@@ -60,12 +62,13 @@ fn next(win: &mut Windows, thread: ThreadId, mut enumeration: Enumeration) -> Re
 /// - 前: なし
 /// - 拒む: 見えるウィンドウ、作成か破棄の途中のウィンドウがあれば `Unsupported`
 /// - 後: このプロセスのウィンドウを新しい順に呼び返しへ渡す (無ければ呼ばずに TRUE)。最後のエラーは変えない @test(sake::krkrmisc krkrmisc::the_default_host_matches_windows)
-/// - 変える: win.user32
-/// - 失敗: 変えうる win.user32 — 列挙を積んだ後で止まる
-fn enum_windows(win: &mut Windows, _: &mut Env<'_>, at: At, [proc_addr, data]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
+fn enum_windows(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     // ハンドルは作った順に大きくなるので、小さい順に並べて後ろから取ると新しい順。
-    let mut rest = Vec::with_capacity(win.user32.windows.len());
-    for (hwnd, window) in &win.user32.windows {
+    let mut rest = Vec::with_capacity(ctx.dll().windows.len());
+    for (hwnd, window) in &ctx.dll().windows {
         if window.visible {
             return Err(unsupported(API, "見えるウィンドウのある列挙"));
         }
@@ -74,7 +77,7 @@ fn enum_windows(win: &mut Windows, _: &mut Env<'_>, at: At, [proc_addr, data]: [
         }
         rest.push(*hwnd);
     }
-    next(win, at.thread, Enumeration { proc_addr, data, rest })
+    next(ctx, at.thread, Enumeration { proc_addr, data, rest })
 }
 
 /// 呼び返しが戻った後。
@@ -83,29 +86,29 @@ fn enum_windows(win: &mut Windows, _: &mut Env<'_>, at: At, [proc_addr, data]: [
 /// - 前: なし
 /// - 拒む: `thread` に途中の列挙が無ければ `End`。`next` の拒むもの
 /// - 後: 呼び返しが 0 なら列挙を終えて FALSE、他は次のウィンドウへ @test(sake::krkrmisc krkrmisc::the_default_host_matches_windows)
-/// - 変える: win.user32
-/// - 失敗: 変えうる win.user32 — 列挙を外した後で止まる
-pub(crate) fn returned(win: &mut Windows, thread: ThreadId, result: u32) -> Result<Reply, End> {
-    let enumeration = win.user32.enumerations.get_mut(&thread).and_then(Vec::pop).ok_or(state("途中の列挙が無い"))?;
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列挙を外した後で止まる
+pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u32) -> Result<Reply, End> {
+    let enumeration = ctx.dll_mut().enumerations.get_mut(&thread).and_then(Vec::pop).ok_or(state("途中の列挙が無い"))?;
     if result == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    next(win, thread, enumeration)
+    next(ctx, thread, enumeration)
 }
 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 書けないプロセスの番号の出力は `Unsupported`
 /// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない。無いウィンドウ (壊したもの、NULL を含む) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::wndthread wndthread::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn get_window_thread_process_id(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, process]: [u32; 2]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetWindowThreadProcessId";
-    let Some(window) = win.user32.windows.get(&Hwnd(hwnd)) else {
-        return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);
+    let Some(window) = ctx.dll().windows.get(&Hwnd(hwnd)) else {
+        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
     };
-    let id = win.core.threads.get(&window.thread).map(|entry| entry.id).ok_or(state("ウィンドウのスレッドの状態が無い"))?;
-    if process != 0 && abi::write_u32(win.core.process, env, Va::new(process), crate::win::PROCESS_ID).or_fault()?.is_err() {
+    let id = ctx.core().threads.get(&window.thread).map(|entry| entry.id).ok_or(state("ウィンドウのスレッドの状態が無い"))?;
+    if process != 0 && abi::write_u32(ctx.core().process, ctx.env(), Va::new(process), crate::win::PROCESS_ID).or_fault()?.is_err() {
         return Err(unsupported(API, "書けないプロセスの番号の出力"));
     }
     Ok(Reply::Return(id))

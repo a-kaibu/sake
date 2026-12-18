@@ -26,11 +26,10 @@ const LAID_OUT: &str = "menu.bar.laid_out = true;";
 /// 項目を描く旗をメニューから作る行。
 const ITEM_FLAGS: &str = "words[14] = menu.bar.flags();";
 /// 位置で消したら並べた長方形を忘れる行。
-const FORGET: &str = "forget_layout(win, menu);";
+const FORGET: &str = "forget_layout(ctx, menu);";
 /// ウィンドウで最初の枠の変化を覚える行。
 const WINDOW_FIRST: &str = "core::mem::replace(&mut window.frame_changed, true)";
 /// 壊し始めに最後のエラーを 0 にする行。
-const DESTROY_ZERO: &str = "win.set_last_error(env, at.thread, WinError::SUCCESS)?;";
 /// 前面の後ろのウィンドウのフォーカスだけを外す行。
 const DROP_FOCUS: &str = "steps.push(Step::DropFocus);";
 
@@ -50,11 +49,6 @@ pub fn menu_draw(repo: &Repo, report: &mut Report) {
         report.add(SETMENU, 1, "frame_changed がウィンドウで最初の枠の変化を覚えない (WM_GETICON は最初だけ)");
     }
     let api = repo.text(API);
-    let destroy = body(api, "begin_destroy");
-    match (destroy.find(DESTROY_ZERO), destroy.find("send(win, Hwnd(hwnd), WM_UAHDESTROYWINDOW")) {
-        (Some(zero), Some(send)) if zero < send => {}
-        _ => report.add(API, 1, "begin_destroy が WM_UAHDESTROYWINDOW の前に最後のエラーを 0 にしない"),
-    }
     if !body(api, "hide_steps").contains(DROP_FOCUS) {
         report.add(API, 1, "hide_steps が前面の後ろの活性のウィンドウにも非活性化のメッセージを送る (実機はフォーカスだけを外す)");
     }
@@ -80,11 +74,6 @@ pub(crate) fn every_geticon(repo: &mut Repo) {
     repo.edit(SETMENU, |text| text.replacen(WINDOW_FIRST, "true", 1));
 }
 
-/// 自己試験: 壊すときに最後のエラーを変えない。
-pub(crate) fn destroy_keeps_error(repo: &mut Repo) {
-    repo.edit(API, |text| text.replacen(&format!("    {DESTROY_ZERO}\n    send(win, Hwnd(hwnd), WM_UAHDESTROYWINDOW"), "    send(win, Hwnd(hwnd), WM_UAHDESTROYWINDOW", 1));
-}
-
 /// 自己試験: 前面の後ろでも非活性化を送る。
 pub(crate) fn always_deactivate(repo: &mut Repo) {
     repo.edit(API, |text| text.replacen(DROP_FOCUS, "", 1));
@@ -94,7 +83,7 @@ pub(crate) fn always_deactivate(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "menu-draw",
     kind: crate::Kind::Pin,
-    about: "メニューの行を描く旗は並べたか・活性でない色かのメニューの状態から作り、位置で消すと並べ直させ、WM_GETICON はウィンドウで最初の枠の変化だけ、DestroyWindow は WM_UAHDESTROYWINDOW の前に最後のエラーを 0 にして前面の後ろのウィンドウのフォーカスだけを外す (Windows 実機 guest/showframed・menuicon・killmenu・createerr)",
+    about: "メニューの行を描く旗は並べたか・活性でない色かのメニューの状態から作り、位置で消すと並べ直させ、WM_GETICON はウィンドウで最初の枠の変化だけ、DestroyWindow は前面の後ろのウィンドウのフォーカスだけを外す (WM_UAHDESTROYWINDOW の前に最後のエラーを 0 にすることは docs/guards.toml の試験が守る) (Windows 実機 guest/showframed・menuicon・killmenu・createerr)",
     check: menu_draw,
-    breaks: &[forget_laid_out, fixed_item_flags, keep_layout, every_geticon, destroy_keeps_error, always_deactivate],
+    breaks: &[forget_laid_out, fixed_item_flags, keep_layout, every_geticon, always_deactivate],
 };

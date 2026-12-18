@@ -12,13 +12,15 @@
 //!   0x12 は 0 を書いて ERROR_INVALID_SPI_VALUE で FALSE。
 //! - 読む操作に fWinIni (SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) を付けると、同じ値を書いて最後のエラーを変えずに FALSE。
 
+use crate::win::ctx::Ctx;
+use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use super::frame::Once;
 use crate::end::End;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
 
 /// SystemParametersInfoA。
 pub static APIS: [Api; 1] = [
@@ -98,10 +100,11 @@ fn sized(words: &'static [u32]) -> Answer {
 /// - 前: なし
 /// - 拒む: 読めない出力先なら `End`
 /// - 後: 出力先の最初の 4 バイト (cbSize)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読む途中で止まる
-fn read_size(win: &Windows, env: &mut Env<'_>, at: At, out: u32) -> Result<u32, End> {
-    match abi::read_value::<[u8; 4]>(win.core.process, env, Va::new(out)).or_raise(at)? {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる
+fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
+    let at = ctx.at();
+    match abi::read_value::<[u8; 4]>(ctx.core().process, ctx.env(), Va::new(out)).or_raise(at)? {
         Ok(bytes) => Ok(u32::from_le_bytes(bytes)),
         Err(_) => Err(unsupported("SystemParametersInfoA", "読めない構造の出力先")),
     }
@@ -113,11 +116,11 @@ fn read_size(win: &Windows, env: &mut Env<'_>, at: At, out: u32) -> Result<u32, 
 /// - 前: なし
 /// - 拒む: uiParam か cbSize が `words` の大きさでないか、読めない出力先なら `End`
 /// - 後: [`sized`] の答え @test(the_spi_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — cbSize を読む途中で止まる
-fn fixed(win: &Windows, env: &mut Env<'_>, at: At, param: u32, out: u32, words: &'static [u32]) -> Result<Answer, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
+fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32]) -> Result<Answer, End> {
     let size = u32::try_from(words.len().saturating_mul(4)).unwrap_or(0);
-    if param != size || read_size(win, env, at, out)? != size {
+    if param != size || read_size(ctx, out)? != size {
         return Err(unsupported("SystemParametersInfoA", "測っていない構造の uiParam か cbSize"));
     }
     Ok(sized(words))
@@ -129,22 +132,22 @@ fn fixed(win: &Windows, env: &mut Env<'_>, at: At, param: u32, out: u32, words: 
 /// - 前: なし
 /// - 拒む: 測っていない操作・uiParam・cbSize・NULL の出力先、読めない出力先なら `End`
 /// - 後: モジュールの説明の規則の答え @test(the_spi_scenario_translated_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — cbSize を読む途中で止まる
-fn answer(win: &Windows, env: &mut Env<'_>, at: At, action: u32, param: u32, out: u32) -> Result<Answer, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
+fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Result<Answer, End> {
     const API: &str = "SystemParametersInfoA";
     match action {
         NONCLIENT if out == 0 => Ok(REFUSED),
-        NONCLIENT => match read_size(win, env, at, out)? {
+        NONCLIENT => match read_size(ctx, out)? {
             344 => Ok(sized(&NONCLIENT_METRICS)),
             340 => Ok(sized(NONCLIENT_METRICS.get(..85).unwrap_or(&[]))),
             size if NONCLIENT_REFUSED.contains(&size) => Ok(REFUSED),
             _ => Err(unsupported(API, "測っていない NONCLIENTMETRICSA の cbSize")),
         },
         ICON_TITLE_LOGFONT if out != 0 && ICON_TITLE_PARAMS.contains(&param) => Ok(Answer { offset: 0, words: &ICON_TITLE_FONT, ok: true, error: None }),
-        ICON if out != 0 => fixed(win, env, at, param, out, &ICON_METRICS),
-        MINIMIZED if out != 0 => fixed(win, env, at, param, out, &MINIMIZED_METRICS),
-        ANIMATION if out != 0 => fixed(win, env, at, param, out, &ANIMATION_INFO),
+        ICON if out != 0 => fixed(ctx, param, out, &ICON_METRICS),
+        MINIMIZED if out != 0 => fixed(ctx, param, out, &MINIMIZED_METRICS),
+        ANIMATION if out != 0 => fixed(ctx, param, out, &ANIMATION_INFO),
         ICON_TITLE_LOGFONT | ICON | MINIMIZED | ANIMATION => Err(unsupported(API, "測っていない構造の操作の呼び方")),
         _ => {
             let Some(simple) = SPI_SIMPLE.iter().find(|simple| simple.action == action) else {
@@ -170,11 +173,12 @@ fn answer(win: &Windows, env: &mut Env<'_>, at: At, action: u32, param: u32, out
 /// - 前: なし
 /// - 拒む: 測っていない fWinIni、[`answer`] の拒むもの、プロセスで最初の呼び出しが測っていない操作か user32 の測っていない関数の後なら `End`
 /// - 後: 答えの語を書き、成否を返す。プロセスで最初の呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする @test(the_spi_scenario_translated_matches_windows)
-/// - 変える: env, win, win.user32
-/// - 失敗: 変えうる env — 語か最後のエラーを書く途中で止まる
-fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [action, param, out, flags]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 語か最後のエラーを書く途中で止まる
+fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let at = ctx.at();
     const API: &str = "SystemParametersInfoA";
-    let mut answer = answer(win, env, at, action, param, out)?;
+    let mut answer = answer(ctx, action, param, out)?;
     if flags != 0 {
         let Some(&(_, _, ok)) = SPI_FLAGS.iter().find(|&&(measured, value, _)| measured == action && value == flags) else {
             return Err(unsupported(API, "測っていない fWinIni"));
@@ -184,7 +188,7 @@ fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [actio
         }
         answer.ok = ok;
     }
-    let once = win.user32.metrics;
+    let once = ctx.dll().metrics;
     let called = match once.called() {
         Once::Pending if SPI_FIRST.contains(&action) && answer.ok && answer.error.is_none() => true,
         Once::Pending => return Err(unsupported(API, "測っていない操作のプロセスで最初の呼び出し")),
@@ -197,14 +201,14 @@ fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [actio
         (Once::Pending | Once::Unknown | Once::Done, false) | (Once::Done, true) => false,
     };
     let bytes: Vec<u8> = answer.words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if !bytes.is_empty() && abi::write_bytes(win.core.process, env, Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
+    if !bytes.is_empty() && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
-    win.user32.metrics.done(nonclient);
+    ctx.dll_mut().metrics.done(nonclient);
     let value = u32::from(answer.ok);
     match (called || nonclient, answer.error) {
-        (true, _) => win.fail(env, at.thread, WinError::SUCCESS, value),
-        (false, Some(error)) => win.fail(env, at.thread, error, value),
+        (true, _) => ctx.fail(WinError::SUCCESS, value),
+        (false, Some(error)) => ctx.fail(error, value),
         (false, None) => Ok(Reply::Return(value)),
     }
 }

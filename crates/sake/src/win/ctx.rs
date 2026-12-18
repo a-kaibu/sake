@@ -310,6 +310,15 @@ impl Args for () {
     }
 }
 
+/// 語をそのまま並べた配列。引数をまとめて別の関数へ渡す処理の関数が使う。
+impl<const N: usize> Args for [u32; N] {
+    const COUNT: usize = N;
+
+    fn from_words(words: &[u32]) -> Option<Self> {
+        words.try_into().ok()
+    }
+}
+
 /// 長さ 1 から [`MAX_ARGS`] の組の [`Args`]。
 macro_rules! tuple_args {
     ($count:literal; $($name:ident $word:ident),+) => {

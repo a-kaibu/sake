@@ -29,15 +29,15 @@ pub static APIS: [Api; 5] = [
 fn find_resource_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name, kind]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "FindResourceA";
     let module = if module == 0 { win.core.image_base } else { module };
-    let name = match key_of(win, env, at, API, name, Hash::Number)? {
+    let name = match key_of(win.core.process, env, at, API, name, Hash::Number)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    let kind = match key_of(win, env, at, API, kind, Hash::Number)? {
+    let kind = match key_of(win.core.process, env, at, API, kind, Hash::Number)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    let resources = match win.resources_of(module) {
+    let resources = match win.core.resources_of(module) {
         Some(Some(resources)) => resources,
         Some(None) => return Err(unsupported(API, "資源のディレクトリの無いモジュール")),
         None => return Err(unsupported(API, "実行ファイルとゲストの DLL でないハンドル")),
@@ -60,7 +60,7 @@ fn find_resource_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, name, 
 fn located(win: &Windows, module: u32, info: u32) -> Option<Data> {
     let module = if module == 0 { win.core.image_base } else { module };
     let entry = info.checked_sub(module)?;
-    let Some(Some(resources)) = win.resources_of(module) else {
+    let Some(Some(resources)) = win.core.resources_of(module) else {
         return None;
     };
     for (_, _, languages) in resources.all() {

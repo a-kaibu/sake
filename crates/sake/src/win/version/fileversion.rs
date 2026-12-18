@@ -71,7 +71,7 @@ fn target(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32
             Err(_) => Err(unsupported(api, "開けないファイル")),
         };
     }
-    let Some(Some(resources)) = win.resources_of(win.core.image_base) else {
+    let Some(Some(resources)) = win.core.resources_of(win.core.image_base) else {
         return Err(unsupported(api, "資源のディレクトリの無い実行ファイル"));
     };
     let mut found = Vec::new();
