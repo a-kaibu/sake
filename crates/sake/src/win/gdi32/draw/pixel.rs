@@ -14,7 +14,7 @@ use super::*;
 /// - 失敗: 変えうる env, win — `blit` に従う
 pub(crate) fn draw_bitmap(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc: u32, (x, y): (i32, i32), bitmap: Hgdi) -> Result<(), End> {
     let target = draw_target(win, api, dc)?;
-    let Some(Bitmap::Dib(dib)) = win.gdi.bitmap(bitmap) else {
+    let Some(Bitmap::Dib(dib)) = win.gdi32.bitmap(bitmap) else {
         return Err(unsupported(api, "DIB でない絵のビットマップ"));
     };
     let source = Pixels::Guest(dib.clone());
@@ -94,7 +94,7 @@ pub(in crate::win::gdi32) fn set_pixel(win: &mut Windows, env: &mut Env<'_>, _: 
     const API: &str = "SetPixel";
     if let Some((bitmap, index)) = device_point(win, dc, x, y) {
         let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
-        let device = win.gdi.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
+        let device = win.gdi32.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
         let written = device::rounded(API, device.format, value)?;
         let pixel = device.pixels.get_mut(index).ok_or(state("装置のビットマップの外の画素"))?;
         *pixel = written;
@@ -123,7 +123,7 @@ pub(in crate::win::gdi32) fn get_pixel(win: &mut Windows, env: &mut Env<'_>, _: 
     const API: &str = "GetPixel";
     if let Some((bitmap, index)) = device_point(win, dc, x, y) {
         let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
-        let Some(Bitmap::Device(device)) = win.gdi.bitmap(bitmap) else { return Err(state("装置のビットマップが無い")) };
+        let Some(Bitmap::Device(device)) = win.gdi32.bitmap(bitmap) else { return Err(state("装置のビットマップが無い")) };
         let found = device.pixels.get(index).ok_or(state("装置のビットマップの外の画素"))?;
         return Ok(Reply::Return(found.colorref()));
     }

@@ -60,7 +60,7 @@ const INFO_HEAD: usize = 4;
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn get_menu_state(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetMenuState";
-    let menus = &win.user.menus;
+    let menus = &win.user32.menus;
     if menus.get(menu).is_none() {
         return win.fail(env, at.thread, WinError::INVALID_MENU_HANDLE, MISSING);
     }
@@ -102,7 +102,7 @@ fn get_menu_state(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, fla
 /// - 前: なし
 /// - 拒む: 範囲の外の位置、16 ビットを超える番号、読めない MENUITEMINFOA、MIIM_STATE の他の欄、MFS_CHECKED の他の状態、灰色の項目、大きさの誤りとメニューでないハンドルの組、kome の失敗なら `End`
 /// - 後: 番号 (MF_BYCOMMAND) か位置の項目の印を fState の MFS_CHECKED にし、計っていないことにして TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、無い番号は ERROR_MENU_ITEM_NOT_FOUND、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE (印は変えない) @test(sake::menustate menustate::the_default_host_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
-/// - 変える: env, win.user
+/// - 変える: env, win.user32
 /// - 失敗: 変えうる env — MENUITEMINFOA を読むか、最後のエラーを書く途中で止まる。印は変えない
 fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item, by_position, info]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SetMenuItemInfoA";
@@ -112,7 +112,7 @@ fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, ite
     if let Some(reply) = refuse_size(win, env, at, API, menu, size)? {
         return Ok(reply);
     }
-    let known = win.user.menus.get(menu).is_some();
+    let known = win.user32.menus.get(menu).is_some();
     if mask != MIIM_STATE {
         return Err(unsupported(API, "MIIM_STATE の他の欄"));
     }
@@ -125,17 +125,17 @@ fn set_menu_item_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, ite
     let found = match by_position {
         FALSE => {
             let id = u16::try_from(item).map_err(|_| unsupported(API, "16 ビットを超える番号"))?;
-            win.user.menus.find_command(menu, id).flatten()
+            win.user32.menus.find_command(menu, id).flatten()
         }
         _ => {
             let index = usize::try_from(item).map_err(|_| unsupported(API, "範囲の外の位置"))?;
-            if win.user.menus.get(menu).is_none_or(|entries| index >= entries.items.len()) {
+            if win.user32.menus.get(menu).is_none_or(|entries| index >= entries.items.len()) {
                 return Err(unsupported(API, "範囲の外の位置"));
             }
             Some((menu, index))
         }
     };
-    let Some(entry) = found.and_then(|(owner, index)| win.user.menus.item_mut(owner, index)) else {
+    let Some(entry) = found.and_then(|(owner, index)| win.user32.menus.item_mut(owner, index)) else {
         return win.fail(env, at.thread, WinError::MENU_ITEM_NOT_FOUND, FALSE);
     };
     if entry.grayed {
@@ -158,7 +158,7 @@ pub(in crate::win::user32) fn refuse_size(win: &Windows, env: &mut Env<'_>, at: 
     if INFO_SIZES.contains(&size) {
         return Ok(None);
     }
-    if win.user.menus.get(menu).is_none() {
+    if win.user32.menus.get(menu).is_none() {
         return Err(unsupported(api, "大きさの誤りとメニューでないハンドルの組"));
     }
     win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE).map(Some)

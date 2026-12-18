@@ -28,7 +28,7 @@ pub(super) fn set_origin(win: &mut Windows, env: &mut Env<'_>, api: &'static str
         let bytes: Vec<u8> = [previous.0, previous.1].iter().flat_map(|value| value.to_le_bytes()).collect();
         abi::write_bytes(win.process, env, Va::new(old), &bytes).or_unsupported(api, "書けない POINT")?;
     }
-    let slot = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let slot = win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     let value = (x.cast_signed(), y.cast_signed());
     match which {
         Origin::Viewport => slot.viewport = value,
@@ -73,7 +73,7 @@ pub(super) fn clip_rect(dc: &DcState, [x0, y0, x1, y1]: [i32; 4]) -> Area {
 /// - 拒む: DC でなければ `End`
 /// - 後: 矩形を装置の座標にして clip と交差する。初回は常に COMPLEXREGION。既存 clip との重なりが空で、
 ///   矩形が空か既存 clip が単一矩形でなければ NULLREGION、それ以外は COMPLEXREGION
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 pub(in crate::win::gdi32) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, left, top, right, bottom]: [u32; 5]) -> Result<Reply, End> {
     let current = dc_ref_of(win, "IntersectClipRect", dc)?;
@@ -86,7 +86,7 @@ pub(in crate::win::gdi32) fn intersect_clip_rect(win: &mut Windows, _: &mut Env<
     } else {
         (Region::rect(rect), COMPLEXREGION)
     };
-    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
+    win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     Ok(Reply::Return(code))
 }
 
@@ -151,7 +151,7 @@ pub(in crate::win::gdi32) fn rect_visible(win: &mut Windows, env: &mut Env<'_>, 
 /// - 前: なし
 /// - 拒む: DC でない (NULL 以外) なら `End`
 /// - 後: clip をずらして複雑さを返す。clip が無ければ SIMPLEREGION。NULL の DC は 0
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 pub(in crate::win::gdi32) fn offset_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, x, y]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "OffsetClipRgn";
@@ -161,7 +161,7 @@ pub(in crate::win::gdi32) fn offset_clip_rgn(win: &mut Windows, _: &mut Env<'_>,
     let Some(clip) = &dc_ref_of(win, API, dc)?.clip else { return Ok(Reply::Return(SIMPLEREGION)) };
     let moved = clip.offset(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
     let code = complexity(&moved);
-    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(moved);
+    win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(moved);
     Ok(Reply::Return(code))
 }
 
@@ -173,7 +173,7 @@ pub(in crate::win::gdi32) fn offset_clip_rgn(win: &mut Windows, _: &mut Env<'_>,
 /// - 前: なし
 /// - 拒む: DC でない (NULL 以外)、画面の DC、面の大きさが分からなければ `End`
 /// - 後: clip (無ければ面の全体) から矩形を抜いて、空なら NULLREGION、他は COMPLEXREGION。NULL の DC は 0
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 pub(in crate::win::gdi32) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, left, top, right, bottom]: [u32; 5]) -> Result<Reply, End> {
     const API: &str = "ExcludeClipRect";
@@ -188,7 +188,7 @@ pub(in crate::win::gdi32) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_
         None => combine_scanline(&[surface_bounds(win, API, current)?], &[rect], Mode::Diff),
     };
     let code = if region.is_empty() { NULLREGION } else { COMPLEXREGION };
-    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(region);
+    win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(region);
     Ok(Reply::Return(code))
 }
 
@@ -223,7 +223,7 @@ pub(in crate::win::gdi32) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, 
 /// - 前: なし
 /// - 拒む: DC・領域のハンドルが不正、面の大きさが分からなければ `End`
 /// - 後: DC の clip を領域の写しにして面との重なりの複雑さを返す。NULL は clip を外して SIMPLEREGION
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 pub(in crate::win::gdi32) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region]: [u32; 2]) -> Result<Reply, End> {
     select_clip(win, "SelectClipRgn", dc, region, Mode::Copy)
@@ -233,7 +233,7 @@ pub(in crate::win::gdi32) fn select_clip_rgn(win: &mut Windows, _: &mut Env<'_>,
 /// - 前: なし
 /// - 拒む: DC・領域のハンドルが不正、面の大きさが分からなければ `End`
 /// - 後: clip と領域をモードで組み合わせ、面との重なりの複雑さを返す。NULL は COPY だけ clip を外し、他のモードや不正なモードは 0
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 pub(in crate::win::gdi32) fn ext_select_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, region, mode]: [u32; 3]) -> Result<Reply, End> {
     let Some(mode) = Mode::of(mode) else { return Ok(Reply::Return(0)) };
@@ -244,7 +244,7 @@ pub(in crate::win::gdi32) fn ext_select_clip_rgn(win: &mut Windows, _: &mut Env<
 /// - 前: なし
 /// - 拒む: DC・領域のハンドルが不正、面の大きさが分からなければ `End`
 /// - 後: 領域の写しを使って clip を更新する。初回の OR・XOR・DIFF は面全体との演算
-/// - 変える: win.gdi
+/// - 変える: win.gdi32
 /// - 失敗: 何も変えない
 pub(super) fn select_clip(win: &mut Windows, api: &'static str, dc: u32, region: u32, mode: Mode) -> Result<Reply, End> {
     let current = dc_ref_of(win, api, dc)?;
@@ -252,10 +252,10 @@ pub(super) fn select_clip(win: &mut Windows, api: &'static str, dc: u32, region:
         if mode != Mode::Copy {
             return Ok(Reply::Return(0));
         }
-        win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
+        win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = None;
         return Ok(Reply::Return(SIMPLEREGION));
     }
-    let rgn = win.gdi.region(Hgdi(region)).ok_or(unsupported(api, "領域でないハンドル"))?;
+    let rgn = win.gdi32.region(Hgdi(region)).ok_or(unsupported(api, "領域でないハンドル"))?;
     let bounds = surface_bounds(win, api, current)?;
     let clip = match (&current.clip, mode) {
         (_, Mode::Copy) | (None, Mode::And) => rgn.clone(),
@@ -264,7 +264,7 @@ pub(super) fn select_clip(win: &mut Windows, api: &'static str, dc: u32, region:
     };
     // GetClipRgn と OffsetClipRgn は面の外も使う。戻り値だけ面との重なりで測る。
     let code = complexity(&clip_to_rect(&clip, bounds));
-    win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
+    win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?.clip = Some(clip);
     Ok(Reply::Return(code))
 }
 
@@ -285,7 +285,7 @@ pub(in crate::win::gdi32) fn get_clip_rgn(win: &mut Windows, _: &mut Env<'_>, _:
         None => return Ok(Reply::Return(0)),
         Some(clip) => clip.clone(),
     };
-    match win.gdi.get_mut(Hgdi(region)) {
+    match win.gdi32.get_mut(Hgdi(region)) {
         Some(Object::Region(into)) => *into = clip,
         _ => return Err(unsupported(API, "領域でないハンドル")),
     }
@@ -317,7 +317,7 @@ pub(crate) fn erase_background(win: &mut Windows, env: &mut Env<'_>, dc: u32, br
     if brush <= SYSTEM_COLORS {
         return Err(unsupported(API, "システムの色の番号のクラスのブラシ"));
     }
-    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないクラスのブラシ"))?;
+    let brush = win.gdi32.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないクラスのブラシ"))?;
     let (x0, y0) = target.dc.device(0, 0);
     let (x1, y1) = target.dc.device(width, height);
     fill(win, env, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)

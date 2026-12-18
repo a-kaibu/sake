@@ -96,12 +96,12 @@ pub(super) struct Target {
 pub(super) fn draw_target(win: &Windows, api: &'static str, handle: u32) -> Result<Target, End> {
     let current = dc_ref_of(win, api, handle)?;
     let pixels = match current.surface {
-        Surface::Bitmap(bitmap) => match win.gdi.bitmap(bitmap) {
+        Surface::Bitmap(bitmap) => match win.gdi32.bitmap(bitmap) {
             Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
-            _ => Pixels::Guest(win.gdi.dib_of(current).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
+            _ => Pixels::Guest(win.gdi32.dib_of(current).ok_or(unsupported(api, "既定の 1 ビットのビットマップへの描画"))?.clone()),
         },
         Surface::Screen => return Err(unsupported(api, "画面の DC への描画")),
-        Surface::Window(hwnd) => Pixels::Window { hwnd, layout: win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))? },
+        Surface::Window(hwnd) => Pixels::Window { hwnd, layout: win.user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))? },
     };
     let clip = clipped(current, pixels.layout().bounds());
     Ok(Target { dc: current.without_clips(), pixels, clip })
@@ -156,14 +156,14 @@ fn clip_to_rect(region: &Region, rect: Area) -> Region {
 /// - 失敗: 何も変えない
 fn surface_bounds(win: &Windows, api: &'static str, current: &DcState) -> Result<Area, End> {
     let bounds = match current.surface {
-        Surface::Bitmap(bitmap) => match win.gdi.bitmap(bitmap) {
+        Surface::Bitmap(bitmap) => match win.gdi32.bitmap(bitmap) {
             Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
-            Some(Bitmap::Dib(_)) => win.gdi.dib_of(current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
+            Some(Bitmap::Dib(_)) => win.gdi32.dib_of(current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
             _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
         },
         Surface::Screen => return Err(unsupported(api, "画面の DC")),
         Surface::Window(hwnd) => {
-            let layout = win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))?;
+            let layout = win.user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))?;
             layout.bounds()
         }
     };
@@ -177,9 +177,9 @@ fn surface_bounds(win: &Windows, api: &'static str, current: &DcState) -> Result
 /// - 拒む: DC が装置のビットマップを選んでいなければ `None`
 /// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
 fn device_point(win: &Windows, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
-    let dc = win.gdi.dc_ref(Hgdi(handle))?;
+    let dc = win.gdi32.dc_ref(Hgdi(handle))?;
     let bitmap = dc.bitmap()?;
-    let Some(Bitmap::Device(device)) = win.gdi.bitmap(bitmap) else { return None };
+    let Some(Bitmap::Device(device)) = win.gdi32.bitmap(bitmap) else { return None };
     let bounds = Area::at(0, 0, i64::from(device.width), i64::from(device.height));
     let (left, top) = dc.device(x.cast_signed(), y.cast_signed());
     if !clipped(dc, bounds).contains(left, top) {
@@ -333,12 +333,12 @@ fn read_target_band(win: &Windows, env: &mut Env<'_>, pixels: &Pixels, band: Ban
             abi::read_vec(win.process, env, Va::new(at), host_len(band.len)).or_none()?.ok_or(state("DIB のメモリを読めない"))
         }
         Pixels::Window { hwnd, .. } => {
-            let window = win.user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
+            let window = win.user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
             let range = band_range(band)?;
             Ok(window.surface.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
         }
         Pixels::Device { bitmap, .. } => {
-            let Some(Bitmap::Device(device)) = win.gdi.bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
+            let Some(Bitmap::Device(device)) = win.gdi32.bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
             let range = band_range(band)?;
             let mut bytes = Vec::with_capacity(range.len());
             for color in device.pixels.get(range.start / 4..range.end / 4).ok_or(state("装置のビットマップの外の帯"))? {
@@ -377,7 +377,7 @@ fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band,
             if abi::write_bytes(win.process, env, Va::new(at), bytes).or_none()?.is_some() { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
         }
         Pixels::Window { hwnd, layout } => {
-            let window = win.user.windows.get_mut(hwnd).ok_or(state("DC のウィンドウが無い"))?;
+            let window = win.user32.windows.get_mut(hwnd).ok_or(state("DC のウィンドウが無い"))?;
             window.surface.resize(host_len(layout.bytes()), 0);
             window.surface.get_mut(band_range(band)?).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
             window.drawn = true;
@@ -385,7 +385,7 @@ fn write_band(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, band: Band,
         }
         Pixels::Device { bitmap, format, .. } => {
             let range = band_range(band)?;
-            let device = win.gdi.device_mut(*bitmap).ok_or(state("装置のビットマップが無い"))?;
+            let device = win.gdi32.device_mut(*bitmap).ok_or(state("装置のビットマップが無い"))?;
             let slots = device.pixels.get_mut(range.start / 4..range.end / 4).ok_or(state("装置のビットマップの外の帯"))?;
             for (slot, &[blue, green, red, _]) in slots.iter_mut().zip(bytes.as_chunks::<4>().0) {
                 let color = Rgb { red, green, blue };
@@ -434,7 +434,7 @@ pub(super) fn paint(win: &mut Windows, env: &mut Env<'_>, pixels: &Pixels, area:
 fn fill_color_device(win: &mut Windows, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb) -> Result<(), End> {
     // 従来の読み書きと同じ帯を先に検査する。一行だけの帯は既に必要な列に切られている。
     let band = band_range(band_of(pixels, area)?)?;
-    let device = win.gdi.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
+    let device = win.gdi32.device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
     let slots = device.pixels.get_mut(band.start / 4..band.end / 4).ok_or(state("装置のビットマップの外の帯"))?;
     if area.top.checked_add(1) == Some(area.bottom) {
         slots.fill(color);
@@ -511,7 +511,7 @@ fn fill_shape(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &
 /// - 後: DC の選んでいるブラシ
 /// - 失敗: 何も変えない
 fn selected_brush(win: &Windows, dc: &DcState) -> Result<Brush, End> {
-    win.gdi.brush(dc.brush).ok_or(state("DC のブラシが無い"))
+    win.gdi32.brush(dc.brush).ok_or(state("DC のブラシが無い"))
 }
 
 /// RECT を読んで 4 つの語にする。

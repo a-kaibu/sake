@@ -47,10 +47,10 @@ const OBJ_COLORSPACE: u32 = 14;
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_stock_object(win: &mut Windows, _: &mut Env<'_>, _: At, [index]: [u32; 1]) -> Result<Reply, End> {
-    if win.gdi.absent_stock(index) {
+    if win.gdi32.absent_stock(index) {
         return Ok(Reply::Return(0));
     }
-    let handle = win.gdi.stock(index).ok_or(unsupported("GetStockObject", "測っていない番号"))?;
+    let handle = win.gdi32.stock(index).ok_or(unsupported("GetStockObject", "測っていない番号"))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -63,7 +63,7 @@ fn get_stock_object(win: &mut Windows, _: &mut Env<'_>, _: At, [index]: [u32; 1]
 fn get_object_type(win: &mut Windows, env: &mut Env<'_>, at: At, [object]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "GetObjectType";
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、種類を値にしてから分ける。
-    let kind = win.gdi.get(Hgdi(object)).map(kind_of);
+    let kind = win.gdi32.get(Hgdi(object)).map(kind_of);
     if object == 0 && kind.is_none() {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
@@ -131,7 +131,7 @@ fn kind_of(object: &Object) -> Option<u32> {
 fn get_object_a(win: &mut Windows, env: &mut Env<'_>, at: At, [object, size, out]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "GetObjectA";
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、写した値にしてから分ける。
-    let words = match win.gdi.get(Hgdi(object)).map_or(Shape::NotObject, shape_of) {
+    let words = match win.gdi32.get(Hgdi(object)).map_or(Shape::NotObject, shape_of) {
         Shape::NotObject => return Err(unsupported(API, "DC か GDI のオブジェクトでない値")),
         Shape::DeletedPen => return Err(unsupported(API, "選んだまま消したペン")),
         Shape::DeletedFont => return Err(unsupported(API, "消したフォント")),

@@ -80,7 +80,7 @@ pub(in crate::win) struct Mutexes {
 /// - 失敗: 変えうる win — ハンドルを入れた後で数えられなければ止まる
 fn another_handle(win: &mut Windows, key: MutexKey) -> Result<Handle, End> {
     let handle = win.handles.insert(Object::Mutex(key)).ok_or(End::Limit(Resource::HostMemory))?;
-    win.objects.opened(Shared::Mutex(key))?;
+    win.kernel32.objects.opened(Shared::Mutex(key))?;
     Ok(handle)
 }
 
@@ -98,7 +98,7 @@ fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned
         return Err(unsupported(API, "セキュリティ属性の指定"));
     }
     let name = objects::read_name(win, env, API, name)?.given();
-    match name.as_ref().and_then(|name| win.objects.find(name)) {
+    match name.as_ref().and_then(|name| win.kernel32.objects.find(name)) {
         Some(Shared::Mutex(key)) => {
             let handle = another_handle(win, key)?;
             win.set_last_error(env, at.thread, WinError::ALREADY_EXISTS)?;
@@ -113,8 +113,8 @@ fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned
         Ok(signal) => signal,
         Err(_) => return win.fail(env, at.thread, WinError::NO_SYSTEM_RESOURCES, 0),
     };
-    let key = MutexKey(win.mutexes.next);
-    let Some(next) = win.mutexes.next.checked_add(1) else {
+    let key = MutexKey(win.kernel32.mutexes.next);
+    let Some(next) = win.kernel32.mutexes.next.checked_add(1) else {
         env.kernel.release_object(win.process, signal)?;
         return Err(End::Limit(Resource::HostMemory));
     };
@@ -122,10 +122,10 @@ fn create_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [security, owned
         env.kernel.release_object(win.process, signal)?;
         return Err(End::Limit(Resource::HostMemory));
     };
-    win.mutexes.next = next;
+    win.kernel32.mutexes.next = next;
     let recursion = u32::from(owner.is_some());
-    win.objects.insert(Shared::Mutex(key), name)?;
-    win.mutexes.table.insert(key, Mutex { signal, owner, recursion, abandoned: false, waiters: 0 });
+    win.kernel32.objects.insert(Shared::Mutex(key), name)?;
+    win.kernel32.mutexes.table.insert(key, Mutex { signal, owner, recursion, abandoned: false, waiters: 0 });
     win.set_last_error(env, at.thread, WinError::SUCCESS)?;
     Ok(Reply::Return(handle.0))
 }
@@ -156,7 +156,7 @@ fn open_mutex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [access, inherit, 
     let error = match objects::read_name(win, env, API, name)? {
         Name::Null => WinError::INVALID_PARAMETER,
         Name::Empty => WinError::INVALID_HANDLE,
-        Name::Text(text) => match win.objects.find(&text) {
+        Name::Text(text) => match win.kernel32.objects.find(&text) {
             None => WinError::FILE_NOT_FOUND,
             Some(Shared::Event(_)) => WinError::INVALID_HANDLE,
             Some(Shared::Mutex(_)) if access == 0 => WinError::ACCESS_DENIED,
@@ -183,7 +183,7 @@ fn release_mutex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, FALSE);
     };
     let me = caller(win, at.thread)?;
-    let mutex = win.mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
+    let mutex = win.kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
     if mutex.owner != Some(me) {
         return win.fail(env, at.thread, WinError::NOT_OWNER, FALSE);
     }
@@ -206,7 +206,7 @@ fn release_mutex(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1
 /// - 失敗: 変えうる win, env — 待機を登録できなければ ERROR_NO_SYSTEM_RESOURCES と WAIT_FAILED
 pub(in crate::win) fn wait(win: &mut Windows, env: &mut Env<'_>, at: At, key: MutexKey, deadline: Deadline) -> Result<Reply, End> {
     let me = caller(win, at.thread)?;
-    let mutex = win.mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
+    let mutex = win.kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
     if mutex.owner == Some(me) {
         mutex.recursion = mutex.recursion.checked_add(1).ok_or(unsupported("WaitForSingleObject", "mutex を 2^32 回重ねて持つ"))?;
         return Ok(Reply::Return(WAIT_OBJECT_0));
@@ -215,11 +215,11 @@ pub(in crate::win) fn wait(win: &mut Windows, env: &mut Env<'_>, at: At, key: Mu
     match or_limit(env.kernel.wait(at.thread, &[signal], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Done(WaitOutcome::TimedOut)) => Ok(Reply::Return(WAIT_TIMEOUT)),
         Ok(WaitStart::Done(_)) => {
-            let mutex = win.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
+            let mutex = win.kernel32.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
             Ok(Reply::Return(mutex.take(me)))
         }
         Ok(WaitStart::Blocked) => {
-            let mutex = win.mutexes.table.get_mut(&key).ok_or(state("mutex の状態が無い"))?;
+            let mutex = win.kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex の状態が無い"))?;
             mutex.waiters = mutex.waiters.checked_add(1).ok_or(state("mutex を待つスレッドの数"))?;
             Ok(Reply::Block(Pending::Mutex { key }))
         }
@@ -237,7 +237,7 @@ pub(in crate::win) fn wait(win: &mut Windows, env: &mut Env<'_>, at: At, key: Mu
 /// - 失敗: 何も変えない
 pub(in crate::win) fn woken(win: &mut Windows, thread: ThreadId, key: MutexKey, outcome: WaitOutcome) -> Result<u32, End> {
     let me = caller(win, thread)?;
-    let mutex = win.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
+    let mutex = win.kernel32.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
     let waiters = mutex.waiters.checked_sub(1).ok_or(state("mutex を待つスレッドの数"))?;
     let took = match outcome {
         WaitOutcome::TimedOut => false,
@@ -257,7 +257,7 @@ pub(in crate::win) fn woken(win: &mut Windows, thread: ThreadId, key: MutexKey, 
 /// - 変える: win
 /// - 失敗: 何も変えない
 pub(in crate::win) fn left_waiting(win: &mut Windows, key: MutexKey) -> Result<(), End> {
-    if let Some(mutex) = win.mutexes.table.get_mut(&key) {
+    if let Some(mutex) = win.kernel32.mutexes.table.get_mut(&key) {
         mutex.waiters = mutex.waiters.checked_sub(1).ok_or(state("mutex を待つスレッドの数"))?;
     }
     Ok(())
@@ -272,7 +272,7 @@ pub(in crate::win) fn left_waiting(win: &mut Windows, key: MutexKey) -> Result<(
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図を変えられなければ途中で止まる
 pub(in crate::win) fn thread_exited(win: &mut Windows, env: &mut Env<'_>, id: u32, alive: bool) -> Result<(), End> {
-    for mutex in win.mutexes.table.values_mut().filter(|mutex| mutex.owner == Some(id)) {
+    for mutex in win.kernel32.mutexes.table.values_mut().filter(|mutex| mutex.owner == Some(id)) {
         mutex.owner = None;
         mutex.recursion = 0;
         mutex.abandoned = true;
@@ -292,10 +292,10 @@ pub(in crate::win) fn thread_exited(win: &mut Windows, env: &mut Env<'_>, id: u3
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図を手放せなければ止まる
 pub(in crate::win) fn close(win: &mut Windows, env: &mut Env<'_>, key: MutexKey) -> Result<(), End> {
-    match win.objects.closed(Shared::Mutex(key))? {
+    match win.kernel32.objects.closed(Shared::Mutex(key))? {
         Closed::Open => Ok(()),
         Closed::Last => {
-            let mutex = win.mutexes.table.remove(&key).ok_or(state("閉じる mutex の状態が無い"))?;
+            let mutex = win.kernel32.mutexes.table.remove(&key).ok_or(state("閉じる mutex の状態が無い"))?;
             if mutex.waiters != 0 {
                 return Err(unsupported("CloseHandle", "スレッドが待っている mutex を閉じる"));
             }

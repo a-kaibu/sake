@@ -158,7 +158,7 @@ fn notify(win: &Windows, api: &'static str, kind: u32, callback: u32, instance: 
                 Err(unsupported(api, "イベントでないハンドルの CALLBACK_EVENT"))
             }
         },
-        CALLBACK_WINDOW => match win.user.window(callback) {
+        CALLBACK_WINDOW => match win.user32.window(callback) {
             Some(_) => Ok(Notify::Window(Hwnd(callback))),
             None => Err(unsupported(api, "無いウィンドウの CALLBACK_WINDOW")),
         },
@@ -249,9 +249,9 @@ fn deliver(win: &mut Windows, env: &mut Env<'_>, handle: u32, notify: Notify, me
             Ok(())
         }
         Notify::Window(hwnd) => {
-            let Some(owner) = win.user.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
+            let Some(owner) = win.user32.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
             let time = millis(env.kernel.now());
-            crate::win::user32::msg::post(win, env, owner, Message { hwnd: hwnd.0, message, wparam: handle, lparam: param, time, pt: win.user.desktop.cursor })
+            crate::win::user32::msg::post(win, env, owner, Message { hwnd: hwnd.0, message, wparam: handle, lparam: param, time, pt: win.user32.desktop.cursor })
         }
     }
 }

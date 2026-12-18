@@ -45,3 +45,80 @@ pub mod vm;
 pub(super) mod wait;
 pub mod codepage;
 pub(super) mod seh;
+
+use std::collections::BTreeMap;
+
+use crate::win::handles::Handle;
+
+/// kernel32 の状態 (プロセスの [`crate::win::Windows`] の一部)。
+#[derive(Debug)]
+pub struct Kernel32 {
+    /// 利用者の範囲の確保 (VirtualAlloc の領域、イメージ、スタック、ヒープなど): 先頭から確保へ。
+    pub(in crate::win) allocations: BTreeMap<u32, vm::Allocation>,
+    pub(in crate::win) std_handles: [Handle; 3],
+    /// 並べ方の準備 (CompareStringA の最初の呼び出し)。
+    pub(in crate::win) sorting: compare::Sorting,
+    /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
+    pub(in crate::win) current_dir: crate::host::HostPath,
+    /// プロセスのエラーモード (SetErrorMode)。
+    pub(in crate::win) error_mode: u32,
+    /// ファイルの検索のハンドル。
+    pub(in crate::win) finds: find::Finds,
+    /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
+    pub(in crate::win) sections: BTreeMap<u32, sync::Section>,
+    /// イベントと mutex の名前空間とハンドルの数。
+    pub(in crate::win) objects: objects::Objects,
+    /// mutex。
+    pub(in crate::win) mutexes: mutex::Mutexes,
+    /// 互換層が関数の表で作る DLL の、読み込みの状態。
+    pub(in crate::win) table_modules: dynamic::TableModules,
+    /// `TlsAlloc` の番号。
+    pub(in crate::win) slots: slots::Slots,
+    /// 実行ファイルのパスとコマンド行。
+    pub(in crate::win) process_text: process::Process,
+    /// 環境変数。
+    pub(in crate::win) environment: environ::Environment,
+    /// コンソールの制御の知らせ。
+    pub(in crate::win) console: console::Console,
+    /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
+    pub(in crate::win) top_filter: u32,
+    /// プロセスのヒープと `HeapCreate` で作ったヒープ。
+    pub(in crate::win) heaps: heap::Heaps,
+    /// Global と Local のメモリの動かせるブロック。
+    pub(in crate::win) globals: global::Globals,
+    /// グローバルのアトムの表。
+    pub(in crate::win) atoms: atoms::Atoms,
+}
+
+impl Kernel32 {
+    /// 始めの状態。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: どの表も空で、標準のハンドルは 0、並べ方は未準備
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn new() -> Self {
+        Self {
+            allocations: BTreeMap::new(),
+            std_handles: [Handle(0); 3],
+            sorting: compare::Sorting::Unready,
+            current_dir: crate::host::HostPath::new(Vec::new()),
+            error_mode: 0,
+            finds: find::Finds::default(),
+            sections: BTreeMap::new(),
+            objects: objects::Objects::default(),
+            mutexes: mutex::Mutexes::default(),
+            table_modules: dynamic::TableModules::new(),
+            slots: slots::Slots::default(),
+            process_text: process::Process::default(),
+            environment: environ::Environment::default(),
+            console: console::Console::default(),
+            top_filter: 0,
+            heaps: heap::Heaps::default(),
+            globals: global::Globals::default(),
+            atoms: atoms::Atoms::default(),
+        }
+    }
+}

@@ -15,7 +15,7 @@ const KEEPS: [(&str, &str, &str); 5] = [
     (SYNC, "WaitOutcome::Signaled { .. } => enter(win, env, at, cs, true),", "起こされたスレッドが入り直さない"),
     (CALLS, "let reply = super::kernel32::sync::woken(self, env, at, cs, outcome)?;", "セクションの待ちが解けても、入り直しを経ずに戻る"),
     (CALLS, "super::kernel32::sync::abandon(self, cs)?;", "待ったまま終わったスレッドを、待つスレッドに数え続ける"),
-    (CALLS, "self.sections.clear();", "終わったプロセスのセクションの状態が残る"),
+    (CALLS, "self.kernel32.sections.clear();", "終わったプロセスのセクションの状態が残る"),
 ];
 
 /// セクションの待ちは、起こされて入り直すことで解ける。

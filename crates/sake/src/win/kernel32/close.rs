@@ -32,7 +32,7 @@ fn close_handle(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]
                 Object::File(key) => win.files.close(key, env.host),
                 Object::Event(object) => {
                     // 最後のハンドルでも、合図はハンドルごとに保持した分を放すだけでよい。
-                    match win.objects.closed(Shared::Event(object))? {
+                    match win.kernel32.objects.closed(Shared::Event(object))? {
                         Closed::Open | Closed::Last => {}
                     }
                     env.kernel.release_object(win.process, object)?;

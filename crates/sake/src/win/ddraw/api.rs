@@ -585,7 +585,7 @@ pub(super) fn set_cooperative_level(win: &mut Windows, _: &mut Env<'_>, _: At, [
         _ => return Err(unsupported(API, "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル")),
     };
     // 実機: DDSCL_NORMAL なら hWnd は NULL でよい (ddpal.golden)。
-    if hwnd != 0 && win.user.window(hwnd).is_none() {
+    if hwnd != 0 && win.user32.window(hwnd).is_none() {
         return Err(unsupported(API, "ウィンドウでない hWnd"));
     }
     if hwnd == 0 && exclusive {

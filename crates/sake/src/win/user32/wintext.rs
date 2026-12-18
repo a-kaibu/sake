@@ -80,7 +80,7 @@ fn get_window_text_length_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd]
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
 pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle: Hwnd, size: u32, buffer: u32) -> Result<Reply, End> {
-    let Some(text) = win.user.window(handle.0).map(|window| window.text.clone()) else {
+    let Some(text) = win.user32.window(handle.0).map(|window| window.text.clone()) else {
         return Ok(Reply::Return(0));
     };
     // 負の大きさは先頭に終わりの 0 だけを書いて 0 (guest/wintext.golden の direct.negative)。
@@ -111,5 +111,5 @@ pub(super) fn default_get_text(win: &Windows, env: &mut Env<'_>, at: At, handle:
 /// - 前: なし
 /// - 後: 題名のバイトの数 (無いウィンドウは 0) @test(sake::wintext wintext::the_default_host_matches_windows)
 pub(super) fn default_text_length(win: &Windows, handle: Hwnd) -> u32 {
-    win.user.window(handle.0).map_or(0, |window| u32::try_from(window.text.len()).unwrap_or(u32::MAX))
+    win.user32.window(handle.0).map_or(0, |window| u32::try_from(window.text.len()).unwrap_or(u32::MAX))
 }

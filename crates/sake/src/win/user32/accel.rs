@@ -170,14 +170,14 @@ fn load_accelerators_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32;
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
-    if let Some(handle) = win.user.accels.loaded.get(&(module, key.clone())).copied() {
+    if let Some(handle) = win.user32.accels.loaded.get(&(module, key.clone())).copied() {
         return Ok(Reply::Return(handle));
     }
     let Some(bytes) = table_bytes(win, env, API, module, RT_ACCELERATOR, &key)? else {
         return win.fail(env, at.thread, WinError::RESOURCE_NAME_NOT_FOUND, 0);
     };
     let rows = parse(&bytes)?;
-    let handle = win.user.accels.insert(module, key, rows).ok_or(unsupported(API, "尽きたアクセラレータの表のハンドル"))?;
+    let handle = win.user32.accels.insert(module, key, rows).ok_or(unsupported(API, "尽きたアクセラレータの表のハンドル"))?;
     Ok(Reply::Return(handle))
 }
 
@@ -191,7 +191,7 @@ fn load_accelerators_a(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32;
 /// - 失敗: 変えうる env — 書く途中で止まる
 fn copy_accelerator_table_a(win: &mut Windows, env: &mut Env<'_>, _at: At, [table, entries, count]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "CopyAcceleratorTableA";
-    let rows = win.user.accels.rows(table).ok_or(unsupported(API, "読み込んだアクセラレータの表でないハンドル"))?;
+    let rows = win.user32.accels.rows(table).ok_or(unsupported(API, "読み込んだアクセラレータの表でないハンドル"))?;
     let total = u32::try_from(rows.len()).map_err(|_| unsupported(API, "行の数"))?;
     if entries == 0 {
         if count != 0 {
@@ -278,7 +278,7 @@ pub enum Place {
 /// - 後: 最上段の項目なら `Top`、ポップアップの中なら、それを含む最上段のポップアップの位置とサブメニューと項目が灰色か、無ければ `Missing` @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
 pub fn place(win: &Windows, menu: u32, cmd: u16) -> Result<Place, End> {
     const API: &str = "TranslateAcceleratorA";
-    let menus = &win.user.menus;
+    let menus = &win.user32.menus;
     let Some((owner, index)) = menus.find_command(menu, cmd).ok_or(unsupported(API, "壊したウィンドウのメニュー"))? else {
         return Ok(Place::Missing);
     };
@@ -310,7 +310,7 @@ pub fn place(win: &Windows, menu: u32, cmd: u16) -> Result<Place, End> {
 /// - 前: なし
 /// - 後: `sub` の中から `owner` へ辿るポップアップの項目のどれかが灰色なら `true` @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
 fn popup_path_grayed(win: &Windows, sub: u32, owner: u32) -> bool {
-    let menus = &win.user.menus;
+    let menus = &win.user32.menus;
     let mut pending = vec![(sub, false)];
     while let Some((at, grayed)) = pending.pop() {
         if at == owner {
@@ -334,7 +334,7 @@ fn popup_path_grayed(win: &Windows, sub: u32, owner: u32) -> bool {
 /// - 後: 同じなら `Ok(())` @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
 pub fn same_place(win: &Windows, hwnd: Hwnd, cmd: u16, before: (u32, Place)) -> Result<(), End> {
     const API: &str = "TranslateAcceleratorA";
-    let menu = win.user.window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle);
+    let menu = win.user32.window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle);
     if menu != Some(before.0) || place(win, before.0, cmd)? != before.1 {
         return Err(unsupported(API, "メニューの知らせの手続きが変えたメニュー"));
     }
@@ -361,7 +361,7 @@ fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, 
         WM_SYSCHAR => return Err(unsupported(API, "WM_SYSCHAR")),
         _ => return Ok(Reply::Return(0)),
     };
-    let Some(rows) = win.user.accels.rows(table) else {
+    let Some(rows) = win.user32.accels.rows(table) else {
         if hwnd == 0 {
             return Err(unsupported(API, "表でない値と NULL のウィンドウの組"));
         }
@@ -370,11 +370,11 @@ fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, 
     if hwnd == 0 {
         return Ok(Reply::Return(0));
     }
-    let window = win.user.window(hwnd).ok_or(unsupported(API, "ウィンドウでない値"))?;
+    let window = win.user32.window(hwnd).ok_or(unsupported(API, "ウィンドウでない値"))?;
     if window.thread != at.thread {
         return Err(unsupported(API, "他のスレッドのウィンドウ"));
     }
-    let keys = win.user.queues.get(&at.thread).map(|queue| &queue.keys);
+    let keys = win.user32.queues.get(&at.thread).map(|queue| &queue.keys);
     if keys.is_some_and(|keys| [VK_SHIFT, VK_CONTROL, VK_MENU].iter().any(|&vk| keys.down(vk))) {
         return Err(unsupported(API, "修飾のキーを押したスレッド"));
     }
@@ -387,7 +387,7 @@ fn translate_accelerator_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, 
     if window.style & (WS_DISABLED | WS_MINIMIZE) != 0 {
         return Err(unsupported(API, "無効か最小化したウィンドウ"));
     }
-    if win.user.desktop.capture.is_some() {
+    if win.user32.desktop.capture.is_some() {
         return Err(unsupported(API, "マウスを捕まえたウィンドウのあるとき"));
     }
     let target = Hwnd(hwnd);

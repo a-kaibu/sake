@@ -43,7 +43,7 @@ fn track_mouse_event(win: &mut Windows, env: &mut Env<'_>, at: At, [event]: [u32
     }
     match flags {
         TME_QUERY => {
-            let tracked = win.user.desktop.tracking;
+            let tracked = win.user32.desktop.tracking;
             let words = [SIZE, if tracked.is_some() { TME_LEAVE } else { 0 }, tracked.map_or(0, |hwnd| hwnd.0), 0];
             let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
             if let Err(fault) = abi::write_bytes(win.process, env, base, &bytes).or_fault()? {
@@ -52,10 +52,10 @@ fn track_mouse_event(win: &mut Windows, env: &mut Env<'_>, at: At, [event]: [u32
             Ok(Reply::Return(TRUE))
         }
         TME_LEAVE => {
-            if win.user.window(hwnd).is_none_or(|window| window.thread != at.thread) {
+            if win.user32.window(hwnd).is_none_or(|window| window.thread != at.thread) {
                 return Err(unsupported(API, "無いか別のスレッドのウィンドウの TME_LEAVE"));
             }
-            win.user.desktop.tracking = Some(Hwnd(hwnd));
+            win.user32.desktop.tracking = Some(Hwnd(hwnd));
             crate::win::user32::input::leave(win, env)?;
             Ok(Reply::Return(TRUE))
         }

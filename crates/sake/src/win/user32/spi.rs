@@ -170,7 +170,7 @@ fn answer(win: &Windows, env: &mut Env<'_>, at: At, action: u32, param: u32, out
 /// - 前: なし
 /// - 拒む: 測っていない fWinIni、[`answer`] の拒むもの、プロセスで最初の呼び出しが測っていない操作か user32 の測っていない関数の後なら `End`
 /// - 後: 答えの語を書き、成否を返す。プロセスで最初の呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする @test(the_spi_scenario_translated_matches_windows)
-/// - 変える: env, win, win.user
+/// - 変える: env, win, win.user32
 /// - 失敗: 変えうる env — 語か最後のエラーを書く途中で止まる
 fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [action, param, out, flags]: [u32; 4]) -> Result<Reply, End> {
     const API: &str = "SystemParametersInfoA";
@@ -184,7 +184,7 @@ fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [actio
         }
         answer.ok = ok;
     }
-    let once = win.user.metrics;
+    let once = win.user32.metrics;
     let called = match once.called() {
         Once::Pending if SPI_FIRST.contains(&action) && answer.ok && answer.error.is_none() => true,
         Once::Pending => return Err(unsupported(API, "測っていない操作のプロセスで最初の呼び出し")),
@@ -200,7 +200,7 @@ fn system_parameters_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [actio
     if !bytes.is_empty() && abi::write_bytes(win.process, env, Va::new(out.wrapping_add(answer.offset)), &bytes).or_raise(at)?.is_err() {
         return Err(unsupported(API, "書けない出力先"));
     }
-    win.user.metrics.done(nonclient);
+    win.user32.metrics.done(nonclient);
     let value = u32::from(answer.ok);
     match (called || nonclient, answer.error) {
         (true, _) => win.fail(env, at.thread, WinError::SUCCESS, value),

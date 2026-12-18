@@ -32,10 +32,10 @@ const PM_NOYIELD: u32 = 0x0002;
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 借りるだけで、kome の `create_object` は失敗では何も作らない (kome の契約)
 pub(crate) fn ensure_queue(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-    if !win.user.queues.contains_key(&thread) {
+    if !win.user32.queues.contains_key(&thread) {
         let spec = SignalSpec::new(SignalMode::Consume, 1);
         let wake = or_limit(env.kernel.create_object(win.process, spec))?.map_err(End::Limit)?;
-        win.user.queues.insert(thread, Queue::new(wake));
+        win.user32.queues.insert(thread, Queue::new(wake));
     }
     Ok(())
 }
@@ -49,7 +49,7 @@ pub(crate) fn ensure_queue(win: &mut Windows, env: &mut Env<'_>, thread: ThreadI
 /// - 変える: win
 /// - 失敗: 何も変えない
 pub(crate) fn queue(win: &mut Windows, thread: ThreadId) -> Result<&mut Queue, End> {
-    win.user.queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))
+    win.user32.queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))
 }
 
 /// `thread` の列へ積み、待っている GetMessageA へ知らせる。
@@ -80,7 +80,7 @@ fn target(win: &Windows, hwnd: u32) -> Option<Target> {
     match hwnd {
         0 => Some(Target::Any),
         THREAD_ONLY => Some(Target::Thread),
-        hwnd => win.user.window(hwnd).map(|_| Target::Window(Hwnd(hwnd))),
+        hwnd => win.user32.window(hwnd).map(|_| Target::Window(Hwnd(hwnd))),
     }
 }
 
@@ -147,7 +147,7 @@ pub(super) fn post_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd
         }
     };
     let time = millis(env.kernel.now());
-    let pt = win.user.desktop.cursor;
+    let pt = win.user32.desktop.cursor;
     post(win, env, owner, Message { hwnd, message, wparam, lparam, time, pt })?;
     Ok(Reply::Return(TRUE))
 }
@@ -234,7 +234,7 @@ pub(super) fn dispatch_message_a(win: &mut Windows, env: &mut Env<'_>, at: At, [
         Err(reply) => return Ok(reply),
     };
     if message == WM_TIMER && lparam != 0 {
-        let registered = win.user.timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == wparam && timer.proc_addr == lparam);
+        let registered = win.user32.timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == wparam && timer.proc_addr == lparam);
         if !registered {
             return Err(unsupported(API, "登録していない TIMERPROC の WM_TIMER"));
         }
@@ -277,7 +277,7 @@ pub(super) fn set_timer(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, id,
         }
     }
     let now = env.kernel.now();
-    let id = win.user.set_timer(at.thread, hwnd, id, elapse, proc_addr, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
+    let id = win.user32.set_timer(at.thread, hwnd, id, elapse, proc_addr, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
     Ok(Reply::Return(id))
 }
 
@@ -294,5 +294,5 @@ pub(super) fn kill_timer(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, id
         return Ok(reply);
     }
     // 無いタイマでは FALSE を返し、最後のエラーは変えない (Windows 実機)。
-    Ok(Reply::Return(if win.user.kill_timer(at.thread, hwnd, id) { TRUE } else { FALSE }))
+    Ok(Reply::Return(if win.user32.kill_timer(at.thread, hwnd, id) { TRUE } else { FALSE }))
 }

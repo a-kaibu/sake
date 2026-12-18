@@ -13,7 +13,7 @@ use super::*;
 pub(crate) fn frame_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect, brush]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "FrameRect";
     let target = draw_target(win, API, dc)?;
-    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let brush = win.gdi32.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
     let [left, top, right, bottom] = read_rect(win, env, API, rect)?;
     // 実機は逆の矩形だと FALSE で何も描かない (kikizake lines-32 の framerect-0)。
     if right < left || bottom < top {
@@ -73,7 +73,7 @@ pub(crate) fn fill_rect(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, rect, 
     if brush <= SYSTEM_COLORS {
         return Err(unsupported(API, "システムの色の番号のブラシ"));
     }
-    let brush = win.gdi.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
+    let brush = win.gdi32.brush(Hgdi(brush)).ok_or(unsupported(API, "ブラシでないハンドル"))?;
     // 実機は逆の矩形を正規化して塗る (kikizake lines-32 の fillrect-2・fillrect-23)。
     let [left, top, right, bottom] = read_rect_normalized(win, env, API, rect)?;
     let (x0, y0) = target.dc.device(left, top);

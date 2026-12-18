@@ -371,7 +371,7 @@ pub(in crate::win::gdi32) fn poly_bezier_to(win: &mut Windows, env: &mut Env<'_>
 /// - 失敗: 変えうる env — 点を読むために借りる
 pub(super) fn set_position_to_point(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc: u32, points: u32, index: u32) -> Result<(), End> {
     let logical = read_logical_point(win, env, api, points, index)?;
-    let current = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
+    let current = win.gdi32.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     current.attributes.position = logical;
     Ok(())
 }

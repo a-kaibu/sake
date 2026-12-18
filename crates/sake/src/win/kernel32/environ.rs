@@ -88,7 +88,7 @@ fn get_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
         Ok(None) => return Err(unsupported(API, "32767 文字を超える名前")),
         Err(reply) => return Ok(reply),
     };
-    let Some((_, value)) = win.environment.vars.get(&key(&name)) else {
+    let Some((_, value)) = win.kernel32.environment.vars.get(&key(&name)) else {
         return win.fail(env, at.thread, WinError::ENVVAR_NOT_FOUND, 0);
     };
     let length = u32::try_from(value.len()).map_err(|_| state("値の長さ"))?;
@@ -120,7 +120,7 @@ fn set_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
     }
     if value == 0 {
-        win.environment.vars.remove(&key(&name));
+        win.kernel32.environment.vars.remove(&key(&name));
         return Ok(Reply::Return(TRUE));
     }
     let value = match read_text(win, env, at, value)? {
@@ -130,8 +130,8 @@ fn set_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
     };
     let upper = key(&name);
     // 既にある変数は、元の名前の綴りを保って値だけを変える。
-    let spelled = win.environment.vars.get(&upper).map_or(name, |(spelled, _)| spelled.clone());
-    win.environment.vars.insert(upper, (spelled, value));
+    let spelled = win.kernel32.environment.vars.get(&upper).map_or(name, |(spelled, _)| spelled.clone());
+    win.kernel32.environment.vars.insert(upper, (spelled, value));
     Ok(Reply::Return(TRUE))
 }
 
@@ -142,7 +142,7 @@ fn set_environment_variable_a(win: &mut Windows, env: &mut Env<'_>, at: At, [nam
 /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::environ environ::the_default_host_matches_windows)
 fn narrow_block(win: &Windows) -> Vec<u8> {
     let mut block = Vec::new();
-    for (name, value) in win.environment.vars.values() {
+    for (name, value) in win.kernel32.environment.vars.values() {
         block.extend_from_slice(name);
         block.push(b'=');
         block.extend_from_slice(value);
@@ -190,8 +190,8 @@ fn copy_out(win: &mut Windows, env: &mut Env<'_>, at: At, width: Width) -> Resul
     };
     abi::write_bytes(win.process, env, base, &block).or_fault()?.map_err(|_| state("環境の写しを書けない"))?;
     let blocks = match width {
-        Width::Narrow => &mut win.environment.blocks,
-        Width::Wide => &mut win.environment.wide_blocks,
+        Width::Narrow => &mut win.kernel32.environment.blocks,
+        Width::Wide => &mut win.kernel32.environment.wide_blocks,
     };
     blocks.insert(base.get(), len);
     Ok(Reply::Return(base.get()))
@@ -227,8 +227,8 @@ fn get_environment_strings_w(win: &mut Windows, env: &mut Env<'_>, at: At, []: [
 /// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
 fn free_block(win: &mut Windows, env: &mut Env<'_>, block: u32, width: Width) -> Result<Reply, End> {
     let blocks = match width {
-        Width::Narrow => &mut win.environment.blocks,
-        Width::Wide => &mut win.environment.wide_blocks,
+        Width::Narrow => &mut win.kernel32.environment.blocks,
+        Width::Wide => &mut win.kernel32.environment.wide_blocks,
     };
     blocks.remove(&block).ok_or(crate::win::state("返していない環境の写し"))?;
     win.release(env, Va::new(block))?;
@@ -242,7 +242,7 @@ fn free_block(win: &mut Windows, env: &mut Env<'_>, block: u32, width: Width) ->
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
 fn free_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, _: At, [block]: [u32; 1]) -> Result<Reply, End> {
-    if !win.environment.blocks.contains_key(&block) {
+    if !win.kernel32.environment.blocks.contains_key(&block) {
         return Err(unsupported("FreeEnvironmentStringsA", "GetEnvironmentStringsA の返していない指し先"));
     }
     free_block(win, env, block, Width::Narrow)
@@ -255,7 +255,7 @@ fn free_environment_strings_a(win: &mut Windows, env: &mut Env<'_>, _: At, [bloc
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 覚えを消した後で外せずに止まる
 fn free_environment_strings_w(win: &mut Windows, env: &mut Env<'_>, _: At, [block]: [u32; 1]) -> Result<Reply, End> {
-    if !win.environment.wide_blocks.contains_key(&block) {
+    if !win.kernel32.environment.wide_blocks.contains_key(&block) {
         return Err(unsupported("FreeEnvironmentStringsW", "GetEnvironmentStringsW の返していない指し先"));
     }
     free_block(win, env, block, Width::Wide)

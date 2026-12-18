@@ -179,7 +179,7 @@ pub(in crate::win::gdi32) fn mask_blt(win: &mut Windows, env: &mut Env<'_>, _: A
     let mask_pixels = if mask == 0 {
         None
     } else {
-        match win.gdi.bitmap(Hgdi(mask)) {
+        match win.gdi32.bitmap(Hgdi(mask)) {
             Some(Bitmap::Device(device)) if matches!(device.format, Format::Mono) => Some(device.clone()),
             Some(_) => return Ok(Reply::Return(FALSE)),
             None => return Err(unsupported(API, "ビットマップでないマスク")),

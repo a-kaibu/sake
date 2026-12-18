@@ -122,7 +122,7 @@ impl Windows {
         let ret = words.first().copied().ok_or(state("戻り先"))?;
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
-        self.user.metrics.saw(spec.first_use);
+        self.user32.metrics.saw(spec.first_use);
         let reply = (spec.call.0)(self, env, &call)?;
         self.reply(env, thread, frame, reply)
     }
@@ -305,7 +305,7 @@ impl Windows {
         }
         let alive = env.kernel.process_phase(self.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(self, env, entry.id, alive)?;
-        let (queue, props) = self.user.thread_exited(thread);
+        let (queue, props) = self.user32.thread_exited(thread);
         super::user32::atoms::release_props(self, &props);
         if alive {
             if let Some(queue) = queue {
@@ -378,9 +378,9 @@ impl Windows {
         self.handles.clear();
         self.release_host(env);
         self.records.clear();
-        self.allocations.clear();
+        self.kernel32.allocations.clear();
         self.transfers.clear();
-        self.sections.clear();
+        self.kernel32.sections.clear();
         if self.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }
 }

@@ -49,7 +49,7 @@ pub(super) struct PenDraw {
 /// - 拒む: 太いペン、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値と線の種類
 pub(super) fn pen_draw(win: &Windows, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<PenDraw, End> {
-    let Some(pen) = win.gdi.pen(dc.pen) else {
+    let Some(pen) = win.gdi32.pen(dc.pen) else {
         return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false });
     };
     let byte = |shift: u32| u8::try_from(pen.color.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
@@ -406,7 +406,7 @@ pub(super) fn draw_styled_line(win: &mut Windows, env: &mut Env<'_>, target: &Ta
         }
     }
     let steps = u32::try_from(spots.len()).unwrap_or(u32::MAX);
-    if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+    if let Some(current) = win.gdi32.dc_state_mut(Hgdi(dc)) {
         current.attributes.dash = start.saturating_add(steps);
     }
     Ok(())
@@ -440,7 +440,7 @@ pub(in crate::win::gdi32) fn line_to(win: &mut Windows, env: &mut Env<'_>, _: At
         draw_styled_line(win, env, &target, dc, (x0, y0), (x1, y1), &pen)?;
     }
     // 位置を終点に (装置の座標ではなく論理のまま)。
-    if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+    if let Some(current) = win.gdi32.dc_state_mut(Hgdi(dc)) {
         current.attributes.position = [x.cast_signed(), y.cast_signed()];
     }
     Ok(Reply::Return(TRUE))
