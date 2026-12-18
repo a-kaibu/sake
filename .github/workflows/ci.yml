@@ -49,10 +49,15 @@ jobs:
       - name: clippy (Node のホスト、wasm32)
         run: rustup target add wasm32-unknown-unknown && cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
 
-  test:
-    name: test
+  test_shards:
+    name: test shard ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0, 1, 2, 3]
     env:
       # 失敗箇所の行番号は残し、多数のテスト実行ファイルに完全なデバッグ情報を入れない。
       CARGO_PROFILE_TEST_DEBUG: line-tables-only
@@ -63,17 +68,65 @@ jobs:
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: test
+          key: test-shard-${{ matrix.shard }}
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: nextest を入れる
-        run: cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
+        shell: bash
+        run: |
+          bin="${CARGO_HOME:-$HOME/.cargo}/bin"
+          nextest="$bin/cargo-nextest"
+          binary_sha=ca1a3134c525147449bdf517ce16e46974de7eda34586f7cec46b2629c539200
+          if ! test -x "$nextest" || ! printf '%s  %s\n' "$binary_sha" "$nextest" | sha256sum --check --status; then
+            temp=$(mktemp -d "$RUNNER_TEMP/nextest.XXXXXX")
+            trap 'rm -rf -- "$temp"' EXIT
+            archive="$temp/nextest.tar.gz"
+            curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+              -o "$archive" \
+              https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.100/cargo-nextest-0.9.100-x86_64-unknown-linux-gnu.tar.gz
+            printf '%s  %s\n' de8843f9d4cd72ba7ff3995679536b8a5638ebc8f94848cb988c7549d9dc4e7d "$archive" \
+              | sha256sum --check --status
+            tar -xOzf "$archive" cargo-nextest > "$temp/cargo-nextest"
+            printf '%s  %s\n' "$binary_sha" "$temp/cargo-nextest" | sha256sum --check --status
+            install -D -m 0755 "$temp/cargo-nextest" "$nextest"
+          fi
+          "$nextest" nextest --version | grep -Fx 'commit-hash: 7e6129fe2c410ba2b5fd0da0755c61f9f2252b59'
+          printf '%s\n' "$bin" >> "$GITHUB_PATH"
       - name: SMT のソルバ (Guest SSA の翻訳の検証)
+        if: matrix.shard == 1
         run: command -v z3 || sudo apt-get install -y --no-install-recommends z3
       - name: Node と wasm32
+        if: matrix.shard == 2
         run: node --version && rustup target add wasm32-unknown-unknown
-      - name: test
-        run: scripts/ci/test.sh
+      - name: ビルドと試験
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: scripts/ci/test.sh --shard "$SHARD"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sake-test-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/sake-test-receipt.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # 必須チェックの名前は同じ。一つでも欠けたら合格しない。
+  test:
+    name: test
+    needs: test_shards
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.test_shards.result == 'success'
+        with:
+          pattern: sake-test-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/sake-test-results
+      - name: 全分割の照合
+        env:
+          TEST_SHARDS_RESULT: ${{ needs.test_shards.result }}
+        run: python3 -I scripts/ci/test_shards.py verify "$RUNNER_TEMP/sake-test-results"
 
   kikizake:
     runs-on: ubuntu-24.04

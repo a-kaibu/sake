@@ -16,15 +16,42 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-# Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
-cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
-cargo nextest run --workspace --locked --no-run
-started=$SECONDS
-cargo nextest run --workspace --locked --profile ci
-elapsed=$((SECONDS - started))
-cargo test --workspace --locked --doc
+# 引数なしは常に従来と同じ全試験。CI の分割だけが追加のターゲットを渡す。
+shard=""
+selectors=()
+require_tests=()
+if (( $# )); then
+    if [[ $# != 2 || $1 != --shard || ! $2 =~ ^[0-3]$ ]]; then
+        echo 'usage: scripts/ci/test.sh [--shard 0|1|2|3]' >&2
+        exit 2
+    fi
+    shard=$2
+    selected=$(python3 -I scripts/ci/test_shards.py select "$shard")
+    mapfile -t selectors <<<"$selected"
+    require_tests=(--no-tests fail)
+fi
 
+# Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
+if [[ -z "$shard" || "$shard" == 2 ]]; then
+    cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
+fi
+# 全対象を指定しない nextest が通常ビルドする example を分割でも落とさない。
+if [[ "$shard" == 0 ]]; then
+    cargo build --workspace --examples --profile test --locked
+fi
 junit="target/nextest/ci/junit.xml"
+if [[ -n "$shard" ]]; then
+    # 分割では今回の nextest が新しく作った結果だけを受け付ける。
+    rm -f -- "$junit"
+fi
+cargo nextest run --workspace --locked --no-run "${selectors[@]}"
+started=$SECONDS
+cargo nextest run --workspace --locked --profile ci "${selectors[@]}" "${require_tests[@]}"
+elapsed=$((SECONDS - started))
+if [[ -z "$shard" || "$shard" == 0 ]]; then
+    cargo test --workspace --locked --doc
+fi
+
 read -r tests skipped < <(python3 -I - "$junit" <<'PY'
 import sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
@@ -50,6 +77,11 @@ PY
 if [ "$skipped" -ne 0 ]; then
     echo "走らなかった試験がある" >&2
     exit 1
+fi
+if [[ -n "$shard" ]]; then
+    # 全工程が成功してから、CI の集計用に試験名だけを渡す。
+    python3 -I scripts/ci/test_shards.py write "$shard"
+    exit 0
 fi
 python3 -I - "$junit" docs/tests.txt <<'PY'
 import sys, xml.etree.ElementTree as ET

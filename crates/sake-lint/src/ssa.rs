@@ -3,7 +3,8 @@
 //!
 //! - 変換 `NAME` ごとに、試験 (tests/ssa/smt.rs) に `fn NAME_is_equivalent...` がある。
 //! - その試験の答えの照合は `unsat` (同値) を求める。
-//! - 全ての試験を走らせる CI のジョブ (test と週次の変異試験) は z3 を入れる (無ければ試験は失敗する)。
+//! - CI の Linux 試験では、SSA を担当する分割が試験の前に z3 を入れる。
+//!   分割しない test と週次の変異試験でも z3 を入れる。
 
 use crate::{Repo, Report};
 
@@ -15,6 +16,35 @@ pub(crate) const SMT_TESTS: &str = "crates/sake-ssa/tests/ssa/smt.rs";
 const UNSAT: &str = "assert_eq!(answer, \"unsat\"";
 /// z3 を入れる段。
 const Z3: &str = "apt-get install -y --no-install-recommends z3";
+
+/// Linux 試験をどの分割でビルドするか。
+pub(crate) const TEST_SHARD_PLAN: &str = "scripts/ci/test_shards.toml";
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TestShardPlan {
+    targets: [Vec<String>; 4],
+}
+
+fn test_installs_z3(repo: &Repo, report: &mut Report) -> bool {
+    let ci = repo.text(crate::rules::CI);
+    let test = job_body(ci, "  test:");
+    if !test.lines().any(|line| line == "    needs: test_shards") {
+        return test.split_once("\n        run: scripts/ci/test.sh").is_some_and(|(before, tail)| {
+            before.contains(Z3) && (tail.is_empty() || tail.starts_with('\n'))
+        });
+    }
+
+    let Some(plan) = crate::doc::load::<TestShardPlan>(repo, TEST_SHARD_PLAN, report) else { return false };
+    let solver = plan.value.targets.iter().enumerate().flat_map(|(shard, targets)| {
+        targets.iter().filter(|target| target.as_str() == "ssa").map(move |_| shard)
+    });
+    let worker = job_body(ci, "  test_shards:");
+    solver.eq([1]) && worker.split_once("\n        run: scripts/ci/test.sh --shard ").is_some_and(|(before, _)| {
+        before.contains("\n        shard: [0, 1, 2, 3]\n")
+            && before.contains(&format!("\n        if: matrix.shard == 1\n        run: command -v z3 || sudo {Z3}\n"))
+    })
+}
 
 /// 公開の関数の行なら、その名前。
 fn public_fn(line: &str) -> Option<&str> {
@@ -28,10 +58,11 @@ pub(crate) fn ssa_validated(repo: &Repo, report: &mut Report) {
     if !tests.contains(UNSAT) {
         report.add(SMT_TESTS, 1, format!("z3 の答えが同値 (unsat) であることを確かめていない (`{UNSAT}` が無い)"));
     }
-    for (path, job) in [(crate::rules::CI, "  test:"), (crate::weekly::WEEKLY, "  mutants:")] {
-        if !job_body(repo.text(path), job).contains(Z3) {
-            report.add(path, 1, format!("ジョブ {} が z3 を入れていない (`{Z3}`)", job.trim().trim_end_matches(':')));
-        }
+    if !test_installs_z3(repo, report) {
+        report.add(crate::rules::CI, 1, format!("SSA の分割またはジョブ test が試験の前に z3 を入れていない (`{Z3}`)"));
+    }
+    if !job_body(repo.text(crate::weekly::WEEKLY), "  mutants:").contains(Z3) {
+        report.add(crate::weekly::WEEKLY, 1, format!("ジョブ mutants が z3 を入れていない (`{Z3}`)"));
     }
     for (path, text) in repo.under(SSA_SRC, ".rs") {
         for (at, line) in text.lines().enumerate() {
