@@ -5,67 +5,32 @@
 //! 内容はサービスとホストが持つ。
 
 pub mod api;
-mod affinity;
-mod interlocked;
-mod memstatus;
 mod fileversion;
 mod special;
-mod find;
-mod open;
-pub mod atoms;
 pub mod callback;
 pub mod codepage;
 mod calls;
-mod clock;
-mod dostime;
-mod findres;
-mod close;
 pub mod com;
-mod console;
 mod crt;
-mod ctype;
-mod dynamic;
 pub mod ddraw;
 pub mod dsound;
 mod env;
-mod environ;
-mod folders;
-mod exception;
-mod library;
-mod lstr;
-pub mod muldiv;
 pub mod error;
 pub use env::Env;
 use env::abi;
 pub mod gdi32;
+pub mod kernel32;
 pub mod handles;
 mod modules;
-mod mutex;
-mod objects;
-mod nls;
-mod nls_table;
-pub mod path;
-mod process;
-mod profile;
 mod records;
 mod resource;
-mod seek;
 mod security;
-mod slots;
-mod heap;
-mod global;
 mod registry;
-mod semaphore;
 mod seh;
-mod priority;
-pub mod sync;
-mod threading;
 mod threads;
 pub mod user32;
-mod version;
 mod ole32;
 mod picture;
-pub mod vm;
 pub mod winmm;
 
 use abi::Guest;
@@ -229,7 +194,7 @@ pub enum Pending {
     /// mutex の待機。合図を取れば持ち主になる。
     Mutex {
         /// 待っている mutex。
-        key: mutex::MutexKey,
+        key: kernel32::mutex::MutexKey,
     },
     /// クリティカルセクションの待機。起こされたら入り直す。
     Section {
@@ -317,7 +282,7 @@ pub struct Windows {
     handles: Handles,
     files: Files,
     /// 利用者の範囲の確保 (VirtualAlloc の領域、イメージ、スタック、ヒープなど): 先頭から確保へ。
-    allocations: BTreeMap<u32, vm::Allocation>,
+    allocations: BTreeMap<u32, kernel32::vm::Allocation>,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
     patched_pages: BTreeSet<u32>,
     threads: BTreeMap<ThreadId, ThreadState>,
@@ -351,7 +316,7 @@ pub struct Windows {
     co_init: ole32::Com,
     pictures: picture::Pictures,
     /// ファイルの検索のハンドル。
-    finds: find::Finds,
+    finds: kernel32::find::Finds,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     tls: Option<crate::pe::Tls>,
     /// 実行ファイルと同じ所の DLL の中身。
@@ -359,21 +324,21 @@ pub struct Windows {
     /// 読み込んだ DLL (初期化の順)。
     modules: Vec<modules::Module>,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
-    sections: BTreeMap<u32, sync::Section>,
+    sections: BTreeMap<u32, kernel32::sync::Section>,
     /// イベントと mutex の名前空間とハンドルの数。
-    objects: objects::Objects,
+    objects: kernel32::objects::Objects,
     /// mutex。
-    mutexes: mutex::Mutexes,
+    mutexes: kernel32::mutex::Mutexes,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
-    table_modules: dynamic::TableModules,
+    table_modules: kernel32::dynamic::TableModules,
     /// `TlsAlloc` の番号。
-    slots: slots::Slots,
+    slots: kernel32::slots::Slots,
     /// 実行ファイルのパスとコマンド行。
-    process_text: process::Process,
+    process_text: kernel32::process::Process,
     /// 環境変数。
-    environment: environ::Environment,
+    environment: kernel32::environ::Environment,
     /// コンソールの制御の知らせ。
-    console: console::Console,
+    console: kernel32::console::Console,
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     top_filter: u32,
     /// ウィンドウとメッセージ。
@@ -381,13 +346,13 @@ pub struct Windows {
     /// GDI のオブジェクト。
     gdi: gdi32::Gdi,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
-    heaps: heap::Heaps,
+    heaps: kernel32::heap::Heaps,
     /// Global と Local のメモリの動かせるブロック。
-    globals: global::Globals,
+    globals: kernel32::global::Globals,
     /// レジストリ。
     registry: registry::Registry,
     /// グローバルのアトムの表。
-    atoms: atoms::Atoms,
+    atoms: kernel32::atoms::Atoms,
     /// 開いた音の出力装置。
     winmm: winmm::Winmm,
     /// COM のオブジェクトの領域。
@@ -511,25 +476,25 @@ impl Windows {
             error_mode: 0,
             co_init: ole32::Com::default(),
             pictures: picture::Pictures::default(),
-            finds: find::Finds::default(),
+            finds: kernel32::find::Finds::default(),
             tls: None,
             sections: BTreeMap::new(),
-            objects: objects::Objects::default(),
-            mutexes: mutex::Mutexes::default(),
-            table_modules: dynamic::TableModules::new(),
-            slots: slots::Slots::default(),
-            process_text: process::Process::default(),
-            environment: environ::Environment::default(),
-            console: console::Console::default(),
+            objects: kernel32::objects::Objects::default(),
+            mutexes: kernel32::mutex::Mutexes::default(),
+            table_modules: kernel32::dynamic::TableModules::new(),
+            slots: kernel32::slots::Slots::default(),
+            process_text: kernel32::process::Process::default(),
+            environment: kernel32::environ::Environment::default(),
+            console: kernel32::console::Console::default(),
             top_filter: 0,
             libraries,
             modules: Vec::new(),
             user: user32::User::default(),
             gdi: gdi32::Gdi::default(),
-            heaps: heap::Heaps::default(),
-            globals: global::Globals::default(),
+            heaps: kernel32::heap::Heaps::default(),
+            globals: kernel32::global::Globals::default(),
             registry: registry::Registry::default(),
-            atoms: atoms::Atoms::default(),
+            atoms: kernel32::atoms::Atoms::default(),
             winmm: winmm::Winmm::new(speakers),
             com: com::Com::default(),
             ddraw: ddraw::Ddraw::default(),
@@ -571,7 +536,7 @@ impl Windows {
         win.peb = peb;
 
         win.place_process_text(env, program)?.map_err(End::Limit)?;
-        folders::system_directories(env)?;
+        kernel32::folders::system_directories(env)?;
 
         let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
         for (slot, object) in win.std_handles.iter_mut().zip(streams) {

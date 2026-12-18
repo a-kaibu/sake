@@ -14,7 +14,7 @@ use super::api::{name, window_or_fail};
 use super::{Hwnd, class_key};
 use crate::end::End;
 use crate::win::api::{Api, At, TRUE, api, unsupported};
-use crate::win::atoms::{Named, read_atom_name};
+use crate::win::kernel32::atoms::{Named, read_atom_name};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows};
 

@@ -115,7 +115,7 @@ impl Windows {
         if len > GRANULE {
             return Err(state("COM の区画が確保の粒度より大きい"));
         }
-        let base = match self.allocate(env, GRANULE, super::vm::Origin::Com)? {
+        let base = match self.allocate(env, GRANULE, super::kernel32::vm::Origin::Com)? {
             Ok(base) => base,
             Err(resource) => return Ok(Err(resource)),
         };

@@ -7,7 +7,7 @@
 //! - crates/sake/src/mem.rs: 基準の経路が書いたページを `.wrote(` で消す。最初の書き込みは必ずここを通る。
 //! - kome の権限を書き込みを除いたものにしない (`settle_copies`・`shared(` を作らない): 書くまで全ての
 //!   書き込みが遅い経路を通り、性能のゲート (compute_v8.memory_calls) に落ちた。
-//! - crates/sake/src/win/vm.rs は書き込めるイメージのページを扱わない使い方にしない。
+//! - crates/sake/src/win/kernel32/vm.rs は書き込めるイメージのページを扱わない使い方にしない。
 
 use crate::{Repo, Report, Rule};
 
@@ -21,7 +21,7 @@ const NEEDED: [(&str, &str, &str, &str); 2] = [
 const SLOW: [&str; 2] = ["fn settle_copies(", "fn shared("];
 
 /// 扱わない使い方にしてはならない場合。
-const REFUSED: (&str, &str) = ("crates/sake/src/win/vm.rs", "\"イメージの書き込めるページ\"");
+const REFUSED: (&str, &str) = ("crates/sake/src/win/kernel32/vm.rs", "\"イメージの書き込めるページ\"");
 
 /// 関数 `start` の本体 (次の同じ字下げの `}` まで)。
 fn body<'a>(text: &'a str, start: &str) -> Option<Vec<&'a str>> {

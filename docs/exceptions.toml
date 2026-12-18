@@ -135,7 +135,7 @@ covered_by = [
 
 [[exception]]
 rule = "file-size"
-location = "crates/sake/src/win/vm.rs"
+location = "crates/sake/src/win/kernel32/vm.rs"
 reason = "仮想メモリの確保・解放・問合せ・保護は同じ領域の表とページの並びを使う。分けると不変条件が複数の場所に散る"
 covered_by = [
     "crates/sake/tests/headless.rs#the_default_host_matches_windows",

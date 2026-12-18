@@ -21,7 +21,7 @@ impl Windows {
     /// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
     pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
         let Some(stack_len) = align_up(stack.max(PAGE), GRANULE) else { return Ok(Err(Resource::BackingBytes)) };
-        let stack_base = match self.allocate(env, stack_len, super::vm::Origin::Stack)? {
+        let stack_base = match self.allocate(env, stack_len, super::kernel32::vm::Origin::Stack)? {
             Ok(base) => base,
             Err(resource) => return Ok(Err(resource)),
         };
@@ -115,7 +115,7 @@ impl Windows {
         // (guest/x87.golden の initial.control と thread.control)。
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.fs_base = teb.get();
-        self.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new(), affinity: super::affinity::PROCESSORS });
+        self.threads.insert(thread, ThreadState { cpu, id, start: start.get(), teb, stack: stack_base, tls, expansion: None, attach, io_done, pending: None, callbacks: Vec::new(), affinity: super::kernel32::affinity::PROCESSORS });
         self.records.open(id, thread, exit);
         Ok(Ok(id))
     }
@@ -136,7 +136,7 @@ impl Windows {
         let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
         let table_at = align_up(content, 4).ok_or(state("TLS の内容の長さ"))?;
         let Some(len) = table_at.checked_add(4).and_then(|end| align_up(end, GRANULE)) else { return Ok(Err(Resource::BackingBytes)) };
-        let block = match self.allocate(env, len, super::vm::Origin::ThreadTls)? {
+        let block = match self.allocate(env, len, super::kernel32::vm::Origin::ThreadTls)? {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
         };

@@ -37,7 +37,7 @@ pub fn resource_lookup(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 別の所で実行ファイルの資源を直に読む。
 fn read_directly(repo: &mut Repo) {
-    repo.append("crates/sake/src/win/dynamic.rs", "\nfn _peek(win: &Windows) -> bool { win.image_resources.is_some() }\n");
+    repo.append("crates/sake/src/win/kernel32/dynamic.rs", "\nfn _peek(win: &Windows) -> bool { win.image_resources.is_some() }\n");
 }
 
 /// 自己試験の壊し方。

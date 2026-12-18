@@ -1,4 +1,4 @@
-//! 地域の情報の表 (crates/sake/src/win/nls_table.rs) は、Windows 実機で測った出力
+//! 地域の情報の表 (crates/sake/src/win/kernel32/nls_table.rs) は、Windows 実機で測った出力
 //! (guest/lcdump.golden) の写しである。表の一行を手で直すと、測った値と食い違う。
 //!
 //! golden の各行 (`en.0x00000014=0x00000002 data=2400`) の種類・地域について、表の値の種類
@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use crate::{Repo, Report, Rule};
 
 /// 表。
-const TABLE: &str = "crates/sake/src/win/nls_table.rs";
+const TABLE: &str = "crates/sake/src/win/kernel32/nls_table.rs";
 /// 測った出力。
 const GOLDEN: &str = "guest/lcdump.golden";
 

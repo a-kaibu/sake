@@ -12,7 +12,7 @@
 use crate::{Repo, Report, Rule};
 
 /// 確保を記録する所 (ここでは直に置いてよい)。
-const OWNERS: [&str; 2] = ["crates/sake/src/win/vm.rs", "crates/sake/src/load.rs"];
+const OWNERS: [&str; 2] = ["crates/sake/src/win/kernel32/vm.rs", "crates/sake/src/load.rs"];
 
 /// システムの範囲を直に置く・外す、許された行 (ファイルと行の断片)。
 const SYSTEM: [(&str, &str); 5] = [
@@ -47,14 +47,14 @@ pub fn allocations(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: ヒープが記録せずに確定する。
 fn heap_commits_directly(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/heap.rs", |text| {
+    repo.edit("crates/sake/src/win/kernel32/heap.rs", |text| {
         text.replace("    let Ok(base) = win.allocate(", &["    env.", "commit(win.process, Va::new(0), 0, Prot::READ_WRITE)?;\n    let Ok(base) = win.allocate("].concat())
     });
 }
 
 /// 自己試験: 環境の写しを記録を消さずに外す。
 fn environment_unmaps_directly(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/environ.rs", |text| text.replace("    win.release(env, Va::new(block))?;", &["    win.", "unmap(env, Va::new(block), PAGE)?;"].concat()));
+    repo.edit("crates/sake/src/win/kernel32/environ.rs", |text| text.replace("    win.release(env, Va::new(block))?;", &["    win.", "unmap(env, Va::new(block), PAGE)?;"].concat()));
 }
 
 /// 自己試験: 読み込んだ DLL を記録しない。

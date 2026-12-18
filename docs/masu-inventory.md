@@ -16,8 +16,8 @@ masu (旧 vnbox) の `crates/koji`・`crates/kura`・`crates/sake` を、新し�
 | `koji/src/f80.rs`・`round.rs`・`fpu.rs` | 同上 | 移植候補 | 80 ビット浮動小数点の算術は OS に依らない。sake-cpu の x87 を作るとき、型と試験 (TestFloat) を付けて移す |
 | `kura` (ブラウザの実行基盤、表示、音、VFS、スナップショット) | 約 8.6 万行 | 置き換え / 仕様参照 | ホストの実装 (`host::Storage`・`Clock`・`Console` の Web 版) として作り直す。VFS の重ね合わせ・保存の扱いは仕様参照 |
 | `sake/src/pe.rs`・`imageload.rs`・`dllpath.rs` | sake 全体で約 25 万行 | 置き換え / 仕様参照 | 解析と配置は新しい `pe.rs`・`load.rs`。DLL の探索順は、DLL の読み込みを足すときに仕様参照 |
-| `sake/src/k32.rs`・`kern`・`nt*.rs`・`files.rs`・`curdir.rs`・`fullpath.rs`・`shortname.rs` | 同上 | 仕様参照 | パスの解釈、エラーコード、共有の条件の知見を読む。新しい `win/path.rs`・`svc/files.rs` は台帳 (`docs/apis.toml`) の範囲を実機で確かめながら広げる |
-| `sake/src/mem.rs`・`vm*`・`pool.rs`・`mem_proofs.rs` | 同上 | 置き換え | メモリの対応づけは kome、確保 API の意味は `win/vm.rs` |
+| `sake/src/k32.rs`・`kern`・`nt*.rs`・`files.rs`・`curdir.rs`・`fullpath.rs`・`shortname.rs` | 同上 | 仕様参照 | パスの解釈、エラーコード、共有の条件の知見を読む。新しい `win/kernel32/path.rs`・`svc/files.rs` は台帳 (`docs/apis.toml`) の範囲を実機で確かめながら広げる |
+| `sake/src/mem.rs`・`vm*`・`pool.rs`・`mem_proofs.rs` | 同上 | 置き換え | メモリの対応づけは kome、確保 API の意味は `win/kernel32/vm.rs` |
 | `sake/src/process.rs`・`tls.rs`・`fiber.rs`・`apc.rs`・`ntsync.rs`・`timerq.rs`・`iocp.rs` | 同上 | 仕様参照 | スレッド・待機・同期の資源の寿命は kome。Windows 側の意味 (APC の配送、TLS の索引) を足すときに読む |
 | `sake/src/seh.rs`・`seh64.rs` | 同上 | 仕様参照 | x86 の例外ハンドラの配送は `win/seh/` にある (Windows 実機の golden で確かめた)。x64 の表による巻き戻しを足すときに読む |
 | `sake/src/gdi*`・`user`・`d3d*`・`ddraw`・`gl*`・`dwrite`・`wic*`・`d2d` | 同上 | 仕様参照 | グラフィックスは kikizake・shirusu の Windows の測定 (goldens) と合わせて、Personality とサービスの境界を決めてから作る |

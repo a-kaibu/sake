@@ -6,7 +6,7 @@
 //! [`WcFlags::best_fit`] でだけ読め、それが列を確かめる (フィールドは外から読めない)。
 
 use super::super::api::unsupported;
-use super::super::ctype::{C3_ALPHA, C3_NONSPACING, ctype3};
+use super::super::kernel32::ctype::{C3_ALPHA, C3_NONSPACING, ctype3};
 use crate::end::End;
 
 /// WC_COMPOSITECHECK。

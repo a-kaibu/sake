@@ -12,7 +12,7 @@ use kome::{
 
 use super::error::{INFINITE, INVALID_HANDLE_VALUE, STILL_ACTIVE, WAIT_FAILED, WinError};
 use super::handles::{Handle, Object};
-use super::objects::{self, Shared};
+use super::kernel32::objects::{self, Shared};
 use super::abi::{self, Guest};
 use super::{Direction, Env, Outgoing, Pending, Reply, Windows, access_violation, state};
 use crate::end::{End, Unsupported, or_limit};
@@ -171,7 +171,7 @@ pub static APIS: [Api; 19] = [
 ];
 
 /// 関数の表 (kernel32・user32・gdi32・winmm・ddraw)。境界の入口は (表の番号、表の中の位置) で関数を指す。
-pub static TABLES: [&[Api]; 84] = [&APIS, &super::sync::APIS, &super::dsound::api::APIS, &super::user32::api::APIS, &super::gdi32::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::slots::APIS, &super::process::APIS, &super::environ::APIS, &super::crt::APIS, &super::seek::APIS, &super::threading::APIS, &super::codepage::APIS, &super::console::APIS, &super::library::APIS, &super::exception::APIS, &super::mutex::APIS, &super::clock::APIS, &super::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user32::keyboard::APIS, &super::nls::APIS, &super::version::APIS, &super::user32::frame::APIS, &super::user32::place::APIS, &super::gdi32::device::APIS, &super::gdi32::palette::APIS, &super::gdi32::pen::APIS, &super::gdi32::object::APIS, &super::user32::display::APIS, &super::user32::cursor::APIS, &super::user32::icons::APIS, &super::winmm::joystick::APIS, &super::heap::APIS, &super::global::APIS, &super::registry::APIS, &super::semaphore::APIS, &super::priority::APIS, &super::user32::track::APIS, &super::user32::capture::APIS, &super::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::close::APIS, &super::lstr::APIS, &super::muldiv::APIS, &super::atoms::APIS, &super::user32::spi::APIS, &super::user32::atoms::APIS, &super::user32::monitors::APIS, &super::ctype::APIS, &super::gdi32::font::APIS, &super::user32::accel::APIS, &super::user32::menu::APIS, &super::ole32::APIS, &super::codepage::bytemap::APIS, &super::user32::menus::APIS, &super::affinity::APIS, &super::interlocked::APIS, &super::memstatus::APIS, &super::codepage::compare::APIS, &super::winmm::mixer::APIS, &super::winmm::mci::APIS, &super::fileversion::APIS, &super::special::APIS, &super::user32::enumerate::APIS, &super::find::APIS, &super::open::APIS, &super::dostime::APIS, &super::user32::wintext::APIS, &super::findres::APIS, &super::gdi32::attrs::APIS, &super::user32::syscolor::APIS, &super::user32::menustate::APIS, &super::user32::setmenu::APIS, &super::picture::APIS, &super::user32::insertmenu::APIS, &super::gdi32::fontlist::APIS, &super::user32::rects::APIS, &super::gdi32::regions::APIS, &super::gdi32::text::APIS, &super::gdi32::textdraw::APIS];
+pub static TABLES: [&[Api]; 84] = [&APIS, &super::kernel32::sync::APIS, &super::dsound::api::APIS, &super::user32::api::APIS, &super::gdi32::api::APIS, &super::winmm::api::APIS, &super::ddraw::api::APIS, &super::kernel32::slots::APIS, &super::kernel32::process::APIS, &super::kernel32::environ::APIS, &super::crt::APIS, &super::kernel32::seek::APIS, &super::kernel32::threading::APIS, &super::codepage::APIS, &super::kernel32::console::APIS, &super::kernel32::library::APIS, &super::kernel32::exception::APIS, &super::kernel32::mutex::APIS, &super::kernel32::clock::APIS, &super::kernel32::dynamic::APIS, &super::winmm::timer::APIS, &super::resource::APIS, &super::user32::keyboard::APIS, &super::kernel32::nls::APIS, &super::kernel32::version::APIS, &super::user32::frame::APIS, &super::user32::place::APIS, &super::gdi32::device::APIS, &super::gdi32::palette::APIS, &super::gdi32::pen::APIS, &super::gdi32::object::APIS, &super::user32::display::APIS, &super::user32::cursor::APIS, &super::user32::icons::APIS, &super::winmm::joystick::APIS, &super::kernel32::heap::APIS, &super::kernel32::global::APIS, &super::registry::APIS, &super::kernel32::semaphore::APIS, &super::kernel32::priority::APIS, &super::user32::track::APIS, &super::user32::capture::APIS, &super::kernel32::folders::APIS, &super::winmm::errortext::APIS, &super::seh::APIS, &super::kernel32::close::APIS, &super::kernel32::lstr::APIS, &super::kernel32::muldiv::APIS, &super::kernel32::atoms::APIS, &super::user32::spi::APIS, &super::user32::atoms::APIS, &super::user32::monitors::APIS, &super::kernel32::ctype::APIS, &super::gdi32::font::APIS, &super::user32::accel::APIS, &super::user32::menu::APIS, &super::ole32::APIS, &super::codepage::bytemap::APIS, &super::user32::menus::APIS, &super::kernel32::affinity::APIS, &super::kernel32::interlocked::APIS, &super::kernel32::memstatus::APIS, &super::codepage::compare::APIS, &super::winmm::mixer::APIS, &super::winmm::mci::APIS, &super::fileversion::APIS, &super::special::APIS, &super::user32::enumerate::APIS, &super::kernel32::find::APIS, &super::kernel32::open::APIS, &super::kernel32::dostime::APIS, &super::user32::wintext::APIS, &super::kernel32::findres::APIS, &super::gdi32::attrs::APIS, &super::user32::syscolor::APIS, &super::user32::menustate::APIS, &super::user32::setmenu::APIS, &super::picture::APIS, &super::user32::insertmenu::APIS, &super::gdi32::fontlist::APIS, &super::user32::rects::APIS, &super::gdi32::regions::APIS, &super::gdi32::text::APIS, &super::gdi32::textdraw::APIS];
 
 /// 表の中の関数を探す。
 ///
@@ -417,7 +417,7 @@ fn virtual_free(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, size, kind]
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
 fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, length]: [u32; 3]) -> Result<Reply, End> {
-    if length < super::vm::BasicInfo::LEN {
+    if length < super::kernel32::vm::BasicInfo::LEN {
         return win.fail(env, at.thread, WinError::BAD_LENGTH, 0);
     }
     let answer = match win.virtual_query(env, addr)? {
@@ -428,7 +428,7 @@ fn virtual_query(win: &mut Windows, env: &mut Env<'_>, at: At, [addr, info, leng
     if info != 0 && abi::write_bytes(win.process, env, Va::new(info), &answer.bytes()).or_fault()?.is_err() {
         return win.fail(env, at.thread, WinError::NOACCESS, 0);
     }
-    Ok(Reply::Return(super::vm::BasicInfo::LEN))
+    Ok(Reply::Return(super::kernel32::vm::BasicInfo::LEN))
 }
 
 
@@ -696,7 +696,7 @@ fn wait_for_single_object(win: &mut Windows, env: &mut Env<'_>, at: At, [handle,
     let object = match win.handles.get(Handle(handle)) {
         Some(Object::Event(object) | Object::Semaphore(object)) => object,
         Some(Object::Thread(id)) => win.records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
-        Some(Object::Mutex(key)) => return super::mutex::wait(win, env, at, key, deadline),
+        Some(Object::Mutex(key)) => return super::kernel32::mutex::wait(win, env, at, key, deadline),
         Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(API, "ファイルとコンソールのハンドルの待機"));
         }

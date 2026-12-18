@@ -567,7 +567,7 @@ pub(super) fn create_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At, [
         None
     } else {
         let reserved = align_up(bytes, PAGE).ok_or(unsupported(API, "大きすぎる音のバッファ"))?;
-        let base = win.allocate(env, reserved, crate::win::vm::Origin::SoundBuffer)?.map_err(End::Limit)?;
+        let base = win.allocate(env, reserved, crate::win::kernel32::vm::Origin::SoundBuffer)?.map_err(End::Limit)?;
         Some((base.get(), bytes))
     };
     let buffer = new_buffer(flags, bytes, (rate, channels, bits, align), memory);

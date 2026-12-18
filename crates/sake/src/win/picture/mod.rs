@@ -25,7 +25,8 @@ use super::api::{Api, At, api, unsupported};
 use super::com::{Interface, Slot};
 use super::error::WinError;
 use super::gdi32::Hgdi;
-use super::{Env, Reply, Windows, global, state};
+use super::{Env, Reply, Windows, state};
+use super::kernel32::global;
 use crate::end::End;
 use crate::guest::Va;
 
@@ -139,7 +140,7 @@ pub struct Pictures {
 /// - 後: MulDiv(画素, 2540, 96) (0 から遠い側へ丸める) @test(sake::olepicture olepicture::the_default_host_matches_windows)
 fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
     let pixels = i32::try_from(pixels).map_err(|_| unsupported(api, "大きすぎる絵"))?;
-    let value = super::muldiv::mul_div(pixels, HIMETRIC_INCH, SCREEN_DPI);
+    let value = super::kernel32::muldiv::mul_div(pixels, HIMETRIC_INCH, SCREEN_DPI);
     if value < 0 {
         return Err(unsupported(api, "大きすぎる絵"));
     }

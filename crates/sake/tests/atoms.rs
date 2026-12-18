@@ -40,11 +40,11 @@ mod atoms {
         /// 生きている番号と重ならず、全て 0xC000 以上。
         #[test]
         fn freed_numbers_come_back_last_in_first_out(count in 1usize..12, deleted in proptest::collection::vec(any::<prop::sample::Index>(), 0..12)) {
-            let mut atoms = sake::win::atoms::Atoms::default();
+            let mut atoms = sake::win::kernel32::atoms::Atoms::default();
             let mut live = Vec::new();
             for number in 0..count {
                 let atom = atoms.add(format!("Name{number}").as_bytes());
-                prop_assert!(atom.is_some_and(|atom| atom >= sake::win::atoms::FIRST_STRING_ATOM && !live.contains(&atom)));
+                prop_assert!(atom.is_some_and(|atom| atom >= sake::win::kernel32::atoms::FIRST_STRING_ATOM && !live.contains(&atom)));
                 live.extend(atom);
             }
             let mut freed = Vec::new();

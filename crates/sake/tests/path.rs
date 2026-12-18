@@ -1,4 +1,4 @@
-//! Win32 のファイル名の解釈 (`win::path::resolve`): 受け付けた名前は C: の根からの素直な部分の並びに
+//! Win32 のファイル名の解釈 (`win::kernel32::path::resolve`): 受け付けた名前は C: の根からの素直な部分の並びに
 //! なり、`.` と `..` を手で畳んだ模型と同じになる。区切りか `C:\` で始まる名前は根から、他 (`C:名前` を
 //! 含む) は現在のディレクトリから読む。使えない文字はゲストへ INVALID_NAME を返し、空の
 //! 名前は PATH_NOT_FOUND を返す。
@@ -9,7 +9,7 @@ mod path {
     use sake::win::error::WinError;
     use sake::run::CodePage;
     use sake::host::HostPath;
-    use sake::win::path::{PathError, Search, matches, ntfs_order, resolve, search};
+    use sake::win::kernel32::path::{PathError, Search, matches, ntfs_order, resolve, search};
 
     /// 根 (`C:\`)。
     fn root() -> HostPath {

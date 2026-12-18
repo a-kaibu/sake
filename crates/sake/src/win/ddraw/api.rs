@@ -902,7 +902,7 @@ pub(super) fn create_surface_inner(win: &mut Windows, env: &mut Env<'_>, api: &'
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, "幅か高さが 0 の面か、大きすぎる面"))?;
-                    let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
+                    let base = win.allocate(env, reserved, crate::win::kernel32::vm::Origin::Surface)?.map_err(End::Limit)?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, texture, zbuffer: false, zbuf: None, owns_backing: true }
                 }
                 Wanted::Zbuffer { plane, video } => {
@@ -910,7 +910,7 @@ pub(super) fn create_surface_inner(win: &mut Windows, env: &mut Env<'_>, api: &'
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, "幅か高さが 0 の面か、大きすぎる面"))?;
-                    let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
+                    let base = win.allocate(env, reserved, crate::win::kernel32::vm::Origin::Surface)?.map_err(End::Limit)?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: true, zbuf: None, owns_backing: true }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps | Wanted::InvalidParams => return Err(state("連鎖は先に捌いた")),
@@ -952,7 +952,7 @@ fn create_chain(win: &mut Windows, env: &mut Env<'_>, this: u32, spec: ChainSpec
     let mut addrs = Vec::new();
     for position in 0..count {
         let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, "幅か高さが 0 の面か、大きすぎる面"))?;
-        let base = win.allocate(env, reserved, crate::win::vm::Origin::Surface)?.map_err(End::Limit)?;
+        let base = win.allocate(env, reserved, crate::win::kernel32::vm::Origin::Surface)?.map_err(End::Limit)?;
         let role = if primary {
             Role::PrimaryChain { pixels: base.get(), reserved }
         } else {

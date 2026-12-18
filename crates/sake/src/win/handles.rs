@@ -26,7 +26,7 @@ pub enum Object {
     /// スレッド (スレッド ID で引く)。
     Thread(u32),
     /// mutex。
-    Mutex(super::mutex::MutexKey),
+    Mutex(super::kernel32::mutex::MutexKey),
     /// セマフォ (数が残りの数の kome の合図)。
     Semaphore(ObjectId),
     /// レジストリのキー。

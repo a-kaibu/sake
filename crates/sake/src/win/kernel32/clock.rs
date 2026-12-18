@@ -1,0 +1,240 @@
+//! 壁時計と時刻の変換 (kernel32 の `GetSystemTimeAsFileTime`・`GetTimeZoneInformation`・
+//! `FileTimeToLocalFileTime`・`FileTimeToSystemTime`・`GetSystemTime`・`GetLocalTime`)。
+//!
+//! 壁時計はホストが読む ([`crate::host::Clock::wall`])。地方時はホストが渡す UTC からのずれ一つで決め、
+//! 夏時間の規則は持たない (`GetTimeZoneInformation` は TIME_ZONE_ID_UNKNOWN と、ずれだけの情報を返す)。
+//! 暦の計算はグレゴリオ暦を 1601 年から先へ延ばしたもの (guest/clock.golden)。
+
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, At, FALSE, TRUE, api};
+use crate::win::error::WinError;
+use crate::win::{Env, Reply, Windows};
+use crate::end::End;
+
+/// 時計の関数。
+pub static APIS: [Api; 6] = [
+    api!("kernel32", "GetSystemTimeAsFileTime", get_system_time_as_file_time),
+    api!("kernel32", "GetSystemTime", get_system_time),
+    api!("kernel32", "GetLocalTime", get_local_time),
+    api!("kernel32", "GetTimeZoneInformation", get_time_zone_information),
+    api!("kernel32", "FileTimeToLocalFileTime", file_time_to_local_file_time),
+    api!("kernel32", "FileTimeToSystemTime", file_time_to_system_time),
+];
+
+/// FILETIME の 1 秒。
+pub(in crate::win) const SECOND: u64 = 10_000_000;
+/// FILETIME の 1 分。
+const MINUTE: i64 = 600_000_000;
+/// 1 日の秒の数。
+pub(in crate::win) const DAY_SECONDS: u64 = 86_400;
+/// `FileTimeToSystemTime` が変えられる最大の FILETIME (符号つきの 64 ビットの最大)。
+const LARGEST: u64 = 0x7FFF_FFFF_FFFF_FFFF;
+/// `TIME_ZONE_INFORMATION` の大きさ。
+const ZONE_INFO_LEN: usize = 172;
+/// 地方時の規則が無い (夏時間を使わない)。
+const TIME_ZONE_ID_UNKNOWN: u32 = 0;
+/// 400 年 (グレゴリオ暦の一巡り) の日の数。
+const DAYS_400: u64 = 146_097;
+/// 100 年 (400 で割り切れない年から始まる) の日の数。
+const DAYS_100: u64 = 36_524;
+/// 4 年 (閏年から始まる) の日の数。
+const DAYS_4: u64 = 1_461;
+/// 平年の各月の日の数。
+const MONTH_DAYS: [u64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/// ゲストの 8 バイトを読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 読めなければアクセス違反の返事
+/// - 後: `addr` の 8 バイト (リトルエンディアン) @test(sake::clock clock::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — メモリを読む途中で止まる
+fn read_file_time(win: &Windows, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<u64, Reply>, End> {
+    Ok(abi::read_value::<[u8; 8]>(win.process, env, Va::new(addr)).or_raise(at)?.map(u64::from_le_bytes))
+}
+
+/// 壁時計の今を書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
+/// - 後: `out` へホストの壁時計 (1601 年からの 100 ナノ秒、UTC) を書く。書けなければアクセス違反。最後のエラーは変えない @test(sake::clock clock::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_system_time_as_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
+    let now = env.host.wall().utc;
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &now.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+}
+
+/// 地方時の情報を書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
+/// - 後: `out` の Bias へホストのずれ (UTC - 地方時、分)、名前と日付と他のずれは 0 を書き、TIME_ZONE_ID_UNKNOWN を返し、最後のエラーを 0 にする。書けなければアクセス違反 @test(sake::clock clock::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_time_zone_information(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
+    let mut info = [0u8; ZONE_INFO_LEN];
+    let [b0, b1, b2, b3] = env.host.wall().bias.to_le_bytes();
+    let [i0, i1, i2, i3, ..] = &mut info;
+    (*i0, *i1, *i2, *i3) = (b0, b1, b2, b3);
+    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(out), &info).or_raise(at)? {
+        return Ok(reply);
+    }
+    // 成功は最後のエラーを 0 にする (guest/clock.golden の zone.id)。
+    win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    Ok(Reply::Return(TIME_ZONE_ID_UNKNOWN))
+}
+
+/// UTC の FILETIME を地方時へ変える。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
+/// - 後: `out` へ `input` からホストの今のずれ (分) を引いた値を書いて TRUE (64 ビットで回る)。読めないか書けなければアクセス違反。最後のエラーは変えない @test(sake::clock clock::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn file_time_to_local_file_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input, out]: [u32; 2]) -> Result<Reply, End> {
+    let utc = match read_file_time(win, env, at, input)? {
+        Ok(utc) => utc,
+        Err(reply) => return Ok(reply),
+    };
+    let local = to_local(utc, env.host.wall().bias);
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &local.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+/// UTC の FILETIME から、ずれ (UTC - 地方時、分) を引く。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `utc` - `bias` 分 (64 ビットで回る) @test(sake::clock clock::the_default_host_matches_windows)
+fn to_local(utc: u64, bias: i32) -> u64 {
+    utc.wrapping_sub(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
+}
+
+/// 壁時計の今を UTC の暦の時刻で書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
+/// - 後: `out` へ壁時計の今の SYSTEMTIME (FileTimeToSystemTime と同じ欄) を書く。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
+    let now = env.host.wall().utc;
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &calendar(now)).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+}
+
+/// 壁時計の今を地方時の暦の時刻で書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
+/// - 後: `out` へ壁時計の今からホストのずれを引いた SYSTEMTIME を書く (FileTimeToLocalFileTime と FileTimeToSystemTime を続けたものと同じ)。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_local_time(win: &mut Windows, env: &mut Env<'_>, at: At, [out]: [u32; 1]) -> Result<Reply, End> {
+    let wall = env.host.wall();
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &calendar(to_local(wall.utc, wall.bias))).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+}
+
+/// 1601 年 1 月 1 日からの日の数を (年、月 (1 から)、日 (1 から)) にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: グレゴリオ暦の (年、月、日) @test(sake::clock clock::the_default_host_matches_windows)
+pub(in crate::win) fn civil(days: u64) -> (u64, u64, u64) {
+    let (cycles, rest) = (days / DAYS_400, days % DAYS_400);
+    // 400 年の最後の日 (閏年の 12 月 31 日) は 4 つ目の 100 年に入る。
+    let centuries = (rest / DAYS_100).min(3);
+    let rest = rest.saturating_sub(centuries.saturating_mul(DAYS_100));
+    let (quads, rest) = (rest / DAYS_4, rest % DAYS_4);
+    let years = (rest / 365).min(3);
+    let mut day = rest.saturating_sub(years.saturating_mul(365));
+    let year = 1601u64
+        .saturating_add(cycles.saturating_mul(400))
+        .saturating_add(centuries.saturating_mul(100))
+        .saturating_add(quads.saturating_mul(4))
+        .saturating_add(years);
+    let mut month = 1u64;
+    while month < 12 {
+        let length = month_length(year, month);
+        if day < length {
+            break;
+        }
+        day = day.saturating_sub(length);
+        month = month.saturating_add(1);
+    }
+    (year, month, day.saturating_add(1))
+}
+
+/// グレゴリオ暦の閏年か。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 4 で割り切れ 100 で割り切れないか、400 で割り切れれば真 @test(sake::dostime dostime::the_default_host_matches_windows)
+pub(in crate::win) fn leap(year: u64) -> bool {
+    (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
+}
+
+/// 年 `year` の月 `month` (1 から 12) の日の数。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 平年の表の日の数 (閏年の 2 月は 29)。0 と 12 を超える月は 0 @test(sake::dostime dostime::the_default_host_matches_windows)
+pub(in crate::win) fn month_length(year: u64, month: u64) -> u64 {
+    let Some(&length) = month.checked_sub(1).and_then(|index| usize::try_from(index).ok()).and_then(|index| MONTH_DAYS.get(index)) else {
+        return 0;
+    };
+    if month == 2 && leap(year) { 29 } else { length }
+}
+
+/// 16 ビットの欄 (年は 30828 まで、他は小さい) を詰める。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value` (16 ビットを超えれば 0xFFFF) のリトルエンディアンの 2 バイト @test(sake::clock clock::the_default_host_matches_windows)
+fn field(value: u64) -> [u8; 2] {
+    u16::try_from(value).unwrap_or(u16::MAX).to_le_bytes()
+}
+
+/// FILETIME を暦の時刻 (SYSTEMTIME) にする。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
+/// - 後: `input` が 0x7FFF_FFFF_FFFF_FFFF 以下なら `out` へ年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒を書いて TRUE、より大きければ FALSE と ERROR_INVALID_PARAMETER。読めないか書けなければアクセス違反 @test(sake::clock clock::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn file_time_to_system_time(win: &mut Windows, env: &mut Env<'_>, at: At, [input, out]: [u32; 2]) -> Result<Reply, End> {
+    let ticks = match read_file_time(win, env, at, input)? {
+        Ok(ticks) => ticks,
+        Err(reply) => return Ok(reply),
+    };
+    if ticks > LARGEST {
+        return win.fail(env, at.thread, WinError::INVALID_PARAMETER, FALSE);
+    }
+    Ok(abi::write_bytes(win.process, env, Va::new(out), &calendar(ticks)).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+/// FILETIME の SYSTEMTIME の 16 バイト。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒の 16 ビットの欄 @test(sake::clock clock::the_default_host_matches_windows)
+fn calendar(ticks: u64) -> [u8; 16] {
+    let (seconds, fraction) = (ticks / SECOND, ticks % SECOND);
+    let (days, of_day) = (seconds / DAY_SECONDS, seconds % DAY_SECONDS);
+    let (year, month, day) = civil(days);
+    // 1601 年 1 月 1 日は月曜日。
+    let weekday = days.saturating_add(1) % 7;
+    let parts = [year, month, weekday, day, of_day / 3600, of_day / 60 % 60, of_day % 60, fraction / 10_000];
+    let mut bytes = [0u8; 16];
+    for (slot, value) in bytes.as_chunks_mut::<2>().0.iter_mut().zip(parts) {
+        *slot = field(value);
+    }
+    bytes
+}

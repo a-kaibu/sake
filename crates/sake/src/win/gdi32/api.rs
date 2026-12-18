@@ -207,7 +207,7 @@ fn dib_mapped(layout: Layout) -> Result<u32, End> {
 /// - 変える: env, win.allocations
 /// - 失敗: 変えうる env — 確保の途中で止まる
 fn dib_bits(win: &mut Windows, env: &mut Env<'_>, layout: Layout) -> Result<Va, End> {
-    win.allocate(env, dib_mapped(layout)?, crate::win::vm::Origin::DibBits)?.map_err(End::Limit)
+    win.allocate(env, dib_mapped(layout)?, crate::win::kernel32::vm::Origin::DibBits)?.map_err(End::Limit)
 }
 
 /// DIB のビットマップを覚えてハンドルを返す。

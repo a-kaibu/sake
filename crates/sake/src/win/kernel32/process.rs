@@ -1,0 +1,197 @@
+//! プロセスの名前とコマンド行と起動の情報 (kernel32 の `GetCommandLineA`・`GetModuleFileNameA`・
+//! `GetStartupInfoA`)。
+//!
+//! 実行ファイルは記憶域の根に置いたことにする: パスは `C:\<名前>`、コマンド行は `"C:\<名前>"` に
+//! 空白一つと引数を続けたもの ([`crate::run::Program::command_line`])。コマンド行はプロセスを作るときに
+//! システムの範囲へ一度だけ置き、`GetCommandLineA` はいつも同じ指し先を返す (guest/process.golden)。
+//!
+//! 起動の情報は、親が標準のハンドルを渡して (STARTF_USESTDHANDLES) 作ったプロセスのもの: デスクトップは
+//! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
+//! (guest/modules.golden)。
+
+use crate::guest::Va;
+use crate::win::abi::{self, Guest};
+use crate::win::api::{Api, At, api, unsupported};
+use crate::win::codepage::ansi;
+use crate::win::error::WinError;
+use crate::win::{Env, PAGE, Reply, Windows, state};
+use crate::end::End;
+use crate::guest::align_up;
+use kome::Resource;
+
+/// プロセスの名前とコマンド行の関数。
+pub static APIS: [Api; 4] = [
+    api!("kernel32", "GetCommandLineA", get_command_line_a),
+    api!("kernel32", "GetModuleFileNameA", get_module_file_name_a),
+    api!("kernel32", "GetStartupInfoA", get_startup_info_a),
+    api!("kernel32", "SetHandleCount", set_handle_count),
+];
+
+/// `STARTUPINFOA` の大きさ。
+const STARTUP_INFO_LEN: u32 = 68;
+/// 親が標準のハンドルを渡した印。
+const STARTF_USESTDHANDLES: u32 = 0x100;
+/// 起動の情報のデスクトップの名前。
+const DESKTOP: &[u8] = b"WinSta0\\Default";
+
+/// プロセスの名前とコマンド行。
+#[derive(Debug, Default)]
+pub(in crate::win) struct Process {
+    /// 実行ファイルのパス。
+    exe_path: String,
+    /// 実行ファイルのパスの、既定の ANSI コードページのバイト (GetModuleFileNameA が書くもの)。
+    exe_ansi: Vec<u8>,
+    /// ゲストのメモリに置いたコマンド行 (0 で終わる)。
+    command_line: u32,
+    /// ゲストのメモリに置いたデスクトップの名前と題 (どちらも 0 で終わる)。
+    desktop: u32,
+    title: u32,
+}
+
+impl Windows {
+    /// 実行ファイルのパスとコマンド行を置く。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 長さや位置があふれる、システムの区画を書けない、またはコマンド行か実行ファイルの名前に既定の ANSI コードページの表に無い文字があれば `End`。区画を確保できなければ `Ok(Err(資源))` で何も覚えない
+    /// - 後: コマンド行、デスクトップの名前、実行ファイルのパス (`C:\名前`) を既定の ANSI コードページのバイトにし、0 で終えて一つの区画に置き、その番地を覚える @test(sake::exename exename::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 区画を確保して書いた後で、位置を求められずに止まる
+    pub(in crate::win) fn place_process_text(&mut self, env: &mut Env<'_>, program: crate::run::Program<'_>) -> Result<Result<(), Resource>, End> {
+        let exe_path = format!("C:\\{}", program.name.get());
+        let to_ansi = |text: &str| {
+            let units: Vec<u16> = text.encode_utf16().collect();
+            ansi(&units, self.code_page).ok_or(unsupported("GetCommandLineA", "既定の ANSI コードページの表に無い文字を含む実行ファイルの名前"))
+        };
+        let exe_ansi = to_ansi(&exe_path)?;
+        let mut text = to_ansi(&program.command_line())?;
+        text.push(0);
+        let desktop_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
+        text.extend_from_slice(DESKTOP);
+        text.push(0);
+        let title_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
+        text.extend_from_slice(&exe_ansi);
+        text.push(0);
+        let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
+        let block = match self.system_block(env, len)? {
+            Ok(block) => block,
+            Err(resource) => return Ok(Err(resource)),
+        };
+        abi::write_bytes(self.process, env, block, &text).or_fault()?.map_err(|_| state("コマンド行を書けない"))?;
+        let at = |offset: u32| block.get().checked_add(offset).ok_or(state("コマンド行の位置"));
+        self.process_text = Process { exe_path, exe_ansi, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)? };
+        Ok(Ok(()))
+    }
+
+    /// 実行ファイルのファイルの名前 (パスの最後の部分)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 実行ファイルのパスの最後の部分
+    pub(in crate::win) fn exe_file_name(&self) -> &str {
+        self.process_text.exe_path.rsplit('\\').next().unwrap_or(&self.process_text.exe_path)
+    }
+
+    /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 基底が `module` の読み込んだモジュールが無ければ `None`
+    /// - 後: 0 か実行ファイルの基底なら実行ファイルのパスの ANSI のバイト、そうでなければそのモジュールのパス (ASCII) のバイト
+    fn module_path(&self, module: u32) -> Option<&[u8]> {
+        if module == 0 || module == self.image_base {
+            return Some(&self.process_text.exe_ansi);
+        }
+        self.modules.iter().find(|loaded| loaded.base == module).map(|loaded| loaded.path.as_bytes())
+    }
+}
+
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 置いたコマンド行の番地を返す
+/// - 変える: なし
+fn get_command_line_a(win: &mut Windows, _: &mut Env<'_>, _: At, []: [u32; 0]) -> Result<Reply, End> {
+    Ok(Reply::Return(win.process_text.command_line))
+}
+
+/// Windows (Vista 以降) と同じく、収まれば 0 で終えて長さを返し、最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を
+/// 書き、`size` と ERROR_INSUFFICIENT_BUFFER を返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: パスやバッファの大きさを表せなければ `End`
+/// - 後: 無いモジュールは MOD_NOT_FOUND で 0。収まれば 0 で終えて書き、長さを返して最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と INSUFFICIENT_BUFFER。書けなければ例外
+/// - 変える: env
+/// - 失敗: 変えうる env — バッファへ書いた後、最後のエラーを書く途中で止まる
+fn get_module_file_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [module, buffer, size]: [u32; 3]) -> Result<Reply, End> {
+    let Some(path) = win.module_path(module) else {
+        return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
+    };
+    let mut text = path.to_vec();
+    let length = u32::try_from(text.len()).map_err(|_| state("パスの長さ"))?;
+    let fits = length < size;
+    if !fits {
+        text.truncate(usize::try_from(size.saturating_sub(1)).map_err(|_| state("バッファの大きさ"))?);
+    }
+    if size != 0
+        && let Err(reply) = abi::write_c_string(win.process, env, Va::new(buffer), &text).or_raise(at)?
+    {
+        return Ok(reply);
+    }
+    if fits {
+        // 成功は最後のエラーを 0 にする (guest/process.golden の module.error)。
+        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+        return Ok(Reply::Return(length));
+    }
+    win.fail(env, at.thread, WinError::INSUFFICIENT_BUFFER, size)
+}
+
+/// 起動の情報を書く。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 書けなければ例外
+/// - 後: cb は 68、lpDesktop と lpTitle は置いた名前とパス、dwFlags は STARTF_USESTDHANDLES、標準のハンドルは `GetStdHandle` と同じ、他は 0 @test(sake::modules modules::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 書く途中で止まる
+fn get_startup_info_a(win: &mut Windows, env: &mut Env<'_>, at: At, [info]: [u32; 1]) -> Result<Reply, End> {
+    let [input, output, error] = win.std_handles;
+    let words: [u32; 17] = [
+        STARTUP_INFO_LEN,
+        0,
+        win.process_text.desktop,
+        win.process_text.title,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        STARTF_USESTDHANDLES,
+        // wShowWindow と cbReserved2 (どちらも 0)、lpReserved2。
+        0,
+        0,
+        input.0,
+        output.0,
+        error.0,
+    ];
+    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    if let Err(reply) = abi::write_bytes(win.process, env, Va::new(info), &bytes).or_raise(at)? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(0))
+}
+
+/// `SetHandleCount`: Win32 ではハンドルの数に上限が無く、渡した数をそのまま返す (guest/process.golden の handles)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: なし
+/// - 後: 渡した数 (最後のエラーは変えない) @test(sake::process process::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn set_handle_count(_: &mut Windows, _: &mut Env<'_>, _: At, [count]: [u32; 1]) -> Result<Reply, End> {
+    Ok(Reply::Return(count))
+}

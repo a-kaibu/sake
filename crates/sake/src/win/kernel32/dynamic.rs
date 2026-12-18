@@ -1,0 +1,313 @@
+//! 後からの読み込み (kernel32 の `LoadLibraryA`・`LoadLibraryExA`・`FreeLibrary`・`GetProcAddress`)。
+//!
+//! 互換層が関数の表で作る DLL (ddraw など) はゲストのメモリに像が無いので、一つずつ 0 で埋めた
+//! 一ページを置いて、その先頭をモジュールのハンドルにする。import に書かれたか、`LoadLibraryA` で
+//! 読み込まれて `FreeLibrary` で全て放されていない表の DLL は読み込んだものとし、`GetModuleHandleA`
+//! もそのハンドルを返す。全て放された表の DLL は読み込んでいない (NULL と ERROR_MOD_NOT_FOUND)。
+//! 表の DLL の `GetProcAddress` は、import と同じく表の関数か、呼ばれたら止まる入口を返す (Windows で
+//! 無い名前でも NULL にならない)。ゲストの DLL (実行ファイルと同じ所の DLL と sake の C のランタイム)
+//! は読み込んだものだけを扱い、export の表を引く (guest/dynamic.golden)。
+//! `LoadLibraryExA` の LOAD_LIBRARY_AS_DATAFILE は、無いファイル (Delphi・C++Builder の実行時が探す
+//! 言語の資源の DLL「<実行ファイル>.JPN」) を ERROR_FILE_NOT_FOUND で断る (guest/loadex.golden)。
+
+use crate::win::abi::{self, Guest};
+use std::collections::BTreeMap;
+
+use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
+use crate::win::kernel32::folders::read_name as read_file_name;
+use crate::win::kernel32::path::{PathError, resolve};
+use crate::host::{Create, OpenHow, StorageError};
+use crate::win::error::WinError;
+use crate::win::kernel32::library::{compared, module_stem, served};
+use crate::win::{Env, GateTarget, Reply, Windows, state};
+use crate::end::End;
+use crate::guest::Va;
+use crate::pe::Symbol;
+
+/// 後からの読み込みの関数。
+pub static APIS: [Api; 4] = [
+    api!("kernel32", "LoadLibraryA", load_library_a),
+    api!("kernel32", "LoadLibraryExA", load_library_ex_a),
+    api!("kernel32", "FreeLibrary", free_library),
+    api!("kernel32", "GetProcAddress", get_proc_address),
+];
+
+/// 名前の長さの上限 (MAX_PATH、0 を含まない)。
+const MAX_NAME: usize = 260;
+/// ERROR_PROC_NOT_FOUND。
+const PROC_NOT_FOUND: WinError = WinError(127);
+/// ERROR_INVALID_ORDINAL。
+const INVALID_ORDINAL: WinError = WinError(182);
+
+/// export の表に無い名前か序数を引いたときの最後のエラー: 名前は ERROR_PROC_NOT_FOUND、序数は
+/// ERROR_INVALID_ORDINAL (guest/dynamic.golden の exe.missing と exe.ordinal.outside)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 名前なら PROC_NOT_FOUND、序数なら INVALID_ORDINAL @test(sake::dynamic dynamic::the_default_host_matches_windows)
+const fn not_found(symbol: &Symbol) -> WinError {
+    match symbol {
+        Symbol::Name(_) => PROC_NOT_FOUND,
+        Symbol::Ordinal(_) => INVALID_ORDINAL,
+    }
+}
+
+/// 表の DLL 一つの状態。
+#[derive(Debug, Default)]
+pub(in crate::win) struct TableModule {
+    /// 置いたページ (ハンドル)。まだ置いていなければ `None`。
+    base: Option<u32>,
+    /// import に書かれた (プロセスの終わりまで読み込んだまま)。
+    imported: bool,
+    /// `LoadLibraryA` の数から `FreeLibrary` の数を引いた数。
+    loads: u32,
+}
+
+/// 表の DLL: ".dll" を外した小文字の名前から状態へ。
+pub(in crate::win) type TableModules = BTreeMap<String, TableModule>;
+
+impl Windows {
+    /// import に書かれた表の DLL を覚える。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 互換層が作る DLL `module` は (表に関数が一つも無くても) 読み込んだものになる。Windows は import した DLL を
+    ///   全て読み込むので、GetModuleHandleA がハンドルを返す (guest/delphiapp.golden の module.comctl32・module.ole32) @test(sake::dynamic dynamic::the_default_host_matches_windows) @test(sake::delphiapp delphiapp::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(in crate::win) fn imported_table(&mut self, module: &str) {
+        let stem = module_stem(&compared(module)).to_owned();
+        self.table_modules.entry(stem).or_default().imported = true;
+    }
+
+    /// 読み込んだ表の DLL のハンドル (初めてならページを置く)。読み込んでいなければ `None`。
+    ///
+    /// # 契約
+    /// - 前: `stem` は互換層が作る DLL の名前 @caller
+    /// - 拒む: ページを置けなければ `Resource` の失敗
+    /// - 後: import に書かれたか読み込まれたままなら、その DLL のハンドル @test(sake::dynamic dynamic::the_default_host_matches_windows)
+    /// - 変える: self, env
+    /// - 失敗: 変えうる env — ページを置く途中で止まる
+    pub(in crate::win) fn table_handle(&mut self, env: &mut Env<'_>, stem: &str) -> Result<Option<u32>, End> {
+        let loaded = self.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0);
+        if !loaded {
+            return Ok(None);
+        }
+        if let Some(base) = self.table_modules.get(stem).and_then(|module| module.base) {
+            return Ok(Some(base));
+        }
+        let page = self.system_page(env)?.map_err(End::Limit)?;
+        let module = self.table_modules.get_mut(stem).ok_or(state("表の DLL の状態が無い"))?;
+        module.base = Some(page.get());
+        Ok(Some(page.get()))
+    }
+
+    /// ハンドル `base` の表の DLL の名前。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(sake::dynamic dynamic::the_default_host_matches_windows)
+    fn table_named(&self, base: u32) -> Option<String> {
+        self.table_modules.iter().find(|(_, module)| module.base == Some(base)).map(|(stem, _)| stem.clone())
+    }
+}
+
+/// ゲストの 0 で終わる名前を読む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 260 バイトを超える名前と ASCII でない名前は `Unsupported`
+/// - 後: 名前の文字列、読めなければアクセス違反の返事 @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — メモリを読む途中で止まる
+fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<String, Reply>, End> {
+    let bytes = match abi::read_name(win.process, env, Va::new(addr), MAX_NAME, unsupported(api, "260 バイトを超える名前")).or_raise(at)? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    match String::from_utf8(bytes) {
+        Ok(text) if text.is_ascii() => Ok(Ok(text)),
+        Ok(_) | Err(_) => Err(unsupported(api, "ASCII でない名前")),
+    }
+}
+
+/// DLL を読み込み、そのハンドルを返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
+/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — ページを置くか最後のエラーを書く途中で止まる
+fn load_library_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
+    load(win, env, at, "LoadLibraryA", name)
+}
+
+/// LOAD_LIBRARY_AS_DATAFILE
+const LOAD_LIBRARY_AS_DATAFILE: u32 = 0x2;
+
+/// DLL を旗つきで読み込む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 0 でない予約の引数、0・LOAD_LIBRARY_AS_DATAFILE 以外の旗、旗 0 で [`load`] の拒む名前、データファイルのパスの無い名前・在るファイル・ディレクトリ・[`read_path`] の拒む名前は `Unsupported`
+/// - 後: 旗 0 は `LoadLibraryA` と同じ。データファイルの無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND @test(sake::loadex loadex::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — ページを置くか最後のエラーを書く途中で止まる
+fn load_library_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, file, flags]: [u32; 3]) -> Result<Reply, End> {
+    const API: &str = "LoadLibraryExA";
+    if file != 0 {
+        return Err(unsupported(API, "0 でない予約の引数"));
+    }
+    match flags {
+        0 => load(win, env, at, API, name),
+        LOAD_LIBRARY_AS_DATAFILE => data_file(win, env, at, name),
+        _ => Err(unsupported(API, "0・LOAD_LIBRARY_AS_DATAFILE 以外の旗")),
+    }
+}
+
+/// データファイルとして読み込む (無いファイルだけを扱う)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: パスの無い名前、在るファイル、ディレクトリ、[`resolve`] の扱わない名前は `Unsupported`、記憶域の失敗は `End`
+/// - 後: 無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND @test(sake::loadex loadex::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 名前を読むか最後のエラーを書く途中で止まる
+fn data_file(win: &mut Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Reply, End> {
+    const API: &str = "LoadLibraryExA";
+    let text = match read_file_name(win, env, at, API, name)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
+    };
+    if !text.iter().any(|&byte| byte == b'\\' || byte == b'/') {
+        // 区切りの無い名前は DLL を探す所を順に探すので、無いことを一つのパスでは決められない。
+        return Err(unsupported(API, "パスの無いデータファイルの名前"));
+    }
+    let path = match resolve(&text, win.code_page, &win.current_dir) {
+        Ok(path) => path,
+        Err(PathError::Guest(error)) => return win.fail(env, at.thread, error, 0),
+        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
+    };
+    match env.host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
+        Ok(opened) => {
+            env.host.close(opened.file);
+            Err(unsupported(API, "在るファイルをデータファイルとして読み込む"))
+        }
+        Err(StorageError::NotFound | StorageError::PathNotFound) => win.fail(env, at.thread, WinError::FILE_NOT_FOUND, 0),
+        Err(StorageError::IsDirectory) => Err(unsupported(API, "ディレクトリをデータファイルとして読み込む")),
+        Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
+    }
+}
+
+/// 名前の DLL を読み込み、そのハンドルを返す (`LoadLibraryA` と旗 0 の `LoadLibraryExA`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
+/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::dynamic dynamic::the_default_host_matches_windows) @test(sake::loadex loadex::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — ページを置くか最後のエラーを書く途中で止まる
+fn load(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Reply, End> {
+    if name == 0 {
+        return Err(unsupported(api, "NULL の名前"));
+    }
+    let text = match read_name(win, env, at, api, name)? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
+    };
+    if text.contains(['\\', '/']) {
+        return Err(unsupported(api, "パスを含む名前"));
+    }
+    let wanted = compared(&text);
+    if let Some(loaded) = win.modules.iter().find(|loaded| loaded.name == wanted) {
+        return Ok(Reply::Return(loaded.base));
+    }
+    if win.exe_file_name().eq_ignore_ascii_case(&wanted) {
+        return Ok(Reply::Return(win.image_base));
+    }
+    if win.beside_exe(&wanted) {
+        return Err(unsupported(api, "実行ファイルと同じ所の DLL を後から読み込む"));
+    }
+    let stem = module_stem(&wanted).to_owned();
+    if !served(&stem) {
+        return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
+    }
+    let module = win.table_modules.entry(stem.clone()).or_default();
+    let fresh = !module.imported && module.loads == 0;
+    module.loads = module.loads.checked_add(1).ok_or(unsupported(api, "2^32 回重ねて読み込む"))?;
+    let handle = win.table_handle(env, &stem)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
+    if fresh {
+        // Windows は読み込んでいない DLL を読み込むと最後のエラーを 0 にする。
+        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    }
+    Ok(Reply::Return(handle))
+}
+
+/// 読み込んだ数を一つ減らす。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 表の DLL の状態が無ければ `state` の失敗
+/// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは何もせずに TRUE。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
+fn free_library(win: &mut Windows, env: &mut Env<'_>, at: At, [handle]: [u32; 1]) -> Result<Reply, End> {
+    if handle == win.image_base || win.modules.iter().any(|loaded| loaded.base == handle) {
+        return Ok(Reply::Return(TRUE));
+    }
+    let Some(stem) = win.table_named(handle) else {
+        return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, FALSE);
+    };
+    let module = win.table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;
+    if module.loads == 0 && !module.imported {
+        return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, FALSE);
+    }
+    module.loads = module.loads.saturating_sub(1);
+    Ok(Reply::Return(TRUE))
+}
+
+/// 関数のアドレスを返す。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 表の DLL の序数は `Unsupported`
+/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
+fn get_proc_address(win: &mut Windows, env: &mut Env<'_>, at: At, [handle, name]: [u32; 2]) -> Result<Reply, End> {
+    const API: &str = "GetProcAddress";
+    // 上位の 16 ビットが 0 なら序数。
+    let symbol = if name >> 16 == 0 {
+        Symbol::Ordinal(u16::try_from(name).map_err(|_| state("序数"))?)
+    } else {
+        match read_name(win, env, at, API, name)? {
+            Ok(text) => Symbol::Name(text),
+            Err(reply) => return Ok(reply),
+        }
+    };
+    // NULL のハンドルも実行ファイルとして引く (guest/dynamic.golden の exe.null)。
+    if handle == 0 || handle == win.image_base {
+        return match win.find_image_export(&symbol)? {
+            Some(addr) => Ok(Reply::Return(addr)),
+            None => win.fail(env, at.thread, not_found(&symbol), 0),
+        };
+    }
+    if let Some(loaded) = win.modules.iter().find(|loaded| loaded.base == handle) {
+        let module = loaded.name.clone();
+        return match win.find_export(&module, &symbol)? {
+            Some(addr) => Ok(Reply::Return(addr)),
+            None => win.fail(env, at.thread, not_found(&symbol), 0),
+        };
+    }
+    let Some(stem) = win.table_named(handle).filter(|stem| win.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)) else {
+        return win.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0);
+    };
+    let target = match (crate::win::api::find_symbol(&stem, &symbol), symbol) {
+        (Some((table, index)), _) => GateTarget::Api(table, index),
+        (None, Symbol::Name(text)) => GateTarget::Missing { module: format!("{stem}.dll"), symbol: text },
+        (None, Symbol::Ordinal(_)) => return Err(unsupported(API, "互換層が作る DLL の表に無い序数")),
+    };
+    let addr = win.gate_address(target).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
+    Ok(Reply::Return(addr))
+}

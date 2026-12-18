@@ -14,7 +14,7 @@
 use crate::win::abi::{self, Guest};
 use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::WinError;
-use super::folders::{Named, read_name, read_path};
+use super::kernel32::folders::{Named, read_name, read_path};
 use super::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::Va;

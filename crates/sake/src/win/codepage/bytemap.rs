@@ -26,7 +26,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
-use crate::win::ctype::lower;
+use crate::win::kernel32::ctype::lower;
 use crate::win::{Env, Reply, Windows};
 
 /// バイトごとの写しの関数。
