@@ -12,6 +12,7 @@ use crate::win::error::WinError;
 use crate::win::kernel32::path::{MAX_PATH_CHARS, PathError, current_name, full_name, resolve, resolve_wide};
 use crate::win::{Env, Reply, Windows, access_violation, state};
 use crate::end::End;
+use kome::ProcessId;
 use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 
@@ -160,7 +161,7 @@ pub(crate) fn read_path_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'stat
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Named, End> {
-    let text = match read_name(win, env, at, api, name)? {
+    let text = match read_name(win.core.process, env, at, api, name)? {
         Ok(text) => text,
         Err(reply) => return Ok(Named::Raise(reply)),
     };
@@ -179,12 +180,12 @@ pub(crate) fn read_path(win: &Windows, env: &mut Env<'_>, at: At, api: &'static 
 /// - 後: 名前のバイト。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::folders folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — kome の失敗
-pub(crate) fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+pub(crate) fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if name == 0 {
         return Err(unsupported(api, "NULL の名前"));
     }
     // 名前の変換は呼び出し元のスレッドの中で行うので、読めなければ例外になる。
-    abi::read_name(win.core.process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_raise(at)
+    abi::read_name(process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, "MAX_PATH を超える名前")).or_raise(at)
 }
 
 /// 名前 `name` の道筋を `change` で変える。
@@ -336,7 +337,7 @@ fn get_full_path_name_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, siz
     if buffer == 0 {
         return Err(unsupported(API, "NULL の入れ物"));
     }
-    let text = match read_name(win, env, at, API, name)? {
+    let text = match read_name(win.core.process, env, at, API, name)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -439,7 +440,7 @@ fn get_windows_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [buffer
 /// - 失敗: 変えうる win, env — 最後のエラーを書く途中で止まる
 fn set_current_directory_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "SetCurrentDirectoryA";
-    let text = match read_name(win, env, at, API, name)? {
+    let text = match read_name(win.core.process, env, at, API, name)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };

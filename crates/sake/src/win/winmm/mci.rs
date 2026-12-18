@@ -8,10 +8,13 @@
 use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, At, api, unsupported};
+use crate::win::api::{Api, api, unsupported};
+use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::folders::read_name;
-use crate::win::{Env, Reply, Windows};
+use crate::win::Reply;
+
+use super::Winmm;
 
 /// 実装している MCI の関数。
 pub static APIS: [Api; 1] = [
@@ -37,14 +40,16 @@ pub struct Mci {
 /// - 前: なし
 /// - 拒む: NULL か読めないか MAX_PATH を超える命令、通知のウィンドウ、測っていない命令や語、装置の種類の名前、大きさ 0 の答えの入れ物、書けない答えの入れ物は `Unsupported`
 /// - 後: 開いていない別名への stop・close・status は MCIERR_INVALID_DEVICE_NAME。答えの入れ物があれば初めのバイトを 0 にする。プロセスで初めての呼び出しだけが最後のエラーを 0 にする @test(sake::mcistring mcistring::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 書く途中で止まる
-fn mci_send_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [command, answer, size, callback]: [u32; 4]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (command, answer, size, callback): (u32, Va, u32, u32)) -> Result<Reply, End> {
     const API: &str = "mciSendStringA";
     if callback != 0 {
         return Err(unsupported(API, "通知のウィンドウ"));
     }
-    let text = match read_name(win, env, at, API, command)? {
+    let at = ctx.at();
+    let (winmm, core, env) = ctx.parts();
+    let text = match read_name(core.process, env, at, API, command)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -59,17 +64,17 @@ fn mci_send_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [command, ans
     if DEVICE_TYPES.contains(name) || name.is_empty() {
         return Err(unsupported(API, "装置の種類の名前か空の名前"));
     }
-    if answer != 0 {
+    if answer.get() != 0 {
         if size == 0 {
             return Err(unsupported(API, "大きさ 0 の答えの入れ物"));
         }
-        if abi::write_bytes(win.core.process, env, Va::new(answer), &[0]).or_fault()?.is_err() {
+        if abi::write_bytes(core.process, env, answer, &[0]).or_fault()?.is_err() {
             return Err(unsupported(API, "書けない答えの入れ物"));
         }
     }
-    if !win.winmm.mci.used {
-        win.winmm.mci.used = true;
-        win.set_last_error(env, at.thread, WinError::SUCCESS)?;
+    if !winmm.mci.used {
+        winmm.mci.used = true;
+        ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(Reply::Return(MCIERR_INVALID_DEVICE_NAME))
 }

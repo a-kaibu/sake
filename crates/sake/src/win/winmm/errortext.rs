@@ -6,8 +6,11 @@
 use crate::win::abi::{self, Guest};
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, At, api};
-use crate::win::{Env, Reply, Windows, access_violation};
+use crate::win::api::{Api, api};
+use crate::win::ctx::Ctx;
+use crate::win::{Reply, access_violation};
+
+use super::Winmm;
 
 /// エラーの文の関数。
 pub static APIS: [Api; 1] = [
@@ -62,13 +65,13 @@ fn text_of(error: u32) -> Option<&'static str> {
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号は空の文 (0 だけ) を書いて MMSYSERR_BADERRNUM。他は文を大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR。書けなければ access violation @test(sake::wavetext wavetext::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-fn wave_out_get_error_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [error, text, size]: [u32; 3]) -> Result<Reply, End> {
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn wave_out_get_error_text_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, u32)) -> Result<Reply, End> {
     if size == 0 {
         return Ok(Reply::Return(MMSYSERR_NOERROR));
     }
-    if text == 0 {
+    if text.get() == 0 {
         return Ok(Reply::Return(MMSYSERR_INVALPARAM));
     }
     let (message, result) = match text_of(error) {
@@ -78,8 +81,10 @@ fn wave_out_get_error_text_a(win: &mut Windows, env: &mut Env<'_>, at: At, [erro
     let keep = usize::try_from(size.saturating_sub(1)).unwrap_or(usize::MAX).min(message.len());
     let mut bytes = message.as_bytes().get(..keep).unwrap_or_default().to_vec();
     bytes.push(0);
-    if let Err(fault) = abi::write_bytes(win.core.process, env, Va::new(text), &bytes).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    let eip = ctx.at().eip;
+    let (_, core, env) = ctx.parts();
+    if let Err(fault) = abi::write_bytes(core.process, env, text, &bytes).or_fault()? {
+        return Ok(Reply::Raise(access_violation(eip, fault)));
     }
     Ok(Reply::Return(result))
 }

@@ -172,11 +172,11 @@ fn load_library_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [name, file, 
 /// - 前: なし
 /// - 拒む: パスの無い名前、在るファイル、ディレクトリ、[`resolve`] の扱わない名前は `Unsupported`、記憶域の失敗は `End`
 /// - 後: 無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND @test(sake::loadex loadex::the_default_host_matches_windows)
-/// - 変える: win, env
-/// - 失敗: 変えうる win, env — 名前を読むか最後のエラーを書く途中で止まる
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読むか最後のエラーを書く途中で止まる
 fn data_file(win: &mut Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Reply, End> {
     const API: &str = "LoadLibraryExA";
-    let text = match read_file_name(win, env, at, API, name)? {
+    let text = match read_file_name(win.core.process, env, at, API, name)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };

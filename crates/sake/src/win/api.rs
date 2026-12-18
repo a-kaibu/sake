@@ -2,7 +2,7 @@
 //!
 //! 一つの関数は、DLL のモジュール (`kernel32/`・`user32/`…) の表 `APIS` の一行と、引数を固定長の配列で
 //! 受け取る処理の関数からなる。表は [`TABLES`] に並べる。
-//! 引数の数は処理の関数の型から決まるので、表の数と処理が食い違うことはない。各関数の契約
+//! 引数の数は処理の関数の型 (crate::win::ctx の Handle) から決まるので、表の数と処理が食い違うことはない。各関数の契約
 //! (扱う使い方、返す値とエラー、扱わない使い方) は `docs/apis.toml` の台帳が持ち、sake-lint が
 //! 表と台帳の一致を確かめる。
 
@@ -16,21 +16,8 @@ use crate::guest::Va;
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
 pub const MAX_ARGS: usize = 14;
-// [`arity`] は数の下位のバイトを数とする。
+// 表の行の引数の数 (crate::win::ctx の arg_byte) は数の下位のバイトを数とする。
 const _: () = assert!(MAX_ARGS <= 0xFF, "MAX_ARGS が u8 に収まらない");
-
-/// 処理の関数の引数の数 (配列の長さ)。[`MAX_ARGS`] を超える関数はコンパイルで拒む。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: 引数が [`MAX_ARGS`] より多い処理の関数 (定数の評価が止まり、コンパイルの誤りになる)
-/// - 後: 処理の関数の引数の配列の長さ
-pub(crate) const fn arity<const N: usize>(_: fn(&mut Windows, &mut Env<'_>, At, [u32; N]) -> Result<Reply, End>) -> u8 {
-    assert!(N <= MAX_ARGS, "引数の数が MAX_ARGS を超える");
-    // MAX_ARGS は u8 に収まるので、下位のバイトが数そのもの。
-    let [low, ..] = N.to_le_bytes();
-    low
-}
 
 /// 一つの呼び出し。
 #[derive(Debug)]
@@ -130,11 +117,8 @@ macro_rules! api {
         Api {
             module: $module,
             name: $name,
-            args: $crate::win::api::arity($handler),
-            call: $crate::win::api::Handler(|win, env, call| {
-                let args = call.args.try_into().map_err(|_| $crate::end::End::Broken($crate::end::Broken::State("引数の数が表と違う")))?;
-                $handler(win, env, $crate::win::api::At { thread: call.thread, eip: call.eip }, args)
-            }),
+            args: $crate::win::ctx::args_of(&$handler),
+            call: $crate::win::api::Handler(|win, env, call| $crate::win::ctx::dispatch($handler, win, env, call)),
             first_use: $first,
         }
     };

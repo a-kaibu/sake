@@ -411,6 +411,7 @@ pub const RULES: &[Rule] = &[
     crate::kernel_names::RULE,
     crate::dll_layout::RULE,
     crate::windows_fields::RULE,
+    crate::ctx_needs::RULE,
     Rule {
         id: "com-vtables", kind: crate::Kind::Ledger,
         about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",

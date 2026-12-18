@@ -79,6 +79,7 @@ mod codepage;
 mod names;
 mod kernel_names;
 mod dll_layout;
+mod ctx_needs;
 mod windows_fields;
 mod crt;
 mod sections;

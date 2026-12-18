@@ -119,7 +119,7 @@ fn write_found(win: &Windows, env: &mut Env<'_>, api: &'static str, out: u32, fo
 /// - 失敗: 変えうる env — 名前を読む途中か記憶域で止まる
 fn matching(win: &Windows, env: &mut Env<'_>, at: At, name: u32) -> Result<Result<Vec<Found>, Result<WinError, Reply>>, End> {
     const API: &str = "FindFirstFileA";
-    let text = match read_name(win, env, at, API, name)? {
+    let text = match read_name(win.core.process, env, at, API, name)? {
         Ok(text) => text,
         Err(reply) => return Ok(Err(Err(reply))),
     };

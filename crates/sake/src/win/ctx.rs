@@ -1,0 +1,374 @@
+//! 処理の関数の文脈 [`Ctx`] と、型のある引数 ([`FromArg`]・[`Args`])。
+//!
+//! 処理の関数は `fn(&mut Ctx<'_, '_, D>, (A, B, ..)) -> Result<Reply, End>` の形で書く。`D` は自分の DLL の
+//! 状態 (`winmm::Winmm` など) で、文脈が貸すのはその状態 ([`Ctx::parts`])、プロセスの核 ([`Core`])、
+//! ゲストのメモリの入口 ([`Env`])、呼び出した位置 ([`At`]) だけ。他の DLL の状態には触れられない。
+//! 他の DLL に頼むこと (ウィンドウへの投函、スレッドを作るなど) は、DLL ごとのファイル
+//! `win/<DLL>/needs.rs` の関数だけが [`Ctx::whole`] で書く。その一覧がそのまま DLL の間の境界になり、
+//! sake-lint の規則 ctx-needs が `whole` をそこの外で呼ばないことを確かめる。
+//!
+//! 引数はスタックの 4 バイトの語から [`FromArg`] で型に変える。表の行の引数の数は処理の関数の
+//! 引数の組の長さ ([`Args::COUNT`]) から決まる。古い形 `fn(&mut Windows, &mut Env, At, [u32; N])` も
+//! [`Handle`] で表に置け、DLL を一つずつこの形へ移す。
+
+use core::marker::PhantomData;
+
+use kome::ThreadId;
+
+use super::api::{At, Call, MAX_ARGS};
+use super::error::WinError;
+use super::handles::Handle as KernelHandle;
+use super::user32::Hwnd;
+use super::{Core, Env, Reply, Windows};
+use crate::end::{Broken, End};
+use crate::guest::Va;
+
+/// 処理の関数が自分の状態として借りられる DLL の状態。
+pub(crate) trait Dll: Sized {
+    /// プロセスからこの DLL の状態と核を同時に借りる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: `win` の中のこの DLL の欄と核の欄
+    /// - 変える: win
+    /// - 失敗: 何も変えない
+    fn split(win: &mut Windows) -> (&mut Self, &mut Core);
+
+    /// プロセスのこの DLL の状態を読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: `win` の中のこの DLL の欄
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn of(win: &Windows) -> &Self;
+}
+
+/// 処理の関数の文脈: 自分の DLL の状態、プロセスの核、ゲストのメモリ、呼び出した位置。
+pub(crate) struct Ctx<'w, 'e, D: Dll> {
+    /// プロセス全体。DLL の状態と核は [`Ctx::parts`]、他の DLL は `needs.rs` の [`Ctx::whole`] だけが借りる。
+    win: &'w mut Windows,
+    /// ゲストのメモリと kome の入口。
+    env: &'w mut Env<'e>,
+    /// 呼び出したスレッドと位置。
+    at: At,
+    /// 文脈の DLL。
+    dll: PhantomData<fn() -> D>,
+}
+
+impl<'w, 'e, D: Dll> Ctx<'w, 'e, D> {
+    /// プロセスと呼び出しから文脈を作る。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: `win` と `env` を借りた、位置 `at` の文脈 (文脈を通して変える)
+    /// - 変える: win, env
+    /// - 失敗: 何も変えない
+    pub(crate) fn new(win: &'w mut Windows, env: &'w mut Env<'e>, at: At) -> Self {
+        Ctx { win, env, at, dll: PhantomData }
+    }
+
+    /// 呼び出したスレッドと位置。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 文脈を作ったときの位置
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(crate) const fn at(&self) -> At {
+        self.at
+    }
+
+    /// 呼び出したスレッド。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: 文脈を作ったときのスレッド
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(crate) const fn thread(&self) -> ThreadId {
+        self.at.thread
+    }
+
+    /// 自分の DLL の状態、プロセスの核、ゲストのメモリを同時に借りる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: この DLL の状態、核、メモリの入口
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(crate) fn parts(&mut self) -> (&mut D, &mut Core, &mut Env<'e>) {
+        let (dll, core) = D::split(self.win);
+        (dll, core, self.env)
+    }
+
+    /// 自分の DLL の状態を変えるために借りる。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: この DLL の状態
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(crate) fn dll_mut(&mut self) -> &mut D {
+        D::split(self.win).0
+    }
+
+    /// 自分の DLL の状態を読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: この DLL の状態
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(crate) fn dll(&self) -> &D {
+        D::of(self.win)
+    }
+
+    /// プロセスの核を読む。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: プロセスの核
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(crate) fn core(&self) -> &Core {
+        &self.win.core
+    }
+
+    /// kome の今の時刻。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: kome の時計の今の時刻
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(crate) fn now(&self) -> kome::Instant {
+        self.env.kernel.now()
+    }
+
+    /// 呼び出したスレッドの最後のエラーを `error` にする (SetLastError)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`
+    /// - 後: 呼び出したスレッドの最後のエラーは `error`
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 書く途中で止まる
+    pub(crate) fn set_last_error(&mut self, error: WinError) -> Result<(), End> {
+        self.win.set_last_error(self.env, self.at.thread, error)
+    }
+
+    /// プロセス全体とメモリの入口。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う (規則 ctx-needs)。
+    ///
+    /// # 契約
+    /// - 前: `win/<DLL>/needs.rs` か、この文脈の入口から呼ぶ @caller
+    /// - 拒む: なし
+    /// - 後: 文脈が借りているプロセスとメモリの入口
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn whole(&mut self) -> (&mut Windows, &mut Env<'e>) {
+        (self.win, self.env)
+    }
+
+    /// プロセス全体を読む。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う (規則 ctx-needs)。
+    ///
+    /// # 契約
+    /// - 前: `win/<DLL>/needs.rs` から呼ぶ @caller
+    /// - 拒む: なし
+    /// - 後: 文脈が借りているプロセス
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    pub(in crate::win) fn view(&self) -> &Windows {
+        self.win
+    }
+}
+
+/// スタックの一つの語から作る引数の型。
+pub(crate) trait FromArg: Sized {
+    /// 語 `raw` を型にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: なし
+    /// - 後: `raw` のビットをそのまま持つ値
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn from_arg(raw: u32) -> Self;
+}
+
+impl FromArg for u32 {
+    fn from_arg(raw: u32) -> Self {
+        raw
+    }
+}
+
+impl FromArg for i32 {
+    fn from_arg(raw: u32) -> Self {
+        raw.cast_signed()
+    }
+}
+
+impl FromArg for Va {
+    fn from_arg(raw: u32) -> Self {
+        Va::new(raw)
+    }
+}
+
+impl FromArg for Hwnd {
+    fn from_arg(raw: u32) -> Self {
+        Hwnd(raw)
+    }
+}
+
+impl FromArg for KernelHandle {
+    fn from_arg(raw: u32) -> Self {
+        KernelHandle(raw)
+    }
+}
+
+/// 処理の関数の引数の組。
+pub(crate) trait Args: Sized {
+    /// 引数の数 (stdcall で呼び出し先が捨てる 4 バイトの語の数)。
+    const COUNT: usize;
+
+    /// スタックから読んだ語の並びを組にする。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 語の数が [`Args::COUNT`] でなければ `None`
+    /// - 後: 語を順に [`FromArg`] で変えた組
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn from_words(words: &[u32]) -> Option<Self>;
+}
+
+impl Args for () {
+    const COUNT: usize = 0;
+
+    fn from_words(words: &[u32]) -> Option<Self> {
+        words.is_empty().then_some(())
+    }
+}
+
+/// 長さ 1 から [`MAX_ARGS`] の組の [`Args`]。
+macro_rules! tuple_args {
+    ($count:literal; $($name:ident $word:ident),+) => {
+        impl<$($name: FromArg),+> Args for ($($name,)+) {
+            const COUNT: usize = $count;
+
+            fn from_words(words: &[u32]) -> Option<Self> {
+                let [$($word),+]: [u32; $count] = words.try_into().ok()?;
+                Some(($($name::from_arg($word),)+))
+            }
+        }
+    };
+}
+
+tuple_args!(1; A1 w1);
+tuple_args!(2; A1 w1, A2 w2);
+tuple_args!(3; A1 w1, A2 w2, A3 w3);
+tuple_args!(4; A1 w1, A2 w2, A3 w3, A4 w4);
+tuple_args!(5; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5);
+tuple_args!(6; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6);
+tuple_args!(7; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7);
+tuple_args!(8; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8);
+tuple_args!(9; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9);
+tuple_args!(10; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10);
+tuple_args!(11; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11);
+tuple_args!(12; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12);
+tuple_args!(13; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13);
+tuple_args!(14; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14);
+const _: () = assert!(MAX_ARGS == 14, "tuple_args! の組の長さを MAX_ARGS に合わせる");
+
+/// 引数の数を表の行の 1 バイトにする。[`MAX_ARGS`] を超える数はコンパイルで拒む。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: `count` が [`MAX_ARGS`] より多い (定数の評価が止まり、コンパイルの誤りになる)
+/// - 後: `count` の下位のバイト
+const fn arg_byte(count: usize) -> u8 {
+    assert!(count <= MAX_ARGS, "引数の数が MAX_ARGS を超える");
+    let [low, ..] = count.to_le_bytes();
+    low
+}
+
+/// 古い形の処理の関数 (`fn(&mut Windows, &mut Env, At, [u32; N])`) の印。
+pub(crate) struct Raw<const N: usize>;
+
+/// 文脈の形の処理の関数 (`fn(&mut Ctx<D>, A)`) の印。
+pub(crate) struct Typed<D, A>(PhantomData<fn() -> (D, A)>);
+
+/// 表の行に置ける処理の関数。印 `M` は形を区別するだけで、関数の型から一つに決まる。
+pub(crate) trait Handle<M>: Copy {
+    /// 引数の数 (stdcall で捨てる語の数)。
+    const ARGS: u8;
+
+    /// 呼び出しを処理する。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 引数の語の数が表と違えば `End`
+    /// - 後: 処理の関数の答え
+    /// - 変える: win, env
+    /// - 失敗: 変えうる win, env — 処理の関数に従う
+    fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End>;
+}
+
+/// 表と違う数の引数。
+const WRONG_COUNT: End = End::Broken(Broken::State("引数の数が表と違う"));
+
+impl<F, const N: usize> Handle<Raw<N>> for F
+where
+    F: Copy + Fn(&mut Windows, &mut Env<'_>, At, [u32; N]) -> Result<Reply, End>,
+{
+    const ARGS: u8 = arg_byte(N);
+
+    fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
+        let words = call.args.try_into().map_err(|_| WRONG_COUNT)?;
+        self(win, env, At { thread: call.thread, eip: call.eip }, words)
+    }
+}
+
+impl<F, D: Dll, A: Args> Handle<Typed<D, A>> for F
+where
+    F: Copy + for<'w, 'e> Fn(&mut Ctx<'w, 'e, D>, A) -> Result<Reply, End>,
+{
+    const ARGS: u8 = arg_byte(A::COUNT);
+
+    fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
+        let args = A::from_words(call.args).ok_or(WRONG_COUNT)?;
+        self(&mut Ctx::new(win, env, At { thread: call.thread, eip: call.eip }), args)
+    }
+}
+
+/// 処理の関数の引数の数 (表の行の `args`)。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: 引数が [`MAX_ARGS`] より多い処理の関数 (コンパイルの誤り)
+/// - 後: 処理の関数の引数の数
+pub(crate) const fn args_of<M, H: Handle<M>>(_: &H) -> u8 {
+    H::ARGS
+}
+
+/// 表の行の処理を呼ぶ。
+///
+/// # 契約
+/// - 前: なし
+/// - 拒む: [`Handle::handle`] に従う
+/// - 後: [`Handle::handle`] に従う
+/// - 変える: win, env
+/// - 失敗: 変えうる win, env — 処理の関数に従う
+pub(crate) fn dispatch<M, H: Handle<M>>(handler: H, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
+    handler.handle(win, env, call)
+}

@@ -250,3 +250,19 @@ keeps = "関数の入口は、呼ぶ前に表の行の FirstUse で一度だけ�
 tests = [
     "sake::onceadjust onceadjust::only_measured_user32_calls_may_come_before_the_first_preparation",
 ]
+
+[[guard]]
+replaces = "mixer-measured:set-out-of-range"
+keeps = "mixerSetControlDetails は範囲の外の値を覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS で戻る (guest/mixer.golden の set.big)"
+tests = [
+    "sake::mixer mixer::any_working_host_matches_windows",
+    "sake::mixer mixer::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "mixer-measured:close-keeps-values"
+keeps = "mixerClose はコントロールの値を消さない (値は装置の状態で、開き直しても残る。guest/mixer.golden の keep.read)"
+tests = [
+    "sake::mixer mixer::any_working_host_matches_windows",
+    "sake::mixer mixer::the_default_host_matches_windows",
+]
