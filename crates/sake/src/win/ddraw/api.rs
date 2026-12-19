@@ -720,7 +720,7 @@ enum Wanted {
 /// DDSURFACEDESC2 を読んで、作る面を決める。
 ///
 /// # 契約
-/// - 拒む: caps2・caps3・caps4 がある、主面とオフスクリーン面以外のフラグか性質、32 ビットの RGB と 8 ビットの色表以外の形式、0 か大きすぎる大きさなら `End`
+/// - 拒む: caps2・caps3・caps4 がある、主面とオフスクリーン面以外のフラグか性質、32 ビットの RGB と 8 ビットの色表以外の形式、バイト数が 32 ビットに収まらない大きさなら `End`
 /// - 後: 主面か、大きさと形式の並びとビデオメモリかのオフスクリーン面 (形式を指定しなければ 32 ビット)
 /// - 失敗: 何も変えない
 fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
@@ -728,6 +728,11 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     const DDPF_ZBUFFER: u32 = 0x400;
     const DDSCAPS_ZBUFFER: u32 = 0x2_0000;
     let SurfaceDesc { flags, caps: Caps2 { caps, caps2, caps3, caps4 }, .. } = *desc;
+    // 実機 (専用プローブ): 大きさを指定する面で幅か高さが 0・65535 を超えるときは E_INVALIDARG
+    // (65535x1・1x65535・46341x46341 は作れ、65536x1・100000x100000・0x100 は E_INVALIDARG)。
+    if flags & DDSD_WIDTH != 0 && flags & DDSD_HEIGHT != 0 && (desc.width == 0 || desc.height == 0 || desc.width > 0xffff || desc.height > 0xffff) {
+        return Ok(Wanted::InvalidParams);
+    }
     // 深度の面 — 列挙される形式 (16 ビット) のみ。実機: 形式の指定が違えば E_INVALIDARG
     // (d3d7zbuf.golden の zcreate — 列挙の形式をそのまま写したものは作れる)
     if caps & DDSCAPS_ZBUFFER != 0 || flags & DDSD_PIXELFORMAT != 0 && desc.format.flags & DDPF_ZBUFFER != 0 {
@@ -746,7 +751,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
             return Ok(Wanted::InvalidParams);
         }
         let video = caps & super::DDSCAPS_SYSTEMMEMORY == 0;
-        let plane = plane_for(desc.width, desc.height, Format::Rgb565, video).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
+        let plane = plane_for(desc.width, desc.height, Format::Rgb565, video).ok_or(unsupported(API, DdrawCase::SurfaceBeyond32Bit))?;
         return Ok(Wanted::Zbuffer { plane, video });
     }
     if [caps2, caps3, caps4] != [0; 3] {
@@ -785,7 +790,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         } else {
             requested_format(desc.format).ok_or(unsupported(API, DdrawCase::OtherPixelFormat))?
         };
-        let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
+        let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, DdrawCase::SurfaceBeyond32Bit))?;
         return Ok(Wanted::Chain { plane: Some(plane), backs: desc.back_buffers, primary: false, video });
     }
     let sized = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
@@ -813,7 +818,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
     } else {
         requested_format(desc.format).ok_or(unsupported(API, DdrawCase::OtherPixelFormat))?
     };
-    let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
+    let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, DdrawCase::SurfaceBeyond32Bit))?;
     Ok(Wanted::Offscreen { plane, video, d3d, texture })
 }
 
@@ -918,7 +923,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
-                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
+                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, DdrawCase::SurfaceBeyond32Bit))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, texture, zbuffer: false, zbuf: None, owns_backing: true }
                 }
@@ -926,7 +931,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
-                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
+                    let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, DdrawCase::SurfaceBeyond32Bit))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
                     Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: true, zbuf: None, owns_backing: true }
                 }
@@ -967,7 +972,7 @@ fn create_chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, spec: ChainSpec, out: u
     // 面を順に作る。画素は面ごとに確保する。
     let mut addrs = Vec::new();
     for position in 0..count {
-        let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
+        let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(API, DdrawCase::SurfaceBeyond32Bit))?;
         let base = super::needs::allocate_pixels(ctx, reserved)?;
         let role = if primary {
             Role::PrimaryChain { pixels: base.get(), reserved }
