@@ -3,8 +3,9 @@
 //! 等しく、縦断シナリオは Windows 実機の出力 (`guest/headless.golden`) と同じであることを
 //! 確かめる。
 //!
-//! sake_node.wasm は scripts/ci/test.sh が試験の前に作る
-//! (`cargo build -p sake-node --target wasm32-unknown-unknown --release`)。
+//! sake_node.wasm は試験が今のソースから作り直す (`cargo build -p sake-node --target wasm32-unknown-unknown --release`。
+//! scripts/ci/test.sh が先に作っていれば何もしない)。変異試験 (cargo-mutants) は変えたソースの写しで試験を走らせるので、
+//! 試験が作らないと変異を入れる前の wasm を動かしてしまい、sake-node の変異を捕まえられない。
 
 #[cfg(test)]
 mod node {
@@ -20,8 +21,15 @@ mod node {
     }
 
     fn wasm() -> PathBuf {
+        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+        let status = Command::new(cargo)
+            .current_dir(repository())
+            .args(["build", "-q", "--locked", "-p", "sake-node", "--target", "wasm32-unknown-unknown", "--release"])
+            .status()
+            .unwrap();
+        assert!(status.success(), "sake_node.wasm を作れない ({status})。rustup target add wasm32-unknown-unknown が要る");
         let path = repository().join("target/wasm32-unknown-unknown/release/sake_node.wasm");
-        assert!(path.exists(), "{} が無い。scripts/ci/test.sh で作る", path.display());
+        assert!(path.exists(), "{} が無い", path.display());
         path
     }
 
