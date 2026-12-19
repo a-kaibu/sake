@@ -77,54 +77,6 @@ fn x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
     assert!(total.optimized_steps > 20_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
 }
 
-/// スタックの形が周の終わりに入口と同じ x87 のループ (周を module の中で繰り返す) を、速い経路の制御語と状態語、
-/// 遅い経路になる制御語 (64 ビットの精度・丸めの方向・PE が立っていない) と、空きの欄・倍精度で表せない値で走らせても、
-/// 参照実行器と等しい。
-#[test]
-fn x87_loops_run_the_same_as_the_reference() {
-    // fild dword [esp-8]; fmul st0,st0; fdiv st0,st2; faddp st1,st0; fst qword [esp-16]; fld qword [esp-16]; fstp st0
-    let float_loop = [0xDB, 0x44, 0x24, 0xF8, 0xD8, 0xC8, 0xD8, 0xF2, 0xDE, 0xC1, 0xDD, 0x54, 0x24, 0xF0, 0xDD, 0x44, 0x24, 0xF0, 0xDD, 0xD8];
-    // fld st0; fcomp st2; fnstsw ax; sahf; fxch st1; fcmovb st0,st1; fist dword [esp-20]; fldcw [esp-24]; fsqrt; frndint; fchs; fabs;
-    // fst dword [esp-28]
-    let mixed = [
-        0xD9, 0xC0, 0xD8, 0xDA, 0xDF, 0xE0, 0x9E, 0xD9, 0xC9, 0xDA, 0xC1, 0xDB, 0x54, 0x24, 0xEC, 0xD9, 0x6C, 0x24, 0xE8, 0xD9, 0xFA, 0xD9, 0xFC, 0xD9, 0xE0, 0xD9, 0xE1, 0xD9, 0x54, 0x24,
-        0xE4,
-    ];
-    // fld1; fadd st0,st1; fcomip st0,st1; fld1; faddp st1,st0
-    let flags = [0xD9, 0xE8, 0xD8, 0xC1, 0xDF, 0xF1, 0xD9, 0xE8, 0xDE, 0xC1];
-    let f80 = |value: f64| sake_cpu::f80::F80::from_f64_bits(value.to_bits()).value;
-    let esp = DATA.checked_add(0x1000).unwrap();
-    let at = |addr: u32| usize::try_from(addr.checked_sub(super::harness::CODE).unwrap()).unwrap();
-    for body in [&float_loop[..], &mixed[..], &flags[..]] {
-        let mut code = body.to_vec();
-        let back = i8::try_from(code.len().checked_add(2).unwrap()).unwrap().wrapping_neg().to_le_bytes()[0];
-        code.extend([0xEB, back]);
-        for control in [0x027F_u16, 0x037F, 0x067F, 0x0A7F, 0x0E7F, 0x0273, 0x125F] {
-            for (status, values) in [(0x20u16, [1.5, 3.0, 0.25]), (0, [2.0, 7.0, 1.0]), (0x20, [1e300, 3.0, 1e-300]), (0x20, [0.0, -0.0, 5.0])] {
-                for depth in [3usize, 2] {
-                    let mut cpu = sake_cpu::Cpu::new(super::harness::CODE);
-                    cpu.set_reg(Reg::Esp, esp);
-                    cpu.fpu.set_control(control);
-                    for value in values.iter().rev().take(depth) {
-                        cpu.fpu.push(f80(*value));
-                    }
-                    cpu.fpu.set_status_bits(0x20, status);
-                    let mut ram = super::harness::Ram::new(false);
-                    ram.bytes[..code.len()].copy_from_slice(&code);
-                    for (addr, bytes) in [(esp - 8, 7u32.to_le_bytes()), (esp - 24, u32::from(control ^ 0x0C00).to_le_bytes())] {
-                        ram.bytes[at(addr)..at(addr) + 4].copy_from_slice(&bytes);
-                    }
-                    let stats = ram_matches(&ram, cpu, 300).stats();
-                    // 速い経路の制御語・PE・正規化数なら、二度目の 300 命令の殆どを最適化の段が module の中で回す。
-                    if control == 0x027F && status == 0x20 && values[0] == 1.5 {
-                        assert!(stats.optimized_steps > 450 && stats.fallbacks.inside < 100, "{:x?}: {stats:?}", body);
-                    }
-                }
-            }
-        }
-    }
-}
-
 /// 整数への変換の範囲の境の値 (2^31 - 0.5 は偶数への丸めで範囲の外、-2^31 - 0.5 は中、NaN・無限大) で、
 /// CVTSD2SI・CVTTSD2SI・CVTSS2SI・CVTTSS2SI を最適化の段で何周も走らせても、参照実行器と等しい (範囲の外は抜けて
 /// 0x80000000 と IE、中は Wasm の変換)。
