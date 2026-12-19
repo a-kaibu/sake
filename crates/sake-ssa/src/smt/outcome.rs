@@ -296,7 +296,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
             Effect::Load { .. } | Effect::Store { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait => f.clone(),
         };
         if let Effect::Float(float) = *effect {
-            float_definitions(out, p, k, (&x, &mx), float, &v).map_err(fmt)?;
+            float_definitions(out, p, k, (&x, &mx), float).map_err(fmt)?;
         }
         writeln!(out, "(define-fun {p}ok{k} () Bool {})", succeeds(p, k, *effect)).map_err(fmt)?;
         let (memory, xmm, control) = match *effect {
@@ -384,14 +384,15 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
 }
 
 /// 作用 `k` の SSE の浮動小数点の作用 `float` の未解釈の関数の値を、名前の頭 `p` で `out` の末尾へ書く (`x`・`mx` は作用の前の XMM と
-/// MXCSR の名前、`v` は値の名前)。
+/// MXCSR の名前。値の名前は頭 `p` と番号)。
 ///
 /// # 契約
 /// - 拒む: `out` へ書けなければ、その誤り
 /// - 後: 成否・結果の下位と上位の欄・後の MXCSR の定義 (パックは上位の組の結果も) を `out` の末尾へ書く @test(outcome_finds_a_wrong_sse_transformation_in_shard_0)
 /// - 変える: out
 /// - 失敗: 変えうる out — 途中まで書いた問い。outcome は失敗のとき問いを捨てる
-fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str), float: Float, v: &dyn Fn(Value) -> String) -> core::fmt::Result {
+fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str), float: Float) -> core::fmt::Result {
+    let v = |value: Value| alloc::format!("{p}{}", value.0);
     // 未解釈の関数の入力: (種類の番号、一つ目の下位二つの欄、二つ目の二つの値、MXCSR)。
     let lane = |xmm: u8, at: u8| alloc::format!("(select {x} {})", xmm_index(xmm, at));
     let zero = String::from("#x00000000");

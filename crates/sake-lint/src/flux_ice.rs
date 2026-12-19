@@ -38,6 +38,9 @@
 //!   `forcing.flat_map(|e| e.operands()).chain(..)`、または一つの行で `.filter(|..| ..).flat_map(|..| ..)`):
 //!   flux-infer の projections.rs が「impossible case reached」で止まった (最適化の段の局所変数に置く値、tier.rs)。
 //!   for 文と if で書く。
+//! - 関数の引数に閉包の trait object を取って呼ぶ (`fn float_definitions(.., v: &dyn Fn(Value) -> String)` の中の `v(low)`):
+//!   flux-infer の infer.rs が閉包の引数と結果の篩の有無の違う二つの型の比較 (assertion `left == right`) で止まった
+//!   (SSE の未解釈の関数の値、smt/outcome.rs)。閉包は呼ばれる関数の中で作る。
 
 mod guards;
 
@@ -59,6 +62,16 @@ const PATTERNS: [(&str, &str); 2] = [
     (".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)"),
     ("dyn Iterator<Item = (", "組を並べる trait object の繰り返しを渡すと Flux が ICE で止まる (具体的な型のまま渡す)"),
 ];
+
+/// 閉包の trait object を引数に取る関数の宣言の行 (`fn f(.., v: &dyn Fn(Value) -> String) -> .. {`)。
+///
+/// # 契約
+/// - 後: 字下げと可視性の後に「fn 」で始まり「&dyn Fn」を含む行か
+fn dyn_fn_parameter(line: &str) -> bool {
+    let body = line.trim_start();
+    let body = body.strip_prefix("pub ").or_else(|| body.strip_prefix("pub(crate) ")).or_else(|| body.strip_prefix("pub(super) ")).unwrap_or(body);
+    body.starts_with("fn ") && (body.contains("&dyn Fn(") || body.contains("&dyn FnMut("))
+}
 
 /// 変数へ入れ直す、`?` で抜ける呼び出しへの match の行 (`    at = match f(..)? {`)。
 ///
@@ -156,6 +169,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
                 if line.contains(mark) {
                     report.add(path, at.saturating_add(1), why);
                 }
+            }
+            if dyn_fn_parameter(line) {
+                report.add(path, at.saturating_add(1), "関数の引数に閉包の trait object (&dyn Fn) を取って呼ぶと Flux が ICE で止まる (閉包は呼ばれる関数の中で作る)");
             }
             if guarded_copy(line) {
                 report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
@@ -294,9 +310,14 @@ fn nested_tuples(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 17] = [guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, guards::field, guards::variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 18] = [dyn_fn_argument, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, guards::field, guards::variants];
 
 /// 自己試験: MCI の文字列の命令の語を、残りを束ねるスライスの形で分ける。
+/// 自己試験: SSE の未解釈の関数の値の名前を、閉包の trait object の引数で受け取る。
+fn dyn_fn_argument(repo: &mut Repo) {
+    repo.edit("crates/sake-ssa/src/smt/outcome.rs", |text| format!("{text}\nfn broken(value: Value, v: {}Value) -> String) -> String {{ v(value) }}\n", "&dyn Fn("));
+}
+
 fn rest_binding(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/winmm/mci.rs", |text| format!("{text}\nfn broken(words: &[&str]) -> usize {{\n    let [_, {}] = words else {{ return 0 }};\n    rest.len()\n}}\n", "rest @ .."));
 }
@@ -305,7 +326,7 @@ fn rest_binding(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、関数の引数に閉包の trait object を取る) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };
