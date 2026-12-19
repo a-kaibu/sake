@@ -1,0 +1,230 @@
+name: Sake Lift one-shot diagnostic
+on:
+  push:
+    branches:
+      - 'dot/sake-lift-once-79f81518-20261219-1439'
+permissions:
+  contents: read
+
+# Temporary diagnostic branch only. Do not merge.
+jobs:
+  lift_once:
+    name: Sake Lift one shot
+    if: ${{ github.repository == 'a-kaibu/sake' && github.ref == 'refs/heads/dot/sake-lift-once-79f81518-20261219-1439' && github.event.created == true && github.event.deleted == false && github.run_attempt == '1' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      STOCK_REF: '79f81518b5c98f0a65e5844336fe850ac8442c40'
+      STOCK_TREE: 'e7d0a3f9a6d5daf5f757ac7851ad245a7c8c0f95'
+      SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: '79f81518b5c98f0a65e5844336fe850ac8442c40'
+          path: stock
+          persist-credentials: false
+      - name: Compare fresh stock optimizing runs and profiles
+        working-directory: stock
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          scratch=$(mktemp -d "$RUNNER_TEMP/sake-lift-once.XXXXXXXX")
+          trap 'rm -rf -- "$scratch"' EXIT
+          export CARGO_TARGET_DIR="$scratch/target"
+          build() {
+            test "$(git rev-parse HEAD)" = "$STOCK_REF" || return 1
+            test "$(git rev-parse 'HEAD^{tree}')" = "$STOCK_TREE" || return 1
+            test -z "$(git status --porcelain=v1 --untracked-files=all)" || return 1
+            for tool in clang lld-link llvm-dlltool llvm-rc; do
+              test -x "$SAKE_LLVM_BIN/$tool" || return 1
+            done
+            (rustup show active-toolchain || rustup toolchain install) || return 1
+            rustc --version | grep -Eq '^rustc 1\.100\.0 ' || return 1
+            rustup target add wasm32-unknown-unknown || return 1
+            cargo build --release --locked -p sake-node --target wasm32-unknown-unknown || return 1
+            cargo build --release --locked -p sake-testkit --bin sake-guest || return 1
+            "$CARGO_TARGET_DIR/release/sake-guest" "$scratch/guests" || return 1
+            test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          }
+          if ! build > "$scratch/build.log" 2>&1; then
+            echo 'SAKE_LIFT_ONCE_ERROR stock_checkout_or_build'
+            exit 1
+          fi
+          cat > "$scratch/measure.mjs" <<'SAKE_LIFT_DIAGNOSTIC_JS'
+          import { spawnSync } from "node:child_process";
+          import { createHash } from "node:crypto";
+          import fs from "node:fs";
+          import path from "node:path";
+          import { fileURLToPath, pathToFileURL } from "node:url";
+
+          const names = ["compute", "crt"];
+          const phases = new Map([
+            ["[段] 持ち上げ(SSA)", "lift"], ["[段] 簡約", "simplify"],
+            ["[段] 重複ロードの削減", "dedupe"], ["[段] 生成(最適化の段)", "emit"],
+            ["[段] 翻訳(baseline)", "baseline"], ["[段] 読み込み(instantiate)", "instantiate"],
+            ["[段] 初回呼び出し", "first_call"], ["[段] つなぎ", "link"],
+            ["[参照実行] 冷たい入口", "cold"], ["[参照実行] 入口から訳せない", "unplaced"],
+            ["[参照実行] ブロックの途中の命令", "inside"], ["[参照実行] 周の入口への戻り", "short"],
+          ]);
+          const statsKeys = ["jit.compiled", "jit.interpreted", "jit.translated", "jit.invalidated", "jit.flushes",
+            "jit.optimized", "jit.deduped", "jit.calls", "fallback.cold", "fallback.unplaced", "fallback.inside", "fallback.short", "run.steps"];
+          const counters = ["steps", "compiled", "interpreted", "translated", "invalidated", "flushes", "blocks", "wasm_bytes"];
+          class Rejected extends Error {}
+          const need = (value, key) => { if (!value) throw new Rejected(key); };
+          function integer(value) {
+            const out = Number(value);
+            need(/^\d+$/.test(String(value)) && Number.isSafeInteger(out), "integer");
+            return out;
+          }
+          function parseProfile(raw, outcome) {
+            need(typeof raw === "string" && raw.length <= 4_000_000 && raw.endsWith("\n"), "profile_extent");
+            const [header, meta, ...body] = raw.slice(0, -1).split("\n");
+            need(header === "sake-prof 2", "profile_header");
+            const m = /^meta unbalanced=0 clock_reads=(\d+) read_cost_ns=(\d+) sampling=0 dropped=0$/.exec(meta);
+            need(m !== null, "profile_meta");
+            const buckets = Object.fromEntries([...phases.values()].map((name) => [name, { ns: 0, calls: 0, steps: 0 }]));
+            const stats = Object.create(null);
+            let whole = 0, steps = 0, stops = 0;
+            for (const line of body) {
+              if (line.startsWith("row ")) {
+                const match = /^row (\d+) (\d+) (\d+) (\d+) (\d+)\t(.*)$/.exec(line);
+                need(match !== null, "profile_row");
+                const [ns, calls, count] = match.slice(1, 4).map(integer);
+                whole += ns;
+                steps += count;
+                const key = phases.get(match[6].split(";").at(-1));
+                if (key !== undefined) {
+                  buckets[key].ns += ns;
+                  buckets[key].calls += calls;
+                  buckets[key].steps += count;
+                }
+              } else if (line.startsWith("stat ")) {
+                const match = /^stat ([a-z0-9._]+) (\d+)$/.exec(line);
+                need(match !== null, "profile_stat");
+                const [, key, value] = match;
+                if (statsKeys.includes(key)) {
+                  need(stats[key] === undefined, "profile_duplicate");
+                  stats[key] = integer(value);
+                }
+              } else if (/^event \d+ \d+ stop 0x[0-9a-f]+\t/.test(line)) {
+                stops++;
+              } else {
+                need(/^(?:block |missing |event )/.test(line), "profile_entry");
+              }
+            }
+            need(stops === 1 && steps === outcome.steps && whole > 0 && Number.isSafeInteger(whole), "profile_totals");
+            need(statsKeys.every((key) => stats[key] !== undefined), "profile_counters");
+            for (const key of counters.slice(1, 6)) need(stats["jit." + key] === outcome[key], "profile_counter_match");
+            need(stats["run.steps"] === steps && stats["jit.optimized"] > 0, "profile_workload");
+            for (const key of ["lift", "emit", "instantiate", "first_call"]) need(buckets[key].calls > 0, "profile_phase_missing");
+            return { whole, clock_reads: integer(m[1]), read_cost_ns: integer(m[2]), buckets, stats };
+          }
+          function selfTest() {
+            const outcome = { steps: 13, compiled: 10, interpreted: 3, translated: 1, invalidated: 0, flushes: 0 };
+            const values = { "run.steps": 13, "jit.compiled": 10, "jit.interpreted": 3, "jit.translated": 1, "jit.optimized": 1 };
+            const prof = "sake-prof 2\nmeta unbalanced=0 clock_reads=23 read_cost_ns=12 sampling=0 dropped=0\n" +
+              "row 5 1 13 0 0\t\n" + [...phases.keys()].map((name) => "row 7 1 0 0 0\t[段] 実行;" + name + "\n").join("") +
+              statsKeys.map((k) => "stat " + k + " " + (values[k] ?? 0) + "\n").join("") + "event 123 0 stop 0x0\tExited\t\n";
+            const p = parseProfile(prof, outcome);
+            need(p.whole === 5 + 7 * phases.size && p.buckets.lift.ns === 7 && p.buckets.cold.calls === 1, "parser_control");
+            for (const bad of [prof.replace("dropped=0", "dropped=1"), prof.replace("row 5 1 13", "row 5 1 12"),
+              prof.replace("stat jit.compiled 10", "stat jit.compiled 11"), prof + "stat jit.compiled 10\n",
+              prof.replace("[段] 持ち上げ(SSA)", "[段] 起動"), prof.split("event 123")[0]]) {
+              let rejected = false;
+              try { parseProfile(bad, outcome); } catch (e) { rejected = e instanceof Rejected; }
+              need(rejected, "parser_negative");
+            }
+          }
+          const summary = (items) => {
+            const values = [...items].sort((a, b) => a - b);
+            need(values.length === 5 && values.every(Number.isFinite), "sample_count");
+            return { min: values[0], q1: values[1], median: values[2], q3: values[3], max: values[4] };
+          };
+          const sha = (p) => createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+          function aggregate(name, pairs, image) {
+            const plain = summary(pairs.map((x) => x.plain.run_ns));
+            const recorded = summary(pairs.map((x) => x.profile.run_ns));
+            const profiles = pairs.map((x) => x.profile.profile);
+            const stages = Object.fromEntries([...phases.values()].map((key) => [key, {
+              self_ns: summary(profiles.map((x) => x.buckets[key].ns)),
+              calls: summary(profiles.map((x) => x.buckets[key].calls)),
+              steps: summary(profiles.map((x) => x.buckets[key].steps)),
+            }]));
+            const liftShare = summary(profiles.map((x) => Math.round(1000 * x.buckets.lift.ns / x.whole)));
+            const overhead = summary(pairs.map((x) => Math.round(1000 * (x.profile.run_ns - x.plain.run_ns) / x.plain.run_ns)));
+            const noise = plain.q3 - plain.q1;
+            return { fixture: name, pe_sha256: sha(image), pairs: 5, counters: pairs[0].plain.outcome,
+              stat_counts: Object.fromEntries(statsKeys.map((key) => [key, summary(profiles.map((x) => x.stats[key]))])),
+              plain_run_ns: plain, profile_run_ns: recorded, profile_whole_ns: summary(profiles.map((x) => x.whole)),
+              clock_overhead_estimate_ns: summary(profiles.map((x) => x.clock_reads * x.read_cost_ns)),
+              plain_outer_load_ns: summary(pairs.map((x) => x.plain.outer_load_ns)),
+              plain_outer_compile_ns: summary(pairs.map((x) => x.plain.outer_compile_ns)),
+              plain_guest_instantiate_ns: summary(pairs.map((x) => x.plain.guest_instantiate_ns)),
+              plain_guest_tf_first_call_ns: summary(pairs.map((x) => x.plain.guest_tf_first_call_ns)),
+              paired_profile_overhead_permille: overhead, lift_profile_share_permille: liftShare, stages,
+              fetch_followup_budget: liftShare.median >= 20 && overhead.median <= 200 && overhead.median >= -200 &&
+                stages.lift.self_ns.median >= Math.max(1_000_000, Math.ceil(plain.median * 0.02), noise),
+            };
+          }
+          async function sample(stock, wasm, exe, root, mode) {
+            const { Sake } = await import(pathToFileURL(path.join(stock, "node", "sake.mjs")));
+            need(mode === "plain" || mode === "profile", "mode");
+            const record = mode === "profile";
+            const sake = new Sake(root, { freshBlocks: true });
+            await sake.load(wasm);
+            const result = sake.run(fs.readFileSync(exe), { translate: true, record, every: 0n });
+            const r = result.report;
+            need(result.code === 42 && r.end === "Exited { code: 42, exception: None }", "guest_exit");
+            const outcome = Object.fromEntries(counters.map((key) => [key, integer(r[key])]));
+            need(outcome.steps > 0 && outcome.compiled > 0 && outcome.compiled + outcome.interpreted === outcome.steps &&
+              outcome.translated > 0 && outcome.translated === result.firstCalls, "guest_counts");
+            const metrics = { outcome, run_ns: integer(result.runNanos), outer_load_ns: integer(result.loadNanos),
+              outer_compile_ns: integer(result.loadCompileNanos), guest_instantiate_ns: integer(result.instantiateNanos),
+              guest_tf_first_call_ns: integer(result.firstCallNanos) };
+            need(metrics.run_ns > 0 && metrics.guest_instantiate_ns >= metrics.guest_tf_first_call_ns, "wall_times");
+            if (record) metrics.profile = parseProfile(result.record, outcome);
+            process.stderr.write("SAKE_PRIVATE_SAMPLE " + JSON.stringify(metrics) + "\n");
+          }
+          function measure(stock, wasm, guests, scratch) {
+            selfTest();
+            const byCase = Object.fromEntries(names.map((name) => [name, []]));
+            for (let at = 0; at < 5; at++) {
+              for (const name of at % 2 ? [...names].reverse() : names) {
+                const pair = {};
+                const exe = path.join(guests, name + ".exe");
+                const expected = fs.readFileSync(path.join(stock, "guest", name + ".golden"));
+                need(expected.length > 0 && expected.length < 65_536, "golden_extent");
+                for (const mode of (at + names.indexOf(name)) % 2 ? ["profile", "plain"] : ["plain", "profile"]) {
+                  const root = fs.mkdtempSync(path.join(scratch, "root-"));
+                  const p = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "sample", stock, wasm, exe, root, mode],
+                    { maxBuffer: 1_048_576, timeout: 7000, killSignal: "SIGKILL" });
+                  need(p.status === 0 && !p.error && p.stdout.equals(expected), "matched_" + name + "_" + mode);
+                  const m = /^SAKE_PRIVATE_SAMPLE (\{[^\r\n]+\})\n$/.exec(p.stderr.toString("utf8"));
+                  need(m !== null, "sample_receipt");
+                  pair[mode] = JSON.parse(m[1]);
+                }
+                need(JSON.stringify(pair.plain.outcome) === JSON.stringify(pair.profile.outcome), "pair_counters");
+                const prior = byCase[name][0];
+                need(!prior || JSON.stringify(prior.plain.outcome) === JSON.stringify(pair.plain.outcome), "repeat_counters");
+                byCase[name].push(pair);
+              }
+            }
+            const rows = names.map((name) => aggregate(name, byCase[name], path.join(guests, name + ".exe")));
+            const platform = { base: process.env.STOCK_REF, node: process.versions.node, v8: process.versions.v8,
+              wasm_sha256: sha(wasm), runs_per_mode: 5, both_fit_followup: rows.every((row) => row.fetch_followup_budget) };
+            for (const out of [platform, ...rows]) process.stdout.write("SAKE_LIFT_ONCE " + JSON.stringify(out) + "\n");
+          }
+          try {
+            if (process.argv[2] === "sample") await sample(...process.argv.slice(3));
+            else if (process.argv[2] === "measure") measure(...process.argv.slice(3));
+            else need(false, "mode");
+          } catch (e) {
+            const code = e instanceof Rejected && /^[a-z_]{1,48}$/.test(e.message) ? e.message : "runtime_failed";
+            process.stderr.write("SAKE_LIFT_ONCE_ERROR " + code + "\n");
+            process.exitCode = 1;
+          }
+          SAKE_LIFT_DIAGNOSTIC_JS
+          timeout --kill-after=3s 150s node "$scratch/measure.mjs" measure "$PWD" \
+            "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/sake_node.wasm" "$scratch/guests" "$scratch"
