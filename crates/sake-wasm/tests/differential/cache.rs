@@ -126,3 +126,34 @@ fn a_failing_engine_stops_the_run_with_its_error() {
     assert!(got_ram == ram);
     assert_eq!(translator.blocks(), 0);
 }
+
+/// 置き場が上限に届いても、毎回使うブロック (入口から呼ぶか、つないで走る) は追い出さず、一度しか走らない
+/// ブロックから追い出す (上限で全てを捨てると、よく走るブロックを毎回訳し直す)。追い出す順は実行ごとに同じ。
+#[test]
+fn a_full_cache_keeps_the_blocks_in_use() {
+    const STUBS: u32 = 120;
+    let (ram, cpu, head, budget) = super::harness::stub_loop(STUBS);
+    let run = |limits: Limits| {
+        let mut translator: super::harness::Jit = sake_wasm::dispatch::Translator::new(Wasmi::new().unwrap(), sake_wasm::TargetProfile { translate_after: 0, ..sake_wasm::TargetProfile::OPTIMIZING }, limits);
+        super::harness::same_for(&mut translator, &ram, cpu, None, budget);
+        let stats = translator.stats();
+        (stats.translated, stats.flushes, translator.blocks(), translator.block(head).is_some(), translator.engine().held())
+    };
+    // 上限の無い実行が持つ module のバイト数の 1/4 を、バイト数の上限にする。
+    let whole = run(Limits { blocks: 1 << 20, bytes: 64 << 20 }).4;
+    // ちょうど上限までは置ける (上限と同じバイト数では追い出さない)。
+    assert_eq!(run(Limits { blocks: 1 << 20, bytes: whole }).1, 0, "上限と同じ {whole} バイトで追い出した");
+    for limits in [Limits { blocks: 8, bytes: 64 << 20 }, Limits { blocks: 1 << 20, bytes: whole / 4 }] {
+        let (translated, flushes, blocks, kept, held) = run(limits);
+        assert!(flushes > 0, "{limits:?}: 上限に届いていない");
+        assert!(blocks <= limits.blocks, "{limits:?}: ブロックが {blocks}");
+        assert!(held <= limits.bytes, "{limits:?}: 実行器が {held} バイトを持つ");
+        // ブロックの数の上限では、最初のブロックと、よく走る head は一度だけ訳し、新しい番地の jmp はそれぞれ
+        // 一度だけ訳す。バイト数は実行器が全ての module を返すまで減らない (wasmi) ので、head も追い出しうる。
+        if limits.blocks == 8 {
+            assert_eq!(translated, u64::from(STUBS) + 2, "{limits:?}: head を訳し直した (追い出した数 {flushes})");
+            assert!(kept, "{limits:?}: よく走る head を追い出した");
+        }
+        assert_eq!(run(limits), (translated, flushes, blocks, kept, held), "{limits:?}: 追い出しが実行ごとに違う");
+    }
+}

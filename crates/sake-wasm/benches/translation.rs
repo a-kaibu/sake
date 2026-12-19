@@ -22,6 +22,7 @@
 //! ナノ秒 (生成物の解放を含む平均) を TSV で出す。`--millis=100` などで時間を変更できる。
 //! 長い列は値と状態復元の処理量を調べる合成入力で、実ゲームを代表しない。
 
+use sake_cpu::exec::BlockLimit;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
@@ -134,7 +135,7 @@ fn timed<T>(options: &Options, mut make: impl FnMut() -> T) -> u128 {
 }
 
 fn lifted(bytes: &[u8]) -> Block {
-    lift(&mut Code { base: BASE, bytes }, BASE, None)
+    lift(&mut Code { base: BASE, bytes }, BASE, None, BlockLimit::MAX)
 }
 
 /// 両 revision にある公開 API だけで、選んだ処理順を比較する (無変更時の複製を含む)。

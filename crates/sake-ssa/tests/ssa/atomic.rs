@@ -1,6 +1,7 @@
 //! 不可分な命令 (LOCK と、メモリと交換する XCHG): 解読した命令と持ち上げたブロックが不可分さを
 //! 持ち、変換がそれを変えず、重複ロードの削減が不可分な命令を跨いで読み出しを使い回さない。
 
+use sake_cpu::exec::BlockLimit;
 use proptest::prelude::*;
 use sake_cpu::Reg;
 use sake_cpu::decode::decode;
@@ -50,7 +51,7 @@ fn program() -> Ram {
 #[test]
 fn lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it() {
     let mut ram = program();
-    let block = lift(&mut ram, CODE, None);
+    let block = lift(&mut ram, CODE, None, BlockLimit::MAX);
     let kinds: Vec<Atomicity> = block.steps.iter().map(|step| step.atomicity).collect();
     assert_eq!(kinds, [Atomicity::Plain, Atomicity::Locked, Atomicity::Plain, Atomicity::Locked, Atomicity::Plain]);
     for changed in [simplify(&block), dedupe_loads(&block), simplify(&dedupe_loads(&simplify(&block)))] {
@@ -68,7 +69,7 @@ fn lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it() {
 #[test]
 fn deduplication_does_not_reuse_a_load_across_a_locked_instruction() {
     let mut ram = program();
-    let block = simplify(&lift(&mut ram, CODE, None));
+    let block = simplify(&lift(&mut ram, CODE, None, BlockLimit::MAX));
     let deduped = dedupe_loads(&block);
     let loads = |block: &sake_ssa::ir::Block| block.effects.iter().filter(|effect| matches!(effect, Effect::Load { .. })).count();
     assert_eq!(loads(&deduped), loads(&block), "{:?}", deduped.effects);

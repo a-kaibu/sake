@@ -1,5 +1,6 @@
 //! 単体で作ったブロックを、実行の統括が作ったもの、および参照実行器と照合する。
 
+use sake_cpu::exec::BlockLimit;
 use sake_cpu::Reg;
 use sake_cpu::exec::{Bus, Exit, Gate, run};
 use sake_wasm::abi::{Code, Run, Running, Span, Sync, Watch};
@@ -20,7 +21,7 @@ fn byte_input_matches_the_lift_from_memory() {
             let at = CODE.wrapping_add(u32::try_from(offset).unwrap());
             let gate = Some(Gate { first: at, last: at });
             let mut source = sake_harness::Code { base: CODE, bytes: prefix };
-            assert_eq!(lift_bytes(CODE, prefix, gate), lift(&mut source, CODE, gate));
+            assert_eq!(lift_bytes(CODE, prefix, gate, BlockLimit::MAX), lift(&mut source, CODE, gate, BlockLimit::MAX));
         }
     }
 }
