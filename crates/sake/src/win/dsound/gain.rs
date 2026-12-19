@@ -8,6 +8,9 @@ const STEP: i64 = 2_145_012_689;
 /// # 契約
 /// - 前: 0 ≦ value, gain ≦ ONE
 /// - 後: value × gain / ONE を最も近い整数に丸める。積と丸めの和は i64 に収まる
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i64, i64) -> i64)]
 fn multiply(value: i64, gain: i64) -> i64 {
     value.saturating_mul(gain).saturating_add(ONE / 2) >> 31
 }
@@ -15,6 +18,9 @@ fn multiply(value: i64, gain: i64) -> i64 {
 /// # 契約
 /// - 前: db は 0 以下、単位は百分の一 dB
 /// - 後: 振幅比 10^(db/2000) の Q31 近似。-10000 以下は無音 @test(attenuation_matches_decibels)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i32) -> i64)]
 fn gain(db: i32) -> i64 {
     if db <= -10_000 {
         return 0;
@@ -35,6 +41,9 @@ fn gain(db: i32) -> i64 {
 /// # 契約
 /// - 前: 0 ≦ gain ≦ ONE
 /// - 後: 正負を対称に丸めて減衰させた標本。-32768 も絶対値を広げてから符号を戻す
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i16, i64) -> i16)]
 fn scale(sample: i16, gain: i64) -> i16 {
     let magnitude = multiply(i64::from(sample.unsigned_abs()), gain);
     let signed = if sample < 0 { magnitude.saturating_neg() } else { magnitude };
@@ -45,6 +54,9 @@ fn scale(sample: i16, gain: i64) -> i16 {
 /// - 前: 8 ビット符号なし又は 16 ビット符号付きリトルエンディアンの PCM。モノラル又は左右順のステレオでフレーム単位に整列済み。volume は -10000..=0、pan は -10000..=10000
 /// - 後: 音量に加え、正のパンは左を、負のパンは右を減衰する。モノラルはパンを無視する。無音の値は 8 ビットで 128、16 ビットで 0 @test(stereo_applies_volume_and_pan)
 /// - 変える: bytes
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut [u8], u16, u16, i32, i32))]
 pub(super) fn apply(bytes: &mut [u8], bits: u16, channels: u16, volume: i32, pan: i32) {
     let pan = if channels == 1 { 0 } else { pan };
     if volume == 0 && pan == 0 {

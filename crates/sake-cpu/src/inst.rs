@@ -21,6 +21,7 @@ pub enum Seg {
 
 /// 番地の幅 (0x67 の接頭辞で 16 ビット)。メモリのオペランドの実効アドレスと、文字列命令・LOOP・JCXZ・
 /// XLAT の使う ESI・EDI・ECX・EBX の幅を決める。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AddrSize {
     /// 32 ビット (接頭辞なし)。
@@ -35,6 +36,7 @@ impl AddrSize {
     /// # 契約
     /// - 後: 32 ビットなら 0xFFFF_FFFF、16 ビットなら 0xFFFF @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
+    #[flux_rs::spec(fn(Self[@a]) -> u32[if a == AddrSize::A32 { 4294967295 } else { 65535 }])]
     pub const fn mask(self) -> u32 {
         match self {
             AddrSize::A32 => 0xFFFF_FFFF,
@@ -55,6 +57,10 @@ impl AddrSize {
     }
 }
 
+/// SIB の指標に掛ける倍率の 2 の指数 (0 から 3)。
+#[flux_rs::alias(type ScaleBits = u8{v: v < 4})]
+pub type ScaleBits = u8;
+
 /// メモリのオペランド: `seg:[(base + index * scale + disp) & addr.mask()]`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MemRef {
@@ -63,7 +69,7 @@ pub struct MemRef {
     /// 基底のレジスタ。
     pub base: Option<Reg>,
     /// 指標のレジスタと、掛ける数の 2 の指数 (0 から 3)。
-    pub index: Option<(Reg, u8)>,
+    pub index: Option<(Reg, ScaleBits)>,
     /// 変位。
     pub disp: u32,
     /// 番地の幅。16 ビットなら基底・指標・変位の和を 2^16 で回す。
@@ -89,6 +95,7 @@ pub enum Value {
 }
 
 /// 二項の算術・論理演算。命令の中の 3 ビットの番号の順。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Alu {
     /// 加算。
@@ -115,8 +122,12 @@ impl Alu {
     /// # 契約
     /// - 後: 3 ビットの番号 `bits & 7` の演算 (0 ADD、1 OR、2 ADC、3 SBB、4 AND、5 SUB、6 XOR、7 CMP) @test(any_bytes_agree_with_iced)
     #[must_use]
+    #[flux_rs::spec(fn(bits: u8[@b]) -> Alu[
+        if b % 8 == 0 { Alu::Add } else if b % 8 == 1 { Alu::Or } else if b % 8 == 2 { Alu::Adc } else if b % 8 == 3 { Alu::Sbb }
+        else if b % 8 == 4 { Alu::And } else if b % 8 == 5 { Alu::Sub } else if b % 8 == 6 { Alu::Xor } else { Alu::Cmp }
+    ])]
     pub const fn from_bits(bits: u8) -> Alu {
-        match bits & 7 {
+        match bits % 8 {
             0 => Alu::Add,
             1 => Alu::Or,
             2 => Alu::Adc,
@@ -663,9 +674,12 @@ pub enum Atomicity {
 }
 
 /// 解読した命令と、その長さ。
+#[flux_rs::refined_by(len: int)]
+#[flux_rs::invariant(1 <= len && len <= 15)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Inst {
     /// 命令のバイト数 (1 から 15)。
+    #[flux_rs::field(u8[len])]
     pub len: u8,
     /// 命令。
     pub op: Op,

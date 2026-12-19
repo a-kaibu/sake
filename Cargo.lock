@@ -462,6 +462,7 @@ dependencies = [
 name = "sake-cli"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "sake",
  "sake-bench",
  "sake-harness",
@@ -512,6 +513,7 @@ dependencies = [
 name = "sake-host-fake"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "kome",
  "sake",
 ]
@@ -520,6 +522,7 @@ dependencies = [
 name = "sake-host-native"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "jiff",
  "kome",
  "proptest",
@@ -533,6 +536,7 @@ dependencies = [
 name = "sake-jit"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "sake",
  "sake-cpu",
  "sake-guestmem",
@@ -557,6 +561,7 @@ dependencies = [
 name = "sake-meter"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "proptest",
 ]
 
@@ -564,6 +569,7 @@ dependencies = [
 name = "sake-node"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "kome",
  "sake",
  "sake-cpu",
@@ -603,6 +609,7 @@ dependencies = [
 name = "sake-ssa"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "proptest",
  "sake-cpu",
  "sake-harness",
@@ -622,6 +629,7 @@ dependencies = [
 name = "sake-wasm"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "proptest",
  "sake-cpu",
  "sake-guestmem",
@@ -638,6 +646,7 @@ dependencies = [
 name = "sake-wasmi"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "sake-cpu",
  "sake-guestmem",
  "sake-wasm",

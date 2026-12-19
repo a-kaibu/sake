@@ -12,6 +12,9 @@ use crate::win::gdi32::Gdi;
 /// - 後: 枠をブラシで PATCOPY して 1
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — RECT を読むために借りるか、`fill` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "FrameRect";
     let target = draw_target(ctx, API, dc)?;
@@ -43,6 +46,9 @@ pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (u32, u3
 /// - 後: 矩形の画素をビットごとに反転して 1
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — RECT を読むために借りるか、`paint` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 pub(crate) fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "InvertRect";
     if dc == 0 {
@@ -67,6 +73,9 @@ pub(crate) fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (u32, u32)) ->
 /// - 後: 論理の矩形を装置の座標にし、渡したブラシで PATCOPY して 1
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — RECT を読むために借りるか、`fill` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(crate) fn fill_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "FillRect";
     let target = draw_target(ctx, API, dc)?;

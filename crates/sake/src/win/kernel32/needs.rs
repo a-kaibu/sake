@@ -54,6 +54,9 @@ pub(super) fn beside_exe(ctx: &Ctx<'_, '_, Kernel32>, module: &str) -> bool {
 /// - 後: import に書かれたか読み込まれたままなら、その DLL のハンドル @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str) -> Result<Option<u32>, End>)]
 pub(super) fn table_handle(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Result<Option<u32>, End> {
     let (win, env) = ctx.whole();
     win.table_handle(env, stem)
@@ -66,6 +69,9 @@ pub(super) fn table_handle(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Resul
 /// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<String>)]
 pub(super) fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<String> {
     ctx.view().table_named(base)
 }
@@ -77,6 +83,9 @@ pub(super) fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<Stri
 /// - 後: 実行ファイルの export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送先の入口を作った後で止まりうる
+///
+/// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Symbol) -> Result<Option<u32>, End>)]
 pub(super) fn find_image_export(ctx: &mut Ctx<'_, '_, Kernel32>, symbol: &Symbol) -> Result<Option<u32>, End> {
     ctx.whole().0.find_image_export(symbol)
 }
@@ -88,6 +97,9 @@ pub(super) fn find_image_export(ctx: &mut Ctx<'_, '_, Kernel32>, symbol: &Symbol
 /// - 後: export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送先の入口を作った後で止まりうる
+///
+/// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &Symbol) -> Result<Option<u32>, End>)]
 pub(super) fn find_export(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
     ctx.whole().0.find_export(module, symbol)
 }
@@ -99,6 +111,9 @@ pub(super) fn find_export(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol:
 /// - 後: `target` の入口 (無ければ足す) のアドレス
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, GateTarget) -> Option<u32>)]
 pub(super) fn gate_address(ctx: &mut Ctx<'_, '_, Kernel32>, target: GateTarget) -> Option<u32> {
     ctx.whole().0.gate_address(target)
 }
@@ -111,6 +126,9 @@ pub(super) fn gate_address(ctx: &mut Ctx<'_, '_, Kernel32>, target: GateTarget) 
 /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::guests vquery::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確定の途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Origin) -> Result<Result<Va, Resource>, End>)]
 pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
     let (win, env) = ctx.whole();
     win.allocate(env, len, origin)
@@ -135,6 +153,9 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), E
 /// - 後: スレッドの最後のエラーコード
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 整数を受け取らず、返す語はどの値でも (欄を返すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId) -> Result<u32, End>)]
 pub(super) fn last_error(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<u32, End> {
     let (win, env) = ctx.whole();
     win.last_error(env, thread)
@@ -147,6 +168,9 @@ pub(super) fn last_error(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> R
 /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ `None` @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Option<u32>, End>)]
 pub(super) fn module_named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
     let (win, env) = ctx.whole();
     win.module_named(env, api, name)
@@ -159,6 +183,9 @@ pub(super) fn module_named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
 /// - 後: 見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Option<u32>) -> Result<Reply, End>)]
 pub(super) fn module_reply(ctx: &mut Ctx<'_, '_, Kernel32>, found: Option<u32>) -> Result<Reply, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
@@ -172,6 +199,9 @@ pub(super) fn module_reply(ctx: &mut Ctx<'_, '_, Kernel32>, found: Option<u32>) 
 /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(sake::headless the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32) -> Result<Result<(), WinError>, End>)]
 pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, kind: u32) -> Result<Result<(), WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_free(env, addr, size, kind)
@@ -186,6 +216,9 @@ pub(super) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32
 ///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::guests vquery::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 調べるためにプロセス全体を借りるだけで、確保の状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<BasicInfo, WinError>, End>)]
 pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_query(env, addr)
@@ -198,6 +231,9 @@ pub(super) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Resul
 /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 予約した後や確定を戻す途中で止まる @test(sake::gate any_calls_keep_the_runtime_whole)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
 pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, kind: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_alloc(env, addr, size, kind, protect_value)
@@ -210,6 +246,9 @@ pub(super) fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u3
 /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域の中で確定していれば権限を変えて前の権限。違えば INVALID_ADDRESS @test(sake::guests vquery::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
 pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
     let (win, env) = ctx.whole();
     win.virtual_protect(env, addr, size, protect_value)
@@ -221,6 +260,9 @@ pub(super) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: 
 /// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>) -> u32)]
 pub(super) fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     ctx.view().allocated_bytes()
 }
@@ -232,6 +274,9 @@ pub(super) fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
 /// - 後: 0 か実行ファイルの基底なら実行ファイルのパスの ANSI のバイト、そうでなければそのモジュールのパス (ASCII) のバイト
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<&[u8]>)]
 pub(super) fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Option<&'a [u8]> {
     ctx.view().module_path(module)
 }
@@ -245,6 +290,9 @@ pub(super) fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Op
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 他のスレッドを終わらせた後で止まる
 /// - 順序: 他のスレッドを終わらせてから知らせる
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32) -> Result<Reply, End>)]
 pub(super) fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, code: u32) -> Result<Reply, End> {
     let (win, env) = ctx.whole();
     win.exit_process(env, thread, code)
@@ -269,6 +317,9 @@ pub(super) fn slot_area(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 追加の欄を取ってスレッド環境へ書いた後で止まる
 /// - 順序: 追加の欄を取り、スレッド環境から指し、覚えてから値を書く
+///
+/// 篩型で絞らない: 添字と語はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32, u32) -> Result<Result<(), Resource>, End>)]
 pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
     let (win, env) = ctx.whole();
     win.write_slot(env, thread, index, value)
@@ -281,6 +332,9 @@ pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, inde
 /// - 後: スレッド `thread` の番号 `index` の値。追加の欄がまだ無ければ 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 添字はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32) -> Result<u32, End>)]
 pub(super) fn read_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32) -> Result<u32, End> {
     let (win, env) = ctx.whole();
     win.read_slot(env, thread, index)
@@ -296,6 +350,9 @@ pub(super) fn read_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作りかけを戻す途中か、スタックを書いた後で止まる
 /// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, u32, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
 pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
     let (win, env) = ctx.whole();
     win.spawn(env, start, parameter, stack, reason, begin)
@@ -309,6 +366,9 @@ pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, 
 /// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 知らせる関数の表を読んだ後で、スレッドを終えられずに止まる
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32) -> Result<Reply, End>)]
 pub(super) fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, code: u32) -> Result<Reply, End> {
     let (win, env) = ctx.whole();
     win.end_thread(env, thread, code)

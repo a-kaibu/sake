@@ -113,6 +113,9 @@ pub(super) const SYSTEM_CLASSES: [&[u8]; 9] =
 /// - 後: HIWORD が 0 ならアトム、他は NUL の前までの名前。読めなければ access violation の答え
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End>)]
 pub(crate) fn guest_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
     if addr >> 16 == 0 {
         return Ok(Ok(Err(u16::try_from(addr).unwrap_or(0))));
@@ -127,6 +130,9 @@ pub(crate) fn guest_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'s
 /// - 後: [`guest_name`] と同じ
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End>)]
 pub(super) fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
     let at = ctx.at();
     guest_name(ctx.process(), ctx.env(), at, api, addr)
@@ -139,6 +145,9 @@ pub(super) fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) ->
 /// - 後: そのウィンドウ。無ければ最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして `value` を返す答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Result<&Window, Reply>, End>)]
 pub(super) fn window_or_fail<'w>(ctx: &'w mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Result<&'w Window, Reply>, End> {
     if ctx.dll().window(hwnd).is_none() {
         return Ok(Err(ctx.fail(WinError::INVALID_WINDOW_HANDLE, value)?));
@@ -152,6 +161,9 @@ pub(super) fn window_or_fail<'w>(ctx: &'w mut Ctx<'_, '_, User>, hwnd: u32, valu
 /// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反
 /// - 後: 呼ぶ時点のウィンドウの手続きを (hwnd, message, wparam, lparam) で呼び、戻れば `then` へ続ける答え
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32, Arg, Arg, Then) -> Result<Reply, End>)]
 pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg, then: Then) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
     Ok(Reply::Call(Callback { target: window.proc_addr, args: vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam], then }))
@@ -162,6 +174,9 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 /// - 後: 無ければ ERROR_CLASS_DOES_NOT_EXIST、ウィンドウが残っていれば ERROR_CLASS_HAS_WINDOWS で FALSE。他はクラスを消して TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     let found = match name(ctx, "UnregisterClassA", class_name)? {
@@ -184,6 +199,9 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32,
 /// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前は NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     const API: &str = "GetClassInfoA";
@@ -216,6 +234,9 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
 ///
 /// # 契約
 /// - 後: x・y を `rect` の左上、拡張の様式を `ex_style` にし、他はそのままの引数 @test(the_frame_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn([u32; 12], Rect, u32) -> [u32; 12])]
 fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
     let [_, class, name, style, _, _, cx, cy, parent, menu, instance, param] = args;
     [ex_style, class, name, style, rect.left.cast_unsigned(), rect.top.cast_unsigned(), cx, cy, parent, menu, instance, param]
@@ -225,6 +246,9 @@ fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
 ///
 /// # 契約
 /// - 後: CreateWindowExA の引数を CREATESTRUCTA の欄の順 (lpCreateParams から dwExStyle へ) に並べた 48 バイト
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u32; 12]) -> Vec<u8>)]
 fn create_struct(args: &[u32; 12]) -> Vec<u8> {
     let [ex_style, class, name, style, x, y, cx, cy, parent, menu, instance, param] = *args;
     [param, instance, menu, parent, cy, cx, y, x, style, name, class, ex_style].iter().flat_map(|word| word.to_le_bytes()).collect()
@@ -236,6 +260,9 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
 fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreateWindowExA";
@@ -329,6 +356,9 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
 /// - 後: 書く最後のエラー (書かなければ `None`) @test(sake::guests iconerr::the_default_host_matches_windows) @test(sake::guests iconfirst::the_default_host_matches_windows) @test(sake::guests iconadjust::the_default_host_matches_windows) @test(sake::guests oncepopup::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, bool) -> Result<Option<WinError>, End>)]
 fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, icon: u32, overlapped: bool) -> Result<Option<WinError>, End> {
     let system = super::icons::shared_icon(super::cursor::Hcursor(icon));
     let known = icon == 0 || system == Some(IDI_APPLICATION) || super::rescursor::is_loaded_icon(ctx.dll(), super::cursor::Hcursor(icon));
@@ -352,6 +382,9 @@ const IDI_APPLICATION: u32 = 32512;
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 大きさか WM_NCCALCSIZE の答えをウィンドウに入れた後で手続きが無いと分かるか、最後のエラーを書く途中で止まる
 /// - 順序: (WM_GETMINMAXINFO →) WM_NCCREATE → WM_NCCALCSIZE → WM_CREATE (→ WM_SIZE → WM_MOVE)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, CreateStep, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: CreateStep, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
     let args = *ctx.dll().creating.get(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
@@ -424,6 +457,9 @@ fn created_window(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Reply {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。破棄の途中にした後で最後のエラーを書くか、手続きが無いと分かる (内部の不変条件の違反)
 /// - 順序: 破棄の途中にし、最後のエラーを 0 にしてから WM_UAHDESTROYWINDOW を送る
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "DestroyWindow";
@@ -452,6 +488,9 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 隠す列を始める途中で止まる
 /// - 順序: 隠す → WM_DESTROY → WM_NCDESTROY → 忘れる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, DestroyStep, u32) -> Result<Reply, End>)]
 fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: DestroyStep, done: u32) -> Result<Reply, End> {
     match step {
         DestroyStep::UahDestroy => {
@@ -518,6 +557,9 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
 /// - 後: WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn destroy_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
     send(ctx, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done })
 }
@@ -529,6 +571,9 @@ pub(super) fn destroy_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32)
 /// - 後: 手続きの戻りを、`then` が名指す続き (値を返す、音・時計の続き、作成・破棄の段、列、取り出し、知らせ) へ渡した答え。user32 の続きの文脈の位置はスレッドの今の EIP
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 続きの各々の失敗
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Windows, &mut Env, ThreadId, Then, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then: Then, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let at = At { thread, eip: win.cpu(thread).map_or(0, |cpu| cpu.eip) };
     match then {
@@ -556,6 +601,9 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
 /// - 後: 壊し始め、壊し終えたら TRUE を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `begin_destroy` の失敗
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let _at = ctx.at();
     begin_destroy(ctx, hwnd, TRUE)
@@ -565,6 +613,9 @@ fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply,
 /// - 拒む: なし
 /// - 後: ウィンドウがあれば 1、無ければ 0
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(u32::from(ctx.dll().window(hwnd).is_some())))
 }
@@ -574,6 +625,9 @@ fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 /// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、親と番号は 0、0 以上の位置は追加のバイトの語。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     let window = match window_or_fail(ctx, hwnd, 0)? {
@@ -598,6 +652,9 @@ fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> 
 /// # 契約
 /// - 拒む: `offset` から 4 バイトが追加のバイトの外なら `None`
 /// - 後: その位置の小さい端の語
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], u32) -> Option<u32>)]
 fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
     let start = usize::try_from(offset).ok()?;
     let bytes: [u8; 4] = extra.get(start..start.checked_add(4)?)?.try_into().ok()?;
@@ -609,6 +666,9 @@ fn extra_word(extra: &[u8], offset: u32) -> Option<u32> {
 /// - 後: 手続き・利用者の値・追加のバイトの語を `value` に替え、前の値を返す。今と同じ様式は WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書くか様式の列を始める途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     const API: &str = "SetWindowLongA";

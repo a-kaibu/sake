@@ -172,6 +172,9 @@ const LIMIT: usize = 256;
 /// - 後: 成功しない
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文字列を読むために `Env::mem` で書き換えられる形で借りる。読むだけで、ゲストの状態は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Crt>, (u32, u32)) -> Result<Reply, End>)]
 fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (u32, u32)) -> Result<Reply, End> {
     let mut read = |addr: u32| -> Result<Vec<u8>, End> {
         abi::read_c_string(ctx.process(), ctx.env(), Va::new(addr), LIMIT).or_fault()?
@@ -187,6 +190,9 @@ fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (u32, u32)) -> Resul
 ///
 /// # 契約
 /// - 後: 記録された完全一致の組だけを `Unsupported` にし、無い組は状態の誤り
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], &[u8]) -> End)]
 fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
     let found = CASES.iter().find(|known| known.api.as_bytes() == api && known.case.text().as_bytes() == case);
     match found {

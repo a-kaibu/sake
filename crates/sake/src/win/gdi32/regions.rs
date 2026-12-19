@@ -48,6 +48,9 @@ pub(crate) const COMPLEXREGION: u32 = 3;
 /// - 後: 空なら NULLREGION、1 つの矩形なら SIMPLEREGION、他は COMPLEXREGION
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Region) -> u32)]
 pub(crate) fn complexity(region: &Region) -> u32 {
     match region.areas().len() {
         0 => NULLREGION,
@@ -62,6 +65,9 @@ pub(crate) fn complexity(region: &Region) -> u32 {
 /// - 後: i32 の範囲に潰した値
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i64) -> i32)]
 fn clamp32(v: i64) -> i32 {
     i32::try_from(v.clamp(i64::from(i32::MIN), i64::from(i32::MAX))).unwrap_or(0)
 }
@@ -73,6 +79,9 @@ fn clamp32(v: i64) -> i32 {
 /// - 後: 領域を登録してハンドルを返す
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Region) -> Result<u32, End>)]
 fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) -> Result<u32, End> {
     Ok(ctx.dll_mut().insert(Object::Region(region)).ok_or(unsupported(api, Gdi32Case::HandlesExhausted))?.0)
 }
@@ -84,6 +93,9 @@ fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) 
 /// - 後: 楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域 (ハンドルはできる)。幅と高さが 1 から 16 なら実機で測った行ごとの区間 @test(sake::guests gdiellrgn::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let Area { left, top, right, bottom } = ordered_box([l, t, r, b].map(u32::cast_signed));
     let width = right.saturating_sub(left);
@@ -113,6 +125,9 @@ fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32,
 /// # 契約
 /// - 後: 各軸の小さい方が左上、大きい方が右下
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn([i32; 4]) -> Area)]
 pub(super) fn ordered_box(points: [i32; 4]) -> Area {
     let [x, y, u, v] = points.map(i64::from);
     Area { left: x.min(u), top: y.min(v), right: x.max(u), bottom: y.max(v) }
@@ -123,6 +138,9 @@ pub(super) fn ordered_box(points: [i32; 4]) -> Area {
 /// - 後: 矩形の領域を作ってハンドルを返す。対角の二点の順は任意。幅か高さが 0 なら空の領域 (ハンドルはできる)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let area = ordered_box([l, t, r, b].map(u32::cast_signed));
     let handle = insert_region(ctx, "CreateRectRgn", Region::rect(area))?;
@@ -134,6 +152,9 @@ fn create_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32, u32
 /// - 後: 矩形の領域を作ってハンドルを返す。NULL なら 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreateRectRgnIndirect";
@@ -154,6 +175,9 @@ fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (u32,)) -> Resu
 /// - 後: 2 つの領域をモードで組み合わせて dst に入れ、結果の複雑さを返す。COPY は第二の入力を見ない。必要なハンドルが NULL か知らないモードなら 0
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn combine_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dst, a, b, mode): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CombineRgn";
     let mode = match Mode::of(mode) {
@@ -184,6 +208,9 @@ fn combine_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dst, a, b, mode): (u32, u32, u32, u3
 /// - 後: 点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn pt_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     if rgn == 0 {
         return Ok(Reply::Return(0));
@@ -198,6 +225,9 @@ fn pt_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, x, y): (u32, u32, u32)) -> Res
 /// - 後: 矩形が領域と少しでも重なれば 1。NULL なら 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn rect_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "RectInRegion";
@@ -218,6 +248,9 @@ fn rect_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result
 /// - 後: 領域をずらして複雑さを返す。NULL なら 0
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn offset_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, dx, dy): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OffsetRgn";
     if rgn == 0 {
@@ -238,6 +271,9 @@ fn offset_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, dx, dy): (u32, u32, u32)) -> Res
 /// - 後: 2 つの領域が同じ点を持てば 1。NULL なら 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn equal_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (a, b): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "EqualRgn";
     if a == 0 || b == 0 {
@@ -257,6 +293,9 @@ const RGNDATA_HEADER: u32 = 32;
 /// - 後: 0 か NULL なら必要な大きさ。他は RGNDATAHEADER と矩形の並びを書いて書いた大きさ。NULL の領域なら 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetRegionData";
@@ -297,6 +336,9 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u3
 /// - 後: 囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetRgnBox";
@@ -320,6 +362,9 @@ fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Re
 /// - 後: 多角形の領域を作ってハンドルを返す。整数の x で両端を含まない走査。NULL や頂数が 2 より小さいか知らない形なら 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreatePolygonRgn";
@@ -355,6 +400,9 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u
 /// - 後: データの矩形の領域を作ってハンドルを返す。0 や NULL、数の足りないデータなら 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "ExtCreateRegion";

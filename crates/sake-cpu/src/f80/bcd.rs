@@ -17,12 +17,15 @@ impl F80 {
     /// # 契約
     /// - 後: 4 ビットごとの値 (10 から 15 の「桁」もその値のまま) を 10 の冪で足した整数に、最後のバイトのビット 7 の符号をつけた値 (0 は符号つきの 0)。例外は起きない @test(bcd_round_trips_and_follows_the_measured_rules) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
+    ///
+    /// 篩型で絞らない: BCD からの変換は桁ごとの算術で、値の関係は篩型に載らない
+    #[flux_rs::spec(fn([u8; 10]) -> F80)]
     pub fn from_bcd(bytes: [u8; 10]) -> F80 {
         let [d0, d1, d2, d3, d4, d5, d6, d7, d8, sign] = bytes;
         let mut value = 0u64;
         for byte in [d8, d7, d6, d5, d4, d3, d2, d1, d0] {
             // 「桁」は 15 まで、18 桁で 1.7 × 10^18 未満なので u64 に収まる。
-            value = value.wrapping_mul(100).wrapping_add(u64::from(byte >> 4) * 10 + u64::from(byte & 15));
+            value = value.wrapping_mul(100).wrapping_add(crate::u8_to_u64(byte / 16) * 10 + crate::u8_to_u64(byte % 16));
         }
         let magnitude = F80::from_i64(i64::try_from(value).unwrap_or(i64::MAX));
         if sign & 0x80 != 0 { magnitude.neg() } else { magnitude }
@@ -33,6 +36,9 @@ impl F80 {
     /// # 契約
     /// - 後: (10 バイト、例外、切り上げたか)。丸めた絶対値が 10^18 - 1 を超えるか、NaN・無限大・受け付けない形なら無効な演算で不定値 (不正確は知らせない)。他は丸めた整数の桁と、値の符号 (0 に丸めた負の値も負) @test(bcd_round_trips_and_follows_the_measured_rules) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
+    ///
+    /// 篩型で絞らない: BCD への変換は桁ごとの算術で、値の関係は篩型に載らない
+    #[flux_rs::spec(fn(Self, Rounding) -> ([u8; 10], Exceptions, bool))]
     pub fn to_bcd(self, rounding: Rounding) -> ([u8; 10], Exceptions, bool) {
         let (int, exceptions, up) = self.to_int(Integer::I64, rounding);
         let magnitude = int.unsigned_abs();

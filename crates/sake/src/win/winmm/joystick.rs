@@ -41,6 +41,9 @@ fn joy_get_num_devs(_: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
 /// - 後: 何も書かず JOYERR_PARMS
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va)) -> Result<Reply, End>)]
 fn joy_get_pos_ex(_: &mut Ctx<'_, '_, Winmm>, (_id, _info): (u32, Va)) -> Result<Reply, End> {
     Ok(Reply::Return(JOYERR_PARMS))
 }
@@ -50,6 +53,9 @@ fn joy_get_pos_ex(_: &mut Ctx<'_, '_, Winmm>, (_id, _info): (u32, Va)) -> Result
 /// - 後: 16 より小さい番号は、大きさが JOYCAPSA (404) なら JOYCAPSA を 0 で埋め、JOYERR_PARMS。他の番号は何も書かず MMSYSERR_NODRIVER。埋められなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
 fn joy_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (u32, Va, u32)) -> Result<Reply, End> {
     if id >= DEVICES {
         return Ok(Reply::Return(MMSYSERR_NODRIVER));

@@ -99,6 +99,9 @@ pub(super) const TICK_PHASE_NANOS: u64 = 1_000_000;
 /// - 拒む: なし
 /// - 後: 位相を足した単調時刻が通過した割り込み数に 15.625 ミリ秒を掛け、端数を切り捨てる
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Instant) -> u64)]
 pub(in crate::win) fn tick_count_millis(now: Instant) -> u64 {
     let ticks = now.nanos().saturating_add(TICK_PHASE_NANOS) / TICK_NANOS;
     ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8
@@ -114,6 +117,9 @@ const TIMECAPS_LEN: u32 = 8;
 /// - 後: 大きさが TIMECAPS (8) 以上なら最初の 8 バイトに 1 と 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない @test(sake::guests timecaps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, u32)) -> Result<Reply, End>)]
 fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> Result<Reply, End> {
     if caps.get() == 0 || size < TIMECAPS_LEN {
         return Ok(Reply::Return(TIMERR_NOCANDO));
@@ -132,6 +138,9 @@ fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> R
 /// - 拒む: 足すと 2^32 になれば `None`
 /// - 後: 今の要求の数 + 1 @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Timers, u32) -> Option<u32>)]
 fn requested_count(timers: &Timers, period: u32) -> Option<u32> {
     timers.periods.get(&period).copied().unwrap_or(0).checked_add(1)
 }
@@ -143,6 +152,9 @@ fn requested_count(timers: &Timers, period: u32) -> Option<u32> {
 /// - 後: 1 から 1000000 なら要求を数えて TIMERR_NOERROR、範囲の外は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
     if !(PERIOD_MIN..=PERIOD_MAX).contains(&period) {
         return Ok(Reply::Return(TIMERR_NOCANDO));
@@ -159,6 +171,9 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<
 /// - 後: 同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
     let periods = &mut ctx.dll_mut().timers.periods;
     match periods.get_mut(&period) {
@@ -178,6 +193,9 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Re
 /// - 後: 期限 `delay` (1 から 1000000 ミリ秒) の後に時計のスレッドが手続きを呼ぶ時計の番号 (0 でない)。範囲の外の期限は 0 (分解能は見ない) @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 時計のスレッドを作る途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "timeSetEvent";
     if flags & !TIME_PERIODIC != 0 {
@@ -222,6 +240,9 @@ fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
 /// - 後: 時計 `id` があれば消して TIMERR_NOERROR、時計のスレッドを作った後の 0 は TIMERR_NOERROR、他は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (u32,)) -> Result<Reply, End> {
     let timers = &mut ctx.dll_mut().timers;
     // Windows 実機は、時計のスレッドを作った後の番号 0 に TIMERR_NOERROR を返す。

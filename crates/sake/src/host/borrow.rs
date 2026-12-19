@@ -58,12 +58,18 @@ impl<T: Clock + ?Sized> Clock for &mut T {
         (**self).sleep_until(at);
     }
 
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64))]
     fn ran(&mut self, steps: u64) {
         (**self).ran(steps);
     }
 }
 
 impl<T: Console + ?Sized> Console for &mut T {
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         (**self).write(stream, bytes)
     }

@@ -53,10 +53,16 @@ impl<E: Engine> Executor for Jit<E> {
         self.0.engine_mut().region()
     }
 
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&E::Region) -> Option<u32>)]
     fn blocks(region: &E::Region) -> Option<u32> {
         Some(sake_guestmem::region::BlockRegion::base(region))
     }
 
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
+    #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Gate, u64, &mut R) -> Result<Ran, &str>)]
     fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         self.0.run_metered(cpu, memory, Some(gate), budget, meter).map_err(|broken| match broken {
             Broken::Engine(_) => "Wasm の実行器が失敗した",

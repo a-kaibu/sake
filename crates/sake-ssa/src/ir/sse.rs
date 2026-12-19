@@ -2,6 +2,8 @@
 
 use sake_cpu::ieee::Size;
 
+use sake_cpu::RegBits;
+
 use super::Value;
 
 /// SSE のスカラーの浮動小数点の作用。どれも、MXCSR が既定 (全ての例外を隠し、最も近い値へ丸め、FTZ・DAZ
@@ -18,7 +20,7 @@ pub enum Float {
         /// 単精度か倍精度か。
         size: Size,
         /// 書く XMM の番号 (一つ目のオペランド)。
-        dst: u8,
+        dst: RegBits,
         /// 二つ目のオペランドの下位 32 ビット。
         low: Value,
         /// 二つ目のオペランドの上位 32 ビット (単精度では使わない)。
@@ -33,7 +35,7 @@ pub enum Float {
         /// 単精度 (欄が四つ) か倍精度 (欄が二つ) か。
         size: Size,
         /// 書く XMM の番号 (一つ目のオペランド)。
-        dst: u8,
+        dst: RegBits,
         /// 二つ目のオペランドの 32 ビットの欄 (下位から)。
         src: [Value; 4],
     },
@@ -42,7 +44,7 @@ pub enum Float {
         /// 単精度か倍精度か。
         size: Size,
         /// 書く XMM の番号。
-        dst: u8,
+        dst: RegBits,
         /// 変換する整数。
         value: Value,
     },
@@ -61,6 +63,7 @@ pub enum Float {
 }
 
 /// 広い読み書き (SSE の 64・128 ビットのメモリのオペランド) の大きさ。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Span {
     /// 8 バイト (32 ビットの欄が二つ)。
@@ -73,8 +76,9 @@ impl Span {
     /// バイト数。
     ///
     /// # 契約
-    /// - 後: Eight は 8、Sixteen は 16 @test(sse_blocks_match_the_reference)
+    /// - 後: Eight は 8、Sixteen は 16 @test(sse_blocks_match_the_reference) @flux
     #[must_use]
+    #[flux_rs::spec(fn(Span[@s]) -> u32[if s == Span::Eight { 8 } else { 16 }])]
     pub const fn bytes(self) -> u32 {
         match self {
             Span::Eight => 8,
@@ -85,8 +89,9 @@ impl Span {
     /// 32 ビットの欄の数。
     ///
     /// # 契約
-    /// - 後: Eight は 2、Sixteen は 4 @test(sse_blocks_match_the_reference)
+    /// - 後: Eight は 2、Sixteen は 4 @test(sse_blocks_match_the_reference) @flux
     #[must_use]
+    #[flux_rs::spec(fn(Span[@s]) -> u8[if s == Span::Eight { 2 } else { 4 }])]
     pub const fn lanes(self) -> u8 {
         match self {
             Span::Eight => 2,
@@ -109,7 +114,10 @@ impl Chunk {
     ///
     /// # 契約
     /// - 後: 欄の値の並び (Eight は二つ、Sixteen は四つ) @test(sse_blocks_match_the_reference)
+    ///
+    /// 篩型で絞らない: 並びの長さは種類 (Eight・Sixteen) が決める。長さと種類の対応は構造体の篩型が要り、絞るものがない
     #[must_use]
+    #[flux_rs::spec(fn(&Chunk) -> &[Value])]
     pub const fn lanes(&self) -> &[Value] {
         match self {
             Chunk::Eight(lanes) => lanes,

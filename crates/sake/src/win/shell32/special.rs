@@ -30,6 +30,9 @@ const CSIDL_APPDATA: u32 = 0x1A;
 /// # 契約
 /// - 拒む: 測った CSIDL_PERSONAL・CSIDL_APPDATA でなければ `None`
 /// - 後: 利用者 `sake` のその道筋 @test(sake::guests krkrpaths::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(u32) -> Option<&[u8]>)]
 const fn folder_path(folder: u32) -> Option<&'static [u8]> {
     match folder {
         CSIDL_PERSONAL => Some(b"C:\\Users\\sake\\Documents"),
@@ -43,6 +46,9 @@ const fn folder_path(folder: u32) -> Option<&'static [u8]> {
 /// - 後: 道筋と終わりの 0 を書いて TRUE、最後のエラーは ERROR_NO_TOKEN @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn sh_get_special_folder_path_a(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, path, folder, create): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SHGetSpecialFolderPathA";
     let Some(text) = folder_path(folder) else {

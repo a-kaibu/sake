@@ -85,6 +85,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: `index` は FLOAT_LOCALS より小さい @caller
     /// - 後: 倍精度は f64 の、単精度は f32 の作業用の局所変数の番号
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (局所変数の割り当てを辿るので絞らない)
+    #[flux_rs::spec(fn(&Self, Size, u32) -> u32)]
     fn float_local(&self, size: Size, index: u32) -> u32 {
         let base = match size {
             Size::Double => self.floats,
@@ -115,6 +118,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 周の中で最初なら、入口で読んだ fast_mxcsr が 0 なら `before` で Interpret で抜ける命令を足す。二つ目からは何も足さない
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Option<Step>, u32) -> ())]
     pub(super) fn require_fast_mxcsr(&mut self, before: Option<Step>, step: u32) {
         if self.mxcsr_checked {
             return;
@@ -132,6 +138,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: |x| が最小の正規化数以上か、x が 0 なら 1 を積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
     pub(super) fn not_denormal(&mut self, size: Size, local: u32) {
         let k = kind(size);
         self.op(Instruction::LocalGet(local));
@@ -147,6 +156,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: |x| が最小の正規化数以上で無限大より小さければ 1 を積む命令を足す (NaN は 0)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
     pub(super) fn normal(&mut self, size: Size, local: u32) {
         let k = kind(size);
         self.op(Instruction::LocalGet(local));
@@ -165,6 +177,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: x == 0 なら 1 を積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Size, u32) -> ())]
     pub(super) fn zero(&mut self, size: Size, local: u32) {
         let k = kind(size);
         self.op(Instruction::LocalGet(local));
@@ -179,6 +194,9 @@ impl Tier<'_> {
     /// - 前: 作用の使う値は計算してある @caller
     /// - 後: モジュールの説明の条件が全て成り立てば Wasm の f64・f32 で計算して XMM の最下位の欄を書く (整数への変換は値を作用 `k` の値にする)。成り立たなければ XMM も MXCSR も変えずに `before` で Interpret で抜ける @test(optimized_blocks_run_the_same_as_the_reference) @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Float, Option<Step>, u32) -> ())]
     pub(super) fn float(&mut self, k: u32, float: Float, before: Option<Step>, step: u32) {
         match float {
             Float::Scalar { op, size, dst, low, high } => {
@@ -279,6 +297,9 @@ impl Tier<'_> {
     /// - 前: 値 `value` は計算してある @caller
     /// - 後: 変換した値を XMM の下位の半分の局所変数へ置く命令を足し (単精度は上位の欄を残す)、正規化数か 0 と記す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Size, u8, sake_ssa::ir::Value, Option<Step>, u32) -> ())]
     fn convert_int(&mut self, size: Size, dst: u8, value: sake_ssa::ir::Value, before: Option<Step>, step: u32) {
         match size {
             // 不正確なら PE。
@@ -300,6 +321,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 拒む: 直に読まなければ None
     /// - 後: 直に読む半分
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (局所変数の割り当てを辿るので絞らない)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<usize>)]
     fn direct(&self, k: u32) -> Option<usize> {
         usize::try_from(k).ok().and_then(|k| self.xmm.direct.get(k).copied()).flatten()
     }
@@ -309,6 +333,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 単精度は半分の下位 32 ビット、倍精度は半分の 64 ビットを積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Size, usize) -> ())]
     fn half_bits(&mut self, size: Size, source: usize) {
         self.op(Instruction::LocalGet(self.half_local(source)));
         if let Size::Single = size {
@@ -322,6 +349,9 @@ impl Tier<'_> {
     /// - 前: スタックの上のビットは `fact` の精度と範囲を満たす @caller
     /// - 後: 半分の局所変数の下位の値を置き換える命令を足し、半分を書いて `fact` の範囲と記す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, ScalarFact, usize) -> ())]
     fn set_low(&mut self, fact: ScalarFact, dst: usize) {
         let size = fact.size;
         let local = self.half_local(dst);

@@ -6,6 +6,9 @@ use super::{Exceptions, F80, INTEGER, Precision, Rounded, Rounding, Wrapped, low
 ///
 /// # 契約
 /// - 後: `value >> shift` を `rounding` の方向 (符号 `negative` の値として) で丸めた値と、外へ出たビットがあったか、絶対値を切り上げたか。`shift` が 0 なら `(value, false, false)`。64 を越える `shift` は全てのビットを外へ出す
+///
+/// 篩型で絞らない: ずらしと丸めはビット演算で、値は篩型に載らない。64 を越えるずらしも決めているので全ての値を受け付ける
+#[flux_rs::spec(fn(u64, u32, Rounding, bool) -> (u64, bool, bool))]
 pub(crate) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: bool) -> (u64, bool, bool) {
     if shift == 0 {
         return (value, false, false);
@@ -27,6 +30,9 @@ pub(crate) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: 
 ///
 /// # 契約
 /// - 後: `value >> count` に、外へ出たビットが一つでも 1 なら最下位を 1 にした値。`count` が 64 以上なら `value` が 0 でないかだけ
+///
+/// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない。回数は全ての値を受け付ける
+#[flux_rs::spec(fn(u64, u32) -> u64)]
 pub(crate) fn jam(value: u64, count: u32) -> u64 {
     match count {
         0 => value,
@@ -39,6 +45,9 @@ pub(crate) fn jam(value: u64, count: u32) -> u64 {
 ///
 /// # 契約
 /// - 後: 128 ビットの `value:extra` を `count` だけ右へずらした上位 64 ビットと、その下の 64 ビット (外へ出たビットが一つでも 1 なら最下位を 1 にする)
+///
+/// 篩型で絞らない: ずらしはビット演算で、値は篩型に載らない。回数は全ての値を受け付ける
+#[flux_rs::spec(fn(u64, u64, u32) -> (u64, u64))]
 pub(super) fn jam_extra(value: u64, extra: u64, count: u32) -> (u64, u64) {
     match count {
         0 => (value, extra),
@@ -54,6 +63,9 @@ pub(super) fn jam_extra(value: u64, extra: u64, count: u32) -> (u64, u64) {
 /// # 契約
 /// - 前: `significand` の最上位 (整数ビット) は、正規化した有限の値なら 1 @caller
 /// - 後: 符号 `negative`、偏った指数 `exponent`、仮数 `significand:extra` の有限の値を、精度 `precision` と方向 `rounding` で丸めて詰めた値、起きた例外 (不正確・下位桁あふれ・上位桁あふれ)、絶対値を切り上げたか。小ささは丸めた後で判定する (SoftFloat の roundPackToExtF80 と同じ)
+///
+/// 篩型で絞らない: 丸めと詰め込みはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(bool, i32, u64, u64, Precision, Rounding) -> Rounded)]
 pub(super) fn round_pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: Precision, rounding: Rounding) -> Rounded {
     let rounded = pack(negative, exponent, significand, extra, precision, rounding);
     let shifted = |by: i32| {
@@ -91,6 +103,9 @@ const WRAP: i32 = 24576;
 /// # 契約
 /// - 前: `significand` の最上位 (整数ビット) は、正規化した有限の値なら 1 @caller
 /// - 後: [`round_pack`] と同じ値・例外・切り上げで、ずらした値は `None`
+///
+/// 篩型で絞らない: 丸めと詰め込みはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(bool, i32, u64, u64, Precision, Rounding) -> Rounded)]
 fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: Precision, rounding: Rounding) -> Rounded {
     let nearest = rounding == Rounding::Nearest;
     let mut raised = Exceptions::NONE;
@@ -104,7 +119,7 @@ fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: 
         let increment = if nearest { increment } else if rounding.away(negative) { mask } else { 0 };
         if exponent <= 0 {
             let tiny = exponent < 0 || significand.checked_add(increment).is_some();
-            significand = jam(significand, u32::try_from(1 - exponent).unwrap_or(u32::MAX));
+            significand = jam(significand, u32::try_from(1i32.wrapping_sub(exponent)).unwrap_or(u32::MAX));
             let bits = significand & mask;
             if bits != 0 {
                 raised = raised.with(Exceptions::PRECISION);
@@ -146,7 +161,7 @@ fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: 
     let increments = |extra: u64| if nearest { extra >= INTEGER } else { rounding.away(negative) && extra != 0 };
     if exponent <= 0 {
         let tiny = exponent < 0 || !increments(extra) || significand < u64::MAX;
-        let (shifted, rest) = jam_extra(significand, extra, u32::try_from(1 - exponent).unwrap_or(u32::MAX));
+        let (shifted, rest) = jam_extra(significand, extra, u32::try_from(1i32.wrapping_sub(exponent)).unwrap_or(u32::MAX));
         if rest != 0 {
             raised = raised.with(Exceptions::PRECISION);
             if tiny {
@@ -194,6 +209,9 @@ fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: 
 ///
 /// # 契約
 /// - 後: 上位桁あふれと不正確を起こし、最も近い値への丸めか 0 から遠ざかる方向の丸めなら符号 `negative` の無限大 (切り上げた)、それ以外は指数 0x7FFE・仮数 `largest` の最大の有限の値 (切り上げていない)
+///
+/// 篩型で絞らない: 仮数のビットの並びで、添字・長さには使わない
+#[flux_rs::spec(fn(bool, Rounding, u64) -> Rounded)]
 pub(super) fn overflow(negative: bool, rounding: Rounding, largest: u64) -> Rounded {
     let raised = Exceptions::OVERFLOW.with(Exceptions::PRECISION);
     if rounding == Rounding::Nearest || rounding.away(negative) {

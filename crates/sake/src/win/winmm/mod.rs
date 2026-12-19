@@ -102,6 +102,9 @@ impl Winmm {
     /// - 後: 新しい HWAVEOUT の値 (初めは FIRST_WAVE、以後 2 ずつ増える) @test(the_audio_scenario_matches_windows)
     /// - 変える: self.next
     /// - 失敗: 何も変えない @test(the_audio_scenario_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Option<u32>)]
     pub fn take_handle(&mut self) -> Option<u32> {
         let handle = if self.next == 0 { FIRST_WAVE } else { self.next };
         self.next = handle.checked_add(2)?;

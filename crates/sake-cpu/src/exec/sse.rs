@@ -13,7 +13,7 @@ use crate::ieee::Ieee;
 use crate::inst::sse::{Lane, Sse as Op, Xmm};
 use crate::inst::{MemRef, Place, Trap};
 use crate::sse::Sse;
-use crate::state::Width;
+use crate::state::{RegBits, Width};
 
 use super::{Bus, Ctx, Done, Exit, Saved, Store, address_of};
 use lanes::{bits, lane, lanewise, mix, move_mask, shift_bytes, shuffle, with_lane};
@@ -40,6 +40,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: `aligned` で 16 の倍数でなければ #GP
     /// - 後: 命令の前の状態での番地
+    ///
+    /// 篩型で絞らない: 番地は符号址の部品から求まる全ての 32 ビットの値で、使い手は切れ端に触れない
+    #[flux_rs::spec(fn(&Self, MemRef, bool) -> Result<u32, Exit>)]
     fn simd_address(&self, mem: MemRef, aligned: bool) -> Result<u32, Exit> {
         let addr = address_of(self.old, mem);
         if aligned && addr & 15 != 0 {
@@ -51,11 +54,12 @@ impl<B: Bus> Ctx<'_, B> {
     /// オペランドを読む: レジスタなら 128 ビット全て、メモリなら `bytes` バイト (上は 0)。
     ///
     /// # 契約
-    /// - 前: `bytes` は 16 以下 @caller
+    /// - 前: `bytes` は 16 以下 @flux
     /// - 拒む: `aligned` で番地が 16 の倍数でなければ #GP、メモリを読めなければ `Fault`
     /// - 後: 命令の前の状態での値
     /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
+    #[flux_rs::spec(fn(&mut Self, Xmm, bytes: u8{bytes <= 16}, bool) -> Result<u128, Exit>)]
     fn xmm(&mut self, src: Xmm, bytes: u8, aligned: bool) -> Result<u128, Exit> {
         match src {
             Xmm::Reg(reg) => Ok(self.old.sse.reg(reg)),
@@ -71,8 +75,10 @@ impl<B: Bus> Ctx<'_, B> {
     /// メモリへ `value` の下位 `bytes` バイトを書く書き込み。
     ///
     /// # 契約
+    /// - 前: `bytes` は 16 以下 @flux
     /// - 拒む: `aligned` で番地が 16 の倍数でなければ #GP
-    /// - 後: 命令の前の状態で求めた番地へ書く書き込み
+    /// - 後: 命令の前の状態で求めた番地へ書く書き込み (下位 `bytes` バイト、16 を超える分は切り詰める)
+    #[flux_rs::spec(fn(&Self, MemRef, u128, bytes: u8{bytes <= 16}, bool) -> Result<Store, Exit>)]
     fn simd_store(&self, mem: MemRef, value: u128, bytes: u8, aligned: bool) -> Result<Store, Exit> {
         let addr = self.simd_address(mem, aligned)?;
         let data = value.to_le_bytes();
@@ -86,6 +92,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: 起きた例外を MXCSR のフラグへ足した
     /// - 変える: self.sse
     /// - 失敗: 変えうる self.sse — フラグは立つ (step は #XM でも MXCSR を書く)
+    ///
+    /// 篩型で絞らない: 欄ごとの結果の切れ端は長さに関わらず先頭から読み、要素の値は篩型に載らない
+    #[flux_rs::spec(fn(&mut Self, &[Ieee]) -> Result<(), Exit>)]
     fn settle(&mut self, results: &[Ieee]) -> Result<(), Exit> {
         self.simd().settle(results).map_err(simd_error)
     }
@@ -97,7 +106,10 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: 命令の前の状態での (`dst` の値、`src` の値)
     /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
-    fn pair(&mut self, dst: u8, src: Xmm) -> Result<(u128, u128), Exit> {
+    ///
+    /// 篩型で絞らない: XMM の値は生のビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&mut Self, RegBits, Xmm) -> Result<(u128, u128), Exit>)]
+    fn pair(&mut self, dst: RegBits, src: Xmm) -> Result<(u128, u128), Exit> {
         let b = self.xmm(src, 16, true)?;
         Ok((self.old.sse.reg(dst), b))
     }
@@ -107,7 +119,10 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 後: 写しの XMM `dst` が `value` で、書き込みの無い完了を返す
     /// - 変える: self.sse
-    fn write_xmm(&mut self, dst: u8, value: u128) -> Done {
+    ///
+    /// 篩型で絞らない: XMM の値は生のビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(&mut Self, RegBits, u128) -> Done)]
+    fn write_xmm(&mut self, dst: RegBits, value: u128) -> Done {
         self.simd().set_xmm(dst, value);
         Done::NOTHING
     }
@@ -119,7 +134,10 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 後: 起きた例外を MXCSR のフラグへ足し、写しの XMM `dst` を `value` にした
     /// - 変える: self.sse
     /// - 失敗: 変えうる self.sse — フラグは立つ (step は #XM でも MXCSR を書く)
-    fn settle_into(&mut self, dst: u8, value: u128, results: &[Ieee]) -> Result<Done, Exit> {
+    ///
+    /// 篩型で絞らない: XMM の値は生のビットの並び、欄ごとの結果は長さに関わらず先頭から読む
+    #[flux_rs::spec(fn(&mut Self, RegBits, u128, &[Ieee]) -> Result<Done, Exit>)]
+    fn settle_into(&mut self, dst: RegBits, value: u128, results: &[Ieee]) -> Result<Done, Exit> {
         self.settle(results)?;
         Ok(self.write_xmm(dst, value))
     }
@@ -226,10 +244,12 @@ impl<B: Bus> Ctx<'_, B> {
     /// XMM レジスタかメモリへ書く (メモリへは `bytes` バイト、レジスタへは 128 ビットの `value`)。
     ///
     /// # 契約
+    /// - 前: `bytes` は 16 以下 @flux
     /// - 拒む: `aligned` でメモリの番地が 16 の倍数でなければ #GP
     /// - 後: レジスタなら写しの XMM を `value` にし、メモリなら書き込みを返す
     /// - 変える: self.sse
     /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self, Xmm, u128, bytes: u8{bytes <= 16}, bool) -> Result<Done, Exit>)]
     fn put_xmm(&mut self, dst: Xmm, value: u128, bytes: u8, aligned: bool) -> Result<Done, Exit> {
         match dst {
             Xmm::Reg(reg) => {

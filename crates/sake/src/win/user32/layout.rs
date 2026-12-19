@@ -57,6 +57,9 @@ impl Mapping {
     /// - 拒む: 0 から 3 でなければ `None`
     /// - 後: 種類 @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32) -> Option<Mapping>)]
     pub fn from_code(code: u32) -> Option<Mapping> {
         match code {
             0 => Some(Mapping::VkToScan),
@@ -76,6 +79,9 @@ const VK_CANCEL: u8 = 0x03;
 /// # 契約
 /// - 後: 仮想キーの走査コード、走査コードの仮想キー (左右を区別するか)、仮想キーの Shift の無い文字 (英字は大文字)。対応が無ければ 0 @test(sake::guests keyboard::the_default_host_matches_windows)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, Mapping) -> u32)]
 pub fn map(code: u32, mapping: Mapping) -> u32 {
     let Ok(code) = u8::try_from(code) else { return 0 };
     match mapping {
@@ -97,6 +103,9 @@ pub fn map(code: u32, mapping: Mapping) -> u32 {
 /// # 契約
 /// - 拒む: 対応の無い走査コードなら `None`
 /// - 後: 走査コードの表の、その走査コードの仮想キー
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u8) -> Option<Vk>)]
 fn sided(scan: u8) -> Option<Vk> {
     SCANS.iter().find(|(candidate, _)| *candidate == scan).map(|(_, vk)| Vk(*vk))
 }

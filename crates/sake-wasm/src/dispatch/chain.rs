@@ -42,6 +42,9 @@ impl Chain {
     /// - 拒む: この実行で先頭が `start` のブロックをつないでいなければ `None`
     /// - 後: 先頭が `start` のつないだブロックの命令 (欄を後のブロックに取られても残る) @test(a_chained_store_into_another_linked_block_unlinks_it)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Running>)]
     pub fn running(&self, start: u32) -> Option<Running> {
         let at = self.running.binary_search_by_key(&start, |(known, _)| *known).ok()?;
         self.running.get(at).map(|(_, running)| *running)
@@ -52,6 +55,9 @@ impl Chain {
     /// # 契約
     /// - 拒む: 欄が空か、欄の番号が表の外なら `None`
     /// - 後: 欄 `slot` に置いたブロックの先頭 @test(chained_calls_returns_and_jumps_match_at_every_budget)
+    ///
+    /// 篩型で絞らない: 欄はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<u32>)]
     pub(super) fn holder(&self, slot: u32) -> Option<u32> {
         self.slots.get(usize::try_from(slot).ok()?).copied().flatten()
     }
@@ -70,6 +76,9 @@ impl Chain {
     /// - 拒む: 欄の番号が表の外なら何もしない
     /// - 後: 欄 `slot` の持ち主を `start` にし、`start` の命令を `running` として覚える (先頭の順を保つ) @test(chained_calls_returns_and_jumps_match_at_every_budget)
     /// - 変える: self.running, self.slots, self.used
+    ///
+    /// 篩型で絞らない: 欄と番地はどの値でも (表へ置くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32, Running) -> ())]
     pub(super) fn insert(&mut self, slot: u32, start: u32, running: Running) {
         let Some(cell) = usize::try_from(slot).ok().and_then(|at| self.slots.get_mut(at)) else { return };
         if cell.replace(start).is_none() {

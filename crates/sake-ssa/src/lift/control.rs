@@ -184,6 +184,9 @@ impl Exec<'_> {
     /// - 拒む: 分岐の命令でなければ `None`
     /// - 後: 分岐 `op` を写した次の命令のアドレス (条件つきなら選ぶ値)。CALL は戻り先を積み、RET は戻り先を下ろして ESP を進める @test(lifted_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b, self.next, self.store
+    ///
+    /// 篩型で絞らない: 次の番地はどの値でも (分岐の計算は 32 ビットで巡回する)
+    #[flux_rs::spec(fn(&mut Self, Op, u32) -> Option<Value>)]
     pub(super) fn branch(&mut self, op: Op, next: u32) -> Option<Value> {
         Some(match op {
             Op::Jmp { target } => self.target(target),

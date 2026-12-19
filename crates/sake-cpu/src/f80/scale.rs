@@ -77,6 +77,9 @@ impl F80 {
     ///
     /// # 契約
     /// - 後: 0 へ向けて丸めた整数。大きさが `SCALE_LIMIT` を超えれば同じ符号の `SCALE_LIMIT`、有限でない値と 0 は 0
+    ///
+    /// 篩型で絞らない: 切り捨てはビットのずらしで、値は篩型に載らない
+    #[flux_rs::spec(fn(Self) -> i64)]
     fn truncated(self) -> i64 {
         if !matches!(self.class(), Class::Normal | Class::Denormal) {
             return 0;
@@ -88,7 +91,7 @@ impl F80 {
             0..=16 => i64::try_from(significand >> (63 - unbiased)).unwrap_or(SCALE_LIMIT),
             _ => SCALE_LIMIT,
         };
-        if self.negative() { -magnitude } else { magnitude }
+        if self.negative() { magnitude.wrapping_neg() } else { magnitude }
     }
 
     /// FXTRACT: 指数と仮数に分ける。
@@ -146,10 +149,10 @@ impl F80 {
             round_pack(negative, exponent - shift, rest << zeros, 0, Precision::Extended, Rounding::Nearest)
         };
         if difference >= 64 {
-            let n = 32 + (difference & 31);
+            let n = 32i32.wrapping_add(difference & 31);
             let dividend = u128::from(ma) << n;
             let rest = dividend.checked_rem(u128::from(mb)).unwrap_or(0);
-            let value = pack(negative, ea - n, u64::try_from(rest).unwrap_or(0)).also(denormal);
+            let value = pack(negative, ea.wrapping_sub(n), u64::try_from(rest).unwrap_or(0)).also(denormal);
             return Remainder { value, quotient: Some(0), partial: true };
         }
         if difference < 0 {

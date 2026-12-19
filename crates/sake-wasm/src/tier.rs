@@ -123,6 +123,9 @@ struct Tier<'a> {
 ///
 /// # 契約
 /// - 後: 値 `value` の局所変数 (入口のレジスタ・EFLAGS は周の入口の局所変数、他は FIRST_VALUE + 番号)
+///
+/// 篩型で絞らない: 局所変数の番号は割り当てで決まる (並びの位置を探すので絞らない)
+#[flux_rs::spec(fn(&Block, Value) -> u32)]
 fn local(block: &Block, value: Value) -> u32 {
     match block.nodes.get(value.index()) {
         Some(Node::Input(Input::Reg(reg))) => ENTRY.saturating_add(reg.number()),
@@ -140,6 +143,9 @@ fn local(block: &Block, value: Value) -> u32 {
 /// # 契約
 /// - 前: `main` の長さは値の数 @caller
 /// - 後: 値ごとに、使う所で式のまま書くか: 作用と `forced_roots` が使わない定数と、本筋で一度だけ使う演算
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (調べるだけ)
+#[flux_rs::spec(fn(&Block, &[bool], &[Value]) -> Vec<bool>)]
 fn inlined(block: &Block, main: &[bool], forced_roots: &[Value]) -> Vec<bool> {
     let mut uses = vec![0u8; block.nodes.len()];
     for (node, _) in block.nodes.iter().zip(main).filter(|(_, main)| **main) {
@@ -183,7 +189,10 @@ fn inlined(block: &Block, main: &[bool], forced_roots: &[Value]) -> Vec<bool> {
 /// # 契約
 /// - 後: `roots` から辿れる値に `into` で印を付け (付けた印は消さない)、根の番号の最大 (根が無ければ 0) を返す
 /// - 変える: into
-fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) -> usize {
+///
+/// 篩型で絞らない: 個数はどの値でも (辿るだけ)
+#[flux_rs::spec(fn<I>(&Block, I, &mut [bool]) -> usize)]
+fn reach<I: Iterator<Item = Value>>(block: &Block, roots: I, into: &mut [bool]) -> usize {
     let mut top = 0usize;
     for root in roots {
         if let Some(slot) = into.get_mut(root.index()) {
@@ -207,6 +216,9 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) -
 
 /// # 契約
 /// - 後: 入口の状態 `input` の状態の記憶の中の位置
+///
+/// 篩型で絞らない: 記憶の位置は入力ごとの定数 (abi の配置を辿るので絞らない)
+#[flux_rs::spec(fn(Input) -> u32)]
 const fn input_offset(input: Input) -> u32 {
     match input {
         Input::Reg(reg) => abi::REGS.saturating_add(reg.number().saturating_mul(4)),
@@ -234,6 +246,9 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: レジスタの欄 `index` を最後の statepoint が入口の値のまま残すか
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (調べるだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn kept(&self, index: u32) -> bool {
         usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(false)
     }
@@ -242,6 +257,9 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 値 `value` がレジスタの欄 `index` の入口の値そのものか
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (調べるだけ)
+    #[flux_rs::spec(fn(&Self, u32, Value) -> bool)]
     fn entry_value(&self, index: u32, value: Value) -> bool {
         Reg::ALL.into_iter().find(|reg| reg.number() == index).is_some_and(|reg| self.block.nodes.get(value.index()) == Some(&Node::Input(Input::Reg(reg))))
     }
@@ -256,6 +274,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 定数 `value` を積む命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 値はどの値でも (定数の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn konst(&mut self, value: u32) {
         self.op(Instruction::I32Const(value.cast_signed()));
     }
@@ -281,6 +302,9 @@ impl Tier<'_> {
     /// - 前: 値 `at` が使う値は計算してある @caller
     /// - 後: 値 `at` の式を積む命令を足す (読み出しの値は作用が書いた局所変数)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, usize) -> ())]
     fn expression(&mut self, at: usize) {
         let Some(node) = self.block.nodes.get(at).copied() else { return };
         match node {
@@ -329,6 +353,9 @@ impl Tier<'_> {
     /// - 前: 値 `at` が使う値は計算してある @caller
     /// - 後: 値 `at` を局所変数へ計算する命令を足す (読み出しの値と式のまま書く値は置かない)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, usize) -> ())]
     fn compute(&mut self, at: usize) {
         let Some(node) = self.block.nodes.get(at).copied() else { return };
         if matches!(node, Node::Load(_) | Node::Input(Input::Reg(_) | Input::Flags)) || self.inline.get(at).copied().unwrap_or(false) {
@@ -344,6 +371,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 本筋の値のうち、時 `time` までに決まるものを決まる時の順に一度ずつ計算する
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (並べるだけ)
+    #[flux_rs::spec(fn(&mut Self, &[u32], u32) -> ())]
     fn advance(&mut self, times: &[u32], time: u32) {
         while let Some(at) = self.order.get(self.next).copied() {
             if times.get(at).is_none_or(|t| *t > time) {
@@ -366,6 +396,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 命令 `step` の後の状態 (周の入口なら None: 入口の値のまま残らないレジスタだけ) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由 `code` で返る命令を足す。本筋で計算していない値はここで計算する
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Option<Step>, u32, Code) -> ())]
     fn exit(&mut self, step: Option<Step>, steps: u32, code: Code) {
         self.flush_halves();
         if step.is_none() {
@@ -435,7 +468,7 @@ impl Tier<'_> {
         let mut need = core::mem::take(&mut self.need);
         need.clear();
         need.resize(self.block.nodes.len(), false);
-        let top = reach(self.block, state_uses(self.block, &step).map(|(value, _)| value), &mut need);
+        let top = reach(self.block, state_uses(self.block, &step).into_iter().map(|(value, _)| value), &mut need);
         for at in 0..=top {
             if need.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
                 self.compute(at);
@@ -455,6 +488,9 @@ impl Tier<'_> {
     /// - 前: 値 `value` は計算してあるか式のまま書く値 @caller
     /// - 後: 記憶の `offset` へ値 `value` を書く命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Value) -> ())]
     fn store_word(&mut self, offset: u32, value: Value) {
         self.konst(0);
         self.value(value);
@@ -492,6 +528,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 状態の欄 `index` (記憶の `offset`) へ値 `value` を書く命令を足す。入口の値のまま残るなら何も足さない
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号と位置はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32, Value) -> ())]
     fn store_slot(&mut self, index: u32, offset: u32, value: Value) {
         if !(self.kept(index) && self.entry_value(index, value)) {
             self.store_word(offset, value);
@@ -503,6 +542,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: スタックの上の i32 が 0 でなければ exit で抜ける命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Option<Step>, u32, Code) -> ())]
     fn exit_if(&mut self, step: Option<Step>, steps: u32, code: Code) {
         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
         self.exit(step, steps, code);
@@ -522,12 +564,18 @@ impl Tier<'_> {
 
 /// # 契約
 /// - 後: `len` 個の偽
+///
+/// 篩型で絞らない: 長さはどの値でも (確保の数)
+#[flux_rs::spec(fn(usize) -> Vec<bool>)]
 fn alloc_flags(len: usize) -> Vec<bool> {
     vec![false; len]
 }
 
 /// # 契約
 /// - 後: 状態の記憶の `offset` への 4 バイトの揃えの即値
+///
+/// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
+#[flux_rs::spec(fn(u32) -> wasm_encoder::MemArg)]
 fn at_state(offset: u32) -> wasm_encoder::MemArg {
     at(offset, 2)
 }
@@ -547,6 +595,9 @@ pub struct Prepared {
 /// # 契約
 /// - 後: `eip` から持ち上げ、簡約し、重複ロードを除いたブロック。読み出しを除いたときだけ簡約し直し、`deduped` が真になる。段ごとに計測器の枠に入る @test(optimized_blocks_run_the_same_as_the_reference)
 /// - 変える: bus, meter
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, &mut R) -> Prepared)]
 pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Prepared {
     prepare_with(bus, eip, gate, Passes::default(), meter)
 }
@@ -554,6 +605,9 @@ pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Ga
 /// # 契約
 /// - 後: 実行時の命令読み出しで持ち上げ、選んだ最適化を順に行う。各段で計測器の枠に入る
 /// - 変える: bus, meter
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, Passes, &mut R) -> Prepared)]
 pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, meter: &mut R) -> Prepared {
     let open = meter.enter(Frame::Phase(Phase::Lift));
     let lifted = sake_ssa::lift::lift(bus, eip, gate);
@@ -595,6 +649,9 @@ pub(crate) fn optimize<R: Meter + ?Sized>(lifted: Block, passes: Passes, meter: 
 /// - 拒む: 約束の成り立たないブロックか、命令が一つも無いか、数が 32 ビットに収まらなければ `None`
 /// - 後: Guest SSA のブロック `block` の最適化の段の module: baseline と同じ約束 (状態の記憶・import・返る理由) で、参照実行器と同じ結果になる。TF が立っていれば何もせずに Interpret、周の命令の分の実行量が無ければ周の入口で Short、自分の先頭へ戻るなら module の中で次の周を続ける @test(optimized_blocks_run_the_same_as_the_reference) @test(a_loop_to_its_own_start_runs_many_rounds_in_one_call) @test(registers_the_loop_keeps_are_not_written_back)
 #[must_use]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
+#[flux_rs::spec(fn(&Head, &Block) -> Option<Vec<u8>>)]
 pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     module_with_exits(head, block, true)
 }
@@ -602,6 +659,9 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: module と同じ
 /// - 後: module と同じ境界の Wasm を作る。compact_exits は出口の命令の書き方だけを選ぶ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
+#[flux_rs::spec(fn(&Head, &Block, bool) -> Option<Vec<u8>>)]
 pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool) -> Option<Vec<u8>> {
     let times = block.checked_times()?;
     let last = *block.steps.last()?;
@@ -617,7 +677,7 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
         FlagsWrite::Lazy(lazy) => need & lazy.op.defines() != 0,
         FlagsWrite::Unchanged | FlagsWrite::Value(_) => false,
     };
-    let mut last_roots: Vec<Value> = state_uses(block, &last).map(|(value, _)| value).collect();
+    let mut last_roots: Vec<Value> = state_uses(block, &last).into_iter().map(|(value, _)| value).collect();
     if loop_full {
         last_roots.push(last.after.flags);
         need = at_entry(demand(block, effects().chain(exits()).chain([(last.after.flags, sake_ssa::demand::ALL)])));

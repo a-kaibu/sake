@@ -20,7 +20,10 @@ const FEATURES: u32 = 1 | 1 << 15 | 1 << 19 | 1 << 24 | 1 << 25 | 1 << 26;
 ///
 /// # 契約
 /// - 後: 番号 0 なら [1、製造者の名前の 3 語]、他は [family 6 の印、CLFLUSH の行の大きさ、0、FPU・CMOV・CLFSH・FXSR・SSE・SSE2] @test(cpuid_reports_only_the_implemented_features)
+///
+/// 篩型で絞らない: 番号は全ての値を受け付け (0 でなければ 1 の表)、表は決まった定数のビットの並び
 #[must_use]
+#[flux_rs::spec(fn(u32) -> [u32; 4])]
 pub(crate) const fn leaf(eax: u32) -> [u32; 4] {
     if eax == 0 {
         let [a, b, c, d, e, f, g, h, i, j, k, l] = VENDOR;

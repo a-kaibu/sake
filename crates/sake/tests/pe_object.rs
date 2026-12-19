@@ -276,7 +276,7 @@ mod pe_object {
         }
         let exports: usize = DLLS.iter().map(|(_, file)| read(file, true).map_or(0, |image| image.exports.entries.len())).sum();
         assert!(exports > 0, "DLL に export が無い (比べたことにならない)");
-        let resources: usize = EXES.iter().map(|(_, file)| read(file, false).and_then(|image| image.resources).map_or(0, |resources| resources.all().count())).sum();
+        let resources: usize = EXES.iter().map(|(_, file)| read(file, false).and_then(|image| image.resources).map_or(0, |resources| resources.all().len())).sum();
         assert!(resources > 0, "資源を持つゲストが無い (比べたことにならない)");
     }
 

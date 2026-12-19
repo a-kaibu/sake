@@ -15,6 +15,9 @@ use super::Oleaut32;
 /// - 後: CreateStreamOnHGlobal の流れならその HGLOBAL、他は None @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Oleaut32>, u32) -> Option<u32>)]
 pub(super) fn hglobal(ctx: &Ctx<'_, '_, Oleaut32>, stream: u32) -> Option<u32> {
     crate::win::ole32::stream::hglobal(&ctx.view().ole32, stream)
 }
@@ -26,6 +29,9 @@ pub(super) fn hglobal(ctx: &Ctx<'_, '_, Oleaut32>, stream: u32) -> Option<u32> {
 /// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<(u32, u32), End>)]
 pub(super) fn picture_contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
@@ -40,6 +46,9 @@ pub(super) fn picture_contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static st
 /// - 後: DIB のビットマップのハンドル @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `picture_dib` に従う
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, u32, &[u8]) -> Result<Hgdi, End>)]
 pub(super) fn picture_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, width: u32, height: u32, bgr: &[u8]) -> Result<Hgdi, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
@@ -66,6 +75,9 @@ pub(super) fn delete_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, bit
 /// - 後: ビットマップを DC へ写した @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `draw_bitmap` に従う
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, (i32, i32), Hgdi) -> Result<(), End>)]
 pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, dc: u32, origin: (i32, i32), bitmap: Hgdi) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();

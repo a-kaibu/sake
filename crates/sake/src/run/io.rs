@@ -94,6 +94,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — kome へ終端を伝えた後で止まる
     /// - 順序: 結果をゲストへ書いてから公開する
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Windows, IoId, IoOutcome, &[u8]) -> Result<(), End>)]
     fn settle(&mut self, win: &mut Windows, io: IoId, outcome: IoOutcome, data: &[u8]) -> Result<(), End> {
         let completion = Completion::new(self.instance, CompletionKind::Io { io, outcome });
         let open = self.enter(Frame::Kome(KomeOp::Complete));

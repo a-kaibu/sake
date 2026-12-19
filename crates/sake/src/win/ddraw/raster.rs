@@ -18,6 +18,9 @@ const SHIFT: u32 = 32;
 /// - 拒む: 失敗しない (NaN・無限なら `None`)
 /// - 後: 値 × 2^32
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> Option<i128>)]
 pub(super) fn fixed(bits: u32) -> Option<i128> {
     let sign = bits >> 31;
     let exp = (bits >> 23) & 0xff;
@@ -62,6 +65,9 @@ pub(super) struct Vertex {
 /// - 拒む: 失敗しない (32 バイトに足りないか NaN・無限の座標なら `None`)
 /// - 後: 固定小数点の座標と色
 /// - 変える: なし
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Vertex>)]
 pub(super) fn vertex(bytes: &[u8]) -> Option<Vertex> {
     let raw = Tlvertex::read(bytes).ok()?;
     Some(Vertex { x: fixed(raw.sx)?, y: fixed(raw.sy)?, z: fixed(raw.sz).unwrap_or(0), zbits: raw.sz, color: raw.color, fog: raw.specular.checked_shr(24).unwrap_or(0) & 0xff, tu: fixed(raw.tu)?, tv: fixed(raw.tv)? })
@@ -73,6 +79,9 @@ pub(super) fn vertex(bytes: &[u8]) -> Option<Vertex> {
 /// - 拒む: 失敗しない (溢れれば `None`)
 /// - 後: (ax-px)(by-py) - (bx-px)(ay-py)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&[Vertex; 3], usize, usize, i128, i128) -> Option<i128>)]
 fn edge(v: &[Vertex; 3], a: usize, b: usize, px: i128, py: i128) -> Option<i128> {
     let (va, vb) = (v.get(a)?, v.get(b)?);
     let first = va.x.checked_sub(px)?.checked_mul(vb.y.checked_sub(py)?)?;
@@ -87,6 +96,9 @@ fn edge(v: &[Vertex; 3], a: usize, b: usize, px: i128, py: i128) -> Option<i128>
 /// - 拒む: 失敗しない (溢れれば `None`)
 /// - 後: n/d の四捨五入 (ちょうど半分なら小さい方)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i128, i128) -> Option<u32>)]
 fn round_half_down(n: i128, d: i128) -> Option<u32> {
     let twice = n.checked_mul(2)?.checked_add(d)?.checked_sub(1)?;
     u32::try_from(twice.checked_div(d.checked_mul(2)?)?).ok()
@@ -99,6 +111,9 @@ fn round_half_down(n: i128, d: i128) -> Option<u32> {
 /// - 拒む: 失敗しない (溢れれば `None`)
 /// - 後: n/d の四捨五入 (ちょうど半分なら大きい方)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(i128, i128) -> Option<i128>)]
 fn round_half_up(n: i128, d: i128) -> Option<i128> {
     let twice = n.checked_mul(2)?.checked_add(d)?;
     twice.checked_div(d.checked_mul(2)?)
@@ -116,6 +131,9 @@ const WEIGHT_BITS: u32 = 15;
 /// - 拒む: 失敗しない (溢れれば `None`)
 /// - 後: 正にそろえた重み 3 つ (2^WEIGHT_BITS で 1)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 語はどの値でも (重みを計算するだけ)
+#[flux_rs::spec(fn([i128; 3], i128) -> Option<[i128; 3]>)]
 fn weights_of(edges: [i128; 3], area: i128) -> Option<[i128; 3]> {
     // edge と area は同じ 2^64 のスケールなので比は無次元。中か境界では符号はそろっている — 正に直す
     let mut weights: [i128; 3] = [0; 3];
@@ -135,6 +153,9 @@ fn weights_of(edges: [i128; 3], area: i128) -> Option<[i128; 3]> {
 /// - 拒む: 失敗しない (対応しない形式か溢れれば `None`)
 /// - 後: 形式に収まる生の値
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Format, &[Vertex; 3], [i128; 3], i128) -> Option<u32>)]
 fn shade(format: Format, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option<u32> {
     let weights = weights_of(edges, area)?;
     let mut parts: [(i128, u32); 3] = [(0, 0); 3];
@@ -155,6 +176,9 @@ fn shade(format: Format, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Optio
 /// - 拒む: 失敗しない (対応しない形式か溢れれば `None`)
 /// - 後: 形式に収まる生の値
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Format, &[(i128, u32)]) -> Option<u32>)]
 fn blend(format: Format, parts: &[(i128, u32)]) -> Option<u32> {
     let mix = |shift: u32, max: i128| {
         let numerator = mixed_numerator(parts, shift)?;
@@ -174,6 +198,9 @@ fn blend(format: Format, parts: &[(i128, u32)]) -> Option<u32> {
 /// - 拒む: 失敗しない (溢れれば `None`)
 /// - 後: 混合の分子
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&[(i128, u32)], u32) -> Option<i128>)]
 fn mixed_numerator(parts: &[(i128, u32)], shift: u32) -> Option<i128> {
     let mut numerator: i128 = 0;
     for (weight, color) in parts {
@@ -190,6 +217,9 @@ fn mixed_numerator(parts: &[(i128, u32)], shift: u32) -> Option<i128> {
 /// - 拒む: 失敗しない (溢れれば `None`)
 /// - 後: 0 から 255 の混ざった値 (半分は下で丸める)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&[(i128, u32)], u32) -> Option<u32>)]
 fn mix8(parts: &[(i128, u32)], shift: u32) -> Option<u32> {
     round_half_down(mixed_numerator(parts, shift)?, 1i128.checked_shl(WEIGHT_BITS)?)
 }
@@ -222,6 +252,9 @@ pub(super) struct Texture<'a> {
 /// - 拒む: 失敗しない (対応しない形式なら `None`)
 /// - 後: (赤, 緑, 青) の 8 ビット
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Format, u32) -> Option<(u32, u32, u32, u32)>)]
 fn expand(format: Format, raw: u32) -> Option<(u32, u32, u32, u32)> {
     let [r, g, b] = format.masks()?.unpack(raw, Widen::Zero);
     let alpha = match format {
@@ -240,6 +273,9 @@ fn expand(format: Format, raw: u32) -> Option<(u32, u32, u32, u32)> {
 /// - 後: WRAP (1) は小数部、MIRROR (2) は周期 2 の三角波、CLAMP (3) は 0 から 1 に止めた値
 ///   (実機: d3d7tss.golden — 既定は WRAP、負の uv も切り上げ方向へ巻く)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, i128) -> i128)]
 fn address_uv(mode: u32, u: i128) -> i128 {
     const ONE: i128 = 1i128 << 32;
     match mode {
@@ -261,6 +297,9 @@ fn address_uv(mode: u32, u: i128) -> i128 {
 /// - 拒む: 失敗しない (対応しない形式なら `None`)
 /// - 後: テクセルの (赤, 緑, 青) の 8 ビット
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Texture, u32, u32) -> Option<(u32, u32, u32, u32)>)]
 fn texel_at(texture: &Texture<'_>, x: u32, y: u32) -> Option<(u32, u32, u32, u32)> {
     let raw = texture.plane.get(texture.bytes, x, y)?;
     expand(texture.format, raw)
@@ -274,6 +313,9 @@ fn texel_at(texture: &Texture<'_>, x: u32, y: u32) -> Option<(u32, u32, u32, u32
 /// - 拒む: 失敗しない (溢れるか対応しない形式なら `None`)
 /// - 後: テクセルの (赤, 緑, 青) の 8 ビット
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Texture, &[Vertex; 3], [i128; 3]) -> Option<(u32, u32, u32, u32)>)]
 fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<(u32, u32, u32, u32)> {
     // tu・tv は 2^32 の固定小数点、重みは 2^15 — 積を足して 2^15 で割り 2^32 のスケールに戻す
     let (mut u_acc, mut v_acc): (i128, i128) = (0, 0);
@@ -347,6 +389,9 @@ fn sample(texture: &Texture<'_>, v: &[Vertex; 3], weights: [i128; 3]) -> Option<
 /// - 拒む: 失敗しない (対応しない形式なら `None`)
 /// - 後: 形式に収まる生の値
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Format, u32, u32, u32) -> Option<u32>)]
 fn pack(format: Format, r: u32, g: u32, b: u32) -> Option<u32> {
     Some(format.masks()?.pack(r, g, b))
 }
@@ -361,6 +406,9 @@ fn pack(format: Format, r: u32, g: u32, b: u32) -> Option<u32> {
 /// - 拒む: 失敗しない — 未知の演算は変調に倒す
 /// - 後: 0 から 255 のチャンネル
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn((u32, u32, u32), (u32, u32, u32), (u32, u32, u32)) -> (u32, u32, u32))]
 pub(super) fn combine(colorop: (u32, u32, u32), diffuse: (u32, u32, u32), texel: (u32, u32, u32)) -> (u32, u32, u32) {
     let (op, arg1, arg2) = colorop;
     let pick = |sel: u32| if sel == 2 { texel } else { diffuse };
@@ -392,6 +440,9 @@ pub(super) fn combine(colorop: (u32, u32, u32), diffuse: (u32, u32, u32), texel:
 /// - 拒む: 失敗しない — 未知の演算はテクスチャのアルファに倒す (既定と同じ)
 /// - 後: 0 から 255 のアルファ
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn((u32, u32, u32), u32, u32) -> u32)]
 pub(super) fn alpha_out(alphaop: (u32, u32, u32), diffuse_alpha: u32, tex_alpha: u32) -> u32 {
     let (op, arg1, arg2) = alphaop;
     let pick = |sel: u32| if sel == 2 { tex_alpha } else { diffuse_alpha };
@@ -412,6 +463,9 @@ pub(super) fn alpha_out(alphaop: (u32, u32, u32), diffuse_alpha: u32, tex_alpha:
 /// - 拒む: 失敗しない (対応しない形式なら `None`)
 /// - 後: 形式に収まる生の値
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Format, (u32, u32, u32), (u32, u32, u32), (u32, u32, u32)) -> Option<u32>)]
 fn modulated(format: Format, colorop: (u32, u32, u32), diffuse: (u32, u32, u32), texel: (u32, u32, u32)) -> Option<u32> {
     let (r, g, b) = combine(colorop, diffuse, texel);
     pack(format, r, g, b)
@@ -434,6 +488,9 @@ pub(super) struct Blend {
 /// - 拒む: 失敗しない — None は読めない画素の印
 /// - 後: (赤, 緑, 青, アルファ) の 8 ビットか None
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&[Vertex; 3], bool, [i128; 3], i128) -> Option<(u32, u32, u32, u32)>)]
 fn diffuse_channels(v: &[Vertex; 3], flatc: bool, edges: [i128; 3], area: i128) -> Option<(u32, u32, u32, u32)> {
     if flatc {
         let c = v[0].color;
@@ -455,6 +512,9 @@ fn diffuse_channels(v: &[Vertex; 3], flatc: bool, edges: [i128; 3], area: i128) 
 /// - 拒む: 失敗しない
 /// - 後: 画素を書くなら true
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32, u32) -> bool)]
 fn alpha_passes(func: u32, alpha: u32, reference: u32) -> bool {
     match func {
         1 => false,
@@ -478,6 +538,9 @@ fn alpha_passes(func: u32, alpha: u32, reference: u32) -> bool {
 /// - 拒む: 失敗しない
 /// - 後: 0 から 255 の重み
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32, u32, u32, u32) -> u32)]
 fn factor(kind: u32, src_alpha: u32, dst_alpha: u32, src_channel: u32, dst_channel: u32) -> u32 {
     match kind {
         1 => 0,
@@ -506,6 +569,9 @@ fn factor(kind: u32, src_alpha: u32, dst_alpha: u32, src_channel: u32, dst_chann
 /// - 拒む: 失敗しない
 /// - 後: 0 から 255 の値
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32, u32, u32) -> u32)]
 fn blend_channel(src: u32, fs: u32, dst: u32, fd: u32) -> u32 {
     let mixed = src.checked_mul(fs).unwrap_or(0).checked_add(dst.checked_mul(fd).unwrap_or(0)).unwrap_or(0) >> 8;
     mixed.min(255)
@@ -518,6 +584,9 @@ fn blend_channel(src: u32, fs: u32, dst: u32, fd: u32) -> u32 {
 /// - 拒む: 失敗しない (読めなければ `None`)
 /// - 後: 書き戻す生の値
 /// - 変える: なし
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], Plane, Format, Blend, (u32, u32), (u32, u32, u32, u32)) -> Option<u32>)]
 fn blend_pixel(bytes: &[u8], plane: Plane, format: Format, blend: Blend, at: (u32, u32), channels: (u32, u32, u32, u32)) -> Option<u32> {
     let (x, y) = at;
     let (r, g, b, a) = channels;
@@ -577,6 +646,9 @@ pub(super) struct Pipe<'a> {
 /// - 拒む: 失敗しない
 /// - 後: 整数部。NaN・負は 0、大きすぎる値は u32::MAX
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(f32) -> u32)]
 pub(super) fn trunc_u32(value: f32) -> u32 {
     if !value.is_finite() || value <= 0.0 {
         return 0;
@@ -605,6 +677,9 @@ pub(super) fn trunc_u32(value: f32) -> u32 {
 /// - 拒む: 失敗しない
 /// - 後: 値の等しい f32
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> f32)]
 fn small_f32(value: u32) -> f32 {
     f32::from(u16::try_from(value).unwrap_or(0))
 }
@@ -616,6 +691,9 @@ fn small_f32(value: u32) -> f32 {
 /// - 拒む: 失敗しない (溢れれば `None`)
 /// - 後: 0 から 1 の係数
 /// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(Fog, &[Vertex; 3], [i128; 3], i128) -> Option<f32>)]
 fn fog_factor(fog: Fog, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option<f32> {
     let weights = weights_of(edges, area)?;
     if fog.mode == 0 {
@@ -659,6 +737,9 @@ fn fog_factor(fog: Fog, v: &[Vertex; 3], edges: [i128; 3], area: i128) -> Option
 /// - 拒む: 失敗しない
 /// - 後: フォグを混ぜた (赤, 緑, 青)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Fog, (u32, u32, u32), f32) -> (u32, u32, u32))]
 fn apply_fog(fog: Fog, channels: (u32, u32, u32), factor: f32) -> (u32, u32, u32) {
     let one = |channel: u32, shift: u32| {
         let fog_channel = small_f32(fog.color.checked_shr(shift).unwrap_or(0) & 0xff);
@@ -674,6 +755,9 @@ fn apply_fog(fog: Fog, channels: (u32, u32, u32), factor: f32) -> (u32, u32, u32
 /// - 拒む: 失敗しない — 面の外はクリップし、溢れる計算は画素を省く
 /// - 後: 色の条件と深度の比較を通る画素を書き、深度が有効で書き込みなら深度も書く
 /// - 変える: bytes
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut [u8], Plane, Format, &[Vertex; 3], i128, Pipe))]
 pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Vertex; 3], area: i128, mut pipe: Pipe<'_>) {
     let unit = 1i128.checked_shl(SHIFT).unwrap_or(0);
     let width = i128::from(plane.width());
@@ -837,6 +921,9 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
 /// - 拒む: 失敗しない (対応しない形式は `None`)
 /// - 後: 形式に収まる生の値。対応しない形式なら `None`
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Format, u32) -> Option<u32>)]
 fn flat_raw(format: Format, color: u32) -> Option<u32> {
     clear_raw(format, color)
 }
@@ -851,6 +938,9 @@ fn flat_raw(format: Format, color: u32) -> Option<u32> {
 /// - 拒む: 失敗しない (対応しない形式は `None`)
 /// - 後: 形式に収まる生の値。対応しない形式なら `None`
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Format, u32) -> Option<u32>)]
 pub(super) fn clear_raw(format: Format, color: u32) -> Option<u32> {
     // 桁の上のビットを取る切り捨て (実機: d3d7blend.golden — クリアした (240,18,90) は
     // 30/4/11 で入る。四捨五入なら赤は 29、桁の丸めなら緑は 5 になる)
@@ -866,6 +956,9 @@ pub(super) fn clear_raw(format: Format, color: u32) -> Option<u32> {
 /// - 拒む: 失敗しない (溢れれば `None`)
 /// - 後: n/d の丸め
 /// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(i128, i128) -> Option<i128>)]
 fn round_half_down_signed(n: i128, d: i128) -> Option<i128> {
     let twice = n.checked_mul(2)?.checked_add(d)?.checked_sub(1)?;
     Some(floor_div(twice, d.checked_mul(2)?))
@@ -880,6 +973,9 @@ fn round_half_down_signed(n: i128, d: i128) -> Option<i128> {
 /// - 拒む: 失敗しない — 面の外はクリップし、溢れる計算は画素を省く
 /// - 後: 灯る画素を書いた
 /// - 変える: bytes
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut [u8], Plane, Format, &Vertex, &Vertex))]
 pub(super) fn rasterize_line(bytes: &mut [u8], plane: Plane, format: Format, va: &Vertex, vb: &Vertex) {
     let unit = 1i128.checked_shl(SHIFT).unwrap_or(0);
     let dx = match vb.x.checked_sub(va.x) {
@@ -961,6 +1057,9 @@ pub(super) fn rasterize_line(bytes: &mut [u8], plane: Plane, format: Format, va:
 /// - 拒む: 失敗しない (対応しない形式か溢れれば `None`)
 /// - 後: 形式に収まる生の値
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Format, &Vertex, &Vertex, i128, i128) -> Option<u32>)]
 fn shade_line(format: Format, a: &Vertex, b: &Vertex, numer: i128, span: i128) -> Option<u32> {
     let weight_b = round_half_up(numer.checked_shl(WEIGHT_BITS)?, span)?;
     let weight_a = round_half_up(span.checked_sub(numer)?.checked_shl(WEIGHT_BITS)?, span)?;

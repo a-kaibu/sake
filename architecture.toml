@@ -41,7 +41,7 @@ process_globals = []
 
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
-dependencies = ["sake-cpu"]
+dependencies = ["flux-rs", "sake-cpu"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -61,7 +61,7 @@ process_globals = []
 
 [component.sake-host-fake]
 about = "制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す"
-dependencies = ["kome", "sake"]
+dependencies = ["flux-rs", "kome", "sake"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -71,7 +71,7 @@ process_globals = []
 
 [component.sake-host-native]
 about = "OS の機能を使うホスト: ディレクトリ一つを記憶域の根にし、実時間で待ち、標準出力へ書く。地方時は jiff で読む"
-dependencies = ["jiff", "kome", "sake", "sake-meter"]
+dependencies = ["flux-rs", "jiff", "kome", "sake", "sake-meter"]
 unsafe = false
 host_io = ["src/lib.rs"]
 io_paths = []
@@ -81,7 +81,7 @@ process_globals = []
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["sake", "sake-bench", "sake-host-native", "sake-prof"]
+dependencies = ["flux-rs", "sake", "sake-bench", "sake-host-native", "sake-prof"]
 unsafe = false
 host_io = ["build.rs", "src/main.rs", "tests/prof.rs"]
 io_paths = []
@@ -91,7 +91,7 @@ process_globals = ["src/main.rs"]
 
 [component.sake-jit]
 about = "翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する"
-dependencies = ["sake", "sake-cpu", "sake-guestmem", "sake-meter", "sake-wasm"]
+dependencies = ["flux-rs", "sake", "sake-cpu", "sake-guestmem", "sake-meter", "sake-wasm"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -171,7 +171,7 @@ process_globals = []
 
 [component.sake-meter]
 about = "プロファイラーの計測点 (枠の種類・計測器の約束) と、枠の入れ子を木に集める記録器・記録の形式。時計と確保の数えは使う側が与える"
-dependencies = []
+dependencies = ["flux-rs"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -201,7 +201,7 @@ process_globals = []
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト"
-dependencies = ["sake-cpu", "sake-guestmem", "sake-meter", "sake-ssa", "wasm-encoder"]
+dependencies = ["flux-rs", "sake-cpu", "sake-guestmem", "sake-meter", "sake-ssa", "wasm-encoder"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -211,7 +211,7 @@ process_globals = []
 
 [component.sake-wasmi]
 about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"
-dependencies = ["sake-cpu", "sake-guestmem", "sake-wasm", "wasmi"]
+dependencies = ["flux-rs", "sake-cpu", "sake-guestmem", "sake-wasm", "wasmi"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -221,7 +221,7 @@ process_globals = []
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
-dependencies = ["kome", "sake", "sake-cpu", "sake-guestmem", "sake-jit", "sake-meter", "sake-wasm"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-jit", "sake-meter", "sake-wasm"]
 unsafe = true
 host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/node.rs"]
 io_paths = ["crate::imports"]

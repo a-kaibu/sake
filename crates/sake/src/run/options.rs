@@ -33,6 +33,9 @@ impl CodePage {
     /// # 契約
     /// - 後: 932 か 1252 @test(sake::guests acp::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn number(self) -> u32 {
         match self {
             CodePage::Japanese => 932,
@@ -200,12 +203,18 @@ pub struct Program<'a> {
 }
 
 impl<'a> From<&'a [u8]> for Program<'a> {
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (持つだけ)
+    #[flux_rs::spec(fn(&[u8]) -> Program)]
     fn from(exe: &'a [u8]) -> Program<'a> {
         Program::exe(exe)
     }
 }
 
 impl<'a> From<&'a Vec<u8>> for Program<'a> {
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (持つだけ)
+    #[flux_rs::spec(fn(&Vec<u8>) -> Program)]
     fn from(exe: &'a Vec<u8>) -> Program<'a> {
         Program::exe(exe)
     }
@@ -217,6 +226,9 @@ impl<'a> Program<'a> {
     /// # 契約
     /// - 後: DLL を伴わず、既定の名前で引数の無い実行ファイル @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&[u8]) -> Program)]
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
         Program { exe, libraries: &[], name: DEFAULT_NAME, arguments: Arguments::NONE }
     }
@@ -226,6 +238,9 @@ impl<'a> Program<'a> {
     /// # 契約
     /// - 後: 同じ所の DLL を `libraries` にした実行するもの @test(exports_are_read_by_name_ordinal_and_forward)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(Self, &[Library]) -> Program)]
     pub const fn with_libraries(self, libraries: &'a [Library<'a>]) -> Program<'a> {
         Program { libraries, ..self }
     }

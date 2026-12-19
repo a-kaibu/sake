@@ -5,6 +5,11 @@
 
 use crate::f80::{Function, Integer, Math};
 use crate::inst::MemRef;
+use crate::state::RegBits;
+
+/// FCOM 系の命令がスタックから下ろす回数 (0 から 2)。
+#[flux_rs::alias(type PopCount = u8{v: v <= 2})]
+pub type PopCount = u8;
 
 /// メモリの浮動小数点数の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,7 +26,7 @@ pub enum Real {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operand {
     /// ST(i)。
-    St(u8),
+    St(RegBits),
     /// メモリの浮動小数点数。
     Real(MemRef, Real),
     /// メモリの符号つき整数。
@@ -31,6 +36,7 @@ pub enum Operand {
 }
 
 /// FNSTENV・FLDENV・FNSAVE・FRSTOR の環境の形 (保護モード)。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layout {
     /// 32 ビットの形 (環境 28 バイト、FNSAVE は 108 バイト)。
@@ -63,7 +69,10 @@ impl Arith {
     /// # 契約
     /// - 拒む: 番号 `bits & 7` が 2・3 (比べる) なら `None`
     /// - 後: 番号 `bits & 7` の演算 (0 足し算、1 掛け算、4 引き算、5 逆の引き算、6 割り算、7 逆の割り算) @test(any_bytes_agree_with_iced)
+    ///
+    /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位 3 ビットを読む
     #[must_use]
+    #[flux_rs::spec(fn(u8) -> Option<Arith>)]
     pub const fn from_bits(bits: u8) -> Option<Arith> {
         match bits & 7 {
             0 => Some(Arith::Add),
@@ -174,7 +183,7 @@ pub enum X87 {
     },
     /// D9 D8+i (FSTPNCE): FSTP ST(i) と同じだが、ST(0) が空きなら下位桁あふれにせず、ST(i) を変えずに
     /// 下ろす (実機で確かめた。checks/x86-oracle)。
-    StorePopQuiet(u8),
+    StorePopQuiet(RegBits),
     /// `ST(0) = ST(0) op src`。
     Arith {
         /// 演算。
@@ -187,7 +196,7 @@ pub enum X87 {
         /// 演算 (ST(i) が左)。
         op: Arith,
         /// i。
-        dst: u8,
+        dst: RegBits,
         /// 下ろす。
         pop: bool,
     },
@@ -197,14 +206,14 @@ pub enum X87 {
         /// 相手。
         src: Operand,
         /// 下ろす回数 (0 から 2)。
-        pops: u8,
+        pops: PopCount,
         /// 静かな NaN を許す (FUCOM)。
         unordered: bool,
     },
     /// FCOMI・FCOMIP・FUCOMI・FUCOMIP: ST(0) と ST(i) を比べて ZF・PF・CF を書く。
     CompareFlags {
         /// i。
-        src: u8,
+        src: RegBits,
         /// 下ろす。
         pop: bool,
         /// 静かな NaN を許す。
@@ -232,11 +241,11 @@ pub enum X87 {
         nearest: bool,
     },
     /// FXCH ST(i)。
-    Exchange(u8),
+    Exchange(RegBits),
     /// FFREE ST(i) (`pop` なら FFREEP: その後 ST(0) も空きにして下ろす。実機で確かめた)。
     Free {
         /// i。
-        reg: u8,
+        reg: RegBits,
         /// 下ろす。
         pop: bool,
     },
@@ -249,7 +258,7 @@ pub enum X87 {
         /// 条件。
         cond: MoveIf,
         /// i。
-        src: u8,
+        src: RegBits,
     },
     /// FNSTSW。
     StoreStatus(StatusTo),

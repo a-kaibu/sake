@@ -39,7 +39,10 @@ const _: () = assert!(FX_REGS + 8 * FX_REG == FX_XMM);
 ///
 /// # 契約
 /// - 後: FNSAVE が書くのと同じ 108 バイト (予約の上位 16 ビットは 1、FCS・FDS は 0) @test(a_saved_context_restores_the_same_fpu)
+///
+/// 篩型で絞らない: x87 のどの状態も 108 バイトの像に写すだけで、入力にも出力の長さにも更に絞る整数は無い
 #[must_use]
+#[flux_rs::spec(fn(&Fpu) -> [u8; _])]
 pub fn saved(fpu: &Fpu) -> [u8; SAVE_BYTES] {
     image(fpu, Layout::Bits32).0
 }
@@ -49,6 +52,9 @@ pub fn saved(fpu: &Fpu) -> [u8; SAVE_BYTES] {
 /// # 契約
 /// - 後: 像の環境と ST(0) から ST(7) を読み込んだ x87 @test(a_saved_context_restores_the_same_fpu)
 /// - 変える: fpu
+///
+/// 篩型で絞らない: FNSAVE の像の 108 バイトはどの並びも読み込む
+#[flux_rs::spec(fn(&mut Fpu, &[u8; _]))]
 pub fn restore(fpu: &mut Fpu, bytes: &[u8; SAVE_BYTES]) {
     load_image(fpu, bytes, Layout::Bits32);
 }
@@ -56,8 +62,10 @@ pub fn restore(fpu: &mut Fpu, bytes: &[u8; SAVE_BYTES]) {
 /// `bytes` の `at` バイト目に `value` を書く。
 ///
 /// # 契約
-/// - 後: 範囲の中なら `at` から `value` のバイトを書いた (外なら何もしない)
+/// - 前: `at` から `value` の終わりまでが `bytes` の中 @flux
+/// - 後: `at` から `value` のバイトを書いた
 /// - 変える: bytes
+#[flux_rs::spec(fn(bytes: &mut [u8][@len], at: usize[@pos], value: &[u8][@n]) requires pos + n <= len)]
 fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
     if let Some(slot) = bytes.get_mut(at..at.saturating_add(value.len())) {
         slot.copy_from_slice(value);
@@ -67,7 +75,9 @@ fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
 /// `bytes` の `at` バイト目から `N` バイト (範囲の外は 0)。
 ///
 /// # 契約
-/// - 後: `at` からの `N` バイト。範囲の外なら全て 0
+/// - 前: `at` から `N` バイトが `bytes` の中 @flux
+/// - 後: `at` からの `N` バイト
+#[flux_rs::spec(fn(bytes: &[u8][@len], at: usize[@pos]) -> [u8; N] requires pos + N <= len)]
 fn take<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
     bytes.get(at..at.saturating_add(N)).and_then(|slice| <[u8; N]>::try_from(slice).ok()).unwrap_or([0; N])
 }
@@ -76,7 +86,10 @@ fn take<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
 ///
 /// # 契約
 /// - 後: x87 の制御語・状態語・縮めたタグ (空きでない物理的なレジスタのビットが 1)・FOP・FIP・FDP、MXCSR と MXCSR_MASK、ST(0) から ST(7)、XMM0 から XMM7 を置き、他は 0 @test(a_saved_context_restores_the_same_fpu)
+///
+/// 篩型で絞らない: x87・SSE のどの状態も 512 バイトの像に写すだけで、入力にも出力の長さにも更に絞る整数は無い
 #[must_use]
+#[flux_rs::spec(fn(&Fpu, &Sse) -> [u8; _])]
 pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
     let mut out = [0u8; FX_BYTES];
     put(&mut out, FX_CONTROL, &fpu.control().to_le_bytes());
@@ -94,11 +107,15 @@ pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
     put(&mut out, FX_DATA, &fpu.last_data.to_le_bytes());
     put(&mut out, FX_MXCSR, &sse.mxcsr().to_le_bytes());
     put(&mut out, FX_MXCSR_MASK, &MXCSR_MASK.to_le_bytes());
-    for i in 0u8..8 {
-        put(&mut out, FX_REGS.saturating_add(usize::from(i).saturating_mul(FX_REG)), &fpu.raw(i).to_bytes());
+    let mut i = 0u8;
+    while i < 8 {
+        put(&mut out, FX_REGS + crate::u8_to_usize(i) * FX_REG, &fpu.raw(i).to_bytes());
+        i += 1;
     }
-    for i in 0u8..8 {
-        put(&mut out, FX_XMM.saturating_add(usize::from(i).saturating_mul(FX_REG)), &sse.reg(i).to_le_bytes());
+    let mut i = 0u8;
+    while i < 8 {
+        put(&mut out, FX_XMM + crate::u8_to_usize(i) * FX_REG, &sse.reg(i).to_le_bytes());
+        i += 1;
     }
     out
 }
@@ -110,11 +127,16 @@ pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
 /// - 後: 制御語・状態語・FOP・FIP・FDP と ST(0) から ST(7) を読み、縮めたタグのビットが 0 の物理的なレジスタを空きにし、MXCSR と XMM0 から XMM7 を読む @test(a_saved_context_restores_the_same_fpu)
 /// - 変える: fpu, sse
 /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
+///
+/// 篩型で絞らない: 512 バイトの像のどの並びも読もうとし、予約の MXCSR だけを結果で拒む (バイトの中身は篩型に出せない)
+#[flux_rs::spec(fn(&mut Fpu, &mut Sse, &[u8; _]) -> Result<(), crate::sse::ReservedMxcsr>)]
 pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Result<(), crate::sse::ReservedMxcsr> {
     let mut restored = *sse;
     restored.set_mxcsr(u32::from_le_bytes(take(bytes, FX_MXCSR)))?;
-    for i in 0u8..8 {
-        restored.set_xmm(i, u128::from_le_bytes(take(bytes, FX_XMM.saturating_add(usize::from(i).saturating_mul(FX_REG)))));
+    let mut i = 0u8;
+    while i < 8 {
+        restored.set_xmm(i, u128::from_le_bytes(take(bytes, FX_XMM + crate::u8_to_usize(i) * FX_REG)));
+        i += 1;
     }
     *sse = restored;
     fpu.set_control(u16::from_le_bytes(take(bytes, FX_CONTROL)));
@@ -122,9 +144,11 @@ pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Resul
     fpu.last_opcode = u16::from_le_bytes(take(bytes, FX_OPCODE)) & 0x7FF;
     fpu.last_ip = u32::from_le_bytes(take(bytes, FX_IP));
     fpu.last_data = u32::from_le_bytes(take(bytes, FX_DATA));
-    for i in 0u8..8 {
-        let value: [u8; 10] = take(bytes, FX_REGS.saturating_add(usize::from(i).saturating_mul(FX_REG)));
+    let mut i = 0u8;
+    while i < 8 {
+        let value: [u8; 10] = take(bytes, FX_REGS + crate::u8_to_usize(i) * FX_REG);
         fpu.set_st(i, crate::f80::F80::from_bytes(value));
+        i += 1;
     }
     let [abridged] = take::<1>(bytes, FX_TAGS);
     let mut tags = 0u16;

@@ -33,6 +33,9 @@ const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
 /// - 後: 標準の入力・出力・エラーのハンドル。他の番号なら ERROR_INVALID_HANDLE で INVALID_HANDLE_VALUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (u32,)) -> Result<Reply, End> {
     let [input, output, error] = ctx.dll().std_handles;
     let handle = match which {
@@ -55,6 +58,9 @@ enum Request {
 /// - 後: 読み出しの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `transfer` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn read_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     transfer(ctx, "ReadFile", [handle, buffer, len, count, overlapped], Access::Write)
 }
@@ -64,6 +70,9 @@ fn read_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overl
 /// - 後: 書き込みの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `transfer` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overlapped): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     transfer(ctx, "WriteFile", [handle, buffer, len, count, overlapped], Access::Read)
 }
@@ -76,6 +85,9 @@ fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, over
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送量を 0 にした後で拒むか、待機を登録した後で要求を出す途中で止まる
 /// - 順序: 転送量を 0 にしてからハンドルを確かめ、バッファを確かめてから待機を登録し、その後で要求を出す
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 5], Access) -> Result<Reply, End>)]
 fn transfer(
     ctx: &mut Ctx<'_, '_, Kernel32>,
     api: &'static str,

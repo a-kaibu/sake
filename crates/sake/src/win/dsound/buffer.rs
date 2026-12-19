@@ -23,6 +23,9 @@ const API: &str = "IDirectSoundBuffer";
 /// - 拒む: DirectSound のオブジェクトでないか、バッファでなければ `End`
 /// - 後: そのバッファの状態
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Dsound>, &str, u32) -> Result<&super::Buffer, End>)]
 fn buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a super::Buffer, End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
     let Kind::Buffer(buffer) = dobject(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotSoundBuffer)) };
@@ -34,6 +37,9 @@ fn buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Res
 /// - 後: そのバッファの状態を書き換えられる形で返す (自らは変えない)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<&mut super::Buffer, End>)]
 fn buffer_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<&'a mut super::Buffer, End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
     let Kind::Buffer(buffer) = dobject_mut(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotSoundBuffer)) };
@@ -47,6 +53,9 @@ fn buffer_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32
 /// - 後: 本体のバッファと入口 (自らは変えない)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32) -> Result<(&mut super::Buffer, &mut Env), End>)]
 fn buffer_env<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Dsound>, api: &'static str, this: u32) -> Result<(&'a mut super::Buffer, &'a mut Env<'e>), End> {
     let target = super::api::resolve_buffer(ctx, api, this)?;
     let (dsound, _, env) = ctx.parts();
@@ -62,6 +71,9 @@ fn buffer_env<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Dsound>, api: &'static str, this:
 /// - 後: 実機の行列通りに出力先を埋めて返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やすか facade を作るか書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn query_interface_buffer(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
     let wanted = dread(ctx, API, iid, 16)?;
     let is_buffer = matches!(dobject(ctx, API, this)?, Kind::Buffer(_));
@@ -119,6 +131,9 @@ pub(super) fn query_interface_buffer(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, i
 /// - 後: 実機のバッファの能力 (制御に LOCSOFTWARE を足した flags と大きさ) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) -> Result<Reply, End> {
     let buffer = buffer(ctx, API, this)?;
     let mut bytes = [0u8; 20];
@@ -137,6 +152,9 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) 
 /// - 後: 再生位置を書く。write は再生中なら少し先、止まっていれば同じ位置 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, play, write): (u32, u32, u32)) -> Result<Reply, End> {
     let now = ctx.now();
     let buffer = buffer(ctx, API, this)?;
@@ -163,6 +181,9 @@ pub(super) fn get_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, play, w
 /// - 後: 作ったときの PCM 形式を size の分だけ書き、written に 18 を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_format(ctx: &mut Ctx<'_, '_, Dsound>, (this, wfx, size, written): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let buffer = buffer(ctx, API, this)?;
     let mut format = Vec::with_capacity(18);
@@ -188,6 +209,9 @@ pub(super) fn get_format(ctx: &mut Ctx<'_, '_, Dsound>, (this, wfx, size, writte
 /// - 後: 再生 1・ループ 4 の状態を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_status(ctx: &mut Ctx<'_, '_, Dsound>, (this, status): (u32, u32)) -> Result<Reply, End> {
     let now = ctx.now();
     let buffer = buffer(ctx, API, this)?;
@@ -209,6 +233,9 @@ pub(super) fn get_status(ctx: &mut Ctx<'_, '_, Dsound>, (this, status): (u32, u3
 /// - 後: 音量を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
     let buffer = buffer(ctx, API, this)?;
     dwrite(ctx, API, out, &u32::from_le_bytes(buffer.volume.to_le_bytes()).to_le_bytes())?;
@@ -222,6 +249,9 @@ pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32))
 /// - 後: 音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既に鳴った音を渡す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, volume): (u32, u32)) -> Result<Reply, End> {
     let volume = i32::from_le_bytes(volume.to_le_bytes());
     if !(-10000..=0).contains(&volume) {
@@ -239,6 +269,9 @@ pub(super) fn set_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, volume): (u32, u3
 /// - 後: パンを書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
     let buffer = buffer(ctx, API, this)?;
     dwrite(ctx, API, out, &u32::from_le_bytes(buffer.pan.to_le_bytes()).to_le_bytes())?;
@@ -252,6 +285,9 @@ pub(super) fn get_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) ->
 /// - 後: パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既に鳴った音を渡す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, pan): (u32, u32)) -> Result<Reply, End> {
     let pan = i32::from_le_bytes(pan.to_le_bytes());
     if !(-10000..=10000).contains(&pan) {
@@ -269,6 +305,9 @@ pub(super) fn set_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, pan): (u32, u32)) ->
 /// - 後: 再生の周波数 (0 なら元の rate) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
     let buffer = buffer(ctx, API, this)?;
     dwrite(ctx, API, out, &buffer.frequency().to_le_bytes())?;
@@ -282,6 +321,9 @@ pub(super) fn get_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u3
 /// - 後: 周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 周波数を変えた後で通知のスレッドの合図に失敗することがある
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, freq): (u32, u32)) -> Result<Reply, End> {
     if freq != 0 && !(100..=200000).contains(&freq) {
         return Ok(Reply::Return(E_INVALIDARG));
@@ -318,6 +360,9 @@ pub(super) fn set_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, freq): (u32, u
 /// - 後: 範囲を確かめ、折り返すときは二つの部分の番地と長さを書いて DS_OK。範囲の外・あふれ・0 は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 再生した分を渡した後に書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn lock(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p1, b1, p2, b2, _flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let buffer = buffer(ctx, API, this)?;
     // 実機: offset が長さ以上・要求が長さを超える・長さ 0 は E_INVALIDARG。終端を跨ぐ要求は折り返す。
@@ -354,6 +399,9 @@ pub(super) fn lock(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p1, b1, 
 /// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Dsound>, (this, _p1, _b1, _p2, _b2): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     buffer(ctx, API, this)?;
     Ok(Reply::Return(DS_OK))
@@ -367,6 +415,9 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Dsound>, (this, _p1, _b1, _p2, _b2): 
 /// - 後: 現在までの音と越えた通知を処理した
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力や合図の途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(), End>)]
 fn sync_playback(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
     playback::advance(ctx, target)?;
     super::notify::scan(ctx, target)
@@ -379,6 +430,9 @@ fn sync_playback(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> 
 /// - 後: 再生の錨を現在時刻に据えて DS_OK。ループのビットを覚える @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 再生を始めた後で通知のスレッドの合図に失敗することがある
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn play(ctx: &mut Ctx<'_, '_, Dsound>, (this, reserved, _priority, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
     if reserved != 0 {
         return Err(unsupported(API, DsoundCase::NonzeroPlayReserved));
@@ -421,6 +475,9 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Dsound>, (this, reserved, _priority, fl
 /// - 後: 再生を止めて位置を保ち DS_OK。止まっていても DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 再生を止めた後で通知のスレッドの合図に失敗することがある
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn stop(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Reply, End> {
     let now = ctx.now();
     let target = super::api::resolve_buffer(ctx, API, this)?;
@@ -449,6 +506,9 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Rep
 /// - 後: 範囲の内なら位置を据えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 位置を変えた後で通知のスレッドの合図に失敗することがある
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, pos): (u32, u32)) -> Result<Reply, End> {
     let now = ctx.now();
     let target = super::api::resolve_buffer(ctx, API, this)?;
@@ -485,6 +545,9 @@ pub(super) fn set_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, pos): (
 /// - 後: 装置か記述が NULL なら E_INVALIDARG、両方あれば DSERR_ALREADYINITIALIZED @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, ds, desc): (u32, u32, u32)) -> Result<Reply, End> {
     let _ = buffer(ctx, API, this)?;
     if ds == 0 || desc == 0 {
@@ -500,6 +563,9 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, ds, desc): (u32, 
 /// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn restore(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Reply, End> {
     let _ = buffer(ctx, API, this)?;
     Ok(Reply::Return(DS_OK))
@@ -513,6 +579,9 @@ pub(super) fn restore(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 /// - 後: NULL は E_INVALIDARG、二次は DSERR_INVALIDCALL、一次は形式を覚えて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる。バッファの形式は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_format(ctx: &mut Ctx<'_, '_, Dsound>, (this, wfx): (u32, u32)) -> Result<Reply, End> {
     if wfx == 0 {
         return Ok(Reply::Return(E_INVALIDARG));

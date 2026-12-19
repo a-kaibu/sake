@@ -41,11 +41,14 @@ pub enum Math {
 /// # 契約
 /// - 前: |ratio| < 1 @caller
 /// - 後: k = 0 からの項 `first × ratio^k ÷ divisor(k)` の和 (項が十分小さくなるか 200 項で打ち切る) @test(math_matches_the_host_libm_within_an_ulp)
-fn series(first: Wide, ratio: Wide, divisor: impl Fn(u64) -> u64) -> Wide {
+///
+/// 篩型で絞らない: 級数の和はビットの並びの浮動小数点の算術で、値は篩型に載らない
+#[flux_rs::spec(fn(Wide, Wide, F) -> Wide)]
+fn series<F: Fn(u64) -> u64>(first: Wide, ratio: Wide, divisor: F) -> Wide {
     let (mut sum, mut power) = (Wide::ZERO, first);
     for k in 0..200u64 {
         let term = power.div_small(divisor(k));
-        if term.is_zero() || term.exponent < first.exponent - NEGLIGIBLE {
+        if term.is_zero() || term.exponent < first.exponent.wrapping_sub(NEGLIGIBLE) {
             break;
         }
         sum = sum.add(term);
@@ -73,8 +76,8 @@ fn ln_of_ratio(numerator: Wide, denominator: Wide) -> Wide {
     if s.is_zero() {
         return Wide::ZERO;
     }
-    let sum = series(s, s.mul(s), |k| 2 * k + 1);
-    Wide { exponent: sum.exponent + 1, ..sum }
+    let sum = series(s, s.mul(s), |k| 2u64.wrapping_mul(k).wrapping_add(1));
+    Wide { exponent: sum.exponent.wrapping_add(1), ..sum }
 }
 
 /// 正の有限の値 `x` の log2 x。
@@ -87,7 +90,7 @@ fn log2(x: F80) -> Wide {
     let (mut e, mut m) = (exponent - BIAS, Wide::new(false, 0, u128::from(significand) << 64));
     if significand > SQRT2_SIGNIFICAND {
         e += 1;
-        m = Wide { exponent: m.exponent - 1, ..m };
+        m = Wide { exponent: m.exponent.wrapping_sub(1), ..m };
     }
     Wide::from_fixed(i128::from(e), 0).add(ln_near_one(m).mul(LOG2E))
 }
@@ -106,7 +109,7 @@ fn log2_plus_one(x: F80) -> Wide {
     // |x| ≥ 1/4 なら x + 1 は 128 ビットの仮数に厳密に収まる。
     let significand = u64::try_from(sum.mantissa >> 64).unwrap_or(0);
     let m = Wide { exponent: 0, ..sum };
-    let (m, e) = if significand > SQRT2_SIGNIFICAND { (Wide { exponent: -1, ..m }, sum.exponent + 1) } else { (m, sum.exponent) };
+    let (m, e) = if significand > SQRT2_SIGNIFICAND { (Wide { exponent: -1, ..m }, sum.exponent.wrapping_add(1)) } else { (m, sum.exponent) };
     Wide::from_fixed(i128::from(e), 0).add(ln_near_one(m).mul(LOG2E))
 }
 
@@ -129,11 +132,11 @@ enum Log {
 fn expm1(t: Wide) -> Wide {
     let (mut sum, mut term) = (Wide::ZERO, t);
     for k in 1..200u64 {
-        if term.is_zero() || term.exponent < t.exponent - NEGLIGIBLE {
+        if term.is_zero() || term.exponent < t.exponent.wrapping_sub(NEGLIGIBLE) {
             break;
         }
         sum = sum.add(term);
-        term = term.mul(t).div_small(k + 1);
+        term = term.mul(t).div_small(k.wrapping_add(1));
     }
     sum
 }

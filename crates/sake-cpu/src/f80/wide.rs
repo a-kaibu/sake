@@ -28,12 +28,15 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: `mantissa × 2^(exponent - 127)` に符号 `negative` をつけた値 (仮数を左へ寄せ、指数を寄せた分だけ減らす)。仮数が 0 なら 0 @test(wide_arithmetic_matches_exact_fractions)
+    ///
+    /// 篩型で絞らない: 指数と仮数は値のビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(bool, i32, u128) -> Wide)]
     pub fn new(negative: bool, exponent: i32, mantissa: u128) -> Wide {
         if mantissa == 0 {
             return Wide::ZERO;
         }
         let zeros = mantissa.leading_zeros();
-        Wide { negative, exponent: exponent - i32::try_from(zeros).unwrap_or(0), mantissa: mantissa << zeros }
+        Wide { negative, exponent: exponent.wrapping_sub(crate::count_to_i32(zeros)), mantissa: mantissa << zeros }
     }
 
     /// 0 でない有限の 80 ビットの値から (誤差なし)。
@@ -43,15 +46,18 @@ impl Wide {
     /// - 後: `value` と等しい値 @test(trig_matches_the_host_libm_within_an_ulp)
     pub fn from_f80(value: F80) -> Wide {
         let (exponent, significand) = value.unpack();
-        Wide::new(value.negative(), exponent - BIAS, u128::from(significand) << 64)
+        Wide::new(value.negative(), exponent.wrapping_sub(BIAS), u128::from(significand) << 64)
     }
 
     /// 符号つきの整数 `value × 2^-scale` から (誤差なし)。
     ///
     /// # 契約
     /// - 後: `value × 2^-scale` と等しい値 @test(wide_arithmetic_matches_exact_fractions)
+    ///
+    /// 篩型で絞らない: 固定小数点からの変換はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn(i128, i32) -> Wide)]
     pub fn from_fixed(value: i128, scale: i32) -> Wide {
-        Wide::new(value < 0, 127 - scale, value.unsigned_abs())
+        Wide::new(value < 0, 127i32.wrapping_sub(scale), value.unsigned_abs())
     }
 
     /// 0 か。
@@ -80,12 +86,12 @@ impl Wide {
         }
         let (a1, a0) = (self.mantissa >> 64, u128::from(low(self.mantissa)));
         let (b1, b0) = (other.mantissa >> 64, u128::from(low(other.mantissa)));
-        let (high, middle1, middle2, low_part) = (a1 * b1, a1 * b0, a0 * b1, a0 * b0);
+        let (high, middle1, middle2, low_part) = (a1.wrapping_mul(b1), a1.wrapping_mul(b0), a0.wrapping_mul(b1), a0.wrapping_mul(b0));
         let (middle, carry) = middle1.overflowing_add(middle2);
         let (bottom, carry_low) = low_part.overflowing_add(middle << 64);
-        let top = high + (middle >> 64) + (u128::from(carry) << 64) + u128::from(carry_low);
+        let top = high.wrapping_add(middle >> 64).wrapping_add(u128::from(carry) << 64).wrapping_add(u128::from(carry_low));
         // 二つの仮数は 2^127 以上なので、積の上位 128 ビットは 2^126 以上。
-        Wide::normalized_product(top, bottom, self.exponent + other.exponent + 1, self.negative != other.negative)
+        Wide::normalized_product(top, bottom, self.exponent.wrapping_add(other.exponent).wrapping_add(1), self.negative != other.negative)
     }
 
     /// 積の上位 128 ビット `top` と下位 `bottom` から、正規化して 128 ビットの仮数にする。
@@ -93,11 +99,14 @@ impl Wide {
     /// # 契約
     /// - 前: `top` は 2^126 以上 @caller
     /// - 後: `(top:bottom) × 2^(exponent - 255)` を 128 ビットの仮数へ切り捨てた値
+    ///
+    /// 篩型で絞らない: 正規化はビットのずらしで、値は篩型に載らない
+    #[flux_rs::spec(fn(u128, u128, i32, bool) -> Wide)]
     fn normalized_product(top: u128, bottom: u128, exponent: i32, negative: bool) -> Wide {
         if top >> 127 != 0 {
             Wide { negative, exponent, mantissa: top }
         } else {
-            Wide { negative, exponent: exponent - 1, mantissa: (top << 1) | (bottom >> 127) }
+            Wide { negative, exponent: exponent.wrapping_sub(1), mantissa: (top << 1) | (bottom >> 127) }
         }
     }
 
@@ -113,11 +122,11 @@ impl Wide {
             return self;
         }
         let (big, small) = if (self.exponent, self.mantissa) >= (other.exponent, other.mantissa) { (self, other) } else { (other, self) };
-        let shift = u32::try_from(big.exponent - small.exponent).unwrap_or(u32::MAX);
+        let shift = u32::try_from(big.exponent.wrapping_sub(small.exponent)).unwrap_or(u32::MAX);
         if big.negative == small.negative {
             // 一つ右へずらした仮数で足し、桁上がりの場所を空ける。
             let s = small.mantissa.checked_shr(shift.saturating_add(1)).unwrap_or(0);
-            Wide::new(big.negative, big.exponent + 1, (big.mantissa >> 1) + s)
+            Wide::new(big.negative, big.exponent.wrapping_add(1), (big.mantissa >> 1).wrapping_add(s))
         } else {
             // 差は大きい方より小さいので、ずらさずに引ける (負にならないので飽和はしない)。引く数の外へ出たビットは切り上げる。そうしないと
             // 差が真の値より大きくなり、0 へ向けた切り捨てにならない (指数が同じなら外へ出るビットは無い)。
@@ -150,13 +159,16 @@ impl Wide {
             carry = rest >> 127 != 0;
             rest <<= 1;
         }
-        Wide::new(self.negative != other.negative, self.exponent - other.exponent, quotient)
+        Wide::new(self.negative != other.negative, self.exponent.wrapping_sub(other.exponent), quotient)
     }
 
     /// 小さい正の整数で割る (外へ出たビットは切り捨て)。
     ///
     /// # 契約
     /// - 後: `self ÷ divisor` を 128 ビットの仮数へ切り捨てた値。`divisor` が 0 なら 0 @test(wide_arithmetic_matches_exact_fractions)
+    ///
+    /// 篩型で絞らない: 割り算はビットの並びの算術で、値は篩型に載らない
+    #[flux_rs::spec(fn(Self, u64) -> Wide)]
     pub fn div_small(self, divisor: u64) -> Wide {
         if self.is_zero() || divisor == 0 {
             return Wide::ZERO;
@@ -172,7 +184,7 @@ impl Wide {
             0 => high,
             _ => (high << zeros) | more.checked_shr(64u32.saturating_sub(zeros)).unwrap_or(0),
         };
-        Wide { negative: self.negative, exponent: self.exponent - i32::try_from(zeros).unwrap_or(0), mantissa }
+        Wide { negative: self.negative, exponent: self.exponent.wrapping_sub(crate::count_to_i32(zeros)), mantissa }
     }
 
     /// 80 ビットの値へ、精度と方向で丸める。`inexact` なら、下のビットが全て 0 でも不正確にする。
@@ -184,7 +196,7 @@ impl Wide {
             return Rounded::exact(F80::zero(self.negative));
         }
         let extra = low(self.mantissa) | u64::from(inexact);
-        round_pack(self.negative, self.exponent + BIAS, low(self.mantissa >> 64), extra, precision, rounding)
+        round_pack(self.negative, self.exponent.wrapping_add(BIAS), low(self.mantissa >> 64), extra, precision, rounding)
     }
 }
 

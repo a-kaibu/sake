@@ -41,6 +41,9 @@ const SLOT_MASK: u32 = sake_guestmem::tlb::TLB_SLOTS - 1;
 ///
 /// # 契約
 /// - 後: ゲストの記憶 `env.guest` (記憶 1) の `offset` への、揃え `align` の読み書きの即値
+///
+/// 篩型で絞らない: 番地と揃えはどの値でも (即値へ写すだけ)
+#[flux_rs::spec(fn(u32, u32) -> MemArg)]
 fn guest(offset: u32, align: u32) -> MemArg {
     MemArg { offset: u64::from(offset), align, target: MemArgTarget::Memory(1), ordering: None }
 }
@@ -69,7 +72,8 @@ pub(crate) enum Wide {
 
 impl Access {
     /// # 契約
-    /// - 後: アクセスのバイト数
+    /// - 後: アクセスのバイト数 @flux
+    #[flux_rs::spec(fn(Self) -> u32{v: v == 1 || v == 2 || v == 4 || v == 8 || v == 16})]
     const fn bytes(self) -> u32 {
         match self {
             Access::Load(width) | Access::Store(width, _) => width.bytes(),
@@ -80,7 +84,8 @@ impl Access {
     /// 項目の中の印の位置 (読み出しの頁か書き込みの頁)。
     ///
     /// # 契約
-    /// - 後: 項目の中の印の位置 (読み出しは 0、書き込みは 4)
+    /// - 後: 項目の中の印の位置 (読み出しは 0、書き込みは 4) @flux
+    #[flux_rs::spec(fn(Self) -> u32{v: v == 0 || v == 4})]
     const fn tag(self) -> u32 {
         match self {
             Access::Load(_) | Access::LoadWide(_) => 0,
@@ -124,6 +129,9 @@ pub(crate) fn load_bases(code: &mut Body, bases: Bases) {
 /// # 契約
 /// - 後: State なら状態の記憶の offset の語を、Locals なら offset に当たる局所変数を積む命令
 /// - 変える: code.bytes, code.depth
+///
+/// 篩型で絞らない: 番地はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Body, Bases, u32) -> ())]
 fn base(code: &mut Body, bases: Bases, offset: u32) {
     match bases {
         Bases::Locals { tlb, region: _ } if offset == abi::TLB_BASE => code.push(Instruction::LocalGet(tlb)),
@@ -145,6 +153,9 @@ const ADDEND: u32 = 8;
 /// - 前: `addr` と `entry` は i32 の局所変数の番号で、`Store` の値も i32 の局所変数 @caller
 /// - 後: 速い経路を書く: 頁の番号の下位で表の項目を選び、印が頁に合い頁をまたがなければ領域の中を直に読み書きして `$done` へ抜ける。合わなければ遅い経路の前 (`$done` の中、`$slow` の後) で止まる。呼び手は遅い経路を書いてから close を呼ぶ @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
 /// - 変える: code.bytes, code.depth
+///
+/// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任 (前の契約は caller)
+#[flux_rs::spec(fn(&mut Body, Access, u32, u32, Bases) -> ())]
 pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
@@ -229,6 +240,9 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
 ///
 /// # 契約
 /// - 後: 状態の記憶の SCRATCH + `offset` への 8 バイトの揃えの即値
+///
+/// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
+#[flux_rs::spec(fn(u32) -> MemArg)]
 pub(crate) fn at_scratch(offset: u32) -> MemArg {
     at(abi::SCRATCH.saturating_add(offset), 3)
 }

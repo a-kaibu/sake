@@ -74,6 +74,9 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   A3 の 3 ファイルは構造の立て直し (2026-12) で分けた: 互換層の関数は DLL ごとのディレクトリ (win/kernel32 など) と
   その表 (`win/<DLL>/mod.rs` の TABLES、lint dll-layout) に、win/mod.rs は 500 行の内に収まり、実行の統括は
   crates/sake-jit と crates/sake/src/run に移った。
+  A4 の注釈は全ての製品の crate に入った: 整数を受け渡す全ての関数に篩型の注釈があり (台帳 docs/flux-pending.txt は空)、
+  sake-crt を除く全てで check-overflow = "strict" の検査が通る。Flux が扱えない書き方と代わりの書き方は docs/flux.md に
+  集めてあり、lint flux-ice が同じ書き方の持ち込みを拒む。
 - A7: 済。`crates/sake/src/trace/` が記録 (Recorder)・再生 (Replayer)・縮小 (台本のホスト) とテキストの形を持ち、
   `sake record`・`sake replay`・`sake minimize` がそれを使う。記録はホストの境界のやり取りの列で、sake は
   ホストの応答だけから決まるので、kome に入る入力の列もこれで決まる。kome の #2 と同じく、最初に違った

@@ -35,14 +35,14 @@ pub(crate) enum Signed {
     Exempt,
     /// 注釈が無い。
     No,
-    /// 整数を受けるか返すのに、注釈が何も絞らない (`{..}`・`[..]`・`requires`・`ensures` が無く、文書に「篩型で絞らない: 理由」も無い)。
+    /// 整数を受けるか返すのに、注釈が何も絞らない (`{..}`・`[..]`・`requires`・`ensures`・篩型の別名が無く、文書に「篩型で絞らない: 理由」も無い)。
     Bare,
     /// 注釈がある。
     Yes,
 }
 
 /// 関数の注釈の状態を読む。
-fn signed(sig: &syn::Signature, attrs: &[syn::Attribute]) -> Signed {
+fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<String>) -> Signed {
     let types = quote::ToTokens::to_token_stream(sig).to_string();
     let integer = types.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| INTEGERS.contains(&word));
     if !integer && !types.contains('[') {
@@ -51,8 +51,28 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute]) -> Signed {
     let Some(attr) = attrs.iter().find(|attr| is_flux_sig(attr)) else { return Signed::No };
     // 属性の括弧 (`#[..]`) は数えず、中身だけを読む。
     let written = attr.meta.require_list().map(|list| list.tokens.to_string()).unwrap_or_default();
-    let refines = written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
+    // 篩型の別名 (`#[flux_rs::alias(type RegBits = u8{v: v < 8})]` の `RegBits`) を引数や戻り値に書けば、
+    // その値は別名の範囲に絞られる — 中身の `{..}` をここに写さなくても絞っている。
+    let aliased = written.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| aliases.contains(word));
+    let refines = aliased || written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
     if integer && !refines && !explains_bare(attrs) { Signed::Bare } else { Signed::Yes }
+}
+
+/// 範囲のファイルで定義される篩型の別名の名前 (`#[flux_rs::alias(type RegBits = ..)]` の `RegBits`)。
+fn aliases(files: &[(&str, &str)]) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for (_, text) in files {
+        let mut rest = *text;
+        while let Some(at) = rest.find("alias(type") {
+            rest = &rest[at + "alias(type".len()..];
+            rest = rest.trim_start();
+            let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            if !name.is_empty() {
+                names.insert(name);
+            }
+        }
+    }
+    names
 }
 
 /// 整数を絞らない理由を文書に書いたか (`篩型で絞らない: 理由` の行)。
@@ -101,6 +121,8 @@ struct Functions {
     scope: Vec<String>,
     /// (名前、行、注釈の状態)。
     found: Vec<(String, usize, Signed)>,
+    /// 範囲にある篩型の別名の名前。
+    aliases: BTreeSet<String>,
 }
 
 impl Functions {
@@ -111,7 +133,7 @@ impl Functions {
         }
         let name = &sig.ident;
         let qualified = self.scope.iter().cloned().chain([name.to_string()]).collect::<Vec<_>>().join("::");
-        self.found.push((qualified, name.span().start().line, signed(sig, attrs)));
+        self.found.push((qualified, name.span().start().line, signed(sig, attrs, &self.aliases)));
         self.scope.push(name.to_string());
         visit(self);
         self.scope.pop();
@@ -175,12 +197,14 @@ pub(crate) fn files(repo: &Repo) -> Vec<(&str, &str)> {
 /// 範囲の関数 (ファイル、名前、行、注釈を持つか)。
 pub(crate) fn functions<'a>(repo: &'a Repo, report: &mut Report) -> Vec<(&'a str, String, usize, Signed)> {
     let mut all = Vec::new();
-    for (path, text) in files(repo) {
+    let files = files(repo);
+    let aliases = aliases(&files);
+    for (path, text) in files {
         let Ok(file) = report.parsed(text) else {
             report.add(path, 1, "Rust として読めない");
             continue;
         };
-        let mut functions = Functions::default();
+        let mut functions = Functions { aliases: aliases.clone(), ..Functions::default() };
         functions.visit_file(&file);
         all.extend(functions.found.into_iter().map(|(name, line, signed)| (path, name, line, signed)));
     }
@@ -299,10 +323,13 @@ fn bare(a: u8) -> u8 { a }
 /// 篩型で絞らない: どのバイトも写すだけ。
 #[flux_rs::sig(fn(u8) -> u8)]
 fn explained(a: u8) -> u8 { a }
+#[flux_rs::sig(fn(RegBits) -> u8)]
+fn aliased(index: RegBits) -> u8 { index }
 ").unwrap();
         let mut functions = Functions::default();
+        functions.aliases.insert("RegBits".to_owned());
         functions.visit_file(&file);
         let names: Vec<(&str, Signed)> = functions.found.iter().map(|(name, _, signed)| (name.as_str(), *signed)).collect();
-        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes)]);
+        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes)]);
     }
 }

@@ -20,6 +20,9 @@ use crate::win::{Reply, state};
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作る途中で止まる。オブジェクトは覚えない
 /// - 順序: メモリを用意してからオブジェクトを覚える
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, unused): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateVertexBuffer";
     let device = d3d7_device(ctx, API, this)?;
@@ -49,6 +52,9 @@ const E_INVALIDARG_VB: u32 = 0x8007_0057;
 ///   DD_OK (d3d7vb.golden の lock-twice) — 状態は持たない
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn vb_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::Lock";
     let vb = vertex_buffer(ctx.dll(), API, this)?;
@@ -65,6 +71,9 @@ pub(in crate::win::ddraw) fn vb_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags,
 /// - 後: なし — 実機はロックしていなくても DD_OK (d3d7vb.golden の unlock-bare)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn vb_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::Unlock";
     vertex_buffer(ctx.dll(), API, this)?;
@@ -77,6 +86,9 @@ pub(in crate::win::ddraw) fn vb_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u
 ///   0 のまま残る)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::GetVertexBufferDesc";
     let vb = vertex_buffer(ctx.dll(), API, this)?;
@@ -95,6 +107,9 @@ pub(in crate::win::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, de
 /// # 契約
 /// - 拒む: 失敗しない
 /// - 後: (diffuse, specular, uv) の位置。無いものは `None`
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> (Option<usize>, Option<usize>, usize))]
 pub(super) fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
     let position = match fvf & 0x0e {
         0x02 => 3usize,
@@ -130,6 +145,9 @@ struct ProcessedVertex {
 /// - 後: 読めた範囲の頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn process_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, op, dst_idx, count, src, src_idx, device, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVertices";
     let dst = vertex_buffer(ctx.dll(), API, this)?;
@@ -293,6 +311,9 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
 /// - 後: 頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn process_vertices_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, op, dst_idx, count, data, fvf, device, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::ProcessVerticesStrided";
     let dst = vertex_buffer(ctx.dll(), API, this)?;
@@ -320,6 +341,9 @@ enum VbDraw {
 /// - 後: 描けるならバッファの値。未知の種類は E_FAIL、数 0 は DD_OK
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32, u32, u32, u32) -> Result<VbDraw, End>)]
 fn vb_draw_parts(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32, primtype: u32, items: u32) -> Result<VbDraw, End> {
     const D3DPT_LINELIST: u32 = 2;
     const D3DPT_LINESTRIP: u32 = 3;
@@ -355,6 +379,9 @@ fn vb_draw_parts(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32
 ///   (d3d7vb.golden の drawvb-zero・drawvb-overrun)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点の読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, vb, start, count, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitiveVB";
     let (numverts, memory, fvf) = match vb_draw_parts(ctx, API, this, vb, primtype, count)? {
@@ -386,6 +413,9 @@ pub(in crate::win::ddraw) fn draw_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 ///   未知の種類は E_FAIL。索引の数 0 は DD_OK (d3d7vb.golden)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点か索引の読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, vb, start, count, indices, index_count, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveVB";
     let (numverts, memory, fvf) = match vb_draw_parts(ctx, API, this, vb, primtype, index_count)? {
@@ -409,6 +439,9 @@ pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(ctx: &mut Ctx<'_, '_, Ddr
 /// - 後: フラグ 0 なら DD_OK。装置が NULL なら DDERR_INVALIDOBJECT、フラグが 0 でなければ
 ///   E_INVALIDARG (実機: d3d7misc.golden の opt・opt-null・opt-flags)
 /// - 変える: なし
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn optimize(ctx: &mut Ctx<'_, '_, Ddraw>, (this, device, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer7::Optimize";
     const DDERR_INVALIDOBJECT: u32 = 0x8876_0082;

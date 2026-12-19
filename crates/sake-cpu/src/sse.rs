@@ -7,6 +7,7 @@
 use crate::f80::{Exceptions, Rounding};
 use crate::ieee::{self, Ieee, Mode, Size};
 use crate::inst::sse::Float;
+use crate::state::RegBits;
 
 /// MXCSR の電源投入の値 (全ての例外を隠し、近い方へ丸める)。Windows のスレッドもこの値で始まる。
 pub const MXCSR_INIT: u32 = 0x1F80;
@@ -25,7 +26,8 @@ const BEFORE: Exceptions = Exceptions::INVALID.with(Exceptions::DENORMAL).with(E
 /// 欄の大きさ `size` の欄のビット。
 ///
 /// # 契約
-/// - 後: 単精度は下位 32 ビット、倍精度は下位 64 ビットが全て 1
+/// - 後: 単精度は下位 32 ビット、倍精度は下位 64 ビットが全て 1 @flux
+#[flux_rs::spec(fn(Size[@s]) -> u64[if s == Size::Single { 4294967295 } else { 18446744073709551615 }])]
 const fn lane_mask(size: Size) -> u64 {
     match size {
         Size::Single => 0xFFFF_FFFF,
@@ -38,7 +40,10 @@ const fn lane_mask(size: Size) -> u64 {
 /// # 契約
 /// - 前: RCP・RSQRT は単精度 @caller
 /// - 後: 演算 `op` の結果のビットと起きた例外 (SQRT・RCP・RSQRT は `b` だけを使う) @test(sse_instructions_match_the_cpu)
+///
+/// 篩型で絞らない: 欄のビット `a`・`b` は生の並びで、どの 64 ビットも意味を持つ。結果のビットもビット演算で作るので篩型には載らない
 #[must_use]
+#[flux_rs::spec(fn(Float, Size, u64, u64, Mode) -> Ieee)]
 pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
     let single = || u32::try_from(b & 0xFFFF_FFFF).unwrap_or(0);
     match op {
@@ -75,7 +80,10 @@ impl Sse {
     ///
     /// # 契約
     /// - 後: MXCSR (予約のビットは 0) @test(sse_instructions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: 予約のビットは常に 0 (65536 未満) だが、その維持はビットごとの OR に依存し、ビット演算の値は篩型に載らない
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u32)]
     pub const fn mxcsr(&self) -> u32 {
         self.mxcsr
     }
@@ -87,30 +95,38 @@ impl Sse {
     /// - 後: MXCSR が `value` @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr
     /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
+    #[flux_rs::spec(fn(&mut Self, value: u32[@v]) -> Result<(), ReservedMxcsr>[#ok]
+        ensures ok == (v < 65536))]
     pub fn set_mxcsr(&mut self, value: u32) -> Result<(), ReservedMxcsr> {
-        if value & !MXCSR_MASK != 0 {
+        // ビット 16 以上が立つことは、値が 65536 以上であることと同じ (`value & !MXCSR_MASK != 0`。
+        // 比較なら篩型の検査器が追える)。
+        if value >= 65_536 {
             return Err(ReservedMxcsr(value));
         }
         self.mxcsr = value;
         Ok(())
     }
 
-    /// XMM レジスタ `index` (下位 3 ビット)。
+    /// XMM レジスタ `index`。
     ///
     /// # 契約
-    /// - 後: XMM(`index & 7`) の値 @test(sse_instructions_match_the_cpu)
+    /// - 前: `index` は 0 から 7 @flux
+    /// - 後: XMM(`index`) の値 @test(sse_instructions_match_the_cpu)
     #[must_use]
-    pub fn reg(&self, index: u8) -> u128 {
-        self.xmm.get(usize::from(index & 7)).copied().unwrap_or(0)
+    #[flux_rs::spec(fn(&Self, index: RegBits) -> u128)]
+    pub fn reg(&self, index: RegBits) -> u128 {
+        self.xmm.get(crate::u8_to_usize(index)).copied().unwrap_or(0)
     }
 
-    /// XMM レジスタ `index` (下位 3 ビット) へ書く。
+    /// XMM レジスタ `index` へ書く。
     ///
     /// # 契約
-    /// - 後: XMM(`index & 7`) が `value` @test(sse_instructions_match_the_cpu)
+    /// - 前: `index` は 0 から 7 @flux
+    /// - 後: XMM(`index`) が `value` @test(sse_instructions_match_the_cpu)
     /// - 変える: self.xmm
-    pub fn set_xmm(&mut self, index: u8, value: u128) {
-        if let Some(slot) = self.xmm.get_mut(usize::from(index & 7)) {
+    #[flux_rs::spec(fn(&mut Self, index: RegBits, value: u128))]
+    pub fn set_xmm(&mut self, index: RegBits, value: u128) {
+        if let Some(slot) = self.xmm.get_mut(crate::u8_to_usize(index)) {
             *slot = value;
         }
     }
@@ -153,6 +169,9 @@ impl Sse {
     /// - 後: 起きた例外を MXCSR のフラグへ足した @test(sse_unmasked_exceptions_match_the_cpu)
     /// - 変える: self.mxcsr
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: 欄の結果の列はどの長さも同じ規則で畳む
+    #[flux_rs::spec(fn(&mut Self, &[Ieee]) -> Result<(), Exceptions>)]
     pub fn settle(&mut self, results: &[Ieee]) -> Result<(), Exceptions> {
         let masked = self.masked();
         let unmasked = |raised: Exceptions| Exceptions::from_bits(raised.bits() & !masked.bits());
@@ -192,7 +211,8 @@ impl Sse {
     /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を `result` のビットにした @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr, self.xmm
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    fn settle_low(&mut self, size: Size, dst: u8, result: Ieee) -> Result<(), Exceptions> {
+    #[flux_rs::spec(fn(&mut Self, Size, dst: RegBits, Ieee) -> Result<(), Exceptions>)]
+    fn settle_low(&mut self, size: Size, dst: RegBits, result: Ieee) -> Result<(), Exceptions> {
         self.settle(&[result])?;
         let mask = u128::from(lane_mask(size));
         let value = (self.reg(dst) & !mask) | (u128::from(result.bits) & mask);
@@ -209,7 +229,8 @@ impl Sse {
     /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を結果にした (上の欄はそのまま) @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr, self.xmm
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    pub fn scalar(&mut self, op: Float, size: Size, dst: u8, src: u64) -> Result<(), Exceptions> {
+    #[flux_rs::spec(fn(&mut Self, Float, Size, dst: RegBits, u64) -> Result<(), Exceptions>)]
+    pub fn scalar(&mut self, op: Float, size: Size, dst: RegBits, src: u64) -> Result<(), Exceptions> {
         let mask = lane_mask(size);
         let a = u64::try_from(self.reg(dst) & u128::from(mask)).unwrap_or(0);
         let result = float(op, size, a, src & mask, self.mode());
@@ -226,7 +247,8 @@ impl Sse {
     /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の欄ごとに結果にした @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr, self.xmm
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    pub fn packed(&mut self, op: Float, size: Size, dst: u8, src: u128) -> Result<(), Exceptions> {
+    #[flux_rs::spec(fn(&mut Self, Float, Size, dst: RegBits, u128) -> Result<(), Exceptions>)]
+    pub fn packed(&mut self, op: Float, size: Size, dst: RegBits, src: u128) -> Result<(), Exceptions> {
         let mask = lane_mask(size);
         let (count, bits) = match size {
             Size::Single => (4u32, 32u32),
@@ -254,7 +276,8 @@ impl Sse {
     /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を変換した値にした (上の欄はそのまま) @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr, self.xmm
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    pub fn from_int(&mut self, size: Size, dst: u8, value: u32) -> Result<(), Exceptions> {
+    #[flux_rs::spec(fn(&mut Self, Size, dst: RegBits, u32) -> Result<(), Exceptions>)]
+    pub fn from_int(&mut self, size: Size, dst: RegBits, value: u32) -> Result<(), Exceptions> {
         let result = ieee::from_int(size, i64::from(i32::from_ne_bytes(value.to_ne_bytes())), self.mode());
         self.settle_low(size, dst, result)
     }
@@ -266,6 +289,9 @@ impl Sse {
     /// - 後: 起きた例外を MXCSR のフラグへ足し、変換した値 (範囲の外と NaN は 0x80000000) を返す @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: `bits` は生の並びで、結果の整数も範囲の外は 0x80000000 と全幅を使う
+    #[flux_rs::spec(fn(&mut Self, Size, bool, u64) -> Result<u32, Exceptions>)]
     pub fn to_int(&mut self, size: Size, truncate: bool, bits: u64) -> Result<u32, Exceptions> {
         let (result, raised) = ieee::to_int(size, bits & lane_mask(size), self.mode(), truncate);
         self.settle(&[Ieee::exact(0, raised)])?;
