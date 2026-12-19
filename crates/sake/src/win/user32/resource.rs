@@ -35,6 +35,22 @@ const IMAGE_LAST: u32 = 2;
 /// ファイルから読む (LR_LOADFROMFILE)。
 const LR_LOADFROMFILE: u32 = 0x0010;
 
+/// モジュール (実行ファイルかゲストの DLL) の資源のディレクトリ。中身を引けるのは [`crate::win::Core::resources_of`]
+/// だけ (欄はこの module の外から見えない)。資源の関数がそれぞれ実行ファイルと DLL の資源を引き分けると、
+/// hInstance の扱い (NULL は実行ファイル、どのモジュールでもないハンドル) が関数ごとにずれる。
+#[derive(Debug)]
+pub(in crate::win) struct ModuleResources(Option<crate::pe::Resources>);
+
+impl ModuleResources {
+    /// イメージから取り出した資源のディレクトリを持つ。
+    ///
+    /// # 契約
+    /// - 後: `resources` を持ち、`Core::resources_of` だけが読む
+    pub(in crate::win) fn hold_resources(resources: Option<crate::pe::Resources>) -> Self {
+        Self(resources)
+    }
+}
+
 impl crate::win::Core {
     /// モジュールのハンドル `hinst` (実行ファイルかゲストの DLL の基底) の資源のディレクトリ。
     ///
@@ -43,9 +59,9 @@ impl crate::win::Core {
     /// - 後: そのモジュールの資源のディレクトリ (無ければ `Some(None)`) @test(sake::guests image::the_default_host_matches_windows)
     pub(in crate::win) fn resources_of(&self, hinst: u32) -> Option<Option<&crate::pe::Resources>> {
         if hinst == self.image_base {
-            return Some(self.image_resources.as_ref());
+            return Some(self.image_resources.0.as_ref());
         }
-        self.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.resources.as_ref())
+        self.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.resources.0.as_ref())
     }
 }
 

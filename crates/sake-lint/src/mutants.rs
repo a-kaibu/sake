@@ -20,6 +20,7 @@ const WEEKLY: &str = ".github/workflows/weekly.yml";
 pub fn mutants_ledger(repo: &Repo, report: &mut Report) {
     for (workflow, step, why) in [
         (CI, "run: python3 scripts/ci/mutants.py diff \"$BASE\" ${{ matrix.shard }} 8", "PR の差分の行の変異を当てていない"),
+        (CI, "run: python3 -B scripts/ci/mutants.py check", "台帳の形と、守る関数の書き方が cargo-mutants の名前に当たることを確かめていない"),
         (WEEKLY, "run: python3 scripts/ci/mutants.py guards ${{ matrix.shard }} 8", "docs/guards.toml の守る関数の変異を当てていない"),
         (WEEKLY, "          GUARDS_RESULT: ${{ needs.guards.result }}\n", "週次の報告へ守る関数の変異試験の結果を渡していない"),
     ] {
@@ -60,6 +61,11 @@ fn no_diff(repo: &mut Repo) {
     repo.edit(CI, |text| text.replace(&["run: python3 scripts/ci/mutants.py di", "ff"].concat(), "run: true"));
 }
 
+/// 自己試験: 守る関数の書き方の照合を外す。
+fn no_check(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace(&["run: python3 -B scripts/ci/mutants.py ch", "eck"].concat(), "run: true"));
+}
+
 /// 自己試験: 週次の守る関数の変異試験を外す。
 fn no_guards(repo: &mut Repo) {
     repo.edit(WEEKLY, |text| text.replace(&["run: python3 scripts/ci/mutants.py gua", "rds"].concat(), "run: true"));
@@ -84,7 +90,7 @@ fn unsorted(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "mutants-ledger",
     kind: crate::Kind::Ledger,
-    about: "生き残った変異を照合する scripts/ci/mutants.py を PR ごと (差分の行) と週次 (docs/guards.toml の守る関数) の CI が走らせ、生き残ってよい変異の台帳 docs/mutants-missed.txt は実在するファイルの行を名前の順に並べる",
+    about: "生き残った変異を照合する scripts/ci/mutants.py を PR ごと (差分の行と、守る関数の書き方の照合) と週次 (docs/guards.toml の守る関数) の CI が走らせ、生き残ってよい変異の台帳 docs/mutants-missed.txt は実在するファイルの行を名前の順に並べる",
     check: mutants_ledger,
-    breaks: &[no_diff, no_guards, no_script, gone_file, unsorted],
+    breaks: &[no_diff, no_check, no_guards, no_script, gone_file, unsorted],
 };
