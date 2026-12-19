@@ -394,3 +394,12 @@ jobs:
         env:
           SAKE_WINDOWS_PROFILE: windows-2025
         run: scripts/ci/windows.sh
+      - name: TextOutA の実機観測 (調査用 draft のみ)
+        if: >-
+          github.event_name == 'pull_request' && github.event.pull_request.draft &&
+          github.event.pull_request.base.ref == 'main' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.head.ref == 'dot/textouta-stock-probe' &&
+          github.run_attempt == 1
+        timeout-minutes: 1
+        run: python -I -B scripts/ci/textout_stock.py
