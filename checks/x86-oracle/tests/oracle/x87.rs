@@ -115,6 +115,51 @@ fn d9_instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
     }
 }
 
+/// 実機の値が正しく丸めた値と最後のビットの一つ分ずれうる命令 (三角関数と超越関数)。差を許すのはこれだけで、
+/// 剰余・指数・算術などの厳密な命令は全てのビットを比べる。全ての命令を一つずつ挙げる (命令を足すと、
+/// どちらかに決めるまでビルドが通らない)。
+fn transcendental(op: X87) -> bool {
+    match op {
+        X87::Trig(_) | X87::Math(_) => true,
+        X87::Load(_)
+        | X87::Constant(_)
+        | X87::Store { .. }
+        | X87::StorePopQuiet(_)
+        | X87::Arith { .. }
+        | X87::ArithTo { .. }
+        | X87::Compare { .. }
+        | X87::CompareFlags { .. }
+        | X87::Test
+        | X87::Examine
+        | X87::Unary(_)
+        | X87::Scale
+        | X87::Extract
+        | X87::Remainder { .. }
+        | X87::Exchange(_)
+        | X87::Free { .. }
+        | X87::IncrementTop
+        | X87::DecrementTop
+        | X87::MoveIf { .. }
+        | X87::StoreStatus(_)
+        | X87::StoreControl(_)
+        | X87::LoadControl(_)
+        | X87::StoreEnv(..)
+        | X87::LoadEnv(..)
+        | X87::Save(..)
+        | X87::Restore(..)
+        | X87::Init
+        | X87::ClearExceptions
+        | X87::Wait
+        | X87::Nop
+        | X87::Legacy => false,
+    }
+}
+
+/// 例外の隠し方 (制御語の下位 6 ビット)。`unmask` なら例外ごとに無作為、でなければ全て隠す。
+fn exception_masks(rng: &mut Rng, unmask: bool) -> u16 {
+    if unmask { rng.below(0x40) as u16 } else { 0x3F }
+}
+
 fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), unmask: bool) -> Result<(), TestCaseError> {
     // 実 CPU を調べるのは、この場合の scratch を置く前に。
     let updates = updates_last_instruction(native);
@@ -127,7 +172,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     // x87 の状態: 例外は全て隠し (`unmask` なら隠すかは例外ごとに無作為)、PC・RC・IC と、例外のフラグ・
     // 条件の符号・TOP・空きは無作為。立てておく例外のフラグは隠したものだけ (初めに待つ例外は無い)。
     let mut fpu = Fpu::INIT;
-    let masks = if unmask { rng.below(0x40) as u16 } else { 0x3F };
+    let masks = exception_masks(&mut rng, unmask);
     fpu.set_control(masks | (rng.below(0x80) as u16) << 8);
     fpu.set_status(rng.next() as u16 & (0x7F40 | masks));
     for i in 0..8 {
@@ -181,7 +226,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     prop_assert_eq!(format!("{:#06x}", word(&got, 0)), format!("{:#06x}", word(&saved, 0)), "制御語 {}", what);
     // 三角関数は実機の値が正しく丸めた値と最後のビットの一つ分ずれることがあり、C1 はその実機の値の
     // 切り上げを示す。そこで三角関数だけ、C1 を比べず、レジスタは最後のビットの一つ分まで許す。
-    let trig = matches!(op, X87::Trig(_) | X87::Math(_));
+    let trig = transcendental(op);
     let c1 = if trig { 0x0200 } else { 0 };
     prop_assert_eq!(format!("{:#06x}", word(&got, 4) & !c1), format!("{:#06x}", word(&saved, 4) & !c1), "状態語 {}", what);
     let tag_mask = same_registers(&got, &saved);
@@ -328,6 +373,31 @@ proptest! {
         let pick = if seed % 4 == 0 { d9_instruction } else { instruction };
         NATIVE.with(|native| check(seed, &mut native.borrow_mut(), pick, true))?;
     }
+}
+
+/// 命令の選び方は、環境と状態の出し入れを 32 ビットの形と 0x66 つきの 16 ビットの形の両方で選ぶ。
+#[test]
+fn the_picks_cover_both_environment_layouts() {
+    let mut layouts = (false, false);
+    for seed in 0..20_000 {
+        let mut rng = Rng(sake_harness::Rng::new(seed));
+        let (X87::StoreEnv(_, layout) | X87::LoadEnv(_, layout) | X87::Save(_, layout) | X87::Restore(_, layout)) = instruction(&mut rng).1 else {
+            continue;
+        };
+        match layout {
+            Layout::Bits16 => layouts.0 = true,
+            Layout::Bits32 => layouts.1 = true,
+        }
+    }
+    assert_eq!(layouts, (true, true));
+}
+
+/// 隠していない例外の試験は例外を隠さない場合も選び、隠す試験は全て隠す。
+#[test]
+fn unmasked_runs_leave_some_exceptions_unmasked() {
+    let mut rng = Rng(sake_harness::Rng::new(1));
+    assert!((0..64).any(|_| exception_masks(&mut rng, true) != 0x3F));
+    assert!((0..64).all(|_| exception_masks(&mut rng, false) == 0x3F));
 }
 
 /// 予約の番号 (Intel SDM が定めない D8 から DF の形) は、実機でも定義されていない命令 (#UD、SIGILL) になる。

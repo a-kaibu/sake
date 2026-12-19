@@ -16,5 +16,4 @@ ssa-atomic	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs
 sse-tier	crates/sake-lint/src/sse_tier.rs
 v8-first-call	crates/sake-lint/src/first_call.rs
-x87-opcodes	crates/sake-lint/src/x87.rs
 x87-state	crates/sake-lint/src/x87.rs
