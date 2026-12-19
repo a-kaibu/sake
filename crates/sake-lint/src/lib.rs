@@ -74,6 +74,7 @@ mod rounding;
 mod block_limit;
 mod decode_once;
 mod miss_links;
+mod arch_doc;
 mod pixel_masks;
 mod page_size;
 mod nested_locks;
@@ -320,6 +321,13 @@ pub(crate) fn check_reusing(rule: &Rule, repo: &Repo, trees: &mut Trees) -> Vec<
 #[must_use]
 pub fn facts(repo: &Repo, path: &str) -> Vec<String> {
     contract::facts(&contract::scope(repo), path)
+}
+
+/// docs/architecture.md の依存の表を architecture.toml から作り直した全文。作れなければ `None`。
+#[must_use]
+pub fn architecture_doc(repo: &Repo) -> Option<String> {
+    let mut report = Report { rule: "architecture-doc", findings: Vec::new(), trees: Trees::new() };
+    arch_doc::rewritten(repo, &mut report)
 }
 
 /// 篩型の注釈の無い関数を docs/flux-pending.txt の行の形 (「ファイル<TAB>関数の名前」、順に並べる) で返す。
