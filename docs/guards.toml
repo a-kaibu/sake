@@ -1335,9 +1335,12 @@ tests = [
     "sake::guests menuicon::the_default_host_matches_windows",
     "sake::guests showframed::any_working_host_matches_windows",
     "sake::guests showframed::the_default_host_matches_windows",
+    "sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid",
 ]
 functions = [
     "crates/sake/src/win/user32/api.rs hide_steps",
+    "crates/sake/src/win/user32/menu/mod.rs Bar::relaid_flags",
+    "crates/sake/src/win/user32/menu/mod.rs Menu::relaid_flags",
     "crates/sake/src/win/user32/menu/mod.rs calc_size",
     "crates/sake/src/win/user32/menu/mod.rs draw_item_bytes",
     "crates/sake/src/win/user32/menu/rect.rs bar_layout",

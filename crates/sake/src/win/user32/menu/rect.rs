@@ -25,8 +25,8 @@ pub static APIS: [Api; 1] = [
 ];
 
 /// # 契約
-/// - 拒む: 無いウィンドウ、ウィンドウのメニューでないメニュー、まだ計っていないメニューの行、非活性の色で描いた忘れた行、[`bar_layout`] の拒む行、DC を作れない、列を処理できない、範囲の外の項目なら `End`
-/// - 後: 並べた長方形を忘れた行 (位置で消した後。Windows 実機 guest/killmenu.golden) は計る DC を作り、WM_UAHINITMENU (旗は [`super::Bar::relaid_flags`]。答えが 1 でなければ拒む) を送る列を始め、終われば [`relaid`] が並べ直して答える。並べた行は最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウ、ウィンドウのメニューでないメニュー、[`super::Menu::relaid_flags`] の拒む、並べた長方形を忘れた行、[`bar_layout`] の拒む行、DC を作れない、列を処理できない、範囲の外の項目なら `End`
+/// - 後: 並べた長方形を忘れた行 (位置で消した後。Windows 実機 guest/killmenu.golden) は計る DC を作り、WM_UAHINITMENU (旗は [`super::Menu::relaid_flags`]。答えが 1 でなければ拒む) を送る列を始め、終われば [`relaid`] が並べ直して答える。並べた行は最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -41,11 +41,8 @@ fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (u3
     if !placed.items.is_empty() {
         return item_rect(ctx, Relaying { hwnd: Hwnd(hwnd), item, rect, dc: None, at });
     }
-    let Some(bar) = ctx.dll().menus.get(menu).filter(|bar| bar.bar.laid_out && bar.items.iter().all(|item| item.measured)).map(|bar| bar.bar) else {
-        return Err(unsupported(API, User32Case::MenuBarNotLaidOut));
-    };
-    let Some(flags) = bar.relaid_flags() else {
-        return Err(unsupported(API, User32Case::RelayInactiveMenuBar));
+    let Some(flags) = ctx.dll().menus.get(menu).and_then(super::Menu::relaid_flags) else {
+        return Err(unsupported(API, User32Case::MenuBarNotRelaid));
     };
     let bounds = seq::window_bounds(ctx, Hwnd(hwnd))?;
     let dc = super::super::needs::window_dc(ctx, Hwnd(hwnd), Region::rect(bounds))?;

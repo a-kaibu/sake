@@ -171,6 +171,20 @@ impl Bar {
     }
 }
 
+impl Menu {
+    /// GetMenuItemRect が忘れた行を並べ直すときの UAHMENU の旗 (全ての最上段の項目を計った行だけ。計っていない項目のある行を
+    /// 並べ直すときの WM_UAHMEASUREMENUITEM は測っていない)。
+    ///
+    /// # 契約
+    /// - 拒む: 計っていない項目があるか、[`Bar::relaid_flags`] の拒む行は `None`
+    /// - 後: [`Bar::relaid_flags`] の旗 @test(sake::guests killmenu::the_default_host_matches_windows) @test(only_a_measured_active_laid_out_bar_is_relaid)
+    #[must_use]
+    #[flux_rs::sig(fn(&Menu) -> Option<u32{v: v == 0x800}>)]
+    pub fn relaid_flags(&self) -> Option<u32> {
+        if self.items.iter().all(|item| item.measured) { self.bar.relaid_flags() } else { None }
+    }
+}
+
 /// そのハンドルはメニューでない (メニューを問う操作が拒んだ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotMenu;
