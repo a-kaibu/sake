@@ -373,7 +373,7 @@ jobs:
       # Windows の C: はネットワーク越しの遅いディスク、D: は VM 直結の速いディスク (作業領域と RUNNER_TEMP は D:)。
       # ツールチェーン・cargo のキャッシュ・一時ファイルの既定は C: なので D: に移す。CARGO_HOME\bin に rustup が
       # 無いので、rustup の自己更新は切る。
-      - name: Rust のキャッシュと一時ファイルを D: に置く
+      - name: Rust のキャッシュと一時ファイルを D ドライブに置く
         run: |
           root=$(cygpath -w "$RUNNER_TEMP")
           mkdir -p "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/rustup" "$RUNNER_TEMP/tmp"
