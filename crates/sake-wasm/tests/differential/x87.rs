@@ -102,3 +102,50 @@ fn x87_pushes_onto_a_full_stack_fault_like_the_reference() {
     let stats = run(&body, &[], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]);
     assert!(stats.optimized_steps > 550 && stats.fallbacks.inside < 10, "{stats:?}");
 }
+
+/// x87 の命令の列を最適化の段で訳した module は、f64 の局所変数を必要な数だけ持つ: 置いた f64 の局所変数は
+/// どれも読むか書く (命令ごとの新しい値の数を多く数えれば、使わない局所変数が残る)。
+#[test]
+fn x87_modules_declare_only_used_float_locals() {
+    let head = sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory);
+    let mut checked = 0u32;
+    for seed in 0..600u64 {
+        let mut ram = super::harness::x87_case(seed, 1usize.wrapping_add(usize::try_from(seed % 12).unwrap())).ram;
+        let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE, None, sake_cpu::exec::BlockLimit::MAX));
+        let Some(wasm) = sake_wasm::tier::module(&head, &block) else { continue };
+        // 局所変数の番号は引数の後から。
+        let (mut params, mut function) = (Vec::new(), None);
+        for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
+            let payload = payload.unwrap();
+            if let wasmparser::Payload::TypeSection(types) = &payload {
+                for ty in types.clone().into_iter_err_on_gc_types() {
+                    params.push(u32::try_from(ty.unwrap().params().len()).unwrap());
+                }
+            }
+            if let wasmparser::Payload::FunctionSection(functions) = payload {
+                function = functions.into_iter().next().map(Result::unwrap);
+            }
+        }
+        let first = params[usize::try_from(function.unwrap()).unwrap()];
+        for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
+            let wasmparser::Payload::CodeSectionEntry(entry) = payload.unwrap() else { continue };
+            let mut floats = std::collections::BTreeSet::new();
+            let mut index = first;
+            for local in entry.get_locals_reader().unwrap() {
+                let (count, ty) = local.unwrap();
+                if ty == wasmparser::ValType::F64 {
+                    floats.extend(index..index.checked_add(count).unwrap());
+                }
+                index = index.checked_add(count).unwrap();
+            }
+            for op in entry.get_operators_reader().unwrap() {
+                if let wasmparser::Operator::LocalGet { local_index } | wasmparser::Operator::LocalSet { local_index } | wasmparser::Operator::LocalTee { local_index } = op.unwrap() {
+                    floats.remove(&local_index);
+                }
+            }
+            assert!(floats.is_empty(), "種 {seed}: 使わない f64 の局所変数 {floats:?} {:?}", block.effects.iter().filter_map(|e| if let sake_ssa::ir::Effect::X87(s) = e { Some(s.op.get()) } else { None }).collect::<Vec<_>>());
+            checked = checked.wrapping_add(1);
+        }
+    }
+    assert!(checked > 300, "確かめた module が {checked} 個");
+}

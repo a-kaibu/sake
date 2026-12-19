@@ -391,6 +391,7 @@ sake-wasm::differential tier::sse_blocks_run_the_same_as_the_reference_in_the_op
 sake-wasm::differential tier::the_fast_path_bases_are_read_once_per_block
 sake-wasm::differential tier::x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier
 sake-wasm::differential x87::x87_loops_run_the_same_as_the_reference
+sake-wasm::differential x87::x87_modules_declare_only_used_float_locals
 sake-wasm::differential x87::x87_pushes_onto_a_full_stack_fault_like_the_reference
 sake-wasm::differential x87::x87_range_edges_stay_in_the_optimizing_tier
 sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more

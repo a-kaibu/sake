@@ -41,17 +41,17 @@ main  v70 = select v67 ? v68 : v69
 effect 0: store W32 [v10] = v1
 effect 1: x87 wait
 effect 2: load W32 [v10]
-effect 3: x87 Load(Int(MemRef { seg: Flat, base: Some(Esp), index: None, disp: 4294967288, addr: A32 }, I32)) src v13 v11 at v11 flags v11
-effect 4: x87 Arith { op: Mul, src: St(0) } src v11 v11 at v11 flags v11
-effect 5: x87 Arith { op: Div, src: St(2) } src v11 v11 at v11 flags v11
-effect 6: x87 ArithTo { op: Add, dst: 1, pop: true } src v11 v11 at v11 flags v11
-effect 7: x87 Store { dst: Real(MemRef { seg: Flat, base: Some(Esp), index: None, disp: 4294967280, addr: A32 }, F64), pop: false, truncate: false } src v11 v11 at v19 flags v11
+effect 3: x87 Lifted(Load(Int(MemRef { seg: Flat, base: Some(Esp), index: None, disp: 4294967288, addr: A32 }, I32))) src v13 v11 at v11 flags v11
+effect 4: x87 Lifted(Arith { op: Mul, src: St(0) }) src v11 v11 at v11 flags v11
+effect 5: x87 Lifted(Arith { op: Div, src: St(2) }) src v11 v11 at v11 flags v11
+effect 6: x87 Lifted(ArithTo { op: Add, dst: 1, pop: true }) src v11 v11 at v11 flags v11
+effect 7: x87 Lifted(Store { dst: Real(MemRef { seg: Flat, base: Some(Esp), index: None, disp: 4294967280, addr: A32 }, F64), pop: false, truncate: false }) src v11 v11 at v19 flags v11
 effect 8: x87 wait
 effect 9: load 8 bytes [v19]
 effect 10: lane 0 of effect 9
 effect 11: lane 1 of effect 9
-effect 12: x87 Load(Real(MemRef { seg: Flat, base: Some(Esp), index: None, disp: 4294967280, addr: A32 }, F64)) src v21 v22 at v11 flags v11
-effect 13: x87 Store { dst: St(0), pop: true, truncate: false } src v11 v11 at v11 flags v11
+effect 12: x87 Lifted(Load(Real(MemRef { seg: Flat, base: Some(Esp), index: None, disp: 4294967280, addr: A32 }, F64))) src v21 v22 at v11 flags v11
+effect 13: x87 Lifted(Store { dst: St(0), pop: true, truncate: false }) src v11 v11 at v11 flags v11
 step 0 (effects 0..1): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v8 eip v12
 step 1 (effects 1..4): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v8 eip v14
 step 2 (effects 4..5): regs [v0 v1 v2 v3 v4 v5 v6 v7] flags v8 eip v15
@@ -451,7 +451,7 @@ stop Branch, end 0x101b
               Select
               I32Or
               I32Store16 m0+280
-              LocalGet { local_index: 112 }
+              LocalGet { local_index: 107 }
               I64ReinterpretF64
               LocalSet { local_index: 104 }
               LocalGet { local_index: 88 }
@@ -604,7 +604,7 @@ stop Branch, end 0x101b
             Select
             I32Or
             I32Store16 m0+280
-            LocalGet { local_index: 112 }
+            LocalGet { local_index: 107 }
             I64ReinterpretF64
             LocalSet { local_index: 104 }
             LocalGet { local_index: 88 }
@@ -764,7 +764,7 @@ stop Branch, end 0x101b
           Select
           I32Or
           I32Store16 m0+280
-          LocalGet { local_index: 112 }
+          LocalGet { local_index: 107 }
           I64ReinterpretF64
           LocalSet { local_index: 104 }
           LocalGet { local_index: 88 }
@@ -951,7 +951,7 @@ stop Branch, end 0x101b
             Select
             I32Or
             I32Store16 m0+280
-            LocalGet { local_index: 112 }
+            LocalGet { local_index: 107 }
             I64ReinterpretF64
             LocalSet { local_index: 104 }
             LocalGet { local_index: 88 }
@@ -1055,11 +1055,11 @@ stop Branch, end 0x101b
 >     LocalSet { local_index: 24 }
 >     LocalGet { local_index: 24 }
 >     F64ConvertI32S
->     LocalSet { local_index: 114 }
+>     LocalSet { local_index: 108 }
 >     LocalGet { local_index: 94 }
 >     I32Eqz
 >     If { blockty: Empty }
-        LocalGet { local_index: 114 }
+        LocalGet { local_index: 108 }
         I64ReinterpretF64
         LocalSet { local_index: 104 }
         LocalGet { local_index: 88 }
@@ -1234,11 +1234,11 @@ stop Branch, end 0x101b
         I32Const { value: 4 }
         Return
       End
->     LocalGet { local_index: 114 }
->     LocalGet { local_index: 114 }
+>     LocalGet { local_index: 108 }
+>     LocalGet { local_index: 108 }
 >     F64Mul
->     LocalSet { local_index: 115 }
->     LocalGet { local_index: 115 }
+>     LocalSet { local_index: 109 }
+>     LocalGet { local_index: 109 }
 >     I64ReinterpretF64
 >     I64Const { value: 9223372036854775807 }
 >     I64And
@@ -1246,13 +1246,13 @@ stop Branch, end 0x101b
 >     I64Sub
 >     I64Const { value: 9214364837600034815 }
 >     I64LtU
->     LocalGet { local_index: 115 }
+>     LocalGet { local_index: 109 }
 >     F64Const { value: Ieee64(0) }
 >     F64Eq
->     LocalGet { local_index: 114 }
+>     LocalGet { local_index: 108 }
 >     F64Const { value: Ieee64(0) }
 >     F64Eq
->     LocalGet { local_index: 114 }
+>     LocalGet { local_index: 108 }
 >     F64Const { value: Ieee64(0) }
 >     F64Eq
 >     I32Or
@@ -1260,7 +1260,7 @@ stop Branch, end 0x101b
 >     I32Or
 >     I32Eqz
 >     If { blockty: Empty }
-        LocalGet { local_index: 114 }
+        LocalGet { local_index: 108 }
         I64ReinterpretF64
         LocalSet { local_index: 104 }
         LocalGet { local_index: 88 }
@@ -1435,11 +1435,11 @@ stop Branch, end 0x101b
         I32Const { value: 4 }
         Return
       End
->     LocalGet { local_index: 115 }
+>     LocalGet { local_index: 109 }
 >     LocalGet { local_index: 106 }
 >     F64Div
->     LocalSet { local_index: 116 }
->     LocalGet { local_index: 116 }
+>     LocalSet { local_index: 110 }
+>     LocalGet { local_index: 110 }
 >     I64ReinterpretF64
 >     I64Const { value: 9223372036854775807 }
 >     I64And
@@ -1447,17 +1447,17 @@ stop Branch, end 0x101b
 >     I64Sub
 >     I64Const { value: 9214364837600034815 }
 >     I64LtU
->     LocalGet { local_index: 116 }
+>     LocalGet { local_index: 110 }
 >     F64Const { value: Ieee64(0) }
 >     F64Eq
->     LocalGet { local_index: 115 }
+>     LocalGet { local_index: 109 }
 >     F64Const { value: Ieee64(0) }
 >     F64Eq
 >     I32And
 >     I32Or
 >     I32Eqz
 >     If { blockty: Empty }
-        LocalGet { local_index: 115 }
+        LocalGet { local_index: 109 }
         I64ReinterpretF64
         LocalSet { local_index: 104 }
         LocalGet { local_index: 88 }
@@ -1594,10 +1594,10 @@ stop Branch, end 0x101b
         I32Const { value: 3 }
         I32Store m0+420
         I32Const { value: 0 }
-        LocalGet { local_index: 114 }
+        LocalGet { local_index: 108 }
         F64Store m0+424
         I32Const { value: 0 }
-        LocalGet { local_index: 114 }
+        LocalGet { local_index: 108 }
         I64ReinterpretF64
         I64Store m0+432
         I32Const { value: 0 }
@@ -1638,10 +1638,10 @@ stop Branch, end 0x101b
         Return
       End
 >     LocalGet { local_index: 105 }
->     LocalGet { local_index: 116 }
+>     LocalGet { local_index: 110 }
 >     F64Add
->     LocalSet { local_index: 117 }
->     LocalGet { local_index: 117 }
+>     LocalSet { local_index: 111 }
+>     LocalGet { local_index: 111 }
 >     I64ReinterpretF64
 >     I64Const { value: 9223372036854775807 }
 >     I64And
@@ -1649,13 +1649,13 @@ stop Branch, end 0x101b
 >     I64Sub
 >     I64Const { value: 9214364837600034815 }
 >     I64LtU
->     LocalGet { local_index: 117 }
+>     LocalGet { local_index: 111 }
 >     F64Const { value: Ieee64(0) }
 >     F64Eq
 >     I32Or
 >     I32Eqz
 >     If { blockty: Empty }
-        LocalGet { local_index: 116 }
+        LocalGet { local_index: 110 }
         I64ReinterpretF64
         LocalSet { local_index: 104 }
         LocalGet { local_index: 88 }
@@ -1792,7 +1792,7 @@ stop Branch, end 0x101b
         I32Const { value: 4 }
         I32Store m0+420
         I32Const { value: 0 }
-        LocalGet { local_index: 115 }
+        LocalGet { local_index: 109 }
         F64Store m0+424
         I32Const { value: 0 }
         LocalGet { local_index: 106 }
@@ -1835,7 +1835,7 @@ stop Branch, end 0x101b
         I32Const { value: 4 }
         Return
       End
->     LocalGet { local_index: 117 }
+>     LocalGet { local_index: 111 }
 >     I64ReinterpretF64
 >     LocalSet { local_index: 103 }
 >     Block { blockty: Empty }
@@ -1885,7 +1885,7 @@ stop Branch, end 0x101b
         I32Const { value: 1 }
         I32Eq
         If { blockty: Empty }
-          LocalGet { local_index: 117 }
+          LocalGet { local_index: 111 }
           I64ReinterpretF64
           LocalSet { local_index: 104 }
           LocalGet { local_index: 88 }
@@ -1933,7 +1933,7 @@ stop Branch, end 0x101b
           Select
           I32Or
           I32Store16 m0+280
-          LocalGet { local_index: 116 }
+          LocalGet { local_index: 110 }
           I64ReinterpretF64
           LocalSet { local_index: 104 }
           LocalGet { local_index: 88 }
@@ -2013,7 +2013,7 @@ stop Branch, end 0x101b
           LocalGet { local_index: 105 }
           F64Store m0+424
           I32Const { value: 0 }
-          LocalGet { local_index: 116 }
+          LocalGet { local_index: 110 }
           I64ReinterpretF64
           I64Store m0+432
           I32Const { value: 0 }
@@ -2057,7 +2057,7 @@ stop Branch, end 0x101b
         I32Const { value: 2 }
         I32Eq
         If { blockty: Empty }
-          LocalGet { local_index: 117 }
+          LocalGet { local_index: 111 }
           I64ReinterpretF64
           LocalSet { local_index: 104 }
           LocalGet { local_index: 88 }
@@ -2105,7 +2105,7 @@ stop Branch, end 0x101b
           Select
           I32Or
           I32Store16 m0+280
-          LocalGet { local_index: 116 }
+          LocalGet { local_index: 110 }
           I64ReinterpretF64
           LocalSet { local_index: 104 }
           LocalGet { local_index: 88 }
@@ -2268,7 +2268,7 @@ stop Branch, end 0x101b
         I32Const { value: 8 }
         Call { function_index: 0 }
         If { blockty: Empty }
-          LocalGet { local_index: 117 }
+          LocalGet { local_index: 111 }
           I64ReinterpretF64
           LocalSet { local_index: 104 }
           LocalGet { local_index: 88 }
@@ -2316,7 +2316,7 @@ stop Branch, end 0x101b
           Select
           I32Or
           I32Store16 m0+280
-          LocalGet { local_index: 116 }
+          LocalGet { local_index: 110 }
           I64ReinterpretF64
           LocalSet { local_index: 104 }
           LocalGet { local_index: 88 }
@@ -2459,7 +2459,7 @@ stop Branch, end 0x101b
 >     I32Or
 >     I32Eqz
 >     If { blockty: Empty }
-        LocalGet { local_index: 117 }
+        LocalGet { local_index: 111 }
         I64ReinterpretF64
         LocalSet { local_index: 104 }
         LocalGet { local_index: 88 }
@@ -2507,7 +2507,7 @@ stop Branch, end 0x101b
         Select
         I32Or
         I32Store16 m0+280
-        LocalGet { local_index: 116 }
+        LocalGet { local_index: 110 }
         I64ReinterpretF64
         LocalSet { local_index: 104 }
         LocalGet { local_index: 88 }
@@ -2624,7 +2624,7 @@ stop Branch, end 0x101b
       End
 >     LocalGet { local_index: 103 }
 >     F64ReinterpretI64
->     LocalSet { local_index: 118 }
+>     LocalSet { local_index: 112 }
 >     LocalGet { local_index: 81 }
 >     I32Const { value: 4096 }
 >     I32Eq
@@ -2643,9 +2643,9 @@ stop Branch, end 0x101b
         LocalSet { local_index: 84 }
         LocalSet { local_index: 10 }
         LocalSet { local_index: 3 }
-        LocalGet { local_index: 117 }
-        LocalGet { local_index: 118 }
-        LocalSet { local_index: 112 }
+        LocalGet { local_index: 111 }
+        LocalGet { local_index: 112 }
+        LocalSet { local_index: 107 }
         LocalSet { local_index: 105 }
         I32Const { value: 0 }
         LocalSet { local_index: 91 }
@@ -2661,7 +2661,7 @@ stop Branch, end 0x101b
         LocalSet { local_index: 1 }
         Br { relative_depth: 1 }
       End
->     LocalGet { local_index: 117 }
+>     LocalGet { local_index: 111 }
 >     I64ReinterpretF64
 >     LocalSet { local_index: 104 }
 >     LocalGet { local_index: 88 }
@@ -2709,7 +2709,7 @@ stop Branch, end 0x101b
 >     Select
 >     I32Or
 >     I32Store16 m0+280
->     LocalGet { local_index: 118 }
+>     LocalGet { local_index: 112 }
 >     I64ReinterpretF64
 >     LocalSet { local_index: 104 }
 >     LocalGet { local_index: 88 }
@@ -2881,7 +2881,7 @@ stop Branch, end 0x101b
       Select
       I32Or
       I32Store16 m0+280
-      LocalGet { local_index: 112 }
+      LocalGet { local_index: 107 }
       I64ReinterpretF64
       LocalSet { local_index: 104 }
       LocalGet { local_index: 88 }

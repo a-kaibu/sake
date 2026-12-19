@@ -219,7 +219,7 @@ pub(super) const fn sets_c1(op: X87) -> SetsC1 {
 /// 命令が作る新しい値の局所変数の数 (f64、丸めの方向を置く i32)。
 ///
 /// # 契約
-/// - 後: 速い経路の命令 `op` が使う新しい f64 の局所変数 (積む値・結果・メモリの相手) と i32 の局所変数 (FIST・FRNDINT の RC) の数
+/// - 後: 速い経路の命令 `op` が使う新しい f64 の局所変数 (積む値・結果・メモリの相手・FIST の丸めた値) と i32 の局所変数 (FIST・FRNDINT の RC) の数
 pub(super) const fn fresh(op: X87) -> (u32, u32) {
     match op {
         X87::Load(Operand::St(_)) => (0, 0),
@@ -227,7 +227,8 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
         X87::Unary(Unary::Round) => (1, 1),
         X87::Arith { op: _, src } => (memory(src).saturating_add(1), 0),
         X87::Compare { src, .. } => (memory(src), 0),
-        X87::Store { dst: Operand::Int(..), truncate: false, .. } => (0, 1),
+        X87::Store { dst: Operand::Int(..), truncate: false, .. } => (1, 1),
+        X87::Store { dst: Operand::Int(..), truncate: true, .. } => (1, 0),
         X87::Store { .. } => (0, 0),
         X87::StorePopQuiet(_) | X87::CompareFlags { .. } | X87::Test | X87::Exchange(_) | X87::StoreStatus(_) | X87::StoreControl(_) | X87::LoadControl(_) | X87::Wait | X87::Nop => (0, 0),
         X87::Examine | X87::Trig(_) | X87::Math(_) | X87::Scale | X87::Extract | X87::Remainder { .. } | X87::Free { .. } | X87::IncrementTop | X87::DecrementTop => (0, 0),
@@ -261,9 +262,11 @@ pub(super) struct Plan {
 /// ブロック `block` の x87 の見通し (`loops` は周を繰り返しうるか)。
 ///
 /// # 契約
-/// - 後: 作用を順に Track::apply で追った入口の形の前提・書く欄・周の終わりの状態・局所変数の数。スタックの誤りで必ず抜ける命令の後は見ない。周を繰り返せるのは、loops で、必ず抜けず、終わりの off が 0 のとき @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+/// - 後: 作用を順に Track::apply で追った入口の形の前提・書く欄・周の終わりの状態・局所変数の数。スタックの誤りか遅延した C1 の FNSTSW で必ず抜ける命令の後は見ない。周を繰り返せるのは、loops で、必ず抜けず、終わりの off が 0 のとき @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
 pub(super) fn plan(block: &Block, loops: bool) -> Plan {
     let mut plan = Plan { any: false, needs: Needs::default(), loopable: true, end: Track::START, values: 0, rcs: 0, status: false, ip: false, control: false };
+    // C1 が丸めた命令に遅延しているか (周の入口では状態の記憶の番号で、FNSTSW は番号を見て抜ける)。
+    let mut lazy_c1 = false;
     for effect in &block.effects {
         let Effect::X87(step) = *effect else {
             plan.any |= matches!(effect, Effect::X87Wait);
@@ -274,7 +277,8 @@ pub(super) fn plan(block: &Block, loops: bool) -> Plan {
             continue;
         }
         let op = step.op.get();
-        if !plan.end.apply(step.op.moves(), loops, &mut plan.needs) {
+        // FNSTSW は、C1 が前の命令の丸めに遅延していれば必ず抜ける (calc.rs の x87_status_word)。
+        if !plan.end.apply(step.op.moves(), loops, &mut plan.needs) || (lazy_c1 && matches!(op, X87::StoreStatus(_))) {
             plan.end.dead = true;
             plan.loopable = false;
             continue;
@@ -284,7 +288,14 @@ pub(super) fn plan(block: &Block, loops: bool) -> Plan {
         plan.rcs = plan.rcs.saturating_add(rcs);
         match sets_c1(op) {
             SetsC1::Kept => {}
-            SetsC1::Zero | SetsC1::Rounded => plan.status = true,
+            SetsC1::Zero => {
+                plan.status = true;
+                lazy_c1 = false;
+            }
+            SetsC1::Rounded => {
+                plan.status = true;
+                lazy_c1 = true;
+            }
         }
         plan.status |= matches!(op, X87::Compare { .. } | X87::Test);
         if !op.control() {

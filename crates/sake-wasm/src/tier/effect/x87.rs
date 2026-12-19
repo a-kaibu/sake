@@ -104,7 +104,7 @@ impl Tier<'_> {
     /// - 後: 周の中で書いた値の局所変数、書いていなければ欄の home
     fn x87_st(&self, track: &Track, i: u8) -> u32 {
         let slot = track.slot(i);
-        let home = self.x87.locals.home.get(slot).copied().unwrap_or(self.x87.locals.real);
+        let home = self.x87.locals.home.get(slot).copied().unwrap_or(u32::MAX);
         track.value.get(slot).copied().flatten().unwrap_or(home)
     }
 
@@ -352,13 +352,13 @@ impl Tier<'_> {
                     self.x87_mode(Mode::Precise, before, step);
                     Second::Rc(self.x87_rc())
                 };
-                self.x87_rounded(value, rc);
+                let real = self.x87_fresh();
+                self.x87_rounded(value, rc, real);
                 let (low, high) = match integer {
                     Integer::I16 => (-32_768.0, 32_767.0),
                     Integer::I32 => (-2_147_483_648.0, 2_147_483_647.0),
                     Integer::I64 => (-9_223_372_036_854_775_808.0, 9_223_372_036_854_774_784.0),
                 };
-                let real = l.real;
                 self.op(Instruction::LocalGet(real));
                 self.op(Instruction::F64Const(low.into()));
                 self.op(Instruction::F64Ge);
@@ -382,7 +382,7 @@ impl Tier<'_> {
                     }
                 }
             }
-            // 持ち上げない形 (80 ビット・BCD) と ST(i) は来ない (handled)。来れば命令の前で抜ける。
+            // 持ち上げない形 (80 ビット・BCD) は Lifted が包まず、ST(i) は呼ぶ側が分ける。来れば命令の前で抜ける。
             Operand::Real(_, Real::F80) | Operand::Bcd(_) | Operand::St(_) => {
                 self.exit(before, step, Code::Interpret);
                 Bytes::Quad(wide)
@@ -390,13 +390,12 @@ impl Tier<'_> {
         }
     }
 
-    /// f64 の局所変数 `value` を丸めの方向 `rc` で整数へ丸めた値を作業用の f64 (real) へ置く。
+    /// f64 の局所変数 `value` を丸めの方向 `rc` で整数へ丸めた値を f64 の局所変数 `real` へ置く。
     ///
     /// # 契約
     /// - 後: RC 0 は最も近い偶数、1 は下、2 は上、3 は 0 へ向けて丸めた値を real へ置く命令を足す
     /// - 変える: self.code
-    fn x87_rounded(&mut self, value: u32, rc: Second) {
-        let real = self.x87.locals.real;
+    fn x87_rounded(&mut self, value: u32, rc: Second, real: u32) {
         self.op(Instruction::LocalGet(value));
         self.op(match rc {
             Second::Fixed(3) => Instruction::F64Trunc,

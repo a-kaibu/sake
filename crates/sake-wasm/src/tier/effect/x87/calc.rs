@@ -197,9 +197,7 @@ impl Tier<'_> {
             Unary::Round => {
                 self.x87_mode(Mode::Precise, before, step);
                 let rc = Second::Rc(self.x87_rc());
-                self.x87_rounded(a, rc);
-                self.op(Instruction::LocalGet(self.x87.locals.real));
-                self.op(Instruction::LocalSet(value));
+                self.x87_rounded(a, rc, value);
                 next.c1 = C1::Lazy { op: LazyC1::Round, a, b: rc };
             }
         }

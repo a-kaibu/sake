@@ -40,9 +40,11 @@ impl Layout {
         let float_count = if has_floats { crate::emit::FLOAT_LOCALS.saturating_mul(2) } else { 0 };
         let plan = xmm::plan(block, floats.saturating_add(float_count));
         let x87_wide = floats.saturating_add(float_count).saturating_add(plan.count).saturating_add(plan.vector_count);
-        let x87_reals = if x87.any { x87::Locals::reals(x87.values) } else { 0 };
+        // home を持つのは、入口で読む欄と、周を繰り返すなら周の中で書く欄 (周の終わりに home へ写す) だけ。
+        let homes = x87.needs.loaded | if x87.loopable { x87.needs.written } else { 0 };
+        let x87_reals = if x87.any { x87::Locals::reals(x87.values, homes) } else { 0 };
         let x87_wides = if x87.any { x87::I64_LOCALS } else { 0 };
-        let locals = x87::Locals::new(ENTRY.saturating_add(base_i32), x87_wide, x87_wide.saturating_add(x87_wides));
+        let locals = x87::Locals::new(ENTRY.saturating_add(base_i32), x87_wide, x87_wide.saturating_add(x87_wides), homes);
         Layout { has_floats, i32_locals, floats, fast_mxcsr, xmm: plan, x87: locals, x87_wides, x87_reals }
     }
 }

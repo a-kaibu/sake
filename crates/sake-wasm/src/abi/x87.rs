@@ -56,7 +56,7 @@ pub fn decode_x87(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<()> {
         0 => {}
         code => {
             let up = sake_cpu::fpu::LazyC1::from_code(code)?.up(long(X87_C1_A)?, long(X87_C1_B)?);
-            status = (status & !sake_cpu::fpu::C1) | if up { sake_cpu::fpu::C1 } else { 0 };
+            status = if up { status | sake_cpu::fpu::C1 } else { status & !sake_cpu::fpu::C1 };
         }
     }
     let parts = sake_cpu::fpu::Parts {

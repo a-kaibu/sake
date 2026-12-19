@@ -43,12 +43,11 @@ pub(in crate::tier) struct Locals {
     pub(in crate::tier) c1_b: u32,
     /// 作業用の i64。
     pub(in crate::tier) wide: [u32; 2],
-    /// 相対の欄ごとの周の入口の値 (f64)。
+    /// 相対の欄ごとの周の入口の値 (f64)。入口で読む欄と、周を繰り返すなら周の中で書く欄だけが局所変数を持つ。ほかの欄は
+    /// `u32::MAX` (読まない。読めば module の検証で落ちる)。
     pub(in crate::tier) home: [u32; 8],
     /// 新しい値の f64 の最初。
     pub(in crate::tier) value_first: u32,
-    /// 作業用の f64。
-    pub(in crate::tier) real: u32,
 }
 
 /// i32 の局所変数の数 (RC を除く)。
@@ -57,14 +56,22 @@ pub(in crate::tier) const I32_LOCALS: u32 = 13;
 pub(in crate::tier) const I64_LOCALS: u32 = 4;
 
 impl Locals {
-    /// i32 を `int` から、i64 を `wide` から、f64 を `real` から並べる。
+    /// i32 を `int` から、i64 を `wide` から、f64 を `real` から並べる (home を持つのは `homes` のビットの欄だけ)。
     ///
     /// # 契約
-    /// - 後: i32 を int から I32_LOCALS + rcs 個、i64 を wide から I64_LOCALS 個、f64 を real から 9 + values 個
-    pub(in crate::tier) fn new(int: u32, wide: u32, real: u32) -> Locals {
+    /// - 後: i32 を int から I32_LOCALS + rcs 個、i64 を wide から I64_LOCALS 個、f64 を real から homes の欄の home、新しい値の順に Locals::reals 個
+    pub(in crate::tier) fn new(int: u32, wide: u32, real: u32, homes: u8) -> Locals {
         let i = |n: u32| int.saturating_add(n);
         let w = |n: u32| wide.saturating_add(n);
         let r = |n: u32| real.saturating_add(n);
+        let mut home = [u32::MAX; 8];
+        let mut next = real;
+        for (slot, at) in (0u32..).zip(&mut home) {
+            if homes & (1u8 << slot) != 0 {
+                *at = next;
+                next = next.saturating_add(1);
+            }
+        }
         Locals {
             top: i(0),
             sw: i(1),
@@ -80,18 +87,17 @@ impl Locals {
             c1_a: w(0),
             c1_b: w(1),
             wide: [w(2), w(3)],
-            home: [r(0), r(1), r(2), r(3), r(4), r(5), r(6), r(7)],
-            real: r(8),
-            value_first: r(9),
+            home,
+            value_first: r(homes.count_ones()),
         }
     }
 
     /// f64 の局所変数の数。
     ///
     /// # 契約
-    /// - 後: 9 + values
-    pub(in crate::tier) const fn reals(values: u32) -> u32 {
-        values.saturating_add(9)
+    /// - 後: homes の欄の数 + values
+    pub(in crate::tier) const fn reals(values: u32, homes: u8) -> u32 {
+        values.saturating_add(homes.count_ones())
     }
 }
 
@@ -262,7 +268,7 @@ impl Tier<'_> {
         let l = self.x87.locals;
         let [at_local, sexp, exp, zero] = l.tmp;
         let sig = l.wide[0];
-        let home = l.home.get(usize::try_from(slot).unwrap_or(usize::MAX)).copied().unwrap_or(l.real);
+        let home = l.home.get(usize::try_from(slot).unwrap_or(usize::MAX)).copied().unwrap_or(u32::MAX);
         self.x87_reg_at(slot);
         self.op(Instruction::LocalTee(at_local));
         self.op(Instruction::I64Load(state(abi::X87, 3)));
@@ -436,7 +442,7 @@ impl Tier<'_> {
             self.op(Instruction::I32Eqz);
             self.op(Instruction::If(BlockType::Empty));
             for slot in carried {
-                let home = l.home.get(usize::try_from(slot).unwrap_or(usize::MAX)).copied().unwrap_or(l.real);
+                let home = l.home.get(usize::try_from(slot).unwrap_or(usize::MAX)).copied().unwrap_or(u32::MAX);
                 self.x87_store_slot(slot, home);
             }
             self.op(Instruction::End);
