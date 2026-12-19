@@ -27,6 +27,7 @@ mod evidence;
 mod exceptions;
 mod fast;
 mod guest;
+mod guests;
 mod jit;
 mod ledger;
 mod lifetime;

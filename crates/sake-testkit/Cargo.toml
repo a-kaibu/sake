@@ -11,6 +11,8 @@ build = "build.rs"
 
 [build-dependencies]
 sake-guestbuild.workspace = true
+serde.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true

@@ -29,7 +29,7 @@ const RUN: &str = "crates/sake/src/run.rs";
 const RECORD: &str = "crates/sake/src/win/kernel32/seh/mod.rs";
 const DISPATCH: &str = "crates/sake/src/win/kernel32/seh/dispatch.rs";
 const OPS: &str = "crates/sake-wasm/src/emit/ops.rs";
-const WINDOWS: &str = "scripts/ci/windows.sh";
+const WINDOWS: &str = crate::guests::GUESTS_TOML;
 const HARNESS: &str = "checks/x86-oracle/src/lib.rs";
 const ORACLE: &str = "checks/x86-oracle/tests/oracle/sse.rs";
 const INST: &str = "crates/sake-cpu/src/inst.rs";
@@ -44,7 +44,7 @@ const KEEPS: [(&str, &str, &str); 16] = [
     (RECORD, "            Detail::Simd { mxcsr } => Some((0, mxcsr)),", "#XM の記録の引数が Windows (0 と MXCSR) と違う"),
     (DISPATCH, "        if decode(cpu, &bytes).is_none() {", "ハンドラが予約のビットの立った MXCSR で続けても、例外にせずに続ける"),
     (OPS, "        Op::X87(_) | Op::Sse(_) => e.exit(Code::Interpret, eip),", "翻訳したブロックが XMM と MXCSR を持たずに SSE の命令を実行する"),
-    (WINDOWS, "[xmunhandled]=3221226165", "処理されなかった #XM の終了コードを実機と比べない"),
+    (WINDOWS, "(`guest/xmunhandled.c`)。\"\ngolden = true\nexit = 3221226165\n", "処理されなかった #XM の終了コードを実機と比べない"),
     (HARNESS, "    static RESUME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };", "差分試験の SIGFPE の飛ぶ先をプロセスで一つにし、並んで走る試験が互いに書き換える"),
     (ORACLE, "fn sse_unmasked_exceptions_match_the_cpu(", "隠していない例外 (#XM) の振る舞いを実機と比べない"),
     (ORACLE, "    let loose = approximate(&op) && !intel();", "Intel の CPU の上でも近似の値を誤差の範囲で比べ、表が Intel の値と違っても気づかない (exact-on-intel)"),
@@ -129,7 +129,7 @@ fn translated(repo: &mut Repo) {
 
 /// 自己試験: 処理されなかった #XM の終了コードを比べない。
 fn unchecked_exit(repo: &mut Repo) {
-    repo.edit(WINDOWS, |text| text.replace(&[" [xmunhandled]=", "3221226165"].concat(), ""));
+    repo.edit(WINDOWS, |text| text.replace(&["golden = true\nexit = ", "3221226165\n"].concat(), "golden = true\n"));
 }
 
 /// 自己試験: SIGFPE の飛ぶ先をプロセスで一つにする。

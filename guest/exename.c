@@ -1,6 +1,6 @@
 /*
  * ASCII でない実行ファイルの名前の縦断シナリオ。CI は guest の実行ファイルを "naïve_é.exe" (1252 で 0xEF・0xE9) の
- * 名前に写して動かす (scripts/ci/windows.sh の names)。日本語の体験版の実行ファイルの名前も同じ道で ANSI になる。
+ * 名前に写して動かす (guest/guests.toml の file)。日本語の体験版の実行ファイルの名前も同じ道で ANSI になる。
  *
  * - GetModuleFileNameA(NULL)・GetCommandLineA・GetStartupInfoA の lpTitle の、最後の \ の後のバイト (ディレクトリは
  *   Windows 実機と sake で違うので書かない。コマンド行は閉じる " の前まで)。

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use crate::guests::GUESTS_TOML;
 use crate::{Repo, Report, Rule};
 
 /// Kani の証明。
@@ -54,55 +55,41 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
 
 const WINDOWS_SH: &str = "scripts/ci/windows.sh";
 
-/// Bash では後の代入が有効になる。検査した一覧が上書きされないよう、定義は一度だけにする。
-fn windows_array<'a>(repo: &'a Repo, report: &mut Report, declaration: &str) -> &'a str {
-    let name = declaration.strip_prefix("declare -A ").unwrap_or(declaration);
-    let mut values = None;
-    for (at, line) in repo.text(WINDOWS_SH).lines().enumerate() {
-        let Some((key, array)) = line.trim().split_once("=(") else {
-            continue;
-        };
-        if key != declaration && key != name {
-            continue;
-        }
-        if key != declaration {
-            report.add(WINDOWS_SH, at.saturating_add(1), format!("{name} は {declaration}=(...) で定義する"));
-        }
-        if values.replace(array.trim_end_matches(')')).is_some() {
-            report.add(WINDOWS_SH, at.saturating_add(1), format!("{name} の定義が重複している"));
-        }
-    }
-    values.unwrap_or_default()
-}
-
-/// 全ての golden が Windows 実機の比較の一覧にある。
+/// 全ての golden が Windows 実機の比較の一覧 (guest/guests.toml の golden) にある。
 pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(crate::rules::CI).contains(&format!("run: {WINDOWS_SH}")) {
         report.add(crate::rules::CI, 1, format!("CI の Windows のジョブが {WINDOWS_SH} を走らせていない"));
     }
-    let listed: Vec<&str> = windows_array(repo, report, "guests").split_whitespace().collect();
+    if !repo.text(WINDOWS_SH).contains(LIST_CALL) {
+        report.add(WINDOWS_SH, 1, format!("{LIST_CALL} の一覧を実機で動かしていない"));
+    }
+    let guests = crate::guests::listed(repo, report);
     let goldens: Vec<&str> = repo.under("guest/", ".golden").map(|(path, _)| path).collect();
     if goldens.is_empty() {
         report.add("guest", 1, "Windows 実機の出力 (*.golden) が一つも無い");
     }
     for golden in goldens {
         let name = golden.strip_prefix("guest/").and_then(|name| name.strip_suffix(".golden")).unwrap_or(golden);
-        if !listed.contains(&name) {
-            report.add(golden, 1, format!("{WINDOWS_SH} の guests=(...) に無く、実機の出力と比べていない"));
+        if !guests.iter().any(|(_, guest)| guest.golden && guest.name == name) {
+            report.add(golden, 1, format!("{GUESTS_TOML} で golden = true でなく、実機の出力と比べていない"));
         }
     }
-    let options = windows_array(repo, report, "declare -A options");
+    for (at, guest) in &guests {
+        if guest.golden && !repo.has(&format!("guest/{}.golden", guest.name)) {
+            report.add(GUESTS_TOML, *at, format!("golden = true なのに guest/{}.golden が無い", guest.name));
+        }
+    }
     for name in TRANSLATED_RS.iter().flat_map(|path| western_scenarios(repo.text(path))) {
-        if !options.contains(&format!("[{name}]=\"--codepage 1252\"")) {
-            report.add(WINDOWS_SH, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) の options に --codepage 1252 が無い"));
+        if !guests.iter().any(|(_, guest)| guest.name == name && guest.codepage == Some(1252)) {
+            report.add(GUESTS_TOML, 1, format!("{name} は cargo test で 1252 の設定で動かすが、sake (実ホスト) を codepage = 1252 で動かさない"));
         }
     }
     // Windows 実機 (CI) は、前の実行のプロセスが最後の入力を受けていると SetForegroundWindow を拒む (0)。
     // CI の順で前に入力を送るゲストがあれば、前面を確かめるゲストは先に入力を送ってこのプロセスが最後の入力を
     // 受けたことにする。
     let mut earlier_input = false;
-    for name in &listed {
-        let path = format!("guest/{name}.c");
+    for (_, guest) in guests.iter().filter(|(_, guest)| guest.golden) {
+        let path = format!("guest/{}.c", guest.name);
         let text = repo.text(&path);
         let mut sent = false;
         for (at, line) in text.lines().enumerate() {
@@ -113,13 +100,15 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         }
         earlier_input |= text.contains("SendInput(") || text.contains("take_last_input()");
     }
-    let written = repo.text(GUEST_BIN);
-    for name in listed {
-        if !written.contains(&format!("(\"{name}.exe\", sake_testkit::")) {
-            report.add(GUEST_BIN, 1, format!("{WINDOWS_SH} が実機で動かす {name}.exe を書き出していない"));
-        }
+    if !repo.text(GUEST_BIN).contains(GUEST_BIN_WRITES) {
+        report.add(GUEST_BIN, 1, format!("{WINDOWS_SH} が実機で動かすゲストを sake_testkit::GUESTS から書き出していない"));
     }
 }
+
+/// windows.sh が実機で動かすゲストの一覧を得る呼び出し。
+const LIST_CALL: &str = "--bin sake-guest -- --list";
+/// sake-guest が全てのゲストを書き出す所。
+const GUEST_BIN_WRITES: &str = "sake_testkit::GUESTS.iter().try_for_each(|guest| std::fs::write(dir.join(format!(\"{}.exe\", guest.name)), guest.exe))";
 
 /// 縦断シナリオの翻訳した実行の試験。
 pub(crate) const TRANSLATED_RS: [&str; 2] = ["crates/sake/tests/translated.rs", "crates/sake/tests/translated_api.rs"];

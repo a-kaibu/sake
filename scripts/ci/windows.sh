@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Windows 実機で縦断シナリオのゲストを動かし、guest/<名前>.golden と終了コード (既定は 42、
-# exits に書いたゲストはその値) に一致することを確かめる。guest/<名前>.stderr があれば、標準エラーも
+# Windows 実機で縦断シナリオのゲストを動かし、guest/<名前>.golden と終了コード (guest/guests.toml の
+# exit、既定は 42) に一致することを確かめる。guest/<名前>.stderr があれば、標準エラーも
 # それと比べる。続けて同じ実行ファイルを sake (実ホスト) でも動かし、同じ結果になることを
 # 確かめる。CI の実機には windows-2025 の測定差分を適用し、sake の実ホスト・偽ホスト
 # (cargo test) は共に元の golden と完全一致することを求める。
@@ -11,19 +11,25 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-# 実機と比べるゲスト。guest/ の全ての .golden がここにある (sake-lint の golden-on-windows)。
-guests=(headless window gdi audio dsound input gui ddraw ddflip ddpal dddc ddlock ddkey ddclip ddcaps ddenum ddquery ddsurfq ddmode ddrest ddlegacy ddobj ddver ddover ddstretch gdihatch gdipat gdiblend gditrans gdimask gdiplg gdigrad gdistr gdiline gdicurve gdiellsweep gdipoly gdiround gdiframe gdibits gdistretch gditodev gdiget gdirect gdiarc gdirgn gdirgn2 gdiellrgn gdiclip gdifont gdifont0 gdidraw gditext compute tls critsec dll x87 crt slots process environ crtstart seek cp932 stdio rawread printf threadexit jump locale locks atof signal abort amsgexit modules moduleowner classexw mutex clock dynamic mmtimer image owndc keyboard acp mbcs nls version frame sdlwindow screen cursor joystick heap semaphore track capture calendar tangent folders wavetext mfstack mfinvalid mfzero mfdenormal mfoverflow mfunderflow mfinexact seh sehunhandled sehsearch sehrefuse sehdisposition sehsafe sehnoseh sehbottom vmfail addr16 vquery globalmem registry lstr lcdump loadex imgwrite loadstr loadstrw metrics devcaps metricfirst sehunwindro sehbadtarget palette stock icons muldiv atoms spi heapcreate envw rescursor spifirst monitors ctype compcheck procid casemap namedmutex fonts curdir spikrkr windir sse xmunhandled resicon oemchar accel menu coinit timecaps charlower delphiapp suspended affinity krkrboot mixer tickcount tickcount64_native mcistring filesec findfile krkrpaths devbitmap krkrmisc kmisc widefiles wndthread dostime wintext findres dcstate exename menustate setmenu setmenuerr killmenu showframed menuicon createerr iconerr onceadjust oncemetrics oncemenu iconfirst onceinfo oncepopup onceadjustex oncemisc iconadjust oncesetitem onceinput oncedraw oncepeek olepicture dibcaps translateaccel createfont insertmenu fontenum fontselect d3d7enum d3dver d3d7dev d3d7draw d3d7tri d3d7line d3d7fmt d3d7rt d3d7vp d3d7tex d3d7idx d3d7blend d3d7atest d3d7tss d3d7tex32 d3d7xform d3d7vb d3d7ckey d3d7vert d3d7light d3d7zbuf d3d7pv d3d7misc d3d7fog d3d7csv d3d7pvs d3d7sb d3d7clip d3d7dps d3d7load)
-# sake (実ホスト) へ渡すゲストごとの設定。CI の Windows には仮想の音声装置を入れる
-# (scripts/ci/audio-device.ps1) ので、どのゲストも既定の設定 (仮想の装置が一つ) で比べる。
-# CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは
-# 1252 で動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。
-declare -A options=([insertmenu]="--codepage 1252" [createfont]="--codepage 1252" [translateaccel]="--codepage 1252" [dibcaps]="--codepage 1252" [olepicture]="--codepage 1252" [oncepeek]="--codepage 1252" [oncedraw]="--codepage 1252" [onceinput]="--codepage 1252" [oncesetitem]="--codepage 1252" [iconadjust]="--codepage 1252" [oncemisc]="--codepage 1252" [onceadjustex]="--codepage 1252" [oncepopup]="--codepage 1252" [onceinfo]="--codepage 1252" [iconfirst]="--codepage 1252" [oncemenu]="--codepage 1252" [oncemetrics]="--codepage 1252" [onceadjust]="--codepage 1252" [iconerr]="--codepage 1252" [createerr]="--codepage 1252" [menuicon]="--codepage 1252" [showframed]="--codepage 1252" [killmenu]="--codepage 1252" [setmenuerr]="--codepage 1252" [setmenu]="--codepage 1252" [menustate]="--codepage 1252" [filesec]="--codepage 1252" [mcistring]="--codepage 1252" [tickcount]="--codepage 1252" [mixer]="--codepage 1252" [timecaps]="--codepage 1252" [coinit]="--codepage 1252" [menu]="--codepage 1252" [accel]="--codepage 1252" [windir]="--codepage 1252" [acp]="--codepage 1252" [mbcs]="--codepage 1252" [nls]="--codepage 1252" [version]="--codepage 1252" [frame]="--codepage 1252" [sdlwindow]="--codepage 1252" [screen]="--codepage 1252" [cursor]="--codepage 1252" [joystick]="--codepage 1252" [heap]="--codepage 1252" [semaphore]="--codepage 1252" [track]="--codepage 1252" [capture]="--codepage 1252" [calendar]="--codepage 1252" [tangent]="--codepage 1252" [folders]="--codepage 1252" [wavetext]="--codepage 1252" [lcdump]="--codepage 1252" [loadstr]="--codepage 1252" [metrics]="--codepage 1252" [devcaps]="--codepage 1252" [metricfirst]="--codepage 1252" [palette]="--codepage 1252" [stock]="--codepage 1252" [icons]="--codepage 1252" [muldiv]="--codepage 1252" [atoms]="--codepage 1252" [spi]="--codepage 1252" [heapcreate]="--codepage 1252" [envw]="--codepage 1252" [rescursor]="--codepage 1252" [spifirst]="--codepage 1252" [monitors]="--codepage 1252" [ctype]="--codepage 1252" [compcheck]="--codepage 1252" [procid]="--codepage 1252" [casemap]="--codepage 1252" [namedmutex]="--codepage 1252" [curdir]="--codepage 1252" [fonts]="--codepage 1252" [spikrkr]="--codepage 1252" [resicon]="--codepage 1252" [oemchar]="--codepage 1252" [charlower]="--codepage 1252" [delphiapp]="--codepage 1252" [suspended]="--codepage 1252" [affinity]="--codepage 1252" [krkrboot]="--codepage 1252" [findfile]="--codepage 1252" [krkrpaths]="--codepage 1252" [devbitmap]="--codepage 1252" [krkrmisc]="--codepage 1252" [widefiles]="--codepage 1252" [wndthread]="--codepage 1252" [dostime]="--codepage 1252" [wintext]="--codepage 1252" [findres]="--codepage 1252" [dcstate]="--codepage 1252" [exename]="--codepage 1252" [fontenum]="--codepage 1252" [fontselect]="--codepage 1252")
-# 42 以外の終了コードで終わるゲスト (abort は 3、_amsg_exit は 255、mf* は処理されなかった x87 の例外の
-# 番号 STATUS_FLOAT_*、xmunhandled は SSE の例外の STATUS_FLOAT_MULTIPLE_TRAPS)。
-declare -A exits=([abort]=3 [amsgexit]=255 [mfstack]=3221225618 [mfinvalid]=3221225616 [mfzero]=3221225614 [mfdenormal]=3221225616 [mfoverflow]=3221225617 [mfunderflow]=3221225619 [mfinexact]=3221225615 [sehunhandled]=3221225477 [sehsearch]=3221225477 [sehsafe]=3221225477 [sehnoseh]=3221225477 [xmunhandled]=3221226165)
-
 out="target/guest"
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
+# 実機と比べるゲストとその設定は guest/guests.toml だけに書く (sake-guest --list が golden のあるゲストを
+# 一覧の順に、名前・実行ファイルの名前・終了コード・sake のコードページ・標準エラーを比べるかの表で出す)。
+# CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは sake も 1252 で
+# 動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。順は意味を持つ (前のゲストの
+# 入力が後のゲストの前面の判定に効く)。
+guests=()
+declare -A files=() exits=() options=()
+while IFS=$'\t' read -r name file exit codepage _stderr; do
+    guests+=("$name")
+    files[$name]="$file"
+    exits[$name]="$exit"
+    if [ "$codepage" != - ]; then options[$name]="--codepage $codepage"; fi
+done < <(cargo run -q --locked -p sake-testkit --bin sake-guest -- --list)
+if [ "${#guests[@]}" -eq 0 ]; then
+    echo "guest/guests.toml に実機と比べるゲストが無い" >&2
+    exit 1
+fi
 # 実機の終了コードは 32 ビットで読む (bash の $? は下位 8 ビットだけ)。
 cargo build -q --locked -p sake-testkit --bin exit-code
 failed=0
@@ -42,7 +48,7 @@ matches_stdout() {
 check() {
     local who="$1" name="$2" got="$3" code="$4" err="$5"
     local golden="guest/$name.golden"
-    local want="${exits[$name]:-42}"
+    local want="${exits[$name]}"
     # sake (実ホスト) の終了コードは、ホストの都合で下位 8 ビットに切り詰める。
     if [ "$who" != "Windows 実機" ]; then
         want=$((want & 255))
@@ -68,16 +74,13 @@ check() {
     echo "ok        $who $name"
 }
 
-# ASCII でない名前で動かすゲスト (sake の試験も同じ名前を付ける。sake_testkit::EXENAME_FILE)。
-declare -A names=([exename]="naïve_é.exe")
+# 一覧の実行ファイルの名前で動かす (ASCII でない名前のゲストもある。sake の試験も同じ名前を付ける)。
 exe_of() {
     local name="$1"
-    if [ -n "${names[$name]:-}" ]; then
-        cp -f "$out/$name.exe" "$out/${names[$name]}"
-        echo "$out/${names[$name]}"
-    else
-        echo "$out/$name.exe"
+    if [ "${files[$name]}" != "$name.exe" ]; then
+        cp -f "$out/$name.exe" "$out/${files[$name]}"
     fi
+    echo "$out/${files[$name]}"
 }
 
 for name in "${guests[@]}"; do

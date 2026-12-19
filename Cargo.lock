@@ -612,6 +612,8 @@ name = "sake-testkit"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+ "serde",
+ "toml",
 ]
 
 [[package]]
