@@ -12,7 +12,7 @@ use sake_cpu::inst::MemRef;
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use super::Exec;
-use crate::ir::{Bin, Effect, Span, X87Step};
+use crate::ir::{Bin, Effect, Lifted, Span, X87Step};
 
 /// メモリの相手の大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,9 +181,9 @@ impl Exec<'_> {
     /// - 後: 持ち上げる命令なら、(待つ命令がメモリを読むなら待つ確かめと) 読み出しの作用、計算 (書く命令は書く番地つき) の作用を足し、値を返す命令なら EFLAGS の STATUS のビットか AX へ入れて真。持ち上げない命令なら何も足さずに偽 @test(x87_blocks_match_the_reference)
     /// - 変える: self.b, self.next
     pub(super) fn x87(&mut self, op: X87, at: u32, len: u8) -> bool {
-        if !lifted(op) {
+        let Some(lifted) = Lifted::new(op) else {
             return false;
-        }
+        };
         let zero = self.b.c(0);
         let mut offset = zero;
         let src = match read_of(op) {
@@ -215,7 +215,7 @@ impl Exec<'_> {
         };
         // EFLAGS を読むのは FCMOVcc だけ: ほかの命令に入口の EFLAGS を渡すと、遅延したフラグを毎回作ることになる。
         let flags = if matches!(op, X87::MoveIf { .. }) { self.old.flags } else { zero };
-        let step = X87Step { op, at, len, src, offset, addr, flags };
+        let step = X87Step { op: lifted, at, len, src, offset, addr, flags };
         if step.yields() {
             let value = self.b.yielding(Effect::X87(step));
             // 値を返すのは FCOMI の形 (STATUS のビット) と FNSTSW AX (状態語) だけ (X87Step::yields)。

@@ -139,7 +139,7 @@ const X87_FUNCTIONS: [(&str, &str); 7] = [("xok", "Bool"), ("xst", "(_ BitVec 32
 fn x87_store_bits(step: crate::ir::X87Step) -> Option<u32> {
     use sake_cpu::f80::Integer;
     use sake_cpu::inst::x87::{Operand, Real, StatusTo, X87};
-    match step.op {
+    match step.op.get() {
         X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(_, Integer::I32), .. } => Some(32),
         X87::Store { dst: Operand::Real(_, Real::F64) | Operand::Int(_, Integer::I64), .. } => Some(64),
         X87::Store { dst: Operand::Int(_, Integer::I16), .. } | X87::StoreStatus(StatusTo::Mem(_)) | X87::StoreControl(_) => Some(16),

@@ -9,11 +9,94 @@ use sake_cpu::inst::x87::{Operand, StatusTo, X87};
 
 use super::Value;
 
+/// 持ち上げる x87 の命令 ([`crate::lift::x87_lifted`] が真の命令だけ)。作るのは [`Lifted::new`] だけなので、
+/// x87 の作用を受け取る側 (最適化の段) は持ち上げない命令を確かめなくてよい。
+///
+/// ```compile_fail
+/// // 持ち上げない命令 (FNINIT) を、確かめずに包むことはできない。
+/// let _ = sake_ssa::ir::Lifted(sake_cpu::inst::x87::X87::Init);
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lifted(X87);
+
+/// 命令がスタックに施すこと: 読む ST(i) (命令の前の TOP から)、積むか、書く ST(i) (積んだ後の TOP から)、下ろす回数。
+/// 参照実行器の x87 の命令と同じ順 (読む、積む、書く、下ろす)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Moves {
+    /// 読む ST(i)。
+    pub reads: [Option<u8>; 2],
+    /// 積むか。
+    pub push: bool,
+    /// 書く ST(i)。
+    pub writes: [Option<u8>; 2],
+    /// 下ろす回数。
+    pub pops: u8,
+}
+
+/// # 契約
+/// - 拒む: メモリの相手なら `None`
+/// - 後: 相手 `operand` が ST(i) なら i
+const fn st(operand: Operand) -> Option<u8> {
+    match operand {
+        Operand::St(i) => Some(i),
+        Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => None,
+    }
+}
+
+impl Lifted {
+    /// 持ち上げる命令 `op` を包む。
+    ///
+    /// # 契約
+    /// - 拒む: 持ち上げない命令 (`lift::x87_lifted` が偽) なら `None`
+    /// - 後: `op` を包んだもの @test(support_matches_what_the_lifter_does)
+    #[must_use]
+    pub const fn new(op: X87) -> Option<Lifted> {
+        if crate::lift::x87_lifted(op) { Some(Lifted(op)) } else { None }
+    }
+
+    /// 包んだ命令。
+    ///
+    /// # 契約
+    /// - 後: new に渡した命令 @test(x87_moves_match_the_reference)
+    #[must_use]
+    pub const fn get(self) -> X87 {
+        self.0
+    }
+
+    /// 命令がスタックに施すこと。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器が命令を行うと、読む欄か積む先のスタックの誤り (空きを読む・埋まった欄へ積む) のときだけ SF を立て、
+    ///   そうでなければ TOP は (積めば −1、下ろせば +1)、埋まり方は積む先・書く欄が埋まり、下ろす欄が空き、値が変わるのは
+    ///   積む先・書く欄だけ @test(x87_moves_match_the_reference)
+    #[must_use]
+    pub const fn moves(self) -> Moves {
+        let none = Moves { reads: [None, None], push: false, writes: [None, None], pops: 0 };
+        match self.0 {
+            X87::Load(src) => Moves { reads: [st(src), None], push: true, ..none },
+            X87::Constant(_) => Moves { push: true, ..none },
+            X87::Store { dst, pop, truncate: _ } => Moves { reads: [Some(0), None], writes: [st(dst), None], pops: if pop { 1 } else { 0 }, ..none },
+            X87::ArithTo { op: _, dst, pop } => Moves { reads: [Some(dst), Some(0)], writes: [Some(dst), None], pops: if pop { 1 } else { 0 }, ..none },
+            X87::Arith { op: _, src } => Moves { reads: [Some(0), st(src)], writes: [Some(0), None], ..none },
+            X87::Compare { src, pops, unordered: _ } => Moves { reads: [Some(0), st(src)], pops, ..none },
+            X87::CompareFlags { src, pop, unordered: _ } => Moves { reads: [Some(0), Some(src)], pops: if pop { 1 } else { 0 }, ..none },
+            X87::Test => Moves { reads: [Some(0), None], ..none },
+            X87::Unary(_) => Moves { reads: [Some(0), None], writes: [Some(0), None], ..none },
+            X87::Exchange(i) => Moves { reads: [Some(0), Some(i)], writes: [Some(0), Some(i)], ..none },
+            X87::MoveIf { cond: _, src } => Moves { reads: [Some(0), Some(src)], writes: [Some(0), None], ..none },
+            X87::StoreStatus(_) | X87::StoreControl(_) | X87::LoadControl(_) | X87::Wait | X87::Nop => none,
+            // 持ち上げない命令 (new が包まない)。
+            X87::StorePopQuiet(_) | X87::Examine | X87::Trig(_) | X87::Math(_) | X87::Scale | X87::Extract | X87::Remainder { .. } | X87::Free { .. } | X87::IncrementTop | X87::DecrementTop => none,
+            X87::StoreEnv(..) | X87::LoadEnv(..) | X87::Save(..) | X87::Restore(..) | X87::Init | X87::ClearExceptions | X87::Legacy => none,
+        }
+    }
+}
+
 /// 一つの x87 の命令の計算 (参照実行器の x87 の命令と同じ意味)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct X87Step {
     /// 命令 (メモリの相手の番地の式は使わない: 読む値は `src`、相手の実効アドレスは `offset`、書く番地は `addr`)。
-    pub op: X87,
+    pub op: Lifted,
     /// 命令の番地 (FIP に入る)。
     pub at: u32,
     /// 命令のバイト数。
@@ -35,7 +118,7 @@ impl X87Step {
     /// - 後: FLD・FILD・算術・比べる命令のメモリの相手と FLDCW なら真 @test(x87_blocks_match_the_reference)
     #[must_use]
     pub const fn reads(self) -> bool {
-        match self.op {
+        match self.op.0 {
             X87::Load(src) | X87::Arith { src, op: _ } | X87::Compare { src, pops: _, unordered: _ } => !matches!(src, Operand::St(_)),
             X87::LoadControl(_) => true,
             X87::Constant(_)
@@ -76,7 +159,7 @@ impl X87Step {
     /// - 後: FST・FIST のメモリの相手と FNSTSW・FNSTCW のメモリの形なら真 @test(x87_blocks_match_the_reference)
     #[must_use]
     pub const fn writes(self) -> bool {
-        match self.op {
+        match self.op.0 {
             X87::Store { dst, pop: _, truncate: _ } => !matches!(dst, Operand::St(_)),
             X87::StoreStatus(StatusTo::Mem(_)) | X87::StoreControl(_) => true,
             X87::Load(_)
@@ -120,7 +203,7 @@ impl X87Step {
     /// - 後: FCOMI・FCOMIP・FUCOMI・FUCOMIP と FNSTSW AX なら真 @test(x87_blocks_match_the_reference)
     #[must_use]
     pub const fn yields(self) -> bool {
-        matches!(self.op, X87::CompareFlags { .. } | X87::StoreStatus(StatusTo::Ax))
+        matches!(self.op.0, X87::CompareFlags { .. } | X87::StoreStatus(StatusTo::Ax))
     }
 
     /// 使う値 (`src` の二つ、実効アドレス、書く番地、EFLAGS)。

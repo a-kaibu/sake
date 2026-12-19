@@ -50,3 +50,87 @@ fn outcome_finds_a_wrong_x87_transformation() {
     });
     assert_eq!(kinds.len(), 3, "崩し方が全て現れない: {kinds:?}");
 }
+
+/// 持ち上げる x87 の命令 (D8..DF の、相手が ST(i) と [EAX] の全ての形と FWAIT) と、その命令。
+fn lifted_instructions() -> Vec<([u8; 2], sake_cpu::inst::Inst, sake_ssa::ir::Lifted)> {
+    let mut found = Vec::new();
+    for opcode in 0xD8u8..=0xDF {
+        for modrm in (0u8..=0xFF).filter(|modrm| *modrm >= 0xC0 || *modrm & 0xC7 == 0) {
+            let Ok(inst) = sake_cpu::decode::decode(&[opcode, modrm], CODE) else { continue };
+            let sake_cpu::inst::Op::X87(op) = inst.op else { continue };
+            if let Some(lifted) = sake_ssa::ir::Lifted::new(op) {
+                found.push(([opcode, modrm], inst, lifted));
+            }
+        }
+    }
+    found
+}
+
+/// 持ち上げる x87 の命令のスタックの動き (`Lifted::moves`) は参照実行器と同じ: 全ての空きの印と二つの TOP で、
+/// 読む欄の空き・積む先の埋まりのときだけ SF が立ち、そうでなければ TOP・空きの印は動きの通りに変わり、値が変わる
+/// レジスタは積む先か書く欄だけ。
+#[test]
+fn x87_moves_match_the_reference() {
+    use sake_cpu::exec::Bus;
+    use sake_cpu::fpu::{Fpu, Parts};
+    let instructions = lifted_instructions();
+    assert!(instructions.len() > 300, "持ち上げる x87 の命令の形が {} 個", instructions.len());
+    let data = sake_harness::DATA;
+    let mut regs = [sake_cpu::f80::F80::default(); 8];
+    for (r, reg) in (0u32..).zip(&mut regs) {
+        *reg = sake_cpu::f80::F80::from_f64_bits(f64::from(r.wrapping_add(2)).to_bits()).value;
+    }
+    for (bytes, inst, lifted) in instructions {
+        let moves = lifted.moves();
+        for top in [0u8, 5] {
+            for empty in 0u8..=0xFF {
+                let mut ram = sake_harness::Ram::new(true);
+                ram.store(CODE, &bytes).unwrap();
+                ram.store(data, &1.5f64.to_le_bytes()).unwrap();
+                let mut cpu = sake_cpu::Cpu::new(CODE);
+                cpu.set_reg(sake_cpu::Reg::Eax, data);
+                let mut fpu = Fpu::with_control(0x037F);
+                fpu.set_parts(Parts { regs, empty, top, status: 0, control: 0x037F, last_ip: 0 });
+                cpu.fpu = fpu;
+                sake_cpu::exec::step_inst(&mut cpu, &mut ram, inst).unwrap();
+                let after = cpu.fpu.parts();
+                // 動きの通りに追う (読む、積む、書く、下ろす)。
+                let physical = |top: u8, i: u8| top.wrapping_add(i) & 7;
+                let mut fill = !empty;
+                let mut at = top;
+                let mut fault = false;
+                let mut changed_ok = 0u8;
+                for i in moves.reads.into_iter().flatten() {
+                    fault |= fill & (1 << physical(at, i)) == 0;
+                }
+                if moves.push {
+                    at = at.wrapping_add(7) & 7;
+                    fault |= fill & (1 << at) != 0;
+                    fill |= 1 << at;
+                    changed_ok |= 1 << at;
+                }
+                for i in moves.writes.into_iter().flatten() {
+                    fill |= 1 << physical(at, i);
+                    changed_ok |= 1 << physical(at, i);
+                }
+                for _ in 0..moves.pops {
+                    fault |= fill & (1 << at) == 0;
+                    fill &= !(1 << at);
+                    at = at.wrapping_add(1) & 7;
+                }
+                let what = format!("{bytes:02X?} {:?}、TOP {top}、空き {empty:08b}", lifted.get());
+                assert_eq!(after.status & 0x40 != 0, fault, "{what}: スタックの誤り");
+                if fault {
+                    continue;
+                }
+                assert_eq!(after.top, at, "{what}: 後の TOP");
+                assert_eq!(after.empty, !fill, "{what}: 後の空きの印");
+                for r in 0..8u8 {
+                    if after.regs[usize::from(r)] != regs[usize::from(r)] {
+                        assert!(changed_ok & (1 << r) != 0, "{what}: R{r} が変わった");
+                    }
+                }
+            }
+        }
+    }
+}

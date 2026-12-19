@@ -136,10 +136,10 @@ fn x87_blocks_match_the_reference() {
         // EFLAGS を読むのは FCMOVcc だけ (ほかの命令に入口の EFLAGS を渡すと、最適化の段が遅延したフラグを毎回作る)。
         for effect in &block.effects {
             if let sake_ssa::ir::Effect::X87(step) = *effect
-                && !matches!(step.op, sake_cpu::inst::x87::X87::MoveIf { .. })
+                && !matches!(step.op.get(), sake_cpu::inst::x87::X87::MoveIf { .. })
             {
                 let node = block.nodes.get(usize::try_from(step.flags.0).unwrap()).copied();
-                assert_eq!(node, Some(Node::Const(0)), "種 {seed}: {:?} が EFLAGS を受け取る", step.op);
+                assert_eq!(node, Some(Node::Const(0)), "種 {seed}: {:?} が EFLAGS を受け取る", step.op.get());
             }
         }
         let ran = eval(&block, &case.cpu, &mut case.ram.clone()).unwrap();

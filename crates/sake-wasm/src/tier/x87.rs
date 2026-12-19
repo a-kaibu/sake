@@ -20,7 +20,7 @@ pub(super) use flush::{I32_LOCALS, I64_LOCALS, Locals, State};
 
 use sake_cpu::fpu::LazyC1;
 use sake_cpu::inst::x87::{Operand, Real, Unary, X87};
-use sake_ssa::ir::{Block, Effect};
+use sake_ssa::ir::{Block, Effect, Moves};
 
 /// 相対の欄の埋まり方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,29 +62,6 @@ pub(super) enum C1 {
     },
 }
 
-/// 命令がスタックに施すこと: 読む ST(i) (命令の前の TOP から)、積むか、書く ST(i) (積んだ後の TOP から)、下ろす回数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Moves {
-    /// 読む ST(i)。
-    pub(super) reads: [Option<u8>; 2],
-    /// 積むか。
-    pub(super) push: bool,
-    /// 書く ST(i)。
-    pub(super) writes: [Option<u8>; 2],
-    /// 下ろす回数。
-    pub(super) pops: u8,
-}
-
-/// # 契約
-/// - 拒む: メモリの相手なら `None`
-/// - 後: 相手 `operand` が ST(i) なら i
-const fn st(operand: Operand) -> Option<u8> {
-    match operand {
-        Operand::St(i) => Some(i),
-        Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => None,
-    }
-}
-
 /// # 契約
 /// - 後: 相手 `operand` がメモリなら 1、ST(i) なら 0
 const fn memory(operand: Operand) -> u32 {
@@ -94,37 +71,7 @@ const fn memory(operand: Operand) -> u32 {
     }
 }
 
-/// # 契約
-/// - 後: 持ち上げる x87 の命令 `op` がスタックに施すこと (参照実行器の x87_op と同じ順: 読む、積む、書く、下ろす)
-pub(super) const fn moves(op: X87) -> Moves {
-    let none = Moves { reads: [None, None], push: false, writes: [None, None], pops: 0 };
-    match op {
-        X87::Load(src) => Moves { reads: [st(src), None], push: true, ..none },
-        X87::Constant(_) => Moves { push: true, ..none },
-        X87::Store { dst, pop, truncate: _ } => Moves { reads: [Some(0), None], writes: [st(dst), None], pops: if pop { 1 } else { 0 }, ..none },
-        X87::StorePopQuiet(i) => Moves { reads: [Some(0), None], writes: [Some(i), None], pops: 1, ..none },
-        X87::ArithTo { op: _, dst, pop } => Moves { reads: [Some(dst), Some(0)], writes: [Some(dst), None], pops: if pop { 1 } else { 0 }, ..none },
-        X87::Arith { op: _, src } => Moves { reads: [Some(0), st(src)], writes: [Some(0), None], ..none },
-        X87::Compare { src, pops, unordered: _ } => Moves { reads: [Some(0), st(src)], pops, ..none },
-        X87::CompareFlags { src, pop, unordered: _ } => Moves { reads: [Some(0), Some(src)], pops: if pop { 1 } else { 0 }, ..none },
-        X87::Test | X87::Examine => Moves { reads: [Some(0), None], ..none },
-        X87::Unary(_) => Moves { reads: [Some(0), None], writes: [Some(0), None], ..none },
-        X87::Exchange(i) => Moves { reads: [Some(0), Some(i)], writes: [Some(0), Some(i)], ..none },
-        X87::MoveIf { cond: _, src } => Moves { reads: [Some(0), Some(src)], writes: [Some(0), None], ..none },
-        X87::Trig(_) | X87::Math(_) | X87::Scale | X87::Extract | X87::Remainder { .. } | X87::Free { .. } | X87::IncrementTop | X87::DecrementTop => none,
-        X87::StoreStatus(_) | X87::StoreControl(_) | X87::LoadControl(_) | X87::StoreEnv(..) | X87::LoadEnv(..) | X87::Save(..) | X87::Restore(..) | X87::Init | X87::ClearExceptions | X87::Wait | X87::Nop | X87::Legacy => none,
-    }
-}
-
-/// 最適化の段が速い経路で行う命令か (持ち上げる命令 [`sake_ssa::lift::x87_lifted`] の全て)。他は命令の前で必ず抜ける。
-///
-/// # 契約
-/// - 後: sake_ssa::lift::x87_lifted と同じ @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-pub(super) const fn handled(op: X87) -> bool {
-    sake_ssa::lift::x87_lifted(op)
-}
-
-/// 入口で確かめる形と、周の中で触れる欄。ビット s が相対の欄 s。
+/// 入口で確かめる形と、周の中で書く欄。ビット s が相対の欄 s。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Needs {
     /// 入口で埋まっている欄。
@@ -133,8 +80,6 @@ pub(super) struct Needs {
     pub(super) empty: u8,
     /// 入口の値を読む欄 (倍精度で正確に表せることも確かめて局所変数へ読む)。
     pub(super) loaded: u8,
-    /// 触れる欄。
-    pub(super) touched: u8,
     /// 書く欄 (積む先を含む)。
     pub(super) written: u8,
 }
@@ -191,7 +136,6 @@ impl Track {
         if moves.push {
             self.off = self.off.wrapping_add(7) & 7;
             let slot = self.slot(0);
-            needs.touched |= bit(slot);
             needs.written |= bit(slot);
             match self.fill.get(slot).copied() {
                 Some(Fill::Entry) => needs.empty |= bit(slot),
@@ -202,7 +146,6 @@ impl Track {
         }
         for i in moves.writes.into_iter().flatten() {
             let slot = self.slot(i);
-            needs.touched |= bit(slot);
             needs.written |= bit(slot);
             if loops && self.fill.get(slot) == Some(&Fill::Entry) {
                 needs.full |= bit(slot);
@@ -227,7 +170,6 @@ impl Track {
     /// - 後: 入口のままなら needs.full・loaded に足して埋まっている、とする
     /// - 変える: self.fill, needs
     fn read(&mut self, slot: usize, needs: &mut Needs) -> bool {
-        needs.touched |= bit(slot);
         match self.fill.get(slot).copied() {
             Some(Fill::Entry) => {
                 needs.full |= bit(slot);
@@ -300,7 +242,7 @@ pub(super) struct Plan {
     pub(super) any: bool,
     /// 入口の形の前提と触れる欄。
     pub(super) needs: Needs,
-    /// 周を繰り返してよいか (周の終わりの TOP と触れる欄の埋まり方が入口と同じで、スタックの誤りで必ず抜けることが無い)。
+    /// 周を繰り返してよいか (周の終わりの TOP が入口と同じで (埋まり方も同じになる)、スタックの誤りで必ず抜けることが無い)。
     pub(super) loopable: bool,
     /// 周の終わりの状態。
     pub(super) end: Track,
@@ -319,7 +261,7 @@ pub(super) struct Plan {
 /// ブロック `block` の x87 の見通し (`loops` は周を繰り返しうるか)。
 ///
 /// # 契約
-/// - 後: 作用を順に Track::apply で追った入口の形の前提・触れる欄・周の終わりの状態・局所変数の数。スタックの誤りで必ず抜ける命令の後は見ない。周を繰り返せるのは、loops で、必ず抜けず、終わりの off が 0 で、触れる欄の終わりの埋まり方が入口の前提と同じとき @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+/// - 後: 作用を順に Track::apply で追った入口の形の前提・書く欄・周の終わりの状態・局所変数の数。スタックの誤りで必ず抜ける命令の後は見ない。周を繰り返せるのは、loops で、必ず抜けず、終わりの off が 0 のとき @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
 pub(super) fn plan(block: &Block, loops: bool) -> Plan {
     let mut plan = Plan { any: false, needs: Needs::default(), loopable: true, end: Track::START, values: 0, rcs: 0, status: false, ip: false, control: false };
     for effect in &block.effects {
@@ -331,8 +273,8 @@ pub(super) fn plan(block: &Block, loops: bool) -> Plan {
         if plan.end.dead {
             continue;
         }
-        let op = step.op;
-        if !handled(op) || !plan.end.apply(moves(op), loops, &mut plan.needs) {
+        let op = step.op.get();
+        if !plan.end.apply(step.op.moves(), loops, &mut plan.needs) {
             plan.end.dead = true;
             plan.loopable = false;
             continue;
@@ -351,11 +293,9 @@ pub(super) fn plan(block: &Block, loops: bool) -> Plan {
         }
         plan.control |= matches!(op, X87::LoadControl(_));
     }
-    let same = (0..8usize).all(|slot| {
-        let b = bit(slot);
-        let want = if plan.needs.empty & b != 0 { Fill::Empty } else { Fill::Full };
-        plan.needs.touched & b == 0 || plan.end.fill.get(slot).copied().is_some_and(|fill| fill == want || fill == Fill::Entry)
-    });
-    plan.loopable = plan.loopable && loops && plan.end.off == 0 && same;
+    // 終わりの off が 0 なら、埋まり方は入口の前提と同じ: off は積むと −1、下ろすと +1 しか動かず、積む先は空き・
+    // 下ろす欄は埋まりと確かめるので、off が欄 s の境を最後に越えた向き (積む・下ろす) が s の埋まりと入口の前提の
+    // 両方を決める。書く欄は入口のままなら埋まりを前提にし (loops)、空きなら積むときに誤りで止まる。
+    plan.loopable = plan.loopable && loops && plan.end.off == 0;
     plan
 }

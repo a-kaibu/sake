@@ -10,7 +10,7 @@ use sake_cpu::inst::x87::{Arith, Constant, Operand, Real, StatusTo, X87};
 use sake_ssa::ir::{Span, Step, Value, X87Step};
 use wasm_encoder::Instruction;
 
-use super::super::x87::{C1, Needs, Second, Track, handled, moves};
+use super::super::x87::{C1, Needs, Second, Track};
 use super::super::{Tier, local};
 use crate::abi::{self, Code};
 
@@ -133,18 +133,18 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 前: 読む値 (x.src) と書く番地は計算してある @caller
-    /// - 後: 速い経路の条件が成り立てば f64 で計算して翻訳の途中の状態を命令の後にし (メモリへ書く命令は書き、FCOMI の形と FNSTSW AX は値を作用の値にする)、成り立たなければ `before` で Interpret で抜ける。スタックの誤りか持ち上げない命令なら必ず抜け、後の x87 の命令を作らない @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 後: 速い経路の条件が成り立てば f64 で計算して翻訳の途中の状態を命令の後にし (メモリへ書く命令は書き、FCOMI の形と FNSTSW AX は値を作用の値にする)、成り立たなければ `before` で Interpret で抜ける。スタックの誤りなら必ず抜け、後の x87 の命令を作らない @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self
     pub(in crate::tier) fn x87(&mut self, k: u32, x: X87Step, before: Option<Step>, step: u32, after: Step) {
         if self.x87.track.dead {
             return;
         }
         self.x87_enter(before, step);
-        let op = x.op;
+        let op = x.op.get();
         let old = self.x87.track;
         let mut next = old;
-        let moves = moves(op);
-        if !handled(op) || !next.apply(moves, false, &mut Needs::default()) {
+        let moves = x.op.moves();
+        if !next.apply(moves, false, &mut Needs::default()) {
             self.exit(before, step, Code::Interpret);
             self.x87.track.dead = true;
             return;

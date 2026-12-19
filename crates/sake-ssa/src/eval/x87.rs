@@ -74,16 +74,16 @@ pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, 
     // TF は見ない (ブロックは TF = 0 のときだけ実行する)。
     cpu.flags = Flags::from_bits(flags & !Flags::TF);
         // 実効アドレスを平らな番地として持つ相手にする (参照実行器の FDP は実効アドレス。読み書きは番地を見ないメモリが受ける)。
-    let inst = Inst { len: step.len, op: Op::X87(step.op.at_address(offset)), atomicity: Atomicity::Plain };
+    let inst = Inst { len: step.len, op: Op::X87(step.op.get().at_address(offset)), atomicity: Atomicity::Plain };
     match step_inst(&mut cpu, &mut bus, inst) {
         Ok(_) => {}
         Err(Exit::Trap(trap)) => return Ok(Err(trap)),
         // 小さなメモリは失敗せず、x87 の命令は境界・実行量・扱わない命令で止まらない。
         Err(Exit::Fault(_) | Exit::Budget | Exit::Gate(_) | Exit::Unsupported(_)) => return Err(()),
     }
-    let value = if matches!(step.op, X87::CompareFlags { .. }) {
+    let value = if matches!(step.op.get(), X87::CompareFlags { .. }) {
         cpu.flags.bits() & Flags::STATUS
-    } else if matches!(step.op, X87::StoreStatus(StatusTo::Ax)) {
+    } else if matches!(step.op.get(), X87::StoreStatus(StatusTo::Ax)) {
         cpu.reg(Reg::Eax) & 0xFFFF
     } else {
         0

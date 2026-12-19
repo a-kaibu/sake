@@ -1765,6 +1765,7 @@ crates/sake-ssa/src/ir/sse.rs	Chunk::lanes
 crates/sake-ssa/src/ir/sse.rs	Span::bytes
 crates/sake-ssa/src/ir/sse.rs	Span::lanes
 crates/sake-ssa/src/ir/x87.rs	X87Step::values
+crates/sake-ssa/src/ir/x87.rs	st
 crates/sake-ssa/src/lift.rs	Exec<'_>::status
 crates/sake-ssa/src/lift.rs	Lifter::instruction
 crates/sake-ssa/src/lift.rs	lift
@@ -2010,7 +2011,6 @@ crates/sake-wasm/src/tier/x87.rs	Track::slot
 crates/sake-wasm/src/tier/x87.rs	bit
 crates/sake-wasm/src/tier/x87.rs	fresh
 crates/sake-wasm/src/tier/x87.rs	memory
-crates/sake-wasm/src/tier/x87.rs	st
 crates/sake-wasm/src/tier/x87/flush.rs	Locals::new
 crates/sake-wasm/src/tier/x87/flush.rs	Locals::reals
 crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_enter
