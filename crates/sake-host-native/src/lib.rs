@@ -35,7 +35,6 @@ const KNOWN_ERRORS: [(io::ErrorKind, StorageError); 6] = [
 ];
 
 /// # 契約
-/// - 前: なし
 /// - 後: 知っている入出力の失敗の種類なら対応する記憶域の失敗、他は `Failed`
 fn storage_error(error: &io::Error) -> StorageError {
     let kind = error.kind();
@@ -45,7 +44,6 @@ fn storage_error(error: &io::Error) -> StorageError {
 /// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前を探す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ディレクトリを読めなければその失敗
 /// - 後: そのままの名前があればその道筋、無ければ `fold_name` で畳んで一致する最初の項目の道筋、それも無ければ `None`
 /// - 失敗: 何も変えない
@@ -69,7 +67,6 @@ impl NativeHost {
     /// 作ってからの実時間。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる)
     fn elapsed(&self) -> Instant {
         Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX))
@@ -78,7 +75,6 @@ impl NativeHost {
     /// `root` を記憶域の根にするホスト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `root` (空の道筋は現在のディレクトリ `.`。`Path::parent` は名前だけの実行ファイルに空の道筋を返し、空の道筋のディレクトリは読めない) を記憶域の根にし、開いたファイルも終端も無く、時刻の起点を今にしたホスト @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(an_empty_root_is_the_current_directory)
     #[must_use]
     pub fn new(root: PathBuf) -> NativeHost {
@@ -97,7 +93,6 @@ impl NativeHost {
     /// ベンチの台本の駆動 ([`sake::host::bench::Driver`]) を入力の機器にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ゲストの書く `BENCH-WAIT` の行に答えてクリックを入力として返すホスト @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
     /// - 変える: なし
     #[must_use]
@@ -109,7 +104,6 @@ impl NativeHost {
     /// 道筋をたどる。最後の名前が無ければ、置かれるはずの場所と `false` を返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 名前の無い道筋は `IsDirectory`、途中のディレクトリが無ければ `PathNotFound`、読めなければその失敗
     /// - 後: 途中を大文字と小文字を区別せずにたどり、最後の名前があればその道筋と `true`、無ければ置かれるはずの道筋と `false`
     /// - 失敗: 何も変えない
@@ -126,7 +120,6 @@ impl NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 開いていない識別なら `NotFound`。位置を移せないか読み書きできなければその失敗
     /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ
     /// - 変える: self.open, 外のファイル
@@ -154,7 +147,6 @@ impl NativeHost {
 
 impl Namespace for NativeHost {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 道筋をたどれない、ディレクトリ、作らない指定で無い、新しく作る指定で既にある、ホストが開けなければ `StorageError` @test(opening_follows_the_create_rules)
     /// - 後: 求めた開き方で開き (無ければ作り、求めれば切り詰め)、新しい識別と前からあったかと長さを返す @test(opening_follows_the_create_rules)
     /// - 変える: self.next_token, self.open, 外のファイル
@@ -182,7 +174,6 @@ impl Namespace for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 道筋をたどれなければその失敗。作るものが既にあれば `AlreadyExists`、消すものが無ければ `NotFound`、ファイルを消す先がディレクトリなら `IsDirectory`、ディレクトリを消す先がファイルなら `NotDirectory`、空でないディレクトリは `NotEmpty`、ホストの失敗はその失敗 @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 後: ディレクトリを作るか、ファイルか空のディレクトリを消した @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 変える: 外のファイル
@@ -205,7 +196,6 @@ impl Namespace for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 道筋をたどれなければその失敗 (最後の名前が無ければ `NotFound`)、ファイルなら `NotDirectory`、UTF-8 でない名前と読めなければ `Failed` かその失敗
     /// - 後: ディレクトリの中の各々の名前と種類 (ファイルは長さも)、名前の順 @test(listings_agree_between_the_native_and_fake_hosts)
     /// - 変える: なし
@@ -233,7 +223,6 @@ impl Namespace for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いたファイルを閉じる。無い識別なら何もしない @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.open
     fn close(&mut self, file: FileToken) {
@@ -243,7 +232,6 @@ impl Namespace for NativeHost {
 
 impl Transfers for NativeHost {
     /// # 契約
-    /// - 前: なし
     /// - 後: 受けた時点で転送し、その終端 (失敗なら運んだ量 0 と失敗の番号) を取り出す列の終わりへ足す @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.finished, self.open, 外のファイル
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
@@ -255,7 +243,6 @@ impl Transfers for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 何もしない (要求は受けた時点で終端していて、取消より完了が先に決まっている) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
     fn cancel(&mut self, _io: IoId, _now: Instant) {
@@ -263,7 +250,6 @@ impl Transfers for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 終端が無ければ `None` @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     /// - 後: 受けた順の最初の終端を取り出す @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.finished
@@ -273,7 +259,6 @@ impl Transfers for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 終端が無ければ `Idle` @test(each_open_gets_its_own_token_and_each_run_its_own_identity)、あれば時刻 0 の `At` (要求は受けた時点で終端していて、時刻の分からない要求は無い) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
     fn next_ready(&mut self) -> Ready {
@@ -295,7 +280,6 @@ impl Transfers for NativeHost {
 
 impl Clock for NativeHost {
     /// # 契約
-    /// - 前: なし
     /// - 後: 作ってからの実時間 (u64 のナノ秒の上限で止まる) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     /// - 変える: なし
     fn now(&mut self) -> Instant {
@@ -303,7 +287,6 @@ impl Clock for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 今の UTC の FILETIME (1970 年より前と表せないほど先は端に寄せる) と、ホストの時間帯の Bias (UTC - 地方時の分) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
     fn wall(&mut self) -> WallClock {
@@ -316,7 +299,6 @@ impl Clock for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: `at` が今より先なら、その時刻まで実時間で眠る @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     /// - 変える: なし
     fn sleep_until(&mut self, at: Instant) {
@@ -327,7 +309,6 @@ impl Clock for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 何もしない (実ホストは命令の数で止めない) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
     fn ran(&mut self, _steps: u64) {}
@@ -337,7 +318,6 @@ impl Screen for NativeHost {
     // コマンドの実ホストは画面を持たない。画面はゲストへ何も返さないので、捨ててもゲストの
     // 振る舞いは変わらない (画面を受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
-    /// - 前: なし
     /// - 後: ベンチの駆動があればクライアントの左上を伝え、画素は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.bench
     fn frame(&mut self, frame: Frame) {
@@ -351,7 +331,6 @@ impl Speaker for NativeHost {
     // コマンドの実ホストは音の装置を持たない。鳴らした音はゲストへ何も返さないので、捨てても
     // ゲストの振る舞いは変わらない (音を受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
-    /// - 前: なし
     /// - 後: 何もしない (端末の実ホストには音の出力が無い) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
     fn sound(&mut self, _sound: Sound) {}
@@ -360,7 +339,6 @@ impl Speaker for NativeHost {
 impl Input for NativeHost {
     // コマンドの実ホストの入力の機器はベンチの駆動だけ (他の入力は公開の接続 sake::session::Session::input で渡す)。
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ベンチの駆動が無いか、時刻 `now` までに届くクリックが無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: ベンチの駆動の、時刻 `now` までに届く一番早い出来事 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
     /// - 変える: self.bench
@@ -369,7 +347,6 @@ impl Input for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ベンチの駆動が無いか、積んだクリックが無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: ベンチの駆動の次の出来事の時刻 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
     /// - 変える: なし
@@ -380,7 +357,6 @@ impl Input for NativeHost {
 
 impl Console for NativeHost {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 標準出力か標準エラーへ書けなければその失敗 @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 全て書いて流し出し、ベンチの駆動があれば標準出力の文字を読ませた @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.bench
@@ -408,7 +384,6 @@ impl Console for NativeHost {
 
 impl Control for NativeHost {
     /// # 契約
-    /// - 前: なし
     /// - 後: 前に返したものと違う、1 から順の実行の識別 @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     /// - 変える: self.runs
     fn begin(&mut self) -> InstanceId {
@@ -416,7 +391,6 @@ impl Control for NativeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
     /// - 変える: なし
     fn halted(&mut self) -> bool {
@@ -427,7 +401,6 @@ impl Control for NativeHost {
 /// 実時間の長さを kome の長さへ直す (試験と CLI の指定に使う)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `count` ミリ秒の長さ (u64 のナノ秒の上限で止まる) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
 #[must_use]
 pub const fn millis(count: u64) -> Duration {
@@ -442,7 +415,6 @@ impl MeterClock {
     /// 今を起点にした時計。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 今を起点にした時計 @test(the_meter_clock_moves_forward)
     #[must_use]
     pub fn new() -> MeterClock {
@@ -480,7 +452,6 @@ pub struct ProgramFiles {
 /// 実行ファイル、ディレクトリ、DLL のどれかを読めなければ、そのパスと理由。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 実行ファイル、ディレクトリ、DLL のどれかを読めなければ、そのパスと理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
 /// - 後: 実行ファイルの中身とファイルの名前、同じディレクトリの拡張子が .dll (大文字小文字を区別しない) のファイルの名前と中身を名前の順に @test(a_program_is_read_with_the_dlls_beside_it)
 /// - 失敗: 何も変えない @test(a_program_is_read_with_the_dlls_beside_it)
@@ -510,7 +481,6 @@ impl ProgramFiles {
     /// 実行ファイルの名前が使えない (空か、制御文字かパスに使えない文字を含む)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 実行ファイルの名前が空か、制御文字か \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
     /// - 後: DLL を添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it)
     pub fn with<R>(&self, use_it: impl FnOnce(sake::run::Program<'_>) -> R) -> Result<R, String> {

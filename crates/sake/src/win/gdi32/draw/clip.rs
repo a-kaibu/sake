@@ -13,7 +13,6 @@ pub(super) enum Origin {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でないか、書けない POINT なら `End`
 /// - 後: 前の原点を (POINT があれば) 書き、ビューポートかウィンドウの原点を (x, y) にして TRUE
 /// - 変える: ctx
@@ -41,7 +40,6 @@ pub(super) fn set_origin(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, which: O
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `set_origin` に従う
 /// - 後: ビューポートの原点を変える (`set_origin`)
 /// - 変える: ctx
@@ -51,7 +49,6 @@ pub(in crate::win::gdi32) fn set_viewport_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `set_origin` に従う
 /// - 後: ウィンドウの原点を変える (`set_origin`)
 /// - 変える: ctx
@@ -63,7 +60,6 @@ pub(in crate::win::gdi32) fn set_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
 /// クリップ用の対角の 2 点を、装置の座標で左上と右下にそろえる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 2 点の順序に依らない装置上の矩形
 pub(super) fn clip_rect(dc: &DcState, [x0, y0, x1, y1]: [i32; 4]) -> Area {
     let (x0, y0) = dc.device(x0, y0);
@@ -72,7 +68,6 @@ pub(super) fn clip_rect(dc: &DcState, [x0, y0, x1, y1]: [i32; 4]) -> Area {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でなければ `End`
 /// - 後: 矩形を装置の座標にして clip と交差する。初回は常に COMPLEXREGION。既存 clip との重なりが空で、
 ///   矩形が空か既存 clip が単一矩形でなければ NULLREGION、それ以外は COMPLEXREGION
@@ -99,7 +94,6 @@ pub(in crate::win::gdi32) fn intersect_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc
 /// 右端・下端は含まない。NULL の DC は 0xffffffff (-1)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない (NULL 以外)、画面の DC、面の大きさが分からなければ `End`
 /// - 後: 点が見えるなら 1、見えなければ 0。NULL の DC は 0xffffffff
 /// - 変える: なし
@@ -122,7 +116,6 @@ pub(in crate::win::gdi32) fn pt_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): 
 /// 実機で測った規則 (guest/gdiclip.golden): 重なりが少しでもあれば 1。NULL の DC は 0xffffffff、NULL の RECT なら 0。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない (NULL 以外)、読めない RECT、画面の DC、面の大きさが分からなければ `End`
 /// - 後: 少しでも見えるなら 1。NULL の DC は 0xffffffff、NULL の RECT なら 0
 /// - 変える: ctx
@@ -152,7 +145,6 @@ pub(in crate::win::gdi32) fn rect_visible(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
 /// 実機で測った規則 (guest/gdiclip.golden): ずらした後の複雑さを返す。NULL の DC は 0。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない (NULL 以外) なら `End`
 /// - 後: clip をずらして複雑さを返す。clip が無ければ SIMPLEREGION。NULL の DC は 0
 /// - 変える: ctx
@@ -174,7 +166,6 @@ pub(in crate::win::gdi32) fn offset_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
 /// 実機で測った規則 (kikizake GDI.CLIP.EXRESULT): 残りが単一矩形でも COMPLEXREGION を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない (NULL 以外)、画面の DC、面の大きさが分からなければ `End`
 /// - 後: clip (無ければ面の全体) から矩形を抜いて、空なら NULLREGION、他は COMPLEXREGION。NULL の DC は 0
 /// - 変える: ctx
@@ -199,7 +190,6 @@ pub(in crate::win::gdi32) fn exclude_clip_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
 /// gdi32 の GetClipBox: clip の領域と面の全体の重なりを囲む矩形を返す (実機で測った規則)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない (NULL 以外)、書けない RECT なら `End`
 /// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3)。NULL の DC は 0
 /// - 変える: ctx
@@ -224,7 +214,6 @@ pub(in crate::win::gdi32) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC・領域のハンドルが不正、面の大きさが分からなければ `End`
 /// - 後: DC の clip を領域の写しにして面との重なりの複雑さを返す。NULL は clip を外して SIMPLEREGION
 /// - 変える: ctx
@@ -234,7 +223,6 @@ pub(in crate::win::gdi32) fn select_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, re
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC・領域のハンドルが不正、面の大きさが分からなければ `End`
 /// - 後: clip と領域をモードで組み合わせ、面との重なりの複雑さを返す。NULL は COPY だけ clip を外し、他のモードや不正なモードは 0
 /// - 変える: ctx
@@ -245,7 +233,6 @@ pub(in crate::win::gdi32) fn ext_select_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC・領域のハンドルが不正、面の大きさが分からなければ `End`
 /// - 後: 領域の写しを使って clip を更新する。初回の OR・XOR・DIFF は面全体との演算
 /// - 変える: ctx
@@ -273,7 +260,6 @@ pub(super) fn select_clip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、領域でないハンドルなら `End`
 /// - 後: clip を領域に写して 1。clip が無ければ 0 で領域は変えない。NULL なら 0
 /// - 変える: ctx
@@ -297,7 +283,6 @@ pub(in crate::win::gdi32) fn get_clip_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, regio
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 待つものが無いので TRUE
 /// - 変える: なし
@@ -310,7 +295,6 @@ pub(in crate::win::gdi32) fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -> Resu
 /// 座標の左上から) を塗る (PATCOPY。FillRect と同じ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、システムの色の番号かブラシでないハンドル、`fill` の拒むものは `End`
 /// - 後: クライアントの全体を装置の座標にし、DC の切り抜きの内をブラシで PATCOPY する @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx

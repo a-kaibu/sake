@@ -47,7 +47,6 @@ const INVALID_ORDINAL: WinError = WinError(182);
 /// ERROR_INVALID_ORDINAL (guest/dynamic.golden の exe.missing と exe.ordinal.outside)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 名前なら PROC_NOT_FOUND、序数なら INVALID_ORDINAL @test(sake::guests dynamic::the_default_host_matches_windows)
 const fn not_found(symbol: &Symbol) -> WinError {
     match symbol {
@@ -74,7 +73,6 @@ impl Windows {
     /// import に書かれた表の DLL を覚える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 互換層が作る DLL `module` は (表に関数が一つも無くても) 読み込んだものになる。Windows は import した DLL を
     ///   全て読み込むので、GetModuleHandleA がハンドルを返す (guest/delphiapp.golden の module.comctl32・module.ole32) @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests delphiapp::the_default_host_matches_windows)
     /// - 変える: self
@@ -108,7 +106,6 @@ impl Windows {
     /// ハンドル `base` の表の DLL の名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(sake::guests dynamic::the_default_host_matches_windows)
     pub(in crate::win) fn table_named(&self, base: u32) -> Option<String> {
@@ -119,7 +116,6 @@ impl Windows {
 /// ゲストの 0 で終わる名前を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 260 バイトを超える名前と ASCII でない名前は `Unsupported`
 /// - 後: 名前の文字列、読めなければアクセス違反の返事 @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: なし
@@ -139,7 +135,6 @@ fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> R
 /// DLL を読み込み、そのハンドルを返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
 /// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -154,7 +149,6 @@ const LOAD_LIBRARY_AS_DATAFILE: u32 = 0x2;
 /// DLL を旗つきで読み込む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0 でない予約の引数、0・LOAD_LIBRARY_AS_DATAFILE 以外の旗、旗 0 で [`load`] の拒む名前、データファイルのパスの無い名前・在るファイル・ディレクトリ・[`read_path`] の拒む名前は `Unsupported`
 /// - 後: 旗 0 は `LoadLibraryA` と同じ。データファイルの無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND @test(sake::guests loadex::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -174,7 +168,6 @@ fn load_library_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (u32,
 /// データファイルとして読み込む (無いファイルだけを扱う)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: パスの無い名前、在るファイル、ディレクトリ、[`resolve`] の扱わない名前は `Unsupported`、記憶域の失敗は `End`
 /// - 後: 無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND @test(sake::guests loadex::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -209,7 +202,6 @@ fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
 /// 名前の DLL を読み込み、そのハンドルを返す (`LoadLibraryA` と旗 0 の `LoadLibraryExA`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
 /// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -253,7 +245,6 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result
 /// 読み込んだ数を一つ減らす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 表の DLL の状態が無ければ `state` の失敗
 /// - 後: 表の DLL は読み込んだ数を一つ減らして TRUE (0 になり import にも無ければ読み込んでいないものになる)。ゲストの DLL と実行ファイルは何もせずに TRUE。どれでもなければ FALSE と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -276,7 +267,6 @@ fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
 /// 関数のアドレスを返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 表の DLL の序数は `Unsupported`
 /// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx

@@ -58,7 +58,6 @@ const DEPTHS: [u32; 3] = [32, 16, 8];
 /// 番号の順の設定のビット数と大きさ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 39 個より後の番号なら `None`
 /// - 後: 番号を大きさの数で割った商のビット数と、余りの大きさ @test(the_screen_scenario_translated_matches_windows)
 fn mode(index: u32) -> Option<(u32, (u32, u32))> {
@@ -69,7 +68,6 @@ fn mode(index: u32) -> Option<(u32, (u32, u32))> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL 以外の装置名なら `End`
 /// - 後: 今の設定 (ENUM_CURRENT_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
 /// - 変える: ctx

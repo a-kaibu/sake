@@ -92,7 +92,6 @@ impl BlockRow {
     /// 返った理由 `exit` の回数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 理由 `exit` で返った回数 @test(block_runs_are_summed_per_entry_and_tier)
     #[must_use]
     pub fn exits(&self, exit: BlockExit) -> u64 {
@@ -136,7 +135,6 @@ impl Profile {
     /// 全ての行の自分だけの時間の和 (記録の全体の時間)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 全ての行の自分だけの時間の和 (上は飽和) @test(nested_frames_add_up_to_their_parent)
     #[must_use]
     pub fn total_ns(&self) -> u64 {
@@ -146,7 +144,6 @@ impl Profile {
     /// 全ての行のゲストの命令の和。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 全ての行のゲストの命令の和 (上は飽和) @test(any_frame_sequence_keeps_time_and_steps)
     #[must_use]
     pub fn total_steps(&self) -> u64 {
@@ -156,7 +153,6 @@ impl Profile {
     /// `sake-prof 2` の文章にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 版の行、全体の行、節・ブロック・数・import・出来事の行の文章 ([`Profile::read`] が同じ記録に読み戻す) @test(any_profile_is_read_back_as_written)
     #[must_use]
     pub fn write(&self) -> String {
@@ -192,7 +188,6 @@ impl Profile {
     /// 版の行が違う、全体の行が無いか読めない、読めない行がある。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 版の行が違う、全体の行が無いか読めない、知らない行か読めない値の行があれば、その行と理由
     /// - 後: 文章の記録 @test(any_profile_is_read_back_as_written) @test(a_broken_profile_names_its_line)
     pub fn read(text: &str) -> Result<Profile, ReadError> {
@@ -223,7 +218,6 @@ impl Profile {
 /// 全体の行を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `meta` で始まらない、欄が足りない・多い・読めなければ `None`
 /// - 後: 全体の値
 fn read_meta(line: &str) -> Option<Meta> {
@@ -249,7 +243,6 @@ fn read_meta(line: &str) -> Option<Meta> {
 /// 節の行を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `row` で始まらない、値が五つでない・読めない、連なりの区切り (タブ) が無ければ `None`
 /// - 後: 節の行
 fn read_row(line: &str) -> Option<Row> {
@@ -274,7 +267,6 @@ fn read_row(line: &str) -> Option<Row> {
 /// ブロックの行を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `block` で始まらない、値が読めない・足りない・多い、名前の区切り (タブ) が無ければ `None`
 /// - 後: ブロックの行
 fn read_block(line: &str) -> Option<BlockRow> {
@@ -302,7 +294,6 @@ fn read_block(line: &str) -> Option<BlockRow> {
 /// 数の行を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `stat` で始まらない、名前と値の二つでない、値が読めなければ `None`
 /// - 後: 名前と値
 fn read_stat(line: &str) -> Option<(String, u64)> {
@@ -315,7 +306,6 @@ fn read_stat(line: &str) -> Option<(String, u64)> {
 /// 実装していない import の行を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `missing` で始まらない、呼ばれた印が 0 か 1 でない、名前が二つでなければ `None`
 /// - 後: 実装していない import
 fn read_missing(line: &str) -> Option<Missing> {
@@ -333,7 +323,6 @@ fn read_missing(line: &str) -> Option<Missing> {
 /// 空白を含まない一語にした名前 (空白・区切りを `_` にする)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 空白・`;`・タブ・改行を `_` にした名前。空なら `_` @test(any_profile_is_read_back_as_written)
 #[must_use]
 pub fn word(name: &str) -> String {
@@ -343,7 +332,6 @@ pub fn word(name: &str) -> String {
 /// 書き出しで区切りに使う文字 (`;`・タブ・改行) を `_` にした名前。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `;`・タブ・改行を `_` にした名前。空なら `_` @test(any_profile_is_read_back_as_written)
 #[must_use]
 pub fn clean(name: &str) -> String {
@@ -364,7 +352,6 @@ impl Names {
     /// イメージを覚える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 基底 `base` のイメージの名前と大きさを覚える (同じ基底なら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
     /// - 変える: self.modules
     pub fn module(&mut self, name: &str, base: u32, size: u32) {
@@ -374,7 +361,6 @@ impl Names {
     /// 関数の名前を覚える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: アドレス `addr` の名前を覚える (同じアドレスなら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
     /// - 変える: self.symbols
     pub fn symbol(&mut self, addr: u32, name: &str) {
@@ -384,7 +370,6 @@ impl Names {
     /// アドレスを含むイメージの中の位置 (`名前+0x位置`)。どのイメージにも無ければ `0x番地`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `addr` を含むイメージがあれば `名前+0x位置`、無ければ `0x番地` @test(guest_frames_are_named_by_module_and_symbol)
     #[must_use]
     pub fn place(&self, addr: u32) -> String {
@@ -397,7 +382,6 @@ impl Names {
     /// 枠の名前 (種類の印と名前)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 種類の印 (`[段]`・`[API]`・`[入口]`・`[kome]`・`[ゲスト]`・`[参照実行]`) と名前。ゲストの関数は export の名前があれば `イメージ!名前`、無ければイメージの中の位置 @test(frame_names_are_distinct_and_read_back) @test(guest_frames_are_named_by_module_and_symbol)
     #[must_use]
     pub fn label(&self, frame: Frame) -> String {

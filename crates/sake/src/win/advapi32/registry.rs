@@ -158,7 +158,6 @@ impl Registry {
     /// 番号のキー。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無い (消した) 番号なら `None`
     /// - 後: 番号のキー
     fn node(&self, id: KeyId) -> Option<&Node> {
@@ -168,7 +167,6 @@ impl Registry {
     /// 番号のキー (書き換えられる形)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無い (消した) 番号なら `None`
     /// - 後: 番号のキーを書き換えられる形で返す (自らは変えない)
     /// - 変える: self.nodes
@@ -211,7 +209,6 @@ impl Registry {
 /// ゲストの 0 で終わる名前 (NULL は空)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない、255 バイトを超える、ASCII でない名前なら `End`
 /// - 後: 名前 (NULL なら空)
 /// - 変える: なし
@@ -230,7 +227,6 @@ fn read_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> R
 /// ゲストへ 32 ビットの値を書く (NULL なら書かない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない受け取り先なら `End`
 /// - 後: `addr` が 0 でなければそこに `value` を書く
 /// - 変える: ctx
@@ -245,7 +241,6 @@ fn put(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, value: u32
 /// ゲストへバイトを書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない受け取り先なら `End`
 /// - 後: `addr` から `bytes` を書く
 /// - 変える: ctx
@@ -257,7 +252,6 @@ fn put_bytes(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, byte
 /// ゲストから 32 ビットの値を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めなければ `End`
 /// - 後: `addr` の値
 /// - 変える: ctx
@@ -269,7 +263,6 @@ fn read_arg(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> Re
 /// ハンドルのキー。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー、消したキーのハンドルなら `End`
 /// - 後: キーの番号。開いていないハンドルとキーでないハンドルは `None`
 fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<KeyId>, End> {
@@ -289,7 +282,6 @@ fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Resul
 /// 名前の並びの一つ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 空の区切り (`\\` か先頭・終わりの `\`) なら `End`
 /// - 後: `\` で区切った名前の並び
 fn parts<'a>(api: &'static str, name: &'a str) -> Result<Vec<&'a str>, End> {
@@ -303,7 +295,6 @@ fn parts<'a>(api: &'static str, name: &'a str) -> Result<Vec<&'a str>, End> {
 /// 子を探す。知らない子を通るかも確かめる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`] の) キーの並べていない子なら `End`
 /// - 後: 大文字と小文字を区別せずに一致する子。無ければ `None`
 fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &str) -> Result<Option<KeyId>, End> {
@@ -318,7 +309,6 @@ fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &str) -> R
 /// 名前の並び (`\` で区切る) をたどる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`parts`]・[`child`] の拒む名前なら `End`
 /// - 後: 名前の並びの先のキー (空の名前は `from`)。無ければ `None`
 fn walk(registry: &Registry, api: &'static str, from: KeyId, name: &str) -> Result<Option<KeyId>, End> {
@@ -338,7 +328,6 @@ fn walk(registry: &Registry, api: &'static str, from: KeyId, name: &str) -> Resu
 /// 値を扱えるキー (中身を全て知っているキー)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`resolve`] の拒むハンドル、中身を全て知らない (Windows の持つ) キーなら `End`
 /// - 後: キーの番号。キーでないハンドルは `None`
 fn known_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
@@ -353,7 +342,6 @@ impl Node {
     /// 名前の値の添字 (大文字と小文字を区別しない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 一致する値が無ければ `None`
     /// - 後: 一致する値の添字
     fn value_index(&self, name: &str) -> Option<usize> {
@@ -364,7 +352,6 @@ impl Node {
     /// 名前の値 (大文字と小文字を区別しない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 一致する値が無ければ `None`
     /// - 後: 一致する値
     fn named(&self, name: &str) -> Option<&Value> {
@@ -375,7 +362,6 @@ impl Node {
 /// 値を扱えるキー (書き換えられる形)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`known_key`] の拒むキーなら `End`
 /// - 後: キーを書き換えられる形で返す (自らは変えない)。キーでないハンドルは `None`
 /// - 変える: ctx
@@ -388,7 +374,6 @@ fn known_node_mut<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>, api: &'static str, key
 /// キーを開いたハンドルを作り、`*result` に書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ハンドルの表が尽きた、書けない受け取り先なら `End`
 /// - 後: キーを指す新しいハンドルを `*result` に書く (NULL なら書かない)
 /// - 変える: ctx
@@ -399,7 +384,6 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, id: KeyId, resul
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0 でない options、WOW64 の見え方を選ぶ access、空の名前で予め決まったキーを開く、[`resolve`]・[`walk`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを開いて `*result` にハンドルを書き 0。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -435,7 +419,6 @@ fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, options, acces
 /// 名前の並びの先のキーを、無ければ途中も作ってたどる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`parts`]・[`child`] の拒む名前なら `End`
 /// - 後: 名前の並びの先のキーと、作ったか
 /// - 変える: registry
@@ -459,7 +442,6 @@ fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &s
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0 でない reserved・options、クラスの名前、セキュリティ属性、WOW64 の見え方を選ぶ access、空の名前、[`resolve`]・[`parts`]・[`child`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを (無ければ途中も) 作って開き、`*result` にハンドル、`*disposition` に REG_CREATED_NEW_KEY か REG_OPENED_EXISTING_KEY を書いて 0 @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -493,7 +475,6 @@ fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, cl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキーなら `End`
 /// - 後: 予め決まったキーは何もせず 0。開いたキーのハンドルは閉じて 0。他は ERROR_INVALID_HANDLE (最後のエラーは変えない) @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -517,7 +498,6 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
 /// REG_SZ の値を A 版で読むときの ANSI のバイト (0 で終わっていなければ 0 を足す)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ASCII でない文字があれば `End`
 /// - 後: 各単位を 1 バイトにした列 (終わりが 0 でなければ 0 を足す)
 fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
@@ -534,7 +514,6 @@ fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
 /// 長さをゲストの 32 ビットにする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 32 ビットに収まらなければ `End` (値は 32 ビットの長さで書いたので内部の不変条件の違反)
 /// - 後: 長さ
 fn len32(len: usize) -> Result<u32, End> {
@@ -554,7 +533,6 @@ struct Answer {
 /// A 版で読む値の種類と中身。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ASCII でない文字列の値なら `End`
 /// - 後: 種類、A 版の中身、REG_SZ なら 0 で終わらせた UTF-16 のバイト
 fn answer_of(api: &'static str, data: &Data) -> Result<Answer, End> {
@@ -571,7 +549,6 @@ fn answer_of(api: &'static str, data: &Data) -> Result<Answer, End> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: reserved、大きさの無い受け取り先、[`known_key`] の拒むキー、ASCII でない文字列の値、読めない・書けない引数なら `End`
 /// - 後: 無い値は `*type` を 0 にして ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 (REG_SZ は ANSI、入れ物が 0 で終わらせた UTF-16 以上ならその後ろに UTF-16 の残り) を書き `*size` に大きさを書いて 0 @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -617,7 +594,6 @@ fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, k
 /// A 版で書く値の中身。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: REG_SZ・REG_DWORD・REG_BINARY 以外の種類、4 バイトでない REG_DWORD、ASCII でない文字列なら `End`
 /// - 後: 持つ形の中身 (REG_SZ は各バイトを UTF-16 の単位にする)
 fn stored_of(api: &'static str, kind: u32, bytes: Vec<u8>) -> Result<Data, End> {
@@ -631,7 +607,6 @@ fn stored_of(api: &'static str, kind: u32, bytes: Vec<u8>) -> Result<Data, End> 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: reserved、[`stored_of`] の拒む値、[`known_key`] の拒むキー、読めない引数なら `End`
 /// - 後: 値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は `size` バイトを UTF-16 にして持つ @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -658,7 +633,6 @@ fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kin
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`resolve`] の拒むハンドルなら `End`
 /// - 後: キーなら 0 (sake のレジストリはプロセスの中だけにある)、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: なし
@@ -671,7 +645,6 @@ fn reg_flush_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: reserved・クラス・時刻の受け取り先、[`known_key`] の拒むキー、読めない・書けない引数なら `End`
 /// - 後: 子が無ければ ERROR_NO_MORE_ITEMS。名前が入らなければ (0 を含めて `*len` 以下に) ERROR_MORE_DATA で何も書かない。入れば名前と 0 を書き、`*len` に名前の長さを書いて 0 @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -699,7 +672,6 @@ fn reg_enum_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, re
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 空の名前、[`resolve`]・[`walk`] の拒む名前、中身を全て知らないキーを消すなら `End`
 /// - 後: 名前の先のキーが無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED。他は消して 0 (開いたハンドルは消したキーを指したまま) @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -725,7 +697,6 @@ fn reg_delete_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) ->
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`known_key`] の拒むキー、読めない名前なら `End`
 /// - 後: 値が無ければ ERROR_FILE_NOT_FOUND、あれば消して 0 @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx

@@ -51,7 +51,6 @@ struct Kind {
 /// 大きさ `size` の Wasm の命令と定数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 単精度は f32、倍精度は f64 の命令と定数
 fn kind(size: Size) -> Kind {
     match size {
@@ -114,7 +113,6 @@ impl Tier<'_> {
     /// (一つ目を通った後で、MXCSR はブロックの中で変わらない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 周の中で最初なら、入口で読んだ fast_mxcsr が 0 なら `before` で Interpret で抜ける命令を足す。二つ目からは何も足さない
     /// - 変える: self
     pub(super) fn require_fast_mxcsr(&mut self, before: Option<Step>, step: u32) {
@@ -132,7 +130,6 @@ impl Tier<'_> {
     /// 結果の条件が見分ける。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: |x| が最小の正規化数以上か、x が 0 なら 1 を積む命令を足す
     /// - 変える: self
     pub(super) fn not_denormal(&mut self, size: Size, local: u32) {
@@ -148,7 +145,6 @@ impl Tier<'_> {
     /// 局所変数 `local` の値が正規化数かを積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: |x| が最小の正規化数以上で無限大より小さければ 1 を積む命令を足す (NaN は 0)
     /// - 変える: self
     pub(super) fn normal(&mut self, size: Size, local: u32) {
@@ -167,7 +163,6 @@ impl Tier<'_> {
     /// 局所変数 `local` の値が 0 (+0 か -0) かを積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: x == 0 なら 1 を積む命令を足す
     /// - 変える: self
     pub(super) fn zero(&mut self, size: Size, local: u32) {
@@ -303,7 +298,6 @@ impl Tier<'_> {
     /// 作用 `k` の計算の二つ目のオペランドを直に読む半分 ([`crate::tier::xmm::Plan::direct`])。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 直に読まなければ None
     /// - 後: 直に読む半分
     fn direct(&self, k: u32) -> Option<usize> {
@@ -313,7 +307,6 @@ impl Tier<'_> {
     /// 半分 `source` の下位の値のビットを積む: 単精度は下位の欄の i32、倍精度は半分の i64。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 単精度は半分の下位 32 ビット、倍精度は半分の 64 ビットを積む命令を足す
     /// - 変える: self
     fn half_bits(&mut self, size: Size, source: usize) {
@@ -378,7 +371,6 @@ enum Operation {
 /// 演算 `op` の Wasm の形。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 大きさ `size` の add・sub・mul・div・sqrt と、MIN は lt、MAX は gt で選ぶ形
 const fn operation(op: Arith, size: Size) -> Operation {
     match (op, size) {

@@ -23,7 +23,6 @@ pub static APIS: [Api; 3] = [
 /// 一バイト読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めなければ fault
 /// - 後: `at` のバイト
 /// - 変える: mem
@@ -38,7 +37,6 @@ fn byte_at(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<u8, MemFault> {
 /// 0 で終わるバイト列を、終わりの 0 まで一バイトずつ読んでは書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない・書けないアドレスに着いたら、そこまでを書いて fault
 /// - 後: `from` の 0 で終わるバイト列を `to` へ写した
 /// - 変える: mem
@@ -61,7 +59,6 @@ fn copy_all(mem: &mut abi::Batch<'_, '_>, to: u32, from: u32) -> Result<(), MemF
 /// 読み元のバイトを読む (長さ 1 でも読み元の先頭を読む、cpyn.null_from_one)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない・書けないアドレスに着いたら、そこまでを書いて fault
 /// - 後: `count` が 0 なら何もしない。他は読んだバイトが 0 でなく残りが 2 以上の間それを写し、0 を書いた
 /// - 変える: mem
@@ -88,7 +85,6 @@ fn copy_counted(mem: &mut abi::Batch<'_, '_>, to: u32, from: u32, count: u32) ->
 /// 0 で終わるバイト列の長さを数える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 終わりの 0 までに読めないアドレスがあれば fault
 /// - 後: 終わりの 0 を含めない長さ
 /// - 変える: mem
@@ -102,7 +98,6 @@ fn length_of(mem: &mut abi::Batch<'_, '_>, text: u32) -> Result<u32, MemFault> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 写し終えれば `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -115,7 +110,6 @@ fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: `count` (符号なし) が 0 なら何もせずに `to`。他は読み元のバイトを読んでは、0 でなく残りが 2 以上の間写し、0 を書いて `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -128,7 +122,6 @@ fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (u32, u32, u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: メモリの経路の障害なら `End`
 /// - 後: 終わりの 0 を含めないバイトの数。NULL か、終わりまでに読めないアドレスがあれば 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
 /// - 変える: ctx

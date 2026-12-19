@@ -28,7 +28,6 @@ pub(super) const WM_GETTEXT: u32 = 0x000D;
 pub(super) const WM_GETTEXTLENGTH: u32 = 0x000E;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 別のスレッドのウィンドウ、0 でない大きさで NULL の入れ物なら `Unsupported`
 /// - 後: 大きさが 0 でなければ先に入れ物の先頭を 0 にする (書けなければアクセス違反)。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -59,7 +58,6 @@ fn get_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u3
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 別のスレッドのウィンドウなら `Unsupported`
 /// - 後: WM_GETTEXTLENGTH を送り、手続きの答えを返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wintext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -79,7 +77,6 @@ fn get_window_text_length_a(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Res
 /// DefWindowProcA の WM_GETTEXT: 題名を `size` - 1 バイトまで写して終わりの 0 を書き、写したバイトの数を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 2 バイト文字を含む題名を切り詰めるなら `Unsupported`
 /// - 後: `size` が 0 なら何も書かずに 0、負なら先頭に 0 だけを書いて 0。そうでなければ題名の先頭の min(長さ, `size` - 1) バイトと 0 を書き、その数。書けなければアクセス違反 @test(sake::guests wintext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -114,7 +111,6 @@ pub(super) fn default_get_text(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, size: 
 /// DefWindowProcA の WM_GETTEXTLENGTH: 題名のバイトの数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 題名のバイトの数 (無いウィンドウは 0) @test(sake::guests wintext::the_default_host_matches_windows)
 pub(super) fn default_text_length(ctx: &Ctx<'_, '_, User>, handle: Hwnd) -> u32 {
     ctx.dll().window(handle.0).map_or(0, |window| u32::try_from(window.text.len()).unwrap_or(u32::MAX))

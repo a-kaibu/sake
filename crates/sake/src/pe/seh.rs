@@ -29,7 +29,6 @@ impl Handlers {
     /// イメージの中の位置 `rva` のハンドラを呼んでよいか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 印が無ければ真、NO_SEH なら偽、表があれば表に載るときだけ真 @test(safe_handlers_follow_the_image_marks)
     #[must_use]
     pub fn allow(&self, rva: u32) -> bool {
@@ -45,7 +44,6 @@ impl Handlers {
 /// から、望む基底 `base` のイメージ `contents` のハンドラの許し。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 表を指すが表がイメージの外なら `Malformed(LoadConfig)`
 /// - 後: NO_SEH なら `Never`、設定が表の欄まで届き表が 0 でなければ表の RVA を小さい順に並べた `Listed`、他は `Any` @test(safe_handlers_follow_the_image_marks)
 /// - 失敗: 何も変えない

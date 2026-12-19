@@ -51,7 +51,6 @@ impl Tier<'_> {
     /// 局所変数 `local` が 0 か最小の正規化数以上の大きさか (非正規化数と NaN は偽) を積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: スカラーは i32 の真偽、パックは欄ごとのマスクを積む命令を足す
     /// - 変える: self
     fn shape_not_denormal(&mut self, shape: Shape, local: u32) {
@@ -64,7 +63,6 @@ impl Tier<'_> {
     /// 局所変数 `local` が正規化数か (NaN は偽) を積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: スカラーは i32 の真偽、パックは欄ごとのマスクを積む命令を足す
     /// - 変える: self
     fn shape_normal(&mut self, shape: Shape, local: u32) {
@@ -77,7 +75,6 @@ impl Tier<'_> {
     /// 局所変数 `local` が 0 (+0 か -0) かを積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: スカラーは i32 の真偽、パックは欄ごとのマスクを積む命令を足す
     /// - 変える: self
     fn shape_zero(&mut self, shape: Shape, local: u32) {

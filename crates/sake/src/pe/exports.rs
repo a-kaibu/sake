@@ -33,7 +33,6 @@ impl Exports {
     /// 名前で引く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: その名前が無い、または指す項目が空なら `None`
     /// - 後: 名前 `name` (大文字小文字を区別する) の export @test(exports_are_read_by_name_ordinal_and_forward)
     #[must_use]
@@ -45,7 +44,6 @@ impl Exports {
     /// 序数で引く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 序数が基底より小さい、表の外、または項目が空なら `None`
     /// - 後: 序数 `ordinal` の export @test(exports_are_read_by_name_ordinal_and_forward)
     #[must_use]
@@ -58,7 +56,6 @@ impl Exports {
 /// export のディレクトリ (`rva` から `len` バイト) を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 欄や表がイメージの外、数があふれる、名前の数が関数の数より多い、指し先がイメージの外、または名前の序数が表の外なら `Malformed(Export)`
 /// - 後: 基底、関数の表 (0 は空、ディレクトリの中は転送、その他はコード)、名前と表の位置の組
 /// - 失敗: 何も変えない
@@ -102,7 +99,6 @@ pub(super) fn exports(contents: &[u8], rva: u32, len: u32, static_names: &'stati
 /// 転送先の名前 (`MODULE.Name`)。点が一つ以上あり、両側が空でない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 名前に点が無い、または点の両側のどちらかが空なら `Malformed(Export)`
 /// - 後: 転送先の名前 `MODULE.Name`
 /// - 失敗: 何も変えない

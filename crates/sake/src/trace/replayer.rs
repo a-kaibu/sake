@@ -35,7 +35,6 @@ impl Replayer {
     /// `events` を再生する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `events` の頭から再生する、食い違いの無い再生係。時刻は 0、壁時計は 1970 年 1 月 1 日、時差 0 @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub const fn new(events: Vec<Event>) -> Replayer {
@@ -45,7 +44,6 @@ impl Replayer {
     /// 再生を終える。食い違いがあった、または記録が残っていれば、その位置。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 食い違いを覚えていればそれ、記録が残っていれば残りの最初の位置 (来なかったやり取り) @test(a_removed_event_is_found)
     /// - 後: 記録を全て同じ順で使い終えた @test(any_recorded_run_replays_the_same)
     /// - 失敗: 何も変えない @test(a_removed_event_is_found)
@@ -62,7 +60,6 @@ impl Replayer {
     /// 次のやり取りが `same` なら取り出す。違えば食い違いを覚える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: もう食い違っているか、次の記録が `same` でなければ `None` (後者は食い違いを覚える)
     /// - 後: 次の記録を取り出し、位置を一つ進める
     /// - 変える: self.at, self.divergence
@@ -84,7 +81,6 @@ impl Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: まだ無ければ、直前の記録の位置での食い違いとして覚える
     /// - 変える: self.divergence
     fn diverge(&mut self, got: String) {
@@ -97,7 +93,6 @@ impl Replayer {
     /// 記録の終端を、受けた要求の ID で表す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 受けていない要求の終端なら `None` (食い違いを覚える)
     /// - 後: 記録の要求の識別を、再生で受けた要求の ID に替えた終端
     /// - 変える: self.divergence
@@ -114,7 +109,6 @@ impl Replayer {
 
 impl Namespace for Replayer {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の記録が同じ道筋と開き方の `Open` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_changed_answer_is_found)
     /// - 後: 次の記録が同じ道筋と開き方の `Open` なら位置を進め、記録した答えを返す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
@@ -126,7 +120,6 @@ impl Namespace for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の記録が同じ道筋と変更の `Change` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_directory_change_is_recorded_and_replayed)
     /// - 後: 次の記録が同じ道筋と変更の `Change` なら位置を進め、記録した答えを返す @test(a_directory_change_is_recorded_and_replayed)
     /// - 変える: self.at, self.divergence
@@ -138,7 +131,6 @@ impl Namespace for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の記録が同じ道筋の `List` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_listing_is_recorded_and_replayed)
     /// - 後: 次の記録が同じ道筋の `List` なら位置を進め、記録した答えを返す @test(a_listing_is_recorded_and_replayed)
     /// - 変える: self.at, self.divergence
@@ -150,7 +142,6 @@ impl Namespace for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 次の記録が同じファイルの `Close` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
     fn close(&mut self, file: FileToken) {
@@ -160,7 +151,6 @@ impl Namespace for Replayer {
 
 impl Transfers for Replayer {
     /// # 契約
-    /// - 前: なし
     /// - 後: 次の記録が同じ要求・転送・時刻の `Submit` なら位置を進め、記録の要求の識別と受けた要求の ID の対応を (初めてなら) 覚える。違えば食い違いを覚えて何も覚えない @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence, self.ios
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
@@ -172,7 +162,6 @@ impl Transfers for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 次の記録が同じ要求と時刻の `Cancel` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(a_cancelled_read_is_recorded_and_replayed)
     /// - 変える: self.at, self.divergence
     fn cancel(&mut self, io: IoId, now: Instant) {
@@ -181,7 +170,6 @@ impl Transfers for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の記録が同じ時刻の `Poll` でないか、記録の答えが無いか、受けていない要求の終端なら `None` (無い答えの他は食い違いを覚える)
     /// - 後: 同じ時刻の `Poll` を進め、前の実行の要求の終端は読み飛ばして、この実行の要求の終端を返す @test(a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record)
     /// - 変える: self.at, self.divergence
@@ -198,7 +186,6 @@ impl Transfers for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 次の記録が`NextReady` なら位置を進め、記録した答えを返す @test(any_recorded_run_replays_the_same)。違えば食い違いを覚えて `Idle` を返す @test(a_removed_event_is_found)
     /// - 変える: self.at, self.divergence
     fn next_ready(&mut self) -> Ready {
@@ -208,7 +195,6 @@ impl Transfers for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 次の記録が同じ限りの `Await` なら位置を進める。違えば食い違いを覚える @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
     fn await_ready(&mut self, until: Option<Instant>) {
@@ -218,7 +204,6 @@ impl Transfers for Replayer {
 
 impl Clock for Replayer {
     /// # 契約
-    /// - 前: なし
     /// - 後: 次の記録が`Now` なら位置を進め、記録した時刻を今の時刻にして返す。違えば食い違いを覚えて前の時刻を返す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence, self.now
     fn now(&mut self) -> Instant {
@@ -229,7 +214,6 @@ impl Clock for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 次の記録が`Wall` なら位置を進め、記録した壁時計を今の読みにして返す。違えば食い違いを覚えて前の読みを返す @test(a_run_that_reads_the_wall_clock_is_recorded_and_replayed)
     /// - 変える: self.at, self.divergence, self.wall
     fn wall(&mut self) -> WallClock {
@@ -240,7 +224,6 @@ impl Clock for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 次の記録が同じ時刻の `Sleep` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
     fn sleep_until(&mut self, at: Instant) {
@@ -248,7 +231,6 @@ impl Clock for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 次の記録が同じ命令の数の `Ran` なら位置を進め、何も返さない。違えば食い違いを覚えて何もしない @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
     fn ran(&mut self, steps: u64) {
@@ -258,7 +240,6 @@ impl Clock for Replayer {
 
 impl Input for Replayer {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の記録が同じ時刻の `Input` でないか、記録の答えが無ければ `None` (前者は食い違いを覚える)
     /// - 後: 次の記録が同じ時刻の `Input` なら位置を進め、記録した入力を返す @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self.at, self.divergence
@@ -270,7 +251,6 @@ impl Input for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の記録が`NextInput` でないか、記録の答えが無ければ `None` (前者は食い違いを覚える)
     /// - 後: 次の記録が`NextInput` なら位置を進め、記録した時刻を返す @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self.at, self.divergence
@@ -284,7 +264,6 @@ impl Input for Replayer {
 
 impl Screen for Replayer {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の記録が同じ画面 (位置・大きさ・時刻・画素の SHA-256) の `Frame` でなければ、食い違いを覚える @test(a_changed_frame_or_sound_is_found)
     /// - 後: 次の記録が同じ画面なら位置を進める @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
@@ -297,7 +276,6 @@ impl Screen for Replayer {
 
 impl Speaker for Replayer {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の記録が同じ音 (流れ・時刻・PCM の SHA-256) の `Sound` でなければ、食い違いを覚える @test(a_changed_frame_or_sound_is_found)
     /// - 後: 次の記録が同じ音なら位置を進める @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
@@ -310,7 +288,6 @@ impl Speaker for Replayer {
 
 impl Console for Replayer {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の記録が同じ流れと内容の `Write` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_changed_answer_is_found)
     /// - 後: 次の記録が同じ流れと内容の `Write` なら位置を進め、記録した答えを返す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.at, self.divergence
@@ -324,7 +301,6 @@ impl Console for Replayer {
 
 impl Control for Replayer {
     /// # 契約
-    /// - 前: なし
     /// - 後: 次の記録が`Begin` なら位置を進め、記録した実行の番号を覚えて返す。違えば食い違いを覚えて0 を返す (実行は次の判断で止まる) @test(a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record)
     /// - 変える: self.at, self.divergence, self.instance
     fn begin(&mut self) -> InstanceId {
@@ -336,7 +312,6 @@ impl Control for Replayer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 食い違っていれば止める。次の記録が `Halted` なら位置を進めて止める。他は続ける @test(a_halting_host_is_recorded_and_replayed)
     /// - 変える: self.at
     fn halted(&mut self) -> bool {

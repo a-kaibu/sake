@@ -71,7 +71,6 @@ pub struct Untranslatable;
 /// 932 のバイト列を UTF-16 にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `invalid` が `Fail` で変換できない列があれば `Untranslatable` @test(any_bytes_decode_and_strict_agrees_when_it_succeeds)
 /// - 後: 一文字ずつ `decode_one` で読んだ UTF-16 の列。`Replace` なら必ず成功する @test(any_bytes_decode_and_strict_agrees_when_it_succeeds)
 pub fn decode(bytes: &[u8], invalid: Invalid) -> Result<Vec<u16>, Untranslatable> {
@@ -89,7 +88,6 @@ pub fn decode(bytes: &[u8], invalid: Invalid) -> Result<Vec<u16>, Untranslatable
 /// `first` から始まる列 (続きは `tail`) の最初の一文字と、残りの列。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `invalid` が `Fail` で、最初の文字が変換できない列なら `Untranslatable` @test(decoding_agrees_with_whatwg_except_for_the_replacement)
 /// - 後: Windows 実機の表で読んだ最初の一文字と、その後の残りの列 (変換できない組は表の置き換えと読み直しの位置に従う) @test(decoding_agrees_with_whatwg_except_for_the_replacement)
 pub fn decode_one(first: u8, tail: &[u8], invalid: Invalid) -> Result<(u16, &[u8]), Untranslatable> {
@@ -111,7 +109,6 @@ pub fn decode_one(first: u8, tail: &[u8], invalid: Invalid) -> Result<(u16, &[u8
 /// MB_COMPOSITE が `unit` を分ける二つの文字。分けない文字は `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: MB_COMPOSITE が分けない文字なら `None`
 /// - 後: 実機の MB_COMPOSITE が作る二つの文字 @test(sake::guests cp932::the_default_host_matches_windows)
 #[must_use]
@@ -122,7 +119,6 @@ pub fn decompose(unit: u16) -> Option<[u16; 2]> {
 /// 先頭のバイトかどうか (`IsDBCSLeadByteEx`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 実機の IsDBCSLeadByteEx(932, byte) と同じ @test(sake::guests cp932::the_default_host_matches_windows)
 #[must_use]
 pub fn is_lead(byte: u8) -> bool {
@@ -132,7 +128,6 @@ pub fn is_lead(byte: u8) -> bool {
 /// UTF-16 の一文字の変換 (`best_fit` なら似た文字に置き換える、既定の動き)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 実機の WideCharToMultiByte(932) の一文字の結果 (`best_fit` が偽なら WC_NO_BEST_FIT_CHARS)。表に無い文字は `Default` @test(every_strict_encoding_decodes_back)
 #[must_use]
 pub fn encode(unit: u16, best_fit: bool) -> Encoded {
@@ -147,7 +142,6 @@ pub fn encode(unit: u16, best_fit: bool) -> Encoded {
 /// 256 個の表の `byte` の位置 (u8 は表の外を指さないので、最初の要素へ落ちることは無い)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `table` の `byte` 番目の要素 (u8 は 256 個の表の外を指さない) @test(every_strict_encoding_decodes_back)
 fn at<T: Copy>(table: &[T; 256], byte: u8) -> T {
     let [first, ..] = *table;

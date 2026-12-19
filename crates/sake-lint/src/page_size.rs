@@ -45,7 +45,6 @@ struct Consts {
 
 impl Consts {
     /// # 契約
-    /// - 前: なし
     /// - 後: 名前の区切りに PAGE があり、値が頁の大きさの数なら記録する
     /// - 変える: self
     fn check(&mut self, ident: &syn::Ident, expr: &syn::Expr) {

@@ -28,7 +28,6 @@ pub enum PathError {
 /// 名前として使えない文字。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `c` が名前に使えない文字 (NUL を含む制御文字、`<>"|?*`) か。NUL はゲストの文字列の終わりなので名前の中には来ないが、切れ端で渡された名前の中の NUL も拒む
 const fn forbidden(c: char) -> bool {
     matches!(c, '\u{0}'..='\u{1F}' | '<' | '>' | '"' | '|' | '?' | '*')
@@ -37,7 +36,6 @@ const fn forbidden(c: char) -> bool {
 /// 名前のバイトを、既定の ANSI コードページ `code_page` の文字にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 1252 で ASCII でないバイトは扱わない
 /// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
 fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
@@ -66,7 +64,6 @@ fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
 /// 拡張子を除いた名前が、DOS のデバイスの名前か。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 拡張子と後ろの空白を除いた名前が DOS のデバイスの名前 (CON、PRN、AUX、NUL、CONIN$、CONOUT$、COM1-9、LPT1-9。大文字小文字を区別しない) か
 fn is_device(part: &str) -> bool {
     let stem = part.split('.').next().unwrap_or(part).trim_end_matches(' ');
@@ -87,7 +84,6 @@ pub const MAX_PATH_CHARS: usize = 259;
 /// Win32 のファイル名を解釈する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 文字にして空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、`decode` の扱わない、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
 /// - 後: `code_page` で文字にし、区切りか `C:\` で始まれば根から、他 (`C:名前` を含む) は現在のディレクトリ `current` から、`.` と空の部分を除き `..` で一つ戻した (根より上へは戻らない)、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
@@ -105,7 +101,6 @@ pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<H
 /// UTF-16 の名前 (W 版の関数) を文字にした `text` を、現在のディレクトリ `current` から解釈する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 空の名前は PATH_NOT_FOUND。他は `resolve` と同じ
 /// - 後: `resolve` と同じ部分の並び (A 版の関数は名前を UTF-16 にしてから W 版と同じに読む) @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(sake::guests widefiles::the_default_host_matches_windows)
@@ -119,7 +114,6 @@ pub fn resolve_wide(text: &str, current: &HostPath) -> Result<HostPath, PathErro
 /// 文字にした空でない名前 `text` を、現在のディレクトリ `current` から解釈する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `resolve` と同じ (使えない文字は INVALID_NAME、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない)
 /// - 後: `resolve` と同じ部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない
@@ -178,7 +172,6 @@ pub struct FullName {
 /// 文字を既定の ANSI コードページ `code_page` のバイトにする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: そのコードページに無い文字は扱わない
 /// - 後: 932 は WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS) と同じバイト、1252 は ASCII のまま @test(shift_jis_names_decode_like_windows)
 pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError> {
@@ -202,7 +195,6 @@ pub fn encode_text(text: &str, code_page: CodePage) -> Result<Vec<u8>, PathError
 /// `name` の、現在のディレクトリ `current` での完全な名前。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `resolve` の拒む名前と、根そのもの (部分の無い道筋) は扱わない
 /// - 後: `C:\` に `resolve` の部分を `\` で繋ぎ、名前が区切りで終われば `\` を足したバイト。最後の部分の位置 (区切りで終われば無い)。日本語版 Windows 実機と同じ (guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
 pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<FullName, PathError> {
@@ -227,7 +219,6 @@ pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result
 /// 現在のディレクトリ `current` の名前 (`GetCurrentDirectoryA` の答え)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `code_page` に無い文字は扱わない
 /// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだバイト (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows)
 pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
@@ -247,7 +238,6 @@ pub struct Search {
 /// FindFirstFileA の名前 `name` を、探すディレクトリと型紙に分ける。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 空の名前は PATH_NOT_FOUND、区切りで終わる名前は INVALID_PARAMETER (ゲストへ返す、guest/findfile.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。型紙の `*`・`?` 以外の使えない文字、コロン、点か空白で終わる型紙、`.`・`..` だけの型紙、区切りの無い `C:` の名前は扱わない
 /// - 後: 最後の区切りまでを `resolve` で解釈したディレクトリ (区切りが無ければ現在のディレクトリ) と、その後ろの型紙 @test(search_names_split_like_windows)
 /// - 失敗: 何も変えない @test(search_names_split_like_windows)
@@ -298,7 +288,6 @@ enum Glob {
 /// 型紙 `pattern` を NT の型紙にする (`*.*` は `*`、`?` は DOS_QM、`?`・`*` の前の `.` は DOS_DOT、`.` の前の `*` は DOS_STAR)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 各々の文字を変えた型紙 @test(dos_wildcards_match_like_windows)
 fn globs(pattern: &str) -> Vec<Glob> {
     if pattern == "*.*" {
@@ -322,7 +311,6 @@ fn globs(pattern: &str) -> Vec<Glob> {
 /// 一文字を大文字にした形 (NTFS の大文字の表の照合)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 大文字が一文字ならその大文字、他はそのまま @test(dos_wildcards_match_like_windows)
 fn upper(c: char) -> char {
     let mut upper = c.to_uppercase();
@@ -335,7 +323,6 @@ fn upper(c: char) -> char {
 /// NT の型紙 `globs` が名前 `name` に合うか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 各々の型紙の文字の決まりで名前の全てに合えば真 @test(dos_wildcards_match_like_windows)
 fn glob_matches(globs: &[Glob], name: &[char]) -> bool {
     let Some((first, rest)) = globs.split_first() else { return name.is_empty() };
@@ -364,7 +351,6 @@ fn glob_matches(globs: &[Glob], name: &[char]) -> bool {
 /// FindFirstFileA の型紙 `pattern` が名前 `name` に合うか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 型紙を NT の型紙にして名前に合えば真 (guest/findfile.golden の all・txt・five・dotted・none) @test(dos_wildcards_match_like_windows)
 #[must_use]
 pub fn matches(pattern: &str, name: &str) -> bool {
@@ -375,7 +361,6 @@ pub fn matches(pattern: &str, name: &str) -> bool {
 /// NTFS の名前の順の鍵 (大文字にした UTF-16 の並び)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 各々の文字を大文字にした UTF-16 の単位の並び @test(dos_wildcards_match_like_windows)
 #[must_use]
 pub fn ntfs_order(name: &str) -> Vec<u16> {

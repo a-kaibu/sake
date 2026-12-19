@@ -10,7 +10,6 @@ use super::Version;
 /// ANSI の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kernel32 の `read_path` の拒む名前なら `End`
 /// - 後: 道筋。誤りのある名前は `Fail`、読めなければ access violation の `Raise` @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -24,7 +23,6 @@ pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name:
 /// kernel32 の覚えている実行ファイルのファイルの名前 (パスの最後の部分)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 実行ファイルのパスの最後の部分 @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: なし

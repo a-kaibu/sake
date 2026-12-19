@@ -39,7 +39,6 @@ pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 /// IDirect3DDevice7 のオブジェクトを読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
 /// - 後: 装置の状態への参照
 /// - 失敗: 何も変えない
@@ -54,7 +53,6 @@ pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
 /// IDirect3DDevice7 のオブジェクトを書き換える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
 /// - 後: 装置の状態への可変の参照
 /// - 変える: ddraw
@@ -70,7 +68,6 @@ pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 /// IDirect3D7 のオブジェクトが持つ DirectDraw の装置の番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでない、または IDirect3D7 のオブジェクトでないなら `End`
 /// - 後: DirectDraw の装置の番号
 /// - 変える: なし
@@ -88,7 +85,6 @@ pub(super) fn d3d7_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32
 /// 分からない位置の形は 0 とする (実機は FVF 0 のバッファも作れる — d3d7vb.golden の cvb-fvf0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: その FVF の頂点の大きさ
 /// - 変える: なし
@@ -113,7 +109,6 @@ pub(super) fn fvf_stride(fvf: u32) -> u32 {
 /// IDirect3DVertexBuffer7 のオブジェクトの状態。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: Direct3D の頂点バッファでなければ `End`
 /// - 後: そのバッファの状態
 /// - 失敗: 何も変えない
@@ -129,7 +124,6 @@ fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&
 /// (MultiplyTransform と同じ規則 — 実機: d3d7xform.golden)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: a × b の 16 個のビット
 /// - 変える: なし

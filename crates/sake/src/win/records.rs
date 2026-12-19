@@ -24,7 +24,6 @@ impl<T, O: Copy> Record<T, O> {
     /// 終わっていてハンドルも無い。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: スレッドが終わっていてハンドルも無ければ真
     const fn finished(&self) -> bool {
         self.thread.is_none() && self.handles == 0
@@ -43,7 +42,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// 記録が無く、`first` から ID を渡す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 記録も取りやめたスレッドも無く、次に渡す ID は `first`
     pub(super) const fn new(first: u32) -> Records<T, O> {
         Records { by_id: BTreeMap::new(), next_id: first, discarded: BTreeSet::new() }
@@ -52,7 +50,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// 次のスレッド ID を渡す (4 ずつ増える)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 前に渡した ID の 4 後の ID を返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.next_id
     pub(super) const fn mint(&mut self) -> u32 {
@@ -74,7 +71,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// 作りかけで取りやめた (記録を置く前に終わらせた) スレッドを覚える。その終了の知らせは捨てる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `thread` を取りやめたスレッドとして覚える @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
     /// - 変える: self.discarded
     pub(super) fn discard(&mut self, thread: T) {
@@ -84,7 +80,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// `thread` が取りやめたスレッドなら忘れて真。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 取りやめたスレッドなら忘れて真、そうでなければ偽 @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
     /// - 変える: self.discarded
     pub(super) fn take_discarded(&mut self, thread: T) -> bool {
@@ -94,7 +89,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// `id` の記録の、動いている kome のスレッド。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 記録があってスレッドが動いていればそのスレッド、そうでなければ `None`
     pub(super) fn thread(&self, id: u32) -> Option<T> {
@@ -104,7 +98,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// `id` の終了の資源 (待つもの)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 記録があれば終了の資源、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     pub(super) fn exit(&self, id: u32) -> Option<O> {
@@ -114,7 +107,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// `id` の終了コード (まだ動いていれば `Some(None)`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 記録が無ければ `None`、あれば終わったときの終了コード (動いていれば `None`) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     pub(super) fn code(&self, id: u32) -> Option<Option<u32>> {
@@ -124,7 +116,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// `id` のハンドルを一つ開く。記録が無ければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録が無ければ `None`
     /// - 後: ハンドルの数を 1 増やす @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
@@ -138,7 +129,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// `id` のハンドルを一つ閉じる。記録が最後なら消し、返す資源を返す。記録もハンドルも無ければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録が無いか、開いたハンドルが無ければ `None`
     /// - 後: ハンドルの数を 1 減らし、スレッドが終わっていてハンドルが無くなれば記録を消して終了の資源を `Some(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
@@ -152,7 +142,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// `id` のスレッドが `code` で終わった。記録が最後なら消し、返す資源を返す。記録が無ければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録が無いか、もう終わっていれば `None`
     /// - 後: 終了コードを覚え、ハンドルが無ければ記録を消して終了の資源を `Some(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
@@ -166,7 +155,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// 終わっていてハンドルも無い `id` の記録を消し、その終了の資源を返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: まだ動いているかハンドルが残っていれば `None` (記録を残す)
     /// - 後: 終わっていてハンドルも無ければ記録を消して終了の資源を返す
     /// - 変える: self.by_id
@@ -177,7 +165,6 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// プロセスが終わった。記録を全て忘れる (終了の資源はプロセスと一緒に消える)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 記録が無い。次に渡す ID と取りやめたスレッドは変えない @test(sake::guests process::the_default_host_matches_windows)
     /// - 変える: self.by_id
     pub(super) fn clear(&mut self) {

@@ -8,7 +8,6 @@ sake の製品の crate (sake、sake-cli、sake-cpu、sake-crt、sake-guestmem�
 /// 例 (kome の `Kernel::poll_effect`)。外へ求める処理を、出した順に一つ取り出す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 取り出していない `Effect` が無ければ `None` で、何も変えない
 /// - 後: 出した順で最も古い `Effect` を返し、キューから除き、席を一つ空ける @test(apply_is_the_same_as_calling_the_method)
 /// - 変える: self.effects
@@ -21,7 +20,7 @@ pub fn poll_effect(&mut self) -> Option<Effect> {
 
 | 条項 | 書くもの | 求める関数 |
 | --- | --- | --- |
-| 前 | 呼ぶ側の責任。sake が確かめないなら `@caller`、型が守るなら `@type`、篩型が守るなら `@flux` | 全て |
+| 前 | 呼ぶ側の責任。sake が確かめないなら `@caller`、型が守るなら `@type`、篩型が守るなら `@flux`。求めることが無ければ書かない (「前: なし」とは書かない) | 呼ぶ側に求めることがある関数 |
 | 拒む | 受け付けない条件と、そのとき返す値 | `Result` か `Option` を返す関数 |
 | 後 | 成功したときに成り立つこと | 全て |
 | 変える | 変えてよい場所: `self`、`self.欄`、引数、`引数.欄`、ホストのファイルなら `外のファイル`。無ければ「なし」 | `&mut` を受け取る関数、本体が書き込む関数 |

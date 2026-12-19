@@ -12,7 +12,6 @@ use crate::win::{Env, state};
 const API: &str = "IDirectSoundBuffer::Play";
 
 /// # 契約
-/// - 前: なし
 /// - 後: 指定位置を含むフレームの先頭
 fn aligned(position: u64, block: u16) -> u64 {
     position.saturating_sub(position.checked_rem(u64::from(block)).unwrap_or(0))

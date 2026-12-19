@@ -24,7 +24,6 @@ pub struct UnsignedMagic {
 /// 符号なしで `divisor` (2 の冪でない 3 以上の値) で割る掛ける数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `divisor` が 2 の冪か 3 より小さければ `None`
 /// - 後: 全ての 32 ビットの `n` で、[`UnsignedMagic`] の式が `n / divisor` になる掛ける数 (33 ビット要らなければ足し戻さない形) @test(constant_divisions_become_multiplications)
 #[must_use]
@@ -58,7 +57,6 @@ pub fn unsigned_magic(divisor: u32) -> Option<UnsignedMagic> {
 /// 算術シフトして、負なら 1 を足すと `n / divisor` (0 の方向へ丸める)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `divisor` の絶対値が 2 の冪か 3 より小さければ `None`
 /// - 後: 全ての 32 ビットの符号つきの `n` で、上の式が `n / divisor` になる掛ける数とずらす量 (Hacker's Delight 10-1) @test(constant_divisions_become_multiplications)
 #[must_use]
@@ -103,7 +101,6 @@ impl Table {
     /// 被除数が 32 ビットに収まる割り算 (`signed` なら `hi` が `lo >> 31` の算術シフト、そうでなければ `hi` が 0) か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 符号なしなら `hi` が定数 0、符号つきなら `hi` が `lo` を 31 だけ算術シフトした値
     fn narrow(&self, signed: bool, hi: Value, lo: Value) -> bool {
         if !signed {
@@ -118,7 +115,6 @@ impl Table {
     /// 定数で割る、被除数が 32 ビットに収まる割り算を、掛け算とシフトに置き換えた値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 除数が定数でないか、0 か、符号つきで -1 か、被除数が 32 ビットに収まる形 ([`Table::narrow`]) でなければ `None`
     /// - 後: `hi:lo` を `divisor` で割る演算 `op` と同じ値: 商は 2 の冪ならシフト、他は掛ける数との上位の積とシフト、余りは `lo - 商 × 除数`、溢れの判定は 0 @test(constant_divisions_become_multiplications)
     /// - 変える: self.nodes, self.seen

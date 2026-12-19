@@ -38,7 +38,6 @@ struct Lanes {
 /// 32 ビットの値 `bits` を四つの欄に並べた v128 の定数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 四つの 32 ビットの欄が全て `bits` の値
 const fn splat32(bits: u32) -> i128 {
     let [a, b, c, d] = bits.to_le_bytes();
@@ -48,7 +47,6 @@ const fn splat32(bits: u32) -> i128 {
 /// 64 ビットの値 `bits` を二つの欄に並べた v128 の定数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 二つの 64 ビットの欄が共に `bits` の値
 const fn splat64(bits: u64) -> i128 {
     let [a, b, c, d, e, f, g, h] = bits.to_le_bytes();
@@ -58,7 +56,6 @@ const fn splat64(bits: u64) -> i128 {
 /// 大きさ `size` の v128 の命令と定数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 単精度は f32x4、倍精度は f64x2 の命令と定数
 fn lanes(size: Size) -> Lanes {
     match size {
@@ -94,7 +91,6 @@ enum Operation {
 /// 演算 `op` の v128 の形。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 大きさ `size` の add・sub・mul・div・sqrt と、MIN は pmin、MAX は pmax (オペランドを入れ替える)
 const fn operation(op: Arith, size: Size) -> Operation {
     match (op, size) {
@@ -140,7 +136,6 @@ impl Tier<'_> {
     /// 欄は 0)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: |x| が最小の正規化数以上か x が 0 の欄が全て 1 の v128 を積む命令を足す
     /// - 変える: self
     pub(super) fn lanes_not_denormal(&mut self, size: Size, local: u32) {
@@ -156,7 +151,6 @@ impl Tier<'_> {
     /// 局所変数 `local` の欄ごとに、正規化数かの v128 を積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: |x| が最小の正規化数以上で無限大より小さい欄が全て 1 の v128 を積む命令を足す (NaN の欄は 0)
     /// - 変える: self
     pub(super) fn lanes_normal(&mut self, size: Size, local: u32) {
@@ -175,7 +169,6 @@ impl Tier<'_> {
     /// 局所変数 `local` の欄ごとに、0 (+0 か -0) かの v128 を積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: x == 0 の欄が全て 1 の v128 を積む命令を足す
     /// - 変える: self
     pub(super) fn lanes_zero(&mut self, size: Size, local: u32) {

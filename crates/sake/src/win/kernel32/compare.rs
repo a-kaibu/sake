@@ -39,7 +39,6 @@ pub enum Sorting {
 /// 比べる長さの引数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: -1 より小さい長さは `Unsupported`
 /// - 後: -1 は終わりの 0 まで、0 以上はその数 @test(the_krkrboot_scenario_translated_matches_windows)
 fn length(value: u32) -> Result<Length, End> {
@@ -53,7 +52,6 @@ fn length(value: u32) -> Result<Length, End> {
 /// 比べる文字列 (終わりの 0 は含めない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めなければ `Unsupported`
 /// - 後: `len` のバイト (-1 なら終わりの 0 の前まで) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -68,7 +66,6 @@ fn text(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, len: u32) -> Result<Vec<u8>, E
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: LOCALE_USER_DEFAULT の他の地域、0・NORM_IGNORECASE の他の比べ方、-1 より小さい長さ、読めない文字列、違うバイトの列は `Unsupported`
 /// - 後: 同じバイトの列なら CSTR_EQUAL。プロセスで最初の呼び出しなら最後のエラーを 0 にする (guest/krkrboot.golden の compare.*) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx

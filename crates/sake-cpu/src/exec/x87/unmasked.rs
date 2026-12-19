@@ -31,7 +31,6 @@ pub(super) struct Shifted {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: `rounded` が大きすぎて制御語 `control` が上位桁あふれを隠していないか、小さすぎて下位桁あふれを隠していないとき、指数をずらした値と、例外 (上位桁あふれか下位桁あふれ、ずらした値の丸めが不正確なら不正確、ほかの例外はそのまま) と切り上げ。それ以外は `None` @test(x87_unmasked_exceptions_match_the_real_cpu)
 pub(super) fn wrapped(rounded: Rounded, control: u16) -> Option<Shifted> {
@@ -46,7 +45,6 @@ pub(super) fn wrapped(rounded: Rounded, control: u16) -> Option<Shifted> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 命令 `op` のメモリの相手 (例外を起こしうる命令の読み書きするメモリ)。無ければ `None` @test(x87_unmasked_exceptions_match_the_real_cpu)
 const fn memory(op: X87) -> Option<MemRef> {
@@ -92,7 +90,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// FOP の値: 命令の x87 の番号 (D8 から DF) の下位 3 ビットと ModRM の 11 ビット。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 命令の先頭から前置きを飛ばした x87 の番号の下位 3 ビット × 256 + 次のバイト。読めなければ 0 @test(x87_unmasked_exceptions_match_the_real_cpu)
     /// - 変える: self.bus
     fn opcode(&mut self) -> u16 {

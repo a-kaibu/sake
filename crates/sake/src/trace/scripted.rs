@@ -67,7 +67,6 @@ impl Scripted {
     /// `events` の応答を台本にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 記録の開く・書く答え、要求ごとの転送とその最初の終端、入力、壁時計の読みを起きた順に台本にし、最初の止めた答えまでの命令の数を覚える。時刻は 0 から @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub fn new(events: &[Event], shape: Shape) -> Scripted {
@@ -124,7 +123,6 @@ impl Scripted {
     /// 記録に無かった最初の要求。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 全ての要求が記録にあれば `None`
     /// - 後: 記録に無かった最初の要求の説明 @test(a_removed_event_is_found)
     #[must_use]
@@ -133,7 +131,6 @@ impl Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: まだ無ければ、記録に無かった最初の要求として覚える。二つ目からは覚えない
     /// - 変える: self.missing
     fn miss(&mut self, request: String) {
@@ -149,7 +146,6 @@ impl Scripted {
     /// 持たない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録に無い転送、終端していない転送、まとめるときに続きの位置が合わないか書き込みの終端が内容を持てば `None`
     /// - 後: 記録した終端。まとめるなら、要求の最初の転送に続きの終端を足し合わせた答え (読み出しは読んだ内容を繋ぎ、失敗か取消の最初で止める)
     fn answer(&self, ticket: Ticket, transfer: &Transfer) -> Option<(IoOutcome, Vec<u8>)> {
@@ -198,7 +194,6 @@ impl Scripted {
 
 impl Namespace for Scripted {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録に無い開き方なら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
     /// - 後: 同じ道筋と開き方の最初の記録を台本から外し、その答えを返す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.missing, self.opens
@@ -215,7 +210,6 @@ impl Namespace for Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録に無い変更なら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
     /// - 後: 同じ道筋と変更の最初の記録を台本から外し、その答えを返す @test(a_directory_change_is_recorded_and_replayed)
     /// - 変える: self.missing, self.changes
@@ -232,7 +226,6 @@ impl Namespace for Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録に無い一覧なら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
     /// - 後: 同じ道筋の最初の記録を台本から外し、その答えを返す @test(a_listing_is_recorded_and_replayed)
     /// - 変える: self.missing, self.lists
@@ -249,7 +242,6 @@ impl Namespace for Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 何もしない (閉じることは再生の入力に関わらない) @test(any_recorded_run_replays_the_same)
     /// - 変える: なし
     fn close(&mut self, _file: FileToken) {}
@@ -257,7 +249,6 @@ impl Namespace for Scripted {
 
 impl Transfers for Scripted {
     /// # 契約
-    /// - 前: なし
     /// - 後: 食い違いがまだ無く記録に答えがあれば、その終端を取り出す列の終わりへ足す。無ければ食い違いを覚える @test(any_recorded_run_replays_the_same)
     /// - 変える: self.missing, self.ready
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
@@ -268,7 +259,6 @@ impl Transfers for Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 何もしない (転送は受けた時刻に終端していて、取消より完了が先に決まっている) @test(a_cancelled_read_is_recorded_and_replayed)
     /// - 変える: なし
     fn cancel(&mut self, _io: IoId, _now: Instant) {
@@ -276,7 +266,6 @@ impl Transfers for Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 取り出す終端が無ければ `None`
     /// - 後: 受けた順の最初の終端を取り出す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.ready
@@ -286,7 +275,6 @@ impl Transfers for Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 取り出す終端が無ければ `Idle`、あれば今の時刻の `At` (終端は受けた時刻に決まっていて、時刻の分からない要求は無い) @test(any_recorded_run_replays_the_same)
     /// - 変える: なし
     fn next_ready(&mut self) -> Ready {
@@ -308,7 +296,6 @@ impl Transfers for Scripted {
 
 impl Clock for Scripted {
     /// # 契約
-    /// - 前: なし
     /// - 後: 今の時刻 (眠った分だけ進む) @test(any_recorded_run_replays_the_same)
     /// - 変える: なし
     fn now(&mut self) -> Instant {
@@ -316,7 +303,6 @@ impl Clock for Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 記録した壁時計の読みを順に返す。尽きれば最後の読み (無ければ 1970 年 1 月 1 日、時差 0) を返し続ける @test(a_run_that_reads_the_wall_clock_is_recorded_and_replayed)
     /// - 変える: self.wall, self.walls
     fn wall(&mut self) -> WallClock {
@@ -327,7 +313,6 @@ impl Clock for Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 時刻を `at` まで進める (戻さない) @test(any_recorded_run_replays_the_same)
     /// - 変える: self.now
     fn sleep_until(&mut self, at: Instant) {
@@ -335,7 +320,6 @@ impl Clock for Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行した命令の数を足す (u64 の上限で止まる) @test(a_halting_host_is_recorded_and_replayed)
     /// - 変える: self.ran
     fn ran(&mut self, steps: u64) {
@@ -346,7 +330,6 @@ impl Clock for Scripted {
 impl Input for Scripted {
     // 入力は記録で届いた時刻に届ける (台本の時刻は待つときにだけ進むので、届く時刻までは待つ)。
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `now` までに届く入力が無ければ `None`
     /// - 後: 記録した入力のうち `now` までに届く最初のもの @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self.inputs
@@ -356,7 +339,6 @@ impl Input for Scripted {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 残りの入力が無ければ `None`
     /// - 後: 次の入力の届く時刻 @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: なし
@@ -369,7 +351,6 @@ impl Input for Scripted {
 impl Screen for Scripted {
     // 画面はゲストへ何も返さないので、縮小の台本では捨てる。
     /// # 契約
-    /// - 前: なし
     /// - 後: 何もしない (画面は再生の入力ではない) @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: なし
     fn frame(&mut self, _frame: Frame) {}
@@ -378,7 +359,6 @@ impl Screen for Scripted {
 impl Speaker for Scripted {
     // 音はゲストへ何も返さない出力で、記録にも無い (再生は音を鳴らさない)。
     /// # 契約
-    /// - 前: なし
     /// - 後: 何もしない (音は再生の入力ではない) @test(any_recorded_run_replays_the_same)
     /// - 変える: なし
     fn sound(&mut self, _sound: Sound) {}
@@ -386,7 +366,6 @@ impl Speaker for Scripted {
 
 impl Console for Scripted {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録に無い書き込みなら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
     /// - 後: 同じ流れと内容の最初の記録を台本から外し、その答えを返す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.missing, self.writes
@@ -405,7 +384,6 @@ impl Console for Scripted {
 
 impl Control for Scripted {
     /// # 契約
-    /// - 前: なし
     /// - 後: 記録した実行の番号 @test(a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record)
     /// - 変える: なし
     fn begin(&mut self) -> InstanceId {
@@ -414,7 +392,6 @@ impl Control for Scripted {
 
     // 記録でホストが止めたなら、同じ数の命令を実行したところで止める。
     /// # 契約
-    /// - 前: なし
     /// - 後: 食い違いを見つけたか、記録で止めたときの命令の数まで実行したか @test(a_halting_host_is_recorded_and_replayed)
     /// - 変える: なし
     fn halted(&mut self) -> bool {

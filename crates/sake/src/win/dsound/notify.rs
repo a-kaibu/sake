@@ -16,7 +16,6 @@ const STOP: u32 = 0xffff_ffff;
 /// Notify のオブジェクトから通知対象のバッファへ辿る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: Notify でなければ `End`
 /// - 後: 通知対象のバッファのオブジェクトの番地
 /// - 失敗: 何も変えない
@@ -34,7 +33,6 @@ fn notify_buffer(ctx: &Ctx<'_, '_, Dsound>, this: u32) -> Result<u32, End> {
 /// QueryInterface — 実機: 自身は同じポインタ、IUnknown は別の facade。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない IID・書けない出力先なら `End`
 /// - 後: IID_IDirectSoundNotify は本体、IID_IUnknown は facade、他は NULL と E_NOINTERFACE @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -72,7 +70,6 @@ pub(super) fn query_interface_notify(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, i
 /// 通知の走査の起点を今の状態へ戻す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 位置・速度・再生の状態を今のバッファから写す
 /// - 変える: buffer
@@ -87,7 +84,6 @@ fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
 /// SetNotificationPositions — 実機の検査 (dsound.golden の snp-*)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: Notify でない、読めない位置の列なら `End`
 /// - 後: count 0 は通知を消す。positions NULL、範囲外か重複する位置、NULL/不正なイベントは E_INVALIDARG。正しければ通知を覚える @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -142,7 +138,6 @@ pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, c
 /// 時間で進む分は通知のスレッドが確かめる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない、kome の合図に失敗するなら `End`
 /// - 後: 前回の位置から今の位置までに越えた位置のイベントを合図する。自然な終了では STOP を合図しない
 /// - 変える: ctx
@@ -193,7 +188,6 @@ pub(super) fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Opti
 /// 時計なら周回数を保つ。位置の指定なら、過去の周回数を捨てて移動の両端を同じ周に置く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (走査の起点、更新後の累計、前進距離)。後ろへ戻すときの前進距離は 0 @test(exhaustive_notification_ranges)
 pub(super) fn travel(cursor: u32, total: u64, advanced: u64, seek: Option<(u32, u32)>) -> (u32, u64, u64) {
     match seek {
@@ -268,7 +262,6 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
 /// 既にあれば通知のスレッドを起こす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでないか kome の失敗なら `End`
 /// - 後: 通知のスレッドがあれば起こす印を立てる。無ければ何もしない
 /// - 変える: ctx
@@ -289,7 +282,6 @@ const RETRIES: usize = 8;
 /// 通知のスレッドを起こす。まだ無ければ作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない、資源が尽きる、スレッドを作れないなら `End`
 /// - 後: 通知のスレッドがあり、起こす印が立つ
 /// - 変える: ctx
@@ -326,7 +318,6 @@ fn nanos_for(bytes: u64, bytes_per_second: u64) -> u64 {
 /// 次に通知を確かめる期限。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 次の位置通知、停止通知、音の出力期限のうち最初の時刻。無ければ `None`
 fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant> {
@@ -363,7 +354,6 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
 /// 通知のスレッドの一回分: 越えた位置を合図し、次の期限か起こす印まで待つ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: スレッドに対応するバッファが無いか、scan の拒むものなら `End`
 /// - 後: 越えた通知を合図し、次の期限か起こす印まで待つ。バッファが無ければスレッドを終える
 /// - 変える: win, env

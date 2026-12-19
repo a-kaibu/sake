@@ -7,7 +7,6 @@ use crate::inst::sse::{Bits, Int, Lane, Lanes, Mix, Shift, Shuffle};
 /// 幅 `width` の欄の全てのビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 8・16・32・64 ビットの全て 1
 pub(super) const fn mask(width: Lane) -> u64 {
     match width {
@@ -21,7 +20,6 @@ pub(super) const fn mask(width: Lane) -> u64 {
 /// 128 ビットの中の幅 `width` の欄の数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 16・8・4・2
 pub(super) const fn count(width: Lane) -> u32 {
     match width {
@@ -35,7 +33,6 @@ pub(super) const fn count(width: Lane) -> u32 {
 /// 幅 `width` の符号付きの値の範囲。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (最小、最大)
 const fn range(width: Lane) -> (i64, i64) {
     match width {
@@ -49,7 +46,6 @@ const fn range(width: Lane) -> (i64, i64) {
 /// 半分の幅 (PACKSSWB・PACKSSDW の詰めた先)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: W は B、D は W、Q は D、B は B
 const fn narrower(width: Lane) -> Lane {
     match width {
@@ -62,7 +58,6 @@ const fn narrower(width: Lane) -> Lane {
 /// 幅 `width` の欄の値 `x` (下位のビット) を符号付きに広げる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `x` の下位 `width` ビットを 2 の補数として読んだ値
 pub(super) fn signed(width: Lane, x: u64) -> i64 {
     let [b0, b1, b2, b3, ..] = x.to_le_bytes();
@@ -77,7 +72,6 @@ pub(super) fn signed(width: Lane, x: u64) -> i64 {
 /// 符号付きの値 `x` を幅 `width` の欄のビットにする (上は切り捨てる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `x` の 2 の補数の下位 `width` ビット
 fn unsigned(width: Lane, x: i64) -> u64 {
     u64::from_le_bytes(x.to_le_bytes()) & mask(width)
@@ -86,7 +80,6 @@ fn unsigned(width: Lane, x: i64) -> u64 {
 /// 128 ビットの値の、幅 `width` の欄 `index`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 下位から `index` 番目の欄の値 (128 ビットの外なら 0) @test(sse_instructions_match_the_cpu)
 pub(super) fn lane(value: u128, width: Lane, index: u32) -> u64 {
     let shifted = value.checked_shr(width.bits().saturating_mul(index)).unwrap_or(0);
@@ -96,7 +89,6 @@ pub(super) fn lane(value: u128, width: Lane, index: u32) -> u64 {
 /// 128 ビットの値の、幅 `width` の欄 `index` を `lane` にした値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 欄 `index` だけを `lane` (欄の幅に切り詰める) にした値 (128 ビットの外なら `value` のまま) @test(sse_instructions_match_the_cpu)
 pub(super) fn with_lane(value: u128, width: Lane, index: u32, lane: u64) -> u128 {
     let shift = width.bits().saturating_mul(index);
@@ -108,7 +100,6 @@ pub(super) fn with_lane(value: u128, width: Lane, index: u32, lane: u64) -> u128
 /// 浮動小数点の欄の数と欄の幅 (欄の並び `lanes`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (欄の数、欄の幅)
 pub(super) const fn shape(lanes: Lanes) -> (u32, Lane) {
     (lanes.count(), width(lanes.size()).1)
@@ -117,7 +108,6 @@ pub(super) const fn shape(lanes: Lanes) -> (u32, Lane) {
 /// 浮動小数点の値のバイト数と欄の幅。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 単精度なら (4, 32 ビット)、倍精度なら (8, 64 ビット)
 pub(super) const fn width(size: Size) -> (u8, Lane) {
     match size {
@@ -129,7 +119,6 @@ pub(super) const fn width(size: Size) -> (u8, Lane) {
 /// 幅 `width` の欄ごとに `each` を当てた 128 ビットの値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 欄 i が `each(a の欄 i, b の欄 i)` の値
 pub(super) fn lanewise(width: Lane, a: u128, b: u128, each: impl Fn(u64, u64) -> u64) -> u128 {
     let mut value = 0u128;
@@ -142,7 +131,6 @@ pub(super) fn lanewise(width: Lane, a: u128, b: u128, each: impl Fn(u64, u64) ->
 /// 128 ビットのビットごとの演算。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `a` と `b` の演算 `op` (AND・ANDN は `!a & b`・OR・XOR)
 pub(super) const fn bits(op: Bits, a: u128, b: u128) -> u128 {
     match op {
@@ -156,7 +144,6 @@ pub(super) const fn bits(op: Bits, a: u128, b: u128) -> u128 {
 /// 各欄の最上位のビットを集めた値 (PMOVMSKB・MOVMSKPS・MOVMSKPD)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ビット i が欄 i の最上位のビットの値
 pub(super) fn move_mask(width: Lane, value: u128) -> u32 {
     let top = mask(width) ^ (mask(width) >> 1);
@@ -172,7 +159,6 @@ pub(super) fn move_mask(width: Lane, value: u128) -> u32 {
 /// 128 ビットを `count` バイトずらす (PSLLDQ・PSRLDQ、16 以上は 0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `left` なら上へ、でなければ下へ `count` バイトずらした値
 pub(super) fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
     let by = u32::from(count).saturating_mul(8);
@@ -182,7 +168,6 @@ pub(super) fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
 /// CMPPS などの述語。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 述語 `predicate` (下位 3 ビット) が順序 `order` で成り立つか、静かな NaN でも無効な演算になる述語か (LT・LE・NLT・NLE)
 pub(super) fn predicate(predicate: u8, order: Option<core::cmp::Ordering>) -> bool {
     use core::cmp::Ordering::{Equal, Greater, Less};
@@ -201,7 +186,6 @@ pub(super) fn predicate(predicate: u8, order: Option<core::cmp::Ordering>) -> bo
 /// 述語が静かな NaN でも無効な演算になるか (LT・LE・NLT・NLE)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 述語の下位 3 ビットが 1・2・5・6 なら `true`
 pub(super) const fn signaling(predicate: u8) -> bool {
     matches!(predicate & 7, 1 | 2 | 5 | 6)
@@ -210,7 +194,6 @@ pub(super) const fn signaling(predicate: u8) -> bool {
 /// 欄ごとの整数の二項演算。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の欄 `a`・`b` の演算 `op` の値 (欄の幅に切り詰める)
 pub(super) fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
     let m = mask(width);
@@ -242,7 +225,6 @@ pub(super) fn int(op: Int, width: Lane, a: u64, b: u64) -> u64 {
 /// 欄ごとのシフト。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の欄 `a` を `count` だけずらした値 (欄の幅以上は、論理なら 0、算術なら符号で埋める)
 pub(super) fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
     let m = mask(width);
@@ -259,7 +241,6 @@ pub(super) fn shift(op: Shift, width: Lane, a: u64, count: u64) -> u64 {
 /// 16 ビットの欄 `at` どうしの符号付きの積 (PMADDWD)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `a` と `b` の欄 `at` を符号付きで掛けた値
 fn word_product(a: u128, b: u128, at: u32) -> i64 {
     signed(Lane::W, lane(a, Lane::W, at)).wrapping_mul(signed(Lane::W, lane(b, Lane::W, at)))
@@ -268,7 +249,6 @@ fn word_product(a: u128, b: u128, at: u32) -> i64 {
 /// 二つの値の下半分か上半分の欄を交互に並べる (PUNPCKL*/PUNPCKH*)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 欄幅 `width` で、`a` と `b` の `base` からの半分を交互に並べた値
 fn unpack(width: Lane, base: u32, a: u128, b: u128) -> u128 {
     let mut value = 0u128;
@@ -282,7 +262,6 @@ fn unpack(width: Lane, base: u32, a: u128, b: u128) -> u128 {
 /// 一つの値の欄を符号付きで飽和させ、狭い欄の `offset` から詰める。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` の欄 `offset..` を `source` の欄を `min..=max` に飽和させた値で置き換えた値
 fn pack_half(value: u128, width: Lane, narrow: Lane, offset: u32, source: u128, min: i64, max: i64) -> u128 {
     let mut packed = value;
@@ -296,7 +275,6 @@ fn pack_half(value: u128, width: Lane, narrow: Lane, offset: u32, source: u128, 
 /// 8 バイトの差の絶対値の和 (PSADBW の半分)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `a` と `b` のバイト欄 `first..first+8` の差の絶対値の和
 fn byte_distance(a: u128, b: u128, first: u32) -> u64 {
     let mut sum = 0u64;
@@ -309,7 +287,6 @@ fn byte_distance(a: u128, b: u128, first: u32) -> u64 {
 /// 欄を並べ替える・混ぜる・詰める演算。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 演算 `op` の、一つ目 `a` と二つ目 `b` からの 128 ビットの結果
 pub(super) fn mix(op: Mix, a: u128, b: u128) -> u128 {
     match op {
@@ -347,7 +324,6 @@ pub(super) fn mix(op: Mix, a: u128, b: u128) -> u128 {
 /// 即値で欄を選ぶ並べ替え。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 形 `kind` と即値 `order` で、一つ目 `a` と二つ目 `b` から選んだ 128 ビットの結果
 pub(super) fn shuffle(kind: Shuffle, order: u8, a: u128, b: u128) -> u128 {
     let pick = |at: u32| u32::from(order >> (at * 2) & 3);

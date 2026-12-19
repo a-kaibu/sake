@@ -56,7 +56,6 @@ impl Kind {
     /// 種類の表 (始め, 終わり, 値)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 0000 から FFFF まで隙間の無い値の続き
     fn table(self) -> &'static [(u16, u16, u16)] {
         match self {
@@ -89,7 +88,6 @@ fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
 /// 単位 `unit` の CT_CTYPE3 の値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 実機で測った CT_CTYPE3 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests compcheck::the_default_host_matches_windows)
 pub(in crate::win) fn ctype3(unit: u16) -> u16 {
     look(&CTYPE3, unit)
@@ -98,7 +96,6 @@ pub(in crate::win) fn ctype3(unit: u16) -> u16 {
 /// 単位 `unit` の写し。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 実機で測った写し (変わらない単位はそのまま) @test(sake::guests casemap::the_default_host_matches_windows)
 fn map(case: Case, unit: u16) -> u16 {
     let table: &[(u16, u16)] = match case {
@@ -111,7 +108,6 @@ fn map(case: Case, unit: u16) -> u16 {
 /// 単位 `unit` の小文字 (LCMAP_LOWERCASE、測った全てのロケールで同じ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 実機で測った LCMAP_LOWERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests charlower::the_default_host_matches_windows)
 pub(in crate::win) fn lower(unit: u16) -> u16 {
     map(Case::Lower, unit)
@@ -134,7 +130,6 @@ fn length(api: &'static str, value: u32) -> Result<Length, End> {
 /// 二つの範囲 `[a, a + a_len)` と `[b, b + b_len)` (バイト) が重なるか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 共に 0 でない長さで、重なる所があれば真
 fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
     let (a, b) = (u64::from(a), u64::from(b));
@@ -145,7 +140,6 @@ fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
 /// 単位の列をゲストへ書く (little endian)。書けなければ `false`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けなければ `Ok(false)`。kome の失敗は `End`
 /// - 後: `at` から `units` を書いた @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -158,7 +152,6 @@ fn write_units(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, units: &[u16]) -> Resul
 /// 測った誤りの一つ。二つ以上なら、実機で順を測っていないので止める。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 二つ以上の誤りなら `Unsupported`
 /// - 後: 誤りが無ければ `None`、一つならその最後のエラー @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
 fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<WinError>, End> {
@@ -176,7 +169,6 @@ fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<Wi
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていない種類、-2 より小さい長さ、測っていない誤りの組、読めない・書けないメモリ、一部だけ重なる入れ物なら `End`
 /// - 後: 列の単位ごとに実機で測った種類の値を書いて TRUE (長さ -1・-2 は終わりの 0 まで、0 の値も書く。最後のエラーは変えない)。NULL の列・NULL の出力先・長さ 0・列と同じ出力先は FALSE と ERROR_INVALID_PARAMETER、測った誤った種類 (0・3・5・6・7・8・0x10) は FALSE と ERROR_INVALID_FLAGS (何も書かない) @test(sake::guests ctype::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -214,7 +206,6 @@ fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていないフラグ (LCMAP_TITLECASE などの組) とロケール、-2 より小さい長さ、大きさを問わない 0 の入れ物、測っていない誤りの組、読めない・書けないメモリ、一部だけ重なる入れ物なら `End`
 /// - 後: 列 (長さ -1・-2 は終わりの 0 まで、0 も含む) の単位ごとに実機で測った写しをして、入れ物の長さ 0 なら要る数を、他は書いた数を返す (最後のエラーは変えない。列と同じ入れ物も書ける)。入れ物が足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。NULL の列・長さ 0・負の入れ物の長さ・NULL の入れ物・測った誤ったロケール (0x12345) は 0 と ERROR_INVALID_PARAMETER、測った誤ったフラグ (0・0x80000000) は 0 と ERROR_INVALID_FLAGS @test(sake::guests casemap::the_default_host_matches_windows)
 /// - 変える: ctx

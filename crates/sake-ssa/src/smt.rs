@@ -38,7 +38,6 @@ pub enum Shape {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 入口の状態 `input` の問いの中の変数の名前 (レジスタの小文字の名前、flags、fs、gs)
 fn input_name(input: Input) -> &'static str {
     match input {
@@ -59,7 +58,6 @@ fn input_name(input: Input) -> &'static str {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 演算 `op` の SMT-LIB2 の関数の名前
 fn bin_name(op: Bin) -> &'static str {
     match op {
@@ -82,7 +80,6 @@ fn bin_name(op: Bin) -> &'static str {
 /// 位置を、32 から 0 まで入れ子の ite で選ぶ (0 なら 32)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `op a` の SMT-LIB2 の 32 ビットの式 (Un::apply と同じ値) @test(smt_operations_mean_what_eval_computes)
 fn un_expr(op: Un, a: &str) -> String {
     let mut out = String::from("#x00000020");
@@ -97,7 +94,6 @@ fn un_expr(op: Un, a: &str) -> String {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` のビット数
 const fn bits(width: Width) -> u32 {
     width.bits()
@@ -106,7 +102,6 @@ const fn bits(width: Width) -> u32 {
 /// 値 `node` の式。値の名前は `prefix` + 番号、読み出しの値は `load` の式。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値 `node` の 32 ビットの式 (値の名前は `prefix` + 番号、読み出しの値は `load` の式。シフトの量は下位 5 ビット、比較は 0 か 1、上位の積は符号拡張した 64 ビットの積の上位) @test(smt_operations_mean_what_eval_computes)
 fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
     match node {
@@ -132,7 +127,6 @@ fn expr(prefix: char, node: Node, load: impl Fn(u32) -> String) -> String {
 /// 符号つきは符号で)。0 で割るか商が 32 ビットに収まらなければ (#DE) 商と余りは 0、収まらないかは 1。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `op` の SMT-LIB2 の 32 ビットの式 (Wide::apply と同じ値) @test(smt_operations_mean_what_eval_computes)
 fn wide_expr(op: Wide, hi: &str, lo: &str, divisor: &str) -> String {
     let n = alloc::format!("(concat {hi} {lo})");
@@ -156,7 +150,6 @@ fn wide_expr(op: Wide, hi: &str, lo: &str, divisor: &str) -> String {
 /// ブロック `block` の `k` 番目の読み込みの値を、32 ビットに広げた式。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ブロック `block` の `k` 番目の作用の読み出しの値 `lk` を 32 ビットに 0 で広げた式 (作用が無ければ 32 ビットとして)
 fn load_name(block: &Block, k: u32) -> String {
     let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).and_then(|effect| effect.access()).map_or(Width::W32, |(_, width)| width);
@@ -169,7 +162,6 @@ fn load_name(block: &Block, k: u32) -> String {
 /// ブロック `block` の値を、名前 `prefix` + 番号の定義として書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `out` へ書けなければ `Err` (String への書き込みは失敗しない)
 /// - 後: ブロック `block` の各値を、名前 `prefix` + 番号の定義として `out` の末尾へ書く
 /// - 変える: out
@@ -184,7 +176,6 @@ fn define(out: &mut String, prefix: char, block: &Block) -> core::fmt::Result {
 /// 二つのブロックを比べられるか: どちらも値の番号の約束を守り、同じ入口・止まる所と同じ数の命令。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: どちらかの約束が成り立たなければ `Malformed`、入口か止まる理由が違えば `Entry`、命令の数が違えば `Steps`
 /// - 後: 二つのブロックを問いにできる
 fn comparable(a: &Block, b: &Block) -> Result<(), Shape> {
@@ -207,7 +198,6 @@ fn comparable(a: &Block, b: &Block) -> Result<(), Shape> {
 /// 形が違えば [`Shape`]。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 形が違えば `Shape` (comparable の誤りに加え、命令の作用の範囲か不可分さが違えば `Steps`、作用の種類か幅が違えば `Effects`)
 /// - 後: 同じ入口の状態と同じ読み出しの値から、どこかの作用の番地・書く値・statepoint の値が違う場合があるかの問い。ソルバが unsat と答えれば同値 @test(smt_finds_a_wrong_transformation) @test(simplify_is_equivalent_on_random_blocks)
 /// - 失敗: 何も変えない @test(smt_finds_a_wrong_transformation)

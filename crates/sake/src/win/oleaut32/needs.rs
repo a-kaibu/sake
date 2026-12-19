@@ -11,7 +11,6 @@ use super::Oleaut32;
 /// ole32 の流れ `stream` の HGLOBAL。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: CreateStreamOnHGlobal の流れならその HGLOBAL、他は None @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: なし
@@ -23,7 +22,6 @@ pub(super) fn hglobal(ctx: &Ctx<'_, '_, Oleaut32>, stream: u32) -> Option<u32> {
 /// 動かせるブロック `handle` の中身の場所と頼まれた大きさ (kernel32 のブロックの表)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 動かせるブロックでない手、捨てたブロックなら `End`
 /// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -51,7 +49,6 @@ pub(super) fn picture_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, wi
 /// [`picture_dib`] で作ったビットマップを消す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: gdi32 の `delete_dib` の拒むものは `End`
 /// - 後: ビットマップを消して画素のメモリを解放した @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -65,7 +62,6 @@ pub(super) fn delete_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, bit
 /// 絵のビットマップを DC `dc` の `origin` へそのまま写す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: gdi32 の `draw_bitmap` の拒むものは `End`
 /// - 後: ビットマップを DC へ写した @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx

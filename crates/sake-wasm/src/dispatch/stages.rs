@@ -20,7 +20,6 @@ pub(super) struct Heads {
 
 impl Heads {
     /// # 契約
-    /// - 前: なし
     /// - 後: baseline のブロック (全ての演算の import) と最適化の段のブロック (メモリの import だけ) の module の頭
     pub(super) fn new() -> Heads {
         Heads { baseline: Head::new(Imports::All), optimized: Compiler::default() }
@@ -30,7 +29,6 @@ impl Heads {
 /// `eip` から baseline の段で翻訳する (計測器の枠 [`Phase::Translate`] の中で)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 翻訳できなければ `None`
 /// - 後: translate と同じく `eip` から段の選び方 `profile` で切り出して訳したブロック。翻訳できなければ `None`。その間は計測器の翻訳の枠に入る
 /// - 変える: bus, meter
@@ -44,7 +42,6 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
 /// `eip` から持ち上げ、簡約と重複ロードの削減をして、最適化の段で訳す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
 /// - 後: `eip` から持ち上げて最適化の段で訳したブロック。段ごとに計測器の枠に入る。重複ロードを除いたら `stats.deduped` を一つ足す
 /// - 変える: bus, meter, stats.deduped
@@ -60,7 +57,6 @@ pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: O
 /// 参照実行器で一つ実行する。止まったなら、その結果。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 参照実行器が止まらなければ `None`
 /// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器に足し (記録を取るなら番地も記録する)、落ちた理由 `why` を一つ数える。止まったならその結果
 /// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps, cpu.sse
@@ -75,7 +71,6 @@ pub(super) fn interpret<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, w
 /// 参照実行器で一つ実行する (枠に入らない)。止まったなら、その結果。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 参照実行器が止まらなければ `None`
 /// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器の今の枠に足す (記録を取るなら、完了した命令の番地を記録する)。止まったならその結果
 /// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps
@@ -109,7 +104,6 @@ pub(super) struct Bounds {
 /// 止まったなら、その結果。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 区切りまで止まらなければ `None`
 /// - 後: 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`limit` 個、実行量) まで実行し、落ちた理由 `why` を一つ数える。止まったならその結果。その間は計測器の参照実行器の枠に入る
 /// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps, cpu.sse

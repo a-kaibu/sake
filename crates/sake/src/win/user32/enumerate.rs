@@ -41,7 +41,6 @@ pub struct Enumeration {
 /// 次のウィンドウの呼び返し、無ければ TRUE。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 次に呼ぶウィンドウが壊されていれば `Unsupported`
 /// - 後: 残りが在れば次のウィンドウで呼び返しを呼び (列挙を `thread` の列に戻す)、無ければ TRUE @test(sake::guests krkrmisc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -60,7 +59,6 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumerat
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 見えるウィンドウ、作成か破棄の途中のウィンドウがあれば `Unsupported`
 /// - 後: このプロセスのウィンドウを新しい順に呼び返しへ渡す (無ければ呼ばずに TRUE)。最後のエラーは変えない @test(sake::guests krkrmisc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -84,7 +82,6 @@ fn enum_windows(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (u32, u32)) -> R
 /// 呼び返しが戻った後。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `thread` に途中の列挙が無ければ `End`。`next` の拒むもの
 /// - 後: 呼び返しが 0 なら列挙を終えて FALSE、他は次のウィンドウへ @test(sake::guests krkrmisc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -98,7 +95,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けないプロセスの番号の出力は `Unsupported`
 /// - 後: ウィンドウを作ったスレッドの番号を返し、出力が NULL でなければプロセスの番号を書く。最後のエラーは変えない。無いウィンドウ (壊したもの、NULL を含む) は出力に触れず ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests wndthread::the_default_host_matches_windows)
 /// - 変える: ctx

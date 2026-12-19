@@ -29,7 +29,6 @@ impl sake_meter::recorder::Clock for JsClock {
 /// 開き方を JavaScript へ渡す番号: 1 読む、2 書く、4 切り詰める、8 無ければ作る、16 新しく作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 開き方 `how` の JavaScript の番号 (1 読む、2 書く、4 切り詰める、8 無ければ作る、16 新しく作る)
 const fn how_bits(how: OpenHow) -> u32 {
     let create = match how.create {
@@ -43,7 +42,6 @@ const fn how_bits(how: OpenHow) -> u32 {
 /// JavaScript の失敗の番号を戻す。知らない番号は止める失敗にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: JavaScript の失敗の番号 `code` の StorageError。知らない番号は Failed
 fn storage_error(code: i64) -> StorageError {
     u32::try_from(code).ok().and_then(|code| StorageError::from_code(HostError::new(code))).unwrap_or(StorageError::Failed)
@@ -53,7 +51,6 @@ impl JsHost {
     /// ベンチの台本の駆動 ([`sake::host::bench::Driver`]) を入力の機器にしたホスト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ゲストの書く `BENCH-WAIT` の行に答えてクリックを入力として返すホスト @test(the_node_bench_driver_clicks_through_a_wait)
     #[must_use]
     pub fn with_bench() -> JsHost {
@@ -61,7 +58,6 @@ impl JsHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: JavaScript が失敗の番号を返すか、長さが usize に収まらなければ `Err`
     /// - 後: 読み出しなら (読んだバイト数, 読んだバイト)、書き込みなら (書いたバイト数, 空)
     fn transfer(transfer: &Transfer) -> Result<(u64, Vec<u8>), StorageError> {
@@ -215,7 +211,6 @@ impl Control for JsHost {
 /// JavaScript の書いた並び (各々、名前の UTF-8 の長さ u32、名前、種類 u8 (0 ファイル、1 ディレクトリ)、長さ u64) を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 途中で切れた並び、UTF-8 でない名前、知らない種類は `None`
 /// - 後: 並びの順の名前と種類 @test(the_findfile_scenario_on_node_matches_windows)
 fn parse_listing(bytes: &[u8]) -> Option<Vec<Listed>> {

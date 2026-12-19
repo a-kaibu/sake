@@ -59,7 +59,6 @@ use crate::run::{CodePage, Speakers};
 /// 記録をテキストにする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 形式の行、見出し (runtime, image, executor, step-limit, limits, speakers, codepage)、やり取り一つに一行、end、steps の順のテキスト。`parse` で読むと同じ記録に戻る @test(any_recorded_run_replays_the_same)
 #[must_use]
 pub fn write(trace: &Trace) -> String {
@@ -83,7 +82,6 @@ pub fn write(trace: &Trace) -> String {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 空なら `-`、そうでなければバイトごとに小文字 2 桁の 16 進を並べた語
 fn hex(bytes: &[u8]) -> String {
     if bytes.is_empty() {
@@ -96,14 +94,12 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: `slot.generation.issuer` の語
 fn io(key: IoKey) -> String {
     format!("{}.{}.{}", key.slot, key.generation, key.issuer)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 失敗ごとに異なる名前 (not-found, path-not-found, access-denied, is-directory, already-exists, not-empty, not-directory, failed)
 fn error(error: StorageError) -> &'static str {
     match error {
@@ -119,7 +115,6 @@ fn error(error: StorageError) -> &'static str {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 部分が無ければ `.`、そうでなければ部分ごとの UTF-8 の 16 進を `/` でつないだ語
 fn path(path: &HostPath) -> String {
     if path.parts().is_empty() {
@@ -129,7 +124,6 @@ fn path(path: &HostPath) -> String {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 変更ごとに異なる名前 (mkdir, rmdir, rmfile)
 fn change(change: Change) -> &'static str {
     match change {
@@ -140,7 +134,6 @@ fn change(change: Change) -> &'static str {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 読む・書く・切り詰めるの印 (r/w/t、無ければ -) 3 文字と作り方の名前
 fn how(how: OpenHow) -> String {
     let flag = |on: bool, name: char| if on { name } else { '-' };
@@ -153,7 +146,6 @@ fn how(how: OpenHow) -> String {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 結果の名前 (done, failed と失敗の番号, cancelled) と転送した量
 fn outcome(outcome: IoOutcome) -> String {
     match outcome {
@@ -164,14 +156,12 @@ fn outcome(outcome: IoOutcome) -> String {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 押していれば `down`、離していれば `up`
 const fn press(down: bool) -> &'static str {
     if down { "down" } else { "up" }
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: ボタンの名前 (left, right, middle)
 const fn button(button: Button) -> &'static str {
     match button {
@@ -182,7 +172,6 @@ const fn button(button: Button) -> &'static str {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 入力の種類の名前と、その中身を空白で区切った語の列 (IME の文字列は 16 進)
 fn input(event: &InputEvent) -> String {
     match event {
@@ -202,7 +191,6 @@ fn input(event: &InputEvent) -> String {
 /// やり取り一つの行。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: やり取りの種類の名前と中身を空白で区切った一行。`event` で読むと同じやり取りに戻る @test(any_text_is_read_or_refused)
 #[must_use]
 pub fn line(event: &Event) -> String {
@@ -271,14 +259,12 @@ struct Words<'a> {
 
 impl<'a> Words<'a> {
     /// # 契約
-    /// - 前: なし
     /// - 後: この行の番号と `reason` の形の誤り
     const fn bad(&self, reason: &'static str) -> ReplayError {
         ReplayError::Format { line: self.line, reason }
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が残っていなければ「語が足りない」
     /// - 後: 次の語を返し、一つ読み進める
     /// - 変える: self.words
@@ -288,7 +274,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が残っていれば「余分な語」
     /// - 後: 語が残っていない
     /// - 失敗: 何も変えない
@@ -297,7 +282,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、64 ビットの符号無しの数でなければ誤り
     /// - 後: 次の語を数として読んで返す
     /// - 変える: self.words
@@ -308,7 +292,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、32 ビットの符号無しの数でなければ誤り
     /// - 後: 次の語を数として読んで返す
     /// - 変える: self.words
@@ -319,7 +302,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、32 ビットの符号つきの数でなければ誤り
     /// - 後: 次の語を数として読んで返す
     /// - 変える: self.words
@@ -330,7 +312,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、数でなければ誤り
     /// - 後: 次の語をナノ秒の時刻として読んで返す
     /// - 変える: self.words
@@ -340,7 +321,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、`none` でも数でもなければ誤り
     /// - 後: `none` なら `None`、数ならナノ秒の時刻
     /// - 変える: self.words
@@ -353,7 +333,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、`none`・`pending`・数のどれでもなければ誤り
     /// - 後: `none` なら要求が無い、`pending` なら時刻の分からない要求がある、数ならその時刻に終端する
     /// - 変える: self.words
@@ -367,7 +346,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、`down` でも `up` でもなければ誤り
     /// - 後: `down` なら押した、`up` なら離した
     /// - 変える: self.words
@@ -381,7 +359,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 16 進のバイト列でないか、UTF-8 でなければ誤り
     /// - 後: 16 進のバイト列を UTF-8 の文字列として返す
     /// - 変える: self.words
@@ -392,7 +369,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 知らない入力、知らないボタンや IME の出来事、形の違う中身は誤り
     /// - 後: `none` なら `None`、そうでなければ `input` の書いた語の列を読んだ入力
     /// - 変える: self.words
@@ -447,7 +423,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、16 進のバイト列でなければ誤り
     /// - 後: `-` なら空、そうでなければ 2 桁ずつ読んだバイト列
     /// - 変える: self.words
@@ -458,7 +433,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、`.` で区切った三つの数でなければ誤り
     /// - 後: `io` の書いた語を読んだ要求の識別
     /// - 変える: self.words
@@ -476,7 +450,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 要求の識別か部分の番号が読めなければ誤り
     /// - 後: 要求の識別と部分の番号の組
     /// - 変える: self.words
@@ -486,7 +459,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、`error` の書く名前のどれでもなければ誤り
     /// - 後: その名前の失敗
     /// - 変える: self.words
@@ -497,7 +469,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、部分が 16 進の UTF-8 でなければ誤り
     /// - 後: `.` なら部分の無い道筋、そうでなければ `/` で区切った部分ごとの道筋
     /// - 変える: self.words
@@ -512,7 +483,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 印が 3 文字の r/w/t か - でないか、知らない作り方なら誤り
     /// - 後: `how` の書いた二つの語を読んだ開き方
     /// - 変える: self.words
@@ -537,7 +507,6 @@ impl<'a> Words<'a> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 知らない結果の名前か、数の読めない中身は誤り
     /// - 後: `outcome` の書いた語を読んだ結果
     /// - 変える: self.words
@@ -553,7 +522,6 @@ impl<'a> Words<'a> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 空、奇数の長さ、16 進でない文字なら `None`
 /// - 後: `-` なら空、そうでなければ 2 桁ずつ読んだバイト列 (`hex` の逆)
 fn unhex(word: &str) -> Option<Vec<u8>> {
@@ -572,7 +540,6 @@ fn unhex(word: &str) -> Option<Vec<u8>> {
 /// やり取り一つの行を読む。`line` は行の番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 知らない種類、形の違う中身、余分な語は `line` 行目の `Format` @test(the_text_format_is_refused_line_by_line)
 /// - 後: `line` の書いた行を読んだやり取り @test(any_text_is_read_or_refused)
 /// - 失敗: 何も変えない @test(the_text_format_is_refused_line_by_line)
@@ -683,7 +650,6 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
 /// `key` で始まる行の残り。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 行が無ければ「途中で終わっている」、`key` と空白で始まらなければ「決まった順の見出しでない」
 /// - 後: 次の行の番号 (1 から) と `key` と空白を除いた残りを返し、一行読み進める
 /// - 変える: lines
@@ -698,7 +664,6 @@ fn field<'a>(lines: &mut impl Iterator<Item = (usize, &'a str)>, key: &str) -> R
 /// テキストから記録を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 形式の行が違えば `Version`、見出し (runtime, image, executor, step-limit, limits, speakers, codepage) の順や形、やり取りの行、end と steps の行が違うか後に行があれば `Format` @test(the_text_format_is_refused_line_by_line)
 /// - 後: `write` の書いたテキストを読んだ記録 @test(any_recorded_run_replays_the_same)
 /// - 失敗: 何も変えない @test(the_text_format_is_refused_line_by_line)

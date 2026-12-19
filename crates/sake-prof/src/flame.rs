@@ -23,7 +23,6 @@ impl Node {
     /// 含む値 ([`Weight::ALL`] の順)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 自分と全ての子孫の自分だけの値の和 (上は飽和)
     fn total(&self) -> [u64; 5] {
         let mut sum = self.own;
@@ -38,7 +37,6 @@ impl Node {
     /// JSON (`{"n":名前,"v":[含む値],"c":[子]}`) を `out` に書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 名前 `name` と含む値と子 (名前の順) の JSON を `out` の後に書く
     /// - 変える: out
     fn json(&self, name: &str, out: &mut String) {
@@ -57,7 +55,6 @@ impl Node {
 /// JSON の文字列にする (HTML の script の中に置けるよう `<` も逃がす)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 引用符・逆斜線・制御文字・`<`・`>`・`&` を `\u` で逃がした JSON の文字列 @test(the_flame_graph_holds_every_frame_and_no_raw_markup)
 #[must_use]
 pub fn quote(text: &str) -> String {
@@ -81,7 +78,6 @@ pub fn quote(text: &str) -> String {
 /// HTML の文に置く (`&`・`<`・`>` を逃がす)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `&`・`<`・`>` を実体参照にした文 @test(the_flame_graph_holds_every_frame_and_no_raw_markup)
 #[must_use]
 pub fn escape(text: &str) -> String {
@@ -91,7 +87,6 @@ pub fn escape(text: &str) -> String {
 /// 記録の木の JSON。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 行を連なりでまとめた木 (根の名前は「全体」) の JSON。各節は含む値を Weight::ALL の順に持つ @test(the_flame_graph_holds_every_frame_and_no_raw_markup)
 #[must_use]
 pub fn tree_json(profile: &Profile) -> String {
@@ -113,7 +108,6 @@ pub fn tree_json(profile: &Profile) -> String {
 /// 記録 `profile` のフレームグラフの HTML。`title` は題。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 外のファイルを読まない一つの HTML: 題、全体についての注意、値の選び (時間・命令・確保・回数)、検索、記録の木の JSON と、それを描く script @test(the_flame_graph_holds_every_frame_and_no_raw_markup)
 #[must_use]
 pub fn html(profile: &Profile, title: &str) -> String {
@@ -124,7 +118,6 @@ pub fn html(profile: &Profile, title: &str) -> String {
 /// 型紙 `template` の印を一度だけ前から読んで置き換える。置いた値の中の印の形の文は置き換えない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `template` の中の `marks` の各印 (最初に合ったもの) を値にした文。値の中の文はそのまま @test(filling_a_template_leaves_marks_inside_values_alone)
 #[must_use]
 pub fn fill(template: &str, marks: &[(&str, &str)]) -> String {

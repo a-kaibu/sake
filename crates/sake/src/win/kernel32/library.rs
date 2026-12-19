@@ -30,7 +30,6 @@ const MAX_NAME: usize = 260;
 /// 名前を、比べるファイルの名前 (小文字) にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 終わりが "." ならそれを外した小文字の名前 (拡張子を足さない)、そうでなければ [`file_name`] の名前 @test(sake::guests modules::the_default_host_matches_windows)
 pub(in crate::win) fn compared(name: &str) -> String {
     match name.strip_suffix('.') {
@@ -43,7 +42,6 @@ impl Windows {
     /// 名前のモジュールの基底。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: パスを含む名前と、一度も読み込んでいない互換層が作る DLL の名前は `Unsupported`
     /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self, env
@@ -76,7 +74,6 @@ impl Windows {
     /// 見つけた基底を返すか、NULL と ERROR_MOD_NOT_FOUND で失敗する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 最後のエラーを書けなければ失敗
     /// - 後: 見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: env
@@ -92,7 +89,6 @@ impl Windows {
 /// 互換層の関数の表に、名前 `module` の DLL の関数があるか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: どれかの表に `module` の関数があれば true @test(sake::guests modules::the_default_host_matches_windows)
 pub(in crate::win) fn served(module: &str) -> bool {
     crate::win::api::Dll::named(module).is_some_and(|dll| dll.tables().iter().any(|apis| !apis.is_empty()))
@@ -101,7 +97,6 @@ pub(in crate::win) fn served(module: &str) -> bool {
 /// ".dll" を外した名前 (互換層の関数の表の DLL の名前)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 終わりの ".dll" を外した名前。無ければそのまま @test(sake::guests modules::the_default_host_matches_windows)
 pub(in crate::win) fn module_stem(name: &str) -> &str {
     name.strip_suffix(".dll").unwrap_or(name)
@@ -110,7 +105,6 @@ pub(in crate::win) fn module_stem(name: &str) -> &str {
 /// NULL は実行ファイルの基底、名前はそのモジュールの基底。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 名前が読めなければ例外。260 バイトを超える名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -139,7 +133,6 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// `GetModuleHandleA` と同じく、名前を UTF-16 で受ける。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 名前が読めなければ例外。260 文字を超える名前、ASCII でない名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -177,7 +170,6 @@ fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// アドレスによるモジュールの検索 (参照数は変えない) の、書き出す値と最後のエラー。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 旗が 6 でない、またはアドレスが 0 なら None
 /// - 後: 像の基底 (エラーなし)、像の外は 0 と ERROR_MOD_NOT_FOUND @test(address_reply_only_claims_the_observed_contract)
 fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(u32, Option<WinError>)> {
@@ -193,7 +185,6 @@ fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(
 /// アドレスを含む、置いたゲスト PE のモジュールのハンドルを返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 旗が 0x6 でないかアドレスが 0 なら End。書けない出力先は sake のメモリ例外
 /// - 後: 像の中ならモジュールの基底を書き 1、最後のエラーは変えない。像の外なら NULL を書き 0 と ERROR_MOD_NOT_FOUND。参照数は変えない @test(sake::moduleowner measured_owner_results_match_windows)
 /// - 変える: ctx

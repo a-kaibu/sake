@@ -18,7 +18,6 @@ const QUIET: u32 = 0x0040_0000;
 /// 逆数の近似 (RCPSS)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: NaN は静かにした値、±0 と非正規化数は ±∞、±∞ は ±0、他は Intel の CPU の近似 (非正規化数になる結果は ±0、相対誤差 1.5 × 2^-12 以下) @test(sse_instructions_match_the_cpu) @test(approximations_stay_within_the_documented_error)
 #[must_use]
 pub fn reciprocal(bits: u32) -> u32 {
@@ -44,7 +43,6 @@ pub fn reciprocal(bits: u32) -> u32 {
 /// 平方根の逆数の近似 (RSQRTSS)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: NaN は静かにした値、±0 と非正規化数は ±∞、+∞ は +0、負の値は不定値、他は Intel の CPU の近似 (相対誤差 1.5 × 2^-12 以下) @test(sse_instructions_match_the_cpu) @test(approximations_stay_within_the_documented_error)
 #[must_use]
 pub fn reciprocal_root(bits: u32) -> u32 {

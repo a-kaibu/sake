@@ -24,7 +24,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 計測器があれば、枠 `frame` に入る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行器が計測器を持てば今の枠の内側に `frame` を開いてその札、持たなければ深さ 0 の札 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
     pub(super) fn enter(&mut self, frame: Frame) -> Open {
@@ -40,7 +39,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 計測器があれば、札 `open` の枠を閉じる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行器が計測器を持てば `open` の枠を閉じる @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
     pub(super) fn leave(&mut self, open: Open) {
@@ -55,7 +53,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 出力を渡す (出力の枠の中で)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 互換層が出した出力を、渡し方に従ってホストへ渡すか、取り出されるまで持つ
     /// - 変える: self.executor, self.held, self.host, self.outputs
     pub(super) fn output(&mut self) {
@@ -68,7 +65,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// kome の Effect を一つ取り出す (kome の操作の枠の中で)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 取り出す Effect が無ければ `None`
     /// - 後: kome の次の Effect
     /// - 変える: self.executor, self.kernel
@@ -82,7 +78,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 次の出来事を待つ (待ちの枠の中で)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: idle と同じ
     /// - 後: idle と同じ
     /// - 変える: self.executor, self.host, self.kernel
@@ -99,7 +94,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 標本を取ってその枠の中で実行する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行器で `budget` だけ (境界か予算か失敗で止まるまで) 実行した結果と、経路の障害と、最後に失敗したアクセスの理由。分けて実行しても、続けて実行したのと同じ止まり方と命令の数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: cpu, self.backings, self.executor, self.images, self.region
     pub(super) fn execute(&mut self, win: &Windows, permit: &RunPermit, cpu: &mut Cpu, budget: u64) -> Executed {
@@ -115,7 +109,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 計測器の標本の間隔。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 計測器が無いか、標本を取らないなら `None`
     /// - 後: 実行器が持つ計測器の標本の間隔 @test(any_sampling_interval_gives_the_same_run)
     /// - 変える: self.executor
@@ -132,7 +125,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 実行権の予算 `budget` だけ、`win` のプロセスのメモリの上で `cpu` を続けて実行する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行器で `budget` だけ (境界か予算か失敗で止まるまで) 実行した結果と、経路の障害と、最後に失敗したアクセスの理由 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: cpu, self.backings, self.executor, self.region
     fn run_once(&mut self, win: &Windows, permit: &RunPermit, cpu: &mut Cpu, budget: u64) -> Executed {

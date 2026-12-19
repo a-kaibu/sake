@@ -20,7 +20,6 @@ pub static APIS: [Api; 4] = [
 ];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 確保の途中の失敗
 /// - 後: 確保か予約した場所。できなければ最後のエラーを付けて 0
 /// - 変える: ctx
@@ -33,7 +32,6 @@ fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, protect): (
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 解放の途中の失敗
 /// - 後: 解放して TRUE。できなければ最後のエラーを付けて FALSE
 /// - 変える: ctx
@@ -46,7 +44,6 @@ fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (u32, u32, 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: Windows と形の違う確保やイメージの書き込めるページを問う
 /// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、NULL でない書けない受け取り先なら NOACCESS を付けて 0。そうでなければ答えを (NULL なら書かずに) 28 (最後のエラーは変えない) @test(sake::guests vquery::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -67,7 +64,6 @@ fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u3
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 権限を変える途中やメモリの操作の失敗なら `End`
 /// - 後: 権限を変えて受け取り先に前の権限を書き TRUE。できなければ最後のエラーを付けて FALSE
 /// - 変える: ctx

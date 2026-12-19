@@ -30,7 +30,6 @@ impl Weight {
     /// 選択肢の名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 値ごとに違う名前 @test(weights_are_read_back_by_name)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -46,7 +45,6 @@ impl Weight {
     /// 名前から。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 知らない名前なら `None`
     /// - 後: その名前の値 @test(weights_are_read_back_by_name)
     #[must_use]
@@ -57,7 +55,6 @@ impl Weight {
     /// 行の値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 行の、この種類の値 @test(top_counts_own_and_cumulative_values_once_per_row)
     #[must_use]
     pub const fn of(self, row: &Row) -> u64 {
@@ -73,7 +70,6 @@ impl Weight {
     /// 値を読める形にする (時間はミリ秒、バイトは KiB)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 時間はミリ秒 (小数 3 桁)、バイトは KiB (小数 1 桁)、他は数そのもの @test(weights_are_read_back_by_name)
     #[must_use]
     pub fn show(self, value: u64) -> String {
@@ -102,7 +98,6 @@ pub struct Flat {
 /// 行の一番内側の枠の名前 (根なら [`OUTSIDE`])。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 行の連なりの最後の名前。空なら OUTSIDE @test(top_counts_own_and_cumulative_values_once_per_row)
 #[must_use]
 pub fn leaf(row: &Row) -> &str {
@@ -112,7 +107,6 @@ pub fn leaf(row: &Row) -> &str {
 /// 枠の名前ごとの自分だけの値と含む値。自分だけの値の大きい順 (同じなら名前の順)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 現れた全ての名前 (根は OUTSIDE) の、自分だけの値 (一番内側だった行の和) と含む値 (連なりに含む行の和、一つの行では一度) を、自分だけの値の大きい順に @test(top_counts_own_and_cumulative_values_once_per_row) @test(any_profile_keeps_its_total_in_the_table)
 #[must_use]
 pub fn flat(profile: &Profile, weight: Weight) -> Vec<Flat> {
@@ -137,7 +131,6 @@ pub fn flat(profile: &Profile, weight: Weight) -> Vec<Flat> {
 /// 記録の全体の値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 全ての行の値の和 (上は飽和) @test(any_profile_keeps_its_total_in_the_table)
 #[must_use]
 pub fn total(profile: &Profile, weight: Weight) -> u64 {
@@ -147,7 +140,6 @@ pub fn total(profile: &Profile, weight: Weight) -> u64 {
 /// 全体に対する百分率 (小数 1 桁)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `part` の `whole` に対する百分率を小数 1 桁で。`whole` が 0 なら 0.0% @test(top_counts_own_and_cumulative_values_once_per_row)
 #[must_use]
 pub fn percent(part: u64, whole: u64) -> String {
@@ -158,7 +150,6 @@ pub fn percent(part: u64, whole: u64) -> String {
 /// 記録の全体についての注意 (閉じ忘れ、計測そのものの費用、標本の間隔)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 標本の間隔、時計を読んだ回数とその費用の見積もり (全体の時間に対する割合)、閉じ忘れがあればその警告の行 @test(top_counts_own_and_cumulative_values_once_per_row)
 #[must_use]
 pub fn notes(profile: &Profile) -> String {
@@ -179,7 +170,6 @@ pub fn notes(profile: &Profile) -> String {
 /// 名前だけ、`limit` 行まで。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 全体についての注意と、自分だけの値の大きい順の (種類で絞った) `limit` 行の表 (自分だけ・その割合・含む・その割合・名前) @test(top_counts_own_and_cumulative_values_once_per_row)
 #[must_use]
 pub fn top(profile: &Profile, weight: Weight, kind: Option<&str>, limit: usize) -> String {
@@ -196,7 +186,6 @@ pub fn top(profile: &Profile, weight: Weight, kind: Option<&str>, limit: usize) 
 /// 畳んだ連なり (`枠;枠;枠 値` の行。フレームグラフの道具が読む形)。値が 0 の行は書かない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値が 0 でない行ごとに、連なり (根は OUTSIDE) と値の行 @test(folded_stacks_keep_every_nonzero_row)
 #[must_use]
 pub fn folded(profile: &Profile, weight: Weight) -> String {
@@ -215,7 +204,6 @@ pub fn folded(profile: &Profile, weight: Weight) -> String {
 /// 二つの記録 (`base` と `new`) の、枠の名前ごとの違い。違いの絶対値の大きい順に `limit` 行。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 両方の全体の値と違い、両方に現れた全ての名前の自分だけの値と含む値の違い (新 - 旧) を、自分だけの値の違いの絶対値の大きい順に `limit` 行 @test(diff_shows_what_moved_between_two_profiles)
 #[must_use]
 pub fn diff(base: &Profile, new: &Profile, weight: Weight, limit: usize) -> String {
@@ -244,7 +232,6 @@ pub fn diff(base: &Profile, new: &Profile, weight: Weight, limit: usize) -> Stri
 /// 符号つきの値を読める形にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 正なら `+`、負なら `-` を付けた、絶対値の読める形 @test(diff_shows_what_moved_between_two_profiles)
 #[must_use]
 pub fn signed(weight: Weight, value: i128) -> String {

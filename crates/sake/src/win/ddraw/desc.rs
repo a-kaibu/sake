@@ -25,7 +25,6 @@ pub(super) struct Reader<'a> {
 
 impl Reader<'_> {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 残りが 4 バイトに満たなければ内部の不変条件の違反
     /// - 後: 今の位置の小さい端の語を返し、位置を 4 進める
     /// - 変える: self.at
@@ -39,7 +38,6 @@ impl Reader<'_> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 残りが `N` 語に満たなければ内部の不変条件の違反
     /// - 後: 今の位置から `N` 語を順に読み、位置を `4 * N` 進める
     /// - 変える: self.at
@@ -61,7 +59,6 @@ pub(super) struct Writer {
 
 impl Writer {
     /// # 契約
-    /// - 前: なし
     /// - 後: 語を小さい端の 4 バイトで足す
     /// - 変える: self.bytes
     fn word(&mut self, value: u32) {
@@ -69,7 +66,6 @@ impl Writer {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 語を順に小さい端の 4 バイトずつ足す
     /// - 変える: self.bytes
     fn words(&mut self, values: &[u32]) {
@@ -86,7 +82,6 @@ pub(super) trait Layout: Sized {
     /// 欄を順に読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 足りなければ内部の不変条件の違反
     /// - 後: 構造体の欄を Windows の並びの順に読み、位置をその分進める
     /// - 変える: from
@@ -95,7 +90,6 @@ pub(super) trait Layout: Sized {
     /// 欄を順に書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 構造体の欄を Windows の並びの順に足す。`take` の逆
     /// - 変える: to
     fn put(&self, to: &mut Writer);
@@ -103,7 +97,6 @@ pub(super) trait Layout: Sized {
     /// ちょうど [`Layout::LEN`] バイトの `bytes` を読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 長さが [`Layout::LEN`] でないか読み残しがあれば内部の不変条件の違反
     /// - 後: `bytes` を読んだ構造体
     /// - 失敗: 何も変えない
@@ -119,7 +112,6 @@ pub(super) trait Layout: Sized {
     /// ゲストへ書くバイト列 ([`Layout::LEN`] バイト)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `put` が書く [`Layout::LEN`] バイト
     fn bytes(&self) -> Vec<u8> {
         let mut to = Writer::default();
@@ -139,7 +131,6 @@ impl Layout for ColorKey {
     const LEN: u32 = 8;
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 足りなければ内部の不変条件の違反
     /// - 後: low, high を順に読んだ値
     /// - 変える: from
@@ -149,7 +140,6 @@ impl Layout for ColorKey {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: low, high を順に足す
     /// - 変える: to
     fn put(&self, to: &mut Writer) {
@@ -172,7 +162,6 @@ impl Layout for PixelFormat {
     const LEN: u32 = 32;
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 足りなければ内部の不変条件の違反
     /// - 後: size, flags, four_cc, bits, masks を順に読んだ値
     /// - 変える: from
@@ -183,7 +172,6 @@ impl Layout for PixelFormat {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: size, flags, four_cc, bits, masks を順に足す
     /// - 変える: to
     fn put(&self, to: &mut Writer) {
@@ -205,7 +193,6 @@ impl Layout for Caps2 {
     const LEN: u32 = 16;
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 足りなければ内部の不変条件の違反
     /// - 後: caps 4 語 を順に読んだ値
     /// - 変える: from
@@ -216,7 +203,6 @@ impl Layout for Caps2 {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: caps 4 語 を順に足す
     /// - 変える: to
     fn put(&self, to: &mut Writer) {
@@ -251,7 +237,6 @@ impl Layout for SurfaceDesc {
     const LEN: u32 = 10 * 4 + 4 * ColorKey::LEN + PixelFormat::LEN + Caps2::LEN + 4;
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 足りなければ内部の不変条件の違反
     /// - 後: DDSURFACEDESC2 の全ての欄 を順に読んだ値
     /// - 変える: from
@@ -264,7 +249,6 @@ impl Layout for SurfaceDesc {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: DDSURFACEDESC2 の全ての欄 を順に足す
     /// - 変える: to
     fn put(&self, to: &mut Writer) {
@@ -295,7 +279,6 @@ impl Layout for BltFx {
     const LEN: u32 = 21 * 4 + 2 * ColorKey::LEN;
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 足りなければ内部の不変条件の違反
     /// - 後: DDBLTFX の欄 を順に読んだ値
     /// - 変える: from
@@ -308,7 +291,6 @@ impl Layout for BltFx {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: DDBLTFX の欄 を順に足す
     /// - 変える: to
     fn put(&self, to: &mut Writer) {
@@ -338,7 +320,6 @@ impl Layout for Tlvertex {
     const LEN: u32 = 32;
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 足りなければ内部の不変条件の違反
     /// - 後: sx, sy, sz, rhw, color, specular, tu, tv を順に読んだ値
     /// - 変える: from
@@ -349,7 +330,6 @@ impl Layout for Tlvertex {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: sx, sy, sz, rhw, color, specular, tu, tv を順に足す
     /// - 変える: to
     fn put(&self, to: &mut Writer) {

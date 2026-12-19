@@ -22,7 +22,6 @@ pub(super) enum Next {
 /// `next` は答えた登録の次の登録。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 答えた登録が入れ子の一番外なら入れ子の印を消す。続けるなら (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION)、探し続けるなら (スタックが壊れていれば未処理) 次の登録、入れ子なら印を立てて一番外の登録を覚えて次の登録、他の答えは STATUS_INVALID_DISPOSITION @test(sake::guests seh::the_default_host_matches_windows) @test(each_disposition_leads_where_windows_goes)
 /// - 変える: block.nested, record.flags
 pub(super) fn after_exception(block: &mut Block, record: &mut ExceptionRecord, disposition: Disposition, next: u32) -> Next {
@@ -49,7 +48,6 @@ pub(super) fn after_exception(block: &mut Block, record: &mut ExceptionRecord, d
 /// 登録 `reg` がスタック (`limit` から `base` の手前) の中の 4 バイトの境にあり、二つの語が収まるか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `limit <= reg`、`reg + 8 <= base`、`reg` が 4 の倍数のとき真 @test(each_disposition_leads_where_windows_goes)
 pub(super) const fn on_stack(reg: u32, limit: u32, base: u32) -> bool {
     reg >= limit && reg.is_multiple_of(4) && match reg.checked_add(8) {
@@ -61,7 +59,6 @@ pub(super) const fn on_stack(reg: u32, limit: u32, base: u32) -> bool {
 /// 入れ子の登録のハンドラの引数から、記録のフラグと登録の三つ目の語 (呼んでいた登録)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 記録 `record` のフラグと、登録 `frame` の三つ目の語。読めなければ、その fault
 /// - 変える: env
@@ -76,7 +73,6 @@ impl Windows {
     /// ゲストの中で例外が起きた: スレッドのスタックへ CONTEXT と記録を置き、例外ハンドラの連なりへ配る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 共有の利用者データの例外、スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 例外のアドレスを EIP にした CONTEXT と記録を置いて連なりへ配る。どれも処理せず未処理の例外の関数も無ければ、例外を覚えてプロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
@@ -94,7 +90,6 @@ impl Windows {
     /// スタックの `sp` の下へ CONTEXT `context` と記録 `record` と配送の状態を置き、連なりの先頭から配る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: `sp` の下の 4 バイトの境に CONTEXT、その下に記録と配送の状態を置いて連なりの先頭から配る。置けなければ (スタックが尽きた) プロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
@@ -115,7 +110,6 @@ impl Windows {
     /// スレッド環境の例外ハンドラの連なりの先頭 (FS:[0])。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無いかスレッド環境を読めなければ `End`
     /// - 後: スレッド環境の ExceptionList の値
     /// - 変える: env
@@ -128,7 +122,6 @@ impl Windows {
     /// 例外ハンドラの連なりの先頭 (FS:[0]) を `head` にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無いかスレッド環境へ書けなければ `End`
     /// - 後: スレッド環境の ExceptionList が `head`
     /// - 変える: env
@@ -141,7 +134,6 @@ impl Windows {
     /// スレッドのスタックの範囲 (StackLimit と StackBase)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無いかスレッド環境を読めなければ `End`
     /// - 後: スレッド環境の StackLimit と StackBase
     /// - 変える: env
@@ -157,7 +149,6 @@ impl Windows {
     /// 読めなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スタックの外、4 バイトの境でない、または二つの語を読めなければ `None`
     /// - 後: 登録の二つの語 (次の登録、ハンドラ) と、三つ目の語 (スタックの外か読めなければ 0。底の登録はスタックの終わりにある) @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env
@@ -183,7 +174,6 @@ impl Windows {
     /// (NO_SEH と SafeSEH の表) が許し、実行できる所。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを扱えなければ `End`
     /// - 後: スタックの範囲の外で、含むイメージがあればその印が許し、実行を許すページなら真 @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env
@@ -207,7 +197,6 @@ impl Windows {
     /// 記録ではなくフラグだけを受け取る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 書けなければ `End` (置いた所か、フラグを書けると確かめた記録なので書ける)
     /// - 後: `flags` を記録のフラグ `block.record + 4` に、状態を `at` に書いた
     /// - 変える: env
@@ -297,7 +286,6 @@ impl Windows {
     /// 登録のハンドラ (または未処理の例外の関数) を呼ぶ前に、入れ子の登録を連なりへ積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッド環境を読み書きできなければ `End`
     /// - 後: `block.frame` が (今の先頭、`nested` の入れ子の登録のハンドラ、`establisher`) で、連なりの先頭がその登録
     /// - 変える: block.frame, env
@@ -358,7 +346,6 @@ impl Windows {
     /// 配る (例外のアドレスは CONTEXT の EIP でなく、配送の境界の入口。guest/sse.golden の xm.resume_reserved)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無い、境界の入口が尽きた、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: CONTEXT の ContextFlags の部分をスレッドへ読み戻して続ける。読めなければプロセスを STATUS_ACCESS_VIOLATION で終える。MXCSR の予約のビットが立っていれば、同じ CONTEXT でアクセス違反を配る @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sse::the_default_host_matches_windows)
     /// - 変える: env, self.core
@@ -382,7 +369,6 @@ impl Windows {
     /// 配送の状態は、戻った ESP の上 (cdecl のハンドラは 16、cdecl の関数は 4 バイト上、stdcall はちょうど) で探す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 配送の状態が無ければアクセス違反を上げる。例外のハンドラの答えなら RtlDispatchException の扱い、未処理の例外の関数の答えなら底の扱い ([`Windows::filter_returned`])、巻き戻しのハンドラの答えなら巻き戻しを続ける @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
@@ -427,7 +413,6 @@ impl Windows {
     /// ゲストが入れ子の登録のハンドラを直接呼んだ (cdecl): 答えを EAX に、配送の文脈を書いて戻る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: 引数の記録のフラグと登録の三つ目の語から答えを決め、配送の文脈を書き、EAX を答えにして戻り先へ戻る。引数を読めなければアクセス違反 @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core

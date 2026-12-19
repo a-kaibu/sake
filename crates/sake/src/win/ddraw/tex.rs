@@ -12,7 +12,6 @@ use crate::win::api::unsupported;
 use crate::win::Reply;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
 /// - 後: 段のテクスチャのポインタを書く。据えていなければ 0 (d3d7tex.golden の gettex-default)
 ///   @test(sake::guests d3d7tex::the_default_host_matches_windows)
@@ -29,7 +28,6 @@ pub(super) fn get_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, out): (u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
 /// - 後: 段にテクスチャを据える — 実機は検査しないので NULL も面でないものも段 99 も
 ///   DD_OK (d3d7tex.golden)。NULL は段を空にする @test(sake::guests d3d7tex::the_default_host_matches_windows)
@@ -56,7 +54,6 @@ pub(super) fn set_texture(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage, texture): 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、NULL の出力先、書けない出力先なら `End`
 /// - 後: DD_OK で値は書いたもの、無ければ既定。実機は検査しない — 段 99 もステート 99 も
 ///   0 も DD_OK (d3d7tss.golden)
@@ -79,7 +76,6 @@ pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, stage
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
 /// - 後: DD_OK で値は覚えた。実機は検査しない — 段 99 もステート 99 も DD_OK (d3d7tss.golden)
 /// - 変える: ctx

@@ -31,7 +31,6 @@ pub struct Extracted {
 
 impl Remainder {
     /// # 契約
-    /// - 前: なし
     /// - 後: 値 `value`、商を書かず、簡約は終わった
     const fn special(value: Rounded) -> Remainder {
         Remainder { value, quotient: None, partial: false }
@@ -42,7 +41,6 @@ impl F80 {
     /// FSCALE: `self × 2^trunc(by)`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: NaN と受け付けない形は二つの値の NaN の規則。0 × 2^+∞ と ∞ × 2^-∞ は無効な演算。`by` が ±∞ なら `self` の符号の ∞ か 0、`self` が 0 か ∞ なら `self`。他は 0 へ向けて丸めた `by` を指数に足し、方向 `rounding` で 64 ビットの仮数へ丸めた値 (精度の制御は効かない。実機で確かめた)。どちらかが非正規化数なら DE。`by` が ±0 ならずらした値は無し @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub fn scale(self, by: F80, rounding: Rounding) -> Rounded {
@@ -78,7 +76,6 @@ impl F80 {
     /// 0 でない有限の値を 0 へ向けて丸めた整数 (`SCALE_LIMIT` を超える大きさは `SCALE_LIMIT` に、0 か NaN か無限大は 0)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 0 へ向けて丸めた整数。大きさが `SCALE_LIMIT` を超えれば同じ符号の `SCALE_LIMIT`、有限でない値と 0 は 0
     fn truncated(self) -> i64 {
         if !matches!(self.class(), Class::Normal | Class::Denormal) {
@@ -97,7 +94,6 @@ impl F80 {
     /// FXTRACT: 指数と仮数に分ける。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 受け付けない形は無効な演算で二つとも不定値。SNaN は無効な演算で二つとも静かにした NaN、静かな NaN は二つともそのまま。∞ は指数 +∞ と仮数 `self`。0 は 0 による除算で指数 -∞ と仮数 `self`。有限の値は偏りのない指数 (整数の値) と、指数を 0 にした同じ符号の仮数 (非正規化数は正規化し DE) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub fn extract(self) -> Extracted {
@@ -125,7 +121,6 @@ impl F80 {
     /// FPREM (`nearest` なら FPREM1): `self` を `by` で割った余り。指数の差が 64 以上なら一部だけ簡約する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: NaN と受け付けない形は二つの値の NaN の規則、`self` が ∞ か `by` が 0 なら無効な演算で不定値 (商は書かない)。`self` が 0 か `by` が ∞ なら `self` で商 0。他は指数の差 D が 64 より小さければ、0 へ向けて (`nearest` なら最も近い偶数へ) 丸めた商 Q で `self - by × Q` (厳密、0 なら `self` の符号) と Q の下位 3 ビット。D が 64 以上なら N = 32 + (D mod 32) として商を 2^(D-N) の単位で 0 へ向けて丸めて引き、簡約が終わっていない。どちらかが非正規化数なら DE。`by` が ∞ ならずらした値は無し @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub fn remainder(self, by: F80, nearest: bool) -> Remainder {

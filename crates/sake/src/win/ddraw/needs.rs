@@ -16,7 +16,6 @@ use super::Ddraw;
 /// 面の画素か頂点バッファを置く `reserved` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
 /// - 後: 確保した領域の先頭 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
 /// - 変える: ctx
@@ -42,7 +41,6 @@ pub(super) fn release_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, base: Va) -> Result<(
 /// ウィンドウ `hwnd` (user32 のウィンドウの表)。無いか壊したなら `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 今あるウィンドウならその状態 @test(sake::guests ddclip::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
@@ -53,7 +51,6 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
 /// ウィンドウ `hwnd` の面を `draw` で書き換え、描いた印を付けてホストへ見せる (user32 の描画)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
 /// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -71,7 +68,6 @@ pub(super) fn draw_on_window(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: imp
 /// 面の画素 `dib` を描く先にするメモリ DC を作る (gdi32 のオブジェクトの表)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit`
 /// - 後: DIB のビットマップを選んだ DC のハンドル @test(sake::guests dddc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -91,7 +87,6 @@ pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Hgdi,
 /// DC `hdc` に選んだビットマップ。DC でないかビットマップを選んでいなければ `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: DC の選んだビットマップのハンドル @test(sake::guests dddc::the_default_host_matches_windows)
 /// - 失敗: 何も変えない

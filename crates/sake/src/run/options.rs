@@ -31,7 +31,6 @@ impl CodePage {
     /// コードページの番号。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 932 か 1252 @test(sake::guests acp::the_default_host_matches_windows)
     #[must_use]
     pub const fn number(self) -> u32 {
@@ -44,7 +43,6 @@ impl CodePage {
     /// 記録の形の名前 (番号の十進)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 記録の形の名前 (`from_name` で戻る) @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -57,7 +55,6 @@ impl CodePage {
     /// 記録の形の名前から。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 知らない名前なら `None`
     /// - 後: その名前のコードページ (`name` の逆) @test(any_recorded_run_replays_the_same)
     #[must_use]
@@ -80,7 +77,6 @@ impl Speakers {
     /// 記録の形の名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 記録の形の名前 (`from_name` で戻る) @test(any_recorded_run_replays_the_same)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -93,7 +89,6 @@ impl Speakers {
     /// 記録の形の名前から。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 知らない名前なら `None`
     /// - 後: その名前の音の装置 (`name` の逆) @test(any_recorded_run_replays_the_same)
     #[must_use]
@@ -140,7 +135,6 @@ impl<'a> ExeName<'a> {
     /// 名前として使えなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 空、または制御文字 (U+0000..U+001F・U+007F) か `\ / : * ? " < > |` を含めば `None`。ASCII でない文字は受ける
     ///   (ゲストが見る ANSI のバイトは、プロセスを始めるときに既定の ANSI コードページで作る)
     /// - 後: 実行ファイルの名前 @test(names_take_only_plain_file_names)
@@ -153,7 +147,6 @@ impl<'a> ExeName<'a> {
     /// 名前の文字。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 名前の文字 @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub const fn get(self) -> &'a str {
@@ -176,7 +169,6 @@ impl<'a> Arguments<'a> {
     /// 引数として使えなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: タブと印字できる ASCII の他の文字を含めば `None`
     /// - 後: コマンド行の引数 @test(names_take_only_plain_file_names)
     #[must_use]
@@ -187,7 +179,6 @@ impl<'a> Arguments<'a> {
     /// 引数の文字。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 引数の文字 @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub const fn get(self) -> &'a str {
@@ -224,7 +215,6 @@ impl<'a> Program<'a> {
     /// DLL を伴わない実行ファイル。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: DLL を伴わず、既定の名前で引数の無い実行ファイル @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub const fn exe(exe: &'a [u8]) -> Program<'a> {
@@ -234,7 +224,6 @@ impl<'a> Program<'a> {
     /// 同じ所の DLL を伴う。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 同じ所の DLL を `libraries` にした実行するもの @test(exports_are_read_by_name_ordinal_and_forward)
     #[must_use]
     pub const fn with_libraries(self, libraries: &'a [Library<'a>]) -> Program<'a> {
@@ -244,7 +233,6 @@ impl<'a> Program<'a> {
     /// 実行ファイルの名前を変える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行ファイルの名前を `name` にした実行するもの @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub const fn named(self, name: ExeName<'a>) -> Program<'a> {
@@ -254,7 +242,6 @@ impl<'a> Program<'a> {
     /// コマンド行の引数を与える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: コマンド行の引数を `arguments` にした実行するもの @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub const fn with_arguments(self, arguments: Arguments<'a>) -> Program<'a> {
@@ -264,7 +251,6 @@ impl<'a> Program<'a> {
     /// ゲストが見るコマンド行 (ANSI)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `"C:\名前"`、引数があれば空白と引数を続けたコマンド行 @test(the_command_line_quotes_the_path_and_appends_the_arguments)
     #[must_use]
     pub fn command_line(&self) -> String {

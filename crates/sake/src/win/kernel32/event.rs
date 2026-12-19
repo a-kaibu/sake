@@ -21,7 +21,6 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: セキュリティ属性の指定か `read_name` の拒む名前なら `End`。ハンドルが尽きれば (イベントを放してから) `Limit`
 /// - 後: 同じ名前のイベントがあれば新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS。同じ名前の mutex があれば ERROR_INVALID_HANDLE で 0 @test(sake::guests namedmutex::the_default_host_matches_windows)。無ければ手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
 /// - 変える: ctx
@@ -64,7 +63,6 @@ fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, n
 /// kome の合図を作り、`wrap` で包んだハンドルを返す (イベントとセマフォ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ハンドルが尽きれば `Limit`
 /// - 後: 合図を作ってハンドルを返し、最後のエラーを 0 にする。合図を作れなければ ERROR_NO_SYSTEM_RESOURCES で NULL
 /// - 変える: ctx
@@ -84,7 +82,6 @@ pub(super) fn signal_handle(ctx: &mut Ctx<'_, '_, Kernel32>, spec: SignalSpec, w
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
 /// - 後: イベントなら印を立てて TRUE。他は ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx

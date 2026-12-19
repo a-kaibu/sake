@@ -50,7 +50,6 @@ impl Archive {
     /// ファイル名 `filename` の展開の仕方。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 拡張子 (大文字小文字を区別しない) が zip なら Zip、lzh・lha・rar・7z・cab・exe・数字だけなら SevenZip、他は Plain @test(archives_are_chosen_by_extension)
     #[must_use]
     pub fn of(filename: &str) -> Archive {
@@ -79,7 +78,6 @@ impl Value {
     /// 物の欄 `key` の文 (無いか文でなければ空)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 物で `key` の値が文ならその文、他は空 @test(the_manifest_is_indexed_with_titles_and_makers)
     fn text(&self, key: &str) -> String {
         match self.field(key) {
@@ -91,7 +89,6 @@ impl Value {
     /// 物の欄 `key` の値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 物なら `key` の最初の値、他は `None` @test(the_manifest_is_indexed_with_titles_and_makers)
     fn field(&self, key: &str) -> Option<&Value> {
         match self {
@@ -112,7 +109,6 @@ impl<R: BufRead> Reader<R> {
     /// 次のバイトを見る (進めない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 読めなければ理由
     /// - 後: 次のバイト。終わりなら `None`
     fn peek(&mut self) -> Result<Option<u8>, String> {
@@ -123,7 +119,6 @@ impl<R: BufRead> Reader<R> {
     /// 次のバイトを読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 読めないか終わりなら理由
     /// - 後: 次のバイト (一つ進める)
     fn byte(&mut self) -> Result<u8, String> {
@@ -136,7 +131,6 @@ impl<R: BufRead> Reader<R> {
     /// 空白を飛ばして次のバイトを見る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 読めないか終わりなら理由
     /// - 後: 空白でない次のバイト (進めない)
     fn next(&mut self) -> Result<u8, String> {
@@ -154,7 +148,6 @@ impl<R: BufRead> Reader<R> {
     /// 空白を飛ばして `expected` を読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 違うバイトなら位置と理由
     /// - 後: 一つ進める
     fn expect(&mut self, expected: u8) -> Result<(), String> {
@@ -168,7 +161,6 @@ impl<R: BufRead> Reader<R> {
     /// 4 桁の 16 進 (`\u` の後)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 16 進でなければ理由
     /// - 後: その値
     fn hex4(&mut self) -> Result<u32, String> {
@@ -183,7 +175,6 @@ impl<R: BufRead> Reader<R> {
     /// 文を読む (引用符から引用符まで、逃がしを戻す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 文でない、知らない逃がし、UTF-8 でない、対にならない代理なら理由
     /// - 後: 逃がしを戻した文 @test(the_manifest_is_indexed_with_titles_and_makers)
     fn string(&mut self) -> Result<String, String> {
@@ -232,7 +223,6 @@ impl<R: BufRead> Reader<R> {
     /// 文字の並び (`true`・`false`・`null`・数) を読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 並びが空なら理由
     /// - 後: 区切り (`,`・`]`・`}`・空白) の前までの並び
     fn word(&mut self) -> Result<String, String> {
@@ -252,7 +242,6 @@ impl<R: BufRead> Reader<R> {
     /// 配列の要素ごとに `each` を呼ぶ (`[` から `]` まで)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 配列の形でないか `each` が拒めば理由
     /// - 後: 要素ごとに順に `each` を呼んだ
     fn list(&mut self, mut each: impl FnMut(&mut Self) -> Result<(), String>) -> Result<(), String> {
@@ -275,7 +264,6 @@ impl<R: BufRead> Reader<R> {
     /// 物の欄ごとに `each` を呼ぶ (`{` から `}` まで)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 物の形でないか `each` が拒めば理由
     /// - 後: 欄ごとに名前を渡して順に `each` を呼んだ (`each` が値を読む)
     fn object(&mut self, mut each: impl FnMut(&mut Self, String) -> Result<(), String>) -> Result<(), String> {
@@ -300,7 +288,6 @@ impl<R: BufRead> Reader<R> {
     /// 値を一つ読む。配列の中身は読み飛ばす (物の欄は持つ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: JSON の形でなければ理由
     /// - 後: 読んだ値 (配列は中身を持たない [`Value::List`])
     fn value(&mut self) -> Result<Value, String> {
@@ -344,7 +331,6 @@ struct File {
 /// 読めないか、JSON の形でないか、`schema_version` が 1 でない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない、JSON の形でない、`schema_version` が 1 でなければ理由 @test(the_manifest_is_indexed_with_titles_and_makers)
 /// - 後: `download_url` があって種類が `movie` でないファイルの行 (目録の順。同じ SHA-256 は最初の一つ)。作品・ブランドが無ければ名前は空 @test(the_manifest_is_indexed_with_titles_and_makers)
 pub fn index(input: impl BufRead) -> Result<Vec<Entry>, String> {
@@ -404,7 +390,6 @@ pub fn index(input: impl BufRead) -> Result<Vec<Entry>, String> {
 /// TSV の欄に置ける文にする (タブと改行を空白に、前後の空白を落とす)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: タブ・改行・復帰を空白にして前後を切った文 @test(the_index_is_read_back_as_written)
 fn cell(text: &str) -> String {
     text.replace(['\t', '\n', '\r'], " ").trim().to_owned()
@@ -416,7 +401,6 @@ const HEADER: &str = "sake-mirror 1";
 /// 行を TSV にする (一行目は見出し、各行は SHA-256・大きさ・種類・ファイル名・作品名・ブランド名・URL)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: [`read_index`] で同じ行 (欄のタブと改行は空白) に戻る TSV @test(the_index_is_read_back_as_written)
 #[must_use]
 pub fn write_index(entries: &[Entry]) -> String {
@@ -434,7 +418,6 @@ pub fn write_index(entries: &[Entry]) -> String {
 /// 見出しが違うか、欄の数か大きさが読めない行。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 見出しが違う、欄が 7 つでない、大きさが数でなければ行の番号と理由 @test(the_index_is_read_back_as_written)
 /// - 後: 書いた順の行 @test(the_index_is_read_back_as_written)
 pub fn read_index(text: &str) -> Result<Vec<Entry>, String> {
@@ -459,7 +442,6 @@ pub fn read_index(text: &str) -> Result<Vec<Entry>, String> {
 /// 含むかで (英字の大小を区別しない) 探す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 当たる行 (索引の順)。空の語は何にも当たらない @test(entries_are_found_by_name_or_hash)
 #[must_use]
 pub fn find<'e>(entries: &'e [Entry], query: &str) -> Vec<&'e Entry> {
@@ -477,7 +459,6 @@ pub fn find<'e>(entries: &'e [Entry], query: &str) -> Vec<&'e Entry> {
 /// 行を一行の文にする (`SHA-256 の頭 大きさ 種類 ブランド / 作品 (ファイル名)`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: SHA-256 の頭 12 字・MiB・種類・ブランド・作品・ファイル名を含む一行 @test(entries_are_found_by_name_or_hash)
 #[must_use]
 pub fn line(entry: &Entry) -> String {

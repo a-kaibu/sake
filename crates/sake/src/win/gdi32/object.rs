@@ -44,7 +44,6 @@ const OBJ_MEMDC: u32 = 10;
 const OBJ_COLORSPACE: u32 = 14;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていない番号なら `End`
 /// - 後: 標準のオブジェクトのハンドル。NULL を返すと測った番号 (-1・9・0x7FFFFFFF) は 0。最後のエラーは変えない @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: なし
@@ -58,7 +57,6 @@ fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (u32,)) -> Result<Repl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL 以外の GDI のオブジェクトでない値、画面とウィンドウの DC なら `End`
 /// - 後: ペン 1 (選んだまま消したものも)、ブラシ 2、パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14。NULL は 0 と ERROR_INVALID_HANDLE。最後のエラーは他では変えない @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -78,7 +76,6 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Repl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、ビットマップの無い DC のビットマップなら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他は選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5 (メモリ DC は既定のパレットを返す)、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -106,7 +103,6 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (u32, u32)) -> Res
 /// GetObjectType の種類。画面とウィンドウの DC (測っていない) は `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 画面とウィンドウの DC なら `None`
 /// - 後: オブジェクトの GetObjectType の種類 @test(the_stock_scenario_translated_matches_windows)
 fn kind_of(object: &Object) -> Option<u32> {
@@ -126,7 +122,6 @@ fn kind_of(object: &Object) -> Option<u32> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC・選んだまま消したペン・GDI のオブジェクトでない値、種類ごとの測っていない大きさ (ブラシは 1 から 7、DIB は 24 以外と NULL、装置のビットマップは NULL、フォントは 28 より小さいか 124 より大きい、色空間は 0 と 124 以外)、書けない出力先なら `End`
 /// - 後: ブラシは LOGBRUSH を大きさの分まで書いて 12 (NULL も 12)。ペンは `pen_object`、フォントは `font_object`、パレットは `palette_object`。既定のビットマップは 24 より小さければ 0、他は BITMAP を書いて 24 (NULL も 24)。DIB は大きさ 24 で BITMAP (型 0、幅、正の高さ、行の幅、planes 1 とビット数、画素の場所) を書いて 24。装置のビットマップは `device_bitmap_object`。既定の色空間は 0 と ERROR_INSUFFICIENT_BUFFER @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
 /// - 変える: ctx
@@ -194,7 +189,6 @@ enum Shape {
 /// オブジェクトの GetObjectA の形。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: オブジェクトから写した、GetObjectA が書くものの形。DC と選んだまま消したペンは断る使い方 @test(the_stock_scenario_translated_matches_windows) @test(the_gdi_scenario_matches_windows)
 fn shape_of(object: &Object) -> Shape {
     match object {
@@ -220,7 +214,6 @@ fn shape_of(object: &Object) -> Shape {
 /// 語をゲストへ書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: `words` をリトルエンディアンで `out` へ書いた @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -234,7 +227,6 @@ fn write_words(ctx: &mut Ctx<'_, '_, Gdi>, words: &[u32], out: u32) -> Result<()
 /// GetObjectA の既定のビットマップ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 出力先が NULL なら 24。大きさが 24 より小さければ何も書かずに 0。他は測った BITMAP を書いて 24 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -253,7 +245,6 @@ fn default_bitmap_object(ctx: &mut Ctx<'_, '_, Gdi>, size: u32, out: u32) -> Res
 /// GetObjectA の装置のビットマップ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 出力先が NULL、書けない出力先なら `End`
 /// - 後: 大きさが 24 より小さければ何も書かずに 0。他は (DIBSECTION の 84 なども) BITMAP の 24 バイトだけを書いて 24。どちらも最後のエラーは変えない (guest/devbitmap.golden の object.size*) @test(sake::guests devbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -272,7 +263,6 @@ fn device_bitmap_object(ctx: &mut Ctx<'_, '_, Gdi>, words: &[u32; 6], size: u32,
 /// GetObjectA のブラシ: LOGBRUSH (型、色、ハッチ) を大きさの分まで書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 1 から 7 の大きさ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら 12。他は LOGBRUSH の 12 バイトを大きさの分まで書いて 12 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx

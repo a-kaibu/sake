@@ -47,7 +47,6 @@ impl ScanEdge {
     /// 次の走査線へ進める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: x と誤差を次の走査線の値にする
     /// - 変える: self
     fn step(&mut self) {
@@ -76,7 +75,6 @@ pub(super) fn insert_scan_edge(active: &mut Vec<ScanEdge>, edge: ScanEdge) {
 /// 走査線の区間を整える: 空を落とし、重なるか接する区間を畳む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: x 順の重ならない区間
 /// - 変える: spans
 pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {

@@ -75,7 +75,6 @@ impl Dll {
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 小文字で拡張子の無い名前 @test(every_dll_is_named_back)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -99,7 +98,6 @@ impl Dll {
     /// この DLL の関数の表 (各 `win/<DLL>/mod.rs` の `TABLES`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: その DLL の表の全て @test(every_api_is_found_where_the_tables_put_it)
     #[must_use]
     pub fn tables(self) -> &'static [&'static [Api]] {
@@ -123,7 +121,6 @@ impl Dll {
     /// import の名前 (大文字と小文字を区別しない、`.dll` は有っても無くても良い) の DLL。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 互換層が実装しない DLL なら `None`
     /// - 後: 名前の一致する DLL @test(every_dll_is_named_back)
     #[must_use]
@@ -237,7 +234,6 @@ pub(crate) use api;
 /// 表の中の関数を探す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `module` の表に無ければ `None`
 /// - 後: `module` の表にある、その名前の関数 @test(every_api_is_found_where_the_tables_put_it)
 #[must_use]
@@ -252,7 +248,6 @@ pub static ORDINALS: [(Dll, u16, &str); 1] = [(Dll::Oleaut32, 418, "OleLoadPictu
 /// import の記号 (名前か序数) の関数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 名前なら [`find`]、序数なら [`ORDINALS`] の名前の [`find`]。無ければ `None` @test(every_ordinal_names_an_api) @test(sake::guests olepicture::the_default_host_matches_windows)
 #[must_use]
@@ -269,7 +264,6 @@ pub fn find_symbol(module: Dll, symbol: &crate::pe::Symbol) -> Option<&'static A
 /// `module` の関数 (その DLL の表の順に)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `module` の表の関数を、表の順に @test(every_api_is_found_where_the_tables_put_it)
 #[must_use]
 pub fn module(module: Dll) -> Vec<&'static Api> {
@@ -281,7 +275,6 @@ pub fn module(module: Dll) -> Vec<&'static Api> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: その API の、扱わない使い方 `case` での終わり
 pub(crate) fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
     End::Unsupported(Unsupported::Api { api, case: case.into() })
@@ -290,7 +283,6 @@ pub(crate) fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
 /// バイト列の `index` 番目の little-endian の i32。範囲が無ければ 0。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `index * 4` からの 4 バイトの i32。4 バイト無ければ 0 @test(sake::guests gdirect::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::guests gdirect::the_default_host_matches_windows)
@@ -303,7 +295,6 @@ pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
 /// アクセス違反の例外 (`Err` の返事)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [左, 上, 右, 下]。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests gdirect::the_default_host_matches_windows)
 /// - 変える: env
@@ -325,7 +316,6 @@ pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 現在のプロセスかスレッドの疑似ハンドルなら `End`
 /// - 後: 疑似ハンドルでない
 /// - 失敗: 何も変えない

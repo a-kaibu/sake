@@ -174,7 +174,6 @@ impl Phase {
     /// 書き出しに使う名前 (段どうしで重ならない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 段ごとに違う名前 @test(frame_names_are_distinct_and_read_back)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -210,7 +209,6 @@ impl Gate {
     /// 書き出しに使う名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 入口ごとに違う名前 @test(frame_names_are_distinct_and_read_back)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -234,7 +232,6 @@ impl KomeOp {
     /// `kome::Kernel` のメソッドの名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 操作ごとに違う、kome のメソッドの名前 @test(frame_names_are_distinct_and_read_back)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -262,7 +259,6 @@ impl Open {
     /// 深さ `depth` の枠の札。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いた後の入れ子の深さが `depth` の札 @test(an_unclosed_frame_is_closed_by_its_parent_and_counted)
     pub const fn at(depth: usize) -> Open {
         Open { depth }
@@ -271,7 +267,6 @@ impl Open {
     /// 開いた後の入れ子の深さ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いた後の入れ子の深さ @test(an_unclosed_frame_is_closed_by_its_parent_and_counted)
     #[must_use]
     pub const fn depth(&self) -> usize {
@@ -288,7 +283,6 @@ pub trait Meter {
     /// 枠 `frame` に入る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 今の枠の内側に `frame` を開き、その札を返す @test(nested_frames_add_up_to_their_parent)
     /// - 変える: self
     fn enter(&mut self, frame: Frame) -> Open;
@@ -296,7 +290,6 @@ pub trait Meter {
     /// 札 `open` の枠を閉じる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `open` の枠と、その内側で閉じていない枠を閉じる。内側に閉じていない枠があったか、既に閉じた札なら閉じ忘れに数える @test(an_unclosed_frame_is_closed_by_its_parent_and_counted)
     /// - 変える: self
     fn leave(&mut self, open: Open);
@@ -304,7 +297,6 @@ pub trait Meter {
     /// 今の枠でゲストの命令を `steps` 個実行した。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 今の枠の命令の数に `steps` を足す @test(steps_land_on_the_innermost_frame)
     /// - 変える: self
     fn steps(&mut self, steps: u64);
@@ -312,14 +304,12 @@ pub trait Meter {
     /// ゲストの呼び出しの連なりの標本を取る間隔 (命令の数)。取らないなら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 標本を取る命令の間隔。取らないなら `None` @test(steps_land_on_the_innermost_frame)
     fn sampling(&self) -> Option<NonZeroU64>;
 
     /// ゲストのメモリに `base` から `size` バイトのイメージ `name` を置いた (名前を付けるのに使う)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: イメージの範囲と名前を覚える (同じ基底なら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
     /// - 変える: self
     fn module(&mut self, name: &str, base: u32, size: u32);
@@ -327,7 +317,6 @@ pub trait Meter {
     /// ゲストのアドレス `addr` に名前 `name` の関数がある (DLL の export)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: アドレスの名前を覚える (同じアドレスなら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
     /// - 変える: self
     fn symbol(&mut self, addr: u32, name: &str);
@@ -335,7 +324,6 @@ pub trait Meter {
     /// 仮想の時刻 `at_ns` (kome の時計、ナノ秒) に出来事 `event` があった。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 出来事を実時間とともに覚える (上限を超えた分は捨てて数える) @test(events_are_kept_in_order_with_both_clocks)
     /// - 変える: self
     fn event(&mut self, at_ns: u64, event: Event);
@@ -343,7 +331,6 @@ pub trait Meter {
     /// 翻訳したブロックを一回呼んだ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 入口と段ごとに、呼んだ回数・命令の数・返った理由の回数を足す @test(block_runs_are_summed_per_entry_and_tier)
     /// - 変える: self
     fn block(&mut self, run: BlockRun);
@@ -351,7 +338,6 @@ pub trait Meter {
     /// API `module!name` の呼び出しの引数と戻り値を記録するか (真を返したら、その呼び出しを一つ数える)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 記録する API に当たり、その API の記録した数が上限より少なければ真 (数を一つ増やす) @test(argument_capture_follows_patterns_and_limits)
     /// - 変える: self
     fn wants_args(&mut self, module: &str, name: &str) -> bool;
@@ -359,7 +345,6 @@ pub trait Meter {
     /// 実装していない import `module!symbol` がある (`called` なら、呼ばれて実行を止めた)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: import を覚える (同じものは一つにし、一度でも呼ばれたら呼ばれたとする) @test(missing_imports_are_kept_once)
     /// - 変える: self
     fn missing(&mut self, module: &str, symbol: &str, called: bool);
@@ -367,7 +352,6 @@ pub trait Meter {
     /// 実行全体の数 `key` が `value` だった (同じ名前は置き換える)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 名前 `key` の数を `value` にする @test(any_profile_is_read_back_as_written)
     /// - 変える: self
     fn stat(&mut self, key: &'static str, value: u64);

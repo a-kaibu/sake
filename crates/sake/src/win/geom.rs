@@ -29,7 +29,6 @@ impl<T: Copy + Ord> Rect<T> {
     /// 重なり。重ならなければ空の矩形。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 両方に含まれる点だけを含む矩形 (重ならなければ空) @test(intersection_is_the_common_points)
     #[must_use]
     pub fn intersect(self, other: Rect<T>) -> Rect<T> {
@@ -44,7 +43,6 @@ impl<T: Copy + Ord> Rect<T> {
     /// 重なり。重ならなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 共通の点が無ければ `None` @test(rectangles_follow_their_corners)
     /// - 後: 両方に入る点だけを持つ空でない矩形 @test(rectangles_follow_their_corners)
     #[must_use]
@@ -55,7 +53,6 @@ impl<T: Copy + Ord> Rect<T> {
     /// 空か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 含む点が無ければ真 @test(intersection_is_the_common_points)
     #[must_use]
     pub fn is_empty(self) -> bool {
@@ -65,7 +62,6 @@ impl<T: Copy + Ord> Rect<T> {
     /// 点を含むか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 左と上を含み、右と下を含まない範囲に点があれば真 @test(intersection_is_the_common_points)
     #[must_use]
     pub fn contains(self, x: T, y: T) -> bool {
@@ -77,7 +73,6 @@ impl Rect<i32> {
     /// RECT の 16 バイト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: left・top・right・bottom を小さい端で並べた 16 バイト @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
     pub fn bytes(self) -> [u8; 16] {
@@ -91,7 +86,6 @@ impl Rect<i32> {
     /// RECT の 16 バイトから。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: [`Rect::bytes`] の逆。4 バイトずつ小さい端から読んだ左・上・右・下 @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
     pub fn from_bytes(bytes: [u8; 16]) -> Rect<i32> {
@@ -108,7 +102,6 @@ impl Rect<i32> {
     /// 幅と高さ (負なら 0)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅と高さ (負なら 0、u32 に収まらなければ 0) @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
     pub fn size(self) -> (u32, u32) {
@@ -119,7 +112,6 @@ impl Rect<i32> {
     /// 幅。空か裏返しなら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 右が左より大きくなければ `None` @test(rectangles_follow_their_corners)
     /// - 後: 右と左の差 @test(rectangles_follow_their_corners)
     #[must_use]
@@ -130,7 +122,6 @@ impl Rect<i32> {
     /// 高さ。空か裏返しなら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 下が上より大きくなければ `None` @test(rectangles_follow_their_corners)
     /// - 後: 下と上の差 @test(rectangles_follow_their_corners)
     #[must_use]
@@ -141,7 +132,6 @@ impl Rect<i32> {
     /// 左上と大きさから。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: どれかが 32 ビットの符号つきに収まらなければ `None` @test(rectangles_follow_their_corners)
     /// - 後: 左上が (left, top)、右下が大きさだけ足した点の矩形 @test(rectangles_follow_their_corners)
     #[must_use]
@@ -154,7 +144,6 @@ impl Rect<i32> {
     /// 平行に動かす。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: どれかの辺があふれれば `None` @test(rectangles_follow_their_corners)
     /// - 後: 四辺を (dx, dy) だけ動かした矩形 @test(rectangles_follow_their_corners)
     #[must_use]
@@ -168,7 +157,6 @@ impl Rect<i32> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: クライアントの左上を足して画面の座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
     #[must_use]
     pub const fn to_screen(self, pt: Point<i32>) -> Point<i32> {
@@ -176,7 +164,6 @@ impl Rect<i32> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: クライアントの左上を引いてクライアントの座標を返す。32 ビットで回る @test(exhaustive_client_coordinates)
     #[must_use]
     pub const fn to_client(self, pt: Point<i32>) -> Point<i32> {
@@ -188,7 +175,6 @@ impl Rect<i64> {
     /// 左上と大きさから。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 左上が (x, y)、右下が大きさを (上限で止めて) 足した点の矩形 @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
     pub const fn at(x: i64, y: i64, width: i64, height: i64) -> Rect<i64> {
@@ -198,7 +184,6 @@ impl Rect<i64> {
     /// 平行に動かす。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 各点を (dx, dy) だけ動かした矩形 (上限で止める) @test(regions_hold_exactly_their_points)
     #[must_use]
     pub const fn shift(self, dx: i64, dy: i64) -> Rect<i64> {
@@ -213,7 +198,6 @@ impl Rect<i64> {
     /// `cut` に重ならない部分 (互いに重ならない 4 つまでの矩形。上・下の帯と、その間の左・右)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `cut` に含まれない点をちょうど一度ずつ含む、空でない 4 つまでの矩形 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn subtract(self, cut: Rect<i64>) -> Vec<Rect<i64>> {

@@ -20,7 +20,6 @@ use crate::ir::{Bin, Block, Effect, Node, Step, Value};
 /// 重複した読み出しを除いたブロック。約束の成り立たないブロックは、そのまま返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 前の読み出しと同じ番地・同じ幅の読み出しで、間に書き込みも不可分な命令も無いものを前の値で置き換え、その作用を除いたブロック (値の番号は変えない)。約束の成り立たないブロックはそのまま @test(deduplicated_loads_match_the_reference) @test(dedupe_loads_is_equivalent_on_stack_blocks) @test(deduplication_does_not_reuse_a_load_across_a_locked_instruction)
 #[must_use]
 pub fn dedupe_loads(block: &Block) -> Block {
@@ -31,7 +30,6 @@ pub fn dedupe_loads(block: &Block) -> Block {
 /// `None` を返す。呼び出し側が元のブロックを所有していれば、不要な複製を作らずに使い続けられる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読み出しが二つ未満、約束の成り立たないブロック、除く読み出しが無いブロックは `None`
 /// - 後: dedupe_loads と同じに読み出しを除いたブロックで、作用の数は元より少ない @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(malformed_blocks_are_refused)
 #[must_use]

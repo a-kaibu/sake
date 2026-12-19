@@ -70,7 +70,6 @@ impl Section {
     /// ゲストの LockCount の欄の値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ゲストの LockCount の欄の値 (待つスレッドの数の補数を 2 ビット上げ、起こしていなければビット 1、持ち主が無ければビット 0)
     fn lock_count(&self) -> u32 {
         let unlocked = if self.owner.is_none() { UNLOCKED_BIT } else { 0 };
@@ -82,7 +81,6 @@ impl Section {
 /// 呼んだスレッドの Windows のスレッド ID。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: スレッドの状態が無ければ `End`
 /// - 後: 呼んだスレッドの Windows のスレッド ID
 /// - 失敗: 何も変えない
@@ -93,7 +91,6 @@ pub(in crate::win) fn caller(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> R
 /// 状態をゲストの欄へ書き写す。書けなければアクセス違反の例外。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: クリティカルセクションの状態が無ければ `End`
 /// - 後: 状態 (LockCount、RecursionCount、OwningThread、LockSemaphore) をゲストの欄へ書き写す。書けなければ access violation の答え
 /// - 変える: ctx
@@ -113,14 +110,12 @@ fn mirror(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va, eip: u32) -> Result<Option<Re
 /// 初期化していないクリティカルセクションを渡された。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 初期化していないクリティカルセクションを扱わない `End`
 fn unknown(api: &'static str) -> End {
     unsupported(api, Kernel32Case::UninitializedCriticalSection)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 初期化済み、または起こす合図を作れなければ `End`
 /// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount)、起こす合図と状態を作って 0。書けなければ access violation
 /// - 変える: ctx
@@ -153,7 +148,6 @@ fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 初期化していない、待つスレッドがある、他のスレッドが持つ、または合図を手放せなければ `End`
 /// - 後: 状態と起こす合図を手放し、ゲストの欄を 0 にして 0。書けなければ access violation
 /// - 変える: ctx
@@ -181,7 +175,6 @@ fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Re
 /// 入れるなら入る (持ち主が無いか、自分が持ち主)。入れたか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 状態が無い、または入った回数があふれれば `End` で何も変えない
 /// - 後: 持ち主が無いか自分なら入って (入った回数を足して) `true`、他のスレッドが持てば何もせず `false`
 /// - 変える: ctx
@@ -207,7 +200,6 @@ fn acquire(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, me: u32) -> Result<bool, En
 /// 入る。入れるまで合図を待つ。`retry` は、起こされたスレッドが入り直すとき。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 初期化していない、待つスレッドの数が合わない、資源が足りない、または合図の待ちが合図以外で解ければ `End`
 /// - 後: 入れれば入って状態を書き写し 0。入れなければ待つスレッドに数え、合図を待つ (待ちが解けたら入り直す)
 /// - 変える: ctx
@@ -248,7 +240,6 @@ pub(in crate::win) fn enter(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, retry: boo
 /// 待っていたスレッドが起こされた。入り直す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 合図以外で解けた、または入り直せなければ `End`
 /// - 後: 起こされたスレッドが入り直す
 /// - 変える: ctx
@@ -265,7 +256,6 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, outcome: W
 /// 待ったまま終わったスレッドを、待つスレッドの数から除く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 待つスレッドの数が 0 なら `End` で何も変えない
 /// - 後: 待ったまま終わったスレッドを待つスレッドの数から除く (状態が無ければ何もしない)
 /// - 変える: kernel32
@@ -278,7 +268,6 @@ pub(in crate::win) fn abandon(kernel32: &mut Kernel32, cs: u32) -> Result<(), En
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 入れなければ `End`
 /// - 後: EnterCriticalSection: 入るまで待つ
 /// - 変える: ctx
@@ -288,7 +277,6 @@ fn enter_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Res
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 初期化していない、または状態を書き写せなければ `End`
 /// - 後: 入れれば入って書き写し TRUE、入れなければ何もせず FALSE
 /// - 変える: ctx
@@ -307,7 +295,6 @@ fn try_enter_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) ->
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 初期化していない、持っていないスレッドが抜ける、または合図を送れなければ `End`
 /// - 後: 入った回数を減らし、0 になれば持ち主を外し、待つスレッドがいて起こしていなければ一つ起こす。状態を書き写して 0
 /// - 変える: ctx

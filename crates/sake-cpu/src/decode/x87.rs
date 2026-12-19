@@ -30,7 +30,6 @@ pub(super) fn x87(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
 /// 演算か比べる命令 (reg の欄 0 から 7) の、メモリの相手の形。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: reg の欄 `reg` が演算なら `src` を相手とする演算、比べる命令 (2・3) なら `src` と比べ、3 なら一つ下ろす命令
 fn arith_or_compare(reg: u8, src: Operand) -> X87 {
     match Arith::from_bits(reg) {
@@ -40,7 +39,6 @@ fn arith_or_compare(reg: u8, src: Operand) -> X87 {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 予約の番号は `Invalid`
 /// - 後: 番号 `opcode` と reg の欄 `reg` のメモリ `mem` を相手とする x87 の命令
 fn memory(opcode: u8, reg: u8, mem: crate::inst::MemRef, prefixes: &Prefixes) -> Result<X87, DecodeError> {
@@ -87,7 +85,6 @@ fn memory(opcode: u8, reg: u8, mem: crate::inst::MemRef, prefixes: &Prefixes) ->
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない形と予約の番号は `Invalid`
 /// - 後: 番号 `opcode`、reg の欄 `reg`、ST(`i`) を相手とする x87 の命令
 fn register(opcode: u8, reg: u8, i: u8) -> Result<X87, DecodeError> {
@@ -147,7 +144,6 @@ fn register(opcode: u8, reg: u8, i: u8) -> Result<X87, DecodeError> {
 /// D9 の、レジスタの形のうち reg の欄が 2 と 4 から 7 のもの (ModRM の下位 3 ビットが命令を決める)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 予約の番号は `Invalid`
 /// - 後: D9 のレジスタの形のうち reg の欄が 2 と 4 から 7 の命令 (ModRM の下位 3 ビット `i` が決める)
 fn d9(reg: u8, i: u8) -> Result<X87, DecodeError> {

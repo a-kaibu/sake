@@ -21,7 +21,6 @@ pub const B: Reg = Reg::Ecx;
 /// statepoint の EFLAGS が `op.apply(a, b, 前の EFLAGS)`。作用は無く、レジスタは変えない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 入口の EAX・ECX・EFLAGS を a・b・前の EFLAGS として、一つの statepoint の EFLAGS が op.apply と同じ値になる (簡約した) ブロック @test(lazy_flags_match_the_reference_alu)
 #[must_use]
 pub fn materialize(op: LazyOp) -> Block {

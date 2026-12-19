@@ -53,7 +53,6 @@ impl Pen {
     /// 測った規則で作るペン。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 測っていない線の種類 (0 から 9 と PS_GEOMETRIC の印の他) なら `None`
     /// - 後: 線の種類 7 から 9 と PS_GEOMETRIC の印は PS_SOLID、太さは絶対値、PS_NULL の色は 0 のペン @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
@@ -70,7 +69,6 @@ impl Pen {
     /// LOGPEN の 16 バイト (線の種類、太さの x と y (0)、色)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: LOGPEN の 16 バイト @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub fn logpen(self) -> [u8; 16] {
@@ -86,7 +84,6 @@ impl Pen {
     /// EXTLOGPEN の 24 バイト (線の種類、太さ、ブラシの種類 0、色、ハッチ 0、利用者の模様の数 0)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: EXTLOGPEN の最初の 24 バイト @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub fn extlogpen(self) -> [u8; 24] {
@@ -101,7 +98,6 @@ impl Pen {
 /// 測った規則でペンを作って登録する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -114,7 +110,6 @@ fn make(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, style: u32, width: i32, c
 /// ペンを登録してハンドルを返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: ペンのハンドル (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -125,7 +120,6 @@ fn insert_pen(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen) -> Result<Reply, End> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -135,7 +129,6 @@ fn create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, color): (u32, u32, u32)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていない線の種類なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 読めない LOGPEN は access violation。他は線の種類・太さの x・色から測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -156,7 +149,6 @@ fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result
 /// なる (他は EXTLOGPEN)。全て Windows 実機 (guest/stock.golden) で測った。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない LOGBRUSH、単色でないブラシ、利用者の模様の指定なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 化粧で種類や太さの合わないものは NULL と ERROR_INVALID_PARAMETER。他はペンを作ってハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -189,7 +181,6 @@ fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count,
 /// GetObjectA のペン: LOGPEN を書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 出力先が NULL なら 16。大きさが 16 より小さければ何も書かずに 0。他は LOGPEN の 16 バイトを書いて 16 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx

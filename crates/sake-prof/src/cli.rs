@@ -196,7 +196,6 @@ struct Flags {
 /// コマンドが無い・知らない、値の無い選択肢、読めない値、そのコマンドで使えない選択肢、足りないか余分な引数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: コマンドが無い・知らない、値の無い選択肢、読めない値、そのコマンドで使えない選択肢、一緒に使えない選択肢、足りないか余分な引数なら、その理由 @test(the_command_line_is_read_and_refused_with_reasons)
 /// - 後: コマンドと、その引数と選択肢 (省いたものは既定) @test(the_command_line_is_read_and_refused_with_reasons)
 pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> {
@@ -315,7 +314,6 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
 /// コマンド `command` で使える選択肢。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 知らないコマンドなら理由 @test(the_command_line_is_read_and_refused_with_reasons)
 /// - 後: そのコマンドで使える選択肢の一覧 @test(the_command_line_is_read_and_refused_with_reasons)
 fn allowed(command: &str) -> Result<&'static [&'static str], String> {

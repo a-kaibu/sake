@@ -7,12 +7,10 @@
 /// 床と天井への除算を持つ符号つきの整数。
 pub(crate) trait Divide: Copy {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 除数が 0 か商があふれれば 0
     /// - 後: `self / divisor` を負の無限大へ丸めた値 @test(floor_and_ceil_bracket_the_quotient)
     fn floor_by(self, divisor: Self) -> Self;
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 除数が 0 か商があふれれば 0
     /// - 後: `self / divisor` を正の無限大へ丸めた値 @test(floor_and_ceil_bracket_the_quotient)
     fn ceil_by(self, divisor: Self) -> Self;
@@ -46,7 +44,6 @@ divide!(i8, i32, i64, i128);
 /// 床への除算。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 除数が 0 か商があふれれば 0
 /// - 後: `value / divisor` を負の無限大へ丸めた値 @test(floor_and_ceil_bracket_the_quotient)
 #[must_use]
@@ -57,7 +54,6 @@ pub(crate) fn floor_div<T: Divide>(value: T, divisor: T) -> T {
 /// 天井への除算。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 除数が 0 か商があふれれば 0
 /// - 後: `value / divisor` を正の無限大へ丸めた値 @test(floor_and_ceil_bracket_the_quotient)
 #[must_use]

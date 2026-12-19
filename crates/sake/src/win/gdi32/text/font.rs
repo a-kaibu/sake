@@ -63,7 +63,6 @@ impl Font {
     /// メモリフォントの計測と描画に使う高さ。GetObjectA に返す元の値は変えない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 符号付きの lfHeight。0 は em 高さ 18 を指定する -18 として扱う @test(sake::guests gdifont0::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn effective_height(&self) -> i32 {
@@ -74,7 +73,6 @@ impl Font {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: lfWeight の 32 ビットの値 @test(sake::guests gdifont::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn weight(&self) -> u32 {
@@ -82,7 +80,6 @@ impl Font {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 太字を合成する太さ (700 以上) なら真 @test(sake::guests gdifont::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn is_bold(&self) -> bool {
@@ -90,7 +87,6 @@ impl Font {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: lfItalic が 0 以外なら真 @test(sake::guests gdifont::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn is_italic(&self) -> bool {
@@ -98,7 +94,6 @@ impl Font {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: lfCharSet が SHIFTJIS_CHARSET (128) なら真 @test(sake::guests gdifont::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn is_shiftjis(&self) -> bool {
@@ -108,7 +103,6 @@ impl Font {
     /// LOGFONTA の 60 バイト (名前の NUL の後ろは 0)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 名前の前の 7 語と、NUL で終わり 0 で埋めた名前の 60 バイト @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub fn logfont(&self) -> [u8; 60] {
@@ -126,7 +120,6 @@ impl Font {
     /// LOGFONTA の 60 バイトから。名前は最初の NUL まで、多くても 31 バイト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 名前の前の 7 語と、名前の最初の NUL の前の (多くても 31 の) バイト。後ろは 0 @test(the_fonts_scenario_translated_matches_windows)
     #[must_use]
     pub fn from_logfont(bytes: &[u8; 60]) -> Font {
@@ -148,7 +141,6 @@ impl Font {
     /// 名前の NUL までのバイトの数 (NUL を含む)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 名前の最初の 0 の位置に 1 を足した数 (31 バイトの名前は 32) @test(the_fonts_scenario_translated_matches_windows)
     #[must_use]
     pub fn face_len(&self) -> usize {
@@ -167,7 +159,6 @@ impl Font {
 /// 登録したメモリのフォントの添字 + 1: 名前 (ASCII の範囲で大文字と小文字を区別しない) が一致するもの。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 一致する登録があれば添字 + 1、無ければ 0 @test(sake::guests gdifont::the_default_host_matches_windows)
 fn match_memfont(ctx: &Ctx<'_, '_, Gdi>, face: &[u8]) -> u32 {
     let want: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
@@ -181,7 +172,6 @@ fn match_memfont(ctx: &Ctx<'_, '_, Gdi>, face: &[u8]) -> u32 {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
 /// - 後: NULL なら NULL (最後のエラーは変えない)。他は LOGFONTA を [`Font::from_logfont`] で覚えた新しいフォントのハンドル。読めなければ access violation @test(the_fonts_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -204,7 +194,6 @@ fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Res
 /// 引数から作る論理フォント。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない名前、932 の画面で CP932 として正しくない名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
 /// - 後: 高さ・幅・傾き 2 つ・太さの語、BYTE の欄の 8 つの引数の下位のバイト、名前の最初の NUL の前の多くても 31 バイト (NULL は空) の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::guests createfont::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -240,7 +229,6 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, (height, width, escapement, orienta
 /// GetObjectA のフォント: LOGFONTA を大きさの分まで書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 出力先が NULL で 0 と 60 でない大きさ、1 から 26 か 124 より大きい大きさ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら 60。大きさ 0 は何も書かずに 0。60 と 92 は名前の前の 28 バイトと名前を NUL まで書いて 60。他は LOGFONTA (60 バイトより後ろは 0) を大きさの分まで書いて大きさを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -304,7 +292,6 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
 /// GDI の RemoveFontMemResourceEx: 登録したフォントを外す。重ねた登録はその数だけ外すまで残る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 登録のあるハンドルなら外して TRUE。無ければ FALSE。最後のエラーは変えない @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: ctx

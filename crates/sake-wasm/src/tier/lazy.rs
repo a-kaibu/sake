@@ -92,7 +92,6 @@ impl Tier<'_> {
     /// 残るブロックは何も足さない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 繰り返すブロックで loop_flags が Unchanged でなければ、前の周までの命令の数が 0 でないときだけ周の入口の EFLAGS (Value・loop_full なら値と LAZY_OP 0、Lazy なら番号と a・b と writes_prior なら前の EFLAGS) を書く命令を足す
     /// - 変える: self.code
     pub(super) fn store_loop_flags(&mut self) {

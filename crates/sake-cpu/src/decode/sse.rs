@@ -25,7 +25,6 @@ enum Mandatory {
 
 impl Mandatory {
     /// # 契約
-    /// - 前: なし
     /// - 後: F2・F3 の最後のものがあればそれ、無ければ 0x66 があれば Op、どれも無ければ None
     const fn of(prefixes: &Prefixes) -> Mandatory {
         match prefixes.rep {
@@ -39,7 +38,6 @@ impl Mandatory {
     /// 浮動小数点の欄の並び (無しは PS、0x66 は PD、F3 は SS、F2 は SD)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 接頭辞の欄の並び
     const fn lanes(self) -> Lanes {
         match self {
@@ -53,7 +51,6 @@ impl Mandatory {
 
 impl Rm {
     /// # 契約
-    /// - 前: なし
     /// - 後: レジスタなら XMM の番号、メモリならそのメモリ
     const fn xmm(self) -> Xmm {
         match self {
@@ -63,7 +60,6 @@ impl Rm {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: レジスタの形なら `Invalid` (#UD)
     /// - 後: メモリ
     const fn mem(self) -> Result<MemRef, DecodeError> {
@@ -74,7 +70,6 @@ impl Rm {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリの形なら `Invalid` (#UD)
     /// - 後: レジスタの番号
     const fn reg(self) -> Result<u8, DecodeError> {

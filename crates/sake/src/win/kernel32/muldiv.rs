@@ -22,7 +22,6 @@ const FAILED: i32 = -1;
 /// MulDiv の値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 測った規則の `a * b / c` (0 から遠い側へ丸め)。c が 0 か、絶対値が 0x7FFFFFFF を超えれば -1 @test(the_muldiv_scenario_translated_matches_windows) @test(sake::muldiv muldiv::rounds_half_away_from_zero_without_int_min)
 #[must_use]
 pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
@@ -39,7 +38,6 @@ pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: [`mul_div`] の値 (最後のエラーは変えない) @test(the_muldiv_scenario_translated_matches_windows)
 /// - 変える: なし

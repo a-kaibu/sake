@@ -96,7 +96,6 @@ pub(super) use super::desc::{DESC_LEN, FORMAT_LEN, FX_LEN};
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
 pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
     let [a0, a1, a2, a3] = data1.to_le_bytes();
@@ -118,7 +117,6 @@ const IID_IDIRECT3DVERTEXBUFFER7: [u8; 16] = guid(0xF504_9E7D, 0x4861, 0x11D2, [
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗か、読めない場所なら `End`
 /// - 後: `addr` からの `len` バイト
 /// - 変える: ctx
@@ -134,7 +132,6 @@ pub(super) fn read_in(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32
 /// ゲストのメモリへ書く。書けなければ扱わない使い方。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗か、書けない場所なら `End`
 /// - 後: `addr` へ `bytes` を全て書いた
 /// - 変える: ctx
@@ -149,7 +146,6 @@ pub(super) fn write_out(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
 /// ゲストの 32 ビットの語を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない場所なら `End`
 /// - 後: `addr` の小さい端の 32 ビットの語
 /// - 変える: ctx
@@ -164,7 +160,6 @@ pub(super) fn read_word(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
 /// RECT を読む (NULL なら `None`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない場所なら `End`
 /// - 後: NULL なら `None`、そうでなければ `addr` の RECT
 /// - 変える: ctx
@@ -182,7 +177,6 @@ pub(super) fn read_rect(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u
 /// 新しい COM の区画を作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
 /// - 後: `interface` の区画を作り、参照 1 の `kind` のオブジェクトとして覚えて、その番地を返す
 /// - 変える: ctx
@@ -197,7 +191,6 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'static Inter
 /// オブジェクトの状態。DirectDraw のオブジェクトでなければ扱わない使い方。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでなければ `End`
 /// - 後: そのオブジェクトの状態
 /// - 失敗: 何も変えない
@@ -206,7 +199,6 @@ pub(super) fn kind<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでなければ `End`
 /// - 後: そのオブジェクトの状態を書き換えられる形で返す (自らは変えない)
 /// - 変える: ddraw
@@ -216,7 +208,6 @@ pub(super) fn kind_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでないか、DirectDraw 本体でなければ `End`
 /// - 後: その DirectDraw 本体の状態
 /// - 失敗: 何も変えない
@@ -226,7 +217,6 @@ pub(super) fn device<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Resu
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでないか、DirectDraw 本体でなければ `End`
 /// - 後: その DirectDraw 本体の状態を書き換えられる形で返す (自らは変えない)
 /// - 変える: ddraw
@@ -237,7 +227,6 @@ pub(super) fn device_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでないか、面でなければ `End`
 /// - 後: その面の状態
 /// - 失敗: 何も変えない
@@ -247,7 +236,6 @@ pub(super) fn surface<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでないか、面でなければ `End`
 /// - 後: その面の状態を書き換えられる形で返す (自らは変えない)
 /// - 変える: ddraw
@@ -258,7 +246,6 @@ pub(super) fn surface_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでないか、色表でなければ `End`
 /// - 後: その色表の状態を書き換えられる形で返す (自らは変えない)
 /// - 変える: ddraw
@@ -269,7 +256,6 @@ pub(super) fn palette_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでないか、クリッパでなければ `End`
 /// - 後: そのクリッパの状態を書き換えられる形で返す (自らは変えない)
 /// - 変える: ddraw
@@ -282,7 +268,6 @@ pub(super) fn clipper_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 /// 作った DirectDraw の子の数を一つ増やす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`。子の数があふれれば `Limit(Objects)`
 /// - 後: DirectDraw 本体の子の数を一つ増やした
 /// - 変える: ctx
@@ -296,7 +281,6 @@ pub(super) fn adopt(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) 
 /// 方法の名前 (扱わない使い方の報告に使う)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: オブジェクトの種類のインターフェイスの AddRef (`add`) か Release の名前
 const fn method_name(kind: &Kind, add: bool) -> &'static str {
     match (kind, add) {
@@ -324,7 +308,6 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
 /// - 後: 参照を一つ増やし、増やした後の数を返す
 /// - 変える: ctx
@@ -337,7 +320,6 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 /// `this` の AddRef を報告するときの名前。オブジェクトでなければ [`ANY_ADD_REF`]。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: オブジェクトの種類の AddRef の名前
 /// - 変える: なし
@@ -353,7 +335,6 @@ const ANY_RELEASE: &str = "IDirectDraw7::Release";
 /// 参照を一つ増やす。増やした後の数を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
 /// - 後: 参照を一つ増やし、増やした後の数を返す
 /// - 変える: ctx
@@ -365,7 +346,6 @@ pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでなければ `End`。壊すときは `drop_ref` に従う
 /// - 後: 参照を一つ減らし、残りの数を返す。0 になれば壊す
 /// - 変える: ctx
@@ -380,7 +360,6 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 /// 参照を一つ減らし、0 になったら壊す。残りの数を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか参照が 0 なら `End` (内部の不変条件の違反)。子か古いインターフェイスが残る DirectDraw 本体、Lock したままの面を壊すなら `End`
 /// - 後: 参照が残れば数を減らして返す。0 になれば、オブジェクトを外し、古いインターフェイスなら本体の印を外し、面なら付けた色表とクリッパの参照を減らして主面の印を外すか画素のメモリを解放し、面・色表・クリッパなら本体の子の数を減らして、COM の区画を解放し 0 を返す
 /// - 変える: ctx
@@ -469,7 +448,6 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
 /// 作った DirectDraw の子の数を一つ減らす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw 本体でないか、子の数が 0 なら `End` (内部の不変条件の違反)
 /// - 後: DirectDraw 本体の子の数を一つ減らした
 /// - 変える: ctx
@@ -481,7 +459,6 @@ fn orphan(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 既定以外の表示装置、集約、読めない IID、書けない出力先なら `End`。IDirectDraw7 でない IID は E_INVALIDARG
 /// - 後: 新しい DirectDraw 本体を作り、その番地を書いて DD_OK
 /// - 変える: ctx
@@ -504,7 +481,6 @@ fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, iid, outer)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw 本体でない、IDirectDraw7・IDirectDraw 以外、二度目の IDirectDraw、読めない IID か書けない出力先なら `End`
 /// - 後: IDirectDraw7 なら参照を増やして自らを、IDirectDraw なら古いインターフェイスを作って本体に覚え、その番地を書いて DD_OK
 /// - 変える: ctx
@@ -586,7 +562,6 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DDSCL_NORMAL 以外、ウィンドウでない hWnd、DirectDraw 本体でなければ `End`
 /// - 後: 本体の協調レベルのウィンドウを覚えて DD_OK
 /// - 変える: ctx
@@ -613,7 +588,6 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hwnd, f
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 面は失われないので DD_OK
 /// - 変える: なし
@@ -625,7 +599,6 @@ pub(super) fn restore_all_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw 本体でないか、協調レベルを決める前なら `End`
 /// - 後: DD_OK
 /// - 変える: なし
@@ -639,7 +612,6 @@ pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw 本体でない、0 以外のフラグか集約、書けない出力先なら `End`。区画が尽きれば `Limit`
 /// - 後: ウィンドウを決めていないクリッパを作って本体の子に数え、その番地を書いて DD_OK
 /// - 変える: ctx
@@ -658,7 +630,6 @@ pub(super) fn create_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out, ou
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw 本体でない、知らないフラグか集約、読めない色、書けない出力先なら `End`。区画が尽きれば `Limit`。
 ///   深さが 1 つでない、PRIMARY、8 ビット以外の ALLOW256、8 ビットの 8BITENTRIES なら DDERR_INVALIDPARAMS
 /// - 後: 深さに応じた色数を読んだ色表を作って本体の子に数え、その番地を書いて DD_OK。
@@ -723,7 +694,6 @@ enum Wanted {
 /// DDSURFACEDESC2 を読んで、作る面を決める。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: caps2・caps3・caps4 がある、主面とオフスクリーン面以外のフラグか性質、32 ビットの RGB と 8 ビットの色表以外の形式、0 か大きすぎる大きさなら `End`
 /// - 後: 主面か、大きさと形式の並びとビデオメモリかのオフスクリーン面 (形式を指定しなければ 32 ビット)
 /// - 失敗: 何も変えない
@@ -822,7 +792,6 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw 本体でない、集約、DDSURFACEDESC2 でない大きさ、`wanted` の拒む記述、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`。協調レベルを決める前の面は DDERR_NOCOOPERATIVELEVELSET、二つ目の主面は DDERR_PRIMARYSURFACEALREADYEXISTS
 /// - 後: 主面なら画面の大きさの面、オフスクリーンならページへ揃えた読み書きできるメモリを確保した面を作り、本体の子に数えて (主面なら本体に覚えて)、その番地を書いて DD_OK
 /// - 変える: ctx
@@ -846,7 +815,6 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, out
 /// 8 ビットの色表のほかは `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱う形式でなければ `None` @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
 /// - 後: 大きさ・旗・ビット数・マスクの合う形式 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
 fn requested_format(PixelFormat { size, flags, four_cc, bits, masks }: PixelFormat) -> Option<Format> {
@@ -870,7 +838,6 @@ fn requested_format(PixelFormat { size, flags, four_cc, bits, masks }: PixelForm
 /// (実機: ddver.golden の pitch0-3 と ddlock.golden)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None`
 /// - 後: 記憶域に合う行の幅の面
 fn plane_for(width: u32, height: u32, format: Format, video: bool) -> Option<Plane> {
@@ -881,7 +848,6 @@ fn plane_for(width: u32, height: u32, format: Format, video: bool) -> Option<Pla
 /// 作る面の vtable を `vtable` で選ぶ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`。場所が尽きれば `Limit`
 /// - 後: `wanted` の規則で面を作り、その番地を書いて DD_OK。失敗はそれぞれのエラー
 /// - 変える: ctx
@@ -963,7 +929,6 @@ struct ChainSpec {
 /// Flip の連鎖を作る: 先頭と `backs` 個の裏の面を輪につなぎ、それぞれ画素のメモリを持たせる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: メモリを確保できなければ `Limit`。輪の大きさが表せなければ `End` (内部の不変条件の違反)
 /// - 後: 先頭 (主面の連鎖なら連鎖の主面) と裏の面を作り、輪の順につないで本体の子に数え、先頭の番地を書いて DD_OK
 /// - 変える: ctx

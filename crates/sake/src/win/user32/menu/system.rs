@@ -43,7 +43,6 @@ const MF_BYCOMMAND: u32 = 0;
 const MF_BYPOSITION: u32 = 0x0400;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: GetSystemMenu(TRUE)、無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
 /// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -71,7 +70,6 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、MF_BYCOMMAND の区切りの ID・16 ビットを超える ID・無いメニューは `Unsupported`
 /// - 後: 何も送らない。MF_BYCOMMAND は ID の最初の項目を消して TRUE、無ければ FALSE。MF_BYPOSITION は範囲の内の位置の項目を消して (ポップアップならサブメニューも入れ子まで壊して) TRUE、範囲の外 (負も) なら FALSE。どちらも最後のエラーは変えない。MF_BYPOSITION のメニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。最上段の項目を消したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -108,7 +106,6 @@ fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)
 /// メニュー `menu` をメニューの行に持つウィンドウの、並べた最上段の項目の長方形を忘れる (次に並べるまで GetMenuItemRect は答えない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `menu` をメニューの行に持つウィンドウの並べた長方形が空 @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
@@ -122,7 +119,6 @@ fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
 /// ウィンドウのクラスのアトム。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無いウィンドウは `Unsupported`
 /// - 後: ウィンドウのクラスのアトム
 fn class_of(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<u16, End> {
@@ -130,7 +126,6 @@ fn class_of(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<u16
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: GCL_HICON の他の番号、NULL のアイコン、無いウィンドウは `Unsupported`
 /// - 後: クラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -151,7 +146,6 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: GCL_HICON の他の番号と無いウィンドウは `Unsupported`
 /// - 後: クラスのアイコン。最後のエラーは変えない @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: なし

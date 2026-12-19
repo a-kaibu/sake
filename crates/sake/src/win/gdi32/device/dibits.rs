@@ -25,7 +25,6 @@ pub(super) enum Direction {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 実際に写す行数とバッファ内の行数。上から下の SetDIBits は、指定行数が残りの高さを超えてもバッファの最後の行から数える @test(all_scanline_orders_and_offsets)
 fn transfer_rows(direction: Direction, buffer: Layout, height: u32, start: u32, lines: u32) -> (u32, u32) {
     let count = lines.min(height.saturating_sub(start));
@@ -36,7 +35,6 @@ fn transfer_rows(direction: Direction, buffer: Layout, height: u32, start: u32, 
 /// 走査線 j のバイト位置。行の末尾の余白は位置の計算にだけ含める。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 行の範囲外か、位置が収まらなければ None
 /// - 後: 上向きの並びなら j 行目、上から下の並びなら rows-1-j 行目の先頭 @test(all_scanline_orders_and_offsets)
 fn row_offset(layout: Layout, rows: u32, j: u32) -> Option<u32> {
@@ -49,7 +47,6 @@ fn row_offset(layout: Layout, rows: u32, j: u32) -> Option<u32> {
 /// (kikizake pixel-32)。8 ビットの中央 236 色は赤 3、緑 3、青 2 ビットの格子。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 色数 2・16・256 のときの既定の色表、その他は空
 fn default_table(count: usize) -> Vec<Quad> {
     let entry = |word: &u32| {
@@ -70,7 +67,6 @@ fn default_table(count: usize) -> Vec<Quad> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 色マスクを見出しに続く 3 DWORD にする
 fn masks(depth: Depth) -> Vec<u8> {
     let masks = if depth == Depth::Rgb565 { Masks::RGB565 } else { Masks::RGB555 };
@@ -80,7 +76,6 @@ fn masks(depth: Depth) -> Vec<u8> {
 /// GetDIBits の画素取得時には画像全体のバイト数を返し、色数の二欄を 0 にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 見出しの末尾と色表を書けないときは End
 /// - 後: 解像度の二欄は保ち、BI_BITFIELDS ならマスク、色表形式ならパレットも返す
 /// - 変える: env
@@ -101,7 +96,6 @@ fn write_info(process: ProcessId, env: &mut Env<'_>, info: u32, header: &[u8], l
 /// BITMAPINFOHEADER と後続のマスク・色表を解釈する。GetDIBits はマスクと色表を返す側。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない見出し、幅の不一致、無効な高さ・形式・色表は End
 /// - 後: バッファの行の並びと色表。16 ビットの BI_BITFIELDS で読むときは元の 565 を保ち、他は 555
 /// - 変える: env
@@ -189,7 +183,6 @@ struct Plane<'a> {
 
 impl Plane<'_> {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 番地が収まらないときは End
     /// - 後: 転送中の j 行目の番地
     fn address(&self, j: u32) -> Result<u32, End> {
@@ -199,7 +192,6 @@ impl Plane<'_> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DIB_PAL_COLORS、無効な形式、読めないか書けないメモリ、色表にない番号、真の色から 8 ビットへの変換は End
 /// - 後: 両側の形式と行の向きに従って画素を写す。Get は 0 行でも 1、上から下の Set は指定行数を返す。行末の余白と最後のバイトの未使用ビットは保つ
 /// - 変える: env

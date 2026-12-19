@@ -15,7 +15,6 @@ impl Width {
     /// ビット数 (8・16・32 のどれか。篩型で述べる)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅のビット数 (8・16・32) @flux @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u32{v: v == 8 || v == 16 || v == 32})]
@@ -30,7 +29,6 @@ impl Width {
     /// バイト数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅のバイト数 (1・2・4) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn bytes(self) -> u32 {
@@ -44,7 +42,6 @@ impl Width {
     /// 値の入るビットが 1 のマスク。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅の下位のビットが全て 1 のマスク @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn mask(self) -> u32 {
@@ -58,7 +55,6 @@ impl Width {
     /// 符号ビットだけが 1 のマスク。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅の最上位のビットだけが 1 のマスク @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn sign(self) -> u32 {
@@ -72,7 +68,6 @@ impl Width {
     /// `value` の下位をこの幅の符号つき整数として 32 ビットへ広げる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `value` の下位をこの幅の符号つき整数として 32 ビットへ広げた値 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn sign_extend(self, value: u32) -> u32 {
@@ -109,7 +104,6 @@ impl Reg {
     /// 命令の中の番号の下位 3 ビットから決める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 番号の下位 3 ビットのレジスタ ([`Reg::ALL`] の中の位置) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn from_bits(bits: u8) -> Reg {
@@ -128,7 +122,6 @@ impl Reg {
     /// 命令の中の番号 ([`Reg::ALL`] の中の位置。`from_bits` の逆)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: [`Reg::ALL`] の中の位置。`from_bits` の逆 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn number(self) -> u32 {
@@ -174,7 +167,6 @@ impl RegRef {
     /// 幅と、命令の中の 3 ビットの番号から決める。8 ビットでは 4 から 7 が AH・CH・DH・BH になる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅 `width` と番号 `bits` のオペランド。8 ビットでは 0 から 3 が下位 8 ビット、4 から 7 が EAX から EBX のビット 8 から 15 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn from_bits(width: Width, bits: u8) -> RegRef {
@@ -189,7 +181,6 @@ impl RegRef {
     /// レジスタ全体。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `reg` の全体 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn full(reg: Reg) -> RegRef {
@@ -199,7 +190,6 @@ impl RegRef {
     /// `reg` の下位を幅 `width` で使う (AL・AX・EAX など)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `reg` の下位の `width` の部分 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn low(width: Width, reg: Reg) -> RegRef {
@@ -214,7 +204,6 @@ impl RegRef {
     /// 累算器 (AL・AX・EAX)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅 `width` の累算器 (AL・AX・EAX) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn accumulator(width: Width) -> RegRef {
@@ -224,7 +213,6 @@ impl RegRef {
     /// 掛け算・割り算の上位の半分が入る場所 (AH・DX・EDX)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅 `width` の掛け算・割り算の上位の半分 (AH・DX・EDX) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn accumulator_high(width: Width) -> RegRef {
@@ -275,7 +263,6 @@ impl Flags {
     /// 数値から作る。常に 1 のビットは立てる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `bits` に常に 1 のビット 1 を立てたフラグ @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn from_bits(bits: u32) -> Flags {
@@ -285,7 +272,6 @@ impl Flags {
     /// 数値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: フラグの数値 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn bits(self) -> u32 {
@@ -295,7 +281,6 @@ impl Flags {
     /// `mask` のビットがどれか立っているか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `mask` のビットのどれかが立っていれば `true` @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn any(self, mask: u32) -> bool {
@@ -305,7 +290,6 @@ impl Flags {
     /// `mask` のビットを `value` の同じビットで置き換えたもの。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `mask` のビットを `value` の同じビットで置き換え、他は同じフラグ @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn with(self, mask: u32, value: u32) -> Flags {
@@ -315,7 +299,6 @@ impl Flags {
     /// `POPFD` が読んだ値を反映したもの。利用者のコードから変えられないビットは保つ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: POPFD が変えられるビット (状態、TF、DF、AC、ID) を `value` のものにし、他は保ったフラグ @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn popped(self, value: u32) -> Flags {
@@ -325,7 +308,6 @@ impl Flags {
     /// `PUSHFD` が積む値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: PUSHFD が積む値 (RF と VM を落とした数値) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn pushed(self) -> u32 {
@@ -351,7 +333,6 @@ impl Cpu {
     /// 全てのレジスタが 0 で、`eip` から始まる状態 (x87 は FNINIT の後の状態)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態、SSE が電源投入の後の状態 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn new(eip: u32) -> Cpu {
@@ -363,7 +344,6 @@ impl Cpu {
     /// 内部の誤りで止まる。lint flux-ice)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: MXCSR の予約のビットが立っていれば、その値の `ReservedMxcsr` (何も変えない) @test(a_saved_context_restores_the_same_fpu)
     /// - 後: x87 と SSE の状態が像のもの @test(a_saved_context_restores_the_same_fpu)
     /// - 変える: self.fpu, self.sse
@@ -412,7 +392,6 @@ impl Regs {
     /// 全てのレジスタが 0 で、`eip` から始まる状態。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 汎用レジスタとセグメントの基底が 0、EIP が `eip`、フラグが初期値 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn new(eip: u32) -> Regs {
@@ -435,7 +414,6 @@ impl Regs {
     /// レジスタ全体の値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `reg` の全体の値 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn reg(&self, reg: Reg) -> u32 {
@@ -454,7 +432,6 @@ impl Regs {
     /// レジスタ全体を書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `reg` の全体が `value` で、他のレジスタは同じ @test(registers_parts_and_flags_read_back_what_was_written)
     /// - 変える: self.eax, self.ecx, self.edx, self.ebx, self.esp, self.ebp, self.esi, self.edi
     pub const fn set_reg(&mut self, reg: Reg, value: u32) {
@@ -473,7 +450,6 @@ impl Regs {
     /// レジスタの一部の値 (上位は 0)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `at` の部分の値 (上位は 0) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
     pub const fn part(&self, at: RegRef) -> u32 {
@@ -489,7 +465,6 @@ impl Regs {
     /// レジスタの一部を書く。他の部分は変えない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `at` の部分が `value` の下位で、同じレジスタの他の部分と他のレジスタは同じ @test(registers_parts_and_flags_read_back_what_was_written)
     /// - 変える: self
     pub const fn set_part(&mut self, at: RegRef, value: u32) {

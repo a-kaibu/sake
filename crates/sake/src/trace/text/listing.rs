@@ -8,7 +8,6 @@ use crate::host::{Listed, ListedKind, StorageError};
 /// `list` の行: `list <道筋> ok <数> <名前> <file <長さ>|dir>…`、`list <道筋> err <失敗>`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 道筋 `path` (書いた形) と答えの一行。`read` で読むと同じ答えに戻る @test(sake::trace the_text_format_is_refused_line_by_line)
 pub(super) fn line(path: &str, result: &Result<Vec<Listed>, StorageError>) -> String {
     let listed = match result {
@@ -32,7 +31,6 @@ pub(super) fn line(path: &str, result: &Result<Vec<Listed>, StorageError>) -> St
 /// `list` の後ろの語を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 形の違う中身 (ok か err でない、数と並びの食い違い、UTF-8 でない名前、file か dir でない種類) は `Format`
 /// - 後: `line` の書いた行のやり取り @test(sake::trace the_text_format_is_refused_line_by_line)
 /// - 変える: words

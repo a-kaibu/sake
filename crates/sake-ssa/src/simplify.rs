@@ -18,7 +18,6 @@ pub use divide::{UnsignedMagic, signed_magic, unsigned_magic};
 /// 簡約したブロック。約束の成り立たないブロックは、そのまま返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 定数の畳み込み・恒等式・共通部分式の共有・使われない値の除去をしたブロック。作用 (数・順・種類・幅) と statepoint の数は変えず、約束 (Block::well_formed) を保ち、どの入口の状態とメモリでも元と同じ値になる。約束の成り立たないブロックはそのまま @test(simplify_is_equivalent_on_random_blocks) @test(simplify_is_equivalent_on_guest_code) @test(lifted_blocks_and_their_rewrites_match_the_reference)
 #[must_use]
 pub fn simplify(block: &Block) -> Block {
@@ -91,7 +90,6 @@ impl Seen {
     /// `count` 個の値を、欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍以上)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `count` 個の値を欄を増やさずに覚えられる空の索引 (欄の数は 2 の冪で、`count` の倍より多く、64 以上)
     fn with_room(count: usize) -> Seen {
         let size = count.saturating_mul(2).saturating_add(1).checked_next_power_of_two().unwrap_or(64).max(64);
@@ -101,7 +99,6 @@ impl Seen {
     /// `node` の欄の番号の始まり (欄の数 `mask + 1` は 2 の冪)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `node` のハッシュの上位 32 ビットを `mask` で切った欄の番号
     fn start(node: Node, mask: usize) -> usize {
         let mut mix = Mix::default();
@@ -171,7 +168,6 @@ impl Seen {
     /// 欄を倍にして入れ直す (64 欄から)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 欄の数を倍 (64 以上) にし、覚えた値を全て入れ直す
     /// - 変える: self.slots
     fn grow(&mut self, nodes: &[Node]) {
@@ -189,7 +185,6 @@ impl Seen {
 
 impl Table {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 値の番号が表の外なら `None`
     /// - 後: 新しい表の値 `value` の定義
     fn node(&self, value: Value) -> Option<Node> {
@@ -197,7 +192,6 @@ impl Table {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 値が定数でないか表の外なら `None`
     /// - 後: 定数の値
     fn constant(&self, value: Value) -> Option<u32> {
@@ -210,7 +204,6 @@ impl Table {
     /// 値を足す (同じ値が既にあればそれを使う)。読み出しの値は作用ごとに一つなので共有しない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `node` の値の番号。読み出しでない同じ値が既にあればそれを使い、無ければ末尾に足して覚える
     /// - 変える: self.nodes, self.seen
     fn add(&mut self, node: Node) -> Value {
@@ -232,7 +225,6 @@ impl Table {
     /// 二項演算を簡約して足す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `a op b` と同じ値の番号。両方が定数なら畳み、恒等式と同じ相手の式で簡約し、可換なら定数を右へ寄せる
     /// - 変える: self.nodes, self.seen
     fn bin(&mut self, op: Bin, a: Value, b: Value) -> Value {
@@ -267,7 +259,6 @@ impl Table {
     /// `a op k` (k は定数) が既にある値になるなら、その値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 恒等式の当てはまらない形なら `None`
     /// - 後: `a op k` (k は定数) と同じ値になる、既にあるか定数の値 @test(simplify_is_equivalent_on_random_blocks) @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
     /// - 変える: self.nodes, self.seen
@@ -294,7 +285,6 @@ impl Table {
     /// 使われなくなって消える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `a` の立てうるビットが分からず、`a` が定数とのビットごとの積でも、両方の `& k` が簡約できる `|` でもなければ `None`
     /// - 後: `a & k` と同じ値: `a` の値が既に `k` の中なら `a`、`k` の外にしか立たないなら 0、`a` が `x & j` なら `x & (j & k)` を簡約した値、`a` が `x | y` で `x & k` と `y & k` がどちらも新しい `& k` の節にならなければ、その `|` を簡約した値 @test(simplify_is_equivalent_on_random_blocks) @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
     /// - 変える: self.nodes, self.seen
@@ -344,7 +334,6 @@ impl Table {
     /// `a >> c`: `a` が `y << c` で、`y` の立てうるビットが左へ `c` ずらしても溢れないなら `y`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `a` が同じ量の左シフトでないか、`y` の立てうるビットが分からないか溢れるなら `None`
     /// - 後: `a >> c` と同じ値 `y` @test(shifts_undone_by_a_right_shift_disappear_only_when_nothing_overflows)
     fn unshift(&self, a: Value, c: u32) -> Option<Value> {
@@ -374,7 +363,6 @@ impl Table {
     /// `0 - (x >> 31)` (論理シフトで取り出した符号のビットの符号を反す。CDQ の EDX) は `x` の 31 の算術シフト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `b` が 31 (32 で割った余り) の論理シフトでなければ `None`
     /// - 後: `0 - b` と同じ値: `b` が `x >> 31` (論理シフト) なら `x` を 31 だけ算術シフトした値 @test(a_negated_sign_bit_is_an_arithmetic_shift)
     /// - 変える: self.nodes, self.seen
@@ -389,7 +377,6 @@ impl Table {
     /// 値が立てうるビット (分からなければ `None`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 分からなければ `None`
     /// - 後: 値 `a` が立てうるビット (定数はその値、定数との積はその定数、比較と商の溢れは 1、0 のビットの数は 0x3F、`|`・`^` と選びは両方の和、定数での論理シフトはシフトしたビット (シフトする値が分からなければ全てのビットをシフトしたもの))
     fn reach(&self, a: Value) -> Option<u32> {
@@ -412,7 +399,6 @@ impl Table {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: `op a` と同じ値の番号。`a` が定数なら畳む
     /// - 変える: self.nodes, self.seen
     fn un(&mut self, op: Un, a: Value) -> Value {
@@ -423,7 +409,6 @@ impl Table {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: `hi:lo` を `divisor` で割る演算 `op` と同じ値の番号。全てが定数なら畳み、被除数が 32 ビットに収まり除数が定数なら掛け算とシフトにする @test(simplify_is_equivalent_on_random_blocks) @test(constant_divisions_become_multiplications)
     /// - 変える: self.nodes, self.seen
     fn wide(&mut self, op: Wide, hi: Value, lo: Value, divisor: Value) -> Value {
@@ -437,7 +422,6 @@ impl Table {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: `c` で選ぶ値と同じ値の番号。`c` が定数か両方が同じならその値
     /// - 変える: self.nodes, self.seen
     fn select(&mut self, c: Value, a: Value, b: Value) -> Value {
@@ -454,7 +438,6 @@ impl Table {
 /// 既に処理した値の新しい番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `map` にあれば `value` の新しい番号、無ければ `value` のまま
 fn mapped(map: &[Value], value: Value) -> Value {
     map.get(value.index()).copied().unwrap_or(value)
@@ -486,7 +469,6 @@ fn fold(block: &Block) -> Block {
 /// 作用と statepoint の値を `map` で置き換えたブロック。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値を `nodes` にし、作用と statepoint の値を `map` で置き換えたブロック
 fn rebuild(block: &Block, nodes: Vec<Node>, map: impl Fn(Value) -> Value) -> Block {
     let effects = block.effects.iter().map(|effect| remap_effect(*effect, &map)).collect();
@@ -497,7 +479,6 @@ fn rebuild(block: &Block, nodes: Vec<Node>, map: impl Fn(Value) -> Value) -> Blo
 /// 作用の値を `map` で置き換えた作用。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅と種類を保ち、番地と値を `map` で置き換えた作用
 fn remap_effect(effect: Effect, map: impl Fn(Value) -> Value) -> Effect {
     match effect {
@@ -519,7 +500,6 @@ fn remap_effect(effect: Effect, map: impl Fn(Value) -> Value) -> Effect {
 /// 作用と statepoint から辿れない値を除く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 作用と statepoint から辿れない値を除き、番号を詰めたブロック
 fn sweep(mut block: Block) -> Block {
     let mut live = alloc::vec![false; block.nodes.len()];

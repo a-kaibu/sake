@@ -13,7 +13,6 @@ use crate::exec::{Bus, Ctx, Done, Exit};
 /// 欄の数 `count` までの結果。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `results` の先頭の `count` 個
 fn first(results: &[Ieee; 4], count: u32) -> &[Ieee] {
     results.get(..usize::try_from(count).unwrap_or(0)).unwrap_or(&[])
@@ -23,7 +22,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 浮動小数点の欄ごとに `each` (欄の結果と書く値) を当てる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: パックのメモリのオペランドが揃っていなければ #GP、読めなければ `Fault`、隠していない例外は #XM
     /// - 後: 計算した欄を `each` の書く値に、他の欄を一つ目のオペランドのままにした値を `dst` へ書いた
     /// - 変える: self.sse, self.bus
@@ -67,7 +65,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// CMPPS・CMPSS・CMPPD・CMPSD: 欄ごとの比較の結果を全て 1 か 0 の欄にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: パックのメモリのオペランドが揃っていなければ #GP、読めなければ `Fault`、隠していない例外は #XM
     /// - 後: 比べた欄を述語 `which` が成り立てば全て 1、でなければ 0 にし、他の欄を一つ目のオペランドのままにした値を `dst` へ書いた
     /// - 変える: self
@@ -83,7 +80,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// COMISS・UCOMISS・COMISD・UCOMISD: 比べた順を ZF・PF・CF にする (OF・SF・AF は 0)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`、隠していない例外は #XM
     /// - 後: 順序が無ければ ZF・PF・CF、小さければ CF、等しければ ZF、大きければどれも立てない
     /// - 変える: self.sse, self.next, self.undefined, self.bus
@@ -107,7 +103,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 変換で XMM へ書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: パックのメモリのオペランドが揃っていなければ #GP、読めなければ `Fault`、隠していない例外は #XM
     /// - 後: 変換 `kind` の結果を `dst` へ書いた (CVTSS2SD・CVTSD2SS は上の欄を一つ目のオペランドのまま、パックの変換で欄が半分になるものは上を 0)
     /// - 変える: self.sse, self.bus
@@ -156,7 +151,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// CVTSI2SS・CVTSI2SD: 32 ビットの符号付き整数を下の欄へ変換する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`、隠していない例外 (不正確) は #XM
     /// - 後: 下の欄を変換した値に、上の欄を `dst` のままにした
     /// - 変える: self.sse, self.bus
@@ -170,7 +164,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// CVTSS2SI・CVTTSS2SI・CVTSD2SI・CVTTSD2SI: 下の欄を 32 ビットの符号付き整数へ変換する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`、隠していない例外は #XM
     /// - 後: 汎用レジスタ `dst` を変換した値 (範囲の外と NaN は 0x80000000) にした
     /// - 変える: self.sse, self.next, self.bus
@@ -186,7 +179,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// PSLL・PSRL・PSRA: 欄ごとに即値か XMM の下位 64 ビットの数だけずらす。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 数のメモリのオペランドが揃っていなければ #GP、読めなければ `Fault`
     /// - 後: 欄ごとにずらした値を `dst` へ書いた
     /// - 変える: self.sse, self.bus

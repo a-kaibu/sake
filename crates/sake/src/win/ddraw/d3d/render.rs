@@ -15,7 +15,6 @@ use crate::win::{Reply, state};
 /// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 頂点の数を超える索引なら `End`
 /// - 後: 索引の示す頂点の列 — i 番目は verts[indices[i]]
 /// - 変える: なし
@@ -37,7 +36,6 @@ pub(super) fn remap_by_indices<T: Copy>(api: &'static str, idx_bytes: &[u8], ind
 /// 頂点のバイト列を count 個の TLVERTEX として読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バイトが足りなければ内部の不変条件の違反 (`End`)
 /// - 後: 読んだ頂点の列
 /// - 変える: なし
@@ -133,7 +131,6 @@ fn bind_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, nex
 /// 頂点の列を種類にしたがって帯へ描く。DrawPrimitive と DrawIndexedPrimitive の共有の尾部。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 主面の描画先なら `End`
 /// - 後: 描画先へプリミティブを塗り、直接使った頂点バッファを装置が保持する
 /// - 変える: ctx

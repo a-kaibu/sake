@@ -54,7 +54,6 @@ impl Mapping {
     /// uMapType の値から。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 0 から 3 でなければ `None`
     /// - 後: 種類 @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
@@ -75,7 +74,6 @@ const VK_CANCEL: u8 = 0x03;
 /// 米国の配列の対応。対応が無ければ 0。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 仮想キーの走査コード、走査コードの仮想キー (左右を区別するか)、仮想キーの Shift の無い文字 (英字は大文字)。対応が無ければ 0 @test(sake::guests keyboard::the_default_host_matches_windows)
 #[must_use]
 pub fn map(code: u32, mapping: Mapping) -> u32 {
@@ -97,7 +95,6 @@ pub fn map(code: u32, mapping: Mapping) -> u32 {
 /// 走査コードの、左右を区別する仮想キー。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 対応の無い走査コードなら `None`
 /// - 後: 走査コードの表の、その走査コードの仮想キー
 fn sided(scan: u8) -> Option<Vk> {

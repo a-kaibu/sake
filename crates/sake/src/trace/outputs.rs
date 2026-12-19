@@ -33,7 +33,6 @@ impl FrameKey {
     /// `frame` の記録の形。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 画面の位置・大きさ・時刻と、画素のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
     #[must_use]
     pub fn of(frame: &Frame) -> FrameKey {
@@ -73,7 +72,6 @@ impl SoundKey {
     /// `sound` の記録の形。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開く・閉じるはそのまま、鳴らした音は流れ・時刻と PCM のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
     #[must_use]
     pub fn of(sound: &Sound) -> SoundKey {
@@ -86,14 +84,12 @@ impl SoundKey {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: バイト数 (u64 に収まらなければ u64::MAX)
 fn len(bytes: &[u8]) -> u64 {
     u64::try_from(bytes.len()).unwrap_or(u64::MAX)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: `bytes` の SHA-256
 fn digest(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()

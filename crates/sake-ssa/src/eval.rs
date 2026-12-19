@@ -72,7 +72,6 @@ struct Machine<'a> {
 
 impl Machine<'_> {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
     /// - 後: 値 `value` の計算した値 (まだ計算していなければ 0)
     fn value(&self, value: Value) -> Result<u32, Refused> {
@@ -82,7 +81,6 @@ impl Machine<'_> {
     /// 時 `time` までに決まる値を計算する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 値の番号か作用の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
     /// - 後: 決まる時が `time` 以下の値を、並べた順に計算する
     /// - 変える: self.cursor, self.values
@@ -123,7 +121,6 @@ impl Machine<'_> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
     /// - 後: 入口の状態のレジスタ・EFLAGS・EIP を `state` の値に、SSE の状態を `sse` にした状態
     fn state(&self, state: State, sse: Sse) -> Result<Cpu, Refused> {
@@ -139,7 +136,6 @@ impl Machine<'_> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` のバイト数
 fn bytes(width: Width) -> usize {
     match width {
@@ -152,7 +148,6 @@ fn bytes(width: Width) -> usize {
 /// 書き込み `addr`・`len` がブロックの命令の範囲 `start..end` に重なるか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `addr` から `len` バイトの書き込みがブロックの命令の範囲に重なるか
 fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
     let (start, end) = (u64::from(block.start), u64::from(block.end));
@@ -164,7 +159,6 @@ fn overlaps(block: &Block, addr: u32, len: usize) -> bool {
 /// 二つの 32 ビットの値を下位・上位とした 64 ビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (`high` << 32) | `low`
 fn quad(low: u32, high: u32) -> u64 {
     (u64::from(high) << 32) | u64::from(low)
@@ -173,7 +167,6 @@ fn quad(low: u32, high: u32) -> u64 {
 /// 作用を行う。読み出しなら読んだ値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 番地か値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
 /// - 後: 作用 `effect` を `bus` と SSE の状態 `sse` で行った結果 (読み出し・XMM の欄・整数への変換なら値、他の成功は 0、Bus の失敗か起きた例外)
 /// - 変える: bus, sse, wide
@@ -242,7 +235,6 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, wide: &mut
 /// 約束の成り立たないブロック、EIP が違う、TF が立っているなら [`Refused`] (何も変えない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 約束の成り立たないブロックは `Malformed`、EIP がブロックの先頭でなければ `Elsewhere`、TF が立っていれば `SingleStep`。確かめた約束の後で番号が外れれば `Broken` (内部の不変条件の違反)、命令の遅延したフラグが statepoint の EFLAGS と違えば `Lazy`
 /// - 後: 参照実行器をブロックの命令の数だけ動かしたのと同じ止まり方 (作用の失敗と例外ではその命令の前、ブロックの命令の範囲への書き込みではその命令の後) @test(lifted_blocks_and_their_rewrites_match_the_reference)
 /// - 変える: bus
@@ -259,7 +251,6 @@ pub fn eval<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B) -> Result<Ran, Refuse
 /// [`eval`] と同じ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: eval と同じ
 /// - 後: eval と同じ。加えて書き込みのたびに `rewritten(bus)` が真なら、その命令の後で止まり rewritten を立てる @test(a_write_through_an_alias_is_seen_by_the_watch) @test(a_block_that_rewrites_its_own_code_stops_after_the_write)
 /// - 変える: bus

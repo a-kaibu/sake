@@ -26,7 +26,6 @@ const MXCSRS: [u32; 4] = [0x1FA0, 0x1F80, 0x7FA0, 0x9FE0];
 /// パックの計算 `op` (`double` なら PD) の命令: 二つ目は XMM1 (`form` 0)、XMM0 自身 (1)、[EBX] (2)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 接頭辞 (PD は 66)、0F、`op`、ModRM のバイト列
 fn instruction(op: u8, double: bool, form: u8) -> Vec<u8> {
     let modrm = match form {
@@ -42,7 +41,6 @@ fn instruction(op: u8, double: bool, form: u8) -> Vec<u8> {
 /// 16 バイトの値を四つの単精度か二つの倍精度の値 (`values` から `pick` の順に選ぶ) で作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 欄ごとに選んだ値のビットを並べた 128 ビットの値
 fn vector(double: bool, pick: [usize; 4]) -> u128 {
     if double {
@@ -56,7 +54,6 @@ fn vector(double: bool, pick: [usize; 4]) -> u128 {
 /// 四つの 32 ビットの欄 `lanes` (先頭が下位) を並べた 128 ビットの値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 欄 i のビットが 32*i ビット目から並ぶ
 fn singles(lanes: [u32; 4]) -> u128 {
     let mut bytes = [0u8; 16];
@@ -69,7 +66,6 @@ fn singles(lanes: [u32; 4]) -> u128 {
 /// 二つの 64 ビットの欄 `lanes` (先頭が下位) を並べた 128 ビットの値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 欄 i のビットが 64*i ビット目から並ぶ
 fn doubles(lanes: [u64; 2]) -> u128 {
     u128::from(lanes[0]) | (u128::from(lanes[1]) << 64)
@@ -78,7 +74,6 @@ fn doubles(lanes: [u64; 2]) -> u128 {
 /// 16 バイトの値を四つの単精度か二つの倍精度 (`values` の初めの二つを倍精度へ広げた値) で作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 欄ごとに値のビットを並べた 128 ビットの値
 fn filled(double: bool, values: [f32; 4]) -> u128 {
     if double {
@@ -92,7 +87,6 @@ fn filled(double: bool, values: [f32; 4]) -> u128 {
 /// ブロック) で走らせて全てが等しいことを確かめ、統括を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 二度とも参照実行器と止まり方・CPU・メモリが等しい (違えば落ちる)
 fn matches(code: &[u8], data: u128, start: sake_cpu::Cpu, budget: u64) -> Jit {
     let mut ram = Ram::new(false);
@@ -105,7 +99,6 @@ fn matches(code: &[u8], data: u128, start: sake_cpu::Cpu, budget: u64) -> Jit {
 /// 入口の CPU: XMM0・XMM1・XMM2 と MXCSR、EBX は揃った置き場。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 指定の XMM と MXCSR の CPU
 fn start(xmm: [u128; 3], mxcsr: u32) -> sake_cpu::Cpu {
     let mut cpu = sake_cpu::Cpu::new(CODE);

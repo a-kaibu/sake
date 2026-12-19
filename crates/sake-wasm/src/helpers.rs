@@ -21,14 +21,12 @@ pub enum BadCall {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: `value` のビットをそのまま u32 として
 const fn u(value: i32) -> u32 {
     value.cast_unsigned()
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: `value` のビットをそのまま i32 として
 const fn i(value: u32) -> i32 {
     value.cast_signed()
@@ -57,7 +55,6 @@ struct Out {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 結果 `values` を先頭に置いた N 個の結果
 fn out<const N: usize>(values: [i32; N]) -> Out {
     const { assert!(N <= MAX_RESULTS) };
@@ -69,7 +66,6 @@ fn out<const N: usize>(values: [i32; N]) -> Out {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: (結果, 変えるフラグ, フラグの値) の三つの結果
 fn update(result: u32, update: Update) -> Out {
     out([i(result), i(update.mask()), i(update.value())])
@@ -78,7 +74,6 @@ fn update(result: u32, update: Update) -> Out {
 /// 演算の import `import` を引数 `args` で呼び、結果を `results` へ書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: メモリのアクセスの import なら `Memory`、引数か結果の数が import の型と違えば `Arity`、幅・シフト・条件・掛け算と割り算の番号が知らない値なら `Code`
 /// - 後: 演算の import `import` を sake-cpu の alu と同じ意味で引数 `args` で計算し、結果を `results` へ書く @test(arith_matches_helpers) @test(answer_refuses_other_arities)
 /// - 変える: results

@@ -62,7 +62,6 @@ pub static INTERFACES: [&Interface; 19] = [
 /// インターフェイスの番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 表に無いインターフェイスなら `None`
 /// - 後: インターフェイスの表の中の番号 (同じ静的な値かで比べる) @test(the_ddraw_scenario_matches_windows)
 pub fn index_of(interface: &'static Interface) -> Option<usize> {
@@ -72,7 +71,6 @@ pub fn index_of(interface: &'static Interface) -> Option<usize> {
 /// 実装した方法。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 番号か欄が表の外、または実装していない欄なら `None`
 /// - 後: インターフェイス `interface` の欄 `slot` の実装 @test(the_ddraw_scenario_matches_windows)
 pub fn method(interface: usize, slot: usize) -> Option<&'static Api> {
@@ -100,7 +98,6 @@ impl Windows {
     /// COM の領域から `len` バイト (16 の倍数に切り上げる) を確保する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 大きさがあふれる、確保の粒度より大きい、または区画の終わりを表せなければ `End`。空きが無い・確定できなければ `Ok(Err(資源))`
     /// - 後: 今の領域に収まればそこから、収まらなければ新しい粒度の領域を確定してその先頭から、16 の倍数に切り上げた `len` バイトの番地
     /// - 変える: env, self.ole32, self.kernel32
@@ -128,7 +125,6 @@ impl Windows {
     /// インターフェイスの仮想関数の表を (無ければ置いて) 返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無いインターフェイス、境界の入口を作れない、大きさを表せない、または表を書けなければ `End`。区画を確保できなければ `Ok(Err(資源))`
     /// - 後: インターフェイスの仮想関数の表の番地。無ければ各欄の入口 (実装か、無いことを知らせる入口) を並べて置き、覚える
     /// - 変える: env, self
@@ -162,7 +158,6 @@ impl Windows {
     /// `interface` のオブジェクトの区画を作り、その番地 (ゲストに渡すポインタ) を返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 表に無いインターフェイス、表を作れない、またはオブジェクトを書けなければ `End`。区画を確保できなければ `Ok(Err(資源))`
     /// - 後: 空いた区画 (無ければ新しい区画) の先頭に仮想関数の表の番地を書き、残りを 0 にしてその番地を返す
     /// - 変える: env, self
@@ -224,7 +219,6 @@ impl<T: Copy> Counted<T> {
     /// `addr` のオブジェクトの値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: 表にあればその値、無ければ None
     /// - 変える: なし
@@ -248,7 +242,6 @@ impl<T: Copy> Counted<T> {
     /// 参照を一つ減らし、0 になったら表から外す。区画を空けるのは caller。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 表に無いか参照が 0 なら `state` の失敗
     /// - 後: 残りの数と、0 になったなら外した値 @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
@@ -281,7 +274,6 @@ pub(in crate::win) enum Released {
 /// `refs` 個の参照から一つ減らした後 (IUnknown::Release の数え方)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 0 なら None、1 なら最後、他は一つ減らした残り @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: なし
@@ -299,7 +291,6 @@ pub(in crate::win) const fn released(refs: u32) -> Option<Released> {
 /// ゲストへ書く。書けなければ扱わない使い方。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けなければ `End` (Windows で測っていない)
 /// - 後: `addr` へ `bytes` を書いた
 /// - 変える: env

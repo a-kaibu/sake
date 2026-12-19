@@ -156,7 +156,6 @@ fn atan_unit(z: Wide) -> Wide {
 /// 値の種類が非正規化数なら DE。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `x` が非正規化数なら DE、他は例外なし
 fn denormal(x: F80) -> Exceptions {
     if x.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE }
@@ -165,7 +164,6 @@ fn denormal(x: F80) -> Exceptions {
 /// 丸める (不正確を立てる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` を 64 ビットの仮数へ方向 `rounding` で丸め、`inexact` なら不正確 @test(math_matches_the_host_libm_within_an_ulp)
 fn round(value: Wide, inexact: bool, rounding: Rounding) -> Rounded {
     value.round(inexact, Precision::Extended, rounding)
@@ -175,7 +173,6 @@ impl F80 {
     /// F2XM1: 2^x - 1。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: |x| > 1 の有限の値は `None` (実機は値を変えず不正確を立てる)
     /// - 後: NaN と受け付けない形は一つの値の NaN の規則。0 は同じ値、1 は 1、-1 は -0.5 (値は厳密だが不正確)。+∞ は +∞、-∞ は -1。他は 2^x - 1 を正しく丸めた値 (不正確、非正規化数は DE) @test(math_matches_the_host_libm_within_an_ulp) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
@@ -202,7 +199,6 @@ impl F80 {
     /// FYL2X (`plus_one` なら FYL2XP1): `y × log2 x` (`y × log2 (x + 1)`)。`self` が x。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: NaN と受け付けない形は二つの値の NaN の規則。x = -∞ と、FYL2X で負の x は無効な演算。log が ±∞ (x = +∞、FYL2X の x = ±0) なら y = 0 で無効な演算、他は y と log の符号の ∞ (FYL2X の x = ±0 で y が有限なら 0 による除算で DE は知らせない)。log が ±0 (FYL2X の x = 1、FYL2XP1 の x = ±0) なら y = ±∞ で無効な演算、他は符号の積の 0。y = ±∞ か ±0 は符号の積の ∞ か 0。FYL2XP1 で x ≤ -1 の有限の値は log を負として扱い、y が有限の 0 でない値なら x そのもの (不正確)。他は正しく丸めた値 (log が 0 でなければ厳密でも不正確)。非正規化数は DE @test(math_matches_the_host_libm_within_an_ulp) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub fn log2_times(self, y: F80, plus_one: bool, rounding: Rounding) -> Rounded {
@@ -247,7 +243,6 @@ impl F80 {
     /// FPATAN: `atan2(y, self)` (`self` が x)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: NaN と受け付けない形は二つの値の NaN の規則。y = ±0 は x が正か +0 なら y、負か -0 なら y の符号の π。x = ±0 で y が 0 でなければ ±π/2。y = ±∞ は x = +∞ で ±π/4、-∞ で ±3π/4、有限で ±π/2。x = +∞ で y が有限なら y の符号の 0、-∞ なら ±π。他は正しく丸めた値 (不正確、非正規化数は DE) @test(math_matches_the_host_libm_within_an_ulp) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub fn atan2(self, y: F80, rounding: Rounding) -> Rounded {

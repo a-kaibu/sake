@@ -12,7 +12,6 @@ pub(crate) trait Stack {
     /// 値 `value` を積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 値 `value` を積む命令を足す
     /// - 変える: self
     fn value(&mut self, value: Value);
@@ -20,7 +19,6 @@ pub(crate) trait Stack {
     /// 命令 `instruction` を積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 命令 `instruction` を足す
     /// - 変える: self
     fn op(&mut self, instruction: Instruction<'static>);
@@ -42,7 +40,6 @@ enum Division {
 /// 64 ビットの被除数 `hi:lo` (i64) を積む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `hi:lo` の i64 を積む命令を足す
 /// - 変える: stack
 fn dividend<S: Stack>(stack: &mut S, hi: Value, lo: Value) {
@@ -62,7 +59,6 @@ fn dividend<S: Stack>(stack: &mut S, hi: Value, lo: Value) {
 /// `wasm-divisions-guarded`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: スタックの上の i64 を、止まらない形に替えた除数で割った i64 を積む命令を足す @test(divisions_in_optimized_blocks_match_the_reference)
 /// - 変える: stack
 fn divide<S: Stack>(stack: &mut S, division: Division, divisor: Value) {
@@ -92,7 +88,6 @@ fn divide<S: Stack>(stack: &mut S, division: Division, divisor: Value) {
 /// 他は 0 を 1 にした除数で割った商。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 除数が 0 でなければ `hi:lo` を除数で割った 64 ビットの商 (2^64 を法とする) を積む命令を足す
 /// - 変える: stack
 fn signed_quotient<S: Stack>(stack: &mut S, hi: Value, lo: Value, divisor: Value) {
@@ -112,7 +107,6 @@ fn signed_quotient<S: Stack>(stack: &mut S, hi: Value, lo: Value, divisor: Value
 /// 商が収まらないかは全ての入力で同じ値)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 演算 `op` の値を積む命令を足す (Wasm の割り算は止まらない) @test(divisions_in_optimized_blocks_match_the_reference)
 /// - 変える: stack
 pub(crate) fn wide<S: Stack>(stack: &mut S, op: Wide, hi: Value, lo: Value, divisor: Value) {

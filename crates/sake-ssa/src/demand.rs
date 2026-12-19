@@ -26,7 +26,6 @@ pub enum FlagsWrite {
 /// 値 `value` が入口の EFLAGS そのものか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値 `value` の定義が `Input::Flags` か @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
 pub fn is_entry_flags(block: &Block, value: Value) -> bool {
@@ -36,7 +35,6 @@ pub fn is_entry_flags(block: &Block, value: Value) -> bool {
 /// 命令 `step` の後の EFLAGS の書き方。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 入口の EFLAGS のままなら Unchanged、遅延した形があれば Lazy、なければ Value @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
 pub fn flags_write(block: &Block, step: &Step) -> FlagsWrite {
@@ -54,7 +52,6 @@ pub fn flags_write(block: &Block, step: &Step) -> FlagsWrite {
 /// 正しい)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 前の EFLAGS が演算の決めないビットで入口の EFLAGS と等しく (is_entry_outside)、演算が CF を残さなければ偽、他は真 @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
 pub fn writes_prior(block: &Block, lazy: Lazy) -> bool {
@@ -65,7 +62,6 @@ pub fn writes_prior(block: &Block, lazy: Lazy) -> bool {
 /// 定数の And で、定数が `defines` の外のビットを全て持つもの。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値 `value` の定義が `Input::Flags`、または `Input::Flags` と定数 `c` (`c | defines` が全てのビット) の And なら真 @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
 pub fn is_entry_outside(block: &Block, value: Value, defines: u32) -> bool {
@@ -81,7 +77,6 @@ pub fn is_entry_outside(block: &Block, value: Value, defines: u32) -> bool {
 /// ([`flags_write`]) による (遅延した形は引数の全てと、前の EFLAGS を書くならその決めないビット)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: レジスタ 8 つと EIP は全てのビット。EFLAGS は Unchanged なら無し、Lazy なら a と b の全てと (writes_prior なら) prior の演算が決めないビット、Value なら全て @test(demanded_bits_cover_every_observed_bit)
 pub fn state_uses(block: &Block, step: &Step) -> impl Iterator<Item = (Value, u32)> {
     let regs = step.after.regs.into_iter().chain([step.after.eip]).map(|value| (value, ALL));
@@ -97,7 +92,6 @@ pub fn state_uses(block: &Block, step: &Step) -> impl Iterator<Item = (Value, u3
 /// 下だけで決まる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `bits` の最上位の 1 のビットから下を全て 1 にした値 (0 なら 0)
 const fn below(bits: u32) -> u32 {
     if bits == 0 { 0 } else { u32::MAX >> bits.leading_zeros() }
@@ -107,7 +101,6 @@ const fn below(bits: u32) -> u32 {
 /// 値の要らないビットを変えても変わらない (健全な上からの見積もり)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値ごとの要るビット (値の数と同じ長さ)。根の要るビットを、演算ごとの規則 (定数とのビットごとの積・定数のシフトは桁を移し、和・差・積は最上位から下、割り算と他は全て) で使う値へ広げた和 @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
 pub fn demand(block: &Block, roots: impl Iterator<Item = (Value, u32)>) -> Vec<u32> {

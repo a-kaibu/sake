@@ -10,7 +10,6 @@ mod proofs;
 /// 読み出しの終端から、ゲストに渡せるバイト列を取り出す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 成功の終端で、届いた内容が報告された転送量より短いなら状態の誤り
 /// - 後: 失敗の終端ならコピー無し。成功なら報告された転送量と同じ長さの、届いた内容の先頭
 fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<&[u8]>, End> {
@@ -23,7 +22,6 @@ fn completed_read_prefix(data: &[u8], done: u32, failed: bool) -> Result<Option<
 /// x86 の 64 ビット整数を戻す二語 (EAX、EDX の順)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 下位と上位の 32 ビット。上位を 32 ビット左へずらして下位と合わせると元の値になる
 /// - 変える: なし
@@ -130,7 +128,6 @@ impl Windows {
     /// 関数から `value` を返して、スレッドを実行待ちへ戻す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: EAX を `value`、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
     /// - 変える: env, self.core
@@ -147,7 +144,6 @@ impl Windows {
     /// x86 の整数の戻り値を EDX:EAX に書き、スレッドを実行待ちへ戻す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: EDX:EAX を上位と下位の 32 ビット、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す
     /// - 変える: env, self.core
@@ -162,7 +158,6 @@ impl Windows {
     /// 登録してあった待機の結果が確定した。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無い、待っていない、待ちの種類と結果が合わない、または続きを扱えなければ `End`
     /// - 後: 待ちの種類ごとに結果を扱い (待機の値、mutex、クリティカルセクション、音、メッセージ、読み書きの結果と最後のエラー)、関数から戻す @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests critsec::the_default_host_matches_windows)
     /// - 変える: env, self
@@ -222,7 +217,6 @@ impl Windows {
     /// 結果を公開し、待機が解ける。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 待つスレッドの無い要求、読み書きを待っていないスレッド、ホストの記憶域の失敗、32 ビットに収まらない転送量、または内容が短ければ `End`
     /// - 後: 読みなら内容をバッファへ書き (書けなければ NOACCESS で 0)、転送量と最後のエラーと例外を待ちに書いて、終端したと覚える @test(short_transfers_are_continued_until_the_request_is_whole)
     /// - 変える: env, self
@@ -279,7 +273,6 @@ impl Windows {
     /// スレッドが終了した。ゲストに見せていた領域と、スレッドごとの資源を手放す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 知らないスレッド、記録が無い、または資源を手放せなければ `End`
     /// - 後: 捨てたスレッドなら何もしない。そうでなければ待ちの資源 (読み書き、クリティカルセクション、mutex) を片付け、プロセスが生きていればスタック・スレッド環境・TLS・追加の欄・通知の資源を手放し、記録に終了コードを書く @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env, self
@@ -349,7 +342,6 @@ impl Windows {
     /// 依らず、実行を終えるときに必ず通る ([`crate::run`] の `stop`)。二度目は何もしない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いたファイルを全て閉じ、閉じていない音の流れを閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
     /// - 変える: env, self.core, self.winmm, self.dsound
     pub fn release_host(&mut self, env: &mut Env<'_>) {
@@ -370,7 +362,6 @@ impl Windows {
     /// プロセスが終了した。ハンドルを全て閉じる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドが残っていれば `End` (他は全て片付けた後)
     /// - 後: 終了コードを覚え、ハンドル・ホストの資源・記録・領域・転送・クリティカルセクションを全て片付ける @test(sake::guests process::the_default_host_matches_windows)
     /// - 変える: env, self

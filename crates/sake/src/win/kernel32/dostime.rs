@@ -31,7 +31,6 @@ const STEP: u64 = SECOND * 2;
 /// FILETIME を DOS の日付と時刻にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
 /// - 後: 次の 2 秒の境目へ切り上げた時刻が 1980 年から 2107 年なら日付と時刻を書いて TRUE (最後のエラーは変えない)、外なら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::guests dostime::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -54,7 +53,6 @@ fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, tim
 /// FILETIME の DOS の日付と時刻。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 切り上げた時刻が 1980 年から 2107 年の外なら None
 /// - 後: 次の 2 秒の境目へ切り上げた時刻の (日付、時刻) @test(sake::guests dostime::the_default_host_matches_windows)
 fn to_dos(ticks: u64) -> Option<(u16, u16)> {
@@ -73,7 +71,6 @@ fn to_dos(ticks: u64) -> Option<(u16, u16)> {
 /// DOS の日付と時刻を FILETIME にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
 /// - 後: 月・日 (その月の長さまで)・時・分・秒が正しければ FILETIME を書いて TRUE (最後のエラーは変えない)、誤りなら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::guests dostime::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -89,7 +86,6 @@ fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out)
 /// DOS の日付と時刻の FILETIME。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 月・日・時・分・秒のどれかが誤りなら None
 /// - 後: 1601 年からの 100 ナノ秒 @test(sake::guests dostime::the_default_host_matches_windows)
 fn from_dos(date: u32, time: u32) -> Option<u64> {

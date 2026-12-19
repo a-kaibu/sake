@@ -37,7 +37,6 @@ impl Cursor<'_> {
     /// 次のバイトを、読み進めずに見る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 15 バイトを読み終えていれば `TooLong`、バイト列が尽きていれば `Short`
     /// - 後: 次のバイト (読み進めない)
     fn peek(&self) -> Result<u8, DecodeError> {
@@ -48,7 +47,6 @@ impl Cursor<'_> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 15 バイトを読み終えていれば `TooLong`、バイト列が尽きていれば `Short`
     /// - 後: 次のバイトを返し、一つ読み進める
     /// - 変える: self.at
@@ -63,7 +61,6 @@ impl Cursor<'_> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 2 バイトを読めなければ `u8` と同じ誤り
     /// - 後: 次の 2 バイトの小さい順の値を返し、2 つ読み進める
     /// - 変える: self.at
@@ -73,7 +70,6 @@ impl Cursor<'_> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 4 バイトを読めなければ `u8` と同じ誤り
     /// - 後: 次の 4 バイトの小さい順の値を返し、4 つ読み進める
     /// - 変える: self.at
@@ -85,7 +81,6 @@ impl Cursor<'_> {
     /// 8 ビットの即値を符号拡張して読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次のバイトを読めなければ `u8` と同じ誤り
     /// - 後: 次のバイトを符号拡張した 32 ビットの値を返し、一つ読み進める
     /// - 変える: self.at
@@ -97,7 +92,6 @@ impl Cursor<'_> {
     /// 幅 `width` の即値を読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 幅 `width` のバイト数を読めなければ `u8` と同じ誤り
     /// - 後: 幅 `width` の即値 (小さい順) を返し、その分だけ読み進める
     /// - 変える: self.at
@@ -113,7 +107,6 @@ impl Cursor<'_> {
     /// 8 ビットの即値を符号拡張し、幅 `width` に切り詰めて読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次のバイトを読めなければ `u8` と同じ誤り
     /// - 後: 次のバイトを符号拡張して幅 `width` に切り詰めた値を返し、一つ読み進める
     /// - 変える: self.at
@@ -132,7 +125,6 @@ enum Rm {
 
 impl Rm {
     /// # 契約
-    /// - 前: なし
     /// - 後: レジスタの番号なら幅 `width` のレジスタのオペランド、メモリならそのメモリ
     fn place(self, width: Width) -> Place {
         match self {
@@ -144,7 +136,6 @@ impl Rm {
     /// メモリのオペランドだけを許す命令のためのもの。レジスタなら命令は定義されていない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: レジスタの形なら `Invalid` (メモリだけを許す命令)
     /// - 後: メモリのオペランド
     fn memory(self) -> Result<MemRef, DecodeError> {
@@ -159,7 +150,6 @@ impl Rm {
 /// 16 ビットの形 ([`modrm16`]) で読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ModRM・SIB・変位を読めなければ `u8` と同じ誤り
 /// - 後: reg の欄の 3 ビットと、r/m の側 (レジスタの番号か、接頭辞のセグメントと番地の幅のメモリの番地の式) を返し、読んだ分だけ進める
 /// - 変える: cur.at
@@ -240,7 +230,6 @@ impl Prefixes {
     /// 8 ビットでない方の幅。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 8 ビットでない方の幅 (0x66 があれば 16、無ければ 32 ビット)
     const fn wide(&self) -> Width {
         if self.narrow { Width::W16 } else { Width::W32 }
@@ -249,7 +238,6 @@ impl Prefixes {
     /// 最下位ビットが 0 なら 8 ビット、1 なら [`Prefixes::wide`] の命令の幅。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 番号の最下位ビットが 0 なら 8 ビット、1 なら [`Prefixes::wide`]
     const fn width(&self, opcode: u8) -> Width {
         if opcode & 1 == 0 { Width::W8 } else { self.wide() }
@@ -258,7 +246,6 @@ impl Prefixes {
     /// スタックや EIP を 16 ビットで扱う形は、この実行器の対応範囲に無い。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 0x66 があれば `Unsupported` (スタックや EIP を 16 ビットで扱う形)
     /// - 後: なし
     const fn only_wide(&self) -> Result<(), DecodeError> {
@@ -270,7 +257,6 @@ impl Prefixes {
 /// 命令より長くてよい。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バイト列が命令の途中で終われば `Short`、扱わない命令は `Unsupported`、定義されていない命令 (LOCK を付けられない命令を含む) は `Invalid`、15 バイトを超えれば `TooLong`
 /// - 後: `eip` に置かれた先頭の命令の長さ・意味・不可分か。分岐先は命令の終わりからの相対を足した番地 @test(any_bytes_agree_with_iced) @test(every_two_byte_opcode_and_modrm_agrees_with_iced) @test(any_bytes_decode_without_panicking)
 pub fn decode(bytes: &[u8], eip: u32) -> Result<Inst, DecodeError> {
@@ -282,7 +268,6 @@ pub fn decode(bytes: &[u8], eip: u32) -> Result<Inst, DecodeError> {
 /// 接頭辞を読み、その後の最初の (接頭辞でない) バイトを返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 接頭辞の後を読めなければ `u8` と同じ誤り
 /// - 後: 接頭辞 (後に書いたものが勝つ) と、最初の接頭辞でないバイトを返し、そこまで読み進める @kani(decode_prefixes_never_panic)
 /// - 変える: cur.at
@@ -339,7 +324,6 @@ pub(crate) mod parts {
 /// LOCK を付けてよい命令か (メモリを読んで書き換えるものだけ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: メモリを読んで書き換える命令 (CMP・TEST・BT を除く) なら `true`
 fn lockable(op: &Op) -> bool {
     let memory = |place: &Place| matches!(place, Place::Mem(_));

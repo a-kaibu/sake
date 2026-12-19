@@ -30,7 +30,6 @@ impl Coverage {
     /// 番地 `pc` の命令を実行しえた段: 参照実行器が実行したか、`pc` を含むブロックが命令を実行した段。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 参照実行器が `pc` を実行したなら Reference、`pc` を含み命令を一つ以上実行したブロックの段 (先頭からの距離がバイト数未満) @test(every_instruction_runs_in_the_stage_it_is_forced_to)
     #[must_use]
     pub fn stages(&self, pc: u32) -> BTreeSet<Stage> {
@@ -49,7 +48,6 @@ impl Coverage {
     /// 参照実行器が番地 `eip` の命令を実行した。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `eip` を参照実行器が実行した番地に加える
     /// - 変える: self.interpreted
     pub(super) fn interpret(&mut self, eip: u32) {

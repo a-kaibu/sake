@@ -51,7 +51,6 @@ impl Kind {
     /// 関数の名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: LoadIconA か LoadCursorA @test(the_icons_scenario_translated_matches_windows)
     const fn api(self) -> &'static str {
         match self {
@@ -64,7 +63,6 @@ impl Kind {
 /// 共有のハンドルの並び (アイコンの表の在る番号、続いてカーソルの表の在る番号)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (種類、番号) の並び @test(the_icons_scenario_translated_matches_windows)
 fn shared_handles() -> Vec<(Kind, u32)> {
     let mut entries = Vec::new();
@@ -81,7 +79,6 @@ fn shared_handles() -> Vec<(Kind, u32)> {
 /// 共有のハンドル。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 共有のハンドルの無い番号なら `None`
 /// - 後: 並びの位置から決まる奇数のハンドル @test(the_icons_scenario_translated_matches_windows)
 fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
@@ -98,7 +95,6 @@ fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
 /// 共有のハンドルの種類。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 共有のハンドルでなければ `None`
 /// - 後: そのハンドルを返す種類 @test(the_icons_scenario_translated_matches_windows)
 fn shared_kind(handle: Hcursor) -> Option<Kind> {
@@ -115,7 +111,6 @@ fn shared_kind(handle: Hcursor) -> Option<Kind> {
 /// 共有のカーソル (LoadCursorA(NULL, ..) のハンドル) か。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: LoadCursorA(NULL, ..) の返す共有のハンドルなら真 @test(the_icons_scenario_translated_matches_windows)
 #[must_use]
 pub fn is_shared_cursor(handle: Hcursor) -> bool {
@@ -125,7 +120,6 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
 /// 共有のアイコン (LoadIconA(NULL, ..) のハンドル) の番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 共有のアイコンでなければ `None`
 /// - 後: そのハンドルを返す LoadIconA(NULL, 番号) の番号 @test(sake::guests iconerr::the_default_host_matches_windows)
 #[must_use]
@@ -143,7 +137,6 @@ pub fn shared_icon(handle: Hcursor) -> Option<u32> {
 /// LoadIconA・LoadCursorA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 番号でない名前、測っていない番号、モジュールでないハンドル、[`super::rescursor::load`]・[`super::rescursor::load_icon`] の拒むものなら `End`
 /// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは資源のカーソル (guest/rescursor.golden) @test(the_icons_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -179,7 +172,6 @@ fn load(ctx: &mut Ctx<'_, '_, User>, kind: Kind, module: u32, name: u32) -> Resu
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のアイコン @test(the_icons_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -190,7 +182,6 @@ fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Resul
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `load` が拒むものなら `End`
 /// - 後: `load` のカーソル @test(the_icons_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -201,7 +192,6 @@ fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Res
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 共有のアイコンと NULL の他のハンドルなら `End`
 /// - 後: 共有のアイコン (システムと資源の) は消さずに TRUE (最後のエラーは変えない)。NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE @test(the_icons_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
 /// - 変える: ctx

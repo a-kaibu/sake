@@ -27,7 +27,6 @@ impl Wide {
     /// 仮数を正規化した値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `mantissa × 2^(exponent - 127)` に符号 `negative` をつけた値 (仮数を左へ寄せ、指数を寄せた分だけ減らす)。仮数が 0 なら 0 @test(wide_arithmetic_matches_exact_fractions)
     pub fn new(negative: bool, exponent: i32, mantissa: u128) -> Wide {
         if mantissa == 0 {
@@ -50,7 +49,6 @@ impl Wide {
     /// 符号つきの整数 `value × 2^-scale` から (誤差なし)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `value × 2^-scale` と等しい値 @test(wide_arithmetic_matches_exact_fractions)
     pub fn from_fixed(value: i128, scale: i32) -> Wide {
         Wide::new(value < 0, 127 - scale, value.unsigned_abs())
@@ -59,7 +57,6 @@ impl Wide {
     /// 0 か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 仮数が 0 なら真 @test(wide_arithmetic_matches_exact_fractions)
     pub const fn is_zero(self) -> bool {
         self.mantissa == 0
@@ -68,7 +65,6 @@ impl Wide {
     /// 符号を反転した値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 絶対値が同じで符号が逆の値 (0 は 0) @test(wide_arithmetic_matches_exact_fractions)
     pub const fn neg(self) -> Wide {
         Wide { negative: !self.negative && self.mantissa != 0, exponent: self.exponent, mantissa: self.mantissa }
@@ -77,7 +73,6 @@ impl Wide {
     /// 積 (外へ出たビットは切り捨て)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `self × other` を 128 ビットの仮数へ切り捨てた値 @test(wide_arithmetic_matches_exact_fractions)
     pub fn mul(self, other: Wide) -> Wide {
         if self.is_zero() || other.is_zero() {
@@ -109,7 +104,6 @@ impl Wide {
     /// 和 (外へ出たビットは切り捨て)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `self + other` を 128 ビットの仮数へ 0 へ向けて切り捨てた値 (小さい方の外へ出たビットは、足すなら捨て、引くなら切り上げる) @test(wide_arithmetic_matches_exact_fractions)
     pub fn add(self, other: Wide) -> Wide {
         if self.is_zero() {
@@ -136,7 +130,6 @@ impl Wide {
     /// 商 (外へ出たビットは切り捨て)。0 で割ると 0。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `self ÷ other` を 128 ビットの仮数へ切り捨てた値。`other` が 0 なら 0 @test(wide_arithmetic_matches_exact_fractions)
     pub fn div(self, other: Wide) -> Wide {
         if self.is_zero() || other.is_zero() {
@@ -163,7 +156,6 @@ impl Wide {
     /// 小さい正の整数で割る (外へ出たビットは切り捨て)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `self ÷ divisor` を 128 ビットの仮数へ切り捨てた値。`divisor` が 0 なら 0 @test(wide_arithmetic_matches_exact_fractions)
     pub fn div_small(self, divisor: u64) -> Wide {
         if self.is_zero() || divisor == 0 {
@@ -186,7 +178,6 @@ impl Wide {
     /// 80 ビットの値へ、精度と方向で丸める。`inexact` なら、下のビットが全て 0 でも不正確にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 値を精度 `precision` と方向 `rounding` で丸めた 80 ビットの値と例外と切り上げたか。0 は符号つきの 0 で例外なし。`inexact` なら仮数の下の最下位を 1 にして丸める (値が厳密でないことを知らせる) @test(trig_matches_the_host_libm_within_an_ulp)
     pub fn round(self, inexact: bool, precision: Precision, rounding: Rounding) -> Rounded {
         if self.is_zero() {

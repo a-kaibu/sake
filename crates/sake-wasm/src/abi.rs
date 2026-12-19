@@ -52,7 +52,6 @@ pub const SCRATCH_BYTES: u32 = 32;
 /// SSE の 8・16 バイト)。他の長さ (実行器が import で読み書きする列など) は速い経路から外れて来たのではない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 1・2・4・8・16 なら真 @test(an_sse_loop_over_data_takes_the_fast_path)
 #[must_use]
 pub const fn fills(len: usize) -> bool {
@@ -122,7 +121,6 @@ const _: () = assert!(XMM == MXCSR + 12 && STATE_BYTES == XMM + 128, "XMM_RANGE 
 /// XMM レジスタ `xmm` の 32 ビットの欄 `lane` の状態の記憶の位置。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: XMM + 16 × (`xmm` mod 8) + 4 × (`lane` mod 4) @test(every_run_matches_the_reference_from_cold_to_optimized)
 #[must_use]
 pub fn xmm_lane(xmm: u8, lane: u8) -> u32 {
@@ -145,7 +143,6 @@ const _: () = assert!(LINK_TAGS >= STATE_BYTES && LINK_TAGS + LINK_SLOTS * 4 <= 
 /// 引く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ブロックの先頭 `eip` を置くつなぎの表の欄 (`eip * LINK_HASH` の上位 log2(LINK_SLOTS) ビット。LINK_SLOTS より小さい) @test(chained_calls_returns_and_jumps_match_at_every_budget)
 #[must_use]
 pub const fn link_slot(eip: u32) -> u32 {
@@ -196,7 +193,6 @@ impl Code {
     /// 計測器へ伝える、ブロックが返った理由。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 同じ名前の sake_meter::BlockExit (理由ごとに違う) @test(every_code_has_its_own_block_exit)
     #[must_use]
     pub const fn exit(self) -> sake_meter::BlockExit {
@@ -213,7 +209,6 @@ impl Code {
     /// 番号。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 返る理由の番号 (ALL の並びの位置 0 から 5) @test(every_run_matches_the_reference_from_cold_to_optimized)
     #[must_use]
     pub const fn number(self) -> i32 {
@@ -230,7 +225,6 @@ impl Code {
     /// 番号から戻す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: どの理由の番号でもなければ `None`
     /// - 後: 番号 `number` の理由 (number の逆) @test(every_run_matches_the_reference_from_cold_to_optimized)
     #[must_use]
@@ -252,7 +246,6 @@ impl Span {
     /// `addr` から `len` バイトと重なるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `addr` から `len` バイトが、命令の占めるバイトと重なるか (アドレスは 32 ビットで回る) @test(a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction)
     #[must_use]
     pub const fn overlaps(self, addr: u32, len: u32) -> bool {
@@ -273,7 +266,6 @@ impl Watch {
     /// 頁と世代の列から作る。三頁以上なら `None` (そのブロックは置かない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 頁が無いか三頁以上なら `None`
     /// - 後: 一頁か二頁の頁と翻訳したときの世代 @test(a_write_through_an_alias_rewrites_the_running_block)
     #[must_use]
@@ -288,7 +280,6 @@ impl Watch {
     /// 占める頁。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 占める頁 (一つ目、あれば二つ目) @test(a_write_through_an_alias_rewrites_the_running_block)
     pub fn pages(&self) -> impl Iterator<Item = u32> {
         core::iter::once(self.first.0).chain(self.second.map(|(page, _)| page))
@@ -297,7 +288,6 @@ impl Watch {
     /// どれかの頁の世代が変わったか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: どれかの頁の `bus` の今の世代が、翻訳したときの世代と違うか @test(a_write_through_an_alias_rewrites_the_running_block)
     #[must_use]
     pub fn changed<B: Backing + ?Sized>(&self, bus: &B) -> bool {
@@ -334,7 +324,6 @@ impl Stored {
     /// 番号。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 結果の番号 (Done 0、Fault 1、Code 2) @test(exports_every_import_with_its_type)
     #[must_use]
     pub const fn number(self) -> i32 {
@@ -350,7 +339,6 @@ impl Stored {
     /// 世代が変わった (同じ実体を別のアドレスから書いた) なら [`Stored::Code`]。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 書き込みの結果 `written` を store の結果にする: 失敗なら Fault、書いた所がブロックの命令と重なるか頁の世代が変わったなら Code、それ以外は Done @test(a_write_through_an_alias_rewrites_the_running_block) @test(a_block_that_rewrites_its_own_next_instruction_runs_the_new_instruction)
     #[must_use]
     pub fn of<E, B: Backing + ?Sized>(written: &Result<(), E>, addr: u32, len: u32, code: Running, bus: &B) -> Stored {
@@ -427,7 +415,6 @@ impl Import {
     /// import の名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: import の名前 (`env` の中の名前。全て違う) @test(exports_every_import_with_its_type)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -455,7 +442,6 @@ impl Import {
     /// 引数の数と結果の数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: (引数の数, 結果の数)。どちらも i32 @test(exports_every_import_with_its_type)
     #[must_use]
     pub const fn arity(self) -> (u8, u8) {
@@ -475,7 +461,6 @@ impl Import {
     /// 関数の番号 (import は関数の番号の先頭に並ぶ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 関数の番号 (ALL の並びの位置) @test(exports_every_import_with_its_type)
     #[must_use]
     pub fn index(self) -> u32 {
@@ -487,7 +472,6 @@ impl Import {
 /// 幅の番号 (ビット数)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅のビット数 (8・16・32) @test(arith_matches_helpers)
 #[must_use]
 pub const fn width_code(width: Width) -> i32 {
@@ -501,7 +485,6 @@ pub const fn width_code(width: Width) -> i32 {
 /// 幅の番号から戻す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 8・16・32 でなければ `None`
 /// - 後: ビット数 `code` の幅 (width_code の逆) @test(arith_matches_helpers)
 #[must_use]
@@ -517,7 +500,6 @@ pub const fn width_from(code: i32) -> Option<Width> {
 /// シフトの番号 (命令の中の 3 ビットの番号)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: シフトの命令の中の 3 ビットの番号 (SAR は 7、6 は使わない) @test(arith_matches_helpers)
 #[must_use]
 pub const fn shift_code(shift: Shift) -> i32 {
@@ -535,7 +517,6 @@ pub const fn shift_code(shift: Shift) -> i32 {
 /// シフトの番号から戻す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0 から 7 でないか 6 なら `None`
 /// - 後: 番号 `code` のシフト (shift_code の逆) @test(arith_matches_helpers)
 #[must_use]
@@ -547,7 +528,6 @@ pub fn shift_from(code: i32) -> Option<Shift> {
 /// 条件の番号 (命令の中の 4 ビットの番号)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 条件の命令の中の 4 ビットの番号 @test(arith_matches_helpers)
 #[must_use]
 pub const fn cond_code(cond: Cond) -> i32 {
@@ -574,7 +554,6 @@ pub const fn cond_code(cond: Cond) -> i32 {
 /// 条件の番号から戻す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0 から 15 でなければ `None`
 /// - 後: 番号 `code` の条件 (cond_code の逆) @test(arith_matches_helpers)
 #[must_use]
@@ -585,7 +564,6 @@ pub fn cond_from(code: i32) -> Option<Cond> {
 /// 掛け算・割り算の番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 掛け算・割り算の番号 (MUL 0、IMUL 1、DIV 2、IDIV 3) @test(arith_matches_helpers)
 #[must_use]
 pub const fn muldiv_code(op: MulDiv) -> i32 {
@@ -600,7 +578,6 @@ pub const fn muldiv_code(op: MulDiv) -> i32 {
 /// 掛け算・割り算の番号から戻す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0 から 3 でなければ `None`
 /// - 後: 番号 `code` の掛け算・割り算 (muldiv_code の逆) @test(arith_matches_helpers)
 #[must_use]
@@ -617,7 +594,6 @@ pub const fn muldiv_from(code: i32) -> Option<MulDiv> {
 /// 割り算の結果の番号 (0 は成功)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 割り算の結果の番号 (成功 0、0 で割った 1、収まらない 2) @test(arith_matches_helpers)
 #[must_use]
 pub const fn divide_code(result: Result<(), DivideError>) -> i32 {
@@ -631,7 +607,6 @@ pub const fn divide_code(result: Result<(), DivideError>) -> i32 {
 /// 割り算の結果の番号から戻す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0 から 2 でなければ `None`
 /// - 後: 番号 `code` の割り算の結果 (divide_code の逆) @test(arith_matches_helpers)
 #[must_use]
@@ -650,7 +625,6 @@ pub const DIVIDE_KIND: i32 = 0;
 /// トラップの種類と付随の値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: トラップの (種類, 付随の値)。割り算の誤りは (DIVIDE_KIND, divide_code)、割り込みは (6, 番号)、#MF は (8, 待つ例外の 7 ビット)、#XM は (9, 起きた例外の 6 ビット)、#GP は (10, 0) @test(every_trap_round_trips_through_its_code)
 #[must_use]
 pub fn trap_code(trap: Trap) -> (i32, i32) {
@@ -672,7 +646,6 @@ pub fn trap_code(trap: Trap) -> (i32, i32) {
 /// トラップの種類と付随の値から戻す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 知らない種類、割り算の成功の値、8 ビットに収まらない割り込みの番号なら `None`
 /// - 後: 種類 `kind` と値 `value` のトラップ (trap_code の逆) @test(every_trap_round_trips_through_its_code)
 #[must_use]
@@ -699,7 +672,6 @@ pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
 /// 状態の記憶の整数の部分の初めの内容 (`cpu` と速い経路の番地 `bases` を書き、命令の数とトラップを 0 にする)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 状態の記憶の初めの内容: `cpu` のレジスタ・EIP・EFLAGS (遅延していない: LAZY_OP は 0)・FS と GS の基底と、速い経路の番地 `bases` を書き、命令の数とトラップは 0 @test(every_run_matches_the_reference_from_cold_to_optimized)
 #[must_use]
 pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; INTEGER_LEN] {
@@ -726,7 +698,6 @@ pub fn encode(cpu: &sake_cpu::Cpu, bases: Bases) -> [u8; INTEGER_LEN] {
 /// 状態の記憶の SIMD の部分 ([`MXCSR`] から終わりまで) の初めの内容。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 初めに `cpu` の MXCSR、12 バイト後から XMM0 から XMM7 (リトルエンディアン) を書き、残りは 0 @test(xmm_crosses_the_state_only_when_simd_is_synced)
 #[must_use]
 pub fn encode_simd(cpu: &sake_cpu::Cpu) -> [u8; SIMD_LEN] {
@@ -745,7 +716,6 @@ pub fn encode_simd(cpu: &sake_cpu::Cpu) -> [u8; SIMD_LEN] {
 /// 状態の記憶の EFLAGS の欄 `flags` と遅延したフラグ (`op`・`a`・`b`) が表す EFLAGS。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `op` が 0 でも演算の番号でもなければ `None`
 /// - 後: `op` が 0 なら `flags`、でなければ LazyOp::from_code(op) の apply(a, b, flags) @test(lazy_flags_in_the_state_decode_to_the_reference_flags)
 #[must_use]
@@ -770,7 +740,6 @@ pub struct Returned {
 /// 状態の記憶から、レジスタ・EIP・フラグを `cpu` へ戻し、命令の数とトラップを返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `bytes` が状態の記憶より短いか、二つの段の命令の数の和があふれるか、遅延したフラグの番号を知らなければ `None`
 /// - 後: 状態の記憶のレジスタ・EIP・EFLAGS (遅延したフラグは作る) を `cpu` へ戻し、(命令の数 (二つの段の欄の和), 最適化の段の命令の数, トラップの種類と値) を返す @test(every_run_matches_the_reference_from_cold_to_optimized)
 /// - 変える: cpu
@@ -794,7 +763,6 @@ pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
 /// 状態の記憶の SIMD の部分 ([`MXCSR`] から) の XMM を `cpu` へ戻す (MXCSR はブロックが変えないので戻さない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `bytes` が SIMD_LEN バイトより短ければ `None` (`cpu` は変えない)
 /// - 後: 12 バイト後からの XMM0 から XMM7 を `cpu` へ戻す @test(xmm_crosses_the_state_only_when_simd_is_synced)
 /// - 変える: cpu

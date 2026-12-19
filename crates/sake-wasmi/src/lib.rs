@@ -149,7 +149,6 @@ impl WasmiRegion {
     /// 領域の `at` から `len` バイトの、`env.guest` の中の範囲。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `REGION_AT + at` から `len` バイトが `env.guest` の外へ出る (番地があふれるのも含む) なら `None`
     /// - 後: `env.guest` の中の `REGION_AT + at` から `len` バイトの範囲
     fn span(shared: &Shared, at: u64, len: usize) -> Option<core::ops::Range<usize>> {
@@ -211,7 +210,6 @@ impl BlockRegion for WasmiRegion {
 /// 演算の import `import` を引数 `args` で答える (呼び出しごとに確保しない固定の長さの配列で)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: helpers が受け付けなければ (メモリの import、引数か結果の数が型と違う、知らない番号) wasmi の誤り
 /// - 後: helpers::call と同じ答え
 /// - 失敗: 何も変えない
@@ -222,7 +220,6 @@ fn answer<const P: usize, const R: usize>(import: Import, args: [i32; P]) -> Res
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 長さが負なら wasmi の誤り
 /// - 後: 常に `Err`。長さが負でなければ中断の誤り (`Access`: 読みか書きか、番地、長さ) で呼び出しを止める
 /// - 失敗: 何も変えない
@@ -235,7 +232,6 @@ fn suspend(load: bool, addr: i32, len: i32) -> Result<i32, Error> {
 /// `linker` に定義する。引数と結果の数は [`Import::arity`] と同じ (違えばブロックの読み込みが型の違いで失敗する)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: wasmi が定義できなければ (同じ名前が二度) その誤り
 /// - 後: `env` の `import` の名前に、メモリの import なら中断し、演算の import なら helpers で答える関数を定義した
 /// - 変える: linker
@@ -271,7 +267,6 @@ struct Parts {
 /// 定義した linker。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: wasmi が記憶・表・つなぎの module・import を作れない、または `guest_bytes` の頁の数が u32 に収まらなければ失敗
 /// - 後: 新しい Store、内容が `guest_bytes` の `env.guest` (少なくとも `REGION_AT` バイト)、空のつなぎの表、全ての import を定義した linker
 /// - 失敗: 何も変えない
@@ -307,7 +302,6 @@ impl Wasmi {
     /// wasmi が記憶や import を作れない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: wasmi が記憶や import を作れなければ失敗
     /// - 後: 何も読み込んでいない、つないでいない実行器 @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 失敗: 何も変えない @test(baseline_blocks_with_the_fast_path_run_the_same)
@@ -321,7 +315,6 @@ impl Wasmi {
     /// 領域 ([`Engine::region`]) は新しい Store を見る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: Store を借りられない、または新しい Store を作れなければ失敗
     /// - 後: 新しい Store の上に作り直し、ゲストのメモリの領域の内容を写して残す。読み込んだ数・持つバイト数・つなぎは 0。間に並ぶのは前と新しいゲストのメモリだけ @test(sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more)
     /// - 変える: self.engine, self.linker, self.memory, self.links, self.linked, self.broken, self.live, self.held, self.copied, self.shared
@@ -340,7 +333,6 @@ impl Wasmi {
     /// 状態の記憶の `at` から `out` の長さだけ読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: Store を借りられない、または状態の記憶の外へ出るなら失敗
     /// - 後: `out` に状態の記憶の `at` からの `out` の長さを読む
     /// - 変える: out
@@ -358,7 +350,6 @@ impl Wasmi {
     /// 状態の記憶の SIMD の部分へ `cpu` の MXCSR と XMM を書く (SSE を使わない呼び出しの経路を小さく保つため、別の関数にする)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 状態の記憶が借りられなければ Failure::State
     /// - 後: 状態の記憶の MXCSR から abi::encode_simd(cpu) を書く @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self.shared
@@ -371,7 +362,6 @@ impl Wasmi {
     /// 状態の記憶の SIMD の部分から `cpu` の XMM を戻す (SSE を使わない呼び出しの経路を小さく保つため、別の関数にする)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 状態の記憶が借りられなければ Failure::State (`cpu` は変えない)
     /// - 後: abi::decode_simd で状態の記憶の XMM を `cpu` へ戻す @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: cpu
@@ -386,7 +376,6 @@ impl Wasmi {
     /// 状態の記憶の `at` から `data` を書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: Store を借りられない、または状態の記憶の外へ出るなら失敗
     /// - 後: 状態の記憶の `at` から `data` を書く
     /// - 変える: self.shared
@@ -404,7 +393,6 @@ impl Wasmi {
     /// 状態の記憶の `at` からの 4 バイト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 状態の記憶の `at` から 4 バイトを読めなければ失敗
     /// - 後: 状態の記憶の `at` からの 4 バイト (リトルエンディアン)
     /// - 失敗: 何も変えない
@@ -421,7 +409,6 @@ impl Wasmi {
     /// (ブロックの呼び出しごとに表の全体を写さない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: Store を借りられない、または `env.guest` が表の写しより短ければ失敗
     /// - 後: `env.guest` の先頭に `bus` の速い経路の表の写しがある。使えない表なら何も載っていない表。写したものを self.copied に覚える @test(sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path)
     /// - 変える: self.copied, self.shared
@@ -450,7 +437,6 @@ impl Wasmi {
     /// 受け渡しの領域の長さ `len` の範囲 (領域の外へ出るなら失敗)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `len` が受け渡しの領域より長ければ失敗
     /// - 後: `len` (usize)
     /// - 失敗: 何も変えない
@@ -509,7 +495,6 @@ impl Wasmi {
     /// 速い経路で外れて遅い経路で答えたアクセス ([`sake_wasm::abi::fills`]) の頁を表に載せ、写しを書き直す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 表の写しを書けなければ失敗
     /// - 後: `addr` の頁を `bus` の速い経路の表に載せ、写しを書き直す
     /// - 変える: bus, self.copied, self.shared
@@ -523,7 +508,6 @@ impl Wasmi {
     /// つなぎの表の置いた欄を全て空にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: Store を借りられない、またはつなぎの表の欄を空にできなければ失敗
     /// - 後: つなぎの表の置いた欄を全て空にし、置いた欄の並びを空にする
     /// - 変える: self.linked, self.links, self.shared

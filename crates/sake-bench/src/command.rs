@@ -46,7 +46,6 @@ struct Args {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 知らない選択肢、値の無い選択肢なら、その理由
 /// - 後: 読んだ引数 (命令の数は既定で数える)
 fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
@@ -68,7 +67,6 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 引数 `args` (`bench` の後) のとおりに測って照らした終了コード (通れば 0、落ちれば FAILED、誤りは USAGE)
 /// - 変える: 外のファイル
 /// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
@@ -90,7 +88,6 @@ pub fn main(args: impl Iterator<Item = String>) -> ExitCode {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: シナリオが無い、測れない、表を読み書きできなければ、その理由
 /// - 後: 測って照らした (または書き直した) 終了コード
 /// - 変える: 外のファイル
@@ -180,7 +177,6 @@ fn execute(args: &Args) -> Result<u8, String> {
 /// シナリオ `name` を Cachegrind の下で動かした、ホストの CPU の命令の数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: valgrind を動かせない、失敗した、数を読めなければ、その理由
 /// - 後: 自分を `bench --run-one name` で Cachegrind の下で動かした命令の数 (Ir)
 /// - 変える: 外のファイル
@@ -205,7 +201,6 @@ fn instructions(name: &str) -> Result<u64, String> {
 /// Cachegrind の出力ファイルの `summary:` の行の数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない、summary の行が無いか整数でなければ、その理由
 /// - 後: summary の行の最初の数 (Ir)
 fn summary(path: &Path) -> Result<u64, String> {
@@ -218,7 +213,6 @@ fn summary(path: &Path) -> Result<u64, String> {
 /// 表のディレクトリ `dir` の全てのシナリオのファイルを読む。ディレクトリが無ければ空の表。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないファイル、名前が UTF-8 でないファイル、[`read`] の拒む行は、その理由 @test(a_table_directory_round_trips)
 /// - 後: 拡張子 tsv の全てのファイルの行の表 @test(a_table_directory_round_trips)
 fn read_dir(dir: &Path) -> Result<Table, String> {
@@ -233,7 +227,6 @@ fn read_dir(dir: &Path) -> Result<Table, String> {
 /// ディレクトリ `dir` のシナリオのファイル (シナリオ、道)。ディレクトリが無ければ空。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないディレクトリの項目、名前が UTF-8 でないファイルは、その理由
 /// - 後: 拡張子 tsv の全てのファイル @test(a_table_directory_round_trips)
 fn scenario_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
@@ -253,7 +246,6 @@ fn scenario_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, String> {
 /// 表 `table` を、シナリオごとのファイルとしてディレクトリ `dir` へ書く。表に無いシナリオのファイルは消す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 作れない・書けない・消せないファイルは、その理由
 /// - 後: [`read_dir`] で `table` に読み戻るディレクトリ @test(a_table_directory_round_trips)
 /// - 変える: 外のファイル
@@ -276,7 +268,6 @@ fn write_dir(dir: &Path, table: &Table) -> Result<(), String> {
 /// 記録した数 (リポジトリの docs/perf-counts/)。試験が性能契約を記録に当てるのに使う。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: リポジトリの表の全て。読めなければ panic @test(the_recorded_counts_keep_every_contract)
 #[cfg(test)]
 pub(crate) fn recorded() -> Table {

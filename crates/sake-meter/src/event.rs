@@ -34,7 +34,6 @@ impl InputKind {
     /// 書き出しに使う名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 種類ごとに違う、空白を含まない名前 @test(any_profile_is_read_back_as_written)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -53,7 +52,6 @@ impl InputKind {
     /// 押す入力 (応答を待つ入力) か。ポインタの移動・離す入力・フォーカス・IME は、画面の変化を求めない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ボタンを押す・ホイール・キーを押すなら真 @test(input_latency_is_measured_to_the_next_frame)
     #[must_use]
     pub const fn answered(self) -> bool {
@@ -116,7 +114,6 @@ impl Gauge {
     /// 書き出しに使う名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 種類ごとに違う、空白と `=` を含まない名前 @test(any_profile_is_read_back_as_written)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -139,7 +136,6 @@ impl Gauge {
     /// [`Gauge::ALL`] の中の位置。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ALL の中のこの種類の位置 @test(any_profile_is_read_back_as_written)
     #[must_use]
     pub const fn index(self) -> usize {
@@ -168,7 +164,6 @@ impl Gauges {
     /// 種類 `gauge` の量。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 種類 `gauge` の量 @test(any_profile_is_read_back_as_written)
     #[must_use]
     pub fn get(&self, gauge: Gauge) -> u64 {
@@ -178,7 +173,6 @@ impl Gauges {
     /// 種類 `gauge` の量を `value` にした量。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 種類 `gauge` だけを `value` にした量 @test(any_profile_is_read_back_as_written)
     #[must_use]
     pub fn with(mut self, gauge: Gauge, value: u64) -> Gauges {
@@ -191,7 +185,6 @@ impl Gauges {
     /// 欄ごとの大きい方。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 欄ごとに `self` と `other` の大きい方 @test(the_experience_reports_peaks_and_gaps)
     #[must_use]
     pub fn max(self, other: Gauges) -> Gauges {

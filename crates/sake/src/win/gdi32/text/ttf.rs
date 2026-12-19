@@ -73,7 +73,6 @@ impl Reader<'_> {
     /// ビッグエンディアンの u16 を読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: 読めれば値
     fn u16(&self, at: usize) -> Option<u16> {
@@ -84,7 +83,6 @@ impl Reader<'_> {
     /// ビッグエンディアンの i16 を読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: 読めれば値
     fn i16(&self, at: usize) -> Option<i16> {
@@ -94,7 +92,6 @@ impl Reader<'_> {
     /// ビッグエンディアンの u32 を読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: 読めれば値
     fn u32(&self, at: usize) -> Option<u32> {
@@ -110,7 +107,6 @@ struct Tables<'a> {
 
 impl Tables<'_> {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 指定したタグの表がなければ `None`
     /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::guests gdifont::the_default_host_matches_windows)
     fn get(&self, tag: &[u8; 4]) -> Option<Reader<'_>> {
@@ -126,7 +122,6 @@ impl Tables<'_> {
 /// 表の一覧: (タグ、表のバイト列) の並び。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ヘッダか一覧を読めなければ `None`
 /// - 後: 表のタグとバイト列の並び
 fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
@@ -356,7 +351,6 @@ fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyp
 /// フォントのバイト列を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: TrueType でない、読めない表、複合のグリフがあれば `None`
 /// - 後: 読んだフォント @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
@@ -463,7 +457,6 @@ fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
 /// 符号位置のグリフの番号 (無ければ 0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: cmap にあればその番号、無ければ 0 @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
     font.cmap.iter().find(|(c, _)| *c == cp).map(|(_, g)| *g).unwrap_or(0)

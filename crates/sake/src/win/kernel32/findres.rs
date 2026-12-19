@@ -24,7 +24,6 @@ pub static APIS: [Api; 5] = [
 ];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `read_name` の拒む名前か種類、資源のディレクトリの無いモジュール、知らないモジュール、複数の言語の資源なら `Unsupported`
 /// - 後: 在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。名前を読めなければアクセス違反 @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -58,7 +57,6 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, 
 /// HRSRC `info` の指す、モジュール `module` の資源の在りか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `info` がモジュールの資源の葉の番地でなければ `None`
 /// - 後: その資源の在りか @test(sake::guests findres::the_default_host_matches_windows)
 fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> {
@@ -78,7 +76,6 @@ fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でなく、モジュールの資源の葉でない HRSRC なら `Unsupported`
 /// - 後: 資源の内容の番地を返し、最後のエラーは変えない。NULL の HRSRC は ERROR_INVALID_PARAMETER で NULL @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -96,7 +93,6 @@ fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (u32, u32)) ->
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: `data` をそのまま返し、最後のエラーは変えない @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: なし
@@ -106,7 +102,6 @@ fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (u32,)) -> Result<Reply
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: モジュールの資源の葉でない HRSRC なら `Unsupported`
 /// - 後: 資源の内容のバイト数を返し、最後のエラーは変えない @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: なし
@@ -119,7 +114,6 @@ fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (u32, u32)) 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: FALSE を返し、最後のエラーは変えない @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: なし

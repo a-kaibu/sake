@@ -201,7 +201,6 @@ impl DcState {
     /// 領域を除いた現在の状態。描画の間に持つ写しでは、clip は描画先の `Target` が重ねたものを持つ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 領域以外は同じで、アプリとシステムの clip は `None` @test(the_gdi_scenario_matches_windows)
     /// - 変える: なし
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
@@ -213,7 +212,6 @@ impl DcState {
     /// メモリ DC が選んでいるビットマップ。ウィンドウの DC なら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ウィンドウの DC なら `None`
     /// - 後: メモリ DC が選んでいるビットマップ @test(the_gdi_scenario_matches_windows)
     #[must_use]
@@ -227,7 +225,6 @@ impl DcState {
     /// 論理の座標を装置の座標にする: 装置 = 論理 - ウィンドウの原点 + ビューポートの原点。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 装置の座標 = 論理 - ウィンドウの原点 + ビューポートの原点 (あふれは飽和) @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn device(&self, x: i32, y: i32) -> (i64, i64) {
@@ -317,7 +314,6 @@ impl Default for Gdi {
 /// 標準のオブジェクトの番号のハンドル。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 標準のオブジェクトの番号 `index` のハンドル
 const fn stock(index: u32) -> Hgdi {
     Hgdi(STOCK_BASE.wrapping_add(index.wrapping_add(1).wrapping_mul(4)))
@@ -327,7 +323,6 @@ impl Gdi {
     /// GetStockObject の番号のハンドル。測った標準のオブジェクトでなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 測った標準のオブジェクトの番号でなければ `None`
     /// - 後: GetStockObject の番号のハンドル @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
@@ -338,7 +333,6 @@ impl Gdi {
     /// GetStockObject が NULL を返すと測った番号か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: guest/stock.golden で NULL だった番号 (-1・9・0x7FFFFFFF) か @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub fn absent_stock(&self, index: u32) -> bool {
@@ -348,7 +342,6 @@ impl Gdi {
     /// メモリ DC を消し、そのハンドルを消した DC として覚える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `handle` のオブジェクトを除き、消した DC のハンドルに加える @test(sake::guests fontselect::the_default_host_matches_windows)
     /// - 変える: self.objects, self.dead_dcs
     pub fn retire_dc(&mut self, handle: Hgdi) {
@@ -363,7 +356,6 @@ impl Gdi {
     /// DeleteDC で消した DC のハンドルか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `retire_dc` で消した DC のハンドルなら `true` @test(sake::guests fontselect::the_default_host_matches_windows)
     #[must_use]
     pub fn is_dead_dc(&self, handle: Hgdi) -> bool {
@@ -373,7 +365,6 @@ impl Gdi {
     /// DC が作られたときに選ばれているペン。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: BLACK_PEN のハンドル @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub const fn black_pen(&self) -> Hgdi {
@@ -383,7 +374,6 @@ impl Gdi {
     /// ペンを選んでいる DC があるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ペン `handle` を選んでいる DC があるか @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
     pub fn pen_in_use(&self, handle: Hgdi) -> bool {
@@ -393,7 +383,6 @@ impl Gdi {
     /// ペンかフォントを、消したものにする (ハンドルは残る)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ペンかフォントなら、消したもの (Life::Deleted) にする。他は何もしない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
     /// - 変える: self.objects
     pub fn keep_deleted(&mut self, handle: Hgdi) {
@@ -405,7 +394,6 @@ impl Gdi {
     /// DC が作られたときに選ばれている標準のパレット。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: DEFAULT_PALETTE のハンドル @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
     pub const fn default_palette(&self) -> Hgdi {
@@ -415,7 +403,6 @@ impl Gdi {
     /// 論理パレットの項目。パレットでなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 論理パレットでなければ `None`
     /// - 後: `handle` が論理パレットならその項目 @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
@@ -429,7 +416,6 @@ impl Gdi {
     /// パレットを選んでいる DC があるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: パレット `handle` を選んでいる DC があるか @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
     pub fn palette_in_use(&self, handle: Hgdi) -> bool {
@@ -439,7 +425,6 @@ impl Gdi {
     /// 標準のオブジェクトか (消せない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 標準のオブジェクトの範囲にあり登録してあるか (消せない) @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn is_stock(&self, handle: Hgdi) -> bool {
@@ -449,7 +434,6 @@ impl Gdi {
     /// DC が作られたときに選ばれているビットマップ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: DC が作られたときに選ばれているビットマップ @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn default_bitmap(&self) -> Hgdi {
@@ -459,7 +443,6 @@ impl Gdi {
     /// 白のブラシ (DC が作られたときに選ばれている)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 白のブラシ (DC が作られたときに選ばれている) @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn white_brush(&self) -> Hgdi {
@@ -470,7 +453,6 @@ impl Gdi {
     /// (クライアントの座標)。番号が尽きたら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 原点 0、白のブラシ、描ける範囲 `system` の、ウィンドウのクライアントへ描く DC を登録してハンドルを返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.next, self.objects
@@ -483,7 +465,6 @@ impl Gdi {
     /// 画面の DC を作る (GetDC(NULL))。原点は 0、ブラシは白。番号が尽きたら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 原点 0、白のブラシの、画面の DC を登録してハンドルを返す @test(the_screen_scenario_translated_matches_windows)
     /// - 変える: self.next, self.objects
@@ -496,7 +477,6 @@ impl Gdi {
     /// 作ったときの DC: 原点 0、clip 無し、白のブラシ、既定のパレット、黒のペン、作ったときの属性。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
@@ -506,7 +486,6 @@ impl Gdi {
     /// 画面の DC か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 画面の DC なら `true`、他の DC か DC でなければ `false` @test(the_screen_scenario_translated_matches_windows)
     #[must_use]
     pub fn is_screen(&self, handle: Hgdi) -> bool {
@@ -516,7 +495,6 @@ impl Gdi {
     /// ウィンドウの DC の描く先のウィンドウ。メモリ DC か DC でなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリ DC か DC でなければ `None`
     /// - 後: ウィンドウの DC の描く先のウィンドウ @test(the_gui_scenario_matches_windows)
     #[must_use]
@@ -530,7 +508,6 @@ impl Gdi {
     /// ウィンドウの DC を全て消す (ウィンドウの破棄)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ウィンドウ `hwnd` の DC を全て消す (他は残す) @test(the_gui_scenario_matches_windows)
     /// - 変える: self.objects
     pub fn forget_window(&mut self, hwnd: Hwnd) {
@@ -540,7 +517,6 @@ impl Gdi {
     /// 登録してハンドルを返す。番号が尽きたら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 次の番号で登録し、そのハンドルを返す (番号は 4 ずつ増える) @test(the_gdi_scenario_matches_windows)
     /// - 変える: self.next, self.objects
@@ -562,7 +538,6 @@ impl Gdi {
     /// オブジェクト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無ければ `None`
     /// - 後: オブジェクト @test(the_gdi_scenario_matches_windows)
     #[must_use]
@@ -573,7 +548,6 @@ impl Gdi {
     /// オブジェクトを書き換える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無ければ `None`
     /// - 後: 書き換えられるオブジェクトを貸す @test(the_gdi_scenario_matches_windows)
     /// - 変える: self.objects
@@ -584,7 +558,6 @@ impl Gdi {
     /// 消す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無ければ `None` で何も変えない
     /// - 後: 消して、そのオブジェクトを返す @test(the_gdi_scenario_matches_windows)
     /// - 変える: self.objects
@@ -596,7 +569,6 @@ impl Gdi {
     /// DC の状態。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DC でなければ `None`
     /// - 後: DC の現在の状態の写し (SaveDC の積み場は写さない) @test(the_gdi_scenario_matches_windows)
     #[must_use]
@@ -607,7 +579,6 @@ impl Gdi {
     /// DC の現在の状態。SaveDC の積み場は貸さない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DC でなければ `None`
     /// - 後: DC の現在の状態を貸す @test(the_gdi_scenario_matches_windows)
     /// - 変える: なし
@@ -622,7 +593,6 @@ impl Gdi {
     /// DC のオブジェクトを書き換える (現在の状態と SaveDC の積み場)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DC でなければ `None`
     /// - 後: 書き換えられる DC のオブジェクトを貸す @test(the_gdi_scenario_matches_windows)
     /// - 変える: self.objects
@@ -636,7 +606,6 @@ impl Gdi {
     /// DC の現在の状態を書き換える。SaveDC の積み場は貸さない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DC でなければ `None`
     /// - 後: 書き換えられる現在の状態を貸す @test(the_gdi_scenario_matches_windows)
     /// - 変える: self.objects
@@ -650,7 +619,6 @@ impl Gdi {
     /// ブラシ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ブラシでなければ `None`
     /// - 後: ブラシ @test(the_gdi_scenario_matches_windows)
     #[must_use]
@@ -664,7 +632,6 @@ impl Gdi {
     /// ハンドルの領域。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 領域でなければ `None`
     /// - 後: 領域 @test(sake::guests gdirgn::the_default_host_matches_windows)
     /// - 変える: なし
@@ -680,7 +647,6 @@ impl Gdi {
     /// ハンドルのペン。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: ペンなら中身。違うものか無ければ `None` @test(sake::guests gdiline::the_default_host_matches_windows)
     pub fn pen(&self, handle: Hgdi) -> Option<Pen> {
@@ -693,7 +659,6 @@ impl Gdi {
     /// ビットマップ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ビットマップでなければ `None`
     /// - 後: ビットマップ @test(the_gdi_scenario_matches_windows)
     #[must_use]
@@ -707,7 +672,6 @@ impl Gdi {
     /// 装置のビットマップを書き換える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 装置のビットマップでなければ `None`
     /// - 後: 書き換えられる装置のビットマップを貸す @test(sake::guests devbitmap::the_default_host_matches_windows)
     /// - 変える: self.objects
@@ -721,7 +685,6 @@ impl Gdi {
     /// DC が選んでいる DIB。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DC が DIB を選んでいなければ `None`
     /// - 後: DC が選んでいる DIB @test(the_gdi_scenario_matches_windows)
     #[must_use]
@@ -735,7 +698,6 @@ impl Gdi {
     /// DIB の色表を書き換える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DIB でなければ `None`
     /// - 後: 書き換えられる DIB の色表を貸す @test(the_gdi_scenario_matches_windows)
     /// - 変える: self.objects
@@ -749,7 +711,6 @@ impl Gdi {
     /// ブラシを選んでいる DC があるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ブラシ `handle` を選んでいる DC があるか @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn brush_in_use(&self, handle: Hgdi) -> bool {

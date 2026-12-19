@@ -32,7 +32,6 @@ pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
 pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
     let [a0, a1, a2, a3] = data1.to_le_bytes();
@@ -54,7 +53,6 @@ pub(super) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗か、読めない場所なら `End`
 /// - 後: `addr` からの `len` バイト
 /// - 変える: ctx
@@ -70,7 +68,6 @@ pub(super) fn dread(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32,
 /// ゲストのメモリへ書く。書けなければ扱わない使い方。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗か、書けない場所なら `End`
 /// - 後: `addr` へ `bytes` を全て書いた
 /// - 変える: ctx
@@ -85,7 +82,6 @@ pub(super) fn dwrite(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32
 /// バイト列の `at` からの小さい端の 16 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `at` からの 2 バイト。足りなければ 0
 pub(super) fn u16_at(bytes: &[u8], at: usize) -> u16 {
     bytes.get(at..).and_then(|tail| tail.first_chunk::<2>()).map(|chunk| u16::from_le_bytes(*chunk)).unwrap_or(0)
@@ -94,7 +90,6 @@ pub(super) fn u16_at(bytes: &[u8], at: usize) -> u16 {
 /// バイト列の `at` からの小さい端の 32 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `at` からの 4 バイト。足りなければ 0
 pub(super) fn u32_at(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..).and_then(|tail| tail.first_chunk::<4>()).map(|chunk| u32::from_le_bytes(*chunk)).unwrap_or(0)
@@ -103,7 +98,6 @@ pub(super) fn u32_at(bytes: &[u8], at: usize) -> u32 {
 /// 新しい COM の区画を作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: COM の区画を作れなければ `End` (尽きれば `Limit`)
 /// - 後: `interface` の区画を作り、参照 1 の `dobject` のオブジェクトとして覚えて、その番地を返す
 /// - 変える: ctx
@@ -118,7 +112,6 @@ pub(super) fn dnew_object(ctx: &mut Ctx<'_, '_, Dsound>, interface: &'static Int
 /// オブジェクトの状態。DirectSound のオブジェクトでなければ扱わない使い方。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでなければ `End`
 /// - 後: そのオブジェクトの状態
 /// - 失敗: 何も変えない
@@ -127,7 +120,6 @@ pub(super) fn dobject<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this:
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでなければ `End`
 /// - 後: そのオブジェクトの状態を書き換えられる形で返す (自らは変えない)
 /// - 変える: ctx
@@ -139,7 +131,6 @@ pub(super) fn dobject_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static st
 /// 装置のオブジェクトの番地 — IUnknown の facade なら本体に辿る (集約の内側)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでなければ `End`
 /// - 後: DeviceUnknown なら本体の番地、他はそのままの番地
 /// - 失敗: 何も変えない
@@ -153,7 +144,6 @@ pub(super) fn resolve_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this:
 /// バッファのオブジェクトの番地 — IUnknown の facade なら本体に辿る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでなければ `End`
 /// - 後: BufferUnknown なら本体の番地、他はそのままの番地
 /// - 失敗: 何も変えない
@@ -167,7 +157,6 @@ pub(super) fn resolve_buffer(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this:
 /// 参照を一つ増やす。増やした後の数を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
 /// - 後: 参照を一つ増やし、増やした後の数を返す
 /// - 変える: ctx
@@ -212,7 +201,6 @@ fn remove_object(ctx: &mut Ctx<'_, '_, Dsound>, this: u32) -> Result<(), End> {
 /// Notify が生きているバッファは、見せる参照が 0 でも Notify のために残る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでなければ `End`
 /// - 後: 参照を一つ減らし、0 でも Notify に支えられたバッファでなければオブジェクトを忘れて区画を空ける。減らした後の数を返す
 /// - 変える: ctx
@@ -255,7 +243,6 @@ pub(super) fn ddrop(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32)
 /// オブジェクト (dsound.golden の same-object=0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 規定でない装置の GUID、作れない COM の区画、書けない出力先なら `End`
 /// - 後: 出力先 NULL なら E_INVALIDARG、集約なら CLASS_E_NOAGGREGATION。そうでなければ新しい IDirectSound を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -301,7 +288,6 @@ const ENUM_DEVICES: [EnumDevice; 5] = [
 /// 終端の 0 を足したバイト列。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: `bytes` に 0 を足した列
 fn nulstr(bytes: &[u8]) -> Vec<u8> {
@@ -331,7 +317,6 @@ fn call_enumerate_device(target: u32, ctx: u32, index: usize) -> Result<Reply, E
 /// DirectSoundEnumerateA — callback が NULL なら E_INVALIDARG。さもなければ実機の装置を順に返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 列挙の表が壊れていれば `End`
 /// - 後: callback が NULL なら E_INVALIDARG。最初の装置で呼び返しを呼ぶ @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
@@ -346,7 +331,6 @@ fn direct_sound_enumerate_a(_: &mut Ctx<'_, '_, Dsound>, (callback, context): (u
 /// 列挙の呼び返しが戻った後。0 ならそこで止め、0 でなければ次の装置。最後まで呼べば DS_OK。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `next` が表の外なら `End` (前を破ったときだけ)
 /// - 後: 結果が 0 なら DS_OK、さもなければ次の装置を呼ぶか最後なら DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
@@ -363,7 +347,6 @@ pub fn enumerate_returned(target: u32, ctx: u32, next: usize, result: u32) -> Re
 /// - 他は全て E_NOINTERFACE
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでない、読めない IID、書けない出力先、作れない IUnknown なら `End`
 /// - 後: 実機の行列どおり IID_IDirectSound は本体、IID_IUnknown は別の facade、他は NULL と E_NOINTERFACE @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -409,7 +392,6 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dsound>, (this, iid, out): (
 /// AddRef — 参照を一つ増やして増やした後の数を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでないか参照があふれるなら `End`
 /// - 後: 参照を一つ増やして増やした後の数を返す
 /// - 変える: ctx
@@ -421,7 +403,6 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 /// Release — 参照を一つ手放して手放した後の数を返す。0 ならオブジェクトを外す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでなければ `End`
 /// - 後: 参照を一つ減らして残りの数を返す。0 ならオブジェクトと区画を外す @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -434,7 +415,6 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 /// 他は E_INVALIDARG。据え直せる (dsound.golden の coop-back-2)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 装置でないオブジェクトなら `End`
 /// - 後: NULL の窓かレベル 1-4 の外なら E_INVALIDARG。1-4 は覚えて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -457,7 +437,6 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dsound>, (this, hwnd, 
 /// GetCaps — 実機: size 0x60・flags 0xf1f・最小 100・最大 200000 (dsound.golden)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでない、読めない大きさ、DSCAPS より小さい構造、書けない出力先なら `End`
 /// - 後: 実機の装置の能力 (size 0x60・flags 0xf1f・100 から 200000) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -517,7 +496,6 @@ fn new_buffer(flags: u32, bytes: u32, format: (u32, u16, u16, u16), memory: Opti
 /// - 協調レベルを据えなくても作れる (csb-nocoop)
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでない、読めない記述か形式、PCM でない形式、大きすぎるバッファ、書けない出力先なら `End`
 /// - 後: 実機の行列どおり一次・二次バッファを作る。不正な組合せは出力に NULL を書いて E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -581,7 +559,6 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
 /// Compact — 実機は何もせず DS_OK (dsound.golden の compact)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 装置でなければ `End`
 /// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
@@ -594,7 +571,6 @@ pub(super) fn compact(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 /// Initialize — 既に初期化された装置では DSERR_ALREADYINITIALIZED。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 装置でなければ `End`
 /// - 後: 作成済みの装置なので DSERR_ALREADYINITIALIZED @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
@@ -607,7 +583,6 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, _guid): (u32, u32
 /// GetSpeakerConfig — 実機のこの環境の値 0x00140004。SetSpeakerConfig で変わらない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 装置でない、出力が NULL、書けない出力先なら `End` または E_INVALIDARG
 /// - 後: 0x00140004 を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -625,7 +600,6 @@ pub(super) fn get_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u3
 /// SetSpeakerConfig — 実機: 0 は DS_OK だが値は変わらず、0xffffffff は E_INVALIDARG。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 装置でなければ `End`
 /// - 後: 0 なら DS_OK (値は変えない)、0xffffffff なら E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
@@ -638,7 +612,6 @@ pub(super) fn set_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, value): (
 /// DuplicateSoundBuffer — 実機: 二次バッファを別のオブジェクトとして複写する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 装置・バッファでない、読めない/書けない出力先なら `End`
 /// - 後: NULL のバッファは出力 NULL と E_INVALIDARG。バッファは別ポインタに複写して DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx

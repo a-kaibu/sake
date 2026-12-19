@@ -77,7 +77,6 @@ impl Atoms {
     /// 名前 `name` のアトム (大文字と小文字を区別しない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無ければ `None`
     /// - 後: 大文字と小文字を区別せずに同じ名前の生きているアトム @test(the_atoms_scenario_translated_matches_windows)
     #[must_use]
@@ -95,7 +94,6 @@ impl Atoms {
     /// 名前 `name` を足す。あれば参照の数を増やす。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 番号が尽きるか参照の数があふれれば `None`
     /// - 後: 同じ名前があればその参照の数を 1 増やし、無ければ最後に消した番号 (無ければ次の番号) に参照の数 1 で置き、その番号を返す @test(the_atoms_scenario_translated_matches_windows) @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
     /// - 変える: self
@@ -121,7 +119,6 @@ impl Atoms {
     /// 番号 `atom` の参照の数を減らし、0 になれば消す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 生きている名前のアトムでなければ `false`
     /// - 後: 参照の数を 1 減らし、0 なら消してその位置を使い直す番号の最後に積み、`true` @test(the_atoms_scenario_translated_matches_windows) @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
     /// - 変える: self
@@ -149,7 +146,6 @@ impl Atoms {
     /// 番号 `atom` の名前 (最初に足した綴り)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 生きている名前のアトムでなければ `None`
     /// - 後: その名前 @test(the_atoms_scenario_translated_matches_windows)
     #[must_use]
@@ -159,7 +155,6 @@ impl Atoms {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 生きている名前のアトムでなければ `None`
     /// - 後: その項目
     /// - 変える: self.entries
@@ -169,7 +164,6 @@ impl Atoms {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0xFFFF を超える番号なら `None`
 /// - 後: 位置 `index` の番号
 fn atom_of(index: usize) -> Option<u16> {
@@ -177,7 +171,6 @@ fn atom_of(index: usize) -> Option<u16> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 名前のアトムでなければ `None`
 /// - 後: 番号 `atom` の位置
 fn index_of(atom: u16) -> Option<usize> {
@@ -187,7 +180,6 @@ fn index_of(atom: u16) -> Option<usize> {
 /// アトムの名前の引数 `addr` を読む。HIWORD が 0 なら MAKEINTATOM。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 256 バイトより長い名前、ASCII でない名前、"#" の無い数字だけの名前、"#" の後ろが 0 で始まる 2 桁以上か
 ///   6 桁以上の数字なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 測った規則の読み方 (モジュールの説明)。読めなければ呼び出し元のスレッドの access violation の `Raise` @test(the_atoms_scenario_translated_matches_windows)
@@ -207,14 +199,12 @@ pub(crate) fn read_atom_name(process: ProcessId, env: &mut Env<'_>, at: At, api:
 /// ATOM (WORD) の引数の下の 16 ビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` の下の 16 ビット
 fn low_word(value: u32) -> u16 {
     u16::try_from(value & 0xFFFF).unwrap_or(0)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 0 は `Null`、1 から 0xBFFF は `Integer`、他は ERROR_INVALID_PARAMETER の `Fail`
 fn integer(value: u32) -> Named {
@@ -228,7 +218,6 @@ fn integer(value: u32) -> Named {
 /// 読んだ名前を整数のアトムか名前に分ける。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ASCII でない名前、"#" の無い数字だけの名前、"#" の後ろが 0 で始まる 2 桁以上か 6 桁以上の数字なら `api` の `Unsupported`
 /// - 後: 空は ERROR_INVALID_NAME、255 バイトより長ければ ERROR_INVALID_PARAMETER の `Fail`。"#" と数字だけは [`integer`] (ただし "#0" は ERROR_INVALID_PARAMETER の `Fail`)、他は `Text` @test(the_atoms_scenario_translated_matches_windows)
 fn classify(api: &'static str, text: Vec<u8>) -> Result<Named, End> {
@@ -261,7 +250,6 @@ fn classify(api: &'static str, text: Vec<u8>) -> Result<Named, End> {
 /// GlobalAddAtomA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`read_atom_name`] の拒む名前、番号が尽きるか参照の数があふれれば `End`
 /// - 後: 名前の誤りはそのエラーで 0。NULL は 0、整数のアトムはその数 (最後のエラーは変えない)。名前は [`Atoms::add`] の番号 @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -284,7 +272,6 @@ fn global_add_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result
 /// GlobalFindAtomA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`read_atom_name`] の拒む名前、MAKEINTATOM、整数のアトムにならない "#" と数字、空か長すぎる名前なら `End`
 /// - 後: 整数のアトムはその数、名前は大文字と小文字を区別しない [`Atoms::find`] の番号 (最後のエラーは変えない)。無ければ ERROR_FILE_NOT_FOUND で 0 @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -309,7 +296,6 @@ fn global_find_atom_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resul
 /// GlobalGetAtomNameA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: アトム 0、負の大きさ、名前より小さい大きさの整数のアトム、書けない出力先なら `End`
 /// - 後: 名前の長さより大きい大きさなら名前と NUL を書いて長さ。1 から長さまでなら大きさ - 1 バイトと NUL を、0 なら何も書かず ERROR_MORE_DATA で 0。消えた番号は ERROR_INVALID_HANDLE で 0。整数のアトムの名前は "#10 進" @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -350,7 +336,6 @@ fn global_get_atom_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (atom, buffer, size):
 /// GlobalDeleteAtom。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: アトム 0 なら `End`
 /// - 後: 整数のアトムは何もしない。生きている名前のアトムは [`Atoms::delete`]。どちらも 0 (最後のエラーは変えない)。消えた番号は ERROR_INVALID_HANDLE で 0 @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx

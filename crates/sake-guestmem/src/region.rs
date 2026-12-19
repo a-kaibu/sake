@@ -34,7 +34,6 @@ pub trait Region {
     /// 伸ばせない。長さも中身も変えない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 伸ばせなければ `RegionFull`
     /// - 後: 長さが `len` 以上。増えた部分は 0 @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: self
@@ -43,21 +42,18 @@ pub trait Region {
     /// `at` から `out` の長さだけ読む。領域の外へ出るなら何もせず `false`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 領域の中なら `at` から `out` の長さを読んで `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: out
     fn read(&self, at: u64, out: &mut [u8]) -> bool;
     /// `at` から `data` を書く。領域の外へ出るなら何もせず `false`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 領域の中なら `at` から `data` を書いて `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: self
     fn write(&mut self, at: u64, data: &[u8]) -> bool;
     /// `at` から `len` バイトを 0 にする。領域の外へ出るなら何もせず `false`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 領域の中なら `at` から `len` バイトを 0 にして `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: self
     fn zero(&mut self, at: u64, len: u64) -> bool;
@@ -68,7 +64,6 @@ pub trait BlockRegion: Region {
     /// 先頭の、ブロックの記憶 `env.guest` の中の番地。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 先頭の、ブロックの記憶 `env.guest` の中の番地 (呼び出しの合間に動きうる) @test(baseline_blocks_with_the_fast_path_run_the_same)
     fn base(&self) -> u32;
 }
@@ -81,14 +76,12 @@ pub trait RegionSource {
     /// ゲストのメモリの内容を置く領域。ブロックの記憶 `env.guest` の中に置く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ゲストのメモリの内容を置く、ブロックの記憶 `env.guest` の中の領域 @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: self
     fn region(&mut self) -> Self::Region;
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: `len` を u64 で (収まらなければ u64::MAX)
 fn len64(len: usize) -> u64 {
     u64::try_from(len).unwrap_or(u64::MAX)
@@ -97,7 +90,6 @@ fn len64(len: usize) -> u64 {
 /// `at` から `len` バイトの範囲 (`usize` に収まり、`limit` を越えないとき)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: usize に収まらないか `limit` を越えるなら `None`
 /// - 後: `at` から `len` バイトの範囲
 fn span(at: u64, len: u64, limit: usize) -> Option<core::ops::Range<usize>> {

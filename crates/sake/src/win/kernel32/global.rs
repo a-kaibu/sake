@@ -73,7 +73,6 @@ impl Family {
     /// 捨てられる印の値 (GMEM_DISCARDABLE 0x100、LMEM_DISCARDABLE 0xF00)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 組の捨てられる印の値 @test(sake::guests globalmem::the_default_host_matches_windows)
     const fn discardable(self) -> u32 {
         match self {
@@ -85,7 +84,6 @@ impl Family {
     /// 組の扱う旗の全て (確保と伸縮)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 動かせる・0 で埋める・変えるだけ・捨てられる印と、Global なら DDE の共有の印 @test(sake::guests globalmem::the_default_host_matches_windows)
     const fn known(self) -> u32 {
         let shared = match self {
@@ -98,7 +96,6 @@ impl Family {
     /// 組の関数の名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: Global なら `global`、Local なら `local`
     const fn name(self, global: &'static str, local: &'static str) -> &'static str {
         match self {
@@ -127,7 +124,6 @@ impl Moveable {
     /// 項目の旗の語 (Windows 実機と同じ並び)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 使用中 1、動かせる 2、捨てられる 4、捨てた 8、DDE の共有 0x8000、ビット 16 から鍵の数 @test(sake::guests globalmem::the_default_host_matches_windows)
     fn entry(self) -> u32 {
         let mut flags = 0x1 | 0x2 | u32::from(self.locks) << 16;
@@ -146,7 +142,6 @@ impl Moveable {
     /// `GlobalFlags`・`LocalFlags` の答え。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 鍵の数、捨てられる印 (組の値)、捨てた 0x4000、Global なら DDE の共有 0x2000 @test(sake::guests globalmem::the_default_host_matches_windows)
     fn flags(self, family: Family) -> u32 {
         let mut flags = u32::from(self.locks);
@@ -182,7 +177,6 @@ enum Target {
 /// 手が指すもの。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 動かせるブロックの手でも、固定のブロックでもない (NULL、動かせるブロックの中身の指し先を含む) なら `End`
 /// - 後: 動かせるブロックの覚えか、固定のブロック @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
@@ -219,7 +213,6 @@ fn store(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Moveable) -> Resul
 /// `GlobalAlloc`・`LocalAlloc`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 組の扱わない旗、固定のブロックの捨てられる印か DDE の共有の印なら `End`
 /// - 後: 固定なら `bytes` バイト (Global は 0 なら 1) のヒープのブロック、動かせるなら項目と中身 (0 バイトなら捨てたブロック) を置いた手。ZEROINIT なら中身は 0。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -269,7 +262,6 @@ fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32
 /// `GlobalReAlloc`・`LocalReAlloc`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`target`] の拒む手、組の扱わない旗、固定のブロックを動かせるブロックにする MODIFY、固定のブロックを 0 バイトにする、動かせる印の無い 0 バイトへの伸縮なら `End`
 /// - 後: MODIFY は動かせるブロックの捨てられる印だけを変えて手を返す (固定のブロックは何も変えない)。固定のブロックは伸縮した指し先 (MOVEABLE なら動かしてよい)。動かせるブロックは、0 バイトなら鍵が無ければ中身を捨て (鍵があれば最後のエラーを変えずに NULL)、捨てたブロックには新しい中身を置き、他は中身を伸縮して (鍵があれば MOVEABLE のときだけ動かしてよい) 手を返す。ZEROINIT なら伸びた所は 0。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -335,7 +327,6 @@ fn re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32, bytes:
 /// `GlobalLock`・`LocalLock`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でなく [`target`] の拒む手なら `End`
 /// - 後: NULL なら NULL。固定のブロックはその指し先。動かせるブロックは鍵を一つ足して (上限 255 で止まる) 中身の指し先、捨てたブロックは ERROR_DISCARDED で NULL @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -358,7 +349,6 @@ fn lock(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
 /// `GlobalUnlock`・`LocalUnlock`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`target`] の拒む手 (NULL を含む) なら `End`
 /// - 後: 固定のブロックは Global なら TRUE、Local なら ERROR_NOT_LOCKED で FALSE。動かせるブロックは、鍵が無ければ ERROR_NOT_LOCKED で FALSE、鍵を一つ外して残れば TRUE、残らなければ最後のエラーを 0 にして FALSE @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -381,7 +371,6 @@ fn unlock(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Resul
 /// `GlobalHandle`・`LocalHandle`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でなく、動かせるブロックの中身・手でも固定のブロックでもなければ `End`
 /// - 後: NULL は ERROR_INVALID_HANDLE で NULL。動かせるブロックの中身の指し先ならその手、手か固定のブロックならそのもの @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -401,7 +390,6 @@ fn handle_of(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, pointer: u32) -> R
 /// `GlobalSize`・`LocalSize`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`target`] の拒む手 (NULL を含む) なら `End`
 /// - 後: 固定のブロックはヒープの頼まれた大きさ、動かせるブロックは頼まれた大きさ (捨てたなら 0) @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: なし
@@ -417,7 +405,6 @@ fn size(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Repl
 /// `GlobalFlags`・`LocalFlags`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`target`] の拒む手 (NULL を含む) なら `End`
 /// - 後: 固定のブロックは 0、動かせるブロックは [`Moveable::flags`] @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: なし
@@ -432,7 +419,6 @@ fn flags(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Rep
 /// `GlobalFree`・`LocalFree`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でなく [`target`] の拒む手なら `End`
 /// - 後: NULL は何もせず NULL。固定のブロックは解放、動かせるブロックは鍵があっても中身と項目を解放して NULL @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -460,7 +446,6 @@ fn free(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
 /// 動かせるブロックの中身の場所と頼まれた大きさ (CreateStreamOnHGlobal の流れが読む)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 動かせるブロックでない手 (固定のブロックを含む)、捨てたブロックなら `End` (Windows で測っていない)
 /// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
@@ -475,7 +460,6 @@ pub(in crate::win) fn moveable_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'stat
 /// 動かせるブロックを `GlobalFree` と同じく解放する (流れの Release の fDeleteOnRelease)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`target`] の拒む手なら `End`
 /// - 後: [`free`] と同じに解放する。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -486,7 +470,6 @@ pub(in crate::win) fn free_moveable(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'stat
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`alloc`] と同じ
 /// - 後: [`alloc`] (Global の組)
 /// - 変える: ctx
@@ -496,7 +479,6 @@ fn global_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (u32, u32)) -> 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`alloc`] と同じ
 /// - 後: [`alloc`] (Local の組)
 /// - 変える: ctx
@@ -506,7 +488,6 @@ fn local_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (u32, u32)) -> R
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`re_alloc`] と同じ
 /// - 後: [`re_alloc`] (Global の組)
 /// - 変える: ctx
@@ -516,7 +497,6 @@ fn global_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`re_alloc`] と同じ
 /// - 後: [`re_alloc`] (Local の組)
 /// - 変える: ctx
@@ -526,7 +506,6 @@ fn local_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, bytes, flags): (u32,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`lock`] と同じ
 /// - 後: [`lock`] (Global の組)
 /// - 変える: ctx
@@ -536,7 +515,6 @@ fn global_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`lock`] と同じ
 /// - 後: [`lock`] (Local の組)
 /// - 変える: ctx
@@ -546,7 +524,6 @@ fn local_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Repl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`unlock`] と同じ
 /// - 後: [`unlock`] (Global の組)
 /// - 変える: ctx
@@ -556,7 +533,6 @@ fn global_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<R
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`unlock`] と同じ
 /// - 後: [`unlock`] (Local の組)
 /// - 変える: ctx
@@ -566,7 +542,6 @@ fn local_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`handle_of`] と同じ
 /// - 後: [`handle_of`] (Global の組)
 /// - 変える: ctx
@@ -576,7 +551,6 @@ fn global_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (u32,)) -> Result<
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`handle_of`] と同じ
 /// - 後: [`handle_of`] (Local の組)
 /// - 変える: ctx
@@ -586,7 +560,6 @@ fn local_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (u32,)) -> Result<R
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`size`] と同じ
 /// - 後: [`size`] (Global の組)
 /// - 変える: なし
@@ -596,7 +569,6 @@ fn global_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`size`] と同じ
 /// - 後: [`size`] (Local の組)
 /// - 変える: なし
@@ -606,7 +578,6 @@ fn local_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Repl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`flags`] と同じ
 /// - 後: [`flags`] (Global の組)
 /// - 変える: なし
@@ -616,7 +587,6 @@ fn global_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`flags`] と同じ
 /// - 後: [`flags`] (Local の組)
 /// - 変える: なし
@@ -626,7 +596,6 @@ fn local_flags(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`free`] と同じ
 /// - 後: [`free`] (Global の組)
 /// - 変える: ctx
@@ -636,7 +605,6 @@ fn global_free(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`free`] と同じ
 /// - 後: [`free`] (Local の組)
 /// - 変える: ctx

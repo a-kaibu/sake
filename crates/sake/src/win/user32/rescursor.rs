@@ -62,7 +62,6 @@ pub(crate) enum Hash {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: ASCII でない名前、256 バイトを超える名前、`Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
 /// - 後: HIWORD が 0 なら番号、`Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前。読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: env
@@ -88,7 +87,6 @@ fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, n
 /// [`read_name`] の名前か、読めなかったときの access violation の答え。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`read_name`] の拒むものなら `End`
 /// - 後: 名前か番号の鍵、読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: env
@@ -103,7 +101,6 @@ pub(crate) fn key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'stati
 /// 文脈のスレッドから読む資源の名前 ([`key_of`]。`#` で始まる名前は断る)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`key_of`] の拒むもの
 /// - 後: [`key_of`] と同じ @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -116,7 +113,6 @@ fn name_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result
 /// "#" の後の十進の数字の番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 空、十進の数字でない文字、16 ビットを超える数なら `None`
 /// - 後: 十進の数の番号 @test(sake::guests findres::the_default_host_matches_windows)
 fn hashed_id(digits: &[u8]) -> Option<u16> {
@@ -136,7 +132,6 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
 /// モジュール `module` の資源の、言語が一つの在りか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 資源のディレクトリの無いモジュールか、複数の言語なら `End`
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
 pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
@@ -149,7 +144,6 @@ pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, nam
 /// 言語ごとの在りかのうち、ただ一つのもの。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 複数の言語なら `End`
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
 pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Option<Data>, End> {
@@ -163,7 +157,6 @@ pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Opti
 /// 資源を引く関数のモジュール (NULL なら実行ファイル) と名前の引数を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`read_name`] の拒むものなら `End`
 /// - 後: (モジュール、名前) か、名前を読めなかったときの access violation の答え @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -179,7 +172,6 @@ const TABLE_LIMIT: u32 = 0x1_0000;
 /// モジュール `module` の種類 `kind`・名前 `name` の表の資源 (言語が一つ) の内容のバイト。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`single`] の拒むもの、[`TABLE_LIMIT`] を超えるか読めない内容なら `End`
 /// - 後: 在れば内容のバイト、無ければ `None` @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: env
@@ -201,7 +193,6 @@ pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, mod
 /// モジュールの資源の内容のバイト。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`IMAGE_LIMIT`] を超えるか読めない内容なら `End`
 /// - 後: 内容のバイト @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: env
@@ -219,14 +210,12 @@ fn bytes_of(core: &Core, env: &mut Env<'_>, module: u32, data: Data) -> Result<V
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: `bytes` の `at` からの little endian の 16 ビット (外なら 0)
 fn word(bytes: &[u8], at: usize) -> u16 {
     bytes.get(at..at.saturating_add(2)).and_then(|pair| pair.try_into().ok()).map_or(0, u16::from_le_bytes)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: `bytes` の `at` からの little endian の 32 ビット (外なら 0)
 fn dword(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..at.saturating_add(4)).and_then(|quad| quad.try_into().ok()).map_or(0, u32::from_le_bytes)
@@ -235,7 +224,6 @@ fn dword(bytes: &[u8], at: usize) -> u32 {
 /// RT_GROUP_CURSOR の内容から、一つだけの像の RT_CURSOR の番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: カーソルの組でない見出し、一つでない像の数なら `End`
 /// - 後: 項目に書いた大きさに関わらず、像の番号 @test(the_rescursor_scenario_translated_matches_windows)
 fn image_id(group: &[u8]) -> Result<u16, End> {
@@ -253,7 +241,6 @@ fn image_id(group: &[u8]) -> Result<u16, End> {
 /// RT_CURSOR の内容 (熱点と白黒の DIB) からカーソルの形を作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 32x32 の白黒の圧縮の無い DIB でなければ `End`
 /// - 後: 熱点、大きさ、上から下への行の AND と XOR の面 @test(the_rescursor_scenario_translated_matches_windows)
 fn shape(image: &[u8]) -> Result<Cursor, End> {
@@ -290,7 +277,6 @@ fn shape(image: &[u8]) -> Result<Cursor, End> {
 /// LoadCursorA(モジュール, 名前) の資源のディレクトリのあるモジュール。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`read_name`]・[`single`]・[`image_id`]・[`shape`] の拒むもの、像の無い組、ハンドルが尽きれば `End`
 /// - 後: 在る組は最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドルを返す。無い組は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -321,7 +307,6 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, User>, module: u32, name: u32) -> Resul
 /// 共有の資源のアイコンか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: LoadIconA が資源のアイコンの組に振った共有のハンドルなら真 @test(the_resicon_scenario_translated_matches_windows)
 #[must_use]
 pub fn is_loaded_icon(user: &User, handle: Hcursor) -> bool {
@@ -331,7 +316,6 @@ pub fn is_loaded_icon(user: &User, handle: Hcursor) -> bool {
 /// 共有の資源のカーソルか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: LoadCursorA が資源から作った共有のハンドルなら真 @test(the_rescursor_scenario_translated_matches_windows)
 #[must_use]
 pub fn is_loaded(user: &User, handle: Hcursor) -> bool {
@@ -341,7 +325,6 @@ pub fn is_loaded(user: &User, handle: Hcursor) -> bool {
 /// LoadIconA(モジュール, 名前) の資源のディレクトリのあるモジュール。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`read_name`]・[`single`] の拒むもの、ハンドルが尽きれば `End`
 /// - 後: 在るアイコンの組は最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドルを返す (番号と名前は別の組なら別のハンドル)。無い組 (像の番号も) とアイコンの組の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND @test(the_rescursor_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
 /// - 変える: ctx

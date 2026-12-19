@@ -80,7 +80,6 @@ pub struct Walk {
 /// 名前を欄の大きさまで 0 で埋めたバイト列にして足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `bytes` の後ろに `text` と、`room` バイトまでの 0 を足す (`text` が `room` 以上なら `room` バイトに切る。表は
 ///   ビルドで欄に収まると確かめてある) @test(sake::guests fontenum::the_default_host_matches_windows)
 /// - 変える: bytes
@@ -94,7 +93,6 @@ impl Listed {
     /// 呼び戻しの 1 つ目の引数 (ENUMLOGFONTEXA の 188 バイト)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: LOGFONTA の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests fontenum::the_default_host_matches_windows)
     fn enum_log_font(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(188);
@@ -110,7 +108,6 @@ impl Listed {
     /// 呼び戻しの 2 つ目の引数 (NEWTEXTMETRICEXA の 96 バイト)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: TEXTMETRICA の 14 語と、TrueType なら NEWTEXTMETRICA の残りと FONTSIGNATURE、他は 0 @test(sake::guests fontenum::the_default_host_matches_windows)
     fn metrics(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(METRIC_LEN);
@@ -125,7 +122,6 @@ impl Listed {
 /// 次の書体の呼び戻し、無ければ `last` を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 表に無い番号なら `End`
 /// - 後: 残りが在れば次の書体で呼び戻しを呼び (列挙を `thread` の列に戻す)、無ければ `last` @test(sake::guests fontenum::the_default_host_matches_windows)
 /// - 変える: gdi
@@ -144,7 +140,6 @@ fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: Walk, last: u
 /// 呼び戻しが戻った後。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `thread` に途中の列挙が無ければ `End`。`next` の拒むもの
 /// - 後: 呼び戻しが 0 なら列挙を終えて 0、他は次の書体へ (最後なら呼び戻しの答え) @test(sake::guests fontenum::the_default_host_matches_windows)
 /// - 変える: gdi
@@ -160,7 +155,6 @@ pub(crate) fn returned(gdi: &mut Gdi, page: CodePage, thread: ThreadId, result: 
 /// ANSI のコードページの Windows で測った書体の表。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 932 なら日本語の Windows の PC で測った表、1252 なら CI の Windows で測った表 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_fontenum_scenario_on_japanese_windows_matches)
 fn rows_of(page: CodePage) -> &'static [Listed] {
     match page {
@@ -172,7 +166,6 @@ fn rows_of(page: CodePage) -> &'static [Listed] {
 /// 測った列挙の書体の番号の列 (渡す順)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていない文字集合と名前の組なら `None`
 /// - 後: そのコードページの表で、文字集合が同じで、名前が大文字と小文字 (ASCII) を除いて同じ列挙の番号の列 @test(sake::guests fontenum::the_default_host_matches_windows)
 fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> {
@@ -189,7 +182,6 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でないハンドル、読めない LOGFONTA、NUL の無い名前、測っていない文字集合と名前の組なら `End`
 /// - 後: 測った組の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::guests fontenum::the_default_host_matches_windows)
 /// - 変える: ctx

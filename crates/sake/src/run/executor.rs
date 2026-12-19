@@ -19,7 +19,6 @@ pub trait Executor {
     /// 新しい実行を始める。前の実行のために持っているもの (翻訳したコード) を捨てる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 新しい実行を始める。前の実行のために持っているもの (翻訳したコード) を捨てる @test(the_headless_scenario_translated_matches_windows)
     /// - 変える: self
     fn begin(&mut self);
@@ -40,7 +39,6 @@ pub trait Executor {
     /// は `None` (領域にブロックの記憶の中の番地を求めない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ブロックを持たない実行器 (参照実行器) なら `None`
     /// - 後: ブロックを動かす実行器なら、領域の先頭の、ブロックの記憶の中の番地 @test(the_fast_path_opens_only_with_the_base_the_executor_gives)
     fn blocks(region: &Self::Region) -> Option<u32>;
@@ -52,7 +50,6 @@ pub trait Executor {
     /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り) なら、その理由
     /// - 後: `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進め、止まった理由と実行した命令の数 @test(every_run_matches_the_reference_from_cold_to_optimized)
     /// - 変える: cpu, memory, self
@@ -68,7 +65,6 @@ pub trait Executor {
     /// [`Executor::run`] と同じ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: Executor::run と同じ
     /// - 後: Executor::run と同じ止まり方・命令の数・CPU とメモリ。実行した命令は全て一度ずつ `meter` に伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: cpu, memory, meter, self
@@ -79,7 +75,6 @@ pub trait Executor {
     /// サービス・kome の操作など) も伝える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 計測器を持たなければ `None`
     /// - 後: 実行器が持つ計測器 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self
@@ -89,7 +84,6 @@ pub trait Executor {
     /// 実行器は `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 翻訳しない実行器なら `None`
     /// - 後: 翻訳の統括が今までに数えた数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     fn counts(&self) -> Option<sake_meter::jit::Stats>;
@@ -98,7 +92,6 @@ pub trait Executor {
     /// 記録はこれを持ち、再生は同じ識別の実行器でだけ行う。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行器の種類 (翻訳する実行器は Wasm の実行器の型) と段の選び方とコードキャッシュの上限を書いた一行。計測器は含めない @test(a_translated_run_replays_only_with_the_same_executor)
     fn identity(&self) -> String;
 }

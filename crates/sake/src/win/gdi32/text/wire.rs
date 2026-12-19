@@ -5,7 +5,6 @@
 /// 末尾の padding を書かず、11 個の LONG (44 バイト) と 9 個の BYTE の 53 バイトだけを書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 11 個の LONG と 9 個の BYTE の 53 バイト @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
@@ -21,7 +20,6 @@ pub(super) fn textmetrica_bytes(longs: [i64; 11], tail: [u8; 9]) -> Vec<u8> {
 /// SIZE の 8 バイト (cx, cy)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 2 つの LONG の 8 バイト @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
@@ -35,7 +33,6 @@ pub(super) fn size_bytes(width: i32, height: i32) -> Vec<u8> {
 /// GLYPHMETRICS の 20 バイト。gmCellIncX・gmCellIncY は SHORT。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 黒い箱の幅と高さ・原点・進みの 20 バイト @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない

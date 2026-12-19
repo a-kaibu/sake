@@ -57,7 +57,6 @@ enum Default {
 /// 旗の扱い。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0・1・2 の他なら `None`
 /// - 後: 0 は Null、1 と 2 は Screen @test(the_monitors_scenario_translated_matches_windows)
 const fn default_of(flags: u32) -> Option<Default> {
@@ -71,7 +70,6 @@ const fn default_of(flags: u32) -> Option<Default> {
 /// 画面の矩形。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (0, 0) から画面の大きさまで @test(the_monitors_scenario_translated_matches_windows)
 pub(super) const fn screen() -> Rect {
     Rect { left: 0, top: 0, right: SCREEN.x, bottom: SCREEN.y }
@@ -80,7 +78,6 @@ pub(super) const fn screen() -> Rect {
 /// 列挙と検索に共通する画面内の範囲。列挙では空を点に読み替えない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 画面との交差が空なら `None` @test(exhaustive_monitor_edges)
 /// - 後: 画面と重なる部分 @test(exhaustive_monitor_edges)
 pub(super) fn clipped(rect: Rect) -> Option<Rect> {
@@ -93,7 +90,6 @@ pub(super) fn clipped(rect: Rect) -> Option<Rect> {
 /// 矩形が画面と重なるか。空の矩形は左上の点が画面にあるか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 空でなければ画面との重なりが空でないか、空なら左上の点を画面が含むか @test(exhaustive_monitor_edges)
 pub(super) fn on_screen(rect: Rect) -> bool {
     if rects::empty([rect.left, rect.top, rect.right, rect.bottom]) {
@@ -106,7 +102,6 @@ pub(super) fn on_screen(rect: Rect) -> bool {
 /// 見つかったかと旗から、MonitorFrom* の答え (最後のエラーは変えない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 見つかったか旗が Screen なら画面、他は NULL @test(the_monitors_scenario_translated_matches_windows)
 const fn chosen(found: bool, default: Default) -> u32 {
     match (found, default) {
@@ -116,7 +111,6 @@ const fn chosen(found: bool, default: Default) -> u32 {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC を渡されたら `End` (呼び返しへ渡す DC を測っていない)。kome の失敗なら `End`
 /// - 後: 画面と範囲 (NULL なら画面全体) の重なりが空でなければ、呼び返しを (画面、NULL、重なりの RECT、データ) で呼んでその答えを返す。空なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -143,7 +137,6 @@ fn enum_display_monitors(ctx: &mut Ctx<'_, '_, User>, (dc, clip, proc, data): (u
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 画面でない値なら ERROR_INVALID_MONITOR_HANDLE で FALSE。cbSize が 40 か 72 でなければ ERROR_INVALID_PARAMETER で FALSE。他は画面の矩形・作業の領域・MONITORINFOF_PRIMARY (72 なら装置名も NUL まで) を書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -178,7 +171,6 @@ fn get_monitor_info_a(ctx: &mut Ctx<'_, '_, User>, (monitor, info): (u32, u32)) 
 /// 旗を確かめ、見つかったかから答える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は [`chosen`] (最後のエラーは変えない) @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -191,7 +183,6 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, found: bool, flags: u32) -> Result<Reply,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点が画面にあるかと旗から [`answer`] @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -203,7 +194,6 @@ fn monitor_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y, flags): (u32, u32, u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ ERROR_INVALID_FLAGS で NULL。他は矩形が [`on_screen`] かと旗から [`answer`]。読めなければ access violation @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -220,7 +210,6 @@ fn monitor_from_rect(ctx: &mut Ctx<'_, '_, User>, (rect, flags): (u32, u32)) -> 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 旗が 0・1・2 でなければ (無い窓でも) ERROR_INVALID_FLAGS で NULL。NULL の窓は旗から [`answer`] (見つからない)。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。他は窓の矩形が [`on_screen`] かと旗から [`answer`] @test(the_monitors_scenario_translated_matches_windows)
 /// - 変える: ctx

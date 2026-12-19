@@ -47,7 +47,6 @@ pub(super) struct Captured {
 /// 入力の種類。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 入力の種類 (ボタンとキーと文字は押したか離したか) @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
 fn input_kind(event: &InputEvent) -> InputKind {
     match event {
@@ -65,7 +64,6 @@ fn input_kind(event: &InputEvent) -> InputKind {
 /// 出力の出来事と、その仮想の時刻。流れを閉じたことは出来事にしない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 音の流れを閉じた出力なら `None`
 /// - 後: 画面は見せた時刻の画面の出来事、音を開いたら形式 (一秒のバイト数は周波数 × チャンネル × バイト)、鳴らしたら鳴らし終えた時刻とバイト数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
 fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
@@ -84,7 +82,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 仮想の時刻 `at_ns` の出来事 `event` を計測器へ伝える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 計測する実行器なら計測器へ伝える。他は何もしない @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
     fn note_at(&mut self, at_ns: u64, event: Event) {
@@ -99,7 +96,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 互換層が出した、まだ渡していない出力 (画面と音) を出来事として伝える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 計測する実行器なら、出力ごとに output_event の出来事を出した順に伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
     pub(super) fn note_outputs(&mut self) {
@@ -116,7 +112,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 互換層へ渡す入力を出来事として伝える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 計測する実行器なら、今の仮想の時刻に入力の種類を伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: self.executor
     pub(super) fn note_input(&mut self, event: &InputEvent) {
@@ -131,7 +126,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 時刻を過ぎていたか `force` なら、資源の量も伝える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 計測する実行器なら、前に見た回数より増えた装置ごとに増えた数だけ止まった出来事を伝え、`force` か記録の時刻を過ぎていれば資源の量 (ハンドル・kome の資源・実体・翻訳の数・止まった回数の合計) を伝えて次の記録の時刻を GAUGE_EVERY_NS 先にする @test(a_profiled_run_records_gauges_and_sound_starvation)
     /// - 変える: self.executor, self.observed
     pub(super) fn note_progress(&mut self, win: &Windows, force: bool) {
@@ -238,7 +232,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 実行を終える前に、最後の資源の量、(まだなら) 停止、実装していない import、翻訳の数と実行の数を伝える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 計測する実行器なら、資源の量を (終了したなら期限が来ていたときだけ) 伝え、停止を伝えていなければ位置 0 と呼び出しの連なり無しで伝え、実装していない import を (終わり方がその import の呼び出しなら呼ばれたとして) 全て伝え、翻訳の数と命令の数とゲストのメモリの最大を数として伝える @test(missing_imports_are_listed_before_the_first_one_is_called)
     /// - 変える: self.executor, self.observed
     pub(super) fn note_end(&mut self, win: &Windows, end: &End) {

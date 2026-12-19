@@ -12,7 +12,6 @@ impl Windows {
     /// 境界のアドレス `addr` の入口の枠: 実装している関数と COM の方法はその名前、他は入口の種類。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `addr` の入口が実装している関数か COM の方法ならその名前の枠、他の入口はその種類、どの入口でもなければ Gate::Unknown @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     pub(crate) fn gate_frame(&self, addr: u32) -> Frame {
         let offset = addr.wrapping_sub(GATE_FIRST);
@@ -35,7 +34,6 @@ impl Windows {
     /// 境界のアドレス `addr` が実装している関数か COM の方法なら、そのモジュールと名前と引数の数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 関数か COM の方法の入口でなければ `None`
     /// - 後: その関数のモジュール・名前・引数の数 (stdcall で捨てる 4 バイトの数) @test(captured_calls_carry_arguments_and_results)
     pub(crate) fn call_spec(&self, addr: u32) -> Option<(&'static str, &'static str, u8)> {
@@ -63,7 +61,6 @@ impl Windows {
     /// 入口を作った、実装していない import (実行ファイルと DLL の import と、`GetProcAddress` が返した入口)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実装していない関数の入口のモジュールと名前を、入口を作った順に重複なく @test(missing_imports_are_listed_before_the_first_one_is_called)
     pub(crate) fn missing_imports(&self) -> Vec<(String, String)> {
         let mut found: Vec<(String, String)> = Vec::new();
@@ -80,7 +77,6 @@ impl Windows {
     /// 開いている音の出力装置ごとの、止まった回数 (装置のハンドル、回数)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いている装置のハンドルと、その装置が鳴らすものを失って止まった回数 @test(the_device_counts_each_time_it_runs_dry)
     pub(crate) fn sound_starved(&self) -> Vec<(u32, u64)> {
         self.winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect()
@@ -89,7 +85,6 @@ impl Windows {
     /// スレッド `thread` の最後のエラーコード。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無いか、スレッド環境を読めなければ `End`
     /// - 後: スレッドの最後のエラーコード @test(captured_calls_carry_arguments_and_results)
     /// - 変える: env
@@ -101,7 +96,6 @@ impl Windows {
     /// スレッド `thread` の開始関数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドが無ければ `None`
     /// - 後: スレッドを作ったときの開始関数のアドレス @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     pub(crate) fn thread_start(&self, thread: kome::ThreadId) -> Option<u32> {
@@ -111,7 +105,6 @@ impl Windows {
     /// 置いたイメージ (実行ファイルと DLL) の数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 置いた DLL の数に実行ファイルの一つを足した数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     pub(crate) fn image_count(&self) -> usize {
         self.core.modules.len().saturating_add(1)
@@ -120,7 +113,6 @@ impl Windows {
     /// 置いたイメージ (実行ファイルと DLL) の基底と大きさ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行ファイルと、置いた DLL の、基底と大きさ (バイト) @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     pub(crate) fn image_ranges(&self) -> Vec<(u32, u32)> {
         let mut ranges = vec![(self.core.image_base, self.core.image_size)];
@@ -131,7 +123,6 @@ impl Windows {
     /// 置いたイメージの名前と範囲、export の関数の名前を計測器へ伝える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行ファイルと置いた DLL の名前・基底・大きさと、その export の関数 (イメージの中を指すもの) の名前とアドレスを計測器へ伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     /// - 変える: meter
     pub(crate) fn name_images(&self, meter: &mut dyn Meter) {
@@ -148,7 +139,6 @@ impl Windows {
 /// 基底 `base` のイメージの export の関数の名前を計測器へ伝える (転送は除く)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 名前のある export のうち、イメージの中の位置を指すものの名前とアドレス (基底 + 位置) を計測器へ伝える
 /// - 変える: meter
 fn name_exports(meter: &mut dyn Meter, base: u32, exports: &Exports) {

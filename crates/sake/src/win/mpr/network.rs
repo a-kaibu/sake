@@ -21,7 +21,6 @@ pub static APIS: [Api; 1] = [
 const UNIVERSAL_NAME_INFO_LEVEL: u32 = 1;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: UNIVERSAL_NAME_INFO_LEVEL でない段、`C:\` で始まらない道筋、読めない道筋は `Unsupported`
 /// - 後: ERROR_NOT_CONNECTED を返して最後のエラーにも書く。入れ物と大きさの出力は変えない @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx

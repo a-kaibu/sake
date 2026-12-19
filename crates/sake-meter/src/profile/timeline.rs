@@ -22,7 +22,6 @@ use crate::event::{Gauge, Gauges, InputKind, Mark, Returned, Timed};
 /// 出来事の行にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `event` で始まる一行 ([`read`] が同じ出来事に読み戻す。名前の区切りの文字は `_` にする) @test(any_profile_is_read_back_as_written)
 #[must_use]
 pub fn write(timed: &Timed) -> String {
@@ -56,7 +55,6 @@ pub fn write(timed: &Timed) -> String {
 /// 出来事の行を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `event` で始まらない、知らない種類、値が読めない・足りない・多ければ `None`
 /// - 後: 時刻を添えた出来事 @test(any_profile_is_read_back_as_written) @test(a_broken_profile_names_its_line)
 #[must_use]
@@ -92,7 +90,6 @@ pub fn read(line: &str) -> Option<Timed> {
 /// `0x` の十六進を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `0x` で始まらないか、u32 の十六進でなければ `None`
 /// - 後: 値
 fn hex(text: &str) -> Option<u32> {
@@ -102,7 +99,6 @@ fn hex(text: &str) -> Option<u32> {
 /// 資源の量の欄 (全ての種類を順に) を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 欄の数か名前の順が [`Gauge::ALL`] と違う、値が読めなければ `None`
 /// - 後: 資源の量
 fn read_gauges(fields: &[&str]) -> Option<Gauges> {
@@ -123,7 +119,6 @@ fn read_gauges(fields: &[&str]) -> Option<Gauges> {
 /// API の呼び出しの欄を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: EAX と最後のエラーの片方だけが `-`、値が読めなければ `None`
 /// - 後: API の呼び出し
 fn read_call(api: &str, eax: &str, error: &str, args: &str, caller: &str) -> Option<Mark> {

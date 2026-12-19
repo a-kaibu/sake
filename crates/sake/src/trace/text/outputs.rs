@@ -12,7 +12,6 @@ use crate::trace::{FrameKey, ReplayError, SoundKey};
 /// 画面の行 (`frame` の後ろ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 画面の位置・大きさ・時刻・画素のバイト数・SHA-256 を空白で区切った語の列。`read_frame` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
 pub(super) fn frame(key: &FrameKey) -> String {
     format!("frame {} {} {} {} {} {} {} {}", key.window, key.left, key.top, key.width, key.height, key.at.nanos(), key.len, hex(&key.pixels))
@@ -21,7 +20,6 @@ pub(super) fn frame(key: &FrameKey) -> String {
 /// 音の行 (`sound` の後ろ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 音の種類 (open, play, close) と中身を空白で区切った語の列。`read_sound` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
 pub(super) fn sound(key: &SoundKey) -> String {
     match key {
@@ -33,7 +31,6 @@ pub(super) fn sound(key: &SoundKey) -> String {
 
 impl Words<'_> {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、32 バイトの 16 進でなければ誤り
     /// - 後: 次の語を SHA-256 として読んで返す
     /// - 変える: self.words
@@ -44,7 +41,6 @@ impl Words<'_> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 語が足りないか、16 ビットの符号無しの数でなければ誤り
     /// - 後: 次の語を数として読んで返す
     /// - 変える: self.words
@@ -58,7 +54,6 @@ impl Words<'_> {
 /// `frame` の後ろの語を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 数か SHA-256 の読めない語は誤り @test(the_text_format_is_refused_line_by_line)
 /// - 後: `frame` の書いた語の列を読んだ画面の形 @test(any_text_is_read_or_refused)
 /// - 変える: words
@@ -70,7 +65,6 @@ pub(super) fn read_frame(words: &mut Words<'_>) -> Result<FrameKey, ReplayError>
 /// `sound` の後ろの語を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 知らない音の種類、数か SHA-256 の読めない語は誤り @test(the_text_format_is_refused_line_by_line)
 /// - 後: `sound` の書いた語の列を読んだ音の形 @test(any_text_is_read_or_refused)
 /// - 変える: words

@@ -52,7 +52,6 @@ const HOBBY_LIMIT: i128 = 104;
 /// 飽和の加算。座標は通常の面では桁に余裕があるが、API 境界の整数でも安全性を崩さないため。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `a + b` の飽和値
 fn add(a: i128, b: i128) -> i128 {
     a.saturating_add(b)
@@ -61,7 +60,6 @@ fn add(a: i128, b: i128) -> i128 {
 /// 飽和の減算。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `a - b` の飽和値
 fn sub(a: i128, b: i128) -> i128 {
     a.saturating_sub(b)
@@ -70,7 +68,6 @@ fn sub(a: i128, b: i128) -> i128 {
 /// 飽和の乗算。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `a × b` の飽和値
 fn mul(a: i128, b: i128) -> i128 {
     a.saturating_mul(b)
@@ -79,7 +76,6 @@ fn mul(a: i128, b: i128) -> i128 {
 /// 飽和の符号反転。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `-a` の飽和値
 fn neg(a: i128) -> i128 {
     a.saturating_neg()
@@ -114,7 +110,6 @@ fn vertex(pen: &[(i32, i32)], index: usize) -> Pt {
 /// 半画素 (8/16) の格子へ、0 から遠い側へ丸める。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 最も近い 8 の倍数。ちょうど半分なら 0 から遠い側
 fn half_pixel(value: i128) -> i128 {
     let magnitude = floor_div(add(value.saturating_abs(), 4), 8);
@@ -157,7 +152,6 @@ fn draw_vertices(pen: &[(i32, i32)], dx: i128, dy: i128) -> (usize, usize) {
 /// usize の飽和加算。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `a + b` の飽和値
 fn add_usize(a: usize, b: usize) -> usize {
     a.saturating_add(b)
@@ -428,7 +422,6 @@ impl Outliner {
     /// 点へずれを足した頂点を並べる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `points` に頂点を足す
     /// - 変える: self
     fn push(&mut self, p: Pt, v: Pt) {
@@ -638,7 +631,6 @@ impl Outliner {
     /// たまった頂点をひとつの閉じた輪郭として出す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 連続した重複と末尾の始点の繰り返しを除き、3 頂点以上なら `out` へ足す
     /// - 変える: self
     fn flush(&mut self) {

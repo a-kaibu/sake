@@ -38,7 +38,6 @@ pub struct Mci {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL か読めないか MAX_PATH を超える命令、通知のウィンドウ、測っていない命令や語、装置の種類の名前、大きさ 0 の答えの入れ物、書けない答えの入れ物は `Unsupported`
 /// - 後: 開いていない別名への stop・close・status は MCIERR_INVALID_DEVICE_NAME。答えの入れ物があれば初めのバイトを 0 にする。プロセスで初めての呼び出しだけが最後のエラーを 0 にする @test(sake::guests mcistring::the_default_host_matches_windows)
 /// - 変える: ctx

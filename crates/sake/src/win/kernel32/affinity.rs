@@ -34,7 +34,6 @@ const ALL_ACCESS: u32 = 0x001F_FFFF;
 const QUERY_INFORMATION: u32 = 0x400;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: PROCESS_ALL_ACCESS の外の権利と、スレッドの ID を渡されたら `Unsupported`。ハンドルが尽きれば `Limit`
 /// - 後: 自分のプロセスの ID なら (継承の指定に関わらず) 権利を覚えたハンドルを返し、最後のエラーを変えない。他の ID (0 を含む) は ERROR_INVALID_PARAMETER で NULL (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -55,7 +54,6 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: PROCESS_QUERY_INFORMATION の無いプロセスのハンドル、レジストリのキーのハンドル、書けない出力先なら `Unsupported`
 /// - 後: 現在のプロセスの疑似ハンドルか開いたプロセスのハンドルなら、プロセスとシステムのマスク (ともに [`PROCESSORS`]) を書いて TRUE で最後のエラーを変えない。他のハンドル (スレッドの疑似ハンドル・閉じたハンドルを含む) は ERROR_INVALID_HANDLE で FALSE、出力先は書かない (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -79,7 +77,6 @@ fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_o
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 終わったスレッド、スレッドでないハンドルに割り当てられないマスク、現在のプロセスの疑似ハンドル、レジストリのキーのハンドルなら `Unsupported`。スレッドの状態が無ければ内部の不変条件の違反
 /// - 後: 動いているスレッド (止まっているもの・自分の疑似ハンドルを含む) に [`PROCESSORS`] の中の 0 でないマスクなら、前のマスク (始めは [`PROCESSORS`]) を返して覚え、最後のエラーを変えない。0 か外のビットを含むマスクは ERROR_INVALID_PARAMETER で 0 (マスクは変えない)。スレッドでないハンドルは ERROR_INVALID_HANDLE で 0 (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
 /// - 変える: ctx

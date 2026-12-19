@@ -73,7 +73,6 @@ impl Span {
     /// バイト数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: Eight は 8、Sixteen は 16 @test(sse_blocks_match_the_reference)
     #[must_use]
     pub const fn bytes(self) -> u32 {
@@ -86,7 +85,6 @@ impl Span {
     /// 32 ビットの欄の数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: Eight は 2、Sixteen は 4 @test(sse_blocks_match_the_reference)
     #[must_use]
     pub const fn lanes(self) -> u8 {
@@ -110,7 +108,6 @@ impl Chunk {
     /// 欄の値 (下位の欄から)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 欄の値の並び (Eight は二つ、Sixteen は四つ) @test(sse_blocks_match_the_reference)
     #[must_use]
     pub const fn lanes(&self) -> &[Value] {
@@ -123,7 +120,6 @@ impl Chunk {
     /// 大きさ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: Eight は Span::Eight、Sixteen は Span::Sixteen @test(sse_blocks_match_the_reference)
     #[must_use]
     pub const fn span(&self) -> Span {
@@ -136,7 +132,6 @@ impl Chunk {
     /// 欄の値を `map` で置き換えた値 (大きさは同じ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 同じ大きさで、欄ごとに `map` を通した値 @test(simplify_and_dedupe_are_equivalent_on_sse_blocks)
     #[must_use]
     pub fn map(self, map: impl Fn(Value) -> Value) -> Chunk {
@@ -170,7 +165,6 @@ impl Arith {
     /// sake-cpu の同じ演算 (参照実行器と SSA の実行が共に `Sse::scalar` で計算する)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 同じ名前の sake_cpu::inst::sse::Float の演算 @test(sse_blocks_match_the_reference)
     #[must_use]
     pub const fn op(self) -> sake_cpu::inst::sse::Float {

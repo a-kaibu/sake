@@ -85,7 +85,6 @@ pub(crate) const DOUBLE: Format = Format {
 /// 評価する。桁あふれは比べる値を変え、比べ方が失敗する)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 形 `format` の定数が、仮数と指数 (`width` ビット) のビット数から決まる値と全て合うとき `true`
 const fn consistent(format: &Format, width: u32) -> bool {
     format.sign == format.fraction.wrapping_add(width)
@@ -118,7 +117,6 @@ impl Size {
     /// 形式の定数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 単精度なら [`SINGLE`]、倍精度なら [`DOUBLE`] @test(ieee_arithmetic_matches_the_reference_cases)
     const fn format(self) -> &'static Format {
         match self {
@@ -159,7 +157,6 @@ pub struct Ieee {
 
 impl Ieee {
     /// # 契約
-    /// - 前: なし
     /// - 後: ビット `bits`、例外 `raised`、小さすぎず、丸めで変わらない @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub const fn exact(bits: u64, raised: Exceptions) -> Ieee {
@@ -254,7 +251,6 @@ struct Unpacked {
 /// 形式 `format` のビット `bits` を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 符号と値の種類と値 (有限なら正規化した仮数と偏らない指数)、非正規化数を値として読んだか。DAZ なら非正規化数は同じ符号の 0 @test(ieee_arithmetic_matches_the_reference_cases)
 fn unpack(format: &Format, bits: u64, daz: bool) -> Unpacked {
     let negative = (bits >> format.sign) & 1 != 0;
@@ -279,7 +275,6 @@ fn unpack(format: &Format, bits: u64, daz: bool) -> Unpacked {
 /// 形式 `format` の不定値 (負の静かな NaN)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 符号が 1、指数が全て 1、仮数が静かな NaN の印だけのビット @test(ieee_arithmetic_matches_the_reference_cases)
 const fn indefinite(format: &Format) -> u64 {
     (1u64 << format.sign) | (format.top << format.fraction) | format.quiet
@@ -288,7 +283,6 @@ const fn indefinite(format: &Format) -> u64 {
 /// 形式 `format` の、符号 `negative` の無限大。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 符号 `negative`、指数が全て 1、仮数が 0 のビット
 const fn infinity(format: &Format, negative: bool) -> u64 {
     (if negative { 1u64 << format.sign } else { 0 }) | (format.top << format.fraction)
@@ -321,7 +315,6 @@ fn finish(format: &Format, mode: Mode, negative: bool, exponent: i32, significan
 /// 静かにした値。どちらかが信号を出す NaN なら無効な演算)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: どちらも NaN でなければ `None`
 /// - 後: 一つ目が NaN なら一つ目、そうでなければ二つ目を静かにしたビットと、信号を出す NaN があれば無効な演算 @test(ieee_arithmetic_matches_the_reference_cases)
 fn nans(format: &Format, a: u64, x: Unpacked, b: u64, y: Unpacked) -> Option<Ieee> {
@@ -337,7 +330,6 @@ fn nans(format: &Format, a: u64, x: Unpacked, b: u64, y: Unpacked) -> Option<Iee
 /// 二つのオペランドのどちらかを非正規化数として読んだら DE。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: どちらかを非正規化数として読んだなら DE、そうでなければ例外なし
 const fn denormals(x: Unpacked, y: Unpacked) -> Exceptions {
     if x.denormal || y.denormal { Exceptions::DENORMAL } else { Exceptions::NONE }
@@ -347,7 +339,6 @@ const fn denormals(x: Unpacked, y: Unpacked) -> Exceptions {
 /// 足す (無効な演算と 0 による除算は DE を伴わない。実 CPU で確かめた)。`flip` なら二つ目の符号を変えて読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: どちらかが NaN なら [`nans`] の結果、そうでなければ `body` の結果に、無効な演算・0 による除算でなく非正規化数を読んでいれば DE を足したもの @test(ieee_arithmetic_matches_the_reference_cases)
 fn pair(size: Size, a: u64, b: u64, mode: Mode, flip: bool, body: impl FnOnce(&Format, Unpacked, Unpacked) -> Ieee) -> Ieee {
     let format = size.format();
@@ -365,7 +356,6 @@ fn pair(size: Size, a: u64, b: u64, mode: Mode, flip: bool, body: impl FnOnce(&F
 /// 結果に DE を足す (無効な演算と 0 による除算なら足さない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `result` が無効な演算か 0 による除算を含めば `result`、そうでなければ例外に `denormal` を足したもの
 fn with_denormals(result: Ieee, denormal: Exceptions) -> Ieee {
     if result.raised.contains(Exceptions::INVALID) || result.raised.contains(Exceptions::ZERO_DIVIDE) {
@@ -378,7 +368,6 @@ fn with_denormals(result: Ieee, denormal: Exceptions) -> Ieee {
 /// `a + b` (`subtract` なら `a - b`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 和 (差) を正しく丸めた値と例外 (SSE の ADDSS・ADDSD・SUBSS・SUBSD と同じ)。∞ - ∞ は不定値と無効な演算、ちょうど 0 になる和は最も近い値・正・0 の方向の丸めで +0、負の方向で -0 @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
 pub fn add(size: Size, a: u64, b: u64, subtract: bool, mode: Mode) -> Ieee {
@@ -414,7 +403,6 @@ pub fn add(size: Size, a: u64, b: u64, subtract: bool, mode: Mode) -> Ieee {
 /// `value >> count` で、外へ出たビットを最下位へ寄せる (128 ビット)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value >> count` に、外へ出たビットが一つでも 1 なら最下位を 1 にした値。`count` が 128 以上なら `value` が 0 でないかだけ
 const fn jam128(value: u128, count: u32) -> u128 {
     if count == 0 {
@@ -431,7 +419,6 @@ const fn jam128(value: u128, count: u32) -> u128 {
 /// `a × b`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 積を正しく丸めた値と例外 (SSE の MULSS・MULSD と同じ)。0 × ∞ は不定値と無効な演算 @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
 pub fn mul(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
@@ -451,7 +438,6 @@ pub fn mul(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
 /// `a ÷ b`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 商を正しく丸めた値と例外 (SSE の DIVSS・DIVSD と同じ)。0 ÷ 0 と ∞ ÷ ∞ は不定値と無効な演算、0 でない有限の値 ÷ 0 は ∞ と 0 による除算 @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
 pub fn div(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
@@ -482,7 +468,6 @@ pub fn div(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
 /// `a` の平方根。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 平方根を正しく丸めた値と例外 (SSE の SQRTSS・SQRTSD と同じ)。-0 は -0、負の値 (0 を除く) は不定値と無効な演算、NaN は静かにして返す (信号を出す NaN なら無効な演算) @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
 pub fn sqrt(size: Size, a: u64, mode: Mode) -> Ieee {
@@ -514,7 +499,6 @@ pub fn sqrt(size: Size, a: u64, mode: Mode) -> Ieee {
 /// DAZ を当てたビット (非正規化数を同じ符号の 0 にする)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `daz` で `bits` が非正規化数なら同じ符号の 0、それ以外は `bits` @test(ieee_arithmetic_matches_the_reference_cases)
 const fn zeroed(format: &Format, bits: u64, daz: bool) -> u64 {
     if daz && (bits >> format.fraction) & format.top == 0 { bits & (1u64 << format.sign) } else { bits }
@@ -523,7 +507,6 @@ const fn zeroed(format: &Format, bits: u64, daz: bool) -> u64 {
 /// 二つの値の比較 (COMISS・UCOMISS・CMPSS の述語の元)。`signaling` なら静かな NaN でも無効な演算。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 順序 (どちらかが NaN なら `None`、+0 と -0 は等しい) と例外 (信号を出す NaN か、`signaling` で NaN があれば無効な演算。NaN が無く非正規化数を読めば DE) @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
 pub fn compare(size: Size, a: u64, b: u64, signaling: bool, daz: bool) -> (Option<Ordering>, Exceptions) {
@@ -565,7 +548,6 @@ pub fn compare(size: Size, a: u64, b: u64, signaling: bool, daz: bool) -> (Optio
 /// MINSS・MAXSS (`max` なら大きい方)。どちらかが NaN か、どちらも 0 なら二つ目をそのまま返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 小さい方 (`max` なら大きい方) のビット (DAZ を当てた後)。どちらかが NaN か、どちらも 0 (符号によらず) なら二つ目。NaN があれば無効な演算、NaN が無く非正規化数を読めば DE @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
 pub fn min_max(size: Size, a: u64, b: u64, max: bool, daz: bool) -> Ieee {
@@ -583,7 +565,6 @@ pub fn min_max(size: Size, a: u64, b: u64, max: bool, daz: bool) -> Ieee {
 /// 大きさ `from` の値を大きさ `to` へ (CVTSS2SD・CVTSD2SS)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値を `to` へ正しく丸めた値と例外。NaN は静かにして内容の上位のビットを残す (信号を出す NaN なら無効な演算) @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
 pub fn convert(from: Size, to: Size, bits: u64, mode: Mode) -> Ieee {
@@ -608,7 +589,6 @@ pub fn convert(from: Size, to: Size, bits: u64, mode: Mode) -> Ieee {
 /// 符号つき整数から (CVTSI2SS・CVTSI2SD)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` を大きさ `size` へ正しく丸めた値と例外 (0 は +0) @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
 pub fn from_int(size: Size, value: i64, mode: Mode) -> Ieee {
@@ -623,7 +603,6 @@ pub fn from_int(size: Size, value: i64, mode: Mode) -> Ieee {
 /// 符号つきの 32 ビットの整数へ (CVTSS2SI・CVTSD2SI、`truncate` なら CVTTSS2SI・CVTTSD2SI)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値を方向 (`truncate` なら 0 の方向) で整数へ丸めたビットと例外 (不正確なら PE)。NaN・∞・範囲の外は整数の不定値 0x8000_0000 と無効な演算 @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
 pub fn to_int(size: Size, bits: u64, mode: Mode, truncate: bool) -> (u32, Exceptions) {

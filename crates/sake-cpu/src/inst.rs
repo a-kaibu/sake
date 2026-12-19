@@ -33,7 +33,6 @@ impl AddrSize {
     /// 実効アドレスに掛けるマスク。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 32 ビットなら 0xFFFF_FFFF、16 ビットなら 0xFFFF @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
     pub const fn mask(self) -> u32 {
@@ -46,7 +45,6 @@ impl AddrSize {
     /// 番地を数えるレジスタ (ESI・EDI・ECX・EBX) のこの幅の部分。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 32 ビットなら `reg` の全体、16 ビットなら下位 16 ビット @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
     pub const fn reg(self, reg: Reg) -> RegRef {
@@ -115,7 +113,6 @@ impl Alu {
     /// 命令の中の 3 ビットの番号から決める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 3 ビットの番号 `bits & 7` の演算 (0 ADD、1 OR、2 ADC、3 SBB、4 AND、5 SUB、6 XOR、7 CMP) @test(any_bytes_agree_with_iced)
     #[must_use]
     pub const fn from_bits(bits: u8) -> Alu {
@@ -256,7 +253,6 @@ impl StrOp {
     /// 回ごとに (ESI, EDI) を進めるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 回ごとに (ESI, EDI) を進めるか (MOVS・CMPS は両方、STOS・SCAS は EDI だけ、LODS は ESI だけ) @test(the_reference_interpreter_matches_the_real_cpu)
     #[must_use]
     pub const fn pointers(self) -> (bool, bool) {
@@ -271,7 +267,6 @@ impl StrOp {
     /// REPNE なら 0。それ以外は ZF を見ない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 比べる命令でないか、繰り返さないなら `None` (ZF を見ない)
     /// - 後: 繰り返しを続けるための ZF の値 (比べる命令の REP なら 1、REPNE なら 0) @test(the_reference_interpreter_matches_the_real_cpu)
     #[must_use]
@@ -289,7 +284,6 @@ impl Op {
     /// 失敗も書き込みの失敗として報せる (guest/addr16.golden の bts.far)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 演算の宛先 (CMP を除く)・単項・シフト・二重シフト・BTS・BTR・BTC・XCHG・XADD・CMPXCHG がメモリなら `true` @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
     pub const fn writes_back_memory(self) -> bool {

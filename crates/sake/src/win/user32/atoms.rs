@@ -55,7 +55,6 @@ enum Key {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: MAKEINTATOM(0)、整数のアトムの形の名前、名前の誤り、[`read_atom_name`] の拒む名前なら `api` の `Unsupported`
 /// - 後: MAKEINTATOM はアトム、他は名前 @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -78,7 +77,6 @@ fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Key,
 /// SetPropA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`key`] の拒む名前、アトムの番号が尽きれば `End`
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。名前ならグローバルのアトムを足し、そのアトムのプロパティのデータを置き換えるか足して TRUE (最後のエラーは変えない) @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -108,7 +106,6 @@ fn set_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name, data): (u32, u32, u32)) 
 /// GetPropA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`key`] の拒む名前なら `End`
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。表に無い名前は ERROR_FILE_NOT_FOUND で 0。他はそのアトムのプロパティのデータ (無ければ 0。最後のエラーは変えない) @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -135,7 +132,6 @@ fn get_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Result<R
 /// RemovePropA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無いウィンドウ、[`key`] の拒む名前、表に無い名前、アトムで付けたプロパティを名前で外すこと、名前で付けたプロパティをアトムで外すことなら `End`
 /// - 後: そのアトムのプロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外したならグローバルのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -168,7 +164,6 @@ fn remove_prop_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, name): (u32, u32)) -> Resul
 /// 壊したウィンドウのプロパティのうち、名前で付けたものの分だけグローバルのアトムの参照の数を減らす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: atoms
 pub(crate) fn release_props(atoms: &mut crate::win::kernel32::atoms::Atoms, props: &[Prop]) {
@@ -182,7 +177,6 @@ pub(crate) fn release_props(atoms: &mut crate::win::kernel32::atoms::Atoms, prop
 /// RegisterWindowMessageA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: MAKEINTATOM、256 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
 /// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -196,7 +190,6 @@ fn register_window_message_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Re
 /// 空の名前は最後のエラーを変えずに 0。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: RegisterWindowMessageA と同じ
 /// - 後: RegisterWindowMessageA と同じ番号 @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -209,7 +202,6 @@ fn register_clipboard_format_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> 
 /// RegisterWindowMessageA と RegisterClipboardFormatA の共通の登録。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: MAKEINTATOM、256 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
 /// - 後: 空の名前は 0 (最後のエラーは変えない)。大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx

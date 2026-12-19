@@ -11,7 +11,6 @@ use super::{Hwnd, User};
 /// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC を作れなければ `Limit(Objects)`
 /// - 後: 新しいウィンドウの DC @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -24,7 +23,6 @@ pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region)
 /// 画面の DC を gdi32 に作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC を作れなければ `Limit(Objects)`
 /// - 後: 新しい画面の DC @test(sake::guests screen::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -37,7 +35,6 @@ pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, User>) -> Result<Hgdi, End> {
 /// `dc` が画面の DC か。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: gdi32 の画面の DC なら真 @test(sake::guests screen::the_default_host_matches_windows)
 pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
     ctx.view().gdi32.is_screen(dc)
@@ -46,7 +43,6 @@ pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
 /// DC を gdi32 から消す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: DC が無い。あって消したなら真 @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 #[must_use]
@@ -58,7 +54,6 @@ pub(super) fn remove_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) -> bool {
 /// ウィンドウの DC の描ける範囲を `system` にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
 /// - 後: DC の描ける範囲が `system` @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -72,7 +67,6 @@ pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, system: Regio
 /// 大域のアトムの表 (kernel32) に名前を足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 名前のアトム (あれば参照を一つ増やす)。番号か参照の数が尽きれば `None` @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -84,7 +78,6 @@ pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> 
 /// 大域のアトムの表 (kernel32) で名前を探す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無ければ `None`
 /// - 後: 名前のアトム @test(the_atoms_scenario_translated_matches_windows)
 pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
@@ -94,7 +87,6 @@ pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
 /// 大域のアトムの表 (kernel32) のアトムの参照を一つ減らす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 参照が減る。0 になれば消える @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
 pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
@@ -105,7 +97,6 @@ pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
 /// 壊したウィンドウのプロパティの、名前で付けたものの大域のアトムを放す ([`super::atoms::release_props`])。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
 pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::Prop]) {
@@ -116,7 +107,6 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::
 /// gdi32 の DC `dc` でクライアント (`width` × `height`) をブラシ `brush` で塗る (WM_ERASEBKGND の既定の処理)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`crate::win::gdi32::erase_background`] の拒むもの
 /// - 後: [`crate::win::gdi32::erase_background`] と同じ @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx

@@ -36,7 +36,6 @@ const TRUNCATE_EXISTING: u32 = 5;
 /// 開き方の指定 (`dwCreationDisposition`) を記憶域の開き方にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING 以外なら `None` @test(every_disposition_has_one_meaning)
 /// - 後: 記憶域の作り方と切り詰めるか @test(every_disposition_has_one_meaning)
 fn disposition(value: u32) -> Option<(Create, bool)> {
@@ -51,7 +50,6 @@ fn disposition(value: u32) -> Option<(Create, bool)> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `create_file` の拒むもの
 /// - 後: `create_file` の答え (名前は既定の ANSI コードページ)
 /// - 変える: ctx
@@ -61,7 +59,6 @@ fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: CreateFileA と同じ (名前は UTF-16。対にならないサロゲートも)
 /// - 後: CreateFileA と同じ @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -73,7 +70,6 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
 /// A 版か W 版の CreateFile。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、FILE_ATTRIBUTE_NORMAL 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、`read_path_in` の拒む名前なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
 /// - 後: SECURITY_ATTRIBUTES は NULL と同じに扱う (guest/filesec.golden)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx

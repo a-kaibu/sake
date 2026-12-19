@@ -26,7 +26,6 @@ pub struct Shown {
 /// そうでなければ PAGE_WRITECOPY 0x08)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 実行を許せば 0x80、そうでなければ 0x08 @test(sake::guests imgwrite::the_default_host_matches_windows)
 #[must_use]
 pub const fn copy_protect(prot: Prot) -> u32 {
@@ -48,7 +47,6 @@ impl Image {
     /// `index` 番目のページがまだ書いていない写しか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: そのページのビットが立っているか (表の外は偽)
     fn has(&self, index: usize) -> bool {
         self.unwritten.get(index / 64).is_some_and(|word| word >> (index % 64) & 1 != 0)
@@ -79,7 +77,6 @@ impl Copies {
     /// 実体 `backing` の `offset` から `len` バイトへ書いた。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 範囲にかかるページは書いていない写しでない @test(sake::guests imgwrite::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows)
     /// - 変える: self.images
     pub fn wrote(&mut self, backing: BackingId, offset: u64, len: usize) {
@@ -116,7 +113,6 @@ impl Copies {
     /// `process` のページを全て忘れる (プロセスのアドレス空間が無くなった)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `process` のイメージが表に無い @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 変える: self.images
     pub fn forget(&mut self, process: ProcessId) {
@@ -127,7 +123,6 @@ impl Copies {
 /// イメージの表が覚えられるページの数 (ビットの数)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ビットの並びの長さの 64 倍 (上限で止まる)
 fn pages(image: &Image) -> u32 {
     u32::try_from(image.unwritten.len().saturating_mul(64)).unwrap_or(u32::MAX)

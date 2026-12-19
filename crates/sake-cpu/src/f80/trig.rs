@@ -102,7 +102,6 @@ impl F80 {
     /// 三角関数。NaN・受け付けない形・無限大は全ての結果を同じ値 (静かな NaN か不定値) にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: |x| ≥ 2^63 の有限の値は範囲の外。無限大と受け付けない形は無効な演算と不定値、SNaN は無効な演算と静かにした NaN、静かな NaN はそのまま。0 は sin・tan が同じ符号の 0、cos が 1 (どれも厳密)。|x| < 2^-68 は丸めの方向によらず sin・tan が x、cos が 1 で不正確 (非正規化数の x は DE と UE、擬似非正規化数は正規化した形で DE、cos は DE)。他は簡約した引数について正しく丸めた値 (精度の制御は効かず常に 64 ビットの仮数。実機と同じ。不正確、非正規化数のオペランドは DE)。二つ目の値は FSINCOS の cos と FPTAN の 1 (一つの値の関数では一つ目と同じ) @test(trig_matches_the_host_libm_within_an_ulp) @test(small_zero_and_huge_arguments_follow_the_measured_rules)
     #[must_use]
     pub fn trig(self, function: Function, rounding: Rounding) -> Trig {

@@ -46,7 +46,6 @@ use crate::{Repo, Report, Rule};
 /// 条件付きの腕で、借りた中身を写す行 (`        Some(metric) if metric.first <= index => *metric,`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 字下げの後に「Some(名前) if」で始まり「=> *名前,」で終わる行か
 fn guarded_copy(line: &str) -> bool {
     let body = line.trim_start();
@@ -64,7 +63,6 @@ const PATTERNS: [(&str, &str); 2] = [
 /// 変数へ入れ直す、`?` で抜ける呼び出しへの match の行 (`    at = match f(..)? {`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 字下げの後に「名前 = match」で始まり「? {」で終わる行か
 fn reassigned_match(line: &str) -> bool {
     let body = line.trim_start();
@@ -75,7 +73,6 @@ fn reassigned_match(line: &str) -> bool {
 /// 借りたスライスを配列の形で分ける行 (`    let [a, b] = *x.words else {`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 字下げの後に「let [」で始まり、「] = *」を含み「else {」で終わる行か
 fn sliced_array(line: &str) -> bool {
     let body = line.trim_start();
@@ -85,7 +82,6 @@ fn sliced_array(line: &str) -> bool {
 /// match の腕の中の、組を並べた配列を回す for 文の行で、その本体に入れ子の for 文があるもの。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `lines[at]` が「for (」で始まり「) in [(」を含む行で、すぐ外の字下げの浅い行が「=> {」で終わり、
 ///   同じ字下げの閉じ括弧までに字下げの深い for 文の行があるか
 fn nested_tuple_loop(lines: &[&str], at: usize) -> bool {
@@ -119,7 +115,6 @@ fn nested_tuple_loop(lines: &[&str], at: usize) -> bool {
 /// `名前.flat_map(` を続ける。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 該当する行の位置 (0 から) の並び
 fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
     let mut names: Vec<&str> = Vec::new();

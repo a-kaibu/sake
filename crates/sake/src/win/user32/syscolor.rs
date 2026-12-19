@@ -15,7 +15,6 @@ pub static APIS: [Api; 1] = [
 ];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 表の番号なら測った色を返して最後のエラーは変えない。表の外 (負も) は ERROR_INVALID_PARAMETER で 0 @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx

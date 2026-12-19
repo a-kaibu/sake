@@ -48,7 +48,6 @@ impl Name {
     /// NULL と空の名前を名前の無いものとして、名前を返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: `Text` ならその名前、他は None
     /// - 変える: なし
@@ -64,7 +63,6 @@ impl Name {
 /// `api` の名前の引数 `name` を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない名前、MAX_PATH を超える名前、バックスラッシュを含む名前 (名前空間) は `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: NULL・空・名前 @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: env
@@ -112,7 +110,6 @@ impl Objects {
     /// 名前 `name` のオブジェクト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: 名前の表にあればそのオブジェクト (種類つき)、無ければ None @test(sake::guests namedmutex::the_default_host_matches_windows)
     /// - 変える: なし

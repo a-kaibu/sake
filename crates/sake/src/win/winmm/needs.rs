@@ -22,7 +22,6 @@ pub(super) enum Service {
 /// `service` の入口から始まるスレッドを引数 `parameter` で作り、そのスレッドを起こす資源 (消費する印) も作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 入口を置けなければ `Unsupported`、資源かスレッドを作れなければ `Limit`
 /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -39,7 +38,6 @@ pub(super) fn spawn_service(ctx: &mut Ctx<'_, '_, Winmm>, service: Service, para
 /// ウィンドウ `hwnd` があるか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: user32 にウィンドウ `hwnd` があれば `true`
 /// - 変える: なし
@@ -50,7 +48,6 @@ pub(super) fn window_exists(ctx: &Ctx<'_, '_, Winmm>, hwnd: Hwnd) -> bool {
 /// ウィンドウ `hwnd` の持ち主のスレッドへ、今の時刻とカーソルの位置でメッセージを積む。無いウィンドウなら何もしない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: ウィンドウがあれば持ち主のスレッドの列の終わりに (`hwnd`, `message`, `wparam`, `lparam`) が積まれる
 /// - 変える: ctx

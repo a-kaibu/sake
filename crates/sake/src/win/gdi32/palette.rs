@@ -37,7 +37,6 @@ const OBJECT_LEN: u32 = 2;
 const MEASURED_OBJECT: u32 = 124;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない LOGPALETTE、1025 より多い項目なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。他は項目をそのまま持つ論理パレットを作り、ハンドルを返す @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -64,7 +63,6 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Repl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: パレットでない GDI のオブジェクト、NULL の出力先で 0 でない始め、項目の数より後の始め、書けない出力先なら `End`
 /// - 後: GDI のオブジェクトでないハンドル (消したパレットなど) は 0 と ERROR_INVALID_HANDLE。出力先が NULL なら項目の数。他は `start` からの項目を `count` 個まで (項目の終わりまで) 書いてその数を返す。最後のエラーは変えない @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -99,7 +97,6 @@ fn get_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, out):
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、ウィンドウの DC、パレットでないなら `End`
 /// - 後: DC の選ぶパレットを `palette` にし、前に選んでいたパレットを返す (bForceBackground に関わらず。最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -119,7 +116,6 @@ fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (u32, u32, u32))
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: パレットでない GDI のオブジェクト、読めない項目なら `End`
 /// - 後: GDI のオブジェクトでないハンドルは 0 と ERROR_INVALID_HANDLE。他は始めの位置から項目を書き換え、パレットの終わりまでに収まった数を返す (終わりを超える分は書かない)。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -154,7 +150,6 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、ウィンドウの DC、既定でないビットマップを選んだメモリ DC なら `End`
 /// - 後: 32 ビットの画面の DC と既定のビットマップのメモリ DC は、何も対応づけずに 0 を返す (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: なし
@@ -173,7 +168,6 @@ fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, E
 /// GetObjectA のパレット: 項目の数を WORD で書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 124 より大きい大きさ、出力先が NULL で 0 と 2 でない大きさ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら 2。大きさが 2 より小さければ何も書かずに 0。他は項目の数を WORD で書いて 2 (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -199,7 +193,6 @@ pub(super) fn palette_object(ctx: &mut Ctx<'_, '_, Gdi>, entries: &[u32], size: 
 /// 項目の数。作れる項目は 1025 個までなので u16 に収まる (収まらなければ u16 の最大で止まる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `entries` の長さ (u16 の最大で止まる) @test(the_palette_scenario_translated_matches_windows)
 fn count_of(entries: &[u32]) -> u16 {
     entries.iter().fold(0, |count: u16, _| count.saturating_add(1))

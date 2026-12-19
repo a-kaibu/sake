@@ -16,7 +16,6 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: TEB を読めなければ `End`
 /// - 後: 呼んだスレッドの最後のエラー
 /// - 変える: ctx
@@ -26,7 +25,6 @@ fn get_last_error(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End>
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: TEB へ書けなければ `End`
 /// - 後: 最後のエラーを `code` にして 0
 /// - 変える: ctx

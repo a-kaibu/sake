@@ -29,7 +29,6 @@ impl Depth {
     /// BITMAPINFOHEADER の biBitCount から。扱わない数なら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 1・4・8・16・24・32 以外なら `None` @test(depths_name_their_bits)
     /// - 後: そのビット数の形式 @test(depths_name_their_bits)
     #[must_use]
@@ -48,7 +47,6 @@ impl Depth {
     /// 一画素のビット数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 1・4・8・16・24・32 (`from_bits` の逆) @test(depths_name_their_bits)
     #[must_use]
     pub const fn bits(self) -> u16 {
@@ -65,7 +63,6 @@ impl Depth {
     /// 一画素のバイト数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ビット数の 8 分の 1 @test(depths_name_their_bits)
     #[must_use]
     pub const fn bytes(self) -> usize {
@@ -81,7 +78,6 @@ impl Depth {
     /// 画素がバイトの境に揃わない形式 (1・4 ビット) なら真。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 一画素のビット数が 8 を割り切らない (8 未満の) 形式なら真 @test(depths_name_their_bits)
     #[must_use]
     pub const fn packed(self) -> bool {
@@ -91,7 +87,6 @@ impl Depth {
     /// 生の画素の値のうち、メモリに書くビット。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 一画素のバイト数の幅の、全てのビットが立った値
     const fn mask(self) -> u32 {
         match self {
@@ -107,7 +102,6 @@ impl Depth {
     /// 色マスク。色表の番号の形式なら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 色表の番号の形式なら `None` @test(colors_round_trip)
     /// - 後: 16 ビットは 5-5-5 か 5-6-5、24・32 ビットは 8-8-8、色表の番号は `None` @test(colors_round_trip)
     #[must_use]
@@ -138,7 +132,6 @@ impl Quad {
     /// メモリの 4 バイトから。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 青・緑・赤・予約の順の 4 バイトの色 @test(depths_name_their_bits)
     #[must_use]
     pub const fn from_bytes([blue, green, red, reserved]: [u8; 4]) -> Quad {
@@ -148,7 +141,6 @@ impl Quad {
     /// メモリの 4 バイト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 青・緑・赤・予約の順の 4 バイト (`from_bytes` の逆) @test(depths_name_their_bits)
     #[must_use]
     pub const fn bytes(self) -> [u8; 4] {
@@ -156,7 +148,6 @@ impl Quad {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 予約のバイトを除いた赤・緑・青
     const fn rgb(self) -> Rgb {
         Rgb { red: self.red, green: self.green, blue: self.blue }
@@ -178,7 +169,6 @@ impl Rgb {
     /// COLORREF から。上の 8 ビットが 0 でなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 上の 8 ビットが 0 でなければ `None` @test(depths_name_their_bits)
     /// - 後: 下から赤・緑・青のバイトの色 @test(colors_round_trip)
     #[must_use]
@@ -190,7 +180,6 @@ impl Rgb {
     /// COLORREF (0x00BBGGRR)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 0x00BBGGRR (`from_colorref` の逆) @test(colors_round_trip)
     #[must_use]
     pub fn colorref(self) -> u32 {
@@ -201,7 +190,6 @@ impl Rgb {
     /// 小さい番号。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 色表が空なら `None` @test(the_nearest_color_is_nearest)
     /// - 後: 赤・緑・青の差の二乗の和が最も小さく、同じなら最も小さい番号 @test(the_nearest_color_is_nearest)
     #[must_use]
@@ -218,7 +206,6 @@ impl Rgb {
 /// 色を `depth` の生の画素にする。8 ビットは `palette` の最も近い色の番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 8 ビットで色表が空なら `None` @test(colors_round_trip)
 /// - 後: 8 ビットは最も近い色の番号、16 ビットは各色の上の 5 ビットの x555、24・32 ビットは 0x00RRGGBB @test(colors_round_trip)
 #[must_use]
@@ -237,7 +224,6 @@ pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
 /// 上の 1 ビット (16 ビット) は色に含めない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 8 ビットで色表の外の番号なら `None` @test(colors_round_trip)
 /// - 後: 8 ビットは色表の色、16 ビットは 5 ビットを広げた色、24・32 ビットは下の 3 バイトの色。形式の幅の外のビットは見ない @test(depths_name_their_bits)
 #[must_use]
@@ -258,7 +244,6 @@ pub(super) const SRCCOPY: u8 = 0xCC;
 /// ビットごとに適用する。番号の第 (p<<2 | s<<1 | d) ビットが結果のビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ビットごとに、番号の第 (p<<2 | s<<1 | d) ビットを結果のビットにした値 @test(rop3_matches_the_named_operations)
 #[must_use]
 pub fn rop3(code: u8, p: u32, s: u32, d: u32) -> u32 {
@@ -279,7 +264,6 @@ pub fn rop3(code: u8, p: u32, s: u32, d: u32) -> u32 {
 /// ROP の番号が転送元を使うか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 転送元のビットを替えると結果の変わる番号なら真 @test(rop3_matches_the_named_operations)
 #[must_use]
 pub const fn uses_source(code: u8) -> bool {
@@ -289,7 +273,6 @@ pub const fn uses_source(code: u8) -> bool {
 /// ROP の番号がブラシを使うか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ブラシのビットを替えると結果の変わる番号なら真 @test(rop3_matches_the_named_operations)
 #[must_use]
 pub const fn uses_pattern(code: u8) -> bool {
@@ -309,7 +292,6 @@ impl Region {
     /// 一つの矩形の領域 (空なら空の領域)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 空なら空の領域、そうでなければその矩形だけの領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn rect(area: Area) -> Region {
@@ -319,7 +301,6 @@ impl Region {
     /// 矩形 (互いに重ならない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 互いに重ならない矩形の列 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn areas(&self) -> &[Area] {
@@ -329,7 +310,6 @@ impl Region {
     /// 空か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 含む点が無ければ真 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn is_empty(&self) -> bool {
@@ -339,7 +319,6 @@ impl Region {
     /// `area` を足す (既にある部分は足さない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 前の点と `area` の点の和を、互いに重ならない矩形で持つ @test(regions_hold_exactly_their_points)
     /// - 変える: self
     pub fn add(&mut self, area: Area) {
@@ -353,7 +332,6 @@ impl Region {
     /// `area` との重なり。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 領域と `area` の両方に含まれる点の領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn intersect(&self, area: Area) -> Region {
@@ -363,7 +341,6 @@ impl Region {
     /// 二つの領域の重なり。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 二つの領域の両方に含まれる点の領域 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn intersect_region(&self, other: &Region) -> Region {
@@ -373,7 +350,6 @@ impl Region {
     /// 囲む矩形。空なら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 空の領域 (矩形が無い) なら `None` @test(regions_hold_exactly_their_points)
     /// - 後: 全ての矩形を囲む最も小さい矩形 @test(regions_hold_exactly_their_points)
     #[must_use]
@@ -390,7 +366,6 @@ impl Region {
     /// 点を含むか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: どれかの矩形が点を含めば真 @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn contains(&self, x: i64, y: i64) -> bool {
@@ -423,7 +398,6 @@ impl Region {
     /// ずらした領域。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 全ての矩形を dx・dy だけずらした領域 @test(regions_hold_exactly_their_points)
     /// - 変える: なし
     /// - 失敗: 何も変えない @test(regions_hold_exactly_their_points)
@@ -453,7 +427,6 @@ impl Layout {
     /// なら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 幅が正でない、高さが 0、全体のバイト数が 32 ビットに収まらなければ `None` @test(layouts_refuse_what_they_cannot_hold)
     /// - 後: 幅、高さの絶対値、負なら上から下、一行を 4 バイトの境へ揃えた行の幅の並び @test(bands_follow_the_row_order)
     #[must_use]
@@ -472,7 +445,6 @@ impl Layout {
     /// 描く先を借りる並び (DirectDraw の面の GetDC): 上から下で、行の幅は面のものをそのまま使う。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 行の幅と高さの積が 32 ビットに収まらなければ `None`
     /// - 後: 上から下でその幅・高さ・形式・行の幅の並び @test(sake::guests dddc::the_default_host_matches_windows)
     #[must_use]
@@ -484,7 +456,6 @@ impl Layout {
     /// 幅 (画素)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅 (画素) @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
     pub const fn width(self) -> u32 {
@@ -494,7 +465,6 @@ impl Layout {
     /// 高さ (画素、正)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 高さ (画素、正) @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
     pub const fn height(self) -> u32 {
@@ -504,7 +474,6 @@ impl Layout {
     /// 画素の形式。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 画素の形式 @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
     pub const fn depth(self) -> Depth {
@@ -514,7 +483,6 @@ impl Layout {
     /// 一行のバイト数 (4 バイトの境へ揃える)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 一行のバイト数 (4 の倍数で、画素のバイト数の和以上、それより 4 小さい数を超えない) @test(bands_follow_the_row_order)
     #[must_use]
     pub const fn stride(self) -> u32 {
@@ -524,7 +492,6 @@ impl Layout {
     /// 上から下の行順なら真 (負の高さの DIB)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 上から下の行順なら真 @test(sake::guests gdipat::the_default_host_matches_windows)
     #[must_use]
     pub const fn top_down(self) -> bool {
@@ -534,7 +501,6 @@ impl Layout {
     /// 全体のバイト数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 行の幅と高さの積 (作るときに収まると確かめてある) @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
     pub const fn bytes(self) -> u32 {
@@ -544,7 +510,6 @@ impl Layout {
     /// 画面全体の矩形。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 左上が原点で、幅と高さの矩形 @test(layouts_refuse_what_they_cannot_hold)
     #[must_use]
     pub fn bounds(self) -> Area {
@@ -554,7 +519,6 @@ impl Layout {
     /// 画面の行 `top..bottom` (上から数える) を含むメモリの帯: (先頭からの位置, バイト数)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 空の範囲か、下が高さを超えれば `None` @test(bands_follow_the_row_order)
     /// - 後: 行の全体を含む帯 (上から下なら上の行から、下から上なら下の行から並ぶ) @test(bands_follow_the_row_order)
     #[must_use]
@@ -570,7 +534,6 @@ impl Layout {
     /// 画面の行 `y` の列 `left..right` だけのメモリの帯 (行の他の画素は含まない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 空の列の範囲、右が幅を超える、行が面の外なら `None` @test(a_span_holds_only_its_columns)
     /// - 後: 行 `y` の列 `left..right` だけの帯 @test(a_span_holds_only_its_columns)
     #[must_use]
@@ -612,7 +575,6 @@ impl Band {
     /// 帯の中の画素 (x, y) の位置 (y は画面の行)。帯の外なら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 帯の外の画素なら `None`
     /// - 後: 帯の先頭からの画素の位置 (行の並びの順に従う)
     fn at(self, x: u32, y: u32) -> Option<usize> {
@@ -636,7 +598,6 @@ impl Band {
     /// 帯の先頭からの画素のビットの位置 (バイトの境に揃わない形式用。画素はバイトをまたがない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 帯の外の画素なら `None`
     /// - 後: 帯の先頭のバイトの最上位ビットを 0 とする、画素の最上位ビットの位置
     fn bit_at(self, x: u32, y: u32) -> Option<u32> {
@@ -652,7 +613,6 @@ impl Band {
     /// 帯 `bytes` から画素 (x, y) の生の値を読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 帯の外の画素か、バイト列が足りなければ `None` @test(bands_follow_the_row_order)
     /// - 後: 画素の生の値 (形式の幅だけ) @test(bands_follow_the_row_order)
     #[must_use]
@@ -671,7 +631,6 @@ impl Band {
     /// 帯 `bytes` の画素 (x, y) へ生の値を書く (形式の幅の外のビットは捨てる)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 帯の外の画素か、バイト列が足りなければ `None` (何も書かない) @test(bands_follow_the_row_order)
     /// - 後: 画素のバイトだけに、形式の幅の外を捨てた値を書く @test(bands_follow_the_row_order)
     /// - 変える: bytes

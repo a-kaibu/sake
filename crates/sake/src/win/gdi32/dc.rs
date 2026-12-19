@@ -4,7 +4,6 @@ use super::{Dc, DcState, Gdi, Hgdi, Object, Surface};
 
 impl Dc {
     /// # 契約
-    /// - 前: なし
     /// - 後: 現在の状態と、SaveDC で保存した全状態を一度ずつ返す
     /// - 変える: なし
     pub(super) fn states(&self) -> impl Iterator<Item = &DcState> {
@@ -13,7 +12,6 @@ impl Dc {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0 と範囲外の深さは None
 /// - 後: 正なら 1 始まり、負なら末尾から数えた保存位置 @test(saved_states_restore_bitmap_owner)
 /// - 変える: なし
@@ -27,7 +25,6 @@ pub(super) fn restore_index(depth: usize, level: i32) -> Option<usize> {
 
 impl Gdi {
     /// # 契約
-    /// - 前: なし
     /// - 後: いずれかの DC の現在または保存中の指定欄に handle があれば真
     /// - 変える: なし
     pub(super) fn selected(&self, handle: Hgdi, field: fn(&DcState) -> Hgdi) -> bool {
@@ -40,7 +37,6 @@ impl Gdi {
     /// 1 段の大きさで済む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DC でなければ `None` で何も変えない
     /// - 後: DC なら状態を積んで深さを返す @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: self.objects
@@ -56,7 +52,6 @@ impl Gdi {
     /// 標準のビットマップには持ち主を付けない。戻した深さとその上は積み場から捨てる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: DC でなければ `None`、戻す先が無ければ `Some(false)` で何も変えない
     /// - 後: 戻せれば状態を戻して `Some(true)` @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
     /// - 変える: self.objects
@@ -83,7 +78,6 @@ impl Gdi {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: ビットマップが存在し、別の DC に予約されていなければ真
     /// - 変える: なし
     pub(super) fn available_bitmap(&self, bitmap: Hgdi, dc: Hgdi) -> bool {
@@ -103,7 +97,6 @@ impl Gdi {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリ DC でないか、選べないビットマップなら何も変えず None
     /// - 後: ビットマップを替え、前のものを返す @test(saved_states_restore_bitmap_owner)
     /// - 変える: self.objects
@@ -122,7 +115,6 @@ impl Gdi {
     /// ビットマップを選んでいる DC を書き換える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 標準でないビットマップなら、選んでいる DC を `owner` にする。ビットマップでなければ何もしない @test(the_gdi_scenario_matches_windows)
     /// - 変える: self.objects
     pub(super) fn set_owner(&mut self, handle: Hgdi, owner: Option<Hgdi>) {
@@ -134,7 +126,6 @@ impl Gdi {
     /// ビットマップを選んでいる DC。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ビットマップでないか、選ばれていなければ `None`
     /// - 後: ビットマップを選んでいる DC @test(the_gdi_scenario_matches_windows)
     #[must_use]

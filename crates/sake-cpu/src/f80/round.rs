@@ -5,7 +5,6 @@ use super::{Exceptions, F80, INTEGER, Precision, Rounded, Rounding, Wrapped, low
 /// `value >> shift` を `rounding` で丸める (符号 `negative` の値の絶対値)。(結果、不正確か、切り上げたか)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value >> shift` を `rounding` の方向 (符号 `negative` の値として) で丸めた値と、外へ出たビットがあったか、絶対値を切り上げたか。`shift` が 0 なら `(value, false, false)`。64 を越える `shift` は全てのビットを外へ出す
 pub(crate) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: bool) -> (u64, bool, bool) {
     if shift == 0 {
@@ -27,7 +26,6 @@ pub(crate) fn shift_round(value: u64, shift: u32, rounding: Rounding, negative: 
 /// `value >> count` で、外へ出たビットを最下位へ寄せる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value >> count` に、外へ出たビットが一つでも 1 なら最下位を 1 にした値。`count` が 64 以上なら `value` が 0 でないかだけ
 pub(crate) fn jam(value: u64, count: u32) -> u64 {
     match count {
@@ -40,7 +38,6 @@ pub(crate) fn jam(value: u64, count: u32) -> u64 {
 /// (value:extra) >> count: 新しい仮数と、その下のビット (外へ出たビットは最下位へ寄せる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 128 ビットの `value:extra` を `count` だけ右へずらした上位 64 ビットと、その下の 64 ビット (外へ出たビットが一つでも 1 なら最下位を 1 にする)
 pub(super) fn jam_extra(value: u64, extra: u64, count: u32) -> (u64, u64) {
     match count {
@@ -196,7 +193,6 @@ fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: 
 /// 最大の有限の値 (`largest` はその仮数)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 上位桁あふれと不正確を起こし、最も近い値への丸めか 0 から遠ざかる方向の丸めなら符号 `negative` の無限大 (切り上げた)、それ以外は指数 0x7FFE・仮数 `largest` の最大の有限の値 (切り上げていない)
 pub(super) fn overflow(negative: bool, rounding: Rounding, largest: u64) -> Rounded {
     let raised = Exceptions::OVERFLOW.with(Exceptions::PRECISION);
@@ -212,7 +208,6 @@ impl F80 {
     /// 正規化して指数を 24576 ずらした値 (厳密)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: `self` が非正規化数 (擬似非正規化数と 0 を除く) なら、同じ符号で、仮数を整数のビットまで左へずらし、ずらした分を指数から引いて 24576 を足した値 (不正確・切り上げは無し)。それ以外は `None` @test(x87_unmasked_exceptions_match_the_real_cpu)
     pub(super) fn tiny_wrapped(self) -> Option<Wrapped> {

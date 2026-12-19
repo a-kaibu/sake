@@ -70,7 +70,6 @@ const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
 /// - 後: 呼んだスレッドの、見えるか隠れたそのウィンドウ
 /// - 失敗: 何も変えない
@@ -87,7 +86,6 @@ fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> R
 /// だったスレッドの番号 (無ければ他のアプリ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 同じスレッドの別のウィンドウからの活性化なら `End`。スレッドかウィンドウの状態が無ければ内部の不変条件の違反
 /// - 後: 活性のウィンドウが無ければ他のアプリの番号。あれば活性を外し、そのウィンドウへ非活性化の列を積んで、前に活性だったスレッドの番号を返す
 /// - 変える: ctx
@@ -110,7 +108,6 @@ pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでない、[`show_framed`] の拒む枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
 /// - 後: 隠れたウィンドウへの SW_HIDE は何も送らず FALSE。隠れた枠つきのウィンドウは [`show_framed`]。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
 /// - 変える: ctx
@@ -226,7 +223,6 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでない、隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無いときなら `End`
 /// - 後: もう活性なら TRUE。他は前の活性を外し、活性化の列を始めて TRUE を返す
 /// - 変える: ctx
@@ -260,7 +256,6 @@ pub(in crate::win::user32) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>,
 /// WM_NCACTIVATE (1)、Z 順の WM_WINDOWPOSCHANGING、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 前面にする効果と、Windows と同じ順に送る段 @test(the_sdlwindow_scenario_translated_matches_windows)
 fn foreground_steps(hwnd: Hwnd) -> Vec<Step> {
     let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
@@ -280,7 +275,6 @@ fn foreground_steps(hwnd: Hwnd) -> Vec<Step> {
 pub(in crate::win::user32) const OTHER_APP_WINDOW: u32 = 0x0001_0001;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: ホストのウィンドウがフォーカスを持たないなら `End`
 /// - 後: 活性のウィンドウ。それが無いか前面でなければ他のアプリのウィンドウ
 /// - 変える: なし
@@ -296,7 +290,6 @@ pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL、呼んだスレッドのウィンドウでない、別のウィンドウからのフォーカスの移動、活性でないウィンドウなら `End`
 /// - 後: もうフォーカスがあればそのハンドル。フォーカスが無く活性なら、フォーカスを移す列を始める
 /// - 変える: ctx
@@ -320,7 +313,6 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 呼んだスレッドのフォーカスのウィンドウ。無ければ 0
 /// - 変える: なし
@@ -331,7 +323,6 @@ pub(in crate::win::user32) fn get_focus(ctx: &mut Ctx<'_, '_, User>, (): ()) -> 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: アプリのウィンドウの上で位置の変わらない呼び出しなら `End`
 /// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かして WM_MOUSEMOVE を積み、TRUE を返す
 /// - 変える: ctx
@@ -351,7 +342,6 @@ pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: カーソルの位置を POINT に書いて TRUE。書けなければ access violation
 /// - 変える: ctx
@@ -363,7 +353,6 @@ pub(in crate::win::user32) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 256 以上の仮想キーなら `End`
 /// - 後: 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0
 /// - 変える: なし
@@ -376,7 +365,6 @@ pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 256 以上の仮想キーなら `End`
 /// - 後: 今のキーの状態と、前に尋ねてから押されたかの印。その印は消す
 /// - 変える: ctx
@@ -413,7 +401,6 @@ enum RawInput {
 /// dwFlags・time・dwExtraInfo。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: type で分けた KEYBDINPUT・MOUSEINPUT の欄。他の種類は `Other`
 fn raw_input(words: [u32; 7]) -> RawInput {
     let [kind, first, second, third, fourth, fifth, _sixth] = words;
@@ -430,7 +417,6 @@ fn raw_input(words: [u32; 7]) -> RawInput {
 /// INPUT 一つを出来事にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、ボタンかホイールの一つ以外の MOUSEEVENTF、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
 /// - 後: INPUT 一つの出来事 (キー、文字、ボタン、ホイール)
 /// - 失敗: 何も変えない
@@ -472,7 +458,6 @@ fn input_event(words: [u32; 7]) -> Result<InputEvent, End> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 大きさが INPUT でないか 0 個なら ERROR_INVALID_PARAMETER で 0。1024 個を超えるか、`input_event` の拒むものなら `End`。読めなければ access violation
 /// - 後: 全ての INPUT を出来事にしてから、順に注入して個数を返す
 /// - 変える: ctx
@@ -504,7 +489,6 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: WM_SYSKEYDOWN・WM_SYSKEYUP、256 以上の仮想キー、ASCII 以外の文字なら `End`。MSG を読めなければ access violation
 /// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE
 /// - 変える: ctx

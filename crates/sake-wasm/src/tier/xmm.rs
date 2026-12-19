@@ -28,7 +28,6 @@ pub(crate) const HALVES: usize = 16;
 /// 半分の番号: XMM `xmm` の欄 `lane` を含む半分。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: xmm * 2 + lane / 2 (xmm は 0..8、lane は 0..4 に丸める)
 pub(crate) fn half(xmm: u8, lane: u8) -> usize {
     usize::from(xmm & 7).saturating_mul(2).saturating_add(usize::from((lane & 3) >> 1))
@@ -37,7 +36,6 @@ pub(crate) fn half(xmm: u8, lane: u8) -> usize {
 /// 半分 `half` のビット (半分の集まりの中の位置)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 1 << half (16 以上なら 0)
 pub(crate) fn bit(half: usize) -> u16 {
     u32::try_from(half).ok().and_then(|half| 1u16.checked_shl(half)).unwrap_or(0)
@@ -94,7 +92,6 @@ pub(crate) const VECTOR_WORK: u32 = 2;
 /// XMM `xmm` の二つの半分のビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 欄 0・1 の半分と欄 2・3 の半分のビット
 fn both(xmm: u8) -> u16 {
     bit(half(xmm, 0)) | bit(half(xmm, 2))
@@ -103,7 +100,6 @@ fn both(xmm: u8) -> u16 {
 /// 作用 `effect` が書く半分のビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: XMM の欄の書き込みはその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算は書く XMM の二つの半分。他 (整数への変換を含む) は 0
 fn writes(effect: Effect) -> u16 {
     match effect {
@@ -117,7 +113,6 @@ fn writes(effect: Effect) -> u16 {
 /// 作用 `effect` が読む半分のビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: XMM の欄の読み出しと書き込み (書かない欄を残す) はその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算は書く XMM の二つの半分。他 (整数への変換を含む) は 0
 fn reads(effect: Effect) -> u16 {
     match effect {
@@ -131,7 +126,6 @@ fn reads(effect: Effect) -> u16 {
 /// 値 `value` が XMM の欄の読み出しの値なら、その作用の番号と半分と欄。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 値が XMM の欄の読み出しの値でなければ None
 /// - 後: 値が Node::Load(k) で作用 k が XmmLoad なら (k, 半分, 欄)
 fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
@@ -149,7 +143,6 @@ fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
 /// 変わらない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 条件が成り立たなければ None
 /// - 後: 直に読める所
 fn direct_vector(block: &Block, k: usize, src: [Value; 4]) -> Option<Vector> {
@@ -183,7 +176,6 @@ fn direct_vector(block: &Block, k: usize, src: [Value; 4]) -> Option<Vector> {
 /// 作る形)。読み出しと計算の間に作用が無いので、その間に半分は変わらない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 条件が成り立たなければ None
 /// - 後: 直に読める半分
 fn direct_half(block: &Block, k: usize, size: Size, low: Value, high: Value) -> Option<usize> {
@@ -265,7 +257,6 @@ fn copy_pair(block: &Block, paired: &[bool], k: usize) -> Option<usize> {
 /// 作用が XMM の欄の読み出しだけなら、8 バイトごとの半分 (8 バイトの書き込みでは二つとも同じ半分)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 条件が成り立たなければ None
 /// - 後: 8 バイトごとの半分
 fn halves_stored(block: &Block, k: usize) -> Option<[usize; 2]> {
@@ -293,7 +284,6 @@ fn halves_stored(block: &Block, k: usize) -> Option<[usize; 2]> {
 /// 作用 `k` か次の作用が、組の二つ目として `list` に印のある書き込みか (組の二つの値は直に読むので数えない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: list[k] か list[k + 1] が Some なら真
 fn in_pair<T: Copy>(list: &[Option<T>], k: usize) -> bool {
     list.get(k).copied().flatten().is_some() || k.checked_add(1).and_then(|next| list.get(next)).copied().flatten().is_some()
@@ -302,7 +292,6 @@ fn in_pair<T: Copy>(list: &[Option<T>], k: usize) -> bool {
 /// ブロック `block` の XMM の局所変数を `first` から割り当てる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 読むか書く半分ごとに first から順に局所変数を割り当て、直に読む計算、値を作らない読み出し、組にする書き込みを決める。XMM を触らないブロックでは何も割り当てず、作用ごとの並びは空 (確保しない)
 pub(crate) fn plan(block: &Block, first: u32) -> Plan {
     let effects = &block.effects;
@@ -427,7 +416,6 @@ impl super::Tier<'_> {
     /// 入口で、読むか書く半分を状態の記憶から局所変数へ読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 割り当てた半分ごとに、記憶の XMM の欄 2h・2h+1 の 8 バイトを局所変数へ読む命令を足す
     /// - 変える: self
     pub(super) fn load_halves(&mut self) {
@@ -447,7 +435,6 @@ impl super::Tier<'_> {
     /// (`vec_stale`) の半分は写しから取り出して書く (抜け道の中だけで、局所変数は変えない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: xmm_dirty の半分ごとに、局所変数 (vec_stale の XMM なら写しの 64 ビットの欄) を記憶の XMM の欄 2h・2h+1 へ書く命令を足す
     /// - 変える: self
     pub(super) fn flush_halves(&mut self) {
@@ -475,7 +462,6 @@ impl super::Tier<'_> {
     /// 半分 `half` の XMM の v128 の写しが半分の局所変数より新しければ、写しの局所変数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 写しが新しくなければ None
     /// - 後: vec_stale の XMM の写しの局所変数
     fn stale_vector(&self, half: usize) -> Option<u32> {
@@ -488,7 +474,6 @@ impl super::Tier<'_> {
     /// 半分・半分から書く広い書き込みの半分・丸ごと写す半分。パックの計算は v128 の写しを使うので 0。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 作用 `k` の本体が局所変数を読むか書く半分のビット
     fn halves_used(&self, k: u32, effect: Effect) -> u16 {
         let at = usize::try_from(k).unwrap_or(usize::MAX);
@@ -506,7 +491,6 @@ impl super::Tier<'_> {
     /// (本筋で、どの道でも通る所に置く)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: halves_used の半分を含む vec_stale の XMM ごとに、写しの二つの 64 ビットの欄を半分の局所変数へ置く命令を足し、vec_stale から除く (写しは新しいまま)
     /// - 変える: self
     pub(super) fn settle_halves(&mut self, k: u32, effect: Effect) {
@@ -520,7 +504,6 @@ impl super::Tier<'_> {
     /// 半分のビット `used` を含む vec_stale の XMM を、写しから半分の局所変数へ戻す (`u16::MAX` なら全て)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 該当する XMM ごとに写しの二つの欄を半分の局所変数へ置く命令を足し、vec_stale から除く
     /// - 変える: self
     pub(super) fn settle_mask(&mut self, used: u16) {
@@ -544,7 +527,6 @@ impl super::Tier<'_> {
     /// ([`Plan::silent`])。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 作用が silent でなければ、半分の局所変数の欄 `lane` を作用 `k` の値にする命令を足す
     /// - 変える: self
     pub(super) fn xmm_load(&mut self, k: u32, xmm: u8, lane: u8) {
@@ -663,7 +645,6 @@ impl super::Tier<'_> {
     /// 半分 `half` の値が符号付き i32 から作られたと分かっているか。精度を変えて読むとき、この由来は使わない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: i32 由来の印があれば真
     pub(super) fn xmm_from_i32(&self, half: usize) -> bool {
         self.xmm_i32_origin & bit(half) != 0
@@ -690,7 +671,6 @@ impl super::Tier<'_> {
     /// 半分 `half` を書いたと記す (以後の抜け道が書き戻す)。分かっていた値の種類は `known` にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: xmm_dirty に half を足し、半分の精度と由来を known の通りにし、XMM の v128 の写しを古いと記して全ての欄の種類を消す
     /// - 変える: self.xmm_dirty, self.xmm_known, self.xmm_i32_origin, self.vec_valid, self.vec_known
     pub(super) fn wrote_half(&mut self, half: usize, known: Option<ScalarFact>) {
@@ -712,7 +692,6 @@ pub(crate) const HIGH_LANE: u64 = !LOW_LANE;
 /// 半分 `half` の状態の記憶の位置。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: XMM half/2 の欄 (half%2)*2 の位置
 fn half_offset(half: usize) -> u32 {
     let xmm = u8::try_from(half >> 1).unwrap_or(0);

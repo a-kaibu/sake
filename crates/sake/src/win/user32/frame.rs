@@ -95,7 +95,6 @@ enum History {
 
 impl History {
     /// # 契約
-    /// - 前: なし
     /// - 後: 未処理の実測の準備か
     const fn awaiting(self) -> bool {
         matches!(self, Self::Pending | Self::SharedPending | Self::WidePending)
@@ -131,7 +130,6 @@ impl History {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 測った前置きなら [`History::after_shared_prefix`]、測っていなければ [`History::unmeasured`]
     const fn after_prefix(self, measured: Measured) -> Self {
         match measured {
@@ -141,7 +139,6 @@ impl History {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 共有 API から見た準備。W 限定の観測は不明
     const fn for_shared_api(self) -> Once {
         match self {
@@ -176,7 +173,6 @@ enum Role {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: [`ONCE_TRIGGERS`] にあれば `Trigger`、[`ONCE_CLEAN`] の続きにあれば `Clean`、他は `Unknown` @test(the_metricfirst_scenario_translated_matches_windows)
 fn role(index: i32) -> Role {
     if ONCE_TRIGGERS.contains(&index) {
@@ -198,7 +194,6 @@ impl MetricsOnce {
     /// oncemetrics.c・oncepopup.c・frame.c。最初の SM_CXSIZE は guest/spi.c と spikrkr.c。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: user32 でない関数と GetSystemMetrics なら変えない。SystemParametersInfoA は準備を共にする前置き。LoadStringW は未処理の準備を GetSystemMetrics 限定の観測に移す。他の関数は、測った前置きでなければ未処理の準備を不明にする @test(the_metricfirst_scenario_translated_matches_windows) @test(sake::metricwide observed_metric_transitions_match_windows)
     /// - 変える: self
     pub fn saw(&mut self, first_use: FirstUse) {
@@ -227,7 +222,6 @@ impl MetricsOnce {
     /// プロセスで最初の呼び出しの準備の状態。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: その状態 @test(the_spifirst_scenario_translated_matches_windows)
     #[must_use]
     pub const fn called(&self) -> Once {
@@ -237,7 +231,6 @@ impl MetricsOnce {
     /// 最初の SM_CXSIZE と SPI_GETNONCLIENTMETRICS の準備の状態。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: その状態 @test(the_spifirst_scenario_translated_matches_windows)
     #[must_use]
     pub const fn sized(&self) -> Once {
@@ -247,7 +240,6 @@ impl MetricsOnce {
     /// プロセスで最初の GetSystemMetrics の準備を共にする関数 (AdjustWindowRect・AdjustWindowRectEx・CreateWindowExA) の `api` が、まだなら準備を済ませる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 準備の状態が分からない (測っていない user32 の関数の後) なら `api` の `End`
     /// - 後: まだなら `Done` にして真 (呼び手が最後のエラーを 0 にする)、済んでいれば偽 @test(sake::guests onceadjust::the_default_host_matches_windows) @test(sake::guests oncemetrics::the_default_host_matches_windows)
     /// - 変える: self
@@ -266,7 +258,6 @@ impl MetricsOnce {
     /// 準備を済ませる (`sized` なら最初の SM_CXSIZE の準備も)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: プロセスで最初の呼び出しの準備を `Done` にし、`sized` なら最初の SM_CXSIZE の準備も `Done` にする @test(the_spifirst_scenario_translated_matches_windows)
     /// - 変える: self
     pub fn done(&mut self, sized: bool) {
@@ -319,7 +310,6 @@ impl Insets {
     /// `rect` (ウィンドウの長方形) の内側のクライアントの長方形。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 左・右・下を `border`、上を `top` だけ縮めた長方形 (32 ビットで回る)。その後で右を左より、下を上より
     ///   小さくせず左・上に揃える (実機の大きさ 0x0 のウィンドウ、guest/delphiapp.golden) @test(the_frame_scenario_translated_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
     #[must_use]
@@ -332,7 +322,6 @@ impl Insets {
     /// `rect` (クライアントの長方形) を囲むウィンドウの長方形。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 枠の幅だけ外へ広げた長方形 (32 ビットで回る) @test(the_frame_scenario_translated_matches_windows)
     #[must_use]
     pub fn window(self, rect: Rect) -> Rect {
@@ -349,7 +338,6 @@ impl Insets {
 /// WM_NCCALCSIZE の既定の処理が使う)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE と WS_EX_CLIENTEDGE 以外の拡張の様式など) は `api` の `End`
 /// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
@@ -386,7 +374,6 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
 /// ウィンドウ `window` の枠 (メニューは無い)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`insets`] の拒む様式は `api` の `End`
 /// - 後: その様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
@@ -397,7 +384,6 @@ pub fn window_insets(api: &'static str, window: &Window) -> Result<Insets, End> 
 /// WM_GETMINMAXINFO に入れて渡す初めの値 (MINMAXINFO の 40 バイト)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ptReserved は 0、ptMaxSize は画面を枠の幅だけ四方に広げた大きさ、ptMaxPosition は枠の幅の負、ptMinTrackSize・ptMaxTrackSize は SM_CXMINTRACK・SM_CXMAXTRACK の組 @test(the_frame_scenario_translated_matches_windows)
 #[must_use]
 pub fn min_max(insets: Insets) -> Vec<u8> {
@@ -418,7 +404,6 @@ pub fn min_max(insets: Insets) -> Vec<u8> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測った範囲の外の番号、最後のエラーを 0 以外へ変える番号の一度だけの準備、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
 /// - 後: 測った値を返す。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(the_metrics_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -476,7 +461,6 @@ fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 読み書きできれば広げた長方形を書いて TRUE。できなければ access violation
 /// - 変える: ctx
@@ -494,7 +478,6 @@ fn grow(ctx: &mut Ctx<'_, '_, User>, addr: u32, insets: Insets) -> Result<Reply,
 /// `addr` へ長方形 `rect` を書き、`value` を返す。書けなければ `at` の呼び出しの例外。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 書ければ `value`、書けなければ access violation @test(the_frame_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -507,7 +490,6 @@ pub(super) fn write_rect(ctx: &mut Ctx<'_, '_, User>, at: At, addr: u32, rect: R
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: 長方形をその様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備がまだなら済ませて 0 にし、他は変えない。読み書きできなければ access violation @test(sake::guests onceadjustex::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -518,7 +500,6 @@ fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_sty
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: 拡張の様式を 0 にした AdjustWindowRectEx と同じ。ただしプロセスで最初の GetSystemMetrics の準備がまだなら済ませて、最後のエラーを 0 にする @test(sake::guests onceadjust::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -531,7 +512,6 @@ fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (u32, u3
 /// AdjustWindowRect・AdjustWindowRectEx (`api`) の共通の処理。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: プロセスで最初の GetSystemMetrics の準備がまだなら済ませて最後のエラーを 0 にし、長方形をその様式の枠だけ広げて TRUE。読み書きできなければ access violation @test(sake::guests onceadjust::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -547,7 +527,6 @@ fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style,
 /// `hwnd` の長方形 (`pick` が選ぶ) を `rect` に書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば選んだ長方形を書いて TRUE。書けなければ access violation
 /// - 変える: ctx
@@ -563,7 +542,6 @@ fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 画面の座標のウィンドウの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
 /// - 変える: ctx
@@ -574,7 +552,6 @@ fn get_window_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Res
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 左上を 0,0 にしたクライアントの長方形を書いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
 /// - 変える: ctx
@@ -588,7 +565,6 @@ fn get_client_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Res
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点にクライアントの左上の画面の座標を足して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
 /// - 変える: ctx
@@ -599,7 +575,6 @@ fn client_to_screen(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> R
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点からクライアントの左上の画面の座標を引いて TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
 /// - 変える: ctx
@@ -612,7 +587,6 @@ fn screen_to_client(ctx: &mut Ctx<'_, '_, User>, (hwnd, point): (u32, u32)) -> R
 /// クライアントの左上を原点として点の座標を変換する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点を動かして TRUE (32 ビットで回る)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE (点は変えない)。読み書きできなければ access violation
 /// - 変える: ctx
@@ -634,7 +608,6 @@ fn move_point(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, point: u32, convert: fn(Re
 /// POINT を書いて TRUE。書けなければ access violation。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: `addr` へ x と y を書いて TRUE。書けなければ access violation
 /// - 変える: ctx
@@ -649,7 +622,6 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: あるウィンドウには作成に渡したメニュー (無ければ 0。最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0
 /// - 変える: ctx
@@ -688,7 +660,6 @@ pub struct Placement {
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 隠れたポップアップ (枠の無いものと、WS_CLIPSIBLINGS と題名の欄・システムメニュー・最小化のボタンのあるもの) と、題名の欄のある隠れた重なるウィンドウ以外の様式、拡張の様式、ポップアップの CW_USEDEFAULT、位置の片方だけか大きさの CW_USEDEFAULT は `End`
 /// - 後: ポップアップは様式も長方形もそのままで、題名の欄があれば WS_EX_WINDOWEDGE を足す。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を決まった位置にする @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
@@ -731,7 +702,6 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
 /// 題名の欄・システムメニュー・最小化のボタンのあるポップアップ (実機で測った Delphi の TApplication の様式) か。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: WS_POPUP があり、WS_POPUP と WS_CLIPCHILDREN の他が `CAPTIONED_POPUP` なら真 @test(the_delphiapp_scenario_translated_matches_windows)
 #[must_use]
 pub fn is_captioned_popup(style: u32) -> bool {
@@ -741,7 +711,6 @@ pub fn is_captioned_popup(style: u32) -> bool {
 /// WM_GETMINMAXINFO の答え `info` (MINMAXINFO の 40 バイト) の追う大きさの範囲に収めた長方形 `rect`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 40 バイトでなければ `None`
 /// - 後: 幅と高さを ptMaxTrackSize 以下、ptMinTrackSize 以上にした (左上は同じ) 長方形 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)

@@ -59,7 +59,6 @@ impl WindowPos {
     /// 28 バイトの形。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: WINDOWPOS の 28 バイトの形 (hwnd、後ろの窓、x、y、cx、cy、flags) @test(the_window_scenario_translated_matches_windows)
     #[must_use]
     pub fn bytes(self) -> Vec<u8> {
@@ -179,7 +178,6 @@ impl Send {
     /// 値の引数で、結果を使わない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 値の引数で、結果を確かめない送る段 @test(the_window_scenario_translated_matches_windows)
     #[must_use]
     pub const fn values(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Send {
@@ -289,7 +287,6 @@ const API: &str = "メッセージの列";
 /// 列を始める。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 段を処理できなければ `End`
 /// - 後: スレッドの列の積み重ねに新しい列を積み、送る段で止まるか尽きるまで処理する @test(the_gui_scenario_matches_windows)
 /// - 変える: ctx
@@ -303,7 +300,6 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step
 /// 送ったメッセージの手続きが戻った。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 送っている列か送った記録が無い、確かめる値が 0、または手続きが WINDOWPOS を書き換えれば `End`
 /// - 後: 送った DC を消し、結果を確かめて (消去の印を書き) 次の段を処理する @test(the_gui_scenario_matches_windows)
 /// - 変える: ctx
@@ -365,7 +361,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
 /// 次の段を処理する。送る段で止まり、尽きたら続きへ進む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 送っている列が無い、または段を処理できなければ `End`
 /// - 後: 送る段で手続きを呼ぶ答えを返す。尽きたら列を降ろして続きへ進む。焦点・効果・最後のエラーの段はその場で処理し、生まれた段を先頭へ戻す
 /// - 変える: ctx
@@ -414,7 +409,6 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// ウィンドウのクライアントの全体 (クライアントの座標)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: クライアントの全体 (クライアントの座標)
 /// - 失敗: 何も変えない
@@ -426,7 +420,6 @@ pub(super) fn window_bounds(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Area,
 /// 送る間だけのウィンドウの DC (クライアントの全体に描ける。メニューの行のメッセージの UAHMENU の DC)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ウィンドウが無いか、DC を作れなければ `End`
 /// - 後: 新しいウィンドウの DC (送り終えたら消す) @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -439,7 +432,6 @@ fn send_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hgdi, End> {
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC を作れない、または送っている列が無ければ `End`
 /// - 後: 宛先が無ければ `None`。あれば引数 (DC と WINDOWPOS は用意して) を作り、送った記録を残して手続きを呼ぶ答え
 /// - 変える: ctx
@@ -539,7 +531,6 @@ const CALC_POS: usize = 48;
 /// 長方形の WINDOWPOS の位置と大きさ (x、y、cx、cy)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 左上と幅と高さ (飽和する) @test(the_sdlwindow_scenario_translated_matches_windows)
 #[must_use]
 pub fn position(rect: super::Rect) -> [i32; 4] {
@@ -549,7 +540,6 @@ pub fn position(rect: super::Rect) -> [i32; 4] {
 /// フォーカスを `hwnd` へ移す段。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 別のウィンドウからの移動、またはキューを作れなければ `End`
 /// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段
 /// - 変える: ctx
@@ -572,7 +562,6 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
 /// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 焦点があれば外し、WM_KILLFOCUS と WM_IME_SETCONTEXT を送る段。無ければ何もしない
 /// - 変える: ctx
 fn unfocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
@@ -583,7 +572,6 @@ fn unfocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
 /// フォーカスを WM_KILLFOCUS を送らずに外す段。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: フォーカスがあれば外し、WM_IME_SETCONTEXT (0、ISC_SHOWUIALL) の段。無ければ何もしない @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx
 fn drop_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
@@ -594,7 +582,6 @@ fn drop_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
 /// 列を送り終えた。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 続きを処理できなければ `End`
 /// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く) の答え
 /// - 変える: ctx

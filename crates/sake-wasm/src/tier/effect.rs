@@ -141,7 +141,6 @@ impl Tier<'_> {
     /// (続きは書き換えた後のバイトから翻訳し直す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 受け渡しの領域の `len` バイトを `addr` へ書く命令を足す。失敗したら `before` で、実行中のブロックの命令を書き換えたら `after` で抜ける
     /// - 変える: self
     fn block_transfer(&mut self, addr: Value, len: u32, before: Option<Step>, step: u32, after: Step) {

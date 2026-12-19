@@ -19,7 +19,6 @@ pub static APIS: [Api; 1] = [
 /// 呼んだスレッドを `code` で終える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドかプロセスを終えられなければ失敗
 /// - 後: 他にスレッドがあれば呼んだスレッドだけを終え、無ければプロセスを `code` で終える。どちらも呼び出し元へは戻らない @test(sake::guests threadexit::the_default_host_matches_windows)
 /// - 変える: ctx

@@ -21,7 +21,6 @@ use lanes::{bits, lane, lanewise, mix, move_mask, shift_bytes, shuffle, with_lan
 /// 隠していない SSE の例外 `raised` の #XM。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 例外 `raised` の SimdError で止まる理由
 const fn simd_error(raised: crate::f80::Exceptions) -> Exit {
     Exit::Trap(Trap::SimdError(raised))
@@ -29,7 +28,6 @@ const fn simd_error(raised: crate::f80::Exceptions) -> Exit {
 
 impl<B: Bus> Ctx<'_, B> {
     /// # 契約
-    /// - 前: なし
     /// - 後: この命令が書く SSE の状態。初めて触れるときは命令の前の状態の写し
     /// - 変える: self.sse
     fn simd(&mut self) -> &mut Sse {
@@ -40,7 +38,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// メモリのオペランドの番地。`aligned` なら 16 の倍数を求める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `aligned` で 16 の倍数でなければ #GP
     /// - 後: 命令の前の状態での番地
     fn simd_address(&self, mem: MemRef, aligned: bool) -> Result<u32, Exit> {
@@ -74,7 +71,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// メモリへ `value` の下位 `bytes` バイトを書く書き込み。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `aligned` で番地が 16 の倍数でなければ #GP
     /// - 後: 命令の前の状態で求めた番地へ書く書き込み
     fn simd_store(&self, mem: MemRef, value: u128, bytes: u8, aligned: bool) -> Result<Store, Exit> {
@@ -86,7 +82,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 欄ごとの結果の例外を決め、MXCSR のフラグを立てる ([`Sse::settle`])。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 隠していない例外があれば #XM (計算の前の例外を隠していなければ、計算の後の例外は調べない)
     /// - 後: 起きた例外を MXCSR のフラグへ足した
     /// - 変える: self.sse
@@ -98,7 +93,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 二つのオペランド (一つ目は XMM、二つ目は 16 バイトに揃った XMM かメモリ) の値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリの番地が 16 の倍数でなければ #GP、読めなければ `Fault`
     /// - 後: 命令の前の状態での (`dst` の値、`src` の値)
     /// - 変える: self.bus
@@ -111,7 +105,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 写しの XMM `dst` を `value` にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 写しの XMM `dst` が `value` で、書き込みの無い完了を返す
     /// - 変える: self.sse
     fn write_xmm(&mut self, dst: u8, value: u128) -> Done {
@@ -122,7 +115,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 欄ごとの結果 `results` の例外を決めてから、写しの XMM `dst` を `value` にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 隠していない例外があれば #XM (XMM は書かない)
     /// - 後: 起きた例外を MXCSR のフラグへ足し、写しの XMM `dst` を `value` にした
     /// - 変える: self.sse
@@ -133,7 +125,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 揃った番地を求めるオペランドが揃っていなければ #GP (LDMXCSR・FXRSTOR の予約のビットも)、メモリを読めなければ `Fault`、隠していない例外は #XM
     /// - 後: SSE・SSE2 の命令 `op` の作用を写しに書き、メモリへの書き込みを返す @test(sse_instructions_match_the_cpu)
     /// - 変える: self
@@ -235,7 +226,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// XMM レジスタかメモリへ書く (メモリへは `bytes` バイト、レジスタへは 128 ビットの `value`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `aligned` でメモリの番地が 16 の倍数でなければ #GP
     /// - 後: レジスタなら写しの XMM を `value` にし、メモリなら書き込みを返す
     /// - 変える: self.sse

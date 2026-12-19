@@ -31,7 +31,6 @@ impl Expect {
     /// `observed` が期待どおりか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: Zero なら 0、AtMost(n) なら n 以下、Equal(n) なら n のとき `true` @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
     #[must_use]
     pub const fn holds(self, observed: i128) -> bool {
@@ -45,7 +44,6 @@ impl Expect {
     /// 期待の書き方 (診断の `expected` の値)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `== 0`・`<= n`・`== n` @test(sake-bench tests::a_broken_contract_reports_one_json_line)
     #[must_use]
     pub fn text(self) -> String {
@@ -98,7 +96,6 @@ impl Verdict {
     /// 破れた確かめ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 期待どおりでない確かめ (確かめの順) @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
     pub fn broken(&self) -> impl Iterator<Item = &Check> {
         self.checks.iter().filter(|check| !check.expect.holds(check.observed))
@@ -107,7 +104,6 @@ impl Verdict {
     /// 契約を守ったか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 破れた確かめが無ければ `true` @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
     #[must_use]
     pub fn holds(&self) -> bool {
@@ -118,7 +114,6 @@ impl Verdict {
     /// 観測と期待の全てを書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `{"rule":…,"case":…,"result":"ok"|"contract_violation","about":…,"observed":{…},"expected":{…},"evidence":{"scenarios":[…],"reproduce":…}}` @test(sake-bench tests::a_broken_contract_reports_one_json_line)
     #[must_use]
     pub fn json(&self) -> String {
@@ -145,7 +140,6 @@ impl Verdict {
 /// JSON の文字列。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 引用符で囲み、引用符・逆斜線・制御文字を逃がした JSON の文字列 @test(sake-bench tests::a_broken_contract_reports_one_json_line)
 fn quote(text: &str) -> String {
     let mut out = String::from("\"");
@@ -166,7 +160,6 @@ fn quote(text: &str) -> String {
 /// 表の値 (無ければ 0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (scenario, name) の値。行が無ければ 0 @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
 #[must_use]
 pub fn value(table: &Table, scenario: &str, name: &str) -> i128 {
@@ -176,7 +169,6 @@ pub fn value(table: &Table, scenario: &str, name: &str) -> i128 {
 /// 段 `phase` に入った回数の行の名前 (記録器の枠の名前と同じ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `calls [段] <段の名前>` @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
 #[must_use]
 pub fn phase_calls(phase: Phase) -> String {
@@ -192,7 +184,6 @@ const BYTES_SLACK: i128 = 16;
 /// 回数だけ違う二つのシナリオ `once` と `twice` の、一回ごとに増えてはならない全ての行の差。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 両方の表の行の名前の和のうち、増えてよい数を除いた各行の差 (twice − once)。バイト数の行は差の絶対値から BYTES_SLACK を引いた値 (0 未満なら 0) @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
 fn steady(table: &Table, once: &str, twice: &str) -> Vec<Check> {
     let names: std::collections::BTreeSet<&str> = table.keys().filter(|(scenario, _)| scenario == once || scenario == twice).map(|(_, name)| name.as_str()).collect();
@@ -210,7 +201,6 @@ fn steady(table: &Table, once: &str, twice: &str) -> Vec<Check> {
 /// 名前 `names` の行の差 (twice − once) が 0。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: names の各行について、差を観測とし 0 を期待する確かめ @test(sake-bench tests::every_contract_detects_each_of_its_breakages)
 fn unchanged(table: &Table, once: &str, twice: &str, names: &[&str]) -> Vec<Check> {
     names.iter().map(|name| Check { name: format!("{name} (一回ごとの差)"), observed: value(table, twice, name).saturating_sub(value(table, once, name)), expect: Expect::Zero }).collect()
@@ -232,7 +222,6 @@ const LOOPS: [(&str, &str); 3] = [
 /// 表の一行を `delta` だけ変える (自己試験)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (scenario, name) の値に delta を足す (行が無ければ delta の行を作る。0 で止まる)
 /// - 変える: table
 pub fn nudge(table: &mut Table, scenario: &str, name: &str, delta: i64) {
@@ -338,7 +327,6 @@ pub const CONTRACTS: [Contract; 8] = [
 /// 測った表 `table` で、使うシナリオを全て測った契約を確かめる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 使うシナリオの行が全て表にある契約ごとの結果 (CONTRACTS の順) @test(sake-bench tests::the_recorded_counts_keep_every_contract)
 #[must_use]
 pub fn evaluate(table: &Table) -> Vec<Verdict> {

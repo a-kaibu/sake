@@ -21,7 +21,6 @@ impl Format {
     /// 一画素のバイト数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 32 ビットは 4、8 ビットの索引は 1 @test(planes_address_each_pixel_once)
     #[must_use]
     pub const fn bytes(self) -> u32 {
@@ -35,7 +34,6 @@ impl Format {
     /// 生の画素の値のうち、メモリに書くビット。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 32 ビットは 0xFFFF_FFFF、8 ビットの索引は 0xFF @test(planes_address_each_pixel_once)
     #[must_use]
     pub const fn mask(self) -> u32 {
@@ -49,7 +47,6 @@ impl Format {
     /// 一画素のビット数 (DDPIXELFORMAT の dwRGBBitCount)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 一画素のバイト数の 8 倍 @test(planes_address_each_pixel_once)
     #[must_use]
     pub const fn bits(self) -> u32 {
@@ -59,7 +56,6 @@ impl Format {
     /// 赤・緑・青の色マスク (DDPIXELFORMAT の欄)。色表の番号なら全て 0。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `masks` の赤・緑・青、色表の番号なら 0 @test(planes_address_each_pixel_once)
     #[must_use]
     pub const fn mask_words(self) -> [u32; 3] {
@@ -72,7 +68,6 @@ impl Format {
     /// 色マスク。色表の番号なら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 8 ビットの索引なら `None` @test(planes_address_each_pixel_once)
     /// - 後: 32 ビットは 8-8-8、16 ビットは 5-6-5、8 ビットの索引は `None` @test(planes_address_each_pixel_once)
     #[must_use]
@@ -104,7 +99,6 @@ impl Plane {
     /// 全体のバイト数が 32 ビットに収まらなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: 行の幅が一行のバイト数を 8 の倍数に切り上げた数の面 @test(pitches_round_rows_up_to_eight_bytes)
     #[must_use]
@@ -119,7 +113,6 @@ impl Plane {
     /// SYSTEMMEMORY の面は 8 の倍数 — ddlock.golden)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None`
     /// - 後: 行の幅が一行のバイト数を 128 の倍数に切り上げた数の面 @test(sake::guests ddver::the_default_host_matches_windows)
     #[must_use]
@@ -132,7 +125,6 @@ impl Plane {
     /// 行の間に隙間の無い並び (ウィンドウの面)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: 行の幅が一行のバイト数の面 @test(planes_address_each_pixel_once)
     #[must_use]
@@ -141,7 +133,6 @@ impl Plane {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 大きさが 0 か、行の幅と高さの積が 32 ビットに収まらなければ `None`
     /// - 後: その大きさ・行の幅・形式の面
     fn with_pitch(width: u32, height: u32, pitch: u32, format: Format) -> Option<Plane> {
@@ -155,7 +146,6 @@ impl Plane {
     /// 幅 (画素)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅 (画素) @test(planes_address_each_pixel_once)
     #[must_use]
     pub const fn width(self) -> u32 {
@@ -165,7 +155,6 @@ impl Plane {
     /// 高さ (行)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 高さ (行) @test(planes_address_each_pixel_once)
     #[must_use]
     pub const fn height(self) -> u32 {
@@ -175,7 +164,6 @@ impl Plane {
     /// 行の幅 (バイト)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 行の幅 (バイト) @test(pitches_round_rows_up_to_eight_bytes)
     #[must_use]
     pub const fn pitch(self) -> u32 {
@@ -185,7 +173,6 @@ impl Plane {
     /// 画素の形式。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 画素の形式 @test(planes_address_each_pixel_once)
     #[must_use]
     pub const fn format(self) -> Format {
@@ -195,7 +182,6 @@ impl Plane {
     /// 全体のバイト数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 行の幅と高さの積 (作るときに収まると確かめてある) @test(pitches_round_rows_up_to_eight_bytes)
     #[must_use]
     pub const fn bytes(self) -> u32 {
@@ -205,7 +191,6 @@ impl Plane {
     /// 面の全体の矩形。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 左上が原点で、面と同じ大きさの矩形 @test(planes_address_each_pixel_once)
     #[must_use]
     pub fn bounds(self) -> Rect {
@@ -215,7 +200,6 @@ impl Plane {
     /// 矩形が空でなく、面の中に収まるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 矩形が空でなく、四辺が面の中に収まれば真 @test(planes_address_each_pixel_once)
     #[must_use]
     pub fn contains(self, rect: Rect) -> bool {
@@ -230,7 +214,6 @@ impl Plane {
     /// 画素 (x, y) の先頭からのバイトの位置。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 面の外の画素なら `None` @test(planes_address_each_pixel_once)
     /// - 後: 画素ごとに異なり、画素のバイト数だけの余地を全体の中に残す位置 @test(planes_address_each_pixel_once)
     #[must_use]
@@ -244,7 +227,6 @@ impl Plane {
     /// 行 `top..bottom` の帯: 先頭からのバイトの位置と、帯だけの並び。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 空の範囲か、下が面の高さを超えれば `None` @test(planes_address_each_pixel_once)
     /// - 後: 上の行の先頭の位置と、幅と行の幅を保って高さを範囲の行の数にした面 @test(planes_address_each_pixel_once)
     #[must_use]
@@ -258,7 +240,6 @@ impl Plane {
     /// 画素の生の値を読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 面の外の画素か、バイト列が足りなければ `None` @test(planes_address_each_pixel_once)
     /// - 後: その画素の生の値 (最後に `put` した値の形式のビット) @test(planes_address_each_pixel_once)
     #[must_use]
@@ -270,7 +251,6 @@ impl Plane {
     /// 画素の生の値を書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 面の外の画素か、バイト列が足りなければ `None` (何も書かない) @test(planes_address_each_pixel_once)
     /// - 後: その画素のバイトだけに、値の形式のビットを書く @test(planes_address_each_pixel_once)
     /// - 変える: bytes
@@ -283,7 +263,6 @@ impl Plane {
 /// 面の中の矩形 `rect` を生の値 `raw` で塗る (DDBLT_COLORFILL)。値はそのまま画素に書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 矩形が空か面の外にはみ出せば何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 矩形の中の画素だけを値の形式のビットにし、ほかのバイトを変えない @test(fills_change_only_the_rectangle)
 /// - 変える: bytes
@@ -309,7 +288,6 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
 ///   step÷2 の切り捨て + i×step + (先÷2 の切り捨て + i×rem) ÷ 先 の切り捨て。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: どちらかが 0 なら `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 転送元の画素の番号 (転送元の大きさより小さい) @test(transfers_repeat_pixels)
 #[must_use]
@@ -346,7 +324,6 @@ pub struct Transfer {
 /// (実機: kikizake dd8)。形式の違う面、面の外の矩形は `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 形式が違う、矩形が面の外なら何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 転送先の各画素を、転送元の (左上 + `scale_index` の番号) の画素にする。色のキーと同じ画素と矩形の外は変えない @test(transfers_repeat_pixels)
 /// - 変える: dst
@@ -383,7 +360,6 @@ pub fn copy(dst: &mut [u8], dst_plane: Plane, src: &[u8], src_plane: Plane, tran
 /// 矩形の中に、上の 8 ビットが 0 でない 32 ビットの画素があるか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 矩形に負の辺があれば真。そうでなければ 32 ビットの面で、矩形の中に上の 8 ビットが 0 でない画素か読めない画素があれば真 @test(high_bits_are_found_only_in_the_rectangle)
 #[must_use]
 pub fn has_high_bits(bytes: &[u8], plane: Plane, rect: Rect) -> bool {

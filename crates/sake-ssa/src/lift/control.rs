@@ -11,7 +11,6 @@ impl Exec<'_> {
     /// フラグ・累算器・バイトの並び・切り詰める掛け算・ビットの走査の命令。持ち上げない命令なら `false`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: フラグ・累算器・バイトの並び・切り詰める掛け算 (IMUL のオペランド二つ・三つ)・割り算 (DIV・IDIV、#DE の作用つき)・ビットの走査 (BSF・BSR) の命令 `op` を参照実行器と同じ意味で写して `true`。持ち上げない命令なら `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b, self.next
     pub(super) fn register_ops(&mut self, op: Op) -> bool {
@@ -137,7 +136,6 @@ impl Exec<'_> {
     /// 状態で抜ける。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: sake-cpu の DIV・IDIV と同じ (0 で割れば #DE (ByZero)、商が幅に収まらなければ #DE (Overflow)、他は低い累算器に商・高い累算器に余り、状態フラグは 0) @test(divisions_in_optimized_blocks_match_the_reference) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b, self.next
     fn divide(&mut self, signed: bool, width: Width, src: Place) {
@@ -158,7 +156,6 @@ impl Exec<'_> {
     /// 累算器 (AL・AX・EAX) と `src` を掛け (`signed` なら符号つき)、積の下位を累算器へ、上位を AH・DX・EDX へ置く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 参照実行器の MUL・IMUL (オペランド一つ) と同じ: 累算器に積の下位、AH・DX・EDX に上位、CF・OF は積が下位に収まらなければ立ち、他の状態フラグは 0 @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
     /// - 変える: self.b, self.next
     fn multiply(&mut self, signed: bool, width: Width, src: Place) {
@@ -172,7 +169,6 @@ impl Exec<'_> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 分岐の行き先 `target` の値 (間接なら命令の前の状態から読む)
     /// - 変える: self.b
     fn target(&mut self, target: Target) -> Value {
@@ -185,7 +181,6 @@ impl Exec<'_> {
     /// 分岐の命令。次の命令のアドレスを返す。分岐でなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 分岐の命令でなければ `None`
     /// - 後: 分岐 `op` を写した次の命令のアドレス (条件つきなら選ぶ値)。CALL は戻り先を積み、RET は戻り先を下ろして ESP を進める @test(lifted_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b, self.next, self.store
@@ -258,7 +253,6 @@ impl Exec<'_> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: LOOP の形 `kind` の分岐が成り立つか (0 か 1)。JECXZ 以外は ECX (16 ビットの番地なら CX) を一つ減らす
     /// - 変える: self.b, self.next
     fn loop_taken(&mut self, kind: LoopKind, addr: AddrSize) -> Value {

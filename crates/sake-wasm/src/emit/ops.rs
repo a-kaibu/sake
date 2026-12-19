@@ -24,7 +24,6 @@ struct Changed {
 
 impl Emit {
     /// # 契約
-    /// - 前: なし
     /// - 後: 幅 `width` のビット数を積む命令を足す
     /// - 変える: self.code
     fn width(&mut self, width: Width) {
@@ -46,7 +45,6 @@ impl Emit {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 命令の前の状態から `place` の幅 `width` の値を読む命令を足し、値の局所変数を返す。メモリの読み出しが失敗したら Fault と `eip` で抜ける
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn read(&mut self, width: Width, place: Place, eip: u32) -> Local {
@@ -63,7 +61,6 @@ impl Emit {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 相手 `value` の値 (即値は定数) の局所変数を返す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
     fn value(&mut self, width: Width, value: Value, eip: u32) -> Local {
@@ -79,7 +76,6 @@ impl Emit {
     /// 場所へ書く。メモリなら、ここがその命令のただ一度の書き込みである。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `value` を `place` へ書く命令を足す (レジスタは影へ、メモリはその命令のただ一度の書き込み)
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
     fn write(&mut self, width: Width, place: Place, value: Local, eip: u32) {
@@ -93,7 +89,6 @@ impl Emit {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 条件 `cond` が命令の前の EFLAGS で成り立つか (0 か 1) を cond の import で計算し、その局所変数を返す
     /// - 変える: self.code, self.max_temp, self.next_temp
     fn cond(&mut self, cond: sake_cpu::alu::Cond) -> Local {
@@ -104,7 +99,6 @@ impl Emit {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: シフトの回数 `count` (CL なら下位 8 ビット) の局所変数を返す
     /// - 変える: self.code, self.max_temp, self.next_temp
     fn count(&mut self, count: Count) -> Local {
@@ -122,7 +116,6 @@ impl Emit {
     /// ESP を 4 減らした所へ `value` を積む (ESP は影へ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ESP を 4 減らした所へ `value` を書き、ESP の影を進める命令を足す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
     fn push(&mut self, value: Local, eip: u32) {
@@ -137,7 +130,6 @@ impl Emit {
     /// 積んだ値を下ろし、ESP を進める (影へ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ESP から読んだ値の局所変数を返し、ESP の影を 4 進める命令を足す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
     fn pop(&mut self, eip: u32) -> Local {
@@ -156,7 +148,6 @@ impl Emit {
     /// REP の回数)。CX の 0 から 1 を引いた値は 2^16 で回すと 0xFFFF で、回す前も 0 でないので、比べる前に回さない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ECX (CX) を一つ減らして影へ書き、減らした数が 0 でないかを積む命令を足す
     /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
     fn count_down(&mut self, addr: AddrSize) {
@@ -174,7 +165,6 @@ impl Emit {
     /// 0 でなければ `then` の EIP、0 なら `next` の EIP で抜ける (スタックの上の値で選ぶ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 影を写してから、`taken` が 0 でなければ `then` の EIP、0 なら `next` の EIP で Next で抜ける命令を足す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
     fn branch(&mut self, taken: Local, then: Local, next: u32) {

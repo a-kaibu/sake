@@ -23,7 +23,6 @@ const PASS1_BITS: u32 = 2;
 /// `x` を `n` ビット右へずらして丸める (jpeglib の DESCALE)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (x + 2^(n-1)) を算術で n ビット右へずらした値 @test(sake::guests olepicture::the_default_host_matches_windows)
 const fn descale(x: i32, n: u32) -> i32 {
     x.wrapping_add(1i32.wrapping_shl(n.wrapping_sub(1))).wrapping_shr(n)
@@ -33,7 +32,6 @@ const fn descale(x: i32, n: u32) -> i32 {
 /// 切った位置で引く)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: x & 1023 が 128 未満なら +128、512 未満なら 255、896 未満なら 0、他は -896 した値 @test(range_limit_wraps_like_libjpeg)
 fn range_limit(x: i32) -> u8 {
     let x = x & 1023;
@@ -53,7 +51,6 @@ fn range_limit(x: i32) -> u8 {
 /// 位置の (和の元、差の元) を返す。偶数の部分は入力の 0 と 4 を CONST_BITS だけずらす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: [tmp10, tmp11, tmp12, tmp13] と [tmp3, tmp2, tmp1, tmp0] (jidctint.c と同じ式、32 ビットで巡る) @test(sake::guests olepicture::the_default_host_matches_windows)
 fn butterfly(input: [i32; EDGE]) -> ([i32; 4], [i32; 4]) {
     let [i0, i1, i2, i3, i4, i5, i6, i7] = input;
@@ -89,7 +86,6 @@ fn butterfly(input: [i32; EDGE]) -> ([i32; 4], [i32; 4]) {
 /// 一次元の逆 DCT の 8 つの出力 (descale の前)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 出力の位置 k の値 (k < 4 は even[k] + odd[k]、k >= 4 は even[7-k] - odd[7-k]) @test(sake::guests olepicture::the_default_host_matches_windows)
 fn idct_line(input: [i32; EDGE]) -> [i32; EDGE] {
     let ([e0, e1, e2, e3], [d0, d1, d2, d3]) = butterfly(input);
@@ -108,7 +104,6 @@ fn idct_line(input: [i32; EDGE]) -> [i32; EDGE] {
 /// 量子化を戻した係数の区画 (区画の中の位置の順) を標本の 8x8 にする (jidctint.c の jpeg_idct_islow)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 列ごとの一段目 (CONST_BITS - PASS1_BITS で丸める) と行ごとの二段目 (CONST_BITS + PASS1_BITS + 3 で丸めて
 ///   範囲の表で引く) の標本を行の順に @test(sake::guests olepicture::the_default_host_matches_windows)
 pub(super) fn idct(coefficients: &[i32; BLOCK]) -> [u8; BLOCK] {

@@ -112,7 +112,6 @@ fn running(lent: Lent, running: u32) -> Option<Running> {
 /// 貸したメモリが無い (ブロックの呼び出しの外)、または `running` がどのブロックでもないなら -1。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ブロックのメモリの import: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。失敗は FAULT に残す。貸したメモリが無い、`running_at` がどのブロックでもない、`len` が領域を越える、領域を借りられないなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
     let Some(lent) = LENT.with(Cell::get) else { return -1 };
@@ -133,7 +132,6 @@ pub fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
 /// 呼び出しなら -1。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `len` (1・2・4) バイトを読んだ値 (上位は 0)、失敗なら 1 << 32、`len` が他か貸したメモリが無ければ -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn load_word(addr: u32, len: u32) -> i64 {
     if !matches!(len, 1 | 2 | 4) {
@@ -156,7 +154,6 @@ pub fn load_word(addr: u32, len: u32) -> i64 {
 /// 書き込みとして書く。[`Stored`] の番号、約束に合わない呼び出しなら -1。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` の下位 `len` (1・2・4) バイトを、先頭が `running` のブロックの書き込みとして書いた Stored の番号。`len` が他か、領域を借りられないか、memory が断るなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     if !matches!(len, 1 | 2 | 4) {
@@ -179,7 +176,6 @@ static NEVER_TABLE: [u32; sake_guestmem::tlb::TLB_WORDS] = abi::NEVER_TABLE;
 /// 載っていない表。番地が 32 ビットに収まらない (Wasm の記憶の中でない) なら失敗。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 表か領域の番地が 32 ビットに収まらない (sake_node.wasm の記憶の中でない) なら `Err`
 /// - 後: 状態の記憶に書く速い経路の表と領域の番地。表が無いか項目の数が違えば、何も載っていない表と領域 0
 fn bases<B: Backing>(bus: &B) -> Result<abi::Bases, &'static str> {

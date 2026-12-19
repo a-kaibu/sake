@@ -77,7 +77,6 @@ pub enum Error {
 
 impl Compiler {
     /// # 契約
-    /// - 前: なし
     /// - 後: 選んだ最適化を翻訳時にだけ用いる。実行時の切り替えは生成しない @test(the_default_compiler_enables_both_optional_passes)
     #[must_use]
     pub fn new(passes: Passes) -> Self {
@@ -87,7 +86,6 @@ impl Compiler {
     /// 出口の状態を書き出す命令列を詰めるかを選ぶ。既定は真。偽は従来の命令列との比較用。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 出口の生成だけに `enabled` を使う。生成した Wasm は設定を読まず、出口の状態・返り値も同じ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission) @test(compiled_exit_eip_and_steps_match_each_exit_kind)
     #[must_use]
     pub const fn with_compact_exits(mut self, enabled: bool) -> Self {
@@ -99,7 +97,6 @@ impl Compiler {
     /// バイト列を解読し、同じ持ち上げ・簡約・重複ロードの除去・Wasm 生成を行う。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 先頭で止まれば Empty、持ち上げたが module を作れなければ Unemitted
     /// - 後: 最大 [`sake_ssa::lift::LIMIT`] 命令。先頭以外の gate、読めない命令、持ち上げられない命令の手前か、分岐の直後までの module と計数 @test(the_compiler_reports_why_it_has_no_block) @test(the_compiler_respects_gate_limit_and_wrapping_addresses) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
     pub fn compile(&self, start: u32, bytes: &[u8], gate: Option<Gate>) -> Result<Compiled, Error> {
@@ -111,7 +108,6 @@ impl Compiler {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 命令がなければ Empty、module を作れなければ Unemitted
     /// - 後: 最適化の段の module とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる
     /// - 変える: meter

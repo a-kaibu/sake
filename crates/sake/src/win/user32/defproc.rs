@@ -80,7 +80,6 @@ const API: &str = "DefWindowProcA";
 /// lParam の点 (符号つき 16 ビットの組)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: lParam の下の 16 ビットを x、上の 16 ビットを y にした符号つきの点
 fn point(lparam: u32) -> Point {
     let [x0, x1, y0, y1] = lparam.to_le_bytes();
@@ -90,7 +89,6 @@ fn point(lparam: u32) -> Point {
 /// 題名を `title` の文字列にする (NULL なら空)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 資源の番号の題名、256 バイトを超える題名なら `End`
 /// - 後: ウィンドウの題名を替えて TRUE。読めなければ access violation
 /// - 変える: ctx
@@ -242,7 +240,6 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
 /// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。他は何もせず TRUE。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: メニューの行のある隠れたウィンドウ、[`super::menu::draw_steps`] の拒むものなら `End`
 /// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -318,7 +315,6 @@ fn icon_message(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, message: u32, [wparam
 /// 並べてから、メニューの行も除いて縮める ([`super::menu::calc_size`])。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: wParam が 0 と 1 でないか、メニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていなければ `End`
 /// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウの wParam 0 は最後のエラーを 0 にする。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠の幅だけ縮め、枠がなくても逆転した辺を補正して書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
 /// - 変える: ctx

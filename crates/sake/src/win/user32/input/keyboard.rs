@@ -41,7 +41,6 @@ const KEY_UP: u32 = 0x8000;
 const UNICODE_LIMIT: u32 = 256;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 呼んだスレッドでないスレッドの番号は `Unsupported`
 /// - 後: 0 か呼んだスレッドの番号なら米国の配列の HKL @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: なし
@@ -56,7 +55,6 @@ fn get_keyboard_layout(ctx: &mut Ctx<'_, '_, User>, (thread,): (u32,)) -> Result
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない場所は `Unsupported`
 /// - 後: 米国の配列の名前 "00000409" を書いて TRUE @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -67,7 +65,6 @@ fn get_keyboard_layout_name_a(ctx: &mut Ctx<'_, '_, User>, (out,): (u32,)) -> Re
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 米国の配列でない名前、読めない名前、KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL 以外の印は `Unsupported`
 /// - 後: 米国の配列の HKL。最後のエラーを 0 にする @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -87,7 +84,6 @@ fn load_keyboard_layout_a(ctx: &mut Ctx<'_, '_, User>, (name, flags): (u32, u32)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない場所は `Unsupported`
 /// - 後: 呼んだスレッドの同期のキーの状態 (待ち行列が無ければ [`QUEUELESS`]) の 256 バイトを書いて TRUE @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -106,7 +102,6 @@ const QUEUELESS: [u8; 5] = [0x02, 0xF0, 0xF3, 0xF6, 0xFB];
 /// 待ち行列の無いスレッドのキーの状態。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: [`QUEUELESS`] の仮想キーだけ切り替えの印 (1)、他は 0 の 256 バイト @test(sake::guests keyboard::the_default_host_matches_windows)
 fn queueless() -> [u8; 256] {
     let mut bytes = [0; 256];
@@ -121,7 +116,6 @@ fn queueless() -> [u8; 256] {
 /// 配列のハンドルを確かめる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0 と米国の配列でない HKL は `Unsupported`
 /// - 後: 米国の配列である
 /// - 失敗: 何も変えない
@@ -133,7 +127,6 @@ fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0 から 3 でない種類、米国の配列でない HKL は `Unsupported`
 /// - 後: 米国の配列の対応 (無ければ 0) @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: なし
@@ -148,7 +141,6 @@ fn map_virtual_key_ex_a(_: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u32,
 /// 渡されたキーの状態で仮想キーを文字にする。離したキーは文字にしない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 256 以上の仮想キー、読めない状態は `Unsupported`
 /// - 後: 押したキーが米国の配列の文字になればその文字、離したキーか文字にならなければ `None`
 /// - 変える: ctx
@@ -166,7 +158,6 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32,
 /// 書く (書けなければ止める)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない場所は `Unsupported`
 /// - 後: `out` に `bytes` を書く
 /// - 変える: ctx
@@ -176,7 +167,6 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: u32, bytes: &[u8]) -
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: メニューの印、256 以上の仮想キー、読めない状態、書けない場所、米国の配列でない HKL は `Unsupported`
 /// - 後: 押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキーか文字にならなければ何も書かずに 0 @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -193,7 +183,6 @@ fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags, hkl): 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 印、長さが 0 か 256 を超える場所、256 以上の仮想キー、読めない状態、書けない場所は `Unsupported`
 /// - 後: 場所の全てを 0 にし、押したキーが文字になれば UTF-16 の一文字を先頭に書いて 1、離したキーか文字にならなければ 0 @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -221,7 +210,6 @@ fn to_unicode(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags): (
 const KEYBOARD_TYPE: [u32; 3] = [4, 0, 12];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 種類 0・1・2 は [`KEYBOARD_TYPE`] のその値、他の種類は 0。最後のエラーは変えない @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: なし

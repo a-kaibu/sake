@@ -87,7 +87,6 @@ enum Tier {
 /// `block` が占める頁と、今の世代。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ブロック `block` が占める頁 (最初から最後まで、頁の番号は 20 ビットで回る) と今の世代
 fn pages_of<B: Backing>(bus: &B, block: &Block) -> Vec<(u32, Generation)> {
     let first = block.start >> PAGE_BITS;
@@ -110,7 +109,6 @@ pub trait Engine: sake_guestmem::region::RegionSource {
     /// module を読み込む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 実行器が module を読み込めなければ `Err`
     /// - 後: module `wasm` を読み込んだもの。持っているバイト数 (held) に数える @test(every_run_matches_the_reference_from_cold_to_optimized)
     /// - 変える: self
@@ -143,7 +141,6 @@ pub trait Engine: sake_guestmem::region::RegionSource {
     /// つなぎの表の欄を全て空にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: つなぎの表の欄を全て空にする @test(chained_calls_returns_and_jumps_match_at_every_budget)
     /// - 変える: self
     fn unlink(&mut self);
@@ -159,7 +156,6 @@ pub trait Engine: sake_guestmem::region::RegionSource {
     /// 実行器が持っている module の Wasm のバイト数 (返された後もまだ解放していない分を含む)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行器が持っている module の Wasm のバイト数 (返された後もまだ解放していない分を含む) @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
     fn held(&self) -> usize;
 }
@@ -225,7 +221,6 @@ impl<E, M> Translator<E, M> {
     /// `engine` で動かす。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行器 `engine` で、段の選び方 `profile` と上限 `limits` の、何も置いていない統括 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
         let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
@@ -235,7 +230,6 @@ impl<E, M> Translator<E, M> {
     /// 段の選び方と上限 (記録が実行器の識別として持つ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 作ったときの段の選び方と上限 @test(sake::trace a_translated_run_replays_only_with_the_same_executor)
     #[must_use]
     pub const fn setup(&self) -> (TargetProfile, Limits) {
@@ -245,7 +239,6 @@ impl<E, M> Translator<E, M> {
     /// どの命令をどの段が実行したかを記録する (その間はブロックをつながない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 空の記録を持ち、以後の実行で参照実行器が実行した命令の番地と、命令を実行したブロックの先頭・段・バイト数を記録し、ブロックをつながない統括 @test(every_instruction_runs_in_the_stage_it_is_forced_to)
     #[must_use]
     pub fn with_coverage(self) -> Translator<E, M> {
@@ -255,7 +248,6 @@ impl<E, M> Translator<E, M> {
     /// どの命令をどの段が実行したかの記録 ([`Translator::with_coverage`] でなければ `None`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: with_coverage で作っていなければ `None`
     /// - 後: 記録 @test(every_instruction_runs_in_the_stage_it_is_forced_to)
     #[must_use]
@@ -266,7 +258,6 @@ impl<E, M> Translator<E, M> {
     /// 実行した命令の内訳。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行した命令の内訳 @test(every_run_matches_the_reference_from_cold_to_optimized)
     #[must_use]
     pub const fn stats(&self) -> Stats {
@@ -276,7 +267,6 @@ impl<E, M> Translator<E, M> {
     /// 置いているブロックの数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 置いているブロックの数 (上限 limits.blocks 以下) @test(any_cache_limits_run_the_same_as_the_reference)
     #[must_use]
     pub fn blocks(&self) -> usize {
@@ -286,7 +276,6 @@ impl<E, M> Translator<E, M> {
     /// 置いているブロックの Wasm のバイト数の合計。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 置いているブロックの Wasm のバイト数の合計 @test(any_cache_limits_run_the_same_as_the_reference)
     #[must_use]
     pub const fn bytes(&self) -> usize {
@@ -296,7 +285,6 @@ impl<E, M> Translator<E, M> {
     /// 実行器。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行器 @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
     pub const fn engine(&self) -> &E {
         &self.engine
@@ -305,7 +293,6 @@ impl<E, M> Translator<E, M> {
     /// 実行器 (書き換えられる)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行器 (書き換えられる) @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: self.engine
     pub fn engine_mut(&mut self) -> &mut E {
@@ -315,7 +302,6 @@ impl<E, M> Translator<E, M> {
     /// 置いているブロック。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 先頭が `start` のブロックを置いていなければ `None`
     /// - 後: 置いているブロック @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up)
     pub fn block(&self, start: u32) -> Option<&Block> {
@@ -325,7 +311,6 @@ impl<E, M> Translator<E, M> {
     /// `start` のブロックを置いていて、境界が `gate` で、その頁の世代が翻訳したときのままか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 先頭が `start` のブロックを置いていて、境界が `gate` で、その頁の世代が翻訳したときのままか。メモリの印が最後に確かめた時と同じなら数え直さずに真
     /// - 変える: self.blocks
     fn current<B: Backing>(&mut self, bus: &B, start: u32, gate: Option<Gate>) -> bool {
@@ -344,7 +329,6 @@ impl<E, M> Translator<E, M> {
     /// つなぎを全て外す (module を返す前、置き場が変わる前)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: つなぎを全て外す (つないでいれば実行器の表も空にする)
     /// - 変える: self.chain, self.engine
     fn unlink(&mut self)
@@ -390,7 +374,6 @@ impl<E, M> Translator<E, M> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: つなぎを外し、先頭 `start` のブロックを置いていれば捨てて module を返し、捨てた数に数える
     /// - 変える: self.blocks, self.bytes, self.chain, self.engine, self.stats
     fn remove(&mut self, start: u32)
@@ -408,7 +391,6 @@ impl<E, M> Translator<E, M> {
     /// 置いているブロックを全て捨て、module を実行器へ返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: つなぎを外し、置いているブロックを全て捨てて module を実行器へ返し、冷たい入口の数も忘れる @test(another_memory_with_the_same_generations_is_translated_again)
     /// - 変える: self.blocks, self.bytes, self.chain, self.cold, self.engine
     pub fn forget<B: Backing>(&mut self)
@@ -427,7 +409,6 @@ impl<E, M> Translator<E, M> {
     /// 数えて `true`。届いたら数えるのをやめて `false` (翻訳する)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 入口 `eip` に参照実行器で入った回数が translate_after に届いていなければ数えて `true`、届いたら数えるのをやめて `false`。数える入口が上限に届いたら全て忘れる
     /// - 変える: self.cold
     fn cold(&mut self, eip: u32) -> bool {
@@ -447,7 +428,6 @@ impl<E, M> Translator<E, M> {
     /// 上限に収まることを呼び出し側が確かめてある)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ブロックの数か、実行器が持つバイト数に `size` を足したものが上限に届くなら、全て捨ててコードの頁を外し、空にした回数に数える
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats
     fn make_room<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, size: usize, meter: &mut R)
@@ -495,7 +475,6 @@ impl<E, M> Translator<E, M> {
     /// `eip` から翻訳して置く。翻訳できない・上限より大きいなら `false`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: `eip` から段の選び方で翻訳して置き `true`。翻訳できない、上限より大きい、置けないなら `false`
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats, self.sync
@@ -532,7 +511,6 @@ impl<E, M> Translator<E, M> {
     /// `block` を読み込んで置く (上限に届くなら先に表を空にする)。置けなければ `false`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: 上限に届くなら先に空にし、`block` を読み込んで置く。置けなければ `false`。`block` が XMM を触るなら、以後の呼び出しは XMM と MXCSR も写す
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats, self.sync
@@ -555,7 +533,6 @@ impl<E, M> Translator<E, M> {
     /// 先頭 `eip` のブロックを、作り直すために捨てる (世代が変わって捨てたのではない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: つなぎを外し、先頭 `eip` のブロックを作り直すために捨てる (捨てた数には数えない)
     /// - 変える: self.blocks, self.bytes, self.chain, self.engine
     fn discard(&mut self, eip: u32)
@@ -616,7 +593,6 @@ impl<E, M> Translator<E, M> {
     /// 既に一つの命令のブロックなら、そのまま。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: 先頭 `eip` の二命令以上の baseline のブロックを、最初の命令だけのブロックに作り直す (以後は数えない) @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up)
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats, self.sync
@@ -641,7 +617,6 @@ impl<E, M> Translator<E, M> {
     /// [`sake_cpu::exec::run`] と同じ契約で、最大 `budget` 個の命令を実行する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 実行器が失敗するか、生成したコードが約束に合わない (知らない理由・トラップ、失敗したアクセスの無い Fault、実行量を越えた実行) なら `Broken`
     /// - 後: sake_cpu::exec::run と同じ止まり方・命令の数・CPU の状態・メモリで、最大 `budget` 個の命令を実行する。別のメモリなら置き場を空にし、つなぎはこの実行の中だけ @test(every_run_matches_the_reference_from_cold_to_optimized) @test(any_cache_limits_run_the_same_as_the_reference) @test(random_programs_run_the_same_as_the_reference)
     /// - 変える: bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.heads, self.space, self.stats, self.sync
@@ -656,7 +631,6 @@ impl<E, M> Translator<E, M> {
     /// [`Translator::run`] と同じく実行し、段ごとの枠と実行した命令の数を計測器 `meter` に伝える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: Translator::run と同じ
     /// - 後: Translator::run と同じ止まり方・命令の数・CPU の状態・メモリ。参照実行器・翻訳・持ち上げ・簡約・重複ロードの削減・生成・読み込み・初めての呼び出し・つなぎ・置き場を空にする間はその段の枠に入り、実行した命令は全て一度ずつ計測器に伝える @test(a_metered_run_matches_the_unmetered_run_and_reports_every_step)
     /// - 変える: bus, cpu, meter, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.heads, self.space, self.stats, self.sync

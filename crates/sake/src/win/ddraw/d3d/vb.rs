@@ -14,7 +14,6 @@ use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3D7 のオブジェクトでない、読めない desc、作れないメモリなら `End`
 /// - 後: 頂点バッファを参照の数 1 で作って番地を書く。頂点の数 0 は E_INVALIDARG、FVF 0・大きすぎる desc も
 ///   通る (実機: d3d7vb.golden)
@@ -45,7 +44,6 @@ pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, 
 const E_INVALIDARG_VB: u32 = 0x8007_0057;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 頂点バッファでない、書けない出力なら `End`
 /// - 後: バッファのメモリの番地と大きさ (頂点の数×大きさ) を書く。実機は重ねてロックしても
 ///   DD_OK (d3d7vb.golden の lock-twice) — 状態は持たない
@@ -63,7 +61,6 @@ pub(in crate::win::ddraw) fn vb_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 頂点バッファでなければ `End`
 /// - 後: なし — 実機はロックしていなくても DD_OK (d3d7vb.golden の unlock-bare)
 /// - 変える: なし
@@ -75,7 +72,6 @@ pub(in crate::win::ddraw) fn vb_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 頂点バッファでない、書けない desc なら `End`
 /// - 後: caps・fvf・頂点の数を書く — size は書かない (実機: d3d7vb.golden の getdesc、
 ///   0 のまま残る)
@@ -97,7 +93,6 @@ pub(in crate::win::ddraw) fn vb_get_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, de
 /// 頂点バッファの中で、色とテクスチャ座標の始まる DWORD の位置。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: (diffuse, specular, uv) の位置。無いものは `None`
 pub(super) fn vertex_slots(fvf: u32) -> (Option<usize>, Option<usize>, usize) {
@@ -131,7 +126,6 @@ struct ProcessedVertex {
 /// 画面の座標に 2^-20 の subpixel の重りが乗る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 頂点バッファでない、装置でない、読めない頂点、書けない行き先、対応しない位置の形なら `End`
 /// - 後: 読めた範囲の頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
 /// - 変える: ctx
@@ -295,7 +289,6 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
 /// 0xffffffff、構造や位置の指し先の NULL はクラッシュする (guest/d3d7pvs.golden)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 頂点バッファでない、装置でない、読めない構造や頂点、書けない行き先なら `End`
 /// - 後: 頂点を変換して書き DD_OK。頂点の数 0 も DD_OK
 /// - 変える: ctx
@@ -323,7 +316,6 @@ enum VbDraw {
 /// 頂点バッファの描画に共通の検査。`items` は頂点か索引の数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 装置か頂点バッファの種類が違う、NULL のバッファ、D3DFVF_TLVERTEX でないなら `End`
 /// - 後: 描けるならバッファの値。未知の種類は E_FAIL、数 0 は DD_OK
 /// - 変える: なし
@@ -354,7 +346,6 @@ fn vb_draw_parts(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, vb: u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、頂点バッファでないポインタ、
 ///   D3DFVF_TLVERTEX でないバッファ (描くとき)、読めない頂点なら `End`。NULL のバッファは
 ///   実機でクラッシュするので `End`
@@ -388,7 +379,6 @@ pub(in crate::win::ddraw) fn draw_primitive_vb(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、頂点バッファでないポインタ、
 ///   D3DFVF_TLVERTEX でないバッファ (描くとき)、頂点の数を超える索引なら `End`。
 ///   NULL のバッファは実機でクラッシュするので `End`
@@ -415,7 +405,6 @@ pub(in crate::win::ddraw) fn draw_indexed_primitive_vb(ctx: &mut Ctx<'_, '_, Ddr
     render(ctx, API, this, primtype, &remapped, Some(vb))
 }
 /// # 契約
-/// - 前: なし
 /// - 拒む: 頂点バッファか装置のオブジェクトでないなら `End`
 /// - 後: フラグ 0 なら DD_OK。装置が NULL なら DDERR_INVALIDOBJECT、フラグが 0 でなければ
 ///   E_INVALIDARG (実機: d3d7misc.golden の opt・opt-null・opt-flags)

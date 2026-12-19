@@ -17,7 +17,6 @@ const GUEST: &str = "[ゲスト] ";
 /// 記録の終わり方 (最後の停止の出来事の理由。無ければ「記録に無い」)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 時系列の最後の停止の理由。停止が無ければ「記録に無い」 @test(the_summary_names_every_measure_once)
 #[must_use]
 pub fn end(profile: &Profile) -> String {
@@ -35,7 +34,6 @@ pub fn end(profile: &Profile) -> String {
 /// 分布を名前の頭 `name` で並びへ足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `name.count`・`name.p50`・`name.p95`・`name.max` を足す
 /// - 変える: out
 fn spread(out: &mut Vec<(String, u64)>, name: &str, value: Spread) {
@@ -48,7 +46,6 @@ fn spread(out: &mut Vec<(String, u64)>, name: &str, value: Spread) {
 /// 記録の数の並び (名前は記録が違っても同じ順で、翻訳の数の `stat.` の行だけは記録にあるものを足す)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 全体の時間と命令、閉じ忘れと捨てた出来事、体感の指標 (時間はナノ秒)、資源の山と増え、実装していない import の数と呼ばれた数、記録した呼び出しの数、ブロックの数、記録の数 (`stat.` を付けて) の並び。名前は重ならない @test(the_summary_names_every_measure_once)
 #[must_use]
 pub fn measures(profile: &Profile) -> Vec<(String, u64)> {
@@ -85,7 +82,6 @@ pub fn measures(profile: &Profile) -> Vec<(String, u64)> {
 /// `summary` の文章: 一行目に終わり方、続いて数の並びを `名前 値` の行で。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `end <終わり方>` の行と、measures の各行 @test(the_summary_names_every_measure_once)
 #[must_use]
 pub fn summary(profile: &Profile) -> String {
@@ -99,7 +95,6 @@ pub fn summary(profile: &Profile) -> String {
 /// 二つの記録の数の並びの違い (違うものだけ、名前の順)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 終わり方が違えば両方を、片方だけの名前は無い方を 0 として、値が違う名前ごとに旧・新・違い (新 - 旧) の行 @test(diff_shows_what_moved_between_two_profiles)
 #[must_use]
 pub fn diff_measures(base: &Profile, new: &Profile) -> String {
@@ -124,7 +119,6 @@ pub fn diff_measures(base: &Profile, new: &Profile) -> String {
 /// `[ゲスト] msvcrt.dll!memcpy` も `[ゲスト] ?(game.exe+0x20 から間接)` も、そのイメージ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ゲストの枠でなければ `None`
 /// - 後: 枠の名前からイメージの名前 (どのイメージにも無いアドレスは「(イメージの外)」) @test(guest_time_is_summed_per_module)
 #[must_use]
@@ -144,7 +138,6 @@ pub fn module_of(name: &str) -> Option<String> {
 /// 費用なので数えない (翻訳と参照実行器の枠はそのイメージのコードの費用として数える)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: イメージの名前ごとに、一番内側のゲストの枠がそのイメージで、その内側に `[API]`・`[入口]`・`[kome]` の枠が無い行の命令と時間の和を、命令の多い順 (同じなら名前の順) に @test(guest_time_is_summed_per_module)
 #[must_use]
 pub fn modules(profile: &Profile) -> Vec<(String, u64, u64)> {

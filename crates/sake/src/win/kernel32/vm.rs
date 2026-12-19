@@ -90,7 +90,6 @@ impl PageProtect {
     /// `PAGE_*` の値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `PAGE_*` の値 ([`protect`] の逆) @test(every_protect_value_has_one_meaning)
     #[must_use]
     pub const fn value(self) -> u32 {
@@ -106,7 +105,6 @@ impl PageProtect {
     /// kome の権限から。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 五つの指定のどれの権限でもなければ `None`
     /// - 後: 権限が `prot` の指定 ([`PageProtect::prot`] の逆) @test(every_protect_value_has_one_meaning)
     #[must_use]
@@ -117,7 +115,6 @@ impl PageProtect {
     /// kome の権限。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: kome の権限 @test(sake::headless the_default_host_matches_windows)
     #[must_use]
     pub const fn prot(self) -> Prot {
@@ -145,7 +142,6 @@ pub enum Protect {
 /// `PAGE_*` の値を解釈する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `PAGE_*` の値の解釈 (扱う五つは権限、修飾と書き込み時の写しと実行だけは扱わない、他は無効) @test(any_calls_keep_the_runtime_whole)
 #[must_use]
 pub const fn protect(value: u32) -> Protect {
@@ -207,7 +203,6 @@ impl Origin {
     /// 区画を共有の写しにする) は、扱わない場合の名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: Windows と形の違う確保なら、扱わない場合の名前
     /// - 後: VirtualAlloc、音のバッファとスタックは MEM_PRIVATE、イメージは MEM_IMAGE @test(sake::guests vquery::the_default_host_matches_windows)
     const fn query_type(self) -> Shape {
@@ -270,7 +265,6 @@ impl BasicInfo {
     /// ゲストへ書くバイト列。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 七つの 32 ビットの欄をこの順にリトルエンディアンで並べた 28 バイト @test(sake::guests vquery::the_default_host_matches_windows)
     #[must_use]
     pub fn bytes(self) -> [u8; 28] {
@@ -297,7 +291,6 @@ pub enum Kind {
 /// `MEM_*` の値を解釈する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `MEM_*` の値の解釈 (予約、確定、両方は扱う、特別な指定は扱わない、他は無効) @test(any_calls_keep_the_runtime_whole)
 #[must_use]
 pub const fn alloc_kind(value: u32) -> Kind {
@@ -325,7 +318,6 @@ impl Pages {
     /// `addr` から `size` バイトにかかるページ。アドレス空間を越えるなら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: アドレス空間を越えるなら `None`
     /// - 後: `addr` から `size` バイトにかかるページ
     fn covering(addr: u32, size: u32) -> Option<Pages> {
@@ -335,14 +327,12 @@ impl Pages {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: ページの並びのバイト数
     fn len(self) -> u32 {
         self.end.wrapping_sub(self.first)
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: ページの並びが `base` から `len` バイトの中にあるか
     fn within(self, base: u32, len: u32) -> bool {
         base <= self.first && base.checked_add(len).is_some_and(|end| self.end <= end)
@@ -353,7 +343,6 @@ impl Windows {
     /// 利用者の範囲の確保の長さの和 (GlobalMemoryStatus の仮想の空き)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
     pub(in crate::win) fn allocated_bytes(&self) -> u32 {
         self.kernel32.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
@@ -362,7 +351,6 @@ impl Windows {
     /// `addr` を含む確保の先頭と確保。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: どの確保にも入らなければ `None`
     /// - 後: `addr` を含む確保の先頭と確保
     fn allocation_of(&self, addr: u32) -> Option<(u32, Allocation)> {
@@ -373,7 +361,6 @@ impl Windows {
     /// `addr` を含む `VirtualAlloc` の領域の先頭と長さ。他の出どころの確保は扱わない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: VirtualAlloc の領域でない確保の中なら `End`
     /// - 後: `addr` を含む VirtualAlloc の領域の先頭と長さ。どの確保にも入らなければ `None`
     fn region_of(&self, api: &'static str, addr: u32) -> Result<Option<(u32, u32)>, End> {
@@ -389,7 +376,6 @@ impl Windows {
     /// 利用者の領域のうち、`len` バイトが入る最も低い空きを探す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
     /// - 後: 利用者の範囲で `len` バイトが入る、確保の粒度に揃った最も低い空き。無ければ `None`
     /// - 失敗: 何も変えない
@@ -421,7 +407,6 @@ impl Windows {
     /// [`Windows::allocate`] で取った確保を外し、記録を消す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録の無い先頭、または外せなければ `End`
     /// - 後: 記録を消し、プロセスが生きていればマッピングを外す
     /// - 変える: env, self.kernel32
@@ -450,7 +435,6 @@ impl Windows {
     /// `VirtualQuery`。`addr` のページから、状態と権限が同じページの並びを答える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: Windows と形の違う確保 (ヒープなど)、イメージの書き込めるページ、sake の境界の入口や
     ///   システムの範囲、または並びを読めなければ `End`
     /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
@@ -505,7 +489,6 @@ impl Windows {
     /// その先のマッピングは読まない (`VirtualQuery` は確保の終わりまで並びを集めない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 先頭か並びの中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 先頭のページの状態 (確定ならその見え方) と、同じ状態と見え方が続くバイト数 @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
@@ -525,7 +508,6 @@ impl Windows {
     /// そうでないページは、同じマッピングの中でも分ける。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 確定していればその見え方 (予約だけなら `None`) と、マッピングの終わり・写しかどうかの変わり目・`end` の最も小さいもの @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
@@ -542,7 +524,6 @@ impl Windows {
     /// `at` のマッピングの権限 (予約だけなら `None`) と、その終わり (`end` で切る)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 確定していればその kome の権限 (予約だけなら `None`) と、マッピングの終わりと `end` の小さい方
     /// - 失敗: 何も変えない
@@ -559,7 +540,6 @@ impl Windows {
     /// `pages` の中の、確定したページと予約だけのページの並び。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 領域の中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: `pages` の中の、確定したページ (その権限) と予約だけのページの並び
     /// - 失敗: 何も変えない
@@ -633,7 +613,6 @@ impl Windows {
     /// `VirtualAlloc`。成功すれば領域の中のアドレスを、失敗すれば `Err(エラー)` を返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 扱わない種類か権限か範囲なら `End`
     /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
     /// - 変える: env, self.kernel32
@@ -682,7 +661,6 @@ impl Windows {
     /// `VirtualProtect`。成功すれば、変える前の先頭のページの権限 (`PAGE_*`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 扱わない権限か確保なら `End`
     /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域の中で確定していれば権限を変えて前の権限。違えば INVALID_ADDRESS @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 変える: env
@@ -723,7 +701,6 @@ impl Windows {
     /// 新しい領域を予約する。`commit` なら全体を確定する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 利用者の範囲の外のアドレス、または予約や確定を戻せなければ `End`
     /// - 後: アドレスが 0 なら空きに、そうでなければ粒度の境から予約して覚え、`commit` なら全体を確定する。空きが無い・資源が足りなければ NOT_ENOUGH_MEMORY (予約も戻す)、重なれば INVALID_ADDRESS
     /// - 変える: env, self.kernel32
@@ -768,7 +745,6 @@ impl Windows {
     /// `VirtualFree`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 領域の途中からの長さ 0 の MEM_DECOMMIT、または外せなければ `End`
     /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(sake::headless the_default_host_matches_windows)
     /// - 変える: env, self.kernel32

@@ -20,7 +20,6 @@ impl FloatPending {
     /// 7 ビットの値 (下位 6 ビットが例外、ビット 6 が SF。状態語と同じ並び)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 例外のビットと、SF ならビット 6 @test(x87_waits_raise_the_pending_float_error)
     #[must_use]
     pub fn bits(self) -> u8 {
@@ -30,7 +29,6 @@ impl FloatPending {
     /// [`FloatPending::bits`] の逆。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 下位 6 ビットの例外と、ビット 6 の SF (上のビットは捨てる) @test(x87_waits_raise_the_pending_float_error)
     #[must_use]
     pub fn from_bits(bits: u8) -> FloatPending {
@@ -93,14 +91,12 @@ pub struct Fpu {
 /// ST(i) から物理的な番号へ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: TOP が `top` のときの ST(`i`) の物理的な番号 (`top + i` の下位 3 ビット)
 const fn physical(top: u8, i: u8) -> u8 {
     top.wrapping_add(i) & 7
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 物理的な番号 `physical` (下位 3 ビット) の空きの印のビット
 fn bit(physical: u8) -> u8 {
     1u8.wrapping_shl(u32::from(physical & 7))
@@ -113,7 +109,6 @@ impl Fpu {
     /// 制御語 `control` で FNINIT した状態。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 全てのレジスタが空きで TOP が 0、制御語が `control` の書けるビットと常に 1 のビット 6 の状態 @kani(fpu_words_round_trip) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
     pub const fn with_control(control: u16) -> Fpu {
@@ -123,7 +118,6 @@ impl Fpu {
     /// FNINIT: レジスタの中身は残し、他は [`Fpu::INIT`] にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: レジスタの中身は残し、他は FNINIT の後の値 ([`Fpu::INIT`]) @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self
     pub const fn init(&mut self) {
@@ -133,7 +127,6 @@ impl Fpu {
     /// 制御語。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 制御語 @test(fpu_registers_follow_the_stack_top)
     #[must_use]
     pub const fn control(&self) -> u16 {
@@ -143,7 +136,6 @@ impl Fpu {
     /// 制御語を書く (FLDCW)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 制御語が `control` の書けるビットと常に 1 のビット 6 @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.control
     pub const fn set_control(&mut self, control: u16) {
@@ -153,7 +145,6 @@ impl Fpu {
     /// 隠していない例外のフラグが立っているか (ES)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 制御語で隠していない例外のフラグが立っていれば `true` (状態語の ES) @kani(fpu_words_round_trip) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
     pub const fn pending(&self) -> bool {
@@ -163,7 +154,6 @@ impl Fpu {
     /// 待っている隠していない例外 (#MF で渡すもの)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 制御語で隠していない例外のフラグと SF @test(x87_waits_raise_the_pending_float_error)
     #[must_use]
     pub const fn pending_error(&self) -> FloatPending {
@@ -173,7 +163,6 @@ impl Fpu {
     /// 状態語 (TOP、ES、B を含む)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 持つビット (例外、SF、条件の符号) と TOP、隠していない例外があれば ES と B を立てた状態語 @kani(fpu_words_round_trip)
     #[must_use]
     pub fn status(&self) -> u16 {
@@ -184,7 +173,6 @@ impl Fpu {
     /// 状態語を書く (FLDENV)。TOP も変わる。ES と B は書いた値によらず決まる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 持つビットと TOP が `status` のもの。ES と B は書いた値によらず、隠していない例外から決まる @kani(fpu_words_round_trip)
     /// - 変える: self.status, self.top
     pub fn set_status(&mut self, status: u16) {
@@ -195,7 +183,6 @@ impl Fpu {
     /// 状態語の `mask` のビットを `value` のものにする ([`KEPT`] の中だけ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 持つビットのうち `mask` のビットが `value` のもの、他は前のまま @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.status
     pub const fn set_status_bits(&mut self, mask: u16, value: u16) {
@@ -206,7 +193,6 @@ impl Fpu {
     /// スタックの先頭の物理的な番号。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: スタックの先頭の物理的な番号 (0 から 7) @kani(fpu_words_round_trip)
     #[must_use]
     pub const fn top(&self) -> u8 {
@@ -216,7 +202,6 @@ impl Fpu {
     /// TOP を `delta` だけ動かす (7 で -1)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: TOP が `top + delta` の下位 3 ビット (7 で一つ下げる) @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.top
     pub const fn rotate(&mut self, delta: u8) {
@@ -226,7 +211,6 @@ impl Fpu {
     /// ST(i)。空きなら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ST(`i`) が空きなら `None`
     /// - 後: ST(`i`) の値 @kani(fpu_words_round_trip) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
@@ -238,7 +222,6 @@ impl Fpu {
     /// ST(i) のレジスタの中身 (空きでも、前に置いた値)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ST(`i`) のレジスタの中身 (空きでも、前に置いた値) @test(fpu_registers_follow_the_stack_top)
     #[must_use]
     pub fn raw(&self, i: u8) -> F80 {
@@ -248,7 +231,6 @@ impl Fpu {
     /// ST(i) を書き、空きでなくする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ST(`i`) が `value` で空きでない @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.regs, self.empty
     pub fn set_st(&mut self, i: u8, value: F80) {
@@ -262,7 +244,6 @@ impl Fpu {
     /// ST(i) を空きにする (FFREE)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ST(`i`) が空き (中身は残る) @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.empty
     pub fn free(&mut self, i: u8) {
@@ -272,7 +253,6 @@ impl Fpu {
     /// 積む先 (ST(7)) が空きか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 積む先 ST(7) が空きなら `true` @kani(fpu_words_round_trip)
     #[must_use]
     pub fn room(&self) -> bool {
@@ -293,7 +273,6 @@ impl Fpu {
     /// ST(0) を空きにして TOP を一つ上げる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 前の ST(0) が空きで、TOP を一つ上げた @kani(fpu_words_round_trip)
     /// - 変える: self.empty, self.top
     pub fn pop(&mut self) {
@@ -304,7 +283,6 @@ impl Fpu {
     /// タグ語 (物理的なレジスタごとに 2 ビット: 0 有効、1 ゼロ、2 特別、3 空き)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 物理的なレジスタごとの 2 ビット (空きは 3、空きでなければ 0 は 1、正規化数は 0、他は 2) @kani(fpu_words_round_trip)
     #[must_use]
     pub fn tags(&self) -> u16 {
@@ -327,7 +305,6 @@ impl Fpu {
     /// タグ語を読む (FLDENV)。3 の物理的なレジスタは空き、それ以外は空きでない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: タグが 3 の物理的なレジスタだけが空き @kani(fpu_words_round_trip)
     /// - 変える: self.empty
     pub fn set_tags(&mut self, tags: u16) {
