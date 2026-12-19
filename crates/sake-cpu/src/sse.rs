@@ -91,7 +91,7 @@ impl Sse {
     /// MXCSR の書けるビット (予約のビットを持たない値)。
     ///
     /// # 契約
-    /// - 後: MXCSR の下位 16 ビット (上位は常に 0) @test(sse_instructions_match_the_cpu)
+    /// - 後: MXCSR の下位 16 ビット (上位は常に 0) @test(mxcsr_bits_decide_rounding_flush_and_daz)
     ///
     /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
     #[flux_rs::sig(fn(&Sse) -> u16)]
@@ -103,7 +103,7 @@ impl Sse {
     /// MXCSR を書ける値で書く (予約のビットは型で持てないので失敗しない)。
     ///
     /// # 契約
-    /// - 後: MXCSR が `bits` @test(sse_unmasked_exceptions_match_the_cpu)
+    /// - 後: MXCSR が `bits` @test(mxcsr_bits_decide_rounding_flush_and_daz)
     /// - 変える: self.mxcsr
     ///
     /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
