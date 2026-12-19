@@ -489,8 +489,8 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
 }
 
 /// # 契約
-/// - 拒む: WM_SYSKEYDOWN・WM_SYSKEYUP、256 以上の仮想キー、ASCII 以外の文字なら `End`。MSG を読めなければ access violation
-/// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE
+/// - 拒む: WM_SYSKEYDOWN・WM_SYSKEYUP、ASCII 以外の文字なら `End`。MSG を読めなければ access violation
+/// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら (256 以上の仮想キーでは何も投稿せず) US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — MSG を読むために借り、呼んだスレッドの待ち行列を作った後で拒む
 pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) -> Result<Reply, End> {
@@ -511,8 +511,11 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
     let unit = if wparam == u32::from(VK_PACKET.0) {
         Some(queue.packet)
     } else {
-        let vk = u8::try_from(wparam).map_err(|_| unsupported(API, User32Case::VirtualKeyAbove255))?;
-        us_char(Vk(vk), &queue.keys).map(u16::from)
+        // 256 以上の仮想キーは物理的にありえない — 文字にならないキーと同じく何も投稿しない。
+        match u8::try_from(wparam) {
+            Ok(vk) => us_char(Vk(vk), &queue.keys).map(u16::from),
+            Err(_) => None,
+        }
     };
     if let Some(unit) = unit {
         if unit > 0x7F {

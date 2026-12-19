@@ -5029,15 +5029,15 @@ verified = ["slots.golden: set.ok, get.set, thread.own, thread.mine, set.out_of_
 [[api]]
 module = "user32"
 name = "ToAsciiEx"
-contract = "渡したキーの状態で米国の配列の文字にし (Shift・Caps Lock・Ctrl。Ctrl と Alt は文字にしない)、押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキー (走査コードの 0x8000) か文字にならなければ書かずに 0。"
-unsupported = ["User32Case::MenuCheckMark", "User32Case::VirtualKeyAbove255", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace", "User32Case::NonUsLayout"]
+contract = "渡したキーの状態で米国の配列の文字にし (Shift・Caps Lock・Ctrl。Ctrl と Alt は文字にしない)、押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキー (走査コードの 0x8000) か 256 以上の仮想キーか文字にならなければ書かずに 0。"
+unsupported = ["User32Case::MenuCheckMark", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace", "User32Case::NonUsLayout"]
 verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl"]
 
 [[api]]
 module = "user32"
 name = "ToUnicode"
-contract = "場所の全てを 0 にし、ToAsciiEx と同じ文字を UTF-16 の一文字で先頭に書いて 1、離したキーか文字にならなければ 0。"
-unsupported = ["User32Case::Mark", "User32Case::PlaceZeroOrOver256", "User32Case::VirtualKeyAbove255", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace"]
+contract = "場所の全てを 0 にし、ToAsciiEx と同じ文字を UTF-16 の一文字で先頭に書いて 1、離したキーか 256 以上の仮想キーか文字にならなければ 0。"
+unsupported = ["User32Case::Mark", "User32Case::PlaceZeroOrOver256", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace"]
 verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl"]
 
 [[api]]
@@ -5057,8 +5057,8 @@ verified = ["translateaccel.golden: plain.timer, plain.f5, plain.f6, plain.keya,
 [[api]]
 module = "user32"
 name = "TranslateMessage"
-contract = "WM_KEYDOWN と WM_KEYUP は TRUE、他は FALSE。WM_KEYDOWN は米国の配列 (kbdus) で仮想キーと同期のキーの状態 (Shift・Ctrl・Caps Lock) から文字を作り、文字になれば WM_CHAR (lParam は WM_KEYDOWN と同じ) を投函する。VK_PACKET は最後に取り出した文字。"
-unsupported = ["User32Case::SysKeyMessage", "User32Case::VirtualKeyAbove255", "User32Case::NonAsciiCodePageChar"]
+contract = "WM_KEYDOWN と WM_KEYUP は TRUE、他は FALSE。WM_KEYDOWN は米国の配列 (kbdus) で仮想キーと同期のキーの状態 (Shift・Ctrl・Caps Lock) から文字を作り、文字になれば WM_CHAR (lParam は WM_KEYDOWN と同じ) を投函する。VK_PACKET は最後に取り出した文字。256 以上の仮想キーでは何も投稿しない。"
+unsupported = ["User32Case::SysKeyMessage", "User32Case::NonAsciiCodePageChar"]
 verified = ["input.golden: translate"]
 
 [[api]]

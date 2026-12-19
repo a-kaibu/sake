@@ -141,12 +141,14 @@ fn map_virtual_key_ex_a(_: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u32,
 /// 渡されたキーの状態で仮想キーを文字にする。離したキーは文字にしない。
 ///
 /// # 契約
-/// - 拒む: 256 以上の仮想キー、読めない状態は `Unsupported`
-/// - 後: 押したキーが米国の配列の文字になればその文字、離したキーか文字にならなければ `None`
+/// - 拒む: 読めない状態は `Unsupported`
+/// - 後: 押したキーが米国の配列の文字になればその文字、離したキーか 256 以上の仮想キーか文字にならなければ `None`
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を読む途中で止まる
 fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, vk: u32, scan: u32, state: u32) -> Result<Option<u8>, End> {
-    let vk = u8::try_from(vk).map_err(|_| unsupported(api, User32Case::VirtualKeyAbove255))?;
+    // 実機は 256 以上の仮想キーを無音で翻訳しない (membad プローブの toascii.vk256/vk300/vkwild)。
+    // キーの状態の表は 256 バイトで、それ以上の番号のキーは物理的にありえない。
+    let Ok(vk) = u8::try_from(vk) else { return Ok(None) };
     let mut bytes = [0u8; 256];
     abi::read_into(ctx.core().process, ctx.env(), Va::new(state), &mut bytes).or_fault()?.map_err(|_| unsupported(api, User32Case::UnreadableKeyState))?;
     if scan & KEY_UP != 0 {
@@ -167,8 +169,8 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: u32, bytes: &[u8]) -
 }
 
 /// # 契約
-/// - 拒む: メニューの印、256 以上の仮想キー、読めない状態、書けない場所、米国の配列でない HKL は `Unsupported`
-/// - 後: 押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキーか文字にならなければ何も書かずに 0 @test(sake::guests keyboard::the_default_host_matches_windows)
+/// - 拒む: メニューの印、読めない状態、書けない場所、米国の配列でない HKL は `Unsupported`
+/// - 後: 押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキーか 256 以上の仮想キーか文字にならなければ何も書かずに 0 @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を読むか書く途中で止まる
 fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags, hkl): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -183,8 +185,8 @@ fn to_ascii_ex(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, flags, hkl): 
 }
 
 /// # 契約
-/// - 拒む: 印、長さが 0 か 256 を超える場所、256 以上の仮想キー、読めない状態、書けない場所は `Unsupported`
-/// - 後: 場所の全てを 0 にし、押したキーが文字になれば UTF-16 の一文字を先頭に書いて 1、離したキーか文字にならなければ 0 @test(sake::guests keyboard::the_default_host_matches_windows)
+/// - 拒む: 印、長さが 0 か 256 を超える場所、読めない状態、書けない場所は `Unsupported`
+/// - 後: 場所の全てを 0 にし、押したキーが文字になれば UTF-16 の一文字を先頭に書いて 1、離したキーか 256 以上の仮想キーか文字にならなければ 0 @test(sake::guests keyboard::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を読むか書く途中で止まる
 fn to_unicode(ctx: &mut Ctx<'_, '_, User>, (vk, scan, state, out, len, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
