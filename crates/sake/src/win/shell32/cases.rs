@@ -5,6 +5,5 @@ cases! {
     Shell32Case, Shell32 {
         CreateFlag = "作る指定",
         UnmeasuredFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA でないフォルダー",
-        UnwritableBuffer = "書けない入れ物",
     }
 }

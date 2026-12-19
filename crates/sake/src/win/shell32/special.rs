@@ -39,12 +39,13 @@ const fn folder_path(folder: u32) -> Option<&'static [u8]> {
 }
 
 /// # 契約
-/// - 拒む: 測った二つでないフォルダー、作る指定 (fCreate)、書けない入れ物は `Unsupported`
-/// - 後: 道筋と終わりの 0 を書いて TRUE、最後のエラーは ERROR_NO_TOKEN @test(sake::guests krkrpaths::the_default_host_matches_windows)
+/// - 拒む: 測った二つでないフォルダーと作る指定 (fCreate) は `Unsupported`
+/// - 後: 道筋と終わりの 0 を書いて TRUE、最後のエラーは ERROR_NO_TOKEN。書けない入れ物は access violation @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 fn sh_get_special_folder_path_a(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, path, folder, create): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SHGetSpecialFolderPathA";
+    let at = ctx.at();
     let Some(text) = folder_path(folder) else {
         return Err(unsupported(API, Shell32Case::UnmeasuredFolder));
     };
@@ -53,8 +54,9 @@ fn sh_get_special_folder_path_a(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, path, f
     }
     let mut bytes = text.to_vec();
     bytes.push(0);
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(path), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, Shell32Case::UnwritableBuffer));
+    // 実機は書けない入れ物を access violation とする (membad プローブの shsp.badbuf)。
+    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(path), &bytes).or_raise(at)? {
+        return Ok(reply);
     }
     ctx.set_last_error(WinError::NO_TOKEN)?;
     Ok(Reply::Return(TRUE))

@@ -4510,8 +4510,8 @@ verified = ["seh.golden: unwind.value, unwind.calls, unwind.code0, unwind.flags0
 [[api]]
 module = "shell32"
 name = "SHGetSpecialFolderPathA"
-contract = "CSIDL_PERSONAL は C:\\Users\\sake\\Documents、CSIDL_APPDATA は C:\\Users\\sake\\AppData\\Roaming (利用者の名前は機械ごとなので sake) を書いて TRUE。成功しても最後のエラーは ERROR_NO_TOKEN。"
-unsupported = ["Shell32Case::UnmeasuredFolder", "Shell32Case::CreateFlag", "Shell32Case::UnwritableBuffer"]
+contract = "CSIDL_PERSONAL は C:\\Users\\sake\\Documents、CSIDL_APPDATA は C:\\Users\\sake\\AppData\\Roaming (利用者の名前は機械ごとなので sake) を書いて TRUE。成功しても最後のエラーは ERROR_NO_TOKEN。書けない入れ物は access violation。"
+unsupported = ["Shell32Case::UnmeasuredFolder", "Shell32Case::CreateFlag"]
 verified = ["krkrpaths.golden: personal, appdata"]
 
 [[api]]
@@ -5314,8 +5314,8 @@ verified = ["mmtimer.golden: end.0, end.1, end.1.again, end.1.none, end.7.none"]
 [[api]]
 module = "winmm"
 name = "timeGetDevCaps"
-contract = "大きさが TIMECAPS (8) 以上なら最初の 8 バイトに wPeriodMin 1 と wPeriodMax 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない。"
-unsupported = ["WinmmCase::UnwritableBuffer"]
+contract = "大きさが TIMECAPS (8) 以上なら最初の 8 バイトに wPeriodMin 1 と wPeriodMax 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない。書けない入れ物は access violation。"
+unsupported = []
 verified = ["timecaps.golden: caps.8, caps.16, caps.4, caps.0, caps.null"]
 
 [[api]]

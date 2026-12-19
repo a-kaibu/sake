@@ -46,7 +46,6 @@ cases! {
         UnreadableWaveFormat = "読めない WAVEFORMATEX",
         UnreadableWaveHeader = "読めない WAVEHDR",
         UnwritableAnswerBuffer = "書けない答えの入れ物",
-        UnwritableBuffer = "書けない入れ物",
         UnwritableControlDetails = "書けない MIXERCONTROLDETAILS の値",
         UnwritableMixerCaps = "書けない MIXERCAPSA",
         UnwritableMixerControl = "書けない MIXERCONTROLA",
