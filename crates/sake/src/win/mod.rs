@@ -331,7 +331,7 @@ pub struct Core {
     pub(in crate::win) image_size: u32,
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
-    pub(in crate::win) image_resources: Option<crate::pe::Resources>,
+    pub(in crate::win) image_resources: user32::resource::ModuleResources,
     /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
     pub(in crate::win) image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
@@ -434,7 +434,7 @@ impl Windows {
                 image_base: 0,
                 image_size: 0,
                 image_exports: crate::pe::Exports::default(),
-                image_resources: None,
+                image_resources: user32::resource::ModuleResources::hold_resources(None),
                 image_handlers: crate::pe::Handlers::Any,
                 code_page,
                 tls: None,
@@ -457,7 +457,7 @@ impl Windows {
         };
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
         let (preferred, tls) = (image.preferred_base, image.tls);
-        win.core.image_resources = core::mem::take(&mut image.resources);
+        win.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         win.core.image_handlers = core::mem::take(&mut image.handlers);
         win.core.image_size = image.size();
         win.core.image_exports = core::mem::take(&mut image.exports);

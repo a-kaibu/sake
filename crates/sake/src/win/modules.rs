@@ -36,7 +36,7 @@ pub(super) struct Module {
     /// export。
     exports: Exports,
     /// 資源のディレクトリがある。
-    pub(super) resources: Option<crate::pe::Resources>,
+    pub(super) resources: crate::win::user32::resource::ModuleResources,
     /// 例外のハンドラとして呼んでよい関数 (SafeSEH)。
     pub(super) handlers: crate::pe::Handlers,
 }
@@ -173,7 +173,7 @@ impl Windows {
         chain.pop();
         let exports = core::mem::take(&mut image.exports);
         let handlers = core::mem::take(&mut image.handlers);
-        let resources = core::mem::take(&mut image.resources);
+        let resources = crate::win::user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         let (entry, size) = (image.entry, image.size());
         let placed = self.place_image(env, image)?;
         let base = placed.base;
