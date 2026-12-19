@@ -592,7 +592,7 @@ impl<E, M> Translator<E, M> {
     /// 先頭 `eip` のブロックを、作り直すために捨てる (世代が変わって捨てたのではない)。
     ///
     /// # 契約
-    /// - 後: 先頭 `eip` のブロックを置いていれば、つなぎを外してから作り直すために捨てる (捨てた数には数えない)。置いていなければ何も変えない
+    /// - 後: 先頭 `eip` のブロックを置いていれば、つなぎを外してから作り直すために捨てる (捨てた数には数えない)。置いていなければ何も変えない @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up) @test(a_miss_at_a_new_address_keeps_the_links)
     /// - 変える: self.blocks, self.bytes, self.chain, self.engine
     fn discard(&mut self, eip: u32)
     where
