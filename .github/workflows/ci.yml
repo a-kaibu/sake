@@ -205,9 +205,12 @@ jobs:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。
     name: bench
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # 変更前 (main との分かれ目) を作業木に出して、同じ機械で交互に測る。
+          fetch-depth: 0
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18

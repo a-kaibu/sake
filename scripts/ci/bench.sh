@@ -12,7 +12,23 @@ guests=target/bench/guest
 cargo run -q --locked -p sake-testkit --bin sake-guest -- "$guests"
 wasm=target/wasm32-unknown-unknown/release/sake_node.wasm
 
-node node/bench.mjs "$wasm" "$guests"
+# 変更前 (SAKE_BENCH_BASE。無ければ origin/main との分かれ目、HEAD が main の上なら一つ前) を別の作業木で作り、
+# 同じ機械で交互に測って時間の退行を確かめる (レビュー 4db864a F02)。
+base="${SAKE_BENCH_BASE:-}"
+if [ -z "$base" ]; then
+    base="$(git merge-base HEAD origin/main 2>/dev/null || true)"
+    if [ -z "$base" ] || [ "$base" = "$(git rev-parse HEAD)" ]; then
+        base="HEAD^"
+    fi
+fi
+git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$base"
+before=target/bench/before
+git worktree remove --force "$before" 2>/dev/null || rm -rf "$before"
+git worktree prune
+git worktree add --detach "$before" "$base"
+(cd "$before" && CARGO_TARGET_DIR="$PWD/target" cargo build -p sake-node --target wasm32-unknown-unknown --release --locked)
+
+node node/bench.mjs "$wasm" "$guests" --against "$before"
 
 # 数のゲート (sake-bench): 試験のゲストを偽のホストで動かし、ホストの CPU の命令 (Cachegrind)・確保・翻訳・
 # 参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts/ (シナリオごとのファイル) と照らす。
@@ -39,6 +55,12 @@ fs.writeFileSync(process.argv[1], JSON.stringify(bench));
     fi
     echo "ok        退行した写し ($change) をゲートが拒んだ"
 done
+# 前後の比較の効き目: 変更後の実行の時間を 1.5 倍にすると落ちなければならない。
+if SAKE_BENCH_SLOWDOWN=1.5 node node/bench.mjs "$wasm" "$guests" --against "$before" > /dev/null 2>&1; then
+    echo "変更後を 1.5 倍に遅らせた実行を前後の比較が通した (時間の退行を検出できない)" >&2
+    exit 1
+fi
+echo "ok        変更後を遅らせた実行を前後の比較が拒んだ"
 budget="$(mktemp)"
 trap 'rm -f "$broken" "$budget"' EXIT
 node -e '
@@ -52,6 +74,13 @@ if SAKE_BUDGET="$budget" node node/bench.mjs "$wasm" "$guests" > /dev/null 2>&1;
     exit 1
 fi
 echo "ok        予算を超えた写しをゲートが拒んだ"
+# 契約が破れたら --update は基準を書き直さない。
+cp docs/bench.json "$broken"
+if SAKE_BENCH="$broken" SAKE_BUDGET="$budget" node node/bench.mjs "$wasm" "$guests" --update > /dev/null 2>&1 || ! cmp -s docs/bench.json "$broken"; then
+    echo "予算を超えたのに --update が通った、または基準を書き直した" >&2
+    exit 1
+fi
+echo "ok        予算を超えた --update は基準を書き直さなかった"
 
 # 数のゲートの効き目: 記録の数を一つ変えた写し (確保を一つ減らす・翻訳を一つ増やす)、ホストの CPU の命令の
 # 数を 1 割減らした写しでは落ちなければならない。

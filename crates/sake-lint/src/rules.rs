@@ -144,12 +144,15 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "bench-gate", kind: crate::Kind::Structure,
-        about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が全ての内訳に上限を持ち (線形メモリの中の内訳は合計で二度数えない)、基準が測った値と同じ機械での実行時間の比を持ち、時間を記録した機械の時間と比べない",
+        about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が測る内訳 (プロセスの RSS・V8 のヒープ・線形メモリ・実行器・guest・JIT) の全てに上限を持ち (中にある内訳は合計で二度数えない)、記憶は繰り返した回の最大と比べ、時間は変更前と同じ機械で交互に測った比で確かめ、--update は契約を確かめてから基準を書き直す",
         check: node::bench_gate,
         breaks: &[
             node::no_bench_job,
-            node::no_audio_budget,
-            |repo| repo.edit(node::BUDGET, |text| text.replace(&["\"guest\": { \"max_bytes\": 134217728, \"wit", "hin\": \"runtime\" }"].concat(), "\"guest\": { \"max_bytes\": 134217728 }")),
+            node::no_jit_budget,
+            |repo| repo.edit(node::BUDGET, |text| text.replace(&["\"guest\": { \"max_bytes\": 536870912, \"wit", "hin\": \"runtime\""].concat(), "\"guest\": { \"max_bytes\": 536870912")),
+            node::last_run_memory,
+            node::no_ab,
+            node::update_before_contracts,
             |repo| repo.edit(node::BENCH, |text| text.replace(&["\"speed", "ups\": ["].concat(), "\"ratios\": [")),
             node::absolute_time_gate,
             node::no_counts_gate,
