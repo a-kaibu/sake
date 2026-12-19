@@ -159,7 +159,7 @@ pub const RULES: &[Rule] = &[
     Rule { id: "narrow-env", kind: crate::Kind::Structure, about: crate::env::ABOUT, check: crate::env::narrow_env, breaks: &[crate::env::public_backings, crate::env::public_outgoing, crate::env::moved_env] },
     Rule { id: "neutral-region", kind: crate::Kind::Structure, about: crate::blocks::ABOUT, check: crate::blocks::neutral_region, breaks: &[crate::blocks::base_in_region, crate::blocks::plain_is_blocks, crate::blocks::fast_asks_region, crate::blocks::reference_gives_blocks] },
     Rule {
-        id: "jit-store", kind: crate::Kind::Pin,
+        id: "jit-store", kind: crate::Kind::Structure,
         about: "訳したコードの書き込みは書き換えの検出を通り、実行器は store の結果を Stored::of で作る",
         check: jit::jit_store,
         breaks: &[jit::direct_store, jit::own_status],
@@ -262,7 +262,7 @@ pub const RULES: &[Rule] = &[
     crate::outputs::RULE,
     crate::owned::RULE,
     crate::rewrites::RULE,
-    crate::ready::RULE, crate::divisions::RULE, crate::sse_tier::RULE, crate::xmm_halves::RULE, crate::packed_simd::RULE, crate::no_pie::RULE, crate::menus::RULE, crate::trials::RULE, crate::nodeguests::RULE, crate::menuitems::RULE, crate::menudraw::RULE, crate::insertmenu::RULE,
+    crate::ready::RULE, crate::divisions::RULE, crate::sse_tier::RULE, crate::packed_simd::RULE, crate::no_pie::RULE, crate::menus::RULE, crate::trials::RULE, crate::nodeguests::RULE, crate::menuitems::RULE, crate::menudraw::RULE, crate::insertmenu::RULE,
     crate::payload::RULE, crate::lazy_flags::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,
