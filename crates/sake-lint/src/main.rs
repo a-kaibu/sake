@@ -28,6 +28,17 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
+    // `silent-fallbacks`: 変換の失敗を別の値で読み替える所のファイルごとの数を、台帳 (docs/silent-fallbacks.tsv) の行の形で出す。
+    if let [_, command] = args.as_slice()
+        && command == "silent-fallbacks"
+    {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let Ok(repo) = sake_lint::Repo::load(&root) else { return ExitCode::FAILURE };
+        for (path, count) in sake_lint::silent_fallback_rows(&repo) {
+            println!("{path}\t{count}");
+        }
+        return ExitCode::SUCCESS;
+    }
     // `architecture-doc`: docs/architecture.md の依存の表を architecture.toml から書き直す。
     if let [_, command] = args.as_slice()
         && command == "architecture-doc"

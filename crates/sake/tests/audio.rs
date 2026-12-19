@@ -112,12 +112,9 @@ mod audio {
                     let mut out = vec![0u8; bytes.len()];
                     prop_assert_eq!(allocations(|| ring.pull(&mut out)), 0);
                     for byte in out {
-                        match model.pop_front() {
-                            Some(expected) => prop_assert_eq!(byte, expected),
-                            None => {
-                                prop_assert_eq!(byte, 7);
-                                underrun = underrun.wrapping_add(1);
-                            }
+                        if let Some(expected) = model.pop_front() { prop_assert_eq!(byte, expected) } else {
+                            prop_assert_eq!(byte, 7);
+                            underrun = underrun.wrapping_add(1);
                         }
                     }
                 }
@@ -211,7 +208,7 @@ mod audio {
                             prop_assert_eq!(Some(header), queue.pop_front().map(|(h, _)| h));
                         }
                         let returned = device.reset();
-                        let expected: Vec<u32> = queue.drain(..).map(|(header, _)| header).collect();
+                        let expected: Vec<u32> = std::mem::take(&mut queue).into_iter().map(|(header, _)| header).collect();
                         prop_assert_eq!(returned, expected);
                         prop_assert_eq!(device.position(now), 0);
                         written = 0;

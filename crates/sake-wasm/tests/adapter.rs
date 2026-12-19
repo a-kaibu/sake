@@ -211,7 +211,7 @@ use sake_guestmem::backing::Stamp;
     }
 
     /// 受け口の `import` を呼ぶ。trap したら None。
-    fn call(store: &mut Store<Data>, instance: &Instance, import: Import, args: &[i32]) -> Option<Vec<i32>> {
+    fn call(store: &mut Store<Data>, instance: Instance, import: Import, args: &[i32]) -> Option<Vec<i32>> {
         let func = instance.get_func(&*store, import.name()).unwrap();
         let (_, results) = import.arity();
         let params: Vec<Val> = args.iter().map(|arg| Val::I32(*arg)).collect();
@@ -289,7 +289,7 @@ use sake_guestmem::backing::Stamp;
             let given = &args[..usize::from(params)];
             let mut expected = vec![0; usize::from(results)];
             let wanted = helpers::call(import, given, &mut expected).ok().map(|()| expected);
-            let got = call(&mut store, &instance, import, given);
+            let got = call(&mut store, instance, import, given);
             prop_assert_eq!(got, wanted, "{:?} {:?}", import, given);
         }
 
@@ -301,7 +301,7 @@ use sake_guestmem::backing::Stamp;
                 let import = Import::ALL[*which];
                 let given = &args[..usize::from(import.arity().0)];
                 let before = store.data().computed;
-                call(&mut store, &instance, import, given);
+                call(&mut store, instance, import, given);
                 prop_assert_eq!(store.data().computed.wrapping_sub(before), 1, "{:?} {:?}", import, given);
             }
         }
@@ -331,13 +331,13 @@ use sake_guestmem::backing::Stamp;
             memory.data_mut(&mut store)[running_at..running_at.wrapping_add(4)].copy_from_slice(&running.to_le_bytes());
             let fits = (0..=32).contains(&len);
             let at = range(addr, len);
-            let status = call(&mut store, &instance, Import::Store, &[addr, len]);
+            let status = call(&mut store, instance, Import::Store, &[addr, len]);
             if !fits {
                 prop_assert_eq!(status, None);
                 return Ok(());
             }
             prop_assert_eq!(status, Some(vec![stored(at.is_some(), addr, len)]));
-            let mut after = ram.clone();
+            let mut after = ram;
             if let Some(at) = at.clone() {
                 let size = at.len();
                 after[at].copy_from_slice(&data[..size]);
@@ -345,7 +345,7 @@ use sake_guestmem::backing::Stamp;
             prop_assert_eq!(&store.data().ram, &after);
             // 読み出し: 受け渡しの領域を消してから読み、長さの分だけが書かれる。
             memory.data_mut(&mut store)[window(32)].fill(0xee);
-            let status = call(&mut store, &instance, Import::Load, &[addr, len]);
+            let status = call(&mut store, instance, Import::Load, &[addr, len]);
             prop_assert_eq!(status, Some(vec![i32::from(at.is_none())]));
             let mut wanted = [0xeeu8; 32];
             if let Some(at) = at {

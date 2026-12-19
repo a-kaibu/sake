@@ -339,7 +339,7 @@ fn integer_conversions_match_the_cpu() {
             for (size, truncate) in [(Size::Single, false), (Size::Single, true), (Size::Double, false), (Size::Double, true)] {
                 let a = if rng.below(4) == 0 {
                     // 整数の境界の辺り
-                    let v = [2147483647.0f64, 2147483648.0, -2147483648.0, -2147483649.0, 0.5, -0.5, 1.5, 2.5, -1.5][rng.below(9) as usize] + (rng.below(5) as f64 - 2.0) * 0.25;
+                    let v = [2_147_483_647.0_f64, 2_147_483_648.0, -2_147_483_648.0, -2_147_483_649.0, 0.5, -0.5, 1.5, 2.5, -1.5][rng.below(9) as usize] + (rng.below(5) as f64 - 2.0) * 0.25;
                     match size { Size::Single => u64::from((v as f32).to_bits()), Size::Double => v.to_bits() }
                 } else {
                     operand(&mut rng, size)
@@ -358,12 +358,12 @@ fn integer_conversions_match_the_cpu() {
             let v = rng.word();
             let v = match rng.below(4) { 0 => v & 0xFF, 1 => v | 0xFF00_0000, _ => v };
             let (single, csr) = cvtsi2ss(v, mxcsr(mode));
-            let ours = ieee::from_int(Size::Single, i64::from(v as i32), mode);
+            let ours = ieee::from_int(Size::Single, i64::from(v.cast_signed()), mode);
             if (u64::from(single), flags(csr)) != (ours.bits, ours.raised) {
                 failures.push(format!("cvtsi2ss {mode:?} {v:#x}: CPU {single:#x} {:?}、ieee {:#x} {:?}", flags(csr), ours.bits, ours.raised));
             }
             let (double, csr) = cvtsi2sd(v, mxcsr(mode));
-            let ours = ieee::from_int(Size::Double, i64::from(v as i32), mode);
+            let ours = ieee::from_int(Size::Double, i64::from(v.cast_signed()), mode);
             if (double, flags(csr)) != (ours.bits, ours.raised) {
                 failures.push(format!("cvtsi2sd {mode:?} {v:#x}: CPU {double:#x} {:?}、ieee {:#x} {:?}", flags(csr), ours.bits, ours.raised));
             }

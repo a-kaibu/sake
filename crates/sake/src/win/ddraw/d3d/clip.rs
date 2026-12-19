@@ -164,7 +164,7 @@ fn clip_line_z(a: ClipVertex, b: ClipVertex) -> Option<[ClipVertex; 2]> {
 /// - 後: 値の等しい f32
 /// - 変える: なし
 fn small_f32(value: u32) -> f32 {
-    u16::try_from(value).map(f32::from).unwrap_or(0.0)
+    u16::try_from(value).map_or(0.0, f32::from)
 }
 
 /// 0 なら 0、さもなければ固定小数点 — 失敗すれば 0。
@@ -195,7 +195,7 @@ fn project(v: &ClipVertex, viewport: &[u32; 6]) -> Option<Vertex> {
     let vph = small_f32(viewport.get(3).copied().unwrap_or(0));
     // 画面の座標には大きさに比例しない +2^-20 のバイアスが乗る (実機: d3d7dps.golden — ちょうど
     // 整数の位置に来る頂点で、バイアスが無ければ灯るはずの左端の列が灯らない)
-    let bias = f32::from_bits(0x35800000);
+    let bias = f32::from_bits(0x3580_0000);
     let sx = vpx + (ndc_x + 1.0) * vpw / 2.0 + bias;
     let sy = vpy + (1.0 - ndc_y) * vph / 2.0 + bias;
     let z_ndc = v.z / v.w;
@@ -217,9 +217,9 @@ pub(super) fn clip_project(vertices: &[ClipVertex], primtype: u32, viewport: [u3
     if primtype == D3DPT_LINELIST || primtype == D3DPT_LINESTRIP {
         let mut out = Vec::new();
         for pair in segments_of(primtype, vertices) {
-            if let Some(clipped) = clip_line_z(pair[0], pair[1]) {
-                let Some(a) = project(&clipped[0], &viewport) else { continue };
-                let Some(b) = project(&clipped[1], &viewport) else { continue };
+            if let Some([clipped_0, clipped_1, ..]) = clip_line_z(pair[0], pair[1]) {
+                let Some(a) = project(&clipped_0, &viewport) else { continue };
+                let Some(b) = project(&clipped_1, &viewport) else { continue };
                 out.extend([a, b]);
             }
         }

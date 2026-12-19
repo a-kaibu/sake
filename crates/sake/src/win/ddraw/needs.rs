@@ -91,7 +91,7 @@ pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Hgdi,
 /// - 後: DC の選んだビットマップのハンドル @test(sake::guests dddc::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 pub(super) fn dc_bitmap(ctx: &Ctx<'_, '_, Ddraw>, hdc: Hgdi) -> Option<Hgdi> {
-    ctx.view().gdi32.dc_ref(hdc).and_then(|dc| dc.bitmap())
+    ctx.view().gdi32.dc_ref(hdc).and_then(super::super::gdi32::DcState::bitmap)
 }
 
 /// [`surface_dc`] で作った DC `hdc` とそのビットマップ `bitmap` を消す。

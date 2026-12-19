@@ -95,7 +95,7 @@ fn digest(path: &Path) -> Result<(String, u64), String> {
         hasher.update(chunk);
         size = size.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
     }
-    let hex: String = hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    let hex: String = hasher.finalize().iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });
     Ok((hex, size))
 }
 
@@ -109,7 +109,7 @@ fn digest(path: &Path) -> Result<(String, u64), String> {
 pub fn download(cache: &Path, entry: &Entry) -> Result<PathBuf, String> {
     let files = cache.join("files");
     std::fs::create_dir_all(&files).map_err(|error| format!("{}: {error}", files.display()))?;
-    let extension = entry.filename.rsplit_once('.').map(|(_, extension)| extension.to_ascii_lowercase()).unwrap_or_else(|| "bin".to_owned());
+    let extension = entry.filename.rsplit_once('.').map_or_else(|| "bin".to_owned(), |(_, extension)| extension.to_ascii_lowercase());
     let path = files.join(format!("{}.{extension}", entry.sha256));
     if path.is_file() {
         return Ok(path);

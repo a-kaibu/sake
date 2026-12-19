@@ -178,7 +178,9 @@ impl HostPath {
     }
 }
 
-/// 名前の大文字と小文字の違いを除いた形。Windows (NTFS) は名前を大文字の表で照合し、ASCII だけでなく
+/// 名前の大文字と小文字の違いを除いた形。
+///
+/// Windows (NTFS) は名前を大文字の表で照合し、ASCII だけでなく
 /// 全角の英字・ギリシャ文字・キリル文字・ローマ数字も同じ名前と見なす (日本語版 Windows 実機、
 /// guest/sjispath.ja-golden)。照合の組が同じになればよいので、表示を ASCII の小文字に保つため小文字へ畳む。
 /// 一文字の小文字にならない文字 (İ など) はそのまま。
@@ -401,6 +403,25 @@ impl<T: Namespace + Transfers + ?Sized> Storage for T {}
 ///
 /// 終端の時刻の分からない要求 (実ホストの非同期の読み出し) を、要求が無いこととも、今終端することとも区別する。
 /// 前者と取り違えると実行は待つ出来事が無いとして止まり、後者と取り違えると時計を進めずに回り続ける。
+///
+/// 答えは捨てられない (`#[must_use]` と、ワークスペースの `unused_must_use`・clippy の `let_underscore_must_use`)。
+/// 答えを使えば通る:
+///
+/// ```
+/// #![deny(unused_must_use)]
+/// fn waits(host: &mut dyn sake::host::Transfers) -> bool {
+///     host.next_ready() != sake::host::Ready::Idle
+/// }
+/// ```
+///
+/// 答えを文として捨てるとコンパイルできない (`#[must_use]` を外すとこの例が通り、試験が落ちる):
+///
+/// ```compile_fail
+/// #![deny(unused_must_use)]
+/// fn drops(host: &mut dyn sake::host::Transfers) {
+///     host.next_ready();
+/// }
+/// ```
 #[must_use]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ready {

@@ -232,7 +232,7 @@ impl<'ast> Visit<'ast> for Collect<'_> {
         let comma = node.parse_body_with(Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated).map(|exprs| exprs.into_iter().collect::<Vec<_>>());
         let exprs = comma.or_else(|_| node.parse_body_with(Punctuated::<syn::Expr, syn::Token![;]>::parse_terminated).map(|exprs| exprs.into_iter().collect()));
         if let Ok(exprs) = exprs {
-            exprs.iter().for_each(|expr| self.visit_expr(expr));
+            for expr in &exprs { self.visit_expr(expr); }
         }
         syn::visit::visit_macro(self, node);
     }

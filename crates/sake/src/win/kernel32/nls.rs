@@ -46,7 +46,7 @@ const LOCALIZED: [u32; 3] = [0x0002, 0x0006, 0x006F];
 ///
 /// # 契約
 /// - 後: 932 の設定なら日本語 (日本)、他は英語 (米国)
-fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
+const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     match ctx.core().code_page {
         CodePage::Japanese => JA_JP,
         CodePage::Western => EN_US,
@@ -60,7 +60,7 @@ fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
 /// - 後: 既定の地域 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(default_locale(ctx)))
 }
 
@@ -69,7 +69,7 @@ fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
 /// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(default_locale(ctx) & 0xFFFF))
 }
 

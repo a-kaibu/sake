@@ -63,14 +63,8 @@ pub(crate) fn call_before<B: Bus>(bus: &mut B, ret: u32) -> Option<(u32, Option<
 /// - 後: その `call` の長さ (バイト) と行き先 @test(a_call_before_a_return_address_is_recognised)
 fn call_of(bytes: &[u8], ret: u32, len: usize) -> Option<(u32, Target)> {
     let code = bytes.get(bytes.len().saturating_sub(len)..)?;
-    let width = match u32::try_from(len) {
-        Ok(width) => width,
-        Err(_) => return None,
-    };
-    let inst = match decode(code, ret.wrapping_sub(width)) {
-        Ok(inst) => inst,
-        Err(_) => return None,
-    };
+    let Ok(width) = u32::try_from(len) else { return None };
+    let Ok(inst) = decode(code, ret.wrapping_sub(width)) else { return None };
     let Op::Call { target } = inst.op else { return None };
     (usize::from(inst.len) == len).then_some((width, target))
 }

@@ -166,13 +166,15 @@ mod memory {
                     Op::Map(index, which, at, prot) => {
                         let backing = if which || at == 1 { b } else { c };
                         let range = one_page(SEEN[index]);
-                        let _ = layout.backings.unmap(&mut layout.kernel, layout.process, range);
+                        let unmapped = layout.backings.unmap(&mut layout.kernel, layout.process, range);
+                        prop_assert_eq!(unmapped, Ok(if seen[index].is_some() { PAGE } else { 0 }));
                         let source = MapSource::Backing { backing, offset: BackingOffset::new(at.wrapping_mul(PAGE)) };
                         layout.backings.map(&mut layout.kernel, layout.process, range, source, PROTS[prot]).unwrap();
                         seen[index] = Some((backing, at, prot));
                     }
                     Op::Unmap(index) => {
-                        let _ = layout.backings.unmap(&mut layout.kernel, layout.process, one_page(SEEN[index]));
+                        let unmapped = layout.backings.unmap(&mut layout.kernel, layout.process, one_page(SEEN[index]));
+                        prop_assert_eq!(unmapped, Ok(if seen[index].is_some() { PAGE } else { 0 }));
                         seen[index] = None;
                     }
                     Op::Protect(index, prot) => {
@@ -276,7 +278,8 @@ mod memory {
                         Op::Map(index, which, at, prot) => {
                             let backing = if which || at == 1 { b } else { c };
                             let range = one_page(SEEN[index]);
-                            let _ = layout.backings.unmap(&mut layout.kernel, layout.process, range);
+                            let unmapped = layout.backings.unmap(&mut layout.kernel, layout.process, range);
+                            prop_assert_eq!(unmapped, Ok(if bytes.seen[index].is_some() { PAGE } else { 0 }));
                             let source = MapSource::Backing { backing, offset: BackingOffset::new(at.wrapping_mul(PAGE)) };
                             layout.backings.map(&mut layout.kernel, layout.process, range, source, PROTS[prot]).unwrap();
                             bytes.seen[index] = Some((backing, at, prot));

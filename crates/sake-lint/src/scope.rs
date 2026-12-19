@@ -236,7 +236,7 @@ fn scenario_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
 pub fn test_budget(repo: &Repo, report: &mut Report) {
     let nextest = repo.text(NEXTEST);
     for profile in ["[profile.default]", "[profile.ci]"] {
-        let section = nextest.split(profile).nth(1).map(|rest| rest.split("\n[").next().unwrap_or("")).unwrap_or("");
+        let section = nextest.split(profile).nth(1).map_or("", |rest| rest.split("\n[").next().unwrap_or(""));
         if !section.contains("terminate-after") {
             report.add(NEXTEST, 1, format!("{profile} に一つの試験の上限 (slow-timeout の terminate-after) が無い"));
         }

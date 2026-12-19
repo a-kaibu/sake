@@ -58,7 +58,7 @@ pub(super) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn dread(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
-    let mut bytes = vec![0u8; usize::try_from(len).unwrap_or(0)];
+    let mut bytes = vec![0u8; crate::guest::host_len(len)];
     match abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut bytes).or_fault()? {
         Ok(()) => Ok(bytes),
         Err(_) => Err(unsupported(api, DsoundCase::UnreadableArgs)),
@@ -84,7 +84,7 @@ pub(super) fn dwrite(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32
 /// # 契約
 /// - 後: `at` からの 2 バイト。足りなければ 0
 pub(super) fn u16_at(bytes: &[u8], at: usize) -> u16 {
-    bytes.get(at..).and_then(|tail| tail.first_chunk::<2>()).map(|chunk| u16::from_le_bytes(*chunk)).unwrap_or(0)
+    bytes.get(at..).and_then(|tail| tail.first_chunk::<2>()).map_or(0, |chunk| u16::from_le_bytes(*chunk))
 }
 
 /// バイト列の `at` からの小さい端の 32 ビット。足りなければ 0 (固定長の入力を読むので届かないことはない)。
@@ -92,7 +92,7 @@ pub(super) fn u16_at(bytes: &[u8], at: usize) -> u16 {
 /// # 契約
 /// - 後: `at` からの 4 バイト。足りなければ 0
 pub(super) fn u32_at(bytes: &[u8], at: usize) -> u32 {
-    bytes.get(at..).and_then(|tail| tail.first_chunk::<4>()).map(|chunk| u32::from_le_bytes(*chunk)).unwrap_or(0)
+    bytes.get(at..).and_then(|tail| tail.first_chunk::<4>()).map_or(0, |chunk| u32::from_le_bytes(*chunk))
 }
 
 /// 新しい COM の区画を作る。
@@ -446,11 +446,11 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) 
     resolve_device(ctx, API, this)?;
     let size_bytes = dread(ctx, API, caps, 4)?;
     let size = u32_at(&size_bytes, 0);
-    if usize::try_from(size).map(|s| s < 0x60).unwrap_or(true) {
+    if usize::try_from(size).map_or(true, |s| s < 0x60) {
         return Err(unsupported(API, DsoundCase::CapsTooSmall));
     }
     let mut bytes = Vec::with_capacity(0x60);
-    for value in [0x60u32, 0xf1f, 100, 200000] {
+    for value in [0x60u32, 0xf1f, 100, 200_000] {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
     bytes.resize(0x60, 0);
@@ -461,7 +461,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) 
 /// # 契約
 /// - 前: 一次バッファだけがメモリを持たない
 /// - 後: 新規作成・複製ともに、再生と通知を持たない先頭位置のバッファ
-fn new_buffer(flags: u32, bytes: u32, format: (u32, u16, u16, u16), memory: Option<(u32, u32)>) -> Buffer {
+const fn new_buffer(flags: u32, bytes: u32, format: (u32, u16, u16, u16), memory: Option<(u32, u32)>) -> Buffer {
     let (rate, channels, bits, align) = format;
     Buffer {
         primary: memory.is_none(),

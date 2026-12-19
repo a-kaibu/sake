@@ -59,7 +59,7 @@ fn length(value: u32) -> Result<Length, End> {
 fn text(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, len: u32) -> Result<Vec<u8>, End> {
     let len = length(len)?;
     let mut bytes = read_bytes(ctx.process(), ctx.env(), at, len)?.ok_or(unsupported("CompareStringA", Kernel32Case::UnreadableString))?;
-    if let Length::Terminated = len {
+    if matches!(len, Length::Terminated) {
         bytes.pop();
     }
     Ok(bytes)

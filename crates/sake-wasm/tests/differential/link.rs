@@ -194,7 +194,7 @@ fn a_miss_at_a_new_address_keeps_the_links() {
     let mut translator = super::harness::direct();
     let (mut expected_cpu, mut expected_ram) = (cpu, ram.clone());
     let expected = sake_cpu::exec::run(&mut expected_cpu, &mut expected_ram, None, budget);
-    let (mut got_cpu, mut got_ram) = (cpu, ram.clone());
+    let (mut got_cpu, mut got_ram) = (cpu, ram);
     let mut links = Links::default();
     let got = translator.run_metered(&mut got_cpu, &mut got_ram, None, budget, &mut links).unwrap();
     assert_eq!((got, got_cpu), (expected, expected_cpu));

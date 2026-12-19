@@ -39,7 +39,7 @@ pub enum Shape {
 
 /// # 契約
 /// - 後: 入口の状態 `input` の問いの中の変数の名前 (レジスタの小文字の名前、flags、fs、gs)
-fn input_name(input: Input) -> &'static str {
+const fn input_name(input: Input) -> &'static str {
     match input {
         Input::Reg(reg) => match reg {
             Reg::Eax => "eax",
@@ -59,7 +59,7 @@ fn input_name(input: Input) -> &'static str {
 
 /// # 契約
 /// - 後: 演算 `op` の SMT-LIB2 の関数の名前
-fn bin_name(op: Bin) -> &'static str {
+const fn bin_name(op: Bin) -> &'static str {
     match op {
         Bin::Add => "bvadd",
         Bin::Sub => "bvsub",

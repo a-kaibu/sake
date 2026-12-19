@@ -34,7 +34,7 @@ fn literal(expr: &syn::Expr) -> Option<u128> {
 }
 
 /// 頁の大きさの値か (ビット数 12、大きさ 0x1000、頁の中の位置の 0xFFF、頁の先頭の !0xFFF)。
-fn page_value(value: u128) -> bool {
+const fn page_value(value: u128) -> bool {
     matches!(value, 12 | 0x1000 | 0xFFF | 0xFFFF_F000)
 }
 

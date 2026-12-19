@@ -9,7 +9,6 @@
 //! ダウンロードと展開は I/O なので sake-prof のコマンドの側 (src/fetch.rs) にある。ここは読み書きの
 //! 規則だけで、試験は小さな目録で行う。
 
-use core::fmt::Write as _;
 use std::collections::BTreeMap;
 use std::io::BufRead;
 
@@ -53,7 +52,7 @@ impl Archive {
     /// - 後: 拡張子 (大文字小文字を区別しない) が zip なら Zip、lzh・lha・rar・7z・cab・exe・数字だけなら SevenZip、他は Plain @test(archives_are_chosen_by_extension)
     #[must_use]
     pub fn of(filename: &str) -> Archive {
-        let extension = filename.rsplit_once('.').map(|(_, extension)| extension.to_ascii_lowercase()).unwrap_or_default();
+        let extension = filename.rsplit_once('.').map_or_default(|(_, extension)| extension.to_ascii_lowercase());
         match extension.as_str() {
             "zip" => Archive::Zip,
             "lzh" | "lha" | "rar" | "7z" | "cab" | "exe" => Archive::SevenZip,
@@ -406,7 +405,7 @@ const HEADER: &str = "sake-mirror 1";
 pub fn write_index(entries: &[Entry]) -> String {
     let mut out = format!("{HEADER}\n");
     for entry in entries {
-        let _ = writeln!(out, "{}\t{}\t{}\t{}\t{}\t{}\t{}", cell(&entry.sha256), entry.size, cell(&entry.kind), cell(&entry.filename), cell(&entry.title), cell(&entry.maker), cell(&entry.url));
+        out.push_str(&format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\n", cell(&entry.sha256), entry.size, cell(&entry.kind), cell(&entry.filename), cell(&entry.title), cell(&entry.maker), cell(&entry.url)));
     }
     out
 }

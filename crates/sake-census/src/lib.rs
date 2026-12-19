@@ -4,7 +4,6 @@
 //! ブロックの演算を、本筋・フラグだけの仕事・途中の出口だけの仕事に分けて数える。生成命令数のゲート
 //! (sake-bench の codegen) とプロファイラー (熱いブロックの生成命令数) が使う。
 
-use std::fmt::Write as _;
 
 use sake_ssa::demand::state_uses;
 use sake_ssa::ir::{Block, Effect, Input, Node, Value};
@@ -75,6 +74,7 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: ALL の中の位置
+    #[must_use]
     pub const fn slot(self) -> usize {
         match self {
             Kind::State => 0,
@@ -154,7 +154,7 @@ fn kind(op: &Operator<'_>, imports: &[&str]) -> Kind {
 ///
 /// # 契約
 /// - 後: 上の v128 の命令のどれかか @test(the_census_sorts_each_operator_into_its_kind)
-fn simd(op: &Operator<'_>) -> bool {
+const fn simd(op: &Operator<'_>) -> bool {
     matches!(
         op,
         Operator::V128Const { .. }
@@ -196,7 +196,7 @@ fn simd(op: &Operator<'_>) -> bool {
 ///
 /// # 契約
 /// - 後: f32・f64 の定数・四則・平方根・絶対値・比較・最も近い値と切り捨て・整数からの変換・整数への切り捨て・ビットの読み替えのどれかか @test(the_census_sorts_each_operator_into_its_kind)
-fn float(op: &Operator<'_>) -> bool {
+const fn float(op: &Operator<'_>) -> bool {
     matches!(
         op,
         Operator::F32Const { .. }
@@ -246,7 +246,7 @@ fn float(op: &Operator<'_>) -> bool {
 ///
 /// # 契約
 /// - 後: 最適化の段が作る整数の演算・比較・変換・選択・捨てるのどれかか
-fn alu(op: &Operator<'_>) -> bool {
+const fn alu(op: &Operator<'_>) -> bool {
     matches!(
         op,
         Operator::I32Add
@@ -312,21 +312,8 @@ fn alu(op: &Operator<'_>) -> bool {
 ///
 /// # 契約
 /// - 後: 最適化の段が作る読み書きの命令なら (記憶の番号, 即値の位置)、他は None
-fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
-    let memarg = if let Operator::I32Load { memarg }
-    | Operator::I32Load8U { memarg }
-    | Operator::I32Load8S { memarg }
-    | Operator::I32Load16U { memarg }
-    | Operator::I32Load16S { memarg }
-    | Operator::I64Load { memarg }
-    | Operator::I32Store { memarg }
-    | Operator::I32Store8 { memarg }
-    | Operator::I32Store16 { memarg }
-    | Operator::I64Store { memarg }
-    | Operator::V128Load { memarg } = op
-    {
-        memarg
-    } else {
+const fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
+    let (Operator::I32Load { memarg } | Operator::I32Load8U { memarg } | Operator::I32Load8S { memarg } | Operator::I32Load16U { memarg } | Operator::I32Load16S { memarg } | Operator::I64Load { memarg } | Operator::I32Store { memarg } | Operator::I32Store8 { memarg } | Operator::I32Store16 { memarg } | Operator::I64Store { memarg } | Operator::V128Load { memarg }) = op else {
         return None;
     };
     match memarg.target {
@@ -465,7 +452,7 @@ pub fn census(module: &[u8]) -> Result<Census, String> {
             depth = depth.saturating_sub(1);
         }
         let mark = if *on { '>' } else { ' ' };
-        let _ = writeln!(census.listing, "{mark} {}{}", "  ".repeat(depth), op_text(op));
+        census.listing.push_str(&format!("{mark} {}{}\n", "  ".repeat(depth), op_text(op)));
         if matches!(op, Operator::Block { .. } | Operator::Loop { .. } | Operator::If { .. } | Operator::Else) {
             depth = depth.saturating_add(1);
         }
@@ -561,30 +548,31 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
             (false, true) => "flags",
             (false, false) => "main ",
         };
-        let _ = writeln!(census.listing, "{tag} v{at} = {}", node_text(*node));
+        census.listing.push_str(&format!("{tag} v{at} = {}\n", node_text(*node)));
     }
     for (k, effect) in block.effects.iter().enumerate() {
-        let _ = match effect {
-            Effect::Load { width, addr } => writeln!(census.listing, "effect {k}: load {width:?} [v{}]", addr.0),
-            Effect::Store { width, addr, value } => writeln!(census.listing, "effect {k}: store {width:?} [v{}] = v{}", addr.0, value.0),
-            Effect::Trap { when, trap } => writeln!(census.listing, "effect {k}: trap {trap:?} if v{}", when.0),
-            Effect::LoadWide { addr, span } => writeln!(census.listing, "effect {k}: load {} bytes [v{}]", span.bytes(), addr.0),
-            Effect::LoadLane { of, lane } => writeln!(census.listing, "effect {k}: lane {lane} of effect {of}"),
+        let text = match effect {
+            Effect::Load { width, addr } => format!("effect {k}: load {width:?} [v{}]\n", addr.0),
+            Effect::Store { width, addr, value } => format!("effect {k}: store {width:?} [v{}] = v{}\n", addr.0, value.0),
+            Effect::Trap { when, trap } => format!("effect {k}: trap {trap:?} if v{}\n", when.0),
+            Effect::LoadWide { addr, span } => format!("effect {k}: load {} bytes [v{}]\n", span.bytes(), addr.0),
+            Effect::LoadLane { of, lane } => format!("effect {k}: lane {lane} of effect {of}\n"),
             Effect::StoreWide { addr, chunk } => {
                 let lanes: Vec<String> = chunk.lanes().iter().map(|lane| format!("v{}", lane.0)).collect();
-                writeln!(census.listing, "effect {k}: store {} bytes [v{}] = {}", chunk.span().bytes(), addr.0, lanes.join(" "))
+                format!("effect {k}: store {} bytes [v{}] = {}\n", chunk.span().bytes(), addr.0, lanes.join(" "))
             }
-            Effect::XmmLoad { xmm, lane } => writeln!(census.listing, "effect {k}: xmm{xmm}.{lane}"),
-            Effect::XmmStore { xmm, lane, value } => writeln!(census.listing, "effect {k}: xmm{xmm}.{lane} = v{}", value.0),
-            Effect::Float(float) => writeln!(census.listing, "effect {k}: {float:?}"),
+            Effect::XmmLoad { xmm, lane } => format!("effect {k}: xmm{xmm}.{lane}\n"),
+            Effect::XmmStore { xmm, lane, value } => format!("effect {k}: xmm{xmm}.{lane} = v{}\n", value.0),
+            Effect::Float(float) => format!("effect {k}: {float:?}\n"),
         };
+        census.listing.push_str(&text);
     }
     for (index, step) in block.steps.iter().enumerate() {
         let state = step.after;
         let regs: Vec<String> = state.regs.iter().map(|value| format!("v{}", value.0)).collect();
-        let _ = writeln!(census.listing, "step {index} (effects {}..{}): regs [{}] flags v{} eip v{}", step.first, step.end, regs.join(" "), state.flags.0, state.eip.0);
+        census.listing.push_str(&format!("step {index} (effects {}..{}): regs [{}] flags v{} eip v{}\n", step.first, step.end, regs.join(" "), state.flags.0, state.eip.0));
     }
-    let _ = writeln!(census.listing, "stop {:?}, end {:#x}", block.stop, block.end);
+    census.listing.push_str(&format!("stop {:?}, end {:#x}\n", block.stop, block.end));
     census
 }
 

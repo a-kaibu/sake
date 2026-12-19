@@ -82,7 +82,6 @@ polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
 private-records	番人	Records の欄は private。規則は欄を Windows へ戻すことを止める
 proofs-listed	意味	
 query-scan	意味	
-ready-unignored	番人	Ready は #[must_use]。規則は答えを捨てることを止める
 replay-complete	意味	
 required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
@@ -91,6 +90,7 @@ run-layers	番人	区切りの型は run が持つ。規則は run が session �
 run-lifetime	意味	
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める
+silent-fallbacks	方針	型やアーキテクチャで誤りを書けなくする (こた 2026-12-19)。変換の失敗を別の値で黙って読み替える所を増やさず、減らす一方
 simd-exact	意味	
 ssa-ledger	意味	
 ssa-listed	番人	listed! のマクロが一覧を作る。規則は手書きの一覧を止める
