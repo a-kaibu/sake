@@ -158,6 +158,7 @@ sake-host-native::native_host native_host::names_are_matched_with_unicode_case_f
 sake-host-native::native_host native_host::opening_follows_the_create_rules
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
+sake-lint doc_paths::tests::document_paths_are_read_from_lines
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
 sake-lint logical_fonts::tests::font_literals_ignore_comments_and_destructuring
 sake-lint tests::a_one_line_function_ends_on_its_own_line

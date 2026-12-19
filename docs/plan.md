@@ -71,6 +71,9 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
 ## 状況
 
 - A1–A6: 済 (sake-lint の ARCH001–ARCH005・exceptions-ledger・file-size・function-size・flux-scope・invariants-ledger・test-budget)。
+  A3 の 3 ファイルは構造の立て直し (2026-12) で分けた: 互換層の関数は DLL ごとのディレクトリ (win/kernel32 など) と
+  その表 (`win/<DLL>/mod.rs` の TABLES、lint dll-layout) に、win/mod.rs は 500 行の内に収まり、実行の統括は
+  crates/sake-jit と crates/sake/src/run に移った。
 - A7: 済。`crates/sake/src/trace/` が記録 (Recorder)・再生 (Replayer)・縮小 (台本のホスト) とテキストの形を持ち、
   `sake record`・`sake replay`・`sake minimize` がそれを使う。記録はホストの境界のやり取りの列で、sake は
   ホストの応答だけから決まるので、kome に入る入力の列もこれで決まる。kome の #2 と同じく、最初に違った
@@ -123,7 +126,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   メモリのアクセスは JavaScript を通らない (実行 441 ms → 139 ms、docs/measurements.md)。受け口は
   wasmi の上で helpers と直のメモリに対する差分試験 (crates/sake-wasm/tests/adapter.rs) を持ち、
   lint の node-contract が受け口の import の名前を JavaScript と照合する。
-- C1 (済): ウィンドウとメッセージ。crates/sake/src/win/user がクラス・ウィンドウ・スレッドごとの
+- C1 (済): ウィンドウとメッセージ。crates/sake/src/win/user32 がクラス・ウィンドウ・スレッドごとの
   メッセージの列・タイマを持ち、win/callback.rs がゲストの手続きを呼ぶ (再入。境界の入口
   CallbackReturn へ戻り、ESP を積む前へ戻して続き Then を処理する)。user32 の 16 関数と
   GetModuleHandleA は台帳 (docs/apis.toml) にある。guest/window.c の出力は Windows 実機
@@ -131,7 +134,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   実行・Node で一致する。実機で分かったこと: DestroyWindow は WM_DESTROY の前に 0x0090 を送り、
   DispatchMessageA は TIMERPROC の EAX を返す。KillTimer は無いタイマで最後のエラーを変えない。
   台帳に USER-1、lint user-default。
-- C2 (済): GDI と DIB。crates/sake/src/win/gdi がメモリ DC・DIB セクション (8・16・24・32 ビット、
+- C2 (済): GDI と DIB。crates/sake/src/win/gdi32 がメモリ DC・DIB セクション (8・16・24・32 ビット、
   向きと 4 バイトの境の行の幅)・ブラシ・原点・clip を持ち、画素はゲストのメモリだけに置いて
   関数ごとに行の帯を読み書きする (直接の書き込みとの同期)。画素の規則は gdi/surface.rs (純粋)。
   gdi32 の 19 関数と user32 の FillRect は台帳にある。guest/gdi.c の出力は実機・実ホスト・
@@ -151,7 +154,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   wType を TIME_BYTES に書き換えてバイト数で答える。
 - C4 (済): 入力。ホストの入力は InputEvent (移動・ボタン・ホイール・キー・文字・フォーカス・IME) で、
   trace の input・next-input の行として記録・再生できる (無作為な時刻の入力の再生で同じ実行、
-  crates/sake/tests/input.rs)。win/user/input.rs がデスクトップ (カーソル・非同期のキーの状態・
+  crates/sake/tests/input.rs)。win/user32/input/ がデスクトップ (カーソル・非同期のキーの状態・
   活性とフォーカス・重なりの順) とスレッドの入力の列を持ち、seq.rs が活性化・非活性化・表示・
   破棄で送るメッセージの列を Step の列として順に送る (再入は Then::Sequence)。retrieve.rs が
   取り出しの順 (送られたもの、投函、入力、WM_PAINT、WM_TIMER) と、マウスの WM_NCHITTEST・
@@ -168,8 +171,8 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
 - C5 (済): 小さな GUI。guest/gui.c は見えるポップアップの画像を DIB に持ち、WM_PAINT で
   BeginPaint の DC へ写す。クリックで四角を描いて InvalidateRect、キーで色を変えて消去つきの
   InvalidateRect、UpdateWindow、GetDC の DC への直の描画、'S' のキーで CALLBACK_WINDOW の音。
-  win/user/paint.rs が GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow を、
-  win/gdi が DC の描く先 (Surface: ビットマップかウィンドウの面) とシステムの領域 (Region) を持つ。
+  win/user32/paint.rs が GetDC・ReleaseDC・BeginPaint・EndPaint・InvalidateRect・UpdateWindow を、
+  win/gdi32 が DC の描く先 (Surface: ビットマップかウィンドウの面) とシステムの領域 (Region) を持つ。
   描いた面は EndPaint・ReleaseDC でホストの境界 Screen (Frame) へ渡す。音の装置の有無は
   Options の speakers (sake run の --speakers、記録の見出しの speakers の行)。出力は実機
   (音の装置の無い CI)・実ホスト・偽ホスト・翻訳した実行・Node で一致し、偽ホストの画面は
@@ -194,7 +197,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
 - D2 (済): DirectDraw 7。代表アプリは自前のゲスト guest/ddraw.c (VN のエンジンが使う形: ウィンドウの
   協調レベル、主面とクリッパ、システムメモリの 32 ビットと 8 ビットの面、Lock、塗りつぶし、Blt・BltFast、
   整数倍の拡大、色のキー、色表、喪失と復旧、参照の数) で、起動から終了まで Windows 実機と全行一致する
-  (偽ホスト・翻訳した実行・Node)。COM の土台 (crates/sake/src/win/com.rs) は仮想関数の表をゲストの
+  (偽ホスト・翻訳した実行・Node)。COM の土台 (crates/sake/src/win/ole32/com.rs) は仮想関数の表をゲストの
   メモリにインターフェイスごとに一度置き、実装した方法は境界の入口へ、実装していない方法は実装して
   いない import と同じ入口へ結ぶ。表の並びは lint com-vtables がゲストのヘッダ (SDK の順) と比べる。
   方法は 34 個を台帳 (docs/apis.toml) に載せ、測っていない使い方は End::Unsupported。台帳に DDRAW-1。
