@@ -17,11 +17,16 @@ fn table(rows: &[(&str, &str, u64)]) -> Table {
 #[test]
 fn a_table_round_trips_and_refuses_bad_rows() {
     let original = table(&[("a.x", "steps", 10), ("a.x", "calls [段] 実行", 3), ("b", INSTRUCTIONS, 7)]);
-    assert_eq!(read(&write(&original)), Ok(original));
-    assert!(read("a\tb\n").unwrap_err().contains("1 行目"));
-    assert!(read("# 見出し\na\tb\tc\n").unwrap_err().contains("2 行目"));
-    assert!(read("a\tb\t1\td\n").is_err());
-    assert!(read("a\tb\t1\na\tb\t2\n").unwrap_err().contains("二度"));
+    let mut back = Table::new();
+    for scenario in ["a.x", "b"] {
+        assert_eq!(read(scenario, &write(&original, scenario), &mut back), Ok(()));
+    }
+    assert_eq!(back, original);
+    let refused = |text: &str| read("s", text, &mut Table::new()).unwrap_err();
+    assert!(refused("a\n").contains("s の 1 行目"));
+    assert!(refused("# 見出し\nb\tc\n").contains("2 行目"));
+    assert!(read("s", "a\t1\td\n", &mut Table::new()).is_err());
+    assert!(refused("a\t1\na\t2\n").contains("二度"));
 }
 
 #[test]
@@ -168,9 +173,9 @@ fn a_tallied_host_runs_the_same_as_the_bare_host() {
     assert!(c.submit > 0 && c.poll >= c.submit && c.console > 0 && c.console_bytes > 0 && c.begin == 1, "{c:?}");
 }
 
-/// 記録した数 (docs/perf-counts.tsv)。
+/// 記録した数 (docs/perf-counts/)。
 fn recorded() -> Table {
-    read(include_str!("../../../docs/perf-counts.tsv")).unwrap()
+    crate::command::recorded()
 }
 
 #[test]

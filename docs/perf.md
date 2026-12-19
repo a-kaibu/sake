@@ -5,7 +5,7 @@
 
 ```text
 cargo build --release --locked -p sake-cli
-target/release/sake bench                       # 測って docs/perf-counts.tsv と照らし、性能契約を確かめる
+target/release/sake bench                       # 測って docs/perf-counts/ と照らし、性能契約を確かめる
 target/release/sake bench --update              # 測った数で表を書き直す (契約が破れていれば書き直さない)
 target/release/sake bench --no-instructions --only <シナリオ>   # Cachegrind なしで一つだけ
 target/release/sake bench --contracts out.jsonl # 全ての契約の診断を JSON の行で書く
@@ -13,9 +13,10 @@ target/release/sake bench --contracts out.jsonl # 全ての契約の診断を JS
 
 CI の bench (scripts/ci/bench.sh) が動かし、表をわざと壊した写しで落ちることも確かめる。
 
-## 数のゲート (docs/perf-counts.tsv)
+## 数のゲート (docs/perf-counts/)
 
-シナリオ (crates/sake-bench/src/scenarios.rs) ごとに、ホストの CPU の命令の数 (Cachegrind、1.05 倍まで)、
+表はシナリオごとに一つのファイル (docs/perf-counts/<シナリオ>.tsv、一行が `数の名前<TAB>値`) で、一つのシナリオを
+書き直す変更は他のシナリオの記録と競合しない。シナリオ (crates/sake-bench/src/scenarios.rs) ごとに、ホストの CPU の命令の数 (Cachegrind、1.05 倍まで)、
 確保の回数とバイト数、ホストとの境界の回数と運んだバイト、翻訳の内訳 (訳した・捨てた・置き場を空にした・
 最適化した・重複ロードを除いた)、参照実行器へ落ちた理由ごとの回数、段・kome の操作・API・入口ごとの
 回数と確保を記録する。命令の数の他は一致しなければ落ちる (減っても落ちるので、良くなったら `--update`)。

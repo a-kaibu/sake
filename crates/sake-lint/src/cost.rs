@@ -24,7 +24,7 @@
 //! 書いた形でしか守れない約束 (作ってはならない型・呼んではならない関数) だけをここで確かめる。数で守れる
 //! 約束 (二度目の簡約をしない、無変更のブロックを複製しない、頁の世代で訳し直さない、最適化の段の import と
 //! 一度だけ使う値) は、特定の行の書き方を固定せず、sake-bench の性能契約 (crates/sake-bench/src/contracts.rs)
-//! と数のゲート (docs/perf-counts.tsv) が確かめる (レビュー ada52fb7 §4)。
+//! と数のゲート (docs/perf-counts/) が確かめる (レビュー ada52fb7 §4)。
 
 use crate::{Repo, Report, Rule};
 

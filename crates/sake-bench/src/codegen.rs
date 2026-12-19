@@ -2,7 +2,7 @@
 //!
 //! 決まった命令の列 (fixture) を、実行の統括と同じ道 ([`sake_wasm::tier::prepare`] と
 //! [`sake_wasm::tier::module`]) で Guest SSA と最適化の段の Wasm にして、その中身を種類ごとに数える。
-//! 数は表 (docs/perf-counts.tsv) の `codegen.<名前>` の行に、生成物そのもの (SSA と Wasm の一覧) は
+//! 数は表のファイル docs/perf-counts/codegen.<名前>.tsv に、生成物そのもの (SSA と Wasm の一覧) は
 //! docs/codegen/<名前>.txt に記録し、どちらも記録と一致しなければ落ちる。数が変わったときは、
 //! 一覧の差分で何が増えた・減ったかを読める。
 //!

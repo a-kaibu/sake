@@ -15,7 +15,7 @@ wasm=target/wasm32-unknown-unknown/release/sake_node.wasm
 node node/bench.mjs "$wasm" "$guests"
 
 # 数のゲート (sake-bench): 試験のゲストを偽のホストで動かし、ホストの CPU の命令 (Cachegrind)・確保・翻訳・
-# 参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts.tsv と照らす。
+# 参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts/ (シナリオごとのファイル) と照らす。
 cargo build --release --locked -p sake-cli
 target/release/sake bench
 
@@ -55,30 +55,32 @@ echo "ok        予算を超えた写しをゲートが拒んだ"
 
 # 数のゲートの効き目: 記録の数を一つ変えた写し (確保を一つ減らす・翻訳を一つ増やす)、ホストの CPU の命令の
 # 数を 1 割減らした写しでは落ちなければならない。
-counts="$(mktemp)"
-trap 'rm -f "$broken" "$budget" "$counts"' EXIT
+counts="$(mktemp -d)"
+trap 'rm -f "$broken" "$budget"; rm -rf "$counts"' EXIT
 for change in \
     'headless.optimizing allocs -1' \
     'headless.optimizing jit.translated +1' \
     'headless.optimizing instructions *0.9' \
     'codegen.cmp-jb path.total -1' \
     'codegen.ram-loop ssa.flags +1'; do
-    python3 -I - docs/perf-counts.tsv "$counts" "$change" <<'PY'
+    rm -rf "$counts" && cp -r docs/perf-counts "$counts"
+    python3 -I - "$counts" "$change" <<'PY'
 import sys
-source, out, change = sys.argv[1:]
+directory, change = sys.argv[1:]
 scenario, name, edit = change.split(" ")
+path = f"{directory}/{scenario}.tsv"
 lines = []
 found = False
-for line in open(source, encoding="utf-8"):
+for line in open(path, encoding="utf-8"):
     fields = line.rstrip("\n").split("\t")
-    if len(fields) == 3 and fields[0] == scenario and fields[1] == name:
-        value = int(fields[2])
-        fields[2] = str(int(value * float(edit[1:])) if edit[0] == "*" else value + int(edit))
+    if len(fields) == 2 and fields[0] == name:
+        value = int(fields[1])
+        fields[1] = str(int(value * float(edit[1:])) if edit[0] == "*" else value + int(edit))
         found = True
     lines.append("\t".join(fields) + "\n")
 if not found:
     sys.exit(f"{scenario} の {name} が表に無い")
-open(out, "w", encoding="utf-8").writelines(lines)
+open(path, "w", encoding="utf-8").writelines(lines)
 PY
     if target/release/sake bench --table "$counts" --only "${change%% *}" > /dev/null 2>&1; then
         echo "数を変えた写し ($change) を数のゲートが通した (ゲートが効いていない)" >&2
@@ -90,7 +92,7 @@ done
 # 生成物の一覧の効き目: docs/codegen の一覧を一行変えると落ちなければならない (数が同じでも、生成物の違いで落ちる)。
 listing=docs/codegen/cmp-jb.txt
 saved="$(mktemp)"
-trap 'rm -f "$broken" "$budget" "$counts"; cp "$saved" "$listing"; rm -f "$saved"' EXIT
+trap 'rm -f "$broken" "$budget"; rm -rf "$counts"; cp "$saved" "$listing"; rm -f "$saved"' EXIT
 cp "$listing" "$saved"
 sed -i '0,/I32Store/s//I32Load/' "$listing"
 # 置き換える語が一覧から消えると何も変えずに通るので、変えたことを確かめる。

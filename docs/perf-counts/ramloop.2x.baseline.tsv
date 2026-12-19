@@ -1,0 +1,85 @@
+# 数	値 (sake bench --update が書く。docs/perf.md)
+alloc_bytes	2573857
+alloc_bytes [段] Effectの処理	544
+alloc_bytes [段] つなぎ	16
+alloc_bytes [段] サービス	544
+alloc_bytes [段] 初回呼び出し	40293
+alloc_bytes [段] 実行	72210
+alloc_bytes [段] 翻訳(baseline)	21998
+alloc_bytes [段] 読み込み(instantiate)	87353
+alloc_bytes [段] 起動	1347256
+allocs	1646
+allocs [段] Effectの処理	1
+allocs [段] つなぎ	1
+allocs [段] サービス	1
+allocs [段] 初回呼び出し	47
+allocs [段] 実行	86
+allocs [段] 翻訳(baseline)	64
+allocs [段] 読み込み(instantiate)	1041
+allocs [段] 起動	166
+calls [API]	1
+calls [kome] advance	2
+calls [kome] grant	1
+calls [kome] poll_effect	13
+calls [kome] relinquish	1
+calls [段] Effectの処理	2
+calls [段] I/Oの終端	1
+calls [段] つなぎ	3
+calls [段] サービス	1
+calls [段] 入力	1
+calls [段] 出力	3
+calls [段] 初回呼び出し	3
+calls [段] 実行	1
+calls [段] 後始末	1
+calls [段] 翻訳(baseline)	3
+calls [段] 読み込み(instantiate)	3
+calls [段] 起動	1
+exit	1
+experience.peak.backings	5
+experience.peak.guest_bytes	1081344
+experience.peak.handles	3
+experience.peak.objects	3
+experience.peak.threads	1
+fallback.cold	0
+fallback.inside	0
+fallback.short	0
+fallback.unplaced	0
+host.await_ready	0
+host.begin	1
+host.cancel	0
+host.change	2
+host.close	0
+host.console	0
+host.console_bytes	0
+host.finished_bytes	0
+host.frame	0
+host.frame_bytes	0
+host.halted	1
+host.input	1
+host.list	0
+host.next_input	0
+host.next_ready	0
+host.now	3
+host.open	0
+host.poll	1
+host.ran	1
+host.read_bytes	0
+host.sleep	0
+host.sound	0
+host.sound_bytes	0
+host.submit	0
+host.wall	0
+host.write_bytes	0
+instructions	35167689
+jit.calls	3
+jit.compiled	49155
+jit.deduped	0
+jit.flushes	0
+jit.interpreted	0
+jit.invalidated	0
+jit.optimized	0
+jit.optimized_steps	0
+jit.translated	3
+jit.wasm_bytes	4528
+peak_guest_bytes	1081344
+steps	49155

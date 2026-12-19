@@ -69,6 +69,7 @@ sake-bench codegen::tests::listings_are_deterministic
 sake-bench codegen::tests::measured_rows_cover_every_kind
 sake-bench codegen::tests::the_census_sorts_each_operator_into_its_kind
 sake-bench codegen::tests::the_ssa_census_tells_flag_work_from_the_rest
+sake-bench command::tests::a_table_directory_round_trips
 sake-bench tests::a_broken_contract_reports_one_json_line
 sake-bench tests::a_table_round_trips_and_refuses_bad_rows
 sake-bench tests::a_tallied_host_runs_the_same_as_the_bare_host
