@@ -877,3 +877,13 @@ functions = [
     "crates/sake-testkit/src/synth.rs from_bytes",
     "crates/sake-testkit/src/synth.rs build",
 ]
+
+[[guard]]
+replaces = "ready-kept"
+keeps = "実行統括は要求の終端の時刻の分からない状態 (Ready::Pending) を、要求が無いこと (Idle) とも今終端すること (At) とも混ぜずに扱い、どの区切りでも同じ実行になり空回りしない。答えを捨てないことは構造の規則 ready-unignored が確かめる"
+tests = [
+    "sake::session session::unannounced_completions_give_the_same_run_without_idle_waits",
+]
+functions = [
+    "crates/sake/src/run.rs Runtime::idle",
+]

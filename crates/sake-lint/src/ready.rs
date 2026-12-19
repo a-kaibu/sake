@@ -5,18 +5,15 @@
 //! 回り続ける。ここでは:
 //! - `Ready` に `#[must_use]` が付いている (答えを捨てる文はコンパイラが警告する)。
 //! - `let _ = ….next_ready()` で答えを捨てない。
-//! - `next_ready` を呼ぶ実行統括 (crates/sake/src/run.rs) は `Ready::Pending` を一つだけの腕で扱い、他の状態と
-//!   `|` で混ぜない。
 //!
-//! 3 状態がどの区切りでも同じ実行になり空回りしないことは、試験
-//! `unannounced_completions_give_the_same_run_without_idle_waits` が確かめる。
+//! 実行統括 (crates/sake/src/run.rs の `idle`) が `Ready::Pending` を他の状態と混ぜずに扱い、3 状態がどの区切りでも
+//! 同じ実行になり空回りしないことは、試験 `unannounced_completions_give_the_same_run_without_idle_waits`
+//! (docs/guards.toml の ready-kept) が確かめる。
 
 use crate::{Repo, Report, Rule};
 
 /// `Ready` の宣言。
 const HOST: &str = "crates/sake/src/host/mod.rs";
-/// 実行統括。
-const RUN: &str = "crates/sake/src/run.rs";
 
 /// 3 状態を混ぜない。
 pub fn ready_kept(repo: &Repo, report: &mut Report) {
@@ -42,27 +39,6 @@ pub fn ready_kept(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    let run = repo.text(RUN);
-    if run.contains(".next_ready()") {
-        let mut alone = 0usize;
-        for (at, line) in run.lines().enumerate() {
-            let code = line.split("//").next().unwrap_or("").trim();
-            if code.contains("Ready::Pending") && code.contains('|') && code.contains("=>") && code.split("=>").next().unwrap_or("").contains('|') {
-                report.add(RUN, at.saturating_add(1), "Ready::Pending を他の状態と同じ腕で扱っている (要求の無いことや今の終端と混ぜない)");
-            }
-            if code.starts_with("Ready::Pending =>") {
-                alone = alone.saturating_add(1);
-            }
-        }
-        if alone == 0 {
-            report.add(RUN, 1, "next_ready を呼ぶのに Ready::Pending だけの腕が無い (時刻の分からない要求を扱う)");
-        }
-    }
-}
-
-/// 自己試験: 時刻の分からない要求を、要求の無いことと同じに扱う。
-pub(crate) fn pending_as_idle(repo: &mut Repo) {
-    repo.edit(RUN, |text| text.replacen("            Ready::Idle => (None, false),\n            Ready::Pending => (None, true),", "            Ready::Idle | Ready::Pending => (None, false),", 1));
 }
 
 /// 自己試験: 答えを捨てる。
@@ -77,9 +53,9 @@ pub(crate) fn unmarked(repo: &mut Repo) {
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
-    id: "ready-kept",
-    kind: crate::Kind::Pin,
-    about: "要求の終端の 3 状態 (Ready) は #[must_use] で、next_ready の答えを捨てず、実行統括は Ready::Pending を他の状態と混ぜずに扱う",
+    id: "ready-unignored",
+    kind: crate::Kind::Structure,
+    about: "要求の終端の 3 状態 (Ready) は #[must_use] で、どこでも next_ready の答えを捨てない",
     check: ready_kept,
-    breaks: &[pending_as_idle, dropped_answer, unmarked],
+    breaks: &[dropped_answer, unmarked],
 };
