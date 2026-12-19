@@ -1,6 +1,6 @@
 # count-loop — dec ecx; jnz 先頭: 自分へ戻る短いループ
 # bytes: 49 75 fd
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax

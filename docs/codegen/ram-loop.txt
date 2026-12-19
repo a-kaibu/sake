@@ -1,6 +1,6 @@
 # ram-loop — mov eax, [esi]; add eax, 1; mov [esi], eax; add esi, 4; dec ecx; jnz 先頭: 読み書きするループ
 # bytes: 8b 06 83 c0 01 89 06 83 c6 04 49 75 f3
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Ecx

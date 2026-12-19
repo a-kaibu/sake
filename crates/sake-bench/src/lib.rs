@@ -13,6 +13,7 @@
 //! 落ちた理由・ホストの境界・段と kome の操作の回数) で退行を見る。使い方は docs/perf.md。
 
 pub mod codegen;
+pub mod command;
 pub mod contracts;
 pub mod scenarios;
 pub mod synth;

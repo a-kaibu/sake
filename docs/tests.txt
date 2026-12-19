@@ -85,7 +85,6 @@ sake-bench tests::the_scenarios_of_shard_2_exit
 sake-bench tests::the_scenarios_of_shard_3_exit
 sake-bench tests::the_scenarios_of_shard_4_exit
 sake-bench tests::the_scenarios_of_shard_5_exit
-sake-bench::link the_bench_executable_is_linked_without_pie
 sake-census tests::every_kind_has_a_distinct_name
 sake-census tests::the_path_skips_exits_and_follows_branches_out
 sake-cli::cli bad_arguments_exit_with_usage
@@ -94,6 +93,9 @@ sake-cli::cli the_command_applies_profiles_only_to_their_target
 sake-cli::cli the_command_clicks_a_waiting_guest_with_bench
 sake-cli::cli the_command_records_replays_and_minimizes_a_native_run
 sake-cli::cli the_command_runs_headless_like_windows
+sake-cli::link the_executable_is_linked_without_pie
+sake-cli::prof prof::a_profiled_run_writes_a_profile_that_every_reader_reads
+sake-cli::prof prof::a_recorded_run_is_replayed_under_the_profiler
 sake-cpu context::tests::a_saved_context_restores_the_same_fpu
 sake-cpu f80::bcd::tests::bcd_round_trips_and_follows_the_measured_rules
 sake-cpu f80::bcd::tests::bcd_values_round_trip
@@ -226,8 +228,6 @@ sake-prof tests_page::the_manifest_is_indexed_with_titles_and_makers
 sake-prof tests_page::the_report_holds_every_section_and_no_raw_markup
 sake-prof tests_page::the_summary_names_every_measure_once
 sake-prof tests_page::the_triage_names_the_stop_and_what_to_do_next
-sake-prof::command command::a_profiled_run_writes_a_profile_that_every_reader_reads
-sake-prof::command command::a_recorded_run_is_replayed_under_the_profiler
 sake-ssa simplify::tests::collisions_keep_their_values_when_the_table_grows
 sake-ssa simplify::tests::the_table_returns_the_first_number_of_each_value
 sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load

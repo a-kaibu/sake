@@ -5,9 +5,9 @@
 Rust とゲストのビルドに使う LLVM ツールが必要。初回は上記ソースを取得し、以降は同じ SHA-256 のローカルファイルを使える。
 
 ```sh
-cargo build --release --locked -p sake-prof
+cargo build --release --locked -p sake-cli
 python -B scripts/ci/sokoban.py
-target/release/sake-prof report target/games/sokoban/directx/optimizing.sakeprof -o target/games/sokoban/directx/clear.html
+target/release/sake prof report target/games/sokoban/directx/optimizing.sakeprof -o target/games/sokoban/directx/clear.html
 ```
 
 1 面は 23 手、2 面は 27 手、3 面は 247 手。各面の末尾に次へ進む空白だけを送る。3 版の参照実行の標準出力を Windows の msvcrt.dll でコンソール版を動かしたときの記録と照合する。全 60,300 バイトには 297 手の途中経過、3 回のクリア表示、最後の祝辞、端末の制御文字が含まれる。baseline と optimizing は参照実行の記録を `--cross` で再生し、全実行で終了コード 0 と例外なしを要求する。

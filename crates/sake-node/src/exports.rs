@@ -271,7 +271,7 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench
 /// [`sake_run`] と同じく実行し、プロファイラーの記録 (sake-meter の "sake-prof 2" の形) を取る。
 /// `every` が 0 でなければ、その命令の数ごとにゲストの呼び出しの連なりの標本を取る。記録は
 /// [`sake_profile`] が出力の領域へ移す。時間は JavaScript の単調な時計 (`host_now`) で計る。確保の数は
-/// 数えない (ネイティブの `sake-prof run` が数える)。
+/// 数えない (ネイティブの `sake prof run` が数える)。
 ///
 /// # 契約
 /// - 前: なし

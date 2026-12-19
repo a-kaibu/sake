@@ -1,4 +1,5 @@
-//! sake-prof のコマンド (引数は [`sake_prof::cli`])。
+//! `sake prof` のコマンド (引数は [`crate::cli`])。sake-cli の `sake` が `prof` の後の引数を [`main`] へ渡す。
+//! 確保の数は大域のアロケータ [`crate::alloc::Counting`] から読むので、`sake` はそれを `#[global_allocator]` にする。
 //!
 //! - `run`: 実行ファイルを sake のネイティブのホストで計測して実行し、記録を書いて、triage の JSON を標準エラーへ出す。
 //!   `--record` ならホストとのやり取りを sake の記録 (sake-trace) へも書く。終了コードはゲストの終了コード
@@ -7,8 +8,6 @@
 //! - `triage`・`top`・`folded`・`diff`・`summary`: 記録を読み、標準出力へ書く。`run` と `replay` は終わると triage の JSON を標準エラーへ書く。
 //! - `flame`・`report`: フレームグラフ・レポートの HTML を書く。
 //! - `fetch`: VN Mirror Archive の体験版を落として展開し、場所と実行ファイルを出す ([`fetch`])。
-
-mod fetch;
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -20,19 +19,19 @@ use sake::trace::{self, ReplayError, Trace, text};
 use sake_meter::capture::Capture;
 use sake_meter::profile::Profile;
 use sake_meter::recorder::Recorder;
-use sake_prof::alloc::Counting;
-use sake_prof::cli::{Command, DEFAULT_TRIAGE_ROWS, Engine, HELP, Measure, parse};
-use sake_prof::triage::triage;
-use sake_prof::mirror::{Archive, find, line};
-use sake_prof::report::{diff, folded, top};
-use sake_prof::summary::{diff_measures, summary};
+use crate::alloc::Counting;
+use crate::fetch;
+use crate::cli::{Command, DEFAULT_TRIAGE_ROWS, Engine, HELP, Measure, parse};
+use crate::triage::triage;
+use crate::mirror::{Archive, find, line};
+use crate::report::{diff, folded, top};
+use crate::summary::{diff_measures, summary};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Translator};
 use sake_wasmi::Wasmi;
 
-#[global_allocator]
-static ALLOCATOR: Counting = Counting;
-
+/// `sake` のこのコマンドの名前。
+pub const COMMAND: &str = "prof";
 /// ゲストが終了しなかったときの終了コード。
 const NOT_EXITED: u8 = 125;
 /// 引数か入出力の誤り。
@@ -44,21 +43,21 @@ const LIST_ROWS: usize = 50;
 
 /// # 契約
 /// - 前: なし
-/// - 後: 引数を読んで実行したコマンドの終了コード。誤りは理由を標準エラーへ書いて USAGE
+/// - 後: 引数 `args` (`prof` の後) を読んで実行したコマンドの終了コード。誤りは理由を標準エラーへ書いて USAGE
 /// - 変える: 外のファイル
 /// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
-fn main() -> ExitCode {
-    let command = match parse(std::env::args().skip(1)) {
+pub fn main(args: impl Iterator<Item = String>) -> ExitCode {
+    let command = match parse(args) {
         Ok(command) => command,
         Err(message) => {
-            eprintln!("sake-prof: {message}\n{HELP}");
+            eprintln!("sake prof: {message}\n{HELP}");
             return ExitCode::from(USAGE);
         }
     };
     match execute(command) {
         Ok(code) => ExitCode::from(code),
         Err(message) => {
-            eprintln!("sake-prof: {message}");
+            eprintln!("sake prof: {message}");
             ExitCode::from(USAGE)
         }
     }
@@ -89,7 +88,7 @@ impl Drive<'_> {
             Drive::Run { host, options, record: Some(path) } => {
                 let (outcome, recorded, _) = trace::record(host, executor, program, options);
                 write(path, &text::write(&recorded)).map_err(Failure::Usage)?;
-                eprintln!("sake-prof: sake の記録を {} に書いた ({} のやり取り)", path.display(), recorded.events.len());
+                eprintln!("sake prof: sake の記録を {} に書いた ({} のやり取り)", path.display(), recorded.events.len());
                 Ok(outcome)
             }
             Drive::Replay { trace, options } => trace::replay(trace, executor, program, options).map_err(|error| Failure::Mismatch(format!("記録と違う: {error:?}"))),
@@ -141,7 +140,7 @@ fn measured(exe: &Path, measure: &Measure, drive: Drive<'_>) -> Result<Outcome, 
         .map_err(Failure::Usage)??;
     write(&measure.out, &profile.write()).map_err(Failure::Usage)?;
     eprint!("{}", triage(&profile, DEFAULT_TRIAGE_ROWS));
-    eprintln!("sake-prof: 記録を {} に書いた", measure.out.display());
+    eprintln!("sake prof: 記録を {} に書いた", measure.out.display());
     Ok(outcome)
 }
 
@@ -167,11 +166,11 @@ fn finish(outcome: &Outcome, bench: bool) -> u8 {
     match &outcome.end {
         End::Exited { code, .. } => code.to_le_bytes()[0],
         End::Halted if bench => {
-            eprintln!("sake-prof: ベンチの台本が終わった ({} 命令)", outcome.steps);
+            eprintln!("sake prof: ベンチの台本が終わった ({} 命令)", outcome.steps);
             0
         }
         end @ (End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Limit(_) | End::Host(_) | End::Broken(_)) => {
-            eprintln!("sake-prof: {end:?} ({} 命令)", outcome.steps);
+            eprintln!("sake prof: {end:?} ({} 命令)", outcome.steps);
             NOT_EXITED
         }
     }
@@ -198,7 +197,7 @@ fn execute(command: Command) -> Result<u8, String> {
         Ok(code) => Ok(code),
         Err(Failure::Usage(message)) => Err(message),
         Err(Failure::Mismatch(message)) => {
-            eprintln!("sake-prof: {message}");
+            eprintln!("sake prof: {message}");
             Ok(MISMATCH)
         }
     };
@@ -215,7 +214,7 @@ fn execute(command: Command) -> Result<u8, String> {
             let options = recorded.header.options().map_err(|error| format!("{}: {error:?}", path.display()))?;
             let drive = if cross { Drive::Cross { trace: &recorded, options } } else { Drive::Replay { trace: &recorded, options } };
             failure(measured(&exe, &measure, drive).map(|outcome| {
-                eprintln!("sake-prof: 記録と同じ実行 ({:?}、{} 命令、{} のやり取り)", outcome.end, outcome.steps, recorded.events.len());
+                eprintln!("sake prof: 記録と同じ実行 ({:?}、{} 命令、{} のやり取り)", outcome.end, outcome.steps, recorded.events.len());
                 0
             }))
         }
@@ -229,14 +228,14 @@ fn execute(command: Command) -> Result<u8, String> {
         }
         Command::Flame { profile, out, title } => {
             let title = title.unwrap_or_else(|| file_name(&profile));
-            write(&out, &sake_prof::flame::html(&read_profile(&profile)?, &title))?;
-            eprintln!("sake-prof: フレームグラフを {} に書いた", out.display());
+            write(&out, &crate::flame::html(&read_profile(&profile)?, &title))?;
+            eprintln!("sake prof: フレームグラフを {} に書いた", out.display());
             Ok(0)
         }
         Command::Report { profile, out, title } => {
             let title = title.unwrap_or_else(|| file_name(&profile));
-            write(&out, &sake_prof::page::html(&read_profile(&profile)?, &title))?;
-            eprintln!("sake-prof: レポートを {} に書いた", out.display());
+            write(&out, &crate::page::html(&read_profile(&profile)?, &title))?;
+            eprintln!("sake prof: レポートを {} に書いた", out.display());
             Ok(0)
         }
         Command::Triage { profile, rows } => {
@@ -271,7 +270,7 @@ fn execute(command: Command) -> Result<u8, String> {
                 };
             }
             let Some(entry) = found.first() else { return Err(format!("「{query}」に当たる体験版が無い")) };
-            eprintln!("sake-prof: {}", line(entry));
+            eprintln!("sake prof: {}", line(entry));
             let file = fetch::download(&cache, entry)?;
             let dir = fetch::extract(&cache, entry, &file)?;
             println!("{}", dir.display());
@@ -279,7 +278,7 @@ fn execute(command: Command) -> Result<u8, String> {
                 println!("{size:>12} {}", exe.display());
             }
             if Archive::of(&entry.filename) == Archive::Plain {
-                eprintln!("sake-prof: 書庫でないのでそのまま置いた");
+                eprintln!("sake prof: 書庫でないのでそのまま置いた");
             }
             Ok(0)
         }

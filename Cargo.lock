@@ -460,8 +460,11 @@ name = "sake-cli"
 version = "0.1.0"
 dependencies = [
  "sake",
+ "sake-bench",
  "sake-harness",
  "sake-host-native",
+ "sake-meter",
+ "sake-prof",
  "sake-testkit",
  "sha2",
 ]

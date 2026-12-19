@@ -13,7 +13,7 @@ pub const INSTRUCTIONS: &str = "instructions";
 pub const INSTRUCTION_LIMIT_PERCENT: u64 = 105;
 
 /// 表の見出し (一行目)。
-pub const HEADER: &str = "# シナリオ\t数\t値 (sake-bench --update が書く。docs/perf.md)";
+pub const HEADER: &str = "# シナリオ\t数\t値 (sake bench --update が書く。docs/perf.md)";
 
 /// シナリオと数の名前から値への表。
 pub type Table = BTreeMap<(String, String), u64>;
@@ -68,7 +68,7 @@ pub fn compare(recorded: &Table, measured: &Table, only: Option<&str>) -> Vec<St
     let wanted = |scenario: &str| only.is_none_or(|only| only == scenario);
     for ((scenario, name), value) in measured {
         let Some(old) = recorded.get(&(scenario.clone(), name.clone())) else {
-            failures.push(format!("{scenario} の {name} ({value}) が記録に無い。sake-bench --update で書く"));
+            failures.push(format!("{scenario} の {name} ({value}) が記録に無い。sake bench --update で書く"));
             continue;
         };
         if name == INSTRUCTIONS {
@@ -79,12 +79,12 @@ pub fn compare(recorded: &Table, measured: &Table, only: Option<&str>) -> Vec<St
         } else if value > old {
             failures.push(format!("{scenario} の {name} が {old} から {value} に増えた"));
         } else if value < old {
-            failures.push(format!("{scenario} の {name} が {old} から {value} に減った。sake-bench --update で記録を書き直す"));
+            failures.push(format!("{scenario} の {name} が {old} から {value} に減った。sake bench --update で記録を書き直す"));
         }
     }
     for (scenario, name) in recorded.keys() {
         if wanted(scenario) && !measured.contains_key(&(scenario.clone(), name.clone())) {
-            failures.push(format!("{scenario} の {name} を測らなかった (要らなければ sake-bench --update で消す)"));
+            failures.push(format!("{scenario} の {name} を測らなかった (要らなければ sake bench --update で消す)"));
         }
     }
     failures

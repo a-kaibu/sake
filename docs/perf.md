@@ -4,11 +4,11 @@
 同じビルドからは同じ数になる。
 
 ```text
-cargo build --release --locked -p sake-bench
-target/release/sake-bench                       # 測って docs/perf-counts.tsv と照らし、性能契約を確かめる
-target/release/sake-bench --update              # 測った数で表を書き直す (契約が破れていれば書き直さない)
-target/release/sake-bench --no-instructions --only <シナリオ>   # Cachegrind なしで一つだけ
-target/release/sake-bench --contracts out.jsonl # 全ての契約の診断を JSON の行で書く
+cargo build --release --locked -p sake-cli
+target/release/sake bench                       # 測って docs/perf-counts.tsv と照らし、性能契約を確かめる
+target/release/sake bench --update              # 測った数で表を書き直す (契約が破れていれば書き直さない)
+target/release/sake bench --no-instructions --only <シナリオ>   # Cachegrind なしで一つだけ
+target/release/sake bench --contracts out.jsonl # 全ての契約の診断を JSON の行で書く
 ```
 
 CI の bench (scripts/ci/bench.sh) が動かし、表をわざと壊した写しで落ちることも確かめる。
@@ -68,7 +68,7 @@ ADD・SUB・MUL・DIV・SQRT・MIN・MAX (PS・PD) を Wasm の v128 (f32x4・f6
 抜ける。MIN・MAX は SSE の向き (等しい・NaN なら二つ目) に合う pmin・pmax の引数を入れ替えた形だけを使い、Wasm の
 min・max と relaxed は使わない (lint `packed-simd`)。一回の繰り返しは約 2.8 万命令 (参照実行器へ抜けていた時) から
 約 1.8 千命令になった。wasmi の simd 機能は PIE の起動の再配置 (R_X86_64_RELATIVE) を約 4 千個 (約 5.4 万命令) 増やしたが、
-wasmi を使う実行ファイル (sake・sake-prof・sake-bench) は Linux の x86-64 では non-PIE で link する
+wasmi を使う実行ファイル `sake` (sake-cli。`sake prof`・`sake bench` も同じ実行ファイル) は Linux の x86-64 では non-PIE で link する
 (sake-cli/build/no_pie.rs、lint `no-pie`) ので再配置そのものが無い。これで全ての場面の一度だけの費用が約 31 万命令減った
 (`empty.optimizing` 3,724,352 → 3,413,208、simd を入れる前の同じ環境の 3,667,618 より少ない)。生成物は `codegen.sse-packed`。
 
@@ -90,7 +90,7 @@ setcc・cmov、シフト、IMUL、BSF、つなぎ、レジスタへの分岐、S
 
 生成物そのもの (SSA の一覧と、筋に `>` を付けた Wasm の一覧) は docs/codegen/<名前>.txt に記録し、
 一文字でも違えば落ちる。`--update` が書き直すので、変更の前後は `git diff docs/codegen` で読める。
-一つだけ測るなら `sake-bench --no-instructions --only codegen.<名前>`。数えるのは静的な生成物で、
+一つだけ測るなら `sake bench --no-instructions --only codegen.<名前>`。数えるのは静的な生成物で、
 実行したホストの命令の数はシナリオの `instructions` (wasmi を Cachegrind で) と、固定した環境での V8 の
 測り方 (docs/measurements.md) で見る。
 
@@ -170,7 +170,7 @@ z3 のビット列の問いは 64 ビットの割り算と定数の積を比べ�
 ```json
 {"rule":"steady-state","case":"state-api-loop","result":"contract_violation","about":"…",
  "observed":{"allocs (一回ごとの差)":128},"expected":{"allocs (一回ごとの差)":"== 0"},
- "evidence":{"scenarios":["apiloop.1x.optimizing","apiloop.2x.optimizing"],"reproduce":"target/release/sake-bench --no-instructions --only apiloop.1x.optimizing && …"}}
+ "evidence":{"scenarios":["apiloop.1x.optimizing","apiloop.2x.optimizing"],"reproduce":"target/release/sake bench --no-instructions --only apiloop.1x.optimizing && …"}}
 ```
 
 契約ごとに、守っている表を破れた形に変える壊し方 (`breaks`) を持ち、試験

@@ -1,6 +1,6 @@
 # mul-jc — mul ecx; jc: オペランド一つの掛け算 (EDX:EAX) と CF
 # bytes: f7 e1 72 10
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax

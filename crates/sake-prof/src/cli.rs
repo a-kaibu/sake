@@ -11,16 +11,16 @@ use crate::report::Weight;
 
 /// 使い方。
 pub const HELP: &str = "使い方:
-  sake-prof run <実行ファイル> [-o <記録>] [計測の選択肢] [--root <ディレクトリ>] [--steps <上限>] [--codepage <932|1252>] [--bench] [--record <sake の記録>]
-  sake-prof replay <実行ファイル> <sake の記録> [-o <記録>] [計測の選択肢] [--cross]
-  sake-prof top <記録> [--by <time|steps|bytes|allocs|calls>] [--kind <段|API|kome|ゲスト|入口|参照実行>] [-n <行>]
-  sake-prof folded <記録> [--by <…>]
-  sake-prof flame <記録> [-o <HTML>] [--title <題>]
-  sake-prof report <記録> [-o <HTML>] [--title <題>]
-  sake-prof triage <記録> [-n <一覧ごとの行>]
-  sake-prof summary <記録>
-  sake-prof diff <旧の記録> <新の記録> [--by <…>] [-n <行>]
-  sake-prof fetch <探す語> [--list] [--refresh] [--cache <ディレクトリ>]
+  sake prof run <実行ファイル> [-o <記録>] [計測の選択肢] [--root <ディレクトリ>] [--steps <上限>] [--codepage <932|1252>] [--bench] [--record <sake の記録>]
+  sake prof replay <実行ファイル> <sake の記録> [-o <記録>] [計測の選択肢] [--cross]
+  sake prof top <記録> [--by <time|steps|bytes|allocs|calls>] [--kind <段|API|kome|ゲスト|入口|参照実行>] [-n <行>]
+  sake prof folded <記録> [--by <…>]
+  sake prof flame <記録> [-o <HTML>] [--title <題>]
+  sake prof report <記録> [-o <HTML>] [--title <題>]
+  sake prof triage <記録> [-n <一覧ごとの行>]
+  sake prof summary <記録>
+  sake prof diff <旧の記録> <新の記録> [--by <…>] [-n <行>]
+  sake prof fetch <探す語> [--list] [--refresh] [--cache <ディレクトリ>]
 計測の選択肢: [--engine <reference|baseline|optimizing>] [--every <命令の数>|--no-guest] [--args <モジュール!名前,…>] [--args-limit <一つの API の回数>]";
 
 /// 標本の既定の間隔 (命令の数)。

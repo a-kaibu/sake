@@ -1,6 +1,6 @@
 # add-adc-jc — add eax, ebx; adc edx, ecx; jc: CF を受け渡す演算と分岐
 # bytes: 01 d8 11 ca 72 10
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax

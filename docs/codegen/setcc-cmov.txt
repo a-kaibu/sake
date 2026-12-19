@@ -1,6 +1,6 @@
 # setcc-cmov — cmp eax, ecx; setl dl; cmovb ebx, ecx; jmp: フラグから値を作る
 # bytes: 39 c8 0f 9c c2 0f 42 d9 eb 10
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax

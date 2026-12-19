@@ -136,7 +136,7 @@ impl Verdict {
         fields(&mut out, "observed", &|check| check.observed.to_string());
         fields(&mut out, "expected", &|check| quote(&check.expect.text()));
         let scenarios: Vec<String> = self.contract.scenarios.iter().map(|name| quote(name)).collect();
-        let reproduce: Vec<String> = self.contract.scenarios.iter().map(|name| format!("target/release/sake-bench --no-instructions --only {name}")).collect();
+        let reproduce: Vec<String> = self.contract.scenarios.iter().map(|name| format!("target/release/sake bench --no-instructions --only {name}")).collect();
         let _ = write!(out, ",\"evidence\":{{\"scenarios\":[{}],\"reproduce\":{}}}}}", scenarios.join(","), quote(&reproduce.join(" && ")));
         out
     }

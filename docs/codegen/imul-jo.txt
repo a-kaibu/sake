@@ -1,6 +1,6 @@
 # imul-jo — imul eax, ecx; jo: 積のあふれ
 # bytes: 0f af c1 70 10
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax
