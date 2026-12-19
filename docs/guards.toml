@@ -483,14 +483,18 @@ functions = [
 ]
 
 [[guard]]
-replaces = "atom-refs:destroy-release"
-keeps = "DestroyWindow は名前で付けたプロパティのアトムの参照の数を戻す (guest/atoms.golden)"
+replaces = "atom-refs"
+keeps = "\"#0\" は MAKEINTATOM(0) と違い ERROR_INVALID_PARAMETER、消した番号は後に消したものから使い直す。DestroyWindow と、窓を壊さずに終わったスレッドは、名前で付けたプロパティのアトムの参照の数を戻す (guest/atoms.golden)"
 tests = [
     "sake::guests atoms::any_working_host_matches_windows",
     "sake::guests atoms::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_atoms_scenario_translated_matches_windows",
 ]
 functions = [
+    "crates/sake/src/win/calls.rs Windows::thread_exited",
+    "crates/sake/src/win/kernel32/atoms.rs Atoms::add",
+    "crates/sake/src/win/kernel32/atoms.rs Atoms::delete",
+    "crates/sake/src/win/kernel32/atoms.rs classify",
     "crates/sake/src/win/user32/atoms.rs release_props",
 ]
 
@@ -806,4 +810,163 @@ functions = [
     "crates/sake/src/win/threads.rs Windows::exit_process",
     "crates/sake/src/win/threads.rs Windows::notified",
     "crates/sake/src/win/threads.rs Windows::spawn",
+]
+
+[[guard]]
+replaces = "sections-rewait"
+keeps = "クリティカルセクションを抜けたスレッドは待つスレッドを起こし (所有は渡さない)、起こされたスレッドは入り直す。待ったまま終わったスレッドは待つスレッドに数えない (ExitProcess の TLS の関数がセクションを抜けて消せる)"
+tests = [
+    "sake::guests critsec::any_working_host_matches_windows",
+    "sake::guests critsec::the_default_host_matches_windows",
+    "sake::guests tls::any_working_host_matches_windows",
+    "sake::guests tls::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/calls.rs Windows::thread_exited",
+    "crates/sake/src/win/kernel32/sync.rs abandon",
+    "crates/sake/src/win/kernel32/sync.rs enter",
+    "crates/sake/src/win/kernel32/sync.rs leave_critical_section",
+    "crates/sake/src/win/kernel32/sync.rs woken",
+]
+
+[[guard]]
+replaces = "trace-outputs"
+keeps = "記録のホストは画面と音を包んだホストへ渡す前に記録の形 (Event::Frame・Event::Sound) を記録に足し、再生のホストはそれを記録の次のやり取りと比べる。実行器を決め打ちしないことは構造の規則 trace-executor が確かめる"
+tests = [
+    "sake::trace a_changed_frame_or_sound_is_found",
+    "sake::trace a_record_replays_on_the_other_executors",
+    "sake::trace a_translated_run_replays_only_with_the_same_executor",
+]
+functions = [
+    "crates/sake/src/trace/recorder.rs Recorder::frame",
+    "crates/sake/src/trace/recorder.rs Recorder::sound",
+    "crates/sake/src/trace/replayer.rs Replayer::frame",
+    "crates/sake/src/trace/replayer.rs Replayer::sound",
+]
+
+[[guard]]
+replaces = "backing-reclaims"
+keeps = "kome の実体の回収の知らせの腕はどれも reclaimed を呼んで内容の台帳に照らし、置けなかった実体の回収を不整合にせず、Backings::insert は内容を置く前に台帳の項目を作る。台帳から外すのを reclaimed の中だけで行うことは構造の規則 backing-removes が確かめる"
+tests = [
+    "sake::memory memory::an_unplaced_backing_waits_for_its_reclaim",
+    "sake::memory memory::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region",
+    "sake::memory memory::backings_count_what_they_hold",
+    "sake::vmfail vmfail::a_fragmented_layout_refuses_and_the_guest_continues",
+    "sake::vmfail vmfail::a_refused_allocation_reaches_the_guest",
+    "sake::guests vmfail::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/mem.rs Backings::insert",
+    "crates/sake/src/mem.rs Backings::remove",
+    "crates/sake/src/run.rs Runtime::drain",
+    "crates/sake/src/run.rs Runtime::finish",
+    "crates/sake/src/run.rs Runtime::reclaimed",
+]
+
+[[guard]]
+replaces = "synth-chains"
+keeps = "任意の呼び出しの列は前の呼び出しの結果 (作ったハンドル) と名前の表のファイル名を引数に渡せ、fuzz の入力の読み方は引数の種類ごとに即値・データ・特別な値・前の結果・名前・直前の結果を選び、性質試験は作る・使う・閉じるの列を試す"
+tests = [
+    "sake::gate a_built_program_calls_functions_in_order",
+    "sake::gate a_built_program_passes_a_handle_from_one_call_to_the_next",
+    "sake::gate a_built_program_passes_addresses_in_its_data",
+    "sake::gate handle_lifecycles_keep_the_runtime_whole",
+    "sake::gate the_fuzz_reading_picks_every_argument_kind",
+]
+functions = [
+    "crates/sake-testkit/src/synth.rs from_bytes",
+    "crates/sake-testkit/src/synth.rs build",
+]
+
+[[guard]]
+replaces = "ready-kept"
+keeps = "実行統括は要求の終端の時刻の分からない状態 (Ready::Pending) を、要求が無いこと (Idle) とも今終端すること (At) とも混ぜずに扱い、どの区切りでも同じ実行になり空回りしない。答えを捨てないことは構造の規則 ready-unignored が確かめる"
+tests = [
+    "sake::session session::unannounced_completions_give_the_same_run_without_idle_waits",
+]
+functions = [
+    "crates/sake/src/run.rs Runtime::idle",
+]
+
+[[guard]]
+replaces = "fast-path-observed"
+keeps = "VirtualFree (MEM_DECOMMIT) で確定を戻した頁は、翻訳したブロックが速い経路の表に載せた後でも読めず access violation になる (guest/decommitread.golden、翻訳した実行も)。kome を直に呼ばないことは構造の規則 fast-path-calls が確かめる"
+tests = [
+    "sake::guests decommitread::any_working_host_matches_windows",
+    "sake::guests decommitread::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_decommitread_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/vm.rs Windows::decommit_run",
+]
+
+[[guard]]
+replaces = "minimize-keeps"
+keeps = "記録の縮小は元の記録が選んだ失敗の条件 (Keep) を満たすか確かめ、条件を保たない短い記録 (台本のホストで時刻の変わった実行) を返さず、短い転送をまとめた記録で同じ終わり方に再生される。まとめる続きが運んだ分の後の続きかの確かめは、再生が先に記録の要求を照らすので試験では外せない (防ぎの重ね)"
+tests = [
+    "sake::trace a_shape_that_changes_the_end_is_not_taken",
+    "sake::trace minimizing_merges_short_transfers",
+    "sake::trace a_minimized_run_keeps_its_end",
+    "sake::trace a_minimized_run_keeps_the_chosen_output",
+]
+functions = [
+    "crates/sake/src/trace/mod.rs minimize",
+]
+
+[[guard]]
+replaces = "menu-by-command"
+keeps = "メニューの項目を番号で探す (MF_BYCOMMAND) ときは、どの関数も Menus::find_command を通り、位置の順にサブメニューの中 (入れ子も) を先に探す (guest/menustate.golden)"
+tests = [
+    "sake::guests menustate::any_working_host_matches_windows",
+    "sake::guests menustate::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_menustate_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/mod.rs Menus::find_command",
+]
+
+[[guard]]
+replaces = "menu-measured"
+keeps = "メニューの行は guest/menu.golden から build.rs が作った表だけで並べ、表に無い文字のある名前は測っていない幅で並べずに拒む。ウィンドウを忘れるときはメニューも壊す (guest/menu.golden の .destroy)"
+tests = [
+    "sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused",
+    "sake::guests menu::any_working_host_matches_windows",
+    "sake::guests menu::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_menu_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/mod.rs text_width",
+    "crates/sake/src/win/user32/mod.rs User::forget",
+]
+
+[[guard]]
+replaces = "fast-path-emitted"
+keeps = "ブロックは 1・2・4・8・16 バイトのアクセスを表で引き、書き込みは書き込みの側の印で照らし、頁を跨ぐアクセスは遅い経路へ回す。実行器は遅い経路で答えた頁を表に載せて写しを新しく保ち、ブロックを置く前にその頁を翻訳したコードの頁にする"
+tests = [
+    "sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path",
+    "sake-wasm::differential fast::a_write_to_code_read_through_the_table_takes_the_slow_path",
+    "sake-wasm::differential fast::an_sse_loop_over_data_takes_the_fast_path",
+    "sake-wasm::differential fast::baseline_blocks_with_the_fast_path_run_the_same",
+    "sake-wasm::differential fast::byte_and_word_accesses_take_the_fast_path_except_across_pages",
+    "sake-wasm::differential fast::fast_path_blocks_that_rewrite_their_code_run_the_same",
+    "sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same",
+    "sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same",
+]
+functions = [
+    "crates/sake-wasm/src/abi.rs fills",
+    "crates/sake-wasm/src/fast.rs open",
+    "crates/sake-wasmi/src/lib.rs Wasmi::missed",
+]
+
+[[guard]]
+replaces = "insert-menu"
+keeps = "InsertMenuItemA は cch を見ず (名前は最初の NUL まで)、無い番号は渡したメニューの最後に足し、メニューの行そのものへは差し込まずに止まる (並べ方を測っていない)。GetMenuStringA は無い項目でも NUL を書く (guest/insertmenu.golden)"
+tests = [
+    "sake::guests insertmenu::any_working_host_matches_windows",
+    "sake::guests insertmenu::the_default_host_matches_windows",
+    "sake::insertmenu inserting_into_the_menu_bar_itself_stops",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/insert.rs insert_menu_item_a",
+    "crates/sake/src/win/user32/menu/insert.rs is_bar",
 ]

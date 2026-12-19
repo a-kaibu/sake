@@ -61,6 +61,7 @@ sake win::user32::geometry_tests::exhaustive_rect_byte_positions
 sake win::user32::geometry_tests::exhaustive_rect_displacements
 sake win::user32::geometry_tests::exhaustive_rect_geometry
 sake win::user32::geometry_tests::exhaustive_rect_sets
+sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused
 sake win::user32::resource::tests::checked_entries_distinguish_empty_from_truncated
 sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mutating
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
@@ -95,6 +96,7 @@ sake-cli::cli the_command_applies_profiles_only_to_their_target
 sake-cli::cli the_command_clicks_a_waiting_guest_with_bench
 sake-cli::cli the_command_records_replays_and_minimizes_a_native_run
 sake-cli::cli the_command_runs_headless_like_windows
+sake-cli::link only_linux_x86_64_executables_are_linked_without_pie
 sake-cli::link the_executable_is_linked_without_pie
 sake-cli::prof prof::a_profiled_run_writes_a_profile_that_every_reader_reads
 sake-cli::prof prof::a_recorded_run_is_replayed_under_the_profiler
@@ -431,6 +433,7 @@ sake::gate a_built_program_passes_addresses_in_its_data
 sake::gate any_calls_keep_the_runtime_whole
 sake::gate every_function_with_zero_arguments_keeps_the_runtime_whole
 sake::gate handle_lifecycles_keep_the_runtime_whole
+sake::gate the_fuzz_reading_picks_every_argument_kind
 sake::gate unwinding_with_a_read_only_record_keeps_the_runtime_whole
 sake::gdi gdi::a_span_holds_only_its_columns
 sake::gdi gdi::bands_follow_the_row_order
@@ -600,6 +603,8 @@ sake::guests ddsurfq::any_working_host_matches_windows
 sake::guests ddsurfq::the_default_host_matches_windows
 sake::guests ddver::any_working_host_matches_windows
 sake::guests ddver::the_default_host_matches_windows
+sake::guests decommitread::any_working_host_matches_windows
+sake::guests decommitread::the_default_host_matches_windows
 sake::guests delphiapp::any_working_host_matches_windows
 sake::guests delphiapp::the_default_host_matches_windows
 sake::guests devbitmap::any_working_host_matches_windows
@@ -959,6 +964,7 @@ sake::input input::measured_characters
 sake::input input::recorded_input_replays_the_same
 sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
+sake::insertmenu inserting_into_the_menu_bar_itself_stops
 sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations
 sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest
 sake::mbcs mbcs::the_default_code_page_is_japanese
@@ -1038,6 +1044,7 @@ sake::trace a_minimized_run_keeps_the_chosen_output
 sake::trace a_record_replays_on_the_other_executors
 sake::trace a_removed_event_is_found
 sake::trace a_run_that_reads_the_wall_clock_is_recorded_and_replayed
+sake::trace a_shape_that_changes_the_end_is_not_taken
 sake::trace a_trace_of_another_embedded_crt_is_refused
 sake::trace a_translated_run_replays_only_with_the_same_executor
 sake::trace another_image_or_setting_or_runtime_is_refused
@@ -1103,6 +1110,7 @@ sake::translated_api translated_api::the_ctype_scenario_translated_matches_windo
 sake::translated_api translated_api::the_curdir_scenario_translated_matches_windows
 sake::translated_api translated_api::the_cursor_scenario_translated_matches_windows
 sake::translated_api translated_api::the_dcstate_scenario_translated_matches_windows
+sake::translated_api translated_api::the_decommitread_scenario_translated_matches_windows
 sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devbitmap_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devcaps_scenario_translated_matches_windows
