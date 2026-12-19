@@ -7,8 +7,9 @@ rust-version.workspace = true
 repository.workspace = true
 description = "プロファイラーの計測点: 枠の種類 (段・Win32 API・kome の操作・ゲストの関数)、計測器の約束、時間・回数・命令・確保を木に集める記録器と、その書き出し"
 
-# 依存は持たない (architecture.toml)。時計と確保の数えは使う側が与える。
+# 依存は篩型の注釈 (flux-rs、属性だけ) だけ (architecture.toml)。時計と確保の数えは使う側が与える。
 [dependencies]
+flux-rs.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
@@ -18,3 +19,4 @@ workspace = true
 
 [package.metadata.flux]
 enabled = true
+check-overflow = "strict"

@@ -56,6 +56,9 @@ const RAMP_STEPS: u32 = 3 * 256;
 
 /// # 契約
 /// - 後: 白黒の行を 16 ビットにそろえたバイト数。あふれは飽和 @test(sake::guests devbitmap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) fn mono_stride(width: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2)
 }
@@ -65,6 +68,9 @@ pub(super) fn mono_stride(width: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: BITMAP の語の並び (32 ビットは行の幅が幅の 4 倍、白黒は幅を 16 ビットへ揃えたバイト数。あふれは飽和) @test(sake::guests devbitmap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&Device) -> [u32; 6])]
 pub(super) fn object(bitmap: &Device) -> [u32; 6] {
     let (bits, row) = match bitmap.format {
         Format::Screen => (SCREEN_BITS, bitmap.width.saturating_mul(4)),
@@ -94,6 +100,9 @@ fn insert_device(ctx: &mut Ctx<'_, '_, Gdi>, bitmap: Device) -> Result<Reply, En
 /// - 後: 白黒の装置のビットマップを作りハンドルを返す。ビット 1 は白、0 は黒。`data` が 0 なら全部黒
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateBitmap";
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
@@ -125,6 +134,9 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data)
 /// - 後: 画面かウィンドウの DC なら画面と同じ 32 ビット、既定のビットマップを選んだメモリ DC なら白黒の、全ての画素が黒の装置のビットマップを作り、ハンドルを返す。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, cx, cy): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateCompatibleBitmap";
     let default = ctx.dll().default_bitmap();
@@ -150,6 +162,9 @@ fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, cx, cy): (u32, u32,
 /// # 契約
 /// - 拒む: 32 ビットで、標準のパレットの外か上位の語が 0 でない PALETTEINDEX、COLORREF・PALETTEINDEX・PALETTERGB でない値。白黒で、灰色でない色か COLORREF でない値は `Unsupported`
 /// - 後: 32 ビットは COLORREF と PALETTERGB の赤・緑・青そのまま、PALETTEINDEX は標準のパレットのその項目の色。白黒は灰色の明るさが 0x80 以上なら白、他は黒 @test(sake::guests devbitmap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, Format, u32) -> Result<Rgb, End>)]
 pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<Rgb, End> {
     let [red, green, blue, kind] = value.to_le_bytes();
     match (format, kind) {
@@ -177,6 +192,9 @@ pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<R
 /// # 契約
 /// - 拒む: 灰色でない色と、黒・白・0x7F7F7F・0x808080 でない灰色は `Unsupported`
 /// - 後: 黒と白はその色の一色。0x7F7F7F と 0x808080 は偶数が白、奇数が黒の市松 (guest/devbitmap.golden の mono.blt.gray・mono.blt.dark) @test(sake::guests devbitmap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&str, Rgb) -> Result<[Rgb; 2], End>)]
 pub(super) fn mono_brush(api: &'static str, color: Rgb) -> Result<[Rgb; 2], End> {
     if color.red != color.green || color.green != color.blue {
         return Err(unsupported(api, Gdi32Case::NonGrayBrushToMono));
@@ -198,6 +216,9 @@ const MONO_CHECKER_LIGHT: u8 = 0x80;
 /// - 後: 画素を読むときは指定の形式へ走査線を写し、行数を返す。照会時はビット数が 0 なら見出し (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS なら見出しに続く赤・緑・青のマスクを書く。最後のエラーは変えず、求めた行の数をビットマップの高さまでに切って返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しを読むために借りる。書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info, usage): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetDIBits";
     if dc == 0 || bitmap == 0 {
@@ -250,6 +271,9 @@ fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
 /// - 後: 走査線を写して写した行の数を返す。ビットマップが NULL なら 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `dibits::copy` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info, usage): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetDIBits";
     if bitmap == 0 {
@@ -270,6 +294,9 @@ fn set_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
 /// - 後: 赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書き、最後のエラーを 0 にして TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn get_device_gamma_ramp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ramp): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetDeviceGammaRamp";
     if ctx.dll().dc_ref(Hgdi(dc)).is_none() {
@@ -286,6 +313,9 @@ fn get_device_gamma_ramp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ramp): (u32, u32)) -> 
 /// - 後: 画面・ウィンドウ・メモリ DC (選んだビットマップによらない) は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(the_devcaps_scenario_translated_matches_windows) @test(sake::guests dibcaps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetDeviceCaps";
     // 選んだビットマップは値を変えない (guest/dibcaps.golden)。DC の有無だけを調べる。
@@ -310,6 +340,9 @@ fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (u32, u32)) -> Resul
 /// - 前: `pixels` は幅×高さの画素 @type(Device)
 /// - 拒む: なし
 /// - 後: ビット列 @test(sake::guests devbitmap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Device) -> Vec<u8>)]
 fn mono_bits(device: &Device) -> Vec<u8> {
     let row_bytes = mono_stride(device.width);
     let mut bytes = vec![0u8; usize::try_from(row_bytes.saturating_mul(device.height)).unwrap_or(0)];
@@ -336,6 +369,9 @@ fn mono_bits(device: &Device) -> Vec<u8> {
 /// - 後: 写したバイト数 (ビットマップのバイト数と `count` の小さい方。負の `count` は全部)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetBitmapBits";
     let Some(Bitmap::Device(device)) = ctx.dll().bitmap(Hgdi(bitmap)) else {
@@ -360,6 +396,9 @@ fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (u32, u32,
 /// - 後: 使ったバイト数 (ビットマップのバイト数と `count` の小さい方)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetBitmapBits";
     let Some(Bitmap::Device(device)) = ctx.dll().bitmap(Hgdi(bitmap)) else {
@@ -386,6 +425,9 @@ fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (u32, u32,
 /// - 前: device は白黒の装置のビットマップ
 /// - 後: 行を 16 ビットにそろえ、上位ビットから 1 を白、0 を黒として展開する。足りないバイトに対応する画素は変えない
 /// - 変える: device
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut Device, &[u8]))]
 fn apply_mono_bits(device: &mut Device, bytes: &[u8]) {
     let row_bytes = mono_stride(device.width);
     for y in 0..device.height {

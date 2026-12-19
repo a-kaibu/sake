@@ -64,6 +64,9 @@ impl Kind {
 ///
 /// # 契約
 /// - 後: (種類、番号) の並び @test(the_icons_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn() -> Vec<(Kind, u32)>)]
 fn shared_handles() -> Vec<(Kind, u32)> {
     let mut entries = Vec::new();
     for (kind, table) in [(Kind::Icon, LOADED_ICONS.as_slice()), (Kind::Cursor, LOADED_CURSORS.as_slice())] {
@@ -81,6 +84,9 @@ fn shared_handles() -> Vec<(Kind, u32)> {
 /// # 契約
 /// - 拒む: 共有のハンドルの無い番号なら `None`
 /// - 後: 並びの位置から決まる奇数のハンドル @test(the_icons_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Kind, u32) -> Option<Hcursor>)]
 fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
     let mut handle = FIRST_SHARED;
     for entry in shared_handles() {
@@ -123,6 +129,9 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
 /// - 拒む: 共有のアイコンでなければ `None`
 /// - 後: そのハンドルを返す LoadIconA(NULL, 番号) の番号 @test(sake::guests iconerr::the_default_host_matches_windows)
 #[must_use]
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Hcursor) -> Option<u32>)]
 pub fn shared_icon(handle: Hcursor) -> Option<u32> {
     let mut next = FIRST_SHARED;
     for (kind, id) in shared_handles() {
@@ -141,6 +150,9 @@ pub fn shared_icon(handle: Hcursor) -> Option<u32> {
 /// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは資源のカーソル (guest/rescursor.golden) @test(the_icons_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Kind, u32, u32) -> Result<Reply, End>)]
 fn load(ctx: &mut Ctx<'_, '_, User>, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
     if module != 0 {
         let resources = ctx.core().resources_of(module).ok_or(unsupported(kind.api(), User32Case::NotImageHandle))?;
@@ -176,6 +188,9 @@ fn load(ctx: &mut Ctx<'_, '_, User>, kind: Kind, module: u32, name: u32) -> Resu
 /// - 後: `load` のアイコン @test(the_icons_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     load(ctx, Kind::Icon, module, name)
@@ -186,6 +201,9 @@ fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Resul
 /// - 後: `load` のカーソル @test(the_icons_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     load(ctx, Kind::Cursor, module, name)
@@ -196,6 +214,9 @@ fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Res
 /// - 後: 共有のアイコン (システムと資源の) は消さずに TRUE (最後のエラーは変えない)。NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE @test(the_icons_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn destroy_icon(ctx: &mut Ctx<'_, '_, User>, (icon,): (u32,)) -> Result<Reply, End> {
     if icon == 0 {
         return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);

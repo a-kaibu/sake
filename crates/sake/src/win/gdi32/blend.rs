@@ -19,6 +19,9 @@ use crate::win::gdi32::Gdi;
 /// # 契約
 /// - 拒む: なし
 /// - 後: `(x*scale + 127) / 255` の整数の商
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 fn scale255(x: u32, scale: u32) -> Option<u32> {
     u32::try_from((u64::from(x).checked_mul(u64::from(scale))?.checked_add(127)?).checked_div(255)?).ok()
 }
@@ -38,6 +41,9 @@ fn scale255(x: u32, scale: u32) -> Option<u32> {
 /// - 後: 混ぜたら TRUE。幅か高さが負なら FALSE、0 なら何もせず TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(crate) fn gdi_alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, blend): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GdiAlphaBlend";
     if width.cast_signed() < 0 || height.cast_signed() < 0 {
@@ -136,6 +142,9 @@ struct BlendArea {
 /// # 契約
 /// - 拒む: 位置の計算が桁あふれすれば `End`
 /// - 後: 転送先の画素の行優先の並びで、(書くアドレス、転送元の x、転送元の y)。面の外の画素は無い
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Layout, u32, usize, &BlendArea) -> Result<Vec<(u32, i64, i64)>, End>)]
 fn blend_spots(layout: &Layout, bits: u32, stride: usize, area: &BlendArea) -> Result<Vec<(u32, i64, i64)>, End> {
     let tw = i64::from(layout.width());
     let th = i64::from(layout.height());
@@ -180,6 +189,9 @@ fn dib_for_blend(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: &DcState) -> Res
 /// # 契約
 /// - 拒む: なし
 /// - 後: 装置の行が面の内側ならメモリの行、外なら `None`
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Layout, i64) -> Option<i64>)]
 fn memory_row_of(layout: &Layout, row: i64) -> Option<i64> {
     let height = i64::from(layout.height());
     if row < 0 || row >= height {
@@ -193,6 +205,9 @@ fn memory_row_of(layout: &Layout, row: i64) -> Option<i64> {
 /// # 契約
 /// - 拒む: なし
 /// - 後: メモリの行 `mem_row`・列 `col`・1 画素 `pixel_bytes` バイトの画素の、行の先頭からのバイト数
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i64, usize, i64, usize) -> Option<usize>)]
 fn pixel_offset(mem_row: i64, stride: usize, col: i64, pixel_bytes: usize) -> Option<usize> {
     usize::try_from(mem_row).ok()?.checked_mul(stride)?.checked_add(usize::try_from(col).ok()?.checked_mul(pixel_bytes)?)
 }
@@ -210,6 +225,9 @@ fn pixel_offset(mem_row: i64, stride: usize, col: i64, pixel_bytes: usize) -> Op
 /// - 後: 写したら TRUE。幅か高さが 0 か負、DC が NULL なら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(crate) fn gdi_transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, sx, sy, swidth, sheight, key): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GdiTransparentBlt";
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {

@@ -57,6 +57,9 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 0000 から FFFF まで隙間の無い値の続き
+    ///
+    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+    #[flux_rs::spec(fn(Self) -> &[(u16, u16, u16)])]
     fn table(self) -> &'static [(u16, u16, u16)] {
         match self {
             Kind::Ctype1 => &CTYPE1,
@@ -80,6 +83,9 @@ enum Case {
 /// # 契約
 /// - 前: `table` は 0000 から FFFF まで隙間の無い続き (build/ctype.rs が確かめる) @caller
 /// - 後: `unit` を含む続きの値 (続きが無ければ 0) @test(sake::guests ctype::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[(u16, u16, u16)], u16) -> u16)]
 fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
     let index = table.partition_point(|&(_, end, _)| end < unit);
     table.get(index).map_or(0, |&(_, _, value)| value)
@@ -89,6 +95,9 @@ fn look(table: &[(u16, u16, u16)], unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 実機で測った CT_CTYPE3 の値 @test(sake::guests ctype::the_default_host_matches_windows) @test(sake::guests compcheck::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u16) -> u16)]
 pub(in crate::win) fn ctype3(unit: u16) -> u16 {
     look(&CTYPE3, unit)
 }
@@ -97,6 +106,9 @@ pub(in crate::win) fn ctype3(unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 実機で測った写し (変わらない単位はそのまま) @test(sake::guests casemap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(Case, u16) -> u16)]
 fn map(case: Case, unit: u16) -> u16 {
     let table: &[(u16, u16)] = match case {
         Case::Lower => &LOWER,
@@ -109,6 +121,9 @@ fn map(case: Case, unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 実機で測った LCMAP_LOWERCASE の写し @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests charlower::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u16) -> u16)]
 pub(in crate::win) fn lower(unit: u16) -> u16 {
     map(Case::Lower, unit)
 }
@@ -119,6 +134,9 @@ pub(in crate::win) fn lower(unit: u16) -> u16 {
 /// - 前: `value` は 0 でない @caller
 /// - 拒む: -2 より小さい長さは `Unsupported`
 /// - 後: -1 と -2 は終わりの 0 まで (実機で同じと測った)、正の数はその数 @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(&str, u32) -> Result<Length, End>)]
 fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -2 | -1 => Ok(Length::Terminated),
@@ -131,6 +149,9 @@ fn length(api: &'static str, value: u32) -> Result<Length, End> {
 ///
 /// # 契約
 /// - 後: 共に 0 でない長さで、重なる所があれば真
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(u32, usize, u32, usize) -> bool)]
 fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
     let (a, b) = (u64::from(a), u64::from(b));
     let (a_end, b_end) = (a.saturating_add(u64::try_from(a_len).unwrap_or(u64::MAX)), b.saturating_add(u64::try_from(b_len).unwrap_or(u64::MAX)));
@@ -144,6 +165,9 @@ fn overlaps(a: u32, a_len: usize, b: u32, b_len: usize) -> bool {
 /// - 後: `at` から `units` を書いた @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, &[u16]) -> Result<bool, End>)]
 fn write_units(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, units: &[u16]) -> Result<bool, End> {
     let bytes: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
     Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &bytes).or_fault()?.is_ok())
@@ -154,6 +178,9 @@ fn write_units(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, units: &[u16]) -> Resul
 /// # 契約
 /// - 拒む: 二つ以上の誤りなら `Unsupported`
 /// - 後: 誤りが無ければ `None`、一つならその最後のエラー @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&str, &[(bool, WinError)]) -> Result<Option<WinError>, End>)]
 fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<WinError>, End> {
     let mut first = None;
     for &(holds, error) in errors {
@@ -173,6 +200,9 @@ fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<Wi
 /// - 後: 列の単位ごとに実機で測った種類の値を書いて TRUE (長さ -1・-2 は終わりの 0 まで、0 の値も書く。最後のエラーは変えない)。NULL の列・NULL の出力先・長さ 0・列と同じ出力先は FALSE と ERROR_INVALID_PARAMETER、測った誤った種類 (0・3・5・6・7・8・0x10) は FALSE と ERROR_INVALID_FLAGS (何も書かない) @test(sake::guests ctype::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetStringTypeW";
     let known = match kind {
@@ -210,6 +240,9 @@ fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): 
 /// - 後: 列 (長さ -1・-2 は終わりの 0 まで、0 も含む) の単位ごとに実機で測った写しをして、入れ物の長さ 0 なら要る数を、他は書いた数を返す (最後のエラーは変えない。列と同じ入れ物も書ける)。入れ物が足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。NULL の列・長さ 0・負の入れ物の長さ・NULL の入れ物・測った誤ったロケール (0x12345) は 0 と ERROR_INVALID_PARAMETER、測った誤ったフラグ (0・0x80000000) は 0 と ERROR_INVALID_FLAGS @test(sake::guests casemap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn lc_map_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, text, len, dest, room): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LCMapStringW";
     let case = match flags {

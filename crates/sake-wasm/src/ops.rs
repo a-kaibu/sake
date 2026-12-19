@@ -8,6 +8,9 @@ use wasm_encoder::Instruction;
 ///
 /// # 契約
 /// - 後: 値 `node` が使う値 (二項演算は二つ、単項演算は一つ、選ぶ値と割り算は三つ、他は無し)
+///
+/// 篩型で絞らない: 値はどれでも (使う値を並べるだけ)
+#[flux_rs::spec(fn(Node) -> [Option<Value>; 3])]
 pub(crate) fn operands(node: Node) -> [Option<Value>; 3] {
     match node {
         Node::Bin(_, a, b) => [Some(a), Some(b), None],
@@ -22,6 +25,9 @@ pub(crate) fn operands(node: Node) -> [Option<Value>; 3] {
 ///
 /// # 契約
 /// - 後: 引数を積んだ後に置く、演算 `op` の Wasm の命令の列 (シフトの量は下位 5 ビット、比較は 0 か 1。上位の積は i64 に符号拡張した引数の積の上位 32 ビット)
+///
+/// 篩型で絞らない: 命令の列はどの長さでも (演算ごとに決まる)
+#[flux_rs::spec(fn(Bin) -> &[Instruction])]
 pub(crate) const fn bin(op: Bin) -> &'static [Instruction<'static>] {
     match op {
         Bin::Add => &[Instruction::I32Add],
@@ -47,6 +53,9 @@ pub(crate) const fn bin(op: Bin) -> &'static [Instruction<'static>] {
 ///
 /// # 契約
 /// - 後: 上位の積なら i64 への符号拡張、他の演算は何も無い
+///
+/// 篩型で絞らない: 命令の列はどの長さでも (演算ごとに決まる)
+#[flux_rs::spec(fn(Bin) -> &[Instruction])]
 pub(crate) const fn widen(op: Bin) -> &'static [Instruction<'static>] {
     match op {
         Bin::MulHigh => &[Instruction::I64ExtendI32S],

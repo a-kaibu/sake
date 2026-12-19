@@ -126,6 +126,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
 /// - 拒む: 読めなければ理由を標準エラーへ書き、使い方の誤りの終了コード
 /// - 後: ファイルの中身
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: バイト列はどの長さでも (ファイルを読むだけ)
+#[flux_rs::spec(fn(&Path) -> Result<Vec<u8>, ExitCode>)]
 fn read(path: &Path) -> Result<Vec<u8>, ExitCode> {
     std::fs::read(path).map_err(|error| {
         eprintln!("sake: {}: {error}", path.display());
@@ -164,6 +167,9 @@ fn write(path: &Path, contents: &str) -> Result<(), ExitCode> {
 /// - 拒む: 読めない、UTF-8 でない、互換設定の形でない、または実行ファイルが対象と違えば理由を標準エラーへ書き、使い方の誤りの終了コード
 /// - 後: 互換設定を当てた実行の設定
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+#[flux_rs::spec(fn(&Path, &[u8], Options) -> Result<Options, ExitCode>)]
 fn with_compat(path: &Path, image: &[u8], options: Options) -> Result<Options, ExitCode> {
     let bytes = read(path)?;
     let fail = |message: String| {

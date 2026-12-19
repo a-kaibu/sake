@@ -22,6 +22,9 @@ use crate::win::{Reply, state};
 ///   (d3d7draw.golden) @test(sake::guests d3d7draw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を読んだり書いたりする途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects, flags, color, z, _stencil): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::Clear";
     const D3DCLEAR_TARGET: u32 = 1;
@@ -163,6 +166,9 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
 ///   シーンの外でも描く (d3d7tri.golden)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点か帯の読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitive";
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
@@ -185,6 +191,9 @@ pub(in crate::win::ddraw) fn draw_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this,
 ///   (d3d7idx.golden) @test(sake::guests d3d7idx::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点か索引か帯の読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, vertices, count, indices, index_count, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitive";
     const D3DFVF_TLVERTEX: u32 = 0x1c4;
@@ -247,6 +256,9 @@ fn draw_strided_xyz(ctx: &mut Ctx<'_, '_, Ddraw>, args: StridedDrawArgs) -> Resu
 ///   (実機: d3d7dps.golden) @test(sake::guests d3d7dps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, data, count, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawPrimitiveStrided";
     draw_strided_xyz(ctx, StridedDrawArgs { api: API, this, primtype, fvf, data, count, flags, indices: None })
@@ -259,6 +271,9 @@ pub(in crate::win::ddraw) fn draw_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>
 ///   (実機: d3d7dps.golden) @test(sake::guests d3d7dps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み書きの途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn draw_indexed_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>, (this, primtype, fvf, data, count, indices, index_count, flags): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::DrawIndexedPrimitiveStrided";
     draw_strided_xyz(ctx, StridedDrawArgs { api: API, this, primtype, fvf, data, count, flags, indices: Some((indices, index_count)) })

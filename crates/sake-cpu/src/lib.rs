@@ -32,4 +32,130 @@ mod proofs;
 pub mod sse;
 mod state;
 
-pub use state::{Cpu, Flags, Part, Reg, RegRef, Width};
+pub use state::{Cpu, Flags, Part, Reg, RegBits, RegRef, Width};
+
+// Flux は `From` の整数の広げ方を透過に見られず、機械整数の上限も篩型には入らない。
+// この自明な変換だけを一箇所に信頼済みとして置き、添字・即値の範囲を失わないようにする。
+/// `u8` を `usize` に広げる。
+///
+/// # 契約
+/// - 後: `byte` と同じ値 (0 から 255) @test(widening_helpers_cover_the_whole_input_range)
+#[flux_rs::trusted]
+#[flux_rs::spec(fn(byte: u8) -> usize{v: v == byte && 0 <= v && v < 256})]
+pub(crate) fn u8_to_usize(byte: u8) -> usize {
+    usize::from(byte)
+}
+
+/// `u8` を `u32` に広げる。
+///
+/// # 契約
+/// - 後: `byte` と同じ値 (0 から 255) @test(widening_helpers_cover_the_whole_input_range)
+#[flux_rs::trusted]
+#[flux_rs::spec(fn(byte: u8) -> u32{v: v == byte && 0 <= v && v < 256})]
+pub(crate) fn u8_to_u32(byte: u8) -> u32 {
+    u32::from(byte)
+}
+
+/// `u8` を `u16` に広げる。
+///
+/// # 契約
+/// - 後: `byte` と同じ値 (0 から 255) @test(widening_helpers_cover_the_whole_input_range)
+#[flux_rs::trusted]
+#[flux_rs::spec(fn(byte: u8) -> u16{v: v == byte && 0 <= v && v < 256})]
+pub(crate) fn u8_to_u16(byte: u8) -> u16 {
+    u16::from(byte)
+}
+
+/// `u16` を `u32` に広げる。
+///
+/// # 契約
+/// - 後: `word` と同じ値 (0 から 65535) @test(widening_helpers_cover_the_whole_input_range)
+#[flux_rs::trusted]
+#[flux_rs::spec(fn(word: u16) -> u32{v: v == word && 0 <= v && v < 65536})]
+pub(crate) fn u16_to_u32(word: u16) -> u32 {
+    u32::from(word)
+}
+
+
+/// `u16` を `i32` に広げる。
+///
+/// # 契約
+/// - 後: `word` と同じ値 (0 から 65535) @test(widening_helpers_cover_the_whole_input_range)
+#[flux_rs::trusted]
+#[flux_rs::spec(fn(word: u16) -> i32{v: v == word && 0 <= v && v < 65536})]
+pub(crate) fn u16_to_i32(word: u16) -> i32 {
+    i32::from(word)
+}
+
+/// `u8` を `u64` に広げる。
+///
+/// # 契約
+/// - 後: `byte` と同じ値 (0 から 255) @test(widening_helpers_cover_the_whole_input_range)
+#[flux_rs::trusted]
+#[flux_rs::spec(fn(byte: u8) -> u64{v: v == byte && 0 <= v && v < 256})]
+pub(crate) fn u8_to_u64(byte: u8) -> u64 {
+    u64::from(byte)
+}
+
+/// `i32` を `i64` に広げる。
+///
+/// # 契約
+/// - 後: `value` と同じ値 @test(widening_helpers_cover_the_whole_input_range)
+#[flux_rs::trusted]
+#[flux_rs::spec(fn(value: i32) -> i64{v: v == value})]
+pub(crate) fn i32_to_i64(value: i32) -> i64 {
+    i64::from(value)
+}
+
+/// 128 以下の個数 (`leading_zeros`・`trailing_zeros` の戻り値) を `i32` にする。
+///
+/// # 契約
+/// - 前: `count` は 128 以下 @flux
+/// - 後: `count` と同じ値 (0 から 128) @test(widening_helpers_cover_the_whole_input_range)
+#[flux_rs::trusted]
+#[flux_rs::spec(fn(count: u32{count <= 128}) -> i32{v: v == count && 0 <= v && v <= 128})]
+pub(crate) fn count_to_i32(count: u32) -> i32 {
+    i32::try_from(count).unwrap_or(128)
+}
+
+/// `u32` を `usize` に広げる。
+///
+/// # 契約
+/// - 後: `value` と同じ値 @test(widening_helpers_cover_the_whole_input_range)
+#[flux_rs::trusted]
+#[flux_rs::spec(fn(value: u32) -> usize{v: v == value})]
+pub(crate) fn u32_to_usize(value: u32) -> usize {
+    usize::try_from(value).unwrap_or(usize::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    /// 信頼済みの広げ方の仕様 (値はそのまま、入力の幅の範囲に収まる) を、全ての入力で確かめる。
+    #[test]
+    fn widening_helpers_cover_the_whole_input_range() {
+        for byte in 0..=u8::MAX {
+            assert_eq!(super::u8_to_usize(byte), usize::from(byte));
+            assert!(super::u8_to_usize(byte) < 256);
+            assert_eq!(super::u8_to_u32(byte), u32::from(byte));
+            assert!(super::u8_to_u32(byte) < 256);
+            assert_eq!(super::u8_to_u16(byte), u16::from(byte));
+            assert!(super::u8_to_u16(byte) < 256);
+        }
+        for word in 0..=u16::MAX {
+            assert_eq!(super::u16_to_u32(word), u32::from(word));
+            assert!(super::u16_to_u32(word) < 65536);
+            assert_eq!(super::u16_to_i32(word), i32::from(word));
+        }
+        for byte in 0..=u8::MAX {
+            assert_eq!(super::u8_to_u64(byte), u64::from(byte));
+        }
+        for count in 0..=128u32 {
+            assert_eq!(super::count_to_i32(count), i32::try_from(count).unwrap_or(128));
+            assert!(super::count_to_i32(count) <= 128);
+        }
+        assert_eq!(super::u32_to_usize(u32::MAX), usize::try_from(u32::MAX).unwrap_or(usize::MAX));
+        assert_eq!(super::i32_to_i64(-1), -1i64);
+        assert_eq!(super::i32_to_i64(i32::MAX), i64::from(i32::MAX));
+        assert_eq!(super::i32_to_i64(i32::MIN), i64::from(i32::MIN));
+    }
+}

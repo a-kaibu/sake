@@ -163,6 +163,9 @@ impl<H: Clock> Clock for Recorder<H> {
     /// # 契約
     /// - 後: 包んだホストへ実行した命令の数を渡してから、`Ran` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.events, self.host
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64))]
     fn ran(&mut self, steps: u64) {
         self.host.ran(steps);
         self.events.push(Event::Ran { steps });
@@ -175,6 +178,9 @@ impl<H: Console> Console for Recorder<H> {
     /// - 後: 包んだホストへ書き、その答え (失敗も) を書いたバイトと共に `Write` として記録して返す @test(any_recorded_run_replays_the_same)
     /// - 変える: self.events, self.host
     /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         let result = self.host.write(stream, bytes);
         self.events.push(Event::Write { stream, bytes: bytes.to_vec(), result });

@@ -141,6 +141,9 @@ pub(crate) struct VertexBuffer7 {
 /// - 拒む: 失敗しない
 /// - 後: 段とステートの既定の値
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32) -> u32)]
 pub(crate) fn texstate_default(stage: u32, state: u32) -> u32 {
     match state {
         1 | 4 => {
@@ -269,6 +272,9 @@ impl Surface {
     /// # 契約
     /// - 拒む: 失敗しない
     /// - 後: 面の画素の番地と確保した長さ (画素を持たなければ `None`)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Option<(u32, u32)>)]
     pub(crate) const fn backing(&self) -> Option<(u32, u32)> {
         match self.role {
             Role::Primary => None,
@@ -282,6 +288,9 @@ impl Surface {
     /// - 拒む: 失敗しない
     /// - 後: 画素の番地と確保した長さを `backing` にし、前の値を返す (画素を持たなければ `None`)
     /// - 変える: self.role
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, Option<(u32, u32)>) -> Option<(u32, u32)>)]
     pub(crate) fn take_backing(&mut self, backing: Option<(u32, u32)>) -> Option<(u32, u32)> {
         let old = self.backing();
         if let Some((pixels, reserved)) = backing {
@@ -301,6 +310,9 @@ impl Surface {
     ///
     /// # 契約
     /// - 後: 面の役割と連鎖の位置の DDSCAPS (実機の値)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(crate) fn caps(&self) -> u32 {
         let base = match self.role {
             Role::Primary | Role::PrimaryChain { .. } => DDSCAPS_LOCALVIDMEM | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY | DDSCAPS_PRIMARYSURFACE,
@@ -343,6 +355,9 @@ impl Palette {
     /// - 前: `caps` は深さのフラグを 1 つだけ持つ
     /// - 拒む: 失敗しない
     /// - 後: 色数 (1 ビットなら 2、2 ビットなら 4、4 ビットなら 16、8 ビットなら 256)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32) -> u32)]
     pub(crate) const fn colors(caps: u32) -> u32 {
         if caps & 0x100 != 0 { 2 } else if caps & 0x200 != 0 { 4 } else if caps & 0x1 != 0 { 16 } else { 256 }
     }

@@ -70,6 +70,9 @@ impl OpenFile {
     /// # 契約
     /// - 後: 次に読み書きする位置 @test(open_files_follow_the_model)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn position(&self) -> u64 {
         self.position
     }
@@ -88,6 +91,9 @@ impl OpenFile {
     /// # 契約
     /// - 後: 位置が `by` だけ進む (u64 の上限で止まる) @test(advancing_saturates)
     /// - 変える: self.position
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
+    #[flux_rs::spec(fn(&mut Self, u64))]
     pub const fn advance(&mut self, by: u64) {
         self.position = self.position.saturating_add(by);
     }
@@ -134,6 +140,9 @@ impl Files {
     /// # 契約
     /// - 後: 新しい鍵で、位置 0、未完了の要求 0 の開いたファイルを登録し、その道筋の長さを `len` にして鍵を返す @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.next, self.open
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (載せるだけ)
+    #[flux_rs::spec(fn(&mut Self, FileToken, HostPath, bool, bool, Share, u64) -> FileKey)]
     pub fn insert(&mut self, token: FileToken, path: HostPath, read: bool, write: bool, share: Share, len: u64) -> FileKey {
         let key = FileKey(self.next);
         self.next = self.next.wrapping_add(1);
@@ -148,6 +157,9 @@ impl Files {
     /// - 拒む: ゲストが閉じたか無い鍵なら `None`
     /// - 後: そのファイルの道筋の今の長さ @test(open_files_follow_the_model)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (欄を返すだけ)
+    #[flux_rs::spec(fn(&Self, FileKey) -> Option<u64>)]
     pub fn length(&self, key: FileKey) -> Option<u64> {
         self.get(key).and_then(|file| self.lengths.get(&file.path).copied())
     }
@@ -157,6 +169,9 @@ impl Files {
     /// # 契約
     /// - 後: ゲストが閉じていなければ位置を `position` にする。他は何もしない @test(open_files_follow_the_model)
     /// - 変える: self.open
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
+    #[flux_rs::spec(fn(&mut Self, FileKey, u64))]
     pub fn seek(&mut self, key: FileKey, position: u64) {
         if let Some(file) = self.open.get_mut(&key).filter(|file| file.held) {
             file.position = position;
@@ -191,7 +206,10 @@ impl Files {
     /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、書き込みなら道筋の長さを位置まで伸ばす。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
-    pub fn end(&mut self, key: FileKey, advance: u64, wrote: bool, storage: &mut dyn Namespace) {
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
+    #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, bool, &mut N))]
+    pub fn end<N: Namespace + ?Sized>(&mut self, key: FileKey, advance: u64, wrote: bool, storage: &mut N) {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
         file.advance(advance);
@@ -206,7 +224,7 @@ impl Files {
     /// # 契約
     /// - 後: ゲストが閉じた印を付け、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, storage
-    pub fn close(&mut self, key: FileKey, storage: &mut dyn Namespace) {
+    pub fn close<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) {
         if let Some(file) = self.open.get_mut(&key) {
             file.held = false;
         }
@@ -219,7 +237,7 @@ impl Files {
     /// - 後: 鍵の順に全てのファイルをホストで閉じ、表を空にする (未完了の要求があっても) @test(open_files_follow_the_model)
     /// - 変える: self.open, storage
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
-    pub fn close_all(&mut self, storage: &mut dyn Namespace) {
+    pub fn close_all<N: Namespace + ?Sized>(&mut self, storage: &mut N) {
         for file in std::mem::take(&mut self.open).into_values() {
             storage.close(file.token);
         }
@@ -230,6 +248,9 @@ impl Files {
     /// # 契約
     /// - 後: 表に残っている数 (閉じられたが未完了の要求を持つものを含む) @test(open_files_follow_the_model)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn len(&self) -> usize {
         self.open.len()
     }
@@ -246,7 +267,7 @@ impl Files {
     /// # 契約
     /// - 後: 閉じられて未完了の要求が無ければ表から外してホストで閉じ、同じ道筋が他に無ければ長さを忘れる。他は何もしない
     /// - 変える: self.lengths, self.open, storage
-    fn sweep(&mut self, key: FileKey, storage: &mut dyn Namespace) {
+    fn sweep<N: Namespace + ?Sized>(&mut self, key: FileKey, storage: &mut N) {
         if self.open.get(&key).is_some_and(|file| !file.held && file.in_flight == 0)
             && let Some(file) = self.open.remove(&key)
         {

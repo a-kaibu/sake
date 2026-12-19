@@ -39,6 +39,9 @@ impl Pcm {
     /// # 契約
     /// - 拒む: PCM でない、チャンネルか周波数が 0、8・16 以外のビット数、ブロックか平均のバイト数が形式と合わなければ `Bad`。3 チャンネル以上は `Unsupported` @test(formats_are_checked)
     /// - 後: その形式 @test(formats_are_checked)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u16, u16, u32, u32, u16, u16) -> Result<Pcm, FormatError>)]
     pub fn new(tag: u16, channels: u16, rate: u32, avg: u32, block: u16, bits: u16) -> Result<Pcm, FormatError> {
         if tag != WAVE_FORMAT_PCM || channels == 0 || rate == 0 || !matches!(bits, 8 | 16) {
             return Err(FormatError::Bad);
@@ -58,6 +61,9 @@ impl Pcm {
     /// # 契約
     /// - 後: サンプリング周波数 @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn rate(self) -> u32 {
         self.rate
     }
@@ -67,6 +73,9 @@ impl Pcm {
     /// # 契約
     /// - 後: チャンネル数 @test(the_device_follows_the_clock)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn channels(self) -> u16 {
         self.channels
     }
@@ -76,6 +85,9 @@ impl Pcm {
     /// # 契約
     /// - 後: 一サンプルのビット数 @test(the_device_follows_the_clock)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn bits(self) -> u16 {
         self.bits
     }
@@ -85,6 +97,9 @@ impl Pcm {
     /// # 契約
     /// - 後: 一フレームのバイト数 (チャンネル数 × ビット数 / 8) @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn block(self) -> u16 {
         self.block
     }
@@ -93,6 +108,9 @@ impl Pcm {
     ///
     /// # 契約
     /// - 後: `nanos` の間に鳴る整数のフレームのバイト数 (切り捨て、u64 の上限で止まる)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self, u64) -> u64)]
     fn bytes_in(self, nanos: u64) -> u64 {
         let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
         u64::try_from(frames.saturating_mul(u128::from(self.block))).unwrap_or(u64::MAX)
@@ -102,6 +120,9 @@ impl Pcm {
     ///
     /// # 契約
     /// - 後: `bytes` を鳴らし終えるまでのナノ秒 (フレームへ切り上げ、時間も切り上げ、u64 の上限で止まる)。`bytes_in` で戻せば `bytes` 以上
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self, u64) -> u64)]
     fn nanos_for(self, bytes: u64) -> u64 {
         let frames = u128::from(bytes).div_ceil(u128::from(self.block));
         let nanos = frames.saturating_mul(NANOS).div_ceil(u128::from(self.rate));
@@ -189,6 +210,9 @@ impl Device {
     /// # 契約
     /// - 後: 位置 0 で止まり、列が空の装置 @test(the_device_follows_the_clock)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(Pcm) -> Device)]
     pub fn new(pcm: Pcm) -> Device {
         Device { pcm, clock: Clock::Starved { at: 0 }, queue: VecDeque::new(), written: 0, reported: 0, starved: 0 }
     }
@@ -225,6 +249,9 @@ impl Device {
     /// # 契約
     /// - 後: `header` が列にあるか @test(the_audio_scenario_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub fn queued(&self, header: u32) -> bool {
         self.queue.iter().any(|entry| entry.header == header)
     }
@@ -234,6 +261,9 @@ impl Device {
     /// # 契約
     /// - 後: 鳴っていれば、基の位置に経った時間の整数のフレームを足し、書いた量で止めた位置。止まっていれば止めた位置 @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, Instant) -> u64)]
     pub fn position(&self, now: Instant) -> u64 {
         match self.clock {
             Clock::Playing { anchor, base } => {
@@ -281,6 +311,9 @@ impl Device {
     /// # 契約
     /// - 後: [`Device::advance`] が鳴っている状態から止まった状態へ移した回数 @test(the_device_counts_each_time_it_runs_dry)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn starved(&self) -> u64 {
         self.starved
     }
@@ -292,6 +325,9 @@ impl Device {
     /// - 前: [`Device::advance`] で進めてある @type
     /// - 後: バッファを列の終わりへ足し、書いた量を伸ばす。鳴らすものが無くて止まっていたなら `now` から鳴り始める @test(the_device_follows_the_clock)
     /// - 変える: self.clock, self.queue, self.written
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u32, Settled))]
     pub fn write(&mut self, header: u32, data: u32, len: u32, settled: Settled) {
         let now = settled.at;
         let start = self.written;
@@ -330,6 +366,9 @@ impl Device {
     /// # 契約
     /// - 後: 列の全てのバッファを列の順に返し、位置と書いた量を 0 にする。一時停止は保ち、他は止まる @test(the_device_follows_the_clock)
     /// - 変える: self.clock, self.queue, self.reported, self.written
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Vec<u32>)]
     pub fn reset(&mut self) -> Vec<u32> {
         let done = self.queue.drain(..).map(|entry| entry.header).collect();
         self.clock = match self.clock {

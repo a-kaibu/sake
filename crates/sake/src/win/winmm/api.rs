@@ -78,6 +78,9 @@ const RETRIES: u32 = 4;
 /// - 後: 読めれば `addr` からの `N` 個の小さい端の語、読めなければ `None`
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, u32) -> Result<Option<[u32; N]>, End>)]
 pub(super) fn read_words<const N: usize>(process: ProcessId, env: &mut Env<'_>, addr: u32) -> Result<Option<[u32; N]>, End> {
     let mut bytes = vec![0u8; N.saturating_mul(4)];
     if abi::read_into(process, env, Va::new(addr), &mut bytes).or_fault()?.is_err() {
@@ -97,6 +100,9 @@ pub(super) fn read_words<const N: usize>(process: ProcessId, env: &mut Env<'_>, 
 /// - 後: 書ければ `true`、書けなければ `false`
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, u32, u32) -> Result<bool, End>)]
 pub(super) fn write_word(process: ProcessId, env: &mut Env<'_>, addr: u32, value: u32) -> Result<bool, End> {
     Ok(abi::write_u32(process, env, Va::new(addr), value).or_fault()?.is_ok())
 }
@@ -119,6 +125,9 @@ fn wave_out_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, 
 /// - 後: 確かめた形式。形式の誤りなら WAVERR_BADFORMAT
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32) -> Result<Result<Pcm, u32>, End>)]
 fn format(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32) -> Result<Result<Pcm, u32>, End> {
     let words = read_words::<4>(process, env, addr)?.ok_or(unsupported(api, WinmmCase::UnreadableWaveFormat))?;
     let [tag_channels, rate, avg, align_bits] = words;
@@ -146,6 +155,9 @@ fn format(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32) -
 /// - 後: 何もしない・イベント・ウィンドウ・手続きの通知の仕方
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Winmm>, &str, u32, u32, u32) -> Result<Notify, End>)]
 fn notify(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, kind: u32, callback: u32, instance: u32) -> Result<Notify, End> {
     match kind {
         CALLBACK_NULL => Ok(Notify::Nothing),
@@ -170,6 +182,9 @@ fn notify(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, kind: u32, callback: u32,
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 通知のスレッドと起こす印を作った後で HWAVEOUT を書けずに止まる
 /// - 順序: 出力先・装置の番号・形式の順に確かめ、HWAVEOUT を書いてから装置を登録し、その後で WOM_OPEN を届ける
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callback, instance, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "waveOutOpen";
     let query = flags & WAVE_FORMAT_QUERY != 0;
@@ -212,6 +227,9 @@ fn wave_out_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, device, format_addr, callba
 /// - 後: 手続きの通知なら呼んで MMSYSERR_NOERROR を返す答え。他は今届けて MMSYSERR_NOERROR
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 届ける途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 fn announce(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, message: u32) -> Result<Reply, End> {
     let notify = ctx.dll().waves.get(&handle).map(|wave| wave.notify).ok_or(state("装置が無い"))?;
     match notify {
@@ -233,6 +251,9 @@ fn announce(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, message: u32) -> Result<R
 /// - 後: イベントなら印を立て、ウィンドウなら持ち主のスレッドへメッセージを積む (無いウィンドウなら何もしない)。何もしない・手続きの通知は何もしない
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 積む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Notify, u32, u32) -> Result<(), End>)]
 fn deliver(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, notify: Notify, message: u32, param: u32) -> Result<(), End> {
     match notify {
         Notify::Nothing | Notify::Function { .. } => Ok(()),
@@ -254,6 +275,9 @@ fn deliver(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, notify: Notify, message: u
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置を進めた後で音を読めずに止まる
 /// - 順序: 鳴らした音を全て渡してから、返ったバッファを送った順に通知する
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Settled, End>)]
 fn settle(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32) -> Result<Settled, End> {
     let (winmm, core, env) = ctx.parts();
     let now = env.kernel.now();
@@ -288,6 +312,9 @@ fn settle(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32) -> Result<Settled, End> {
 /// - 後: dwFlags の WHDR_DONE を立て、WHDR_INQUEUE を下ろす
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, u32) -> Result<(), End>)]
 fn mark_done(process: ProcessId, env: &mut Env<'_>, header: u32) -> Result<(), End> {
     let at = header.wrapping_add(FLAGS_AT);
     let flags = read_words::<1>(process, env, at)?.ok_or(unsupported("waveOutWrite", WinmmCase::WaveHeaderUnreadableBeforeReturn))?;
@@ -304,6 +331,9 @@ fn mark_done(process: ProcessId, env: &mut Env<'_>, header: u32) -> Result<(), E
 /// - 拒む: 無いか閉じた装置なら MMSYSERR_INVALHANDLE を返す答え
 /// - 後: 開いている装置がある
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Winmm, u32) -> Result<(), Reply>)]
 fn wave_of(winmm: &Winmm, handle: u32) -> Result<(), Reply> {
     match winmm.waves.get(&handle) {
         Some(wave) if !wave.closed => Ok(()),
@@ -318,6 +348,9 @@ fn wave_of(winmm: &Winmm, handle: u32) -> Result<(), Reply> {
 /// - 後: 通知のスレッドの起こす印を立てる
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 印を立てる途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
 fn wake(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32) -> Result<(), End> {
     let (winmm, core, env) = ctx.parts();
     let wake = winmm.waves.get(&handle).map(|wave| wave.wake).ok_or(state("装置が無い"))?;
@@ -331,6 +364,9 @@ fn wake(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32) -> Result<(), End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置を進めた後か、閉じた後で届ける途中で止まる
 /// - 順序: 装置を進めてから列を確かめ、閉じてから WOM_CLOSE を届ける
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn wave_out_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Reply, End> {
     if let Err(reply) = wave_of(ctx.dll(), handle) {
         return Ok(reply);
@@ -354,6 +390,9 @@ fn wave_out_close(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Rep
 /// - 後: WAVEHDR の (lpData, dwBufferLength, dwFlags, dwLoops)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32, u32) -> Result<[u32; 4], End>)]
 fn header(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, size: u32) -> Result<[u32; 4], End> {
     if size < WAVEHDR_LEN {
         return Err(unsupported(api, WinmmCase::WaveHeaderTooSmall));
@@ -368,6 +407,9 @@ fn header(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, s
 /// - 後: dwFlags を `flags` にする
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, &str, u32, u32) -> Result<(), End>)]
 fn set_flags(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, flags: u32) -> Result<(), End> {
     if write_word(process, env, addr.wrapping_add(FLAGS_AT), flags)? { Ok(()) } else { Err(unsupported(api, WinmmCase::UnwritableWaveHeader)) }
 }
@@ -377,6 +419,9 @@ fn set_flags(process: ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32
 /// - 後: 無い装置なら MMSYSERR_INVALHANDLE。他は WHDR_PREPARED を立てて MMSYSERR_NOERROR
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn wave_out_prepare_header(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "waveOutPrepareHeader";
     let (winmm, core, env) = ctx.parts();
@@ -393,6 +438,9 @@ fn wave_out_prepare_header(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (
 /// - 後: 無い装置なら MMSYSERR_INVALHANDLE、列にあれば WAVERR_STILLPLAYING。他は WHDR_PREPARED を下ろして MMSYSERR_NOERROR
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置を進めた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn wave_out_unprepare_header(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "waveOutUnprepareHeader";
     if let Err(reply) = wave_of(ctx.dll(), handle) {
@@ -415,6 +463,9 @@ fn wave_out_unprepare_header(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size):
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置を進めた後で拒む
 /// - 順序: 装置を進めてから、WHDR_INQUEUE を書き、列へ足して起こす
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn wave_out_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "waveOutWrite";
     let (winmm, core, env) = ctx.parts();
@@ -452,6 +503,9 @@ fn wave_out_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size): (u32, u32,
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置を進めた後か、通知する途中で止まる
 /// - 順序: 進めてから変え、返ったバッファを通知してから起こす
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, fn(&mut Device, Settled) -> Vec<u32>) -> Result<Reply, End>)]
 fn control(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, change: fn(&mut Device, Settled) -> Vec<u32>) -> Result<Reply, End> {
     if let Err(reply) = wave_of(ctx.dll(), handle) {
         return Ok(reply);
@@ -478,6 +532,9 @@ fn control(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, change: fn(&mut Device, Se
 /// - 後: 今の位置で一時停止して MMSYSERR_NOERROR
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `control` の失敗
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn wave_out_pause(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Reply, End> {
     control(ctx, handle, |device, settled| {
         device.pause(settled);
@@ -490,6 +547,9 @@ fn wave_out_pause(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Rep
 /// - 後: 一時停止を解いて MMSYSERR_NOERROR
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `control` の失敗
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn wave_out_restart(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Reply, End> {
     control(ctx, handle, |device, settled| {
         device.restart(settled.at());
@@ -502,6 +562,9 @@ fn wave_out_restart(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<R
 /// - 後: 列の全てのバッファを返して位置を 0 にし、MMSYSERR_NOERROR
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `control` の失敗
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32,)) -> Result<Reply, End>)]
 fn wave_out_reset(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Reply, End> {
     control(ctx, handle, |device, _| device.reset())
 }
@@ -511,6 +574,9 @@ fn wave_out_reset(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (u32,)) -> Result<Rep
 /// - 後: 無い装置なら MMSYSERR_INVALHANDLE。他は今の位置をバイト (TIME_MS も Windows と同じくバイト) かサンプルで、下の 32 ビットを書いて MMSYSERR_NOERROR
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn wave_out_get_position(ctx: &mut Ctx<'_, '_, Winmm>, (handle, time, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "waveOutGetPosition";
     let (winmm, core, env) = ctx.parts();

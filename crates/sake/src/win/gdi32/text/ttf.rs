@@ -75,6 +75,9 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 読めれば値
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<u16>)]
     fn u16(&self, at: usize) -> Option<u16> {
         let pair: [u8; 2] = self.bytes.get(at..at.checked_add(2)?)?.try_into().ok()?;
         Some(u16::from_be_bytes(pair))
@@ -85,6 +88,9 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 読めれば値
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<i16>)]
     fn i16(&self, at: usize) -> Option<i16> {
         Some(i16::from_be_bytes(self.u16(at)?.to_be_bytes()))
     }
@@ -94,6 +100,9 @@ impl Reader<'_> {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 読めれば値
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
     fn u32(&self, at: usize) -> Option<u32> {
         let quad: [u8; 4] = self.bytes.get(at..at.checked_add(4)?)?.try_into().ok()?;
         Some(u32::from_be_bytes(quad))
@@ -109,6 +118,9 @@ impl Tables<'_> {
     /// # 契約
     /// - 拒む: 指定したタグの表がなければ `None`
     /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::guests gdifont::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, &[u8; 4]) -> Option<Reader>)]
     fn get(&self, tag: &[u8; 4]) -> Option<Reader<'_>> {
         for &(key, bytes) in &self.entries {
             if key == *tag {
@@ -124,6 +136,9 @@ impl Tables<'_> {
 /// # 契約
 /// - 拒む: ヘッダか一覧を読めなければ `None`
 /// - 後: 表のタグとバイト列の並び
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Tables>)]
 fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
     let r = Reader { bytes };
     if r.u32(0)? != 0x0001_0000 {
@@ -147,6 +162,9 @@ fn tables(bytes: &[u8]) -> Option<Tables<'_>> {
 /// - 前: `bytes` は形式 4 の部分表
 /// - 拒む: 読めなければ `None`
 /// - 後: 対応の並び (符号位置順)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Vec<(u32, u16)>>)]
 fn cmap4(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
     let r = Reader { bytes };
     if r.u16(0)? != 4 {
@@ -199,6 +217,9 @@ fn cmap4(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
 /// - 前: `bytes` はグリフのバイト列 (複合でない)
 /// - 拒む: 複合、読めない並び、繰り返しや 8 ビットや曲線の印なら `None`
 /// - 後: 境界の矩形と輪郭ごとの点の並び
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Glyph>)]
 fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
     let r = Reader { bytes };
     let contours = r.i16(0)?;
@@ -301,6 +322,9 @@ fn simple_glyph(bytes: &[u8]) -> Option<Glyph> {
 /// - 前: hhea と hmtx は同じフォントの表
 /// - 拒む: 幅の数又は使う幅を読めなければ `None`
 /// - 後: グリフごとの送り幅。幅の末尾を繰り返す。幅が一つもなければ 0
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Reader, Reader, u16) -> Option<Vec<u16>>)]
 fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Option<Vec<u16>> {
     let metrics = hhea.u16(34)?.min(count);
     let mut widths = Vec::with_capacity(usize::from(count));
@@ -316,6 +340,9 @@ fn horizontal_advances(hhea: &Reader<'_>, hmtx: Reader<'_>, count: u16) -> Optio
 /// - 前: loca はグリフの位置の表
 /// - 拒む: 表から位置を読めなければ `None`
 /// - 後: 長形式はバイト単位、短形式は 2 バイト単位で格納された位置をバイト単位にそろえる
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Reader, usize, bool) -> Option<usize>)]
 fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
     if long {
         usize::try_from(loca.u32(index.checked_mul(4)?)?).ok()
@@ -328,6 +355,9 @@ fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
 /// - 前: long は head の indexToLocFormat が 1 か
 /// - 拒む: 位置、範囲又は輪郭が読めなければ `None`
 /// - 後: 番号順のグリフ。表がない場合と長さ 0 のグリフは輪郭なし
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&Tables, u16, bool) -> Option<Vec<Option<Glyph>>>)]
 fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyph>>> {
     let count = usize::from(count);
     let (Some(loca), Some(glyf)) = (list.get(b"loca"), list.get(b"glyf")) else {
@@ -353,6 +383,9 @@ fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyp
 /// # 契約
 /// - 拒む: TrueType でない、読めない表、複合のグリフがあれば `None`
 /// - 後: 読んだフォント @test(sake::guests gdifont::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Ttf>)]
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     let list = tables(bytes)?;
     let head = list.get(b"head")?;
@@ -396,6 +429,9 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
 /// - 前: name は名前表
 /// - 拒む: レコードまたは名前を読み取れなければ `None`
 /// - 後: (3, 1, 0x409, 1) に一致する最後のファミリ名。無ければ空
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(Reader) -> Option<Vec<u16>>)]
 fn family_name(name: Reader<'_>) -> Option<Vec<u16>> {
     let mut family = Vec::new();
     let count = usize::from(name.u16(2)?);
@@ -424,6 +460,9 @@ fn family_name(name: Reader<'_>) -> Option<Vec<u16>> {
 /// - 前: cmap は文字対応表
 /// - 拒む: 見出しまたは副表の位置を読み取れなければ `None`
 /// - 後: (3, 10)・(3, 1)・(3, 0) の優先順で読めた最初の形式 4 の表。無ければ空
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(Reader) -> Option<Vec<(u32, u16)>>)]
 fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
     let subs = usize::from(cmap.u16(2)?);
     let mut cands: Vec<(u16, usize)> = Vec::new();
@@ -458,6 +497,9 @@ fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
 ///
 /// # 契約
 /// - 後: cmap にあればその番号、無ければ 0 @test(sake::guests gdifont::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Ttf, u32) -> u16)]
 pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
     font.cmap.iter().find(|(c, _)| *c == cp).map(|(_, g)| *g).unwrap_or(0)
 }

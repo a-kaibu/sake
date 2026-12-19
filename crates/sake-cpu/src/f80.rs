@@ -55,6 +55,9 @@ impl Exceptions {
     /// # 契約
     /// - 後: 状態語の並び (ビット 0 から 5) のビット @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 例外はフラグのビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(Self) -> u16)]
     pub const fn bits(self) -> u16 {
         self.0
     }
@@ -64,6 +67,9 @@ impl Exceptions {
     /// # 契約
     /// - 後: `bits` の下位 6 ビットの例外。上のビットは捨てる @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
+    ///
+    /// 篩型で絞らない: ビットは決まった位置だけを読むので全ての値を受け付け、戻り値は例外の入れ物
+    #[flux_rs::spec(fn(u16) -> Exceptions)]
     pub const fn from_bits(bits: u16) -> Exceptions {
         Exceptions(bits & 0x3F)
     }
@@ -105,6 +111,9 @@ impl Precision {
     /// # 契約
     /// - 後: 制御語のビット 8・9 が 0 なら単精度、2 なら倍精度、3 と予約の 1 なら拡張精度 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 制御語は決まったビットだけを読むので全ての値を受け付け、戻り値は列挙型
+    #[flux_rs::spec(fn(u16) -> Precision)]
     pub const fn from_control(control: u16) -> Precision {
         match (control >> 8) & 3 {
             0 => Precision::Single,
@@ -133,6 +142,9 @@ impl Rounding {
     /// # 契約
     /// - 後: 制御語のビット 10・11 が 0 なら最も近い値、1 なら負の方向、2 なら正の方向、3 なら 0 の方向 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 制御語は決まったビットだけを読むので全ての値を受け付け、戻り値は列挙型
+    #[flux_rs::spec(fn(u16) -> Rounding)]
     pub const fn from_control(control: u16) -> Rounding {
         match (control >> 10) & 3 {
             0 => Rounding::Nearest,
@@ -156,6 +168,7 @@ impl Rounding {
 }
 
 /// FIST・FISTP が書く符号つき整数の幅。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Integer {
     /// 16 ビット (m16int)。
@@ -171,6 +184,9 @@ impl Integer {
     ///
     /// # 契約
     /// - 後: (幅の最小の値 = 整数の不定値、その絶対値)
+    ///
+    /// 篩型で絞らない: 両端は幅の冪 (2^63 など) で、冪は篩型の整数には書けない
+    #[flux_rs::spec(fn(Self) -> (i64, u64))]
     const fn range(self) -> (i64, u64) {
         match self {
             Integer::I16 => (-0x8000, 0x8000),
@@ -273,6 +289,9 @@ impl F80 {
     /// # 契約
     /// - 後: 先頭 8 バイトを仮数、後の 2 バイトを符号と指数 (どちらも小さい順) とする値。`to_bytes` の逆 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
+    ///
+    /// 篩型で絞らない: バイト列からの再構成はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn([u8; 10]) -> F80)]
     pub fn from_bytes(bytes: [u8; 10]) -> F80 {
         let [a, b, c, d, e, f, g, h, i, j] = bytes;
         F80 { significand: u64::from_le_bytes([a, b, c, d, e, f, g, h]), sign_exponent: u16::from_le_bytes([i, j]) }
@@ -283,6 +302,9 @@ impl F80 {
     /// # 契約
     /// - 後: 仮数 8 バイトの後に符号と指数 2 バイト (どちらも小さい順) @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
+    ///
+    /// 篩型で絞らない: バイト列への分解はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn(Self) -> [u8; 10])]
     pub fn to_bytes(self) -> [u8; 10] {
         let [a, b, c, d, e, f, g, h] = self.significand.to_le_bytes();
         let [i, j] = self.sign_exponent.to_le_bytes();
@@ -303,8 +325,10 @@ impl F80 {
     /// # 契約
     /// - 後: 指数の欄 (符号を除く 15 ビット) @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
-    pub const fn exponent(self) -> u16 {
-        self.sign_exponent & 0x7FFF
+#[flux_rs::spec(fn(Self) -> u16{v: v < 32768})]
+        pub const fn exponent(self) -> u16 {
+        // `& 0x7FFF` は `% 32768` と同じ (剰余なら篩型の検査器が範囲を追える)。
+        self.sign_exponent % 32768
     }
 
     /// 値の種類。
@@ -356,6 +380,9 @@ impl F80 {
     ///
     /// # 契約
     /// - 後: 符号 `negative`、指数 `exponent` の下位 15 ビット、仮数 `significand` の値
+    ///
+    /// 篩型で絞らない: 指数は下位 15 ビットだけを読むので全ての値を受け付け、詰め込みはビット演算
+    #[flux_rs::spec(fn(bool, u16, u64) -> F80)]
     const fn pack(negative: bool, exponent: u16, significand: u64) -> F80 {
         let sign: u16 = if negative { 0x8000 } else { 0 };
         F80 { significand, sign_exponent: sign | (exponent & 0x7FFF) }
@@ -382,12 +409,13 @@ impl F80 {
     /// # 契約
     /// - 前: 値は 0 でない有限の値 @caller
     /// - 後: (偏った指数、整数ビットの立った仮数)。非正規化数は仮数を左へ寄せ、指数を寄せた分だけ 1 より小さくする
+    #[flux_rs::spec(fn(Self) -> (i32{v: -63 <= v && v <= 32767}, u64))]
     fn unpack(self) -> (i32, u64) {
         if self.exponent() == 0 {
             let zeros = self.significand.leading_zeros();
-            (1 - i32::try_from(zeros).unwrap_or(64), self.significand.checked_shl(zeros).unwrap_or(0))
+            (1 - crate::count_to_i32(zeros), self.significand.checked_shl(zeros).unwrap_or(0))
         } else {
-            (i32::from(self.exponent()), self.significand)
+            (crate::u16_to_i32(self.exponent()), self.significand)
         }
     }
 
@@ -437,7 +465,7 @@ impl F80 {
         }
         let (ea, ma) = self.unpack();
         let (eb, mb) = other.unpack();
-        let mut product = u128::from(ma) * u128::from(mb);
+        let mut product = u128::from(ma).wrapping_mul(u128::from(mb));
         let mut exponent = ea + eb - (BIAS - 1);
         if product >> 127 == 0 {
             product <<= 1;
@@ -494,9 +522,9 @@ impl F80 {
         let unbiased = exponent - BIAS;
         // 仮数を 2^63 か 2^64 倍した値の平方根が、整数ビットの立った 64 ビットの仮数になる。
         let (radicand, result) = if unbiased & 1 == 0 {
-            (u128::from(significand) << 63, unbiased / 2 + BIAS)
+            (u128::from(significand) << 63, (unbiased / 2).wrapping_add(BIAS))
         } else {
-            (u128::from(significand) << 64, (unbiased - 1).div_euclid(2) + BIAS)
+            (u128::from(significand) << 64, (unbiased - 1).div_euclid(2).wrapping_add(BIAS))
         };
         let root = isqrt(radicand);
         // isqrt の根の平方は radicand を超えない (超えないことは試験 isqrt_is_the_floor_root が確かめる)。
@@ -515,6 +543,9 @@ impl F80 {
 ///
 /// # 契約
 /// - 後: `value` の上位 64 ビット
+///
+/// 篩型で絞らない: 上位の取り出しはビット演算で、値は篩型に載らない
+#[flux_rs::spec(fn(u128) -> u64)]
 fn high(value: u128) -> u64 {
     low(value >> 64)
 }
@@ -523,6 +554,9 @@ fn high(value: u128) -> u64 {
 ///
 /// # 契約
 /// - 後: `value` の下位 64 ビット
+///
+/// 篩型で絞らない: 下位の取り出しはバイト列の再構成で、値は篩型に載らない
+#[flux_rs::spec(fn(u128) -> u64)]
 fn low(value: u128) -> u64 {
     let [a, b, c, d, e, f, g, h, ..] = value.to_le_bytes();
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
@@ -535,6 +569,9 @@ fn low(value: u128) -> u64 {
 ///
 /// # 契約
 /// - 後: (`dividend / divisor`、`dividend % divisor`)。`divisor` が 0 なら (0, 0)
+///
+/// 篩型で絞らない: 商と余りの関係は掛け算を含む (割り算の定義) ので篩型の整数には書けない
+#[flux_rs::spec(fn(u128, u128) -> (u128, u128))]
 fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
     (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0))
 }
@@ -544,6 +581,9 @@ fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
 ///
 /// # 契約
 /// - 後: `n` の平方根の整数部 (根の平方は `n` 以下、根 + 1 の平方は `n` より大きい) @test(isqrt_is_the_floor_root)
+///
+/// 篩型で絞らない: 根は繰り返しで一桁ずつ求めるので篩型の検査器は追えない (性質は試験 isqrt_is_the_floor_root が確かめる)
+#[flux_rs::spec(fn(u128) -> u128)]
 fn isqrt(n: u128) -> u128 {
     let mut rest = n;
     let mut root = 0u128;
@@ -644,13 +684,13 @@ fn add_sub(a: F80, b: F80, subtract: bool, precision: Precision, rounding: Round
         (y_full >> distance) | u128::from(lost != 0)
     };
     // 大きい方を x に置いたので、引くときは x - y (差の絶対値と同じ)。
-    let sum = if sx == sy { x + y } else { x.abs_diff(y) };
+    let sum = if sx == sy { x.wrapping_add(y) } else { x.abs_diff(y) };
     if sum == 0 {
         return Rounded::exact(F80::zero(rounding == Rounding::Down)).also(denormal);
     }
     let zeros = sum.leading_zeros();
     let sum = sum << zeros;
-    round_pack(sx, ex + 1 - i32::try_from(zeros).unwrap_or(0), high(sum), low(sum), precision, rounding).also(denormal)
+    round_pack(sx, ex + 1 - crate::count_to_i32(zeros), high(sum), low(sum), precision, rounding).also(denormal)
 }
 
 #[cfg(test)]

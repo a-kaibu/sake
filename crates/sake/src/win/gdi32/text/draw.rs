@@ -33,6 +33,9 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: ASCII (0x20 から 0x7E) でないバイトがあれば `None`
 /// - 後: 符号位置の列
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Vec<u32>>)]
 fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
     let mut out = Vec::new();
     for &b in bytes {
@@ -50,6 +53,9 @@ fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
 /// - 前: `cps` は符号位置の列
 /// - 拒む: 大きさが決まらなければ `None`
 /// - 後: 文字ごとの進みの列
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&crate::win::gdi32::text::ttf::Ttf, &crate::win::gdi32::text::font::Font, &[u32], i64, Option<&[i32]>) -> Option<Vec<i64>>)]
 fn advances(font: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, cps: &[u32], extra: i64, dx: Option<&[i32]>) -> Option<Vec<i64>> {
     let mut out = Vec::new();
     for (at, &c) in cps.iter().enumerate() {
@@ -67,6 +73,9 @@ fn advances(font: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi3
 ///
 /// # 契約
 /// - 後: 起点
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, i64, i64, i64, i64, i64) -> (i64, i64))]
 fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
     // TA_LEFT 0・TA_RIGHT 2・TA_CENTER 6、TA_TOP 0・TA_BOTTOM 8・TA_BASELINE 24。
     let x = match align & 6 {
@@ -100,6 +109,9 @@ struct Opts {
 /// - 後: 不透明なら矩形 (ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲) を背景で塗り、文字の画素を文字の色で書く。TA_UPDATECP ならペンの位置を進める
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塗った後で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i64, i64), &[u32], Opts) -> Result<(), End>)]
 fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: (i64, i64), cps: &[u32], opts: Opts) -> Result<(), End> {
     let (x, y) = at;
     let Opts { opaque: opaque_rect, clip: clip_rect, dx } = opts;
@@ -202,6 +214,9 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 /// - 後: 描画する文字の番号の列
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32, u32) -> Result<Vec<u32>, End>)]
 fn drawing_codes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Vec<u32>, End> {
     if memfont_of(ctx.dll(), dc).is_none() {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
@@ -222,6 +237,9 @@ fn drawing_codes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE。最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "TextOutA";
     if dc == 0 {
@@ -247,6 +265,9 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
 /// - 後: 選択肢に従って文字列を描いて TRUE。最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, len, dx): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ExtTextOutA";
     if dc == 0 {

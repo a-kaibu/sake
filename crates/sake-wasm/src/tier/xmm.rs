@@ -29,6 +29,9 @@ pub(crate) const HALVES: usize = 16;
 ///
 /// # 契約
 /// - 後: xmm * 2 + lane / 2 (xmm は 0..8、lane は 0..4 に丸める)
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u8, u8) -> usize)]
 pub(crate) fn half(xmm: u8, lane: u8) -> usize {
     usize::from(xmm & 7).saturating_mul(2).saturating_add(usize::from((lane & 3) >> 1))
 }
@@ -37,6 +40,9 @@ pub(crate) fn half(xmm: u8, lane: u8) -> usize {
 ///
 /// # 契約
 /// - 後: 1 << half (16 以上なら 0)
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(usize) -> u16)]
 pub(crate) fn bit(half: usize) -> u16 {
     u32::try_from(half).ok().and_then(|half| 1u16.checked_shl(half)).unwrap_or(0)
 }
@@ -93,6 +99,9 @@ pub(crate) const VECTOR_WORK: u32 = 2;
 ///
 /// # 契約
 /// - 後: 欄 0・1 の半分と欄 2・3 の半分のビット
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u8) -> u16)]
 fn both(xmm: u8) -> u16 {
     bit(half(xmm, 0)) | bit(half(xmm, 2))
 }
@@ -101,6 +110,9 @@ fn both(xmm: u8) -> u16 {
 ///
 /// # 契約
 /// - 後: XMM の欄の書き込みはその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算は書く XMM の二つの半分。他 (整数への変換を含む) は 0
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(Effect) -> u16)]
 fn writes(effect: Effect) -> u16 {
     match effect {
         Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
@@ -114,6 +126,9 @@ fn writes(effect: Effect) -> u16 {
 ///
 /// # 契約
 /// - 後: XMM の欄の読み出しと書き込み (書かない欄を残す) はその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算は書く XMM の二つの半分。他 (整数への変換を含む) は 0
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(Effect) -> u16)]
 fn reads(effect: Effect) -> u16 {
     match effect {
         Effect::XmmLoad { xmm, lane } | Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
@@ -128,6 +143,9 @@ fn reads(effect: Effect) -> u16 {
 /// # 契約
 /// - 拒む: 値が XMM の欄の読み出しの値でなければ None
 /// - 後: 値が Node::Load(k) で作用 k が XmmLoad なら (k, 半分, 欄)
+///
+/// 篩型で絞らない: 位置はどの値でも (並びを探すだけ)
+#[flux_rs::spec(fn(&Block, Value) -> Option<(usize, usize, u8)>)]
 fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
     let Some(Node::Load(k)) = block.node(value) else { return None };
     let k = usize::try_from(k).ok()?;
@@ -145,6 +163,9 @@ fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
 /// # 契約
 /// - 拒む: 条件が成り立たなければ None
 /// - 後: 直に読める所
+///
+/// 篩型で絞らない: 位置はどの値でも (並びを探すだけ)
+#[flux_rs::spec(fn(&Block, usize, [Value; 4]) -> Option<Vector>)]
 fn direct_vector(block: &Block, k: usize, src: [Value; 4]) -> Option<Vector> {
     let first = k.checked_sub(4)?;
     let mut xmm = None;
@@ -178,6 +199,9 @@ fn direct_vector(block: &Block, k: usize, src: [Value; 4]) -> Option<Vector> {
 /// # 契約
 /// - 拒む: 条件が成り立たなければ None
 /// - 後: 直に読める半分
+///
+/// 篩型で絞らない: 位置はどの値でも (並びを探すだけ)
+#[flux_rs::spec(fn(&Block, usize, Size, Value, Value) -> Option<usize>)]
 fn direct_half(block: &Block, k: usize, size: Size, low: Value, high: Value) -> Option<usize> {
     let (low_at, half, lane) = xmm_read(block, low)?;
     let adjacent = match size {
@@ -195,6 +219,9 @@ fn direct_half(block: &Block, k: usize, size: Size, low: Value, high: Value) -> 
 /// - 前: `paired` は作用ごとの組の一つ目の印 @caller
 /// - 拒む: 作用 `k` が組の二つ目でなければ None
 /// - 後: (組の一つ目の番号、一つ目の値、二つ目の値)
+///
+/// 篩型で絞らない: 位置はどの値でも (並びを探すだけ)
+#[flux_rs::spec(fn(&Block, &[bool], usize) -> Option<(usize, Value, Value)>)]
 fn pair_values(block: &Block, paired: &[bool], k: usize) -> Option<(usize, Value, Value)> {
     let first = k.checked_sub(1).filter(|first| paired.get(*first).copied().unwrap_or(false))?;
     let value = |at: usize| match block.effects.get(at).copied() {
@@ -212,6 +239,9 @@ fn pair_values(block: &Block, paired: &[bool], k: usize) -> Option<(usize, Value
 /// - 前: `paired` は作用ごとの組の一つ目の印 @caller
 /// - 拒む: 条件が成り立たなければ None
 /// - 後: 受け渡しの領域の中の 8 バイトの位置
+///
+/// 篩型で絞らない: 位置はどの値でも (並びを探すだけ)
+#[flux_rs::spec(fn(&Block, &[bool], usize) -> Option<u32>)]
 fn wide_pair(block: &Block, paired: &[bool], k: usize) -> Option<u32> {
     let (_, low, high) = pair_values(block, paired, k)?;
     let lane_of = |value: Value| {
@@ -235,6 +265,9 @@ fn wide_pair(block: &Block, paired: &[bool], k: usize) -> Option<u32> {
 /// - 前: `paired` は作用ごとの組の一つ目の印 @caller
 /// - 拒む: 条件が成り立たなければ None
 /// - 後: 読む半分
+///
+/// 篩型で絞らない: 位置はどの値でも (並びを探すだけ)
+#[flux_rs::spec(fn(&Block, &[bool], usize) -> Option<usize>)]
 fn copy_pair(block: &Block, paired: &[bool], k: usize) -> Option<usize> {
     let (first, low, high) = pair_values(block, paired, k)?;
     let (low_at, source, low_lane) = xmm_read(block, low)?;
@@ -259,6 +292,9 @@ fn copy_pair(block: &Block, paired: &[bool], k: usize) -> Option<usize> {
 /// # 契約
 /// - 拒む: 条件が成り立たなければ None
 /// - 後: 8 バイトごとの半分
+///
+/// 篩型で絞らない: 位置はどの値でも (並びを探すだけ)
+#[flux_rs::spec(fn(&Block, usize) -> Option<[usize; 2]>)]
 fn halves_stored(block: &Block, k: usize) -> Option<[usize; 2]> {
     let Some(Effect::StoreWide { chunk, addr: _ }) = block.effects.get(k).copied() else { return None };
     let mut halves = [0usize; 2];
@@ -285,6 +321,9 @@ fn halves_stored(block: &Block, k: usize) -> Option<[usize; 2]> {
 ///
 /// # 契約
 /// - 後: list[k] か list[k + 1] が Some なら真
+///
+/// 篩型で絞らない: 位置はどの値でも (並びを調べるだけ)
+#[flux_rs::spec(fn<T>(&[Option<T>], usize) -> bool)]
 fn in_pair<T: Copy>(list: &[Option<T>], k: usize) -> bool {
     list.get(k).copied().flatten().is_some() || k.checked_add(1).and_then(|next| list.get(next)).copied().flatten().is_some()
 }
@@ -293,6 +332,9 @@ fn in_pair<T: Copy>(list: &[Option<T>], k: usize) -> bool {
 ///
 /// # 契約
 /// - 後: 読むか書く半分ごとに first から順に局所変数を割り当て、直に読む計算、値を作らない読み出し、組にする書き込みを決める。XMM を触らないブロックでは何も割り当てず、作用ごとの並びは空 (確保しない)
+///
+/// 篩型で絞らない: 番号はどの値でも (割り当てを決めるだけ)
+#[flux_rs::spec(fn(&Block, u32) -> Plan)]
 pub(crate) fn plan(block: &Block, first: u32) -> Plan {
     let effects = &block.effects;
     // XMM を触らないブロック (ほとんど全て) は何も割り当てず、作用ごとの並びも作らない (確保しない)。
@@ -409,6 +451,9 @@ impl super::Tier<'_> {
     /// # 契約
     /// - 前: 半分 `half` はブロックが読むか書く @caller
     /// - 後: 半分の局所変数の番号 (割り当てが無ければ u32::MAX: 検証が module を拒む)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> u32)]
     pub(super) fn half_local(&self, half: usize) -> u32 {
         self.xmm.locals.get(half).copied().flatten().unwrap_or(u32::MAX)
     }
@@ -464,6 +509,9 @@ impl super::Tier<'_> {
     /// # 契約
     /// - 拒む: 写しが新しくなければ None
     /// - 後: vec_stale の XMM の写しの局所変数
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<u32>)]
     fn stale_vector(&self, half: usize) -> Option<u32> {
         let xmm = half >> 1;
         let stale = self.vec_stale & 1u8.checked_shl(u32::try_from(xmm).unwrap_or(8)).unwrap_or(0) != 0;
@@ -475,6 +523,9 @@ impl super::Tier<'_> {
     ///
     /// # 契約
     /// - 後: 作用 `k` の本体が局所変数を読むか書く半分のビット
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(&Self, u32, Effect) -> u16)]
     fn halves_used(&self, k: u32, effect: Effect) -> u16 {
         let at = usize::try_from(k).unwrap_or(usize::MAX);
         let listed = |list: &[Option<usize>]| list.get(at).copied().flatten().map_or(0, bit);
@@ -493,6 +544,9 @@ impl super::Tier<'_> {
     /// # 契約
     /// - 後: halves_used の半分を含む vec_stale の XMM ごとに、写しの二つの 64 ビットの欄を半分の局所変数へ置く命令を足し、vec_stale から除く (写しは新しいまま)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Effect) -> ())]
     pub(super) fn settle_halves(&mut self, k: u32, effect: Effect) {
         if self.vec_stale == 0 {
             return;
@@ -506,6 +560,9 @@ impl super::Tier<'_> {
     /// # 契約
     /// - 後: 該当する XMM ごとに写しの二つの欄を半分の局所変数へ置く命令を足し、vec_stale から除く
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&mut Self, u16) -> ())]
     pub(super) fn settle_mask(&mut self, used: u16) {
         use wasm_encoder::Instruction;
         for xmm in 0u8..8 {
@@ -529,6 +586,9 @@ impl super::Tier<'_> {
     /// # 契約
     /// - 後: 作用が silent でなければ、半分の局所変数の欄 `lane` を作用 `k` の値にする命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u8, u8) -> ())]
     pub(super) fn xmm_load(&mut self, k: u32, xmm: u8, lane: u8) {
         use wasm_encoder::Instruction;
         if self.xmm.silent.get(usize::try_from(k).unwrap_or(usize::MAX)).copied().unwrap_or(false) {
@@ -550,6 +610,9 @@ impl super::Tier<'_> {
     /// - 前: 値 `value` (組の二つ目なら一つ目の値も) は計算してある @caller
     /// - 後: 半分の局所変数の欄を値にする命令を足し (組の一つ目は何も足さない)、半分を書いたと記す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u8, u8, Value) -> ())]
     pub(super) fn xmm_store(&mut self, k: u32, xmm: u8, lane: u8, value: Value) {
         use wasm_encoder::Instruction;
         let at = usize::try_from(k).unwrap_or(usize::MAX);
@@ -587,6 +650,9 @@ impl super::Tier<'_> {
     /// - 前: 値 `low`・`high` は計算してある @caller
     /// - 後: 半分の局所変数の Some の欄を値で置き換える命令を足し、半分を書いたと記す (種類は分からない)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&mut Self, usize, Option<Value>, Option<Value>) -> ())]
     pub(super) fn store_half(&mut self, half: usize, low: Option<Value>, high: Option<Value>) {
         use wasm_encoder::Instruction;
         let local = self.half_local(half);
@@ -633,6 +699,9 @@ impl super::Tier<'_> {
     /// - 前: 値 `value` は計算してある @caller
     /// - 後: 局所変数のもう一方の欄を残し、欄を値にした i64 を積む命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Value, bool) -> ())]
     fn merge_lane(&mut self, local: u32, value: Value, upper: bool) {
         use wasm_encoder::Instruction;
         self.op(Instruction::LocalGet(local));
@@ -646,6 +715,9 @@ impl super::Tier<'_> {
     ///
     /// # 契約
     /// - 後: i32 由来の印があれば真
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> bool)]
     pub(super) fn xmm_from_i32(&self, half: usize) -> bool {
         self.xmm_i32_origin & bit(half) != 0
     }
@@ -656,6 +728,9 @@ impl super::Tier<'_> {
     /// - 前: `fact` は書いた値の精度と由来を表す @caller
     /// - 後: xmm_known[half] は fact の精度 (未知なら None)、由来の印は i32 由来のときだけ立つ
     /// - 変える: self.xmm_known, self.xmm_i32_origin
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&mut Self, usize, Option<ScalarFact>) -> ())]
     pub(super) fn set_xmm_fact(&mut self, half: usize, fact: Option<ScalarFact>) {
         if let Some(slot) = self.xmm_known.get_mut(half) {
             *slot = fact.map(|fact| fact.size);
@@ -673,6 +748,9 @@ impl super::Tier<'_> {
     /// # 契約
     /// - 後: xmm_dirty に half を足し、半分の精度と由来を known の通りにし、XMM の v128 の写しを古いと記して全ての欄の種類を消す
     /// - 変える: self.xmm_dirty, self.xmm_known, self.xmm_i32_origin, self.vec_valid, self.vec_known
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くか調べるだけ)
+    #[flux_rs::spec(fn(&mut Self, usize, Option<ScalarFact>) -> ())]
     pub(super) fn wrote_half(&mut self, half: usize, known: Option<ScalarFact>) {
         self.xmm_dirty |= bit(half);
         self.set_xmm_fact(half, known);
@@ -693,6 +771,9 @@ pub(crate) const HIGH_LANE: u64 = !LOW_LANE;
 ///
 /// # 契約
 /// - 後: XMM half/2 の欄 (half%2)*2 の位置
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(usize) -> u32)]
 fn half_offset(half: usize) -> u32 {
     let xmm = u8::try_from(half >> 1).unwrap_or(0);
     let lane = if half & 1 == 0 { 0 } else { 2 };

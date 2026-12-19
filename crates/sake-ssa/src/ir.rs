@@ -6,7 +6,7 @@
 use alloc::vec::Vec;
 
 use sake_cpu::inst::{Atomicity, Trap};
-use sake_cpu::{Reg, Width};
+use sake_cpu::{Reg, RegBits, Width};
 
 mod sse;
 pub use sse::{Arith, Chunk, Float, Span};
@@ -20,7 +20,10 @@ impl Value {
     ///
     /// # 契約
     /// - 後: 値の表の位置 (番号をそのまま。収まらなければ usize::MAX で、どの表の外にもなる) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    ///
+    /// 篩型で絞らない: 番号は任意の 32 ビット。ブロックの表の中にあることは表ごとの関係で、一つの値の篩型には書けない
     #[must_use]
+    #[flux_rs::spec(fn(Value) -> usize)]
     pub fn index(self) -> usize {
         usize::try_from(self.0).unwrap_or(usize::MAX)
     }
@@ -79,7 +82,10 @@ impl Bin {
     ///
     /// # 契約
     /// - 後: 32 ビットの演算の値 (和・差・積は 2^32 を法とし、上位の積は符号つきの 64 ビットの積の上位 32 ビット、シフトの量は下位 5 ビット、比較は 0 か 1) @test(smt_operations_mean_what_eval_computes)
+    ///
+    /// 篩型で絞らない: 演算の値は引数に応じた任意の 32 ビット (比較だけ 0 か 1 だが、種類ごとの結果は列挙の篩型が要る)
     #[must_use]
+    #[flux_rs::spec(fn(Bin, u32, u32) -> u32)]
     pub const fn apply(self, a: u32, b: u32) -> u32 {
         match self {
             Bin::Add => a.wrapping_add(b),
@@ -129,6 +135,7 @@ impl Un {
     /// # 契約
     /// - 後: 下か上から続く 0 のビットの数 (0 なら 32、Wasm の i32.ctz・i32.clz と同じ) @test(smt_operations_mean_what_eval_computes)
     #[must_use]
+    #[flux_rs::spec(fn(Un, u32) -> u32{v: v <= 32})]
     pub const fn apply(self, a: u32) -> u32 {
         match self {
             Un::Ctz => a.trailing_zeros(),
@@ -163,7 +170,10 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: `hi:lo` を `divisor` で割った商・余り (#DE になる入力では 0)、または商が収まらないか (除数が 0 なら 0)。sake-cpu の alu::div・alu::idiv (32 ビット) と同じ @test(smt_operations_mean_what_eval_computes)
+    ///
+    /// 篩型で絞らない: 商と余りは引数に応じた任意の 32 ビット (溢れの判定は 0 か 1 だが、種類ごとの結果は列挙の篩型が要る)
     #[must_use]
+    #[flux_rs::spec(fn(Wide, u32, u32, u32) -> u32)]
     pub const fn apply(self, hi: u32, lo: u32, divisor: u32) -> u32 {
         let width = sake_cpu::Width::W32;
         let result = match self {
@@ -182,7 +192,8 @@ impl Wide {
 /// 真なら 1。
 ///
 /// # 契約
-/// - 後: `condition` が真なら 1、偽なら 0
+/// - 後: `condition` が真なら 1、偽なら 0 @flux
+#[flux_rs::spec(fn(bool) -> u32{v: v <= 1})]
 const fn bit(condition: bool) -> u32 {
     if condition { 1 } else { 0 }
 }
@@ -259,14 +270,14 @@ pub enum Effect {
     /// XMM `xmm` の 32 ビットの欄 `lane` (0 が最下位) を読む。値は `Node::Load(作用の番号)`。
     XmmLoad {
         /// XMM の番号 (0 から 7)。
-        xmm: u8,
+        xmm: RegBits,
         /// 欄 (0 から 3)。
         lane: u8,
     },
     /// XMM `xmm` の 32 ビットの欄 `lane` を `value` にする。
     XmmStore {
         /// XMM の番号 (0 から 7)。
-        xmm: u8,
+        xmm: RegBits,
         /// 欄 (0 から 3)。
         lane: u8,
         /// 書く値。
@@ -326,6 +337,7 @@ impl LazyOp {
     /// # 契約
     /// - 後: 1 から 18 の番号 (ALL の位置 + 1、CF を残す演算は偶数) @test(lazy_codes_round_trip)
     #[must_use]
+    #[flux_rs::spec(fn(LazyOp) -> u32{v: 1 <= v && v <= 18})]
     pub const fn code(self) -> u32 {
         let kind: u32 = match self.kind {
             LazyKind::Add => 1,
@@ -346,7 +358,10 @@ impl LazyOp {
     /// # 契約
     /// - 拒む: 1 から 18 でなければ `None`
     /// - 後: code の逆 @test(lazy_codes_round_trip)
+    ///
+    /// 篩型で絞らない: 番号は全ての値を受け付け、範囲の外は `None` で拒む (全関数)
     #[must_use]
+    #[flux_rs::spec(fn(u32) -> Option<LazyOp>)]
     pub fn from_code(code: u32) -> Option<LazyOp> {
         LazyOp::ALL.into_iter().find(|op| op.code() == code)
     }
@@ -355,7 +370,10 @@ impl LazyOp {
     ///
     /// # 契約
     /// - 後: STATUS (CF を残すなら CF を除く) @test(lazy_flags_match_the_reference_alu)
+    ///
+    /// 篩型で絞らない: フラグのビットの並びをそのまま返し、添字・長さには使わない
     #[must_use]
+    #[flux_rs::spec(fn(LazyOp) -> u32)]
     pub const fn defines(self) -> u32 {
         if self.keeps_carry { sake_cpu::Flags::STATUS & !sake_cpu::Flags::CF } else { sake_cpu::Flags::STATUS }
     }
@@ -364,7 +382,10 @@ impl LazyOp {
     ///
     /// # 契約
     /// - 後: `prior` の defines の外のビット (常に 1 のビット 1 も `prior` のまま。Wasm の式と同じく足さない) と、sake-cpu の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(lazy_flags_match_the_reference_alu)
+    ///
+    /// 篩型で絞らない: フラグの値と引数は任意の 32 ビット (合わせはビット演算で、値は篩型に載らない)
     #[must_use]
+    #[flux_rs::spec(fn(LazyOp, u32, u32, u32) -> u32)]
     pub const fn apply(self, a: u32, b: u32, prior: u32) -> u32 {
         let update = match self.kind {
             LazyKind::Add => sake_cpu::alu::add(self.width, a, b, false).1,
@@ -494,7 +515,10 @@ impl Block {
     /// # 契約
     /// - 拒む: 値が前の値でない値を使うか、読み出しの値の作用が読み出しでないか、同じ作用の値が二つあれば `None`
     /// - 後: 各値が決まる時 (0 は入口、k + 1 は作用 k の後) @test(malformed_blocks_are_refused)
+    ///
+    /// 篩型で絞らない: 表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
+    #[flux_rs::spec(fn(&Block) -> Option<Vec<u32>>)]
     pub fn times(&self) -> Option<Vec<u32>> {
         let mut times: Vec<u32> = Vec::with_capacity(self.nodes.len());
         let mut loaded = alloc::vec![false; self.effects.len()];
@@ -526,7 +550,10 @@ impl Block {
     /// # 契約
     /// - 拒む: times と同じ
     /// - 後: 値の番号を決まる時の順 (同じ時なら番号の順) に並べたものと、その時 @test(malformed_blocks_are_refused)
+    ///
+    /// 篩型で絞らない: 並べた番号と時の表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
+    #[flux_rs::spec(fn(&Block) -> Option<(Vec<usize>, Vec<u32>)>)]
     pub fn schedule(&self) -> Option<(Vec<usize>, Vec<u32>)> {
         let times = self.times()?;
         let mut order: Vec<usize> = (0..self.nodes.len()).collect();
@@ -552,7 +579,10 @@ impl Block {
     /// # 契約
     /// - 拒む: well_formed でないブロックは None
     /// - 後: well_formed なブロックについてのみ times と同じ表を返す @test(malformed_blocks_are_refused)
+    ///
+    /// 篩型で絞らない: 表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
+    #[flux_rs::spec(fn(&Block) -> Option<Vec<u32>>)]
     pub fn checked_times(&self) -> Option<Vec<u32>> {
         self.times().filter(|times| self.effects_and_states_ok(times))
     }
@@ -562,6 +592,9 @@ impl Block {
     /// # 契約
     /// - 前: times はこのブロックの times が返した表 @caller
     /// - 後: 作用と statepoint が well_formed の約束を守っていれば真
+    ///
+    /// 篩型で絞らない: 表はどの長さも受け付け、外へ出る読みは get が None で拒む (前の約束は呼ぶ側の文書)
+    #[flux_rs::spec(fn(&Block, &[u32]) -> bool)]
     fn effects_and_states_ok(&self, times: &[u32]) -> bool {
         let time = |value: Value| times.get(value.index()).copied();
         let effects_ok = self.effects.iter().enumerate().all(|(k, effect)| {

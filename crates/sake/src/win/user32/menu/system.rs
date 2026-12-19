@@ -47,6 +47,9 @@ const MF_BYPOSITION: u32 = 0x0400;
 /// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetSystemMenu";
     if revert != FALSE {
@@ -74,6 +77,9 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
 /// - 後: 何も送らない。MF_BYCOMMAND は ID の最初の項目を消して TRUE、無ければ FALSE。MF_BYPOSITION は範囲の内の位置の項目を消して (ポップアップならサブメニューも入れ子まで壊して) TRUE、範囲の外 (負も) なら FALSE。どちらも最後のエラーは変えない。MF_BYPOSITION のメニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。最上段の項目を消したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — MF_BYPOSITION のメニューでないハンドルの最後のエラーを書く途中で止まる。メニューは変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DeleteMenu";
     let deleted = match flags {
@@ -108,6 +114,9 @@ fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)
 /// # 契約
 /// - 後: `menu` をメニューの行に持つウィンドウの並べた長方形が空 @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32))]
 fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
     for window in ctx.dll_mut().windows.values_mut() {
         if let Some(placed) = window.menu.as_mut().filter(|placed| placed.handle == menu) {
@@ -121,6 +130,9 @@ fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
 /// # 契約
 /// - 拒む: 無いウィンドウは `Unsupported`
 /// - 後: ウィンドウのクラスのアトム
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<u16, End>)]
 fn class_of(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<u16, End> {
     ctx.dll().windows.get(&Hwnd(hwnd)).map(|window| window.atom).ok_or_else(|| unsupported(api, User32Case::UnmeasuredMissingWindow))
 }
@@ -130,6 +142,9 @@ fn class_of(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<u16
 /// - 後: クラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetClassLongA";
     if index != GCL_HICON {
@@ -150,6 +165,9 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u32
 /// - 後: クラスのアイコン。最後のエラーは変えない @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetClassLongA";
     if index != GCL_HICON {

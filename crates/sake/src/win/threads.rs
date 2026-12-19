@@ -16,6 +16,9 @@ impl Windows {
     /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::guests mmtimer::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 印を作った後でスレッドを作る途中で止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32) -> Result<(ThreadId, ObjectId), End>)]
     pub(in crate::win) fn start_service(&mut self, env: &mut Env<'_>, gate: u32, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
         /// 通知のスレッドのスタックの大きさ。
         const SERVICE_STACK: u32 = 0x1_0000;
@@ -35,6 +38,9 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 作りかけを戻す途中か、スタックを書いた後で止まる
     /// - 順序: 領域、通知の資源、スレッドの順に作り、足りなければ逆の順に戻す
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32, u32, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
     pub(super) fn spawn(&mut self, env: &mut Env<'_>, start: Va, parameter: u32, stack: u32, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
         let Some(stack_len) = align_up(stack.max(PAGE), GRANULE) else { return Ok(Err(Resource::BackingBytes)) };
         let stack_base = match self.allocate(env, stack_len, super::kernel32::vm::Origin::Stack)? {
@@ -145,6 +151,9 @@ impl Windows {
     /// - 後: 初めの内容と 0 の埋め草をページの境から置き、その後の指し先の表 (番号 0 が実行ファイル) をスレッド環境から指して、置いた領域を返す
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env, self.kernel32 — 領域を確定した後で書けずに止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::Tls, Va) -> Result<Result<(Va, u32), Resource>, End>)]
     fn thread_tls(&mut self, env: &mut Env<'_>, dir: crate::pe::Tls, teb: Va) -> Result<Result<(Va, u32), Resource>, End> {
         let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
         let mut data = vec![0u8; template];
@@ -173,6 +182,9 @@ impl Windows {
     /// - 後: TLS の関数の表の、0 の前までの関数
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, crate::pe::Tls) -> Result<Vec<u32>, End>)]
     pub(super) fn tls_callbacks(&self, env: &mut Env<'_>, dir: crate::pe::Tls) -> Result<Vec<u32>, End> {
         let mut found = Vec::new();
         if dir.callbacks == 0 {
@@ -196,6 +208,9 @@ impl Windows {
     /// - 後: `next` 番目の知らせる関数があれば `reason` で呼ぶ答え。無ければ、始めるときは 0 を返し、終えるときはプロセスかスレッドを `code` で終える
     /// - 変える: env
     /// - 失敗: 変えうる env — 終える途中で止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After) -> Result<Reply, End>)]
     pub(crate) fn notify(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
         let notices = self.notices(env, reason)?;
         if let Some(&(target, base, reserved)) = usize::try_from(next).ok().and_then(|at| notices.get(at)) {
@@ -226,6 +241,9 @@ impl Windows {
     /// - 後: 次の知らせる関数を呼ぶか、知らせ終えた後の処理をする
     /// - 変える: env
     /// - 失敗: 変えうる env — 終える途中で止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After, u32) -> Result<Reply, End>)]
     pub(crate) fn notified(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After, result: u32) -> Result<Reply, End> {
         if reason == TlsReason::ProcessAttach && result == 0 {
             let notices = self.notices(env, reason)?;
@@ -245,6 +263,9 @@ impl Windows {
     /// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 知らせる関数の表を読んだ後で、スレッドを終えられずに止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn end_thread(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ThreadDetach)?.is_empty() {
             env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
@@ -262,6 +283,9 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — 他のスレッドを終わらせた後で止まる
     /// - 順序: 他のスレッドを終わらせてから知らせる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn exit_process(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
@@ -294,6 +318,9 @@ impl Windows {
     /// - 後: スレッドの最後のエラーコード
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す語はどの値でも (欄を返すだけ)
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<u32, End>)]
     pub(super) fn last_error(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         abi::read_value::<u32>(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR)).or_fault()?
@@ -307,6 +334,9 @@ impl Windows {
     /// - 後: 最後のエラーコードを `error` にして `value` を返す答え
     /// - 変える: env
     /// - 失敗: 変えうる env — 書く途中で止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, WinError, u32) -> Result<Reply, End>)]
     pub(super) fn fail(&self, env: &mut Env<'_>, thread: ThreadId, error: WinError, value: u32) -> Result<Reply, End> {
         self.set_last_error(env, thread, error)?;
         Ok(Reply::Return(value))

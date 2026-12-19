@@ -75,6 +75,9 @@ impl<'a> CopyRows<'a> {
     /// - 後: 同じ転送元の連続した行は一度だけ組み立て、指定範囲に書く @test(window_copy_rows_match_pointwise)
     /// - 変える: surface
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&Self, &mut Vec<u8>) -> bool)]
     pub(super) fn apply(&self, surface: &mut Vec<u8>) -> bool {
         if !surface.is_empty() && surface.len() != self.size {
             return false;
@@ -108,6 +111,9 @@ impl<'a> CopyRows<'a> {
 /// # 契約
 /// - 拒む: 指定先が範囲外か、通常の写像が一画素を選べなければ None
 /// - 後: 通常の伸縮転送と同じ転送元の画素番号 @test(window_copy_rows_match_pointwise)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i64, i64, i64, u32, bool) -> Option<usize>)]
 fn mapped(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> Option<usize> {
     if !(0..dst).contains(&at) {
         return None;

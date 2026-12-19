@@ -48,6 +48,9 @@ const ARC_INSET_MAGIC: i64 = 0x729d_7775;
 ///
 /// # 契約
 /// - 後: `value` に最も近い単精度の値
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i32) -> f32)]
 fn f32_from_i32_exact(value: i32) -> f32 {
     if value == 0 {
         return 0.0;
@@ -88,6 +91,9 @@ fn negative(value: f32) -> bool {
 ///
 /// # 契約
 /// - 後: `value` の小数部を除いた整数。範囲外なら 0
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(f32) -> i32)]
 fn trunc_i32(value: f32) -> i32 {
     trunc_f32_exact(value)
 }
@@ -97,6 +103,9 @@ fn trunc_i32(value: f32) -> i32 {
 /// # 契約
 /// - 前: `value` は有限で、角度表の番号の範囲
 /// - 後: 0 へ向かって切り捨てた整数。31 ビットを超えるなら飽和する
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(f32) -> i32)]
 fn trunc_f32_exact(value: f32) -> i32 {
     let bits = value.to_bits();
     let exponent = bits.checked_shr(23).unwrap_or(0) & 0xff;
@@ -227,6 +236,9 @@ fn cos_sin_precise(degrees: f32) -> (f32, f32) {
 /// # 契約
 /// - 前: `x` と `y` は楕円の半径で割った方向 (両方 0 でもよい)
 /// - 後: 角度と象限 (0 から 3)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(f32, f32) -> (f32, i32))]
 fn v_arctan(x: f32, y: f32) -> (f32, i32) {
     let mut ax = x;
     let mut ay = y;
@@ -278,6 +290,9 @@ fn v_arctan(x: f32, y: f32) -> (f32, i32) {
 /// # 契約
 /// - 前: `a` と `b` は装置の座標
 /// - 後: `(a-b)/2` の単精度の値
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i32, i32) -> f32)]
 fn ef_half_diff(a: i32, b: i32) -> f32 {
     let half = a.wrapping_shr(1).wrapping_sub(b.wrapping_shr(1));
     let value = f32_from_i32_exact(half);
@@ -294,6 +309,9 @@ fn ef_half_diff(a: i32, b: i32) -> f32 {
 ///
 /// # 契約
 /// - 後: 32 ビットで折り返した値
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i64) -> i32)]
 fn wrap_i32(value: i64) -> i32 {
     u32::try_from(value & 0xffff_ffff).unwrap_or(0).cast_signed()
 }
@@ -303,6 +321,9 @@ fn wrap_i32(value: i64) -> i32 {
 /// # 契約
 /// - 前: `(l,t,r,b)` は装置の矩形、`point` は径の上の点
 /// - 後: 中心からの方向の角度と象限
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i64, i64, i64, i64, (i64, i64)) -> (f32, i32))]
 fn radial_angle(l: i64, t: i64, r: i64, b: i64, point: (i64, i64)) -> (f32, i32) {
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let cy = ef_half_diff(it, ib.wrapping_neg());
@@ -318,6 +339,9 @@ fn radial_angle(l: i64, t: i64, r: i64, b: i64, point: (i64, i64)) -> (f32, i32)
 ///
 /// # 契約
 /// - 後: 最も近い整数。ちょうど半分は 0 から遠い側
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(f32) -> i64)]
 fn round_fixed(value: f32) -> i64 {
     let magnitude = value.abs();
     let whole = trunc_f32_exact(magnitude);
@@ -344,6 +368,9 @@ impl ArcBox {
     /// # 契約
     /// - 前: `(l,t,r,b)` は装置の座標
     /// - 後: 28.4 の角と半分のベクトルと中心
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(i64, i64, i64, i64) -> Self)]
     fn new(l: i64, t: i64, r: i64, b: i64) -> Self {
         let rr = r.saturating_sub(1).saturating_mul(16);
         let bb = b.saturating_sub(1).saturating_mul(16);
@@ -366,6 +393,9 @@ impl ArcBox {
     /// # 契約
     /// - 前: `(x,y)` は単位円の座標
     /// - 後: 箱へ写した 28.4 の座標
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, (f32, f32)) -> (i64, i64))]
     fn xform(&self, point: (f32, f32)) -> (i64, i64) {
         let small = |v: i64| f32_from_i32_exact(i32::try_from(v).unwrap_or(i32::MAX));
         let (xn, yn) = point;
@@ -379,6 +409,9 @@ impl ArcBox {
 ///
 /// # 契約
 /// - 後: `(value * 0x729d7775) >> 32` (算術シフト)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i64) -> i64)]
 fn inset_magic(value: i64) -> i64 {
     i64::try_from(i128::from(value).saturating_mul(i128::from(ARC_INSET_MAGIC)) >> 32).unwrap_or(0)
 }
@@ -388,6 +421,9 @@ fn inset_magic(value: i64) -> i64 {
 /// # 契約
 /// - 前: `p0` と `p3` は `(cos,sin)`、`a0` と `a3` はその角度
 /// - 後: 始点・2 つの制御点・終点。端点がほぼ同じ方向なら縮退した 4 点
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn((f32, f32), f32, (f32, f32), f32) -> [(f32, f32); 4])]
 fn partial_controls(p0: (f32, f32), a0: f32, p3: (f32, f32), a3: f32) -> [(f32, f32); 4] {
     let (x0, y0) = p0;
     let (x3, y3) = p3;
@@ -412,6 +448,9 @@ fn partial_controls(p0: (f32, f32), a0: f32, p3: (f32, f32), a3: f32) -> [(f32, 
 /// - 前: `chain` は 3n+1 個の制御点
 /// - 後: 4 点のベジェを固定小数点で足した列
 /// - 変える: chain
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut Vec<(i64, i64)>, &ArcBox, (f32, f32), f32, (f32, f32), f32))]
 fn append_partial(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, p0: (f32, f32), a0: f32, p3: (f32, f32), a3: f32) {
     let [start, first, second, end] = partial_controls(p0, a0, p3, a3);
     if chain.is_empty() {
@@ -427,6 +466,9 @@ fn append_partial(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, p0: (f32, f32), 
 /// # 契約
 /// - 後: 成分ごとの和。あふれは飽和する
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> (i64, i64))]
 fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
     (p.0.saturating_add(u.0), p.1.saturating_add(u.1))
 }
@@ -436,6 +478,9 @@ fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
 /// # 契約
 /// - 後: 成分ごとの差。あふれは飽和する
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn((i64, i64), (i64, i64)) -> (i64, i64))]
 fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
     (p.0.saturating_sub(u.0), p.1.saturating_sub(u.1))
 }
@@ -446,6 +491,9 @@ fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
 /// - 前: `w` と `h` はこの象限の楕円の半分のベクトル
 /// - 後: 反時計回りの象限 `quadrant` の 3 点
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&ArcBox, (i64, i64), (i64, i64), i32) -> [(i64, i64); 3])]
 fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant: i32) -> [(i64, i64); 3] {
     let mw = (inset_magic(w.0), inset_magic(w.1));
     let mh = (inset_magic(h.0), inset_magic(h.1));
@@ -463,6 +511,9 @@ fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant:
 /// - 前: `chain` の最後はこの象限の始点
 /// - 後: 反時計回りの象限 `quadrant` の 3 点を足した列
 /// - 変える: chain
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut Vec<(i64, i64)>, &ArcBox, i32))]
 fn append_full_quadrant(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, quadrant: i32) {
     chain.extend(full_quadrant_points(arcbox, arcbox.w, arcbox.h, quadrant));
 }
@@ -472,6 +523,9 @@ fn append_full_quadrant(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, quadrant: 
 /// # 契約
 /// - 前: `quadrant` は 0 から 3
 /// - 後: 象限の始まりの `(cos,sin)`
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i32) -> (f32, f32))]
 fn axis_vector(quadrant: i32) -> (f32, f32) {
     let q = usize::try_from(quadrant.rem_euclid(4)).unwrap_or(0);
     let x = AXIS_COORD.get((q.saturating_add(1)) & 3).copied().unwrap_or(0.0);
@@ -487,6 +541,9 @@ fn axis_vector(quadrant: i32) -> (f32, f32) {
 /// - 後: 始点の次から終点までを足した列
 /// - 変える: chain
 /// - 失敗: 変えうる chain — 始点の次の途中まで足した分が残る
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&str, &mut Vec<(i64, i64)>, [(i64, i64); 4]) -> Result<(), End>)]
 fn append_flat_bezier(api: &'static str, chain: &mut Vec<(i64, i64)>, controls: [(i64, i64); 4]) -> Result<(), End> {
     chain.extend(bezier_flatten_hfd(api, controls)?);
     Ok(())
@@ -500,6 +557,9 @@ fn append_flat_bezier(api: &'static str, chain: &mut Vec<(i64, i64)>, controls: 
 /// - 後: 右辺の上の角の終わりから反時計回りに回る開いた折れ線 (閉路の重ねた最後の点は含まない)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&str, i64, i64, i64, i64, (i32, i32)) -> Result<Vec<(i64, i64)>, End>)]
 pub(super) fn roundrect_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, corner: (i32, i32)) -> Result<Vec<(i64, i64)>, End> {
     let arcbox = ArcBox::new(l, t, r, b);
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
@@ -557,6 +617,9 @@ pub(super) struct ArcGeometry {
 /// - 後: 反時計回り (角度の増える向き) の弧の制御点と折れ線と中心
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, i64, i64, i64, i64, (i64, i64), (i64, i64)) -> Result<ArcGeometry, End>)]
 pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, start: (i64, i64), end: (i64, i64)) -> Result<ArcGeometry, End> {
     let arcbox = ArcBox::new(l, t, r, b);
     let (a0, q0) = radial_angle(l, t, r, b, start);

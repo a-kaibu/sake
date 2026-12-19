@@ -42,6 +42,9 @@ pub struct Mci {
 /// - 後: 開いていない別名への stop・close・status は MCIERR_INVALID_DEVICE_NAME。答えの入れ物があれば初めのバイトを 0 にする。プロセスで初めての呼び出しだけが最後のエラーを 0 にする @test(sake::guests mcistring::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32, u32)) -> Result<Reply, End>)]
 fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (command, answer, size, callback): (u32, Va, u32, u32)) -> Result<Reply, End> {
     const API: &str = "mciSendStringA";
     if callback != 0 {

@@ -31,6 +31,9 @@ pub enum Trig {
 /// # 契約
 /// - 前: `x` は 0 でない有限の値で |x| < 2^63 @caller
 /// - 後: (q を 4 で割った余り、r)。r は厳密 (π の近似について) @test(reduced_arguments_drift_like_the_66_bit_pi)
+///
+/// 篩型で絞らない: 引数の還元はビットの並びの算術で、象限の番号は篩型に載らない
+#[flux_rs::spec(fn(F80) -> (u8, Wide))]
 fn reduce(x: F80) -> (u8, Wide) {
     let (exponent, significand) = x.unpack();
     let unbiased = exponent - BIAS;
@@ -46,11 +49,11 @@ fn reduce(x: F80) -> (u8, Wide) {
     let half = i128::try_from(PI_66).unwrap_or(0);
     let mut q = k.wrapping_mul(2);
     if t >= half {
-        t -= half;
+        t = t.wrapping_sub(half);
         q = q.wrapping_add(1);
     }
     if t.saturating_mul(2) > half {
-        t -= half;
+        t = t.wrapping_sub(half);
         q = q.wrapping_add(1);
     }
     let quadrant = u8::try_from(q & 3).unwrap_or(0);
@@ -72,12 +75,12 @@ fn sin_cos(r: Wide) -> (Wide, Wide) {
     let mut n: u64 = 1;
     loop {
         // sin の項 r^(2k+1)/(2k+1)!、cos の項 r^(2k)/(2k)! を、符号を替えながら次へ進める。
-        cos_term = cos_term.mul(square).div_small(n * (n + 1)).neg();
-        sin_term = sin_term.mul(square).div_small((n + 1) * (n + 2)).neg();
+        cos_term = cos_term.mul(square).div_small(n.wrapping_mul(n.wrapping_add(1))).neg();
+        sin_term = sin_term.mul(square).div_small(n.wrapping_add(1).wrapping_mul(n.wrapping_add(2))).neg();
         cos = cos.add(cos_term);
         sin = sin.add(sin_term);
-        n += 2;
-        let sin_small = sin_term.is_zero() || sin_term.exponent < NEGLIGIBLE + r.exponent;
+        n = n.wrapping_add(2);
+        let sin_small = sin_term.is_zero() || sin_term.exponent < NEGLIGIBLE.wrapping_add(r.exponent);
         let cos_small = cos_term.is_zero() || cos_term.exponent < NEGLIGIBLE;
         if (sin_small && cos_small) || n > 80 {
             return (sin, cos);
@@ -122,11 +125,11 @@ impl F80 {
             }
             Class::Normal | Class::Denormal => {}
         }
-        if i32::from(self.exponent()) - BIAS >= 63 {
+        if crate::u16_to_i32(self.exponent()) - BIAS >= 63 {
             return Trig::OutOfRange;
         }
         let denormal = if self.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE };
-        if i32::from(self.exponent()) - BIAS < TINY {
+        if crate::u16_to_i32(self.exponent()) - BIAS < TINY {
             // 実機は |x| < 2^-68 で級数を使わず、丸めの方向によらず sin x = tan x = x、cos x = 1 を返し、
             // 不正確だけを立てる (C1 = 0。非正規化数の x は DE と、結果が非正規化数なので UE も)。
             // 擬似非正規化数 (指数 0 で整数のビットが立つ) は、同じ値の正規化した形 (指数 1) にして UE は無し。

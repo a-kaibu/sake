@@ -20,6 +20,9 @@ fn rectangles() -> impl Iterator<Item = Rect> {
 /// # 契約
 /// - 前: 加減算は i64 に収まる
 /// - 後: 座標に変位を加えた結果の下位 32 ビットを符号付きで読む
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i32, i64) -> i32)]
 fn shifted(value: i32, delta: i64) -> i32 {
     let [a, b, c, d, ..] = i64::from(value).saturating_add(delta).to_le_bytes();
     i32::from_le_bytes([a, b, c, d])
@@ -128,6 +131,9 @@ fn exhaustive_monitor_edges() {
 /// # 契約
 /// - 前: 各辺は -1..=2
 /// - 後: 矩形に含まれる単位正方形の集合を返す
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn([i32; 4]) -> u16)]
 fn cells([left, top, right, bottom]: [i32; 4]) -> u16 {
     let mut mask = 0u16;
     for y in -1..2 {
@@ -145,6 +151,9 @@ fn cells([left, top, right, bottom]: [i32; 4]) -> u16 {
 /// # 契約
 /// - 前: 下位 9 ビットが 3×3 の単位正方形を表す
 /// - 後: 点集合を囲む最小矩形、空なら全辺 0
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u16) -> [i32; 4])]
 fn bounds(mut mask: u16) -> [i32; 4] {
     if mask == 0 {
         return [0; 4];

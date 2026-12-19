@@ -26,6 +26,9 @@ pub static APIS: [Api; 3] = [
 /// - 後: 呼んだスレッドの番号
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッドの状態が無いと分かった所で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_current_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     let id = ctx.core().threads.get(&ctx.thread()).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     Ok(Reply::Return(id))
@@ -37,6 +40,9 @@ fn get_current_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Repl
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
 /// - 順序: スレッドを作ってからハンドルを作り、その後で ID を書く
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 6]) -> Result<Reply, End>)]
 fn create_thread(
     ctx: &mut Ctx<'_, '_, Kernel32>,
     [security, stack, start, parameter, flags, id_out]: [u32; 6],
@@ -75,6 +81,9 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 /// - 後: 終了コード (まだ動いていれば STILL_ACTIVE) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetExitCodeThread";

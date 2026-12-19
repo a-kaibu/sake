@@ -70,6 +70,9 @@ pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, system: Regio
 /// - 拒む: なし
 /// - 後: 名前のアトム (あれば参照を一つ増やす)。番号か参照の数が尽きれば `None` @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &[u8]) -> Option<u16>)]
 pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
     let (win, _) = ctx.whole();
     win.kernel32.atoms.add(name)
@@ -80,6 +83,9 @@ pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> 
 /// # 契約
 /// - 拒む: 無ければ `None`
 /// - 後: 名前のアトム @test(the_atoms_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &[u8]) -> Option<u16>)]
 pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
     ctx.view().kernel32.atoms.find(name)
 }
@@ -89,6 +95,9 @@ pub(super) fn find_atom(ctx: &Ctx<'_, '_, User>, name: &[u8]) -> Option<u16> {
 /// # 契約
 /// - 後: 参照が減る。0 になれば消える @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u16))]
 pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
     let (win, _) = ctx.whole();
     win.kernel32.atoms.delete(atom);
@@ -99,6 +108,9 @@ pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
 /// # 契約
 /// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: ctx
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Ctx<User>, &[super::atoms::Prop]))]
 pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::Prop]) {
     let (win, _) = ctx.whole();
     super::atoms::release_props(&mut win.kernel32.atoms, props);
@@ -111,6 +123,9 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::
 /// - 後: [`crate::win::gdi32::erase_background`] と同じ @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`crate::win::gdi32::erase_background`] に従う
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, i32, i32) -> Result<(), End>)]
 pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();

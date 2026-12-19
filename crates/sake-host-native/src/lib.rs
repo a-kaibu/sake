@@ -129,6 +129,9 @@ impl NativeHost {
     /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ
     /// - 変える: self.open, 外のファイル
     /// - 失敗: 変えうる self.open, 外のファイル — 位置を移した後か、書く途中で止まる
+    ///
+    /// 篩型で絞らない: 転送の大きさはどの値でも (ホストへ渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, &Transfer) -> io::Result<(u64, Vec<u8>)>)]
     fn transfer(&mut self, transfer: &Transfer) -> io::Result<(u64, Vec<u8>)> {
         let missing = || io::Error::from(io::ErrorKind::NotFound);
         match transfer {
@@ -316,6 +319,9 @@ impl Clock for NativeHost {
     /// # 契約
     /// - 後: 何もしない (実ホストは命令の数で止めない) @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: なし
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (受け流すだけ)
+    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
     fn ran(&mut self, _steps: u64) {}
 }
 
@@ -366,6 +372,9 @@ impl Console for NativeHost {
     /// - 後: 全て書いて流し出し、ベンチの駆動があれば標準出力の文字を読ませた @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 変える: self.bench
     /// - 失敗: 変えうる self.bench — ベンチの駆動に標準出力の文字を読ませた後で書き込みが失敗しうる。標準出力か標準エラーには一部が出ていることがある @test(the_command_records_replays_and_minimizes_a_native_run)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         let now = Instant::from_nanos(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX));
         if matches!(stream, Stream::Out)
@@ -408,6 +417,9 @@ impl Control for NativeHost {
 /// # 契約
 /// - 後: `count` ミリ秒の長さ (u64 のナノ秒の上限で止まる) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
 #[must_use]
+///
+/// 篩型で絞らない: ミリ秒はどの値でも (Duration へ写すだけ)
+#[flux_rs::spec(fn(u64) -> Duration)]
 pub const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -434,6 +446,9 @@ impl Default for MeterClock {
 }
 
 impl sake_meter::recorder::Clock for MeterClock {
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (ホストの時計を写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
         u64::try_from(self.0.elapsed().as_nanos()).unwrap_or(u64::MAX)
     }

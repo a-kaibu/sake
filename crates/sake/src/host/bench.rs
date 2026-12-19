@@ -45,6 +45,9 @@ pub struct Driver {
 ///
 /// # 契約
 /// - 後: `count` ミリ秒 (u64 のナノ秒の上限で止まる) @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
+///
+/// 篩型で絞らない: ミリ秒はどの値でも (Duration へ写すだけ)
+#[flux_rs::spec(fn(u64) -> Duration)]
 const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -65,6 +68,9 @@ impl Driver {
     /// # 契約
     /// - 後: 改行で終わった `BENCH-WAIT <番号> [何]` の行ごとに、時刻 `now` から 100 ms (`idle` は 3 秒) の後の移動と押し、その 50 ms の後の離しを積む。他の行と、4096 バイトを超える行は読み捨てる @test(any_split_of_the_output_gives_the_same_clicks)
     /// - 変える: self.line, self.skipping, self.pending, self.ended
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, Instant, &[u8]))]
     pub fn write(&mut self, now: Instant, bytes: &[u8]) {
         for &byte in bytes {
             if byte == b'\n' {
@@ -89,6 +95,9 @@ impl Driver {
     /// - 前: `line` は改行を含まない
     /// - 後: `BENCH-WAIT <番号> [何]` (末尾の CR は除く) ならクリックを積み、`BENCH-END` なら終わったことにする。他は何もしない @test(a_wait_line_clicks_after_its_delay_at_the_client_point) @test(the_command_ends_a_bench_run_at_its_end_line)
     /// - 変える: self.pending, self.ended
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, Instant, &[u8]))]
     fn wait_line(&mut self, now: Instant, line: &[u8]) {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
         if line == END {
