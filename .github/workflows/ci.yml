@@ -254,6 +254,9 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: trials
         run: scripts/ci/trials.sh
+      - name: Stock Sokoban first-board diagnostic
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && github.head_ref == 'dot/sokoban-first-board' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' }}
+        run: python3 -B scripts/ci/sokoban_first_board.py
 
   oracle:
     # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べる。
