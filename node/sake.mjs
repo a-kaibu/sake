@@ -453,12 +453,13 @@ export class Sake {
     return this.blocks.filter((block) => block !== undefined).length;
   }
 
-  // 実行ファイル `exe` を実行する。`translate` なら翻訳したブロックを V8 で動かす。
+  // 実行ファイル `exe` を実行する。`translate` なら翻訳したブロックを V8 で動かす (`baseline` なら最適化の段へ
+  // 上げず、全てのブロックを baseline で訳す。演算の import と受け口を試すため)。
   // `bench` なら、ゲストの標準出力の BENCH-WAIT の行に答えてクリックする (sake::host::bench)。
   // `record` なら、プロファイラーの記録 ("sake-prof 2" の形の文字列) を結果の `record` に返す。`every` は
   // ゲストの呼び出しの連なりの標本の間隔 (命令の数。0n なら取らない)。`args` (`モジュール!名前` を `,` で
   // 区切った型) に合う API は、一つにつき `argsLimit` 回まで引数と戻り値も記録する。
-  run(exe, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual", bench = false, record = false, every = 10_000n, args = "", argsLimit = 16 } = {}) {
+  run(exe, { translate = true, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", bench = false, record = false, every = 10_000n, args = "", argsLimit = 16 } = {}) {
     if (record) {
       const patterns = new TextEncoder().encode(args);
       this.bytes(this.exports.sake_capture(patterns.length, argsLimit), patterns.length).set(patterns);
@@ -467,7 +468,7 @@ export class Sake {
     this.peakBytes = this.liveBytes;
     this.resetRunMetrics();
     const started = process.hrtime.bigint();
-    const flags = [translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0, bench ? 1 : 0];
+    const flags = [translate ? (baseline ? 2 : 1) : 0, stepLimit, speakers === "none" ? 1 : 0, bench ? 1 : 0];
     const code = record ? this.exports.sake_run_profiled(...flags, every) : this.exports.sake_run(...flags);
     const runNanos = process.hrtime.bigint() - started;
     const report = Object.fromEntries(this.output().trim().split("\n").map((line) => {

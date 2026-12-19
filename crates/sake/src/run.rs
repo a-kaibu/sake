@@ -241,8 +241,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         };
         let mut host = host;
         let mut executor = executor;
-        executor.begin();
-        let region = executor.region();
+        let region = executor.begin();
         let instance = host.begin();
         let (mut kernel, keeper) = match Kernel::new(instance, options.limits) {
             Ok(made) => made,

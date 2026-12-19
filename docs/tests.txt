@@ -167,6 +167,7 @@ sake-host-native::native_host native_host::each_open_gets_its_own_token_and_each
 sake-host-native::native_host native_host::listings_agree_between_the_native_and_fake_hosts
 sake-host-native::native_host native_host::names_are_matched_with_unicode_case_folding
 sake-host-native::native_host native_host::opening_follows_the_create_rules
+sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
 sake-lint doc_paths::tests::document_paths_are_read_from_lines
@@ -209,6 +210,8 @@ sake-meter tests_events::missing_imports_are_kept_once
 sake-meter tests_events::the_experience_reports_peaks_and_gaps
 sake-node::node node::a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile
 sake-node::node node::a_stopped_run_leaves_no_code_for_the_next_run
+sake-node::node node::a_store_into_a_linked_block_on_another_page_runs_its_new_instruction
+sake-node::node node::baseline_v8_blocks_match_the_reference
 sake-node::node node::exiting_during_a_read_on_node_gives_the_same_run
 sake-node::node node::fresh_block_bytes_run_the_same_as_windows
 sake-node::node node::node_names_are_matched_with_unicode_case_folding
@@ -314,10 +317,13 @@ sake-wasm::compiler the_compiler_respects_gate_limit_and_wrapping_addresses
 sake-wasm::compiler the_default_compiler_enables_both_optional_passes
 sake-wasm::differential cache::a_failing_engine_stops_the_run_with_its_error
 sake-wasm::differential cache::a_full_cache_keeps_the_blocks_in_use
+sake-wasm::differential cache::a_memory_without_a_stamp_rechecks_every_block
 sake-wasm::differential cache::a_new_gate_inside_a_translated_block_is_respected
 sake-wasm::differential cache::a_write_through_an_alias_rewrites_the_running_block
 sake-wasm::differential cache::another_memory_with_the_same_generations_is_translated_again
 sake-wasm::differential cache::retranslating_many_times_keeps_the_held_code_within_the_limit
+sake-wasm::differential cold::a_loop_head_is_one_cold_entry_until_it_is_translated
+sake-wasm::differential cold::another_memory_counts_cold_entries_from_zero
 sake-wasm::differential cold::every_run_matches_the_reference_from_cold_to_optimized
 sake-wasm::differential cold::fallbacks_count_each_reason_once
 sake-wasm::differential cold::rewriting_programs_match_from_cold_to_optimized
@@ -416,6 +422,7 @@ sake::classexw measured_registration_rows_match_windows
 sake::classexw short_does_not_register_and_unmeasured_inputs_stop
 sake::classexw unsupported_crossings_stop_by_name_and_atom
 sake::classexw wide_query_checks_descriptor_bounds_and_class_scope
+sake::codeset codeset::a_change_the_table_was_not_told_about_is_dropped_before_the_next_access
 sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard
 sake::codeset codeset::code_is_protected_from_inside_the_run_that_translates_it
 sake::compat compat::an_applied_profile_runs_like_the_setting_itself

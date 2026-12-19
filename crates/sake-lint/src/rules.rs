@@ -163,14 +163,6 @@ pub const RULES: &[Rule] = &[
         breaks: &[com::offset_reader, |repo| repo.append("crates/sake/src/win/ddraw/api.rs", &["const DESC", "_CAPS: usize = 104;"].concat()), |repo| repo.edit(com::DESC_RS, |text| text.replace("DESC_LEN == 124 && ", ""))],
     },
     Rule {
-        id: "jit-hot-path", kind: crate::Kind::Pin,
-        about: "受け口の二語目は演算の口が覚えた値で答える (演算し直さない)",
-        check: jit::jit_hot_path,
-        breaks: &[
-            |repo| repo.edit(crate::node::EXPORTS_RS, |text| text.replace("HIGH.with(Cell::get)", "adapter::answer(Import::MulDiv, &[0; 5])[1]")),
-        ],
-    },
-    Rule {
         id: "no-bulk-copies", kind: crate::Kind::Structure,
         about: "Window と Image は Clone を実装せず (借りるか受け取る)、一行の矩形は列の帯だけを読み書きする",
         check: crate::user::no_bulk_copies,
@@ -211,12 +203,6 @@ pub const RULES: &[Rule] = &[
         breaks: &[dup::copied_function, dup::renamed_function, dup::copied_table],
     },
     Rule {
-        id: "jit-cache", kind: crate::Kind::Pin,
-        about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれ、頁の世代を確かめずに使うのはメモリの印 (Backing::stamp) が確かめた時と同じときだけ",
-        check: jit::jit_cache,
-        breaks: &[jit::kept_module, jit::ignored_gate, jit::unknown_stamp_trusted, jit::one_space, jit::no_begin, jit::kept_instance],
-    },
-    Rule {
         id: "jit-tier", kind: crate::Kind::Structure,
         about: "最適化の段 (sake-wasm の tier.rs と tier/*.rs) は演算の import を呼ばずメモリの読み書きの import だけを使う",
         check: jit::jit_tier,
@@ -232,7 +218,6 @@ pub const RULES: &[Rule] = &[
     crate::payload::RULE, crate::lazy_flags::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,
-    crate::fast::CODE_SET_RULE,
     crate::license::RULE,
     crate::x87::RULE,
     crate::flux_ice::RULE,
@@ -242,7 +227,6 @@ pub const RULES: &[Rule] = &[
     crate::measured_indices::RULE,
     crate::nls_table::RULE,
     crate::crt::RULE,
-    crate::cold::RULE,
     crate::first_call::RULE,
     crate::meter::RULE,
     crate::cost::RULE,
@@ -403,17 +387,6 @@ pub const RULES: &[Rule] = &[
         ],
     },
     evidence::PROOFS_RULE,
-    Rule {
-        id: "bench-hosts", kind: crate::Kind::Pin,
-        about: "ネイティブと Node のホストが同じベンチの台本の駆動を入力の機器にし、台本の終わりで止め、両方で試す",
-        check: evidence::bench_hosts,
-        breaks: &[
-            |repo| repo.edit(evidence::BENCH_HOSTS[1], |text| text.replace("bench.input(now)", "None::<InputEvent>.or(None)")),
-            |repo| repo.edit(evidence::BENCH_HOSTS[0], |text| text.replace("bench.frame(&frame);", "")),
-            |repo| repo.edit(evidence::BENCH_HOSTS[1], |text| text.replace("self.bench.as_ref().is_some_and(sake::host::bench::Driver::ended)", "false")),
-            |repo| repo.edit("crates/sake-node/tests/node.rs", |text| text.replace("fn the_node_bench_driver_clicks_through_a_wait()", "fn other()")),
-        ],
-    },
     Rule {
         id: "golden-on-windows", kind: crate::Kind::Ledger,
         about: "guest/ の .golden はどれも guest/guests.toml で golden = true で、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは先に入力を送ってから SetForegroundWindow を呼ぶ",

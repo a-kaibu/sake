@@ -251,6 +251,53 @@ process.stdout.write(`${seen.size}
         }
     }
 
+    /// 周ごとに、ブロック B が別の頁のブロック C の即値を `cl` に書き換えて C へ移る。C は前の周でつないで
+    /// あるので、書き込みでつなぎを外さないと C の古い翻訳へ移る (B の頁は変わらないので B は止まらない)。
+    /// V8 のブロックでも参照実行器と同じ和 (1 + 2 + … + 20) で終わる。
+    ///
+    /// ```text
+    /// +0:       mov ecx, 20
+    /// +5:       xor edx, edx
+    /// +7:       B: mov [C+2], cl
+    /// +13:      jmp C
+    /// +0x1000:  C: add edx, imm8
+    /// +0x1003:  dec ecx
+    /// +0x1004:  jnz B
+    /// +0x100A:  mov eax, edx        ; 終了コード
+    /// ```
+    #[test]
+    fn a_store_into_a_linked_block_on_another_page_runs_its_new_instruction() {
+        let dir = guests("rewrite");
+        let entry = sake_testkit::synth::BASE + 0x1000;
+        let c = entry + 0x1000;
+        let rel = |at: u32, len: u32, to: u32| to.wrapping_sub(entry + at + len).to_le_bytes();
+        let mut code = vec![0xB9, 20, 0, 0, 0, 0x31, 0xD2, 0x88, 0x0D];
+        code.extend((c + 2).to_le_bytes());
+        code.push(0xE9);
+        code.extend(rel(13, 5, c));
+        code.resize(0x1000, 0xCC);
+        code.extend([0x83, 0xC2, 0x00, 0x49, 0x0F, 0x85]);
+        code.extend(rel(0x1004, 6, entry + 7));
+        code.extend([0x89, 0xD0]);
+        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(&code)).unwrap();
+        let translated = run(&dir, "rewrite.exe", false);
+        let reference = run(&dir, "rewrite.exe", true);
+        assert_eq!((translated.code, reference.code), (Some(210), Some(210)));
+        assert!(number(&translated.metrics, "translated") > 0, "輪が翻訳されていない");
+    }
+
+    /// 全てのブロックを baseline で訳しても (演算は sake_node.wasm の演算の口を呼び、掛け算と割り算の二語目は
+    /// 受け口の jit_high が覚えた値で答える)、計算のゲストは参照実行器と同じ出力・終了コード・命令の数で終わる。
+    #[test]
+    fn baseline_v8_blocks_match_the_reference() {
+        let dir = guests("baseline");
+        let baseline = run_args(&dir, "compute.exe", false, &["--baseline"]);
+        let reference = run(&dir, "compute.exe", true);
+        assert_eq!((baseline.code, &baseline.stdout), (reference.code, &reference.stdout));
+        assert_eq!(number(&baseline.metrics, "steps"), number(&reference.metrics, "steps"));
+        assert!(number(&baseline.metrics, "helper_calls") > 1000, "演算の口を通っていない");
+    }
+
     #[test]
     fn the_window_scenario_on_node_matches_windows() {
         let dir = guests("window");

@@ -6,7 +6,7 @@ targets = [
   [
     "acp", "adapter", "audio", "codeset", "critsec", "dll", "fake_host", "files",
     "gui", "insertmenu", "loadstrw", "mbcs", "metricwide", "nls", "onceadjust", "pe_object", "rawread",
-    "rebuild", "ssa", "tables", "tickcount64", "tls", "x87"
+    "begin", "rebuild", "ssa", "tables", "tickcount64", "tls", "x87"
   ],
   [
     "atoms", "bench", "prof", "compat", "compiler", "copies", "cp932", "deadlines",
