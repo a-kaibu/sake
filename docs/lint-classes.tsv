@@ -34,7 +34,6 @@ doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
 dup	方針	DRY (こた 2026-11-21)
 escape-comments	方針	プロジェクトの指示 (コメントで実装を逃れない)
 exceptions-ledger	方針	例外の台帳
-fast-path-code-in-run	意味	
 fast-path-code-set	意味	
 fast-path-emitted	意味	
 fast-path-observed	意味	
@@ -97,7 +96,6 @@ query-scan	意味
 ready-kept	型	Ready は #[must_use]。混ぜないことは match の網羅で守る
 replay-complete	意味	
 required-lints	方針	コンパイラと clippy の禁止を緩めない
-resource-lookup	型	resources_of の外から資源の表を読めない (private) にすれば規則は要らない
 reused-hosts	意味	
 rewrites-proved	意味	
 rounding-division	型	floor_div・ceil_div。符号つきの / を禁じるのは clippy の integer_division で書ける
