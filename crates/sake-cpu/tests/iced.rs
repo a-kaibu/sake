@@ -109,3 +109,26 @@ proptest! {
         }
     }
 }
+
+/// x87 の命令 (D8 から DF) は全て扱う: iced-x86 が読む列は解読でき、iced-x86 が読まない列 (予約の番号) は
+/// 扱わない命令 (`Unsupported`) でなく、実機と同じく定義されていない命令 (`Invalid`、#UD) になる。
+#[test]
+fn every_x87_encoding_is_decoded_or_invalid() {
+    let mut found = Vec::new();
+    for opcode in 0xD8..=0xDF_u8 {
+        for modrm in 0..=u8::MAX {
+            let bytes = [opcode, modrm, 0, 0, 0, 0, 0, 0];
+            let mut decoder = Decoder::with_ip(32, &bytes, 0x40_1000, DecoderOptions::NONE);
+            let theirs = decoder.decode();
+            let agrees = match (decode(&bytes, 0x40_1000), decoder.last_error()) {
+                (Ok(inst), DecoderError::None) => usize::from(inst.len) == theirs.len(),
+                (Err(DecodeError::Invalid), DecoderError::InvalidInstruction) => true,
+                _ => false,
+            };
+            if !agrees {
+                found.push(format!("{bytes:02x?}: sake-cpu {:?}, iced-x86 {:?}", decode(&bytes, 0x40_1000), decoder.last_error()));
+            }
+        }
+    }
+    assert_agrees(&found);
+}

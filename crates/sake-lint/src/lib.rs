@@ -64,6 +64,7 @@ mod meter;
 mod codepage;
 mod names;
 mod geom_types;
+mod oracle_tests;
 mod rounding;
 mod block_limit;
 mod decode_once;

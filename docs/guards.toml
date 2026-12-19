@@ -1141,3 +1141,15 @@ functions = [
     "crates/sake/src/win/user32/rescursor.rs read_name",
     "crates/sake/src/win/kernel32/findres.rs load_resource",
 ]
+
+[[guard]]
+replaces = "x87-opcodes"
+keeps = "Intel SDM の定める x87 の命令 (D8 から DF) は全て解読し (iced-x86 が読む列は長さまで合う)、予約の番号は扱わない命令でなく実機と同じく #UD (DecodeError::Invalid)。実機との差分試験の選び方 (D9 E0 から FF を別に選ぶ、16 ビットの形の環境、一つ分の差は超越関数だけ) は checks/x86-oracle の試験と docs/oracle-tests.txt が守る"
+tests = [
+    "sake-cpu::iced every_x87_encoding_is_decoded_or_invalid",
+]
+functions = [
+    "crates/sake-cpu/src/decode/x87.rs memory",
+    "crates/sake-cpu/src/decode/x87.rs register",
+    "crates/sake-cpu/src/decode/x87.rs d9",
+]
