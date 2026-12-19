@@ -236,6 +236,20 @@ jobs:
           fi
       - name: bench
         run: scripts/ci/bench.sh
+      - name: Attribute taken guest Wasm backedges in a diagnostic-only build
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && github.head_ref == 'dot/guest-wasm-backedge-attribution' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' }}
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          root="$(mktemp -d)"
+          src=crates/sake-wasm/src/tier.rs
+          wasm=target/wasm32-unknown-unknown/release/sake_node.wasm
+          cp "$src" "$root/tier.rs"
+          cp "$wasm" "$root/stock.wasm"
+          trap 'cp "$root/tier.rs" "$src"; cp "$root/stock.wasm" "$wasm"; rm -rf "$root"' EXIT
+          python3 -B scripts/ci/backedge-attribution.py "$src"
+          cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
+          timeout 45s node node/backedge-attribution.mjs "$root/stock.wasm" "$wasm" target/bench/guest
 
   trials:
     # 実ゲームの体験版 (docs/trials.tsv) で、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。
