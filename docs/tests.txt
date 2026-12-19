@@ -436,6 +436,7 @@ sake::gdi gdi::regions_hold_exactly_their_points
 sake::gdi gdi::rop3_matches_the_named_operations
 sake::gdi gdi::the_gdi_scenario_matches_windows
 sake::gdi gdi::the_nearest_color_is_nearest
+sake::gdi gdi::zero_text_requires_memory_dc_and_measured_stock_font
 sake::guest guest::addresses_follow_wide_arithmetic
 sake::guest guest::alignment_picks_the_nearest_multiple
 sake::guest guest::lengths_convert_without_loss
@@ -682,6 +683,8 @@ sake::guests gdistretch::any_working_host_matches_windows
 sake::guests gdistretch::the_default_host_matches_windows
 sake::guests gditext::any_working_host_matches_windows
 sake::guests gditext::the_default_host_matches_windows
+sake::guests gditextzero::any_working_host_matches_windows
+sake::guests gditextzero::the_default_host_matches_windows
 sake::guests gditodev::any_working_host_matches_windows
 sake::guests gditodev::the_default_host_matches_windows
 sake::guests gditrans::any_working_host_matches_windows

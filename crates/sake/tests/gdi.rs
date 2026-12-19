@@ -23,6 +23,55 @@ mod gdi {
         assert!(host.stderr().is_empty());
     }
 
+    /// 長さ 0 の成功は、メモリ DC と計測した標準フォントの両方を満たすときだけ。
+    #[test]
+    fn zero_text_requires_memory_dc_and_measured_stock_font() {
+        use sake::end::Unsupported;
+        use sake::host::Control;
+        use sake::mem::Backings;
+        use sake::run::Program;
+        use sake::win::api::{Call, Dll, find};
+        use sake::win::cases::Gdi32Case;
+        use sake::win::{Env, Reply, Windows};
+        use sake_guestmem::region::VecRegion;
+        use std::collections::BTreeMap;
+
+        let options = Options::default();
+        let mut host = FakeHost::new(Behavior::default());
+        let (mut kernel, _keeper) = kome::Kernel::new(host.begin(), options.limits).expect("カーネル");
+        let mut backings = Backings::new(&mut kernel, options.limits.backing_bytes()).expect("実体");
+        let mut region = VecRegion::default();
+        let mut outgoing = BTreeMap::new();
+        let mut outputs = Vec::new();
+        let mut env = Env::new(&mut kernel, &mut backings, &mut region, &mut host, &mut outgoing, &mut outputs);
+        let program = Program::exe(sake_testkit::GDITEXTZERO);
+        let image = sake::pe::parse(program.exe).expect("試験の PE");
+        let mut windows = Windows::start(&mut env, image, program, options.speakers, options.code_page).expect("試験のプロセス");
+        let thread = env.kernel.ready_thread(0).expect("最初のスレッド");
+
+        let mut call = |dll, name: &str, args: &[u32]| {
+            let api = find(dll, name).expect("API の行");
+            (api.call.0)(&mut windows, &mut env, &Call { thread, eip: 0, args })
+        };
+        let returned = |result| match result {
+            Ok(Reply::Return(value)) => value,
+            other => panic!("値を返さなかった: {other:?}"),
+        };
+        let memory = returned(call(Dll::Gdi32, "CreateCompatibleDC", &[0]));
+        let screen = returned(call(Dll::User32, "GetDC", &[0]));
+        let system = returned(call(Dll::Gdi32, "GetStockObject", &[13])); // SYSTEM_FONT
+        let other = returned(call(Dll::Gdi32, "GetStockObject", &[11])); // ANSI_FIXED_FONT
+        assert_ne!(system, other);
+        assert_eq!(returned(call(Dll::Gdi32, "GetCurrentObject", &[screen, 6])), system);
+        assert_eq!(returned(call(Dll::Gdi32, "SelectObject", &[memory, other])), system);
+        assert_eq!(returned(call(Dll::Gdi32, "GetCurrentObject", &[memory, 6])), other);
+
+        // 実機の結果は仮定せず、今の Sake が扱わない二つの範囲を確認する。
+        let expected = End::Unsupported(Unsupported::Api { api: "TextOutA", case: Gdi32Case::DrawNonMemoryFont.into() });
+        let actual = [memory, screen].map(|dc| call(Dll::Gdi32, "TextOutA", &[dc, 3, 2, 0, 0]));
+        assert!(actual.iter().all(|result| result.as_ref().err() == Some(&expected)), "{actual:?}");
+    }
+
     /// kikizake GDI.ROP3.TRUTH / NOSRC。全 256 番号で 8 通りの入力を各ビットに並べる。
     #[test]
     fn exhaustive_rop3_truth_table() {

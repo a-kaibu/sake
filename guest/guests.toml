@@ -285,6 +285,11 @@ about = "GDI のテキストの計測まわりのゲスト (`guest/gditext.c`)�
 golden = true
 
 [[guest]]
+name = "gditextzero"
+about = "標準フォントを選んだメモリ DC の長さ 0 の TextOutA (`guest/gditextzero.c`)。"
+golden = true
+
+[[guest]]
 name = "compute"
 about = "計算の縦断シナリオのゲスト (`guest/compute.c`。性能のゲートの代表)。"
 golden = true
