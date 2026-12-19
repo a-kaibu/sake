@@ -192,6 +192,7 @@ cases! {
         PositionOutOfRange = "範囲の外の位置",
         PropertyAtomZero = "MAKEINTATOM(0) のプロパティ",
         QueueStatusFilter = "PM_QS_* の指定",
+        RelayInactiveMenuBar = "非活性の色で描いた後に忘れたメニューの行を GetMenuItemRect が並べ直す",
         RemovePropOtherNameForm = "付けたときと違う形の名前で外すプロパティ",
         RemovedWhileMeasuring = "計る途中で外したメニュー",
         ResourceIdTitle = "資源の番号の題名",

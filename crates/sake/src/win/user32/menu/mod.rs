@@ -131,7 +131,8 @@ pub struct Menu {
 }
 
 /// メニューの行としての状態。Windows 実機 (guest/menu.golden・menuicon.golden・showframed.golden) の UAHMENU の旗は、
-/// いつも [`BAR_BASE`]、一度並べた後は [`BAR_LAID_OUT`] も、非活性の色で描いた後は [`BAR_INACTIVE`] も立つ。
+/// 枠の処理 (WM_NCCALCSIZE・描く) ではいつも [`BAR_BASE`]、一度並べた後は [`BAR_LAID_OUT`] も、非活性の色で描いた後は
+/// [`BAR_INACTIVE`] も立つ。GetMenuItemRect が忘れた行を並べ直すときは [`BAR_BASE`] が立たない (guest/killmenu.golden)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Bar {
     /// メニューの行として一度並べたか (WM_UAHINITMENU の後、WM_UAHMEASUREMENUITEM の前に立つ)。
@@ -140,7 +141,7 @@ pub struct Bar {
     pub inactive: bool,
 }
 
-/// UAHMENU の旗のいつも立つ印。
+/// UAHMENU の旗の、枠の処理 (WM_NCCALCSIZE・描く) で立つ印。
 const BAR_BASE: u32 = 0x0200;
 /// UAHMENU の旗の、一度並べた印。
 const BAR_LAID_OUT: u32 = 0x0800;
@@ -155,6 +156,18 @@ impl Bar {
     #[must_use]
     pub const fn flags(self) -> u32 {
         BAR_BASE | if self.laid_out { BAR_LAID_OUT } else { 0 } | if self.inactive { BAR_INACTIVE } else { 0 }
+    }
+
+    /// GetMenuItemRect が忘れた行を並べ直すときの UAHMENU の旗 (Windows 実機 guest/killmenu.golden: 並べた後で、
+    /// 活性の色の行は [`BAR_LAID_OUT`] だけ)。
+    ///
+    /// # 契約
+    /// - 拒む: 並べていないか、非活性の色で描いた行 (測っていない状態) は `None`
+    /// - 後: [`BAR_LAID_OUT`] @test(sake::guests killmenu::the_default_host_matches_windows)
+    #[must_use]
+    #[flux_rs::sig(fn(Bar) -> Option<u32{v: v == 0x800}>)]
+    pub const fn relaid_flags(self) -> Option<u32> {
+        if self.laid_out && !self.inactive { Some(BAR_LAID_OUT) } else { None }
     }
 }
 
