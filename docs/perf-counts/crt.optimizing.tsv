@@ -1,5 +1,5 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	22969273
+alloc_bytes	22968785
 alloc_bytes [API]	7504983
 alloc_bytes [入口] DLLの初期化	1096
 alloc_bytes [入口] スレッドの復帰	256
@@ -14,9 +14,9 @@ alloc_bytes [段] 生成(最適化の段)	1675899
 alloc_bytes [段] 簡約	2402641
 alloc_bytes [段] 翻訳(baseline)	15414
 alloc_bytes [段] 読み込み(instantiate)	4318187
-alloc_bytes [段] 起動	1591552
+alloc_bytes [段] 起動	1591064
 alloc_bytes [段] 重複ロードの削減	49150
-allocs	78955
+allocs	78914
 allocs [API]	1202
 allocs [入口] DLLの初期化	10
 allocs [入口] スレッドの復帰	6
@@ -31,7 +31,7 @@ allocs [段] 生成(最適化の段)	7683
 allocs [段] 簡約	3728
 allocs [段] 翻訳(baseline)	91
 allocs [段] 読み込み(instantiate)	59681
-allocs [段] 起動	746
+allocs [段] 起動	705
 allocs [段] 重複ロードの削減	408
 calls [API]	3289
 calls [kome] advance	3298
