@@ -357,7 +357,7 @@ export class Sake {
       const read = (how & 1) !== 0 || (how & 2) === 0;
       const write = (how & 2) !== 0 || (how & 4) !== 0 || !existed;
       let flags = read && write ? fs.constants.O_RDWR : write ? fs.constants.O_WRONLY : fs.constants.O_RDONLY;
-      if (!existed) flags |= fs.constants.O_CREAT;
+      if (create !== "never") flags |= fs.constants.O_CREAT;
       if (how & 4) flags |= fs.constants.O_TRUNC;
       const fd = fs.openSync(target, flags);
       const token = this.nextToken++;
