@@ -8,6 +8,7 @@ use sake_host_fake::Behavior;
 use sake_testkit::INSERTMENU;
 use sake_wasm::dispatch::Limits;
 
+#[cfg(test)]
 #[path = "common/translate.rs"]
 mod translate;
 
