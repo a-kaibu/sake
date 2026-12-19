@@ -80,7 +80,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Resul
         return Err(unsupported(api, VersionCase::ExecutableWithoutResources));
     };
     let mut found = Vec::new();
-    for (kind, _, data) in resources.all() {
+    for ((kind, _), data) in resources.all() {
         if *kind == Key::Id(RT_VERSION) {
             found.extend_from_slice(data);
         }

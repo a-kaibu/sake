@@ -71,7 +71,7 @@ fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> 
     let Ok(Some(resources)) = ctx.core().resources_of(module) else {
         return None;
     };
-    for (_, _, languages) in resources.all() {
+    for (_, languages) in resources.all() {
         for data in languages {
             if data.entry == entry {
                 return Some(*data);

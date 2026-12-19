@@ -129,7 +129,7 @@ impl Sse {
     /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
     #[flux_rs::spec(fn(&mut Self, value: u32[@v]) -> Result<(), ReservedMxcsr>[#ok]
         ensures ok == (v < 65536))]
-    pub fn set_mxcsr(&mut self, value: u32) -> Result<(), ReservedMxcsr> {
+    pub const fn set_mxcsr(&mut self, value: u32) -> Result<(), ReservedMxcsr> {
         // ビット 16 以上が立つことは、値が 65536 以上であることと同じ (比較なら篩型の検査器が追える)。
         if value >= 65_536 {
             return Err(ReservedMxcsr(value));

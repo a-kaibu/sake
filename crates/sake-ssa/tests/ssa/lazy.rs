@@ -140,7 +140,7 @@ fn demanded_bits_cover_every_observed_bit() {
     for seed in 0..4000u64 {
         let (_, block) = simplified(seed);
         let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
-        let roots: Vec<(sake_ssa::ir::Value, u32)> = effects.chain(block.steps.iter().flat_map(|step| state_uses(&block, step))).collect();
+        let roots: Vec<(sake_ssa::ir::Value, u32)> = effects.chain(block.steps.iter().flat_map(|step| state_uses(&block, step).into_iter().flatten())).collect();
         for step in &block.steps {
             writes[match flags_write(&block, step) {
                 FlagsWrite::Unchanged => 0,

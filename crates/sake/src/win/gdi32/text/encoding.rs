@@ -70,16 +70,34 @@ impl Unit {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> Vec<Unit>)]
-pub fn units(bytes: &[u8]) -> Vec<Unit> {
-    let mut iter = bytes.iter();
-    std::iter::from_fn(move || {
-        let first = *iter.next()?;
-        // lead byte の直後は範囲外の値でも消費し、末尾の lead byte は単独で返す。
-        let trail = if is_lead(first) { iter.next().copied() } else { None };
+#[flux_rs::spec(fn(&[u8]) -> Units)]
+pub fn units(bytes: &[u8]) -> Units<'_> {
+    Units { bytes: bytes.iter() }
+}
+
+/// cp932 のバイト列の文字の単位の反復子 ([`units`])。ヒープに割り当てずに先頭から読む。
+#[derive(Clone, Debug)]
+pub struct Units<'a> {
+    /// まだ読んでいないバイト。
+    bytes: std::slice::Iter<'a, u8>,
+}
+
+impl Iterator for Units<'_> {
+    type Item = Unit;
+
+    /// 次の文字の単位。
+    ///
+    /// # 契約
+    /// - 後: 残りが無ければ `None`。lead byte なら直後のバイトと組にし (範囲外の値でも消費する)、末尾の lead byte は単独で返す @test(sake::guests gditext::the_default_host_matches_windows)
+    /// - 変える: self.bytes
+    ///
+    /// 篩型で絞らない: バイトはどの値でも (lead byte かを表で決めるだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Option<Unit>)]
+    fn next(&mut self) -> Option<Unit> {
+        let first = *self.bytes.next()?;
+        let trail = if is_lead(first) { self.bytes.next().copied() } else { None };
         Some(Unit { first, trail })
-    })
-    .collect()
+    }
 }
 
 /// lead byte か (cp932 の 0x81-0x9F と 0xE0-0xFC)。

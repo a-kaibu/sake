@@ -144,9 +144,8 @@ fn aliases(files: &[(&str, &str)]) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     for (_, text) in files {
         let mut rest = *text;
-        while let Some(at) = rest.find("alias(type") {
-            rest = &rest[at + "alias(type".len()..];
-            rest = rest.trim_start();
+        while let Some((_, after)) = rest.split_once("alias(type") {
+            rest = after.trim_start();
             let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
             if !name.is_empty() {
                 names.insert(name);

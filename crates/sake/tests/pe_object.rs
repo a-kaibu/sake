@@ -194,7 +194,7 @@ mod pe_object {
         }
         if present(IMAGE_DIRECTORY_ENTRY_RESOURCE) { match resources(&pe, file) {
             Some(theirs) => {
-                let ours: Vec<Resource> = image.resources.iter().flat_map(Resources::all).map(|(kind, name, data)| (key(kind), key(name), data.iter().map(|data| (data.language, data.rva, data.size, data.entry)).collect())).collect();
+                let ours: Vec<Resource> = image.resources.iter().flat_map(Resources::all).map(|((kind, name), data)| (key(kind), key(name), data.iter().map(|data| (data.language, data.rva, data.size, data.entry)).collect())).collect();
                 same("資源", format!("{ours:?}"), format!("{theirs:?}"));
             }
             None => unread.push("資源"),

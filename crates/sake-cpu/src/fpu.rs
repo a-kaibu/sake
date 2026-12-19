@@ -106,7 +106,7 @@ const fn physical(top: RegBits, i: RegBits) -> RegBits {
 /// # 契約
 /// - 後: 物理的な番号 `physical` (下位 3 ビット) の空きの印のビット
 #[flux_rs::spec(fn(u8) -> u8{v: v == 1 || v == 2 || v == 4 || v == 8 || v == 16 || v == 32 || v == 64 || v == 128})]
-fn bit(physical: u8) -> u8 {
+const fn bit(physical: u8) -> u8 {
     match physical % 8 {
         0 => 1,
         1 => 2,
@@ -281,7 +281,7 @@ impl Fpu {
     /// # 契約
     /// - 後: ST(`i`) が空き (中身は残る) @test(fpu_registers_follow_the_stack_top)
     /// - 変える: self.empty
-    pub fn free(&mut self, i: RegBits) {
+    pub const fn free(&mut self, i: RegBits) {
         self.empty |= bit(physical(self.top, i));
     }
 
@@ -290,7 +290,7 @@ impl Fpu {
     /// # 契約
     /// - 後: 積む先 ST(7) が空きなら `true` @kani(fpu_words_round_trip)
     #[must_use]
-    pub fn room(&self) -> bool {
+    pub const fn room(&self) -> bool {
         self.empty & bit(physical(self.top, 7)) != 0
     }
 
@@ -310,7 +310,7 @@ impl Fpu {
     /// # 契約
     /// - 後: 前の ST(0) が空きで、TOP を一つ上げた @kani(fpu_words_round_trip)
     /// - 変える: self.empty, self.top
-    pub fn pop(&mut self) {
+    pub const fn pop(&mut self) {
         self.free(0);
         self.rotate(1);
     }

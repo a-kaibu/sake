@@ -82,17 +82,24 @@ pub fn is_entry_outside(block: &Block, value: Value, defines: u32) -> bool {
 /// # 契約
 /// - 後: レジスタ 8 つと EIP は全てのビット。EFLAGS は Unchanged なら無し、Lazy なら a と b の全てと (writes_prior なら) prior の演算が決めないビット、Value なら全て @test(demanded_bits_cover_every_observed_bit)
 ///
+/// 戻り値は固定の長さの配列 (レジスタ 8 つ・EIP・EFLAGS の 3 つの欄) で、使わない欄は `None`。呼び出し側は
+/// `into_iter().flatten()` で読む (最適化の段は命令ごとに呼ぶので、ヒープに割り当てない)。
+///
 /// 篩型で絞らない: 値はグラフのノードの番号で、ビットの需要は演算ごとの規則で決まる見積もり
-#[flux_rs::spec(fn(&Block, &Step) -> Vec<(Value, u32)>)]
-pub fn state_uses(block: &Block, step: &Step) -> Vec<(Value, u32)> {
-    let regs = step.after.regs.into_iter().chain([step.after.eip]).map(|value| (value, ALL));
-    let flags: [Option<(Value, u32)>; 3] = match flags_write(block, step) {
+#[flux_rs::spec(fn(&Block, &Step) -> [Option<(Value, u32)>; _])]
+#[must_use]
+pub fn state_uses(block: &Block, step: &Step) -> [Option<(Value, u32)>; STATE_USES] {
+    let [r0, r1, r2, r3, r4, r5, r6, r7] = step.after.regs;
+    let [f0, f1, f2] = match flags_write(block, step) {
         FlagsWrite::Unchanged => [None; 3],
         FlagsWrite::Lazy(lazy) => [Some((lazy.a, ALL)), Some((lazy.b, ALL)), writes_prior(block, lazy).then_some((lazy.prior, !lazy.op.defines()))],
         FlagsWrite::Value(value) => [Some((value, ALL)), None, None],
     };
-    regs.chain(flags.into_iter().flatten()).collect()
+    [Some((r0, ALL)), Some((r1, ALL)), Some((r2, ALL)), Some((r3, ALL)), Some((r4, ALL)), Some((r5, ALL)), Some((r6, ALL)), Some((r7, ALL)), Some((step.after.eip, ALL)), f0, f1, f2]
 }
+
+/// [`state_uses`] の欄の数 (レジスタ 8 つ・EIP・EFLAGS の 3 つ)。
+pub const STATE_USES: usize = 12;
 
 /// 最上位の要るビットから下の全てのビット (足し算・引き算・掛け算の結果の下位のビットは、引数の同じ桁から
 /// 下だけで決まる)。

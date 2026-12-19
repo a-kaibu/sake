@@ -31,7 +31,7 @@ impl Wide {
     ///
     /// 篩型で絞らない: 指数と仮数は値のビットの並びで、添字・長さには使わない
     #[flux_rs::spec(fn(bool, i32, u128) -> Wide)]
-    pub fn new(negative: bool, exponent: i32, mantissa: u128) -> Wide {
+    pub const fn new(negative: bool, exponent: i32, mantissa: u128) -> Wide {
         if mantissa == 0 {
             return Wide::ZERO;
         }
@@ -56,7 +56,7 @@ impl Wide {
     ///
     /// 篩型で絞らない: 固定小数点からの変換はビット演算で、値は篩型に載らない
     #[flux_rs::spec(fn(i128, i32) -> Wide)]
-    pub fn from_fixed(value: i128, scale: i32) -> Wide {
+    pub const fn from_fixed(value: i128, scale: i32) -> Wide {
         Wide::new(value < 0, 127i32.wrapping_sub(scale), value.unsigned_abs())
     }
 

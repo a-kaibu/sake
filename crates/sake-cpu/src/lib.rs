@@ -126,9 +126,12 @@ pub(crate) fn i32_to_i64(value: i32) -> i64 {
 /// - 後: `count` と同じ値 (0 から 128) @test(widening_helpers_cover_the_whole_input_range)
 #[flux_rs::trusted]
 #[flux_rs::spec(fn(count: u32{count <= 128}) -> i32{v: v == count && 0 <= v && v <= 128})]
-pub(crate) fn count_to_i32(count: u32) -> i32 {
-    i32::try_from(count).unwrap_or(128)
+pub(crate) const fn count_to_i32(count: u32) -> i32 {
+    count.cast_signed()
 }
+
+// usize が 32 ビット以上であることをコンパイル時に確かめる (u32_to_usize が値を変えずに広げる前提)。
+const _: () = assert!(usize::BITS >= u32::BITS, "usize が 32 ビットより狭い");
 
 /// `u32` を `usize` に広げる。
 ///
@@ -137,7 +140,9 @@ pub(crate) fn count_to_i32(count: u32) -> i32 {
 #[flux_rs::trusted]
 #[flux_rs::spec(fn(value: u32) -> usize{v: v == value})]
 pub(crate) fn u32_to_usize(value: u32) -> usize {
-    usize::try_from(value).unwrap_or(usize::MAX)
+    // usize は 32 ビット以上 (下の確かめ) なので、上下 16 ビットずつ広げて組めば値は変わらない。
+    let [b0, b1, b2, b3] = value.to_le_bytes();
+    (usize::from(u16::from_le_bytes([b2, b3])) << 16) | usize::from(u16::from_le_bytes([b0, b1]))
 }
 
 #[cfg(test)]
@@ -165,10 +170,16 @@ mod tests {
             assert_eq!(super::u8_to_u64(byte), u64::from(byte));
         }
         for count in 0..=128u32 {
-            assert_eq!(super::count_to_i32(count), i32::try_from(count).unwrap_or(128));
+            assert_eq!(super::count_to_i32(count), i32::try_from(count).unwrap());
             assert!(super::count_to_i32(count) <= 128);
         }
-        assert_eq!(super::u32_to_usize(u32::MAX), usize::try_from(u32::MAX).unwrap_or(usize::MAX));
+        // 上下の 16 ビットのどちらの桁も確かめる (全ての上位と、下位の境目の値)。
+        for high in 0..=u16::MAX {
+            for low in [0u16, 1, 0x7FFF, 0x8000, 0xFFFE, u16::MAX] {
+                let value = (u32::from(high) << 16) | u32::from(low);
+                assert_eq!(super::u32_to_usize(value), usize::try_from(value).unwrap());
+            }
+        }
         assert_eq!(super::i32_to_i64(-1), -1i64);
         assert_eq!(super::i32_to_i64(i32::MAX), i64::from(i32::MAX));
         assert_eq!(super::i32_to_i64(i32::MIN), i64::from(i32::MIN));
