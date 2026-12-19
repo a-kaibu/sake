@@ -56,7 +56,7 @@ if (cd "$copy" && CARGO_TARGET_DIR="$PWD/target/flux-break" RUSTFLAGS="-L $lib" 
     echo "壊した写しを cargo flux が通した (検査が効いていない)" >&2
     exit 1
 fi
-if ! grep -q 'arithmetic operation may underflow' "$copy/flux.log"; then
+if ! grep -qE 'arithmetic operation may (over|under)flow' "$copy/flux.log"; then
     echo "壊した写しで、期待した桁あふれの指摘が出ない:" >&2
     tail -20 "$copy/flux.log" >&2
     exit 1

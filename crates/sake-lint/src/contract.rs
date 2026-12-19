@@ -179,9 +179,9 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 書いてから `a.or_else(|| b)` の失敗で抜ける。
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        self.take_posted(thread, filter, remove, now).or_else(", "        self.timers.shrink_to_fit();\n        self.take_posted(thread, filter, remove, now).or_else(", 1)),
     // 書き換えられる参照を返す関数 (`clipper_mut(ctx.dll_mut(), ..)`) を通した代入は、その関数の「変える」の欄 (`ctx`) を書く。
-    |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: ctx\n/// - 失敗: 何も変えない\npub(super) fn set_hwnd(", "/// - 変える: なし\n/// - 失敗: 何も変えない\npub(super) fn set_hwnd(", 1)),
+    |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("- 後: クリッパのウィンドウをそれにして DD_OK\n/// - 変える: ctx", "- 後: クリッパのウィンドウをそれにして DD_OK\n/// - 変える: なし", 1)),
     // 貸すだけの関数の呼び出しは、それ自身では書かない (確かめるだけなら「変える」に書くと古い)。
-    |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: なし\n/// - 失敗: 何も変えない\npub(super) fn initialize_clipper(", "/// - 変える: ctx\n/// - 失敗: 何も変えない\npub(super) fn initialize_clipper(", 1)),
+    |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("@test(sake::guests ddobj::the_default_host_matches_windows)\n/// - 変える: なし", "@test(sake::guests ddobj::the_default_host_matches_windows)\n/// - 変える: ctx", 1)),
     // 貸す関数の結果を束ねた変数を通して書いてから、失敗で抜ける。
     |repo| repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replacen("    let device = device_mut(ctx.dll_mut(), api, this)?;\n    device.children = device.children.checked_add(1)", "    let device = device_mut(ctx.dll_mut(), api, this)?;\n    device.children = 0;\n    device.children = device.children.checked_add(1)", 1)),
     // `Option::get_or_insert` は、貸す関数の外では空きを埋める書き込みである。
@@ -195,7 +195,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 初めて使うときに `get_or_insert_with` で作る欄も、「変える」に要る。
     |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("self.engine, self.heads, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats, self.sync — 上限で空にした置き場", "self.engine, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats, self.sync — 上限で空にした置き場", 1)),
     // 範囲の外の trait の object (`meter: &mut dyn Meter`) の上のメソッドは、その引数を変えうる。
-    |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps\npub(super) fn interpret_one<", "/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, stats.interpreted, steps\npub(super) fn interpret_one<", 1)),
+    |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps", "/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, stats.interpreted, steps", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

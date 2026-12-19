@@ -64,7 +64,8 @@ fn aliases(files: &[(&str, &str)]) -> BTreeSet<String> {
     for (_, text) in files {
         let mut rest = *text;
         while let Some(at) = rest.find("alias(type") {
-            rest = &rest[at + "alias(type".len()..];
+            rest = &rest[at..];
+            rest = &rest["alias(type".len()..];
             rest = rest.trim_start();
             let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
             if !name.is_empty() {
@@ -274,13 +275,9 @@ fn stale_row(repo: &mut Repo) {
     repo.append(PENDING, "zzz/none.rs\tnone\n");
 }
 
-/// 自己試験: 台帳の一行を消す (注釈を書かずに)。
+/// 自己試験: 台帳ごと消す。台帳は空なので消せる行はもう無く、ファイルごと消すのが残った抜け道。
 fn dropped_row(repo: &mut Repo) {
-    repo.edit(PENDING, |text| {
-        let mut lines = text.lines().filter(|line| !line.starts_with('#') && !line.is_empty());
-        let first = lines.next().map(str::to_owned).unwrap_or_default();
-        text.replacen(&format!("{first}\n"), "", 1)
-    });
+    repo.remove(PENDING);
 }
 
 /// 自己試験: 整数を何も絞らない注釈を書く。

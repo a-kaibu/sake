@@ -468,7 +468,7 @@ impl Tier<'_> {
         let mut need = core::mem::take(&mut self.need);
         need.clear();
         need.resize(self.block.nodes.len(), false);
-        let top = reach(self.block, state_uses(self.block, &step).into_iter().map(|(value, _)| value), &mut need);
+        let top = reach(self.block, state_uses(self.block, &step).map(|(value, _)| value), &mut need);
         for at in 0..=top {
             if need.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
                 self.compute(at);
@@ -677,7 +677,7 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
         FlagsWrite::Lazy(lazy) => need & lazy.op.defines() != 0,
         FlagsWrite::Unchanged | FlagsWrite::Value(_) => false,
     };
-    let mut last_roots: Vec<Value> = state_uses(block, &last).into_iter().map(|(value, _)| value).collect();
+    let mut last_roots: Vec<Value> = state_uses(block, &last).map(|(value, _)| value).collect();
     if loop_full {
         last_roots.push(last.after.flags);
         need = at_entry(demand(block, effects().chain(exits()).chain([(last.after.flags, sake_ssa::demand::ALL)])));
