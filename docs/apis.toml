@@ -1118,13 +1118,8 @@ verified = ["screen.golden: screen, release", "gui.golden: pixels.show, direct.p
 [[api]]
 module = "gdi32"
 name = "GetDIBColorTable"
-contract = "DC が選んでいる 8 ビットの DIB の色表の start から count 個を書いて count を返す。"
-unsupported = [
-    "Gdi32Case::NotDc",
-    "Gdi32Case::DibWithoutColorTable",
-    "Gdi32Case::RangeBeyondColorTable",
-    "Gdi32Case::UnwritableOut",
-]
+contract = "DC が選んでいる 1・4・8 ビットの DIB の色表、または白黒の装置のビットマップの黒・白の 2 項目のうち start から count 個までを表の終わりで切り詰めて書き、書いた数を返す。DC でないハンドルや色表の無い面は ERROR_INVALID_HANDLE で 0。NULL の出力は ERROR_INVALID_PARAMETER で 0。書けない出力はエラーを変えずに 0。"
+unsupported = []
 verified = ["gdi.golden: dib8.table, dib8.table.3"]
 
 [[api]]
@@ -4674,13 +4669,8 @@ verified = ["input.golden: cursor.set, cursor.x, cursor.y"]
 [[api]]
 module = "gdi32"
 name = "SetDIBColorTable"
-contract = "DC が選んでいる 8 ビットの DIB の色表の start から count 個を書き換えて count を返す。画素の番号は変わらない。"
-unsupported = [
-    "Gdi32Case::NotDc",
-    "Gdi32Case::DibWithoutColorTable",
-    "Gdi32Case::RangeBeyondColorTable",
-    "Gdi32Case::UnreadableColor",
-]
+contract = "DC が選んでいる 1・4・8 ビットの DIB の色表の start から count 個までを表の終わりで切り詰めて書き換え、書き換えた数を返す。画素の番号は変わらない。DC でないハンドルや色表の無い面は ERROR_INVALID_HANDLE で 0。"
+unsupported = ["Gdi32Case::UnreadableColor"]
 verified = ["gdi.golden: dib8.recolor, dib8.getpixel.recolored, dib8.recolored.rows"]
 
 [[api]]

@@ -8,7 +8,7 @@ use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
 use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
 use crate::win::pixels::Masks;
-use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
+use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Life, Object, Surface};
 use crate::end::End;
 use crate::win::error::WinError;
 use crate::guest::{PAGE, Va, align_up, host_len};
@@ -466,53 +466,90 @@ pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, color: 
     Ok(Reply::Return(handle.0))
 }
 
-/// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
+/// DC が選んでいる番号の形式の DIB の色表の範囲 `start..start + count`。
 ///
 /// # 契約
-/// - 拒む: DC でない、8 ビットの DIB を選んでいない、色表を超える範囲なら `End`
-/// - 後: DC が選んでいる DIB のハンドルと、色表の範囲 `start..start + count`
+/// - 拒む: DC でないなら `End`
+/// - 後: DC が選んでいる DIB のハンドルと、色表の範囲 `start..start + count` を表の長さで切り詰めたもの。色表の無い面なら `None`
 /// - 失敗: 何も変えない
-fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, count: u32) -> Result<(Hgdi, usize, usize), End> {
+fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, count: u32) -> Result<Option<(Hgdi, usize, usize)>, End> {
     let current = dc_ref_of(ctx.dll(), api, dc)?;
-    let dib = ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DibWithoutColorTable))?;
+    // 実機: 色表の無い面 (32 ビットの DIB・白黒の装置のビットマップ) は ERROR_INVALID_HANDLE で 0
+    // (membad プローブの setdibct.dib32/mono)。白黒は読みでは黒・白の 2 項目を答えるが書きは失敗する。
+    let Some(dib) = ctx.dll().dib_of(current) else { return Ok(None) };
     if !matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) {
-        return Err(unsupported(api, Gdi32Case::DibWithoutColorTable));
+        return Ok(None);
     }
-    let first = host_len(start);
-    let end = first.checked_add(host_len(count)).filter(|end| *end <= dib.palette.len()).ok_or(unsupported(api, Gdi32Case::RangeBeyondColorTable))?;
-    Ok((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end))
+    // 実機: 表を超える数は表の終わりで切り詰め、写した数を返す (membad プローブの tabrange —
+    // 255+2 は 1・250+10 は 6・256 からは 0・300 は 256 に切り詰め)。
+    let first = host_len(start).min(dib.palette.len());
+    let end = first.saturating_add(host_len(count)).min(dib.palette.len());
+    Ok(Some((current.bitmap().ok_or(state("DIB を選んだ DC のビットマップ"))?, first, end)))
 }
 
 /// # 契約
 /// - 拒む: 範囲が `table_range` の拒むものか、色を読めなければ `End`
-/// - 後: 色表の範囲を読んだ色で置き換え、`count` を返す
+/// - 後: 色表の範囲を読んだ色で置き換え、切り詰めた数を返す。DC でないハンドルか色表の無い面は ERROR_INVALID_HANDLE で 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 色を読むために借りる。色表は変えない
 /// - 順序: 全ての色を読み終えてから色表へ書く
 fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetDIBColorTable";
-    let (bitmap, first, end) = table_range(ctx, API, dc, start, count)?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(colors), end.saturating_sub(first).saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableColor)?;
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの setdibct.brush)。
+    if ctx.dll().dc_ref(Hgdi(dc)).is_none() {
+        return ctx.fail(WinError::INVALID_HANDLE, 0);
+    }
+    let Some((bitmap, first, end)) = table_range(ctx, API, dc, start, count)? else {
+        return ctx.fail(WinError::INVALID_HANDLE, 0);
+    };
+    let clamped = end.saturating_sub(first);
+    let answer = u32::try_from(clamped).map_err(|_| state("切り詰めた色表の数"))?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(colors), clamped.saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableColor)?;
     let palette = ctx.dll_mut().palette_mut(bitmap).ok_or(state("色表が無い"))?;
     for (slot, quad) in palette.get_mut(first..end).ok_or(state("色表の範囲"))?.iter_mut().zip(bytes.as_chunks::<4>().0) {
         *slot = Quad::from_bytes(*quad);
     }
-    Ok(Reply::Return(count))
+    Ok(Reply::Return(answer))
 }
 
 /// # 契約
-/// - 拒む: 範囲が `table_range` の拒むものか、書けない出力先なら `End`
-/// - 後: 色表の範囲を RGBQUAD の並びで書き、`count` を返す
+/// - 拒む: 範囲が `table_range` の拒むものなら `End`
+/// - 後: 色表の範囲を RGBQUAD の並びで書き、切り詰めた数を返す。NULL の出力は ERROR_INVALID_PARAMETER で 0、書けない出力はエラーを変えずに 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetDIBColorTable";
-    let (bitmap, first, end) = table_range(ctx, API, dc, start, count)?;
-    let palette = match ctx.dll().bitmap(bitmap) {
-        Some(Bitmap::Dib(dib)) => dib.palette.get(first..end).ok_or(state("色表の範囲"))?.to_vec(),
-        Some(Bitmap::Default | Bitmap::Device(_)) | None => return Err(state("色表が無い")),
+    // 実機は DC でないハンドルを ERROR_INVALID_HANDLE で 0 とする (membad プローブの dibct.brush)。
+    if ctx.dll().dc_ref(Hgdi(dc)).is_none() {
+        return ctx.fail(WinError::INVALID_HANDLE, 0);
+    }
+    // 実機は NULL の出力を色表の検査より先に検証する (membad プローブの dibct.out_null)。
+    if colors == 0 {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
+    // 実機: 色表の無いビットマップ (32 ビットの DIB など) は ERROR_INVALID_HANDLE で 0 (membad プローブの dibct.control_dib)。
+    // 白黒の装置のビットマップは色表を持ち、黒・白の 2 項目 (membad プローブの dibct.control/mono_content)。
+    let current = dc_ref_of(ctx.dll(), API, dc)?;
+    let mono: [Quad; 2] = [Quad::from_bytes([0, 0, 0, 0]), Quad::from_bytes([0xff, 0xff, 0xff, 0])];
+    // 実機: 表を超える数は表の終わりで切り詰め、読んだ数を返す (membad プローブの tabrangeget)。
+    let range = |len: usize| {
+        let first = host_len(start).min(len);
+        let end = first.saturating_add(host_len(count)).min(len);
+        first..end
     };
+    let palette: Option<Vec<Quad>> = match current.bitmap().and_then(|bitmap| ctx.dll().bitmap(bitmap)) {
+        Some(Bitmap::Dib(dib)) if matches!(dib.layout.depth(), Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8) => {
+            Some(dib.palette.get(range(dib.palette.len())).ok_or(state("色表の範囲"))?.to_vec())
+        }
+        Some(Bitmap::Device(device)) if device.format == Format::Mono => Some(mono.get(range(2)).ok_or(state("白黒の色表の範囲"))?.to_vec()),
+        _ => None,
+    };
+    let Some(palette) = palette else { return ctx.fail(WinError::INVALID_HANDLE, 0) };
+    let written = palette.len();
+    let answer = u32::try_from(written).map_err(|_| state("切り詰めた色表の数"))?;
     let bytes: Vec<u8> = palette.iter().flat_map(|quad| quad.bytes()).collect();
-    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(colors), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
-    Ok(Reply::Return(count))
+    if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(colors), &bytes).or_fault()?.is_err() {
+        return Ok(Reply::Return(0));
+    }
+    Ok(Reply::Return(answer))
 }
