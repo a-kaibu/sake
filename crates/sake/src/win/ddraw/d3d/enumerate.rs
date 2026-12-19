@@ -38,7 +38,6 @@ fn call_device(thread: ThreadId, target: u32, context: u32, index: usize) -> Res
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3D7 のオブジェクトでなければ `End`
 /// - 後: 最初の装置で呼び返しを呼ぶ。装置が無ければ (ありえない) DD_OK
 /// - 変える: なし
@@ -52,7 +51,6 @@ pub(in crate::win::ddraw) fn enum_devices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, t
 /// 呼び返しが戻った後。0 でなければ次の装置、0 か最後なら DD_OK。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `next` が DEVICES の外なら `End` (前を破ったときだけ)
 /// - 後: 結果が 0 (D3DENUMRET_CANCEL) ならそこで止めて DD_OK、さもなければ次の装置を呼ぶか
 ///   (最後なら) DD_OK @test(sake::guests d3d7enum::the_default_host_matches_windows)
@@ -85,7 +83,6 @@ fn call_format(thread: ThreadId, target: u32, context: u32, index: usize) -> Res
 const API_ENUM_FORMATS: &str = "IDirect3DDevice7::EnumTextureFormats";
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`。呼び返しが NULL なら E_INVALIDARG
 ///   @test(sake::guests d3d7fmt::the_default_host_matches_windows)
 /// - 後: 最初の形式で呼び返しを呼ぶ @test(sake::guests d3d7fmt::the_default_host_matches_windows)
@@ -103,7 +100,6 @@ pub(in crate::win::ddraw) fn enum_texture_formats(ctx: &mut Ctx<'_, '_, Ddraw>, 
 /// 呼び返しが戻った後。0 でなければ次の形式、0 か最後なら DD_OK。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `next` が FORMATS の外なら `End` (前を破ったときだけ)
 /// - 後: 結果が 0 (D3DENUMRET_CANCEL) ならそこで止めて DD_OK、さもなければ次の形式を呼ぶか
 ///   (最後なら) DD_OK @test(sake::guests d3d7fmt::the_default_host_matches_windows)
@@ -119,7 +115,6 @@ pub fn returned_formats(thread: ThreadId, target: u32, context: u32, next: usize
 /// `this` が IDirect3D7 のオブジェクトであることを確かめる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectDraw のオブジェクトでないか、IDirect3D7 でなければ `End`
 /// - 後: IDirect3D7 のオブジェクト
 /// - 変える: なし
@@ -137,7 +132,6 @@ fn require_d3d7(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<(), End> 
 const ZFORMAT: [u32; 8] = [32, 0x400, 0, 16, 0, 0xffff, 0, 0];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3D7 のオブジェクトでなければ `End`
 /// - 後: 深度の形式ひとつで呼び返しを呼ぶ。結果に関わらず DD_OK (形式はひとつだけ)
 /// - 変える: なし
@@ -151,7 +145,6 @@ pub(in crate::win::ddraw) fn enum_zbuffer_formats(ctx: &mut Ctx<'_, '_, Ddraw>, 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3D7 のオブジェクトでなければ `End`
 /// - 後: 管理テクスチャを持たない実装なので何もせず DD_OK (実機: d3d7load.golden の evict)
 ///   @test(sake::guests d3d7load::the_default_host_matches_windows)

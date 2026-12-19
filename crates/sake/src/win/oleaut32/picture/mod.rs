@@ -83,7 +83,6 @@ pub type Pictures = Counted<Picture>;
 /// 画素の数を HIMETRIC にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 大きすぎる数なら `End`
 /// - 後: MulDiv(画素, 2540, 96) (0 から遠い側へ丸める) @test(sake::guests olepicture::the_default_host_matches_windows)
 fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
@@ -96,7 +95,6 @@ fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 流れでない、lSize が 0 でない、fRunmode が TRUE、IID_IPicture でない (Windows で測っていない)、読めない IID、
 ///   JPEG として扱えない中身 ([`jpeg::decode`] の理由)、NULL か書けない出力先なら `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: 流れの HGLOBAL の全てを JPEG として読み、下から上の 24 ビットの DIB のビットマップの絵を参照 1 で作って出力先へ書き、
@@ -142,7 +140,6 @@ fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, ii
 /// 絵の状態。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 絵でなければ `End`
 /// - 後: その絵
 /// - 失敗: 何も変えない
@@ -151,7 +148,6 @@ fn picture(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32) -> Result<
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 絵でなければ `End`
 /// - 後: 参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -168,7 +164,6 @@ fn picture_release(ctx: &mut Ctx<'_, '_, Oleaut32>, (this,): (u32,)) -> Result<R
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: ビットマップのハンドルを書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -181,7 +176,6 @@ fn get_handle(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Resul
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: PICTYPE_BITMAP の 16 ビットを書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -194,7 +188,6 @@ fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: HIMETRIC の幅を書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -207,7 +200,6 @@ fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: HIMETRIC の高さを書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -222,7 +214,6 @@ fn get_height(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Resul
 /// Render の測った形の、絵を写す左上の論理の座標。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 転送先の大きさが絵の画素の大きさでない、転送元が絵の全体でない、上下を返す (二度返すか一度も返さない形を除く)、
 ///   左右を返す形なら `None` (Windows で測っていない)
 /// - 後: 転送先の上下を返して転送元をそのまま (x, y, w, -h, 0, 0, W, H) なら (x, y - h)、転送先をそのままで転送元の上下を返す
@@ -243,7 +234,6 @@ fn placement(picture: &Picture, [x, y, cx, cy, src_x, src_y, src_cx, src_cy]: [i
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、`placement` の拒む形、[`crate::win::gdi32::draw_bitmap`] の拒むものは `End`
 /// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx

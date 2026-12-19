@@ -62,7 +62,6 @@ impl Windows {
     /// 実行ファイルのパスとコマンド行を置く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 長さや位置があふれる、システムの区画を書けない、またはコマンド行か実行ファイルの名前に既定の ANSI コードページの表に無い文字があれば `End`。区画を確保できなければ `Ok(Err(資源))` で何も覚えない
     /// - 後: コマンド行、デスクトップの名前、実行ファイルのパス (`C:\名前`) を既定の ANSI コードページのバイトにし、0 で終えて一つの区画に置き、その番地を覚える @test(sake::guests exename::the_default_host_matches_windows)
     /// - 変える: env, self
@@ -96,7 +95,6 @@ impl Windows {
     /// 実行ファイルのファイルの名前 (パスの最後の部分)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行ファイルのパスの最後の部分
     pub(in crate::win) fn exe_file_name(&self) -> &str {
         self.kernel32.process_text.exe_path.rsplit('\\').next().unwrap_or(&self.kernel32.process_text.exe_path)
@@ -105,7 +103,6 @@ impl Windows {
     /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 基底が `module` の読み込んだモジュールが無ければ `None`
     /// - 後: 0 か実行ファイルの基底なら実行ファイルのパスの ANSI のバイト、そうでなければそのモジュールのパス (ASCII) のバイト
     pub(in crate::win) fn module_path(&self, module: u32) -> Option<&[u8]> {
@@ -117,7 +114,6 @@ impl Windows {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 置いたコマンド行の番地を返す
 /// - 変える: なし
@@ -129,7 +125,6 @@ fn get_command_line_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, 
 /// 書き、`size` と ERROR_INSUFFICIENT_BUFFER を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: パスやバッファの大きさを表せなければ `End`
 /// - 後: 無いモジュールは MOD_NOT_FOUND で 0。収まれば 0 で終えて書き、長さを返して最後のエラーを 0 にする。収まらなければ `size - 1` 文字と 0 を書き、`size` と INSUFFICIENT_BUFFER。書けなければ例外
 /// - 変える: ctx
@@ -161,7 +156,6 @@ fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
 /// 起動の情報を書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けなければ例外
 /// - 後: cb は 68、lpDesktop と lpTitle は置いた名前とパス、dwFlags は STARTF_USESTDHANDLES、標準のハンドルは `GetStdHandle` と同じ、他は 0 @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -199,7 +193,6 @@ fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Resul
 /// `SetHandleCount`: Win32 ではハンドルの数に上限が無く、渡した数をそのまま返す (guest/process.golden の handles)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 渡した数 (最後のエラーは変えない) @test(sake::guests process::the_default_host_matches_windows)
 /// - 変える: なし
@@ -209,7 +202,6 @@ fn set_handle_count(_: &mut Ctx<'_, '_, Kernel32>, (count,): (u32,)) -> Result<R
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: ゲストに見せるプロセス ID (0 でない 4 の倍数で、スレッドの ID と違う。最後のエラーは変えない) @test(sake::guests procid::the_default_host_matches_windows)
 /// - 変える: なし
@@ -218,7 +210,6 @@ fn get_current_process_id(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 現在のプロセスの疑似ハンドル 0xFFFFFFFF (最後のエラーは変えない) @test(sake::guests procid::the_default_host_matches_windows)
 /// - 変える: なし
@@ -227,7 +218,6 @@ fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, E
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 終わらせる途中の失敗
 /// - 後: プロセスを `code` で終わらせる答え
 /// - 変える: ctx
@@ -240,7 +230,6 @@ fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, (code,): (u32,)) -> Result<Repl
 /// (guest/kmisc.golden)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: エラーモードを `mode` にし、前の値を返す
 /// - 変える: ctx

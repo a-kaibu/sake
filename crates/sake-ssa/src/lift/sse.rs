@@ -16,7 +16,6 @@ use crate::ir::{Arith, Bin, Chunk, Effect, Float, Span, Value};
 /// 欄の大きさ `size` の 32 ビットの欄の数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 単精度は 1、倍精度は 2
 const fn lanes_of(size: Size) -> usize {
     match size {
@@ -28,7 +27,6 @@ const fn lanes_of(size: Size) -> usize {
 /// 持ち上げる浮動小数点の演算 (スカラーとパック)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: RCP・RSQRT (持ち上げない: 近似の値は CPU ごとに違う) なら `None`
 /// - 後: ADD・SUB・MUL・DIV・SQRT・MIN・MAX ならその演算
 const fn arith(op: FloatOp) -> Option<Arith> {
@@ -47,7 +45,6 @@ const fn arith(op: FloatOp) -> Option<Arith> {
 /// 持ち上げる SSE の命令か ([`crate::support::support`] と [`Exec::sse`] が同じ表を使う)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 128 ビット・スカラー・32 ビット・64 ビットの移動、MOVNTI、ビットの演算、スカラーとパックの ADD・SUB・MUL・DIV・SQRT・MIN・MAX、CVTSI2SS・CVTSI2SD・CVT(T)SS2SI・CVT(T)SD2SI なら真 @test(support_matches_what_the_lifter_does)
 #[must_use]
 pub const fn lifted(op: Sse) -> bool {
@@ -88,7 +85,6 @@ impl Exec<'_> {
     /// SSE の命令。持ち上げない命令なら `false`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `lifted(op)` の命令を参照実行器 (sake-cpu の exec::sse) と同じ意味で写して `true`。他は `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
     /// - 変える: self.b, self.next, self.store
     pub(super) fn sse(&mut self, op: Sse) -> bool {
@@ -207,7 +203,6 @@ impl Exec<'_> {
     /// 128 ビットのビットの演算の一つの欄。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: AND・ANDN (`!a & b`)・OR・XOR の値
     /// - 変える: self.b
     fn bitwise(&mut self, op: Bits, a: Value, b: Value) -> Value {
@@ -225,7 +220,6 @@ impl Exec<'_> {
     /// XMM `xmm` の命令の前の欄 `lane`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: XMM の欄の読み出しの作用を足し、その値を返す
     /// - 変える: self.b
     fn xmm_load(&mut self, xmm: u8, lane: u8) -> Value {
@@ -247,7 +241,6 @@ impl Exec<'_> {
     /// 大きさ `span` のメモリのオペランドの 32 ビットの欄。`aligned` なら番地が 16 の倍数でなければ #GP。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: (`aligned` なら 16 の倍数でないとき #GP の作用、) 広い読み出しと欄ごとの読み出しの作用を足し、欄の値を返す
     /// - 変える: self.b
     fn mem_lanes(&mut self, mem: MemRef, span: Span, aligned: bool) -> alloc::vec::Vec<Value> {
@@ -261,7 +254,6 @@ impl Exec<'_> {
     /// `aligned` なら、番地 `addr` が 16 の倍数でなければ #GP の作用を足す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `aligned` なら `addr & 15` が 0 でなければ Protection の例外の作用を足す
     /// - 変える: self.b
     fn misaligned(&mut self, addr: Value, aligned: bool) {
@@ -274,7 +266,6 @@ impl Exec<'_> {
     /// XMM かメモリの、大きさ `span` のオペランドの欄 (レジスタなら全ての欄の値を読み、`span` の欄の数だけ返す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: レジスタなら下から `span` の欄の数の XMM の欄の読み出し、メモリなら mem_lanes の値
     /// - 変える: self.b
     fn xmm_lanes(&mut self, src: Xmm, span: Span, aligned: bool) -> alloc::vec::Vec<Value> {
@@ -287,7 +278,6 @@ impl Exec<'_> {
     /// スカラーの演算・変換の二つ目のオペランド (下位と上位の 32 ビット。単精度の上位は 0)。メモリなら大きさの分だけ読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: レジスタなら下の欄、メモリなら単精度は 4 バイトの読み出し、倍精度は 8 バイトの広い読み出しの値
     /// - 変える: self.b
     fn scalar_operand(&mut self, size: Size, src: Xmm) -> [Value; 2] {

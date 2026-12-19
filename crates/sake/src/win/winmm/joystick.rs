@@ -28,7 +28,6 @@ const MMSYSERR_NODRIVER: u32 = 6;
 const JOYCAPS_SIZE: u32 = 404;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: ドライバの扱える番号の数 16
 /// - 変える: なし
@@ -38,7 +37,6 @@ fn joy_get_num_devs(_: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 何も書かず JOYERR_PARMS
 /// - 変える: なし
@@ -48,7 +46,6 @@ fn joy_get_pos_ex(_: &mut Ctx<'_, '_, Winmm>, (_id, _info): (u32, Va)) -> Result
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 16 より小さい番号は、大きさが JOYCAPSA (404) なら JOYCAPSA を 0 で埋め、JOYERR_PARMS。他の番号は何も書かず MMSYSERR_NODRIVER。埋められなければ access violation
 /// - 変える: ctx

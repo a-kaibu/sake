@@ -112,7 +112,6 @@ proptest! {
 /// 走る) のどちらも参照実行器と等しいことを確かめる。統括を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 二度とも参照実行器と止まり方・CPU・メモリが等しい (違えば落ちる)
 fn loop_matches(code: &[u8], start: sake_cpu::Cpu, budget: u64) -> Jit {
     let mut ram = super::harness::Ram::new(false);
@@ -124,7 +123,6 @@ fn loop_matches(code: &[u8], start: sake_cpu::Cpu, budget: u64) -> Jit {
 /// のどちらも参照実行器と等しいことを確かめる。統括を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 二度とも参照実行器と止まり方・CPU・メモリが等しい (違えば落ちる)
 pub(super) fn ram_matches(ram: &super::harness::Ram, start: sake_cpu::Cpu, budget: u64) -> Jit {
     let mut translator = eager();

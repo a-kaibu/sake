@@ -53,7 +53,6 @@ impl Exceptions {
     /// 状態語の並びのビット。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 状態語の並び (ビット 0 から 5) のビット @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub const fn bits(self) -> u16 {
@@ -63,7 +62,6 @@ impl Exceptions {
     /// 状態語の並びのビットから (下位 6 ビットだけを見る)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `bits` の下位 6 ビットの例外。上のビットは捨てる @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub const fn from_bits(bits: u16) -> Exceptions {
@@ -73,7 +71,6 @@ impl Exceptions {
     /// 両方の例外。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `self` と `other` のどちらかにある例外の全て @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub const fn with(self, other: Exceptions) -> Exceptions {
@@ -83,7 +80,6 @@ impl Exceptions {
     /// `other` の例外を全て含むか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `other` の例外が全て `self` にあるとき `true` @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub const fn contains(self, other: Exceptions) -> bool {
@@ -107,7 +103,6 @@ impl Precision {
     /// (checks/x86-oracle が確かめる)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 制御語のビット 8・9 が 0 なら単精度、2 なら倍精度、3 と予約の 1 なら拡張精度 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub const fn from_control(control: u16) -> Precision {
@@ -136,7 +131,6 @@ impl Rounding {
     /// 制御語の RC (ビット 10・11) から。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 制御語のビット 10・11 が 0 なら最も近い値、1 なら負の方向、2 なら正の方向、3 なら 0 の方向 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub const fn from_control(control: u16) -> Rounding {
@@ -151,7 +145,6 @@ impl Rounding {
     /// 符号 `negative` の値を、0 から遠ざかる方向へ丸めるか (方向つきの丸め)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 符号 `negative` の値の絶対値を大きくする方向の丸め (負の値の Down、正の値の Up) なら `true`
     pub(crate) const fn away(self, negative: bool) -> bool {
         match self {
@@ -177,7 +170,6 @@ impl Integer {
     /// (整数の不定値 = 最小の値、絶対値の上限 = 最小の値の絶対値)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: (幅の最小の値 = 整数の不定値、その絶対値)
     const fn range(self) -> (i64, u64) {
         match self {
@@ -231,21 +223,18 @@ pub struct Wrapped {
 
 impl Rounded {
     /// # 契約
-    /// - 前: なし
     /// - 後: 値 `value`、例外なし、切り上げていない
     const fn exact(value: F80) -> Rounded {
         Rounded { value, raised: Exceptions::NONE, up: false, wrapped: None }
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 不定値 (負の静かな NaN) と無効な演算、切り上げていない
     const fn invalid() -> Rounded {
         Rounded { value: F80::INDEFINITE, raised: Exceptions::INVALID, up: false, wrapped: None }
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 値・切り上げ・ずらした値は同じで、例外に `raised` を加えたもの
     const fn also(self, raised: Exceptions) -> Rounded {
         Rounded { value: self.value, raised: self.raised.with(raised), up: self.up, wrapped: self.wrapped }
@@ -282,7 +271,6 @@ impl F80 {
     /// メモリの 10 バイトから。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 先頭 8 バイトを仮数、後の 2 バイトを符号と指数 (どちらも小さい順) とする値。`to_bytes` の逆 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub fn from_bytes(bytes: [u8; 10]) -> F80 {
@@ -293,7 +281,6 @@ impl F80 {
     /// メモリの 10 バイト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 仮数 8 バイトの後に符号と指数 2 バイト (どちらも小さい順) @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub fn to_bytes(self) -> [u8; 10] {
@@ -305,7 +292,6 @@ impl F80 {
     /// 負か (符号ビット)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 符号ビット (ビット 15) が立っていれば `true` @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub const fn negative(self) -> bool {
@@ -315,7 +301,6 @@ impl F80 {
     /// 指数の欄。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 指数の欄 (符号を除く 15 ビット) @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub const fn exponent(self) -> u16 {
@@ -325,7 +310,6 @@ impl F80 {
     /// 値の種類。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 指数 0 は 0 か非正規化数、指数 0x7FFF で整数ビットありは無限大・静かな NaN・信号を出す NaN、整数ビットの無いそれ以外は受け付けない形、残りは正規化数 @test(exception_bits_and_fields_read_back_what_was_written) @test(add_is_commutative)
     #[must_use]
     pub const fn class(self) -> Class {
@@ -344,7 +328,6 @@ impl F80 {
     /// NaN か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 静かな NaN か信号を出す NaN のとき `true` @test(f64_round_trips)
     #[must_use]
     pub const fn is_nan(self) -> bool {
@@ -354,7 +337,6 @@ impl F80 {
     /// 符号を反転した値 (FCHS)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 仮数と指数は同じで、符号だけを反転した値 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub const fn neg(self) -> F80 {
@@ -364,7 +346,6 @@ impl F80 {
     /// 絶対値 (FABS)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 仮数と指数は同じで、符号が正の値 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
     pub const fn abs(self) -> F80 {
@@ -374,7 +355,6 @@ impl F80 {
     /// 符号・偏った指数・仮数から。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 符号 `negative`、指数 `exponent` の下位 15 ビット、仮数 `significand` の値
     const fn pack(negative: bool, exponent: u16, significand: u64) -> F80 {
         let sign: u16 = if negative { 0x8000 } else { 0 };
@@ -384,7 +364,6 @@ impl F80 {
     /// 無限大。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 符号 `negative` の無限大 (指数 0x7FFF、整数ビットだけの仮数)
     const fn infinity(negative: bool) -> F80 {
         F80::pack(negative, 0x7FFF, INTEGER)
@@ -393,7 +372,6 @@ impl F80 {
     /// 0。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 符号 `negative` の 0
     const fn zero(negative: bool) -> F80 {
         F80::pack(negative, 0, 0)
@@ -416,7 +394,6 @@ impl F80 {
     /// 静かにした NaN。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 仮数の静かな印 (ビット 62) を立てた値
     const fn quieted(self) -> F80 {
         F80 { significand: self.significand | QUIET, sign_exponent: self.sign_exponent }
@@ -425,7 +402,6 @@ impl F80 {
     /// 足し算 (`self + other`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `self + other` を精度 `precision` と方向 `rounding` で正しく丸めた値、起きた例外、切り上げたか @test(double_precision_matches_the_host) @test(add_is_commutative) @kani(f80_add_never_panics) @test(arithmetic)
     #[must_use]
     pub fn add(self, other: F80, precision: Precision, rounding: Rounding) -> Rounded {
@@ -435,7 +411,6 @@ impl F80 {
     /// 引き算 (`self - other`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `self - other` を精度 `precision` と方向 `rounding` で正しく丸めた値、起きた例外、切り上げたか。同じ符号の無限大の差は無効な演算 @test(double_precision_matches_the_host) @test(invalid_operations_give_the_negative_indefinite) @test(arithmetic)
     #[must_use]
     pub fn sub(self, other: F80, precision: Precision, rounding: Rounding) -> Rounded {
@@ -445,7 +420,6 @@ impl F80 {
     /// 掛け算。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `self × other` を精度と方向で正しく丸めた値、起きた例外、切り上げたか。無限大と 0 の積は無効な演算 @test(double_precision_matches_the_host) @test(add_is_commutative) @kani(f80_mul_never_panics) @test(arithmetic)
     #[must_use]
     pub fn mul(self, other: F80, precision: Precision, rounding: Rounding) -> Rounded {
@@ -475,7 +449,6 @@ impl F80 {
     /// 割り算 (`self / other`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `self ÷ other` を精度と方向で正しく丸めた値、起きた例外、切り上げたか。有限の値を 0 で割ると符号つきの無限大と 0 による除算、0/0 と ∞/∞ は無効な演算 @test(a_third_at_each_precision) @test(invalid_operations_give_the_negative_indefinite) @test(double_precision_matches_the_host) @kani(f80_div_never_panics) @test(arithmetic)
     #[must_use]
     pub fn div(self, other: F80, precision: Precision, rounding: Rounding) -> Rounded {
@@ -504,7 +477,6 @@ impl F80 {
     /// 平方根 (FSQRT)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 平方根を精度と方向で正しく丸めた値、起きた例外、切り上げたか。負の数 (-0 を除く) は無効な演算 @test(double_precision_matches_the_host) @test(invalid_operations_give_the_negative_indefinite) @kani(f80_sqrt_never_panics) @test(arithmetic)
     #[must_use]
     pub fn sqrt(self, precision: Precision, rounding: Rounding) -> Rounded {
@@ -542,7 +514,6 @@ impl F80 {
 /// 上位 64 ビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` の上位 64 ビット
 fn high(value: u128) -> u64 {
     low(value >> 64)
@@ -551,7 +522,6 @@ fn high(value: u128) -> u64 {
 /// 下位 64 ビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` の下位 64 ビット
 fn low(value: u128) -> u64 {
     let [a, b, c, d, e, f, g, h, ..] = value.to_le_bytes();
@@ -564,7 +534,6 @@ fn low(value: u128) -> u64 {
 /// (u128 の割り算は Kani では解けない大きさになる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (`dividend / divisor`、`dividend % divisor`)。`divisor` が 0 なら (0, 0)
 fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
     (dividend.checked_div(divisor).unwrap_or(0), dividend.checked_rem(divisor).unwrap_or(0))
@@ -574,7 +543,6 @@ fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
 /// 持たない)。Kani の証明では任意の値に置き換える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `n` の平方根の整数部 (根の平方は `n` 以下、根 + 1 の平方は `n` より大きい) @test(isqrt_is_the_floor_root)
 fn isqrt(n: u128) -> u128 {
     let mut rest = n;
@@ -599,7 +567,6 @@ fn isqrt(n: u128) -> u128 {
 /// 非正規化数のオペランドがあれば DE。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `a` か `b` が非正規化数なら DE、それ以外は例外なし
 fn denormal_operands(a: F80, b: F80) -> Exceptions {
     if a.class() == Class::Denormal || b.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE }
@@ -608,7 +575,6 @@ fn denormal_operands(a: F80, b: F80) -> Exceptions {
 /// 二つのオペランドの NaN の規則。どちらも数なら `None`。受け付けない形は無効な演算。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: どちらも NaN でも受け付けない形でもなければ `None`
 /// - 後: 受け付けない形があれば無効な演算と不定値。NaN があれば 8086 以降の規則で選んだ NaN を静かにした値と、SNaN があれば無効な演算
 fn nan_operands(a: F80, b: F80) -> Option<Rounded> {
@@ -639,7 +605,6 @@ fn nan_operands(a: F80, b: F80) -> Option<Rounded> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: `a + b` (`subtract` なら `a - b`) を精度と方向で正しく丸めた値、起きた例外、切り上げたか。厳密な 0 の和の符号は、負の方向の丸めのときだけ負
 fn add_sub(a: F80, b: F80, subtract: bool, precision: Precision, rounding: Rounding) -> Rounded {
     if let Some(special) = nan_operands(a, b) {

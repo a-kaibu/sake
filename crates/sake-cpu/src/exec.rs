@@ -55,7 +55,6 @@ impl MemFault {
     /// 書き込みの失敗にする (参照実行器と翻訳した実行の両方がこれを通す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `op` が読んで書き戻す命令で読み出しの失敗なら書き込みの失敗、他はそのまま @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
     pub const fn reported_for(self, op: crate::inst::Op) -> MemFault {
@@ -74,7 +73,6 @@ pub trait Bus {
     /// `addr` から `out` の長さだけ読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 範囲の一部でも読めないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
     /// - 後: `out` が `addr` からの内容
     /// - 変える: self, out
@@ -83,7 +81,6 @@ pub trait Bus {
     /// `addr` から `out` の長さだけ、命令として読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 範囲の一部でも命令として読めないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
     /// - 後: `out` が `addr` からの内容
     /// - 変える: self, out
@@ -92,7 +89,6 @@ pub trait Bus {
     /// `addr` から `data` を書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 範囲の一部でも書けないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
     /// - 後: `addr` からの内容が `data`
     /// - 変える: self
@@ -139,7 +135,6 @@ impl Gate {
     /// `addr` が範囲の中か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `first <= addr <= last` なら `true` @test(a_gate_stops_before_running_anything_there)
     #[must_use]
     pub const fn contains(self, addr: u32) -> bool {
@@ -177,7 +172,6 @@ impl Store {
     /// 書く (印の立つバイトの続きごとに一度)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 書けなければ `Fault` (それより前の続きは書いた後)
     /// - 後: `addr` から、印の立つ `bytes` を書いた
     /// - 変える: bus
@@ -205,7 +199,6 @@ impl Store {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: `addr` へ幅 `width` の `value` (小さい順) を書く書き込み
     fn value(addr: u32, width: Width, value: u32) -> Store {
         let mut bytes = [0; 32];
@@ -225,7 +218,6 @@ impl Store {
     /// `data` (32 バイトまで。超えた分は書かない) を `addr` から書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `addr` へ `data` の先頭 32 バイトまでを書く書き込み
     fn bytes(addr: u32, data: &[u8]) -> Store {
         let mut bytes = [0; 32];
@@ -265,14 +257,12 @@ impl Done {
     const NOTHING: Done = Done { store: None, saved: None, after: None };
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 書き込み `store` だけをして、後のトラップの無い完了
     const fn store(store: Option<Store>) -> Done {
         Done { store, saved: None, after: None }
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: FNSAVE・FXSAVE の像の書き込み `saved` だけをして、後のトラップの無い完了
     const fn saved(saved: Saved) -> Done {
         Done { store: None, saved: Some(saved), after: None }
@@ -295,7 +285,6 @@ struct Ctx<'a, B> {
 /// セグメントの基底を足す前の実効アドレス。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 基底 + 添字 × 2^scale + 変位 (32 ビットの番地なら 2^32、16 ビットなら 2^16 で回る)
 fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
     let base = mem.base.map_or(0, |reg| cpu.reg(reg));
@@ -304,7 +293,6 @@ fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: セグメント `seg` の基底 (平らなら 0、FS・GS はその基底)
 fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
     match seg {
@@ -315,7 +303,6 @@ fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: セグメントの基底 + 実効アドレス (2^32 で回る)
 fn address_of(cpu: &Regs, mem: MemRef) -> u32 {
     segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, mem))
@@ -323,7 +310,6 @@ fn address_of(cpu: &Regs, mem: MemRef) -> u32 {
 
 impl<B: Bus> Ctx<'_, B> {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 読めなければ `Fault`
     /// - 後: `addr` からの幅 `width` の値 (小さい順)
     /// - 変える: self.bus
@@ -342,7 +328,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// `addr` から `N` バイトを読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 読めなければ `Fault`
     /// - 後: `addr` からの `N` バイト
     /// - 変える: self.bus
@@ -354,7 +339,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: 命令の前の状態での、場所 `place` の幅 `width` の値
     /// - 変える: self.bus
@@ -367,7 +351,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: 即値ならその値、場所ならその幅 `width` の値
     /// - 変える: self.bus
@@ -382,7 +365,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 場所へ書く。レジスタなら `next` を変え、メモリなら書き込みを返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: レジスタへ書いたときは `None` (書き込みは無い)
     /// - 後: メモリなら、命令の前の状態で求めた番地へ幅 `width` の `value` を書く書き込み
     /// - 変える: self.next
@@ -397,7 +379,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 命令の後のフラグに `update` を適用し、未定義のビットを加えた
     /// - 変える: self.next, self.undefined
     fn flags(&mut self, update: Update) {
@@ -406,7 +387,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 命令の前の CF
     fn carry(&self) -> bool {
         self.old.flags.any(Flags::CF)
@@ -415,7 +395,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// スタックへ積む書き込みを作り、ESP を進める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ESP を 4 減らし、新しい ESP へ `value` を書く書き込み
     /// - 変える: self.next
     fn push(&mut self, value: u32) -> Store {
@@ -427,7 +406,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// スタックから下ろし、ESP を進める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スタックの先頭を読めなければ `Fault`
     /// - 後: スタックの先頭の値を返し、ESP を 4 増やした
     /// - 変える: self.bus, self.next
@@ -440,7 +418,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 即値の回数か、命令の前の CL
     fn count(&self, count: Count) -> u32 {
         match count {
@@ -450,7 +427,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 間接の分岐先を読めなければ `Fault`
     /// - 後: 分岐先のアドレス
     /// - 変える: self.bus
@@ -467,7 +443,6 @@ impl<B: Bus> Ctx<'_, B> {
 /// EIP の命令を、読める範囲で読む。読めた数と、途中で失敗したならその失敗を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `eip` から読めた最大 15 バイト、その数、途中で読めなくなったならその失敗
 /// - 変える: bus
 fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
@@ -492,7 +467,6 @@ fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
 /// 理由 (状態は変えない) を返す。コンパイラも、翻訳する命令をここで読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めなければ `Fault`、15 バイトを超えれば `Trap(TooLong)`、扱わない命令は `Unsupported`、定義されていない命令は `Trap(InvalidOpcode)`
 /// - 後: `eip` の命令の解読 @test(unsupported_and_undefined_instructions_are_different) @test(an_instruction_longer_than_fifteen_bytes_is_refused) @test(fetching_past_the_end_of_memory_faults_as_execute)
 /// - 変える: bus
@@ -516,7 +490,6 @@ pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, 
 /// それ以外のトラップでは、命令は完了している。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 止まる理由 (fault、扱わない命令、CPU の例外、ソフトウェア割り込み、一命令ごとのトラップ)
 /// - 後: 命令を一つ (文字列命令では一回の繰り返し) 実行し、書き込みは他の全ての読み出しの後に一度だけ行い、未定義にしたフラグのビットを返す @test(the_reference_interpreter_matches_the_real_cpu) @test(a_faulting_store_changes_nothing) @test(push_and_pop_move_the_stack_by_four)
 /// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
@@ -577,7 +550,6 @@ pub fn step<B: Bus>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
 /// 命令の前の状態のまま止まったものは 0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 命令の後のトラップなら 1、命令の前の状態のまま止まったものは 0 @test(the_budget_counts_instructions_and_rep_iterations)
 #[must_use]
 pub const fn completed(exit: Exit) -> u64 {
@@ -596,7 +568,6 @@ pub const fn completed(exit: Exit) -> u64 {
 /// `gate` があれば、EIP がその範囲に入った時点で、その命令を読まずに止まる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 境界 `gate` に入るか (その命令を読まずに)、`budget` 個の命令を完了するか、命令が止まるまで実行し、止まった理由と完了した命令の数 @test(a_gate_stops_before_running_anything_there) @test(the_budget_counts_instructions_and_rep_iterations) @test(the_reference_interpreter_matches_the_real_cpu)
 /// - 変える: bus, cpu.regs, cpu.fpu, cpu.sse
 pub fn run<B: Bus>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Ran {

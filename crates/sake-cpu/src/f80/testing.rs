@@ -5,7 +5,6 @@ use super::F80;
 /// f64 の値と等しい 80 ビットの値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` と等しい 80 ビットの値 @test(trig_matches_the_host_libm_within_an_ulp)
 pub(super) fn of(value: f64) -> F80 {
     F80::from_f64_bits(value.to_bits()).value
@@ -14,7 +13,6 @@ pub(super) fn of(value: f64) -> F80 {
 /// f64 の順序で何個離れているか (同じ符号の有限の値)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 符号が違えば等しいときだけ 0 で他は最大、同じ符号ならビットの並びの差 @test(trig_matches_the_host_libm_within_an_ulp)
 pub(super) fn apart(a: f64, b: f64) -> u64 {
     if a.is_sign_negative() != b.is_sign_negative() {
@@ -26,7 +24,6 @@ pub(super) fn apart(a: f64, b: f64) -> u64 {
 /// 丸めた結果を、最も近い f64 にした値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値を最も近い f64 へ丸めた値 @test(math_matches_the_host_libm_within_an_ulp)
 pub(super) fn f64_of(value: super::Rounded) -> f64 {
     f64::from_bits(value.value.to_f64_bits(super::Rounding::Nearest).0)

@@ -45,7 +45,6 @@ enum Target {
 /// ハンドルの指すファイル。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ファイルを指すハンドルの登録が無ければ `state` の失敗。コンソールのハンドルと、読み書きの途中のファイルは `Unsupported`
 /// - 後: ファイルなら `Target::File`、イベント・スレッド・mutex・無効なハンドルなら `Target::Fail(ERROR_INVALID_HANDLE)` @test(sake::guests seek::the_default_host_matches_windows)
 fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Target, End> {
@@ -66,7 +65,6 @@ fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
 /// 32 ビットの二つの半分を 64 ビットにする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `high` を上の 32 ビット、`low` を下の 32 ビットにした値 @test(sake::guests seek::the_default_host_matches_windows)
 fn join(low: u32, high: u32) -> u64 {
     u64::from(high) << 32 | u64::from(low)
@@ -75,7 +73,6 @@ fn join(low: u32, high: u32) -> u64 {
 /// 64 ビットを下と上の 32 ビットに分ける。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 下と上の 32 ビット。`join(split(v)) == v` @test(sake::guests seek::the_default_host_matches_windows)
 fn split(value: u64) -> (u32, u32) {
     let low = u32::try_from(value & 0xFFFF_FFFF).unwrap_or(u32::MAX);
@@ -86,7 +83,6 @@ fn split(value: u64) -> (u32, u32) {
 /// 位置を動かし、新しい位置の下の半分を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
 /// - 後: 新しい位置が 0 以上で (上の半分の指し先が無ければ 4 GiB 未満で) あれば位置を動かし、下の半分を返す (最後のエラーは、下の半分が INVALID_SET_FILE_POINTER と同じ値のときだけ 0 にし、他は変えない)。そうでなければ位置を動かさず INVALID_SET_FILE_POINTER と最後のエラー @test(sake::guests seek::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -143,7 +139,6 @@ fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high_at, meth
 /// ファイルの長さ。扱えないハンドルならゲストへの失敗。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`target`] の拒むもの
 /// - 後: ファイルの、全てのハンドルで共有する長さ。ファイルでないハンドルは `Err(ERROR_INVALID_HANDLE)` @test(sake::guests seek::the_default_host_matches_windows)
 fn length(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<u64, WinError>, End> {
@@ -156,7 +151,6 @@ fn length(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
 /// 長さの下の半分を返し、上の半分を書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
 /// - 後: 長さの下の半分を返し、指し先があれば上の半分を書く (最後のエラーは変えない)。ファイルでなければ INVALID_FILE_SIZE と ERROR_INVALID_HANDLE @test(sake::guests seek::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -180,7 +174,6 @@ fn get_file_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, high_at): (u32, u32))
 /// 長さを 64 ビットで書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
 /// - 後: 長さを書いて TRUE を返す (最後のエラーは変えない)。ファイルでなければ FALSE と ERROR_INVALID_HANDLE @test(sake::guests seek::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -200,7 +193,6 @@ fn get_file_size_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, size_at): (u32, u3
 /// ハンドルの種類。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ゲストのメモリを扱えないこと
 /// - 後: ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE、他のハンドル (イベント・スレッド・無効なハンドル) は FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE @test(sake::guests seek::the_default_host_matches_windows)
 /// - 変える: ctx

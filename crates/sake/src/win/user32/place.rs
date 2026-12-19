@@ -48,7 +48,6 @@ const WM_STYLECHANGED: u32 = 0x007D;
 const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでない、HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
 /// - 後: 移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE。見せた後の WM_DWMNCRENDERINGCHANGED をスレッドへ積む @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -102,7 +101,6 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無いウィンドウなら `End`
 /// - 後: 見えれば TRUE、隠れていれば FALSE
 /// - 変える: なし
@@ -113,7 +111,6 @@ fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無いウィンドウなら `End`
 /// - 後: ウィンドウは最大化できない (WS_MAXIMIZE を持たない) ので FALSE
 /// - 変える: なし
@@ -124,7 +121,6 @@ fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End>
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 親も持ち主も持つウィンドウは作れないので、あるウィンドウには NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL
 /// - 変える: ctx
@@ -141,7 +137,6 @@ fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End
 /// WM_STYLECHANGED を送る)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 今と違う様式なら `End`
 /// - 後: WM_STYLECHANGING と WM_STYLECHANGED (GWL_STYLE、前と後の様式) を送る列を始め、前の様式を返す @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx

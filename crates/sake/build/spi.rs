@@ -38,7 +38,6 @@ const FIRST_ACTION: u32 = 0x68;
 /// guest/spifirst.golden の `NAME.error=E` の E。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 行が無いか 16 進でなければ `Err`
 /// - 後: その最後のエラー
 fn first_error(golden: &str, name: &str) -> Result<u32, String> {
@@ -56,7 +55,6 @@ struct Line {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書き方の違う行なら `Err`
 /// - 後: 名前と、操作・答え・最後のエラー・書いた語
 fn parse(line: &str) -> Result<(String, Line), String> {
@@ -69,14 +67,12 @@ fn parse(line: &str) -> Result<(String, Line), String> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 1234 なら "None"、他は `Some(WinError(E))`
 fn effect(error: u32) -> String {
     if error == MARK { "None".to_owned() } else { format!("Some(WinError({error:#x}))") }
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 語の並びの Rust の配列の中身
 fn words(words: &[u32]) -> String {
     words.iter().map(|word| format!("{word:#x}")).collect::<Vec<String>>().join(", ")
@@ -85,7 +81,6 @@ fn words(words: &[u32]) -> String {
 /// guest/spi.golden から表を作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 行の書き方の違い、モジュールの説明の確かめに合わない行、欠けた行なら `Err`
 /// - 後: `SPI_SIMPLE`・`SPI_FIRST`・`SPI_PARAMS`・`SPI_FLAGS`・`SPI_NULLS` と構造の中身の定数の Rust のソース
 pub fn system_parameters(golden: &str, first_golden: &str) -> Result<String, String> {
@@ -186,7 +181,6 @@ pub fn system_parameters(golden: &str, first_golden: &str) -> Result<String, Str
 /// NONCLIENTMETRICSA の行を確かめ、344 バイトの中身の行を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: モジュールの説明の nonclient の行の確かめに合わなければ `Err`
 /// - 後: nonclient.344 の行
 fn nonclient<'a>(lines: &'a BTreeMap<String, Line>, order: &[String]) -> Result<&'a Line, String> {

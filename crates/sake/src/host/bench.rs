@@ -44,7 +44,6 @@ pub struct Driver {
 /// ミリ秒の長さ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `count` ミリ秒 (u64 のナノ秒の上限で止まる) @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
 const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
@@ -54,7 +53,6 @@ impl Driver {
     /// 見せた画面のクライアントの左上を覚える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 次のクリックの位置の起点を `frame` の左上にする @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
     /// - 変える: self.left, self.top
     pub fn frame(&mut self, frame: &Frame) {
@@ -65,7 +63,6 @@ impl Driver {
     /// ゲストの書いた文字を読む。`BENCH-WAIT` の行が終われば、クリックを積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 改行で終わった `BENCH-WAIT <番号> [何]` の行ごとに、時刻 `now` から 100 ms (`idle` は 3 秒) の後の移動と押し、その 50 ms の後の離しを積む。他の行と、4096 バイトを超える行は読み捨てる @test(any_split_of_the_output_gives_the_same_clicks)
     /// - 変える: self.line, self.skipping, self.pending, self.ended
     pub fn write(&mut self, now: Instant, bytes: &[u8]) {
@@ -117,7 +114,6 @@ impl Driver {
     /// 時刻 `now` までに届くクリックの出来事を一つ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 時刻 `now` までに届く出来事が無ければ `None` で何も変えない
     /// - 後: 時刻 `now` までに届く一番早い出来事を取り出す @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
     /// - 変える: self.pending
@@ -129,7 +125,6 @@ impl Driver {
     /// 次のクリックの出来事の時刻。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 積んだ出来事が無ければ `None`
     /// - 後: 次の出来事の時刻 @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
     #[must_use]
@@ -140,7 +135,6 @@ impl Driver {
     /// `BENCH-END` の行を読んだか (台本が終わった)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 改行で終わった `BENCH-END` の行を読んだなら真 @test(the_command_ends_a_bench_run_at_its_end_line)
     #[must_use]
     pub const fn ended(&self) -> bool {
@@ -150,7 +144,6 @@ impl Driver {
     /// 積んだクリックの出来事 (届く順)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: まだ届けていない出来事と時刻 (届く順) @test(any_split_of_the_output_gives_the_same_clicks)
     #[must_use]
     pub const fn pending(&self) -> &Pending {

@@ -26,7 +26,6 @@ impl Ring {
     /// 容量 `capacity` バイト、無音のバイト `silence` の列。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 容量 `capacity` バイト、無音のバイト `silence` の空の列 (数えた量は 0) @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub fn new(capacity: usize, silence: u8) -> Ring {
@@ -36,7 +35,6 @@ impl Ring {
     /// 容量。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 容量 @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub fn capacity(&self) -> usize {
@@ -46,7 +44,6 @@ impl Ring {
     /// 入っているバイト数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 入っているバイト数 (容量以下) @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub const fn len(&self) -> usize {
@@ -56,7 +53,6 @@ impl Ring {
     /// 空か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 空か @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub const fn is_empty(&self) -> bool {
@@ -66,7 +62,6 @@ impl Ring {
     /// 無音で埋めたバイト数の合計。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 無音で埋めたバイト数の合計 @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub const fn underrun(&self) -> u64 {
@@ -76,7 +71,6 @@ impl Ring {
     /// 溢れて捨てたバイト数の合計。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 溢れて捨てたバイト数の合計 @test(the_ring_is_a_bounded_queue)
     #[must_use]
     pub const fn dropped(&self) -> u64 {
@@ -86,7 +80,6 @@ impl Ring {
     /// 末尾へ積む。入らない分は捨てて数え、積んだバイト数を返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 空きに収まる分だけ末尾へ積み、残りは捨てて数え、積んだバイト数を返す @test(the_ring_is_a_bounded_queue)
     /// - 変える: self.bytes, self.dropped, self.len
     pub fn push(&mut self, data: &[u8]) -> usize {
@@ -107,7 +100,6 @@ impl Ring {
     /// 先頭から `out` を埋める (callback の側)。足りない分は無音にして数える。確保しない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 先頭から `out` を埋め、足りない分は無音にして数える。確保しない @test(pulling_does_not_allocate)
     /// - 変える: out, self.len, self.read, self.underrun
     pub fn pull(&mut self, out: &mut [u8]) {

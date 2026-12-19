@@ -9,7 +9,6 @@ use crate::win::gdi32::Gdi;
 /// 実機で測った規則 (guest/gdiline.golden): 逆転は正規化し、中は右と下の縁だけを除く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 枠をペンの色・中をブラシで塗って TRUE。DC が NULL なら FALSE
 /// - 変える: ctx
@@ -56,7 +55,6 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
 
 /// Arc・Chord・Pie の共通の描画。kind は 0 が弧だけ、1 が弦、2 が中心への扇。
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
 /// - 後: 弧・弦・扇を描いて TRUE。NULL の DC なら FALSE @test(sake::guests gdiarc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -103,7 +101,6 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args
 /// GDI の Arc: 楕円の弧をペンで引く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
 /// - 後: 弧を引いて TRUE。NULL の DC なら FALSE
 /// - 変える: ctx
@@ -118,7 +115,6 @@ pub(in crate::win::gdi32) fn arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, rig
 /// 通常の LineTo と反対側へ丸める。位置は終点の交わりを切り捨てた整数 (guest/gdiarc.golden)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
 /// - 後: 線と弧を引いて位置を終点にして TRUE。NULL の DC なら FALSE
 /// - 変える: ctx
@@ -164,7 +160,6 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
 /// GDI の Chord: 楕円の弧と弦で囲んだ中を塗り、輪郭をペンで引く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
 /// - 後: 測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
 /// - 変える: ctx
@@ -176,7 +171,6 @@ pub(in crate::win::gdi32) fn chord(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, r
 /// GDI の Pie: 楕円の弧と中心への線で囲んだ中を塗り、輪郭をペンで引く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
 /// - 後: 測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
 /// - 変える: ctx
@@ -206,7 +200,6 @@ pub(super) fn ellipse_inset_floor(value: i64, divisor: i64) -> i64 {
 /// 符号つきの幅の制御点の距離。`up` なら正の側で天井にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 幅を 6 で割る距離の符号つきの丸め
 /// - 変える: なし
@@ -219,7 +212,6 @@ pub(super) fn ellipse_signed_inset(value: i64, up: bool) -> i64 {
 /// i64 の下位 32 ビットを i32 のビット列として読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 32 ビットに折り返した値
 /// - 変える: なし
 /// - 失敗: 何も変えない
@@ -487,7 +479,6 @@ pub(super) fn paint_fixed_polyline(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, 
 /// - DC が NULL なら FALSE。幅か高さが 0 でも TRUE。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で中を塗り枠を引いて TRUE。DC が NULL なら FALSE
 /// - 変える: ctx
@@ -537,7 +528,6 @@ pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top,
 /// 角は中点楕円の外側の弧、まっすぐな辺はその間を結ぶ (guest/gdiround.golden)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で中を塗り枠を引いて TRUE。DC が NULL なら FALSE。角が 0x0 なら Rectangle と同じ
 /// - 変える: ctx

@@ -31,7 +31,6 @@ impl Spread {
     /// 値の並びの要約。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 数と、小さい順に並べた順位 ⌈n/2⌉・⌈0.95n⌉ の値と最大。空なら全て 0。p50 <= p95 <= max @test(any_values_give_an_ordered_spread)
     #[must_use]
     pub fn of(values: &[u64]) -> Spread {
@@ -75,7 +74,6 @@ impl Experience {
     /// 記録 `profile` の時系列から計算する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 上の表の指標。時系列は記録の順 (起きた順) に読む @test(input_latency_is_measured_to_the_next_frame) @test(the_experience_reports_peaks_and_gaps)
     #[must_use]
     pub fn of(profile: &Profile) -> Experience {
@@ -85,7 +83,6 @@ impl Experience {
     /// 時系列 `timeline` (起きた順) から計算する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: Experience::of と同じ @test(input_latency_is_measured_to_the_next_frame)
     #[must_use]
     pub fn of_timeline(timeline: &[Timed]) -> Experience {

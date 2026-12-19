@@ -29,7 +29,6 @@ const PM_NOYIELD: u32 = 0x0002;
 /// `thread` の列を、無ければ作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 起こす合図を作れなければ `End` で何も変えない
 /// - 後: `thread` のメッセージの列がある (無ければ起こす合図とともに作る)
 /// - 変える: env, user
@@ -46,7 +45,6 @@ pub(crate) fn ensure_queue(user: &mut User, process: ProcessId, env: &mut Env<'_
 /// 文脈の DLL の `thread` の列を、無ければ作る ([`ensure_queue`])。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`ensure_queue`] の拒むもの
 /// - 後: `thread` のメッセージの列がある @test(the_gui_scenario_matches_windows)
 /// - 変える: ctx
@@ -59,7 +57,6 @@ pub(crate) fn ensure_queue_in(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> 
 /// `thread` の列を貸す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 列が無ければ `End` (先に [`ensure_queue`] で作る)
 /// - 後: `thread` のメッセージの列を貸す
 /// - 変える: user
@@ -71,7 +68,6 @@ pub(crate) fn queue(user: &mut User, thread: ThreadId) -> Result<&mut Queue, End
 /// `thread` の列へ積み、待っている GetMessageA へ知らせる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 列を作れない、または合図を送れなければ `End`
 /// - 後: `thread` の列の投函へ積み、待っている GetMessageA へ合図を送る
 /// - 変える: env, user
@@ -89,7 +85,6 @@ pub(crate) fn post(user: &mut User, process: ProcessId, env: &mut Env<'_>, threa
 /// GetMessageA・PeekMessageA の hwnd を選び方にする。無効なウィンドウなら `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無効なウィンドウなら `None`
 /// - 後: GetMessageA・PeekMessageA の hwnd の選び方 (0 は全て、-1 はスレッドだけ、他はそのウィンドウ)
 fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
@@ -101,7 +96,6 @@ fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: HWND_BROADCAST、または別のスレッドのウィンドウなら `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す
 /// - 変える: ctx
@@ -123,7 +117,6 @@ pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 別のスレッドのウィンドウなら `End`
 /// - 後: WM_SETTEXT (0、文字列) を送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE
 /// - 変える: ctx
@@ -141,7 +134,6 @@ pub(super) fn set_window_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, text): (u32,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: HWND_BROADCAST、または投函できないメッセージなら `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ積んで TRUE
 /// - 変える: ctx
@@ -173,7 +165,6 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 列を作れない、または合図を送れなければ `End`
 /// - 後: 呼んだスレッドの列に WM_QUIT の印 (`code`) を立て、合図を送って 0
 /// - 変える: ctx
@@ -189,7 +180,6 @@ pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (u32,)) ->
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: PM_QS_* の指定、または取り出せなければ `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0
 /// - 変える: ctx
@@ -205,7 +195,6 @@ pub(super) fn peek_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, las
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 取り出せなければ `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で -1。そうでなければ取り出す (無ければ待つ)
 /// - 変える: ctx
@@ -219,7 +208,6 @@ pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last
 /// GetMessageA の取り出し (待ちが解けた後も)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 取り出せなければ `End`
 /// - 後: GetMessageA の取り出し (待ちが解けた後も)
 /// - 変える: ctx
@@ -231,7 +219,6 @@ pub(crate) fn retrieve(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, msg: Va, f
 /// ゲストの番地 `msg` の MSG を読む。読めなければ、呼び出しの例外の答え。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: ゲストの番地 `msg` の MSG。読めなければ access violation の答え
 /// - 変える: ctx
@@ -246,7 +233,6 @@ pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<M
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 登録していない TIMERPROC の WM_TIMER、または別のスレッドのウィンドウなら `End`
 /// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す。MSG を読めなければ access violation
 /// - 変える: ctx
@@ -282,7 +268,6 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) ->
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 別のスレッドのウィンドウ、ウィンドウのタイマの番号 0、またはタイマを覚えられなければ `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければタイマを置いて (同じ番号は置き直して) その番号
 /// - 変える: ctx
@@ -308,7 +293,6 @@ pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_add
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。タイマがあれば消して TRUE、無ければ最後のエラーを変えずに FALSE
 /// - 変える: ctx

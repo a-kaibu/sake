@@ -31,7 +31,6 @@ const fn times<const TIMES: u32>() -> NonZeroU32 {
 /// 固定費 (遅延したフラグの関数を作る仕事などを含む)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: EAX (0) を終了コードにして ExitProcess を呼ぶだけの実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn empty() -> Vec<u8> {
@@ -51,7 +50,6 @@ pub fn empty() -> Vec<u8> {
 /// ```
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 上の繰り返しを TIMES 回行い、EAX を終了コードにして ExitProcess を呼ぶ実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn ram_loop<const TIMES: u32>() -> Vec<u8> {
@@ -89,7 +87,6 @@ pub fn ram_loop<const TIMES: u32>() -> Vec<u8> {
 /// ```
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 上の計算を TIMES 回行い、和の平方根の整数を終了コードにして ExitProcess を呼ぶ実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn float_loop<const TIMES: u32>() -> Vec<u8> {
@@ -135,7 +132,6 @@ pub fn float_loop<const TIMES: u32>() -> Vec<u8> {
 /// ```
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 上の計算を TIMES 回行い、和の平方根の整数 ([`float_loop`] と同じ値) を終了コードにして ExitProcess を呼ぶ実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn sse_loop<const TIMES: u32>() -> Vec<u8> {
@@ -183,7 +179,6 @@ pub fn sse_loop<const TIMES: u32>() -> Vec<u8> {
 /// ```
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 上の計算を TIMES 回行い、和 (約 4 * TIMES) の平方根を丸めた整数を終了コードにして ExitProcess を呼ぶ実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn packed_loop<const TIMES: u32>() -> Vec<u8> {
@@ -222,7 +217,6 @@ pub const PACKED_BODY: [u8; 28] = [
 /// 状態を読むだけの API (GetLastError と GetCurrentThreadId) を `TIMES` 回呼ぶ実行ファイル。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 二つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn api_loop<const TIMES: u32>() -> Vec<u8> {
@@ -233,7 +227,6 @@ pub fn api_loop<const TIMES: u32>() -> Vec<u8> {
 /// 対応が変わっても、コードの頁の対応は変わらないので、翻訳したブロックは捨てない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 確保と解放を TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn alloc_loop<const TIMES: u32>() -> Vec<u8> {
@@ -250,7 +243,6 @@ pub fn alloc_loop<const TIMES: u32>() -> Vec<u8> {
 /// `C:\written.txt` を作って 16 バイト書いて閉じるのを `TIMES` 回繰り返す実行ファイル。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 作る・書く・閉じるを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn write_loop<const TIMES: u32>() -> Vec<u8> {
@@ -268,7 +260,6 @@ pub fn write_loop<const TIMES: u32>() -> Vec<u8> {
 /// `C:\written.txt` を作り、確保した `SIZE` バイトを一度の WriteFile で書いて閉じる実行ファイル。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: sake_testkit::synth::writer(SIZE) @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn writer<const SIZE: u32>() -> Vec<u8> {

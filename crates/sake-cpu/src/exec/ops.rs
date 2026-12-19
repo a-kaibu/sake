@@ -9,7 +9,6 @@ use super::{Bus, Ctx, Done, Exit, Store, segment_base};
 impl<B: Bus> Ctx<'_, B> {
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: ビット検査 (BT・BTS・BTR・BTC): CF に選んだビットを入れ、書き換える形なら書き換えた値の書き込みを返す。メモリが相手でレジスタのビット番号なら、符号つきの番号が指す語を読む
     /// - 変える: self.next, self.undefined, self.bus
@@ -41,7 +40,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 文字列命令の一回ぶん。繰り返しが残っていれば EIP を命令の先頭へ戻す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: 文字列命令の一回ぶん: 値を移す・比べる・積み、ESI・EDI (16 ビットの番地なら SI・DI) を DF の向きへ進め、繰り返しなら ECX (CX) を減らし、続けるなら EIP を命令の先頭へ戻す。REP で ECX (CX) が 0 なら何もしない
     /// - 変える: self.next, self.undefined, self.bus

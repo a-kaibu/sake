@@ -4,7 +4,6 @@ use super::*;
 
 impl Namespace for FakeHost {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 根かディレクトリは IsDirectory。無いファイルで、親がディレクトリでなければ PathNotFound、作らない指定なら NotFound。あるファイルを新しく作る指定なら AlreadyExists @test(the_fake_host_follows_the_model)
     /// - 後: 無ければ空のファイルを作り、切り詰める指定なら空にして、開くたびに違う識別で開き、在ったかと長さを返す @test(the_fake_host_follows_the_model)
     /// - 変える: self.files, self.spelled, self.next_token, self.open
@@ -44,7 +43,6 @@ impl Namespace for FakeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 名前の無い道筋は AccessDenied、親がディレクトリでなければ PathNotFound。作るものが既にあれば AlreadyExists。消すものが無ければ NotFound、ファイルを消す先がディレクトリなら IsDirectory、ディレクトリを消す先がファイルなら NotDirectory、空でなければ NotEmpty @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 後: ディレクトリを作るか、ファイルか空のディレクトリを消す。ファイルを消したら、その上のディレクトリは残す @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 変える: self.files, self.directories, self.spelled
@@ -87,7 +85,6 @@ impl Namespace for FakeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ファイルなら `NotDirectory`、無いディレクトリは親がディレクトリなら `NotFound`、でなければ `PathNotFound`
     /// - 後: すぐ下のファイル (長さも) とディレクトリ (作ったものと、より下のものの途中にあるもの) の、置いたときの綴りの名前の順 @test(listings_agree_between_the_native_and_fake_hosts)
     /// - 変える: なし
@@ -127,7 +124,6 @@ impl Namespace for FakeHost {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: そのファイルを閉じる (知らない識別なら何もしない) @test(the_fake_host_follows_the_model)
     /// - 変える: self.open
     fn close(&mut self, file: FileToken) {

@@ -38,7 +38,6 @@ pub const CS_OWNDC: u32 = 0x0020;
 /// 作る)。CS_OWNDC でなければ `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC を作れなければ `Limit(Objects)`
 /// - 後: CS_OWNDC のクラスのウィンドウなら、描ける範囲を `system` にしたそのウィンドウの DC (選んだものと原点は前のまま)。他は `None` @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -77,7 +76,6 @@ pub type Dcs = BTreeMap<Hgdi, WindowDc>;
 /// 描いたウィンドウの面をホストへ見せる (前に見せてから描いていなければ何もしない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 前に見せてから描いていれば、ウィンドウの面の画面をホストへの出力に足し、描いた印を消す。描いていなければ何もしない @test(the_gui_scenario_matches_windows)
 /// - 変える: env, user
 pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
@@ -95,7 +93,6 @@ pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
 /// ウィンドウの面の画面。大きさが無ければ `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 面の大きさが無ければ `None`
 /// - 後: クライアントの位置と大きさ、時刻 `now`、大きさに合わせた画素のウィンドウの画面
 fn frame(window: &Window, hwnd: Hwnd, now: kome::Instant) -> Option<Frame> {
@@ -106,7 +103,6 @@ fn frame(window: &Window, hwnd: Hwnd, now: kome::Instant) -> Option<Frame> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無いウィンドウ、別のスレッドのウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
 /// - 後: hWnd が NULL なら画面の DC を作って返す。他はクライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC のクラスならウィンドウの持つ DC を返す @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -131,7 +127,6 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: GetDC で得ていない、BeginPaint の、または別のウィンドウの DC なら `End`
 /// - 後: 画面の DC (hWnd が NULL) なら消して TRUE。他は DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -183,7 +178,6 @@ pub struct Painting {
 /// 呼んだスレッドのウィンドウ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無いウィンドウか、別のスレッドのウィンドウなら `End`
 /// - 後: 呼んだスレッドのウィンドウである
 /// - 失敗: 何も変えない
@@ -197,7 +191,6 @@ fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End>
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
 /// - 後: 更新の領域を空にしてその領域だけへ描く DC を作り、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める
 /// - 変える: ctx
@@ -236,7 +229,6 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
 /// BeginPaint の終わり: PAINTSTRUCT を書いて DC を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: PAINTSTRUCT の先頭 (DC、消していない印、更新の矩形) を書いて DC を返す。書けなければ access violation
 /// - 変える: ctx
@@ -255,7 +247,6 @@ pub(super) fn begin_paint_done(ctx: &mut Ctx<'_, '_, User>, painting: Painting) 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでない、または BeginPaint で得たそのウィンドウの DC でなければ `End`
 /// - 後: PAINTSTRUCT の DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さずに描ける範囲をクライアントの全体へ戻す。読めなければ access violation @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -292,7 +283,6 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 全てのウィンドウ、呼んだスレッドのでない、または隠れたウィンドウなら `End`
 /// - 後: 矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation
 /// - 変える: ctx
@@ -327,7 +317,6 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 呼んだスレッドのウィンドウでなければ `End`
 /// - 後: 見えていて更新の領域があれば WM_PAINT を直に送ってから TRUE、なければそのまま TRUE
 /// - 変える: ctx

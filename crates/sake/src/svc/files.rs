@@ -41,7 +41,6 @@ impl OpenFile {
     /// ホストでの識別。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いたときのホストでの識別 @test(open_files_follow_the_model)
     #[must_use]
     pub const fn token(&self) -> FileToken {
@@ -51,7 +50,6 @@ impl OpenFile {
     /// 読めるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 読むために開いたか @test(open_files_follow_the_model)
     #[must_use]
     pub const fn readable(&self) -> bool {
@@ -61,7 +59,6 @@ impl OpenFile {
     /// 書けるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 書くために開いたか @test(open_files_follow_the_model)
     #[must_use]
     pub const fn writable(&self) -> bool {
@@ -71,7 +68,6 @@ impl OpenFile {
     /// 次に読み書きする位置。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 次に読み書きする位置 @test(open_files_follow_the_model)
     #[must_use]
     pub const fn position(&self) -> u64 {
@@ -81,7 +77,6 @@ impl OpenFile {
     /// 終端していない要求があるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 終端していない要求が一つ以上あるか @test(open_files_follow_the_model)
     #[must_use]
     pub const fn busy(&self) -> bool {
@@ -91,7 +86,6 @@ impl OpenFile {
     /// 転送したバイト数だけ位置を進める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 位置が `by` だけ進む (u64 の上限で止まる) @test(advancing_saturates)
     /// - 変える: self.position
     pub const fn advance(&mut self, by: u64) {
@@ -112,7 +106,6 @@ impl Files {
     /// `path` を `read`・`write`・`share` で開くと、既に開いているものと共有の条件が衝突するか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ゲストが閉じていない同じ道筋のどれかについて、求めるアクセスをそれが許さないか、それのアクセスを `share` が許さないか @test(open_files_follow_the_model)
     #[must_use]
     pub fn conflicts(&self, path: &HostPath, read: bool, write: bool, share: Share) -> bool {
@@ -124,7 +117,6 @@ impl Files {
     /// ゲストが閉じていない、`path` を開いたものの共有の条件。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ゲストが閉じていない同じ道筋の開いたもの全ての共有の条件 (無ければ空) @test(open_files_follow_the_model)
     #[must_use]
     pub fn shares(&self, path: &HostPath) -> Vec<Share> {
@@ -140,7 +132,6 @@ impl Files {
     /// 開いたファイルを登録する。`len` は開いた後のホストでの長さ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 新しい鍵で、位置 0、未完了の要求 0 の開いたファイルを登録し、その道筋の長さを `len` にして鍵を返す @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.next, self.open
     pub fn insert(&mut self, token: FileToken, path: HostPath, read: bool, write: bool, share: Share, len: u64) -> FileKey {
@@ -154,7 +145,6 @@ impl Files {
     /// 開いているファイルの今の長さ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ゲストが閉じたか無い鍵なら `None`
     /// - 後: そのファイルの道筋の今の長さ @test(open_files_follow_the_model)
     #[must_use]
@@ -165,7 +155,6 @@ impl Files {
     /// 次に読み書きする位置を変える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ゲストが閉じていなければ位置を `position` にする。他は何もしない @test(open_files_follow_the_model)
     /// - 変える: self.open
     pub fn seek(&mut self, key: FileKey, position: u64) {
@@ -177,7 +166,6 @@ impl Files {
     /// ゲストがまだ閉じていないファイル。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ゲストが閉じたか無い鍵なら `None`
     /// - 後: そのファイル @test(open_files_follow_the_model)
     #[must_use]
@@ -188,7 +176,6 @@ impl Files {
     /// 未完了の要求を一つ数える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 表にあれば未完了の要求を一つ足す (閉じられていても数える) @test(open_files_follow_the_model)
     /// - 変える: self.open
     pub fn begin(&mut self, key: FileKey) {
@@ -201,7 +188,6 @@ impl Files {
     /// 他に要求が無ければホストでも閉じる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、書き込みなら道筋の長さを位置まで伸ばす。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
@@ -218,7 +204,6 @@ impl Files {
     /// ゲストがファイルを閉じた。未完了の要求が終わるまで、ホストのファイルは開いたままにする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ゲストが閉じた印を付け、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, storage
     pub fn close(&mut self, key: FileKey, storage: &mut dyn Namespace) {
@@ -231,7 +216,6 @@ impl Files {
     /// 全てのファイルを、未完了の要求があっても閉じる (プロセスの終了)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 鍵の順に全てのファイルをホストで閉じ、表を空にする (未完了の要求があっても) @test(open_files_follow_the_model)
     /// - 変える: self.open, storage
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
@@ -244,7 +228,6 @@ impl Files {
     /// 表に残っている数 (閉じられたが未完了の要求を持つものを含む)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 表に残っている数 (閉じられたが未完了の要求を持つものを含む) @test(open_files_follow_the_model)
     #[must_use]
     pub fn len(&self) -> usize {
@@ -254,7 +237,6 @@ impl Files {
     /// 表が空か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 表が空か @test(open_files_follow_the_model)
     #[must_use]
     pub fn is_empty(&self) -> bool {
@@ -262,7 +244,6 @@ impl Files {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 閉じられて未完了の要求が無ければ表から外してホストで閉じ、同じ道筋が他に無ければ長さを忘れる。他は何もしない
     /// - 変える: self.lengths, self.open, storage
     fn sweep(&mut self, key: FileKey, storage: &mut dyn Namespace) {

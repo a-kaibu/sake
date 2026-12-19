@@ -29,7 +29,6 @@ pub static APIS: [Api; 10] = [
 /// 矩形を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない矩形なら `End`
 /// - 後: [左, 上, 右, 下]
 /// - 変える: ctx
@@ -45,7 +44,6 @@ fn read_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Re
 /// 矩形を書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない矩形なら `End`
 /// - 後: 4 つの語を書く
 /// - 変える: ctx
@@ -62,7 +60,6 @@ fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32, [lef
 /// 空か: 幅か高さが 0 か負。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 空なら true
 /// - 変える: なし
@@ -72,7 +69,6 @@ pub(super) fn empty([l, t, r, b]: [i32; 4]) -> bool {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない RECT なら `End`
 /// - 後: 矩形を立てて TRUE。NULL なら FALSE
 /// - 変える: ctx
@@ -87,7 +83,6 @@ fn set_rect(ctx: &mut Ctx<'_, '_, User>, (rect, l, t, r, b): (u32, u32, u32, u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない RECT なら `End`
 /// - 後: 矩形を 0 にして TRUE。NULL なら FALSE
 /// - 変える: ctx
@@ -102,7 +97,6 @@ fn set_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 矩形を複写して TRUE。NULL なら FALSE
 /// - 変える: ctx
@@ -118,7 +112,6 @@ fn copy_rect(ctx: &mut Ctx<'_, '_, User>, (dst, src): (u32, u32)) -> Result<Repl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 4 辺を変換して書き戻し TRUE。NULL なら FALSE
 /// - 変える: ctx
@@ -134,21 +127,18 @@ fn transform(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [rect, dx, dy]: [u3
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 左右に dx、上下に dy だけ広げる。32 ビットで回り、逆転を直さない @test(exhaustive_rect_displacements)
 pub(super) const fn inflate([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4] {
     [l.wrapping_sub(dx), t.wrapping_sub(dy), r.wrapping_add(dx), b.wrapping_add(dy)]
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 全体を dx・dy だけ平行移動する。32 ビットで回り、逆転を直さない @test(exhaustive_rect_displacements)
 pub(super) const fn offset([l, t, r, b]: [i32; 4], dx: i32, dy: i32) -> [i32; 4] {
     [l.wrapping_add(dx), t.wrapping_add(dy), r.wrapping_add(dx), b.wrapping_add(dy)]
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 左右に dx・上下に dy だけ膨らませて TRUE。NULL なら FALSE
 /// - 変える: ctx
@@ -159,7 +149,6 @@ fn inflate_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, En
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: dx・dy だけずらして TRUE。NULL なら FALSE
 /// - 変える: ctx
@@ -170,7 +159,6 @@ fn offset_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない RECT なら `End`
 /// - 後: 幅か高さが 0 か負なら TRUE。NULL なら TRUE (実機で測った)
 /// - 変える: ctx
@@ -186,7 +174,6 @@ fn is_rect_empty(ctx: &mut Ctx<'_, '_, User>, (rect,): (u32,)) -> Result<Reply, 
 /// 二つの矩形を両方とも読み終えてから結果を書き戻す。出力先と入力の番地が同じでもよい。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 結果を書き、空なら FALSE。NULL があれば書かずに FALSE
 /// - 変える: ctx
@@ -203,7 +190,6 @@ fn combine(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [dst, a, b]: [u32; 3]
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 空でない入力を囲む最小の矩形。両方空なら 0 の矩形 @test(exhaustive_rect_sets)
 pub(super) fn union(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
     let [al, at, ar, ab] = a;
@@ -217,7 +203,6 @@ pub(super) fn union(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 重なりの矩形。接するだけなら空で、空なら 0 の矩形 @test(exhaustive_rect_sets)
 pub(super) fn intersection([al, at, ar, ab]: [i32; 4], [bl, bt, br, bb]: [i32; 4]) -> [i32; 4] {
     let overlap = [al.max(bl), at.max(bt), ar.min(br), ab.min(bb)];
@@ -225,7 +210,6 @@ pub(super) fn intersection([al, at, ar, ab]: [i32; 4], [bl, bt, br, bb]: [i32; 4
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: a から b を引いた点を囲む最小の矩形。a が初めから空ならそのまま、全部引かれたら 0 @test(exhaustive_rect_sets)
 pub(super) fn difference(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
     let overlap = intersection(a, b);
@@ -258,7 +242,6 @@ pub(super) fn difference(a: [i32; 4], b: [i32; 4]) -> [i32; 4] {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 空でない入力を囲む矩形を書いて TRUE。両方空なら 0 を書いて FALSE。NULL なら FALSE
 /// - 変える: ctx
@@ -269,7 +252,6 @@ fn union_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, End>
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: 重なりを書く。重なりが空 (接するだけも) なら 0 を書いて FALSE。NULL なら FALSE
 /// - 変える: ctx
@@ -280,7 +262,6 @@ fn intersect_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けない RECT なら `End`
 /// - 後: a から b を引いた残りを囲む矩形を書く。初めから a が空ならそのまま FALSE。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE
 /// - 変える: ctx
@@ -291,7 +272,6 @@ fn subtract_rect(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Reply, E
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない RECT なら `End`
 /// - 後: 4 つの欄が全て同じなら TRUE。NULL なら FALSE
 /// - 変える: ctx

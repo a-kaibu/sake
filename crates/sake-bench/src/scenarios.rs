@@ -51,7 +51,6 @@ impl Exe {
     /// 実行ファイルの内容。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: Built ならその内容、Made なら組み立てた内容 @test(the_scenarios_of_shard_0_exit)
     #[must_use]
     pub fn bytes(self) -> std::borrow::Cow<'static, [u8]> {
@@ -68,7 +67,6 @@ const HEADLESS_FILES: &[(&str, &[u8])] = &[("data.txt", sake_testkit::HEADLESS_D
 /// シナリオ `name` の、ファイルを置かず全てを一度に運ぶ形。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 名前 `name`、実行ファイル `exe`、実行器 `engine` の、ファイルも転送の区切りも無いシナリオ @test(the_scenarios_of_shard_0_exit)
 const fn plain(name: &'static str, exe: &'static [u8], engine: Engine) -> Scenario {
     Scenario { name, exe: Exe::Built(exe), files: &[], engine, chunk: None }
@@ -77,7 +75,6 @@ const fn plain(name: &'static str, exe: &'static [u8], engine: Engine) -> Scenar
 /// 組み立てる実行ファイル `exe` を、ファイルを置かず一度に `chunk` バイトまで運ぶホストで動かすシナリオ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 名前 `name`、組み立てる実行ファイル `exe`、実行器 `engine`、転送の区切り `chunk` のシナリオ @test(the_scenarios_of_shard_0_exit)
 const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: Option<u32>) -> Scenario {
     Scenario { name, exe: Exe::Made(exe), files: &[], engine, chunk }
@@ -131,7 +128,6 @@ pub const SCENARIOS: [Scenario; 38] = [
 /// 名前 `name` のシナリオ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: その名前のシナリオが無ければ `None` @test(every_scenario_has_a_distinct_name)
 /// - 後: 名前が `name` のシナリオ @test(every_scenario_has_a_distinct_name)
 #[must_use]
@@ -170,7 +166,6 @@ pub struct Plain {
 /// `scenario` の偽のホスト (数えるホストで包んだもの)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 転送の区切りが scenario.chunk で、scenario.files を置いた、何も数えていない偽のホスト @test(the_scenarios_of_shard_0_exit)
 fn host(scenario: Scenario) -> Tally<FakeHost> {
     let mut fake = FakeHost::new(Behavior { chunk: scenario.chunk, ..Behavior::default() });
@@ -186,7 +181,6 @@ type Jit = sake_jit::Jit<Wasmi>;
 /// `scenario` の実行器の段の選び方。参照実行器なら `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 参照実行器なら None、baseline なら TargetProfile::BASELINE、最適化なら TargetProfile::OPTIMIZING @test(the_scenarios_of_shard_0_exit)
 const fn tiers(engine: Engine) -> Option<TargetProfile> {
     match engine {
@@ -199,7 +193,6 @@ const fn tiers(engine: Engine) -> Option<TargetProfile> {
 /// `scenario` を `executor` で、ホストを数えながら動かす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: scenario を偽のホストで終わるまで動かした結果と、ホストの境界の数 @test(the_scenarios_of_shard_0_exit)
 fn execute<X: Executor>(scenario: Scenario, executor: &mut X) -> (Outcome, Crossings) {
     let mut host = host(scenario);
@@ -211,7 +204,6 @@ fn execute<X: Executor>(scenario: Scenario, executor: &mut X) -> (Outcome, Cross
 /// `scenario` を計測器なしで動かす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: wasmi を作れなければ、その理由
 /// - 後: scenario を計測器なしで動かした結果・翻訳の内訳・ホストの境界と、その間の確保 (大域のアロケータが Counting のときだけ数える) @test(the_scenarios_of_shard_0_exit)
 pub fn plain_run(scenario: Scenario) -> Result<Plain, String> {
@@ -234,7 +226,6 @@ pub fn plain_run(scenario: Scenario) -> Result<Plain, String> {
 /// `scenario` を記録器で動かした記録。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: wasmi を作れなければ、その理由
 /// - 後: scenario を、読んだ回数を時刻にする記録器 (標本なし) で動かした記録 @test(the_scenarios_of_shard_0_exit)
 pub fn recorded_run(scenario: Scenario) -> Result<Profile, String> {
@@ -257,7 +248,6 @@ pub fn recorded_run(scenario: Scenario) -> Result<Profile, String> {
 /// 表の一行を足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: (scenario, name) の値を value にする
 /// - 変える: table
 fn put(table: &mut Table, scenario: &str, name: &str, value: u64) {
@@ -267,7 +257,6 @@ fn put(table: &mut Table, scenario: &str, name: &str, value: u64) {
 /// 計測器なしの実行の数を表へ足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ゲストが終了しなければ、その終わり方
 /// - 後: 終了コード・命令の数・ゲストのメモリの最大・確保・ホストの境界と、翻訳したなら翻訳の内訳・落ちた理由を `scenario` の行として足す @test(the_counts_of_a_scenario_are_the_same_every_time)
 /// - 変える: table
@@ -297,7 +286,6 @@ pub fn add_plain(table: &mut Table, scenario: &str, plain: &Plain) -> Result<(),
 /// 自分の (内側の枠を除いた) 確保の回数・バイト数 (0 でないものだけ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 記録の一番内側の枠の名前ごとの入った回数・確保 (API は `[API]` の和、ゲストの標本は数えない) を `scenario` の行として足す @test(the_counts_of_a_scenario_are_the_same_every_time)
 /// - 変える: table
 pub fn add_profile(table: &mut Table, scenario: &str, profile: &Profile) {
@@ -325,7 +313,6 @@ pub fn add_profile(table: &mut Table, scenario: &str, profile: &Profile) {
 /// 欄は機械で変わるので載せない。0 の欄は行にしない (0 から増えれば記録に無い行として落ちる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 0 でない指標の行を足す @test(the_counts_of_a_scenario_are_the_same_every_time)
 /// - 変える: table
 fn add_experience(table: &mut Table, scenario: &str, experience: &Experience) {
@@ -352,7 +339,6 @@ fn add_experience(table: &mut Table, scenario: &str, experience: &Experience) {
 /// `scenario` の数 (ホストの CPU の命令の数を除く) を測って表へ足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: wasmi を作れない、ゲストが終了しなければ、その理由
 /// - 後: add_plain と add_profile の行を足す @test(the_counts_of_a_scenario_are_the_same_every_time)
 /// - 変える: table

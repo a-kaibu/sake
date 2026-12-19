@@ -130,7 +130,7 @@ dependencies = [
 [[package]]
 name = "kome"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=26902996f899d052850226fe221a662700804e2c#26902996f899d052850226fe221a662700804e2c"
+source = "git+https://github.com/komodaru/kome?rev=a74f1f74e3c357ce0da2d4eefca2a00cf6187a4b#a74f1f74e3c357ce0da2d4eefca2a00cf6187a4b"
 
 [[package]]
 name = "libc"
@@ -176,6 +176,7 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 name = "sake"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "kome",
  "sake-cpu",
  "sake-crt",
@@ -216,6 +217,7 @@ version = "0.1.0"
 name = "sake-guestmem"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "sake-cpu",
 ]
 

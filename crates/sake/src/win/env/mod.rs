@@ -44,7 +44,6 @@ impl<'a> Env<'a> {
     /// 実行統括が持つ部分を互換層へ貸す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 渡したものを貸す環境 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: backings, host, kernel, outgoing, outputs, region
     pub fn new(
@@ -68,7 +67,6 @@ impl<'a> Env<'a> {
     /// ```
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリの経路そのものが壊れれば `Broken`@test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 後: `access` をそのプロセスのメモリで行った結果 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self
@@ -85,13 +83,12 @@ impl<'a> Env<'a> {
     /// 空いている範囲へ、0 で埋めた内容を持つマッピングを置く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 後: 空いている範囲へ 0 で埋めた実体を置く。実体かマッピングを作れなければその資源。内容を置けなければ、台帳に置けなかった実体として残して参照を放し `HostMemory` (kome の回収で台帳から消える) @test(sake::headless the_default_host_matches_windows) @test(sake::vmfail vmfail::a_refused_allocation_reaches_the_guest)
     /// - 変える: self.backings, self.kernel, self.region
     /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 実体を作って覚え、置いてから実体の参照を放す (以後はマッピングだけが生かす) @test(cancelling_anywhere_returns_every_host_file)
-    pub fn commit(&mut self, process: ProcessId, base: Va, len: u32, prot: Prot) -> Result<Result<(), Resource>, End> {
+    pub(crate) fn commit(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, base: Va, len: u32, prot: Prot) -> Result<Result<(), Resource>, End> {
         let range = base.range(u64::from(len)).ok_or(End::Broken(Broken::State("長さ 0 の確保")))?;
         let backing = match or_limit(self.kernel.create_backing(process, u64::from(len)))? {
             Ok(backing) => backing,
@@ -111,43 +108,39 @@ impl<'a> Env<'a> {
     /// 空いている範囲を、内容の無い予約にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 長さ 0 なら内部の不変条件の違反。kome の失敗なら `End` @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 後: 空いている範囲を内容の無い予約にする。できなければその資源 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
     /// - 失敗: 変えうる self.backings, self.kernel — 予約の途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
-    pub fn reserve(&mut self, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
+    pub(crate) fn reserve(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
         let range = base.range(len).ok_or(End::Broken(Broken::State("長さ 0 の予約")))?;
         Ok(or_limit(self.backings.map(self.kernel, process, range, MapSource::Reserved, Prot::NONE))?.map(|_| ()))
     }
     /// `process` の `range` へ `source` を置く (速い経路の表へも知らせる)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: kome の `map` が拒めばそれ (何も変えない) @test(sake::guests image::the_default_host_matches_windows)
     /// - 後: kome の `map` の後と同じで、速い経路の表へ知らせた @test(sake::guests image::the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
     /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
-    pub fn map(&mut self, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
+    pub(crate) fn map(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
         self.backings.map(self.kernel, process, range, source, prot)
     }
 
     /// `process` の `range` のマッピングを外す (速い経路の表へも知らせる)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: kome の `unmap` が拒めばそれ (何も変えない) @test(sake::headless the_default_host_matches_windows)
     /// - 後: kome の `unmap` の後と同じで、外したバイト数を返す @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
     /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
-    pub fn unmap(&mut self, process: ProcessId, range: GuestRange) -> Result<u64, kome::Error> {
+    pub(crate) fn unmap(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, range: GuestRange) -> Result<u64, kome::Error> {
         self.backings.unmap(self.kernel, process, range)
     }
 
     /// 写しのページの表。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 写しのページの表 @test(sake::guests imgwrite::the_default_host_matches_windows)
     #[must_use]
     pub const fn copies(&self) -> &crate::copies::Copies {
@@ -167,7 +160,6 @@ impl<'a> Env<'a> {
     /// `process` の `range` の権限を `prot` にする (速い経路の表へも知らせる)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: kome の `protect` が拒めばそれ (何も変えない) @test(sake::headless the_default_host_matches_windows)
     /// - 後: kome の `protect` の後と同じで、速い経路の表へ知らせた @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
@@ -179,7 +171,6 @@ impl<'a> Env<'a> {
     /// kome が作った実体 `backing` (`len` バイト) を領域に置き、`contents` で埋める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 置けなければ `OutOfHostMemory` (何も変えない)。置いた後で埋められなければ偽
     /// - 後: 実体を領域に置き、先頭から `contents` を写す @test(sake::guests image::the_default_host_matches_windows)
     /// - 変える: self.backings, self.region
@@ -192,7 +183,6 @@ impl<'a> Env<'a> {
     /// まだホストへ出していない要求 `io` の中身を覚える (実行統括が kome の発行の後にホストへ出す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `io` の中身を覚える @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self.outgoing
     pub fn send(&mut self, io: IoId, outgoing: Outgoing) {

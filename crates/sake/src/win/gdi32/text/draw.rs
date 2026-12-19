@@ -31,7 +31,6 @@ pub static APIS: [Api; 2] = [
 /// 文字列のバイトを符号位置に (測ったのは ASCII)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ASCII (0x20 から 0x7E) でないバイトがあれば `None`
 /// - 後: 符号位置の列
 fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
@@ -67,7 +66,6 @@ fn advances(font: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi3
 /// 揃えを適用した描画の起点: (左上天揃えの x, y)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 起点
 fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
     // TA_LEFT 0・TA_RIGHT 2・TA_CENTER 6、TA_TOP 0・TA_BOTTOM 8・TA_BASELINE 24。
@@ -200,7 +198,6 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: メモリのフォントでないか、読めない文字列か ASCII 外なら End
 /// - 後: 描画する文字の番号の列
 /// - 変える: ctx

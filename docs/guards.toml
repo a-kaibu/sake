@@ -388,3 +388,97 @@ tests = [
     "sake::guests krkrpaths::any_working_host_matches_windows",
     "sake::guests krkrpaths::the_default_host_matches_windows",
 ]
+
+[[guard]]
+replaces = "registry-codes"
+keeps = "レジストリの関数は最後のエラーを変えず、エラーの番号を関数の値で返す。最後のエラーを書く Ctx::set_last_error・Ctx::fail は SetsLastError を実装する DLL だけにあり、Advapi32 には実装しない"
+tests = [
+    "sake::guests registry::any_working_host_matches_windows",
+    "sake::guests registry::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "shared-cursors"
+keeps = "カーソルと資源のアイコンのハンドルは Cursors::insert・insert_icon だけが一つの並びで振る (Cursors の表は非公開)"
+tests = [
+    "sake::guests rescursor::any_working_host_matches_windows",
+    "sake::guests rescursor::the_default_host_matches_windows",
+    "sake::guests resicon::any_working_host_matches_windows",
+    "sake::guests resicon::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
+    "sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "logical-fonts"
+keeps = "GetObjectA はフォントの大きさ 60 と 92 で名前を NUL まで書いて 60 を返し、DeleteObject はフォントを表から除かずに消したものにする (guest/fonts.golden・guest/fontselect.golden)。Font の欄は非公開で、作れるのは Font::from_logfont と標準の表の Font::stock_font だけ"
+tests = [
+    "sake::guests fonts::any_working_host_matches_windows",
+    "sake::guests fonts::the_default_host_matches_windows",
+    "sake::guests fontselect::any_working_host_matches_windows",
+    "sake::guests fontselect::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_fonts_scenario_translated_matches_windows",
+    "sake::translated_api translated_api::the_fontselect_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "write-copy"
+keeps = "イメージの書き込める節のページは書くまでの写しとして覚え (load.rs の defer_copies)、基準の経路の最初の書き込みで私有の PAGE_READWRITE にする (mem.rs の wrote)。VirtualQuery が答える (guest/imgwrite.golden)。kome の権限で書き込みを捕まえる作りに戻すと、書くまで全ての書き込みが遅い経路を通り、性能の数のゲート (docs/perf-counts/compute.*.tsv の命令数) が落とす"
+tests = [
+    "sake::guests imgwrite::any_working_host_matches_windows",
+    "sake::guests imgwrite::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "allocations"
+keeps = "kome のマッピングを直に置く・外す Env の口は kernel32::vm::Recording を求め、作れるのは vm.rs だけ。利用者の範囲は Windows::allocate・release・place_image が記録とともに置き、システムの範囲のページは system_page・release_system_page (範囲の外は拒む) が扱う。VirtualQuery が空きと答えない (guest/vquery.golden)"
+tests = [
+    "sake::guests vquery::any_working_host_matches_windows",
+    "sake::guests vquery::the_default_host_matches_windows",
+    "sake::guests threadexit::the_default_host_matches_windows",
+    "sake::dll dll::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "mixer-measured"
+keeps = "ミキサーの表は build/mixer.rs が guest/mixer.golden から作り (mixer.rs は OUT_DIR/mixer_table.rs だけを取り込む)、名前の 0 の後ろを Windows が書いた golden は拒んでビルドを失敗させる"
+tests = [
+    "sake::tables tables::the_mixer_table_refuses_names_windows_wrote_past_the_nul",
+    "sake::guests mixer::any_working_host_matches_windows",
+    "sake::guests mixer::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "selected-caps"
+keeps = "GetDeviceCaps はメモリ DC に選んだビットマップによらず画面の DC と同じ値を返し、build/indexed.rs は guest/dibcaps.golden に違う番号の行が無く全ての種類を比べたことを確かめてから表を作る"
+tests = [
+    "sake::tables tables::the_device_caps_table_refuses_selected_bitmaps_that_differ",
+    "sake::guests dibcaps::any_working_host_matches_windows",
+    "sake::guests dibcaps::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_dibcaps_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "all-listed"
+keeps = "sake-ssa の Bin::ALL・Un::ALL・Wide::ALL・Unlifted::ALL はマクロ listed! が列挙の種類から作り、手で書いた一覧は sake-lint の ssa-listed (Structure) が拒む。SMT と評価の試験と持ち上げない命令の台帳はその一覧を回す"
+tests = [
+    "sake-ssa::ssa smt::smt_operations_mean_what_eval_computes",
+    "sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it",
+]
+
+[[guard]]
+replaces = "alias-safe-loads"
+keeps = "重複ロードの削減は書き込みを越えて前の読み出しを使わず (別名の頁は同じ実体を書く)、翻訳の検証のメモリの模型は仮想の頁から実体の頁への任意の対応を置き、読み出しはその対応を通す"
+tests = [
+    "sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load",
+    "sake-ssa::ssa alias::the_memory_model_finds_a_load_forwarded_across_an_aliased_store",
+]
+
+[[guard]]
+replaces = "ssa-rewrite"
+keeps = "Guest SSA のブロックの実行は、書き込みのたびに命令の範囲との重なりと呼び出し側の書き換えの問い (別名) を確かめ、書き換えたらその命令の後で止まる"
+tests = [
+    "sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write",
+    "sake-ssa::ssa rewrite::a_write_through_an_alias_is_seen_by_the_watch",
+]

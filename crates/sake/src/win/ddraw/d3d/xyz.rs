@@ -40,7 +40,6 @@ pub(super) struct XyzDrawArgs {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、方向光でも点光でもスポットでもない灯った光、
 ///   読めない頂点か索引、0 でないフラグなら `End`
 /// - 後: XYZ 系の頂点を world・view・projection の順に写し、clip 空間で z を切り、
@@ -153,7 +152,6 @@ pub(super) fn draw_xyz_flat_bytes(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzFlatArg
 /// world (1)・view (2)・projection (3) の行列を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 行優先 16 個のビットの行列3つ — 未設定なら零
 /// - 変える: なし
@@ -165,7 +163,6 @@ fn read_transforms(dev: &Device7State) -> ([u32; 16], [u32; 16], [u32; 16]) {
 /// world (1) × view (2) × projection (3) の合成行列を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 行優先 16 個のビットの合成行列
 /// - 変える: なし
@@ -232,7 +229,6 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
 /// 小さい正の整数を正確に浮動小数点へ — u16 に収まらなければ 0。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない (大きければ 0)
 /// - 後: 値の等しい f32
 /// - 変える: なし
@@ -243,7 +239,6 @@ fn small_f32(value: u32) -> f32 {
 /// 3x3 の逆行列 — 余因子の展開で、各演算は単精度で丸める。行列は行優先の 9 個。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない (零行列なら零を返す)
 /// - 後: 逆行列の 9 個のビット
 /// - 変える: なし
@@ -279,7 +274,6 @@ fn invert3(m: [u32; 9]) -> [u32; 9] {
 /// 8 ビットのチャンネルを 0 から 1 の浮動小数点に。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: value / 255
 /// - 変える: なし
@@ -291,7 +285,6 @@ fn channel_f32(value: u32) -> f32 {
 /// (実機: d3d7light.golden — 0.5 は 128、1/√2 は 181)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 0 から 255 のチャンネル
 /// - 変える: なし
@@ -311,7 +304,6 @@ fn channel_u8(value: f32) -> u32 {
 /// 3 つの float のビット (オフセット at から) を正規化する — 零なら `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない — 零なら `None`
 /// - 後: 長さ 1 のベクトル
 /// - 変える: なし
@@ -330,7 +322,6 @@ fn normalized(data: &[u32; 26], at: usize) -> Option<(f32, f32, f32)> {
 /// 頂点へのベクトルの正規化と距離の減衰。スポットは cone の係数が掛かる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない — 届かない・分母 0 なら `None`
 /// - 後: 向き (x,y,z) と減衰。方向光の減衰は 1
 /// - 変える: なし
@@ -479,7 +470,6 @@ fn light_vertex(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, rv: &Xyz
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない引数なら `End`
 /// - 後: 材料の 17 個のビットを据えて DD_OK
 /// - 変える: ctx
@@ -496,7 +486,6 @@ pub(in crate::win::ddraw) fn set_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, d
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力なら `End`
 /// - 後: 材料の 17 個のビットを写して DD_OK
 /// - 変える: ctx
@@ -513,7 +502,6 @@ pub(in crate::win::ddraw) fn get_material(ctx: &mut Ctx<'_, '_, Ddraw>, (this, d
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない引数なら `End`
 /// - 後: 光を据える。方向光 (type 3) で方向が零なら E_INVALIDARG (d3d7light.golden の
 ///   setlight — 最初のプローブで方向の位置を間違えた時に零になって弾かれた)
@@ -550,7 +538,6 @@ pub(in crate::win::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力なら `End`
 /// - 後: 据えた光を写して DD_OK。無ければ零
 /// - 変える: ctx
@@ -568,7 +555,6 @@ pub(in crate::win::ddraw) fn get_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
 /// - 後: 光の番号を灯すか消すかにして DD_OK (d3d7light.golden の en)
 /// - 変える: ctx
@@ -585,7 +571,6 @@ pub(in crate::win::ddraw) fn light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (this, i
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力なら `End`
 /// - 後: 灯いていれば 0x80、消えていれば 0 を書く — 実機の RGB エミュレーションは
 ///   1 でなく 0x80 を返す (d3d7light.golden の geten)
@@ -599,7 +584,6 @@ pub(in crate::win::ddraw) fn get_light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
     Ok(Reply::Return(DD_OK))
 }
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない中心か半径、書けない出力先なら `End`
 /// - 後: 球ごとにひとつの DWORD — 面 (左・右・上・下・前・奥) それぞれ、交わるなら 1<<idx、
 ///   完全に外ならさらに 0x1000<<idx (実機: d3d7csv.golden)。変換は world×view×projection の

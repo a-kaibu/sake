@@ -243,12 +243,12 @@ dependencies = [
 [[package]]
 name = "kome"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=26902996f899d052850226fe221a662700804e2c#26902996f899d052850226fe221a662700804e2c"
+source = "git+https://github.com/komodaru/kome?rev=a74f1f74e3c357ce0da2d4eefca2a00cf6187a4b#a74f1f74e3c357ce0da2d4eefca2a00cf6187a4b"
 
 [[package]]
 name = "kome-contract"
 version = "0.1.0"
-source = "git+https://github.com/komodaru/kome?rev=26902996f899d052850226fe221a662700804e2c#26902996f899d052850226fe221a662700804e2c"
+source = "git+https://github.com/komodaru/kome?rev=a74f1f74e3c357ce0da2d4eefca2a00cf6187a4b#a74f1f74e3c357ce0da2d4eefca2a00cf6187a4b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -413,6 +413,7 @@ version = "0.1.0"
 dependencies = [
  "allocation-counter",
  "encoding_rs",
+ "flux-rs",
  "kome",
  "object",
  "proptest",
@@ -495,6 +496,7 @@ version = "0.1.0"
 name = "sake-guestmem"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "sake-cpu",
 ]
 

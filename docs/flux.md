@@ -5,7 +5,20 @@
 sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、検査を外す属性が
 `docs/exceptions.toml` の例外だけなこと、Flux が確かめられない trait object の持ち主
 (`Box<dyn ..>`、`Rc<dyn ..>`、`Arc<dyn ..>`) と、組の欄を持つ構造体の導いた `Clone` (Copy でない) を
-持たないことを照合する。
+持たないことを照合する。Flux で確かめる crate の根 (lib.rs・main.rs) は全て `#[cfg(flux)] extern crate flux_core;`
+で Flux の標準ライブラリの篩型 (`TryFrom`・`Range`・`checked_add` など) を読む (これも `flux-scope`)。読む crate と
+読まない crate が混じると、`Option` などの篩型の形が crate ごとに食い違い、他の crate の関数を呼ぶ所で Flux が
+内部の誤り (expr.rs の位置の範囲外) で止まる。整数の算術を篩型で確かめる crate は
+`[package.metadata.flux] check-overflow = "strict"` で型の範囲を Flux に教える (sake-guestmem)。
+trait のメソッドの篩型を絞ったら、全ての実装にも同じかより強い注釈を書く (書かない実装は Flux が拒む)。
+
+## 全ての関数に篩型の注釈
+
+製品の crate の、整数か切れ端・配列を引数か戻り値に持つ全ての関数 (試験と Kani の証明を除く) は `#[flux_rs::sig(..)]` か `#[flux_rs::spec(..)]` を持つ
+(sake-lint の `flux-signed`)。整数を受けるか返す関数の注釈は、値の範囲や関係を `{v: ..}`・`[..]`・`requires`・
+`ensures` で絞る (絞らない注釈は違反。どの値もありうるなら、文書に「篩型で絞らない: 理由」の行を書く)。まだ書いていない関数は docs/flux-pending.txt (`cargo run -q -p sake-lint -- flux-pending`
+の出力の形) に載せたものだけで、台帳は減る一方: 注釈を書いたら行を消し、新しい関数は台帳に足せない。
+契約 (docs/contracts.md) の「前」を篩型が守るなら `@flux` を付ける。
 
 ## Flux が扱えない書き方
 
@@ -36,6 +49,9 @@ sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、�
 | 組を並べる trait object の繰り返し (`&mut dyn Iterator<Item = (Value, u32)>`) を閉包の引数にする | 具体的な型のまま `demand(block, ..)` へ渡し、結果だけを閉包で読む (lint flux-ice) |
 | 表の借りへの match の条件付きの腕で中身を写す (`Some(metric) if metric.first <= index => *metric,`) | `let Some(metric) = TABLE.get(i).copied() else { .. }` で写してから比べる (lint flux-ice) |
 | 箱の中身を `*self.inner` で分ける | `let Session { inner, .. } = self;` で取り出してから分ける |
+| `a >> BITS` (固定した版は右シフトを知らない) | `a / PAGE` (2 の冪の定数で割る) |
+| `if x == Enum::V { a } else { b }` を呼び出しの引数の中に直接書く (UnsolvedEvar) | 比べた結果を先に `let down = x == Enum::V;` に入れる |
+| 切れ端の `get(a..=b)` (`in_bounds` の篩型が無い) | `get(a..b.checked_add(1)?)` (lint flux-ice) |
 | `(1 << BITS) - 1` を式の中で | 名前のある定数 (`PAGE_LAST`) |
 | 閉包の中で `?` を続ける (`env.mem(.., \|mem\| { ..?; ..? })`) | 名前のある関数 (`push_frame`) を閉包から呼ぶ |
 | 借りたオブジェクトの型紙の枝の中から `return` で抜ける | 枝で止める理由 (`Option<End>`) を決め、`match` の後で抜ける |

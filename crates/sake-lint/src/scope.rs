@@ -33,6 +33,8 @@ pub(crate) const FLUX_SH: &str = "scripts/ci/flux.sh";
 const ALU_RS: &str = "crates/sake-cpu/src/alu.rs";
 /// Flux が確かめられない、trait object を持つ型。
 const UNSIZED_OWNERS: [&str; 3] = ["Box<dyn", "Rc<dyn", "Arc<dyn"];
+/// Flux の標準ライブラリの篩型を読む宣言。
+const FLUX_CORE: &str = "#[cfg(flux)]\nextern crate flux_core;\n";
 /// その壊し方: 実際に桁あふれする変更。
 const FLUX_BREAK: &str = "s/^    if count == 0 {$/    if count == 32 {/";
 
@@ -47,6 +49,18 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
         let manifest_text = repo.text(&manifest).replace("\r\n", "\n");
         if !manifest_text.contains("[package.metadata.flux]\nenabled = true") {
             report.add(&manifest, 1, "製品の crate で Flux の検査を有効にする ([package.metadata.flux] enabled = true)");
+        }
+    }
+    // Flux で確かめる crate は全て Flux の標準ライブラリの篩型 (flux_core) を読む。読む crate と読まない crate が
+    // 混じると、Option などの篩型の形が crate ごとに食い違い、他の crate の関数を呼ぶ所で Flux が内部の誤りで止まる。
+    for (manifest, manifest_text) in repo.under("crates/", "/Cargo.toml") {
+        if !manifest_text.contains("[package.metadata.flux]\nenabled = true") {
+            continue;
+        }
+        let lib = manifest.replace("Cargo.toml", "src/lib.rs");
+        let root = if repo.has(&lib) { lib } else { manifest.replace("Cargo.toml", "src/main.rs") };
+        if !repo.text(&root).contains(FLUX_CORE) {
+            report.add(&root, 1, "Flux で確かめる crate の根が flux_core を読まない (`#[cfg(flux)]\\nextern crate flux_core;` を書く)");
         }
     }
     // 固定した版の Flux は `Box<T>` から `Box<dyn ..>` への変換を扱えず、その関数の検査が内部の誤りで
@@ -323,6 +337,8 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
         |repo| repo.edit(CPU_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
         |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
         |repo| repo.edit("crates/sake-wasmi/Cargo.toml", |text| text.replace("\n[package.metadata.flux]\nenabled = true\n", "\n")),
+        |repo| repo.edit("crates/sake-jit/src/lib.rs", |text| text.replace(FLUX_CORE, "")),
+        |repo| repo.edit("crates/sake-cli/src/main.rs", |text| text.replace(FLUX_CORE, "")),
         |repo| repo.append(VM_RS, &["#[flux_rs::tru", "sted]\nfn unchecked() {}"].concat()),
         |repo| repo.append("crates/sake/src/mem.rs", &["pub struct Held(Box<d", "yn sake_guestmem::region::Region>);"].concat()),
         |repo| repo.append("crates/sake-guestmem/src/region.rs", &["pub fn shared(r: VecRegion) -> std::rc::Rc<d", "yn Region> { std::rc::Rc::new(r) }"].concat()),

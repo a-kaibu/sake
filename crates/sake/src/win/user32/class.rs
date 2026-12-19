@@ -22,7 +22,6 @@ const WNDCLASSEXW_LEN: u32 = 48;
 const EXTRA_LIMIT: u32 = 1024;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC 以外の様式、クラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、メニューの名前、アトムで指定した名前、256 バイトを超える名前なら `End`。アトムが尽きれば `Limit`。読めなければ access violation
 /// - 後: 同じモジュールに同じ名前 (大文字と小文字を区別しない) があれば ERROR_CLASS_ALREADY_EXISTS で 0。他は新しいアトムでクラスを登録してアトムを返す @test(sake::classexw measured_registration_rows_match_windows)
 /// - 変える: ctx
@@ -131,7 +130,6 @@ fn wide_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: wide_input・wide_key の範囲外、登録したメッセージと同じ名前なら End。読めなければアクセス違反。アトムが尽きれば Limit
 /// - 後: cbSize 44 は 0 と ERROR_INVALID_PARAMETER、同名の重複は 0 と ERROR_CLASS_ALREADY_EXISTS。成功は W のクラスを登録してアトムを返し、最後のエラーは変えない @test(sake::classexw measured_registration_rows_match_windows)
 /// - 変える: ctx
@@ -169,7 +167,6 @@ const fn wide_info(class: &Class, name: u32) -> [u32; 12] {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 実行ファイルの通常の W のクラスを名前で見つけた場合以外、書けない WNDCLASSEXW と cbSize 48 以外は End
 /// - 後: cbSize はそのまま、残りの WNDCLASSEXW を書きクラスのアトムを返す。最後のエラーとクラスの表は変えない @test(sake::classexw measured_registration_rows_match_windows)
 /// - 変える: ctx
@@ -237,7 +234,6 @@ fn register(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: Class) -> Res
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: W で登録した手続きなら End。A からの検索の成功だけでは A 用の手続きは分からない
 /// - 後: A のクラスだけを通す @test(sake::classexw unsupported_crossings_stop_by_name_and_atom)
 pub(super) fn require_ansi(api: &'static str, encoding: ClassEncoding) -> Result<(), End> {

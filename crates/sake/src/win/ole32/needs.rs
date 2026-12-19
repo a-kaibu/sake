@@ -10,7 +10,6 @@ use super::Ole32;
 /// 動かせるブロック `handle` の中身の場所と頼まれた大きさ (kernel32 のブロックの表)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 動かせるブロックでない手、捨てたブロックなら `End`
 /// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -24,7 +23,6 @@ pub(super) fn moveable_contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str,
 /// 動かせるブロック `handle` を GlobalFree と同じく解放する (流れの Release の fDeleteOnRelease)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 動かせるブロックでない手なら `End`
 /// - 後: ブロックを解放した。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx

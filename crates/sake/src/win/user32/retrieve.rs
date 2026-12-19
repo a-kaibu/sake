@@ -87,7 +87,6 @@ impl Retrieve {
     /// 初めから選ぶ取り出し。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 初めから選ぶ取り出し @test(the_input_scenario_matches_windows)
     #[must_use]
     pub const fn new(msg: Va, filter: Filter, how: How) -> Retrieve {
@@ -95,7 +94,6 @@ impl Retrieve {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 取り除く取り出し (GetMessage か、PM_REMOVE の PeekMessage) か
     const fn removes(self) -> bool {
         match self.how {
@@ -105,7 +103,6 @@ impl Retrieve {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 段階を `stage` にした取り出し
     const fn at(self, stage: Stage) -> Retrieve {
         Retrieve { stage, ..self }
@@ -115,7 +112,6 @@ impl Retrieve {
 /// 取り出したメッセージを書いて返す。書けなければ例外。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: メッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。書けなければ access violation
 /// - 変える: ctx
@@ -135,7 +131,6 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, retrieve: Retrieve, m
 /// 手続きを呼ぶ (取り出しの続きとして)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 送り先のウィンドウが無ければ `End`
 /// - 後: ウィンドウの手続きを、取り出しの続きとして呼ぶ答え
 /// - 失敗: 何も変えない
@@ -148,7 +143,6 @@ fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: 
 /// 取り出す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: キューを作れない、資源が足りない、待ちが何も無いのに解け続ける、または続きを扱えなければ `End`
 /// - 後: 送られた段、投函、入力、描き直し、タイマーの順に一つ取り出す。無ければ PeekMessage は 0、GetMessage は待つ @test(the_input_scenario_matches_windows)
 /// - 変える: ctx
@@ -194,7 +188,6 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 /// 描き直しの要る、見えるウィンドウの WM_PAINT (取り除かない。描き直すまで作り続ける)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 描き直しの要る見えるウィンドウが無ければ `None`
 /// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない)
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
@@ -221,7 +214,6 @@ fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entr
 /// 取り出しの途中で呼んだ手続きが戻った。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 取り出しの途中でない、クライアントの外の当たり、または続きを扱えなければ `End`
 /// - 後: 入力が既に無ければ選び直す。当たりを確かめたら、取り除かないなら二度押しを見て返し、取り除くならホイールはそのまま、他は WM_SETCURSOR を送る。カーソルを決めたら取り出す @test(the_input_scenario_matches_windows)
 /// - 変える: ctx
@@ -261,7 +253,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
 /// 押したボタンが二度押しなら、二度押しのメッセージ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 押したボタンでない、ウィンドウかキューか前の押しが無い、またはクラスが二度押しを受けないか、時間か位置かボタンかウィンドウが違えば `None`
 /// - 後: 二度押しのメッセージ (押しのメッセージの番号 + 2)
 fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued) -> Option<Message> {
@@ -278,7 +269,6 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued) -> Op
 /// 入力のメッセージを取り除いて返す。同期のキーの状態と二度押しの記録を変える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: キューか入力のメッセージが無い、または書けなければ `End`
 /// - 後: 取り除くなら入力の列から外し、同期のキーの状態と二度押しの記録を変える。その後でメッセージを書いて返す
 /// - 変える: ctx

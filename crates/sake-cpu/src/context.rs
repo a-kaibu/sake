@@ -38,7 +38,6 @@ const _: () = assert!(FX_REGS + 8 * FX_REG == FX_XMM);
 /// FNSAVE の 32 ビットの形の像 (環境の 28 バイトと ST(0) から ST(7) の 80 バイト)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: FNSAVE が書くのと同じ 108 バイト (予約の上位 16 ビットは 1、FCS・FDS は 0) @test(a_saved_context_restores_the_same_fpu)
 #[must_use]
 pub fn saved(fpu: &Fpu) -> [u8; SAVE_BYTES] {
@@ -48,7 +47,6 @@ pub fn saved(fpu: &Fpu) -> [u8; SAVE_BYTES] {
 /// FNSAVE の 32 ビットの形の像を読み込む (FRSTOR)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 像の環境と ST(0) から ST(7) を読み込んだ x87 @test(a_saved_context_restores_the_same_fpu)
 /// - 変える: fpu
 pub fn restore(fpu: &mut Fpu, bytes: &[u8; SAVE_BYTES]) {
@@ -58,7 +56,6 @@ pub fn restore(fpu: &mut Fpu, bytes: &[u8; SAVE_BYTES]) {
 /// `bytes` の `at` バイト目に `value` を書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 範囲の中なら `at` から `value` のバイトを書いた (外なら何もしない)
 /// - 変える: bytes
 fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
@@ -70,7 +67,6 @@ fn put(bytes: &mut [u8], at: usize, value: &[u8]) {
 /// `bytes` の `at` バイト目から `N` バイト (範囲の外は 0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `at` からの `N` バイト。範囲の外なら全て 0
 fn take<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
     bytes.get(at..at.saturating_add(N)).and_then(|slice| <[u8; N]>::try_from(slice).ok()).unwrap_or([0; N])
@@ -79,7 +75,6 @@ fn take<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
 /// FXSAVE の形の像。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: x87 の制御語・状態語・縮めたタグ (空きでない物理的なレジスタのビットが 1)・FOP・FIP・FDP、MXCSR と MXCSR_MASK、ST(0) から ST(7)、XMM0 から XMM7 を置き、他は 0 @test(a_saved_context_restores_the_same_fpu)
 #[must_use]
 pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
@@ -111,7 +106,6 @@ pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
 /// FXSAVE の形の像を読み込む (FXRSTOR)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: MXCSR の予約のビットが立っていれば、その値の `ReservedMxcsr` (#GP。何も変えない)
 /// - 後: 制御語・状態語・FOP・FIP・FDP と ST(0) から ST(7) を読み、縮めたタグのビットが 0 の物理的なレジスタを空きにし、MXCSR と XMM0 から XMM7 を読む @test(a_saved_context_restores_the_same_fpu)
 /// - 変える: fpu, sse

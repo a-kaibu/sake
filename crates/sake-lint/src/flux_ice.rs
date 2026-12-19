@@ -46,7 +46,6 @@ use crate::{Repo, Report, Rule};
 /// 条件付きの腕で、借りた中身を写す行 (`        Some(metric) if metric.first <= index => *metric,`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 字下げの後に「Some(名前) if」で始まり「=> *名前,」で終わる行か
 fn guarded_copy(line: &str) -> bool {
     let body = line.trim_start();
@@ -64,7 +63,6 @@ const PATTERNS: [(&str, &str); 2] = [
 /// 変数へ入れ直す、`?` で抜ける呼び出しへの match の行 (`    at = match f(..)? {`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 字下げの後に「名前 = match」で始まり「? {」で終わる行か
 fn reassigned_match(line: &str) -> bool {
     let body = line.trim_start();
@@ -75,7 +73,6 @@ fn reassigned_match(line: &str) -> bool {
 /// 借りたスライスを配列の形で分ける行 (`    let [a, b] = *x.words else {`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 字下げの後に「let [」で始まり、「] = *」を含み「else {」で終わる行か
 fn sliced_array(line: &str) -> bool {
     let body = line.trim_start();
@@ -85,7 +82,6 @@ fn sliced_array(line: &str) -> bool {
 /// match の腕の中の、組を並べた配列を回す for 文の行で、その本体に入れ子の for 文があるもの。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `lines[at]` が「for (」で始まり「) in [(」を含む行で、すぐ外の字下げの浅い行が「=> {」で終わり、
 ///   同じ字下げの閉じ括弧までに字下げの深い for 文の行があるか
 fn nested_tuple_loop(lines: &[&str], at: usize) -> bool {
@@ -119,7 +115,6 @@ fn nested_tuple_loop(lines: &[&str], at: usize) -> bool {
 /// `名前.flat_map(` を続ける。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 該当する行の位置 (0 から) の並び
 fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
     let mut names: Vec<&str> = Vec::new();
@@ -171,8 +166,8 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if line.trim_start().starts_with("let [") && line.contains(" @ ..] = ") {
                 report.add(path, at.saturating_add(1), "スライスの形で残りを名前に束ねる (`rest @ ..`) と Flux が止まる (unsupported statement。first・get(i)・get(i..) で読む)");
             }
-            if line.contains(".get(..=") {
-                report.add(path, at.saturating_add(1), "スライスの get に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) で渡す)");
+            if inclusive_range_get(line) {
+                report.add(path, at.saturating_add(1), "スライスの get に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) か ..n.checked_add(1)? で渡す)");
             }
             if line.contains(".split(") && line.contains(").filter(|") {
                 report.add(path, at.saturating_add(1), "文字列を split で分けた繰り返しに閉包の filter を続けると Flux が ICE で止まる (for 文で集める。道筋は sake-host-fake の slashed)");
@@ -253,6 +248,29 @@ fn split_filter(repo: &mut Repo) {
     repo.edit("crates/sake-host-fake/src/lib.rs", |text| text.replace("self.spell(&spelled_path(path));", "self.spell(&HostPath::new(path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()));"));
 }
 
+/// 行に、スライスの `get` の引数の中に `..=` の範囲を持つ呼び出しがあるか (`get(..=n)` も `get(a..=b)` も)。
+fn inclusive_range_get(line: &str) -> bool {
+    line.match_indices(".get(").any(|(at, call)| {
+        let mut depth = 0usize;
+        let mut argument = String::new();
+        for c in line.get(at.saturating_add(call.len())..).unwrap_or("").chars() {
+            match c {
+                '(' | '[' => depth = depth.saturating_add(1),
+                ')' | ']' if depth == 0 => break,
+                ')' | ']' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            argument.push(c);
+        }
+        argument.contains("..=")
+    })
+}
+
+/// 自己試験: 翻訳器の XMM の欄の読み出しの並びを `a..=k` の範囲で切る。
+fn inclusive_get_between(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/tier/xmm.rs", |text| text.replacen(".checked_add(1)?..k.checked_add(1)?)?", ".checked_add(1)?..=k)?", 1));
+}
+
 /// 自己試験: 偽の記憶域の一覧で子の道筋を ..= の範囲で切る。
 fn inclusive_get(repo: &mut Repo) {
     repo.edit("crates/sake-host-fake/src/namespace.rs", |text| text.replacen(".get(..depth.saturating_add(1))", ".get(..=depth)", 1));
@@ -276,7 +294,7 @@ fn nested_tuples(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 16] = [guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, guards::field, guards::variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 17] = [guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, guards::field, guards::variants];
 
 /// 自己試験: MCI の文字列の命令の語を、残りを束ねるスライスの形で分ける。
 fn rest_binding(repo: &mut Repo) {

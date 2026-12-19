@@ -39,7 +39,6 @@ struct Raised {
 
 impl Raised {
     /// # 契約
-    /// - 前: なし
     /// - 後: 例外の並びに `raised` の例外を足す (C1 は変えない)
     /// - 変える: self.flags
     const fn add(&mut self, raised: Exceptions) {
@@ -49,7 +48,6 @@ impl Raised {
     /// ST(i) を読む。空きなら下位桁あふれで `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ST(`i`) が空きなら `None` (下位桁あふれ: 無効な演算と SF を足し、C1 = 0)
     /// - 後: ST(`i`) の値。空きでなければ何も足さない
     /// - 変える: self.c1, self.flags
@@ -65,7 +63,6 @@ impl Raised {
     /// 丸めた結果の例外と C1 を足し、値を返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 丸めた結果の値。その例外を足し、C1 を切り上げたかにする。小さすぎる・大きすぎる結果で下位桁あふれ・上位桁あふれを隠していなければ、指数をずらした値と、その丸めの不正確・切り上げ (小さすぎれば厳密でも下位桁あふれ)
     /// - 変える: self.c1, self.flags
     fn rounded(&mut self, rounded: Rounded) -> F80 {
@@ -83,7 +80,6 @@ impl Raised {
 /// 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 比べた結果の C3・C2・C0 (大きい 000、小さい 001、等しい 100、順序が無い 111) @test(x87_instructions_match_the_real_cpu)
 const fn condition(order: Option<Ordering>) -> u16 {
     match order {
@@ -98,7 +94,6 @@ const fn condition(order: Option<Ordering>) -> u16 {
 /// 持ち、制御語の丸めの方向で 64 ビットへ丸める (精度の制御は効かない。不正確は知らせない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 定数 `constant` の (指数、0 へ向けて丸めた 64 ビットの仮数、最も近い値への丸めで切り上げるか) @test(x87_instructions_match_the_real_cpu)
 const fn constant(constant: Constant) -> (u16, u64, bool) {
     match constant {
@@ -113,7 +108,6 @@ const fn constant(constant: Constant) -> (u16, u64, bool) {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 定数 `which` を方向 `rounding` で 64 ビットの仮数へ丸めた値 (精度の制御は効かない) @test(x87_instructions_match_the_real_cpu)
 fn constant_value(which: Constant, rounding: Rounding) -> F80 {
     let (sign_exponent, significand, nearest_up) = constant(which);
@@ -129,7 +123,6 @@ fn constant_value(which: Constant, rounding: Rounding) -> F80 {
 /// FXAM の C3・C2・C0。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: FXAM の C3・C2・C0 (空きは 101) @test(x87_instructions_match_the_real_cpu)
 const fn examine(class: Option<Class>) -> u16 {
     match class {
@@ -144,7 +137,6 @@ const fn examine(class: Option<Class>) -> u16 {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 演算 `op` を `a` (ST(0) か行き先) と `b` に精度 `precision`・方向 `rounding` で施した丸めた結果。逆の形 (SubR・DivR) は向きを入れ替える @test(x87_instructions_match_the_real_cpu)
 fn arith(op: Arith, a: F80, b: F80, precision: Precision, rounding: Rounding) -> Rounded {
     match op {
@@ -162,7 +154,6 @@ fn arith(op: Arith, a: F80, b: F80, precision: Precision, rounding: Rounding) ->
 /// 知らせない (どちらも実機で確かめた。80 ビットの値の非正規化数は [`F80`] の演算が同じ規則で扱う)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: どちらかが NaN か受け付けない形か、0 で割るなら DE を除いた `exceptions`、それ以外は `exceptions` のまま @test(x87_instructions_match_the_real_cpu)
 fn operand_exceptions(exceptions: Exceptions, op: Option<Arith>, a: F80, b: F80) -> Exceptions {
     let nan = |value: F80| value.is_nan() || value.class() == Class::Unsupported;
@@ -178,7 +169,6 @@ fn operand_exceptions(exceptions: Exceptions, op: Option<Arith>, a: F80, b: F80)
 /// 確かめた)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `exceptions` から DE だけを除いた並び
 const fn without_denormal(exceptions: Exceptions) -> Exceptions {
     Exceptions::from_bits(exceptions.bits() & !Exceptions::DENORMAL.bits())
@@ -187,7 +177,6 @@ const fn without_denormal(exceptions: Exceptions) -> Exceptions {
 /// 整数の幅のバイト数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 整数の幅 `integer` のバイト数 (2・4・8)
 const fn int_bytes(integer: Integer) -> usize {
     match integer {
@@ -200,7 +189,6 @@ const fn int_bytes(integer: Integer) -> usize {
 /// FCMOVcc の条件が成り立つか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: FCMOVcc の条件 `cond` が EFLAGS `flags` の CF・ZF・PF で成り立つか @test(x87_instructions_match_the_real_cpu)
 const fn holds(cond: MoveIf, flags: Flags) -> bool {
     let (cf, zf, pf) = (flags.any(Flags::CF), flags.any(Flags::ZF), flags.any(Flags::PF));
@@ -220,7 +208,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// この命令が書く x87 の状態 (初めて触れるときに、命令の前の状態から写す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: この命令が書く x87 の状態。初めて触れるときは命令の前の状態の写し
     /// - 変える: self.fpu
     fn fpu(&mut self) -> &mut Fpu {
@@ -229,7 +216,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 待つ命令で隠していない例外が待っていれば、その例外の `Trap::FloatError` (#MF)。メモリを読めなければ `Fault`
     /// - 後: x87 の命令 `op` を隠したときの振る舞いで計算し (隠していない例外を起こしたら、その振る舞いへ直し)、例外と C1 を状態語へ足し、書き込みを返す。制御の命令でなければ FIP を命令の番地にする @test(x87_instructions_match_the_real_cpu)
     /// - 変える: self
@@ -258,7 +244,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 値の変換で起きた例外 (SNaN の IE、非正規化数の DE) は返すだけで、足すのは呼び出し側。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: 相手 `src` の 80 ビットの値 (ST(i) が空きなら `None` で下位桁あふれを `raised` に足す) と、メモリの値の変換で起きた例外 (足すのは呼び出し側)
     /// - 変える: raised.c1, raised.flags, self.bus
@@ -287,7 +272,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// (`value` が `None`、下位桁あふれ) なら、積む先によらず C1 = 0 で不定値を積む (実機で確かめた)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `value` を積む。積む先が空きでなければ上位桁あふれ (C1 = 1) で不定値、`value` が `None` なら C1 を変えずに不定値を積む @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.fpu
     fn push_value(&mut self, value: Option<F80>, raised: &mut Raised) {
@@ -307,7 +291,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: 命令 `op` の作用を写しへ施し、起きた例外と C1 を `raised` に入れ、書き込みを返す @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.bus, self.fpu, self.next
@@ -422,7 +405,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: FLD・FILD: `src` を読んで積む。上位桁あふれなら変換の例外は知らせない @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.bus, self.fpu
@@ -438,7 +420,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: FCMOVcc: 条件が成り立てば ST(0) を ST(`src`) にする。どちらかが空きなら ST(0) を不定値にする @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.fpu
     fn move_if(&mut self, cond: MoveIf, src: u8, raised: &mut Raised) -> Done {
@@ -453,7 +434,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: ST(0) と `src` の演算 `op` の結果を ST(0) へ入れる。どちらかが空きなら不定値。メモリの SNaN は静かにせずに渡す @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.bus, self.fpu
@@ -475,7 +455,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: FCOM・FUCOM の形: ST(0) と `src` を比べた C3・C2・C0 を状態語へ入れ、C1 = 0、`pops` 回下ろす @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.bus, self.fpu
@@ -496,7 +475,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: FCOMI・FUCOMI の形: ST(0) と ST(`src`) を比べた結果を ZF・PF・CF へ入れ (他の状態の旗は 0)、`pop` なら下ろす @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.fpu, self.next
     fn compare_flags(&mut self, src: u8, pop: bool, unordered: bool, raised: &mut Raised) -> Done {
@@ -516,7 +494,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: ST(0) に一つの相手の演算 (符号の反転・絶対値・平方根・整数への丸め) を施す。空きなら不定値 @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.fpu
     fn unary(&mut self, unary: Unary, precision: Precision, rounding: Rounding, raised: &mut Raised) -> Done {
@@ -542,7 +519,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 三角関数。ST(0) が空きなら下位桁あふれで不定値 (FSINCOS・FPTAN はさらに不定値を積む)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: |ST(0)| ≥ 2^63 なら C2 = 1 で何も変えない。他は C2 = 0 で、FSIN・FCOS は ST(0) を結果にし、FSINCOS は ST(0) を sin にして cos を、FPTAN は ST(0) を tan にして 1 を積む。FSINCOS・FPTAN で積む先が空きでなければ、計算せずに上位桁あふれで ST(0) と積む値を不定値にする (C2 = 0)。ST(0) が空きなら下位桁あふれで不定値 (C2 = 0) @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.fpu
     fn trig(&mut self, function: Function, rounding: Rounding, raised: &mut Raised) -> Done {
@@ -592,7 +568,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// 比べる。どちらかが空きなら、順序が無い (下位桁あふれは `raised` に足してある)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: どちらかが空きなら `None` (順序が無い。下位桁あふれは足してある)
     /// - 後: `a` と `b` の順序。比べて起きた例外を足す (`signaling` なら静かな NaN でも無効な演算) @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.flags
@@ -606,7 +581,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// ST(0) の値 `value` を `dst` へ書く (レジスタなら `next` を変え、メモリなら書き込みを返す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 相手がレジスタなら `None` (写しの ST(i) を書く)
     /// - 後: `value` を `dst` の形へ方向 `rounding` で変換したメモリへの書き込み。変換の例外 (DE を除く) と C1 を足す @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.fpu

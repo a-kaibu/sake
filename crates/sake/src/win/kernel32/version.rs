@@ -27,7 +27,6 @@ const OSVERSIONINFOEXA_LEN: u32 = 156;
 const VERSION: [u32; 4] = [6, 2, 9200, 2];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: OSVERSIONINFOEXA、読めないか書けない場所は `Unsupported`
 /// - 後: 大きさが OSVERSIONINFOA なら版 6.2.9200 と VER_PLATFORM_WIN32_NT と空の szCSDVersion (先頭の 0 の一バイトだけ) を書いて TRUE、他の大きさは FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests version::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -52,7 +51,6 @@ fn get_version_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<
 /// (VER_PLATFORM_WIN32_NT なので最上位のビットは 0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: [`VERSION`] の major・minor・build を詰めた値
 const fn packed_version() -> u32 {
     let [major, minor, build, _] = VERSION;
@@ -60,7 +58,6 @@ const fn packed_version() -> u32 {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: GetVersionExA と同じ版 6.2.9200 を詰めた 0x23F00206 を返し、最後のエラーを変えない @test(sake::guests version::the_default_host_matches_windows)
 /// - 変える: なし

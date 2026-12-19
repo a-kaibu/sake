@@ -45,7 +45,6 @@ const SYSTEM_FONT: u32 = 13;
 /// NULL の DC なら、最後のエラーを ERROR_INVALID_HANDLE にした FALSE の答え。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: `dc` が 0 なら FALSE の答え (最後のエラーは ERROR_INVALID_HANDLE)、他は `None` @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -60,7 +59,6 @@ fn refuse_null_dc(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32) -> Result<Option<Reply>, 
 /// DC に選んだフォントがメモリのフォントなら、(読んだフォントと論理フォント) の参照。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: メモリのフォントに対応づいていれば参照、なければ (NULL の DC も) `None` @test(sake::guests gdifont::the_default_host_matches_windows)
 pub(super) fn memfont_of(gdi: &Gdi, dc: u32) -> Option<(&super::text::ttf::Ttf, &super::text::font::Font)> {
@@ -72,10 +70,7 @@ pub(super) fn memfont_of(gdi: &Gdi, dc: u32) -> Option<(&super::text::ttf::Ttf, 
     let super::Object::Font(logical, super::Life::Live) = object else {
         return None;
     };
-    if logical.memfont == 0 {
-        return None;
-    }
-    let index = usize::try_from(logical.memfont.checked_sub(1)?).ok()?;
+    let index = logical.bound_memfont_slot()?;
     let (_, ttf) = gdi.memfonts.get(index)?;
     Some((ttf, logical))
 }
@@ -100,7 +95,6 @@ fn default_font(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<()
 /// メモリフォントの計測を止めた理由を API の拒否にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 計測を止めた理由に対応する `End`
 /// - 変える: なし
 /// - 失敗: 何も変えない
@@ -116,7 +110,6 @@ fn memfont_error(api: &'static str, error: metrics::MemfontError) -> End {
 /// 出力先に `bytes` を書いて TRUE を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: `out` に `bytes` を書いて TRUE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -127,7 +120,6 @@ fn written_true(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, bytes: 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は TEXTMETRICA の 53 バイトを書いて TRUE: 11 個の LONG と 9 個の BYTE。構造体の末尾の padding (3 バイト) は書かない。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -150,7 +142,6 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字 (0x00-0x1F・0x7F)、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -201,7 +192,6 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
 /// 幅の範囲を確かめて `first` から `last` までの数を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルは `fail`、既定でないフォント、逆の範囲、測っていない文字の番号なら `End`
 /// - 後: 範囲の文字の数 (両端を含む)
 /// - 変える: なし
@@ -221,7 +211,6 @@ fn width_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, first: u32, l
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、逆の範囲、測っていない文字の番号、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は `first` から `last` までの幅を DWORD の列に書いて TRUE (1 バイトはそのバイトの幅、cp932 の対は 16)。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -259,7 +248,6 @@ fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、逆の範囲、測っていない文字の番号、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は `first` から `last` までの ABC (前の隙間 0・幅・後の隙間 0) を ABC の列に書いて TRUE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -293,7 +281,6 @@ fn get_char_abc_widths_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u3
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。fit が NULL でなければ最大の幅に収まるバイト数を `fit` に、各バイトまでの累積の幅 (2 バイト文字は両バイトに同じ値) を収まる分だけ `partial` に。fit が NULL なら最大の幅は無視する。文字列全体の幅と高さを `size` に書いて TRUE。fit と partial は NULL でもよい。size が NULL なら FALSE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -351,7 +338,6 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、0 の大きさ、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他はフォントの名前 ("System") を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -378,7 +364,6 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
 /// GetGlyphOutlineA: グリフのアウトライン (GGO_BITMAP ではビットマップ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: GGO_BITMAP でない形式、メモリのフォントでないフォント、ASCII 外の文字、走査変換できないグリフ、書けない出力先なら `End`
 /// - 後: 必要なバイト数を返す。バッファが足りればビットマップを、gm が NULL でなければ GLYPHMETRICS を書く @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: ctx

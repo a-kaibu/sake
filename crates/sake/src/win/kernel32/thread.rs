@@ -22,7 +22,6 @@ pub static APIS: [Api; 3] = [
 ];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: スレッドの状態が無ければ内部の不変条件の違反
 /// - 後: 呼んだスレッドの番号
 /// - 変える: ctx
@@ -33,7 +32,6 @@ fn get_current_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Repl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: セキュリティ属性か CREATE_SUSPENDED の他の作成のフラグなら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反
 /// - 後: スレッドを (CREATE_SUSPENDED なら止めて) 作ってハンドルを返し、求めれば ID を書く (書けなければスレッドは動いたまま access violation)。作れなければ ERROR_NOT_ENOUGH_MEMORY で 0
 /// - 変える: ctx
@@ -73,7 +71,6 @@ fn create_thread(
 pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 疑似ハンドルなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
 /// - 後: 終了コード (まだ動いていれば STILL_ACTIVE) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx

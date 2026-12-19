@@ -52,7 +52,6 @@ const SWP_CALC: u32 = SWP_FRAME | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE | seq::SW
 /// 枠を変える列を始めるウィンドウを確かめる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無いウィンドウ、別のスレッドのウィンドウ、見えるウィンドウ、枠を測っていない様式 (子のウィンドウなど。[`crate::win::user32::frame::window_insets`]) なら `End`
 /// - 後: 列を始められる
 /// - 失敗: 何も変えない
@@ -103,7 +102,6 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`framable`] の拒むウィンドウ、kome の失敗なら `End`
 /// - 後: メニューでないハンドルは何も送らずに ERROR_INVALID_MENU_HANDLE で FALSE。他はウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests setmenuerr::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -124,7 +122,6 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Rep
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`framable`] の拒むウィンドウなら `End`
 /// - 後: 枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx

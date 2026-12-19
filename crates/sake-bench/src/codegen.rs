@@ -80,7 +80,6 @@ pub const FIXTURES: &[Fixture] = &[
 /// 名前 `name` の命令の列。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 無ければ `None`
 /// - 後: 名前が `name` の命令の列 @test(every_fixture_lifts_whole_and_has_a_distinct_name)
 #[must_use]
@@ -91,7 +90,6 @@ pub fn find(name: &str) -> Option<Fixture> {
 /// 表のシナリオの名前。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `codegen.<名前>` @test(every_fixture_lifts_whole_and_has_a_distinct_name)
 #[must_use]
 pub fn scenario(fixture: Fixture) -> String {
@@ -110,7 +108,6 @@ pub struct Generated {
 /// 命令の列 `fixture` を最適化の段で訳して数える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 持ち上げた命令の数が `insts` と違うか、分岐で終わらないか、module を作れないか読めなければ、その理由
 /// - 後: 実行の統括と同じ道で作った Guest SSA と Wasm の数と一覧 @test(every_fixture_lifts_whole_and_has_a_distinct_name)
 pub fn generate(fixture: Fixture) -> Result<Generated, String> {
@@ -128,7 +125,6 @@ pub fn generate(fixture: Fixture) -> Result<Generated, String> {
 /// 命令の列 `fixture` の数を表 `table` に足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: generate と同じ
 /// - 後: `codegen.<名前>` の行 (ssa.main・ssa.flags・ssa.exits・ssa.effects、種類ごとの wasm.*・path.*、wasm.bytes) を足し、生成物を返す @test(measured_rows_cover_every_kind)
 /// - 変える: table
@@ -155,7 +151,6 @@ pub fn measure(table: &mut Table, fixture: Fixture) -> Result<Generated, String>
 /// 生成物の一覧 (docs/codegen/<名前>.txt の中身)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 命令の列の説明とバイト、SSA の一覧、Wasm の一覧を並べた文字列 @test(listings_are_deterministic)
 #[must_use]
 pub fn listing(fixture: Fixture, generated: &Generated) -> String {
@@ -173,7 +168,6 @@ pub fn listing(fixture: Fixture, generated: &Generated) -> String {
 /// 記録した一覧 `recorded` と今の一覧 `now` の最初の違い。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 同じなら None、違えば最初に違う行の番号と前後の行 @test(listings_are_deterministic)
 #[must_use]
 pub fn first_difference(recorded: &str, now: &str) -> Option<String> {

@@ -55,7 +55,6 @@ pub(super) const WHITE: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
 const RAMP_STEPS: u32 = 3 * 256;
 
 /// # 契約
-/// - 前: なし
 /// - 後: 白黒の行を 16 ビットにそろえたバイト数。あふれは飽和 @test(sake::guests devbitmap::the_default_host_matches_windows)
 pub(super) fn mono_stride(width: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2)
@@ -65,7 +64,6 @@ pub(super) fn mono_stride(width: u32) -> u32 {
 /// ビット数、画素の場所 NULL)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: BITMAP の語の並び (32 ビットは行の幅が幅の 4 倍、白黒は幅を 16 ビットへ揃えたバイト数。あふれは飽和) @test(sake::guests devbitmap::the_default_host_matches_windows)
 pub(super) fn object(bitmap: &Device) -> [u32; 6] {
     let (bits, row) = match bitmap.format {
@@ -81,7 +79,6 @@ const MAX_PIXELS: u32 = 1 << 24;
 /// 装置のビットマップを登録してハンドルを返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: ハンドルの返り値
 /// - 変える: ctx
@@ -124,7 +121,6 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、既定でないビットマップを選んだメモリ DC、大きさが正でない、画素が多すぎれば `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 画面かウィンドウの DC なら画面と同じ 32 ビット、既定のビットマップを選んだメモリ DC なら白黒の、全ての画素が黒の装置のビットマップを作り、ハンドルを返す。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -152,7 +148,6 @@ fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, cx, cy): (u32, u32,
 /// SetPixel の色 `value` を、形式 `format` の装置のビットマップの画素の色にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 32 ビットで、標準のパレットの外か上位の語が 0 でない PALETTEINDEX、COLORREF・PALETTEINDEX・PALETTERGB でない値。白黒で、灰色でない色か COLORREF でない値は `Unsupported`
 /// - 後: 32 ビットは COLORREF と PALETTERGB の赤・緑・青そのまま、PALETTEINDEX は標準のパレットのその項目の色。白黒は灰色の明るさが 0x80 以上なら白、他は黒 @test(sake::guests devbitmap::the_default_host_matches_windows)
 pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<Rgb, End> {
@@ -180,7 +175,6 @@ pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<R
 /// 白黒のビットマップへ塗るブラシの色の網かけ (装置の座標の x + y が偶数の画素と奇数の画素の色)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 灰色でない色と、黒・白・0x7F7F7F・0x808080 でない灰色は `Unsupported`
 /// - 後: 黒と白はその色の一色。0x7F7F7F と 0x808080 は偶数が白、奇数が黒の市松 (guest/devbitmap.golden の mono.blt.gray・mono.blt.dark) @test(sake::guests devbitmap::the_default_host_matches_windows)
 pub(super) fn mono_brush(api: &'static str, color: Rgb) -> Result<[Rgb; 2], End> {
@@ -200,7 +194,6 @@ const MONO_CHECKER_DARK: u8 = 0x7F;
 const MONO_CHECKER_LIGHT: u8 = 0x80;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、画素を読むときに DIB セクション以外か dibits::copy が拒む形、照会時に画面形式の装置のビットマップ以外・0 以外の始めの行・DIB_PAL_COLORS・不正な BITMAPINFO なら End
 /// - 後: 画素を読むときは指定の形式へ走査線を写し、行数を返す。照会時はビット数が 0 なら見出し (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS なら見出しに続く赤・緑・青のマスクを書く。最後のエラーは変えず、求めた行の数をビットマップの高さまでに切って返す
 /// - 変える: ctx
@@ -253,7 +246,6 @@ fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
 /// 32 ビット同士なら NULL でも写せる (実機で測った規則)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でないハンドル (NULL は除く)、DIB セクションでないビットマップ、`dibits::copy` の拒むものは `End`
 /// - 後: 走査線を写して写した行の数を返す。ビットマップが NULL なら 0
 /// - 変える: ctx
@@ -274,7 +266,6 @@ fn set_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、書けない出力先なら `End`
 /// - 後: 赤・緑・青の各 256 段の恒等の表 (段 i は i * 257) を書き、最後のエラーを 0 にして TRUE
 /// - 変える: ctx
@@ -291,7 +282,6 @@ fn get_device_gamma_ramp(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ramp): (u32, u32)) -> 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない GDI のオブジェクト、測った範囲の外の番号は `End`
 /// - 後: 画面・ウィンドウ・メモリ DC (選んだビットマップによらない) は、番号 0x00-0x7F なら測った値 (HORZRES 1024、VERTRES 768、BITSPIXEL 32、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など)、他の番号は 0 を返し、最後のエラーを変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE @test(the_devcaps_scenario_translated_matches_windows) @test(sake::guests dibcaps::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -342,7 +332,6 @@ fn mono_bits(device: &Device) -> Vec<u8> {
 /// GetBitmapBits: ビットマップのビット列を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 白黒でないビットマップ、書けない出力先なら `End`
 /// - 後: 写したバイト数 (ビットマップのバイト数と `count` の小さい方。負の `count` は全部)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -367,7 +356,6 @@ fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (u32, u32,
 /// SetBitmapBits: ビットマップのビット列を書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 白黒でないビットマップ、読めないビット列なら `End`
 /// - 後: 使ったバイト数 (ビットマップのバイト数と `count` の小さい方)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows)
 /// - 変える: ctx

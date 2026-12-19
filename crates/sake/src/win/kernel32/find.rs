@@ -76,7 +76,6 @@ impl Finds {
     /// `handle` が前に渡して閉じたハンドルか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 渡したハンドルの範囲と間隔にあり、開いていなければ真 @test(sake::guests findfile::the_default_host_matches_windows)
     fn closed(&self, handle: u32) -> bool {
         (FIRST_HANDLE..self.next).contains(&handle) && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP) && !self.open.contains_key(&handle)
@@ -86,7 +85,6 @@ impl Finds {
 /// 見つけた一つを WIN32_FIND_DATAA にして `out` へ書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 長すぎる名前、書けない出力先は `api` の `Unsupported`
 /// - 後: 属性、三つの時刻 (どれも `now`)、長さ、0 の予約、0 で埋めた名前と空の別名の 318 バイトを書いた @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -115,7 +113,6 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, fou
 /// 探すディレクトリの中で型紙に合うもの (根でなければ `.`・`..` を先に、後は NTFS の名前の順)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 名前の誤りは `Fail`。根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、ANSI にできない名前は `Unsupported`。記憶域の他の失敗は `End::Host`
 /// - 後: 合うものの並び (空もある)。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -165,7 +162,6 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `matching` の拒むもの、書けない出力先、ハンドルが尽きれば `Unsupported`
 /// - 後: 合うものがあれば最初を書いて検索のハンドルを返す (最後のエラーは変えない)。無ければ何も書かずに INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND、名前の誤りと無いディレクトリはそのエラー @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -190,7 +186,6 @@ fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 開いている検索のハンドルでない値、書けない出力先は `Unsupported`
 /// - 後: 残りがあれば次を書いて TRUE (最後のエラーは変えない)、無ければ何も書かずに FALSE と ERROR_NO_MORE_FILES @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -209,7 +204,6 @@ fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32))
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 渡したことのない値は `Unsupported`
 /// - 後: 開いている検索なら閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx

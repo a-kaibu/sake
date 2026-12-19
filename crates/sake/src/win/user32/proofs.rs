@@ -4,7 +4,6 @@ use super::{Filter, Hwnd, Point, Rect, Target, frame::Insets, input::keys, monit
 use crate::host::Vk;
 
 /// # 契約
-/// - 前: なし
 /// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
 fn displacement(a: i32, b: i32) -> i64 {
     (i64::from(a) - i64::from(b)) & 0xffff_ffff

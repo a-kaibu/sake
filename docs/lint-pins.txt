@@ -5,9 +5,6 @@
 # - 実装の行を文字列で切り出す道具 (accel::body・Report::keeps) を呼んでよいのは、ここにあるファイルだけ。
 # - Pin を型・API の変更・compile-fail の試験・構造の規則・試験の台帳 (docs/guards.toml) へ移したら、行を消す。
 addr16	crates/sake-lint/src/addr16.rs
-alias-safe-loads	crates/sake-lint/src/alias.rs
-all-listed	crates/sake-lint/src/listed.rs
-allocations	crates/sake-lint/src/allocations.rs
 atom-refs	crates/sake-lint/src/atom_refs.rs
 backing-reclaims	crates/sake-lint/src/reclaim.rs
 bench-hosts	crates/sake-lint/src/evidence.rs
@@ -24,28 +21,22 @@ jit-link	crates/sake-lint/src/link.rs
 jit-shadow	crates/sake-lint/src/jit.rs
 jit-store	crates/sake-lint/src/jit.rs
 jit-tier	crates/sake-lint/src/jit.rs
-logical-fonts	crates/sake-lint/src/logical_fonts.rs
 measured-indices	crates/sake-lint/src/measured_indices.rs
 menu-by-command	crates/sake-lint/src/menuitems.rs
 menu-draw	crates/sake-lint/src/menudraw.rs
 menu-measured	crates/sake-lint/src/menus.rs
 minimize-keeps	crates/sake-lint/src/replay.rs
-mixer-measured	crates/sake-lint/src/mixers.rs
 no-pie	crates/sake-lint/src/no_pie.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
 payload-once	crates/sake-lint/src/payload.rs
 query-scan	crates/sake-lint/src/query_scan.rs
 ready-kept	crates/sake-lint/src/ready.rs
 rebuild-one-copy	crates/sake-lint/src/rebuild.rs
-registry-codes	crates/sake-lint/src/registry_codes.rs
 resource-lookup	crates/sake-lint/src/resource_lookup.rs
 reused-hosts	crates/sake-lint/src/reuse.rs
 sections-rewait	crates/sake-lint/src/sections.rs
-selected-caps	crates/sake-lint/src/selectedcaps.rs
 session-tests	crates/sake-lint/src/session.rs
-shared-cursors	crates/sake-lint/src/shared_cursors.rs
 ssa-atomic	crates/sake-lint/src/ssa.rs
-ssa-rewrite	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs
 sse-tier	crates/sake-lint/src/sse_tier.rs
 synth-chains	crates/sake-lint/src/evidence.rs
@@ -55,7 +46,6 @@ trace-outputs	crates/sake-lint/src/outputs.rs
 translated-sees-all	crates/sake-lint/src/jit.rs
 translator-cost	crates/sake-lint/src/cost.rs
 v8-first-call	crates/sake-lint/src/first_call.rs
-write-copy	crates/sake-lint/src/write_copy.rs
 x87-opcodes	crates/sake-lint/src/x87.rs
 x87-state	crates/sake-lint/src/x87.rs
 xmm-halves	crates/sake-lint/src/xmm_halves.rs

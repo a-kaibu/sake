@@ -20,7 +20,6 @@ impl Huffman {
     /// DHT の長さごとの数 `counts` と値の並びから表を作る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 長さごとの数の和が値の数と違う、または符号が長さに収まらなければ理由
     /// - 後: 正準の Huffman の符号の表 @test(sake::guests olepicture::the_default_host_matches_windows)
     pub(super) fn new(counts: &[u8; 16], values: Vec<u8>) -> Result<Huffman, Refusal> {
@@ -66,7 +65,6 @@ impl Bits<'_> {
     /// 1 ビットを読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 印かデータの終わりに出会って読むビットが無ければ理由 (libjpeg は 0 で埋めて警告する。Windows で測っていない)
     /// - 後: 次のビット @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
@@ -93,7 +91,6 @@ impl Bits<'_> {
     /// `n` ビット (16 以下) を符号なしの数として読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `bit` に従う
     /// - 後: 次の `n` ビットを上位から並べた数 @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
@@ -109,7 +106,6 @@ impl Bits<'_> {
     /// Huffman の符号を一つ読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 16 ビットで終わらない符号か、`bit` の拒むものは理由
     /// - 後: 符号の値 @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
@@ -132,7 +128,6 @@ impl Bits<'_> {
     /// restart の印 (RSTn) を読む。残りのビットを捨てる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の 2 バイトが RST(`n` % 8) でなければ理由 (libjpeg は合わせ直す。Windows で測っていない)
     /// - 後: 印の後へ進み、ビットを空にする @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
@@ -151,7 +146,6 @@ impl Bits<'_> {
 /// DC・AC の差の値を符号付きにする (jdhuff.c の HUFF_EXTEND)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `size` ビットの値 `value` の上位のビットが 0 なら負の値 (value - 2^size + 1)、そうでなければ value @test(extend_matches_the_jpeg_rule)
 pub(super) fn extend(value: i32, size: u8) -> i32 {
     if size == 0 {

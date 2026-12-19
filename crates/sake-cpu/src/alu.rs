@@ -23,7 +23,6 @@ impl Update {
     /// `mask` の外の `value`・`undefined` のビットは捨てる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `mask` のビットを書き換え、値と未定義のビットを `mask` の中へ切り詰めた変更 @test(an_update_keeps_its_bits_inside_the_mask)
     #[must_use]
     pub const fn new(mask: u32, value: u32, undefined: u32) -> Update {
@@ -33,7 +32,6 @@ impl Update {
     /// 書き換えるビット。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 書き換えるビット @test(an_update_keeps_its_bits_inside_the_mask)
     #[must_use]
     pub const fn mask(self) -> u32 {
@@ -43,7 +41,6 @@ impl Update {
     /// 書き換える値 (`mask` の外は常に 0)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 書き換える値 (`mask` の外は 0) @test(an_update_keeps_its_bits_inside_the_mask)
     #[must_use]
     pub const fn value(self) -> u32 {
@@ -53,7 +50,6 @@ impl Update {
     /// `mask` のうち、命令の仕様が値を定めていないビット。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `mask` のうち命令の仕様が値を定めていないビット @test(an_update_keeps_its_bits_inside_the_mask)
     #[must_use]
     pub const fn undefined(self) -> u32 {
@@ -63,7 +59,6 @@ impl Update {
     /// 書き換えるビットを `mask` に狭めたもの。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 書き換えるビットを `mask` との共通部分に狭め、値と未定義のビットもそこへ切り詰めた変更 @test(an_update_keeps_its_bits_inside_the_mask)
     #[must_use]
     pub const fn within(self, mask: u32) -> Update {
@@ -73,7 +68,6 @@ impl Update {
     /// `flags` に適用した結果。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `flags` の `mask` のビットを値で置き換え、他は同じフラグ @test(an_update_keeps_its_bits_inside_the_mask)
     #[must_use]
     pub const fn apply(self, flags: Flags) -> Flags {
@@ -84,7 +78,6 @@ impl Update {
 /// 0 か `bit`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `condition` なら `bit`、でなければ 0
 const fn when(condition: bool, bit: u32) -> u32 {
     if condition { bit } else { 0 }
@@ -93,7 +86,6 @@ const fn when(condition: bool, bit: u32) -> u32 {
 /// 結果から決まる符号・ゼロ・パリティ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の `result` から決まる SF・ZF・PF のビット
 const fn szp(width: Width, result: u32) -> u32 {
     let result = result & width.mask();
@@ -105,7 +97,6 @@ const fn szp(width: Width, result: u32) -> u32 {
 /// 64 ビットの下位 32 ビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` の下位 32 ビット
 const fn low32(value: u64) -> u32 {
     let bytes = value.to_le_bytes();
@@ -115,7 +106,6 @@ const fn low32(value: u64) -> u32 {
 /// 32 ビットを 0 拡張する (`u64::from` は const fn で使えない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` を 0 拡張した 64 ビットの値
 const fn wide(value: u32) -> u64 {
     let bytes = value.to_le_bytes();
@@ -125,7 +115,6 @@ const fn wide(value: u32) -> u64 {
 /// 幅 `width` の符号つき整数として 64 ビットへ広げる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` の下位を幅 `width` の符号つき整数として読んだ値
 const fn signed(width: Width, value: u32) -> i64 {
     let bytes = width.sign_extend(value).to_le_bytes();
@@ -136,7 +125,6 @@ const fn signed(width: Width, value: u32) -> i64 {
 /// 64 ビットの符号つき整数の下位 32 ビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` の 2 の補数の下位 32 ビット
 const fn low32_signed(value: i64) -> u32 {
     let bytes = value.to_le_bytes();
@@ -146,7 +134,6 @@ const fn low32_signed(value: i64) -> u32 {
 /// `a + b + carry`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の `a + b + carry` (切り詰めた値) と、6 つの状態フラグの変更 @test(the_reference_interpreter_matches_the_real_cpu) @kani(add_and_sub_stay_in_width)
 #[must_use]
 pub const fn add(width: Width, a: u32, b: u32, carry: bool) -> (u32, Update) {
@@ -163,7 +150,6 @@ pub const fn add(width: Width, a: u32, b: u32, carry: bool) -> (u32, Update) {
 /// `a - b - borrow`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の `a - b - borrow` (切り詰めた値) と、6 つの状態フラグの変更 @test(the_reference_interpreter_matches_the_real_cpu) @kani(add_and_sub_stay_in_width)
 #[must_use]
 pub const fn sub(width: Width, a: u32, b: u32, borrow: bool) -> (u32, Update) {
@@ -180,7 +166,6 @@ pub const fn sub(width: Width, a: u32, b: u32, borrow: bool) -> (u32, Update) {
 /// ビットごとの演算 (AND・OR・XOR・TEST) の結果に対するフラグ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` に切り詰めた `result` と、CF・OF を 0、SF・ZF・PF を結果から決め、AF を未定義とする変更 @test(the_reference_interpreter_matches_the_real_cpu)
 #[must_use]
 pub const fn logic(width: Width, result: u32) -> (u32, Update) {
@@ -191,7 +176,6 @@ pub const fn logic(width: Width, result: u32) -> (u32, Update) {
 /// `a + 1`。キャリーは変えない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の `a + 1` と、CF を除く状態フラグの変更 @test(the_reference_interpreter_matches_the_real_cpu) @kani(unary_operations_stay_in_width)
 #[must_use]
 pub const fn inc(width: Width, a: u32) -> (u32, Update) {
@@ -202,7 +186,6 @@ pub const fn inc(width: Width, a: u32) -> (u32, Update) {
 /// `a - 1`。キャリーは変えない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の `a - 1` と、CF を除く状態フラグの変更 @test(the_reference_interpreter_matches_the_real_cpu) @kani(unary_operations_stay_in_width)
 #[must_use]
 pub const fn dec(width: Width, a: u32) -> (u32, Update) {
@@ -213,7 +196,6 @@ pub const fn dec(width: Width, a: u32) -> (u32, Update) {
 /// `0 - a`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の `0 - a` と、状態フラグの変更 (CF は `a` が 0 でないとき) @test(the_reference_interpreter_matches_the_real_cpu) @kani(unary_operations_stay_in_width)
 #[must_use]
 pub const fn neg(width: Width, a: u32) -> (u32, Update) {
@@ -243,7 +225,6 @@ impl Shift {
     /// 命令の中の 3 ビットの番号から決める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 番号の下位 3 ビットのシフトの種類 (6 は 4 と同じ左シフト) @test(the_reference_interpreter_matches_the_real_cpu)
     #[must_use]
     pub const fn from_bits(bits: u8) -> Shift {
@@ -262,7 +243,6 @@ impl Shift {
 /// 最上位ビットが立っているか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の最上位のビットが立っていれば `true`
 const fn msb(width: Width, value: u32) -> bool {
     value & width.sign() != 0
@@ -271,7 +251,6 @@ const fn msb(width: Width, value: u32) -> bool {
 /// 回数が 1 でないときに未定義になる OF を含めた、シフトの未定義ビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: AF と、回数が 1 でなければ OF
 const fn shift_undefined(count: u32) -> u32 {
     Flags::AF | when(count != 1, Flags::OF)
@@ -280,7 +259,6 @@ const fn shift_undefined(count: u32) -> u32 {
 /// シフト・回転。`count` は下位 5 ビットだけを使う。`flags` はキャリーつき回転が読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 回数の下位 5 ビットでずらした・回した幅 `width` の値とフラグの変更。回数が 0 なら値はそのままでフラグを変えない。キャリーつき回転は `flags` の CF を読む @test(the_reference_interpreter_matches_the_real_cpu) @kani(shifts_never_panic_and_stay_in_width) @kani(shifts_write_carry_and_overflow_when_the_count_is_not_zero)
 #[must_use]
 pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) -> (u32, Update) {
@@ -362,7 +340,6 @@ pub const fn shift(op: Shift, width: Width, a: u32, count: u32, flags: Flags) ->
 /// `a`・`b`・`a` をつないだ列をずらす (回数が 16 以下なら仕様どおりになる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `a` と `b` をつないで回数の下位 5 ビットだけずらした幅 `width` の値と、フラグの変更 (回数が幅を超えれば状態フラグは全て未定義)。回数が 0 なら値はそのままでフラグを変えない @test(the_reference_interpreter_matches_the_real_cpu)
 #[must_use]
 pub const fn double_shift(left: bool, width: Width, a: u32, b: u32, count: u32) -> (u32, Update) {
@@ -406,7 +383,6 @@ const MUL_UNDEFINED: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF;
 /// 符号なしの掛け算 `a * b`。結果は幅の 2 倍。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の符号なしの積の下位と上位、上位が 0 でなければ CF・OF を立てる変更 (SF・ZF・AF・PF は未定義) @test(the_reference_interpreter_matches_the_real_cpu) @kani(multiplications_never_panic_and_stay_in_width)
 #[must_use]
 pub const fn mul(width: Width, a: u32, b: u32) -> (Pair, Update) {
@@ -419,7 +395,6 @@ pub const fn mul(width: Width, a: u32, b: u32) -> (Pair, Update) {
 /// 符号つきの掛け算 `a * b`。結果は幅の 2 倍。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の符号つきの積の下位と上位、積が下位に収まらなければ CF・OF を立てる変更 (SF・ZF・AF・PF は未定義) @test(the_reference_interpreter_matches_the_real_cpu) @kani(multiplications_never_panic_and_stay_in_width)
 #[must_use]
 pub const fn imul(width: Width, a: u32, b: u32) -> (Pair, Update) {
@@ -442,7 +417,6 @@ pub enum DivideError {
 /// 符号なしの割り算。`high:low` を `divisor` で割り、商を `low`、余りを `high` に返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 除数が 0 なら `ByZero`、商が幅に収まらなければ `Overflow`
 /// - 後: `high:low` を `divisor` で割った商 (下位) と余り (上位)、状態フラグは全て未定義 @test(the_reference_interpreter_matches_the_real_cpu) @test(unsigned_division_is_exact_in_16_bits) @test(unsigned_division_is_exact_in_32_bits) @kani(unsigned_division_is_exact_in_8_bits)
 pub const fn div(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pair, Update), DivideError> {
@@ -462,7 +436,6 @@ pub const fn div(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pai
 /// 符号つきの割り算。商は 0 の方向へ丸め、余りは被除数と同じ符号になる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 除数が 0 なら `ByZero`、商が幅に収まらなければ `Overflow`
 /// - 後: 符号つきの `high:low` を `divisor` で割った、0 の方向へ丸めた商 (下位) と被除数と同じ符号の余り (上位)、状態フラグは全て未定義 @test(the_reference_interpreter_matches_the_real_cpu) @kani(signed_division_never_panics)
 pub const fn idiv(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pair, Update), DivideError> {
@@ -490,7 +463,6 @@ pub const fn idiv(width: Width, low: u32, high: u32, divisor: u32) -> Result<(Pa
 /// 切り詰める符号つきの掛け算 (オペランドが 2 つ・3 つの IMUL)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 幅 `width` の符号つきの積の下位と、`imul` と同じフラグの変更 @test(the_reference_interpreter_matches_the_real_cpu)
 #[must_use]
 pub const fn imul_truncating(width: Width, a: u32, b: u32) -> (u32, Update) {
@@ -501,7 +473,6 @@ pub const fn imul_truncating(width: Width, a: u32, b: u32) -> (u32, Update) {
 /// 最も下の 1 のビットの位置。`a` が 0 なら `None` (ZF が立ち、宛先は変わらない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `a` が 0 なら `None` と ZF を立てる変更、でなければ最も下 (`reverse` なら最も上) の 1 のビットの位置と ZF を落とす変更 (他の状態フラグは未定義) @test(the_reference_interpreter_matches_the_real_cpu) @kani(bit_scan_finds_a_set_bit)
 #[must_use]
 pub const fn bit_scan(reverse: bool, width: Width, a: u32) -> (Option<u32>, Update) {
@@ -521,7 +492,6 @@ pub const fn bit_scan(reverse: bool, width: Width, a: u32) -> (Option<u32>, Upda
 /// ビット検査 (BT 系) のフラグ: キャリーに選んだビットが入る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: CF に `bit` を入れ、ZF は変えず、OF・SF・AF・PF を未定義とする変更 @test(the_reference_interpreter_matches_the_real_cpu)
 #[must_use]
 pub const fn bit_test(bit: bool) -> Update {
@@ -569,7 +539,6 @@ impl Cond {
     /// 命令の中の番号の下位 4 ビットから決める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 番号の下位 4 ビットの条件 @test(the_reference_interpreter_matches_the_real_cpu)
     #[must_use]
     pub const fn from_bits(bits: u8) -> Cond {
@@ -596,7 +565,6 @@ impl Cond {
     /// `flags` のもとで成り立つか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `flags` のもとで条件が成り立てば `true` @test(the_reference_interpreter_matches_the_real_cpu)
     #[must_use]
     pub const fn holds(self, flags: Flags) -> bool {

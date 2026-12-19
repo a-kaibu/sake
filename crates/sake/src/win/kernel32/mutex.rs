@@ -90,7 +90,6 @@ fn another_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Hand
 /// mutex を作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: セキュリティ属性の指定と `read_name` の拒む名前は止める
 /// - 後: 同じ名前の mutex があればその mutex の新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (`owned` は見ない)。同じ名前のイベントがあれば ERROR_INVALID_HANDLE で 0。無ければ持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドルで最後のエラーは 0。NULL と空の名前は名前の無い mutex @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -140,7 +139,6 @@ const ACCESS: [u32; 3] = [0x001F_0001, 0x0010_0000, 0x0010_0001];
 /// 名前つきの mutex を開く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていない権利 (ACCESS と 0 の他)、0 と 1 の他の継承の印、`read_name` の拒む名前、権利 0 か継承する印と開けない名前の組、権利 0 と継承する印の組は止める
 /// - 後: 名前の mutex があれば新しいハンドル (最後のエラーは変えない)。イベントの名前は ERROR_INVALID_HANDLE、権利 0 なら ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE で NULL @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -176,7 +174,6 @@ fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
 /// 一度放す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 現在のプロセスとスレッドの疑似ハンドルは止める
 /// - 後: 持ち主なら数を一つ減らして TRUE (0 になれば持ち主を外して合図を 1 にする)。持ち主でなければ ERROR_NOT_OWNER、mutex でないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -257,7 +254,6 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, k
 /// 待ったまま終わったスレッドを、待つスレッドの数から除く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 待つスレッドの数が 0 なら `state` の失敗
 /// - 後: `key` の mutex を待つスレッドの数が一つ減る @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: kernel32
@@ -272,7 +268,6 @@ pub(in crate::win) fn left_waiting(kernel32: &mut Kernel32, key: MutexKey) -> Re
 /// 終わったスレッドが持っていた mutex を捨てる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 合図を変えられなければ止まる
 /// - 後: スレッド `id` が持っていた mutex は持ち主が無くなり、捨てられた印が立ち、`alive` なら合図が 1 になる @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: env, kernel32

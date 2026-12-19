@@ -30,7 +30,6 @@ const ROWS: usize = 40;
 /// ナノ秒をミリ秒 (小数 2 桁) の文にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ミリ秒の小数 2 桁の文 @test(the_report_holds_every_section_and_no_raw_markup)
 fn ms(nanos: u64) -> String {
     format!("{}.{:02} ms", nanos / 1_000_000, (nanos / 10_000) % 100)
@@ -39,7 +38,6 @@ fn ms(nanos: u64) -> String {
 /// 分布の文 (中央値 / 95% / 最大、数)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 数が 0 なら「無し」、他は中央値・95 パーセンタイル・最大のミリ秒と数 @test(the_report_holds_every_section_and_no_raw_markup)
 fn spread(value: Spread) -> String {
     if value.count == 0 {
@@ -51,7 +49,6 @@ fn spread(value: Spread) -> String {
 /// 表を書く。`head` は見出し、`rows` は行の欄 (どれも逃がしてから置く)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 見出しと行の欄を逃がした table の HTML。行が無ければ「無し」の段落
 /// - 変える: out
 fn table(out: &mut String, head: &[&str], rows: &[Vec<String>]) {
@@ -77,7 +74,6 @@ fn table(out: &mut String, head: &[&str], rows: &[Vec<String>]) {
 /// 概要の節。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 終わり方・全体の時間・命令・体感の指標・資源の山の表
 /// - 変える: out
 fn overview(out: &mut String, profile: &Profile) {
@@ -107,7 +103,6 @@ fn overview(out: &mut String, profile: &Profile) {
 /// 止まった所と実装していない import の節。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 停止の出来事ごとに理由と呼び出しの連なり (外側から) の一覧、呼ばれたものを先にした実装していない import の表
 /// - 変える: out
 fn stops(out: &mut String, profile: &Profile) {
@@ -136,7 +131,6 @@ fn stops(out: &mut String, profile: &Profile) {
 /// 段・API・記録した呼び出しの節。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 段・参照実行・kome・入口の枠の自分の時間と割合と回数の表、API の自分の時間と回数と一回の平均の表、記録した呼び出しの表
 /// - 変える: out
 fn phases(out: &mut String, profile: &Profile) {
@@ -181,7 +175,6 @@ fn phases(out: &mut String, profile: &Profile) {
 /// ゲストの節: イメージごと、関数ごと、熱いブロック。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: イメージごとの命令と時間、ゲストの関数の自分の命令の多い順、ブロックの命令の多い順 (段・回数・一回の命令・返った理由の内訳) の表
 /// - 変える: out
 fn guest(out: &mut String, profile: &Profile) {
@@ -211,7 +204,6 @@ fn guest(out: &mut String, profile: &Profile) {
 /// 時系列の図の JSON: 画面 ([仮想, 実時間])、押す入力・音の止まり・停止 ([仮想, 名前])、資源の量 (名前の並びと [仮想, 値…] の行)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 時系列の出来事を種類ごとに分けた JSON (名前は quote で逃がす) @test(the_report_holds_every_section_and_no_raw_markup)
 #[must_use]
 pub fn timeline_json(profile: &Profile) -> String {
@@ -245,7 +237,6 @@ pub fn timeline_json(profile: &Profile) -> String {
 /// 記録 `profile` のレポートの HTML。`title` は題。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 外のファイルを読まない一つの HTML: 題、目次、概要・止まった所・実装していない import・時系列・段・API・記録した呼び出し・ゲスト・熱いブロック・翻訳の数・フレームグラフの節 @test(the_report_holds_every_section_and_no_raw_markup)
 #[must_use]
 pub fn html(profile: &Profile, title: &str) -> String {

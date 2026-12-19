@@ -51,7 +51,6 @@ impl Kind {
     /// 表の名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 種類の表の名前 (全て違う) @test(every_kind_has_a_distinct_name)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -75,7 +74,6 @@ impl Kind {
     /// 表の位置。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ALL の中の位置
     pub const fn slot(self) -> usize {
         match self {
@@ -99,7 +97,6 @@ impl Kind {
 /// 記憶 `memory`・位置 `offset` の読み書きの種類。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 記憶 0 のレジスタ・EIP・EFLAGS の欄なら State、記憶 0 の他の欄なら Abi、他の記憶なら Guest
 fn memory_kind(memory: u32, offset: u64) -> Kind {
     // レジスタ・EIP・EFLAGS の欄は FS・GS の基底の手前まで。
@@ -113,7 +110,6 @@ fn memory_kind(memory: u32, offset: u64) -> Kind {
 /// 命令の種類。`imports` は import した関数の名前 (関数の番号の順)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 命令 `op` の種類 (import の `flags` の呼び出しは Flags、他の import の呼び出しは Helper、末尾呼び出しは Chain) @test(the_census_sorts_each_operator_into_its_kind)
 fn kind(op: &Operator<'_>, imports: &[&str]) -> Kind {
     if let Some((memory, offset)) = memarg(op) {
@@ -157,7 +153,6 @@ fn kind(op: &Operator<'_>, imports: &[&str]) -> Kind {
 /// 演算と比較・ビットの論理・全ての欄の真偽)。記憶の読み書き (v128.load) は記憶の種類に数える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 上の v128 の命令のどれかか @test(the_census_sorts_each_operator_into_its_kind)
 fn simd(op: &Operator<'_>) -> bool {
     matches!(
@@ -200,7 +195,6 @@ fn simd(op: &Operator<'_>) -> bool {
 /// 浮動小数点の命令か (最適化の段が SSE の計算に作る f32・f64 の定数・演算・比較と、整数との変換・読み替え)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: f32・f64 の定数・四則・平方根・絶対値・比較・最も近い値と切り捨て・整数からの変換・整数への切り捨て・ビットの読み替えのどれかか @test(the_census_sorts_each_operator_into_its_kind)
 fn float(op: &Operator<'_>) -> bool {
     matches!(
@@ -251,7 +245,6 @@ fn float(op: &Operator<'_>) -> bool {
 /// 演算の命令か (32・64 ビットの整数の演算・比較・変換、選択、捨てる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 最適化の段が作る整数の演算・比較・変換・選択・捨てるのどれかか
 fn alu(op: &Operator<'_>) -> bool {
     matches!(
@@ -318,7 +311,6 @@ fn alu(op: &Operator<'_>) -> bool {
 /// 読み書きの命令なら、その記憶と位置。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 最適化の段が作る読み書きの命令なら (記憶の番号, 即値の位置)、他は None
 fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
     let memarg = if let Operator::I32Load { memarg }
@@ -361,7 +353,6 @@ pub struct Census {
 /// 呼び出しで終わる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 筋の命令ごとに真の表 (`ops` と同じ長さ) @test(the_path_skips_exits_and_follows_branches_out)
 #[must_use]
 pub fn path(ops: &[Operator<'_>]) -> Vec<bool> {
@@ -402,7 +393,6 @@ pub fn path(ops: &[Operator<'_>]) -> Vec<bool> {
 /// ブロック・ループ・`if` の始まりごとに、対応する `end` の位置。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 始まりの位置ごとに対応する `end` の位置 (他の位置と、閉じない始まりは None)
 fn ends(ops: &[Operator<'_>]) -> Vec<Option<usize>> {
     let mut ends = vec![None; ops.len()];
@@ -423,7 +413,6 @@ fn ends(ops: &[Operator<'_>]) -> Vec<Option<usize>> {
 /// 命令の文字列 (読み書きは名前と記憶と位置だけ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 読み書きなら `名前 m記憶+位置`、他は Debug の文字列
 fn op_text(op: &Operator<'_>) -> String {
     let text = format!("{op:?}");
@@ -436,7 +425,6 @@ fn op_text(op: &Operator<'_>) -> String {
 /// module `module` の (一つの) 関数の中身を数える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない module か、関数がちょうど一つでなければ、その理由
 /// - 後: 関数の命令の種類ごとの数 (全てと筋)、本体のバイト数、一覧 @test(the_census_sorts_each_operator_into_its_kind)
 pub fn census(module: &[u8]) -> Result<Census, String> {
@@ -503,7 +491,6 @@ pub struct SsaCensus {
 /// `roots` から辿れる値の印。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `roots` から使う値を辿って届く値ごとに真の表 (値の数と同じ長さ)
 fn reach(block: &Block, roots: impl Iterator<Item = Value>) -> Vec<bool> {
     let mut seen = vec![false; block.nodes.len()];
@@ -535,7 +522,6 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>) -> Vec<bool> {
 /// 演算の値か (定数・入口の状態でない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 読み出し・二項演算・単項演算・選択・64 ビットの割り算なら真
 const fn computed(node: Node) -> bool {
     match node {
@@ -547,7 +533,6 @@ const fn computed(node: Node) -> bool {
 /// ブロック `block` の中身を数える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 本筋の演算・そのうち最後の EFLAGS だけが使う演算・途中の出口だけの演算・作用の数と一覧 @test(the_ssa_census_tells_flag_work_from_the_rest)
 #[must_use]
 pub fn ssa_census(block: &Block) -> SsaCensus {
@@ -606,7 +591,6 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
 /// 値の式の文字列。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値 `node` の式の文字列
 fn node_text(node: Node) -> String {
     match node {

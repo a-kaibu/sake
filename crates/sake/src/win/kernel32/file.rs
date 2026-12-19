@@ -29,7 +29,6 @@ const STD_OUTPUT_HANDLE: u32 = 0xFFFF_FFF5;
 const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 標準の入力・出力・エラーのハンドル。他の番号なら ERROR_INVALID_HANDLE で INVALID_HANDLE_VALUE
 /// - 変える: ctx
@@ -52,7 +51,6 @@ enum Request {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `transfer` の拒むもの
 /// - 後: 読み出しの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
 /// - 変える: ctx
@@ -62,7 +60,6 @@ fn read_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, overl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `transfer` の拒むもの
 /// - 後: 書き込みの要求を出してスレッドを待たせる答え (他は `transfer` の答え)
 /// - 変える: ctx
@@ -74,7 +71,6 @@ fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, over
 /// `ReadFile` (`buffer_access` が書き込み) と `WriteFile` (読み出し)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: OVERLAPPED、転送量の出力先が無い、疑似ハンドル、コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
 /// - 後: 転送量を 0 にしてから、無いハンドル・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは ERROR_NOACCESS で FALSE。長さ 0 なら TRUE。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる
 /// - 変える: ctx

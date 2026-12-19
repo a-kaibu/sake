@@ -58,8 +58,8 @@ impl Clone for Cursor {
 /// カーソルの表。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cursors {
-    /// 作ったカーソル。
-    pub cursors: BTreeMap<Hcursor, Cursor>,
+    /// 作ったカーソル。ハンドルは [`Cursors::insert`] だけが振る (資源のアイコンと同じ並び)。
+    cursors: BTreeMap<Hcursor, Cursor>,
     /// スレッドごとの今のカーソル (`None` は NULL。表に無いスレッドは [`ARROW`])。
     pub current: BTreeMap<ThreadId, Option<Hcursor>>,
     /// 今のカーソルのうちに DestroyCursor したカーソル (選ばれなくなったときに消える)。
@@ -67,8 +67,8 @@ pub struct Cursors {
     /// LoadCursorA が資源から作った共有のカーソル: (モジュール, 名前) から。
     pub loaded: BTreeMap<(u32, crate::pe::Key), Hcursor>,
     /// LoadIconA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前) から。カーソルと同じハンドルの並び。
-    /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。
-    pub icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
+    /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
+    icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
     next: u32,
 }
 
@@ -76,7 +76,6 @@ impl Cursors {
     /// カーソルを新しいハンドルで置く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ハンドルが尽きれば `None`
     /// - 後: 次の奇数のハンドルで置いて返す @test(the_cursor_scenario_translated_matches_windows) @test(the_rescursor_scenario_translated_matches_windows)
     /// - 変える: self.cursors, self.next
@@ -87,10 +86,28 @@ impl Cursors {
         Some(handle)
     }
 
+    /// (モジュール, 名前) に振った共有の資源のアイコン。
+    ///
+    /// # 契約
+    /// - 拒む: その組にまだ振っていなければ `None`
+    /// - 後: その組に [`Cursors::insert_icon`] が振ったハンドル @test(the_resicon_scenario_translated_matches_windows)
+    #[must_use]
+    pub fn shared_icon(&self, module: u32, name: &crate::pe::Key) -> Option<Hcursor> {
+        self.icons.get(&(module, name.clone())).copied()
+    }
+
+    /// 共有の資源のアイコンのハンドルか。
+    ///
+    /// # 契約
+    /// - 後: [`Cursors::insert_icon`] が振ったハンドルなら真 @test(the_resicon_scenario_translated_matches_windows)
+    #[must_use]
+    pub fn is_shared_icon(&self, handle: Hcursor) -> bool {
+        self.icons.values().any(|shared| *shared == handle)
+    }
+
     /// 資源のアイコンの組を、カーソルと同じ並びの新しいハンドルで覚える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ハンドルが尽きれば `None`
     /// - 後: 次の奇数のハンドルを (モジュール, 名前) の共有のアイコンにして返す @test(the_resicon_scenario_translated_matches_windows)
     /// - 変える: self.icons, self.next
@@ -104,7 +121,6 @@ impl Cursors {
     /// 次のハンドルを取る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: ハンドルが尽きれば `None`
     /// - 後: 次の奇数のハンドル (最初は FIRST_CURSOR) @test(the_cursor_scenario_translated_matches_windows)
     /// - 変える: self.next
@@ -118,7 +134,6 @@ impl Cursors {
     /// スレッドの今のカーソル。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: 表にあればその値、無ければ [`ARROW`] @test(the_cursor_scenario_translated_matches_windows)
     fn of(&self, thread: ThreadId) -> Option<Hcursor> {
@@ -128,7 +143,6 @@ impl Cursors {
     /// どれかのスレッドの今のカーソルか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: 表のどれかのスレッドの今のカーソルが `cursor` なら真 @test(the_cursor_scenario_translated_matches_windows)
     fn is_current(&self, cursor: Hcursor) -> bool {
@@ -139,14 +153,12 @@ impl Cursors {
 /// 白黒の面の長さ (行は 2 バイトの境へ揃える)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 2 バイトへ揃えた行の長さ × 高さ (あふれは飽和) @test(the_cursor_scenario_translated_matches_windows)
 const fn plane_len(width: u32, height: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2).saturating_mul(height)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 正でない大きさ、ハンドルが尽きたなら `End`
 /// - 後: AND と XOR の面を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation
 /// - 変える: ctx
@@ -170,7 +182,6 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 始めの今のカーソル ([`ARROW`])、kome の失敗なら `End`
 /// - 後: LoadCursorA の共有のカーソル (システムのものと資源のもの) は今のカーソルでも消さずに TRUE (guest/icons.golden・guest/rescursor.golden)。どのスレッドも選んでいない作ったカーソルなら消して TRUE。今のカーソルなら消さずに、選ばれなくなったときに消える印をつけて FALSE (最後のエラーは変えない)。無いカーソルか NULL は ERROR_INVALID_CURSOR_HANDLE で FALSE
 /// - 変える: ctx
@@ -196,7 +207,6 @@ fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Repl
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 呼んだスレッドの今のカーソル (無ければ NULL)
 /// - 変える: なし
@@ -207,7 +217,6 @@ fn get_cursor(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 作っていないか消える印のついたカーソル (LoadCursorA の共有のカーソルは選べる) なら `End`
 /// - 後: 呼んだスレッドの今のカーソルを替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して NULL を返す
 /// - 変える: ctx
@@ -236,7 +245,6 @@ fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, E
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 点が長方形の中 (左と上の辺を含み、右と下の辺を含まない) なら TRUE、外か空の長方形か NULL なら FALSE。読めなければ access violation
 /// - 変える: ctx

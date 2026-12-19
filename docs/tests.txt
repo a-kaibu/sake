@@ -160,7 +160,7 @@ sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
 sake-lint doc_paths::tests::document_paths_are_read_from_lines
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
-sake-lint logical_fonts::tests::font_literals_ignore_comments_and_destructuring
+sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
 sake-lint tests::a_one_line_function_ends_on_its_own_line
 sake-lint tests::every_rule_detects_each_of_its_breakages_in_group_0
 sake-lint tests::every_rule_detects_each_of_its_breakages_in_group_1
@@ -1009,6 +1009,8 @@ sake::sjispath sjispath::any_shift_jis_name_is_plain_parts_or_refused
 sake::sjispath sjispath::measured_cases_fold_together
 sake::sjispath sjispath::shift_jis_names_decode_like_windows
 sake::sjispath sjispath::the_japanese_host_matches_japanese_windows
+sake::tables tables::the_device_caps_table_refuses_selected_bitmaps_that_differ
+sake::tables tables::the_mixer_table_refuses_names_windows_wrote_past_the_nul
 sake::tickcount64 native_clock_invariants_match_windows
 sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap
 sake::tls tls::a_short_tls_directory_is_malformed

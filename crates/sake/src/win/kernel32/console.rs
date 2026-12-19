@@ -31,7 +31,6 @@ impl Console {
     /// 関数を登録するか外す。外せたか (登録はいつも成功)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `add` なら `handler` を並びの最後に足して true。外すなら、並びの最後から探した同じ関数を一つ除いて true、無ければ並びを変えずに false @test(sake::guests signal::the_default_host_matches_windows)
     /// - 変える: self
     fn set(&mut self, handler: Va, add: bool) -> bool {
@@ -52,7 +51,6 @@ impl Console {
 /// 関数を登録するか外す。関数が NULL なら、Ctrl+C を無視する印を立てるか下ろす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 最後のエラーを書けなければ失敗
 /// - 後: NULL なら印を `add` にして TRUE。登録は TRUE。登録していない関数を外せば FALSE と ERROR_INVALID_PARAMETER。成功は最後のエラーを変えない @test(sake::guests signal::the_default_host_matches_windows)
 /// - 変える: ctx

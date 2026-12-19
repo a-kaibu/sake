@@ -12,7 +12,6 @@ use crate::win::Env;
 /// (guest/filesec.golden)。継承の印は子のプロセスとハンドルの情報の関数だけが見るもので、sake はどちらも扱わない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない属性、NULL でない記述子、0 と 1 の他の継承の印は `Unsupported`
 /// - 後: NULL の属性と同じに扱ってよい @test(sake::guests filesec::the_default_host_matches_windows)
 /// - 変える: env

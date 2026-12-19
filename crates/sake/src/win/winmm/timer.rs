@@ -76,7 +76,6 @@ pub struct Timers {
 /// 実行を始めてからのミリ秒 (winmm の timeGetTime と kernel32 の GetTickCount)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: kome の時刻のミリ秒 (32 ビットで回る。最後のエラーは変えない) @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
@@ -97,7 +96,6 @@ pub(super) const TICK_PHASE_NANOS: u64 = 1_000_000;
 /// GetTickCount と GetTickCount64 が共有する、割り込みの格子上のミリ秒。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 位相を足した単調時刻が通過した割り込み数に 15.625 ミリ秒を掛け、端数を切り捨てる
 /// - 変える: なし
@@ -112,7 +110,6 @@ const TIMECAPS_LEN: u32 = 8;
 /// 時計の能力 (分解能の範囲) を書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない (NULL でない) 入れ物は `Unsupported`
 /// - 後: 大きさが TIMECAPS (8) 以上なら最初の 8 バイトに 1 と 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない @test(sake::guests timecaps::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -132,7 +129,6 @@ fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> R
 /// 分解能 `period` の要求を一つ足した数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 足すと 2^32 になれば `None`
 /// - 後: 今の要求の数 + 1 @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
@@ -143,7 +139,6 @@ fn requested_count(timers: &Timers, period: u32) -> Option<u32> {
 /// 分解能を要求する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 同じ分解能を 2^32 回要求すれば `Unsupported`
 /// - 後: 1 から 1000000 なら要求を数えて TIMERR_NOERROR、範囲の外は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -160,7 +155,6 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<
 /// 分解能の要求を一つ取り消す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -180,7 +174,6 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Re
 /// 時計を作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE と TIME_KILL_SYNCHRONOUS は止める
 /// - 後: 期限 `delay` (1 から 1000000 ミリ秒) の後に時計のスレッドが手続きを呼ぶ時計の番号 (0 でない)。範囲の外の期限は 0 (分解能は見ない) @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -225,7 +218,6 @@ fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
 /// 時計を消す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 時計 `id` があれば消して TIMERR_NOERROR、時計のスレッドを作った後の 0 は TIMERR_NOERROR、他は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx

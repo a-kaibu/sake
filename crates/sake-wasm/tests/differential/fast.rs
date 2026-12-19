@@ -171,7 +171,7 @@ impl Bus for FastRam {
 }
 
 impl Backing for FastRam {
-    fn generation(&self, page: u32) -> Generation {
+    fn generation(&self, page: sake_guestmem::Page) -> Generation {
         self.ram.generation(page)
     }
 
@@ -183,7 +183,7 @@ impl Backing for FastRam {
         self.ram.stamp()
     }
 
-    fn watch(&mut self, page: u32) {
+    fn watch(&mut self, page: sake_guestmem::Page) {
         self.ram.watch(page);
     }
 
@@ -216,8 +216,8 @@ impl Backing for FastRam {
         }
     }
 
-    fn protect_code(&mut self, page: u32) -> bool {
-        let physical = self.physical(page);
+    fn protect_code(&mut self, page: sake_guestmem::Page) -> bool {
+        let physical = self.physical(page.number());
         self.kept.protected.insert(physical);
         // 項目を書き換えうるので、変更の番号を進める。
         self.kept.table.entries_mut();

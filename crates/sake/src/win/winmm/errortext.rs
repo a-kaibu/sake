@@ -54,7 +54,6 @@ const TEXTS: [(u32, &str); 25] = [
 /// 番号の文。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 文の無い番号なら `None`
 /// - 後: 番号の文 @test(sake::guests wavetext::the_default_host_matches_windows)
 fn text_of(error: u32) -> Option<&'static str> {
@@ -62,7 +61,6 @@ fn text_of(error: u32) -> Option<&'static str> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号は空の文 (0 だけ) を書いて MMSYSERR_BADERRNUM。他は文を大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR。書けなければ access violation @test(sake::guests wavetext::the_default_host_matches_windows)
 /// - 変える: ctx

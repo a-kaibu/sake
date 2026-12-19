@@ -47,7 +47,6 @@ const ARC_INSET_MAGIC: i64 = 0x729d_7775;
 /// i32 を IEEE 単精度へ写す。cvtdq2ps と同じく最も近い値へ偶数丸めする (Rust の `as` は使えない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` に最も近い単精度の値
 fn f32_from_i32_exact(value: i32) -> f32 {
     if value == 0 {
@@ -80,7 +79,6 @@ fn f32_from_i32_exact(value: i32) -> f32 {
 /// `value` の負の符号を見る。IEEE の -0 は win32k の comiss と同じく負に数えない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値が負なら真。-0 は偽
 fn negative(value: f32) -> bool {
     value.is_sign_negative() && value != 0.0
@@ -89,7 +87,6 @@ fn negative(value: f32) -> bool {
 /// 表の番号を取る整数への切り捨て。win32k の EFLOAT の変換と同じく 0 へ向かって切る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value` の小数部を除いた整数。範囲外なら 0
 fn trunc_i32(value: f32) -> i32 {
     trunc_f32_exact(value)
@@ -121,7 +118,6 @@ fn trunc_f32_exact(value: f32) -> i32 {
 /// `value` から切り捨てた整数を引いた小数部。引き算は単精度。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `value - trunc(value)` の単精度の値
 fn fraction(value: f32) -> f32 {
     value - f32_from_i32_exact(trunc_i32(value))
@@ -297,7 +293,6 @@ fn ef_half_diff(a: i32, b: i32) -> f32 {
 /// i64 の下位 32 ビットを符号つきで読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 32 ビットで折り返した値
 fn wrap_i32(value: i64) -> i32 {
     u32::try_from(value & 0xffff_ffff).unwrap_or(0).cast_signed()
@@ -322,7 +317,6 @@ fn radial_angle(l: i64, t: i64, r: i64, b: i64, point: (i64, i64)) -> (f32, i32)
 /// 28.4 固定小数点への丸め。win32k の ptlXform と同じく、絶対値で 0.5 を足して床にし、符号を戻す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 最も近い整数。ちょうど半分は 0 から遠い側
 fn round_fixed(value: f32) -> i64 {
     let magnitude = value.abs();
@@ -384,7 +378,6 @@ impl ArcBox {
 /// 整数の半分のベクトルへ掛ける 1-κ の近似。win32k は 64 ビットの積の上位 32 ビットを算術シフトで取る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `(value * 0x729d7775) >> 32` (算術シフト)
 fn inset_magic(value: i64) -> i64 {
     i64::try_from(i128::from(value).saturating_mul(i128::from(ARC_INSET_MAGIC)) >> 32).unwrap_or(0)
@@ -432,7 +425,6 @@ fn append_partial(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, p0: (f32, f32), 
 /// 28.4 の点へベクトルを足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 成分ごとの和。あふれは飽和する
 /// - 変える: なし
 fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
@@ -442,7 +434,6 @@ fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
 /// 28.4 の点からベクトルを引く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 成分ごとの差。あふれは飽和する
 /// - 変える: なし
 fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {

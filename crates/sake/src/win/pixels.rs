@@ -32,7 +32,6 @@ impl Masks {
     /// 赤・緑・青の順のマスク。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 赤・緑・青の順のマスク @test(masks_pack_and_unpack_each_channel)
     #[must_use]
     pub const fn words(self) -> [u32; 3] {
@@ -42,7 +41,6 @@ impl Masks {
     /// BI_BITFIELDS の見出しに続く 3 DWORD (赤・緑・青の順、リトルエンディアン)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 赤・緑・青のマスクをリトルエンディアンで並べた 12 バイト @test(masks_pack_and_unpack_each_channel)
     #[must_use]
     pub const fn bitfields(self) -> [u8; 12] {
@@ -55,7 +53,6 @@ impl Masks {
     /// 赤・緑・青の各チャンネルの最大の値 (マスクを下へ寄せた値)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 各マスクを下の 0 の数だけ右へずらした値 @test(masks_pack_and_unpack_each_channel)
     #[must_use]
     pub const fn limits(self) -> [u32; 3] {
@@ -65,7 +62,6 @@ impl Masks {
     /// チャンネルの幅に収めた値 (赤・緑・青) を生の画素の値に並べる。幅の外のビットは捨てる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 各値をマスクの位置へずらしてマスクで切った値の論理和 @test(masks_pack_and_unpack_each_channel)
     #[must_use]
     pub const fn join(self, red: u32, green: u32, blue: u32) -> u32 {
@@ -75,7 +71,6 @@ impl Masks {
     /// 8 ビットのチャンネル (赤・緑・青) を生の画素の値にする。各チャンネルは上のビットを取る (切り捨て)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 各チャンネルの上の (マスクの幅) ビットをマスクの位置へ置いた値の論理和 @test(masks_pack_and_unpack_each_channel)
     #[must_use]
     pub const fn pack(self, red: u32, green: u32, blue: u32) -> u32 {
@@ -85,7 +80,6 @@ impl Masks {
     /// 生の画素の値の赤・緑・青を 8 ビットへ広げる。マスクの外のビットは見ない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 各マスクのビットを上へ寄せ、下の桁を `widen` で埋めた 8 ビット @test(masks_pack_and_unpack_each_channel)
     #[must_use]
     pub const fn unpack(self, raw: u32, widen: Widen) -> [u8; 3] {
@@ -96,7 +90,6 @@ impl Masks {
 /// 8 ビットのチャンネルの上の (マスクの幅) ビットを、マスクの位置へ置く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `(channel >> (8 - 幅)) << 下の 0 の数`
 const fn place_channel(mask: u32, channel: u32) -> u32 {
     let drop = 8u32.saturating_sub(mask.count_ones());
@@ -106,7 +99,6 @@ const fn place_channel(mask: u32, channel: u32) -> u32 {
 /// マスクのビットを 8 ビットへ広げる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: マスクのビットを 8 ビットの上へ寄せ、下の桁を `widen` で埋めた値
 const fn widen_field(mask: u32, raw: u32, widen: Widen) -> u8 {
     let width = mask.count_ones();
@@ -127,7 +119,6 @@ const fn widen_field(mask: u32, raw: u32, widen: Widen) -> u8 {
 /// バイトの境に揃った画素 (1 から 4 バイト) の生の値を `bytes` の `at` から読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `len` が 1 から 4 でないか、バイト列が足りなければ `None` @test(pixels_read_and_write_their_bytes)
 /// - 後: `at` からの `len` バイトのリトルエンディアンの値 @test(pixels_read_and_write_their_bytes)
 #[must_use]
@@ -144,7 +135,6 @@ pub fn read_le(bytes: &[u8], at: usize, len: usize) -> Option<u32> {
 /// バイトの境に揃った画素 (1 から 4 バイト) へ生の値の下の `len` バイトを書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `len` が 1 から 4 でないか、バイト列が足りなければ `None` (何も書かない) @test(pixels_read_and_write_their_bytes)
 /// - 後: `at` からの `len` バイトだけに、値の下の `len` バイトを書く @test(pixels_read_and_write_their_bytes)
 /// - 変える: bytes

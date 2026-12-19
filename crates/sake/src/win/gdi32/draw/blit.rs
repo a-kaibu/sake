@@ -7,7 +7,6 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 転送元を使う ROP、DC でない、負の大きさ、`fill` の拒むものは `End`
 /// - 後: 論理の矩形を選んだブラシと ROP で塗って TRUE
 /// - 変える: ctx
@@ -28,7 +27,6 @@ pub(in crate::win::gdi32) fn pat_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
 /// まま、違えば色を通して変える (8 ビットの転送先は最も近い色の番号)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 色表の外の番号の画素か、色表が空の転送先なら `End`
 /// - 後: 同じ形式 (8 ビットは同じ色表) なら生の値のまま、違えば色を通して転送先の形式の値 (8 ビットは最も近い色の番号)
 /// - 失敗: 何も変えない
@@ -76,7 +74,6 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE
 /// - 変える: ctx
@@ -94,7 +91,6 @@ pub(in crate::win::gdi32) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
 /// BitBlt 系の入り口: ROP の番号を読み、入力を用意し、転送元を使わない番号なら塗りつぶす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `blit_input`・`fill` の拒むもの
 /// - 後: 転送元を使う番号なら番号と入力。使わない番号なら塗りつぶして `None` (呼び出し側は TRUE で返る)
 /// - 変える: ctx
@@ -113,7 +109,6 @@ pub(super) fn blit_entry(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rop: u32
 /// 転送の矩形の並びごとに、転送元の画素を全て読んだ並び (書くのは呼び出し側)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 転送元のビットマップの外を含む転送、`source_pixels` の拒むものなら `End`
 /// - 後: clip と重なる矩形ごとに、その矩形と、`shift` だけずらした転送元の画素を転送先の形式にして全て読んだ並び
 /// - 変える: ctx
@@ -133,7 +128,6 @@ pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, tar
 /// 転送元の画素を ROP で転送先の clip と重なる矩形へ写す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 転送元のビットマップの外を含む転送、`source_pixels` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: clip と重なる矩形ごとに、`shift` だけずらした転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書く
 /// - 変える: ctx
@@ -156,7 +150,6 @@ pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 /// - 幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE。マスクが NULL でも TRUE。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、白黒でないマスクの DIB、転送元のビットマップの外を含む転送、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL、色のマスクなら FALSE
 /// - 変える: ctx
@@ -404,7 +397,6 @@ pub(in crate::win::gdi32) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, (dc, vert
 /// - DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、転送元を使う ROP で DC でない転送元、転送元のビットマップの外を含む転送、4 より大きい伸縮の形、`convert`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 測った規則で写して TRUE。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE
 /// - 変える: ctx
@@ -444,7 +436,6 @@ pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
 /// 32 ビットの DIB のメモリ `bits` の `row` 行目 (`row_bytes` バイト) を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 行の場所が 32 ビットを越えれば `State`。読めなければ `api` の扱わない使い方。kome の失敗は `End`
 /// - 後: `bits + row * row_bytes` からの `row_bytes` バイト
 /// - 変える: ctx
@@ -459,7 +450,6 @@ pub(super) fn dib_row(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, 
 /// (拡大は真ん中・縮小は伸縮のモードで畳む — 実機で測った)。走査線は画像の下から数える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、`pattern` の拒むものは `End`
 /// - 後: 成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功
 /// - 変える: ctx
@@ -533,7 +523,6 @@ pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
 /// min(start+行数, ys+高さ) - start (0 未満なら 0 — 実機で測った)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出しは `End`
 /// - 後: 行走用を写して上の式の数を返す。DC が NULL なら 0
 /// - 変える: ctx
@@ -583,7 +572,6 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (
 /// DIB の見出しを読んで検査する (32 ビットの BI_RGB の BITMAPINFOHEADER)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない、BITMAPINFOHEADER 以外、32 ビットの BI_RGB 以外、DIB_PAL_COLORS なら `End`
 /// - 後: (幅, 高さ) を返す
 /// - 変える: ctx

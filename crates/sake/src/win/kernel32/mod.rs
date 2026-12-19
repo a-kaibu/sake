@@ -96,7 +96,6 @@ impl Kernel32 {
     /// 始めの状態。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: どの表も空で、標準のハンドルは 0、並べ方は未準備
     /// - 変える: なし
@@ -178,3 +177,5 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 40] = [
     &version::APIS,
     &wait::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Kernel32 {}

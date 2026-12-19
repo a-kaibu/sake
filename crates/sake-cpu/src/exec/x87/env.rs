@@ -21,7 +21,6 @@ pub(crate) const IMAGE_BYTES: usize = ENV_BYTES + 80;
 /// 形の環境のバイト数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 32 ビットの形は 28、16 ビットの形は 14
 const fn env_bytes(layout: Layout) -> usize {
     match layout {
@@ -33,7 +32,6 @@ const fn env_bytes(layout: Layout) -> usize {
 /// 環境の 7 つの語 (上位を除く値)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 制御語、状態語、タグ語、FIP、FOP (FCS の語の上位 16 ビット)、FDP、0 (FDS)
 fn words(fpu: &Fpu) -> [u32; 7] {
     [
@@ -50,7 +48,6 @@ fn words(fpu: &Fpu) -> [u32; 7] {
 /// 環境を書いた像 (先頭の `env_bytes(layout)` バイト)。32 ビットの形の予約の上位 16 ビットは 1。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 先頭に形 `layout` の環境を書いた像 (32 ビットの形は予約の上位 16 ビットが 1、16 ビットの形は各語の下位 16 ビットで FOP を書かない) @test(x87_instructions_match_the_real_cpu)
 fn environment(fpu: &Fpu, layout: Layout) -> [u8; IMAGE_BYTES] {
     let mut out = [0u8; IMAGE_BYTES];
@@ -79,7 +76,6 @@ fn environment(fpu: &Fpu, layout: Layout) -> [u8; IMAGE_BYTES] {
 /// FNSAVE の像 (環境と ST(0) から ST(7) の値) と、そのバイト数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 形 `layout` の環境の後に ST(0) から ST(7) のレジスタの中身 (空きでも) を並べた像と、そのバイト数 (108 か 94) @test(x87_instructions_match_the_real_cpu)
 pub(crate) fn image(fpu: &Fpu, layout: Layout) -> ([u8; IMAGE_BYTES], usize) {
     let mut out = environment(fpu, layout);
@@ -122,7 +118,6 @@ fn load_environment(fpu: &mut Fpu, bytes: &[u8], layout: Layout) {
 /// FRSTOR の像 (形 `layout` の環境と ST(0) から ST(7) の値) を読み込む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 環境と ST(0) から ST(7) の値を読み込む (タグ語の空きは環境のまま) @test(x87_instructions_match_the_real_cpu)
 /// - 変える: fpu
 pub(crate) fn load_image(fpu: &mut Fpu, bytes: &[u8; IMAGE_BYTES], layout: Layout) {
@@ -141,7 +136,6 @@ pub(crate) fn load_image(fpu: &mut Fpu, bytes: &[u8; IMAGE_BYTES], layout: Layou
 
 impl<B: Bus> Ctx<'_, B> {
     /// # 契約
-    /// - 前: なし
     /// - 後: FNSTENV: 命令の前の環境を形 `layout` で `mem` へ書く書き込みを返し、全ての例外を隠す @test(x87_instructions_match_the_real_cpu)
     /// - 変える: self.fpu
     pub(super) fn store_env(&mut self, mem: MemRef, layout: Layout) -> Done {
@@ -153,7 +147,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: FLDENV: `mem` の形 `layout` の環境を読み込む @test(x87_instructions_match_the_real_cpu)
     /// - 変える: self.bus, self.fpu
@@ -176,7 +169,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: FNSAVE: 命令の前の状態の像を形 `layout` で `mem` へ書く書き込み (書くときに作る) を返し、FNINIT する @test(x87_instructions_match_the_real_cpu)
     /// - 変える: self.fpu
     pub(super) fn save(&mut self, mem: MemRef, layout: Layout) -> Done {
@@ -185,7 +177,6 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: メモリを読めなければ `Fault`
     /// - 後: FRSTOR: `mem` の形 `layout` の環境と ST(0) から ST(7) の値を読み込む (タグ語の空きは環境のまま) @test(x87_instructions_match_the_real_cpu)
     /// - 変える: self.bus, self.fpu

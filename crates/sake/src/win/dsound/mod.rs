@@ -146,7 +146,6 @@ pub(crate) struct Buffer {
 /// 再生位置と通知の走査で同じ終端の規則を使う。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ループは周回を除いた位置、それ以外は終端で停止。長さ 0 の位置は 0 @test(exhaustive_playback_cursors)
 fn cursor(size: u32, total: u64, looping: bool) -> u32 {
     let end = u64::from(size);
@@ -156,7 +155,6 @@ fn cursor(size: u32, total: u64, looping: bool) -> u32 {
 
 impl Buffer {
     /// # 契約
-    /// - 前: なし
     /// - 後: 再生中の設定にループの指定があるか
     fn is_looping(&self) -> bool {
         self.playing.as_ref().is_some_and(|play| play.looping)
@@ -165,7 +163,6 @@ impl Buffer {
     /// 再生の周波数 — freq が 0 なら元の rate (dsound.golden の freq-after)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 失敗しない
     /// - 後: 再生の一秒のサンプル数
     pub(crate) const fn frequency(&self) -> u32 {
@@ -175,7 +172,6 @@ impl Buffer {
     /// 一秒のバイト数 — 周波数 × ブロックの大きさ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 失敗しない
     /// - 後: 再生の一秒のバイト数
     pub(crate) fn bytes_per_second(&self) -> u64 {
@@ -185,7 +181,6 @@ impl Buffer {
     /// 錨から時刻 `now` までに進んだバイト数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 失敗しない
     /// - 後: 経過した時間に再生の速度を掛けたバイト数
     fn advanced(&self, play: Play, now: Instant) -> u64 {
@@ -198,7 +193,6 @@ impl Buffer {
     /// 時刻 `now` の再生位置。ループならバイト数で回り、ループでなければ終わりで止まる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 失敗しない
     /// - 後: 再生位置 (バイト)
     pub(crate) fn position(&self, now: Instant) -> u32 {
@@ -214,7 +208,6 @@ impl Buffer {
     /// 再生しているか — ループでなければ終わりに着くと止まる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 失敗しない
     /// - 後: 時刻 `now` に再生のビットが立つか
     pub(crate) fn is_playing(&self, now: Instant) -> bool {
@@ -254,3 +247,5 @@ impl DllState for Dsound {
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Dsound {}

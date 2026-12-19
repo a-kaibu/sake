@@ -170,7 +170,6 @@ impl Desktop {
     /// ウィンドウを忘れる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: Z 順から外し、活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.active, self.behind, self.last_active, self.zorder, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
@@ -196,7 +195,6 @@ impl Desktop {
     /// Z 順の先頭へ置く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: Z 順の先頭にあり、他の並びは保つ (一度だけ現れる) @test(the_gui_scenario_matches_windows)
     /// - 変える: self.zorder
     pub fn raise(&mut self, hwnd: Hwnd) {
@@ -207,7 +205,6 @@ impl Desktop {
     /// 今の MK_* の組 (非同期の状態)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 押している左・右・中のボタンと Shift・Ctrl の MK_* の組 (非同期の状態) @test(the_input_scenario_matches_windows)
     #[must_use]
     pub fn mk(&self) -> u32 {
@@ -222,7 +219,6 @@ impl Desktop {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 前より一つ大きい通し番号 (入力の順を決める)
     /// - 変える: self.serial
     fn take_serial(&mut self) -> u64 {
@@ -235,7 +231,6 @@ impl super::User {
     /// 画面の点の下の、見えるウィンドウ (Z 順の前から)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 点の下に見えるウィンドウが無ければ `None`
     /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のもの @test(the_input_scenario_matches_windows)
     #[must_use]
@@ -250,7 +245,6 @@ impl super::User {
     /// キーの届く先: 活性のウィンドウのスレッドと、そのフォーカス。このアプリが前面でなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: フォーカスの無い活性のウィンドウなら `End`。活性のウィンドウが無ければ内部の不変条件の違反
     /// - 後: このアプリが前面で活性のウィンドウがあれば、そのスレッドとフォーカス。他は `None`
     /// - 失敗: 何も変えない
@@ -271,7 +265,6 @@ impl super::User {
 /// クライアントの座標の lParam。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 画面の点をクライアントの左上からの座標にした lParam
 /// - 失敗: 何も変えない
@@ -283,7 +276,6 @@ fn client_lparam(user: &User, hwnd: Hwnd, pt: Point) -> Result<u32, End> {
 /// 点の lParam (下位 16 ビットが横、上位が縦)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 下位 16 ビットが横、上位 16 ビットが縦の lParam (各々の下位 16 ビット) @test(the_input_scenario_matches_windows)
 #[must_use]
 pub fn point_lparam(pt: Point) -> u32 {
@@ -294,7 +286,6 @@ pub fn point_lparam(pt: Point) -> u32 {
 /// `hwnd` のスレッドの入力の列へ積む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 宛先のウィンドウが無ければ内部の不変条件の違反。kome の失敗なら `End`
 /// - 後: 宛先のスレッドの入力の列へ通し番号を付けて積み、そのスレッドを起こす。同じウィンドウへの続く WM_MOUSEMOVE は置き換え、同じキーの続く自動の繰り返しは繰り返しの数を足す
 /// - 変える: env, user
@@ -331,7 +322,6 @@ fn queue_input(user: &mut User, process: ProcessId, env: &mut Env<'_>, hwnd: Hwn
 /// TME_LEAVE を頼んだ時。Windows 実機: ポインタがどのウィンドウの上になくても直ぐに積む)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 追跡しているウィンドウがカーソルの下の最も前のウィンドウでなければ、追跡を終えてそのウィンドウへ WM_MOUSELEAVE を積む。他は何もしない @test(the_track_scenario_translated_matches_windows)
 /// - 変える: env, user
@@ -352,7 +342,6 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 /// WM_MOUSELEAVE を積む。どのウィンドウの上でもない所へ出たなら、追跡を終えて離れを届けずに覚える ([`Desktop::leaving`])。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 追跡しているウィンドウがカーソルの下に無ければ追跡を終え、下にこのアプリの別のウィンドウがあれば WM_MOUSELEAVE を積み、無ければ届けていない離れとして覚える @test(the_track_scenario_translated_matches_windows)
 /// - 変える: env, user
@@ -376,7 +365,6 @@ fn moved_out(user: &mut User, process: ProcessId, env: &mut Env<'_>) -> Result<(
 /// 届けていない離れがあれば、その WM_MOUSELEAVE を積む (このアプリのウィンドウがマウスのメッセージを受ける前)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 届けていない離れを消し、あればそのウィンドウへ WM_MOUSELEAVE を積む @test(the_track_scenario_translated_matches_windows)
 /// - 変える: env, user
@@ -392,7 +380,6 @@ fn deliver_leaving(user: &mut User, process: ProcessId, env: &mut Env<'_>) -> Re
 /// 離れを追跡しているウィンドウから出ていれば、先に離れを扱う ([`moved_out`])。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 離れを扱い、宛先 ([`mouse_target`]) があれば届けていない離れの WM_MOUSELEAVE と WM_MOUSEMOVE をこの順に積む。無ければ離れを扱うだけ @test(the_track_scenario_translated_matches_windows)
 /// - 変える: env, user
@@ -415,7 +402,6 @@ const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;
 /// 押していなければ、他のアプリの上の動きは捕まえたウィンドウへ届かない (guest/capture.golden)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 宛先が無ければ `None`
 /// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows)
 fn mouse_target(user: &User, pt: Point, button: bool) -> Option<(Hwnd, bool)> {
@@ -430,7 +416,6 @@ fn mouse_target(user: &User, pt: Point, button: bool) -> Option<(Hwnd, bool)> {
 /// ボタンのメッセージの番号 (押したか離したか)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ボタンの押したか離したかの WM_*BUTTONDOWN・WM_*BUTTONUP
 const fn button_message(button: Button, down: bool) -> u32 {
     let base = match button {
@@ -444,7 +429,6 @@ const fn button_message(button: Button, down: bool) -> u32 {
 /// ボタンの仮想キー。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ボタンの仮想キー
 const fn button_vk(button: Button) -> Vk {
     match button {
@@ -457,7 +441,6 @@ const fn button_vk(button: Button) -> Vk {
 /// カーソルを動かす。動いたら、下のウィンドウへ WM_MOUSEMOVE を積む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `queue_input` の拒むもの
 /// - 後: 画面の内へ収めた位置へカーソルを動かし、動いたなら下のウィンドウへ WM_MOUSEMOVE を積む。同じ位置なら何もしない @test(the_input_scenario_matches_windows)
 /// - 変える: env, user
@@ -475,7 +458,6 @@ pub fn move_cursor(user: &mut User, process: ProcessId, env: &mut Env<'_>, x: i3
 /// ホストからの入力の機器の出来事一つを処理する ([`inject_event`])。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`inject_event`] の拒むもの
 /// - 後: [`inject_event`] と同じ @test(the_input_scenario_matches_windows)
 /// - 変える: env, win
@@ -487,7 +469,6 @@ pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEven
 /// 入力の機器の出来事一つを処理する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 活性でないウィンドウでのボタンを押す、Alt か F10 のキー、フォーカスの無い活性のウィンドウへのキー、IME の入力なら `End` @test(the_input_scenario_matches_windows)
 /// - 後: 移動・ボタン・ホイール・キー・文字・ホストのフォーカスを Windows と同じ非同期の状態とメッセージにして積む @test(the_input_scenario_matches_windows)
 /// - 変える: env, user
@@ -523,7 +504,6 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: Alt か F10 のキー、フォーカスの無い活性のウィンドウへのキーなら `End`
 /// - 後: 非同期のキーの状態を変え、このアプリが前面ならフォーカスのウィンドウへ WM_KEYDOWN・WM_KEYUP を積む
 /// - 変える: env, user
@@ -545,7 +525,6 @@ fn key(user: &mut User, process: ProcessId, env: &mut Env<'_>, vk: Vk, scan: Sca
 /// 活性化の変化 (Z 順の WINDOWPOS)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: Z 順の変化の WINDOWPOS の段の引数
 fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
     Param::Pos(WindowPos { hwnd, after: 0, rect, flags })
@@ -554,7 +533,6 @@ fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
 /// `hwnd` を活性にする段 (他のアプリか別のスレッドから戻る。Windows 実機の SetForegroundWindow)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: WM_WINDOWPOSCHANGING・活性にする・WM_WINDOWPOSCHANGED・WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE・フォーカス・並べ直しの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
 /// - 失敗: 何も変えない @test(the_gui_scenario_matches_windows)
@@ -578,7 +556,6 @@ pub fn activation_steps(user: &User, hwnd: Hwnd, previous_thread: u32) -> Result
 /// `hwnd` を非活性にする段 (他のアプリか別のスレッド `next_thread` へ移る)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: WM_NCACTIVATE (0 は扱わない)・WM_ACTIVATE・WM_ACTIVATEAPP・フォーカスを外すの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
 #[must_use]
 pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
@@ -593,7 +570,6 @@ pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
 /// ホストのウィンドウのフォーカスが変わった: 他のアプリへ移る・戻る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 列を積む途中の失敗
 /// - 後: 変わらなければ何もしない。前面に戻れば最後に活性だった見えるウィンドウを活性にする段を、離れれば活性のウィンドウを非活性にする段を積む
 /// - 変える: env, user
@@ -622,7 +598,6 @@ fn host_focus(user: &mut User, process: ProcessId, env: &mut Env<'_>, focused: b
 /// `hwnd` のスレッドへ、取り出すときに処理する段を積む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 送り先のウィンドウが無ければ内部の不変条件の違反。kome の失敗なら `End`
 /// - 後: 送り先のスレッドの、取り出すときに処理する段の列の終わりへ足し、そのスレッドを起こす @test(the_gui_scenario_matches_windows)
 /// - 変える: env, user
@@ -641,7 +616,6 @@ pub fn deliver(user: &mut User, process: ProcessId, env: &mut Env<'_>, hwnd: Hwn
 /// 状態を変える段を処理する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
 /// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える @test(the_gui_scenario_matches_windows)
 /// - 変える: env, user
@@ -698,7 +672,6 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
 /// スレッド `thread` の Windows のスレッドの番号が `id` か。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: スレッドの状態があり、その番号が `id` なら真 @test(sake::guests keyboard::the_default_host_matches_windows)
 pub(super) fn own_thread_is(core: &crate::win::Core, thread: ThreadId, id: u32) -> bool {
     core.threads.get(&thread).is_some_and(|entry| entry.id == id)

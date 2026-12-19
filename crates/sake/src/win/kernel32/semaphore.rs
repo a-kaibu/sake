@@ -24,7 +24,6 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: セキュリティ属性か名前の指定なら `End`。ハンドルが尽きれば `Limit`
 /// - 後: 最大の数が正で、始めの数が 0 から最大の数までなら、その数のセマフォのハンドルを返す (最後のエラーは 0)。他は ERROR_INVALID_PARAMETER で NULL。合図を作れなければ ERROR_NO_SYSTEM_RESOURCES で NULL
 /// - 変える: ctx
@@ -46,7 +45,6 @@ fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maxim
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
 /// - 後: 数を `count` 増やし、前の数を書いて (NULL なら書かず) TRUE。正でない `count` は ERROR_INVALID_PARAMETER、最大の数を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでなければ ERROR_INVALID_HANDLE で FALSE。前の数を書けなければ access violation (数は増えたまま)
 /// - 変える: ctx

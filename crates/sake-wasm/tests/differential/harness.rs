@@ -58,8 +58,8 @@ impl std::ops::DerefMut for Ram {
 pub(super) const ALIAS: u32 = 0x6000;
 
 impl Backing for Ram {
-    fn generation(&self, page: u32) -> Generation {
-        Generation { map: sake_guestmem::backing::MapId::Space(0), contents: self.mem.generation(page) }
+    fn generation(&self, page: sake_guestmem::Page) -> Generation {
+        Generation { map: sake_guestmem::backing::MapId::Space(0), contents: self.mem.generation(page.number()) }
     }
 
     fn space(&self) -> Space {
@@ -71,8 +71,8 @@ impl Backing for Ram {
         Some(Stamp { map: (self.space, 0), contents: self.mem.advanced() })
     }
 
-    fn watch(&mut self, page: u32) {
-        self.watched.insert(page);
+    fn watch(&mut self, page: sake_guestmem::Page) {
+        self.watched.insert(page.number());
     }
 
     fn unwatch(&mut self) {
@@ -91,7 +91,7 @@ impl Backing for Ram {
     fn missed(&mut self, _: u32, _: bool) {}
 
     /// 表が無いので、どの頁も速い経路で書かれない。
-    fn protect_code(&mut self, _: u32) -> bool {
+    fn protect_code(&mut self, _: sake_guestmem::Page) -> bool {
         true
     }
 
@@ -106,7 +106,7 @@ impl Ram {
 
     /// `addr` の頁の世代。
     pub(super) fn generation_of(&self, addr: u32) -> Generation {
-        self.generation(addr >> PAGE_BITS)
+        self.generation(sake_guestmem::Page::of(addr))
     }
 }
 

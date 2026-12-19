@@ -85,7 +85,6 @@ pub(super) const BI_RGB: u32 = 0;
 pub(super) const BI_BITFIELDS: u32 = 3;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でないハンドルなら `End`
 /// - 後: そのハンドルの DC の現在の状態
 /// - 失敗: 何も変えない
@@ -94,7 +93,6 @@ pub(super) fn dc_ref_of<'a>(gdi: &'a Gdi, api: &'static str, handle: u32) -> Res
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: メモリ DC と互換の DC か DC でないハンドルなら `End`。DC を作れなければ `Limit(Objects)`
 /// - 後: NULL (画面)、画面かウィンドウの DC と互換の、既定のビットマップと白いブラシを選んだ DC を作り、そのハンドルを返す
 /// - 変える: ctx
@@ -110,7 +108,6 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す) なら `End`
 /// - 後: 選んでいたビットマップを放し、DC を消して TRUE
 /// - 変える: ctx
@@ -124,14 +121,12 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
 /// 見出しの 32 ビットの語。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `at` からの 4 バイトの小さい端の語。見出しを超えれば 0
 pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
     header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DIB_PAL_COLORS、ファイルの写像、読めない BITMAPINFO、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、1・4・8・16・24・32 以外のビット数、BI_RGB でも 16 ビットの BI_BITFIELDS でもない圧縮、5-6-5 でないマスク、形の作れない大きさ、ビット数の色表を超える色の数、書けない ppvBits なら `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: ページの境へ揃えた読み書きできるゲストのメモリを確保し、ppvBits へその場所を書いて、DIB のビットマップを作りハンドルを返す
 /// - 変える: ctx
@@ -195,7 +190,6 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
 /// DIB の画素のメモリの長さ (ページの倍数)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ページへ揃えるとあふれれば `Limit(BackingBytes)`
 /// - 後: 並びのバイト数をページの境へ切り上げた長さ
 fn dib_mapped(layout: Layout) -> Result<u32, End> {
@@ -205,7 +199,6 @@ fn dib_mapped(layout: Layout) -> Result<u32, End> {
 /// DIB の画素のメモリを確保する (中身は 0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 長さがあふれるか場所が尽きれば `Limit`
 /// - 後: ページの境へ揃えた読み書きできるゲストのメモリの場所
 /// - 変える: ctx
@@ -217,7 +210,6 @@ fn dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, layout: Layout) -> Result<Va, End> {
 /// DIB のビットマップを覚えてハンドルを返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: どの DC にも選んでいない DIB のビットマップのハンドル
 /// - 変える: ctx
@@ -260,7 +252,6 @@ pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: 
 /// DC に選んでいない DIB のビットマップを消し、画素のメモリを解放する (IPicture の Release)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DIB のビットマップでない、または DC に選んであれば `End`
 /// - 後: ビットマップを外し、画素のメモリを解放する @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -279,7 +270,6 @@ pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない (フォントを NULL の DC に選ぶ他)、選べないハンドル (作ったパレット・色空間を含む)、選んだまま消したペン、別の DC に選んであるビットマップ、ウィンドウの DC へのビットマップなら `End`
 /// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシ・ペン・フォントなら DC のブラシ・ペン・フォントを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN、フォントは初め SYSTEM_FONT。最後のエラーは変えない)。消したフォントは選ばずに NULL、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE で NULL、DeleteDC で消した DC なら ERROR_INVALID_PARAMETER で NULL、標準のパレットは ERROR_INVALID_FUNCTION で NULL @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -327,7 +317,6 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシかパレット、標準でない色空間なら `End`
 /// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消したもの (GetObjectType は OBJ_FONT のまま、選べない) にして TRUE、無いハンドル、選んだまま消したペン、消したフォントなら FALSE (最後のエラーは変えない)。DC に選んであるペンは選んだまま消したものにして TRUE。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -365,7 +354,6 @@ fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: その色の単色のブラシを作り、ハンドルを返す
 /// - 変える: ctx
@@ -375,7 +363,6 @@ fn create_solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, (color,): (u32,)) -> Result<Re
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 網かけのブラシを作りハンドルを返す。負の形は NULL、6 も作れる (guest/gdihatch.golden)
 /// - 変える: ctx
@@ -414,7 +401,6 @@ fn pattern_color(bits: &[u8], layout: Layout, palette: &[Quad], index: usize) ->
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DIB_PAL_COLORS、読めない BITMAPINFO・画素、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、32 以外のビット数、BI_RGB 以外の圧縮、8x8 より小さいビットマップ、色表の外の番号の画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: NULL なら 0。他はビットマップの左上の 8x8 (見た目の行順) を写した模様のブラシを作りハンドルを返す。ブラシは写しなので元のビットマップを消しても残る (guest/gdipat.golden)
 /// - 変える: ctx
@@ -470,7 +456,6 @@ fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32
 /// COLORREF の色の単色のブラシを作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: その色の単色のブラシを作り、ハンドルを返す @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -484,7 +469,6 @@ pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, color: 
 /// DC が選んでいる 8 ビットの DIB の色表の範囲 `start..start + count`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、8 ビットの DIB を選んでいない、色表を超える範囲なら `End`
 /// - 後: DC が選んでいる DIB のハンドルと、色表の範囲 `start..start + count`
 /// - 失敗: 何も変えない
@@ -500,7 +484,6 @@ fn table_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, start: u32, c
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 範囲が `table_range` の拒むものか、色を読めなければ `End`
 /// - 後: 色表の範囲を読んだ色で置き換え、`count` を返す
 /// - 変える: ctx
@@ -518,7 +501,6 @@ fn set_dib_color_table(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, colors): (
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 範囲が `table_range` の拒むものか、書けない出力先なら `End`
 /// - 後: 色表の範囲を RGBQUAD の並びで書き、`count` を返す
 /// - 変える: ctx

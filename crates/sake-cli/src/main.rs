@@ -21,6 +21,11 @@
 //! 大域のアロケータは確保を数える [`sake_prof::alloc::Counting`]: `sake prof` の記録と `sake bench` の確保の
 //! 数はそれを読む。どのコマンドも同じ一つの実行ファイルなので、測る実行と測らない実行の機械語は同じ。
 
+// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
+#[cfg(flux)]
+extern crate flux_core;
+
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -55,7 +60,6 @@ enum Command {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: コマンドが無い、値の無い選択肢、読めない値、一緒に使えない選択肢、知らないコマンド、足りないか余分な引数なら、その理由
 /// - 後: コマンドと、その引数と選択肢
 /// - 失敗: 何も変えない
@@ -119,7 +123,6 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めなければ理由を標準エラーへ書き、使い方の誤りの終了コード
 /// - 後: ファイルの中身
 /// - 失敗: 何も変えない
@@ -131,7 +134,6 @@ fn read(path: &Path) -> Result<Vec<u8>, ExitCode> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない、UTF-8 でない、または記録の形でなければ理由を標準エラーへ書き、使い方の誤りの終了コード
 /// - 後: 読んだ記録
 /// - 失敗: 何も変えない
@@ -145,7 +147,6 @@ fn read_trace(path: &Path) -> Result<trace::Trace, ExitCode> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けなければ理由を標準エラーへ書き、使い方の誤りの終了コード
 /// - 後: ファイルの中身を `contents` にする
 /// - 変える: 外のファイル
@@ -160,7 +161,6 @@ fn write(path: &Path, contents: &str) -> Result<(), ExitCode> {
 /// 互換設定を読んで実行の設定へ当てる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない、UTF-8 でない、互換設定の形でない、または実行ファイルが対象と違えば理由を標準エラーへ書き、使い方の誤りの終了コード
 /// - 後: 互換設定を当てた実行の設定
 /// - 失敗: 何も変えない
@@ -178,7 +178,6 @@ fn with_compat(path: &Path, image: &[u8], options: Options) -> Result<Options, E
 /// 実行の終わり方を、このコマンドの終了コードにする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 終了したなら終了コードの下位 8 ビット (処理されなかった例外は標準エラーへ書く)、そうでなければ終わり方を標準エラーへ書いて NOT_EXITED
 fn finish(outcome: &Outcome) -> ExitCode {
     match &outcome.end {
@@ -207,7 +206,6 @@ fn finish(outcome: &Outcome) -> ExitCode {
 /// 実行ファイル `exe` と同じディレクトリの DLL を読み、実行するもの ([`Program`]) として `use_it` へ渡す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない、または実行ファイルの名前が使えなければ理由を標準エラーへ書き、使い方の誤りの終了コード。`use_it` の失敗はそのまま
 /// - 後: 実行ファイルと同じディレクトリの DLL を添えた実行するものを `use_it` へ渡した結果
 /// - 失敗: 何も変えない
@@ -221,7 +219,6 @@ fn with_program<R>(exe: &Path, use_it: impl FnOnce(Program<'_>) -> Result<R, Exi
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: ファイルを読み書きできなければ使い方の誤りの終了コード
 /// - 後: run は実行して終わり方の終了コード、record は記録も書く。replay と minimize は記録と同じなら成功、違えば MISMATCH
 /// - 変える: 外のファイル
@@ -294,7 +291,6 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 最初の引数が `prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
 /// - 変える: 外のファイル
 fn main() -> ExitCode {

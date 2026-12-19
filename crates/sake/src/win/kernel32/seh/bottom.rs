@@ -20,7 +20,6 @@ pub(super) enum Verdict {
 /// 未処理の例外の関数の答え `value` の後 (__except の式の値の扱い)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 負 (最上位のビットが 1) なら続け、他は底まで巻き戻して終える @test(each_disposition_leads_where_windows_goes)
 pub(super) const fn verdict(value: u32) -> Verdict {
     if value & 0x8000_0000 != 0 { Verdict::Continue } else { Verdict::Final }
@@ -108,7 +107,6 @@ impl Windows {
     /// ExceptionContinueSearch で戻り、例外なら配送が底に着いたのと同じく扱う。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 引数を読めなければアクセス違反を上げる。巻き戻しの記録なら 1 を返して戻る。他は ESP の下に配送の状態を置き、底に着いた扱い (関数が続けると答えれば 0 を返して戻る) @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
@@ -140,7 +138,6 @@ impl Windows {
     /// 例外を覚えて、プロセスを例外の番号で終える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: プロセスを終えられなければ `End`
     /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core

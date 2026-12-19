@@ -39,7 +39,6 @@ const RIGHT_SHIFT_SCAN: u8 = 0x36;
 /// 修飾キーの左右。メッセージの wParam は左右を区別しない仮想キーで、状態は両方を持つ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 修飾キーなら左右を区別しない仮想キーと、左右の片方 (区別しない仮想キーなら走査コードか拡張キーで決める)。他のキーはそのままで `None` @test(synchronous_key_state_follows_the_presses)
 #[must_use]
 pub fn sides(vk: Vk, scan: Scan) -> (Vk, Option<Vk>) {
@@ -59,7 +58,6 @@ pub fn sides(vk: Vk, scan: Scan) -> (Vk, Option<Vk>) {
 /// 左右の仮想キーの組。左右の無い仮想キーなら `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 左右の無い仮想キーなら `None`
 /// - 後: 左右の仮想キーの組
 fn pair(generic: Vk) -> Option<(Vk, Vk)> {
@@ -80,7 +78,6 @@ impl Keys {
     /// 256 バイトの状態 (GetKeyboardState・ToAsciiEx の形) からの状態。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 仮想キーごとのバイトが `bytes` の状態 @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
     pub fn from_bytes(bytes: [u8; 256]) -> Keys {
@@ -90,7 +87,6 @@ impl Keys {
     /// 256 バイトの状態 (GetKeyboardState の形)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 仮想キーごとのバイト @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
     pub fn bytes(&self) -> [u8; 256] {
@@ -98,14 +94,12 @@ impl Keys {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 仮想キーの状態のバイト (範囲の外は 0)
     fn get(&self, vk: Vk) -> u8 {
         self.0.get(usize::from(vk.0)).copied().unwrap_or(0)
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 範囲の外の仮想キーなら `None`
     /// - 後: 書き換えられる仮想キーの状態のバイトを貸す
     /// - 変える: self
@@ -116,7 +110,6 @@ impl Keys {
     /// 押しているか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 押しているか @test(synchronous_key_state_follows_the_presses)
     #[must_use]
     pub fn down(&self, vk: Vk) -> bool {
@@ -127,7 +120,6 @@ impl Keys {
     /// 左右の片方と、どちらかを押しているかの両方を変える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 同期の状態を変える。押したら (離していたときだけ) 切り替えを反転する。左右のあるキーは片方と、どちらかを押しているかの両方を変える @test(synchronous_key_state_follows_the_presses)
     /// - 変える: self
     pub fn press_sync(&mut self, generic: Vk, side: Option<Vk>, down: bool) {
@@ -141,7 +133,6 @@ impl Keys {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 仮想キーの同期の状態を押したか離したかにし、離していたキーを押したら切り替えを反転する
     /// - 変える: self
     fn set_sync(&mut self, vk: Vk, down: bool) {
@@ -156,7 +147,6 @@ impl Keys {
     /// 非同期の状態を変える: 押したら「前の問い合わせから押された」を立てる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 非同期の状態を変える。押したら「前の問い合わせから押された」を立てる。左右のあるキーは片方と両方を変える @test(asynchronous_key_state_reports_presses_once)
     /// - 変える: self
     pub fn press_async(&mut self, generic: Vk, side: Option<Vk>, down: bool) {
@@ -178,7 +168,6 @@ impl Keys {
     /// 符号拡張した 32 ビット。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: GetKeyState の値 (押していれば 0xFFFFFF80 に切り替えを足す) @test(synchronous_key_state_follows_the_presses)
     #[must_use]
     pub fn key_state(&self, vk: Vk) -> u32 {
@@ -191,7 +180,6 @@ impl Keys {
     /// 「押された」を消す。EAX は SHORT を符号拡張した 32 ビット。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: GetAsyncKeyState の値 (押していれば 0xFFFF8000、前の問い合わせから押されたなら 1 を足す)。「押された」を消す @test(asynchronous_key_state_reports_presses_once)
     /// - 変える: self
     pub fn async_state(&mut self, vk: Vk) -> u32 {
@@ -206,7 +194,6 @@ impl Keys {
     /// 切り替えが立っているか (Caps Lock)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 切り替えが立っているか
     fn toggled(&self, vk: Vk) -> bool {
         self.get(vk) & LOW != 0
@@ -216,7 +203,6 @@ impl Keys {
 /// キーのメッセージの lParam: 繰り返し 1、走査コード、拡張キー、Alt (文脈)、前の状態、遷移。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: キーのメッセージの lParam (繰り返し 1、走査コード、拡張キー、Alt、前の状態、遷移) @test(key_lparam_has_the_windows_layout)
 #[must_use]
 pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
@@ -239,7 +225,6 @@ pub fn key_lparam(scan: Scan, alt: bool, was_down: bool, down: bool) -> u32 {
 /// lParam の繰り返しの数に一つ足す (列の最後の同じキーの WM_KEYDOWN へまとめる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: lParam の繰り返しの数に一つ足す (0xFFFF で止まり、他のビットは変えない) @test(key_lparam_has_the_windows_layout)
 #[must_use]
 pub fn repeat(lparam: u32) -> u32 {
@@ -271,7 +256,6 @@ const NUMPAD_OPERATORS: [(u8, u8); 5] = [(0x6A, b'*'), (0x6B, b'+'), (0x6D, b'-'
 /// Ctrl と Alt を同時に押していれば文字にしない (kbdus に AltGr の文字は無い)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 文字にならない (Ctrl と Alt を同時に押す、文字の無いキーや組み合わせ) なら `None`
 /// - 後: 米国の配列 (kbdus) で、仮想キーと同期のキーの状態から作る文字 @test(letters_follow_shift_caps_and_ctrl)
 #[must_use]

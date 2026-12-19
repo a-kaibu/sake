@@ -22,3 +22,5 @@ impl crate::win::ctx::DllState for Mpr {
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &network::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Mpr {}

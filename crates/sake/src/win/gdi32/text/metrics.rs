@@ -49,7 +49,6 @@ pub(super) struct SystemMeasure {
 /// 1 バイトの幅。制御文字 (0x00-0x1F・0x7F) は `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: ASCII は測った表、0x80-0xFF は測った表 (lead byte の単独は 16)、制御文字は `None` @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
@@ -65,7 +64,6 @@ fn byte_width(byte: u8) -> Option<u32> {
 /// cp932 の文字の単位の幅。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 2 バイトの単位は 16、1 バイトは測った表。制御文字なら `None` @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
@@ -80,7 +78,6 @@ fn unit_width(unit: Unit) -> Option<u32> {
 /// 既定のフォントで cp932 の文字列を測る。`cumulative` が true なら各バイトまでの累積幅も作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 制御文字があれば `None`
 /// - 後: 幅の和と文字の数。`cumulative` ならバイトごとの累積幅 @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
@@ -105,7 +102,6 @@ pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMea
 /// 文字の番号の幅 (GetCharWidth32A・GetCharABCWidthsA の番号)。測った形でなければ `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 1 バイトの番号はそのバイトの幅、cp932 の lead byte と trail byte (0x40-0x7E・0x80-0xFC) の対は 16。制御文字と他は `None` @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
@@ -141,7 +137,6 @@ pub(super) enum MemfontError {
 /// 欠けた文字の幅 (cmap に無い番号を引いて glyph 0 の advance を使う)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 大きさが決まらなければ `Unsized`
 /// - 後: glyph 0 の幅
 /// - 変える: なし
@@ -164,7 +159,6 @@ fn decoded_width(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::
 /// SHIFTJIS_CHARSET の GetCharWidth32A の番号の幅。0x82a0 は cp932 の 82 a0 (あ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 0xffff を越える番号か制御文字なら `NonAscii`、大きさが決まらなければ `Unsized`
 /// - 後: 文字の幅。cp932 として正しくない番号は glyph 0 の幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
@@ -247,7 +241,6 @@ pub(super) struct MemfontMeasure {
 /// メモリフォントで測る文字の番号。今は ASCII だけにする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 制御文字なら `NonAscii`
 /// - 後: Unicode の番号 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
@@ -322,7 +315,6 @@ const LINKED_INVALID_NEGATIVE: [u8; 256] = [
 /// 比で伸ばす近似にする。太字の合成では 1 を足す (実機: target/memfont-link-sweep-256.txt)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 論理フォントの高さと太さに対応する幅
 /// - 変える: なし
@@ -344,7 +336,6 @@ fn linked_invalid_width(logical: &crate::win::gdi32::text::font::Font) -> i64 {
 /// メモリフォントの文字列の幅。文字の間隔を 1 文字ごとに足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 制御文字があれば `NonAscii`、大きさが決まらなければ `Unsized`、和が大きすぎれば `Overflow`
 /// - 後: 文字列の幅と、各バイトまでの累積幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
@@ -371,7 +362,6 @@ pub(super) fn measure_memfont(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: 
 /// 文字の間隔を足した幅: 負でも 1 を残す (幅 0 の文字は 0 のまま)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 間隔を足した幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
 pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
@@ -381,7 +371,6 @@ pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
 /// メモリフォントの 1 文字の幅 (ASCII のバイトから。太字なら 1 を足したもの)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 大きさが決まらなければ `None`
 /// - 後: 文字の幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし

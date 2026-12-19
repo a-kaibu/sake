@@ -68,7 +68,6 @@ impl Crossings {
     /// 名前と値の組 (名前は表の欄の名前。`host.` で始まる)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 全ての欄を一つずつ、違う名前で並べた組 @test(every_crossing_has_its_own_row)
     #[must_use]
     pub fn rows(self) -> [(&'static str, u64); 26] {
@@ -107,7 +106,6 @@ impl Crossings {
 /// 一つ足す (u64 の上限で止まる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `count` を一つ増やす (上限で止まる) @test(a_tallied_host_runs_the_same_as_the_bare_host)
 /// - 変える: count
 fn bump(count: &mut u64) {
@@ -117,7 +115,6 @@ fn bump(count: &mut u64) {
 /// `bytes` バイトを足す (u64 の上限で止まる)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `count` を `bytes` だけ増やす (上限で止まる) @test(a_tallied_host_runs_the_same_as_the_bare_host)
 /// - 変える: count
 fn add(count: &mut u64, bytes: usize) {
@@ -137,7 +134,6 @@ impl<H> Tally<H> {
     /// `inner` を包む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 何も数えていない、`inner` へ渡すホスト @test(a_tallied_host_runs_the_same_as_the_bare_host)
     pub fn new(inner: H) -> Tally<H> {
         Tally { inner, crossings: Crossings::default() }

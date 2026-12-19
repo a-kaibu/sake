@@ -52,7 +52,6 @@ impl StorageError {
     /// kome を通すときの番号。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: kome を通すときの、失敗ごとに違う 1 から 8 の番号 @test(storage_errors_round_trip_their_codes)
     #[must_use]
     pub const fn code(self) -> HostError {
@@ -71,7 +70,6 @@ impl StorageError {
     /// 番号から戻す。この境界が出していない番号なら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: この境界が出していない番号なら `None` @test(unknown_codes_do_not_come_back)
     /// - 後: `code` がその番号を返す失敗 @test(storage_errors_round_trip_their_codes)
     #[must_use]
@@ -155,7 +153,6 @@ impl HostPath {
     /// 区切った名前の列から作る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 区切った名前の列そのままの道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
     pub const fn new(parts: Vec<String>) -> HostPath {
@@ -165,7 +162,6 @@ impl HostPath {
     /// 名前の列。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 作ったときの名前の列 @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn parts(&self) -> &[String] {
@@ -175,7 +171,6 @@ impl HostPath {
     /// 大文字と小文字の違いを除いた形 (同じファイルかどうかの照合に使う)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 各々の名前の文字を `fold_name` で畳んだ道筋 (冪等) @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn folded(&self) -> HostPath {
@@ -189,7 +184,6 @@ impl HostPath {
 /// 一文字の小文字にならない文字 (İ など) はそのまま。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 各々の文字を、小文字が一文字ならその小文字にした名前 (冪等)。ASCII の名前は ASCII の小文字の名前 @test(folding_ignores_case_like_windows)
 #[must_use]
 pub fn fold_name(name: &str) -> String {
@@ -244,7 +238,6 @@ impl Payload {
     /// `bytes` の全体。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `bytes` の全体を内容とする (写しは作らない) @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
     pub fn new(bytes: Vec<u8>) -> Payload {
@@ -254,7 +247,6 @@ impl Payload {
     /// まだ書いていない内容。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 始まりから終わりまでの内容 @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
@@ -264,7 +256,6 @@ impl Payload {
     /// 先頭の `done` バイトの後 (バッファを共有する)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `done` が長さを超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
     /// - 後: 始まりを `done` 進めた内容。バッファは写さない @test(a_partly_completed_write_copies_its_data_once)
     fn skip(&self, done: usize) -> Option<Payload> {
@@ -286,7 +277,6 @@ impl Transfer {
     /// 先頭の `done` バイトを転送し終えた後の続き (短い転送の続きとしてランタイムが出す形)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `done` が長さを超えるか、位置が u64 を超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
     /// - 後: 位置を `done` 進め、長さ (書き込みなら内容の先頭) を `done` 減らした続き。`after(a)` の `after(b)` は `after(a + b)` @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
@@ -336,7 +326,6 @@ pub trait Namespace {
     /// ファイルを開く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無い、道筋が無い、許されない、ディレクトリ、既にある、他の失敗を `StorageError` で返す
     /// - 後: 開いたファイルの識別と長さ。求めれば作るか切り詰める
     /// - 変える: self, 外のファイル
@@ -345,7 +334,6 @@ pub trait Namespace {
     /// ディレクトリを作るか、ディレクトリかファイルを消す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 名前の無い道筋は `AccessDenied`、途中のディレクトリが無ければ `PathNotFound`。作るものが既にあれば `AlreadyExists`。消すものが無ければ `NotFound`、ファイルを消す先がディレクトリなら `IsDirectory`、ディレクトリを消す先がファイルなら `NotDirectory`、空でなければ `NotEmpty`。ホストのそれ以外の失敗はその失敗
     /// - 後: 求めた変更をした @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 変える: self, 外のファイル
@@ -354,7 +342,6 @@ pub trait Namespace {
     /// ディレクトリの中のものを並べる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 途中のディレクトリが無ければ `PathNotFound`、ディレクトリが無ければ `NotFound`、ファイルなら `NotDirectory`。ホストのそれ以外の失敗はその失敗
     /// - 後: ディレクトリの中の各々の名前 (置かれた綴り) と種類 (ファイルは長さも)、名前の順。`.` と `..` は含めない @test(listings_agree_between_the_native_and_fake_hosts)
     /// - 変える: self
@@ -363,7 +350,6 @@ pub trait Namespace {
     /// ファイルを閉じる。未完了の要求が残っていてもよい。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ファイルを閉じる。未完了の要求が残っていてもよく、その終端は後で [`Transfers::poll`] が返す
     /// - 変える: self
     fn close(&mut self, file: FileToken);
@@ -374,21 +360,18 @@ pub trait Transfers {
     /// 要求を始める。結果は [`Transfers::poll`] で返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 要求を始める。終端は後で [`Transfers::poll`] が一度だけ返す。書き込みはホストのファイルを変えうる
     /// - 変える: self, 外のファイル
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant);
     /// 取消を求める。取消の完了ではない。結果は [`Transfers::poll`] で返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 取消を求める。取消の完了ではなく、終端は後で [`Transfers::poll`] が返す
     /// - 変える: self
     fn cancel(&mut self, io: IoId, now: Instant);
     /// `now` までに終端した要求を一つ取り出す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `now` までに終端した要求が無ければ `None`
     /// - 後: `now` までに終端した要求を一つ取り出す
     /// - 変える: self
@@ -397,7 +380,6 @@ pub trait Transfers {
     /// 待っている要求がいつ終端するか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 待っている要求が無ければ [`Ready::Idle`]、終端の時刻の分かる要求があればその最も早い時刻 (終端していれば過ぎた時刻) の [`Ready::At`]、待っている要求の終端の時刻がどれも分からなければ [`Ready::Pending`]
     /// - 変える: self
     fn next_ready(&mut self) -> Ready;
@@ -449,28 +431,24 @@ pub trait Clock {
     /// 現在の時刻。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 今の単調時刻 (前に返した時刻より前にならない)
     /// - 変える: self
     fn now(&mut self) -> Instant;
     /// 現在の壁時計。単調時刻と違い、戻ることも飛ぶこともある。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 今の壁時計 (戻ることも飛ぶこともある)
     /// - 変える: self
     fn wall(&mut self) -> WallClock;
     /// `at` まで待つ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `at` まで待つ (既に過ぎていればすぐ戻る)
     /// - 変える: self
     fn sleep_until(&mut self, at: Instant);
     /// ゲストの命令を `steps` 個実行したことを知らせる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ゲストの命令を `steps` 個実行したことを受け取る
     /// - 変える: self
     fn ran(&mut self, steps: u64);
@@ -490,7 +468,6 @@ pub trait Console {
     /// `bytes` を全部書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 書けなければ `StorageError`
     /// - 後: `bytes` を全て流れへ書いた
     /// - 変える: self
@@ -505,7 +482,6 @@ pub trait Control {
     /// 届いた) 終端を、新しい実行の要求と取り違えない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 同じホストが前に返したものとは違う、新しい実行の識別
     /// - 変える: self
     fn begin(&mut self) -> InstanceId;
@@ -513,7 +489,6 @@ pub trait Control {
     /// 次の判断の前に確かめ、[`crate::end::End::Halted`] で止める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ホストがこれ以上の実行を受け付けないか
     /// - 変える: self
     fn halted(&mut self) -> bool;
@@ -529,7 +504,6 @@ impl Runs {
     /// 次の識別。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 前より一つ大きい識別 (1 から順、u64 の上限で止まる) @test(runs_never_repeat)
     /// - 変える: self.last
     pub const fn next(&mut self) -> InstanceId {
@@ -585,7 +559,6 @@ pub trait Speaker {
     /// 鳴らした音を受け取る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 鳴らした音を受け取る
     /// - 変える: self
     fn sound(&mut self, sound: Sound);
@@ -615,7 +588,6 @@ pub trait Screen {
     /// 見せた画面を受け取る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 見せた画面を受け取る
     /// - 変える: self
     fn frame(&mut self, frame: Frame);
@@ -633,7 +605,6 @@ pub enum Output {
 /// 出力をホストへ渡す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 音なら [`Speaker::sound`]、画面なら [`Screen::frame`] へ渡す @test(the_audio_scenario_matches_windows)
 /// - 変える: host
 pub fn deliver<H: Speaker + Screen + ?Sized>(host: &mut H, output: Output) {

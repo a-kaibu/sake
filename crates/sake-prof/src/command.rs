@@ -42,7 +42,6 @@ const MISMATCH: u8 = 3;
 const LIST_ROWS: usize = 50;
 
 /// # 契約
-/// - 前: なし
 /// - 後: 引数 `args` (`prof` の後) を読んで実行したコマンドの終了コード。誤りは理由を標準エラーへ書いて USAGE
 /// - 変える: 外のファイル
 /// - 失敗: 変えうる 外のファイル — 書く途中で失敗すれば中身は書きかけ
@@ -77,7 +76,6 @@ impl Drive<'_> {
     /// `executor` で `program` を進める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 記録を書けないか、再生が記録と違えば理由 (違いは MISMATCH の印を付ける)
     /// - 後: 実行の結果
     /// - 変える: 外のファイル (記録)
@@ -108,7 +106,6 @@ enum Failure {
 /// 計測の仕方 `measure` の記録するもの。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 標本の間隔と、`--args` の型と回数で引数を記録する記録するもの
 fn recorder(measure: &Measure) -> Recorder<MeterClock, Counting> {
     let capture = measure.args.as_deref().map_or_else(Capture::none, |patterns| Capture::new(patterns, measure.args_limit));
@@ -118,7 +115,6 @@ fn recorder(measure: &Measure) -> Recorder<MeterClock, Counting> {
 /// 計測して進め、記録を書いて表を出す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 実行ファイルを読めない、wasmi を作れない、記録を書けない、再生が記録と違えば理由
 /// - 後: 実行の結果 (記録は `measure.out` に書いた)
 /// - 変える: 外のファイル
@@ -147,7 +143,6 @@ fn measured(exe: &Path, measure: &Measure, drive: Drive<'_>) -> Result<Outcome, 
 /// `inner` を `recorder` で計測して進め、結果と記録を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`Drive::go`] の拒み
 /// - 後: 計測して進めた結果と記録
 /// - 変える: 外のファイル (記録)
@@ -160,7 +155,6 @@ fn with_meter<X: Executor>(inner: X, recorder: Recorder<MeterClock, Counting>, p
 /// 実行の終わり方を、このコマンドの終了コードにする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 終了したなら終了コードの下位 8 ビット。ベンチの台本の終わり (`bench` で Halted) なら 0。他は終わり方を標準エラーへ書いて NOT_EXITED
 fn finish(outcome: &Outcome, bench: bool) -> u8 {
     match &outcome.end {
@@ -177,7 +171,6 @@ fn finish(outcome: &Outcome, bench: bool) -> u8 {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めなければ理由
 /// - 後: 読んだ sake の記録
 fn read_trace(path: &Path) -> Result<Trace, String> {
@@ -187,7 +180,6 @@ fn read_trace(path: &Path) -> Result<Trace, String> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 記録か実行ファイルを読めない、記録の形でない、書けない、体験版を取れなければ、その理由
 /// - 後: コマンドを実行した終了コード
 /// - 変える: 外のファイル
@@ -288,14 +280,12 @@ fn execute(command: Command) -> Result<u8, String> {
 /// パスのファイル名 (題の既定)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ファイル名の文。無ければ空
 fn file_name(path: &Path) -> String {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない、UTF-8 でない、記録の形でなければ、その理由
 /// - 後: 読んだ記録
 fn read_profile(path: &Path) -> Result<Profile, String> {
@@ -304,7 +294,6 @@ fn read_profile(path: &Path) -> Result<Profile, String> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けなければ、その理由
 /// - 後: ファイルの中身を `contents` にする
 /// - 変える: 外のファイル

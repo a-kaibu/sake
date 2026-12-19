@@ -5,14 +5,12 @@ use super::{Point, Rect, frame, monitors, rects};
 const COORDS: [i32; 5] = [i32::MIN, -1, 0, 1, i32::MAX];
 
 /// # 契約
-/// - 前: なし
 /// - 後: 各軸に i32 の両端・-1・0・1 を取る 25 点を一度ずつ返す
 fn points() -> impl Iterator<Item = Point> {
     COORDS.into_iter().flat_map(|x| COORDS.into_iter().map(move |y| Point { x, y }))
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 25 点から独立に選んだ対角二点を、順序と逆転を保って一度ずつ返す
 fn rectangles() -> impl Iterator<Item = Rect> {
     points().flat_map(|a| points().map(move |b| Rect { left: a.x, top: a.y, right: b.x, bottom: b.y }))

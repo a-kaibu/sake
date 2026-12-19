@@ -33,7 +33,6 @@ const LOAD: u32 = 0;
 const LENGTH: u32 = 32;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けなければ呼び出し元のスレッドのアクセス違反の返事
 /// - 後: MEMORYSTATUS へ長さ 32・使用率 0・物理の全体と空き 0x7FFFFFFF・頁ファイルの全体と空き 0xFFFFFFFF・仮想の全体 0x7FFE0000 と、全体から確保の長さを引いた仮想の空きを書く。最後のエラーは変えない (guest/krkrboot.golden の memory*) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx

@@ -9,7 +9,6 @@ use crate::win::gdi32::Gdi;
 /// 上下を返さない描画)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `target` の拒む DC、DIB でないビットマップ、写す矩形の一部が DC の clip (面の外か DC の clip) で欠ける (Windows で
 ///   測っていない)、`blit` の拒むものは `End`
 /// - 後: 矩形の画素を転送先の形式にして書く @test(sake::guests olepicture::the_default_host_matches_windows)
@@ -32,7 +31,6 @@ pub(crate) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
 /// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 帯を読めないか、`convert` が拒めば `End`
 /// - 後: 矩形の画素を行の順に、転送先の形式の生の値にした列
 /// - 変える: ctx
@@ -54,7 +52,6 @@ pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sourc
 /// 転送元の DC と DIB。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL か、`target` の拒むものは `End`
 /// - 後: 転送元の DC と画素と clip
 /// - 失敗: 何も変えない
@@ -68,7 +65,6 @@ pub(super) fn target_of_source(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle
 /// 色を COLORREF から読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`
 /// - 後: COLORREF の赤・緑・青
 /// - 失敗: 何も変えない
@@ -79,7 +75,6 @@ pub(super) fn color(api: &'static str, value: u32) -> Result<Rgb, End> {
 /// 論理の点の装置の座標。clip の外なら `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 装置の座標が clip の外なら `None`
 /// - 後: 論理の点の装置の座標の 1×1 の矩形
 pub(super) fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
@@ -88,7 +83,6 @@ pub(super) fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、PALETTEINDEX・PALETTERGB の色、色表が空の DIB、帯を読み書きできなければ `End`。clip の外なら CLR_INVALID
 /// - 後: 画素を色の形式の値にし、書いた値の色 (形式で表せる色へ丸めた色) の COLORREF を返す
 /// - 変える: ctx
@@ -117,7 +111,6 @@ pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, va
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、色表の外の番号の画素、帯を読めなければ `End`。clip の外なら CLR_INVALID
 /// - 後: 画素の色の COLORREF
 /// - 変える: ctx

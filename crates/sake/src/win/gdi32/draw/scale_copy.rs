@@ -106,7 +106,6 @@ impl<'a> CopyRows<'a> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 指定先が範囲外か、通常の写像が一画素を選べなければ None
 /// - 後: 通常の伸縮転送と同じ転送元の画素番号 @test(window_copy_rows_match_pointwise)
 fn mapped(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> Option<usize> {

@@ -186,7 +186,6 @@ fn crt_unsupported(ctx: &mut Ctx<'_, '_, Crt>, (api, case): (u32, u32)) -> Resul
 /// 読み取ったバイト列に、記録された組があるかを調べる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 記録された完全一致の組だけを `Unsupported` にし、無い組は状態の誤り
 fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
     let found = CASES.iter().find(|known| known.api.as_bytes() == api && known.case.text().as_bytes() == case);
@@ -215,3 +214,5 @@ impl crate::win::ctx::DllState for Crt {
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Crt {}

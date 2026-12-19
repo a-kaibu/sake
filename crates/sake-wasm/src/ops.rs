@@ -7,7 +7,6 @@ use wasm_encoder::Instruction;
 /// 値が使う値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値 `node` が使う値 (二項演算は二つ、単項演算は一つ、選ぶ値と割り算は三つ、他は無し)
 pub(crate) fn operands(node: Node) -> [Option<Value>; 3] {
     match node {
@@ -22,7 +21,6 @@ pub(crate) fn operands(node: Node) -> [Option<Value>; 3] {
 /// 演算 `op` の Wasm の命令の列。引数は一つずつ `widen` で広げてから積む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 引数を積んだ後に置く、演算 `op` の Wasm の命令の列 (シフトの量は下位 5 ビット、比較は 0 か 1。上位の積は i64 に符号拡張した引数の積の上位 32 ビット)
 pub(crate) const fn bin(op: Bin) -> &'static [Instruction<'static>] {
     match op {
@@ -48,7 +46,6 @@ pub(crate) const fn bin(op: Bin) -> &'static [Instruction<'static>] {
 /// 演算 `op` の引数を積んだ直後に置く命令 (上位の積は i64 へ符号拡張する)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 上位の積なら i64 への符号拡張、他の演算は何も無い
 pub(crate) const fn widen(op: Bin) -> &'static [Instruction<'static>] {
     match op {

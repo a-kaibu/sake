@@ -45,7 +45,6 @@ pub struct Handles {
 
 impl Handles {
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 0 から 3 (下位 2 ビットを除いて 0) なら `None`
     /// - 後: 数値の下位 2 ビットを除いた 4 の単位から 1 を引いた添字
     fn index(handle: Handle) -> Option<usize> {
@@ -55,7 +54,6 @@ impl Handles {
     /// 登録して、ハンドルの数値を返す。数値を表せなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 数値を表せなければ `None` で何も変えない
     /// - 後: 後から空いた添字を先に使って `object` を登録し、その 4 の倍数の数値を返す @test(handles_follow_the_map_model)
     /// - 変える: self.free, self.slots
@@ -79,7 +77,6 @@ impl Handles {
     /// ハンドルが指すもの。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 開いていない数値なら `None`
     /// - 後: 数値 (下位 2 ビットは無視) が指すもの @test(handles_follow_the_map_model)
     #[must_use]
@@ -90,7 +87,6 @@ impl Handles {
     /// ハンドルを閉じて、指していたものを返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 開いていない数値なら `None` で何も変えない
     /// - 後: ハンドルを閉じ、その添字を空きに足して、指していたものを返す @test(handles_follow_the_map_model)
     /// - 変える: self.free, self.slots
@@ -109,7 +105,6 @@ impl Handles {
     /// 全てのハンドルを閉じる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 全てのハンドルを閉じ、空きも忘れる (次の数値は 4 から) @test(handles_follow_the_map_model)
     /// - 変える: self.free, self.slots
     pub fn clear(&mut self) {
@@ -120,7 +115,6 @@ impl Handles {
     /// 開いているハンドルの数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いているハンドルの数 @test(handles_follow_the_map_model)
     #[must_use]
     pub fn len(&self) -> usize {
@@ -130,7 +124,6 @@ impl Handles {
     /// 一つも開いていないか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 一つも開いていないか @test(handles_follow_the_map_model)
     #[must_use]
     pub fn is_empty(&self) -> bool {

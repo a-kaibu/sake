@@ -15,7 +15,6 @@ use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ、
 ///   ステンシルの消去、対応しない形式の描画先、読めない矩形なら `End`
 /// - 後: フラグ 0 なら E_INVALIDARG、ZBUFFER (z の面は付かない) なら D3DERR_ZBUFFER_NOTPRESENT。
@@ -156,7 +155,6 @@ fn draw_tl_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: TlDrawArgs) -> Result<R
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DFVF_TLVERTEX でない FVF (0 は E_FAIL を返す)、
 ///   0 でないフラグ、読めない頂点、主面の描画先なら `End`
 /// - 後: 三角形リスト (4) とストリップ (5) は頂点を読んで描画先へ三角形を塗る — 画素の中心は整数で、
@@ -180,7 +178,6 @@ pub(in crate::win::ddraw) fn draw_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, (this,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DFVF_TLVERTEX でない FVF (0 は E_FAIL を返す)、
 ///   0 でないフラグ、読めない頂点か索引、頂点の数を超える索引なら `End`
 /// - 後: 索引の示す頂点で描く — 並べ替えた頂点の列の DrawPrimitive と同じ。索引の数が 3 の
@@ -218,7 +215,6 @@ struct StridedDrawArgs {
 /// strided の XYZ 頂点を平らにして描く — DrawPrimitiveStrided と indexed で共有。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、0 でないフラグ、読めない構造や頂点か索引なら `End`
 /// - 後: 位置が XYZ でなければ 0x887602e1。XYZ なら配列を stride にしたがって読み、平らな頂点の
 ///   描画と同じく変換して描く。ライティングが切れていれば法線の配列は読まない
@@ -246,7 +242,6 @@ fn draw_strided_xyz(ctx: &mut Ctx<'_, '_, Ddraw>, args: StridedDrawArgs) -> Resu
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、0 でないフラグ、読めない構造や頂点なら `End`
 /// - 後: XYZ 系の頂点を strided の配列から描く。TLVERTEX など変換済みの位置は 0x887602e1
 ///   (実機: d3d7dps.golden) @test(sake::guests d3d7dps::the_default_host_matches_windows)
@@ -258,7 +253,6 @@ pub(in crate::win::ddraw) fn draw_primitive_strided(ctx: &mut Ctx<'_, '_, Ddraw>
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、0 でないフラグ、読めない構造や頂点か索引、
 ///   頂点の数を超える索引なら `End`
 /// - 後: 索引の示す頂点で strided の配列から描く。TLVERTEX など変換済みの位置は 0x887602e1

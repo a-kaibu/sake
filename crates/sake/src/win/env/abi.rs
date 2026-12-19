@@ -41,7 +41,6 @@ pub(crate) trait Guest<T> {
     /// 触れられなければ、呼び出したスレッドのアクセス違反の例外の答え (`Err` の返事)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 止める失敗は `End`
     /// - 後: 読み書きできれば値、触れられなければ `at` の access violation の答え
     /// - 失敗: 何も変えない
@@ -49,7 +48,6 @@ pub(crate) trait Guest<T> {
     /// 触れられなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 止める失敗は `End`
     /// - 後: 読み書きできれば値、触れられなければ `None`
     /// - 失敗: 何も変えない
@@ -57,7 +55,6 @@ pub(crate) trait Guest<T> {
     /// 触れられなければ、触れられなかった番地と触れ方。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 止める失敗は `End`
     /// - 後: 読み書きできれば値、触れられなければその `MemFault`
     /// - 失敗: 何も変えない
@@ -65,7 +62,6 @@ pub(crate) trait Guest<T> {
     /// 触れられなければ、`api` の扱わない使い方 `case` として止める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 触れられなければ `api` の `case` の `Unsupported`、止める失敗は `End`
     /// - 後: 読み書きできた値
     /// - 失敗: 何も変えない
@@ -100,7 +96,6 @@ pub(crate) trait Layout: Sized {
     /// 値のバイトを `fill` で埋めて読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `fill` の失敗
     /// - 後: `fill` が埋めた値の大きさのバイトを小さい端の順に読んだ値
     /// - 変える: なし
@@ -135,7 +130,6 @@ impl<const N: usize> Layout for [u8; N] {
 /// `addr` にある `T` を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
 /// - 後: `addr` からの値の大きさのバイトを読んだ値
 /// - 変える: env
@@ -147,7 +141,6 @@ pub(crate) fn read_value<T: Layout>(process: ProcessId, env: &mut Env<'_>, addr:
 /// `addr` から `out` の長さだけ読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
 /// - 後: `addr` からのバイトで `out` を埋めた
 /// - 変える: env, out
@@ -159,7 +152,6 @@ pub(crate) fn read_into(process: ProcessId, env: &mut Env<'_>, addr: Va, out: &m
 /// `addr` から `len` バイトを読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
 /// - 後: `addr` からの `len` バイト
 /// - 変える: env
@@ -173,7 +165,6 @@ pub(crate) fn read_vec(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usi
 /// `addr` へ `bytes` を書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
 /// - 後: `addr` から `bytes` を書いた
 /// - 変える: env
@@ -186,7 +177,6 @@ pub(crate) fn write_bytes(process: ProcessId, env: &mut Env<'_>, addr: Va, bytes
 /// `addr` へ 32 ビットの値 `value` を小さい端の順に書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
 /// - 後: `addr` からの 4 バイトに `value` を書いた
 /// - 変える: env
@@ -198,7 +188,6 @@ pub(crate) fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: 
 /// `addr` から 0 で終わるバイト列を、終わりの 0 を含めずに最大 `limit` バイトまで読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 終わりまでに触れられなければ `Fault`、kome の失敗なら `End`
 /// - 後: 終わりの 0 を含めないバイト列。`limit` バイトまでに 0 が無ければ `None`
 /// - 変える: env
@@ -210,7 +199,6 @@ pub(crate) fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, lim
 /// `addr` から `len` バイトへ `access` で触れられるかを確かめる。内容は読まない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 範囲のどこかに触れられなければ `Fault`、kome の失敗なら `End`
 /// - 後: 範囲の全てへ `access` できる
 /// - 変える: env
@@ -222,7 +210,6 @@ pub(crate) fn probe(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize,
 /// `pieces` の番地へ、それぞれのバイトを前から順に書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: どれかに触れられなければ `Fault`、kome の失敗なら `End`
 /// - 後: 全ての番地へ書いた
 /// - 変える: env
@@ -242,7 +229,6 @@ impl Batch<'_, '_> {
     /// `addr` から `out` の長さだけ読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 触れられなければ、その fault
     /// - 後: `addr` からのバイトで `out` を埋めた
     /// - 変える: self.mem, out
@@ -254,7 +240,6 @@ impl Batch<'_, '_> {
     /// `addr` へ `bytes` を書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 触れられなければ、その fault
     /// - 後: `addr` から `bytes` を書いた
     /// - 変える: self.mem
@@ -266,7 +251,6 @@ impl Batch<'_, '_> {
     /// `addr` の 32 ビットの値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 触れられなければ、その fault
     /// - 後: `addr` からの 4 バイトを小さい端の順に読んだ値
     /// - 変える: self.mem
@@ -278,7 +262,6 @@ impl Batch<'_, '_> {
     /// `addr` へ 32 ビットの値 `value` を書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 触れられなければ、その fault
     /// - 後: `addr` からの 4 バイトに `value` を書いた
     /// - 変える: self.mem
@@ -291,7 +274,6 @@ impl Batch<'_, '_> {
 /// ゲストのメモリを一度借りて、`steps` で続けて読み書きする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: `steps` の結果
 /// - 変える: env
@@ -303,7 +285,6 @@ pub(crate) fn batch<R>(process: ProcessId, env: &mut Env<'_>, steps: impl FnOnce
 /// `addr` へ `text` と終わりの 0 を書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 触れられなければ `Fault`、kome の失敗なら `End`
 /// - 後: `addr` から `text` を書き、その次に 0 を書いた
 /// - 変える: env
@@ -317,7 +298,6 @@ pub(crate) fn write_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, te
 /// 測っていないので `too_long` (API の扱わない使い方) で止める。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 終わりまでに触れられなければ `Fault`。`max` バイトより長ければ `too_long`、kome の失敗なら `End`
 /// - 後: 名前のバイト (終わりの 0 を含めない、長さ `max` まで)
 /// - 変える: env

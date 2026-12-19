@@ -48,7 +48,6 @@ const INTEGER_ORDER: [Reg; 6] = [Reg::Edi, Reg::Esi, Reg::Ebx, Reg::Edx, Reg::Ec
 /// `bytes` の `at` バイト目に語を書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 範囲の中なら `at` からの 4 バイトが `value`
 /// - 変える: bytes
 fn put(bytes: &mut [u8], at: usize, value: u32) {
@@ -60,7 +59,6 @@ fn put(bytes: &mut [u8], at: usize, value: u32) {
 /// `bytes` の `at` バイト目の語 (範囲の外は 0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `at` からの 4 バイトの値。範囲の外なら 0
 fn word(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..at.saturating_add(4)).and_then(|slice| <[u8; 4]>::try_from(slice).ok()).map_or(0, u32::from_le_bytes)
@@ -69,7 +67,6 @@ fn word(bytes: &[u8], at: usize) -> u32 {
 /// スレッドの状態 `cpu` を、EIP を `eip` にした CONTEXT。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ContextFlags が CONTEXT_FLAGS、デバッグレジスタが 0、x87 が FNSAVE (語の欄の上位 16 ビットは 0) と FXSAVE の形、セレクタが WOW64 の値、汎用レジスタと EFLAGS が `cpu`、EIP が `eip` の CONTEXT @test(sake::guests seh::the_default_host_matches_windows) @test(a_context_round_trips_the_thread_state)
 pub(super) fn encode(cpu: &Cpu, eip: u32) -> [u8; 0x2CC] {
     let mut out = [0u8; 0x2CC];
@@ -103,7 +100,6 @@ pub(super) fn encode(cpu: &Cpu, eip: u32) -> [u8; 0x2CC] {
 /// (Windows 実機は、その CONTEXT のまま読みのアクセス違反を上げる。guest/sse.golden の xm.resume_reserved)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 拡張の部分の MXCSR に予約のビットが立っていれば、拡張の部分を読まずに `None` (制御と整数の部分は読み戻す)
 /// - 後: 制御の部分 (EBP・EIP・EFLAGS をゲストが書けるビットに割り込みの許しを立てて・ESP)、整数の部分、拡張の部分 (FXSAVE の形の x87・MXCSR・XMM)、拡張の部分が無ければ x87 の部分 (FNSAVE の形) を読み戻す。セグメントとデバッグの部分は読まない @test(sake::guests seh::the_default_host_matches_windows) @test(a_context_round_trips_the_thread_state) @test(sake::guests sse::the_default_host_matches_windows)
 /// - 変える: cpu

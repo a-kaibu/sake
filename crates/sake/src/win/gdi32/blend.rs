@@ -17,7 +17,6 @@ use crate::win::gdi32::Gdi;
 /// 1 つの画素の 4 つの道を、割合 127/255 の丸めで混ぜる `(a*x + 127) / 255`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: `(x*scale + 127) / 255` の整数の商
 fn scale255(x: u32, scale: u32) -> Option<u32> {
@@ -35,7 +34,6 @@ fn scale255(x: u32, scale: u32) -> Option<u32> {
 ///   アルファの道も同じ形で、`sp` に縮めたアルファを使う。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でないハンドル、DIB でない面、32 ビットでない面、範囲を読み書きできなければ `End`
 /// - 後: 混ぜたら TRUE。幅か高さが負なら FALSE、0 なら何もせず TRUE
 /// - 変える: ctx
@@ -136,7 +134,6 @@ struct BlendArea {
 /// 書くアドレスと、整数の最近傍で写す転送元の装置の位置。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 位置の計算が桁あふれすれば `End`
 /// - 後: 転送先の画素の行優先の並びで、(書くアドレス、転送元の x、転送元の y)。面の外の画素は無い
 fn blend_spots(layout: &Layout, bits: u32, stride: usize, area: &BlendArea) -> Result<Vec<(u32, i64, i64)>, End> {
@@ -170,7 +167,6 @@ fn blend_spots(layout: &Layout, bits: u32, stride: usize, area: &BlendArea) -> R
 /// アルファ系の転送で、DC のハンドルから 32 ビットか 24 ビットの DIB を取る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でないハンドル、ビットマップでない面、DIB でないビットマップなら `End`
 /// - 後: その DC が選んでいるビットマップの DIB の写し
 fn dib_for_blend(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: &DcState) -> Result<Dib, End> {
@@ -182,7 +178,6 @@ fn dib_for_blend(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: &DcState) -> Res
 /// 装置の行番号を DIB メモリの行番号にする (下から上なら裏返す)。面の外は `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 装置の行が面の内側ならメモリの行、外なら `None`
 fn memory_row_of(layout: &Layout, row: i64) -> Option<i64> {
@@ -196,7 +191,6 @@ fn memory_row_of(layout: &Layout, row: i64) -> Option<i64> {
 /// DIB メモリの中の画素の位置 (行・列からのオフセット)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: メモリの行 `mem_row`・列 `col`・1 画素 `pixel_bytes` バイトの画素の、行の先頭からのバイト数
 fn pixel_offset(mem_row: i64, stride: usize, col: i64, pixel_bytes: usize) -> Option<usize> {
@@ -212,7 +206,6 @@ fn pixel_offset(mem_row: i64, stride: usize, col: i64, pixel_bytes: usize) -> Op
 /// - DC が NULL なら FALSE。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でないハンドル、ビットマップでない面、DIB でないビットマップ、測っていない深さの面なら `End`
 /// - 後: 写したら TRUE。幅か高さが 0 か負、DC が NULL なら FALSE
 /// - 変える: ctx

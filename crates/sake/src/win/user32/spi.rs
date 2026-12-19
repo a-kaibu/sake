@@ -51,7 +51,6 @@ const WORK_AREA: u32 = 0x30;
 /// 作業の領域 (SPI_GETWORKAREA の測った RECT。GetMonitorInfoA の rcWork も同じ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 表に SPI_GETWORKAREA の 4 語が無ければ `None`
 /// - 後: 表の SPI_GETWORKAREA の 4 語の RECT @test(the_monitors_scenario_translated_matches_windows)
 pub(crate) fn work_area() -> Option<super::Rect> {
@@ -90,7 +89,6 @@ const REFUSED: Answer = Answer { offset: 0, words: &[], ok: false, error: None }
 /// cbSize で始まる構造を書く答え (cbSize の後ろから)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: `words` の 2 語目からを 4 バイト目から書いて TRUE
 fn sized(words: &'static [u32]) -> Answer {
@@ -98,7 +96,6 @@ fn sized(words: &'static [u32]) -> Answer {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない出力先なら `End`
 /// - 後: 出力先の最初の 4 バイト (cbSize)
 /// - 変える: ctx
@@ -114,7 +111,6 @@ fn read_size(ctx: &mut Ctx<'_, '_, User>, out: u32) -> Result<u32, End> {
 /// cbSize と uiParam が構造の大きさの、決まった大きさの構造の答え。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: uiParam か cbSize が `words` の大きさでないか、読めない出力先なら `End`
 /// - 後: [`sized`] の答え @test(the_spi_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -130,7 +126,6 @@ fn fixed(ctx: &mut Ctx<'_, '_, User>, param: u32, out: u32, words: &'static [u32
 /// 操作の答えを決める。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていない操作・uiParam・cbSize・NULL の出力先、読めない出力先なら `End`
 /// - 後: モジュールの説明の規則の答え @test(the_spi_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -171,7 +166,6 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
 /// SystemParametersInfoA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 測っていない fWinIni、[`answer`] の拒むもの、プロセスで最初の呼び出しが測っていない操作か user32 の測っていない関数の後なら `End`
 /// - 後: 答えの語を書き、成否を返す。プロセスで最初の呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする @test(the_spi_scenario_translated_matches_windows)
 /// - 変える: ctx

@@ -37,7 +37,6 @@ macro_rules! cases {
 
         impl $name {
             /// # 契約
-            /// - 前: なし
             /// - 後: 列挙子の説明の文
             #[must_use]
             pub const fn text(self) -> &'static str {
@@ -47,7 +46,6 @@ macro_rules! cases {
             }
 
             /// # 契約
-            /// - 前: なし
             /// - 後: 列挙子の名前 (台帳 docs/apis.toml に書く名前)
             #[must_use]
             pub const fn name(self) -> &'static str {

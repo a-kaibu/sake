@@ -33,7 +33,6 @@ const IID_V7: [u8; 16] = super::api::guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x
 /// 古いインターフェイスのオブジェクトから本体の番地を引く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 古いインターフェイスでなければ `End`
 /// - 後: 本体の番地
 /// - 変える: なし
@@ -50,7 +49,6 @@ fn legacy_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Resu
 /// 版のある古いインターフェイス (v2・v4) から本体を引く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 版のある古いインターフェイスでなければ `End`
 /// - 後: 本体の番地
 /// - 変える: なし
@@ -64,7 +62,6 @@ fn versioned_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> R
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 既定以外の表示装置、集約、書けない出力先なら `End`。場所が尽きれば `Limit`
 /// - 後: 新しい DirectDraw 本体と古いインターフェイスを作り、古い方の番地を書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -91,7 +88,6 @@ pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, out
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 古いインターフェイスでない、読めない IID か書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_INVALIDARG。IDirectDraw なら参照を増やして自らを、
 ///   IDirectDraw7 なら本体を返して DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
@@ -151,7 +147,6 @@ delegate!(enum_surfaces_legacy, super::query::enum_surfaces, "IDirectDraw::EnumS
 delegate!(enum_display_modes_legacy, super::query::enum_display_modes, "IDirectDraw::EnumDisplayModes", (this, a1, a2, a3, a4));
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 古いインターフェイスでなければ `End`
 /// - 後: 幅・高さ・深さの3引数で v7 の規則 (refresh・flags は 0) @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -163,7 +158,6 @@ pub(super) fn set_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 古いインターフェイスでない、書けない出力先なら `End`
 /// - 後: 表示モードを小さい記述 (0x6c) に書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -196,7 +190,6 @@ pub(super) fn get_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out):
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 古いインターフェイスでない、集約、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`
 /// - 後: 記述の大きさが 0x6c でなければ E_INVALIDARG。v1 の記述を v2 に広げて読み、
 ///   v7 と同じ規則で面を作る — 面は古い vtable を持つ @test(sake::guests ddlegacy::the_default_host_matches_windows)
@@ -223,7 +216,6 @@ pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, o
 /// v1 の面かどうか — オブジェクトの kind を確かめるだけで、面の中身は同じ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 面でなければ `End`
 /// - 後: 面の参照
 /// - 変える: なし
@@ -233,7 +225,6 @@ fn surface1<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a su
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 面でない、読めない IID か書けない出力先なら `End`
 /// - 後: 出力先が NULL か IDirectDrawSurface7 の IID なら E_INVALIDARG (実機の癖) @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -256,7 +247,6 @@ pub(super) fn query_interface_surface1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 面でない、書けない出力先なら `End`
 /// - 後: 面の記述を小さい形 (0x6c) で書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -273,7 +263,6 @@ pub(super) fn get_surface_desc1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 面でなければ `End`
 /// - 後: 実機の検証の規則は v7 と同じ。記述は小さい形 (0x6c) で返す @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -298,7 +287,6 @@ pub(super) fn lock1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, even
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 面でなければ `End`
 /// - 後: 塗りつぶしでないのに転送元が NULL なら E_INVALIDARG (ddlegacy.golden の surf-blt-null)。
 ///   他は v7 と同じ @test(sake::guests ddlegacy::the_default_host_matches_windows)
@@ -316,7 +304,6 @@ pub(super) fn blt1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flag
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 版のある古いインターフェイスでない、読めない IID か書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、
 ///   他の版なら新しいインターフェイスを作り、未知なら E_NOINTERFACE @test(sake::guests ddver::the_default_host_matches_windows)
@@ -365,7 +352,6 @@ pub(super) fn query_interface_versioned(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 版のある古いインターフェイスでない、集約、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`
 /// - 後: v4 は記述の大きさが 0x7c でなければ E_INVALIDARG (ddver.golden — 0x6c/0x68/4 は失敗)。v7 と同じ規則で面を作る
 /// - 変える: ctx
@@ -384,7 +370,6 @@ pub(super) fn create_surface4(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 版のある古いインターフェイスでない、集約、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`
 /// - 後: v2 は記述の大きさが 0x6c でなければ E_INVALIDARG (ddver.golden — 0x7c は失敗)。v1 と同じく小さい記述を広げて作る
 /// - 変える: ctx

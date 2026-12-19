@@ -15,7 +15,6 @@ impl F80 {
     /// FBLD: 詰めた 10 進数から (誤差なし)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 4 ビットごとの値 (10 から 15 の「桁」もその値のまま) を 10 の冪で足した整数に、最後のバイトのビット 7 の符号をつけた値 (0 は符号つきの 0)。例外は起きない @test(bcd_round_trips_and_follows_the_measured_rules) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub fn from_bcd(bytes: [u8; 10]) -> F80 {
@@ -32,7 +31,6 @@ impl F80 {
     /// FBSTP: 方向 `rounding` で整数へ丸めて詰めた 10 進数にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: (10 バイト、例外、切り上げたか)。丸めた絶対値が 10^18 - 1 を超えるか、NaN・無限大・受け付けない形なら無効な演算で不定値 (不正確は知らせない)。他は丸めた整数の桁と、値の符号 (0 に丸めた負の値も負) @test(bcd_round_trips_and_follows_the_measured_rules) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub fn to_bcd(self, rounding: Rounding) -> ([u8; 10], Exceptions, bool) {

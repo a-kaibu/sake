@@ -25,7 +25,7 @@ sake-wasm.workspace = true
 # JavaScript から呼ばれる関数 (no_mangle) と、呼び返しの間だけ貸すメモリの指し先に unsafe を
 # 使う。unsafe_code を除いたワークスペースの表 (docs/exceptions.toml)。
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)", "cfg(flux)"] }
 missing_docs = "deny"
 unused_must_use = "deny"
 unsafe_op_in_unsafe_fn = "deny"

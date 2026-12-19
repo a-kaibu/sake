@@ -5,6 +5,8 @@
 
 use sake_cpu::exec::Bus;
 
+use crate::Page;
+
 /// 頁の世代: 頁の対応か保護が変わると `map` が、内容が変わると `contents` が変わる。
 /// どちらかが違えば、その頁の上で翻訳したブロックは捨てる。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,6 +41,7 @@ pub enum MapId {
 }
 
 impl Default for MapId {
+    #[flux_rs::sig(fn() -> MapId)]
     fn default() -> MapId {
         MapId::Space(0)
     }
@@ -60,76 +63,80 @@ pub struct Space(pub u64, pub u64);
 
 /// ゲストのメモリ。頁 ([`crate::PAGE`] バイト) ごとに世代を持つ。
 pub trait Backing: Bus {
-    /// 頁 `page` (アドレスを [`crate::PAGE_BITS`] ビット右へずらした値) の世代。
+    /// 頁 `page` の世代。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 頁 `page` の世代。その頁に見えている実体の頁の内容か、頁の対応・保護が変わるたびに違う値になる @test(a_host_write_between_runs_retranslates_the_block)
-    fn generation(&self, page: u32) -> Generation;
+    #[flux_rs::sig(fn(&Self, page: Page) -> Generation)]
+    fn generation(&self, page: Page) -> Generation;
     /// このメモリの識別。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: このメモリの識別 (同じ統括に渡しうる別のメモリとは違う値) @test(another_memory_with_the_same_generations_is_translated_again)
+    #[flux_rs::sig(fn(&Self) -> Space)]
     fn space(&self) -> Space;
     /// メモリ全体の印。分からなければ `None` (統括はいつも頁の世代を数え直す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 印を持たないメモリは `None`
     /// - 後: 同じ印を返した二つの時点の間で、どの頁の世代も同じ @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
+    #[flux_rs::sig(fn(&Self) -> Option<Stamp>)]
     fn stamp(&self) -> Option<Stamp>;
     /// 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁への書き込みは (どの別名の
     /// アドレスからでも) [`Backing::watched_writes`] を増やす。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁へのどの別名からの書き込みも watched_writes を増やす @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
     /// - 変える: self
-    fn watch(&mut self, page: u32);
+    #[flux_rs::sig(fn(&mut Self, page: Page))]
+    fn watch(&mut self, page: Page);
     /// 見張りを全て外す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 見張りを全て外す @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
     /// - 変える: self
+    #[flux_rs::sig(fn(&mut Self))]
     fn unwatch(&mut self);
     /// 見張った実体の頁への書き込みの数 (増えたかだけを比べる)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 見張った実体の頁への書き込みの数 (増えるだけ) @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
+    ///
+    /// 篩型で絞らない: 数は増えたかだけを比べ、値そのものに意味は無い
+    #[flux_rs::sig(fn(&Self) -> u64)]
     fn watched_writes(&self) -> u64;
     /// 速い経路の表と領域。無ければ `None` (ブロックの全てのアクセスは遅い経路を通る)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 速い経路の表が無ければ `None` (ブロックの全てのアクセスは遅い経路を通る)
     /// - 後: 速い経路の表と領域の先頭 @test(a_loop_over_data_takes_the_fast_path)
+    #[flux_rs::sig(fn(&Self) -> Option<Fast>)]
     fn fast(&self) -> Option<Fast<'_>>;
     /// ブロックが速い経路で外れて遅い経路で答えたアクセスの頁を、載せられれば表に載せる (次からは
     /// 速い経路で当たる)。載せられない頁 (翻訳したコードの頁への書き込みなど) は載せない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 速い経路で外れて遅い経路で答えた `addr` の頁を、載せられれば表に載せる (翻訳したコードの頁への書き込みは載せない) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの 32 ビットの番地も外れうる
+    #[flux_rs::sig(fn(&mut Self, addr: u32, write: bool))]
     fn missed(&mut self, addr: u32, write: bool);
     /// 頁 `page` に見えている実体の頁を、翻訳したコードの頁にする。以後その実体の頁への書き込みは
     /// (どの別名・どのプロセスからでも) 速い経路を通らない。できなければ `false` (その頁の上の
     /// ブロックは置かない)。翻訳した直後、ブロックを置く前に呼ぶ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 頁 `page` に見えている実体の頁を翻訳したコードの頁にして `true` (以後その実体の頁への書き込みは速い経路を通らない)。できなければ `false` @test(a_write_to_code_read_through_the_table_takes_the_slow_path)
     /// - 変える: self
-    fn protect_code(&mut self, page: u32) -> bool;
+    #[flux_rs::sig(fn(&mut Self, page: Page) -> bool)]
+    fn protect_code(&mut self, page: Page) -> bool;
     /// 翻訳したコードの頁を全て外す (置き場を空にした後)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 翻訳したコードの頁を全て外す @test(a_full_cache_is_emptied_and_a_block_larger_than_the_cache_is_interpreted)
     /// - 変える: self
+    #[flux_rs::sig(fn(&mut Self))]
     fn release_code(&mut self);
 }
 
@@ -138,28 +145,32 @@ pub trait FastTable {
     /// 項目の数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 表の項目の数 @test(a_loop_over_data_takes_the_fast_path)
+    #[flux_rs::sig(fn(&Self) -> u32{v: v <= 1024})]
     fn slots(&self) -> u32;
     /// 最初の項目の、ホスト (sake) のメモリの中の番地。表はこの番地から動かない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 最初の項目のホストのメモリの中の番地 (表はこの番地から動かない) @test(a_loop_over_data_takes_the_fast_path)
+    ///
+    /// 篩型で絞らない: ホストのメモリの番地で、どの値もありうる
+    #[flux_rs::sig(fn(&Self) -> usize)]
     fn host_addr(&self) -> usize;
     /// 全ての項目を `out` へ書く (一語 4 バイト、小さい方から)。長さが合わなければ `false`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 長さが表と同じなら全ての項目を `out` へ書いて `true` (一語 4 バイト、リトルエンディアン)。合わなければ何も書かずに `false` @test(a_loop_over_data_takes_the_fast_path)
     /// - 変える: out
+    #[flux_rs::sig(fn(&Self, out: &mut [u8]) -> bool)]
     fn copy_to(&self, out: &mut [u8]) -> bool;
     /// 変更の番号。項目が変わりうるたびに違う値になる (同じ値なら、前に [`FastTable::copy_to`] で写した
     /// 内容が今も同じ)。実行器は写しを持つとき、番号が同じなら写し直さない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 項目が変わりうる操作のたびに違う値 (同じ値の間は項目が変わらない) @test(a_loop_over_data_takes_the_fast_path)
+    ///
+    /// 篩型で絞らない: 番号は違うかだけを比べ、値そのものに意味は無い
+    #[flux_rs::sig(fn(&Self) -> u64)]
     fn epoch(&self) -> u64;
 }
 

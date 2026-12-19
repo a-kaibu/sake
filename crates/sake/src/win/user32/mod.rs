@@ -70,7 +70,6 @@ pub struct Hwnd(pub u32);
 /// 時刻をミリ秒 (32 ビットで回る) にする。MSG の time と TIMERPROC の引数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 時刻のミリ秒 (切り捨て) の下位 32 ビット @test(milliseconds_wrap_at_32_bits)
 #[must_use]
 pub fn millis(now: Instant) -> u32 {
@@ -106,7 +105,6 @@ impl Message {
     /// ゲストの MSG の形 (hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語を小さい端で並べた 28 バイト @test(messages_round_trip_their_bytes)
     #[must_use]
     pub fn to_bytes(self) -> [u8; Message::LEN] {
@@ -121,7 +119,6 @@ impl Message {
     /// ゲストの MSG を読む ([`Message::to_bytes`] の逆)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: [`Message::to_bytes`] の逆 @test(messages_round_trip_their_bytes)
     #[must_use]
     pub fn from_bytes(bytes: &[u8; Message::LEN]) -> Message {
@@ -158,7 +155,6 @@ impl Filter {
     /// `first`・`last` から作る。両方 0 なら全ての番号。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `first` と `last` が両方 0 なら全ての番号、他は指定した両端の順を保つ @test(exhaustive_message_ranges)
     #[must_use]
     pub const fn new(target: Target, first: u32, last: u32) -> Filter {
@@ -168,7 +164,6 @@ impl Filter {
     /// `hwnd` 宛ての `message` を選ぶか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 宛先と番号の範囲の両方に合うか。上限 0 は下限以上。逆順は閉区間の外側、順方向は閉区間の内側 @test(exhaustive_message_ranges)
     #[must_use]
     pub const fn accepts(&self, hwnd: u32, message: u32) -> bool {
@@ -299,7 +294,6 @@ impl Window {
     /// クライアントの面の並び (32 ビット、上から下への行)。大きさが 0 なら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: クライアントの大きさが 0 か大きすぎれば `None`
     /// - 後: クライアントの大きさの、上から下への行の 32 ビットの面の並び @test(the_gui_scenario_matches_windows)
     #[must_use]
@@ -334,7 +328,6 @@ impl Timer {
     /// 期限を、`now` より後になるまで周期の倍数だけ進める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 期限を周期の倍数だけ進め、`now` より後の最も近い期限にする (何周期過ぎても一つだけ) @test(taking_follows_the_windows_order)
     /// - 変える: self.due
     pub fn restart(&mut self, now: Instant) {
@@ -371,7 +364,6 @@ impl Queue {
     /// 空の列。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 投函も入力も段もフォーカスも無い、`wake` で起こす列 @test(taking_follows_the_windows_order)
     #[must_use]
     pub fn new(wake: ObjectId) -> Queue {
@@ -432,7 +424,6 @@ pub struct User {
 /// クラスの名前を比べるための形 (ASCII の大文字)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ASCII の大文字にした名前 (冪等) @test(class_names_compare_in_ascii_upper_case)
 #[must_use]
 pub fn class_key(name: &[u8]) -> Vec<u8> {
@@ -443,7 +434,6 @@ impl User {
     /// 名前とモジュールでクラスを探す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: その名前とモジュールのクラスが無ければ `None`
     /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
     #[must_use]
@@ -454,7 +444,6 @@ impl User {
     /// 次のアトム。尽きたら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 0xFFFE の次は尽きて `None` (0xFFFF は返さない) @test(atoms_and_handles_are_fresh_until_they_run_out)
     /// - 後: 0xC000 から順の、前に返していないアトム @test(atoms_and_handles_are_fresh_until_they_run_out)
     /// - 変える: self.next_atom
@@ -468,7 +457,6 @@ impl User {
     /// 次のウィンドウのハンドル。尽きたら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 32 ビットを超えれば尽きて `None`
     /// - 後: 0x0001_0002 から 2 ずつの、前に返していないハンドル @test(atoms_and_handles_are_fresh_until_they_run_out)
     /// - 変える: self.next_hwnd
@@ -482,7 +470,6 @@ impl User {
     /// 生きている (作成と破棄の途中も含む) ウィンドウ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無いウィンドウなら `None`
     /// - 後: 生きている (作成と破棄の途中も含む) ウィンドウ @test(the_gui_scenario_matches_windows)
     #[must_use]
@@ -494,7 +481,6 @@ impl User {
     /// 番号が既存のどれでもなければ、新しい番号を作る。置いた番号を返す。尽きたら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: スレッドのタイマの番号が尽きれば `None`
     /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは置き換え、他は新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(taking_follows_the_windows_order)
     /// - 変える: self.next_order, self.next_thread_timer, self.timers
@@ -524,7 +510,6 @@ impl User {
     /// タイマを外す。あったか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: その持ち主・ウィンドウ・番号のタイマを外し、あったかを返す @test(taking_follows_the_windows_order)
     /// - 変える: self.timers
     pub fn kill_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32) -> bool {
@@ -536,7 +521,6 @@ impl User {
     /// `thread` のタイマのうち `filter` が選ぶもので最も近い期限。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 選び方に合うタイマが無ければ `None`
     /// - 後: そのスレッドの選び方に合うタイマの最も近い期限 @test(taking_follows_the_windows_order)
     #[must_use]
@@ -554,7 +538,6 @@ impl User {
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 列が無いか、合う投函も WM_QUIT も無ければ `None` で何も変えない
     /// - 後: 選び方に合う最も古い投函、無ければ WM_QUIT (選び方に関わらない)。`remove` なら取り出す @test(taking_follows_the_windows_order)
     /// - 変える: self.queues
@@ -578,7 +561,6 @@ impl User {
     /// WM_TIMER。`remove` なら次の期限へ進める。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 期限を過ぎた合うタイマが無ければ `None` で何も変えない
     /// - 後: 期限を過ぎた合うタイマのうち最も早い (同じなら先に作った) ものの WM_TIMER。`remove` なら期限を進める @test(taking_follows_the_windows_order)
     /// - 変える: self.timers
@@ -603,7 +585,6 @@ impl User {
     /// 入力と描き直しの無い列の取り出し: 投函したメッセージ、WM_QUIT、タイマの順。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 何も無ければ `None` で何も変えない
     /// - 後: 投函、WM_QUIT、タイマの順に一つ選ぶ。`remove` なら取り出すか期限を進める @test(taking_follows_the_windows_order)
     /// - 変える: self.queues, self.timers
@@ -615,7 +596,6 @@ impl User {
     /// ウィンドウを忘れる。そのタイマと、列に残ったそのウィンドウ宛てのメッセージも消す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.classes, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
@@ -650,7 +630,6 @@ impl User {
     /// (資源は呼び出し側が手放す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.classes, self.creating, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
@@ -712,3 +691,5 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 24] = [
     &syscolor::APIS,
     &wintext::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for User {}

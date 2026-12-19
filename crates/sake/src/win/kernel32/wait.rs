@@ -21,7 +21,6 @@ pub static APIS: [Api; 1] = [
 /// 今から `millis` ミリ秒後の期限 (INFINITE なら無し)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: INFINITE か今の時刻に足せなければ `Deadline::Never`、他は今から `millis` ミリ秒後
 pub(super) fn deadline_after(env: &Env<'_>, millis: u32) -> Deadline {
     if millis == INFINITE {
@@ -32,7 +31,6 @@ pub(super) fn deadline_after(env: &Env<'_>, millis: u32) -> Deadline {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 疑似ハンドル、ファイルとコンソールのハンドルの待機なら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
 /// - 後: イベントとスレッドは待ち (済めば WAIT_OBJECT_0 か WAIT_TIMEOUT、まだなら待たせる)、ミューテックスはその待ちへ渡す。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED
 /// - 変える: ctx

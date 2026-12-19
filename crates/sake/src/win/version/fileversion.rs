@@ -53,7 +53,6 @@ enum Target {
 /// 名前 `name` のファイルの版の情報の資源。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 誤りのある名前、途中の無い道筋、実行ファイルでない在るファイル、版の情報が一つの言語の一つでない実行ファイル、壊れた資源は `api` の `Unsupported`
 /// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND の `Fail` @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -104,14 +103,12 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Resul
 /// 資源の長さ `len` の版の情報の入れ物の大きさ (写しと印と ANSI の写しの場所)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `len` の 2 倍 + 4 (len が 65535 以下ならあふれない) @test(sake::guests krkrpaths::the_default_host_matches_windows)
 const fn full_size(len: u32) -> u32 {
     len.saturating_mul(2).saturating_add(4)
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `target` の拒むファイル、書けないハンドルの出力は `Unsupported`
 /// - 後: ハンドルの出力に 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -136,7 +133,6 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: `target` の拒むファイル、無いファイル、資源より大きく全ての大きさと違う入れ物、書けない入れ物は `Unsupported`
 /// - 後: 入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0。資源より小さければ何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -177,7 +173,6 @@ struct Value {
 /// 木の根の節の wLength。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 見出しが `tree` の外なら `None`
 /// - 後: 根の節の wLength @test(the_measured_tree_answers_the_measured_queries)
 fn node_len(tree: &[u8]) -> Option<usize> {
@@ -187,7 +182,6 @@ fn node_len(tree: &[u8]) -> Option<usize> {
 /// 位置 `at` の u16。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `tree` の外なら `None`
 /// - 後: 位置 `at` からの 2 バイトの小さい方を先にした値 @test(the_measured_tree_answers_the_measured_queries)
 fn u16_at(tree: &[u8], at: usize) -> Option<u16> {
@@ -197,7 +191,6 @@ fn u16_at(tree: &[u8], at: usize) -> Option<u16> {
 /// 4 の倍数へ切り上げる。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: あふれれば `None`
 /// - 後: `at` 以上の最小の 4 の倍数 @test(the_measured_tree_answers_the_measured_queries)
 fn align4(at: usize) -> Option<usize> {
@@ -215,7 +208,6 @@ struct Node {
 /// 位置 `at` の節を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 見出し・名前・値・節が `tree` の外か `limit` の外なら `None`
 /// - 後: 名前、値の位置と長さ、子の始まり (値の後を 4 の倍数へ) と節の終わり @test(the_measured_tree_answers_the_measured_queries)
 fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
@@ -249,7 +241,6 @@ fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
 /// 版の情報の木 `tree` の道筋 `path` (`\` で区切った ASCII の名前の列) の値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 名前の無い道筋、壊れた木は `Err(())`
 /// - 後: 根から、各々の名前と大文字と小文字を区別せずに等しい最初の子を辿った節の値。無ければ `Ok(None)` @test(the_measured_tree_answers_the_measured_queries)
 fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, ()> {
@@ -282,7 +273,6 @@ fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, ()> {
 const SUB_LIMIT: usize = 259;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: NULL の入れ物か道筋、ASCII でない道筋、"FE2X" の印の無い入れ物、壊れた木、空か ASCII でない文字の値、読めないか書けない場所は `Unsupported`
 /// - 後: 見つかれば値の位置 (文字の値は ANSI の写しを書いたその位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx

@@ -32,7 +32,6 @@ pub trait Clock {
     /// 今の時刻 (ナノ秒、単調)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 前に返した値より小さくない時刻 (ナノ秒) @test(nested_frames_add_up_to_their_parent)
     /// - 変える: self
     fn now_ns(&mut self) -> u64;
@@ -43,7 +42,6 @@ pub trait Allocs {
     /// 今までの確保の回数とバイト数の合計 (解放は引かない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 今までの確保の回数とバイト数の合計 (減らない) @test(allocations_are_charged_to_the_open_frames)
     fn totals(&self) -> Allocated;
 }
@@ -61,7 +59,6 @@ impl Allocated {
     /// `self` から `earlier` までの増え (`earlier` の方が大きければ 0)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 欄ごとに `self` から `earlier` を引いた値 (下は 0) @test(allocations_are_charged_to_the_open_frames)
     #[must_use]
     pub const fn since(self, earlier: Allocated) -> Allocated {
@@ -71,7 +68,6 @@ impl Allocated {
     /// 欄ごとの和 (上は飽和)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 欄ごとの和 (上は u64::MAX) @test(allocations_are_charged_to_the_open_frames)
     #[must_use]
     pub const fn plus(self, other: Allocated) -> Allocated {
@@ -116,7 +112,6 @@ struct Node {
 
 impl Node {
     /// # 契約
-    /// - 前: なし
     /// - 後: 親が `parent` の、何も数えていない枠 `frame` の節
     const fn new(frame: Option<Frame>, parent: NodeId) -> Node {
         Node { frame, parent, children: BTreeMap::new(), total_ns: 0, calls: 0, steps: 0, allocated: Allocated { count: 0, bytes: 0 } }
@@ -165,7 +160,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 標本を取る命令の間隔 (取らないなら `None`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 根だけの木で、今の時刻と確保の合計から数え始める記録器。時計を読む時間を見積もってある @test(nested_frames_add_up_to_their_parent)
     pub fn new(clock: C, allocs: A, sampling: Option<NonZeroU64>) -> Recorder<C, A> {
         let mut clock = clock;
@@ -202,7 +196,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 覚える出来事の上限を `max_events` にした記録器 (既定は [`MAX_EVENTS`])。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 出来事を `max_events` 個まで覚え、超えた分は捨てて数える記録器 @test(every_event_is_kept_or_counted)
     #[must_use]
     pub fn with_max_events(mut self, max_events: usize) -> Recorder<C, A> {
@@ -213,7 +206,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// API の呼び出しの引数と戻り値を `capture` の対象について記録する記録器。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 記録する API の対象を `capture` にした記録器 @test(argument_capture_follows_patterns_and_limits)
     #[must_use]
     pub fn with_capture(mut self, capture: Capture) -> Recorder<C, A> {
@@ -224,7 +216,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 今いる節 (開いている一番内側の枠、無ければ根)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いている一番内側の枠の節、無ければ根
     fn current(&self) -> NodeId {
         self.stack.last().map_or(ROOT, |opened| opened.node)
@@ -233,7 +224,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 時計を読む (読んだ回数に数える)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 時計の今の時刻。読んだ回数を一つ増やす
     /// - 変える: self.clock, self.reads
     fn now(&mut self) -> u64 {
@@ -244,7 +234,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 節 `parent` の子の枠 `frame` の節 (無ければ作る)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 節 `parent` の子で枠が `frame` の節。無ければ作って親に結ぶ。`parent` が無ければ根
     /// - 変える: self.nodes
     fn child(&mut self, parent: NodeId, frame: Frame) -> NodeId {
@@ -261,7 +250,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 一番内側の開いている枠を閉じ、時間と確保を足す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いている枠があれば一番内側を閉じ、開いてからの時間と確保をその節に足して `true`。無ければ `false`
     /// - 変える: self.clock, self.nodes, self.reads, self.stack
     fn close(&mut self) -> bool {
@@ -278,7 +266,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 開いている枠の深さ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いている枠の数 @test(an_unclosed_frame_is_closed_by_its_parent_and_counted)
     #[must_use]
     pub const fn depth(&self) -> usize {
@@ -288,7 +275,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 記録を終え、開いている枠を全て閉じて (閉じ忘れに数える)、自分だけの分の行にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いている枠を閉じ忘れとして閉じ、根から各節への枠の名前の連なりと、内側の枠を除いた時間・確保、入った回数・命令の数の行 (根は空の連なり、時間は記録の始めからの残り) @test(nested_frames_add_up_to_their_parent) @test(any_frame_sequence_keeps_time_and_steps)
     #[must_use]
     pub fn finish(mut self) -> Profile {
@@ -320,7 +306,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 出来事を、名前を引いた形にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 出来事の値はそのままに、API は `モジュール!名前`、呼び出し元と停止の呼び出しの連なりは名前にした形
     fn mark(&self, event: &Event) -> Mark {
         match event {
@@ -338,7 +323,6 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 根から節 `id` までの枠の名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 根から節 `id` までの枠の名前 (根は空)
     fn path(&self, id: NodeId) -> Vec<String> {
         let mut frames = Vec::new();

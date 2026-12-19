@@ -13,6 +13,7 @@
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod flux_sigs;
 mod arch;
 mod hot;
 mod lazy_flags;
@@ -32,7 +33,6 @@ mod jit;
 mod ledger;
 mod lifetime;
 mod link;
-mod alias;
 mod reuse;
 mod divisions;
 mod sse_tier;
@@ -43,10 +43,8 @@ mod pinned;
 mod menuitems;
 mod menudraw;
 mod insertmenu;
-mod selectedcaps;
 mod menus;
 mod nodeguests;
-mod mixers;
 mod trials;
 mod ready;
 mod rewrites;
@@ -60,16 +58,11 @@ mod reclaim;
 mod sse;
 mod x87;
 mod addr16;
-mod allocations;
 mod flux_ice;
-mod registry_codes;
 mod api_shadow;
-mod write_copy;
 mod resource_lookup;
 mod measured_indices;
 mod atom_refs;
-mod shared_cursors;
-mod logical_fonts;
 mod query_scan;
 mod nls_table;
 mod faults;
@@ -328,6 +321,16 @@ pub(crate) fn check_reusing(rule: &Rule, repo: &Repo, trees: &mut Trees) -> Vec<
 #[must_use]
 pub fn facts(repo: &Repo, path: &str) -> Vec<String> {
     contract::facts(&contract::scope(repo), path)
+}
+
+/// 篩型の注釈の無い関数を docs/flux-pending.txt の行の形 (「ファイル<TAB>関数の名前」、順に並べる) で返す。
+#[must_use]
+pub fn flux_pending(repo: &Repo) -> Vec<String> {
+    let mut report = Report { rule: "flux-signed", findings: Vec::new(), trees: Trees::new() };
+    let mut rows: Vec<String> = flux_sigs::functions(repo, &mut report).into_iter().filter(|(_, _, _, signed)| *signed == flux_sigs::Signed::No).map(|(path, name, _, _)| format!("{path}\t{name}")).collect();
+    rows.sort();
+    rows.dedup();
+    rows
 }
 
 /// 規則 `id` の `index` 番目の壊し方で変わるファイル (パスと壊した内容。消えたファイルは `None`)。規則か壊し方が無ければ `None`。

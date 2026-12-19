@@ -42,7 +42,6 @@ impl Resources {
     /// 種類 `kind`、名前 `name` の資源の言語ごとの在りか (ディレクトリの順)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: その資源が無ければ空
     /// - 後: ディレクトリに並んだ順の言語ごとの在りか @test(every_guest_image_reads_the_same_as_object)
     #[must_use]
@@ -53,7 +52,6 @@ impl Resources {
     /// 種類 `kind` の資源が一つでも在るか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: (種類、何かの名前) の資源が在れば真 @test(sake::guests findres::the_default_host_matches_windows)
     #[must_use]
     pub fn has_kind(&self, kind: &Key) -> bool {
@@ -63,7 +61,6 @@ impl Resources {
     /// 全ての資源 (種類、名前、言語ごとの在りか)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: (種類、名前) の順の全ての資源 @test(every_guest_image_reads_the_same_as_object)
     pub fn all(&self) -> impl Iterator<Item = (&Key, &Key, &[Data])> {
         self.entries.iter().map(|((kind, name), data)| (kind, name, data.as_slice()))
@@ -85,7 +82,6 @@ const HIGH: u32 = 0x8000_0000;
 /// 資源のディレクトリ (`rva` から `len` バイト) を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 欄や項目、名前の文字列がディレクトリの外、段の形が三段でない、葉がイメージの外を指すなら `Malformed(Resource)`
 /// - 後: (種類、名前) ごとの言語の在りか @test(every_guest_image_reads_the_same_as_object)
 /// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
@@ -127,7 +123,6 @@ pub fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeErr
 /// ディレクトリの先頭から `at` の段の項目。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 段の見出し・項目・名前の文字列がディレクトリの外なら `Malformed(Resource)`
 /// - 後: 名前の項目と番号の項目を並んだ順に
 /// - 失敗: 何も変えない
@@ -151,7 +146,6 @@ fn level(dir: &[u8], at: u32) -> Result<Vec<Entry>, PeError> {
 /// ディレクトリの先頭から `at` の `IMAGE_RESOURCE_DIR_STRING_U` (16 ビットの長さと UTF-16)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 長さか文字がディレクトリの外なら `Malformed(Resource)`
 /// - 後: 書かれたままの UTF-16
 /// - 失敗: 何も変えない

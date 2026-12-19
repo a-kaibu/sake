@@ -19,7 +19,6 @@ type Entry = (String, String);
 /// `b"..."` のバイトを 16 進にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない逃がし字なら `None`
 /// - 後: バイトの 16 進
 fn hex_of_literal(literal: &str) -> Option<String> {
@@ -43,7 +42,6 @@ fn hex_of_literal(literal: &str) -> Option<String> {
 /// 表の書き方の一つの値 (`Entry::Value(b"..")`)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めなければ `None`
 /// - 後: 種類の名前と 16 進のバイト
 fn entry_of(text: &str) -> Option<Entry> {
@@ -58,7 +56,6 @@ fn entry_of(text: &str) -> Option<Entry> {
 /// 表の行 (`    (0x0014, Entry::Value(b"$\x00"), Entry::Value(b"\\\x00")),`) を、(地域, 種類) から値へ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 読めた行の値。読めない行の番号
 fn table(text: &str) -> (BTreeMap<(String, u32), Entry>, Vec<usize>) {
     let mut found = BTreeMap::new();
@@ -87,7 +84,6 @@ fn table(text: &str) -> (BTreeMap<(String, u32), Entry>, Vec<usize>) {
 /// golden の行を、(地域, 種類) から値へ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 種類の行の値 (error=0 は ClearsError、関数の値 0 は InvalidFlags)
 fn golden(text: &str) -> BTreeMap<(String, u32), Entry> {
     let mut found = BTreeMap::new();

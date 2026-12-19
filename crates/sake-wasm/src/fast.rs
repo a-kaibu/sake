@@ -40,7 +40,6 @@ const SLOT_MASK: u32 = sake_guestmem::tlb::TLB_SLOTS - 1;
 /// `env.guest` (記憶 1) の読み書きの即値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ゲストの記憶 `env.guest` (記憶 1) の `offset` への、揃え `align` の読み書きの即値
 fn guest(offset: u32, align: u32) -> MemArg {
     MemArg { offset: u64::from(offset), align, target: MemArgTarget::Memory(1), ordering: None }
@@ -70,7 +69,6 @@ pub(crate) enum Wide {
 
 impl Access {
     /// # 契約
-    /// - 前: なし
     /// - 後: アクセスのバイト数
     const fn bytes(self) -> u32 {
         match self {
@@ -82,7 +80,6 @@ impl Access {
     /// 項目の中の印の位置 (読み出しの頁か書き込みの頁)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 項目の中の印の位置 (読み出しは 0、書き込みは 4)
     const fn tag(self) -> u32 {
         match self {
@@ -110,7 +107,6 @@ pub(crate) enum Bases {
 /// 表の先頭と領域の先頭を状態の記憶から局所変数 `bases` へ読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: Locals なら表の先頭と領域の先頭を状態の記憶からその局所変数へ読む命令、State なら何も足さない @test(the_fast_path_bases_are_read_once_per_block)
 /// - 変える: code.bytes, code.depth
 pub(crate) fn load_bases(code: &mut Body, bases: Bases) {
@@ -126,7 +122,6 @@ pub(crate) fn load_bases(code: &mut Body, bases: Bases) {
 /// 状態の記憶の `offset` の語 (`bases` が局所変数ならその局所変数) を積む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: State なら状態の記憶の offset の語を、Locals なら offset に当たる局所変数を積む命令
 /// - 変える: code.bytes, code.depth
 fn base(code: &mut Body, bases: Bases, offset: u32) {
@@ -233,7 +228,6 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
 /// 受け渡しの領域の `offset` バイト目の 8 バイトの読み書きの即値 (状態の記憶)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 状態の記憶の SCRATCH + `offset` への 8 バイトの揃えの即値
 pub(crate) fn at_scratch(offset: u32) -> MemArg {
     at(abi::SCRATCH.saturating_add(offset), 3)

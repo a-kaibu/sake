@@ -33,7 +33,6 @@ impl Lanes {
     /// 欄の大きさ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: SS・PS は単精度、SD・PD は倍精度 @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub const fn size(self) -> Size {
@@ -46,7 +45,6 @@ impl Lanes {
     /// 計算する欄の数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: SS・SD は 1、PS は 4、PD は 2 @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub const fn count(self) -> u32 {
@@ -60,7 +58,6 @@ impl Lanes {
     /// メモリのオペランドのバイト数 (スカラーは欄一つ、パックは 16)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: SS は 4、SD は 8、PS・PD は 16 @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub const fn bytes(self) -> u8 {
@@ -142,7 +139,6 @@ impl Lane {
     /// 欄のビット数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 8・16・32・64 @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub const fn bits(self) -> u32 {
@@ -261,7 +257,6 @@ impl Way {
     /// 書く先と読む元。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `Load` なら (`xmm`, `other`)、`Store` なら (`other`, `xmm`) @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub const fn ends(self, xmm: u8, other: Xmm) -> (Xmm, Xmm) {

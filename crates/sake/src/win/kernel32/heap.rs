@@ -63,7 +63,6 @@ impl Capacity {
     /// 頼まれた大きさを入れる最も小さい容量 (0 バイトの要求も 8)。32 ビットを超えれば `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 揃えると 32 ビットを超えれば `None`
     /// - 後: `size` 以上の最も小さい 8 の倍数 (0 なら 8) @test(the_heap_scenario_translated_matches_windows)
     fn of(size: Requested) -> Option<Capacity> {
@@ -73,7 +72,6 @@ impl Capacity {
     /// 容量のバイト数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 8 の倍数のバイト数
     const fn get(self) -> u32 {
         self.0
@@ -118,7 +116,6 @@ impl Heaps {
     /// ヒープ `which` のブロックの覚えと、伸びるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 作ったヒープの無いハンドルなら `End` (呼ぶ側が確かめてある内部の不変条件の違反)
     /// - 後: ヒープの覚えと伸びるか @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
     /// - 変える: self.process, self.made
@@ -156,7 +153,6 @@ impl Heap {
     /// `block.capacity` バイトの空いた範囲を先頭から探して取る。無ければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 足りる空いた範囲が無ければ `None` で何も変えない
     /// - 後: 最も低い足りる範囲の先頭から容量のバイトを使っているブロック `block` にし、その先頭を返す @test(the_heap_scenario_translated_matches_windows)
     /// - 変える: self.free, self.used
@@ -174,7 +170,6 @@ impl Heap {
     /// 使っているブロックを空いた範囲に戻す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
     /// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
     /// - 変える: self.free, self.used
@@ -232,7 +227,6 @@ enum Which {
 /// ブロック `block` をヒープ `which` から取る。空いた範囲が足りなければ、伸びるヒープなら領域を足す。取れなければ `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 伸びないヒープで足りないか、領域を確保できなければ `None` (ヒープは前のまま)
 /// - 後: 新しいブロックの先頭。足した領域は読み書きできる @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -260,7 +254,6 @@ fn allocate_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, block: Block) -> R
 /// ゲストのメモリの範囲を 0 にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けなければ `End` (ヒープの領域は読み書きできるので内部の不変条件の違反)
 /// - 後: `[start, start + len)` が 0
 /// - 変える: ctx
@@ -273,7 +266,6 @@ fn zero(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, len: u32) -> Result<(), End
 /// ヒープ `which` から `size` バイトのブロックを取る (`zeroed` なら中身を 0 にする)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 作ったヒープの無いハンドルなら `End`。取れなければ `None` (ヒープは前のまま)
 /// - 後: 8 バイトの境の、頼まれた大きさ `size` のブロックの先頭 @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -291,7 +283,6 @@ fn alloc_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, size: u32, zeroed: bo
 /// プロセスのヒープから `size` バイトのブロックを取る ([`alloc_in`])。Global と Local のメモリが使う。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 取れなければ `None` (ヒープは前のまま)
 /// - 後: 8 バイトの境の、頼まれた大きさ `size` のブロックの先頭 @test(the_heap_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -303,7 +294,6 @@ pub(in crate::win) fn alloc_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, size: u32, ze
 /// ヒープ `which` の使っているブロックの頼まれた大きさ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ヒープが無いか、使っているブロックの先頭でなければ `None`
 /// - 後: ブロックに最後に頼まれた大きさ @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
 fn size_in(ctx: &Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Option<u32> {
@@ -317,7 +307,6 @@ fn size_in(ctx: &Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Option<u32>
 /// プロセスのヒープの使っているブロックの頼まれた大きさ ([`size_in`])。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 使っているブロックの先頭でなければ `None`
 /// - 後: ブロックに最後に頼まれた大きさ @test(the_heap_scenario_translated_matches_windows)
 pub(in crate::win) fn size_of(ctx: &Ctx<'_, '_, Kernel32>, start: u32) -> Option<u32> {
@@ -327,7 +316,6 @@ pub(in crate::win) fn size_of(ctx: &Ctx<'_, '_, Kernel32>, start: u32) -> Option
 /// ヒープ `which` の使っているブロックを解放する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 作ったヒープの無いハンドルなら `End`。使っているブロックの先頭でなければ `false` で何も変えない
 /// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -340,7 +328,6 @@ fn free_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Result<
 /// プロセスのヒープの使っているブロックを解放する ([`free_in`])。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
 /// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -405,7 +392,6 @@ pub(in crate::win) fn resize_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, 
 /// ハンドルの指すヒープと、扱える旗か。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: プロセスのヒープでも作ったヒープでもない、HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗なら `End`
 /// - 後: ハンドルの指すヒープ @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
@@ -423,7 +409,6 @@ fn check(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: プロセスのヒープのハンドル (いつも同じ)
 /// - 変える: なし
@@ -433,7 +418,6 @@ fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End>
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗なら `End`
 /// - 後: 8 バイトの境の、少なくとも `size` バイトのブロックを返す (HEAP_ZERO_MEMORY なら中身は 0)。確保できなければ (伸びないヒープで足りなければ) ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -447,7 +431,6 @@ fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (u32, u32, u
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでない (NULL を含む) なら `End`
 /// - 後: ブロックを `size` バイトに伸縮して先頭を返す。容量が足りるか後ろが空いていればその場で、他は同じヒープの新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を解放する。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら `[前に頼まれた大きさ, size)` を 0 にする (容量が変わらなくても)。確保できなければ ERROR_NOT_ENOUGH_MEMORY で NULL (前のブロックは残る) @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -466,7 +449,6 @@ fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (u
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでない (NULL を含む) なら `End`
 /// - 後: ブロックに最後に頼まれた大きさ (容量ではない) を返す @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: なし
@@ -479,7 +461,6 @@ fn heap_size(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでないなら `End`
 /// - 後: NULL なら何もせず TRUE。他はブロックを解放して TRUE @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -498,7 +479,6 @@ fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: HEAP_NO_SERIALIZE 以外の選択、1 ページ以下の伸びないヒープ、区画を取れなければ `End`
 /// - 後: 64 KiB の境の区画を取り、その先頭をハンドルにして返す (最後のエラーは変えない)。先頭のページはブロックに使わない。最大の大きさが 0 なら初めの大きさと 1 MiB の大きい方の区画で伸びるヒープ、他は初めの大きさと最大の大きい方の区画だけの伸びないヒープ @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -522,7 +502,6 @@ fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (u3
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 作ったヒープでない (プロセスのヒープを含む) なら `End`
 /// - 後: ヒープの全ての領域を返して覚えを消し、TRUE を返す (最後のエラーは変えない) @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: ctx

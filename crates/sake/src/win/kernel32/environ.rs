@@ -58,7 +58,6 @@ enum Width {
 /// 比べるための名前 (ASCII の英字を大文字に)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ASCII の英字を大文字にした名前
 fn key(name: &[u8]) -> Vec<u8> {
     name.to_ascii_uppercase()
@@ -67,7 +66,6 @@ fn key(name: &[u8]) -> Vec<u8> {
 /// `addr` の 0 で終わる文字。読めなければ例外、長すぎれば `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: `addr` の 0 で終わる文字。長すぎれば `None`、読めなければ access violation を上げる答え
 /// - 変える: ctx
@@ -81,7 +79,6 @@ fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<Option
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 名前が長すぎる、または値の長さを表せなければ `End`
 /// - 後: 無い変数は ENVVAR_NOT_FOUND で 0。収まらなければ何も書かず 0 を含めた要る大きさ。収まれば 0 で終えて書き長さを返す。読み書きできなければ例外
 /// - 変える: ctx
@@ -114,7 +111,6 @@ fn get_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, si
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 名前か値が長すぎれば `End`
 /// - 後: 空の名前か先頭の後に = のある名前は INVALID_PARAMETER。値の指し先が 0 なら消す。そうでなければ値を入れる (既にある変数は元の綴りを保つ)。読めなければ例外
 /// - 変える: ctx
@@ -149,7 +145,6 @@ fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (u
 /// 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた ANSI のバイト。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::guests environ::the_default_host_matches_windows)
 fn narrow_block(ctx: &Ctx<'_, '_, Kernel32>) -> Vec<u8> {
     let mut block = Vec::new();
@@ -169,7 +164,6 @@ fn narrow_block(ctx: &Ctx<'_, '_, Kernel32>) -> Vec<u8> {
 /// ANSI の並びを既定の ANSI コードページから UTF-16 (リトルエンディアンのバイト) にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 1252 で ASCII でないバイトは `Unsupported`
 /// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字 (0 も一文字) の UTF-16 のバイト、1252 は ASCII のまま広げたバイト @test(sake::guests envw::the_default_host_matches_windows)
 fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> {
@@ -184,7 +178,6 @@ fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> 
 /// 環境の写しを新しい区画に置いて番地を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 長さを表せない、または写しを書けなければ `End`
 /// - 後: 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた写し (`width` の文字) を新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::guests environ::the_default_host_matches_windows) @test(sake::guests envw::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -209,7 +202,6 @@ fn copy_out(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width) -> Result<Reply, End>
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 長さを表せない、または写しを書けなければ `End`
 /// - 後: 全ての変数を `名前=値` の 0 で終わる並びにし、空の並びで終えた写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0
 /// - 変える: ctx
@@ -219,7 +211,6 @@ fn get_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 1252 で ASCII でない環境、長さを表せない、または写しを書けなければ `End`
 /// - 後: GetEnvironmentStringsA と同じ並びを既定の ANSI コードページから UTF-16 にした写しを新しい区画に置いて番地を返す。区画を取れなければ NOT_ENOUGH_MEMORY で 0 @test(sake::guests envw::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -231,7 +222,6 @@ fn get_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<
 /// 写しを返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `width` の写しを返す関数が返していなければ `End` (呼ぶ側が確かめてある内部の不変条件の違反)、外せなければ `End`
 /// - 後: 写しの区画を外して TRUE @test(sake::guests environ::the_default_host_matches_windows) @test(sake::guests envw::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -247,7 +237,6 @@ fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, block: u32, width: Width) -> Resu
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: GetEnvironmentStringsA の返していない指し先、または外せなければ `End`
 /// - 後: 写しの区画を外して TRUE
 /// - 変える: ctx
@@ -260,7 +249,6 @@ fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (u32,))
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: GetEnvironmentStringsW の返していない指し先、または外せなければ `End`
 /// - 後: 写しの区画を外して TRUE @test(sake::guests envw::the_default_host_matches_windows)
 /// - 変える: ctx

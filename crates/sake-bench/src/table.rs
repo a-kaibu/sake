@@ -24,7 +24,6 @@ pub type Table = BTreeMap<(String, String), u64>;
 /// シナリオ `scenario` のファイルの中身 `text` を表 `table` へ読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 二つの欄でない行、整数でない値、同じ数が二度ある行は、その行番号と理由 @test(a_table_round_trips_and_refuses_bad_rows)
 /// - 後: `#` で始まる行と空行を除いた全ての行を `table` に足す @test(a_table_round_trips_and_refuses_bad_rows)
 /// - 変える: table
@@ -50,7 +49,6 @@ pub fn read(scenario: &str, text: &str, table: &mut Table) -> Result<(), String>
 /// 表のシナリオ `scenario` のファイルの中身 (見出しと、数の名前の順の行)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: read で同じシナリオの行に読み戻る文字列 @test(a_table_round_trips_and_refuses_bad_rows)
 #[must_use]
 pub fn write(table: &Table, scenario: &str) -> String {
@@ -64,7 +62,6 @@ pub fn write(table: &Table, scenario: &str) -> String {
 /// 記録 `recorded` と測った数 `measured` を照らす。`only` があれば、そのシナリオだけを照らす。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 落ちる理由の全て: 記録より増えた数・減った数 (命令の数は上限を超えたときだけ)、記録に無い数、測らなかった記録の数。空なら通る @test(the_gate_refuses_every_kind_of_change) @test(the_gate_passes_only_identical_counts)
 #[must_use]
 pub fn compare(recorded: &Table, measured: &Table, only: Option<&str>) -> Vec<String> {

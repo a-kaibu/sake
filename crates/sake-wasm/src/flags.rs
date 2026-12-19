@@ -35,7 +35,6 @@ pub struct Formula {
 /// だけを局所変数に置く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 式のブロックに statepoint が無いか、値の番号がブロックの外を指せば None (materialize は一つの statepoint の整ったブロックを作るので起きない)
 /// - 後: materialize(op) と、statepoint の EFLAGS から辿れて二度以上使う、定数でも入口の値でもない値に 0 から順に番号を振った置き方 @test(every_lazy_formula_fits_the_flags_locals)
 #[must_use]
@@ -75,7 +74,6 @@ pub fn formula(op: sake_ssa::ir::LazyOp) -> Option<Formula> {
 /// そのまま返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 演算の番号ごとの br_table で分け、各演算は二度以上使う値を局所変数へ計算してから statepoint の EFLAGS の式を返す関数。0 と知らない番号は prior @test(the_flags_function_matches_lazy_apply_for_every_op) @test(the_built_flags_body_is_what_the_flags_source_makes)
 #[must_use]
 pub fn function() -> Function {
@@ -132,7 +130,6 @@ impl crate::divide::Stack for Expression<'_> {
 /// 式のまま書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値 `value` を積む命令: 入口の A・B・EFLAGS は引数、他のレジスタと基底は 0、局所変数に置いた値 (top でなければ) はその局所変数、他は使う値を積んでから演算
 /// - 変える: body
 fn expression(body: &mut Function, formula: &Formula, value: sake_ssa::ir::Value, top: bool) {

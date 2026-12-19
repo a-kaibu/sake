@@ -51,7 +51,6 @@ impl Sized {
     /// フォントの単位の値をピクセルに (半分上に丸める)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ピクセルの値
     fn px(&self, v: i64) -> i64 {
         rnd(v.checked_mul(self.num).unwrap_or(i64::MAX), self.den)
@@ -60,7 +59,6 @@ impl Sized {
     /// フォントの単位の値を丸めた ppem の 1/64 ピクセルに。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 1/64 ピクセルの値
     fn q(&self, v: i64) -> i64 {
         rnd(v.checked_mul(self.ppem).unwrap_or(i64::MAX).checked_mul(64).unwrap_or(i64::MAX), self.upm)
@@ -69,7 +67,6 @@ impl Sized {
     /// グリフの点を 1/64 ピクセルに (斜体ならずらす)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 1/64 ピクセルの点
     fn point(&self, x: i64, y: i64) -> (i64, i64) {
         let (qx, qy) = (self.q(x), self.q(y));
@@ -84,7 +81,6 @@ impl Sized {
 /// 斜体の合成のずらし: 1/64 ピクセルの y (上向き) に 0x5700 / 2^16 を掛けて、半分を遠くに丸める。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ずらしの量 (1/64 ピクセル)
 fn shear(y: i64) -> i64 {
     let p = y.checked_mul(0x5700).unwrap_or(i64::MAX);
@@ -94,7 +90,6 @@ fn shear(y: i64) -> i64 {
 /// フォントと要求 (論理フォントの高さ・太さ・斜体) から大きさの情報を作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: upm かセルが正でなければ `None`
 /// - 後: 大きさの情報 @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn sized(font: &Ttf, logical: &Font) -> Option<Sized> {
@@ -120,7 +115,6 @@ pub fn sized(font: &Ttf, logical: &Font) -> Option<Sized> {
 /// TEXTMETRIC のフォントによる欄 (高さ・上がり・下がり・内外の行間・平均と最大の幅・太さ・斜体の順)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 大きさが決まらなければ `None`
 /// - 後: 測った規則の各欄 @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
@@ -154,7 +148,6 @@ pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
 /// 符号位置の文字の幅 (GetCharWidth32A): advance を大きさで割って半分上に丸め、太字なら 1 を足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 大きさが決まらなければ `None`
 /// - 後: 文字の幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn width(font: &Ttf, logical: &Font, cp: u32) -> Option<i64> {
@@ -172,7 +165,6 @@ pub fn width(font: &Ttf, logical: &Font, cp: u32) -> Option<i64> {
 /// GetCharABCWidthsA の 1 文字の答え。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 大きさが決まらないかアウトラインの無いグリフなら `None`
 /// - 後: (a, b, c)。アウトラインが上がりと下がりの外なら空の矩形 (a 0・b 1・c w-1) @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
@@ -212,7 +204,6 @@ pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
 /// グリフの矩形の列 (このフォントのグリフは全て矩形): 輪郭が角を時計回りに回る矩形なら (x0, y0, x1, y1)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 矩形でない輪郭があれば `None`、グリフが無ければ空 @test(sake::guests gdidraw::the_default_host_matches_windows)
 fn rects(font: &Ttf, glyph: u16) -> Option<Vec<(i64, i64, i64, i64)>> {
@@ -405,7 +396,6 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
 /// グリフの画素とその値 (mono なら 1): 太字の合成は各画素に左の隣の値を足す (ただし 1 まで)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 灯る画素と値の写し @test(sake::guests gdidraw::the_default_host_matches_windows)
 fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<std::collections::BTreeMap<(i64, i64), i64>> {
@@ -429,7 +419,6 @@ fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<std::collection
 /// グリフの黒い箱と TextOut の描く行の範囲: ベースラインの下の下がり (符号付き) から上がりまで。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: (下行の限界、上行の限界) @test(sake::guests gdidraw::the_default_host_matches_windows)
 pub fn clip_rows(z: &Sized) -> (i64, i64) {
@@ -472,7 +461,6 @@ pub struct Outline {
 /// ビットマップは上から下の行で、行は DWORD に揃える。黒い箱は行が上がりと下がりの範囲に収まる部分。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 大きさの決まらないフォント、走査変換できないグリフ、行が全部範囲の外なら `None`
 /// - 後: 測った規則の答え @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {

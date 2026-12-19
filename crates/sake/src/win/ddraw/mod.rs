@@ -138,7 +138,6 @@ pub(crate) struct VertexBuffer7 {
 /// 同じ形、アドレッシング (12 から 14) は WRAP (1)、フィルタ (16 から 18) は POINT (1)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 段とステートの既定の値
 /// - 変える: なし
@@ -268,7 +267,6 @@ impl Surface {
     /// 画素の番地と確保した長さ (連鎖の主面かオフスクリーン面)。画素を持たない主面は `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 失敗しない
     /// - 後: 面の画素の番地と確保した長さ (画素を持たなければ `None`)
     pub(crate) const fn backing(&self) -> Option<(u32, u32)> {
@@ -281,7 +279,6 @@ impl Surface {
     /// 画素の番地を連鎖の回転で取り換える。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 失敗しない
     /// - 後: 画素の番地と確保した長さを `backing` にし、前の値を返す (画素を持たなければ `None`)
     /// - 変える: self.role
@@ -303,7 +300,6 @@ impl Surface {
     /// 連鎖の面は COMPLEX・FLIP と、先頭は FRONTBUFFER、裏は BACKBUFFER を持つ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 面の役割と連鎖の位置の DDSCAPS (実機の値)
     pub(crate) fn caps(&self) -> u32 {
         let base = match self.role {
@@ -323,7 +319,6 @@ impl Surface {
     /// 画素の形式。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 面の画素の形式
     pub(crate) const fn format(&self) -> Format {
         self.plane.format()
@@ -398,3 +393,5 @@ impl crate::win::ctx::DllState for Ddraw {
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Ddraw {}

@@ -122,7 +122,6 @@ struct Tier<'a> {
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 値 `value` の局所変数 (入口のレジスタ・EFLAGS は周の入口の局所変数、他は FIRST_VALUE + 番号)
 fn local(block: &Block, value: Value) -> u32 {
     match block.nodes.get(value.index()) {
@@ -182,7 +181,6 @@ fn inlined(block: &Block, main: &[bool], forced_roots: &[Value]) -> Vec<bool> {
 /// `roots` から辿れる値。辿れる値の番号の上限 (根の番号の最大、根が無ければ 0) を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `roots` から辿れる値に `into` で印を付け (付けた印は消さない)、根の番号の最大 (根が無ければ 0) を返す
 /// - 変える: into
 fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) -> usize {
@@ -208,7 +206,6 @@ fn reach(block: &Block, roots: impl Iterator<Item = Value>, into: &mut [bool]) -
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 入口の状態 `input` の状態の記憶の中の位置
 const fn input_offset(input: Input) -> u32 {
     match input {
@@ -236,7 +233,6 @@ impl Tier<'_> {
     /// レジスタの欄 `index` を最後の statepoint が入口の値のまま残すか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: レジスタの欄 `index` を最後の statepoint が入口の値のまま残すか
     fn kept(&self, index: u32) -> bool {
         usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(false)
@@ -245,14 +241,12 @@ impl Tier<'_> {
     /// 値 `value` がレジスタの欄 `index` の入口の値そのものか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 値 `value` がレジスタの欄 `index` の入口の値そのものか
     fn entry_value(&self, index: u32, value: Value) -> bool {
         Reg::ALL.into_iter().find(|reg| reg.number() == index).is_some_and(|reg| self.block.nodes.get(value.index()) == Some(&Node::Input(Input::Reg(reg))))
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 命令 `instruction` を末尾へ足す
     /// - 変える: self.code
     fn op(&mut self, instruction: Instruction<'static>) {
@@ -260,7 +254,6 @@ impl Tier<'_> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 定数 `value` を積む命令を足す
     /// - 変える: self.code
     fn konst(&mut self, value: u32) {
@@ -349,7 +342,6 @@ impl Tier<'_> {
     /// 本筋の値は決まる時の順 ([`Tier::order`]) に一度ずつ見る。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 本筋の値のうち、時 `time` までに決まるものを決まる時の順に一度ずつ計算する
     /// - 変える: self
     fn advance(&mut self, times: &[u32], time: u32) {
@@ -372,7 +364,6 @@ impl Tier<'_> {
     /// 局所変数から書く ([`Tier::store_loop_flags`])。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 命令 `step` の後の状態 (周の入口なら None: 入口の値のまま残らないレジスタだけ) を記憶へ書き、命令の数 (前の周まで + `steps`) と理由 `code` で返る命令を足す。本筋で計算していない値はここで計算する
     /// - 変える: self
     fn exit(&mut self, step: Option<Step>, steps: u32, code: Code) {
@@ -408,7 +399,6 @@ impl Tier<'_> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: Code を積んで関数から返る命令を足す
     /// - 変える: self.code
     fn return_code(&mut self, code: Code) {
@@ -439,7 +429,6 @@ impl Tier<'_> {
     /// [`flags_write`])・EIP へ書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 命令 `step` の後の状態を書くのに要る値を計算して、記憶のレジスタの欄 (入口の値のまま残る欄は書かない)、EFLAGS (store_flags)、EIP へ書く命令を足す
     /// - 変える: self
     fn store_state(&mut self, step: Step, chain: bool) {
@@ -475,7 +464,6 @@ impl Tier<'_> {
     /// EIP の値 `eip` を記憶の EIP の欄へ書く。つなぎのある場合だけ局所変数にも残す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: EIP の値 `eip` を記憶の EIP の欄へ書く命令を足す。chain ならつなぎの読む局所変数にも置く @test(compiled_exit_eip_and_steps_match_each_exit_kind)
     /// - 変える: self
     fn store_eip(&mut self, eip: Value, chain: bool) {
@@ -502,7 +490,6 @@ impl Tier<'_> {
     /// 状態の欄 `index` (記憶の `offset`) へ値 `value` を書く。入口の値のまま残るなら書かない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 状態の欄 `index` (記憶の `offset`) へ値 `value` を書く命令を足す。入口の値のまま残るなら何も足さない
     /// - 変える: self
     fn store_slot(&mut self, index: u32, offset: u32, value: Value) {
@@ -514,7 +501,6 @@ impl Tier<'_> {
     /// スタックの上の i32 が 0 でなければ抜ける。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: スタックの上の i32 が 0 でなければ exit で抜ける命令を足す
     /// - 変える: self
     fn exit_if(&mut self, step: Option<Step>, steps: u32, code: Code) {
@@ -527,7 +513,6 @@ impl Tier<'_> {
     /// ブロック `$short` へ移る)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: スタックの上の i32 が 0 でなければ関数の一番外の `$short` へ移る (周の入口で Short で返る) 命令を足す
     /// - 変える: self.code
     fn short_if(&mut self) {
@@ -536,14 +521,12 @@ impl Tier<'_> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: `len` 個の偽
 fn alloc_flags(len: usize) -> Vec<bool> {
     vec![false; len]
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 状態の記憶の `offset` への 4 バイトの揃えの即値
 fn at_state(offset: u32) -> wasm_encoder::MemArg {
     at(offset, 2)
@@ -562,7 +545,6 @@ pub struct Prepared {
 /// 命令を数える sake-bench が同じ道を通る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `eip` から持ち上げ、簡約し、重複ロードを除いたブロック。読み出しを除いたときだけ簡約し直し、`deduped` が真になる。段ごとに計測器の枠に入る @test(optimized_blocks_run_the_same_as_the_reference)
 /// - 変える: bus, meter
 pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Prepared {
@@ -570,7 +552,6 @@ pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Ga
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 実行時の命令読み出しで持ち上げ、選んだ最適化を順に行う。各段で計測器の枠に入る
 /// - 変える: bus, meter
 pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, meter: &mut R) -> Prepared {
@@ -611,7 +592,6 @@ pub(crate) fn optimize<R: Meter + ?Sized>(lifted: Block, passes: Passes, meter: 
 /// ブロック `block` (約束の成り立つもの) の module。命令が一つも無ければ `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 約束の成り立たないブロックか、命令が一つも無いか、数が 32 ビットに収まらなければ `None`
 /// - 後: Guest SSA のブロック `block` の最適化の段の module: baseline と同じ約束 (状態の記憶・import・返る理由) で、参照実行器と同じ結果になる。TF が立っていれば何もせずに Interpret、周の命令の分の実行量が無ければ周の入口で Short、自分の先頭へ戻るなら module の中で次の周を続ける @test(optimized_blocks_run_the_same_as_the_reference) @test(a_loop_to_its_own_start_runs_many_rounds_in_one_call) @test(registers_the_loop_keeps_are_not_written_back)
 #[must_use]
@@ -620,7 +600,6 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: module と同じ
 /// - 後: module と同じ境界の Wasm を作る。compact_exits は出口の命令の書き方だけを選ぶ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission)
 pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool) -> Option<Vec<u8>> {

@@ -89,7 +89,6 @@ impl Winmm {
     /// 開いた装置の無い状態。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn new(speakers: crate::run::Speakers) -> Winmm {
@@ -99,7 +98,6 @@ impl Winmm {
     /// 新しい HWAVEOUT の値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 値を使い切った (次の値があふれる) なら `None` で何も変えない
     /// - 後: 新しい HWAVEOUT の値 (初めは FIRST_WAVE、以後 2 ずつ増える) @test(the_audio_scenario_matches_windows)
     /// - 変える: self.next
@@ -130,3 +128,5 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 6] = [
     &mixer::APIS,
     &timer::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Winmm {}

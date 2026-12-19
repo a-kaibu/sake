@@ -9,7 +9,6 @@ use crate::win::gdi32::Gdi;
 /// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 破線 (1 から 4 と 8) か太いペンか幾何のペン、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: 枠の色 (PS_NULL なら `None`、PS_INSIDEFRAME は実線の色)
 pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<Option<u32>, End> {
@@ -32,7 +31,6 @@ pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixe
 /// 線を引くペン: 転送先の形式の色と線の種類。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 太いペン、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値と、ペンの線の種類 (0 から 6)
 pub(super) struct PenDraw {
@@ -49,7 +47,6 @@ pub(super) struct PenDraw {
 /// ペンの色を転送先の形式にし、線の種類とともに返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 太いペン、色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: ペンの COLORREF の転送先の画素の値と線の種類
 pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<PenDraw, End> {
@@ -65,7 +62,6 @@ pub(super) fn pen_draw(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixel
 /// ペンの混ぜ方 (ROP2): ペンと転送先のビットごとの組合せ。実機で測った規則 (guest/gdiline.golden の x 行)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 混ぜた値 (1 BLACK から 16 WHITE の 2 項の真理値表)
 pub(in crate::win::gdi32) const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
@@ -126,7 +122,6 @@ pub(super) fn draw_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, (x0, y0): (
 /// 線の画素の並び (終点は含まない。実機で測った規則: 主な方向に 1 ずつ進め、従う方向は絶対の座標で真ん中ちょうどを下に丸める)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 座標の引き算や歩みがあふれれば `End`
 /// - 後: 始点から終点の手前までの画素の並び (同じ点なら空)
 pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<Vec<(i64, i64)>, End> {
@@ -166,7 +161,6 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
 /// 破線の模様 (点灯・消灯の画素数の並び。kikizake lines の golden/lines-32 で実機から測った規則)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3。他は空
 pub(super) fn dash_pattern(style: u32) -> &'static [u32] {
     match style {
@@ -203,7 +197,6 @@ pub(super) fn dash_lit(pattern: &[u32], phase: u32) -> bool {
 /// 太いペンの幅とキャップとジョイン。細い化粧ペンなら `None`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 破線の太いペン、測っていないキャップかジョインの値なら `End`
 /// - 後: 太いか幾何のペンなら 28.4 の幅とキャップとジョイン。細い化粧ペンなら `None`
 /// - 失敗: 何も変えない
@@ -413,7 +406,6 @@ pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: 
 /// - DC が NULL なら FALSE。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
 /// - 後: 測った規則で線を引き位置を終点にして TRUE。DC が NULL なら FALSE
 /// - 変える: ctx
@@ -441,7 +433,6 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u3
 /// gdi32 の Polyline: 点の列をペンで結ぶ。各セグメントは終点を含まず、現在の位置は動かない (実機で測った規則)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
 /// - 後: 点が 2 つ未満なら FALSE。そうでなければ隣り合う点をペンで結んで TRUE
 /// - 変える: ctx
@@ -472,7 +463,6 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
 /// GDI の PolylineTo: 今の位置から点の列までペンで結び、位置は最後の点に移る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
 /// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx

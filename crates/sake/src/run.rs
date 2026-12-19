@@ -114,7 +114,6 @@ pub(crate) enum Next {
 /// 実行ファイル `exe` を `host` の上で、終わるまで実行する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 参照の実行器で、終わるまで実行した結果 (終わり方・命令の数・時刻・ゲストの最大の量) @test(sake::headless the_default_host_matches_windows)
 /// - 変える: host
 pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
@@ -124,7 +123,6 @@ pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
 /// [`run`] と同じく実行し、import は同じ所の DLL (`program.libraries`) からも探す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 起動し、終わるまで区切らずに回し、終わり方に依らずホストの資源を返してから結果を返す @test(sake::headless the_default_host_matches_windows)
 /// - 変える: executor, host
 /// - 順序: 終えてからホストの資源を返し、出力を渡してから結果を返す @test(a_host_failure_and_a_hang_return_every_host_file)
@@ -145,7 +143,6 @@ pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program
 /// [`run`] と同じく実行し、命令は `executor` で実行する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `executor` で、終わるまで実行した結果 @test(sake::headless the_default_host_matches_windows)
 /// - 変える: executor, host
 pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8], options: Options) -> Outcome {
@@ -161,7 +158,6 @@ pub(crate) struct Stopped<H> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 互換層を作る前に `end` で終えた結果 (命令 0、ホストの今の時刻)
 fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
     let outcome = Outcome { end, steps: 0, time: host.now(), peak_guest_bytes: 0 };
@@ -173,7 +169,6 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 /// 下位桁あふれ、不正確の順 (guest/mf*.c を Windows 実機で動かした終了コード)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK、非正規化数の相手は STATUS_FLOAT_INVALID_OPERATION)。待つ例外が無ければ不正確と同じ @test(sake::guests x87::the_default_host_matches_windows)
 fn float_status(pending: FloatPending) -> u32 {
     let unmasked = pending.unmasked;
@@ -203,7 +198,6 @@ fn float_status(pending: FloatPending) -> u32 {
 /// なら STATUS_FLOAT_MULTIPLE_FAULTS (guest/sse.c を Windows 実機で動かした例外の番号)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `unmasked` に無効な演算・非正規化数の相手・0 での割り算があれば STATUS_FLOAT_MULTIPLE_TRAPS、無ければ STATUS_FLOAT_MULTIPLE_FAULTS @test(sake::guests sse::the_default_host_matches_windows)
 fn simd_status(unmasked: Exceptions) -> u32 {
     let before = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
@@ -213,7 +207,6 @@ fn simd_status(unmasked: Exceptions) -> u32 {
 /// 実行器の停止を、ゲストの中の例外にする。`mxcsr` は停止した後の MXCSR。対応範囲に無いものは `Err`。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 割り込みと長すぎる命令は `Unsupported`
 /// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ、x87 の例外、SSE の例外は `mxcsr` を載せて、#GP はアドレス 0xFFFFFFFF の読みのアクセス違反)。ブレークポイントのアドレスは命令の後から 1 を引いた所 (Windows の KiTrap03、guest/seh.golden の break) @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sse::the_default_host_matches_windows)
 fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
@@ -237,7 +230,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 実行ファイルを解析し、プロセスを作り、入口のスレッドを用意する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 読めないか扱わないイメージ、kome を作れない、互換層を作れなければ、その終わりの結果 (ホストを返す)
     /// - 後: 実行器とホストの実行を始め、kome と互換層を作って、入口のスレッドを実行待ちにした実行統括と Windows
     /// - 失敗: 何も変えない
@@ -294,7 +286,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 渡し方が [`Delivery::Host`] ならホストへ渡し、そうでなければ返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ホストの資源 (開いたファイル・音の流れ) を返し、出している要求の取消を求め、出力を渡してから結果を返す
     /// - 変える: win.core, win.winmm, win.dsound
     /// - 順序: ホストの資源を返してから取消を求め、出力を渡す
@@ -312,7 +303,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 互換層を作る前に終える (ホストの資源はまだ渡していない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: まだ取消を求めていない要求の取消を一度ずつ求め、出力を渡し先へ移して結果を返す
     fn abandon(mut self, end: End) -> Stopped<H> {
         let now = self.host.now();
@@ -331,7 +321,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 互換層が出した出力を渡し先へ移す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 互換層が出した出力を、渡し方に従ってホストへ渡すか、取り出されるまで持つ
     /// - 変える: self.held, self.host, self.outputs
     fn flush(&mut self) {
@@ -348,7 +337,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 取り出されるのを待つ出力の先頭。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 持っている出力が無ければ `None`
     /// - 後: 持っている出力の先頭を取り出す
     /// - 変える: self.held
@@ -360,7 +348,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 取り出されるのを待つ出力の数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 取り出されるのを待つ出力の数
     pub(crate) fn held(&self) -> usize {
         self.held.len()
@@ -369,7 +356,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 入力を届く時刻の順に積む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 入力を列の終わりへ積む (届く時刻の順は呼ぶ側が守る)
     /// - 変える: self.inputs
     pub(crate) fn queue_input(&mut self, at: Instant, event: InputEvent) {
@@ -379,7 +365,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 積んだ入力の数と、最後の入力の時刻。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 積んだ入力の数と、最後の入力の時刻
     pub(crate) fn queued_inputs(&self) -> (usize, Option<Instant>) {
         (self.inputs.len(), self.inputs.back().map(|(at, _)| *at))
@@ -388,21 +373,18 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 実行した命令の数、仮想時刻、ホストへ出している要求の数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 実行した命令の数、仮想時刻、ホストへ出している要求の数
     pub(crate) fn progress(&self) -> (u64, Instant, usize) {
         (self.steps, self.kernel.now(), self.in_flight.len())
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 包んだホスト
     pub(crate) fn host(&self) -> &H {
         &self.host
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: 包んだホストを書き換えられる形で貸す
     /// - 変える: self.host
     pub(crate) fn host_mut(&mut self) -> &mut H {
@@ -410,7 +392,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: kome・実体・ホスト・出す要求・出力を互換層へ貸す環境
     /// - 変える: self.backings, self.host, self.kernel, self.outgoing, self.outputs, self.region
     fn env(&mut self) -> Env<'_> {
@@ -427,7 +408,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 取ってある)、呼び出し側が後で全て処理する。互換層が見る kome の状態には、処理し残した過ぎた期限が無い。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: kome の失敗なら `End`
     /// - 後: kome の時刻をホストの時刻まで進め、その時刻までの期限を全て処理した (kome の advance を more が偽になるまで呼んだ) @test(sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set) @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome)
     /// - 変える: self.executor, self.host, self.kernel
@@ -445,7 +425,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 互換層を作れなければ `End`
     /// - 後: 時刻を進めてから互換層を作る
     /// - 変える: self
@@ -463,7 +442,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 切らないので、どう区切っても、[`run`] と同じ順に同じ判断をする (スレッドの切り替えも同じ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 互換層か kome の失敗なら `End`
     /// - 後: 出力を渡し、Effect と終端と入力を処理し、止める条件 (終わり、ホストの停止、命令の上限、出力の溜まり、命令の予算、待ち) まで実行権を貸して回す。実行権の途中では切らない
     /// - 変える: self, win
@@ -530,7 +508,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 項目を消す (ゲストへ確保の失敗を返した後の、正当な回収)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 台帳に無い実体 (知らない実体か二度目の回収) なら内部の不変条件の違反 (何も変えない) @test(sake::memory memory::an_unplaced_backing_waits_for_its_reclaim)
     /// - 後: 台帳から実体の項目を消し、置いてあった内容を解放する @test(sake::vmfail vmfail::a_refused_allocation_reaches_the_guest)
     /// - 変える: self.backings
@@ -545,7 +522,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// kome の Effect を全て処理する。プロセスが回収されたら終わり方を返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 互換層の失敗か、台帳に無い実体が回収されれば `End`
     /// - 後: kome の Effect を全て処理する。プロセスが回収されれば終わり方を返し、他は `None`
     /// - 変える: self, win
@@ -582,7 +558,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 互換層へ渡す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 入力を扱えなければ `End`
     /// - 後: ホストから kome の時刻までに届いた入力を届いた順に、次に積んだ入力のうち届く時刻が kome の時刻を過ぎていないものを、互換層へ渡す
     /// - 変える: self, win
@@ -606,7 +581,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// 実行権を借りて命令を実行し、止まった理由を処理する。実行した数を返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 実行権を得たスレッドの状態が無い、実行器かメモリの障害、拒否された実行権なら `End`。扱わない命令と割り込みは `Unsupported`
     /// - 後: 実行権の予算 (命令の上限まで) だけ命令を実行し、CPU の状態を保存し、実行権を返して、サービス中なら入口・例外を互換層で処理する。実行した数を返す
     /// - 変える: self, win
@@ -686,7 +660,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// でその時刻がまだ来ていなければ、待たずに返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 次の出来事の時刻も終端の時刻の分からない要求も無ければ、(眠るなら) 止まったと、(返すなら) 時刻無しで返す。返す指定で、時刻がまだ来ていないか時刻の分からない要求があれば、その時刻と要求の有無を返す @test(unannounced_completions_give_the_same_run_without_idle_waits)。眠る指定で時刻の分からない要求があれば、その終端か次の出来事の時刻まで待って時刻を進める @test(unannounced_completions_give_the_same_run_without_idle_waits)。他はその時刻まで眠って時刻を進める
     /// - 変える: self.executor, self.host, self.kernel
@@ -722,7 +695,6 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// プロセスが回収された。資源が残っていないことを確かめて、終わり方を返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 回収の後の知らせ、資源の漏れ、終了コードの無い回収なら内部の不変条件の違反
     /// - 後: 残りの解放の知らせを受け取ってから、kome と実体と要求とハンドルが全て空であることを確かめ、終わり方を返す
     /// - 変える: self.backings, self.executor, self.kernel

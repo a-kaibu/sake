@@ -113,17 +113,17 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
         // 一覧に無いファイルに、契約の無い関数を足す。
         |repo| repo.append("crates/sake-cpu/src/fresh.rs", "/// 足す。\nfn plus(a: u32) -> u32 { a }"),
         // 書き込むのに「変える」が「なし」の契約。
-        |repo| repo.append("crates/sake-cpu/src/alu.rs", "/// 数える。\n///\n/// # 契約\n/// - 前: なし\n/// - 後: 一つ増える\n/// - 変える: なし\nfn count(n: &mut u32) { *n = n.wrapping_add(1); }"),
+        |repo| repo.append("crates/sake-cpu/src/alu.rs", "/// 数える。\n///\n/// # 契約\n/// - 後: 一つ増える\n/// - 変える: なし\nfn count(n: &mut u32) { *n = n.wrapping_add(1); }"),
         // 書いた後で失敗するのに「何も変えない」と言う契約。
-        |repo| repo.append("crates/sake-cpu/src/alu.rs", "/// 置く。\n///\n/// # 契約\n/// - 前: なし\n/// - 拒む: 0 なら失敗\n/// - 後: 置いた\n/// - 変える: n\n/// - 失敗: 何も変えない\nfn put(n: &mut u32, v: u32) -> Result<(), ()> { *n = v; if v == 0 { return Err(()); } Ok(()) }"),
+        |repo| repo.append("crates/sake-cpu/src/alu.rs", "/// 置く。\n///\n/// # 契約\n/// - 拒む: 0 なら失敗\n/// - 後: 置いた\n/// - 変える: n\n/// - 失敗: 何も変えない\nfn put(n: &mut u32, v: u32) -> Result<(), ()> { *n = v; if v == 0 { return Err(()); } Ok(()) }"),
         // 実在しない試験を証拠にする。
-        |repo| repo.append("crates/sake-cpu/src/alu.rs", "/// 同じ。\n///\n/// # 契約\n/// - 前: なし\n/// - 後: 同じ値 @test(no_such_test_anywhere)\npub fn same(a: u32) -> u32 { a }"),
+        |repo| repo.append("crates/sake-cpu/src/alu.rs", "/// 同じ。\n///\n/// # 契約\n/// - 後: 同じ値 @test(no_such_test_anywhere)\npub fn same(a: u32) -> u32 { a }"),
         // 同じ名前の型が crate ごとにある (sake-cpu と sake-ssa の `Regs`)。他の crate の型の欄を挙げる。
-        |repo| repo.append("crates/sake-ssa/src/lift.rs", "impl Regs {\n    /// 消す。\n    ///\n    /// # 契約\n    /// - 前: なし\n    /// - 後: 0\n    /// - 変える: self.eax\n    fn wipe(&mut self) { self.regs = [Value(0); 8]; }\n}"),
+        |repo| repo.append("crates/sake-ssa/src/lift.rs", "impl Regs {\n    /// 消す。\n    ///\n    /// # 契約\n    /// - 後: 0\n    /// - 変える: self.eax\n    fn wipe(&mut self) { self.regs = [Value(0); 8]; }\n}"),
         // 篩型の仕様 (`flux_rs::spec`) を消したのに @flux を残す。
         |repo| repo.edit("crates/sake-cpu/src/state.rs", |text| text.replacen("    #[flux_rs::spec(fn(Self) -> u32{v: v == 8 || v == 16 || v == 32})]\n", "", 1)),
         // 共有の参照の欄 (`&[u8]`) は書き換えられないのに「変える」に挙げる。
-    |repo| repo.append("crates/sake-cpu/src/alu.rs", "struct Peek<'a> { bytes: &'a [u8], at: usize }\nimpl Peek<'_> {\n    /// 進める。\n    ///\n    /// # 契約\n    /// - 前: なし\n    /// - 後: 一つ進む\n    /// - 変える: self.at, self.bytes\n    fn step(&mut self) -> u8 { let byte = self.bytes.get(self.at).copied().unwrap_or(0); self.at = self.at.wrapping_add(1); byte }\n}"),
+    |repo| repo.append("crates/sake-cpu/src/alu.rs", "struct Peek<'a> { bytes: &'a [u8], at: usize }\nimpl Peek<'_> {\n    /// 進める。\n    ///\n    /// # 契約\n    /// - 後: 一つ進む\n    /// - 変える: self.at, self.bytes\n    fn step(&mut self) -> u8 { let byte = self.bytes.get(self.at).copied().unwrap_or(0); self.at = self.at.wrapping_add(1); byte }\n}"),
     // `get_or_insert` で入れて貸す関数の「変える」から、貸す先を外す。
     |repo| repo.edit("crates/sake-cpu/src/exec/x87.rs", |text| text.replacen("    /// - 変える: self.fpu\n", "", 1)),
     // 貸す呼び出しの結果 (`self.fpu().pop()`) を変える関数の「変える」から、貸す先を外す。

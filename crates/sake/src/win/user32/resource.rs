@@ -39,7 +39,6 @@ impl crate::win::Core {
     /// モジュールのハンドル `hinst` (実行ファイルかゲストの DLL の基底) の資源のディレクトリ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 実行ファイルとゲストの DLL のどちらの基底でもなければ `None`
     /// - 後: そのモジュールの資源のディレクトリ (無ければ `Some(None)`) @test(sake::guests image::the_default_host_matches_windows)
     pub(in crate::win) fn resources_of(&self, hinst: u32) -> Option<Option<&crate::pe::Resources>> {
@@ -53,7 +52,6 @@ impl crate::win::Core {
 /// モジュールの資源の像を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: hinst が NULL (系の像)、LR_LOADFROMFILE、IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類、資源のディレクトリのあるモジュール、どのモジュールでもないハンドルは `Unsupported`
 /// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND @test(sake::guests image::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -94,7 +92,6 @@ enum StringApi {
 
 impl StringApi {
     /// # 契約
-    /// - 前: なし
     /// - 後: 止まった理由に載せる入り口の名前
     const fn name(self) -> &'static str {
         match self {
@@ -107,7 +104,6 @@ impl StringApi {
 /// 文字列の資源を ANSI のバイトで読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか文字列の表の無いモジュール、複数の言語のある塊、壊れた塊、ANSI にできない文字、932 で ASCII でない文字列の切り詰め、負の長さ、長さ 0 で無い文字列、書けない受け取り先は `Unsupported`
 /// - 後: hinst が NULL なら実行ファイル。番号の文字列 (塊の言語が一つならその言語) を ANSI にして、長さ - 1 バイトまでと 0 を書き、書いたバイト数 (0 を除く) を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::guests loadstr::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -146,7 +142,6 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
 /// 文字列の資源を UTF-16 のコード単位で写す。Windows の確認元は固定版 kikizake の res-32。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 負の長さ、長さ 0 のポインター返却、無効なハンドル、資源の無いモジュール、複数の言語のある塊、壊れた塊、書けない受け取り先は `Unsupported` @test(sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest)
 /// - 後: hinst が NULL なら実行ファイル。指定した UTF-16 を最大 cch - 1 単位と終端 0 だけ写し、書いた単位数 (終端を除く) を返す。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
 /// - 変える: ctx
@@ -168,7 +163,6 @@ fn load_string_w(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
 /// 実際に写すコード単位数。長さの単位はバイトではなく、終端のための 1 単位を空ける。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `len` と `room - 1` の小さい方 @test(wide_store_checks_the_written_range_before_mutating)
 fn wide_count(len: usize, room: NonZeroU32) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX).min(room.get().saturating_sub(1))
@@ -178,7 +172,6 @@ fn wide_count(len: usize, room: NonZeroU32) -> u32 {
 /// (宣言された空き領域には触れない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `wide_count` 個の単位と終端 0 の UTF-16LE のバイトと、終端を除く個数 @test(wide_store_checks_the_written_range_before_mutating)
 fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
     let count = wide_count(units.len(), room);
@@ -190,7 +183,6 @@ fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
 /// 指定モジュールの RT_STRING。塊が無ければ `None`、在る塊の空きは空の配列。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: モジュールか文字列の資源の種類が無い、塊に複数の言語がある、塊が読めないか壊れている
 /// - 後: 番号の下位 16 ビットによる塊と、その中の文字列の区別を保つ @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
 /// - 変える: ctx
@@ -251,7 +243,6 @@ fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: 
 /// 長さを先頭に持つ各欄から一つを選ぶ。空の欄と読めない欄を区別する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `slots` 欄までの長さや本文が範囲外、または `index` がその範囲外なら `None`
 /// - 後: `index` 番目にある文字列の範囲、空の欄も含む @test(checked_entries_distinguish_empty_from_truncated)
 fn block_entry(mut units: &[u16], index: u32, slots: u32) -> Option<&[u16]> {

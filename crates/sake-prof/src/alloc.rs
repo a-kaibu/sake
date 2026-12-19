@@ -18,7 +18,6 @@ static BYTES: AtomicU64 = AtomicU64::new(0);
 pub struct Counting;
 
 /// # 契約
-/// - 前: なし
 /// - 後: 確保の回数を一つ、バイト数を `bytes` 増やす (順序を問わない数)
 /// - 変える: COUNT, BYTES
 fn count(bytes: usize) {

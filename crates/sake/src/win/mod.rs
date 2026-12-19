@@ -41,7 +41,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{
     AddrWidth, ExitCode, IoId, IoOutcome, ObjectId, PageSize, ProcessId,
-    ProcessPhase, Prot, Resource, SignalMode, SignalSpec, Start, ThreadId, WaitOutcome,
+    ProcessPhase, Resource, SignalMode, SignalSpec, Start, ThreadId, WaitOutcome,
 };
 use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
@@ -49,7 +49,6 @@ use sake_cpu::{Cpu, Reg};
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
-use crate::load;
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::{FileKey, Files};
 use error::{
@@ -107,7 +106,6 @@ impl TlsReason {
     /// 関数に渡す値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: TLS の関数と DllMain に渡す理由の値 (DLL_PROCESS_DETACH 0 から DLL_THREAD_DETACH 3)
     const fn value(self) -> u32 {
         match self {
@@ -347,7 +345,6 @@ pub struct Core {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 内部の不変条件の違反 `what` での終わり
 fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
@@ -356,7 +353,6 @@ fn state(what: &'static str) -> End {
 /// 待機の結果を、`WaitForSingleObject` の返す値にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 中断を受け付けない待機が中断されたか、位置が 32 ビットを超えれば内部の不変条件の違反
 /// - 後: WAIT_OBJECT_0 に位置を足した値、全て揃えば WAIT_OBJECT_0、時間切れなら WAIT_TIMEOUT
 fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
@@ -371,7 +367,6 @@ fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
 /// 境界の入口の表の `index` 番目のアドレス。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 境界の範囲を超えれば `None`
 /// - 後: GATE_FIRST から GATE_SLOT ごとに並べた `index` 番目のアドレス @test(sake::guests sse::the_default_host_matches_windows)
 fn gate_at(index: usize) -> Option<u32> {
@@ -382,7 +377,6 @@ fn gate_at(index: usize) -> Option<u32> {
 /// ゲストのポインタへの読み書きが失敗したときの例外。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `eip` で `fault` のアドレスに触れた STATUS_ACCESS_VIOLATION の例外
 fn access_violation(eip: u32, fault: MemFault) -> Exception {
     violation(eip, fault.addr, touch(fault.access))
@@ -391,7 +385,6 @@ fn access_violation(eip: u32, fault: MemFault) -> Exception {
 /// `addr` への `access` のアクセス違反 (`eip` で起きた)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: STATUS_ACCESS_VIOLATION で、触れたアドレスと触れ方を持つ例外
 fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
     Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr, access }) }
@@ -400,7 +393,6 @@ fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
 /// 実行器の触れ方を、例外の記録の触れ方にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 読みは読み、書きは書き、命令の読みは実行
 pub(crate) const fn touch(access: sake_cpu::exec::Access) -> Touch {
     match access {
@@ -414,7 +406,6 @@ impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 入口の無いイメージ、読めない DLL、扱わない import、資源が尽きるか kome の失敗なら `End` @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
     /// - 後: 32 ビットのプロセスを作り、利用者の使えない範囲を予約で塞ぎ、イメージと DLL を置いて import を結び、プロセスの環境を整えて、最初のスレッドを (TLS と DllMain の知らせを先に) 実行待ちにした Windows @test(the_command_runs_headless_like_windows)
     /// - 変える: env
@@ -424,15 +415,7 @@ impl Windows {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
-        // 利用者が使えない範囲を、内容の無い予約で塞ぐ。
-        let blocked = [
-            (0, u64::from(USER_FIRST)),
-            (GATE_FIRST, u64::from(GATE_LAST - GATE_FIRST) + 1),
-            (SHARED_FIRST, u64::from(SHARED_FIRST.wrapping_neg())),
-        ];
-        for (first, len) in blocked {
-            env.reserve(process, Va::new(first), len)?.map_err(End::Limit)?;
-        }
+        kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
             core: Core {
@@ -487,9 +470,7 @@ impl Windows {
         for module in &needed {
             win.load_library(env, module, &mut Vec::new())?;
         }
-        let size = image.size();
-        let placed = load::place(env, process, image, |import| win.bind(import))?;
-        win.record_image(&placed, size)?;
+        let placed = win.place_image(env, image)?;
         let base = placed.base;
         win.core.image_base = base.get();
         if let Some(tls) = tls {
@@ -525,7 +506,6 @@ impl Windows {
     /// このプロセス。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: このプロセス @test(sake::guests process::the_default_host_matches_windows)
     #[must_use]
     pub const fn process(&self) -> ProcessId {
@@ -535,7 +515,6 @@ impl Windows {
     /// プロセスの終了コード。終了していなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 終了していなければ `None`
     /// - 後: プロセスの終了コード @test(sake::guests process::the_default_host_matches_windows)
     #[must_use]
@@ -546,7 +525,6 @@ impl Windows {
     /// プロセスを終わらせた、処理されなかった例外。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 例外で終わっていなければ `None`
     /// - 後: プロセスを終わらせた、処理されなかった例外 @test(sake::guests sehunhandled::the_default_host_matches_windows)
     #[must_use]
@@ -557,7 +535,6 @@ impl Windows {
     /// 開いているハンドルの数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いているハンドルの数 @test(a_host_failure_and_a_hang_return_every_host_file)
     #[must_use]
     pub fn open_handles(&self) -> usize {
@@ -567,7 +544,6 @@ impl Windows {
     /// `io` の終端を待っているスレッドがあるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `io` の終端を待っているスレッドがあるか @test(cancelling_anywhere_returns_every_host_file)
     #[must_use]
     pub fn waiting_on(&self, io: IoId) -> bool {
@@ -577,7 +553,6 @@ impl Windows {
     /// スレッドの CPU の状態。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無いスレッドなら `None`
     /// - 後: スレッドの CPU の状態 @test(sake::guests frame::the_default_host_matches_windows)
     #[must_use]
@@ -588,7 +563,6 @@ impl Windows {
     /// 実行した後の CPU の状態を保存する。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 無いスレッドなら内部の不変条件の違反 @test(sake::guests frame::the_default_host_matches_windows)
     /// - 後: スレッドの CPU の状態を `cpu` にする @test(sake::guests frame::the_default_host_matches_windows)
     /// - 変える: self.core
@@ -601,7 +575,6 @@ impl Windows {
     /// import を、読み込んだ DLL の export か境界の入口へ結びつけ、そのアドレスを返す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 隣の DLL に無い export、境界の入口が尽きれば `End`
     /// - 後: 隣の DLL の import はその export のアドレス。他は互換層の表を覚え、境界の入口のアドレス
     /// - 変える: self
@@ -617,7 +590,6 @@ impl Windows {
     /// import を互換層の関数の境界の入口へ結びつけ、そのアドレスを返す。入口が尽きたら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 入口が尽きれば `None`
     /// - 後: 互換層の表にあればその関数、無ければ扱わない関数の入口 (同じ相手は同じ入口) のアドレス
     /// - 変える: self.core
@@ -639,7 +611,6 @@ impl Windows {
     /// 既にある境界の入口 `target` のアドレス (作らない)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 入口が無いか境界の範囲を超えれば `None`
     /// - 後: `target` の入口のアドレス @test(sake::guests sse::the_default_host_matches_windows)
     fn gate_of(&self, target: &GateTarget) -> Option<u32> {
@@ -649,7 +620,6 @@ impl Windows {
     /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 入口が境界の範囲を超えれば `None`
     /// - 後: `target` の入口 (無ければ足す) のアドレス
     /// - 変える: self.core
@@ -662,40 +632,9 @@ impl Windows {
         gate_at(self.core.gates.len().checked_sub(1)?)
     }
 
-    /// プロセスとスレッドの環境のための一ページを確保する。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: `system_block` の拒むもの
-    /// - 後: システムの範囲の読み書きできる一ページ。場所が無ければその資源
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 確保の途中で止まる
-    fn system_page(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
-        self.system_block(env, PAGE)
-    }
-
-    /// システムの範囲に `len` バイト (ページの倍数) の読み書きできる領域を取る。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
-    /// - 後: システムの範囲の最も低い空きに `len` バイトの読み書きできる領域を置く。場所が無ければ `Mappings`
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 確保の途中で止まる
-    fn system_block(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
-        let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_LAST - SYSTEM_FIRST) + 1).ok_or(state("環境の範囲"))?;
-        let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
-        let Some(addr) = env.kernel.find_free(self.core.process, u64::from(len), page, within)? else {
-            return Ok(Err(Resource::Mappings));
-        };
-        let addr = Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))?;
-        Ok(env.commit(self.core.process, addr, len, Prot::READ_WRITE)?.map(|()| addr))
-    }
-
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 通知のスレッドの入口 (境界の入口 2) のアドレス
     fn wave_service_gate(&self) -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
@@ -704,7 +643,6 @@ impl Windows {
     /// 例外ハンドラからの復帰の入口のアドレス (境界の入口 4)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 境界の入口 4 のアドレス
     fn exception_return_gate(&self) -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
@@ -713,7 +651,6 @@ impl Windows {
     /// 入れ子の登録のハンドラの入口のアドレス (例外は境界の入口 5、巻き戻しは 6)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 例外の入れ子なら入口 5、巻き戻しの入れ子なら入口 6 のアドレス
     fn nested_gate(&self, nested: kernel32::seh::Nested) -> u32 {
         let index = match nested {
@@ -726,7 +663,6 @@ impl Windows {
     /// スレッドの連なりの底の登録のハンドラの入口のアドレス (境界の入口 7)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 境界の入口 7 のアドレス
     fn bottom_gate(&self) -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
@@ -735,7 +671,6 @@ impl Windows {
     /// `addr` が入れ子の登録のハンドラの入口なら、その種類。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: 入口 5 なら例外、入口 6 なら巻き戻しの入れ子。他は `None`
     fn nested_of(&self, addr: u32) -> Option<kernel32::seh::Nested> {
@@ -745,27 +680,9 @@ impl Windows {
     /// 知らせの入口のアドレス (境界の入口 3)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 知らせの入口 (境界の入口 3) のアドレス
     fn attach_gate(&self) -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
-    }
-
-    /// マッピングを外す。プロセスが終了処理に入っていれば、kome が既に外している。
-    ///
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: kome の失敗なら `End`
-    /// - 後: プロセスが生きていればマッピングを外す (終了処理に入っていれば kome が外している)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 外す途中で止まる
-    fn unmap(&self, env: &mut Env<'_>, base: Va, len: u32) -> Result<(), End> {
-        if env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive)
-            && let Some(range) = base.range(u64::from(len))
-        {
-            env.unmap(self.core.process, range)?;
-        }
-        Ok(())
     }
 
 }

@@ -12,7 +12,6 @@ use crate::pe::{Image, Import};
 use crate::win::{Env, USER_FIRST, USER_LAST};
 
 /// # 契約
-/// - 前: なし
 /// - 後: 内部の状態の誤り `what` で実行を止める `End`
 fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
@@ -22,7 +21,6 @@ fn state(what: &'static str) -> End {
 /// ときに限り、利用者の領域で最も低い空きへ置く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 望む基底が使えず再配置もできなければ `Unsupported::FixedBase`、空きが無ければ `Limit(Mappings)`、kome の失敗はそのまま
 /// - 後: 望む基底が利用者の領域の粒度の境で空いていればそれ、そうでなければ利用者の領域で最も低い空き
 /// - 失敗: 何も変えない
@@ -51,7 +49,6 @@ fn choose_base(env: &Env<'_>, process: ProcessId, image: &Image) -> Result<u32, 
 /// 内容の `at` にある 32 ビットへ `f` を施す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `at` から 4 バイトが内容の外なら内部の状態の誤り
 /// - 後: 内容の `at` の 32 ビット (リトルエンディアン) を `f` の値にする
 /// - 変える: contents
@@ -83,8 +80,9 @@ pub struct Placed {
 /// - 変える: env
 /// - 失敗: 変えうる env — 実体を作ってから一部のページを写した後で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
 /// - 順序: 再配置、import の束ね、実体への写し、ページの写し、実体の手放しの順 @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-pub fn place(
+pub(crate) fn place(
     env: &mut Env<'_>,
+    recording: &crate::win::kernel32::vm::Recording,
     process: ProcessId,
     image: Image,
     mut bind: impl FnMut(&Import) -> Result<u32, End>,
@@ -135,7 +133,7 @@ pub fn place(
             Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },
             None => MapSource::Reserved,
         };
-        env.map(process, range, source, prot.unwrap_or(Prot::NONE))?;
+        env.map(recording, process, range, source, prot.unwrap_or(Prot::NONE))?;
         first = first.saturating_add(count);
     }
     env.defer_copies(process, backing, base, copies);
@@ -148,7 +146,6 @@ pub fn place(
 /// (基底 `base` でのページの先頭)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `at` と `at + 3` のページは写しでなく、写しだったページは `patched` に一度だけある
 /// - 変える: copies, patched
 fn touch(copies: &mut [u64], patched: &mut Vec<u32>, base: u32, at: u32) {
@@ -168,7 +165,6 @@ fn touch(copies: &mut [u64], patched: &mut Vec<u32>, base: u32, at: u32) {
 /// 基底 `base` のイメージの `index` 番目のページの先頭。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 32 ビットに収まらなければ内部の状態の誤り
 /// - 後: `base + index * PAGE`
 fn page_at(base: u32, index: usize) -> Result<u32, End> {

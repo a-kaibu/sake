@@ -14,7 +14,6 @@ use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3D7 のオブジェクトでない、読めない GUID、描画先が DirectDraw のオブジェクトでない、
 ///   書けない出力先なら `End`。知らない GUID は E_INVALIDARG、HAL・T&L HAL は DDERR_NO3D、
 ///   DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE
@@ -64,7 +63,6 @@ pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
 /// - 後: 有効なステートなら書いて DD_OK。無効なステートは E_INVALIDARG、256 以上は何もせず DD_OK
 ///   (d3d7dev.golden の set999)
@@ -98,7 +96,6 @@ pub(in crate::win::ddraw) fn set_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: 有効なステートなら値を書いて DD_OK。無効なステートと 256 以上は E_INVALIDARG
 ///   (d3d7dev.golden の rgb rs*) @test(sake::guests d3d7dev::the_default_host_matches_windows)
@@ -121,7 +118,6 @@ pub(in crate::win::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
 /// - 後: シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE
 ///   (d3d7draw.golden の beginscene-twice) @test(sake::guests d3d7draw::the_default_host_matches_windows)
@@ -139,7 +135,6 @@ pub(in crate::win::ddraw) fn begin_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
 /// - 後: シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE
 ///   (d3d7draw.golden の endscene-outside) @test(sake::guests d3d7draw::the_default_host_matches_windows)
@@ -157,7 +152,6 @@ pub(in crate::win::ddraw) fn end_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: 描画先の面の参照を一つ増やして書き、DD_OK (d3d7draw.golden の getrt) @test(sake::guests d3d7draw::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -172,7 +166,6 @@ pub(in crate::win::ddraw) fn get_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
 /// - 後: D3DDEVICEDESC7 の 236 バイトを書く — このマシンで作れるのは RGB Emulation だけ
 ///   なので RGB の caps (d3d7rt.golden — 列挙の caps と同じ) @test(sake::guests d3d7rt::the_default_host_matches_windows)
@@ -189,7 +182,6 @@ pub(in crate::win::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 /// 装置を作ったときのビューポート — 描画先いっぱいで z は 0 から 1 (d3d7vp.golden の vp)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 面の幅と高さのビューポート (面が無ければ 0)
 fn initial_viewport(ctx: &Ctx<'_, '_, Ddraw>, target: u32) -> [u32; 6] {
@@ -202,7 +194,6 @@ fn initial_viewport(ctx: &Ctx<'_, '_, Ddraw>, target: u32) -> [u32; 6] {
 /// 単位行列の並び (種類 1 から 6。0 は使わないが単位で埋める)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 7 個の単位行列
 fn identity_transforms() -> [[u32; 16]; 7] {
@@ -219,7 +210,6 @@ fn identity_transforms() -> [[u32; 16]; 7] {
 const E_INVALIDARG_VP: u32 = 0x8007_0057;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
 /// - 後: ビューポート (x・y・幅・高さ・minz・maxz) の 24 バイトを書く
 ///   (d3d7vp.golden) @test(sake::guests d3d7vp::the_default_host_matches_windows)
@@ -237,7 +227,6 @@ pub(in crate::win::ddraw) fn get_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, o
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、読めない入力なら `End`
 /// - 後: NULL なら E_INVALIDARG。x・y・幅・高さが描画先からはみ出す (幅・高さ 0 は入る) なら
 ///   E_INVALIDARG。さもなければビューポートを写す
@@ -267,7 +256,6 @@ pub(in crate::win::ddraw) fn set_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, v
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、読めない入力なら `End`
 /// - 後: 種類 1 から 6 なら行列を写す。どんな種類でも DD_OK (実機は未知の種類の書き込みを
 ///   拒まない — d3d7vp.golden の settr-99・settr-0・settr-256)
@@ -291,7 +279,6 @@ pub(in crate::win::ddraw) fn set_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
 /// - 後: 種類 1 から 6 なら行列 (ビットそのまま — 正規化しない) を書いて DD_OK、それ以外の
 ///   種類なら E_INVALIDARG (d3d7vp.golden) @test(sake::guests d3d7vp::the_default_host_matches_windows)
@@ -313,7 +300,6 @@ pub(in crate::win::ddraw) fn get_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、読めない入力なら `End`、
 ///   NULL の行列なら `End` (実機はクラッシュする)
 /// - 後: 種類 1 から 6 なら行列を 引数×現在 の積で更新して DD_OK (積は逐次に単精度で丸める —
@@ -351,7 +337,6 @@ pub(in crate::win::ddraw) fn multiply_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (t
 const DDERR_SETRT_NULL: u32 = 0x8876_0082;
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`。面が DirectDraw の
 ///   オブジェクトでなければ `End`
 /// - 後: NULL なら 0x88760082、DDSCAPS_3DDEVICE の無い面なら DDERR_INVALIDSURFACETYPE。
@@ -383,7 +368,6 @@ pub(in crate::win::ddraw) fn set_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     Ok(Reply::Return(DD_OK))
 }
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: パスの数 1 を書いて DD_OK (実機: d3d7misc.golden の vd — 既定の状態では 1 パス)
 /// - 変える: ctx
@@ -396,7 +380,6 @@ pub(in crate::win::ddraw) fn validate_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: この装置を作った IDirect3D7 のオブジェクトを書いて DD_OK (実機: d3d7misc.golden の gd3d-same)
 /// - 変える: ctx
@@ -410,7 +393,6 @@ pub(in crate::win::ddraw) fn get_direct3d(ctx: &mut Ctx<'_, '_, Ddraw>, (this, o
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
 /// - 後: DD_OK (実機: d3d7misc.golden の preload — NULL でも頂点バッファでも DD_OK)
 /// - 変える: なし
@@ -422,7 +404,6 @@ pub(in crate::win::ddraw) fn pre_load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _obje
 
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、面でないポインタ、形式の違う面、読めない引数なら `End`
 /// - 後: どちらかがテクスチャでない、上の面の大きさが違う、転送元の矩形が空か外、転送先が外なら
 ///   DDERR_INVALIDPARAMS。そうでなければ転送元の矩形を同じ大きさで転送先の点へ写す。point/rect が NULL なら
@@ -484,7 +465,6 @@ pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, poin
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: flags 2・記憶した status・x/y の extents の 6 つの DWORD を書いて DD_OK。z の 2 つの DWORD は
 ///   書かない (EXTENTS2 だけ。実機: d3d7clip.golden の cs0)
@@ -506,7 +486,6 @@ pub(in crate::win::ddraw) fn get_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: size 0 は 0x88760082。それ以外は出力を 0 で埋め、info 1 から 3 は 1 (S_FALSE)、
 ///   他は E_FAIL (実機: d3d7load.golden — RGB エミュレーションでは texture manager の情報を持たない)
@@ -531,7 +510,6 @@ pub(in crate::win::ddraw) fn get_info(ctx: &mut Ctx<'_, '_, Ddraw>, (this, info,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない入力なら `End`
 /// - 後: flags に 0x3 の外のビットがあれば状態を変えず E_INVALIDARG。flags のビット 1 なら status を、
 ///   ビット 2 なら x/y の extents を記憶して DD_OK。flags 0 は何も変えない。順序の逆転・NaN もそのまま入る
@@ -569,7 +547,6 @@ pub(in crate::win::ddraw) fn set_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない入力なら `End`
 /// - 後: index の面に 4 つの float のビットを記憶して DD_OK。実機は index を検査しない
 ///   (d3d7clip.golden の cp-set99) @test(sake::guests d3d7clip::the_default_host_matches_windows)
@@ -594,7 +571,6 @@ pub(in crate::win::ddraw) fn set_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: 記憶した index の面を書いて DD_OK。0 から 31 の未設定の面は 0 (実機: d3d7clip.golden の cpd*)。
 ///   32 以上の未設定の面は実機では初期化されていないメモリなので、ここでは 0 に倒す

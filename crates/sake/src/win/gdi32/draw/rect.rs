@@ -8,7 +8,6 @@ use crate::win::gdi32::Gdi;
 /// user32 の FrameRect: 論理の矩形の枠を渡したブラシで塗る (幅は 1 画素、右と下の端は含まない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、ブラシでないハンドル、読めない RECT、`fill` の拒むものは `End`
 /// - 後: 枠をブラシで PATCOPY して 1
 /// - 変える: ctx
@@ -40,7 +39,6 @@ pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (u32, u3
 /// user32 の InvertRect: 論理の矩形の画素を反転する (右と下の端は含まない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、読めない RECT、`paint` の拒むものは `End`
 /// - 後: 矩形の画素をビットごとに反転して 1
 /// - 変える: ctx
@@ -65,7 +63,6 @@ pub(crate) fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (u32, u32)) ->
 /// user32 の FillRect: 選んでいないブラシで論理の矩形を塗る (PATCOPY)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、システムの色の番号かブラシでないハンドル、読めない RECT、`fill` の拒むものは `End`
 /// - 後: 論理の矩形を装置の座標にし、渡したブラシで PATCOPY して 1
 /// - 変える: ctx

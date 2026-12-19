@@ -25,7 +25,6 @@ const BEFORE: Exceptions = Exceptions::INVALID.with(Exceptions::DENORMAL).with(E
 /// 欄の大きさ `size` の欄のビット。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 単精度は下位 32 ビット、倍精度は下位 64 ビットが全て 1
 const fn lane_mask(size: Size) -> u64 {
     match size {
@@ -75,7 +74,6 @@ impl Sse {
     /// MXCSR。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: MXCSR (予約のビットは 0) @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub const fn mxcsr(&self) -> u32 {
@@ -85,7 +83,6 @@ impl Sse {
     /// MXCSR を書く (LDMXCSR・FXRSTOR)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 予約のビット (16 から 31) が立っていれば、その値の `ReservedMxcsr` (#GP。状態は変えない)
     /// - 後: MXCSR が `value` @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr
@@ -101,7 +98,6 @@ impl Sse {
     /// XMM レジスタ `index` (下位 3 ビット)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: XMM(`index & 7`) の値 @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub fn reg(&self, index: u8) -> u128 {
@@ -111,7 +107,6 @@ impl Sse {
     /// XMM レジスタ `index` (下位 3 ビット) へ書く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: XMM(`index & 7`) が `value` @test(sse_instructions_match_the_cpu)
     /// - 変える: self.xmm
     pub fn set_xmm(&mut self, index: u8, value: u128) {
@@ -123,7 +118,6 @@ impl Sse {
     /// 演算の丸め方 (方向・FTZ・DAZ)。FTZ は下位桁あふれを隠しているときだけ効く。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: MXCSR の RC の方向、FTZ が立ち下位桁あふれを隠していれば flush、DAZ が立っていれば daz @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub fn mode(&self) -> Mode {
@@ -135,7 +129,6 @@ impl Sse {
     /// 隠している例外。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: MXCSR のビット 7 から 12 の例外 @test(sse_instructions_match_the_cpu)
     #[must_use]
     pub fn masked(&self) -> Exceptions {
@@ -145,7 +138,6 @@ impl Sse {
     /// 例外のフラグを立てる (前からのフラグは残る)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: MXCSR の例外のフラグに `raised` を加えたもの @test(sse_unmasked_exceptions_match_the_cpu)
     /// - 変える: self.mxcsr
     pub fn raise_flags(&mut self, raised: Exceptions) {
@@ -157,7 +149,6 @@ impl Sse {
     /// (OE・UE・PE) を足し、隠していないものがあれば #XM。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外を MXCSR のフラグへ足した @test(sse_unmasked_exceptions_match_the_cpu)
     /// - 変える: self.mxcsr
@@ -197,7 +188,6 @@ impl Sse {
     /// 結果 `result` の例外を決めてから、XMM `dst` の最下位の欄 (大きさ `size`) を結果にする (上の欄はそのまま)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
     /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を `result` のビットにした @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr, self.xmm
@@ -260,7 +250,6 @@ impl Sse {
     /// CVTSI2SS・CVTSI2SD: XMM `dst` の最下位の欄を、符号付きの 32 ビットの整数 `value` を丸めた値にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 隠していない例外 (不正確) があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
     /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を変換した値にした (上の欄はそのまま) @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr, self.xmm
@@ -273,7 +262,6 @@ impl Sse {
     /// CVTSS2SI・CVTTSS2SI・CVTSD2SI・CVTTSD2SI: 欄 `bits` (大きさ `size`) を符号付きの 32 ビットの整数にする。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外を MXCSR のフラグへ足し、変換した値 (範囲の外と NaN は 0x80000000) を返す @test(sse_instructions_match_the_cpu)
     /// - 変える: self.mxcsr

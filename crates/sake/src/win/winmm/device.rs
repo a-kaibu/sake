@@ -37,7 +37,6 @@ impl Pcm {
     /// WAVEFORMATEX の値から。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: PCM でない、チャンネルか周波数が 0、8・16 以外のビット数、ブロックか平均のバイト数が形式と合わなければ `Bad`。3 チャンネル以上は `Unsupported` @test(formats_are_checked)
     /// - 後: その形式 @test(formats_are_checked)
     pub fn new(tag: u16, channels: u16, rate: u32, avg: u32, block: u16, bits: u16) -> Result<Pcm, FormatError> {
@@ -57,7 +56,6 @@ impl Pcm {
     /// サンプリング周波数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: サンプリング周波数 @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
     pub const fn rate(self) -> u32 {
@@ -67,7 +65,6 @@ impl Pcm {
     /// チャンネル数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: チャンネル数 @test(the_device_follows_the_clock)
     #[must_use]
     pub const fn channels(self) -> u16 {
@@ -77,7 +74,6 @@ impl Pcm {
     /// 一サンプルのビット数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 一サンプルのビット数 @test(the_device_follows_the_clock)
     #[must_use]
     pub const fn bits(self) -> u16 {
@@ -87,7 +83,6 @@ impl Pcm {
     /// 一フレームのバイト数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 一フレームのバイト数 (チャンネル数 × ビット数 / 8) @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
     pub const fn block(self) -> u16 {
@@ -97,7 +92,6 @@ impl Pcm {
     /// `nanos` の間に消費するバイト数 (整数のフレーム)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `nanos` の間に鳴る整数のフレームのバイト数 (切り捨て、u64 の上限で止まる)
     fn bytes_in(self, nanos: u64) -> u64 {
         let frames = u128::from(nanos).saturating_mul(u128::from(self.rate)) / NANOS;
@@ -107,7 +101,6 @@ impl Pcm {
     /// `bytes` を消費し終えるまでのナノ秒 (切り上げ)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `bytes` を鳴らし終えるまでのナノ秒 (フレームへ切り上げ、時間も切り上げ、u64 の上限で止まる)。`bytes_in` で戻せば `bytes` 以上
     fn nanos_for(self, bytes: u64) -> u64 {
         let frames = u128::from(bytes).div_ceil(u128::from(self.block));
@@ -169,7 +162,6 @@ pub struct Settled {
 
 impl Settled {
     /// # 契約
-    /// - 前: なし
     /// - 後: 進めた時刻 @test(the_device_follows_the_clock)
     #[must_use]
     pub const fn at(&self) -> Instant {
@@ -195,7 +187,6 @@ impl Device {
     /// 開いたばかりの装置 (位置 0、鳴らすものが無い)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 位置 0 で止まり、列が空の装置 @test(the_device_follows_the_clock)
     #[must_use]
     pub fn new(pcm: Pcm) -> Device {
@@ -205,7 +196,6 @@ impl Device {
     /// 形式。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 開いたときの形式 @test(the_device_follows_the_clock)
     #[must_use]
     pub const fn pcm(&self) -> Pcm {
@@ -215,7 +205,6 @@ impl Device {
     /// 時計の状態。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 時計の状態 (鳴っている、鳴らすものが無くて止まった、一時停止) @test(the_device_follows_the_clock)
     #[must_use]
     pub const fn clock(&self) -> Clock {
@@ -225,7 +214,6 @@ impl Device {
     /// 列に残っているバッファがあるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 列に返っていないバッファがあるか @test(the_device_follows_the_clock)
     #[must_use]
     pub fn busy(&self) -> bool {
@@ -235,7 +223,6 @@ impl Device {
     /// `header` が列にあるか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `header` が列にあるか @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn queued(&self, header: u32) -> bool {
@@ -245,7 +232,6 @@ impl Device {
     /// 時刻 `now` の位置。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 鳴っていれば、基の位置に経った時間の整数のフレームを足し、書いた量で止めた位置。止まっていれば止めた位置 @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
     pub fn position(&self, now: Instant) -> u64 {
@@ -261,7 +247,6 @@ impl Device {
     /// 時刻 `now` まで進める: 鳴らした区間と返るバッファと、進めた印。列が空になれば止まる。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `now` の位置まで、まだ知らせていない鳴らした区間を列の順に返し、鳴らし終えたバッファを列から外して返す。書いた量まで鳴らし終えれば止まり、止まった回数を一つ数える @test(the_device_follows_the_clock) @test(the_device_counts_each_time_it_runs_dry)
     /// - 変える: self.clock, self.queue, self.reported, self.starved
     /// - 順序: 鳴らした区間を集めてから、終えたバッファを列の頭から外す @test(the_device_follows_the_clock)
@@ -294,7 +279,6 @@ impl Device {
     /// 鳴っている間に送った量を鳴らし終えて止まった回数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: [`Device::advance`] が鳴っている状態から止まった状態へ移した回数 @test(the_device_counts_each_time_it_runs_dry)
     #[must_use]
     pub const fn starved(&self) -> u64 {
@@ -333,7 +317,6 @@ impl Device {
     /// 一時停止を解く。列が空なら、送られるまで止まったまま。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 一時停止なら、書いた量が残っていれば `now` から鳴り始め、残っていなければ止まったままにする。他は何もしない @test(the_device_follows_the_clock)
     /// - 変える: self.clock
     pub fn restart(&mut self, now: Instant) {
@@ -345,7 +328,6 @@ impl Device {
     /// 列の全てのバッファを返し、位置を 0 にする。一時停止の状態は保つ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 列の全てのバッファを列の順に返し、位置と書いた量を 0 にする。一時停止は保ち、他は止まる @test(the_device_follows_the_clock)
     /// - 変える: self.clock, self.queue, self.reported, self.written
     pub fn reset(&mut self) -> Vec<u32> {
@@ -362,7 +344,6 @@ impl Device {
     /// 次にバッファが返る時刻。鳴っていなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 鳴っていないか列が空なら `None`
     /// - 後: 列の頭のバッファを鳴らし終える時刻 @test(the_device_follows_the_clock)
     #[must_use]

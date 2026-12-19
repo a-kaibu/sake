@@ -28,7 +28,6 @@ pub static APIS: [Api; 4] = [
 const PRIORITIES: [i32; 7] = [-15, -2, -1, 0, 1, 2, 15];
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: なし
 /// - 後: 呼んだスレッドの疑似ハンドル 0xFFFFFFFE
 /// - 変える: なし
@@ -38,7 +37,6 @@ fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, En
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 疑似ハンドルかスレッドのハンドルで、決まった優先度なら TRUE (進め方は変えない)。他の優先度は ERROR_INVALID_PARAMETER、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
@@ -55,7 +53,6 @@ fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (u32
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 0 なら直ぐに戻る。INFINITE なら戻らない。他は今から `millis` ミリ秒後の期限まで呼んだスレッドを止める (戻る値は無い)。待ちを始められなければ直ぐに戻る
 /// - 変える: ctx
@@ -83,7 +80,6 @@ pub(in crate::win) enum Aimed {
 /// スレッドの関数に渡されたハンドルの指す先を引く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 現在のプロセスの疑似ハンドルかレジストリのキーのハンドルなら `Unsupported`
 /// - 後: 現在のスレッドの疑似ハンドルは呼んだスレッド、スレッドのハンドルは記録のスレッド (終わっていれば `Exited`)、他は `NotThread`
 /// - 失敗: 何も変えない
@@ -104,7 +100,6 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 現在のプロセスの疑似ハンドルとレジストリのキーのハンドルは `Unsupported`。kome の失敗なら `End`
 /// - 後: 前の停止の数を返して一つ減らす。止まっていないスレッド (自分の疑似ハンドル・終わったスレッドを含む) は 0 で最後のエラーを変えない。スレッドでないハンドルは ERROR_INVALID_HANDLE で 0xFFFFFFFF (guest/suspended.golden) @test(the_suspended_scenario_translated_matches_windows)
 /// - 変える: ctx

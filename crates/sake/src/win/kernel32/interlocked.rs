@@ -31,7 +31,6 @@ enum Answer {
 /// `target` の 32 ビットを `change` で書き換え、`answer` の値を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けなければ呼び出し元のスレッドのアクセス違反の返事
 /// - 後: `target` へ `change(前の値)` を書き、`answer` が `New` なら書いた値、`Old` なら前の値を返す。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -53,7 +52,6 @@ fn exchange(ctx: &mut Ctx<'_, '_, Kernel32>, target: u32, change: impl FnOnce(u3
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けなければアクセス違反の返事
 /// - 後: 1 を足して (32 ビットで回る) 新しい値を返す (guest/krkrboot.golden の increment・increment.wrap・increment.odd) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -63,7 +61,6 @@ fn interlocked_increment(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けなければアクセス違反の返事
 /// - 後: 1 を引いて (32 ビットで回る) 新しい値を返す (guest/krkrboot.golden の decrement・decrement.wrap) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -73,7 +70,6 @@ fn interlocked_decrement(ctx: &mut Ctx<'_, '_, Kernel32>, (target,): (u32,)) -> 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めないか書けなければアクセス違反の返事
 /// - 後: `value` を書いて前の値を返す (guest/krkrboot.golden の exchange・exchange.odd) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx

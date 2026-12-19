@@ -62,7 +62,6 @@ pub(super) enum Pixels {
 
 impl Pixels {
     /// # 契約
-    /// - 前: なし
     /// - 後: DIB かウィンドウの面の並び
     pub(super) fn layout(&self) -> Layout {
         match self {
@@ -72,7 +71,6 @@ impl Pixels {
     }
 
     /// # 契約
-    /// - 前: なし
     /// - 後: DIB の色表 (ウィンドウの面は空)
     pub(super) fn palette(&self) -> &[Quad] {
         match self {
@@ -92,7 +90,6 @@ pub(super) struct Target {
 /// DC と、その DC が描く画素。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC でない、既定の 1 ビットのビットマップを選んだ DC、画面の DC なら `End`。DC のウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の写し、描く画素 (DIB の写しかウィンドウと並び)、面の全体をシステムの clip と DC の clip で切った領域
 /// - 失敗: 何も変えない
@@ -113,7 +110,6 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
 /// 装置のビットマップの画素の置き場所 (32 ビットの上から下への行)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 並びを作れない大きさなら `End` (内部の不変条件の違反)
 /// - 後: ビットマップのハンドル、32 ビットの上から下への並び、形式 @test(sake::guests devbitmap::the_default_host_matches_windows)
 fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
@@ -125,7 +121,6 @@ fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
 /// 面の全体 `bounds` を DC のシステムの clip と clip で切った領域。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `bounds` とシステムの clip と DC の clip (在るもの) の重なり @test(the_gdi_scenario_matches_windows)
 fn clipped(dc: &DcState, bounds: Area) -> Region {
     let mut clip = Region::rect(bounds);
@@ -139,7 +134,6 @@ fn clipped(dc: &DcState, bounds: Area) -> Region {
 /// 描画だけなら帯をつなぎ直す必要はない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 領域と矩形の重なりを正規化したもの
 fn clip_to_rect(region: &Region, rect: Area) -> Region {
     if region.areas().len() <= 1 {
@@ -152,7 +146,6 @@ fn clip_to_rect(region: &Region, rect: Area) -> Region {
 /// 面の大きさ。描画はできなくても読める (既定の 1x1 のビットマップでも)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 画面の DC、ウィンドウの面の大きさが分からなければ `End`
 /// - 後: DC の面の範囲 (装置の座標)
 /// - 変える: なし
@@ -175,7 +168,6 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
 /// DC が選んでいる装置のビットマップの、論理の点の画素の位置 (上の行からの番号)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC が装置のビットマップを選んでいなければ `None`
 /// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::guests devbitmap::the_default_host_matches_windows)
 fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
@@ -194,7 +186,6 @@ fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(
 /// ROP の値の三項の番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ROP の値の 3 バイト目 (三項の番号)
 fn rop_code(rop: u32) -> u8 {
     let [_, _, code, _] = rop.to_le_bytes();
@@ -204,7 +195,6 @@ fn rop_code(rop: u32) -> u8 {
 /// 論理の左上と大きさを装置の矩形にする。負の幅・高さは扱わない。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 負の幅か高さなら `End`
 /// - 後: 論理の左上を装置の座標にし、その大きさの矩形
 /// - 失敗: 何も変えない
@@ -231,7 +221,6 @@ enum Pattern {
 
 impl Pattern {
     /// # 契約
-    /// - 前: なし
     /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値
     fn at(&self, x: u32, y: u32) -> u32 {
         match self {
@@ -265,7 +254,6 @@ impl Pattern {
 /// ブラシの色の、DIB の形式での模様。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 中空のブラシか、色表が空の 8 ビット以下の DIB、`device::mono_brush` の拒む色なら `End`
 /// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号) の一色。白黒の装置のビットマップは `device::mono_brush` の網かけ
 /// - 失敗: 何も変えない
@@ -308,7 +296,6 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
 /// 一行だけの矩形なら、その列だけの帯 (SetPixel・GetPixel が行の全体を読み書きしない)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 面の外の行か列なら `End` (内部の不変条件の違反)
 /// - 後: 一行だけなら矩形の列だけの帯、そうでなければ矩形の行の全体の帯
 /// - 失敗: 何も変えない
@@ -323,7 +310,6 @@ fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
 /// 帯を読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DIB の位置があふれるか、読めなければ `End` (内部の不変条件の違反)
 /// - 後: DIB ならゲストのメモリの帯、ウィンドウなら面の帯 (まだ描いていない面は 0)
 /// - 変える: ctx
@@ -352,7 +338,6 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
 /// 帯の面の中のバイトの範囲。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 帯の終わりがあふれれば `End`
 /// - 後: 帯の先頭から長さだけのバイトの範囲
 /// - 失敗: 何も変えない
@@ -364,7 +349,6 @@ fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
 /// 帯を書き戻す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DIB の位置があふれるか書けない、ウィンドウが無いか面の外の帯なら `End` (内部の不変条件の違反)
 /// - 後: DIB ならゲストのメモリへ、ウィンドウなら面 (足りなければ並びの大きさへ 0 で伸ばす) へ帯を書き、描いた印を付けた
 /// - 変える: ctx
@@ -403,7 +387,6 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
 /// 面の中の空でない矩形 `area` の各画素を `pixel(x, y, 転送先)` の値にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `pixel` が拒めばそれ。帯を読み書きできなければ `End`
 /// - 後: 矩形の各画素を、行の順に `pixel(x, y, 今の値)` の値にして帯を書き戻した
 /// - 変える: ctx
@@ -455,7 +438,6 @@ fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, c
 /// 転送元を使わない ROP で、論理の矩形を塗る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: パターンを使う ROP で `pattern` が拒めば `End`。帯を読み書きできなければ `End`
 /// - 後: clip と重なる部分が無ければ何もしない。あれば重なる矩形ごとに、各画素を ROP (パターン、転送元 0、転送先) の値にする
 /// - 変える: ctx
@@ -506,7 +488,6 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
 /// DC が選んでいるブラシ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DC のブラシが無ければ `End` (内部の不変条件の違反)
 /// - 後: DC の選んでいるブラシ
 /// - 失敗: 何も変えない
@@ -517,7 +498,6 @@ fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
 /// RECT を読んで 4 つの語にする。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない RECT は `End`
 /// - 後: 左・上・右・下の並び
 /// - 変える: ctx
@@ -531,7 +511,6 @@ fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result
 /// RECT を読んで左右・上下を正規化する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: `read_rect` の拒むものは `End`
 /// - 後: 左≦右・上≦下の並び
 /// - 変える: ctx

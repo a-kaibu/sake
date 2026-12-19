@@ -47,7 +47,6 @@ pub struct Com {
 /// SplitMix64 の一段。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `state` を黄金比の定数だけ進めた値を混ぜた 64 ビット (異なる `state` は異なる値) @test(guids_are_version_4_and_differ)
 const fn mix(state: u64) -> u64 {
     let mut z = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -59,7 +58,6 @@ const fn mix(state: u64) -> u64 {
 /// 通し番号 `serial` の GUID の 16 バイト。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 番号を混ぜた 128 ビットの、Data3 の上位 4 ビットを版 4、Data4[0] の上位 2 ビットを変種 0b10 にしたもの (番号ごとに違う) @test(guids_are_version_4_and_differ)
 fn guid(serial: u64) -> [u8; 16] {
     let low = mix(serial.wrapping_mul(2));
@@ -78,7 +76,6 @@ fn guid(serial: u64) -> [u8; 16] {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: NULL は E_INVALIDARG。他は次の通し番号の GUID を書いて S_OK。どちらも最後のエラーは変えない @test(sake::guests krkrmisc::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -96,7 +93,6 @@ fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (u32,)) -> Result<Reply,
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 初期化していないスレッドへの NULL でない予約の引数 (測っていない)、回数が尽きれば `End`
 /// - 後: 予約の引数が NULL でなければ E_INVALIDARG と最後のエラー 0。NULL なら回数を一つ足し、初めてなら S_OK と最後のエラー 0、二度目からは S_FALSE (最後のエラーは変えない) @test(sake::guests coinit::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -122,7 +118,6 @@ fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Re
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 回数を一つ減らす。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows)
 /// - 変える: ctx

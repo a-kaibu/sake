@@ -70,7 +70,6 @@ impl Disposition {
     /// EAX の値の答え。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 0 から 3 はその答え、他は Invalid
     const fn of(value: u32) -> Disposition {
         match value {
@@ -99,7 +98,6 @@ impl ExceptionRecord {
     /// 引数の無い記録。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 番号 `code`、フラグ `flags`、前の記録 `record`、アドレス `address` で、引数の無い記録
     const fn plain(code: u32, flags: u32, record: u32, address: u32) -> ExceptionRecord {
         ExceptionRecord { code, flags, record, address, params: 0, info: [0; 15] }
@@ -110,7 +108,6 @@ impl ExceptionRecord {
     /// 0 の引数を一つ持つ (guest/seh.golden の break と wait)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 例外の番号とアドレス、アクセス違反なら触れ方とアドレスの二つの引数、SSE の例外なら 0 と MXCSR の二つの引数、ブレークポイントと x87 の例外なら 0 の引数一つ、他は引数なし @test(sake::guests seh::the_default_host_matches_windows)
     fn of(exception: Exception) -> ExceptionRecord {
         let mut record = ExceptionRecord::plain(exception.code, 0, 0, exception.eip);
@@ -139,7 +136,6 @@ impl ExceptionRecord {
     /// 実行の終わり方に残す例外 (アクセス違反なら、引数の触れ方とアドレス)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 番号とアドレス。アクセス違反で引数が二つ以上なら、その触れ方 (1 は書き、8 は実行、他は読み) とアドレス。SSE の例外で引数が二つ以上なら、二つ目の MXCSR
     fn exception(&self) -> Exception {
         let [first, second, ..] = self.info;
@@ -165,7 +161,6 @@ impl ExceptionRecord {
     /// ゲストのメモリの形。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 番号、フラグ、前の記録、アドレス、引数の数、15 の引数の順の 80 バイト @test(a_record_and_a_block_round_trip_through_their_bytes)
     fn bytes(&self) -> [u8; 80] {
         let head = [self.code, self.flags, self.record, self.address, self.params];
@@ -175,7 +170,6 @@ impl ExceptionRecord {
     /// ゲストのメモリの形から読む。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: [`ExceptionRecord::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
     fn from_bytes(bytes: &[u8; 80]) -> ExceptionRecord {
         // 残りの切れ端の型紙 (`[.., info @ ..]`) は Flux が扱えないので、引数は 5 語目から読む。
@@ -244,7 +238,6 @@ impl Block {
     /// 種類 `kind` の、記録 `record` と CONTEXT `context` の配送の始め。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ハンドラを呼ぶ段で、呼んでいる登録も入れ子も無く、巻き戻しの行き先が `target` の状態
     const fn new(kind: Kind, record: u32, context: u32, target: u32) -> Block {
         Block { kind, stage: Stage::Handler, record, context, current: NO_HANDLER, nested: 0, dispatcher: 0, target, pointers: [record, context], frame: [0; 3], origin: 0 }
@@ -253,7 +246,6 @@ impl Block {
     /// `at` に置くときのゲストのメモリの形。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 印 (BLOCK_MAGIC と `at` の排他的論理和)、種類、段、各欄の順の 60 バイト @test(a_record_and_a_block_round_trip_through_their_bytes)
     fn bytes(&self, at: u32) -> [u8; 60] {
         let kind = match self.kind {
@@ -275,7 +267,6 @@ impl Block {
     /// `at` に置いた形から読む。印が合わないか種類・段が無い値なら `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 印が `at` の印でない、または種類か段の値が無いものなら `None`
     /// - 後: [`Block::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
     fn from_bytes(bytes: &[u8; 60], at: u32) -> Option<Block> {
@@ -316,7 +307,6 @@ fn words_bytes<'a, const N: usize>(words: impl Iterator<Item = &'a u32>) -> [u8;
 /// バイト列を 32 ビットの語に読む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 4 バイトずつ小さい方から読んだ `M` 個の語 (バイトが足りなければ残りは 0)
 fn bytes_words<const N: usize, const M: usize>(bytes: &[u8; N]) -> [u32; M] {
     let mut out = [0u32; M];
@@ -339,7 +329,6 @@ impl Nested {
     /// フラグ `flags` の記録への答えと、配送の文脈に書く登録 (呼んでいた登録 `establisher`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 例外の登録は、巻き戻しなら探し続け、他は入れ子で `establisher`。巻き戻しの登録は、巻き戻しなら衝突で `establisher`、他は探し続ける @test(sake::guests seh::the_default_host_matches_windows)
     const fn answer(self, flags: u32, establisher: u32) -> (Disposition, Option<u32>) {
         let unwinding = flags & EXCEPTION_UNWIND != 0;

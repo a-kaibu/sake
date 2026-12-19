@@ -28,7 +28,6 @@ use crate::ir::{Arith, Block, Effect, Float, Input, Node, Value};
 /// 浮動小数点の作用の種類の番号 (違う種類は違う番号、8 ビット)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 作用の形 (スカラーの演算・整数からの変換・整数への変換)、演算、大きさ、切り捨てかを区別する 8 ビットの番号 @test(outcome_finds_a_wrong_transformation_in_shard_0)
 pub(super) fn float_code(float: Float) -> u32 {
     let size = |size: sake_cpu::ieee::Size| match size {
@@ -59,7 +58,6 @@ const FLOAT_FUNCTIONS: [(&str, &str); 4] = [("fok", "Bool"), ("flo", "(_ BitVec 
 /// XMM の配列の添字 (XMM の番号 × 4 + 欄) の 5 ビットの定数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `#b` に続く 5 ビットの (`xmm` mod 8) × 4 + (`lane` mod 4)
 fn xmm_index(xmm: u8, lane: u8) -> String {
     alloc::format!("#b{:05b}", (u32::from(xmm & 7) << 2) | u32::from(lane & 3))
@@ -68,7 +66,6 @@ fn xmm_index(xmm: u8, lane: u8) -> String {
 /// 作用 `effect` が成功する条件の式 (アクセスは種類と幅の述語 `okr8` から `okw32`、例外は条件が 0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 作用 `effect` (値の名前の頭 `p`) が成功する条件の式
 fn succeeds(p: char, k: usize, effect: Effect) -> String {
     let (kind, addr, bits) = match effect {
@@ -86,7 +83,6 @@ fn succeeds(p: char, k: usize, effect: Effect) -> String {
 /// 失敗した作用の種類の番号。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 作用 `effect` の種類と幅の番号 (読み出し 0・書き込み 4 に、幅 8・16・32 で 1・2・3 を足す。広い読み出しは 32、広い書き込みは 64 にバイト数を足す。例外は 8 に例外の種類と値の組を 16 ビット左へずらして足す。浮動小数点の作用は 16 に種類の番号を 16 ビット左へずらして足す。欄と XMM の欄の作用は失敗しないので 0)
 fn access_code(effect: Effect) -> u32 {
     let width = |width: Width| match width {
@@ -108,7 +104,6 @@ fn access_code(effect: Effect) -> u32 {
 /// 失敗したときに報せる番地の値 (メモリのアクセスの番地。他は無い)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 番地の無い作用 (トラップ・XMM・浮動小数点・欄) なら `None`
 /// - 後: 読み出し・書き込み・広い読み出し・広い書き込みの番地
 const fn fault_addr(effect: Effect) -> Option<Value> {
@@ -121,7 +116,6 @@ const fn fault_addr(effect: Effect) -> Option<Value> {
 /// 例外の番号 (違う例外は違う番号)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 例外 `trap` の 16 ビットに収まる番号 (違う例外は違う番号)
 fn trap_number(trap: Trap) -> u32 {
     match trap {
@@ -143,7 +137,6 @@ fn trap_number(trap: Trap) -> u32 {
 /// `m` の `addr` から幅 `width` を読む式 (0 拡張した 32 ビット)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 配列 `m` の実体の番地 phys(`addr` + i) からリトルエンディアンで幅 `width` を読み、32 ビットに 0 で広げた式
 fn read(m: &str, addr: &str, width: Width) -> String {
     let bytes = width.bytes();
@@ -161,7 +154,6 @@ fn read(m: &str, addr: &str, width: Width) -> String {
 /// `m` の `addr` へ値 `value` の下位 `width` を書いた配列の式。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 配列 `m` の実体の番地 phys(`addr` + i) へ `value` の下位 `width` をリトルエンディアンで書いた配列の式
 fn write(m: &str, addr: &str, value: &str, width: Width) -> String {
     let mut out = String::from(m);
@@ -206,7 +198,6 @@ impl Pending<'_> {
 /// ブロック `block` の値・作用・完了・失敗の定義を、名前の頭 `p` で書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 約束が成り立たないか `out` へ書けなければ `Malformed`
 /// - 後: ブロック `block` の値・作用の成否と読んだ値・各作用の後の配列・命令の完了・最初に失敗したアクセスの定義を、名前の頭 `p` で `out` の末尾へ書く
 /// - 変える: out
@@ -330,7 +321,6 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
 /// 最初のアドレス・終わった理由・命令の数が違うか、約束が成り立たなければ [`Shape`]。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 最初のアドレス・終わった理由・命令の数が違うか、約束が成り立たなければ `Shape`
 /// - 後: 同じ入口の状態・メモリ・頁の対応 (別名を許す)・アクセスの成否から、どれかの命令の完了、完了した命令の statepoint とメモリ、最初に失敗したアクセスが違う場合があるかの問い。ソルバが unsat と答えれば同じ結果 @test(outcome_finds_a_wrong_transformation_in_shard_0) @test(the_memory_model_finds_a_load_forwarded_across_an_aliased_store) @test(dedupe_loads_is_equivalent_on_stack_blocks)
 /// - 失敗: 何も変えない @test(outcome_finds_a_wrong_transformation_in_shard_0)

@@ -21,7 +21,6 @@ use crate::engine::{JsEngine, SCRATCH, load_word, memory, store_word};
 use crate::host::{JsClock, JsHost};
 
 /// # 契約
-/// - 前: なし
 /// - 後: 数 `calls` を一つ増やす
 /// - 変える: calls
 fn count(calls: &Cell<u64>) {
@@ -47,7 +46,6 @@ thread_local! {
 /// `limit` 回まで記録する。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 型の領域を 0 の `len` バイトにして回数を `limit` にし、その先頭を返す (次の sake_run_profiled が使って空にする) @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_capture(len: usize, limit: u32) -> *mut u8 {
@@ -63,7 +61,6 @@ pub extern "C" fn sake_capture(len: usize, limit: u32) -> *mut u8 {
 /// 入力の領域を `len` バイトにし、その先頭を返す (JavaScript が実行ファイルを書く)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 入力の領域を 0 の `len` バイトにし、その先頭を返す (次に sake_input か sake_run を呼ぶまで JavaScript が書いてよい) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_input(len: usize) -> *mut u8 {
@@ -78,7 +75,6 @@ pub extern "C" fn sake_input(len: usize) -> *mut u8 {
 /// 出力の領域の先頭。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 出力の領域の先頭 (次に出力を書く関数を呼ぶまで読める) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_output() -> *const u8 {
@@ -88,7 +84,6 @@ pub extern "C" fn sake_output() -> *const u8 {
 /// 出力の領域のバイト数。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 出力の領域のバイト数 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_output_len() -> usize {
@@ -96,14 +91,12 @@ pub extern "C" fn sake_output_len() -> usize {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 出力の領域を `text` のバイトにする
 fn set_output(text: &str) {
     set_output_bytes(text.as_bytes());
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 出力の領域を `bytes` にする
 fn set_output_bytes(bytes: &[u8]) {
     OUTPUT.with(|output| {
@@ -116,7 +109,6 @@ fn set_output_bytes(bytes: &[u8]) {
 /// 受け口の module (sake_wasm::adapter) を出力の領域へ書き、そのバイト数を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 受け口の module を出力の領域へ書き、そのバイト数を返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_adapter() -> usize {
@@ -127,7 +119,6 @@ pub extern "C" fn sake_jit_adapter() -> usize {
 /// つなぎの module (sake_wasm::chain) を出力の領域へ書き、そのバイト数を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: つなぎの module を出力の領域へ書き、そのバイト数を返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_chain() -> usize {
@@ -138,7 +129,6 @@ pub extern "C" fn sake_jit_chain() -> usize {
 /// 演算 `import` の口の答え: 一語目を返し、二語目を `jit_high` のために覚える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 演算 `import` の引数 `args` の答えの一語目。二語目を jit_high のために覚え、演算の呼び出しの数を一つ増やす
 fn answer(import: Import, args: &[i32]) -> i64 {
     HELPER_CALLS.with(count);
@@ -181,7 +171,6 @@ arith! {
 /// 受け口の `jit_high`: 直前の演算の結果の二語目。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 直前の演算の答えの二語目 (まだ無ければ -1) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_high() -> i64 {
@@ -191,7 +180,6 @@ pub extern "C" fn sake_jit_high() -> i64 {
 /// 受け口の `jit_load` (1・2・4 バイトの読み出し)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: メモリの呼び出しの数を一つ増やし、load_word の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
@@ -202,7 +190,6 @@ pub extern "C" fn sake_jit_load(addr: u32, len: u32) -> i64 {
 /// 受け口の `jit_store` (1・2・4 バイトの書き込み。`running` は書いたブロックの先頭)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: メモリの呼び出しの数を一つ増やし、store_word の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) -> i32 {
@@ -213,7 +200,6 @@ pub extern "C" fn sake_jit_store(addr: u32, len: u32, value: u32, running: u32) 
 /// メモリの import の受け渡しの領域。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: メモリの import の受け渡しの領域の先頭 (SCRATCH_LEN バイト) @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_scratch() -> *mut u8 {
@@ -224,7 +210,6 @@ pub extern "C" fn sake_jit_scratch() -> *mut u8 {
 /// `load` が 0 でなければ読み、でなければ先頭が `running` のブロックの書き込みとして書く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: メモリの呼び出しの数を一つ増やし、memory (`load` が 0 でなければ読む) の答えを返す @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) -> i32 {
@@ -233,7 +218,6 @@ pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) 
 }
 
 /// # 契約
-/// - 前: なし
 /// - 後: 実行の結果 `outcome` と、翻訳したなら翻訳の数 `stats` を一行に一つずつ書いた報告
 fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
     let mut text = format!(
@@ -261,7 +245,6 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
 /// 終了コードを返す (終了しなかったら u32::MAX)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 入力の領域の実行ファイルを、`translate` が 0 でなければ V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にし、台本の終わり (`BENCH-END`) で止めたら 0 を返す。`speakers` が 0・1 でなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench: u32) -> u32 {
@@ -274,7 +257,6 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench
 /// 数えない (ネイティブの `sake prof run` が数える)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: sake_run と同じ実行・報告・終了コード。段・API・kome の操作・ゲストの関数の枠と、出来事・ブロック・数・実装していない import の記録 (直前の sake_capture の型の API は引数と戻り値も) を、次の sake_profile まで持つ @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u32, bench: u32, every: u64) -> u32 {
@@ -284,7 +266,6 @@ pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u
 /// 直前の [`sake_run_profiled`] の記録を出力の領域へ移し、そのバイト数を返す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 直前の sake_run_profiled の記録 (無ければ空) を出力の領域へ書き、持っていた記録を空にして、そのバイト数を返す @test(a_profiled_v8_run_matches_the_plain_run_and_writes_a_profile)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_profile() -> usize {
@@ -305,7 +286,6 @@ enum Record {
 /// `executor` で実行し、`record` が取るなら記録を [`PROFILE`] へ置く。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `executor` で `exe` を `options` で実行した結果。`record` が取るなら、その枠の記録を PROFILE へ置く
 /// - 変える: host
 fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Options, record: Record) -> Outcome {
@@ -329,7 +309,6 @@ fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Op
 /// [`sake_run`] と [`sake_run_profiled`] の中身。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: sake_run と同じ実行・報告・終了コード。`record` が取るなら、記録を PROFILE へ置く
 fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, record: Record) -> u32 {
     let exe = INPUT.with(|input| core::mem::take(&mut *input.borrow_mut()));

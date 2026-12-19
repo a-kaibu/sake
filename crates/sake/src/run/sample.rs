@@ -30,7 +30,6 @@ const MAX_CALL: usize = 7;
 /// の行き先、絶対番地の間接の呼び出しならその番地の今の値)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 直前のバイトが読めない、どの長さでも戻り先で終わる `call` に解読できなければ `None`
 /// - 後: 戻り先 `ret` で終わる `call` の長さと、直接の呼び出しなら行き先、絶対番地の間接の呼び出しで番地が読めればその値 @test(a_call_before_a_return_address_is_recognised)
 /// - 変える: bus
@@ -60,7 +59,6 @@ pub(crate) fn call_before<B: Bus>(bus: &mut B, ret: u32) -> Option<(u32, Option<
 /// 戻り先 `ret` の直前の `bytes` (末尾が戻り先の直前) の、最後の `len` バイトが `call` なら、その長さと行き先。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 最後の `len` バイトが、ちょうどその長さの `call` に解読できなければ `None`
 /// - 後: その `call` の長さ (バイト) と行き先 @test(a_call_before_a_return_address_is_recognised)
 fn call_of(bytes: &[u8], ret: u32, len: usize) -> Option<(u32, Target)> {
@@ -80,7 +78,6 @@ fn call_of(bytes: &[u8], ret: u32, len: usize) -> Option<(u32, Target)> {
 /// `call` の行き先 `target` の番地: 直接ならその番地、絶対番地の間接ならその番地の今の値。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: レジスタか、絶対番地でない間接の呼び出し、番地が読めなければ `None`
 /// - 後: 直接の呼び出しの行き先か、絶対番地の間接の呼び出しの番地の値 @test(a_call_before_a_return_address_is_recognised)
 /// - 変える: bus
@@ -102,7 +99,6 @@ fn entry_of<B: Bus>(bus: &mut B, target: Target) -> Option<u32> {
 /// `addr` が置いたイメージ (`images` の基底と大きさ) のどれかの中か。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `addr` を含む範囲が `images` にあるか @test(a_call_before_a_return_address_is_recognised)
 pub(crate) fn in_images(images: &[(u32, u32)], addr: u32) -> bool {
     images.iter().any(|(base, size)| addr.wrapping_sub(*base) < *size)
@@ -112,7 +108,6 @@ pub(crate) fn in_images(images: &[(u32, u32)], addr: u32) -> bool {
 /// アドレスを、その入口の枠にする ([`crate::win::Windows::gate_frame`])。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: スタックの先頭から SCAN_BYTES バイトを、読める所かスレッドの開始関数からの戻り先 (境界の入口) まで読み、置いたイメージの中を指して直前が call の語を戻り先として、内側から順に受け入れた関数の枠を外側から並べる。呼び先がイメージの中なら一つ内側の位置より前の MAX_FUNCTION 以内のときだけ受け入れてその関数、境界の API なら内側に呼び返しの戻り先を見たときだけその API の枠、呼び先が分からなければ戻り先の枠。開始関数からの戻り先に届けば、開始関数 `start` を一つ内側の位置より前の MAX_FUNCTION 以内のときだけ一番外の枠にする。一つも無ければ実行中の頁 @test(a_call_before_a_return_address_is_recognised) @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
 /// - 変える: bus
 pub(crate) fn stack<B: Bus>(cpu: &Cpu, bus: &mut B, images: &[(u32, u32)], start: Option<u32>, gate: impl Fn(u32) -> Frame) -> Vec<Frame> {
@@ -155,7 +150,6 @@ pub(crate) fn stack<B: Bus>(cpu: &Cpu, bus: &mut B, images: &[(u32, u32)], start
 /// スタックの先頭の戻り先から呼び出し元の連なりを読み、一番内側にその入口の枠を足す。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: EIP がイメージの外でスタックの先頭の語がイメージの中を指すなら、EIP をその語に、ESP を 4 つ先にした状態の [`stack`] に `gate(EIP)` を足したもの。他は [`stack`] @test(an_unsupported_stop_names_its_caller_stack)
 /// - 変える: bus
 pub(crate) fn stop_stack<B: Bus>(cpu: &Cpu, bus: &mut B, images: &[(u32, u32)], start: Option<u32>, gate: impl Fn(u32) -> Frame) -> Vec<Frame> {
@@ -179,7 +173,6 @@ const PAGE_MASK: u32 = !(sake_guestmem::PAGE - 1);
 /// 番地 `addr` の 4 バイトの語。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めなければ `None`
 /// - 後: `addr` から読んだ 4 バイトの小さい方から並べた語 @test(a_call_before_a_return_address_is_recognised)
 /// - 変える: bus
@@ -194,7 +187,6 @@ fn word_at<B: Bus>(bus: &mut B, addr: u32) -> Option<u32> {
 /// スタックの底で、開始関数 `start` を一番外の関数の枠にするか。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 開始関数が分からないか、一つ内側の位置 `inner` より後か MAX_FUNCTION 以上前なら `None`
 /// - 後: 開始関数の枠 @test(a_call_before_a_return_address_is_recognised)
 fn start_frame(start: Option<u32>, inner: u32) -> Option<Frame> {
@@ -205,7 +197,6 @@ fn start_frame(start: Option<u32>, inner: u32) -> Option<Frame> {
 /// イメージの中の戻り先 `ret` を受け入れるなら、その `call` の長さと枠。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 直前が call でない、イメージの中の呼び先が一つ内側の位置 `inner` より後か MAX_FUNCTION 以上前、呼び先が境界の API でも内側に呼び返しの戻り先を見ていない (`called_back` でない)、境界の他の入口なら `None`
 /// - 後: 呼び先がイメージの中ならその関数、境界の API ならその API、呼び先が分からなければ戻り先の枠と、call の長さ @test(a_call_before_a_return_address_is_recognised)
 /// - 変える: bus

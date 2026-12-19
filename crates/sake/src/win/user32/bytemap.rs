@@ -60,7 +60,6 @@ enum Mapping {
 /// 日本語の設定の、932 の一バイトの文字。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 932 の先頭のバイトか文字の無いバイトなら `None`
 /// - 後: 測った 932 の表の文字 @test(the_charlower_scenario_translated_matches_windows)
 fn japanese_unit(byte: u8) -> Option<u16> {
@@ -74,7 +73,6 @@ fn japanese_unit(byte: u8) -> Option<u16> {
 /// 日本語の設定の、文字の 932 の一バイト。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 932 の一バイトで表せない文字なら `None`
 /// - 後: 測った 932 の表のバイト @test(the_charlower_scenario_translated_matches_windows)
 fn japanese_byte(unit: u16) -> Option<u8> {
@@ -87,7 +85,6 @@ fn japanese_byte(unit: u16) -> Option<u8> {
 /// ANSI のバイトの小文字。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 日本語の設定で、932 の一バイトの文字でないか、小文字が一バイトで表せなければ `None`
 /// - 後: バイトを文字へ読み、LCMAP_LOWERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト) @test(the_charlower_scenario_translated_matches_windows)
 fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
@@ -108,7 +105,6 @@ fn lower_byte(pages: CodePage, byte: u8) -> Option<u8> {
 /// 一バイトの写し。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 日本語の設定で、932 の先頭のバイトか文字の無いバイトなら `None`
 /// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM は 932 の表で読んで戻したバイト。小文字は `lower_byte` @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows)
 fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
@@ -124,7 +120,6 @@ fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
 /// 先が元の中 (元より後ろ) を指すか (Windows は 1 バイトずつ写すので、写した文字を元として読み直す)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `from` < `to` < `from` + `len` なら真
 fn reads_back(from: u32, len: usize, to: u32) -> bool {
     let end = u64::from(from).saturating_add(u64::try_from(len).unwrap_or(u64::MAX));
@@ -162,7 +157,6 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, 
 /// OemToCharA と CharToOemA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -178,7 +172,6 @@ fn convert(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, [fr
 /// OemToCharBuffA と CharToOemBuffA。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -192,7 +185,6 @@ fn convert_buff(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の OemToCharA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -202,7 +194,6 @@ fn oem_to_char_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, E
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharToOemA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -212,7 +203,6 @@ fn char_to_oem_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, E
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の OemToCharBuffA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -222,7 +212,6 @@ fn oem_to_char_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Rep
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharToOemBuffA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -234,7 +223,6 @@ fn char_to_oem_buff_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 3]) -> Result<Rep
 /// 上位の語が 0 の引数 (一つの文字) の、下位の語。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 上位の語が 0 でなければ `None`
 /// - 後: 下位の語
 fn single(arg: u32) -> Option<u16> {
@@ -242,7 +230,6 @@ fn single(arg: u32) -> Option<u16> {
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -263,7 +250,6 @@ fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerBuffA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -281,7 +267,6 @@ fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, (text, length): (u32, u32)) ->
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerW と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx
@@ -302,7 +287,6 @@ fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, E
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharNextA と同じ答え @test(the_charlower_scenario_translated_matches_windows)
 /// - 変える: ctx

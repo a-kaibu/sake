@@ -20,7 +20,6 @@ const API: &str = "IDirectSoundBuffer";
 /// バッファの状態。バッファでなければ扱わない使い方。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでないか、バッファでなければ `End`
 /// - 後: そのバッファの状態
 /// - 失敗: 何も変えない
@@ -31,7 +30,6 @@ fn buffer<'a>(ctx: &'a Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Res
 }
 
 /// # 契約
-/// - 前: なし
 /// - 拒む: DirectSound のオブジェクトでないか、バッファでなければ `End`
 /// - 後: そのバッファの状態を書き換えられる形で返す (自らは変えない)
 /// - 変える: ctx
@@ -45,7 +43,6 @@ fn buffer_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dsound>, api: &'static str, this: u32
 /// バッファの状態と、ゲストのメモリの入口を同時に借りる (ホストへ出力を知らせるため)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 本体のバッファと入口 (自らは変えない)
 /// - 変える: ctx
@@ -61,7 +58,6 @@ fn buffer_env<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Dsound>, api: &'static str, this:
 /// notify・他は E_NOINTERFACE (dsound.golden の buf-qi-*)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 読めない IID・書けない出力先なら `End`
 /// - 後: 実機の行列通りに出力先を埋めて返す
 /// - 変える: ctx
@@ -119,7 +115,6 @@ pub(super) fn query_interface_buffer(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, i
 /// bytes はバッファの大きさ (dsound.golden の buf-caps-flags=0xe8・buf-caps-bytes)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 実機のバッファの能力 (制御に LOCSOFTWARE を足した flags と大きさ) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -138,7 +133,6 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (u32, u32)) 
 /// 再生中なら再生位置に一秒の 1/100 の余地を足したもの。止まっていれば再生位置と同じ。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 再生位置を書く。write は再生中なら少し先、止まっていれば同じ位置 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -165,7 +159,6 @@ pub(super) fn get_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, play, w
 /// GetFormat — 作ったときの形式を写す (dsound.golden の buf-fmt-*)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 作ったときの PCM 形式を size の分だけ書き、written に 18 を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -191,7 +184,6 @@ pub(super) fn get_format(ctx: &mut Ctx<'_, '_, Dsound>, (this, wfx, size, writte
 /// GetStatus — 再生 1・ループ 4。ループでなければ終わりに着くと消える。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 再生 1・ループ 4 の状態を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -213,7 +205,6 @@ pub(super) fn get_status(ctx: &mut Ctx<'_, '_, Dsound>, (this, status): (u32, u3
 /// GetVolume — 音量 (100 分の 1 デシベル)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 音量を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -227,7 +218,6 @@ pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32))
 /// SetVolume — 実機: 0 から -10000。正も -10000 より下も E_INVALIDARG (dsound.golden)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -245,7 +235,6 @@ pub(super) fn set_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, volume): (u32, u3
 /// GetPan — パン。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: パンを書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -259,7 +248,6 @@ pub(super) fn get_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) ->
 /// SetPan — 実機: ±10000 の内。外は E_INVALIDARG (dsound.golden の setpan-over)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -277,7 +265,6 @@ pub(super) fn set_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, pan): (u32, u32)) ->
 /// GetFrequency — 実機: 0 のときは元の rate を返す (dsound.golden の freq-after)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 再生の周波数 (0 なら元の rate) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -291,7 +278,6 @@ pub(super) fn get_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u3
 /// SetFrequency — 実機: 100 から 200000、0 は元に戻す。下も上も外は E_INVALIDARG (dsound.golden)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -328,7 +314,6 @@ pub(super) fn set_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, freq): (u32, u
 /// 範囲の外・あふれ・大きさ 0 は E_INVALIDARG。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
 /// - 後: 範囲を確かめ、折り返すときは二つの部分の番地と長さを書いて DS_OK。範囲の外・あふれ・0 は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -365,7 +350,6 @@ pub(super) fn lock(ctx: &mut Ctx<'_, '_, Dsound>, (this, offset, bytes, p1, b1, 
 /// Unlock — 実機は DS_OK (dsound.golden の unlock-hr)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
@@ -391,7 +375,6 @@ fn sync_playback(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> 
 /// Play — 状態のビット 1 (ループなら 4 も)。位置は時計に錨を下ろして進む。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 再生の錨を現在時刻に据えて DS_OK。ループのビットを覚える @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -434,7 +417,6 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Dsound>, (this, reserved, _priority, fl
 /// Stop — 実機: 止まっていても DS_OK (stop-stopped)。位置は戻らない (pos-after-stop-zero=0)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 再生を止めて位置を保ち DS_OK。止まっていても DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -463,7 +445,6 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<Rep
 /// SetCurrentPosition — 実機: 範囲の外は E_INVALIDARG (setpos-outside)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 範囲の内なら位置を据えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -500,7 +481,6 @@ pub(super) fn set_current_position(ctx: &mut Ctx<'_, '_, Dsound>, (this, pos): (
 /// 装置か記述が NULL なら E_INVALIDARG (dsound.golden の buf-init-*)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: 装置か記述が NULL なら E_INVALIDARG、両方あれば DSERR_ALREADYINITIALIZED @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
@@ -516,7 +496,6 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, ds, desc): (u32, 
 /// Restore — 実機は lost でないバッファでも DS_OK (dsound.golden の buf-restore)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
 /// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: なし
@@ -530,7 +509,6 @@ pub(super) fn restore(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 /// 一次バッファでは PCM 形式を覚えて DS_OK (dsound.golden の prim-setfmt)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: バッファでない DirectSound のオブジェクト、読めない形式、PCM でない形式なら `End`
 /// - 後: NULL は E_INVALIDARG、二次は DSERR_INVALIDCALL、一次は形式を覚えて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx

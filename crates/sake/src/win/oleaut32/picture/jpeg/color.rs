@@ -29,7 +29,6 @@ impl Plane {
     /// (x, y) の標本。平面の外は 0。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 平面の中ならその標本、外なら 0 @test(sake::guests olepicture::the_default_host_matches_windows)
     pub(super) fn at(&self, x: usize, y: usize) -> i32 {
         if x >= self.width {
@@ -88,7 +87,6 @@ const ONE_HALF: i32 = 32768;
 /// 0..=255 に切り詰める (jdmaster.c の sample_range_limit)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 0 未満は 0、255 を超えれば 255、他はそのまま @test(sake::guests olepicture::the_default_host_matches_windows)
 fn clamp(value: i32) -> u8 {
     u8::try_from(value.clamp(0, 255)).unwrap_or(u8::MAX)

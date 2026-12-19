@@ -19,7 +19,6 @@ impl Value {
     /// 値の表の位置。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 値の表の位置 (番号をそのまま。収まらなければ usize::MAX で、どの表の外にもなる) @test(lifted_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
     pub fn index(self) -> usize {
@@ -40,6 +39,7 @@ pub enum Input {
     GsBase,
 }
 
+listed! {
 /// 32 ビットの二項演算。シフトの量は下位 5 ビット。比較は 0 か 1。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Bin {
@@ -72,15 +72,12 @@ pub enum Bin {
     /// 符号なしの 64 ビットの積の上位 32 ビット。
     MulHighU,
 }
+}
 
 impl Bin {
-    /// 全ての演算。
-    pub const ALL: [Bin; 14] = [Bin::Add, Bin::Sub, Bin::And, Bin::Or, Bin::Xor, Bin::Shl, Bin::Shr, Bin::Sar, Bin::Eq, Bin::Ult, Bin::Slt, Bin::Mul, Bin::MulHigh, Bin::MulHighU];
-
     /// 値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 32 ビットの演算の値 (和・差・積は 2^32 を法とし、上位の積は符号つきの 64 ビットの積の上位 32 ビット、シフトの量は下位 5 ビット、比較は 0 か 1) @test(smt_operations_mean_what_eval_computes)
     #[must_use]
     pub const fn apply(self, a: u32, b: u32) -> u32 {
@@ -105,7 +102,6 @@ impl Bin {
     /// 二つの引数を入れ替えても値が変わらないか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 二つの引数を入れ替えても値が変わらないか (和・ビットごとの積と和・排他的和・等しい・積・上位の積) @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub const fn commutes(self) -> bool {
@@ -116,6 +112,7 @@ impl Bin {
     }
 }
 
+listed! {
 /// 単項演算 (32 ビット)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Un {
@@ -124,15 +121,12 @@ pub enum Un {
     /// 上から続く 0 のビットの数 (0 なら 32)。
     Clz,
 }
+}
 
 impl Un {
-    /// 全ての演算。
-    pub const ALL: [Un; 2] = [Un::Ctz, Un::Clz];
-
     /// 値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 下か上から続く 0 のビットの数 (0 なら 32、Wasm の i32.ctz・i32.clz と同じ) @test(smt_operations_mean_what_eval_computes)
     #[must_use]
     pub const fn apply(self, a: u32) -> u32 {
@@ -143,6 +137,7 @@ impl Un {
     }
 }
 
+listed! {
 /// 64 ビットを 32 ビットで割る演算 (`hi:lo` を `divisor` で割る。DIV・IDIV の 32 ビットの形)。割り算が
 /// #DE になる入力 ([`sake_cpu::alu::div`]・[`sake_cpu::alu::idiv`] の誤り) では商と余りは 0、溢れの判定は
 /// 0 で割るときは 0 (0 で割ることは `divisor == 0` で別に問う)。
@@ -161,15 +156,12 @@ pub enum Wide {
     /// 符号つきの商が 32 ビットに収まらなければ 1 (除数が 0 なら 0)。
     OverS,
 }
+}
 
 impl Wide {
-    /// 全ての演算。
-    pub const ALL: [Wide; 6] = [Wide::DivU, Wide::RemU, Wide::DivS, Wide::RemS, Wide::OverU, Wide::OverS];
-
     /// 値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `hi:lo` を `divisor` で割った商・余り (#DE になる入力では 0)、または商が収まらないか (除数が 0 なら 0)。sake-cpu の alu::div・alu::idiv (32 ビット) と同じ @test(smt_operations_mean_what_eval_computes)
     #[must_use]
     pub const fn apply(self, hi: u32, lo: u32, divisor: u32) -> u32 {
@@ -190,7 +182,6 @@ impl Wide {
 /// 真なら 1。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: `condition` が真なら 1、偽なら 0
 const fn bit(condition: bool) -> u32 {
     if condition { 1 } else { 0 }
@@ -333,7 +324,6 @@ impl LazyOp {
     /// 状態の記憶に置く番号 (1 から 18、0 は「遅延していない」)。CF を残す演算は偶数 (下位ビットが 0)、CF を決める演算は奇数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 1 から 18 の番号 (ALL の位置 + 1、CF を残す演算は偶数) @test(lazy_codes_round_trip)
     #[must_use]
     pub const fn code(self) -> u32 {
@@ -354,7 +344,6 @@ impl LazyOp {
     /// 番号 `code` の演算。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 1 から 18 でなければ `None`
     /// - 後: code の逆 @test(lazy_codes_round_trip)
     #[must_use]
@@ -365,7 +354,6 @@ impl LazyOp {
     /// 演算が決める EFLAGS のビット (STATUS、CF を残すなら CF を除く)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: STATUS (CF を残すなら CF を除く) @test(lazy_flags_match_the_reference_alu)
     #[must_use]
     pub const fn defines(self) -> u32 {
@@ -375,7 +363,6 @@ impl LazyOp {
     /// 遅延したフラグを作った EFLAGS: `prior` の決めないビットはそのまま、決めるビットは参照実行器の alu の値。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `prior` の defines の外のビット (常に 1 のビット 1 も `prior` のまま。Wasm の式と同じく足さない) と、sake-cpu の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(lazy_flags_match_the_reference_alu)
     #[must_use]
     pub const fn apply(self, a: u32, b: u32, prior: u32) -> u32 {
@@ -407,7 +394,6 @@ impl Lazy {
     /// 使う値 (a、b、prior の順)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: a、b、prior @test(simplify_is_equivalent_on_random_blocks)
     pub fn values(self) -> impl Iterator<Item = Value> {
         [self.a, self.b, self.prior].into_iter()
@@ -416,7 +402,6 @@ impl Lazy {
     /// 値を `map` で置き換えたもの。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: a、b、prior を `map` で置き換えた遅延したフラグ @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub fn map(self, mut map: impl FnMut(Value) -> Value) -> Lazy {
@@ -486,7 +471,6 @@ impl Block {
     /// 値の定義。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 値の番号が表の外なら `None`
     /// - 後: 値 `value` の定義 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
@@ -497,7 +481,6 @@ impl Block {
     /// 作用と statepoint が使う値 (ブロックの外から見える値)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 作用の番地と書く値、各 statepoint の値と遅延したフラグの値 (ブロックの外から見える値) を、作用の順、次に命令の順で @test(simplify_is_equivalent_on_random_blocks)
     pub fn roots(&self) -> impl Iterator<Item = Value> + '_ {
         let effects = self.effects.iter().flat_map(|effect| effect.operands());
@@ -509,7 +492,6 @@ impl Block {
     /// 決まる)。値の番号の約束が成り立たなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 値が前の値でない値を使うか、読み出しの値の作用が読み出しでないか、同じ作用の値が二つあれば `None`
     /// - 後: 各値が決まる時 (0 は入口、k + 1 は作用 k の後) @test(malformed_blocks_are_refused)
     #[must_use]
@@ -542,7 +524,6 @@ impl Block {
     /// 値の番号の約束が成り立たなければ `None`。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: times と同じ
     /// - 後: 値の番号を決まる時の順 (同じ時なら番号の順) に並べたものと、その時 @test(malformed_blocks_are_refused)
     #[must_use]
@@ -559,7 +540,6 @@ impl Block {
     /// statepoint はその命令までに決まる値だけを使う。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は時 k までに決まる値だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の中で書く作用 (Effect::commits) の後は XMM の欄の書き込みだけで、メモリへの書き込みは範囲の最後に一つまでで、statepoint はその命令の範囲の終わりまでに決まる値だけを使う @test(malformed_blocks_are_refused)
     #[must_use]
     pub fn well_formed(&self) -> bool {
@@ -570,7 +550,6 @@ impl Block {
     /// 呼び出し側から表を受け取らないので、別のブロックの検査結果は使えない。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: well_formed でないブロックは None
     /// - 後: well_formed なブロックについてのみ times と同じ表を返す @test(malformed_blocks_are_refused)
     #[must_use]
@@ -630,7 +609,6 @@ impl Effect {
     /// 使う値 (番地と、書き込みなら書く値)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 番地と、書き込みなら書く値 @test(simplify_is_equivalent_on_random_blocks)
     pub fn operands(self) -> impl Iterator<Item = Value> {
         let used: [Option<Value>; 5] = match self {
@@ -652,7 +630,6 @@ impl Effect {
     /// 値 (`Node::Load(作用の番号)`) を返す作用か (読み出し、XMM の欄の読み出し、整数への変換)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 読み出し・XMM の欄の読み出し・整数への変換なら真 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub const fn yields(self) -> bool {
@@ -666,7 +643,6 @@ impl Effect {
     /// 命令の中でこれより後に置けるのは XMM の欄の書き込みだけ ([`Block::well_formed`])。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 書き込み・広い書き込み・XMM の欄の書き込み・XMM へ書く浮動小数点の作用なら真 @test(malformed_blocks_are_refused)
     #[must_use]
     pub const fn commits(self) -> bool {
@@ -679,7 +655,6 @@ impl Effect {
     /// XMM か MXCSR を読み書きする作用か (それを含むブロックを走らせる呼び出しは、状態の記憶に XMM と MXCSR を写す)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: XMM の欄の読み書きと浮動小数点の作用なら真 @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     #[must_use]
     pub const fn touches_xmm(self) -> bool {
@@ -693,7 +668,6 @@ impl Effect {
     /// 書き込みが実行中のブロックの命令を変えると、最適化の段はその場で命令の後の状態で抜ける。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 書き込みか広い書き込みなら真 @test(malformed_blocks_are_refused)
     #[must_use]
     pub const fn writes_memory(self) -> bool {
@@ -706,7 +680,6 @@ impl Effect {
     /// メモリのアクセスの番地と幅 (例外は `None`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 例外の作用なら `None`
     /// - 後: 読み出しと書き込みの番地と幅 @test(lifted_blocks_and_their_rewrites_match_the_reference)
     #[must_use]
@@ -722,7 +695,6 @@ impl State {
     /// 使う値 (レジスタ、EFLAGS、EIP の順)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: レジスタ (Reg::ALL の順)、EFLAGS、EIP の値 @test(simplify_is_equivalent_on_random_blocks)
     pub fn values(self) -> impl Iterator<Item = Value> {
         self.regs.into_iter().chain([self.flags, self.eip])
@@ -731,7 +703,6 @@ impl State {
     /// 値を `map` で置き換えたもの。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 全ての値を `map` で (values と同じ順に) 置き換えた状態 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub fn map(self, mut map: impl FnMut(Value) -> Value) -> State {

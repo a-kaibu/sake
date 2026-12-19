@@ -16,7 +16,6 @@ use super::surface::Layout;
 /// DIB の画素を置く `len` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
 /// - 後: 確保した 0 の領域の先頭 @test(sake::guests gdibits::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -42,7 +41,6 @@ pub(super) fn release_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, base: Va) -> Result<(
 /// DC のウィンドウ `hwnd` の面の並び (user32 のウィンドウの表)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
 /// - 後: ウィンドウのクライアントの面の並び @test(sake::gui gui::the_gui_scenario_matches_windows)
 /// - 変える: なし
@@ -54,7 +52,6 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
 /// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
 /// - 後: 面の範囲のバイトの写し (面の外は 0) @test(sake::gui gui::the_gui_scenario_matches_windows)
 /// - 変える: なし
@@ -67,7 +64,6 @@ pub(super) fn read_window(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize
 /// ウィンドウ `hwnd` の面を並び `layout` の大きさにして、`draw` で書き、書けたら描いた印を付ける。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
 /// - 後: `draw` が書いた面に描いた印を付けた @test(sake::gui gui::the_gui_scenario_matches_windows)
 /// - 変える: ctx
@@ -85,7 +81,6 @@ pub(super) fn draw_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, layout: Layout
 /// ウィンドウ `hwnd` の面を `draw` で書き換え、書けた (真を返した) ときだけ描いた印を付ける。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: ウィンドウがあり `draw` が真なら描いた印を付けて真、それ以外は偽 @test(sake::guests gdistretch::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない

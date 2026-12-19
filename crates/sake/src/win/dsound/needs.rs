@@ -13,7 +13,6 @@ use super::Dsound;
 /// 音のバッファのデータを置く `len` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
 /// - 後: 確保した領域の先頭 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
@@ -40,7 +39,6 @@ pub(super) fn release_sound(ctx: &mut Ctx<'_, '_, Dsound>, base: Va) -> Result<(
 /// スレッドと、それを起こす印を作る。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 資源かスレッドを作れなければ `Limit`
 /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx

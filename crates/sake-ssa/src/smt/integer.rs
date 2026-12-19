@@ -165,7 +165,6 @@ fn wide(op: Wide, n: &str, d: u32) -> String {
 /// 形が違うか、作用があるか、線形でない値があれば [`Linear`]。
 ///
 /// # 契約
-/// - 前: なし
 /// - 拒む: 形が違えば `Linear::Shape`、作用があれば `Linear::Effects`、線形でない値があれば `Linear::NonLinear`
 /// - 後: 入口の状態を `[0, 2^32)` の整数とし、どこかの statepoint の値が違う場合があるかの QF_LIA の問い。ソルバが unsat と答えれば同値 @test(constant_divisions_become_multiplications)
 pub fn linear_equivalence(a: &Block, b: &Block) -> Result<String, Linear> {

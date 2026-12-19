@@ -15,7 +15,6 @@ impl Unit {
     /// この単位のバイト数 (1 か 2)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: バイト数 @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: なし
     #[must_use]
@@ -26,7 +25,6 @@ impl Unit {
     /// 2 バイトの単位か。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: lead byte と続くバイトの対なら true @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: なし
     #[must_use]
@@ -37,7 +35,6 @@ impl Unit {
     /// 先頭のバイト。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 先頭のバイト @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: なし
     #[must_use]
@@ -48,7 +45,6 @@ impl Unit {
     /// 2 バイト目。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: なし
     /// - 後: 2 バイトの単位ならそのバイト、1 バイトなら `None` @test(sake::guests gdifont::the_default_host_matches_windows)
     /// - 変える: なし
@@ -61,7 +57,6 @@ impl Unit {
 /// cp932 のバイト列を文字の単位に分ける。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: 先頭から、lead byte と続くバイトを 1 単位にした反復子 @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 pub fn units(bytes: &[u8]) -> impl Iterator<Item = Unit> + '_ {
@@ -77,7 +72,6 @@ pub fn units(bytes: &[u8]) -> impl Iterator<Item = Unit> + '_ {
 /// lead byte か (cp932 の 0x81-0x9F と 0xE0-0xFC)。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: lead byte なら true @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::guests gditext::the_default_host_matches_windows)
@@ -90,7 +84,6 @@ pub fn is_lead(byte: u8) -> bool {
 /// 番号のように正しい対を確かめる場面で使う。
 ///
 /// # 契約
-/// - 前: なし
 /// - 後: trail byte の範囲なら true @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::guests gditext::the_default_host_matches_windows)

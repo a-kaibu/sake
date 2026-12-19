@@ -104,7 +104,6 @@ impl Pending {
     /// 時刻 `at` に届く入力を足す (同じ時刻のものは足した順)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 時刻 `at` の入力を、同じ時刻のものの後ろ (足した順) に足す @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self
     pub fn add(&mut self, at: Instant, event: InputEvent) {
@@ -115,7 +114,6 @@ impl Pending {
     /// 時刻 `now` までに届いた一番早い入力を取り出す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 時刻 `now` までに届いた入力が無ければ `None` で何も変えない
     /// - 後: 時刻 `now` までに届いた一番早い入力を取り出す @test(sake::input input::recorded_input_replays_the_same)
     /// - 変える: self
@@ -132,7 +130,6 @@ impl Pending {
     /// 次の入力が届く時刻。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 入力が無ければ `None`
     /// - 後: 次の入力が届く時刻 @test(sake::input input::recorded_input_replays_the_same)
     #[must_use]
@@ -143,7 +140,6 @@ impl Pending {
     /// まだ届けていない入力の数。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: まだ届けていない入力の数 @test(sake::input input::recorded_input_replays_the_same)
     #[must_use]
     pub fn len(&self) -> usize {
@@ -153,7 +149,6 @@ impl Pending {
     /// まだ届けていない入力が無いか。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: まだ届けていない入力が無いか @test(sake::input input::recorded_input_replays_the_same)
     #[must_use]
     pub fn is_empty(&self) -> bool {
@@ -163,7 +158,6 @@ impl Pending {
     /// 届く順の入力。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 届く順 (時刻の順、同じ時刻は足した順) の入力 @test(sake::input input::recorded_input_replays_the_same)
     pub fn iter(&self) -> impl Iterator<Item = &(Instant, InputEvent)> {
         self.0.iter()
@@ -175,7 +169,6 @@ pub trait Input {
     /// 時刻 `now` までに届いた出来事を、届いた順に一つ。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 時刻 `now` までに届いた出来事が無ければ `None`
     /// - 後: 時刻 `now` までに届いた出来事を、届いた順に一つ取り出す @test(the_input_scenario_matches_windows)
     /// - 変える: self
@@ -183,7 +176,6 @@ pub trait Input {
     /// 次の出来事が届く時刻が分かっていれば、その時刻。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: 次の出来事が届く時刻が分からなければ `None`
     /// - 後: 次の出来事が届く時刻 @test(the_input_scenario_matches_windows)
     /// - 変える: self

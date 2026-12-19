@@ -24,7 +24,6 @@ impl Fallback {
     /// 書き出しに使う名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 理由ごとに違う名前 @test(frame_names_are_distinct_and_read_back)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -61,7 +60,6 @@ impl BlockExit {
     /// 書き出しに使う名前。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 理由ごとに違う名前 @test(frame_names_are_distinct_and_read_back)
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -78,7 +76,6 @@ impl BlockExit {
     /// [`BlockExit::ALL`] の中の位置。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: ALL の中のこの理由の位置 @test(block_runs_are_summed_per_entry_and_tier)
     #[must_use]
     pub const fn index(self) -> usize {
@@ -106,7 +103,6 @@ impl Tier {
     /// 書き出しに使う一文字 (`b`・`o`)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: baseline は `b`、最適化の段は `o` @test(any_profile_is_read_back_as_written)
     #[must_use]
     pub const fn letter(self) -> char {
@@ -119,7 +115,6 @@ impl Tier {
     /// 一文字から。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 拒む: `b`・`o` 以外は `None`
     /// - 後: [`Tier::letter`] の逆 @test(any_profile_is_read_back_as_written)
     #[must_use]
@@ -175,7 +170,6 @@ impl Stats {
     /// 名前を付けた数 (sake-bench の表の列とプロファイラーの記録の `stat` が同じ名前を使う)。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: 全ての欄と落ちた理由ごとの回数を、`jit.` か `fallback.` で始まる重ならない名前とともに @test(sake-wasm::differential metered::stats_are_named_once_each)
     #[must_use]
     pub const fn named(&self) -> [(&'static str, u64); 13] {
@@ -215,7 +209,6 @@ impl Fallbacks {
     /// 理由 `why` の回数を一つ足す。
     ///
     /// # 契約
-    /// - 前: なし
     /// - 後: `why` の欄だけが一つ増える (u64 の上限で止まる) @test(sake-wasm::differential cold::fallbacks_count_each_reason_once)
     /// - 変える: self.cold, self.inside, self.short, self.unplaced
     pub fn add(&mut self, why: Fallback) {
