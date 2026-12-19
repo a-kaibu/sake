@@ -27,9 +27,9 @@ fn the_compiler_respects_gate_limit_and_wrapping_addresses() {
     let prefix = compiler.compile(START, &[0x40, 0x41], Some(gate)).unwrap();
     assert_eq!((prefix.stop, prefix.block.insts, prefix.block.end), (Stop::Gate, 1, START + 1));
     let capped = compiler.compile(START, &[0x40; 65], None).unwrap();
-    assert_eq!((capped.stop, capped.block.insts), (Stop::Limit, usize::from(BlockLimit::MAX.get())));
+    assert_eq!((capped.stop, capped.block.insts), (Stop::Limit, BlockLimit::MAX.get()));
     for count in [1u16, 8, 16, 32] {
-        let short = Compiler::default().with_limit(BlockLimit::new(count).unwrap()).compile(START, &[0x40; 65], None).unwrap();
+        let short = Compiler::default().with_limit(BlockLimit::new(usize::from(count)).unwrap()).compile(START, &[0x40; 65], None).unwrap();
         assert_eq!((short.stop, short.block.insts), (Stop::Limit, usize::from(count)), "上限 {count}");
     }
     // add eax,ecx; jmp +0。最初の命令の途中で番地が 0 に戻る。分岐の先は読まない。

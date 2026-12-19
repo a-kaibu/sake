@@ -121,8 +121,8 @@ fn a_long_run_stops_at_the_limit() {
     let mut ram = Ram::new(false);
     // NOP (0x90) を並べる。
     ram.bytes[..0x200].fill(0x90);
-    for count in [1u16, 8, 16, 32, 64] {
-        let limit = BlockLimit::new(count).unwrap();
+    for count in [1u8, 8, 16, 32, 64] {
+        let limit = BlockLimit::new(usize::from(count)).unwrap();
         let block = lift(&mut ram, CODE, None, limit);
         assert_eq!((block.steps.len(), block.stop), (usize::from(count), Stop::Limit), "上限 {count}");
         let ran = eval(&block, &sake_cpu::Cpu::new(CODE), &mut ram).unwrap();

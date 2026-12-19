@@ -148,7 +148,7 @@ impl Gate {
 #[flux_rs::refined_by(n: int)]
 #[flux_rs::invariant(1 <= n && n <= 64)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BlockLimit(#[flux_rs::field(u16[n])] u16);
+pub struct BlockLimit(#[flux_rs::field(usize[n])] usize);
 
 impl BlockLimit {
     /// 一命令だけのブロック。
@@ -161,9 +161,9 @@ impl BlockLimit {
     /// # 契約
     /// - 拒む: 0 か 64 を越えるなら `None` @flux
     /// - 後: 命令 `count` 個までの上限 @flux @test(every_block_limit_holds_in_every_tier)
-    #[flux_rs::sig(fn(count: u16) -> Option<BlockLimit[count]>)]
+    #[flux_rs::sig(fn(count: usize) -> Option<BlockLimit[count]>)]
     #[must_use]
-    pub const fn new(count: u16) -> Option<BlockLimit> {
+    pub const fn new(count: usize) -> Option<BlockLimit> {
         if 1 <= count && count <= 64 { Some(BlockLimit(count)) } else { None }
     }
 
@@ -171,9 +171,9 @@ impl BlockLimit {
     ///
     /// # 契約
     /// - 後: 上限の命令の数 (1 以上 64 以下) @flux @test(every_block_limit_holds_in_every_tier)
-    #[flux_rs::sig(fn(BlockLimit[@n]) -> u16[n])]
+    #[flux_rs::sig(fn(BlockLimit[@n]) -> usize[n])]
     #[must_use]
-    pub const fn get(self) -> u16 {
+    pub const fn get(self) -> usize {
         self.0
     }
 
@@ -184,7 +184,7 @@ impl BlockLimit {
     #[flux_rs::sig(fn(BlockLimit[@n], count: usize) -> bool[count >= n])]
     #[must_use]
     pub fn reached(self, count: usize) -> bool {
-        count >= usize::from(self.0)
+        count >= self.0
     }
 }
 

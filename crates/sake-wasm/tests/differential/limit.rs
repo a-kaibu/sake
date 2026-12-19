@@ -36,7 +36,7 @@ fn every_block_limit_holds_in_every_tier() {
     let code = nop_loop();
     let instructions = 97u32;
     for count in COUNTS {
-        let limit = BlockLimit::new(count).unwrap();
+        let limit = BlockLimit::new(usize::from(count)).unwrap();
         for profile in profiles(limit) {
             let (ram, cpu) = program(&code);
             let mut translator: Jit = Translator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT);
@@ -67,7 +67,7 @@ fn every_block_limit_holds_in_every_tier() {
 #[test]
 fn random_programs_match_the_reference_under_every_block_limit() {
     for count in COUNTS {
-        let limit = BlockLimit::new(count).unwrap();
+        let limit = BlockLimit::new(usize::from(count)).unwrap();
         for profile in profiles(limit) {
             for seed in 0..120u64 {
                 // 場合ごとに別の統括 (同じ番地に別のコードを置くメモリは、世代が同じなので同じメモリに見える)。
