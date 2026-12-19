@@ -236,6 +236,13 @@ jobs:
           fi
       - name: bench
         run: scripts/ci/bench.sh
+      - name: Count exact repeat bodies in the two stock executables
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && github.head_ref == 'dot/stock-wasm-body-census' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' }}
+        run: |
+          python3 -B -m unittest discover -s scripts/ci -p 'wasm-body-census.py'
+          timeout 15s python3 -B scripts/ci/wasm-body-census.py \
+            target/bench/before/target/wasm32-unknown-unknown/release/sake_node.wasm \
+            target/wasm32-unknown-unknown/release/sake_node.wasm
 
   trials:
     # 実ゲームの体験版 (docs/trials.tsv) で、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。
