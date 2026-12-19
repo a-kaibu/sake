@@ -73,7 +73,7 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
 /// # 契約
 /// - 前: なし
 /// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、MF_BYCOMMAND の区切りの ID・16 ビットを超える ID・無いメニューは `Unsupported`
-/// - 後: 何も送らない。MF_BYCOMMAND は ID の最初の項目を消して TRUE、無ければ FALSE。MF_BYPOSITION は範囲の内の位置の項目を消して (ポップアップならサブメニューも入れ子まで壊して) TRUE、範囲の外 (負も) なら FALSE。どちらも最後のエラーは変えない。MF_BYPOSITION のメニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。最上段の項目を消したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::killmenu killmenu::the_default_host_matches_windows)
+/// - 後: 何も送らない。MF_BYCOMMAND は ID の最初の項目を消して TRUE、無ければ FALSE。MF_BYPOSITION は範囲の内の位置の項目を消して (ポップアップならサブメニューも入れ子まで壊して) TRUE、範囲の外 (負も) なら FALSE。どちらも最後のエラーは変えない。MF_BYPOSITION のメニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。最上段の項目を消したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — MF_BYPOSITION のメニューでないハンドルの最後のエラーを書く途中で止まる。メニューは変えない
 fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)) -> Result<Reply, End> {
@@ -109,7 +109,7 @@ fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `menu` をメニューの行に持つウィンドウの並べた長方形が空 @test(sake::killmenu killmenu::the_default_host_matches_windows)
+/// - 後: `menu` をメニューの行に持つウィンドウの並べた長方形が空 @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
     for window in ctx.dll_mut().windows.values_mut() {

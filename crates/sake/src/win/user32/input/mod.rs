@@ -699,7 +699,7 @@ pub fn apply(user: &mut User, process: ProcessId, env: &mut Env<'_>, effect: Eff
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: スレッドの状態があり、その番号が `id` なら真 @test(sake::keyboard keyboard::the_default_host_matches_windows)
+/// - 後: スレッドの状態があり、その番号が `id` なら真 @test(sake::guests keyboard::the_default_host_matches_windows)
 pub(super) fn own_thread_is(core: &crate::win::Core, thread: ThreadId, id: u32) -> bool {
     core.threads.get(&thread).is_some_and(|entry| entry.id == id)
 }

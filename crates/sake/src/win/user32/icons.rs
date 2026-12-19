@@ -127,7 +127,7 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 共有のアイコンでなければ `None`
-/// - 後: そのハンドルを返す LoadIconA(NULL, 番号) の番号 @test(sake::iconerr iconerr::the_default_host_matches_windows)
+/// - 後: そのハンドルを返す LoadIconA(NULL, 番号) の番号 @test(sake::guests iconerr::the_default_host_matches_windows)
 #[must_use]
 pub fn shared_icon(handle: Hcursor) -> Option<u32> {
     let mut next = FIRST_SHARED;

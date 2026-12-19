@@ -80,7 +80,7 @@ fn read_record(mem: &mut abi::Batch<'_, '_>, at: u32) -> Result<ExceptionRecord,
 /// # 契約
 /// - 前: なし
 /// - 拒む: メモリを扱えなければ `End`
-/// - 後: 番号 `code`、フラグ `flags` の続けられない印、アドレスがこの関数の本体の中 (入口から RAISE_SITE)、引数が `arguments` の先頭の `count` 個 (15 まで、NULL なら無し) の記録を配る。引数を読めなければアクセス違反 @test(the_seh_scenario_matches_windows)
+/// - 後: 番号 `code`、フラグ `flags` の続けられない印、アドレスがこの関数の本体の中 (入口から RAISE_SITE)、引数が `arguments` の先頭の `count` 個 (15 まで、NULL なら無し) の記録を配る。引数を読めなければアクセス違反 @test(sake::guests seh::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, arguments): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -101,7 +101,7 @@ fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, argumen
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 巻き戻しを求める (行き先・記録・戻す値) @test(the_seh_scenario_matches_windows)
+/// - 後: 巻き戻しを求める (行き先・記録・戻す値) @test(sake::guests seh::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn rtl_unwind(_: &mut Ctx<'_, '_, Kernel32>, (target, _, record, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -128,7 +128,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 例外なら呼び出し元へ戻る所の CONTEXT で配る。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す。渡された記録が読めなければ読み込み、書けなければ書き込みの access violation を上げる @test(the_seh_scenario_matches_windows) @test(unwinding_with_a_read_only_record_keeps_the_runtime_whole)
+    /// - 後: 例外なら呼び出し元へ戻る所の CONTEXT で配る。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す。渡された記録が読めなければ読み込み、書けなければ書き込みの access violation を上げる @test(sake::guests seh::the_default_host_matches_windows) @test(unwinding_with_a_read_only_record_keeps_the_runtime_whole)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn seh(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, request: Request) -> Result<(), End> {
@@ -182,7 +182,7 @@ impl Windows {
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 行き先 (行き先が無い巻き戻しは連なりの終わり) に着けば CONTEXT で続ける (底の巻き戻しは元の例外の番号で終える)。行き先がある巻き戻しで連なりが終われば記録の番号でプロセスを終える。行き先より外の登録なら STATUS_INVALID_UNWIND_TARGET、スタックの外の登録なら STATUS_BAD_STACK を上げる。入れ子の登録と底の登録はその場で答えて外し、他はハンドラを呼ぶ @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 行き先 (行き先が無い巻き戻しは連なりの終わり) に着けば CONTEXT で続ける (底の巻き戻しは元の例外の番号で終える)。行き先がある巻き戻しで連なりが終われば記録の番号でプロセスを終える。行き先より外の登録なら STATUS_INVALID_UNWIND_TARGET、スタックの外の登録なら STATUS_BAD_STACK を上げる。入れ子の登録と底の登録はその場で答えて外し、他はハンドラを呼ぶ @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn unwind_from(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, start: u32) -> Result<(), End> {
@@ -245,7 +245,7 @@ impl Windows {
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 探し続けるなら呼んだ登録、衝突なら配送の文脈の登録を外して次から巻き戻す。他の答えは STATUS_INVALID_DISPOSITION を上げる @test(the_seh_scenario_matches_windows)
+    /// - 後: 探し続けるなら呼んだ登録、衝突なら配送の文脈の登録を外して次から巻き戻す。他の答えは STATUS_INVALID_DISPOSITION を上げる @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn unwind_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, disposition: Disposition) -> Result<(), End> {

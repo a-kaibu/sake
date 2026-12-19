@@ -55,7 +55,7 @@ const QUESTION_RANGES: [(u16, u16); 2] = [(0x3040, 0x30FF), (0x4E00, 0x9FFF)];
 /// # 契約
 /// - 前: なし
 /// - 拒む: 932 で CP932 として正しくない名前は `None`
-/// - 後: 1252 はバイトごとの表の文字、932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ文字 @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
+/// - 後: 1252 はバイトごとの表の文字、932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ文字 @test(sake::guests insertmenu::the_default_host_matches_windows)
 fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     match code_page {
         CodePage::Western => Some(bytes.iter().map(|&byte| western_unit(byte)).collect()),
@@ -68,7 +68,7 @@ fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 1252 の表に無く [`QUESTION_RANGES`] にも無い文字、932 で最も近い文字にもできない文字は `None`
-/// - 後: 1252 は表の文字、かな・漢字は `?`。932 は WideCharToMultiByte(932, 0) と同じバイト @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
+/// - 後: 1252 は表の文字、かな・漢字は `?`。932 は WideCharToMultiByte(932, 0) と同じバイト @test(sake::guests insertmenu::the_default_host_matches_windows)
 fn narrow(text: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     match code_page {
         CodePage::Western => text
@@ -83,7 +83,7 @@ fn narrow(text: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: どれかのウィンドウのメニューのハンドルなら `true` @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
+/// - 後: どれかのウィンドウのメニューのハンドルなら `true` @test(sake::guests insertmenu::the_default_host_matches_windows)
 fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
     ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
 }
@@ -91,7 +91,7 @@ fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組、MIIM_ID | MIIM_TYPE の他の欄、MFT_STRING の他の種類、16 ビットを超える番号、NULL・読めない・長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
-/// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後)、位置の前 (範囲の外なら最後) に、名前 (cch は見ない) と番号の項目を足して TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
+/// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後)、位置の前 (範囲の外なら最後) に、名前 (cch は見ない) と番号の項目を足して TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests insertmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる。メニューは変えない
 fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -138,7 +138,7 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
 /// # 契約
 /// - 前: なし
 /// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、メニューでないハンドル、16 ビットを超える番号、NULL の入れ物と 0 でない大きさ、負の大きさ、[`narrow`] の拒む名前、kome の失敗なら `End`
-/// - 後: 大きさ 0 なら何も書かずに名前の ANSI のバイトの数。他は大きさ - 1 バイトまでの名前と NUL を書いて書いたバイトの数 (最後のエラーは変えない)。無い番号と範囲の外の位置は入れ物の初めに NUL を書いて 0 と ERROR_MENU_ITEM_NOT_FOUND。書けなければ access violation @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
+/// - 後: 大きさ 0 なら何も書かずに名前の ANSI のバイトの数。他は大きさ - 1 バイトまでの名前と NUL を書いて書いたバイトの数 (最後のエラーは変えない)。無い番号と範囲の外の位置は入れ物の初めに NUL を書いて 0 と ERROR_MENU_ITEM_NOT_FOUND。書けなければ access violation @test(sake::guests insertmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {

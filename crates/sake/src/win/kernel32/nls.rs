@@ -59,7 +59,7 @@ fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 既定の地域 (最後のエラーは変えない) @test(sake::lcdump lcdump::the_default_host_matches_windows)
+/// - 後: 既定の地域 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
@@ -69,7 +69,7 @@ fn default_lcid(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(sake::lcdump lcdump::the_default_host_matches_windows)
+/// - 後: 既定の地域の言語 (最後のエラーは変えない) @test(sake::guests lcdump::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
@@ -81,7 +81,7 @@ fn get_system_default_lang_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: 英語 (米国)・日本語 (日本)・既定でない地域、測っていない種類、数で返せない種類、日本語の設定での画面の言語で変わる名前、測っていない形の問い合わせ (無い種類や最後のエラーを 0 にする名前の、長さだけ・足りない場所・数で)、書けない場所は `Unsupported`
-/// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD の数を書いて 4。無い種類は 0 と ERROR_INVALID_FLAGS。英語の地域の表示の名前は書いた後で最後のエラーを 0 にする @test(sake::nls nls::the_default_host_matches_windows) @test(sake::lcdump lcdump::the_default_host_matches_windows)
+/// - 後: 長さ 0 なら 0 で終わる文字列の長さ、足りれば書いてその長さ、足りなければ (文字列は入るだけ書いて) 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER は DWORD の数を書いて 4。無い種類は 0 と ERROR_INVALID_FLAGS。英語の地域の表示の名前は書いた後で最後のエラーを 0 にする @test(sake::guests nls::the_default_host_matches_windows) @test(sake::guests lcdump::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
 fn get_locale_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, out, len): (u32, u32, u32, u32)) -> Result<Reply, End> {

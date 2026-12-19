@@ -176,7 +176,7 @@ fn missing_test(repo: &mut Repo) {
 
 /// 自己試験: まだある規則を消したことにする。
 fn live_rule(repo: &mut Repo) {
-    repo.edit(GUARDS, |text| format!("{text}\n[[guard]]\nreplaces = \"dup\"\nkeeps = \"x\"\ntests = [\"sake::tickcount tickcount::the_default_host_matches_windows\"]\n"));
+    repo.edit(GUARDS, |text| format!("{text}\n[[guard]]\nreplaces = \"dup\"\nkeeps = \"x\"\ntests = [\"sake::guests tickcount::the_default_host_matches_windows\"]\n"));
 }
 
 /// 規則: Pin の凍結。

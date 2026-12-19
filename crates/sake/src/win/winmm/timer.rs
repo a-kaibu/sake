@@ -78,7 +78,7 @@ pub struct Timers {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: kome の時刻のミリ秒 (32 ビットで回る。最後のエラーは変えない) @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: kome の時刻のミリ秒 (32 ビットで回る。最後のエラーは変えない) @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
 fn time_get_time(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(millis(ctx.now())))
@@ -114,7 +114,7 @@ const TIMECAPS_LEN: u32 = 8;
 /// # 契約
 /// - 前: なし
 /// - 拒む: 書けない (NULL でない) 入れ物は `Unsupported`
-/// - 後: 大きさが TIMECAPS (8) 以上なら最初の 8 バイトに 1 と 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない @test(sake::timecaps timecaps::the_default_host_matches_windows)
+/// - 後: 大きさが TIMECAPS (8) 以上なら最初の 8 バイトに 1 と 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない @test(sake::guests timecaps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> Result<Reply, End> {
@@ -134,7 +134,7 @@ fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, u32)) -> R
 /// # 契約
 /// - 前: なし
 /// - 拒む: 足すと 2^32 になれば `None`
-/// - 後: 今の要求の数 + 1 @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: 今の要求の数 + 1 @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
 fn requested_count(timers: &Timers, period: u32) -> Option<u32> {
     timers.periods.get(&period).copied().unwrap_or(0).checked_add(1)
@@ -145,7 +145,7 @@ fn requested_count(timers: &Timers, period: u32) -> Option<u32> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 同じ分解能を 2^32 回要求すれば `Unsupported`
-/// - 後: 1 から 1000000 なら要求を数えて TIMERR_NOERROR、範囲の外は TIMERR_NOCANDO @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: 1 から 1000000 なら要求を数えて TIMERR_NOERROR、範囲の外は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
@@ -162,7 +162,7 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: 同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Reply, End> {
@@ -182,7 +182,7 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE と TIME_KILL_SYNCHRONOUS は止める
-/// - 後: 期限 `delay` (1 から 1000000 ミリ秒) の後に時計のスレッドが手続きを呼ぶ時計の番号 (0 でない)。範囲の外の期限は 0 (分解能は見ない) @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: 期限 `delay` (1 から 1000000 ミリ秒) の後に時計のスレッドが手続きを呼ぶ時計の番号 (0 でない)。範囲の外の期限は 0 (分解能は見ない) @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 時計のスレッドを作る途中で止まる
 fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -213,7 +213,7 @@ fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, u
 /// # 契約
 /// - 前: 時計のスレッドはまだ無い @caller
 /// - 拒む: 資源を作れなければ `Limit`
-/// - 後: 時計のスレッドとそれを起こす資源を覚え、資源を返す @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: 時計のスレッドとそれを起こす資源を覚え、資源を返す @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
 fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
@@ -227,7 +227,7 @@ fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 時計 `id` があれば消して TIMERR_NOERROR、時計のスレッドを作った後の 0 は TIMERR_NOERROR、他は TIMERR_NOCANDO @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: 時計 `id` があれば消して TIMERR_NOERROR、時計のスレッドを作った後の 0 は TIMERR_NOERROR、他は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (u32,)) -> Result<Reply, End> {
@@ -243,7 +243,7 @@ fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (u32,)) -> Result<Reply,
 /// # 契約
 /// - 前: `thread` は時計のスレッド @caller
 /// - 拒む: 時計のスレッドでなければ `state` の失敗
-/// - 後: 手続きの呼び出しか待ち @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: 手続きの呼び出しか待ち @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 待ちを登録する途中で止まる
 pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
@@ -256,7 +256,7 @@ pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId) ->
 /// # 契約
 /// - 前: 文脈のスレッドは時計のスレッド @caller
 /// - 拒む: 時計のスレッドでなければ `state` の失敗
-/// - 後: 手続きの呼び出しか待ち @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: 手続きの呼び出しか待ち @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを登録する途中で止まる
 fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {

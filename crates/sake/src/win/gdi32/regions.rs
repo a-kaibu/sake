@@ -85,7 +85,7 @@ fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, region: Region) 
 /// # 契約
 /// - 前: なし
 /// - 拒む: ハンドルの番号が尽きたら `End`
-/// - 後: 楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域 (ハンドルはできる)。幅と高さが 1 から 16 なら実機で測った行ごとの区間 @test(sake::gdiellrgn gdiellrgn::the_gdiellrgn_scenario_matches_windows)
+/// - 後: 楕円の領域を作ってハンドルを返す。幅か高さが 0 なら空の領域 (ハンドルはできる)。幅と高さが 1 から 16 なら実機で測った行ごとの区間 @test(sake::guests gdiellrgn::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32, u32)) -> Result<Reply, End> {

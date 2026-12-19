@@ -104,7 +104,7 @@ fn length_of(mem: &mut abi::Batch<'_, '_>, text: u32) -> Result<u32, MemFault> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: メモリの経路の障害なら `End`
-/// - 後: 写し終えれば `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::lstr lstr::the_default_host_matches_windows)
+/// - 後: 写し終えれば `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中で止まる
 fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<Reply, End> {
@@ -117,7 +117,7 @@ fn lstrcpy_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from): (u32, u32)) -> Result<
 /// # 契約
 /// - 前: なし
 /// - 拒む: メモリの経路の障害なら `End`
-/// - 後: `count` (符号なし) が 0 なら何もせずに `to`。他は読み元のバイトを読んでは、0 でなく残りが 2 以上の間写し、0 を書いて `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::lstr lstr::the_default_host_matches_windows)
+/// - 後: `count` (符号なし) が 0 なら何もせずに `to`。他は読み元のバイトを読んでは、0 でなく残りが 2 以上の間写し、0 を書いて `to`。読めない・書けないアドレスに着けば、そこまでを書いて 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中で止まる
 fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (u32, u32, u32)) -> Result<Reply, End> {
@@ -130,7 +130,7 @@ fn lstrcpyn_a(ctx: &mut Ctx<'_, '_, Kernel32>, (to, from, count): (u32, u32, u32
 /// # 契約
 /// - 前: なし
 /// - 拒む: メモリの経路の障害なら `End`
-/// - 後: 終わりの 0 を含めないバイトの数。NULL か、終わりまでに読めないアドレスがあれば 0 (最後のエラーは変えない) @test(sake::lstr lstr::the_default_host_matches_windows)
+/// - 後: 終わりの 0 を含めないバイトの数。NULL か、終わりまでに読めないアドレスがあれば 0 (最後のエラーは変えない) @test(sake::guests lstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
 fn lstrlen_a(ctx: &mut Ctx<'_, '_, Kernel32>, (text,): (u32,)) -> Result<Reply, End> {

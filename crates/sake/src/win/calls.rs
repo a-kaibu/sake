@@ -50,7 +50,7 @@ impl Windows {
     /// # 契約
     /// - 前: `thread` は境界の入口 `addr` で止まったスレッド @caller
     /// - 拒む: スレッドの状態が無い、無い import の入口、表に無い入口、または関数の処理・戻し・例外を扱えなければ `End`
-    /// - 後: 入口でない番地なら access violation。スレッドの戻り先なら (最初のスレッドは ExitProcess と同じに) スレッドを終える。知らせの入口なら知らせる関数を呼ぶ。呼び戻しの戻り先なら続きを扱う。関数なら引数を読んで処理し、その答えを反映する @test(sake::threadexit threadexit::the_default_host_matches_windows)
+    /// - 後: 入口でない番地なら access violation。スレッドの戻り先なら (最初のスレッドは ExitProcess と同じに) スレッドを終える。知らせの入口なら知らせる関数を呼ぶ。呼び戻しの戻り先なら続きを扱う。関数なら引数を読んで処理し、その答えを反映する @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 関数の処理の途中で止まる。止めた実行は再開しない @test(an_unmappable_host_failure_stops_the_run)
     /// - 順序: 引数を読んでから関数を処理し、その答えを反映する @test(a_built_program_calls_functions_in_order)
@@ -164,7 +164,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、待っていない、待ちの種類と結果が合わない、または続きを扱えなければ `End`
-    /// - 後: 待ちの種類ごとに結果を扱い (待機の値、mutex、クリティカルセクション、音、メッセージ、読み書きの結果と最後のエラー)、関数から戻す @test(sake::mutex mutex::the_default_host_matches_windows) @test(sake::critsec critsec::the_default_host_matches_windows)
+    /// - 後: 待ちの種類ごとに結果を扱い (待機の値、mutex、クリティカルセクション、音、メッセージ、読み書きの結果と最後のエラー)、関数から戻す @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests critsec::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 待ちを取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn wait_done(&mut self, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
@@ -281,10 +281,10 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 知らないスレッド、記録が無い、または資源を手放せなければ `End`
-    /// - 後: 捨てたスレッドなら何もしない。そうでなければ待ちの資源 (読み書き、クリティカルセクション、mutex) を片付け、プロセスが生きていればスタック・スレッド環境・TLS・追加の欄・通知の資源を手放し、記録に終了コードを書く @test(sake::threadexit threadexit::the_default_host_matches_windows)
+    /// - 後: 捨てたスレッドなら何もしない。そうでなければ待ちの資源 (読み書き、クリティカルセクション、mutex) を片付け、プロセスが生きていればスタック・スレッド環境・TLS・追加の欄・通知の資源を手放し、記録に終了コードを書く @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 状態を外した後で手放す途中で止まる @test(a_thread_limit_leaves_the_guest_waiting_for_nobody)
-    /// - 順序: 待ちの資源を片付けてから領域を手放し、最後に記録を書く @test(sake::threadexit threadexit::the_default_host_matches_windows)
+    /// - 順序: 待ちの資源を片付けてから領域を手放し、最後に記録を書く @test(sake::guests threadexit::the_default_host_matches_windows)
     pub fn thread_exited(&mut self, env: &mut Env<'_>, thread: ThreadId, code: ExitCode) -> Result<(), End> {
         if self.core.records.take_discarded(thread) {
             return Ok(());
@@ -333,7 +333,7 @@ impl Windows {
     /// # 契約
     /// - 前: `last` は [`records::Records`] が記録を消したときに返した資源 @caller
     /// - 拒む: 終了の資源を手放せなければ `End`
-    /// - 後: `last` があってプロセスが生きていれば、それを手放す @test(sake::threadexit threadexit::the_default_host_matches_windows)
+    /// - 後: `last` があってプロセスが生きていれば、それを手放す @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 手放す途中で止まる
     pub(super) fn release_exit(&self, env: &mut Env<'_>, last: Option<ObjectId>) -> Result<(), End> {
@@ -372,7 +372,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: スレッドが残っていれば `End` (他は全て片付けた後)
-    /// - 後: 終了コードを覚え、ハンドル・ホストの資源・記録・領域・転送・クリティカルセクションを全て片付ける @test(sake::process process::the_default_host_matches_windows)
+    /// - 後: 終了コードを覚え、ハンドル・ホストの資源・記録・領域・転送・クリティカルセクションを全て片付ける @test(sake::guests process::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 片付けた後でスレッドが残っていると分かる @test(cancelling_anywhere_returns_every_host_file)
     pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {

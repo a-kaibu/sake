@@ -42,7 +42,7 @@ impl Gdi {
     /// # 契約
     /// - 前: なし
     /// - 拒む: DC でなければ `None` で何も変えない
-    /// - 後: DC なら状態を積んで深さを返す @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+    /// - 後: DC なら状態を積んで深さを返す @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: self.objects
     pub fn save_dc(&mut self, handle: Hgdi) -> Option<u32> {
         let dc = self.dc_object_mut(handle)?;
@@ -58,7 +58,7 @@ impl Gdi {
     /// # 契約
     /// - 前: なし
     /// - 拒む: DC でなければ `None`、戻す先が無ければ `Some(false)` で何も変えない
-    /// - 後: 戻せれば状態を戻して `Some(true)` @test(sake::gditext gditext::the_gditext_scenario_matches_windows) @test(saved_states_restore_bitmap_owner)
+    /// - 後: 戻せれば状態を戻して `Some(true)` @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
     /// - 変える: self.objects
     pub fn restore_dc(&mut self, handle: Hgdi, level: i32) -> Option<bool> {
         let Some(Object::Dc(dc)) = self.objects.get(&handle) else { return None };

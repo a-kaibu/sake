@@ -55,7 +55,7 @@ enum Target {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 誤りのある名前、途中の無い道筋、実行ファイルでない在るファイル、版の情報が一つの言語の一つでない実行ファイル、壊れた資源は `api` の `Unsupported`
-/// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND の `Fail` @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND の `Fail` @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前と資源を読む途中で止まる (ゲストのメモリは読むだけ)
 fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Result<Target, End> {
@@ -105,7 +105,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Resul
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `len` の 2 倍 + 4 (len が 65535 以下ならあふれない) @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 後: `len` の 2 倍 + 4 (len が 65535 以下ならあふれない) @test(sake::guests krkrpaths::the_default_host_matches_windows)
 const fn full_size(len: u32) -> u32 {
     len.saturating_mul(2).saturating_add(4)
 }
@@ -113,7 +113,7 @@ const fn full_size(len: u32) -> u32 {
 /// # 契約
 /// - 前: なし
 /// - 拒む: `target` の拒むファイル、書けないハンドルの出力は `Unsupported`
-/// - 後: ハンドルの出力に 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 後: ハンドルの出力に 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを書いた後で最後のエラーを書く途中で止まる
 fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
@@ -138,7 +138,7 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 /// # 契約
 /// - 前: なし
 /// - 拒む: `target` の拒むファイル、無いファイル、資源より大きく全ての大きさと違う入れ物、書けない入れ物は `Unsupported`
-/// - 後: 入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0。資源より小さければ何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 後: 入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0。資源より小さければ何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した後で最後のエラーを書く途中で止まる
 fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -284,7 +284,7 @@ const SUB_LIMIT: usize = 259;
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL の入れ物か道筋、ASCII でない道筋、"FE2X" の印の無い入れ物、壊れた木、空か ASCII でない文字の値、読めないか書けない場所は `Unsupported`
-/// - 後: 見つかれば値の位置 (文字の値は ANSI の写しを書いたその位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 後: 見つかれば値の位置 (文字の値は ANSI の写しを書いたその位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写しと出力を書いた後で最後のエラーを書く途中で止まる
 fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (u32, u32, u32, u32)) -> Result<Reply, End> {

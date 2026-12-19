@@ -79,10 +79,10 @@ pub struct Placed {
 /// # 契約
 /// - 前: `image` は読んだ PE のイメージ @caller
 /// - 拒む: 置けない (基底を選べない、`bind` が失敗する、場所がイメージの外、実体を作れない・覚えられない、写せない) なら `End`
-/// - 後: 選んだ基底へ再配置と import の束ねを施した内容を、ページの置き方の並びごとに写して置き、基底と、書き換えた書き込めるページを返す。書き込める節の他のページは書くまでの写し。以後は写したマッピングだけが実体を生かす @test(sake::image image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows) @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+/// - 後: 選んだ基底へ再配置と import の束ねを施した内容を、ページの置き方の並びごとに写して置き、基底と、書き換えた書き込めるページを返す。書き込める節の他のページは書くまでの写し。以後は写したマッピングだけが実体を生かす @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 実体を作ってから一部のページを写した後で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
-/// - 順序: 再配置、import の束ね、実体への写し、ページの写し、実体の手放しの順 @test(sake::image image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
+/// - 順序: 再配置、import の束ね、実体への写し、ページの写し、実体の手放しの順 @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
 pub fn place(
     env: &mut Env<'_>,
     process: ProcessId,

@@ -13,7 +13,7 @@ use super::{Hwnd, User};
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC を作れなければ `Limit(Objects)`
-/// - 後: 新しいウィンドウの DC @test(sake::owndc owndc::the_default_host_matches_windows)
+/// - 後: 新しいウィンドウの DC @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Hgdi, End> {
@@ -26,7 +26,7 @@ pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region)
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC を作れなければ `Limit(Objects)`
-/// - 後: 新しい画面の DC @test(sake::screen screen::the_default_host_matches_windows)
+/// - 後: 新しい画面の DC @test(sake::guests screen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, User>) -> Result<Hgdi, End> {
@@ -38,7 +38,7 @@ pub(super) fn screen_dc(ctx: &mut Ctx<'_, '_, User>) -> Result<Hgdi, End> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: gdi32 の画面の DC なら真 @test(sake::screen screen::the_default_host_matches_windows)
+/// - 後: gdi32 の画面の DC なら真 @test(sake::guests screen::the_default_host_matches_windows)
 pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
     ctx.view().gdi32.is_screen(dc)
 }
@@ -47,7 +47,7 @@ pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: DC が無い。あって消したなら真 @test(sake::owndc owndc::the_default_host_matches_windows)
+/// - 後: DC が無い。あって消したなら真 @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 #[must_use]
 pub(super) fn remove_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) -> bool {
@@ -60,7 +60,7 @@ pub(super) fn remove_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) -> bool {
 /// # 契約
 /// - 前: なし
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
-/// - 後: DC の描ける範囲が `system` @test(sake::owndc owndc::the_default_host_matches_windows)
+/// - 後: DC の描ける範囲が `system` @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, system: Region) -> Result<(), End> {
@@ -118,7 +118,7 @@ pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::atoms::
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`crate::win::gdi32::erase_background`] の拒むもの
-/// - 後: [`crate::win::gdi32::erase_background`] と同じ @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 後: [`crate::win::gdi32::erase_background`] と同じ @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`crate::win::gdi32::erase_background`] に従う
 pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {

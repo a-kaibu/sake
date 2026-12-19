@@ -48,7 +48,7 @@ fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (u32, u32, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: Windows と形の違う確保やイメージの書き込めるページを問う
-/// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、NULL でない書けない受け取り先なら NOACCESS を付けて 0。そうでなければ答えを (NULL なら書かずに) 28 (最後のエラーは変えない) @test(sake::vquery vquery::the_default_host_matches_windows)
+/// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、NULL でない書けない受け取り先なら NOACCESS を付けて 0。そうでなければ答えを (NULL なら書かずに) 28 (最後のエラーは変えない) @test(sake::guests vquery::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u32, u32)) -> Result<Reply, End> {
@@ -71,7 +71,7 @@ fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u3
 /// - 拒む: 権限を変える途中やメモリの操作の失敗なら `End`
 /// - 後: 権限を変えて受け取り先に前の権限を書き TRUE。できなければ最後のエラーを付けて FALSE
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::vquery vquery::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
 fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     match needs::virtual_protect(ctx, addr, size, protect)? {

@@ -12,7 +12,7 @@ use super::Ole32;
 /// # 契約
 /// - 前: なし
 /// - 拒む: 動かせるブロックでない手、捨てたブロックなら `End`
-/// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
 pub(super) fn moveable_contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
@@ -26,7 +26,7 @@ pub(super) fn moveable_contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str,
 /// # 契約
 /// - 前: なし
 /// - 拒む: 動かせるブロックでない手なら `End`
-/// - 後: ブロックを解放した。最後のエラーは変えない @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: ブロックを解放した。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確かめた後で解放の途中で止まる
 pub(super) fn free_moveable(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(), End> {

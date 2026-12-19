@@ -31,7 +31,7 @@ const MAX_NAME: usize = 260;
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 終わりが "." ならそれを外した小文字の名前 (拡張子を足さない)、そうでなければ [`file_name`] の名前 @test(sake::modules modules::the_default_host_matches_windows)
+/// - 後: 終わりが "." ならそれを外した小文字の名前 (拡張子を足さない)、そうでなければ [`file_name`] の名前 @test(sake::guests modules::the_default_host_matches_windows)
 pub(in crate::win) fn compared(name: &str) -> String {
     match name.strip_suffix('.') {
         Some(bare) => bare.to_ascii_lowercase(),
@@ -45,7 +45,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: パスを含む名前と、一度も読み込んでいない互換層が作る DLL の名前は `Unsupported`
-    /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ `None` @test(sake::modules modules::the_default_host_matches_windows)
+    /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
     pub(in crate::win) fn module_named(&mut self, env: &mut Env<'_>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
@@ -78,7 +78,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 最後のエラーを書けなければ失敗
-    /// - 後: 見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::modules modules::the_default_host_matches_windows)
+    /// - 後: 見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
     pub(in crate::win) fn module_reply(&self, env: &mut Env<'_>, at: At, found: Option<u32>) -> Result<Reply, End> {
@@ -93,7 +93,7 @@ impl Windows {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: どれかの表に `module` の関数があれば true @test(sake::modules modules::the_default_host_matches_windows)
+/// - 後: どれかの表に `module` の関数があれば true @test(sake::guests modules::the_default_host_matches_windows)
 pub(in crate::win) fn served(module: &str) -> bool {
     crate::win::api::TABLES.iter().flat_map(|apis| apis.iter()).any(|spec| spec.module == module)
 }
@@ -102,7 +102,7 @@ pub(in crate::win) fn served(module: &str) -> bool {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 終わりの ".dll" を外した名前。無ければそのまま @test(sake::modules modules::the_default_host_matches_windows)
+/// - 後: 終わりの ".dll" を外した名前。無ければそのまま @test(sake::guests modules::the_default_host_matches_windows)
 pub(in crate::win) fn module_stem(name: &str) -> &str {
     name.strip_suffix(".dll").unwrap_or(name)
 }
@@ -112,7 +112,7 @@ pub(in crate::win) fn module_stem(name: &str) -> &str {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 名前が読めなければ例外。260 バイトを超える名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
-/// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::modules modules::the_default_host_matches_windows) @test(sake::dynamic dynamic::the_default_host_matches_windows)
+/// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
 fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
@@ -141,7 +141,7 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// # 契約
 /// - 前: なし
 /// - 拒む: 名前が読めなければ例外。260 文字を超える名前、ASCII でない名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
-/// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::modules modules::the_default_host_matches_windows)
+/// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
 fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {

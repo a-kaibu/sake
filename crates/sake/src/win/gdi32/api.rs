@@ -232,7 +232,7 @@ fn insert_dib(ctx: &mut Ctx<'_, '_, Gdi>, dib: Dib) -> Result<Hgdi, End> {
 /// # 契約
 /// - 前: `bgr` は `width * height * 3` バイト @caller
 /// - 拒む: 幅か高さが 0 か大きすぎる、画素の数が合わない、書けなければ `End`。場所やオブジェクトが尽きれば `Limit`
-/// - 後: 画素を下の行から書いた DIB のビットマップのハンドル @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 画素を下の行から書いた DIB のビットマップのハンドル @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保した後で書けなければ確保を戻してから止まる
 pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: u32, height: u32, bgr: &[u8]) -> Result<Hgdi, End> {
@@ -262,7 +262,7 @@ pub(crate) fn picture_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, width: 
 /// # 契約
 /// - 前: なし
 /// - 拒む: DIB のビットマップでない、または DC に選んであれば `End`
-/// - 後: ビットマップを外し、画素のメモリを解放する @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: ビットマップを外し、画素のメモリを解放する @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外した後で解放の途中で止まる
 pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(), End> {
@@ -281,7 +281,7 @@ pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: 
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でない (フォントを NULL の DC に選ぶ他)、選べないハンドル (作ったパレット・色空間を含む)、選んだまま消したペン、別の DC に選んであるビットマップ、ウィンドウの DC へのビットマップなら `End`
-/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシ・ペン・フォントなら DC のブラシ・ペン・フォントを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN、フォントは初め SYSTEM_FONT。最後のエラーは変えない)。消したフォントは選ばずに NULL、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE で NULL、DeleteDC で消した DC なら ERROR_INVALID_PARAMETER で NULL、標準のパレットは ERROR_INVALID_FUNCTION で NULL @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(sake::fontselect fontselect::the_default_host_matches_windows)
+/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシ・ペン・フォントなら DC のブラシ・ペン・フォントを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN、フォントは初め SYSTEM_FONT。最後のエラーは変えない)。消したフォントは選ばずに NULL、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE で NULL、DeleteDC で消した DC なら ERROR_INVALID_PARAMETER で NULL、標準のパレットは ERROR_INVALID_FUNCTION で NULL @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 新しいビットマップを予約してから保存中でない前のものを放す
@@ -329,7 +329,7 @@ fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC のハンドル、DC に選んであるビットマップかブラシかパレット、標準でない色空間なら `End`
-/// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消したもの (GetObjectType は OBJ_FONT のまま、選べない) にして TRUE、無いハンドル、選んだまま消したペン、消したフォントなら FALSE (最後のエラーは変えない)。DC に選んであるペンは選んだまま消したものにして TRUE。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows) @test(sake::fontselect fontselect::the_default_host_matches_windows)
+/// - 後: 標準のオブジェクトなら消さずに TRUE、作ったフォントは消したもの (GetObjectType は OBJ_FONT のまま、選べない) にして TRUE、無いハンドル、選んだまま消したペン、消したフォントなら FALSE (最後のエラーは変えない)。DC に選んであるペンは選んだまま消したものにして TRUE。他は消して、DIB ならそのメモリを解放して TRUE @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(the_fonts_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを消した後でメモリの解放が止まる
 /// - 順序: オブジェクトを消してからメモリを解放する
@@ -472,7 +472,7 @@ fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32
 /// # 契約
 /// - 前: なし
 /// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: その色の単色のブラシを作り、ハンドルを返す @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: その色の単色のブラシを作り、ハンドルを返す @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, color: u32) -> Result<Reply, End> {

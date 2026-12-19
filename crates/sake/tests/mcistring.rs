@@ -3,31 +3,12 @@
 //! Windows 実機 (`guest/mcistring.golden`) と同じ。
 
 #[cfg(test)]
-#[path = "common/behaviors.rs"]
-mod behaviors;
-#[cfg(test)]
-#[path = "common/scenario.rs"]
-mod scenario;
-
-#[cfg(test)]
 mod mcistring {
-    use super::behaviors::behaviors;
-    use proptest::prelude::*;
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, WinmmCase};
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::synth::{Arg, Call, Dll, program};
-    use sake_testkit::{MCISTRING, MCISTRING_EXIT, MCISTRING_GOLDEN};
-
-    fn matches_windows(behavior: Behavior) -> Result<(), String> {
-        super::scenario::matches_windows(MCISTRING, MCISTRING_GOLDEN, MCISTRING_EXIT, behavior)
-    }
-
-    #[test]
-    fn the_default_host_matches_windows() {
-        assert_eq!(matches_windows(Behavior::default()), Ok(()));
-    }
 
     /// `command` を一度送る実行の終わり。
     fn send(command: &str) -> End {
@@ -45,16 +26,6 @@ mod mcistring {
             for command in [format!("close {name}"), format!("stop {name} wait"), format!("status {name} mode")] {
                 assert_eq!(send(&command), End::Unsupported(Unsupported::Api { api: "mciSendStringA", case: Case::Winmm(WinmmCase::DeviceTypeOrEmptyName) }), "{command}");
             }
-        }
-    }
-
-    proptest! {
-        #![proptest_config(ProptestConfig { cases: 8, ..ProptestConfig::default() })]
-
-        /// どの振る舞いのホストでも、標準出力と終了コードは同じ。
-        #[test]
-        fn any_working_host_matches_windows(behavior in behaviors()) {
-            prop_assert_eq!(matches_windows(behavior), Ok(()));
         }
     }
 }

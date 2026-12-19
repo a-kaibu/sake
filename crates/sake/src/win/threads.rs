@@ -14,7 +14,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 資源かスレッドを作れなければ `Limit`。スレッドの記録が無ければ内部の不変条件の違反
-    /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+    /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::guests mmtimer::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 印を作った後でスレッドを作る途中で止まる
     pub(in crate::win) fn start_service(&mut self, env: &mut Env<'_>, gate: u32, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
@@ -247,7 +247,7 @@ impl Windows {
     /// # 契約
     /// - 前: `thread` は動いているスレッド @caller
     /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
-    /// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::tls tls::the_default_host_matches_windows) @test(sake::threadexit threadexit::the_default_host_matches_windows)
+    /// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 知らせる関数の表を読んだ後で、スレッドを終えられずに止まる
     pub(crate) fn end_thread(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {

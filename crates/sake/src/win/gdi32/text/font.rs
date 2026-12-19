@@ -64,7 +64,7 @@ impl Font {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 符号付きの lfHeight。0 は em 高さ 18 を指定する -18 として扱う @test(sake::gdifont0 gdifont0::the_gdifont0_scenario_matches_windows)
+    /// - 後: 符号付きの lfHeight。0 は em 高さ 18 を指定する -18 として扱う @test(sake::guests gdifont0::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn effective_height(&self) -> i32 {
         match self.header[0].cast_signed() {
@@ -75,7 +75,7 @@ impl Font {
 
     /// # 契約
     /// - 前: なし
-    /// - 後: lfWeight の 32 ビットの値 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    /// - 後: lfWeight の 32 ビットの値 @test(sake::guests gdifont::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn weight(&self) -> u32 {
         self.header[4]
@@ -83,7 +83,7 @@ impl Font {
 
     /// # 契約
     /// - 前: なし
-    /// - 後: 太字を合成する太さ (700 以上) なら真 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    /// - 後: 太字を合成する太さ (700 以上) なら真 @test(sake::guests gdifont::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn is_bold(&self) -> bool {
         self.weight() >= 700
@@ -91,7 +91,7 @@ impl Font {
 
     /// # 契約
     /// - 前: なし
-    /// - 後: lfItalic が 0 以外なら真 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    /// - 後: lfItalic が 0 以外なら真 @test(sake::guests gdifont::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn is_italic(&self) -> bool {
         self.header[5].to_le_bytes()[0] != 0
@@ -99,7 +99,7 @@ impl Font {
 
     /// # 契約
     /// - 前: なし
-    /// - 後: lfCharSet が SHIFTJIS_CHARSET (128) なら真 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    /// - 後: lfCharSet が SHIFTJIS_CHARSET (128) なら真 @test(sake::guests gdifont::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn is_shiftjis(&self) -> bool {
         self.header[5].to_le_bytes()[3] == 0x80
@@ -168,7 +168,7 @@ impl Font {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 一致する登録があれば添字 + 1、無ければ 0 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 一致する登録があれば添字 + 1、無ければ 0 @test(sake::guests gdifont::the_default_host_matches_windows)
 fn match_memfont(ctx: &Ctx<'_, '_, Gdi>, face: &[u8]) -> u32 {
     let want: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
     for (index, (_, ttf)) in ctx.dll().memfonts.iter().enumerate() {
@@ -206,7 +206,7 @@ fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Res
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない名前、932 の画面で CP932 として正しくない名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
-/// - 後: 高さ・幅・傾き 2 つ・太さの語、BYTE の欄の 8 つの引数の下位のバイト、名前の最初の NUL の前の多くても 31 バイト (NULL は空) の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::createfont createfont::the_default_host_matches_windows)
+/// - 後: 高さ・幅・傾き 2 つ・太さの語、BYTE の欄の 8 つの引数の下位のバイト、名前の最初の NUL の前の多くても 31 バイト (NULL は空) の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::guests createfont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, (height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, name): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -277,7 +277,7 @@ pub(in crate::win::gdi32) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, font: &Font
 /// # 契約
 /// - 前: `font` に大きさの分だけゲストのメモリがある
 /// - 拒む: 読めないフォントのバイト列、TrueType でないか読めない表、複合のグリフのあるフォント、NULL の数の出力先、書けない出力先なら `End`
-/// - 後: NULL か大きさ 0 なら NULL。他は登録してハンドルを返し、数にフォントの数 (cp932 のカバレッジがなければ 1、あれば 2) を書く。最後のエラーは変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: NULL か大きさ 0 なら NULL。他は登録してハンドルを返し、数にフォントの数 (cp932 のカバレッジがなければ 1、あれば 2) を書く。最後のエラーは変えない @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -306,7 +306,7 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 登録のあるハンドルなら外して TRUE。無ければ FALSE。最後のエラーは変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 登録のあるハンドルなら外して TRUE。無ければ FALSE。最後のエラーは変えない @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — なし
 fn remove_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (u32,)) -> Result<Reply, End> {

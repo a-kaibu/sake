@@ -227,7 +227,7 @@ impl Backings {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 写しのページの表 @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 後: 写しのページの表 @test(sake::guests imgwrite::the_default_host_matches_windows)
     #[must_use]
     pub const fn copies(&self) -> &Copies {
         &self.copies
@@ -237,7 +237,7 @@ impl Backings {
     ///
     /// # 契約
     /// - 前: 立ったビットのページはイメージの書き込める節のページ @caller
-    /// - 後: そのページは書いていない写し @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 後: そのページは書いていない写し @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 変える: self.copies
     pub fn defer_copies(&mut self, process: ProcessId, backing: BackingId, base: u32, unwritten: Vec<u64>) {
         self.copies.defer(process, backing, base, unwritten);

@@ -98,7 +98,7 @@ pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
 /// # 契約
 /// - 前: `loops` の頂点は装置の座標
 /// - 拒む: `paint` の拒むものは `End`
-/// - 後: 測った規則で loop を塗る @test(sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows)
+/// - 後: 測った規則で loop を塗る @test(sake::guests gdipoly::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `paint` に従う
 pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
@@ -183,7 +183,7 @@ pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Ve
 /// # 契約
 /// - 前: `verts` は装置の座標
 /// - 拒む: `draw_line` の拒むものは `End`
-/// - 後: 辺を引く @test(sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows)
+/// - 後: 辺を引く @test(sake::guests gdipoly::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `draw_line` に従う
 pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i64, i64)], color: u32) -> Result<(), End> {
@@ -237,7 +237,7 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
 /// # 契約
 /// - 前: `points` に POINT の並びが合計の数だけ、`counts` に多角形ごとの頂点の数が `npoly` だけゲストのメモリにある
 /// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npoly): (u32, u32, u32, u32)) -> Result<Reply, End> {

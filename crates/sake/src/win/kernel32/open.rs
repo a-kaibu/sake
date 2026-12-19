@@ -63,7 +63,7 @@ fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
 /// # 契約
 /// - 前: なし
 /// - 拒む: CreateFileA と同じ (名前は UTF-16。対にならないサロゲートも)
-/// - 後: CreateFileA と同じ @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 後: CreateFileA と同じ @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — CreateFileA と同じ
 fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Reply, End> {
@@ -75,7 +75,7 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
 /// # 契約
 /// - 前: なし
 /// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、FILE_ATTRIBUTE_NORMAL 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、`read_path_in` の拒む名前なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
-/// - 後: SECURITY_ATTRIBUTES は NULL と同じに扱う (guest/filesec.golden)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 後: SECURITY_ATTRIBUTES は NULL と同じに扱う (guest/filesec.golden)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、共有の衝突を確かめてから記憶域で開き、表に登録してからハンドルを作る

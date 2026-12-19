@@ -74,6 +74,13 @@ pub fn invariants(repo: &Repo, report: &mut Report) {
             report.add(INVARIANTS, at, format!("{}: 試験も証明も無い", entry.id));
         }
         for test in &entry.tests {
+            // 試験の識別 (`crate::binary module::name`、macro が作る試験も) は docs/tests.txt で引く。
+            if test.contains(' ') {
+                if !repo.text(crate::scope::TESTS_TXT).lines().any(|line| line == test) {
+                    report.add(INVARIANTS, at, format!("{}: 試験 `{test}` が {} に無い", entry.id, crate::scope::TESTS_TXT));
+                }
+                continue;
+            }
             let Some((path, name)) = test.split_once("::") else {
                 report.add(INVARIANTS, at, format!("{}: `{test}` は `ファイル::関数名` でない", entry.id));
                 continue;

@@ -5,7 +5,8 @@
 # - location: 外す場所 (ファイルまたはディレクトリ)。
 # - omits: required-lints の例外で、外す lint の名前。
 # - reason: なぜ外すか。
-# - covered_by: 代わりに確かめる試験・証明。`ファイル#関数名` で、その関数が実在すること。
+# - covered_by: 代わりに確かめる試験・証明。`ファイル#関数名` で、その関数が実在すること。macro が作る試験は
+#   識別 (`crate::binary module::name`) で書き、docs/tests.txt にあること。
 #
 # 台帳に無い逸脱は、それぞれの規則が拒む。台帳の項目は、逸脱が無くなったら消す
 # (消し忘れも exceptions-ledger が拒む)。
@@ -81,8 +82,8 @@ location = "crates/sake/src/win/ddraw/api.rs"
 reason = "DirectDraw の本体の方法 (作成・協調レベル・面と色表とクリッパを作る入口) を 1 か所に集めている。分けると入口と検査が離れて読めない"
 covered_by = [
     "crates/sake/tests/ddraw.rs#the_ddraw_scenario_matches_windows",
-    "crates/sake/tests/ddflip.rs#the_ddflip_scenario_matches_windows",
-    "crates/sake/tests/ddpal.rs#the_ddpal_scenario_matches_windows",
+    "sake::guests ddflip::the_default_host_matches_windows",
+    "sake::guests ddpal::the_default_host_matches_windows",
 ]
 
 [[exception]]
@@ -91,22 +92,22 @@ location = "crates/sake/src/win/ddraw/surface.rs"
 reason = "面の方法 (記述・Lock・色のキー・色表・クリッパ・転送・Flip・GetDC) を面の1か所に集めている。分けると面の状態の利用が跨いで読めない"
 covered_by = [
     "crates/sake/tests/ddraw.rs#the_ddraw_scenario_matches_windows",
-    "crates/sake/tests/ddflip.rs#the_ddflip_scenario_matches_windows",
-    "crates/sake/tests/ddpal.rs#the_ddpal_scenario_matches_windows",
-    "crates/sake/tests/dddc.rs#the_dddc_scenario_matches_windows",
+    "sake::guests ddflip::the_default_host_matches_windows",
+    "sake::guests ddpal::the_default_host_matches_windows",
+    "sake::guests dddc::the_default_host_matches_windows",
 ]
 
 [[exception]]
 rule = "file-size"
 location = "crates/sake/src/win/ddraw/raster.rs"
 reason = "画素の走査・色の補間・テクスチャ・ブレンド・深度の規則が画素ごとに強く結び付いている。分けると一つの画素の計算が複数の場所に散る"
-covered_by = ["crates/sake/tests/d3d7zbuf.rs#the_d3d7zbuf_scenario_matches_windows"]
+covered_by = ["sake::guests d3d7zbuf::the_default_host_matches_windows"]
 
 [[exception]]
 rule = "function-size"
 location = "crates/sake/src/win/ddraw/raster.rs#rasterize"
 reason = "三角形の中の判定から色・テクスチャ・ブレンド・深度まで同じ画素ごとの重みと座標を使う一段の経路。分けると途中の値の受け渡しが増える"
-covered_by = ["crates/sake/tests/d3d7zbuf.rs#the_d3d7zbuf_scenario_matches_windows"]
+covered_by = ["sake::guests d3d7zbuf::the_default_host_matches_windows"]
 
 [[exception]]
 rule = "file-size"
@@ -114,7 +115,7 @@ location = "crates/sake/src/win/kernel32/vm.rs"
 reason = "仮想メモリの確保・解放・問合せ・保護は同じ領域の表とページの並びを使う。分けると不変条件が複数の場所に散る"
 covered_by = [
     "crates/sake/tests/headless.rs#the_default_host_matches_windows",
-    "crates/sake/tests/vquery.rs#the_default_host_matches_windows",
+    "sake::guests vquery::the_default_host_matches_windows",
 ]
 
 [[exception]]

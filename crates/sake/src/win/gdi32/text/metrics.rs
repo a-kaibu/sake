@@ -51,7 +51,7 @@ pub(super) struct SystemMeasure {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: ASCII は測った表、0x80-0xFF は測った表 (lead byte の単独は 16)、制御文字は `None` @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: ASCII は測った表、0x80-0xFF は測った表 (lead byte の単独は 16)、制御文字は `None` @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn byte_width(byte: u8) -> Option<u32> {
@@ -67,7 +67,7 @@ fn byte_width(byte: u8) -> Option<u32> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 2 バイトの単位は 16、1 バイトは測った表。制御文字なら `None` @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 2 バイトの単位は 16、1 バイトは測った表。制御文字なら `None` @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn unit_width(unit: Unit) -> Option<u32> {
@@ -82,7 +82,7 @@ fn unit_width(unit: Unit) -> Option<u32> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 制御文字があれば `None`
-/// - 後: 幅の和と文字の数。`cumulative` ならバイトごとの累積幅 @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 幅の和と文字の数。`cumulative` ならバイトごとの累積幅 @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMeasure> {
@@ -107,7 +107,7 @@ pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMea
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 1 バイトの番号はそのバイトの幅、cp932 の lead byte と trail byte (0x40-0x7E・0x80-0xFC) の対は 16。制御文字と他は `None` @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 1 バイトの番号はそのバイトの幅、cp932 の lead byte と trail byte (0x40-0x7E・0x80-0xFC) の対は 16。制御文字と他は `None` @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn charcode_width(code: u32) -> Option<u32> {
@@ -166,7 +166,7 @@ fn decoded_width(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::
 /// # 契約
 /// - 前: なし
 /// - 拒む: 0xffff を越える番号か制御文字なら `NonAscii`、大きさが決まらなければ `Unsized`
-/// - 後: 文字の幅。cp932 として正しくない番号は glyph 0 の幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 文字の幅。cp932 として正しくない番号は glyph 0 の幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
 fn memfont_sjis_code_width(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, code: u32) -> Result<i64, MemfontError> {
     use crate::win::kernel32::codepage::cp932::{self, Invalid};
@@ -197,9 +197,9 @@ fn memfont_sjis_code_width(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &cr
 /// # 契約
 /// - 前: `first <= last`
 /// - 拒む: ASCII でない文字があれば `NonAscii`、大きさが決まらなければ `Unsized`
-/// - 後: 両端を含む範囲の幅の列 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 両端を含む範囲の幅の列 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests gdifont::the_default_host_matches_windows)
 pub(super) fn memfont_width_range(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, first: u32, last: u32) -> Result<Vec<i64>, MemfontError> {
     let mut widths = Vec::new();
     for code in first..=last {
@@ -221,9 +221,9 @@ pub(super) fn memfont_width_range(ttf: &crate::win::gdi32::text::ttf::Ttf, logic
 /// # 契約
 /// - 前: `first <= last`
 /// - 拒む: ASCII でない文字があれば `NonAscii`、アウトラインが無ければ `NoOutline`
-/// - 後: 両端を含む範囲の ABC の列 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 両端を含む範囲の ABC の列 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests gdifont::the_default_host_matches_windows)
 pub(super) fn memfont_abc_range(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, first: u32, last: u32) -> Result<Vec<(i64, i64, i64)>, MemfontError> {
     let mut widths = Vec::new();
     for code in first..=last {
@@ -249,7 +249,7 @@ pub(super) struct MemfontMeasure {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 制御文字なら `NonAscii`
-/// - 後: Unicode の番号 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: Unicode の番号 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
 fn memfont_unit_code(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, unit: Unit) -> Result<Option<u32>, MemfontError> {
     use crate::win::kernel32::codepage::cp932::{self, Invalid};
@@ -346,9 +346,9 @@ fn linked_invalid_width(logical: &crate::win::gdi32::text::font::Font) -> i64 {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 制御文字があれば `NonAscii`、大きさが決まらなければ `Unsized`、和が大きすぎれば `Overflow`
-/// - 後: 文字列の幅と、各バイトまでの累積幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 文字列の幅と、各バイトまでの累積幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests gdifont::the_default_host_matches_windows)
 pub(super) fn measure_memfont(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, bytes: &[u8], extra: i64, cumulative: bool) -> Result<MemfontMeasure, MemfontError> {
     let mut width = 0i64;
     let mut cumulative_by_byte = if cumulative { Vec::with_capacity(bytes.len()) } else { Vec::new() };
@@ -372,7 +372,7 @@ pub(super) fn measure_memfont(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: 
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 間隔を足した幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 間隔を足した幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
 pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
     w.checked_add(extra).unwrap_or(w).max(w.min(1))
@@ -383,7 +383,7 @@ pub(crate) fn memfont_extra(w: i64, extra: i64) -> i64 {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 大きさが決まらなければ `None`
-/// - 後: 文字の幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 文字の幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
 pub(super) fn memfont_width(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, byte: u8) -> Option<i64> {
     crate::win::gdi32::text::truetype::width(ttf, logical, u32::from(byte))

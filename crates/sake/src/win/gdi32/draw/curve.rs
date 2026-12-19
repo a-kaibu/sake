@@ -368,7 +368,7 @@ pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poi
 /// # 契約
 /// - 前: `points` に `index` 番目の点がある
 /// - 拒む: 読めない点なら `End`
-/// - 後: 位置はその点の論理の座標 @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 位置はその点の論理の座標 @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
 pub(super) fn set_position_to_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, points: u32, index: u32) -> Result<(), End> {

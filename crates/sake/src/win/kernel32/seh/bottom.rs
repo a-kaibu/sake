@@ -33,7 +33,7 @@ impl Windows {
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 関数があれば入れ子の登録を積み、戻り先と EXCEPTION_POINTERS を置いて関数へ移る。無ければ底まで巻き戻す @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 関数があれば入れ子の登録を積み、戻り先と EXCEPTION_POINTERS を置いて関数へ移る。無ければ底まで巻き戻す @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn bottom(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
@@ -54,7 +54,7 @@ impl Windows {
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 続けるなら、配送からは CONTEXT で続け (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION を上げ)、ゲストが底のハンドラを呼んだのなら ExceptionContinueExecution で呼び出し元へ戻る。他は底まで巻き戻す @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 続けるなら、配送からは CONTEXT で続け (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION を上げ)、ゲストが底のハンドラを呼んだのなら ExceptionContinueExecution で呼び出し元へ戻る。他は底まで巻き戻す @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn filter_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, value: u32) -> Result<(), End> {
@@ -73,7 +73,7 @@ impl Windows {
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 配送の状態の下に巻き戻しの記録 (STATUS_UNWIND、EXCEPTION_UNWINDING) と状態を置き、連なりの先頭から底まで巻き戻す。置けなければ元の例外の番号で終える @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 配送の状態の下に巻き戻しの記録 (STATUS_UNWIND、EXCEPTION_UNWINDING) と状態を置き、連なりの先頭から底まで巻き戻す。置けなければ元の例外の番号で終える @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     fn final_unwind(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
@@ -95,7 +95,7 @@ impl Windows {
     /// # 契約
     /// - 前: `block` は底の巻き戻し @caller
     /// - 拒む: 元の記録を読めない、またはプロセスを終えられなければ `End`
-    /// - 後: 元の記録の例外を覚え、プロセスをその番号で終える @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 元の記録の例外を覚え、プロセスをその番号で終える @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる self.core — 例外を覚えた後でプロセスを終えられずに止まる
     pub(super) fn final_arrived(&mut self, env: &mut Env<'_>, block: Block) -> Result<(), End> {
@@ -110,7 +110,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 引数を読めなければアクセス違反を上げる。巻き戻しの記録なら 1 を返して戻る。他は ESP の下に配送の状態を置き、底に着いた扱い (関数が続けると答えれば 0 を返して戻る) @test(the_seh_scenario_matches_windows)
+    /// - 後: 引数を読めなければアクセス違反を上げる。巻き戻しの記録なら 1 を返して戻る。他は ESP の下に配送の状態を置き、底に着いた扱い (関数が続けると答えれば 0 を返して戻る) @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn bottom_called(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32) -> Result<(), End> {
@@ -142,7 +142,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: プロセスを終えられなければ `End`
-    /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(sake::seh seh::the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる self.core — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)
     pub(super) fn terminate(&mut self, env: &mut Env<'_>, record: ExceptionRecord) -> Result<(), End> {

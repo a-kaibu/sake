@@ -9,7 +9,6 @@
 //! - 停止: 止めると Cancelled で終わり、止めた時点の状態を返す。終わった実行は進められない
 //!   (`advance` が `Session` を受け取る。コンパイルで落ちることは doc の試験で確かめる)。
 
-
 #[cfg(test)]
 #[path = "common/gui_events.rs"]
 mod gui_events;

@@ -196,7 +196,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 含むイメージがあればその印 ([`crate::pe::Handlers::allow`]) の答え、無ければ真 @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 含むイメージがあればその印 ([`crate::pe::Handlers::allow`]) の答え、無ければ真 @test(sake::guests sehunhandled::the_default_host_matches_windows)
     pub(super) fn image_allows(&self, at: u32) -> bool {
         self.core.guest_image_at(at).is_none_or(|(_, rva, handlers)| handlers.allow(rva))
     }
@@ -226,7 +226,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 読み込んでいない DLL、または転送先を引けなければ `End`
-    /// - 後: export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::modules modules::the_default_host_matches_windows)
+    /// - 後: export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
     pub(super) fn find_export(&mut self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
@@ -248,7 +248,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 転送先を引けなければ `End`
-    /// - 後: 実行ファイルの export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::dynamic dynamic::the_default_host_matches_windows)
+    /// - 後: 実行ファイルの export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::guests dynamic::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
     pub(super) fn find_image_export(&mut self, symbol: &Symbol) -> Result<Option<u32>, End> {
@@ -332,7 +332,7 @@ impl crate::win::Core {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 置いたゲスト PE の外なら None
-    /// - 後: 実行ファイルを先に、読み込んだ DLL をその順に調べ、最初に `at` を含む基底・RVA・例外ハンドラの印を返す。無ければ `None` @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 実行ファイルを先に、読み込んだ DLL をその順に調べ、最初に `at` を含む基底・RVA・例外ハンドラの印を返す。無ければ `None` @test(sake::guests sehunhandled::the_default_host_matches_windows)
     pub(in crate::win) fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
         let exe = core::iter::once((self.image_base, self.image_size, &self.image_handlers));
         let dlls = self.modules.iter().map(|module| (module.base, module.size, &module.handlers));

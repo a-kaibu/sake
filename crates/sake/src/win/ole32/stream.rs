@@ -51,7 +51,7 @@ pub type Streams = Counted<u32>;
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: CreateStreamOnHGlobal の流れならその HGLOBAL、他は None @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: CreateStreamOnHGlobal の流れならその HGLOBAL、他は None @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(in crate::win) fn hglobal(ole32: &Ole32, stream: u32) -> Option<u32> {
@@ -62,7 +62,7 @@ pub(in crate::win) fn hglobal(ole32: &Ole32, stream: u32) -> Option<u32> {
 /// - 前: なし
 /// - 拒む: NULL の HGLOBAL (新しく確保する)、fDeleteOnRelease が FALSE、動かせるブロックでない手 (Windows で測っていない)、
 ///   NULL か書けない出力先なら `End`。区画が尽きれば `Limit`
-/// - 後: 参照 1 の流れを作って出力先へ書き、最後のエラーを 0 にして S_OK @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 参照 1 の流れを作って出力先へ書き、最後のエラーを 0 にして S_OK @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる (流れは残る)
 fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out): (u32, u32, u32)) -> Result<Reply, End> {
@@ -84,7 +84,7 @@ fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out):
 /// # 契約
 /// - 前: なし
 /// - 拒む: 流れでなければ `End`
-/// - 後: 参照を一つ減らして残りの数を返す。0 になれば HGLOBAL を解放して最後のエラーを 0 にする @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 参照を一つ減らして残りの数を返す。0 になれば HGLOBAL を解放して最後のエラーを 0 にする @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外した後で解放か最後のエラーを書く途中で止まる
 fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply, End> {

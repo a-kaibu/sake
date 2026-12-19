@@ -96,7 +96,7 @@ fn shear(y: i64) -> i64 {
 /// # 契約
 /// - 前: なし
 /// - 拒む: upm かセルが正でなければ `None`
-/// - 後: 大きさの情報 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 大きさの情報 @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn sized(font: &Ttf, logical: &Font) -> Option<Sized> {
     let hhea = font.hhea?;
     let upm = i64::from(font.upm);
@@ -122,7 +122,7 @@ pub fn sized(font: &Ttf, logical: &Font) -> Option<Sized> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 大きさが決まらなければ `None`
-/// - 後: 測った規則の各欄 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 測った規則の各欄 @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
     let z = sized(font, logical)?;
     let hhea = font.hhea?;
@@ -156,7 +156,7 @@ pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 大きさが決まらなければ `None`
-/// - 後: 文字の幅 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 文字の幅 @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn width(font: &Ttf, logical: &Font, cp: u32) -> Option<i64> {
     let z = sized(font, logical)?;
     let glyph = usize::from(ttf::glyph_of(font, cp));
@@ -174,7 +174,7 @@ pub fn width(font: &Ttf, logical: &Font, cp: u32) -> Option<i64> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 大きさが決まらないかアウトラインの無いグリフなら `None`
-/// - 後: (a, b, c)。アウトラインが上がりと下がりの外なら空の矩形 (a 0・b 1・c w-1) @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: (a, b, c)。アウトラインが上がりと下がりの外なら空の矩形 (a 0・b 1・c w-1) @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
     let z = sized(font, logical)?;
     let w = width(font, logical, cp)?;
@@ -214,7 +214,7 @@ pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 矩形でない輪郭があれば `None`、グリフが無ければ空 @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 後: 矩形でない輪郭があれば `None`、グリフが無ければ空 @test(sake::guests gdidraw::the_default_host_matches_windows)
 fn rects(font: &Ttf, glyph: u16) -> Option<Vec<(i64, i64, i64, i64)>> {
     let index = usize::from(glyph);
     let slot = font.glyphs.get(index)?;
@@ -240,7 +240,7 @@ fn rects(font: &Ttf, glyph: u16) -> Option<Vec<(i64, i64, i64, i64)>> {
 /// # 契約
 /// - 前: k は正
 /// - 拒む: なし
-/// - 後: 升目の画素の集合 (両方向で画素の真ん中の間の矩形があれば `None`) @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 後: 升目の画素の集合 (両方向で画素の真ん中の間の矩形があれば `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
 fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
     if z.italic {
         return slanted(z, rs, k);
@@ -301,7 +301,7 @@ fn samples(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
 /// # 契約
 /// - 前: k は正
 /// - 拒む: なし
-/// - 後: 升目の画素の集合 (高さの無い線は `None`) @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 後: 升目の画素の集合 (高さの無い線は `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
 fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collections::BTreeSet<(i64, i64)>> {
     let mut lit = std::collections::BTreeSet::new();
     let mut paras = Vec::new();
@@ -407,7 +407,7 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 灯る画素と値の写し @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 後: 灯る画素と値の写し @test(sake::guests gdidraw::the_default_host_matches_windows)
 fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<std::collections::BTreeMap<(i64, i64), i64>> {
     let mut v = std::collections::BTreeMap::new();
     for (i, j) in samples(z, rs, 1)? {
@@ -431,7 +431,7 @@ fn pixels_mono(z: &Sized, rs: &[(i64, i64, i64, i64)]) -> Option<std::collection
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: (下行の限界、上行の限界) @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 後: (下行の限界、上行の限界) @test(sake::guests gdidraw::the_default_host_matches_windows)
 pub fn clip_rows(z: &Sized) -> (i64, i64) {
     (z.px(z.descent).wrapping_neg(), z.px(z.ascent))
 }
@@ -442,7 +442,7 @@ pub fn clip_rows(z: &Sized) -> (i64, i64) {
 /// # 契約
 /// - 前: `z` はこのフォントと論理フォントの `sized` @type(Ttf, Font)
 /// - 拒む: なし
-/// - 後: 灯す画素の集合 (走査変換できなければ `None`) @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 後: 灯す画素の集合 (走査変換できなければ `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
 pub fn glyph_pixels(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<Vec<(i64, i64)>> {
     let _ = logical;
     let rs = rects(font, ttf::glyph_of(font, cp))?;
@@ -474,7 +474,7 @@ pub struct Outline {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 大きさの決まらないフォント、走査変換できないグリフ、行が全部範囲の外なら `None`
-/// - 後: 測った規則の答え @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 測った規則の答え @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     let z = sized(font, logical)?;
     let rs = rects(font, ttf::glyph_of(font, cp))?;

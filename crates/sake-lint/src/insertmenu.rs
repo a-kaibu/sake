@@ -5,7 +5,7 @@
 //! - メニューの行そのものへ差し込むと並べ方が変わるが測っていないので扱わない。
 //!
 //! `insert_menu_item_a` がこれらを外さないことを確かめる。意味は試験
-//! `sake::insertmenu insertmenu::the_default_host_matches_windows` が実機の結果と比べる。
+//! `sake::guests insertmenu::the_default_host_matches_windows` が実機の結果と比べる。
 
 use crate::pinned::body;
 use crate::{Repo, Report, Rule};

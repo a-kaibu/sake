@@ -41,7 +41,7 @@ impl crate::win::Core {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 実行ファイルとゲストの DLL のどちらの基底でもなければ `None`
-    /// - 後: そのモジュールの資源のディレクトリ (無ければ `Some(None)`) @test(sake::image image::the_default_host_matches_windows)
+    /// - 後: そのモジュールの資源のディレクトリ (無ければ `Some(None)`) @test(sake::guests image::the_default_host_matches_windows)
     pub(in crate::win) fn resources_of(&self, hinst: u32) -> Option<Option<&crate::pe::Resources>> {
         if hinst == self.image_base {
             return Some(self.image_resources.as_ref());
@@ -55,7 +55,7 @@ impl crate::win::Core {
 /// # 契約
 /// - 前: なし
 /// - 拒む: hinst が NULL (系の像)、LR_LOADFROMFILE、IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類、資源のディレクトリのあるモジュール、どのモジュールでもないハンドルは `Unsupported`
-/// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND @test(sake::image image::the_default_host_matches_windows)
+/// - 後: 資源のディレクトリの無い実行ファイルとゲストの DLL は、名前に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND @test(sake::guests image::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, _name, kind, _cx, _cy, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -109,7 +109,7 @@ impl StringApi {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか文字列の表の無いモジュール、複数の言語のある塊、壊れた塊、ANSI にできない文字、932 で ASCII でない文字列の切り詰め、負の長さ、長さ 0 で無い文字列、書けない受け取り先は `Unsupported`
-/// - 後: hinst が NULL なら実行ファイル。番号の文字列 (塊の言語が一つならその言語) を ANSI にして、長さ - 1 バイトまでと 0 を書き、書いたバイト数 (0 を除く) を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::loadstr loadstr::the_default_host_matches_windows)
+/// - 後: hinst が NULL なら実行ファイル。番号の文字列 (塊の言語が一つならその言語) を ANSI にして、長さ - 1 バイトまでと 0 を書き、書いたバイト数 (0 を除く) を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::guests loadstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文字列を書いた後で最後のエラーを書く途中で止まる
 fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -220,7 +220,7 @@ fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: 
 /// # 契約
 /// - 前: `data` の RVA と大きさは読み込まれた `module` の PE イメージ内に収まる @caller
 /// - 拒む: 塊が大きすぎる、読めない、A は対象まで、W は 16 個すべての境界を順に読めないなら `Unsupported`
-/// - 後: 塊の `index` 番目の UTF-16。空の欄は空の配列 @test(sake::loadstr loadstr::the_default_host_matches_windows)
+/// - 後: 塊の `index` 番目の UTF-16。空の欄は空の配列 @test(sake::guests loadstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塊を読む途中で止まる
 fn block_string(api: StringApi, ctx: &mut Ctx<'_, '_, User>, module: u32, data: crate::pe::Data, index: u32) -> Result<Vec<u16>, End> {

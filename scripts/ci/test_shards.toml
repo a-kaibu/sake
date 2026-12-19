@@ -1,46 +1,22 @@
 # Cargo の結合試験ターゲットを、ビルドから四つに分ける。
 targets = [
   [
-    "cursor", "d3d7fmt", "d3d7xform", "d3dver", "ddlock", "ddpal", "ddsurfq", "findfile",
-    "findres", "gdiround", "krkrboot", "cli", "procid", "suspended", "weekly_report"
+    "cli", "weekly_report", "guests"
   ],
   [
-    "accel", "acp", "adapter", "addr16", "audio", "charlower", "clock", "codeset",
-    "critsec", "crtstart", "ctype", "d3d7blend", "d3d7dev", "d3d7dps", "d3d7fog", "d3d7light",
-    "d3d7rt", "d3d7sb", "d3d7tex", "d3d7tex32", "dcstate", "dddc", "ddkey", "ddmode",
-    "devcaps", "dll", "dostime", "envw", "exename", "fake_host", "files",
-    "gdiellrgn", "gdifont", "gdifont0", "gdiget", "gdimask", "gditrans", "gui",
-    "heapcreate", "image", "insertmenu", "loadex", "loadstr", "loadstrw", "locale", "mbcs",
-    "metricfirst", "metricwide", "mixer", "modules", "namedmutex", "nls", "olepicture", "onceadjust",
-    "oncedraw", "onceinput", "oncemetrics", "oncepeek", "pe_object", "rawread", "rebuild", "registry",
-    "seh", "spikrkr", "ssa", "sse", "tickcount", "tickcount64", "timecaps", "tls"
+    "acp", "adapter", "audio", "codeset", "critsec", "dll", "fake_host", "files",
+    "gui", "loadstrw", "mbcs", "metricwide", "nls", "onceadjust", "pe_object", "rawread",
+    "rebuild", "ssa", "tickcount64", "tls"
   ],
   [
-    "affinity", "atoms", "bench", "calendar", "coinit", "prof", "compat", "compcheck",
-    "compiler", "copies", "cp932", "createerr", "createfont", "d3d7ckey", "d3d7draw", "d3d7misc",
-    "d3d7tri", "d3d7vb", "ddcaps", "ddenum", "ddflip", "ddobj", "deadlines", "delphiapp",
-    "dibcaps", "divide", "dynamic", "exec", "filesec", "folders", "fontenum", "fonts",
-    "fontselect", "gdi", "gdiarc", "gdiclip", "gdiframe", "gdigrad", "gdihatch", "gdipat",
-    "gdirgn2", "gdistretch", "globalmem", "handles", "heap", "host", "iced", "iconerr",
-    "iconfirst", "imgwrite", "joystick", "jump", "keyboard", "killmenu", "kmisc", "krkrpaths",
-    "lcdump", "link", "lstr", "memory", "menu", "messages", "mmtimer", "moduleowner",
-    "monitors", "mutex", "node", "oemchar", "onceadjustex", "owndc", "path", "rescursor",
-    "resicon", "scratch", "sdlwindow", "semaphore", "setmenu", "setmenuerr", "showframed", "signal",
-    "slots", "spifirst", "stdio", "track", "update", "version", "vquery", "wavetext",
-    "widefiles", "wndthread", "x87"
+    "atoms", "bench", "prof", "compat", "compiler", "copies", "cp932", "deadlines",
+    "divide", "exec", "filesec", "gdi", "handles", "host", "iced", "link",
+    "memory", "messages", "moduleowner", "node", "path", "scratch", "update"
   ],
   [
-    "abort", "amsgexit", "atof", "capture", "casemap", "classexw", "crt", "curdir",
-    "d3d7atest", "d3d7clip", "d3d7csv", "d3d7enum", "d3d7idx", "d3d7line", "d3d7load", "d3d7pv",
-    "d3d7pvs", "d3d7tss", "d3d7vert", "d3d7vp", "d3d7zbuf", "ddclip", "ddlegacy", "ddover",
-    "ddquery", "ddraw", "ddrest", "ddstretch", "ddver", "decode", "devbitmap", "differential",
-    "dsound", "environ", "frame", "gate", "gdibits", "gdiblend", "gdicurve", "gdidraw",
-    "gdiellsweep", "gdiline", "gdiplg", "gdipoly", "gdirect", "gdirgn", "gdistr", "gditext",
-    "gditodev", "guest", "headless", "iconadjust", "icons", "ieee", "input", "krkrmisc",
-    "locks", "mcistring", "menuicon", "menustate", "metrics", "mf", "muldiv", "native_host",
-    "onceinfo", "oncemenu", "oncemisc", "oncepopup", "oncesetitem", "palette", "printf", "process",
-    "profile", "reclaim", "screen", "seek", "session", "sjispath", "spi", "stock",
-    "tangent", "threadexit", "trace", "translateaccel", "translated", "translated_api", "user_values", "vmfail",
-    "windir", "window", "wintext"
+    "abort", "amsgexit", "classexw", "ddraw", "decode", "differential", "dsound", "gate",
+    "guest", "headless", "ieee", "input", "mcistring", "muldiv", "native_host", "printf",
+    "process", "profile", "reclaim", "session", "sjispath", "trace", "translateaccel", "translated",
+    "translated_api", "user_values", "vmfail", "window"
   ]
 ]

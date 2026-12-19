@@ -28,9 +28,20 @@ pub(crate) struct Guest {
     /// false なら /SAFESEH:NO で link する。
     #[serde(default = "safeseh_default")]
     pub(crate) safeseh: bool,
+    /// golden を crates/sake/tests/<name>.rs が自分で比べる。
+    #[serde(default)]
+    pub(crate) own: bool,
+    /// guests.rs が振る舞いの性質試験も作る。
+    #[serde(default = "safeseh_default")]
+    pub(crate) behaviors: bool,
 }
 
-/// 既定は lld-link の既定の /SAFESEH。
+/// golden のゲストごとに crates/sake/tests/guests.rs が作る試験。
+const SCENARIO_TESTS: [&str; 2] = ["the_default_host_matches_windows", "any_working_host_matches_windows"];
+/// その試験の binary。
+const SCENARIO_BINARY: &str = "sake::guests";
+
+/// 既定は lld-link の既定の /SAFESEH、振る舞いの性質試験を作る。
 const fn safeseh_default() -> bool {
     true
 }
@@ -74,6 +85,30 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
             report.add(path, 1, format!("{GUESTS_TOML} に無く、ビルドも Windows 実機との比較もされない"));
         }
     }
+    // guests.rs の試験は macro が作るので、ソースからは数えられない。一覧の golden のゲストごとに docs/tests.txt にある。
+    let listed: Vec<&str> = repo.text(crate::scope::TESTS_TXT).lines().collect();
+    let mut wanted = Vec::new();
+    for (at, guest) in &guests {
+        let name = &guest.name;
+        if guest.golden && !guest.own {
+            for test in SCENARIO_TESTS.iter().take(if guest.behaviors { 2 } else { 1 }) {
+                let id = format!("{SCENARIO_BINARY} {name}::{test}");
+                if !listed.contains(&id.as_str()) {
+                    report.add(GUESTS_TOML, *at, format!("試験 {id} が {} に無い", crate::scope::TESTS_TXT));
+                }
+                wanted.push(id);
+            }
+        }
+        if guest.own && !repo.text(&format!("crates/sake/tests/{name}.rs")).contains(&format!("{}_GOLDEN", name.to_uppercase())) {
+            report.add(GUESTS_TOML, *at, format!("own なのに crates/sake/tests/{name}.rs が {}_GOLDEN と比べない", name.to_uppercase()));
+        }
+    }
+    for (at, line) in listed.iter().enumerate() {
+        let generated = line.strip_prefix(&format!("{SCENARIO_BINARY} ")).is_some_and(|name| name.contains("::"));
+        if generated && !wanted.iter().any(|id| id == line) {
+            report.add(crate::scope::TESTS_TXT, at.saturating_add(1), format!("{GUESTS_TOML} の golden のゲスト (own でない) の試験でない"));
+        }
+    }
     for (at, line) in repo.text(TESTKIT_RS).lines().enumerate() {
         if line.contains(".exe\"))") {
             report.add(TESTKIT_RS, at.saturating_add(1), format!("ゲストの実行ファイルの定数を手で書いている ({GUESTS_TOML} から build.rs が作る)"));
@@ -85,12 +120,15 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "guests-listed",
     kind: crate::Kind::Ledger,
-    about: "guest/ のゲストの源はどれも guest/guests.toml にあり (ビルドと Windows 実機の比較の唯一の出所)、sake-testkit は実行ファイルの定数を手で書かない",
+    about: "guest/ のゲストの源はどれも guest/guests.toml にあり (ビルドと Windows 実機の比較の唯一の出所)、golden のゲストの試験 (guests.rs が作る、own なら自分の試験) が docs/tests.txt にあり、sake-testkit は実行ファイルの定数を手で書かない",
     check: guests_listed,
     breaks: &[
         |repo| repo.append("guest/unlisted.c", "void entry(void) {}"),
         |repo| repo.append(GUESTS_TOML, "[[guest]]\nname = \"missing\"\nabout = \"x\""),
         |repo| repo.append(GUESTS_TOML, "[[guest]]\nname = \"tls\"\nabout = \"x\""),
+        |repo| repo.edit(crate::scope::TESTS_TXT, |text| text.replacen("sake::guests accel::the_default_host_matches_windows\n", "", 1)),
+        |repo| repo.edit(GUESTS_TOML, |text| text.replacen("name = \"accel\"\n", "name = \"accel\"\nown = true\n", 1)),
+        |repo| repo.edit(crate::scope::TESTS_TXT, |text| text.replacen("sake::guests accel::the_default_host_matches_windows\n", "sake::guests accel::the_default_host_matches_windows\nsake::guests accel::other\n", 1)),
         |repo| repo.append(TESTKIT_RS, "pub const OTHER: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/other.exe\"));"),
     ],
 };

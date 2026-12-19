@@ -14,11 +14,15 @@
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
+# - own: golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
+#   crates/sake/tests/guests.rs がこの一覧から試験を作る。
+# - behaviors: false なら guests.rs は偽のホストの様々な振る舞いの性質試験を作らない (一度の実行が重いゲスト)。
 
 [[guest]]
 name = "headless"
 about = "縦断シナリオのゲスト (`guest/headless.c`)。"
 golden = true
+own = true
 
 [[guest]]
 name = "window"
@@ -299,6 +303,7 @@ golden = true
 name = "dll"
 about = "DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。"
 golden = true
+own = true
 
 [[guest]]
 name = "x87"
@@ -339,6 +344,7 @@ golden = true
 name = "cp932"
 about = "コードページ 932 の縦断シナリオのゲスト (`guest/cp932.c`)。"
 golden = true
+behaviors = false
 
 [[guest]]
 name = "stdio"
@@ -349,6 +355,7 @@ golden = true
 name = "rawread"
 about = "i386 の msvcrt _read の通常ファイルを四つの手順で読むゲスト。"
 golden = true
+own = true
 
 [[guest]]
 name = "printf"
@@ -408,6 +415,7 @@ golden = true
 name = "moduleowner"
 about = "モジュールのアドレスを調べる Windows 実測のゲスト (i386)。"
 golden = true
+own = true
 
 [[guest]]
 name = "classexw"

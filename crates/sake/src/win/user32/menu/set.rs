@@ -74,7 +74,7 @@ fn framable(ctx: &Ctx<'_, '_, User>, api: &'static str, at: At, hwnd: u32) -> Re
 /// # 契約
 /// - 前: [`framable`] が通ったウィンドウ
 /// - 拒む: 列を処理できなければ `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を始める。プロセスで最初に枠を変えるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウで最初に枠を変えるなら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::setmenu setmenu::the_default_host_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
+/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を始める。プロセスで最初に枠を変えるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウで最初に枠を変えるなら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先と枠を変えた印を覚えた後で列を始める途中で止まる
 fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
@@ -105,7 +105,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`framable`] の拒むウィンドウ、kome の失敗なら `End`
-/// - 後: メニューでないハンドルは何も送らずに ERROR_INVALID_MENU_HANDLE で FALSE。他はウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::setmenu setmenu::the_default_host_matches_windows) @test(sake::setmenuerr setmenuerr::the_default_host_matches_windows)
+/// - 後: メニューでないハンドルは何も送らずに ERROR_INVALID_MENU_HANDLE で FALSE。他はウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests setmenuerr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メニューを替えた後で列を始める途中で止まる
 /// - 順序: メニューを替えてから列を始める (WM_NCCALCSIZE は新しいメニューで並べる)
@@ -126,7 +126,7 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Rep
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`framable`] の拒むウィンドウなら `End`
-/// - 後: 枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::setmenu setmenu::the_default_host_matches_windows) @test(sake::killmenu killmenu::the_default_host_matches_windows)
+/// - 後: 枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 fn draw_menu_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {

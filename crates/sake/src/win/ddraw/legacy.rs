@@ -66,7 +66,7 @@ fn versioned_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> R
 /// # 契約
 /// - 前: なし
 /// - 拒む: 既定以外の表示装置、集約、書けない出力先なら `End`。場所が尽きれば `Limit`
-/// - 後: 新しい DirectDraw 本体と古いインターフェイスを作り、古い方の番地を書いて DD_OK @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
+/// - 後: 新しい DirectDraw 本体と古いインターフェイスを作り、古い方の番地を書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 本体かインターフェイスを作った後で書けずに止まる
 /// - 順序: 本体を作ってからインターフェイスを作り、番地を書く
@@ -94,7 +94,7 @@ pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, out
 /// - 前: なし
 /// - 拒む: 古いインターフェイスでない、読めない IID か書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_INVALIDARG。IDirectDraw なら参照を増やして自らを、
-///   IDirectDraw7 なら本体を返して DD_OK @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
+///   IDirectDraw7 なら本体を返して DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 pub(super) fn query_interface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
@@ -153,9 +153,9 @@ delegate!(enum_display_modes_legacy, super::query::enum_display_modes, "IDirectD
 /// # 契約
 /// - 前: なし
 /// - 拒む: 古いインターフェイスでなければ `End`
-/// - 後: 幅・高さ・深さの3引数で v7 の規則 (refresh・flags は 0) @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
+/// - 後: 幅・高さ・深さの3引数で v7 の規則 (refresh・flags は 0) @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests ddlegacy::the_default_host_matches_windows)
 pub(super) fn set_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw::SetDisplayMode";
     let device = legacy_device(ctx, API, this)?;
@@ -165,7 +165,7 @@ pub(super) fn set_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width
 /// # 契約
 /// - 前: なし
 /// - 拒む: 古いインターフェイスでない、書けない出力先なら `End`
-/// - 後: 表示モードを小さい記述 (0x6c) に書いて DD_OK @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
+/// - 後: 表示モードを小さい記述 (0x6c) に書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くために借りる
 pub(super) fn get_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -199,7 +199,7 @@ pub(super) fn get_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out):
 /// - 前: なし
 /// - 拒む: 古いインターフェイスでない、集約、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`
 /// - 後: 記述の大きさが 0x6c でなければ E_INVALIDARG。v1 の記述を v2 に広げて読み、
-///   v7 と同じ規則で面を作る — 面は古い vtable を持つ @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
+///   v7 と同じ規則で面を作る — 面は古い vtable を持つ @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
 pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -235,7 +235,7 @@ fn surface1<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a su
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でない、読めない IID か書けない出力先なら `End`
-/// - 後: 出力先が NULL か IDirectDrawSurface7 の IID なら E_INVALIDARG (実機の癖) @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
+/// - 後: 出力先が NULL か IDirectDrawSurface7 の IID なら E_INVALIDARG (実機の癖) @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
 pub(super) fn query_interface_surface1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
@@ -258,7 +258,7 @@ pub(super) fn query_interface_surface1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid,
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でない、書けない出力先なら `End`
-/// - 後: 面の記述を小さい形 (0x6c) で書いて DD_OK @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
+/// - 後: 面の記述を小さい形 (0x6c) で書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くために借りる
 pub(super) fn get_surface_desc1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -275,7 +275,7 @@ pub(super) fn get_surface_desc1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32,
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機の検証の規則は v7 と同じ。記述は小さい形 (0x6c) で返す @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
+/// - 後: 実機の検証の規則は v7 と同じ。記述は小さい形 (0x6c) で返す @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるか書く途中で止まる
 pub(super) fn lock1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, event): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -301,7 +301,7 @@ pub(super) fn lock1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, even
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
 /// - 後: 塗りつぶしでないのに転送元が NULL なら E_INVALIDARG (ddlegacy.golden の surf-blt-null)。
-///   他は v7 と同じ @test(sake::ddlegacy ddlegacy::the_ddlegacy_scenario_matches_windows)
+///   他は v7 と同じ @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 pub(super) fn blt1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags, fx): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -319,7 +319,7 @@ pub(super) fn blt1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flag
 /// - 前: なし
 /// - 拒む: 版のある古いインターフェイスでない、読めない IID か書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、
-///   他の版なら新しいインターフェイスを作り、未知なら E_NOINTERFACE @test(sake::ddver ddver::the_ddver_scenario_matches_windows)
+///   他の版なら新しいインターフェイスを作り、未知なら E_NOINTERFACE @test(sake::guests ddver::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn query_interface_versioned(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {

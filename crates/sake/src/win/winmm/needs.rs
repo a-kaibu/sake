@@ -24,7 +24,7 @@ pub(super) enum Service {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 入口を置けなければ `Unsupported`、資源かスレッドを作れなければ `Limit`
-/// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::mmtimer mmtimer::the_default_host_matches_windows)
+/// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
 pub(super) fn spawn_service(ctx: &mut Ctx<'_, '_, Winmm>, service: Service, parameter: u32) -> Result<(ThreadId, ObjectId), End> {

@@ -112,7 +112,7 @@ impl Tables<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 指定したタグの表がなければ `None`
-    /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::guests gdifont::the_default_host_matches_windows)
     fn get(&self, tag: &[u8; 4]) -> Option<Reader<'_>> {
         for &(key, bytes) in &self.entries {
             if key == *tag {
@@ -358,7 +358,7 @@ fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyp
 /// # 契約
 /// - 前: なし
 /// - 拒む: TrueType でない、読めない表、複合のグリフがあれば `None`
-/// - 後: 読んだフォント @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 読んだフォント @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     let list = tables(bytes)?;
     let head = list.get(b"head")?;
@@ -464,7 +464,7 @@ fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: cmap にあればその番号、無ければ 0 @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: cmap にあればその番号、無ければ 0 @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
     font.cmap.iter().find(|(c, _)| *c == cp).map(|(_, g)| *g).unwrap_or(0)
 }

@@ -34,7 +34,7 @@ impl AddrSize {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 32 ビットなら 0xFFFF_FFFF、16 ビットなら 0xFFFF @test(sake::addr16 addr16::the_default_host_matches_windows)
+    /// - 後: 32 ビットなら 0xFFFF_FFFF、16 ビットなら 0xFFFF @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
     pub const fn mask(self) -> u32 {
         match self {
@@ -47,7 +47,7 @@ impl AddrSize {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 32 ビットなら `reg` の全体、16 ビットなら下位 16 ビット @test(sake::addr16 addr16::the_default_host_matches_windows)
+    /// - 後: 32 ビットなら `reg` の全体、16 ビットなら下位 16 ビット @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
     pub const fn reg(self, reg: Reg) -> RegRef {
         match self {
@@ -290,7 +290,7 @@ impl Op {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 演算の宛先 (CMP を除く)・単項・シフト・二重シフト・BTS・BTR・BTC・XCHG・XADD・CMPXCHG がメモリなら `true` @test(sake::addr16 addr16::the_default_host_matches_windows)
+    /// - 後: 演算の宛先 (CMP を除く)・単項・シフト・二重シフト・BTS・BTR・BTC・XCHG・XADD・CMPXCHG がメモリなら `true` @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
     pub const fn writes_back_memory(self) -> bool {
         let place = match self {

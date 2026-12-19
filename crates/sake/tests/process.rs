@@ -4,29 +4,9 @@
 //! 引数の型が、使えない文字を拒む。
 
 #[cfg(test)]
-#[path = "common/behaviors.rs"]
-mod behaviors;
-#[cfg(test)]
-#[path = "common/scenario.rs"]
-mod scenario;
-
-#[cfg(test)]
 mod process {
-    use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake_host_fake::Behavior;
     use sake::run::{Arguments, ExeName, Program};
-    use sake_testkit::{PROCESS, PROCESS_EXIT, PROCESS_GOLDEN};
-
-    fn matches_windows(behavior: Behavior) -> Result<(), String> {
-        let name = ExeName::new("process.exe").ok_or("名前")?;
-        super::scenario::matches_windows(Program::exe(PROCESS).named(name), PROCESS_GOLDEN, PROCESS_EXIT, behavior)
-    }
-
-    #[test]
-    fn the_default_host_matches_windows() {
-        assert_eq!(matches_windows(Behavior::default()), Ok(()));
-    }
 
     #[test]
     fn the_command_line_quotes_the_path_and_appends_the_arguments() {
@@ -39,12 +19,6 @@ mod process {
 
     proptest! {
         #![proptest_config(ProptestConfig { cases: 8, ..ProptestConfig::default() })]
-
-        /// どの振る舞いのホストでも、名前とコマンド行は同じ。
-        #[test]
-        fn any_working_host_matches_windows(behavior in behaviors()) {
-            prop_assert_eq!(matches_windows(behavior), Ok(()));
-        }
 
         /// 名前は、表示できる ASCII でパスの区切りなどを含まない空でない文字だけを受け付ける。
         #[test]

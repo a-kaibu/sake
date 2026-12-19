@@ -5,7 +5,7 @@
 //! ポップアップの中の項目が変わる (dup の行)。最上段だけを `Target::Command(id)` と比べて探すと、入れ子の項目が
 //! 見つからない (ERROR_MENU_ITEM_NOT_FOUND) か、違う項目を変える。
 //!
-//! 意味は試験 `sake::menustate menustate::the_default_host_matches_windows` が Windows 実機の結果と比べる。
+//! 意味は試験 `sake::guests menustate::the_default_host_matches_windows` が Windows 実機の結果と比べる。
 
 use crate::pinned::body;
 use crate::{Repo, Report, Rule};

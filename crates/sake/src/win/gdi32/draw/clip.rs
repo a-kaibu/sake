@@ -312,7 +312,7 @@ pub(in crate::win::gdi32) fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -> Resu
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でない、システムの色の番号かブラシでないハンドル、`fill` の拒むものは `End`
-/// - 後: クライアントの全体を装置の座標にし、DC の切り抜きの内をブラシで PATCOPY する @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 後: クライアントの全体を装置の座標にし、DC の切り抜きの内をブラシで PATCOPY する @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `fill` に従う
 pub(crate) fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: u32, width: i32, height: i32) -> Result<(), End> {

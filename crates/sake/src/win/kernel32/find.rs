@@ -77,7 +77,7 @@ impl Finds {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 渡したハンドルの範囲と間隔にあり、開いていなければ真 @test(sake::findfile findfile::the_default_host_matches_windows)
+    /// - 後: 渡したハンドルの範囲と間隔にあり、開いていなければ真 @test(sake::guests findfile::the_default_host_matches_windows)
     fn closed(&self, handle: u32) -> bool {
         (FIRST_HANDLE..self.next).contains(&handle) && handle.wrapping_sub(FIRST_HANDLE).is_multiple_of(HANDLE_STEP) && !self.open.contains_key(&handle)
     }
@@ -88,7 +88,7 @@ impl Finds {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 長すぎる名前、書けない出力先は `api` の `Unsupported`
-/// - 後: 属性、三つの時刻 (どれも `now`)、長さ、0 の予約、0 で埋めた名前と空の別名の 318 バイトを書いた @test(sake::findfile findfile::the_default_host_matches_windows)
+/// - 後: 属性、三つの時刻 (どれも `now`)、長さ、0 の予約、0 で埋めた名前と空の別名の 318 バイトを書いた @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, found: &Found, now: u64) -> Result<(), End> {
@@ -117,7 +117,7 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, fou
 /// # 契約
 /// - 前: なし
 /// - 拒む: 名前の誤りは `Fail`。根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、ANSI にできない名前は `Unsupported`。記憶域の他の失敗は `End::Host`
-/// - 後: 合うものの並び (空もある)。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::findfile findfile::the_default_host_matches_windows)
+/// - 後: 合うものの並び (空もある)。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中か記憶域で止まる
 fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Found>, Result<WinError, Reply>>, End> {
@@ -167,7 +167,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
 /// # 契約
 /// - 前: なし
 /// - 拒む: `matching` の拒むもの、書けない出力先、ハンドルが尽きれば `Unsupported`
-/// - 後: 合うものがあれば最初を書いて検索のハンドルを返す (最後のエラーは変えない)。無ければ何も書かずに INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND、名前の誤りと無いディレクトリはそのエラー @test(sake::findfile findfile::the_default_host_matches_windows)
+/// - 後: 合うものがあれば最初を書いて検索のハンドルを返す (最後のエラーは変えない)。無ければ何も書かずに INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND、名前の誤りと無いディレクトリはそのエラー @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最初を書く途中で止まる。ハンドルは書けた後で渡す
 fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) -> Result<Reply, End> {
@@ -192,7 +192,7 @@ fn find_first_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, data): (u32, u32)) 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 開いている検索のハンドルでない値、書けない出力先は `Unsupported`
-/// - 後: 残りがあれば次を書いて TRUE (最後のエラーは変えない)、無ければ何も書かずに FALSE と ERROR_NO_MORE_FILES @test(sake::findfile findfile::the_default_host_matches_windows)
+/// - 後: 残りがあれば次を書いて TRUE (最後のエラーは変えない)、無ければ何も書かずに FALSE と ERROR_NO_MORE_FILES @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 次を取り出した後で書く途中で止まる
 fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32)) -> Result<Reply, End> {
@@ -211,7 +211,7 @@ fn find_next_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, data): (u32, u32))
 /// # 契約
 /// - 前: なし
 /// - 拒む: 渡したことのない値は `Unsupported`
-/// - 後: 開いている検索なら閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS @test(sake::findfile findfile::the_default_host_matches_windows)
+/// - 後: 開いている検索なら閉じて TRUE (最後のエラーは変えない)。閉じたハンドルは FALSE と ERROR_NOACCESS @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn find_close(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {

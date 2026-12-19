@@ -178,7 +178,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 記録が無い。次に渡す ID と取りやめたスレッドは変えない @test(sake::process process::the_default_host_matches_windows)
+    /// - 後: 記録が無い。次に渡す ID と取りやめたスレッドは変えない @test(sake::guests process::the_default_host_matches_windows)
     /// - 変える: self.by_id
     pub(super) fn clear(&mut self) {
         self.by_id.clear();

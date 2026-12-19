@@ -30,7 +30,7 @@ const CSIDL_APPDATA: u32 = 0x1A;
 /// # 契約
 /// - 前: なし
 /// - 拒む: 測った CSIDL_PERSONAL・CSIDL_APPDATA でなければ `None`
-/// - 後: 利用者 `sake` のその道筋 @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 後: 利用者 `sake` のその道筋 @test(sake::guests krkrpaths::the_default_host_matches_windows)
 const fn folder_path(folder: u32) -> Option<&'static [u8]> {
     match folder {
         CSIDL_PERSONAL => Some(b"C:\\Users\\sake\\Documents"),
@@ -42,7 +42,7 @@ const fn folder_path(folder: u32) -> Option<&'static [u8]> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 測った二つでないフォルダー、作る指定 (fCreate)、書けない入れ物は `Unsupported`
-/// - 後: 道筋と終わりの 0 を書いて TRUE、最後のエラーは ERROR_NO_TOKEN @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 後: 道筋と終わりの 0 を書いて TRUE、最後のエラーは ERROR_NO_TOKEN @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 fn sh_get_special_folder_path_a(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, path, folder, create): (u32, u32, u32, u32)) -> Result<Reply, End> {

@@ -23,7 +23,7 @@ pub(super) enum Next {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 答えた登録が入れ子の一番外なら入れ子の印を消す。続けるなら (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION)、探し続けるなら (スタックが壊れていれば未処理) 次の登録、入れ子なら印を立てて一番外の登録を覚えて次の登録、他の答えは STATUS_INVALID_DISPOSITION @test(the_seh_scenario_matches_windows) @test(each_disposition_leads_where_windows_goes)
+/// - 後: 答えた登録が入れ子の一番外なら入れ子の印を消す。続けるなら (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION)、探し続けるなら (スタックが壊れていれば未処理) 次の登録、入れ子なら印を立てて一番外の登録を覚えて次の登録、他の答えは STATUS_INVALID_DISPOSITION @test(sake::guests seh::the_default_host_matches_windows) @test(each_disposition_leads_where_windows_goes)
 /// - 変える: block.nested, record.flags
 pub(super) fn after_exception(block: &mut Block, record: &mut ExceptionRecord, disposition: Disposition, next: u32) -> Next {
     if block.nested == block.current {
@@ -78,7 +78,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 共有の利用者データの例外、スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 例外のアドレスを EIP にした CONTEXT と記録を置いて連なりへ配る。どれも処理せず未処理の例外の関数も無ければ、例外を覚えてプロセスを例外の番号で終える @test(sake::seh seh::the_seh_scenario_matches_windows) @test(sake::seh seh::the_unhandled_seh_scenarios_match_windows) @test(the_seh_scenario_matches_windows)
+    /// - 後: 例外のアドレスを EIP にした CONTEXT と記録を置いて連なりへ配る。どれも処理せず未処理の例外の関数も無ければ、例外を覚えてプロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
@@ -96,7 +96,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: `sp` の下の 4 バイトの境に CONTEXT、その下に記録と配送の状態を置いて連なりの先頭から配る。置けなければ (スタックが尽きた) プロセスを例外の番号で終える @test(the_seh_scenario_matches_windows)
+    /// - 後: `sp` の下の 4 バイトの境に CONTEXT、その下に記録と配送の状態を置いて連なりの先頭から配る。置けなければ (スタックが尽きた) プロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックへ書いた後で止まる
     pub(super) fn dispatch(&mut self, env: &mut Env<'_>, thread: ThreadId, sp: u32, record: ExceptionRecord, context: &[u8; 0x2CC]) -> Result<(), End> {
@@ -159,7 +159,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: スタックの外、4 バイトの境でない、または二つの語を読めなければ `None`
-    /// - 後: 登録の二つの語 (次の登録、ハンドラ) と、三つ目の語 (スタックの外か読めなければ 0。底の登録はスタックの終わりにある) @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 登録の二つの語 (次の登録、ハンドラ) と、三つ目の語 (スタックの外か読めなければ 0。底の登録はスタックの終わりにある) @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
     pub(super) fn registration(&mut self, env: &mut Env<'_>, reg: u32, limits: (u32, u32)) -> Result<Option<[u32; 3]>, End> {
@@ -185,7 +185,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メモリを扱えなければ `End`
-    /// - 後: スタックの範囲の外で、含むイメージがあればその印が許し、実行を許すページなら真 @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: スタックの範囲の外で、含むイメージがあればその印が許し、実行を許すページなら真 @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
     pub(super) fn valid_handler(&mut self, env: &mut Env<'_>, handler: u32, limits: (u32, u32)) -> Result<bool, End> {
@@ -222,7 +222,7 @@ impl Windows {
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 連なりの終わり、スタックの外の登録、または呼べないハンドラなら (底に届かない) プロセスを例外の番号で終える。底の登録は底の扱い、入れ子の登録はその答えで進み、他はそのハンドラを呼ぶ @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 連なりの終わり、スタックの外の登録、または呼べないハンドラなら (底に届かない) プロセスを例外の番号で終える。底の登録は底の扱い、入れ子の登録はその答えで進み、他はそのハンドラを呼ぶ @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — 配送の状態を書いた後で止まる
     fn search(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, start: u32) -> Result<(), End> {
@@ -285,7 +285,7 @@ impl Windows {
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: CONTEXT を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 番号 `code`、続けられない印、元の記録を指し、元のアドレスの記録を新しく配る @test(the_seh_scenario_matches_windows)
+    /// - 後: 番号 `code`、続けられない印、元の記録を指し、元のアドレスの記録を新しく配る @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn raise_nested(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &Block, record: &ExceptionRecord, code: u32) -> Result<(), End> {
@@ -314,7 +314,7 @@ impl Windows {
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 入れ子の登録を積み、配送の状態の下に戻り先と四つの引数を置いて、方向のフラグを消してハンドラへ移る。置けなければプロセスを例外の番号で終える @test(the_seh_scenario_matches_windows)
+    /// - 後: 入れ子の登録を積み、配送の状態の下に戻り先と四つの引数を置いて、方向のフラグを消してハンドラへ移る。置けなければプロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn call_handler(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, handler: u32, nested: Nested) -> Result<(), End> {
@@ -360,7 +360,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、境界の入口が尽きた、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: CONTEXT の ContextFlags の部分をスレッドへ読み戻して続ける。読めなければプロセスを STATUS_ACCESS_VIOLATION で終える。MXCSR の予約のビットが立っていれば、同じ CONTEXT でアクセス違反を配る @test(the_seh_scenario_matches_windows) @test(sake::sse sse::the_default_host_matches_windows)
+    /// - 後: CONTEXT の ContextFlags の部分をスレッドへ読み戻して続ける。読めなければプロセスを STATUS_ACCESS_VIOLATION で終える。MXCSR の予約のビットが立っていれば、同じ CONTEXT でアクセス違反を配る @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sse::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(super) fn continue_from(&mut self, env: &mut Env<'_>, thread: ThreadId, context: u32) -> Result<(), End> {
@@ -384,7 +384,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 配送の状態が無ければアクセス違反を上げる。例外のハンドラの答えなら RtlDispatchException の扱い、未処理の例外の関数の答えなら底の扱い ([`Windows::filter_returned`])、巻き戻しのハンドラの答えなら巻き戻しを続ける @test(the_seh_scenario_matches_windows) @test(the_unhandled_seh_scenarios_match_windows)
+    /// - 後: 配送の状態が無ければアクセス違反を上げる。例外のハンドラの答えなら RtlDispatchException の扱い、未処理の例外の関数の答えなら底の扱い ([`Windows::filter_returned`])、巻き戻しのハンドラの答えなら巻き戻しを続ける @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn exception_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32) -> Result<(), End> {
@@ -429,7 +429,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
-    /// - 後: 引数の記録のフラグと登録の三つ目の語から答えを決め、配送の文脈を書き、EAX を答えにして戻り先へ戻る。引数を読めなければアクセス違反 @test(the_seh_scenario_matches_windows)
+    /// - 後: 引数の記録のフラグと登録の三つ目の語から答えを決め、配送の文脈を書き、EAX を答えにして戻り先へ戻る。引数を読めなければアクセス違反 @test(sake::guests seh::the_default_host_matches_windows)
     /// - 変える: env, self.core
     /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn nested_called(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32, nested: Nested) -> Result<(), End> {

@@ -14,24 +14,9 @@
 //! 4 つの点 (下の `WHATWG_ENCODES_BUT_WINDOWS_DEFAULTS` と私用領域) だけである。
 
 #[cfg(test)]
-#[path = "common/scenario.rs"]
-mod scenario;
-
-#[cfg(test)]
 mod cp932 {
     use proptest::prelude::*;
-    use sake_host_fake::Behavior;
     use sake::win::kernel32::codepage::cp932::{Encoded, Invalid, decode, encode, is_lead};
-    use sake_testkit::{CP932, CP932_EXIT, CP932_GOLDEN};
-
-    fn matches_windows(behavior: Behavior) -> Result<(), String> {
-        super::scenario::matches_windows(CP932, CP932_GOLDEN, CP932_EXIT, behavior)
-    }
-
-    #[test]
-    fn the_default_host_matches_windows() {
-        assert_eq!(matches_windows(Behavior::default()), Ok(()));
-    }
 
     proptest! {
         #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]

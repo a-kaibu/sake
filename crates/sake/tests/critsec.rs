@@ -28,11 +28,6 @@ mod critsec {
         super::scenario::matches_windows(CRITSEC, CRITSEC_GOLDEN, CRITSEC_EXIT, behavior)
     }
 
-    #[test]
-    fn the_default_host_matches_windows() {
-        assert_eq!(matches_windows(Behavior::default()), Ok(()));
-    }
-
     proptest! {
         #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
 
