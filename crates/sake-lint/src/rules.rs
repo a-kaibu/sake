@@ -14,7 +14,7 @@ pub(crate) const CI: &str = ".github/workflows/ci.yml";
 pub const RULES: &[Rule] = &[
     Rule {
         id: "ARCH001-dependencies", kind: crate::Kind::Structure,
-        about: "依存は architecture.toml の component が許したものだけ。どの crate も表にある",
+        about: "依存は architecture.toml の component が許したものだけ。どの crate も表にある。実行ファイルは executable = true の crate (sake-cli と開発の道具) だけ",
         check: arch::dependencies,
         breaks: &arch::DEPENDENCY_BREAKS,
     },
@@ -397,8 +397,6 @@ pub const RULES: &[Rule] = &[
     crate::pixel_masks::RULE,
     crate::page_size::RULE,
     crate::nested_locks::RULE,
-    crate::runtime_alone::RULE,
-    crate::one_cli::RULE,
     crate::host_impls::RULE,
     crate::run_layers::RULE,
     crate::guests::RULE,
