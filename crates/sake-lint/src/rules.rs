@@ -251,8 +251,8 @@ pub const RULES: &[Rule] = &[
         breaks: &[jit::kept_module, jit::ignored_gate, jit::unknown_stamp_trusted, jit::one_space, jit::no_begin, jit::kept_instance],
     },
     Rule {
-        id: "jit-tier", kind: crate::Kind::Pin,
-        about: "最適化の段 (sake-wasm の tier.rs) は演算の import を呼ばずメモリの読み書きの import だけを使い、繰り返しが残す欄だけ書き戻しを飛ばす",
+        id: "jit-tier", kind: crate::Kind::Structure,
+        about: "最適化の段 (sake-wasm の tier.rs と tier/*.rs) は演算の import を呼ばずメモリの読み書きの import だけを使う",
         check: jit::jit_tier,
         breaks: &jit::TIER_BREAKS,
     },

@@ -729,3 +729,17 @@ functions = [
     "crates/sake-wasm/src/emit.rs module",
     "crates/sake-wasm/src/tier.rs Tier::exit",
 ]
+
+[[guard]]
+replaces = "jit-tier:kept-writeback"
+keeps = "最適化の段の書き戻しの削減は、繰り返しが入口の値のまま残す欄 (kept) にだけ効く。値が入口の値に見えても、繰り返しが変える欄は statepoint・周の入口・次の周で書き戻す"
+tests = [
+    "sake-wasm::differential tier::a_fault_after_a_lazy_statepoint_writes_the_flags_the_loop_made",
+    "sake-wasm::differential tier::a_fault_after_an_unchanged_statepoint_writes_the_flags_the_loop_made",
+]
+functions = [
+    "crates/sake-wasm/src/tier.rs Tier::exit",
+    "crates/sake-wasm/src/tier.rs Tier::store_slot",
+    "crates/sake-wasm/src/tier/entry.rs Tier::entry_reads",
+    "crates/sake-wasm/src/tier/round.rs Tier::again",
+]
