@@ -14,9 +14,9 @@ use crate::win::kernel32::Kernel32;
 
 /// 不可分の操作の関数。
 pub static APIS: [Api; 3] = [
-    api!("kernel32", "InterlockedIncrement", interlocked_increment),
-    api!("kernel32", "InterlockedDecrement", interlocked_decrement),
-    api!("kernel32", "InterlockedExchange", interlocked_exchange),
+    api!(Kernel32, "InterlockedIncrement", interlocked_increment),
+    api!(Kernel32, "InterlockedDecrement", interlocked_decrement),
+    api!(Kernel32, "InterlockedExchange", interlocked_exchange),
 ];
 
 /// 返す値。

@@ -19,9 +19,9 @@ use crate::win::kernel32::needs;
 
 /// モジュールのハンドルの関数。
 pub static APIS: [Api; 3] = [
-    api!("kernel32", "GetModuleHandleA", get_module_handle_a),
-    api!("kernel32", "GetModuleHandleW", get_module_handle_w),
-    api!("kernel32", "GetModuleHandleExW", get_module_handle_ex_w),
+    api!(Kernel32, "GetModuleHandleA", get_module_handle_a),
+    api!(Kernel32, "GetModuleHandleW", get_module_handle_w),
+    api!(Kernel32, "GetModuleHandleExW", get_module_handle_ex_w),
 ];
 
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。
@@ -95,7 +95,7 @@ impl Windows {
 /// - 前: なし
 /// - 後: どれかの表に `module` の関数があれば true @test(sake::guests modules::the_default_host_matches_windows)
 pub(in crate::win) fn served(module: &str) -> bool {
-    crate::win::api::TABLES.iter().flat_map(|apis| apis.iter()).any(|spec| spec.module == module)
+    crate::win::api::Dll::named(module).is_some_and(|dll| dll.tables().iter().any(|apis| !apis.is_empty()))
 }
 
 /// ".dll" を外した名前 (互換層の関数の表の DLL の名前)。

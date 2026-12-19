@@ -19,14 +19,14 @@ use crate::win::{Reply, access_violation};
 
 /// 枠の大きさの関数。
 pub static APIS: [Api; 8] = [
-    api!("user32", "GetSystemMetrics", get_system_metrics, crate::win::api::FirstUse::Metrics),
-    api!("user32", "AdjustWindowRectEx", adjust_window_rect_ex, crate::win::api::FirstUse::CALLED),
-    api!("user32", "AdjustWindowRect", adjust_window_rect, crate::win::api::FirstUse::CALLED),
-    api!("user32", "GetWindowRect", get_window_rect),
-    api!("user32", "GetClientRect", get_client_rect),
-    api!("user32", "ClientToScreen", client_to_screen),
-    api!("user32", "ScreenToClient", screen_to_client),
-    api!("user32", "GetMenu", get_menu),
+    api!(User32, "GetSystemMetrics", get_system_metrics, crate::win::api::FirstUse::Metrics),
+    api!(User32, "AdjustWindowRectEx", adjust_window_rect_ex, crate::win::api::FirstUse::CALLED),
+    api!(User32, "AdjustWindowRect", adjust_window_rect, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetWindowRect", get_window_rect),
+    api!(User32, "GetClientRect", get_client_rect),
+    api!(User32, "ClientToScreen", client_to_screen),
+    api!(User32, "ScreenToClient", screen_to_client),
+    api!(User32, "GetMenu", get_menu),
 ];
 
 /// WS_POPUP。

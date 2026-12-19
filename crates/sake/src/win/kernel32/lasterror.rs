@@ -11,8 +11,8 @@ use crate::win::kernel32::needs;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!("kernel32", "GetLastError", get_last_error),
-    api!("kernel32", "SetLastError", set_last_error),
+    api!(Kernel32, "GetLastError", get_last_error),
+    api!(Kernel32, "SetLastError", set_last_error),
 ];
 
 /// # 契約

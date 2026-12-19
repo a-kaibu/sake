@@ -20,11 +20,11 @@ use crate::win::kernel32::Kernel32;
 
 /// クリティカルセクションの関数。
 pub static APIS: [Api; 5] = [
-    api!("kernel32", "InitializeCriticalSection", initialize_critical_section),
-    api!("kernel32", "DeleteCriticalSection", delete_critical_section),
-    api!("kernel32", "EnterCriticalSection", enter_critical_section),
-    api!("kernel32", "TryEnterCriticalSection", try_enter_critical_section),
-    api!("kernel32", "LeaveCriticalSection", leave_critical_section),
+    api!(Kernel32, "InitializeCriticalSection", initialize_critical_section),
+    api!(Kernel32, "DeleteCriticalSection", delete_critical_section),
+    api!(Kernel32, "EnterCriticalSection", enter_critical_section),
+    api!(Kernel32, "TryEnterCriticalSection", try_enter_critical_section),
+    api!(Kernel32, "LeaveCriticalSection", leave_critical_section),
 ];
 
 /// `RTL_CRITICAL_SECTION` の欄の位置。

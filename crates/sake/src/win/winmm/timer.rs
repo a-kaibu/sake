@@ -27,12 +27,12 @@ use super::Winmm;
 
 /// マルチメディアの時計の関数。
 pub static APIS: [Api; 6] = [
-    api!("winmm", "timeGetTime", time_get_time),
-    api!("winmm", "timeBeginPeriod", time_begin_period),
-    api!("winmm", "timeEndPeriod", time_end_period),
-    api!("winmm", "timeSetEvent", time_set_event),
-    api!("winmm", "timeKillEvent", time_kill_event),
-    api!("winmm", "timeGetDevCaps", time_get_dev_caps),
+    api!(Winmm, "timeGetTime", time_get_time),
+    api!(Winmm, "timeBeginPeriod", time_begin_period),
+    api!(Winmm, "timeEndPeriod", time_end_period),
+    api!(Winmm, "timeSetEvent", time_set_event),
+    api!(Winmm, "timeKillEvent", time_kill_event),
+    api!(Winmm, "timeGetDevCaps", time_get_dev_caps),
 ];
 
 /// 成功 (TIMERR_NOERROR)。

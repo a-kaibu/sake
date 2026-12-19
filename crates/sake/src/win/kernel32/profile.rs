@@ -4,7 +4,7 @@
 use sake_meter::{Frame, Gate, Meter};
 
 use crate::win::modules::Module;
-use crate::win::{GATE_FIRST, GATE_SLOT, GateTarget, Windows, api};
+use crate::win::{GATE_FIRST, GATE_SLOT, GateTarget, Windows};
 use crate::win::ole32::com;
 use crate::pe::{Export, Exports};
 
@@ -26,10 +26,10 @@ impl Windows {
             Some(GateTarget::Attach) => return Frame::Gate(Gate::Attach),
             Some(GateTarget::Missing { .. }) => return Frame::Gate(Gate::Missing),
             Some(GateTarget::ExceptionReturn | GateTarget::NestedException | GateTarget::NestedUnwind | GateTarget::BottomHandler) => return Frame::Gate(Gate::Exception),
-            Some(GateTarget::Api(table, index)) => api::get(*table, *index),
+            Some(GateTarget::Api(spec)) => Some(*spec),
             Some(GateTarget::Method(interface, slot)) => com::method(*interface, *slot),
         };
-        spec.map_or(Frame::Gate(Gate::Unknown), |spec| Frame::Api { module: spec.module, name: spec.name })
+        spec.map_or(Frame::Gate(Gate::Unknown), |spec| Frame::Api { module: spec.module.name(), name: spec.name })
     }
 
     /// 境界のアドレス `addr` が実装している関数か COM の方法なら、そのモジュールと名前と引数の数。
@@ -44,7 +44,7 @@ impl Windows {
             return None;
         }
         let spec = match usize::try_from(offset / GATE_SLOT).ok().and_then(|index| self.core.gates.get(index))? {
-            GateTarget::Api(table, index) => api::get(*table, *index),
+            GateTarget::Api(spec) => Some(*spec),
             GateTarget::Method(interface, slot) => com::method(*interface, *slot),
             GateTarget::ThreadReturn
             | GateTarget::CallbackReturn
@@ -57,7 +57,7 @@ impl Windows {
             | GateTarget::NestedUnwind
             | GateTarget::BottomHandler => None,
         }?;
-        Some((spec.module, spec.name, spec.args))
+        Some((spec.module.name(), spec.name, spec.args))
     }
 
     /// 入口を作った、実装していない import (実行ファイルと DLL の import と、`GetProcAddress` が返した入口)。

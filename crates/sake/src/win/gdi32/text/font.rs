@@ -30,10 +30,10 @@ use crate::win::gdi32::Gdi;
 
 /// 論理フォントを作る関数。
 pub static APIS: [Api; 4] = [
-    api!("gdi32", "CreateFontIndirectA", create_font_indirect_a),
-    api!("gdi32", "CreateFontA", create_font_a),
-    api!("gdi32", "AddFontMemResourceEx", add_font_mem_resource_ex),
-    api!("gdi32", "RemoveFontMemResourceEx", remove_font_mem_resource_ex),
+    api!(Gdi32, "CreateFontIndirectA", create_font_indirect_a),
+    api!(Gdi32, "CreateFontA", create_font_a),
+    api!(Gdi32, "AddFontMemResourceEx", add_font_mem_resource_ex),
+    api!(Gdi32, "RemoveFontMemResourceEx", remove_font_mem_resource_ex),
 ];
 
 /// LOGFONTA の大きさ。

@@ -20,11 +20,11 @@ use crate::win::{Reply, access_violation};
 
 /// カーソルの関数。
 pub static APIS: [Api; 5] = [
-    api!("user32", "CreateCursor", create_cursor),
-    api!("user32", "DestroyCursor", destroy_cursor),
-    api!("user32", "GetCursor", get_cursor),
-    api!("user32", "SetCursor", set_cursor),
-    api!("user32", "PtInRect", pt_in_rect),
+    api!(User32, "CreateCursor", create_cursor),
+    api!(User32, "DestroyCursor", destroy_cursor),
+    api!(User32, "GetCursor", get_cursor),
+    api!(User32, "SetCursor", set_cursor),
+    api!(User32, "PtInRect", pt_in_rect),
 ];
 
 /// カーソルのハンドル。

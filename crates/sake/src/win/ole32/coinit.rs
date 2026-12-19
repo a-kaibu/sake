@@ -26,9 +26,9 @@ use crate::guest::Va;
 
 /// COM の初期化の関数。
 pub static APIS: [Api; 3] = [
-    api!("ole32", "CoInitialize", co_initialize),
-    api!("ole32", "CoUninitialize", co_uninitialize),
-    api!("ole32", "CoCreateGuid", co_create_guid),
+    api!(Ole32, "CoInitialize", co_initialize),
+    api!(Ole32, "CoUninitialize", co_uninitialize),
+    api!(Ole32, "CoCreateGuid", co_create_guid),
 ];
 
 /// S_FALSE (既に初期化してある)。

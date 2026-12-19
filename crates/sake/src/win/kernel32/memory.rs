@@ -13,10 +13,10 @@ use crate::win::kernel32::needs;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "VirtualAlloc", virtual_alloc),
-    api!("kernel32", "VirtualFree", virtual_free),
-    api!("kernel32", "VirtualQuery", virtual_query),
-    api!("kernel32", "VirtualProtect", virtual_protect),
+    api!(Kernel32, "VirtualAlloc", virtual_alloc),
+    api!(Kernel32, "VirtualFree", virtual_free),
+    api!(Kernel32, "VirtualQuery", virtual_query),
+    api!(Kernel32, "VirtualProtect", virtual_protect),
 ];
 
 /// # 契約

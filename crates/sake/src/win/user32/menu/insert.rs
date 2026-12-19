@@ -31,8 +31,8 @@ use crate::win::Reply;
 
 /// 項目を差し込む・名前を読む関数。
 pub static APIS: [Api; 2] = [
-    api!("user32", "InsertMenuItemA", insert_menu_item_a),
-    api!("user32", "GetMenuStringA", get_menu_string_a),
+    api!(User32, "InsertMenuItemA", insert_menu_item_a),
+    api!(User32, "GetMenuStringA", get_menu_string_a),
 ];
 
 /// 番号で項目を探す旗 (MF_BYCOMMAND)。

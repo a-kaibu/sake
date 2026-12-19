@@ -155,11 +155,11 @@ fn prefixes_measured(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/sake/src/win/", ".rs") {
         for (at, line) in text.lines().enumerate() {
             let row = line.trim_start();
-            if !row.starts_with("api!(\"user32\", ") || !MEASURED_ATTRS.iter().any(|attr| row.trim_end_matches(',').ends_with(attr)) {
+            if !row.starts_with("api!(User32, ") || !MEASURED_ATTRS.iter().any(|attr| row.trim_end_matches(',').ends_with(attr)) {
                 continue;
             }
             rows = rows.saturating_add(1);
-            let Some(name) = row.split('"').nth(3) else { continue };
+            let Some(name) = row.split('"').nth(1) else { continue };
             let call = format!("{name}(");
             if !guests.iter().any(|guest| guest.contains(&call)) {
                 report.add(path, at.saturating_add(1), format!("前置きの {name} を一度だけの準備の前に呼ぶゲストで測っていない"));
@@ -173,7 +173,7 @@ fn prefixes_measured(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 測っていない関数を前置きに足す。
 fn guessed_prefix(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/api.rs", |text| text.replacen("api!(\"user32\", \"GetCursorPos\", get_cursor_pos),", "api!(\"user32\", \"GetCursorPos\", get_cursor_pos, crate::win::api::FirstUse::CALLED),", 1));
+    repo.edit("crates/sake/src/win/user32/api.rs", |text| text.replacen("api!(User32, \"GetCursorPos\", get_cursor_pos),", "api!(User32, \"GetCursorPos\", get_cursor_pos, crate::win::api::FirstUse::CALLED),", 1));
 }
 
 /// 自己試験: 手で書いた GetSystemMetrics の表を戻す。

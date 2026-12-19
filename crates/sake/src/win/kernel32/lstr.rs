@@ -15,9 +15,9 @@ use crate::win::kernel32::Kernel32;
 
 /// 文字列の関数。
 pub static APIS: [Api; 3] = [
-    api!("kernel32", "lstrcpyA", lstrcpy_a),
-    api!("kernel32", "lstrcpynA", lstrcpyn_a),
-    api!("kernel32", "lstrlenA", lstrlen_a),
+    api!(Kernel32, "lstrcpyA", lstrcpy_a),
+    api!(Kernel32, "lstrcpynA", lstrcpyn_a),
+    api!(Kernel32, "lstrlenA", lstrlen_a),
 ];
 
 /// 一バイト読む。

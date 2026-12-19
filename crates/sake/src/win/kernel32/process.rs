@@ -27,14 +27,14 @@ use crate::win::kernel32::needs;
 
 /// プロセスの名前とコマンド行の関数。
 pub static APIS: [Api; 8] = [
-    api!("kernel32", "GetCommandLineA", get_command_line_a),
-    api!("kernel32", "GetModuleFileNameA", get_module_file_name_a),
-    api!("kernel32", "GetStartupInfoA", get_startup_info_a),
-    api!("kernel32", "SetHandleCount", set_handle_count),
-    api!("kernel32", "GetCurrentProcessId", get_current_process_id),
-    api!("kernel32", "GetCurrentProcess", get_current_process),
-    api!("kernel32", "ExitProcess", exit_process),
-    api!("kernel32", "SetErrorMode", set_error_mode),
+    api!(Kernel32, "GetCommandLineA", get_command_line_a),
+    api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
+    api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
+    api!(Kernel32, "SetHandleCount", set_handle_count),
+    api!(Kernel32, "GetCurrentProcessId", get_current_process_id),
+    api!(Kernel32, "GetCurrentProcess", get_current_process),
+    api!(Kernel32, "ExitProcess", exit_process),
+    api!(Kernel32, "SetErrorMode", set_error_mode),
 ];
 
 /// `STARTUPINFOA` の大きさ。

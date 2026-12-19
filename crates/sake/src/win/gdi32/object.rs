@@ -19,10 +19,10 @@ use crate::win::gdi32::Gdi;
 
 /// オブジェクトを問う関数。
 pub static APIS: [Api; 4] = [
-    api!("gdi32", "GetStockObject", get_stock_object),
-    api!("gdi32", "GetObjectType", get_object_type),
-    api!("gdi32", "GetObjectA", get_object_a),
-    api!("gdi32", "GetCurrentObject", get_current_object),
+    api!(Gdi32, "GetStockObject", get_stock_object),
+    api!(Gdi32, "GetObjectType", get_object_type),
+    api!(Gdi32, "GetObjectA", get_object_a),
+    api!(Gdi32, "GetCurrentObject", get_current_object),
 ];
 
 /// BITMAP の大きさ。

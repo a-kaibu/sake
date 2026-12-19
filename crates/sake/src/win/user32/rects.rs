@@ -14,16 +14,16 @@ use super::Rect;
 
 /// RECT の関数。
 pub static APIS: [Api; 10] = [
-    api!("user32", "SetRect", set_rect),
-    api!("user32", "SetRectEmpty", set_rect_empty),
-    api!("user32", "CopyRect", copy_rect),
-    api!("user32", "InflateRect", inflate_rect),
-    api!("user32", "OffsetRect", offset_rect),
-    api!("user32", "IsRectEmpty", is_rect_empty),
-    api!("user32", "UnionRect", union_rect),
-    api!("user32", "IntersectRect", intersect_rect),
-    api!("user32", "SubtractRect", subtract_rect),
-    api!("user32", "EqualRect", equal_rect),
+    api!(User32, "SetRect", set_rect),
+    api!(User32, "SetRectEmpty", set_rect_empty),
+    api!(User32, "CopyRect", copy_rect),
+    api!(User32, "InflateRect", inflate_rect),
+    api!(User32, "OffsetRect", offset_rect),
+    api!(User32, "IsRectEmpty", is_rect_empty),
+    api!(User32, "UnionRect", union_rect),
+    api!(User32, "IntersectRect", intersect_rect),
+    api!(User32, "SubtractRect", subtract_rect),
+    api!(User32, "EqualRect", equal_rect),
 ];
 
 /// 矩形を読む。

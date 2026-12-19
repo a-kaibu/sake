@@ -421,7 +421,7 @@ module がどれも初回呼び出しを済ませ、全て返ることを確か�
 
 ## 遅延したフラグ (2026-12-06)
 
-数は sake-bench (wasmi を Cachegrind、docs/perf-counts.tsv)、前は 905c197。
+数は sake-bench (wasmi を Cachegrind、docs/perf-counts/)、前は 905c197。
 
 | シナリオ | 前 | 後 | 変化 |
 | --- | ---: | ---: | ---: |

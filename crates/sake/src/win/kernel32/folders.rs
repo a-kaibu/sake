@@ -21,16 +21,16 @@ use crate::win::kernel32::Kernel32;
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
 pub static APIS: [Api; 10] = [
-    api!("kernel32", "CreateDirectoryA", create_directory_a),
-    api!("kernel32", "CreateDirectoryW", create_directory_w),
-    api!("kernel32", "RemoveDirectoryA", remove_directory_a),
-    api!("kernel32", "DeleteFileA", delete_file_a),
-    api!("kernel32", "GetFileAttributesA", get_file_attributes_a),
-    api!("kernel32", "GetFileAttributesW", get_file_attributes_w),
-    api!("kernel32", "GetFullPathNameA", get_full_path_name_a),
-    api!("kernel32", "GetCurrentDirectoryA", get_current_directory_a),
-    api!("kernel32", "SetCurrentDirectoryA", set_current_directory_a),
-    api!("kernel32", "GetWindowsDirectoryA", get_windows_directory_a),
+    api!(Kernel32, "CreateDirectoryA", create_directory_a),
+    api!(Kernel32, "CreateDirectoryW", create_directory_w),
+    api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
+    api!(Kernel32, "DeleteFileA", delete_file_a),
+    api!(Kernel32, "GetFileAttributesA", get_file_attributes_a),
+    api!(Kernel32, "GetFileAttributesW", get_file_attributes_w),
+    api!(Kernel32, "GetFullPathNameA", get_full_path_name_a),
+    api!(Kernel32, "GetCurrentDirectoryA", get_current_directory_a),
+    api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
+    api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
 ];
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。

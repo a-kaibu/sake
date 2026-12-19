@@ -15,7 +15,7 @@ use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "WaitForSingleObject", wait_for_single_object),
+    api!(Kernel32, "WaitForSingleObject", wait_for_single_object),
 ];
 
 /// 今から `millis` ミリ秒後の期限 (INFINITE なら無し)。

@@ -25,7 +25,7 @@ use crate::end::{Broken, End};
 use crate::guest::Va;
 
 /// 処理の関数が自分の状態として借りられる DLL の状態。
-pub(crate) trait Dll: Sized {
+pub(crate) trait DllState: Sized {
     /// プロセスからこの DLL の状態と核を同時に借りる。
     ///
     /// # 契約
@@ -48,7 +48,7 @@ pub(crate) trait Dll: Sized {
 }
 
 /// 処理の関数の文脈: 自分の DLL の状態、プロセスの核、ゲストのメモリ、呼び出した位置。
-pub(crate) struct Ctx<'w, 'e, D: Dll> {
+pub(crate) struct Ctx<'w, 'e, D: DllState> {
     /// プロセス全体。DLL の状態と核は [`Ctx::parts`]、他の DLL は `needs.rs` の [`Ctx::whole`] だけが借りる。
     win: &'w mut Windows,
     /// ゲストのメモリと kome の入口。
@@ -59,7 +59,7 @@ pub(crate) struct Ctx<'w, 'e, D: Dll> {
     dll: PhantomData<fn() -> D>,
 }
 
-impl<'w, 'e, D: Dll> Ctx<'w, 'e, D> {
+impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// プロセスと呼び出しから文脈を作る。
     ///
     /// # 契約
@@ -408,7 +408,7 @@ pub(crate) trait Handle<M>: Copy {
 /// 表と違う数の引数。
 const WRONG_COUNT: End = End::Broken(Broken::State("引数の数が表と違う"));
 
-impl<F, D: Dll, A: Args> Handle<Typed<D, A>> for F
+impl<F, D: DllState, A: Args> Handle<Typed<D, A>> for F
 where
     F: Copy + for<'w, 'e> Fn(&mut Ctx<'w, 'e, D>, A) -> Result<Reply, End>,
 {

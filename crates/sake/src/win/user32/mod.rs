@@ -675,7 +675,7 @@ impl User {
     }
 }
 
-impl crate::win::ctx::Dll for User {
+impl crate::win::ctx::DllState for User {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.user32, &mut win.core)
     }
@@ -684,3 +684,31 @@ impl crate::win::ctx::Dll for User {
         &win.user32
     }
 }
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 24] = [
+    &accel::APIS,
+    &api::APIS,
+    &atoms::APIS,
+    &bytemap::APIS,
+    &cursor::APIS,
+    &display::APIS,
+    &enumerate::APIS,
+    &frame::APIS,
+    &icons::APIS,
+    &input::capture::APIS,
+    &input::keyboard::APIS,
+    &input::track::APIS,
+    &menu::APIS,
+    &menu::insert::APIS,
+    &menu::set::APIS,
+    &menu::state::APIS,
+    &menu::system::APIS,
+    &monitors::APIS,
+    &place::APIS,
+    &rects::APIS,
+    &resource::APIS,
+    &spi::APIS,
+    &syscolor::APIS,
+    &wintext::APIS,
+];

@@ -15,8 +15,8 @@ use crate::win::kernel32::Kernel32;
 
 /// OS の版の関数。
 pub static APIS: [Api; 2] = [
-    api!("kernel32", "GetVersionExA", get_version_ex_a),
-    api!("kernel32", "GetVersion", get_version),
+    api!(Kernel32, "GetVersionExA", get_version_ex_a),
+    api!(Kernel32, "GetVersion", get_version),
 ];
 
 /// OSVERSIONINFOA の大きさ。

@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use kome::{ObjectId, ThreadId};
 
-use crate::win::ctx::Dll;
+use crate::win::ctx::DllState;
 use crate::win::user32::Hwnd;
 use crate::win::{Core, Windows};
 use device::Device;
@@ -111,7 +111,7 @@ impl Winmm {
     }
 }
 
-impl Dll for Winmm {
+impl DllState for Winmm {
     fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
         (&mut win.winmm, &mut win.core)
     }
@@ -120,3 +120,13 @@ impl Dll for Winmm {
         &win.winmm
     }
 }
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Winmm`] の [`crate::win::api::Dll::tables`])。win/winmm/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 6] = [
+    &api::APIS,
+    &errortext::APIS,
+    &joystick::APIS,
+    &mci::APIS,
+    &mixer::APIS,
+    &timer::APIS,
+];

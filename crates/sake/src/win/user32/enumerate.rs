@@ -24,8 +24,8 @@ use crate::win::{Reply, state};
 
 /// 最上位のウィンドウの列挙の関数。
 pub static APIS: [Api; 2] = [
-    api!("user32", "EnumWindows", enum_windows),
-    api!("user32", "GetWindowThreadProcessId", get_window_thread_process_id),
+    api!(User32, "EnumWindows", enum_windows),
+    api!(User32, "GetWindowThreadProcessId", get_window_thread_process_id),
 ];
 
 const API: &str = "EnumWindows";

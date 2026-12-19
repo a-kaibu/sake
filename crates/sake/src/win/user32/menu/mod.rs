@@ -40,11 +40,11 @@ include!(concat!(env!("OUT_DIR"), "/menu_table.rs"));
 
 /// メニューの関数。
 pub static APIS: [Api; 5] = [
-    api!("user32", "LoadMenuA", load_menu_a, crate::win::api::FirstUse::CALLED),
-    api!("user32", "GetMenuItemCount", get_menu_item_count, crate::win::api::FirstUse::CALLED),
-    api!("user32", "GetSubMenu", get_sub_menu, crate::win::api::FirstUse::CALLED),
-    api!("user32", "GetMenuItemID", get_menu_item_id, crate::win::api::FirstUse::CALLED),
-    api!("user32", "GetMenuItemRect", get_menu_item_rect),
+    api!(User32, "LoadMenuA", load_menu_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetMenuItemCount", get_menu_item_count, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetSubMenu", get_sub_menu, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetMenuItemID", get_menu_item_id, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetMenuItemRect", get_menu_item_rect),
 ];
 
 /// メニューの行を並べる処理の名前 (WM_NCCALCSIZE と WM_UAHMEASUREMENUITEM の既定の処理)。

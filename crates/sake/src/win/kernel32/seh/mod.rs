@@ -19,9 +19,9 @@ mod context;
 mod dispatch;
 #[cfg(test)]
 mod tests;
-mod unwind;
+pub(in crate::win) mod unwind;
 
-pub use unwind::{APIS, Request};
+pub use unwind::Request;
 
 use crate::win::*;
 use crate::win::error::{STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS, STATUS_FLOAT_UNDERFLOW};

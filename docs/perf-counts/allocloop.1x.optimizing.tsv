@@ -1,0 +1,97 @@
+# 数	値 (sake bench --update が書く。docs/perf.md)
+alloc_bytes	2536099
+alloc_bytes [API]	5184
+alloc_bytes [段] Effectの処理	544
+alloc_bytes [段] つなぎ	16
+alloc_bytes [段] サービス	544
+alloc_bytes [段] 初回呼び出し	44418
+alloc_bytes [段] 実行	75898
+alloc_bytes [段] 持ち上げ(SSA)	10576
+alloc_bytes [段] 生成(最適化の段)	13190
+alloc_bytes [段] 簡約	7993
+alloc_bytes [段] 読み込み(instantiate)	29669
+alloc_bytes [段] 起動	1347332
+alloc_bytes [段] 重複ロードの削減	283
+allocs	1209
+allocs [API]	129
+allocs [段] Effectの処理	1
+allocs [段] つなぎ	1
+allocs [段] サービス	1
+allocs [段] 初回呼び出し	53
+allocs [段] 実行	88
+allocs [段] 持ち上げ(SSA)	26
+allocs [段] 生成(最適化の段)	57
+allocs [段] 簡約	27
+allocs [段] 読み込み(instantiate)	405
+allocs [段] 起動	173
+allocs [段] 重複ロードの削減	4
+calls [API]	129
+calls [kome] advance	130
+calls [kome] grant	129
+calls [kome] poll_effect	205
+calls [kome] relinquish	129
+calls [参照実行] 冷たい入口	26
+calls [段] Effectの処理	130
+calls [段] I/Oの終端	129
+calls [段] つなぎ	167
+calls [段] サービス	129
+calls [段] 入力	129
+calls [段] 出力	259
+calls [段] 初回呼び出し	3
+calls [段] 実行	129
+calls [段] 後始末	1
+calls [段] 持ち上げ(SSA)	3
+calls [段] 生成(最適化の段)	3
+calls [段] 簡約	3
+calls [段] 読み込み(instantiate)	3
+calls [段] 起動	1
+calls [段] 重複ロードの削減	3
+exit	1
+experience.peak.backings	5
+experience.peak.guest_bytes	1081344
+experience.peak.handles	3
+experience.peak.objects	3
+experience.peak.threads	1
+fallback.cold	26
+fallback.inside	0
+fallback.short	0
+fallback.unplaced	0
+host.await_ready	0
+host.begin	1
+host.cancel	0
+host.change	2
+host.close	0
+host.console	0
+host.console_bytes	0
+host.finished_bytes	0
+host.frame	0
+host.frame_bytes	0
+host.halted	129
+host.input	129
+host.list	0
+host.next_input	0
+host.next_ready	0
+host.now	131
+host.open	0
+host.poll	129
+host.ran	129
+host.read_bytes	0
+host.sleep	0
+host.sound	0
+host.sound_bytes	0
+host.submit	0
+host.wall	0
+host.write_bytes	0
+instructions	7720258
+jit.calls	167
+jit.compiled	723
+jit.deduped	0
+jit.flushes	0
+jit.interpreted	112
+jit.invalidated	0
+jit.optimized	3
+jit.optimized_steps	723
+jit.translated	3
+jit.wasm_bytes	3467
+peak_guest_bytes	1085440
+steps	835

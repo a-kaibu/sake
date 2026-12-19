@@ -19,7 +19,7 @@ use super::Winmm;
 
 /// 実装している MCI の関数。
 pub static APIS: [Api; 1] = [
-    api!("winmm", "mciSendStringA", mci_send_string_a),
+    api!(Winmm, "mciSendStringA", mci_send_string_a),
 ];
 
 /// 開いていない別名 (MCIERR_INVALID_DEVICE_NAME)。

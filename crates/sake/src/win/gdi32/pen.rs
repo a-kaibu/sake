@@ -20,9 +20,9 @@ use crate::win::gdi32::Gdi;
 
 /// ペンの関数。
 pub static APIS: [Api; 3] = [
-    api!("gdi32", "CreatePen", create_pen),
-    api!("gdi32", "CreatePenIndirect", create_pen_indirect),
-    api!("gdi32", "ExtCreatePen", ext_create_pen),
+    api!(Gdi32, "CreatePen", create_pen),
+    api!(Gdi32, "CreatePenIndirect", create_pen_indirect),
+    api!(Gdi32, "ExtCreatePen", ext_create_pen),
 ];
 
 /// PS_NULL (何も描かないペン)。

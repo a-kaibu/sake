@@ -1,6 +1,7 @@
-//! 計数の表 (docs/perf-counts.tsv) と、測った数との照らし合わせ。
+//! 計数の表 (docs/perf-counts/<シナリオ>.tsv) と、測った数との照らし合わせ。
 //!
-//! 表の一行は `シナリオ<TAB>数の名前<TAB>値`。数は決まった入力 (偽のホストの仮想の時計) から
+//! シナリオごとに一つのファイルで、一行は `数の名前<TAB>値`。一つのシナリオの数を書き直す変更は、そのファイルだけを
+//! 変える (他のシナリオの記録と競合しない)。数は決まった入力 (偽のホストの仮想の時計) から
 //! 決まるので、記録と違えば落ちる: 増えたら退行、減ったら記録を書き直す (`--update`)。
 //! ホストの CPU の命令の数 (`instructions`、Cachegrind) だけは C ライブラリの実装が CPU で変わるので、
 //! 記録の [`INSTRUCTION_LIMIT_PERCENT`] % を超えたら落ちる。
@@ -12,47 +13,50 @@ pub const INSTRUCTIONS: &str = "instructions";
 /// ホストの CPU の命令の数が記録の何 % まで許すか。
 pub const INSTRUCTION_LIMIT_PERCENT: u64 = 105;
 
-/// 表の見出し (一行目)。
-pub const HEADER: &str = "# シナリオ\t数\t値 (sake bench --update が書く。docs/perf.md)";
+/// 表のファイルの見出し (一行目)。
+pub const HEADER: &str = "# 数\t値 (sake bench --update が書く。docs/perf.md)";
+/// 表のファイルの拡張子。ファイルの名前 (拡張子を除く) がシナリオ。
+pub const EXTENSION: &str = "tsv";
 
 /// シナリオと数の名前から値への表。
 pub type Table = BTreeMap<(String, String), u64>;
 
-/// 表を読む。
+/// シナリオ `scenario` のファイルの中身 `text` を表 `table` へ読む。
 ///
 /// # 契約
 /// - 前: なし
-/// - 拒む: 三つの欄でない行、整数でない値、同じシナリオと数が二度ある行は、その行番号と理由 @test(a_table_round_trips_and_refuses_bad_rows)
-/// - 後: `#` で始まる行と空行を除いた全ての行の表 @test(a_table_round_trips_and_refuses_bad_rows)
-pub fn read(text: &str) -> Result<Table, String> {
-    let mut table = Table::new();
+/// - 拒む: 二つの欄でない行、整数でない値、同じ数が二度ある行は、その行番号と理由 @test(a_table_round_trips_and_refuses_bad_rows)
+/// - 後: `#` で始まる行と空行を除いた全ての行を `table` に足す @test(a_table_round_trips_and_refuses_bad_rows)
+/// - 変える: table
+/// - 失敗: 変えうる table — 拒んだ行の前の行は足してある
+pub fn read(scenario: &str, text: &str, table: &mut Table) -> Result<(), String> {
     for (at, line) in text.lines().enumerate() {
         let number = at.saturating_add(1);
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
         let mut fields = line.split('\t');
-        let (Some(scenario), Some(name), Some(value), None) = (fields.next(), fields.next(), fields.next(), fields.next()) else {
-            return Err(format!("{number} 行目: シナリオ・数・値の三つの欄でない"));
+        let (Some(name), Some(value), None) = (fields.next(), fields.next(), fields.next()) else {
+            return Err(format!("{scenario} の {number} 行目: 数・値の二つの欄でない"));
         };
-        let value = value.parse::<u64>().map_err(|error| format!("{number} 行目: 値 {value}: {error}"))?;
+        let value = value.parse::<u64>().map_err(|error| format!("{scenario} の {number} 行目: 値 {value}: {error}"))?;
         if table.insert((scenario.to_owned(), name.to_owned()), value).is_some() {
-            return Err(format!("{number} 行目: {scenario} の {name} が二度ある"));
+            return Err(format!("{scenario} の {number} 行目: {name} が二度ある"));
         }
     }
-    Ok(table)
+    Ok(())
 }
 
-/// 表を書く (見出しと、シナリオと数の名前の順の行)。
+/// 表のシナリオ `scenario` のファイルの中身 (見出しと、数の名前の順の行)。
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: read で同じ表に読み戻る文字列 @test(a_table_round_trips_and_refuses_bad_rows)
+/// - 後: read で同じシナリオの行に読み戻る文字列 @test(a_table_round_trips_and_refuses_bad_rows)
 #[must_use]
-pub fn write(table: &Table) -> String {
+pub fn write(table: &Table, scenario: &str) -> String {
     let mut out = format!("{HEADER}\n");
-    for ((scenario, name), value) in table {
-        out.push_str(&format!("{scenario}\t{name}\t{value}\n"));
+    for ((_, name), value) in table.iter().filter(|((owner, _), _)| owner == scenario) {
+        out.push_str(&format!("{name}\t{value}\n"));
     }
     out
 }

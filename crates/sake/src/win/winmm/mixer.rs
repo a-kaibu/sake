@@ -28,14 +28,14 @@ use super::api::{read_words, write_word};
 
 /// 実装しているミキサーの関数。
 pub static APIS: [Api; 8] = [
-    api!("winmm", "mixerGetNumDevs", mixer_get_num_devs),
-    api!("winmm", "mixerOpen", mixer_open),
-    api!("winmm", "mixerClose", mixer_close),
-    api!("winmm", "mixerGetDevCapsA", mixer_get_dev_caps_a),
-    api!("winmm", "mixerGetLineInfoA", mixer_get_line_info_a),
-    api!("winmm", "mixerGetLineControlsA", mixer_get_line_controls_a),
-    api!("winmm", "mixerGetControlDetailsA", mixer_get_control_details_a),
-    api!("winmm", "mixerSetControlDetails", mixer_set_control_details),
+    api!(Winmm, "mixerGetNumDevs", mixer_get_num_devs),
+    api!(Winmm, "mixerOpen", mixer_open),
+    api!(Winmm, "mixerClose", mixer_close),
+    api!(Winmm, "mixerGetDevCapsA", mixer_get_dev_caps_a),
+    api!(Winmm, "mixerGetLineInfoA", mixer_get_line_info_a),
+    api!(Winmm, "mixerGetLineControlsA", mixer_get_line_controls_a),
+    api!(Winmm, "mixerGetControlDetailsA", mixer_get_control_details_a),
+    api!(Winmm, "mixerSetControlDetails", mixer_set_control_details),
 ];
 
 /// MMSYSERR_* と MIXERR_*。

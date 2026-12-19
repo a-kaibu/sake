@@ -20,7 +20,7 @@ mod proofs;
 
 /// C のランタイムだけが呼ぶ関数。
 pub static APIS: [Api; 1] = [
-    api!("sake", "CrtUnsupported", crt_unsupported),
+    api!(Sake, "CrtUnsupported", crt_unsupported),
 ];
 
 /// C のランタイムの扱わない使い方の一つ。
@@ -201,7 +201,7 @@ fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
 #[derive(Debug, Default)]
 pub struct Crt;
 
-impl crate::win::ctx::Dll for Crt {
+impl crate::win::ctx::DllState for Crt {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.crt, &mut win.core)
     }
@@ -210,3 +210,8 @@ impl crate::win::ctx::Dll for Crt {
         &win.crt
     }
 }
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Sake`] の [`crate::win::api::Dll::tables`])。win/crt/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+    &APIS,
+];

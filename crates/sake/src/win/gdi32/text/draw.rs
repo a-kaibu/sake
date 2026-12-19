@@ -24,8 +24,8 @@ use crate::win::gdi32::Gdi;
 
 /// GDI のテキスト描画の API。
 pub static APIS: [Api; 2] = [
-    api!("gdi32", "TextOutA", text_out_a),
-    api!("gdi32", "ExtTextOutA", ext_text_out_a),
+    api!(Gdi32, "TextOutA", text_out_a),
+    api!(Gdi32, "ExtTextOutA", ext_text_out_a),
 ];
 
 /// 文字列のバイトを符号位置に (測ったのは ASCII)。

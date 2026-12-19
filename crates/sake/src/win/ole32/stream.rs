@@ -18,17 +18,17 @@ use crate::end::End;
 
 /// 流れの関数。
 pub static APIS: [Api; 1] = [
-    api!("ole32", "CreateStreamOnHGlobal", create_stream_on_hglobal),
+    api!(Ole32, "CreateStreamOnHGlobal", create_stream_on_hglobal),
 ];
 
 /// IStream (objidl.h の宣言の順)。
 pub static ISTREAM: Interface = Interface {
-    module: "ole32",
+    module: crate::win::api::Dll::Ole32,
     name: "IStream",
     slots: &[
         Slot::Missing("IStream::QueryInterface"),
         Slot::Missing("IStream::AddRef"),
-        Slot::Api(api!("ole32", "IStream::Release", stream_release)),
+        Slot::Api(api!(Ole32, "IStream::Release", stream_release)),
         Slot::Missing("IStream::Read"),
         Slot::Missing("IStream::Write"),
         Slot::Missing("IStream::Seek"),

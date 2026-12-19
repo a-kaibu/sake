@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
 
-use crate::win::ctx::Dll;
+use crate::win::ctx::DllState;
 use crate::win::{Core, Windows};
 
 /// 一つのオブジェクト。
@@ -240,7 +240,7 @@ pub struct Dsound {
     pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 
-impl Dll for Dsound {
+impl DllState for Dsound {
     fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
         (&mut win.dsound, &mut win.core)
     }
@@ -249,3 +249,8 @@ impl Dll for Dsound {
         &win.dsound
     }
 }
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Dsound`] の [`crate::win::api::Dll::tables`])。win/dsound/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+    &api::APIS,
+];

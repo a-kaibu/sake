@@ -17,8 +17,8 @@ use crate::win::kernel32::Kernel32;
 
 /// DOS の日時の関数。
 pub static APIS: [Api; 2] = [
-    api!("kernel32", "FileTimeToDosDateTime", file_time_to_dos_date_time),
-    api!("kernel32", "DosDateTimeToFileTime", dos_date_time_to_file_time),
+    api!(Kernel32, "FileTimeToDosDateTime", file_time_to_dos_date_time),
+    api!(Kernel32, "DosDateTimeToFileTime", dos_date_time_to_file_time),
 ];
 
 /// DOS の日付の最初の年。

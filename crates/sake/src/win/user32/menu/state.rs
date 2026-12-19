@@ -30,8 +30,8 @@ use crate::win::Reply;
 
 /// メニューの項目の印の関数。
 pub static APIS: [Api; 2] = [
-    api!("user32", "GetMenuState", get_menu_state, crate::win::api::FirstUse::CALLED),
-    api!("user32", "SetMenuItemInfoA", set_menu_item_info_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetMenuState", get_menu_state, crate::win::api::FirstUse::CALLED),
+    api!(User32, "SetMenuItemInfoA", set_menu_item_info_a, crate::win::api::FirstUse::CALLED),
 ];
 
 /// 番号で項目を探す旗 (MF_BYCOMMAND)。

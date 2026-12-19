@@ -18,10 +18,10 @@ use crate::win::kernel32::Kernel32;
 
 /// スレッドの疑似ハンドルと優先度の関数。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "ResumeThread", resume_thread),
-    api!("kernel32", "GetCurrentThread", get_current_thread),
-    api!("kernel32", "SetThreadPriority", set_thread_priority),
-    api!("kernel32", "Sleep", sleep),
+    api!(Kernel32, "ResumeThread", resume_thread),
+    api!(Kernel32, "GetCurrentThread", get_current_thread),
+    api!(Kernel32, "SetThreadPriority", set_thread_priority),
+    api!(Kernel32, "Sleep", sleep),
 ];
 
 /// 受け入れる優先度 (THREAD_PRIORITY_IDLE・LOWEST・BELOW_NORMAL・NORMAL・ABOVE_NORMAL・HIGHEST・TIME_CRITICAL)。

@@ -23,18 +23,18 @@ use scanline::polygon_rows;
 
 /// 領域の関数。
 pub static APIS: [Api; 12] = [
-    api!("gdi32", "CreateEllipticRgn", create_elliptic_rgn),
-    api!("gdi32", "CreateRectRgn", create_rect_rgn),
-    api!("gdi32", "CreateRectRgnIndirect", create_rect_rgn_indirect),
-    api!("gdi32", "CombineRgn", combine_rgn),
-    api!("gdi32", "PtInRegion", pt_in_region),
-    api!("gdi32", "RectInRegion", rect_in_region),
-    api!("gdi32", "OffsetRgn", offset_rgn),
-    api!("gdi32", "EqualRgn", equal_rgn),
-    api!("gdi32", "GetRegionData", get_region_data),
-    api!("gdi32", "GetRgnBox", get_rgn_box),
-    api!("gdi32", "CreatePolygonRgn", create_polygon_rgn),
-    api!("gdi32", "ExtCreateRegion", ext_create_region),
+    api!(Gdi32, "CreateEllipticRgn", create_elliptic_rgn),
+    api!(Gdi32, "CreateRectRgn", create_rect_rgn),
+    api!(Gdi32, "CreateRectRgnIndirect", create_rect_rgn_indirect),
+    api!(Gdi32, "CombineRgn", combine_rgn),
+    api!(Gdi32, "PtInRegion", pt_in_region),
+    api!(Gdi32, "RectInRegion", rect_in_region),
+    api!(Gdi32, "OffsetRgn", offset_rgn),
+    api!(Gdi32, "EqualRgn", equal_rgn),
+    api!(Gdi32, "GetRegionData", get_region_data),
+    api!(Gdi32, "GetRgnBox", get_rgn_box),
+    api!(Gdi32, "CreatePolygonRgn", create_polygon_rgn),
+    api!(Gdi32, "ExtCreateRegion", ext_create_region),
 ];
 
 /// 領域の複雑さ: 空なら 1、1 つの矩形なら 2、他は 3。

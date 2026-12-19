@@ -16,7 +16,7 @@ use crate::win::Reply;
 
 /// 画面の設定の関数。
 pub static APIS: [Api; 1] = [
-    api!("user32", "EnumDisplaySettingsA", enum_display_settings_a),
+    api!(User32, "EnumDisplaySettingsA", enum_display_settings_a),
 ];
 
 /// ENUM_CURRENT_SETTINGS。

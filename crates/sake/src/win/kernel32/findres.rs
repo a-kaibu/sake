@@ -16,11 +16,11 @@ use crate::win::kernel32::Kernel32;
 
 /// 資源を引いて読む関数。
 pub static APIS: [Api; 5] = [
-    api!("kernel32", "FindResourceA", find_resource_a),
-    api!("kernel32", "LoadResource", load_resource),
-    api!("kernel32", "LockResource", lock_resource),
-    api!("kernel32", "SizeofResource", sizeof_resource),
-    api!("kernel32", "FreeResource", free_resource),
+    api!(Kernel32, "FindResourceA", find_resource_a),
+    api!(Kernel32, "LoadResource", load_resource),
+    api!(Kernel32, "LockResource", lock_resource),
+    api!(Kernel32, "SizeofResource", sizeof_resource),
+    api!(Kernel32, "FreeResource", free_resource),
 ];
 
 /// # 契約

@@ -43,9 +43,21 @@ pub(crate) fn ledger(repo: &Repo, report: &mut Report) -> Vec<(usize, Api)> {
     ledger.value.api.iter().map(|api| (ledger.line(api), api.get_ref().clone())).collect()
 }
 
-/// `"..."` の中身を順に返す。
-fn literals(text: &str) -> Vec<&str> {
-    text.split('"').skip(1).step_by(2).collect()
+/// 関数の表の行 `api!(Kernel32, "Name", handler…)` が始まる所ごとに、DLL の名前 (小文字) と関数の名前。
+/// マクロの定義の `$dll` の行は名前を持たないので返さない。
+pub(crate) fn api_rows(code: &str) -> Vec<(String, &str)> {
+    code.match_indices("api!(")
+        .filter_map(|(at, found)| {
+            let rest = code.get(at.saturating_add(found.len())..)?;
+            let (dll, rest) = rest.split_once(',')?;
+            let dll = dll.trim();
+            if dll.is_empty() || !dll.chars().all(|c| c.is_ascii_alphanumeric()) || !dll.starts_with(|c: char| c.is_ascii_uppercase()) {
+                return None;
+            }
+            let name = rest.trim_start().strip_prefix('"')?.split_once('"')?.0;
+            Some((dll.to_ascii_lowercase(), name))
+        })
+        .collect()
 }
 
 /// 互換層の関数の表と台帳 (docs/apis.toml) が一致し、扱わない使い方が両方にある。
@@ -53,12 +65,11 @@ pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
     let mut table = BTreeSet::new();
     let sources: Vec<(&str, &str)> = repo.under(WIN_DIR, ".rs").collect();
     // 関数の表の行 (`api!(...)`) と、COM の仮想関数の表の実装した方法の行 (`Slot::Api(api!(...))`)。
-    let rows = sources.iter().flat_map(|(_, text)| text.lines()).filter(|line| line.trim_start().trim_start_matches("Slot::Api(").starts_with("api!(\""));
+    let rows = sources.iter().flat_map(|(_, text)| text.lines()).filter(|line| line.trim_start().trim_start_matches("Slot::Api(").starts_with("api!("));
     for line in rows {
-        let quoted = literals(line);
-        if let [module, name, ..] = quoted.as_slice() {
+        for (module, name) in api_rows(line) {
             // 継承した COM のメソッドは複数の仮想関数表に載る。通常の import は一意。
-            if !table.insert(((*module).to_owned(), (*name).to_owned())) && !line.trim_start().starts_with("Slot::Api(") {
+            if !table.insert((module.clone(), name.to_owned())) && !line.trim_start().starts_with("Slot::Api(") {
                 report.add(API_RS, 1, format!("{module}!{name} が実装の表に重複している"));
             }
         }
@@ -159,7 +170,7 @@ pub(crate) const RULE: Rule = Rule {
     about: "実装している関数の表と docs/apis.toml が一致し、扱わない使い方の列挙子は宣言・使用・台帳が一致する",
     check: api_ledger,
     breaks: &[
-        |repo| repo.append(API_RS, "\napi!(\"user32\", \"PtInRect\", pt_in_rect),\n"),
+        |repo| repo.append(API_RS, "\napi!(User32, \"PtInRect\", pt_in_rect),\n"),
         |repo| repo.edit(APIS_TOML, |text| {
             let last = text.rsplit_once("[[api]]").map_or("", |(_, entry)| entry);
             format!("{text}\n[[api]]{last}")

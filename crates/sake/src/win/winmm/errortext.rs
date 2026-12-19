@@ -14,7 +14,7 @@ use super::Winmm;
 
 /// エラーの文の関数。
 pub static APIS: [Api; 1] = [
-    api!("winmm", "waveOutGetErrorTextA", wave_out_get_error_text_a),
+    api!(Winmm, "waveOutGetErrorTextA", wave_out_get_error_text_a),
 ];
 
 /// MMSYSERR_NOERROR・MMSYSERR_BADERRNUM・MMSYSERR_INVALPARAM。

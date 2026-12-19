@@ -763,7 +763,7 @@ mod proofs;
 #[cfg(test)]
 mod state_tests;
 
-impl crate::win::ctx::Dll for Gdi {
+impl crate::win::ctx::DllState for Gdi {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.gdi32, &mut win.core)
     }
@@ -772,3 +772,18 @@ impl crate::win::ctx::Dll for Gdi {
         &win.gdi32
     }
 }
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
+    &api::APIS,
+    &attrs::APIS,
+    &device::APIS,
+    &object::APIS,
+    &palette::APIS,
+    &pen::APIS,
+    &regions::APIS,
+    &text::APIS,
+    &text::draw::APIS,
+    &text::font::APIS,
+    &text::fontlist::APIS,
+];
