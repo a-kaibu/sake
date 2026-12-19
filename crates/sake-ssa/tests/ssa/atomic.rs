@@ -107,3 +107,30 @@ fn a_locked_read_does_not_reuse_an_earlier_load_of_the_same_address() {
     }
     assert_eq!(loads(&dedupe_loads(&plain)), 2);
 }
+
+#[test]
+fn lock_ranges_keep_their_exact_effect_boundaries() {
+    use sake_ssa::dedupe::dedupe_loads_changed;
+    // Five reads of [ebx], with two empty steps and a final short jump.
+    let code = [0x8B, 0x03, 0x90, 0x8B, 0x0B, 0x8B, 0x13, 0x90, 0x8B, 0x33, 0x8B, 0x3B, 0xEB, 0x00];
+    let mut ram = Ram::new(false);
+    ram.bytes[..code.len()].copy_from_slice(&code);
+    let mut block = simplify(&lift(&mut ram, CODE, None, BlockLimit::MAX));
+    assert_eq!(block.effects.len(), 5);
+    assert_eq!(block.steps.len(), 8);
+    for at in [1, 3, 4] {
+        block.steps[at].atomicity = Atomicity::Locked;
+    }
+    assert!(block.well_formed());
+    let changed = dedupe_loads_changed(&block).unwrap();
+    assert!(changed.well_formed());
+    assert_eq!(changed.effects.len(), 3);
+    let ranges: Vec<_> = changed.steps.iter().map(|s| s.first..s.end).collect();
+    assert_eq!(ranges, [0..1, 1..1, 1..1, 1..2, 2..2, 2..3, 3..3, 3..3]);
+    assert_eq!(block.steps.iter().map(|s| s.atomicity).collect::<Vec<_>>(),
+               changed.steps.iter().map(|s| s.atomicity).collect::<Vec<_>>());
+
+    block.steps[1].first = 0;
+    assert!(!block.well_formed());
+    assert!(dedupe_loads_changed(&block).is_none());
+}

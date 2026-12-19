@@ -42,14 +42,14 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
     // 作用ごとに、同じ値を返す前の読み出し (除く作用) か、残す作用か。
     let mut same: Vec<Option<usize>> = alloc::vec![None; block.effects.len()];
     let mut known: Vec<(usize, Value, u32)> = Vec::new();
-    // 作用 k が不可分な命令の作用か。
-    let locked = |k: usize| {
-        block.steps.iter().any(|step| {
-            step.atomicity == Atomicity::Locked && usize::try_from(step.first).is_ok_and(|first| first <= k) && usize::try_from(step.end).is_ok_and(|end| k < end)
-        })
-    };
+    // 検査済みの作用範囲は順に並び、重ならない。空の LOCK には作用が無い。
+    let mut locked = block.steps.iter().filter(|step| step.atomicity == Atomicity::Locked && step.first < step.end).peekable();
     for (k, effect) in block.effects.iter().enumerate() {
-        if locked(k) {
+        let at = u32::try_from(k).ok()?;
+        while locked.peek().is_some_and(|step| step.end <= at) {
+            let _ = locked.next();
+        }
+        if locked.peek().is_some_and(|step| step.first <= at) {
             // バリア: 前の読み出しを忘れ、この命令の読み出しも覚えない。
             known.clear();
             continue;
