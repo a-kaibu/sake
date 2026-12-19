@@ -11,7 +11,6 @@ jit-cache	crates/sake-lint/src/jit.rs
 jit-hot-path	crates/sake-lint/src/jit.rs
 jit-link	crates/sake-lint/src/link.rs
 menu-draw	crates/sake-lint/src/menudraw.rs
-ssa-atomic	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs
 v8-first-call	crates/sake-lint/src/first_call.rs
 x87-state	crates/sake-lint/src/x87.rs

@@ -195,17 +195,6 @@ pub const RULES: &[Rule] = &[
         breaks: &[ssa_ops::new_kind, ssa_ops::stale_test, ssa_ops::missing_why, ssa_ops::duplicate_row],
     },
     Rule {
-        id: "ssa-atomic", kind: crate::Kind::Pin,
-        about: "LOCK とメモリとの XCHG は命令の不可分さとして Guest SSA に残り、変換はそれを越えて読み出しを使い回さない",
-        check: ssa::ssa_atomic,
-        breaks: &[
-            |repo| repo.edit(ssa::DECODE_RS, |text| text.replace(&["prefixes.lock |", "| implicit"].concat(), "prefixes.lock")),
-            |repo| repo.edit(ssa::LIFT_RS, |text| text.replace(&["inst.op, inst.atom", "icity, next"].concat(), "inst.op, Atomicity::Plain, next")),
-            |repo| repo.edit(ssa::DEDUPE_RS, |text| text.replace(&["        if lock", "ed(k) {"].concat(), "        if false {")),
-            |repo| repo.edit(ssa::SMT_RS, |text| text.replace(&["(x.first, x.end, x.atom", "icity)"].concat(), "(x.first, x.end, x.first)")),
-        ],
-    },
-    Rule {
         id: "translated-sees-all", kind: crate::Kind::Structure,
         about: "翻訳した実行と参照実行器の比較は、ホストから見えた全て (出力・画面・音・ファイル・開いたファイル) を比べる",
         check: jit::translated_sees_all,

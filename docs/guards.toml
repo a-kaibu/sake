@@ -1185,3 +1185,16 @@ functions = [
     "crates/sake-wasm/src/tier/xmm.rs Tier::flush_halves",
     "crates/sake-wasm/src/tier.rs module_with_exits",
 ]
+
+[[guard]]
+replaces = "ssa-atomic"
+keeps = "LOCK の付いた命令とメモリとの XCHG は不可分 (Atomicity::Locked) と解読し、持ち上げは Step に不可分さを渡し、重複の除去は不可分な命令をバリアにして前の読み出しを使い回さず、翻訳の検証は不可分さの違うブロックを同値と見ない"
+tests = [
+    "sake-ssa::ssa atomic::a_locked_read_does_not_reuse_an_earlier_load_of_the_same_address",
+    "sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it",
+    "sake-ssa::ssa atomic::lock_makes_an_instruction_atomic",
+]
+functions = [
+    "crates/sake-cpu/src/decode.rs finish",
+    "crates/sake-ssa/src/dedupe.rs dedupe_loads_changed",
+]
