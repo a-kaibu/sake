@@ -270,7 +270,7 @@ pub const RULES: &[Rule] = &[
     crate::outputs::RULE,
     crate::owned::RULE,
     crate::rewrites::RULE,
-    crate::ready::RULE, crate::divisions::RULE, crate::sse_tier::RULE, crate::xmm_halves::RULE, crate::packed_simd::RULE, crate::no_pie::RULE, crate::menus::RULE, crate::mixers::RULE, crate::trials::RULE, crate::nodeguests::RULE, crate::menuitems::RULE, crate::menudraw::RULE, crate::selectedcaps::RULE, crate::insertmenu::RULE,
+    crate::ready::RULE, crate::divisions::RULE, crate::sse_tier::RULE, crate::xmm_halves::RULE, crate::packed_simd::RULE, crate::no_pie::RULE, crate::menus::RULE, crate::trials::RULE, crate::nodeguests::RULE, crate::menuitems::RULE, crate::menudraw::RULE, crate::insertmenu::RULE,
     crate::payload::RULE, crate::lazy_flags::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,

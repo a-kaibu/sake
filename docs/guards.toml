@@ -439,3 +439,22 @@ tests = [
     "sake::guests threadexit::the_default_host_matches_windows",
     "sake::dll dll::the_default_host_matches_windows",
 ]
+
+[[guard]]
+replaces = "mixer-measured"
+keeps = "ミキサーの表は build/mixer.rs が guest/mixer.golden から作り (mixer.rs は OUT_DIR/mixer_table.rs だけを取り込む)、名前の 0 の後ろを Windows が書いた golden は拒んでビルドを失敗させる"
+tests = [
+    "sake::tables tables::the_mixer_table_refuses_names_windows_wrote_past_the_nul",
+    "sake::guests mixer::any_working_host_matches_windows",
+    "sake::guests mixer::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "selected-caps"
+keeps = "GetDeviceCaps はメモリ DC に選んだビットマップによらず画面の DC と同じ値を返し、build/indexed.rs は guest/dibcaps.golden に違う番号の行が無く全ての種類を比べたことを確かめてから表を作る"
+tests = [
+    "sake::tables tables::the_device_caps_table_refuses_selected_bitmaps_that_differ",
+    "sake::guests dibcaps::any_working_host_matches_windows",
+    "sake::guests dibcaps::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_dibcaps_scenario_translated_matches_windows",
+]
