@@ -1,7 +1,7 @@
 //! 規則の種類の約束: 実装の行を文字列で固定する規則 (`Kind::Pin`) を増やさず、誤りが戻らないことを試験で守る。
 //!
 //! - `pins-frozen`: `Kind::Pin` の規則は docs/lint-pins.txt に凍結したものだけ。行を文字列で切り出す道具
-//!   (`pinned::body`・`Report::keeps`) を呼んでよいのは、そこに挙げたファイルだけ。
+//!   (`Report::keeps`) を呼んでよいのは、そこに挙げたファイルだけ。
 //! - `guards-tested`: Pin を消した代わりに誤りを捕まえる試験を docs/guards.toml に挙げ、その試験が docs/tests.txt に
 //!   ある (docs/tests.txt の試験が実在し、CI で走ったことは test-budget と scripts/ci/test.sh が確かめる)。
 //!
@@ -20,7 +20,7 @@ pub(crate) const GUARDS: &str = "docs/guards.toml";
 /// 規則を書くディレクトリ。
 const LINT_SRC: &str = "crates/sake-lint/src/";
 /// 道具を定めるファイル (定める所は呼び出しに数えない)。
-const DEFINERS: [&str; 2] = ["crates/sake-lint/src/lib.rs", "crates/sake-lint/src/pinned.rs"];
+const DEFINERS: [&str; 1] = ["crates/sake-lint/src/lib.rs"];
 
 /// 規則の宣言から読んだ名前と種類。
 fn declared(repo: &Repo) -> Vec<(String, String, String)> {
@@ -59,12 +59,9 @@ fn frozen(repo: &Repo, report: &mut Report) -> Vec<(String, String, usize)> {
     rows
 }
 
-/// 行を文字列で切り出す道具を呼ぶか。
+/// 行を文字列で切り出す道具を呼ぶか (関数の本体を切り出す道具は消した: 呼べば型の誤りになる)。
 fn calls_pin_tools(text: &str) -> bool {
-    text.contains(".keeps(") || text.match_indices("body(").any(|(at, _)| {
-        let before = text[..at].chars().next_back();
-        !before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') && !text[..at].ends_with("fn ")
-    })
+    text.contains(".keeps(")
 }
 
 /// Pin の規則は凍結した一覧のものだけで、行を切り出す道具は一覧のファイルだけが呼ぶ。
@@ -91,7 +88,7 @@ pub fn pins_frozen(repo: &Repo, report: &mut Report) {
             continue;
         }
         if calls_pin_tools(text) && !rows.iter().any(|(_, file, _)| file == path) {
-            report.add(path, 1, "行を文字列で切り出す道具 (body・keeps) を、凍結した Pin のファイルの外で使った");
+            report.add(path, 1, "行を文字列で切り出す道具 (keeps) を、凍結した Pin のファイルの外で使った");
         }
     }
 }
@@ -186,9 +183,9 @@ fn unlisted_pin(repo: &mut Repo) {
     });
 }
 
-/// 自己試験: 構造の規則のファイルで行を切り出す。
-fn body_in_structure(repo: &mut Repo) {
-    repo.append("crates/sake-lint/src/size.rs", "fn pinned(text: &str) -> bool { crate::pinned::body(text, \"x\").is_empty() }");
+/// 自己試験: 構造の規則のファイルで行を固定する。
+fn keeps_in_structure(repo: &mut Repo) {
+    repo.append("crates/sake-lint/src/size.rs", "fn pinned(repo: &Repo, report: &mut Report) { report.keeps(repo, &[]); }");
 }
 
 /// 自己試験: 一覧に無い規則の名前を残す。
@@ -222,7 +219,7 @@ pub(crate) const FROZEN_RULE: Rule = Rule {
     kind: crate::Kind::Structure,
     about: "実装の行を文字列で固定する規則 (Kind::Pin) は docs/lint-pins.txt に凍結したものだけで増やさず、行を切り出す道具 (body・keeps) はそのファイルだけが使う",
     check: pins_frozen,
-    breaks: &[structure_to_pin, unlisted_pin, body_in_structure, stale_row],
+    breaks: &[structure_to_pin, unlisted_pin, keeps_in_structure, stale_row],
 };
 
 /// 規則: 試験で守る約束。

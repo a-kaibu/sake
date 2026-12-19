@@ -18,6 +18,7 @@ pub(crate) mod system;
 pub(crate) mod state;
 pub(crate) mod insert;
 pub(crate) mod set;
+pub(crate) mod rect;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -39,16 +40,15 @@ use crate::win::{Reply, access_violation};
 include!(concat!(env!("OUT_DIR"), "/menu_table.rs"));
 
 /// メニューの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 4] = [
     api!(User32, "LoadMenuA", load_menu_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetMenuItemCount", get_menu_item_count, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetSubMenu", get_sub_menu, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetMenuItemID", get_menu_item_id, crate::win::api::FirstUse::CALLED),
-    api!(User32, "GetMenuItemRect", get_menu_item_rect),
 ];
 
 /// メニューの行を並べる処理の名前 (WM_NCCALCSIZE と WM_UAHMEASUREMENUITEM の既定の処理)。
-const LAYOUT: &str = "DefWindowProcA";
+pub(super) const LAYOUT: &str = "DefWindowProcA";
 /// WM_UAHINITMENU (メニューの行を計り始める)。
 pub const WM_UAHINITMENU: u32 = 0x0093;
 /// WM_UAHMEASUREMENUITEM (メニューの行の項目を一つ計る)。
@@ -87,7 +87,7 @@ const STEP: u32 = 2;
 /// 行の右の端から、項目の右が入ってはいけない幅 (guest/menu.golden の wrap.cx の行と chars の行)。
 pub const WRAP_ROOM: i32 = 7;
 /// メニューの行の全体の、行の高さの和に足す高さ (guest/menu.golden の上の枠の幅)。
-const BAR_EXTRA: i32 = 1;
+pub(super) const BAR_EXTRA: i32 = 1;
 /// UAHMEASUREMENUITEM の語の数。
 const MEASURE_WORDS: usize = 23;
 /// MEASUREITEMSTRUCT の CtlType (ODT_MENU)。
@@ -324,7 +324,7 @@ impl Menus {
 pub struct WindowMenu {
     /// メニューのハンドル。
     pub handle: u32,
-    /// 最上段の項目の長方形 (ウィンドウの左上からの座標)。まだ並べていなければ空。
+    /// 最上段の項目の長方形 (ウィンドウの左上からの座標)。まだ並べていないか、位置で消して忘れたなら空。
     pub items: Vec<Rect>,
 }
 
@@ -477,32 +477,6 @@ fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -
     }
 }
 
-/// # 契約
-/// - 拒む: 無いウィンドウ、ウィンドウのメニューでないメニュー、まだ並べていないメニューの行、範囲の外の項目なら `End`
-/// - 後: 最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests menu::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let _at = ctx.at();
-    const API: &str = "GetMenuItemRect";
-    let Some(window) = ctx.dll().window(hwnd) else {
-        return Err(unsupported(API, User32Case::MissingWindow));
-    };
-    let Some(placed) = window.menu.as_ref().filter(|placed| placed.handle == menu) else {
-        return Err(unsupported(API, User32Case::NotWindowMenuBar));
-    };
-    if placed.items.is_empty() {
-        return Err(unsupported(API, User32Case::MenuBarNotLaidOut));
-    }
-    let Some(found) = usize::try_from(item).ok().and_then(|index| placed.items.get(index)) else {
-        return Err(unsupported(API, User32Case::ItemOutOfRange));
-    };
-    let (left, top) = (window.window.left, window.window.top);
-    let screen = Rect { left: found.left.saturating_add(left), top: found.top.saturating_add(top), right: found.right.saturating_add(left), bottom: found.bottom.saturating_add(top) };
-    let at = ctx.at();
-    super::frame::write_rect(ctx, at, rect, screen, 1)
-}
-
 /// 名前の文字の幅の和 (メニューの文字の幅の表から)。
 ///
 /// # 契約
@@ -525,7 +499,7 @@ pub fn text_width(text: &[u16]) -> Result<i32, End> {
 /// # 契約
 /// - 拒む: メニューでない、項目が無い、[`text_width`] の拒む名前なら `End`
 /// - 後: 位置の順の各項目の (文字の幅の和、項目の幅) @test(sake::guests menu::the_default_host_matches_windows)
-fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i32)>, End> {
+pub(super) fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i32)>, End> {
     let menu = ctx.dll().menus.get(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     if menu.items.is_empty() {
         return Err(unsupported(LAYOUT, User32Case::MenuWithoutItems));
@@ -536,30 +510,6 @@ fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i32)>, End> 
         out.push((text, text.saturating_add(ITEM_PAD)));
     }
     Ok(out)
-}
-
-/// 項目を左から並べる。`left`・`right` は行の左右の端、`top` は最初の行の上 (ウィンドウの左上からの座標)。
-///
-/// # 契約
-/// - 拒む: 行の初めの項目が一つで行に収まらなければ `End`
-/// - 後: 各項目の長方形と、メニューの行の全体の高さ (行の数 × ITEM_HEIGHT + 1)。項目は右が `right - WRAP_ROOM` を越えれば次の行の左へ移る @test(sake::guests menu::the_default_host_matches_windows)
-pub fn layout(widths: &[i32], left: i32, top: i32, right: i32) -> Result<(Vec<Rect>, i32), End> {
-    let limit = right.saturating_sub(WRAP_ROOM);
-    let mut rects = Vec::with_capacity(widths.len());
-    let (mut x, mut y, mut lines) = (left, top, 1i32);
-    for &width in widths {
-        if x != left && x.saturating_add(width) > limit {
-            x = left;
-            y = y.saturating_add(ITEM_HEIGHT);
-            lines = lines.saturating_add(1);
-        }
-        if x.saturating_add(width) > limit {
-            return Err(unsupported(LAYOUT, User32Case::ItemOverflowsRow));
-        }
-        rects.push(Rect { left: x, top: y, right: x.saturating_add(width), bottom: y.saturating_add(ITEM_HEIGHT) });
-        x = x.saturating_add(width);
-    }
-    Ok((rects, lines.saturating_mul(ITEM_HEIGHT).saturating_add(BAR_EXTRA)))
 }
 
 /// メニューの行を計るメッセージの lParam。
@@ -719,12 +669,8 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Reply, End> {
     let _ = super::needs::remove_dc(ctx, placing.dc);
-    let window = ctx.dll().window(placing.hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
-    let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, User32Case::RemovedWhileMeasuring))?;
-    let insets = super::frame::window_insets("DefWindowProcA", window)?;
     let width = placing.rect.right.saturating_sub(placing.rect.left);
-    let item_widths: Vec<i32> = widths(ctx, handle)?.into_iter().map(|(_, item)| item).collect();
-    let (items, height) = layout(&item_widths, insets.border, insets.top, width.saturating_sub(insets.border))?;
+    let (insets, items, height) = rect::bar_layout(ctx, placing.hwnd, width)?;
     if let Some(menu) = ctx.dll_mut().windows.get_mut(&placing.hwnd).and_then(|window| window.menu.as_mut()) {
         menu.items = items;
     }

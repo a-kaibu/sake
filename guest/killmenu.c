@@ -90,7 +90,7 @@ static void draw(const char *name, HWND window) {
     put("\r\n");
 }
 
-/* 行の全ての項目の長方形 (GetMenuItemRect)。失敗した項目は 0 の長方形を書く。 */
+/* 行の全ての項目の長方形 (GetMenuItemRect) と、その最後のエラー・間に手続きへ来たメッセージ。失敗した項目は 0 の長方形を書く。 */
 static void rects(const char *name, HWND window, HMENU menu) {
     int count;
     int i;
@@ -101,9 +101,18 @@ static void rects(const char *name, HWND window, HMENU menu) {
         rect.top = 0;
         rect.right = 0;
         rect.bottom = 0;
+        BOOL done;
+        messages = 0;
         put(name);
         put_value(".item", (DWORD)i);
-        put_value(" ok", (DWORD)GetMenuItemRect(window, menu, (UINT)i, &rect));
+        put("\r\n");
+        tracing = 1;
+        SetLastError(MARK);
+        done = GetMenuItemRect(window, menu, (UINT)i, &rect);
+        tracing = 0;
+        put_value("  ok", (DWORD)done);
+        put_value(" error", GetLastError());
+        put_value(" messages", messages);
         put_value(" rect", (DWORD)rect.left);
         put(",");
         put_hex((DWORD)rect.top);

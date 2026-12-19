@@ -95,7 +95,7 @@ cases! {
         LayOutGrayTopItem = "灰色の最上段の項目を並べる",
         LoadFromFile = "LR_LOADFROMFILE",
         Mark = "印",
-        MenuBarNotLaidOut = "まだ並べていないメニューの行",
+        MenuBarNotLaidOut = "まだ計っていないメニューの行",
         MenuChangedByNotification = "メニューの知らせの手続きが変えたメニュー",
         MenuCheckMark = "メニューの印",
         MenuHandlesExhausted = "尽きたメニューのハンドル",
