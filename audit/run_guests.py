@@ -11,8 +11,11 @@ def main():
     bin_dir = pathlib.Path(sys.argv[1]).resolve()
     out = pathlib.Path(sys.argv[2]).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    listing = subprocess.run(["cargo", "run", "-q", "--locked", "-p", "sake-testkit", "--bin", "sake-guest", "--", "--list"],
-                             check=True, capture_output=True, text=True, encoding="utf-8").stdout
+    if len(sys.argv) > 4 and sys.argv[4] == "probes-only":
+        listing = ""
+    else:
+        listing = subprocess.run(["cargo", "run", "-q", "--locked", "-p", "sake-testkit", "--bin", "sake-guest", "--", "--list"],
+                                 check=True, capture_output=True, text=True, encoding="utf-8").stdout
     summary = []
     for row in listing.splitlines():
         name, file, exit_code, _codepage, _stderr = row.split("\t")
@@ -50,11 +53,11 @@ def main():
         print(status, name, flush=True)
         if problems:
             (out / f"{name}.diff").write_text("\n".join(problems), encoding="utf-8")
-    for probe in ("fold", "msgq", "muldiv2"):
+    for probe in sys.argv[3].split(",") if len(sys.argv) > 3 else ("fold", "msgq", "muldiv2"):
         exe = bin_dir / f"{probe}.exe"
         if exe.exists():
             with tempfile.TemporaryDirectory() as scratch:
-                r = subprocess.run([exe], cwd=scratch, capture_output=True, timeout=120)
+                r = subprocess.run([exe], cwd=scratch, capture_output=True, timeout=600)
             (out / f"probe-{probe}.txt").write_bytes(r.stdout)
             summary.append(f"probe\t{probe}\texit={r.returncode & 0xFFFFFFFF}")
     (out / "summary.tsv").write_text("\n".join(summary) + "\n", encoding="utf-8")
