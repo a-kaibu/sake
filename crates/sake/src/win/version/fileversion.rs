@@ -18,7 +18,7 @@ use crate::win::error::WinError;
 use crate::win::kernel32::folders::{Named, read_name};
 use crate::win::ctx::Ctx;
 use crate::win::version::Version;
-use crate::win::{Reply};
+use crate::win::{Reply, state};
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::{Create, HostPath, OpenHow, StorageError};
@@ -115,17 +115,19 @@ const fn full_size(len: u32) -> u32 {
 /// - 失敗: 変えうる ctx — ハンドルを書いた後で最後のエラーを書く途中で止まる
 fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetFileVersionInfoSizeA";
+    let at = ctx.at();
     let found = target(ctx, API, name)?;
     if let Target::Raise(reply) = found {
         return Ok(reply);
     }
-    if abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), 0).or_fault()?.is_err() {
-        return Err(unsupported(API, VersionCase::UnwritableHandleOut));
+    // 実機は書けない入れ物を access violation とする (membad プローブの fv.badbuf)。
+    if let Err(reply) = abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), 0).or_raise(at)? {
+        return Ok(reply);
     }
     match found {
         Target::Own(bytes) => {
             ctx.set_last_error(WinError::SUCCESS)?;
-            Ok(Reply::Return(full_size(u32::try_from(bytes.len()).unwrap_or(u32::MAX))))
+            Ok(Reply::Return(full_size(u32::try_from(bytes.len()).map_err(|_| state("版の情報の長さ"))?)))
         }
         Target::Fail(error) => ctx.fail(error, 0),
         Target::Raise(reply) => Ok(reply),
@@ -133,27 +135,39 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 }
 
 /// # 契約
-/// - 拒む: `target` の拒むファイル、無いファイル、資源より大きく全ての大きさと違う入れ物、書けない入れ物は `Unsupported`
-/// - 後: 入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0。資源より小さければ何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests krkrpaths::the_default_host_matches_windows)
+/// - 拒む: `target` の拒むファイルと無いファイルは `Unsupported`
+/// - 後: 入れ物に写る木の長さは (size - 4) / 2 を 4 の倍数に切り下げたものまでで、根の wLength もその値にして後ろに "FE2X" を書く。92 未満は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。92 から 95 は写して FALSE と ERROR_INVALID_DATA。96 以上なら TRUE と最後のエラー 0。書けない入れ物は access violation @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した後で最後のエラーを書く途中で止まる
 fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetFileVersionInfoA";
+    let at = ctx.at();
     let mut bytes = match target(ctx, API, name)? {
         Target::Own(bytes) => bytes,
         Target::Fail(_) => return Err(unsupported(API, VersionCase::MissingFile)),
         Target::Raise(reply) => return Ok(reply),
     };
-    let len = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
-    if size < len {
+    let len = u32::try_from(bytes.len()).map_err(|_| state("版の情報の長さ"))?;
+    // 実機 (membad プローブの fvsz 系列): 入れ物が小さくても切り詰めて写す。写る木の長さは
+    // (size - 4) / 2 を 4 の倍数に切り下げたもので、根の wLength もその値に書き換わる
+    // (96→44・128→60・200→96・316→156・400→196 が全てこの式)。92 未満は何も書かずに
+    // ERROR_INSUFFICIENT_BUFFER。92 から 95 は写すが ERROR_INVALID_DATA で FALSE。
+    // 96 以上なら TRUE と最後のエラー 0。
+    if size < 92 {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
     }
-    if size != full_size(len) {
-        return Err(unsupported(API, VersionCase::BufferSizeMismatch));
+    let shrunk = (size.saturating_sub(4) / 2) & !3;
+    let shown = len.min(shrunk);
+    bytes.truncate(usize::try_from(shown).map_err(|_| state("写す版の情報の長さ"))?);
+    let shown16 = u16::try_from(shown.min(u32::from(u16::MAX))).map_err(|_| state("詰めた版の情報の長さ"))?;
+    bytes[0..2].copy_from_slice(&shown16.to_le_bytes());
+    let mut out = bytes;
+    out.extend_from_slice(&SIGNATURE);
+    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(data), &out).or_raise(at)? {
+        return Ok(reply);
     }
-    bytes.extend_from_slice(&SIGNATURE);
-    if abi::write_bytes(ctx.process(), ctx.env(), Va::new(data), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, VersionCase::UnwritableBuffer));
+    if size < 96 {
+        return ctx.fail(WinError::INVALID_DATA, FALSE);
     }
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
@@ -273,8 +287,8 @@ fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, ()> {
 const SUB_LIMIT: usize = 259;
 
 /// # 契約
-/// - 拒む: NULL の入れ物か道筋、ASCII でない道筋、"FE2X" の印の無い入れ物、壊れた木、空か ASCII でない文字の値、読めないか書けない場所は `Unsupported`
-/// - 後: 見つかれば値の位置 (文字の値は ANSI の写しを書いたその位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows)
+/// - 拒む: NULL の入れ物か道筋、ASCII でない道筋、"FE2X" の印の無い入れ物、壊れた木、空か ASCII でない文字の値は `Unsupported`
+/// - 後: 見つかれば値の位置 (文字の値は ANSI の写しを書いたその位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND。読めないか書けない場所は access violation (最初に触るのは +4) @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写しと出力を書いた後で最後のエラーを書く途中で止まる
 fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -291,21 +305,27 @@ fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (
         return Err(unsupported(API, VersionCase::LongOrNonAsciiPath));
     }
     let mut head = [0u8; 2];
-    if abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut head).or_fault()?.is_err() {
-        return Err(unsupported(API, VersionCase::UnreadableBuffer));
+    // 実機は読めない入れ物を access violation とする (membad プローブの vqv.badread)。
+    // 最初に触るのは +4 (アドレス 1 の入れ物は 5 で落ちる) — 先に触れて違反の場所を揃える。
+    let mut type_word = [0u8; 2];
+    if let Err(reply) = abi::read_into(ctx.process(), ctx.env(), Va::new(block.wrapping_add(4)), &mut type_word).or_raise(at)? {
+        return Ok(reply);
+    }
+    if let Err(reply) = abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut head).or_raise(at)? {
+        return Ok(reply);
     }
     let tree_len = usize::from(u16::from_le_bytes(head));
     let mut tree = vec![0u8; tree_len.saturating_add(SIGNATURE.len())];
-    if abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut tree).or_fault()?.is_err() {
-        return Err(unsupported(API, VersionCase::UnreadableBuffer));
+    if let Err(reply) = abi::read_into(ctx.process(), ctx.env(), Va::new(block), &mut tree).or_raise(at)? {
+        return Ok(reply);
     }
     if tree.get(tree_len..) != Some(SIGNATURE.as_slice()) {
         return Err(unsupported(API, VersionCase::BufferWithoutFe2x));
     }
     tree.truncate(tree_len);
     let Some(found) = find(&tree, &path).map_err(|()| unsupported(API, VersionCase::BrokenVersionInfo))? else {
-        if abi::write_u32(ctx.process(), ctx.env(), Va::new(len), 0).or_fault()?.is_err() {
-            return Err(unsupported(API, VersionCase::UnwritableLengthOut));
+        if let Err(reply) = abi::write_u32(ctx.process(), ctx.env(), Va::new(len), 0).or_raise(at)? {
+            return Ok(reply);
         }
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, FALSE);
     };
@@ -313,18 +333,18 @@ fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (
         let ansi = ansi_text(&tree, found).ok_or(unsupported(API, VersionCase::EmptyOrNonAsciiValue))?;
         let copy = found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len())).ok_or(unsupported(API, VersionCase::ValuePosition))?;
         let copy = u32::try_from(copy).map_err(|_| unsupported(API, VersionCase::ValuePosition))?;
-        if abi::write_bytes(ctx.process(), ctx.env(), Va::new(block.wrapping_add(copy)), &ansi).or_fault()?.is_err() {
-            return Err(unsupported(API, VersionCase::UnwritableBuffer));
+        if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(block.wrapping_add(copy)), &ansi).or_raise(at)? {
+            return Ok(reply);
         }
         copy
     } else {
         u32::try_from(found.at).map_err(|_| unsupported(API, VersionCase::ValuePosition))?
     };
-    if abi::write_u32(ctx.process(), ctx.env(), Va::new(value), block.wrapping_add(offset)).or_fault()?.is_err() {
-        return Err(unsupported(API, VersionCase::UnwritableValueOut));
+    if let Err(reply) = abi::write_u32(ctx.process(), ctx.env(), Va::new(value), block.wrapping_add(offset)).or_raise(at)? {
+        return Ok(reply);
     }
-    if abi::write_u32(ctx.process(), ctx.env(), Va::new(len), u32::from(found.len)).or_fault()?.is_err() {
-        return Err(unsupported(API, VersionCase::UnwritableLengthOut));
+    if let Err(reply) = abi::write_u32(ctx.process(), ctx.env(), Va::new(len), u32::from(found.len)).or_raise(at)? {
+        return Ok(reply);
     }
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))

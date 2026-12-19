@@ -1219,15 +1219,15 @@ verified = ["seek.golden: type.file, type.event, type.event.error, type.invalid,
 [[api]]
 module = "version"
 name = "GetFileVersionInfoA"
-contract = "入れ物が GetFileVersionInfoSizeA の大きさなら、先頭へ資源をそのまま写して資源の後ろに \"FE2X\" を書き、残りは触らずに TRUE と最後のエラー 0。資源より小さい入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。"
-unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::MissingFile", "VersionCase::BufferSizeMismatch", "VersionCase::UnwritableBuffer"]
+contract = "入れ物に写る木の長さは (size - 4) / 2 を 4 の倍数に切り下げたものまでで、根の wLength もその値にして後ろに \"FE2X\" を書く。92 未満は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。92 から 95 は写して FALSE と ERROR_INVALID_DATA。96 以上なら TRUE と最後のエラー 0。書けない入れ物は access violation。"
+unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::MissingFile"]
 verified = ["krkrpaths.golden: info, info.error, small, small.error"]
 
 [[api]]
 module = "version"
 name = "GetFileVersionInfoSizeA"
-contract = "実行ファイル自身 (名前の大文字と小文字は区別しない) なら VERSIONINFO の資源の長さの 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。無いファイルはハンドルの出力に 0 を書いて 0 と ERROR_FILE_NOT_FOUND。"
-unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::UnwritableHandleOut"]
+contract = "実行ファイル自身 (名前の大文字と小文字は区別しない) なら VERSIONINFO の資源の長さの 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。無いファイルはハンドルの出力に 0 を書いて 0 と ERROR_FILE_NOT_FOUND。書けないハンドルの出力は access violation。"
+unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch"]
 verified = ["krkrpaths.golden: size, missing.size"]
 
 [[api]]
@@ -5099,8 +5099,8 @@ verified = ["gui.golden: update, update.again, apart.update"]
 [[api]]
 module = "version"
 name = "VerQueryValueA"
-contract = "道筋を `\\` で区切り、子の名前を大文字と小文字を区別せずに辿る。二進の値は木の中の値の位置と wValueLength (バイト)、文字の値は ANSI の写しを資源の長さ + 4 + 木の中の値の位置へ書いてその位置と wValueLength (終わりの 0 を含む文字数) を出力に書き、TRUE と最後のエラー 0。無い名前は長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND、値の出力は触らない。"
-unsupported = ["VersionCase::NullBuffer", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "VersionCase::LongOrNonAsciiPath", "VersionCase::UnreadableBuffer", "VersionCase::BufferWithoutFe2x", "VersionCase::BrokenVersionInfo", "VersionCase::UnwritableLengthOut", "VersionCase::EmptyOrNonAsciiValue", "VersionCase::ValuePosition", "VersionCase::UnwritableBuffer", "VersionCase::UnwritableValueOut"]
+contract = "道筋を `\\` で区切り、子の名前を大文字と小文字を区別せずに辿る。二進の値は木の中の値の位置と wValueLength (バイト)、文字の値は ANSI の写しを資源の長さ + 4 + 木の中の値の位置へ書いてその位置と wValueLength (終わりの 0 を含む文字数) を出力に書き、TRUE と最後のエラー 0。無い名前は長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND、値の出力は触らない。読めないか書けない場所は access violation (最初に触るのは +4)。"
+unsupported = ["VersionCase::NullBuffer", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "VersionCase::LongOrNonAsciiPath", "VersionCase::BufferWithoutFe2x", "VersionCase::BrokenVersionInfo", "VersionCase::EmptyOrNonAsciiValue", "VersionCase::ValuePosition"]
 verified = ["krkrpaths.golden: query.root, query.translation, query.version, query.missing"]
 
 [[api]]
