@@ -24,7 +24,6 @@ menu-measured	crates/sake-lint/src/menus.rs
 minimize-keeps	crates/sake-lint/src/replay.rs
 no-pie	crates/sake-lint/src/no_pie.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
-payload-once	crates/sake-lint/src/payload.rs
 query-scan	crates/sake-lint/src/query_scan.rs
 ready-kept	crates/sake-lint/src/ready.rs
 resource-lookup	crates/sake-lint/src/resource_lookup.rs
@@ -38,7 +37,6 @@ synth-chains	crates/sake-lint/src/evidence.rs
 tls-notified	crates/sake-lint/src/tls.rs
 trace-outputs	crates/sake-lint/src/outputs.rs
 translated-sees-all	crates/sake-lint/src/jit.rs
-translator-cost	crates/sake-lint/src/cost.rs
 v8-first-call	crates/sake-lint/src/first_call.rs
 x87-opcodes	crates/sake-lint/src/x87.rs
 x87-state	crates/sake-lint/src/x87.rs
