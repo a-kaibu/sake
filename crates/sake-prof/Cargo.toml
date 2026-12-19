@@ -25,7 +25,7 @@ sake-testkit.workspace = true
 # 確保を数える大域のアロケータ (src/alloc.rs の GlobalAlloc) に unsafe が要る。unsafe_code を除いた
 # ワークスペースの表 (docs/exceptions.toml)。
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)", "cfg(flux)"] }
 missing_docs = "deny"
 unused_must_use = "deny"
 unsafe_op_in_unsafe_fn = "deny"

@@ -32,7 +32,7 @@ use crate::compiler::Error as CompileError;
 use crate::emit::{TargetProfile, Tiering};
 use crate::translate::Block;
 use sake_guestmem::backing::{Backing, Generation, Space, Stamp};
-use sake_guestmem::PAGE_BITS;
+use sake_guestmem::Page;
 
 mod chain;
 mod coverage;
@@ -88,13 +88,13 @@ enum Tier {
 ///
 /// # 契約
 /// - 後: ブロック `block` が占める頁 (最初から最後まで、頁の番号は 20 ビットで回る) と今の世代
-fn pages_of<B: Backing>(bus: &B, block: &Block) -> Vec<(u32, Generation)> {
-    let first = block.start >> PAGE_BITS;
-    let last = block.start.wrapping_add(block.bytes.saturating_sub(1)) >> PAGE_BITS;
+fn pages_of<B: Backing>(bus: &B, block: &Block) -> Vec<(Page, Generation)> {
+    let first = Page::of(block.start);
+    let last = Page::of(block.start.wrapping_add(block.bytes.saturating_sub(1)));
     let mut pages = vec![(first, bus.generation(first))];
     let mut page = first;
     while page != last {
-        page = page.wrapping_add(1) & (u32::MAX >> PAGE_BITS);
+        page = page.next();
         pages.push((page, bus.generation(page)));
     }
     pages

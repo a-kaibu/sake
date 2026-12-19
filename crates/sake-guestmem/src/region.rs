@@ -38,24 +38,36 @@ pub trait Region {
     /// - 後: 長さが `len` 以上。増えた部分は 0 @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: self
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: どの長さも求めうる (伸ばせなければ RegionFull)
+    #[flux_rs::sig(fn(&mut Self, len: u64) -> Result<(), RegionFull>)]
     fn reserve(&mut self, len: u64) -> Result<(), RegionFull>;
     /// `at` から `out` の長さだけ読む。領域の外へ出るなら何もせず `false`。
     ///
     /// # 契約
     /// - 後: 領域の中なら `at` から `out` の長さを読んで `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: out
+    ///
+    /// 篩型で絞らない: どの位置も問いうる (外へ出れば false)
+    #[flux_rs::sig(fn(&Self, at: u64, out: &mut [u8]) -> bool)]
     fn read(&self, at: u64, out: &mut [u8]) -> bool;
     /// `at` から `data` を書く。領域の外へ出るなら何もせず `false`。
     ///
     /// # 契約
     /// - 後: 領域の中なら `at` から `data` を書いて `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの位置も問いうる (外へ出れば false)
+    #[flux_rs::sig(fn(&mut Self, at: u64, data: &[u8]) -> bool)]
     fn write(&mut self, at: u64, data: &[u8]) -> bool;
     /// `at` から `len` バイトを 0 にする。領域の外へ出るなら何もせず `false`。
     ///
     /// # 契約
     /// - 後: 領域の中なら `at` から `len` バイトを 0 にして `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの位置と長さも問いうる (外へ出れば false)
+    #[flux_rs::sig(fn(&mut Self, at: u64, len: u64) -> bool)]
     fn zero(&mut self, at: u64, len: u64) -> bool;
 }
 
@@ -65,6 +77,9 @@ pub trait BlockRegion: Region {
     ///
     /// # 契約
     /// - 後: 先頭の、ブロックの記憶 `env.guest` の中の番地 (呼び出しの合間に動きうる) @test(baseline_blocks_with_the_fast_path_run_the_same)
+    ///
+    /// 篩型で絞らない: ブロックの記憶の中の番地で、どの値もありうる
+    #[flux_rs::sig(fn(&Self) -> u32)]
     fn base(&self) -> u32;
 }
 
@@ -78,24 +93,20 @@ pub trait RegionSource {
     /// # 契約
     /// - 後: ゲストのメモリの内容を置く、ブロックの記憶 `env.guest` の中の領域 @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: self
+    #[flux_rs::sig(fn(&mut Self) -> Self::Region)]
     fn region(&mut self) -> Self::Region;
-}
-
-/// # 契約
-/// - 後: `len` を u64 で (収まらなければ u64::MAX)
-fn len64(len: usize) -> u64 {
-    u64::try_from(len).unwrap_or(u64::MAX)
 }
 
 /// `at` から `len` バイトの範囲 (`usize` に収まり、`limit` を越えないとき)。
 ///
 /// # 契約
 /// - 拒む: usize に収まらないか `limit` を越えるなら `None`
-/// - 後: `at` から `len` バイトの範囲
-fn span(at: u64, len: u64, limit: usize) -> Option<core::ops::Range<usize>> {
+/// - 後: `at` から `len` バイトの範囲 (終わりは `limit` 以下) @flux
+#[flux_rs::sig(fn(at: u64, len: usize, limit: usize) -> Option<core::ops::Range<usize>{r: r.start == at && r.end == at + len && r.end <= limit}>)]
+fn span(at: u64, len: usize, limit: usize) -> Option<core::ops::Range<usize>> {
     let start = usize::try_from(at).ok()?;
-    let end = start.checked_add(usize::try_from(len).ok()?)?;
-    (end <= limit).then_some(start..end)
+    let end = start.checked_add(len)?;
+    if end <= limit { Some(start..end) } else { None }
 }
 
 /// sake 自身のメモリの中の領域。
@@ -105,6 +116,9 @@ pub struct VecRegion {
 }
 
 impl Region for VecRegion {
+    ///
+    /// 篩型で絞らない: どの長さも求めうる (伸ばせなければ RegionFull)
+    #[flux_rs::sig(fn(&mut Self, len: u64) -> Result<(), RegionFull>)]
     fn reserve(&mut self, len: u64) -> Result<(), RegionFull> {
         let len = usize::try_from(len).map_err(|_| RegionFull)?;
         if len > self.bytes.len() {
@@ -114,25 +128,35 @@ impl Region for VecRegion {
         Ok(())
     }
 
+    ///
+    /// 篩型で絞らない: どの位置も問いうる (外へ出れば false)
+    #[flux_rs::sig(fn(&Self, at: u64, out: &mut [u8]) -> bool)]
     fn read(&self, at: u64, out: &mut [u8]) -> bool {
-        let Some(range) = span(at, len64(out.len()), self.bytes.len()) else { return false };
+        let Some(range) = span(at, out.len(), self.bytes.len()) else { return false };
         self.bytes.get(range).is_some_and(|bytes| {
             out.copy_from_slice(bytes);
             true
         })
     }
 
+    ///
+    /// 篩型で絞らない: どの位置も問いうる (外へ出れば false)
+    #[flux_rs::sig(fn(&mut Self, at: u64, data: &[u8]) -> bool)]
     fn write(&mut self, at: u64, data: &[u8]) -> bool {
         let limit = self.bytes.len();
-        let Some(range) = span(at, len64(data.len()), limit) else { return false };
+        let Some(range) = span(at, data.len(), limit) else { return false };
         self.bytes.get_mut(range).is_some_and(|bytes| {
             bytes.copy_from_slice(data);
             true
         })
     }
 
+    ///
+    /// 篩型で絞らない: どの位置と長さも問いうる (外へ出れば false)
+    #[flux_rs::sig(fn(&mut Self, at: u64, len: u64) -> bool)]
     fn zero(&mut self, at: u64, len: u64) -> bool {
         let limit = self.bytes.len();
+        let Ok(len) = usize::try_from(len) else { return false };
         let Some(range) = span(at, len, limit) else { return false };
         self.bytes.get_mut(range).is_some_and(|bytes| {
             bytes.fill(0);
@@ -147,18 +171,30 @@ impl Region for VecRegion {
 pub struct LinearRegion(VecRegion);
 
 impl Region for LinearRegion {
+    ///
+    /// 篩型で絞らない: どの長さも求めうる (伸ばせなければ RegionFull)
+    #[flux_rs::sig(fn(&mut Self, len: u64) -> Result<(), RegionFull>)]
     fn reserve(&mut self, len: u64) -> Result<(), RegionFull> {
         self.0.reserve(len)
     }
 
+    ///
+    /// 篩型で絞らない: どの位置も問いうる (外へ出れば false)
+    #[flux_rs::sig(fn(&Self, at: u64, out: &mut [u8]) -> bool)]
     fn read(&self, at: u64, out: &mut [u8]) -> bool {
         self.0.read(at, out)
     }
 
+    ///
+    /// 篩型で絞らない: どの位置も問いうる (外へ出れば false)
+    #[flux_rs::sig(fn(&mut Self, at: u64, data: &[u8]) -> bool)]
     fn write(&mut self, at: u64, data: &[u8]) -> bool {
         self.0.write(at, data)
     }
 
+    ///
+    /// 篩型で絞らない: どの位置と長さも問いうる (外へ出れば false)
+    #[flux_rs::sig(fn(&mut Self, at: u64, len: u64) -> bool)]
     fn zero(&mut self, at: u64, len: u64) -> bool {
         self.0.zero(at, len)
     }
@@ -168,6 +204,9 @@ impl BlockRegion for LinearRegion {
     /// sake 自身のメモリの中の番地 (wasm32 では、ブロックが import する sake_node.wasm の線形メモリの
     /// 番地そのもの)。ほかの機械では番地が 32 ビットに収まらないことがあり、ブロックはこの領域を
     /// 読まない。
+    ///
+    /// 篩型で絞らない: ブロックの記憶の中の番地で、どの値もありうる
+    #[flux_rs::sig(fn(&Self) -> u32)]
     fn base(&self) -> u32 {
         u32::try_from(self.0.bytes.as_ptr().addr()).unwrap_or(0)
     }

@@ -44,7 +44,7 @@ use sake_guestmem::backing::Stamp;
 
     fn stored(ok: bool, addr: i32, len: i32) -> i32 {
         let written: Result<(), ()> = if ok { Ok(()) } else { Err(()) };
-        let watch = Watch::new(&[(0, Generation::default())]).unwrap();
+        let watch = Watch::new(&[(sake_guestmem::Page::of(0), Generation::default())]).unwrap();
         Stored::of(&written, addr.cast_unsigned(), len.cast_unsigned(), Running { span: CODE, watch }, &Unchanged).number()
     }
 
@@ -66,7 +66,7 @@ use sake_guestmem::backing::Stamp;
     }
 
     impl Backing for Unchanged {
-        fn generation(&self, _: u32) -> Generation {
+        fn generation(&self, _: sake_guestmem::Page) -> Generation {
             Generation::default()
         }
 
@@ -79,7 +79,7 @@ use sake_guestmem::backing::Stamp;
             None
         }
 
-        fn watch(&mut self, _: u32) {}
+        fn watch(&mut self, _: sake_guestmem::Page) {}
 
         fn unwatch(&mut self) {}
 
@@ -97,7 +97,7 @@ use sake_guestmem::backing::Stamp;
         }
 
         /// 表が無いので、どの頁も速い経路で書かれない。
-        fn protect_code(&mut self, _: u32) -> bool {
+        fn protect_code(&mut self, _: sake_guestmem::Page) -> bool {
             true
         }
 

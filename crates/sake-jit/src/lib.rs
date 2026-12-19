@@ -3,6 +3,11 @@
 //! sake (実行時) は翻訳器に依存しない。翻訳したコードで動かす前段 (sake-node・sake-prof・sake-bench・
 //! 試験) は、統括を [`Jit`] に包んで実行統括へ渡す。参照実行器と同じ契約で止まる。
 
+// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
+#[cfg(flux)]
+extern crate flux_core;
+
 use sake::mem::Memory;
 use sake::run::Executor;
 use sake_cpu::Cpu;

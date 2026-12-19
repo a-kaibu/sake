@@ -175,7 +175,7 @@ pub(crate) const CODE_SET_RULE: crate::Rule = crate::Rule {
 const RUN_ONCE: &str = "crates/sake/src/run/metered.rs";
 const IN_RUN: &str = "let mut memory = Memory::new(&self.kernel, win.process(), &mut self.backings, &mut self.region).with_blocks(blocks).in_run(permit);";
 /// Memory が守るときに、覚えた実行権を kome へ渡す口。
-const PROTECT_BY: &str = "tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page) << PAGE_BITS), self.by)";
+const PROTECT_BY: &str = "tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page.start())), self.by)";
 
 /// 翻訳したコードの頁は、それを翻訳する実行の中から守る (自前レビュー kome 282563c §N1)。kome は実行が一つでも
 /// あれば実行の外からの保護を拒み、実行の中からでも他の実行があれば拒む。実行器のアクセスに実行権を渡し忘れると、
@@ -205,7 +205,7 @@ fn outside_run(repo: &mut Repo) {
 
 /// 自己試験: いつも実行の外として守る。
 fn protected_idle(repo: &mut Repo) {
-    repo.edit(MEM_RS, |text| text.replace(PROTECT_BY, "tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page) << PAGE_BITS), kome::Translator::Idle)"));
+    repo.edit(MEM_RS, |text| text.replace(PROTECT_BY, "tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page.start())), kome::Translator::Idle)"));
 }
 
 /// 規則: sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す。

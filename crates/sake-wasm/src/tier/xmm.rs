@@ -223,7 +223,7 @@ fn wide_pair(block: &Block, paired: &[bool], k: usize) -> Option<u32> {
     };
     let (of, low_lane) = lane_of(low)?;
     let (high_of, high_lane) = lane_of(high)?;
-    let only_lanes = block.effects.get(usize::try_from(of).ok()?.checked_add(1)?..=k)?.iter().all(|effect| matches!(effect, Effect::LoadLane { .. } | Effect::XmmStore { .. }));
+    let only_lanes = block.effects.get(usize::try_from(of).ok()?.checked_add(1)?..k.checked_add(1)?)?.iter().all(|effect| matches!(effect, Effect::LoadLane { .. } | Effect::XmmStore { .. }));
     (high_of == of && low_lane & 1 == 0 && high_lane == low_lane.saturating_add(1) && only_lanes).then(|| u32::from(low_lane).saturating_mul(4))
 }
 

@@ -78,7 +78,7 @@ mod memory {
             let mut model: BTreeSet<(BackingId, u64)> = BTreeSet::new();
             for index in &watched {
                 let (page, seen) = pages[*index];
-                memory.watch(page);
+                memory.watch(sake_guestmem::Page::numbered(page).unwrap());
                 model.insert(seen);
             }
             for (at, (index, offset, len)) in writes.into_iter().enumerate() {
@@ -145,7 +145,7 @@ mod memory {
             };
             let generations = |layout: &mut Layout| -> (Option<sake_guestmem::backing::Stamp>, Vec<sake_guestmem::backing::Generation>) {
                 let memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
-                (memory.stamp(), SEEN.iter().map(|page| memory.generation(*page)).collect())
+                (memory.stamp(), SEEN.iter().map(|page| memory.generation(sake_guestmem::Page::numbered(*page).unwrap())).collect())
             };
             // 印が前のどれかと同じなら、全ての頁の世代もその時と同じ (統括は印が同じ間は世代を数え直さない)。
             let mut stamps: Vec<(sake_guestmem::backing::Stamp, Vec<sake_guestmem::backing::Generation>)> = Vec::new();

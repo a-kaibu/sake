@@ -61,7 +61,7 @@ jiff = { version = "0.2", default-features = false, features = ["std", "tz-syste
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)", "cfg(flux)"] }
 missing_docs = "deny"
 unused_must_use = "deny"
 

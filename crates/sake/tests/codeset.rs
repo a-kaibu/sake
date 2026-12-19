@@ -43,7 +43,7 @@ mod codeset {
         backings.map(&mut kernel, runner, GuestRange::new(GuestAddr::new(0x40000), 2 * PAGE).unwrap(), source, Prot::READ_EXECUTE).unwrap();
         // writer から見た実体の頁 0 と 1、runner から見た同じ二頁。
         let written = [0x10000u32, 0x11000];
-        let run = [0x40u32, 0x41];
+        let run = [sake_guestmem::Page::of(0x40000), sake_guestmem::Page::of(0x41000)];
         let base = Some(0);
         for round in 0..6usize {
             let (code, other) = (round % 2, 1 - round % 2);
@@ -84,15 +84,15 @@ mod codeset {
         assert_eq!(permit.process(), runner);
         // 実行の外からは守らない。
         let mut outside = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(Some(0));
-        assert!(!outside.protect_code(0x40), "実行がある間に、実行の外から守った");
+        assert!(!outside.protect_code(sake_guestmem::Page::of(0x40000)), "実行がある間に、実行の外から守った");
         // 自分の実行の中からなら守る。
         let mut inside = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(Some(0)).in_run(&permit);
-        assert!(inside.protect_code(0x40), "自分の実行の中から守れない");
+        assert!(inside.protect_code(sake_guestmem::Page::of(0x40000)), "自分の実行の中から守れない");
         // 別のプロセスの実行も動いていれば守らない。
         kernel.create_thread(other, Start::Ready).unwrap();
         let second = kernel.grant(WorkerId::new(1)).unwrap().unwrap();
         assert_eq!(second.process(), other);
         let mut crowded = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(Some(0)).in_run(&permit);
-        assert!(!crowded.protect_code(0x40), "別の実行が動いている間に守った");
+        assert!(!crowded.protect_code(sake_guestmem::Page::of(0x40000)), "別の実行が動いている間に守った");
     }
 }

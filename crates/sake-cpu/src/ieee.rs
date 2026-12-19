@@ -389,8 +389,9 @@ pub fn add(size: Size, a: u64, b: u64, subtract: bool, mode: Mode) -> Ieee {
             let gap = u32::try_from(ea.saturating_sub(eb)).unwrap_or(u32::MAX);
             let small = jam128(u128::from(sb) << 62, gap);
             let sum = if na == nb { big.saturating_add(small) } else { big.saturating_sub(small) };
+            let down = mode.rounding == Rounding::Down;
             if sum == 0 {
-                Ieee::exact(if mode.rounding == Rounding::Down { 1u64 << format.sign } else { 0 }, Exceptions::NONE)
+                Ieee::exact(if down { 1u64 << format.sign } else { 0 }, Exceptions::NONE)
             } else {
                 // sum / 2^125 × 2^ea = (sum / 2^127) × 2^(ea + 2)
                 finish(format, mode, na, ea.saturating_add(2), sum)

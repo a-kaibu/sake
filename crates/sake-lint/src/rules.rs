@@ -325,7 +325,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "flux-scope", kind: crate::Kind::Structure,
-        about: "篩型の検査を CI で走らせ、製品の crate の全てで有効にし、Flux が確かめられない trait object の持ち主 (`Box<dyn ..>`) と組の欄の導いた `Clone` と可変の借りを含む組の型紙を持たず、検査を外す属性は docs/exceptions.toml の例外だけ",
+        about: "篩型の検査を CI で走らせ、製品の crate の全てで有効にし、Flux で確かめる crate は全て flux_core を読み、Flux が確かめられない trait object の持ち主 (`Box<dyn ..>`) と組の欄の導いた `Clone` と可変の借りを含む組の型紙を持たず、検査を外す属性は docs/exceptions.toml の例外だけ",
         check: scope::flux_scope,
         breaks: scope::BREAKS,
     },

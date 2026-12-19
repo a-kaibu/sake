@@ -5,7 +5,6 @@ use sake_cpu::exec::{Bus, Exit, Gate, run};
 use sake_wasm::abi::{Code, Run, Running, Span, Sync, Watch};
 use sake_wasm::compiler::{Compiler, Passes};
 use sake_wasm::dispatch::{Chain, Engine};
-use sake_guestmem::PAGE_BITS;
 
 use super::harness::{CODE, DATA, Wasmi, direct, eager, program, same_for};
 
@@ -61,7 +60,7 @@ fn every_compiler_pass_selection_matches_the_reference() {
     ];
     let (mut ram, mut cpu) = program(&bytes);
     ram.store(DATA + 4, &u32::MAX.to_le_bytes()).unwrap();
-    let watch = Watch::new(&[(CODE >> PAGE_BITS, ram.generation_of(CODE))]).unwrap();
+    let watch = Watch::new(&[(sake_guestmem::Page::of(CODE), ram.generation_of(CODE))]).unwrap();
     let mut engine = Wasmi::new().unwrap();
     for bits in 0..8 {
         let passes = Passes { simplify: bits & 1 != 0, dedupe_loads: bits & 2 != 0 };
@@ -215,7 +214,7 @@ fn sub_predicates_keep_flags_and_fault_boundaries() {
     let run_case = |engine: &mut Wasmi, bytes: &[u8]| {
         let (mut ram, mut cpu) = program(bytes);
         ram.store(DATA + 4, &[13, 29, 0, 0]).unwrap();
-        let watch = Watch::new(&[(CODE >> PAGE_BITS, ram.generation_of(CODE))]).unwrap();
+        let watch = Watch::new(&[(sake_guestmem::Page::of(CODE), ram.generation_of(CODE))]).unwrap();
         for compact in [false, true] {
             let b = Compiler::default().with_compact_exits(compact).compile(CODE, bytes, None).unwrap().block;
             assert_eq!(b.bytes, u32::try_from(bytes.len()).unwrap(), "{bytes:02x?}");

@@ -49,7 +49,7 @@ pub struct Backings {
     peak: u64,
 }
 
-use sake_guestmem::PAGE_BITS;
+use sake_guestmem::{PAGE_BITS, Page};
 /// 頁の中の最後のバイトの位置 (頁の先頭からの差)。
 const PAGE_LAST: u64 = (1 << PAGE_BITS) - 1;
 /// 実体を置く位置と長さの粒度 (頁)。
@@ -753,7 +753,8 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
     ///
     /// # 契約
     /// - 後: 対応と保護の世代 (頁の全体が一つの実体の区間ならその実体・位置・権限、でなければアドレス空間の世代) と、頁に見えている実体の頁の書き込みの数の和。kome がこのプロセスを知らなければ、どの世代とも違う値 @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
-    fn generation(&self, page: u32) -> Generation {
+    fn generation(&self, page: Page) -> Generation {
+        let page = page.number();
         let unknown = Generation { map: MapId::Space(u64::MAX), contents: u64::MAX };
         let Ok(space) = self.kernel.map_generation(self.process) else { return unknown };
         let map = self.page_mapping(page).unwrap_or(MapId::Space(space.get()));
@@ -784,7 +785,8 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
     /// # 契約
     /// - 後: 頁に見えている実体の頁を見張る (kome がこのプロセスを知らなければ何もしない) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     /// - 変える: self.backings
-    fn watch(&mut self, page: u32) {
+    fn watch(&mut self, page: Page) {
+        let page = page.number();
         // 見えている部分を一度別の列へ集めずに、見つけたその場で見張りに足す (ブロックの呼び出しごとに確保しない)。
         let Memory { kernel, process, backings, .. } = self;
         let watched = &mut backings.watched;
@@ -838,13 +840,13 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
     /// - 後: 頁の実体の頁を翻訳したコードの頁として守り、同じ実体を見せる他のプロセスの表でも書き込みの側を空けて真
     /// - 変える: self.backings
     /// - 順序: このプロセスで守ってから、他のプロセスの表の書き込みの側を空ける
-    fn protect_code(&mut self, page: u32) -> bool {
+    fn protect_code(&mut self, page: Page) -> bool {
         let Backings { tlbs, code, .. } = &mut *self.backings;
         if !tlbs.make(self.process) {
             return false;
         }
         let Some(tlb) = tlbs.table(self.process) else { return false };
-        let Ok(protected) = tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page) << PAGE_BITS), self.by) else { return false };
+        let Ok(protected) = tlb.protect_code(self.kernel, code, kome::GuestAddr::new(u64::from(page.start())), self.by) else { return false };
         // 同じ実体を見せている他のプロセスの表でも、書き込みの側を空ける。
         for (process, other) in &mut tlbs.0 {
             if *process != self.process {

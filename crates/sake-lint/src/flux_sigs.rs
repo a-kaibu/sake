@@ -33,7 +33,7 @@ const INTEGERS: [&str; 12] = ["u8", "u16", "u32", "u64", "u128", "usize", "i8", 
 pub(crate) enum Signed {
     /// 注釈が無い。
     No,
-    /// 整数を受けるか返すのに、注釈が何も絞らない (`{..}`・`[..]`・`requires`・`ensures` が無い)。
+    /// 整数を受けるか返すのに、注釈が何も絞らない (`{..}`・`[..]`・`requires`・`ensures` が無く、文書に「篩型で絞らない: 理由」も無い)。
     Bare,
     /// 注釈がある。
     Yes,
@@ -47,8 +47,20 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute]) -> Signed {
     let types = quote::ToTokens::to_token_stream(sig).to_string();
     let integer = types.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| INTEGERS.contains(&word));
     let refines = written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
-    if integer && !refines { Signed::Bare } else { Signed::Yes }
+    if integer && !refines && !explains_bare(attrs) { Signed::Bare } else { Signed::Yes }
 }
+
+/// 整数を絞らない理由を文書に書いたか (`篩型で絞らない: 理由` の行)。
+fn explains_bare(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().filter(|attr| attr.path().is_ident("doc")).any(|attr| {
+        let syn::Meta::NameValue(pair) = &attr.meta else { return false };
+        let syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(text), .. }) = &pair.value else { return false };
+        text.value().trim_start().strip_prefix(BARE_REASON).is_some_and(|reason| !reason.trim().is_empty())
+    })
+}
+
+/// 整数を絞らない理由の行の始まり。
+const BARE_REASON: &str = "篩型で絞らない:";
 
 /// 試験か証明だけのものか (`#[test]`・`#[cfg(test)]`・`#[cfg(kani)]`・`#[kani::proof]`)。
 fn is_test_only(attrs: &[syn::Attribute]) -> bool {
@@ -204,7 +216,7 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
         match signed {
             Signed::Yes => continue,
             Signed::Bare => {
-                report.add(path, *line, format!("`{name}` の篩型の注釈が整数を何も絞らない (値の範囲・関係を {{v: ..}} や requires で書く)"));
+                report.add(path, *line, format!("`{name}` の篩型の注釈が整数を何も絞らない (値の範囲・関係を {{v: ..}} や requires で書くか、どの値もありうるなら文書に「{BARE_REASON} 理由」の行を書く)"));
                 continue;
             }
             Signed::No => {}
@@ -278,10 +290,13 @@ mod tests { fn helper() {} }
 fn checks() {}
 #[flux_rs::sig(fn(u8) -> u8)]
 fn bare(a: u8) -> u8 { a }
+/// 篩型で絞らない: どのバイトも写すだけ。
+#[flux_rs::sig(fn(u8) -> u8)]
+fn explained(a: u8) -> u8 { a }
 ").unwrap();
         let mut functions = Functions::default();
         functions.visit_file(&file);
         let names: Vec<(&str, Signed)> = functions.found.iter().map(|(name, _, signed)| (name.as_str(), *signed)).collect();
-        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::No), ("A::new", Signed::No), ("<A as Display>::fmt", Signed::No), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::No), ("bare", Signed::Bare)]);
+        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::No), ("A::new", Signed::No), ("<A as Display>::fmt", Signed::No), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes)]);
     }
 }

@@ -25,6 +25,7 @@ use sake_cpu::Width;
 
 use sake_guestmem::backing::Backing;
 use sake_guestmem::backing::Generation;
+use sake_guestmem::Page;
 use sake_guestmem::tlb::{TLB_NEVER, TLB_WORDS};
 
 /// 汎用レジスタ 8 つ (`Reg::ALL` の順、4 バイトずつ)。
@@ -258,8 +259,8 @@ impl Span {
 /// しれない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Watch {
-    first: (u32, Generation),
-    second: Option<(u32, Generation)>,
+    first: (Page, Generation),
+    second: Option<(Page, Generation)>,
 }
 
 impl Watch {
@@ -269,7 +270,7 @@ impl Watch {
     /// - 拒む: 頁が無いか三頁以上なら `None`
     /// - 後: 一頁か二頁の頁と翻訳したときの世代 @test(a_write_through_an_alias_rewrites_the_running_block)
     #[must_use]
-    pub fn new(pages: &[(u32, Generation)]) -> Option<Watch> {
+    pub fn new(pages: &[(Page, Generation)]) -> Option<Watch> {
         match *pages {
             [first] => Some(Watch { first, second: None }),
             [first, second] => Some(Watch { first, second: Some(second) }),
@@ -281,7 +282,7 @@ impl Watch {
     ///
     /// # 契約
     /// - 後: 占める頁 (一つ目、あれば二つ目) @test(a_write_through_an_alias_rewrites_the_running_block)
-    pub fn pages(&self) -> impl Iterator<Item = u32> {
+    pub fn pages(&self) -> impl Iterator<Item = Page> {
         core::iter::once(self.first.0).chain(self.second.map(|(page, _)| page))
     }
 
@@ -291,7 +292,7 @@ impl Watch {
     /// - 後: どれかの頁の `bus` の今の世代が、翻訳したときの世代と違うか @test(a_write_through_an_alias_rewrites_the_running_block)
     #[must_use]
     pub fn changed<B: Backing + ?Sized>(&self, bus: &B) -> bool {
-        let moved = |(page, generation): (u32, Generation)| bus.generation(page) != generation;
+        let moved = |(page, generation): (Page, Generation)| bus.generation(page) != generation;
         moved(self.first) || self.second.is_some_and(moved)
     }
 }

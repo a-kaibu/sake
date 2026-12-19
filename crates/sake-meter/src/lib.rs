@@ -16,6 +16,11 @@
 //! 計測をしない実行は [`Off`] を渡す。[`Off`] は何も覚えないので、計測点は実行の結果を変えない
 //! (crates/sake/tests/profile.rs が、計測した実行と計測しない実行の結果が同じことを確かめる)。
 
+// Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
+// crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
+#[cfg(flux)]
+extern crate flux_core;
+
 pub mod capture;
 pub mod event;
 pub mod experience;

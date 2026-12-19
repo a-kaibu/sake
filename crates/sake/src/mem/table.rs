@@ -76,9 +76,11 @@ impl SpaceObserver for Table {
 
 impl sake_guestmem::backing::FastTable for Table {
     /// # 契約
-    /// - 後: 表の項目の数 (32 ビットに収まらなければ 0)
+    /// - 後: 表の項目の数 ([`sake_guestmem::tlb::TLB_SLOTS`] を超えるなら 0。速い経路はその数より多い項目を読まない)
+    #[flux_rs::sig(fn(&Self) -> u32{v: v <= 1024})]
     fn slots(&self) -> u32 {
-        u32::try_from(self.tlb.entries().len()).unwrap_or(0)
+        let count = u32::try_from(self.tlb.entries().len()).unwrap_or(0);
+        if count <= sake_guestmem::tlb::TLB_SLOTS { count } else { 0 }
     }
 
     /// # 契約

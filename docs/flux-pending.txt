@@ -401,38 +401,6 @@ crates/sake-cpu/src/state.rs	Width::bytes
 crates/sake-cpu/src/state.rs	Width::mask
 crates/sake-cpu/src/state.rs	Width::sign
 crates/sake-cpu/src/state.rs	Width::sign_extend
-crates/sake-guestmem/src/backing.rs	<MapId as Default>::default
-crates/sake-guestmem/src/backing.rs	Backing::fast
-crates/sake-guestmem/src/backing.rs	Backing::generation
-crates/sake-guestmem/src/backing.rs	Backing::missed
-crates/sake-guestmem/src/backing.rs	Backing::protect_code
-crates/sake-guestmem/src/backing.rs	Backing::release_code
-crates/sake-guestmem/src/backing.rs	Backing::space
-crates/sake-guestmem/src/backing.rs	Backing::stamp
-crates/sake-guestmem/src/backing.rs	Backing::unwatch
-crates/sake-guestmem/src/backing.rs	Backing::watch
-crates/sake-guestmem/src/backing.rs	Backing::watched_writes
-crates/sake-guestmem/src/backing.rs	FastTable::copy_to
-crates/sake-guestmem/src/backing.rs	FastTable::epoch
-crates/sake-guestmem/src/backing.rs	FastTable::host_addr
-crates/sake-guestmem/src/backing.rs	FastTable::slots
-crates/sake-guestmem/src/region.rs	<LinearRegion as BlockRegion>::base
-crates/sake-guestmem/src/region.rs	<LinearRegion as Region>::read
-crates/sake-guestmem/src/region.rs	<LinearRegion as Region>::reserve
-crates/sake-guestmem/src/region.rs	<LinearRegion as Region>::write
-crates/sake-guestmem/src/region.rs	<LinearRegion as Region>::zero
-crates/sake-guestmem/src/region.rs	<VecRegion as Region>::read
-crates/sake-guestmem/src/region.rs	<VecRegion as Region>::reserve
-crates/sake-guestmem/src/region.rs	<VecRegion as Region>::write
-crates/sake-guestmem/src/region.rs	<VecRegion as Region>::zero
-crates/sake-guestmem/src/region.rs	BlockRegion::base
-crates/sake-guestmem/src/region.rs	Region::read
-crates/sake-guestmem/src/region.rs	Region::reserve
-crates/sake-guestmem/src/region.rs	Region::write
-crates/sake-guestmem/src/region.rs	Region::zero
-crates/sake-guestmem/src/region.rs	RegionSource::region
-crates/sake-guestmem/src/region.rs	len64
-crates/sake-guestmem/src/region.rs	span
 crates/sake-host-fake/src/lib.rs	<Behavior as Default>::default
 crates/sake-host-fake/src/lib.rs	<FakeHost as Clock>::now
 crates/sake-host-fake/src/lib.rs	<FakeHost as Clock>::ran
@@ -1458,7 +1426,6 @@ crates/sake/src/mem.rs	pieces_of
 crates/sake/src/mem/table.rs	<Table as FastTable>::copy_to
 crates/sake/src/mem/table.rs	<Table as FastTable>::epoch
 crates/sake/src/mem/table.rs	<Table as FastTable>::host_addr
-crates/sake/src/mem/table.rs	<Table as FastTable>::slots
 crates/sake/src/mem/table.rs	<Table as SpaceObserver>::changed
 crates/sake/src/mem/table.rs	<Table as SpaceObserver>::cleared
 crates/sake/src/mem/table.rs	Table::bar_writes
