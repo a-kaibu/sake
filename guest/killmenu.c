@@ -90,6 +90,31 @@ static void draw(const char *name, HWND window) {
     put("\r\n");
 }
 
+/* 行の全ての項目の長方形 (GetMenuItemRect)。失敗した項目は 0 の長方形を書く。 */
+static void rects(const char *name, HWND window, HMENU menu) {
+    int count;
+    int i;
+    count = GetMenuItemCount(menu);
+    for (i = 0; i < count; i++) {
+        RECT rect;
+        rect.left = 0;
+        rect.top = 0;
+        rect.right = 0;
+        rect.bottom = 0;
+        put(name);
+        put_value(".item", (DWORD)i);
+        put_value(" ok", (DWORD)GetMenuItemRect(window, menu, (UINT)i, &rect));
+        put_value(" rect", (DWORD)rect.left);
+        put(",");
+        put_hex((DWORD)rect.top);
+        put(",");
+        put_hex((DWORD)rect.right);
+        put(",");
+        put_hex((DWORD)rect.bottom);
+        put("\r\n");
+    }
+}
+
 void entry(void) {
     HINSTANCE module;
     WNDCLASSA wc;
@@ -98,8 +123,6 @@ void entry(void) {
     HMENU popup7;
     HMENU nested;
     HMENU popup2;
-    int count;
-    int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("killmenu: start\r\n");
     module = GetModuleHandleA(NULL);
@@ -145,20 +168,7 @@ void entry(void) {
     del("bad", (HMENU)0x1234, 0, MF_BYPOSITION);
 
     draw("draw", window);
-    count = GetMenuItemCount(menu);
-    for (i = 0; i < count; i++) {
-        RECT rect;
-        put_value("rect.item", (DWORD)i);
-        put_value(" ok", (DWORD)GetMenuItemRect(window, menu, (UINT)i, &rect));
-        put_value(" rect", (DWORD)rect.left);
-        put(",");
-        put_hex((DWORD)rect.top);
-        put(",");
-        put_hex((DWORD)rect.right);
-        put(",");
-        put_hex((DWORD)rect.bottom);
-        put("\r\n");
-    }
+    rects("rect", window, menu);
     draw("draw.again", window);
     del("nested.only", menu, 40014, MF_BYCOMMAND);
     draw("draw.nested", window);
@@ -166,6 +176,12 @@ void entry(void) {
     draw("draw.top", window);
     del("top.missing", menu, 30, MF_BYPOSITION);
     draw("draw.missing", window);
+    /* 並べた後に位置で消すと、並べ直すまで長方形を答えない (並べた長方形を忘れる)。 */
+    rects("laid", window, menu);
+    del("laid.delete", menu, 0, MF_BYPOSITION);
+    rects("unlaid", window, menu);
+    draw("draw.relaid", window);
+    rects("relaid", window, menu);
     DestroyWindow(window);
     put("killmenu: end\r\n");
     ExitProcess(42);
