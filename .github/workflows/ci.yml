@@ -34,6 +34,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
         run: python3 -B scripts/ci/api_evidence.py --base "$BASE"
+      - name: 変異試験の台帳と守る関数の書き方
+        run: python3 -B scripts/ci/mutants.py check
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
         run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
