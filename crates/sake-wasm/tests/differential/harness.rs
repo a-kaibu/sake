@@ -199,7 +199,7 @@ pub(super) fn jit(limits: Limits) -> Jit {
 
 /// 一度走ったら最適化の段へ上げる統括。
 pub(super) fn eager() -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tiering: sake_wasm::Tiering::After(1), translate_after: 0 }, Limits::DEFAULT)
+    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: sake_cpu::exec::BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0 }, Limits::DEFAULT)
 }
 
 /// 初めから最適化の段で翻訳する統括 (製品の形 [`TargetProfile::OPTIMIZING`] から、冷たい入口を数えない)。

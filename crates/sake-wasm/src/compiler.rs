@@ -17,7 +17,7 @@ use crate::head::{Head, Imports};
 use crate::tier::{self, Prepared};
 use crate::translate::Block;
 
-pub use sake_cpu::exec::Gate;
+pub use sake_cpu::exec::{BlockLimit, Gate};
 pub use sake_ssa::ir::Stop;
 
 /// 翻訳時にだけ選ぶ最適化。通常は両方行い、比較試験で一つずつ外せる。
@@ -41,6 +41,8 @@ impl Default for Passes {
 pub struct Compiler {
     head: Head,
     pub(crate) passes: Passes,
+    /// 一つのブロックの命令の数の上限 (実行の統括は翻訳の形の `block_limit` を渡す)。
+    pub(crate) limit: BlockLimit,
     /// 出口を詰めた命令列を生成するか。実行器には渡さない。
     compact_exits: bool,
 }
@@ -77,10 +79,20 @@ pub enum Error {
 
 impl Compiler {
     /// # 契約
-    /// - 後: 選んだ最適化を翻訳時にだけ用いる。実行時の切り替えは生成しない @test(the_default_compiler_enables_both_optional_passes)
+    /// - 後: 選んだ最適化を翻訳時にだけ用いる。実行時の切り替えは生成しない。ブロックの上限は [`BlockLimit::MAX`] @test(the_default_compiler_enables_both_optional_passes)
     #[must_use]
     pub fn new(passes: Passes) -> Self {
-        Self { head: Head::new(Imports::Memory), passes, compact_exits: true }
+        Self { head: Head::new(Imports::Memory), passes, limit: BlockLimit::MAX, compact_exits: true }
+    }
+
+    /// 一つのブロックに入れる命令の数の上限を選ぶ。
+    ///
+    /// # 契約
+    /// - 後: 以後の翻訳は命令を `limit` 個入れたところでブロックを終える (Stop::Limit) @test(every_block_limit_holds_in_every_tier) @test(the_compiler_respects_gate_limit_and_wrapping_addresses)
+    #[must_use]
+    pub const fn with_limit(mut self, limit: BlockLimit) -> Self {
+        self.limit = limit;
+        self
     }
 
     /// 出口の状態を書き出す命令列を詰めるかを選ぶ。既定は真。偽は従来の命令列との比較用。
@@ -98,9 +110,9 @@ impl Compiler {
     ///
     /// # 契約
     /// - 拒む: 先頭で止まれば Empty、持ち上げたが module を作れなければ Unemitted
-    /// - 後: 最大 [`sake_ssa::lift::LIMIT`] 命令。先頭以外の gate、読めない命令、持ち上げられない命令の手前か、分岐の直後までの module と計数 @test(the_compiler_reports_why_it_has_no_block) @test(the_compiler_respects_gate_limit_and_wrapping_addresses) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
+    /// - 後: 最大 `limit` ([`Compiler::with_limit`]) 命令。先頭以外の gate、読めない命令、持ち上げられない命令の手前か、分岐の直後までの module と計数 @test(the_compiler_reports_why_it_has_no_block) @test(the_compiler_respects_gate_limit_and_wrapping_addresses) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
     pub fn compile(&self, start: u32, bytes: &[u8], gate: Option<Gate>) -> Result<Compiled, Error> {
-        let lifted = lift_bytes(start, bytes, gate);
+        let lifted = lift_bytes(start, bytes, gate, self.limit);
         let prepared = tier::optimize(lifted, self.passes, &mut Off);
         let block = self.emit(&prepared, &mut Off)?;
         let ir = &prepared.block;

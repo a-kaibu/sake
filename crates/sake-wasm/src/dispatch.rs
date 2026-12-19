@@ -23,7 +23,7 @@
 
 use std::collections::BTreeMap;
 
-use sake_cpu::exec::{Exit, Gate, MemFault, Ran, fetch_decode};
+use sake_cpu::exec::{BlockLimit, Exit, Gate, MemFault, Ran, fetch_decode};
 use sake_cpu::Cpu;
 use sake_meter::{Frame, Meter, Off, Phase};
 
@@ -373,13 +373,19 @@ impl<E, M> Translator<E, M> {
         Ok(())
     }
 
+    /// 先頭 `start` のブロックが古くなった (世代か境界が変わった) なら捨てる。置いていない (初めて入る・
+    /// 冷たい) 入口では何もしない: つないだブロックはどれも置いてあるブロックなので、外すつなぎが無い。
+    ///
     /// # 契約
-    /// - 後: つなぎを外し、先頭 `start` のブロックを置いていれば捨てて module を返し、捨てた数に数える
+    /// - 後: 先頭 `start` のブロックを置いていれば、つなぎを外してから捨てて module を返し、捨てた数に数える。置いていなければ何も変えない (つなぎを残す) @test(a_miss_at_a_new_address_keeps_the_links)
     /// - 変える: self.blocks, self.bytes, self.chain, self.engine, self.stats
     fn remove(&mut self, start: u32)
     where
         E: Engine<Module = M>,
     {
+        if !self.blocks.contains_key(&start) {
+            return;
+        }
         self.unlink();
         if let Some(entry) = self.blocks.remove(&start) {
             self.bytes = self.bytes.saturating_sub(entry.block.wasm.len());
@@ -486,14 +492,15 @@ impl<E, M> Translator<E, M> {
         if self.limits.blocks == 0 {
             return Ok(false);
         }
-        let heads = self.heads.get_or_insert_with(Heads::new);
+        let limit = self.profile.block_limit;
+        let heads = self.heads.get_or_insert_with(|| Heads::new(limit));
         let head = &heads.baseline;
         let (block, tier) = match self.profile.tiering {
             Tiering::Baseline => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
             Tiering::After(_) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Baseline(0)),
             Tiering::Direct => match lift(bus, eip, gate, &heads.optimized, &mut self.stats, meter) {
                 Ok(block) => (Some(block), Tier::Optimized),
-                Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }, head, meter), Tier::Settled),
+                Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, TargetProfile { block_limit: BlockLimit::ONE, ..self.profile }, head, meter), Tier::Settled),
                 Err(CompileError::Unemitted) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
             },
         };
@@ -533,12 +540,15 @@ impl<E, M> Translator<E, M> {
     /// 先頭 `eip` のブロックを、作り直すために捨てる (世代が変わって捨てたのではない)。
     ///
     /// # 契約
-    /// - 後: つなぎを外し、先頭 `eip` のブロックを作り直すために捨てる (捨てた数には数えない)
+    /// - 後: 先頭 `eip` のブロックを置いていれば、つなぎを外してから作り直すために捨てる (捨てた数には数えない)。置いていなければ何も変えない
     /// - 変える: self.blocks, self.bytes, self.chain, self.engine
     fn discard(&mut self, eip: u32)
     where
         E: Engine<Module = M>,
     {
+        if !self.blocks.contains_key(&eip) {
+            return;
+        }
         self.unlink();
         if let Some(old) = self.blocks.remove(&eip) {
             self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
@@ -571,7 +581,8 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         entry.tier = Tier::Settled;
-        let block = match lift(bus, eip, gate, &self.heads.get_or_insert_with(Heads::new).optimized, &mut self.stats, meter) {
+        let limit = self.profile.block_limit;
+        let block = match lift(bus, eip, gate, &self.heads.get_or_insert_with(|| Heads::new(limit)).optimized, &mut self.stats, meter) {
             Ok(block) => block,
             // 最初の命令を持ち上げない: その命令だけの baseline のブロックに作り直す。続きの命令は
             // 別の入口になり、数えて最適化の段へ上がれる (作り直さないと、続きも baseline のまま走る)。
@@ -604,8 +615,9 @@ impl<E, M> Translator<E, M> {
         if self.blocks.get(&eip).is_none_or(|entry| entry.block.insts <= 1) {
             return Ok(());
         }
-        let single = TargetProfile { block_limit: 1, ..self.profile };
-        let Some(block) = baseline(bus, eip, gate, single, &self.heads.get_or_insert_with(Heads::new).baseline, meter) else { return Ok(()) };
+        let single = TargetProfile { block_limit: BlockLimit::ONE, ..self.profile };
+        let limit = self.profile.block_limit;
+        let Some(block) = baseline(bus, eip, gate, single, &self.heads.get_or_insert_with(|| Heads::new(limit)).baseline, meter) else { return Ok(()) };
         self.discard(eip);
         self.stats.translated = self.stats.translated.saturating_add(1);
         self.load(bus, block, gate, Tier::Settled, meter)?;

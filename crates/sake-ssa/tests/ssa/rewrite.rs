@@ -1,6 +1,7 @@
 //! 自分の命令を書き換えるブロック: 書き換えた命令の後で止まり、持ち上げ直して続けた結果が参照
 //! 実行器と一致する (直接の書き込みと、同じ内容を別のアドレスに見せた別名からの書き込み)。
 
+use sake_cpu::exec::BlockLimit;
 use proptest::prelude::*;
 use sake_cpu::exec::{Bus, step};
 use sake_cpu::{Cpu, Reg};
@@ -23,7 +24,7 @@ fn program(at: u32, value: u8) -> Ram {
 fn run_blocks<B: Bus>(cpu: &mut Cpu, bus: &mut B, run: impl Fn(&sake_ssa::ir::Block, &Cpu, &mut B) -> sake_ssa::eval::Ran) -> usize {
     let mut total = 0usize;
     loop {
-        let block = lift(bus, cpu.eip, None);
+        let block = lift(bus, cpu.eip, None, BlockLimit::MAX);
         let ran = run(&block, cpu, bus);
         assert_eq!(ran.fault, None);
         *cpu = ran.cpu;
@@ -48,7 +49,7 @@ fn a_block_that_rewrites_its_own_code_stops_after_the_write() {
         for value in [0x40u8, 0x48, 0x41, 0x90] {
             let mut ram = program(at, value);
             let mut cpu = Cpu::new(CODE);
-            let block = lift(&mut ram, CODE, None);
+            let block = lift(&mut ram, CODE, None, BlockLimit::MAX);
             let first = eval(&block, &cpu, &mut ram.clone()).unwrap();
             let inside = at < block.end.wrapping_sub(CODE);
             assert_eq!((first.steps == 1, first.rewritten), (inside, inside), "{at} {value:#x}");
@@ -91,7 +92,7 @@ proptest! {
         prop_assert_ne!(cpu.reg(Reg::Eax).wrapping_add(cpu.reg(Reg::Ecx)).wrapping_add(cpu.reg(Reg::Ebx)), 0);
         prop_assert_eq!(bus.code(), expected_bus.code());
         let mut blind = aliased(at, value);
-        let block = lift(&mut blind, CODE, None);
+        let block = lift(&mut blind, CODE, None, BlockLimit::MAX);
         prop_assert!(!eval(&block, &Cpu::new(CODE), &mut blind).unwrap().rewritten);
     }
 }

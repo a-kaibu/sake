@@ -1,6 +1,7 @@
 //! 別名の頁: 二つの仮想の頁が同じ実体を見せるとき、仮想アドレスの重ならない書き込みも前の読み出しの
 //! 値を変える。重複ロードの削減はそれを越えず、メモリの模型つきの問いは越えた変換を見逃さない。
 
+use sake_cpu::exec::BlockLimit;
 use sake_cpu::exec::{Bus, step};
 use sake_cpu::{Cpu, Reg};
 use sake_harness::Alias;
@@ -69,7 +70,7 @@ fn a_store_through_an_alias_is_seen_by_the_next_load() {
     assert_eq!((reference.reg(Reg::Eax), reference.reg(Reg::Edx)), (1, 2));
 
     let (mut ram, cpu) = program(true);
-    let block = simplify(&lift(&mut ram.clone(), CODE, None));
+    let block = simplify(&lift(&mut ram.clone(), CODE, None, BlockLimit::MAX));
     let deduped = simplify(&dedupe_loads(&block));
     assert_eq!(loads(&deduped), 2, "書き込みを越えて読み出しを除いた");
     let got = eval(&deduped, &cpu, &mut ram).unwrap().cpu;
@@ -81,14 +82,14 @@ fn a_store_through_an_alias_is_seen_by_the_next_load() {
 #[test]
 fn the_memory_model_finds_a_load_forwarded_across_an_aliased_store() {
     let (ram, _) = program(false);
-    let block = simplify(&lift(&mut ram.clone(), CODE, None));
+    let block = simplify(&lift(&mut ram.clone(), CODE, None, BlockLimit::MAX));
     assert_eq!(block.effects.len(), 3);
     let across = forwarded(&block, 0, 2);
     // 読み出しを二つ続けたブロック: mov eax, [DATA + 0x10]、mov edx, [DATA + 0x10]、hlt。
     let mut twice = Ram::new(true);
     let [d0, d1, d2, d3] = DATA.wrapping_add(0x10).to_le_bytes();
     twice.store(CODE, &[0xA1, d0, d1, d2, d3, 0x8B, 0x15, d0, d1, d2, d3, 0xF4]).unwrap();
-    let plain = simplify(&lift(&mut twice, CODE, None));
+    let plain = simplify(&lift(&mut twice, CODE, None, BlockLimit::MAX));
     let kept = simplify(&dedupe_loads(&plain));
     assert_eq!(loads(&kept), 1);
     let answers = z3(&[outcome(&block, &across).unwrap(), outcome(&plain, &kept).unwrap()]);

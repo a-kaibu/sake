@@ -1,6 +1,6 @@
 //! バイト列からのコンパイラ単体試験。実行器・メモリ・プロセス・時刻に依存しない。
 
-use sake_wasm::compiler::{Compiler, Error, Gate, Passes, Stop};
+use sake_wasm::compiler::{BlockLimit, Compiler, Error, Gate, Passes, Stop};
 
 const START: u32 = 0x1000;
 
@@ -27,7 +27,11 @@ fn the_compiler_respects_gate_limit_and_wrapping_addresses() {
     let prefix = compiler.compile(START, &[0x40, 0x41], Some(gate)).unwrap();
     assert_eq!((prefix.stop, prefix.block.insts, prefix.block.end), (Stop::Gate, 1, START + 1));
     let capped = compiler.compile(START, &[0x40; 65], None).unwrap();
-    assert_eq!((capped.stop, capped.block.insts), (Stop::Limit, sake_ssa::lift::LIMIT));
+    assert_eq!((capped.stop, capped.block.insts), (Stop::Limit, usize::from(BlockLimit::MAX.get())));
+    for count in [1u16, 8, 16, 32] {
+        let short = Compiler::default().with_limit(BlockLimit::new(count).unwrap()).compile(START, &[0x40; 65], None).unwrap();
+        assert_eq!((short.stop, short.block.insts), (Stop::Limit, usize::from(count)), "上限 {count}");
+    }
     // add eax,ecx; jmp +0。最初の命令の途中で番地が 0 に戻る。分岐の先は読まない。
     let wrapped = compiler.compile(u32::MAX, &[0x01, 0xC8, 0xEB, 0, 0x41], None).unwrap();
     assert_eq!((wrapped.stop, wrapped.block.end, wrapped.block.bytes, wrapped.block.insts), (Stop::Branch, 3, 4, 2));

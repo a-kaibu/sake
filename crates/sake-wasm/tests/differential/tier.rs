@@ -1,6 +1,7 @@
 //! 最適化の段の差分試験: 一度走ったブロックを最適化の段へ上げ、同じ場合をもう一度走らせて、
 //! 止まり方・命令の数・状態・メモリが参照実行器と等しいことを確かめる。
 
+use sake_cpu::exec::BlockLimit;
 use proptest::prelude::*;
 
 use sake_cpu::Reg;
@@ -250,7 +251,7 @@ fn accesses(wasm: &[u8], offset: u32) -> (usize, usize) {
 fn tier_module(code: &[u8]) -> Vec<u8> {
     let mut ram = super::harness::Ram::new(false);
     ram.bytes[..code.len()].copy_from_slice(code);
-    let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, super::harness::CODE, None));
+    let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, super::harness::CODE, None, BlockLimit::MAX));
     sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), &block).unwrap()
 }
 

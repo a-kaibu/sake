@@ -86,7 +86,7 @@ pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: Tar
         insts.push((at, inst));
         bytes = bytes.saturating_add(u32::from(inst.len));
         at = at.wrapping_add(u32::from(inst.len));
-        if ends_block(inst.op) || insts.len() >= usize::from(profile.block_limit) {
+        if ends_block(inst.op) || profile.block_limit.reached(insts.len()) {
             break;
         }
     }

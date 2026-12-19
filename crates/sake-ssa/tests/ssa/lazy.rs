@@ -1,5 +1,6 @@
 //! 遅延したフラグの試験。
 
+use sake_cpu::exec::BlockLimit;
 use sake_cpu::{Cpu, Flags, Reg};
 use sake_harness::{CODE, Rng};
 use sake_ssa::eval::{Refused, eval};
@@ -67,6 +68,13 @@ fn lazy_flags_match_the_reference_alu() {
     }
 }
 
+/// 種 `seed` の場合と、それを持ち上げて簡約したブロック。
+fn simplified(seed: u64) -> (super::harness::Case, sake_ssa::ir::Block) {
+    let case = case(seed, 1 + usize::try_from(seed % 16).unwrap());
+    let block = simplify(&lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX));
+    (case, block)
+}
+
 /// 持ち上げたブロックの多くの命令は遅延したフラグを持ち、壊した遅延したフラグは eval が拒む (差分試験の
 /// 全て (持ち上げ・簡約・重複ロードの削減・最適化の段) が遅延したフラグも確かめる)。
 #[test]
@@ -74,8 +82,7 @@ fn lazy_flags_describe_the_statepoints() {
     let (mut steps, mut lazy) = (0usize, 0usize);
     let mut caught = 0usize;
     for seed in 0..3000u64 {
-        let case = case(seed, 1 + usize::try_from(seed % 16).unwrap());
-        let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
+        let (case, block) = simplified(seed);
         steps += block.steps.len();
         lazy += block.steps.iter().filter(|step| step.lazy.is_some()).count();
         assert!(eval(&block, &case.cpu, &mut case.ram.clone()).is_ok(), "種 {seed}");
@@ -131,8 +138,7 @@ fn demanded_bits_cover_every_observed_bit() {
     let mut writes = [0usize; 3];
     let mut free = 0usize;
     for seed in 0..4000u64 {
-        let case = case(seed, 1 + usize::try_from(seed % 16).unwrap());
-        let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
+        let (case, block) = simplified(seed);
         let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
         let roots: Vec<(sake_ssa::ir::Value, u32)> = effects.chain(block.steps.iter().flat_map(|step| state_uses(&block, step))).collect();
         for step in &block.steps {

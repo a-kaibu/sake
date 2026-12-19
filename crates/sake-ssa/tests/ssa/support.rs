@@ -1,6 +1,7 @@
 //! 持ち上げない命令の台帳 (docs/ssa-ops.toml): どの種類の命令でも、ブロックはその前で終わり、
 //! 終わったブロックは参照実行器と同じに動く。`support` の答えは持ち上げの実際と一致する。
 
+use sake_cpu::exec::BlockLimit;
 use sake_cpu::decode::decode;
 use sake_cpu::{Cpu, Reg};
 use sake_harness::{Code, DATA, Rng, instruction_bytes};
@@ -56,7 +57,7 @@ fn every_unlifted_kind_ends_the_block_before_it() {
         let mut cpu = Cpu::new(CODE);
         cpu.set_reg(Reg::Esp, DATA.wrapping_add(0x1000));
         cpu.set_reg(Reg::Esi, DATA);
-        let block = lift(&mut ram.clone(), CODE, None);
+        let block = lift(&mut ram.clone(), CODE, None, BlockLimit::MAX);
         assert_eq!((block.steps.len(), block.stop, block.end), (1, Stop::Unlifted, CODE.wrapping_add(1)), "{kind:?}");
         compare(&block, &Case { ram, cpu }).unwrap();
     }
@@ -73,7 +74,7 @@ fn support_matches_what_the_lifter_does() {
         let mut bytes = instruction_bytes(&mut rng, &[0x66, 0xF2, 0xF3, 0x2E, 0x3E], 3);
         let Ok(inst) = decode(&bytes, CODE) else { continue };
         bytes.truncate(usize::from(inst.len));
-        let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, None);
+        let block = lift(&mut Code { base: CODE, bytes: &bytes }, CODE, None, BlockLimit::MAX);
         let lifted = block.steps.len() == 1;
         match support(inst.op) {
             Support::Body => body = body.wrapping_add(usize::from(lifted)),

@@ -18,7 +18,7 @@
 //!   module の中で次の周を続ける (持ち上げる命令は TF を変えないので、TF は確かめ直さない)。
 
 use sake_cpu::Reg;
-use sake_cpu::exec::{Bus, Gate};
+use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
 use sake_ssa::demand::{FlagsWrite, demand, flags_write, state_uses};
 use sake_ssa::ir::{Block, Input, Node, Step, Un, Value};
@@ -547,16 +547,16 @@ pub struct Prepared {
 /// # 契約
 /// - 後: `eip` から持ち上げ、簡約し、重複ロードを除いたブロック。読み出しを除いたときだけ簡約し直し、`deduped` が真になる。段ごとに計測器の枠に入る @test(optimized_blocks_run_the_same_as_the_reference)
 /// - 変える: bus, meter
-pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Prepared {
-    prepare_with(bus, eip, gate, Passes::default(), meter)
+pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, limit: BlockLimit, meter: &mut R) -> Prepared {
+    prepare_with(bus, eip, gate, Passes::default(), limit, meter)
 }
 
 /// # 契約
 /// - 後: 実行時の命令読み出しで持ち上げ、選んだ最適化を順に行う。各段で計測器の枠に入る
 /// - 変える: bus, meter
-pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, meter: &mut R) -> Prepared {
+pub(crate) fn prepare_with<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, passes: Passes, limit: BlockLimit, meter: &mut R) -> Prepared {
     let open = meter.enter(Frame::Phase(Phase::Lift));
-    let lifted = sake_ssa::lift::lift(bus, eip, gate);
+    let lifted = sake_ssa::lift::lift(bus, eip, gate, limit);
     meter.leave(open);
     optimize(lifted, passes, meter)
 }
