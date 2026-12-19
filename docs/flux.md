@@ -7,6 +7,14 @@ sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、�
 (`Box<dyn ..>`、`Rc<dyn ..>`、`Arc<dyn ..>`) と、組の欄を持つ構造体の導いた `Clone` (Copy でない) を
 持たないことを照合する。
 
+## 全ての関数に篩型の注釈
+
+製品の crate の全ての関数 (試験と Kani の証明を除く) は `#[flux_rs::sig(..)]` か `#[flux_rs::spec(..)]` を持つ
+(sake-lint の `flux-signed`)。整数を受けるか返す関数の注釈は、値の範囲や関係を `{v: ..}`・`[..]`・`requires`・
+`ensures` で絞る (絞らない注釈は違反)。まだ書いていない関数は docs/flux-pending.txt (`cargo run -q -p sake-lint -- flux-pending`
+の出力の形) に載せたものだけで、台帳は減る一方: 注釈を書いたら行を消し、新しい関数は台帳に足せない。
+契約 (docs/contracts.md) の「前」を篩型が守るなら `@flux` を付ける。
+
 ## Flux が扱えない書き方
 
 固定した版の Flux は、次の書き方で内部の誤り (ICE) を出すか、正しいのに拒む。同じ意味の別の書き方に

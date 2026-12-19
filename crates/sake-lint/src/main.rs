@@ -17,6 +17,17 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
+    // `flux-pending`: 篩型の注釈の無い関数を台帳 (docs/flux-pending.txt) の行の形で出す。
+    if let [_, command] = args.as_slice()
+        && command == "flux-pending"
+    {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let Ok(repo) = sake_lint::Repo::load(&root) else { return ExitCode::FAILURE };
+        for row in sake_lint::flux_pending(&repo) {
+            println!("{row}");
+        }
+        return ExitCode::SUCCESS;
+    }
     // `break <規則> <番号>`: 規則の壊し方を作業ツリーへ書く (Pin を試験へ移す前に、試験が落ちることを確かめる)。
     if let [_, command, id, index] = args.as_slice()
         && command == "break"

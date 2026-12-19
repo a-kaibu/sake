@@ -287,6 +287,7 @@ pub const RULES: &[Rule] = &[
     crate::addr16::RULE,
     crate::faults::RULE,
     crate::flux_ice::RULE,
+    crate::flux_sigs::RULE,
     crate::query_scan::RULE,
     crate::api_shadow::RULE,
     crate::resource_lookup::RULE, crate::measured_indices::RULE, crate::atom_refs::RULE,

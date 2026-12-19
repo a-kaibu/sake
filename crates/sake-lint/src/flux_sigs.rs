@@ -1,0 +1,287 @@
+//! 規則 `flux-signed`: 製品の crate の全ての関数が篩型の注釈 (`#[flux_rs::sig(..)]` か `#[flux_rs::spec(..)]`) を持つ。
+//!
+//! 注釈の無い関数は docs/flux-pending.txt (「ファイル<TAB>関数の名前」、順に並べる) に載せたものだけ。台帳は
+//! 減る一方で、注釈を書いた関数・消した関数の行は消さなければならない。新しく足す関数は台帳に載せられない
+//! (台帳に無い注釈の無い関数は違反)。台帳が空になったら全ての関数が篩型で述べられている。
+//!
+//! 関数の名前は、自由な関数は `名前`、固有の impl は `型::名前`、trait の impl は `<型 as Trait>::名前`、
+//! trait の宣言は `Trait::名前`、関数の中の関数は `外::名前`。試験 (`#[test]`、`cfg(test)`) と Kani の証明
+//! (`cfg(kani)`) は除く。
+
+use std::collections::BTreeSet;
+
+use syn::visit::Visit;
+
+use crate::{Repo, Report, Rule, contract};
+
+/// 注釈の無い関数の台帳。
+pub(crate) const PENDING: &str = "docs/flux-pending.txt";
+/// 契約の範囲の外で Flux が確かめる製品の crate。
+const EXTRA: [&str; 1] = ["crates/sake-meter/src/"];
+
+/// 篩型の注釈の属性か。
+fn is_flux_sig(attr: &syn::Attribute) -> bool {
+    let names: Vec<String> = attr.path().segments.iter().map(|segment| segment.ident.to_string()).collect();
+    matches!(names.as_slice(), [root, kind] if (root == "flux_rs" || root == "flux") && (kind == "sig" || kind == "spec"))
+}
+
+/// 整数の基本型。
+const INTEGERS: [&str; 12] = ["u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize"];
+
+/// 関数の注釈の状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Signed {
+    /// 注釈が無い。
+    No,
+    /// 整数を受けるか返すのに、注釈が何も絞らない (`{..}`・`[..]`・`requires`・`ensures` が無い)。
+    Bare,
+    /// 注釈がある。
+    Yes,
+}
+
+/// 関数の注釈の状態を読む。
+fn signed(sig: &syn::Signature, attrs: &[syn::Attribute]) -> Signed {
+    let Some(attr) = attrs.iter().find(|attr| is_flux_sig(attr)) else { return Signed::No };
+    // 属性の括弧 (`#[..]`) は数えず、中身だけを読む。
+    let written = attr.meta.require_list().map(|list| list.tokens.to_string()).unwrap_or_default();
+    let types = quote::ToTokens::to_token_stream(sig).to_string();
+    let integer = types.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| INTEGERS.contains(&word));
+    let refines = written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
+    if integer && !refines { Signed::Bare } else { Signed::Yes }
+}
+
+/// 試験か証明だけのものか (`#[test]`・`#[cfg(test)]`・`#[cfg(kani)]`・`#[kani::proof]`)。
+fn is_test_only(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().any(|attr| {
+        let path = attr.path();
+        if path.is_ident("test") || path.segments.iter().any(|segment| segment.ident == "kani") {
+            return true;
+        }
+        path.is_ident("cfg") && attr.parse_args::<syn::Meta>().is_ok_and(|meta| meta.path().is_ident("test") || meta.path().is_ident("kani"))
+    })
+}
+
+/// 道筋の最後の部分を、型の引数ごと空白なしで (`a::B<C>` なら `B<C>`)。
+fn last_segment(path: &syn::Path) -> String {
+    path.segments.last().map(|segment| quote::ToTokens::to_token_stream(segment).to_string().replace(' ', "")).unwrap_or_default()
+}
+
+/// impl の型の名前 (`a::B<C>` なら `B<C>`)。
+fn type_name(ty: &syn::Type) -> String {
+    if let syn::Type::Path(path) = ty {
+        return last_segment(&path.path);
+    }
+    if let syn::Type::Reference(reference) = ty {
+        return type_name(&reference.elem);
+    }
+    quote::ToTokens::to_token_stream(ty).to_string().replace(' ', "")
+}
+
+/// ファイルの関数と、篩型の注釈を持つか。
+#[derive(Default)]
+struct Functions {
+    /// 今いる impl・trait・関数の名前。
+    scope: Vec<String>,
+    /// (名前、行、注釈の状態)。
+    found: Vec<(String, usize, Signed)>,
+}
+
+impl Functions {
+    /// 関数を一つ覚え、中の関数を調べる。
+    fn function(&mut self, sig: &syn::Signature, attrs: &[syn::Attribute], visit: impl FnOnce(&mut Self)) {
+        if is_test_only(attrs) {
+            return;
+        }
+        let name = &sig.ident;
+        let qualified = self.scope.iter().cloned().chain([name.to_string()]).collect::<Vec<_>>().join("::");
+        self.found.push((qualified, name.span().start().line, signed(sig, attrs)));
+        self.scope.push(name.to_string());
+        visit(self);
+        self.scope.pop();
+    }
+}
+
+impl<'ast> Visit<'ast> for Functions {
+    fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
+        if !is_test_only(&node.attrs) {
+            syn::visit::visit_item_mod(self, node);
+        }
+    }
+
+    fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
+        self.function(&node.sig, &node.attrs, |this| syn::visit::visit_block(this, &node.block));
+    }
+
+    fn visit_item_impl(&mut self, node: &'ast syn::ItemImpl) {
+        if is_test_only(&node.attrs) {
+            return;
+        }
+        let ty = type_name(&node.self_ty);
+        let name = match &node.trait_ {
+            Some((_, path, _)) => format!("<{ty} as {}>", last_segment(path)),
+            None => ty,
+        };
+        self.scope.push(name);
+        syn::visit::visit_item_impl(self, node);
+        self.scope.pop();
+    }
+
+    fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
+        self.function(&node.sig, &node.attrs, |this| syn::visit::visit_block(this, &node.block));
+    }
+
+    fn visit_item_trait(&mut self, node: &'ast syn::ItemTrait) {
+        if is_test_only(&node.attrs) {
+            return;
+        }
+        self.scope.push(node.ident.to_string());
+        syn::visit::visit_item_trait(self, node);
+        self.scope.pop();
+    }
+
+    fn visit_trait_item_fn(&mut self, node: &'ast syn::TraitItemFn) {
+        self.function(&node.sig, &node.attrs, |this| {
+            if let Some(block) = &node.default {
+                syn::visit::visit_block(this, block);
+            }
+        });
+    }
+}
+
+/// 篩型で確かめる製品のファイル。
+pub(crate) fn files(repo: &Repo) -> Vec<(&str, &str)> {
+    let mut files = contract::scope(repo);
+    files.extend(EXTRA.iter().flat_map(|prefix| repo.under(prefix, ".rs")).filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs")));
+    files
+}
+
+/// 範囲の関数 (ファイル、名前、行、注釈を持つか)。
+pub(crate) fn functions<'a>(repo: &'a Repo, report: &mut Report) -> Vec<(&'a str, String, usize, Signed)> {
+    let mut all = Vec::new();
+    for (path, text) in files(repo) {
+        let Ok(file) = report.parsed(text) else {
+            report.add(path, 1, "Rust として読めない");
+            continue;
+        };
+        let mut functions = Functions::default();
+        functions.visit_file(&file);
+        all.extend(functions.found.into_iter().map(|(name, line, signed)| (path, name, line, signed)));
+    }
+    all
+}
+
+/// 台帳の行 (ファイル、名前、行番号)。
+fn pending(repo: &Repo, report: &mut Report) -> Vec<(String, String, usize)> {
+    let mut rows = Vec::new();
+    let mut last = String::new();
+    for (at, line) in (1..).zip(repo.text(PENDING).lines()) {
+        if line.starts_with('#') || line.is_empty() {
+            continue;
+        }
+        let Some((file, name)) = line.split_once('\t') else {
+            report.add(PENDING, at, format!("`{line}` は「ファイル<TAB>関数の名前」でない"));
+            continue;
+        };
+        if line <= last.as_str() {
+            report.add(PENDING, at, format!("`{line}` が順でないか重なる (LC_ALL=C sort)"));
+        }
+        last = line.to_owned();
+        rows.push((file.to_owned(), name.to_owned(), at));
+    }
+    rows
+}
+
+/// 全ての関数が篩型の注釈を持つか、減る一方の台帳に載る。
+pub fn flux_signed(repo: &Repo, report: &mut Report) {
+    if !repo.has(PENDING) {
+        report.add(PENDING, 1, "篩型の注釈の無い関数の台帳が無い");
+    }
+    let rows = pending(repo, report);
+    let listed: BTreeSet<(&str, &str)> = rows.iter().map(|(file, name, _)| (file.as_str(), name.as_str())).collect();
+    let all = functions(repo, report);
+    let mut unsigned: BTreeSet<(&str, &str)> = BTreeSet::new();
+    for (path, name, line, signed) in &all {
+        match signed {
+            Signed::Yes => continue,
+            Signed::Bare => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈が整数を何も絞らない (値の範囲・関係を {{v: ..}} や requires で書く)"));
+                continue;
+            }
+            Signed::No => {}
+        }
+        if !unsigned.insert((path, name.as_str())) {
+            report.add(path, *line, format!("`{name}` という名前の関数が同じファイルに二つある (台帳で区別できない。名前を変える)"));
+        }
+        if !listed.contains(&(*path, name.as_str())) {
+            report.add(path, *line, format!("`{name}` に篩型の注釈 (#[flux_rs::sig(..)] か #[flux_rs::spec(..)]) が無い"));
+        }
+    }
+    for (file, name, at) in &rows {
+        if !unsigned.contains(&(file.as_str(), name.as_str())) {
+            report.add(PENDING, *at, format!("`{file}` の `{name}` は注釈を持つか、もう無い (台帳から消す)"));
+        }
+    }
+}
+
+/// 自己試験: 注釈の無い関数を足す。
+fn unsigned_function(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\npub const fn added_without_signature(a: u32) -> u32 {\n    a\n}\n");
+}
+
+/// 自己試験: 台帳に無い関数の行を足す。
+fn stale_row(repo: &mut Repo) {
+    repo.append(PENDING, "zzz/none.rs\tnone\n");
+}
+
+/// 自己試験: 台帳の一行を消す (注釈を書かずに)。
+fn dropped_row(repo: &mut Repo) {
+    repo.edit(PENDING, |text| {
+        let mut lines = text.lines().filter(|line| !line.starts_with('#') && !line.is_empty());
+        let first = lines.next().map(str::to_owned).unwrap_or_default();
+        text.replacen(&format!("{first}\n"), "", 1)
+    });
+}
+
+/// 自己試験: 整数を何も絞らない注釈を書く。
+fn bare_signature(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n#[flux_rs::sig(fn(u32) -> u32)]\npub const fn added_with_bare_signature(a: u32) -> u32 {\n    a\n}\n");
+}
+
+/// 自己試験の壊し方。
+pub(crate) const BREAKS: [fn(&mut Repo); 4] = [unsigned_function, stale_row, dropped_row, bare_signature];
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "flux-signed",
+    kind: crate::Kind::Ledger,
+    about: "製品の crate の全ての関数が篩型の注釈 (flux_rs::sig・spec) を持ち、無いものは減る一方の docs/flux-pending.txt に載るものだけ",
+    check: flux_signed,
+    breaks: &BREAKS,
+};
+
+#[cfg(test)]
+mod tests {
+    use super::{Functions, Signed, Visit};
+
+    #[test]
+    fn functions_are_named_by_their_place_and_tests_are_left_out() {
+        let file = syn::parse_file(r"
+#[flux_rs::sig(fn(u32{v: v > 0}) -> u32)]
+fn free(a: u32) -> u32 { fn inner() {} a }
+impl A { fn new() {} }
+impl core::fmt::Display for A { fn fmt(&self) {} }
+impl From<u8> for A<u8> { fn from(_: u8) -> Self { A } }
+trait T { fn need(&self); }
+#[cfg(test)]
+mod tests { fn helper() {} }
+#[test]
+fn checks() {}
+#[flux_rs::sig(fn(u8) -> u8)]
+fn bare(a: u8) -> u8 { a }
+").unwrap();
+        let mut functions = Functions::default();
+        functions.visit_file(&file);
+        let names: Vec<(&str, Signed)> = functions.found.iter().map(|(name, _, signed)| (name.as_str(), *signed)).collect();
+        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::No), ("A::new", Signed::No), ("<A as Display>::fmt", Signed::No), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::No), ("bare", Signed::Bare)]);
+    }
+}
