@@ -120,9 +120,9 @@ fn approximations_stay_within_the_documented_error() {
 
 proptest! {
     /// MXCSR の書けるビット (u16) を書けば同じ値が読め、丸め (RC: 13・14)、FTZ (15、下位桁あふれの隠し 11 が
-    /// 立つときだけ効く)、DAZ (6) がそのビットで決まる。予約のビットの無い値は set_mxcsr でも同じに書ける。
+    /// 立つときだけ効く)、DAZ (6)、例外の隠し (7 から 12) がそのビットで決まり、例外のフラグ (0 から 5) は前のフラグに足される。予約のビットの無い値は set_mxcsr でも同じに書ける。
     #[test]
-    fn mxcsr_bits_decide_rounding_flush_and_daz(bits: u16) {
+    fn mxcsr_bits_decide_rounding_flush_and_daz(bits: u16, raise: u16) {
         let mut sse = sake_cpu::sse::Sse::INIT;
         sse.set_mxcsr_bits(bits);
         prop_assert_eq!(sse.mxcsr_bits(), bits);
@@ -131,6 +131,10 @@ proptest! {
         prop_assert_eq!(mode.rounding, Rounding::from_control(((bits >> 13) & 3) << 10));
         prop_assert_eq!(mode.flush, bits & 0x8000 != 0 && bits & 0x0800 != 0);
         prop_assert_eq!(mode.daz, bits & 0x0040 != 0);
+        prop_assert_eq!(sse.masked(), Exceptions::from_bits((bits >> 7) & 0x3F));
+        let mut raised = sse;
+        raised.raise_flags(Exceptions::from_bits(raise & 0x3F));
+        prop_assert_eq!(raised.mxcsr_bits(), bits | (raise & 0x3F));
         let mut written = sake_cpu::sse::Sse::INIT;
         prop_assert_eq!(written.set_mxcsr(u32::from(bits)), Ok(()));
         prop_assert_eq!(written, sse);
