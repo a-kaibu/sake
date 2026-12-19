@@ -1,0 +1,63 @@
+# ベンチ専用 (マージしない): windows の仕事を、Rust のキャッシュを C: (main と同じ) と D: (PR と同じ) に
+# 置いた二通りで同じコミットに並べて動かす。C: は main のキャッシュを戻すだけで保存しない。D: はこの枝の
+# キャッシュを保存し、2 回目からキャッシュありで比べる。
+name: bench-windows-disk
+
+on:
+  push:
+    branches: [claude/bench-windows-disk]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+
+jobs:
+  windows:
+    name: windows (${{ matrix.disk }})
+    strategy:
+      fail-fast: false
+      matrix:
+        disk: [C, D]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Rust のキャッシュを D ドライブに置く
+        if: matrix.disk == 'D'
+        run: |
+          mkdir -p target
+          root=$(cygpath -w "$RUNNER_TEMP")
+          mkdir -p "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/rustup"
+          {
+            echo "CARGO_HOME=$root\\cargo"
+            echo "RUSTUP_HOME=$root\\rustup"
+          } >> "$GITHUB_ENV"
+          RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
+      - name: VM
+        shell: pwsh
+        run: |
+          try { Invoke-RestMethod -Headers @{Metadata='true'} 'http://169.254.169.254/metadata/instance/compute/vmSize?api-version=2021-02-01&format=text' } catch { 'no IMDS' }
+          Get-Volume | Where-Object DriveLetter | Format-Table DriveLetter, FileSystem, Size
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: windows
+          cache-on-failure: true
+          save-if: ${{ matrix.disk == 'D' }}
+      - name: 仮想の音声装置 (guest/audio.golden のため)
+        shell: pwsh
+        timeout-minutes: 8
+        run: scripts/ci/audio-device.ps1
+      - name: 実機と sake の比較 (guest/*.golden)
+        env:
+          SAKE_WINDOWS_PROFILE: windows-2025
+        run: scripts/ci/windows.sh
