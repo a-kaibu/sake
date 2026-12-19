@@ -35,7 +35,6 @@ escape-comments	方針	プロジェクトの指示 (コメントで実装を逃�
 exceptions-ledger	方針	例外の台帳
 fast-path-calls	意味	
 fast-path-code-set	意味	
-fast-path-emitted	意味	
 file-size	体裁	ファイルの長さ
 flags-slot-owners	型	EFLAGS の欄の書き込みを一つの型の private な口にすれば規則は要らない
 flux-ice	意味	

@@ -938,3 +938,22 @@ functions = [
     "crates/sake/src/win/user32/menu/mod.rs text_width",
     "crates/sake/src/win/user32/mod.rs User::forget",
 ]
+
+[[guard]]
+replaces = "fast-path-emitted"
+keeps = "ブロックは 1・2・4・8・16 バイトのアクセスを表で引き、書き込みは書き込みの側の印で照らし、頁を跨ぐアクセスは遅い経路へ回す。実行器は遅い経路で答えた頁を表に載せて写しを新しく保ち、ブロックを置く前にその頁を翻訳したコードの頁にする"
+tests = [
+    "sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path",
+    "sake-wasm::differential fast::a_write_to_code_read_through_the_table_takes_the_slow_path",
+    "sake-wasm::differential fast::an_sse_loop_over_data_takes_the_fast_path",
+    "sake-wasm::differential fast::baseline_blocks_with_the_fast_path_run_the_same",
+    "sake-wasm::differential fast::byte_and_word_accesses_take_the_fast_path_except_across_pages",
+    "sake-wasm::differential fast::fast_path_blocks_that_rewrite_their_code_run_the_same",
+    "sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same",
+    "sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same",
+]
+functions = [
+    "crates/sake-wasm/src/abi.rs fills",
+    "crates/sake-wasm/src/fast.rs open",
+    "crates/sake-wasmi/src/lib.rs Wasmi::missed",
+]

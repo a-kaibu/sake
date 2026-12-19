@@ -242,7 +242,6 @@ pub const RULES: &[Rule] = &[
     crate::payload::RULE, crate::lazy_flags::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,
-    crate::fast::EMITTED_RULE,
     crate::fast::CODE_SET_RULE,
     crate::license::RULE,
     crate::x87::RULE,
