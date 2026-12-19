@@ -1169,3 +1169,19 @@ functions = [
     "crates/sake-wasm/src/compiler.rs Compiler::emit",
     "crates/sake-wasm/src/dispatch.rs Translator::load",
 ]
+
+[[guard]]
+replaces = "packed-simd"
+keeps = "最適化の段の SSE のパックの計算: MINPS などは pmin・pmax で計算し、どれかの欄が例外のフラグを変えうるなら全ての欄を all_true で確かめて参照実行器へ抜け、結果を v128 の写しにだけ置いたら使う作用の前と周の終わりに半分の局所変数へ戻し、抜け道は写しから書き、wasmi は simd の機能で v128 の module を読む"
+tests = [
+    "sake-wasm::differential packed::packed_chains_keep_the_vectors_and_the_halves_in_step",
+    "sake-wasm::differential packed::packed_lanes_match_the_reference",
+    "sake-wasm::differential packed::packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier",
+]
+functions = [
+    "crates/sake-wasm/src/tier/effect/guard.rs Tier::guard",
+    "crates/sake-wasm/src/tier/effect/packed.rs Tier::packed",
+    "crates/sake-wasm/src/tier/effect/packed.rs operation",
+    "crates/sake-wasm/src/tier/xmm.rs Tier::flush_halves",
+    "crates/sake-wasm/src/tier.rs module_with_exits",
+]

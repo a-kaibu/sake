@@ -1,4 +1,7 @@
-//! 最適化の段の SSE のパックの計算 (Wasm の SIMD の v128) の約束。
+//! 最適化の段の SSE のパックの計算 (Wasm の SIMD の v128) で使ってはならない命令。
+//!
+//! 全ての欄の番人・半分の局所変数と写しの戻し方・wasmi の simd の機能は、差分試験が守る (docs/guards.toml の
+//! packed-simd)。
 //!
 //! - SSE の MINPS・MAXPD などは、比べて偽 (NaN と、0 どうし) なら二つ目のオペランドを返す。Wasm の `f32x4.min`・
 //!   `f64x2.max` などは NaN を広め、-0 を +0 より小さいとするので値が違う。オペランドを入れ替えた `pmin`・`pmax`
@@ -15,11 +18,6 @@
 use crate::{Repo, Report, Rule};
 
 const PACKED: &str = "crates/sake-wasm/src/tier/effect/packed.rs";
-const TIER: &str = "crates/sake-wasm/src/tier.rs";
-const EFFECT: &str = "crates/sake-wasm/src/tier/effect.rs";
-const GUARD: &str = "crates/sake-wasm/src/tier/effect/guard.rs";
-const XMM: &str = "crates/sake-wasm/src/tier/xmm.rs";
-const CARGO: &str = "Cargo.toml";
 /// 調べる道筋 (最適化の段とその他の Wasm を作る所)。
 const WASM: &str = "crates/sake-wasm/src/";
 
@@ -35,21 +33,8 @@ const FORBIDDEN: [(&str, &str); 8] = [
     ("x16Relaxed", "relaxed SIMD はホストの CPU ごとに結果が違い、参照実行器と同じ値にならない (relaxed)"),
 ];
 
-/// 守る約束 (行の断片) と、外したときに起きる誤り。
-const KEEPS: [(&str, &str, &str); 8] = [
-    (GUARD, "            Shape::Packed(Size::Single) => self.op(Instruction::I32x4AllTrue),\n            Shape::Packed(Size::Double) => self.op(Instruction::I64x2AllTrue),\n        }\n        self.op(Instruction::I32Eqz);\n        self.exit_if(before, step, Code::Interpret);", "どれかの欄が例外のフラグを変えうるのに Wasm で計算し、MXCSR のフラグを立てない (all-lanes)"),
-    (PACKED, "        self.guard(Shape::Packed(size), op, Operands { a, b, r, a_known, b_known, same }, before, step);", "パックの計算の番人を作らず、例外のフラグを変えうる欄も Wasm で計算する (all-lanes)"),
-    (PACKED, "Operation::Swapped(Instruction::F32x4PMin)", "SSE の MINPS を pmin(二つ目, 一つ目) で計算しない (min-max)"),
-    (PACKED, "        self.vec_stale |= mark;", "パックの計算の結果が写しにだけあることを記さず、半分を読む作用が古い値を読む (lazy-halves)"),
-    (EFFECT, "        self.settle_halves(k, effect);\n        match effect {", "半分を使う作用の前に写しから半分へ戻さず、古い XMM を読む (lazy-halves)"),
-    (TIER, "    tier.settle_mask(u16::MAX);\n    tier.advance(&times, u32::MAX);", "周の終わりに写しから半分へ戻さず、次の周が古い XMM を読む (lazy-halves)"),
-    (XMM, "                match self.stale_vector(half) {", "抜け道が写しの新しい XMM を半分の局所変数 (古い値) から書く (lazy-halves)"),
-    (CARGO, "wasmi = { version = \"2.0\", features = [\"simd\"] }", "wasmi が v128 の module を読めず、パックの計算のあるブロックが読み込めない (wasmi-simd)"),
-];
-
-/// パックの計算の約束。
+/// SSE と値の違う Wasm の SIMD の命令を使わない。
 fn packed_simd(repo: &Repo, report: &mut Report) {
-    report.keeps(repo, &KEEPS);
     for (path, text) in repo.under(WASM, ".rs") {
         for (line, content) in (1usize..).zip(text.lines()) {
             for (needle, why) in FORBIDDEN {
@@ -62,13 +47,13 @@ fn packed_simd(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験の壊し方。
-const BREAKS: [fn(&mut Repo); 8] = [wasm_min, relaxed, no_all_lanes, unguarded, unmarked_stale, unsettled, unsettled_loop, no_simd_feature];
+const BREAKS: [fn(&mut Repo); 2] = [wasm_min, relaxed];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
-    id: "packed-simd",
-    kind: crate::Kind::Pin,
-    about: "最適化の段の SSE のパックの計算: MIN・MAX は pmin・pmax、relaxed SIMD を使わず、全ての欄の条件を確かめて抜け、結果を写しにだけ置くなら使う前と周の終わりに半分へ戻して抜け道は写しから書き、wasmi は simd の機能で読む",
+    id: "simd-exact",
+    kind: crate::Kind::Structure,
+    about: "Wasm を作る所 (crates/sake-wasm) は SSE と値の違う SIMD の命令 (NaN と 0 どうしで違う min・max、ホストごとに結果の違う relaxed SIMD) を使わない",
     check: packed_simd,
     breaks: &BREAKS,
 };
@@ -83,32 +68,3 @@ fn relaxed(repo: &mut Repo) {
     repo.append(PACKED, &["const _: Instruction<'static> = Instruction::F32x4", "RelaxedMadd;"].concat());
 }
 
-/// 自己試験: パックの番人が全ての欄を確かめず、一つ目の欄だけを見る。
-fn no_all_lanes(repo: &mut Repo) {
-    repo.edit(GUARD, |text| text.replace(&["            Shape::Packed(Size::Single) => self.op(Instruction::", "I32x4AllTrue),"].concat(), "            Shape::Packed(Size::Single) => self.op(Instruction::I32x4ExtractLane(0)),"));
-}
-
-/// 自己試験: パックの計算が番人を作らない。
-fn unguarded(repo: &mut Repo) {
-    repo.edit(PACKED, |text| text.replace(&["        self.guard(Shape::Packed(size), op, ", "Operands { a, b, r, a_known, b_known, same }, before, step);\n"].concat(), ""));
-}
-
-/// 自己試験: 結果が写しにだけあることを記さない。
-fn unmarked_stale(repo: &mut Repo) {
-    repo.edit(PACKED, |text| text.replace(&["        self.vec_", "stale |= mark;\n"].concat(), ""));
-}
-
-/// 自己試験: 作用の前に写しから半分へ戻さない。
-fn unsettled(repo: &mut Repo) {
-    repo.edit(EFFECT, |text| text.replace(&["        self.settle_", "halves(k, effect);\n"].concat(), ""));
-}
-
-/// 自己試験: 周の終わりに写しから半分へ戻さない。
-fn unsettled_loop(repo: &mut Repo) {
-    repo.edit(TIER, |text| text.replace(&["    tier.settle_", "mask(u16::MAX);\n"].concat(), ""));
-}
-
-/// 自己試験: wasmi の simd の機能を外す。
-fn no_simd_feature(repo: &mut Repo) {
-    repo.edit(CARGO, |text| text.replace(&["wasmi = { version = \"2.0\", features = [\"", "simd\"] }"].concat(), "wasmi = \"2.0\""));
-}

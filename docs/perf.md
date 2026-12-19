@@ -67,7 +67,7 @@ ADD・SUB・MUL・DIV・SQRT・MIN・MAX (PS・PD) を Wasm の v128 (f32x4・f6
 ブロックの中で持ち続ける (式の途中の結果を XMM の 64 ビットの半分へ戻さない。半分へ書き戻すのは、半分を読む作用の前と
 ブロックの出口だけ)。番人は欄ごとの入力と結果の検査を all_true でまとめ、一つでも外れれば命令の前の状態で参照実行器へ
 抜ける。MIN・MAX は SSE の向き (等しい・NaN なら二つ目) に合う pmin・pmax の引数を入れ替えた形だけを使い、Wasm の
-min・max と relaxed は使わない (lint `packed-simd`)。一回の繰り返しは約 2.8 万命令 (参照実行器へ抜けていた時) から
+min・max と relaxed は使わない (lint `simd-exact`)。一回の繰り返しは約 2.8 万命令 (参照実行器へ抜けていた時) から
 約 1.8 千命令になった。wasmi の simd 機能は PIE の起動の再配置 (R_X86_64_RELATIVE) を約 4 千個 (約 5.4 万命令) 増やしたが、
 wasmi を使う実行ファイル `sake` (sake-cli。`sake prof`・`sake bench` も同じ実行ファイル) は Linux の x86-64 では non-PIE で link する
 (sake-cli/build/no_pie.rs、lint `no-pie`) ので再配置そのものが無い。これで全ての場面の一度だけの費用が約 31 万命令減った

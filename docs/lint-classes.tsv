@@ -77,7 +77,6 @@ node-contract	意味
 node-guests	意味	
 oracle-tests	意味	
 owned-state	番人	状態は一人の持ち主が &mut で変える。規則は決めた crate で cell・sync・thread を使うことを止める (crate ごとの禁止は clippy の全体の設定では書けない)
-packed-simd	意味	
 page-size	番人	sake-guestmem の PAGE_BITS・PAGE。規則は 12 や 0x1000 を他で書くことを止める
 payload-once	番人	Payload は写しを共有する。規則は要求と記録の外で Payload::new を呼ぶことを止める
 pins-frozen	方針	Pin を増やさない (2026-12-17 のレビュー)
@@ -95,6 +94,7 @@ run-layers	番人	区切りの型は run が持つ。規則は run が session �
 run-lifetime	意味	
 session-outputs	体裁	接続の試験の比べ方
 session-surface	番人	sake::session の公開の型。規則は内部の型を見せることを止める
+simd-exact	意味	
 ssa-atomic	意味	
 ssa-ledger	意味	
 ssa-listed	番人	listed! のマクロが一覧を作る。規則は手書きの一覧を止める
