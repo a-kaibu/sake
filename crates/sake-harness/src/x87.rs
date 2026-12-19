@@ -146,7 +146,7 @@ fn register_value(rng: &mut Rng, exact: bool) -> F80 {
         return F80::from_f64_bits(float_bits(rng, true)).value;
     }
     match rng.below(4) {
-        0 => F80 { significand: rng.next() | (1 << 63), sign_exponent: u16::try_from(0x3FF0 + rng.below(0x20)).unwrap_or(0x3FFF) },
+        0 => F80 { significand: rng.next() | (1 << 63), sign_exponent: u16::try_from(rng.below(0x20).wrapping_add(0x3FF0)).unwrap_or(0x3FFF) },
         1 => F80 { significand: rng.next() & !(1 << 63), sign_exponent: 0 },
         2 => F80 { significand: rng.next() & !(1 << 63), sign_exponent: u16::try_from(rng.below(0x8000)).unwrap_or(1) },
         _ => F80 { significand: rng.next() | (1 << 63), sign_exponent: u16::try_from(rng.below(0x10000)).unwrap_or(0) },

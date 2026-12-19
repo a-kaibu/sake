@@ -124,7 +124,7 @@ proptest! {
         let mut decoded = sake_cpu::Cpu::new(0);
         sake_wasm::abi::decode_x87(&bytes, &mut decoded).unwrap();
         prop_assert_eq!(decoded.fpu.parts(), cpu.fpu.parts());
-        let at = |offset: u32| usize::try_from(offset - sake_wasm::abi::X87).unwrap();
+        let at = |offset: u32| usize::try_from(offset.checked_sub(sake_wasm::abi::X87).unwrap()).unwrap();
         bytes[at(sake_wasm::abi::X87_C1)..][..4].copy_from_slice(&code.to_le_bytes());
         bytes[at(sake_wasm::abi::X87_C1_A)..][..8].copy_from_slice(&a.to_le_bytes());
         bytes[at(sake_wasm::abi::X87_C1_B)..][..8].copy_from_slice(&b.to_le_bytes());
@@ -140,7 +140,7 @@ proptest! {
             }
             (_, None) => prop_assert!(sake_wasm::abi::decode_x87(&bytes, &mut decoded).is_none()),
         }
-        prop_assert!(sake_wasm::abi::decode_x87(&bytes[..sake_wasm::abi::X87_LEN - 1], &mut decoded).is_none());
+        prop_assert!(sake_wasm::abi::decode_x87(&bytes[..sake_wasm::abi::X87_LEN.checked_sub(1).unwrap()], &mut decoded).is_none());
     }
 }
 

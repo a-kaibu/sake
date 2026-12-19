@@ -18,7 +18,7 @@ fn x87_at(offset: u32) -> usize {
 pub fn encode_x87(cpu: &sake_cpu::Cpu) -> [u8; X87_LEN] {
     let mut bytes = [0u8; X87_LEN];
     let parts = cpu.fpu.parts();
-    for (slot, value) in bytes.chunks_exact_mut(16).zip(parts.regs) {
+    for (slot, value) in bytes.as_chunks_mut::<16>().0.iter_mut().zip(parts.regs) {
         if let Some(target) = slot.get_mut(..8) {
             target.copy_from_slice(&value.significand.to_le_bytes());
         }

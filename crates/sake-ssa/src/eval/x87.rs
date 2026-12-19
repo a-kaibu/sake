@@ -65,8 +65,8 @@ pub(super) struct Computed {
 /// - 変える: なし
 pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, flags: u32, src: [u32; 2], offset: u32) -> Result<Result<Computed, Trap>, ()> {
     let mut read = [0u8; 8];
-    for (chunk, lane) in read.chunks_exact_mut(4).zip(src) {
-        chunk.copy_from_slice(&lane.to_le_bytes());
+    for (chunk, lane) in read.as_chunks_mut::<4>().0.iter_mut().zip(src) {
+        *chunk = lane.to_le_bytes();
     }
     let mut bus = Operand { code, read, written: [0; 10], len: 0 };
     let mut cpu = Cpu { fpu, ..*cpu };

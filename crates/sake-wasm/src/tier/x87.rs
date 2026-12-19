@@ -283,7 +283,7 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
         X87::Load(Operand::St(_)) => (0, 0),
         X87::Load(_) | X87::Constant(_) | X87::ArithTo { .. } | X87::MoveIf { .. } | X87::Unary(Unary::Negate | Unary::Abs | Unary::Sqrt) => (1, 0),
         X87::Unary(Unary::Round) => (1, 1),
-        X87::Arith { op: _, src } => (1 + memory(src), 0),
+        X87::Arith { op: _, src } => (memory(src).saturating_add(1), 0),
         X87::Compare { src, .. } => (memory(src), 0),
         X87::Store { dst: Operand::Int(..), truncate: false, .. } => (0, 1),
         X87::Store { .. } => (0, 0),
