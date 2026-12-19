@@ -236,6 +236,28 @@ jobs:
           fi
       - name: bench
         run: scripts/ci/bench.sh
+      - name: Compare a throwaway remaining-budget emitter with stock
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && github.head_ref == 'dot/guest-wasm-remaining-budget-experiment' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' }}
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          root="$(mktemp -d)"
+          patch="$PWD/node/remaining-budget-experiment.patch"
+          wasm=target/wasm32-unknown-unknown/release/sake_node.wasm
+          cp "$wasm" "$root/stock.wasm"
+          applied=0
+          cleanup() {
+            if [ "$applied" -eq 1 ]; then git apply --verbose --reverse "$patch"; fi
+            cp "$root/stock.wasm" "$wasm"
+            rm -rf "$root"
+          }
+          trap cleanup EXIT
+          git apply --check "$patch"
+          git apply "$patch"
+          applied=1
+          cargo test --release --locked -p sake-wasm --test differential compiler::
+          cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
+          timeout 90s node --single-threaded node/remaining-budget-experiment.mjs "$root/stock.wasm" "$wasm" target/bench/guest
 
   trials:
     # 実ゲームの体験版 (docs/trials.tsv) で、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。

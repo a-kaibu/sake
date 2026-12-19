@@ -1,0 +1,164 @@
+diff --git a/crates/sake-wasm/src/tier.rs b/crates/sake-wasm/src/tier.rs
+--- a/crates/sake-wasm/src/tier.rs
++++ b/crates/sake-wasm/src/tier.rs
+@@ -38,9 +38,9 @@
+ mod round;
+ mod xmm;
+ 
+-/// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64)、2 から周の入口の
++/// 局所変数: 0 は引数 `budget`、1 は周の残りの実行量 (i64、周なしでは 0)、2 から周の入口の
+ /// レジスタ 8 つと EFLAGS、その後に値 (値の番号の順)、その後に作業用が二つ (`status`・`entry`)。
+-const DONE: u32 = 1;
++const REMAINING: u32 = 1;
+ const ENTRY: u32 = 2;
+ const ENTRY_FLAGS: u32 = 10;
+ const FIRST_VALUE: u32 = 11;
+@@ -384,9 +384,14 @@
+         if let Some(step) = step {
+             self.store_state(step, code == Code::Next);
+         }
+-        // 繰り返さないなら DONE の局所変数は初期値 0 のまま。実行数 0 の足し込みは共有されない状態の記憶を変えない。
+-        let used = [Instruction::LocalGet(DONE), Instruction::I64Const(i64::from(steps)), Instruction::I64Add];
+-        let used = if !self.compact_exits { &used[..] } else if !self.loops { &used[1..2] } else if steps == 0 { &used[..1] } else { &used[..] };
++        // A loop has retired budget - remaining steps before this prefix.
++        // For nonloops, preserve the existing uncompacted zero-local encoding.
++        let looping = [Instruction::LocalGet(0), Instruction::LocalGet(REMAINING),
++            Instruction::I64Sub, Instruction::I64Const(i64::from(steps)), Instruction::I64Add];
++        let plain = [Instruction::LocalGet(REMAINING), Instruction::I64Const(i64::from(steps)), Instruction::I64Add];
++        let used = if self.loops {
++            if self.compact_exits && steps == 0 { &looping[..3] } else { &looping[..] }
++        } else if self.compact_exits { &plain[1..2] } else { &plain[..] };
+         if !self.compact_exits || self.loops || steps != 0 {
+             crate::emit::add_steps(&mut self.code, crate::emit::Counter::Optimized, used);
+         }
+@@ -409,7 +414,7 @@
+     /// まだ周に入らない TF の抜け道。レジスタ・EFLAGS・XMM と実行数は入口の記憶のまま。
+     ///
+     /// # 契約
+-    /// - 前: スタックの上に TF の真偽、周に入る前 (DONE は 0、レジスタ・EFLAGS・XMM の記憶はまだ変えていない) @caller
++    /// - 前: スタックの上に TF の真偽、周に入る前 (周の残りは予算、レジスタ・EFLAGS・XMM の記憶はまだ変えていない) @caller
+     /// - 後: TF が立っていれば EIP をブロック先頭に戻し、それ以外の CPU の状態と実行数を変えず Interpret で返る命令を足す @test(trap_flag_exit_preserves_reused_backing_state)
+     /// - 変える: self
+     fn trap_flag_exit(&mut self) {
+@@ -678,6 +683,10 @@
+     tier.op(Instruction::LocalGet(ENTRY_FLAGS));
+     tier.konst(sake_cpu::Flags::TF);
+     tier.op(Instruction::I32And);
++    if loops {
++        tier.op(Instruction::LocalGet(0));
++        tier.op(Instruction::LocalSet(REMAINING));
++    }
+     tier.trap_flag_exit();
+     tier.load_halves();
+     tier.materialize_entry(need);
+@@ -694,9 +703,11 @@
+     tier.op(Instruction::Loop(wasm_encoder::BlockType::Empty));
+     // 周の全ての命令を実行するだけの実行量が無ければ、何もせずに周の入口で返る (命令ごとに実行量を
+     // 確かめて、その statepoint の状態を書き戻す抜け道を作らない)。
+-    tier.op(Instruction::LocalGet(0));
+-    tier.op(Instruction::LocalGet(DONE));
+-    tier.op(Instruction::I64Sub);
++    tier.op(Instruction::LocalGet(if loops { REMAINING } else { 0 }));
++    if !loops {
++        tier.op(Instruction::LocalGet(REMAINING));
++        tier.op(Instruction::I64Sub);
++    }
+     tier.op(Instruction::I64Const(i64::from(count)));
+     tier.op(Instruction::I64LtU);
+     tier.short_if();
+diff --git a/crates/sake-wasm/src/tier/round.rs b/crates/sake-wasm/src/tier/round.rs
+--- a/crates/sake-wasm/src/tier/round.rs
++++ b/crates/sake-wasm/src/tier/round.rs
+@@ -4,7 +4,7 @@
+ use sake_ssa::ir::Step;
+ use wasm_encoder::Instruction;
+ 
+-use super::{DONE, ENTRY, Tier, local};
++use super::{ENTRY, REMAINING, Tier, local};
+ 
+ impl Tier<'_> {
+     /// 次の周へ: 最後の statepoint の EIP がブロックの先頭で、実行量が残っていれば、周の入口を最後の
+@@ -19,10 +19,8 @@
+         self.op(Instruction::LocalGet(local(self.block, state.eip)));
+         self.konst(self.block.start);
+         self.op(Instruction::I32Eq);
+-        self.op(Instruction::LocalGet(0));
+-        self.op(Instruction::LocalGet(DONE));
++        self.op(Instruction::LocalGet(REMAINING));
+         self.op(Instruction::I64Const(i64::from(count)));
+-        self.op(Instruction::I64Add);
+         self.op(Instruction::I64GtU);
+         self.op(Instruction::I32And);
+         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
+@@ -69,10 +67,10 @@
+         for target in targets.iter().rev() {
+             self.op(Instruction::LocalSet(*target));
+         }
+-        self.op(Instruction::LocalGet(DONE));
++        self.op(Instruction::LocalGet(REMAINING));
+         self.op(Instruction::I64Const(i64::from(count)));
+-        self.op(Instruction::I64Add);
+-        self.op(Instruction::LocalSet(DONE));
++        self.op(Instruction::I64Sub);
++        self.op(Instruction::LocalSet(REMAINING));
+         // If の中から外の loop へ。
+         self.op(Instruction::Br(1));
+         self.op(Instruction::End);
+diff --git a/crates/sake-wasm/src/tier/lazy.rs b/crates/sake-wasm/src/tier/lazy.rs
+--- a/crates/sake-wasm/src/tier/lazy.rs
++++ b/crates/sake-wasm/src/tier/lazy.rs
+@@ -98,8 +98,8 @@
+         if !self.loops || self.loop_flags == FlagsWrite::Unchanged {
+             return;
+         }
+-        self.op(Instruction::LocalGet(super::DONE));
+-        self.op(Instruction::I64Const(0));
++        self.op(Instruction::LocalGet(super::REMAINING));
++        self.op(Instruction::LocalGet(0));
+         self.op(Instruction::I64Ne);
+         self.op(Instruction::If(wasm_encoder::BlockType::Empty));
+         let lazy = match self.loop_flags {
+diff --git a/crates/sake-wasm/tests/differential/compiler.rs b/crates/sake-wasm/tests/differential/compiler.rs
+--- a/crates/sake-wasm/tests/differential/compiler.rs
++++ b/crates/sake-wasm/tests/differential/compiler.rs
+@@ -172,6 +172,40 @@
+     }
+ }
+ 
++/// Exact budget boundaries for the in-module loop and its eventual chain call.
++#[test]
++fn self_loop_budget_counts_and_chain_boundaries() {
++    use sake_wasm::abi;
++    let loop_bytes = [0x40, 0x90, 0x75, 0xFC]; // inc eax; nop; jne start
++    let eip = usize::try_from(abi::EIP).unwrap();
++    let steps = usize::try_from(abi::OPTIMIZED_STEPS).unwrap();
++    for compact in [false, true] {
++        for budget in 1i64..=7 {
++            let mut raw = Raw::new(&loop_bytes, compact);
++            let done = budget / 3;
++            let exact = budget % 3 == 0;
++            let code = if exact { Code::Next } else { Code::Short };
++            assert_eq!(raw.call(budget), code.number());
++            let got = raw.snapshot();
++            assert_eq!(&got[..4], &u32::try_from(done).unwrap().to_le_bytes());
++            assert_eq!(&got[eip..][..4], &CODE.to_le_bytes());
++            assert_eq!(&got[steps..][..8], &(done * 3).to_le_bytes());
++            assert_eq!(*raw.store.data(), (0, exact.then_some((0, CODE.cast_signed()))));
++        }
++        for budget in [i64::MIN, -1i64] {
++            let mut raw = Raw::new(&loop_bytes, compact);
++            raw.set(0, &(-2i32).to_le_bytes());
++            assert_eq!(raw.call(budget), Code::Next.number());
++            let got = raw.snapshot();
++            assert_eq!(&got[..4], &0u32.to_le_bytes());
++            assert_eq!(&got[eip..][..4], &(CODE + 4).to_le_bytes());
++            assert_eq!(&got[steps..][..8], &6u64.to_le_bytes());
++            let remaining = (budget.cast_unsigned() - 6).cast_signed();
++            assert_eq!(*raw.store.data(), (0, Some((remaining, (CODE + 4).cast_signed()))));
++        }
++    }
++}
++
+ /// EIP は出口で常に書く。失敗・例外・参照実行への道は連結せず、次へ進むときだけ残りの命令数を渡す。
+ #[test]
+ fn compiled_exit_eip_and_steps_match_each_exit_kind() {
