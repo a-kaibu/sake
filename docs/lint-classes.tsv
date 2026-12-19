@@ -33,7 +33,6 @@ dup	方針	DRY (こた 2026-11-21)
 escape-comments	方針	プロジェクトの指示 (コメントで実装を逃れない)
 exceptions-ledger	方針	例外の台帳
 fast-path-calls	意味	
-fast-path-code-set	意味	
 file-size	体裁	ファイルの長さ
 flags-slot-owners	番人	EFLAGS の欄を書く関数を決めた。規則はその外で欄を書くことを止める
 float-units-cold	意味	

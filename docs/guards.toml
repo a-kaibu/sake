@@ -1250,3 +1250,14 @@ functions = [
     "crates/sake-wasm/src/dispatch.rs Translator::split_unlifted",
     "crates/sake-wasm/src/dispatch/stages.rs interpret_block",
 ]
+
+[[guard]]
+replaces = "fast-path-code-set"
+keeps = "プロセスのメモリへのアクセスを作るたびに、速い経路の表を kome の今のアドレス空間と翻訳したコードの頁の集まりに合わせ (知らせずに変えたアドレス空間の項目を捨てる)、全てのコードを捨てるときは集まりを作り直さずに空にする。集まりを Backings::new の外で発行しないことは構造の規則 fast-path-calls が守る。Memory::new の合わせる行を消す変異は cargo-mutants が作らないので、壊し方を当てて試験が落ちることを確かめた"
+tests = [
+    "sake::codeset codeset::a_change_the_table_was_not_told_about_is_dropped_before_the_next_access",
+    "sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard",
+]
+functions = [
+    "crates/sake/src/mem.rs Memory::release_code",
+]
