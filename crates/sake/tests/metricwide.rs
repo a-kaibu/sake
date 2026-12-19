@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Arguments, Executor, Options, Program, Reference, run_program};
-use sake_testkit::METRICWIDE;
+use sake_testkit::METRICS_LOADSTRING_OUTCOMES_CAPTURE;
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};
 use sake_wasmi::Wasmi;
 
@@ -43,7 +43,7 @@ fn observed_metric_transitions_match_windows() {
     for (mode, scope) in scopes.into_iter().enumerate() {
         let (exit, stdout) = observed(mode, scope).unwrap();
         let digit = mode.to_string();
-        let program = Program::exe(METRICWIDE).with_arguments(Arguments::new(&digit).unwrap());
+        let program = Program::exe(METRICS_LOADSTRING_OUTCOMES_CAPTURE).with_arguments(Arguments::new(&digit).unwrap());
         let expected = matches(&mut Reference, program, exit, &stdout, scope);
         for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZED_AT_ONCE] {
             let mut translator = sake_jit::Jit(Translator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT));

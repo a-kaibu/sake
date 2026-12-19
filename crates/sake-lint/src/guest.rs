@@ -3,6 +3,7 @@
 //! 出力が空になる。SEH のハンドラを積むゲストは NO_SEH の像にならないように作り、RtlUnwind は
 //! レジスタを保って呼ぶ (どちらも、取り違えると Windows 実機でハンドラが呼ばれないか壊れる)。
 
+use crate::guests::GUESTS_TOML;
 use crate::{Repo, Report};
 
 /// ゲストの源。
@@ -40,31 +41,18 @@ pub fn seh(repo: &Repo, report: &mut Report) {
     unwind_saves(repo, report);
 }
 
-/// ゲストをビルドする所。
-const GUEST_BUILD: &str = "crates/sake-testkit/build.rs";
-/// SEH のハンドラを置くゲストを /SAFESEH:NO で作る表の始まり。
-const NO_SAFESEH: &str = "const NO_SAFESEH: [&str; ";
 /// SEH のハンドラを積む呼び出し (guest/seh.h)。
 const ATTEMPT: &str = "attempt(&";
 /// 自分で SafeSEH の表を作る印と、NO_SEH の像を確かめる印。
 const OWN_TABLE: &str = ".safeseh ";
 const NO_SEH_IMAGE: &str = "IMAGE_DLLCHARACTERISTICS_NO_SEH";
 
-/// build.rs の NO_SAFESEH の表のゲストの名前。
-fn no_safeseh(repo: &Repo) -> Vec<String> {
-    let text = repo.text(GUEST_BUILD);
-    let Some(line) = text.lines().find(|line| line.starts_with(NO_SAFESEH)) else { return Vec::new() };
-    let list = line.split_once("= [").map_or("", |(_, rest)| rest);
-    list.split('"').skip(1).step_by(2).map(str::to_owned).collect()
-}
-
 /// SEH のハンドラを積むゲストは、lld-link の既定の /SAFESEH が立てる NO_SEH (Windows がハンドラを全て拒む)
 /// を避けて /SAFESEH:NO で作るか、自分で SafeSEH の表を作るか、NO_SEH の像を確かめるゲストである。
-/// 表に載る名前はどれもゲストの源がある。
 fn seh_images(repo: &Repo, report: &mut Report) {
-    let listed = no_safeseh(repo);
+    let listed: Vec<String> = crate::guests::listed(repo, report).into_iter().filter(|(_, guest)| !guest.safeseh).map(|(_, guest)| guest.name).collect();
     if listed.is_empty() {
-        report.add(GUEST_BUILD, 1, format!("{NO_SAFESEH} の表が無い"));
+        report.add(GUESTS_TOML, 1, "safeseh = false のゲストが無い");
     }
     for (path, text) in repo.under(GUEST_DIR, ".c") {
         if !text.contains(ATTEMPT) {
@@ -78,16 +66,11 @@ fn seh_images(repo: &Repo, report: &mut Report) {
             (true, true) => report.add(path, 1, "SafeSEH の表か NO_SEH の像を確かめるゲストを /SAFESEH:NO で作る"),
         }
     }
-    for name in listed {
-        if !repo.has(&format!("{GUEST_DIR}{name}.c")) {
-            report.add(GUEST_BUILD, 1, format!("NO_SAFESEH の {name} のゲストの源が無い"));
-        }
-    }
 }
 
 /// 自己試験: 続けられない例外のゲストを既定の /SAFESEH で作る。
 pub(crate) fn default_safeseh(repo: &mut Repo) {
-    repo.edit(GUEST_BUILD, |text| text.replace("\"sehrefuse\", ", ""));
+    repo.edit(GUESTS_TOML, |text| text.replace("(`guest/sehrefuse.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/sehrefuse.c`)。\"\ngolden = true\n"));
 }
 
 /// RtlUnwind の宣言 (guest/seh.h)。

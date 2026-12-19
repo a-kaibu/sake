@@ -1,0 +1,1374 @@
+# ゲストの一覧: 試験のゲスト (guest/<名前>.c) を足すときに書く唯一の所。
+#
+# sake-testkit の build.rs がここからゲストをビルドし、実行ファイル・golden・終了コードの定数 (名前の大文字) と
+# 一覧 sake_testkit::GUESTS を作る。CI の Windows のジョブ (scripts/ci/windows.sh) は `sake-guest --list` で
+# golden のあるゲストを、ここの順に実機で動かす (前のゲストの入力が後のゲストの前面の判定に効くので順は意味を持つ)。
+#
+# 欄:
+# - name: guest/<name>.c。実行ファイルは <name>.exe、定数は名前の大文字。
+# - about: 実行ファイルの定数の説明。
+# - golden: guest/<name>.golden (Windows 実機の標準出力) があり、CI の Windows 実機と sake で比べる。
+# - exit: Windows 実機の終了コード (既定 42)。golden か exit のあるゲストは定数 <名前>_EXIT も作る。
+# - stderr: guest/<name>.stderr (Windows 実機の標準エラー) も比べる。
+# - codepage: sake (実ホスト) を動かす ANSI コードページ (CI の Windows は 1252。既定は sake の既定 932)。
+# - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
+# - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
+# - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
+
+[[guest]]
+name = "headless"
+about = "縦断シナリオのゲスト (`guest/headless.c`)。"
+golden = true
+
+[[guest]]
+name = "window"
+about = "ウィンドウとメッセージの縦断シナリオのゲスト (`guest/window.c`)。"
+golden = true
+
+[[guest]]
+name = "gdi"
+about = "GDI と DIB の縦断シナリオのゲスト (`guest/gdi.c`)。"
+golden = true
+
+[[guest]]
+name = "audio"
+about = "音声の縦断シナリオのゲスト (`guest/audio.c`)。"
+golden = true
+
+[[guest]]
+name = "dsound"
+about = "DirectSound の縦断シナリオのゲスト (`guest/dsound.c`)。"
+golden = true
+
+[[guest]]
+name = "input"
+about = "入力の縦断シナリオのゲスト (`guest/input.c`)。"
+golden = true
+
+[[guest]]
+name = "gui"
+about = "小さな GUI の縦断シナリオのゲスト (`guest/gui.c`)。"
+golden = true
+
+[[guest]]
+name = "ddraw"
+about = "DirectDraw の縦断シナリオのゲスト (`guest/ddraw.c`)。"
+golden = true
+
+[[guest]]
+name = "ddflip"
+about = "DirectDraw の Flip の連鎖の縦断シナリオのゲスト (`guest/ddflip.c`)。"
+golden = true
+
+[[guest]]
+name = "ddpal"
+about = "DirectDraw の色表の縦断シナリオのゲスト (`guest/ddpal.c`)。"
+golden = true
+
+[[guest]]
+name = "dddc"
+about = "DirectDraw の面の GetDC の縦断シナリオのゲスト (`guest/dddc.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlock"
+about = "DirectDraw の Lock の矩形の意味論のゲスト (`guest/ddlock.c`)。"
+golden = true
+
+[[guest]]
+name = "ddkey"
+about = "DirectDraw の Blt の色のキーのゲスト (`guest/ddkey.c`)。"
+golden = true
+
+[[guest]]
+name = "ddclip"
+about = "DirectDraw のクリッパの矩形のリストのゲスト (`guest/ddclip.c`)。"
+golden = true
+
+[[guest]]
+name = "ddcaps"
+about = "DirectDraw 7 の照会のゲスト (`guest/ddcaps.c`)。"
+golden = true
+
+[[guest]]
+name = "ddenum"
+about = "DirectDraw 7 の列挙と残量の照会のゲスト (`guest/ddenum.c`)。"
+golden = true
+
+[[guest]]
+name = "ddquery"
+about = "DirectDraw 7 の残りの照会のゲスト (`guest/ddquery.c`)。"
+golden = true
+
+[[guest]]
+name = "ddsurfq"
+about = "IDirectDrawSurface7 の照会のゲスト (`guest/ddsurfq.c`)。"
+golden = true
+
+[[guest]]
+name = "ddmode"
+about = "DirectDraw 7 の表示モードのゲスト (`guest/ddmode.c`)。"
+golden = true
+
+[[guest]]
+name = "ddrest"
+about = "DirectDraw 7 の残りの小さいスロットのゲスト (`guest/ddrest.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlegacy"
+about = "古い IDirectDraw (v1) のゲスト (`guest/ddlegacy.c`)。"
+golden = true
+
+[[guest]]
+name = "ddobj"
+about = "クリッパとパレットの小さいスロットのゲスト (`guest/ddobj.c`)。"
+golden = true
+
+[[guest]]
+name = "ddver"
+about = "DirectDraw の版の行列のゲスト (`guest/ddver.c`)。"
+golden = true
+
+[[guest]]
+name = "ddover"
+about = "DirectDraw の重なり合う転送のゲスト (`guest/ddover.c`)。"
+golden = true
+
+[[guest]]
+name = "ddstretch"
+about = "DirectDraw の拡大と縮小の写像のゲスト (`guest/ddstretch.c`)。"
+golden = true
+
+[[guest]]
+name = "gdihatch"
+about = "GDI の網かけのブラシのゲスト (`guest/gdihatch.c`)。"
+golden = true
+
+[[guest]]
+name = "gdipat"
+about = "GDI のビットマップのブラシのゲスト (`guest/gdipat.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiblend"
+about = "GDI の AlphaBlend のゲスト (`guest/gdiblend.c`)。"
+golden = true
+
+[[guest]]
+name = "gditrans"
+about = "GDI の TransparentBlt のゲスト (`guest/gditrans.c`)。"
+golden = true
+
+[[guest]]
+name = "gdimask"
+about = "GDI の MaskBlt のゲスト (`guest/gdimask.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiplg"
+about = "GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。"
+golden = true
+
+[[guest]]
+name = "gdigrad"
+about = "GDI の GradientFill のゲスト (`guest/gdigrad.c`)。"
+golden = true
+
+[[guest]]
+name = "gdistr"
+about = "GDI の StretchBlt のゲスト (`guest/gdistr.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiline"
+about = "GDI の LineTo と Rectangle のゲスト (`guest/gdiline.c`)。"
+golden = true
+
+[[guest]]
+name = "gdicurve"
+about = "GDI の Ellipse のゲスト (`guest/gdicurve.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiellsweep"
+about = "GDI の Ellipse の走査のゲスト (`guest/gdiellsweep.c`)。"
+golden = true
+
+[[guest]]
+name = "gdipoly"
+about = "GDI の Polygon のゲスト (`guest/gdipoly.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiround"
+about = "GDI の RoundRect のゲスト (`guest/gdiround.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiframe"
+about = "GDI の Polyline と FrameRect のゲスト (`guest/gdiframe.c`)。"
+golden = true
+
+[[guest]]
+name = "gdibits"
+about = "GDI の GetDIBits と SetDIBits のゲスト (`guest/gdibits.c`)。"
+golden = true
+
+[[guest]]
+name = "gdistretch"
+about = "GDI の StretchDIBits のゲスト (`guest/gdistretch.c`)。"
+golden = true
+
+[[guest]]
+name = "gditodev"
+about = "GDI の SetDIBitsToDevice のゲスト (`guest/gditodev.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiget"
+about = "GDI の属性を読む関数のゲスト (`guest/gdiget.c`)。"
+golden = true
+
+[[guest]]
+name = "gdirect"
+about = "user32 の RECT の関数のゲスト (`guest/gdirect.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiarc"
+about = "GDI の円弧のゲスト (`guest/gdiarc.c`)。"
+golden = true
+
+[[guest]]
+name = "gdirgn"
+about = "GDI の領域のゲスト (`guest/gdirgn.c`)。"
+golden = true
+
+[[guest]]
+name = "gdirgn2"
+about = "GDI の領域の残りのゲスト (`guest/gdirgn2.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiellrgn"
+about = "GDI の楕円の領域のゲスト (`guest/gdiellrgn.c`)。"
+golden = true
+
+[[guest]]
+name = "gdiclip"
+about = "GDI の切り抜きと領域まわりのゲスト (`guest/gdiclip.c`)。"
+golden = true
+
+[[guest]]
+name = "gdifont"
+about = "GDI のフォントとテキストの計測のゲスト (`guest/gdifont.c`)。"
+golden = true
+
+[[guest]]
+name = "gdifont0"
+about = "高さ 0 のフォントのゲスト (`guest/gdifont0.c`)。"
+golden = true
+
+[[guest]]
+name = "gdidraw"
+about = "GDI のテキスト描画のゲスト (`guest/gdidraw.c`)。"
+golden = true
+
+[[guest]]
+name = "gditext"
+about = "GDI のテキストの計測まわりのゲスト (`guest/gditext.c`)。"
+golden = true
+
+[[guest]]
+name = "compute"
+about = "計算の縦断シナリオのゲスト (`guest/compute.c`。性能のゲートの代表)。"
+golden = true
+
+[[guest]]
+name = "tls"
+about = "TLS の縦断シナリオのゲスト (`guest/tls.c`)。"
+golden = true
+
+[[guest]]
+name = "critsec"
+about = "クリティカルセクションの縦断シナリオのゲスト (`guest/critsec.c`)。"
+golden = true
+
+[[guest]]
+name = "dll"
+about = "DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。"
+golden = true
+
+[[guest]]
+name = "x87"
+about = "x87 の縦断シナリオのゲスト (`guest/x87.c`)。"
+golden = true
+
+[[guest]]
+name = "crt"
+about = "C のランタイムの縦断シナリオのゲスト (`guest/crt.c`)。"
+golden = true
+
+[[guest]]
+name = "slots"
+about = "スレッドごとの記憶域の番号の縦断シナリオのゲスト (`guest/slots.c`)。"
+golden = true
+
+[[guest]]
+name = "process"
+about = "プロセスの名前とコマンド行の縦断シナリオのゲスト (`guest/process.c`)。名前 `process.exe` で動かす。"
+golden = true
+
+[[guest]]
+name = "environ"
+about = "環境変数の縦断シナリオのゲスト (`guest/environ.c`)。"
+golden = true
+
+[[guest]]
+name = "crtstart"
+about = "C のランタイムの起動と終わりの縦断シナリオのゲスト (`guest/crtstart.c`)。"
+golden = true
+
+[[guest]]
+name = "seek"
+about = "ファイルの位置と長さの縦断シナリオのゲスト (`guest/seek.c`)。"
+golden = true
+
+[[guest]]
+name = "cp932"
+about = "コードページ 932 の縦断シナリオのゲスト (`guest/cp932.c`)。"
+golden = true
+
+[[guest]]
+name = "stdio"
+about = "C のランタイムの流れの縦断シナリオのゲスト (`guest/stdio.c`)。"
+golden = true
+
+[[guest]]
+name = "rawread"
+about = "i386 の msvcrt _read の通常ファイルを四つの手順で読むゲスト。"
+golden = true
+
+[[guest]]
+name = "printf"
+about = "C のランタイムの書式つきの書き出しの縦断シナリオのゲスト (`guest/printf.c`)。"
+golden = true
+
+[[guest]]
+name = "threadexit"
+about = "スレッドを終えることの縦断シナリオのゲスト (`guest/threadexit.c`)。"
+golden = true
+
+[[guest]]
+name = "jump"
+about = "非局所の飛び越しの縦断シナリオのゲスト (`guest/jump.c`)。"
+golden = true
+
+[[guest]]
+name = "locale"
+about = "\"C\" のロケールとエラーの文のゲスト (`guest/locale.c`)。"
+golden = true
+
+[[guest]]
+name = "locks"
+about = "msvcrt の中の錠のゲスト (`guest/locks.c`)。"
+golden = true
+
+[[guest]]
+name = "atof"
+about = "文字から浮動小数点数のゲスト (`guest/atof.c`)。"
+golden = true
+
+[[guest]]
+name = "signal"
+about = "合図のゲスト (`guest/signal.c`)。"
+golden = true
+
+[[guest]]
+name = "abort"
+about = "異常な終わりのゲスト (`guest/abort.c`)。"
+golden = true
+exit = 3
+stderr = true
+
+[[guest]]
+name = "amsgexit"
+about = "実行時のエラーで終わることのゲスト (`guest/amsgexit.c`)。"
+golden = true
+exit = 255
+stderr = true
+
+[[guest]]
+name = "modules"
+about = "モジュールと起動の情報のゲスト (`guest/modules.c`)。"
+golden = true
+
+[[guest]]
+name = "moduleowner"
+about = "モジュールのアドレスを調べる Windows 実測のゲスト (i386)。"
+golden = true
+
+[[guest]]
+name = "classexw"
+about = "通常のゲストの WNDCLASSEXW と、同じ名前を使う A の登録。"
+golden = true
+
+[[guest]]
+name = "mutex"
+about = "mutex の縦断シナリオのゲスト (`guest/mutex.c`)。"
+golden = true
+
+[[guest]]
+name = "clock"
+about = "壁時計と時刻の変換の縦断シナリオのゲスト (`guest/clock.c`)。"
+golden = true
+
+[[guest]]
+name = "dynamic"
+about = "後からの読み込みの縦断シナリオのゲスト (`guest/dynamic.c`)。"
+golden = true
+exports = ["/export:dynamic_forward=KERNEL32.GetLastError"]
+
+[[guest]]
+name = "mmtimer"
+about = "マルチメディアの時計のゲスト (`guest/mmtimer.c`)。"
+golden = true
+
+[[guest]]
+name = "image"
+about = "資源の像のゲスト (`guest/image.c`)。"
+golden = true
+
+[[guest]]
+name = "owndc"
+about = "ウィンドウの持つ DCのゲスト (`guest/owndc.c`)。"
+golden = true
+
+[[guest]]
+name = "keyboard"
+about = "キーボードの配列のゲスト (`guest/keyboard.c`)。"
+golden = true
+
+[[guest]]
+name = "acp"
+about = "既定の ANSI コードページのゲスト (`guest/acp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "mbcs"
+about = "多バイトの文字の種類のゲスト (`guest/mbcs.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "nls"
+about = "地域の情報のゲスト (`guest/nls.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "version"
+about = "OS の版のゲスト (`guest/version.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "frame"
+about = "枠つきのウィンドウのゲスト (`guest/frame.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sdlwindow"
+about = "SDL 1.2 のウィンドウのゲスト (`guest/sdlwindow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "screen"
+about = "画面の調べのゲスト (`guest/screen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cursor"
+about = "カーソルのゲスト (`guest/cursor.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "joystick"
+about = "ジョイスティックのゲスト (`guest/joystick.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "heap"
+about = "プロセスのヒープのゲスト (`guest/heap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "semaphore"
+about = "セマフォのゲスト (`guest/semaphore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "track"
+about = "マウスの離れの追跡のゲスト (`guest/track.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "capture"
+about = "マウスの捕まえのゲスト (`guest/capture.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "calendar"
+about = "暦 (msvcrt の gmtime・localtime) のゲスト (`guest/calendar.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "tangent"
+about = "正接 (msvcrt の tan) のゲスト (`guest/tangent.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "folders"
+about = "ディレクトリを作る・消すとファイルを消す縦断シナリオのゲスト (`guest/folders.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wavetext"
+about = "waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "mfstack"
+about = "待つ x87 の例外 (無効な演算と SF) の縦断シナリオのゲスト (`guest/mfstack.c`)。"
+golden = true
+exit = 3221225618
+
+[[guest]]
+name = "mfinvalid"
+about = "待つ x87 の例外 (無効な演算) の縦断シナリオのゲスト (`guest/mfinvalid.c`)。"
+golden = true
+exit = 3221225616
+
+[[guest]]
+name = "mfzero"
+about = "待つ x87 の例外 (0 での割り算) の縦断シナリオのゲスト (`guest/mfzero.c`)。"
+golden = true
+exit = 3221225614
+
+[[guest]]
+name = "mfdenormal"
+about = "待つ x87 の例外 (非正規化数の相手) の縦断シナリオのゲスト (`guest/mfdenormal.c`)。"
+golden = true
+exit = 3221225616
+
+[[guest]]
+name = "mfoverflow"
+about = "待つ x87 の例外 (上位桁あふれ) の縦断シナリオのゲスト (`guest/mfoverflow.c`)。"
+golden = true
+exit = 3221225617
+
+[[guest]]
+name = "mfunderflow"
+about = "待つ x87 の例外 (下位桁あふれ) の縦断シナリオのゲスト (`guest/mfunderflow.c`)。"
+golden = true
+exit = 3221225619
+
+[[guest]]
+name = "mfinexact"
+about = "待つ x87 の例外 (不正確) の縦断シナリオのゲスト (`guest/mfinexact.c`)。"
+golden = true
+exit = 3221225615
+
+[[guest]]
+name = "seh"
+about = "構造化例外の配送の縦断シナリオのゲスト (`guest/seh.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "sehunhandled"
+about = "処理されない構造化例外の縦断シナリオのゲスト (`guest/sehunhandled.c`)。"
+golden = true
+exit = 3221225477
+safeseh = false
+
+[[guest]]
+name = "sehsearch"
+about = "未処理の例外の関数の無い、処理されない構造化例外の縦断シナリオのゲスト (`guest/sehsearch.c`)。"
+golden = true
+exit = 3221225477
+safeseh = false
+
+[[guest]]
+name = "sehrefuse"
+about = "続けられない例外を続けようとする縦断シナリオのゲスト (`guest/sehrefuse.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "sehdisposition"
+about = "ハンドラが不正な答えを返す縦断シナリオのゲスト (`guest/sehdisposition.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "sehsafe"
+about = "SafeSEH の表を持つ像の縦断シナリオのゲスト (`guest/sehsafe.c`)。"
+golden = true
+exit = 3221225477
+
+[[guest]]
+name = "sehnoseh"
+about = "NO_SEH の像の縦断シナリオのゲスト (`guest/sehnoseh.c`)。"
+golden = true
+exit = 3221225477
+
+[[guest]]
+name = "sehbottom"
+about = "底の登録のハンドラを直に呼ぶ縦断シナリオのゲスト (`guest/sehbottom.c`)。"
+golden = true
+
+[[guest]]
+name = "vmfail"
+about = "確保の失敗を受け取るゲスト (`guest/vmfail.c`)。"
+golden = true
+
+[[guest]]
+name = "addr16"
+about = "16 ビットの番地 (接頭辞 0x67) の縦断シナリオのゲスト (`guest/addr16.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "vquery"
+about = "メモリの領域を問うゲスト (`guest/vquery.c`)。"
+golden = true
+
+[[guest]]
+name = "globalmem"
+about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
+golden = true
+
+[[guest]]
+name = "registry"
+about = "レジストリのゲスト (`guest/registry.c`)。"
+golden = true
+
+[[guest]]
+name = "lstr"
+about = "kernel32 の文字列の関数のゲスト (`guest/lstr.c`)。"
+golden = true
+
+[[guest]]
+name = "lcdump"
+about = "地域の情報の表のゲスト (`guest/lcdump.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadex"
+about = "DLL を旗つきで読み込むゲスト (`guest/loadex.c`)。"
+golden = true
+
+[[guest]]
+name = "imgwrite"
+about = "イメージの書き込める節を問うゲスト (`guest/imgwrite.c`)。"
+golden = true
+
+[[guest]]
+name = "loadstr"
+about = "文字列の資源を読むゲスト (`guest/loadstr.c`、資源は `guest/loadstr.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadstrw"
+about = "`LoadStringW` の正の容量を測る i686 ゲスト (`guest/loadstrw.c`、資源は `guest/loadstrw.rc`)。"
+golden = true
+
+[[guest]]
+name = "metrics"
+about = "GetSystemMetrics の全ての番号を読むゲスト (`guest/metrics.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "devcaps"
+about = "GetDeviceCaps の全ての番号を読むゲスト (`guest/devcaps.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "metricfirst"
+about = "プロセスで最初の GetSystemMetrics と SM_CXSIZE を確かめるゲスト (`guest/metricfirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sehunwindro"
+about = "書けない記録で RtlUnwind を呼ぶゲスト (`guest/sehunwindro.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "sehbadtarget"
+about = "連なりに無い行き先で RtlUnwind を呼ぶゲスト (`guest/sehbadtarget.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "palette"
+about = "論理パレットのゲスト (`guest/palette.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "stock"
+about = "標準のオブジェクトとペンのゲスト (`guest/stock.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "icons"
+about = "システムのアイコンとカーソルのゲスト (`guest/icons.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "muldiv"
+about = "MulDiv のゲスト (`guest/muldiv.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "atoms"
+about = "アトムと窓のプロパティのゲスト (`guest/atoms.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spi"
+about = "SystemParametersInfoA のゲスト (`guest/spi.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "heapcreate"
+about = "作ったヒープ (HeapCreate・HeapDestroy) を確かめるゲスト (`guest/heapcreate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "envw"
+about = "ワイド文字の環境 (GetEnvironmentStringsW) を確かめるゲスト (`guest/envw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rescursor"
+about = "実行ファイルの資源のカーソルのゲスト (`guest/rescursor.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spifirst"
+about = "SystemParametersInfoA と GetSystemMetrics の一度だけの準備のゲスト (`guest/spifirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "monitors"
+about = "画面 (モニター) のゲスト (`guest/monitors.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ctype"
+about = "文字の種類 (GetStringTypeW) を確かめるゲスト (`guest/ctype.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "compcheck"
+about = "WideCharToMultiByte(932) の WC_COMPOSITECHECK を確かめるゲスト (`guest/compcheck.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "procid"
+about = "プロセスの ID と擬似ハンドル (GetCurrentProcessId・GetCurrentProcess) を確かめるゲスト (`guest/procid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "casemap"
+about = "大文字・小文字の写し (LCMapStringW) を確かめるゲスト (`guest/casemap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "namedmutex"
+about = "名前つきの mutex (OpenMutexA・名前つきの CreateMutexA) を確かめるゲスト (`guest/namedmutex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fonts"
+about = "論理フォントのゲスト (`guest/fonts.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "curdir"
+about = "現在のディレクトリ (SetCurrentDirectoryA・GetCurrentDirectoryA) を確かめるゲスト (`guest/curdir.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spikrkr"
+about = "吉里吉里2 と同じ順の user32 の関数の後の SystemParametersInfoA のゲスト (`guest/spikrkr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "windir"
+about = "Windows のディレクトリ (GetWindowsDirectoryA) を確かめるゲスト (`guest/windir.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sse"
+about = "SSE・SSE2 の縦断シナリオのゲスト (`guest/sse.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "xmunhandled"
+about = "処理されなかった SSE の例外の縦断シナリオのゲスト (`guest/xmunhandled.c`)。"
+golden = true
+exit = 3221226165
+
+[[guest]]
+name = "resicon"
+about = "実行ファイルの資源のアイコンのゲスト (`guest/resicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oemchar"
+about = "OEM の文字と ANSI の文字の変換のゲスト (`guest/oemchar.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "accel"
+about = "資源のアクセラレータの表 (LoadAcceleratorsA・CopyAcceleratorTableA) を確かめるゲスト (`guest/accel.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menu"
+about = "資源のメニューとメニューつきのウィンドウを確かめるゲスト (`guest/menu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "coinit"
+about = "COM の初期化 (CoInitialize・CoUninitialize)を確かめるゲスト (`guest/coinit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "timecaps"
+about = "タイマの能力 (timeGetDevCaps)を確かめるゲスト (`guest/timecaps.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "charlower"
+about = "小文字への写しと次の文字のゲスト (`guest/charlower.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "delphiapp"
+about = "Delphi の TApplication のウィンドウのゲスト (`guest/delphiapp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "suspended"
+about = "止めて作るスレッドのゲスト (`guest/suspended.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "affinity"
+about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "krkrboot"
+about = "吉里吉里2 の起動の初めの kernel32 の小さな関数のゲスト (`guest/krkrboot.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "mixer"
+about = "ミキサー (mixerGetNumDevs・mixerOpen・mixerGetDevCapsA・mixerGetLineInfoA・mixerClose)を確かめるゲスト (`guest/mixer.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "tickcount"
+about = "GetTickCount の進み方を確かめるゲスト (`guest/tickcount.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "tickcount64_native"
+about = "Windows 実機で採取する安定した API の性質 (起動時刻と 32 ビットの境を仮定しない)。"
+golden = true
+
+[[guest]]
+name = "mcistring"
+about = "MCI の文字列の命令 (mciSendStringA)を確かめるゲスト (`guest/mcistring.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "filesec"
+about = "セキュリティ属性つきの CreateFileAを確かめるゲスト (`guest/filesec.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "findfile"
+about = "ファイルの検索のゲスト (`guest/findfile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "krkrpaths"
+about = "吉里吉里2 の起動の道筋と版の関数のゲスト (`guest/krkrpaths.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "devbitmap"
+about = "画面と同じ形式のビットマップの画素のゲスト (`guest/devbitmap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "krkrmisc"
+about = "吉里吉里2 が乱数の種を集める関数のゲスト (`guest/krkrmisc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "kmisc"
+about = "kernel32 の小さな状態のゲスト (`guest/kmisc.c`)。"
+golden = true
+
+[[guest]]
+name = "widefiles"
+about = "W 版のファイルの関数 (GetFileAttributesW・CreateFileW) の縦断シナリオのゲスト (`guest/widefiles.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wndthread"
+about = "ウィンドウの持ち主のスレッドとプロセス (GetWindowThreadProcessId) の縦断シナリオのゲスト (`guest/wndthread.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dostime"
+about = "FILETIME と DOS の日時 (FileTimeToDosDateTime・DosDateTimeToFileTime) の縦断シナリオのゲスト (`guest/dostime.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wintext"
+about = "ウィンドウの題名を読む縦断シナリオのゲスト (`guest/wintext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "findres"
+about = "実行ファイルの資源を引く縦断シナリオのゲスト (`guest/findres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dcstate"
+about = "DC の状態と色の縦断シナリオのゲスト (`guest/dcstate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exename"
+about = "ASCII でない実行ファイルの名前を確かめるゲスト (`guest/exename.c`)。"
+golden = true
+codepage = 1252
+file = "naïve_é.exe"
+
+[[guest]]
+name = "menustate"
+about = "メニューの項目の印 (SetMenuItemInfoA・GetMenuState)を確かめるゲスト (`guest/menustate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "setmenu"
+about = "ウィンドウのメニューを替える関数 (SetMenu・DrawMenuBar)を確かめるゲスト (`guest/setmenu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "setmenuerr"
+about = "SetMenu が最後のエラーを 0 にする場合を確かめるゲスト (`guest/setmenuerr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "killmenu"
+about = "メニューの項目を消す関数 (DeleteMenu)を確かめるゲスト (`guest/killmenu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showframed"
+about = "枠とメニューのあるウィンドウを見せる関数 (ShowWindow・UpdateWindow)を確かめるゲスト (`guest/showframed.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menuicon"
+about = "メニューの行を並べ直すときの WM_GETICON と最後のエラー (DrawMenuBar・SetMenu)を確かめるゲスト (`guest/menuicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "createerr"
+about = "題名の欄のある重なるウィンドウを作る間に最後のエラーが 0 になる時 (CreateWindowExA)を確かめるゲスト (`guest/createerr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "iconerr"
+about = "アイコンを持つクラスのウィンドウを作る間の最後のエラー (CreateWindowExA)を確かめるゲスト (`guest/iconerr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "onceadjust"
+about = "プロセスで最初の CreateWindowExA の最後のエラーの準備 (onceadjust)を確かめるゲスト (`guest/onceadjust.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncemetrics"
+about = "プロセスで最初の CreateWindowExA の最後のエラーの準備 (oncemetrics)を確かめるゲスト (`guest/oncemetrics.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncemenu"
+about = "プロセスで最初の CreateWindowExA の最後のエラーの準備 (oncemenu)を確かめるゲスト (`guest/oncemenu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "iconfirst"
+about = "IDI_APPLICATION のクラスのプロセスで最初のウィンドウの最後のエラー (CreateWindowExA)を確かめるゲスト (`guest/iconfirst.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "onceinfo"
+about = "SM_CXSIZE の準備を NScripter の先の user32 の関数が済ませないかを確かめるゲスト (`guest/onceinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncepopup"
+about = "SM_CXSIZE の準備 (oncepopup)を確かめるゲスト (`guest/oncepopup.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "onceadjustex"
+about = "SM_CXSIZE の準備 (onceadjustex)を確かめるゲスト (`guest/onceadjustex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncemisc"
+about = "SM_CXSIZE の準備 (oncemisc)を確かめるゲスト (`guest/oncemisc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "iconadjust"
+about = "SM_CXSIZE の準備 (iconadjust)を確かめるゲスト (`guest/iconadjust.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncesetitem"
+about = "SM_CXSIZE の準備 (oncesetitem)を確かめるゲスト (`guest/oncesetitem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "onceinput"
+about = "SM_CXSIZE の準備 (onceinput)を確かめるゲスト (`guest/onceinput.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncedraw"
+about = "プロセスで最初の GetSystemMetrics の準備 (oncedraw)を確かめるゲスト (`guest/oncedraw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncepeek"
+about = "プロセスで最初の GetSystemMetrics の準備 (oncepeek)を確かめるゲスト (`guest/oncepeek.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "olepicture"
+about = "JPEG を OleLoadPicture で読む (CreateStreamOnHGlobal・IPicture)を確かめるゲスト (`guest/olepicture.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dibcaps"
+about = "ビットマップを選んだメモリ DC の GetDeviceCapsを確かめるゲスト (`guest/dibcaps.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "translateaccel"
+about = "TranslateAcceleratorA (NScripter のメッセージの繰り返し)を確かめるゲスト (`guest/translateaccel.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "createfont"
+about = "CreateFontA の引数から作る論理フォントを確かめるゲスト (`guest/createfont.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "insertmenu"
+about = "InsertMenuItemA と GetMenuStringAを確かめるゲスト (`guest/insertmenu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontenum"
+about = "書体の列挙のゲスト (`guest/fontenum.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontselect"
+about = "DC に論理フォントを選ぶのゲスト (`guest/fontselect.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d7enum"
+about = "Direct3D 7 の装置の列挙のゲスト (`guest/d3d7enum.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dver"
+about = "Direct3D の版の行列のゲスト (`guest/d3dver.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7dev"
+about = "Direct3D 7 の装置の作成のゲスト (`guest/d3d7dev.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7draw"
+about = "Direct3D 7 の描画の基礎のゲスト (`guest/d3d7draw.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7tri"
+about = "Direct3D 7 の三角形のラスタライズのゲスト (`guest/d3d7tri.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7line"
+about = "Direct3D 7 のラインと三角形の追加の規則のゲスト (`guest/d3d7line.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7fmt"
+about = "Direct3D 7 のテクスチャの形式の列挙のゲスト (`guest/d3d7fmt.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7rt"
+about = "Direct3D 7 の描画先の差し替えと z バッファのゲスト (`guest/d3d7rt.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7vp"
+about = "Direct3D 7 のビューポートと変換のゲスト (`guest/d3d7vp.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7tex"
+about = "Direct3D 7 のテクスチャのゲスト (`guest/d3d7tex.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7idx"
+about = "Direct3D 7 の索引のある描画のゲスト (`guest/d3d7idx.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7blend"
+about = "Direct3D 7 のアルファブレンドのゲスト (`guest/d3d7blend.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7atest"
+about = "Direct3D 7 のアルファテストのゲスト (`guest/d3d7atest.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7tss"
+about = "Direct3D 7 のテクスチャのステージのステートのゲスト (`guest/d3d7tss.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7tex32"
+about = "Direct3D 7 の 32 ビットのテクスチャとアルファのゲスト (`guest/d3d7tex32.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7xform"
+about = "Direct3D 7 の MultiplyTransform のゲスト (`guest/d3d7xform.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7vb"
+about = "Direct3D 7 の頂点バッファのゲスト (`guest/d3d7vb.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7ckey"
+about = "Direct3D 7 のテクスチャのカラーキーのゲスト (`guest/d3d7ckey.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7vert"
+about = "Direct3D 7 の変換のパイプラインのゲスト (`guest/d3d7vert.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7light"
+about = "Direct3D 7 のライティングのゲスト (`guest/d3d7light.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7zbuf"
+about = "Direct3D 7 の深度のゲスト (`guest/d3d7zbuf.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7pv"
+about = "Direct3D 7 の ProcessVertices のゲスト (`guest/d3d7pv.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7misc"
+about = "Direct3D 7 の小さいスロット群のゲスト (`guest/d3d7misc.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7fog"
+about = "Direct3D 7 のフォグのゲスト (`guest/d3d7fog.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7csv"
+about = "Direct3D 7 の ComputeSphereVisibility のゲスト (`guest/d3d7csv.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7pvs"
+about = "Direct3D 7 の ProcessVerticesStrided のゲスト (`guest/d3d7pvs.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7sb"
+about = "Direct3D 7 の状態ブロックのゲスト (`guest/d3d7sb.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7clip"
+about = "Direct3D 7 のクリップの状態と面のゲスト (`guest/d3d7clip.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7dps"
+about = "Direct3D 7 の strided の描画のゲスト (`guest/d3d7dps.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7load"
+about = "Direct3D 7 の残りの小さいスロットのゲスト (`guest/d3d7load.c`)。"
+golden = true
+
+[[guest]]
+name = "exit_during_read"
+about = "読み出しを待つスレッドを残してプロセスが終了するゲスト (`guest/exit_during_read.c`)。 偽のホストでだけ使う。"
+
+[[guest]]
+name = "benchclick"
+about = "ベンチの台本の駆動のゲスト (`guest/benchclick.c`): `BENCH-WAIT 1 click` と書いてクリックを待つ。 Windows 実機ではクリックする者がいないので golden を持たない。"
+
+[[guest]]
+name = "deadlines"
+about = "期限の処理の順序のゲスト (`guest/deadlines.c`。Windows 実機の golden は持たない)。"
+
+[[guest]]
+name = "sjispath"
+about = "Shift_JIS の名前のファイルとディレクトリの縦断シナリオのゲスト (`guest/sjispath.c`)。"
+exit = 42
+
+[[guest]]
+name = "metrics_loadstring_outcomes_capture"
+about = "LoadStringW の戻り方と GetSystemMetrics の準備を測った i686 ゲスト。"
+
+[[guest]]
+name = "tickcount64"
+about = "仮想時計に 32 ビットの境をまたがせるゲスト (Windows 実機の golden は持たない)。"

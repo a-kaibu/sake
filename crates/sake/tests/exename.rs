@@ -18,7 +18,7 @@ mod exename {
     use sake_testkit::{EXENAME, EXENAME_EXIT, EXENAME_FILE, EXENAME_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
-        // CI は Windows 実機でこの名前に写して動かす (scripts/ci/windows.sh の names)。
+        // CI は Windows 実機でこの名前に写して動かす (guest/guests.toml の file)。
         let name = ExeName::new(EXENAME_FILE).ok_or("名前")?;
         super::scenario::matches_windows(Program::exe(EXENAME).named(name), EXENAME_GOLDEN, EXENAME_EXIT, behavior)
     }

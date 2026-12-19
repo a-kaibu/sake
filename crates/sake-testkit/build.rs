@@ -1,17 +1,130 @@
-//! guest/ のゲストを、i686 の Windows の実行ファイルとしてビルドする。
+//! guest/ のゲストを、i686 の Windows の実行ファイルとしてビルドし、ゲストの一覧 (guest/guests.toml) から
+//! 定数と一覧 `GUESTS` の Rust (`OUT_DIR/guests.rs`) を作る。
 //!
 //! 使う道具は clang、lld-link、llvm-dlltool で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
 //! ものを使う。道具が無ければビルドを失敗させる (試験を黙って省かない)。生成物は `OUT_DIR` に置き、
 //! リポジトリには入れない。
 
+use std::fmt::Write as _;
+use std::path::Path;
+
 use sake_guestbuild::{compile, import_library, link_dll, link_exe};
 
-/// ビルドするゲスト。
-const GUESTS: [&str; 248] = ["classexw", "headless", "exit_during_read", "benchclick", "dsound", "window", "gdi", "audio", "input", "gui", "ddraw", "ddcaps", "ddenum", "ddquery", "ddsurfq", "ddmode", "ddrest", "ddlegacy", "ddobj", "ddver", "ddflip", "ddpal", "dddc", "ddlock", "ddkey", "ddclip", "ddover", "ddstretch", "gdihatch", "gdipat", "gdiblend", "gditrans", "gdimask", "gdiplg", "gdigrad", "gdistr", "gdiline", "gdicurve", "gdiellsweep", "gdipoly", "gdiround", "gdiframe", "gdibits", "gdistretch", "gditodev", "gdiget", "gdirect", "gdiarc", "gdirgn", "gdiclip", "gditext", "gdifont", "gdidraw",
-    "gdiellrgn", "d3dver", "d3d7dev", "d3d7enum", "d3d7draw", "d3d7tri", "d3d7line", "d3d7fmt", "d3d7rt", "d3d7tex", "d3d7vp", "d3d7idx", "d3d7blend", "d3d7atest", "d3d7tss", "d3d7tex32", "d3d7light", "d3d7zbuf",
-    "d3d7vert",
-    "d3d7xform", "d3d7vb", "d3d7ckey", "d3d7pv", "d3d7misc", "d3d7fog", "d3d7csv", "d3d7pvs", "d3d7sb", "d3d7clip", "d3d7dps", "d3d7load",
-    "gdirgn2", "compute", "tls", "critsec", "dll", "x87", "crt", "slots", "process", "environ", "crtstart", "seek", "cp932", "stdio", "rawread", "printf", "threadexit", "jump", "locale", "locks", "atof", "signal", "abort", "amsgexit", "modules", "moduleowner", "mutex", "clock", "dynamic", "mmtimer", "image", "owndc", "keyboard", "acp", "mbcs", "nls", "version", "frame", "sdlwindow", "screen", "cursor", "joystick", "heap", "semaphore", "track", "capture", "calendar", "tangent", "folders", "wavetext", "sjispath", "mfstack", "mfinvalid", "mfzero", "mfdenormal", "mfoverflow", "mfunderflow", "mfinexact", "seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "sehsafe", "sehnoseh", "sehbottom", "vmfail", "addr16", "vquery", "globalmem", "registry", "lstr", "lcdump", "deadlines", "loadex", "imgwrite", "loadstr", "loadstrw", "metrics", "devcaps", "metricfirst", "metrics_loadstring_outcomes_capture", "sehunwindro", "sehbadtarget", "palette", "stock", "icons", "muldiv", "atoms", "spi", "heapcreate", "envw", "rescursor", "spifirst", "monitors", "ctype", "compcheck", "procid", "casemap", "namedmutex", "fonts", "curdir", "spikrkr", "windir", "sse", "xmunhandled", "resicon", "oemchar", "accel", "menu", "coinit", "timecaps", "charlower", "delphiapp", "suspended", "affinity", "krkrboot", "mixer", "tickcount", "tickcount64", "tickcount64_native", "mcistring", "filesec", "findfile", "krkrpaths", "devbitmap", "krkrmisc", "widefiles", "wndthread", "dostime", "wintext", "findres", "dcstate", "exename", "menustate", "setmenu", "setmenuerr", "killmenu", "showframed", "menuicon", "createerr", "iconerr", "onceadjust", "oncemetrics", "oncemenu", "iconfirst", "onceinfo", "oncepopup", "onceadjustex", "oncemisc", "iconadjust", "oncesetitem", "onceinput", "oncedraw", "oncepeek", "olepicture", "dibcaps", "translateaccel", "createfont", "insertmenu", "fontenum", "fontselect", "gdifont0", "kmisc"];
+/// ゲストの一覧の置き場 (guest/ からの名前)。
+const LIST: &str = "guests.toml";
+
+/// ゲストの一覧 (guest/guests.toml)。
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct List {
+    guest: Vec<Guest>,
+}
+
+/// 一つのゲスト。欄の意味は guest/guests.toml の頭に書く。
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Guest {
+    name: String,
+    about: String,
+    #[serde(default)]
+    golden: bool,
+    exit: Option<u32>,
+    #[serde(default)]
+    stderr: bool,
+    codepage: Option<u16>,
+    file: Option<String>,
+    #[serde(default = "safeseh_default")]
+    safeseh: bool,
+    #[serde(default)]
+    exports: Vec<String>,
+}
+
+/// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
+/// 登録したハンドラの表が空なら像に IMAGE_DLLCHARACTERISTICS_NO_SEH を立て、Windows はその像のハンドラを
+/// 全て拒む (SafeSEH の表と NO_SEH は sehsafe と sehnoseh で確かめる)。
+const fn safeseh_default() -> bool {
+    true
+}
+
+/// Windows 実機の既定の終了コード (ゲストの `return 42`)。
+const EXIT: u32 = 42;
+
+/// 一覧を読む。
+fn read_list(guest: &Path) -> Result<Vec<Guest>, String> {
+    let path = guest.join(LIST);
+    println!("cargo::rerun-if-changed={}", path.display());
+    let text = std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let list: List = toml::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+    let mut seen = std::collections::BTreeSet::new();
+    for entry in &list.guest {
+        if !seen.insert(entry.name.as_str()) {
+            return Err(format!("{}: {} が二度ある", path.display(), entry.name));
+        }
+        for (wanted, suffix) in [(entry.golden, "golden"), (entry.stderr, "stderr")] {
+            if wanted != guest.join(format!("{}.{suffix}", entry.name)).is_file() {
+                return Err(format!("{}: {} の {suffix} の欄と guest/{}.{suffix} の有無が違う", path.display(), entry.name, entry.name));
+            }
+        }
+        if entry.stderr && !entry.golden {
+            return Err(format!("{}: {} は stderr があるのに golden が無い", path.display(), entry.name));
+        }
+    }
+    Ok(list.guest)
+}
+
+/// 文字列を Rust の文字列の字句にする。
+fn literal(text: &str) -> String {
+    format!("{text:?}")
+}
+
+/// 一覧から定数と `GUESTS` の Rust を作る。
+fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
+    let mut out = String::from("// guest/guests.toml から sake-testkit の build.rs が作る。手で直さない。\n\n");
+    let mut table = String::new();
+    for entry in list {
+        let upper = entry.name.to_uppercase();
+        let name = &entry.name;
+        let file = entry.file.clone().unwrap_or_else(|| format!("{name}.exe"));
+        writeln!(out, "/// {}", entry.about)?;
+        writeln!(out, "pub const {upper}: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/{name}.exe\"));")?;
+        let mut golden = String::from("None");
+        let mut stderr = String::from("None");
+        if entry.golden {
+            let path = guest.join(format!("{name}.golden"));
+            writeln!(out, "/// `guest/{name}.c` が Windows 実機で書く標準出力 (`guest/{name}.golden`)。")?;
+            writeln!(out, "pub const {upper}_GOLDEN: &[u8] = include_bytes!({});", literal(&path.display().to_string()))?;
+            golden = format!("Some({upper}_GOLDEN)");
+        }
+        if entry.stderr {
+            let path = guest.join(format!("{name}.stderr"));
+            writeln!(out, "/// `guest/{name}.c` が Windows 実機で書く標準エラー (`guest/{name}.stderr`)。")?;
+            writeln!(out, "pub const {upper}_STDERR: &[u8] = include_bytes!({});", literal(&path.display().to_string()))?;
+            stderr = format!("Some({upper}_STDERR)");
+        }
+        let exit = entry.exit.unwrap_or(EXIT);
+        if entry.golden || entry.exit.is_some() {
+            writeln!(out, "/// `guest/{name}.c` の Windows 実機の終了コード。")?;
+            writeln!(out, "pub const {upper}_EXIT: u32 = {exit};")?;
+        }
+        if entry.file.is_some() {
+            writeln!(out, "/// `guest/{name}.c` を動かすときの実行ファイルの名前 (CI の Windows 実機も同じ名前で動かす)。")?;
+            writeln!(out, "pub const {upper}_FILE: &str = {};", literal(&file))?;
+        }
+        writeln!(out)?;
+        let codepage = entry.codepage.map_or_else(|| String::from("None"), |page| format!("Some({page})"));
+        writeln!(
+            table,
+            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {codepage} }},",
+            literal(name),
+            literal(&file),
+        )?;
+    }
+    writeln!(out, "/// 全てのゲスト (guest/guests.toml の順。CI の Windows 実機はこの順に golden のあるゲストを動かす)。")?;
+    writeln!(out, "pub static GUESTS: [Guest; {}] = [\n{table}];", list.len())?;
+    Ok(out)
+}
+
+
 /// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
 const GUEST_DLLS: [&str; 3] = ["dllbase", "dllmod", "capture_owner_image"];
 /// DLL のゲストの、別の DLL への転送の export。.def に書くと lld-link が i386 の名前の飾り (先頭の
@@ -20,12 +133,6 @@ const FORWARDS: [(&str, &str); 2] = [
     ("dllmod", "/export:forwarded_thread_id=KERNEL32.GetCurrentThreadId"),
     ("dllmod", "/export:forwarded_count=dllbase.log_count"),
 ];
-/// SEH のハンドラを置くゲスト。lld-link は既定で /SAFESEH を付け、登録したハンドラの表が空なら像に
-/// IMAGE_DLLCHARACTERISTICS_NO_SEH を立てる。Windows はその像のハンドラを全て拒むので、表を持たない
-/// 像として作る (SafeSEH の表と NO_SEH は sehsafe と sehnoseh で確かめる)。
-const NO_SAFESEH: [&str; 9] = ["seh", "sehunhandled", "sehsearch", "sehrefuse", "sehdisposition", "addr16", "sehunwindro", "sehbadtarget", "sse"];
-/// 実行ファイルのゲストの、別の DLL への転送の export (実行ファイル自身の export の転送を確かめる)。
-const EXE_FORWARDS: [(&str, &str); 1] = [("dynamic", "/export:dynamic_forward=KERNEL32.GetLastError")];
 /// DLL のゲストが望む基底 (どれも同じなので、一つを除いて再配置される)。
 const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
@@ -56,14 +163,19 @@ fn build() -> Result<(), String> {
         link_dll(&[obj], &libs, &guest.join(format!("{name}.def")), &dll, &lib, &extra)?;
         libs.push(lib);
     }
-    for name in GUESTS {
+    let list = read_list(&guest)?;
+    for entry in &list {
+        let name = entry.name.as_str();
         let mut objects = vec![compile(&guest, &out, name)?];
         objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
         let exe = out.join(format!("{name}.exe"));
-        let mut extra: Vec<&str> = if NO_SAFESEH.contains(&name) { vec!["/SAFESEH:NO"] } else { Vec::new() };
-        extra.extend(EXE_FORWARDS.iter().filter(|(exe, _)| *exe == name).map(|(_, export)| *export));
+        let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
+        extra.extend(entry.exports.iter().map(String::as_str));
         link_exe(&objects, &libs, &exe, &extra)?;
     }
+    let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
+    let path = out.join("guests.rs");
+    std::fs::write(&path, code).map_err(|error| format!("{}: {error}", path.display()))?;
     Ok(())
 }
 
