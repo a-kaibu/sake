@@ -250,7 +250,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   32.8 ms から 23.3 ms になった。最初の命令を持ち上げないブロックはその命令だけに作り直し、続きを
   最適化の段へ上げる (compute の演算の import は 149,253 回から 40,681 回)。呼び出し境界の特殊化:
   受け口は演算ごとの口 `sake.jit_<演算>` と二語目の `sake.jit_high` を import し、sake_node.wasm は
-  演算ごとの export で答える (番号で振り分ける汎用の口を通らない。lint node-contract・jit-hot-path)。
+  演算ごとの export で答える (番号で振り分ける汎用の口を通らない。lint node-contract。二語目を覚えた値で答えることは docs/guards.toml の jit-hot-path の試験)。
   E2 は済。
 - E2 の後 (翻訳と V8 の読み込み、2026-11-28): つなぎの表を import するのはつなぎの module
   (crates/sake-wasm/src/chain.rs) だけにし、ブロックは `env.chain` を末尾呼び出しする (V8 の Instance が

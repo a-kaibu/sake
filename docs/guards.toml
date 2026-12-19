@@ -1291,3 +1291,16 @@ tests = [
 functions = [
     "crates/sake-wasm/src/adapter.rs store",
 ]
+
+[[guard]]
+replaces = "jit-hot-path"
+keeps = "受け口の二語目 (sake_jit_high) は、演算の口が直前の演算で覚えた値で答える (演算し直さない)。全てのブロックを baseline で訳す V8 の実行 (node/run.mjs --baseline) で計算のゲストが参照実行器と同じに終わることを試験が確かめる (sake-node の関数は wasm32 でだけ作るので、週次の変異は sake-wasm の answer に当てる)"
+tests = [
+    "sake-node::node node::baseline_v8_blocks_match_the_reference",
+    "sake-wasm::adapter adapter::arith_matches_helpers",
+    "sake-wasm::adapter adapter::answer_refuses_other_arities",
+    "sake-wasm::adapter adapter::each_arith_call_through_the_adapter_computes_once",
+]
+functions = [
+    "crates/sake-wasm/src/adapter.rs answer",
+]

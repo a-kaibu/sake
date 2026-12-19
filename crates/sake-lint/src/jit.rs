@@ -133,16 +133,6 @@ fn tier_calls_helper(repo: &mut Repo) {
     repo.append(TIER, "fn add(t: &mut Tier<'_>) { t.op(Instruction::Call(Import::Add.index())); }");
 }
 
-/// 受け口の二語目 (`sake_jit_high`) を演算し直さない: 演算の口が覚えた値で答える。確保しないことは
-/// 規則 hot-path (docs/hot-paths.toml) と数のゲート (sake-bench) が確かめる。
-pub fn jit_hot_path(repo: &Repo, report: &mut Report) {
-    let exports = crate::node::EXPORTS_RS;
-    let text = repo.text(exports).replace("\r\n", "\n");
-    if !text.contains("let [low, high] = adapter::answer(import, args);") || !text.contains("pub extern \"C\" fn sake_jit_high() -> i64 {\n    HIGH.with(Cell::get)\n}") {
-        report.add(exports, 1, "jit_high を演算の口が覚えた二語目で答えていない (掛け算と割り算を演算し直す)");
-    }
-}
-
 /// 翻訳した実行と参照実行器を比べる道具。
 pub(crate) const TRANSLATED_RS: &str = "crates/sake/tests/common/translate.rs";
 /// 翻訳した実行を比べる試験。

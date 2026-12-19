@@ -278,6 +278,18 @@ process.stdout.write(`${seen.size}
         assert!(number(&translated.metrics, "translated") > 0, "輪が翻訳されていない");
     }
 
+    /// 全てのブロックを baseline で訳しても (演算は sake_node.wasm の演算の口を呼び、掛け算と割り算の二語目は
+    /// 受け口の jit_high が覚えた値で答える)、計算のゲストは参照実行器と同じ出力・終了コード・命令の数で終わる。
+    #[test]
+    fn baseline_v8_blocks_match_the_reference() {
+        let dir = guests("baseline");
+        let baseline = run_args(&dir, "compute.exe", false, &["--baseline"]);
+        let reference = run(&dir, "compute.exe", true);
+        assert_eq!((baseline.code, &baseline.stdout), (reference.code, &reference.stdout));
+        assert_eq!(number(&baseline.metrics, "steps"), number(&reference.metrics, "steps"));
+        assert!(number(&baseline.metrics, "helper_calls") > 1000, "演算の口を通っていない");
+    }
+
     #[test]
     fn the_window_scenario_on_node_matches_windows() {
         let dir = guests("window");

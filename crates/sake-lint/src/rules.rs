@@ -163,14 +163,6 @@ pub const RULES: &[Rule] = &[
         breaks: &[com::offset_reader, |repo| repo.append("crates/sake/src/win/ddraw/api.rs", &["const DESC", "_CAPS: usize = 104;"].concat()), |repo| repo.edit(com::DESC_RS, |text| text.replace("DESC_LEN == 124 && ", ""))],
     },
     Rule {
-        id: "jit-hot-path", kind: crate::Kind::Pin,
-        about: "受け口の二語目は演算の口が覚えた値で答える (演算し直さない)",
-        check: jit::jit_hot_path,
-        breaks: &[
-            |repo| repo.edit(crate::node::EXPORTS_RS, |text| text.replace("HIGH.with(Cell::get)", "adapter::answer(Import::MulDiv, &[0; 5])[1]")),
-        ],
-    },
-    Rule {
         id: "no-bulk-copies", kind: crate::Kind::Structure,
         about: "Window と Image は Clone を実装せず (借りるか受け取る)、一行の矩形は列の帯だけを読み書きする",
         check: crate::user::no_bulk_copies,
