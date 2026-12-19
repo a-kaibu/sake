@@ -18,6 +18,15 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 (sake-lint の `flux-signed`)。整数を受けるか返す関数の注釈は、値の範囲や関係を `{v: ..}`・`[..]`・`requires`・
 `ensures` で絞る (絞らない注釈は違反。どの値もありうるなら、文書に「篩型で絞らない: 理由」の行を書く)。まだ書いていない関数は docs/flux-pending.txt (`cargo run -q -p sake-lint -- flux-pending`
 の出力の形) に載せたものだけで、台帳は減る一方: 注釈を書いたら行を消し、新しい関数は台帳に足せない。
+
+台帳は篩型を書く順の節に分かれる (レビュー 4db864a F08。sake-lint の `flux_sigs::Priority` がファイルを節に振り、
+行が別の節にあれば違反)。上の節から減らす。
+
+1. ゲストのメモリの境界と番地の変換 (mem・PE の配置・Env の ABI・VirtualAlloc/Heap/Global・sake-wasm の abi/fast・wasmi・Node の import/export)
+2. CPU の状態と例外からの戻り (sake-cpu・SEH・例外・コールバック・スレッド)
+3. GDI・COM・カーネルのオブジェクトの寿命 (ハンドルの表・kernel32・gdi32・ole32・oleaut32・ddraw・dsound)
+4. JIT の無効化と予算 (sake-wasm・sake-ssa)
+5. 残り
 契約 (docs/contracts.md) の「前」を篩型が守るなら `@flux` を付ける。
 
 ## Flux が扱えない書き方

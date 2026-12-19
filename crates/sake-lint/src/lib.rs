@@ -331,14 +331,23 @@ pub fn architecture_doc(repo: &Repo) -> Option<String> {
     arch_doc::rewritten(repo, &mut report)
 }
 
-/// 篩型の注釈の無い関数を docs/flux-pending.txt の行の形 (「ファイル<TAB>関数の名前」、順に並べる) で返す。
+/// 篩型の注釈の無い関数を docs/flux-pending.txt の形 (篩型を書く順の節の見出しと、節の中で順に並べた「ファイル<TAB>関数の名前」) で返す。
 #[must_use]
 pub fn flux_pending(repo: &Repo) -> Vec<String> {
     let mut report = Report { rule: "flux-signed", findings: Vec::new(), trees: Trees::new() };
-    let mut rows: Vec<String> = flux_sigs::functions(repo, &mut report).into_iter().filter(|(_, _, _, signed)| *signed == flux_sigs::Signed::No).map(|(path, name, _, _)| format!("{path}\t{name}")).collect();
+    let mut rows: Vec<(flux_sigs::Priority, String)> = flux_sigs::functions(repo, &mut report)
+        .into_iter()
+        .filter(|(_, _, _, signed)| *signed == flux_sigs::Signed::No)
+        .map(|(path, name, _, _)| (flux_sigs::Priority::of(path), format!("{path}\t{name}")))
+        .collect();
     rows.sort();
     rows.dedup();
-    rows
+    let mut out = Vec::new();
+    for priority in flux_sigs::Priority::ALL {
+        out.push(priority.heading().to_owned());
+        out.extend(rows.iter().filter(|(of, _)| *of == priority).map(|(_, row)| row.clone()));
+    }
+    out
 }
 
 /// 規則 `id` の `index` 番目の壊し方で変わるファイル (パスと壊した内容。消えたファイルは `None`)。規則か壊し方が無ければ `None`。
