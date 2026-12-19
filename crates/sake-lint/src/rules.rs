@@ -43,12 +43,6 @@ pub const RULES: &[Rule] = &[
         breaks: &arch::ISOLATION_BREAKS,
     },
     Rule {
-        id: "ARCH007-determinism", kind: crate::Kind::Structure,
-        about: "種が乱数のハッシュの入れ物 (HashMap・HashSet・RandomState・DefaultHasher) を使わない。順序と結果は実行ごとに同じ",
-        check: arch::determinism,
-        breaks: &arch::DETERMINISM_BREAKS,
-    },
-    Rule {
         id: "ARCH005-unsafe", kind: crate::Kind::Structure,
         about: "unsafe = false の component は unsafe を禁じた表を使い、unsafe を書かない",
         check: arch::unsafe_code,
@@ -69,7 +63,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
         ],
     },
-    replay::KOME_OBSERVE_RULE,
+    crate::clippy_conf::RULE,
     Rule {
         id: "replay-complete", kind: crate::Kind::Structure,
         about: "記録が名乗る kome の revision はワークスペースと同じで、ビルドの識別を含む。ホストの契約に既定の実装を書かない",
