@@ -55,6 +55,22 @@ const INFINITY: i64 = 0x7FF0_0000_0000_0000;
 const SINGLE_EXPONENT: u32 = 0x7F80_0000;
 /// 倍精度の指数のビット。
 const DOUBLE_EXPONENT: i64 = 0x7FF0_0000_0000_0000;
+/// 単精度の正規化数の指数のビットから最小の指数 (0x0080_0000) を引いた値が下回る数 (指数の全て 1 を除く)。
+const SINGLE_NORMALS: u32 = 0x7F00_0000;
+const _: () = assert!(SINGLE_NORMALS == SINGLE_EXPONENT - 0x0080_0000);
+/// 倍精度の正規化数の指数のビットから最小の指数 (1 << 52) を引いた値が下回る数。
+const DOUBLE_NORMALS: i64 = 0x7FE0_0000_0000_0000;
+const _: () = assert!(DOUBLE_NORMALS == DOUBLE_EXPONENT - (1 << 52));
+/// 倍精度で正確に表せる整数の範囲 (-2^53 から 2^53) を 0 から始まるように足す数と、その幅。
+const EXACT_BIAS: i64 = 0x0020_0000_0000_0000;
+const EXACT_SPAN: i64 = 0x0040_0000_0000_0000;
+const _: () = assert!(EXACT_BIAS == 1 << 53 && EXACT_SPAN == 1 << 54);
+/// 状態語の条件の符号 C3・C2・C0。
+const CONDITION: u16 = 0x4500;
+const _: () = assert!(CONDITION == C3 | C2 | C0);
+/// EFLAGS の CF と ZF。
+const CF_ZF: u32 = 0x41;
+const _: () = assert!(CF_ZF == sake_cpu::Flags::CF | sake_cpu::Flags::ZF);
 
 /// # 契約
 /// - 後: 演算 `op` (a が ST(0) か行き先) の遅延した C1 の演算と、施す順の二つの局所変数 (逆の形は入れ替える) @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)

@@ -8,7 +8,7 @@ use sake_cpu::inst::x87::{Arith, MoveIf, Operand, Real, Unary};
 use sake_ssa::ir::{Step, Value};
 use wasm_encoder::Instruction;
 
-use super::{ABOVE_MIN, C0, C1, C1_BIT, C2, C3, DOUBLE_EXPONENT, INFINITY, MAGNITUDE, Mode, SINGLE_EXPONENT, Second, Track, ZeroFrom, ordered};
+use super::{ABOVE_MIN, C0, C1, C1_BIT, C3, CF_ZF, CONDITION, DOUBLE_EXPONENT, DOUBLE_NORMALS, EXACT_BIAS, EXACT_SPAN, INFINITY, MAGNITUDE, Mode, SINGLE_EXPONENT, SINGLE_NORMALS, Second, Track, ZeroFrom, ordered};
 use crate::abi::Code;
 use crate::tier::Tier;
 
@@ -42,7 +42,7 @@ impl Tier<'_> {
                 self.op(Instruction::I32And);
                 self.konst(0x0080_0000);
                 self.op(Instruction::I32Sub);
-                self.konst(SINGLE_EXPONENT - 0x0080_0000);
+                self.konst(SINGLE_NORMALS);
                 self.op(Instruction::I32LtU);
                 self.op(Instruction::LocalGet(word));
                 self.konst(0x7FFF_FFFF);
@@ -61,7 +61,7 @@ impl Tier<'_> {
                 self.op(Instruction::I64And);
                 self.op(Instruction::I64Const(1 << 52));
                 self.op(Instruction::I64Sub);
-                self.op(Instruction::I64Const(DOUBLE_EXPONENT - (1 << 52)));
+                self.op(Instruction::I64Const(DOUBLE_NORMALS));
                 self.op(Instruction::I64LtU);
                 self.op(Instruction::LocalGet(wide));
                 self.op(Instruction::I64Const(MAGNITUDE));
@@ -87,9 +87,9 @@ impl Tier<'_> {
             }
             Operand::Int(_, Integer::I64) => {
                 quad(self);
-                self.op(Instruction::I64Const(1 << 53));
+                self.op(Instruction::I64Const(EXACT_BIAS));
                 self.op(Instruction::I64Add);
-                self.op(Instruction::I64Const(1 << 54));
+                self.op(Instruction::I64Const(EXACT_SPAN));
                 self.op(Instruction::I64GtU);
                 self.exit_if(before, step, Code::Interpret);
                 self.op(Instruction::LocalGet(wide));
@@ -226,7 +226,7 @@ impl Tier<'_> {
     pub(super) fn x87_condition(&mut self, a: u32, b: Option<u32>) {
         let sw = self.x87.locals.sw;
         self.op(Instruction::LocalGet(sw));
-        self.konst(!u32::from(C3 | C2 | C0));
+        self.konst(!u32::from(CONDITION));
         self.op(Instruction::I32And);
         self.konst(u32::from(C0));
         self.konst(0);
@@ -250,11 +250,11 @@ impl Tier<'_> {
         let (mask, negate) = match cond {
             MoveIf::Below => (Flags::CF, false),
             MoveIf::Equal => (Flags::ZF, false),
-            MoveIf::BelowEqual => (Flags::CF | Flags::ZF, false),
+            MoveIf::BelowEqual => (CF_ZF, false),
             MoveIf::Unordered => (Flags::PF, false),
             MoveIf::NotBelow => (Flags::CF, true),
             MoveIf::NotEqual => (Flags::ZF, true),
-            MoveIf::NotBelowEqual => (Flags::CF | Flags::ZF, true),
+            MoveIf::NotBelowEqual => (CF_ZF, true),
             MoveIf::NotUnordered => (Flags::PF, true),
         };
         self.value(flags);
