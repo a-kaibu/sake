@@ -50,7 +50,6 @@ mod payload;
 mod mutants;
 mod pins;
 mod reclaim;
-mod sse;
 mod x87;
 mod flux_ice;
 mod api_shadow;

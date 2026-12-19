@@ -34,6 +34,12 @@ fn approximate(op: &Any) -> bool {
     matches!(op, Any::Sse(Op::Float { op: sake_cpu::inst::sse::Float::Rcp | sake_cpu::inst::sse::Float::Rsqrt, .. }))
 }
 
+/// 誤差の範囲で比べるか: 近似の命令 (RCP・RSQRT) を Intel でない CPU の上で比べるときだけ。Intel の CPU の上では、
+/// 参照実行器の表が Intel の値と全てのビットで同じかを確かめる (exact-on-intel)。
+fn loosely(op: &Any, intel: bool) -> bool {
+    approximate(op) && !intel
+}
+
 /// 二つの単精度の近似の値が、作り手の違う CPU の近似として合うか: 同じビットか、どちらも有限で 0 でない同じ
 /// 符号の値で、差が 3 × 2^-12 以下。
 fn close_approximations(ours: u32, theirs: u32) -> bool {
@@ -227,7 +233,7 @@ fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
     if cpu.sse.mxcsr() != theirs {
         return Err(format!("MXCSR 参照 {:#x}、実 CPU {theirs:#x} {what}", cpu.sse.mxcsr()));
     }
-    let loose = approximate(&op) && !intel();
+    let loose = loosely(&op, intel());
     for i in 0..8 {
         let at = XMM_AT + i * 16;
         let (ours, theirs) = (u128::from_le_bytes(got[at..at + 16].try_into().unwrap()), u128::from_le_bytes(saved[at..at + 16].try_into().unwrap()));
@@ -272,4 +278,15 @@ fn sse_instructions_match_the_cpu() {
 #[test]
 fn sse_unmasked_exceptions_match_the_cpu() {
     all(true);
+}
+
+/// 近似の命令は Intel でない CPU の上でだけ誤差の範囲で比べ、Intel の CPU と近似でない命令は全てのビットを比べる。
+#[test]
+fn approximations_are_exact_on_intel() {
+    let op = |bytes: &[u8]| decode(bytes, CODE).unwrap().op;
+    // RCPPS xmm0, xmm1・RSQRTPS xmm0, xmm1・ADDPS xmm0, xmm1。
+    let (rcp, rsqrt, add) = (op(&[0x0F, 0x53, 0xC1]), op(&[0x0F, 0x52, 0xC1]), op(&[0x0F, 0x58, 0xC1]));
+    assert!(loosely(&rcp, false) && loosely(&rsqrt, false));
+    assert!(!loosely(&rcp, true) && !loosely(&rsqrt, true));
+    assert!(!loosely(&add, false) && !loosely(&add, true));
 }

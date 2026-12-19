@@ -48,3 +48,11 @@ proptest! {
     }
 }
 }
+
+/// 解読と実行は命令ごとに `Op` を写すので、`Op` は 28 バイトまで (32 にすると参照実行器が 7% 遅くなった)。
+/// 上限そのものを広げても落ちる。
+#[test]
+fn an_instruction_is_at_most_28_bytes() {
+    assert_eq!(sake_cpu::inst::OP_BYTES, 28);
+    assert!(core::mem::size_of::<sake_cpu::inst::Op>() <= 28, "{}", core::mem::size_of::<sake_cpu::inst::Op>());
+}

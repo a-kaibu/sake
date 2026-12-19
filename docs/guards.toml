@@ -1198,3 +1198,19 @@ functions = [
     "crates/sake-cpu/src/decode.rs finish",
     "crates/sake-ssa/src/dedupe.rs dedupe_loads_changed",
 ]
+
+[[guard]]
+replaces = "sse-state"
+keeps = "SSE の状態: スレッドは MXCSR 0x1F80 で始まり、#XM は命令の前の状態のまま MXCSR の例外のフラグだけを立て、Windows の例外 (STATUS_FLOAT_MULTIPLE_TRAPS・FAULTS、記録の引数は 0 と MXCSR) にし、処理されなければその番号で終わり、#GP はアドレス 0xFFFFFFFF の読みのアクセス違反で、予約のビットの立った MXCSR で続けると同じ CONTEXT でアクセス違反、32 ビットの FXSAVE は XMM7 の終わりまで書き、最初の段の翻訳は SSE の命令の前で抜ける (guest/sse.golden・guest/xmunhandled.golden)。Op は 28 バイトまで (試験 an_instruction_is_at_most_28_bytes)、一命令の文脈は x87 と SSE の写しを参照で持つ (型)、実機との差分試験は Intel の CPU で近似の値まで全てのビットを比べ、隠さない例外の試験を持つ (docs/oracle-tests.toml)"
+tests = [
+    "sake::guests sse::any_working_host_matches_windows",
+    "sake::guests sse::the_default_host_matches_windows",
+    "sake::guests xmunhandled::any_working_host_matches_windows",
+    "sake::guests xmunhandled::the_default_host_matches_windows",
+    "sake-cpu::decode an_instruction_is_at_most_28_bytes",
+    "sake-wasm::differential compiler::the_compiler_and_both_runtime_paths_emit_the_same_block",
+]
+functions = [
+    "crates/sake/src/run.rs exception",
+    "crates/sake/src/win/kernel32/seh/mod.rs ExceptionRecord::of",
+]

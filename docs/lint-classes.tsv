@@ -98,7 +98,6 @@ simd-exact	意味
 ssa-ledger	意味	
 ssa-listed	番人	listed! のマクロが一覧を作る。規則は手書きの一覧を止める
 ssa-validated	意味	
-sse-state	意味	
 test-budget	方針	試験の上限
 testfloat-covers	意味	
 trace-executor	意味	
