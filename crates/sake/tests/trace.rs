@@ -351,6 +351,20 @@ fn minimizing_merges_short_transfers() {
     assert_eq!(trace::replay(&minimized, &mut Reference, HEADLESS, Options::default()).unwrap().end, outcome.end);
 }
 
+/// 縮めた記録は台本のホストで転送を受けた時刻に終端させるので、読み終えた後の時刻を終わり方に使う実行は、
+/// どの形でも終わり方を保たない。そのときは元の記録を返す (保たない短い記録を返さない)。
+#[test]
+fn a_shape_that_changes_the_end_is_not_taken() {
+    use sake_testkit::synth::{Arg, Call, Name, program};
+    let open = Call::kernel32("CreateFileA", &[Arg::Name(Name::Data), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
+    let read = Call::kernel32("ReadFile", &[Arg::Result(0), Arg::Data(0), Arg::Value(64), Arg::Data(128), Arg::Value(0)]);
+    let exe = program(&[open, read, Call::kernel32("GetTickCount", &[])], &[]);
+    let behavior = Behavior { chunk: Some(4), latency: Duration::from_nanos(40_000_000), ..Behavior::default() };
+    let (outcome, trace) = record(&exe, behavior, Options::default());
+    assert!(matches!(outcome.end, End::Exited { code, .. } if code >= 40), "読み終えた後の時刻 {:?}", outcome.end);
+    assert_eq!(trace::minimize(&trace, &mut Reference, exe.as_slice(), Options::default(), &Keep::End).unwrap(), trace);
+}
+
 /// ワークスペースの根からの相対パスで、`dir` 以下の全てのファイル。
 fn sources(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
     let mut pending = vec![dir.to_path_buf()];

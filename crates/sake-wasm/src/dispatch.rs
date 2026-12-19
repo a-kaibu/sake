@@ -57,6 +57,35 @@ impl Limits {
     pub const DEFAULT: Limits = Limits { blocks: 16_384, bytes: 64 << 20 };
 }
 
+/// 参照実行を挟んでもつないだブロックの前提が変わっていないかを調べる印。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct LinkWitness {
+    space: Space,
+    stamp: Stamp,
+    watched: u64,
+}
+
+impl LinkWitness {
+    /// 分からない値や上限に届いた数は、つなぎを残す根拠にしない。
+    ///
+    /// # 契約
+    /// - 拒む: 印が無いか、世代・見張った書き込みの数が上限なら `None`
+    /// - 後: メモリ、対応と内容の印、見張った書き込みの数 @test(link_retention_needs_the_same_known_unsaturated_witness)
+    fn known(space: Space, stamp: Option<Stamp>, watched: u64) -> Option<Self> {
+        let stamp = stamp?;
+        if [stamp.map.0, stamp.map.1, stamp.contents, watched].contains(&u64::MAX) {
+            return None;
+        }
+        Some(Self { space, stamp, watched })
+    }
+
+    /// # 契約
+    /// - 後: 前後の印が両方分かり、メモリ・対応・内容・見張った書き込みの数が全て同じなら真 @test(link_retention_needs_the_same_known_unsaturated_witness)
+    fn unchanged(before: Option<Self>, after: Option<Self>) -> bool {
+        before.is_some() && before == after
+    }
+}
+
 /// 置いたブロック。
 struct Entry<M> {
     block: Block,
@@ -343,6 +372,43 @@ impl<E, M> Translator<E, M> {
             self.engine.unlink();
         }
         self.chain.clear();
+    }
+
+    /// 参照実行や新しい入口の読み出しの前につなぎの印を確かめる。
+    ///
+    /// # 契約
+    /// - 後: つなぎが無ければ `None`。印が分かれば記録し、分からなければ先につなぎを外す
+    /// - 変える: self.chain, self.engine
+    fn link_witness<B: Backing>(&mut self, bus: &B) -> Option<LinkWitness>
+    where
+        E: Engine<Module = M>,
+    {
+        if self.chain.is_empty() {
+            return None;
+        }
+        let witness = LinkWitness::known(bus.space(), bus.stamp(), bus.watched_writes());
+        if witness.is_none() {
+            self.unlink();
+        }
+        witness
+    }
+
+    /// 次の翻訳済みブロックへ入る前に、残っているつなぎの印を確かめる。
+    ///
+    /// # 契約
+    /// - 後: つなぎが残っていて、前後で同じ既知の印を確かめられなければ外す。変わっていなければ残す
+    /// - 変える: self.chain, self.engine
+    fn check_link_witness<B: Backing>(&mut self, bus: &B, before: Option<LinkWitness>)
+    where
+        E: Engine<Module = M>,
+    {
+        if self.chain.is_empty() {
+            return;
+        }
+        let after = LinkWitness::known(bus.space(), bus.stamp(), bus.watched_writes());
+        if !LinkWitness::unchanged(before, after) {
+            self.unlink();
+        }
     }
 
     /// 入口から入るブロック `start` を、数え終えていれば (baseline のまま走った回数を数えていなければ)
@@ -724,21 +790,27 @@ impl<E, M> Translator<E, M> {
             let eip = cpu.eip;
             if !self.current(bus, eip, gate) {
                 self.remove(eip);
-                // 参照実行器へ落ちる場合は、実行器が見張った頁への書き込みを検出できないので先に外す。
+                let before = self.link_witness(bus);
                 if self.cold(eip) {
-                    self.unlink();
-                    if let Some(ran) = interpret_block(cpu, bus, bounds, &mut steps, &mut self.stats, &mut self.coverage, meter) {
+                    let stopped = interpret_block(cpu, bus, bounds, &mut steps, &mut self.stats, &mut self.coverage, meter);
+                    self.check_link_witness(bus, before);
+                    if let Some(ran) = stopped {
                         return Ok(ran);
                     }
                     continue;
                 }
-                if !self.place(bus, eip, gate, meter)? {
-                    self.unlink();
-                    if let Some(ran) = interpret(cpu, bus, Fallback::Unplaced, &mut steps, &mut self.stats, &mut self.coverage, meter) {
+                // 翻訳できなかった場合も、入口の読み出しから参照実行の終わりまでを一度に確かめる。
+                let placed = self.place(bus, eip, gate, meter);
+                if matches!(&placed, Ok(false)) {
+                    let stopped = interpret(cpu, bus, Fallback::Unplaced, &mut steps, &mut self.stats, &mut self.coverage, meter);
+                    self.check_link_witness(bus, before);
+                    if let Some(ran) = stopped {
                         return Ok(ran);
                     }
                     continue;
                 }
+                self.check_link_witness(bus, before);
+                placed?;
             }
             self.link(bus, eip, meter)?;
             let Some(entry) = self.blocks.get_mut(&eip) else { continue };
@@ -808,6 +880,42 @@ impl<E, M> Translator<E, M> {
                     }
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LinkWitness, Space, Stamp};
+
+    #[test]
+    fn link_retention_needs_the_same_known_unsaturated_witness() {
+        let space = Space(1, 2);
+        let stamp = Stamp { map: (1, 3), contents: 4 };
+        let before = LinkWitness::known(space, Some(stamp), 5);
+        assert!(LinkWitness::unchanged(before, before));
+        for other in [
+            LinkWitness::known(Space(1, 8), Some(stamp), 5),
+            LinkWitness::known(space, Some(Stamp { map: (8, 3), ..stamp }), 5),
+            LinkWitness::known(space, Some(Stamp { map: (1, 8), ..stamp }), 5),
+            LinkWitness::known(space, Some(Stamp { contents: 8, ..stamp }), 5),
+            LinkWitness::known(space, Some(stamp), 8),
+        ] {
+            assert!(other.is_some());
+            assert!(!LinkWitness::unchanged(before, other));
+            assert!(!LinkWitness::unchanged(other, before));
+        }
+        for unknown in [
+            LinkWitness::known(space, None, 5),
+            LinkWitness::known(space, Some(Stamp { map: (u64::MAX, 3), ..stamp }), 5),
+            LinkWitness::known(space, Some(Stamp { map: (1, u64::MAX), ..stamp }), 5),
+            LinkWitness::known(space, Some(Stamp { contents: u64::MAX, ..stamp }), 5),
+            LinkWitness::known(space, Some(stamp), u64::MAX),
+        ] {
+            assert!(unknown.is_none());
+            assert!(!LinkWitness::unchanged(before, unknown));
+            assert!(!LinkWitness::unchanged(unknown, before));
+            assert!(!LinkWitness::unchanged(unknown, unknown));
         }
     }
 }

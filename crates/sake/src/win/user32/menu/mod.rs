@@ -821,3 +821,6 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
     words[19] = TEXT_HEIGHT.cast_unsigned();
     Ok(words.iter().flat_map(|word| word.to_le_bytes()).collect())
 }
+
+#[cfg(test)]
+mod tests;

@@ -4,33 +4,18 @@
 # - Kind::Pin の規則は全てここにあり、ここの規則は全て Kind::Pin。行を足して Pin を増やさない。
 # - 実装の行を文字列で切り出す道具 (accel::body・Report::keeps) を呼んでよいのは、ここにあるファイルだけ。
 # - Pin を型・API の変更・compile-fail の試験・構造の規則・試験の台帳 (docs/guards.toml) へ移したら、行を消す。
-atom-refs	crates/sake-lint/src/atom_refs.rs
-backing-reclaims	crates/sake-lint/src/reclaim.rs
 bench-hosts	crates/sake-lint/src/evidence.rs
 cold-entries	crates/sake-lint/src/cold.rs
 fast-path-code-set	crates/sake-lint/src/fast.rs
-fast-path-emitted	crates/sake-lint/src/fast.rs
-fast-path-observed	crates/sake-lint/src/fast.rs
-insert-menu	crates/sake-lint/src/insertmenu.rs
 jit-cache	crates/sake-lint/src/jit.rs
 jit-hot-path	crates/sake-lint/src/jit.rs
 jit-link	crates/sake-lint/src/link.rs
 measured-indices	crates/sake-lint/src/measured_indices.rs
-menu-by-command	crates/sake-lint/src/menuitems.rs
 menu-draw	crates/sake-lint/src/menudraw.rs
-menu-measured	crates/sake-lint/src/menus.rs
-minimize-keeps	crates/sake-lint/src/replay.rs
-no-pie	crates/sake-lint/src/no_pie.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
-query-scan	crates/sake-lint/src/query_scan.rs
-ready-kept	crates/sake-lint/src/ready.rs
-sections-rewait	crates/sake-lint/src/sections.rs
-session-tests	crates/sake-lint/src/session.rs
 ssa-atomic	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs
 sse-tier	crates/sake-lint/src/sse_tier.rs
-synth-chains	crates/sake-lint/src/evidence.rs
-trace-outputs	crates/sake-lint/src/outputs.rs
 translated-sees-all	crates/sake-lint/src/jit.rs
 v8-first-call	crates/sake-lint/src/first_call.rs
 x87-opcodes	crates/sake-lint/src/x87.rs
