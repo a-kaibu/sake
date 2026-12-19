@@ -147,6 +147,45 @@ mod node {
         assert_eq!(number(&fresh.metrics, "live_blocks"), 0);
     }
 
+    /// 一つのプロセスに node/sake.mjs の写しが二つあっても (性能のゲートの前後の比較は変更前のリポジトリの
+    /// sake.mjs も読み込む)、交互に作った freshBlocks のバイト列は全て違い、どれも Wasm の module として読める。
+    /// 写しごとに番号を数えると、変更前が変更後と同じバイト列を読み込み V8 の機械語を使い回して、変更前だけが
+    /// 速く測れる (前後の比較が変更の無い PR でも 1.15 を超えた)。
+    #[test]
+    fn two_copies_of_the_node_host_never_make_the_same_fresh_bytes() {
+        let host = repository().join("node/sake.mjs");
+        let script = r#"
+const [url] = process.argv.slice(1);
+const { Sake: A } = await import(url + "?copy=a");
+const { Sake: B } = await import(url + "?copy=b");
+if (A === B) throw new Error("写しが一つしか読み込まれていない");
+const empty = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+const seen = new Set();
+for (let round = 0; round < 64; round++) {
+  for (const Host of [A, B]) {
+    const out = Host.prototype.fresh.call({}, empty);
+    new WebAssembly.Module(out);
+    const key = Buffer.from(out).toString("hex");
+    if (seen.has(key)) throw new Error(`同じバイト列: ${key}`);
+    seen.add(key);
+  }
+}
+process.stdout.write(`${seen.size}
+`);
+"#;
+        let output = Command::new("node")
+            .args(["--input-type=module", "-e", script])
+            .arg(url(&host))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "128");
+    }
+
+    fn url(path: &Path) -> String {
+        format!("file://{}", path.display())
+    }
+
     /// 同じ Sake で翻訳した実行を繰り返しても、実行が終わるたびに module は全て JavaScript に
     /// 返り、次の実行は空いた番号を使い直す (V8 の module の数は実行の数につれて増えない)。
     #[test]
