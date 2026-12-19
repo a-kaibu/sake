@@ -2,11 +2,8 @@
   "repeat": 5,
   "ab": {
     "pairs": 9,
-    "max_ratio": 1.15,
-    "metrics": [
-      "run_ms",
-      "compile_ms"
-    ]
+    "runs": 3,
+    "max_ratio": 1.15
   },
   "speedups": [
     {
