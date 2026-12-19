@@ -128,6 +128,40 @@ jobs:
           TEST_SHARDS_RESULT: ${{ needs.test_shards.result }}
         run: python3 -I scripts/ci/test_shards.py verify "$RUNNER_TEMP/sake-test-results"
 
+  mutants_diff:
+    # PR の差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
+    # (scripts/ci/mutants.py diff)。全体の変異は週次 (weekly.yml) が回す。
+    name: mutants diff ${{ matrix.shard }}/8
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      CARGO_INCREMENTAL: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: 変異試験の道具
+        run: |
+          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          command -v z3 || sudo apt-get install -y --no-install-recommends z3
+          cargo nextest --version 2>/dev/null | grep -q '0\.9\.100' || cargo install --locked cargo-nextest --version 0.9.100
+          cargo mutants --version 2>/dev/null | grep -q '27\.1\.0' || cargo install --locked cargo-mutants --version 27.1.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: mutants-diff
+          cache-on-failure: true
+          save-if: false
+      - name: 差分の変異
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/ci/mutants.py diff "$BASE" ${{ matrix.shard }} 8
+
   kikizake:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

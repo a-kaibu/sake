@@ -10,7 +10,6 @@ pub(crate) const FUZZ_MANIFEST: &str = "fuzz/Cargo.toml";
 /// 変異試験の設定。
 pub(crate) const MUTANTS: &str = ".cargo/mutants.toml";
 /// 変異させる製品のコード。
-const PRODUCTS: [&str; 4] = ["crates/sake-cpu/src/**/*.rs", "crates/sake/src/**/*.rs", "crates/sake-wasm/src/**/*.rs", "crates/sake-ssa/src/**/*.rs"];
 /// 週次のジョブが走らせる段。
 const STEPS: [&str; 3] = ["run: scripts/ci/fuzz.sh ${{ matrix.target }}", "run: scripts/ci/mutants.sh ${{ matrix.shard }}", "run: scripts/ci/weekly-report.sh"];
 /// 変異試験の一つの shard。
@@ -67,7 +66,9 @@ pub fn weekly_checks(repo: &Repo, report: &mut Report) {
     }
     shard_manifest(repo, report);
     let mutants = repo.text(MUTANTS);
-    for product in PRODUCTS {
+    // 製品の crate (契約を求める範囲と同じ) は全て変異させる。
+    for prefix in crate::contract::SCOPE {
+        let product = format!("{prefix}**/*.rs");
         if !mutants.lines().any(|line| line.starts_with("examine_globs = ") && line.contains(&format!("\"{product}\""))) {
             report.add(MUTANTS, 1, format!("変異試験が {product} を変異させない (examine_globs)"));
         }
@@ -111,7 +112,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 7] = [
     |repo| repo.append(FUZZ_MANIFEST, "[[bin]]\nname = \"extra\"\npath = \"fuzz_targets/extra.rs\""),
     |repo| repo.edit(WEEKLY, |text| text.replace("run: scripts/ci/weekly-report.sh", "run: true")),
     |repo| repo.edit(WEEKLY, |text| text.replace("  schedule:\n", "  push:\n")),
-    |repo| repo.edit(MUTANTS, |text| text.replace(", \"crates/sake/src/**/*.rs\"", "")),
+    |repo| repo.edit(MUTANTS, |text| text.replace("\"crates/sake-guestmem/src/**/*.rs\", ", "")),
     |repo| repo.edit(WEEKLY, |text| text.replace(&["weekly-report.sh rep", "orts 16"].concat(), "weekly-report.sh reports 15")),
     |repo| repo.edit("scripts/ci/weekly-report.sh", |text| text.replace(&["[ -z \"$miss", "ing\" ] && "].concat(), "")),
 ];
