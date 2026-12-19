@@ -96,8 +96,8 @@ rounding-division	型	floor_div・ceil_div。符号つきの / を禁じるの�
 run-layers	型	run と session を別の crate にすれば ARCH001 が守る
 run-lifetime	意味	
 runtime-alone	型	crate の依存 (ARCH001) と同じ。ARCH001 へ畳める
+session-outputs	体裁	接続の試験の比べ方
 session-surface	型	sake::session の公開の型だけを見せる。内部の型を pub(crate) にすれば規則は要らない
-session-tests	意味	
 ssa-atomic	意味	
 ssa-ledger	意味	
 ssa-listed	型	listed! のマクロが一覧を作る。手書きの一覧を禁じるのは規則

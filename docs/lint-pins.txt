@@ -15,7 +15,6 @@ jit-link	crates/sake-lint/src/link.rs
 measured-indices	crates/sake-lint/src/measured_indices.rs
 menu-draw	crates/sake-lint/src/menudraw.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
-session-tests	crates/sake-lint/src/session.rs
 ssa-atomic	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs
 sse-tier	crates/sake-lint/src/sse_tier.rs
