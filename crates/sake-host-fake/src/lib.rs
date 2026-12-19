@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use super::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
-use crate::svc::audio::Ring;
-use crate::guest::{host_len, len64};
+use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use sake::svc::audio::Ring;
+use sake::guest::{host_len, len64};
 
 /// 取消の要求への応じ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

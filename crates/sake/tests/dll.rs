@@ -16,7 +16,7 @@ mod dll {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::pe::{Export, Feature, PeError, parse, parse_dll};
     use sake::run::{Library, Options, Outcome, Program, Reference, run_program};
     use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};

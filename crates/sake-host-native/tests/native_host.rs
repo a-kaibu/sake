@@ -15,7 +15,7 @@ mod native_host {
     use sake_harness::Scratch;
     use super::storage::creates;
     use sake_host_native::{NativeHost, millis};
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Change, Clock, Control, Create, HostPath, OpenHow, Ready, Storage, StorageError};
 
     /// 試験ごとの空のディレクトリ (落とすと消える)。中に `Data.TXT` (4 バイト) と `sub/` を置く。

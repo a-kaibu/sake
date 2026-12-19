@@ -3,7 +3,7 @@
 //! (guest/*.ja-golden、[`JapaneseGolden`]) とは 932 で比べる。
 
 use sake::end::{Detail, End};
-use sake::host::fake::{Behavior, FakeHost};
+use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{CodePage, Options, Program, Reference, run_program};
 use sake_testkit::JapaneseGolden;
 

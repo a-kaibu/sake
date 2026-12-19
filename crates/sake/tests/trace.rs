@@ -5,7 +5,7 @@
 use kome::{Budget, Duration, Limits};
 use proptest::prelude::*;
 use sake::end::End;
-use sake::host::fake::{Behavior, CancelPolicy, FakeHost, Timing};
+use sake_host_fake::{Behavior, CancelPolicy, FakeHost, Timing};
 use sake::host::StorageError;
 use sake::run::{Options, Outcome, Reference};
 use sake::trace::{self, Event, Keep, ReplayError, SoundKey, Trace, text};

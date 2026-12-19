@@ -17,7 +17,7 @@ mod defaults;
 mod acp {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake_testkit::{ACP, ACP_EXIT, ACP_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {

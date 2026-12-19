@@ -25,7 +25,7 @@ sake (ローダ・Windows Personality・サービス・ホスト・実行統括)
 - 副作用は注入する。ファイル・時計・コンソール・入力・音・画面は `sake::host` の trait
   (Storage・Clock・Console・Control・Speaker・Screen・Input) で渡し、他のコードは状態を値として
   引数で受ける。実ホスト (`host/native.rs`、sake-node の `host.rs`) だけが OS や JavaScript に触れ、
-  試験は偽のホスト (`host/fake.rs`) を渡すので、同じ実行を何本でも並べて走らせられる。
+  試験は偽のホスト (sake-host-fake) を渡すので、同じ実行を何本でも並べて走らせられる。
   ARCH002 は Path の問い合わせ (exists・metadata など)、外の関数の宣言、panic の hook も I/O と
   数え、ARCH004 は thread_local! とプロセスで共有する static を表のファイルにだけ許す。
 - 試験は並べて走っても互いを壊さない (ARCH006): 一時ディレクトリは `sake_harness::Scratch`

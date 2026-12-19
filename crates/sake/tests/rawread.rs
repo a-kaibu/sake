@@ -1,7 +1,7 @@
 //! i386 の msvcrt _read。実機で許可した数値と順を投影した出力を、四つの独立した実行と照合する。
 
 use sake::end::End;
-use sake::host::fake::Behavior;
+use sake_host_fake::Behavior;
 use sake::run::{Arguments, Options, Program};
 use sake_testkit::{RAWREAD, RAWREAD_EXIT, RAWREAD_GOLDEN};
 use sake_wasm::{TargetProfile, dispatch::Limits};

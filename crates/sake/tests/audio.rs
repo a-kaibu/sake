@@ -15,7 +15,7 @@ mod audio {
     use kome::Instant;
     use proptest::prelude::*;
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake::svc::audio::Ring;
     use sake::win::winmm::device::{Clock, Device, FormatError, Pcm};

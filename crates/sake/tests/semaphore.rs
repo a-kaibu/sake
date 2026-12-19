@@ -13,7 +13,7 @@ mod scenario;
 mod semaphore {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake_testkit::{SEMAPHORE, SEMAPHORE_EXIT, SEMAPHORE_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {

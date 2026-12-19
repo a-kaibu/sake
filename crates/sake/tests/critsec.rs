@@ -19,7 +19,7 @@ mod critsec {
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, Kernel32Case};
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::synth::{Arg, Call, Dll, program};
     use sake_testkit::{CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN};

@@ -1,7 +1,7 @@
 //! 縦断シナリオのゲストを既定の設定 (既定の ANSI コードページは 932) で動かす (acp.rs・mbcs.rs が使う)。
 
 use sake::end::End;
-use sake::host::fake::{Behavior, FakeHost};
+use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Options, Program, Reference, run_program};
 
 /// `program` を既定の設定 (既定の ANSI コードページは 932) で動かし、終了コード `exit` で終われば

@@ -154,7 +154,7 @@ pub enum Advanced<H: Host + 'static, X: Executor> {
 /// 進めると `Session` を手放すので、終わった実行を進める呼び出しはコンパイルで落ちる。
 ///
 /// ```compile_fail
-/// use sake::host::fake::{Behavior, FakeHost};
+/// use sake_host_fake::{Behavior, FakeHost};
 /// use sake::run::{Options, Reference};
 /// use sake::session::{Flow, Session, Slice, Started, Wait};
 ///
@@ -166,7 +166,7 @@ pub enum Advanced<H: Host + 'static, X: Executor> {
 /// 借りたホストでは始められない (手放したときに、開いたファイルがホストに残る)。
 ///
 /// ```compile_fail,E0597
-/// use sake::host::fake::{Behavior, FakeHost};
+/// use sake_host_fake::{Behavior, FakeHost};
 /// use sake::run::{Options, Reference};
 /// use sake::session::{Flow, Session};
 ///

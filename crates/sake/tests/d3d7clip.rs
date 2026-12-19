@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod d3d7clip {
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::{D3D7CLIP, D3D7CLIP_EXIT, D3D7CLIP_GOLDEN};
 

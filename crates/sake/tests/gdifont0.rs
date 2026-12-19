@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod gdifont0 {
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::{GDIFONT0, GDIFONT0_EXIT, GDIFONT0_GOLDEN};
 

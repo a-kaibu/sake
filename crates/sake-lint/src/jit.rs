@@ -229,7 +229,7 @@ pub(crate) const TRANSLATED_RS: &str = "crates/sake/tests/common/translate.rs";
 const TRANSLATED_TESTS: [&str; 2] = ["crates/sake/tests/translated.rs", "crates/sake/tests/translated_api.rs"];
 
 /// 偽のホスト。
-pub(crate) const FAKE_RS: &str = "crates/sake/src/host/fake.rs";
+pub(crate) const FAKE_RS: &str = "crates/sake-host-fake/src/lib.rs";
 
 /// 翻訳した実行の比較は、ホストから見えた全て (`FakeHost::seen`) を比べる。`seen` は偽のホストの
 /// 全ての欄を分けて読む (欄を足すと、扱うまでビルドが通らない)。

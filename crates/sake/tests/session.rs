@@ -22,7 +22,7 @@ mod session {
     use proptest::prelude::*;
     use super::gui_events::event;
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost, Timing};
+    use sake_host_fake::{Behavior, FakeHost, Timing};
     use sake::host::{Clock, InputEvent, Output, Storage};
     use sake::run::{Executor, Library, Options, Outcome, Program, Reference, Speakers, run, run_program};
     use sake::session::{Advanced, Ended, Flow, Pause, Refused, Requests, Session, Slice, Started, Wait};

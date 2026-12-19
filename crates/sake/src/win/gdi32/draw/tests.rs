@@ -126,13 +126,9 @@ fn window_copy_rows_match_pointwise() {
 #[test]
 fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
     use super::{PATCOPY, Rgb, fill_color_device, from_raw, rop3, to_raw};
-    use crate::host::fake::{Behavior, FakeHost};
-    use crate::run::{Delivery, Options, Program, Reference, Runtime};
     use crate::win::gdi32::{Bitmap, Device, Object};
 
-    let (_runtime, mut win) = Runtime::launch(
-        FakeHost::new(Behavior::default()), Reference, Program::exe(sake_testkit::DEVBITMAP), Options::default(), Delivery::Host,
-    ).ok().unwrap();
+    let mut gdi32 = Gdi::default();
     let mut seed = 0x4ace_513d_u32;
     let mut next = || {
         seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
@@ -143,8 +139,8 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
         let mut expected: Vec<_> = (0..layout.width().saturating_mul(layout.height()))
             .map(|_| from_raw(next(), Depth::Rgb32, &[]).unwrap()).collect();
         let device = Device { width: layout.width(), height: layout.height(), format: Format::Screen, pixels: expected.clone() };
-        let bitmap = win.gdi32.insert(Object::Bitmap(Bitmap::Device(device.clone()), None)).unwrap();
-        let untouched = win.gdi32.insert(Object::Bitmap(Bitmap::Device(device.clone()), None)).unwrap();
+        let bitmap = gdi32.insert(Object::Bitmap(Bitmap::Device(device.clone()), None)).unwrap();
+        let untouched = gdi32.insert(Object::Bitmap(Bitmap::Device(device.clone()), None)).unwrap();
         let pixels = Pixels::Device { bitmap, layout, format: Format::Screen };
         let coord = |x| i64::from(x % 31).saturating_sub(8);
 
@@ -163,7 +159,7 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
             let color = from_raw(raw, Depth::Rgb32, &[]).unwrap();
             for part in clip.map(|area| area.intersect(layout.bounds()).intersect(rect)) {
                 if !part.is_empty() {
-                    fill_color_device(&mut win.gdi32, &pixels, bitmap, part, color).unwrap();
+                    fill_color_device(&mut gdi32, &pixels, bitmap, part, color).unwrap();
                 }
             }
 
@@ -175,18 +171,18 @@ fn color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band() {
                     *old = from_raw(rop3(PATCOPY, raw, 0, prior), Depth::Rgb32, &[]).unwrap();
                 }
             }
-            assert_eq!(win.gdi32.device_mut(bitmap).unwrap().pixels, expected);
-            assert_eq!(win.gdi32.bitmap(untouched), Some(&Bitmap::Device(device.clone())));
+            assert_eq!(gdi32.device_mut(bitmap).unwrap().pixels, expected);
+            assert_eq!(gdi32.bitmap(untouched), Some(&Bitmap::Device(device.clone())));
         }
 
         // 不正な行と、正しい範囲でも末尾の画素が無い帯は、前の画素も書き換えない。
         let color = Rgb { red: 0xF1, green: 0x92, blue: 0x63 };
         let outside = Area { left: 0, top: 0, right: 1, bottom: i64::MAX };
-        assert!(fill_color_device(&mut win.gdi32, &pixels, bitmap, outside, color).is_err());
-        assert_eq!(win.gdi32.device_mut(bitmap).unwrap().pixels, expected);
+        assert!(fill_color_device(&mut gdi32, &pixels, bitmap, outside, color).is_err());
+        assert_eq!(gdi32.device_mut(bitmap).unwrap().pixels, expected);
         let _ = expected.pop();
-        let _ = win.gdi32.device_mut(bitmap).unwrap().pixels.pop();
-        assert!(fill_color_device(&mut win.gdi32, &pixels, bitmap, layout.bounds(), color).is_err());
-        assert_eq!(win.gdi32.device_mut(bitmap).unwrap().pixels, expected);
+        let _ = gdi32.device_mut(bitmap).unwrap().pixels.pop();
+        assert!(fill_color_device(&mut gdi32, &pixels, bitmap, layout.bounds(), color).is_err());
+        assert_eq!(gdi32.device_mut(bitmap).unwrap().pixels, expected);
     }
 }

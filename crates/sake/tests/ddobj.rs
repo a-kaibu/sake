@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod ddobj {
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::{DDOBJ, DDOBJ_EXIT, DDOBJ_GOLDEN};
 

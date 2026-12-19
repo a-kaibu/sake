@@ -151,7 +151,7 @@ fn the_counts_of_a_scenario_are_the_same_every_time() {
 /// 数えるホストで包んでも、実行の結果とホストから見えた全ては包まないときと同じ。
 #[test]
 fn a_tallied_host_runs_the_same_as_the_bare_host() {
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, Program, Reference, run_program};
     let make = || {
         let mut host = FakeHost::new(Behavior { chunk: Some(16), ..Behavior::default() });
