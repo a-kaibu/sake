@@ -152,7 +152,7 @@ impl Bar {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: [`BAR_BASE`] に、並べていれば [`BAR_LAID_OUT`]、非活性で描いていれば [`BAR_INACTIVE`] を足したもの @test(sake::menuicon menuicon::the_default_host_matches_windows)
+    /// - 後: [`BAR_BASE`] に、並べていれば [`BAR_LAID_OUT`]、非活性で描いていれば [`BAR_INACTIVE`] を足したもの @test(sake::guests menuicon::the_default_host_matches_windows)
     #[must_use]
     pub fn flags(self) -> u32 {
         BAR_BASE | if self.laid_out { BAR_LAID_OUT } else { 0 } | if self.inactive { BAR_INACTIVE } else { 0 }
@@ -175,7 +175,7 @@ impl Menus {
     /// # 契約
     /// - 前: なし
     /// - 拒む: ハンドルが尽きれば `None` で何も変えない
-    /// - 後: FIRST_MENU から STEP ずつの、前に返していないハンドル @test(sake::menu menu::the_default_host_matches_windows)
+    /// - 後: FIRST_MENU から STEP ずつの、前に返していないハンドル @test(sake::guests menu::the_default_host_matches_windows)
     /// - 変える: self.menus, self.next
     pub(super) fn insert(&mut self, menu: Menu) -> Option<u32> {
         let handle = if self.next == 0 { FIRST_MENU } else { self.next };
@@ -189,7 +189,7 @@ impl Menus {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メニューでないハンドルは `None`
-    /// - 後: 生きているメニューなら、その項目 @test(sake::menu menu::the_default_host_matches_windows)
+    /// - 後: 生きているメニューなら、その項目 @test(sake::guests menu::the_default_host_matches_windows)
     #[must_use]
     pub fn get(&self, handle: u32) -> Option<&Menu> {
         self.menus.get(&handle)
@@ -200,7 +200,7 @@ impl Menus {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メニューでないハンドルは `None`
-    /// - 後: メニューなら、範囲の中の位置の項目の行き先か、範囲の外 (負の位置も) の `None` @test(sake::menu menu::the_default_host_matches_windows)
+    /// - 後: メニューなら、範囲の中の位置の項目の行き先か、範囲の外 (負の位置も) の `None` @test(sake::guests menu::the_default_host_matches_windows)
     #[must_use]
     pub fn target(&self, handle: u32, position: u32) -> Option<Option<Target>> {
         let menu = self.menus.get(&handle)?;
@@ -213,7 +213,7 @@ impl Menus {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メニューでないハンドルは `None`
-    /// - 後: 見つかれば項目を持つメニューのハンドルと位置、無ければ `Some(None)` @test(sake::menustate menustate::the_default_host_matches_windows)
+    /// - 後: 見つかれば項目を持つメニューのハンドルと位置、無ければ `Some(None)` @test(sake::guests menustate::the_default_host_matches_windows)
     #[must_use]
     pub fn find_command(&self, handle: u32, id: u16) -> Option<Option<(u32, usize)>> {
         self.menus.get(&handle)?;
@@ -235,7 +235,7 @@ impl Menus {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メニューでないハンドルは `None`
-    /// - 後: 計っていない最上段の項目があれば `Some(true)` @test(sake::setmenuerr setmenuerr::the_default_host_matches_windows)
+    /// - 後: 計っていない最上段の項目があれば `Some(true)` @test(sake::guests setmenuerr::the_default_host_matches_windows)
     #[must_use]
     pub fn unmeasured(&self, handle: u32) -> Option<bool> {
         Some(self.menus.get(&handle)?.items.iter().any(|item| !item.measured))
@@ -246,7 +246,7 @@ impl Menus {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メニューでないハンドルは `None`
-    /// - 後: 生きているメニュー @test(sake::setmenu setmenu::the_default_host_matches_windows)
+    /// - 後: 生きているメニュー @test(sake::guests setmenu::the_default_host_matches_windows)
     /// - 変える: self.menus
     pub fn get_mut(&mut self, handle: u32) -> Option<&mut Menu> {
         self.menus.get_mut(&handle)
@@ -257,7 +257,7 @@ impl Menus {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メニューでないハンドルと範囲の外の位置は `None`
-    /// - 後: その項目 @test(sake::menustate menustate::the_default_host_matches_windows)
+    /// - 後: その項目 @test(sake::guests menustate::the_default_host_matches_windows)
     /// - 変える: self.menus
     pub fn item_mut(&mut self, handle: u32, index: usize) -> Option<&mut Item> {
         self.menus.get_mut(&handle)?.items.get_mut(index)
@@ -268,7 +268,7 @@ impl Menus {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メニューでないハンドルは `None` で何も変えない
-    /// - 後: 位置が項目の数より小さければその前に、他は最後に項目を足して `Some(())` @test(sake::insertmenu insertmenu::the_default_host_matches_windows)
+    /// - 後: 位置が項目の数より小さければその前に、他は最後に項目を足して `Some(())` @test(sake::guests insertmenu::the_default_host_matches_windows)
     /// - 変える: self.menus
     pub fn insert_item(&mut self, handle: u32, index: usize, item: Item) -> Option<()> {
         let menu = self.menus.get_mut(&handle)?;
@@ -298,7 +298,7 @@ impl Menus {
     /// # 契約
     /// - 前: なし
     /// - 拒む: メニューでないハンドルは `None`
-    /// - 後: 範囲の内の位置なら項目を消し (サブメニューも壊して) `Some(true)`、範囲の外なら何も変えずに `Some(false)` @test(sake::killmenu killmenu::the_default_host_matches_windows)
+    /// - 後: 範囲の内の位置なら項目を消し (サブメニューも壊して) `Some(true)`、範囲の外なら何も変えずに `Some(false)` @test(sake::guests killmenu::the_default_host_matches_windows)
     /// - 変える: self.menus
     pub fn delete_position(&mut self, handle: u32, index: usize) -> Option<bool> {
         let menu = self.menus.get_mut(&handle)?;
@@ -316,7 +316,7 @@ impl Menus {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `handle` と、そこから辿れるサブメニューを全て忘れる。無いハンドルは何もしない @test(sake::menu menu::the_default_host_matches_windows)
+    /// - 後: `handle` と、そこから辿れるサブメニューを全て忘れる。無いハンドルは何もしない @test(sake::guests menu::the_default_host_matches_windows)
     /// - 変える: self.menus
     pub fn destroy(&mut self, handle: u32) {
         let mut pending = vec![handle];
@@ -352,7 +352,7 @@ impl Reader<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 資源の終わりを越えれば `End`
-    /// - 後: 次の 16 ビット (little endian) @test(sake::menu menu::the_default_host_matches_windows)
+    /// - 後: 次の 16 ビット (little endian) @test(sake::guests menu::the_default_host_matches_windows)
     /// - 変える: self.at
     /// - 失敗: 何も変えない
     fn word(&mut self) -> Result<u16, End> {
@@ -367,7 +367,7 @@ impl Reader<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 終わりの 0 の前に資源が尽きれば `End`
-    /// - 後: 終わりの 0 を除いた名前 @test(sake::menu menu::the_default_host_matches_windows)
+    /// - 後: 終わりの 0 を除いた名前 @test(sake::guests menu::the_default_host_matches_windows)
     /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 名前の途中で止まる
     fn text(&mut self) -> Result<Vec<u16>, End> {
@@ -385,7 +385,7 @@ impl Reader<'_> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: LoadMenuA の壊れたメニューの資源の `End` @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: LoadMenuA の壊れたメニューの資源の `End` @test(sake::guests menu::the_default_host_matches_windows)
 fn broken() -> End {
     unsupported("LoadMenuA", User32Case::BrokenMenuResource)
 }
@@ -395,7 +395,7 @@ fn broken() -> End {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 壊れた資源、測っていない項目の印 (MF_GRAYED・MF_CHECKED・MF_POPUP・MF_END の他)、名前の空の項目 (区切り)、項目の無い段、[`DEPTH_LIMIT`] より深い入れ子、ハンドルが尽きれば `End`
-/// - 後: 段の項目 (サブメニューは先に作ったハンドル) のメニューのハンドル @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: 段の項目 (サブメニューは先に作ったハンドル) のメニューのハンドル @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: menus, reader.at
 /// - 失敗: 変えうる menus, reader.at — 入れ子のサブメニューを作った後で止まる
 fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32, End> {
@@ -431,7 +431,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`resource_key`]・[`table_bytes`]・[`parse`] の拒むもの、拡張の形 (版か見出しの大きさが 0 でない) の資源なら `End`
-/// - 後: モジュールが NULL なら実行ファイル。在るメニューは新しいメニュー (サブメニューも新しく作る) のハンドルを返し、最後のエラーは変えない。無いメニューは NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: モジュールが NULL なら実行ファイル。在るメニューは新しいメニュー (サブメニューも新しく作る) のハンドルを返し、最後のエラーは変えない。無いメニューは NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前と内容を読むか、サブメニューを作るか、最後のエラーを書く途中で止まる
 fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
@@ -455,7 +455,7 @@ fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
-/// - 後: メニューなら項目の数 (最後のエラーは変えない)。他は ERROR_INVALID_MENU_HANDLE で -1 @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: メニューなら項目の数 (最後のエラーは変えない)。他は ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<Reply, End> {
@@ -468,7 +468,7 @@ fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<R
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
-/// - 後: その位置の項目がサブメニューならそのハンドル。サブメニューでない項目と範囲の外 (負も) は NULL (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で NULL @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: その位置の項目がサブメニューならそのハンドル。サブメニューでない項目と範囲の外 (負も) は NULL (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で NULL @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
@@ -482,7 +482,7 @@ fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: 負の位置、kome の失敗なら `End`
-/// - 後: その位置の項目の番号。サブメニューの項目は -1 (最後のエラーは変えない)。範囲の外は ERROR_INVALID_PARAMETER で -1。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: その位置の項目の番号。サブメニューの項目は -1 (最後のエラーは変えない)。範囲の外は ERROR_INVALID_PARAMETER で -1。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
@@ -500,7 +500,7 @@ fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -
 /// # 契約
 /// - 前: なし
 /// - 拒む: 無いウィンドウ、ウィンドウのメニューでないメニュー、まだ並べていないメニューの行、範囲の外の項目なら `End`
-/// - 後: 最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: 最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -529,7 +529,7 @@ fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (u3
 /// # 契約
 /// - 前: なし
 /// - 拒む: 表に無い文字 (幅を測っていない文字) があれば `End`
-/// - 後: 文字ごとの幅の和 @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: 文字ごとの幅の和 @test(sake::guests menu::the_default_host_matches_windows)
 pub fn text_width(text: &[u16]) -> Result<i32, End> {
     let mut width: i32 = 0;
     for unit in text {
@@ -547,7 +547,7 @@ pub fn text_width(text: &[u16]) -> Result<i32, End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: メニューでない、項目が無い、[`text_width`] の拒む名前なら `End`
-/// - 後: 位置の順の各項目の (文字の幅の和、項目の幅) @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: 位置の順の各項目の (文字の幅の和、項目の幅) @test(sake::guests menu::the_default_host_matches_windows)
 fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i32)>, End> {
     let menu = ctx.dll().menus.get(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     if menu.items.is_empty() {
@@ -566,7 +566,7 @@ fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i32)>, End> 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 行の初めの項目が一つで行に収まらなければ `End`
-/// - 後: 各項目の長方形と、メニューの行の全体の高さ (行の数 × ITEM_HEIGHT + 1)。項目は右が `right - WRAP_ROOM` を越えれば次の行の左へ移る @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: 各項目の長方形と、メニューの行の全体の高さ (行の数 × ITEM_HEIGHT + 1)。項目は右が `right - WRAP_ROOM` を越えれば次の行の左へ移る @test(sake::guests menu::the_default_host_matches_windows)
 pub fn layout(widths: &[i32], left: i32, top: i32, right: i32) -> Result<(Vec<Rect>, i32), End> {
     let limit = right.saturating_sub(WRAP_ROOM);
     let mut rects = Vec::with_capacity(widths.len());
@@ -620,7 +620,7 @@ impl Measure {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: UAHMENU は {メニュー, DC, 旗}。UAHMEASUREMENUITEM は 23 語 (0: ODT_MENU、2: 項目、4: 高さ 16、6: メニュー、7: DC、8: 旗、9: 位置、他は 0) と、既定の処理の後 (3: 項目の幅、4: ITEM_HEIGHT、12・13: 文字の幅と TEXT_HEIGHT) @test(sake::menu menu::the_default_host_matches_windows)
+    /// - 後: UAHMENU は {メニュー, DC, 旗}。UAHMEASUREMENUITEM は 23 語 (0: ODT_MENU、2: 項目、4: 高さ 16、6: メニュー、7: DC、8: 旗、9: 位置、他は 0) と、既定の処理の後 (3: 項目の幅、4: ITEM_HEIGHT、12・13: 文字の幅と TEXT_HEIGHT) @test(sake::guests menu::the_default_host_matches_windows)
     #[must_use]
     pub fn bytes(self) -> (Vec<u8>, Option<Vec<u8>>) {
         let flat = |words: &[u32]| words.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>();
@@ -647,7 +647,7 @@ impl Measure {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 3 に項目の幅 (`text` + ITEM_PAD)、4 に ITEM_HEIGHT、12 に `text`、13 に TEXT_HEIGHT @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: 3 に項目の幅 (`text` + ITEM_PAD)、4 に ITEM_HEIGHT、12 に `text`、13 に TEXT_HEIGHT @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: words
 fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
     words[3] = text.saturating_add(ITEM_PAD).cast_unsigned();
@@ -662,7 +662,7 @@ fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 /// - 前: なし
 /// - 拒む: メニューでない、範囲の外の位置、[`text_width`] の拒む名前なら `End`
 /// - 後: 項目の幅と高さと文字の大きさを書き、最後のエラーを 0 にして (Windows 実機 guest/menuicon.golden: 次の
-///   WM_UAHMEASUREMENUITEM に入るときに 0) 0。読み書きできなければ access violation @test(sake::menu menu::the_default_host_matches_windows) @test(sake::menuicon menuicon::the_default_host_matches_windows)
+///   WM_UAHMEASUREMENUITEM に入るときに 0) 0。読み書きできなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書いた後で最後のエラーを書く途中で止まる
 pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Reply, End> {
@@ -702,7 +702,7 @@ pub struct Placing {
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`widths`] の拒むメニュー、灰色の最上段の項目、DC を作れない、列を処理できなければ `End`
-/// - 後: 計る DC を作り、WM_UAHINITMENU (今のメニューの旗。答えが 1 でなければ拒む) と、メニューを並べたことにした後の旗で、まだ計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (手続きが既定の処理と違う中身を返せば拒む) を位置の順に送る列を始め、最上段の項目を全て計ったことにする @test(sake::menu menu::the_default_host_matches_windows) @test(sake::setmenu setmenu::the_default_host_matches_windows)
+/// - 後: 計る DC を作り、WM_UAHINITMENU (今のメニューの旗。答えが 1 でなければ拒む) と、メニューを並べたことにした後の旗で、まだ計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (手続きが既定の処理と違う中身を返せば拒む) を位置の順に送る列を始め、最上段の項目を全て計ったことにする @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 /// - 順序: WM_UAHINITMENU → 位置の順の WM_UAHMEASUREMENUITEM → 並べて長方形を書く
@@ -743,7 +743,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
 /// # 契約
 /// - 前: なし
 /// - 拒む: ウィンドウかメニューが無い、[`widths`]・[`layout`] の拒むもの、様式の枠を測っていなければ `End`
-/// - 後: 計った DC を消し、行に並べた項目をウィンドウに覚え、渡された長方形を枠とメニューの行だけ縮めて書いて 0。書けなければ access violation @test(sake::menu menu::the_default_host_matches_windows)
+/// - 後: 計った DC を消し、行に並べた項目をウィンドウに覚え、渡された長方形を枠とメニューの行だけ縮めて書いて 0。書けなければ access violation @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Reply, End> {
@@ -766,7 +766,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: ウィンドウかメニューの行が無い、壊したメニューなら `End`
-/// - 後: ウィンドウの並べたメニューの行と、そのメニュー @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 後: ウィンドウの並べたメニューの行と、そのメニュー @test(sake::guests showframed::the_default_host_matches_windows)
 fn drawn_bar<'a>(ctx: &'a Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(&'a WindowMenu, &'a Menu), End> {
     let placed = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).ok_or(unsupported(DRAW, User32Case::DrawWithoutMenuBar))?;
     let menu = ctx.dll().menus.get(placed.handle).ok_or(unsupported(DRAW, User32Case::DrawDestroyedMenuBar))?;
@@ -780,7 +780,7 @@ fn drawn_bar<'a>(ctx: &'a Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(&'a WindowMe
 /// # 契約
 /// - 前: なし
 /// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、印のある最上段の項目、灰色の最上段の項目なら `End`
-/// - 後: 上の順の段 @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 後: 上の順の段 @test(sake::guests showframed::the_default_host_matches_windows)
 pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) -> Result<Vec<Step>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
     if placed.items.len() != menu.items.len() {
@@ -811,7 +811,7 @@ pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) ->
 /// # 契約
 /// - 前: なし
 /// - 拒む: ウィンドウかメニューの行が無ければ `End`
-/// - 後: ウィンドウのメニューと `dc` と今の旗の 3 語 @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 後: ウィンドウのメニューと `dc` と今の旗の 3 語 @test(sake::guests showframed::the_default_host_matches_windows)
 pub(super) fn draw_menu_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
     Ok([placed.handle, dc.0, menu.bar.flags()].iter().flat_map(|word| word.to_le_bytes()).collect())
@@ -825,7 +825,7 @@ pub(super) fn draw_menu_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> 
 /// # 契約
 /// - 前: なし
 /// - 拒む: ウィンドウかメニューの行が無い、範囲の外の位置、[`text_width`] の拒む名前なら `End`
-/// - 後: 上の 29 語 @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 後: 上の 29 語 @test(sake::guests showframed::the_default_host_matches_windows)
 pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32, dc: Hgdi) -> Result<Vec<u8>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
     let index = usize::try_from(position).map_err(|_| unsupported(DRAW, User32Case::DrawItemOutOfRange))?;

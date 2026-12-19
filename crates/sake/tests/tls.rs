@@ -22,11 +22,6 @@ mod tls {
         super::scenario::matches_windows(TLS, TLS_GOLDEN, TLS_EXIT, behavior)
     }
 
-    #[test]
-    fn the_default_host_matches_windows() {
-        assert_eq!(matches_windows(Behavior::default()), Ok(()));
-    }
-
     proptest! {
         #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
 

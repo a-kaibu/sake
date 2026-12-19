@@ -115,7 +115,7 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
 /// # 契約
 /// - 前: なし
 /// - 拒む: 並びを作れない大きさなら `End` (内部の不変条件の違反)
-/// - 後: ビットマップのハンドル、32 ビットの上から下への並び、形式 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+/// - 後: ビットマップのハンドル、32 ビットの上から下への並び、形式 @test(sake::guests devbitmap::the_default_host_matches_windows)
 fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
     let height = device.height.cast_signed().checked_neg().ok_or(state("装置のビットマップの高さ"))?;
     let layout = Layout::new(device.width.cast_signed(), height, Depth::Rgb32).ok_or(state("装置のビットマップの並び"))?;
@@ -177,7 +177,7 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC が装置のビットマップを選んでいなければ `None`
-/// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+/// - 後: ビットマップのハンドルと、点が面と clip の中ならその画素の番号 @test(sake::guests devbitmap::the_default_host_matches_windows)
 fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(Hgdi, Option<usize>)> {
     let dc = ctx.dll().dc_ref(Hgdi(handle))?;
     let bitmap = dc.bitmap()?;

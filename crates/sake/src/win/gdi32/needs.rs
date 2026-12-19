@@ -18,7 +18,7 @@ use super::surface::Layout;
 /// # 契約
 /// - 前: なし
 /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
-/// - 後: 確保した 0 の領域の先頭 @test(sake::gdibits gdibits::the_gdibits_scenario_matches_windows)
+/// - 後: 確保した 0 の領域の先頭 @test(sake::guests gdibits::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保する途中で止まる
 pub(super) fn allocate_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, len: u32) -> Result<Va, End> {
@@ -31,7 +31,7 @@ pub(super) fn allocate_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, len: u32) -> Result<
 /// # 契約
 /// - 前: `base` は [`allocate_dib_bits`] の領域の先頭 @caller
 /// - 拒む: 返せなければ `End`
-/// - 後: 領域が無い @test(sake::gdibits gdibits::the_gdibits_scenario_matches_windows)
+/// - 後: 領域が無い @test(sake::guests gdibits::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 返す途中で止まる
 pub(super) fn release_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, base: Va) -> Result<(), End> {
@@ -86,7 +86,7 @@ pub(super) fn draw_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, layout: Layout
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: ウィンドウがあり `draw` が真なら描いた印を付けて真、それ以外は偽 @test(sake::gdistretch gdistretch::the_gdistretch_scenario_matches_windows)
+/// - 後: ウィンドウがあり `draw` が真なら描いた印を付けて真、それ以外は偽 @test(sake::guests gdistretch::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn try_draw_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: impl FnOnce(&mut Vec<u8>) -> bool) -> bool {

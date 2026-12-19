@@ -474,7 +474,7 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
-/// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`draw_line` に従う
 pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {

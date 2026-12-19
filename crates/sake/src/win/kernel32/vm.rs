@@ -209,7 +209,7 @@ impl Origin {
     /// # 契約
     /// - 前: なし
     /// - 拒む: Windows と形の違う確保なら、扱わない場合の名前
-    /// - 後: VirtualAlloc、音のバッファとスタックは MEM_PRIVATE、イメージは MEM_IMAGE @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 後: VirtualAlloc、音のバッファとスタックは MEM_PRIVATE、イメージは MEM_IMAGE @test(sake::guests vquery::the_default_host_matches_windows)
     const fn query_type(self) -> Shape {
         match self {
             Origin::Virtual | Origin::SoundBuffer | Origin::Stack => Shape::Same(MEM_PRIVATE),
@@ -271,7 +271,7 @@ impl BasicInfo {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 七つの 32 ビットの欄をこの順にリトルエンディアンで並べた 28 バイト @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 後: 七つの 32 ビットの欄をこの順にリトルエンディアンで並べた 28 バイト @test(sake::guests vquery::the_default_host_matches_windows)
     #[must_use]
     pub fn bytes(self) -> [u8; 28] {
         let fields = [self.base, self.allocation, self.allocation_protect, self.size, self.state, self.protect, self.kind];
@@ -406,7 +406,7 @@ impl Windows {
     /// # 契約
     /// - 前: `len` はページの倍数 @caller
     /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
-    /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env — 確定の途中で止まる
     pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
@@ -437,7 +437,7 @@ impl Windows {
     /// # 契約
     /// - 前: `placed` は `load::place` が `len` バイトのイメージを置いた結果 @caller
     /// - 拒む: 長さ 0 なら `End`
-    /// - 後: イメージを確保として記録し、書き換えたページを覚える @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 後: イメージを確保として記録し、書き換えたページを覚える @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 変える: self.kernel32, self.core
     /// - 失敗: 何も変えない
     pub(in crate::win) fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
@@ -454,8 +454,8 @@ impl Windows {
     /// - 拒む: Windows と形の違う確保 (ヒープなど)、イメージの書き込めるページ、sake の境界の入口や
     ///   システムの範囲、または並びを読めなければ `End`
     /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
-    ///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::vquery vquery::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない @test(sake::vquery vquery::any_working_host_matches_windows)
+    ///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::guests vquery::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::guests vquery::any_working_host_matches_windows)
     pub fn virtual_query(&self, env: &Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
         let unsupported = |case: Kernel32Case| End::Unsupported(Unsupported::Api { api: API_QUERY, case: case.into() });
         let page = align_down(addr, PAGE);
@@ -507,7 +507,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 先頭か並びの中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
-    /// - 後: 先頭のページの状態 (確定ならその見え方) と、同じ状態と見え方が続くバイト数 @test(sake::vquery vquery::the_default_host_matches_windows) @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 後: 先頭のページの状態 (確定ならその見え方) と、同じ状態と見え方が続くバイト数 @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<Shown>, u32), End> {
         let (head, mut at) = self.mapping_run(env, pages.first, pages.end)?;
@@ -527,7 +527,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
-    /// - 後: 確定していればその見え方 (予約だけなら `None`) と、マッピングの終わり・写しかどうかの変わり目・`end` の最も小さいもの @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 後: 確定していればその見え方 (予約だけなら `None`) と、マッピングの終わり・写しかどうかの変わり目・`end` の最も小さいもの @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
     fn mapping_run(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<Shown>, u32), End> {
         match self.mapping_span(env, at, end)? {
@@ -684,9 +684,9 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 扱わない権限か確保なら `End`
-    /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域の中で確定していれば権限を変えて前の権限。違えば INVALID_ADDRESS @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域の中で確定していれば権限を変えて前の権限。違えば INVALID_ADDRESS @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 変える: env
-    /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::vquery vquery::the_default_host_matches_windows)
+    /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
     pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
         const API: &str = "VirtualProtect";
         let page_protect = match protect(protect_value) {

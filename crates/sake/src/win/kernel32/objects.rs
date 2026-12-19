@@ -66,7 +66,7 @@ impl Name {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない名前、MAX_PATH を超える名前、バックスラッシュを含む名前 (名前空間) は `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: NULL・空・名前 @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+/// - 後: NULL・空・名前 @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(in crate::win) fn read_name(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, name: u32) -> Result<Name, End> {
@@ -114,7 +114,7 @@ impl Objects {
     /// # 契約
     /// - 前: なし
     /// - 拒む: なし
-    /// - 後: 名前の表にあればそのオブジェクト (種類つき)、無ければ None @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+    /// - 後: 名前の表にあればそのオブジェクト (種類つき)、無ければ None @test(sake::guests namedmutex::the_default_host_matches_windows)
     /// - 変える: なし
     /// - 失敗: 何も変えない
     pub(in crate::win) fn find(&self, name: &ObjectName) -> Option<Shared> {
@@ -126,7 +126,7 @@ impl Objects {
     /// # 契約
     /// - 前: `object` の最初のハンドルは表に入れた、`name` は名前の表に無い @caller
     /// - 拒む: `object` か `name` が既にあれば `state` の失敗
-    /// - 後: ハンドルの数は 1 で、名前があれば名前から `object` を引ける @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+    /// - 後: ハンドルの数は 1 で、名前があれば名前から `object` を引ける @test(sake::guests namedmutex::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
     pub(in crate::win) fn insert(&mut self, object: Shared, name: Option<ObjectName>) -> Result<(), End> {
@@ -149,7 +149,7 @@ impl Objects {
     /// # 契約
     /// - 前: `object` の新しいハンドルを表に入れた @caller
     /// - 拒む: 登録が無いか、ハンドルの数が溢れれば `state` の失敗
-    /// - 後: ハンドルの数が一つ増える @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+    /// - 後: ハンドルの数が一つ増える @test(sake::guests namedmutex::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
     pub(in crate::win) fn opened(&mut self, object: Shared) -> Result<(), End> {
@@ -163,7 +163,7 @@ impl Objects {
     /// # 契約
     /// - 前: `object` のハンドルは表から外した @caller
     /// - 拒む: 登録が無いか、数が 0 なら `state` の失敗
-    /// - 後: ハンドルの数が一つ減る。0 になれば登録と名前が無くなって `Last`、他は `Open` @test(sake::namedmutex namedmutex::the_default_host_matches_windows) @test(sake::mutex mutex::the_default_host_matches_windows)
+    /// - 後: ハンドルの数が一つ減る。0 になれば登録と名前が無くなって `Last`、他は `Open` @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests mutex::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
     pub(in crate::win) fn closed(&mut self, object: Shared) -> Result<Closed, End> {

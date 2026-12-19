@@ -171,7 +171,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
 /// # 契約
 /// - 前: `hwnd` は呼んだスレッドの枠つきのウィンドウ @caller
 /// - 拒む: SW_SHOWDEFAULT の他、見えるウィンドウ、メニューの行の無いウィンドウ、WM_SIZE と WM_MOVE を送った後のウィンドウ、他のアプリが前面でないか活性のウィンドウがあるとき、kome の失敗なら `End`
-/// - 後: WM_DWMNCRENDERINGCHANGED を投函し、上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::showframed showframed::the_default_host_matches_windows)
+/// - 後: WM_DWMNCRENDERINGCHANGED を投函し、上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 投函するか WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Result<Reply, End> {

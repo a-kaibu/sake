@@ -54,7 +54,7 @@ impl Resources {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: (種類、何かの名前) の資源が在れば真 @test(sake::findres findres::the_default_host_matches_windows)
+    /// - 後: (種類、何かの名前) の資源が在れば真 @test(sake::guests findres::the_default_host_matches_windows)
     #[must_use]
     pub fn has_kind(&self, kind: &Key) -> bool {
         self.entries.keys().any(|(each, _)| each == kind)

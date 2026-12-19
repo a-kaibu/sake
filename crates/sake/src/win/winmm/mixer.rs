@@ -131,7 +131,7 @@ impl Line {
     /// # 契約
     /// - 前: なし
     /// - 拒む: なし
-    /// - 後: 数の欄 (0)、短い名前と 0 (40)、名前と 0 (56)、Target の 4 語 (120)、szPname と 0 (136) @test(sake::mixer mixer::the_default_host_matches_windows)
+    /// - 後: 数の欄 (0)、短い名前と 0 (40)、名前と 0 (56)、Target の 4 語 (120)、szPname と 0 (136) @test(sake::guests mixer::the_default_host_matches_windows)
     /// - 変える: なし
     fn parts(&self) -> Vec<(u32, Vec<u8>)> {
         vec![(0, bytes(&self.words)), (40, named(self.short)), (56, named(self.name)), (120, bytes(&self.target)), (136, named(self.pname))]
@@ -144,7 +144,7 @@ impl Control {
     /// # 契約
     /// - 前: なし
     /// - 拒む: なし
-    /// - 後: 数の欄 (0)、短い名前と 0 (20)、名前と 0 (36)、Bounds と Metrics (100) @test(sake::mixer mixer::the_default_host_matches_windows)
+    /// - 後: 数の欄 (0)、短い名前と 0 (20)、名前と 0 (36)、Bounds と Metrics (100) @test(sake::guests mixer::the_default_host_matches_windows)
     /// - 変える: なし
     fn parts(&self) -> Vec<(u32, Vec<u8>)> {
         let mut tail = bytes(&self.bounds);
@@ -158,7 +158,7 @@ impl Control {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 各語の 4 バイトを順に並べたもの @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 各語の 4 バイトを順に並べたもの @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: なし
 fn bytes(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
@@ -169,7 +169,7 @@ fn bytes(words: &[u32]) -> Vec<u8> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 名前のバイトと 0 @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 名前のバイトと 0 @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: なし
 fn named(text: &[u8]) -> Vec<u8> {
     let mut out = text.to_vec();
@@ -182,7 +182,7 @@ fn named(text: &[u8]) -> Vec<u8> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: wMid と wPid、vDriverVersion、32 バイトの szPname、fdwSupport、cDestinations @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: wMid と wPid、vDriverVersion、32 バイトの szPname、fdwSupport、cDestinations @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: なし
 fn caps_bytes() -> Vec<u8> {
     let caps = &MIXER_CAPS;
@@ -199,7 +199,7 @@ fn caps_bytes() -> Vec<u8> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 源の線なら `true`、行き先の線なら `false` @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 源の線なら `true`、行き先の線なら `false` @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: なし
 fn is_source(line: &Line) -> bool {
     line.words[LINE_FLAGS_AT] & LINE_SOURCE != 0
@@ -210,7 +210,7 @@ fn is_source(line: &Line) -> bool {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 表のどれかの線の、dwControlID が `id` のコントロール。無ければ `None` @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 表のどれかの線の、dwControlID が `id` のコントロール。無ければ `None` @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: なし
 fn control(id: u32) -> Option<&'static Control> {
     MIXER_LINES.iter().flat_map(|line| line.controls).find(|control| control.words[CONTROL_ID_AT] == id)
@@ -237,7 +237,7 @@ impl Mixers {
     /// # 契約
     /// - 前: なし
     /// - 拒む: なし
-    /// - 後: ゲストが変えた値、変えていなければ表の初めの値 @test(sake::mixer mixer::the_default_host_matches_windows)
+    /// - 後: ゲストが変えた値、変えていなければ表の初めの値 @test(sake::guests mixer::the_default_host_matches_windows)
     /// - 変える: なし
     fn value(&self, control: &Control) -> u32 {
         self.values.get(&control.words[CONTROL_ID_AT]).copied().unwrap_or(control.value)
@@ -249,7 +249,7 @@ impl Mixers {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 音の装置の無い機械 (Windows 実機で測っていない) は `Unsupported`
-/// - 後: 仮想の音の装置がある @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 仮想の音の装置がある @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: なし
 fn speakers(winmm: &Winmm, api: &'static str) -> Result<(), End> {
     match winmm.speakers {
@@ -263,7 +263,7 @@ fn speakers(winmm: &Winmm, api: &'static str) -> Result<(), End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 開いていないハンドルか装置の番号 (Windows 実機で測っていない) は `Unsupported`
-/// - 後: 開いている HMIXER @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 開いている HMIXER @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: なし
 fn opened(winmm: &Winmm, api: &'static str, mixer: u32) -> Result<(), End> {
     if winmm.mixers.open.contains(&mixer) {
@@ -293,7 +293,7 @@ fn write_parts(process: ProcessId, env: &mut Env<'_>, addr: u32, parts: &[(u32, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 音の装置の無い機械は `Unsupported`
-/// - 後: 1 (仮想の装置のミキサー一つ)。プロセスで初めての呼び出しだけが最後のエラーを 0 にする @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 1 (仮想の装置のミキサー一つ)。プロセスで初めての呼び出しだけが最後のエラーを 0 にする @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn mixer_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
@@ -308,7 +308,7 @@ fn mixer_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End
 /// # 契約
 /// - 前: なし
 /// - 拒む: 音の装置の無い機械、通知や MIXER_OBJECTF の指定、NULL か書けない出力先は `Unsupported`
-/// - 後: 装置の番号が 0 でなければ MMSYSERR_BADDEVICEID (最後のエラーは変えない)。0 なら新しい HMIXER を書いて MMSYSERR_NOERROR。プロセスで初めての成功だけが最後のエラーを 0 にする @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 装置の番号が 0 でなければ MMSYSERR_BADDEVICEID (最後のエラーは変えない)。0 なら新しい HMIXER を書いて MMSYSERR_NOERROR。プロセスで初めての成功だけが最後のエラーを 0 にする @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — HMIXER の値を使い切れば `End`
 fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -343,7 +343,7 @@ fn mixer_open(ctx: &mut Ctx<'_, '_, Winmm>, (out, id, callback, instance, flags)
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 開いている HMIXER なら閉じて MMSYSERR_NOERROR、他は MMSYSERR_INVALHANDLE。最後のエラーは変えない @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 開いている HMIXER なら閉じて MMSYSERR_NOERROR、他は MMSYSERR_INVALHANDLE。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 fn mixer_close(ctx: &mut Ctx<'_, '_, Winmm>, (mixer,): (u32,)) -> Result<Reply, End> {
@@ -356,7 +356,7 @@ fn mixer_close(ctx: &mut Ctx<'_, '_, Winmm>, (mixer,): (u32,)) -> Result<Reply, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 音の装置の無い機械、0 でも開いている HMIXER でもない番号、48 と 4 以外の大きさ、書けない入れ物は `Unsupported`
-/// - 後: MIXERCAPSA の初めの「大きさ」バイトを書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: MIXERCAPSA の初めの「大きさ」バイトを書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (u32, u32, u32)) -> Result<Reply, End> {
@@ -380,7 +380,7 @@ fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (u32, u3
 /// # 契約
 /// - 前: なし
 /// - 拒む: 開いていない HMIXER、読めないか大きさが 168 でない MIXERLINEA、無い行き先の源、測っていない引き方、書けない入れ物は `Unsupported`
-/// - 後: 引き方 (行き先・源・線の番号) で表の線を探し、あればその MIXERLINEA を書いて MMSYSERR_NOERROR (行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない) @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 引き方 (行き先・源・線の番号) で表の線を探し、あればその MIXERLINEA を書いて MMSYSERR_NOERROR (行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない) @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {
@@ -415,7 +415,7 @@ fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u3
 /// # 契約
 /// - 前: なし
 /// - 拒む: 開いていない HMIXER、全て (MIXER_GETLINECONTROLSF_ALL) 以外の引き方、読めないか大きさの違う MIXERLINECONTROLSA、無い線、線のコントロールの数と違う数、148 でない MIXERCONTROLA の大きさ、書けない入れ物は `Unsupported`
-/// - 後: 線の全てのコントロールの MIXERCONTROLA を並べて書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 線の全てのコントロールの MIXERCONTROLA を並べて書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {
@@ -465,7 +465,7 @@ fn details(winmm: &Winmm, process: ProcessId, env: &mut Env<'_>, api: &'static s
 /// # 契約
 /// - 前: なし
 /// - 拒む: `details` が拒む形と、書けない値の入れ物は `Unsupported`
-/// - 後: コントロールがあればその今の値を書いて MMSYSERR_NOERROR、無ければ MIXERR_INVALCONTROL。最後のエラーは変えない @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: コントロールがあればその今の値を書いて MMSYSERR_NOERROR、無ければ MIXERR_INVALCONTROL。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {
@@ -482,7 +482,7 @@ fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags
 /// # 契約
 /// - 前: なし
 /// - 拒む: `details` が拒む形、無いか音量でないコントロール、読めない値は `Unsupported`
-/// - 後: 値が Bounds の範囲なら覚えて MMSYSERR_NOERROR (最後のエラーは変えない)。範囲の外なら覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS @test(sake::mixer mixer::the_default_host_matches_windows)
+/// - 後: 値が Bounds の範囲なら覚えて MMSYSERR_NOERROR (最後のエラーは変えない)。範囲の外なら覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn mixer_set_control_details(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (u32, u32, u32)) -> Result<Reply, End> {

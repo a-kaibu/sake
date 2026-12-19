@@ -53,7 +53,7 @@ const MONTH_DAYS: [u64; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めなければアクセス違反の返事
-/// - 後: `addr` の 8 バイト (リトルエンディアン) @test(sake::clock clock::the_default_host_matches_windows)
+/// - 後: `addr` の 8 バイト (リトルエンディアン) @test(sake::guests clock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリを読む途中で止まる
 fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u64, Reply>, End> {
@@ -66,7 +66,7 @@ fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` へホストの壁時計 (1601 年からの 100 ナノ秒、UTC) を書く。書けなければアクセス違反。最後のエラーは変えない @test(sake::clock clock::the_default_host_matches_windows)
+/// - 後: `out` へホストの壁時計 (1601 年からの 100 ナノ秒、UTC) を書く。書けなければアクセス違反。最後のエラーは変えない @test(sake::guests clock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
@@ -80,7 +80,7 @@ fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,))
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` の Bias へホストのずれ (UTC - 地方時、分)、名前と日付と他のずれは 0 を書き、TIME_ZONE_ID_UNKNOWN を返し、最後のエラーを 0 にする。書けなければアクセス違反 @test(sake::clock clock::the_default_host_matches_windows)
+/// - 後: `out` の Bias へホストのずれ (UTC - 地方時、分)、名前と日付と他のずれは 0 を書き、TIME_ZONE_ID_UNKNOWN を返し、最後のエラーを 0 にする。書けなければアクセス違反 @test(sake::guests clock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
@@ -102,7 +102,7 @@ fn get_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) ->
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` へ `input` からホストの今のずれ (分) を引いた値を書いて TRUE (64 ビットで回る)。読めないか書けなければアクセス違反。最後のエラーは変えない @test(sake::clock clock::the_default_host_matches_windows)
+/// - 後: `out` へ `input` からホストの今のずれ (分) を引いた値を書いて TRUE (64 ビットで回る)。読めないか書けなければアクセス違反。最後のエラーは変えない @test(sake::guests clock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn file_time_to_local_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32, u32)) -> Result<Reply, End> {
@@ -119,7 +119,7 @@ fn file_time_to_local_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `utc` - `bias` 分 (64 ビットで回る) @test(sake::clock clock::the_default_host_matches_windows)
+/// - 後: `utc` - `bias` 分 (64 ビットで回る) @test(sake::guests clock::the_default_host_matches_windows)
 fn to_local(utc: u64, bias: i32) -> u64 {
     utc.wrapping_sub(i64::from(bias).wrapping_mul(MINUTE).cast_unsigned())
 }
@@ -156,7 +156,7 @@ fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Rep
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: グレゴリオ暦の (年、月、日) @test(sake::clock clock::the_default_host_matches_windows)
+/// - 後: グレゴリオ暦の (年、月、日) @test(sake::guests clock::the_default_host_matches_windows)
 pub(in crate::win) fn civil(days: u64) -> (u64, u64, u64) {
     let (cycles, rest) = (days / DAYS_400, days % DAYS_400);
     // 400 年の最後の日 (閏年の 12 月 31 日) は 4 つ目の 100 年に入る。
@@ -186,7 +186,7 @@ pub(in crate::win) fn civil(days: u64) -> (u64, u64, u64) {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 4 で割り切れ 100 で割り切れないか、400 で割り切れれば真 @test(sake::dostime dostime::the_default_host_matches_windows)
+/// - 後: 4 で割り切れ 100 で割り切れないか、400 で割り切れれば真 @test(sake::guests dostime::the_default_host_matches_windows)
 pub(in crate::win) fn leap(year: u64) -> bool {
     (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
 }
@@ -195,7 +195,7 @@ pub(in crate::win) fn leap(year: u64) -> bool {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 平年の表の日の数 (閏年の 2 月は 29)。0 と 12 を超える月は 0 @test(sake::dostime dostime::the_default_host_matches_windows)
+/// - 後: 平年の表の日の数 (閏年の 2 月は 29)。0 と 12 を超える月は 0 @test(sake::guests dostime::the_default_host_matches_windows)
 pub(in crate::win) fn month_length(year: u64, month: u64) -> u64 {
     let Some(&length) = month.checked_sub(1).and_then(|index| usize::try_from(index).ok()).and_then(|index| MONTH_DAYS.get(index)) else {
         return 0;
@@ -207,7 +207,7 @@ pub(in crate::win) fn month_length(year: u64, month: u64) -> u64 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `value` (16 ビットを超えれば 0xFFFF) のリトルエンディアンの 2 バイト @test(sake::clock clock::the_default_host_matches_windows)
+/// - 後: `value` (16 ビットを超えれば 0xFFFF) のリトルエンディアンの 2 バイト @test(sake::guests clock::the_default_host_matches_windows)
 fn field(value: u64) -> [u8; 2] {
     u16::try_from(value).unwrap_or(u16::MAX).to_le_bytes()
 }
@@ -217,7 +217,7 @@ fn field(value: u64) -> [u8; 2] {
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
-/// - 後: `input` が 0x7FFF_FFFF_FFFF_FFFF 以下なら `out` へ年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒を書いて TRUE、より大きければ FALSE と ERROR_INVALID_PARAMETER。読めないか書けなければアクセス違反 @test(sake::clock clock::the_default_host_matches_windows)
+/// - 後: `input` が 0x7FFF_FFFF_FFFF_FFFF 以下なら `out` へ年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒を書いて TRUE、より大きければ FALSE と ERROR_INVALID_PARAMETER。読めないか書けなければアクセス違反 @test(sake::guests clock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32, u32)) -> Result<Reply, End> {
@@ -236,7 +236,7 @@ fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32,
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒の 16 ビットの欄 @test(sake::clock clock::the_default_host_matches_windows)
+/// - 後: 年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒の 16 ビットの欄 @test(sake::guests clock::the_default_host_matches_windows)
 fn calendar(ticks: u64) -> [u8; 16] {
     let (seconds, fraction) = (ticks / SECOND, ticks % SECOND);
     let (days, of_day) = (seconds / DAY_SECONDS, seconds % DAY_SECONDS);
@@ -256,7 +256,7 @@ fn calendar(ticks: u64) -> [u8; 16] {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: kome の時刻に 1 ミリ秒の位相を足した時刻までの割り込みの数 × 15.625 の切り捨て (32 ビットで回る)。timeGetTime より 16 以上小さくならない。最後のエラーは変えない @test(sake::tickcount tickcount::the_default_host_matches_windows)
+/// - 後: kome の時刻に 1 ミリ秒の位相を足した時刻までの割り込みの数 × 15.625 の切り捨て (32 ビットで回る)。timeGetTime より 16 以上小さくならない。最後のエラーは変えない @test(sake::guests tickcount::the_default_host_matches_windows)
 /// - 変える: なし
 fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     let (low, _) = crate::win::calls::return_words_64(tick_count_millis(ctx.now()));

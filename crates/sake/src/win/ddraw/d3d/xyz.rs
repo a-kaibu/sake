@@ -605,7 +605,7 @@ pub(in crate::win::ddraw) fn get_light_enable(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 ///   完全に外ならさらに 0x1000<<idx (実機: d3d7csv.golden)。変換は world×view×projection の
 ///   合成が効き (moved-neg・projmoved-neg・viewmoved-neg)、特異な行列はエラーにならず全て内側
 ///   (sing)。数 0・フラグ非零も DD_OK (count0・flags1)
-///   @test(sake::d3d7csv d3d7csv::the_d3d7csv_scenario_matches_windows)
+///   @test(sake::guests d3d7csv::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddraw>, (this, centers, radii, count, _flags, out): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {

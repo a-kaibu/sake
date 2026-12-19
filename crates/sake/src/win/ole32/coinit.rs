@@ -80,7 +80,7 @@ fn guid(serial: u64) -> [u8; 16] {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 書けない出力先は `Unsupported`
-/// - 後: NULL は E_INVALIDARG。他は次の通し番号の GUID を書いて S_OK。どちらも最後のエラーは変えない @test(sake::krkrmisc krkrmisc::the_default_host_matches_windows)
+/// - 後: NULL は E_INVALIDARG。他は次の通し番号の GUID を書いて S_OK。どちらも最後のエラーは変えない @test(sake::guests krkrmisc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる。番号は書けた後で進める
 fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (u32,)) -> Result<Reply, End> {
@@ -98,7 +98,7 @@ fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (u32,)) -> Result<Reply,
 /// # 契約
 /// - 前: なし
 /// - 拒む: 初期化していないスレッドへの NULL でない予約の引数 (測っていない)、回数が尽きれば `End`
-/// - 後: 予約の引数が NULL でなければ E_INVALIDARG と最後のエラー 0。NULL なら回数を一つ足し、初めてなら S_OK と最後のエラー 0、二度目からは S_FALSE (最後のエラーは変えない) @test(sake::coinit coinit::the_default_host_matches_windows)
+/// - 後: 予約の引数が NULL でなければ E_INVALIDARG と最後のエラー 0。NULL なら回数を一つ足し、初めてなら S_OK と最後のエラー 0、二度目からは S_FALSE (最後のエラーは変えない) @test(sake::guests coinit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を足した後で最後のエラーを書く途中で止まる
 fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Reply, End> {
@@ -124,7 +124,7 @@ fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (u32,)) -> Result<Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 回数を一つ減らす。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND にする。初期化していないスレッドは何もしない @test(sake::coinit coinit::the_default_host_matches_windows)
+/// - 後: 回数を一つ減らす。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Reply, End> {

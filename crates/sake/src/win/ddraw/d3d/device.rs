@@ -101,7 +101,7 @@ pub(in crate::win::ddraw) fn set_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 /// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: 有効なステートなら値を書いて DD_OK。無効なステートと 256 以上は E_INVALIDARG
-///   (d3d7dev.golden の rgb rs*) @test(sake::d3d7dev d3d7dev::the_d3d7dev_scenario_matches_windows)
+///   (d3d7dev.golden の rgb rs*) @test(sake::guests d3d7dev::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先の検査で止まると値は残る
 pub(in crate::win::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, out): (u32, u32, u32)) -> Result<Reply, End> {
@@ -124,7 +124,7 @@ pub(in crate::win::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
 /// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
 /// - 後: シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE
-///   (d3d7draw.golden の beginscene-twice) @test(sake::d3d7draw d3d7draw::the_d3d7draw_scenario_matches_windows)
+///   (d3d7draw.golden の beginscene-twice) @test(sake::guests d3d7draw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(in crate::win::ddraw) fn begin_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
@@ -142,7 +142,7 @@ pub(in crate::win::ddraw) fn begin_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): 
 /// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
 /// - 後: シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE
-///   (d3d7draw.golden の endscene-outside) @test(sake::d3d7draw d3d7draw::the_d3d7draw_scenario_matches_windows)
+///   (d3d7draw.golden の endscene-outside) @test(sake::guests d3d7draw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(in crate::win::ddraw) fn end_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
@@ -159,7 +159,7 @@ pub(in crate::win::ddraw) fn end_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u
 /// # 契約
 /// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
-/// - 後: 描画先の面の参照を一つ増やして書き、DD_OK (d3d7draw.golden の getrt) @test(sake::d3d7draw d3d7draw::the_d3d7draw_scenario_matches_windows)
+/// - 後: 描画先の面の参照を一つ増やして書き、DD_OK (d3d7draw.golden の getrt) @test(sake::guests d3d7draw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::ddraw) fn get_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -175,7 +175,7 @@ pub(in crate::win::ddraw) fn get_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 /// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
 /// - 後: D3DDEVICEDESC7 の 236 バイトを書く — このマシンで作れるのは RGB Emulation だけ
-///   なので RGB の caps (d3d7rt.golden — 列挙の caps と同じ) @test(sake::d3d7rt d3d7rt::the_d3d7rt_scenario_matches_windows)
+///   なので RGB の caps (d3d7rt.golden — 列挙の caps と同じ) @test(sake::guests d3d7rt::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書き込みの途中で止まりうる
 pub(in crate::win::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps): (u32, u32)) -> Result<Reply, End> {
@@ -222,7 +222,7 @@ const E_INVALIDARG_VP: u32 = 0x8007_0057;
 /// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
 /// - 後: ビューポート (x・y・幅・高さ・minz・maxz) の 24 バイトを書く
-///   (d3d7vp.golden) @test(sake::d3d7vp d3d7vp::the_d3d7vp_scenario_matches_windows)
+///   (d3d7vp.golden) @test(sake::guests d3d7vp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書き込みの途中で止まりうる
 pub(in crate::win::ddraw) fn get_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -241,7 +241,7 @@ pub(in crate::win::ddraw) fn get_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, o
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、読めない入力なら `End`
 /// - 後: NULL なら E_INVALIDARG。x・y・幅・高さが描画先からはみ出す (幅・高さ 0 は入る) なら
 ///   E_INVALIDARG。さもなければビューポートを写す
-///   (d3d7vp.golden) @test(sake::d3d7vp d3d7vp::the_d3d7vp_scenario_matches_windows)
+///   (d3d7vp.golden) @test(sake::guests d3d7vp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::ddraw) fn set_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, viewport): (u32, u32)) -> Result<Reply, End> {
@@ -271,7 +271,7 @@ pub(in crate::win::ddraw) fn set_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, v
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、読めない入力なら `End`
 /// - 後: 種類 1 から 6 なら行列を写す。どんな種類でも DD_OK (実機は未知の種類の書き込みを
 ///   拒まない — d3d7vp.golden の settr-99・settr-0・settr-256)
-///   @test(sake::d3d7vp d3d7vp::the_d3d7vp_scenario_matches_windows)
+///   @test(sake::guests d3d7vp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::ddraw) fn set_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, matrix): (u32, u32, u32)) -> Result<Reply, End> {
@@ -294,7 +294,7 @@ pub(in crate::win::ddraw) fn set_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
 /// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
 /// - 後: 種類 1 から 6 なら行列 (ビットそのまま — 正規化しない) を書いて DD_OK、それ以外の
-///   種類なら E_INVALIDARG (d3d7vp.golden) @test(sake::d3d7vp d3d7vp::the_d3d7vp_scenario_matches_windows)
+///   種類なら E_INVALIDARG (d3d7vp.golden) @test(sake::guests d3d7vp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書き込みの途中で止まりうる
 pub(in crate::win::ddraw) fn get_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, matrix): (u32, u32, u32)) -> Result<Reply, End> {
@@ -357,7 +357,7 @@ const DDERR_SETRT_NULL: u32 = 0x8876_0082;
 /// - 後: NULL なら 0x88760082、DDSCAPS_3DDEVICE の無い面なら DDERR_INVALIDSURFACETYPE。
 ///   さもなければ描画先を差し替える — フラグは見ない (実機は 1 でも 99 でも DD_OK)。
 ///   新しい面に参照を一つ足し、古い面の参照を落とす
-///   (d3d7rt.golden) @test(sake::d3d7rt d3d7rt::the_d3d7rt_scenario_matches_windows)
+///   (d3d7rt.golden) @test(sake::guests d3d7rt::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい面の参照を足した後で古い面を落とす途中で止まりうる
 pub(in crate::win::ddraw) fn set_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surface, _flags): (u32, u32, u32)) -> Result<Reply, End> {
@@ -427,7 +427,7 @@ pub(in crate::win::ddraw) fn pre_load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _obje
 /// - 後: どちらかがテクスチャでない、上の面の大きさが違う、転送元の矩形が空か外、転送先が外なら
 ///   DDERR_INVALIDPARAMS。そうでなければ転送元の矩形を同じ大きさで転送先の点へ写す。point/rect が NULL なら
 ///   原点と面全体。flags は立体テクスチャでない面では検査しない (実機: d3d7load.golden)
-///   @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)
+///   @test(sake::guests d3d7load::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面の帯を読むために借りるか、書く途中で止まる
 pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, point, src, rect, _flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -510,7 +510,7 @@ pub(in crate::win::ddraw) fn get_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: size 0 は 0x88760082。それ以外は出力を 0 で埋め、info 1 から 3 は 1 (S_FALSE)、
 ///   他は E_FAIL (実機: d3d7load.golden — RGB エミュレーションでは texture manager の情報を持たない)
-///   @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)
+///   @test(sake::guests d3d7load::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::ddraw) fn get_info(ctx: &mut Ctx<'_, '_, Ddraw>, (this, info, out, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -535,7 +535,7 @@ pub(in crate::win::ddraw) fn get_info(ctx: &mut Ctx<'_, '_, Ddraw>, (this, info,
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない入力なら `End`
 /// - 後: flags に 0x3 の外のビットがあれば状態を変えず E_INVALIDARG。flags のビット 1 なら status を、
 ///   ビット 2 なら x/y の extents を記憶して DD_OK。flags 0 は何も変えない。順序の逆転・NaN もそのまま入る
-///   (実機: d3d7clip.golden) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)
+///   (実機: d3d7clip.golden) @test(sake::guests d3d7clip::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::ddraw) fn set_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ptr): (u32, u32)) -> Result<Reply, End> {
@@ -572,7 +572,7 @@ pub(in crate::win::ddraw) fn set_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 /// - 前: なし
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない入力なら `End`
 /// - 後: index の面に 4 つの float のビットを記憶して DD_OK。実機は index を検査しない
-///   (d3d7clip.golden の cp-set99) @test(sake::d3d7clip d3d7clip::the_d3d7clip_scenario_matches_windows)
+///   (d3d7clip.golden の cp-set99) @test(sake::guests d3d7clip::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::ddraw) fn set_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, ptr): (u32, u32, u32)) -> Result<Reply, End> {

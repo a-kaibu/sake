@@ -152,7 +152,7 @@ pub static ORDINALS: [(&str, u16, &str); 1] = [("oleaut32", 418, "OleLoadPicture
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 名前なら [`find`]、序数なら [`ORDINALS`] の名前の [`find`]。無ければ `None` @test(every_ordinal_names_an_api) @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 名前なら [`find`]、序数なら [`ORDINALS`] の名前の [`find`]。無ければ `None` @test(every_ordinal_names_an_api) @test(sake::guests olepicture::the_default_host_matches_windows)
 #[must_use]
 pub fn find_symbol(module: &str, symbol: &crate::pe::Symbol) -> Option<(usize, usize)> {
     match symbol {
@@ -199,9 +199,9 @@ pub(crate) fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `index * 4` からの 4 バイトの i32。4 バイト無ければ 0 @test(sake::gdirect gdirect::the_gdirect_scenario_matches_windows)
+/// - 後: `index * 4` からの 4 バイトの i32。4 バイト無ければ 0 @test(sake::guests gdirect::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::gdirect gdirect::the_gdirect_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests gdirect::the_default_host_matches_windows)
 pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
     let at = index.saturating_mul(4);
     bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes)
@@ -213,7 +213,7 @@ pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
 /// # 契約
 /// - 前: なし
 /// - 拒む: kome の失敗なら `End`
-/// - 後: [左, 上, 右, 下]。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::gdirect gdirect::the_gdirect_scenario_matches_windows)
+/// - 後: [左, 上, 右, 下]。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests gdirect::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(crate) fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {

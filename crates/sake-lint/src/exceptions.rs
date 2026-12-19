@@ -63,6 +63,13 @@ pub fn ledger(repo: &Repo, report: &mut Report) {
             report.add(EXCEPTIONS, at, "代わりに確かめる試験・証明 (covered_by) が無い");
         }
         for cover in &exception.covered_by {
+            // 試験の識別 (`crate::binary module::name`、macro が作る試験も) は docs/tests.txt で引く。
+            if cover.contains(' ') {
+                if !repo.text(crate::scope::TESTS_TXT).lines().any(|line| line == cover) {
+                    report.add(EXCEPTIONS, at, format!("試験 `{cover}` が {} に無い", crate::scope::TESTS_TXT));
+                }
+                continue;
+            }
             let Some((path, function)) = cover.split_once('#') else {
                 report.add(EXCEPTIONS, at, format!("`{cover}` は `ファイル#関数名` でない"));
                 continue;

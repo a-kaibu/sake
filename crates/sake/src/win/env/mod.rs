@@ -117,8 +117,8 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: kome の `map` が拒めばそれ (何も変えない) @test(sake::image image::the_default_host_matches_windows)
-    /// - 後: kome の `map` の後と同じで、速い経路の表へ知らせた @test(sake::image image::the_default_host_matches_windows)
+    /// - 拒む: kome の `map` が拒めばそれ (何も変えない) @test(sake::guests image::the_default_host_matches_windows)
+    /// - 後: kome の `map` の後と同じで、速い経路の表へ知らせた @test(sake::guests image::the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
     /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
     pub fn map(&mut self, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
@@ -141,7 +141,7 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 写しのページの表 @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 後: 写しのページの表 @test(sake::guests imgwrite::the_default_host_matches_windows)
     #[must_use]
     pub const fn copies(&self) -> &crate::copies::Copies {
         self.backings.copies()
@@ -151,7 +151,7 @@ impl<'a> Env<'a> {
     ///
     /// # 契約
     /// - 前: 立ったビットのページはイメージの書き込める節のページ @caller
-    /// - 後: そのページは書いていない写し @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 後: そのページは書いていない写し @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 変える: self.backings
     pub fn defer_copies(&mut self, process: ProcessId, backing: BackingId, base: u32, unwritten: Vec<u64>) {
         self.backings.defer_copies(process, backing, base, unwritten);
@@ -174,7 +174,7 @@ impl<'a> Env<'a> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 置けなければ `OutOfHostMemory` (何も変えない)。置いた後で埋められなければ偽
-    /// - 後: 実体を領域に置き、先頭から `contents` を写す @test(sake::image image::the_default_host_matches_windows)
+    /// - 後: 実体を領域に置き、先頭から `contents` を写す @test(sake::guests image::the_default_host_matches_windows)
     /// - 変える: self.backings, self.region
     /// - 失敗: 変えうる self.backings, self.region — 置いた後で埋められない @test(sake::dll dll::any_damaged_library_keeps_the_runtime_whole)
     pub fn fill(&mut self, backing: BackingId, len: u64, contents: &[u8]) -> Result<bool, OutOfHostMemory> {

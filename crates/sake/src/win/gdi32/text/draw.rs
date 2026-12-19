@@ -222,7 +222,7 @@ fn drawing_codes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u
 /// # 契約
 /// - 前: `text` に長さの分だけゲストのメモリがある
 /// - 拒む: メモリのフォントでないフォント、ASCII でない文字、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE。最後のエラーは変えない @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE。最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -247,7 +247,7 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
 /// # 契約
 /// - 前: `text` に長さの分だけゲストのメモリがある。`dx` が NULL でなければ文字の数の INT がある
 /// - 拒む: メモリのフォントでないフォント、ASCII でない文字、読めない文字列か矩形か dx、測っていない選択肢、拡大のある装置、走査変換できないグリフなら `End`
-/// - 後: 選択肢に従って文字列を描いて TRUE。最後のエラーは変えない @test(sake::gdidraw gdidraw::the_gdidraw_scenario_matches_windows)
+/// - 後: 選択肢に従って文字列を描いて TRUE。最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, len, dx): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {

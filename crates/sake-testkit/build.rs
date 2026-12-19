@@ -37,12 +37,23 @@ struct Guest {
     safeseh: bool,
     #[serde(default)]
     exports: Vec<String>,
+    /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
+    #[serde(default)]
+    own: bool,
+    /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
+    #[serde(default = "behaviors_default")]
+    behaviors: bool,
 }
 
 /// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
 /// 登録したハンドラの表が空なら像に IMAGE_DLLCHARACTERISTICS_NO_SEH を立て、Windows はその像のハンドラを
 /// 全て拒む (SafeSEH の表と NO_SEH は sehsafe と sehnoseh で確かめる)。
 const fn safeseh_default() -> bool {
+    true
+}
+
+/// 既定では、偽のホストの様々な振る舞いでも比べる。
+const fn behaviors_default() -> bool {
     true
 }
 
@@ -64,6 +75,9 @@ fn read_list(guest: &Path) -> Result<Vec<Guest>, String> {
             if wanted != guest.join(format!("{}.{suffix}", entry.name)).is_file() {
                 return Err(format!("{}: {} の {suffix} の欄と guest/{}.{suffix} の有無が違う", path.display(), entry.name, entry.name));
             }
+        }
+        if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{}.rs", entry.name)).is_file()) {
+            return Err(format!("{}: {} は own なのに crates/sake/tests/{}.rs が無い", path.display(), entry.name, entry.name));
         }
         if entry.stderr && !entry.golden {
             return Err(format!("{}: {} は stderr があるのに golden が無い", path.display(), entry.name));
@@ -119,6 +133,9 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
             literal(&file),
         )?;
     }
+    let golden: Vec<String> = list.iter().enumerate().filter(|(_, entry)| entry.golden && !entry.own).map(|(index, entry)| format!("{} {index} {}", entry.name, entry.behaviors)).collect();
+    writeln!(out, "/// golden のあるゲストごとに、名前と [`GUESTS`] の番号と振る舞いの性質試験を作るかを並べて `$m!` を呼ぶ (縦断シナリオの試験をゲストごとに作る)。")?;
+    writeln!(out, "#[macro_export]\nmacro_rules! each_golden_guest {{\n    ($m:ident) => {{\n        $m! {{ {} }}\n    }};\n}}\n", golden.join(" "))?;
     writeln!(out, "/// 全てのゲスト (guest/guests.toml の順。CI の Windows 実機はこの順に golden のあるゲストを動かす)。")?;
     writeln!(out, "pub static GUESTS: [Guest; {}] = [\n{table}];", list.len())?;
     Ok(out)

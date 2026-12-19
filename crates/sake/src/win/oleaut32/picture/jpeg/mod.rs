@@ -97,7 +97,7 @@ struct Header {
 /// # 契約
 /// - 前: なし
 /// - 拒む: データの外なら理由
-/// - 後: `at` からの 2 バイトの大きい端の値 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: `at` からの 2 バイトの大きい端の値 @test(sake::guests olepicture::the_default_host_matches_windows)
 fn word(data: &[u8], at: usize) -> Result<usize, Refusal> {
     let high = *data.get(at).ok_or(Unsupported(Oleaut32Case::TruncatedJpeg))?;
     let low = *data.get(at.wrapping_add(1)).ok_or(Unsupported(Oleaut32Case::TruncatedJpeg))?;
@@ -109,7 +109,7 @@ fn word(data: &[u8], at: usize) -> Result<usize, Refusal> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 長さが 2 未満かデータの外なら理由
-/// - 後: 中身と、印の次の位置 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 中身と、印の次の位置 @test(sake::guests olepicture::the_default_host_matches_windows)
 fn segment(data: &[u8], at: usize) -> Result<(&[u8], usize), Refusal> {
     let length = word(data, at)?;
     if length < 2 {
@@ -126,7 +126,7 @@ impl Header {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 番号が 4 以上か、中身が足りなければ理由
-    /// - 後: 表を (8 ビットか 16 ビットの値で) 区画の中の位置の順に覚える @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 後: 表を (8 ビットか 16 ビットの値で) 区画の中の位置の順に覚える @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 前の表や成分を覚えた後で止まる
     fn quant(&mut self, mut body: &[u8]) -> Result<(), Refusal> {
@@ -156,7 +156,7 @@ impl Header {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 種類が DC・AC 以外、番号が 4 以上、中身が足りない、または `Huffman::new` が拒めば理由
-    /// - 後: 表を覚える @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 後: 表を覚える @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 前の表や成分を覚えた後で止まる
     fn huffman(&mut self, mut body: &[u8]) -> Result<(), Refusal> {
@@ -183,7 +183,7 @@ impl Header {
     /// - 前: なし
     /// - 拒む: 二つ目の SOF、8 ビット以外の精度、大きさ 0 (DNL の高さ)、成分の数が 1・3 以外、標本化の倍率が 1..=4 の外、
     ///   中身が足りなければ理由
-    /// - 後: 大きさと成分を覚える @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 後: 大きさと成分を覚える @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 前の表や成分を覚えた後で止まる
     fn frame(&mut self, body: &[u8]) -> Result<(), Refusal> {
@@ -220,7 +220,7 @@ impl Header {
     /// - 前: なし
     /// - 拒む: SOF の前、成分の全てを一つの scan に入れていない、SOF に無い成分、baseline でない Ss・Se・Ah・Al、
     ///   中身が足りなければ理由
-    /// - 後: 成分ごとの DC・AC の表の番号を覚える @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 後: 成分ごとの DC・AC の表の番号を覚える @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 前の表や成分を覚えた後で止まる
     fn scan(&mut self, body: &[u8]) -> Result<(), Refusal> {
@@ -252,7 +252,7 @@ impl Header {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 一つの成分の倍率が 1x1 でない、三つの成分で Y が 1x1・2x1・2x2 以外か色差が 1x1 でなければ理由
-/// - 後: 形 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 形 @test(sake::guests olepicture::the_default_host_matches_windows)
 fn sampling(components: &[Component]) -> Result<Sampling, Refusal> {
     match components {
         [gray] if (gray.h, gray.v) == (1, 1) => Ok(Sampling::Gray),
@@ -271,7 +271,7 @@ fn sampling(components: &[Component]) -> Result<Sampling, Refusal> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: ceil(a / b) (b が 0 なら 0) @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: ceil(a / b) (b が 0 なら 0) @test(sake::guests olepicture::the_default_host_matches_windows)
 const fn up(a: usize, b: usize) -> usize {
     match (a.checked_div(b), a.checked_rem(b)) {
         (Some(quotient), Some(0)) => quotient,
@@ -286,7 +286,7 @@ const fn up(a: usize, b: usize) -> usize {
 /// - 前: なし
 /// - 拒む: SOI で始まらない、JFIF の APP0 が無いか単位が 0 でない、SOF0 以外の SOF、扱わない標本化 (`sampling`)、
 ///   色差の縮めた幅が 2 以下、Huffman・量子化の表が無い、圧縮のデータが壊れている、EOI の前に終わるなら理由
-/// - 後: 上から下の B G R の画素 (libjpeg の islow と滑らかな拡大と同じ値) @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 上から下の B G R の画素 (libjpeg の islow と滑らかな拡大と同じ値) @test(sake::guests olepicture::the_default_host_matches_windows)
 pub fn decode(data: &[u8]) -> Result<Image, Refusal> {
     if data.get(..2) != Some(&[0xFF, 0xD8]) {
         return Err(Unsupported(Oleaut32Case::DataNotStartingWithSoi));
@@ -356,7 +356,7 @@ pub fn decode(data: &[u8]) -> Result<Image, Refusal> {
 /// - 前: `header` は SOS まで読んだ見出し
 /// - 拒む: JFIF の APP0 が無い、表が無い、扱わない標本化、色差の縮めた幅が 2 以下、圧縮のデータが壊れている、
 ///   最後の後が EOI でなければ理由
-/// - 後: 上から下の B G R の画素 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 上から下の B G R の画素 @test(sake::guests olepicture::the_default_host_matches_windows)
 fn entropy(header: &Header, data: &[u8], start: usize) -> Result<Image, Refusal> {
     if !header.jfif {
         return Err(Unsupported(Oleaut32Case::JpegWithoutJfif));
@@ -425,7 +425,7 @@ fn entropy(header: &Header, data: &[u8], start: usize) -> Result<Image, Refusal>
 /// # 契約
 /// - 前: なし
 /// - 拒む: 63 を超える AC の位置、`Bits` の拒むものは理由
-/// - 後: 区画の中の位置の順の係数 (DC は前の DC との差を足す) @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 区画の中の位置の順の係数 (DC は前の DC との差を足す) @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: bits, prediction
 /// - 失敗: 変えうる bits, prediction — 読む途中で止まる
 fn block(bits: &mut Bits<'_>, quant: &[i32; BLOCK], dc: &Huffman, ac: &Huffman, prediction: &mut i32) -> Result<[i32; BLOCK], Refusal> {

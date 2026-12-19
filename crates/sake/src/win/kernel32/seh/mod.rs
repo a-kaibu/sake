@@ -111,7 +111,7 @@ impl ExceptionRecord {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 例外の番号とアドレス、アクセス違反なら触れ方とアドレスの二つの引数、SSE の例外なら 0 と MXCSR の二つの引数、ブレークポイントと x87 の例外なら 0 の引数一つ、他は引数なし @test(the_seh_scenario_matches_windows)
+    /// - 後: 例外の番号とアドレス、アクセス違反なら触れ方とアドレスの二つの引数、SSE の例外なら 0 と MXCSR の二つの引数、ブレークポイントと x87 の例外なら 0 の引数一つ、他は引数なし @test(sake::guests seh::the_default_host_matches_windows)
     fn of(exception: Exception) -> ExceptionRecord {
         let mut record = ExceptionRecord::plain(exception.code, 0, 0, exception.eip);
         if exception.code == STATUS_BREAKPOINT || (STATUS_FLOAT_DENORMAL_OPERAND..=STATUS_FLOAT_UNDERFLOW).contains(&exception.code) {
@@ -340,7 +340,7 @@ impl Nested {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 例外の登録は、巻き戻しなら探し続け、他は入れ子で `establisher`。巻き戻しの登録は、巻き戻しなら衝突で `establisher`、他は探し続ける @test(the_seh_scenario_matches_windows)
+    /// - 後: 例外の登録は、巻き戻しなら探し続け、他は入れ子で `establisher`。巻き戻しの登録は、巻き戻しなら衝突で `establisher`、他は探し続ける @test(sake::guests seh::the_default_host_matches_windows)
     const fn answer(self, flags: u32, establisher: u32) -> (Disposition, Option<u32>) {
         let unwinding = flags & EXCEPTION_UNWIND != 0;
         match (self, unwinding) {

@@ -349,7 +349,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `handle` のオブジェクトを除き、消した DC のハンドルに加える @test(sake::fontselect fontselect::the_default_host_matches_windows)
+    /// - 後: `handle` のオブジェクトを除き、消した DC のハンドルに加える @test(sake::guests fontselect::the_default_host_matches_windows)
     /// - 変える: self.objects, self.dead_dcs
     pub fn retire_dc(&mut self, handle: Hgdi) {
         if let Some(Object::Dc(dc)) = self.objects.remove(&handle) {
@@ -364,7 +364,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `retire_dc` で消した DC のハンドルなら `true` @test(sake::fontselect fontselect::the_default_host_matches_windows)
+    /// - 後: `retire_dc` で消した DC のハンドルなら `true` @test(sake::guests fontselect::the_default_host_matches_windows)
     #[must_use]
     pub fn is_dead_dc(&self, handle: Hgdi) -> bool {
         self.dead_dcs.contains(&handle)
@@ -394,7 +394,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: ペンかフォントなら、消したもの (Life::Deleted) にする。他は何もしない @test(the_stock_scenario_translated_matches_windows) @test(sake::fontselect fontselect::the_default_host_matches_windows)
+    /// - 後: ペンかフォントなら、消したもの (Life::Deleted) にする。他は何もしない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
     /// - 変える: self.objects
     pub fn keep_deleted(&mut self, handle: Hgdi) {
         if let Some(Object::Pen(_, life) | Object::Font(_, life)) = self.objects.get_mut(&handle) {
@@ -666,9 +666,9 @@ impl Gdi {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 領域でなければ `None`
-    /// - 後: 領域 @test(the_gdirgn_scenario_matches_windows)
+    /// - 後: 領域 @test(sake::guests gdirgn::the_default_host_matches_windows)
     /// - 変える: なし
-    /// - 失敗: 何も変えない @test(the_gdirgn_scenario_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::guests gdirgn::the_default_host_matches_windows)
     #[must_use]
     pub fn region(&self, handle: Hgdi) -> Option<&Region> {
         match self.objects.get(&handle) {
@@ -682,7 +682,7 @@ impl Gdi {
     /// # 契約
     /// - 前: なし
     /// - 拒む: なし
-    /// - 後: ペンなら中身。違うものか無ければ `None` @test(sake::gdiline gdiline::the_gdiline_scenario_matches_windows)
+    /// - 後: ペンなら中身。違うものか無ければ `None` @test(sake::guests gdiline::the_default_host_matches_windows)
     pub fn pen(&self, handle: Hgdi) -> Option<Pen> {
         match self.objects.get(&handle) {
             Some(Object::Pen(pen, _)) => Some(*pen),
@@ -709,7 +709,7 @@ impl Gdi {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 装置のビットマップでなければ `None`
-    /// - 後: 書き換えられる装置のビットマップを貸す @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+    /// - 後: 書き換えられる装置のビットマップを貸す @test(sake::guests devbitmap::the_default_host_matches_windows)
     /// - 変える: self.objects
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {

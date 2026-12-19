@@ -107,8 +107,8 @@ pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<H
 /// # 契約
 /// - 前: なし
 /// - 拒む: 空の名前は PATH_NOT_FOUND。他は `resolve` と同じ
-/// - 後: `resolve` と同じ部分の並び (A 版の関数は名前を UTF-16 にしてから W 版と同じに読む) @test(sake::widefiles widefiles::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 後: `resolve` と同じ部分の並び (A 版の関数は名前を UTF-16 にしてから W 版と同じに読む) @test(sake::guests widefiles::the_default_host_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests widefiles::the_default_host_matches_windows)
 pub fn resolve_wide(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
     if text.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
@@ -229,7 +229,7 @@ pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: `code_page` に無い文字は扱わない
-/// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだバイト (終わりに区切りを付けない、guest/curdir.golden) @test(sake::curdir curdir::the_default_host_matches_windows)
+/// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだバイト (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows)
 pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
     let text = format!("C:\\{}", current.parts().join("\\"));
     encode_text(&text, code_page)

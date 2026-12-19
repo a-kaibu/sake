@@ -108,7 +108,7 @@ fn fill_caps(out: &mut [u8], size: u32, table: &[(usize, u32)]) {
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機の答えを構造に書いて DD_OK。大きさの合わない構造や NULL なら E_INVALIDARG @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
+/// - 後: 実機の答えを構造に書いて DD_OK。大きさの合わない構造や NULL なら E_INVALIDARG @test(sake::guests ddcaps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, driver, hel): (u32, u32, u32)) -> Result<Reply, End> {
@@ -138,7 +138,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, driver, hel): (u32, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機の表示 (2560×1440・32bpp) を構造に書いて DD_OK @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
+/// - 後: 実機の表示 (2560×1440・32bpp) を構造に書いて DD_OK @test(sake::guests ddcaps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32, u32)) -> Result<Reply, End> {
@@ -161,7 +161,7 @@ pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (u32,
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機どおり DD_OK。個数は呼んだ側の値のまま @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
+/// - 後: 実機どおり DD_OK。個数は呼んだ側の値のまま @test(sake::guests ddcaps::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn get_four_cc_codes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _count, _codes): (u32, u32, u32)) -> Result<Reply, End> {
@@ -193,9 +193,9 @@ fn call_surface(ddraw: &super::Ddraw, target: u32, context: u32, mut rest: Vec<u
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機どおり面を作ったのと逆の順で呼び返す。呼び返しが NULL か、探索と実在の
-///   組み合わせでない旗なら E_INVALIDARG @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
+///   組み合わせでない旗なら E_INVALIDARG @test(sake::guests ddcaps::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests ddcaps::the_default_host_matches_windows)
 pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, _desc, context, target): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     device(ctx.dll(), API_ENUM, this)?;
     if target == 0 {
@@ -226,9 +226,9 @@ pub(super) fn enum_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, _desc, c
 /// # 契約
 /// - 前: なし
 /// - 拒む: `rest` の末尾が面でなければ `End` (前を破ったときだけ)
-/// - 後: 結果が 0 か残りが無ければ DD_OK、さもなければ次の面を呼ぶ @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
+/// - 後: 結果が 0 か残りが無ければ DD_OK、さもなければ次の面を呼ぶ @test(sake::guests ddcaps::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::ddcaps ddcaps::the_ddcaps_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests ddcaps::the_default_host_matches_windows)
 pub fn enum_surfaces_returned(win: &Windows, target: u32, context: u32, rest: Vec<u32>, result: u32) -> Result<Reply, End> {
     if result == 0 || rest.is_empty() {
         return Ok(Reply::Return(DD_OK));
@@ -293,9 +293,9 @@ fn call_mode(next: usize, target: u32, context: u32) -> Result<Reply, End> {
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機どおり参照機のモードを小さい順に全部呼び返す。呼び返しが NULL なら E_INVALIDARG。
-///   実機は呼び返しが 0 を返しても止めない (ddenum.golden の edm-stop-n) @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+///   実機は呼び返しが 0 を返しても止めない (ddenum.golden の edm-stop-n) @test(sake::guests ddenum::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests ddenum::the_default_host_matches_windows)
 pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     device(ctx.dll(), API_MODES, this)?;
     if target == 0 {
@@ -312,9 +312,9 @@ pub(super) fn enum_display_modes(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, des
 /// # 契約
 /// - 前: なし
 /// - 拒む: `next` が MODES の外なら `End` (前を破ったときだけ)
-/// - 後: 結果に関わらず次のモードを呼び、最後なら DD_OK @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 後: 結果に関わらず次のモードを呼び、最後なら DD_OK @test(sake::guests ddenum::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests ddenum::the_default_host_matches_windows)
 pub fn enum_modes_returned(target: u32, context: u32, next: usize, _result: u32) -> Result<Reply, End> {
     if next >= MODES.len() {
         return Ok(Reply::Return(DD_OK));
@@ -326,7 +326,7 @@ pub fn enum_modes_returned(target: u32, context: u32, next: usize, _result: u32)
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機の答え — caps に 0x1000 (DDSCAPS_TEXTURE) があれば total 0xffff0000・free 0xff1e0000、
-///   なければ total 0xc0000000・free 0xbf1f0000 を書いて DD_OK @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+///   なければ total 0xc0000000・free 0xbf1f0000 を書いて DD_OK @test(sake::guests ddenum::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_available_vid_mem(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, total, free): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -343,7 +343,7 @@ pub(super) fn get_available_vid_mem(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, t
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 走査線の番号 (0 とする) を書いて DD_OK — 実機の値は時刻で変わるので戻り値だけ測定 @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 後: 走査線の番号 (0 とする) を書いて DD_OK — 実機の値は時刻で変わるので戻り値だけ測定 @test(sake::guests ddenum::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_scan_line(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -356,7 +356,7 @@ pub(super) fn get_scan_line(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 垂直帰線の状態 (0 とする) を書いて DD_OK — 実機の値は時刻で変わるので戻り値だけ測定 @test(sake::ddenum ddenum::the_ddenum_scenario_matches_windows)
+/// - 後: 垂直帰線の状態 (0 とする) を書いて DD_OK — 実機の値は時刻で変わるので戻り値だけ測定 @test(sake::guests ddenum::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_vertical_blank_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -413,7 +413,7 @@ const DEVICE_IDENTIFIER: &[(usize, u32)] = &[
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機の答え — 100 (0x64) Hz を書いて DD_OK @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
+/// - 後: 実機の答え — 100 (0x64) Hz を書いて DD_OK @test(sake::guests ddquery::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_monitor_frequency(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -426,7 +426,7 @@ pub(super) fn get_monitor_frequency(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機 (主面の無い・排他でない状態) は 0x887600ff で面を書かない @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
+/// - 後: 実機 (主面の無い・排他でない状態) は 0x887600ff で面を書かない @test(sake::guests ddquery::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn get_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (u32, u32)) -> Result<Reply, End> {
@@ -437,7 +437,7 @@ pub(super) fn get_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (u32, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機 (主面の無い・排他でない状態) は 0x887600ff @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
+/// - 後: 実機 (主面の無い・排他でない状態) は 0x887600ff @test(sake::guests ddquery::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn flip_to_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
@@ -448,7 +448,7 @@ pub(super) fn flip_to_gdi_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,))
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 実機 (NULL の DC) は 0x887600ff で面を書かない @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
+/// - 後: 実機 (NULL の DC) は 0x887600ff で面を書かない @test(sake::guests ddquery::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn get_surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dc, _out): (u32, u32, u32)) -> Result<Reply, End> {
@@ -460,7 +460,7 @@ pub(super) fn get_surface_from_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dc, _out
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機は大きさを検査せず、参照機の識別 (nvldumd.dll・NVIDIA GeForce RTX 2080 Ti) を
-///   大きさに収まる欄まで書いて DD_OK。NULL なら E_INVALIDARG @test(sake::ddquery ddquery::the_ddquery_scenario_matches_windows)
+///   大きさに収まる欄まで書いて DD_OK。NULL なら E_INVALIDARG @test(sake::guests ddquery::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_device_identifier(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, _flags): (u32, u32, u32)) -> Result<Reply, End> {
@@ -481,9 +481,9 @@ pub(super) fn get_device_identifier(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, _f
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
 /// - 後: 実機の規則 — 列挙するモードにあれば決めて DD_OK (協調レベルは問わない)。
-///   無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG @test(sake::ddmode ddmode::the_ddmode_scenario_matches_windows)
+///   無いモードや幅・高さ・深さの 0 は E_NOTIMPL、知らない flags は E_INVALIDARG @test(sake::guests ddmode::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない @test(sake::ddmode ddmode::the_ddmode_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests ddmode::the_default_host_matches_windows)
 pub(super) fn set_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp, refresh, flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::SetDisplayMode";
     device(ctx.dll(), API, this)?;
@@ -505,7 +505,7 @@ pub(super) fn set_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, heigh
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK @test(sake::ddmode ddmode::the_ddmode_scenario_matches_windows)
+/// - 後: 表示モードを参照機の既定 (2560×1440・32) に戻して DD_OK @test(sake::guests ddmode::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn restore_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
@@ -518,7 +518,7 @@ pub(super) fn restore_display_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: 作ってあるオブジェクトなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn initialize_dd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid): (u32, u32)) -> Result<Reply, End> {
@@ -531,7 +531,7 @@ pub(super) fn initialize_dd(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _guid): (u32, u
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 排他でなければ DDERR_NOEXCLUSIVEMODE (0x887600e1)。排他なら縮めるものの無いエミュレーションでは DD_OK @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: 排他でなければ DDERR_NOEXCLUSIVEMODE (0x887600e1)。排他なら縮めるものの無いエミュレーションでは DD_OK @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn compact(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
@@ -547,9 +547,9 @@ pub(super) fn compact(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体か面でない、読めない引数か書けない出力先なら `End`
-/// - 後: 面か出力先が NULL なら E_INVALIDARG。面の写し — 同じ画素の番地を見るもう一つのオブジェクトを作って DD_OK @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: 面か出力先が NULL なら E_INVALIDARG。面の写し — 同じ画素の番地を見るもう一つのオブジェクトを作って DD_OK @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面を作った後や番地を書く途中で止まる @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 失敗: 変えうる ctx — 面を作った後や番地を書く途中で止まる @test(sake::guests ddrest::the_default_host_matches_windows)
 pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::DuplicateSurface";
     device(ctx.dll(), API, this)?;
@@ -568,7 +568,7 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 排他でなければ 0x887602b4 @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: 排他でなければ 0x887602b4 @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn start_mode_test(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _modes, _count, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -583,7 +583,7 @@ pub(super) fn start_mode_test(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _modes, _coun
 /// # 契約
 /// - 前: なし
 /// - 拒む: DirectDraw 本体でなければ `End`
-/// - 後: 排他でなければ E_INVALIDARG で timeout を変えない @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: 排他でなければ E_INVALIDARG で timeout を変えない @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn evaluate_mode(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, _timeout): (u32, u32, u32)) -> Result<Reply, End> {

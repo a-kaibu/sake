@@ -12,7 +12,7 @@ use crate::win::gdi32::Gdi;
 /// - 前: なし
 /// - 拒む: `target` の拒む DC、DIB でないビットマップ、写す矩形の一部が DC の clip (面の外か DC の clip) で欠ける (Windows で
 ///   測っていない)、`blit` の拒むものは `End`
-/// - 後: 矩形の画素を転送先の形式にして書く @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 矩形の画素を転送先の形式にして書く @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `blit` に従う
 pub(crate) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i32, i32), bitmap: Hgdi) -> Result<(), End> {

@@ -80,7 +80,7 @@ fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Repl
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドル、ビットマップの無い DC のビットマップなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他は選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5 (メモリ DC は既定のパレットを返す)、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他は選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5 (メモリ DC は既定のパレットを返す)、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (u32, u32)) -> Result<Reply, End> {
@@ -255,7 +255,7 @@ fn default_bitmap_object(ctx: &mut Ctx<'_, '_, Gdi>, size: u32, out: u32) -> Res
 /// # 契約
 /// - 前: なし
 /// - 拒む: 出力先が NULL、書けない出力先なら `End`
-/// - 後: 大きさが 24 より小さければ何も書かずに 0。他は (DIBSECTION の 84 なども) BITMAP の 24 バイトだけを書いて 24。どちらも最後のエラーは変えない (guest/devbitmap.golden の object.size*) @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
+/// - 後: 大きさが 24 より小さければ何も書かずに 0。他は (DIBSECTION の 84 なども) BITMAP の 24 バイトだけを書いて 24。どちらも最後のエラーは変えない (guest/devbitmap.golden の object.size*) @test(sake::guests devbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn device_bitmap_object(ctx: &mut Ctx<'_, '_, Gdi>, words: &[u32; 6], size: u32, out: u32) -> Result<Reply, End> {

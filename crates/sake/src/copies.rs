@@ -27,7 +27,7 @@ pub struct Shown {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 実行を許せば 0x80、そうでなければ 0x08 @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+/// - 後: 実行を許せば 0x80、そうでなければ 0x08 @test(sake::guests imgwrite::the_default_host_matches_windows)
 #[must_use]
 pub const fn copy_protect(prot: Prot) -> u32 {
     if prot.allows(Access::Execute) { 0x80 } else { 0x08 }
@@ -68,7 +68,7 @@ impl Copies {
     ///
     /// # 契約
     /// - 前: 立ったビットのページはイメージの書き込める節のページ @caller
-    /// - 後: そのページは書いていない写し @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 後: そのページは書いていない写し @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 変える: self.images
     pub fn defer(&mut self, process: ProcessId, backing: BackingId, base: u32, unwritten: Vec<u64>) {
         if unwritten.iter().any(|bits| *bits != 0) {
@@ -80,7 +80,7 @@ impl Copies {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 範囲にかかるページは書いていない写しでない @test(sake::imgwrite imgwrite::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows)
+    /// - 後: 範囲にかかるページは書いていない写しでない @test(sake::guests imgwrite::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows)
     /// - 変える: self.images
     pub fn wrote(&mut self, backing: BackingId, offset: u64, len: usize) {
         let Some(image) = self.images.iter_mut().find(|image| image.backing == backing) else { return };
@@ -98,7 +98,7 @@ impl Copies {
     ///
     /// # 契約
     /// - 前: `at` はページの先頭 @caller
-    /// - 後: `at` が書いていない写しなら、そこから続く書いていない写しのページの終わり。そうでなければ次の書いていない写しのページの先頭。どちらも `end` で切る @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 後: `at` が書いていない写しなら、そこから続く書いていない写しのページの終わり。そうでなければ次の書いていない写しのページの先頭。どちらも `end` で切る @test(sake::guests imgwrite::the_default_host_matches_windows)
     #[must_use]
     pub fn unwritten_run(&self, process: ProcessId, at: u32, end: u32) -> (bool, u32) {
         let Some(image) = self.images.iter().find(|image| image.process == process && at >= image.base && at.wrapping_sub(image.base) / PAGE < pages(image)) else {
@@ -117,7 +117,7 @@ impl Copies {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `process` のイメージが表に無い @test(sake::imgwrite imgwrite::the_default_host_matches_windows)
+    /// - 後: `process` のイメージが表に無い @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 変える: self.images
     pub fn forget(&mut self, process: ProcessId) {
         self.images.retain(|image| image.process != process);

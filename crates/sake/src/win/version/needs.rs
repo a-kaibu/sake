@@ -12,7 +12,7 @@ use super::Version;
 /// # 契約
 /// - 前: なし
 /// - 拒む: kernel32 の `read_path` の拒む名前なら `End`
-/// - 後: 道筋。誤りのある名前は `Fail`、読めなければ access violation の `Raise` @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 後: 道筋。誤りのある名前は `Fail`、読めなければ access violation の `Raise` @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる (ゲストのメモリは読むだけ)
 pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Result<Named, End> {
@@ -26,7 +26,7 @@ pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name:
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 実行ファイルのパスの最後の部分 @test(sake::krkrpaths krkrpaths::the_default_host_matches_windows)
+/// - 後: 実行ファイルのパスの最後の部分 @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn exe_file_name(ctx: &Ctx<'_, '_, Version>) -> String {

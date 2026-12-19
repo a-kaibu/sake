@@ -10,52 +10,52 @@
 replaces = "caught-faults"
 keeps = "例外を関数の中で捕まえる文字列の関数 (lstr*) は、例外・扱わない使い方・最後のエラーを出さない"
 tests = [
-    "sake::lstr lstr::any_working_host_matches_windows",
-    "sake::lstr lstr::the_default_host_matches_windows",
+    "sake::guests lstr::any_working_host_matches_windows",
+    "sake::guests lstr::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "current-dir"
 keeps = "ゲストの名前は現在のディレクトリ (&win.current_dir) から読み (resolve・full_name)、現在のディレクトリは SetCurrentDirectoryA だけが変える"
 tests = [
-    "sake::curdir curdir::any_working_host_matches_windows",
-    "sake::curdir curdir::the_default_host_matches_windows",
+    "sake::guests curdir::any_working_host_matches_windows",
+    "sake::guests curdir::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "exe-name-ansi"
 keeps = "実行ファイルの名前は ASCII でない文字も受け、GetModuleFileNameA・GetCommandLineA・lpTitle のバイトは既定の ANSI コードページで作る (表に無い文字は拒む)"
 tests = [
-    "sake::exename exename::any_working_host_matches_windows",
-    "sake::exename exename::the_default_host_matches_windows",
+    "sake::guests exename::any_working_host_matches_windows",
+    "sake::guests exename::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "heap-handles-checked"
 keeps = "ヒープのハンドルを取る関数は check で作ったヒープとプロセスのヒープを見分け、PROCESS_HEAP を名指すのは check と get_process_heap だけ"
 tests = [
-    "sake::heap heap::any_working_host_matches_windows",
-    "sake::heap heap::the_default_host_matches_windows",
-    "sake::heapcreate heapcreate::any_working_host_matches_windows",
-    "sake::heapcreate heapcreate::the_default_host_matches_windows",
+    "sake::guests heap::any_working_host_matches_windows",
+    "sake::guests heap::the_default_host_matches_windows",
+    "sake::guests heapcreate::any_working_host_matches_windows",
+    "sake::guests heapcreate::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "menu-remeasure"
 keeps = "メニューの行は計っていない最上段の項目だけを計り、SetMenuItemInfoA は変えた項目を計り直させ、SetMenu・DrawMenuBar の枠を変える列は WM_SIZE と WM_MOVE の保留を消さない (Windows 実機 guest/setmenu・setmenuerr)"
 tests = [
-    "sake::setmenu setmenu::any_working_host_matches_windows",
-    "sake::setmenu setmenu::the_default_host_matches_windows",
-    "sake::setmenuerr setmenuerr::any_working_host_matches_windows",
-    "sake::setmenuerr setmenuerr::the_default_host_matches_windows",
+    "sake::guests setmenu::any_working_host_matches_windows",
+    "sake::guests setmenu::the_default_host_matches_windows",
+    "sake::guests setmenuerr::any_working_host_matches_windows",
+    "sake::guests setmenuerr::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "mutex-handles"
 keeps = "mutex のハンドルは opened で数え (名前つきの mutex は何度も開く)、mutex を表から外すなら名前の表からも外す"
 tests = [
-    "sake::namedmutex namedmutex::any_working_host_matches_windows",
-    "sake::namedmutex namedmutex::the_default_host_matches_windows",
+    "sake::guests namedmutex::any_working_host_matches_windows",
+    "sake::guests namedmutex::the_default_host_matches_windows",
 ]
 
 [[guard]]
@@ -69,18 +69,18 @@ tests = [
 replaces = "once-first"
 keeps = "CreateWindowExA・AdjustWindowRect・AdjustWindowRectEx はプロセスで最初の GetSystemMetrics の一度だけの準備 (最後のエラーを 0 にする) を共にし、IDI_APPLICATION のクラスの重なるウィンドウはその前に ERROR_INVALID_HANDLE にする (Windows 実機 guest/once*・icon*)"
 tests = [
-    "sake::createerr createerr::any_working_host_matches_windows",
-    "sake::createerr createerr::the_default_host_matches_windows",
-    "sake::iconadjust iconadjust::any_working_host_matches_windows",
-    "sake::iconadjust iconadjust::the_default_host_matches_windows",
-    "sake::iconfirst iconfirst::any_working_host_matches_windows",
-    "sake::iconfirst iconfirst::the_default_host_matches_windows",
-    "sake::onceadjust onceadjust::any_working_host_matches_windows",
-    "sake::onceadjust onceadjust::the_default_host_matches_windows",
-    "sake::onceadjustex onceadjustex::any_working_host_matches_windows",
-    "sake::onceadjustex onceadjustex::the_default_host_matches_windows",
-    "sake::oncepopup oncepopup::any_working_host_matches_windows",
-    "sake::oncepopup oncepopup::the_default_host_matches_windows",
+    "sake::guests createerr::any_working_host_matches_windows",
+    "sake::guests createerr::the_default_host_matches_windows",
+    "sake::guests iconadjust::any_working_host_matches_windows",
+    "sake::guests iconadjust::the_default_host_matches_windows",
+    "sake::guests iconfirst::any_working_host_matches_windows",
+    "sake::guests iconfirst::the_default_host_matches_windows",
+    "sake::guests onceadjust::any_working_host_matches_windows",
+    "sake::guests onceadjust::the_default_host_matches_windows",
+    "sake::guests onceadjustex::any_working_host_matches_windows",
+    "sake::guests onceadjustex::the_default_host_matches_windows",
+    "sake::guests oncepopup::any_working_host_matches_windows",
+    "sake::guests oncepopup::the_default_host_matches_windows",
 ]
 
 [[guard]]
@@ -94,32 +94,32 @@ tests = [
 replaces = "system-dirs"
 keeps = "起動は Windows 実機に常にある C:\\Windows と C:\\Windows\\Temp を記憶域に作る (folders::system_directories)"
 tests = [
-    "sake::windir windir::any_working_host_matches_windows",
-    "sake::windir windir::the_default_host_matches_windows",
+    "sake::guests windir::any_working_host_matches_windows",
+    "sake::guests windir::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "timecaps-range"
 keeps = "timeGetDevCaps は timeBeginPeriod と同じ範囲の定数を書き、TIMECAPS より小さい入れ物には書かない"
 tests = [
-    "sake::timecaps timecaps::any_working_host_matches_windows",
-    "sake::timecaps timecaps::the_default_host_matches_windows",
+    "sake::guests timecaps::any_working_host_matches_windows",
+    "sake::guests timecaps::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "wc-flags-read"
 keeps = "WideCharToMultiByte のフラグは flags::read で読み、置き換えは WC_COMPOSITECHECK の列を確かめる WcFlags::best_fit で決める"
 tests = [
-    "sake::compcheck compcheck::any_working_host_matches_windows",
-    "sake::compcheck compcheck::the_default_host_matches_windows",
+    "sake::guests compcheck::any_working_host_matches_windows",
+    "sake::guests compcheck::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "accel-translate"
 keeps = "TranslateAcceleratorA は MSG のウィンドウでなく渡したウィンドウへ送り (ゲストは受けたウィンドウを書く)、キーのメッセージでなければ 0 を返し、Shift などの修飾のキーを押していれば止まり、WM_UNINITMENUPOPUP の lParam は 0。表を先に引く壊し方は振る舞いを変えない (同じ値の読み出し)"
 tests = [
-    "sake::translateaccel translateaccel::any_working_host_matches_windows",
-    "sake::translateaccel translateaccel::the_default_host_matches_windows",
+    "sake::guests translateaccel::any_working_host_matches_windows",
+    "sake::guests translateaccel::the_default_host_matches_windows",
     "sake::translateaccel translateaccel::unmeasured_cases_stop",
 ]
 
@@ -127,7 +127,7 @@ tests = [
 replaces = "menu-grayed"
 keeps = "灰色の項目は WM_COMMAND を送らず (Windows 実機)、測っていない GetMenuState と灰色の最上段の項目を持つメニューの行を並べることは止まる。描くのは必ず並べた後なので、描くときの拒みを外す壊し方は振る舞いを変えない"
 tests = [
-    "sake::translateaccel translateaccel::the_default_host_matches_windows",
+    "sake::guests translateaccel::the_default_host_matches_windows",
     "sake::translateaccel translateaccel::unmeasured_cases_stop",
 ]
 
@@ -135,51 +135,51 @@ tests = [
 replaces = "mci-names"
 keeps = "mciSendStringA は開いていない別名に MCIERR_INVALID_DEVICE_NAME を返し、初めての呼び出しだけが最後のエラーを 0 にし、開かずに使える装置の種類の名前 (cdaudio・all など) は止まる"
 tests = [
-    "sake::mcistring mcistring::any_working_host_matches_windows",
+    "sake::guests mcistring::any_working_host_matches_windows",
     "sake::mcistring mcistring::device_type_names_are_unsupported",
-    "sake::mcistring mcistring::the_default_host_matches_windows",
+    "sake::guests mcistring::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "accel-shared"
 keeps = "資源のアクセラレータの表は (モジュール, 名前) ごとに一つの共有のハンドルを返し (名前の大文字と小文字・NULL のモジュールでも同じ)、CopyAcceleratorTableA の fVirt に終わりの印 0x80 を残さない (Windows 実機 guest/accel)"
 tests = [
-    "sake::accel accel::any_working_host_matches_windows",
-    "sake::accel accel::the_default_host_matches_windows",
+    "sake::guests accel::any_working_host_matches_windows",
+    "sake::guests accel::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "mouse-routes"
 keeps = "マウスの捕まえと離れの届き方: ボタンを押していなければ捕まえたウィンドウへ他のアプリの上の動きを届けず、外へ出た WM_MOUSELEAVE を次の WM_MOUSEMOVE より先に届け、捕まえが替わればカーソルの位置の WM_MOUSEMOVE を積み、同じウィンドウを捕まえ直しても WM_CAPTURECHANGED を送る (Windows 実機 guest/track・capture)"
 tests = [
-    "sake::capture capture::any_working_host_matches_windows",
-    "sake::capture capture::the_default_host_matches_windows",
-    "sake::track track::any_working_host_matches_windows",
-    "sake::track track::the_default_host_matches_windows",
+    "sake::guests capture::any_working_host_matches_windows",
+    "sake::guests capture::the_default_host_matches_windows",
+    "sake::guests track::any_working_host_matches_windows",
+    "sake::guests track::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "ole-picture"
 keeps = "OleLoadPicture の絵は下から上の DIB、CreateStreamOnHGlobal・OleLoadPicture・流れの最後の Release は最後のエラーを 0 にし Render・get・絵の Release は変えない、HIMETRIC は MulDiv(画素, 2540, 96)、流れの参照は増やさない (Windows 実機 guest/olepicture)"
 tests = [
-    "sake::olepicture olepicture::any_working_host_matches_windows",
-    "sake::olepicture olepicture::the_default_host_matches_windows",
+    "sake::guests olepicture::any_working_host_matches_windows",
+    "sake::guests olepicture::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "co-init-per-thread"
 keeps = "COM の初期化の回数はスレッドごと: 初期化したスレッドの他のスレッドの CoInitialize(NULL) は S_OK を返し、そのスレッドの CoUninitialize は他のスレッドの回数を変えない (guest/coinit。CI の Windows 実機が確かめる)"
 tests = [
-    "sake::coinit coinit::any_working_host_matches_windows",
-    "sake::coinit coinit::the_default_host_matches_windows",
+    "sake::guests coinit::any_working_host_matches_windows",
+    "sake::guests coinit::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "tick-grid"
 keeps = "GetTickCount と GetTickCount64 は時計の割り込み (15.625 ミリ秒) の格子で進み (timeGetTime のミリ秒をそのまま返さない)、GetTickCount64 は 32 ビットの境界で回らず 64 ビットで返す"
 tests = [
-    "sake::tickcount tickcount::any_working_host_matches_windows",
-    "sake::tickcount tickcount::the_default_host_matches_windows",
+    "sake::guests tickcount::any_working_host_matches_windows",
+    "sake::guests tickcount::the_default_host_matches_windows",
     "sake::tickcount64 native_clock_invariants_match_windows",
     "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap",
 ]
@@ -200,40 +200,40 @@ tests = [
 replaces = "api-args"
 keeps = "関数の表の引数の数は処理の関数の引数の配列の長さから決まり (api::arity)、MAX_ARGS (14) を超える処理の関数は定数の評価が止まってコンパイルの誤りになる。数は表に書かないので、呼び出しが読む数と処理の関数の受ける数は食い違わない (切り詰める壊し方は届かない)。14 の引数の CreateFontA が Windows 実機と同じに動く"
 tests = [
-    "sake::createfont createfont::any_working_host_matches_windows",
-    "sake::createfont createfont::the_default_host_matches_windows",
+    "sake::guests createfont::any_working_host_matches_windows",
+    "sake::guests createfont::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "insert-menu:menu-string-nul"
 keeps = "GetMenuStringA は無い項目でも入れ物の初めに NUL を書く (guest/insertmenu.golden)"
 tests = [
-    "sake::insertmenu insertmenu::any_working_host_matches_windows",
-    "sake::insertmenu insertmenu::the_default_host_matches_windows",
+    "sake::guests insertmenu::any_working_host_matches_windows",
+    "sake::guests insertmenu::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "measured-indices:wintext-preclear"
 keeps = "GetWindowTextA はウィンドウを確かめる前に入れ物の先頭を 0 にする (guest/wintext.golden の silent・gone)"
 tests = [
-    "sake::wintext wintext::any_working_host_matches_windows",
-    "sake::wintext wintext::the_default_host_matches_windows",
+    "sake::guests wintext::any_working_host_matches_windows",
+    "sake::guests wintext::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "measured-indices:wintext-negative"
 keeps = "DefWindowProcA の WM_GETTEXT は負の大きさでも先頭に 0 を書く (guest/wintext.golden の direct.negative)"
 tests = [
-    "sake::wintext wintext::any_working_host_matches_windows",
-    "sake::wintext wintext::the_default_host_matches_windows",
+    "sake::guests wintext::any_working_host_matches_windows",
+    "sake::guests wintext::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "unwind-record"
 keeps = "RtlUnwind は渡された記録のフラグへ巻き戻しの印を書き、書けなければゲストの access violation を上げる (guest/sehunwindro.golden)。配送の状態を書き戻す save_block は記録ではなくフラグだけを受け取るので、記録の全体を書き直せない"
 tests = [
-    "sake::seh seh::any_working_host_runs_the_seh_scenarios_like_windows",
-    "sake::seh seh::the_seh_scenario_matches_windows",
+    "sake::guests seh::any_working_host_matches_windows",
+    "sake::guests seh::the_default_host_matches_windows",
 ]
 
 [[guard]]
@@ -241,7 +241,7 @@ replaces = "tls-notified:teb-tls-pointer"
 keeps = "作るスレッドのスレッド環境 (TEB+0x2C) が TLS の表を指す (変数のアクセスが別の所を読まない)"
 tests = [
     "sake::tls tls::any_working_host_matches_windows",
-    "sake::tls tls::the_default_host_matches_windows",
+    "sake::guests tls::the_default_host_matches_windows",
 ]
 
 [[guard]]
@@ -255,84 +255,84 @@ tests = [
 replaces = "mixer-measured:set-out-of-range"
 keeps = "mixerSetControlDetails は範囲の外の値を覚えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS で戻る (guest/mixer.golden の set.big)"
 tests = [
-    "sake::mixer mixer::any_working_host_matches_windows",
-    "sake::mixer mixer::the_default_host_matches_windows",
+    "sake::guests mixer::any_working_host_matches_windows",
+    "sake::guests mixer::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "mixer-measured:close-keeps-values"
 keeps = "mixerClose はコントロールの値を消さない (値は装置の状態で、開き直しても残る。guest/mixer.golden の keep.read)"
 tests = [
-    "sake::mixer mixer::any_working_host_matches_windows",
-    "sake::mixer mixer::the_default_host_matches_windows",
+    "sake::guests mixer::any_working_host_matches_windows",
+    "sake::guests mixer::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "measured-indices:dead-dc"
 keeps = "SelectObject は DeleteDC で消した DC を ERROR_INVALID_PARAMETER で断る (guest/fontselect.golden の dead.dc)"
 tests = [
-    "sake::fontselect fontselect::any_working_host_matches_windows",
-    "sake::fontselect fontselect::the_default_host_matches_windows",
+    "sake::guests fontselect::any_working_host_matches_windows",
+    "sake::guests fontselect::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "measured-indices:stock-palette"
 keeps = "SelectObject は標準のパレットを ERROR_INVALID_FUNCTION で断る (guest/fontselect.golden の memory.stock15)"
 tests = [
-    "sake::fontselect fontselect::any_working_host_matches_windows",
-    "sake::fontselect fontselect::the_default_host_matches_windows",
+    "sake::guests fontselect::any_working_host_matches_windows",
+    "sake::guests fontselect::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "measured-indices:device-object"
 keeps = "装置のビットマップの GetObjectA は 24 以上の大きさでも BITMAP だけを書く (guest/devbitmap.golden の object.dibsection)"
 tests = [
-    "sake::devbitmap devbitmap::any_working_host_matches_windows",
-    "sake::devbitmap devbitmap::the_default_host_matches_windows",
+    "sake::guests devbitmap::any_working_host_matches_windows",
+    "sake::guests devbitmap::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "measured-indices:null-dc-attrs"
 keeps = "NULL の DC の SetBkColor・SetBkMode・SetTextColor などは ERROR_INVALID_HANDLE で失敗の値を返す (guest/dcstate.golden の bkcolor.null_dc)"
 tests = [
-    "sake::dcstate dcstate::any_working_host_matches_windows",
-    "sake::dcstate dcstate::the_default_host_matches_windows",
+    "sake::guests dcstate::any_working_host_matches_windows",
+    "sake::guests dcstate::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "logical-fonts:delete-keeps-fonts"
 keeps = "DeleteObject はフォントを表から除かず、消したもの (GetObjectType は OBJ_FONT のまま) にする (guest/fontselect.golden)"
 tests = [
-    "sake::fontselect fontselect::any_working_host_matches_windows",
-    "sake::fontselect fontselect::the_default_host_matches_windows",
+    "sake::guests fontselect::any_working_host_matches_windows",
+    "sake::guests fontselect::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "menu-measured:calc-size"
 keeps = "メニューつきのウィンドウの WM_NCCALCSIZE の既定の処理は WM_UAHINITMENU・WM_UAHMEASUREMENUITEM を手続きへ送る (guest/menu.golden の proc msg=0x00000093・0x00000094)"
 tests = [
-    "sake::menu menu::any_working_host_matches_windows",
-    "sake::menu menu::the_default_host_matches_windows",
-    "sake::setmenu setmenu::any_working_host_matches_windows",
-    "sake::setmenu setmenu::the_default_host_matches_windows",
+    "sake::guests menu::any_working_host_matches_windows",
+    "sake::guests menu::the_default_host_matches_windows",
+    "sake::guests setmenu::any_working_host_matches_windows",
+    "sake::guests setmenu::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "menu-draw:destroy-zero"
 keeps = "DestroyWindow の成功は最後のエラーを変えない (guest/createerr.golden・guest/menuicon.golden)"
 tests = [
-    "sake::createerr createerr::any_working_host_matches_windows",
-    "sake::createerr createerr::the_default_host_matches_windows",
-    "sake::menuicon menuicon::any_working_host_matches_windows",
-    "sake::menuicon menuicon::the_default_host_matches_windows",
+    "sake::guests createerr::any_working_host_matches_windows",
+    "sake::guests createerr::the_default_host_matches_windows",
+    "sake::guests menuicon::any_working_host_matches_windows",
+    "sake::guests menuicon::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "measured-indices:set-class-icon"
 keeps = "SetClassLongA(GCL_HICON) は前のアイコンを返して最後のエラーを ERROR_INVALID_HANDLE にする (guest/delphiapp.golden)"
 tests = [
-    "sake::delphiapp delphiapp::any_working_host_matches_windows",
-    "sake::delphiapp delphiapp::the_default_host_matches_windows",
+    "sake::guests delphiapp::any_working_host_matches_windows",
+    "sake::guests delphiapp::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows",
 ]
 
@@ -341,16 +341,16 @@ replaces = "measured-indices:wndthread-gone"
 keeps = "GetWindowThreadProcessId の無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 を返す (guest/wndthread.golden の gone)"
 tests = [
     "sake::translated_api translated_api::the_wndthread_scenario_translated_matches_windows",
-    "sake::wndthread wndthread::any_working_host_matches_windows",
-    "sake::wndthread wndthread::the_default_host_matches_windows",
+    "sake::guests wndthread::any_working_host_matches_windows",
+    "sake::guests wndthread::the_default_host_matches_windows",
 ]
 
 [[guard]]
 replaces = "atom-refs:destroy-release"
 keeps = "DestroyWindow は名前で付けたプロパティのアトムの参照の数を戻す (guest/atoms.golden)"
 tests = [
-    "sake::atoms atoms::any_working_host_matches_windows",
-    "sake::atoms atoms::the_default_host_matches_windows",
+    "sake::guests atoms::any_working_host_matches_windows",
+    "sake::guests atoms::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_atoms_scenario_translated_matches_windows",
 ]
 
@@ -358,8 +358,8 @@ tests = [
 replaces = "shared-cursors:success-error"
 keeps = "資源のカーソルの LoadCursorA は前に作ったものも新しいものも最後のエラーを 0 にして返す (guest/rescursor.golden)"
 tests = [
-    "sake::rescursor rescursor::any_working_host_matches_windows",
-    "sake::rescursor rescursor::the_default_host_matches_windows",
+    "sake::guests rescursor::any_working_host_matches_windows",
+    "sake::guests rescursor::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
 ]
 
@@ -367,8 +367,8 @@ tests = [
 replaces = "shared-cursors:destroy-keeps"
 keeps = "DestroyCursor は資源の共有のカーソルを TRUE を返して残す (guest/rescursor.golden)"
 tests = [
-    "sake::rescursor rescursor::any_working_host_matches_windows",
-    "sake::rescursor rescursor::the_default_host_matches_windows",
+    "sake::guests rescursor::any_working_host_matches_windows",
+    "sake::guests rescursor::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
 ]
 
@@ -376,8 +376,8 @@ tests = [
 replaces = "shared-cursors:destroy-icon-keeps"
 keeps = "DestroyIcon は資源のアイコンを TRUE を返して残す (guest/resicon.golden)"
 tests = [
-    "sake::resicon resicon::any_working_host_matches_windows",
-    "sake::resicon resicon::the_default_host_matches_windows",
+    "sake::guests resicon::any_working_host_matches_windows",
+    "sake::guests resicon::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows",
 ]
 
@@ -385,6 +385,6 @@ tests = [
 replaces = "measured-indices:special-folder-no-token"
 keeps = "SHGetSpecialFolderPathA の成功は最後のエラーを ERROR_NO_TOKEN にする (guest/krkrpaths.golden の personal)"
 tests = [
-    "sake::krkrpaths krkrpaths::any_working_host_matches_windows",
-    "sake::krkrpaths krkrpaths::the_default_host_matches_windows",
+    "sake::guests krkrpaths::any_working_host_matches_windows",
+    "sake::guests krkrpaths::the_default_host_matches_windows",
 ]

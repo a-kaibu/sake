@@ -373,7 +373,7 @@ fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 境界の範囲を超えれば `None`
-/// - 後: GATE_FIRST から GATE_SLOT ごとに並べた `index` 番目のアドレス @test(sake::sse sse::the_default_host_matches_windows)
+/// - 後: GATE_FIRST から GATE_SLOT ごとに並べた `index` 番目のアドレス @test(sake::guests sse::the_default_host_matches_windows)
 fn gate_at(index: usize) -> Option<u32> {
     let offset = u32::try_from(index).ok()?.checked_mul(GATE_SLOT)?;
     GATE_FIRST.checked_add(offset).filter(|addr| *addr <= GATE_LAST)
@@ -415,11 +415,11 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 入口の無いイメージ、読めない DLL、扱わない import、資源が尽きるか kome の失敗なら `End` @test(sake::image image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
+    /// - 拒む: 入口の無いイメージ、読めない DLL、扱わない import、資源が尽きるか kome の失敗なら `End` @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
     /// - 後: 32 ビットのプロセスを作り、利用者の使えない範囲を予約で塞ぎ、イメージと DLL を置いて import を結び、プロセスの環境を整えて、最初のスレッドを (TLS と DllMain の知らせを先に) 実行待ちにした Windows @test(the_command_runs_headless_like_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
-    /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::image image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
+    /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
     pub fn start(env: &mut Env<'_>, mut image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers, code_page: crate::run::CodePage) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
@@ -526,7 +526,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: このプロセス @test(sake::process process::the_default_host_matches_windows)
+    /// - 後: このプロセス @test(sake::guests process::the_default_host_matches_windows)
     #[must_use]
     pub const fn process(&self) -> ProcessId {
         self.core.process
@@ -537,7 +537,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 終了していなければ `None`
-    /// - 後: プロセスの終了コード @test(sake::process process::the_default_host_matches_windows)
+    /// - 後: プロセスの終了コード @test(sake::guests process::the_default_host_matches_windows)
     #[must_use]
     pub const fn exit_code(&self) -> Option<u32> {
         self.core.exit
@@ -548,7 +548,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 例外で終わっていなければ `None`
-    /// - 後: プロセスを終わらせた、処理されなかった例外 @test(sake::seh seh::the_unhandled_seh_scenarios_match_windows)
+    /// - 後: プロセスを終わらせた、処理されなかった例外 @test(sake::guests sehunhandled::the_default_host_matches_windows)
     #[must_use]
     pub const fn exception(&self) -> Option<Exception> {
         self.core.exception
@@ -579,7 +579,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 無いスレッドなら `None`
-    /// - 後: スレッドの CPU の状態 @test(sake::frame frame::the_default_host_matches_windows)
+    /// - 後: スレッドの CPU の状態 @test(sake::guests frame::the_default_host_matches_windows)
     #[must_use]
     pub fn cpu(&self, thread: ThreadId) -> Option<Cpu> {
         self.core.threads.get(&thread).map(|state| state.cpu)
@@ -589,10 +589,10 @@ impl Windows {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 拒む: 無いスレッドなら内部の不変条件の違反 @test(sake::frame frame::the_default_host_matches_windows)
-    /// - 後: スレッドの CPU の状態を `cpu` にする @test(sake::frame frame::the_default_host_matches_windows)
+    /// - 拒む: 無いスレッドなら内部の不変条件の違反 @test(sake::guests frame::the_default_host_matches_windows)
+    /// - 後: スレッドの CPU の状態を `cpu` にする @test(sake::guests frame::the_default_host_matches_windows)
     /// - 変える: self.core
-    /// - 失敗: 何も変えない @test(sake::frame frame::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない @test(sake::guests frame::the_default_host_matches_windows)
     pub fn set_cpu(&mut self, thread: ThreadId, cpu: Cpu) -> Result<(), End> {
         self.core.threads.get_mut(&thread).ok_or(state("実行したスレッドの状態が無い"))?.cpu = cpu;
         Ok(())
@@ -643,7 +643,7 @@ impl Windows {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 入口が無いか境界の範囲を超えれば `None`
-    /// - 後: `target` の入口のアドレス @test(sake::sse sse::the_default_host_matches_windows)
+    /// - 後: `target` の入口のアドレス @test(sake::guests sse::the_default_host_matches_windows)
     fn gate_of(&self, target: &GateTarget) -> Option<u32> {
         gate_at(self.core.gates.iter().position(|gate| gate == target)?)
     }

@@ -55,9 +55,9 @@ pub(in crate::win::ddraw) fn enum_devices(ctx: &mut Ctx<'_, '_, Ddraw>, (this, t
 /// - 前: なし
 /// - 拒む: `next` が DEVICES の外なら `End` (前を破ったときだけ)
 /// - 後: 結果が 0 (D3DENUMRET_CANCEL) ならそこで止めて DD_OK、さもなければ次の装置を呼ぶか
-///   (最後なら) DD_OK @test(sake::d3d7enum d3d7enum::the_d3d7enum_scenario_matches_windows)
+///   (最後なら) DD_OK @test(sake::guests d3d7enum::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::d3d7enum d3d7enum::the_d3d7enum_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests d3d7enum::the_default_host_matches_windows)
 pub fn returned(thread: ThreadId, target: u32, context: u32, next: usize, result: u32) -> Result<Reply, End> {
     if result == 0 || next >= DEVICES.len() {
         return Ok(Reply::Return(DD_OK));
@@ -87,8 +87,8 @@ const API_ENUM_FORMATS: &str = "IDirect3DDevice7::EnumTextureFormats";
 /// # 契約
 /// - 前: なし
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`。呼び返しが NULL なら E_INVALIDARG
-///   @test(sake::d3d7fmt d3d7fmt::the_d3d7fmt_scenario_matches_windows)
-/// - 後: 最初の形式で呼び返しを呼ぶ @test(sake::d3d7fmt d3d7fmt::the_d3d7fmt_scenario_matches_windows)
+///   @test(sake::guests d3d7fmt::the_default_host_matches_windows)
+/// - 後: 最初の形式で呼び返しを呼ぶ @test(sake::guests d3d7fmt::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(in crate::win::ddraw) fn enum_texture_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, context): (u32, u32, u32)) -> Result<Reply, End> {
@@ -106,9 +106,9 @@ pub(in crate::win::ddraw) fn enum_texture_formats(ctx: &mut Ctx<'_, '_, Ddraw>, 
 /// - 前: なし
 /// - 拒む: `next` が FORMATS の外なら `End` (前を破ったときだけ)
 /// - 後: 結果が 0 (D3DENUMRET_CANCEL) ならそこで止めて DD_OK、さもなければ次の形式を呼ぶか
-///   (最後なら) DD_OK @test(sake::d3d7fmt d3d7fmt::the_d3d7fmt_scenario_matches_windows)
+///   (最後なら) DD_OK @test(sake::guests d3d7fmt::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::d3d7fmt d3d7fmt::the_d3d7fmt_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests d3d7fmt::the_default_host_matches_windows)
 pub fn returned_formats(thread: ThreadId, target: u32, context: u32, next: usize, result: u32) -> Result<Reply, End> {
     if result == 0 || next >= FORMATS.len() {
         return Ok(Reply::Return(DD_OK));
@@ -154,7 +154,7 @@ pub(in crate::win::ddraw) fn enum_zbuffer_formats(ctx: &mut Ctx<'_, '_, Ddraw>, 
 /// - 前: なし
 /// - 拒む: IDirect3D7 のオブジェクトでなければ `End`
 /// - 後: 管理テクスチャを持たない実装なので何もせず DD_OK (実機: d3d7load.golden の evict)
-///   @test(sake::d3d7load d3d7load::the_d3d7load_scenario_matches_windows)
+///   @test(sake::guests d3d7load::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(in crate::win::ddraw) fn evict_managed_textures(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {

@@ -33,7 +33,7 @@ const STEP: u64 = SECOND * 2;
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
-/// - 後: 次の 2 秒の境目へ切り上げた時刻が 1980 年から 2107 年なら日付と時刻を書いて TRUE (最後のエラーは変えない)、外なら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::dostime dostime::the_default_host_matches_windows)
+/// - 後: 次の 2 秒の境目へ切り上げた時刻が 1980 年から 2107 年なら日付と時刻を書いて TRUE (最後のエラーは変えない)、外なら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::guests dostime::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, time): (u32, u32, u32)) -> Result<Reply, End> {
@@ -56,7 +56,7 @@ fn file_time_to_dos_date_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, date, tim
 /// # 契約
 /// - 前: なし
 /// - 拒む: 切り上げた時刻が 1980 年から 2107 年の外なら None
-/// - 後: 次の 2 秒の境目へ切り上げた時刻の (日付、時刻) @test(sake::dostime dostime::the_default_host_matches_windows)
+/// - 後: 次の 2 秒の境目へ切り上げた時刻の (日付、時刻) @test(sake::guests dostime::the_default_host_matches_windows)
 fn to_dos(ticks: u64) -> Option<(u16, u16)> {
     let steps = ticks.div_ceil(STEP);
     let seconds = steps.checked_mul(2)?;
@@ -75,7 +75,7 @@ fn to_dos(ticks: u64) -> Option<(u16, u16)> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: 月・日 (その月の長さまで)・時・分・秒が正しければ FILETIME を書いて TRUE (最後のエラーは変えない)、誤りなら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::dostime dostime::the_default_host_matches_windows)
+/// - 後: 月・日 (その月の長さまで)・時・分・秒が正しければ FILETIME を書いて TRUE (最後のエラーは変えない)、誤りなら出力に触れず ERROR_INVALID_PARAMETER で FALSE @test(sake::guests dostime::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out): (u32, u32, u32)) -> Result<Reply, End> {
@@ -91,7 +91,7 @@ fn dos_date_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (date, time, out)
 /// # 契約
 /// - 前: なし
 /// - 拒む: 月・日・時・分・秒のどれかが誤りなら None
-/// - 後: 1601 年からの 100 ナノ秒 @test(sake::dostime dostime::the_default_host_matches_windows)
+/// - 後: 1601 年からの 100 ナノ秒 @test(sake::guests dostime::the_default_host_matches_windows)
 fn from_dos(date: u32, time: u32) -> Option<u64> {
     let year = FIRST_YEAR.saturating_add(u64::from(date >> 9));
     let (month, day) = (u64::from((date >> 5) & 0xF), u64::from(date & 0x1F));
@@ -108,7 +108,7 @@ fn from_dos(date: u32, time: u32) -> Option<u64> {
 ///
 /// # 契約
 /// - 前: `year` >= 1601
-/// - 後: 日の数 @test(sake::dostime dostime::the_default_host_matches_windows)
+/// - 後: 日の数 @test(sake::guests dostime::the_default_host_matches_windows)
 fn days_before(year: u64, month: u64) -> u64 {
     let years = year.saturating_sub(1601);
     let mut days = years.saturating_mul(365).saturating_add(years / 4).saturating_sub(years / 100).saturating_add(years / 400);

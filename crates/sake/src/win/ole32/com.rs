@@ -250,7 +250,7 @@ impl<T: Copy> Counted<T> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 表に無いか参照が 0 なら `state` の失敗
-    /// - 後: 残りの数と、0 になったなら外した値 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 後: 残りの数と、0 になったなら外した値 @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
     pub(in crate::win) fn counted_release(&mut self, addr: u32) -> Result<(u32, Option<T>), End> {
@@ -283,7 +283,7 @@ pub(in crate::win) enum Released {
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 0 なら None、1 なら最後、他は一つ減らした残り @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 0 なら None、1 なら最後、他は一つ減らした残り @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(in crate::win) const fn released(refs: u32) -> Option<Released> {

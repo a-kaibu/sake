@@ -121,7 +121,7 @@ fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (u32, u32, u32))
 /// # 契約
 /// - 前: なし
 /// - 拒む: パレットでない GDI のオブジェクト、読めない項目なら `End`
-/// - 後: GDI のオブジェクトでないハンドルは 0 と ERROR_INVALID_HANDLE。他は始めの位置から項目を書き換え、パレットの終わりまでに収まった数を返す (終わりを超える分は書かない)。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: GDI のオブジェクトでないハンドルは 0 と ERROR_INVALID_HANDLE。他は始めの位置から項目を書き換え、パレットの終わりまでに収まった数を返す (終わりを超える分は書かない)。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (u32, u32, u32, u32)) -> Result<Reply, End> {

@@ -6,7 +6,7 @@
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 11 個の LONG と 9 個の BYTE の 53 バイト @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 11 個の LONG と 9 個の BYTE の 53 バイト @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn textmetrica_bytes(longs: [i64; 11], tail: [u8; 9]) -> Vec<u8> {
@@ -22,7 +22,7 @@ pub(super) fn textmetrica_bytes(longs: [i64; 11], tail: [u8; 9]) -> Vec<u8> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 2 つの LONG の 8 バイト @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 2 つの LONG の 8 バイト @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn size_bytes(width: i32, height: i32) -> Vec<u8> {
@@ -36,7 +36,7 @@ pub(super) fn size_bytes(width: i32, height: i32) -> Vec<u8> {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 黒い箱の幅と高さ・原点・進みの 20 バイト @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+/// - 後: 黒い箱の幅と高さ・原点・進みの 20 バイト @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn glyphmetrics_bytes(bx: i64, by: i64, ox: i64, oy: i64, inc: i64) -> Vec<u8> {

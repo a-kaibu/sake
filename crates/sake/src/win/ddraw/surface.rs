@@ -204,7 +204,7 @@ pub(super) fn lock_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でない、主面、WAIT・READONLY・WRITEONLY 以外のフラグか hEvent、DDSURFACEDESC2 でない大きさ、読み書きできない引数なら `End`。空か面の外へ出る矩形は DDERR_INVALIDPARAMS。開いている DC か重なる Lock があれば DDERR_SURFACEBUSY
-/// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ記述を書き、面の Lock に矩形を足して DD_OK。重ならない矩形は同時に Lock できる (ddlock.golden の tworects) @test(sake::ddlock ddlock::the_ddlock_scenario_matches_windows)
+/// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ記述を書き、面の Lock に矩形を足して DD_OK。重ならない矩形は同時に Lock できる (ddlock.golden の tworects) @test(sake::guests ddlock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる。Lock は足さない
 /// - 順序: 記述を書いてから Lock を足す
@@ -826,7 +826,7 @@ pub(super) fn set_clip_list(ctx: &mut Ctx<'_, '_, Ddraw>, (this, list, flags): (
 /// - 前: なし
 /// - 拒む: クリッパでない、読めない IID か書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_INVALIDARG。IDirectDrawClipper か IUnknown なら参照を増やして自らを返し DD_OK、
-///   他は E_NOINTERFACE @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
+///   他は E_NOINTERFACE @test(sake::guests ddobj::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn query_interface_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
@@ -848,7 +848,7 @@ pub(super) fn query_interface_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: クリッパでなければ `End`
-/// - 後: 作ってあるクリッパなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
+/// - 後: 作ってあるクリッパなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::guests ddobj::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn initialize_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _flags): (u32, u32, u32)) -> Result<Reply, End> {
@@ -861,7 +861,7 @@ pub(super) fn initialize_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _flag
 /// # 契約
 /// - 前: なし
 /// - 拒む: クリッパでない、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら E_INVALIDARG。1 を書いて DD_OK (実機: リストの無い新しいクリッパでも 1 — ddobj.golden) @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
+/// - 後: 出力先が NULL なら E_INVALIDARG。1 を書いて DD_OK (実機: リストの無い新しいクリッパでも 1 — ddobj.golden) @test(sake::guests ddobj::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くために借りる
 pub(super) fn is_clip_list_changed(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -878,7 +878,7 @@ pub(super) fn is_clip_list_changed(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u
 /// - 前: なし
 /// - 拒む: パレットでない、読めない IID か書けない出力先なら `End`
 /// - 後: IDirectDrawPalette か IUnknown なら参照を増やして自らを返し DD_OK、他は E_FAIL
-///   (実機の癖 — E_NOINTERFACE でない。正しい IID に NULL の出力先は実機でクラッシュするので測っていない) @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
+///   (実機の癖 — E_NOINTERFACE でない。正しい IID に NULL の出力先は実機でクラッシュするので測っていない) @test(sake::guests ddobj::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn query_interface_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
@@ -897,7 +897,7 @@ pub(super) fn query_interface_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: パレットでなければ `End`
-/// - 後: 作ってあるパレットなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::ddobj ddobj::the_ddobj_scenario_matches_windows)
+/// - 後: 作ってあるパレットなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::guests ddobj::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn initialize_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _flags, _entries): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -1233,7 +1233,7 @@ const DDERR_NOTFOUND: u32 = 0x8876_00ff;
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 面の画素の形式を DDPIXELFORMAT に書いて DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 面の画素の形式を DDPIXELFORMAT に書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -1256,7 +1256,7 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 面の caps を書いて DD_OK — オフスクリーンのシステムメモリの面は 0x10004040 @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 面の caps を書いて DD_OK — オフスクリーンのシステムメモリの面は 0x10004040 @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn surface_get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -1271,7 +1271,7 @@ pub(super) fn surface_get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機どおり flags 1 (DDBLT WAIT) か 2 なら DD_OK、0 なら E_INVALIDARG @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 実機どおり flags 1 (DDBLT WAIT) か 2 なら DD_OK、0 なら E_INVALIDARG @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn get_blt_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32, u32)) -> Result<Reply, End> {
@@ -1284,7 +1284,7 @@ pub(super) fn get_blt_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 面の一意さの数 (1 から) を書いて DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 面の一意さの数 (1 から) を書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_uniqueness_value(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -1297,7 +1297,7 @@ pub(super) fn get_uniqueness_value(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 一意さの数をひとつ増やして DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 一意さの数をひとつ増やして DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn change_uniqueness_value(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<Reply, End> {
@@ -1309,7 +1309,7 @@ pub(super) fn change_uniqueness_value(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u3
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機どおり flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 実機どおり flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn page_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32, u32)) -> Result<Reply, End> {
@@ -1321,7 +1321,7 @@ pub(super) fn page_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32, u32))
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機どおり flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 実機どおり flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn page_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32, u32)) -> Result<Reply, End> {
@@ -1335,7 +1335,7 @@ pub(super) fn page_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32, u32
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機どおりのエラー @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 実機どおりのエラー @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn lod_or_priority(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Reply, End> {
@@ -1347,7 +1347,7 @@ fn lod_or_priority(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機のエラーどおり @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 実機のエラーどおり @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn get_lod(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (u32, u32)) -> Result<Reply, End> {
@@ -1357,7 +1357,7 @@ pub(super) fn get_lod(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (u32, u32)) ->
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機のエラーどおり @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 実機のエラーどおり @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn set_lod(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _lod): (u32, u32)) -> Result<Reply, End> {
@@ -1367,7 +1367,7 @@ pub(super) fn set_lod(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _lod): (u32, u32)) ->
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機のエラーどおり @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 実機のエラーどおり @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (u32, u32)) -> Result<Reply, End> {
@@ -1387,7 +1387,7 @@ pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _priority): (u32
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 面を作った DirectDraw のオブジェクトを書いて DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 面を作った DirectDraw のオブジェクトを書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_dd_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
@@ -1412,7 +1412,7 @@ fn read_guid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, key: u32) -> Resul
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: ユーザーのデータを鍵に貼り付けて DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: ユーザーのデータを鍵に貼り付けて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。面は変えない
 pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, data, size, _flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -1427,7 +1427,7 @@ pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, data, s
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 鍵のデータを写して DD_OK。無ければ 0x887600ff @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 鍵のデータを写して DD_OK。無ければ 0x887600ff @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, out, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -1446,7 +1446,7 @@ pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, out, si
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 鍵のデータを外して DD_OK。無ければ 0x887600ff @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 鍵のデータを外して DD_OK。無ければ 0x887600ff @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。面は変えない
 pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key): (u32, u32)) -> Result<Reply, End> {
@@ -1462,7 +1462,7 @@ pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key): (u32,
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機どおり付けた面の無い面 (NULL 指定) でも DD_OK。深度の面があれば外す @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 実機どおり付けた面の無い面 (NULL 指定) でも DD_OK。深度の面があれば外す @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn delete_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, attached): (u32, u32, u32)) -> Result<Reply, End> {
@@ -1477,7 +1477,7 @@ pub(super) fn delete_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flag
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機どおり呼び返しが NULL なら E_INVALIDARG。付けた面が無ければ DD_OK @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: 実機どおり呼び返しが NULL なら E_INVALIDARG。付けた面が無ければ DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn enum_attached_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _ctx, target): (u32, u32, u32)) -> Result<Reply, End> {
@@ -1495,7 +1495,7 @@ pub(super) fn enum_attached_surfaces(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _ctx, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: IID_IDirectDrawSurface7 なら自身の参照を増やして返し DD_OK、他は E_NOINTERFACE @test(sake::ddsurfq ddsurfq::the_ddsurfq_scenario_matches_windows)
+/// - 後: IID_IDirectDrawSurface7 なら自身の参照を増やして返し DD_OK、他は E_NOINTERFACE @test(sake::guests ddsurfq::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
@@ -1517,7 +1517,7 @@ pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 作ってある面なので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: 作ってある面なので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn initialize_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _desc): (u32, u32, u32)) -> Result<Reply, End> {
@@ -1530,7 +1530,7 @@ pub(super) fn initialize_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _desc
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 記述の差し替えは測っていない。NULL か flags のある引数は E_INVALIDARG @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: 記述の差し替えは測っていない。NULL か flags のある引数は E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn set_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, flags): (u32, u32, u32)) -> Result<Reply, End> {
@@ -1545,7 +1545,7 @@ pub(super) fn set_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, flags)
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 実機は E_NOTIMPL (0x80004001) — 古い規格の名残 @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: 実機は E_NOTIMPL (0x80004001) — 古い規格の名残 @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn blt_batch(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _batch, _count, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -1557,7 +1557,7 @@ pub(super) fn blt_batch(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _batch, _count, _fl
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: オーバレイでない面なので E_INVALIDARG @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: オーバレイでない面なので E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn add_overlay_dirty_rect(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _rect): (u32, u32)) -> Result<Reply, End> {
@@ -1569,7 +1569,7 @@ pub(super) fn add_overlay_dirty_rect(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _rect)
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でない、書けない出力先なら `End`
-/// - 後: オーバレイでない面なので 0x88760244。x と y には 0 を書く @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: オーバレイでない面なので 0x88760244。x と y には 0 を書く @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くために借りる
 pub(super) fn get_overlay_position(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y): (u32, u32, u32)) -> Result<Reply, End> {
@@ -1584,7 +1584,7 @@ pub(super) fn get_overlay_position(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y): (
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: オーバレイでない面なので 0x88760244 @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: オーバレイでない面なので 0x88760244 @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn set_overlay_position(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _x, _y): (u32, u32, u32)) -> Result<Reply, End> {
@@ -1596,7 +1596,7 @@ pub(super) fn set_overlay_position(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _x, _y):
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: 呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn enum_overlay_z_orders(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, _context, callback): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -1613,7 +1613,7 @@ pub(super) fn enum_overlay_z_orders(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: 引数の NULL は E_INVALIDARG @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: 引数の NULL は E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn update_overlay(ctx: &mut Ctx<'_, '_, Ddraw>, (this, src, dst, _dstsurf, flags, _fx): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -1629,7 +1629,7 @@ pub(super) fn update_overlay(ctx: &mut Ctx<'_, '_, Ddraw>, (this, src, dst, _dst
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn update_overlay_display(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32, u32)) -> Result<Reply, End> {
@@ -1644,7 +1644,7 @@ pub(super) fn update_overlay_display(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags)
 /// # 契約
 /// - 前: なし
 /// - 拒む: 面でなければ `End`
-/// - 後: オーバレイでない面なので 0x88760244 @test(sake::ddrest ddrest::the_ddrest_scenario_matches_windows)
+/// - 後: オーバレイでない面なので 0x88760244 @test(sake::guests ddrest::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn update_overlay_z_order(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, _ref): (u32, u32, u32)) -> Result<Reply, End> {

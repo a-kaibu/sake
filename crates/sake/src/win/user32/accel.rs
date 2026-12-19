@@ -109,7 +109,7 @@ impl Accels {
     /// # 契約
     /// - 前: なし
     /// - 拒む: ハンドルが尽きれば `None`
-    /// - 後: FIRST_ACCEL から STEP ずつの、前に返していないハンドル @test(sake::accel accel::the_default_host_matches_windows)
+    /// - 後: FIRST_ACCEL から STEP ずつの、前に返していないハンドル @test(sake::guests accel::the_default_host_matches_windows)
     /// - 変える: self.tables, self.loaded, self.next
     /// - 失敗: 何も変えない
     fn insert(&mut self, module: u32, name: Key, rows: Vec<Row>) -> Option<u32> {
@@ -126,7 +126,7 @@ impl Accels {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 読み込んだ表でないハンドルは `None`
-    /// - 後: 読み込んだ表なら行、他は `None` @test(sake::accel accel::the_default_host_matches_windows)
+    /// - 後: 読み込んだ表なら行、他は `None` @test(sake::guests accel::the_default_host_matches_windows)
     #[must_use]
     pub fn rows(&self, handle: u32) -> Option<&[Row]> {
         self.tables.get(&handle).map(Vec::as_slice)
@@ -138,7 +138,7 @@ impl Accels {
 /// # 契約
 /// - 前: なし
 /// - 拒む: 8 バイトの倍数でない、空、終わりの印の無い、終わりの印が最後の行だけでない内容、0x80 の他の上位のバイトの立つ fVirt は `End`
-/// - 後: 各行の fVirt の下位のバイト (終わりの印を除く)・key・cmd @test(sake::accel accel::the_default_host_matches_windows)
+/// - 後: 各行の fVirt の下位のバイト (終わりの印を除く)・key・cmd @test(sake::guests accel::the_default_host_matches_windows)
 fn parse(bytes: &[u8]) -> Result<Vec<Row>, End> {
     const API: &str = "LoadAcceleratorsA";
     let (chunks, rest) = bytes.as_chunks::<RESOURCE_ROW>();
@@ -164,7 +164,7 @@ fn parse(bytes: &[u8]) -> Result<Vec<Row>, End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`resource_key`]・[`table_bytes`]・[`parse`] の拒むもの、ハンドルが尽きれば `End`
-/// - 後: モジュールが NULL なら実行ファイル。在る表は (モジュール, 名前) ごとの共有のハンドルを返し、最後のエラーは変えない。無い表は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::accel accel::the_default_host_matches_windows)
+/// - 後: モジュールが NULL なら実行ファイル。在る表は (モジュール, 名前) ごとの共有のハンドルを返し、最後のエラーは変えない。無い表は NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前と内容を読むか最後のエラーを書く途中で止まる
 fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
@@ -190,7 +190,7 @@ fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読み込んだ表でないハンドル、NULL の入れ物と 0 でない数、入れ物と 0 以下の数、書けない入れ物は `Unsupported`
-/// - 後: 入れ物が NULL なら行の数を返す。他は min(数, 行の数) の行を ACCEL の形で書いて (fVirt の後の詰め物は書かない) その数を返す。どちらも最後のエラーは変えない @test(sake::accel accel::the_default_host_matches_windows)
+/// - 後: 入れ物が NULL なら行の数を返す。他は min(数, 行の数) の行を ACCEL の形で書いて (fVirt の後の詰め物は書かない) その数を返す。どちらも最後のエラーは変えない @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, [table, entries, count]: [u32; 3]) -> Result<Reply, End> {
@@ -239,7 +239,7 @@ enum Input {
 /// # 契約
 /// - 前: 修飾のキー (Shift・Ctrl・Alt) を押していない
 /// - 拒む: 仮想キーの行と同じ値の WM_CHAR、文字の行と同じ値の仮想キー (どちらも測っていない) は `End`
-/// - 後: 修飾の無い行のうち、FVIRTKEY の行は仮想キーに、他の行は文字に等しい最初の行の番号。無ければ `None` @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
+/// - 後: 修飾の無い行のうち、FVIRTKEY の行は仮想キーに、他の行は文字に等しい最初の行の番号。無ければ `None` @test(sake::guests translateaccel::the_default_host_matches_windows)
 fn matching(rows: &[Row], input: Input) -> Result<Option<u16>, End> {
     const API: &str = "TranslateAcceleratorA";
     for row in rows.iter().filter(|row| row.flags & MODIFIERS == 0) {
@@ -280,7 +280,7 @@ pub enum Place {
 /// # 契約
 /// - 前: なし
 /// - 拒む: メニューでないハンドル、灰色の最上段の項目、灰色のポップアップを通る項目、多すぎる項目は `End`
-/// - 後: 最上段の項目なら `Top`、ポップアップの中なら、それを含む最上段のポップアップの位置とサブメニューと項目が灰色か、無ければ `Missing` @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
+/// - 後: 最上段の項目なら `Top`、ポップアップの中なら、それを含む最上段のポップアップの位置とサブメニューと項目が灰色か、無ければ `Missing` @test(sake::guests translateaccel::the_default_host_matches_windows)
 pub fn place(ctx: &Ctx<'_, '_, User>, menu: u32, cmd: u16) -> Result<Place, End> {
     const API: &str = "TranslateAcceleratorA";
     let menus = &ctx.dll().menus;
@@ -313,7 +313,7 @@ pub fn place(ctx: &Ctx<'_, '_, User>, menu: u32, cmd: u16) -> Result<Place, End>
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: `sub` の中から `owner` へ辿るポップアップの項目のどれかが灰色なら `true` @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
+/// - 後: `sub` の中から `owner` へ辿るポップアップの項目のどれかが灰色なら `true` @test(sake::guests translateaccel::the_default_host_matches_windows)
 fn popup_path_grayed(ctx: &Ctx<'_, '_, User>, sub: u32, owner: u32) -> bool {
     let menus = &ctx.dll().menus;
     let mut pending = vec![(sub, false)];
@@ -336,7 +336,7 @@ fn popup_path_grayed(ctx: &Ctx<'_, '_, User>, sub: u32, owner: u32) -> bool {
 /// # 契約
 /// - 前: なし
 /// - 拒む: ウィンドウのメニューか番号の場所が `before` と違えば、[`place`] の拒むものなら `End`
-/// - 後: 同じなら `Ok(())` @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
+/// - 後: 同じなら `Ok(())` @test(sake::guests translateaccel::the_default_host_matches_windows)
 pub fn same_place(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, cmd: u16, before: (u32, Place)) -> Result<(), End> {
     const API: &str = "TranslateAcceleratorA";
     let menu = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle);
@@ -351,10 +351,10 @@ pub fn same_place(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, cmd: u16, before: (u32, P
 /// # 契約
 /// - 前: なし
 /// - 拒む: 読めない MSG、WM_SYSCHAR、表でない値と NULL のウィンドウの組、ウィンドウでない値、他のスレッドのウィンドウ、修飾のキーを押したスレッド、[`matching`] の拒むもの、システムメニューの番号、無効か最小化したウィンドウ、マウスを捕まえたウィンドウのあるとき、[`place`] の拒むもの、列を処理できなければ `End`
-/// - 後: WM_KEYDOWN・WM_SYSKEYDOWN・WM_CHAR の他は 0。表でない値は ERROR_INVALID_ACCEL_HANDLE で 0。NULL のウィンドウと合わないキーは 0。合えば上の (モジュールの説明の) 順にメッセージを送って 1。どれも他に最後のエラーは変えない @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
+/// - 後: WM_KEYDOWN・WM_SYSKEYDOWN・WM_CHAR の他は 0。表でない値は ERROR_INVALID_ACCEL_HANDLE で 0。NULL のウィンドウと合わないキーは 0。合えば上の (モジュールの説明の) 順にメッセージを送って 1。どれも他に最後のエラーは変えない @test(sake::guests translateaccel::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メッセージを送る途中で止まる
-/// - 順序: WM_INITMENU → WM_INITMENUPOPUP → WM_COMMAND → WM_UNINITMENUPOPUP @test(sake::translateaccel translateaccel::the_default_host_matches_windows)
+/// - 順序: WM_INITMENU → WM_INITMENUPOPUP → WM_COMMAND → WM_UNINITMENUPOPUP @test(sake::guests translateaccel::the_default_host_matches_windows)
 fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, table, msg): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "TranslateAcceleratorA";

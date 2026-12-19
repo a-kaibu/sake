@@ -44,7 +44,7 @@ pub(super) fn release_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, base: Va) -> Result<(
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: 今あるウィンドウならその状態 @test(sake::ddclip ddclip::the_ddclip_scenario_matches_windows)
+/// - 後: 今あるウィンドウならその状態 @test(sake::guests ddclip::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&'a Window> {
     ctx.view().user32.window(hwnd.0)
@@ -55,7 +55,7 @@ pub(super) fn window_of<'a>(ctx: &'a Ctx<'_, '_, Ddraw>, hwnd: Hwnd) -> Option<&
 /// # 契約
 /// - 前: なし
 /// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
-/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::ddclip ddclip::the_ddclip_scenario_matches_windows)
+/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `draw` が書く途中で止まる
 /// - 順序: 書いてから描いた印を付け、最後にホストへ見せる
@@ -73,7 +73,7 @@ pub(super) fn draw_on_window(ctx: &mut Ctx<'_, '_, Ddraw>, hwnd: Hwnd, draw: imp
 /// # 契約
 /// - 前: なし
 /// - 拒む: オブジェクトが尽きれば `Limit`
-/// - 後: DIB のビットマップを選んだ DC のハンドル @test(sake::dddc dddc::the_dddc_scenario_matches_windows)
+/// - 後: DIB のビットマップを選んだ DC のハンドル @test(sake::guests dddc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ビットマップを入れた後で DC を入れられなければ、ビットマップを外してから止まる
 /// - 順序: ビットマップを入れてから DC を入れる
@@ -93,7 +93,7 @@ pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, dib: Dib) -> Result<Hgdi,
 /// # 契約
 /// - 前: なし
 /// - 拒む: なし
-/// - 後: DC の選んだビットマップのハンドル @test(sake::dddc dddc::the_dddc_scenario_matches_windows)
+/// - 後: DC の選んだビットマップのハンドル @test(sake::guests dddc::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 pub(super) fn dc_bitmap(ctx: &Ctx<'_, '_, Ddraw>, hdc: Hgdi) -> Option<Hgdi> {
     ctx.view().gdi32.dc_ref(hdc).and_then(|dc| dc.bitmap())
@@ -103,7 +103,7 @@ pub(super) fn dc_bitmap(ctx: &Ctx<'_, '_, Ddraw>, hdc: Hgdi) -> Option<Hgdi> {
 ///
 /// # 契約
 /// - 前: `bitmap` は [`dc_bitmap`] が `hdc` について返したもの @caller
-/// - 後: DC とビットマップが無い @test(sake::dddc dddc::the_dddc_scenario_matches_windows)
+/// - 後: DC とビットマップが無い @test(sake::guests dddc::the_default_host_matches_windows)
 /// - 変える: ctx
 pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, Ddraw>, hdc: Hgdi, bitmap: Hgdi) {
     let (win, _) = ctx.whole();

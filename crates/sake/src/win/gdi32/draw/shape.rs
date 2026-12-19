@@ -58,7 +58,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
-/// - 後: 弧・弦・扇を描いて TRUE。NULL の DC なら FALSE @test(sake::gdiarc gdiarc::the_gdiarc_scenario_matches_windows)
+/// - 後: 弧・弦・扇を描いて TRUE。NULL の DC なら FALSE @test(sake::guests gdiarc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 9], kind: u32) -> Result<Reply, End> {

@@ -24,7 +24,7 @@ const PASS1_BITS: u32 = 2;
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: (x + 2^(n-1)) を算術で n ビット右へずらした値 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: (x + 2^(n-1)) を算術で n ビット右へずらした値 @test(sake::guests olepicture::the_default_host_matches_windows)
 const fn descale(x: i32, n: u32) -> i32 {
     x.wrapping_add(1i32.wrapping_shl(n.wrapping_sub(1))).wrapping_shr(n)
 }
@@ -54,7 +54,7 @@ fn range_limit(x: i32) -> u8 {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: [tmp10, tmp11, tmp12, tmp13] と [tmp3, tmp2, tmp1, tmp0] (jidctint.c と同じ式、32 ビットで巡る) @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: [tmp10, tmp11, tmp12, tmp13] と [tmp3, tmp2, tmp1, tmp0] (jidctint.c と同じ式、32 ビットで巡る) @test(sake::guests olepicture::the_default_host_matches_windows)
 fn butterfly(input: [i32; EDGE]) -> ([i32; 4], [i32; 4]) {
     let [i0, i1, i2, i3, i4, i5, i6, i7] = input;
     let z1 = i2.wrapping_add(i6).wrapping_mul(FIX_0_541196100);
@@ -90,7 +90,7 @@ fn butterfly(input: [i32; EDGE]) -> ([i32; 4], [i32; 4]) {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 出力の位置 k の値 (k < 4 は even[k] + odd[k]、k >= 4 は even[7-k] - odd[7-k]) @test(sake::olepicture olepicture::the_default_host_matches_windows)
+/// - 後: 出力の位置 k の値 (k < 4 は even[k] + odd[k]、k >= 4 は even[7-k] - odd[7-k]) @test(sake::guests olepicture::the_default_host_matches_windows)
 fn idct_line(input: [i32; EDGE]) -> [i32; EDGE] {
     let ([e0, e1, e2, e3], [d0, d1, d2, d3]) = butterfly(input);
     [
@@ -110,7 +110,7 @@ fn idct_line(input: [i32; EDGE]) -> [i32; EDGE] {
 /// # 契約
 /// - 前: なし
 /// - 後: 列ごとの一段目 (CONST_BITS - PASS1_BITS で丸める) と行ごとの二段目 (CONST_BITS + PASS1_BITS + 3 で丸めて
-///   範囲の表で引く) の標本を行の順に @test(sake::olepicture olepicture::the_default_host_matches_windows)
+///   範囲の表で引く) の標本を行の順に @test(sake::guests olepicture::the_default_host_matches_windows)
 pub(super) fn idct(coefficients: &[i32; BLOCK]) -> [u8; BLOCK] {
     let mut work = [0i32; BLOCK];
     for column in 0..EDGE {

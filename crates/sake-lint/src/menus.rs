@@ -7,7 +7,7 @@
 //!   docs/guards.toml の試験 (guest/menu.golden の proc msg=0x00000093・0x00000094) が守る。
 //! - ウィンドウを忘れる `User::forget` はそのメニューを壊す (guest/menu.golden の .destroy count_after と destroyed.sub)。
 //!
-//! 意味は試験 `sake::menu menu::the_default_host_matches_windows` が Windows 実機の結果と比べる。
+//! 意味は試験 `sake::guests menu::the_default_host_matches_windows` が Windows 実機の結果と比べる。
 
 use crate::pinned::body;
 use crate::{Repo, Report, Rule};

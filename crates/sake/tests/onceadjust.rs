@@ -3,31 +3,12 @@
 //! Windows 実機 (`guest/onceadjust.golden`) と同じ。
 
 #[cfg(test)]
-#[path = "common/behaviors.rs"]
-mod behaviors;
-#[cfg(test)]
-#[path = "common/scenario.rs"]
-mod scenario;
-
-#[cfg(test)]
 mod onceadjust {
-    use super::behaviors::behaviors;
-    use proptest::prelude::*;
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, User32Case};
     use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::synth::{Arg, Call, Dll, program};
-    use sake_testkit::{ONCEADJUST, ONCEADJUST_EXIT, ONCEADJUST_GOLDEN};
-
-    fn matches_windows(behavior: Behavior) -> Result<(), String> {
-        super::scenario::matches_windows(ONCEADJUST, ONCEADJUST_GOLDEN, ONCEADJUST_EXIT, behavior)
-    }
-
-    #[test]
-    fn the_default_host_matches_windows() {
-        assert_eq!(matches_windows(Behavior::default()), Ok(()));
-    }
 
     /// user32 の関数 `first` を呼んでから AdjustWindowRect を呼ぶ実行の終わり。
     fn adjust_after(first: &'static str, args: &[Arg]) -> End {
@@ -46,15 +27,5 @@ mod onceadjust {
         assert_eq!(adjust_after("GetKeyboardType", &[Arg::Value(0)]), End::Exited { code: 1, exception: None });
         let unmeasured = Unsupported::Api { api: "AdjustWindowRect", case: Case::User32(User32Case::FirstSharedMetricsCall) };
         assert_eq!(adjust_after("GetCursorPos", &[Arg::Data(0)]), End::Unsupported(unmeasured));
-    }
-
-    proptest! {
-        #![proptest_config(ProptestConfig { cases: 8, ..ProptestConfig::default() })]
-
-        /// どの振る舞いのホストでも、標準出力と終了コードは同じ。
-        #[test]
-        fn any_working_host_matches_windows(behavior in behaviors()) {
-            prop_assert_eq!(matches_windows(behavior), Ok(()));
-        }
     }
 }

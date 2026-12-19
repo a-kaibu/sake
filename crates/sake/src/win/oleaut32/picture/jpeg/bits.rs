@@ -22,7 +22,7 @@ impl Huffman {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 長さごとの数の和が値の数と違う、または符号が長さに収まらなければ理由
-    /// - 後: 正準の Huffman の符号の表 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 後: 正準の Huffman の符号の表 @test(sake::guests olepicture::the_default_host_matches_windows)
     pub(super) fn new(counts: &[u8; 16], values: Vec<u8>) -> Result<Huffman, Refusal> {
         let mut table = Huffman { min: [0; 17], max: [-1; 17], first: [0; 17], values };
         let mut code: i32 = 0;
@@ -68,7 +68,7 @@ impl Bits<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 印かデータの終わりに出会って読むビットが無ければ理由 (libjpeg は 0 で埋めて警告する。Windows で測っていない)
-    /// - 後: 次のビット @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 後: 次のビット @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読んだバイトの後で止まる
     fn bit(&mut self) -> Result<u32, Refusal> {
@@ -95,7 +95,7 @@ impl Bits<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: `bit` に従う
-    /// - 後: 次の `n` ビットを上位から並べた数 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 後: 次の `n` ビットを上位から並べた数 @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読む途中で止まる
     pub(super) fn number(&mut self, n: u8) -> Result<i32, Refusal> {
@@ -111,7 +111,7 @@ impl Bits<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 16 ビットで終わらない符号か、`bit` の拒むものは理由
-    /// - 後: 符号の値 @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 後: 符号の値 @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読む途中で止まる
     pub(super) fn decode(&mut self, table: &Huffman) -> Result<u8, Refusal> {
@@ -134,7 +134,7 @@ impl Bits<'_> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 次の 2 バイトが RST(`n` % 8) でなければ理由 (libjpeg は合わせ直す。Windows で測っていない)
-    /// - 後: 印の後へ進み、ビットを空にする @test(sake::olepicture olepicture::the_default_host_matches_windows)
+    /// - 後: 印の後へ進み、ビットを空にする @test(sake::guests olepicture::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 読む途中で止まる
     pub(super) fn restart(&mut self, n: u32) -> Result<(), Refusal> {

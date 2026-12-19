@@ -121,7 +121,7 @@ impl Plane {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 大きさが 0 か、全体のバイト数が 32 ビットに収まらなければ `None`
-    /// - 後: 行の幅が一行のバイト数を 128 の倍数に切り上げた数の面 @test(sake::ddver ddver::the_ddver_scenario_matches_windows)
+    /// - 後: 行の幅が一行のバイト数を 128 の倍数に切り上げた数の面 @test(sake::guests ddver::the_default_host_matches_windows)
     #[must_use]
     pub fn video(width: u32, height: u32, format: Format) -> Option<Plane> {
         let row = width.checked_mul(format.bytes())?;

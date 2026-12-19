@@ -5,7 +5,7 @@
 //!   そこを書かないので、Windows が書く golden を表にしてはいけない。
 //!
 //! 範囲の外の値を覚えないこと (set.big) と、閉じても値が残ること (keep.read) は、試験
-//! `sake::mixer mixer::the_default_host_matches_windows` が Windows 実機の結果と比べて守る (docs/guards.toml)。
+//! `sake::guests mixer::the_default_host_matches_windows` が Windows 実機の結果と比べて守る (docs/guards.toml)。
 
 use crate::pinned::body;
 use crate::{Repo, Report, Rule};

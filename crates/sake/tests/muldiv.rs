@@ -3,37 +3,8 @@
 //! Windows 実機 (`guest/muldiv.golden`) と同じ。
 
 #[cfg(test)]
-#[path = "common/behaviors.rs"]
-mod behaviors;
-#[cfg(test)]
-#[path = "common/scenario.rs"]
-mod scenario;
-
-#[cfg(test)]
 mod muldiv {
-    use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake_host_fake::Behavior;
-    use sake_testkit::{MULDIV, MULDIV_EXIT, MULDIV_GOLDEN};
-
-    fn matches_windows(behavior: Behavior) -> Result<(), String> {
-        super::scenario::matches_windows(MULDIV, MULDIV_GOLDEN, MULDIV_EXIT, behavior)
-    }
-
-    #[test]
-    fn the_default_host_matches_windows() {
-        assert_eq!(matches_windows(Behavior::default()), Ok(()));
-    }
-
-    proptest! {
-        #![proptest_config(ProptestConfig { cases: 8, ..ProptestConfig::default() })]
-
-        /// どの振る舞いのホストでも、標準出力と終了コードは同じ。
-        #[test]
-        fn any_working_host_matches_windows(behavior in behaviors()) {
-            prop_assert_eq!(matches_windows(behavior), Ok(()));
-        }
-    }
 
     /// INT_MIN を含まない数では、MulDiv は正確な商を 0 から遠い側へ丸めた値 (絶対値が 0x7FFFFFFF を
     /// 超えるか c が 0 なら -1)。golden の 19 個の数の組の外の数でも、仕様の言葉どおりに丸める。

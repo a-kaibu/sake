@@ -74,6 +74,14 @@ class Api:
         }
 
 
+# @test(..) は検査の在処で、契約の文面ではない。試験の改名・統合で契約が変わったことにしない。
+TEST_MARK = re.compile(r"\s*@test\([^)]*\)")
+
+
+def wording(contract):
+    return TEST_MARK.sub("", contract).strip()
+
+
 CASE_ROW = re.compile(r'^\s*(\w+) = "((?:[^"\\]|\\.)*)",$')
 CASE_HEAD = re.compile(r'^\s*(\w+Case), \w+ \{$')
 
@@ -105,7 +113,7 @@ def implementation(read, sources=()):
             name = row["module"] + "!" + row["name"]
             if name in apis:
                 raise ValueError(f"重複した API: {name}")
-            apis[name] = Api((row["contract"], frozenset(texts.get(case, case) for case in row.get("unsupported", []))))
+            apis[name] = Api((wording(row["contract"]), frozenset(texts.get(case, case) for case in row.get("unsupported", []))))
     tests = set(read("tests.txt").splitlines())
     harnesses = {}
     for line in read("proofs.tsv").splitlines():
@@ -229,6 +237,12 @@ def self_test():
         except ValueError:
             continue
         raise ValueError(f"自己試験: 消えた試験 {broken} を検出しない")
+    # @test の付け替えは契約の変更ではないが、文面の変更は変更として残る。
+    marked = "描く @test(sake::d3d7idx d3d7idx::the_d3d7idx_scenario_matches_windows)"
+    if wording(marked) != wording("描く @test(sake::guests d3d7idx::the_default_host_matches_windows)"):
+        raise ValueError("自己試験: @test の付け替えを契約の変更とみなす")
+    if wording(marked) == wording("描かない @test(sake::d3d7idx d3d7idx::the_d3d7idx_scenario_matches_windows)"):
+        raise ValueError("自己試験: 契約の文面の変更を見落とす")
 
 
 if __name__ == "__main__":

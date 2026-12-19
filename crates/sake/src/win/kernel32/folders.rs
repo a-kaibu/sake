@@ -48,7 +48,7 @@ const SYSTEM_DIRS: [&[&str]; 2] = [&[WINDOWS], &[WINDOWS, TEMP]];
 /// # 契約
 /// - 前: なし
 /// - 拒む: 既にある以外の記憶域の失敗なら `End`
-/// - 後: 記憶域に `C:\\Windows` と `C:\\Windows\\Temp` がある (同じ名前のファイルがあればそのまま) @test(sake::windir windir::the_default_host_matches_windows)
+/// - 後: 記憶域に `C:\\Windows` と `C:\\Windows\\Temp` がある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 途中まで作って止まる
 pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
@@ -81,7 +81,7 @@ const INVALID_FILE_ATTRIBUTES: u32 = 0xFFFF_FFFF;
 /// # 契約
 /// - 前: なし
 /// - 拒む: その変更では起きない失敗と `Failed` は `None` (実行を止める)
-/// - 後: CreateDirectoryA は既にあれば ERROR_ALREADY_EXISTS。RemoveDirectoryA は空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY。DeleteFileA はディレクトリなら ERROR_ACCESS_DENIED。どれも、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、拒まれれば ERROR_ACCESS_DENIED @test(sake::folders folders::the_default_host_matches_windows)
+/// - 後: CreateDirectoryA は既にあれば ERROR_ALREADY_EXISTS。RemoveDirectoryA は空でなければ ERROR_DIR_NOT_EMPTY、ファイルなら ERROR_DIRECTORY。DeleteFileA はディレクトリなら ERROR_ACCESS_DENIED。どれも、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、拒まれれば ERROR_ACCESS_DENIED @test(sake::guests folders::the_default_host_matches_windows)
 const fn guest_error(change: Change, error: StorageError) -> Option<WinError> {
     match (change, error) {
         (_, StorageError::NotFound) => Some(WinError::FILE_NOT_FOUND),
@@ -121,7 +121,7 @@ pub(crate) enum Chars {
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL の名前、MAX_PATH を超える名前、対にならないサロゲート、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 道筋。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 後: 道筋。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
@@ -161,7 +161,7 @@ pub(crate) fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL の名前、MAX_PATH を超える名前、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 道筋。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::folders folders::the_default_host_matches_windows)
+/// - 後: 道筋。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::guests folders::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 pub(crate) fn read_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Named, End> {
@@ -182,7 +182,7 @@ pub(crate) fn read_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL の名前、MAX_PATH を超える名前なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 名前のバイト。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::folders folders::the_default_host_matches_windows)
+/// - 後: 名前のバイト。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests folders::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — kome の失敗
 pub(crate) fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
@@ -198,7 +198,7 @@ pub(crate) fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'st
 /// # 契約
 /// - 前: なし
 /// - 拒む: `read_path` の拒むもの、名前の無い道筋 (根や `.`)、現在のディレクトリを消すこと、FILE_SHARE_DELETE で開いているファイルを消すこと、`guest_error` の写さない記憶域の失敗なら `End`
-/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::folders folders::the_default_host_matches_windows)
+/// - 後: 名前と記憶域の失敗は Windows と同じ最後のエラーで FALSE。FILE_SHARE_DELETE の無いハンドルで開いているファイルを消すなら ERROR_SHARING_VIOLATION で FALSE。他は変えて TRUE (最後のエラーは変えない) @test(sake::guests folders::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、開いているファイルを確かめてから記憶域で変える
@@ -235,7 +235,7 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
 /// # 契約
 /// - 前: なし
 /// - 拒む: セキュリティ属性の指定と、`change` の拒むもの
-/// - 後: `change` の CreateDirectory の答え @test(sake::folders folders::the_default_host_matches_windows)
+/// - 後: `change` の CreateDirectory の答え @test(sake::guests folders::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
 fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
@@ -249,7 +249,7 @@ fn create_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u
 /// # 契約
 /// - 前: なし
 /// - 拒む: セキュリティ属性の指定と `change` の拒むもの
-/// - 後: CreateDirectoryA と同じ (名前は UTF-16) @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 後: CreateDirectoryA と同じ (名前は UTF-16) @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
 fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u32)) -> Result<Reply, End> {
@@ -263,7 +263,7 @@ fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u
 /// # 契約
 /// - 前: なし
 /// - 拒む: `change` の拒むもの
-/// - 後: `change` の RemoveDirectory の答え @test(sake::folders folders::the_default_host_matches_windows)
+/// - 後: `change` の RemoveDirectory の答え @test(sake::guests folders::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
 fn remove_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
@@ -273,7 +273,7 @@ fn remove_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resul
 /// # 契約
 /// - 前: なし
 /// - 拒む: `change` の拒むもの
-/// - 後: `change` の RemoveFile の答え @test(sake::folders folders::the_default_host_matches_windows)
+/// - 後: `change` の RemoveFile の答え @test(sake::guests folders::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change` の失敗
 fn delete_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
@@ -295,7 +295,7 @@ fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: `read_path_in` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: GetFileAttributesA と同じ (名前は UTF-16) @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 後: GetFileAttributesA と同じ (名前は UTF-16) @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
@@ -307,7 +307,7 @@ fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: `read_path_in` の拒むもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: 根は隠し・システム・ディレクトリ、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラー @test(the_japanese_host_matches_japanese_windows) @test(sake::widefiles widefiles::the_default_host_matches_windows)
+/// - 後: 根は隠し・システム・ディレクトリ、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラー @test(the_japanese_host_matches_japanese_windows) @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
@@ -385,7 +385,7 @@ struct Out {
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL の入れ物と 0 でない大きさなら `api` の `Unsupported`
-/// - 後: 入れ物に名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (guest/curdir.golden の get.*、guest/windir.golden) @test(sake::curdir curdir::the_default_host_matches_windows) @test(sake::windir windir::the_default_host_matches_windows)
+/// - 後: 入れ物に名前と終わりの 0 が収まれば書いて名前の長さを返す。収まらなければ (NULL と大きさ 0 も) 何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (guest/curdir.golden の get.*、guest/windir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests windir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buffer, size }: Out, name: &[u8]) -> Result<Reply, End> {
@@ -408,7 +408,7 @@ fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buf
 /// # 契約
 /// - 前: なし
 /// - 拒む: `write_directory` と `current_name` の拒むものなら `Unsupported`
-/// - 後: `write_directory` で現在のディレクトリの名前を書く @test(sake::curdir curdir::the_default_host_matches_windows)
+/// - 後: `write_directory` で現在のディレクトリの名前を書く @test(sake::guests curdir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) -> Result<Reply, End> {
@@ -425,7 +425,7 @@ fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32
 /// # 契約
 /// - 前: なし
 /// - 拒む: `write_directory` の拒むものなら `Unsupported`
-/// - 後: `write_directory` で `C:\\Windows` を書く @test(sake::windir windir::the_default_host_matches_windows)
+/// - 後: `write_directory` で `C:\\Windows` を書く @test(sake::guests windir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
@@ -442,7 +442,7 @@ fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32
 /// # 契約
 /// - 前: なし
 /// - 拒む: `read_name` と `resolve` の拒む名前、文字にすると空になる名前、無い・途中が無い・ディレクトリである以外の記憶域の失敗なら `End`
-/// - 後: ディレクトリ (根を含む) なら現在のディレクトリをその道筋 (名前の綴りのまま) にして TRUE、最後のエラーは変えない。ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE (現在のディレクトリは変えない、guest/curdir.golden の set.*・fail.*) @test(sake::curdir curdir::the_default_host_matches_windows)
+/// - 後: ディレクトリ (根を含む) なら現在のディレクトリをその道筋 (名前の綴りのまま) にして TRUE、最後のエラーは変えない。ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE (現在のディレクトリは変えない、guest/curdir.golden の set.*・fail.*) @test(sake::guests curdir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {

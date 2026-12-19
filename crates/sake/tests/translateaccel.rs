@@ -3,31 +3,13 @@
 //! Windows 実機 (`guest/translateaccel.golden`) と同じ。
 
 #[cfg(test)]
-#[path = "common/behaviors.rs"]
-mod behaviors;
-#[cfg(test)]
-#[path = "common/scenario.rs"]
-mod scenario;
-
-#[cfg(test)]
 mod translateaccel {
-    use super::behaviors::behaviors;
-    use proptest::prelude::*;
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, User32Case};
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{InputEvent, Scan, Vk};
     use sake::run::{Arguments, CodePage, Options, Program, Reference, run_program};
-    use sake_testkit::{TRANSLATEACCEL, TRANSLATEACCEL_EXIT, TRANSLATEACCEL_GOLDEN};
-
-    fn matches_windows(behavior: Behavior) -> Result<(), String> {
-        super::scenario::matches_windows(TRANSLATEACCEL, TRANSLATEACCEL_GOLDEN, TRANSLATEACCEL_EXIT, behavior)
-    }
-
-    #[test]
-    fn the_default_host_matches_windows() {
-        assert_eq!(matches_windows(Behavior::default()), Ok(()));
-    }
+    use sake_testkit::TRANSLATEACCEL;
 
     /// 引数 `mode` の手順で動かした終わり。`shift` なら 1 ミリ秒で Shift を押す。
     fn local(mode: &str, shift: bool) -> End {
@@ -47,15 +29,5 @@ mod translateaccel {
         assert_eq!(local("g", false), End::Unsupported(Unsupported::Api { api: "GetMenuState", case: Case::User32(User32Case::GrayItem) }));
         assert_eq!(local("d", false), End::Unsupported(Unsupported::Api { api: "DefWindowProcA", case: Case::User32(User32Case::LayOutGrayTopItem) }));
         assert_eq!(local("s", true), End::Unsupported(Unsupported::Api { api: "TranslateAcceleratorA", case: Case::User32(User32Case::ModifierHeldByThread) }));
-    }
-
-    proptest! {
-        #![proptest_config(ProptestConfig { cases: 8, ..ProptestConfig::default() })]
-
-        /// どの振る舞いのホストでも、標準出力と終了コードは同じ。
-        #[test]
-        fn any_working_host_matches_windows(behavior in behaviors()) {
-            prop_assert_eq!(matches_windows(behavior), Ok(()));
-        }
     }
 }

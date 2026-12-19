@@ -56,7 +56,7 @@ impl MemFault {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: `op` が読んで書き戻す命令で読み出しの失敗なら書き込みの失敗、他はそのまま @test(sake::addr16 addr16::the_default_host_matches_windows)
+    /// - 後: `op` が読んで書き戻す命令で読み出しの失敗なら書き込みの失敗、他はそのまま @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
     pub const fn reported_for(self, op: crate::inst::Op) -> MemFault {
         match self.access {

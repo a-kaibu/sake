@@ -64,7 +64,7 @@ pub(crate) enum Hash {
 /// # 契約
 /// - 前: なし
 /// - 拒む: ASCII でない名前、256 バイトを超える名前、`Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
-/// - 後: HIWORD が 0 なら番号、`Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前。読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::findres findres::the_default_host_matches_windows)
+/// - 後: HIWORD が 0 なら番号、`Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前。読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Name, End> {
@@ -90,7 +90,7 @@ fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, n
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`read_name`] の拒むものなら `End`
-/// - 後: 名前か番号の鍵、読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::findres findres::the_default_host_matches_windows)
+/// - 後: 名前か番号の鍵、読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 pub(crate) fn key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
@@ -118,7 +118,7 @@ fn name_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: 空、十進の数字でない文字、16 ビットを超える数なら `None`
-/// - 後: 十進の数の番号 @test(sake::findres findres::the_default_host_matches_windows)
+/// - 後: 十進の数の番号 @test(sake::guests findres::the_default_host_matches_windows)
 fn hashed_id(digits: &[u8]) -> Option<u16> {
     if digits.is_empty() {
         return None;
@@ -165,7 +165,7 @@ pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Opti
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`read_name`] の拒むものなら `End`
-/// - 後: (モジュール、名前) か、名前を読めなかったときの access violation の答え @test(sake::accel accel::the_default_host_matches_windows)
+/// - 後: (モジュール、名前) か、名前を読めなかったときの access violation の答え @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 pub(super) fn resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
@@ -181,7 +181,7 @@ const TABLE_LIMIT: u32 = 0x1_0000;
 /// # 契約
 /// - 前: なし
 /// - 拒む: [`single`] の拒むもの、[`TABLE_LIMIT`] を超えるか読めない内容なら `End`
-/// - 後: 在れば内容のバイト、無ければ `None` @test(sake::accel accel::the_default_host_matches_windows)
+/// - 後: 在れば内容のバイト、無ければ `None` @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読む途中で止まる
 pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Vec<u8>>, End> {

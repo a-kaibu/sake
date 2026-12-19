@@ -56,7 +56,7 @@ impl Mutex {
     /// # 契約
     /// - 前: 合図を取った @caller
     /// - 拒む: なし
-    /// - 後: 持ち主は `me`、数は 1、捨てられた印は消え、印が立っていれば WAIT_ABANDONED、でなければ WAIT_OBJECT_0 @test(sake::mutex mutex::the_default_host_matches_windows)
+    /// - 後: 持ち主は `me`、数は 1、捨てられた印は消え、印が立っていれば WAIT_ABANDONED、でなければ WAIT_OBJECT_0 @test(sake::guests mutex::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 何も変えない
     fn take(&mut self, me: u32) -> u32 {
@@ -78,7 +78,7 @@ pub(in crate::win) struct Mutexes {
 /// # 契約
 /// - 前: `key` の mutex は開いている @caller
 /// - 拒む: ハンドルが尽きれば `Limit`、登録が無ければ `state` の失敗
-/// - 後: `key` の新しいハンドルで、ハンドルの数が一つ増える @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+/// - 後: `key` の新しいハンドルで、ハンドルの数が一つ増える @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを入れた後で数えられなければ止まる
 fn another_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Handle, End> {
@@ -92,7 +92,7 @@ fn another_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Hand
 /// # 契約
 /// - 前: なし
 /// - 拒む: セキュリティ属性の指定と `read_name` の拒む名前は止める
-/// - 後: 同じ名前の mutex があればその mutex の新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (`owned` は見ない)。同じ名前のイベントがあれば ERROR_INVALID_HANDLE で 0。無ければ持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドルで最後のエラーは 0。NULL と空の名前は名前の無い mutex @test(sake::mutex mutex::the_default_host_matches_windows) @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+/// - 後: 同じ名前の mutex があればその mutex の新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (`owned` は見ない)。同じ名前のイベントがあれば ERROR_INVALID_HANDLE で 0。無ければ持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドルで最後のエラーは 0。NULL と空の名前は名前の無い mutex @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を作れなければ ERROR_NO_SYSTEM_RESOURCES と 0
 fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32, u32, u32)) -> Result<Reply, End> {
@@ -142,7 +142,7 @@ const ACCESS: [u32; 3] = [0x001F_0001, 0x0010_0000, 0x0010_0001];
 /// # 契約
 /// - 前: なし
 /// - 拒む: 測っていない権利 (ACCESS と 0 の他)、0 と 1 の他の継承の印、`read_name` の拒む名前、権利 0 か継承する印と開けない名前の組、権利 0 と継承する印の組は止める
-/// - 後: 名前の mutex があれば新しいハンドル (最後のエラーは変えない)。イベントの名前は ERROR_INVALID_HANDLE、権利 0 なら ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE で NULL @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+/// - 後: 名前の mutex があれば新しいハンドル (最後のエラーは変えない)。イベントの名前は ERROR_INVALID_HANDLE、権利 0 なら ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE で NULL @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, u32, u32)) -> Result<Reply, End> {
@@ -178,7 +178,7 @@ fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
 /// # 契約
 /// - 前: なし
 /// - 拒む: 現在のプロセスとスレッドの疑似ハンドルは止める
-/// - 後: 持ち主なら数を一つ減らして TRUE (0 になれば持ち主を外して合図を 1 にする)。持ち主でなければ ERROR_NOT_OWNER、mutex でないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::mutex mutex::the_default_host_matches_windows)
+/// - 後: 持ち主なら数を一つ減らして TRUE (0 になれば持ち主を外して合図を 1 にする)。持ち主でなければ ERROR_NOT_OWNER、mutex でないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を変えられなければ止まる
 fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
@@ -206,7 +206,7 @@ fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<R
 /// # 契約
 /// - 前: `key` は開いているハンドルの mutex @caller
 /// - 拒む: mutex の状態が無ければ `state` の失敗、2^32 回重ねて持つことは止める
-/// - 後: 持ち主なら数を重ねて WAIT_OBJECT_0。合図を取れれば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED。取れなければ期限まで待つ。最後のエラーは変えない @test(sake::mutex mutex::the_default_host_matches_windows)
+/// - 後: 持ち主なら数を重ねて WAIT_OBJECT_0。合図を取れれば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED。取れなければ期限まで待つ。最後のエラーは変えない @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待機を登録できなければ ERROR_NO_SYSTEM_RESOURCES と WAIT_FAILED
 pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadline: Deadline) -> Result<Reply, End> {
@@ -238,7 +238,7 @@ pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadl
 /// # 契約
 /// - 前: `thread` は `key` の mutex を待っていた @caller
 /// - 拒む: 中断は状態の誤り
-/// - 後: 合図を取れば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED、時間切れなら WAIT_TIMEOUT @test(sake::mutex mutex::the_default_host_matches_windows)
+/// - 後: 合図を取れば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED、時間切れなら WAIT_TIMEOUT @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, key: MutexKey, outcome: WaitOutcome) -> Result<u32, End> {
@@ -259,7 +259,7 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, k
 /// # 契約
 /// - 前: なし
 /// - 拒む: 待つスレッドの数が 0 なら `state` の失敗
-/// - 後: `key` の mutex を待つスレッドの数が一つ減る @test(sake::mutex mutex::the_default_host_matches_windows)
+/// - 後: `key` の mutex を待つスレッドの数が一つ減る @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: kernel32
 /// - 失敗: 何も変えない
 pub(in crate::win) fn left_waiting(kernel32: &mut Kernel32, key: MutexKey) -> Result<(), End> {
@@ -274,7 +274,7 @@ pub(in crate::win) fn left_waiting(kernel32: &mut Kernel32, key: MutexKey) -> Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: 合図を変えられなければ止まる
-/// - 後: スレッド `id` が持っていた mutex は持ち主が無くなり、捨てられた印が立ち、`alive` なら合図が 1 になる @test(sake::mutex mutex::the_default_host_matches_windows)
+/// - 後: スレッド `id` が持っていた mutex は持ち主が無くなり、捨てられた印が立ち、`alive` なら合図が 1 になる @test(sake::guests mutex::the_default_host_matches_windows)
 /// - 変える: env, kernel32
 /// - 失敗: 変えうる env, kernel32 — 合図を変えられなければ途中で止まる
 pub(in crate::win) fn thread_exited(kernel32: &mut Kernel32, process: kome::ProcessId, env: &mut Env<'_>, id: u32, alive: bool) -> Result<(), End> {
@@ -294,7 +294,7 @@ pub(in crate::win) fn thread_exited(kernel32: &mut Kernel32, process: kome::Proc
 /// # 契約
 /// - 前: `key` のハンドルは表から外した @caller
 /// - 拒む: 待っているスレッドのある mutex の最後のハンドルを閉じることは止める
-/// - 後: ハンドルの数が一つ減り、0 になれば mutex の状態と名前と合図が無くなる @test(sake::mutex mutex::the_default_host_matches_windows) @test(sake::namedmutex namedmutex::the_default_host_matches_windows)
+/// - 後: ハンドルの数が一つ減り、0 になれば mutex の状態と名前と合図が無くなる @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を手放せなければ止まる
 pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<(), End> {

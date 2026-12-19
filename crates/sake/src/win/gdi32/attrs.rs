@@ -105,7 +105,7 @@ fn point_of(attributes: &mut Attributes, which: Point) -> &mut [i32; 2] {
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性を `value` にして前の値。最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性を `value` にして前の値。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn set_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, value]: [u32; 2], which: Value, fail: u32) -> Result<Reply, End> {
@@ -123,7 +123,7 @@ fn set_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, value]: [u32; 2
 /// # 契約
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
-/// - 後: 背景の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: 背景の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
 fn set_bk_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
@@ -224,7 +224,7 @@ fn get_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply
 /// # 契約
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
-/// - 後: 背景の形を (0 や 3 も確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: 背景の形を (0 や 3 も確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
 fn set_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
@@ -234,7 +234,7 @@ fn set_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
-/// - 後: 伸縮の形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::gdistr gdistr::the_gdistr_scenario_matches_windows)
+/// - 後: 伸縮の形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests gdistr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
 fn set_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
@@ -244,7 +244,7 @@ fn set_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> 
 /// # 契約
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
-/// - 後: 多角形の塗りの形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::gdipoly gdipoly::the_gdipoly_scenario_matches_windows)
+/// - 後: 多角形の塗りの形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests gdipoly::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
 fn set_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
@@ -254,7 +254,7 @@ fn set_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Re
 /// # 契約
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
-/// - 後: ペンの混ぜ方を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::gdiline gdiline::the_gdiline_scenario_matches_windows)
+/// - 後: ペンの混ぜ方を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests gdiline::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
 fn set_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
@@ -264,7 +264,7 @@ fn set_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply
 /// # 契約
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
-/// - 後: 文字の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: 文字の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
 fn set_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
@@ -276,7 +276,7 @@ fn set_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は前の点を `old` へ書いて (書けなければアクセス違反で何も変えない) 点を替えて TRUE。最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は前の点を `old` へ書いて (書けなければアクセス違反で何も変えない) 点を替えて TRUE。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の点か最後のエラーを書く途中で止まる
 /// - 順序: 前の点を書いてから替える
@@ -306,7 +306,7 @@ fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u3
 /// # 契約
 /// - 前: なし
 /// - 拒む: DC でないハンドル、NULL の出力先なら `Unsupported`
-/// - 後: 点を `out` へ書いて TRUE (書けなければアクセス違反)。最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: 点を `out` へ書いて TRUE (書けなければアクセス違反)。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2], which: Point) -> Result<Reply, End> {
@@ -331,7 +331,7 @@ fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
 /// # 契約
 /// - 前: なし
 /// - 拒む: `set_point` の拒むもの
-/// - 後: ブラシの原点を替える (`set_point`) @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: ブラシの原点を替える (`set_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_point` に従う
 fn set_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -341,7 +341,7 @@ fn set_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32,
 /// # 契約
 /// - 前: なし
 /// - 拒む: `get_point` の拒むもの
-/// - 後: ブラシの原点を書く (`get_point`) @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: ブラシの原点を書く (`get_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_point` に従う
 fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Reply, End> {
@@ -351,7 +351,7 @@ fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: `set_point` の拒むもの
-/// - 後: ペンの位置を替える (`set_point`) @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: ペンの位置を替える (`set_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_point` に従う
 fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -361,7 +361,7 @@ fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (u32, u32, u32, u32))
 /// # 契約
 /// - 前: なし
 /// - 拒む: `get_point` の拒むもの
-/// - 後: ペンの位置を書く (`get_point`) @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: ペンの位置を書く (`get_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_point` に従う
 fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Reply, End> {
@@ -371,7 +371,7 @@ fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) ->
 /// # 契約
 /// - 前: なし
 /// - 拒む: BS_SOLID と BS_NULL 以外の形、PALETTEINDEX・PALETTERGB の色なら `Unsupported`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: BS_SOLID はその色の単色のブラシ (ハッチは覚えない) を作ってハンドルを返す。BS_NULL は標準の NULL_BRUSH のハンドル。最後のエラーは変えない。LOGBRUSH を読めなければアクセス違反 @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: BS_SOLID はその色の単色のブラシ (ハッチは覚えない) を作ってハンドルを返す。BS_NULL は標準の NULL_BRUSH のハンドル。最後のエラーは変えない。LOGBRUSH を読めなければアクセス違反 @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (u32,)) -> Result<Reply, End> {
@@ -391,7 +391,7 @@ fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (u32,)) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
-/// - 後: 文字の揃えを (確かめずに) 替えて前の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 文字の揃えを (確かめずに) 替えて前の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
 fn set_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
@@ -401,7 +401,7 @@ fn set_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: `get_value` の拒むもの
-/// - 後: 文字の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 文字の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `get_value` に従う
 fn get_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
@@ -411,7 +411,7 @@ fn get_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, En
 /// # 契約
 /// - 前: なし
 /// - 拒む: `set_value` の拒むもの
-/// - 後: 文字の間隔を (負も確かめずに) 替えて前の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000 @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 文字の間隔を (負も確かめずに) 替えて前の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000 @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_value` に従う
 fn set_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc, extra): (u32, u32)) -> Result<Reply, End> {
@@ -429,7 +429,7 @@ fn set_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc, extra): (u32, u32))
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: 文字の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 文字の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
@@ -444,7 +444,7 @@ fn get_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: 1 (反時計回り) か 2 (時計回り) なら向きを替えて前の向き。他の値は 0 で変えない。NULL の DC は 0 と ERROR_INVALID_HANDLE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 1 (反時計回り) か 2 (時計回り) なら向きを替えて前の向き。他の値は 0 で変えない。NULL の DC は 0 と ERROR_INVALID_HANDLE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn set_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc, dir): (u32, u32)) -> Result<Reply, End> {
@@ -465,7 +465,7 @@ fn set_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc, dir): (u32, u32)) -> Resul
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: 円弧の向き (1 か 2)。NULL の DC は ERROR_INVALID_HANDLE で 0。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 円弧の向き (1 か 2)。NULL の DC は ERROR_INVALID_HANDLE で 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
@@ -480,7 +480,7 @@ fn get_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply,
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でもブラシでもペンでもないハンドルなら `Unsupported`
-/// - 後: ブラシ (標準のものも) は TRUE、NULL とペンは FALSE。どれも最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
+/// - 後: ブラシ (標準のものも) は TRUE、NULL とペンは FALSE。どれも最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply, End> {
@@ -501,7 +501,7 @@ fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Rep
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
-/// - 後: DC なら状態を積んで深さを返す。NULL の DC は 0。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: DC なら状態を積んで深さを返す。NULL の DC は 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — なし (unsupported は変えない)
 fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
@@ -522,7 +522,7 @@ fn save_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
 /// # 契約
 /// - 前: なし
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
-/// - 後: DC で戻す先があれば状態を戻して TRUE。NULL の DC、無い深さ、0 なら FALSE。最後のエラーは変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: DC で戻す先があれば状態を戻して TRUE。NULL の DC、無い深さ、0 なら FALSE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — なし (unsupported は変えない)
 fn restore_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, level): (u32, u32)) -> Result<Reply, End> {

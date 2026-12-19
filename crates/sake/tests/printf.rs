@@ -4,22 +4,8 @@
 //! 求めた msvcrt の有効数字 17 桁 (18 桁目で四捨五入) とも一致する。
 
 #[cfg(test)]
-#[path = "common/behaviors.rs"]
-mod behaviors;
-#[cfg(test)]
-#[path = "common/scenario.rs"]
-mod scenario;
-
-#[cfg(test)]
 mod printf {
-    use super::behaviors::behaviors;
-    use proptest::prelude::*;
-    use sake_host_fake::Behavior;
-    use sake_testkit::{PRINTF, PRINTF_EXIT, PRINTF_GOLDEN};
-
-    fn matches_windows(behavior: Behavior) -> Result<(), String> {
-        super::scenario::matches_windows(PRINTF, PRINTF_GOLDEN, PRINTF_EXIT, behavior)
-    }
+    use sake_testkit::PRINTF_GOLDEN;
 
     /// ゲストの擬似乱数の列 (guest/printf.c の random_doubles と同じ)。
     fn random_doubles() -> Vec<f64> {
@@ -83,20 +69,5 @@ mod printf {
         let written: Vec<&str> = golden.lines().filter_map(|line| line.strip_prefix("r=")).collect();
         let expected: Vec<String> = random_doubles().into_iter().map(msvcrt_e16).collect();
         assert_eq!(written, expected);
-    }
-
-    #[test]
-    fn the_default_host_matches_windows() {
-        assert_eq!(matches_windows(Behavior::default()), Ok(()));
-    }
-
-    proptest! {
-        #![proptest_config(ProptestConfig { cases: 8, ..ProptestConfig::default() })]
-
-        /// どの振る舞いのホストでも、書式つきの書き出しは同じ。
-        #[test]
-        fn any_working_host_matches_windows(behavior in behaviors()) {
-            prop_assert_eq!(matches_windows(behavior), Ok(()));
-        }
     }
 }

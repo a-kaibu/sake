@@ -343,6 +343,7 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.edit(ledger::INVARIANTS, |text| text.replacen("id = \"CPU-2\"", "id = \"CPU-1\"", 1)),
             |repo| repo.edit(ledger::INVARIANTS, |text| text.replacen("::a_faulting_store_changes_nothing", "::a_faulting_store_is_fine", 1)),
+            |repo| repo.edit(ledger::INVARIANTS, |text| text.replacen("\"sake::guests ", "\"sake::gone ", 1)),
             |repo| repo.edit(ledger::INVARIANTS, |text| text.replacen("\"bit_scan_finds_a_set_bit\"", "\"bit_scan_is_right\"", 1)),
             |repo| repo.edit(ledger::INVARIANTS, |text| text.replacen("owner = \"crates/sake/src/run.rs\"", "owner = \"crates/sake/src/gone.rs\"", 1)),
         ],
@@ -372,6 +373,7 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("rule = \"required-lints\"", "rule = \"no-such-rule\"", 1)),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("#add_and_sub_stay_in_width", "#add_and_sub_are_right", 1)),
+            |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replacen("\"sake::guests ", "\"sake::gone ", 1)),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.lines().filter(|line| !line.starts_with("reason")).map(|line| format!("{line}\n")).collect()),
             |repo| repo.edit(exceptions::EXCEPTIONS, |text| text.replace("location = \"checks/x86-oracle\"", "location = \"checks/x86-gone\"")),
         ],

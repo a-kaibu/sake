@@ -16,7 +16,7 @@ impl Unit {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: バイト数 @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+    /// - 後: バイト数 @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: なし
     #[must_use]
     pub fn byte_len(self) -> usize {
@@ -27,7 +27,7 @@ impl Unit {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: lead byte と続くバイトの対なら true @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+    /// - 後: lead byte と続くバイトの対なら true @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: なし
     #[must_use]
     pub fn is_double(self) -> bool {
@@ -38,7 +38,7 @@ impl Unit {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 先頭のバイト @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+    /// - 後: 先頭のバイト @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: なし
     #[must_use]
     pub fn first(self) -> u8 {
@@ -50,7 +50,7 @@ impl Unit {
     /// # 契約
     /// - 前: なし
     /// - 拒む: なし
-    /// - 後: 2 バイトの単位ならそのバイト、1 バイトなら `None` @test(sake::gdifont gdifont::the_gdifont_scenario_matches_windows)
+    /// - 後: 2 バイトの単位ならそのバイト、1 バイトなら `None` @test(sake::guests gdifont::the_default_host_matches_windows)
     /// - 変える: なし
     #[must_use]
     pub fn trail(self) -> Option<u8> {
@@ -62,7 +62,7 @@ impl Unit {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: 先頭から、lead byte と続くバイトを 1 単位にした反復子 @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: 先頭から、lead byte と続くバイトを 1 単位にした反復子 @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
 pub fn units(bytes: &[u8]) -> impl Iterator<Item = Unit> + '_ {
     let mut iter = bytes.iter();
@@ -78,9 +78,9 @@ pub fn units(bytes: &[u8]) -> impl Iterator<Item = Unit> + '_ {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: lead byte なら true @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: lead byte なら true @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests gditext::the_default_host_matches_windows)
 #[must_use]
 pub fn is_lead(byte: u8) -> bool {
     matches!(byte, 0x81..=0x9F | 0xE0..=0xFC)
@@ -91,9 +91,9 @@ pub fn is_lead(byte: u8) -> bool {
 ///
 /// # 契約
 /// - 前: なし
-/// - 後: trail byte の範囲なら true @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 後: trail byte の範囲なら true @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::gditext gditext::the_gditext_scenario_matches_windows)
+/// - 失敗: 何も変えない @test(sake::guests gditext::the_default_host_matches_windows)
 #[must_use]
 pub fn is_trail(byte: u8) -> bool {
     matches!(byte, 0x40..=0x7E | 0x80..=0xFC)

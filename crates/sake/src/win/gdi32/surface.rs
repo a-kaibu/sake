@@ -474,7 +474,7 @@ impl Layout {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 行の幅と高さの積が 32 ビットに収まらなければ `None`
-    /// - 後: 上から下でその幅・高さ・形式・行の幅の並び @test(sake::dddc dddc::the_dddc_scenario_matches_windows)
+    /// - 後: 上から下でその幅・高さ・形式・行の幅の並び @test(sake::guests dddc::the_default_host_matches_windows)
     #[must_use]
     pub fn borrowed(width: u32, height: u32, depth: Depth, stride: u32) -> Option<Layout> {
         stride.checked_mul(height)?;
@@ -525,7 +525,7 @@ impl Layout {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 上から下の行順なら真 @test(sake::gdipat gdipat::the_gdipat_scenario_matches_windows)
+    /// - 後: 上から下の行順なら真 @test(sake::guests gdipat::the_default_host_matches_windows)
     #[must_use]
     pub const fn top_down(self) -> bool {
         self.top_down
