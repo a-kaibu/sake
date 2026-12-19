@@ -59,7 +59,7 @@ XMM の欄で読み書きし、MXCSR が既定 (隠しが全て、最も近い�
 例外のフラグを変えない値のときだけ Wasm の f64・f32 で計算する (他は命令の前の状態で参照実行器へ抜ける)。
 一回の繰り返しは約 3.5 万命令 (参照実行器へ抜けていた時) から約 7.4 千命令になった。呼び出しの前後に XMM と
 MXCSR を写すのは、XMM を触るブロックを読み込んだ後だけ (`abi::Sync`)。SSE を使わない場面の呼び出しの費用は
-増やさない (lint `sse-tier`)。生成物は `codegen.sse-loop`・`codegen.sse-move`。
+増やさない (docs/guards.toml の `sse-tier`)。生成物は `codegen.sse-loop`・`codegen.sse-move`。
 
 パックの SSE の費用は `floatpacked.1x.optimizing`・`floatpacked.2x.optimizing` (`synth::packed_loop`: MOVAPS・
 DIVPS・MULPS・ADDPS の式と、和への ADDPS、MOVUPS の書き込みと読み直しの繰り返し) が守る。最適化の段はパックの
