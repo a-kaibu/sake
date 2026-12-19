@@ -257,7 +257,7 @@ jobs:
           applied=1
           cargo test --release --locked -p sake-wasm --test differential compiler::
           cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
-          timeout 90s node --single-threaded node/remaining-budget-experiment.mjs "$root/stock.wasm" "$wasm" target/bench/guest
+          timeout 90s node --single-threaded node/remaining-budget-experiment.mjs "$root/stock.wasm" "$wasm" target/bench/guest target/debug/sake-guest
 
   trials:
     # 実ゲームの体験版 (docs/trials.tsv) で、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。
