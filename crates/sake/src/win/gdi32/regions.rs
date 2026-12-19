@@ -130,17 +130,19 @@ fn create_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (u32, u32, u32, u32
 }
 
 /// # 契約
-/// - 拒む: 読めない RECT、ハンドルの番号が尽きたら `End`
-/// - 後: 矩形の領域を作ってハンドルを返す。NULL なら 0
+/// - 拒む: ハンドルの番号が尽きたら `End`
+/// - 後: 矩形の領域を作ってハンドルを返す。読めない RECT は access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "CreateRectRgnIndirect";
-    if rect == 0 {
-        return Ok(Reply::Return(0));
-    }
-    let Ok([l, t, r, b]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, Gdi32Case::UnreadableRect)) };
+    // 実機は矩形を検証しない — NULL・野性・縁のどれでも access violation (membad プローブの crri.*)。
+    // 語は +0xc から読む (crri.null/in_one/edge の違反の番地)。
+    let [l, t, r, b] = match crate::win::api::read_rect_bottom_first(ctx.core().process, ctx.env(), at, rect)? {
+        Ok(words) => words,
+        Err(reply) => return Ok(reply),
+    };
     let area = ordered_box([l, t, r, b]);
     let handle = insert_region(ctx, API, Region::rect(area))?;
     Ok(Reply::Return(handle))

@@ -8,15 +8,20 @@ use crate::win::gdi32::Gdi;
 /// user32 の FrameRect: 論理の矩形の枠を渡したブラシで塗る (幅は 1 画素、右と下の端は含まない)。
 ///
 /// # 契約
-/// - 拒む: DC でない、ブラシでないハンドル、読めない RECT、`fill` の拒むものは `End`
-/// - 後: 枠をブラシで PATCOPY して 1
+/// - 拒む: DC でない、ブラシでないハンドル、`fill` の拒むものは `End`
+/// - 後: 枠をブラシで PATCOPY して 1。読めない RECT は access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — RECT を読むために借りるか、`fill` に従う
 pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "FrameRect";
+    let at = ctx.at();
     let target = draw_target(ctx, API, dc)?;
     let brush = ctx.dll().brush(Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
-    let [left, top, right, bottom] = read_rect(ctx, API, rect)?;
+    // 実機は矩形を +0xc の語から読み、読めなければ access violation (membad プローブの framer.*)。
+    let [left, top, right, bottom] = match crate::win::api::read_rect_bottom_first(ctx.core().process, ctx.env(), at, rect)? {
+        Ok(words) => words,
+        Err(reply) => return Ok(reply),
+    };
     // 実機は逆の矩形だと FALSE で何も描かない (kikizake lines-32 の framerect-0)。
     if right < left || bottom < top {
         return Ok(Reply::Return(FALSE));
@@ -39,18 +44,29 @@ pub(crate) fn frame_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect, brush): (u32, u3
 /// user32 の InvertRect: 論理の矩形の画素を反転する (右と下の端は含まない)。
 ///
 /// # 契約
-/// - 拒む: DC でない、読めない RECT、`paint` の拒むものは `End`
-/// - 後: 矩形の画素をビットごとに反転して 1
+/// - 拒む: DC でない、`paint` の拒むものは `End`
+/// - 後: 矩形の画素をビットごとに反転して 1。読めない RECT は access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — RECT を読むために借りるか、`paint` に従う
 pub(crate) fn invert_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "InvertRect";
+    let at = ctx.at();
     if dc == 0 {
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc)?;
-    // 実機は逆の矩形でも 1 を返す (kikizake lines-32 の invertrect-1)。FillRect と同じく正規化して反転する。
-    let [left, top, right, bottom] = read_rect_normalized(ctx, API, rect)?;
+    // 実機は矩形を +0xc の語から読み、読めなければ access violation (membad プローブの invertr.*)。
+    // 逆の矩形でも 1 を返す (kikizake lines-32 の invertrect-1) ので FillRect と同じく正規化して反転する。
+    let [mut left, mut top, mut right, mut bottom] = match crate::win::api::read_rect_bottom_first(ctx.core().process, ctx.env(), at, rect)? {
+        Ok(words) => words,
+        Err(reply) => return Ok(reply),
+    };
+    if right < left {
+        std::mem::swap(&mut left, &mut right);
+    }
+    if bottom < top {
+        std::mem::swap(&mut top, &mut bottom);
+    }
     let (l, t) = target.dc.device(left, top);
     let (r, b) = target.dc.device(right, bottom);
     let area = Area { left: l, top: t, right: r, bottom: b };

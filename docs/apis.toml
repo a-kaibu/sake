@@ -412,8 +412,8 @@ verified = ["gdirgn.golden: createrect, empty.w0"]
 [[api]]
 module = "gdi32"
 name = "CreateRectRgnIndirect"
-contract = "RECT の対角の二点を並べ直して矩形の領域を作る。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+contract = "RECT の対角の二点を並べ直して矩形の領域を作る。読めない RECT は access violation (+0xc から読む)。"
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: createrect"]
 
 [[api]]
@@ -823,8 +823,8 @@ verified = ["findres.golden: find.name, find.lower, find.id, find.hash_type, fin
 [[api]]
 module = "user32"
 name = "FrameRect"
-contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。左右・上下が逆なら FALSE で何も描かない。"
-unsupported = ["Gdi32Case::NotBrush", "User32Case::UnreadableRect", "Gdi32Case::NotDc"]
+contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。左右・上下が逆なら FALSE で何も描かない。読めない RECT は access violation (+0xc から読む)。"
+unsupported = ["Gdi32Case::NotBrush", "Gdi32Case::NotDc"]
 verified = ["gdiframe.golden: frame, frame.inv, fp"]
 
 [[api]]
@@ -3686,8 +3686,8 @@ verified = ["gui.golden: click.invalidate, green.invalidate, update.invalidate, 
 [[api]]
 module = "user32"
 name = "InvertRect"
-contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。左右・上下が逆なら正規化する。DC が NULL なら FALSE。"
-unsupported = ["User32Case::UnreadableRect", "Gdi32Case::NotDc"]
+contract = "論理の矩形の画素をビットごとに反転する (右と下の端は含まない)。左右・上下が逆なら正規化する。DC が NULL なら FALSE。読めない RECT は access violation (+0xc から読む)。"
+unsupported = ["Gdi32Case::NotDc"]
 verified = ["gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv"]
 
 [[api]]
