@@ -4,7 +4,6 @@
 //! ブロックの演算を、本筋・フラグだけの仕事・途中の出口だけの仕事に分けて数える。生成命令数のゲート
 //! (sake-bench の codegen) とプロファイラー (熱いブロックの生成命令数) が使う。
 
-use std::fmt::Write as _;
 
 use sake_ssa::demand::state_uses;
 use sake_ssa::ir::{Block, Effect, Input, Node, Value};
@@ -465,7 +464,7 @@ pub fn census(module: &[u8]) -> Result<Census, String> {
             depth = depth.saturating_sub(1);
         }
         let mark = if *on { '>' } else { ' ' };
-        let _ = writeln!(census.listing, "{mark} {}{}", "  ".repeat(depth), op_text(op));
+        census.listing.push_str(&format!("{mark} {}{}\n", "  ".repeat(depth), op_text(op)));
         if matches!(op, Operator::Block { .. } | Operator::Loop { .. } | Operator::If { .. } | Operator::Else) {
             depth = depth.saturating_add(1);
         }
@@ -561,30 +560,31 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
             (false, true) => "flags",
             (false, false) => "main ",
         };
-        let _ = writeln!(census.listing, "{tag} v{at} = {}", node_text(*node));
+        census.listing.push_str(&format!("{tag} v{at} = {}\n", node_text(*node)));
     }
     for (k, effect) in block.effects.iter().enumerate() {
-        let _ = match effect {
-            Effect::Load { width, addr } => writeln!(census.listing, "effect {k}: load {width:?} [v{}]", addr.0),
-            Effect::Store { width, addr, value } => writeln!(census.listing, "effect {k}: store {width:?} [v{}] = v{}", addr.0, value.0),
-            Effect::Trap { when, trap } => writeln!(census.listing, "effect {k}: trap {trap:?} if v{}", when.0),
-            Effect::LoadWide { addr, span } => writeln!(census.listing, "effect {k}: load {} bytes [v{}]", span.bytes(), addr.0),
-            Effect::LoadLane { of, lane } => writeln!(census.listing, "effect {k}: lane {lane} of effect {of}"),
+        let text = match effect {
+            Effect::Load { width, addr } => format!("effect {k}: load {width:?} [v{}]\n", addr.0),
+            Effect::Store { width, addr, value } => format!("effect {k}: store {width:?} [v{}] = v{}\n", addr.0, value.0),
+            Effect::Trap { when, trap } => format!("effect {k}: trap {trap:?} if v{}\n", when.0),
+            Effect::LoadWide { addr, span } => format!("effect {k}: load {} bytes [v{}]\n", span.bytes(), addr.0),
+            Effect::LoadLane { of, lane } => format!("effect {k}: lane {lane} of effect {of}\n"),
             Effect::StoreWide { addr, chunk } => {
                 let lanes: Vec<String> = chunk.lanes().iter().map(|lane| format!("v{}", lane.0)).collect();
-                writeln!(census.listing, "effect {k}: store {} bytes [v{}] = {}", chunk.span().bytes(), addr.0, lanes.join(" "))
+                format!("effect {k}: store {} bytes [v{}] = {}\n", chunk.span().bytes(), addr.0, lanes.join(" "))
             }
-            Effect::XmmLoad { xmm, lane } => writeln!(census.listing, "effect {k}: xmm{xmm}.{lane}"),
-            Effect::XmmStore { xmm, lane, value } => writeln!(census.listing, "effect {k}: xmm{xmm}.{lane} = v{}", value.0),
-            Effect::Float(float) => writeln!(census.listing, "effect {k}: {float:?}"),
+            Effect::XmmLoad { xmm, lane } => format!("effect {k}: xmm{xmm}.{lane}\n"),
+            Effect::XmmStore { xmm, lane, value } => format!("effect {k}: xmm{xmm}.{lane} = v{}\n", value.0),
+            Effect::Float(float) => format!("effect {k}: {float:?}\n"),
         };
+        census.listing.push_str(&text);
     }
     for (index, step) in block.steps.iter().enumerate() {
         let state = step.after;
         let regs: Vec<String> = state.regs.iter().map(|value| format!("v{}", value.0)).collect();
-        let _ = writeln!(census.listing, "step {index} (effects {}..{}): regs [{}] flags v{} eip v{}", step.first, step.end, regs.join(" "), state.flags.0, state.eip.0);
+        census.listing.push_str(&format!("step {index} (effects {}..{}): regs [{}] flags v{} eip v{}\n", step.first, step.end, regs.join(" "), state.flags.0, state.eip.0));
     }
-    let _ = writeln!(census.listing, "stop {:?}, end {:#x}", block.stop, block.end);
+    census.listing.push_str(&format!("stop {:?}, end {:#x}\n", block.stop, block.end));
     census
 }
 

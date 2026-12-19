@@ -13,7 +13,6 @@
 //! 時系列の図の値は script の中の JSON に置く ([`crate::flame::quote`] で逃がす)。表は HTML の文として
 //! 書く ([`crate::flame::escape`] で逃がす)。
 
-use core::fmt::Write as _;
 
 use sake_meter::event::{Gauge, Mark, Returned};
 use sake_meter::experience::{Experience, Spread};
@@ -58,13 +57,13 @@ fn table(out: &mut String, head: &[&str], rows: &[Vec<String>]) {
     }
     out.push_str("<div class=\"scroll\"><table><thead><tr>");
     for name in head {
-        let _ = write!(out, "<th>{}</th>", escape(name));
+        out.push_str(&format!("<th>{}</th>", escape(name)));
     }
     out.push_str("</tr></thead><tbody>\n");
     for row in rows {
         out.push_str("<tr>");
         for cell in row {
-            let _ = write!(out, "<td>{}</td>", escape(cell));
+            out.push_str(&format!("<td>{}</td>", escape(cell)));
         }
         out.push_str("</tr>\n");
     }
@@ -111,9 +110,9 @@ fn stops(out: &mut String, profile: &Profile) {
     for timed in &profile.timeline {
         if let Mark::Stop { eip, reason, stack } = &timed.mark {
             any = true;
-            let _ = writeln!(out, "<p><b>{}</b> ({eip:#010x}、仮想の時刻 {})</p><ol class=\"stack\">", escape(reason), ms(timed.at_ns));
+            out.push_str(&format!("<p><b>{}</b> ({eip:#010x}、仮想の時刻 {})</p><ol class=\"stack\">\n", escape(reason), ms(timed.at_ns)));
             for frame in stack {
-                let _ = writeln!(out, "<li>{}</li>", escape(frame));
+                out.push_str(&format!("<li>{}</li>\n", escape(frame)));
             }
             out.push_str("</ol>\n");
         }
@@ -248,7 +247,7 @@ pub fn html(profile: &Profile, title: &str) -> String {
     phases(&mut body, profile);
     guest(&mut body, profile);
     let flame = crate::flame::html(profile, title);
-    let _ = writeln!(body, "<h2 id=\"flame\">フレームグラフ</h2>\n<iframe title=\"フレームグラフ\" srcdoc=\"{}\"></iframe>", escape(&flame).replace('"', "&quot;"));
+    body.push_str(&format!("<h2 id=\"flame\">フレームグラフ</h2>\n<iframe title=\"フレームグラフ\" srcdoc=\"{}\"></iframe>\n", escape(&flame).replace('"', "&quot;")));
     crate::flame::fill(PAGE, &[("@TITLE@", &escape(title)), ("@BODY@", &body), ("@DATA@", &timeline_json(profile))])
 }
 

@@ -718,7 +718,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Reply, End> {
-    let _ = super::needs::remove_dc(ctx, placing.dc);
+    super::needs::discard_dc(ctx, placing.dc);
     let window = ctx.dll().window(placing.hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
     let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, User32Case::RemovedWhileMeasuring))?;
     let insets = super::frame::window_insets("DefWindowProcA", window)?;

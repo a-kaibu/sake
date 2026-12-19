@@ -4,7 +4,6 @@
 //! 全幅にし、検索した名前の枠を印して、その含む値の合計を出す。色は枠の種類 (段・API・kome・
 //! ゲスト・入口) で分ける。
 
-use core::fmt::Write as _;
 use std::collections::BTreeMap;
 
 use sake_meter::profile::Profile;
@@ -41,7 +40,7 @@ impl Node {
     /// - 変える: out
     fn json(&self, name: &str, out: &mut String) {
         let values: Vec<String> = self.total().iter().map(u64::to_string).collect();
-        let _ = write!(out, "{{\"n\":{},\"v\":[{}],\"c\":[", quote(name), values.join(","));
+        out.push_str(&format!("{{\"n\":{},\"v\":[{}],\"c\":[", quote(name), values.join(",")));
         for (index, (child_name, child)) in self.children.iter().enumerate() {
             if index > 0 {
                 out.push(',');
@@ -63,10 +62,10 @@ pub fn quote(text: &str) -> String {
     for c in text.chars() {
         match c {
             '"' | '\\' | '<' | '>' | '&' => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
+                out.push_str(&format!("\\u{:04x}", u32::from(c)));
             }
             c if u32::from(c) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
+                out.push_str(&format!("\\u{:04x}", u32::from(c)));
             }
             c => out.push(c),
         }

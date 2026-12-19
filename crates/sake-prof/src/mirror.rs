@@ -9,7 +9,6 @@
 //! ダウンロードと展開は I/O なので sake-prof のコマンドの側 (src/fetch.rs) にある。ここは読み書きの
 //! 規則だけで、試験は小さな目録で行う。
 
-use core::fmt::Write as _;
 use std::collections::BTreeMap;
 use std::io::BufRead;
 
@@ -406,7 +405,7 @@ const HEADER: &str = "sake-mirror 1";
 pub fn write_index(entries: &[Entry]) -> String {
     let mut out = format!("{HEADER}\n");
     for entry in entries {
-        let _ = writeln!(out, "{}\t{}\t{}\t{}\t{}\t{}\t{}", cell(&entry.sha256), entry.size, cell(&entry.kind), cell(&entry.filename), cell(&entry.title), cell(&entry.maker), cell(&entry.url));
+        out.push_str(&format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\n", cell(&entry.sha256), entry.size, cell(&entry.kind), cell(&entry.filename), cell(&entry.title), cell(&entry.maker), cell(&entry.url)));
     }
     out
 }

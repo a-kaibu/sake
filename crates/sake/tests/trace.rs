@@ -83,16 +83,20 @@ proptest! {
         }
     }
 
-    /// どんなテキストでも、読めないなら誤りを返す (止まらない)。
+    /// どんなテキストでも、読めないなら誤りを返す (止まらない)。読めたものは書き直しても同じものに読める。
     #[test]
     fn any_text_is_read_or_refused(lines in proptest::collection::vec("[ -~]{0,40}", 0..8), keep in 0usize..12) {
         let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
         let written = text::write(&trace);
         let mut mixed: Vec<String> = written.lines().take(keep).map(str::to_owned).collect();
         mixed.extend(lines);
-        let _ = text::parse(&mixed.join("\n"));
+        if let Ok(read) = text::parse(&mixed.join("\n")) {
+            prop_assert_eq!(text::parse(&text::write(&read)), Ok(read));
+        }
         for line in &mixed {
-            let _ = text::event(line, 1);
+            if let Ok(event) = text::event(line, 1) {
+                prop_assert_eq!(text::event(&text::line(&event), 1), Ok(event));
+            }
         }
     }
 }

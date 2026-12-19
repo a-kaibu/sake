@@ -489,7 +489,8 @@ pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
     } else {
         0x1F80 | if rng.below(4) == 0 { rng.word() & 0x3F } else { 0x20 }
     };
-    let _ = cpu.sse.set_mxcsr(control & 0xFFFF);
+    let [low, high, _, _] = control.to_le_bytes();
+    cpu.sse.set_mxcsr_bits(u16::from_le_bytes([low, high]));
     // [EBX - 128, EBX + 128) に浮動小数点の値を置く。
     for at in (0..0x100u32).step_by(8) {
         let addr = cpu.reg(Reg::Ebx).wrapping_sub(0x80).wrapping_add(at);

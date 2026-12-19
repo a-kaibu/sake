@@ -340,9 +340,36 @@ const ANY_RELEASE: &str = "IDirectDraw7::Release";
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
-    let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
-    object.refs = object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-    Ok(object.refs)
+    let refs = retained(ctx.dll(), api, this)?;
+    set_refs(ctx.dll_mut(), this, refs);
+    Ok(refs)
+}
+
+/// 参照を一つ増やした後の数 (まだ書かない)。
+///
+/// # 契約
+/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
+/// - 後: 今の参照の数に 1 を足した数
+///
+/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる (あふれは `Limit` で拒む)
+#[flux_rs::sig(fn(&Ddraw, &'static str, u32) -> Result<u32, End>)]
+pub(super) fn retained(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<u32, End> {
+    let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
+    object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))
+}
+
+/// [`retained`] で確かめた参照の数を書く (確かめた後なので失敗しない)。
+///
+/// # 契約
+/// - 後: オブジェクト `this` があれば参照の数が `refs`
+/// - 変える: ddraw
+///
+/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる
+#[flux_rs::sig(fn(&mut Ddraw, u32, u32))]
+pub(super) fn set_refs(ddraw: &mut Ddraw, this: u32, refs: u32) {
+    if let Some(object) = ddraw.objects.get_mut(&this) {
+        object.refs = refs;
+    }
 }
 
 /// # 契約

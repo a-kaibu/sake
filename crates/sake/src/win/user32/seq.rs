@@ -308,7 +308,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     let sent = sequence.sent.take().ok_or(state("送ったメッセージの記録が無い"))?;
     if let Some(dc) = sent.dc {
-        let _ = super::needs::remove_dc(ctx, dc);
+        super::needs::discard_dc(ctx, dc);
     }
     let first = contents.first().map(Vec::as_slice);
     match sent.check {

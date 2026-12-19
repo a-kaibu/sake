@@ -86,7 +86,6 @@ polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
 private-records	番人	Records の欄は private。規則は欄を Windows へ戻すことを止める
 proofs-listed	意味	
 query-scan	意味	
-ready-unignored	番人	Ready は #[must_use]。規則は答えを捨てることを止める
 replay-complete	意味	
 required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	

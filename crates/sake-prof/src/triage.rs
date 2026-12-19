@@ -6,7 +6,6 @@
 //!
 //! JSON は [`Json`] の木から書く (手で文字列を繋がないので、括弧と引用と逃がしは形として正しい)。
 
-use core::fmt::Write as _;
 use std::collections::BTreeMap;
 
 use sake_meter::event::{Gauge, Mark};
@@ -62,7 +61,7 @@ impl Json {
     pub fn write(&self, out: &mut String) {
         match self {
             Json::Number(value) => {
-                let _ = write!(out, "{value}");
+                out.push_str(&format!("{value}"));
             }
             Json::Text(text) => text_into(text, out),
             Json::List(items) => {
@@ -105,7 +104,7 @@ fn text_into(text: &str, out: &mut String) {
                 out.push(c);
             }
             c if u32::from(c) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
+                out.push_str(&format!("\\u{:04x}", u32::from(c)));
             }
             c => out.push(c),
         }

@@ -600,7 +600,7 @@ pub fn step_decoded<B: Bus>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded) -> Res
         // #XM は命令の前の状態のまま止まるが、MXCSR の例外のフラグは立つ。
         Err(Exit::Trap(Trap::SimdError(unmasked))) => {
             if let Some(sse) = sse {
-                cpu.sse.set_mxcsr(sse.mxcsr()).unwrap_or(());
+                cpu.sse.set_mxcsr_bits(sse.mxcsr_bits());
             }
             return Err(Exit::Trap(Trap::SimdError(unmasked)));
         }

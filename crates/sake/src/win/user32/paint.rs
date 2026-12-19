@@ -134,7 +134,7 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ReleaseDC";
     if hwnd == 0 && super::needs::is_screen_dc(ctx, Hgdi(dc)) {
-        let _ = super::needs::remove_dc(ctx, Hgdi(dc));
+        super::needs::discard_dc(ctx, Hgdi(dc));
         return Ok(Reply::Return(TRUE));
     }
     match ctx.dll().dcs.get(&Hgdi(dc)).copied() {

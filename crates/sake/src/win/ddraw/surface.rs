@@ -969,8 +969,10 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
     if !is_z {
         return Err(unsupported(API, DdrawCase::AttachNonDepth));
     }
+    // 深度の面の参照を増やせることと貼り付ける先が面であることを確かめてから、貼り付けて参照を増やす (拒むときは何も変えない)。
+    let refs = retained(ctx.dll(), API, attached)?;
     surface_mut(ctx.dll_mut(), API, this)?.zbuf = Some(attached);
-    let _ = retain(ctx, API, attached);
+    set_refs(ctx.dll_mut(), attached, refs);
     Ok(Reply::Return(DD_OK))
 }
 
