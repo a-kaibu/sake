@@ -162,12 +162,21 @@ fn missing_function(repo: &Repo, spec: &str) -> Option<String> {
     }
     let last = name.rsplit("::").next().unwrap_or(name);
     let declared = repo.text(file).lines().any(|line| {
-        let code = line.trim_start();
-        ["fn ", "pub fn ", "pub(crate) fn ", "pub(super) fn ", "pub(in crate::win) fn ", "pub(in crate::win::gdi32) fn ", "const fn ", "pub const fn ", "pub(crate) const fn "]
-            .iter()
-            .any(|head| code.strip_prefix(head).is_some_and(|rest| rest.strip_prefix(last).is_some_and(|after| after.starts_with(['(', '<']))))
+        let code = without_visibility(line.trim_start());
+        let code = code.strip_prefix("const ").unwrap_or(code);
+        code.strip_prefix("fn ").and_then(|rest| rest.strip_prefix(last)).is_some_and(|after| after.starts_with(['(', '<']))
     });
     if declared { None } else { Some(format!("{file} に fn {last} が無い")) }
+}
+
+/// 行の初めの可視性 (`pub`・`pub(..)`) を除いた残り。
+fn without_visibility(code: &str) -> &str {
+    let Some(rest) = code.strip_prefix("pub") else { return code };
+    let rest = match rest.strip_prefix('(') {
+        Some(inside) => inside.split_once(')').map_or(rest, |(_, after)| after),
+        None => rest,
+    };
+    rest.strip_prefix(' ').unwrap_or(code)
 }
 
 /// 自己試験: 構造の規則を Pin にする。
@@ -203,6 +212,11 @@ fn renamed_function(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/lstr.rs", |text| text.replacen("fn lstrcpy_a(", "fn lstrcpy_ansi(", 1).replace("lstrcpy_a)", "lstrcpy_ansi)"));
 }
 
+/// 自己試験: 可視性を絞った守る関数の名前を変える (台帳を直さずに)。
+fn renamed_scoped_function(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user32/menu/rect.rs", |text| text.replacen("pub(in crate::win::user32) fn relaid(", "pub(in crate::win::user32) fn relaid_again(", 1));
+}
+
 /// 自己試験: 守る関数を書かない約束を足す。
 fn no_functions(repo: &mut Repo) {
     repo.edit(GUARDS, |text| format!("{text}\n[[guard]]\nreplaces = \"zz-gone\"\nkeeps = \"x\"\ntests = [\"sake::guests tickcount::the_default_host_matches_windows\"]\nfunctions = []\n"));
@@ -228,5 +242,5 @@ pub(crate) const GUARDS_RULE: Rule = Rule {
     kind: crate::Kind::Ledger,
     about: "Pin の規則を消した代わりの約束 (docs/guards.toml) は、消した規則・守る振る舞い・docs/tests.txt にある試験と、製品のコードにある守る関数 (週次の変異試験が当てる) を持つ",
     check: guards_tested,
-    breaks: &[missing_test, live_rule, renamed_function, no_functions],
+    breaks: &[missing_test, live_rule, renamed_function, renamed_scoped_function, no_functions],
 };
