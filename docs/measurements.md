@@ -222,8 +222,8 @@ lint jit-link は、ブロックの module・wasmi・JavaScript のどれかが�
 
 8 回にした (`COLD_RUNS`)。16 回では compute の実行が戻り始める。headless の演算の import の呼び出しは
 1,252 から 0 に、compute のブロックの呼び出しは 1,618 から 1,041 になった (最適化の段のブロックは初めから
-つながる)。lint cold-entries は、製品の形が baseline を経る形に戻る・持ち上げない命令で始まるブロックを
-区切らない・直に訳したブロックを数えて作り直す、のどれでも落ちる。
+つながる)。製品の形が冷たい入口を数えない・baseline を経る形に戻る・持ち上げない命令で始まるブロックを区切らない、の
+どれでも docs/guards.toml の cold-entries に挙げた試験が落ちる。
 
 この後の compute のプロファイル (30 回の実行) では、翻訳 (最適化の段の書き出し 9.0%・簡約 7.4%・
 持ち上げ 0.8%) が約 1.8 割、V8 の `Module`・`Instance`・`compile`・`Table.set` が合わせて約 7.6% になった。
