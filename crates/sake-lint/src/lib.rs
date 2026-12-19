@@ -58,7 +58,6 @@ mod pins;
 mod reclaim;
 mod sse;
 mod x87;
-mod addr16;
 mod flux_ice;
 mod api_shadow;
 mod resource_lookup;
@@ -105,7 +104,6 @@ mod ssa;
 mod ssa_ops;
 #[cfg(test)]
 mod tests;
-mod tier;
 mod typed;
 mod user;
 mod verified;

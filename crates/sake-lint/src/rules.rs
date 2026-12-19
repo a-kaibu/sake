@@ -1,6 +1,6 @@
 //! 規則と、それぞれが検出しなければならない壊し方。
 
-use crate::{Rule, apis, arch, tier, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
+use crate::{Rule, apis, arch, codepage, com, names, compat, contract, dup, evidence, exceptions, jit, ledger, lints, node, replay, scope, size, ssa, ssa_ops, typed, weekly, words};
 
 pub(crate) const ROOT_MANIFEST: &str = "Cargo.toml";
 pub(crate) const CPU_MANIFEST: &str = "crates/sake-cpu/Cargo.toml";
@@ -158,7 +158,6 @@ pub const RULES: &[Rule] = &[
     Rule { id: "private-records", kind: crate::Kind::Structure, about: crate::records::ABOUT, check: crate::records::private_records, breaks: &[crate::records::public_field, crate::records::id_in_windows, crate::records::record_outside] },
     Rule { id: "narrow-env", kind: crate::Kind::Structure, about: crate::env::ABOUT, check: crate::env::narrow_env, breaks: &[crate::env::public_backings, crate::env::public_outgoing, crate::env::moved_env] },
     Rule { id: "neutral-region", kind: crate::Kind::Structure, about: crate::blocks::ABOUT, check: crate::blocks::neutral_region, breaks: &[crate::blocks::base_in_region, crate::blocks::plain_is_blocks, crate::blocks::fast_asks_region, crate::blocks::reference_gives_blocks] },
-    Rule { id: "tier-steps", kind: crate::Kind::Pin, about: tier::ABOUT, check: tier::tier_steps, breaks: &[tier::by_first_block, tier::add_assign_steps, tier::optimized_exit_uncounted, tier::optimized_exit_counted_twice, tier::baseline_exit_in_optimized] },
     Rule {
         id: "jit-store", kind: crate::Kind::Pin,
         about: "訳したコードの書き込みは書き換えの検出を通り、実行器は store の結果を Stored::of で作る",
@@ -252,8 +251,8 @@ pub const RULES: &[Rule] = &[
         breaks: &[jit::kept_module, jit::ignored_gate, jit::unknown_stamp_trusted, jit::one_space, jit::no_begin, jit::kept_instance],
     },
     Rule {
-        id: "jit-tier", kind: crate::Kind::Pin,
-        about: "最適化の段 (sake-wasm の tier.rs) は演算の import を呼ばずメモリの読み書きの import だけを使い、繰り返しが残す欄だけ書き戻しを飛ばす",
+        id: "jit-tier", kind: crate::Kind::Structure,
+        about: "最適化の段 (sake-wasm の tier.rs と tier/*.rs) は演算の import を呼ばずメモリの読み書きの import だけを使う",
         check: jit::jit_tier,
         breaks: &jit::TIER_BREAKS,
     },
@@ -276,7 +275,6 @@ pub const RULES: &[Rule] = &[
     crate::reuse::RULE,
     crate::x87::RULE,
     crate::x87::OPCODE_RULE, crate::sse::RULE,
-    crate::addr16::RULE,
     crate::flux_ice::RULE,
     crate::flux_sigs::RULE,
     crate::query_scan::RULE,

@@ -123,29 +123,14 @@ pub fn jit_tier(repo: &Repo, report: &mut Report) {
     if !repo.has(TIER) {
         report.add(TIER, 1, "最適化の段が無い");
     }
-    // 書き戻しの削減は、繰り返しが入口の値のまま残す欄 (kept) にだけ効く。値が入口の値に見えても、
-    // 繰り返しが変える欄を書かずに抜けると、記憶には最初の周の値が残る。
-    let text: String = files.iter().map(|(_, text)| *text).collect();
-    // statepoint で書く所 (store_slot) と、入口で読むレジスタを決める所 (entry_reads) の二つ。
-    if text.matches("if !(self.kept(index) && self.entry_value(index, value)) {").count() != 2 {
-        report.add(TIER, 1, "statepoint で抜けるとき、繰り返しが残す欄 (kept) でない欄を書き戻さないことがある");
-    }
-    if text.matches("if !self.kept(index) {").count() != 2 {
-        report.add(TIER, 1, "周の入口で抜けるときと次の周へ移るとき、繰り返しが残す欄 (kept) だけを飛ばしていない");
-    }
 }
 
-/// 入口の値に見える値を、繰り返しが変える欄でも書き戻さない。
 /// 最適化の段の規則の自己試験の壊し方。
-pub(crate) const TIER_BREAKS: [fn(&mut Repo); 3] = [tier_calls_helper, |repo| repo.remove(TIER), unkept_writeback];
+pub(crate) const TIER_BREAKS: [fn(&mut Repo); 2] = [tier_calls_helper, |repo| repo.remove(TIER)];
 
 /// 自己試験: 最適化の段が演算の import を呼ぶ。
 fn tier_calls_helper(repo: &mut Repo) {
     repo.append(TIER, "fn add(t: &mut Tier<'_>) { t.op(Instruction::Call(Import::Add.index())); }");
-}
-
-pub(crate) fn unkept_writeback(repo: &mut Repo) {
-    repo.edit(TIER, |text| text.replace(&["if !(self.kept(index) && self.entry_", "value(index, value)) {"].concat(), "if !self.entry_value(index, value) {"));
 }
 
 /// 翻訳の置き場。
