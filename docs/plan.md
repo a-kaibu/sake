@@ -226,7 +226,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
 - E2 (済): 最初の最適化。最適化の段 (crates/sake-wasm/src/tier.rs) は Guest SSA の簡約 (不要なフラグの
   式・定数・共有・使わない値) と重複ロードの削減の後のブロックを訳し、書き戻しはブロック (自分へ戻る
   繰り返しなら、繰り返し) が変えた欄だけにする。持ち上げない命令は台帳 docs/ssa-ops.toml (lint
-  ssa-ledger)。直接分岐の接続: ブロックは共有の funcref の表 `env.links` (256 欄、欄の番号は抜ける EIP の
+  ssa-ledger)。直接分岐の接続: ブロックは共有の funcref の表 `env.links` (4096 欄、欄の番号は抜ける EIP の
   乗算のハッシュ、欄の印は状態の記憶) を引き、Next で抜けて実行量が残れば、つないだブロックの `run` を
   末尾呼び出し (`return_call_indirect`) する。戻り・間接の分岐も同じ表を引く。つなぐのは
   走った回数を数え終えた (baseline のまま数えていない) ブロックだけ。つなぎは実行の終わりに印 (メモリ・境界・

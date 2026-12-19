@@ -15,7 +15,7 @@ import path from "node:path";
 const STATE_LEN = 272;
 const SCRATCH = 64;
 const RUNNING = 96;
-const LINK_SLOTS = 256;
+const LINK_SLOTS = 4096;
 const LINK_TAGS = 1024;
 const SCRATCH_LEN = 32;
 const STATE_WORDS = STATE_LEN / 4;

@@ -1,5 +1,5 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	6237876
+alloc_bytes	6253236
 alloc_bytes [API]	18857
 alloc_bytes [入口] 呼び出しの復帰	1968
 alloc_bytes [段] Effectの処理	11793
@@ -40,7 +40,7 @@ calls [入口] 呼び出しの復帰	15
 calls [参照実行] 冷たい入口	1040
 calls [段] Effectの処理	616
 calls [段] I/Oの終端	615
-calls [段] つなぎ	119
+calls [段] つなぎ	82
 calls [段] サービス	610
 calls [段] 入力	615
 calls [段] 出力	1231
@@ -90,8 +90,8 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	81975346
-jit.calls	559
+instructions	81917436
+jit.calls	542
 jit.compiled	28189
 jit.deduped	0
 jit.flushes	0

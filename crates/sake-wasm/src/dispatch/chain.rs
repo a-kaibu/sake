@@ -6,8 +6,8 @@ use sake_guestmem::backing::{Backing, Space};
 use crate::abi::Running;
 
 /// つなぎの表の欄の数 ([`crate::abi::LINK_SLOTS`] を配列の長さにしたもの)。
-const SLOTS: usize = 256;
-const _: () = assert!(crate::abi::LINK_SLOTS == 256, "欄の表の長さはつなぎの表の欄の数");
+const SLOTS: usize = 4096;
+const _: () = assert!(crate::abi::LINK_SLOTS == 4096, "欄の表の長さはつなぎの表の欄の数");
 
 /// つないだブロック: 先頭の EIP から、実行中のブロックの命令 ([`Running`])。実行器は、状態の記憶の
 /// [`crate::abi::RUNNING`] でここを引いて、つないだ先のブロックの書き込みを照らす。

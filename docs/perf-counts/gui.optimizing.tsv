@@ -1,10 +1,10 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	11316610
+alloc_bytes	11328898
 alloc_bytes [API]	4457974
 alloc_bytes [入口] 呼び出しの復帰	10896
 alloc_bytes [入口] 音の通知	128
 alloc_bytes [段] Effectの処理	16920
-alloc_bytes [段] つなぎ	4080
+alloc_bytes [段] つなぎ	1008
 alloc_bytes [段] サービス	24864
 alloc_bytes [段] 出力	24064
 alloc_bytes [段] 初回呼び出し	608890
@@ -17,12 +17,12 @@ alloc_bytes [段] 翻訳(baseline)	2562
 alloc_bytes [段] 読み込み(instantiate)	1198140
 alloc_bytes [段] 起動	1353244
 alloc_bytes [段] 重複ロードの削減	11415
-allocs	23442
+allocs	23440
 allocs [API]	1755
 allocs [入口] 呼び出しの復帰	116
 allocs [入口] 音の通知	2
 allocs [段] Effectの処理	17
-allocs [段] つなぎ	8
+allocs [段] つなぎ	6
 allocs [段] サービス	8
 allocs [段] 出力	18
 allocs [段] 初回呼び出し	189
@@ -47,7 +47,7 @@ calls [入口] 音の通知	1
 calls [参照実行] 冷たい入口	1285
 calls [段] Effectの処理	1485
 calls [段] I/Oの終端	1484
-calls [段] つなぎ	274
+calls [段] つなぎ	121
 calls [段] サービス	1471
 calls [段] 入力	1484
 calls [段] 出力	2969
@@ -115,8 +115,8 @@ host.sound_bytes	400
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	133203837
-jit.calls	1544
+instructions	132783204
+jit.calls	1429
 jit.compiled	71889
 jit.deduped	0
 jit.flushes	0

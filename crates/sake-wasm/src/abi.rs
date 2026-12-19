@@ -131,10 +131,11 @@ pub fn xmm_lane(xmm: u8, lane: u8) -> u32 {
 /// つなぎの表 (`env.links`、funcref の表) の欄の数。ブロックは抜ける EIP の欄 ([`link_slot`]) に
 /// 関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
 /// 同じ欄に落ちる二つのブロックは、後からつないだ方が欄を持つ (もう一方へは移らずホストへ返る)。
-/// V8 は表を import する Instance ごとに表の大きさの分の仕事をするので、欄は多くしすぎない
-/// (ブロックが表を import していたとき、4096 欄ではブロックの読み込みの時間が 4〜9 倍になった。
-/// 今は表を import するのはつなぎの module だけ。docs/measurements.md)。
-pub const LINK_SLOTS: u32 = 256;
+/// V8 は表を import する Instance ごとに表の大きさの分の仕事をする (ブロックが表を import していたとき、4096 欄では
+/// ブロックの読み込みの時間が 4〜9 倍になった)。今は表を import するのはつなぎの module 一つだけなので、欄を多くしても
+/// 読み込みは重くならない。256 欄では実ゲームの数百のブロックが欄を取り合い、入るたびにつなぎ直していた
+/// (docs/measurements.md「つなぎを実行をまたいで残す」)。
+pub const LINK_SLOTS: u32 = 4096;
 const _: () = assert!(LINK_SLOTS.is_power_of_two(), "欄の番号はハッシュの上のビット");
 /// つなぎの表の欄ごとの印 (欄に置いたブロックの先頭の EIP、4 バイトずつ) の位置。状態の記憶の中。
 pub const LINK_TAGS: u32 = 1024;

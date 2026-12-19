@@ -1,5 +1,5 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	5489536
+alloc_bytes	5504896
 alloc_bytes [API]	2367090
 alloc_bytes [段] Effectの処理	7793
 alloc_bytes [段] I/Oの終端	7814
@@ -91,7 +91,7 @@ host.sound_bytes	0
 host.submit	9
 host.wall	0
 host.write_bytes	24
-instructions	83666069
+instructions	83712427
 jit.calls	179
 jit.compiled	991271
 jit.deduped	0
