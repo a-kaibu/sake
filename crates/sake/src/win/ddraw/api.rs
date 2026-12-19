@@ -352,7 +352,7 @@ pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
 /// - 後: 今の参照の数に 1 を足した数
 ///
 /// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる (あふれは `Limit` で拒む)
-#[flux_rs::sig(fn(&Ddraw, &'static str, u32) -> Result<u32, End>)]
+#[flux_rs::sig(fn(&Ddraw, &str, u32) -> Result<u32, End>)]
 pub(super) fn retained(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<u32, End> {
     let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
     object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))
