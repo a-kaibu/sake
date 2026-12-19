@@ -409,3 +409,9 @@ jobs:
         env:
           SAKE_WINDOWS_PROFILE: windows-2025
         run: scripts/ci/windows.sh
+      - name: GetWindowInfo の単発実測
+        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'dot/sake-windowinfo-4db864a3' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.draft == true && github.run_attempt == 1 }}
+        timeout-minutes: 2
+        run: |
+          python -B scripts/ci/windowinfo_observe.py --self-test
+          python -B scripts/ci/windowinfo_observe.py
