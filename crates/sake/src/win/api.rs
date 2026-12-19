@@ -37,11 +37,86 @@ pub struct Call<'a> {
 #[derive(Clone, Copy, Debug)]
 pub struct Handler(pub fn(&mut Windows, &mut Env<'_>, &Call<'_>) -> Result<Reply, End>);
 
+/// 互換層が関数を実装する DLL。名前の比べ方 (大文字と小文字・拡張子) を一か所に置き、表の行は列挙子で書く。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Dll {
+    /// レジストリ。
+    Advapi32,
+    /// DirectDraw と Direct3D 7。
+    Ddraw,
+    /// DirectSound。
+    Dsound,
+    /// GDI。
+    Gdi32,
+    /// プロセス・スレッド・メモリ・ファイル。
+    Kernel32,
+    /// ネットワークの資源。
+    Mpr,
+    /// COM の初期化とストリーム。
+    Ole32,
+    /// OLE の画像。
+    Oleaut32,
+    /// sake の C のランタイム (sake-crt) が呼ぶ sake 自身の口。
+    Sake,
+    /// 特別なフォルダ。
+    Shell32,
+    /// ウィンドウ・メッセージ・入力・資源。
+    User32,
+    /// ファイルの版の情報。
+    Version,
+    /// 音・時計・ジョイスティック・MCI。
+    Winmm,
+}
+
+impl Dll {
+    /// 全ての DLL。
+    pub const ALL: [Dll; 13] = [Dll::Advapi32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::User32, Dll::Version, Dll::Winmm];
+
+    /// モジュールの名前 (小文字、拡張子なし)。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 後: 小文字で拡張子の無い名前 @test(every_dll_is_named_back)
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Dll::Advapi32 => "advapi32",
+            Dll::Ddraw => "ddraw",
+            Dll::Dsound => "dsound",
+            Dll::Gdi32 => "gdi32",
+            Dll::Kernel32 => "kernel32",
+            Dll::Mpr => "mpr",
+            Dll::Ole32 => "ole32",
+            Dll::Oleaut32 => "oleaut32",
+            Dll::Sake => "sake",
+            Dll::Shell32 => "shell32",
+            Dll::User32 => "user32",
+            Dll::Version => "version",
+            Dll::Winmm => "winmm",
+        }
+    }
+
+    /// import の名前 (大文字と小文字を区別しない、`.dll` は有っても無くても良い) の DLL。
+    ///
+    /// # 契約
+    /// - 前: なし
+    /// - 拒む: 互換層が実装しない DLL なら `None`
+    /// - 後: 名前の一致する DLL @test(every_dll_is_named_back)
+    #[must_use]
+    pub fn named(module: &str) -> Option<Dll> {
+        let bare = match module.len().checked_sub(4).and_then(|at| module.split_at_checked(at)) {
+            Some((stem, extension)) if extension.eq_ignore_ascii_case(".dll") => stem,
+            _ => module,
+        };
+        Dll::ALL.into_iter().find(|dll| dll.name().eq_ignore_ascii_case(bare))
+    }
+}
+
 /// 表の一行。
 #[derive(Clone, Copy, Debug)]
 pub struct Api {
-    /// モジュール (小文字、拡張子なし)。
-    pub module: &'static str,
+    /// モジュール。
+    pub module: Dll,
     /// 関数の名前。
     pub name: &'static str,
     /// 引数の数 (stdcall で呼び出し先が捨てる 4 バイトの数)。
@@ -106,18 +181,18 @@ pub(crate) struct At {
 /// 表の一行を作る。引数の数は処理の関数の引数の配列の長さから決める (表に数を書かない)。user32 の行は
 /// 一度だけの準備との関わり ([`FirstUse`]) を四つ目に書ける (書かなければ測っていない関数)。他の DLL の行は関わらない。
 macro_rules! api {
-    ("user32", $name:literal, $handler:ident) => {
-        $crate::win::api::api!(@row "user32", $name, $handler, $crate::win::api::FirstUse::UNMEASURED)
+    (User32, $name:literal, $handler:ident) => {
+        $crate::win::api::api!(@row User32, $name, $handler, $crate::win::api::FirstUse::UNMEASURED)
     };
-    ("user32", $name:literal, $handler:ident, $first:expr) => {
-        $crate::win::api::api!(@row "user32", $name, $handler, $first)
+    (User32, $name:literal, $handler:ident, $first:expr) => {
+        $crate::win::api::api!(@row User32, $name, $handler, $first)
     };
-    ($module:literal, $name:literal, $handler:ident) => {
-        $crate::win::api::api!(@row $module, $name, $handler, $crate::win::api::FirstUse::Outside)
+    ($dll:ident, $name:literal, $handler:ident) => {
+        $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::FirstUse::Outside)
     };
-    (@row $module:literal, $name:literal, $handler:ident, $first:expr) => {
+    (@row $dll:ident, $name:literal, $handler:ident, $first:expr) => {
         Api {
-            module: $module,
+            module: $crate::win::api::Dll::$dll,
             name: $name,
             args: $crate::win::ctx::args_of(&$handler),
             call: $crate::win::api::Handler(|win, env, call| $crate::win::ctx::dispatch($handler, win, env, call)),
@@ -137,7 +212,7 @@ pub static TABLES: [&[Api]; 91] = [&super::kernel32::file::APIS, &super::kernel3
 /// - 拒む: どの表にも無ければ `None`
 /// - 後: 表の順で最初に見つかる、その名前の関数の表の番号と位置 @test(every_api_is_found_where_the_tables_put_it)
 #[must_use]
-pub fn find(module: &str, name: &str) -> Option<(usize, usize)> {
+pub fn find(module: Dll, name: &str) -> Option<(usize, usize)> {
     TABLES.iter().enumerate().find_map(|(table, apis)| {
         apis.iter().position(|spec| spec.module == module && spec.name == name).map(|index| (table, index))
     })
@@ -145,7 +220,7 @@ pub fn find(module: &str, name: &str) -> Option<(usize, usize)> {
 
 /// 序数で import される関数 (モジュール、序数、名前)。序数は Windows の DLL の export の序数と同じ
 /// (NScripter は oleaut32 を序数だけで import する)。
-pub static ORDINALS: [(&str, u16, &str); 1] = [("oleaut32", 418, "OleLoadPicture")];
+pub static ORDINALS: [(Dll, u16, &str); 1] = [(Dll::Oleaut32, 418, "OleLoadPicture")];
 
 /// import の記号 (名前か序数) の関数。
 ///
@@ -154,7 +229,7 @@ pub static ORDINALS: [(&str, u16, &str); 1] = [("oleaut32", 418, "OleLoadPicture
 /// - 拒む: なし
 /// - 後: 名前なら [`find`]、序数なら [`ORDINALS`] の名前の [`find`]。無ければ `None` @test(every_ordinal_names_an_api) @test(sake::guests olepicture::the_default_host_matches_windows)
 #[must_use]
-pub fn find_symbol(module: &str, symbol: &crate::pe::Symbol) -> Option<(usize, usize)> {
+pub fn find_symbol(module: Dll, symbol: &crate::pe::Symbol) -> Option<(usize, usize)> {
     match symbol {
         crate::pe::Symbol::Name(name) => find(module, name),
         crate::pe::Symbol::Ordinal(ordinal) => {
@@ -170,7 +245,7 @@ pub fn find_symbol(module: &str, symbol: &crate::pe::Symbol) -> Option<(usize, u
 /// - 前: なし
 /// - 後: `module` の関数を、全ての表から表の順に @test(every_api_is_found_where_the_tables_put_it)
 #[must_use]
-pub fn module(module: &'static str) -> Vec<&'static Api> {
+pub fn module(module: Dll) -> Vec<&'static Api> {
     // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、集めてから `retain` で残す。
     let mut found: Vec<&'static Api> = TABLES.into_iter().flatten().collect();
     found.retain(|spec| spec.module == module);
@@ -230,8 +305,6 @@ pub(crate) const FALSE: u32 = 0;
 pub(super) const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
-
-
 /// 疑似ハンドルを通常のハンドルの代わりに渡された。
 ///
 /// # 契約
@@ -269,19 +342,34 @@ mod tests {
             assert_eq!(find(api.module, api.name), first, "{}", api.name);
             let listed: Vec<*const Api> = module(api.module).into_iter().map(core::ptr::from_ref).collect();
             let expected: Vec<*const Api> = all.iter().filter(|(_, _, other)| other.module == api.module).map(|(_, _, other)| core::ptr::from_ref(*other)).collect();
-            assert_eq!(listed, expected, "{}", api.module);
+            assert_eq!(listed, expected, "{:?}", api.module);
         }
         assert!(get(TABLES.len(), 0).is_none());
-        assert!(find("kernel32", "NoSuchFunction").is_none());
+        assert!(find(Dll::Kernel32, "NoSuchFunction").is_none());
     }
 
     #[test]
     fn every_ordinal_names_an_api() {
         for (module, ordinal, name) in ORDINALS {
-            assert_eq!(find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), find(module, name), "{module} #{ordinal}");
-            assert!(find(module, name).is_some(), "{module}!{name}");
+            assert_eq!(find_symbol(module, &crate::pe::Symbol::Ordinal(ordinal)), find(module, name), "{module:?} #{ordinal}");
+            assert!(find(module, name).is_some(), "{module:?}!{name}");
         }
-        assert!(find_symbol("oleaut32", &crate::pe::Symbol::Ordinal(1)).is_none());
+        assert!(find_symbol(Dll::Oleaut32, &crate::pe::Symbol::Ordinal(1)).is_none());
+    }
+
+    #[test]
+    fn every_dll_is_named_back() {
+        for dll in Dll::ALL {
+            let name = dll.name();
+            assert_eq!(name, name.to_ascii_lowercase());
+            for spelled in [name.to_owned(), name.to_ascii_uppercase(), format!("{name}.dll"), format!("{}.DLL", name.to_ascii_uppercase())] {
+                assert_eq!(Dll::named(&spelled), Some(dll), "{spelled}");
+            }
+            assert!(TABLES.iter().flat_map(|apis| apis.iter()).any(|api| api.module == dll), "{name} の関数が表に無い");
+        }
+        for other in ["", ".dll", "msvcrt", "kernel32.ocx", "kernel32.dl", "kernel32.dll.dll"] {
+            assert_eq!(Dll::named(other), None, "{other}");
+        }
     }
 
 }

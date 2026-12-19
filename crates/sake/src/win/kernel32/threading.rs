@@ -13,7 +13,7 @@ use crate::win::kernel32::needs;
 
 /// スレッドを終える関数。
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "ExitThread", exit_thread),
+    api!(Kernel32, "ExitThread", exit_thread),
 ];
 
 /// 呼んだスレッドを `code` で終える。

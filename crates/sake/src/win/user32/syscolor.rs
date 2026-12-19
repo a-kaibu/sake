@@ -11,7 +11,7 @@ include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
 
 /// システムの色の関数。
 pub static APIS: [Api; 1] = [
-    api!("user32", "GetSysColor", get_sys_color),
+    api!(User32, "GetSysColor", get_sys_color),
 ];
 
 /// # 契約

@@ -25,14 +25,14 @@ use crate::win::gdi32::Gdi;
 
 /// 画面と同じ形式の関数。
 pub static APIS: [Api; 8] = [
-    api!("gdi32", "CreateBitmap", create_bitmap),
-    api!("gdi32", "CreateCompatibleBitmap", create_compatible_bitmap),
-    api!("gdi32", "GetDIBits", get_di_bits),
-    api!("gdi32", "SetDIBits", set_di_bits),
-    api!("gdi32", "GetBitmapBits", get_bitmap_bits),
-    api!("gdi32", "SetBitmapBits", set_bitmap_bits),
-    api!("gdi32", "GetDeviceGammaRamp", get_device_gamma_ramp),
-    api!("gdi32", "GetDeviceCaps", get_device_caps),
+    api!(Gdi32, "CreateBitmap", create_bitmap),
+    api!(Gdi32, "CreateCompatibleBitmap", create_compatible_bitmap),
+    api!(Gdi32, "GetDIBits", get_di_bits),
+    api!(Gdi32, "SetDIBits", set_di_bits),
+    api!(Gdi32, "GetBitmapBits", get_bitmap_bits),
+    api!(Gdi32, "SetBitmapBits", set_bitmap_bits),
+    api!(Gdi32, "GetDeviceGammaRamp", get_device_gamma_ramp),
+    api!(Gdi32, "GetDeviceCaps", get_device_caps),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/devcaps_table.rs"));

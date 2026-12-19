@@ -19,11 +19,11 @@ use crate::win::gdi32::Gdi;
 
 /// 論理パレットの関数。
 pub static APIS: [Api; 5] = [
-    api!("gdi32", "CreatePalette", create_palette),
-    api!("gdi32", "GetPaletteEntries", get_palette_entries),
-    api!("gdi32", "SelectPalette", select_palette),
-    api!("gdi32", "RealizePalette", realize_palette),
-    api!("gdi32", "SetPaletteEntries", set_palette_entries),
+    api!(Gdi32, "CreatePalette", create_palette),
+    api!(Gdi32, "GetPaletteEntries", get_palette_entries),
+    api!(Gdi32, "SelectPalette", select_palette),
+    api!(Gdi32, "RealizePalette", realize_palette),
+    api!(Gdi32, "SetPaletteEntries", set_palette_entries),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/palette_table.rs"));

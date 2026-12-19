@@ -20,7 +20,7 @@ mod proofs;
 
 /// C のランタイムだけが呼ぶ関数。
 pub static APIS: [Api; 1] = [
-    api!("sake", "CrtUnsupported", crt_unsupported),
+    api!(Sake, "CrtUnsupported", crt_unsupported),
 ];
 
 /// C のランタイムの扱わない使い方の一つ。
@@ -201,7 +201,7 @@ fn unsupported_pair(api: &[u8], case: &[u8]) -> End {
 #[derive(Debug, Default)]
 pub struct Crt;
 
-impl crate::win::ctx::Dll for Crt {
+impl crate::win::ctx::DllState for Crt {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.crt, &mut win.core)
     }

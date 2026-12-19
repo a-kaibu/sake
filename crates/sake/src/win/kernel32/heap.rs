@@ -30,13 +30,13 @@ use crate::win::kernel32::needs;
 
 /// ヒープの関数。
 pub static APIS: [Api; 7] = [
-    api!("kernel32", "GetProcessHeap", get_process_heap),
-    api!("kernel32", "HeapAlloc", heap_alloc),
-    api!("kernel32", "HeapReAlloc", heap_re_alloc),
-    api!("kernel32", "HeapSize", heap_size),
-    api!("kernel32", "HeapFree", heap_free),
-    api!("kernel32", "HeapCreate", heap_create),
-    api!("kernel32", "HeapDestroy", heap_destroy),
+    api!(Kernel32, "GetProcessHeap", get_process_heap),
+    api!(Kernel32, "HeapAlloc", heap_alloc),
+    api!(Kernel32, "HeapReAlloc", heap_re_alloc),
+    api!(Kernel32, "HeapSize", heap_size),
+    api!(Kernel32, "HeapFree", heap_free),
+    api!(Kernel32, "HeapCreate", heap_create),
+    api!(Kernel32, "HeapDestroy", heap_destroy),
 ];
 
 /// プロセスのヒープのハンドル (Windows 実機と同じく、ゲストが値を比べる以外に使わない数)。

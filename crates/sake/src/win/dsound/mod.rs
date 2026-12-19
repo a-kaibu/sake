@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 
 use kome::{Instant, ObjectId, ThreadId};
 
-use crate::win::ctx::Dll;
+use crate::win::ctx::DllState;
 use crate::win::{Core, Windows};
 
 /// 一つのオブジェクト。
@@ -240,7 +240,7 @@ pub struct Dsound {
     pub(crate) services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 
-impl Dll for Dsound {
+impl DllState for Dsound {
     fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
         (&mut win.dsound, &mut win.core)
     }

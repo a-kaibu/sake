@@ -29,7 +29,7 @@ impl Windows {
             Some(GateTarget::Api(table, index)) => api::get(*table, *index),
             Some(GateTarget::Method(interface, slot)) => com::method(*interface, *slot),
         };
-        spec.map_or(Frame::Gate(Gate::Unknown), |spec| Frame::Api { module: spec.module, name: spec.name })
+        spec.map_or(Frame::Gate(Gate::Unknown), |spec| Frame::Api { module: spec.module.name(), name: spec.name })
     }
 
     /// 境界のアドレス `addr` が実装している関数か COM の方法なら、そのモジュールと名前と引数の数。
@@ -57,7 +57,7 @@ impl Windows {
             | GateTarget::NestedUnwind
             | GateTarget::BottomHandler => None,
         }?;
-        Some((spec.module, spec.name, spec.args))
+        Some((spec.module.name(), spec.name, spec.args))
     }
 
     /// 入口を作った、実装していない import (実行ファイルと DLL の import と、`GetProcAddress` が返した入口)。

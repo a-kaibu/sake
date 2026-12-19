@@ -8,7 +8,7 @@ pub(super) mod special;
 #[derive(Debug, Default)]
 pub struct Shell32;
 
-impl crate::win::ctx::Dll for Shell32 {
+impl crate::win::ctx::DllState for Shell32 {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.shell32, &mut win.core)
     }

@@ -14,9 +14,9 @@ use super::Winmm;
 
 /// ジョイスティックの関数。
 pub static APIS: [Api; 3] = [
-    api!("winmm", "joyGetNumDevs", joy_get_num_devs),
-    api!("winmm", "joyGetPosEx", joy_get_pos_ex),
-    api!("winmm", "joyGetDevCapsA", joy_get_dev_caps_a),
+    api!(Winmm, "joyGetNumDevs", joy_get_num_devs),
+    api!(Winmm, "joyGetPosEx", joy_get_pos_ex),
+    api!(Winmm, "joyGetDevCapsA", joy_get_dev_caps_a),
 ];
 
 /// ドライバの扱える番号の数。

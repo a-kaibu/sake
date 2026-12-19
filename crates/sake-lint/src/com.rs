@@ -112,8 +112,8 @@ pub(crate) fn com_vtables(repo: &Repo, report: &mut Report) {
 pub(crate) fn swapped(repo: &mut Repo) {
     repo.edit(VTABLES_RS, |text| {
         text.replacen(
-            "        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::Lock\", lock)),\n        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::ReleaseDC\", release_dc)),\n",
-            "        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::ReleaseDC\", release_dc)),\n        Slot::Api(api!(\"ddraw\", \"IDirectDrawSurface7::Lock\", lock)),\n",
+            "        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::Lock\", lock)),\n        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::ReleaseDC\", release_dc)),\n",
+            "        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::ReleaseDC\", release_dc)),\n        Slot::Api(api!(Ddraw, \"IDirectDrawSurface7::Lock\", lock)),\n",
             1,
         )
     });
@@ -160,6 +160,6 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Flip\"", "\"IDirectDraw7::Flip\"", 1)),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
         |repo| repo.edit(DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
-        |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(\"ddraw\", \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
+        |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(Ddraw, \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
     ],
 };

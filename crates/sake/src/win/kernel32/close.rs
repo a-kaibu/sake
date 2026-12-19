@@ -12,7 +12,7 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "CloseHandle", close_handle),
+    api!(Kernel32, "CloseHandle", close_handle),
 ];
 
 /// # 契約

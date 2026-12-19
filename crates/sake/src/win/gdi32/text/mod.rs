@@ -31,13 +31,13 @@ use crate::win::Reply;
 
 /// テキストの計測の関数。
 pub static APIS: [Api; 7] = [
-    api!("gdi32", "GetTextMetricsA", get_text_metrics_a),
-    api!("gdi32", "GetTextExtentPoint32A", get_text_extent_point32_a),
-    api!("gdi32", "GetCharWidth32A", get_char_width32_a),
-    api!("gdi32", "GetCharABCWidthsA", get_char_abc_widths_a),
-    api!("gdi32", "GetTextExtentExPointA", get_text_extent_ex_point_a),
-    api!("gdi32", "GetTextFaceA", get_text_face_a),
-    api!("gdi32", "GetGlyphOutlineA", get_glyph_outline_a),
+    api!(Gdi32, "GetTextMetricsA", get_text_metrics_a),
+    api!(Gdi32, "GetTextExtentPoint32A", get_text_extent_point32_a),
+    api!(Gdi32, "GetCharWidth32A", get_char_width32_a),
+    api!(Gdi32, "GetCharABCWidthsA", get_char_abc_widths_a),
+    api!(Gdi32, "GetTextExtentExPointA", get_text_extent_ex_point_a),
+    api!(Gdi32, "GetTextFaceA", get_text_face_a),
+    api!(Gdi32, "GetGlyphOutlineA", get_glyph_outline_a),
 ];
 
 /// SYSTEM_FONT の番号。

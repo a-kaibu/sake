@@ -20,7 +20,7 @@ pub struct Ole32 {
     pub(in crate::win) com: com::Com,
 }
 
-impl crate::win::ctx::Dll for Ole32 {
+impl crate::win::ctx::DllState for Ole32 {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.ole32, &mut win.core)
     }

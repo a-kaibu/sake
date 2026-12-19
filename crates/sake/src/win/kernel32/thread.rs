@@ -16,9 +16,9 @@ use crate::win::kernel32::needs;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
-    api!("kernel32", "GetCurrentThreadId", get_current_thread_id),
-    api!("kernel32", "CreateThread", create_thread),
-    api!("kernel32", "GetExitCodeThread", get_exit_code_thread),
+    api!(Kernel32, "GetCurrentThreadId", get_current_thread_id),
+    api!(Kernel32, "CreateThread", create_thread),
+    api!(Kernel32, "GetExitCodeThread", get_exit_code_thread),
 ];
 
 /// # 契約

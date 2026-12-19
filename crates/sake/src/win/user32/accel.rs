@@ -38,9 +38,9 @@ use crate::win::{Reply, state};
 
 /// アクセラレータの表の関数。
 pub static APIS: [Api; 3] = [
-    api!("user32", "LoadAcceleratorsA", load_accelerators_a, crate::win::api::FirstUse::CALLED),
-    api!("user32", "CopyAcceleratorTableA", copy_accelerator_table_a),
-    api!("user32", "TranslateAcceleratorA", translate_accelerator_a),
+    api!(User32, "LoadAcceleratorsA", load_accelerators_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "CopyAcceleratorTableA", copy_accelerator_table_a),
+    api!(User32, "TranslateAcceleratorA", translate_accelerator_a),
 ];
 
 /// アクセラレータの表の資源の種類 (RT_ACCELERATOR)。

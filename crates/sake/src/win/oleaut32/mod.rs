@@ -10,7 +10,7 @@ pub struct Oleaut32 {
     pub(in crate::win) pictures: picture::Pictures,
 }
 
-impl crate::win::ctx::Dll for Oleaut32 {
+impl crate::win::ctx::DllState for Oleaut32 {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.oleaut32, &mut win.core)
     }

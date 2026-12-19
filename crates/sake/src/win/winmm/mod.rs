@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use kome::{ObjectId, ThreadId};
 
-use crate::win::ctx::Dll;
+use crate::win::ctx::DllState;
 use crate::win::user32::Hwnd;
 use crate::win::{Core, Windows};
 use device::Device;
@@ -111,7 +111,7 @@ impl Winmm {
     }
 }
 
-impl Dll for Winmm {
+impl DllState for Winmm {
     fn split(win: &mut Windows) -> (&mut Self, &mut Core) {
         (&mut win.winmm, &mut win.core)
     }

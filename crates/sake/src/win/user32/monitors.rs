@@ -28,11 +28,11 @@ use crate::win::Reply;
 
 /// 画面の関数。
 pub static APIS: [Api; 5] = [
-    api!("user32", "EnumDisplayMonitors", enum_display_monitors, crate::win::api::FirstUse::BOTH),
-    api!("user32", "GetMonitorInfoA", get_monitor_info_a),
-    api!("user32", "MonitorFromPoint", monitor_from_point),
-    api!("user32", "MonitorFromRect", monitor_from_rect),
-    api!("user32", "MonitorFromWindow", monitor_from_window),
+    api!(User32, "EnumDisplayMonitors", enum_display_monitors, crate::win::api::FirstUse::BOTH),
+    api!(User32, "GetMonitorInfoA", get_monitor_info_a),
+    api!(User32, "MonitorFromPoint", monitor_from_point),
+    api!(User32, "MonitorFromRect", monitor_from_rect),
+    api!(User32, "MonitorFromWindow", monitor_from_window),
 ];
 
 /// 唯一の画面の値 (Windows 実機の HMONITOR)。

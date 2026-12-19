@@ -675,7 +675,7 @@ impl User {
     }
 }
 
-impl crate::win::ctx::Dll for User {
+impl crate::win::ctx::DllState for User {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.user32, &mut win.core)
     }

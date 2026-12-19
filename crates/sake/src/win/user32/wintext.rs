@@ -18,8 +18,8 @@ use crate::win::Reply;
 
 /// 題名を読む関数。
 pub static APIS: [Api; 2] = [
-    api!("user32", "GetWindowTextA", get_window_text_a),
-    api!("user32", "GetWindowTextLengthA", get_window_text_length_a),
+    api!(User32, "GetWindowTextA", get_window_text_a),
+    api!(User32, "GetWindowTextLengthA", get_window_text_length_a),
 ];
 
 /// WM_GETTEXT。

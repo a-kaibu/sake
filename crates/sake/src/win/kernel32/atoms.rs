@@ -26,10 +26,10 @@ use crate::win::kernel32::Kernel32;
 
 /// グローバルのアトム。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "GlobalAddAtomA", global_add_atom_a),
-    api!("kernel32", "GlobalFindAtomA", global_find_atom_a),
-    api!("kernel32", "GlobalGetAtomNameA", global_get_atom_name_a),
-    api!("kernel32", "GlobalDeleteAtom", global_delete_atom),
+    api!(Kernel32, "GlobalAddAtomA", global_add_atom_a),
+    api!(Kernel32, "GlobalFindAtomA", global_find_atom_a),
+    api!(Kernel32, "GlobalGetAtomNameA", global_get_atom_name_a),
+    api!(Kernel32, "GlobalDeleteAtom", global_delete_atom),
 ];
 
 /// 最初の名前のアトム (MAXINTATOM)。

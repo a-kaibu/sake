@@ -20,10 +20,10 @@ use crate::win::kernel32::needs;
 
 /// スレッドごとの記憶域の関数。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "TlsAlloc", tls_alloc),
-    api!("kernel32", "TlsFree", tls_free),
-    api!("kernel32", "TlsGetValue", tls_get_value),
-    api!("kernel32", "TlsSetValue", tls_set_value),
+    api!(Kernel32, "TlsAlloc", tls_alloc),
+    api!(Kernel32, "TlsFree", tls_free),
+    api!(Kernel32, "TlsGetValue", tls_get_value),
+    api!(Kernel32, "TlsSetValue", tls_set_value),
 ];
 
 /// スレッド環境の TlsSlots の位置。

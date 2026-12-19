@@ -30,10 +30,10 @@ use crate::win::kernel32::needs;
 
 /// 後からの読み込みの関数。
 pub static APIS: [Api; 4] = [
-    api!("kernel32", "LoadLibraryA", load_library_a),
-    api!("kernel32", "LoadLibraryExA", load_library_ex_a),
-    api!("kernel32", "FreeLibrary", free_library),
-    api!("kernel32", "GetProcAddress", get_proc_address),
+    api!(Kernel32, "LoadLibraryA", load_library_a),
+    api!(Kernel32, "LoadLibraryExA", load_library_ex_a),
+    api!(Kernel32, "FreeLibrary", free_library),
+    api!(Kernel32, "GetProcAddress", get_proc_address),
 ];
 
 /// 名前の長さの上限 (MAX_PATH、0 を含まない)。
@@ -309,7 +309,7 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
     let Some(stem) = needs::table_named(ctx, handle).filter(|stem| ctx.dll().table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)) else {
         return ctx.fail(WinError::MOD_NOT_FOUND, 0);
     };
-    let target = match (crate::win::api::find_symbol(&stem, &symbol), symbol) {
+    let target = match (crate::win::api::Dll::named(&stem).and_then(|dll| crate::win::api::find_symbol(dll, &symbol)), symbol) {
         (Some((table, index)), _) => GateTarget::Api(table, index),
         (None, Symbol::Name(text)) => GateTarget::Missing { module: format!("{stem}.dll"), symbol: text },
         (None, Symbol::Ordinal(_)) => return Err(unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),

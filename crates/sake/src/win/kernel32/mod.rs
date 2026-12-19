@@ -125,7 +125,7 @@ impl Kernel32 {
     }
 }
 
-impl crate::win::ctx::Dll for Kernel32 {
+impl crate::win::ctx::DllState for Kernel32 {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.kernel32, &mut win.core)
     }

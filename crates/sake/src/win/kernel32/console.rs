@@ -15,7 +15,7 @@ use crate::win::kernel32::Kernel32;
 
 /// コンソールの制御の関数。
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "SetConsoleCtrlHandler", set_console_ctrl_handler),
+    api!(Kernel32, "SetConsoleCtrlHandler", set_console_ctrl_handler),
 ];
 
 /// プロセスのコンソールの制御の知らせの状態。

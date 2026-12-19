@@ -18,7 +18,7 @@ use crate::win::kernel32::needs;
 
 /// メモリの状態の関数。
 pub static APIS: [Api; 1] = [
-    api!("kernel32", "GlobalMemoryStatus", global_memory_status),
+    api!(Kernel32, "GlobalMemoryStatus", global_memory_status),
 ];
 
 /// 物理のメモリの全体と空き (2 GB の上限で切り詰めた値)。

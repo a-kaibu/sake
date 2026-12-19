@@ -17,8 +17,8 @@ use crate::win::kernel32::Kernel32;
 
 /// ファイルを開く関数。
 pub static APIS: [Api; 2] = [
-    api!("kernel32", "CreateFileA", create_file_a),
-    api!("kernel32", "CreateFileW", create_file_w),
+    api!(Kernel32, "CreateFileA", create_file_a),
+    api!(Kernel32, "CreateFileW", create_file_w),
 ];
 
 const GENERIC_READ: u32 = 0x8000_0000;

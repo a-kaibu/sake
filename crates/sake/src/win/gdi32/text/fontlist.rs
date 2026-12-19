@@ -31,7 +31,7 @@ include!(concat!(env!("OUT_DIR"), "/fontlist_table.rs"));
 
 /// 書体の列挙の関数。
 pub static APIS: [Api; 1] = [
-    api!("gdi32", "EnumFontFamiliesExA", enum_font_families_ex_a),
+    api!(Gdi32, "EnumFontFamiliesExA", enum_font_families_ex_a),
 ];
 
 const API: &str = "EnumFontFamiliesExA";

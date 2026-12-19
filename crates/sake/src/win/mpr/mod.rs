@@ -8,7 +8,7 @@ pub(super) mod network;
 #[derive(Debug, Default)]
 pub struct Mpr;
 
-impl crate::win::ctx::Dll for Mpr {
+impl crate::win::ctx::DllState for Mpr {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.mpr, &mut win.core)
     }

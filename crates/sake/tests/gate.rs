@@ -48,7 +48,7 @@ fn a_built_program_passes_addresses_in_its_data() {
 
 #[test]
 fn every_function_with_zero_arguments_keeps_the_runtime_whole() {
-    for api in module("kernel32") {
+    for api in module(sake::win::api::Dll::Kernel32) {
         let args = vec![Arg::Value(0); usize::from(api.args)];
         let outcome = execute(&program(&[Call { dll: Dll::Kernel32, function: api.name, args }], &[]));
         assert!(!matches!(outcome.end, End::Broken(_)), "{}: {:?}", api.name, outcome.end);

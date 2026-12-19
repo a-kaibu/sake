@@ -17,9 +17,9 @@ use crate::win::Reply;
 
 /// アイコンの関数。
 pub static APIS: [Api; 3] = [
-    api!("user32", "LoadIconA", load_icon_a, crate::win::api::FirstUse::BOTH),
-    api!("user32", "LoadCursorA", load_cursor_a, crate::win::api::FirstUse::BOTH),
-    api!("user32", "DestroyIcon", destroy_icon),
+    api!(User32, "LoadIconA", load_icon_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "LoadCursorA", load_cursor_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "DestroyIcon", destroy_icon),
 ];
 
 /// LoadIconA・LoadCursorA(NULL, 番号) の測った結果。

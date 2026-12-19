@@ -384,7 +384,7 @@ pub(crate) const DDSCAPS_VIDEOMEMORY: u32 = 0x4000;
 pub(crate) const DDSCAPS_VISIBLE: u32 = 0x8000;
 pub(crate) const DDSCAPS_LOCALVIDMEM: u32 = 0x1000_0000;
 
-impl crate::win::ctx::Dll for Ddraw {
+impl crate::win::ctx::DllState for Ddraw {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.ddraw, &mut win.core)
     }

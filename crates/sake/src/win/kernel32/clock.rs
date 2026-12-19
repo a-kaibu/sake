@@ -17,14 +17,14 @@ use crate::win::kernel32::Kernel32;
 
 /// 時計の関数。
 pub static APIS: [Api; 8] = [
-    api!("kernel32", "GetSystemTimeAsFileTime", get_system_time_as_file_time),
-    api!("kernel32", "GetSystemTime", get_system_time),
-    api!("kernel32", "GetLocalTime", get_local_time),
-    api!("kernel32", "GetTimeZoneInformation", get_time_zone_information),
-    api!("kernel32", "FileTimeToLocalFileTime", file_time_to_local_file_time),
-    api!("kernel32", "FileTimeToSystemTime", file_time_to_system_time),
-    api!("kernel32", "GetTickCount", get_tick_count),
-    api!("kernel32", "GetTickCount64", get_tick_count64),
+    api!(Kernel32, "GetSystemTimeAsFileTime", get_system_time_as_file_time),
+    api!(Kernel32, "GetSystemTime", get_system_time),
+    api!(Kernel32, "GetLocalTime", get_local_time),
+    api!(Kernel32, "GetTimeZoneInformation", get_time_zone_information),
+    api!(Kernel32, "FileTimeToLocalFileTime", file_time_to_local_file_time),
+    api!(Kernel32, "FileTimeToSystemTime", file_time_to_system_time),
+    api!(Kernel32, "GetTickCount", get_tick_count),
+    api!(Kernel32, "GetTickCount64", get_tick_count64),
 ];
 
 /// FILETIME の 1 秒。

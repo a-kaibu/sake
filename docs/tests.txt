@@ -3,6 +3,7 @@ sake pe::exports::tests::static_names_do_not_add_or_rescue_malformed_exports
 sake pe::seh::tests::safe_handlers_follow_the_image_marks
 sake run::sample::tests::a_call_before_a_return_address_is_recognised
 sake win::api::tests::every_api_is_found_where_the_tables_put_it
+sake win::api::tests::every_dll_is_named_back
 sake win::api::tests::every_ordinal_names_an_api
 sake win::api::tests::names_are_unique_within_a_module
 sake win::ddraw::api::tests::each_extra_caps_word_is_refused_and_the_texture_stage_is_ignored

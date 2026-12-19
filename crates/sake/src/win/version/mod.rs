@@ -9,7 +9,7 @@ mod needs;
 #[derive(Debug, Default)]
 pub struct Version;
 
-impl crate::win::ctx::Dll for Version {
+impl crate::win::ctx::DllState for Version {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.version, &mut win.core)
     }

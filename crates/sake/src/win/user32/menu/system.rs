@@ -27,10 +27,10 @@ use crate::win::Reply;
 
 /// システムメニューとクラスのアイコンの関数。
 pub static APIS: [Api; 4] = [
-    api!("user32", "GetSystemMenu", get_system_menu),
-    api!("user32", "DeleteMenu", delete_menu),
-    api!("user32", "SetClassLongA", set_class_long_a),
-    api!("user32", "GetClassLongA", get_class_long_a),
+    api!(User32, "GetSystemMenu", get_system_menu),
+    api!(User32, "DeleteMenu", delete_menu),
+    api!(User32, "SetClassLongA", set_class_long_a),
+    api!(User32, "GetClassLongA", get_class_long_a),
 ];
 
 /// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。

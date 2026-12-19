@@ -16,8 +16,8 @@ use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!("kernel32", "CreateEventA", create_event_a),
-    api!("kernel32", "SetEvent", set_event),
+    api!(Kernel32, "CreateEventA", create_event_a),
+    api!(Kernel32, "SetEvent", set_event),
 ];
 
 /// # 契約

@@ -23,11 +23,11 @@ use crate::win::Reply;
 
 /// プロパティと登録したメッセージ。
 pub static APIS: [Api; 5] = [
-    api!("user32", "SetPropA", set_prop_a),
-    api!("user32", "GetPropA", get_prop_a),
-    api!("user32", "RemovePropA", remove_prop_a),
-    api!("user32", "RegisterWindowMessageA", register_window_message_a, crate::win::api::FirstUse::CALLED),
-    api!("user32", "RegisterClipboardFormatA", register_clipboard_format_a),
+    api!(User32, "SetPropA", set_prop_a),
+    api!(User32, "GetPropA", get_prop_a),
+    api!(User32, "RemovePropA", remove_prop_a),
+    api!(User32, "RegisterWindowMessageA", register_window_message_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "RegisterClipboardFormatA", register_clipboard_format_a),
 ];
 
 /// 測った最も長い登録したメッセージの名前。

@@ -22,14 +22,14 @@ use crate::win::kernel32::needs;
 
 /// 環境変数の関数。
 pub static APIS: [Api; 7] = [
-    api!("kernel32", "GetEnvironmentVariableA", get_environment_variable_a),
-    api!("kernel32", "SetEnvironmentVariableA", set_environment_variable_a),
-    api!("kernel32", "GetEnvironmentStringsA", get_environment_strings_a),
+    api!(Kernel32, "GetEnvironmentVariableA", get_environment_variable_a),
+    api!(Kernel32, "SetEnvironmentVariableA", set_environment_variable_a),
+    api!(Kernel32, "GetEnvironmentStringsA", get_environment_strings_a),
     // kernel32 は接尾辞の無い名前も ANSI の写しとして出す (guest/environ.golden の plain.*)。
-    api!("kernel32", "GetEnvironmentStrings", get_environment_strings_a),
-    api!("kernel32", "FreeEnvironmentStringsA", free_environment_strings_a),
-    api!("kernel32", "GetEnvironmentStringsW", get_environment_strings_w),
-    api!("kernel32", "FreeEnvironmentStringsW", free_environment_strings_w),
+    api!(Kernel32, "GetEnvironmentStrings", get_environment_strings_a),
+    api!(Kernel32, "FreeEnvironmentStringsA", free_environment_strings_a),
+    api!(Kernel32, "GetEnvironmentStringsW", get_environment_strings_w),
+    api!(Kernel32, "FreeEnvironmentStringsW", free_environment_strings_w),
 ];
 
 /// 名前と値の長さの上限 (Windows の環境変数の上限、0 を含まない)。

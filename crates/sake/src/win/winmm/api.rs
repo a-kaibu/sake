@@ -20,16 +20,16 @@ use crate::win::{Env, Pending, Reply, Windows, state};
 
 /// 実装している winmm の関数。
 pub static APIS: [Api; 10] = [
-    api!("winmm", "waveOutGetNumDevs", wave_out_get_num_devs),
-    api!("winmm", "waveOutOpen", wave_out_open),
-    api!("winmm", "waveOutClose", wave_out_close),
-    api!("winmm", "waveOutPrepareHeader", wave_out_prepare_header),
-    api!("winmm", "waveOutUnprepareHeader", wave_out_unprepare_header),
-    api!("winmm", "waveOutWrite", wave_out_write),
-    api!("winmm", "waveOutPause", wave_out_pause),
-    api!("winmm", "waveOutRestart", wave_out_restart),
-    api!("winmm", "waveOutReset", wave_out_reset),
-    api!("winmm", "waveOutGetPosition", wave_out_get_position),
+    api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs),
+    api!(Winmm, "waveOutOpen", wave_out_open),
+    api!(Winmm, "waveOutClose", wave_out_close),
+    api!(Winmm, "waveOutPrepareHeader", wave_out_prepare_header),
+    api!(Winmm, "waveOutUnprepareHeader", wave_out_unprepare_header),
+    api!(Winmm, "waveOutWrite", wave_out_write),
+    api!(Winmm, "waveOutPause", wave_out_pause),
+    api!(Winmm, "waveOutRestart", wave_out_restart),
+    api!(Winmm, "waveOutReset", wave_out_reset),
+    api!(Winmm, "waveOutGetPosition", wave_out_get_position),
 ];
 
 /// MMSYSERR_* と WAVERR_*。

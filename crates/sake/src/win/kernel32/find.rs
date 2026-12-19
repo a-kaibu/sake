@@ -33,9 +33,9 @@ use crate::win::kernel32::Kernel32;
 
 /// ファイルの検索の関数。
 pub static APIS: [Api; 3] = [
-    api!("kernel32", "FindFirstFileA", find_first_file_a),
-    api!("kernel32", "FindNextFileA", find_next_file_a),
-    api!("kernel32", "FindClose", find_close),
+    api!(Kernel32, "FindFirstFileA", find_first_file_a),
+    api!(Kernel32, "FindNextFileA", find_next_file_a),
+    api!(Kernel32, "FindClose", find_close),
 ];
 
 /// WIN32_FIND_DATAA の cFileName の長さ (終わりの 0 を含む)。

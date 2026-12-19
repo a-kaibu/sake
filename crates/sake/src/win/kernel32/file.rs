@@ -19,9 +19,9 @@ use crate::win::kernel32::Kernel32;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
-    api!("kernel32", "GetStdHandle", get_std_handle),
-    api!("kernel32", "ReadFile", read_file),
-    api!("kernel32", "WriteFile", write_file),
+    api!(Kernel32, "GetStdHandle", get_std_handle),
+    api!(Kernel32, "ReadFile", read_file),
+    api!(Kernel32, "WriteFile", write_file),
 ];
 
 const STD_INPUT_HANDLE: u32 = 0xFFFF_FFF6;

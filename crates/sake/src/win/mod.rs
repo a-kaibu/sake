@@ -623,9 +623,7 @@ impl Windows {
     /// - 変える: self.core
     /// - 失敗: 変えうる self.core — 新しい入口を足した後で範囲を超えると分かる
     fn host_gate(&mut self, import: &Import) -> Option<u32> {
-        let module = import.module.to_ascii_lowercase();
-        let module = module.strip_suffix(".dll").unwrap_or(&module);
-        let target = match api::find_symbol(module, &import.symbol) {
+        let target = match api::Dll::named(&import.module).and_then(|dll| api::find_symbol(dll, &import.symbol)) {
             Some((table, index)) => GateTarget::Api(table, index),
             None => GateTarget::Missing {
                 module: import.module.clone(),

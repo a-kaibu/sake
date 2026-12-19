@@ -29,7 +29,7 @@ pub enum Slot {
 #[derive(Debug)]
 pub struct Interface {
     /// モジュール (小文字、拡張子なし)。
-    pub module: &'static str,
+    pub module: crate::win::api::Dll,
     /// インターフェイスの名前。
     pub name: &'static str,
     /// 仮想関数の表。
@@ -142,7 +142,7 @@ impl Windows {
         for (at, slot) in spec.slots.iter().enumerate() {
             let target = match slot {
                 Slot::Api(_) => GateTarget::Method(interface, at),
-                Slot::Missing(name) => GateTarget::Missing { module: format!("{}.dll", spec.module), symbol: (*name).to_owned() },
+                Slot::Missing(name) => GateTarget::Missing { module: format!("{}.dll", spec.module.name()), symbol: (*name).to_owned() },
             };
             let gate = self.gate_address(target).ok_or(End::Limit(Resource::Objects))?;
             words.extend_from_slice(&gate.to_le_bytes());

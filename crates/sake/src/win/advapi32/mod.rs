@@ -10,7 +10,7 @@ pub struct Advapi32 {
     pub(in crate::win) registry: registry::Registry,
 }
 
-impl crate::win::ctx::Dll for Advapi32 {
+impl crate::win::ctx::DllState for Advapi32 {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.advapi32, &mut win.core)
     }

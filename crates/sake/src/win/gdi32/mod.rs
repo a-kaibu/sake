@@ -763,7 +763,7 @@ mod proofs;
 #[cfg(test)]
 mod state_tests;
 
-impl crate::win::ctx::Dll for Gdi {
+impl crate::win::ctx::DllState for Gdi {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.gdi32, &mut win.core)
     }

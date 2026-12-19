@@ -34,14 +34,14 @@ use crate::win::Reply;
 
 /// バイトごとの写しの関数。
 pub static APIS: [Api; 8] = [
-    api!("user32", "OemToCharA", oem_to_char_a),
-    api!("user32", "CharToOemA", char_to_oem_a),
-    api!("user32", "OemToCharBuffA", oem_to_char_buff_a),
-    api!("user32", "CharToOemBuffA", char_to_oem_buff_a),
-    api!("user32", "CharLowerA", char_lower_a),
-    api!("user32", "CharLowerBuffA", char_lower_buff_a),
-    api!("user32", "CharLowerW", char_lower_w),
-    api!("user32", "CharNextA", char_next_a),
+    api!(User32, "OemToCharA", oem_to_char_a),
+    api!(User32, "CharToOemA", char_to_oem_a),
+    api!(User32, "OemToCharBuffA", oem_to_char_buff_a),
+    api!(User32, "CharToOemBuffA", char_to_oem_buff_a),
+    api!(User32, "CharLowerA", char_lower_a),
+    api!(User32, "CharLowerBuffA", char_lower_buff_a),
+    api!(User32, "CharLowerW", char_lower_w),
+    api!(User32, "CharNextA", char_next_a),
 ];
 
 include!(concat!(env!("OUT_DIR"), "/oem_table.rs"));
