@@ -10,6 +10,7 @@ tests = [
     "sse::sse_unmasked_exceptions_match_the_cpu",
     "the_reference_interpreter_matches_the_real_cpu",
     "x87::d9_register_instructions_match_the_real_cpu",
+    "x87::remainder_comparisons_are_exact",
     "x87::reserved_x87_encodings_raise_invalid_opcode_on_the_real_cpu",
     "x87::the_picks_cover_both_environment_layouts",
     "x87::unmasked_runs_leave_some_exceptions_unmasked",
