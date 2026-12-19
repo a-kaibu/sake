@@ -24,14 +24,12 @@ no-pie	crates/sake-lint/src/no_pie.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
 query-scan	crates/sake-lint/src/query_scan.rs
 ready-kept	crates/sake-lint/src/ready.rs
-reused-hosts	crates/sake-lint/src/reuse.rs
 sections-rewait	crates/sake-lint/src/sections.rs
 session-tests	crates/sake-lint/src/session.rs
 ssa-atomic	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs
 sse-tier	crates/sake-lint/src/sse_tier.rs
 synth-chains	crates/sake-lint/src/evidence.rs
-tls-notified	crates/sake-lint/src/tls.rs
 trace-outputs	crates/sake-lint/src/outputs.rs
 translated-sees-all	crates/sake-lint/src/jit.rs
 v8-first-call	crates/sake-lint/src/first_call.rs

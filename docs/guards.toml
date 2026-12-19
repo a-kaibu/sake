@@ -776,3 +776,34 @@ functions = [
     "crates/sake/src/mem.rs Memory::protect_code",
     "crates/sake/src/run/metered.rs Runtime::run_once",
 ]
+
+[[guard]]
+replaces = "reused-hosts"
+keeps = "再生は記録の開始の識別を覚え、それと違う実行 (再利用したホストの前の実行) の終端を照合せずに読み飛ばす。Session が借りたホストを持てないことは session.rs の compile_fail (E0597) の doctest が確かめる"
+tests = [
+    "sake::reclaim a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record",
+]
+functions = [
+    "crates/sake/src/trace/replayer.rs Replayer::begin",
+    "crates/sake/src/trace/replayer.rs Replayer::poll",
+]
+
+[[guard]]
+replaces = "tls-notified"
+keeps = "実行ファイルの TLS はどのスレッドにも置き、DLL の初期化の関数と TLS の関数は、スレッドの初めに DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH (DLL の初期化の順、TLS は後) で、開始関数から戻ったとき・ExitThread・ExitProcess で DETACH (DLL は逆の順、TLS はやはり後) で知らせる。プロセスの初めに FALSE を返した DLL は止める"
+tests = [
+    "sake::dll dll::any_working_host_matches_windows",
+    "sake::dll dll::library_names_ignore_case",
+    "sake::dll dll::the_default_host_matches_windows",
+    "sake::guests tls::any_working_host_matches_windows",
+    "sake::guests tls::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/process.rs exit_process",
+    "crates/sake/src/win/kernel32/threading.rs exit_thread",
+    "crates/sake/src/win/modules.rs Windows::notices",
+    "crates/sake/src/win/threads.rs Windows::end_thread",
+    "crates/sake/src/win/threads.rs Windows::exit_process",
+    "crates/sake/src/win/threads.rs Windows::notified",
+    "crates/sake/src/win/threads.rs Windows::spawn",
+]

@@ -18,6 +18,14 @@ worker.detach.counter=0x00005678
 worker.detach.base=0x00000001
 main.counter.after=0x00001235
 close.thread=0x00000001
+exiter.ok=0x00000001
+wait.exiter=0x00000000
+exiter.code.ok=0x00000001
+exiter.code=0x00000009
+exiter.after=0x00000000
+exiter.detach.reason=0x00000003
+exiter.detach.counter=0x00009abc
+close.exiter=0x00000001
 tls: exit
 process.detach.reason=0x00000000
 process.detach.counter=0x00001235
