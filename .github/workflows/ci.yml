@@ -236,6 +236,12 @@ jobs:
           fi
       - name: bench
         run: scripts/ci/bench.sh
+      - name: Stock V8 outer load diagnostic
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && github.head_ref == 'dot/v8-outer-load' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' }}
+        run: |
+          timeout --kill-after=2s 25s node node/profile-load.mjs \
+            target/wasm32-unknown-unknown/release/sake_node.wasm \
+            target/bench/guest --outer-load --samples 4 --runs 1
 
   trials:
     # 実ゲームの体験版 (docs/trials.tsv) で、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。

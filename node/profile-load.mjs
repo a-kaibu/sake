@@ -20,6 +20,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     samples: { type: "string", default: "7" }, runs: { type: "string", default: "3" },
+    "outer-load": { type: "boolean", default: false },
     host: { type: "string", default: path.join(here, "sake.mjs") },
     compare: { type: "string" }, "compare-host": { type: "string" },
     scenario: { type: "string" }, out: { type: "string" }, worker: { type: "string" },
@@ -79,7 +80,14 @@ async function worker(config) {
       return imports;
     }
   }
-  const sake = new MeasuredSake(config.dir, { quiet: true });
+  const root = config.outerLoad ? fs.mkdtempSync(path.join(os.tmpdir(), "sake-outer-load-")) : config.dir;
+  if (config.outerLoad) {
+    process.once("exit", () => fs.rmSync(root, { recursive: true, force: true }));
+    if (config.scenario === "headless") {
+      fs.copyFileSync(path.join(config.dir, "data.txt"), path.join(root, "data.txt"));
+    }
+  }
+  const sake = new MeasuredSake(root, { quiet: true });
   const image = fs.readFileSync(path.join(config.dir, `${config.scenario}.exe`));
   const golden = fs.readFileSync(path.join(path.dirname(config.host), "../guest", `${config.scenario}.golden`));
   await sake.load(config.wasm);
@@ -95,10 +103,28 @@ async function worker(config) {
     assert.deepEqual(Buffer.concat(output), golden, `${config.scenario}: Windows golden`);
     assert.equal(sake.liveBlocks(), 0, `${config.scenario}: released modules`);
     assert.ok(timings.modules > 0, `${config.scenario}: translated modules`);
+    let outer = {};
+    if (config.outerLoad) {
+      assert.equal(result.report.end, "Exited { code: 42, exception: None }");
+      if (config.scenario === "headless") {
+        assert.deepEqual(fs.readFileSync(path.join(root, "written.txt")), Buffer.from("sake-wrote-this-file"));
+      }
+      const phases = {
+        runtime_load_read_ms: result.loadReadNanos,
+        runtime_load_compile_ms: result.loadCompileNanos,
+        runtime_load_instance_ms: result.loadInstanceNanos,
+        runtime_load_adapters_ms: result.loadAdaptersNanos,
+      };
+      const nanos = Object.values(phases);
+      assert.ok(nanos.every((value) => typeof value === "bigint" && value >= 0n), "outer load phases");
+      assert.equal(nanos.reduce((sum, value) => sum + value, 0n), result.loadNanos, "outer load partition");
+      outer = { ...Object.fromEntries(Object.entries(phases).map(([key, value]) => [key, ms(value)])),
+        runtime_load_plus_run_ms: ms(result.loadNanos + result.runNanos) };
+    }
     const core = timings.compile + timings.instance + timings.link;
     runs.push({
       run, phase: run === 0 ? "cold" : "warm",
-      run_ms: ms(result.runNanos), runtime_load_ms: ms(result.loadNanos),
+      run_ms: ms(result.runNanos), runtime_load_ms: ms(result.loadNanos), ...outer,
       block_load_ms: ms(timings.load), block_compile_ms: ms(timings.compile),
       block_instance_ms: ms(timings.instance), link_ms: ms(timings.link),
       v8_sync_ms: ms(core), v8_sync_share: Number(core) / Number(result.runNanos),
@@ -122,7 +148,9 @@ if (values.worker !== undefined) {
   const samples = Number(values.samples);
   const runs = Number(values.runs);
   assert.ok(Number.isSafeInteger(samples) && samples > 0, "--samples は正の整数");
-  assert.ok(Number.isSafeInteger(runs) && runs >= 2, "--runs は 2 以上の整数 (初回と再実行を分ける)");
+  const outerLoad = values["outer-load"];
+  assert.ok(Number.isSafeInteger(runs) && (outerLoad ? runs === 1 : runs >= 2),
+    "--outer-load requires --runs 1; ordinary profiling requires --runs >= 2");
   const dir = path.resolve(positionals[1]);
   const variants = [{ name: "baseline", wasm: path.resolve(positionals[0]), host: path.resolve(values.host) }];
   if (values.compare !== undefined) {
@@ -135,7 +163,7 @@ if (values.worker !== undefined) {
     const order = sample % 2 ? [...variants].reverse() : variants;
     for (const variant of order) {
       for (const scenario of scenarios) {
-        const config = { ...variant, dir, scenario, runs };
+        const config = { ...variant, dir, scenario, runs, outerLoad };
         const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--worker", JSON.stringify(config)], { encoding: "utf8" });
         if (child.error) throw child.error;
         assert.equal(child.status, 0, `${variant.name} ${scenario}: ${child.stderr}`);
@@ -148,10 +176,15 @@ if (values.worker !== undefined) {
     summaries[name] = {};
     for (const scenario of scenarios) {
       summaries[name][scenario] = {};
-      for (const phase of ["cold", "warm"]) {
+      for (const phase of outerLoad ? ["cold"] : ["cold", "warm"]) {
         const group = observations.filter((entry) => entry.variant === name && entry.scenario === scenario && entry.phase === phase);
         const numeric = Object.keys(group[0]).filter((key) => typeof group[0][key] === "number" && !["run", "sample"].includes(key));
         summaries[name][scenario][phase] = Object.fromEntries(numeric.map((key) => [key, median(group.map((entry) => entry[key]))]));
+        if (outerLoad) {
+          const elapsed = group.map((entry) => entry.runtime_load_plus_run_ms);
+          summaries[name][scenario][phase].runtime_load_plus_run_min_ms = Math.min(...elapsed);
+          summaries[name][scenario][phase].runtime_load_plus_run_max_ms = Math.max(...elapsed);
+        }
       }
     }
   }
