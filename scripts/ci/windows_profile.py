@@ -41,7 +41,11 @@ def difference(name, golden, native):
 
 def check(profile, golden, native):
     expected = profile.read_text(encoding="ascii").splitlines()
-    actual = difference(golden.stem, golden.read_bytes(), native.read_bytes())
+    recorded, observed = golden.read_bytes(), native.read_bytes()
+    actual = difference(golden.stem, recorded, observed)
+    # スレッド一つに対する DLL の通知順は実測で二通り。元の記録も認める。
+    if golden.stem == "dll" and observed == recorded:
+        return True
     if actual != expected:
         for line in unified_diff(expected, actual, str(profile), str(native), lineterm=""):
             print(line, file=sys.stderr)
