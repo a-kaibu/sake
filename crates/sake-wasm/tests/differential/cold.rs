@@ -78,3 +78,36 @@ fn fallbacks_count_each_reason_once() {
         assert!(stats.interpreted == 0 || fell > 0, "{seed}: {stats:?}");
     }
 }
+
+/// `mov ecx, loops; head: inc eax; inc eax; dec ecx; jnz head; hlt` を CODE に置き、製品の形
+/// ([`TargetProfile::OPTIMIZING`]) の統括で、メモリ `spaces` の順に一度ずつ参照実行器と比べて走らせる。
+/// 製品の形の冷たい回数と、走らせた後の数を返す。
+fn product_loop(loops: impl Fn(u32) -> u8, spaces: &[u64]) -> (u32, sake_meter::jit::Stats) {
+    let runs = TargetProfile::OPTIMIZING.translate_after;
+    assert!(runs > 1, "{runs}");
+    let mut translator = Translator::new(Wasmi::new().unwrap(), TargetProfile::OPTIMIZING, Limits::DEFAULT);
+    for &space in spaces {
+        let (mut ram, cpu) = super::harness::program(&[0xB9, loops(runs), 0, 0, 0, 0x40, 0x40, 0x49, 0x75, 0xFB, 0xF4]);
+        ram.space = space;
+        super::harness::same_for(&mut translator, &ram, cpu, None, 1000);
+    }
+    (runs, translator.stats())
+}
+
+/// 製品の形では、冷たい入口は翻訳と同じ区切り (制御を移す命令) まで参照実行器で走り、入口ごとに数える。
+/// CODE の入口 (一周目を含む) で一回、ループの頭で translate_after 回、HLT の入口で一回だけ参照実行器へ落ち、
+/// 翻訳するのはループの頭の一つだけ。
+#[test]
+fn a_loop_head_is_one_cold_entry_until_it_is_translated() {
+    let (runs, stats) = product_loop(|_| 20, &[1]);
+    assert_eq!((stats.fallbacks.cold, stats.translated), (u64::from(runs).wrapping_add(2), 1), "{stats:?}");
+}
+
+/// 別のメモリへ移って置き場を空にしたら、冷たい入口の回数も忘れる: ループの頭へ translate_after より少なく
+/// 入るプログラムを二つのメモリで一度ずつ走らせても、どちらも参照実行器だけで走り何も翻訳しない。
+#[test]
+fn another_memory_counts_cold_entries_from_zero() {
+    let (runs, stats) = product_loop(|runs| u8::try_from(runs).unwrap().wrapping_sub(1), &[1, 2]);
+    // 一つのメモリで、CODE の入口で一回、ループの頭で runs - 2 回、HLT の入口で一回。
+    assert_eq!((stats.fallbacks.cold, stats.translated), (u64::from(runs).wrapping_mul(2), 0), "{stats:?}");
+}

@@ -1232,3 +1232,93 @@ functions = [
     "crates/sake-cpu/src/exec/x87.rs Ctx::x87",
     "crates/sake-cpu/src/exec/x87.rs Raised::rounded",
 ]
+
+[[guard]]
+replaces = "cold-entries"
+keeps = "翻訳する前の冷たい入口は、製品の形 (TargetProfile::OPTIMIZING) で数えてから翻訳し、翻訳と同じ区切り (制御を移す命令) で参照実行器が止まり、別のメモリへ移って置き場を空にしたら回数も忘れる。最初の命令を持ち上げないブロックはその命令だけに作り直す。製品の形は baseline を経ずに最適化の段で訳す。count が Tiering::Direct で数えないのは置き方の帰結 (Direct は Tier::Baseline のブロックを置かないので、数えても作り直さない)"
+tests = [
+    "sake-wasm::differential cold::a_loop_head_is_one_cold_entry_until_it_is_translated",
+    "sake-wasm::differential cold::another_memory_counts_cold_entries_from_zero",
+    "sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up",
+    "sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_tier",
+    "sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference",
+]
+functions = [
+    "crates/sake-wasm/src/dispatch.rs Translator::cold",
+    "crates/sake-wasm/src/dispatch.rs Translator::forget",
+    "crates/sake-wasm/src/dispatch.rs Translator::place",
+    "crates/sake-wasm/src/dispatch.rs Translator::split_unlifted",
+    "crates/sake-wasm/src/dispatch/stages.rs interpret_block",
+]
+
+[[guard]]
+replaces = "fast-path-code-set"
+keeps = "プロセスのメモリへのアクセスを作るたびに、速い経路の表を kome の今のアドレス空間と翻訳したコードの頁の集まりに合わせ (知らせずに変えたアドレス空間の項目を捨てる)、全てのコードを捨てるときは集まりを作り直さずに空にする。集まりを Backings::new の外で発行しないことは構造の規則 fast-path-calls が守る。Memory::new の合わせる行を消す変異は cargo-mutants が作らないので、壊し方を当てて試験が落ちることを確かめた"
+tests = [
+    "sake::codeset codeset::a_change_the_table_was_not_told_about_is_dropped_before_the_next_access",
+    "sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard",
+]
+functions = [
+    "crates/sake/src/mem.rs Memory::release_code",
+]
+
+[[guard]]
+replaces = "jit-cache"
+keeps = "翻訳の置き場から外した module は実行器へ返し (JavaScript は返された Instance の参照を消し、sake-node の試験が live_blocks = 0 を確かめる)、置き場はメモリ (Backing::space)・境界ごとに分かれ、頁の世代を確かめずに使うのはメモリの印 (Backing::stamp) が確かめた時と同じときだけ。実行ごとに分かれることは型が守る (Executor::begin だけが新しい実行の領域を返し、Jit::begin は置き場を捨ててから返す)"
+tests = [
+    "sake-wasm::differential cache::a_memory_without_a_stamp_rechecks_every_block",
+    "sake-wasm::differential cache::a_new_gate_inside_a_translated_block_is_respected",
+    "sake-wasm::differential cache::another_memory_with_the_same_generations_is_translated_again",
+    "sake-wasm::differential cache::retranslating_many_times_keeps_the_held_code_within_the_limit",
+    "sake-node::node node::repeated_translated_runs_return_every_module_to_javascript",
+    "sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run",
+]
+functions = [
+    "crates/sake-jit/src/lib.rs Jit::begin",
+    "crates/sake-wasm/src/dispatch.rs Translator::current",
+    "crates/sake-wasm/src/dispatch.rs Translator::forget",
+    "crates/sake-wasm/src/dispatch.rs Translator::remove",
+    "crates/sake-wasm/src/dispatch.rs Translator::discard",
+]
+
+[[guard]]
+replaces = "jit-link"
+keeps = "つないで移ったブロックの書き込みは、見張った頁 (つないだブロックの頁) に届いたらその場で全てのつなぎを外し (wasmi と V8 の実行器)、受け口は書き込みに RUNNING を渡し、実行の始まりにつなぎを外し、V8 の実行器を捨てたら表を空にする。表の持ち主は構造の規則 link-table-owner。次は同じ振る舞いになる壊し方として試験で区別できない: 書き込みを入口のブロックに照らす (走っているブロックの頁は見張っているので、書けばつなぎを外して止まる)、置き場から外す前と V8 の実行器が module を返す前のつなぎ外し (どちらか一方が残れば外れ、置き場から外すのは書き込みか境界の変更の後で、そのときつなぎは外れている)、段の記録を取る間のつなぎ (ブロックは実行の中で最初は必ず統括から入るので、記録の集合は変わらない)"
+tests = [
+    "sake-wasm::differential link::a_chained_store_into_another_linked_block_unlinks_it",
+    "sake-wasm::adapter adapter::memory_matches_ram",
+    "sake-node::node node::a_store_into_a_linked_block_on_another_page_runs_its_new_instruction",
+    "sake-node::node node::a_stopped_run_leaves_no_code_for_the_next_run",
+]
+functions = [
+    "crates/sake-wasm/src/adapter.rs store",
+]
+
+[[guard]]
+replaces = "jit-hot-path"
+keeps = "受け口の二語目 (sake_jit_high) は、演算の口が直前の演算で覚えた値で答える (演算し直さない)。全てのブロックを baseline で訳す V8 の実行 (node/run.mjs --baseline) で計算のゲストが参照実行器と同じに終わることを試験が確かめる (sake-node の関数は wasm32 でだけ作るので、週次の変異は sake-wasm の answer に当てる)"
+tests = [
+    "sake-node::node node::baseline_v8_blocks_match_the_reference",
+    "sake-wasm::adapter adapter::arith_matches_helpers",
+    "sake-wasm::adapter adapter::answer_refuses_other_arities",
+    "sake-wasm::adapter adapter::each_arith_call_through_the_adapter_computes_once",
+]
+functions = [
+    "crates/sake-wasm/src/adapter.rs answer",
+]
+
+[[guard]]
+replaces = "bench-hosts"
+keeps = "ネイティブと Node のホストは同じベンチの台本の駆動 (sake::host::bench::Driver) に画面の位置・標準出力を渡し、そのクリックを入力として返し、台本の終わり (BENCH-END) で止める。両方のホストでクリックを待つゲストを進める試験が守る (Node で駆動のクリックを返さないか止めないと、ゲストは入力を待ち続けて試験が終わらない)"
+tests = [
+    "sake-host-native::bench bench::the_bench_driver_clicks_through_a_wait_on_the_native_host",
+    "sake-host-native::bench bench::the_command_ends_a_bench_run_at_its_end_line",
+    "sake-cli::cli the_command_clicks_a_waiting_guest_with_bench",
+    "sake-node::node node::the_node_bench_driver_clicks_through_a_wait",
+]
+functions = [
+    "crates/sake-host-native/src/lib.rs NativeHost::frame",
+    "crates/sake-host-native/src/lib.rs NativeHost::input",
+    "crates/sake-host-native/src/lib.rs NativeHost::next_input",
+    "crates/sake-host-native/src/lib.rs NativeHost::halted",
+]

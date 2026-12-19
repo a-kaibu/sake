@@ -14,12 +14,10 @@ api-shadow	番人	処理の関数は名前を引数 api で受ける。規則は
 architecture-doc	意味	
 backing-removes	意味	
 bench-gate	意味	
-bench-hosts	意味	
 block-limit	番人	BlockLimit の型を全段へ渡す (F01)。規則は既定の上限を他で数で書くことを止める
 cache-evicts-unused	意味	
 clippy-disallowed	方針	型と関数の禁止を clippy の設定で当てる (旧 ARCH007・kome-observe を移した)
 codepage-measured	意味	
-cold-entries	意味	
 com-vtables	意味	
 compat-titles	意味	
 contracts	方針	全ての関数に契約
@@ -34,7 +32,6 @@ dup	方針	DRY (こた 2026-11-21)
 escape-comments	方針	プロジェクトの指示 (コメントで実装を逃れない)
 exceptions-ledger	方針	例外の台帳
 fast-path-calls	意味	
-fast-path-code-set	意味	
 file-size	体裁	ファイルの長さ
 flags-slot-owners	番人	EFLAGS の欄を書く関数を決めた。規則はその外で欄を書くことを止める
 float-units-cold	意味	
@@ -52,14 +49,12 @@ host-impls	番人	ホストの境界は trait。規則は実行時の中にホ�
 hot-path	意味	
 invariants-ledger	意味	
 ja-goldens	意味	
-jit-cache	意味	
-jit-hot-path	意味	
-jit-link	意味	
 jit-shadow	意味	
 jit-store	番人	Stored::of でだけ作る。規則は書き換えの検出を通らない書き込みを止める
 jit-tier	意味	
 kernel-names	番人	win/kernel32/objects.rs の一つの名前の表。規則は種類ごとの表を作ることを止める
 kome-pinned	意味	
+link-table-owner	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
 measured-tables	意味	
 menu-draw	意味	

@@ -55,7 +55,6 @@ mod api_shadow;
 mod measured_indices;
 mod query_scan;
 mod nls_table;
-mod cold;
 mod first_call;
 mod meter;
 mod codepage;

@@ -15,6 +15,11 @@ sake-guestmem.workspace = true
 sake-meter.workspace = true
 sake-wasm.workspace = true
 
+[dev-dependencies]
+sake-host-fake.workspace = true
+sake-testkit.workspace = true
+sake-wasmi.workspace = true
+
 [lints]
 workspace = true
 
