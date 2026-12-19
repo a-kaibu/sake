@@ -206,12 +206,13 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
-        id: "translated-sees-all", kind: crate::Kind::Pin,
+        id: "translated-sees-all", kind: crate::Kind::Structure,
         about: "翻訳した実行と参照実行器の比較は、ホストから見えた全て (出力・画面・音・ファイル・開いたファイル) を比べる",
         check: jit::translated_sees_all,
         breaks: &[
-            |repo| repo.edit(jit::TRANSLATED_RS, |text| text.replace(&["(outcome, host.se", "en())"].concat(), "(outcome, host.seen().stdout)")),
+            |repo| repo.edit("crates/sake/tests/translated.rs", |text| format!("{text}\nfn stdout_only(host: &sake_host_fake::FakeHost) -> Vec<u8> {{\n    host.stdout().to_vec()\n}}\n")),
             |repo| repo.edit(jit::FAKE_RS, |text| text.replace(&["runs: _, ran, idle_aw", "aits: _ }"].concat(), "..}")),
+            |repo| repo.edit(jit::FAKE_RS, |text| text.replace("pub fn seen(&self) -> Seen {", "pub fn seen(&self) -> Seen {\n        self.seen_fields()\n    }\n\n    /// 見えた全て。\n    pub fn seen_fields(&self) -> Seen {")),
         ],
     },
     Rule {

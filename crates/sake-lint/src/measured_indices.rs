@@ -1,4 +1,6 @@
 //! 番号ごとの値の表 (GetSystemMetrics と GetDeviceCaps)、標準のパレットの項目と標準のオブジェクトは、Windows 実機の出力から build.rs が作る。
+//! 実機で測った個々の振る舞い (枠より小さいクライアント・終わったスレッドの ResumeThread など) は、ゴールデンの試験が守る
+//! (docs/guards.toml の measured-indices:*)。
 //!
 //! 手で書いた表は推測と測った値の写し間違いを混ぜる (前の GetSystemMetrics の表は 26 個の番号を手で写し、
 //! 「スレッドの最初の呼び出しが最後のエラーを 0 にする」と思い込んでいた。実機ではプロセスで最初の一度だけ)。
@@ -18,7 +20,6 @@
 
 use crate::{Repo, Report, Rule};
 
-const BUILD_RS: &str = "crates/sake/build.rs";
 const FRAME_RS: &str = "crates/sake/src/win/user32/frame.rs";
 const DEVICE_RS: &str = "crates/sake/src/win/gdi32/device.rs";
 const CALLS_RS: &str = "crates/sake/src/win/calls.rs";
@@ -27,84 +28,12 @@ const GDI_RS: &str = "crates/sake/src/win/gdi32/mod.rs";
 const ICONS_RS: &str = "crates/sake/src/win/user32/icons.rs";
 const SPI_RS: &str = "crates/sake/src/win/user32/spi.rs";
 const MONITORS_RS: &str = "crates/sake/src/win/user32/monitors.rs";
-const USER_API_RS: &str = "crates/sake/src/win/user32/api.rs";
-const MENUS_RS: &str = "crates/sake/src/win/user32/menu/system.rs";
-const DEFPROC_RS: &str = "crates/sake/src/win/user32/defproc.rs";
-const DYNAMIC_RS: &str = "crates/sake/src/win/kernel32/dynamic.rs";
 const OEM_RS: &str = "crates/sake/src/win/user32/bytemap.rs";
-const PRIORITY_RS: &str = "crates/sake/src/win/kernel32/priority.rs";
-const AFFINITY_RS: &str = "crates/sake/src/win/kernel32/affinity.rs";
-const THREADS_RS: &str = "crates/sake/src/win/threads.rs";
-const COMPARE_RS: &str = "crates/sake/src/win/kernel32/compare.rs";
-const MEMSTATUS_RS: &str = "crates/sake/src/win/kernel32/memstatus.rs";
-const INTERLOCKED_RS: &str = "crates/sake/src/win/kernel32/interlocked.rs";
-const FILEVERSION_RS: &str = "crates/sake/src/win/version/fileversion.rs";
-const ENUMERATE_RS: &str = "crates/sake/src/win/user32/enumerate.rs";
-const FIND_RS: &str = "crates/sake/src/win/kernel32/find.rs";
-const PATH_RS: &str = "crates/sake/src/win/kernel32/path.rs";
-const FOLDERS_RS: &str = "crates/sake/src/win/kernel32/folders.rs";
-const DOSTIME_RS: &str = "crates/sake/src/win/kernel32/dostime.rs";
-const RESCURSOR_RS: &str = "crates/sake/src/win/user32/rescursor.rs";
-const FINDRES_RS: &str = "crates/sake/src/win/kernel32/findres.rs";
 const FONTLIST_RS: &str = "crates/sake/src/win/gdi32/text/fontlist.rs";
-
-/// 在るべき行の断片と、無いときの誤り。
-const KEEPS: [(&str, &str, &str); 51] = [
-    (BUILD_RS, "guest.join(\"fontenum.932.txt\")", "932 の設定の書体の列挙の表を日本語の Windows で測った guest/fontenum.932.txt から作らない"),
-    (BUILD_RS, "guest.join(\"fontenum.golden\")", "書体の列挙の表を guest/fontenum.golden から作らない"),
-    (FONTLIST_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "fontlist.rs が測った書体の列挙の表を読まない"),
-    (GDI_RS, "font: stock(SYSTEM_FONT)", "DC の作成時のフォントが SYSTEM_FONT でない (guest/fontselect.golden の memory.first・screen.first)"),
-    (BUILD_RS, "guest.join(\"metrics.golden\")", "GetSystemMetrics の表を guest/metrics.golden から作らない"),
-    (BUILD_RS, "guest.join(\"metricfirst.golden\")", "一度だけの準備を guest/metricfirst.golden から確かめない"),
-    (BUILD_RS, "guest.join(\"devcaps.golden\")", "GetDeviceCaps の表を guest/devcaps.golden から作らない"),
-    (FRAME_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/metrics_table.rs\"));", "frame.rs が測った GetSystemMetrics の表を読まない"),
-    (DEVICE_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/devcaps_table.rs\"));", "device.rs が測った GetDeviceCaps の表を読まない"),
-    (FRAME_RS, "const FRAME: i32 = SM_CXFRAME;", "枠の幅を測った表から引かない"),
-    (BUILD_RS, "guest.join(\"palette.golden\")", "標準のパレットを guest/palette.golden から作らない"),
-    (PALETTE_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/palette_table.rs\"));", "palette.rs が測った標準のパレットを読まない"),
-    (BUILD_RS, "guest.join(\"stock.golden\")", "標準のオブジェクトを guest/stock.golden から作らない"),
-    (GDI_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/stock_table.rs\"));", "gdi32/mod.rs が測った標準のオブジェクトを読まない"),
-    (BUILD_RS, "guest.join(\"icons.golden\")", "システムのアイコンとカーソルの表を guest/icons.golden から作らない"),
-    (ICONS_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/icons_table.rs\"));", "icons.rs が測ったアイコンとカーソルの表を読まない"),
-    (BUILD_RS, "guest.join(\"spi.golden\")", "SystemParametersInfoA の表を guest/spi.golden から作らない"),
-    (SPI_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/spi_table.rs\"));", "spi.rs が測った SystemParametersInfoA の表を読まない"),
-    (BUILD_RS, "guest.join(\"spifirst.golden\")", "SystemParametersInfoA と GetSystemMetrics が一度だけの準備を共にすることを guest/spifirst.golden から確かめない"),
-    (MONITORS_RS, "super::spi::work_area()", "GetMonitorInfoA の作業の領域を SPI_GETWORKAREA の測った表から引かない"),
-    (MONITORS_RS, "use super::input::SCREEN;", "画面の矩形を画面の大きさ (input.rs の SCREEN) から作らない"),
-    (BUILD_RS, "guest.join(\"oemchar.golden\")", "OEM と ANSI の写しの表を guest/oemchar.golden から作らない"),
-    (OEM_RS, "include!(concat!(env!(\"OUT_DIR\"), \"/oem_table.rs\"));", "oem.rs が測った OEM と ANSI の写しの表を読まない"),
-    (OEM_RS, "cp932::decode_one(byte, &[], Invalid::Fail)", "日本語の設定の OEM の写しを測った 932 の表で読まない (そのまま写すと思い込む)"),
-    (FRAME_RS, "right: rect.right.wrapping_sub(self.border).max(left), bottom: rect.bottom.wrapping_sub(self.border).max(top)", "枠より小さいウィンドウのクライアントを左・上に揃えない (実機は右を左より、下を上より小さくしない、guest/delphiapp.golden)"),
-    (FRAME_RS, "CAPTIONED_POPUP => WS_EX_WINDOWEDGE,", "題名の欄のあるポップアップに WS_EX_WINDOWEDGE を足さない (guest/delphiapp.golden)"),
-    (USER_API_RS, "class.cursor, class.background, 0, class_name];", "GetClassInfoA が WNDCLASSA の名前に問うたポインタを書かない (guest/delphiapp.golden)"),
-    (MENUS_RS, "const SYSTEM_ITEMS: [u16; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];", "システムメニューの項目を実機 (guest/delphiapp.golden) の 7 つと違えた"),
-    (DEFPROC_RS, "0 => ctx.fail(WinError::INVALID_HANDLE, 0),", "前のアイコンの無い WM_SETICON が実機のように最後のエラーを ERROR_INVALID_HANDLE にしない"),
-    (OEM_RS, "use crate::win::kernel32::ctype::lower;", "CharLowerA・CharLowerW を LCMapStringW の測った小文字の写し (guest/casemap.golden) で引かない"),
-    (PRIORITY_RS, "Aimed::Exited => Ok(Reply::Return(0)),", "終わったスレッドの ResumeThread が実機 (guest/suspended.golden の resume.exited) のように 0 を返し最後のエラーを変えない、にならない"),
-    (THREADS_RS, "affinity: super::kernel32::affinity::PROCESSORS", "新しいスレッドの CPU のマスクがプロセスのマスク (guest/affinity.golden の pin.first) から始まらない"),
-    (AFFINITY_RS, "let allowed = mask != 0 && mask & !PROCESSORS == 0;", "SetThreadAffinityMask が 0 とプロセスの外のマスクを拒まない (guest/affinity.golden の pin.zero・pin.outside)"),
-    (COMPARE_RS, "if ctx.dll().sorting == Sorting::Unready {", "CompareStringA のプロセスで最初の呼び出しだけが最後のエラーを 0 にする (guest/krkrboot.golden の compare.same と compare.terminated)、にならない"),
-    (MEMSTATUS_RS, "let fields = [LENGTH, LOAD,", "GlobalMemoryStatus が渡した dwLength に関わらず 32 を書く (guest/krkrboot.golden の memory.zero_length)、にならない"),
-    (INTERLOCKED_RS, "exchange(ctx, target, move |_| value, Answer::Old)", "InterlockedExchange が前の値を返さない (guest/krkrboot.golden の exchange)"),
-    (FILEVERSION_RS, "len.saturating_mul(2).saturating_add(4)", "GetFileVersionInfoSizeA が資源の長さの 2 倍 + 4 を返さない (guest/krkrpaths.golden の size)"),
-    (FILEVERSION_RS, "found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "VerQueryValueA の文字の値の ANSI の写しが資源の長さ + 4 + 値の位置に無い (guest/krkrpaths.golden の query.version)"),
-    (DEVICE_RS, "Ok(if red >= MONO_WHITE { WHITE } else { BLACK })", "白黒の装置のビットマップの SetPixel が 0x80 の灰色を白、0x7F を黒にしない (guest/devbitmap.golden の mono.gray・mono.dark)"),
-    (DEVICE_RS, "let entry = DEFAULT_ENTRIES.get(", "32 ビットの装置のビットマップの PALETTEINDEX が標準のパレットの色にならない (guest/devbitmap.golden の palette_index)"),
-    (FIND_RS, "return ctx.fail(WinError::NOACCESS, FALSE);", "閉じた検索のハンドルの FindClose が ERROR_NOACCESS にならない (guest/findfile.golden の list.close.again.error)"),
-    (FIND_RS, "if !root {\n        all.extend(dots);", "根でないディレクトリの検索が . と .. を先に返さない (guest/findfile.golden の all.entry)"),
-    (PATH_RS, "let upper: String = name.chars().map(upper).collect();", "検索の順が NTFS の大文字の表の順でない"),
-    (ENUMERATE_RS, "let Some(hwnd) = enumeration.rest.pop() else {", "EnumWindows が新しく作ったウィンドウから呼ばない (guest/krkrmisc.golden の enum.all)"),
-    (FOLDERS_RS, "return Ok(Reply::Return(ROOT_ATTRIBUTES));", "GetFileAttributes が根 (C:\\) の属性を返さない (guest/widefiles.golden の attr.root)"),
-    (DOSTIME_RS, "let steps = ticks.div_ceil(STEP);", "FileTimeToDosDateTime が次の 2 秒の境目へ切り上げない (guest/dostime.golden の to.odd・to.before)"),
-    (RESCURSOR_RS, "Ok(word(group, GROUP_HEADER.saturating_add(12)))", "資源のカーソルの組の一つだけの項目を、書いた大きさに関わらず使わない (guest/rescursor.golden の krkr.form)"),
-    (RESCURSOR_RS, "Hash::Number => hashed_id(digits)", "FindResourceA が # に続く十進の数を番号として読まない (guest/findres.golden の find.hash_type)"),
-    (DEVICE_RS, "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "白黒のビットマップへの灰色のブラシが市松の網かけにならない (guest/devbitmap.golden の mono.blt.gray)"),
-    (FINDRES_RS, "return ctx.fail(WinError::INVALID_PARAMETER, 0);", "LoadResource の NULL の HRSRC が ERROR_INVALID_PARAMETER にならない (guest/findres.golden の load.null)"),
-    (BUILD_RS, "indexed::system_colors(&fs::read_to_string(&dcstate)?)", "GetSysColor の表を guest/dcstate.golden から作らない"),
-];
 
 /// 在ってはならない断片 (手で書いた表と、スレッドごとの思い込み)。
 const FORBIDS: [(&str, &str, &str); 16] = [
+    (FONTLIST_RS, "FONT_ROWS:", "書体の列挙の表を手で書いた表"),
     (FRAME_RS, "const METRICS:", "GetSystemMetrics の値を手で書いた表"),
     (FRAME_RS, "const LAST_METRIC", "GetSystemMetrics の番号の範囲を手で書いた"),
     (FRAME_RS, "metrics_threads", "GetSystemMetrics の準備をスレッドごとにする (実機はプロセスで一度だけ)"),
@@ -119,13 +48,11 @@ const FORBIDS: [(&str, &str, &str); 16] = [
     (MONITORS_RS, "const WORK", "作業の領域を手で書いた (SPI_GETWORKAREA の測った表と食い違いうる)"),
     (OEM_RS, "TO_CHAR: [u8", "OEM と ANSI の写しを手で書いた表"),
     (OEM_RS, "TO_OEM: [u8", "OEM と ANSI の写しを手で書いた表"),
-    (DYNAMIC_RS, "if served(&stem) {", "import した DLL を表に関数があるときだけ読み込んだものにする (実機は import した DLL を全て読み込み、GetModuleHandleA がハンドルを返す、guest/delphiapp.golden)"),
     (OEM_RS, "to_ascii_lowercase", "小文字を ASCII だけと思い込む (1252 の Š・À なども実機は写す)"),
 ];
 
-/// 表は測った出力から作る。
+/// 表は測った出力から作り (build.rs が golden を読み、作った表を include! する。外せばビルドか試験が落ちる)、手で書いた表を置かない。
 pub fn measured_indices(repo: &Repo, report: &mut Report) {
-    report.keeps(repo, &KEEPS);
     for (path, needle, problem) in FORBIDS {
         for (at, line) in repo.text(path).lines().enumerate() {
             if line.contains(needle) && !line.trim_start().starts_with("//") {
@@ -181,11 +108,6 @@ fn hand_table(repo: &mut Repo) {
     repo.append(FRAME_RS, "\nconst METRICS: [(u32, i32); 1] = [(0, 1024)];\n");
 }
 
-/// 自己試験: 作った表を読まない。
-fn no_include(repo: &mut Repo) {
-    repo.edit(DEVICE_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/devcaps_table.rs\"));", ""));
-}
-
 /// 自己試験: 準備をスレッドごとに戻す。
 fn per_thread(repo: &mut Repo) {
     repo.append("crates/sake/src/win/user32/mod.rs", "\npub struct _Old { pub metrics_threads: u32 }\n");
@@ -227,143 +149,23 @@ fn hand_oem(repo: &mut Repo) {
     repo.edit(OEM_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/oem_table.rs\"));", "static OEM_TO_CHAR: [u8; 256] = [0; 256];"));
 }
 
-/// 自己試験: 日本語の設定の OEM の写しをそのままにする。
-fn oem_identity(repo: &mut Repo) {
-    repo.edit(OEM_RS, |text| text.replace("cp932::decode_one(byte, &[], Invalid::Fail)", "Ok::<_, ()>((u16::from(byte), ()))"));
-}
-
 /// 自己試験: 小文字を ASCII だけにする。
 fn ascii_lower(repo: &mut Repo) {
     repo.edit(OEM_RS, |text| text.replace("use crate::win::kernel32::ctype::lower;", "fn lower(unit: u16) -> u16 { u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase())) }"));
 }
 
-/// 自己試験: 枠より小さいウィンドウのクライアントを揃えない。
-fn unclamped_client(repo: &mut Repo) {
-    repo.edit(FRAME_RS, |text| text.replace("right: rect.right.wrapping_sub(self.border).max(left)", "right: rect.right.wrapping_sub(self.border)"));
-}
-
-/// 自己試験: GetClassInfoA が登録した名前のポインタを書く。
-fn registered_name(repo: &mut Repo) {
-    repo.edit(USER_API_RS, |text| text.replace("class.cursor, class.background, 0, class_name];", "class.cursor, class.background, 0, class.name_addr];"));
-}
-
-/// 自己試験: 表に関数のある DLL だけを読み込んだものにする。
-fn served_imports_only(repo: &mut Repo) {
-    repo.edit(DYNAMIC_RS, |text| text.replace("        self.kernel32.table_modules.entry(stem).or_default().imported = true;\n    }", "        if served(&stem) {\n            self.kernel32.table_modules.entry(stem).or_default().imported = true;\n        }\n    }"));
-}
-
-/// 自己試験: 終わったスレッドの ResumeThread をエラーにする。
-fn exited_resume_fails(repo: &mut Repo) {
-    repo.edit(PRIORITY_RS, |text| text.replace("Aimed::Exited => Ok(Reply::Return(0)),", "Aimed::Exited => win.fail(env, at.thread, WinError::INVALID_HANDLE, u32::MAX),"));
-}
-
-/// 自己試験: 新しいスレッドの CPU のマスクを最初の CPU だけにする。
-fn first_cpu_only(repo: &mut Repo) {
-    repo.edit(THREADS_RS, |text| text.replace("affinity: super::kernel32::affinity::PROCESSORS", "affinity: 1"));
-}
-
-/// 自己試験: SetThreadAffinityMask がどのマスクも受け入れる。
-fn any_mask(repo: &mut Repo) {
-    repo.edit(AFFINITY_RS, |text| text.replace("let allowed = mask != 0 && mask & !PROCESSORS == 0;", "let allowed = true;"));
-}
-
-/// 自己試験: CompareStringA が毎回最後のエラーを 0 にする。
-fn every_compare_clears(repo: &mut Repo) {
-    repo.edit(COMPARE_RS, |text| text.replace("if ctx.dll().sorting == Sorting::Unready {", "if ctx.dll().sorting == Sorting::Unready || ctx.dll().sorting == Sorting::Ready {"));
-}
-
-/// 自己試験: GlobalMemoryStatus が渡した長さを残す。
-fn echoed_length(repo: &mut Repo) {
-    repo.edit(MEMSTATUS_RS, |text| text.replace("let fields = [LENGTH, LOAD,", "let fields = [status, LOAD,"));
-}
-
-/// 自己試験: InterlockedExchange が書いた値を返す。
-fn exchange_returns_new(repo: &mut Repo) {
-    repo.edit(INTERLOCKED_RS, |text| text.replace("exchange(ctx, target, move |_| value, Answer::Old)", "exchange(ctx, target, move |_| value, Answer::New)"));
-}
-
-/// 自己試験: VerQueryValueA が文字の値の ANSI の写しを木の中の値に重ねて書く。
-fn ansi_in_place(repo: &mut Repo) {
-    repo.edit(FILEVERSION_RS, |text| text.replace("found.at.checked_add(tree_len).and_then(|at| at.checked_add(SIGNATURE.len()))", "Some(found.at)"));
-}
-
-/// 自己試験: 白黒の装置のビットマップで 0x80 の灰色を黒にする。
-fn mono_gray_black(repo: &mut Repo) {
-    repo.edit(DEVICE_RS, |text| text.replace("Ok(if red >= MONO_WHITE { WHITE } else { BLACK })", "Ok(if red > MONO_WHITE { WHITE } else { BLACK })"));
-}
-
-/// 自己試験: EnumWindows が古いウィンドウから呼ぶ。
-fn oldest_window_first(repo: &mut Repo) {
-    repo.edit(ENUMERATE_RS, |text| text.replace("let Some(hwnd) = enumeration.rest.pop() else {", "let Some(hwnd) = (!enumeration.rest.is_empty()).then(|| enumeration.rest.remove(0)) else {"));
-}
-
-/// 自己試験: # の名前を拒む。
-fn hash_refused(repo: &mut Repo) {
-    repo.edit(RESCURSOR_RS, |text| text.replace("Hash::Number => hashed_id(digits)", "Hash::Number => None"));
-}
-
-/// 自己試験: 白黒への灰色のブラシを白一色にする。
-fn gray_solid(repo: &mut Repo) {
-    repo.edit(DEVICE_RS, |text| text.replace("MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, BLACK]),", "MONO_CHECKER_DARK | MONO_CHECKER_LIGHT => Ok([WHITE, WHITE]),"));
-}
-
-
-/// 自己試験: NULL の HRSRC を拒む。
-fn null_info_refused(repo: &mut Repo) {
-    repo.edit(FINDRES_RS, |text| text.replace("return ctx.fail(WinError::INVALID_PARAMETER, 0);", "return Err(unsupported(\"LoadResource\", \"NULL\"));"));
-}
-
-/// 自己試験: GetSysColor の表を手で書く。
-fn hand_syscolors(repo: &mut Repo) {
-    repo.edit(BUILD_RS, |text| text.replace("indexed::system_colors(&fs::read_to_string(&dcstate)?)", "Ok::<String, String>(String::new())"));
-}
-
-
-/// 自己試験: 根の属性を拒む。
-fn root_refused(repo: &mut Repo) {
-    repo.edit(FOLDERS_RS, |text| text.replace("return Ok(Reply::Return(ROOT_ATTRIBUTES));", "return Err(unsupported(api, \"根の属性\"));"));
-}
-
-/// 自己試験: DOS の時刻を 2 秒の境目へ切り捨てる。
-fn dos_floor(repo: &mut Repo) {
-    repo.edit(DOSTIME_RS, |text| text.replace("let steps = ticks.div_ceil(STEP);", "let steps = ticks / STEP;"));
-}
-
-/// 自己試験: カーソルの組の項目の大きさが 32x64 でなければ拒む。
-fn group_size_refused(repo: &mut Repo) {
-    repo.edit(RESCURSOR_RS, |text| text.replace("Ok(word(group, GROUP_HEADER.saturating_add(12)))", "if word(group, GROUP_HEADER) != 32 {\n        return Err(unsupported(API, \"測っていない大きさの資源のカーソル\"));\n    }\n    Ok(word(group, GROUP_HEADER + 12))"));
-}
-
-/// 自己試験: 閉じた検索のハンドルの FindClose が ERROR_INVALID_HANDLE になる。
-fn closed_find_invalid(repo: &mut Repo) {
-    repo.edit(FIND_RS, |text| text.replace("return ctx.fail(WinError::NOACCESS, FALSE);", "return ctx.fail(WinError::INVALID_HANDLE, FALSE);"));
-}
-
-/// 自己試験: 検索の順を小文字の順にする。
-fn lower_order(repo: &mut Repo) {
-    repo.edit(PATH_RS, |text| text.replace("let upper: String = name.chars().map(upper).collect();", "let upper: String = name.to_lowercase();"));
-}
-
-/// 自己試験の壊し方。
 /// 自己試験: 書体の列挙の表を手で書く。
 fn hand_fonts(repo: &mut Repo) {
     repo.edit(FONTLIST_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/fontlist_table.rs\"));", "static FONT_ROWS: [Listed; 0] = [];\nstatic FONT_LISTS: [(u8, &str, &[u16]); 0] = [];"));
 }
 
-/// 自己試験: DC の作成時のフォントを DEFAULT_GUI_FONT にする。
-fn gui_font_first(repo: &mut Repo) {
-    repo.edit(GDI_RS, |text| text.replace("font: stock(SYSTEM_FONT)", "font: stock(17)"));
-}
-
-
-
-pub(crate) const BREAKS: [fn(&mut Repo); 36] = [hand_fonts, gui_font_first, hand_table, no_include, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, oem_identity, ascii_lower, unclamped_client, registered_name, served_imports_only, exited_resume_fails, first_cpu_only, any_mask, every_compare_clears, echoed_length, exchange_returns_new, ansi_in_place, mono_gray_black, oldest_window_first, closed_find_invalid, lower_order, root_refused, dos_floor, group_size_refused, hash_refused, gray_solid, null_info_refused, hand_syscolors];
+pub(crate) const BREAKS: [fn(&mut Repo); 12] = [hand_fonts, hand_table, per_thread, hand_palette, hand_stock, hand_icons, hand_spi, own_spi_once, hand_work_area, guessed_prefix, hand_oem, ascii_lower];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
-    id: "measured-indices",
-    kind: crate::Kind::Pin,
-    about: "GetSystemMetrics と GetDeviceCaps の表は Windows 実機の出力から build.rs が作り、一度だけの準備はプロセスごと",
+    id: "measured-tables",
+    kind: crate::Kind::Structure,
+    about: "番号ごとの値の表 (GetSystemMetrics・GetDeviceCaps・標準のパレットとオブジェクト・アイコン・SystemParametersInfoA・OEM の写し・書体の列挙) は Windows 実機の出力から build.rs が作り、手で書いた表を置かない。一度だけの準備はプロセスごとで、前置きは測ったゲストが呼ぶ",
     check: measured_indices,
     breaks: &BREAKS,
 };

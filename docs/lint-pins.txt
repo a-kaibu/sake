@@ -10,13 +10,11 @@ fast-path-code-set	crates/sake-lint/src/fast.rs
 jit-cache	crates/sake-lint/src/jit.rs
 jit-hot-path	crates/sake-lint/src/jit.rs
 jit-link	crates/sake-lint/src/link.rs
-measured-indices	crates/sake-lint/src/measured_indices.rs
 menu-draw	crates/sake-lint/src/menudraw.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
 ssa-atomic	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs
 sse-tier	crates/sake-lint/src/sse_tier.rs
-translated-sees-all	crates/sake-lint/src/jit.rs
 v8-first-call	crates/sake-lint/src/first_call.rs
 x87-opcodes	crates/sake-lint/src/x87.rs
 x87-state	crates/sake-lint/src/x87.rs
