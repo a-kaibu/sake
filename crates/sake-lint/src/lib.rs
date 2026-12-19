@@ -39,7 +39,6 @@ mod no_pie;
 mod packed_simd;
 mod pinned;
 mod menudraw;
-mod insertmenu;
 mod nodeguests;
 mod trials;
 mod ready;

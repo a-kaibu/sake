@@ -957,3 +957,16 @@ functions = [
     "crates/sake-wasm/src/fast.rs open",
     "crates/sake-wasmi/src/lib.rs Wasmi::missed",
 ]
+
+[[guard]]
+replaces = "insert-menu"
+keeps = "InsertMenuItemA は cch を見ず (名前は最初の NUL まで)、無い番号は渡したメニューの最後に足し、メニューの行そのものへは差し込まずに止まる (並べ方を測っていない)。GetMenuStringA は無い項目でも NUL を書く (guest/insertmenu.golden)"
+tests = [
+    "sake::guests insertmenu::any_working_host_matches_windows",
+    "sake::guests insertmenu::the_default_host_matches_windows",
+    "sake::insertmenu inserting_into_the_menu_bar_itself_stops",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/insert.rs insert_menu_item_a",
+    "crates/sake/src/win/user32/menu/insert.rs is_bar",
+]

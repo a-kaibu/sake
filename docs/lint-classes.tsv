@@ -49,7 +49,6 @@ guest-stdout	体裁	ゲストの書き方の決まり
 guests-listed	意味	
 host-impls	型	crate の依存 (ARCH001) で書ける
 hot-path	意味	
-insert-menu	意味	
 invariants-ledger	意味	
 ja-goldens	意味	
 jit-cache	意味	

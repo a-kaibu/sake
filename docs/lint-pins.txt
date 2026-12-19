@@ -7,7 +7,6 @@
 bench-hosts	crates/sake-lint/src/evidence.rs
 cold-entries	crates/sake-lint/src/cold.rs
 fast-path-code-set	crates/sake-lint/src/fast.rs
-insert-menu	crates/sake-lint/src/insertmenu.rs
 jit-cache	crates/sake-lint/src/jit.rs
 jit-hot-path	crates/sake-lint/src/jit.rs
 jit-link	crates/sake-lint/src/link.rs

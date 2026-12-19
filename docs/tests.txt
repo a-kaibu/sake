@@ -963,6 +963,7 @@ sake::input input::measured_characters
 sake::input input::recorded_input_replays_the_same
 sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
+sake::insertmenu inserting_into_the_menu_bar_itself_stops
 sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations
 sake::loadstrw loadstrw::unsupported_forms_stop_without_returning_to_the_guest
 sake::mbcs mbcs::the_default_code_page_is_japanese
