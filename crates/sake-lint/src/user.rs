@@ -146,6 +146,38 @@ pub fn no_bulk_copies(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// 自己試験: ウィンドウを複製する (複製できるようにもする)。
+pub(crate) fn cloned_window_use(repo: &mut Repo) {
+    repo.edit(WINDOW_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]
+pub struct Window {", "#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Window {"));
+    repo.append("crates/sake/src/win/user/api.rs", &["fn f(win: &Windows) { let _ = win.user.window(1)", ".cloned(); }"].concat());
+}
+
+/// 自己試験: 一行の矩形でも行の全体を読み書きする。
+pub(crate) fn whole_row_for_line(repo: &mut Repo) {
+    repo.edit(DRAW_RS, |text| text.replace(&["layout", ".span(top, row(area.left)?, row(area.right)?)"].concat(), "layout.band(top, bottom)"));
+}
+
+/// 自己試験: load::place が Image を借り、内容を複製して書き換える。
+pub(crate) fn image_by_reference(repo: &mut Repo) {
+    repo.edit(LOAD_RS, |text| {
+        text.replace("    image: Image,
+", "    image: &Image,
+").replace(
+            "    let Image { mut contents, pages, relocations, imports, .. } = image;
+",
+            "    let mut contents = image.contents.clone();
+    let pages = &image.pages;
+    let relocations = &image.relocations;
+    let imports = &image.imports;
+",
+        ).replace("for &at in &relocations", "for &at in relocations.iter()").replace("for import in &imports", "for import in imports.iter()")
+    });
+    repo.edit("crates/sake/src/win/modules.rs", |text| text.replace("load::place(env, self.process, image,", "load::place(env, self.process, &image,"));
+    repo.edit("crates/sake/src/win/mod.rs", |text| text.replace("load::place(env, process, image,", "load::place(env, process, &image,"));
+}
+
 /// マウスの入力の届け方。
 const INPUT_RS: &str = "crates/sake/src/win/user/input.rs";
 /// マウスの捕まえ。

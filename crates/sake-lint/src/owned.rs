@@ -137,7 +137,7 @@ fn atomic_group(repo: &mut Repo) {
 
 /// 自己試験: 最適化の段がスレッドを作る。
 fn thread_glob(repo: &mut Repo) {
-    repo.append("crates/sake-ssa/src/lib.rs", "\nuse std::thread::*;\n");
+    repo.append("crates/sake-ssa/src/lib.rs", "\nextern crate std;\nuse std::thread::*;\n");
 }
 
 /// 自己試験: 互換層が道の形でスレッドを作る (`sleep` と同じ `thread` の下でも、スレッドを分ける関数は拒む)。

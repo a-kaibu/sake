@@ -360,17 +360,28 @@ pub fn unsafe_lines(path: &str, text: &str, report: &mut Report) -> Vec<usize> {
 
 /// 自己試験: 特定の環境だけの依存に、表に無い crate を足す。
 pub(crate) fn target_dependency(repo: &mut Repo) {
-    repo.append("crates/sake-node/Cargo.toml", "[target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"");
+    repo.append("crates/sake-node/Cargo.toml", "[target.'cfg(unix)'.dependencies]\nsake-testkit.workspace = true");
+}
+
+/// 自己試験: sake-testkit に表に無い依存を足し、lockfile もその形に合わせる。
+fn unlisted_testkit_dependency(repo: &mut crate::Repo) {
+    repo.append(crate::rules::TESTKIT_MANIFEST, "[dependencies]\nsha2.workspace = true");
+    repo.edit("Cargo.lock", |text| {
+        text.replace(
+            "name = \"sake-testkit\"\nversion = \"0.1.0\"\ndependencies = [\n \"sake-guestbuild\",\n]",
+            "name = \"sake-testkit\"\nversion = \"0.1.0\"\ndependencies = [\n \"sake-guestbuild\",\n \"sha2\",\n]",
+        )
+    });
 }
 
 /// 自己試験: 表に無い依存を足す・表に無い crate を作る・表の component を余らせる。
 pub(crate) const DEPENDENCY_BREAKS: [fn(&mut crate::Repo); 9] = [
-    |repo| repo.append(crate::rules::CPU_MANIFEST, "[dependencies]\nkome.workspace = true"),
-    |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nlibc = \"0.2\"\n")),
-    |repo| repo.append(crate::rules::SAKE_MANIFEST, "[dependencies.tokio]\nversion = \"1\""),
-    |repo| repo.append(crate::rules::SAKE_MANIFEST, "[target.'cfg(unix)'.dependencies.libc]\nversion = \"0.2\""),
+    |repo| repo.edit(crate::rules::CPU_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nproptest.workspace = true\n")),
+    |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nobject.workspace = true\n")),
+    |repo| repo.append(crate::rules::SAKE_MANIFEST, "[dependencies.object]\nworkspace = true"),
+    |repo| repo.append(crate::rules::SAKE_MANIFEST, "[target.'cfg(unix)'.dependencies]\nsake-testkit.workspace = true"),
     |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nsake-testkit.workspace = true\n")),
-    |repo| repo.append(crate::rules::TESTKIT_MANIFEST, "[dependencies]\nsake.workspace = true"),
+    unlisted_testkit_dependency,
     |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\""),
     |repo| repo.append(ARCHITECTURE, "[component.ghost]\nabout = \"crate の無い component\"\ndependencies = []\nunsafe = false\nhost_io = []\nio_paths = []\nreal_time = []\nthread_locals = []\nprocess_globals = []"),
     target_dependency,
@@ -398,7 +409,7 @@ pub(crate) fn inside_macro(repo: &mut Repo) {
 
 /// 自己試験: glob で std::io の全てを持ち込む。
 pub(crate) fn glob_io(repo: &mut Repo) {
-    repo.append(crate::rules::VM_RS, "use std::io::*;\n");
+    repo.append(crate::rules::VM_RS, "mod leaked {\n    use std::io::*;\n}\n");
 }
 
 /// 自己試験: std を別名で use してから実時間を読む。
@@ -449,9 +460,15 @@ pub(crate) fn path_query(repo: &mut Repo) {
     repo.append(crate::rules::VM_RS, "fn seen(path: &str) -> bool { std::path::Path::new(path).exists() }\n");
 }
 
+/// 自己試験: unsafe = false の crate が unsafe を書く (禁じた表も外す)。
+pub(crate) fn unsafe_in_sake(repo: &mut Repo) {
+    repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("[lints]\nworkspace = true\n", ""));
+    repo.append("crates/sake/src/mem.rs", &["fn raw() { uns", "afe {} }"].concat());
+}
+
 /// 自己試験: 外の関数を宣言して呼ぶ。
 pub(crate) fn foreign_import(repo: &mut Repo) {
-    repo.append("crates/sake-cpu/src/exec.rs", "unsafe extern \"C\" { fn host_now() -> u64; }\n");
+    repo.append("crates/sake-prof/src/report.rs", "unsafe extern \"C\" { fn host_now() -> u64; }\n");
 }
 
 /// 自己試験: 包み (io_paths) を表に無いファイルから使う。
@@ -483,14 +500,18 @@ pub(crate) const ISOLATION_BREAKS: [fn(&mut Repo); 7] = [
     |repo| repo.append("crates/sake/tests/native_host.rs", "static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);\n"),
     // 試験の中の関数の中で一度だけ数える static。
     |repo| repo.append("crates/sake/tests/reclaim.rs", "fn whole() -> u64 { static STEPS: std::sync::OnceLock<u64> = std::sync::OnceLock::new(); *STEPS.get_or_init(|| 1) }\n"),
-    // Scratch を消す。
-    |repo| repo.remove(SCRATCH_RS),
+    // Scratch を消す (実装は lib.rs へ移し、決められたファイルには置かない)。
+    |repo| {
+        let scratch = repo.text(SCRATCH_RS).replace("//!", "//");
+        repo.remove(SCRATCH_RS);
+        repo.edit("crates/sake-harness/src/lib.rs", |text| format!("{}\n{}\n", text.replace("pub mod scratch;\npub use scratch::Scratch;\n", ""), scratch));
+    },
 ];
 
 /// ARCH007 の壊し方。
 pub(crate) const DETERMINISM_BREAKS: [fn(&mut Repo); 5] = [
     |repo| repo.append("crates/sake/src/run.rs", "fn table() -> std::collections::HashMap<u32, u32> { std::collections::HashMap::new() }\n"),
-    |repo| repo.append("crates/sake-ssa/src/lib.rs", "use std::collections::HashSet as Seen;\nfn seen() -> Seen<u32> { Seen::new() }\n"),
+    |repo| repo.append("crates/sake-ssa/src/lib.rs", "extern crate std;\nuse std::collections::HashSet as Seen;\nfn seen() -> Seen<u32> { Seen::new() }\n"),
     |repo| repo.append("crates/sake-lint/src/lib.rs", "fn state() -> std::hash::RandomState { std::hash::RandomState::new() }\n"),
     |repo| repo.append("crates/sake/tests/reclaim.rs", "use std::collections::*;\n"),
     |repo| repo.append("fuzz/fuzz_targets/decode.rs", "fn hash() -> std::hash::DefaultHasher { std::hash::DefaultHasher::new() }\n"),
@@ -500,7 +521,7 @@ pub(crate) const DETERMINISM_BREAKS: [fn(&mut Repo); 5] = [
 pub(crate) const HOST_IO_BREAKS: [fn(&mut Repo); 16] = [
     |repo| repo.append(crate::rules::VM_RS, &["fn leak() { let _ = std::", "fs::read(\"x\"); }"].concat()),
     |repo| repo.append(crate::rules::VM_RS, &["use std::{f", "s, io};"].concat()),
-    |repo| repo.append("crates/sake-cpu/src/exec.rs", &["fn out() { let _ = std::io::std", "out(); }"].concat()),
+    |repo| repo.append("crates/sake-cpu/src/exec.rs", &["extern crate std;\nfn out() { let _ = std::io::std", "out(); }"].concat()),
     |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"build.rs\", \"src/host/native.rs\", \"src/main.rs\"]", "host_io = [\"build.rs\", \"src/main.rs\"]")),
     printing, aliased_std, extern_std, inside_macro, glob_io,
     path_query, foreign_import, wrapped_io, panic_hook, cpu_probe,
@@ -513,8 +534,8 @@ pub(crate) const HOST_IO_BREAKS: [fn(&mut Repo); 16] = [
 /// ARCH003 の壊し方。
 pub(crate) const REAL_TIME_BREAKS: [fn(&mut Repo); 5] = [
     |repo| repo.append("crates/sake/src/run.rs", &["fn now() { let _ = std::time::Ins", "tant::now(); }"].concat()),
-    |repo| repo.append("crates/sake/src/run.rs", &["use std::{ti", "me::Instant};"].concat()),
-    |repo| repo.append("crates/sake/src/run.rs", &["use std::{\n    collections::BTreeMap,\n    ti", "me::{Duration as D, Instant},\n};"].concat()),
+    |repo| repo.append("crates/sake/src/run.rs", &["mod leaked {\n    use std::{ti", "me::Instant};\n}\n"].concat()),
+    |repo| repo.append("crates/sake/src/run.rs", &["mod leaked {\n    use std::{\n        collections::BTreeMap,\n        ti", "me::{Duration as D, Instant},\n    };\n}\n"].concat()),
     |repo| repo.edit(ARCHITECTURE, |text| text.replace("real_time = [\"src/host/native.rs\"]", "real_time = [\"src/host/gone.rs\"]")),
     aliased_time,
 ];

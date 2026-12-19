@@ -57,7 +57,7 @@ pub const RULES: &[Rule] = &[
         about: "unsafe = false の component は unsafe を禁じた表を使い、unsafe を書かない",
         check: arch::unsafe_code,
         breaks: &[
-            |repo| repo.append("crates/sake/src/mem.rs", &["fn raw() { uns", "afe {} }"].concat()),
+            arch::unsafe_in_sake,
             |repo| repo.edit(CPU_MANIFEST, |text| text.replace("unsafe_code = \"forbid\"\n", "")),
             |repo| repo.edit(arch::ARCHITECTURE, |text| text.replacen("unsafe = false", "unsafe = \"maybe\"", 1)),
         ],
@@ -69,8 +69,8 @@ pub const RULES: &[Rule] = &[
         breaks: &[
             |repo| repo.edit(ROOT_MANIFEST, |text| replay::replace_rev(text, "branch = \"main\"")),
             |repo| repo.edit(ROOT_MANIFEST, |text| replay::replace_rev(text, "rev = \"d74ea60\"")),
-            |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
-            |repo| repo.edit(ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
+            |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { git = \"https://github.com/komodaru/kome\", rev = \"8aa77ae1144cef5ab691a4e8119f351137b1e283\" }")),
+            replay::mismatched_contract_revision,
         ],
     },
     replay::KOME_OBSERVE_RULE,
@@ -190,10 +190,10 @@ pub const RULES: &[Rule] = &[
         check: crate::user::no_bulk_copies,
         breaks: &[
             |repo| repo.edit(crate::user::WINDOW_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Window {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Window {")),
-            |repo| repo.append("crates/sake/src/win/user/api.rs", &["fn f(win: &Windows) { let _ = win.user.window(1)", ".cloned(); }"].concat()),
-            |repo| repo.edit(crate::user::DRAW_RS, |text| text.replace(&["layout", ".span("].concat(), "layout.band_span(")),
+            crate::user::cloned_window_use,
+            crate::user::whole_row_for_line,
             |repo| repo.edit(crate::user::PE_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Image {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Image {")),
-            |repo| repo.edit(crate::user::LOAD_RS, |text| text.replace("    image: Image,\n", "    image: &Image,\n")),
+            crate::user::image_by_reference,
         ],
     },
     Rule {
@@ -222,7 +222,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(ssa::DECODE_RS, |text| text.replace(&["prefixes.lock |", "| implicit"].concat(), "prefixes.lock")),
             |repo| repo.edit(ssa::LIFT_RS, |text| text.replace(&["inst.op, inst.atom", "icity, next"].concat(), "inst.op, Atomicity::Plain, next")),
             |repo| repo.edit(ssa::DEDUPE_RS, |text| text.replace(&["        if lock", "ed(k) {"].concat(), "        if false {")),
-            |repo| repo.edit(ssa::SMT_RS, |text| text.replace(&["(x.first, x.end, x.atom", "icity)"].concat(), "(x.first, x.end, x.first)")),
+            |repo| repo.edit(ssa::SMT_RS, |text| text.replace(&["(x.first, x.end, x.atom", "icity)"].concat(), "(x.first, x.end, sake_cpu::inst::Atomicity::Plain)").replace(&["(y.first, y.end, y.atom", "icity)"].concat(), "(y.first, y.end, sake_cpu::inst::Atomicity::Plain)")),
         ],
     },
     Rule {
@@ -240,7 +240,7 @@ pub const RULES: &[Rule] = &[
         about: "翻訳した実行と参照実行器の比較は、ホストから見えた全て (出力・画面・音・ファイル・開いたファイル) を比べる",
         check: jit::translated_sees_all,
         breaks: &[
-            |repo| repo.edit(jit::TRANSLATED_RS, |text| text.replace(&["(outcome, host.se", "en())"].concat(), "(outcome, host.seen().stdout)")),
+            jit::compared_little,
             |repo| repo.edit(jit::FAKE_RS, |text| text.replace(&["runs: _, ran, idle_aw", "aits: _ }"].concat(), "..}")),
         ],
     },

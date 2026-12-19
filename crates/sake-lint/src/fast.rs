@@ -151,7 +151,7 @@ fn reissued(repo: &mut Repo) {
 
 /// 自己試験: 別の所で集まりを発行する。
 fn issued_elsewhere(repo: &mut Repo) {
-    repo.edit("crates/sake/src/run.rs", |text| text.replacen("        let backings = match Backings::new(", "        let _ = kernel.code_pages(kome::PageSize::MIN);\n        let backings = match Backings::new(", 1));
+    repo.edit("crates/sake/src/run.rs", |text| text.replacen("        let backings = match Backings::new(", "        let _ = kernel.code_pages(kome::PageSize::new(4096).unwrap());\n        let backings = match Backings::new(", 1));
 }
 
 /// 規則: ブロックの速い道。

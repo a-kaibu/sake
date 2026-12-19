@@ -69,12 +69,21 @@ fn loose_on_intel(repo: &mut Repo) {
 
 /// 自己試験: 一命令の文脈に x87 の写しを値で持たせる。
 fn fpu_by_value(repo: &mut Repo) {
-    repo.edit(STEP, |text| text.replace(&["    fpu: &'a mut ", "Option<crate::fpu::Fpu>,"].concat(), "    fpu: Option<crate::fpu::Fpu>,"));
+    repo.edit(STEP, |text| {
+        text.replace(&["    fpu: &'a mut ", "Option<crate::fpu::Fpu>,"].concat(), "    fpu: Option<crate::fpu::Fpu>,")
+            .replace("fpu: &mut fpu", "fpu")
+    });
+    repo.edit("crates/sake-cpu/src/exec/x87/unmasked.rs", |text| text.replace("*self.fpu = Some(fpu);", "self.fpu = Some(fpu);"));
+    repo.edit("crates/sake-cpu/src/exec/sse/moves.rs", |text| text.replace("*self.fpu = Some(fpu);", "self.fpu = Some(fpu);"));
 }
 
 /// 自己試験: 一命令の文脈に SSE の写しを値で持たせる。
 fn sse_by_value(repo: &mut Repo) {
-    repo.edit(STEP, |text| text.replace(&["    sse: &'a mut ", "Option<crate::sse::Sse>,"].concat(), "    sse: Option<crate::sse::Sse>,"));
+    repo.edit(STEP, |text| {
+        text.replace(&["    sse: &'a mut ", "Option<crate::sse::Sse>,"].concat(), "    sse: Option<crate::sse::Sse>,")
+            .replace("sse: &mut sse", "sse")
+    });
+    repo.edit("crates/sake-cpu/src/exec/sse/moves.rs", |text| text.replace("*self.sse = Some(sse);", "self.sse = Some(sse);"));
 }
 
 /// 自己試験: 命令の大きさの上限を広げる。
@@ -134,7 +143,12 @@ fn unchecked_exit(repo: &mut Repo) {
 
 /// 自己試験: SIGFPE の飛ぶ先をプロセスで一つにする。
 fn shared_resume(repo: &mut Repo) {
-    repo.edit(HARNESS, |text| text.replace(&["    static RESUME: ", "std::cell::Cell<u64> = const { std::cell::Cell::new(0) };"].concat(), "    static SHARED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };"));
+    repo.edit(HARNESS, |text| {
+        text.replace(&["    static RESUME: ", "std::cell::Cell<u64> = const { std::cell::Cell::new(0) };\n"].concat(), "")
+            .replace("thread_local! {", "static RESUME: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);\n\nthread_local! {")
+            .replace("RESUME.get() as i64", "RESUME.load(std::sync::atomic::Ordering::Relaxed) as i64")
+            .replace("RESUME.set(at);", "RESUME.store(at, std::sync::atomic::Ordering::Relaxed);")
+    });
 }
 
 /// 自己試験: 隠していない例外の試験を消す。

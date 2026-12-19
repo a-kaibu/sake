@@ -57,7 +57,10 @@ pub(crate) const BREAKS: [fn(&mut Repo); 6] = [no_thread_tls, no_detach, direct_
 
 /// 自己試験: 作るスレッドに TLS を置かない。
 fn no_thread_tls(repo: &mut Repo) {
-    repo.edit(THREADS, |text| text.replace(&["Some(dir) => match self.thread_tls(env, dir, ", "teb)? {"].concat(), "Some(_) => match Ok::<_, Resource>(None) {"));
+    repo.edit(THREADS, |text| {
+        text.replace(&["Some(dir) => match self.thread_tls(env, dir, ", "teb)? {"].concat(), "Some(_) => match Ok::<(Va, u32), Resource>((teb, 0)) {")
+            .replacen("                Ok(block) => Some(block),", "                Ok(_) => None,", 1)
+    });
 }
 
 /// 自己試験: 終えるスレッドを DETACH で知らせない。

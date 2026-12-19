@@ -230,7 +230,7 @@ fn dyn_tuples(repo: &mut Repo) {
 /// 自己試験: 測った表の行を、条件付きの腕で写す。
 fn guarded(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user/frame.rs", |text| {
-        format!("{text}\nfn broken(index: i32) -> Option<Metric> {{\n    match MEASURED_METRICS.first() {{\n        Some(metric) if metric.first <= index => Some(*metric),\n        Some(metric) if metric.last >= index => *metric,\n        _ => None,\n    }}\n}}\n")
+        format!("{text}\nfn broken(index: i32) -> Option<Metric> {{\n    Some(match MEASURED_METRICS.first() {{\n        Some(metric) if metric.first <= index => *metric,\n        Some(metric) if metric.last >= index => *metric,\n        _ => return None,\n    }})\n}}\n")
     });
 }
 

@@ -36,7 +36,7 @@ pub fn accel_shared(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 読むたびに新しいハンドルを作る。
 pub(crate) fn fresh_handles(repo: &mut Repo) {
-    repo.edit(ACCEL, |text| text.replacen(SHARED, "None::<&u32>.into_iter().next().map(|_| (module, key.clone()))", 1));
+    repo.edit(ACCEL, |text| text.replacen(SHARED, "None::<&u32>", 1));
 }
 
 /// 自己試験: 終わりの印を残す。

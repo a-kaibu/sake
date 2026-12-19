@@ -54,4 +54,5 @@ pub(crate) fn public_outgoing(repo: &mut Repo) {
 /// 自己試験: Env を別の所へ移す。
 pub(crate) fn moved_env(repo: &mut Repo) {
     repo.edit(ENV_RS, |text| text.replacen("pub struct Env<'a> {", "pub struct Lent<'a> {", 1));
+    repo.append(ENV_RS, "/// 環境の別名。\npub type Env<'a> = Lent<'a>;\n");
 }

@@ -45,7 +45,10 @@ pub(crate) const RULE: Rule = Rule { id: "sse-tier", about: "最適化の段の 
 
 /// 自己試験: 丸めを 0 への切り捨てにした MXCSR でも自ら計算する。
 fn other_mxcsr(repo: &mut Repo) {
-    repo.edit(FLOAT, |text| text.replace(&["pub(crate) const FAST_MXCSR: u32 = ", "0x1FA0;"].concat(), "pub(crate) const FAST_MXCSR: u32 = 0x7FA0;"));
+    repo.edit(FLOAT, |text| {
+        text.replace(&["pub(crate) const FAST_MXCSR: u32 = ", "0x1FA0;"].concat(), "pub(crate) const FAST_MXCSR: u32 = 0x7FA0;")
+            .replace(&["const _: () = assert!(FAST_MXCSR & !0x20 == ", "sake_cpu::sse::MXCSR_INIT, \"電源投入の値に PE を足したもの\");\n"].concat(), "")
+    });
 }
 
 /// 自己試験: 電源投入の値との確かめを外す。
@@ -80,5 +83,17 @@ fn unsynced(repo: &mut Repo) {
 
 /// 自己試験: ブロックに wasmi の Instance を持たせ、呼び出しの度に run を引く。
 fn looked_up(repo: &mut Repo) {
-    repo.edit(WASMI, |text| text.replace(&["pub struct Block(", "TypedFunc<i64, i32>);"].concat(), "pub struct Block(wasmi::Instance);"));
+    repo.edit(WASMI, |text| {
+        text.replace(&["pub struct Block(", "TypedFunc<i64, i32>);"].concat(), "pub struct Block(wasmi::Instance);")
+            .replace("        let run = instance.get_typed_func::<i64, i32>(&shared.store, \"run\")?;\n", "")
+            .replace("        Ok(Block(run))", "        Ok(Block(instance))")
+            .replace(
+                "        self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Val(*module.0.func()))).map_err(|error| Failure::Wasmi(Error::from(error)))?;",
+                "        let typed = module.0.get_typed_func::<i64, i32>(&shared.store, \"run\")?;\n        self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Val(*typed.func()))).map_err(|error| Failure::Wasmi(Error::from(error)))?;",
+            )
+            .replace(
+                "            module.0.call_resumable(&mut shared.store, i64::try_from(run.budget).unwrap_or(i64::MAX))?",
+                "            module.0.get_typed_func::<i64, i32>(&shared.store, \"run\")?.call_resumable(&mut shared.store, i64::try_from(run.budget).unwrap_or(i64::MAX))?",
+            )
+    });
 }

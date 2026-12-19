@@ -32,12 +32,17 @@ pub fn co_init_per_thread(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: プロセスで一つの回数にする。
 pub(crate) fn process_count(repo: &mut Repo) {
-    repo.edit(OLE32, |text| text.replacen(TABLE, "counts: BTreeMap<(), u32>,", 1));
+    repo.edit(OLE32, |text| {
+        text.replacen(TABLE, "counts: BTreeMap<(), u32>,", 1)
+            .replace(".counts.get(&at.thread)", ".counts.get(&())")
+            .replace(".counts.insert(at.thread,", ".counts.insert((),")
+            .replace(".counts.remove(&at.thread)", ".counts.remove(&())")
+    });
 }
 
 /// 自己試験: 別の鍵で引く。
 pub(crate) fn other_thread(repo: &mut Repo) {
-    repo.edit(OLE32, |text| text.replacen(".counts.get(&at.thread)", ".counts.get(&ThreadId::default())", 1));
+    repo.edit(OLE32, |text| text.replacen(".counts.get(&at.thread)", ".counts.get(win.threads.keys().next().unwrap_or(&at.thread))", 1));
 }
 
 /// 規則。

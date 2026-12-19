@@ -137,15 +137,46 @@ pub fn jit_tier(repo: &Repo, report: &mut Report) {
 
 /// 入口の値に見える値を、繰り返しが変える欄でも書き戻さない。
 /// 最適化の段の規則の自己試験の壊し方。
-pub(crate) const TIER_BREAKS: [fn(&mut Repo); 3] = [tier_calls_helper, |repo| repo.remove(TIER), unkept_writeback];
+pub(crate) const TIER_BREAKS: [fn(&mut Repo); 3] = [
+    tier_calls_helper,
+    |repo| {
+        let tier = repo.text(TIER).to_owned();
+        repo.remove(TIER);
+        repo.edit("crates/sake-wasm/src/tier/mod.rs", |_| tier);
+    },
+    unkept_writeback,
+];
 
 /// 自己試験: 最適化の段が演算の import を呼ぶ。
 fn tier_calls_helper(repo: &mut Repo) {
-    repo.append(TIER, "fn add(t: &mut Tier<'_>) { t.op(Instruction::Call(Import::Add.index())); }");
+    repo.append(TIER, "fn add(t: &mut Tier<'_>) { t.op(Instruction::Call(abi::Import::Add.index())); }");
 }
 
 pub(crate) fn unkept_writeback(repo: &mut Repo) {
     repo.edit(TIER, |text| text.replace(&["if !(self.kept(index) && self.entry_", "value(index, value)) {"].concat(), "if !self.entry_value(index, value) {"));
+}
+
+/// 自己試験: 見えた出力だけを比べる。
+pub(crate) fn compared_little(repo: &mut Repo) {
+    repo.edit(TRANSLATED_RS, |text| {
+        text.replace(
+            &["(outcome, host.se", "en())"].concat(),
+            "{
+        let mut seen = host.seen();
+        seen.files.clear();
+        seen.directories.clear();
+        seen.open.clear();
+        seen.outputs.clear();
+        seen.rings.clear();
+        seen.inputs.clear();
+        seen.waiting = 0;
+        seen.submitted = 0;
+        seen.cancels = 0;
+        seen.ran = 0;
+        (outcome, seen)
+    }",
+        )
+    });
 }
 
 /// 翻訳の置き場。

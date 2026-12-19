@@ -357,18 +357,21 @@ pub fn dup(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// 写した関数を integration test としてコンパイルできるようにする前置き。
+const TEST_PRELUDE: &str = "//! 重複の検出の自己試験が足す、写した関数の試験。\n\nuse proptest::prelude::*;\nuse sake_testkit::synth::{Arg, Call, Name};\n\nfn call(function: &'static str, args: &[Arg]) -> Call {\n    Call { function, args: args.to_vec() }\n}\n\n";
+
 /// 自己試験: 関数を名前だけ変えて写す。
 pub(crate) fn copied_function(repo: &mut Repo) {
     let source = repo.text(crate::evidence::GATE_RS).to_owned();
     let body = function_text(&source, "fn lifecycles()");
-    repo.append("crates/sake/tests/copied.rs", &body.replace("fn lifecycles()", "fn lifecycles_again()"));
+    repo.append("crates/sake/tests/copied.rs", &format!("{TEST_PRELUDE}{}", body.replace("fn lifecycles()", "fn lifecycles_again()")));
 }
 
 /// 自己試験: 関数を局所の名前だけ変えて写す。
 pub(crate) fn renamed_function(repo: &mut Repo) {
     let source = repo.text(crate::evidence::GATE_RS).to_owned();
     let body = function_text(&source, "fn lifecycles()").replace("fn lifecycles()", "fn other_lifecycles()").replace("calls", "list").replace("handle", "made");
-    repo.append("crates/sake/tests/renamed.rs", &body);
+    repo.append("crates/sake/tests/renamed.rs", &format!("{TEST_PRELUDE}{body}"));
 }
 
 /// 自己試験: 表を写す。

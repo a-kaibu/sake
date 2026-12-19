@@ -138,7 +138,7 @@ pub(crate) fn by_first_block(repo: &mut Repo) {
     repo.edit(DISPATCH_RS, |text| {
         text.replace(
             &["self.stats.optimized_steps = self.stats.optimized_steps.saturating_add(called.optimized", "_steps);"].concat(),
-            "if entry_tier_was_optimized {\n                self.stats.optimized_steps = self.stats.optimized_steps.saturating_add(called.steps);\n            }",
+            "if stage == Stage::Optimized {\n                self.stats.optimized_steps = self.stats.optimized_steps.saturating_add(called.steps);\n            }",
         )
     });
 }

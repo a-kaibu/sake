@@ -86,22 +86,47 @@ fn repeated_guard(node: &ExprMatch) -> bool {
 }
 
 const FIELD: &str = "
-fn sample(b: &Buffer) -> u64 {
-    match b.playing {
-        Some(play)
-            if b.active => b.advance(play).saturating_sub(1),
-        _ => 0,
+mod flux_field {
+    struct Buffer {
+        playing: Option<u64>,
+        active: bool,
+    }
+
+    impl Buffer {
+        fn advance(&self, play: u64) -> u64 {
+            play
+        }
+    }
+
+    fn sample(b: &Buffer) -> u64 {
+        match b.playing {
+            Some(play)
+                if b.active => b.advance(play).saturating_sub(1),
+            _ => 0,
+        }
     }
 }
 ";
 
 const VARIANTS: &str = "
-fn sample(brush: Brush, mono: bool) {
-    match brush {
-        Brush::Solid(c) if mono => checker(c),
-        Brush::Solid(c) => solid(c),
-        Brush::Dib(..) if mono => reject(),
-        Brush::Dib(colors) => pattern(colors),
+mod flux_variants {
+    enum Brush {
+        Solid(u32),
+        Dib(u32),
+    }
+
+    fn checker(_: u32) {}
+    fn solid(_: u32) {}
+    fn reject() {}
+    fn pattern(_: u32) {}
+
+    fn sample(brush: Brush, mono: bool) {
+        match brush {
+            Brush::Solid(c) if mono => checker(c),
+            Brush::Solid(c) => solid(c),
+            Brush::Dib(..) if mono => reject(),
+            Brush::Dib(colors) => pattern(colors),
+        }
     }
 }
 ";

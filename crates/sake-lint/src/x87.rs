@@ -49,7 +49,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 11] = [extended_threads, unset, swallow
 
 /// 自己試験: 命令ごとに CPU の全体を写す。
 fn whole_copy(repo: &mut Repo) {
-    repo.edit(STEP, |text| text.replace(&["let mut next = ", "cpu.regs;"].concat(), "let mut next = *cpu;"));
+    repo.edit(STEP, |text| text.replace(&["let mut next = ", "cpu.regs;"].concat(), "let whole = *cpu;\n    let mut next = whole.regs;"));
 }
 
 /// 自己試験: x87 の実行を毎命令の道に入れる。

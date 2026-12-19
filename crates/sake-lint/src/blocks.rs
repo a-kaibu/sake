@@ -68,9 +68,10 @@ pub(crate) fn plain_is_blocks(repo: &mut Repo) {
 /// 自己試験: 速い経路が領域に番地を尋ねる。
 pub(crate) fn fast_asks_region(repo: &mut Repo) {
     repo.edit(MEM_RS, |text| text.replacen("        let region = self.blocks?;", "        let region = self.blocks.map(|_| self.region.base())?;", 1));
+    repo.append(MEM_RS, "trait RegionBase {\n    fn base(&self) -> u32 { 0 }\n}\nimpl<T: Region + ?Sized> RegionBase for T {}\n");
 }
 
 /// 自己試験: 参照実行器が番地を渡す。
 pub(crate) fn reference_gives_blocks(repo: &mut Repo) {
-    repo.edit(EXECUTOR_RS, |text| text.replacen("    fn blocks(_: &VecRegion) -> Option<u32> {\n        None\n    }", "    fn blocks(region: &VecRegion) -> Option<u32> {\n        Some(region.len())\n    }", 1));
+    repo.edit(EXECUTOR_RS, |text| text.replacen("    fn blocks(_: &VecRegion) -> Option<u32> {\n        None\n    }", "    fn blocks(_: &VecRegion) -> Option<u32> {\n        Some(0)\n    }", 1));
 }

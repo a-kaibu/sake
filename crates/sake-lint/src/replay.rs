@@ -135,6 +135,26 @@ pub(crate) fn no_crt_sources(repo: &mut Repo) {
     repo.edit(BUILD_RS, |text| text.replace(&["walk(&guest.join(\"cr", "t\"), &mut files)?;"].concat(), ""));
 }
 
+/// 壊し方: kome-contract だけを、kome とは別の確かにある revision に固定する。
+pub(crate) fn mismatched_contract_revision(repo: &mut Repo) {
+    let kome = "8aa77ae1144cef5ab691a4e8119f351137b1e283";
+    let other = "f0e5c3befae2097066db72150c975c25b156f9d6";
+    repo.edit(ROOT_MANIFEST, |text| {
+        text.replacen(&format!("kome-contract = {{ git = \"https://github.com/komodaru/kome\", rev = \"{kome}\" }}"), &format!("kome-contract = {{ git = \"https://github.com/komodaru/kome\", rev = \"{other}\" }}"), 1)
+    });
+    repo.edit("Cargo.lock", |text| {
+        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        if let Some(at) = lines.iter().position(|line| line == "name = \"kome-contract\"")
+            && let Some(source) = lines.get_mut(at.saturating_add(2))
+        {
+            *source = source.replace(kome, other);
+        }
+        let mut out = lines.join("\n");
+        out.push('\n');
+        out
+    });
+}
+
 /// 自己試験の道具: ルートのマニフェストの kome の `rev = ".."` を `with` に置き換える。
 pub(crate) fn replace_rev(text: &str, with: &str) -> String {
     text.lines()
