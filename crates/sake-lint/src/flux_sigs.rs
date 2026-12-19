@@ -31,6 +31,8 @@ const INTEGERS: [&str; 12] = ["u8", "u16", "u32", "u64", "u128", "usize", "i8", 
 /// 関数の注釈の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Signed {
+    /// 整数も切れ端・配列も受けず返さない (篩型で絞る値が無いので注釈を求めない)。
+    Exempt,
     /// 注釈が無い。
     No,
     /// 整数を受けるか返すのに、注釈が何も絞らない (`{..}`・`[..]`・`requires`・`ensures` が無く、文書に「篩型で絞らない: 理由」も無い)。
@@ -41,11 +43,14 @@ pub(crate) enum Signed {
 
 /// 関数の注釈の状態を読む。
 fn signed(sig: &syn::Signature, attrs: &[syn::Attribute]) -> Signed {
+    let types = quote::ToTokens::to_token_stream(sig).to_string();
+    let integer = types.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| INTEGERS.contains(&word));
+    if !integer && !types.contains('[') {
+        return Signed::Exempt;
+    }
     let Some(attr) = attrs.iter().find(|attr| is_flux_sig(attr)) else { return Signed::No };
     // 属性の括弧 (`#[..]`) は数えず、中身だけを読む。
     let written = attr.meta.require_list().map(|list| list.tokens.to_string()).unwrap_or_default();
-    let types = quote::ToTokens::to_token_stream(sig).to_string();
-    let integer = types.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| INTEGERS.contains(&word));
     let refines = written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
     if integer && !refines && !explains_bare(attrs) { Signed::Bare } else { Signed::Yes }
 }
@@ -214,7 +219,7 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
     let mut unsigned: BTreeSet<(&str, &str)> = BTreeSet::new();
     for (path, name, line, signed) in &all {
         match signed {
-            Signed::Yes => continue,
+            Signed::Yes | Signed::Exempt => continue,
             Signed::Bare => {
                 report.add(path, *line, format!("`{name}` の篩型の注釈が整数を何も絞らない (値の範囲・関係を {{v: ..}} や requires で書くか、どの値もありうるなら文書に「{BARE_REASON} 理由」の行を書く)"));
                 continue;
@@ -266,7 +271,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 4] = [unsigned_function, stale_row, dro
 pub(crate) const RULE: Rule = Rule {
     id: "flux-signed",
     kind: crate::Kind::Ledger,
-    about: "製品の crate の全ての関数が篩型の注釈 (flux_rs::sig・spec) を持ち、無いものは減る一方の docs/flux-pending.txt に載るものだけ",
+    about: "製品の crate の、整数か切れ端・配列を受けるか返す全ての関数が篩型の注釈 (flux_rs::sig・spec) を持ち、無いものは減る一方の docs/flux-pending.txt に載るものだけ",
     check: flux_signed,
     breaks: &BREAKS,
 };
@@ -284,6 +289,7 @@ impl A { fn new() {} }
 impl core::fmt::Display for A { fn fmt(&self) {} }
 impl From<u8> for A<u8> { fn from(_: u8) -> Self { A } }
 trait T { fn need(&self); }
+fn slots(table: &[Slot]) -> Option<&Slot> { table.first() }
 #[cfg(test)]
 mod tests { fn helper() {} }
 #[test]
@@ -297,6 +303,6 @@ fn explained(a: u8) -> u8 { a }
         let mut functions = Functions::default();
         functions.visit_file(&file);
         let names: Vec<(&str, Signed)> = functions.found.iter().map(|(name, _, signed)| (name.as_str(), *signed)).collect();
-        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::No), ("A::new", Signed::No), ("<A as Display>::fmt", Signed::No), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes)]);
+        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes)]);
     }
 }
