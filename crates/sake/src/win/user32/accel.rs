@@ -184,14 +184,13 @@ fn load_accelerators_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Re
 /// アクセラレータの表の行を写す。
 ///
 /// # 契約
-/// - 拒む: 読み込んだ表でないハンドル、NULL の入れ物と 0 でない数、入れ物と 0 以下の数、書けない入れ物は `Unsupported`
-/// - 後: 入れ物が NULL なら行の数を返す。他は min(数, 行の数) の行を ACCEL の形で書いて (fVirt の後の詰め物は書かない) その数を返す。どちらも最後のエラーは変えない @test(sake::guests accel::the_default_host_matches_windows)
+/// - 拒む: 読み込んだ表でないハンドル、NULL の入れ物と 0 でない数、入れ物と 0 以下の数は `Unsupported`
+/// - 後: 入れ物が NULL なら行の数を返す。他は min(数, 行の数) の行を ACCEL の形で書いて (fVirt の後の詰め物は書かない) その数を返す。書けない入れ物は 0 と ERROR_NOACCESS。どちらも最後のエラーは変えない @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, [table, entries, count]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "CopyAcceleratorTableA";
-    let (user, core, env) = ctx.parts();
-    let rows = user.accels.rows(table).ok_or(unsupported(API, User32Case::NotLoadedAccelerator))?;
+    let rows = ctx.dll().accels.rows(table).ok_or(unsupported(API, User32Case::NotLoadedAccelerator))?;
     let total = u32::try_from(rows.len()).map_err(|_| unsupported(API, User32Case::RowCount))?;
     if entries == 0 {
         if count != 0 {
@@ -199,23 +198,26 @@ fn copy_accelerator_table_a(ctx: &mut Ctx<'_, '_, User>, [table, entries, count]
         }
         return Ok(Reply::Return(total));
     }
-    let room = i32::from_ne_bytes(count.to_ne_bytes());
+    let room = count.cast_signed();
     let Some(room) = u32::try_from(room).ok().filter(|room| *room > 0) else {
         return Err(unsupported(API, User32Case::BufferNonPositiveCount));
     };
     let written = room.min(total);
+    let rows: Vec<Row> = rows.iter().take(crate::guest::host_len(written)).copied().collect();
     // 詰め物のバイト (fVirt の次) は測っていないので書かない。
-    let mut at = entries;
-    for row in rows.iter().take(crate::guest::host_len(written)) {
+    let mut cursor = entries;
+    for row in rows {
         let mut tail = [0u8; 4];
         let (key, cmd) = tail.split_at_mut(2);
         key.copy_from_slice(&row.key.to_le_bytes());
         cmd.copy_from_slice(&row.cmd.to_le_bytes());
-        let wrote = abi::write_bytes(core.process, env, Va::new(at), &[row.flags]).and_then(|()| abi::write_bytes(core.process, env, Va::new(at.wrapping_add(2)), &tail)).or_fault()?;
+        let wrote = abi::write_bytes(ctx.process(), ctx.env(), Va::new(cursor), &[row.flags]).and_then(|()| abi::write_bytes(ctx.process(), ctx.env(), Va::new(cursor.wrapping_add(2)), &tail)).or_fault()?;
+        // 実機は書けない入れ物を access violation ではなく 0 と ERROR_NOACCESS とする
+        // (membad プローブの cacc.badbuf — 検査のある珍しい API)。
         if wrote.is_err() {
-            return Err(unsupported(API, User32Case::UnwritableBuffer));
+            return ctx.fail(WinError::NOACCESS, 0);
         }
-        at = at.wrapping_add(ACCEL_ROW_U32);
+        cursor = cursor.wrapping_add(ACCEL_ROW_U32);
     }
     Ok(Reply::Return(written))
 }

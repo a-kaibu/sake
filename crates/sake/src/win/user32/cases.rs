@@ -271,7 +271,6 @@ cases! {
         UnreadableStructOut = "読めない構造の出力先",
         UnreadableTableResource = "読めない表の資源",
         UnreadableWritableMemory = "読めない・書けないメモリ",
-        UnwritableBuffer = "書けない入れ物",
         UnwritableOut = "書けない出力先",
         UnwritablePlace = "書けない場所",
         UnwritableProcessIdOut = "書けないプロセスの番号の出力",
