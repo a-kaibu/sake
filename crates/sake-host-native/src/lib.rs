@@ -470,7 +470,7 @@ pub struct ProgramFiles {
 /// - 失敗: 何も変えない @test(a_program_is_read_with_the_dlls_beside_it)
 pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
     let image = fs::read(exe).map_err(|error| format!("{}: {error}", exe.display()))?;
-    let dir = exe.parent().map(PathBuf::from).unwrap_or_default();
+    let dir = exe.parent().map_or_default(PathBuf::from);
     let dir = if dir.as_os_str().is_empty() { PathBuf::from(".") } else { dir };
     let entries = fs::read_dir(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     let mut libraries = Vec::new();
@@ -482,7 +482,7 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
         }
     }
     libraries.sort();
-    let file = exe.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let file = exe.file_name().map_or_default(|name| name.to_string_lossy().into_owned());
     Ok(ProgramFiles { image, libraries, file })
 }
 
@@ -543,7 +543,7 @@ mod tests {
         odd.file = "ゲーム?.com".to_owned();
         assert!(odd.with(|_| ()).unwrap_err().contains("制御文字"));
         // ASCII でない名前は受ける。
-        let mut japanese = files.clone();
+        let mut japanese = files;
         japanese.file = "ゲーム.com".to_owned();
         assert_eq!(japanese.with(|program| program.exe.len()).unwrap(), 5);
     }

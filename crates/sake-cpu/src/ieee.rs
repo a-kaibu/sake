@@ -317,7 +317,7 @@ fn finish(format: &Format, mode: Mode, negative: bool, exponent: i32, significan
 /// # 契約
 /// - 拒む: どちらも NaN でなければ `None`
 /// - 後: 一つ目が NaN なら一つ目、そうでなければ二つ目を静かにしたビットと、信号を出す NaN があれば無効な演算 @test(ieee_arithmetic_matches_the_reference_cases)
-fn nans(format: &Format, a: u64, x: Unpacked, b: u64, y: Unpacked) -> Option<Ieee> {
+const fn nans(format: &Format, a: u64, x: Unpacked, b: u64, y: Unpacked) -> Option<Ieee> {
     let signaling = matches!(x.operand, Operand::Nan(true)) || matches!(y.operand, Operand::Nan(true));
     let raised = if signaling { Exceptions::INVALID } else { Exceptions::NONE };
     match (x.operand, y.operand) {
@@ -357,7 +357,7 @@ fn pair(size: Size, a: u64, b: u64, mode: Mode, flip: bool, body: impl FnOnce(&F
 ///
 /// # 契約
 /// - 後: `result` が無効な演算か 0 による除算を含めば `result`、そうでなければ例外に `denormal` を足したもの
-fn with_denormals(result: Ieee, denormal: Exceptions) -> Ieee {
+const fn with_denormals(result: Ieee, denormal: Exceptions) -> Ieee {
     if result.raised.contains(Exceptions::INVALID) || result.raised.contains(Exceptions::ZERO_DIVIDE) {
         result
     } else {
@@ -527,10 +527,9 @@ pub fn compare(size: Size, a: u64, b: u64, signaling: bool, daz: bool) -> (Optio
     }
     let key = |value: Unpacked| -> (i8, i32, u64) {
         match value.operand {
-            Operand::Zero => (0, 0, 0),
             Operand::Infinity => (if value.negative { -2 } else { 2 }, 0, 0),
             Operand::Finite(exponent, sig) => (if value.negative { -1 } else { 1 }, exponent, sig),
-            Operand::Nan(_) => (0, 0, 0),
+            Operand::Zero | Operand::Nan(_) => (0, 0, 0),
         }
     };
     let (sx, ex, mx) = key(x);

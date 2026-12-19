@@ -253,7 +253,8 @@ pub(crate) fn no_bench_job(repo: &mut Repo) {
 
 /// 自己試験: JIT の予算が消える。
 pub(crate) fn no_jit_budget(repo: &mut Repo) {
-    repo.edit(BUDGET, |text| text.lines().filter(|line| !line.trim_start().starts_with("\"jit\": {")).map(|line| format!("{line}\n")).collect());
+    repo.edit(BUDGET, |text| text.lines().filter(|line| !line.trim_start().starts_with("\"jit\": {")).flat_map(|line| [line, "
+"]).collect());
 }
 
 /// 自己試験: 記憶の値を最後の回からとる。

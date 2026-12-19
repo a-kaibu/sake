@@ -221,7 +221,7 @@ impl Desktop {
     /// # 契約
     /// - 後: 前より一つ大きい通し番号 (入力の順を決める)
     /// - 変える: self.serial
-    fn take_serial(&mut self) -> u64 {
+    const fn take_serial(&mut self) -> u64 {
         self.serial = self.serial.wrapping_add(1);
         self.serial
     }
@@ -526,7 +526,7 @@ fn key(user: &mut User, process: ProcessId, env: &mut Env<'_>, vk: Vk, scan: Sca
 ///
 /// # 契約
 /// - 後: Z 順の変化の WINDOWPOS の段の引数
-fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
+const fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
     Param::Pos(WindowPos { hwnd, after: 0, rect, flags })
 }
 

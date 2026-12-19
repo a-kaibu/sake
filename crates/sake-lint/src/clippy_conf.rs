@@ -64,7 +64,8 @@ pub fn clippy_disallowed(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 順序の変わる入れ物の禁止が消える。
 fn hash_map_allowed(repo: &mut Repo) {
-    repo.edit(CLIPPY, |text| text.lines().filter(|line| !line.contains("\"std::collections::HashMap\"")).map(|line| format!("{line}\n")).collect());
+    repo.edit(CLIPPY, |text| text.lines().filter(|line| !line.contains("\"std::collections::HashMap\"")).flat_map(|line| [line, "
+"]).collect());
 }
 
 /// 自己試験: kome の保持を確かめない読み取りの禁止が消える。

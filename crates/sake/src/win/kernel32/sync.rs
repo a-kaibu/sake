@@ -71,7 +71,7 @@ impl Section {
     ///
     /// # 契約
     /// - 後: ゲストの LockCount の欄の値 (待つスレッドの数の補数を 2 ビット上げ、起こしていなければビット 1、持ち主が無ければビット 0)
-    fn lock_count(&self) -> u32 {
+    const fn lock_count(&self) -> u32 {
         let unlocked = if self.owner.is_none() { UNLOCKED_BIT } else { 0 };
         let none_woken = if self.woken { 0 } else { NONE_WOKEN_BIT };
         ((!self.waiters) << 2) | none_woken | unlocked

@@ -69,7 +69,7 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
         let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
         let mut verts = Vec::new();
         for chunk in bytes.as_chunks::<4>().0.chunks(usize::try_from(stride).unwrap_or(1) / 4) {
-            let bits = |index: usize| chunk.get(index).copied().map(u32::from_le_bytes).unwrap_or(0);
+            let bits = |index: usize| chunk.get(index).copied().map_or(0, u32::from_le_bytes);
             let diffuse_at = 4usize;
             let specular_at = diffuse_at.saturating_add(usize::from(fvf & 0x40 != 0));
             let uv_at = specular_at.saturating_add(usize::from(fvf & 0x80 != 0));
@@ -187,13 +187,13 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     let has_diffuse = fvf & 0x40 != 0;
     let tex_pairs = fvf.checked_shr(8).unwrap_or(0) & 0x0f;
     for chunk in bytes.as_chunks::<4>().0.chunks(usize::try_from(stride).unwrap_or(1) / 4) {
-        let bits = |index: usize| chunk.get(index).copied().map(u32::from_le_bytes).unwrap_or(0);
+        let bits = |index: usize| chunk.get(index).copied().map_or(0, u32::from_le_bytes);
         let normal_skip = if fvf & 0x10 != 0 { 3usize } else { 0 };
         let diffuse_at = 3usize.saturating_add(normal_skip);
-        let specular_skip = if fvf & 0x80 != 0 { 1usize } else { 0 };
-        let uv_at = diffuse_at.saturating_add(if has_diffuse { 1 } else { 0 }).saturating_add(specular_skip);
+        let specular_skip = usize::from(fvf & 0x80 != 0);
+        let uv_at = diffuse_at.saturating_add(usize::from(has_diffuse)).saturating_add(specular_skip);
         let color = if has_diffuse { bits(diffuse_at) } else { 0xffff_ffff };
-        let specular_at = diffuse_at.saturating_add(if has_diffuse { 1 } else { 0 });
+        let specular_at = diffuse_at.saturating_add(usize::from(has_diffuse));
         let specular = if fvf & 0x80 != 0 { bits(specular_at) } else { 0 };
         let has_normal = fvf & 0x10 != 0;
         raw_verts.push(XyzVertex { x: bits(0), y: bits(1), z: bits(2), nx: if has_normal { bits(3) } else { 0 }, ny: if has_normal { bits(4) } else { 0 }, nz: if has_normal { bits(5) } else { 0 }, color, fog: specular.checked_shr(24).unwrap_or(0) & 0xff, tu: if tex_pairs > 0 { bits(uv_at) } else { 0 }, tv: if tex_pairs > 0 { bits(uv_at.saturating_add(1)) } else { 0 } });
@@ -233,7 +233,7 @@ pub(super) fn xyz_transform(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u
 /// - 後: 値の等しい f32
 /// - 変える: なし
 fn small_f32(value: u32) -> f32 {
-    u16::try_from(value).map(f32::from).unwrap_or(0.0)
+    u16::try_from(value).map_or(0.0, f32::from)
 }
 
 /// 3x3 の逆行列 — 余因子の展開で、各演算は単精度で丸める。行列は行優先の 9 個。
@@ -545,7 +545,7 @@ pub(in crate::win::ddraw) fn set_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx,
 pub(in crate::win::ddraw) fn get_light(ctx: &mut Ctx<'_, '_, Ddraw>, (this, idx, data): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetLight";
     let dev = device7(ctx.dll(), API, this)?;
-    let found = dev.lights.iter().find(|(number, _, _)| *number == idx).map(|(_, bits, _)| *bits).unwrap_or([0u32; 26]);
+    let found = dev.lights.iter().find(|(number, _, _)| *number == idx).map_or([0u32; 26], |(_, bits, _)| *bits);
     let mut bytes = Vec::with_capacity(104);
     for bits in found {
         bytes.extend_from_slice(&bits.to_le_bytes());
@@ -613,7 +613,7 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddr
         combine(2, 1.0, 0.0),  // 前: z >= 0
         combine(2, -1.0, 1.0), // 奥: w - z >= 0
     ];
-    let n = usize::try_from(count).unwrap_or(0);
+    let n = crate::guest::host_len(count);
     let cbytes = read_in(ctx, API, centers, count.checked_mul(12).unwrap_or(0))?;
     let rbytes = read_in(ctx, API, radii, count.checked_mul(4).unwrap_or(0))?;
     let mut results = Vec::new();

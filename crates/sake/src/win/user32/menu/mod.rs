@@ -153,10 +153,14 @@ impl Bar {
     /// # 契約
     /// - 後: [`BAR_BASE`] に、並べていれば [`BAR_LAID_OUT`]、非活性で描いていれば [`BAR_INACTIVE`] を足したもの @test(sake::guests menuicon::the_default_host_matches_windows)
     #[must_use]
-    pub fn flags(self) -> u32 {
+    pub const fn flags(self) -> u32 {
         BAR_BASE | if self.laid_out { BAR_LAID_OUT } else { 0 } | if self.inactive { BAR_INACTIVE } else { 0 }
     }
 }
+
+/// そのハンドルはメニューでない (メニューを問う操作が拒んだ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotMenu;
 
 /// メニューの集まり。
 #[derive(Debug, Default)]
@@ -195,34 +199,32 @@ impl Menus {
     /// メニュー `handle` の位置 `position` の項目の行き先。
     ///
     /// # 契約
-    /// - 拒む: メニューでないハンドルは `None`
-    /// - 後: メニューなら、範囲の中の位置の項目の行き先か、範囲の外 (負の位置も) の `None` @test(sake::guests menu::the_default_host_matches_windows)
-    #[must_use]
-    pub fn target(&self, handle: u32, position: u32) -> Option<Option<Target>> {
-        let menu = self.menus.get(&handle)?;
-        Some(usize::try_from(position.cast_signed()).ok().and_then(|index| menu.items.get(index)).map(|item| item.target))
+    /// - 拒む: メニューでないハンドルは `NotMenu`
+    /// - 後: 範囲の中の位置の項目の行き先か、範囲の外 (負の位置も) の `None` @test(sake::guests menu::the_default_host_matches_windows)
+    pub fn target(&self, handle: u32, position: u32) -> Result<Option<Target>, NotMenu> {
+        let menu = self.menus.get(&handle).ok_or(NotMenu)?;
+        Ok(usize::try_from(position.cast_signed()).ok().and_then(|index| menu.items.get(index)).map(|item| item.target))
     }
 
     /// メニュー `handle` から番号 `id` の項目を探す (MF_BYCOMMAND)。位置の順に見て、サブメニューの項目はその中を先に
     /// 探す (guest/menustate.golden の dup の行: ポップアップの中の項目が、後の最上段の同じ番号の項目より先)。
     ///
     /// # 契約
-    /// - 拒む: メニューでないハンドルは `None`
-    /// - 後: 見つかれば項目を持つメニューのハンドルと位置、無ければ `Some(None)` @test(sake::guests menustate::the_default_host_matches_windows)
-    #[must_use]
-    pub fn find_command(&self, handle: u32, id: u16) -> Option<Option<(u32, usize)>> {
-        self.menus.get(&handle)?;
+    /// - 拒む: メニューでないハンドルは `NotMenu`
+    /// - 後: 見つかれば項目を持つメニューのハンドルと位置、無ければ `None` @test(sake::guests menustate::the_default_host_matches_windows)
+    pub fn find_command(&self, handle: u32, id: u16) -> Result<Option<(u32, usize)>, NotMenu> {
+        self.menus.get(&handle).ok_or(NotMenu)?;
         let mut pending = vec![(handle, 0usize)];
         while let Some((at, index)) = pending.pop() {
             let Some(item) = self.menus.get(&at).and_then(|menu| menu.items.get(index)) else { continue };
             pending.push((at, index.saturating_add(1)));
             match item.target {
-                Target::Command(found) if found == id => return Some(Some((at, index))),
+                Target::Command(found) if found == id => return Ok(Some((at, index))),
                 Target::Command(_) => {}
                 Target::Popup(sub) => pending.push((sub, 0)),
             }
         }
-        Some(None)
+        Ok(None)
     }
 
     /// メニューの行として計っていない最上段の項目があるか (並べ直すと WM_UAHMEASUREMENUITEM を送る)。
@@ -275,7 +277,7 @@ impl Menus {
     /// - 後: その番号の項目があれば最初のものを消して `Some(true)`、無ければ何も変えずに `Some(false)` @test(the_delphiapp_scenario_translated_matches_windows)
     /// - 変える: self.menus
     pub fn delete_command(&mut self, handle: u32, id: u16) -> Option<bool> {
-        let Some((owner, at)) = self.find_command(handle, id)? else {
+        let Some((owner, at)) = self.find_command(handle, id).ok()? else {
             return Some(false);
         };
         let removed = self.menus.get_mut(&owner).filter(|menu| at < menu.items.len()).map(|menu| menu.items.remove(at));
@@ -454,9 +456,9 @@ fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<R
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
     match ctx.dll().menus.target(menu, position) {
-        None => ctx.fail(WinError::INVALID_MENU_HANDLE, 0),
-        Some(Some(Target::Popup(sub))) => Ok(Reply::Return(sub)),
-        Some(Some(Target::Command(_)) | None) => Ok(Reply::Return(0)),
+        Err(NotMenu) => ctx.fail(WinError::INVALID_MENU_HANDLE, 0),
+        Ok(Some(Target::Popup(sub))) => Ok(Reply::Return(sub)),
+        Ok(Some(Target::Command(_)) | None) => Ok(Reply::Return(0)),
     }
 }
 
@@ -470,10 +472,10 @@ fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -
         return Err(unsupported("GetMenuItemID", User32Case::NegativePosition));
     }
     match ctx.dll().menus.target(menu, position) {
-        None => ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX),
-        Some(Some(Target::Command(id))) => Ok(Reply::Return(u32::from(id))),
-        Some(Some(Target::Popup(_))) => Ok(Reply::Return(u32::MAX)),
-        Some(None) => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
+        Err(NotMenu) => ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX),
+        Ok(Some(Target::Command(id))) => Ok(Reply::Return(u32::from(id))),
+        Ok(Some(Target::Popup(_))) => Ok(Reply::Return(u32::MAX)),
+        Ok(None) => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
     }
 }
 
@@ -573,7 +575,7 @@ impl Measure {
 /// # 契約
 /// - 後: 3 に項目の幅 (`text` + ITEM_PAD)、4 に ITEM_HEIGHT、12 に `text`、13 に TEXT_HEIGHT @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: words
-fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
+const fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
     words[3] = text.saturating_add(ITEM_PAD).cast_unsigned();
     words[4] = ITEM_HEIGHT.cast_unsigned();
     words[12] = text.cast_unsigned();
@@ -668,7 +670,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Reply, End> {
-    let _ = super::needs::remove_dc(ctx, placing.dc);
+    super::needs::discard_dc(ctx, placing.dc);
     let width = placing.rect.right.saturating_sub(placing.rect.left);
     let (insets, items, height) = rect::bar_layout(ctx, placing.hwnd, width)?;
     if let Some(menu) = ctx.dll_mut().windows.get_mut(&placing.hwnd).and_then(|window| window.menu.as_mut()) {

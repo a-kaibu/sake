@@ -195,7 +195,7 @@ fn execute(command: Command) -> Result<u8, String> {
     };
     match command {
         Command::Run { exe, measure, root, steps, code_page, bench, record } => {
-            let root = root.unwrap_or_else(|| exe.parent().map(Path::to_path_buf).unwrap_or_default());
+            let root = root.unwrap_or_else(|| exe.parent().map_or_default(Path::to_path_buf));
             let host = if bench { NativeHost::new(root).with_bench() } else { NativeHost::new(root) };
             let defaults = Options::default();
             let options = Options { step_limit: steps.unwrap_or(defaults.step_limit), code_page: code_page.unwrap_or(defaults.code_page), ..defaults };
@@ -282,7 +282,7 @@ fn execute(command: Command) -> Result<u8, String> {
 /// # 契約
 /// - 後: ファイル名の文。無ければ空
 fn file_name(path: &Path) -> String {
-    path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+    path.file_name().map_or_default(|name| name.to_string_lossy().into_owned())
 }
 
 /// # 契約

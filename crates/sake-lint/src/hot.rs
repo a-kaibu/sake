@@ -70,7 +70,7 @@ impl<'ast> Visit<'ast> for Finds {
         if let syn::Expr::Path(path) = &*node.func {
             let names: Vec<String> = path.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
             let last = names.last().cloned().unwrap_or_default();
-            let pair = names.len().checked_sub(2).and_then(|at| names.get(at..)).map(|pair| pair.join("::")).unwrap_or_default();
+            let pair = names.len().checked_sub(2).and_then(|at| names.get(at..)).map_or_default(|pair| pair.join("::"));
             if CALLS.contains(&pair.as_str()) || CALLS.contains(&last.as_str()) {
                 let shown = if pair.is_empty() { last } else { pair };
                 self.found.push((path.span().start().line, format!("{shown} (確保か待ち)")));
@@ -174,7 +174,7 @@ fn allocating_helper(repo: &mut Repo) {
 
 /// 自己試験: wasmi の演算の口で書式つきの文字列を作る。
 fn formatting_answer(repo: &mut Repo) {
-    repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("    let mut out = [0i32; R];", "    let _name = format!(\"{import:?}\");\n    let mut out = [0i32; R];", 1));
+    repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("    let mut out = [0i32; R];", &["    let _name = format!(\"{", "import:?}\");\n    let mut out = [0i32; R];"].concat(), 1));
 }
 
 /// 自己試験: 翻訳の統括の実行で計測器を動的に呼ぶ。

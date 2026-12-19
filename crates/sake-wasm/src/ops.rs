@@ -8,7 +8,7 @@ use wasm_encoder::Instruction;
 ///
 /// # 契約
 /// - 後: 値 `node` が使う値 (二項演算は二つ、単項演算は一つ、選ぶ値と割り算は三つ、他は無し)
-pub(crate) fn operands(node: Node) -> [Option<Value>; 3] {
+pub(crate) const fn operands(node: Node) -> [Option<Value>; 3] {
     match node {
         Node::Bin(_, a, b) => [Some(a), Some(b), None],
         Node::Un(_, a) => [Some(a), None, None],

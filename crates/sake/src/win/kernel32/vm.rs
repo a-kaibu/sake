@@ -358,7 +358,7 @@ impl Pages {
 
     /// # 契約
     /// - 後: ページの並びのバイト数
-    fn len(self) -> u32 {
+    const fn len(self) -> u32 {
         self.end.wrapping_sub(self.first)
     }
 
@@ -453,7 +453,7 @@ impl Windows {
     /// - 後: システムの範囲の読み書きできる一ページ。場所が無ければその資源
     /// - 変える: env
     /// - 失敗: 変えうる env — 確保の途中で止まる
-    pub(in crate::win) fn system_page(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
+    pub(in crate::win) fn system_page(&self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
         self.system_block(env, PAGE)
     }
 
@@ -464,7 +464,7 @@ impl Windows {
     /// - 後: システムの範囲の最も低い空きに `len` バイトの読み書きできる領域を置く。場所が無ければ `Mappings`
     /// - 変える: env
     /// - 失敗: 変えうる env — 確保の途中で止まる
-    pub(in crate::win) fn system_block(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
+    pub(in crate::win) fn system_block(&self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
         let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_LAST - SYSTEM_FIRST) + 1).ok_or(state("環境の範囲"))?;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let Some(addr) = env.kernel.find_free(self.core.process, u64::from(len), page, within)? else {
@@ -667,7 +667,7 @@ impl Windows {
     /// - 後: `pages` を確定して `prot` にする。確定済みのページは内容を保ったまま権限だけ変える
     /// - 変える: env
     /// - 失敗: 変えうる env — 確定したページを戻す途中で止まる
-    fn commit_pages(&mut self, env: &mut Env<'_>, pages: Pages, prot: Prot) -> Result<Result<(), kome::Resource>, End> {
+    fn commit_pages(&self, env: &mut Env<'_>, pages: Pages, prot: Prot) -> Result<Result<(), kome::Resource>, End> {
         let runs = self.runs(env, pages)?;
         let mut done: Vec<Pages> = Vec::new();
         for (run, committed) in runs {

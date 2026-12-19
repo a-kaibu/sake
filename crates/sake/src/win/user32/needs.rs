@@ -51,6 +51,16 @@ pub(super) fn remove_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) -> bool {
     win.gdi32.remove(dc).is_some()
 }
 
+/// 手続きに渡した DC を gdi32 から消す。ゲストが手続きの中で DC を消していれば何もしない (どちらでも DC は無くなる)。
+///
+/// # 契約
+/// - 後: DC が無い @test(sake::guests owndc::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
+    let (win, _) = ctx.whole();
+    win.gdi32.remove(dc);
+}
+
 /// ウィンドウの DC の描ける範囲を `system` にする。
 ///
 /// # 契約

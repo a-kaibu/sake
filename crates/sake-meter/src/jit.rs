@@ -211,7 +211,7 @@ impl Fallbacks {
     /// # 契約
     /// - 後: `why` の欄だけが一つ増える (u64 の上限で止まる) @test(sake-wasm::differential cold::fallbacks_count_each_reason_once)
     /// - 変える: self.cold, self.inside, self.short, self.unplaced
-    pub fn add(&mut self, why: Fallback) {
+    pub const fn add(&mut self, why: Fallback) {
         let count = match why {
             Fallback::Cold => &mut self.cold,
             Fallback::Unplaced => &mut self.unplaced,

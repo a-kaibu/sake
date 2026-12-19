@@ -93,7 +93,7 @@ impl Wide {
     /// # 契約
     /// - 前: `top` は 2^126 以上 @caller
     /// - 後: `(top:bottom) × 2^(exponent - 255)` を 128 ビットの仮数へ切り捨てた値
-    fn normalized_product(top: u128, bottom: u128, exponent: i32, negative: bool) -> Wide {
+    const fn normalized_product(top: u128, bottom: u128, exponent: i32, negative: bool) -> Self {
         if top >> 127 != 0 {
             Wide { negative, exponent, mantissa: top }
         } else {

@@ -27,15 +27,12 @@ fn main() -> ExitCode {
         command.current_dir(dir);
     }
     match command.stdout(stdout).stderr(stderr).status() {
-        Ok(status) => match status.code() {
-            Some(code) => {
-                println!("{}", u32::from_ne_bytes(code.to_ne_bytes()));
-                ExitCode::SUCCESS
-            }
-            None => {
-                eprintln!("exit-code: 終了コードが無い ({status})");
-                ExitCode::from(2)
-            }
+        Ok(status) => if let Some(code) = status.code() {
+            println!("{}", u32::from_ne_bytes(code.to_ne_bytes()));
+            ExitCode::SUCCESS
+        } else {
+            eprintln!("exit-code: 終了コードが無い ({status})");
+            ExitCode::from(2)
         },
         Err(error) => {
             eprintln!("exit-code: 動かせない: {error}");

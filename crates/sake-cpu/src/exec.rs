@@ -183,7 +183,7 @@ impl BlockLimit {
     /// - 後: `count` が上限以上なら `true` @flux @test(a_block_limit_is_reached_at_its_count) @test(every_block_limit_holds_in_every_tier)
     #[flux_rs::sig(fn(BlockLimit[@n], count: usize) -> bool[count >= n])]
     #[must_use]
-    pub fn reached(self, count: usize) -> bool {
+    pub const fn reached(self, count: usize) -> bool {
         count >= self.0
     }
 }
@@ -246,7 +246,7 @@ impl Store {
 
     /// # 契約
     /// - 後: `addr` へ幅 `width` の `value` (小さい順) を書く書き込み
-    fn value(addr: u32, width: Width, value: u32) -> Store {
+    const fn value(addr: u32, width: Width, value: u32) -> Self {
         let mut bytes = [0; 32];
         let [b0, b1, b2, b3] = value.to_le_bytes();
         bytes[0] = b0;
@@ -340,7 +340,7 @@ fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
 
 /// # 契約
 /// - 後: セグメント `seg` の基底 (平らなら 0、FS・GS はその基底)
-fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
+const fn segment_base(cpu: &Regs, seg: Seg) -> u32 {
     match seg {
         Seg::Flat => 0,
         Seg::Fs => cpu.fs_base,
@@ -427,7 +427,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 後: 命令の後のフラグに `update` を適用し、未定義のビットを加えた
     /// - 変える: self.next, self.undefined
-    fn flags(&mut self, update: Update) {
+    const fn flags(&mut self, update: Update) {
         self.next.flags = update.apply(self.next.flags);
         self.undefined |= update.undefined();
     }
@@ -443,7 +443,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 後: ESP を 4 減らし、新しい ESP へ `value` を書く書き込み
     /// - 変える: self.next
-    fn push(&mut self, value: u32) -> Store {
+    const fn push(&mut self, value: u32) -> Store {
         let esp = self.next.reg(Reg::Esp).wrapping_sub(4);
         self.next.set_reg(Reg::Esp, esp);
         Store::value(esp, Width::W32, value)
@@ -600,7 +600,7 @@ pub fn step_decoded<B: Bus>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded) -> Res
         // #XM は命令の前の状態のまま止まるが、MXCSR の例外のフラグは立つ。
         Err(Exit::Trap(Trap::SimdError(unmasked))) => {
             if let Some(sse) = sse {
-                cpu.sse.set_mxcsr(sse.mxcsr()).unwrap_or(());
+                cpu.sse.set_mxcsr_bits(sse.mxcsr_bits());
             }
             return Err(Exit::Trap(Trap::SimdError(unmasked)));
         }

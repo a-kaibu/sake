@@ -137,7 +137,7 @@ impl Call {
     }
 }
 
-fn align(value: u32, to: u32) -> u32 {
+const fn align(value: u32, to: u32) -> u32 {
     value.div_ceil(to).saturating_mul(to)
 }
 

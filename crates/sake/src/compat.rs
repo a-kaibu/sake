@@ -71,7 +71,7 @@ impl Setting {
     /// # 契約
     /// - 後: 実行の設定のその欄を設定の値にする
     /// - 変える: options.speakers
-    fn apply(self, options: &mut Options) {
+    const fn apply(self, options: &mut Options) {
         match self {
             Setting::Speakers(speakers) => options.speakers = speakers,
         }
@@ -285,7 +285,7 @@ impl Profile {
     #[must_use]
     pub fn render(&self) -> String {
         let mut out = String::from("[target]\n");
-        let sha: String = self.sha256.iter().map(|byte| format!("{byte:02x}")).collect();
+        let sha: String = self.sha256.iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });
         out.push_str(&format!("title = {}\nsha256 = {}\n", quote(&self.title), quote(&sha)));
         for workaround in &self.workarounds {
             out.push_str("\n[[workaround]]\n");

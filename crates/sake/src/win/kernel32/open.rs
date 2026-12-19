@@ -38,7 +38,7 @@ const TRUNCATE_EXISTING: u32 = 5;
 /// # 契約
 /// - 拒む: CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING 以外なら `None` @test(every_disposition_has_one_meaning)
 /// - 後: 記憶域の作り方と切り詰めるか @test(every_disposition_has_one_meaning)
-fn disposition(value: u32) -> Option<(Create, bool)> {
+const fn disposition(value: u32) -> Option<(Create, bool)> {
     match value {
         CREATE_NEW => Some((Create::New, false)),
         CREATE_ALWAYS => Some((Create::IfMissing, true)),

@@ -216,7 +216,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
 ///
 /// # 契約
 /// - 後: x・y を `rect` の左上、拡張の様式を `ex_style` にし、他はそのままの引数 @test(the_frame_scenario_translated_matches_windows)
-fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
+const fn created(args: [u32; 12], rect: Rect, ex_style: u32) -> [u32; 12] {
     let [_, class, name, style, _, _, cx, cy, parent, menu, instance, param] = args;
     [ex_style, class, name, style, rect.left.cast_unsigned(), rect.top.cast_unsigned(), cx, cy, parent, menu, instance, param]
 }
@@ -290,7 +290,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         client: rect,
         text: Vec::new(),
         user_data: 0,
-        extra: vec![0; usize::try_from(extra).unwrap_or(0)],
+        extra: vec![0; crate::guest::host_len(extra)],
         life: Life::Creating,
         visible: false,
         update: crate::win::gdi32::surface::Region::default(),
@@ -518,7 +518,7 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
 /// - 後: WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn destroy_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+pub(super) fn destroy_hidden(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
     send(ctx, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done })
 }
 

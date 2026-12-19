@@ -106,7 +106,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 置いた DLL の数に実行ファイルの一つを足した数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    pub(crate) fn image_count(&self) -> usize {
+    pub(crate) const fn image_count(&self) -> usize {
         self.core.modules.len().saturating_add(1)
     }
 
