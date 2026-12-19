@@ -38,7 +38,6 @@ mod divisions;
 mod sse_tier;
 mod no_pie;
 mod packed_simd;
-mod xmm_halves;
 mod pinned;
 mod menuitems;
 mod menudraw;

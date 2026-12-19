@@ -40,4 +40,3 @@ translated-sees-all	crates/sake-lint/src/jit.rs
 v8-first-call	crates/sake-lint/src/first_call.rs
 x87-opcodes	crates/sake-lint/src/x87.rs
 x87-state	crates/sake-lint/src/x87.rs
-xmm-halves	crates/sake-lint/src/xmm_halves.rs

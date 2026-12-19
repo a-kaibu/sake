@@ -154,6 +154,23 @@ fn a_half_made_as_a_double_is_checked_when_read_as_a_single() {
     }
 }
 
+/// XMM の欄を写した値の広い書き込み (`movaps xmm1, xmm0; movss xmm0, xmm2; movups [esi], xmm1; dec ecx; jnz 先頭`)
+/// は、書き込みの値が xmm0 の読み出しでも、間に xmm0 を書いたので xmm0 の半分を直に書かない (写した時の値を書く)。
+/// どの実行量でも参照実行器と等しい。
+#[test]
+fn a_wide_store_of_a_copied_xmm_writes_the_value_before_a_later_write() {
+    use sake_cpu::{Cpu, Reg};
+    let code = [0x0F, 0x28, 0xC8, 0xF3, 0x0F, 0x10, 0xC2, 0x0F, 0x11, 0x0E, 0x49, 0x75, 0xF3];
+    for budget in [1u64, 4, 7, 10, 13, 16, 30] {
+        let mut start = Cpu::new(super::harness::CODE);
+        start.set_reg(Reg::Ecx, 6);
+        start.set_reg(Reg::Esi, super::harness::DATA);
+        start.sse.set_xmm(0, 0x0123_4567_89AB_CDEF_1122_3344_5566_7788);
+        start.sse.set_xmm(2, 0x99AA_BBCC_DDEE_FF00_0F1E_2D3C_4B5A_6978);
+        loop_matches(&code, start, budget);
+    }
+}
+
 /// 自分へ戻る短い繰り返し (`add eax, ecx; dec ecx; jnz 先頭`) は、最適化の段の一度の呼び出しの中で
 /// 何周も回り、どの実行量・回数でも参照実行器と等しい。
 #[test]
