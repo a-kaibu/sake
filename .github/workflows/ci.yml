@@ -270,7 +270,7 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: oracle
-        run: cargo test --release --locked --manifest-path checks/x86-oracle/Cargo.toml
+        run: scripts/ci/oracle.sh
 
   testfloat:
     # 80 ビットの浮動小数点 (sake-cpu の f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
