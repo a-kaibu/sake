@@ -24,7 +24,6 @@ no-pie	crates/sake-lint/src/no_pie.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
 query-scan	crates/sake-lint/src/query_scan.rs
 ready-kept	crates/sake-lint/src/ready.rs
-sections-rewait	crates/sake-lint/src/sections.rs
 session-tests	crates/sake-lint/src/session.rs
 ssa-atomic	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs

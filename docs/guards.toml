@@ -807,3 +807,20 @@ functions = [
     "crates/sake/src/win/threads.rs Windows::notified",
     "crates/sake/src/win/threads.rs Windows::spawn",
 ]
+
+[[guard]]
+replaces = "sections-rewait"
+keeps = "クリティカルセクションを抜けたスレッドは待つスレッドを起こし (所有は渡さない)、起こされたスレッドは入り直す。待ったまま終わったスレッドは待つスレッドに数えない (ExitProcess の TLS の関数がセクションを抜けて消せる)"
+tests = [
+    "sake::guests critsec::any_working_host_matches_windows",
+    "sake::guests critsec::the_default_host_matches_windows",
+    "sake::guests tls::any_working_host_matches_windows",
+    "sake::guests tls::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/calls.rs Windows::thread_exited",
+    "crates/sake/src/win/kernel32/sync.rs abandon",
+    "crates/sake/src/win/kernel32/sync.rs enter",
+    "crates/sake/src/win/kernel32/sync.rs leave_critical_section",
+    "crates/sake/src/win/kernel32/sync.rs woken",
+]

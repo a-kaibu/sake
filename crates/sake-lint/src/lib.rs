@@ -83,7 +83,6 @@ mod doc_paths;
 mod ctx_needs;
 mod windows_fields;
 mod crt;
-mod sections;
 mod testfloat;
 mod license;
 mod lints;

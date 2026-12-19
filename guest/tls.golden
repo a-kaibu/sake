@@ -26,7 +26,14 @@ exiter.after=0x00000000
 exiter.detach.reason=0x00000003
 exiter.detach.counter=0x00009abc
 close.exiter=0x00000001
+sectioner.ok=0x00000001
+wait.sectioner.started=0x00000000
+wait.sectioner.blocked=0x00000102
+sectioner.lock_count=0xfffffffa
 tls: exit
 process.detach.reason=0x00000000
 process.detach.counter=0x00001235
 process.detach.base=0x00000001
+process.detach.section.lock_count=0xfffffffa
+process.detach.section.deleted=0x00000000
+process.detach.section.after=0x00000000

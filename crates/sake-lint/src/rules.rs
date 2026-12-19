@@ -269,7 +269,6 @@ pub const RULES: &[Rule] = &[
     crate::fast::EMITTED_RULE,
     crate::fast::CODE_SET_RULE,
     crate::license::RULE,
-    crate::sections::RULE,
     crate::x87::RULE,
     crate::x87::OPCODE_RULE, crate::sse::RULE,
     crate::flux_ice::RULE,
