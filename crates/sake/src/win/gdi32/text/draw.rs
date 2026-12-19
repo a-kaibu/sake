@@ -15,7 +15,7 @@ use crate::win::gdi32::api::dc_ref_of;
 use crate::win::gdi32::draw::{fill, paint, draw_target};
 use crate::win::gdi32::surface::{Area, Region, Rgb};
 use crate::win::gdi32::text::{memfont_extra, memfont_of};
-use crate::win::gdi32::{Brush, Hgdi};
+use crate::win::gdi32::{Brush, Hgdi, SYSTEM_FONT};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::{Reply, WinError};
@@ -213,13 +213,14 @@ fn drawing_codes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u
 
 /// GDI の TextOutA: 文字列を描く。
 ///
-/// 実機で測った規則 (guest/gdidraw.golden): NULL の DC は FALSE。長さ 0 は何も描かずに TRUE。
-/// 返り値は TRUE (1)。位置は TA_UPDATECP が無ければ進まない。
+/// 実機で測った規則 (guest/gdidraw.golden): NULL の DC は ERROR_INVALID_HANDLE で FALSE。
+/// メモリ DC の SYSTEM_FONT と DEFAULT_GUI_FONT は長さ 0 なら、描かず、位置・フォント・最後のエラーを変えずに TRUE
+/// (guest/gditextzero.golden)。文字列が NULL でもよい。既存のメモリフォントでの描画とは分ける。
 ///
 /// # 契約
-/// - 前: `text` に長さの分だけゲストのメモリがある
-/// - 拒む: メモリのフォントでないフォント、ASCII でない文字、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は文字列を描いて TRUE。最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows)
+/// - 前: 長さが正なら `text` に長さの分だけゲストのメモリがある
+/// - 拒む: 上記の長さ 0 のほかはメモリのフォントでないフォント、ASCII でない文字、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE。成功では最後のエラーは変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -229,6 +230,17 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
     }
     if len & 0x8000_0000 != 0 {
         return Err(unsupported(API, Gdi32Case::NegativeLength));
+    }
+    if len == 0 {
+        const DEFAULT_GUI_FONT: u32 = 17;
+        let gdi = ctx.dll();
+        if gdi.dc_ref(Hgdi(dc)).is_some_and(|state| {
+            state.bitmap().is_some()
+                && (gdi.stock(SYSTEM_FONT) == Some(state.font) || gdi.stock(DEFAULT_GUI_FONT) == Some(state.font))
+        }) {
+            // 文字列も画素も読まず、最後のエラーや DC の状態に触れない。
+            return Ok(Reply::Return(1));
+        }
     }
     let cps = drawing_codes(ctx, API, dc, text, len)?;
     draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque: None, clip: None, dx: None })?;

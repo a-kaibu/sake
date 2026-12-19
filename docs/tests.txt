@@ -682,6 +682,8 @@ sake::guests gdistretch::any_working_host_matches_windows
 sake::guests gdistretch::the_default_host_matches_windows
 sake::guests gditext::any_working_host_matches_windows
 sake::guests gditext::the_default_host_matches_windows
+sake::guests gditextzero::any_working_host_matches_windows
+sake::guests gditextzero::the_default_host_matches_windows
 sake::guests gditodev::any_working_host_matches_windows
 sake::guests gditodev::the_default_host_matches_windows
 sake::guests gditrans::any_working_host_matches_windows
