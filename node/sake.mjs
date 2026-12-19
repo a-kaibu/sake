@@ -67,8 +67,13 @@ function foldName(name) {
 }
 
 // freshBlocks の通し番号。プロセスの全ての Sake で一つ (Sake ごとに数え直すと、作り直した Sake が前の
-// Sake と同じバイト列を読み込み、V8 が機械語を使い回す)。
-let freshSerial = 0;
+// Sake と同じバイト列を読み込み、V8 が機械語を使い回す)。この module の写しが一つのプロセスに幾つあっても
+// (node/bench.mjs の前後の比較は変更前のリポジトリの sake.mjs も読み込む) 同じ数を数えるよう、globalThis の
+// Symbol.for の欄に置く。写しごとの変数に置くと、変更前の Sake が変更後の Sake の訳したバイト列と同じものを
+// 読み込み、V8 が変更後の機械語を使い回して、変更前だけが速く測れる。
+const FRESH_SERIAL = Symbol.for("sake.freshSerial");
+globalThis[FRESH_SERIAL] ??= { next: 0 };
+const freshSerial = globalThis[FRESH_SERIAL];
 
 export class Sake {
   // `quiet` なら出力を捨てる。`profile` ならブロックの compile・Instance・リンクも別々に測る。
@@ -120,10 +125,12 @@ export class Sake {
     this.counts = { call: 0 };
   }
 
-  // freshBlocks のときの、通し番号の custom section (名前 `sake.fresh.<番号>`、中身なし) を足した module の写し。
+  // freshBlocks のときの、通し番号の custom section (名前 `sake.fresh:<番号>`、中身なし) を足した module の写し。
   // 名前は 11 文字と 16 桁以下の番号なので、節の長さ (名前の長さの 1 バイトと名前) は LEB128 の 1 バイトに収まる。
+  // 区切りの `:` は、写しごとに数えていた頃の名前 (`sake.fresh.<番号>`) と重ならないためのもの (前後の比較の
+  // 変更前がその頃の sake.mjs でも、両方の番号が同じ名前にならない)。
   fresh(bytes) {
-    const name = new TextEncoder().encode(`sake.fresh.${freshSerial++}`);
+    const name = new TextEncoder().encode(`sake.fresh:${freshSerial.next++}`);
     const section = [0, name.length + 1, name.length];
     const out = new Uint8Array(bytes.length + section.length + name.length);
     out.set(bytes);

@@ -218,6 +218,7 @@ sake-node::node node::the_input_scenario_on_node_matches_windows
 sake-node::node node::the_node_bench_driver_clicks_through_a_wait
 sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_window_scenario_on_node_matches_windows
+sake-node::node node::two_copies_of_the_node_host_never_make_the_same_fresh_bytes
 sake-prof tests::any_profile_keeps_its_total_in_the_table
 sake-prof tests::diff_shows_what_moved_between_two_profiles
 sake-prof tests::folded_stacks_keep_every_nonzero_row

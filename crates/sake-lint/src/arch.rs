@@ -36,6 +36,10 @@ pub struct Component {
     pub thread_locals: Vec<String>,
     /// プロセスの全体で共有する可変な static を持ってよいファイル。
     pub process_globals: Vec<String>,
+    /// 実行ファイル (src/main.rs・src/bin/・Cargo.toml の `[[bin]]`) を持ってよいか。使う人へのコマンドは
+    /// sake-cli の一つだけで、他に持つのは開発の道具 (構造レビュー 86fb192 の段階 3-3)。
+    #[serde(default)]
+    pub executable: bool,
 }
 
 impl Component {
@@ -183,6 +187,21 @@ pub fn dependencies(repo: &Repo, report: &mut Report) {
                 if !component.dependencies.contains(&dep) {
                     report.add(path, line, format!("[{section}] の `{dep}`: architecture.toml が許す依存は {:?} だけ", component.dependencies));
                 }
+            }
+        }
+    }
+    for component in components.iter().filter(|component| !component.executable) {
+        let root = component.root();
+        for (path, _) in repo.under(&root, ".rs") {
+            let inner = path.strip_prefix(&root).unwrap_or(path);
+            if inner == "src/main.rs" || inner.starts_with("src/bin/") {
+                report.add(path, 1, format!("{}: executable = true でない crate の実行ファイル。使う人へのコマンドは `sake` のサブコマンドにする (crates/sake-cli/src/main.rs が振り分ける)", component.name));
+            }
+        }
+        let manifest = format!("{root}Cargo.toml");
+        for (at, line) in repo.text(&manifest).lines().enumerate() {
+            if line.trim() == "[[bin]]" {
+                report.add(&manifest, at.saturating_add(1), format!("{}: executable = true でない crate の [[bin]]", component.name));
             }
         }
     }
@@ -350,7 +369,7 @@ pub(crate) fn target_dependency(repo: &mut Repo) {
 }
 
 /// 自己試験: 表に無い依存を足す・表に無い crate を作る・表の component を余らせる。
-pub(crate) const DEPENDENCY_BREAKS: [fn(&mut crate::Repo); 9] = [
+pub(crate) const DEPENDENCY_BREAKS: [fn(&mut crate::Repo); 12] = [
     |repo| repo.append(crate::rules::CPU_MANIFEST, "[dependencies]\nkome.workspace = true"),
     |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("[dependencies]\n", "[dependencies]\nlibc = \"0.2\"\n")),
     |repo| repo.append(crate::rules::SAKE_MANIFEST, "[dependencies.tokio]\nversion = \"1\""),
@@ -360,6 +379,10 @@ pub(crate) const DEPENDENCY_BREAKS: [fn(&mut crate::Repo); 9] = [
     |repo| repo.append("crates/kome-glue/Cargo.toml", "[package]\nname = \"x\""),
     |repo| repo.append(ARCHITECTURE, "[component.ghost]\nabout = \"crate の無い component\"\ndependencies = []\nunsafe = false\nhost_io = []\nio_paths = []\nreal_time = []\nthread_locals = []\nprocess_globals = []"),
     target_dependency,
+    // sake-cli の外の実行ファイル。
+    |repo| repo.edit("crates/sake-prof/src/main.rs", |_| "fn main() {}\n".to_owned()),
+    |repo| repo.edit("crates/sake-bench/src/bin/gate.rs", |_| "fn main() {}\n".to_owned()),
+    |repo| repo.append("crates/sake-bench/Cargo.toml", "[[bin]]\nname = \"sake-bench\"\npath = \"src/command.rs\""),
 ];
 
 /// 自己試験: 標準出力へ書くマクロ (`println!`)。
