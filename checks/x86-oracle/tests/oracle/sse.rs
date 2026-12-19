@@ -81,7 +81,7 @@ fn xmm_value(rng: &mut Rng) -> u128 {
 }
 
 fn single_value(rng: &mut Rng) -> u32 {
-    let sign = (rng.chance() as u32) << 31;
+    let sign = u32::from(rng.chance()) << 31;
     let mantissa = match rng.below(4) {
         0 => 0,
         1 => 0x7F_FFFF,
@@ -99,8 +99,19 @@ fn single_value(rng: &mut Rng) -> u32 {
     sign | field << 23 | mantissa
 }
 
+/// データの領域の 8 バイトの欄に置く値: 倍精度、単精度、または何も置かない。
+fn scratch_value(rng: &mut Rng) -> Vec<u8> {
+    if rng.chance() {
+        return double_value(rng).to_le_bytes().to_vec();
+    }
+    if rng.chance() {
+        return single_value(rng).to_le_bytes().to_vec();
+    }
+    Vec::new()
+}
+
 fn double_value(rng: &mut Rng) -> u64 {
-    let sign = (rng.chance() as u64) << 63;
+    let sign = u64::from(rng.chance()) << 63;
     let mantissa = match rng.below(4) {
         0 => 0,
         1 => 0xF_FFFF_FFFF_FFFF,
@@ -134,7 +145,7 @@ fn instruction(rng: &mut Rng) -> Vec<u8> {
         let reg = rng.below(8) as u8;
         if rng.chance() {
             bytes.push(0x43 | (reg << 3));
-            let disp = if rng.chance() { (rng.below(16) as i32 - 8) * 16 } else { rng.below(240) as i32 - 120 };
+            let disp = if rng.chance() { (rng.below(16).cast_signed() - 8) * 16 } else { rng.below(240).cast_signed() - 120 };
             bytes.push(disp as u8);
         } else {
             bytes.push(0xC0 | (reg << 3) | rng.below(8) as u8);
@@ -149,8 +160,7 @@ fn instruction(rng: &mut Rng) -> Vec<u8> {
                     }
                     // 命令の後の FXSAVE は EBX を使うので、EBX と ESP を書く命令は除く。
                     let written = match op {
-                        Op::MoveMask { dst, .. } | Op::ExtractWord { dst, .. } | Op::ConvertToInt { dst, .. } => Some(dst.reg),
-                        Op::MoveFromXmm { dst: sake_cpu::inst::Place::Reg(dst), .. } => Some(dst.reg),
+                        Op::MoveMask { dst, .. } | Op::ExtractWord { dst, .. } | Op::ConvertToInt { dst, .. } | Op::MoveFromXmm { dst: sake_cpu::inst::Place::Reg(dst), .. } => Some(dst.reg),
                         _ => None,
                     };
                     // ESP は実 CPU の側では試験の仕組みのスタックを指すので、読み書きする命令も除く。
@@ -188,11 +198,8 @@ fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
 
     let mut memory = scratch_memory(&mut rng);
     for at in (PAGE / 2 - 128..PAGE / 2 + 144).step_by(8) {
-        if rng.chance() {
-            memory[at..at + 8].copy_from_slice(&double_value(&mut rng).to_le_bytes());
-        } else if rng.chance() {
-            memory[at..at + 4].copy_from_slice(&single_value(&mut rng).to_le_bytes());
-        }
+        let written = scratch_value(&mut rng);
+        memory[at..at + written.len()].copy_from_slice(&written);
     }
     let image_at = (PAGE / 2).wrapping_add_signed(IMAGE as isize);
     let image = fx_saved(&Fpu::INIT, &sse);

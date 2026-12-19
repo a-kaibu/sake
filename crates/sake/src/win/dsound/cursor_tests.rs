@@ -30,7 +30,7 @@ fn exhaustive_notification_ranges() {
             for note in 0..size {
                 let origin = usize::try_from(from).unwrap().saturating_add(1);
                 let once = (0..size).skip(origin).position(|i| i == note);
-                let repeated = (0..size).cycle().skip(origin).position(|i| i == note);
+                let repeated = (0..size).cycle().skip(origin).take(usize::try_from(size).unwrap()).position(|i| i == note);
                 for (looping, index) in [(false, once), (true, repeated)] {
                     let distance = notify::distance(size, from, note, looping);
                     assert_eq!(distance, index.map(|n| u32::try_from(n).unwrap().saturating_add(1)));

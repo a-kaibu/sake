@@ -46,22 +46,27 @@ impl ModuleResources {
     ///
     /// # 契約
     /// - 後: `resources` を持ち、`Core::resources_of` だけが読む
-    pub(in crate::win) fn hold_resources(resources: Option<crate::pe::Resources>) -> Self {
+    pub(in crate::win) const fn hold_resources(resources: Option<crate::pe::Resources>) -> Self {
         Self(resources)
     }
 }
+
+
+/// そのハンドルは実行ファイルとゲストの DLL のどちらの基底でもない (資源を問う操作が拒んだ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct NotModule;
 
 impl crate::win::Core {
     /// モジュールのハンドル `hinst` (実行ファイルかゲストの DLL の基底) の資源のディレクトリ。
     ///
     /// # 契約
-    /// - 拒む: 実行ファイルとゲストの DLL のどちらの基底でもなければ `None`
-    /// - 後: そのモジュールの資源のディレクトリ (無ければ `Some(None)`) @test(sake::guests image::the_default_host_matches_windows)
-    pub(in crate::win) fn resources_of(&self, hinst: u32) -> Option<Option<&crate::pe::Resources>> {
+    /// - 拒む: 実行ファイルとゲストの DLL のどちらの基底でもなければ `NotModule`
+    /// - 後: そのモジュールの資源のディレクトリ (無ければ `None`) @test(sake::guests image::the_default_host_matches_windows)
+    pub(in crate::win) fn resources_of(&self, hinst: u32) -> Result<Option<&crate::pe::Resources>, NotModule> {
         if hinst == self.image_base {
-            return Some(self.image_resources.0.as_ref());
+            return Ok(self.image_resources.0.as_ref());
         }
-        self.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.resources.0.as_ref())
+        self.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.resources.0.as_ref()).ok_or(NotModule)
     }
 }
 
@@ -83,7 +88,7 @@ fn load_image_a(ctx: &mut Ctx<'_, '_, User>, (hinst, _name, kind, _cx, _cy, flag
     if kind > IMAGE_LAST {
         return Err(unsupported(API, User32Case::OtherImageType));
     }
-    let Some(resources) = ctx.core().resources_of(hinst) else {
+    let Ok(resources) = ctx.core().resources_of(hinst) else {
         return Err(unsupported(API, User32Case::NotImageHandle));
     };
     if resources.is_some() {
@@ -206,7 +211,7 @@ fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
 fn string_resource(api: StringApi, ctx: &mut Ctx<'_, '_, User>, hinst: u32, id: u32) -> Result<Option<Vec<u16>>, End> {
     let name = api.name();
     let module = if hinst == 0 { ctx.core().image_base } else { hinst };
-    let Some(resources) = ctx.core().resources_of(module) else {
+    let Ok(resources) = ctx.core().resources_of(module) else {
         return Err(unsupported(name, User32Case::NotImageHandle));
     };
     let Some(resources) = resources else {

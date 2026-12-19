@@ -169,11 +169,11 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
         density: dev.states.get(38).copied().unwrap_or(0x3f80_0000),
     };
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
-    let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map(|(_, _, v)| *v).unwrap_or_else(|| super::super::texstate_default(0, index));
+    let tss = |index: u32| dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map_or_else(|| super::super::texstate_default(0, index), |(_, _, v)| *v);
     let stage_cfg = ((tss(1), tss(2), tss(3)), (tss(4), tss(5), tss(6)), (tss(13), tss(14)), tss(16) == 2);
     let segments = segments_of(primtype, verts);
     let triangles = triangles_of(primtype, verts);
-    let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, h)| *h).unwrap_or(0);
+    let tex_handle = dev.textures.iter().find(|(at, _)| *at == 0).map_or(0, |(_, h)| *h);
     let key_enabled = dev.states.get(41).copied().unwrap_or(0) != 0;
     let mut tex_band = None;
     if tex_handle != 0
@@ -204,18 +204,9 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     }
     for triple in &triangles {
         let [t0, t1, t2] = *triple;
-        let first = match t1.x.checked_sub(t0.x).and_then(|dx| t2.y.checked_sub(t0.y).and_then(|dy| dx.checked_mul(dy))) {
-            Some(first) => first,
-            None => continue,
-        };
-        let second = match t2.x.checked_sub(t0.x).and_then(|dx| t1.y.checked_sub(t0.y).and_then(|dy| dx.checked_mul(dy))) {
-            Some(second) => second,
-            None => continue,
-        };
-        let area = match first.checked_sub(second) {
-            Some(area) => area,
-            None => continue,
-        };
+        let Some(first) = t1.x.checked_sub(t0.x).and_then(|dx| t2.y.checked_sub(t0.y).and_then(|dy| dx.checked_mul(dy))) else { continue };
+        let Some(second) = t2.x.checked_sub(t0.x).and_then(|dx| t1.y.checked_sub(t0.y).and_then(|dy| dx.checked_mul(dy))) else { continue };
+        let Some(area) = first.checked_sub(second) else { continue };
         if area == 0 {
             continue;
         }

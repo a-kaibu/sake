@@ -32,7 +32,7 @@ const JOYCAPS_SIZE: u32 = 404;
 /// - 後: ドライバの扱える番号の数 16
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn joy_get_num_devs(_: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
+const fn joy_get_num_devs(_: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(DEVICES))
 }
 
@@ -41,7 +41,7 @@ fn joy_get_num_devs(_: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
 /// - 後: 何も書かず JOYERR_PARMS
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn joy_get_pos_ex(_: &mut Ctx<'_, '_, Winmm>, (_id, _info): (u32, Va)) -> Result<Reply, End> {
+const fn joy_get_pos_ex(_: &mut Ctx<'_, '_, Winmm>, (_id, _info): (u32, Va)) -> Result<Reply, End> {
     Ok(Reply::Return(JOYERR_PARMS))
 }
 

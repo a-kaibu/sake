@@ -7,7 +7,6 @@
 //! シフトは線形でないので問いにしない。
 
 use alloc::string::String;
-use core::fmt::Write;
 
 use sake_cpu::Reg;
 
@@ -175,20 +174,20 @@ pub fn linear_equivalence(a: &Block, b: &Block) -> Result<String, Linear> {
     let mut out = String::from("(set-logic QF_LIA)\n");
     for input in Reg::ALL.map(Input::Reg).into_iter().chain([Input::Flags, Input::FsBase, Input::GsBase]) {
         let name = input_name(input);
-        let _ = writeln!(out, "(declare-const {name} Int)\n(assert (and (<= 0 {name}) (< {name} {MODULUS})))");
+        out.push_str(&alloc::format!("(declare-const {name} Int)\n(assert (and (<= 0 {name}) (< {name} {MODULUS})))\n"));
     }
     for (prefix, block) in [('a', a), ('b', b)] {
         let mut ranges = alloc::vec::Vec::with_capacity(block.nodes.len());
         for (at, node) in (0u32..).zip(&block.nodes) {
             let (value, range) = expr(prefix, block, &ranges, *node).ok_or(Linear::NonLinear(Value(at)))?;
             ranges.push(range);
-            let _ = writeln!(out, "(define-fun {prefix}{at} () Int {value})");
+            out.push_str(&alloc::format!("(define-fun {prefix}{at} () Int {value})\n"));
         }
     }
     out.push_str("(assert (or false");
     for (x, y) in a.steps.iter().zip(&b.steps) {
         for (xv, yv) in x.after.values().zip(y.after.values()) {
-            let _ = write!(out, "\n  (distinct a{} b{})", xv.0, yv.0);
+            out.push_str(&alloc::format!("\n  (distinct a{} b{})", xv.0, yv.0));
         }
     }
     out.push_str("))\n");

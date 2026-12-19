@@ -86,7 +86,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: `index` は FLOAT_LOCALS より小さい @caller
     /// - 後: 倍精度は f64 の、単精度は f32 の作業用の局所変数の番号
-    fn float_local(&self, size: Size, index: u32) -> u32 {
+    const fn float_local(&self, size: Size, index: u32) -> u32 {
         let base = match size {
             Size::Double => self.floats,
             Size::Single => self.floats.saturating_add(crate::emit::FLOAT_LOCALS),
@@ -251,7 +251,7 @@ impl Tier<'_> {
                     None => self.operand_bits(size, low, high),
                 }
                 self.op(kind(size).from_bits);
-                if let Size::Single = size {
+                if size == Size::Single {
                     self.op(Instruction::F64PromoteF32);
                 }
                 self.op(if truncate { Instruction::F64Trunc } else { Instruction::F64Nearest });
@@ -312,7 +312,7 @@ impl Tier<'_> {
     /// - 変える: self
     fn half_bits(&mut self, size: Size, source: usize) {
         self.op(Instruction::LocalGet(self.half_local(source)));
-        if let Size::Single = size {
+        if size == Size::Single {
             self.op(Instruction::I32WrapI64);
         }
     }
@@ -326,7 +326,7 @@ impl Tier<'_> {
     fn set_low(&mut self, fact: ScalarFact, dst: usize) {
         let size = fact.size;
         let local = self.half_local(dst);
-        if let Size::Single = size {
+        if size == Size::Single {
             self.op(Instruction::I64ExtendI32U);
             self.op(Instruction::LocalGet(local));
             self.op(Instruction::I64Const(HIGH_LANE.cast_signed()));

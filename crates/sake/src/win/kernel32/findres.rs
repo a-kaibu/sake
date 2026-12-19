@@ -41,9 +41,9 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, 
         Err(reply) => return Ok(reply),
     };
     let resources = match ctx.core().resources_of(module) {
-        Some(Some(resources)) => resources,
-        Some(None) => return Err(unsupported(API, Kernel32Case::ModuleWithoutResources)),
-        None => return Err(unsupported(API, Kernel32Case::NotImageHandle)),
+        Ok(Some(resources)) => resources,
+        Ok(None) => return Err(unsupported(API, Kernel32Case::ModuleWithoutResources)),
+        Err(_) => return Err(unsupported(API, Kernel32Case::NotImageHandle)),
     };
     if !resources.has_kind(&kind) {
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
@@ -62,7 +62,7 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, 
 fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> {
     let module = if module == 0 { ctx.core().image_base } else { module };
     let entry = info.checked_sub(module)?;
-    let Some(Some(resources)) = ctx.core().resources_of(module) else {
+    let Ok(Some(resources)) = ctx.core().resources_of(module) else {
         return None;
     };
     for (_, _, languages) in resources.all() {
@@ -97,7 +97,7 @@ fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (u32, u32)) ->
 /// - 後: `data` をそのまま返し、最後のエラーは変えない @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (u32,)) -> Result<Reply, End> {
+const fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(data))
 }
 
@@ -118,6 +118,6 @@ fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (u32, u32)) 
 /// - 後: FALSE を返し、最後のエラーは変えない @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn free_resource(_: &mut Ctx<'_, '_, Kernel32>, _: (u32,)) -> Result<Reply, End> {
+const fn free_resource(_: &mut Ctx<'_, '_, Kernel32>, _: (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(FALSE))
 }

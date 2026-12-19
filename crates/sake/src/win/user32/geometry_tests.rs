@@ -189,7 +189,7 @@ fn exhaustive_adjust_window_styles() {
     let rects = [
         Rect { left: 0, top: 0, right: 30, bottom: 100 },
         Rect { left: i32::MIN, top: i32::MIN, right: i32::MAX, bottom: i32::MAX },
-        Rect { left: -2147483646, top: -2147483618, right: 2147483640, bottom: 2147483645 },
+        Rect { left: -2_147_483_646, top: -2_147_483_618, right: 2_147_483_640, bottom: 2_147_483_645 },
         Rect { left: i32::MAX, top: i32::MAX, right: i32::MIN, bottom: i32::MIN },
     ];
     for (flags, width) in frames {

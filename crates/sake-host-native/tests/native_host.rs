@@ -190,8 +190,7 @@ mod native_host {
             for step in steps {
                 match step {
                     Step::Change(at, change) => {
-                        let _ = native.change(&named(at), change);
-                        let _ = fake.change(&named(at), change);
+                        prop_assert_eq!(native.change(&named(at), change), fake.change(&named(at), change));
                     }
                     Step::Create(at) => {
                         if let Ok(opened) = native.open(&named(at), how) {

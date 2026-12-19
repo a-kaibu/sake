@@ -70,7 +70,7 @@ impl Crossings {
     /// # 契約
     /// - 後: 全ての欄を一つずつ、違う名前で並べた組 @test(every_crossing_has_its_own_row)
     #[must_use]
-    pub fn rows(self) -> [(&'static str, u64); 26] {
+    pub const fn rows(self) -> [(&'static str, u64); 26] {
         let Crossings { open, change, list, close, submit, cancel, poll, next_ready, await_ready, now, wall, sleep, ran, console, begin, halted, sound, frame, input, next_input, write_bytes, read_bytes, finished_bytes, console_bytes, frame_bytes, sound_bytes } = self;
         [
             ("host.open", open),
@@ -108,7 +108,7 @@ impl Crossings {
 /// # 契約
 /// - 後: `count` を一つ増やす (上限で止まる) @test(a_tallied_host_runs_the_same_as_the_bare_host)
 /// - 変える: count
-fn bump(count: &mut u64) {
+const fn bump(count: &mut u64) {
     *count = count.saturating_add(1);
 }
 

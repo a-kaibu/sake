@@ -23,6 +23,8 @@
 
 #[path = "build/fontlist.rs"]
 mod fontlist;
+#[path = "build/literal.rs"]
+mod literal;
 #[path = "build/cp932.rs"]
 mod cp932;
 #[path = "build/ctype.rs"]
@@ -53,54 +55,54 @@ fn main() -> Result<(), Box<dyn Error>> {
     let measured = fs::read_to_string(&golden)?;
     let out = PathBuf::from(std::env::var("OUT_DIR")?);
     let table = cp932::generate(&measured).map_err(|error| format!("{}: {error}", golden.display()))?;
-    fs::write(out.join("cp932_table.rs"), table)?;
+    fs::write(out.join("cp932_table.rs"), literal::readable(&table))?;
     let pages = cp932::pages(&measured).map_err(|error| format!("{}: {error}", golden.display()))?;
-    fs::write(out.join("pages_table.rs"), pages)?;
+    fs::write(out.join("pages_table.rs"), literal::readable(&pages))?;
     let guest = root.join("guest");
     let metrics = guest.join("metrics.golden");
     let first = guest.join("metricfirst.golden");
     let table = indexed::metrics(&fs::read_to_string(&metrics)?, &fs::read_to_string(&first)?).map_err(|error| format!("{}: {error}", metrics.display()))?;
-    fs::write(out.join("metrics_table.rs"), table)?;
+    fs::write(out.join("metrics_table.rs"), literal::readable(&table))?;
     let devcaps = guest.join("devcaps.golden");
     let dibcaps = guest.join("dibcaps.golden");
     let table = indexed::device_caps(&fs::read_to_string(&devcaps)?, &fs::read_to_string(&dibcaps)?).map_err(|error| format!("{}: {error}", devcaps.display()))?;
-    fs::write(out.join("devcaps_table.rs"), table)?;
+    fs::write(out.join("devcaps_table.rs"), literal::readable(&table))?;
     let palette = guest.join("palette.golden");
     let table = indexed::default_palette(&fs::read_to_string(&palette)?).map_err(|error| format!("{}: {error}", palette.display()))?;
-    fs::write(out.join("palette_table.rs"), table)?;
+    fs::write(out.join("palette_table.rs"), literal::readable(&table))?;
     let stock = guest.join("stock.golden");
     let table = indexed::stock_objects(&fs::read_to_string(&stock)?).map_err(|error| format!("{}: {error}", stock.display()))?;
-    fs::write(out.join("stock_table.rs"), table)?;
+    fs::write(out.join("stock_table.rs"), literal::readable(&table))?;
     let icons = guest.join("icons.golden");
     let table = indexed::system_icons(&fs::read_to_string(&icons)?).map_err(|error| format!("{}: {error}", icons.display()))?;
-    fs::write(out.join("icons_table.rs"), table)?;
+    fs::write(out.join("icons_table.rs"), literal::readable(&table))?;
     let parameters = guest.join("spi.golden");
     let spifirst = guest.join("spifirst.golden");
     let table = spi::system_parameters(&fs::read_to_string(&parameters)?, &fs::read_to_string(&spifirst)?).map_err(|error| format!("{}: {error}", parameters.display()))?;
-    fs::write(out.join("spi_table.rs"), table)?;
+    fs::write(out.join("spi_table.rs"), literal::readable(&table))?;
     let ctype = guest.join("ctype.golden");
     let casemap = guest.join("casemap.golden");
     let table = ctype::generate(&fs::read_to_string(&ctype)?, &fs::read_to_string(&casemap)?).map_err(|error| format!("{}: {error}", ctype.display()))?;
-    fs::write(out.join("ctype_table.rs"), table)?;
+    fs::write(out.join("ctype_table.rs"), literal::readable(&table))?;
     let oemchar = guest.join("oemchar.golden");
     let table = oem::generate(&fs::read_to_string(&oemchar)?).map_err(|error| format!("{}: {error}", oemchar.display()))?;
-    fs::write(out.join("oem_table.rs"), table)?;
+    fs::write(out.join("oem_table.rs"), literal::readable(&table))?;
     let dcstate = guest.join("dcstate.golden");
     let table = indexed::system_colors(&fs::read_to_string(&dcstate)?).map_err(|error| format!("{}: {error}", dcstate.display()))?;
-    fs::write(out.join("syscolor_table.rs"), table)?;
+    fs::write(out.join("syscolor_table.rs"), literal::readable(&table))?;
     let fontenum = guest.join("fontenum.golden");
     let mut table = fontlist::generate(&fs::read(&fontenum)?, 1252, "").map_err(|error| format!("{}: {error}", fontenum.display()))?;
     let fontenum_932 = guest.join("fontenum.932.txt");
     table.push_str(&fontlist::generate(&fs::read(&fontenum_932)?, 932, "_932").map_err(|error| format!("{}: {error}", fontenum_932.display()))?);
-    fs::write(out.join("fontlist_table.rs"), table)?;
+    fs::write(out.join("fontlist_table.rs"), literal::readable(&table))?;
     let menu_golden = guest.join("menu.golden");
     let menu_rc = guest.join("menu.rc");
     let table = menu::generate(&fs::read_to_string(&menu_golden)?, &fs::read_to_string(&menu_rc)?).map_err(|error| format!("{}: {error}", menu_golden.display()))?;
-    fs::write(out.join("menu_table.rs"), table)?;
+    fs::write(out.join("menu_table.rs"), literal::readable(&table))?;
     let mixer_golden = guest.join("mixer.golden");
     let table = mixer::generate(&fs::read_to_string(&mixer_golden)?).map_err(|error| format!("{}: {error}", mixer_golden.display()))?;
-    fs::write(out.join("mixer_table.rs"), table)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps.clone(), palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), menu_golden.clone(), menu_rc.clone(), mixer_golden.clone(), dcstate.clone(), fontenum.clone(), fontenum_932.clone(), parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    fs::write(out.join("mixer_table.rs"), literal::readable(&table))?;
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), menu_golden.clone(), menu_rc.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();
@@ -128,9 +130,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         hash.update(u64::try_from(bytes.len())?.to_le_bytes());
         hash.update(&bytes);
     }
-    let hex: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    let hex: String = hash.finalize().iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });
     println!("cargo:rustc-env=SAKE_BUILD={hex}");
-    let listed: String = named.iter().map(|(relative, _)| format!("{relative}\n")).collect();
+    let listed: String = named.iter().flat_map(|(relative, _)| [relative.as_str(), "\n"]).collect();
     fs::write(out.join("build-files.txt"), listed)?;
     println!("cargo:rerun-if-changed={}", crates.display());
     println!("cargo:rerun-if-changed={}", root.join("Cargo.toml").display());

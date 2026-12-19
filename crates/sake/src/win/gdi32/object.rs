@@ -105,7 +105,7 @@ fn get_current_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, kind): (u32, u32)) -> Res
 /// # 契約
 /// - 拒む: 画面とウィンドウの DC なら `None`
 /// - 後: オブジェクトの GetObjectType の種類 @test(the_stock_scenario_translated_matches_windows)
-fn kind_of(object: &Object) -> Option<u32> {
+const fn kind_of(object: &Object) -> Option<u32> {
     match object {
         Object::Pen(..) => Some(OBJ_PEN),
         Object::Brush(_) => Some(OBJ_BRUSH),

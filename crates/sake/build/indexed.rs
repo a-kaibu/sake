@@ -542,7 +542,9 @@ const OBJ_BITMAP: u32 = 7;
 const OBJ_COLORSPACE: u32 = 14;
 
 /// guest/icons.golden から LoadIconA・LoadCursorA (NULL のモジュール) の番号ごとの結果の表 (`LOADED_ICONS`・
-/// `LOADED_CURSORS`) を作る。行は `icon.I=P error=E again=A same_as=S` (書き方は guest/icons.c)。二度目に違う
+/// `LOADED_CURSORS`) を作る。
+///
+/// 行は `icon.I=P error=E again=A same_as=S` (書き方は guest/icons.c)。二度目に違う
 /// ハンドルを返す番号と、前の番号と同じハンドルを返す番号は表の形 (番号ごとに別の共有のハンドル) に収まらないので失敗。
 pub fn system_icons(golden: &str) -> Result<String, String> {
     let mut out = String::new();

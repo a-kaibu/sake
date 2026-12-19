@@ -57,7 +57,7 @@ const fn splat64(bits: u64) -> i128 {
 ///
 /// # 契約
 /// - 後: 単精度は f32x4、倍精度は f64x2 の命令と定数
-fn lanes(size: Size) -> Lanes {
+const fn lanes(size: Size) -> Lanes {
     match size {
         Size::Single => Lanes {
             abs: Instruction::F32x4Abs,

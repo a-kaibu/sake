@@ -173,7 +173,7 @@ mod fake_host {
                 Op::TakeInput => {
                     self.inputs.sort_by_key(|(at, order, _)| (*at, *order));
                     prop_assert_eq!(host.next_input(), self.inputs.first().map(|(at, _, _)| Instant::from_nanos(*at)));
-                    let due = self.inputs.first().filter(|(at, _, _)| *at <= self.now).is_some();
+                    let due = self.inputs.first().as_ref().is_some_and(|(at, _, _)| *at <= self.now);
                     let expected = if due { Some(self.inputs.remove(0).2) } else { None };
                     prop_assert_eq!(host.input(Instant::from_nanos(self.now)), expected);
                 }

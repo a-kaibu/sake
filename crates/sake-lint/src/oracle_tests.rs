@@ -56,7 +56,7 @@ fn renamed(repo: &mut Repo) {
 
 /// 自己試験: 一覧の順を崩す。
 fn unsorted(repo: &mut Repo) {
-    repo.edit(LEDGER, |text| text.replace("]", "    \"ieee::comparisons_match_the_cpu\",\n]"));
+    repo.edit(LEDGER, |text| text.replace(']', "    \"ieee::comparisons_match_the_cpu\",\n]"));
 }
 
 /// 規則。

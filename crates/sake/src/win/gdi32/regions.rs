@@ -140,10 +140,7 @@ fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (u32,)) -> Resu
     if rect == 0 {
         return Ok(Reply::Return(0));
     }
-    let [l, t, r, b] = match read_rect_16(ctx.core().process, ctx.env(), at, rect)? {
-        Ok(words) => words,
-        Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableRect)),
-    };
+    let Ok([l, t, r, b]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, Gdi32Case::UnreadableRect)) };
     let area = ordered_box([l, t, r, b]);
     let handle = insert_region(ctx, API, Region::rect(area))?;
     Ok(Reply::Return(handle))
@@ -156,11 +153,7 @@ fn create_rect_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (u32,)) -> Resu
 /// - 失敗: 何も変えない
 fn combine_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dst, a, b, mode): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CombineRgn";
-    let mode = match Mode::of(mode) {
-        // 測っていない番号は 0 を返す (guest/gdirgn.golden の bad.mode)。
-        None => return Ok(Reply::Return(0)),
-        Some(mode) => mode,
-    };
+    let Some(mode) = Mode::of(mode) else { return Ok(Reply::Return(0)) };
     if dst == 0 || a == 0 || (mode != Mode::Copy && b == 0) {
         return Ok(Reply::Return(0));
     }
@@ -190,7 +183,7 @@ fn pt_in_region(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, x, y): (u32, u32, u32)) -> Res
     }
     let region = ctx.dll().region(Hgdi(rgn)).ok_or(unsupported("PtInRegion", Gdi32Case::NotRegion))?;
     let inside = region.contains(i64::from(x.cast_signed()), i64::from(y.cast_signed()));
-    Ok(Reply::Return(if inside { 1 } else { 0 }))
+    Ok(Reply::Return(u32::from(inside)))
 }
 
 /// # 契約
@@ -246,7 +239,7 @@ fn equal_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (a, b): (u32, u32)) -> Result<Reply, En
     let ra = ctx.dll().region(Hgdi(a)).ok_or(unsupported(API, Gdi32Case::NotRegion))?;
     let rb = ctx.dll().region(Hgdi(b)).ok_or(unsupported(API, Gdi32Case::NotRegion))?;
     // 領域は常に正規の形で持つので、並びの比較で点の一致になる。
-    Ok(Reply::Return(if ra == rb { 1 } else { 0 }))
+    Ok(Reply::Return(u32::from(ra == rb)))
 }
 
 /// RGNDATAHEADER の大きさ。
@@ -272,7 +265,7 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u3
     if count < size {
         return Err(unsupported(API, Gdi32Case::SizeTooSmall));
     }
-    let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or(0));
+    let mut bytes = Vec::with_capacity(crate::guest::host_len(size));
     let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
     // nRgnSize は矩形の並びだけの大きさ (見出しを入れない — guest/gdirgn.golden の hdr)。
     for word in [RGNDATA_HEADER, 1, rects, rects.saturating_mul(16)] {
@@ -334,10 +327,7 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = points.wrapping_add(i.wrapping_mul(8));
-        let bytes = match abi::read_value::<[u8; 8]>(ctx.core().process, ctx.env(), Va::new(addr)).or_raise(at)? {
-            Ok(bytes) => bytes,
-            Err(_) => return Err(unsupported(API, Gdi32Case::UnreadablePoint)),
-        };
+        let Ok(bytes) = abi::read_value::<[u8; 8]>(ctx.core().process, ctx.env(), Va::new(addr)).or_raise(at)? else { return Err(unsupported(API, Gdi32Case::UnreadablePoint)) };
         verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
     }
     let region = Region::of_sorted(polygon_rows(&verts, winding));
@@ -367,10 +357,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32
     if xform != 0 {
         // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。
         
-        let bytes = match abi::read_value::<[u8; 24]>(ctx.core().process, ctx.env(), Va::new(xform)).or_raise(at)? {
-            Ok(bytes) => bytes,
-            Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableXform)),
-        };
+        let Ok(bytes) = abi::read_value::<[u8; 24]>(ctx.core().process, ctx.env(), Va::new(xform)).or_raise(at)? else { return Err(unsupported(API, Gdi32Case::UnreadableXform)) };
         let f32at = |i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(f32::from_le_bytes);
         let identity = f32at(0) == Some(1.0) && f32at(3) == Some(1.0) && f32at(1) == Some(0.0) && f32at(2) == Some(0.0) && f32at(4) == Some(0.0) && f32at(5) == Some(0.0);
         if !identity {
@@ -378,10 +365,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32
         }
     }
     
-    let header = match abi::read_value::<[u8; 32]>(ctx.core().process, ctx.env(), Va::new(data)).or_raise(at)? {
-        Ok(bytes) => bytes,
-        Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableData)),
-    };
+    let Ok(header) = abi::read_value::<[u8; 32]>(ctx.core().process, ctx.env(), Va::new(data)).or_raise(at)? else { return Err(unsupported(API, Gdi32Case::UnreadableData)) };
     let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     let nrects = dword(&header, 2);
     let need = 32u32.saturating_add(nrects.saturating_mul(16));
@@ -392,10 +376,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32
     let mut i = 0u32;
     while i < nrects {
         let addr = data.wrapping_add(32).wrapping_add(i.wrapping_mul(16));
-        let [left, top, right, bottom] = match read_rect_16(ctx.core().process, ctx.env(), at, addr)? {
-            Ok(words) => words,
-            Err(_) => return Err(unsupported(API, Gdi32Case::UnreadableRectangle)),
-        };
+        let Ok([left, top, right, bottom]) = read_rect_16(ctx.core().process, ctx.env(), at, addr)? else { return Err(unsupported(API, Gdi32Case::UnreadableRectangle)) };
         if right > left && bottom > top {
             rows.push(Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) });
         }

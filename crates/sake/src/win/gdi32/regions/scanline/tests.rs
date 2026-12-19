@@ -20,12 +20,12 @@
     fn assert_normal(region: &Region) {
         let mut key = (i64::MIN, i64::MIN);
         for (index, area) in region.areas().iter().enumerate() {
-            assert!(area.right > area.left && area.bottom > area.top, "空の矩形 {:?}", area);
+            assert!(area.right > area.left && area.bottom > area.top, "空の矩形 {area:?}");
             let now = (area.top, area.left);
-            assert!(key <= now, "正規の並びでない: {:?} の後に {:?}", key, now);
+            assert!(key <= now, "正規の並びでない: {key:?} の後に {now:?}");
             key = now;
             for earlier in region.areas().iter().take(index) {
-                assert!(earlier.intersect(*area).is_empty(), "矩形が重なる: {:?} と {:?}", earlier, area);
+                assert!(earlier.intersect(*area).is_empty(), "矩形が重なる: {earlier:?} と {area:?}");
             }
         }
     }
