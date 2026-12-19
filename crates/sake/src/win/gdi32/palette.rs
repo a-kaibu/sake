@@ -13,7 +13,7 @@ use super::{Hgdi, Object, Surface};
 use crate::end::End;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::Reply;
+use crate::win::{Reply, state};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
@@ -37,8 +37,8 @@ const OBJECT_LEN: u32 = 2;
 const MEASURED_OBJECT: u32 = 124;
 
 /// # 契約
-/// - 拒む: 読めない LOGPALETTE、1025 より多い項目なら `End`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。他は項目をそのまま持つ論理パレットを作り、ハンドルを返す @test(the_palette_scenario_translated_matches_windows)
+/// - 拒む: 1025 より多い項目なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。他は項目をそのまま持つ論理パレットを作り、ハンドルを返す。見出しを読めなければ access violation。項目を読めなければ読めない項目を 0 とする @test(the_palette_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Reply, End> {
@@ -46,8 +46,11 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Repl
     if logical == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let header = abi::read_vec(ctx.core().process, ctx.env(), Va::new(logical), 4).or_unsupported(API, Gdi32Case::UnreadableLogPalette)?;
-    let [v0, v1, c0, c1] = <[u8; 4]>::try_from(header.as_slice()).map_err(|_| unsupported(API, Gdi32Case::UnreadableLogPalette))?;
+    let header = match abi::read_vec(ctx.core().process, ctx.env(), Va::new(logical), 4).or_raise(ctx.at())? {
+        Ok(bytes) => bytes,
+        Err(reply) => return Ok(reply),
+    };
+    let [v0, v1, c0, c1] = <[u8; 4]>::try_from(header.as_slice()).map_err(|_| state("4 バイト読んだ見出しが 4 バイトでない"))?;
     let (version, count) = (u16::from_le_bytes([v0, v1]), u16::from_le_bytes([c0, c1]));
     if version != VERSION || count == 0 {
         return Ok(Reply::Return(0));
@@ -55,7 +58,9 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Repl
     if count > MEASURED_MAX {
         return Err(unsupported(API, Gdi32Case::Over1025Entries));
     }
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(logical.wrapping_add(4)), usize::from(count).saturating_mul(4)).or_unsupported(API, Gdi32Case::UnreadableLogPalette)?;
+    let len = usize::from(count).saturating_mul(4);
+    let mut bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(logical.wrapping_add(4)), len).or_none()?.unwrap_or_default();
+    bytes.resize(len, 0);
     let (words, _) = bytes.as_chunks::<4>();
     let entries: Vec<u32> = words.iter().map(|word| u32::from_le_bytes(*word)).collect();
     let handle = ctx.dll_mut().insert(Object::Palette(entries)).ok_or(End::Limit(Resource::Objects))?;

@@ -155,7 +155,6 @@ cases! {
         UnreadableFontBytes = "読めないフォントのバイト列",
         UnreadableItem = "読めない項目",
         UnreadableLogFont = "読めない LOGFONTA",
-        UnreadableLogPalette = "読めない LOGPALETTE",
         UnreadableName = "読めない名前",
         UnreadablePixelMemory = "読めない画素のメモリ",
         UnreadablePixels = "読めない画素",
