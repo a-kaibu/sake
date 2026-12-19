@@ -401,6 +401,7 @@ pub const RULES: &[Rule] = &[
     crate::decode_once::RULE,
     crate::miss_links::RULE,
     crate::arch_doc::RULE,
+    crate::lint_classes::RULE,
     crate::evict::RULE,
     crate::pixel_masks::RULE,
     crate::page_size::RULE,
