@@ -724,13 +724,16 @@ impl<E, M> Translator<E, M> {
             let eip = cpu.eip;
             if !self.current(bus, eip, gate) {
                 self.remove(eip);
+                // 参照実行器へ落ちる場合は、実行器が見張った頁への書き込みを検出できないので先に外す。
                 if self.cold(eip) {
+                    self.unlink();
                     if let Some(ran) = interpret_block(cpu, bus, bounds, &mut steps, &mut self.stats, &mut self.coverage, meter) {
                         return Ok(ran);
                     }
                     continue;
                 }
                 if !self.place(bus, eip, gate, meter)? {
+                    self.unlink();
                     if let Some(ran) = interpret(cpu, bus, Fallback::Unplaced, &mut steps, &mut self.stats, &mut self.coverage, meter) {
                         return Ok(ran);
                     }
