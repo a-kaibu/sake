@@ -1214,3 +1214,20 @@ functions = [
     "crates/sake/src/run.rs exception",
     "crates/sake/src/win/kernel32/seh/mod.rs ExceptionRecord::of",
 ]
+
+[[guard]]
+replaces = "x87-state"
+keeps = "x87 の状態: Windows のスレッドは制御語 0x027F (53 ビットの精度) で始まり (FNINIT の後は 0x037F)、隠していない例外は行き先を書かないか指数を 24576 ずらした値を書いて例外を待たせ、待つ命令が #MF を起こし、Windows の例外 STATUS_FLOAT_* として渡す (guest/x87.golden・guest/x87wrap.golden・guest/mf*.golden)。最初の段の翻訳は x87 の命令の前で抜ける (sake-wasm の差分試験)。解読と実行の入口を毎命令の道に入れないことは構造の規則 float-units-cold、参照実行器が整数の部分だけを写すことは型 (Cpu は Copy でない) が守る"
+tests = [
+    "sake::guests x87::any_working_host_matches_windows",
+    "sake::guests x87::the_default_host_matches_windows",
+    "sake::guests x87wrap::any_working_host_matches_windows",
+    "sake::guests x87wrap::the_default_host_matches_windows",
+    "sake::guests mfinvalid::any_working_host_matches_windows",
+    "sake::guests mfinvalid::the_default_host_matches_windows",
+    "sake-wasm::differential compiler::the_compiler_and_both_runtime_paths_emit_the_same_block",
+]
+functions = [
+    "crates/sake-cpu/src/exec/x87.rs Ctx::x87",
+    "crates/sake-cpu/src/exec/x87.rs Raised::rounded",
+]
