@@ -404,9 +404,9 @@ impl Windows {
     /// # 契約
     /// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
     ///
-/// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-#[flux_rs::spec(fn(&Self) -> u32)]
-pub(in crate::win) fn allocated_bytes(&self) -> u32 {
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(in crate::win) fn allocated_bytes(&self) -> u32 {
         self.kernel32.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
     }
 
@@ -467,9 +467,9 @@ pub(in crate::win) fn allocated_bytes(&self) -> u32 {
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env — 確定の途中で止まる
     ///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Self, &mut Env, u32, Origin) -> Result<Result<Va, Resource>, End>)]
-pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, Origin) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
         if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, Prot::READ_WRITE)? {
             return Ok(Err(resource));

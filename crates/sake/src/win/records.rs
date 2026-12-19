@@ -160,7 +160,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Option<Option<O>>)]
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<Option<O>, NotRecorded>)]
     pub(super) fn close(&mut self, id: u32) -> Result<Option<O>, NotRecorded> {
         let record = self.by_id.get_mut(&id).ok_or(NotRecorded)?;
         record.handles = record.handles.checked_sub(1).ok_or(NotRecorded)?;
@@ -176,7 +176,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Option<Option<O>>)]
+    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Option<O>, NotRecorded>)]
     pub(super) fn finish(&mut self, id: u32, code: u32) -> Result<Option<O>, NotRecorded> {
         let record = self.by_id.get_mut(&id).filter(|record| record.thread.is_some()).ok_or(NotRecorded)?;
         (record.thread, record.code) = (None, Some(code));

@@ -75,25 +75,21 @@ pub fn units(bytes: &[u8]) -> Units<'_> {
     Units { bytes: bytes.iter() }
 }
 
-/// cp932 のバイト列の文字の単位の反復子 ([`units`])。ヒープに割り当てずに先頭から読む。
+/// cp932 のバイト列の文字の単位を先頭から読むもの ([`units`]、[`Units::read`])。ヒープに割り当てない。
 #[derive(Clone, Debug)]
 pub struct Units<'a> {
     /// まだ読んでいないバイト。
     bytes: std::slice::Iter<'a, u8>,
 }
 
-impl Iterator for Units<'_> {
-    type Item = Unit;
-
-    /// 次の文字の単位。
+impl Units<'_> {
+    /// 次の文字の単位を読む (篩型の検査器は標準の `Iterator` の実装に大きさの篩型を求めるので、固有の
+    /// 関数で読む)。
     ///
     /// # 契約
     /// - 後: 残りが無ければ `None`。lead byte なら直後のバイトと組にし (範囲外の値でも消費する)、末尾の lead byte は単独で返す @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: self.bytes
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (lead byte かを表で決めるだけ)
-    #[flux_rs::spec(fn(&mut Self) -> Option<Unit>)]
-    fn next(&mut self) -> Option<Unit> {
+    pub fn read(&mut self) -> Option<Unit> {
         let first = *self.bytes.next()?;
         let trail = if is_lead(first) { self.bytes.next().copied() } else { None };
         Some(Unit { first, trail })

@@ -44,6 +44,15 @@ proptest! {
         prop_assert!(same32(ieee::mul(Size::Single, c, d, N).bits, z * w));
         prop_assert!(same32(ieee::div(Size::Single, c, d, N).bits, z / w));
         prop_assert!(same32(ieee::sqrt(Size::Single, c, N).bits, z.sqrt()));
+        // 平方根の不正確 (PE) は、根の平方が元の値と違うとき (倍精度は融合積和の残り — 残りが下位桁あふれしない大きさに限る — 、単精度は倍精度の積が正確)。
+        if x.is_normal() && x > 1e-250 {
+            let root = x.sqrt();
+            prop_assert_eq!(ieee::sqrt(Size::Double, a, N).raised.contains(PE), root.mul_add(root, -x) != 0.0);
+        }
+        if z.is_normal() && z > 0.0 {
+            let root = f64::from(z.sqrt());
+            prop_assert_eq!(ieee::sqrt(Size::Single, c, N).raised.contains(PE), root * root != f64::from(z));
+        }
         prop_assert!(same64(ieee::convert(Size::Single, Size::Double, c, N).bits, f64::from(z)));
         prop_assert_eq!(ieee::compare(Size::Double, a, b, false, false).0, x.partial_cmp(&y));
     }
@@ -96,6 +105,30 @@ fn ieee_arithmetic_matches_the_reference_cases() {
     assert_eq!(ieee::to_int(Size::Double, 2.5f64.to_bits(), N, false), (2, PE));
     assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, true), (0xFFFF_FFFE, PE));
     assert_eq!(ieee::from_int(Size::Single, 16_777_217, N), ieee::Ieee { bits: u64::from(16_777_216.0f32.to_bits()), raised: PE, tiny: false, rounded: true });
+}
+
+/// 小ささ (下位桁あふれ) は丸めた後で判定する (SSE と同じ)。最小の正規化数 2^-1022 の近くの積で、偏った指数が
+/// 0 と -1 のとき、繰り上がって最小の正規化数になれば小さくなく (UE なし)、ならなければ小さい (不正確なら UE)。
+#[test]
+fn tininess_is_decided_after_rounding_next_to_the_smallest_normal() {
+    let pow = |e: i32| 2.0f64.powi(e);
+    // (1 - 2^-27) × 2^-1022 は非正規化数 (DE)。(1 + 2^-27) を掛けると 2^-1022 × (1 - 2^-54) (偏った指数 0)。
+    let below = (pow(-1022) - pow(-1049)).to_bits();
+    let above = (1.0 + pow(-27)).to_bits();
+    let r = ieee::mul(Size::Double, below, above, N);
+    assert_eq!((r.bits, r.raised, r.tiny), (pow(-1022).to_bits(), PE.with(Exceptions::DENORMAL), false), "繰り上がって最小の正規化数");
+    // 0 の方向では繰り上がらず、最大の非正規化数で小さい (UE)。
+    let r = ieee::mul(Size::Double, below, above, Mode { rounding: Rounding::Zero, ..N });
+    assert_eq!((r.bits, r.raised, r.tiny), (0x000F_FFFF_FFFF_FFFF, PE.with(Exceptions::UNDERFLOW).with(Exceptions::DENORMAL), true));
+    // 半分にすると 2^-1023 × (1 - 2^-54) (偏った指数 -1): 2^-1023 に丸まっても小さい (UE)。
+    let half_above = (0.5 + pow(-28)).to_bits();
+    let r = ieee::mul(Size::Double, below, half_above, N);
+    assert_eq!((r.bits, r.raised, r.tiny), (pow(-1023).to_bits(), PE.with(Exceptions::UNDERFLOW).with(Exceptions::DENORMAL), true));
+    // (1.5 + 2^-52) × 2^-1022 の半分は 0.75 × 2^-1022 と端数の半分 (偏った指数 0、繰り上がらない): 小さく不正確。
+    let normal = ((1.5 + pow(-52)) * pow(-1022)).to_bits();
+    let r = ieee::mul(Size::Double, normal, 0.5f64.to_bits(), N);
+    assert_eq!((r.raised, r.tiny), (PE.with(Exceptions::UNDERFLOW), true));
+    assert_eq!(r.bits, (0.75 * pow(-1022)).to_bits(), "端数の半分は偶数へ");
 }
 
 

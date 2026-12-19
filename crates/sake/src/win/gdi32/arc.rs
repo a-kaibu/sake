@@ -387,7 +387,7 @@ const fn wrap_i32(value: i64) -> i32 {
 /// - 後: 中心からの方向の角度と象限
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i64, i64, i64, i64, (i64, i64)) -> (f32, i32))]
+#[flux_rs::spec(fn(i64, i64, i64, i64, (i64, i64)) -> (f32, Quadrant))]
 fn radial_angle(l: i64, t: i64, r: i64, b: i64, point: (i64, i64)) -> (f32, Quadrant) {
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let cy = ef_half_diff(it, ib.wrapping_neg());
@@ -557,7 +557,7 @@ const fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&ArcBox, (i64, i64), (i64, i64), i32) -> [(i64, i64); 3])]
+#[flux_rs::spec(fn(&ArcBox, (i64, i64), (i64, i64), Quadrant) -> [(i64, i64); 3])]
 fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant: Quadrant) -> [(i64, i64); 3] {
     let mw = (inset_magic(w.0), inset_magic(w.1));
     let mh = (inset_magic(h.0), inset_magic(h.1));
@@ -577,7 +577,7 @@ fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant:
 /// - 変える: chain
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut Vec<(i64, i64)>, &ArcBox, i32))]
+#[flux_rs::spec(fn(&mut Vec<(i64, i64)>, &ArcBox, Quadrant))]
 fn append_full_quadrant(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, quadrant: Quadrant) {
     chain.extend(full_quadrant_points(arcbox, arcbox.w, arcbox.h, quadrant));
 }

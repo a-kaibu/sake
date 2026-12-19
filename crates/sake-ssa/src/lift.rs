@@ -51,7 +51,7 @@ const fn shift3(op: Shift) -> Option<Shift3> {
 /// - 順序: 命令のバイトを start から順に読む @test(lifted_blocks_and_their_rewrites_match_the_reference)
 ///
 /// 篩型で絞らない: 番地は 32 ビットで巡回し、どの値からでも読み始める
-#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>) -> Block)]
+#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> Block)]
 pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit) -> Block {
     lift_with(start, gate, limit, |eip| fetch_decode(bus, eip).ok())
 }
@@ -63,7 +63,7 @@ pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLim
 #[must_use]
 ///
 /// 篩型で絞らない: 番地は巡回し、切れ端はどの長さでも (get が範囲を確かめる)
-#[flux_rs::spec(fn(u32, &[u8], Option<Gate>) -> Block)]
+#[flux_rs::spec(fn(u32, &[u8], Option<Gate>, BlockLimit) -> Block)]
 pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimit) -> Block {
     lift_with(start, gate, limit, |eip| {
         let offset = usize::try_from(eip.wrapping_sub(start)).ok()?;

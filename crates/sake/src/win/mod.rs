@@ -671,7 +671,7 @@ impl Windows {
     /// - 後: 通知のスレッドの入口 (境界の入口 2) のアドレス
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self) -> u32)]
+    #[flux_rs::spec(fn() -> u32)]
     const fn wave_service_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
     }
@@ -682,7 +682,7 @@ impl Windows {
     /// - 後: 境界の入口 4 のアドレス
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self) -> u32)]
+    #[flux_rs::spec(fn() -> u32)]
     const fn exception_return_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
     }
@@ -693,7 +693,7 @@ impl Windows {
     /// - 後: 例外の入れ子なら入口 5、巻き戻しの入れ子なら入口 6 のアドレス
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, kernel32::seh::Nested) -> u32)]
+    #[flux_rs::spec(fn(kernel32::seh::Nested) -> u32)]
     const fn nested_gate(nested: kernel32::seh::Nested) -> u32 {
         let index = match nested {
             kernel32::seh::Nested::Exception => 5,
@@ -708,7 +708,7 @@ impl Windows {
     /// - 後: 境界の入口 7 のアドレス
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self) -> u32)]
+    #[flux_rs::spec(fn() -> u32)]
     const fn bottom_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
     }
@@ -720,7 +720,7 @@ impl Windows {
     /// - 後: 入口 5 なら例外、入口 6 なら巻き戻しの入れ子。他は `None`
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<kernel32::seh::Nested>)]
+    #[flux_rs::spec(fn(u32) -> Option<kernel32::seh::Nested>)]
     fn nested_of(addr: u32) -> Option<kernel32::seh::Nested> {
         [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| Self::nested_gate(*nested) == addr)
     }
@@ -731,7 +731,7 @@ impl Windows {
     /// - 後: 知らせの入口 (境界の入口 3) のアドレス
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self) -> u32)]
+    #[flux_rs::spec(fn() -> u32)]
     const fn attach_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
     }

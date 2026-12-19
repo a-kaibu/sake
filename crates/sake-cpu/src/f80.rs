@@ -325,8 +325,8 @@ impl F80 {
     /// # 契約
     /// - 後: 指数の欄 (符号を除く 15 ビット) @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
-#[flux_rs::spec(fn(Self) -> u16{v: v < 32768})]
-        pub const fn exponent(self) -> u16 {
+    #[flux_rs::spec(fn(Self) -> u16{v: v < 32768})]
+    pub const fn exponent(self) -> u16 {
         // `& 0x7FFF` は `% 32768` と同じ (剰余なら篩型の検査器が範囲を追える)。
         self.sign_exponent % 32768
     }
@@ -520,11 +520,9 @@ impl F80 {
         let (exponent, significand) = self.unpack();
         let unbiased = exponent - BIAS;
         // 仮数を 2^63 か 2^64 倍した値の平方根が、整数ビットの立った 64 ビットの仮数になる。
-        let (radicand, result) = if unbiased & 1 == 0 {
-            (u128::from(significand) << 63, (unbiased / 2).wrapping_add(BIAS))
-        } else {
-            (u128::from(significand) << 64, (unbiased - 1).div_euclid(2).wrapping_add(BIAS))
-        };
+        // 指数の半分は切り捨て (奇数なら (unbiased - 1) / 2 と同じ。div_euclid は負でも下へ丸める)。
+        let result = unbiased.div_euclid(2).wrapping_add(BIAS);
+        let radicand = if unbiased & 1 == 0 { u128::from(significand) << 63 } else { u128::from(significand) << 64 };
         let root = isqrt(radicand);
         // isqrt の根の平方は radicand を超えない (超えないことは試験 isqrt_is_the_floor_root が確かめる)。
         let remainder = radicand.wrapping_sub(root.wrapping_mul(root));

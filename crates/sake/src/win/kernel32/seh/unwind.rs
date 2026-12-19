@@ -247,7 +247,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, (u32, u32)) -> Result<u32, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32, (u32, u32)) -> Result<u32, End>)]
     fn unlink(&self, env: &mut Env<'_>, thread: ThreadId, done: u32, limits: (u32, u32)) -> Result<u32, End> {
         let next = self.registration(env, done, limits)?.map_or(NO_HANDLER, |[next, _, _]| next);
         self.set_exception_list(env, thread, next)?;

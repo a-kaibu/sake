@@ -7,6 +7,9 @@
 
 use super::{BIAS, F80, Precision, Rounded, Rounding, low, round_pack};
 
+/// 級数を打ち切る項の大きさ (指数の差)。基準より 2^-140 小さい項は 128 ビットの仮数の外。
+pub(super) const NEGLIGIBLE: i32 = 140;
+
 /// 128 ビットの仮数の値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Wide {
@@ -66,6 +69,17 @@ impl Wide {
     /// - 後: 仮数が 0 なら真 @test(wide_arithmetic_matches_exact_fractions)
     pub const fn is_zero(self) -> bool {
         self.mantissa == 0
+    }
+
+    /// 級数の項として無視できるか: 0 か、2^`scale` より 2^-[`NEGLIGIBLE`] 倍以上小さい (128 ビットの仮数の外)。
+    ///
+    /// # 契約
+    /// - 後: 0 か、指数が `scale - NEGLIGIBLE` より小さければ真 @test(negligible_terms_are_zero_or_below_the_mantissa)
+    ///
+    /// 篩型で絞らない: 指数は値のビットの並びで、添字・長さには使わない
+    #[flux_rs::spec(fn(Self, i32) -> bool)]
+    pub const fn negligible(self, scale: i32) -> bool {
+        self.is_zero() || self.exponent < scale.wrapping_sub(NEGLIGIBLE)
     }
 
     /// 符号を反転した値。
@@ -209,6 +223,19 @@ mod tests {
     fn close(a: Wide, b: Wide, bits: i32) -> bool {
         let difference = a.add(b.neg());
         difference.is_zero() || difference.exponent <= b.exponent - bits
+    }
+
+    /// 無視できる項は 0 (指数によらない) か、基準より 2^-140 倍より小さいもの (境目の指数の両側を確かめる)。
+    #[test]
+    fn negligible_terms_are_zero_or_below_the_mantissa() {
+        let at = |exponent: i32| Wide { negative: false, exponent, mantissa: 1 << 127 };
+        for scale in [-300i32, -1, 0, 5, 300] {
+            assert!(Wide::ZERO.negligible(scale));
+            assert!(Wide { exponent: scale + 1000, ..Wide::ZERO }.negligible(scale));
+            assert!(at(scale - NEGLIGIBLE - 1).negligible(scale));
+            assert!(!at(scale - NEGLIGIBLE).negligible(scale));
+            assert!(!at(scale).negligible(scale));
+        }
     }
 
     proptest! {

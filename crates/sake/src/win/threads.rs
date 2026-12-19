@@ -210,7 +210,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 終える途中で止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After) -> Result<Reply, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, TlsReason, u32, After) -> Result<Reply, End>)]
     pub(crate) fn notify(&self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
         let notices = self.notices(env, reason)?;
         if let Some(&(target, base, reserved)) = usize::try_from(next).ok().and_then(|at| notices.get(at)) {
@@ -243,7 +243,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 終える途中で止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After, u32) -> Result<Reply, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, TlsReason, u32, After, u32) -> Result<Reply, End>)]
     pub(crate) fn notified(&self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After, result: u32) -> Result<Reply, End> {
         if reason == TlsReason::ProcessAttach && result == 0 {
             let notices = self.notices(env, reason)?;
@@ -265,7 +265,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 知らせる関数の表を読んだ後で、スレッドを終えられずに止まる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn end_thread(&self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ThreadDetach)?.is_empty() {
             env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
@@ -285,7 +285,7 @@ impl Windows {
     /// - 順序: 他のスレッドを終わらせてから知らせる
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn exit_process(&self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;

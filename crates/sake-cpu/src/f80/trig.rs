@@ -12,8 +12,6 @@ use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding, Wrapped}
 
 /// 実機の簡約に使う π × 2^64 の 66 ビットの近似。
 const PI_66: u128 = (0xC90F_DAA2_2168_C234u128 << 2) | 3;
-/// 級数を打ち切る項の大きさ (指数)。これより小さい項は 128 ビットの仮数の外。
-const NEGLIGIBLE: i32 = -140;
 /// 実機がこの指数より小さい引数で級数を使わない境目 (checks/x86-oracle で測った)。
 const TINY: i32 = -68;
 
@@ -44,19 +42,12 @@ fn reduce(x: F80) -> (u8, Wide) {
     let scaled = u128::from(significand) << u32::try_from(unbiased + 1).unwrap_or(0);
     let k = scaled / PI_66;
     let r = scaled % PI_66;
-    // r ÷ 2^64 は [0, π)。2r ÷ 2^65 で π/2 を PI_66 ÷ 2^65 として比べる。
-    let mut t = i128::try_from(r << 1).unwrap_or(0);
-    let half = i128::try_from(PI_66).unwrap_or(0);
-    let mut q = k.wrapping_mul(2);
-    if t >= half {
-        t = t.wrapping_sub(half);
-        q = q.wrapping_add(1);
-    }
-    if t.saturating_mul(2) > half {
-        t = t.wrapping_sub(half);
-        q = q.wrapping_add(1);
-    }
-    let quadrant = u8::try_from(q & 3).unwrap_or(0);
+    // r ÷ 2^64 は [0, π)。π/2 の倍数で最も近いもの (0・1・2 倍) は (4r + π) ÷ 2π を切り捨てた数で、
+    // π の近似 PI_66 は奇数なので丁度の半分は無い。残りを 2^65 倍の固定小数点の [-π/4, π/4] で持つ。
+    // 2r と最も近い倍数の積はどちらも 2^69 より小さいので、符号つきへの変換は値を変えない。
+    let nearest = (4 * r + PI_66) / (2 * PI_66);
+    let t = (2 * r).cast_signed() - (nearest * PI_66).cast_signed();
+    let [quadrant, ..] = (k.wrapping_mul(2).wrapping_add(nearest) % 4).to_le_bytes();
     (quadrant, Wide::from_fixed(t, 65))
 }
 
@@ -80,9 +71,7 @@ fn sin_cos(r: Wide) -> (Wide, Wide) {
         cos = cos.add(cos_term);
         sin = sin.add(sin_term);
         n = n.wrapping_add(2);
-        let sin_small = sin_term.is_zero() || sin_term.exponent < NEGLIGIBLE.wrapping_add(r.exponent);
-        let cos_small = cos_term.is_zero() || cos_term.exponent < NEGLIGIBLE;
-        if (sin_small && cos_small) || n > 80 {
+        if (sin_term.negligible(r.exponent) && cos_term.negligible(0)) || n > 80 {
             return (sin, cos);
         }
     }
@@ -176,6 +165,11 @@ mod tests {
 
 
 
+    /// 128 ビットの仮数の値を f64 へ (64 ビットの仮数へ丸めてから)。
+    fn wide_f64(w: Wide) -> f64 {
+        super::super::testing::f64_of(w.round(false, super::super::Precision::Extended, Rounding::Nearest))
+    }
+
     fn values(x: f64) -> (Rounded, Rounded) {
         match of(x).trig(Function::SinCos, Rounding::Nearest) {
             Trig::Values(sin, cos) => (sin, cos),
@@ -200,6 +194,18 @@ mod tests {
     }
 
     proptest! {
+        /// 簡約した引数は [-π/4, π/4] に収まり、象限と合わせて元の引数の sin・cos を与える (66 ビットの π の
+        /// ずれは 10^6 までなら 10^-13 より小さい)。
+        #[test]
+        fn reduced_arguments_stay_within_a_quarter_of_pi(x in 0.5f64..1.0e6) {
+            let (quadrant, r) = reduce(of(x));
+            let r = wide_f64(r);
+            prop_assert!(r.abs() <= core::f64::consts::FRAC_PI_4 * (1.0 + 1.0e-15), "{} {}", x, r);
+            let (s, c) = (r.sin(), r.cos());
+            let (sin, cos) = match quadrant { 0 => (s, c), 1 => (c, -s), 2 => (-s, -c), _ => (-c, s) };
+            prop_assert!((sin - x.sin()).abs() < 1.0e-9 && (cos - x.cos()).abs() < 1.0e-9, "{} {} {}", x, quadrant, r);
+        }
+
         /// |x| ≤ π/4 (簡約しない) では、64 ビットの仮数の結果を f64 へ丸めたものはホストの libm の sin・cos・tan と
         /// f64 の最後のビットの一つ分まで同じ。
         #[test]

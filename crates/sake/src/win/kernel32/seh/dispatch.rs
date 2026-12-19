@@ -128,7 +128,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読めない理由を覚える
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<u32, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<u32, End>)]
     pub(super) fn exception_list(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         abi::read_value::<u32>(self.core.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST)).or_fault()?.map_err(|_| state("スレッド環境を読めない"))
@@ -143,7 +143,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(super) fn set_exception_list(&self, env: &mut Env<'_>, thread: ThreadId, head: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST), head).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
@@ -158,7 +158,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読めない理由を覚える
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(u32, u32), End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<(u32, u32), End>)]
     pub(super) fn stack_limits(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let read = abi::read_value::<[u8; 8]>(self.core.process, env, Va::new(teb.wrapping_add(TEB_STACK_BASE).get())).or_fault()?.map_err(|_| state("スレッド環境を読めない"))?;
@@ -176,7 +176,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, (u32, u32)) -> Result<Option<[u32; 3]>, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, u32, (u32, u32)) -> Result<Option<[u32; 3]>, End>)]
     pub(super) fn registration(&self, env: &mut Env<'_>, reg: u32, limits: (u32, u32)) -> Result<Option<[u32; 3]>, End> {
         let (limit, base) = limits;
         if !on_stack(reg, limit, base) {
@@ -204,7 +204,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, (u32, u32)) -> Result<bool, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, u32, (u32, u32)) -> Result<bool, End>)]
     pub(super) fn valid_handler(&self, env: &mut Env<'_>, handler: u32, limits: (u32, u32)) -> Result<bool, End> {
         let (limit, base) = limits;
         if (limit..base).contains(&handler) {
@@ -230,7 +230,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, &Block, u32) -> Result<(), End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, u32, &Block, u32) -> Result<(), End>)]
     pub(super) fn save_block(&self, env: &mut Env<'_>, at: u32, block: &Block, flags: u32) -> Result<(), End> {
         let pieces: [(u32, &[u8]); 2] = [(block.record.wrapping_add(4), &flags.to_le_bytes()), (at, &block.bytes(at))];
         abi::write_pieces(self.core.process, env, &pieces).or_fault()?.map_err(|_| state("配送の状態へ書けない"))
@@ -331,7 +331,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, &mut Block, Nested, u32) -> Result<(), End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32, &mut Block, Nested, u32) -> Result<(), End>)]
     pub(super) fn push_nested(&self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &mut Block, nested: Nested, establisher: u32) -> Result<(), End> {
         let head = self.exception_list(env, thread)?;
         block.frame = [head, Self::nested_gate(nested), establisher];

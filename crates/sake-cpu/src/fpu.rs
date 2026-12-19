@@ -209,7 +209,9 @@ impl Fpu {
     #[flux_rs::spec(fn(&mut Self, u16))]
     pub fn set_status(&mut self, status: u16) {
         self.status = status & KEPT;
-        self.top = u8::try_from((status / 2048) % 8).unwrap_or(0) % 8;
+        // TOP はビット 11 から 13。2048 で割った下位のバイトの 8 の剰余 (剰余なら篩型の検査器が範囲を追える)。
+        let [field, _] = (status / 2048).to_le_bytes();
+        self.top = field % 8;
     }
 
     /// 状態語の `mask` のビットを `value` のものにする ([`KEPT`] の中だけ)。
@@ -395,5 +397,22 @@ mod tests {
         fpu.set_st(1, F80::ONE);
         fpu.init();
         assert_eq!((fpu.top(), fpu.st(1), fpu.raw(1), fpu.control()), (0, None, F80::ONE, CONTROL_INIT));
+    }
+
+    /// 空きの印は物理的な番号ごとに別の一つのビットで、状態語を書けば TOP はビット 11 から 13 から読み、
+    /// 持つビットはそのまま残る。
+    #[test]
+    fn empty_bits_and_the_top_field_are_per_register() {
+        for physical in 0..8u8 {
+            assert_eq!(bit(physical), 1u8 << physical);
+        }
+        let mut fpu = Fpu::INIT;
+        for top in 0..8u16 {
+            for other in [0u16, KEPT, 0xFFFF & !(7 << 11)] {
+                fpu.set_status((top << 11) | other);
+                assert_eq!(u16::from(fpu.top()), top);
+                assert_eq!(fpu.status() & KEPT, other & KEPT);
+            }
+        }
     }
 }
