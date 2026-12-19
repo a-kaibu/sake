@@ -7,7 +7,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-node node/bench.mjs --test-ab-timers
+node node/bench.mjs --test-ab
 
 cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
 guests=target/bench/guest

@@ -6,8 +6,16 @@
 // - 時間は記録した機械の時間と比べない: CI のランナーは CPU の種類も混み具合も毎回違い、記録した機械の時間との
 //   比は 1.5 倍以上揺れる (同じコードで 436〜733 ms)。基準の時間は書き直すときの参考として残す。
 // - 時間の退行は、同じ機械・同じプロセスで変更の前と後を交互に測って比べる (`--against`、レビュー 4db864a F02)。
-//   変更前のリポジトリ (node/sake.mjs と、そこで作った sake_node.wasm) を一回ずつ交互に動かし、組ごとの
-//   「後 / 前」の比の中央値が `ab.max_ratio` を超えたら落ちる。速度の比 (`speedups`) は翻訳したブロックが
+//   変更前のリポジトリ (node/sake.mjs と、そこで作った sake_node.wasm) を交互に動かし、組ごとの
+//   「後 / 前」の比の中央値が `ab.max_ratio` を超えたら落ちる。CI のランナーは隣の仕事に CPU を取られ、
+//   20 ms ほどの実行の壁時計は 1.6 倍まで揺れた (コードを変えない PR と main で落ちた)。そこで前後の比較は:
+//   - 壁時計ではなく、このプロセスの CPU 時間 (process.cpuUsage) を測る (待たされた時間を数えない)。
+//   - `--single-threaded` の子プロセスで測る (V8 の背景のコンパイル・GC の CPU 時間と、それが終わる時機の
+//     揺れを、測る実行の中へ決まった順で入れる)。
+//   - 組ごとに各側を `ab.runs` 回ずつ交互に動かし、各側の最小を取る (割り込まれた回を捨てる)。
+//   - 中央値が上限を超えたら組を測り直し、二度とも超えたときだけ落ちる (本当の退行は二度とも超える)。
+//   CPU 時間は実行の全体 (翻訳したブロックの Module・Instance・初回呼び出しを含む) を数える。翻訳した Wasm の
+//   バイト数と命令の並びは数のゲート (wasm_bytes・engine_bytes・docs/codegen) が決まった値で確かめる。速度の比 (`speedups`) は翻訳したブロックが
 //   参照実行器より何倍速いかで、前後の比較とは別に確かめる (両方が同じだけ遅くなると比は変わらない)。
 // - 記憶は docs/memory-budget.json の内訳ごとの上限を超えたら落ちる。内訳はどれも測る (測らない内訳を予算に
 //   書かない)。process はシナリオごとに別の Node のプロセスで一度動かしたときの最大の RSS (V8 が作った機械語、
@@ -23,15 +31,40 @@ import { pathToFileURL } from "node:url";
 
 import { Sake } from "./sake.mjs";
 
-// instantiateNanos は遅延コンパイルを起こす初回呼び出しも含む (sake.mjs)。
-const abNanos = (result, metric) =>
-  ({ run_ms: result.runNanos, load_ms: result.loadNanos, compile_ms: result.instantiateNanos })[metric];
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+};
 
-if (process.argv[2] === "--test-ab-timers") {
-  const observation = { runNanos: 80n, loadNanos: 50n, instantiateNanos: 20n, firstCallNanos: 7n };
-  assert.equal(abNanos(observation, "run_ms"), 80n);
-  assert.equal(abNanos(observation, "load_ms"), 50n);
-  assert.equal(abNanos(observation, "compile_ms"), 20n);
+// 前後の比較の一組: 各側の回の CPU 時間 (マイクロ秒) の最小の比 (後 / 前)。どちらも 0 なら 1。
+function pairRatio(after, before) {
+  const least = (values) => Math.min(...values);
+  const [a, b] = [least(after), least(before)];
+  return b === 0 ? (a === 0 ? 1 : Infinity) : a / b;
+}
+
+// 前後の比較の判定: 一度目の組の比の中央値が上限以下なら通る。超えたら二度目の組を測り (`again`)、
+// その中央値も超えたときだけ落ちる。返すのは測った中央値の並び。
+async function verdict(firstRatios, again, maxRatio) {
+  const medians = [median(firstRatios)];
+  if (medians[0] > maxRatio) medians.push(median(await again()));
+  return { medians, slower: medians.every((value) => value > maxRatio) };
+}
+
+if (process.argv[2] === "--test-ab") {
+  // 割り込まれた回 (大きい値) は最小で捨てる。
+  assert.equal(pairRatio([100, 300, 100], [100, 100, 400]), 1);
+  assert.equal(pairRatio([150, 160], [100, 120]), 1.5);
+  assert.equal(pairRatio([0], [0]), 1);
+  assert.equal(pairRatio([1], [0]), Infinity);
+  // 一度だけ超えた揺れは通り、二度とも超えた退行は落ちる。超えなければ測り直さない。
+  let measuredAgain = 0;
+  const again = (ratios) => async () => { measuredAgain += 1; return ratios; };
+  assert.deepEqual(await verdict([1.0, 1.1, 1.0], again([9]), 1.15), { medians: [1.0], slower: false });
+  assert.equal(measuredAgain, 0);
+  assert.deepEqual(await verdict([1.3, 1.4, 1.2], again([1.0, 1.05, 0.98]), 1.15), { medians: [1.3, 1.0], slower: false });
+  assert.deepEqual(await verdict([1.5, 1.5, 1.5], again([1.5, 1.4, 1.6]), 1.15), { medians: [1.5, 1.5], slower: true });
+  assert.equal(measuredAgain, 2);
   process.exit(0);
 }
 
@@ -73,10 +106,6 @@ const budget = JSON.parse(fs.readFileSync(budgetPath, "utf8"));
 const COUNTS = ["steps", "translated", "invalidated", "blocks", "wasm_bytes", "engine_bytes", "peak_guest_bytes", "memory_calls", "helper_calls", "block_calls"];
 const TIMES = ["load_ms", "run_ms", "instantiate_ms", "first_call_ms"];
 
-const median = (values) => {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)];
-};
 const ms = (nanos) => Number(nanos) / 1e6;
 const busy = (millis) => {
   const until = process.hrtime.bigint() + BigInt(Math.round(millis * 1e6));
@@ -85,16 +114,45 @@ const busy = (millis) => {
 
 // 読み込みを含めて一度動かす。Sake は毎回作り直す。ブロックは毎回違うバイト列にして (freshBlocks)、V8 が前の回の
 // 機械語を使い回さない、新しいゲームで初めて訳したときの条件で測る。
+// `cpuMicros` は実行 (と遅らせた分) のこのプロセスの CPU 時間。
 async function once(SakeClass, wasmPath, scenario, factor) {
   const sake = new SakeClass(dir, { quiet: true, freshBlocks: true });
   await sake.load(wasmPath);
-  const result = sake.run(fs.readFileSync(path.join(dir, scenario.exe)), { translate: scenario.translate });
+  const exe = fs.readFileSync(path.join(dir, scenario.exe));
+  const cpu = process.cpuUsage();
+  const result = sake.run(exe, { translate: scenario.translate });
   if (factor > 1) {
     const started = process.hrtime.bigint();
     busy(ms(result.runNanos) * (factor - 1));
     result.runNanos += process.hrtime.bigint() - started;
   }
+  const used = process.cpuUsage(cpu);
+  result.cpuMicros = used.user + used.system;
   return result;
+}
+
+// `--ab <wasm> <dir> <変更前のリポジトリ> <シナリオ> <組の数>`: 前後の比較の組を測り、組ごとの比を JSON で出す。
+// 親が `--single-threaded` の子プロセスとして動かす。
+if (process.argv[2] === "--ab") {
+  const [, , , abWasm, , against, name, pairs] = process.argv;
+  const { Sake: Before } = await import(pathToFileURL(path.join(against, "node/sake.mjs")).href);
+  const beforeWasm = path.join(against, "target/wasm32-unknown-unknown/release/sake_node.wasm");
+  const scenario = bench.scenarios[name];
+  const ratios = [];
+  for (let pair = 0; pair < Number(pairs); pair++) {
+    const got = { after: [], before: [] };
+    for (let run = 0; run < bench.ab.runs; run++) {
+      // 順は回ごとに入れ替える。
+      for (const side of (pair + run) % 2 === 0 ? ["after", "before"] : ["before", "after"]) {
+        const result = side === "after" ? await once(Sake, abWasm, scenario, slowdown) : await once(Before, beforeWasm, scenario, 1);
+        if (!result.report.end.startsWith("Exited")) throw new Error(`${name} (${side}): ${result.report.end}`);
+        got[side].push(result.cpuMicros);
+      }
+    }
+    ratios.push(pairRatio(got.after, got.before));
+  }
+  process.stdout.write(`${JSON.stringify(ratios)}\n`);
+  process.exit(0);
 }
 
 // シナリオを別の Node のプロセスで一度動かしたときの最大の RSS と V8 のヒープ。
@@ -166,30 +224,16 @@ for (const { fast, slow, min } of bench.speedups) {
   else process.stdout.write(`${slow} / ${fast} の実行時間の比: ${ratio.toFixed(2)} (下限 ${min})\n`);
 }
 
-// 前後の比較: 変更前のリポジトリの sake.mjs と sake_node.wasm を、変更後と一回ずつ交互に動かす (順は組ごとに入れ替える)。
+// 前後の比較: 変更前のリポジトリの sake.mjs と sake_node.wasm を、変更後と交互に `--single-threaded` の子プロセスで
+// 動かし、CPU 時間の比を取る (始めの説明)。
 if (against !== undefined) {
-  const { Sake: Before } = await import(pathToFileURL(path.join(against, "node/sake.mjs")).href);
-  const beforeWasm = path.join(against, "target/wasm32-unknown-unknown/release/sake_node.wasm");
-  for (const [name, scenario] of Object.entries(bench.scenarios)) {
-    const ratios = Object.fromEntries(bench.ab.metrics.map((metric) => [metric, []]));
-    for (let pair = 0; pair < bench.ab.pairs; pair++) {
-      const order = pair % 2 === 0 ? ["after", "before"] : ["before", "after"];
-      const got = {};
-      for (const side of order) {
-        got[side] = side === "after" ? await once(Sake, wasm, scenario, slowdown) : await once(Before, beforeWasm, scenario, 1);
-      }
-      const total = (result, metric) => ms(abNanos(result, metric));
-      for (const metric of bench.ab.metrics) {
-        const before = total(got.before, metric);
-        // どちらも 0 (参照実行器は翻訳しない) なら比は 1。
-        ratios[metric].push(before === 0 ? (total(got.after, metric) === 0 ? 1 : Infinity) : total(got.after, metric) / before);
-      }
-    }
-    for (const metric of bench.ab.metrics) {
-      const ratio = median(ratios[metric]);
-      process.stdout.write(`${name}.${metric}: 変更後 / 変更前 の中央値 ${ratio.toFixed(3)} (上限 ${bench.ab.max_ratio})\n`);
-      if (!(ratio <= bench.ab.max_ratio)) contracts.push(`${name}.${metric}: 同じ機械で交互に測った 変更後 / 変更前 の中央値が ${ratio.toFixed(3)} で、上限 ${bench.ab.max_ratio} を超えた`);
-    }
+  const pairs = (name) => async () =>
+    JSON.parse(execFileSync(process.execPath, ["--single-threaded", new URL(import.meta.url).pathname, "--ab", wasm, dir, against, name, String(bench.ab.pairs)], { encoding: "utf8" }).trim().split("\n").pop());
+  for (const name of Object.keys(bench.scenarios)) {
+    const { medians, slower } = await verdict(await pairs(name)(), pairs(name), bench.ab.max_ratio);
+    const shown = medians.map((value) => value.toFixed(3)).join(" → 測り直して ");
+    process.stdout.write(`${name}.cpu: 変更後 / 変更前 の CPU 時間の比の中央値 ${shown} (上限 ${bench.ab.max_ratio})\n`);
+    if (slower) contracts.push(`${name}.cpu: 同じ機械で交互に測った 変更後 / 変更前 の CPU 時間の比の中央値が二度とも上限 ${bench.ab.max_ratio} を超えた (${shown})`);
   }
 }
 
