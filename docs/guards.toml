@@ -671,3 +671,29 @@ tests = [
 functions = [
     "crates/sake-ssa/src/eval.rs eval_watched",
 ]
+
+[[guard]]
+replaces = "fault-access"
+keeps = "読んで書き戻す命令 (ADD [m]・INC・XCHG・BTS など) の読み出しの失敗は、参照実行器・翻訳した実行・SSA の評価のすべてで書き込みの失敗として報せる (実機と同じ ExceptionInformation[0] = 1)"
+tests = [
+    "sake-ssa::ssa lift::deduplicated_loads_match_the_reference",
+    "sake-ssa::ssa lift::lifted_blocks_and_their_rewrites_match_the_reference",
+    "sake::guests addr16::any_working_host_matches_windows",
+    "sake::guests addr16::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_addr16_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake-cpu/src/exec.rs step",
+    "crates/sake-ssa/src/eval.rs eval_watched",
+    "crates/sake-wasm/src/dispatch.rs Translator::run_metered",
+]
+
+[[guard]]
+replaces = "rebuild-one-copy"
+keeps = "wasmi の Store の作り直しは前のゲストのメモリから直に写し、別の Vec へ写さない (増えた常駐の記憶はゲストのメモリの 1.25 倍まで)"
+tests = [
+    "sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more",
+]
+functions = [
+    "crates/sake-wasmi/src/lib.rs Wasmi::rebuild",
+]
