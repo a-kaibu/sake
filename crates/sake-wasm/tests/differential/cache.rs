@@ -141,6 +141,8 @@ fn a_full_cache_keeps_the_blocks_in_use() {
     };
     // 上限の無い実行が持つ module のバイト数の 1/4 を、バイト数の上限にする。
     let whole = run(Limits { blocks: 1 << 20, bytes: 64 << 20 }).4;
+    // ちょうど上限までは置ける (上限と同じバイト数では追い出さない)。
+    assert_eq!(run(Limits { blocks: 1 << 20, bytes: whole }).1, 0, "上限と同じ {whole} バイトで追い出した");
     for limits in [Limits { blocks: 8, bytes: 64 << 20 }, Limits { blocks: 1 << 20, bytes: whole / 4 }] {
         let (translated, flushes, blocks, kept, held) = run(limits);
         assert!(flushes > 0, "{limits:?}: 上限に届いていない");
