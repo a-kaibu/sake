@@ -136,37 +136,40 @@ impl Body {
         } else if matches!(instruction, Instruction::End) {
             self.depth = self.depth.saturating_sub(1);
         }
-        if !self.direct(&instruction) {
-            instruction.encode(&mut self.bytes);
-        }
+        self.encode_one(&instruction);
     }
 
-    /// よく使う命令を直に符号にする。符号にしたら真。
+    /// 命令を一つ符号にして足す。よく使う命令は直に符号にし、他は `wasm_encoder` が符号にする。
     ///
     /// # 契約
-    /// - 後: 局所変数・定数・end・記憶の読み書きの命令なら wasm_encoder と同じ符号を直に足して真、他は何も足さずに偽
+    /// - 後: 命令 `instruction` の符号 (wasm_encoder と同じバイト列) を末尾へ足す。局所変数・定数・end・記憶の読み書きの命令は直に符号にする @test(the_body_encodes_like_wasm_encoder)
     /// - 変える: self.bytes
-    fn direct(&mut self, instruction: &Instruction<'_>) -> bool {
+    fn encode_one(&mut self, instruction: &Instruction<'_>) {
         if let Some((opcode, index)) = local_op(instruction) {
             self.bytes.push(opcode);
             unsigned(&mut self.bytes, u64::from(index));
-            return true;
+            return;
         }
         if let Instruction::I32Const(value) = instruction {
             self.bytes.push(0x41);
             signed(&mut self.bytes, i64::from(*value));
-            return true;
+            return;
         }
         if let Instruction::I64Const(value) = instruction {
             self.bytes.push(0x42);
             signed(&mut self.bytes, *value);
-            return true;
+            return;
         }
         if matches!(instruction, Instruction::End) {
             self.bytes.push(0x0B);
-            return true;
+            return;
         }
-        memory_op(instruction).is_some_and(|(opcode, memarg)| self.memory(opcode, memarg))
+        if let Some((opcode, memarg)) = memory_op(instruction)
+            && self.memory(opcode, memarg)
+        {
+            return;
+        }
+        instruction.encode(&mut self.bytes);
     }
 
     /// メモリの読み書きの命令 `opcode` を、即値 `memarg` (順序の指定の無い、記憶の読み書き) で足す。

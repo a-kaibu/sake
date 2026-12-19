@@ -174,7 +174,7 @@ impl F80 {
     ///
     /// # 契約
     /// - 拒む: |x| > 1 の有限の値は `None` (実機は値を変えず不正確を立てる)
-    /// - 後: NaN と受け付けない形は一つの値の NaN の規則。0 は同じ値、1 は 1、-1 は -0.5 (値は厳密だが不正確)。+∞ は +∞、-∞ は -1。他は 2^x - 1 を正しく丸めた値 (不正確、非正規化数は DE) @test(math_matches_the_host_libm_within_an_ulp) @test(x87_instructions_match_the_real_cpu)
+    /// - 後: NaN と受け付けない形は一つの値の NaN の規則。0 は同じ値、1 は 1、-1 は -0.5 (値は厳密だが不正確)。+∞ は +∞、-∞ は -1 @test(exp2_minus_1_of_the_infinities)。他は 2^x - 1 を正しく丸めた値 (不正確、非正規化数は DE) @test(math_matches_the_host_libm_within_an_ulp) @test(x87_instructions_match_the_real_cpu)
     #[must_use]
     pub fn exp2_minus_1(self, rounding: Rounding) -> Option<Rounded> {
         match self.class() {
@@ -299,6 +299,13 @@ mod tests {
         assert_eq!(PI.round(false, Precision::Extended, Rounding::Nearest).value.significand, 0xC90F_DAA2_2168_C235);
         let three = SQRT3.mul(SQRT3);
         assert!(three.add(Wide::from_fixed(-3, 0)).exponent < -120);
+    }
+
+    #[test]
+    fn exp2_minus_1_of_the_infinities() {
+        // +∞ は +∞、-∞ は -1 (どちらも厳密)。
+        assert_eq!(F80::infinity(false).exp2_minus_1(Rounding::Nearest), Some(Rounded::exact(F80::infinity(false))));
+        assert_eq!(F80::infinity(true).exp2_minus_1(Rounding::Nearest), Some(Rounded::exact(F80::ONE.neg())));
     }
 
     proptest! {

@@ -324,4 +324,27 @@ fn x87_waits_raise_the_pending_float_error() {
         }
     }
 }
+
+/// 比べる命令の NaN: FCOM・FCOMI は静かな NaN でも無効な演算 (IE) を立て、FUCOM・FUCOMI は立てない。
+/// どれも順序が無い (C3・C2・C0 または ZF・PF・CF が全て 1)。
+#[test]
+fn ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not() {
+    use sake_cpu::f80::F80;
+    let quiet = F80 { significand: 0xC000_0000_0000_0000, sign_exponent: 0x7FFF };
+    // FCOM ST(1)、FUCOM ST(1)、FCOMI ST, ST(1)、FUCOMI ST, ST(1)。
+    let programs: [(&[u8], bool, bool); 4] = [(&[0xD8, 0xD1], true, false), (&[0xDD, 0xE1], false, false), (&[0xDB, 0xF1], true, true), (&[0xDB, 0xE9], false, true)];
+    for (code, signals, eflags) in programs {
+        let mut ram = Ram::new(code);
+        let mut cpu = fresh();
+        cpu.fpu.push(F80::ONE);
+        cpu.fpu.push(quiet);
+        step(&mut cpu, &mut ram).unwrap();
+        assert_eq!(cpu.fpu.status() & 1 != 0, signals, "{code:02x?}");
+        if eflags {
+            assert_eq!(cpu.flags.bits() & 0x45, 0x45, "{code:02x?}");
+        } else {
+            assert_eq!(cpu.fpu.status() & 0x4500, 0x4500, "{code:02x?}");
+        }
+    }
+}
 }

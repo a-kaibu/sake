@@ -90,7 +90,7 @@ const WRAP: i32 = 24576;
 ///
 /// # 契約
 /// - 前: `significand` の最上位 (整数ビット) は、正規化した有限の値なら 1 @caller
-/// - 後: [`round_pack`] と同じ値・例外・切り上げで、ずらした値は `None`
+/// - 後: [`round_pack`] と同じ値・例外・切り上げで、ずらした値は `None` @test(a_denormal_tie_rounds_to_even_only_when_nearest)
 fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: Precision, rounding: Rounding) -> Rounded {
     let nearest = rounding == Rounding::Nearest;
     let mut raised = Exceptions::NONE;
@@ -217,5 +217,29 @@ impl F80 {
         let zeros = self.significand.leading_zeros();
         let exponent = u16::try_from(u32::try_from(WRAP).unwrap_or(0).saturating_add(1).saturating_sub(zeros)).unwrap_or(0);
         Some(Wrapped { value: F80::pack(self.negative(), exponent, self.significand << (zeros & 63)), inexact: false, up: false })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 64 ビットの精度で非正規化数へ丸めるとき、最も近い値への丸めは同じ近さなら偶数へ戻し (絶対値は大きくならない)、
+    /// 他の方向は偶数へ戻さない。
+    #[test]
+    fn a_denormal_tie_rounds_to_even_only_when_nearest() {
+        // 指数 0 から一つずらすと、仮数の最下位の 1 がちょうど半分の余りになる。
+        let tie = pack(false, 0, 0x8000_0000_0000_0001, 0, Precision::Extended, Rounding::Nearest);
+        assert_eq!(tie.value.significand, 0x4000_0000_0000_0000);
+        assert!(!tie.up);
+        assert_eq!(tie.raised, Exceptions::PRECISION.with(Exceptions::UNDERFLOW));
+        // 奇数の側から同じ近さなら、偶数へ切り上げる。
+        let odd = pack(false, 0, 0x8000_0000_0000_0003, 0, Precision::Extended, Rounding::Nearest);
+        assert_eq!(odd.value.significand, 0x4000_0000_0000_0002);
+        assert!(odd.up);
+        // 正の無限大の方向は、半分の余りでも切り上げたまま。
+        let up = pack(false, 0, 0x8000_0000_0000_0001, 0, Precision::Extended, Rounding::Up);
+        assert_eq!(up.value.significand, 0x4000_0000_0000_0001);
+        assert!(up.up);
     }
 }
