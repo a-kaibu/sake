@@ -697,3 +697,22 @@ tests = [
 functions = [
     "crates/sake-wasmi/src/lib.rs Wasmi::rebuild",
 ]
+
+[[guard]]
+replaces = "addr16"
+keeps = "16 ビットの番地 (接頭辞 0x67) を解読し、参照実行器・Guest SSA・Wasm の翻訳のすべてで実効アドレスを 2^16 で回し、BT 系の進んだ先も回し、文字列命令・LOOP・JCXZ は SI・DI・CX を数える (guest/addr16.golden が Windows 実機と比べる)。差分試験が 0x67 を選ばなくなっても、翻訳の側の関数の変異は翻訳した addr16 の試験が捕まえる"
+tests = [
+    "sake::guests addr16::any_working_host_matches_windows",
+    "sake::guests addr16::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_addr16_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake-cpu/src/decode.rs read_prefixes",
+    "crates/sake-cpu/src/exec.rs offset_of",
+    "crates/sake-cpu/src/exec/ops.rs Ctx::string",
+    "crates/sake-cpu/src/exec/execute.rs Ctx::execute",
+    "crates/sake-ssa/src/lift.rs Exec::offset",
+    "crates/sake-wasm/src/emit.rs Emit::offset",
+    "crates/sake-wasm/src/emit/ops/arith.rs bit",
+    "crates/sake-wasm/src/emit/ops/string.rs string",
+]
