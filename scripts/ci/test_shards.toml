@@ -5,7 +5,7 @@ targets = [
   ],
   [
     "acp", "adapter", "audio", "codeset", "critsec", "dll", "fake_host", "files",
-    "gui", "loadstrw", "mbcs", "metricwide", "nls", "onceadjust", "pe_object", "rawread",
+    "gui", "insertmenu", "loadstrw", "mbcs", "metricwide", "nls", "onceadjust", "pe_object", "rawread",
     "rebuild", "ssa", "tables", "tickcount64", "tls"
   ],
   [
