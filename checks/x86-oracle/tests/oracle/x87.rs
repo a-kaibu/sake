@@ -300,7 +300,7 @@ fn register_images_agree(op: X87, ours: &[u8], theirs: &[u8]) -> bool {
         return ours == theirs;
     }
     ours.len() == theirs.len() && ours.len().is_multiple_of(10)
-        && ours.chunks_exact(10).zip(theirs.chunks_exact(10)).all(|(a, b)| within_an_ulp(a, b))
+        && ours.as_chunks::<10>().0.iter().zip(theirs.as_chunks::<10>().0).all(|(a, b)| within_an_ulp(a, b))
 }
 
 /// 二つの 80 ビットの値 (10 バイト) が等しいか、同じ符号で隣り合う (正規化した数か非正規化数で最後のビットの一つ分)。
