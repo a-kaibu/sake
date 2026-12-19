@@ -292,6 +292,7 @@ sake-ssa::ssa smt::smt_finds_a_wrong_transformation
 sake-ssa::ssa smt::smt_operations_mean_what_eval_computes
 sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 sake-ssa::ssa support::support_matches_what_the_lifter_does
+sake-ssa::ssa x87::an_x87_store_writes_only_its_own_bytes
 sake-ssa::ssa x87::outcome_finds_a_wrong_x87_transformation
 sake-ssa::ssa x87::simplify_and_dedupe_are_equivalent_on_x87_blocks
 sake-ssa::ssa x87::x87_moves_match_the_reference

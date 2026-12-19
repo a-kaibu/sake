@@ -82,7 +82,7 @@ fn succeeds(p: char, k: usize, effect: Effect) -> String {
         Effect::Float(_) => return alloc::format!("{p}fok{k}"),
         Effect::X87Wait => return alloc::format!("(xwait {p}f{k})"),
         Effect::X87(step) => {
-            return match x87_store_bits(step) {
+            return match step.stored_bits() {
                 Some(bits) => alloc::format!("(and {p}xok{k} (=> {p}xw{k} (okw{bits} {p}{})))", step.addr.0),
                 None => alloc::format!("{p}xok{k}"),
             };
@@ -122,62 +122,17 @@ fn access_code(effect: Effect) -> u32 {
 const fn fault_addr(effect: Effect) -> Option<Value> {
     match effect {
         Effect::Load { addr, .. } | Effect::Store { addr, .. } | Effect::LoadWide { addr, .. } | Effect::StoreWide { addr, .. } => Some(addr),
-        Effect::X87(step) if step.writes() => Some(step.addr),
-        Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
+        Effect::X87(step) => match step.stored_bits() {
+            Some(_) => Some(step.addr),
+            None => None,
+        },
+        Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait => None,
     }
 }
 
-/// x87 の命令の計算の未解釈の関数 (名前と値の種類): 成否、後の状態、返す値、書くか、書く値の 32 ビットの欄 (下位から三つ)。入力は (命令の
+/// x87 の命令の計算の未解釈の関数 (名前と値の種類): 成否、後の状態、返す値、書くか、書く値の 32 ビットの欄 (下位から二つ)。入力は (命令の
 /// 番地、前の状態、読んだ値の二つの欄、メモリの相手の実効アドレス、EFLAGS)。
-const X87_FUNCTIONS: [(&str, &str); 7] = [("xok", "Bool"), ("xst", "(_ BitVec 32)"), ("xval", "(_ BitVec 32)"), ("xw", "Bool"), ("xl0", "(_ BitVec 32)"), ("xl1", "(_ BitVec 32)"), ("xl2", "(_ BitVec 32)")];
-
-/// メモリへ書く x87 の命令の書くビット数 (16・32・64)。
-///
-/// # 契約
-/// - 拒む: 書かない命令なら `None`
-/// - 後: FST・FIST の 32・64・80 ビットの浮動小数点数と 16・32・64 ビットの整数、FBSTP の 80 ビット、FNSTSW・FNSTCW の 16 ビット
-fn x87_store_bits(step: crate::ir::X87Step) -> Option<u32> {
-    use sake_cpu::f80::Integer;
-    use sake_cpu::inst::x87::{Operand, Real, StatusTo, X87};
-    match step.op.get() {
-        X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(_, Integer::I32), .. } => Some(32),
-        X87::Store { dst: Operand::Real(_, Real::F64) | Operand::Int(_, Integer::I64), .. } => Some(64),
-        X87::Store { dst: Operand::Int(_, Integer::I16), .. } | X87::StoreStatus(StatusTo::Mem(_)) | X87::StoreControl(_) => Some(16),
-        X87::Store { dst: Operand::Real(_, Real::F80) | Operand::Bcd(_), .. } => Some(80),
-        X87::Store { dst: Operand::St(_), .. }
-        | X87::StoreStatus(StatusTo::Ax)
-        | X87::Load(_)
-        | X87::Constant(_)
-        | X87::StorePopQuiet(_)
-        | X87::Arith { .. }
-        | X87::ArithTo { .. }
-        | X87::Compare { .. }
-        | X87::CompareFlags { .. }
-        | X87::Test
-        | X87::Examine
-        | X87::Unary(_)
-        | X87::Trig(_)
-        | X87::Math(_)
-        | X87::Scale
-        | X87::Extract
-        | X87::Remainder { .. }
-        | X87::Exchange(_)
-        | X87::Free { .. }
-        | X87::IncrementTop
-        | X87::DecrementTop
-        | X87::MoveIf { .. }
-        | X87::LoadControl(_)
-        | X87::StoreEnv(..)
-        | X87::LoadEnv(..)
-        | X87::Save(..)
-        | X87::Restore(..)
-        | X87::Init
-        | X87::ClearExceptions
-        | X87::Wait
-        | X87::Nop
-        | X87::Legacy => None,
-    }
-}
+const X87_FUNCTIONS: [(&str, &str); 6] = [("xok", "Bool"), ("xst", "(_ BitVec 32)"), ("xval", "(_ BitVec 32)"), ("xw", "Bool"), ("xl0", "(_ BitVec 32)"), ("xl1", "(_ BitVec 32)")];
 
 /// 例外の番号 (違う例外は違う番号)。
 ///
@@ -345,16 +300,13 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                 (m, x, alloc::format!("{p}fmx{k}"))
             }
             // 書く x87 の命令は、書くなら書く値の欄を書く (64 ビットは二つの欄、16 ビットは下位)。
-            Effect::X87(step) => match x87_store_bits(step) {
+            Effect::X87(step) => match step.stored_bits() {
                 Some(bits) => {
                     let addr = v(step.addr);
                     let low = alloc::format!("{p}xl0{k}");
                     let mut stored = if bits == 16 { write(&m, &addr, &low, Width::W16) } else { write(&m, &addr, &low, Width::W32) };
                     if bits >= 64 {
                         stored = write(&stored, &alloc::format!("(bvadd {addr} #x00000004)"), &alloc::format!("{p}xl1{k}"), Width::W32);
-                    }
-                    if bits == 80 {
-                        stored = write(&stored, &alloc::format!("(bvadd {addr} #x00000008)"), &alloc::format!("{p}xl2{k}"), Width::W16);
                     }
                     (alloc::format!("(ite {p}xw{k} {stored} {m})"), x, mx)
                 }

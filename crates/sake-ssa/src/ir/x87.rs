@@ -5,7 +5,8 @@
 //! (レジスタ・TOP・空きの印・状態語・制御語・FIP) の変更は、命令の最後の作用が終わったときに決まる (命令の中の後の
 //! 作用が止まれば、x87 の状態は命令の前のまま)。
 
-use sake_cpu::inst::x87::{Operand, StatusTo, X87};
+use sake_cpu::f80::Integer;
+use sake_cpu::inst::x87::{Operand, Real, StatusTo, X87};
 
 use super::Value;
 
@@ -156,13 +157,27 @@ impl X87Step {
     /// メモリへ書く命令か (この作用が `addr` へ書く。命令の最後の作用)。
     ///
     /// # 契約
-    /// - 後: FST・FIST のメモリの相手と FNSTSW・FNSTCW のメモリの形なら真 @test(x87_blocks_match_the_reference)
+    /// - 後: stored_bits が Some なら真 @test(x87_blocks_match_the_reference)
     #[must_use]
     pub const fn writes(self) -> bool {
+        self.stored_bits().is_some()
+    }
+
+    /// メモリへ書く命令の書くビット数 (持ち上げる命令は 80 ビットの値と BCD を書かない)。
+    ///
+    /// # 契約
+    /// - 拒む: 書かない命令なら `None`
+    /// - 後: FST・FIST の 32・64 ビットの浮動小数点数と 32・64 ビットの整数は 32・64、FIST の 16 ビットの整数と FNSTSW・FNSTCW のメモリの形は 16 @test(an_x87_store_writes_only_its_own_bytes)
+    #[must_use]
+    pub const fn stored_bits(self) -> Option<u32> {
         match self.op.0 {
-            X87::Store { dst, pop: _, truncate: _ } => !matches!(dst, Operand::St(_)),
-            X87::StoreStatus(StatusTo::Mem(_)) | X87::StoreControl(_) => true,
-            X87::Load(_)
+            X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(_, Integer::I32), .. } => Some(32),
+            X87::Store { dst: Operand::Real(_, Real::F64) | Operand::Int(_, Integer::I64), .. } => Some(64),
+            X87::Store { dst: Operand::Int(_, Integer::I16), .. } | X87::StoreStatus(StatusTo::Mem(_)) | X87::StoreControl(_) => Some(16),
+            // ST(i) へ書く形と、持ち上げない形 (80 ビット・BCD。Lifted が包まない)。
+            X87::Store { dst: Operand::St(_) | Operand::Real(_, Real::F80) | Operand::Bcd(_), .. } => None,
+            X87::StoreStatus(StatusTo::Ax)
+            | X87::Load(_)
             | X87::Constant(_)
             | X87::StorePopQuiet(_)
             | X87::Arith { .. }
@@ -182,7 +197,6 @@ impl X87Step {
             | X87::IncrementTop
             | X87::DecrementTop
             | X87::MoveIf { .. }
-            | X87::StoreStatus(StatusTo::Ax)
             | X87::LoadControl(_)
             | X87::StoreEnv(..)
             | X87::LoadEnv(..)
@@ -192,7 +206,7 @@ impl X87Step {
             | X87::ClearExceptions
             | X87::Wait
             | X87::Nop
-            | X87::Legacy => false,
+            | X87::Legacy => None,
         }
     }
 

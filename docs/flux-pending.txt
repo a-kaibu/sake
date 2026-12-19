@@ -1764,6 +1764,7 @@ crates/sake-ssa/src/ir.rs	bit
 crates/sake-ssa/src/ir/sse.rs	Chunk::lanes
 crates/sake-ssa/src/ir/sse.rs	Span::bytes
 crates/sake-ssa/src/ir/sse.rs	Span::lanes
+crates/sake-ssa/src/ir/x87.rs	X87Step::stored_bits
 crates/sake-ssa/src/ir/x87.rs	X87Step::values
 crates/sake-ssa/src/ir/x87.rs	st
 crates/sake-ssa/src/lift.rs	Exec<'_>::status
@@ -1813,7 +1814,6 @@ crates/sake-ssa/src/smt/outcome.rs	float_code
 crates/sake-ssa/src/smt/outcome.rs	float_definitions
 crates/sake-ssa/src/smt/outcome.rs	succeeds
 crates/sake-ssa/src/smt/outcome.rs	trap_number
-crates/sake-ssa/src/smt/outcome.rs	x87_store_bits
 crates/sake-ssa/src/smt/outcome.rs	xmm_index
 crates/sake-wasm/src/abi/x87.rs	decode_x87
 crates/sake-wasm/src/abi/x87.rs	encode_x87

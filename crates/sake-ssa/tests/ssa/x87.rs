@@ -134,3 +134,37 @@ fn x87_moves_match_the_reference() {
         }
     }
 }
+
+/// `mov eax, [ebx+at]`、`store`、`mov ecx, [ebx+at]`、`ret` のブロックと、三つ目を `lea ecx, [eax+0]` にした (x87 の
+/// 書き込みを越えて読み出しを転送した) ブロック。どちらも命令は同じ番地に並ぶ。
+fn forwarded(store: [u8; 2], at: u8) -> (Block, Block) {
+    use sake_cpu::exec::Bus;
+    let block = |third: [u8; 3]| {
+        let mut ram = sake_harness::Ram::new(true);
+        ram.store(CODE, &[0x8B, 0x43, at, store[0], store[1], third[0], third[1], third[2], 0xC3]).unwrap();
+        lift(&mut ram, CODE, None, BlockLimit::MAX)
+    };
+    (block([0x8B, 0x4B, at]), block([0x8D, 0x48, 0x00]))
+}
+
+/// x87 の書き込みの模型は書くバイトだけを変える: FIST m16・FNSTCW (2 バイト)、FST m32 (4 バイト)、FST m64 (8 バイト) の
+/// 直後のバイトからの読み出しは書き込みの前の読み出しに置き換えても同じ結果になり、書いた番地からの読み出しは同じに
+/// ならない。
+#[test]
+fn an_x87_store_writes_only_its_own_bytes() {
+    let mut queries = Vec::new();
+    let mut expected = Vec::new();
+    for (store, bytes) in [([0xDF, 0x13], 2u8), ([0xD9, 0x3B], 2), ([0xD9, 0x13], 4), ([0xDD, 0x13], 8)] {
+        let (block, kept) = forwarded(store, bytes);
+        queries.push(sake_ssa::smt::outcome(&block, &kept).unwrap());
+        expected.push((store, "unsat"));
+        let (block, overwritten) = forwarded(store, bytes.wrapping_sub(2));
+        queries.push(sake_ssa::smt::outcome(&block, &overwritten).unwrap());
+        expected.push((store, "sat"));
+    }
+    let answers = super::harness::z3(&queries);
+    for (answer, (store, want)) in answers.iter().zip(&expected) {
+        assert_eq!(answer, want, "{store:02X?}");
+    }
+    assert_eq!(answers.len(), expected.len());
+}
