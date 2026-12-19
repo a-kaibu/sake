@@ -1325,7 +1325,7 @@ functions = [
 
 [[guard]]
 replaces = "menu-draw"
-keeps = "メニューの行を描く旗は並べたか・活性でない色かのメニューの状態から作り (並べる前 0x200、並べた後 0xa00、活性でない色で 0x10 を足す)、位置で消したメニューを付けたウィンドウは並べた長方形を忘れて次の GetMenuItemRect がメッセージを送らずに並べ直し、WM_GETICON はウィンドウで最初の枠の変化の時だけ送り、DestroyWindow は前面の後ろの活性のウィンドウのフォーカスだけを外す (Windows 実機 guest/showframed・menuicon・killmenu・createerr)"
+keeps = "メニューの行を描く旗は並べたか・活性でない色かのメニューの状態から作り (並べる前 0x200、並べた後 0xa00、活性でない色で 0x10 を足す)、位置で消したメニューを付けたウィンドウは並べた長方形を忘れて次の GetMenuItemRect が WM_UAHINITMENU を一度送ってから並べ直し、WM_GETICON はウィンドウで最初の枠の変化の時だけ送り、DestroyWindow は前面の後ろの活性のウィンドウのフォーカスだけを外す (Windows 実機 guest/showframed・menuicon・killmenu・createerr)"
 tests = [
     "sake::guests createerr::any_working_host_matches_windows",
     "sake::guests createerr::the_default_host_matches_windows",
@@ -1342,6 +1342,8 @@ functions = [
     "crates/sake/src/win/user32/menu/mod.rs draw_item_bytes",
     "crates/sake/src/win/user32/menu/rect.rs bar_layout",
     "crates/sake/src/win/user32/menu/rect.rs get_menu_item_rect",
+    "crates/sake/src/win/user32/menu/rect.rs item_rect",
+    "crates/sake/src/win/user32/menu/rect.rs relaid",
     "crates/sake/src/win/user32/menu/set.rs frame_changed",
     "crates/sake/src/win/user32/menu/system.rs delete_menu",
     "crates/sake/src/win/user32/menu/system.rs forget_layout",

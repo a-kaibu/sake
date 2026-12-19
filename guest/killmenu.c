@@ -10,7 +10,7 @@
  * - 番号で消す: ポップアップの中の項目、無い番号。無いハンドル。
  * - それぞれの答え・最後のエラー・項目の数・その間に手続きへ来たメッセージの数。
  * - 消した後の DrawMenuBar の答え・最後のエラー・WM_UAHMEASUREMENUITEM の数・その間のメッセージ (番号、登録した
- *   ものは 0xC000、WM_GETICON は wParam も) と、残った最上段の項目の長方形。続けてもう一度、ポップアップの中の項目だけを
+ *   ものは 0xC000、WM_GETICON は wParam も、WM_UAHINITMENU は UAHMENU の旗も) と、残った最上段の項目の長方形。続けてもう一度、ポップアップの中の項目だけを
  *   消した後、最上段のコマンドの項目を消した後、消せなかった後の DrawMenuBar。
  * 各呼び出しの前に最後のエラーを 1234 にする。
  */
@@ -65,6 +65,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     if (tracing) {
         put_value("  msg", msg < 0xC000u ? msg : 0xC000u);
         put_value(" wparam", msg == 0x007Fu ? wparam : 0u);
+        if (msg == 0x0093u) {
+            put_value(" flags", ((const DWORD *)lparam)[2]);
+        }
         put("\r\n");
     }
     if (msg == 0x0094u) {
