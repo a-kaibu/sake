@@ -35,3 +35,5 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &coinit::APIS,
     &stream::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Ole32 {}

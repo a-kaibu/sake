@@ -22,3 +22,5 @@ impl crate::win::ctx::DllState for Shell32 {
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &special::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Shell32 {}

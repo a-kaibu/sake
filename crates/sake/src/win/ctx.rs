@@ -181,29 +181,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         self.env.kernel.now()
     }
 
-    /// 呼び出したスレッドの最後のエラーを `error` にする (SetLastError)。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`
-    /// - 後: 呼び出したスレッドの最後のエラーは `error`
-    /// - 変える: self.env
-    /// - 失敗: 変えうる self.env — 書く途中で止まる
-    pub(crate) fn set_last_error(&mut self, error: WinError) -> Result<(), End> {
-        self.win.set_last_error(self.env, self.at.thread, error)
-    }
-
-    /// 呼び出したスレッドの最後のエラーを `error` にして、`value` を返す答え。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`
-    /// - 後: 呼び出したスレッドの最後のエラーは `error` で、`value` を返す答え
-    /// - 変える: self.env
-    /// - 失敗: 変えうる self.env — 書く途中で止まる
-    pub(crate) fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
-        self.set_last_error(error)?;
-        Ok(Reply::Return(value))
-    }
-
     /// `interface` の COM の区画をゲストのメモリに作る (ole32 の区画の表。COM を返す DLL が共に使う)。
     ///
     /// # 契約
@@ -262,6 +239,37 @@ pub(crate) trait FromArg: Sized {
     /// - 変える: なし
     /// - 失敗: 何も変えない
     fn from_arg(raw: u32) -> Self;
+}
+
+/// 最後のエラー (TEB の LastErrorValue) を書く DLL。レジストリ (advapi32) は Windows 実機で最後のエラーを変えず
+/// (guest/registry.golden)、エラーの番号を関数の値で返すので、[`Advapi32`](crate::win::advapi32::Advapi32) には実装しない:
+/// レジストリの処理から最後のエラーを書く道は型の上で無い (振る舞いは registry の縦断シナリオが守る)。
+///
+pub(crate) trait SetsLastError: DllState {}
+
+impl<D: SetsLastError> Ctx<'_, '_, D> {
+    /// 呼び出したスレッドの最後のエラーを `error` にする (SetLastError)。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`
+    /// - 後: 呼び出したスレッドの最後のエラーは `error`
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 書く途中で止まる
+    pub(crate) fn set_last_error(&mut self, error: WinError) -> Result<(), End> {
+        self.win.set_last_error(self.env, self.at.thread, error)
+    }
+
+    /// 呼び出したスレッドの最後のエラーを `error` にして、`value` を返す答え。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`
+    /// - 後: 呼び出したスレッドの最後のエラーは `error` で、`value` を返す答え
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 書く途中で止まる
+    pub(crate) fn fail(&mut self, error: WinError, value: u32) -> Result<Reply, End> {
+        self.set_last_error(error)?;
+        Ok(Reply::Return(value))
+    }
 }
 
 impl FromArg for u32 {

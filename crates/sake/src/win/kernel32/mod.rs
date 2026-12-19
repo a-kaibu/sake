@@ -177,3 +177,5 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 40] = [
     &version::APIS,
     &wait::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Kernel32 {}

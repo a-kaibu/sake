@@ -310,7 +310,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, User>, module: u32, name: u32) -> Resul
 /// - 後: LoadIconA が資源のアイコンの組に振った共有のハンドルなら真 @test(the_resicon_scenario_translated_matches_windows)
 #[must_use]
 pub fn is_loaded_icon(user: &User, handle: Hcursor) -> bool {
-    user.cursors.icons.values().any(|loaded| *loaded == handle)
+    user.cursors.is_shared_icon(handle)
 }
 
 /// 共有の資源のカーソルか。
@@ -335,7 +335,7 @@ pub(super) fn load_icon(ctx: &mut Ctx<'_, '_, User>, module: u32, name: u32) -> 
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    if let Some(handle) = ctx.dll().cursors.icons.get(&(module, key.clone())).copied() {
+    if let Some(handle) = ctx.dll().cursors.shared_icon(module, &key) {
         return ctx.fail(WinError::SUCCESS, handle.0);
     }
     if single(ctx.core(), API, module, RT_GROUP_ICON, &key)?.is_none() {

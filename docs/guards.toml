@@ -388,3 +388,23 @@ tests = [
     "sake::guests krkrpaths::any_working_host_matches_windows",
     "sake::guests krkrpaths::the_default_host_matches_windows",
 ]
+
+[[guard]]
+replaces = "registry-codes"
+keeps = "レジストリの関数は最後のエラーを変えず、エラーの番号を関数の値で返す。最後のエラーを書く Ctx::set_last_error・Ctx::fail は SetsLastError を実装する DLL だけにあり、Advapi32 には実装しない"
+tests = [
+    "sake::guests registry::any_working_host_matches_windows",
+    "sake::guests registry::the_default_host_matches_windows",
+]
+
+[[guard]]
+replaces = "shared-cursors"
+keeps = "カーソルと資源のアイコンのハンドルは Cursors::insert・insert_icon だけが一つの並びで振る (Cursors の表は非公開)"
+tests = [
+    "sake::guests rescursor::any_working_host_matches_windows",
+    "sake::guests rescursor::the_default_host_matches_windows",
+    "sake::guests resicon::any_working_host_matches_windows",
+    "sake::guests resicon::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
+    "sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows",
+]

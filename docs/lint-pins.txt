@@ -37,13 +37,11 @@ payload-once	crates/sake-lint/src/payload.rs
 query-scan	crates/sake-lint/src/query_scan.rs
 ready-kept	crates/sake-lint/src/ready.rs
 rebuild-one-copy	crates/sake-lint/src/rebuild.rs
-registry-codes	crates/sake-lint/src/registry_codes.rs
 resource-lookup	crates/sake-lint/src/resource_lookup.rs
 reused-hosts	crates/sake-lint/src/reuse.rs
 sections-rewait	crates/sake-lint/src/sections.rs
 selected-caps	crates/sake-lint/src/selectedcaps.rs
 session-tests	crates/sake-lint/src/session.rs
-shared-cursors	crates/sake-lint/src/shared_cursors.rs
 ssa-atomic	crates/sake-lint/src/ssa.rs
 ssa-rewrite	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs

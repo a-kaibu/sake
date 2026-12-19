@@ -748,3 +748,5 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
     &text::font::APIS,
     &text::fontlist::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Gdi {}

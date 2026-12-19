@@ -214,3 +214,5 @@ impl crate::win::ctx::DllState for Crt {
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Crt {}

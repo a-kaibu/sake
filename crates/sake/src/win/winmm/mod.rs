@@ -128,3 +128,5 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 6] = [
     &mixer::APIS,
     &timer::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Winmm {}

@@ -247,3 +247,5 @@ impl DllState for Dsound {
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &api::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Dsound {}

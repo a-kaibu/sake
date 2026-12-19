@@ -58,8 +58,8 @@ impl Clone for Cursor {
 /// カーソルの表。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cursors {
-    /// 作ったカーソル。
-    pub cursors: BTreeMap<Hcursor, Cursor>,
+    /// 作ったカーソル。ハンドルは [`Cursors::insert`] だけが振る (資源のアイコンと同じ並び)。
+    cursors: BTreeMap<Hcursor, Cursor>,
     /// スレッドごとの今のカーソル (`None` は NULL。表に無いスレッドは [`ARROW`])。
     pub current: BTreeMap<ThreadId, Option<Hcursor>>,
     /// 今のカーソルのうちに DestroyCursor したカーソル (選ばれなくなったときに消える)。
@@ -67,8 +67,8 @@ pub struct Cursors {
     /// LoadCursorA が資源から作った共有のカーソル: (モジュール, 名前) から。
     pub loaded: BTreeMap<(u32, crate::pe::Key), Hcursor>,
     /// LoadIconA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前) から。カーソルと同じハンドルの並び。
-    /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。
-    pub icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
+    /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
+    icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
     next: u32,
 }
 
@@ -84,6 +84,25 @@ impl Cursors {
         let handle = self.take()?;
         self.cursors.insert(handle, cursor);
         Some(handle)
+    }
+
+    /// (モジュール, 名前) に振った共有の資源のアイコン。
+    ///
+    /// # 契約
+    /// - 拒む: その組にまだ振っていなければ `None`
+    /// - 後: その組に [`Cursors::insert_icon`] が振ったハンドル @test(the_resicon_scenario_translated_matches_windows)
+    #[must_use]
+    pub fn shared_icon(&self, module: u32, name: &crate::pe::Key) -> Option<Hcursor> {
+        self.icons.get(&(module, name.clone())).copied()
+    }
+
+    /// 共有の資源のアイコンのハンドルか。
+    ///
+    /// # 契約
+    /// - 後: [`Cursors::insert_icon`] が振ったハンドルなら真 @test(the_resicon_scenario_translated_matches_windows)
+    #[must_use]
+    pub fn is_shared_icon(&self, handle: Hcursor) -> bool {
+        self.icons.values().any(|shared| *shared == handle)
     }
 
     /// 資源のアイコンの組を、カーソルと同じ並びの新しいハンドルで覚える。

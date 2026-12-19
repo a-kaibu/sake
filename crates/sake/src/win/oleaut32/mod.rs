@@ -24,3 +24,5 @@ impl crate::win::ctx::DllState for Oleaut32 {
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &picture::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Oleaut32 {}

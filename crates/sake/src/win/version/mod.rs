@@ -23,3 +23,5 @@ impl crate::win::ctx::DllState for Version {
 pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
     &fileversion::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for Version {}

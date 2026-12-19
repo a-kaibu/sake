@@ -691,3 +691,5 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 24] = [
     &syscolor::APIS,
     &wintext::APIS,
 ];
+
+impl crate::win::ctx::SetsLastError for User {}
