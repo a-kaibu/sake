@@ -310,19 +310,6 @@ pub fn test_isolation(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 順序が実行ごとに変わる (種が乱数の) 入れ物と、版で変わりうるハッシュ。
-pub const NONDETERMINISTIC: [&str; 6] =
-    ["std::collections::HashMap", "std::collections::HashSet", "std::collections::hash_map", "std::collections::hash_set", "std::hash::RandomState", "std::hash::DefaultHasher"];
-
-/// ARCH007: どの crate も、試験も、実行ごとに順序の変わる入れ物を使わない (BTreeMap・BTreeSet・Vec を使う)。
-pub fn determinism(repo: &Repo, report: &mut Report) {
-    for (path, text) in every_rust_file(repo) {
-        for (line, found) in touches(path, text, &NONDETERMINISTIC, &[], &[], false, report) {
-            report.add(path, line, format!("`{found}`: 種が乱数のハッシュは実行ごとに順序が変わる。BTreeMap・BTreeSet を使う"));
-        }
-    }
-}
-
 /// ARCH005: unsafe = false の component は unsafe を禁じた lint の表を使い、unsafe を書かない。
 pub fn unsafe_code(repo: &Repo, report: &mut Report) {
     let workspace_forbids = repo.text("Cargo.toml").contains("unsafe_code = \"forbid\"");
@@ -486,14 +473,6 @@ pub(crate) const ISOLATION_BREAKS: [fn(&mut Repo); 7] = [
     |repo| repo.remove(SCRATCH_RS),
 ];
 
-/// ARCH007 の壊し方。
-pub(crate) const DETERMINISM_BREAKS: [fn(&mut Repo); 5] = [
-    |repo| repo.append("crates/sake/src/run.rs", "fn table() -> std::collections::HashMap<u32, u32> { std::collections::HashMap::new() }\n"),
-    |repo| repo.append("crates/sake-ssa/src/lib.rs", "use std::collections::HashSet as Seen;\nfn seen() -> Seen<u32> { Seen::new() }\n"),
-    |repo| repo.append("crates/sake-lint/src/lib.rs", "fn state() -> std::hash::RandomState { std::hash::RandomState::new() }\n"),
-    |repo| repo.append("crates/sake/tests/reclaim.rs", "use std::collections::*;\n"),
-    |repo| repo.append("fuzz/fuzz_targets/decode.rs", "fn hash() -> std::hash::DefaultHasher { std::hash::DefaultHasher::new() }\n"),
-];
 
 /// ARCH002 の壊し方。
 pub(crate) const HOST_IO_BREAKS: [fn(&mut Repo); 16] = [

@@ -24,7 +24,7 @@ jobs:
   lint:
     name: lint
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -50,6 +50,11 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: clippy (Node のホスト、wasm32)
         run: rustup target add wasm32-unknown-unknown && cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
+      - name: clippy (ワークスペースの外の検査と fuzz。clippy.toml の禁止を全ての Rust に当てる)
+        run: |
+          for manifest in checks/x86-oracle/Cargo.toml checks/testfloat/Cargo.toml fuzz/Cargo.toml; do
+            (cd "$(dirname "$manifest")" && cargo clippy --all-targets --locked -- -D warnings)
+          done
 
   test_shards:
     name: test shard ${{ matrix.shard }}/4
