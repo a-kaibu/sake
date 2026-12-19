@@ -8,7 +8,6 @@ atom-refs	crates/sake-lint/src/atom_refs.rs
 backing-reclaims	crates/sake-lint/src/reclaim.rs
 bench-hosts	crates/sake-lint/src/evidence.rs
 cold-entries	crates/sake-lint/src/cold.rs
-fast-path-code-in-run	crates/sake-lint/src/fast.rs
 fast-path-code-set	crates/sake-lint/src/fast.rs
 fast-path-emitted	crates/sake-lint/src/fast.rs
 fast-path-observed	crates/sake-lint/src/fast.rs
@@ -25,7 +24,6 @@ no-pie	crates/sake-lint/src/no_pie.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
 query-scan	crates/sake-lint/src/query_scan.rs
 ready-kept	crates/sake-lint/src/ready.rs
-resource-lookup	crates/sake-lint/src/resource_lookup.rs
 reused-hosts	crates/sake-lint/src/reuse.rs
 sections-rewait	crates/sake-lint/src/sections.rs
 session-tests	crates/sake-lint/src/session.rs

@@ -96,8 +96,40 @@ def function_args(spec):
     """`ファイル 関数` を cargo-mutants の対象 (-f と -F) にする。関数は cargo-mutants の名前の書き方。"""
     file, sep, name = spec.partition(" ")
     require(bool(sep and name) and (ROOT / file).is_file(), f"守る関数の書き方が不正か、ファイルが無い: {spec!r}")
-    escaped = re.escape(name)
+    owner, colons, function = name.rpartition("::")
+    if colons and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", owner):
+        # cargo-mutants は型の引数と trait の実装を名前に書く (`Tier<'_>::exit`、
+        # `<impl Backing for Memory<'_>>::protect_code`)。`型::関数` はそのどれにも当てる。
+        escaped = rf"(<impl [^>]* for )?{re.escape(owner)}(<[^>]*>)?>?::{re.escape(function)}"
+    else:
+        escaped = re.escape(name)
     return ["-f", file, "-F", rf"(replace {escaped}( ->| with )| in {escaped}$)"]
+
+
+# 守る関数の書き方と、それが当たる (True) か当たらない (False) cargo-mutants の変異の名前。
+NAME_CASES = [
+    ("crates/sake-cpu/src/exec.rs offset_of", "replace offset_of -> u32 with 0", True),
+    ("crates/sake-cpu/src/exec.rs offset_of", "replace | with ^ in offset_of", True),
+    ("crates/sake-cpu/src/exec.rs offset_of", "replace offset_of_reg -> u32 with 0", False),
+    ("crates/sake-wasmi/src/lib.rs Wasmi::rebuild", "replace Wasmi::rebuild -> Result<(), Failure> with Ok(())", True),
+    ("crates/sake-wasm/src/tier.rs Tier::exit", "replace == with != in Tier<'_>::exit", True),
+    ("crates/sake-wasm/src/tier.rs Tier::exit", "replace == with != in Tier<'_>::exit_if", False),
+    ("crates/sake/src/run/metered.rs Runtime::run_once", "replace Runtime<H, X>::run_once -> Executed with Default::default()", True),
+    ("crates/sake/src/mem.rs Memory::protect_code", "replace <impl sake_guestmem::backing::Backing for Memory<'_>>::protect_code -> bool with true", True),
+    ("crates/sake/src/mem.rs Memory::protect_code", "delete ! in <impl sake_guestmem::backing::Backing for Memory<'_>>::protect_code", True),
+    ("crates/sake/src/mem.rs Memory::protect_code", "delete ! in <impl sake_guestmem::backing::Backing for Memory<'_>>::protect_code_twice", False),
+]
+
+
+def check():
+    """台帳の形、守る関数の書き方が cargo-mutants の名前に当たること、全ての guard の関数が対象にできることを確かめる。"""
+    ledger()
+    for spec, name, want in NAME_CASES:
+        pattern = function_args(spec)[3]
+        require(bool(re.search(pattern, name)) == want, f"{spec!r} の対象が {name!r} に{'当たらない' if want else '当たる'}")
+    for guard in guard_list():
+        for spec in guard["functions"]:
+            function_args(spec)
 
 
 def run_guards(shard, count):
@@ -158,11 +190,15 @@ def run_rotate(shard, count):
 
 
 def main(argv):
-    usage = "使い方: mutants.py guards SHARD COUNT | diff BASE SHARD COUNT | rotate SHARD COUNT | ledger"
+    usage = "使い方: mutants.py guards SHARD COUNT | diff BASE SHARD COUNT | rotate SHARD COUNT | ledger | check"
     require(len(argv) >= 1, usage)
     if argv[0] == "ledger" and len(argv) == 1:
         ledger()
         print("台帳は正しい")
+        return
+    if argv[0] == "check" and len(argv) == 1:
+        check()
+        print("台帳と守る関数の書き方は正しい")
         return
     if argv[0] == "diff" and len(argv) == 4:
         ok = run_diff(argv[1], int(argv[2]), int(argv[3]))
