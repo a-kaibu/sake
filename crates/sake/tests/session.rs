@@ -25,7 +25,8 @@ mod session {
     use sake_host_fake::{Behavior, FakeHost, Timing};
     use sake::host::{Clock, InputEvent, Output, Storage};
     use sake::run::{Executor, Library, Options, Outcome, Program, Reference, Speakers, run, run_program};
-    use sake::session::{Advanced, Ended, Flow, Pause, Refused, Requests, Session, Slice, Started, Wait};
+    use sake::run::{Pause, Requests, Slice, Wait};
+    use sake::session::{Advanced, Ended, Flow, Refused, Session, Started};
     use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN, EXIT_DURING_READ, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
     use sake_wasm::TargetProfile;
     use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
