@@ -500,7 +500,7 @@ pub(in crate::win::ddraw) fn get_info(ctx: &mut Ctx<'_, '_, Ddraw>, (this, info,
     if size == 0 {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS_82));
     }
-    let zeros = vec![0u8; usize::try_from(size).unwrap_or(0)];
+    let zeros = vec![0u8; crate::guest::host_len(size)];
     write_out(ctx, API, out, &zeros)?;
     if (1..=3).contains(&info) {
         Ok(Reply::Return(1))

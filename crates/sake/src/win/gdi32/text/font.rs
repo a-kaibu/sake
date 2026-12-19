@@ -293,7 +293,7 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
     if font == 0 || size == 0 {
         return Ok(Reply::Return(0));
     }
-    let len = usize::try_from(size).unwrap_or(0);
+    let len = crate::guest::host_len(size);
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(font), len).or_unsupported(API, Gdi32Case::UnreadableFontBytes)?;
     let parsed = crate::win::gdi32::text::ttf::parse(&bytes).ok_or(unsupported(API, Gdi32Case::UnreadableTrueTypeFont))?;
     if count == 0 {

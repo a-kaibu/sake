@@ -68,6 +68,7 @@ mod decode_once;
 mod miss_links;
 mod arch_doc;
 mod clippy_conf;
+mod fallbacks;
 mod lint_classes;
 mod evict;
 mod pixel_masks;
@@ -319,6 +320,15 @@ pub fn facts(repo: &Repo, path: &str) -> Vec<String> {
 pub fn architecture_doc(repo: &Repo) -> Option<String> {
     let mut report = Report { rule: "architecture-doc", findings: Vec::new(), trees: Trees::new() };
     arch_doc::rewritten(repo, &mut report)
+}
+
+/// 変換の失敗を別の値で読み替える所のファイルごとの数 (台帳 docs/silent-fallbacks.tsv の行)。
+///
+/// # 契約
+/// - 後: 道筋の順の、数が 1 以上の製品のファイルと数
+#[must_use]
+pub fn silent_fallback_rows(repo: &Repo) -> Vec<(String, usize)> {
+    fallbacks::counted(repo)
 }
 
 /// 篩型の注釈の無い関数を docs/flux-pending.txt の形 (篩型を書く順の節の見出しと、節の中で順に並べた「ファイル<TAB>関数の名前」) で返す。

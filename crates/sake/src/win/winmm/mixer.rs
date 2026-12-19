@@ -355,7 +355,7 @@ fn mixer_get_dev_caps_a(ctx: &mut Ctx<'_, '_, Winmm>, (id, caps, size): (u32, u3
         return Err(unsupported(API, WinmmCase::UnmeasuredMixerCapsSize));
     }
     let mut data = caps_bytes();
-    data.truncate(usize::try_from(size).unwrap_or(0));
+    data.truncate(crate::guest::host_len(size));
     if !write_parts(core.process, env, caps, &[(0, data)])? {
         return Err(unsupported(API, WinmmCase::UnwritableMixerCaps));
     }

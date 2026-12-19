@@ -613,7 +613,7 @@ pub(in crate::win::ddraw) fn compute_sphere_visibility(ctx: &mut Ctx<'_, '_, Ddr
         combine(2, 1.0, 0.0),  // 前: z >= 0
         combine(2, -1.0, 1.0), // 奥: w - z >= 0
     ];
-    let n = usize::try_from(count).unwrap_or(0);
+    let n = crate::guest::host_len(count);
     let cbytes = read_in(ctx, API, centers, count.checked_mul(12).unwrap_or(0))?;
     let rbytes = read_in(ctx, API, radii, count.checked_mul(4).unwrap_or(0))?;
     let mut results = Vec::new();

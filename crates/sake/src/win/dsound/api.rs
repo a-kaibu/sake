@@ -58,7 +58,7 @@ pub(super) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 pub(super) fn dread(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
-    let mut bytes = vec![0u8; usize::try_from(len).unwrap_or(0)];
+    let mut bytes = vec![0u8; crate::guest::host_len(len)];
     match abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut bytes).or_fault()? {
         Ok(()) => Ok(bytes),
         Err(_) => Err(unsupported(api, DsoundCase::UnreadableArgs)),

@@ -106,7 +106,7 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data)
     if count > MAX_PIXELS {
         return Err(unsupported(API, Gdi32Case::TooManyPixels));
     }
-    let pixels = vec![BLACK; usize::try_from(count).unwrap_or(0)];
+    let pixels = vec![BLACK; crate::guest::host_len(count)];
     let mut device = Device { width, height, format: Format::Mono, pixels };
     if data != 0 {
         let total = mono_stride(width).saturating_mul(height);
@@ -141,7 +141,7 @@ fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, cx, cy): (u32, u32,
     if count > MAX_PIXELS {
         return Err(unsupported(API, Gdi32Case::TooManyPixels));
     }
-    let pixels = vec![BLACK; usize::try_from(count).unwrap_or(0)];
+    let pixels = vec![BLACK; crate::guest::host_len(count)];
     insert_device(ctx, Device { width: cx, height: cy, format, pixels })
 }
 
@@ -312,13 +312,13 @@ fn get_device_caps(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index): (u32, u32)) -> Resul
 /// - 後: ビット列 @test(sake::guests devbitmap::the_default_host_matches_windows)
 fn mono_bits(device: &Device) -> Vec<u8> {
     let row_bytes = mono_stride(device.width);
-    let mut bytes = vec![0u8; usize::try_from(row_bytes.saturating_mul(device.height)).unwrap_or(0)];
+    let mut bytes = vec![0u8; crate::guest::host_len(row_bytes.saturating_mul(device.height))];
     for y in 0..device.height {
         for x in 0..device.width {
-            let index = usize::try_from(y.saturating_mul(device.width).saturating_add(x)).unwrap_or(0);
+            let index = crate::guest::host_len(y.saturating_mul(device.width).saturating_add(x));
             let white = device.pixels.get(index).is_some_and(|p| *p == WHITE);
             if white {
-                let at = usize::try_from(y.saturating_mul(row_bytes).saturating_add(x / 8)).unwrap_or(0);
+                let at = crate::guest::host_len(y.saturating_mul(row_bytes).saturating_add(x / 8));
                 let bit = 7u32.saturating_sub(x % 8);
                 if let Some(byte) = bytes.get_mut(at) {
                     *byte |= 1u8.checked_shl(bit).unwrap_or(0);
@@ -368,7 +368,7 @@ fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (u32, u32,
     if device.format != Format::Mono {
         return Err(unsupported(API, Gdi32Case::NotMonochromeBitmap));
     }
-    let total = usize::try_from(mono_stride(device.width).saturating_mul(device.height)).unwrap_or(0);
+    let total = crate::guest::host_len(mono_stride(device.width).saturating_mul(device.height));
     let want = usize::try_from(count).unwrap_or(usize::MAX).min(total);
     let mut bytes = Vec::new();
     for i in 0..want {
@@ -390,12 +390,12 @@ fn apply_mono_bits(device: &mut Device, bytes: &[u8]) {
     let row_bytes = mono_stride(device.width);
     for y in 0..device.height {
         for x in 0..device.width {
-            let at = usize::try_from(y.saturating_mul(row_bytes).saturating_add(x / 8)).unwrap_or(0);
+            let at = crate::guest::host_len(y.saturating_mul(row_bytes).saturating_add(x / 8));
             // 書かれなかったバイトの画素はそのまま。
             let Some(byte) = bytes.get(at) else { continue };
             let bit = 7u32.saturating_sub(x % 8);
             let white = byte.checked_shr(bit).unwrap_or(0) & 1 == 1;
-            let index = usize::try_from(y.saturating_mul(device.width).saturating_add(x)).unwrap_or(0);
+            let index = crate::guest::host_len(y.saturating_mul(device.width).saturating_add(x));
             if let Some(pixel) = device.pixels.get_mut(index) {
                 *pixel = if white { WHITE } else { BLACK };
             }

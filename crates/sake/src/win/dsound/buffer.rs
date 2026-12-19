@@ -173,7 +173,7 @@ pub(super) fn get_format(ctx: &mut Ctx<'_, '_, Dsound>, (this, wfx, size, writte
     format.extend_from_slice(&buffer.align.to_le_bytes());
     format.extend_from_slice(&buffer.bits.to_le_bytes());
     format.extend_from_slice(&0u16.to_le_bytes());
-    format.truncate(usize::try_from(size.min(18)).unwrap_or(0));
+    format.truncate(crate::guest::host_len(size.min(18)));
     dwrite(ctx, API, wfx, &format)?;
     if written != 0 {
         dwrite(ctx, API, written, &18u32.to_le_bytes())?;

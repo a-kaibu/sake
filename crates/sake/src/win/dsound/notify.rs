@@ -113,7 +113,7 @@ pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, c
     let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
     let size = buffer.bytes;
     let mut found = Vec::new();
-    for index in 0..usize::try_from(count).unwrap_or(0) {
+    for index in 0..crate::guest::host_len(count) {
         let at = index.saturating_mul(8);
         let offset = super::api::u32_at(&bytes, at);
         let event = super::api::u32_at(&bytes, at.saturating_add(4));

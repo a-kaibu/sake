@@ -167,6 +167,7 @@ sake-host-native::native_host native_host::opening_follows_the_create_rules
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
 sake-lint doc_paths::tests::document_paths_are_read_from_lines
+sake-lint fallbacks::tests::fallbacks_are_counted_after_the_matching_parenthesis
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
 sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
 sake-lint tests::a_one_line_function_ends_on_its_own_line

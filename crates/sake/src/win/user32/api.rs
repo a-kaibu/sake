@@ -290,7 +290,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         client: rect,
         text: Vec::new(),
         user_data: 0,
-        extra: vec![0; usize::try_from(extra).unwrap_or(0)],
+        extra: vec![0; crate::guest::host_len(extra)],
         life: Life::Creating,
         visible: false,
         update: crate::win::gdi32::surface::Region::default(),

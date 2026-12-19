@@ -96,7 +96,7 @@ const CAPS_HEL: &[(usize, u32)] = &[
 /// - 変える: out
 /// - 失敗: 何も変えない
 fn fill_caps(out: &mut [u8], size: u32, table: &[(usize, u32)]) {
-    let size = usize::try_from(size).unwrap_or(0);
+    let size = crate::guest::host_len(size);
     for &(index, value) in table {
         let at = index.wrapping_mul(4);
         if at.wrapping_add(4) <= size && let Some(slot) = out.get_mut(at..at.wrapping_add(4)) {
@@ -127,7 +127,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, driver, hel): (u32, 
         }
     }
     for (target, table, size) in sides {
-        let mut out = vec![0u8; usize::try_from(size).unwrap_or(0)];
+        let mut out = vec![0u8; crate::guest::host_len(size)];
         fill_caps(&mut out, size, table);
         write_out(ctx, API_CAPS, target, &out)?;
     }
@@ -456,7 +456,7 @@ pub(super) fn get_device_identifier(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out, _f
     }
     // 実機: 大きさの欄は検査しない (0x20 から 0x7e0 まで全部通る — ddquery.golden)。
     let size = read_word(ctx, API, out)?;
-    let mut bytes = vec![0u8; usize::try_from(size).unwrap_or(0)];
+    let mut bytes = vec![0u8; crate::guest::host_len(size)];
     fill_caps(&mut bytes, size, DEVICE_IDENTIFIER);
     write_out(ctx, API, out, &bytes)?;
     Ok(Reply::Return(DD_OK))

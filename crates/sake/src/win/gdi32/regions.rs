@@ -272,7 +272,7 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (u32, u32, u3
     if count < size {
         return Err(unsupported(API, Gdi32Case::SizeTooSmall));
     }
-    let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or(0));
+    let mut bytes = Vec::with_capacity(crate::guest::host_len(size));
     let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
     // nRgnSize は矩形の並びだけの大きさ (見出しを入れない — guest/gdirgn.golden の hdr)。
     for word in [RGNDATA_HEADER, 1, rects, rects.saturating_mul(16)] {

@@ -461,7 +461,7 @@ pub struct Outline {
 /// ビットマップは上から下の行で、行は DWORD に揃える。黒い箱は行が上がりと下がりの範囲に収まる部分。
 ///
 /// # 契約
-/// - 拒む: 大きさの決まらないフォント、走査変換できないグリフ、行が全部範囲の外なら `None`
+/// - 拒む: 大きさの決まらないフォント、走査変換できないグリフ、行が全部範囲の外、ビットマップの大きさがあふれるなら `None`
 /// - 後: 測った規則の答え @test(sake::guests gdifont::the_default_host_matches_windows)
 pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     let z = sized(font, logical)?;
@@ -489,18 +489,18 @@ pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     if r0 > r1 {
         return None;
     }
-    let w = x1.wrapping_sub(x0).wrapping_add(1);
-    let stride = w.wrapping_add(31).wrapping_div(32).wrapping_mul(4);
-    let rows = y1.wrapping_sub(y0).wrapping_add(1);
-    let mut bytes = vec![0u8; usize::try_from(stride.wrapping_mul(rows)).unwrap_or(0)];
+    // 画素は (x0..=x1, y0..=y1) の中なので、幅・行・位置はどれも 0 以上。あふれる大きさは字形にしない。
+    let w = x1.checked_sub(x0)?.checked_add(1)?;
+    let stride = w.checked_add(31)?.checked_div(32)?.checked_mul(4)?;
+    let rows = y1.checked_sub(y0)?.checked_add(1)?;
+    let mut bytes = vec![0u8; usize::try_from(stride.checked_mul(rows)?).ok()?];
     for &(i, j) in v.keys() {
-        let at = usize::try_from(y1.wrapping_sub(j).wrapping_mul(stride)).unwrap_or(0);
-        let bit = i.wrapping_sub(x0);
-        let slot = at.wrapping_add(usize::try_from(bit.wrapping_div(8)).unwrap_or(0));
-        if let Some(b) = bytes.get_mut(slot) {
-            *b |= 0x80u8.wrapping_shr(u32::try_from(bit.wrapping_rem(8)).unwrap_or(0));
-        }
+        let at = usize::try_from(y1.checked_sub(j)?.checked_mul(stride)?).ok()?;
+        let bit = i.checked_sub(x0)?;
+        let slot = at.checked_add(usize::try_from(bit.checked_div(8)?).ok()?)?;
+        let b = bytes.get_mut(slot)?;
+        *b |= 0x80u8.checked_shr(u32::try_from(bit.checked_rem(8)?).ok()?)?;
     }
-    let black_h = r1.wrapping_sub(r0).wrapping_add(1);
+    let black_h = r1.checked_sub(r0)?.checked_add(1)?;
     Some(Outline { need: bytes.len(), bx: w, by: black_h, ox: x0, oy: r1.wrapping_add(1), inc, bits: bytes })
 }

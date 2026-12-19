@@ -244,7 +244,7 @@ impl Pattern {
                 // 実機 (guest/gdipat.golden): 見た目の 8x8 の並びで、原点の分だけ引く。
                 let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
                 let y = y.wrapping_sub(origin[1].cast_unsigned()) % 8;
-                let index = usize::try_from(y).unwrap_or(0).wrapping_mul(8).wrapping_add(usize::try_from(x).unwrap_or(0));
+                let index = crate::guest::host_len(y).wrapping_mul(8).wrapping_add(crate::guest::host_len(x));
                 cells.get(index).copied().unwrap_or(0)
             }
         }

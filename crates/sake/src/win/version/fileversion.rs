@@ -89,7 +89,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Resul
     if data.size > u32::from(u16::MAX) {
         return Err(unsupported(api, VersionCase::VersionInfoTooLarge));
     }
-    let mut bytes = vec![0u8; usize::try_from(data.size).unwrap_or(0)];
+    let mut bytes = vec![0u8; crate::guest::host_len(data.size)];
     let from = Va::new(ctx.core().image_base.wrapping_add(data.rva));
     if abi::read_into(ctx.process(), ctx.env(), from, &mut bytes).or_fault()?.is_err() {
         return Err(unsupported(api, VersionCase::UnreadableVersionInfo));
