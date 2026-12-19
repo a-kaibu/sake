@@ -455,7 +455,7 @@ fn diffuse_channels(v: &[Vertex; 3], flatc: bool, edges: [i128; 3], area: i128) 
 /// - 拒む: 失敗しない
 /// - 後: 画素を書くなら true
 /// - 変える: なし
-fn alpha_passes(func: u32, alpha: u32, reference: u32) -> bool {
+const fn alpha_passes(func: u32, alpha: u32, reference: u32) -> bool {
     match func {
         1 => false,
         2 => alpha < reference,
@@ -693,10 +693,7 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
     let flat = if flatc { flat_raw(format, v0.color) } else { None };
     for cy in low_y..=high_y {
         for at_x in low_x..=high_x {
-            let (px, py) = match (at_x.checked_mul(unit), cy.checked_mul(unit)) {
-                (Some(px), Some(py)) => (px, py),
-                _ => continue,
-            };
+            let (Some(px), Some(py)) = (at_x.checked_mul(unit), cy.checked_mul(unit)) else { continue };
             let edges = match (edge(v, 1, 2, px, py), edge(v, 2, 0, px, py), edge(v, 0, 1, px, py)) {
                 (Some(e0), Some(e1), Some(e2)) => [e0, e1, e2],
                 _ => continue,
@@ -709,10 +706,7 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
             // テクスチャは一度だけ標本化する — アルファテストにも色にも同じテクセルが要る
             let texel: Option<(u32, u32, u32, u32)> = match pipe.texture {
                 Some(tex) => {
-                    let weights = match weights_of(edges, area) {
-                        Some(weights) => weights,
-                        None => continue,
-                    };
+                    let Some(weights) = weights_of(edges, area) else { continue };
                     match sample(tex, v, weights) {
                         Some(texel) => Some(texel),
                         None => continue,
@@ -721,10 +715,7 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
                 None => None,
             };
             // 拡散色のチャンネル — テクスチャがあっても ALPHAOP・COLOROP の入力になる
-            let (dr, dg, db, diffuse_alpha) = match diffuse_channels(v, flatc, edges, area) {
-                Some(channels) => channels,
-                None => continue,
-            };
+            let Some((dr, dg, db, diffuse_alpha)) = diffuse_channels(v, flatc, edges, area) else { continue };
             // 画素のアルファ — テクスチャがあるときは ALPHAOP で作る (d3d7tex32.golden)
             let alpha = match (pipe.texture, texel) {
                 (Some(tex), Some(tx)) => alpha_out(tex.alphaop, diffuse_alpha, tx.3),
@@ -743,17 +734,11 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
                     (r, g, b) = combine(tex.colorop, (r, g, b), (tx.0, tx.1, tx.2));
                 }
                 if pipe.fog.enable {
-                    let factor = match fog_factor(pipe.fog, v, edges, area) {
-                        Some(factor) => factor,
-                        None => continue,
-                    };
+                    let Some(factor) = fog_factor(pipe.fog, v, edges, area) else { continue };
                     (r, g, b) = apply_fog(pipe.fog, (r, g, b), factor);
                 }
                 if pipe.blend.enable {
-                    let (x32, y32) = match (u32::try_from(at_x).ok(), u32::try_from(cy).ok()) {
-                        (Some(x32), Some(y32)) => (x32, y32),
-                        _ => continue,
-                    };
+                    let (Some(x32), Some(y32)) = (u32::try_from(at_x).ok(), u32::try_from(cy).ok()) else { continue };
                     match blend_pixel(bytes, plane, format, pipe.blend, (x32, y32), (r, g, b, alpha)) {
                         Some(raw) => raw,
                         None => continue,
@@ -785,14 +770,8 @@ pub(super) fn rasterize(bytes: &mut [u8], plane: Plane, format: Format, v: &[Ver
             if let (Ok(x), Ok(y)) = (u32::try_from(at_x), u32::try_from(cy)) {
                 // 深度のテスト — 比較を通れば書き、zwrite なら深度も書く (d3d7zbuf.golden)
                 if let Some(d) = pipe.depth.as_deref_mut() {
-                    let weights = match weights_of(edges, area) {
-                        Some(weights) => weights,
-                        None => continue,
-                    };
-                    let zsum = match weights.iter().zip([v0.z, v1.z, v2.z].iter()).try_fold(0i128, |acc, (w, z)| w.checked_mul(*z).and_then(|term| acc.checked_add(term))) {
-                        Some(zsum) => zsum,
-                        None => continue,
-                    };
+                    let Some(weights) = weights_of(edges, area) else { continue };
+                    let Some(zsum) = weights.iter().zip([v0.z, v1.z, v2.z].iter()).try_fold(0i128, |acc, (w, z)| w.checked_mul(*z).and_then(|term| acc.checked_add(term))) else { continue };
                     let zfixed = zsum.checked_shr(WEIGHT_BITS).unwrap_or(0);
                     // z (値 × 2^SHIFT) を 16 ビットの深度に — 0 から 1 を 65536 倍の切り捨てで被る
                     let depth16 = if zfixed <= 0 {
@@ -882,14 +861,8 @@ fn round_half_down_signed(n: i128, d: i128) -> Option<i128> {
 /// - 変える: bytes
 pub(super) fn rasterize_line(bytes: &mut [u8], plane: Plane, format: Format, va: &Vertex, vb: &Vertex) {
     let unit = 1i128.checked_shl(SHIFT).unwrap_or(0);
-    let dx = match vb.x.checked_sub(va.x) {
-        Some(dx) => dx,
-        None => return,
-    };
-    let dy = match vb.y.checked_sub(va.y) {
-        Some(dy) => dy,
-        None => return,
-    };
+    let Some(dx) = vb.x.checked_sub(va.x) else { return };
+    let Some(dy) = vb.y.checked_sub(va.y) else { return };
     if dx == 0 && dy == 0 {
         // 実機: 縮んだ線は画素をひとつも灯さない (d3d7line.golden の lzero)
         return;
@@ -909,33 +882,15 @@ pub(super) fn rasterize_line(bytes: &mut [u8], plane: Plane, format: Format, va:
     let limit = if x_major { i128::from(plane.width()) } else { i128::from(plane.height()) };
     let hi = floor_div(b_major, unit).min(limit.saturating_sub(1));
     let flat = if a.color == b.color { flat_raw(format, a.color) } else { None };
-    let minor_delta = match b_minor.checked_sub(a_minor) {
-        Some(d) => d,
-        None => return,
-    };
+    let Some(minor_delta) = b_minor.checked_sub(a_minor) else { return };
     let other_limit = if x_major { i128::from(plane.height()) } else { i128::from(plane.width()) };
     for p in lo..=hi {
-        let at_major = match p.checked_mul(unit) {
-            Some(at) => at,
-            None => continue,
-        };
-        let numer = match at_major.checked_sub(a_major) {
-            Some(n) => n,
-            None => continue,
-        };
+        let Some(at_major) = p.checked_mul(unit) else { continue };
+        let Some(numer) = at_major.checked_sub(a_major) else { continue };
         // minor (画素) = (a_minor×span + numer×minor_delta) / (span×unit) — 半分は下で丸める
-        let num = match a_minor.checked_mul(span).and_then(|base| numer.checked_mul(minor_delta).and_then(|part| base.checked_add(part))) {
-            Some(n) => n,
-            None => continue,
-        };
-        let den = match span.checked_mul(unit) {
-            Some(d) => d,
-            None => continue,
-        };
-        let minor_int = match round_half_down_signed(num, den) {
-            Some(m) => m,
-            None => continue,
-        };
+        let Some(num) = a_minor.checked_mul(span).and_then(|base| numer.checked_mul(minor_delta).and_then(|part| base.checked_add(part))) else { continue };
+        let Some(den) = span.checked_mul(unit) else { continue };
+        let Some(minor_int) = round_half_down_signed(num, den) else { continue };
         if minor_int < 0 || minor_int >= other_limit {
             continue;
         }

@@ -2,7 +2,6 @@
 //! それを `名前 値` の行で書き (性能のゲートや手元の比較が読む)、`diff` は二つの記録の並びを比べる。
 //! ゲストのイメージごとの命令と時間 ([`modules`]) もここで数える。
 
-use core::fmt::Write as _;
 use std::collections::BTreeMap;
 
 use sake_meter::event::{Gauge, Mark};
@@ -87,7 +86,7 @@ pub fn measures(profile: &Profile) -> Vec<(String, u64)> {
 pub fn summary(profile: &Profile) -> String {
     let mut text = format!("end {}\n", end(profile));
     for (name, value) in measures(profile) {
-        let _ = writeln!(text, "{name} {value}");
+        text.push_str(&format!("{name} {value}\n"));
     }
     text
 }
@@ -101,7 +100,7 @@ pub fn diff_measures(base: &Profile, new: &Profile) -> String {
     let mut text = String::new();
     let (old_end, new_end) = (end(base), end(new));
     if old_end != new_end {
-        let _ = writeln!(text, "終わり方: 旧 {old_end} → 新 {new_end}");
+        text.push_str(&format!("終わり方: 旧 {old_end} → 新 {new_end}\n"));
     }
     let before: BTreeMap<String, u64> = measures(base).into_iter().collect();
     let after: BTreeMap<String, u64> = measures(new).into_iter().collect();
@@ -109,7 +108,7 @@ pub fn diff_measures(base: &Profile, new: &Profile) -> String {
     for name in names {
         let (old, now) = (before.get(name).copied().unwrap_or(0), after.get(name).copied().unwrap_or(0));
         if old != now {
-            let _ = writeln!(text, "{name}: {old} → {now} ({:+})", i128::from(now).saturating_sub(i128::from(old)));
+            text.push_str(&format!("{name}: {old} → {now} ({:+})\n", i128::from(now).saturating_sub(i128::from(old))));
         }
     }
     text

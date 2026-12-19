@@ -402,7 +402,7 @@ enum RawInput {
 ///
 /// # 契約
 /// - 後: type で分けた KEYBDINPUT・MOUSEINPUT の欄。他の種類は `Other`
-fn raw_input(words: [u32; 7]) -> RawInput {
+const fn raw_input(words: [u32; 7]) -> RawInput {
     let [kind, first, second, third, fourth, fifth, _sixth] = words;
     match kind {
         INPUT_KEYBOARD => {

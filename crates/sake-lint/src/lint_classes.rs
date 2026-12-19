@@ -84,7 +84,8 @@ pub fn lint_classes(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 規則の行を一つ消す。
 fn dropped(repo: &mut Repo) {
-    repo.edit(CLASSES, |text| text.lines().filter(|line| !line.starts_with("dup\t")).map(|line| format!("{line}\n")).collect());
+    repo.edit(CLASSES, |text| text.lines().filter(|line| !line.starts_with("dup\t")).flat_map(|line| [line, "
+"]).collect());
 }
 
 /// 自己試験: 分類を誤る。

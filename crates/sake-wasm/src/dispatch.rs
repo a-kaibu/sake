@@ -305,7 +305,7 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 後: 実行器 (書き換えられる) @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 変える: self.engine
-    pub fn engine_mut(&mut self) -> &mut E {
+    pub const fn engine_mut(&mut self) -> &mut E {
         &mut self.engine
     }
 

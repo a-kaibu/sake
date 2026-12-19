@@ -36,12 +36,9 @@ fn default_body(text: &str) -> &str {
 
 /// match の腕の型の部分 (`=>` の前と、`|` で始まるか終わる続きの行)。
 fn patterns(body: &str) -> impl Iterator<Item = &str> {
-    body.lines().filter_map(|row| match row.split_once("=>") {
-        Some((pattern, _)) => Some(pattern),
-        None => {
-            let trimmed = row.trim();
-            (trimmed.starts_with('|') || trimmed.ends_with('|') || trimmed.starts_with("WM_")).then_some(trimmed)
-        }
+    body.lines().filter_map(|row| if let Some((pattern, _)) = row.split_once("=>") { Some(pattern) } else {
+        let trimmed = row.trim();
+        (trimmed.starts_with('|') || trimmed.ends_with('|') || trimmed.starts_with("WM_")).then_some(trimmed)
     })
 }
 

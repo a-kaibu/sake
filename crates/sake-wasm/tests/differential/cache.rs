@@ -136,7 +136,7 @@ fn a_failing_engine_stops_the_run_with_its_error() {
     let got = translator.run(&mut got_cpu, &mut got_ram, None, 100);
     assert!(matches!(got, Err(sake_wasm::dispatch::Broken::Engine(sake_wasmi::Failure::State))), "{got:?}");
     assert_eq!(got_cpu, cpu);
-    assert!(got_ram == ram);
+    assert_eq!(got_ram, ram);
     assert_eq!(translator.blocks(), 0);
 }
 

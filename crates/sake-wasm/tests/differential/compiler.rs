@@ -161,7 +161,7 @@ fn check_trap_flag_exit_preserves_reused_backing_state(compact_exits: bool) {
     assert_eq!(&raw.snapshot()[counter..][..8], &6u64.to_le_bytes());
     for pattern in [0, 0xA5] {
         raw.set(abi::FLAGS, &sake_cpu::Flags::TF.to_le_bytes());
-        raw.set(abi::EIP, &0xAABBCCDDu32.to_le_bytes());
+        raw.set(abi::EIP, &0xAABB_CCDD_u32.to_le_bytes());
         raw.set(abi::XMM, &[pattern; 128]);
         let mut expected = raw.snapshot();
         let eip = usize::try_from(abi::EIP).unwrap();
@@ -192,7 +192,7 @@ fn check_compiled_exit_eip_and_steps(compact_exits: bool) {
     ] {
         let mut raw = Raw::new(bytes, compact_exits);
         raw.set(abi::OPTIMIZED_STEPS, &42u64.to_le_bytes());
-        raw.set(abi::EIP, &0xAABBCCDDu32.to_le_bytes());
+        raw.set(abi::EIP, &0xAABB_CCDD_u32.to_le_bytes());
         raw.set(abi::MXCSR, &0x3F80u32.to_le_bytes());
         assert_eq!(raw.call(10), code.number(), "{bytes:02x?}");
         let got = raw.snapshot();

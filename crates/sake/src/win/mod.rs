@@ -346,7 +346,7 @@ pub struct Core {
 
 /// # 契約
 /// - 後: 内部の不変条件の違反 `what` での終わり
-fn state(what: &'static str) -> End {
+const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 
@@ -378,7 +378,7 @@ fn gate_at(index: usize) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: `eip` で `fault` のアドレスに触れた STATUS_ACCESS_VIOLATION の例外
-fn access_violation(eip: u32, fault: MemFault) -> Exception {
+const fn access_violation(eip: u32, fault: MemFault) -> Exception {
     violation(eip, fault.addr, touch(fault.access))
 }
 
@@ -386,7 +386,7 @@ fn access_violation(eip: u32, fault: MemFault) -> Exception {
 ///
 /// # 契約
 /// - 後: STATUS_ACCESS_VIOLATION で、触れたアドレスと触れ方を持つ例外
-fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
+const fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
     Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr, access }) }
 }
 
@@ -636,7 +636,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 通知のスレッドの入口 (境界の入口 2) のアドレス
-    fn wave_service_gate(&self) -> u32 {
+    const fn wave_service_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
     }
 
@@ -644,7 +644,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 境界の入口 4 のアドレス
-    fn exception_return_gate(&self) -> u32 {
+    const fn exception_return_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
     }
 
@@ -652,7 +652,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 例外の入れ子なら入口 5、巻き戻しの入れ子なら入口 6 のアドレス
-    fn nested_gate(&self, nested: kernel32::seh::Nested) -> u32 {
+    const fn nested_gate(nested: kernel32::seh::Nested) -> u32 {
         let index = match nested {
             kernel32::seh::Nested::Exception => 5,
             kernel32::seh::Nested::Unwind => 6,
@@ -664,7 +664,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 境界の入口 7 のアドレス
-    fn bottom_gate(&self) -> u32 {
+    const fn bottom_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
     }
 
@@ -673,15 +673,15 @@ impl Windows {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 入口 5 なら例外、入口 6 なら巻き戻しの入れ子。他は `None`
-    fn nested_of(&self, addr: u32) -> Option<kernel32::seh::Nested> {
-        [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| self.nested_gate(*nested) == addr)
+    fn nested_of(addr: u32) -> Option<kernel32::seh::Nested> {
+        [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| Self::nested_gate(*nested) == addr)
     }
 
     /// 知らせの入口のアドレス (境界の入口 3)。
     ///
     /// # 契約
     /// - 後: 知らせの入口 (境界の入口 3) のアドレス
-    fn attach_gate(&self) -> u32 {
+    const fn attach_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
     }
 

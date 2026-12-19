@@ -176,8 +176,10 @@ mod profile {
         let called: Vec<&Missing> = profile.missing.iter().filter(|missing| missing.called).collect();
         assert_eq!(called.len(), 1, "{called:?}");
         assert_eq!(called[0].module, "dllbase.dll");
-        assert_eq!(called[0].symbol, symbol.to_string());
-        assert!(profile.missing.iter().all(|missing| missing.module.ends_with(".dll")));
+        assert_eq!(called[0].symbol, symbol.clone());
+        assert!(profile.missing.iter().all(|missing| std::path::Path::new(&missing.module)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("dll"))));
         assert_eq!(Profile::read(&profile.write()).unwrap(), profile);
     }
 

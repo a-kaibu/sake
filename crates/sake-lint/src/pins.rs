@@ -53,7 +53,7 @@ fn frozen(repo: &Repo, report: &mut Report) -> Vec<(String, String, usize)> {
         if id <= last.as_str() {
             report.add(PINS, at, format!("`{id}` が名前の順でないか重なる"));
         }
-        last = id.to_owned();
+        id.clone_into(&mut last);
         rows.push((id.to_owned(), file.to_owned(), at));
     }
     rows
@@ -160,7 +160,9 @@ pub fn guards_tested(repo: &Repo, report: &mut Report) {
 /// 製品のコードにあるか。無ければ理由。名前を変えたり動かしたりしたら、同じ PR で台帳を直させる。
 fn missing_function(repo: &Repo, spec: &str) -> Option<String> {
     let Some((file, name)) = spec.split_once(' ') else { return Some("`ファイル 関数` の形でない".to_owned()) };
-    if !file.starts_with("crates/") || !file.ends_with(".rs") || !repo.has(file) {
+    if !file.starts_with("crates/") || !std::path::Path::new(file)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("rs")) || !repo.has(file) {
         return Some(format!("{file} が無い"));
     }
     let last = name.rsplit("::").next().unwrap_or(name);

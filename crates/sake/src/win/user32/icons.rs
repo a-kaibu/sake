@@ -143,7 +143,7 @@ pub fn shared_icon(handle: Hcursor) -> Option<u32> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn load(ctx: &mut Ctx<'_, '_, User>, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
     if module != 0 {
-        let resources = ctx.core().resources_of(module).ok_or(unsupported(kind.api(), User32Case::NotImageHandle))?;
+        let resources = ctx.core().resources_of(module).or(Err(unsupported(kind.api(), User32Case::NotImageHandle)))?;
         return match (resources.is_some(), kind) {
             (false, Kind::Icon | Kind::Cursor) => ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0),
             (true, Kind::Cursor) => super::rescursor::load(ctx, module, name),

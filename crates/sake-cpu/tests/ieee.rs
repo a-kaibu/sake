@@ -20,7 +20,7 @@ fn single() -> impl Strategy<Value = u32> {
 }
 
 /// NaN はどちらも NaN なら同じとみなす (内容の規則は x86-oracle が確かめる)。
-fn same64(ours: u64, host: f64) -> bool {
+const fn same64(ours: u64, host: f64) -> bool {
     ours == host.to_bits() || (f64::from_bits(ours).is_nan() && host.is_nan())
 }
 
@@ -91,8 +91,8 @@ fn ieee_arithmetic_matches_the_reference_cases() {
     assert_eq!(ieee::min_max(Size::Double, quiet, one, false, false).bits, one);
     assert_eq!(ieee::min_max(Size::Double, 1 << 63, 0, false, false).bits, 0);
     // 整数への変換: 範囲の外は不定値、0 の方向への切り捨て。
-    assert_eq!(ieee::to_int(Size::Double, 2147483648.0f64.to_bits(), N, false), (0x8000_0000, Exceptions::INVALID));
-    assert_eq!(ieee::to_int(Size::Double, (-2147483648.0f64).to_bits(), N, false), (0x8000_0000, NONE));
+    assert_eq!(ieee::to_int(Size::Double, 2_147_483_648.0_f64.to_bits(), N, false), (0x8000_0000, Exceptions::INVALID));
+    assert_eq!(ieee::to_int(Size::Double, (-2_147_483_648.0_f64).to_bits(), N, false), (0x8000_0000, NONE));
     assert_eq!(ieee::to_int(Size::Double, 2.5f64.to_bits(), N, false), (2, PE));
     assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, true), (0xFFFF_FFFE, PE));
     assert_eq!(ieee::from_int(Size::Single, 16_777_217, N), ieee::Ieee { bits: u64::from(16_777_216.0f32.to_bits()), raised: PE, tiny: false, rounded: true });
@@ -115,5 +115,28 @@ fn approximations_stay_within_the_documented_error() {
             let root = f64::from(f32::from_bits(ieee::reciprocal_root(bits)));
             assert!((root * x.sqrt() - 1.0).abs() <= bound, "RSQRT {bits:#x}: {root}");
         }
+    }
+}
+
+proptest! {
+    /// MXCSR の書けるビット (u16) を書けば同じ値が読め、丸め (RC: 13・14)、FTZ (15、下位桁あふれの隠し 11 が
+    /// 立つときだけ効く)、DAZ (6)、例外の隠し (7 から 12) がそのビットで決まり、例外のフラグ (0 から 5) は前のフラグに足される。予約のビットの無い値は set_mxcsr でも同じに書ける。
+    #[test]
+    fn mxcsr_bits_decide_rounding_flush_and_daz(bits: u16, raise: u16) {
+        let mut sse = sake_cpu::sse::Sse::INIT;
+        sse.set_mxcsr_bits(bits);
+        prop_assert_eq!(sse.mxcsr_bits(), bits);
+        prop_assert_eq!(sse.mxcsr(), u32::from(bits));
+        let mode = sse.mode();
+        prop_assert_eq!(mode.rounding, Rounding::from_control(((bits >> 13) & 3) << 10));
+        prop_assert_eq!(mode.flush, bits & 0x8000 != 0 && bits & 0x0800 != 0);
+        prop_assert_eq!(mode.daz, bits & 0x0040 != 0);
+        prop_assert_eq!(sse.masked(), Exceptions::from_bits((bits >> 7) & 0x3F));
+        let mut raised = sse;
+        raised.raise_flags(Exceptions::from_bits(raise & 0x3F));
+        prop_assert_eq!(raised.mxcsr_bits(), bits | (raise & 0x3F));
+        let mut written = sake_cpu::sse::Sse::INIT;
+        prop_assert_eq!(written.set_mxcsr(u32::from(bits)), Ok(()));
+        prop_assert_eq!(written, sse);
     }
 }

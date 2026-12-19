@@ -57,7 +57,7 @@ impl Mapping {
     /// - 拒む: 0 から 3 でなければ `None`
     /// - 後: 種類 @test(sake::guests keyboard::the_default_host_matches_windows)
     #[must_use]
-    pub fn from_code(code: u32) -> Option<Mapping> {
+    pub const fn from_code(code: u32) -> Option<Self> {
         match code {
             0 => Some(Mapping::VkToScan),
             1 => Some(Mapping::ScanToVk),

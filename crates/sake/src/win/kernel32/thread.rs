@@ -52,10 +52,7 @@ fn create_thread(
         _ => return Err(unsupported(API, Kernel32Case::OtherCreationFlags)),
     };
     let stack = if stack == 0 { ctx.core().default_stack } else { stack };
-    let id = match needs::spawn(ctx, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach, begin)? {
-        Ok(id) => id,
-        Err(_) => return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
-    };
+    let Ok(id) = needs::spawn(ctx, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach, begin)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     let handle = ctx.parts().1.handles.insert(Object::Thread(id)).ok_or(End::Limit(Resource::HostMemory))?;
     ctx.parts().1.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
     if id_out != 0 {
@@ -86,7 +83,7 @@ fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u3
             return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }
     };
-    let code = ctx.core().records.code(id).ok_or(state("スレッドのハンドルに記録が無い"))?.unwrap_or(STILL_ACTIVE);
+    let code = ctx.core().records.code(id).or(Err(state("スレッドのハンドルに記録が無い")))?.unwrap_or(STILL_ACTIVE);
     // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。
     if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), Va::new(code_out), code).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));

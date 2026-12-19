@@ -45,6 +45,6 @@ pub(super) fn release_sound(ctx: &mut Ctx<'_, '_, Dsound>, base: Va) -> Result<(
 /// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
 pub(super) fn spawn_notifier(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(ThreadId, ObjectId), End> {
     let (win, env) = ctx.whole();
-    let gate = win.wave_service_gate();
+    let gate = crate::win::Windows::wave_service_gate();
     win.start_service(env, gate, target)
 }

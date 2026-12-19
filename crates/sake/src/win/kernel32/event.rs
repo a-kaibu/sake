@@ -69,10 +69,7 @@ fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, n
 /// - 失敗: 変えうる ctx — ハンドルが尽きれば作った合図を放してから止まる
 pub(super) fn signal_handle(ctx: &mut Ctx<'_, '_, Kernel32>, spec: SignalSpec, wrap: fn(kome::ObjectId) -> Object) -> Result<Reply, End> {
     let process = ctx.process();
-    let object = match or_limit(ctx.env().kernel.create_object(process, spec))? {
-        Ok(object) => object,
-        Err(_) => return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0),
-    };
+    let Ok(object) = or_limit(ctx.env().kernel.create_object(process, spec))? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0) };
     let Some(handle) = ctx.parts().1.handles.insert(wrap(object)) else {
         ctx.env().kernel.release_object(process, object)?;
         return Err(End::Limit(Resource::HostMemory));

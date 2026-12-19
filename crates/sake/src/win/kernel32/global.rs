@@ -241,14 +241,9 @@ fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32
     };
     let data = if bytes == 0 {
         None
-    } else {
-        match heap::alloc_bytes(ctx, bytes, zeroed)? {
-            Some(data) => Some(data),
-            None => {
-                heap::free_bytes(ctx, entry);
-                return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
-            }
-        }
+    } else if let Some(data) = heap::alloc_bytes(ctx, bytes, zeroed)? { Some(data) } else {
+        heap::free_bytes(ctx, entry);
+        return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
     };
     let handle = entry.wrapping_add(4);
     if let Some(data) = data {

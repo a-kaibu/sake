@@ -217,12 +217,9 @@ pub fn generate(output: &[u8], acp_page: u32, suffix: &str) -> Result<String, St
         }
         let mut indices = Vec::with_capacity(listed.len());
         for row in listed {
-            let index = match unique.iter().position(|known| *known == row) {
-                Some(index) => index,
-                None => {
-                    unique.push(row);
-                    unique.len().saturating_sub(1)
-                }
+            let index = if let Some(index) = unique.iter().position(|known| *known == row) { index } else {
+                unique.push(row);
+                unique.len().saturating_sub(1)
             };
             indices.push(index.to_string());
         }

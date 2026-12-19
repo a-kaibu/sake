@@ -29,12 +29,9 @@ proptest::proptest! {
         let mut first: Vec<(u32, Value)> = Vec::new();
         for value in values {
             let got = table.add(Node::Const(value));
-            match first.iter().find(|(seen, _)| *seen == value) {
-                Some((_, number)) => proptest::prop_assert_eq!(got, *number),
-                None => {
-                    proptest::prop_assert_eq!(got, Value(u32::try_from(first.len()).unwrap_or(u32::MAX)));
-                    first.push((value, got));
-                }
+            if let Some((_, number)) = first.iter().find(|(seen, _)| *seen == value) { proptest::prop_assert_eq!(got, *number) } else {
+                proptest::prop_assert_eq!(got, Value(u32::try_from(first.len()).unwrap_or(u32::MAX)));
+                first.push((value, got));
             }
         }
         proptest::prop_assert_eq!(table.nodes.len(), first.len());

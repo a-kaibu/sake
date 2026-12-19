@@ -273,7 +273,7 @@ impl F80 {
     /// # 契約
     /// - 後: 先頭 8 バイトを仮数、後の 2 バイトを符号と指数 (どちらも小さい順) とする値。`to_bytes` の逆 @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
-    pub fn from_bytes(bytes: [u8; 10]) -> F80 {
+    pub const fn from_bytes(bytes: [u8; 10]) -> Self {
         let [a, b, c, d, e, f, g, h, i, j] = bytes;
         F80 { significand: u64::from_le_bytes([a, b, c, d, e, f, g, h]), sign_exponent: u16::from_le_bytes([i, j]) }
     }
@@ -283,7 +283,7 @@ impl F80 {
     /// # 契約
     /// - 後: 仮数 8 バイトの後に符号と指数 2 バイト (どちらも小さい順) @test(exception_bits_and_fields_read_back_what_was_written)
     #[must_use]
-    pub fn to_bytes(self) -> [u8; 10] {
+    pub const fn to_bytes(self) -> [u8; 10] {
         let [a, b, c, d, e, f, g, h] = self.significand.to_le_bytes();
         let [i, j] = self.sign_exponent.to_le_bytes();
         [a, b, c, d, e, f, g, h, i, j]
@@ -483,10 +483,9 @@ impl F80 {
         match self.class() {
             Class::Unsupported => return Rounded::invalid(),
             Class::Signaling => return Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false, wrapped: None },
-            Class::Quiet | Class::Zero => return Rounded::exact(self),
             // 負の非正規化数も、無効な演算だけを知らせる (実機で確かめた。checks/x86-oracle)。
             Class::Infinity | Class::Normal | Class::Denormal if self.negative() => return Rounded::invalid(),
-            Class::Infinity => return Rounded::exact(self),
+            Class::Quiet | Class::Zero | Class::Infinity => return Rounded::exact(self),
             Class::Normal | Class::Denormal => {}
         }
         let denormal = if self.class() == Class::Denormal { Exceptions::DENORMAL } else { Exceptions::NONE };
@@ -515,7 +514,7 @@ impl F80 {
 ///
 /// # 契約
 /// - 後: `value` の上位 64 ビット
-fn high(value: u128) -> u64 {
+const fn high(value: u128) -> u64 {
     low(value >> 64)
 }
 
@@ -523,7 +522,7 @@ fn high(value: u128) -> u64 {
 ///
 /// # 契約
 /// - 後: `value` の下位 64 ビット
-fn low(value: u128) -> u64 {
+const fn low(value: u128) -> u64 {
     let [a, b, c, d, e, f, g, h, ..] = value.to_le_bytes();
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
 }
@@ -544,7 +543,7 @@ fn wide_divide(dividend: u128, divisor: u128) -> (u128, u128) {
 ///
 /// # 契約
 /// - 後: `n` の平方根の整数部 (根の平方は `n` 以下、根 + 1 の平方は `n` より大きい) @test(isqrt_is_the_floor_root)
-fn isqrt(n: u128) -> u128 {
+const fn isqrt(n: u128) -> u128 {
     let mut rest = n;
     let mut root = 0u128;
     let mut bit = 1u128 << 126;
@@ -596,9 +595,8 @@ fn nan_operands(a: F80, b: F80) -> Option<Rounded> {
         _ if ca == Class::Quiet && cb == Class::Signaling => a,
         _ => match (a.significand | QUIET).cmp(&(b.significand | QUIET)) {
             Ordering::Less => b,
-            Ordering::Greater => a,
             Ordering::Equal if a.negative() => b,
-            Ordering::Equal => a,
+            Ordering::Greater | Ordering::Equal => a,
         },
     };
     Some(Rounded { value: chosen.quieted(), raised, up: false, wrapped: None })

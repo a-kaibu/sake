@@ -129,7 +129,7 @@ mod tests {
             let date = offset | (3 << 5) | 1;
             let ticks = from_dos(date, 0).unwrap_or_default();
             assert_eq!(to_dos(ticks.saturating_add(1)), Some((u16::try_from(date).unwrap_or_default(), 1)), "{year}");
-            assert_eq!(leap(u64::from(year)), from_dos(offset | (2 << 5) | 29, 0).is_some(), "{year}");
+            assert_eq!(leap(u64::from(year)), from_dos(offset | (2 << 5) | 0x1D, 0).is_some(), "{year}");
         }
     }
 }

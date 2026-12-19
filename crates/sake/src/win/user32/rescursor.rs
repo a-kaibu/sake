@@ -135,7 +135,7 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
 /// - 拒む: 資源のディレクトリの無いモジュールか、複数の言語なら `End`
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
 pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
-    let Some(Some(resources)) = core.resources_of(module) else {
+    let Ok(Some(resources)) = core.resources_of(module) else {
         return Err(unsupported(api, User32Case::ModuleWithoutResources));
     };
     one_language(api, resources.languages(&Key::Id(kind), name))
