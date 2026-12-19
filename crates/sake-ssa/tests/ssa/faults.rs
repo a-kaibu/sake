@@ -1,6 +1,6 @@
 //! 問い (`outcome`・`equivalence`) の、失敗の報せと読み出しの幅: 一つの命令の中の二つの読み出しの順を入れ替えると、
 //! どちらも失敗するときに最初に失敗したアクセスの番地か種類と幅が変わり、その違いを問いが見つける。読み出しの幅を
-//! 知るので、1 バイトの読み出しを 0xFF で切っても同値。書かない x87 の命令を越えて読み出しを使い回せる。
+//! 知るので、1 バイトの読み出しを 0xFF で切っても同値。書かない x87 の命令を越えて読み出しを使い回せる。作用が触れる浮動小数点の状態 (XMM か x87) が分かる。
 
 use sake_cpu::exec::BlockLimit;
 use sake_ssa::dedupe::dedupe_loads;
@@ -82,4 +82,23 @@ fn loads_are_reused_across_x87_steps_that_do_not_write() {
     assert_eq!(loads(&dedupe_loads(&simplify(&lifted(&[0x8B, 0x03, 0xD9, 0xE8, 0x8B, 0x0B])))), 1);
     // mov eax, [ebx]; fst dword [esi]; mov ecx, [ebx]
     assert_eq!(loads(&dedupe_loads(&simplify(&lifted(&[0x8B, 0x03, 0xD9, 0x16, 0x8B, 0x0B])))), 2);
+}
+
+/// 作用が XMM と x87 のどちらの状態に触れるか: 整数の読み出しはどちらにも触れず、ADDPS は XMM だけ、FLD1 と FWAIT は
+/// x87 だけに触れる (触れる状態だけを呼び出しが状態の記憶に写す)。
+#[test]
+fn effects_say_which_float_state_they_touch() {
+    let touches = |code: &[u8]| {
+        let block = lifted(code);
+        assert!(!block.effects.is_empty(), "{code:02X?}");
+        (block.effects.iter().any(|effect| effect.touches_xmm()), block.effects.iter().any(|effect| effect.touches_x87()))
+    };
+    // mov eax, [ebx]
+    assert_eq!(touches(&[0x8B, 0x03]), (false, false));
+    // addps xmm0, [ebx]
+    assert_eq!(touches(&[0x0F, 0x58, 0x03]), (true, false));
+    // fld1
+    assert_eq!(touches(&[0xD9, 0xE8]), (false, true));
+    // fwait
+    assert_eq!(touches(&[0x9B]), (false, true));
 }
