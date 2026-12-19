@@ -1,6 +1,7 @@
 //! 最適化の段の差分試験: 一度走ったブロックを最適化の段へ上げ、同じ場合をもう一度走らせて、
 //! 止まり方・命令の数・状態・メモリが参照実行器と等しいことを確かめる。
 
+use sake_cpu::exec::BlockLimit;
 use proptest::prelude::*;
 
 use sake_cpu::Reg;
@@ -250,7 +251,7 @@ fn accesses(wasm: &[u8], offset: u32) -> (usize, usize) {
 fn tier_module(code: &[u8]) -> Vec<u8> {
     let mut ram = super::harness::Ram::new(false);
     ram.bytes[..code.len()].copy_from_slice(code);
-    let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, super::harness::CODE, None));
+    let block = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, super::harness::CODE, None, BlockLimit::MAX));
     sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), &block).unwrap()
 }
 
@@ -282,22 +283,37 @@ fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
     const CODE: [u8; 10] = [0x0F, 0xA3, 0xC8, 0x83, 0xC0, 0x01, 0x49, 0x75, 0xF7, 0xF4];
     let mut ram = super::harness::Ram::new(false);
     ram.bytes[..CODE.len()].copy_from_slice(&CODE);
-    let mut translator = eager();
     let mut start = Cpu::new(super::harness::CODE);
     start.set_reg(Reg::Ecx, 50);
     start.set_reg(Reg::Eax, 3);
     let (mut cpu, mut memory) = (start, ram.clone());
     let expected = sake_cpu::exec::run(&mut cpu, &mut memory, None, 1000);
-    for _ in 0..3 {
-        let (mut got_cpu, mut got_memory) = (start, ram.clone());
-        let got = translator.run(&mut got_cpu, &mut got_memory, None, 1000).unwrap();
-        assert_eq!((got, got_cpu), (expected, cpu));
-        assert!(got_memory == memory);
+    // 三回走らせ、どの回も参照実行器と等しい。
+    let thrice = |translator: &mut Jit| {
+        for _ in 0..3 {
+            let (mut got_cpu, mut got_memory) = (start, ram.clone());
+            let got = translator.run(&mut got_cpu, &mut got_memory, None, 1000).unwrap();
+            assert_eq!((got, got_cpu), (expected, cpu));
+            assert!(got_memory == memory);
+        }
+    };
+    // 数えて上がる形と、初めから最適化の段で訳す形 (最初の命令だけの baseline のブロックを直に作る)。
+    for mut translator in [eager(), super::harness::direct()] {
+        thrice(&mut translator);
+        let rest = super::harness::CODE.wrapping_add(3);
+        assert_eq!(translator.block(super::harness::CODE).map(|block| block.insts), Some(1));
+        assert!(translator.block(rest).is_some_and(|block| block.insts == 3), "{:?}", translator.block(rest));
+        assert!(translator.stats().optimized_steps > 50, "{:?}", translator.stats());
+        // 作り直したブロックは古いものを捨てて置き換え、置き場のバイト数は置いているブロックの和。
+        let placed: Vec<&sake_wasm::translate::Block> = (0..CODE.len()).filter_map(|at| translator.block(super::harness::CODE.wrapping_add(u32::try_from(at).unwrap()))).collect();
+        assert_eq!((translator.blocks(), translator.bytes()), (placed.len(), placed.iter().map(|block| block.wasm.len()).sum()));
     }
-    let rest = super::harness::CODE.wrapping_add(3);
-    assert_eq!(translator.block(super::harness::CODE).map(|block| block.insts), Some(1));
-    assert!(translator.block(rest).is_some_and(|block| block.insts == 3), "{:?}", translator.block(rest));
-    assert!(translator.stats().optimized_steps > 50, "{:?}", translator.stats());
+    // 作り直すブロックは置く前に捨てる: 置き場が二つでも、作り直したブロックが古いブロックの分の場所を
+    // とって追い出し合わず、最適化したブロックが走り続ける (3 回の 444 命令のうち 400 より多く)。
+    let tight = sake_wasm::dispatch::Limits { blocks: 2, ..sake_wasm::dispatch::Limits::DEFAULT };
+    let mut translator: Jit = sake_wasm::dispatch::Translator::new(super::harness::Wasmi::new().unwrap(), sake_wasm::TargetProfile { block_limit: BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0 }, tight);
+    thrice(&mut translator);
+    assert!(translator.stats().optimized_steps > 400, "作り直しで最適化したブロックを追い出した: {:?}", translator.stats());
 }
 
 /// 別名の頁への書き込みを挟んだ同じ番地の二つの読み出し (`mov eax, [DATA+0x10]`、

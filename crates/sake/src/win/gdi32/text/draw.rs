@@ -211,6 +211,35 @@ fn drawing_codes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u
     cps_of(&bytes).ok_or(unsupported(api, Gdi32Case::NonAsciiChar))
 }
 
+/// TextOutA が長さで決める道。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TextLength {
+    /// 上位のビットが立った長さ (負の長さ)。
+    Negative,
+    /// 長さ 0 で、ビットマップを選んだメモリ DC が SYSTEM_FONT か DEFAULT_GUI_FONT を選んでいる: 何も読まず TRUE。
+    Skip,
+    /// 文字列を読んで描く (長さ 0 でも、他のフォントはメモリのフォントかを確かめる)。
+    Draw,
+}
+
+/// TextOutA の長さの道を決める。`stock_memory_dc` はビットマップを選んだメモリ DC が SYSTEM_FONT か
+/// DEFAULT_GUI_FONT を選んでいるか。
+///
+/// 篩型で絞らない: 長さはゲストが渡す 32 ビットの全ての値をとる
+///
+/// # 契約
+/// - 後: 上位のビットが立てば Negative、長さ 0 で `stock_memory_dc` なら Skip、他は Draw @test(sake::guests gditextzero::the_default_host_matches_windows)
+#[flux_rs::sig(fn(u32, bool) -> TextLength)]
+pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
+    if len & 0x8000_0000 != 0 {
+        TextLength::Negative
+    } else if len == 0 && stock_memory_dc {
+        TextLength::Skip
+    } else {
+        TextLength::Draw
+    }
+}
+
 /// GDI の TextOutA: 文字列を描く。
 ///
 /// 実機で測った規則 (guest/gdidraw.golden): NULL の DC は ERROR_INVALID_HANDLE で FALSE。
@@ -228,19 +257,16 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    if len & 0x8000_0000 != 0 {
-        return Err(unsupported(API, Gdi32Case::NegativeLength));
-    }
-    if len == 0 {
-        const DEFAULT_GUI_FONT: u32 = 17;
-        let gdi = ctx.dll();
-        if gdi.dc_ref(Hgdi(dc)).is_some_and(|state| {
-            state.bitmap().is_some()
-                && (gdi.stock(SYSTEM_FONT) == Some(state.font) || gdi.stock(DEFAULT_GUI_FONT) == Some(state.font))
-        }) {
-            // 文字列も画素も読まず、最後のエラーや DC の状態に触れない。
-            return Ok(Reply::Return(1));
-        }
+    const DEFAULT_GUI_FONT: u32 = 17;
+    let gdi = ctx.dll();
+    let stock_memory_dc = gdi.dc_ref(Hgdi(dc)).is_some_and(|state| {
+        state.bitmap().is_some() && (gdi.stock(SYSTEM_FONT) == Some(state.font) || gdi.stock(DEFAULT_GUI_FONT) == Some(state.font))
+    });
+    match text_length(len, stock_memory_dc) {
+        TextLength::Negative => return Err(unsupported(API, Gdi32Case::NegativeLength)),
+        // 文字列も画素も読まず、最後のエラーや DC の状態に触れない。
+        TextLength::Skip => return Ok(Reply::Return(1)),
+        TextLength::Draw => {}
     }
     let cps = drawing_codes(ctx, API, dc, text, len)?;
     draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &cps, Opts { opaque: None, clip: None, dx: None })?;

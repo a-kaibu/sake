@@ -23,9 +23,8 @@ pub struct Component {
     /// 表の中の `[component.NAME]` の行 (1 始まり)。読んだ後に埋める。
     #[serde(skip)]
     pub line: usize,
-    /// 何をする component か (人が読むための文。lint は照合しない)。
-    #[serde(rename = "about")]
-    _about: String,
+    /// 何をする component か (人が読むための文。docs/architecture.md の依存の表へ写す)。
+    pub about: String,
     pub dependencies: Vec<String>,
     #[serde(rename = "unsafe")]
     pub unsafe_allowed: bool,

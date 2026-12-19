@@ -28,7 +28,7 @@ calls [kome] publish_io	26
 calls [kome] relinquish	53
 calls [段] Effectの処理	54
 calls [段] I/Oの終端	53
-calls [段] つなぎ	490
+calls [段] つなぎ	388
 calls [段] サービス	28
 calls [段] 入力	53
 calls [段] 出力	107
@@ -74,8 +74,8 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	1621904659
-jit.calls	490
+instructions	1621700773
+jit.calls	388
 jit.compiled	2664012
 jit.deduped	0
 jit.flushes	0

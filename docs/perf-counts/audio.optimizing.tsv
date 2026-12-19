@@ -45,7 +45,7 @@ calls [入口] 音の通知	3
 calls [参照実行] 冷たい入口	718
 calls [段] Effectの処理	532
 calls [段] I/Oの終端	531
-calls [段] つなぎ	838
+calls [段] つなぎ	836
 calls [段] サービス	514
 calls [段] 入力	531
 calls [段] 出力	1063
@@ -109,7 +109,7 @@ host.sound_bytes	5600
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	53477203
+instructions	44859859
 jit.calls	838
 jit.compiled	36108
 jit.deduped	0

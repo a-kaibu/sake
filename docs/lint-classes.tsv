@@ -1,0 +1,133 @@
+# lint の規則の分類 (レビュー 4db864a F09)。sake-lint の全ての規則が一行ずつ載る (規則 lint-classes)。
+# 分類: 型 = 型・可視性・crate の依存・clippy の設定で書ける (次の手で規則を消す)。意味 = 実装の外の事実 (Windows 実機・台帳・試験) と照らす不変条件。
+# 体裁 = 書き方の決まり (正しさに関わらない)。方針 = こたの決めた方針を守る規則。
+# 規則<TAB>分類<TAB>型なら置き換え方・体裁と方針なら何の決まりか (意味は空)
+ARCH001-dependencies	意味	
+ARCH002-host-io	意味	
+ARCH003-real-time	型	clippy の disallowed-methods (Instant::now・SystemTime::now) と例外の表で書ける
+ARCH004-mutable-globals	意味	
+ARCH005-unsafe	意味	
+ARCH006-test-isolation	意味	
+ARCH007-determinism	型	clippy の disallowed-types (HashMap・HashSet・RandomState) で書ける
+agents-env	体裁	AGENTS.md の節の形
+api-ledger	意味	
+api-shadow	型	api を引数にした手続きの型 (Ctx) が名前を持てば規則は要らない
+architecture-doc	意味	
+atom-refs	意味	
+backing-reclaims	意味	
+bench-gate	意味	
+bench-hosts	意味	
+block-limit	型	BlockLimit の型 (F01)。既定の上限を他で書かないことは規則が守る
+cache-evicts-unused	意味	
+codepage-measured	意味	
+cold-entries	意味	
+com-vtables	意味	
+compat-titles	意味	
+contracts	方針	全ての関数に契約
+crt-ledger	意味	
+ctx-needs	型	Ctx::whole・view を needs.rs だけに見せる (pub(in ..)) にすれば規則は要らない
+ddraw-layout	型	desc.rs の型が欄を持つ。位置を数で書かないことは規則が守る
+deadlines-caught-up	型	Timekeeper の権利の型。advance の繰り返しは規則が守る
+decode-once	型	step_decoded が Decoded を受ける (F04)。二度読むことは型で禁じられない
+dll-layout	意味	
+doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
+dup	方針	DRY (こた 2026-11-21)
+escape-comments	方針	プロジェクトの指示 (コメントで実装を逃れない)
+exceptions-ledger	方針	例外の台帳
+fast-path-code-set	意味	
+fast-path-emitted	意味	
+fast-path-observed	意味	
+file-size	体裁	ファイルの長さ
+flags-slot-owners	型	EFLAGS の欄の書き込みを一つの型の private な口にすれば規則は要らない
+flux-ice	意味	
+flux-scope	方針	Flux を全ての crate で
+flux-signed	方針	全ての関数に篩型 (こた 2026-12-19)
+function-size	体裁	関数の長さ
+geom-types	型	長方形の型を一つにした。他の型を作らないことは規則が守る
+golden-on-windows	意味	
+guards-tested	方針	Pin を試験へ移した約束
+guest-seh	意味	
+guest-stdout	体裁	ゲストの書き方の決まり
+guests-listed	意味	
+host-impls	型	crate の依存 (ARCH001) で書ける
+hot-path	意味	
+insert-menu	意味	
+invariants-ledger	意味	
+ja-goldens	意味	
+jit-cache	意味	
+jit-hot-path	意味	
+jit-link	意味	
+jit-shadow	意味	
+jit-store	型	Stored を Stored::of でだけ作る (private な欄) にすれば規則は要らない
+jit-tier	意味	
+kernel-names	型	Objects の一つの表。種類ごとの表を作らないことは規則が守る
+kome-observe	型	clippy の disallowed-methods (Kernel::observe) で書ける
+kome-pinned	意味	
+lint-classes	方針	規則の分類 (レビュー 4db864a F09)
+measured-indices	意味	
+menu-by-command	意味	
+menu-draw	意味	
+menu-measured	意味	
+meter-frames	意味	
+minimize-keeps	意味	
+miss-keeps-links	意味	
+mutants-ledger	方針	変異試験
+narrow-env	型	Env の欄は private (env/mod.rs)。Env を別の crate へ出せば規則は要らない
+nested-locks	意味	
+neutral-region	型	Region と BlockRegion を別の型にした。参照実行器の Region を BlockRegion から作れなくする
+nls-table	意味	
+no-bulk-copies	型	Clone を実装しないことを static_assertions の assert_not_impl で書ける
+no-local-allow	方針	lint を黙らせない
+no-pie	意味	
+no-skipped-tests	方針	試験を外さない
+node-contract	意味	
+node-guests	意味	
+one-cli	型	Cargo.toml の [[bin]] の在る crate。ARCH001 の表に書ける
+owned-state	型	clippy の disallowed-types (Cell・RefCell・Mutex・Atomic*) で書ける
+packed-simd	意味	
+page-size	型	PAGE_BITS の定数。Page の newtype を全ての番地に使えば数を書けない
+payload-once	型	Payload::new を要求と記録の module だけに見せる (pub(in ..))
+pins-frozen	方針	Pin を増やさない (2026-12-17 のレビュー)
+pixel-masks	型	Masks の型。詰め方の数を他で書かないことは規則が守る
+polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
+private-records	型	Records の欄を private にした (残るのは欄を Windows へ戻さないこと。Records を別の crate へ出せば型だけで言える)
+proofs-listed	意味	
+query-scan	意味	
+ready-kept	型	Ready は #[must_use]。混ぜないことは match の網羅で守る
+replay-complete	意味	
+required-lints	方針	コンパイラと clippy の禁止を緩めない
+reused-hosts	意味	
+rewrites-proved	意味	
+rounding-division	型	floor_div・ceil_div。符号つきの / を禁じるのは clippy の integer_division で書ける
+run-layers	型	run と session を別の crate にすれば ARCH001 が守る
+run-lifetime	意味	
+runtime-alone	型	crate の依存 (ARCH001) と同じ。ARCH001 へ畳める
+sections-rewait	意味	
+session-surface	型	sake::session の公開の型だけを見せる。内部の型を pub(crate) にすれば規則は要らない
+session-tests	意味	
+ssa-atomic	意味	
+ssa-ledger	意味	
+ssa-listed	型	listed! のマクロが一覧を作る。手書きの一覧を禁じるのは規則
+ssa-validated	意味	
+sse-state	意味	
+sse-tier	意味	
+synth-chains	意味	
+test-budget	方針	試験の上限
+testfloat-covers	意味	
+tls-notified	意味	
+trace-outputs	意味	
+translated-sees-all	意味	
+translator-cost	意味	
+trials-cross	意味	
+typed-ledgers	型	crate::doc の型で読む。文字列の処理を禁じるのは規則
+unsafe-entry	型	unsafe fn であることは型。# Safety の文書は clippy の missing_safety_doc で書ける
+unsafe-outside-workspace	意味	
+user-default	意味	
+user-queue-writes	型	列を msg::queue の中だけ private にすれば規則は要らない
+v8-first-call	意味	
+verified-lines	意味	
+wasm-divisions-guarded	型	divide の外で割り算の命令を積めない型 (Op の構築子を private) にすれば規則は要らない
+weekly-checks	方針	週次の検査
+windows-fields	型	Core の欄は pub(in crate::win)。欄の数は型で言えない
+x87-opcodes	意味	
+x87-state	意味	

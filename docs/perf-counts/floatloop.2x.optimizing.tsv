@@ -32,7 +32,7 @@ calls [参照実行] ブロックの途中の命令	57279
 calls [参照実行] 冷たい入口	83
 calls [段] Effectの処理	2
 calls [段] I/Oの終端	1
-calls [段] つなぎ	81
+calls [段] つなぎ	9
 calls [段] サービス	1
 calls [段] 入力	1
 calls [段] 出力	3
@@ -82,8 +82,8 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	346233625
-jit.calls	57299
+instructions	351976826
+jit.calls	57290
 jit.compiled	24551
 jit.deduped	0
 jit.flushes	0

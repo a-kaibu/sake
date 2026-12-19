@@ -16,11 +16,11 @@ const EMIT: &str = "crates/sake-wasm/src/emit.rs";
 
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
 const KEEPS: [(&str, &str, &str); 7] = [
-    (STAGES, "let ends = fetch_decode(bus, cpu.eip).is_ok_and(|inst| ends_block(inst.op));", "冷たい入口の実行が、翻訳と同じ区切りで止まらない"),
+    (STAGES, "let ends = decoded.inst().is_ok_and(|inst| ends_block(inst.op));", "冷たい入口の実行が、翻訳と同じ区切りで止まらない"),
     (DISPATCH, "        self.cold.clear();\n    }", "置き場を空にしても、冷たい入口の回数が残る"),
     (DISPATCH, "                if self.cold(eip) {", "冷たい入口を数えずに翻訳する"),
     (EMIT, "tiering: Tiering::Direct, translate_after: COLD_RUNS };", "製品の翻訳の形が、冷たい入口を参照実行器で走らせないか、baseline を経て最適化の段へ上がる (翻訳と V8 の読み込みが二度になる)"),
-    (DISPATCH, "Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, TargetProfile { block_limit: 1, ..self.profile }, head, meter), Tier::Settled),", "初めから最適化の段で翻訳するとき、最初の命令を持ち上げないブロックの続きが baseline のまま走る"),
+    (DISPATCH, "Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, TargetProfile { block_limit: BlockLimit::ONE, ..self.profile }, head, meter), Tier::Settled),", "初めから最適化の段で翻訳するとき、最初の命令を持ち上げないブロックの続きが baseline のまま走る"),
     (DISPATCH, "Tiering::Baseline | Tiering::Direct => return Ok(()),", "初めから最適化の段で訳したブロックや baseline だけのブロックを、走った回数で作り直す"),
     (DISPATCH, "Err(CompileError::Empty(_)) => return self.split_unlifted(bus, eip, gate, meter),", "最初の命令を持ち上げないブロックの続きが、最適化の段へ上がらず baseline のまま走る"),
 ];
@@ -60,7 +60,7 @@ fn through_baseline(repo: &mut Repo) {
 
 /// 自己試験: 初めから最適化の段で翻訳するとき、持ち上げない命令で始まるブロックを一つの命令に区切らない。
 fn direct_unsplit(repo: &mut Repo) {
-    repo.edit(DISPATCH, |text| text.replace(&["Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, TargetProfile { block_", "limit: 1, ..self.profile }, head, meter), Tier::Settled),"].concat(), "Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),"));
+    repo.edit(DISPATCH, |text| text.replace(&["Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, TargetProfile { block_", "limit: BlockLimit::ONE, ..self.profile }, head, meter), Tier::Settled),"].concat(), "Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),"));
 }
 
 /// 自己試験: 初めから最適化の段で訳したブロックも数えて作り直す。
