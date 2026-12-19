@@ -216,12 +216,40 @@ const TRANSLATED_TESTS: [&str; 2] = ["crates/sake/tests/translated.rs", "crates/
 /// 偽のホスト。
 pub(crate) const FAKE_RS: &str = "crates/sake-host-fake/src/lib.rs";
 
-/// 翻訳した実行の比較は、ホストから見えた全て (`FakeHost::seen`) を比べる。`seen` は偽のホストの
-/// 全ての欄を分けて読む (欄を足すと、扱うまでビルドが通らない)。
-pub fn translated_sees_all(repo: &Repo, report: &mut Report) {
-    if !repo.text(TRANSLATED_RS).replace("\r\n", "\n").contains("    (outcome, host.seen())\n") {
-        report.add(TRANSLATED_RS, 1, "翻訳した実行の比較が、ホストから見えた全て (host.seen()) を比べていない");
+/// 偽のホストを分けて読む形 (pattern) を集める。
+struct FakeHostPatterns {
+    /// `..` で欄を読み飛ばす形の行。
+    rests: Vec<usize>,
+    /// `seen` の中で全ての欄を分けて読む形があるか。
+    whole_in_seen: bool,
+    /// いま `seen` の中を読んでいるか。
+    in_seen: bool,
+}
+
+impl<'ast> syn::visit::Visit<'ast> for FakeHostPatterns {
+    fn visit_impl_item_fn(&mut self, item: &'ast syn::ImplItemFn) {
+        let outer = self.in_seen;
+        self.in_seen = item.sig.ident == "seen";
+        syn::visit::visit_impl_item_fn(self, item);
+        self.in_seen = outer;
     }
+
+    fn visit_pat_struct(&mut self, pat: &'ast syn::PatStruct) {
+        if pat.path.segments.last().is_some_and(|segment| segment.ident == "FakeHost") {
+            match &pat.rest {
+                Some(rest) => self.rests.push(rest.dot2_token.spans[0].start().line),
+                None => self.whole_in_seen |= self.in_seen,
+            }
+        }
+        syn::visit::visit_pat_struct(self, pat);
+    }
+}
+
+/// 翻訳した実行の比較は、ホストから見えた全て (`FakeHost::seen`) を比べる。比べる道具 `execute` が
+/// `(Outcome, Seen)` を返すので、一部だけを返す形は型が通さない。ここは、試験が一部の読み口
+/// (`host.stdout()` など) で比べないことと、`seen` が偽のホストの全ての欄を形で分けて読み
+/// (欄を足すと、扱うまでビルドが通らない)、`..` で読み飛ばす形がどこにも無いことを確かめる。
+pub fn translated_sees_all(repo: &Repo, report: &mut Report) {
     for path in [TRANSLATED_RS].into_iter().chain(TRANSLATED_TESTS) {
         let text = repo.text(path);
         for part in ["host.stdout()", "host.submitted()", "host.frames()", "host.sounds()"] {
@@ -230,14 +258,19 @@ pub fn translated_sees_all(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    let fake = repo.text(FAKE_RS).replace("\r\n", "\n");
-    let Some(fields) = fake.split("pub struct FakeHost {\n").nth(1).and_then(|rest| rest.split("\n}\n").next()) else {
-        report.add(FAKE_RS, 1, "偽のホスト (pub struct FakeHost) が無い");
-        return;
-    };
-    let names: Vec<&str> = fields.lines().filter_map(|line| line.trim().split_once(':').map(|(name, _)| name)).filter(|name| !name.starts_with("//")).collect();
-    let pattern = fake.lines().find(|line| line.trim_start().starts_with("let FakeHost {")).unwrap_or("");
-    if pattern.contains("..") || names.iter().any(|name| !pattern.contains(&format!(" {name}")) ) {
-        report.add(FAKE_RS, 1, "FakeHost::seen が偽のホストの全ての欄を分けて読んでいない (`..` を使わない)");
+    let mut patterns = FakeHostPatterns { rests: Vec::new(), whole_in_seen: false, in_seen: false };
+    for (path, text) in repo.under("crates/sake-host-fake/src/", ".rs") {
+        let Ok(file) = report.parsed(text) else {
+            report.add(path, 1, "構文を読めない");
+            continue;
+        };
+        let before = patterns.rests.len();
+        syn::visit::Visit::visit_file(&mut patterns, &file);
+        for line in patterns.rests.split_off(before) {
+            report.add(path, line, "偽のホストを `..` で読み飛ばしている (欄を足したときにビルドが止まらない)");
+        }
+    }
+    if !patterns.whole_in_seen {
+        report.add(FAKE_RS, 1, "FakeHost::seen が偽のホストの全ての欄を形 (let FakeHost { .. } = self) で分けて読んでいない");
     }
 }
