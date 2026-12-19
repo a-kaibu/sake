@@ -198,7 +198,7 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// # 契約
     /// - 後: 出来事を `max_events` 個まで覚え、超えた分は捨てて数える記録器 @test(every_event_is_kept_or_counted)
     #[must_use]
-    pub fn with_max_events(mut self, max_events: usize) -> Recorder<C, A> {
+    pub const fn with_max_events(mut self, max_events: usize) -> Self {
         self.max_events = max_events;
         self
     }

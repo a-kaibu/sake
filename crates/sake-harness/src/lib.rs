@@ -50,19 +50,19 @@ impl Rng {
     }
 
     /// 次の 1 バイト。
-    pub fn byte(&mut self) -> u8 {
+    pub const fn byte(&mut self) -> u8 {
         let [byte, ..] = self.next().to_le_bytes();
         byte
     }
 
     /// 次の 32 ビット。
-    pub fn word(&mut self) -> u32 {
+    pub const fn word(&mut self) -> u32 {
         let [.., a, b, c, d] = self.next().to_le_bytes();
         u32::from_le_bytes([a, b, c, d])
     }
 
     /// 偏りの無い真偽。
-    pub fn chance(&mut self) -> bool {
+    pub const fn chance(&mut self) -> bool {
         self.next() & 1 == 1
     }
 
@@ -79,7 +79,7 @@ impl Rng {
 }
 
 /// `value` の下位 32 ビット。
-fn low(value: u64) -> u32 {
+const fn low(value: u64) -> u32 {
     let [a, b, c, d, ..] = value.to_le_bytes();
     u32::from_le_bytes([a, b, c, d])
 }
@@ -161,7 +161,7 @@ impl Ram {
     }
 
     /// `addr` が別名の頁にあるなら、同じ実体の頁のアドレス。
-    fn physical(&self, addr: u32) -> u32 {
+    const fn physical(&self, addr: u32) -> u32 {
         match self.alias {
             Some(alias) if addr >> PAGE_BITS == alias.page >> PAGE_BITS => addr.wrapping_sub(alias.page).wrapping_add(alias.of),
             Some(_) | None => addr,
@@ -462,7 +462,9 @@ pub fn sse_program(rng: &mut Rng, count: usize) -> Vec<u8> {
 /// SSE の試験の入口の状態: `ram` の命令の領域の初めに `code` を置き、[`entry`] の状態とデータの領域の無作為な
 /// 値に加えて、XMM の欄を [`float_bits`] の値に、EBX をデータの領域 (頁の境と終わりの近くを
 /// 含む) に、MXCSR を多くは全ての例外を隠した値 (精度のフラグが立つことが多い)、ときどき無作為な隠し・丸め・FTZ・DAZ に
-/// する。データの領域の一部にも [`float_bits`] の値を置く。
+/// する。
+///
+/// データの領域の一部にも [`float_bits`] の値を置く。
 pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
     if let Some(slot) = ram.bytes.get_mut(..code.len()) {
         slot.copy_from_slice(code);

@@ -63,7 +63,7 @@ pub(super) enum Pixels {
 impl Pixels {
     /// # 契約
     /// - 後: DIB かウィンドウの面の並び
-    pub(super) fn layout(&self) -> Layout {
+    pub(super) const fn layout(&self) -> Layout {
         match self {
             Pixels::Guest(dib) => dib.layout,
             Pixels::Window { layout, .. } | Pixels::Device { layout, .. } => *layout,
@@ -154,7 +154,7 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
     let bounds = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
-            Some(Bitmap::Dib(_)) => ctx.dll().dib_of(current).map(|dib| dib.layout.bounds()).unwrap_or(Area { left: 0, top: 0, right: 1, bottom: 1 }),
+            Some(Bitmap::Dib(_)) => ctx.dll().dib_of(current).map_or(Area { left: 0, top: 0, right: 1, bottom: 1 }, |dib| dib.layout.bounds()),
             _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::ScreenDc)),
@@ -187,7 +187,7 @@ fn device_point(ctx: &Ctx<'_, '_, Gdi>, handle: u32, x: u32, y: u32) -> Option<(
 ///
 /// # 契約
 /// - 後: ROP の値の 3 バイト目 (三項の番号)
-fn rop_code(rop: u32) -> u8 {
+const fn rop_code(rop: u32) -> u8 {
     let [_, _, code, _] = rop.to_le_bytes();
     code
 }

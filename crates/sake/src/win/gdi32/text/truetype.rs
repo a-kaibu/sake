@@ -132,7 +132,7 @@ pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
         None => z.px(line_gap.max(0)),
     };
     let box_width = i64::from(font.head_box.2).checked_sub(i64::from(font.head_box.0))?;
-    let bold = if z.bold { 1 } else { 0 };
+    let bold = i64::from(z.bold);
     // 平均の幅: OS/2 の xAvgCharWidth。0 ならフォントの矩形の半分。OS/2 が無ければ 3 分の 2。
     let ave = match font.os2 {
         Some(os2) if os2.avg != 0 => z.px(i64::from(os2.avg)),
@@ -196,7 +196,7 @@ pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
     };
     let a = ceil_div(l.checked_sub(32)?, 64);
     let right = floor_div(r.checked_add(32)?, 64);
-    let bold = if z.bold { 1 } else { 0 };
+    let bold = i64::from(z.bold);
     let b = right.checked_sub(a)?.max(1).checked_add(bold)?;
     Some((a, b, w.checked_sub(a)?.checked_sub(b)?))
 }
@@ -361,7 +361,8 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
                 continue;
             }
             // 最小と最大の交点
-            let (mut lo, mut hi) = if let (Some(&l), Some(&h)) = (crossings.first(), crossings.first()) { (l, h) } else { continue };
+            let Some(&first) = crossings.first() else { continue };
+            let (mut lo, mut hi) = (first, first);
             for &c in crossings.iter().skip(1) {
                 if c.0.wrapping_mul(lo.1) < lo.0.wrapping_mul(c.1) {
                     lo = c;
@@ -378,7 +379,7 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
             if jj128 < i128::from(i64::MIN) || jj128 > i128::from(i64::MAX) {
                 continue;
             }
-            let jj = if let Ok(j) = i64::try_from(jj128) { j } else { continue };
+            let Ok(jj) = i64::try_from(jj128) else { continue };
             // hi <= 64 jj + 96 か (両方の交点が同じ線分に入るか)
             let rhs = i128::from(64i64.wrapping_mul(jj).wrapping_add(96));
             if hi.0 > rhs.wrapping_mul(hi.1) {

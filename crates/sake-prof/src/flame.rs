@@ -125,15 +125,12 @@ pub fn fill(template: &str, marks: &[(&str, &str)]) -> String {
     while let Some(at) = rest.find('@') {
         let (before, after) = rest.split_at(at);
         out.push_str(before);
-        match marks.iter().find(|(mark, _)| after.starts_with(mark)) {
-            Some((mark, value)) => {
-                out.push_str(value);
-                rest = after.get(mark.len()..).unwrap_or("");
-            }
-            None => {
-                out.push('@');
-                rest = after.get(1..).unwrap_or("");
-            }
+        if let Some((mark, value)) = marks.iter().find(|(mark, _)| after.starts_with(mark)) {
+            out.push_str(value);
+            rest = after.get(mark.len()..).unwrap_or("");
+        } else {
+            out.push('@');
+            rest = after.get(1..).unwrap_or("");
         }
     }
     out.push_str(rest);
@@ -141,7 +138,7 @@ pub fn fill(template: &str, marks: &[(&str, &str)]) -> String {
 }
 
 /// ページの型紙。`@TITLE@`・`@NOTES@`・`@WEIGHTS@`・`@TREE@` を置き換える。
-const PAGE: &str = r##"<!doctype html>
+const PAGE: &str = r#"<!doctype html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -247,4 +244,4 @@ render();
 </script>
 </body>
 </html>
-"##;
+"#;

@@ -360,7 +360,7 @@ impl Backings {
     /// # 契約
     /// - 後: 置いてある実体のバイト数の合計 @test(backings_count_what_they_hold)
     #[must_use]
-    pub fn total_bytes(&self) -> u64 {
+    pub const fn total_bytes(&self) -> u64 {
         self.total
     }
 }
@@ -489,7 +489,7 @@ impl<'a> Memory<'a> {
     /// - 後: 速い経路の領域の先頭を `base` にしたアクセス @test(the_fast_path_opens_only_with_the_base_the_executor_gives)
     /// - 変える: なし
     #[must_use]
-    pub fn with_blocks(mut self, base: Option<u32>) -> Memory<'a> {
+    pub const fn with_blocks(mut self, base: Option<u32>) -> Self {
         self.blocks = base;
         self
     }
@@ -502,7 +502,7 @@ impl<'a> Memory<'a> {
     /// - 後: コードの頁を `permit` の実行の中から守るアクセス @test(code_is_protected_from_inside_the_run_that_translates_it)
     /// - 変える: なし
     #[must_use]
-    pub fn in_run(mut self, permit: &'a kome::RunPermit) -> Memory<'a> {
+    pub const fn in_run(mut self, permit: &'a kome::RunPermit) -> Self {
         self.by = kome::Translator::Run(permit);
         self
     }

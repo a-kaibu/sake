@@ -181,7 +181,8 @@ fn trimmed_end(repo: &mut Repo) {
 
 /// 自己試験: Required Notice の行を落とす。
 fn no_notice(repo: &mut Repo) {
-    repo.edit(LICENSE, |text| text.lines().skip(2).map(|line| format!("{line}\n")).collect());
+    repo.edit(LICENSE, |text| text.lines().skip(2).flat_map(|line| [line, "
+"]).collect());
 }
 
 /// 自己試験: LICENSE を消す。

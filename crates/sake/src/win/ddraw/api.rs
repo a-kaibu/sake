@@ -71,7 +71,7 @@ pub(super) const DDBLT_COLORFILL: u32 = 0x400;
 pub(super) const DDBLT_KEYDEST: u32 = 0x2000;
 pub(super) const DDBLT_KEYSRC: u32 = 0x8000;
 pub(super) const DDERR_NOBLTHW: u32 = 0x8876_00dc;
-pub(super) const DDERR_NOCOLORKEY: u32 = 0x887600d7;
+pub(super) const DDERR_NOCOLORKEY: u32 = 0x8876_00d7;
 pub(super) const DDERR_BLTFASTCANTCLIP: u32 = 0x8876_023e;
 pub(super) const DDERR_NOCLIPLIST: u32 = 0x8876_00cd;
 pub(super) const DDERR_NOCLIPPERATTACHED: u32 = 0x8876_0238;
@@ -423,10 +423,9 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
     }
     let removed = ctx.dll_mut().objects.remove(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     match removed.kind {
-        Kind::Device(_) => {}
         Kind::Legacy { device } => device_mut(ctx.dll_mut(), api, device)?.legacy = None,
         // 版のある古いインターフェイスは本体と結ばない — 戻す場所が無い。
-        Kind::LegacyVersioned { .. } => {}
+        Kind::Device(_) | Kind::LegacyVersioned { .. } => {}
         Kind::Surface(surface) => {
             for attached in [surface.palette, surface.clipper].into_iter().flatten() {
                 drop_ref(ctx, attached)?;

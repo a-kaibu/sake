@@ -88,7 +88,7 @@ fn the_command_clicks_a_waiting_guest_with_bench() {
 
 /// 音声のゲストのスピーカーを無くす互換設定 (sake::compat の形)。
 fn audio_profile() -> String {
-    let sha: String = Sha256::digest(AUDIO).iter().map(|byte| format!("{byte:02x}")).collect();
+    let sha: String = Sha256::digest(AUDIO).iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });
     format!("# 試験\n[target]\ntitle = \"音声のゲスト\"\nsha256 = \"{sha}\"\n\n[[workaround]]\nsetting = \"speakers\"\nvalue = \"none\"\nreason = \"r\"\ncondition = \"c\"\nverified = \"v\"\n")
 }
 

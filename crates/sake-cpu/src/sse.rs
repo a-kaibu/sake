@@ -108,7 +108,7 @@ impl Sse {
     ///
     /// 篩型で絞らない: MXCSR の書けるビットは u16 の全ての値をとる
     #[flux_rs::sig(fn(&mut Sse, u16))]
-    pub fn set_mxcsr_bits(&mut self, bits: u16) {
+    pub const fn set_mxcsr_bits(&mut self, bits: u16) {
         self.mxcsr = bits;
     }
 
@@ -149,7 +149,7 @@ impl Sse {
     /// # 契約
     /// - 後: MXCSR の RC の方向、FTZ が立ち下位桁あふれを隠していれば flush、DAZ が立っていれば daz @test(sse_instructions_match_the_cpu)
     #[must_use]
-    pub fn mode(&self) -> Mode {
+    pub const fn mode(&self) -> Mode {
         let rounding = Rounding::from_control((self.mxcsr >> 3) & 0xC00);
         let flush = self.mxcsr & FTZ != 0 && self.masked().contains(Exceptions::UNDERFLOW);
         Mode { rounding, flush, daz: self.mxcsr & DAZ != 0 }
@@ -160,7 +160,7 @@ impl Sse {
     /// # 契約
     /// - 後: MXCSR のビット 7 から 12 の例外 @test(sse_instructions_match_the_cpu)
     #[must_use]
-    pub fn masked(&self) -> Exceptions {
+    pub const fn masked(&self) -> Exceptions {
         Exceptions::from_bits((self.mxcsr >> MASK_SHIFT) & 0x3F)
     }
 
@@ -169,7 +169,7 @@ impl Sse {
     /// # 契約
     /// - 後: MXCSR の例外のフラグに `raised` を加えたもの @test(sse_unmasked_exceptions_match_the_cpu)
     /// - 変える: self.mxcsr
-    pub fn raise_flags(&mut self, raised: Exceptions) {
+    pub const fn raise_flags(&mut self, raised: Exceptions) {
         self.mxcsr |= raised.bits();
     }
 

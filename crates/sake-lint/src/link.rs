@@ -45,7 +45,7 @@ pub fn jit_link(repo: &Repo, report: &mut Report) {
         let releases = body.iter().position(|line| line.contains("self.engine.release(") && !line.contains("self.engine.release(module);"));
         let unlinks = body.iter().position(|line| line.contains("self.unlink();"));
         if let Some(release) = releases
-            && !unlinks.is_some_and(|unlink| unlink < release)
+            && unlinks.is_none_or(|unlink| unlink >= release)
         {
             report.add(DISPATCH, start.saturating_add(release).saturating_add(1), "module を実行器へ返す前に self.unlink() でつなぎを外していない");
         }

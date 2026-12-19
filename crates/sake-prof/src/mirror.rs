@@ -52,7 +52,7 @@ impl Archive {
     /// - 後: 拡張子 (大文字小文字を区別しない) が zip なら Zip、lzh・lha・rar・7z・cab・exe・数字だけなら SevenZip、他は Plain @test(archives_are_chosen_by_extension)
     #[must_use]
     pub fn of(filename: &str) -> Archive {
-        let extension = filename.rsplit_once('.').map(|(_, extension)| extension.to_ascii_lowercase()).unwrap_or_default();
+        let extension = filename.rsplit_once('.').map_or_default(|(_, extension)| extension.to_ascii_lowercase());
         match extension.as_str() {
             "zip" => Archive::Zip,
             "lzh" | "lha" | "rar" | "7z" | "cab" | "exe" => Archive::SevenZip,

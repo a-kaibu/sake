@@ -60,7 +60,7 @@ fn signed(out: &mut Vec<u8>, value: i64) {
 ///
 /// # 契約
 /// - 後: `value` の符号なしの LEB128 のバイト数 (1 から 10)
-pub(crate) fn unsigned_len(value: u64) -> u64 {
+pub(crate) const fn unsigned_len(value: u64) -> u64 {
     let mut rest = value.wrapping_shr(7);
     let mut len = 1u64;
     while rest != 0 {
@@ -75,7 +75,7 @@ pub(crate) fn unsigned_len(value: u64) -> u64 {
 /// # 契約
 /// - 拒む: 局所変数の命令でなければ `None`
 /// - 後: LocalGet・LocalSet・LocalTee の (命令の番号, 局所変数の番号)
-fn local_op(instruction: &Instruction<'_>) -> Option<(u8, u32)> {
+const fn local_op(instruction: &Instruction<'_>) -> Option<(u8, u32)> {
     if let Instruction::LocalGet(index) = instruction {
         return Some((0x20, *index));
     }
@@ -93,7 +93,7 @@ fn local_op(instruction: &Instruction<'_>) -> Option<(u8, u32)> {
 /// # 契約
 /// - 拒む: 直に符号にする i32 の読み書きの命令でなければ `None`
 /// - 後: (命令の番号, 即値)
-fn memory_op(instruction: &Instruction<'_>) -> Option<(u8, MemArg)> {
+const fn memory_op(instruction: &Instruction<'_>) -> Option<(u8, MemArg)> {
     if let Instruction::I32Load(memarg) = instruction {
         return Some((0x28, *memarg));
     }
@@ -162,7 +162,7 @@ impl Body {
             signed(&mut self.bytes, *value);
             return true;
         }
-        if let Instruction::End = instruction {
+        if matches!(instruction, Instruction::End) {
             self.bytes.push(0x0B);
             return true;
         }

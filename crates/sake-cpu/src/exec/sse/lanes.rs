@@ -73,7 +73,7 @@ pub(super) fn signed(width: Lane, x: u64) -> i64 {
 ///
 /// # 契約
 /// - 後: `x` の 2 の補数の下位 `width` ビット
-fn unsigned(width: Lane, x: i64) -> u64 {
+const fn unsigned(width: Lane, x: i64) -> u64 {
     u64::from_le_bytes(x.to_le_bytes()) & mask(width)
 }
 

@@ -195,10 +195,10 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let transformed = xyz_transform(ctx, api, device, bytes, src_fvf, op & D3DVOP_LIGHT != 0)?;
     let dev = device7(ctx.dll(), api, device)?;
     let viewport = dev.viewport;
-    let vpx = u16::try_from(viewport.first().copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
-    let vpy = u16::try_from(viewport.get(1).copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
-    let vpw = u16::try_from(viewport.get(2).copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
-    let vph = u16::try_from(viewport.get(3).copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
+    let vpx = u16::try_from(viewport.first().copied().unwrap_or(0)).map_or(0.0, f32::from);
+    let vpy = u16::try_from(viewport.get(1).copied().unwrap_or(0)).map_or(0.0, f32::from);
+    let vpw = u16::try_from(viewport.get(2).copied().unwrap_or(0)).map_or(0.0, f32::from);
+    let vph = u16::try_from(viewport.get(3).copied().unwrap_or(0)).map_or(0.0, f32::from);
     let minz = f32::from_bits(viewport.get(4).copied().unwrap_or(0));
     let maxz = f32::from_bits(viewport.get(5).copied().unwrap_or(0x3f80_0000));
     // 実機の出力は 2^-20 だけ上へずれる (d3d7pv.golden — 8→8+2^-20、0→2^-20、-2→-2+2^-20)。

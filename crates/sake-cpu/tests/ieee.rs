@@ -20,7 +20,7 @@ fn single() -> impl Strategy<Value = u32> {
 }
 
 /// NaN はどちらも NaN なら同じとみなす (内容の規則は x86-oracle が確かめる)。
-fn same64(ours: u64, host: f64) -> bool {
+const fn same64(ours: u64, host: f64) -> bool {
     ours == host.to_bits() || (f64::from_bits(ours).is_nan() && host.is_nan())
 }
 
@@ -91,8 +91,8 @@ fn ieee_arithmetic_matches_the_reference_cases() {
     assert_eq!(ieee::min_max(Size::Double, quiet, one, false, false).bits, one);
     assert_eq!(ieee::min_max(Size::Double, 1 << 63, 0, false, false).bits, 0);
     // 整数への変換: 範囲の外は不定値、0 の方向への切り捨て。
-    assert_eq!(ieee::to_int(Size::Double, 2147483648.0f64.to_bits(), N, false), (0x8000_0000, Exceptions::INVALID));
-    assert_eq!(ieee::to_int(Size::Double, (-2147483648.0f64).to_bits(), N, false), (0x8000_0000, NONE));
+    assert_eq!(ieee::to_int(Size::Double, 2_147_483_648.0_f64.to_bits(), N, false), (0x8000_0000, Exceptions::INVALID));
+    assert_eq!(ieee::to_int(Size::Double, (-2_147_483_648.0_f64).to_bits(), N, false), (0x8000_0000, NONE));
     assert_eq!(ieee::to_int(Size::Double, 2.5f64.to_bits(), N, false), (2, PE));
     assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, true), (0xFFFF_FFFE, PE));
     assert_eq!(ieee::from_int(Size::Single, 16_777_217, N), ieee::Ieee { bits: u64::from(16_777_216.0f32.to_bits()), raised: PE, tiny: false, rounded: true });

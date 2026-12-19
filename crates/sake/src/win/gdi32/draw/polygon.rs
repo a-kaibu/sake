@@ -49,7 +49,7 @@ impl ScanEdge {
     /// # 契約
     /// - 後: x と誤差を次の走査線の値にする
     /// - 変える: self
-    fn step(&mut self) {
+    const fn step(&mut self) {
         let up = if self.m1 > 0 { self.d > 0 } else { self.d >= 0 };
         if up {
             self.x = self.x.saturating_add(self.m1);

@@ -272,7 +272,7 @@ pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
     for (name, bytes) in sorted {
         named_bytes(&mut hasher, name, bytes);
     }
-    hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
+    hasher.finalize().iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text })
 }
 
 /// 名前つきのバイト列を、名前、0、長さ (u64 の little endian)、中身の順にハッシュへ足す。

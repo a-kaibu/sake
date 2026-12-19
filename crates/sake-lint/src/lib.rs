@@ -220,7 +220,7 @@ impl std::fmt::Debug for Report {
 impl Report {
     /// 規則 `rule` の空の報告 (台帳を読む所の試験が使う)。
     #[cfg(test)]
-    pub(crate) fn new(rule: &'static str) -> Report {
+    pub(crate) const fn new(rule: &'static str) -> Self {
         Report { rule, findings: Vec::new(), trees: Trees::new() }
     }
 

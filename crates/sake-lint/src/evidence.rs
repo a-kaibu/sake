@@ -19,7 +19,8 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
     breaks: &[
         |repo| repo.append("crates/sake/src/win/gdi32/proofs.rs", "#[kani::proof]\nfn unlisted_gdi_proof() {}"),
         |repo| repo.append(PROOFS_RS, "#[kani::proof]\nfn another() {}"),
-        |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).map(|line| format!("{line}\n")).collect()),
+        |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).flat_map(|line| [line, "
+"]).collect()),
     ],
 };
 

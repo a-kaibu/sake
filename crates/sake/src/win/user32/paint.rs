@@ -49,13 +49,10 @@ fn own_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Opt
         return Ok(None);
     }
     let found = ctx.dll().dcs.iter().find(|(_, dc)| dc.hwnd == hwnd && dc.kind == DcKind::Own).map(|(handle, _)| *handle);
-    let handle = match found {
-        Some(handle) => handle,
-        None => {
-            let dc = super::needs::window_dc(ctx, hwnd, Region::default())?;
-            ctx.dll_mut().dcs.insert(dc, WindowDc { hwnd, kind: DcKind::Own });
-            dc
-        }
+    let handle = if let Some(handle) = found { handle } else {
+        let dc = super::needs::window_dc(ctx, hwnd, Region::default())?;
+        ctx.dll_mut().dcs.insert(dc, WindowDc { hwnd, kind: DcKind::Own });
+        dc
     };
     super::needs::set_dc_system(ctx, handle, system)?;
     Ok(Some(handle))
@@ -210,13 +207,10 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
         let side = |value: i64| i32::try_from(value).unwrap_or(0);
         Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
     });
-    let dc = match own_dc(ctx, handle, update.clone())? {
-        Some(own) => own,
-        None => {
-            let dc = super::needs::window_dc(ctx, handle, update)?;
-            ctx.dll_mut().dcs.insert(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
-            dc
-        }
+    let dc = if let Some(own) = own_dc(ctx, handle, update.clone())? { own } else {
+        let dc = super::needs::window_dc(ctx, handle, update)?;
+        ctx.dll_mut().dcs.insert(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
+        dc
     };
     let painting = Painting { hwnd: handle, dc, out, rect, eip: at.eip };
     let mut steps = Vec::new();

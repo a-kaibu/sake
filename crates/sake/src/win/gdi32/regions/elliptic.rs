@@ -19,7 +19,7 @@ pub(crate) type Row = (i64, i64);
 /// - 後: 0 から f の値。十六進でなければ 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn hex_digit(byte: u8) -> u8 {
+const fn hex_digit(byte: u8) -> u8 {
     match byte {
         b'0'..=b'9' => byte.wrapping_sub(b'0'),
         b'a'..=b'f' => byte.wrapping_sub(b'a').wrapping_add(10),

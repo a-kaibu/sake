@@ -73,7 +73,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Resul
             Err(_) => Err(unsupported(api, VersionCase::UnopenableFile)),
         };
     }
-    let Some(Some(resources)) = ctx.core().resources_of(ctx.core().image_base) else {
+    let Ok(Some(resources)) = ctx.core().resources_of(ctx.core().image_base) else {
         return Err(unsupported(api, VersionCase::ExecutableWithoutResources));
     };
     let mut found = Vec::new();

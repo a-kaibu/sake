@@ -28,7 +28,7 @@ impl Ram {
         Ram { bytes, stores: 0, fetches: 0 }
     }
 
-    fn range(&self, addr: u32, len: usize, access: Access) -> Result<core::ops::Range<usize>, MemFault> {
+    fn range(addr: u32, len: usize, access: Access) -> Result<core::ops::Range<usize>, MemFault> {
         let fault = |at: u32, cause| MemFault { addr: at, access, cause };
         let len32 = u32::try_from(len).unwrap();
         let Some(last) = addr.checked_add(len32.saturating_sub(1)) else { return Err(fault(addr, Cause::NotPresent)) };
@@ -53,20 +53,20 @@ impl Ram {
 
 impl Bus for Ram {
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let range = self.range(addr, out.len(), Access::Read)?;
+        let range = Self::range(addr, out.len(), Access::Read)?;
         out.copy_from_slice(&self.bytes[range]);
         Ok(())
     }
 
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
         self.fetches += 1;
-        let range = self.range(addr, out.len(), Access::Execute)?;
+        let range = Self::range(addr, out.len(), Access::Execute)?;
         out.copy_from_slice(&self.bytes[range]);
         Ok(())
     }
 
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        let range = self.range(addr, data.len(), Access::Write)?;
+        let range = Self::range(addr, data.len(), Access::Write)?;
         self.bytes[range].copy_from_slice(data);
         self.stores += 1;
         Ok(())

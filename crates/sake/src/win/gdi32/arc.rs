@@ -200,8 +200,8 @@ fn ef_sin(degrees: f32) -> f32 {
     let frac = fraction(scaled);
     let quadrant = index_float.checked_shr(5).unwrap_or(0);
     let index = crate::guest::host_len((index_float & 31).unsigned_abs());
-    let mut sign = if neg { 1 } else { 0 };
-    let positive_sign = if neg { 0 } else { 1 };
+    let mut sign = i32::from(neg);
+    let positive_sign = i32::from(!neg);
     if quadrant & 2 != 0 {
         sign = positive_sign;
     }
@@ -357,7 +357,7 @@ fn ef_half_diff(a: i32, b: i32) -> f32 {
 ///
 /// # 契約
 /// - 後: 32 ビットで折り返した値
-fn wrap_i32(value: i64) -> i32 {
+const fn wrap_i32(value: i64) -> i32 {
     let [b0, b1, b2, b3, ..] = value.to_le_bytes();
     i32::from_le_bytes([b0, b1, b2, b3])
 }
@@ -491,7 +491,7 @@ fn append_partial(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, p0: (f32, f32), 
 /// # 契約
 /// - 後: 成分ごとの和。あふれは飽和する
 /// - 変える: なし
-fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
+const fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
     (p.0.saturating_add(u.0), p.1.saturating_add(u.1))
 }
 
@@ -500,7 +500,7 @@ fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
 /// # 契約
 /// - 後: 成分ごとの差。あふれは飽和する
 /// - 変える: なし
-fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
+const fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
     (p.0.saturating_sub(u.0), p.1.saturating_sub(u.1))
 }
 

@@ -17,7 +17,7 @@ const RECORDS: [&str; 2] = ["docs/review-", "docs/masu-inventory.md"];
 const WIN_ROOT: &str = "crates/sake/src/";
 
 /// 道に使う文字か。
-fn path_char(c: char) -> bool {
+const fn path_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | '/')
 }
 

@@ -74,6 +74,7 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: ALL の中の位置
+    #[must_use]
     pub const fn slot(self) -> usize {
         match self {
             Kind::State => 0,
@@ -153,7 +154,7 @@ fn kind(op: &Operator<'_>, imports: &[&str]) -> Kind {
 ///
 /// # 契約
 /// - 後: 上の v128 の命令のどれかか @test(the_census_sorts_each_operator_into_its_kind)
-fn simd(op: &Operator<'_>) -> bool {
+const fn simd(op: &Operator<'_>) -> bool {
     matches!(
         op,
         Operator::V128Const { .. }
@@ -195,7 +196,7 @@ fn simd(op: &Operator<'_>) -> bool {
 ///
 /// # 契約
 /// - 後: f32・f64 の定数・四則・平方根・絶対値・比較・最も近い値と切り捨て・整数からの変換・整数への切り捨て・ビットの読み替えのどれかか @test(the_census_sorts_each_operator_into_its_kind)
-fn float(op: &Operator<'_>) -> bool {
+const fn float(op: &Operator<'_>) -> bool {
     matches!(
         op,
         Operator::F32Const { .. }
@@ -245,7 +246,7 @@ fn float(op: &Operator<'_>) -> bool {
 ///
 /// # 契約
 /// - 後: 最適化の段が作る整数の演算・比較・変換・選択・捨てるのどれかか
-fn alu(op: &Operator<'_>) -> bool {
+const fn alu(op: &Operator<'_>) -> bool {
     matches!(
         op,
         Operator::I32Add
@@ -311,21 +312,8 @@ fn alu(op: &Operator<'_>) -> bool {
 ///
 /// # 契約
 /// - 後: 最適化の段が作る読み書きの命令なら (記憶の番号, 即値の位置)、他は None
-fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
-    let memarg = if let Operator::I32Load { memarg }
-    | Operator::I32Load8U { memarg }
-    | Operator::I32Load8S { memarg }
-    | Operator::I32Load16U { memarg }
-    | Operator::I32Load16S { memarg }
-    | Operator::I64Load { memarg }
-    | Operator::I32Store { memarg }
-    | Operator::I32Store8 { memarg }
-    | Operator::I32Store16 { memarg }
-    | Operator::I64Store { memarg }
-    | Operator::V128Load { memarg } = op
-    {
-        memarg
-    } else {
+const fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
+    let (Operator::I32Load { memarg } | Operator::I32Load8U { memarg } | Operator::I32Load8S { memarg } | Operator::I32Load16U { memarg } | Operator::I32Load16S { memarg } | Operator::I64Load { memarg } | Operator::I32Store { memarg } | Operator::I32Store8 { memarg } | Operator::I32Store16 { memarg } | Operator::I64Store { memarg } | Operator::V128Load { memarg }) = op else {
         return None;
     };
     match memarg.target {

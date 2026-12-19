@@ -195,7 +195,7 @@ fn caps_bytes() -> Vec<u8> {
 /// - 拒む: なし
 /// - 後: 源の線なら `true`、行き先の線なら `false` @test(sake::guests mixer::the_default_host_matches_windows)
 /// - 変える: なし
-fn is_source(line: &Line) -> bool {
+const fn is_source(line: &Line) -> bool {
     line.words[LINE_FLAGS_AT] & LINE_SOURCE != 0
 }
 

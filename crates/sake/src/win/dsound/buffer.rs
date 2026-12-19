@@ -283,7 +283,7 @@ pub(super) fn get_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u3
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 周波数を変えた後で通知のスレッドの合図に失敗することがある
 pub(super) fn set_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, freq): (u32, u32)) -> Result<Reply, End> {
-    if freq != 0 && !(100..=200000).contains(&freq) {
+    if freq != 0 && !(100..=200_000).contains(&freq) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let target = super::api::resolve_buffer(ctx, API, this)?;
@@ -292,7 +292,9 @@ pub(super) fn set_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, freq): (u32, u
     {
         let (buffer, env) = buffer_env(ctx, API, this)?;
         let rate = if freq == 0 { buffer.rate } else { freq };
-        if rate != buffer.frequency() {
+        if rate == buffer.frequency() {
+            buffer.freq = freq;
+        } else {
             let current = buffer.position(now);
             if let Some(play) = buffer.playing.as_mut() {
                 play.base = current;
@@ -302,8 +304,6 @@ pub(super) fn set_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, freq): (u32, u
             playback::close(buffer, env, target);
             buffer.freq = freq;
             playback::open(buffer, env, target)?;
-        } else {
-            buffer.freq = freq;
         }
     }
     super::notify::poke_service(ctx, target)?;

@@ -159,7 +159,7 @@ fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: 
         let mut up = increments(rest);
         if up {
             result = result.wrapping_add(1);
-            if nearest && rest & 0x7FFF_FFFF_FFFF_FFFF == 0 {
+            if nearest && rest.trailing_zeros() >= 63 {
                 result &= !1;
                 up = result != shifted;
             }
@@ -179,7 +179,7 @@ fn pack(negative: bool, exponent: i32, significand: u64, extra: u64, precision: 
         if carried {
             exponent += 1;
             significand = INTEGER;
-        } else if nearest && extra & 0x7FFF_FFFF_FFFF_FFFF == 0 {
+        } else if nearest && extra.trailing_zeros() >= 63 {
             up = sum & !1 != significand;
             significand = sum & !1;
         } else {

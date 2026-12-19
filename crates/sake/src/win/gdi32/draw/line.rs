@@ -80,9 +80,8 @@ pub(in crate::win::gdi32) const fn rop2(mode: u32, pen: u32, dst: u32) -> u32 {
         12 => !pen | dst,
         14 => pen | !dst,
         15 => pen | dst,
-        16 => 0xFFFF_FFFF,
+        16 | 0 => 0xFFFF_FFFF,
         // 0 も SetROP2 に受理され、白として効く (kikizake lines-32 の rop2-zero で測定)。
-        0 => 0xFFFF_FFFF,
         _ => pen,
     }
 }
@@ -162,7 +161,7 @@ pub(super) fn line_spots((x0, y0): (i64, i64), (x1, y1): (i64, i64)) -> Result<V
 ///
 /// # 契約
 /// - 後: PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3。他は空
-pub(super) fn dash_pattern(style: u32) -> &'static [u32] {
+pub(super) const fn dash_pattern(style: u32) -> &'static [u32] {
     match style {
         1 => &[18, 6],
         2 => &[3, 3],
@@ -485,7 +484,7 @@ pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &whole, &pen)?;
     if !wide {
         let mut prev = (sx, sy);
-        for next in spots.iter() {
+        for next in &spots {
             draw_styled_line(ctx, &target, dc, prev, *next, &pen)?;
             prev = *next;
         }

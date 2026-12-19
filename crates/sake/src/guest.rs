@@ -86,7 +86,7 @@ impl Va {
     /// - 拒む: `len` が 0 (か範囲が終わりを越える) なら `None`
     /// - 後: ここから `len` バイトの範囲 @test(ranges_start_at_the_address)
     #[must_use]
-    pub fn range(self, len: u64) -> Option<GuestRange> {
+    pub const fn range(self, len: u64) -> Option<GuestRange> {
         GuestRange::new(self.kome(), len)
     }
 }

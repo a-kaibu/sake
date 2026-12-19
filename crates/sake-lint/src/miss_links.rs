@@ -31,7 +31,7 @@ fn miss_keeps_links(repo: &Repo, report: &mut Report) {
         let checked = body.iter().position(|line| line.contains("self.blocks.contains_key("));
         let unlinks = body.iter().position(|line| line.contains("self.unlink();"));
         if let Some(unlink) = unlinks
-            && !checked.is_some_and(|checked| checked < unlink)
+            && checked.is_none_or(|checked| checked >= unlink)
         {
             report.add(DISPATCH, start.saturating_add(unlink).saturating_add(1), format!("{dropper}..) が、ブロックを置いているか確かめずにつなぎを外す (初めての番地でつないだブロックをつなぎ直す)"));
         }

@@ -117,7 +117,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: KnownDLLs に挙げた名前で、C のランタイムでないか
-    pub(super) fn known_dll(&self, name: &str) -> bool {
+    pub(super) fn known_dll(name: &str) -> bool {
         KNOWN_DLLS.contains(&name) && runtime(name).is_none()
     }
 

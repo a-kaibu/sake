@@ -162,6 +162,7 @@ impl<H: Host + 'static, X: Executor> Session<H, X> {
     /// # 契約
     /// - 後: `slice` の区切りまで進め、区切りで止まれば対話を返し、終われば止めて (出している要求を取り消して) その終わり方 @test(any_slicing_runs_the_same)
     /// - 順序: 終わったときは、止める処理 (取消と回収) をしてから終わり方を返す @test(a_step_limit_anywhere_returns_every_host_file)
+    #[must_use]
     pub fn advance(mut self, slice: Slice) -> Advanced<H, X> {
         let Inner { runtime, win } = &mut *self.inner;
         match runtime.pump(win, slice) {

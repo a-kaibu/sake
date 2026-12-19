@@ -56,7 +56,7 @@ const RAMP_STEPS: u32 = 3 * 256;
 
 /// # 契約
 /// - 後: 白黒の行を 16 ビットにそろえたバイト数。あふれは飽和 @test(sake::guests devbitmap::the_default_host_matches_windows)
-pub(super) fn mono_stride(width: u32) -> u32 {
+pub(super) const fn mono_stride(width: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2)
 }
 
@@ -65,7 +65,7 @@ pub(super) fn mono_stride(width: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: BITMAP の語の並び (32 ビットは行の幅が幅の 4 倍、白黒は幅を 16 ビットへ揃えたバイト数。あふれは飽和) @test(sake::guests devbitmap::the_default_host_matches_windows)
-pub(super) fn object(bitmap: &Device) -> [u32; 6] {
+pub(super) const fn object(bitmap: &Device) -> [u32; 6] {
     let (bits, row) = match bitmap.format {
         Format::Screen => (SCREEN_BITS, bitmap.width.saturating_mul(4)),
         Format::Mono => (1, mono_stride(bitmap.width)),
@@ -168,7 +168,7 @@ pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<R
             }
             Ok(if red >= MONO_WHITE { WHITE } else { BLACK })
         }
-        (Format::Screen, _) | (Format::Mono, _) => Err(unsupported(api, Gdi32Case::OtherColorForm)),
+        (Format::Screen | Format::Mono, _) => Err(unsupported(api, Gdi32Case::OtherColorForm)),
     }
 }
 

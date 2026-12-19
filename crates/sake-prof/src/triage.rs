@@ -44,7 +44,7 @@ impl Json {
     /// # 契約
     /// - 後: 0 の数、空の配列、空の物なら真。文はいつも偽 @test(the_triage_names_the_stop_and_what_to_do_next)
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         match self {
             Json::Number(value) => *value == 0,
             Json::Text(_) => false,

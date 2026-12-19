@@ -170,7 +170,7 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 ///
 /// # 契約
 /// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK、非正規化数の相手は STATUS_FLOAT_INVALID_OPERATION)。待つ例外が無ければ不正確と同じ @test(sake::guests x87::the_default_host_matches_windows)
-fn float_status(pending: FloatPending) -> u32 {
+const fn float_status(pending: FloatPending) -> u32 {
     let unmasked = pending.unmasked;
     if unmasked.contains(Exceptions::INVALID) && pending.stack_fault {
         return STATUS_FLOAT_STACK_CHECK;
@@ -199,7 +199,7 @@ fn float_status(pending: FloatPending) -> u32 {
 ///
 /// # 契約
 /// - 後: `unmasked` に無効な演算・非正規化数の相手・0 での割り算があれば STATUS_FLOAT_MULTIPLE_TRAPS、無ければ STATUS_FLOAT_MULTIPLE_FAULTS @test(sake::guests sse::the_default_host_matches_windows)
-fn simd_status(unmasked: Exceptions) -> u32 {
+const fn simd_status(unmasked: Exceptions) -> u32 {
     let before = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
     if unmasked.bits() & before.bits() == 0 { STATUS_FLOAT_MULTIPLE_FAULTS } else { STATUS_FLOAT_MULTIPLE_TRAPS }
 }
@@ -380,14 +380,14 @@ impl<H: Host, X: Executor> Runtime<H, X> {
 
     /// # 契約
     /// - 後: 包んだホスト
-    pub(crate) fn host(&self) -> &H {
+    pub(crate) const fn host(&self) -> &H {
         &self.host
     }
 
     /// # 契約
     /// - 後: 包んだホストを書き換えられる形で貸す
     /// - 変える: self.host
-    pub(crate) fn host_mut(&mut self) -> &mut H {
+    pub(crate) const fn host_mut(&mut self) -> &mut H {
         &mut self.host
     }
 

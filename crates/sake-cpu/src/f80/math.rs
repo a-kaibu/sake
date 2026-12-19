@@ -180,9 +180,8 @@ impl F80 {
         match self.class() {
             Class::Unsupported => return Some(Rounded::invalid()),
             Class::Signaling => return Some(Rounded { value: self.quieted(), raised: Exceptions::INVALID, up: false, wrapped: None }),
-            Class::Quiet | Class::Zero => return Some(Rounded::exact(self)),
-            Class::Infinity if self.negative() => return Some(Rounded::exact(F80::ONE.neg())),
-            Class::Infinity => return Some(Rounded::exact(self)),
+            Class::Infinity if self.negative() => return Some(Rounded::exact(Self::ONE.neg())),
+            Class::Quiet | Class::Zero | Class::Infinity => return Some(Rounded::exact(self)),
             Class::Normal | Class::Denormal => {}
         }
         if self.abs() == F80::ONE {
@@ -221,7 +220,7 @@ impl F80 {
         let sign = |negative: bool| y.negative() != negative;
         match (log, y.class()) {
             (Log::Infinite(_), Class::Zero) | (Log::Zero(_), Class::Infinity) => Rounded::invalid(),
-            (Log::Infinite(negative), Class::Infinity) | (Log::Finite(negative), Class::Infinity) => {
+            (Log::Infinite(negative) | Log::Finite(negative), Class::Infinity) => {
                 Rounded::exact(F80::infinity(sign(negative))).also(denormals)
             }
             (Log::Infinite(negative), _) if x.class() == Class::Zero => {

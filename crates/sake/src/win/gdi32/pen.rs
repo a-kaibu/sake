@@ -56,7 +56,7 @@ impl Pen {
     /// - 拒む: 測っていない線の種類 (0 から 9 と PS_GEOMETRIC の印の他) なら `None`
     /// - 後: 線の種類 7 から 9 と PS_GEOMETRIC の印は PS_SOLID、太さは絶対値、PS_NULL の色は 0 のペン @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
-    pub fn made(style: u32, width: i32, color: u32) -> Option<Pen> {
+    pub const fn made(style: u32, width: i32, color: u32) -> Option<Self> {
         let kind = style & !PS_GEOMETRIC;
         if kind > MEASURED_STYLE {
             return None;

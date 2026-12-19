@@ -100,7 +100,7 @@ fn io(key: IoKey) -> String {
 
 /// # 契約
 /// - 後: 失敗ごとに異なる名前 (not-found, path-not-found, access-denied, is-directory, already-exists, not-empty, not-directory, failed)
-fn error(error: StorageError) -> &'static str {
+const fn error(error: StorageError) -> &'static str {
     match error {
         StorageError::NotFound => "not-found",
         StorageError::PathNotFound => "path-not-found",
@@ -124,7 +124,7 @@ fn path(path: &HostPath) -> String {
 
 /// # 契約
 /// - 後: 変更ごとに異なる名前 (mkdir, rmdir, rmfile)
-fn change(change: Change) -> &'static str {
+const fn change(change: Change) -> &'static str {
     match change {
         Change::CreateDirectory => "mkdir",
         Change::RemoveDirectory => "rmdir",

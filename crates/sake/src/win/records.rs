@@ -30,6 +30,10 @@ impl<T, O: Copy> Record<T, O> {
     }
 }
 
+/// その ID のスレッドの記録が無い (記録を問う操作が拒んだ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct NotRecorded;
+
 /// スレッドの記録と、次に渡すスレッド ID と、作りかけで取りやめたスレッド。
 #[derive(Debug)]
 pub(super) struct Records<T, O> {
@@ -104,13 +108,13 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
         self.by_id.get(&id).map(|record| record.exit)
     }
 
-    /// `id` の終了コード (まだ動いていれば `Some(None)`)。
+    /// `id` の終了コード (まだ動いていれば `Ok(None)`)。
     ///
     /// # 契約
-    /// - 拒む: 記録が無ければ `None`
-    /// - 後: 記録が無ければ `None`、あれば終わったときの終了コード (動いていれば `None`) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    pub(super) fn code(&self, id: u32) -> Option<Option<u32>> {
-        self.by_id.get(&id).map(|record| record.code)
+    /// - 拒む: 記録が無ければ `NotRecorded`
+    /// - 後: 終わったときの終了コード (動いていれば `None`) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    pub(super) fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
+        self.by_id.get(&id).map(|record| record.code).ok_or(NotRecorded)
     }
 
     /// `id` のハンドルを一つ開く。記録が無ければ `None`。
@@ -126,30 +130,30 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
         Some(())
     }
 
-    /// `id` のハンドルを一つ閉じる。記録が最後なら消し、返す資源を返す。記録もハンドルも無ければ `None`。
+    /// `id` のハンドルを一つ閉じる。記録が最後なら消し、返す資源を返す。
     ///
     /// # 契約
-    /// - 拒む: 記録が無いか、開いたハンドルが無ければ `None`
-    /// - 後: ハンドルの数を 1 減らし、スレッドが終わっていてハンドルが無くなれば記録を消して終了の資源を `Some(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 拒む: 記録が無いか、開いたハンドルが無ければ `NotRecorded`
+    /// - 後: ハンドルの数を 1 減らし、スレッドが終わっていてハンドルが無くなれば記録を消して終了の資源を `Ok(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     /// - 失敗: 何も変えない
-    pub(super) fn close(&mut self, id: u32) -> Option<Option<O>> {
-        let record = self.by_id.get_mut(&id)?;
-        record.handles = record.handles.checked_sub(1)?;
-        Some(self.sweep(id))
+    pub(super) fn close(&mut self, id: u32) -> Result<Option<O>, NotRecorded> {
+        let record = self.by_id.get_mut(&id).ok_or(NotRecorded)?;
+        record.handles = record.handles.checked_sub(1).ok_or(NotRecorded)?;
+        Ok(self.sweep(id))
     }
 
-    /// `id` のスレッドが `code` で終わった。記録が最後なら消し、返す資源を返す。記録が無ければ `None`。
+    /// `id` のスレッドが `code` で終わった。記録が最後なら消し、返す資源を返す。
     ///
     /// # 契約
-    /// - 拒む: 記録が無いか、もう終わっていれば `None`
-    /// - 後: 終了コードを覚え、ハンドルが無ければ記録を消して終了の資源を `Some(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 拒む: 記録が無いか、もう終わっていれば `NotRecorded`
+    /// - 後: 終了コードを覚え、ハンドルが無ければ記録を消して終了の資源を `Ok(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     /// - 失敗: 何も変えない
-    pub(super) fn finish(&mut self, id: u32, code: u32) -> Option<Option<O>> {
-        let record = self.by_id.get_mut(&id).filter(|record| record.thread.is_some())?;
+    pub(super) fn finish(&mut self, id: u32, code: u32) -> Result<Option<O>, NotRecorded> {
+        let record = self.by_id.get_mut(&id).filter(|record| record.thread.is_some()).ok_or(NotRecorded)?;
         (record.thread, record.code) = (None, Some(code));
-        Some(self.sweep(id))
+        Ok(self.sweep(id))
     }
 
     /// 終わっていてハンドルも無い `id` の記録を消し、その終了の資源を返す。
@@ -174,7 +178,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
 
 #[cfg(test)]
 mod tests {
-    use super::Records;
+    use super::{NotRecorded, Records};
     use proptest::prelude::*;
     use std::collections::BTreeMap;
 
@@ -244,9 +248,9 @@ mod tests {
                             entry.handles = entry.handles.saturating_sub(1);
                             let last = !entry.running && entry.handles == 0;
                             entry.present = !last;
-                            prop_assert_eq!(got, Some(last.then_some(id)));
+                            prop_assert_eq!(got, Ok(last.then_some(id)));
                         } else {
-                            prop_assert_eq!(got, None);
+                            prop_assert_eq!(got, Err(NotRecorded));
                         }
                     }
                     Op::Finish(at, code) => {
@@ -258,15 +262,15 @@ mod tests {
                             entry.code = Some(code);
                             let last = entry.handles == 0;
                             entry.present = !last;
-                            prop_assert_eq!(got, Some(last.then_some(id)));
+                            prop_assert_eq!(got, Ok(last.then_some(id)));
                         } else {
-                            prop_assert_eq!(got, None);
+                            prop_assert_eq!(got, Err(NotRecorded));
                         }
                     }
                 }
                 for (&id, entry) in &model {
                     prop_assert_eq!(records.exit(id), entry.present.then_some(id));
-                    prop_assert_eq!(records.code(id), entry.present.then_some(entry.code));
+                    prop_assert_eq!(records.code(id).ok(), entry.present.then_some(entry.code));
                     prop_assert_eq!(records.thread(id), (entry.present && entry.running).then_some(id));
                 }
             }

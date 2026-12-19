@@ -66,7 +66,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| {
             repo.edit("crates/sake/src/win/winmm/timer.rs", |text| {
                 text.replacen("    let timers = &mut ctx.dll_mut().timers;\n", "    let _ = ctx.view().user32.window(0);\n    let timers = &mut ctx.dll_mut().timers;\n", 1)
-            })
+            });
         },
         // 処理の関数がプロセス全体を変えるために借りる。
         |repo| repo.edit("crates/sake/src/win/winmm/api.rs", |text| text.replacen("    let thread = ctx.thread();\n", "    let thread = ctx.thread();\n    let _ = ctx.whole();\n", 1)),

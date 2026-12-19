@@ -174,7 +174,7 @@ pub(super) fn scan_seek(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, from: u32, t
 /// - 前: offset は停止通知以外の有効な位置、from は終端以下 @caller
 /// - 拒む: 周回せず既に通過した位置なら None
 /// - 後: 同じ位置は一周後。全長と位置を先に足さず 32 ビットに収める @test(exhaustive_notification_ranges)
-pub(super) fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Option<u32> {
+pub(super) const fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Option<u32> {
     let start = if looping && from == size { 0 } else { from };
     if offset > start {
         Some(offset.saturating_sub(start))
@@ -359,7 +359,7 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図した後で止まる
 pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: kome::ThreadId) -> Result<Reply, End> {
-    let eip = win.wave_service_gate();
+    let eip = crate::win::Windows::wave_service_gate();
     serve_notify(&mut Ctx::new(win, env, At { thread, eip }))
 }
 

@@ -72,7 +72,7 @@ pub struct Hwnd(pub u32);
 /// # 契約
 /// - 後: 時刻のミリ秒 (切り捨て) の下位 32 ビット @test(milliseconds_wrap_at_32_bits)
 #[must_use]
-pub fn millis(now: Instant) -> u32 {
+pub const fn millis(now: Instant) -> u32 {
     let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
     u32::from_le_bytes([b0, b1, b2, b3])
 }
