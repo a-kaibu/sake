@@ -24,8 +24,8 @@ use super::{CODE, IMAGE, Rng, around_image, reference, scratch_memory, state_reg
 
 /// 試験を動かす CPU が Intel のものか (CPUID の葉 0 の作り手の名前が GenuineIntel)。
 fn intel() -> bool {
-    // SAFETY: CPUID は x86-64 の全ての CPU にある。
-    let leaf = unsafe { std::arch::x86_64::__cpuid(0) };
+    // CPUID は x86-64 の全ての CPU にある (標準は __cpuid を安全な関数にした)。
+    let leaf = std::arch::x86_64::__cpuid(0);
     [leaf.ebx, leaf.edx, leaf.ecx] == [u32::from_le_bytes(*b"Genu"), u32::from_le_bytes(*b"ineI"), u32::from_le_bytes(*b"ntel")]
 }
 

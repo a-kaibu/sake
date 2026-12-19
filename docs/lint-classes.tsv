@@ -8,7 +8,6 @@ ARCH003-real-time	型	clippy の disallowed-methods (Instant::now・SystemTime::
 ARCH004-mutable-globals	意味	
 ARCH005-unsafe	意味	
 ARCH006-test-isolation	意味	
-ARCH007-determinism	型	clippy の disallowed-types (HashMap・HashSet・RandomState) で書ける
 agents-env	体裁	AGENTS.md の節の形
 api-ledger	意味	
 api-shadow	型	api を引数にした手続きの型 (Ctx) が名前を持てば規則は要らない
@@ -18,6 +17,7 @@ bench-gate	意味
 bench-hosts	意味	
 block-limit	型	BlockLimit の型 (F01)。既定の上限を他で書かないことは規則が守る
 cache-evicts-unused	意味	
+clippy-disallowed	方針	型と関数の禁止を clippy の設定で当てる (旧 ARCH007・kome-observe を移した)
 codepage-measured	意味	
 cold-entries	意味	
 com-vtables	意味	
@@ -60,7 +60,6 @@ jit-shadow	意味
 jit-store	型	Stored を Stored::of でだけ作る (private な欄) にすれば規則は要らない
 jit-tier	意味	
 kernel-names	型	Objects の一つの表。種類ごとの表を作らないことは規則が守る
-kome-observe	型	clippy の disallowed-methods (Kernel::observe) で書ける
 kome-pinned	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
 measured-indices	意味	

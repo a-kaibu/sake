@@ -899,3 +899,16 @@ tests = [
 functions = [
     "crates/sake/src/win/kernel32/vm.rs Windows::decommit_run",
 ]
+
+[[guard]]
+replaces = "minimize-keeps"
+keeps = "記録の縮小は元の記録が選んだ失敗の条件 (Keep) を満たすか確かめ、条件を保たない短い記録 (台本のホストで時刻の変わった実行) を返さず、短い転送をまとめた記録で同じ終わり方に再生される。まとめる続きが運んだ分の後の続きかの確かめは、再生が先に記録の要求を照らすので試験では外せない (防ぎの重ね)"
+tests = [
+    "sake::trace a_shape_that_changes_the_end_is_not_taken",
+    "sake::trace minimizing_merges_short_transfers",
+    "sake::trace a_minimized_run_keeps_its_end",
+    "sake::trace a_minimized_run_keeps_the_chosen_output",
+]
+functions = [
+    "crates/sake/src/trace/mod.rs minimize",
+]

@@ -56,8 +56,9 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
   (作るときに名前を取るので重ならず、落とすと消える) だけで作り、作業ディレクトリと環境変数を
   書き換えず、試験はプロセスで共有する可変な static を持たない (一度だけ数える値は試験の中で
   数えて引数で渡す)。
-- 順序と結果は実行ごとに同じ (ARCH007): 種が乱数のハッシュの入れ物 (HashMap・HashSet・
-  RandomState・DefaultHasher) を使わず、BTreeMap・BTreeSet・Vec を使う。
+- 順序と結果は実行ごとに同じ: 種が乱数のハッシュの入れ物 (HashMap・HashSet・
+  RandomState・DefaultHasher) を使わず、BTreeMap・BTreeSet・Vec を使う。clippy.toml の disallowed-types が
+  名前の解決で禁じ、CI の clippy がワークスペースの外の検査と fuzz にも当てる (sake-lint clippy-disallowed)。
 
 ## 不正な操作を記述できない API
 

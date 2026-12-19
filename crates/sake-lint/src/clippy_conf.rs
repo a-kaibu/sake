@@ -1,0 +1,87 @@
+//! 規則 `clippy-disallowed`: 型と関数の禁止は clippy (clippy.toml の disallowed-types・disallowed-methods) が
+//! 名前の解決で当てる。lint の文字列の検査で禁じない (レビュー 4db864a F09: 型で書ける規則を型へ)。
+//!
+//! この規則は、禁じる名前が全て clippy.toml にあり、CI が clippy を全ての Rust (ワークスペース、
+//! ワークスペースの外の検査、fuzz) に `-D warnings` で走らせることを確かめる。
+
+use serde::Deserialize;
+
+use crate::{Repo, Report, Rule};
+
+/// clippy の設定。
+pub(crate) const CLIPPY: &str = "clippy.toml";
+
+/// 禁じる型と理由の要点。
+const TYPES: [&str; 4] = ["std::collections::HashMap", "std::collections::HashSet", "std::hash::RandomState", "std::hash::DefaultHasher"];
+/// 禁じる関数。
+const METHODS: [&str; 1] = ["kome::Kernel::observe"];
+/// clippy を走らせる、ワークスペースの外の crate。
+const OUTSIDE: [&str; 3] = ["checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "fuzz/Cargo.toml"];
+
+/// clippy.toml の禁止の欄。
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
+struct Conf {
+    /// 禁じる型。
+    #[serde(default)]
+    disallowed_types: Vec<Entry>,
+    /// 禁じる関数。
+    #[serde(default)]
+    disallowed_methods: Vec<Entry>,
+}
+
+/// 禁止の一つ。
+#[derive(Deserialize)]
+struct Entry {
+    /// 名前。
+    path: String,
+    /// 理由 (clippy が違反と一緒に出す)。
+    reason: String,
+}
+
+/// 禁じる名前が全て clippy.toml に理由と一緒にあり、CI が clippy を全ての Rust に走らせる。
+pub fn clippy_disallowed(repo: &Repo, report: &mut Report) {
+    let Some(conf) = crate::doc::load::<Conf>(repo, CLIPPY, report) else { return };
+    for (wanted, entries, kind) in [(&TYPES[..], &conf.value.disallowed_types, "disallowed-types"), (&METHODS[..], &conf.value.disallowed_methods, "disallowed-methods")] {
+        for name in wanted {
+            match entries.iter().find(|entry| entry.path == *name) {
+                None => report.add(CLIPPY, 1, format!("{kind} に `{name}` が無い")),
+                Some(entry) if entry.reason.trim().is_empty() => report.add(CLIPPY, 1, format!("{kind} の `{name}` に理由が無い")),
+                Some(_) => {}
+            }
+        }
+    }
+    let ci = repo.text(crate::rules::CI).replace("\r\n", "\n");
+    if !ci.contains("run: cargo clippy --workspace --all-targets --locked -- -D warnings\n") {
+        report.add(crate::rules::CI, 1, "CI がワークスペースの全ての対象に clippy を -D warnings で走らせていない");
+    }
+    for manifest in OUTSIDE {
+        if !ci.contains(manifest) || !ci.contains("(cd \"$(dirname \"$manifest\")\" && cargo clippy --all-targets --locked -- -D warnings)") {
+            report.add(crate::rules::CI, 1, format!("CI が {manifest} に clippy を走らせていない"));
+        }
+    }
+}
+
+/// 自己試験: 順序の変わる入れ物の禁止が消える。
+fn hash_map_allowed(repo: &mut Repo) {
+    repo.edit(CLIPPY, |text| text.lines().filter(|line| !line.contains("\"std::collections::HashMap\"")).map(|line| format!("{line}\n")).collect());
+}
+
+/// 自己試験: kome の保持を確かめない読み取りの禁止が消える。
+fn observe_allowed(repo: &mut Repo) {
+    repo.edit(CLIPPY, |text| text.replace("\"kome::Kernel::observe\"", "\"kome::Kernel::signal_count\""));
+}
+
+/// 自己試験: fuzz に clippy を走らせない。
+fn fuzz_unchecked(repo: &mut Repo) {
+    repo.edit(crate::rules::CI, |text| text.replace(" fuzz/Cargo.toml;", ";"));
+}
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "clippy-disallowed",
+    kind: crate::Kind::Structure,
+    about: "型と関数の禁止 (順序の変わる入れ物・kome の保持を確かめない読み取り) は clippy.toml の disallowed-types・disallowed-methods が名前の解決で当て、CI が clippy を全ての Rust に -D warnings で走らせる",
+    check: clippy_disallowed,
+    breaks: &[hash_map_allowed, observe_allowed, fuzz_unchecked],
+};

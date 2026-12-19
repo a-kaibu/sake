@@ -72,6 +72,7 @@ mod block_limit;
 mod decode_once;
 mod miss_links;
 mod arch_doc;
+mod clippy_conf;
 mod lint_classes;
 mod evict;
 mod pixel_masks;
