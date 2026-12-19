@@ -33,11 +33,12 @@ mod metered;
 mod observe;
 mod options;
 mod sample;
+mod slice;
 
 pub use executor::{Executor, Metered, Reference};
+pub use slice::{Pause, Requests, Slice, Wait};
 pub use options::{Arguments, DEFAULT_NAME, ExeName, Library, Options, Outcome, Program, Speakers, CodePage};
 use flight::InFlight;
-use crate::session::{Pause, Requests, Slice, Wait};
 
 /// 次の出来事を待った結果。
 enum Idle {

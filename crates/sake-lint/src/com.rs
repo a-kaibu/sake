@@ -149,3 +149,17 @@ pub fn ddraw_layout(repo: &Repo, report: &mut Report) {
 pub(crate) fn offset_reader(repo: &mut Repo) {
     repo.append("crates/sake/src/win/ddraw/api.rs", &["pub(super) fn word", "_at(bytes: &[u8], at: usize) -> u32 { 0 }"].concat());
 }
+
+/// 規則 com-vtables と、それが検出しなければならない壊し方。
+pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
+    id: "com-vtables", kind: crate::Kind::Ledger,
+    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
+    check: com_vtables,
+    breaks: &[
+        swapped,
+        |repo| repo.edit(VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Flip\"", "\"IDirectDraw7::Flip\"", 1)),
+        |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
+        |repo| repo.edit(DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
+        |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(\"ddraw\", \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
+    ],
+};

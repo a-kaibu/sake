@@ -14,7 +14,7 @@ use super::{Executor, GATE, Idle, Runtime, sample};
 use crate::host::Host;
 use crate::mem::{Memory, MemoryBroken};
 use crate::end::End;
-use crate::session::Wait;
+use crate::run::Wait;
 use crate::win::Windows;
 
 /// 一度の実行の結果: 実行器の結果と、メモリの経路の障害と、最後に失敗したアクセスの理由。

@@ -22,55 +22,8 @@ use kome::Instant;
 
 use crate::end::End;
 use crate::host::{Host, InputEvent, Output};
-use crate::run::{Delivery, Executor, Next, Options, Outcome, Runtime, Stopped};
+use crate::run::{Delivery, Executor, Next, Options, Outcome, Pause, Runtime, Slice, Stopped};
 use crate::win::Windows;
-
-/// 区切った実行の長さと、待ち方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Slice {
-    /// この区切りで実行する命令の数。この数に達した後の、最初の実行権の切れ目で返す (実行権の
-    /// 途中では切らないので、一度に貸す命令の数 [`kome::Limits`] の quantum だけ超えうる)。
-    /// 0 なら命令を実行せずに返す。
-    pub steps: u64,
-    /// 実行できるスレッドが無いときの待ち方。
-    pub wait: Wait,
-}
-
-/// 実行できるスレッドが無いときの待ち方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wait {
-    /// ホストの時計で次の出来事まで待つ ([`crate::host::Clock::sleep_until`])。待つ出来事が
-    /// 無ければ、実行は [`End::Hung`] で終わる。
-    Sleep,
-    /// 待たずに [`Pause::Idle`] で返す。待つ出来事が無くても終わらない (後から入力を渡せる)。
-    Return,
-}
-
-/// 区切った実行が、終わらずに返った理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Pause {
-    /// [`Slice::steps`] の命令を実行した。
-    Budget,
-    /// 取り出されていない出力が [`Flow::outputs`] だけ溜まった。取り出すまで実行は進まない。
-    Backlog,
-    /// 実行できるスレッドが無い ([`Wait::Return`])。次の出来事の時刻 (分からなければ `None`) か、
-    /// 終端の時刻の分からない要求の終端 ([`Requests::Unannounced`]) の早い方で進め直す。
-    Idle {
-        /// 次の出来事の時刻。
-        until: Option<Instant>,
-        /// 終端の時刻の分からない要求があるか (あれば [`crate::host::Storage::await_ready`] で待てる)。
-        host: Requests,
-    },
-}
-
-/// 実行が止まって待つときの、ホストの要求の様子。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Requests {
-    /// 終端の時刻の分からない要求は無い (待つ出来事は時刻か入力だけ)。
-    Settled,
-    /// 終端の時刻の分からない要求がある。終端すれば実行を進め直せる。
-    Unannounced,
-}
 
 /// 入出力の列の上限 (背圧)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -156,7 +109,8 @@ pub enum Advanced<H: Host + 'static, X: Executor> {
 /// ```compile_fail
 /// use sake_host_fake::{Behavior, FakeHost};
 /// use sake::run::{Options, Reference};
-/// use sake::session::{Flow, Session, Slice, Started, Wait};
+/// use sake::run::{Slice, Wait};
+/// use sake::session::{Flow, Session, Started};
 ///
 /// let Started::Running(session) = Session::start(FakeHost::new(Behavior::default()), Reference, &[][..], Options::default(), Flow::default()) else { return };
 /// let _ = session.advance(Slice { steps: 1, wait: Wait::Sleep });

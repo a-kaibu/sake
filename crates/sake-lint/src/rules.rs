@@ -410,21 +410,11 @@ pub const RULES: &[Rule] = &[
     crate::runtime_alone::RULE,
     crate::one_cli::RULE,
     crate::host_impls::RULE,
+    crate::run_layers::RULE,
     crate::dll_layout::RULE,
     crate::windows_fields::RULE,
     crate::ctx_needs::RULE,
-    Rule {
-        id: "com-vtables", kind: crate::Kind::Ledger,
-        about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
-        check: com::com_vtables,
-        breaks: &[
-            com::swapped,
-            |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Flip\"", "\"IDirectDraw7::Flip\"", 1)),
-            |repo| repo.edit(com::COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
-            |repo| repo.edit(com::DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
-            |repo| repo.edit(com::VTABLES_RS, |text| text.replacen("        Slot::Api(api!(\"ddraw\", \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
-        ],
-    },
+    com::VTABLES_RULE,
     Rule {
         id: "compat-titles", kind: crate::Kind::Structure,
         about: "製品のコードは作品で分岐しない (実行ファイルの名前・互換設定の作品の名前と SHA-256 を書かず、実行ファイルを計るのは照合と記録だけ)。互換設定は対象と、回避策ごとに設定・値・理由・条件・検証結果を持つ",

@@ -11,7 +11,8 @@ use sake::end::End;
 use sake::host::{Sound, SoundStream, StorageError};
 use sake_host_fake::{Behavior, CancelPolicy, FakeHost};
 use sake::run::{Options, Reference, run};
-use sake::session::{Advanced, Flow, Session, Slice, Started, Wait};
+use sake::run::{Slice, Wait};
+use sake::session::{Advanced, Flow, Session, Started};
 use sake::trace::{self, Event};
 use sake_testkit::{HEADLESS, HEADLESS_DATA, HEADLESS_EXIT};
 
