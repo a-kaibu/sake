@@ -416,6 +416,7 @@ pub const RULES: &[Rule] = &[
     crate::guests::RULE,
     crate::dll_layout::RULE,
     crate::doc_paths::RULE,
+    crate::agents::RULE,
     crate::windows_fields::RULE,
     crate::ctx_needs::RULE,
     com::VTABLES_RULE,

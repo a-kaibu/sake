@@ -88,6 +88,7 @@ mod one_cli;
 mod host_impls;
 mod run_layers;
 mod kernel_names;
+mod agents;
 mod dll_layout;
 mod doc_paths;
 mod ctx_needs;
