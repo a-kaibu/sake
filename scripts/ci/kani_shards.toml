@@ -36,6 +36,7 @@ proofs = [
     "sake:dsound_notification_distance",
     "sake:gdi_rop2_bit",
     "sake:gdi_restore_index",
+    "sake:gdi_text_length",
     "sake:gdi_mono_stride",
     "sake:division_brackets_the_quotient",
     "sake:address_module_reply_is_bounded_to_no_refcount",

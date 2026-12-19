@@ -70,7 +70,7 @@ fn lazy_flags_match_the_reference_alu() {
 
 /// 種 `seed` の場合と、それを持ち上げて簡約したブロック。
 fn simplified(seed: u64) -> (super::harness::Case, sake_ssa::ir::Block) {
-    let case = case(seed, 1 + usize::try_from(seed % 16).unwrap());
+    let case = case(seed, usize::try_from(seed % 16).unwrap().saturating_add(1));
     let block = simplify(&lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX));
     (case, block)
 }
@@ -138,7 +138,7 @@ fn demanded_bits_cover_every_observed_bit() {
     let mut writes = [0usize; 3];
     let mut free = 0usize;
     for seed in 0..4000u64 {
-        let (case, block) = simplified(seed);
+        let (_, block) = simplified(seed);
         let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
         let roots: Vec<(sake_ssa::ir::Value, u32)> = effects.chain(block.steps.iter().flat_map(|step| state_uses(&block, step))).collect();
         for step in &block.steps {
