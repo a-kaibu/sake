@@ -36,7 +36,6 @@ ssa-atomic	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs
 sse-tier	crates/sake-lint/src/sse_tier.rs
 synth-chains	crates/sake-lint/src/evidence.rs
-tier-steps	crates/sake-lint/src/tier.rs
 tls-notified	crates/sake-lint/src/tls.rs
 trace-outputs	crates/sake-lint/src/outputs.rs
 translated-sees-all	crates/sake-lint/src/jit.rs

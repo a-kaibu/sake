@@ -104,7 +104,6 @@ mod ssa;
 mod ssa_ops;
 #[cfg(test)]
 mod tests;
-mod tier;
 mod typed;
 mod user;
 mod verified;

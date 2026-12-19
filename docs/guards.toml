@@ -716,3 +716,16 @@ functions = [
     "crates/sake-wasm/src/emit/ops/arith.rs bit",
     "crates/sake-wasm/src/emit/ops/string.rs string",
 ]
+
+[[guard]]
+replaces = "tier-steps"
+keeps = "最適化の段の命令の数は、実行器が返す Called::optimized_steps だけから数え (呼び出しを始めたブロックの段でまとめて足さない)、ブロックの出口は自分の段の欄だけへ足す (基本の段は BASELINE_STEPS、最適化の段は OPTIMIZED_STEPS)"
+tests = [
+    "sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up",
+    "sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_tier",
+]
+functions = [
+    "crates/sake-wasm/src/dispatch.rs Translator::run_metered",
+    "crates/sake-wasm/src/emit.rs module",
+    "crates/sake-wasm/src/tier.rs Tier::exit",
+]
