@@ -51,6 +51,22 @@ mod memory {
         Layout { kernel, process, backings, region, pages: [(0x10, (b, 0)), (0x11, (b, 1)), (0x20, (b, 1)), (0x30, (c, 0))] }
     }
 
+    /// 実体の全ての頁 (b の 0・1 と c の 0) を、実行できる別名 0x50・0x51・0x52 から翻訳したコードの頁として守る。
+    /// 実際の見張りと世代の確かめはブロックの頁 (守ったコードの頁) にしかかからず、守った頁への書き込みは
+    /// 速い経路の表を通らずに必ず数える。守っていない頁は、遅い経路で一度書いた後は表から書き、数えない。
+    fn protect_all(layout: &mut Layout) {
+        let (b, c) = (layout.pages[0].1.0, layout.pages[3].1.0);
+        for (at, len, backing) in [(0x50000, 2 * PAGE, b), (0x52000, PAGE, c)] {
+            let range = GuestRange::new(GuestAddr::new(at), len).unwrap();
+            let source = MapSource::Backing { backing, offset: BackingOffset::new(0) };
+            layout.kernel.map(layout.process, range, source, Prot::READ_EXECUTE).unwrap();
+        }
+        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
+        for page in [0x50, 0x51, 0x52] {
+            assert!(memory.protect_code(sake_guestmem::Page::numbered(page).unwrap()));
+        }
+    }
+
     /// 一つの書き込み: どのゲストの頁の、どこから、何バイト (頁 0x10 から 0x11 へ跨ぐこともある)。
     fn write() -> impl Strategy<Value = (usize, u32, usize)> {
         (0usize..4, prop_oneof![0u32..16, 0xFF0u32..0x1000], 1usize..9)
@@ -73,6 +89,7 @@ mod memory {
                 Box::new(VecRegion::default())
             };
             let mut layout = layout(region);
+            protect_all(&mut layout);
             let pages = layout.pages;
             let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
             let mut model: BTreeSet<(BackingId, u64)> = BTreeSet::new();
@@ -136,6 +153,7 @@ mod memory {
         #[test]
         fn a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ(ops in prop::collection::vec(op(), 1..30)) {
             let mut layout = layout(Box::new(VecRegion::default()));
+            protect_all(&mut layout);
             let (b, c) = (layout.pages[0].1.0, layout.pages[3].1.0);
             // 模型: ゲストの頁ごとの (実体、実体の中の頁、権限)、実体の頁ごとの書き込みの数。
             let mut seen: Vec<Option<(BackingId, u64, usize)>> = vec![Some((b, 0, 1)), Some((b, 1, 1)), Some((b, 1, 1)), Some((c, 0, 1)), None];

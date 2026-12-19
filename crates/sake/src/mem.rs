@@ -20,6 +20,7 @@ use crate::copies::Copies;
 use crate::guest::{Va, len64};
 
 mod table;
+mod through;
 use table::Table;
 
 /// 実体の内容と、実体の頁ごとの書き込みの世代 (翻訳したコードの書き換えの検出に使う)。
@@ -417,6 +418,8 @@ pub enum MemoryBroken {
     Kernel(kome::Error),
     /// kome が指した実体の内容が無い、または短い。
     MissingContents(BackingId),
+    /// 速い経路の表が当てた線形領域の位置を、領域が読み書きできない。
+    TableOutsideRegion,
 }
 
 /// `process` の頁 `page` に見えている実体の部分を (実体、実体の中の位置、バイト数) で順に `each` へ渡す
@@ -460,6 +463,19 @@ pub struct Memory<'a> {
 }
 
 /// アクセスの向き。
+/// CPU のアクセスの種類を kome のアクセスの種類にする。
+///
+/// # 契約
+/// - 後: 同じ種類の kome のアクセス
+#[flux_rs::sig(fn(exec::Access) -> Access)]
+const fn wanted(access: exec::Access) -> Access {
+    match access {
+        exec::Access::Read => Access::Read,
+        exec::Access::Write => Access::Write,
+        exec::Access::Execute => Access::Execute,
+    }
+}
+
 enum Transfer<'a> {
     /// 権限の確認だけ。
     Probe,
@@ -565,6 +581,22 @@ impl<'a> Memory<'a> {
         Some(MapId::Page { backing, offset, prot: bits })
     }
 
+    /// 表を (無ければ作って) 引き、アドレス `addr` の頁を `access` の側に載せられれば載せる。
+    ///
+    /// 篩型で絞らない: どのアドレスでも呼べる (載せられない頁は遅い経路のまま)。
+    ///
+    /// # 契約
+    /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)
+    /// - 変える: self.backings
+    #[flux_rs::sig(fn(&mut Self, addr: u64, access: Access))]
+    fn fill_table(&mut self, addr: u64, access: Access) {
+        let Backings { tlbs, layout, code, .. } = &mut *self.backings;
+        if tlbs.make(self.process) && let Some(tlb) = tlbs.table(self.process) {
+            // 載せられない (遅い経路のままの) 頁も、アクセスそのものは遅い経路で済んでいる。
+            tlb.fill(self.kernel, layout, code, kome::GuestAddr::new(addr), access).ok();
+        }
+    }
+
     /// # 契約
     /// - 後: 経路の障害をまだ覚えていなければ覚え、そのアドレスの「無い」の fault を返す
     /// - 変える: self.broken
@@ -581,11 +613,7 @@ impl<'a> Memory<'a> {
     /// - 変える: self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.backings, self.broken, self.fault, self.region — 前の部分を読み書きした後で止まる (呼ぶ側は確かめだけを先に回す)
     fn walk(&mut self, addr: u32, len: usize, access: exec::Access, mut transfer: Transfer<'_>) -> Result<(), MemFault> {
-        let wanted = match access {
-            exec::Access::Read => Access::Read,
-            exec::Access::Write => Access::Write,
-            exec::Access::Execute => Access::Execute,
-        };
+        let wanted = wanted(access);
         let mut done = 0usize;
         while done < len {
             let rest = len.saturating_sub(done);
@@ -636,6 +664,10 @@ impl<'a> Memory<'a> {
     /// - 変える: self.backings, self.broken, self.fault, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
     pub fn probe(&mut self, addr: Va, len: usize, access: exec::Access) -> Result<(), MemFault> {
+        let wanted = wanted(access);
+        if self.through_table(addr.get(), len, wanted, &mut Transfer::Probe) {
+            return Ok(());
+        }
         self.walk(addr.get(), len, access, Transfer::Probe)
     }
 
@@ -648,8 +680,13 @@ impl<'a> Memory<'a> {
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。`out` は書かない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから読む @test(accesses_are_whole_or_change_nothing)
     pub fn read(&mut self, addr: Va, out: &mut [u8]) -> Result<(), MemFault> {
+        if self.through_table(addr.get(), out.len(), Access::Read, &mut Transfer::Load(&mut *out)) {
+            return Ok(());
+        }
         self.walk(addr.get(), out.len(), exec::Access::Read, Transfer::Probe)?;
-        self.walk(addr.get(), out.len(), exec::Access::Read, Transfer::Load(out))
+        self.walk(addr.get(), out.len(), exec::Access::Read, Transfer::Load(out))?;
+        self.remember(addr.get(), out.len(), false);
+        Ok(())
     }
 
     /// `addr` から `data` を書く。
@@ -661,8 +698,13 @@ impl<'a> Memory<'a> {
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。内容は変えない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから書く @test(accesses_are_whole_or_change_nothing)
     pub fn write(&mut self, addr: Va, data: &[u8]) -> Result<(), MemFault> {
+        if self.through_table(addr.get(), data.len(), Access::Write, &mut Transfer::Store(data)) {
+            return Ok(());
+        }
         self.walk(addr.get(), data.len(), exec::Access::Write, Transfer::Probe)?;
-        self.walk(addr.get(), data.len(), exec::Access::Write, Transfer::Store(data))
+        self.walk(addr.get(), data.len(), exec::Access::Write, Transfer::Store(data))?;
+        self.remember(addr.get(), data.len(), true);
+        Ok(())
     }
 
     /// 32 ビットの値を読む。
@@ -827,12 +869,7 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
     /// - 後: 表を (無ければ作って) 引き、そのアドレスの頁を載せられれば載せる (載せられなければ遅い経路のまま)
     /// - 変える: self.backings
     fn missed(&mut self, addr: u32, write: bool) {
-        let access = if write { Access::Write } else { Access::Read };
-        let Backings { tlbs, layout, code, .. } = &mut *self.backings;
-        if tlbs.make(self.process) && let Some(tlb) = tlbs.table(self.process) {
-            // 載せられない (遅い経路のままの) 頁も、アクセスそのものは遅い経路で済んでいる。
-            tlb.fill(self.kernel, layout, code, kome::GuestAddr::new(u64::from(addr)), access).ok();
-        }
+        self.fill_table(u64::from(addr), if write { Access::Write } else { Access::Read });
     }
 
     /// # 契約

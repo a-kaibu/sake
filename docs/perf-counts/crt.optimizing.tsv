@@ -1,37 +1,37 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	22968785
-alloc_bytes [API]	7504983
+alloc_bytes	22967049
+alloc_bytes [API]	7505239
 alloc_bytes [入口] DLLの初期化	1096
 alloc_bytes [入口] スレッドの復帰	256
 alloc_bytes [入口] 呼び出しの復帰	240
 alloc_bytes [段] Effectの処理	30223
 alloc_bytes [段] つなぎ	2032
 alloc_bytes [段] サービス	9440
-alloc_bytes [段] 初回呼び出し	1177084
-alloc_bytes [段] 実行	329226
+alloc_bytes [段] 初回呼び出し	1175212
+alloc_bytes [段] 実行	265586
 alloc_bytes [段] 持ち上げ(SSA)	2935824
 alloc_bytes [段] 生成(最適化の段)	1675899
 alloc_bytes [段] 簡約	2402641
 alloc_bytes [段] 翻訳(baseline)	15414
 alloc_bytes [段] 読み込み(instantiate)	4318187
-alloc_bytes [段] 起動	1591064
+alloc_bytes [段] 起動	1654584
 alloc_bytes [段] 重複ロードの削減	49150
-allocs	78914
-allocs [API]	1202
+allocs	78886
+allocs [API]	1203
 allocs [入口] DLLの初期化	10
 allocs [入口] スレッドの復帰	6
 allocs [入口] 呼び出しの復帰	8
 allocs [段] Effectの処理	12
 allocs [段] つなぎ	7
 allocs [段] サービス	5
-allocs [段] 初回呼び出し	533
-allocs [段] 実行	871
+allocs [段] 初回呼び出し	507
+allocs [段] 実行	864
 allocs [段] 持ち上げ(SSA)	3718
 allocs [段] 生成(最適化の段)	7683
 allocs [段] 簡約	3728
 allocs [段] 翻訳(baseline)	91
 allocs [段] 読み込み(instantiate)	59681
-allocs [段] 起動	705
+allocs [段] 起動	709
 allocs [段] 重複ロードの削減	408
 calls [API]	3289
 calls [kome] advance	3298
@@ -98,7 +98,7 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	589318734
+instructions	553080489
 jit.calls	20732
 jit.compiled	3280428
 jit.deduped	1

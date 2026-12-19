@@ -1,14 +1,16 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	3448365
+alloc_bytes	3513677
 alloc_bytes [API]	1749
 alloc_bytes [段] Effectの処理	4624
 alloc_bytes [段] サービス	544
-alloc_bytes [段] 起動	2577260
-allocs	232
+alloc_bytes [段] 実行	1792
+alloc_bytes [段] 起動	2640780
+allocs	239
 allocs [API]	32
 allocs [段] Effectの処理	7
 allocs [段] サービス	1
-allocs [段] 起動	177
+allocs [段] 実行	3
+allocs [段] 起動	181
 calls [API]	28
 calls [kome] advance	54
 calls [kome] complete	26
@@ -56,6 +58,6 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	4068419137
+instructions	3626745964
 peak_guest_bytes	1142784
 steps	2664012

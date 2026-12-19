@@ -92,18 +92,15 @@ pub(in crate::win) fn caller(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> R
 ///
 /// # 契約
 /// - 拒む: クリティカルセクションの状態が無ければ `End`
-/// - 後: 状態 (LockCount、RecursionCount、OwningThread、LockSemaphore) をゲストの欄へ書き写す。書けなければ access violation の答え
+/// - 後: 状態 (LockCount、RecursionCount、OwningThread、LockSemaphore) をゲストの欄へ一度に書き写す。書けなければ何も書かずに access violation の答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn mirror(ctx: &mut Ctx<'_, '_, Kernel32>, at: Va, eip: u32) -> Result<Option<Reply>, End> {
     let section = ctx.dll().sections.get(&at.get()).ok_or(state("クリティカルセクションの状態が無い"))?;
-    let fields = [
-        (LOCK_COUNT, section.lock_count()),
-        (RECURSION_COUNT, section.recursion),
-        (OWNING_THREAD, section.owner.unwrap_or(0)),
-        (LOCK_SEMAPHORE, if section.contended { CONTENDED } else { 0 }),
-    ];
-    let written = fields.iter().try_for_each(|&(offset, value)| abi::write_u32(ctx.process(), ctx.env(), at.wrapping_add(offset), value)).or_fault()?;
+    // 四つの欄 (LockCount・RecursionCount・OwningThread・LockSemaphore) は続いて並ぶので、一度に書く。
+    const _: () = assert!(RECURSION_COUNT == LOCK_COUNT + 4 && OWNING_THREAD == LOCK_COUNT + 8 && LOCK_SEMAPHORE == LOCK_COUNT + 12);
+    let fields = [section.lock_count(), section.recursion, section.owner.unwrap_or(0), if section.contended { CONTENDED } else { 0 }];
+    let written = abi::write_bytes(ctx.process(), ctx.env(), at.wrapping_add(LOCK_COUNT), fields.map(u32::to_le_bytes).as_flattened()).or_fault()?;
     Ok(written.err().map(|fault| Reply::Raise(access_violation(eip, fault))))
 }
 

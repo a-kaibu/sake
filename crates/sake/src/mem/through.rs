@@ -1,0 +1,99 @@
+//! 互換層のメモリアクセスの速い道: 翻訳したコードと同じ速い経路の表 (kome の SoftTlb) で読み書きし、外れた
+//! 頁は基準の経路でたどった後で表に載せる。
+
+use kome::Access;
+use sake_guestmem::PAGE_BITS;
+
+use kome::ProcessId;
+
+use super::{Backings, Memory, MemoryBroken, PAGE, PAGE_LAST, Table, Transfer};
+use crate::guest::len64;
+
+/// 速い経路の表が一つのアクセスで引く頁の数の上限 (それより長い範囲は基準の経路でたどる)。
+const TABLE_PAGES: usize = 2;
+
+/// プロセス `process` の速い経路の表 (まだ作っていなければ `None`)。
+///
+/// # 契約
+/// - 拒む: 表がまだ無ければ `None`
+/// - 後: そのプロセスの表
+#[flux_rs::sig(fn(&Backings, process: ProcessId) -> Option<&Table>)]
+fn table_for_access(backings: &Backings, process: ProcessId) -> Option<&Table> {
+    backings.tlbs.0.get(&process)
+}
+
+impl Memory<'_> {
+    /// 速い経路の表 (翻訳したコードと同じ表) で、`addr` から `len` バイトの全ての頁が `access` で当たれば、
+    /// 頁ごとに `transfer` を行って真。一つでも当たらなければ何もせずに偽 (呼ぶ側が基準の経路でたどる)。
+    ///
+    /// 表の書き込みの側は、基準の経路で一度書いた頁 (書くまでの写しを外し終えた頁) で翻訳したコードの無い頁
+    /// にしか当たらない (kome の SoftTlb::fill)。翻訳したコードの書き込みと同じく、書き込みの数を数えなくてよい。
+    ///
+    /// # 契約
+    /// - 拒む: 長さ 0、表が無い、実行のためのアクセス、範囲が TABLE_PAGES 頁を越える、範囲のどこかが当たらない、または 32 ビットを越えれば偽 (何も変えない) @test(accesses_are_whole_or_change_nothing)
+    /// - 後: 範囲の全ての頁が当たれば、各頁の部分を表が指す線形領域の位置で確かめるか読むか書いて真。領域がその位置を読み書きできなければ障害を覚えて真 @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: self.broken, self.region, transfer
+    ///
+    /// 篩型で絞らない: どのアドレスと長さでも呼べる (表で済まない範囲は偽を返して基準の経路に回す)。
+    /// - 失敗: 何も変えない
+    /// - 順序: 全ての頁が当たるのを確かめてから読み書きする
+    #[flux_rs::sig(fn(&mut Self, addr: u32, len: usize, access: Access, transfer: &mut Transfer) -> bool)]
+    pub(super) fn through_table(&mut self, addr: u32, len: usize, access: Access, transfer: &mut Transfer<'_>) -> bool {
+        if len == 0 || u64::from(addr).saturating_add(len64(len)) > 1u64 << 32 {
+            return false;
+        }
+        let Some(table) = table_for_access(self.backings, self.process) else { return false };
+        // 頁ごとの (線形領域の位置、範囲の中の位置、バイト数)。初めに全ての頁を引いてから読み書きする。
+        let mut pieces = [(0u64, 0usize, 0usize); TABLE_PAGES];
+        let mut done = 0usize;
+        for piece in &mut pieces {
+            if done >= len {
+                break;
+            }
+            // 範囲は 32 ビットに収まると確かめたので、`at` も収まる。
+            let at = u64::from(addr).saturating_add(len64(done));
+            let Ok(room) = usize::try_from(PAGE.bytes().saturating_sub(at & PAGE_LAST)) else { return false };
+            let Some(position) = table.lookup(kome::GuestAddr::new(at), access) else { return false };
+            let bytes = room.min(len.saturating_sub(done));
+            *piece = (position, done, bytes);
+            done = done.saturating_add(bytes);
+        }
+        if done < len {
+            return false;
+        }
+        let moved = pieces.iter().filter(|(_, _, bytes)| *bytes != 0).all(|&(position, from, bytes)| {
+            let until = from.saturating_add(bytes);
+            match transfer {
+                Transfer::Probe => true,
+                Transfer::Load(out) => out.get_mut(from..until).is_some_and(|target| self.region.read(position, target)),
+                Transfer::Store(data) => data.get(from..until).is_some_and(|source| self.region.write(position, source)),
+            }
+        });
+        if !moved {
+            self.broken.get_or_insert(MemoryBroken::TableOutsideRegion);
+        }
+        true
+    }
+
+    /// 基準の経路で行ったアクセスの範囲の初めと終わりの頁を、速い経路の表に載せる (翻訳したコードが表を
+    /// 外したときと同じ。次から同じ頁へのアクセスは表で済む)。
+    ///
+    /// # 契約
+    /// - 後: 範囲の初めと終わりの頁を、表に載せられれば載せる @test(accesses_are_whole_or_change_nothing)
+    /// - 変える: self.backings
+    ///
+    /// 篩型で絞らない: どのアドレスと長さでも呼べる (載せられない頁は遅い経路のまま)。
+    #[flux_rs::sig(fn(&mut Self, addr: u32, len: usize, write: bool))]
+    pub(super) fn remember(&mut self, addr: u32, len: usize, write: bool) {
+        if len == 0 {
+            return;
+        }
+        let access = if write { Access::Write } else { Access::Read };
+        self.fill_table(u64::from(addr), access);
+        // 32 ビットを越えた先には何も無い (基準の経路が拒んでいる) ので、終わりの頁は 32 ビットの中でだけ載せる。
+        let last = u64::from(addr).saturating_add(len64(len)).saturating_sub(1);
+        if last >> PAGE_BITS != u64::from(addr) >> PAGE_BITS && last < 1u64 << 32 {
+            self.fill_table(last, access);
+        }
+    }
+}

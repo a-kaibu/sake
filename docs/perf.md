@@ -164,6 +164,7 @@ z3 のビット列の問いは 64 ビットの割り算と定数の積を比べ�
 | retranslate-only-when-needed / file-write-loop | 作って書いて閉じる繰り返しは訳し直さず、書いたバイトだけをホストへ運ぶ |
 | copy-once / partial-write | 大きな書き込みをホストが 4 KiB ずつ終えても、増える確保は書き込みの大きさまで |
 | pass-once / optimizing-scenarios | 簡約は持ち上げごとに一度、読み出しを除いたブロックだけもう一度。重複ロードの削減は持ち上げごとに一度 |
+| api-cost / api-calls | 状態を読むだけの API (apiloop) と競合しないクリティカルセクションの出入り (sectionloop) の一回の呼び出しを、ホストの命令の上限 (`API_CALL_INSTRUCTIONS`) 以内で済ませる |
 | no-leak / api-loops | API の繰り返しを倍にしても、ハンドル・オブジェクト・タイマ・入出力・実体・ゲストのメモリの量の最大 (体感の指標 experience.peak.*) は増えない |
 
 破れた契約は、標準出力へ一行の JSON の診断を書く:

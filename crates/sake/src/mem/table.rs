@@ -32,6 +32,18 @@ impl Table {
         }
     }
 
+    /// 翻訳したコードと同じ照合 ([`SoftTlb::probe`]): 当たれば `addr` のバイトの線形領域の中の位置。
+    ///
+    /// # 契約
+    /// - 拒む: 実行のためのアクセスか、`addr` の頁の項目の `access` の側が当たらなければ `None`
+    /// - 後: SoftTlb::probe と同じ (基準の経路が `addr` に届ける実体の位置の、線形領域の中の位置) @test(sake::memory memory::accesses_are_whole_or_change_nothing)
+    ///
+    /// 篩型で絞らない: 位置は線形領域のどこでもありうる。
+    #[flux_rs::sig(fn(&Self, addr: GuestAddr, access: Access) -> Option<u64>)]
+    pub(super) fn lookup(&self, addr: GuestAddr, access: Access) -> Option<u64> {
+        self.tlb.probe(addr, access).map(kome::LinearOffset::get)
+    }
+
     /// `addr` の頁を載せる ([`SoftTlb::fill`])。
     ///
     /// # 契約

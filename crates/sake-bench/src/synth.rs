@@ -5,7 +5,7 @@
 
 use core::num::NonZeroU32;
 
-use sake_testkit::synth::{Arg, Call, Name, program_after, program_repeated};
+use sake_testkit::synth::{Arg, Call, Name, program_after, program_prepared, program_repeated};
 
 /// RAM の繰り返しの回数 (1x の形)。
 pub const LOOP: u32 = 4096;
@@ -221,6 +221,21 @@ pub const PACKED_BODY: [u8; 28] = [
 #[must_use]
 pub fn api_loop<const TIMES: u32>() -> Vec<u8> {
     program_repeated(&[call("GetLastError", &[]), call("GetCurrentThreadId", &[])], &[], times::<TIMES>())
+}
+
+/// クリティカルセクションを一つ初期化し、入って抜ける (EnterCriticalSection と LeaveCriticalSection) のを
+/// `TIMES` 回繰り返す実行ファイル。誰も待たないので、どちらも待たずに戻る。
+///
+/// # 契約
+/// - 後: 初期化を一度行い、入って抜けるのを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn section_loop<const TIMES: u32>() -> Vec<u8> {
+    program_prepared(
+        1,
+        &[call("InitializeCriticalSection", &[Arg::Data(0)]), call("EnterCriticalSection", &[Arg::Data(0)]), call("LeaveCriticalSection", &[Arg::Data(0)])],
+        &[0; 24],
+        times::<TIMES>(),
+    )
 }
 
 /// 一頁を確保して解放する (VirtualAlloc と VirtualFree) のを `TIMES` 回繰り返す実行ファイル。アドレス空間の
