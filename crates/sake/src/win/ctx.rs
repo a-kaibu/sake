@@ -132,7 +132,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 後: プロセスの核
     /// - 変える: なし
     /// - 失敗: 何も変えない
-    pub(crate) fn core(&self) -> &Core {
+    pub(crate) const fn core(&self) -> &Core {
         &self.win.core
     }
 
@@ -143,7 +143,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 後: 文脈が借りている入口
     /// - 変える: なし
     /// - 失敗: 何も変えない
-    pub(crate) fn env(&mut self) -> &mut Env<'e> {
+    pub(crate) const fn env(&mut self) -> &mut Env<'e> {
         self.env
     }
 
@@ -154,7 +154,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 後: 核のプロセス
     /// - 変える: なし
     /// - 失敗: 何も変えない
-    pub(crate) fn process(&self) -> kome::ProcessId {
+    pub(crate) const fn process(&self) -> kome::ProcessId {
         self.win.core.process
     }
 
@@ -177,7 +177,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 後: kome の時計の今の時刻
     /// - 変える: なし
     /// - 失敗: 何も変えない
-    pub(crate) fn now(&self) -> kome::Instant {
+    pub(crate) const fn now(&self) -> kome::Instant {
         self.env.kernel.now()
     }
 
@@ -218,7 +218,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 後: 文脈が借りているプロセスとメモリの入口
     /// - 変える: なし
     /// - 失敗: 何も変えない
-    pub(in crate::win) fn whole(&mut self) -> (&mut Windows, &mut Env<'e>) {
+    pub(in crate::win) const fn whole(&mut self) -> (&mut Windows, &mut Env<'e>) {
         (self.win, self.env)
     }
 
@@ -230,7 +230,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// - 後: 文脈が借りているプロセス
     /// - 変える: なし
     /// - 失敗: 何も変えない
-    pub(in crate::win) fn view(&self) -> &Windows {
+    pub(in crate::win) const fn view(&self) -> &Windows {
         self.win
     }
 }

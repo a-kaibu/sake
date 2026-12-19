@@ -83,16 +83,20 @@ proptest! {
         }
     }
 
-    /// どんなテキストでも、読めないなら誤りを返す (止まらない)。
+    /// どんなテキストでも、読めないなら誤りを返す (止まらない)。読めたものは書き直しても同じものに読める。
     #[test]
     fn any_text_is_read_or_refused(lines in proptest::collection::vec("[ -~]{0,40}", 0..8), keep in 0usize..12) {
         let (_, trace) = record(HEADLESS, Behavior::default(), Options::default());
         let written = text::write(&trace);
         let mut mixed: Vec<String> = written.lines().take(keep).map(str::to_owned).collect();
         mixed.extend(lines);
-        let _ = text::parse(&mixed.join("\n"));
+        if let Ok(read) = text::parse(&mixed.join("\n")) {
+            prop_assert_eq!(text::parse(&text::write(&read)), Ok(read));
+        }
         for line in &mixed {
-            let _ = text::event(line, 1);
+            if let Ok(event) = text::event(line, 1) {
+                prop_assert_eq!(text::event(&text::line(&event), 1), Ok(event));
+            }
         }
     }
 }
@@ -178,7 +182,7 @@ fn a_run_that_reads_the_wall_clock_is_recorded_and_replayed() {
 fn a_changed_answer_is_found() {
     let (_, trace) = record(HEADLESS, Behavior { chunk: Some(5), ..Behavior::default() }, Options::default());
     let read = trace.events.iter().position(|event| matches!(event, Event::Poll { finished: Some(polled), .. } if !polled.data.is_empty())).unwrap();
-    let mut changed = trace.clone();
+    let mut changed = trace;
     if let Some(Event::Poll { finished: Some(polled), .. }) = changed.events.get_mut(read) {
         polled.data[0] ^= 1;
     }
@@ -218,7 +222,7 @@ fn a_record_replays_on_the_other_executors() {
         assert!(matches!(trace::cross_replay(&trace, &mut Reference, exe, Options::default()), Err(ReplayError::Executor(_))));
         let other = Options { step_limit: Options::default().step_limit.saturating_add(1), ..Options::default() };
         assert!(matches!(trace::cross_replay(&trace, &mut translator(TargetProfile::OPTIMIZING), exe, other), Err(ReplayError::Options)));
-        let steps = Trace { steps: trace.steps.saturating_add(1), ..trace.clone() };
+        let steps = Trace { steps: trace.steps.saturating_add(1), ..trace };
         assert!(matches!(trace::cross_replay(&steps, &mut translator(TargetProfile::OPTIMIZING), exe, Options::default()), Err(ReplayError::Steps { .. })));
     }
 }
@@ -313,7 +317,7 @@ fn a_listing_is_recorded_and_replayed() {
     assert_eq!(outcome.end, End::Exited { code: FINDFILE_EXIT, exception: None });
     assert!(trace.events.iter().any(|event| matches!(event, Event::List { result: Ok(listed), .. } if listed.len() > 4)));
     assert!(trace.events.iter().any(|event| matches!(event, Event::List { result: Err(StorageError::NotFound | StorageError::PathNotFound), .. })));
-    assert_eq!(round_trip(FINDFILE, &trace, Options::default()), Ok(outcome.clone()));
+    assert_eq!(round_trip(FINDFILE, &trace, Options::default()), Ok(outcome));
     let mut changed = trace;
     let at = changed.events.iter().position(|event| matches!(event, Event::List { .. })).unwrap();
     if let Some(Event::List { path, .. }) = changed.events.get_mut(at) {
@@ -349,6 +353,20 @@ fn minimizing_merges_short_transfers() {
     assert!(submits(&minimized) < submits(&trace), "{} -> {}", submits(&trace), submits(&minimized));
     assert!(!minimized.events.iter().any(|event| matches!(event, Event::Poll { finished: Some(polled), .. } if polled.ticket.part > 1)));
     assert_eq!(trace::replay(&minimized, &mut Reference, HEADLESS, Options::default()).unwrap().end, outcome.end);
+}
+
+/// 縮めた記録は台本のホストで転送を受けた時刻に終端させるので、読み終えた後の時刻を終わり方に使う実行は、
+/// どの形でも終わり方を保たない。そのときは元の記録を返す (保たない短い記録を返さない)。
+#[test]
+fn a_shape_that_changes_the_end_is_not_taken() {
+    use sake_testkit::synth::{Arg, Call, Name, program};
+    let open = Call::kernel32("CreateFileA", &[Arg::Name(Name::Data), Arg::Value(0x8000_0000), Arg::Value(1), Arg::Value(0), Arg::Value(3), Arg::Value(0), Arg::Value(0)]);
+    let read = Call::kernel32("ReadFile", &[Arg::Result(0), Arg::Data(0), Arg::Value(64), Arg::Data(128), Arg::Value(0)]);
+    let exe = program(&[open, read, Call::kernel32("GetTickCount", &[])], &[]);
+    let behavior = Behavior { chunk: Some(4), latency: Duration::from_nanos(40_000_000), ..Behavior::default() };
+    let (outcome, trace) = record(&exe, behavior, Options::default());
+    assert!(matches!(outcome.end, End::Exited { code, .. } if code >= 40), "読み終えた後の時刻 {:?}", outcome.end);
+    assert_eq!(trace::minimize(&trace, &mut Reference, exe.as_slice(), Options::default(), &Keep::End).unwrap(), trace);
 }
 
 /// ワークスペースの根からの相対パスで、`dir` 以下の全てのファイル。
@@ -404,7 +422,7 @@ fn the_build_identity_names_the_sources_it_was_built_from() {
         hash.update(u64::try_from(bytes.len()).unwrap().to_le_bytes());
         hash.update(&bytes);
     }
-    let expected: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    let expected: String = hash.finalize().iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });
     assert_eq!(trace::BUILD, expected, "ビルドの識別がいまのソースのハッシュでない");
     assert!(trace::runtime().contains(&format!(" build {expected} ")));
     // 同じ版・同じ kome で、ビルドだけが違う記録も断る。

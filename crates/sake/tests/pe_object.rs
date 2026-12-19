@@ -123,10 +123,7 @@ mod pe_object {
     /// 二つ目は object が読めなかった表の名前。
     fn differences(file: &[u8], image: &Image) -> (Vec<String>, Vec<&'static str>) {
         let mut found = Vec::new();
-        let pe = match PeFile32::parse(file) {
-            Ok(pe) => pe,
-            Err(_) => return (Vec::new(), vec!["ファイル"]),
-        };
+        let Ok(pe) = PeFile32::parse(file) else { return (Vec::new(), vec!["ファイル"]) };
         let mut same = |what: &str, ours: String, theirs: String| {
             if ours != theirs {
                 found.push(format!("{what}: sake {ours}, object {theirs}"));
@@ -168,24 +165,22 @@ mod pe_object {
         // その違いの所は比べない。
         let mut unread = Vec::new();
         let present = |entry: usize| pe.data_directories().get(entry).is_some_and(|directory| directory.size.get(LE) != 0);
-        if !present(IMAGE_DIRECTORY_ENTRY_IMPORT) {
-            same("import", format!("{:?}", image.imports), "[]".to_owned());
-        } else { match imports(&pe) {
+        if present(IMAGE_DIRECTORY_ENTRY_IMPORT) { match imports(&pe) {
             Ok(theirs) => {
                 let ours: Vec<(String, Symbol, u32)> = image.imports.iter().map(|import| (import.module.clone(), import.symbol.clone(), import.slot)).collect();
                 same("import", format!("{ours:?}"), format!("{theirs:?}"));
             }
             Err(_) => unread.push("import"),
-        } }
-        if !present(IMAGE_DIRECTORY_ENTRY_BASERELOC) {
-            same("再配置", format!("{:?}", image.relocations), "[]".to_owned());
-        } else { match relocations(&pe, file) {
+        } } else {
+            same("import", format!("{:?}", image.imports), "[]".to_owned());
+        }
+        if present(IMAGE_DIRECTORY_ENTRY_BASERELOC) { match relocations(&pe, file) {
             Ok(theirs) => same("再配置", format!("{:?}", image.relocations), format!("{theirs:?}")),
             Err(_) => unread.push("再配置"),
-        } }
-        if !present(IMAGE_DIRECTORY_ENTRY_EXPORT) {
-            same("export", format!("{:?}", image.exports.entries), "[]".to_owned());
-        } else { match exports(&pe) {
+        } } else {
+            same("再配置", format!("{:?}", image.relocations), "[]".to_owned());
+        }
+        if present(IMAGE_DIRECTORY_ENTRY_EXPORT) { match exports(&pe) {
             Ok(theirs) => {
                 if !theirs.entries.is_empty() {
                     same("export の序数の基底", image.exports.base.to_string(), theirs.base.to_string());
@@ -194,16 +189,18 @@ mod pe_object {
                 same("export の名前", format!("{:?}", image.exports.names), format!("{:?}", theirs.names));
             }
             Err(_) => unread.push("export"),
-        } }
-        if !present(IMAGE_DIRECTORY_ENTRY_RESOURCE) {
-            same("資源", format!("{:?}", image.resources.is_some()), "false".to_owned());
-        } else { match resources(&pe, file) {
+        } } else {
+            same("export", format!("{:?}", image.exports.entries), "[]".to_owned());
+        }
+        if present(IMAGE_DIRECTORY_ENTRY_RESOURCE) { match resources(&pe, file) {
             Some(theirs) => {
                 let ours: Vec<Resource> = image.resources.iter().flat_map(Resources::all).map(|(kind, name, data)| (key(kind), key(name), data.iter().map(|data| (data.language, data.rva, data.size, data.entry)).collect())).collect();
                 same("資源", format!("{ours:?}"), format!("{theirs:?}"));
             }
             None => unread.push("資源"),
-        } }
+        } } else {
+            same("資源", format!("{:?}", image.resources.is_some()), "false".to_owned());
+        }
         (found, unread)
     }
 
@@ -217,7 +214,7 @@ mod pe_object {
         }
     }
 
-    fn object_key(entry: &object::pe::ImageResourceDirectoryEntry, directory: ResourceDirectory<'_>) -> Option<String> {
+    fn object_key(entry: object::pe::ImageResourceDirectoryEntry, directory: ResourceDirectory<'_>) -> Option<String> {
         match entry.name_or_id() {
             ResourceNameOrId::Id(id) => Some(format!("#{id}")),
             ResourceNameOrId::Name(name) => name.data(directory).ok().map(|units| String::from_utf16_lossy(&units.iter().map(|unit| unit.get(LE)).collect::<Vec<u16>>())),
@@ -240,7 +237,7 @@ mod pe_object {
                     let entry = base.checked_add(language.offset_to_data_or_directory.get(LE))?;
                     found.push((id, data.offset_to_data.get(LE), data.size.get(LE), entry));
                 }
-                out.push((object_key(kind, directory)?, object_key(name, directory)?, found));
+                out.push((object_key(*kind, directory)?, object_key(*name, directory)?, found));
             }
         }
         // sake は (種類、名前) の順に並べる (番号と文字列の順は鍵の型の順)。同じ順に並べて比べる。

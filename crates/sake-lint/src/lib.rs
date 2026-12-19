@@ -33,51 +33,46 @@ mod jit;
 mod ledger;
 mod lifetime;
 mod link;
-mod reuse;
 mod divisions;
-mod sse_tier;
 mod no_pie;
 mod packed_simd;
-mod xmm_halves;
 mod pinned;
-mod menuitems;
 mod menudraw;
-mod insertmenu;
-mod menus;
 mod nodeguests;
 mod trials;
-mod ready;
 mod rewrites;
 mod deadlines;
 mod listed;
 mod outputs;
 mod owned;
 mod payload;
+mod mutants;
 mod pins;
 mod reclaim;
-mod sse;
 mod x87;
-mod addr16;
 mod flux_ice;
 mod api_shadow;
-mod resource_lookup;
 mod measured_indices;
-mod atom_refs;
 mod query_scan;
 mod nls_table;
-mod faults;
-mod cold;
 mod first_call;
 mod meter;
 mod codepage;
 mod names;
 mod geom_types;
+mod oracle_tests;
 mod rounding;
+mod block_limit;
+mod decode_once;
+mod miss_links;
+mod arch_doc;
+mod clippy_conf;
+mod fallbacks;
+mod lint_classes;
+mod evict;
 mod pixel_masks;
 mod page_size;
 mod nested_locks;
-mod runtime_alone;
-mod one_cli;
 mod host_impls;
 mod run_layers;
 mod kernel_names;
@@ -87,14 +82,11 @@ mod doc_paths;
 mod ctx_needs;
 mod windows_fields;
 mod crt;
-mod sections;
 mod testfloat;
-mod tls;
 mod license;
 mod lints;
 mod syntax;
 mod blocks;
-mod rebuild;
 mod records;
 mod node;
 mod replay;
@@ -106,7 +98,6 @@ mod ssa;
 mod ssa_ops;
 #[cfg(test)]
 mod tests;
-mod tier;
 mod typed;
 mod user;
 mod verified;
@@ -228,7 +219,7 @@ impl std::fmt::Debug for Report {
 impl Report {
     /// 規則 `rule` の空の報告 (台帳を読む所の試験が使う)。
     #[cfg(test)]
-    pub(crate) fn new(rule: &'static str) -> Report {
+    pub(crate) const fn new(rule: &'static str) -> Self {
         Report { rule, findings: Vec::new(), trees: Trees::new() }
     }
 
@@ -323,14 +314,39 @@ pub fn facts(repo: &Repo, path: &str) -> Vec<String> {
     contract::facts(&contract::scope(repo), path)
 }
 
-/// 篩型の注釈の無い関数を docs/flux-pending.txt の行の形 (「ファイル<TAB>関数の名前」、順に並べる) で返す。
+/// docs/architecture.md の依存の表を architecture.toml から作り直した全文。作れなければ `None`。
+#[must_use]
+pub fn architecture_doc(repo: &Repo) -> Option<String> {
+    let mut report = Report { rule: "architecture-doc", findings: Vec::new(), trees: Trees::new() };
+    arch_doc::rewritten(repo, &mut report)
+}
+
+/// 変換の失敗を別の値で読み替える所のファイルごとの数 (台帳 docs/silent-fallbacks.tsv の行)。
+///
+/// # 契約
+/// - 後: 道筋の順の、数が 1 以上の製品のファイルと数
+#[must_use]
+pub fn silent_fallback_rows(repo: &Repo) -> Vec<(String, usize)> {
+    fallbacks::counted(repo)
+}
+
+/// 篩型の注釈の無い関数を docs/flux-pending.txt の形 (篩型を書く順の節の見出しと、節の中で順に並べた「ファイル<TAB>関数の名前」) で返す。
 #[must_use]
 pub fn flux_pending(repo: &Repo) -> Vec<String> {
     let mut report = Report { rule: "flux-signed", findings: Vec::new(), trees: Trees::new() };
-    let mut rows: Vec<String> = flux_sigs::functions(repo, &mut report).into_iter().filter(|(_, _, _, signed)| *signed == flux_sigs::Signed::No).map(|(path, name, _, _)| format!("{path}\t{name}")).collect();
+    let mut rows: Vec<(flux_sigs::Priority, String)> = flux_sigs::functions(repo, &mut report)
+        .into_iter()
+        .filter(|(_, _, _, signed)| *signed == flux_sigs::Signed::No)
+        .map(|(path, name, _, _)| (flux_sigs::Priority::of(path), format!("{path}\t{name}")))
+        .collect();
     rows.sort();
     rows.dedup();
-    rows
+    let mut out = Vec::new();
+    for priority in flux_sigs::Priority::ALL {
+        out.push(priority.heading().to_owned());
+        out.extend(rows.iter().filter(|(of, _)| *of == priority).map(|(_, row)| row.clone()));
+    }
+    out
 }
 
 /// 規則 `id` の `index` 番目の壊し方で変わるファイル (パスと壊した内容。消えたファイルは `None`)。規則か壊し方が無ければ `None`。

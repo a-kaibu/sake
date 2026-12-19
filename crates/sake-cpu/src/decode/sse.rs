@@ -139,9 +139,8 @@ fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode
     let lanes = prefix.lanes();
     let packed = matches!(prefix, Mandatory::None | Mandatory::Op);
     let scalar_size = match prefix {
-        Mandatory::Rep => Size::Single,
         Mandatory::Repne => Size::Double,
-        Mandatory::None | Mandatory::Op => Size::Single,
+        Mandatory::Rep | Mandatory::None | Mandatory::Op => Size::Single,
     };
     let unsupported = Err(DecodeError::Unsupported);
     Ok(match opcode {

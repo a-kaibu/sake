@@ -6,7 +6,9 @@
  *   イメージの基底。変数は初めの内容 (と 0 の埋め草) を持つ。
  * - 新しいスレッド: 開始関数の前に、そのスレッドで DLL_THREAD_ATTACH (2) で呼ばれる。変数は
  *   他のスレッドの書き込みに関わらず初めの内容から始まる。開始関数から戻ると DLL_THREAD_DETACH (3)。
- * - ExitProcess: 呼んだスレッドで DLL_PROCESS_DETACH (0) で呼ばれる。
+ * - ExitThread: 他にスレッドがあれば、呼んだスレッドで DLL_THREAD_DETACH (3) で呼ばれてから終わる。
+ * - ExitProcess: 呼んだスレッドで DLL_PROCESS_DETACH (0) で呼ばれる。他のスレッドは先に終わっていて、
+ *   クリティカルセクションを待ったまま終わったスレッドがあっても、関数はそのセクションを抜けて消せる。
  *
  * Windows のローダは自分の作業のスレッドでも DLL_THREAD_ATTACH で呼ぶことがあるので、関数は
  * このゲストが作ったスレッド (変数 role で見分ける) の分だけを覚え、最初のスレッドが待った後に書く。
@@ -27,6 +29,21 @@ typedef struct {
 } TLS_DIRECTORY;
 
 IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
+IMPORT void WINAPI ExitThread(DWORD code);
+
+typedef struct {
+    DWORD debug_info;
+    DWORD lock_count;
+    DWORD recursion_count;
+    DWORD owning_thread;
+    DWORD lock_semaphore;
+    DWORD spin_count;
+} CRITICAL_SECTION;
+
+IMPORT void WINAPI InitializeCriticalSection(CRITICAL_SECTION *cs);
+IMPORT void WINAPI DeleteCriticalSection(CRITICAL_SECTION *cs);
+IMPORT void WINAPI EnterCriticalSection(CRITICAL_SECTION *cs);
+IMPORT void WINAPI LeaveCriticalSection(CRITICAL_SECTION *cs);
 
 DWORD _tls_index = 0;
 /* 変数へのアクセスが使う、スレッド環境の中の TLS の指し先の表の位置 (FS:[0x2C])。 */
@@ -40,6 +57,7 @@ static __declspec(thread) DWORD seen_reason = 0xFFFFFFFFu;
 static __declspec(thread) DWORD role;
 
 #define ROLE_WORKER 0x77u
+#define ROLE_EXITER 0x78u
 
 /* 関数が覚えたこと (最初のスレッドが書く)。 */
 static DWORD process_attach_reason = 0xFFFFFFFFu;
@@ -49,7 +67,13 @@ static DWORD calls_before_entry;
 static DWORD worker_detach_reason = 0xFFFFFFFFu;
 static DWORD worker_detach_counter;
 static DWORD worker_detach_base_ok;
+static DWORD exiter_detach_reason = 0xFFFFFFFFu;
+static DWORD exiter_detach_counter;
 static DWORD entered;
+/* 最初のスレッドが持ち、もう一つのスレッドが待ったまま ExitProcess を迎えるセクション。 */
+static CRITICAL_SECTION section;
+static HANDLE section_started;
+static DWORD section_after;
 
 static void WINAPI callback(LPVOID base, DWORD reason, LPVOID reserved) {
     (void)reserved;
@@ -67,11 +91,19 @@ static void WINAPI callback(LPVOID base, DWORD reason, LPVOID reserved) {
         worker_detach_reason = reason;
         worker_detach_counter = counter;
         worker_detach_base_ok = base_ok;
+    } else if (reason == 3 && role == ROLE_EXITER) {
+        exiter_detach_reason = reason;
+        exiter_detach_counter = counter;
     } else if (reason == 0) {
         out = GetStdHandle(STD_OUTPUT_HANDLE);
         line("process.detach.reason", reason);
         line("process.detach.counter", counter);
         line("process.detach.base", base_ok);
+        line("process.detach.section.lock_count", section.lock_count);
+        LeaveCriticalSection(&section);
+        DeleteCriticalSection(&section);
+        line("process.detach.section.deleted", section.lock_count);
+        line("process.detach.section.after", section_after);
     }
 }
 
@@ -94,6 +126,28 @@ static DWORD WINAPI worker(LPVOID parameter) {
     worker_seen_reason = seen_reason;
     counter = 0x5678u;
     return 7;
+}
+
+/* ExitThread で終わるスレッド (後ろは動かない)。 */
+static DWORD exiter_after;
+
+static DWORD WINAPI exiter(LPVOID parameter) {
+    (void)parameter;
+    role = ROLE_EXITER;
+    counter = 0x9ABCu;
+    ExitThread(9);
+    exiter_after = 1;
+    return 8;
+}
+
+/* 最初のスレッドが持つセクションへ入ろうとして、待ったまま ExitProcess で終わるスレッド。 */
+static DWORD WINAPI sectioner(LPVOID parameter) {
+    (void)parameter;
+    SetEvent(section_started);
+    EnterCriticalSection(&section);
+    section_after = 1;
+    LeaveCriticalSection(&section);
+    return 6;
 }
 
 void entry(void) {
@@ -123,6 +177,25 @@ void entry(void) {
     line("worker.detach.base", worker_detach_base_ok);
     line("main.counter.after", counter);
     line("close.thread", (DWORD)CloseHandle(thread));
+
+    thread = CreateThread(NULL, 0, exiter, NULL, 0, NULL);
+    line("exiter.ok", thread != NULL);
+    line("wait.exiter", WaitForSingleObject(thread, INFINITE));
+    line("exiter.code.ok", (DWORD)GetExitCodeThread(thread, &code));
+    line("exiter.code", code);
+    line("exiter.after", exiter_after);
+    line("exiter.detach.reason", exiter_detach_reason);
+    line("exiter.detach.counter", exiter_detach_counter);
+    line("close.exiter", (DWORD)CloseHandle(thread));
+
+    InitializeCriticalSection(&section);
+    EnterCriticalSection(&section);
+    section_started = CreateEventA(NULL, 0, 0, NULL);
+    thread = CreateThread(NULL, 0, sectioner, NULL, 0, NULL);
+    line("sectioner.ok", thread != NULL);
+    line("wait.sectioner.started", WaitForSingleObject(section_started, INFINITE));
+    line("wait.sectioner.blocked", WaitForSingleObject(thread, 200));
+    line("sectioner.lock_count", section.lock_count);
     put("tls: exit\r\n");
     ExitProcess(42);
 }

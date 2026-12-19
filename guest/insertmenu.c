@@ -142,6 +142,9 @@ static void string(const char *name, HMENU menu, UINT item, int size, UINT flags
 }
 
 void entry(void) {
+    const char *command = GetCommandLineA();
+    DWORD n = 0;
+    char mode;
     WNDCLASSA wc;
     HINSTANCE instance;
     HMENU menu;
@@ -150,6 +153,10 @@ void entry(void) {
     HWND window;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     instance = GetModuleHandleA(NULL);
+    while (command[n] != 0) {
+        n++;
+    }
+    mode = n >= 2 && command[n - 2] == ' ' ? command[n - 1] : 0;
 
     wc.style = 0;
     wc.proc = proc;
@@ -164,6 +171,11 @@ void entry(void) {
     line("class.ok", RegisterClassA(&wc) != 0);
     window = CreateWindowExA(0, "SakeInsert", "window", WS_NSCRIPTER, 0, 0, 320, 240, NULL, LoadMenuA(instance, "SAKEINS"), instance, NULL);
     line("window.ok", window != NULL);
+    /* sake の試験だけが使う手順: メニューの行そのものへ差し込む (並べ方を測っていないので sake は扱わない)。 */
+    if (mode == 'b') {
+        insert("bar", GetMenu(window), 0, TRUE, 9, "Bar", 3);
+        ExitProcess(46);
+    }
     recording = 1;
     insert("window.insert", GetMenu(window), 40004, FALSE, 0, "Arial", 5);
     recording = 0;

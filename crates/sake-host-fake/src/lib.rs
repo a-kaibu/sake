@@ -352,7 +352,7 @@ impl FakeHost {
                 let len = self.behavior.chunk.map_or(*len, |chunk| chunk.min(*len));
                 let start = usize::try_from(*offset).unwrap_or(usize::MAX).min(contents.len());
                 let end = start.saturating_add(host_len(len)).min(contents.len());
-                let data = contents.get(start..end).map(<[u8]>::to_vec).unwrap_or_default();
+                let data = contents.get(start..end).map_or_default(<[u8]>::to_vec);
                 (IoOutcome::Done { transferred: len64(data.len()) }, data)
             }
             Transfer::Write { file, offset, data } => {

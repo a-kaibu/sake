@@ -83,7 +83,7 @@ impl Keys {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn([u8; 256]) -> Keys)]
-    pub fn from_bytes(bytes: [u8; 256]) -> Keys {
+    pub const fn from_bytes(bytes: [u8; 256]) -> Self {
         Keys(bytes)
     }
 
@@ -95,7 +95,7 @@ impl Keys {
     ///
     /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
     #[flux_rs::spec(fn(&Self) -> [u8; 256])]
-    pub fn bytes(&self) -> [u8; 256] {
+    pub const fn bytes(&self) -> [u8; 256] {
         self.0
     }
 

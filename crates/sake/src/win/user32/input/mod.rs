@@ -227,7 +227,7 @@ impl Desktop {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> u64)]
-    fn take_serial(&mut self) -> u64 {
+    const fn take_serial(&mut self) -> u64 {
         self.serial = self.serial.wrapping_add(1);
         self.serial
     }
@@ -553,7 +553,7 @@ fn key(user: &mut User, process: ProcessId, env: &mut Env<'_>, vk: Vk, scan: Sca
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Param)]
-fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
+const fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
     Param::Pos(WindowPos { hwnd, after: 0, rect, flags })
 }
 

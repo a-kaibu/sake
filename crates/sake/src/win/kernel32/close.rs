@@ -50,7 +50,7 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
                 Object::Semaphore(object) => ctx.env().kernel.release_object(process, object)?,
                 Object::Mutex(key) => crate::win::kernel32::mutex::close(ctx, key)?,
                 Object::Thread(id) => {
-                    let last = ctx.parts().1.records.close(id).ok_or(state("スレッドのハンドルの数"))?;
+                    let last = ctx.parts().1.records.close(id).or(Err(state("スレッドのハンドルの数")))?;
                     needs::release_exit(ctx, last)?;
                 }
             }

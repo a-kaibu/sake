@@ -147,6 +147,45 @@ mod node {
         assert_eq!(number(&fresh.metrics, "live_blocks"), 0);
     }
 
+    /// 一つのプロセスに node/sake.mjs の写しが二つあっても (性能のゲートの前後の比較は変更前のリポジトリの
+    /// sake.mjs も読み込む)、交互に作った freshBlocks のバイト列は全て違い、どれも Wasm の module として読める。
+    /// 写しごとに番号を数えると、変更前が変更後と同じバイト列を読み込み V8 の機械語を使い回して、変更前だけが
+    /// 速く測れる (前後の比較が変更の無い PR でも 1.15 を超えた)。
+    #[test]
+    fn two_copies_of_the_node_host_never_make_the_same_fresh_bytes() {
+        let host = repository().join("node/sake.mjs");
+        let script = r#"
+const [url] = process.argv.slice(1);
+const { Sake: A } = await import(url + "?copy=a");
+const { Sake: B } = await import(url + "?copy=b");
+if (A === B) throw new Error("写しが一つしか読み込まれていない");
+const empty = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+const seen = new Set();
+for (let round = 0; round < 64; round++) {
+  for (const Host of [A, B]) {
+    const out = Host.prototype.fresh.call({}, empty);
+    new WebAssembly.Module(out);
+    const key = Buffer.from(out).toString("hex");
+    if (seen.has(key)) throw new Error(`同じバイト列: ${key}`);
+    seen.add(key);
+  }
+}
+process.stdout.write(`${seen.size}
+`);
+"#;
+        let output = Command::new("node")
+            .args(["--input-type=module", "-e", script])
+            .arg(url(&host))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "128");
+    }
+
+    fn url(path: &Path) -> String {
+        format!("file://{}", path.display())
+    }
+
     /// 同じ Sake で翻訳した実行を繰り返しても、実行が終わるたびに module は全て JavaScript に
     /// 返り、次の実行は空いた番号を使い直す (V8 の module の数は実行の数につれて増えない)。
     #[test]
@@ -202,6 +241,53 @@ mod node {
             assert_eq!(number(&ran.metrics, "live_blocks"), 0);
             assert_eq!(number(&ran.metrics, "linked_slots"), 0);
         }
+    }
+
+    /// 周ごとに、ブロック B が別の頁のブロック C の即値を `cl` に書き換えて C へ移る。C は前の周でつないで
+    /// あるので、書き込みでつなぎを外さないと C の古い翻訳へ移る (B の頁は変わらないので B は止まらない)。
+    /// V8 のブロックでも参照実行器と同じ和 (1 + 2 + … + 20) で終わる。
+    ///
+    /// ```text
+    /// +0:       mov ecx, 20
+    /// +5:       xor edx, edx
+    /// +7:       B: mov [C+2], cl
+    /// +13:      jmp C
+    /// +0x1000:  C: add edx, imm8
+    /// +0x1003:  dec ecx
+    /// +0x1004:  jnz B
+    /// +0x100A:  mov eax, edx        ; 終了コード
+    /// ```
+    #[test]
+    fn a_store_into_a_linked_block_on_another_page_runs_its_new_instruction() {
+        let dir = guests("rewrite");
+        let entry = sake_testkit::synth::BASE + 0x1000;
+        let c = entry + 0x1000;
+        let rel = |at: u32, len: u32, to: u32| to.wrapping_sub(entry + at + len).to_le_bytes();
+        let mut code = vec![0xB9, 20, 0, 0, 0, 0x31, 0xD2, 0x88, 0x0D];
+        code.extend((c + 2).to_le_bytes());
+        code.push(0xE9);
+        code.extend(rel(13, 5, c));
+        code.resize(0x1000, 0xCC);
+        code.extend([0x83, 0xC2, 0x00, 0x49, 0x0F, 0x85]);
+        code.extend(rel(0x1004, 6, entry + 7));
+        code.extend([0x89, 0xD0]);
+        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(&code)).unwrap();
+        let translated = run(&dir, "rewrite.exe", false);
+        let reference = run(&dir, "rewrite.exe", true);
+        assert_eq!((translated.code, reference.code), (Some(210), Some(210)));
+        assert!(number(&translated.metrics, "translated") > 0, "輪が翻訳されていない");
+    }
+
+    /// 全てのブロックを baseline で訳しても (演算は sake_node.wasm の演算の口を呼び、掛け算と割り算の二語目は
+    /// 受け口の jit_high が覚えた値で答える)、計算のゲストは参照実行器と同じ出力・終了コード・命令の数で終わる。
+    #[test]
+    fn baseline_v8_blocks_match_the_reference() {
+        let dir = guests("baseline");
+        let baseline = run_args(&dir, "compute.exe", false, &["--baseline"]);
+        let reference = run(&dir, "compute.exe", true);
+        assert_eq!((baseline.code, &baseline.stdout), (reference.code, &reference.stdout));
+        assert_eq!(number(&baseline.metrics, "steps"), number(&reference.metrics, "steps"));
+        assert!(number(&baseline.metrics, "helper_calls") > 1000, "演算の口を通っていない");
     }
 
     #[test]

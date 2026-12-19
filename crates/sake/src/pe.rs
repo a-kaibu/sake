@@ -254,7 +254,7 @@ fn name_str_at(contents: &[u8], rva: u32) -> Result<&str, PeError> {
     let tail = contents.get(host_len(rva)..).ok_or(bad)?;
     let len = tail.iter().take(MAX_NAME.saturating_add(1)).position(|byte| *byte == 0).ok_or(bad)?;
     let text = tail.get(..len).ok_or(bad)?;
-    if text.is_empty() || !text.iter().all(|byte| byte.is_ascii_graphic()) {
+    if text.is_empty() || !text.iter().all(u8::is_ascii_graphic) {
         return Err(bad);
     }
     core::str::from_utf8(text).map_err(|_| bad)
@@ -327,7 +327,7 @@ fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
 ///
 /// 篩型で絞らない: 特性はどの値でも (ビットを読むだけ)
 #[flux_rs::spec(fn(u32) -> Prot)]
-fn section_prot(characteristics: u32) -> Prot {
+const fn section_prot(characteristics: u32) -> Prot {
     Prot::NONE
         .with_if(Access::Read, characteristics & 0x4000_0000 != 0)
         .with_if(Access::Write, characteristics & 0x8000_0000 != 0)

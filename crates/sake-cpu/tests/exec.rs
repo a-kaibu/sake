@@ -5,7 +5,7 @@
 // 補助の関数も試験の一部として、試験に許した書き方 (unwrap・添字) を使う。
 #[cfg(test)]
 mod contract {
-use sake_cpu::exec::{Access, Bus, Cause, Exit, Gate, MemFault, run, step};
+use sake_cpu::exec::{Access, BlockLimit, Bus, Cause, Exit, Gate, MemFault, decode_at, run, step, step_decoded};
 use sake_cpu::inst::Trap;
 use sake_cpu::alu::DivideError;
 use sake_cpu::{Cpu, Reg};
@@ -14,6 +14,7 @@ use sake_cpu::{Cpu, Reg};
 struct Ram {
     bytes: Vec<u8>,
     stores: usize,
+    fetches: usize,
 }
 
 const BASE: u32 = 0x1000;
@@ -24,10 +25,10 @@ impl Ram {
     fn new(code: &[u8]) -> Ram {
         let mut bytes = vec![0; usize::try_from(END - BASE).unwrap()];
         bytes[..code.len()].copy_from_slice(code);
-        Ram { bytes, stores: 0 }
+        Ram { bytes, stores: 0, fetches: 0 }
     }
 
-    fn range(&self, addr: u32, len: usize, access: Access) -> Result<core::ops::Range<usize>, MemFault> {
+    fn range(addr: u32, len: usize, access: Access) -> Result<core::ops::Range<usize>, MemFault> {
         let fault = |at: u32, cause| MemFault { addr: at, access, cause };
         let len32 = u32::try_from(len).unwrap();
         let Some(last) = addr.checked_add(len32.saturating_sub(1)) else { return Err(fault(addr, Cause::NotPresent)) };
@@ -52,19 +53,20 @@ impl Ram {
 
 impl Bus for Ram {
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let range = self.range(addr, out.len(), Access::Read)?;
+        let range = Self::range(addr, out.len(), Access::Read)?;
         out.copy_from_slice(&self.bytes[range]);
         Ok(())
     }
 
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let range = self.range(addr, out.len(), Access::Execute)?;
+        self.fetches += 1;
+        let range = Self::range(addr, out.len(), Access::Execute)?;
         out.copy_from_slice(&self.bytes[range]);
         Ok(())
     }
 
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        let range = self.range(addr, data.len(), Access::Write)?;
+        let range = Self::range(addr, data.len(), Access::Write)?;
         self.bytes[range].copy_from_slice(data);
         self.stores += 1;
         Ok(())
@@ -99,6 +101,46 @@ fn pop_into_memory_addressed_by_esp_uses_the_incremented_esp() {
     step(&mut cpu, &mut ram).unwrap();
     assert_eq!(cpu.reg(Reg::Esp), 0x1FFC);
     assert_eq!(ram.u32_at(0x1FFC), 0xAABB_CCDD);
+}
+
+/// ブロックの命令の数の上限は 1 から 64 までの数を持ち、その数の命令で届く。
+#[test]
+fn a_block_limit_is_reached_at_its_count() {
+    assert_eq!((BlockLimit::new(0), BlockLimit::new(65)), (None, None));
+    assert_eq!((BlockLimit::ONE.get(), BlockLimit::MAX.get()), (1, 64));
+    for count in 1..=64 {
+        let limit = BlockLimit::new(count).unwrap();
+        assert_eq!(limit.get(), count);
+        assert!(!limit.reached(count - 1), "{count} の上限が {} 命令で届いた", count - 1);
+        assert!(limit.reached(count) && limit.reached(count + 1), "{count} の上限が {count} 命令で届かない");
+    }
+}
+
+/// 解読してから実行する道 (区切りを調べる参照実行器) は、step と同じ結果で、命令を読み直さない。今の EIP で
+/// 解読したのでなければ読み直す。
+#[test]
+fn a_decoded_step_matches_the_plain_step() {
+    // push 0x11223344; pop eax; push eax (読み出し専用でない所); 読めない番地への call; 未定義の命令 (ud2)
+    let code = [0x68, 0x44, 0x33, 0x22, 0x11, 0x58, 0x50, 0xFF, 0x15, 0, 0, 0, 0, 0x0F, 0x0B];
+    let (mut plain_ram, mut decoded_ram) = (Ram::new(&code), Ram::new(&code));
+    let (mut plain, mut decoded) = (fresh(), fresh());
+    for _ in 0..5 {
+        let expected = step(&mut plain, &mut plain_ram);
+        let before = decoded_ram.fetches;
+        let at = decode_at(&mut decoded_ram, decoded.eip);
+        let fetched = decoded_ram.fetches - before;
+        let got = step_decoded(&mut decoded, &mut decoded_ram, at);
+        assert_eq!((got, decoded), (expected, plain));
+        assert_eq!(decoded_ram.bytes, plain_ram.bytes);
+        // 読み直さない: 解読の読み出しの後に命令を読まない。
+        assert_eq!(decoded_ram.fetches - before, fetched, "{:#x}", decoded.eip);
+    }
+    // 別の番地で解読したものを渡すと、今の EIP で読み直す。
+    let (mut ram, mut cpu) = (Ram::new(&code), fresh());
+    let elsewhere = decode_at(&mut ram, BASE + 5);
+    let mut reference = (Ram::new(&code), fresh());
+    assert_eq!(step_decoded(&mut cpu, &mut ram, elsewhere), step(&mut reference.1, &mut reference.0));
+    assert_eq!(cpu, reference.1);
 }
 
 #[test]
@@ -279,6 +321,29 @@ fn x87_waits_raise_the_pending_float_error() {
                     assert!(got.is_ok(), "{code:02x?} 隠し {masks:#x} フラグ {flags:#x}: {got:?}");
                 }
             }
+        }
+    }
+}
+
+/// 比べる命令の NaN: FCOM・FCOMI は静かな NaN でも無効な演算 (IE) を立て、FUCOM・FUCOMI は立てない。
+/// どれも順序が無い (C3・C2・C0 または ZF・PF・CF が全て 1)。
+#[test]
+fn ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not() {
+    use sake_cpu::f80::F80;
+    let quiet = F80 { significand: 0xC000_0000_0000_0000, sign_exponent: 0x7FFF };
+    // FCOM ST(1)、FUCOM ST(1)、FCOMI ST, ST(1)、FUCOMI ST, ST(1)。
+    let programs: [(&[u8], bool, bool); 4] = [(&[0xD8, 0xD1], true, false), (&[0xDD, 0xE1], false, false), (&[0xDB, 0xF1], true, true), (&[0xDB, 0xE9], false, true)];
+    for (code, signals, eflags) in programs {
+        let mut ram = Ram::new(code);
+        let mut cpu = fresh();
+        cpu.fpu.push(F80::ONE);
+        cpu.fpu.push(quiet);
+        step(&mut cpu, &mut ram).unwrap();
+        assert_eq!(cpu.fpu.status() & 1 != 0, signals, "{code:02x?}");
+        if eflags {
+            assert_eq!(cpu.flags.bits() & 0x45, 0x45, "{code:02x?}");
+        } else {
+            assert_eq!(cpu.fpu.status() & 0x4500, 0x4500, "{code:02x?}");
         }
     }
 }

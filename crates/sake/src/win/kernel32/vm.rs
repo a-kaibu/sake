@@ -384,7 +384,7 @@ impl Pages {
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
-    fn len(self) -> u32 {
+    const fn len(self) -> u32 {
         self.end.wrapping_sub(self.first)
     }
 
@@ -497,7 +497,7 @@ pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: O
     /// - 後: システムの範囲の読み書きできる一ページ。場所が無ければその資源
     /// - 変える: env
     /// - 失敗: 変えうる env — 確保の途中で止まる
-    pub(in crate::win) fn system_page(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
+    pub(in crate::win) fn system_page(&self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
         self.system_block(env, PAGE)
     }
 
@@ -509,9 +509,9 @@ pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: O
     /// - 変える: env
     /// - 失敗: 変えうる env — 確保の途中で止まる
     ///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Self, &mut Env, u32) -> Result<Result<Va, Resource>, End>)]
-pub(in crate::win) fn system_block(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, u32) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn system_block(&self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
         let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_SPAN)).ok_or(state("環境の範囲"))?;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let Some(addr) = env.kernel.find_free(self.core.process, u64::from(len), page, within)? else {
@@ -732,7 +732,7 @@ pub(in crate::win) fn system_block(&mut self, env: &mut Env<'_>, len: u32) -> Re
     /// - 後: `pages` を確定して `prot` にする。確定済みのページは内容を保ったまま権限だけ変える
     /// - 変える: env
     /// - 失敗: 変えうる env — 確定したページを戻す途中で止まる
-    fn commit_pages(&mut self, env: &mut Env<'_>, pages: Pages, prot: Prot) -> Result<Result<(), kome::Resource>, End> {
+    fn commit_pages(&self, env: &mut Env<'_>, pages: Pages, prot: Prot) -> Result<Result<(), kome::Resource>, End> {
         let runs = self.runs(env, pages)?;
         let mut done: Vec<Pages> = Vec::new();
         for (run, committed) in runs {

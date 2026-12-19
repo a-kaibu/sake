@@ -59,7 +59,7 @@ enum Cell {
 ///
 /// 篩型で絞らない: 添字はどの値でも (届かなければ None)
 #[flux_rs::spec(fn(Va, u32) -> Option<Cell>)]
-fn cell(teb: Va, index: u32) -> Option<Cell> {
+const fn cell(teb: Va, index: u32) -> Option<Cell> {
     if index < DIRECT {
         Some(Cell::Direct(teb.wrapping_add(TEB_TLS_SLOTS.wrapping_add(index.wrapping_mul(4)))))
     } else if index < ALL {

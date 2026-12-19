@@ -27,7 +27,7 @@ pub(super) enum Next {
 ///
 /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 #[flux_rs::spec(fn(&mut Block, &mut ExceptionRecord, Disposition, u32) -> Next)]
-pub(super) fn after_exception(block: &mut Block, record: &mut ExceptionRecord, disposition: Disposition, next: u32) -> Next {
+pub(super) const fn after_exception(block: &mut Block, record: &mut ExceptionRecord, disposition: Disposition, next: u32) -> Next {
     if block.nested == block.current {
         record.flags &= !EXCEPTION_NESTED_CALL;
         block.nested = 0;
@@ -129,7 +129,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<u32, End>)]
-    pub(super) fn exception_list(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
+    pub(super) fn exception_list(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         abi::read_value::<u32>(self.core.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST)).or_fault()?.map_err(|_| state("スレッド環境を読めない"))
     }
@@ -144,7 +144,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
-    pub(super) fn set_exception_list(&mut self, env: &mut Env<'_>, thread: ThreadId, head: u32) -> Result<(), End> {
+    pub(super) fn set_exception_list(&self, env: &mut Env<'_>, thread: ThreadId, head: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST), head).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
     }
@@ -159,7 +159,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(u32, u32), End>)]
-    pub(super) fn stack_limits(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
+    pub(super) fn stack_limits(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let read = abi::read_value::<[u8; 8]>(self.core.process, env, Va::new(teb.wrapping_add(TEB_STACK_BASE).get())).or_fault()?.map_err(|_| state("スレッド環境を読めない"))?;
         let [b0, b1, b2, b3, l0, l1, l2, l3] = read;
@@ -177,7 +177,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, (u32, u32)) -> Result<Option<[u32; 3]>, End>)]
-    pub(super) fn registration(&mut self, env: &mut Env<'_>, reg: u32, limits: (u32, u32)) -> Result<Option<[u32; 3]>, End> {
+    pub(super) fn registration(&self, env: &mut Env<'_>, reg: u32, limits: (u32, u32)) -> Result<Option<[u32; 3]>, End> {
         let (limit, base) = limits;
         if !on_stack(reg, limit, base) {
             return Ok(None);
@@ -205,12 +205,12 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, (u32, u32)) -> Result<bool, End>)]
-    pub(super) fn valid_handler(&mut self, env: &mut Env<'_>, handler: u32, limits: (u32, u32)) -> Result<bool, End> {
+    pub(super) fn valid_handler(&self, env: &mut Env<'_>, handler: u32, limits: (u32, u32)) -> Result<bool, End> {
         let (limit, base) = limits;
         if (limit..base).contains(&handler) {
             return Ok(false);
         }
-        if self.nested_of(handler).is_some() || handler == self.bottom_gate() {
+        if Self::nested_of(handler).is_some() || handler == Self::bottom_gate() {
             return Ok(true);
         }
         if !self.image_allows(handler) {
@@ -231,7 +231,7 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, u32, &Block, u32) -> Result<(), End>)]
-    pub(super) fn save_block(&mut self, env: &mut Env<'_>, at: u32, block: &Block, flags: u32) -> Result<(), End> {
+    pub(super) fn save_block(&self, env: &mut Env<'_>, at: u32, block: &Block, flags: u32) -> Result<(), End> {
         let pieces: [(u32, &[u8]); 2] = [(block.record.wrapping_add(4), &flags.to_le_bytes()), (at, &block.bytes(at))];
         abi::write_pieces(self.core.process, env, &pieces).or_fault()?.map_err(|_| state("配送の状態へ書けない"))
     }
@@ -264,11 +264,11 @@ impl Windows {
                 }
             };
             block.current = reg;
-            if handler == self.bottom_gate() {
+            if handler == Self::bottom_gate() {
                 self.save_block(env, at, &block, record.flags)?;
                 return self.bottom(env, thread, at, block);
             }
-            let Some(nested) = self.nested_of(handler) else {
+            let Some(nested) = Self::nested_of(handler) else {
                 self.save_block(env, at, &block, record.flags)?;
                 return self.call_handler(env, thread, at, block, handler, Nested::Exception);
             };
@@ -332,9 +332,9 @@ impl Windows {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, &mut Block, Nested, u32) -> Result<(), End>)]
-    pub(super) fn push_nested(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &mut Block, nested: Nested, establisher: u32) -> Result<(), End> {
+    pub(super) fn push_nested(&self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &mut Block, nested: Nested, establisher: u32) -> Result<(), End> {
         let head = self.exception_list(env, thread)?;
-        block.frame = [head, self.nested_gate(nested), establisher];
+        block.frame = [head, Self::nested_gate(nested), establisher];
         self.set_exception_list(env, thread, at.wrapping_add(BLOCK_FRAME))
     }
 
@@ -355,7 +355,7 @@ impl Windows {
         block.stage = Stage::Handler;
         let establisher = block.current;
         self.push_nested(env, thread, at, &mut block, nested, establisher)?;
-        let args = [self.exception_return_gate(), block.record, block.current, block.context, at.wrapping_add(BLOCK_DISPATCHER)];
+        let args = [Self::exception_return_gate(), block.record, block.current, block.context, at.wrapping_add(BLOCK_DISPATCHER)];
         self.enter_guest(env, thread, at, &block, handler, &args)
     }
 

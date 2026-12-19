@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn masks_pack_and_unpack_each_channel() {
-        assert_eq!(Masks::RGB565.pack(240, 18, 90), (30 << 11) | (4 << 5) | 11);
+        assert_eq!(Masks::RGB565.pack(240, 18, 90), (30 << 11) | (4 << 5) | 0x0B);
         assert_eq!(Masks::RGB555.pack(255, 255, 255), 0x7FFF);
         assert_eq!(Masks::RGB888.pack(0x12, 0x34, 0x56), 0x0012_3456);
         assert_eq!(Masks::RGB565.unpack(0xFFFF, Widen::Repeat), [255, 255, 255]);

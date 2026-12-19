@@ -34,7 +34,7 @@ pub(super) fn x87(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
 ///
 /// # 契約
 /// - 後: reg の欄 `reg` が演算なら `src` を相手とする演算、比べる命令 (2・3) なら `src` と比べ、3 なら一つ下ろす命令
-fn arith_or_compare(reg: RegBits, src: Operand) -> X87 {
+const fn arith_or_compare(reg: RegBits, src: Operand) -> X87 {
     match Arith::from_bits(reg) {
         Some(op) => X87::Arith { op, src },
         None => X87::Compare { src, pops: reg % 2, unordered: false },
@@ -100,8 +100,8 @@ fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
     let store = |pop| X87::Store { dst: st, pop, truncate: false };
     let move_if = |cond| X87::MoveIf { cond, src: i };
     Ok(match (opcode, reg) {
-        (0xD8, 2) | (0xDC, 2) => compare(0, false),
-        (0xD8, 3) | (0xDC, 3) | (0xDE, 2) => compare(1, false),
+        (0xD8 | 0xDC, 2) => compare(0, false),
+        (0xD8 | 0xDC, 3) | (0xDE, 2) => compare(1, false),
         (0xD8, _) => match Arith::from_bits(reg) {
             Some(op) => X87::Arith { op, src: st },
             None => return Err(DecodeError::Invalid),
@@ -114,9 +114,9 @@ fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
             },
         },
         (0xD9, 0) => X87::Load(st),
-        (0xD9, 1) | (0xDD, 1) | (0xDF, 1) => X87::Exchange(i),
+        (0xD9 | 0xDD | 0xDF, 1) => X87::Exchange(i),
         (0xD9, 3) => X87::StorePopQuiet(i),
-        (0xDF, 2 | 3) => store(true),
+        (0xDF, 2 | 3) | (0xDD, 3) => store(true),
         (0xD9, _) => d9(reg, i)?,
         (0xDA, 0) => move_if(MoveIf::Below),
         (0xDA, 1) => move_if(MoveIf::Equal),
@@ -137,7 +137,6 @@ fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
         (0xDB, 6) => X87::CompareFlags { src: i, pop: false, unordered: false },
         (0xDD, 0) => X87::Free { reg: i, pop: false },
         (0xDD, 2) => store(false),
-        (0xDD, 3) => store(true),
         (0xDD, 4) => compare(0, true),
         (0xDD, 5) => compare(1, true),
         (0xDF, 0) => X87::Free { reg: i, pop: true },
@@ -155,7 +154,7 @@ fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
 /// - 拒む: 予約の番号は `Invalid`
 /// - 後: D9 のレジスタの形のうち reg の欄が 2 と 4 から 7 の命令 (ModRM の下位 3 ビット `i` が決める)
 #[flux_rs::spec(fn(reg: u8{v: v < 8 && v != 0 && v != 1 && v != 3}, i: RegBits) -> Result<X87, DecodeError>)]
-fn d9(reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
+const fn d9(reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
     Ok(match (reg, i) {
         (2, 0) => X87::Nop,
         (4, 0) => X87::Unary(Unary::Negate),

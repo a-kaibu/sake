@@ -11,7 +11,7 @@ const STEP: i64 = 2_145_012_689;
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i64, i64) -> i64)]
-fn multiply(value: i64, gain: i64) -> i64 {
+const fn multiply(value: i64, gain: i64) -> i64 {
     value.saturating_mul(gain).saturating_add(ONE / 2) >> 31
 }
 
@@ -21,7 +21,7 @@ fn multiply(value: i64, gain: i64) -> i64 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i32) -> i64)]
-fn gain(db: i32) -> i64 {
+const fn gain(db: i32) -> i64 {
     if db <= -10_000 {
         return 0;
     }

@@ -233,7 +233,7 @@ fn with_program<R>(exe: &Path, use_it: impl FnOnce(Program<'_>) -> Result<R, Exi
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
         Command::Run { exe, root, steps, speakers, code_page, compat, record, bench } => with_program(&exe, |program| {
-            let root = root.unwrap_or_else(|| exe.parent().map(PathBuf::from).unwrap_or_default());
+            let root = root.unwrap_or_else(|| exe.parent().map_or_default(PathBuf::from));
             let host = if bench { NativeHost::new(root).with_bench() } else { NativeHost::new(root) };
             let mut options = Options::default();
             if let Some(steps) = steps {

@@ -5,6 +5,7 @@
 //! 中へ配って 0 にしないと終わりの状態に残る。フラグを書かない形 (lea) に置き換えた列と、終わりの状態を
 //! 作る計算の大きさを比べる。同じなら、書き直されたフラグの計算は残っていない。
 
+use sake_cpu::exec::BlockLimit;
 use sake_ssa::ir::{Block, Node, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
@@ -16,7 +17,7 @@ fn simplified(code: &[u8]) -> Block {
     let mut ram = Ram::new(false);
     ram.bytes[..code.len()].copy_from_slice(code);
     ram.bytes[code.len()] = 0xF4;
-    simplify(&lift(&mut ram, CODE, None))
+    simplify(&lift(&mut ram, CODE, None, BlockLimit::MAX))
 }
 
 /// 値 `roots` を作る値の数。

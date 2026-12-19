@@ -10,7 +10,6 @@ pub(crate) const FUZZ_MANIFEST: &str = "fuzz/Cargo.toml";
 /// 変異試験の設定。
 pub(crate) const MUTANTS: &str = ".cargo/mutants.toml";
 /// 変異させる製品のコード。
-const PRODUCTS: [&str; 4] = ["crates/sake-cpu/src/**/*.rs", "crates/sake/src/**/*.rs", "crates/sake-wasm/src/**/*.rs", "crates/sake-ssa/src/**/*.rs"];
 /// 週次のジョブが走らせる段。
 const STEPS: [&str; 3] = ["run: scripts/ci/fuzz.sh ${{ matrix.target }}", "run: scripts/ci/mutants.sh ${{ matrix.shard }}", "run: scripts/ci/weekly-report.sh"];
 /// 変異試験の一つの shard。
@@ -34,6 +33,9 @@ fn targets(manifest: &str) -> Vec<(String, String, usize)> {
     }
     found
 }
+
+/// wasm32 でだけ作る製品の crate (中身は `#[cfg(target_family = "wasm")]`)。
+const WASM_ONLY: [&str; 1] = ["crates/sake-node/src/"];
 
 /// 週次のジョブが fuzz の全ての対象と変異試験を走らせ、結果を Issue にする。
 pub fn weekly_checks(repo: &Repo, report: &mut Report) {
@@ -67,9 +69,15 @@ pub fn weekly_checks(repo: &Repo, report: &mut Report) {
     }
     shard_manifest(repo, report);
     let mutants = repo.text(MUTANTS);
-    for product in PRODUCTS {
-        if !mutants.lines().any(|line| line.starts_with("examine_globs = ") && line.contains(&format!("\"{product}\""))) {
-            report.add(MUTANTS, 1, format!("変異試験が {product} を変異させない (examine_globs)"));
+    // 製品の crate (契約を求める範囲と同じ) は全て変異させる。wasm32 でだけ作る crate は除く: ネイティブの
+    // ビルドに中身が入らず、試験は前もって作った wasm を動かすので、cargo-mutants の変異が試験に届かない。
+    for prefix in crate::contract::SCOPE {
+        let product = format!("{prefix}**/*.rs");
+        let examined = mutants.lines().any(|line| line.starts_with("examine_globs = ") && line.contains(&format!("\"{product}\"")));
+        let wasm_only = WASM_ONLY.contains(&prefix);
+        if examined == wasm_only {
+            let why = if wasm_only { "wasm32 でだけ作る crate を変異させる (変異が試験に届かず、全て生き残る)" } else { "変異させない" };
+            report.add(MUTANTS, 1, format!("変異試験が {product} を{why} (examine_globs)"));
         }
     }
 }
@@ -106,12 +114,13 @@ fn shard_manifest(repo: &Repo, report: &mut Report) {
 }
 
 /// 自己試験: 週次のジョブの対象・報告・予定・変異試験の範囲を一つずつ崩す。
-pub(crate) const BREAKS: [fn(&mut Repo); 7] = [
+pub(crate) const BREAKS: [fn(&mut Repo); 8] = [
     |repo| repo.edit(WEEKLY, |text| text.replace("target: [decode, pe, gate]", "target: [decode, gate]")),
     |repo| repo.append(FUZZ_MANIFEST, "[[bin]]\nname = \"extra\"\npath = \"fuzz_targets/extra.rs\""),
     |repo| repo.edit(WEEKLY, |text| text.replace("run: scripts/ci/weekly-report.sh", "run: true")),
     |repo| repo.edit(WEEKLY, |text| text.replace("  schedule:\n", "  push:\n")),
-    |repo| repo.edit(MUTANTS, |text| text.replace(", \"crates/sake/src/**/*.rs\"", "")),
+    |repo| repo.edit(MUTANTS, |text| text.replace("\"crates/sake-guestmem/src/**/*.rs\", ", "")),
+    |repo| repo.edit(MUTANTS, |text| text.replace("\"crates/sake-jit/src/**/*.rs\", ", "\"crates/sake-jit/src/**/*.rs\", \"crates/sake-node/src/**/*.rs\", ")),
     |repo| repo.edit(WEEKLY, |text| text.replace(&["weekly-report.sh rep", "orts 16"].concat(), "weekly-report.sh reports 15")),
     |repo| repo.edit("scripts/ci/weekly-report.sh", |text| text.replace(&["[ -z \"$miss", "ing\" ] && "].concat(), "")),
 ];

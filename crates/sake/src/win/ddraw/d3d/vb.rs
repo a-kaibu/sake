@@ -213,10 +213,10 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let transformed = xyz_transform(ctx, api, device, bytes, src_fvf, op & D3DVOP_LIGHT != 0)?;
     let dev = device7(ctx.dll(), api, device)?;
     let viewport = dev.viewport;
-    let vpx = u16::try_from(viewport.first().copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
-    let vpy = u16::try_from(viewport.get(1).copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
-    let vpw = u16::try_from(viewport.get(2).copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
-    let vph = u16::try_from(viewport.get(3).copied().unwrap_or(0)).map(f32::from).unwrap_or(0.0);
+    let vpx = u16::try_from(viewport.first().copied().unwrap_or(0)).map_or(0.0, f32::from);
+    let vpy = u16::try_from(viewport.get(1).copied().unwrap_or(0)).map_or(0.0, f32::from);
+    let vpw = u16::try_from(viewport.get(2).copied().unwrap_or(0)).map_or(0.0, f32::from);
+    let vph = u16::try_from(viewport.get(3).copied().unwrap_or(0)).map_or(0.0, f32::from);
     let minz = f32::from_bits(viewport.get(4).copied().unwrap_or(0));
     let maxz = f32::from_bits(viewport.get(5).copied().unwrap_or(0x3f80_0000));
     // 実機の出力は 2^-20 だけ上へずれる (d3d7pv.golden — 8→8+2^-20、0→2^-20、-2→-2+2^-20)。
@@ -243,7 +243,7 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
     let src_stride_words = usize::try_from(src_stride.checked_div(4).unwrap_or(1)).unwrap_or(1);
     let dst_stride_words = usize::try_from(dst_stride.checked_div(4).unwrap_or(1)).unwrap_or(1);
     let (dst_diffuse, dst_specular, dst_uv) = vertex_slots(dst_fvf);
-    let tex_pairs = usize::try_from(dst_fvf.checked_shr(8).unwrap_or(0) & 0x0f).unwrap_or(0);
+    let tex_pairs = crate::guest::host_len(dst_fvf.checked_shr(8).unwrap_or(0) & 0x0f);
     for (index, vertex) in processed.iter().enumerate() {
         let at = dst_idx.checked_add(u32::try_from(index).map_err(|_| state("頂点の番号"))?).ok_or(state("頂点の番号"))?;
         if at >= dst_numverts {
@@ -290,7 +290,7 @@ fn process_vertices_core(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, args: 
                 }
             }
         }
-        let mut bytes = Vec::with_capacity(usize::try_from(dst_stride).unwrap_or(0));
+        let mut bytes = Vec::with_capacity(crate::guest::host_len(dst_stride));
         for word in words {
             bytes.extend_from_slice(&word.to_le_bytes());
         }

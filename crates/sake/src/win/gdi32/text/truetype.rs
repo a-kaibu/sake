@@ -150,7 +150,7 @@ pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
         None => z.px(line_gap.max(0)),
     };
     let box_width = i64::from(font.head_box.2).checked_sub(i64::from(font.head_box.0))?;
-    let bold = if z.bold { 1 } else { 0 };
+    let bold = i64::from(z.bold);
     // 平均の幅: OS/2 の xAvgCharWidth。0 ならフォントの矩形の半分。OS/2 が無ければ 3 分の 2。
     let ave = match font.os2 {
         Some(os2) if os2.avg != 0 => z.px(i64::from(os2.avg)),
@@ -220,7 +220,7 @@ pub fn abc(font: &Ttf, logical: &Font, cp: u32) -> Option<(i64, i64, i64)> {
     };
     let a = ceil_div(l.checked_sub(32)?, 64);
     let right = floor_div(r.checked_add(32)?, 64);
-    let bold = if z.bold { 1 } else { 0 };
+    let bold = i64::from(z.bold);
     let b = right.checked_sub(a)?.max(1).checked_add(bold)?;
     Some((a, b, w.checked_sub(a)?.checked_sub(b)?))
 }
@@ -394,7 +394,8 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
                 continue;
             }
             // 最小と最大の交点
-            let (mut lo, mut hi) = if let (Some(&l), Some(&h)) = (crossings.first(), crossings.first()) { (l, h) } else { continue };
+            let Some(&first) = crossings.first() else { continue };
+            let (mut lo, mut hi) = (first, first);
             for &c in crossings.iter().skip(1) {
                 if c.0.wrapping_mul(lo.1) < lo.0.wrapping_mul(c.1) {
                     lo = c;
@@ -411,7 +412,7 @@ fn slanted(z: &Sized, rs: &[(i64, i64, i64, i64)], k: i64) -> Option<std::collec
             if jj128 < i128::from(i64::MIN) || jj128 > i128::from(i64::MAX) {
                 continue;
             }
-            let jj = if let Ok(j) = i64::try_from(jj128) { j } else { continue };
+            let Ok(jj) = i64::try_from(jj128) else { continue };
             // hi <= 64 jj + 96 か (両方の交点が同じ線分に入るか)
             let rhs = i128::from(64i64.wrapping_mul(jj).wrapping_add(96));
             if hi.0 > rhs.wrapping_mul(hi.1) {
@@ -503,7 +504,7 @@ pub struct Outline {
 /// ビットマップは上から下の行で、行は DWORD に揃える。黒い箱は行が上がりと下がりの範囲に収まる部分。
 ///
 /// # 契約
-/// - 拒む: 大きさの決まらないフォント、走査変換できないグリフ、行が全部範囲の外なら `None`
+/// - 拒む: 大きさの決まらないフォント、走査変換できないグリフ、行が全部範囲の外、ビットマップの大きさがあふれるなら `None`
 /// - 後: 測った規則の答え @test(sake::guests gdifont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -534,18 +535,18 @@ pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     if r0 > r1 {
         return None;
     }
-    let w = x1.wrapping_sub(x0).wrapping_add(1);
-    let stride = w.wrapping_add(31).wrapping_div(32).wrapping_mul(4);
-    let rows = y1.wrapping_sub(y0).wrapping_add(1);
-    let mut bytes = vec![0u8; usize::try_from(stride.wrapping_mul(rows)).unwrap_or(0)];
+    // 画素は (x0..=x1, y0..=y1) の中なので、幅・行・位置はどれも 0 以上。あふれる大きさは字形にしない。
+    let w = x1.checked_sub(x0)?.checked_add(1)?;
+    let stride = w.checked_add(31)?.checked_div(32)?.checked_mul(4)?;
+    let rows = y1.checked_sub(y0)?.checked_add(1)?;
+    let mut bytes = vec![0u8; usize::try_from(stride.checked_mul(rows)?).ok()?];
     for &(i, j) in v.keys() {
-        let at = usize::try_from(y1.wrapping_sub(j).wrapping_mul(stride)).unwrap_or(0);
-        let bit = i.wrapping_sub(x0);
-        let slot = at.wrapping_add(usize::try_from(bit.wrapping_div(8)).unwrap_or(0));
-        if let Some(b) = bytes.get_mut(slot) {
-            *b |= 0x80u8.wrapping_shr(u32::try_from(bit.wrapping_rem(8)).unwrap_or(0));
-        }
+        let at = usize::try_from(y1.checked_sub(j)?.checked_mul(stride)?).ok()?;
+        let bit = i.checked_sub(x0)?;
+        let slot = at.checked_add(usize::try_from(bit.checked_div(8)?).ok()?)?;
+        let b = bytes.get_mut(slot)?;
+        *b |= 0x80u8.checked_shr(u32::try_from(bit.checked_rem(8)?).ok()?)?;
     }
-    let black_h = r1.wrapping_sub(r0).wrapping_add(1);
+    let black_h = r1.checked_sub(r0)?.checked_add(1)?;
     Some(Outline { need: bytes.len(), bx: w, by: black_h, ox: x0, oy: r1.wrapping_add(1), inc, bits: bytes })
 }

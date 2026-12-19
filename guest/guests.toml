@@ -285,6 +285,11 @@ about = "GDI のテキストの計測まわりのゲスト (`guest/gditext.c`)�
 golden = true
 
 [[guest]]
+name = "gditextzero"
+about = "標準フォントを選んだメモリ DC の長さ 0 の TextOutA (`guest/gditextzero.c`)。"
+golden = true
+
+[[guest]]
 name = "compute"
 about = "計算の縦断シナリオのゲスト (`guest/compute.c`。性能のゲートの代表)。"
 golden = true
@@ -603,6 +608,11 @@ golden = true
 exit = 3221225615
 
 [[guest]]
+name = "x87wrap"
+about = "隠していない x87 の上位桁あふれ・下位桁あふれが行き先に指数をずらした値を書くゲスト (`guest/x87wrap.c`)。"
+golden = true
+
+[[guest]]
 name = "seh"
 about = "構造化例外の配送の縦断シナリオのゲスト (`guest/seh.c`)。"
 golden = true
@@ -666,6 +676,12 @@ safeseh = false
 name = "vquery"
 about = "メモリの領域を問うゲスト (`guest/vquery.c`)。"
 golden = true
+
+[[guest]]
+name = "decommitread"
+about = "確定を戻した頁を、何度も読んだ関数で読むゲスト (`guest/decommitread.c`)。"
+golden = true
+exit = 3221225477
 
 [[guest]]
 name = "globalmem"

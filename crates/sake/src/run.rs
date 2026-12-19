@@ -179,7 +179,7 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(FloatPending) -> u32)]
-fn float_status(pending: FloatPending) -> u32 {
+const fn float_status(pending: FloatPending) -> u32 {
     let unmasked = pending.unmasked;
     if unmasked.contains(Exceptions::INVALID) && pending.stack_fault {
         return STATUS_FLOAT_STACK_CHECK;
@@ -211,7 +211,7 @@ fn float_status(pending: FloatPending) -> u32 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(Exceptions) -> u32)]
-fn simd_status(unmasked: Exceptions) -> u32 {
+const fn simd_status(unmasked: Exceptions) -> u32 {
     let before = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
     if unmasked.bits() & before.bits() == 0 { STATUS_FLOAT_MULTIPLE_FAULTS } else { STATUS_FLOAT_MULTIPLE_TRAPS }
 }
@@ -256,8 +256,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         };
         let mut host = host;
         let mut executor = executor;
-        executor.begin();
-        let region = executor.region();
+        let region = executor.begin();
         let instance = host.begin();
         let (mut kernel, keeper) = match Kernel::new(instance, options.limits) {
             Ok(made) => made,
@@ -404,14 +403,14 @@ impl<H: Host, X: Executor> Runtime<H, X> {
 
     /// # 契約
     /// - 後: 包んだホスト
-    pub(crate) fn host(&self) -> &H {
+    pub(crate) const fn host(&self) -> &H {
         &self.host
     }
 
     /// # 契約
     /// - 後: 包んだホストを書き換えられる形で貸す
     /// - 変える: self.host
-    pub(crate) fn host_mut(&mut self) -> &mut H {
+    pub(crate) const fn host_mut(&mut self) -> &mut H {
         &mut self.host
     }
 

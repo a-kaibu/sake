@@ -122,7 +122,7 @@ pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, c
     let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
     let size = buffer.bytes;
     let mut found = Vec::new();
-    for index in 0..usize::try_from(count).unwrap_or(0) {
+    for index in 0..crate::guest::host_len(count) {
         let at = index.saturating_mul(8);
         let offset = super::api::u32_at(&bytes, at);
         let event = super::api::u32_at(&bytes, at.saturating_add(4));
@@ -195,7 +195,7 @@ pub(super) fn scan_seek(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, from: u32, t
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, u32, u32, bool) -> Option<u32>)]
-pub(super) fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Option<u32> {
+pub(super) const fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Option<u32> {
     let start = if looping && from == size { 0 } else { from };
     if offset > start {
         Some(offset.saturating_sub(start))
@@ -398,7 +398,7 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
 /// - 変える: win, env
 /// - 失敗: 変えうる win, env — 合図した後で止まる
 pub(crate) fn service(win: &mut Windows, env: &mut Env<'_>, thread: kome::ThreadId) -> Result<Reply, End> {
-    let eip = win.wave_service_gate();
+    let eip = crate::win::Windows::wave_service_gate();
     serve_notify(&mut Ctx::new(win, env, At { thread, eip }))
 }
 

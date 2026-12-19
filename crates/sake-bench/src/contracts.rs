@@ -9,7 +9,6 @@
 //! 両方で同じなので消える)。破れた契約は、規則・場面・観測・期待・再現の手順を一行の JSON で返す
 //! ([`Verdict::json`])。docs/perf.md に一覧と使い方。
 
-use std::fmt::Write as _;
 
 use sake_meter::profile::Names;
 use sake_meter::{Frame, Phase};
@@ -120,11 +119,11 @@ impl Verdict {
         let holds = self.holds();
         let shown: Vec<&Check> = if holds { self.checks.iter().collect() } else { self.broken().collect() };
         let mut out = String::new();
-        let _ = write!(out, "{{\"rule\":{},\"case\":{},\"result\":\"{}\",\"about\":{}", quote(self.contract.rule), quote(self.contract.case), if holds { "ok" } else { "contract_violation" }, quote(self.contract.about));
+        out.push_str(&format!("{{\"rule\":{},\"case\":{},\"result\":\"{}\",\"about\":{}", quote(self.contract.rule), quote(self.contract.case), if holds { "ok" } else { "contract_violation" }, quote(self.contract.about)));
         let fields = |out: &mut String, key: &str, value: &dyn Fn(&Check) -> String| {
-            let _ = write!(out, ",\"{key}\":{{");
+            out.push_str(&format!(",\"{key}\":{{"));
             for (index, check) in shown.iter().enumerate() {
-                let _ = write!(out, "{}{}:{}", if index == 0 { "" } else { "," }, quote(&check.name), value(check));
+                out.push_str(&format!("{}{}:{}", if index == 0 { "" } else { "," }, quote(&check.name), value(check)));
             }
             out.push('}');
         };
@@ -132,7 +131,7 @@ impl Verdict {
         fields(&mut out, "expected", &|check| quote(&check.expect.text()));
         let scenarios: Vec<String> = self.contract.scenarios.iter().map(|name| quote(name)).collect();
         let reproduce: Vec<String> = self.contract.scenarios.iter().map(|name| format!("target/release/sake bench --no-instructions --only {name}")).collect();
-        let _ = write!(out, ",\"evidence\":{{\"scenarios\":[{}],\"reproduce\":{}}}}}", scenarios.join(","), quote(&reproduce.join(" && ")));
+        out.push_str(&format!(",\"evidence\":{{\"scenarios\":[{}],\"reproduce\":{}}}}}", scenarios.join(","), quote(&reproduce.join(" && "))));
         out
     }
 }
@@ -148,7 +147,7 @@ fn quote(text: &str) -> String {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
             c if u32::from(c) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", u32::from(c));
+                out.push_str(&format!("\\u{:04x}", u32::from(c)));
             }
             c => out.push(c),
         }

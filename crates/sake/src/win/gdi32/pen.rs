@@ -59,7 +59,7 @@ impl Pen {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(u32, i32, u32) -> Option<Pen>)]
-    pub fn made(style: u32, width: i32, color: u32) -> Option<Pen> {
+    pub const fn made(style: u32, width: i32, color: u32) -> Option<Self> {
         let kind = style & !PS_GEOMETRIC;
         if kind > MEASURED_STYLE {
             return None;

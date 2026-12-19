@@ -204,7 +204,7 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
     /// 篩型で絞らない: 上限は任意の値 (0 なら全て捨てて数える)
     #[must_use]
     #[flux_rs::spec(fn(Self, usize) -> Recorder<C, A>)]
-    pub fn with_max_events(mut self, max_events: usize) -> Recorder<C, A> {
+    pub const fn with_max_events(mut self, max_events: usize) -> Self {
         self.max_events = max_events;
         self
     }

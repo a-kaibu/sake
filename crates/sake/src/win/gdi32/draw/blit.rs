@@ -299,7 +299,7 @@ pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, so
     let bounds = Area { left, top, right: right.checked_add(1).ok_or(state("走査の矩形"))?, bottom: bottom.checked_add(1).ok_or(state("走査の矩形"))? };
     for part in target.clip.intersect(bounds).areas() {
         let part = *part;
-        paint(ctx, &target.pixels, part, |x, y, _old| {
+        paint(ctx, &target.pixels, part, |x, y, old| {
             let dx = i64::from(x).checked_sub(x0).ok_or(state("画素の位置"))?;
             let dy = i64::from(y).checked_sub(y0).ok_or(state("画素の位置"))?;
             let unum = dx.checked_mul(d).and_then(|xd| b.checked_mul(dy).and_then(|bd| xd.checked_sub(bd))).and_then(|v| v.checked_mul(scale)).ok_or(state("写像の分子"))?;
@@ -307,10 +307,10 @@ pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, so
             let su = floor_div(unum, det);
             let sv = floor_div(vnum, det);
             if su < 0 || su >= sw || sv < 0 || sv >= sh {
-                return Ok(_old);
+                return Ok(old);
             }
             let index = usize::try_from(sv).ok().and_then(|row| row.checked_mul(usize::try_from(sw).ok()?)).and_then(|base| base.checked_add(usize::try_from(su).ok()?));
-            let pixel = index.and_then(|index| pixels.get(index).copied()).unwrap_or(_old);
+            let pixel = index.and_then(|index| pixels.get(index).copied()).unwrap_or(old);
             Ok(pixel)
         })?;
     }

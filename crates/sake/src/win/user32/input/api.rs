@@ -435,7 +435,7 @@ enum RawInput {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn([u32; 7]) -> RawInput)]
-fn raw_input(words: [u32; 7]) -> RawInput {
+const fn raw_input(words: [u32; 7]) -> RawInput {
     let [kind, first, second, third, fourth, fifth, _sixth] = words;
     match kind {
         INPUT_KEYBOARD => {

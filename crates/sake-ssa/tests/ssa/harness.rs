@@ -1,5 +1,6 @@
 //! 試験の道具: メモリ、乱数、持ち上げる命令の列、参照実行器との比べ方、z3。
 
+use sake_cpu::exec::BlockLimit;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
@@ -21,7 +22,7 @@ fn instruction(rng: &mut Rng, at: u32, last: bool) -> (Vec<u8>, bool) {
         let Ok(inst) = decode(&bytes, at) else { continue };
         bytes.truncate(usize::from(inst.len));
         // 持ち上げる命令かを、その命令だけを読めるメモリでの持ち上げそのもので決める。
-        if lift(&mut Code { base: at, bytes: &bytes }, at, None).steps.len() == 1 && (last || !branches(inst.op)) {
+        if lift(&mut Code { base: at, bytes: &bytes }, at, None, BlockLimit::MAX).steps.len() == 1 && (last || !branches(inst.op)) {
             return (bytes, branches(inst.op));
         }
     }

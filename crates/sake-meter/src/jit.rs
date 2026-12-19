@@ -152,7 +152,7 @@ pub struct Stats {
     pub translated: u64,
     /// 世代が変わって捨てたブロックの数。
     pub invalidated: u64,
-    /// 上限に届いて表を空にした回数。
+    /// 上限に届いてブロックを追い出した回数 (追い出した数ではなく、空きを作った回数)。
     pub flushes: u64,
     /// 最適化の段で作り直したブロックの数。
     pub optimized: u64,
@@ -215,7 +215,7 @@ impl Fallbacks {
     /// # 契約
     /// - 後: `why` の欄だけが一つ増える (u64 の上限で止まる) @test(sake-wasm::differential cold::fallbacks_count_each_reason_once)
     /// - 変える: self.cold, self.inside, self.short, self.unplaced
-    pub fn add(&mut self, why: Fallback) {
+    pub const fn add(&mut self, why: Fallback) {
         let count = match why {
             Fallback::Cold => &mut self.cold,
             Fallback::Unplaced => &mut self.unplaced,

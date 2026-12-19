@@ -138,7 +138,7 @@ fn pixels_of(surface: &Surface, api: &'static str) -> Result<u32, End> {
 /// # 契約
 /// - 後: 共有する画素があれば真
 /// - 失敗: 何も変えない
-fn overlaps(a: Rect, b: Rect) -> bool {
+const fn overlaps(a: Rect, b: Rect) -> bool {
     a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
 
@@ -587,7 +587,6 @@ fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Tr
         return Err(unsupported(API, DdrawCase::FramedWindowClipperToPrimary));
     }
     let client = window.client;
-    let client = Rect { left: client.left, top: client.top, right: client.right, bottom: client.bottom };
     let layout = window.layout().ok_or(state("ウィンドウの面の大きさ"))?;
     let (width, height) = (transfer.to.width().ok_or(state("転送先の幅"))?, transfer.to.height().ok_or(state("転送先の高さ"))?);
     let whole = Plane::packed(width, height, Format::Rgb32).ok_or(state("転送先の大きさ"))?;
@@ -1083,8 +1082,10 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
     if !is_z {
         return Err(unsupported(API, DdrawCase::AttachNonDepth));
     }
+    // 深度の面の参照を増やせることと貼り付ける先が面であることを確かめてから、貼り付けて参照を増やす (拒むときは何も変えない)。
+    let refs = retained(ctx.dll(), API, attached)?;
     surface_mut(ctx.dll_mut(), API, this)?.zbuf = Some(attached);
-    let _ = retain(ctx, API, attached);
+    set_refs(ctx.dll_mut(), attached, refs);
     Ok(Reply::Return(DD_OK))
 }
 
@@ -1210,7 +1211,7 @@ pub(super) fn get_flip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (u32,
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> Quad)]
-fn quad_of(entry: u32) -> Quad {
+const fn quad_of(entry: u32) -> Quad {
     let [red, green, blue, flags] = entry.to_le_bytes();
     Quad { blue, green, red, reserved: flags }
 }

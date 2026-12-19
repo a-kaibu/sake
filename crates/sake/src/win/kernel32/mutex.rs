@@ -62,7 +62,7 @@ impl Mutex {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> u32)]
-    fn take(&mut self, me: u32) -> u32 {
+    const fn take(&mut self, me: u32) -> u32 {
         self.owner = Some(me);
         self.recursion = 1;
         if core::mem::replace(&mut self.abandoned, false) { WAIT_ABANDONED } else { WAIT_OBJECT_0 }
@@ -118,10 +118,7 @@ fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32
     }
     let owner = if owned != 0 { Some(caller(ctx, ctx.thread())?) } else { None };
     let spec = SignalSpec::new(SignalMode::Consume, 1).starting_at(u64::from(owner.is_none()));
-    let signal = match or_limit(ctx.env().kernel.create_object(process, spec))? {
-        Ok(signal) => signal,
-        Err(_) => return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0),
-    };
+    let Ok(signal) = or_limit(ctx.env().kernel.create_object(process, spec))? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, 0) };
     let key = MutexKey(ctx.dll().mutexes.next);
     let Some(next) = ctx.dll().mutexes.next.checked_add(1) else {
         ctx.env().kernel.release_object(process, signal)?;

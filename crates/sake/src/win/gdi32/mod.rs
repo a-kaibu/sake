@@ -205,7 +205,7 @@ impl DcState {
     /// - 変える: なし
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     #[must_use]
-    pub fn without_clips(&self) -> DcState {
+    pub const fn without_clips(&self) -> Self {
         DcState { surface: self.surface, brush: self.brush, viewport: self.viewport, window: self.window, clip: None, system: None, palette: self.palette, pen: self.pen, attributes: self.attributes, font: self.font }
     }
 
@@ -277,7 +277,9 @@ pub enum Object {
     Region(Region),
 }
 
-/// ペンかフォントが消されたか。DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
+/// ペンかフォントが消されたか。
+///
+/// DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
 /// (GetObjectType は 1)、もう一度の DeleteObject は FALSE (選ぶのをやめた後も同じ)。DeleteObject したフォントは選んで
 /// いてもいなくても GetObjectType が 6 のまま残り、選べない (guest/fontselect.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -494,7 +496,7 @@ impl Gdi {
     /// # 契約
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
-    pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
+    pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
         Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
     }
 
@@ -664,6 +666,7 @@ impl Gdi {
     /// # 契約
     /// - 拒む: なし
     /// - 後: ペンなら中身。違うものか無ければ `None` @test(sake::guests gdiline::the_default_host_matches_windows)
+    #[must_use]
     pub fn pen(&self, handle: Hgdi) -> Option<Pen> {
         match self.objects.get(&handle) {
             Some(Object::Pen(pen, _)) => Some(*pen),

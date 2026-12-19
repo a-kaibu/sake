@@ -357,3 +357,19 @@ fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, En
         (None, _) => Err(unsupported(API, User32Case::UnreadableWritableMemory)),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{CodePage, Mapping, map};
+
+    /// 日本語の設定の OemToCharA・CharToOemA は、932 の一バイトの文字 (ASCII と半角カナ 0xA1..=0xDF) を測った
+    /// 932 の表で読んで同じバイトへ戻す。先頭のバイト (0x81) は写さない。
+    #[test]
+    fn japanese_single_bytes_go_through_the_932_table() {
+        for byte in (0x20..=0x7E_u8).chain(0xA1..=0xDF) {
+            assert_eq!(map(CodePage::Japanese, Mapping::ToChar, byte), Some(byte), "{byte:#04x}");
+            assert_eq!(map(CodePage::Japanese, Mapping::ToOem, byte), Some(byte), "{byte:#04x}");
+        }
+        assert_eq!(map(CodePage::Japanese, Mapping::ToChar, 0x81), None);
+    }
+}

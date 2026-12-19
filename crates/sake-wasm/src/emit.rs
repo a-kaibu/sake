@@ -27,6 +27,7 @@ use crate::head::Head;
 
 use std::collections::BTreeMap;
 
+use sake_cpu::exec::BlockLimit;
 use sake_cpu::inst::{AddrSize, Inst, MemRef, Seg};
 use sake_cpu::{Flags, Part, Reg, RegRef, Width};
 use wasm_encoder::{
@@ -672,8 +673,8 @@ pub enum Tiering {
 /// 翻訳の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TargetProfile {
-    /// 一つのブロックの命令の数の上限。
-    pub block_limit: u16,
+    /// 一つのブロックの命令の数の上限。参照実行器の区切り・baseline・最適化の段の全てがこの値を使う。
+    pub block_limit: BlockLimit,
     /// どの段で翻訳するか。
     pub tiering: Tiering,
     /// 翻訳する前に、ブロックの入口へ参照実行器で何回入るか (0 なら初めて入るときに翻訳する)。
@@ -686,14 +687,14 @@ impl TargetProfile {
     /// baseline: ゲストのメモリの 1・2・4 バイトのアクセスは速い経路の表で引き ([`crate::fast`])、
     /// 外れたら import の関数で読み書きする。演算は import の意味定義を呼ぶ。Wasm の機能は MVP と
     /// 複数の値の結果 (multi-value)、複数の記憶 (multi-memory)、参照型と末尾呼び出し (つなぎ) を使う。
-    pub const BASELINE: TargetProfile = TargetProfile { block_limit: 64, tiering: Tiering::Baseline, translate_after: 0 };
+    pub const BASELINE: TargetProfile = TargetProfile { block_limit: BlockLimit::MAX, tiering: Tiering::Baseline, translate_after: 0 };
 
     /// 入口へ `COLD_RUNS` 回入るまで参照実行器で走らせ、それを超えた入口を最適化の段で翻訳する。
-    pub const OPTIMIZING: TargetProfile = TargetProfile { block_limit: 64, tiering: Tiering::Direct, translate_after: COLD_RUNS };
+    pub const OPTIMIZING: TargetProfile = TargetProfile { block_limit: BlockLimit::MAX, tiering: Tiering::Direct, translate_after: COLD_RUNS };
 
     /// 初めて入るときから最適化の段で翻訳する (意味の差分の試験で、最適化の段を必ず通すため。持ち上げない・
     /// 作れないブロックは [`Tiering::Direct`] のとおり baseline になる)。
-    pub const OPTIMIZED_AT_ONCE: TargetProfile = TargetProfile { block_limit: 64, tiering: Tiering::Direct, translate_after: 0 };
+    pub const OPTIMIZED_AT_ONCE: TargetProfile = TargetProfile { block_limit: BlockLimit::MAX, tiering: Tiering::Direct, translate_after: 0 };
 }
 
 /// 翻訳した命令の列 (`eip`、命令) から module を作る。`end` はブロックの後の EIP。

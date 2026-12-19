@@ -32,7 +32,7 @@ pub(super) enum Service {
 pub(super) fn spawn_service(ctx: &mut Ctx<'_, '_, Winmm>, service: Service, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
     let (win, env) = ctx.whole();
     let gate = match service {
-        Service::Wave => win.wave_service_gate(),
+        Service::Wave => crate::win::Windows::wave_service_gate(),
         Service::Timer => win.gate_address(GateTarget::TimerService).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?,
     };
     win.start_service(env, gate, parameter)

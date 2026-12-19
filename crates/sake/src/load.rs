@@ -13,7 +13,7 @@ use crate::win::{Env, USER_FIRST, USER_LAST};
 
 /// # 契約
 /// - 後: 内部の状態の誤り `what` で実行を止める `End`
-fn state(what: &'static str) -> End {
+const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
 }
 

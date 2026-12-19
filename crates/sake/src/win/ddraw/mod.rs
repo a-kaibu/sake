@@ -144,7 +144,7 @@ pub(crate) struct VertexBuffer7 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, u32) -> u32)]
-pub(crate) fn texstate_default(stage: u32, state: u32) -> u32 {
+pub(crate) const fn texstate_default(stage: u32, state: u32) -> u32 {
     match state {
         1 | 4 => {
             if stage == 0 {
@@ -154,9 +154,7 @@ pub(crate) fn texstate_default(stage: u32, state: u32) -> u32 {
             }
         }
         2 | 5 => 2,
-        3 | 6 => 1,
-        12..=14 => 1,
-        16..=18 => 1,
+        3 | 6 | 12..=14 | 16..=18 => 1,
         _ => 0,
     }
 }
@@ -291,7 +289,7 @@ impl Surface {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, Option<(u32, u32)>) -> Option<(u32, u32)>)]
-    pub(crate) fn take_backing(&mut self, backing: Option<(u32, u32)>) -> Option<(u32, u32)> {
+    pub(crate) const fn take_backing(&mut self, backing: Option<(u32, u32)>) -> Option<(u32, u32)> {
         let old = self.backing();
         if let Some((pixels, reserved)) = backing {
             self.role = match self.role {
@@ -313,7 +311,7 @@ impl Surface {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self) -> u32)]
-    pub(crate) fn caps(&self) -> u32 {
+    pub(crate) const fn caps(&self) -> u32 {
         let base = match self.role {
             Role::Primary | Role::PrimaryChain { .. } => DDSCAPS_LOCALVIDMEM | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY | DDSCAPS_PRIMARYSURFACE,
             Role::Offscreen { video: false, .. } => DDSCAPS_SYSTEMMEMORY | DDSCAPS_OFFSCREENPLAIN,

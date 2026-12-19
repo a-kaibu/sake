@@ -1,4 +1,4 @@
-// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench] [--fresh-blocks] [--first <実行ファイル> <命令の数>]
+// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--baseline] [--speakers none] [--repeat N] [--steps N] [--bench] [--fresh-blocks] [--first <実行ファイル> <命令の数>]
 //
 // ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
 // 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
@@ -13,10 +13,12 @@ import { Sake } from "./sake.mjs";
 
 const [wasm, exe, root, ...rest] = process.argv.slice(2);
 if (wasm === undefined || exe === undefined || root === undefined) {
-  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--repeat N] [--steps N] [--bench] [--fresh-blocks] [--first <実行ファイル> <命令の数>]\n");
+  process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--baseline] [--speakers none] [--repeat N] [--steps N] [--bench] [--fresh-blocks] [--first <実行ファイル> <命令の数>]\n");
   process.exit(2);
 }
 const translate = !rest.includes("--reference");
+// --baseline は全てのブロックを baseline で訳す (演算の import と受け口の jit_high を通る)。
+const baseline = rest.includes("--baseline");
 // --fresh-blocks はブロックの module のバイト列を毎回違える (sake.mjs の freshBlocks)。
 const sake = new Sake(root, { profile: Boolean(process.env.SAKE_METRICS), freshBlocks: rest.includes("--fresh-blocks") });
 await sake.load(wasm);
@@ -30,8 +32,8 @@ if (rest.includes("--first")) {
   const at = rest.indexOf("--first");
   sake.run(fs.readFileSync(rest[at + 1]), { translate, speakers, stepLimit: BigInt(rest[at + 2]) });
 }
-let result = sake.run(image, { translate, speakers, stepLimit, bench });
-for (let more = 1; more < repeat; more += 1) result = sake.run(image, { translate, speakers, stepLimit, bench });
+let result = sake.run(image, { translate, baseline, speakers, stepLimit, bench });
+for (let more = 1; more < repeat; more += 1) result = sake.run(image, { translate, baseline, speakers, stepLimit, bench });
 if (process.env.SAKE_METRICS) {
   const milliseconds = (nanos) => Number(nanos) / 1e6;
   const metrics = {

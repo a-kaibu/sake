@@ -1,5 +1,6 @@
 //! 翻訳の検証: 簡約の前後のブロックが同値であることを z3 で確かめる。
 
+use sake_cpu::exec::BlockLimit;
 use sake_cpu::{Flags, Width};
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::ir::{Bin, Block, Effect, Node, State, Step, Stop, Un, Value, Wide};
@@ -25,7 +26,7 @@ fn simplify_is_equivalent_on_random_blocks() {
     let pairs: Vec<(String, Block, Block)> = (0..100u64)
         .map(|seed| {
             let case = case(seed.wrapping_add(10_000), 1usize.wrapping_add(usize::try_from(seed % 16).unwrap()));
-            let block = lift(&mut case.ram.clone(), CODE, None);
+            let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
             let simple = simplify(&block);
             (format!("種 {seed}"), block, simple)
         })
@@ -40,7 +41,7 @@ fn simplify_and_dedupe_are_equivalent_on_sse_blocks() {
     let mut deduped = Vec::new();
     for seed in 0..100u64 {
         let case = sse_case(seed.wrapping_add(50_000), 1usize.wrapping_add(usize::try_from(seed % 10).unwrap()));
-        let block = lift(&mut case.ram.clone(), CODE, None);
+        let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
         let simple = simplify(&block);
         deduped.push((format!("種 {seed}"), simple.clone(), dedupe_loads(&simple)));
         simplified.push((format!("種 {seed}"), block, simple));
@@ -96,7 +97,7 @@ fn outcome_finds_a_wrong_sse_transformation_in_shard_7() {
 /// 種 `seeds` の SSE のブロックで、四つの崩し方が全て現れ、全て見つかる。
 fn wrong_sse_transformations_are_found(seeds: core::ops::Range<u64>) {
     use sake_ssa::ir::Float;
-    let kinds = wrong_transformations_are_found(seeds, |seed| simplify(&lift(&mut sse_case(seed.wrapping_add(60_000), 6).ram, CODE, None)), |block, found| {
+    let kinds = wrong_transformations_are_found(seeds, |seed| simplify(&lift(&mut sse_case(seed.wrapping_add(60_000), 6).ram, CODE, None, BlockLimit::MAX)), |block, found| {
         let reachable = block.effects.iter().position(|effect| matches!(effect, Effect::Trap { .. })).unwrap_or(block.effects.len());
         let find = |wanted: fn(&Effect) -> bool| block.effects.iter().take(reachable).position(wanted);
         let mut push = |what: &'static str, changed: Block| {
@@ -199,7 +200,7 @@ fn guest_blocks() -> Vec<(String, Block)> {
         let end = text.base.checked_add(u32::try_from(text.bytes.len()).unwrap()).unwrap();
         let mut at = text.base;
         while at < end {
-            let block = lift(&mut text, at, None);
+            let block = lift(&mut text, at, None, BlockLimit::MAX);
             // 次のブロックは、このブロックの後の命令 (持ち上げなかった命令は飛ばす) から。
             let mut next = at;
             for _ in 0..block.steps.len().max(1) {
@@ -246,7 +247,7 @@ fn dedupe_loads_is_equivalent_on_stack_blocks() {
     let pairs: Vec<(String, Block, Block)> = (0..150u64)
         .map(|seed| {
             let case = stack_case(seed.wrapping_add(30_000));
-            let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
+            let block = simplify(&lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX));
             let deduped = dedupe_loads(&block);
             (format!("種 {seed}"), block, deduped)
         })
@@ -279,7 +280,7 @@ fn outcome_finds_a_wrong_transformation_in_shard_3() {
 
 /// 種 `seeds` のスタックを使うブロックで、三つの崩し方が全て現れ、全て見つかる。
 fn wrong_memory_transformations_are_found(seeds: core::ops::Range<u64>) {
-    let kinds = wrong_transformations_are_found(seeds, |seed| simplify(&lift(&mut stack_case(seed.wrapping_add(40_000)).ram, CODE, None)), |block, found| {
+    let kinds = wrong_transformations_are_found(seeds, |seed| simplify(&lift(&mut stack_case(seed.wrapping_add(40_000)).ram, CODE, None, BlockLimit::MAX)), |block, found| {
         // 最初の読み出しの値を 0 にする (読み出しの作用は残す)。
         if let Some(at) = block.nodes.iter().position(|node| matches!(node, Node::Load(_))) {
             let mut constant = block.clone();
@@ -388,7 +389,7 @@ fn smt_finds_a_wrong_transformation() {
     let mut queries = Vec::new();
     for seed in 0..60u64 {
         let case = case(seed.wrapping_add(20_000), 6);
-        let block = lift(&mut case.ram.clone(), CODE, None);
+        let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
         let mut wrong = simplify(&block);
         let last = wrong.steps.len().checked_sub(1).unwrap();
         let flags = wrong.steps[last].after.flags;

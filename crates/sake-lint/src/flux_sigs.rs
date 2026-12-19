@@ -7,6 +7,8 @@
 //! 関数の名前は、自由な関数は `名前`、固有の impl は `型::名前`、trait の impl は `<型 as Trait>::名前`、
 //! trait の宣言は `Trait::名前`、関数の中の関数は `外::名前`。試験 (`#[test]`、`cfg(test)`) と Kani の証明
 //! (`cfg(kani)`) は除く。
+//!
+//! 台帳は篩型を書く順 ([`Priority`]、レビュー 4db864a F08) の節に分ける。行はファイルが属す節に載り、上の節から減らす。
 
 use std::collections::BTreeSet;
 
@@ -27,6 +29,85 @@ fn is_flux_sig(attr: &syn::Attribute) -> bool {
 
 /// 整数の基本型。
 const INTEGERS: [&str; 12] = ["u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize"];
+
+/// 篩型を書く順。台帳 (docs/flux-pending.txt) はこの順の節 (見出しの行 [`Priority::heading`]) に分かれ、
+/// 関数の行はファイルが最初に当てはまる節に載る。間違えたときの害が大きい順 (レビュー 4db864a F08)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Priority {
+    /// ゲストのメモリの境界と番地の変換 (頁・線形メモリ・PE の配置・ホストとの境界)。
+    Memory,
+    /// CPU の状態と例外からの戻り (レジスタ・FPU・SSE・SEH・コールバックの出入り)。
+    CpuState,
+    /// GDI・COM・カーネルのオブジェクトの寿命 (ハンドルの表・参照の数)。
+    Lifetimes,
+    /// JIT の無効化と予算 (コードキャッシュ・鎖・段・SSA)。
+    Jit,
+    /// 残り。
+    Rest,
+}
+
+impl Priority {
+    /// 全ての節 (台帳の順)。
+    pub(crate) const ALL: [Priority; 5] = [Priority::Memory, Priority::CpuState, Priority::Lifetimes, Priority::Jit, Priority::Rest];
+
+    /// 台帳の節の見出しの行。
+    pub(crate) const fn heading(self) -> &'static str {
+        match self {
+            Priority::Memory => "# 1. ゲストのメモリの境界と番地の変換",
+            Priority::CpuState => "# 2. CPU の状態と例外からの戻り",
+            Priority::Lifetimes => "# 3. GDI・COM・カーネルのオブジェクトの寿命",
+            Priority::Jit => "# 4. JIT の無効化と予算",
+            Priority::Rest => "# 5. 残り",
+        }
+    }
+
+    /// 節に当たるファイルかディレクトリ (`/` で終わる)。`Rest` は他のどれにも当たらないもの。
+    const fn paths(self) -> &'static [&'static str] {
+        match self {
+            Priority::Memory => &[
+                "crates/sake/src/mem.rs",
+                "crates/sake/src/mem/",
+                "crates/sake/src/pe.rs",
+                "crates/sake/src/pe/",
+                "crates/sake/src/load.rs",
+                "crates/sake/src/win/env/",
+                "crates/sake/src/win/kernel32/vm.rs",
+                "crates/sake/src/win/kernel32/heap.rs",
+                "crates/sake/src/win/kernel32/memory.rs",
+                "crates/sake/src/win/kernel32/global.rs",
+                "crates/sake-wasm/src/abi.rs",
+                "crates/sake-wasm/src/fast.rs",
+                "crates/sake-wasmi/",
+                "crates/sake-node/src/imports.rs",
+                "crates/sake-node/src/exports.rs",
+            ],
+            Priority::CpuState => &[
+                "crates/sake-cpu/",
+                "crates/sake/src/win/kernel32/seh/",
+                "crates/sake/src/win/kernel32/exception.rs",
+                "crates/sake/src/win/callback.rs",
+                "crates/sake/src/win/threads.rs",
+            ],
+            Priority::Lifetimes => &[
+                "crates/sake/src/win/handles.rs",
+                "crates/sake/src/win/kernel32/",
+                "crates/sake/src/win/gdi32/",
+                "crates/sake/src/win/ole32/",
+                "crates/sake/src/win/oleaut32/",
+                "crates/sake/src/win/ddraw/",
+                "crates/sake/src/win/dsound/",
+            ],
+            Priority::Jit => &["crates/sake-wasm/", "crates/sake-ssa/"],
+            Priority::Rest => &[],
+        }
+    }
+
+    /// ファイルの節。
+    pub(crate) fn of(path: &str) -> Priority {
+        let hits = |prefix: &&str| if prefix.ends_with('/') { path.starts_with(prefix) } else { path == *prefix };
+        Priority::ALL.into_iter().find(|priority| priority.paths().iter().any(hits)).unwrap_or(Priority::Rest)
+    }
+}
 
 /// 関数の注釈の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +131,7 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
     }
     let Some(attr) = attrs.iter().find(|attr| is_flux_sig(attr)) else { return Signed::No };
     // 属性の括弧 (`#[..]`) は数えず、中身だけを読む。
-    let written = attr.meta.require_list().map(|list| list.tokens.to_string()).unwrap_or_default();
+    let written = attr.meta.require_list().map_or_default(|list| list.tokens.to_string());
     // 篩型の別名 (`#[flux_rs::alias(type RegBits = u8{v: v < 8})]` の `RegBits`) を引数や戻り値に書けば、
     // その値は別名の範囲に絞られる — 中身の `{..}` をここに写さなくても絞っている。
     let aliased = written.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| aliases.contains(word));
@@ -100,7 +181,7 @@ fn is_test_only(attrs: &[syn::Attribute]) -> bool {
 
 /// 道筋の最後の部分を、型の引数ごと空白なしで (`a::B<C>` なら `B<C>`)。
 fn last_segment(path: &syn::Path) -> String {
-    path.segments.last().map(|segment| quote::ToTokens::to_token_stream(segment).to_string().replace(' ', "")).unwrap_or_default()
+    path.segments.last().map_or_default(|segment| quote::ToTokens::to_token_stream(segment).to_string().replace(' ', ""))
 }
 
 /// impl の型の名前 (`a::B<C>` なら `B<C>`)。
@@ -211,25 +292,56 @@ pub(crate) fn functions<'a>(repo: &'a Repo, report: &mut Report) -> Vec<(&'a str
     all
 }
 
-/// 台帳の行 (ファイル、名前、行番号)。
+/// 台帳の行 (ファイル、名前、行番号)。節の見出しが順に並び、行はファイルの節の中で順に並ぶ。
 fn pending(repo: &Repo, report: &mut Report) -> Vec<(String, String, usize)> {
     let mut rows = Vec::new();
     let mut last = String::new();
+    let mut headings = Priority::ALL.into_iter().peekable();
+    let mut section: Option<Priority> = None;
     for (at, line) in (1..).zip(repo.text(PENDING).lines()) {
-        if line.starts_with('#') || line.is_empty() {
+        if line.is_empty() {
+            continue;
+        }
+        if line.starts_with('#') {
+            match headings.peek() {
+                Some(next) if next.heading() == line => {
+                    section = headings.next();
+                    last.clear();
+                }
+                _ => report.add(PENDING, at, format!("`{line}` は次の節の見出し ({:?}) でない", headings.peek().map(|next| next.heading()))),
+            }
             continue;
         }
         let Some((file, name)) = line.split_once('\t') else {
             report.add(PENDING, at, format!("`{line}` は「ファイル<TAB>関数の名前」でない"));
             continue;
         };
-        if line <= last.as_str() {
-            report.add(PENDING, at, format!("`{line}` が順でないか重なる (LC_ALL=C sort)"));
+        let wanted = Priority::of(file);
+        if section != Some(wanted) {
+            report.add(PENDING, at, format!("`{file}` は節「{}」に載せる (篩型を書く順)", wanted.heading()));
         }
-        last = line.to_owned();
+        if line <= last.as_str() {
+            report.add(PENDING, at, format!("`{line}` が節の中で順でないか重なる (LC_ALL=C sort)"));
+        }
+        line.clone_into(&mut last);
         rows.push((file.to_owned(), name.to_owned(), at));
     }
+    if let Some(missing) = headings.next() {
+        report.add(PENDING, 1, format!("台帳に節の見出し `{}` が無い", missing.heading()));
+    }
     rows
+}
+
+/// 節に書いたファイルとディレクトリが在る (名前を誤ると全ての行が「残り」へ落ちる)。
+fn priority_paths(repo: &Repo, report: &mut Report) {
+    for priority in Priority::ALL {
+        for path in priority.paths() {
+            let found = if path.ends_with('/') { repo.under(path, ".rs").next().is_some() } else { repo.has(path) };
+            if !found {
+                report.add(PENDING, 1, format!("篩型を書く順の「{}」の `{path}` が無い", priority.heading()));
+            }
+        }
+    }
 }
 
 /// 全ての関数が篩型の注釈を持つか、減る一方の台帳に載る。
@@ -237,6 +349,7 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
     if !repo.has(PENDING) {
         report.add(PENDING, 1, "篩型の注釈の無い関数の台帳が無い");
     }
+    priority_paths(repo, report);
     let rows = pending(repo, report);
     let listed: BTreeSet<(&str, &str)> = rows.iter().map(|(file, name, _)| (file.as_str(), name.as_str())).collect();
     let all = functions(repo, report);
@@ -278,9 +391,25 @@ fn stale_row(repo: &mut Repo) {
 fn dropped_row(repo: &mut Repo) {
     repo.edit(PENDING, |text| {
         let mut lines = text.lines().filter(|line| !line.starts_with('#') && !line.is_empty());
-        let first = lines.next().map(str::to_owned).unwrap_or_default();
+        let first = lines.next().map_or_default(str::to_owned);
         text.replacen(&format!("{first}\n"), "", 1)
     });
+}
+
+/// 自己試験: CPU の状態の行を残りの節へ移す。
+fn misplaced_row(repo: &mut Repo) {
+    repo.edit(PENDING, |text| {
+        let Some(row) = text.lines().find(|line| line.starts_with("crates/sake-cpu/")).map(str::to_owned) else { return text.to_owned() };
+        format!("{}{row}\n", text.replacen(&format!("{row}\n"), "", 1))
+    });
+}
+
+/// 自己試験: 節に書いたファイルが無くなる (台帳の行も一緒に消す)。
+fn missing_priority_path(repo: &mut Repo) {
+    const FILE: &str = "crates/sake/src/win/kernel32/exception.rs";
+    repo.remove(FILE);
+    repo.edit(PENDING, |text| text.lines().filter(|line| !line.starts_with(&format!("{FILE}\t"))).flat_map(|line| [line, "
+"]).collect());
 }
 
 /// 自己試験: 整数を何も絞らない注釈を書く。
@@ -289,7 +418,7 @@ fn bare_signature(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 4] = [unsigned_function, stale_row, dropped_row, bare_signature];
+pub(crate) const BREAKS: [fn(&mut Repo); 6] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

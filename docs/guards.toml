@@ -5,6 +5,9 @@
 # - replaces: 消した規則の名前 (今ある規則の名前は書けない)。
 # - keeps: 守る振る舞い。
 # - tests: 壊すと落ちる試験 (docs/tests.txt の名前)。
+# - functions: 守る振る舞いを実装する関数 (`ファイル 関数`、関数は cargo-mutants の名前の書き方)。週次の CI
+#   (scripts/ci/mutants.py guards) がその関数の全ての変異を当て、tests の binary が全て捕まえることを確かめる。
+#   生き残りは docs/mutants-missed.txt に載るものだけ許す。
 
 [[guard]]
 replaces = "caught-faults"
@@ -12,6 +15,10 @@ keeps = "例外を関数の中で捕まえる文字列の関数 (lstr*) は、�
 tests = [
     "sake::guests lstr::any_working_host_matches_windows",
     "sake::guests lstr::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/lstr.rs lstrcpy_a",
+    "crates/sake/src/win/kernel32/lstr.rs lstrlen_a",
 ]
 
 [[guard]]
@@ -21,6 +28,11 @@ tests = [
     "sake::guests curdir::any_working_host_matches_windows",
     "sake::guests curdir::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/kernel32/folders.rs set_current_directory_a",
+    "crates/sake/src/win/kernel32/path.rs resolve",
+    "crates/sake/src/win/kernel32/path.rs full_name",
+]
 
 [[guard]]
 replaces = "exe-name-ansi"
@@ -28,6 +40,10 @@ keeps = "実行ファイルの名前は ASCII でない文字も受け、GetModu
 tests = [
     "sake::guests exename::any_working_host_matches_windows",
     "sake::guests exename::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/process.rs get_module_file_name_a",
+    "crates/sake/src/win/kernel32/process.rs get_command_line_a",
 ]
 
 [[guard]]
@@ -39,6 +55,10 @@ tests = [
     "sake::guests heapcreate::any_working_host_matches_windows",
     "sake::guests heapcreate::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/kernel32/heap.rs check",
+    "crates/sake/src/win/kernel32/heap.rs get_process_heap",
+]
 
 [[guard]]
 replaces = "menu-remeasure"
@@ -49,6 +69,12 @@ tests = [
     "sake::guests setmenuerr::any_working_host_matches_windows",
     "sake::guests setmenuerr::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/menu/mod.rs Menus::unmeasured",
+    "crates/sake/src/win/user32/menu/state.rs set_menu_item_info_a",
+    "crates/sake/src/win/user32/menu/set.rs set_menu",
+    "crates/sake/src/win/user32/menu/set.rs draw_menu_bar",
+]
 
 [[guard]]
 replaces = "mutex-handles"
@@ -57,12 +83,19 @@ tests = [
     "sake::guests namedmutex::any_working_host_matches_windows",
     "sake::guests namedmutex::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/kernel32/objects.rs Objects::opened",
+    "crates/sake/src/win/kernel32/objects.rs Objects::closed",
+]
 
 [[guard]]
 replaces = "native-empty-root"
 keeps = "NativeHost::new は空の根 (名前だけの実行ファイルの親) を現在のディレクトリにする"
 tests = [
     "sake-host-native::native_host native_host::an_empty_root_is_the_current_directory",
+]
+functions = [
+    "crates/sake-host-native/src/lib.rs storage_root",
 ]
 
 [[guard]]
@@ -82,12 +115,19 @@ tests = [
     "sake::guests oncepopup::any_working_host_matches_windows",
     "sake::guests oncepopup::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/frame.rs MetricsOnce::first",
+    "crates/sake/src/win/user32/frame.rs metric_preparation",
+]
 
 [[guard]]
 replaces = "security-attributes"
 keeps = "SECURITY_ATTRIBUTES は win/security.rs の attributes で読んで記述子を拒んでから NULL と同じに扱う (CreateFileA・CreateFileW は確かめずに無視しない)"
 tests = [
     "sake::filesec filesec::a_security_descriptor_is_unsupported",
+]
+functions = [
+    "crates/sake/src/win/security.rs attributes",
 ]
 
 [[guard]]
@@ -97,6 +137,9 @@ tests = [
     "sake::guests windir::any_working_host_matches_windows",
     "sake::guests windir::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/kernel32/folders.rs system_directories",
+]
 
 [[guard]]
 replaces = "timecaps-range"
@@ -105,6 +148,9 @@ tests = [
     "sake::guests timecaps::any_working_host_matches_windows",
     "sake::guests timecaps::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/winmm/timer.rs time_get_dev_caps",
+]
 
 [[guard]]
 replaces = "wc-flags-read"
@@ -112,6 +158,9 @@ keeps = "WideCharToMultiByte のフラグは flags::read で読み、置き換�
 tests = [
     "sake::guests compcheck::any_working_host_matches_windows",
     "sake::guests compcheck::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/codepage/flags.rs WcFlags::best_fit",
 ]
 
 [[guard]]
@@ -122,6 +171,9 @@ tests = [
     "sake::guests translateaccel::the_default_host_matches_windows",
     "sake::translateaccel translateaccel::unmeasured_cases_stop",
 ]
+functions = [
+    "crates/sake/src/win/user32/accel.rs translate_accelerator_a",
+]
 
 [[guard]]
 replaces = "menu-grayed"
@@ -129,6 +181,9 @@ keeps = "灰色の項目は WM_COMMAND を送らず (Windows 実機)、測って
 tests = [
     "sake::guests translateaccel::the_default_host_matches_windows",
     "sake::translateaccel translateaccel::unmeasured_cases_stop",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/state.rs get_menu_state",
 ]
 
 [[guard]]
@@ -139,6 +194,9 @@ tests = [
     "sake::mcistring mcistring::device_type_names_are_unsupported",
     "sake::guests mcistring::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/winmm/mci.rs mci_send_string_a",
+]
 
 [[guard]]
 replaces = "accel-shared"
@@ -146,6 +204,10 @@ keeps = "資源のアクセラレータの表は (モジュール, 名前) ご�
 tests = [
     "sake::guests accel::any_working_host_matches_windows",
     "sake::guests accel::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/accel.rs load_accelerators_a",
+    "crates/sake/src/win/user32/accel.rs copy_accelerator_table_a",
 ]
 
 [[guard]]
@@ -157,6 +219,11 @@ tests = [
     "sake::guests track::any_working_host_matches_windows",
     "sake::guests track::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/input/capture.rs set_capture",
+    "crates/sake/src/win/user32/input/capture.rs release_capture",
+    "crates/sake/src/win/user32/input/mod.rs leave",
+]
 
 [[guard]]
 replaces = "ole-picture"
@@ -165,6 +232,9 @@ tests = [
     "sake::guests olepicture::any_working_host_matches_windows",
     "sake::guests olepicture::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/oleaut32/picture/mod.rs ole_load_picture",
+]
 
 [[guard]]
 replaces = "co-init-per-thread"
@@ -172,6 +242,10 @@ keeps = "COM の初期化の回数はスレッドごと: 初期化したスレ�
 tests = [
     "sake::guests coinit::any_working_host_matches_windows",
     "sake::guests coinit::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/ole32/coinit.rs co_initialize",
+    "crates/sake/src/win/ole32/coinit.rs co_uninitialize",
 ]
 
 [[guard]]
@@ -182,6 +256,10 @@ tests = [
     "sake::guests tickcount::the_default_host_matches_windows",
     "sake::tickcount64 native_clock_invariants_match_windows",
     "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap",
+]
+functions = [
+    "crates/sake/src/win/kernel32/clock.rs get_tick_count",
+    "crates/sake/src/win/kernel32/clock.rs get_tick_count64",
 ]
 
 [[guard]]
@@ -195,6 +273,11 @@ tests = [
     "sake::sjispath sjispath::shift_jis_names_decode_like_windows",
     "sake::sjispath sjispath::the_japanese_host_matches_japanese_windows",
 ]
+functions = [
+    "crates/sake/src/host/mod.rs fold_name",
+    "crates/sake/src/host/mod.rs HostPath::folded",
+    "crates/sake/src/win/kernel32/path.rs upper",
+]
 
 [[guard]]
 replaces = "api-args"
@@ -202,6 +285,9 @@ keeps = "関数の表の引数の数は処理の関数の引数の配列の長�
 tests = [
     "sake::guests createfont::any_working_host_matches_windows",
     "sake::guests createfont::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/ctx.rs args_of",
 ]
 
 [[guard]]
@@ -211,6 +297,9 @@ tests = [
     "sake::guests insertmenu::any_working_host_matches_windows",
     "sake::guests insertmenu::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/menu/insert.rs get_menu_string_a",
+]
 
 [[guard]]
 replaces = "measured-indices:wintext-preclear"
@@ -218,6 +307,9 @@ keeps = "GetWindowTextA はウィンドウを確かめる前に入れ物の先�
 tests = [
     "sake::guests wintext::any_working_host_matches_windows",
     "sake::guests wintext::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/wintext.rs get_window_text_a",
 ]
 
 [[guard]]
@@ -227,6 +319,9 @@ tests = [
     "sake::guests wintext::any_working_host_matches_windows",
     "sake::guests wintext::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/wintext.rs default_get_text",
+]
 
 [[guard]]
 replaces = "unwind-record"
@@ -234,6 +329,9 @@ keeps = "RtlUnwind は渡された記録のフラグへ巻き戻しの印を書�
 tests = [
     "sake::guests seh::any_working_host_matches_windows",
     "sake::guests seh::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/seh/unwind.rs rtl_unwind",
 ]
 
 [[guard]]
@@ -243,12 +341,18 @@ tests = [
     "sake::tls tls::any_working_host_matches_windows",
     "sake::guests tls::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/threads.rs Windows::thread_tls",
+]
 
 [[guard]]
 replaces = "measured-indices:first-use-observed"
 keeps = "関数の入口は、呼ぶ前に表の行の FirstUse で一度だけの準備の観測を進める (測っていない user32 の関数の後の最初の準備を断る)"
 tests = [
     "sake::onceadjust onceadjust::only_measured_user32_calls_may_come_before_the_first_preparation",
+]
+functions = [
+    "crates/sake/src/win/user32/frame.rs MetricsOnce::saw",
 ]
 
 [[guard]]
@@ -258,6 +362,9 @@ tests = [
     "sake::guests mixer::any_working_host_matches_windows",
     "sake::guests mixer::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/winmm/mixer.rs mixer_set_control_details",
+]
 
 [[guard]]
 replaces = "mixer-measured:close-keeps-values"
@@ -265,6 +372,9 @@ keeps = "mixerClose はコントロールの値を消さない (値は装置の�
 tests = [
     "sake::guests mixer::any_working_host_matches_windows",
     "sake::guests mixer::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/winmm/mixer.rs mixer_close",
 ]
 
 [[guard]]
@@ -274,6 +384,9 @@ tests = [
     "sake::guests fontselect::any_working_host_matches_windows",
     "sake::guests fontselect::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/gdi32/api.rs select_object",
+]
 
 [[guard]]
 replaces = "measured-indices:stock-palette"
@@ -281,6 +394,9 @@ keeps = "SelectObject は標準のパレットを ERROR_INVALID_FUNCTION で断�
 tests = [
     "sake::guests fontselect::any_working_host_matches_windows",
     "sake::guests fontselect::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/gdi32/api.rs select_object",
 ]
 
 [[guard]]
@@ -290,6 +406,9 @@ tests = [
     "sake::guests devbitmap::any_working_host_matches_windows",
     "sake::guests devbitmap::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/gdi32/object.rs get_object_a",
+]
 
 [[guard]]
 replaces = "measured-indices:null-dc-attrs"
@@ -298,6 +417,9 @@ tests = [
     "sake::guests dcstate::any_working_host_matches_windows",
     "sake::guests dcstate::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/gdi32/attrs.rs set_bk_color",
+]
 
 [[guard]]
 replaces = "logical-fonts:delete-keeps-fonts"
@@ -305,6 +427,9 @@ keeps = "DeleteObject はフォントを表から除かず、消したもの (Ge
 tests = [
     "sake::guests fontselect::any_working_host_matches_windows",
     "sake::guests fontselect::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/gdi32/api.rs delete_object",
 ]
 
 [[guard]]
@@ -316,6 +441,9 @@ tests = [
     "sake::guests setmenu::any_working_host_matches_windows",
     "sake::guests setmenu::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/defproc.rs nc_calc_size",
+]
 
 [[guard]]
 replaces = "menu-draw:destroy-zero"
@@ -326,6 +454,9 @@ tests = [
     "sake::guests menuicon::any_working_host_matches_windows",
     "sake::guests menuicon::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/api.rs destroy_window",
+]
 
 [[guard]]
 replaces = "measured-indices:set-class-icon"
@@ -334,6 +465,9 @@ tests = [
     "sake::guests delphiapp::any_working_host_matches_windows",
     "sake::guests delphiapp::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/system.rs set_class_long_a",
 ]
 
 [[guard]]
@@ -344,14 +478,24 @@ tests = [
     "sake::guests wndthread::any_working_host_matches_windows",
     "sake::guests wndthread::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/enumerate.rs get_window_thread_process_id",
+]
 
 [[guard]]
-replaces = "atom-refs:destroy-release"
-keeps = "DestroyWindow は名前で付けたプロパティのアトムの参照の数を戻す (guest/atoms.golden)"
+replaces = "atom-refs"
+keeps = "\"#0\" は MAKEINTATOM(0) と違い ERROR_INVALID_PARAMETER、消した番号は後に消したものから使い直す。DestroyWindow と、窓を壊さずに終わったスレッドは、名前で付けたプロパティのアトムの参照の数を戻す (guest/atoms.golden)"
 tests = [
     "sake::guests atoms::any_working_host_matches_windows",
     "sake::guests atoms::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_atoms_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/calls.rs Windows::thread_exited",
+    "crates/sake/src/win/kernel32/atoms.rs Atoms::add",
+    "crates/sake/src/win/kernel32/atoms.rs Atoms::delete",
+    "crates/sake/src/win/kernel32/atoms.rs classify",
+    "crates/sake/src/win/user32/atoms.rs release_props",
 ]
 
 [[guard]]
@@ -362,6 +506,9 @@ tests = [
     "sake::guests rescursor::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/icons.rs load_cursor_a",
+]
 
 [[guard]]
 replaces = "shared-cursors:destroy-keeps"
@@ -370,6 +517,9 @@ tests = [
     "sake::guests rescursor::any_working_host_matches_windows",
     "sake::guests rescursor::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/cursor.rs destroy_cursor",
 ]
 
 [[guard]]
@@ -380,6 +530,9 @@ tests = [
     "sake::guests resicon::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/icons.rs destroy_icon",
+]
 
 [[guard]]
 replaces = "measured-indices:special-folder-no-token"
@@ -388,6 +541,9 @@ tests = [
     "sake::guests krkrpaths::any_working_host_matches_windows",
     "sake::guests krkrpaths::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/shell32/special.rs sh_get_special_folder_path_a",
+]
 
 [[guard]]
 replaces = "registry-codes"
@@ -395,6 +551,10 @@ keeps = "レジストリの関数は最後のエラーを変えず、エラー�
 tests = [
     "sake::guests registry::any_working_host_matches_windows",
     "sake::guests registry::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/advapi32/registry.rs reg_open_key_ex_a",
+    "crates/sake/src/win/advapi32/registry.rs reg_query_value_ex_a",
 ]
 
 [[guard]]
@@ -408,6 +568,10 @@ tests = [
     "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
     "sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/cursor.rs Cursors::insert",
+    "crates/sake/src/win/user32/cursor.rs Cursors::insert_icon",
+]
 
 [[guard]]
 replaces = "logical-fonts"
@@ -420,6 +584,10 @@ tests = [
     "sake::translated_api translated_api::the_fonts_scenario_translated_matches_windows",
     "sake::translated_api translated_api::the_fontselect_scenario_translated_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/gdi32/object.rs get_object_a",
+    "crates/sake/src/win/gdi32/text/font.rs Font::logfont",
+]
 
 [[guard]]
 replaces = "write-copy"
@@ -428,6 +596,10 @@ tests = [
     "sake::guests imgwrite::any_working_host_matches_windows",
     "sake::guests imgwrite::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/mem.rs Backings::defer_copies",
+    "crates/sake/src/mem.rs Backings::wrote",
 ]
 
 [[guard]]
@@ -439,6 +611,11 @@ tests = [
     "sake::guests threadexit::the_default_host_matches_windows",
     "sake::dll dll::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/kernel32/vm.rs Windows::allocate",
+    "crates/sake/src/win/kernel32/vm.rs Windows::release",
+    "crates/sake/src/win/kernel32/vm.rs Windows::place_image",
+]
 
 [[guard]]
 replaces = "mixer-measured"
@@ -447,6 +624,9 @@ tests = [
     "sake::tables tables::the_mixer_table_refuses_names_windows_wrote_past_the_nul",
     "sake::guests mixer::any_working_host_matches_windows",
     "sake::guests mixer::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/winmm/mixer.rs mixer_get_control_details_a",
 ]
 
 [[guard]]
@@ -458,6 +638,9 @@ tests = [
     "sake::guests dibcaps::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_dibcaps_scenario_translated_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/gdi32/device.rs get_device_caps",
+]
 
 [[guard]]
 replaces = "all-listed"
@@ -465,6 +648,9 @@ keeps = "sake-ssa の Bin::ALL・Un::ALL・Wide::ALL・Unlifted::ALL はマク�
 tests = [
     "sake-ssa::ssa smt::smt_operations_mean_what_eval_computes",
     "sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it",
+]
+functions = [
+    "crates/sake-ssa/src/ir.rs Bin::apply",
 ]
 
 [[guard]]
@@ -474,6 +660,10 @@ tests = [
     "sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load",
     "sake-ssa::ssa alias::the_memory_model_finds_a_load_forwarded_across_an_aliased_store",
 ]
+functions = [
+    "crates/sake-ssa/src/dedupe.rs dedupe_loads_changed",
+    "crates/sake-ssa/src/smt/outcome.rs outcome",
+]
 
 [[guard]]
 replaces = "ssa-rewrite"
@@ -481,4 +671,654 @@ keeps = "Guest SSA のブロックの実行は、書き込みのたびに命令�
 tests = [
     "sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write",
     "sake-ssa::ssa rewrite::a_write_through_an_alias_is_seen_by_the_watch",
+]
+functions = [
+    "crates/sake-ssa/src/eval.rs eval_watched",
+]
+
+[[guard]]
+replaces = "fault-access"
+keeps = "読んで書き戻す命令 (ADD [m]・INC・XCHG・BTS など) の読み出しの失敗は、参照実行器・翻訳した実行・SSA の評価のすべてで書き込みの失敗として報せる (実機と同じ ExceptionInformation[0] = 1)"
+tests = [
+    "sake-ssa::ssa lift::deduplicated_loads_match_the_reference",
+    "sake-ssa::ssa lift::lifted_blocks_and_their_rewrites_match_the_reference",
+    "sake::guests addr16::any_working_host_matches_windows",
+    "sake::guests addr16::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_addr16_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake-cpu/src/exec.rs step",
+    "crates/sake-ssa/src/eval.rs eval_watched",
+    "crates/sake-wasm/src/dispatch.rs Translator::run_metered",
+]
+
+[[guard]]
+replaces = "rebuild-one-copy"
+keeps = "wasmi の Store の作り直しは前のゲストのメモリから直に写し、別の Vec へ写さない (増えた常駐の記憶はゲストのメモリの 1.25 倍まで)"
+tests = [
+    "sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more",
+]
+functions = [
+    "crates/sake-wasmi/src/lib.rs Wasmi::rebuild",
+]
+
+[[guard]]
+replaces = "addr16"
+keeps = "16 ビットの番地 (接頭辞 0x67) を解読し、参照実行器・Guest SSA・Wasm の翻訳のすべてで実効アドレスを 2^16 で回し、BT 系の進んだ先も回し、文字列命令・LOOP・JCXZ は SI・DI・CX を数える (guest/addr16.golden が Windows 実機と比べる)。差分試験が 0x67 を選ばなくなっても、翻訳の側の関数の変異は翻訳した addr16 の試験が捕まえる"
+tests = [
+    "sake::guests addr16::any_working_host_matches_windows",
+    "sake::guests addr16::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_addr16_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake-cpu/src/decode.rs read_prefixes",
+    "crates/sake-cpu/src/exec.rs offset_of",
+    "crates/sake-cpu/src/exec/ops.rs Ctx::string",
+    "crates/sake-cpu/src/exec/execute.rs Ctx::execute",
+    "crates/sake-ssa/src/lift.rs Exec::offset",
+    "crates/sake-wasm/src/emit.rs Emit::offset",
+    "crates/sake-wasm/src/emit/ops/arith.rs bit",
+    "crates/sake-wasm/src/emit/ops/string.rs string",
+]
+
+[[guard]]
+replaces = "tier-steps"
+keeps = "最適化の段の命令の数は、実行器が返す Called::optimized_steps だけから数え (呼び出しを始めたブロックの段でまとめて足さない)、ブロックの出口は自分の段の欄だけへ足す (基本の段は BASELINE_STEPS、最適化の段は OPTIMIZED_STEPS)"
+tests = [
+    "sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up",
+    "sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_tier",
+]
+functions = [
+    "crates/sake-wasm/src/dispatch.rs Translator::run_metered",
+    "crates/sake-wasm/src/emit.rs module",
+    "crates/sake-wasm/src/tier.rs Tier::exit",
+]
+
+[[guard]]
+replaces = "jit-tier:kept-writeback"
+keeps = "最適化の段の書き戻しの削減は、繰り返しが入口の値のまま残す欄 (kept) にだけ効く。値が入口の値に見えても、繰り返しが変える欄は statepoint・周の入口・次の周で書き戻す"
+tests = [
+    "sake-wasm::differential tier::a_fault_after_a_lazy_statepoint_writes_the_flags_the_loop_made",
+    "sake-wasm::differential tier::a_fault_after_an_unchanged_statepoint_writes_the_flags_the_loop_made",
+]
+functions = [
+    "crates/sake-wasm/src/tier.rs Tier::exit",
+    "crates/sake-wasm/src/tier.rs Tier::store_slot",
+    "crates/sake-wasm/src/tier/entry.rs Tier::entry_reads",
+    "crates/sake-wasm/src/tier/round.rs Tier::again",
+]
+
+[[guard]]
+replaces = "xmm-halves"
+keeps = "最適化の段の XMM の半分の局所変数: 抜け道は書いた半分を記憶へ書き戻し (flush)、周を繰り返すなら初めから書く半分を全て書き戻し (loop-flush)、計算が半分を直に読むのはすぐ前の読み出しの代わりだけ (adjacent)、入力の番人を省くのは同じ大きさで作った半分だけ (known-size)。広い書き込みの間の書き込みを見ない壊し方は、今の持ち上げが XMM の欄の書き込みを読み出しへ渡さない (広い書き込みの値は同じ命令の読み出し) ので等価な変異で、a_wide_store_of_a_copied_xmm_writes_the_value_before_a_later_write はその形を作れるようになったときに捕まえる"
+tests = [
+    "sake-wasm::differential packed::packed_chains_keep_the_vectors_and_the_halves_in_step",
+    "sake-wasm::differential packed::packed_lanes_match_the_reference",
+    "sake-wasm::differential tier::a_half_made_as_a_double_is_checked_when_read_as_a_single",
+    "sake-wasm::differential tier::a_wide_store_of_a_copied_xmm_writes_the_value_before_a_later_write",
+    "sake-wasm::differential tier::sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier",
+]
+functions = [
+    "crates/sake-wasm/src/tier.rs Tier::exit",
+    "crates/sake-wasm/src/tier.rs module_with_exits",
+    "crates/sake-wasm/src/tier/xmm.rs direct_half",
+    "crates/sake-wasm/src/tier/xmm.rs halves_stored",
+    "crates/sake-wasm/src/tier/xmm.rs wide_pair",
+    "crates/sake-wasm/src/tier/effect/float.rs Tier::float",
+]
+
+[[guard]]
+replaces = "fast-path-code-in-run"
+keeps = "実行器がゲストを動かすメモリへのアクセスは、その実行の実行権を持ち (in_run)、コードの頁を守るときに kome へ渡す (自前レビュー kome 282563c §N1)。渡し忘れると kome が保護を拒み、翻訳したブロックを置けない"
+tests = [
+    "sake::classexw measured_registration_rows_match_windows",
+    "sake::classexw short_does_not_register_and_unmeasured_inputs_stop",
+    "sake::classexw unsupported_crossings_stop_by_name_and_atom",
+    "sake::classexw wide_query_checks_descriptor_bounds_and_class_scope",
+]
+functions = [
+    "crates/sake/src/mem.rs Memory::protect_code",
+    "crates/sake/src/run/metered.rs Runtime::run_once",
+]
+
+[[guard]]
+replaces = "reused-hosts"
+keeps = "再生は記録の開始の識別を覚え、それと違う実行 (再利用したホストの前の実行) の終端を照合せずに読み飛ばす。Session が借りたホストを持てないことは session.rs の compile_fail (E0597) の doctest が確かめる"
+tests = [
+    "sake::reclaim a_run_on_a_reused_host_replays_with_the_old_completion_in_its_record",
+]
+functions = [
+    "crates/sake/src/trace/replayer.rs Replayer::begin",
+    "crates/sake/src/trace/replayer.rs Replayer::poll",
+]
+
+[[guard]]
+replaces = "tls-notified"
+keeps = "実行ファイルの TLS はどのスレッドにも置き、DLL の初期化の関数と TLS の関数は、スレッドの初めに DLL_PROCESS_ATTACH・DLL_THREAD_ATTACH (DLL の初期化の順、TLS は後) で、開始関数から戻ったとき・ExitThread・ExitProcess で DETACH (DLL は逆の順、TLS はやはり後) で知らせる。プロセスの初めに FALSE を返した DLL は止める"
+tests = [
+    "sake::dll dll::any_working_host_matches_windows",
+    "sake::dll dll::library_names_ignore_case",
+    "sake::dll dll::the_default_host_matches_windows",
+    "sake::guests tls::any_working_host_matches_windows",
+    "sake::guests tls::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/process.rs exit_process",
+    "crates/sake/src/win/kernel32/threading.rs exit_thread",
+    "crates/sake/src/win/modules.rs Windows::notices",
+    "crates/sake/src/win/threads.rs Windows::end_thread",
+    "crates/sake/src/win/threads.rs Windows::exit_process",
+    "crates/sake/src/win/threads.rs Windows::notified",
+    "crates/sake/src/win/threads.rs Windows::spawn",
+]
+
+[[guard]]
+replaces = "sections-rewait"
+keeps = "クリティカルセクションを抜けたスレッドは待つスレッドを起こし (所有は渡さない)、起こされたスレッドは入り直す。待ったまま終わったスレッドは待つスレッドに数えない (ExitProcess の TLS の関数がセクションを抜けて消せる)"
+tests = [
+    "sake::guests critsec::any_working_host_matches_windows",
+    "sake::guests critsec::the_default_host_matches_windows",
+    "sake::guests tls::any_working_host_matches_windows",
+    "sake::guests tls::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/calls.rs Windows::thread_exited",
+    "crates/sake/src/win/kernel32/sync.rs abandon",
+    "crates/sake/src/win/kernel32/sync.rs enter",
+    "crates/sake/src/win/kernel32/sync.rs leave_critical_section",
+    "crates/sake/src/win/kernel32/sync.rs woken",
+]
+
+[[guard]]
+replaces = "trace-outputs"
+keeps = "記録のホストは画面と音を包んだホストへ渡す前に記録の形 (Event::Frame・Event::Sound) を記録に足し、再生のホストはそれを記録の次のやり取りと比べる。実行器を決め打ちしないことは構造の規則 trace-executor が確かめる"
+tests = [
+    "sake::trace a_changed_frame_or_sound_is_found",
+    "sake::trace a_record_replays_on_the_other_executors",
+    "sake::trace a_translated_run_replays_only_with_the_same_executor",
+]
+functions = [
+    "crates/sake/src/trace/recorder.rs Recorder::frame",
+    "crates/sake/src/trace/recorder.rs Recorder::sound",
+    "crates/sake/src/trace/replayer.rs Replayer::frame",
+    "crates/sake/src/trace/replayer.rs Replayer::sound",
+]
+
+[[guard]]
+replaces = "backing-reclaims"
+keeps = "kome の実体の回収の知らせの腕はどれも reclaimed を呼んで内容の台帳に照らし、置けなかった実体の回収を不整合にせず、Backings::insert は内容を置く前に台帳の項目を作る。台帳から外すのを reclaimed の中だけで行うことは構造の規則 backing-removes が確かめる"
+tests = [
+    "sake::memory memory::an_unplaced_backing_waits_for_its_reclaim",
+    "sake::memory memory::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region",
+    "sake::memory memory::backings_count_what_they_hold",
+    "sake::vmfail vmfail::a_fragmented_layout_refuses_and_the_guest_continues",
+    "sake::vmfail vmfail::a_refused_allocation_reaches_the_guest",
+    "sake::guests vmfail::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/mem.rs Backings::insert",
+    "crates/sake/src/mem.rs Backings::remove",
+    "crates/sake/src/run.rs Runtime::drain",
+    "crates/sake/src/run.rs Runtime::finish",
+    "crates/sake/src/run.rs Runtime::reclaimed",
+]
+
+[[guard]]
+replaces = "synth-chains"
+keeps = "任意の呼び出しの列は前の呼び出しの結果 (作ったハンドル) と名前の表のファイル名を引数に渡せ、fuzz の入力の読み方は引数の種類ごとに即値・データ・特別な値・前の結果・名前・直前の結果を選び、性質試験は作る・使う・閉じるの列を試す"
+tests = [
+    "sake::gate a_built_program_calls_functions_in_order",
+    "sake::gate a_built_program_passes_a_handle_from_one_call_to_the_next",
+    "sake::gate a_built_program_passes_addresses_in_its_data",
+    "sake::gate handle_lifecycles_keep_the_runtime_whole",
+    "sake::gate the_fuzz_reading_picks_every_argument_kind",
+]
+functions = [
+    "crates/sake-testkit/src/synth.rs from_bytes",
+    "crates/sake-testkit/src/synth.rs build",
+]
+
+[[guard]]
+replaces = "ready-kept"
+keeps = "実行統括は要求の終端の時刻の分からない状態 (Ready::Pending) を、要求が無いこと (Idle) とも今終端すること (At) とも混ぜずに扱い、どの区切りでも同じ実行になり空回りしない。答えを捨てないことは構造の規則 ready-unignored が確かめる"
+tests = [
+    "sake::session session::unannounced_completions_give_the_same_run_without_idle_waits",
+]
+functions = [
+    "crates/sake/src/run.rs Runtime::idle",
+]
+
+[[guard]]
+replaces = "fast-path-observed"
+keeps = "VirtualFree (MEM_DECOMMIT) で確定を戻した頁は、翻訳したブロックが速い経路の表に載せた後でも読めず access violation になる (guest/decommitread.golden、翻訳した実行も)。kome を直に呼ばないことは構造の規則 fast-path-calls が確かめる"
+tests = [
+    "sake::guests decommitread::any_working_host_matches_windows",
+    "sake::guests decommitread::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_decommitread_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/vm.rs Windows::decommit_run",
+]
+
+[[guard]]
+replaces = "minimize-keeps"
+keeps = "記録の縮小は元の記録が選んだ失敗の条件 (Keep) を満たすか確かめ、条件を保たない短い記録 (台本のホストで時刻の変わった実行) を返さず、短い転送をまとめた記録で同じ終わり方に再生される。まとめる続きが運んだ分の後の続きかの確かめは、再生が先に記録の要求を照らすので試験では外せない (防ぎの重ね)"
+tests = [
+    "sake::trace a_shape_that_changes_the_end_is_not_taken",
+    "sake::trace minimizing_merges_short_transfers",
+    "sake::trace a_minimized_run_keeps_its_end",
+    "sake::trace a_minimized_run_keeps_the_chosen_output",
+]
+functions = [
+    "crates/sake/src/trace/mod.rs minimize",
+]
+
+[[guard]]
+replaces = "menu-by-command"
+keeps = "メニューの項目を番号で探す (MF_BYCOMMAND) ときは、どの関数も Menus::find_command を通り、位置の順にサブメニューの中 (入れ子も) を先に探す (guest/menustate.golden)"
+tests = [
+    "sake::guests menustate::any_working_host_matches_windows",
+    "sake::guests menustate::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_menustate_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/mod.rs Menus::find_command",
+]
+
+[[guard]]
+replaces = "menu-measured"
+keeps = "メニューの行は guest/menu.golden から build.rs が作った表だけで並べ、表に無い文字のある名前は測っていない幅で並べずに拒む。ウィンドウを忘れるときはメニューも壊す (guest/menu.golden の .destroy)"
+tests = [
+    "sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused",
+    "sake::guests menu::any_working_host_matches_windows",
+    "sake::guests menu::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_menu_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/mod.rs text_width",
+    "crates/sake/src/win/user32/mod.rs User::forget",
+]
+
+[[guard]]
+replaces = "fast-path-emitted"
+keeps = "ブロックは 1・2・4・8・16 バイトのアクセスを表で引き、書き込みは書き込みの側の印で照らし、頁を跨ぐアクセスは遅い経路へ回す。実行器は遅い経路で答えた頁を表に載せて写しを新しく保ち、ブロックを置く前にその頁を翻訳したコードの頁にする"
+tests = [
+    "sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path",
+    "sake-wasm::differential fast::a_write_to_code_read_through_the_table_takes_the_slow_path",
+    "sake-wasm::differential fast::an_sse_loop_over_data_takes_the_fast_path",
+    "sake-wasm::differential fast::baseline_blocks_with_the_fast_path_run_the_same",
+    "sake-wasm::differential fast::byte_and_word_accesses_take_the_fast_path_except_across_pages",
+    "sake-wasm::differential fast::fast_path_blocks_that_rewrite_their_code_run_the_same",
+    "sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same",
+    "sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same",
+]
+functions = [
+    "crates/sake-wasm/src/abi.rs fills",
+    "crates/sake-wasm/src/fast.rs open",
+    "crates/sake-wasmi/src/lib.rs Wasmi::missed",
+]
+
+[[guard]]
+replaces = "insert-menu"
+keeps = "InsertMenuItemA は cch を見ず (名前は最初の NUL まで)、無い番号は渡したメニューの最後に足し、メニューの行そのものへは差し込まずに止まる (並べ方を測っていない)。GetMenuStringA は無い項目でも NUL を書く (guest/insertmenu.golden)"
+tests = [
+    "sake::guests insertmenu::any_working_host_matches_windows",
+    "sake::guests insertmenu::the_default_host_matches_windows",
+    "sake::insertmenu inserting_into_the_menu_bar_itself_stops",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/insert.rs insert_menu_item_a",
+    "crates/sake/src/win/user32/menu/insert.rs is_bar",
+]
+
+[[guard]]
+replaces = "measured-indices:fontselect"
+keeps = "DC を作ったときのフォントは SYSTEM_FONT (guest/fontselect.golden の memory.first・screen.first)"
+tests = [
+    "sake::guests fontselect::any_working_host_matches_windows",
+    "sake::guests fontselect::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/gdi32/mod.rs Gdi::new_dc",
+]
+
+[[guard]]
+replaces = "measured-indices:delphiapp"
+keeps = "Delphi の TApplication の流れの実測: 枠より小さいウィンドウのクライアントは左・上に揃え、題名の欄のあるポップアップは WS_EX_WINDOWEDGE を足し、GetClassInfoA は WNDCLASSA の名前に問うたポインタを書き、システムメニューは実機の 7 項目、前のアイコンの無い WM_SETICON は最後のエラーを ERROR_INVALID_HANDLE にし、import した DLL は全て読み込んだものにする (guest/delphiapp.golden)"
+tests = [
+    "sake::guests delphiapp::any_working_host_matches_windows",
+    "sake::guests delphiapp::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/frame.rs Insets::client",
+    "crates/sake/src/win/user32/frame.rs placement",
+    "crates/sake/src/win/user32/api.rs get_class_info_a",
+    "crates/sake/src/win/user32/menu/system.rs get_system_menu",
+    "crates/sake/src/win/user32/defproc.rs icon_message",
+    "crates/sake/src/win/kernel32/dynamic.rs Windows::imported_table",
+]
+
+[[guard]]
+replaces = "measured-indices:casemap"
+keeps = "CharLowerA・CharLowerW は LCMapStringW の測った小文字の写しで引き、ASCII だけの写しにしない (guest/casemap.golden)"
+tests = [
+    "sake::guests casemap::any_working_host_matches_windows",
+    "sake::guests casemap::the_default_host_matches_windows",
+    "sake::guests charlower::any_working_host_matches_windows",
+    "sake::guests charlower::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/bytemap.rs lower_byte",
+]
+
+[[guard]]
+replaces = "measured-indices:japanese-oem"
+keeps = "日本語の設定の OemToCharA・CharToOemA は 932 の一バイトの文字を測った 932 の表で読んで戻す (そのまま写すと思い込まない)"
+tests = [
+    "sake win::user32::bytemap::tests::japanese_single_bytes_go_through_the_932_table",
+]
+functions = [
+    "crates/sake/src/win/user32/bytemap.rs japanese_unit",
+    "crates/sake/src/win/user32/bytemap.rs japanese_byte",
+]
+
+[[guard]]
+replaces = "measured-indices:suspended"
+keeps = "終わったスレッドの ResumeThread は 0 を返し最後のエラーを変えない (guest/suspended.golden の resume.exited)"
+tests = [
+    "sake::guests suspended::any_working_host_matches_windows",
+    "sake::guests suspended::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/priority.rs resume_thread",
+]
+
+[[guard]]
+replaces = "measured-indices:affinity"
+keeps = "新しいスレッドの CPU のマスクはプロセスのマスクから始まり、SetThreadAffinityMask は 0 とプロセスの外のマスクを拒む (guest/affinity.golden の pin.first・pin.zero・pin.outside)"
+tests = [
+    "sake::guests affinity::any_working_host_matches_windows",
+    "sake::guests affinity::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/affinity.rs set_thread_affinity_mask",
+]
+
+[[guard]]
+replaces = "measured-indices:krkrboot"
+keeps = "CompareStringA はプロセスで最初の呼び出しだけが最後のエラーを 0 にし、GlobalMemoryStatus は dwLength に関わらず 32 を書き、InterlockedExchange は前の値を返す (guest/krkrboot.golden)"
+tests = [
+    "sake::guests krkrboot::any_working_host_matches_windows",
+    "sake::guests krkrboot::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/compare.rs compare_string_a",
+    "crates/sake/src/win/kernel32/memstatus.rs global_memory_status",
+    "crates/sake/src/win/kernel32/interlocked.rs interlocked_exchange",
+]
+
+[[guard]]
+replaces = "measured-indices:krkrpaths"
+keeps = "GetFileVersionInfoSizeA は資源の長さの 2 倍 + 4 を返し、VerQueryValueA の文字の値の ANSI の写しは資源の長さ + 4 + 値の位置にある (guest/krkrpaths.golden)"
+tests = [
+    "sake::guests krkrpaths::any_working_host_matches_windows",
+    "sake::guests krkrpaths::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/version/fileversion.rs full_size",
+    "crates/sake/src/win/version/fileversion.rs ver_query_value_a",
+]
+
+[[guard]]
+replaces = "measured-indices:devbitmap"
+keeps = "白黒の装置のビットマップの SetPixel は 0x80 の灰色を白・0x7F を黒にし、灰色のブラシは市松の網かけ、32 ビットの PALETTEINDEX は標準のパレットの色 (guest/devbitmap.golden)"
+tests = [
+    "sake::guests devbitmap::any_working_host_matches_windows",
+    "sake::guests devbitmap::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/gdi32/device.rs rounded",
+    "crates/sake/src/win/gdi32/device.rs mono_brush",
+]
+
+[[guard]]
+replaces = "measured-indices:findfile"
+keeps = "閉じた検索のハンドルの FindClose は ERROR_NOACCESS、根でないディレクトリの検索は . と .. を先に返し、検索の順は NTFS の大文字の表の順 (guest/findfile.golden)"
+tests = [
+    "sake::guests findfile::any_working_host_matches_windows",
+    "sake::guests findfile::the_default_host_matches_windows",
+    "sake::path path::dos_wildcards_match_like_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/find.rs find_close",
+    "crates/sake/src/win/kernel32/find.rs matching",
+    "crates/sake/src/win/kernel32/path.rs ntfs_order",
+]
+
+[[guard]]
+replaces = "measured-indices:krkrmisc"
+keeps = "EnumWindows は新しく作ったウィンドウから呼ぶ (guest/krkrmisc.golden の enum.all)"
+tests = [
+    "sake::guests krkrmisc::any_working_host_matches_windows",
+    "sake::guests krkrmisc::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/enumerate.rs next",
+]
+
+[[guard]]
+replaces = "measured-indices:widefiles"
+keeps = "GetFileAttributes は根 (C:\\) の属性を返す (guest/widefiles.golden の attr.root)"
+tests = [
+    "sake::guests widefiles::any_working_host_matches_windows",
+    "sake::guests widefiles::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/folders.rs file_attributes",
+]
+
+[[guard]]
+replaces = "measured-indices:dostime"
+keeps = "FileTimeToDosDateTime は次の 2 秒の境目へ切り上げる (guest/dostime.golden の to.odd・to.before)"
+tests = [
+    "sake::guests dostime::any_working_host_matches_windows",
+    "sake::guests dostime::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/dostime.rs to_dos",
+]
+
+[[guard]]
+replaces = "measured-indices:rescursor"
+keeps = "資源のカーソルの組の一つだけの項目は書いた大きさに関わらず使い、FindResourceA は # に続く十進の数を番号として読み、LoadResource の NULL の HRSRC は ERROR_INVALID_PARAMETER (guest/rescursor.golden・guest/findres.golden)"
+tests = [
+    "sake::guests rescursor::any_working_host_matches_windows",
+    "sake::guests rescursor::the_default_host_matches_windows",
+    "sake::guests findres::any_working_host_matches_windows",
+    "sake::guests findres::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/rescursor.rs image_id",
+    "crates/sake/src/win/user32/rescursor.rs read_name",
+    "crates/sake/src/win/kernel32/findres.rs load_resource",
+]
+
+[[guard]]
+replaces = "x87-opcodes"
+keeps = "Intel SDM の定める x87 の命令 (D8 から DF) は全て解読し (iced-x86 が読む列は長さまで合う)、予約の番号は扱わない命令でなく実機と同じく #UD (DecodeError::Invalid)。実機との差分試験の選び方 (D9 E0 から FF を別に選ぶ、16 ビットの形の環境、一つ分の差は超越関数だけ) は checks/x86-oracle の試験と docs/oracle-tests.txt が守る"
+tests = [
+    "sake-cpu::iced every_x87_encoding_is_decoded_or_invalid",
+]
+functions = [
+    "crates/sake-cpu/src/decode/x87.rs memory",
+    "crates/sake-cpu/src/decode/x87.rs register",
+    "crates/sake-cpu/src/decode/x87.rs d9",
+]
+
+[[guard]]
+replaces = "sse-tier"
+keeps = "最適化の段の SSE: MXCSR が既定 (電源投入の値に PE。FAST_MXCSR が MXCSR_INIT からずれれば const の確かめでビルドが止まる) でなければ命令の前の状態で参照実行器へ抜け、命令の中は止まりうる作用を全て済ませてから書き (書いた後は XMM の欄の書き込みだけ、メモリへの書き込みは最後)、XMM を触るブロックに印を付けて読み込んだら XMM を写す。ブロックの run を一度だけ引くこと (Block が TypedFunc を持つ) は数のゲート (sake-bench) が守る"
+tests = [
+    "sake-wasm::differential tier::sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier",
+    "sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same",
+    "sake-wasm::differential compiler::the_compiler_and_both_runtime_paths_emit_the_same_block",
+    "sake-ssa::ssa lift::malformed_blocks_are_refused",
+]
+functions = [
+    "crates/sake-wasm/src/tier/effect/float.rs Tier::require_fast_mxcsr",
+    "crates/sake-ssa/src/ir.rs Block::effects_and_states_ok",
+    "crates/sake-wasm/src/compiler.rs Compiler::emit",
+    "crates/sake-wasm/src/dispatch.rs Translator::load",
+]
+
+[[guard]]
+replaces = "packed-simd"
+keeps = "最適化の段の SSE のパックの計算: MINPS などは pmin・pmax で計算し、どれかの欄が例外のフラグを変えうるなら全ての欄を all_true で確かめて参照実行器へ抜け、結果を v128 の写しにだけ置いたら使う作用の前と周の終わりに半分の局所変数へ戻し、抜け道は写しから書き、wasmi は simd の機能で v128 の module を読む"
+tests = [
+    "sake-wasm::differential packed::packed_chains_keep_the_vectors_and_the_halves_in_step",
+    "sake-wasm::differential packed::packed_lanes_match_the_reference",
+    "sake-wasm::differential packed::packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier",
+]
+functions = [
+    "crates/sake-wasm/src/tier/effect/guard.rs Tier::guard",
+    "crates/sake-wasm/src/tier/effect/packed.rs Tier::packed",
+    "crates/sake-wasm/src/tier/effect/packed.rs operation",
+    "crates/sake-wasm/src/tier/xmm.rs Tier::flush_halves",
+    "crates/sake-wasm/src/tier.rs module_with_exits",
+]
+
+[[guard]]
+replaces = "ssa-atomic"
+keeps = "LOCK の付いた命令とメモリとの XCHG は不可分 (Atomicity::Locked) と解読し、持ち上げは Step に不可分さを渡し、重複の除去は不可分な命令をバリアにして前の読み出しを使い回さず、翻訳の検証は不可分さの違うブロックを同値と見ない"
+tests = [
+    "sake-ssa::ssa atomic::a_locked_read_does_not_reuse_an_earlier_load_of_the_same_address",
+    "sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it",
+    "sake-ssa::ssa atomic::lock_makes_an_instruction_atomic",
+]
+functions = [
+    "crates/sake-cpu/src/decode.rs finish",
+    "crates/sake-ssa/src/dedupe.rs dedupe_loads_changed",
+]
+
+[[guard]]
+replaces = "sse-state"
+keeps = "SSE の状態: スレッドは MXCSR 0x1F80 で始まり、#XM は命令の前の状態のまま MXCSR の例外のフラグだけを立て、Windows の例外 (STATUS_FLOAT_MULTIPLE_TRAPS・FAULTS、記録の引数は 0 と MXCSR) にし、処理されなければその番号で終わり、#GP はアドレス 0xFFFFFFFF の読みのアクセス違反で、予約のビットの立った MXCSR で続けると同じ CONTEXT でアクセス違反、32 ビットの FXSAVE は XMM7 の終わりまで書き、最初の段の翻訳は SSE の命令の前で抜ける (guest/sse.golden・guest/xmunhandled.golden)。Op は 28 バイトまで (試験 an_instruction_is_at_most_28_bytes)、一命令の文脈は x87 と SSE の写しを参照で持つ (型)、実機との差分試験は Intel の CPU で近似の値まで全てのビットを比べ、隠さない例外の試験を持つ (docs/oracle-tests.toml)"
+tests = [
+    "sake::guests sse::any_working_host_matches_windows",
+    "sake::guests sse::the_default_host_matches_windows",
+    "sake::guests xmunhandled::any_working_host_matches_windows",
+    "sake::guests xmunhandled::the_default_host_matches_windows",
+    "sake-cpu::decode an_instruction_is_at_most_28_bytes",
+    "sake-wasm::differential compiler::the_compiler_and_both_runtime_paths_emit_the_same_block",
+]
+functions = [
+    "crates/sake/src/run.rs exception",
+    "crates/sake/src/win/kernel32/seh/mod.rs ExceptionRecord::of",
+]
+
+[[guard]]
+replaces = "x87-state"
+keeps = "x87 の状態: Windows のスレッドは制御語 0x027F (53 ビットの精度) で始まり (FNINIT の後は 0x037F)、隠していない例外は行き先を書かないか指数を 24576 ずらした値を書いて例外を待たせ、待つ命令が #MF を起こし、Windows の例外 STATUS_FLOAT_* として渡す (guest/x87.golden・guest/x87wrap.golden・guest/mf*.golden)。最初の段の翻訳は x87 の命令の前で抜ける (sake-wasm の差分試験)。解読と実行の入口を毎命令の道に入れないことは構造の規則 float-units-cold、参照実行器が整数の部分だけを写すことは型 (Cpu は Copy でない) が守る"
+tests = [
+    "sake::guests x87::any_working_host_matches_windows",
+    "sake::guests x87::the_default_host_matches_windows",
+    "sake::guests x87wrap::any_working_host_matches_windows",
+    "sake::guests x87wrap::the_default_host_matches_windows",
+    "sake::guests mfinvalid::any_working_host_matches_windows",
+    "sake::guests mfinvalid::the_default_host_matches_windows",
+    "sake-wasm::differential compiler::the_compiler_and_both_runtime_paths_emit_the_same_block",
+]
+functions = [
+    "crates/sake-cpu/src/exec/x87.rs Ctx::x87",
+    "crates/sake-cpu/src/exec/x87.rs Raised::rounded",
+]
+
+[[guard]]
+replaces = "cold-entries"
+keeps = "翻訳する前の冷たい入口は、製品の形 (TargetProfile::OPTIMIZING) で数えてから翻訳し、翻訳と同じ区切り (制御を移す命令) で参照実行器が止まり、別のメモリへ移って置き場を空にしたら回数も忘れる。最初の命令を持ち上げないブロックはその命令だけに作り直す。製品の形は baseline を経ずに最適化の段で訳す。count が Tiering::Direct で数えないのは置き方の帰結 (Direct は Tier::Baseline のブロックを置かないので、数えても作り直さない)"
+tests = [
+    "sake-wasm::differential cold::a_loop_head_is_one_cold_entry_until_it_is_translated",
+    "sake-wasm::differential cold::another_memory_counts_cold_entries_from_zero",
+    "sake-wasm::differential tier::a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up",
+    "sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_tier",
+    "sake-wasm::differential tier::directly_optimized_blocks_run_the_same_as_the_reference",
+]
+functions = [
+    "crates/sake-wasm/src/dispatch.rs Translator::cold",
+    "crates/sake-wasm/src/dispatch.rs Translator::forget",
+    "crates/sake-wasm/src/dispatch.rs Translator::place",
+    "crates/sake-wasm/src/dispatch.rs Translator::split_unlifted",
+    "crates/sake-wasm/src/dispatch/stages.rs interpret_block",
+]
+
+[[guard]]
+replaces = "fast-path-code-set"
+keeps = "プロセスのメモリへのアクセスを作るたびに、速い経路の表を kome の今のアドレス空間と翻訳したコードの頁の集まりに合わせ (知らせずに変えたアドレス空間の項目を捨てる)、全てのコードを捨てるときは集まりを作り直さずに空にする。集まりを Backings::new の外で発行しないことは構造の規則 fast-path-calls が守る。Memory::new の合わせる行を消す変異は cargo-mutants が作らないので、壊し方を当てて試験が落ちることを確かめた"
+tests = [
+    "sake::codeset codeset::a_change_the_table_was_not_told_about_is_dropped_before_the_next_access",
+    "sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard",
+]
+functions = [
+    "crates/sake/src/mem.rs Memory::release_code",
+]
+
+[[guard]]
+replaces = "jit-cache"
+keeps = "翻訳の置き場から外した module は実行器へ返し (JavaScript は返された Instance の参照を消し、sake-node の試験が live_blocks = 0 を確かめる)、置き場はメモリ (Backing::space)・境界ごとに分かれ、頁の世代を確かめずに使うのはメモリの印 (Backing::stamp) が確かめた時と同じときだけ。実行ごとに分かれることは型が守る (Executor::begin だけが新しい実行の領域を返し、Jit::begin は置き場を捨ててから返す)"
+tests = [
+    "sake-wasm::differential cache::a_memory_without_a_stamp_rechecks_every_block",
+    "sake-wasm::differential cache::a_new_gate_inside_a_translated_block_is_respected",
+    "sake-wasm::differential cache::another_memory_with_the_same_generations_is_translated_again",
+    "sake-wasm::differential cache::retranslating_many_times_keeps_the_held_code_within_the_limit",
+    "sake-node::node node::repeated_translated_runs_return_every_module_to_javascript",
+    "sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run",
+]
+functions = [
+    "crates/sake-jit/src/lib.rs Jit::begin",
+    "crates/sake-wasm/src/dispatch.rs Translator::current",
+    "crates/sake-wasm/src/dispatch.rs Translator::forget",
+    "crates/sake-wasm/src/dispatch.rs Translator::remove",
+    "crates/sake-wasm/src/dispatch.rs Translator::discard",
+]
+
+[[guard]]
+replaces = "jit-link"
+keeps = "つないで移ったブロックの書き込みは、見張った頁 (つないだブロックの頁) に届いたらその場で全てのつなぎを外し (wasmi と V8 の実行器)、受け口は書き込みに RUNNING を渡し、実行の始まりにつなぎを外し、V8 の実行器を捨てたら表を空にする。表の持ち主は構造の規則 link-table-owner。次は同じ振る舞いになる壊し方として試験で区別できない: 書き込みを入口のブロックに照らす (走っているブロックの頁は見張っているので、書けばつなぎを外して止まる)、置き場から外す前と V8 の実行器が module を返す前のつなぎ外し (どちらか一方が残れば外れ、置き場から外すのは書き込みか境界の変更の後で、そのときつなぎは外れている)、段の記録を取る間のつなぎ (ブロックは実行の中で最初は必ず統括から入るので、記録の集合は変わらない)"
+tests = [
+    "sake-wasm::differential link::a_chained_store_into_another_linked_block_unlinks_it",
+    "sake-wasm::adapter adapter::memory_matches_ram",
+    "sake-node::node node::a_store_into_a_linked_block_on_another_page_runs_its_new_instruction",
+    "sake-node::node node::a_stopped_run_leaves_no_code_for_the_next_run",
+]
+functions = [
+    "crates/sake-wasm/src/adapter.rs store",
+]
+
+[[guard]]
+replaces = "jit-hot-path"
+keeps = "受け口の二語目 (sake_jit_high) は、演算の口が直前の演算で覚えた値で答える (演算し直さない)。全てのブロックを baseline で訳す V8 の実行 (node/run.mjs --baseline) で計算のゲストが参照実行器と同じに終わることを試験が確かめる (sake-node の関数は wasm32 でだけ作るので、週次の変異は sake-wasm の answer に当てる)"
+tests = [
+    "sake-node::node node::baseline_v8_blocks_match_the_reference",
+    "sake-wasm::adapter adapter::arith_matches_helpers",
+    "sake-wasm::adapter adapter::answer_refuses_other_arities",
+    "sake-wasm::adapter adapter::each_arith_call_through_the_adapter_computes_once",
+]
+functions = [
+    "crates/sake-wasm/src/adapter.rs answer",
+]
+
+[[guard]]
+replaces = "bench-hosts"
+keeps = "ネイティブと Node のホストは同じベンチの台本の駆動 (sake::host::bench::Driver) に画面の位置・標準出力を渡し、そのクリックを入力として返し、台本の終わり (BENCH-END) で止める。両方のホストでクリックを待つゲストを進める試験が守る (Node で駆動のクリックを返さないか止めないと、ゲストは入力を待ち続けて試験が終わらない)"
+tests = [
+    "sake-host-native::bench bench::the_bench_driver_clicks_through_a_wait_on_the_native_host",
+    "sake-host-native::bench bench::the_command_ends_a_bench_run_at_its_end_line",
+    "sake-cli::cli the_command_clicks_a_waiting_guest_with_bench",
+    "sake-node::node node::the_node_bench_driver_clicks_through_a_wait",
+]
+functions = [
+    "crates/sake-host-native/src/lib.rs NativeHost::frame",
+    "crates/sake-host-native/src/lib.rs NativeHost::input",
+    "crates/sake-host-native/src/lib.rs NativeHost::next_input",
+    "crates/sake-host-native/src/lib.rs NativeHost::halted",
 ]

@@ -11,6 +11,7 @@
  * - 空の名前、255 文字と 256 文字の名前、NULL。
  * - RegisterWindowMessageA (0xC000 以上か、二度目も同じか、同じ名前のグローバルのアトムと同じか)。
  * - 窓のプロパティ: 名前とアトムでの SetPropA・GetPropA・RemovePropA、無い名前、二度目の RemovePropA、NULL の窓。
+ *   DestroyWindow と、窓を壊さずに終わったスレッド (窓はスレッドとともに壊れる) が戻すアトムの参照の数。
  *
  * アトムの数値は実行ごとに違いうるので書かず、範囲と、どのアトムと同じかだけを書く (整数のアトムは数値を書く)。
  * 各行の前に最後のエラーを 1234 にする。
@@ -146,6 +147,15 @@ static void references(const char *name, LPCSTR text_name) {
         count++;
     }
     line(name, count);
+}
+
+/* 窓を作って名前のプロパティを付け、壊さずに終わるスレッド。 */
+static DWORD WINAPI prop_owner(LPVOID parameter) {
+    HWND owned = CreateWindowExA(0, "SakeAtoms", "owner", 0x00CA0000u, 0, 0, 64, 64, NULL, NULL, (HINSTANCE)parameter, NULL);
+    if (owned == NULL) {
+        return 1;
+    }
+    return SetPropA(owned, "SakeThreadProp", (HANDLE)3) ? 0u : 2u;
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -306,6 +316,15 @@ void entry(void) {
     references("prop.refs.destroyed", "SakeKept");
     references("prop.refs.twice_destroyed", "SakeTwice");
     references("prop.refs.atom_destroyed", "SakeByAtom");
+    {
+        HANDLE owner = CreateThread(NULL, 0, prop_owner, wc.instance, 0, NULL);
+        DWORD code = 0xFFFFFFFFu;
+        line("prop.owner.wait", WaitForSingleObject(owner, INFINITE));
+        GetExitCodeThread(owner, &code);
+        line("prop.owner.code", code);
+        CloseHandle(owner);
+    }
+    references("prop.refs.thread_ended", "SakeThreadProp");
     /* 後の測定で再利用される番号を変えないよう、この参照は最後に放す。 */
     if (hash_name != 0) {
         GlobalDeleteAtom(hash_name);

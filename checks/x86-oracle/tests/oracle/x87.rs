@@ -63,7 +63,7 @@ fn instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
                 bytes.insert(0, 0x66);
             }
             bytes.push(0x43 | (reg << 3));
-            bytes.push((rng.below(96) as i32 - 48) as u8);
+            bytes.push((rng.below(96).cast_signed() - 48) as u8);
         } else {
             bytes.push(0xC0 | (reg << 3) | rng.below(8) as u8);
         }
@@ -115,6 +115,51 @@ fn d9_instruction(rng: &mut Rng) -> (Vec<u8>, X87) {
     }
 }
 
+/// 実機の値が正しく丸めた値と最後のビットの一つ分ずれうる命令 (三角関数と超越関数)。差を許すのはこれだけで、
+/// 剰余・指数・算術などの厳密な命令は全てのビットを比べる。全ての命令を一つずつ挙げる (命令を足すと、
+/// どちらかに決めるまでビルドが通らない)。
+fn transcendental(op: X87) -> bool {
+    match op {
+        X87::Trig(_) | X87::Math(_) => true,
+        X87::Load(_)
+        | X87::Constant(_)
+        | X87::Store { .. }
+        | X87::StorePopQuiet(_)
+        | X87::Arith { .. }
+        | X87::ArithTo { .. }
+        | X87::Compare { .. }
+        | X87::CompareFlags { .. }
+        | X87::Test
+        | X87::Examine
+        | X87::Unary(_)
+        | X87::Scale
+        | X87::Extract
+        | X87::Remainder { .. }
+        | X87::Exchange(_)
+        | X87::Free { .. }
+        | X87::IncrementTop
+        | X87::DecrementTop
+        | X87::MoveIf { .. }
+        | X87::StoreStatus(_)
+        | X87::StoreControl(_)
+        | X87::LoadControl(_)
+        | X87::StoreEnv(..)
+        | X87::LoadEnv(..)
+        | X87::Save(..)
+        | X87::Restore(..)
+        | X87::Init
+        | X87::ClearExceptions
+        | X87::Wait
+        | X87::Nop
+        | X87::Legacy => false,
+    }
+}
+
+/// 例外の隠し方 (制御語の下位 6 ビット)。`unmask` なら例外ごとに無作為、でなければ全て隠す。
+fn exception_masks(rng: &mut Rng, unmask: bool) -> u16 {
+    if unmask { rng.below(0x40) as u16 } else { 0x3F }
+}
+
 fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), unmask: bool) -> Result<(), TestCaseError> {
     // 実 CPU を調べるのは、この場合の scratch を置く前に。
     let updates = updates_last_instruction(native);
@@ -127,7 +172,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     // x87 の状態: 例外は全て隠し (`unmask` なら隠すかは例外ごとに無作為)、PC・RC・IC と、例外のフラグ・
     // 条件の符号・TOP・空きは無作為。立てておく例外のフラグは隠したものだけ (初めに待つ例外は無い)。
     let mut fpu = Fpu::INIT;
-    let masks = if unmask { rng.below(0x40) as u16 } else { 0x3F };
+    let masks = exception_masks(&mut rng, unmask);
     fpu.set_control(masks | (rng.below(0x80) as u16) << 8);
     fpu.set_status(rng.next() as u16 & (0x7F40 | masks));
     for i in 0..8 {
@@ -175,15 +220,11 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
         return Ok(());
     }
     let got = image(&cpu.fpu);
-    let operand = &memory[(PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1] as i8))..][..10];
+    let operand = &memory[(PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1].cast_signed()))..][..10];
     let what = format!("{bytes:02x?} {op:?} (オペランド {operand:02x?} 入力 {:02x?}、実 CPU {saved:02x?}、参照 {got:02x?})", image(&fpu));
     let word = |image: &[u8], at: usize| u16::from_le_bytes([image[at], image[at + 1]]);
     prop_assert_eq!(format!("{:#06x}", word(&got, 0)), format!("{:#06x}", word(&saved, 0)), "制御語 {}", what);
-    // 三角関数は実機の値が正しく丸めた値と最後のビットの一つ分ずれることがあり、C1 はその実機の値の
-    // 切り上げを示す。そこで三角関数だけ、C1 を比べず、レジスタは最後のビットの一つ分まで許す。
-    let trig = matches!(op, X87::Trig(_) | X87::Math(_));
-    let c1 = if trig { 0x0200 } else { 0 };
-    prop_assert_eq!(format!("{:#06x}", word(&got, 4) & !c1), format!("{:#06x}", word(&saved, 4) & !c1), "状態語 {}", what);
+    prop_assert_eq!(format!("{:#06x}", comparable_status(op, word(&got, 4))), format!("{:#06x}", comparable_status(op, word(&saved, 4))), "状態語 {}", what);
     let tag_mask = same_registers(&got, &saved);
     prop_assert_eq!(format!("{:#06x}", word(&got, 8) & tag_mask), format!("{:#06x}", word(&saved, 8) & tag_mask), "タグ語 {}", what);
     prop_assert_eq!(&got[..4], &saved[..4], "環境 {}", what);
@@ -193,13 +234,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     if !updates {
         prop_assert_eq!(&got[16..28], &saved[16..28], "FOP・FDP {}", what);
     }
-    if trig {
-        for (ours, theirs) in got[28..].chunks(10).zip(saved[28..].chunks(10)) {
-            prop_assert!(within_an_ulp(ours, theirs), "レジスタ {}", what);
-        }
-    } else {
-        prop_assert_eq!(&got[28..], &saved[28..], "レジスタ {}", what);
-    }
+    prop_assert!(register_images_agree(op, &got[28..], &saved[28..]), "レジスタ {}", what);
     for (reg, expected) in Reg::ALL.into_iter().zip(state.regs) {
         if reg != Reg::Esp {
             prop_assert_eq!(cpu.reg(reg), expected, "{:?} {}", reg, what);
@@ -217,7 +252,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
         _ => None,
     };
     if let Some((ip, ip_end, env_end)) = fields {
-        let at = (PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1] as i8));
+        let at = (PAGE / 2).wrapping_add_signed(isize::from(bytes[bytes.len() - 1].cast_signed()));
         let end = if updates { at + env_end } else { at + ip_end };
         expected_memory[at + ip..end].copy_from_slice(&model.scratch[at + ip..end]);
     }
@@ -229,9 +264,9 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
 /// あふれを隠していないときは CPU で違う: Xeon (Intel、参照実行器が倣う形) は下位桁あふれにせず、CI の機械の
 /// CPU は下位桁あふれにして指数をずらした値を書く。この場合だけは比べない。
 fn differs_between_cpus(op: X87, fpu: &Fpu) -> bool {
-    let denormal = |x: F80| x.sign_exponent & 0x7FFF == 0 && x.significand != 0 && x.significand >> 63 == 0;
+    let denormal = |x: F80| x.sign_exponent.trailing_zeros() >= 15 && x.significand != 0 && x.significand >> 63 == 0;
     let infinite = |y: F80| y.sign_exponent & 0x7FFF == 0x7FFF && y.significand == 1 << 63;
-    let zero = |y: F80| y.sign_exponent & 0x7FFF == 0 && y.significand == 0;
+    let zero = |y: F80| y.sign_exponent.trailing_zeros() >= 15 && y.significand == 0;
     let by = match op {
         X87::Remainder { .. } => fpu.st(1).is_some_and(infinite),
         X87::Scale => fpu.st(1).is_some_and(zero),
@@ -254,6 +289,20 @@ fn same_registers(got: &[u8], saved: &[u8]) -> u16 {
     mask
 }
 
+/// 実機の最後のビットの一つ分の差が C1 に出ることがあるのは超越関数だけ。
+fn comparable_status(op: X87, status: u16) -> u16 {
+    if transcendental(op) { status & !0x0200 } else { status }
+}
+
+/// 超越関数以外のレジスタ像は全てのバイトを比べる。
+fn register_images_agree(op: X87, ours: &[u8], theirs: &[u8]) -> bool {
+    if !transcendental(op) {
+        return ours == theirs;
+    }
+    ours.len() == theirs.len() && ours.len().is_multiple_of(10)
+        && ours.as_chunks::<10>().0.iter().zip(theirs.as_chunks::<10>().0).all(|(a, b)| within_an_ulp(a, b))
+}
+
 /// 二つの 80 ビットの値 (10 バイト) が等しいか、同じ符号で隣り合う (正規化した数か非正規化数で最後のビットの一つ分)。
 /// 非正規化数の三角関数は CPU で違う: Xeon (Intel) は丸めの方向によらず x と 1 を返し、CI の機械は丸めの方向に
 /// 従って最後のビットを一つ動かす (sin は 0 の側、cos は 1 の下)。sake は前者に合わせる。
@@ -262,7 +311,7 @@ fn within_an_ulp(a: &[u8], b: &[u8]) -> bool {
         let significand = u64::from_le_bytes(bytes[..8].try_into().unwrap());
         let sign_exponent = u16::from_le_bytes([bytes[8], bytes[9]]);
         // 正規化した数 (整数のビットが立つ) と非正規化数 (指数 0) は、指数と仮数の小数部をつないだ値で並ぶ。
-        let ordered = significand >> 63 == 1 || sign_exponent & 0x7FFF == 0;
+        let ordered = significand >> 63 == 1 || sign_exponent.trailing_zeros() >= 15;
         (sign_exponent >> 15, (i128::from(sign_exponent & 0x7FFF) << 63) + i128::from(significand & !(1 << 63)), ordered)
     };
     let ((sign_a, order_a, ordered_a), (sign_b, order_b, ordered_b)) = (key(a), key(b));
@@ -330,6 +379,67 @@ proptest! {
     }
 }
 
+/// FPREM と FPREM1 は最後のビットも C1 も比べる。超越関数だけ一つ分の差を許す。
+#[test]
+fn remainder_comparisons_are_exact() {
+    use sake_cpu::f80::{Function, Math};
+
+    let one = F80 { significand: 1 << 63, sign_exponent: 0x3FFF };
+    let first = one.to_bytes();
+    let adjacent = F80 { significand: one.significand | 1, ..one }.to_bytes();
+    let farther = F80 { significand: one.significand | 2, ..one }.to_bytes();
+    for nearest in [false, true] {
+        let op = X87::Remainder { nearest };
+        assert!(register_images_agree(op, &first, &first));
+        assert!(!register_images_agree(op, &first, &adjacent), "{op:?}");
+        assert_ne!(comparable_status(op, 0), comparable_status(op, 0x0200), "{op:?}");
+    }
+    for op in [X87::Trig(Function::Sin), X87::Math(Math::Log2)] {
+        assert!(register_images_agree(op, &first, &adjacent), "{op:?}");
+        assert!(!register_images_agree(op, &first, &farther), "{op:?}");
+        assert_eq!(comparable_status(op, 0), comparable_status(op, 0x0200), "{op:?}");
+        assert_ne!(comparable_status(op, 0), comparable_status(op, 0x4000), "{op:?}");
+    }
+}
+
+/// 環境と状態の出し入れの各命令を、32 ビットと 0x66 付きの 16 ビットの両方で選ぶ。
+#[test]
+fn the_picks_cover_both_environment_layouts() {
+    let mut layouts = [[false; 2]; 4];
+    for seed in 0..20_000 {
+        let mut rng = Rng(sake_harness::Rng::new(seed));
+        let (bytes, op) = instruction(&mut rng);
+        let (form, opcode, extension, layout) = match op {
+            X87::StoreEnv(_, layout) => (0, 0xD9, 6, layout),
+            X87::LoadEnv(_, layout) => (1, 0xD9, 4, layout),
+            X87::Save(_, layout) => (2, 0xDD, 6, layout),
+            X87::Restore(_, layout) => (3, 0xDD, 4, layout),
+            _ => continue,
+        };
+        let unprefixed = bytes.strip_prefix(&[0x66]);
+        assert_eq!(unprefixed.is_some(), layout == Layout::Bits16, "{op:?}: {bytes:02x?}");
+        let [actual_opcode, modrm, ..] = unprefixed.unwrap_or(bytes.as_slice()) else {
+            panic!("{op:?}: {bytes:02x?}");
+        };
+        assert_eq!((*actual_opcode, (*modrm >> 3) & 7), (opcode, extension), "{op:?}: {bytes:02x?}");
+        assert_ne!(*modrm & 0xC0, 0xC0, "{op:?}: {bytes:02x?}");
+        let index = match layout {
+            Layout::Bits32 => 0,
+            Layout::Bits16 => 1,
+        };
+        layouts[form][index] = true;
+    }
+    assert_eq!(layouts, [[true; 2]; 4], "FNSTENV, FLDENV, FNSAVE, FRSTOR (32/16)");
+}
+
+/// 隠していない例外の試験は例外を隠さない場合も選び、隠す試験は全て隠す。
+#[test]
+fn unmasked_runs_leave_some_exceptions_unmasked() {
+    let mut rng = Rng(sake_harness::Rng::new(1));
+    assert!((0..64).any(|_| exception_masks(&mut rng, true) != 0x3F));
+    assert!((0..64).all(|_| exception_masks(&mut rng, false) == 0x3F));
+}
+
 /// 予約の番号 (Intel SDM が定めない D8 から DF の形) は、実機でも定義されていない命令 (#UD、SIGILL) になる。
 /// 全てのレジスタの形と、reg の欄ごとのメモリの形 (`[ebx + disp8]`) を、0x66 の有る無しで一つずつ別のプロセスで
 /// 実行し、参照実行器の解読が Invalid になることと実機が SIGILL で止まることが一致するか確かめる。
@@ -373,7 +483,7 @@ fn raises_sigill(native: &mut Native, bytes: &[u8], ebx: u32) -> bool {
             libc::_exit(0);
         }
         let mut status = 0;
-        libc::waitpid(child, &mut status, 0);
+        libc::waitpid(child, &raw mut status, 0);
         libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGILL
     }
 }

@@ -65,15 +65,12 @@ impl Tier<'_> {
                 let span = chunk.span();
                 // 値が XMM の半分の欄の組なら、半分の局所変数から 8 バイトずつ書く ([`super::xmm::Plan::store_halves`])。
                 let halves = self.xmm.store_halves.get(usize::try_from(k).unwrap_or(usize::MAX)).copied().flatten();
-                let wide = match halves {
-                    Some([low, high]) => crate::fast::Wide::Halves([self.half_local(low), self.half_local(high)]),
-                    None => {
-                        let mut lanes = [0u32; 4];
-                        for (slot, lane) in lanes.iter_mut().zip(chunk.lanes()) {
-                            *slot = local(self.block, *lane);
-                        }
-                        crate::fast::Wide::Lanes(lanes)
+                let wide = if let Some([low, high]) = halves { crate::fast::Wide::Halves([self.half_local(low), self.half_local(high)]) } else {
+                    let mut lanes = [0u32; 4];
+                    for (slot, lane) in lanes.iter_mut().zip(chunk.lanes()) {
+                        *slot = local(self.block, *lane);
                     }
+                    crate::fast::Wide::Lanes(lanes)
                 };
                 crate::fast::open(&mut self.code, crate::fast::Access::StoreWide(span, wide), local(self.block, addr), self.entry, self.bases);
                 match halves {

@@ -405,7 +405,7 @@ impl Backings {
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[flux_rs::spec(fn(&Self) -> u64)]
-    pub fn total_bytes(&self) -> u64 {
+    pub const fn total_bytes(&self) -> u64 {
         self.total
     }
 }
@@ -519,7 +519,7 @@ impl<'a> Memory<'a> {
     /// `process` のメモリへの、実体の表 `backings` と内容の領域 `region` を通したアクセスを作る。
     ///
     /// # 契約
-    /// - 後: `process` のメモリへの、障害も失敗も無いアクセス (`backings` と `region` を借りたまま返し、それらを通して書く) @test(accesses_are_whole_or_change_nothing)。`process` の速い経路の表は、`kernel` の今のアドレス空間と翻訳したコードの頁の集まりに合わせてある (アクセスの間は `kernel` を借りているので変わらない) @test(a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard)
+    /// - 後: `process` のメモリへの、障害も失敗も無いアクセス (`backings` と `region` を借りたまま返し、それらを通して書く) @test(accesses_are_whole_or_change_nothing)。`process` の速い経路の表は、`kernel` の今のアドレス空間と翻訳したコードの頁の集まりに合わせてある (アクセスの間は `kernel` を借りているので変わらない) @test(a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard) @test(a_change_the_table_was_not_told_about_is_dropped_before_the_next_access)
     /// - 変える: backings, region
     pub fn new(kernel: &'a Kernel, process: ProcessId, backings: &'a mut Backings, region: &'a mut dyn Region) -> Memory<'a> {
         let Backings { tlbs, code, .. } = &mut *backings;
@@ -540,7 +540,7 @@ impl<'a> Memory<'a> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(Self, Option<u32>) -> Memory)]
-    pub fn with_blocks(mut self, base: Option<u32>) -> Memory<'a> {
+    pub const fn with_blocks(mut self, base: Option<u32>) -> Self {
         self.blocks = base;
         self
     }
@@ -553,7 +553,7 @@ impl<'a> Memory<'a> {
     /// - 後: コードの頁を `permit` の実行の中から守るアクセス @test(code_is_protected_from_inside_the_run_that_translates_it)
     /// - 変える: なし
     #[must_use]
-    pub fn in_run(mut self, permit: &'a kome::RunPermit) -> Memory<'a> {
+    pub const fn in_run(mut self, permit: &'a kome::RunPermit) -> Self {
         self.by = kome::Translator::Run(permit);
         self
     }

@@ -42,8 +42,7 @@ const IID_V7: [u8; 16] = super::api::guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x
 #[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 fn legacy_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::Legacy { device }) => Ok(*device),
-        Some(Kind::LegacyVersioned { device, .. }) => Ok(*device),
+        Some(Kind::Legacy { device } | Kind::LegacyVersioned { device, .. }) => Ok(*device),
         Some(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
         None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
@@ -228,7 +227,7 @@ pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, o
     }
     let small = read_in(ctx, API, desc, DESC1_LEN)?;
     // v2 の並びに広げる — caps の 1 語はそのままの位置にあり、caps2・caps3・caps4・texture_stage は 0。
-    let mut wide = small.clone();
+    let mut wide = small;
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
     super::api::create_surface_inner(ctx, API, device_addr, &parsed, out, &IDIRECTDRAWSURFACE1)
@@ -430,7 +429,7 @@ pub(super) fn create_surface2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let small = read_in(ctx, API, desc, DESC1_LEN)?;
-    let mut wide = small.clone();
+    let mut wide = small;
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
     // 実機: v2 経由で作った面は v7 型 — Lock が 0x6c・0x7c の両方を通す (ddver.golden)。

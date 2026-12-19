@@ -17,7 +17,7 @@ mod muldiv {
         let Some(magnitude) = product.abs().wrapping_mul(2).wrapping_add(divisor.abs()).checked_div(divisor.abs().wrapping_mul(2)) else {
             return -1;
         };
-        let signed = if (product < 0) != (divisor < 0) { magnitude.wrapping_neg() } else { magnitude };
+        let signed = if (product < 0) == (divisor < 0) { magnitude } else { magnitude.wrapping_neg() };
         i32::try_from(signed).ok().filter(|value| *value != i32::MIN).unwrap_or(-1)
     }
 

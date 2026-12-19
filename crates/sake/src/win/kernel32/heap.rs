@@ -464,7 +464,7 @@ fn check(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) 
 /// - 後: プロセスのヒープのハンドル (いつも同じ)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(PROCESS_HEAP))
 }
 

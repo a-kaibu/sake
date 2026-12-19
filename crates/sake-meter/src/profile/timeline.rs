@@ -14,7 +14,6 @@
 //! 数は十進、アドレスと EAX と引数は `0x` の十六進。すぐ戻らなかった呼び出しは EAX と最後のエラーが `-`、
 //! 最後のエラーを読めなかった呼び出しは最後のエラーが `?`。
 
-use core::fmt::Write as _;
 
 use super::{SEPARATOR, clean, word};
 use crate::event::{Gauge, Gauges, InputKind, Mark, Returned, Timed};
@@ -26,15 +25,15 @@ use crate::event::{Gauge, Gauges, InputKind, Mark, Returned, Timed};
 #[must_use]
 pub fn write(timed: &Timed) -> String {
     let mut line = format!("event {} {} ", timed.wall_ns, timed.at_ns);
-    let _ = match &timed.mark {
-        Mark::Frame { window, width, height } => write!(line, "frame {window} {width} {height}"),
-        Mark::Input(kind) => write!(line, "input {}", kind.name()),
-        Mark::SoundOpen { stream, rate, bytes_per_second } => write!(line, "sound-open {stream} {rate} {bytes_per_second}"),
-        Mark::Sound { stream, bytes } => write!(line, "sound {stream} {bytes}"),
-        Mark::SoundStarved { stream } => write!(line, "starved {stream}"),
+    let text = match &timed.mark {
+        Mark::Frame { window, width, height } => format!("frame {window} {width} {height}"),
+        Mark::Input(kind) => format!("input {}", kind.name()),
+        Mark::SoundOpen { stream, rate, bytes_per_second } => format!("sound-open {stream} {rate} {bytes_per_second}"),
+        Mark::Sound { stream, bytes } => format!("sound {stream} {bytes}"),
+        Mark::SoundStarved { stream } => format!("starved {stream}"),
         Mark::Gauges(gauges) => {
             let fields: Vec<String> = Gauge::ALL.iter().map(|gauge| format!("{}={}", gauge.name(), gauges.get(*gauge))).collect();
-            write!(line, "gauges {}", fields.join(" "))
+            format!("gauges {}", fields.join(" "))
         }
         Mark::Call { api, caller, args, returned } => {
             let (eax, error) = match returned {
@@ -42,13 +41,14 @@ pub fn write(timed: &Timed) -> String {
                 Returned::Later => ("-".to_owned(), "-".to_owned()),
             };
             let args = if args.is_empty() { "-".to_owned() } else { args.iter().map(|arg| format!("{arg:#x}")).collect::<Vec<_>>().join(",") };
-            write!(line, "call {} {eax} {error} {args}\t{}", word(api), clean(caller))
+            format!("call {} {eax} {error} {args}\t{}", word(api), clean(caller))
         }
         Mark::Stop { eip, reason, stack } => {
             let stack: Vec<String> = stack.iter().map(|frame| clean(frame)).collect();
-            write!(line, "stop {eip:#x}\t{}\t{}", clean(reason), stack.join(";"))
+            format!("stop {eip:#x}\t{}\t{}", clean(reason), stack.join(";"))
         }
     };
+    line.push_str(&text);
     line
 }
 

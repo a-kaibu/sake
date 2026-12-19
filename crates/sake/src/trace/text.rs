@@ -48,7 +48,6 @@
 mod listing;
 mod outputs;
 
-use core::fmt::Write as _;
 
 use kome::{HostError, Instant, IoOutcome};
 
@@ -64,20 +63,20 @@ use crate::run::{CodePage, Speakers};
 pub fn write(trace: &Trace) -> String {
     let mut out = String::new();
     let header = &trace.header;
-    let _ = writeln!(out, "{FORMAT}");
-    let _ = writeln!(out, "runtime {}", header.runtime);
-    let _ = writeln!(out, "image {}", hex(&header.image));
-    let _ = writeln!(out, "executor {}", header.executor);
-    let _ = writeln!(out, "step-limit {}", header.step_limit);
-    let _ = writeln!(out, "limits {}", header.limits);
-    let _ = writeln!(out, "speakers {}", header.speakers.name());
-    let _ = writeln!(out, "codepage {}", header.code_page.name());
+    out.push_str(&format!("{FORMAT}\n"));
+    out.push_str(&format!("runtime {}\n", header.runtime));
+    out.push_str(&format!("image {}\n", hex(&header.image)));
+    out.push_str(&format!("executor {}\n", header.executor));
+    out.push_str(&format!("step-limit {}\n", header.step_limit));
+    out.push_str(&format!("limits {}\n", header.limits));
+    out.push_str(&format!("speakers {}\n", header.speakers.name()));
+    out.push_str(&format!("codepage {}\n", header.code_page.name()));
     for event in &trace.events {
         out.push_str(&line(event));
         out.push('\n');
     }
-    let _ = writeln!(out, "end {}", trace.end);
-    let _ = writeln!(out, "steps {}", trace.steps);
+    out.push_str(&format!("end {}\n", trace.end));
+    out.push_str(&format!("steps {}\n", trace.steps));
     out
 }
 
@@ -91,7 +90,7 @@ fn hex(bytes: &[u8]) -> String {
         return "-".to_owned();
     }
     bytes.iter().fold(String::new(), |mut out, byte| {
-        let _ = write!(out, "{byte:02x}");
+        out.push_str(&format!("{byte:02x}"));
         out
     })
 }
@@ -104,7 +103,7 @@ fn io(key: IoKey) -> String {
 
 /// # 契約
 /// - 後: 失敗ごとに異なる名前 (not-found, path-not-found, access-denied, is-directory, already-exists, not-empty, not-directory, failed)
-fn error(error: StorageError) -> &'static str {
+const fn error(error: StorageError) -> &'static str {
     match error {
         StorageError::NotFound => "not-found",
         StorageError::PathNotFound => "path-not-found",
@@ -128,7 +127,7 @@ fn path(path: &HostPath) -> String {
 
 /// # 契約
 /// - 後: 変更ごとに異なる名前 (mkdir, rmdir, rmfile)
-fn change(change: Change) -> &'static str {
+const fn change(change: Change) -> &'static str {
     match change {
         Change::CreateDirectory => "mkdir",
         Change::RemoveDirectory => "rmdir",

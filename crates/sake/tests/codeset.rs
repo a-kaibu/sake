@@ -4,7 +4,7 @@
 
 #[cfg(test)]
 mod codeset {
-    use kome::{AddrWidth, BackingOffset, GuestAddr, GuestRange, InstanceId, Kernel, Limits, MapSource, PageSize, Prot, Start, WorkerId};
+    use kome::{AddrWidth, BackingOffset, GuestAddr, GuestRange, InstanceId, Kernel, Limits, MapSource, PageSize, ProcessId, Prot, Start, WorkerId};
     use sake::mem::{Backings, Memory};
     use sake_guestmem::backing::Backing;
     use sake_guestmem::region::VecRegion;
@@ -22,6 +22,22 @@ mod codeset {
         u32::from_le_bytes(words[at..].first_chunk::<4>().copied().unwrap()) == addr & !0xFFF
     }
 
+    /// 実際の kome の Kernel (上限 `limits`) に `N` 個のプロセスを作り、最初のプロセスが作った `bytes` バイトの
+    /// 実体を全てのプロセスが持ち、sake の Backings と内容の領域に載せる。その実体を先頭から見せる対応の元を返す。
+    fn shared<const N: usize>(limits: Limits, bytes: u64) -> (Kernel, [ProcessId; N], Backings, VecRegion, MapSource) {
+        let mut kernel = Kernel::new(InstanceId::new(1), limits).unwrap().0;
+        let page = PageSize::new(PAGE).unwrap();
+        let processes: [ProcessId; N] = core::array::from_fn(|_| kernel.create_process(AddrWidth::Bits32, page).unwrap().0);
+        let b = kernel.create_backing(processes[0], bytes).unwrap();
+        for &process in &processes[1..] {
+            kernel.retain_backing(process, b).unwrap();
+        }
+        let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();
+        let mut region = VecRegion::default();
+        backings.insert(&mut region, b, bytes).unwrap();
+        (kernel, processes, backings, region, MapSource::Backing { backing: b, offset: BackingOffset::new(0) })
+    }
+
     /// 縦断 (レビュー kome 3d324ba §2): 二つのプロセスが同じ実体を見せ、一方 (runner) がコードを翻訳し、
     /// 全てのコードを捨ててから別の頁を翻訳し直す、を繰り返す。もう一方 (writer) の表は、捨てる前に書ける
     /// ようにした頁が新しくコードになれば、次のアクセスからその頁へ速い経路で書けず、コードでなくなった頁は
@@ -29,16 +45,7 @@ mod codeset {
     /// 表を合わせる。
     #[test]
     fn a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard() {
-        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0;
-        let page = PageSize::new(PAGE).unwrap();
-        let (writer, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
-        let (runner, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
-        let b = kernel.create_backing(writer, 2 * PAGE).unwrap();
-        kernel.retain_backing(runner, b).unwrap();
-        let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();
-        let mut region = VecRegion::default();
-        backings.insert(&mut region, b, 2 * PAGE).unwrap();
-        let source = MapSource::Backing { backing: b, offset: BackingOffset::new(0) };
+        let (mut kernel, [writer, runner], mut backings, mut region, source) = shared(Limits::DEFAULT, 2 * PAGE);
         backings.map(&mut kernel, writer, GuestRange::new(GuestAddr::new(0x10000), 2 * PAGE).unwrap(), source, Prot::READ_WRITE).unwrap();
         backings.map(&mut kernel, runner, GuestRange::new(GuestAddr::new(0x40000), 2 * PAGE).unwrap(), source, Prot::READ_EXECUTE).unwrap();
         // writer から見た実体の頁 0 と 1、runner から見た同じ二頁。
@@ -64,20 +71,27 @@ mod codeset {
         }
     }
 
+    /// 表へ知らせずに変えたアドレス空間 (写しからの復元・プロセスの終了と同じく、通知の無い `unmap`) は、
+    /// 次にアクセスを作るときに表を合わせて捨てる: 外した頁へ速い経路で書けない。
+    #[test]
+    fn a_change_the_table_was_not_told_about_is_dropped_before_the_next_access() {
+        let (mut kernel, [writer], mut backings, mut region, source) = shared(Limits::DEFAULT, PAGE);
+        let range = GuestRange::new(GuestAddr::new(0x10000), PAGE).unwrap();
+        backings.map(&mut kernel, writer, range, source, Prot::READ_WRITE).unwrap();
+        let mut writing = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(Some(0));
+        writing.missed(0x10000, true);
+        assert!(writes_fast(&writing, 0x10000), "書ける頁が速い経路に載らない");
+        kernel.unmap(writer, range).unwrap();
+        let writing = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(Some(0));
+        assert!(!writes_fast(&writing, 0x10000), "知らせずに外した頁へ速い経路で書ける");
+    }
+
     /// 縦断 (自前レビュー kome 282563c §N1): コードの頁は、それを翻訳する実行の中からだけ守れる。実行が一つでも
     /// あれば、実行の外のアクセス (互換層のサービス) からは守らない。自分の実行の中からなら守れ、別のプロセスの
     /// 実行も動いていれば守らない (他の実行が古い表で書き込みうる)。
     #[test]
     fn code_is_protected_from_inside_the_run_that_translates_it() {
-        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT.with_workers(2)).unwrap().0;
-        let page = PageSize::new(PAGE).unwrap();
-        let (runner, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
-        let (other, _) = kernel.create_process(AddrWidth::Bits32, page).unwrap();
-        let b = kernel.create_backing(runner, PAGE).unwrap();
-        let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();
-        let mut region = VecRegion::default();
-        backings.insert(&mut region, b, PAGE).unwrap();
-        let source = MapSource::Backing { backing: b, offset: BackingOffset::new(0) };
+        let (mut kernel, [runner, other], mut backings, mut region, source) = shared(Limits::DEFAULT.with_workers(2), PAGE);
         backings.map(&mut kernel, runner, GuestRange::new(GuestAddr::new(0x40000), PAGE).unwrap(), source, Prot::READ_EXECUTE).unwrap();
         kernel.create_thread(runner, Start::Ready).unwrap();
         let permit = kernel.grant(WorkerId::new(0)).unwrap().unwrap();

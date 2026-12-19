@@ -329,7 +329,7 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
     if font == 0 || size == 0 {
         return Ok(Reply::Return(0));
     }
-    let len = usize::try_from(size).unwrap_or(0);
+    let len = crate::guest::host_len(size);
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(font), len).or_unsupported(API, Gdi32Case::UnreadableFontBytes)?;
     let parsed = crate::win::gdi32::text::ttf::parse(&bytes).ok_or(unsupported(API, Gdi32Case::UnreadableTrueTypeFont))?;
     if count == 0 {
@@ -339,7 +339,7 @@ fn add_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (font, size, _reserved, 
     ctx.dll_mut().next_memfont = ctx.dll_mut().next_memfont.wrapping_add(1);
     // 実機では cp932 のカバレッジを持つこのフォントで、登録数が 2 になる
     // (charset つきの face が別に数えられる。guest/gdifont.golden)。
-    let count_value: u32 = if parsed.os2.map(|os2| os2.cp932).unwrap_or(false) { 2 } else { 1 };
+    let count_value: u32 = if parsed.os2.is_some_and(|os2| os2.cp932) { 2 } else { 1 };
     ctx.dll_mut().memfonts.push((handle, parsed));
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(count), &count_value.to_le_bytes()).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(handle))

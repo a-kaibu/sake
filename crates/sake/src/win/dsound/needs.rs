@@ -51,6 +51,6 @@ pub(super) fn release_sound(ctx: &mut Ctx<'_, '_, Dsound>, base: Va) -> Result<(
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(ThreadId, ObjectId), End>)]
 pub(super) fn spawn_notifier(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(ThreadId, ObjectId), End> {
     let (win, env) = ctx.whole();
-    let gate = win.wave_service_gate();
+    let gate = crate::win::Windows::wave_service_gate();
     win.start_service(env, gate, target)
 }

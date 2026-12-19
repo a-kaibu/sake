@@ -73,7 +73,7 @@ fn write_rect_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32, [lef
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn([i32; 4]) -> bool)]
-pub(super) fn empty([l, t, r, b]: [i32; 4]) -> bool {
+pub(super) const fn empty([l, t, r, b]: [i32; 4]) -> bool {
     r <= l || b <= t
 }
 

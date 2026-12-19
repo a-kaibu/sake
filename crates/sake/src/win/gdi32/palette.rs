@@ -148,10 +148,7 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
         let word = abi::read_vec(ctx.core().process, ctx.env(), Va::new(at_entry), 4).or_unsupported(API, Gdi32Case::UnreadableItem)?;
         bytes.push(u32::from_le_bytes(<[u8; 4]>::try_from(word.as_slice()).map_err(|_| unsupported(API, Gdi32Case::UnreadableItem))?));
     }
-    let target = match ctx.dll_mut().get_mut(Hgdi(palette)) {
-        Some(Object::Palette(entries)) => entries,
-        _ => return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject)),
-    };
+    let Some(Object::Palette(target)) = ctx.dll_mut().get_mut(Hgdi(palette)) else { return Err(unsupported(API, Gdi32Case::NonPaletteGdiObject)) };
     for (word, index) in bytes.iter().zip(0u32..) {
         let slot = usize::try_from(start.wrapping_add(index)).unwrap_or(usize::MAX);
         if let Some(cell) = target.get_mut(slot) {

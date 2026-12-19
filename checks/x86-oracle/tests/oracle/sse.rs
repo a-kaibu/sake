@@ -24,14 +24,20 @@ use super::{CODE, IMAGE, Rng, around_image, reference, scratch_memory, state_reg
 
 /// 試験を動かす CPU が Intel のものか (CPUID の葉 0 の作り手の名前が GenuineIntel)。
 fn intel() -> bool {
-    // SAFETY: CPUID は x86-64 の全ての CPU にある。
-    let leaf = unsafe { std::arch::x86_64::__cpuid(0) };
+    // CPUID は x86-64 の全ての CPU にある (標準は __cpuid を安全な関数にした)。
+    let leaf = std::arch::x86_64::__cpuid(0);
     [leaf.ebx, leaf.edx, leaf.ecx] == [u32::from_le_bytes(*b"Genu"), u32::from_le_bytes(*b"ineI"), u32::from_le_bytes(*b"ntel")]
 }
 
 /// 近似の命令 (RCP・RSQRT) か。
 fn approximate(op: &Any) -> bool {
     matches!(op, Any::Sse(Op::Float { op: sake_cpu::inst::sse::Float::Rcp | sake_cpu::inst::sse::Float::Rsqrt, .. }))
+}
+
+/// 誤差の範囲で比べるか: 近似の命令 (RCP・RSQRT) を Intel でない CPU の上で比べるときだけ。Intel の CPU の上では、
+/// 参照実行器の表が Intel の値と全てのビットで同じかを確かめる (exact-on-intel)。
+fn loosely(op: &Any, intel: bool) -> bool {
+    approximate(op) && !intel
 }
 
 /// 二つの単精度の近似の値が、作り手の違う CPU の近似として合うか: 同じビットか、どちらも有限で 0 でない同じ
@@ -75,7 +81,7 @@ fn xmm_value(rng: &mut Rng) -> u128 {
 }
 
 fn single_value(rng: &mut Rng) -> u32 {
-    let sign = (rng.chance() as u32) << 31;
+    let sign = u32::from(rng.chance()) << 31;
     let mantissa = match rng.below(4) {
         0 => 0,
         1 => 0x7F_FFFF,
@@ -93,8 +99,19 @@ fn single_value(rng: &mut Rng) -> u32 {
     sign | field << 23 | mantissa
 }
 
+/// データの領域の 8 バイトの欄に置く値: 倍精度、単精度、または何も置かない。
+fn scratch_value(rng: &mut Rng) -> Vec<u8> {
+    if rng.chance() {
+        return double_value(rng).to_le_bytes().to_vec();
+    }
+    if rng.chance() {
+        return single_value(rng).to_le_bytes().to_vec();
+    }
+    Vec::new()
+}
+
 fn double_value(rng: &mut Rng) -> u64 {
-    let sign = (rng.chance() as u64) << 63;
+    let sign = u64::from(rng.chance()) << 63;
     let mantissa = match rng.below(4) {
         0 => 0,
         1 => 0xF_FFFF_FFFF_FFFF,
@@ -128,7 +145,7 @@ fn instruction(rng: &mut Rng) -> Vec<u8> {
         let reg = rng.below(8) as u8;
         if rng.chance() {
             bytes.push(0x43 | (reg << 3));
-            let disp = if rng.chance() { (rng.below(16) as i32 - 8) * 16 } else { rng.below(240) as i32 - 120 };
+            let disp = if rng.chance() { (rng.below(16).cast_signed() - 8) * 16 } else { rng.below(240).cast_signed() - 120 };
             bytes.push(disp as u8);
         } else {
             bytes.push(0xC0 | (reg << 3) | rng.below(8) as u8);
@@ -143,8 +160,7 @@ fn instruction(rng: &mut Rng) -> Vec<u8> {
                     }
                     // 命令の後の FXSAVE は EBX を使うので、EBX と ESP を書く命令は除く。
                     let written = match op {
-                        Op::MoveMask { dst, .. } | Op::ExtractWord { dst, .. } | Op::ConvertToInt { dst, .. } => Some(dst.reg),
-                        Op::MoveFromXmm { dst: sake_cpu::inst::Place::Reg(dst), .. } => Some(dst.reg),
+                        Op::MoveMask { dst, .. } | Op::ExtractWord { dst, .. } | Op::ConvertToInt { dst, .. } | Op::MoveFromXmm { dst: sake_cpu::inst::Place::Reg(dst), .. } => Some(dst.reg),
                         _ => None,
                     };
                     // ESP は実 CPU の側では試験の仕組みのスタックを指すので、読み書きする命令も除く。
@@ -182,11 +198,8 @@ fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
 
     let mut memory = scratch_memory(&mut rng);
     for at in (PAGE / 2 - 128..PAGE / 2 + 144).step_by(8) {
-        if rng.chance() {
-            memory[at..at + 8].copy_from_slice(&double_value(&mut rng).to_le_bytes());
-        } else if rng.chance() {
-            memory[at..at + 4].copy_from_slice(&single_value(&mut rng).to_le_bytes());
-        }
+        let written = scratch_value(&mut rng);
+        memory[at..at + written.len()].copy_from_slice(&written);
     }
     let image_at = (PAGE / 2).wrapping_add_signed(IMAGE as isize);
     let image = fx_saved(&Fpu::INIT, &sse);
@@ -227,7 +240,7 @@ fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
     if cpu.sse.mxcsr() != theirs {
         return Err(format!("MXCSR 参照 {:#x}、実 CPU {theirs:#x} {what}", cpu.sse.mxcsr()));
     }
-    let loose = approximate(&op) && !intel();
+    let loose = loosely(&op, intel());
     for i in 0..8 {
         let at = XMM_AT + i * 16;
         let (ours, theirs) = (u128::from_le_bytes(got[at..at + 16].try_into().unwrap()), u128::from_le_bytes(saved[at..at + 16].try_into().unwrap()));
@@ -272,4 +285,15 @@ fn sse_instructions_match_the_cpu() {
 #[test]
 fn sse_unmasked_exceptions_match_the_cpu() {
     all(true);
+}
+
+/// 近似の命令は Intel でない CPU の上でだけ誤差の範囲で比べ、Intel の CPU と近似でない命令は全てのビットを比べる。
+#[test]
+fn approximations_are_exact_on_intel() {
+    let op = |bytes: &[u8]| decode(bytes, CODE).unwrap().op;
+    // RCPPS xmm0, xmm1・RSQRTPS xmm0, xmm1・ADDPS xmm0, xmm1。
+    let (rcp, rsqrt, add) = (op(&[0x0F, 0x53, 0xC1]), op(&[0x0F, 0x52, 0xC1]), op(&[0x0F, 0x58, 0xC1]));
+    assert!(loosely(&rcp, false) && loosely(&rsqrt, false));
+    assert!(!loosely(&rcp, true) && !loosely(&rsqrt, true));
+    assert!(!loosely(&add, false) && !loosely(&add, true));
 }

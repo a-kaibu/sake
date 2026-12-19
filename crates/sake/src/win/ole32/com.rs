@@ -64,6 +64,7 @@ pub static INTERFACES: [&Interface; 19] = [
 /// # 契約
 /// - 拒む: 表に無いインターフェイスなら `None`
 /// - 後: インターフェイスの表の中の番号 (同じ静的な値かで比べる) @test(the_ddraw_scenario_matches_windows)
+#[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Interface) -> Option<usize>)]
@@ -76,6 +77,7 @@ pub fn index_of(interface: &'static Interface) -> Option<usize> {
 /// # 契約
 /// - 拒む: 番号か欄が表の外、または実装していない欄なら `None`
 /// - 後: インターフェイス `interface` の欄 `slot` の実装 @test(the_ddraw_scenario_matches_windows)
+#[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(usize, usize) -> Option<&Api>)]

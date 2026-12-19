@@ -121,9 +121,9 @@ impl Tables<'_> {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, &[u8; 4]) -> Option<Reader>)]
-    fn get(&self, tag: &[u8; 4]) -> Option<Reader<'_>> {
+    fn get(&self, tag: [u8; 4]) -> Option<Reader<'_>> {
         for &(key, bytes) in &self.entries {
-            if key == *tag {
+            if key == tag {
                 return Some(Reader { bytes });
             }
         }
@@ -360,7 +360,7 @@ fn glyph_offset(loca: &Reader<'_>, index: usize, long: bool) -> Option<usize> {
 #[flux_rs::spec(fn(&Tables, u16, bool) -> Option<Vec<Option<Glyph>>>)]
 fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyph>>> {
     let count = usize::from(count);
-    let (Some(loca), Some(glyf)) = (list.get(b"loca"), list.get(b"glyf")) else {
+    let (Some(loca), Some(glyf)) = (list.get(*b"loca"), list.get(*b"glyf")) else {
         return Some(vec![None; count]);
     };
     let mut glyphs = Vec::with_capacity(count);
@@ -388,37 +388,37 @@ fn outlines(list: &Tables<'_>, count: u16, long: bool) -> Option<Vec<Option<Glyp
 #[flux_rs::spec(fn(&[u8]) -> Option<Ttf>)]
 pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     let list = tables(bytes)?;
-    let head = list.get(b"head")?;
+    let head = list.get(*b"head")?;
     if head.u32(12)? != 0x5F0F_3CF5 {
         return None;
     }
     let upm = head.u16(18)?;
     let head_box = (head.i16(36)?, head.i16(38)?, head.i16(40)?, head.i16(42)?);
     let long_loca = head.i16(50)? == 1;
-    let declared = list.get(b"maxp")?.u16(4)?;
-    let header = list.get(b"hhea");
+    let declared = list.get(*b"maxp")?.u16(4)?;
+    let header = list.get(*b"hhea");
     let hhea = match &header {
         Some(h) => Some((h.i16(4)?, h.i16(6)?, h.i16(8)?)),
         None => None,
     };
-    let (num_glyphs, advances) = match (&header, list.get(b"hmtx")) {
+    let (num_glyphs, advances) = match (&header, list.get(*b"hmtx")) {
         (Some(h), Some(metrics)) => (declared, horizontal_advances(h, metrics, declared)?),
         _ => (0, Vec::new()),
     };
-    let os2 = match list.get(b"OS/2") {
+    let os2 = match list.get(*b"OS/2") {
         Some(os2) => Some(Os2 { avg: os2.i16(2)?, win_ascent: os2.u16(74)?, win_descent: os2.u16(76)?, cp932: os2.u32(78).unwrap_or(0) & 0x0002_0000 != 0 }),
         None => None,
     };
-    let fixed_pitch = match list.get(b"post") {
+    let fixed_pitch = match list.get(*b"post") {
         Some(post) => post.u32(12)? != 0,
         None => false,
     };
     let glyphs = outlines(&list, num_glyphs, long_loca)?;
-    let family = match list.get(b"name") {
+    let family = match list.get(*b"name") {
         Some(name) => family_name(name)?,
         None => Vec::new(),
     };
-    let cmap = match list.get(b"cmap") {
+    let cmap = match list.get(*b"cmap") {
         Some(cmap) => character_map(cmap)?,
         None => Vec::new(),
     };
@@ -501,5 +501,5 @@ fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Ttf, u32) -> u16)]
 pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
-    font.cmap.iter().find(|(c, _)| *c == cp).map(|(_, g)| *g).unwrap_or(0)
+    font.cmap.iter().find(|(c, _)| *c == cp).map_or(0, |(_, g)| *g)
 }

@@ -34,7 +34,7 @@ impl BezierBasis {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn([i128; 4]) -> BezierBasis)]
-    fn new(p: [i128; 4]) -> BezierBasis {
+    const fn new(p: [i128; 4]) -> Self {
         BezierBasis {
             e0: p[0] << BEZIER_INITIAL_SHIFT,
             e1: p[3].saturating_sub(p[0]) << BEZIER_INITIAL_SHIFT,
@@ -78,7 +78,7 @@ impl BezierBasis {
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&Self) -> i128)]
-    fn value(&self) -> i128 {
+    const fn value(&self) -> i128 {
         self.e0.saturating_add(BEZIER_ROUND) >> BEZIER_SHIFT
     }
     /// 初期の誤差が収まるまで歩みを半分にする。
@@ -92,7 +92,7 @@ impl BezierBasis {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32))]
-    fn lazy_halve(&mut self, shift: u32) {
+    const fn lazy_halve(&mut self, shift: u32) {
         self.e2 = self.e2.saturating_add(self.e3) >> 1;
         self.e1 = self.e1.saturating_sub(self.e2 >> shift) >> 1;
     }
@@ -107,7 +107,7 @@ impl BezierBasis {
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32))]
-    fn steady(&mut self, shift: u32) {
+    const fn steady(&mut self, shift: u32) {
         self.e0 <<= BEZIER_ADDITIONAL_SHIFT;
         self.e1 <<= BEZIER_ADDITIONAL_SHIFT;
         if shift < BEZIER_ADDITIONAL_SHIFT {
@@ -125,7 +125,7 @@ impl BezierBasis {
     /// - 後: 係数は半分の歩みのもの
     /// - 変える: self
     /// - 失敗: 何も変えない
-    fn halve(&mut self) {
+    const fn halve(&mut self) {
         self.e2 = self.e2.saturating_add(self.e3) >> 3;
         self.e1 = self.e1.saturating_sub(self.e2) >> 1;
         self.e3 >>= 2;
@@ -137,7 +137,7 @@ impl BezierBasis {
     /// - 後: 係数は倍の歩みのもの
     /// - 変える: self
     /// - 失敗: 何も変えない
-    fn double(&mut self) {
+    const fn double(&mut self) {
         self.e1 = self.e1.saturating_add(self.e1).saturating_add(self.e2);
         self.e3 <<= 2;
         self.e2 = (self.e2 << 3).saturating_sub(self.e3);
@@ -149,7 +149,7 @@ impl BezierBasis {
     /// - 後: 係数は次の点のもの
     /// - 変える: self
     /// - 失敗: 何も変えない
-    fn step(&mut self) {
+    const fn step(&mut self) {
         self.e0 = self.e0.saturating_add(self.e1);
         let t = self.e2;
         self.e1 = self.e1.saturating_add(t);

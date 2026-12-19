@@ -28,6 +28,8 @@ pub(super) struct Ram {
     pub(super) mem: sake_harness::Ram,
     /// メモリの識別。
     pub(super) space: u64,
+    /// 真なら印を持たないメモリ ([`Backing::stamp`] が `None`。統括はいつも頁の世代を数え直す)。
+    pub(super) stampless: bool,
     watched: std::collections::BTreeSet<u32>,
     watched_writes: u64,
 }
@@ -66,9 +68,9 @@ impl Backing for Ram {
         Space(self.space, 0)
     }
 
-    /// 対応は変わらないので、印は書き込みの世代を進めた回数の和だけ。
+    /// 対応は変わらないので、印は書き込みの世代を進めた回数の和だけ (印を持たないメモリなら `None`)。
     fn stamp(&self) -> Option<Stamp> {
-        Some(Stamp { map: (self.space, 0), contents: self.mem.advanced() })
+        (!self.stampless).then(|| Stamp { map: (self.space, 0), contents: self.mem.advanced() })
     }
 
     fn watch(&mut self, page: sake_guestmem::Page) {
@@ -101,7 +103,7 @@ impl Backing for Ram {
 impl Ram {
     /// 全て 0 のメモリ。
     pub(super) fn new(code_writable: bool) -> Ram {
-        Ram { mem: sake_harness::Ram::new(code_writable), space: 0, watched: std::collections::BTreeSet::new(), watched_writes: 0 }
+        Ram { mem: sake_harness::Ram::new(code_writable), space: 0, stampless: false, watched: std::collections::BTreeSet::new(), watched_writes: 0 }
     }
 
     /// `addr` の頁の世代。
@@ -199,7 +201,7 @@ pub(super) fn jit(limits: Limits) -> Jit {
 
 /// 一度走ったら最適化の段へ上げる統括。
 pub(super) fn eager() -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: 64, tiering: sake_wasm::Tiering::After(1), translate_after: 0 }, Limits::DEFAULT)
+    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: sake_cpu::exec::BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0 }, Limits::DEFAULT)
 }
 
 /// 初めから最適化の段で翻訳する統括 (製品の形 [`TargetProfile::OPTIMIZING`] から、冷たい入口を数えない)。
@@ -214,6 +216,24 @@ pub(super) fn program(code: &[u8]) -> (Ram, Cpu) {
     let mut cpu = Cpu::new(CODE);
     cpu.set_reg(Reg::Esp, DATA.checked_add(0x1000).unwrap());
     (ram, cpu)
+}
+
+/// 毎回新しい番地へ飛ぶループ: `mov esi, 飛び先-5; head: add esi, 5; jmp esi`。飛び先 (CODE+0x100 から 5 バイトごとに
+/// `stubs` 個) はどれも `jmp head`。メモリ、CPU、head の番地と、ループを一周ずつ回り切る実行量を返す。
+pub(super) fn stub_loop(stubs: u32) -> (Ram, Cpu, u32, u64) {
+    let head = CODE.checked_add(5).unwrap();
+    let first = CODE.checked_add(0x100).unwrap();
+    let mut code = vec![0xBE];
+    code.extend(first.checked_sub(5).unwrap().to_le_bytes());
+    code.extend([0x83, 0xC6, 0x05, 0xFF, 0xE6]);
+    let (mut ram, cpu) = program(&code);
+    for index in 0..stubs {
+        let at = first.checked_add(index.checked_mul(5).unwrap()).unwrap();
+        let mut stub = vec![0xE9];
+        stub.extend(head.wrapping_sub(at.wrapping_add(5)).to_le_bytes());
+        ram.store(at, &stub).unwrap();
+    }
+    (ram, cpu, head, u64::from(stubs).checked_mul(3).unwrap().checked_add(1).unwrap())
 }
 
 /// 参照実行器と統括で `ram` の上を `cpu` から (最大 100 命令) 実行し、終わり方・CPU・メモリが

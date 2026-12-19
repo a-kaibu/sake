@@ -74,7 +74,9 @@ const _: () = assert!(TLB_BASE == RUNNING + 4 && REGION_BASE == TLB_BASE + 4, "R
 /// 最適化の段のブロックが実行した命令の数 (8 バイト)。ホストは 0 にしてから呼ぶ。
 pub const OPTIMIZED_STEPS: u32 = 112;
 const _: () = assert!(OPTIMIZED_STEPS >= REGION_BASE + 4 && OPTIMIZED_STEPS.is_multiple_of(8), "REGION_BASE の後の 8 バイトの境");
-/// 遅延したフラグの演算の番号 ([`sake_ssa::ir::LazyOp::code`])。0 なら EFLAGS は [`FLAGS`] そのもの。
+/// 遅延したフラグの演算の番号 ([`sake_ssa::ir::LazyOp::code`])。
+///
+/// 0 なら EFLAGS は [`FLAGS`] そのもの。
 /// 0 でなければ、EFLAGS は [`FLAGS`] の演算が決めないビットと、演算 ([`LAZY_A`]・[`LAZY_B`] が引数) の
 /// 状態フラグを合わせた値 ([`sake_ssa::ir::LazyOp::apply`])。最適化の段のブロックは、EFLAGS を作らずに
 /// 演算と引数を置き、読むブロックが入口で作る (`env.flags`、[`crate::chain`])。ホストは [`decode`] で作る。
@@ -134,7 +136,9 @@ pub fn xmm_lane(xmm: u8, lane: u8) -> u32 {
     XMM.saturating_add(u32::from(xmm & 7).saturating_mul(16)).saturating_add(u32::from(lane & 3).saturating_mul(4))
 }
 
-/// つなぎの表 (`env.links`、funcref の表) の欄の数。ブロックは抜ける EIP の欄 ([`link_slot`]) に
+/// つなぎの表 (`env.links`、funcref の表) の欄の数。
+///
+/// ブロックは抜ける EIP の欄 ([`link_slot`]) に
 /// 関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
 /// 同じ欄に落ちる二つのブロックは、後からつないだ方が欄を持つ (もう一方へは移らずホストへ返る)。
 /// V8 は表を import する Instance ごとに表の大きさの分の仕事をするので、欄は多くしすぎない
@@ -289,7 +293,7 @@ impl Watch {
     ///
     /// 篩型で絞らない: 頁の並びはどの長さでも (三つ以上は拒む)
     #[flux_rs::spec(fn(&[(Page, Generation)]) -> Option<Watch>)]
-    pub fn new(pages: &[(Page, Generation)]) -> Option<Watch> {
+    pub const fn new(pages: &[(Page, Generation)]) -> Option<Self> {
         match *pages {
             [first] => Some(Watch { first, second: None }),
             [first, second] => Some(Watch { first, second: Some(second) }),

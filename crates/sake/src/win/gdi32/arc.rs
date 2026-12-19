@@ -35,12 +35,76 @@ const FP_PI: f32 = f32::from_bits(0x4049_0fda);
 const FP_3_0: f32 = 3.0;
 /// 2^-16。端点がほぼ同じ方向かを決めるしきい値。
 const FP_EPSILON: f32 = f32::from_bits(0x3780_0000);
-/// 4 象限の境の角度。360 は 270 から東へ跨ぐ partial 象限に使う。
-const AXIS_ANGLE: [f32; 5] = [0.0, 90.0, 180.0, 270.0, 360.0];
-/// 4 象限の始まりの単位ベクトルを円環状に並べた表 (x は (q+1)&3、y は q)。
-const AXIS_COORD: [f32; 4] = [0.0, 1.0, 0.0, -1.0];
-/// vArctan の八分位から象限への対応。
-const OCTANT_QUADRANT: [i32; 8] = [0, 1, 3, 2, 0, 1, 3, 2];
+/// 反時計回りの象限 (`First` は 0 度から 90 度)。表を番号で引かず、象限ごとの値を match で決める
+/// (番号が 0 から 3 の外になる値を型で持てない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Quadrant {
+    /// 0 度から 90 度。
+    First,
+    /// 90 度から 180 度。
+    Second,
+    /// 180 度から 270 度。
+    Third,
+    /// 270 度から 360 度。
+    Fourth,
+}
+
+impl Quadrant {
+    /// 反時計回りの次の象限。
+    ///
+    /// # 契約
+    /// - 後: `First`→`Second`→`Third`→`Fourth`→`First`
+    const fn next(self) -> Quadrant {
+        match self {
+            Quadrant::First => Quadrant::Second,
+            Quadrant::Second => Quadrant::Third,
+            Quadrant::Third => Quadrant::Fourth,
+            Quadrant::Fourth => Quadrant::First,
+        }
+    }
+
+    /// 象限の始まりの角度 (度)。
+    ///
+    /// # 契約
+    /// - 後: 0、90、180、270
+    const fn start_angle(self) -> f32 {
+        match self {
+            Quadrant::First => 0.0,
+            Quadrant::Second => 90.0,
+            Quadrant::Third => 180.0,
+            Quadrant::Fourth => 270.0,
+        }
+    }
+
+    /// 象限の始まりの単位ベクトル `(cos,sin)`。
+    ///
+    /// # 契約
+    /// - 後: (1,0)、(0,1)、(-1,0)、(0,-1)
+    const fn axis(self) -> (f32, f32) {
+        match self {
+            Quadrant::First => (1.0, 0.0),
+            Quadrant::Second => (0.0, 1.0),
+            Quadrant::Third => (-1.0, 0.0),
+            Quadrant::Fourth => (0.0, -1.0),
+        }
+    }
+
+    /// vArctan の八分位 (下位 2 ビットが基の向き、4 が対角を越えた印) の象限。
+    ///
+    /// # 契約
+    /// - 後: 八分位の下位 2 ビットが 0 なら `First`、1 なら `Second`、2 なら `Fourth`、3 なら `Third`
+    ///
+    /// 篩型で絞らない: 下位 2 ビットだけを読むので、八分位は u32 の全ての値をとってよい
+    #[flux_rs::sig(fn(u32) -> Quadrant)]
+    const fn of_octant(octant: u32) -> Quadrant {
+        match octant & 3 {
+            0 => Quadrant::First,
+            1 => Quadrant::Second,
+            2 => Quadrant::Fourth,
+            _ => Quadrant::Third,
+        }
+    }
+}
 /// 全象限の制御点を整数計算で寄せる係数 (1 - κ) の上位 32 ビット。
 const ARC_INSET_MAGIC: i64 = 0x729d_7775;
 
@@ -144,9 +208,9 @@ fn ef_sin(degrees: f32) -> f32 {
     let index_float = trunc_i32(scaled);
     let frac = fraction(scaled);
     let quadrant = index_float.checked_shr(5).unwrap_or(0);
-    let index = usize::try_from(index_float & 31).unwrap_or(0);
-    let mut sign = if neg { 1 } else { 0 };
-    let positive_sign = if neg { 0 } else { 1 };
+    let index = crate::guest::host_len((index_float & 31).unsigned_abs());
+    let mut sign = i32::from(neg);
+    let positive_sign = i32::from(!neg);
     if quadrant & 2 != 0 {
         sign = positive_sign;
     }
@@ -235,11 +299,11 @@ fn cos_sin_precise(degrees: f32) -> (f32, f32) {
 ///
 /// # 契約
 /// - 前: `x` と `y` は楕円の半径で割った方向 (両方 0 でもよい)
-/// - 後: 角度と象限 (0 から 3)
+/// - 後: 角度と象限
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(f32, f32) -> (f32, i32))]
-fn v_arctan(x: f32, y: f32) -> (f32, i32) {
+#[flux_rs::spec(fn(f32, f32) -> (f32, Quadrant))]
+fn v_arctan(x: f32, y: f32) -> (f32, Quadrant) {
     let mut ax = x;
     let mut ay = y;
     let base;
@@ -260,15 +324,14 @@ fn v_arctan(x: f32, y: f32) -> (f32, i32) {
         (ax, ay) = (ay, ax);
         octant |= 4;
     }
-    let octant_index = usize::try_from(octant).unwrap_or(0);
-    let quadrant = OCTANT_QUADRANT.get(octant_index).copied().unwrap_or(0);
+    let quadrant = Quadrant::of_octant(octant);
     if ax == 0.0 {
         return (0.0, quadrant);
     }
     let ratio = (ay * 32.0) / ax;
     let index = trunc_i32(ratio).clamp(0, 32);
     let frac = fraction(ratio);
-    let at = usize::try_from(index).unwrap_or(0);
+    let at = crate::guest::host_len(index.unsigned_abs());
     let lo = f32::from_bits(GAEF_ARCTAN.get(at).copied().unwrap_or(0));
     let hi = f32::from_bits(GAEF_ARCTAN.get(at.saturating_add(1)).copied().unwrap_or(0));
     let angle = lo + (hi - lo) * frac;
@@ -312,8 +375,9 @@ fn ef_half_diff(a: i32, b: i32) -> f32 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i64) -> i32)]
-fn wrap_i32(value: i64) -> i32 {
-    u32::try_from(value & 0xffff_ffff).unwrap_or(0).cast_signed()
+const fn wrap_i32(value: i64) -> i32 {
+    let [b0, b1, b2, b3, ..] = value.to_le_bytes();
+    i32::from_le_bytes([b0, b1, b2, b3])
 }
 
 /// 径の端点から win32k の角度と象限を求める。矩形は API の右と下をそのまま使う (走査の箱の -1 とは違う)。
@@ -324,7 +388,7 @@ fn wrap_i32(value: i64) -> i32 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(i64, i64, i64, i64, (i64, i64)) -> (f32, i32))]
-fn radial_angle(l: i64, t: i64, r: i64, b: i64, point: (i64, i64)) -> (f32, i32) {
+fn radial_angle(l: i64, t: i64, r: i64, b: i64, point: (i64, i64)) -> (f32, Quadrant) {
     let (il, it, ir, ib) = (wrap_i32(l), wrap_i32(t), wrap_i32(r), wrap_i32(b));
     let cy = ef_half_diff(it, ib.wrapping_neg());
     let cx = ef_half_diff(il, ir.wrapping_neg());
@@ -469,7 +533,7 @@ fn append_partial(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, p0: (f32, f32), 
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn((i64, i64), (i64, i64)) -> (i64, i64))]
-fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
+const fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
     (p.0.saturating_add(u.0), p.1.saturating_add(u.1))
 }
 
@@ -481,7 +545,7 @@ fn fixed_add(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn((i64, i64), (i64, i64)) -> (i64, i64))]
-fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
+const fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
     (p.0.saturating_sub(u.0), p.1.saturating_sub(u.1))
 }
 
@@ -494,14 +558,14 @@ fn fixed_sub(p: (i64, i64), u: (i64, i64)) -> (i64, i64) {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&ArcBox, (i64, i64), (i64, i64), i32) -> [(i64, i64); 3])]
-fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant: i32) -> [(i64, i64); 3] {
+fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant: Quadrant) -> [(i64, i64); 3] {
     let mw = (inset_magic(w.0), inset_magic(w.1));
     let mh = (inset_magic(h.0), inset_magic(h.1));
-    match quadrant.rem_euclid(4) {
-        0 => [fixed_sub(arcbox.a, mh), fixed_sub(arcbox.a, mw), fixed_sub(arcbox.a, w)],
-        1 => [fixed_add(arcbox.b, mw), fixed_sub(arcbox.b, mh), fixed_sub(arcbox.b, h)],
-        2 => [fixed_add(arcbox.c, mh), fixed_add(arcbox.c, mw), fixed_add(arcbox.c, w)],
-        _ => [fixed_sub(arcbox.d, mw), fixed_add(arcbox.d, mh), fixed_add(arcbox.d, h)],
+    match quadrant {
+        Quadrant::First => [fixed_sub(arcbox.a, mh), fixed_sub(arcbox.a, mw), fixed_sub(arcbox.a, w)],
+        Quadrant::Second => [fixed_add(arcbox.b, mw), fixed_sub(arcbox.b, mh), fixed_sub(arcbox.b, h)],
+        Quadrant::Third => [fixed_add(arcbox.c, mh), fixed_add(arcbox.c, mw), fixed_add(arcbox.c, w)],
+        Quadrant::Fourth => [fixed_sub(arcbox.d, mw), fixed_add(arcbox.d, mh), fixed_add(arcbox.d, h)],
     }
 }
 
@@ -514,23 +578,8 @@ fn full_quadrant_points(arcbox: &ArcBox, w: (i64, i64), h: (i64, i64), quadrant:
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Vec<(i64, i64)>, &ArcBox, i32))]
-fn append_full_quadrant(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, quadrant: i32) {
+fn append_full_quadrant(chain: &mut Vec<(i64, i64)>, arcbox: &ArcBox, quadrant: Quadrant) {
     chain.extend(full_quadrant_points(arcbox, arcbox.w, arcbox.h, quadrant));
-}
-
-/// 象限の始まりの単位ベクトル。
-///
-/// # 契約
-/// - 前: `quadrant` は 0 から 3
-/// - 後: 象限の始まりの `(cos,sin)`
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(i32) -> (f32, f32))]
-fn axis_vector(quadrant: i32) -> (f32, f32) {
-    let q = usize::try_from(quadrant.rem_euclid(4)).unwrap_or(0);
-    let x = AXIS_COORD.get((q.saturating_add(1)) & 3).copied().unwrap_or(0.0);
-    let y = AXIS_COORD.get(q).copied().unwrap_or(0.0);
-    (x, y)
 }
 
 /// 3 次ベジェ 1 区間を平坦化して `chain` へ足す。HFD の返す列は始点を含まない。
@@ -585,16 +634,16 @@ pub(super) fn roundrect_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i
         let start = chain.last().copied().ok_or(state("丸い矩形の角"))?;
         append_flat_bezier(api, chain, [start, c1, c2, end])
     };
-    let q = full_quadrant_points(&arcbox, w, h, 0);
+    let q = full_quadrant_points(&arcbox, w, h, Quadrant::First);
     push_bezier(&mut chain, q[0], q[1], q[2])?;
     chain.push(fixed_add(arcbox.b, w));
-    let q = full_quadrant_points(&arcbox, w, h, 1);
+    let q = full_quadrant_points(&arcbox, w, h, Quadrant::Second);
     push_bezier(&mut chain, q[0], q[1], q[2])?;
     chain.push(fixed_add(arcbox.c, h));
-    let q = full_quadrant_points(&arcbox, w, h, 2);
+    let q = full_quadrant_points(&arcbox, w, h, Quadrant::Third);
     push_bezier(&mut chain, q[0], q[1], q[2])?;
     chain.push(fixed_sub(arcbox.d, w));
-    let q = full_quadrant_points(&arcbox, w, h, 3);
+    let q = full_quadrant_points(&arcbox, w, h, Quadrant::Fourth);
     push_bezier(&mut chain, q[0], q[1], q[2])?;
     Ok(chain)
 }
@@ -634,19 +683,16 @@ pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, st
     if q0 == q1 && a1 > a0 {
         append_partial(&mut controls, &arcbox, v0, a0, v1, a1);
     } else {
-        let qnext = q0.checked_add(1).unwrap_or(0).rem_euclid(4);
-        let mut boundary_angle = AXIS_ANGLE.get(usize::try_from(qnext).unwrap_or(0)).copied().unwrap_or(0.0);
-        if qnext == 0 && a0 != 0.0 {
-            boundary_angle = AXIS_ANGLE.get(4).copied().unwrap_or(360.0);
-        }
-        append_partial(&mut controls, &arcbox, v0, a0, axis_vector(qnext), boundary_angle);
+        let qnext = q0.next();
+        // 270 度から東へ跨ぐ partial 象限は 360 度で終わる。
+        let boundary_angle = if qnext == Quadrant::First && a0 != 0.0 { 360.0 } else { qnext.start_angle() };
+        append_partial(&mut controls, &arcbox, v0, a0, qnext.axis(), boundary_angle);
         let mut quadrant = qnext;
         while quadrant != q1 {
             append_full_quadrant(&mut controls, &arcbox, quadrant);
-            quadrant = quadrant.checked_add(1).unwrap_or(0).rem_euclid(4);
+            quadrant = quadrant.next();
         }
-        let start_angle = AXIS_ANGLE.get(usize::try_from(q1).unwrap_or(0)).copied().unwrap_or(0.0);
-        append_partial(&mut controls, &arcbox, axis_vector(q1), start_angle, v1, a1);
+        append_partial(&mut controls, &arcbox, q1.axis(), q1.start_angle(), v1, a1);
     }
     let mut flattened = Vec::new();
     if let Some(&first) = controls.first() {

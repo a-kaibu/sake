@@ -61,7 +61,7 @@ fn range_limit(x: i32) -> u8 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn([i32; _]) -> ([i32; 4], [i32; 4]))]
-fn butterfly(input: [i32; EDGE]) -> ([i32; 4], [i32; 4]) {
+const fn butterfly(input: [i32; EDGE]) -> ([i32; 4], [i32; 4]) {
     let [i0, i1, i2, i3, i4, i5, i6, i7] = input;
     let z1 = i2.wrapping_add(i6).wrapping_mul(FIX_0_541196100);
     let tmp2 = z1.wrapping_add(i6.wrapping_mul(FIX_1_847759065.wrapping_neg()));
@@ -99,7 +99,7 @@ fn butterfly(input: [i32; EDGE]) -> ([i32; 4], [i32; 4]) {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn([i32; _]) -> [i32; _])]
-fn idct_line(input: [i32; EDGE]) -> [i32; EDGE] {
+const fn idct_line(input: [i32; EDGE]) -> [i32; EDGE] {
     let ([e0, e1, e2, e3], [d0, d1, d2, d3]) = butterfly(input);
     [
         e0.wrapping_add(d0),

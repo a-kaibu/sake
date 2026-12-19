@@ -75,7 +75,7 @@ pub struct Hwnd(pub u32);
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(Instant) -> u32)]
-pub fn millis(now: Instant) -> u32 {
+pub const fn millis(now: Instant) -> u32 {
     let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
     u32::from_le_bytes([b0, b1, b2, b3])
 }

@@ -163,10 +163,7 @@ fn transfer(
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),
     };
     let io_done = ctx.core().threads.get(&ctx.thread()).ok_or(state("スレッドの状態が無い"))?.io_done;
-    let io = match or_limit(ctx.env().kernel.prepare_io(process, IoLinks::NONE.with_notify(io_done)))? {
-        Ok(io) => io,
-        Err(_) => return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE),
-    };
+    let Ok(io) = or_limit(ctx.env().kernel.prepare_io(process, IoLinks::NONE.with_notify(io_done)))? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };
     // 待機を先に登録する。登録できなければ、要求はまだ出していないので取り下げられる。
     match or_limit(ctx.env().kernel.wait(thread, &[io_done], WaitMode::Any, Deadline::Never, Interruptible::No))? {
         Ok(WaitStart::Blocked) => {}

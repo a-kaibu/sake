@@ -2,6 +2,7 @@
 //! 境界でも、つないだブロックが書き込みでほかのつないだブロック (別名の頁からも) や自分の命令を変えても、
 //! 参照実行器と同じに動く。
 
+use sake_cpu::exec::BlockLimit;
 use sake_cpu::Reg;
 use sake_cpu::exec::{Bus, Exit, Gate};
 use sake_cpu::inst::Trap;
@@ -171,7 +172,7 @@ fn imports(wasm: &[u8]) -> Vec<(String, String, bool)> {
 fn only_the_chain_module_imports_the_link_table() {
     let (mut ram, _) = program(&calls_and_returns());
     let baseline = sake_wasm::translate::translate(&mut ram, CODE, None, sake_wasm::TargetProfile::BASELINE, &sake_wasm::head::Head::new(sake_wasm::head::Imports::All)).unwrap().wasm;
-    let lifted = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE + 10, None));
+    let lifted = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE + 10, None, BlockLimit::MAX));
     let optimized = sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), &lifted).unwrap();
     for wasm in [&baseline, &optimized] {
         let imports = imports(wasm);
@@ -181,4 +182,60 @@ fn only_the_chain_module_imports_the_link_table() {
     let chain = imports(&sake_wasm::chain::module());
     assert_eq!(chain.iter().filter(|(_, _, table)| *table).count(), 1, "{chain:?}");
     wasmparser::Validator::new().validate_all(&sake_wasm::chain::module()).unwrap();
+}
+
+/// 段 [`Phase::Link`] に入った回数を数える計測器。
+#[derive(Default)]
+struct Links(u64);
+
+impl sake_meter::Meter for Links {
+    fn enter(&mut self, frame: sake_meter::Frame) -> sake_meter::Open {
+        if frame == sake_meter::Frame::Phase(sake_meter::Phase::Link) {
+            self.0 = self.0.saturating_add(1);
+        }
+        sake_meter::Open::at(0)
+    }
+
+    fn leave(&mut self, _open: sake_meter::Open) {}
+
+    fn steps(&mut self, _steps: u64) {}
+
+    fn sampling(&self) -> Option<core::num::NonZeroU64> {
+        None
+    }
+
+    fn module(&mut self, _name: &str, _base: u32, _size: u32) {}
+
+    fn symbol(&mut self, _addr: u32, _name: &str) {}
+
+    fn event(&mut self, _at_ns: u64, _event: sake_meter::Event) {}
+
+    fn block(&mut self, _run: sake_meter::BlockRun) {}
+
+    fn wants_args(&mut self, _module: &str, _name: &str) -> bool {
+        false
+    }
+
+    fn missing(&mut self, _module: &str, _symbol: &str, _called: bool) {}
+
+    fn stat(&mut self, _key: &'static str, _value: u64) {}
+}
+
+/// 初めて入る番地で置き場に無い (翻訳していない) と分かっても、つないだブロックのつなぎは外さない
+/// (書き換えで古くなったブロックを捨てるときだけ外す)。一度の実行の中で、どのブロックも一度しかつながない。
+#[test]
+fn a_miss_at_a_new_address_keeps_the_links() {
+    const STUBS: u32 = 200;
+    let (ram, cpu, _, budget) = super::harness::stub_loop(STUBS);
+    let mut translator = super::harness::direct();
+    let (mut expected_cpu, mut expected_ram) = (cpu, ram.clone());
+    let expected = sake_cpu::exec::run(&mut expected_cpu, &mut expected_ram, None, budget);
+    let (mut got_cpu, mut got_ram) = (cpu, ram);
+    let mut links = Links::default();
+    let got = translator.run_metered(&mut got_cpu, &mut got_ram, None, budget, &mut links).unwrap();
+    assert_eq!((got, got_cpu), (expected, expected_cpu));
+    assert_eq!(got_ram, expected_ram);
+    let blocks = u64::try_from(translator.blocks()).unwrap();
+    assert!(blocks > u64::from(STUBS), "置いたブロック {blocks}");
+    assert!(links.0 <= blocks, "つないだ回数 {} が置いたブロック {blocks} より多い (初めての番地でつなぎを外している)", links.0);
 }

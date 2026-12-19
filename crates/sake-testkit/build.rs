@@ -5,6 +5,10 @@
 //! ものを使う。道具が無ければビルドを失敗させる (試験を黙って省かない)。生成物は `OUT_DIR` に置き、
 //! リポジトリには入れない。
 
+// 作る表の整数の書き方は sake の build と同じもの (5 桁以上に区切り)。
+#[path = "../sake/build/literal.rs"]
+mod literal;
+
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -192,7 +196,7 @@ fn build() -> Result<(), String> {
     }
     let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
     let path = out.join("guests.rs");
-    std::fs::write(&path, code).map_err(|error| format!("{}: {error}", path.display()))?;
+    std::fs::write(&path, literal::readable(&code)).map_err(|error| format!("{}: {error}", path.display()))?;
     Ok(())
 }
 

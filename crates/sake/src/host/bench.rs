@@ -58,7 +58,7 @@ impl Driver {
     /// # 契約
     /// - 後: 次のクリックの位置の起点を `frame` の左上にする @test(a_wait_line_clicks_after_its_delay_at_the_client_point)
     /// - 変える: self.left, self.top
-    pub fn frame(&mut self, frame: &Frame) {
+    pub const fn frame(&mut self, frame: &Frame) {
         self.left = frame.left;
         self.top = frame.top;
     }

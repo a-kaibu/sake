@@ -5,3 +5,16 @@ allow-indexing-slicing-in-tests = true
 allow-panic-in-tests = true
 # ハンドラは引数を u32 の組で受ける (最大 14 個)。組の長さは複雑さではないので閾値を上げる。
 type-complexity-threshold = 400
+# 型・API の禁止は clippy で書く (lint の文字列の検査ではなく、名前の解決で当てる)。sake-lint の
+# clippy-disallowed が、ここに全ての欄があることを確かめる。
+disallowed-types = [
+    # 実行ごとに順序の変わる (種が乱数の) 入れ物と、版で変わりうるハッシュ。順序と結果は実行ごとに同じにする。
+    { path = "std::collections::HashMap", reason = "種が乱数のハッシュは実行ごとに順序が変わる。BTreeMap を使う" },
+    { path = "std::collections::HashSet", reason = "種が乱数のハッシュは実行ごとに順序が変わる。BTreeSet を使う" },
+    { path = "std::hash::RandomState", reason = "種が乱数のハッシュは実行ごとに順序が変わる" },
+    { path = "std::hash::DefaultHasher", reason = "標準のハッシュは版で値が変わりうる" },
+]
+disallowed-methods = [
+    # kome の保持を確かめない読み取りは kome の試験とモデル比較の口 (自前レビュー kome 282563c §S2)。
+    { path = "kome::Kernel::observe", reason = "保持を確かめない読み取り。保持するプロセスを渡す読み取り (signal_count(process, ..) など) を使う" },
+]
