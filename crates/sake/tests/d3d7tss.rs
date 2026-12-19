@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod d3d7tss {
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::{D3D7TSS, D3D7TSS_EXIT, D3D7TSS_GOLDEN};
 

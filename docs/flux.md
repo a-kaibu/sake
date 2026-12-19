@@ -1,6 +1,6 @@
 # 篩型 (Flux)
 
-製品の crate (sake、sake-cli、sake-cpu、sake-crt、sake-guestmem、sake-host-native、sake-jit、sake-meter、sake-node、sake-ssa、sake-wasm、sake-wasmi) は全て
+製品の crate (sake、sake-cli、sake-cpu、sake-crt、sake-guestmem、sake-host-fake、sake-host-native、sake-jit、sake-meter、sake-node、sake-ssa、sake-wasm、sake-wasmi) は全て
 `[package.metadata.flux] enabled = true` を持ち、`scripts/ci/flux.sh` が CI で `cargo flux` を走らせる。
 sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、検査を外す属性が
 `docs/exceptions.toml` の例外だけなこと、Flux が確かめられない trait object の持ち主

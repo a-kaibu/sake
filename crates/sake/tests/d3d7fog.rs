@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod d3d7fog {
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::{D3D7FOG, D3D7FOG_EXIT, D3D7FOG_GOLDEN};
 

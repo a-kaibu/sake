@@ -1,11 +1,10 @@
 //! ホストとの境界。記憶域、時計、コンソールの契約を分けて定める。
 //!
 //! 実行統括と互換層は、ここの契約だけを通して外へ働きかける。試験では制御できる実装
-//! ([`fake::FakeHost`]) に、実際の実行では OS の機能を使う実装 (sake-host-native の `NativeHost`) に差し替える。
+//! (sake-host-fake の `FakeHost`) に、実際の実行では OS の機能を使う実装 (sake-host-native の `NativeHost`) に差し替える。
 
 pub mod bench;
 mod borrow;
-pub mod fake;
 pub mod input;
 
 pub use input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};

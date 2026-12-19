@@ -20,7 +20,7 @@ mod scenario;
 #[cfg(test)]
 mod cp932 {
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake::win::kernel32::codepage::cp932::{Encoded, Invalid, decode, encode, is_lead};
     use sake_testkit::{CP932, CP932_EXIT, CP932_GOLDEN};
 

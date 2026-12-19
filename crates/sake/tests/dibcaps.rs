@@ -13,7 +13,7 @@ mod scenario;
 mod dibcaps {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake_testkit::{DIBCAPS, DIBCAPS_EXIT, DIBCAPS_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {

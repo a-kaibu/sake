@@ -10,7 +10,7 @@
 mod compat {
     use proptest::prelude::*;
     use sake::compat::{CompatError, NotTarget, Profile, Setting, Workaround};
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, Speakers, run};
     use sake_testkit::{AUDIO, AUDIO_EXIT};
     use sha2::{Digest, Sha256};

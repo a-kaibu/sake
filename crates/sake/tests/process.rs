@@ -14,7 +14,7 @@ mod scenario;
 mod process {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake::run::{Arguments, ExeName, Program};
     use sake_testkit::{PROCESS, PROCESS_EXIT, PROCESS_GOLDEN};
 

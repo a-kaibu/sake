@@ -17,6 +17,7 @@ jiff.workspace = true
 [dev-dependencies]
 proptest.workspace = true
 sake-harness.workspace = true
+sake-host-fake.workspace = true
 
 [lints]
 workspace = true

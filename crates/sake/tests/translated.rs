@@ -1,7 +1,7 @@
 //! 翻訳した実行: 同じ実行ファイルを、参照実行器と、翻訳したブロックを Wasm で動かす統括
 //! (sake-wasm の Translator と sake-wasmi の実行器) で動かし、終わり方・命令の数・仮想時刻・
 //! ホストから見えた全て (標準出力・標準エラー・画面・音・ファイルの内容・開いたファイル・要求の数。
-//! [`sake::host::fake::Seen`]) が全て等しいことを確かめる。翻訳した実行は Windows 実機の出力
+//! [`sake_host_fake::Seen`]) が全て等しいことを確かめる。翻訳した実行は Windows 実機の出力
 //! (`guest/headless.golden`) とも一致する。
 
 #[cfg(test)]
@@ -24,7 +24,7 @@ mod translated {
     use super::behaviors::behaviors;
     use sake::end::End;
     use sake::host::Output;
-    use sake::host::fake::{Behavior, Seen};
+    use sake_host_fake::{Behavior, Seen};
     use sake::run::{Library, Options, Outcome, Program, Reference};
     use sake_testkit::synth::{from_bytes, program, program_after};
     use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN, TLS, TLS_EXIT, TLS_GOLDEN, CRITSEC, CRITSEC_EXIT, CRITSEC_GOLDEN, DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};

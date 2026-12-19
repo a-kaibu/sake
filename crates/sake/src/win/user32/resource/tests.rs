@@ -5,8 +5,6 @@ use sake_cpu::exec::MemFault;
 
 use super::{BLOCK, NonZeroU32, Va, block_entry, wide_bytes};
 use crate::mem::Memory;
-use crate::host::Control;
-use crate::host::fake::{Behavior, FakeHost};
 use crate::mem::Backings;
 
 #[test]
@@ -31,8 +29,7 @@ fn write_wide(mem: &mut Memory<'_>, buffer: Va, units: &[u16], room: NonZeroU32)
 
 #[test]
 fn wide_store_checks_the_written_range_before_mutating() {
-    let mut host = FakeHost::new(Behavior::default());
-    let (mut kernel, _) = Kernel::new(host.begin(), Limits::DEFAULT).unwrap();
+    let (mut kernel, _) = Kernel::new(crate::host::Runs::default().next(), Limits::DEFAULT).unwrap();
     let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(0x1000).unwrap()).unwrap();
     let mut region = VecRegion::default();
     let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();

@@ -15,7 +15,7 @@ mod translateaccel {
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, User32Case};
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{InputEvent, Scan, Vk};
     use sake::run::{Arguments, CodePage, Options, Program, Reference, run_program};
     use sake_testkit::{TRANSLATEACCEL, TRANSLATEACCEL_EXIT, TRANSLATEACCEL_GOLDEN};

@@ -1,7 +1,8 @@
 //! GetTickCount64 の実機の出力と、仮想時計の 32 ビット境界を同じ x86 ABI で確かめる。
 use kome::Instant;
 use sake::end::End;
-use sake::host::{Clock, fake::{Behavior, FakeHost}};
+use sake::host::Clock;
+use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Options, run, run_with};
 use sake_testkit::{TICKCOUNT64, TICKCOUNT64_NATIVE, TICKCOUNT64_NATIVE_EXIT, TICKCOUNT64_NATIVE_GOLDEN};
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};

@@ -13,7 +13,7 @@ mod input {
     use kome::Instant;
     use proptest::prelude::*;
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Button, InputEvent, Scan, Vk};
     use sake::run::{Options, Reference, run};
     use sake::trace::{self, text};

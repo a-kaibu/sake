@@ -8,7 +8,7 @@ mod translate;
 mod loadstrw {
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, User32Case};
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Arguments, CodePage, Options, Program, Reference, run_program};
     use sake_testkit::{LOADSTRW, LOADSTRW_EXIT, LOADSTRW_GOLDEN};
     use sake_wasm::dispatch::Limits as CacheLimits;

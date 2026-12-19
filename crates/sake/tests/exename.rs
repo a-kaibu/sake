@@ -13,7 +13,7 @@ mod scenario;
 mod exename {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake::run::{ExeName, Program};
     use sake_testkit::{EXENAME, EXENAME_EXIT, EXENAME_FILE, EXENAME_GOLDEN};
 

@@ -15,7 +15,7 @@ mod filesec {
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, CoreCase};
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::synth::{Arg, Call, Dll, Name, program};
     use sake_testkit::{FILESEC, FILESEC_EXIT, FILESEC_GOLDEN};

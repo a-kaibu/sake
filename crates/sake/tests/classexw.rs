@@ -2,7 +2,7 @@
 
 use sake::end::{End, Unsupported};
 use sake::win::cases::{Case, User32Case};
-use sake::host::fake::Behavior;
+use sake_host_fake::Behavior;
 use sake::run::{Arguments, Options, Program};
 use sake_testkit::{CLASSEXW, CLASSEXW_EXIT, CLASSEXW_GOLDEN};
 use sake_wasm::{TargetProfile, dispatch::Limits};

@@ -13,7 +13,7 @@ mod scenario;
 #[cfg(test)]
 mod sjispath {
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake::run::CodePage;
     use sake::win::kernel32::codepage::cp932::{Invalid, decode};
     use sake::host::HostPath;

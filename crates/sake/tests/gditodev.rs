@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod gditodev {
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::{GDITODEV, GDITODEV_EXIT, GDITODEV_GOLDEN};
 

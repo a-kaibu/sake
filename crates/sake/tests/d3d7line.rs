@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod d3d7line {
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::{D3D7LINE, D3D7LINE_EXIT, D3D7LINE_GOLDEN};
 

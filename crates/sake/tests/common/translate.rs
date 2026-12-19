@@ -1,6 +1,6 @@
 //! 翻訳した実行を参照実行器と比べる道具 (translated.rs・translated_api.rs が使う)。
 
-use sake::host::fake::{Behavior, FakeHost, Seen};
+use sake_host_fake::{Behavior, FakeHost, Seen};
 use sake::run::{Options, Outcome, Program, Reference, run_program};
 use sake_testkit::HEADLESS_DATA;
 use sake_wasm::TargetProfile;

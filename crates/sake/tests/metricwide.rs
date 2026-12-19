@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use sake::end::End;
-use sake::host::fake::{Behavior, FakeHost};
+use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Arguments, Executor, Options, Program, Reference, run_program};
 use sake_testkit::METRICWIDE;
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};

@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod gdirgn2 {
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::{GDIRGN2, GDIRGN2_EXIT, GDIRGN2_GOLDEN};
 
