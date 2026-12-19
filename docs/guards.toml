@@ -1278,3 +1278,16 @@ functions = [
     "crates/sake-wasm/src/dispatch.rs Translator::remove",
     "crates/sake-wasm/src/dispatch.rs Translator::discard",
 ]
+
+[[guard]]
+replaces = "jit-link"
+keeps = "つないで移ったブロックの書き込みは、見張った頁 (つないだブロックの頁) に届いたらその場で全てのつなぎを外し (wasmi と V8 の実行器)、受け口は書き込みに RUNNING を渡し、実行の始まりにつなぎを外し、V8 の実行器を捨てたら表を空にする。表の持ち主は構造の規則 link-table-owner。次は同じ振る舞いになる壊し方として試験で区別できない: 書き込みを入口のブロックに照らす (走っているブロックの頁は見張っているので、書けばつなぎを外して止まる)、置き場から外す前と V8 の実行器が module を返す前のつなぎ外し (どちらか一方が残れば外れ、置き場から外すのは書き込みか境界の変更の後で、そのときつなぎは外れている)、段の記録を取る間のつなぎ (ブロックは実行の中で最初は必ず統括から入るので、記録の集合は変わらない)"
+tests = [
+    "sake-wasm::differential link::a_chained_store_into_another_linked_block_unlinks_it",
+    "sake-wasm::adapter adapter::memory_matches_ram",
+    "sake-node::node node::a_store_into_a_linked_block_on_another_page_runs_its_new_instruction",
+    "sake-node::node node::a_stopped_run_leaves_no_code_for_the_next_run",
+]
+functions = [
+    "crates/sake-wasm/src/adapter.rs store",
+]

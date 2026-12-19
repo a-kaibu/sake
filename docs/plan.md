@@ -231,8 +231,8 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   末尾呼び出し (`return_call_indirect`) する。戻り・間接の分岐も同じ表を引く。つなぐのは一度の実行の中で、
   走った回数を数え終えた (baseline のまま数えていない) ブロックだけ。書き込みは状態の記憶の RUNNING
   (走っているブロックの先頭) で照らし、つないだブロックの頁 (実体の頁で、別名も含む) を書いたらその場で
-  全てのつなぎを外す。置き場から module を返す前・置き場を捨てる前・実行の始まりにも外す (lint
-  jit-link)。計算のゲスト (guest/compute.c) のブロックの呼び出しは 340,596 回から 1,289 回になり、
+  全てのつなぎを外す。置き場から module を返す前・置き場を捨てる前・実行の始まりにも外す (試験は
+  docs/guards.toml の jit-link)。計算のゲスト (guest/compute.c) のブロックの呼び出しは 340,596 回から 1,289 回になり、
   参照実行器との実行時間の比は 1.76 倍から約 3 倍になった (docs/measurements.md)。メモリの直接の道:
   ゲストのメモリの実体は全て実行器が持つ一続きの領域 (crates/sake-guestmem/src/region.rs) に置き、プロセス
   ごとの kome の `SoftTlb` (1024 項目) を、ブロックは 1・2・4 バイトのアクセスごとに引く
@@ -256,7 +256,7 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   (crates/sake-wasm/src/chain.rs) だけにし、ブロックは `env.chain` を末尾呼び出しする (V8 の Instance が
   表の import で約 3 倍重く、表を import した Instance の数でさらに重くなるため)。製品の形は baseline を
   経ずに、冷たい回数 (8 回) を超えた入口を初めから最適化の段で訳す (`Tiering::Direct`)。前者は lint
-  jit-link、後者は docs/guards.toml の cold-entries の試験が守る。数と時間は docs/measurements.md。
+  link-table-owner、後者は docs/guards.toml の cold-entries の試験が守る。数と時間は docs/measurements.md。
 - x87 (済、2026-11-28、2026-11-29 に全ての命令): D8〜DF と FWAIT を参照実行器で実行する。超越関数・FPREM・FSCALE・FXTRACT・FNSAVE・FRSTOR・FBLD・FBSTP・16 ビットの形の環境も実機 (checks/x86-oracle) に合わせる。予約の番号は実機と同じく #UD。
   隠していない例外は実機と同じ結果 (行き先を書かない、指数を 24576 ずらした値、FOP・FDP) にして待たせ、待つ命令で
   #MF を起こして Windows の例外 STATUS_FLOAT_* にする (順位と終了コードは guest/mf*.c で実機と比べる)。規則は実 CPU との照合

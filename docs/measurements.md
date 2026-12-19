@@ -199,7 +199,7 @@ compute が作る 114 個の module (baseline と最適化の段、234,894 バ�
 | headless の module の読み込み (中央値の範囲) | 1.5〜2.1 ms | 1.2〜2.0 ms |
 | Wasm のバイト数 (headless / compute) | 16,476 / 158,002 | 15,981 / 153,207 |
 
-lint jit-link は、ブロックの module・wasmi・JavaScript のどれかが表をブロックに渡すと落ちる。
+lint link-table-owner は、ブロックの module・wasmi・JavaScript のどれかが表をブロックに渡すと落ちる。
 
 ## baseline を経ずに最適化の段で翻訳する (翻訳と V8 の読み込み、2026-11-28)
 
