@@ -66,7 +66,7 @@ fn every_compiler_pass_selection_matches_the_reference() {
     for bits in 0..8 {
         let passes = Passes { simplify: bits & 1 != 0, dedupe_loads: bits & 2 != 0 };
         let block = Compiler::new(passes).with_compact_exits(bits & 4 != 0).compile(CODE, &bytes, None).unwrap().block;
-        let module = engine.instantiate(&block.wasm).unwrap();
+        let module = engine.instantiate(&sake_wasm::batch::Batch::of(&[&block.wasm]).unwrap()).unwrap().pop().unwrap();
         let code = Running { span: Span { start: CODE, bytes: block.bytes }, watch };
         for base in [DATA, 0] {
             cpu.set_reg(Reg::Ebp, base);
@@ -220,7 +220,7 @@ fn sub_predicates_keep_flags_and_fault_boundaries() {
             let b = Compiler::default().with_compact_exits(compact).compile(CODE, bytes, None).unwrap().block;
             assert_eq!(b.bytes, u32::try_from(bytes.len()).unwrap(), "{bytes:02x?}");
             wasmparser::Validator::new().validate_all(&b.wasm).unwrap();
-            let engine_module = engine.instantiate(&b.wasm).unwrap();
+            let engine_module = engine.instantiate(&sake_wasm::batch::Batch::of(&[&b.wasm]).unwrap()).unwrap().pop().unwrap();
             let scope = Running { span: Span { start: CODE, bytes: b.bytes }, watch };
             let budget = u64::try_from(b.insts).unwrap();
             for addr in [0, DATA] {

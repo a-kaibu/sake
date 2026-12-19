@@ -1,0 +1,178 @@
+//! 幾つかのブロックの module を一つの module にまとめる。
+//!
+//! V8 の `WebAssembly.Module`・`Instance` は、中身の大きさによらない固定費 (機械語の置き場・飛び先の表・import の
+//! 結び付け) が一つの module に数十マイクロ秒かかる。ブロックごとに module を作ると、新しいゲームを初めて
+//! 動かしたときの読み込みの半分ほどがこの固定費だった。同じ頭 (型・import) のブロックをまとめて一つの module の
+//! 別々の関数にすると、固定費を分け合える (docs/measurements.md「ブロックをまとめて読み込む」)。
+//!
+//! まとめた module の関数 `i` は [`export_name`] の名前で export する。一つだけなら元の module と同じバイト列。
+
+use crate::body::unsigned;
+
+/// 型・import・関数・export・code の section の番号 (ブロックの module はこの順にこれだけを持つ)。
+const TYPES: u8 = 1;
+const IMPORTS: u8 = 2;
+const FUNCTIONS: u8 = 3;
+const EXPORTS: u8 = 7;
+const CODE: u8 = 10;
+/// module の頭 (`\0asm` と版の番号)。
+const MAGIC: [u8; 8] = *b"\0asm\x01\0\0\0";
+/// export の種類: 関数。
+const FUNC_EXPORT: u8 = 0;
+
+/// まとめた module と、その関数の数。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Batch {
+    bytes: Vec<u8>,
+    count: usize,
+}
+
+/// まとめた module の関数 `index` を export する名前 (先頭は一つだけの module と同じ `run`)。
+///
+/// # 契約
+/// - 後: 先頭 (0) は `run`、他は `run` に番号を続けた名前 (どれも違う) @test(a_batch_exports_each_block_under_its_own_name)
+///
+/// 篩型で絞らない: どの番号にも名前がある。
+#[must_use]
+#[flux_rs::sig(fn(index: usize) -> String)]
+pub fn export_name(index: usize) -> String {
+    if index == 0 { "run".to_owned() } else { format!("run{index}") }
+}
+
+impl Batch {
+    /// 同じ頭 (型と import の section) を持つブロックの module `modules` を、その順の関数を持つ一つの module にまとめる。
+    ///
+    /// # 契約
+    /// - 拒む: 空、どれかがブロックの module の形 (型・import・関数一つ・export 一つ・code 一つ) でない、頭か関数の型が違えば `None`
+    /// - 後: 型と import の section は同じ、関数 `i` は `modules[i]` の本体 (局所変数の宣言を含む) で export_name(i) の名前で export する module。一つだけなら元のバイト列と同じ @test(one_block_batches_to_its_own_module) @test(a_batch_runs_each_block_like_its_own_module) @test(blocks_with_other_heads_do_not_batch)
+    #[must_use]
+    #[flux_rs::sig(fn(modules: &[&[u8]]) -> Option<Batch>)]
+    pub fn of(modules: &[&[u8]]) -> Option<Batch> {
+        let parts: Vec<Parts<'_>> = modules.iter().map(|module| Parts::of(module)).collect::<Option<_>>()?;
+        let first = parts.first()?;
+        if parts.iter().any(|part| part.types != first.types || part.imports != first.imports || part.ty != first.ty || part.run != first.run) {
+            return None;
+        }
+        let count = parts.len();
+        let mut functions = Vec::new();
+        unsigned(&mut functions, u64::try_from(count).ok()?);
+        let mut exports = Vec::new();
+        unsigned(&mut exports, u64::try_from(count).ok()?);
+        let mut code = Vec::new();
+        unsigned(&mut code, u64::try_from(count).ok()?);
+        for (index, part) in parts.iter().enumerate() {
+            unsigned(&mut functions, first.ty);
+            let name = export_name(index);
+            unsigned(&mut exports, u64::try_from(name.len()).ok()?);
+            exports.extend_from_slice(name.as_bytes());
+            exports.push(FUNC_EXPORT);
+            unsigned(&mut exports, first.run.checked_add(u64::try_from(index).ok()?)?);
+            code.extend_from_slice(part.body);
+        }
+        let mut bytes = Vec::with_capacity(modules.iter().map(|module| module.len()).sum());
+        bytes.extend_from_slice(&MAGIC);
+        for (id, body) in [(TYPES, first.types), (IMPORTS, first.imports), (FUNCTIONS, &functions), (EXPORTS, &exports), (CODE, &code)] {
+            bytes.push(id);
+            unsigned(&mut bytes, u64::try_from(body.len()).ok()?);
+            bytes.extend_from_slice(body);
+        }
+        Some(Batch { bytes, count })
+    }
+
+    /// まとめた module のバイト列。
+    ///
+    /// # 契約
+    /// - 後: まとめた module のバイト列 @test(a_batch_runs_each_block_like_its_own_module)
+    #[must_use]
+    #[flux_rs::sig(fn(&Batch) -> &[u8])]
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    /// まとめた関数 (ブロック) の数。
+    ///
+    /// # 契約
+    /// - 後: まとめた関数の数 (1 以上) @test(a_batch_runs_each_block_like_its_own_module)
+    #[must_use]
+    #[flux_rs::sig(fn(&Batch) -> usize{v: v >= 1})]
+    pub const fn count(&self) -> usize {
+        self.count
+    }
+}
+
+/// ブロックの module の、まとめるのに使う部分。
+struct Parts<'a> {
+    /// 型の section の中身。
+    types: &'a [u8],
+    /// import の section の中身。
+    imports: &'a [u8],
+    /// 関数 `run` の型の番号。
+    ty: u64,
+    /// 関数 `run` の番号 (import した関数の数)。
+    run: u64,
+    /// code section の一つの関数 (大きさと、局所変数の宣言と本体)。
+    body: &'a [u8],
+}
+
+impl<'a> Parts<'a> {
+    /// ブロックの module `module` を分ける。
+    ///
+    /// # 契約
+    /// - 拒む: 型・import・関数一つ・export 一つ (関数)・code 一つの section をこの順に持つ module でなければ `None`
+    /// - 後: 型と import の section の中身、関数の型の番号、export した関数の番号、code section の関数 @test(one_block_batches_to_its_own_module)
+    #[flux_rs::sig(fn(module: &[u8]) -> Option<Parts>)]
+    fn of(module: &'a [u8]) -> Option<Parts<'a>> {
+        let mut rest = module.strip_prefix(&MAGIC)?;
+        let mut section = |id: u8| -> Option<&'a [u8]> {
+            let (&found, after) = rest.split_first()?;
+            let mut reader = Reader(after);
+            let len = usize::try_from(reader.unsigned()?).ok()?;
+            let body = reader.0.get(..len)?;
+            rest = reader.0.get(len..)?;
+            (found == id).then_some(body)
+        };
+        let types = section(TYPES)?;
+        let imports = section(IMPORTS)?;
+        let mut functions = Reader(section(FUNCTIONS)?);
+        let mut exports = Reader(section(EXPORTS)?);
+        let mut code = Reader(section(CODE)?);
+        if !rest.is_empty() || functions.unsigned()? != 1 || exports.unsigned()? != 1 || code.unsigned()? != 1 {
+            return None;
+        }
+        let ty = functions.unsigned()?;
+        let name = usize::try_from(exports.unsigned()?).ok()?;
+        exports.0 = exports.0.get(name..)?;
+        let (&kind, after) = exports.0.split_first()?;
+        exports.0 = after;
+        let run = exports.unsigned()?;
+        let functions_done = functions.0.is_empty() && exports.0.is_empty() && kind == FUNC_EXPORT;
+        functions_done.then_some(Parts { types, imports, ty, run, body: code.0 })
+    }
+}
+
+/// バイト列の先頭から読む。
+struct Reader<'a>(&'a [u8]);
+
+impl Reader<'_> {
+    /// LEB128 の符号なしの数を読む。
+    ///
+    /// # 契約
+    /// - 拒む: 途中で終わるか 64 ビットに収まらなければ `None`
+    /// - 後: 先頭の LEB128 の数。読んだバイトを進める @test(one_block_batches_to_its_own_module)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: LEB128 はどの 64 ビットの値も表す。
+    #[flux_rs::sig(fn(&mut Self) -> Option<u64>)]
+    fn unsigned(&mut self) -> Option<u64> {
+        let mut value = 0u64;
+        for shift in (0u32..64).step_by(7) {
+            let (&byte, rest) = self.0.split_first()?;
+            self.0 = rest;
+            value |= u64::from(byte & 0x7F).checked_shl(shift)?;
+            if byte & 0x80 == 0 {
+                return Some(value);
+            }
+        }
+        None
+    }
+}
