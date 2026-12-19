@@ -4,6 +4,10 @@
 //! 通知で古い項目を消すので、sake の対応・保護の変更は全て `Backings` の通知つきの口
 //! (`map`・`unmap`・`protect`) を通す。kome を直に呼ぶと、外した頁や権限を狭めた頁へ、ブロックが
 //! 表から読み書きし続ける。
+//!
+//! 確定を戻した頁を翻訳したブロックが読めないことは、ゲスト decommitread を Windows 実機と比べる試験
+//! (docs/guards.toml の fast-path-observed) が確かめる。表は項目ごとに頁の世代も照らすので、通知を一つ外しても
+//! その試験は落ちない。ここは kome を直に呼ぶ所が mem.rs の外に無いことを確かめる。
 
 use crate::{Repo, Report, Rule};
 
@@ -31,19 +35,11 @@ pub fn fast_path_observed(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    if !repo.text(MEM_RS).contains("kome::unmap_observed(kernel, &mut self.tlbs, process, range)") {
-        report.add(MEM_RS, 1, "Backings::unmap が速い経路の表へ知らせていない");
-    }
 }
 
 /// 自己試験: 互換層が kome を直に呼んで対応を外す。
 pub(crate) fn direct_unmap(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/vm.rs", |text| text.replacen("env.unmap(&RECORDING, self.core.process, ", &["env.ker", "nel.unmap(self.core.process, "].concat(), 1));
-}
-
-/// 自己試験: Backings::unmap が表へ知らせない。
-pub(crate) fn unobserved_unmap(repo: &mut Repo) {
-    repo.edit(MEM_RS, |text| text.replace(&["kome::unmap_observed(kernel, &mut self.tlbs, ", "process, range)"].concat(), "kernel.unmap(process, range)"));
 }
 
 const EMIT: &str = "crates/sake-wasm/src/emit.rs";
@@ -173,9 +169,9 @@ pub(crate) const CODE_SET_RULE: crate::Rule = crate::Rule {
 
 /// 規則: sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す。
 pub(crate) const OBSERVED_RULE: Rule = Rule {
-    id: "fast-path-observed",
-    kind: crate::Kind::Pin,
-    about: "sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す",
+    id: "fast-path-calls",
+    kind: crate::Kind::Structure,
+    about: "sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通し、kome を直に呼ばない",
     check: fast_path_observed,
-    breaks: &[direct_unmap, unobserved_unmap],
+    breaks: &[direct_unmap],
 };

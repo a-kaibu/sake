@@ -8,7 +8,6 @@ bench-hosts	crates/sake-lint/src/evidence.rs
 cold-entries	crates/sake-lint/src/cold.rs
 fast-path-code-set	crates/sake-lint/src/fast.rs
 fast-path-emitted	crates/sake-lint/src/fast.rs
-fast-path-observed	crates/sake-lint/src/fast.rs
 insert-menu	crates/sake-lint/src/insertmenu.rs
 jit-cache	crates/sake-lint/src/jit.rs
 jit-hot-path	crates/sake-lint/src/jit.rs
@@ -17,7 +16,6 @@ measured-indices	crates/sake-lint/src/measured_indices.rs
 menu-by-command	crates/sake-lint/src/menuitems.rs
 menu-draw	crates/sake-lint/src/menudraw.rs
 menu-measured	crates/sake-lint/src/menus.rs
-minimize-keeps	crates/sake-lint/src/replay.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
 session-tests	crates/sake-lint/src/session.rs
 ssa-atomic	crates/sake-lint/src/ssa.rs

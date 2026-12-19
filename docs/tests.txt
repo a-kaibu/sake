@@ -601,6 +601,8 @@ sake::guests ddsurfq::any_working_host_matches_windows
 sake::guests ddsurfq::the_default_host_matches_windows
 sake::guests ddver::any_working_host_matches_windows
 sake::guests ddver::the_default_host_matches_windows
+sake::guests decommitread::any_working_host_matches_windows
+sake::guests decommitread::the_default_host_matches_windows
 sake::guests delphiapp::any_working_host_matches_windows
 sake::guests delphiapp::the_default_host_matches_windows
 sake::guests devbitmap::any_working_host_matches_windows
@@ -1105,6 +1107,7 @@ sake::translated_api translated_api::the_ctype_scenario_translated_matches_windo
 sake::translated_api translated_api::the_curdir_scenario_translated_matches_windows
 sake::translated_api translated_api::the_cursor_scenario_translated_matches_windows
 sake::translated_api translated_api::the_dcstate_scenario_translated_matches_windows
+sake::translated_api translated_api::the_decommitread_scenario_translated_matches_windows
 sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devbitmap_scenario_translated_matches_windows
 sake::translated_api translated_api::the_devcaps_scenario_translated_matches_windows

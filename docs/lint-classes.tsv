@@ -33,9 +33,9 @@ doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
 dup	方針	DRY (こた 2026-11-21)
 escape-comments	方針	プロジェクトの指示 (コメントで実装を逃れない)
 exceptions-ledger	方針	例外の台帳
+fast-path-calls	意味	
 fast-path-code-set	意味	
 fast-path-emitted	意味	
-fast-path-observed	意味	
 file-size	体裁	ファイルの長さ
 flags-slot-owners	型	EFLAGS の欄の書き込みを一つの型の private な口にすれば規則は要らない
 flux-ice	意味	
@@ -68,7 +68,6 @@ menu-by-command	意味
 menu-draw	意味	
 menu-measured	意味	
 meter-frames	意味	
-minimize-keeps	意味	
 miss-keeps-links	意味	
 mutants-ledger	方針	変異試験
 narrow-env	型	Env の欄は private (env/mod.rs)。Env を別の crate へ出せば規則は要らない

@@ -887,3 +887,15 @@ tests = [
 functions = [
     "crates/sake/src/run.rs Runtime::idle",
 ]
+
+[[guard]]
+replaces = "fast-path-observed"
+keeps = "VirtualFree (MEM_DECOMMIT) で確定を戻した頁は、翻訳したブロックが速い経路の表に載せた後でも読めず access violation になる (guest/decommitread.golden、翻訳した実行も)。kome を直に呼ばないことは構造の規則 fast-path-calls が確かめる"
+tests = [
+    "sake::guests decommitread::any_working_host_matches_windows",
+    "sake::guests decommitread::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_decommitread_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/vm.rs Windows::decommit_run",
+]

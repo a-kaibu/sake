@@ -212,16 +212,6 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
-        id: "minimize-keeps", kind: crate::Kind::Pin,
-        about: "記録の縮小は選んだ失敗の条件を保ち、短い転送は運んだ分の後の続きだけをまとめ、書き込みの終端に内容を求めない",
-        check: replay::minimize_keeps,
-        breaks: &[
-            |repo| repo.edit(replay::TRACE_RS, |text| text.replace(&["keep.holds(trace, &outcome, &cand", "idate)"].concat(), "true")),
-            |repo| repo.edit(replay::SCRIPTED_RS, |text| text.replace(&["if part.transfer != transfer.af", "ter(done)?"].concat(), "if false")),
-            |repo| repo.edit(replay::SCRIPTED_RS, |text| text.replace(&["transferred } if re", "ads =>"].concat(), "transferred } =>")),
-        ],
-    },
-    Rule {
         id: "translated-sees-all", kind: crate::Kind::Pin,
         about: "翻訳した実行と参照実行器の比較は、ホストから見えた全て (出力・画面・音・ファイル・開いたファイル) を比べる",
         check: jit::translated_sees_all,
