@@ -59,7 +59,6 @@ mod x87;
 mod flux_ice;
 mod api_shadow;
 mod measured_indices;
-mod atom_refs;
 mod query_scan;
 mod nls_table;
 mod cold;

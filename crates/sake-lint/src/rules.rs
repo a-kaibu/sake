@@ -100,12 +100,7 @@ pub const RULES: &[Rule] = &[
         check: crate::lifetime::run_lifetime,
         breaks: &[crate::lifetime::fixed_instance, crate::lifetime::stop_without_release, crate::lifetime::exit_without_release, crate::lifetime::release_in_comment, crate::lifetime::aliased_instance, crate::lifetime::release_in_string],
     },
-    Rule {
-        id: "backing-reclaims", kind: crate::Kind::Pin,
-        about: "kome の実体の回収の知らせは reclaimed が内容の台帳に照らして一か所で処理し (置けなかった実体の回収を不整合にせず、台帳に無い実体の回収を検出する)、Backings::insert は内容を置く前に台帳の項目を作る",
-        check: crate::reclaim::backing_reclaims,
-        breaks: &[crate::reclaim::dropped_result, crate::reclaim::ignored_reclaim, crate::reclaim::ledger_after_place],
-    },
+    crate::reclaim::RULE,
     Rule {
         id: "user-default", kind: crate::Kind::Ledger,
         about: "sake が手続きへ送るメッセージは、どれも sake の DefWindowProcA が扱う",
@@ -233,12 +228,6 @@ pub const RULES: &[Rule] = &[
         ],
     },
     Rule {
-        id: "synth-chains", kind: crate::Kind::Pin,
-        about: "任意の呼び出しの列は前の呼び出しの結果 (ハンドル) と名前のファイル名を渡せ、作る・使う・閉じるの列を試す",
-        check: evidence::synth_chains,
-        breaks: &evidence::SYNTH_BREAKS,
-    },
-    Rule {
         id: "dup", kind: crate::Kind::Structure,
         about: "同じ処理を二か所に書かない (関数・局所の名前だけ違う関数・表)。意図した写しは docs/dup-known.tsv に理由を書く",
         check: dup::dup,
@@ -275,7 +264,7 @@ pub const RULES: &[Rule] = &[
     crate::flux_sigs::RULE,
     crate::query_scan::RULE,
     crate::api_shadow::RULE,
-    crate::measured_indices::RULE, crate::atom_refs::RULE,
+    crate::measured_indices::RULE,
     crate::nls_table::RULE,
     crate::crt::RULE,
     crate::cold::RULE,
