@@ -15,6 +15,11 @@
 //! - `sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]`: 縮めた記録を `<出力>` へ書く。
 //!   縮めた記録は、既定では同じ終わり方を、`--keep-output` なら出力にその文字列を含むことを保つ
 //!   (元の記録がそれを満たさなければ 1 で終わる)。
+//! - `sake prof …`: プロファイラー ([`sake_prof::command`]、docs/profiler.md)。
+//! - `sake bench …`: 性能を数で守るゲート ([`sake_bench::command`]、docs/perf.md)。
+//!
+//! 大域のアロケータは確保を数える [`sake_prof::alloc::Counting`]: `sake prof` の記録と `sake bench` の確保の
+//! 数はそれを読む。どのコマンドも同じ一つの実行ファイルなので、測る実行と測らない実行の機械語は同じ。
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -24,6 +29,9 @@ use sake::end::End;
 use sake_host_native::{NativeHost, read_program};
 use sake::run::{CodePage, Options, Outcome, Program, Reference, Speakers, run_program};
 use sake::trace::{self, Keep, ReplayError, text};
+
+#[global_allocator]
+static ALLOCATOR: sake_prof::alloc::Counting = sake_prof::alloc::Counting;
 
 /// ゲストの終了以外で終わったときの終了コード。
 const NOT_EXITED: u8 = 125;
@@ -36,7 +44,9 @@ const HELP: &str = "使い方:
   sake run <実行ファイル> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--compat <互換設定>] [--bench]
   sake record <実行ファイル> <記録> [--root <ディレクトリ>] [--steps <上限>] [--speakers <virtual|none>] [--codepage <932|1252>] [--compat <互換設定>] [--bench]
   sake replay <実行ファイル> <記録>
-  sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]";
+  sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]
+  sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
+  sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
 
 enum Command {
     Run { exe: PathBuf, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, compat: Option<PathBuf>, record: Option<PathBuf>, bench: bool },
@@ -285,10 +295,16 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
 
 /// # 契約
 /// - 前: なし
-/// - 後: 引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
+/// - 後: 最初の引数が `prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
 /// - 変える: 外のファイル
 fn main() -> ExitCode {
-    let command = match parse(std::env::args().skip(1)) {
+    let mut args = std::env::args().skip(1).peekable();
+    match args.peek().map(String::as_str) {
+        Some(sake_prof::command::COMMAND) => return sake_prof::command::main(args.skip(1)),
+        Some(sake_bench::command::COMMAND) => return sake_bench::command::main(args.skip(1)),
+        _ => {}
+    }
+    let command = match parse(args) {
         Ok(command) => command,
         Err(message) => {
             eprintln!("sake: {message}\n{HELP}");

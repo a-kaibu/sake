@@ -70,14 +70,14 @@ thread_locals = []
 process_globals = []
 
 [component.sake-cli]
-about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する"
-dependencies = ["sake", "sake-host-native"]
+about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
+dependencies = ["sake", "sake-bench", "sake-host-native", "sake-prof"]
 unsafe = false
-host_io = ["build.rs", "src/main.rs"]
+host_io = ["build.rs", "src/main.rs", "tests/prof.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
-process_globals = []
+process_globals = ["src/main.rs"]
 
 [component.sake-jit]
 about = "翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する"
@@ -170,24 +170,24 @@ thread_locals = []
 process_globals = []
 
 [component.sake-prof]
-about = "プロファイラーのコマンド: 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
+about = "プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
 dependencies = ["sake", "sake-host-native", "sake-jit", "sake-meter", "sake-wasm", "sake-wasmi", "sha2"]
 unsafe = true
-host_io = ["build.rs", "src/alloc.rs", "src/fetch.rs", "src/main.rs", "tests/command.rs"]
+host_io = ["src/alloc.rs", "src/command.rs", "src/fetch.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = ["src/alloc.rs"]
 
 [component.sake-bench]
-about = "性能を数で守るゲート: 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts.tsv と照らす"
+about = "性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts.tsv と照らす"
 dependencies = ["kome", "sake", "sake-harness", "sake-jit", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi"]
 unsafe = false
-host_io = ["build.rs", "src/main.rs"]
+host_io = ["src/command.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
-process_globals = ["src/main.rs"]
+process_globals = []
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト"

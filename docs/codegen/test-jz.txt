@@ -1,6 +1,6 @@
 # test-jz — test eax, eax; jz: 論理演算のフラグと条件分岐
 # bytes: 85 c0 74 10
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax

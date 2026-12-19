@@ -1,11 +1,11 @@
-//! `sake-prof fetch`: VN Mirror Archive の体験版を置き場へ落とし、SHA-256 と大きさを確かめて展開する。
+//! `sake prof fetch`: VN Mirror Archive の体験版を置き場へ落とし、SHA-256 と大きさを確かめて展開する。
 //!
 //! 置き場 (`--cache`、無ければ `SAKE_MIRROR_CACHE`、`XDG_CACHE_HOME/sake-mirror`、`HOME/.cache/sake-mirror`
 //! の順) の中身:
 //!
 //! | 所 | 中身 |
 //! | --- | --- |
-//! | `index.tsv` | 目録の索引 ([`sake_prof::mirror::write_index`])。`--refresh` で目録を取り直す |
+//! | `index.tsv` | 目録の索引 ([`crate::mirror::write_index`])。`--refresh` で目録を取り直す |
 //! | `files/<sha256>.<拡張子>` | 確かめたファイル (途中は `.part`、続きから取る) |
 //! | `games/<sha256>/` | 展開した中身 (終えたら `.sake-done` を置く) |
 //!
@@ -17,7 +17,7 @@ use std::io::{BufReader, Read as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use sake_prof::mirror::{Archive, Entry, MANIFEST_URL, index, read_index, write_index};
+use crate::mirror::{Archive, Entry, MANIFEST_URL, index, read_index, write_index};
 use sha2::{Digest, Sha256};
 
 /// 展開を終えた印のファイル。
@@ -65,7 +65,7 @@ pub fn entries(cache: &Path, refresh: bool) -> Result<Vec<Entry>, String> {
         return read_index(&text).map_err(|error| format!("{}: {error}", path.display()));
     }
     std::fs::create_dir_all(cache).map_err(|error| format!("{}: {error}", cache.display()))?;
-    eprintln!("sake-prof: 目録 {MANIFEST_URL} を読む");
+    eprintln!("sake prof: 目録 {MANIFEST_URL} を読む");
     let mut child = Command::new("curl").args(["-sSfL", "--retry", "3", MANIFEST_URL]).stdout(Stdio::piped()).spawn().map_err(|error| format!("curl を起こせない: {error}"))?;
     let read = match child.stdout.take() {
         Some(stdout) => index(BufReader::with_capacity(1 << 20, stdout)),
@@ -120,7 +120,7 @@ pub fn download(cache: &Path, entry: &Entry) -> Result<PathBuf, String> {
         return Ok(path);
     }
     let part = files.join(format!("{}.part", entry.sha256));
-    eprintln!("sake-prof: {} ({} バイト) を落とす", entry.filename, entry.size);
+    eprintln!("sake prof: {} ({} バイト) を落とす", entry.filename, entry.size);
     run(Command::new("curl").args(["-sSfL", "--retry", "3", "-C", "-", "-o"]).arg(&part).arg(&entry.url))?;
     let (hash, size) = digest(&part)?;
     if hash != entry.sha256 || size != entry.size {

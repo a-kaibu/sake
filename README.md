@@ -13,7 +13,7 @@
 cargo run -q -p sake-lint      # 規則
 cargo test --workspace         # 試験 (clang・lld-link・llvm-dlltool が要る)
 cargo run --release -p sake-cli -- run <実行ファイル> [--root <C:\ にするディレクトリ>]
-cargo run --release -p sake-prof -- run <実行ファイル> -o game.sakeprof   # 計測して実行 (docs/profiler.md)
+cargo run --release -p sake-cli -- prof run <実行ファイル> -o game.sakeprof   # 計測して実行 (docs/profiler.md)
 ```
 
 ## コンパイラだけを試す

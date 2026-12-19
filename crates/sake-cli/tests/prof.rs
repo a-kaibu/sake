@@ -1,8 +1,8 @@
-//! コマンドを通しで動かす: 試験のゲストを計測して実行し、書いた記録を表・畳んだ連なり・
+//! `sake prof` を通しで動かす: 試験のゲストを計測して実行し、書いた記録を表・畳んだ連なり・
 //! フレームグラフ・比較の全てで読む。ゲストの出力と終了コードは計測しない `sake run` と同じ。
 
 #[cfg(test)]
-mod command {
+mod prof {
     use std::path::Path;
     use std::process::{Command, Output};
 
@@ -11,7 +11,7 @@ mod command {
     use sake_testkit::{HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 
     fn prof(args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_sake-prof")).args(args).output().unwrap()
+        Command::new(env!("CARGO_BIN_EXE_sake")).arg("prof").args(args).output().unwrap()
     }
 
     fn scratch(name: &str) -> Scratch {

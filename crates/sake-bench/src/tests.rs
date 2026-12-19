@@ -217,7 +217,7 @@ fn a_broken_contract_reports_one_json_line() {
     assert!(json.starts_with("{\"rule\":\"steady-state\",\"case\":\"state-api-loop\",\"result\":\"contract_violation\""), "{json}");
     assert!(json.contains("\"observed\":{\"allocs (一回ごとの差)\":128}"), "{json}");
     assert!(json.contains("\"expected\":{\"allocs (一回ごとの差)\":\"== 0\"}"), "{json}");
-    assert!(json.contains("\"reproduce\":\"target/release/sake-bench --no-instructions --only apiloop.1x.optimizing && "), "{json}");
+    assert!(json.contains("\"reproduce\":\"target/release/sake bench --no-instructions --only apiloop.1x.optimizing && "), "{json}");
     // 期待の書き方と、文字列の逃がし方。
     assert_eq!(crate::contracts::Expect::AtMost(3).text(), "<= 3");
     assert_eq!(crate::contracts::Expect::Equal(-1).text(), "== -1");

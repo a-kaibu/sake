@@ -16,7 +16,7 @@ targets = [
     "seh", "spikrkr", "ssa", "sse", "tickcount", "tickcount64", "timecaps", "tls"
   ],
   [
-    "affinity", "atoms", "bench", "calendar", "coinit", "command", "compat", "compcheck",
+    "affinity", "atoms", "bench", "calendar", "coinit", "prof", "compat", "compcheck",
     "compiler", "copies", "cp932", "createerr", "createfont", "d3d7ckey", "d3d7draw", "d3d7misc",
     "d3d7tri", "d3d7vb", "ddcaps", "ddenum", "ddflip", "ddobj", "deadlines", "delphiapp",
     "dibcaps", "divide", "dynamic", "exec", "filesec", "folders", "fontenum", "fonts",

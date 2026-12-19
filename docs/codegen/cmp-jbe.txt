@@ -1,6 +1,6 @@
 # cmp-jbe — cmp ecx, edx; jbe: CF と ZF を読む条件分岐
 # bytes: 39 d1 76 10
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax

@@ -1,6 +1,6 @@
 # div-const — xor edx, edx; mov ecx, 10; div ecx; jmp: 定数で割る符号なしの割り算 (掛け算とシフトになる)
 # bytes: 31 d2 b9 0a 00 00 00 f7 f1 eb 10
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax

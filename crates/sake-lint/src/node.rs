@@ -211,7 +211,7 @@ pub fn bench_gate(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    if !repo.text(BENCH_SH).contains("target/release/sake-bench") {
+    if !repo.text(BENCH_SH).contains("target/release/sake bench") {
         report.add(BENCH_SH, 1, "CI の性能のゲートが数のゲートと性能契約 (sake-bench) を走らせていない");
     }
 }
@@ -226,7 +226,7 @@ pub(crate) fn absolute_time_gate(repo: &mut Repo) {
 
 /// 自己試験: CI の性能のゲートが sake-bench を走らせない。
 pub(crate) fn no_counts_gate(repo: &mut Repo) {
-    repo.edit(BENCH_SH, |text| text.replace("target/release/sake-bench", "true"));
+    repo.edit(BENCH_SH, |text| text.replace("target/release/sake bench", "true"));
 }
 
 /// 自己試験: CI が性能のゲートを走らせなくなる。

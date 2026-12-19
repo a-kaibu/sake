@@ -1,6 +1,6 @@
 # shift-jz — shl eax, cl; sar edx, 3; jz: シフトのフラグ (回数 0 は変えない)
 # bytes: d3 e0 c1 fa 03 74 10
-# sake-bench --update が書く (docs/perf.md「生成した命令の数」)
+# sake bench --update が書く (docs/perf.md「生成した命令の数」)
 
 ## Guest SSA
 main  v0 = in Eax

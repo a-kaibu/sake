@@ -1,4 +1,4 @@
-# シナリオ	数	値 (sake-bench --update が書く。docs/perf.md)
+# シナリオ	数	値 (sake bench --update が書く。docs/perf.md)
 allocloop.1x.optimizing	alloc_bytes	2536135
 allocloop.1x.optimizing	alloc_bytes [API]	5184
 allocloop.1x.optimizing	alloc_bytes [段] Effectの処理	544

@@ -70,7 +70,7 @@ location = "crates/sake-prof/Cargo.toml"
 omits = ["unsafe_code"]
 reason = "確保を数える大域のアロケータ (GlobalAlloc の実装) に unsafe が要る。全ての操作をシステムのアロケータへそのまま渡して数を足すだけで、unsafe の各所に SAFETY を書き (undocumented_unsafe_blocks)、unsafe_op_in_unsafe_fn を拒む"
 covered_by = [
-    "crates/sake-prof/tests/command.rs#a_profiled_run_writes_a_profile_that_every_reader_reads",
+    "crates/sake-cli/tests/prof.rs#a_profiled_run_writes_a_profile_that_every_reader_reads",
 ]
 
 [[exception]]
