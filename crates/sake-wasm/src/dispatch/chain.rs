@@ -19,8 +19,8 @@ const _: () = assert!(crate::abi::LINK_SLOTS == 4096, "欄の表の長さはつ�
 pub struct Chain {
     /// つないだことのあるブロック (先頭の順。欄を後のブロックに取られても残す。書き込みを照らすのに使う)。
     running: Vec<(u32, Running)>,
-    /// 欄ごとの、いま欄を持つブロックの先頭。
-    slots: [Option<u32>; SLOTS],
+    /// 欄ごとの、いま欄を持つブロックの先頭 (初めてつなぐときに [`SLOTS`] 欄を確保する。統括を作るだけでは確保しない)。
+    slots: Vec<Option<u32>>,
     /// 埋めた欄 (空にするときに、この欄だけを空にする)。
     used: Vec<u32>,
     /// 前の実行の終わりに封じた印 (実行の間と、まだ封じていなければ `None`)。
@@ -68,7 +68,7 @@ impl Chain {
     /// # 契約
     /// - 後: どの欄も空で、つないだブロックも無い @test(chained_calls_returns_and_jumps_match_at_every_budget)
     pub(super) const fn new() -> Chain {
-        Chain { running: Vec::new(), slots: [None; SLOTS], used: Vec::new(), sealed: None }
+        Chain { running: Vec::new(), slots: Vec::new(), used: Vec::new(), sealed: None }
     }
 
     /// 先頭が `start` のつないだブロックの命令。つないでいなければ `None`。
@@ -106,6 +106,9 @@ impl Chain {
     /// - 後: 欄 `slot` の持ち主を `start` にし、`start` の命令を `running` として覚える (先頭の順を保つ) @test(chained_calls_returns_and_jumps_match_at_every_budget)
     /// - 変える: self.running, self.slots, self.used
     pub(super) fn insert(&mut self, slot: u32, start: u32, running: Running) {
+        if self.slots.is_empty() {
+            self.slots.resize(SLOTS, None);
+        }
         let Some(cell) = usize::try_from(slot).ok().and_then(|at| self.slots.get_mut(at)) else { return };
         if cell.replace(start).is_none() {
             self.used.push(slot);
