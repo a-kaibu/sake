@@ -6,6 +6,7 @@ tests = [
     "ieee::double_arithmetic_matches_the_cpu",
     "ieee::integer_conversions_match_the_cpu",
     "ieee::single_arithmetic_matches_the_cpu",
+    "sse::approximations_are_exact_on_intel",
     "sse::sse_instructions_match_the_cpu",
     "sse::sse_unmasked_exceptions_match_the_cpu",
     "the_reference_interpreter_matches_the_real_cpu",

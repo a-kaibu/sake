@@ -25,7 +25,8 @@ use crate::abi::{self, Code};
 use crate::emit::at;
 
 /// 自ら計算する MXCSR の 5 から 15 ビット ([`FAST_MASK`] を掛けた値): 隠しが全て (0x1F80)、丸めは最も近い値、
-/// FTZ・DAZ なし、PE (0x20) が立つ。
+/// FTZ・DAZ なし、PE (0x20) が立つ。電源投入の値からずれればビルドが止まる (下の const の確かめ)。値を演算で
+/// 作らないのは、`|` と `^` が同じ値になり変異試験が見分けられないため。
 pub(crate) const FAST_MXCSR: u32 = 0x1FA0;
 /// MXCSR の 5 から 15 ビット (PE・DAZ・隠し・丸め・FTZ)。
 pub(crate) const FAST_MASK: u32 = 0xFFE0;

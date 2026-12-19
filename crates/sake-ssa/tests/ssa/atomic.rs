@@ -87,3 +87,23 @@ fn deduplication_does_not_reuse_a_load_across_a_locked_instruction() {
     compare(&block, &case).unwrap();
     compare(&deduped, &case).unwrap();
 }
+
+/// LOCK の付いた加算の読み出しは、同じ番地の前の読み出し (`mov eax, [ebx + 8]`) の値を使い回さない
+/// (間に書き込みが無くても、他の CPU が書いていてよい)。
+#[test]
+fn a_locked_read_does_not_reuse_an_earlier_load_of_the_same_address() {
+    let mut ram = Ram::new(false);
+    let code = [0x8B, 0x43, 0x08, 0xF0, 0x01, 0x4B, 0x08, 0xC3];
+    ram.bytes[..code.len()].copy_from_slice(&code);
+    let block = simplify(&lift(&mut ram, CODE, None, BlockLimit::MAX));
+    let loads = |block: &sake_ssa::ir::Block| block.effects.iter().filter(|effect| matches!(effect, Effect::Load { .. })).count();
+    // 二つの読み出しと、ret の戻り先の読み出し。
+    assert_eq!(loads(&block), 3, "{:?}", block.effects);
+    assert_eq!(loads(&dedupe_loads(&block)), 3);
+    // LOCK が無ければ、同じ番地の二つ目の読み出しは前の値で置き換えてよい。
+    let mut plain = block.clone();
+    for step in &mut plain.steps {
+        step.atomicity = Atomicity::Plain;
+    }
+    assert_eq!(loads(&dedupe_loads(&plain)), 2);
+}

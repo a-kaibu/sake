@@ -119,6 +119,7 @@ sake-cpu f80::trig::tests::trig_matches_the_host_libm_within_an_ulp
 sake-cpu f80::wide::tests::wide_arithmetic_matches_exact_fractions
 sake-cpu fpu::tests::fpu_registers_follow_the_stack_top
 sake-cpu state::tests::registers_parts_and_flags_read_back_what_was_written
+sake-cpu::decode an_instruction_is_at_most_28_bytes
 sake-cpu::decode total::any_bytes_decode_without_panicking
 sake-cpu::decode total::every_three_byte_start_decodes_without_panicking
 sake-cpu::divide property::the_largest_quotient_is_not_an_overflow
@@ -242,6 +243,7 @@ sake-ssa simplify::tests::collisions_keep_their_values_when_the_table_grows
 sake-ssa simplify::tests::the_table_returns_the_first_number_of_each_value
 sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load
 sake-ssa::ssa alias::the_memory_model_finds_a_load_forwarded_across_an_aliased_store
+sake-ssa::ssa atomic::a_locked_read_does_not_reuse_an_earlier_load_of_the_same_address
 sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instruction
 sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it
 sake-ssa::ssa atomic::lock_makes_an_instruction_atomic
@@ -932,6 +934,8 @@ sake::guests wndthread::any_working_host_matches_windows
 sake::guests wndthread::the_default_host_matches_windows
 sake::guests x87::any_working_host_matches_windows
 sake::guests x87::the_default_host_matches_windows
+sake::guests x87wrap::any_working_host_matches_windows
+sake::guests x87wrap::the_default_host_matches_windows
 sake::guests xmunhandled::any_working_host_matches_windows
 sake::guests xmunhandled::the_default_host_matches_windows
 sake::gui gui::recorded_input_replays_the_same

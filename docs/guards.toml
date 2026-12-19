@@ -1154,3 +1154,81 @@ functions = [
     "crates/sake-cpu/src/decode/x87.rs register",
     "crates/sake-cpu/src/decode/x87.rs d9",
 ]
+
+[[guard]]
+replaces = "sse-tier"
+keeps = "最適化の段の SSE: MXCSR が既定 (電源投入の値に PE。FAST_MXCSR が MXCSR_INIT からずれれば const の確かめでビルドが止まる) でなければ命令の前の状態で参照実行器へ抜け、命令の中は止まりうる作用を全て済ませてから書き (書いた後は XMM の欄の書き込みだけ、メモリへの書き込みは最後)、XMM を触るブロックに印を付けて読み込んだら XMM を写す。ブロックの run を一度だけ引くこと (Block が TypedFunc を持つ) は数のゲート (sake-bench) が守る"
+tests = [
+    "sake-wasm::differential tier::sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier",
+    "sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same",
+    "sake-wasm::differential compiler::the_compiler_and_both_runtime_paths_emit_the_same_block",
+    "sake-ssa::ssa lift::malformed_blocks_are_refused",
+]
+functions = [
+    "crates/sake-wasm/src/tier/effect/float.rs Tier::require_fast_mxcsr",
+    "crates/sake-ssa/src/ir.rs Block::effects_and_states_ok",
+    "crates/sake-wasm/src/compiler.rs Compiler::emit",
+    "crates/sake-wasm/src/dispatch.rs Translator::load",
+]
+
+[[guard]]
+replaces = "packed-simd"
+keeps = "最適化の段の SSE のパックの計算: MINPS などは pmin・pmax で計算し、どれかの欄が例外のフラグを変えうるなら全ての欄を all_true で確かめて参照実行器へ抜け、結果を v128 の写しにだけ置いたら使う作用の前と周の終わりに半分の局所変数へ戻し、抜け道は写しから書き、wasmi は simd の機能で v128 の module を読む"
+tests = [
+    "sake-wasm::differential packed::packed_chains_keep_the_vectors_and_the_halves_in_step",
+    "sake-wasm::differential packed::packed_lanes_match_the_reference",
+    "sake-wasm::differential packed::packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier",
+]
+functions = [
+    "crates/sake-wasm/src/tier/effect/guard.rs Tier::guard",
+    "crates/sake-wasm/src/tier/effect/packed.rs Tier::packed",
+    "crates/sake-wasm/src/tier/effect/packed.rs operation",
+    "crates/sake-wasm/src/tier/xmm.rs Tier::flush_halves",
+    "crates/sake-wasm/src/tier.rs module_with_exits",
+]
+
+[[guard]]
+replaces = "ssa-atomic"
+keeps = "LOCK の付いた命令とメモリとの XCHG は不可分 (Atomicity::Locked) と解読し、持ち上げは Step に不可分さを渡し、重複の除去は不可分な命令をバリアにして前の読み出しを使い回さず、翻訳の検証は不可分さの違うブロックを同値と見ない"
+tests = [
+    "sake-ssa::ssa atomic::a_locked_read_does_not_reuse_an_earlier_load_of_the_same_address",
+    "sake-ssa::ssa atomic::lifted_steps_keep_the_atomicity_and_transforms_do_not_change_it",
+    "sake-ssa::ssa atomic::lock_makes_an_instruction_atomic",
+]
+functions = [
+    "crates/sake-cpu/src/decode.rs finish",
+    "crates/sake-ssa/src/dedupe.rs dedupe_loads_changed",
+]
+
+[[guard]]
+replaces = "sse-state"
+keeps = "SSE の状態: スレッドは MXCSR 0x1F80 で始まり、#XM は命令の前の状態のまま MXCSR の例外のフラグだけを立て、Windows の例外 (STATUS_FLOAT_MULTIPLE_TRAPS・FAULTS、記録の引数は 0 と MXCSR) にし、処理されなければその番号で終わり、#GP はアドレス 0xFFFFFFFF の読みのアクセス違反で、予約のビットの立った MXCSR で続けると同じ CONTEXT でアクセス違反、32 ビットの FXSAVE は XMM7 の終わりまで書き、最初の段の翻訳は SSE の命令の前で抜ける (guest/sse.golden・guest/xmunhandled.golden)。Op は 28 バイトまで (試験 an_instruction_is_at_most_28_bytes)、一命令の文脈は x87 と SSE の写しを参照で持つ (型)、実機との差分試験は Intel の CPU で近似の値まで全てのビットを比べ、隠さない例外の試験を持つ (docs/oracle-tests.toml)"
+tests = [
+    "sake::guests sse::any_working_host_matches_windows",
+    "sake::guests sse::the_default_host_matches_windows",
+    "sake::guests xmunhandled::any_working_host_matches_windows",
+    "sake::guests xmunhandled::the_default_host_matches_windows",
+    "sake-cpu::decode an_instruction_is_at_most_28_bytes",
+    "sake-wasm::differential compiler::the_compiler_and_both_runtime_paths_emit_the_same_block",
+]
+functions = [
+    "crates/sake/src/run.rs exception",
+    "crates/sake/src/win/kernel32/seh/mod.rs ExceptionRecord::of",
+]
+
+[[guard]]
+replaces = "x87-state"
+keeps = "x87 の状態: Windows のスレッドは制御語 0x027F (53 ビットの精度) で始まり (FNINIT の後は 0x037F)、隠していない例外は行き先を書かないか指数を 24576 ずらした値を書いて例外を待たせ、待つ命令が #MF を起こし、Windows の例外 STATUS_FLOAT_* として渡す (guest/x87.golden・guest/x87wrap.golden・guest/mf*.golden)。最初の段の翻訳は x87 の命令の前で抜ける (sake-wasm の差分試験)。解読と実行の入口を毎命令の道に入れないことは構造の規則 float-units-cold、参照実行器が整数の部分だけを写すことは型 (Cpu は Copy でない) が守る"
+tests = [
+    "sake::guests x87::any_working_host_matches_windows",
+    "sake::guests x87::the_default_host_matches_windows",
+    "sake::guests x87wrap::any_working_host_matches_windows",
+    "sake::guests x87wrap::the_default_host_matches_windows",
+    "sake::guests mfinvalid::any_working_host_matches_windows",
+    "sake::guests mfinvalid::the_default_host_matches_windows",
+    "sake-wasm::differential compiler::the_compiler_and_both_runtime_paths_emit_the_same_block",
+]
+functions = [
+    "crates/sake-cpu/src/exec/x87.rs Ctx::x87",
+    "crates/sake-cpu/src/exec/x87.rs Raised::rounded",
+]
