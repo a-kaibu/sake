@@ -11,7 +11,7 @@ pub(crate) const BUILD_RS: &str = "crates/sake/build.rs";
 /// ホストの契約。
 pub(crate) const HOST_RS: &str = "crates/sake/src/host/mod.rs";
 /// 記録・再生されるホストの契約。
-const TRAITS: [&str; 4] = ["pub trait Storage", "pub trait Clock", "pub trait Console", "pub trait Control"];
+const TRAITS: [&str; 5] = ["pub trait Namespace", "pub trait Transfers", "pub trait Clock", "pub trait Console", "pub trait Control"];
 
 /// 記録の revision がワークスペースの kome と同じで、ホストの契約に既定の実装が無い
 /// (記録・再生のホストが全ての要求を自分で実装し、記録を通らない要求が無い)。

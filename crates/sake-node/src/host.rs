@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
-use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 use crate::imports;
 
@@ -82,7 +82,7 @@ impl JsHost {
     }
 }
 
-impl Storage for JsHost {
+impl Namespace for JsHost {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         let joined = path.parts().join("\0");
         let (token, existed, len) = imports::open(joined.as_bytes(), how_bits(how)).map_err(|code| storage_error(i64::from(code)))?;
@@ -110,7 +110,9 @@ impl Storage for JsHost {
     fn close(&mut self, file: FileToken) {
         imports::close(file.0);
     }
+}
 
+impl Transfers for JsHost {
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
         let (outcome, data) = match JsHost::transfer(&transfer) {
             Ok((transferred, data)) => (IoOutcome::Done { transferred }, data),

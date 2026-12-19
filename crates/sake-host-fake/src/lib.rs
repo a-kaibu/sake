@@ -6,9 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Sound, SoundStream, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
+
+mod namespace;
 
 /// 取消の要求への応じ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,13 +21,13 @@ pub enum CancelPolicy {
     Ignore,
 }
 
-/// 要求の終端の時刻を、ホストが前もって答えるか ([`Storage::next_ready`])。
+/// 要求の終端の時刻を、ホストが前もって答えるか ([`Transfers::next_ready`])。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Timing {
     /// 終端の時刻を答える ([`Ready::At`])。
     Announced,
     /// 終端するまで時刻を答えない ([`Ready::Pending`]、非同期の読み出しの実ホスト)。終端は
-    /// [`Storage::await_ready`] で待つ。
+    /// [`Transfers::await_ready`] で待つ。
     Unannounced,
 }
 
@@ -122,7 +124,7 @@ pub struct FakeHost {
     files: BTreeMap<HostPath, Vec<u8>>,
     /// ファイルを持たなくてもあるディレクトリ (大文字と小文字の違いを除いた道筋)。
     directories: BTreeSet<HostPath>,
-    /// 大文字と小文字の違いを除いた道筋から、置いたときの最後の名前の綴りへ ([`Storage::list`] が返す名前)。
+    /// 大文字と小文字の違いを除いた道筋から、置いたときの最後の名前の綴りへ ([`Namespace::list`] が返す名前)。
     spelled: BTreeMap<HostPath, String>,
     open: BTreeMap<FileToken, HostPath>,
     next_token: u64,
@@ -141,7 +143,7 @@ pub struct FakeHost {
     runs: Runs,
     /// 実行した命令の数。
     ran: u64,
-    /// 時計を進めず、終端した要求も無いまま戻った [`Storage::await_ready`] の数 (空回り)。
+    /// 時計を進めず、終端した要求も無いまま戻った [`Transfers::await_ready`] の数 (空回り)。
     idle_awaits: u64,
 }
 
@@ -361,138 +363,7 @@ impl FakeHost {
     }
 }
 
-impl Storage for FakeHost {
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: 根かディレクトリは IsDirectory。無いファイルで、親がディレクトリでなければ PathNotFound、作らない指定なら NotFound。あるファイルを新しく作る指定なら AlreadyExists @test(the_fake_host_follows_the_model)
-    /// - 後: 無ければ空のファイルを作り、切り詰める指定なら空にして、開くたびに違う識別で開き、在ったかと長さを返す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.files, self.spelled, self.next_token, self.open
-    /// - 失敗: 何も変えない @test(the_fake_host_follows_the_model)
-    fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
-        let original = path;
-        let path = path.folded();
-        if path.parts().is_empty() || self.is_directory(&path) {
-            return Err(StorageError::IsDirectory);
-        }
-        let existed = self.files.contains_key(&path);
-        if !existed {
-            let parent = HostPath::new(path.parts().split_last().map_or_else(Vec::new, |(_, parent)| parent.to_vec()));
-            if !parent.parts().is_empty() && !self.is_directory(&parent) {
-                return Err(StorageError::PathNotFound);
-            }
-            match how.create {
-                Create::Never => return Err(StorageError::NotFound),
-                Create::IfMissing | Create::New => {
-                    self.files.insert(path.clone(), Vec::new());
-                    self.spell(original);
-                }
-            }
-        } else if how.create == Create::New {
-            return Err(StorageError::AlreadyExists);
-        }
-        if how.truncate
-            && let Some(contents) = self.files.get_mut(&path)
-        {
-            contents.clear();
-        }
-        let len = self.files.get(&path).map_or(0, |contents| u64::try_from(contents.len()).unwrap_or(u64::MAX));
-        let file = FileToken(self.next_token);
-        self.next_token = self.next_token.saturating_add(1);
-        self.open.insert(file, path);
-        Ok(Opened { file, existed, len })
-    }
-
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: 名前の無い道筋は AccessDenied、親がディレクトリでなければ PathNotFound。作るものが既にあれば AlreadyExists。消すものが無ければ NotFound、ファイルを消す先がディレクトリなら IsDirectory、ディレクトリを消す先がファイルなら NotDirectory、空でなければ NotEmpty @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    /// - 後: ディレクトリを作るか、ファイルか空のディレクトリを消す。ファイルを消したら、その上のディレクトリは残す @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    /// - 変える: self.files, self.directories, self.spelled
-    /// - 失敗: 何も変えない @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
-        let original = path;
-        let path = path.folded();
-        let Some((_, parent)) = path.parts().split_last() else { return Err(StorageError::AccessDenied) };
-        let parent = HostPath::new(parent.to_vec());
-        if !self.is_directory(&parent) {
-            return Err(StorageError::PathNotFound);
-        }
-        let (file, directory) = (self.files.contains_key(&path), self.is_directory(&path));
-        match change {
-            Change::CreateDirectory if file || directory => Err(StorageError::AlreadyExists),
-            Change::CreateDirectory => {
-                self.directories.insert(path);
-                self.spell(original);
-                Ok(())
-            }
-            Change::RemoveFile if directory => Err(StorageError::IsDirectory),
-            Change::RemoveFile if !file => Err(StorageError::NotFound),
-            Change::RemoveFile => {
-                self.files.remove(&path);
-                self.spelled.remove(&path);
-                if !parent.parts().is_empty() {
-                    self.directories.insert(parent);
-                }
-                Ok(())
-            }
-            Change::RemoveDirectory if file => Err(StorageError::NotDirectory),
-            Change::RemoveDirectory if !directory => Err(StorageError::NotFound),
-            Change::RemoveDirectory if self.has_children(&path) => Err(StorageError::NotEmpty),
-            Change::RemoveDirectory => {
-                self.directories.remove(&path);
-                self.spelled.remove(&path);
-                Ok(())
-            }
-        }
-    }
-
-    /// # 契約
-    /// - 前: なし
-    /// - 拒む: ファイルなら `NotDirectory`、無いディレクトリは親がディレクトリなら `NotFound`、でなければ `PathNotFound`
-    /// - 後: すぐ下のファイル (長さも) とディレクトリ (作ったものと、より下のものの途中にあるもの) の、置いたときの綴りの名前の順 @test(listings_agree_between_the_native_and_fake_hosts)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
-        let path = path.folded();
-        if self.files.contains_key(&path) {
-            return Err(StorageError::NotDirectory);
-        }
-        if !self.is_directory(&path) {
-            let parent = HostPath::new(path.parts().split_last().map_or_else(Vec::new, |(_, parent)| parent.to_vec()));
-            return Err(if self.is_directory(&parent) { StorageError::NotFound } else { StorageError::PathNotFound });
-        }
-        let depth = path.parts().len();
-        let mut children: BTreeMap<HostPath, ListedKind> = BTreeMap::new();
-        let below = |other: &HostPath| other.parts().len() > depth && other.parts().starts_with(path.parts());
-        for (file, contents) in &self.files {
-            if below(file) {
-                let child = HostPath::new(file.parts().get(..depth.saturating_add(1)).unwrap_or_default().to_vec());
-                let kind = if file.parts().len() == depth.saturating_add(1) { ListedKind::File { len: len64(contents.len()) } } else { ListedKind::Directory };
-                children.insert(child, kind);
-            }
-        }
-        for directory in &self.directories {
-            if below(directory) {
-                children.insert(HostPath::new(directory.parts().get(..depth.saturating_add(1)).unwrap_or_default().to_vec()), ListedKind::Directory);
-            }
-        }
-        let mut listed = Vec::with_capacity(children.len());
-        for (child, kind) in children {
-            let folded = child.parts().last().cloned().unwrap_or_default();
-            let name = self.spelled.get(&child).cloned().unwrap_or(folded);
-            listed.push(Listed { name, kind });
-        }
-        listed.sort();
-        Ok(listed)
-    }
-
-    /// # 契約
-    /// - 前: なし
-    /// - 後: そのファイルを閉じる (知らない識別なら何もしない) @test(the_fake_host_follows_the_model)
-    /// - 変える: self.open
-    fn close(&mut self, file: FileToken) {
-        self.open.remove(&file);
-    }
-
+impl Transfers for FakeHost {
     /// # 契約
     /// - 前: なし
     /// - 後: 受けた数を一つ増やし、今の振る舞いで転送した結果を、`now` に遅れを足した時刻に (重複を指定すれば二度) 通知する転送として積む @test(short_transfers_are_continued_until_the_request_is_whole)
@@ -608,7 +479,7 @@ impl Clock for FakeHost {
 }
 
 impl FakeHost {
-    /// 時計を進めず、終端した要求も無いまま戻った [`Storage::await_ready`] の数 (空回り)。
+    /// 時計を進めず、終端した要求も無いまま戻った [`Transfers::await_ready`] の数 (空回り)。
     ///
     /// # 契約
     /// - 前: なし
