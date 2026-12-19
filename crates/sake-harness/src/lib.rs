@@ -11,6 +11,8 @@
 
 pub mod scratch;
 pub use scratch::Scratch;
+mod x87;
+pub use x87::{x87_entry, x87_program};
 
 use sake_cpu::exec::{Access, Bus, Cause, MemFault};
 use sake_cpu::{Cpu, Flags, Reg};
@@ -464,11 +466,7 @@ pub fn sse_program(rng: &mut Rng, count: usize) -> Vec<u8> {
 /// 含む) に、MXCSR を多くは全ての例外を隠した値 (精度のフラグが立つことが多い)、ときどき無作為な隠し・丸め・FTZ・DAZ に
 /// する。データの領域の一部にも [`float_bits`] の値を置く。
 pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
-    if let Some(slot) = ram.bytes.get_mut(..code.len()) {
-        slot.copy_from_slice(code);
-    }
-    let mut cpu = entry(rng, false, false);
-    ram.randomize_data(rng);
+    let mut cpu = float_entry(rng, ram, code, 0x80, 15);
     for xmm in 0u8..8 {
         let double = rng.chance();
         let mut value = 0u128;
@@ -478,30 +476,68 @@ pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
         }
         cpu.sse.set_xmm(xmm, value);
     }
-    let base = match rng.below(4) {
-        0 => END.wrapping_sub(0x80),
-        1 => DATA.wrapping_add(0x1000).wrapping_sub(0x80),
-        _ => DATA.wrapping_add(0x100).wrapping_add(rng.word() & 0x0FF0),
-    };
-    cpu.set_reg(Reg::Ebx, base.wrapping_add(if rng.below(4) == 0 { rng.word() & 15 } else { 0 }));
     let control = if rng.below(4) == 0 {
         (rng.word() & 0xFF80) | (rng.word() & 0x3F)
     } else {
         0x1F80 | if rng.below(4) == 0 { rng.word() & 0x3F } else { 0x20 }
     };
     let _ = cpu.sse.set_mxcsr(control & 0xFFFF);
-    // [EBX - 128, EBX + 128) に浮動小数点の値を置く。
+    fill_near_ebx(rng, ram, &cpu, |rng| {
+        let double = rng.below(3) != 0;
+        float_bits(rng, double)
+    });
+    cpu
+}
+
+/// 命令の列 `code` の後に、列の先頭へ戻る短い分岐 (`jmp rel8`) を足した列 (同じ命令を何周もして、最適化の段の周の繰り返しを
+/// 通る)。
+///
+/// # 契約
+/// - 後: `code` の後に先頭へ戻る `jmp rel8` (列が長すぎれば自分へ戻る分岐) @test(x87_blocks_use_only_counted_operators) @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+#[must_use]
+pub fn looping(mut code: Vec<u8>) -> Vec<u8> {
+    let back = code.len().checked_add(2).and_then(|len| i8::try_from(len).ok()).map_or(0xFE, |len| len.wrapping_neg().to_le_bytes()[0]);
+    code.extend([0xEB, back]);
+    code
+}
+
+/// 浮動小数点の試験の入口の共通の部分: `ram` の命令の領域の初めに `code` を置き、[`entry`] の状態とデータの領域の
+/// 無作為な値にして、EBX をデータの領域 (終わりの `end_gap` バイト手前・頁の境の手前・中ほど) に、4 回に 1 回は
+/// `misalign` との積で揃えない番地にする。
+///
+/// # 契約
+/// - 後: 命令の領域の初めが `code` で、EBX がデータの領域を指す入口の状態 @test(x87_blocks_match_the_reference) @test(sse_blocks_match_the_reference)
+/// - 変える: rng, ram
+pub(crate) fn float_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8], end_gap: u32, misalign: u32) -> Cpu {
+    if let Some(slot) = ram.bytes.get_mut(..code.len()) {
+        slot.copy_from_slice(code);
+    }
+    let mut cpu = entry(rng, false, false);
+    ram.randomize_data(rng);
+    let base = match rng.below(4) {
+        0 => END.wrapping_sub(end_gap),
+        1 => DATA.wrapping_add(0x1000).wrapping_sub(0x80),
+        _ => DATA.wrapping_add(0x100).wrapping_add(rng.word() & 0x0FF0),
+    };
+    cpu.set_reg(Reg::Ebx, base.wrapping_add(if rng.below(4) == 0 { rng.word() & misalign } else { 0 }));
+    cpu
+}
+
+/// `[EBX - 128, EBX + 128)` のデータの領域の 8 バイトごとに `bits` の値を置く。
+///
+/// # 契約
+/// - 後: EBX の前後 128 バイトのうちデータの領域に収まる 8 バイトごとに `bits` の値 @test(x87_blocks_match_the_reference) @test(sse_blocks_match_the_reference)
+/// - 変える: rng, ram
+pub(crate) fn fill_near_ebx(rng: &mut Rng, ram: &mut Ram, cpu: &Cpu, mut bits: impl FnMut(&mut Rng) -> u64) {
     for at in (0..0x100u32).step_by(8) {
         let addr = cpu.reg(Reg::Ebx).wrapping_sub(0x80).wrapping_add(at);
         let Some(offset) = addr.checked_sub(CODE).and_then(|offset| usize::try_from(offset).ok()) else { continue };
         if addr < DATA || addr.wrapping_add(8) > END {
             continue;
         }
-        let double = rng.below(3) != 0;
-        let bits = float_bits(rng, double);
+        let value = bits(rng);
         if let Some(slot) = ram.bytes.get_mut(offset..offset.wrapping_add(8)) {
-            slot.copy_from_slice(&bits.to_le_bytes());
+            slot.copy_from_slice(&value.to_le_bytes());
         }
     }
-    cpu
 }

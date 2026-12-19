@@ -4,6 +4,7 @@
 mod float;
 mod guard;
 mod packed;
+mod x87;
 
 use sake_ssa::ir::{Effect, Node, Step, Value};
 use wasm_encoder::Instruction;
@@ -95,6 +96,8 @@ impl Tier<'_> {
             Effect::XmmLoad { xmm, lane } => self.xmm_load(k, xmm, lane),
             Effect::XmmStore { xmm, lane, value } => self.xmm_store(k, xmm, lane, value),
             Effect::Float(float) => self.float(k, float, before, step),
+            Effect::X87Wait => self.x87_enter(before, step),
+            Effect::X87(x87) => self.x87(k, x87, before, step, after),
             Effect::Store { addr, value, width } => {
                 let len = width.bytes();
                 crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases);
@@ -144,6 +147,16 @@ impl Tier<'_> {
     /// - 後: 受け渡しの領域の `len` バイトを `addr` へ書く命令を足す。失敗したら `before` で、実行中のブロックの命令を書き換えたら `after` で抜ける
     /// - 変える: self
     fn block_transfer(&mut self, addr: Value, len: u32, before: Option<Step>, step: u32, after: Step) {
+        self.transfer_with(addr, len, before, step, after, |_| {});
+    }
+
+    /// block_transfer と同じ。失敗の抜け道と書き換えの抜け道の間で `between` を呼ぶ (x87 の命令は、書き換えの抜け道が
+    /// 命令の後の x87 の状態を書くように、ここで翻訳の途中の状態を命令の後にする)。
+    ///
+    /// # 契約
+    /// - 後: block_transfer と同じ命令を足し、失敗の抜け道の後・書き換えの抜け道の前に between を呼ぶ
+    /// - 変える: self
+    pub(in crate::tier) fn transfer_with(&mut self, addr: Value, len: u32, before: Option<Step>, step: u32, after: Step, between: impl FnOnce(&mut Self)) {
         self.op(Instruction::LocalGet(local(self.block, addr)));
         self.konst(len);
         self.op(Instruction::Call(Import::Store.index()));
@@ -152,6 +165,7 @@ impl Tier<'_> {
         self.op(Instruction::I32Const(Stored::Fault.number()));
         self.op(Instruction::I32Eq);
         self.exit_if(before, step, Code::Fault);
+        between(self);
         self.op(Instruction::LocalGet(self.status));
         self.op(Instruction::I32Const(Stored::Code.number()));
         self.op(Instruction::I32Eq);

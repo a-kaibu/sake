@@ -1,0 +1,195 @@
+//! x87 の試験の命令の列と入口の状態: 持ち上げる x87 の命令 (メモリの相手は `[EBX + disp8]`) を並べ、x87 のレジスタ・空きの印・
+//! TOP・状態語・制御語と、データの領域の浮動小数点数・整数を、多くは最適化の段が速く計算できる形 (64 ビットの浮動小数点数で
+//! 正確に表せる値、53 ビットの精度・最も近い値への丸め・全ての例外を隠す制御語、PE が立った状態語) に、ときどき無作為な形
+//! (非正規化数・NaN・無限大・受け付けない形・隠していない例外・待っている例外・他の精度と丸め) にする。
+
+use sake_cpu::f80::F80;
+use sake_cpu::fpu::{Fpu, Parts};
+use sake_cpu::Cpu;
+
+use crate::{Ram, Rng, fill_near_ebx, float_bits, float_entry};
+
+/// x87 の命令の形: (番号のバイト、ModRM の reg の欄 (レジスタの形なら ModRM そのものの上位)、メモリの形か)。
+/// レジスタの形は ModRM が `0xC0 | 下位 6 ビット` で、`low` の範囲から選ぶ。
+const MEMORY_FORMS: [(u8, u8); 38] = [
+    // FLD m32・FST m32・FSTP m32・FLDCW・FNSTCW
+    (0xD9, 0),
+    (0xD9, 2),
+    (0xD9, 3),
+    (0xD9, 5),
+    (0xD9, 7),
+    // FILD m32・FISTTP m32・FIST m32・FISTP m32
+    (0xDB, 0),
+    (0xDB, 1),
+    (0xDB, 2),
+    (0xDB, 3),
+    // FLD m64・FISTTP m64・FST m64・FSTP m64・FNSTSW m16
+    (0xDD, 0),
+    (0xDD, 1),
+    (0xDD, 2),
+    (0xDD, 3),
+    (0xDD, 7),
+    // FILD m16・FISTTP m16・FIST m16・FISTP m16・FILD m64・FISTP m64
+    (0xDF, 0),
+    (0xDF, 1),
+    (0xDF, 2),
+    (0xDF, 3),
+    (0xDF, 5),
+    (0xDF, 7),
+    // 四則と比べる命令の m32・m64・m32int・m16int
+    (0xD8, 0),
+    (0xD8, 1),
+    (0xD8, 2),
+    (0xD8, 3),
+    (0xD8, 4),
+    (0xD8, 5),
+    (0xD8, 6),
+    (0xD8, 7),
+    (0xDC, 0),
+    (0xDC, 1),
+    (0xDC, 3),
+    (0xDC, 4),
+    (0xDC, 6),
+    (0xDC, 7),
+    (0xDA, 0),
+    (0xDA, 3),
+    (0xDE, 1),
+    (0xDE, 5),
+];
+
+/// レジスタの形 (番号のバイトと ModRM)。`i` の欄 (下位 3 ビット) は無作為に選ぶ。
+const REGISTER_FORMS: [(u8, u8); 34] = [
+    // FLD ST(i)・FXCH
+    (0xD9, 0xC0),
+    (0xD9, 0xC8),
+    // FST ST(i)・FSTP ST(i)・FUCOM・FUCOMP
+    (0xDD, 0xD0),
+    (0xDD, 0xD8),
+    (0xDD, 0xE0),
+    (0xDD, 0xE8),
+    // ST(0) op ST(i) (FADD・FMUL・FCOM・FCOMP・FSUB・FSUBR・FDIV・FDIVR)
+    (0xD8, 0xC0),
+    (0xD8, 0xC8),
+    (0xD8, 0xD0),
+    (0xD8, 0xD8),
+    (0xD8, 0xE0),
+    (0xD8, 0xE8),
+    (0xD8, 0xF0),
+    (0xD8, 0xF8),
+    // ST(i) op ST(0)
+    (0xDC, 0xC0),
+    (0xDC, 0xC8),
+    (0xDC, 0xE0),
+    (0xDC, 0xF8),
+    // ST(i) op ST(0) して下ろす
+    (0xDE, 0xC0),
+    (0xDE, 0xC8),
+    (0xDE, 0xE8),
+    (0xDE, 0xF0),
+    // FCMOVB・FCMOVE・FCMOVBE・FCMOVU・FCMOVNB・FCMOVNE・FCMOVNBE・FCMOVNU
+    (0xDA, 0xC0),
+    (0xDA, 0xC8),
+    (0xDA, 0xD0),
+    (0xDA, 0xD8),
+    (0xDB, 0xC0),
+    (0xDB, 0xC8),
+    (0xDB, 0xD0),
+    (0xDB, 0xD8),
+    // FUCOMI・FCOMI・FUCOMIP・FCOMIP
+    (0xDB, 0xE8),
+    (0xDB, 0xF0),
+    (0xDF, 0xE8),
+    (0xDF, 0xF0),
+];
+
+/// 一つの相手の無い命令 (ModRM の形の 2 バイト): FCHS・FABS・FTST・FLD1・FLDZ・FSQRT・FRNDINT・FNOP・FNSTSW AX・FUCOMPP・FCOMPP、
+/// ときどき持ち上げない FXAM・FLDPI。
+const FIXED: [[u8; 2]; 13] = [[0xD9, 0xE0], [0xD9, 0xE1], [0xD9, 0xE4], [0xD9, 0xE8], [0xD9, 0xEE], [0xD9, 0xFA], [0xD9, 0xFC], [0xD9, 0xD0], [0xDF, 0xE0], [0xDA, 0xE9], [0xDE, 0xD9], [0xD9, 0xE5], [0xD9, 0xEB]];
+
+/// x87 の命令 (ときどき FWAIT、EFLAGS を変える SAHF・CMP EAX, ECX と、持ち上げない形) を `count` 個並べた列。メモリの相手は
+/// `[EBX + disp8]` (多くは 8 の倍数)。
+pub fn x87_program(rng: &mut Rng, count: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for _ in 0..count {
+        let pick = |rng: &mut Rng, len: usize| usize::try_from(rng.below(u64::try_from(len).unwrap_or(1))).unwrap_or(0);
+        match rng.below(16) {
+            0..=5 => {
+                let (opcode, reg) = MEMORY_FORMS.get(pick(rng, MEMORY_FORMS.len())).copied().unwrap_or((0xD9, 0));
+                let disp = if rng.below(4) == 0 { rng.byte() } else { rng.byte() & 0xF8 };
+                bytes.extend([opcode, 0x43 | (reg << 3), disp]);
+            }
+            6..=11 => {
+                let (opcode, modrm) = REGISTER_FORMS.get(pick(rng, REGISTER_FORMS.len())).copied().unwrap_or((0xD9, 0xC0));
+                let i = if rng.below(3) == 0 { 0 } else { u8::try_from(rng.below(4)).unwrap_or(1) };
+                bytes.extend([opcode, modrm | i]);
+            }
+            12 | 13 => bytes.extend(FIXED.get(pick(rng, FIXED.len())).copied().unwrap_or([0xD9, 0xD0])),
+            // FWAIT
+            14 => bytes.push(0x9B),
+            // SAHF か CMP EAX, ECX
+            _ => {
+                if rng.chance() {
+                    bytes.push(0x9E);
+                } else {
+                    bytes.extend([0x39, 0xC8]);
+                }
+            }
+        }
+    }
+    bytes
+}
+
+/// x87 のレジスタに置く値: 多くは 64 ビットの浮動小数点数で正確に表せる値 ([`float_bits`] の 0・無限大・NaN・非正規化数を
+/// 含む)、ときどき 80 ビットだけの値 (64 ビットに収まらない仮数・指数、非正規化数、受け付けない形)。
+fn register_value(rng: &mut Rng, exact: bool) -> F80 {
+    if exact || rng.below(4) != 0 {
+        return F80::from_f64_bits(float_bits(rng, true)).value;
+    }
+    match rng.below(4) {
+        0 => F80 { significand: rng.next() | (1 << 63), sign_exponent: u16::try_from(0x3FF0 + rng.below(0x20)).unwrap_or(0x3FFF) },
+        1 => F80 { significand: rng.next() & !(1 << 63), sign_exponent: 0 },
+        2 => F80 { significand: rng.next() & !(1 << 63), sign_exponent: u16::try_from(rng.below(0x8000)).unwrap_or(1) },
+        _ => F80 { significand: rng.next() | (1 << 63), sign_exponent: u16::try_from(rng.below(0x10000)).unwrap_or(0) },
+    }
+}
+
+/// x87 の試験の入口の状態: `ram` の命令の領域の初めに `code` を置き、[`entry`] の状態とデータの領域の無作為な値に加えて、
+/// EBX をデータの領域 (頁の境と終わりの近くを含む) に、`[EBX - 128, EBX + 128)` に浮動小数点数と整数を置く。x87 は、4 回に
+/// 3 回は速く計算できる形 (制御語 0x027F、PE が立った状態語、64 ビットで正確な値、TOP から下の 0 から 6 個が空きでない)、
+/// 他は無作為な形にする。
+pub fn x87_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
+    let mut cpu = float_entry(rng, ram, code, 0x40, 7);
+    fill_near_ebx(rng, ram, &cpu, |rng| match rng.below(4) {
+        0 | 1 => float_bits(rng, true),
+        2 => float_bits(rng, false) | (float_bits(rng, false) << 32),
+        // 小さな整数 (FILD・FICOM の相手と、FLDCW の制御語になりうる値)。
+        _ => [rng.next() & 0xFFFF, 0x027F | (rng.next() & 0x0C00), u64::from(rng.word() & 0x3FF)].get(usize::try_from(rng.below(3)).unwrap_or(0)).copied().unwrap_or(0),
+    });
+    let fast = rng.below(4) != 0;
+    let top = u8::try_from(rng.below(8)).unwrap_or(0);
+    let mut regs = [F80::ZERO; 8];
+    for value in &mut regs {
+        *value = register_value(rng, fast);
+    }
+    let empty = if fast {
+        // TOP から上 (ST(0) から) の `full` 個が空きでない。
+        let full = u32::try_from(rng.below(7)).unwrap_or(0);
+        let mask = u8::try_from((1u32 << full).wrapping_sub(1)).unwrap_or(0);
+        !mask.rotate_left(u32::from(top))
+    } else {
+        rng.byte()
+    };
+    let (status, control) = if fast {
+        // PE は 8 回に 7 回立てる (立っていなければ最適化の段は丸める計算で抜ける)。条件の符号は無作為。
+        let precision = if rng.below(8) == 0 { 0 } else { 0x20 };
+        let conditions = u16::try_from(rng.word() & 0x4700).unwrap_or(0);
+        let control = [0x027F, 0x027F, 0x027F, 0x0A7F, 0x0E7F, 0x067F].get(usize::try_from(rng.below(6)).unwrap_or(0)).copied().unwrap_or(0x027F);
+        (precision | conditions, control)
+    } else {
+        (u16::try_from(rng.next() & 0x477F).unwrap_or(0), u16::try_from(rng.next() & 0x1F3F).unwrap_or(0x037F) | if rng.chance() { 0x3F } else { 0 })
+    };
+    let mut fpu = Fpu::INIT;
+    fpu.set_parts(Parts { regs, empty, top, status, control, last_ip: rng.word() });
+    cpu.fpu = fpu;
+    cpu
+}

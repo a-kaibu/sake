@@ -216,7 +216,7 @@ pub struct Translator<E, M> {
     heads: Option<Heads>,
     /// どの命令をどの段が実行したかの記録 (取らなければ `None`)。
     coverage: Option<Coverage>,
-    /// 呼び出しの前後に写す状態の範囲。XMM を触るブロックを一度でも読み込んだら [`crate::abi::Sync::Simd`] のまま
+    /// 呼び出しの前後に写す状態の範囲。ブロックの要る範囲 ([`crate::abi::Sync::of`]) を一度でも読み込んだら、その部分を写したまま
     /// (つないだブロックから一度の呼び出しの中で移るので、ブロックごとには選べない)。
     sync: crate::abi::Sync,
 }
@@ -228,7 +228,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: 実行器 `engine` で、段の選び方 `profile` と上限 `limits` の、何も置いていない統括 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
         let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
-        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain::new(), hand: 0, cold: BTreeMap::new(), stats, heads: None, coverage: None, sync: crate::abi::Sync::Integer }
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain::new(), hand: 0, cold: BTreeMap::new(), stats, heads: None, coverage: None, sync: crate::abi::Sync::INTEGER }
     }
 
     /// 段の選び方と上限 (記録が実行器の識別として持つ)。
@@ -571,7 +571,7 @@ impl<E, M> Translator<E, M> {
     ///
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
-    /// - 後: 上限に届くなら先に空にし、`block` を読み込んで置く。置けなければ `false`。`block` が XMM を触るなら、以後の呼び出しは XMM と MXCSR も写す
+    /// - 後: 上限に届くなら先に空にし、`block` を読み込んで置く。置けなければ `false`。`block` が XMM を触るなら、以後の呼び出しは XMM と MXCSR も写す。x87 を触るなら、以後の呼び出しは x87 の状態も写す
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.stats, self.sync
     /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.stats, self.sync — 上限で空にした置き場と実行器の失敗の理由
     fn load<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, block: Block, gate: Option<Gate>, tier: Tier, meter: &mut R) -> Result<bool, Broken<E::Error>>
@@ -579,9 +579,7 @@ impl<E, M> Translator<E, M> {
         E: Engine<Module = M>,
     {
         self.make_room(bus, block.wasm.len(), meter);
-        if block.simd {
-            self.sync = crate::abi::Sync::Simd;
-        }
+        self.sync = self.sync.with(block.sync);
         let open = meter.enter(Frame::Phase(Phase::Instantiate));
         let module = self.engine.instantiate(&block.wasm);
         meter.leave(open);

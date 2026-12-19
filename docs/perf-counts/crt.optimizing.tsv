@@ -1,5 +1,5 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	22968785
+alloc_bytes	23036851
 alloc_bytes [API]	7504983
 alloc_bytes [入口] DLLの初期化	1096
 alloc_bytes [入口] スレッドの復帰	256
@@ -7,16 +7,16 @@ alloc_bytes [入口] 呼び出しの復帰	240
 alloc_bytes [段] Effectの処理	30223
 alloc_bytes [段] つなぎ	2032
 alloc_bytes [段] サービス	9440
-alloc_bytes [段] 初回呼び出し	1177084
-alloc_bytes [段] 実行	329226
-alloc_bytes [段] 持ち上げ(SSA)	2935824
-alloc_bytes [段] 生成(最適化の段)	1675899
-alloc_bytes [段] 簡約	2402641
-alloc_bytes [段] 翻訳(baseline)	15414
-alloc_bytes [段] 読み込み(instantiate)	4318187
+alloc_bytes [段] 初回呼び出し	1196628
+alloc_bytes [段] 実行	329082
+alloc_bytes [段] 持ち上げ(SSA)	2981664
+alloc_bytes [段] 生成(最適化の段)	1697991
+alloc_bytes [段] 簡約	2426002
+alloc_bytes [段] 翻訳(baseline)	10984
+alloc_bytes [段] 読み込み(instantiate)	4279400
 alloc_bytes [段] 起動	1591064
-alloc_bytes [段] 重複ロードの削減	49150
-allocs	78914
+alloc_bytes [段] 重複ロードの削減	49740
+allocs	78364
 allocs [API]	1202
 allocs [入口] DLLの初期化	10
 allocs [入口] スレッドの復帰	6
@@ -24,15 +24,15 @@ allocs [入口] 呼び出しの復帰	8
 allocs [段] Effectの処理	12
 allocs [段] つなぎ	7
 allocs [段] サービス	5
-allocs [段] 初回呼び出し	533
-allocs [段] 実行	871
-allocs [段] 持ち上げ(SSA)	3718
-allocs [段] 生成(最適化の段)	7683
-allocs [段] 簡約	3728
-allocs [段] 翻訳(baseline)	91
-allocs [段] 読み込み(instantiate)	59681
+allocs [段] 初回呼び出し	532
+allocs [段] 実行	869
+allocs [段] 持ち上げ(SSA)	3725
+allocs [段] 生成(最適化の段)	7706
+allocs [段] 簡約	3727
+allocs [段] 翻訳(baseline)	63
+allocs [段] 読み込み(instantiate)	59128
 allocs [段] 起動	705
-allocs [段] 重複ロードの削減	408
+allocs [段] 重複ロードの削減	413
 calls [API]	3289
 calls [kome] advance	3298
 calls [kome] complete	1154
@@ -43,33 +43,33 @@ calls [kome] relinquish	3297
 calls [入口] DLLの初期化	2
 calls [入口] スレッドの復帰	1
 calls [入口] 呼び出しの復帰	4
-calls [参照実行] ブロックの途中の命令	6
-calls [参照実行] 冷たい入口	5252
+calls [参照実行] ブロックの途中の命令	1
+calls [参照実行] 冷たい入口	5244
 calls [参照実行] 周の入口への戻り	1
 calls [段] Effectの処理	3298
 calls [段] I/Oの終端	3297
-calls [段] つなぎ	20373
+calls [段] つなぎ	20359
 calls [段] サービス	3296
 calls [段] 入力	3297
 calls [段] 出力	6595
-calls [段] 初回呼び出し	439
+calls [段] 初回呼び出し	438
 calls [段] 実行	3297
 calls [段] 後始末	1
-calls [段] 持ち上げ(SSA)	439
-calls [段] 生成(最適化の段)	433
-calls [段] 簡約	440
-calls [段] 翻訳(baseline)	6
-calls [段] 読み込み(instantiate)	439
+calls [段] 持ち上げ(SSA)	438
+calls [段] 生成(最適化の段)	434
+calls [段] 簡約	439
+calls [段] 翻訳(baseline)	4
+calls [段] 読み込み(instantiate)	438
 calls [段] 起動	1
-calls [段] 重複ロードの削減	439
+calls [段] 重複ロードの削減	438
 exit	42
 experience.peak.backings	6
 experience.peak.guest_bytes	1159168
 experience.peak.handles	3
 experience.peak.objects	3
 experience.peak.threads	1
-fallback.cold	5252
-fallback.inside	6
+fallback.cold	5244
+fallback.inside	1
 fallback.short	1
 fallback.unplaced	0
 host.await_ready	0
@@ -98,16 +98,16 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	589318734
-jit.calls	20732
-jit.compiled	3280428
+instructions	597986999
+jit.calls	20718
+jit.compiled	3280441
 jit.deduped	1
 jit.flushes	0
-jit.interpreted	25921
+jit.interpreted	25908
 jit.invalidated	0
-jit.optimized	433
-jit.optimized_steps	3276990
-jit.translated	439
-jit.wasm_bytes	324540
+jit.optimized	434
+jit.optimized_steps	3277003
+jit.translated	438
+jit.wasm_bytes	328459
 peak_guest_bytes	3260416
 steps	3306349

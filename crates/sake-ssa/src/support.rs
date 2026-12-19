@@ -40,7 +40,9 @@ pub enum Unlifted {
     /// 必ず例外・割り込みになる命令 (INT3・INT n・UD2・HLT・特権命令) と、OF が立っていれば
     /// 例外になる INTO。
     Trap,
-    /// x87 の命令 (浮動小数点のスタックと状態語は参照実行器が持つ)。
+    /// 持ち上げない x87 の命令 (80 ビットの値と BCD の読み書き、FLDPI などの丸める定数、三角関数・対数・FPREM・FSCALE・
+    /// FXTRACT・FXAM、環境の読み書きと FNSAVE・FRSTOR、FNINIT・FNCLEX、FFREE・FINCSTP・FDECSTP。持ち上げる形は
+    /// `lift::x87_lifted`)。
     X87,
     /// 持ち上げない SSE・SSE2 の命令 (パックの浮動小数点の演算・比較・変換、整数の欄の演算、並べ替え、MXCSR の
     /// 読み書き、FXSAVE・FXRSTOR など。持ち上げる形は `lift::sse_lifted`)。
@@ -93,7 +95,13 @@ pub const fn support(op: Op) -> Support {
         Op::Pushfd | Op::Popfd => Support::Stops(Unlifted::PushPopFlags),
         Op::Str { .. } => Support::Stops(Unlifted::Str),
         Op::Trap(_) | Op::Into => Support::Stops(Unlifted::Trap),
-        Op::X87(_) => Support::Stops(Unlifted::X87),
+        Op::X87(op) => {
+            if crate::lift::x87_lifted(op) {
+                Support::Body
+            } else {
+                Support::Stops(Unlifted::X87)
+            }
+        }
         Op::Sse(op) => {
             if crate::lift::sse_lifted(op) {
                 Support::Body

@@ -106,6 +106,42 @@ proptest! {
         prop_assert_eq!(decoded.sse.mxcsr(), 0x1F81);
         prop_assert!(sake_wasm::abi::decode_simd(&simd[..sake_wasm::abi::SIMD_LEN - 1], &mut decoded).is_none());
     }
+
+    /// x87 の部分は物理的なレジスタ・TOP・空きの印・状態語・制御語・FIP を書き、戻すと同じ状態になる (FOP・FDP は戻す先のまま)。
+    /// 遅延した C1 (番号と二つの値) があれば、戻すときに参照実行器の丸めで状態語の C1 を作り、知らない番号は拒む。
+    #[test]
+    fn x87_state_round_trips_through_the_state_memory(regs: [(u64, u16); 8], empty: u8, top: u8, status: u16, control: u16, ip: u32, code in 0u32..12, a: u64, b: u64) {
+        let mut cpu = sake_cpu::Cpu::new(super::harness::CODE);
+        let mut parts = cpu.fpu.parts();
+        parts.regs = regs.map(|(significand, sign_exponent)| sake_cpu::f80::F80 { significand, sign_exponent });
+        parts.empty = empty;
+        parts.top = top;
+        parts.status = status;
+        parts.control = control;
+        parts.last_ip = ip;
+        cpu.fpu.set_parts(parts);
+        let mut bytes = sake_wasm::abi::encode_x87(&cpu);
+        let mut decoded = sake_cpu::Cpu::new(0);
+        sake_wasm::abi::decode_x87(&bytes, &mut decoded).unwrap();
+        prop_assert_eq!(decoded.fpu.parts(), cpu.fpu.parts());
+        let at = |offset: u32| usize::try_from(offset - sake_wasm::abi::X87).unwrap();
+        bytes[at(sake_wasm::abi::X87_C1)..][..4].copy_from_slice(&code.to_le_bytes());
+        bytes[at(sake_wasm::abi::X87_C1_A)..][..8].copy_from_slice(&a.to_le_bytes());
+        bytes[at(sake_wasm::abi::X87_C1_B)..][..8].copy_from_slice(&b.to_le_bytes());
+        match (code, sake_cpu::fpu::LazyC1::from_code(code)) {
+            (0, _) => {
+                sake_wasm::abi::decode_x87(&bytes, &mut decoded).unwrap();
+                prop_assert_eq!(decoded.fpu.parts(), cpu.fpu.parts());
+            }
+            (_, Some(lazy)) => {
+                sake_wasm::abi::decode_x87(&bytes, &mut decoded).unwrap();
+                let c1 = if lazy.up(a, b) { sake_cpu::fpu::C1 } else { 0 };
+                prop_assert_eq!(decoded.fpu.parts().status, (cpu.fpu.parts().status & !sake_cpu::fpu::C1) | c1);
+            }
+            (_, None) => prop_assert!(sake_wasm::abi::decode_x87(&bytes, &mut decoded).is_none()),
+        }
+        prop_assert!(sake_wasm::abi::decode_x87(&bytes[..sake_wasm::abi::X87_LEN - 1], &mut decoded).is_none());
+    }
 }
 
 /// ビルドのときに build.rs が作って組み込んだ `flags` の本体は、製品の src/flags.rs が作る本体と同じ (build.rs が

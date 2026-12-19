@@ -90,3 +90,25 @@ fn listings_are_deterministic() {
         assert!(first_difference(&once, &format!("{once}x\n")).unwrap().contains("(終わり)"));
     }
 }
+
+/// 最適化の段が x87 の命令の列に作る命令は、どれも種類の分かる命令 (無作為な x87 の命令の列で、種類の分からない命令が無い)。
+#[test]
+fn x87_blocks_use_only_counted_operators() {
+    let mut x87 = 0usize;
+    for seed in 0..400u64 {
+        let mut rng = sake_harness::Rng::new(seed);
+        let code = sake_harness::looping(sake_harness::x87_program(&mut rng, 1usize.wrapping_add(usize::try_from(seed % 16).unwrap())));
+        let mut bus = sake_harness::Code { base: super::BASE, bytes: &code };
+        let prepared = sake_wasm::tier::prepare(&mut bus, super::BASE, None, sake_wasm::TargetProfile::OPTIMIZING.block_limit, &mut sake_meter::Off);
+        // 先頭の命令を持ち上げない列 (扱わない x87 の命令) は、最適化の段へ来ない。
+        if prepared.block.steps.is_empty() {
+            continue;
+        }
+        x87 = x87.wrapping_add(prepared.block.effects.iter().filter(|effect| matches!(effect, sake_ssa::ir::Effect::X87(_))).count());
+        let head = sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory);
+        let module = sake_wasm::tier::module(&head, &prepared.block).unwrap();
+        let counted = census(&module).unwrap();
+        assert_eq!(counted.all[Kind::Other.slot()], 0, "種 {seed}:\n{}", counted.listing);
+    }
+    assert!(x87 > 2000, "x87 の命令が {x87} 個しか無い");
+}

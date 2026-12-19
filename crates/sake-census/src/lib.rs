@@ -229,8 +229,13 @@ fn float(op: &Operator<'_>) -> bool {
             | Operator::F64Ge
             | Operator::F64Nearest
             | Operator::F64Trunc
+            | Operator::F64Floor
+            | Operator::F64Ceil
+            | Operator::F64Neg
             | Operator::F32ConvertI32S
             | Operator::F64ConvertI32S
+            | Operator::F64ConvertI64S
+            | Operator::I64TruncF64S
             | Operator::F64PromoteF32
             | Operator::F32DemoteF64
             | Operator::I32TruncF32S
@@ -294,6 +299,7 @@ fn alu(op: &Operator<'_>) -> bool {
             | Operator::I64Ne
             | Operator::I64Eqz
             | Operator::I64LtU
+            | Operator::I64LtS
             | Operator::I64GtU
             | Operator::I64LeU
             | Operator::I64GeU
@@ -323,6 +329,7 @@ fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
     | Operator::I32Store8 { memarg }
     | Operator::I32Store16 { memarg }
     | Operator::I64Store { memarg }
+    | Operator::F64Store { memarg }
     | Operator::V128Load { memarg } = op
     {
         memarg
@@ -577,6 +584,11 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
             Effect::XmmLoad { xmm, lane } => writeln!(census.listing, "effect {k}: xmm{xmm}.{lane}"),
             Effect::XmmStore { xmm, lane, value } => writeln!(census.listing, "effect {k}: xmm{xmm}.{lane} = v{}", value.0),
             Effect::Float(float) => writeln!(census.listing, "effect {k}: {float:?}"),
+            Effect::X87Wait => writeln!(census.listing, "effect {k}: x87 wait"),
+            Effect::X87(step) => {
+                let [low, high] = step.src;
+                writeln!(census.listing, "effect {k}: x87 {:?} src v{} v{} at v{} flags v{}", step.op, low.0, high.0, step.addr.0, step.flags.0)
+            }
         };
     }
     for (index, step) in block.steps.iter().enumerate() {

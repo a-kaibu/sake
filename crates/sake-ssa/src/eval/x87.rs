@@ -1,0 +1,92 @@
+//! x87 の命令の計算の実行: 参照実行器 (sake-cpu の `exec::step_inst`) で一つの命令を行う。メモリの相手は、他の作用が
+//! 読んだ値を渡し、書く値を受け取る [`Bus`] ([`Operand`]、番地を見ない) で渡す。命令のバイト (FOP) はブロックのメモリから
+//! 読む。
+
+use sake_cpu::exec::{Bus, Exit, MemFault, step_inst};
+use sake_cpu::fpu::Fpu;
+use sake_cpu::inst::x87::{StatusTo, X87};
+use sake_cpu::inst::{Atomicity, Inst, Op, Trap};
+use sake_cpu::{Cpu, Flags, Reg};
+
+use crate::ir::X87Step;
+
+/// 読んだ値を渡し、書く値を受け取る、番地を見ないメモリ (命令のバイトは `code` から読む)。
+struct Operand<'a, B> {
+    /// 命令のバイトを読むメモリ。
+    code: &'a mut B,
+    /// 読む値 (下位から)。
+    read: [u8; 8],
+    /// 書いた値 (下位から)。
+    written: [u8; 10],
+    /// 書いたバイト数 (書かなければ 0)。
+    len: usize,
+}
+
+impl<B: Bus> Bus for Operand<'_, B> {
+    fn load(&mut self, _addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        for (slot, byte) in out.iter_mut().zip(self.read.iter().chain(core::iter::repeat(&0))) {
+            *slot = *byte;
+        }
+        Ok(())
+    }
+
+    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        self.code.fetch(addr, out)
+    }
+
+    fn store(&mut self, _addr: u32, data: &[u8]) -> Result<(), MemFault> {
+        for (slot, byte) in self.written.iter_mut().zip(data) {
+            *slot = *byte;
+        }
+        self.len = data.len().min(self.written.len());
+        Ok(())
+    }
+}
+
+/// x87 の命令の計算の結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Computed {
+    /// 命令の後の x87 の状態。
+    pub(super) fpu: Fpu,
+    /// 作用の値 (FCOMI の形は EFLAGS の STATUS のビット、FNSTSW AX は状態語。他は 0)。
+    pub(super) value: u32,
+    /// 書く値 (下位から)。
+    pub(super) written: [u8; 10],
+    /// 書くバイト数 (書かなければ 0: 書かない命令と、隠していない例外を起こして書かなかった命令)。
+    pub(super) len: usize,
+}
+
+/// 命令の前の状態 `cpu` (x87 は `fpu`、EFLAGS は `flags`) で、読んだ値 `src`・メモリの相手の実効アドレス `offset` から x87 の
+/// 命令 `step` を行う。命令のバイトは `code` から読む。
+///
+/// # 契約
+/// - 拒む: 待つ命令で隠していない例外が待っていれば、その例外の `Trap::FloatError` (#MF) を `Ok(Err(..))`。参照実行器が x87 の命令で起こさない止まり方 (メモリの失敗・境界・実行量・扱わない命令) なら `Err(())` (内部の不変条件の違反)
+/// - 後: 参照実行器が x87 の命令 `step.op` (メモリの相手は `src` の値) を行った後の x87 の状態、FCOMI の形なら後の EFLAGS の STATUS のビット・FNSTSW AX なら状態語、書いた値とバイト数 @test(x87_blocks_match_the_reference)
+/// - 変える: なし
+pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, flags: u32, src: [u32; 2], offset: u32) -> Result<Result<Computed, Trap>, ()> {
+    let mut read = [0u8; 8];
+    for (chunk, lane) in read.chunks_exact_mut(4).zip(src) {
+        chunk.copy_from_slice(&lane.to_le_bytes());
+    }
+    let mut bus = Operand { code, read, written: [0; 10], len: 0 };
+    let mut cpu = Cpu { fpu, ..*cpu };
+    cpu.eip = step.at;
+    // TF は見ない (ブロックは TF = 0 のときだけ実行する)。
+    cpu.flags = Flags::from_bits(flags & !Flags::TF);
+        // 実効アドレスを平らな番地として持つ相手にする (参照実行器の FDP は実効アドレス。読み書きは番地を見ないメモリが受ける)。
+    let inst = Inst { len: step.len, op: Op::X87(step.op.at_address(offset)), atomicity: Atomicity::Plain };
+    match step_inst(&mut cpu, &mut bus, inst) {
+        Ok(_) => {}
+        Err(Exit::Trap(trap)) => return Ok(Err(trap)),
+        // 小さなメモリは失敗せず、x87 の命令は境界・実行量・扱わない命令で止まらない。
+        Err(Exit::Fault(_) | Exit::Budget | Exit::Gate(_) | Exit::Unsupported(_)) => return Err(()),
+    }
+    let value = if matches!(step.op, X87::CompareFlags { .. }) {
+        cpu.flags.bits() & Flags::STATUS
+    } else if matches!(step.op, X87::StoreStatus(StatusTo::Ax)) {
+        cpu.reg(Reg::Eax) & 0xFFFF
+    } else {
+        0
+    };
+    Ok(Ok(Computed { fpu: cpu.fpu, value, written: bus.written, len: bus.len }))
+}

@@ -69,6 +69,7 @@ impl Tier<'_> {
         for target in targets.iter().rev() {
             self.op(Instruction::LocalSet(*target));
         }
+        self.x87_again();
         self.op(Instruction::LocalGet(DONE));
         self.op(Instruction::I64Const(i64::from(count)));
         self.op(Instruction::I64Add);

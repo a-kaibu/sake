@@ -70,6 +70,20 @@ pub struct MemRef {
     pub addr: AddrSize,
 }
 
+impl MemRef {
+    /// 番地 `addr` そのもの (平らなセグメント、基底・指標なし、32 ビットの番地) を指す相手。
+    ///
+    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+    ///
+    /// # 契約
+    /// - 後: どのレジスタの値でも、セグメントの基底を足した後の番地が `addr` になる相手 @test(x87_blocks_match_the_reference)
+    #[must_use]
+    #[flux_rs::sig(fn(u32) -> MemRef)]
+    pub const fn absolute(addr: u32) -> MemRef {
+        MemRef { seg: Seg::Flat, base: None, index: None, disp: addr, addr: AddrSize::A32 }
+    }
+}
+
 /// 読み書きできる場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
