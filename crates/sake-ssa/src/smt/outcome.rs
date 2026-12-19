@@ -260,8 +260,8 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                 (m, x, mx)
             }
             Effect::Store { value, width, addr } => (write(&m, &v(addr), &v(value), width), x, mx),
-            // 広い読み出しはメモリを変えず、値は欄の読み出しが読む。
-            Effect::LoadWide { .. } => (m, x, mx),
+            // 広い読み出しはメモリを変えず、値は欄の読み出しが読む。例外と x87 の待つ確かめはメモリも XMM も変えない。
+            Effect::LoadWide { .. } | Effect::Trap { .. } | Effect::X87Wait => (m, x, mx),
             Effect::LoadLane { of, lane } => {
                 let Some(Effect::LoadWide { addr, span: _ }) = block.effects.get(usize::try_from(of).map_err(|_| Shape::Malformed)?).copied() else { return Err(Shape::Malformed) };
                 let at = alloc::format!("(bvadd {} #x{:08x})", v(addr), u32::from(lane).saturating_mul(4));
@@ -312,14 +312,12 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                 }
                 None => (m, x, mx),
             },
-            // 例外と待つ確かめはメモリも XMM も変えない。
-            Effect::Trap { .. } | Effect::X87Wait => (m, x, mx),
         };
         writeln!(out, "(define-fun {p}m{next} () (Array (_ BitVec 32) (_ BitVec 8)) {memory})\n(define-fun {p}x{next} () (Array (_ BitVec 5) (_ BitVec 32)) {xmm})\n(define-fun {p}mx{next} () (_ BitVec 32) {control})\n(define-fun {p}f{next} () (_ BitVec 32) {x87})").map_err(fmt)?;
     }
     pending.emit_until(out, u32::MAX, &mut cursor).map_err(fmt)?;
     for (i, step) in block.steps.iter().enumerate() {
-        let oks: String = (0..step.end).map(|k| alloc::format!(" {p}ok{k}")).collect();
+        let oks: String = (0..step.end).fold(String::new(), |mut text, k| { text.push_str(&alloc::format!(" {p}ok{k}")); text });
         writeln!(out, "(define-fun {p}done{i} () Bool (and true{oks}))").map_err(fmt)?;
     }
     // 最初に失敗したアクセス (番地と、種類・幅の番号)。全て成功したら 0。
@@ -351,7 +349,7 @@ fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str),
     let code = float_code(float);
     let operands = match float {
         Float::Scalar { dst, low, high, op: _, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(low), v(high)])),
-        Float::FromInt { dst, value, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(value), zero.clone()])),
+        Float::FromInt { dst, value, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(value), zero])),
         Float::ToInt { low, high, size: _, truncate: _ } => Some(([zero.clone(), zero], [v(low), v(high)])),
         // パック: 下位の 64 ビットの組に関数を当てた後の MXCSR で上位の組に当てる。成否は両方、結果は組ごと。
         Float::Packed { dst, src: [s0, s1, s2, s3], op: _, size: _ } => {

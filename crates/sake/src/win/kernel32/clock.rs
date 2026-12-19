@@ -178,7 +178,7 @@ pub(in crate::win) fn civil(days: u64) -> (u64, u64, u64) {
 ///
 /// # 契約
 /// - 後: 4 で割り切れ 100 で割り切れないか、400 で割り切れれば真 @test(sake::guests dostime::the_default_host_matches_windows)
-pub(in crate::win) fn leap(year: u64) -> bool {
+pub(in crate::win) const fn leap(year: u64) -> bool {
     (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
 }
 
@@ -244,7 +244,7 @@ fn calendar(ticks: u64) -> [u8; 16] {
 /// - 拒む: なし
 /// - 後: kome の時刻に 1 ミリ秒の位相を足した時刻までの割り込みの数 × 15.625 の切り捨て (32 ビットで回る)。timeGetTime より 16 以上小さくならない。最後のエラーは変えない @test(sake::guests tickcount::the_default_host_matches_windows)
 /// - 変える: なし
-fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     let (low, _) = crate::win::calls::return_words_64(tick_count_millis(ctx.now()));
     Ok(Reply::Return(low))
 }
@@ -255,6 +255,6 @@ fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End>
 /// - 拒む: なし
 /// - 後: 同じ時計のミリ秒を 64 ビットで返し、最後のエラーを変えない @test(sake::tickcount64 native_clock_invariants_match_windows)
 /// - 変える: なし
-fn get_tick_count64(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_tick_count64(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return64(tick_count_millis(ctx.now())))
 }

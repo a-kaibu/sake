@@ -48,14 +48,14 @@ enum Pipeline {
 }
 
 impl Pipeline {
-    fn name(self) -> &'static str {
+    const fn name(self) -> &'static str {
         match self {
             Self::Always => "always",
             Self::Changed => "changed",
         }
     }
 
-    fn second(self, simple: &Block, deduped: &Block) -> bool {
+    const fn second(self, simple: &Block, deduped: &Block) -> bool {
         matches!(self, Self::Always) || simple.effects.len() != deduped.effects.len()
     }
 }

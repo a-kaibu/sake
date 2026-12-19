@@ -64,6 +64,7 @@ pub static INTERFACES: [&Interface; 19] = [
 /// # 契約
 /// - 拒む: 表に無いインターフェイスなら `None`
 /// - 後: インターフェイスの表の中の番号 (同じ静的な値かで比べる) @test(the_ddraw_scenario_matches_windows)
+#[must_use]
 pub fn index_of(interface: &'static Interface) -> Option<usize> {
     INTERFACES.iter().position(|known| core::ptr::eq(*known, interface))
 }
@@ -73,6 +74,7 @@ pub fn index_of(interface: &'static Interface) -> Option<usize> {
 /// # 契約
 /// - 拒む: 番号か欄が表の外、または実装していない欄なら `None`
 /// - 後: インターフェイス `interface` の欄 `slot` の実装 @test(the_ddraw_scenario_matches_windows)
+#[must_use]
 pub fn method(interface: usize, slot: usize) -> Option<&'static Api> {
     match INTERFACES.get(interface)?.slots.get(slot)? {
         Slot::Api(api) => Some(api),

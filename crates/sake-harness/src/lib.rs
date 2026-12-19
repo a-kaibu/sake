@@ -52,19 +52,30 @@ impl Rng {
     }
 
     /// 次の 1 バイト。
-    pub fn byte(&mut self) -> u8 {
+    pub const fn byte(&mut self) -> u8 {
         let [byte, ..] = self.next().to_le_bytes();
         byte
     }
 
+    /// 次の 16 ビット。
+    pub const fn half(&mut self) -> u16 {
+        let [.., a, b] = self.next().to_le_bytes();
+        u16::from_le_bytes([a, b])
+    }
+
+    /// `items` のどれか (空なら `None`)。65536 個までの表なら全てを選びうる。
+    pub fn pick<T: Copy>(&mut self, items: &[T]) -> Option<T> {
+        items.get(usize::from(self.half()).checked_rem(items.len())?).copied()
+    }
+
     /// 次の 32 ビット。
-    pub fn word(&mut self) -> u32 {
+    pub const fn word(&mut self) -> u32 {
         let [.., a, b, c, d] = self.next().to_le_bytes();
         u32::from_le_bytes([a, b, c, d])
     }
 
     /// 偏りの無い真偽。
-    pub fn chance(&mut self) -> bool {
+    pub const fn chance(&mut self) -> bool {
         self.next() & 1 == 1
     }
 
@@ -81,7 +92,7 @@ impl Rng {
 }
 
 /// `value` の下位 32 ビット。
-fn low(value: u64) -> u32 {
+const fn low(value: u64) -> u32 {
     let [a, b, c, d, ..] = value.to_le_bytes();
     u32::from_le_bytes([a, b, c, d])
 }
@@ -163,7 +174,7 @@ impl Ram {
     }
 
     /// `addr` が別名の頁にあるなら、同じ実体の頁のアドレス。
-    fn physical(&self, addr: u32) -> u32 {
+    const fn physical(&self, addr: u32) -> u32 {
         match self.alias {
             Some(alias) if addr >> PAGE_BITS == alias.page >> PAGE_BITS => addr.wrapping_sub(alias.page).wrapping_add(alias.of),
             Some(_) | None => addr,
@@ -464,7 +475,9 @@ pub fn sse_program(rng: &mut Rng, count: usize) -> Vec<u8> {
 /// SSE の試験の入口の状態: `ram` の命令の領域の初めに `code` を置き、[`entry`] の状態とデータの領域の無作為な
 /// 値に加えて、XMM の欄を [`float_bits`] の値に、EBX をデータの領域 (頁の境と終わりの近くを
 /// 含む) に、MXCSR を多くは全ての例外を隠した値 (精度のフラグが立つことが多い)、ときどき無作為な隠し・丸め・FTZ・DAZ に
-/// する。データの領域の一部にも [`float_bits`] の値を置く。
+/// する。
+///
+/// データの領域の一部にも [`float_bits`] の値を置く。
 pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
     let mut cpu = float_entry(rng, ram, code, 0x80, 15);
     for xmm in 0u8..8 {
@@ -481,7 +494,8 @@ pub fn sse_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
     } else {
         0x1F80 | if rng.below(4) == 0 { rng.word() & 0x3F } else { 0x20 }
     };
-    let _ = cpu.sse.set_mxcsr(control & 0xFFFF);
+    let [low, high, _, _] = control.to_le_bytes();
+    cpu.sse.set_mxcsr_bits(u16::from_le_bytes([low, high]));
     fill_near_ebx(rng, ram, &cpu, |rng| {
         let double = rng.below(3) != 0;
         float_bits(rng, double)

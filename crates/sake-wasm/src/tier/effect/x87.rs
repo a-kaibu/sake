@@ -91,7 +91,7 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 次の新しい f64 の局所変数 (見通しが数えた数の中)
     /// - 変える: self.x87
-    fn x87_fresh(&mut self) -> u32 {
+    const fn x87_fresh(&mut self) -> u32 {
         let local = self.x87.next_value;
         self.x87.next_value = local.saturating_add(1);
         local
@@ -288,9 +288,25 @@ impl Tier<'_> {
                 return;
             }
             X87::LoadControl(_) => self.x87_load_control(x.src, before, step),
-            X87::Wait | X87::Nop => {}
-            X87::Examine | X87::Trig(_) | X87::Math(_) | X87::Scale | X87::Extract | X87::Remainder { .. } | X87::Free { .. } | X87::IncrementTop | X87::DecrementTop => {}
-            X87::StoreEnv(..) | X87::LoadEnv(..) | X87::Save(..) | X87::Restore(..) | X87::Init | X87::ClearExceptions | X87::Legacy => {}
+            // 何もしない命令と、持ち上げない命令 (Lifted が包まない)。
+            X87::Wait
+            | X87::Nop
+            | X87::Examine
+            | X87::Trig(_)
+            | X87::Math(_)
+            | X87::Scale
+            | X87::Extract
+            | X87::Remainder { .. }
+            | X87::Free { .. }
+            | X87::IncrementTop
+            | X87::DecrementTop
+            | X87::StoreEnv(..)
+            | X87::LoadEnv(..)
+            | X87::Save(..)
+            | X87::Restore(..)
+            | X87::Init
+            | X87::ClearExceptions
+            | X87::Legacy => {}
         }
         self.x87.track = next;
     }
@@ -329,7 +345,7 @@ impl Tier<'_> {
     /// FST・FIST のメモリの相手 `dst` へ書く値を作る (ST(0) は `value`)。C1 を `next` に入れる。
     ///
     /// # 契約
-    /// - 後: m64 は値のビット (C1 = 0)。m32 は single_ok を確かめ、単精度へ丸めた値が最小の正規化数より大きい正規化数か 0 からの 0 でなければ抜け、C1 は単精度への丸め。整数は (FISTTP でなければ) pe を確かめて RC で丸め、範囲の外なら抜け、C1 は整数への変換。書く値を返す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 後: m64 は値のビット (C1 = 0)。m32 は single_ok を確かめ、単精度へ丸めた値が最小の正規化数より大きい正規化数か 0 からの 0 でなければ抜け、C1 は単精度への丸め。整数は pe を確かめて RC (FISTTP は 0 への切り捨て) で丸め、範囲の外なら抜け、C1 は整数への変換。書く値を返す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self, next.c1
     fn x87_stored(&mut self, dst: Operand, truncate: bool, value: u32, next: &mut Track, before: Option<Step>, step: u32) -> Bytes {
         let l = self.x87.locals;
@@ -362,12 +378,9 @@ impl Tier<'_> {
                 Bytes::Word(Width::W32, word)
             }
             Operand::Int(_, integer) => {
-                let rc = if truncate {
-                    Second::Fixed(3)
-                } else {
-                    self.x87_mode(Mode::Precise, before, step);
-                    Second::Rc(self.x87_rc())
-                };
+                // 0 への切り捨て (FISTTP) も正確でなければ PE を立てるので、どちらも pe を確かめる。
+                self.x87_mode(Mode::Precise, before, step);
+                let rc = if truncate { Second::Fixed(3) } else { Second::Rc(self.x87_rc()) };
                 let real = self.x87_fresh();
                 self.x87_rounded(value, rc, real);
                 let (low, high) = match integer {

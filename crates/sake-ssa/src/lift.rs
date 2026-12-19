@@ -109,7 +109,7 @@ impl Regs {
     /// # 契約
     /// - 後: レジスタ `reg` の値の置き場
     /// - 変える: self.regs
-    fn slot(&mut self, reg: Reg) -> &mut Value {
+    const fn slot(&mut self, reg: Reg) -> &mut Value {
         match reg {
             Reg::Eax => &mut self.regs[0],
             Reg::Ecx => &mut self.regs[1],
@@ -124,7 +124,7 @@ impl Regs {
 
     /// # 契約
     /// - 後: レジスタ `reg` の値
-    fn get(mut self, reg: Reg) -> Value {
+    const fn get(mut self, reg: Reg) -> Value {
         *self.slot(reg)
     }
 }
@@ -217,7 +217,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 命令の後のレジスタ `reg` を `value` にする
     /// - 変える: self.next
-    fn set_reg(&mut self, reg: Reg, value: Value) {
+    const fn set_reg(&mut self, reg: Reg, value: Value) {
         *self.next.slot(reg) = value;
     }
 
@@ -311,7 +311,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 命令の書き込み (幅 `width`、番地 `addr`、値 `value`) を控える (前の控えは置き換える)
     /// - 変える: self.store
-    fn stage(&mut self, width: Width, addr: Value, value: Value) {
+    const fn stage(&mut self, width: Width, addr: Value, value: Value) {
         self.store = Some(Effect::Store { width, addr, value });
     }
 

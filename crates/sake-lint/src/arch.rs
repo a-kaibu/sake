@@ -274,7 +274,7 @@ pub fn mutable_globals(repo: &Repo, report: &mut Report) {
         listed_files_exist(repo, &component, &component.thread_locals, "thread_locals", report);
         listed_files_exist(repo, &component, &component.process_globals, "process_globals", report);
         for (relative, path, text) in sources(repo, &component) {
-            for (line, kind) in syntax::facts(path, text, report).map(|facts| facts.globals).unwrap_or_default() {
+            for (line, kind) in syntax::facts(path, text, report).map_or_default(|facts| facts.globals) {
                 let (allowed, what) = match kind {
                     Global::Thread => (&component.thread_locals, "thread_local! は thread_locals"),
                     Global::Process => (&component.process_globals, "プロセスで共有する可変な static は process_globals"),

@@ -5,9 +5,10 @@ use super::{X87, X87_C1, X87_C1_A, X87_C1_B, X87_CONTROL, X87_EMPTY, X87_IP, X87
 /// x87 の部分の中の位置。
 ///
 /// # 契約
+/// - 拒む: `offset` が x87 の部分より前なら `None`
 /// - 後: 状態の記憶の `offset` の、x87 の部分の初めからの位置
-fn x87_at(offset: u32) -> usize {
-    usize::try_from(offset.saturating_sub(X87)).unwrap_or(usize::MAX)
+fn x87_at(offset: u32) -> Option<usize> {
+    usize::try_from(offset.checked_sub(X87)?).ok()
 }
 
 /// 状態の記憶の x87 の部分 ([`X87`] から終わりまで) の初めの内容。
@@ -28,8 +29,7 @@ pub fn encode_x87(cpu: &sake_cpu::Cpu) -> [u8; X87_LEN] {
     }
     let words = [(X87_TOP, u32::from(parts.top)), (X87_EMPTY, u32::from(parts.empty)), (X87_STATUS, u32::from(parts.status)), (X87_CONTROL, u32::from(parts.control)), (X87_IP, parts.last_ip)];
     for (offset, value) in words {
-        let at = x87_at(offset);
-        if let Some(target) = bytes.get_mut(at..at.saturating_add(4)) {
+        if let Some(target) = x87_at(offset).and_then(|at| bytes.get_mut(at..at.checked_add(4)?)) {
             target.copy_from_slice(&value.to_le_bytes());
         }
     }
@@ -44,8 +44,8 @@ pub fn encode_x87(cpu: &sake_cpu::Cpu) -> [u8; X87_LEN] {
 /// - 変える: cpu
 pub fn decode_x87(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<()> {
     let bytes = bytes.get(..X87_LEN)?;
-    let word = |offset: u32| word_at(bytes, x87_at(offset));
-    let long = |offset: u32| long_at(bytes, x87_at(offset));
+    let word = |offset: u32| word_at(bytes, x87_at(offset)?);
+    let long = |offset: u32| long_at(bytes, x87_at(offset)?);
     let mut regs = [sake_cpu::f80::F80::ZERO; 8];
     for (index, value) in (0u32..).zip(regs.iter_mut()) {
         let at = X87.saturating_add(index.saturating_mul(16));

@@ -28,7 +28,7 @@ impl Ram {
         Ram { bytes, stores: 0, fetches: 0 }
     }
 
-    fn range(&self, addr: u32, len: usize, access: Access) -> Result<core::ops::Range<usize>, MemFault> {
+    fn range(addr: u32, len: usize, access: Access) -> Result<core::ops::Range<usize>, MemFault> {
         let fault = |at: u32, cause| MemFault { addr: at, access, cause };
         let len32 = u32::try_from(len).unwrap();
         let Some(last) = addr.checked_add(len32.saturating_sub(1)) else { return Err(fault(addr, Cause::NotPresent)) };
@@ -53,20 +53,20 @@ impl Ram {
 
 impl Bus for Ram {
     fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let range = self.range(addr, out.len(), Access::Read)?;
+        let range = Self::range(addr, out.len(), Access::Read)?;
         out.copy_from_slice(&self.bytes[range]);
         Ok(())
     }
 
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
         self.fetches += 1;
-        let range = self.range(addr, out.len(), Access::Execute)?;
+        let range = Self::range(addr, out.len(), Access::Execute)?;
         out.copy_from_slice(&self.bytes[range]);
         Ok(())
     }
 
     fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        let range = self.range(addr, data.len(), Access::Write)?;
+        let range = Self::range(addr, data.len(), Access::Write)?;
         self.bytes[range].copy_from_slice(data);
         self.stores += 1;
         Ok(())
@@ -321,6 +321,29 @@ fn x87_waits_raise_the_pending_float_error() {
                     assert!(got.is_ok(), "{code:02x?} 隠し {masks:#x} フラグ {flags:#x}: {got:?}");
                 }
             }
+        }
+    }
+}
+
+/// 比べる命令の NaN: FCOM・FCOMI は静かな NaN でも無効な演算 (IE) を立て、FUCOM・FUCOMI は立てない。
+/// どれも順序が無い (C3・C2・C0 または ZF・PF・CF が全て 1)。
+#[test]
+fn ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not() {
+    use sake_cpu::f80::F80;
+    let quiet = F80 { significand: 0xC000_0000_0000_0000, sign_exponent: 0x7FFF };
+    // FCOM ST(1)、FUCOM ST(1)、FCOMI ST, ST(1)、FUCOMI ST, ST(1)。
+    let programs: [(&[u8], bool, bool); 4] = [(&[0xD8, 0xD1], true, false), (&[0xDD, 0xE1], false, false), (&[0xDB, 0xF1], true, true), (&[0xDB, 0xE9], false, true)];
+    for (code, signals, eflags) in programs {
+        let mut ram = Ram::new(code);
+        let mut cpu = fresh();
+        cpu.fpu.push(F80::ONE);
+        cpu.fpu.push(quiet);
+        step(&mut cpu, &mut ram).unwrap();
+        assert_eq!(cpu.fpu.status() & 1 != 0, signals, "{code:02x?}");
+        if eflags {
+            assert_eq!(cpu.flags.bits() & 0x45, 0x45, "{code:02x?}");
+        } else {
+            assert_eq!(cpu.fpu.status() & 0x4500, 0x4500, "{code:02x?}");
         }
     }
 }

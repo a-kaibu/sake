@@ -175,7 +175,7 @@ impl<'ast> syn::visit::Visit<'ast> for FakeHostPatterns {
 /// (`host.stdout()` など) で比べないことと、`seen` が偽のホストの全ての欄を形で分けて読み
 /// (欄を足すと、扱うまでビルドが通らない)、`..` で読み飛ばす形がどこにも無いことを確かめる。
 pub fn translated_sees_all(repo: &Repo, report: &mut Report) {
-    for path in [TRANSLATED_RS].into_iter().chain(TRANSLATED_TESTS) {
+    for path in std::iter::once(TRANSLATED_RS).chain(TRANSLATED_TESTS) {
         let text = repo.text(path);
         for part in ["host.stdout()", "host.submitted()", "host.frames()", "host.sounds()"] {
             if text.contains(part) {

@@ -1,6 +1,6 @@
 //! x87 の速い経路の境の値: 範囲の境の値 (単精度に収まる最大・最小の正規化数、整数の下限、倍精度の指数の両端) は
 //! 最適化の段の module の中で計算し (参照実行器へ抜けない)、スタックが全て埋まった入口で積む命令は参照実行器と
-//! 同じスタックの誤りになる。
+//! 同じスタックの誤りになる。0 への切り捨ても PE を立て、周をまたぐ遅延した C1 は home を書き換える前の値で作る。
 
 use sake_cpu::Reg;
 
@@ -11,6 +11,12 @@ use super::tier::ram_matches;
 /// 制御語 `control`・状態語の PE `status` の状態から 300 命令を、参照実行器と比べて二度走らせる。統括の数を返す
 /// (抜けなければ module の中の命令は二度で 600 近く、中から抜けるのは実行量の尽きたところなど数回だけ)。
 fn looped(body: &[u8], data: &[(u32, &[u8])], stack: &[f64], control: u16, status: u16) -> sake_meter::jit::Stats {
+    let (ram, cpu) = entry(body, data, stack, control, status);
+    ram_matches(&ram, cpu, 300).stats()
+}
+
+/// [`looped`] の入口: `body` に先頭へ戻る分岐を足した命令、ESP の下の `data`、積んだ `stack`、制御語 `control`、状態語の PE `status`。
+fn entry(body: &[u8], data: &[(u32, &[u8])], stack: &[f64], control: u16, status: u16) -> (Ram, sake_cpu::Cpu) {
     let mut code = body.to_vec();
     let back = i8::try_from(code.len().checked_add(2).unwrap()).unwrap().wrapping_neg().to_le_bytes()[0];
     code.extend([0xEB, back]);
@@ -28,7 +34,7 @@ fn looped(body: &[u8], data: &[(u32, &[u8])], stack: &[f64], control: u16, statu
         cpu.fpu.push(sake_cpu::f80::F80::from_f64_bits(value.to_bits()).value);
     }
     cpu.fpu.set_status_bits(0x20, status);
-    ram_matches(&ram, cpu, 300).stats()
+    (ram, cpu)
 }
 
 /// 速い経路の制御語 (倍精度・最近への丸め・全て隠す) と PE の立った状態で [`looped`] を走らせる。
@@ -59,7 +65,7 @@ fn x87_loops_run_the_same_as_the_reference() {
                     let stats = looped(body, &[(8, &seven), (24, &word)], &values[..depth], control, status);
                     // 速い経路の制御語・PE・正規化数なら、二度目の 300 命令の殆どを最適化の段が module の中で回す。
                     if control == 0x027F && status == 0x20 && values[0] == 1.5 {
-                        assert!(stats.optimized_steps > 450 && stats.fallbacks.inside < 100, "{:x?}: {stats:?}", body);
+                        assert!(stats.optimized_steps > 450 && stats.fallbacks.inside < 100, "{body:x?}: {stats:?}");
                     }
                 }
             }
@@ -101,6 +107,19 @@ fn x87_pushes_onto_a_full_stack_fault_like_the_reference() {
     run(&body, &[], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
     let stats = run(&body, &[], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]);
     assert!(stats.optimized_steps > 550 && stats.fallbacks.inside < 10, "{stats:?}");
+}
+
+/// 0 への切り捨て (FISTTP) も正確でなければ PE を立てる: PE の立っていない入口で小さな値や端数を切り捨てても、参照実行器と
+/// 同じ状態語になる (PE が立っていれば最適化の段で計算する)。
+#[test]
+fn x87_truncating_stores_set_precision_like_the_reference() {
+    // fld st0; fisttp dword [esp-16]
+    let body = [0xD9, 0xC0, 0xDB, 0x4C, 0x24, 0xF0];
+    for value in [1e-204, -2.5, 3.0] {
+        looped(&body, &[], &[value], 0x027F, 0);
+        let stats = run(&body, &[], &[value]);
+        assert!(stats.optimized_steps > 550 && stats.fallbacks.inside < 10, "{value}: {stats:?}");
+    }
 }
 
 /// x87 の命令の列を最適化の段で訳した module は、f64 の局所変数を必要な数だけ持つ: 置いた f64 の局所変数は
@@ -148,4 +167,20 @@ fn x87_modules_declare_only_used_float_locals() {
         }
     }
     assert!(checked > 300, "確かめた module が {checked} 個");
+}
+
+/// 周をまたぐ遅延した C1 は周の中の値 (入口の値の home を含む) で作る: 周の終わりに home を書き換えても、前の周の C1 は
+/// 書き換える前の値 (FSUBR の前の ST0) の丸めで、周の途中のどこで抜けても参照実行器と同じ状態語になる。
+#[test]
+fn x87_carried_c1_reads_the_values_before_the_homes_change() {
+    let tiny = 0x0080_0000u32.to_le_bytes();
+    // fnstcw [esp-8]; fsubr dword [esp-16] (ST0 = 最小の単精度の正規化数 - ST0 は、周ごとに 10 と -10 へ丸める)
+    let body = [0xD9, 0x7C, 0x24, 0xF8, 0xD8, 0x6C, 0x24, 0xF0];
+    for c1 in [0u16, 0x200] {
+        let (ram, mut cpu) = entry(&body, &[(16, &tiny)], &[10.0], 0x027F, 0x20);
+        cpu.fpu.set_status_bits(0x200, c1);
+        for budget in 1..40 {
+            ram_matches(&ram, cpu, budget);
+        }
+    }
 }

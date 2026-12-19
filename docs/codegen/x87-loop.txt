@@ -2643,16 +2643,16 @@ stop Branch, end 0x101b
         LocalSet { local_index: 84 }
         LocalSet { local_index: 10 }
         LocalSet { local_index: 3 }
-        LocalGet { local_index: 111 }
-        LocalGet { local_index: 112 }
-        LocalSet { local_index: 107 }
-        LocalSet { local_index: 105 }
         I32Const { value: 0 }
         LocalSet { local_index: 91 }
         LocalGet { local_index: 89 }
         I32Const { value: -513 }
         I32And
         LocalSet { local_index: 89 }
+        LocalGet { local_index: 111 }
+        LocalGet { local_index: 112 }
+        LocalSet { local_index: 107 }
+        LocalSet { local_index: 105 }
         I32Const { value: 4118 }
         LocalSet { local_index: 92 }
         LocalGet { local_index: 1 }

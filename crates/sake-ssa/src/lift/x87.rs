@@ -197,8 +197,7 @@ impl Exec<'_> {
                 match size {
                     Size::Word(width) => [self.b.load(width, addr), zero],
                     Size::Quad => {
-                        let of = u32::try_from(self.b.effects.len()).unwrap_or(u32::MAX);
-                        self.b.effects.push(Effect::LoadWide { addr, span: Span::Eight });
+                        let of = self.b.effect(Effect::LoadWide { addr, span: Span::Eight });
                         [self.b.yielding(Effect::LoadLane { of, lane: 0 }), self.b.yielding(Effect::LoadLane { of, lane: 1 })]
                     }
                 }

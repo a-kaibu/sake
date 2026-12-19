@@ -82,7 +82,7 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	9184200
+instructions	9161805
 jit.calls	359
 jit.compiled	1555
 jit.deduped	0

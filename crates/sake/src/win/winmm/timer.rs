@@ -79,7 +79,7 @@ pub struct Timers {
 /// - 拒む: なし
 /// - 後: kome の時刻のミリ秒 (32 ビットで回る。最後のエラーは変えない) @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
-fn time_get_time(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
+const fn time_get_time(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(millis(ctx.now())))
 }
 
@@ -99,7 +99,7 @@ pub(super) const TICK_PHASE_NANOS: u64 = 1_000_000;
 /// - 拒む: なし
 /// - 後: 位相を足した単調時刻が通過した割り込み数に 15.625 ミリ秒を掛け、端数を切り捨てる
 /// - 変える: なし
-pub(in crate::win) fn tick_count_millis(now: Instant) -> u64 {
+pub(in crate::win) const fn tick_count_millis(now: Instant) -> u64 {
     let ticks = now.nanos().saturating_add(TICK_PHASE_NANOS) / TICK_NANOS;
     ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8
 }

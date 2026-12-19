@@ -141,7 +141,7 @@ impl Machine<'_> {
 
 /// # 契約
 /// - 後: 幅 `width` のバイト数
-fn bytes(width: Width) -> usize {
+const fn bytes(width: Width) -> usize {
     match width {
         Width::W8 => 1,
         Width::W16 => 2,

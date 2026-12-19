@@ -60,7 +60,7 @@ impl Chain {
     ///
     /// # 契約
     /// - 後: どの欄も空なら `true` @test(chained_calls_returns_and_jumps_match_at_every_budget)
-    pub(super) fn is_empty(&self) -> bool {
+    pub(super) const fn is_empty(&self) -> bool {
         self.used.is_empty()
     }
 

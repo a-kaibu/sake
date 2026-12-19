@@ -71,7 +71,7 @@ pub(super) const DDBLT_COLORFILL: u32 = 0x400;
 pub(super) const DDBLT_KEYDEST: u32 = 0x2000;
 pub(super) const DDBLT_KEYSRC: u32 = 0x8000;
 pub(super) const DDERR_NOBLTHW: u32 = 0x8876_00dc;
-pub(super) const DDERR_NOCOLORKEY: u32 = 0x887600d7;
+pub(super) const DDERR_NOCOLORKEY: u32 = 0x8876_00d7;
 pub(super) const DDERR_BLTFASTCANTCLIP: u32 = 0x8876_023e;
 pub(super) const DDERR_NOCLIPLIST: u32 = 0x8876_00cd;
 pub(super) const DDERR_NOCLIPPERATTACHED: u32 = 0x8876_0238;
@@ -340,9 +340,36 @@ const ANY_RELEASE: &str = "IDirectDraw7::Release";
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
-    let object = ctx.dll_mut().objects.get_mut(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
-    object.refs = object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-    Ok(object.refs)
+    let refs = retained(ctx.dll(), api, this)?;
+    set_refs(ctx.dll_mut(), this, refs);
+    Ok(refs)
+}
+
+/// 参照を一つ増やした後の数 (まだ書かない)。
+///
+/// # 契約
+/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
+/// - 後: 今の参照の数に 1 を足した数
+///
+/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる (あふれは `Limit` で拒む)
+#[flux_rs::sig(fn(&Ddraw, &str, u32) -> Result<u32, End>)]
+pub(super) fn retained(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<u32, End> {
+    let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
+    object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))
+}
+
+/// [`retained`] で確かめた参照の数を書く (確かめた後なので失敗しない)。
+///
+/// # 契約
+/// - 後: オブジェクト `this` があれば参照の数が `refs`
+/// - 変える: ddraw
+///
+/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる
+#[flux_rs::sig(fn(&mut Ddraw, u32, u32))]
+pub(super) fn set_refs(ddraw: &mut Ddraw, this: u32, refs: u32) {
+    if let Some(object) = ddraw.objects.get_mut(&this) {
+        object.refs = refs;
+    }
 }
 
 /// # 契約
@@ -396,10 +423,9 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
     }
     let removed = ctx.dll_mut().objects.remove(&this).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     match removed.kind {
-        Kind::Device(_) => {}
         Kind::Legacy { device } => device_mut(ctx.dll_mut(), api, device)?.legacy = None,
         // 版のある古いインターフェイスは本体と結ばない — 戻す場所が無い。
-        Kind::LegacyVersioned { .. } => {}
+        Kind::Device(_) | Kind::LegacyVersioned { .. } => {}
         Kind::Surface(surface) => {
             for attached in [surface.palette, surface.clipper].into_iter().flatten() {
                 drop_ref(ctx, attached)?;

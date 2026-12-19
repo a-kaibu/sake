@@ -83,7 +83,7 @@ fn job_body(workflow: &str, job: &str) -> String {
         .lines()
         .skip_while(|line| *line != job)
         .skip(1)
-        .take_while(|line| !(line.starts_with("  ") && !line.starts_with("   ")))
+        .take_while(|line| !line.starts_with("  ") || line.starts_with("   "))
         .collect::<Vec<_>>()
         .join("\n")
 }

@@ -400,7 +400,7 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
                 && u32::try_from(k).ok().and_then(|k| block.nodes.iter().position(|node| *node == Node::Load(k))).is_none_or(|at| uses.get(at).copied().unwrap_or(0) == 0)
         })
         .collect();
-    Plan { locals, written, direct, silent, paired, wide, copy, store_halves, vector, vectors, work, count, vector_count }
+    Plan { locals, written, direct, silent, paired, wide, store_halves, copy, vector, vectors, work, count, vector_count }
 }
 
 impl super::Tier<'_> {

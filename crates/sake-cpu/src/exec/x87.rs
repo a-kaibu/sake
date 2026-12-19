@@ -109,7 +109,7 @@ const fn constant(constant: Constant) -> (u16, u64, bool) {
 
 /// # 契約
 /// - 後: 定数 `which` を方向 `rounding` で 64 ビットの仮数へ丸めた値 (精度の制御は効かない) @test(x87_instructions_match_the_real_cpu)
-fn constant_value(which: Constant, rounding: Rounding) -> F80 {
+const fn constant_value(which: Constant, rounding: Rounding) -> F80 {
     let (sign_exponent, significand, nearest_up) = constant(which);
     let exact = matches!(which, Constant::One | Constant::Zero);
     let up = match rounding {
@@ -337,7 +337,7 @@ impl<B: Bus> Ctx<'_, B> {
             X87::CompareFlags { src, pop, unordered } => self.compare_flags(src, pop, unordered, raised),
             X87::Test => {
                 let a = raised.st(&self.old.fpu, 0);
-                let order = self.compare(a, Some(F80::ZERO), true, raised);
+                let order = Self::compare(a, Some(F80::ZERO), true, raised);
                 raised.c1 = Some(false);
                 self.fpu().set_status_bits(C3 | C2 | C0, condition(order));
                 Done::NOTHING
@@ -456,7 +456,7 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// # 契約
     /// - 拒む: メモリを読めなければ `Fault`
-    /// - 後: FCOM・FUCOM の形: ST(0) と `src` を比べた C3・C2・C0 を状態語へ入れ、C1 = 0、`pops` 回下ろす @test(x87_instructions_match_the_real_cpu)
+    /// - 後: FCOM・FUCOM の形: ST(0) と `src` を比べた C3・C2・C0 を状態語へ入れ、C1 = 0、`pops` 回下ろす @test(x87_instructions_match_the_real_cpu) @test(ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not)
     /// - 変える: raised.c1, raised.flags, self.bus, self.fpu
     /// - 失敗: 変えうる raised.c1, raised.flags, self.bus — 読む前の ST の下位桁あふれと Bus の失敗の理由 (状態語を書く前に抜ける)
     fn compare_st(&mut self, src: Operand, pops: u8, unordered: bool, raised: &mut Raised) -> Result<Done, Exit> {
@@ -465,7 +465,7 @@ impl<B: Bus> Ctx<'_, B> {
         if let (Some(a), Some(b)) = (a, b) {
             raised.add(operand_exceptions(exceptions, None, a, b));
         }
-        let order = self.compare(a, b, !unordered, raised);
+        let order = Self::compare(a, b, !unordered, raised);
         raised.c1 = Some(false);
         self.fpu().set_status_bits(C3 | C2 | C0, condition(order));
         for _ in 0..pops {
@@ -475,11 +475,11 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 後: FCOMI・FUCOMI の形: ST(0) と ST(`src`) を比べた結果を ZF・PF・CF へ入れ (他の状態の旗は 0)、`pop` なら下ろす @test(x87_instructions_match_the_real_cpu)
+    /// - 後: FCOMI・FUCOMI の形: ST(0) と ST(`src`) を比べた結果を ZF・PF・CF へ入れ (他の状態の旗は 0)、`pop` なら下ろす @test(x87_instructions_match_the_real_cpu) @test(ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not)
     /// - 変える: raised.c1, raised.flags, self.fpu, self.next
     fn compare_flags(&mut self, src: u8, pop: bool, unordered: bool, raised: &mut Raised) -> Done {
         let (a, b) = (raised.st(&self.old.fpu, 0), raised.st(&self.old.fpu, src));
-        let order = self.compare(a, b, !unordered, raised);
+        let order = Self::compare(a, b, !unordered, raised);
         let bits = match order {
             Some(Ordering::Greater) => 0,
             Some(Ordering::Less) => Flags::CF,
@@ -571,7 +571,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 拒む: どちらかが空きなら `None` (順序が無い。下位桁あふれは足してある)
     /// - 後: `a` と `b` の順序。比べて起きた例外を足す (`signaling` なら静かな NaN でも無効な演算) @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.flags
-    fn compare(&mut self, a: Option<F80>, b: Option<F80>, signaling: bool, raised: &mut Raised) -> Option<Ordering> {
+    fn compare(a: Option<F80>, b: Option<F80>, signaling: bool, raised: &mut Raised) -> Option<Ordering> {
         let (a, b) = (a?, b?);
         let (order, exceptions) = a.compare(b, signaling);
         raised.add(exceptions);

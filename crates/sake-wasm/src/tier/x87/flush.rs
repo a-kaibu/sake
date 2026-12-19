@@ -233,9 +233,9 @@ impl Tier<'_> {
         self.op(Instruction::I32Eq);
         self.op(Instruction::I32And);
         self.op(Instruction::LocalSet(l.ok));
-        for slot in 0..8u32 {
+        for (slot, home) in (0u32..).zip(l.home) {
             if needs.loaded & (1u8 << slot) != 0 {
-                self.x87_load_slot(slot);
+                self.x87_load_slot(slot, home);
             }
         }
     }
@@ -264,11 +264,10 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 0 か、指数が 0x3C01 から 0x43FE で仮数の最上位が 1・下位 11 ビットが 0 なら倍精度の値を home へ置く。他は ok を 0 にする命令を足す
     /// - 変える: self.code
-    fn x87_load_slot(&mut self, slot: u32) {
+    fn x87_load_slot(&mut self, slot: u32, home: u32) {
         let l = self.x87.locals;
         let [at_local, sexp, exp, zero] = l.tmp;
         let sig = l.wide[0];
-        let home = l.home.get(usize::try_from(slot).unwrap_or(usize::MAX)).copied().unwrap_or(u32::MAX);
         self.x87_reg_at(slot);
         self.op(Instruction::LocalTee(at_local));
         self.op(Instruction::I64Load(state(abi::X87, 3)));
@@ -401,19 +400,16 @@ impl Tier<'_> {
         if !self.x87.plan.any {
             return;
         }
-        match step {
-            Some(_) => {
-                let track = self.x87.track;
-                self.x87_write(track);
-            }
-            None => {
-                self.op(Instruction::LocalGet(DONE));
-                self.op(Instruction::I64Eqz);
-                self.op(Instruction::I32Eqz);
-                self.op(Instruction::If(BlockType::Empty));
-                self.x87_write(Track::START);
-                self.op(Instruction::End);
-            }
+        if step.is_some() {
+            let track = self.x87.track;
+            self.x87_write(track);
+        } else {
+            self.op(Instruction::LocalGet(DONE));
+            self.op(Instruction::I64Eqz);
+            self.op(Instruction::I32Eqz);
+            self.op(Instruction::If(BlockType::Empty));
+            self.x87_write(Track::START);
+            self.op(Instruction::End);
         }
     }
 
@@ -427,11 +423,11 @@ impl Tier<'_> {
         let l = self.x87.locals;
         let loops = self.loops;
         let mut carried = Vec::new();
-        for (slot, value) in (0u32..).zip(track.value) {
+        for (slot, (value, home)) in (0u32..).zip(track.value.into_iter().zip(l.home)) {
             let b = 1u8 << slot;
             match value {
                 Some(value) => self.x87_store_slot(slot, value),
-                None if loops && plan.needs.written & b != 0 => carried.push(slot),
+                None if loops && plan.needs.written & b != 0 => carried.push((slot, home)),
                 None => {}
             }
         }
@@ -441,8 +437,7 @@ impl Tier<'_> {
             self.op(Instruction::I64Eqz);
             self.op(Instruction::I32Eqz);
             self.op(Instruction::If(BlockType::Empty));
-            for slot in carried {
-                let home = l.home.get(usize::try_from(slot).unwrap_or(usize::MAX)).copied().unwrap_or(u32::MAX);
+            for (slot, home) in carried {
                 self.x87_store_slot(slot, home);
             }
             self.op(Instruction::End);
@@ -559,11 +554,11 @@ impl Tier<'_> {
         }
     }
 
-    /// 次の周へ移る前に、周をまたぐ x87 の値を写す: 周の中で書いた欄の値を home へ、C1 と FIP を入口の局所変数へ。
+    /// 次の周へ移る前に、周をまたぐ x87 の値を写す: C1 と FIP を入口の局所変数へ、周の中で書いた欄の値を home へ。
     ///
     /// # 契約
     /// - 前: 周の終わり (plan.loopable) @caller
-    /// - 後: 周の中で書いた欄の値を home へ (全て積んでから逆の順に)、C1 が Zero なら番号 0 にして状態語の C1 を 0 に、Lazy なら番号と値のビットを、FIP を変えたなら入口の局所変数へ写す命令を足す
+    /// - 後: C1 が Zero なら番号 0 にして状態語の C1 を 0 に、Lazy なら番号と値のビット (home を書き換える前の値) を入口の局所変数へ写し、周の中で書いた欄の値を home へ (全て積んでから逆の順に)、FIP を変えたなら入口の局所変数へ写す命令を足す
     /// - 変える: self.code
     pub(in crate::tier) fn x87_again(&mut self) {
         if !self.x87.plan.any {
@@ -571,18 +566,7 @@ impl Tier<'_> {
         }
         let track = self.x87.track;
         let l = self.x87.locals;
-        let mut targets = Vec::new();
-        for (value, home) in track.value.into_iter().zip(l.home) {
-            if let Some(value) = value
-                && value != home
-            {
-                self.op(Instruction::LocalGet(value));
-                targets.push(home);
-            }
-        }
-        for home in targets.into_iter().rev() {
-            self.op(Instruction::LocalSet(home));
-        }
+        // 遅延した C1 の値は周の中の値 (home を含む) を読むので、home を書き換える前に写す。
         match track.c1 {
             C1::Entry => {}
             C1::Zero => {
@@ -602,6 +586,18 @@ impl Tier<'_> {
                 self.x87_second(b);
                 self.op(Instruction::LocalSet(l.c1_b));
             }
+        }
+        let mut targets = Vec::new();
+        for (value, home) in track.value.into_iter().zip(l.home) {
+            if let Some(value) = value
+                && value != home
+            {
+                self.op(Instruction::LocalGet(value));
+                targets.push(home);
+            }
+        }
+        for home in targets.into_iter().rev() {
+            self.op(Instruction::LocalSet(home));
         }
         if let Some(ip) = track.ip {
             self.konst(ip);

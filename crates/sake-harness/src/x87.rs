@@ -111,19 +111,18 @@ const FIXED: [[u8; 2]; 13] = [[0xD9, 0xE0], [0xD9, 0xE1], [0xD9, 0xE4], [0xD9, 0
 pub fn x87_program(rng: &mut Rng, count: usize) -> Vec<u8> {
     let mut bytes = Vec::new();
     for _ in 0..count {
-        let pick = |rng: &mut Rng, len: usize| usize::try_from(rng.below(u64::try_from(len).unwrap_or(1))).unwrap_or(0);
         match rng.below(16) {
             0..=5 => {
-                let (opcode, reg) = MEMORY_FORMS.get(pick(rng, MEMORY_FORMS.len())).copied().unwrap_or((0xD9, 0));
+                let (opcode, reg) = rng.pick(&MEMORY_FORMS).unwrap_or((0xD9, 0));
                 let disp = if rng.below(4) == 0 { rng.byte() } else { rng.byte() & 0xF8 };
                 bytes.extend([opcode, 0x43 | (reg << 3), disp]);
             }
             6..=11 => {
-                let (opcode, modrm) = REGISTER_FORMS.get(pick(rng, REGISTER_FORMS.len())).copied().unwrap_or((0xD9, 0xC0));
-                let i = if rng.below(3) == 0 { 0 } else { u8::try_from(rng.below(4)).unwrap_or(1) };
+                let (opcode, modrm) = rng.pick(&REGISTER_FORMS).unwrap_or((0xD9, 0xC0));
+                let i = if rng.below(3) == 0 { 0 } else { rng.byte() & 3 };
                 bytes.extend([opcode, modrm | i]);
             }
-            12 | 13 => bytes.extend(FIXED.get(pick(rng, FIXED.len())).copied().unwrap_or([0xD9, 0xD0])),
+            12 | 13 => bytes.extend(rng.pick(&FIXED).unwrap_or([0xD9, 0xD0])),
             // FWAIT
             14 => bytes.push(0x9B),
             // SAHF か CMP EAX, ECX
@@ -146,14 +145,16 @@ fn register_value(rng: &mut Rng, exact: bool) -> F80 {
         return F80::from_f64_bits(float_bits(rng, true)).value;
     }
     match rng.below(4) {
-        0 => F80 { significand: rng.next() | (1 << 63), sign_exponent: u16::try_from(rng.below(0x20).wrapping_add(0x3FF0)).unwrap_or(0x3FFF) },
+        0 => F80 { significand: rng.next() | (1 << 63), sign_exponent: u16::from(rng.byte() & 0x1F).wrapping_add(0x3FF0) },
         1 => F80 { significand: rng.next() & !(1 << 63), sign_exponent: 0 },
-        2 => F80 { significand: rng.next() & !(1 << 63), sign_exponent: u16::try_from(rng.below(0x8000)).unwrap_or(1) },
-        _ => F80 { significand: rng.next() | (1 << 63), sign_exponent: u16::try_from(rng.below(0x10000)).unwrap_or(0) },
+        2 => F80 { significand: rng.next() & !(1 << 63), sign_exponent: rng.half() & 0x7FFF },
+        _ => F80 { significand: rng.next() | (1 << 63), sign_exponent: rng.half() },
     }
 }
 
-/// x87 の試験の入口の状態: `ram` の命令の領域の初めに `code` を置き、[`entry`] の状態とデータの領域の無作為な値に加えて、
+/// x87 の試験の入口の状態。
+///
+/// `ram` の命令の領域の初めに `code` を置き、[`entry`] の状態とデータの領域の無作為な値に加えて、
 /// EBX をデータの領域 (頁の境と終わりの近くを含む) に、`[EBX - 128, EBX + 128)` に浮動小数点数と整数を置く。x87 は、4 回に
 /// 3 回は速く計算できる形 (制御語 0x027F、PE が立った状態語、64 ビットで正確な値、TOP から下の 0 から 6 個が空きでない)、
 /// 他は無作為な形にする。
@@ -163,18 +164,21 @@ pub fn x87_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
         0 | 1 => float_bits(rng, true),
         2 => float_bits(rng, false) | (float_bits(rng, false) << 32),
         // 小さな整数 (FILD・FICOM の相手と、FLDCW の制御語になりうる値)。
-        _ => [rng.next() & 0xFFFF, 0x027F | (rng.next() & 0x0C00), u64::from(rng.word() & 0x3FF)].get(usize::try_from(rng.below(3)).unwrap_or(0)).copied().unwrap_or(0),
+        _ => {
+            let small = [rng.next() & 0xFFFF, 0x027F | (rng.next() & 0x0C00), u64::from(rng.word() & 0x3FF)];
+            rng.pick(&small).unwrap_or(0)
+        }
     });
     let fast = rng.below(4) != 0;
-    let top = u8::try_from(rng.below(8)).unwrap_or(0);
+    let top = rng.byte() & 7;
     let mut regs = [F80::ZERO; 8];
     for value in &mut regs {
         *value = register_value(rng, fast);
     }
     let empty = if fast {
         // TOP から上 (ST(0) から) の `full` 個が空きでない。
-        let full = u32::try_from(rng.below(7)).unwrap_or(0);
-        let mask = u8::try_from((1u32 << full).wrapping_sub(1)).unwrap_or(0);
+        let full = rng.pick(&[0u32, 1, 2, 3, 4, 5, 6]).unwrap_or(0);
+        let mask = u8::MAX.checked_shr(8u32.saturating_sub(full)).unwrap_or(0);
         !mask.rotate_left(u32::from(top))
     } else {
         rng.byte()
@@ -182,11 +186,11 @@ pub fn x87_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
     let (status, control) = if fast {
         // PE は 8 回に 7 回立てる (立っていなければ最適化の段は丸める計算で抜ける)。条件の符号は無作為。
         let precision = if rng.below(8) == 0 { 0 } else { 0x20 };
-        let conditions = u16::try_from(rng.word() & 0x4700).unwrap_or(0);
-        let control = [0x027F, 0x027F, 0x027F, 0x0A7F, 0x0E7F, 0x067F].get(usize::try_from(rng.below(6)).unwrap_or(0)).copied().unwrap_or(0x027F);
+        let conditions = rng.half() & 0x4700;
+        let control = rng.pick(&[0x027F, 0x027F, 0x027F, 0x0A7F, 0x0E7F, 0x067F]).unwrap_or(0x027F);
         (precision | conditions, control)
     } else {
-        (u16::try_from(rng.next() & 0x477F).unwrap_or(0), u16::try_from(rng.next() & 0x1F3F).unwrap_or(0x037F) | if rng.chance() { 0x3F } else { 0 })
+        (rng.half() & 0x477F, (rng.half() & 0x1F3F) | if rng.chance() { 0x3F } else { 0 })
     };
     let mut fpu = Fpu::INIT;
     fpu.set_parts(Parts { regs, empty, top, status, control, last_ip: rng.word() });

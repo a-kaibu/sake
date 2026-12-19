@@ -264,13 +264,10 @@ impl Table {
     /// - 変える: self.nodes, self.seen
     fn identity(&mut self, op: Bin, a: Value, k: u32) -> Option<Value> {
         match (op, k) {
-            (Bin::Add | Bin::Sub | Bin::Or | Bin::Xor, 0) => Some(a),
+            (Bin::Add | Bin::Sub | Bin::Or | Bin::Xor, 0) | (Bin::And, u32::MAX) | (Bin::Mul, 1) => Some(a),
             (Bin::Shl | Bin::Shr | Bin::Sar, k) if k % 32 == 0 => Some(a),
-            (Bin::And, u32::MAX) => Some(a),
-            (Bin::And, 0) => Some(self.add(Node::Const(0))),
+            (Bin::And | Bin::Ult | Bin::Mul | Bin::MulHigh | Bin::MulHighU, 0) => Some(self.add(Node::Const(0))),
             (Bin::Or, u32::MAX) => Some(self.add(Node::Const(u32::MAX))),
-            (Bin::Ult, 0) | (Bin::Mul | Bin::MulHigh | Bin::MulHighU, 0) => Some(self.add(Node::Const(0))),
-            (Bin::Mul, 1) => Some(a),
             (Bin::And, k) => self.mask(a, k),
             (Bin::Shr, k) => self.unshift(a, k % 32).or_else(|| self.drop_shifted_out(a, k % 32)),
             _other => None,
@@ -389,8 +386,7 @@ impl Table {
             Node::Bin(Bin::Eq | Bin::Ult | Bin::Slt, _, _) | Node::Wide(Wide::OverU | Wide::OverS, ..) => Some(1),
             // 0 のビットの数は 0 から 32。
             Node::Un(..) => Some(0x3F),
-            Node::Bin(Bin::Or | Bin::Xor, x, y) => Some(self.reach(x)? | self.reach(y)?),
-            Node::Select(_, x, y) => Some(self.reach(x)? | self.reach(y)?),
+            Node::Bin(Bin::Or | Bin::Xor, x, y) | Node::Select(_, x, y) => Some(self.reach(x)? | self.reach(y)?),
             // シフトの量は 32 で割った余り (Wasm と同じ)。
             Node::Bin(Bin::Shl, x, by) => Some(self.reach(x).unwrap_or(u32::MAX).wrapping_shl(self.constant(by)?)),
             Node::Bin(Bin::Shr, x, by) => Some(self.reach(x).unwrap_or(u32::MAX).wrapping_shr(self.constant(by)?)),

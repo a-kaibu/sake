@@ -93,14 +93,11 @@ mod cp932 {
         for bytes in sequences() {
             let (whatwg, malformed) = encoding_rs::SHIFT_JIS.decode_without_bom_handling(&bytes);
             let whatwg: Vec<u16> = whatwg.encode_utf16().collect();
-            match decode(&bytes, Invalid::Fail) {
-                Ok(units) => assert_eq!((units, malformed), (whatwg, false), "{bytes:02x?}"),
-                Err(_) => {
-                    assert!(malformed, "{bytes:02x?}: WHATWG は変換できる");
-                    let windows = decode(&bytes, Invalid::Replace).unwrap_or_default();
-                    assert!(windows.iter().all(|unit| *unit != 0xFFFD), "{bytes:02x?}: Windows は U+FFFD にしない");
-                    assert!(windows.iter().any(|unit| [0x30FB, 0xF8F0, 0xF8F1, 0xF8F2, 0xF8F3].contains(unit)), "{bytes:02x?}: {windows:04x?}");
-                }
+            if let Ok(units) = decode(&bytes, Invalid::Fail) { assert_eq!((units, malformed), (whatwg, false), "{bytes:02x?}") } else {
+                assert!(malformed, "{bytes:02x?}: WHATWG は変換できる");
+                let windows = decode(&bytes, Invalid::Replace).unwrap_or_default();
+                assert!(windows.iter().all(|unit| *unit != 0xFFFD), "{bytes:02x?}: Windows は U+FFFD にしない");
+                assert!(windows.iter().any(|unit| [0x30FB, 0xF8F0, 0xF8F1, 0xF8F2, 0xF8F3].contains(unit)), "{bytes:02x?}: {windows:04x?}");
             }
         }
     }

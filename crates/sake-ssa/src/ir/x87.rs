@@ -85,10 +85,29 @@ impl Lifted {
             X87::Unary(_) => Moves { reads: [Some(0), None], writes: [Some(0), None], ..none },
             X87::Exchange(i) => Moves { reads: [Some(0), Some(i)], writes: [Some(0), Some(i)], ..none },
             X87::MoveIf { cond: _, src } => Moves { reads: [Some(0), Some(src)], writes: [Some(0), None], ..none },
-            X87::StoreStatus(_) | X87::StoreControl(_) | X87::LoadControl(_) | X87::Wait | X87::Nop => none,
-            // 持ち上げない命令 (new が包まない)。
-            X87::StorePopQuiet(_) | X87::Examine | X87::Trig(_) | X87::Math(_) | X87::Scale | X87::Extract | X87::Remainder { .. } | X87::Free { .. } | X87::IncrementTop | X87::DecrementTop => none,
-            X87::StoreEnv(..) | X87::LoadEnv(..) | X87::Save(..) | X87::Restore(..) | X87::Init | X87::ClearExceptions | X87::Legacy => none,
+            // スタックを動かさない命令と、持ち上げない命令 (new が包まない)。
+            X87::StoreStatus(_)
+            | X87::StoreControl(_)
+            | X87::LoadControl(_)
+            | X87::Wait
+            | X87::Nop
+            | X87::StorePopQuiet(_)
+            | X87::Examine
+            | X87::Trig(_)
+            | X87::Math(_)
+            | X87::Scale
+            | X87::Extract
+            | X87::Remainder { .. }
+            | X87::Free { .. }
+            | X87::IncrementTop
+            | X87::DecrementTop
+            | X87::StoreEnv(..)
+            | X87::LoadEnv(..)
+            | X87::Save(..)
+            | X87::Restore(..)
+            | X87::Init
+            | X87::ClearExceptions
+            | X87::Legacy => none,
         }
     }
 }
@@ -133,9 +152,9 @@ impl X87Step {
             X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(_, Integer::I32), .. } => Some(32),
             X87::Store { dst: Operand::Real(_, Real::F64) | Operand::Int(_, Integer::I64), .. } => Some(64),
             X87::Store { dst: Operand::Int(_, Integer::I16), .. } | X87::StoreStatus(StatusTo::Mem(_)) | X87::StoreControl(_) => Some(16),
-            // ST(i) へ書く形と、持ち上げない形 (80 ビット・BCD。Lifted が包まない)。
-            X87::Store { dst: Operand::St(_) | Operand::Real(_, Real::F80) | Operand::Bcd(_), .. } => None,
-            X87::StoreStatus(StatusTo::Ax)
+            // ST(i) へ書く形と、持ち上げない形 (80 ビット・BCD。Lifted が包まない) と、メモリへ書かない命令。
+            X87::Store { dst: Operand::St(_) | Operand::Real(_, Real::F80) | Operand::Bcd(_), .. }
+            | X87::StoreStatus(StatusTo::Ax)
             | X87::Load(_)
             | X87::Constant(_)
             | X87::StorePopQuiet(_)

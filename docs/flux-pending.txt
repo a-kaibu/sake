@@ -997,7 +997,6 @@ crates/sake/src/win/gdi32/arc.rs	append_flat_bezier
 crates/sake/src/win/gdi32/arc.rs	append_full_quadrant
 crates/sake/src/win/gdi32/arc.rs	append_partial
 crates/sake/src/win/gdi32/arc.rs	arc_geometry
-crates/sake/src/win/gdi32/arc.rs	axis_vector
 crates/sake/src/win/gdi32/arc.rs	ef_half_diff
 crates/sake/src/win/gdi32/arc.rs	f32_from_i32_exact
 crates/sake/src/win/gdi32/arc.rs	fixed_add
@@ -1010,7 +1009,6 @@ crates/sake/src/win/gdi32/arc.rs	round_fixed
 crates/sake/src/win/gdi32/arc.rs	roundrect_geometry
 crates/sake/src/win/gdi32/arc.rs	trunc_f32_exact
 crates/sake/src/win/gdi32/arc.rs	trunc_i32
-crates/sake/src/win/gdi32/arc.rs	v_arctan
 crates/sake/src/win/gdi32/arc.rs	wrap_i32
 crates/sake/src/win/gdi32/attrs.rs	create_brush_indirect
 crates/sake/src/win/gdi32/attrs.rs	get_arc_direction
@@ -1728,6 +1726,7 @@ crates/sake-ssa/src/build.rs	Builder::bit
 crates/sake-ssa/src/build.rs	Builder::bit_field
 crates/sake-ssa/src/build.rs	Builder::c
 crates/sake-ssa/src/build.rs	Builder::compose
+crates/sake-ssa/src/build.rs	Builder::effect
 crates/sake-ssa/src/build.rs	Builder::flag
 crates/sake-ssa/src/build.rs	Builder::flag_clear
 crates/sake-ssa/src/build.rs	Builder::place

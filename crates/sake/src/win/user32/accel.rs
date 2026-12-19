@@ -278,7 +278,7 @@ pub enum Place {
 pub fn place(ctx: &Ctx<'_, '_, User>, menu: u32, cmd: u16) -> Result<Place, End> {
     const API: &str = "TranslateAcceleratorA";
     let menus = &ctx.dll().menus;
-    let Some((owner, index)) = menus.find_command(menu, cmd).ok_or(unsupported(API, User32Case::DestroyedWindowMenu))? else {
+    let Some((owner, index)) = menus.find_command(menu, cmd).or(Err(unsupported(API, User32Case::DestroyedWindowMenu)))? else {
         return Ok(Place::Missing);
     };
     let grayed = menus.get(owner).and_then(|found| found.items.get(index)).is_some_and(|found| found.grayed);
@@ -288,10 +288,10 @@ pub fn place(ctx: &Ctx<'_, '_, User>, menu: u32, cmd: u16) -> Result<Place, End>
         }
         return Ok(Place::Top);
     }
-    let top = menus.get(menu).map(|found| found.items.as_slice()).unwrap_or_default();
+    let top = menus.get(menu).map_or_default(|found| found.items.as_slice());
     for (position, item) in top.iter().enumerate() {
         let Target::Popup(sub) = item.target else { continue };
-        if menus.find_command(sub, cmd).flatten() != Some((owner, index)) {
+        if menus.find_command(sub, cmd).ok().flatten() != Some((owner, index)) {
             continue;
         }
         if item.grayed || popup_path_grayed(ctx, sub, owner) {
@@ -314,7 +314,7 @@ fn popup_path_grayed(ctx: &Ctx<'_, '_, User>, sub: u32, owner: u32) -> bool {
         if at == owner {
             return grayed;
         }
-        for item in menus.get(at).map(|menu| menu.items.as_slice()).unwrap_or_default() {
+        for item in menus.get(at).map_or_default(|menu| menu.items.as_slice()) {
             if let Target::Popup(inner) = item.target {
                 pending.push((inner, grayed || item.grayed));
             }

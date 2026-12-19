@@ -65,7 +65,7 @@ impl Windows {
             }
             return Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll));
         }
-        if !self.beside_exe(&wanted) && self.known_dll(&wanted) {
+        if !self.beside_exe(&wanted) && Self::known_dll(&wanted) {
             return Err(unsupported(api, Kernel32Case::BuiltinDllName));
         }
         Ok(None)
@@ -172,7 +172,7 @@ fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// # 契約
 /// - 拒む: 旗が 6 でない、またはアドレスが 0 なら None
 /// - 後: 像の基底 (エラーなし)、像の外は 0 と ERROR_MOD_NOT_FOUND @test(address_reply_only_claims_the_observed_contract)
-fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(u32, Option<WinError>)> {
+const fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(u32, Option<WinError>)> {
     if flags != 6 || address == 0 {
         return None;
     }

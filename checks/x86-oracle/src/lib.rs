@@ -76,20 +76,26 @@ fn map(prot: libc::c_int) -> NonNull<u8> {
 }
 
 impl Native {
-    pub fn new() -> Native {
-        Native {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
             code: map(libc::PROT_READ | libc::PROT_WRITE | libc::PROT_EXEC),
             scratch: map(libc::PROT_READ | libc::PROT_WRITE),
         }
     }
 
     /// 命令が読み書きするページのアドレス。4 GiB より下にある。
+    ///
+    /// # Panics
+    ///
+    /// ページが 4 GiB より上にあれば (MAP_32BIT が効かない環境)。
+    #[must_use]
     pub fn scratch_addr(&self) -> u32 {
         u32::try_from(self.scratch.as_ptr() as usize).expect("MAP_32BIT のアドレスは 32 ビットに収まる")
     }
 
     /// 命令が読み書きするページの内容。
-    pub fn scratch(&mut self) -> &mut [u8] {
+    pub const fn scratch(&mut self) -> &mut [u8] {
         // SAFETY: `scratch` はこの値が持つ読み書きできる一ページで、借用は `self` に結びつく。
         unsafe { std::slice::from_raw_parts_mut(self.scratch.as_ptr(), PAGE) }
     }
@@ -102,6 +108,10 @@ impl Native {
     /// 命令が `State` のレジスタと `scratch` のページ以外のメモリに触れず、分岐も例外 (割り算の
     /// 例外・特権命令・不正な命令) も起こさず、命令列の終わりへ進むことを保証する。フラグには
     /// 状態フラグと DF だけを渡す。どれかが破れると、プロセスのメモリを壊すか、プロセスが落ちる。
+    ///
+    /// # Panics
+    ///
+    /// 前後の命令列と合わせた長さが一ページを超えれば。
     pub unsafe fn run(&mut self, instruction: &[u8], state: &mut State) {
         let total = PROLOGUE.len() + instruction.len() + EPILOGUE.len();
         assert!(total <= PAGE);
@@ -131,7 +141,7 @@ extern "C" fn resume_after_fpe(_: libc::c_int, _: *mut libc::siginfo_t, context:
     let context = context.cast::<libc::ucontext_t>();
     // SAFETY: SA_SIGINFO の三つ目の引数は、信号を受けたスレッドの ucontext_t を指す。
     unsafe {
-        (*context).uc_mcontext.gregs[libc::REG_RIP as usize] = RESUME.get() as i64;
+        (*context).uc_mcontext.gregs[libc::REG_RIP as usize] = RESUME.get().cast_signed();
     }
     TRAPPED.set(true);
 }
@@ -143,6 +153,10 @@ impl Native {
     /// # Safety
     ///
     /// [`Native::run`] と同じ。加えて `resume` は命令の境で、そこから続けても同じ約束を守る。
+    ///
+    /// # Panics
+    ///
+    /// [`Native::run`] と同じく、命令列が一ページを超えれば。信号の受け手を置けなければ。
     pub unsafe fn run_catching(&mut self, instruction: &[u8], resume: usize, state: &mut State) -> bool {
         static INSTALLED: std::sync::Once = std::sync::Once::new();
         INSTALLED.call_once(|| {
@@ -151,8 +165,8 @@ impl Native {
                 let mut action: libc::sigaction = std::mem::zeroed();
                 action.sa_sigaction = resume_after_fpe as *const () as usize;
                 action.sa_flags = libc::SA_SIGINFO;
-                libc::sigemptyset(&mut action.sa_mask);
-                assert_eq!(libc::sigaction(libc::SIGFPE, &action, std::ptr::null_mut()), 0);
+                libc::sigemptyset(&raw mut action.sa_mask);
+                assert_eq!(libc::sigaction(libc::SIGFPE, &raw const action, std::ptr::null_mut()), 0);
             }
         });
         let at = self.code.as_ptr() as u64 + (PROLOGUE.len() + resume) as u64;

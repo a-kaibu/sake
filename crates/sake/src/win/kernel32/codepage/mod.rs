@@ -114,7 +114,7 @@ fn convertible(api: &'static str, code_page: u32, acp: u32) -> Result<bool, End>
 /// - 後: 実行の設定の既定の ANSI コードページ (932 か 1252) @test(sake::guests acp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
-fn get_acp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
+const fn get_acp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.core().code_page.number()))
 }
 
@@ -288,10 +288,7 @@ fn multi_byte_to_wide_char(
         0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x8000_0000 => return ctx.fail(WinError::INVALID_FLAGS, 0),
         _ => return Err(unsupported(API, Kernel32Case::UnmeasuredFlagOnWindows)),
     };
-    let bytes = match read_bytes(ctx.process(), ctx.env(), text, length(API, text_len)?)? {
-        Some(bytes) => bytes,
-        None => return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory)),
-    };
+    let Some(bytes) = read_bytes(ctx.process(), ctx.env(), text, length(API, text_len)?)? else { return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory)) };
     let capacity = if wide_room == 0 { None } else { Some(usize::try_from(wide_room).map_err(|_| unsupported(API, Kernel32Case::ConversionOver4GiB))?) };
     if let Some(room) = capacity {
         overlap(API, text, bytes.len(), wide, room.saturating_mul(2))?;
@@ -334,10 +331,7 @@ fn wide_char_to_multi_byte(
     let Some(flags) = flags::read(API, flags)? else {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     };
-    let units = match read_units(ctx.process(), ctx.env(), wide, length(API, wide_len)?)? {
-        Some(units) => units,
-        None => return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory)),
-    };
+    let Some(units) = read_units(ctx.process(), ctx.env(), wide, length(API, wide_len)?)? else { return Err(unsupported(API, Kernel32Case::UnreadableWritableMemory)) };
     let best_fit = flags.best_fit(API, &units)?;
     let default = default_byte(API, ctx, default_char)?;
     let capacity = if text_room == 0 { None } else { Some(usize::try_from(text_room).map_err(|_| unsupported(API, Kernel32Case::ConversionOver4GiB))?) };

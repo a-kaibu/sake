@@ -39,7 +39,7 @@ fn tables(text: &str) -> Vec<Table> {
             found.push(Table { item: item.trim().to_owned(), name: String::new(), line: line_no, slots: Vec::new() });
         } else if let Some(table) = found.last_mut() {
             if let Some(name) = trimmed.strip_prefix("name: \"").and_then(|rest| rest.strip_suffix("\",")) {
-                table.name = name.to_owned();
+                name.clone_into(&mut table.name);
             } else if trimmed.starts_with("Slot::")
                 && let Some(full) = trimmed.split('"').skip(1).step_by(2).find(|part| part.contains("::"))
             {

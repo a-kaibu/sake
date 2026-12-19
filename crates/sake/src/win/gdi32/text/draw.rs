@@ -67,16 +67,16 @@ fn advances(font: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi3
 ///
 /// # 契約
 /// - 後: 起点
-fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
+const fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
     // TA_LEFT 0・TA_RIGHT 2・TA_CENTER 6、TA_TOP 0・TA_BOTTOM 8・TA_BASELINE 24。
     let x = match align & 6 {
         2 => x.wrapping_sub(width),
         6 => x.wrapping_sub(width.wrapping_div(2)),
         _ => x,
     };
-    let y = match align & 24 {
-        8 => y.wrapping_sub(height),
-        24 => y.wrapping_sub(ascent),
+    let y = match align & 0x18 {
+        0x08 => y.wrapping_sub(height),
+        0x18 => y.wrapping_sub(ascent),
         _ => y,
     };
     (x, y)

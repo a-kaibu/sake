@@ -207,12 +207,38 @@ pub(super) enum SetsC1 {
 /// - 後: 速い経路の命令 `op` (スタックの誤りも隠していない例外も無い) が C1 をどうするか: FCOMI の形・FCMOVcc・状態語と制御語の命令・FWAIT・FNOP は変えない。丸める命令 (四則・平方根・FRNDINT・FST m32・FIST) は切り上げたか (FST m64 は正確なので 0)。他は 0 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
 pub(super) const fn sets_c1(op: X87) -> SetsC1 {
     match op {
-        X87::Arith { .. } | X87::ArithTo { .. } | X87::Unary(Unary::Sqrt | Unary::Round) => SetsC1::Rounded,
-        X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(..), .. } => SetsC1::Rounded,
-        X87::Load(_) | X87::Constant(_) | X87::Store { .. } | X87::StorePopQuiet(_) | X87::Compare { .. } | X87::Test | X87::Unary(Unary::Negate | Unary::Abs) | X87::Exchange(_) => SetsC1::Zero,
-        X87::CompareFlags { .. } | X87::MoveIf { .. } | X87::StoreStatus(_) | X87::StoreControl(_) | X87::LoadControl(_) | X87::Wait | X87::Nop => SetsC1::Kept,
-        X87::Examine | X87::Trig(_) | X87::Math(_) | X87::Scale | X87::Extract | X87::Remainder { .. } | X87::Free { .. } | X87::IncrementTop | X87::DecrementTop => SetsC1::Zero,
-        X87::StoreEnv(..) | X87::LoadEnv(..) | X87::Save(..) | X87::Restore(..) | X87::Init | X87::ClearExceptions | X87::Legacy => SetsC1::Kept,
+        X87::Arith { .. } | X87::ArithTo { .. } | X87::Unary(Unary::Sqrt | Unary::Round) | X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(..), .. } => SetsC1::Rounded,
+        X87::Load(_)
+        | X87::Constant(_)
+        | X87::Store { .. }
+        | X87::StorePopQuiet(_)
+        | X87::Compare { .. }
+        | X87::Test
+        | X87::Unary(Unary::Negate | Unary::Abs)
+        | X87::Exchange(_)
+        | X87::Examine
+        | X87::Trig(_)
+        | X87::Math(_)
+        | X87::Scale
+        | X87::Extract
+        | X87::Remainder { .. }
+        | X87::Free { .. }
+        | X87::IncrementTop
+        | X87::DecrementTop => SetsC1::Zero,
+        X87::CompareFlags { .. }
+        | X87::MoveIf { .. }
+        | X87::StoreStatus(_)
+        | X87::StoreControl(_)
+        | X87::LoadControl(_)
+        | X87::Wait
+        | X87::Nop
+        | X87::StoreEnv(..)
+        | X87::LoadEnv(..)
+        | X87::Save(..)
+        | X87::Restore(..)
+        | X87::Init
+        | X87::ClearExceptions
+        | X87::Legacy => SetsC1::Kept,
     }
 }
 
@@ -222,17 +248,37 @@ pub(super) const fn sets_c1(op: X87) -> SetsC1 {
 /// - 後: 速い経路の命令 `op` が使う新しい f64 の局所変数 (積む値・結果・メモリの相手・FIST の丸めた値) と i32 の局所変数 (FIST・FRNDINT の RC) の数
 pub(super) const fn fresh(op: X87) -> (u32, u32) {
     match op {
-        X87::Load(Operand::St(_)) => (0, 0),
-        X87::Load(_) | X87::Constant(_) | X87::ArithTo { .. } | X87::MoveIf { .. } | X87::Unary(Unary::Negate | Unary::Abs | Unary::Sqrt) => (1, 0),
-        X87::Unary(Unary::Round) => (1, 1),
+        X87::Load(Operand::St(_))
+        | X87::StorePopQuiet(_)
+        | X87::CompareFlags { .. }
+        | X87::Test
+        | X87::Exchange(_)
+        | X87::StoreStatus(_)
+        | X87::StoreControl(_)
+        | X87::LoadControl(_)
+        | X87::Wait
+        | X87::Nop
+        | X87::Examine
+        | X87::Trig(_)
+        | X87::Math(_)
+        | X87::Scale
+        | X87::Extract
+        | X87::Remainder { .. }
+        | X87::Free { .. }
+        | X87::IncrementTop
+        | X87::DecrementTop
+        | X87::StoreEnv(..)
+        | X87::LoadEnv(..)
+        | X87::Save(..)
+        | X87::Restore(..)
+        | X87::Init
+        | X87::ClearExceptions
+        | X87::Legacy => (0, 0),
+        X87::Load(_) | X87::Constant(_) | X87::ArithTo { .. } | X87::MoveIf { .. } | X87::Unary(Unary::Negate | Unary::Abs | Unary::Sqrt) | X87::Store { dst: Operand::Int(..), truncate: true, .. } => (1, 0),
+        X87::Unary(Unary::Round) | X87::Store { dst: Operand::Int(..), truncate: false, .. } => (1, 1),
         X87::Arith { op: _, src } => (memory(src).saturating_add(1), 0),
         X87::Compare { src, .. } => (memory(src), 0),
-        X87::Store { dst: Operand::Int(..), truncate: false, .. } => (1, 1),
-        X87::Store { dst: Operand::Int(..), truncate: true, .. } => (1, 0),
         X87::Store { .. } => (0, 0),
-        X87::StorePopQuiet(_) | X87::CompareFlags { .. } | X87::Test | X87::Exchange(_) | X87::StoreStatus(_) | X87::StoreControl(_) | X87::LoadControl(_) | X87::Wait | X87::Nop => (0, 0),
-        X87::Examine | X87::Trig(_) | X87::Math(_) | X87::Scale | X87::Extract | X87::Remainder { .. } | X87::Free { .. } | X87::IncrementTop | X87::DecrementTop => (0, 0),
-        X87::StoreEnv(..) | X87::LoadEnv(..) | X87::Save(..) | X87::Restore(..) | X87::Init | X87::ClearExceptions | X87::Legacy => (0, 0),
     }
 }
 

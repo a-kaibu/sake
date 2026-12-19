@@ -100,7 +100,8 @@ impl LazyC1 {
     pub fn up(self, a: u64, b: u64) -> bool {
         let (x, y) = (F80::from_f64_bits(a).value, F80::from_f64_bits(b).value);
         let (precision, nearest) = (Precision::Double, Rounding::Nearest);
-        let directed = Rounding::from_control(u16::try_from(b & 3).unwrap_or(0) << 10);
+        let [low, ..] = b.to_le_bytes();
+        let directed = Rounding::from_control(u16::from(low & 3) << 10);
         match self {
             LazyC1::Add => x.add(y, precision, nearest).up,
             LazyC1::Sub => x.sub(y, precision, nearest).up,

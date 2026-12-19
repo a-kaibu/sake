@@ -131,7 +131,7 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute]) -> Signed {
     }
     let Some(attr) = attrs.iter().find(|attr| is_flux_sig(attr)) else { return Signed::No };
     // 属性の括弧 (`#[..]`) は数えず、中身だけを読む。
-    let written = attr.meta.require_list().map(|list| list.tokens.to_string()).unwrap_or_default();
+    let written = attr.meta.require_list().map_or_default(|list| list.tokens.to_string());
     let refines = written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
     if integer && !refines && !explains_bare(attrs) { Signed::Bare } else { Signed::Yes }
 }
@@ -161,7 +161,7 @@ fn is_test_only(attrs: &[syn::Attribute]) -> bool {
 
 /// 道筋の最後の部分を、型の引数ごと空白なしで (`a::B<C>` なら `B<C>`)。
 fn last_segment(path: &syn::Path) -> String {
-    path.segments.last().map(|segment| quote::ToTokens::to_token_stream(segment).to_string().replace(' ', "")).unwrap_or_default()
+    path.segments.last().map_or_default(|segment| quote::ToTokens::to_token_stream(segment).to_string().replace(' ', ""))
 }
 
 /// impl の型の名前 (`a::B<C>` なら `B<C>`)。
@@ -299,7 +299,7 @@ fn pending(repo: &Repo, report: &mut Report) -> Vec<(String, String, usize)> {
         if line <= last.as_str() {
             report.add(PENDING, at, format!("`{line}` が節の中で順でないか重なる (LC_ALL=C sort)"));
         }
-        last = line.to_owned();
+        line.clone_into(&mut last);
         rows.push((file.to_owned(), name.to_owned(), at));
     }
     if let Some(missing) = headings.next() {
@@ -367,7 +367,7 @@ fn stale_row(repo: &mut Repo) {
 fn dropped_row(repo: &mut Repo) {
     repo.edit(PENDING, |text| {
         let mut lines = text.lines().filter(|line| !line.starts_with('#') && !line.is_empty());
-        let first = lines.next().map(str::to_owned).unwrap_or_default();
+        let first = lines.next().map_or_default(str::to_owned);
         text.replacen(&format!("{first}\n"), "", 1)
     });
 }
@@ -384,7 +384,8 @@ fn misplaced_row(repo: &mut Repo) {
 fn missing_priority_path(repo: &mut Repo) {
     const FILE: &str = "crates/sake/src/win/kernel32/exception.rs";
     repo.remove(FILE);
-    repo.edit(PENDING, |text| text.lines().filter(|line| !line.starts_with(&format!("{FILE}\t"))).map(|line| format!("{line}\n")).collect());
+    repo.edit(PENDING, |text| text.lines().filter(|line| !line.starts_with(&format!("{FILE}\t"))).flat_map(|line| [line, "
+"]).collect());
 }
 
 /// 自己試験: 整数を何も絞らない注釈を書く。

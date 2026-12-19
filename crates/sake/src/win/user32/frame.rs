@@ -196,7 +196,7 @@ impl MetricsOnce {
     /// # 契約
     /// - 後: user32 でない関数と GetSystemMetrics なら変えない。SystemParametersInfoA は準備を共にする前置き。LoadStringW は未処理の準備を GetSystemMetrics 限定の観測に移す。他の関数は、測った前置きでなければ未処理の準備を不明にする @test(the_metricfirst_scenario_translated_matches_windows) @test(sake::metricwide observed_metric_transitions_match_windows)
     /// - 変える: self
-    pub fn saw(&mut self, first_use: FirstUse) {
+    pub const fn saw(&mut self, first_use: FirstUse) {
         if !self.called.awaiting() && !self.sized.awaiting() {
             return;
         }
@@ -260,7 +260,7 @@ impl MetricsOnce {
     /// # 契約
     /// - 後: プロセスで最初の呼び出しの準備を `Done` にし、`sized` なら最初の SM_CXSIZE の準備も `Done` にする @test(the_spifirst_scenario_translated_matches_windows)
     /// - 変える: self
-    pub fn done(&mut self, sized: bool) {
+    pub const fn done(&mut self, sized: bool) {
         self.called = History::Done;
         if sized {
             self.sized = History::Done;
@@ -324,7 +324,7 @@ impl Insets {
     /// # 契約
     /// - 後: 枠の幅だけ外へ広げた長方形 (32 ビットで回る) @test(the_frame_scenario_translated_matches_windows)
     #[must_use]
-    pub fn window(self, rect: Rect) -> Rect {
+    pub const fn window(self, rect: Rect) -> Rect {
         Rect {
             left: rect.left.wrapping_sub(self.border),
             top: rect.top.wrapping_sub(self.top),
@@ -704,7 +704,7 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
 /// # 契約
 /// - 後: WS_POPUP があり、WS_POPUP と WS_CLIPCHILDREN の他が `CAPTIONED_POPUP` なら真 @test(the_delphiapp_scenario_translated_matches_windows)
 #[must_use]
-pub fn is_captioned_popup(style: u32) -> bool {
+pub const fn is_captioned_popup(style: u32) -> bool {
     style & WS_POPUP != 0 && style & !(WS_POPUP | WS_CLIPCHILDREN) == CAPTIONED_POPUP
 }
 

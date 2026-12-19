@@ -59,6 +59,11 @@ pub enum Unlifted {
 #[must_use]
 pub const fn support(op: Op) -> Support {
     match op {
+        Op::Shift { op, .. } => match op {
+            Shift::Shl | Shift::Shr | Shift::Sar => Support::Body,
+            Shift::Rol | Shift::Ror | Shift::Rcl | Shift::Rcr => Support::Stops(Unlifted::Rotate),
+        },
+        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } => Support::Branch,
         Op::Alu { .. }
         | Op::Test { .. }
         | Op::Mov { .. }
@@ -80,13 +85,7 @@ pub const fn support(op: Op) -> Support {
         | Op::Bswap { .. }
         | Op::Imul { .. }
         | Op::BitScan { .. }
-        | Op::Nop => Support::Body,
-        Op::Shift { op, .. } => match op {
-            Shift::Shl | Shift::Shr | Shift::Sar => Support::Body,
-            Shift::Rol | Shift::Ror | Shift::Rcl | Shift::Rcr => Support::Stops(Unlifted::Rotate),
-        },
-        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } => Support::Branch,
-        Op::MulDiv { .. } => Support::Body,
+        | Op::Nop | Op::MulDiv { .. } => Support::Body,
         Op::DoubleShift { .. } => Support::Stops(Unlifted::DoubleShift),
         Op::Bit { .. } => Support::Stops(Unlifted::Bit),
         Op::Xadd { .. } => Support::Stops(Unlifted::Xadd),
