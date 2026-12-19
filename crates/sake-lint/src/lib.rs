@@ -89,6 +89,7 @@ mod host_impls;
 mod run_layers;
 mod kernel_names;
 mod dll_layout;
+mod doc_paths;
 mod ctx_needs;
 mod windows_fields;
 mod crt;
