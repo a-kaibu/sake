@@ -231,8 +231,8 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   末尾呼び出し (`return_call_indirect`) する。戻り・間接の分岐も同じ表を引く。つなぐのは一度の実行の中で、
   走った回数を数え終えた (baseline のまま数えていない) ブロックだけ。書き込みは状態の記憶の RUNNING
   (走っているブロックの先頭) で照らし、つないだブロックの頁 (実体の頁で、別名も含む) を書いたらその場で
-  全てのつなぎを外す。置き場から module を返す前・置き場を捨てる前・実行の始まりにも外す (lint
-  jit-link)。計算のゲスト (guest/compute.c) のブロックの呼び出しは 340,596 回から 1,289 回になり、
+  全てのつなぎを外す。置き場から module を返す前・置き場を捨てる前・実行の始まりにも外す (試験は
+  docs/guards.toml の jit-link)。計算のゲスト (guest/compute.c) のブロックの呼び出しは 340,596 回から 1,289 回になり、
   参照実行器との実行時間の比は 1.76 倍から約 3 倍になった (docs/measurements.md)。メモリの直接の道:
   ゲストのメモリの実体は全て実行器が持つ一続きの領域 (crates/sake-guestmem/src/region.rs) に置き、プロセス
   ごとの kome の `SoftTlb` (1024 項目) を、ブロックは 1・2・4 バイトのアクセスごとに引く
@@ -246,17 +246,17 @@ Windows 以外の Personality を、Windows 固有の前提を kome に入れず
   fast-path-emitted。メモリの呼び返しは compute で 785,048 回から 18 回、参照実行器との比は約 3 倍から
   8〜11 倍になった。実行頻度で選ぶ: まだ翻訳していない入口へは参照実行器で `translate_after` 回 (製品の
   形は 4 回) 入り、翻訳と同じ区切りで止める。それを超えた入口だけを baseline で翻訳し、さらに 16 回
-  走ったら最適化の段へ上げる (lint cold-entries)。headless の翻訳は 129 個から 31 個、実行は中央値で
+  走ったら最適化の段へ上げる (試験は docs/guards.toml の cold-entries)。headless の翻訳は 129 個から 31 個、実行は中央値で
   32.8 ms から 23.3 ms になった。最初の命令を持ち上げないブロックはその命令だけに作り直し、続きを
   最適化の段へ上げる (compute の演算の import は 149,253 回から 40,681 回)。呼び出し境界の特殊化:
   受け口は演算ごとの口 `sake.jit_<演算>` と二語目の `sake.jit_high` を import し、sake_node.wasm は
-  演算ごとの export で答える (番号で振り分ける汎用の口を通らない。lint node-contract・jit-hot-path)。
+  演算ごとの export で答える (番号で振り分ける汎用の口を通らない。lint node-contract。二語目を覚えた値で答えることは docs/guards.toml の jit-hot-path の試験)。
   E2 は済。
 - E2 の後 (翻訳と V8 の読み込み、2026-11-28): つなぎの表を import するのはつなぎの module
   (crates/sake-wasm/src/chain.rs) だけにし、ブロックは `env.chain` を末尾呼び出しする (V8 の Instance が
   表の import で約 3 倍重く、表を import した Instance の数でさらに重くなるため)。製品の形は baseline を
-  経ずに、冷たい回数 (8 回) を超えた入口を初めから最適化の段で訳す (`Tiering::Direct`)。どちらも lint
-  jit-link・cold-entries。数と時間は docs/measurements.md。
+  経ずに、冷たい回数 (8 回) を超えた入口を初めから最適化の段で訳す (`Tiering::Direct`)。前者は lint
+  link-table-owner、後者は docs/guards.toml の cold-entries の試験が守る。数と時間は docs/measurements.md。
 - x87 (済、2026-11-28、2026-11-29 に全ての命令): D8〜DF と FWAIT を参照実行器で実行する。超越関数・FPREM・FSCALE・FXTRACT・FNSAVE・FRSTOR・FBLD・FBSTP・16 ビットの形の環境も実機 (checks/x86-oracle) に合わせる。予約の番号は実機と同じく #UD。
   隠していない例外は実機と同じ結果 (行き先を書かない、指数を 24576 ずらした値、FOP・FDP) にして待たせ、待つ命令で
   #MF を起こして Windows の例外 STATUS_FLOAT_* にする (順位と終了コードは guest/mf*.c で実機と比べる)。規則は実 CPU との照合
