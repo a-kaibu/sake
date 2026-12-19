@@ -281,6 +281,7 @@ sake-ssa::ssa missed::flags_that_later_instructions_overwrite_cost_nothing
 sake-ssa::ssa missed::only_the_last_logic_flags_reach_the_end
 sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write
 sake-ssa::ssa rewrite::a_write_through_an_alias_is_seen_by_the_watch
+sake-ssa::ssa rewrite::an_x87_store_that_rewrites_its_own_code_stops_after_the_write
 sake-ssa::ssa smt::a_negated_sign_bit_is_an_arithmetic_shift
 sake-ssa::ssa smt::constant_divisions_become_multiplications
 sake-ssa::ssa smt::dedupe_loads_is_equivalent_on_stack_blocks

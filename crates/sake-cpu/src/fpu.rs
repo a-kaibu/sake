@@ -65,6 +65,9 @@ const KEPT: u16 = EXCEPTIONS | STACK_FAULT | CONDITIONS;
 const CONTROL: u16 = 0x1F3F;
 /// 制御語の、常に 1 と読めるビット 6。
 const CONTROL_FIXED: u16 = 0x40;
+/// 制御語の、書けるビットと常に 1 と読めるビット (set_parts が 1 を立ててから残す)。
+const CONTROL_READ: u16 = 0x1F7F;
+const _: () = assert!(CONTROL_READ == CONTROL | CONTROL_FIXED && CONTROL & CONTROL_FIXED == 0, "書けるビットと常に 1 のビットは重ならない");
 /// FNINIT の後の制御語 (全ての例外を隠し、64 ビットの精度、最も近い値への丸め)。
 pub const CONTROL_INIT: u16 = 0x037F;
 
@@ -143,7 +146,7 @@ impl Fpu {
         self.empty = parts.empty;
         self.top = parts.top & 7;
         self.status = parts.status & KEPT;
-        self.control = (parts.control & CONTROL) | CONTROL_FIXED;
+        self.control = (parts.control | CONTROL_FIXED) & CONTROL_READ;
         self.last_ip = parts.last_ip;
     }
 

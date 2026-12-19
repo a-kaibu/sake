@@ -239,6 +239,8 @@ fn malformed_blocks_are_refused() {
     // 浮動小数点の作用 (XMM へ書く) の後の浮動小数点の作用。
     let float = Effect::Float(Float::FromInt { size: Size::Double, dst: 0, value: Value(0) });
     breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax))], vec![float, float]));
+    // 値を返さない作用 (書き込み) の値を読む。
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(0)], vec![store]));
     for (at, broken) in breaks.iter().enumerate() {
         assert_eq!(broken.checked_times(), None, "時の表を返した: {at}");
         assert!(!broken.well_formed(), "{at} 番目の崩し方を受け入れた");
