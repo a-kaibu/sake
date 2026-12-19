@@ -1,10 +1,13 @@
 """Windows 実機の機種差にも、値・位置・件数が違えば失敗を要求する。"""
 
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from uuid import UUID
 
-from windows_profile import difference
+from windows_profile import check, difference
 
 
 class Profile(unittest.TestCase):
@@ -19,6 +22,37 @@ class Profile(unittest.TestCase):
             self.assertNotEqual(difference("spi", base, bad), record)
         with self.assertRaises(ValueError):
             difference("spi", base, native.replace(b"\r\n", b"\n"))
+
+    def test_dll_allows_only_the_two_measured_thread_attach_orders(self):
+        golden = Path("guest/dll.golden")
+        profile = Path("scripts/ci/windows-2025/dll.diff")
+        base = golden.read_bytes()
+        recorded = profile.read_text(encoding="ascii").splitlines()
+        canonical = b"".join(line[1:].encode() + b"\r\n" for line in recorded[-4:-2])
+        alternate = b"".join(line[1:].encode() + b"\r\n" for line in recorded[-2:])
+        self.assertEqual(base.count(canonical), 1)
+        observed = base.replace(canonical, alternate)
+        self.assertEqual(difference("dll", base, observed), recorded)
+
+        tls = b"log.0x00000005.worker=0x00540002\r\n"
+        entry = b"log.0x00000006.worker=0x00570099\r\n"
+        with TemporaryDirectory() as tmp, redirect_stderr(StringIO()):
+            native = Path(tmp) / "native.txt"
+            for ok in (base, observed):
+                native.write_bytes(ok)
+                self.assertTrue(check(profile, golden, native))
+            for bad in (
+                observed.replace(alternate, b""),
+                observed.replace(tls + entry, entry + tls),
+                observed.replace(b"thread.code=0x00000003", b"thread.code=0x00000004"),
+                observed + b"extra\r\n",
+            ):
+                self.assertNotEqual(bad, observed)
+                native.write_bytes(bad)
+                self.assertFalse(check(profile, golden, native))
+            native.write_bytes(observed.replace(b"\r\n", b"\n"))
+            with self.assertRaises(ValueError):
+                check(profile, golden, native)
 
     def test_scream_requires_one_matching_pair(self):
         def row(number, module):
