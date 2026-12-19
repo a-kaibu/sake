@@ -1,8 +1,8 @@
-//! 規則 `lint-classes`: sake-lint の全ての規則を、型で書けるもの・意味の不変条件・体裁・方針に分ける (レビュー 4db864a F09)。
+//! 規則 `lint-classes`: sake-lint の全ての規則を、型の番人・意味の不変条件・体裁・方針に分ける (レビュー 4db864a F09)。
 //!
 //! 規則が多すぎると、型で書けるのに文字列で守っている規則や、正しさに関わらない体裁の規則が紛れる。
-//! 台帳 docs/lint-classes.tsv に全ての規則が一行ずつ分類と一緒に載り、型の規則は置き換え方を書く
-//! (次の手で型・可視性・crate の依存・clippy の設定へ移して規則を消す)。
+//! 台帳 docs/lint-classes.tsv に全ての規則が一行ずつ分類と一緒に載り、番人の規則は守る型を書く。
+//! clippy の設定で書けるものは clippy.toml へ移し (clippy-disallowed)、他の規則と同じことを守る規則は畳んだ。
 
 use std::collections::BTreeMap;
 
@@ -14,8 +14,8 @@ pub(crate) const CLASSES: &str = "docs/lint-classes.tsv";
 /// 規則の分類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Class {
-    /// 型・可視性・crate の依存・clippy の設定で書ける。
-    Typed,
+    /// 型・可視性・crate の依存が誤りを止め、規則はその型を緩める変更を止める。
+    Guard,
     /// 実装の外の事実と照らす不変条件。
     Semantic,
     /// 書き方の決まり。
@@ -28,7 +28,7 @@ impl Class {
     /// 台帳の分類の語から。
     fn parse(word: &str) -> Option<Class> {
         match word {
-            "型" => Some(Class::Typed),
+            "番人" => Some(Class::Guard),
             "意味" => Some(Class::Semantic),
             "体裁" => Some(Class::Style),
             "方針" => Some(Class::Policy),
@@ -39,7 +39,7 @@ impl Class {
     /// 三つ目の欄 (置き換え方・何の決まりか) を書くか。
     const fn explained(self) -> bool {
         match self {
-            Class::Typed | Class::Style | Class::Policy => true,
+            Class::Guard | Class::Style | Class::Policy => true,
             Class::Semantic => false,
         }
     }
@@ -69,8 +69,8 @@ pub fn lint_classes(repo: &Repo, report: &mut Report) {
             report.add(CLASSES, at, format!("`{id}` という規則は無い (消した規則の行を消す)"));
         }
         match Class::parse(word) {
-            None => report.add(CLASSES, at, format!("`{id}` の分類 `{word}` は 型・意味・体裁・方針 のどれでもない")),
-            Some(class) if class.explained() && note.is_empty() => report.add(CLASSES, at, format!("`{id}` は {word} なので、置き換え方か何の決まりかを書く")),
+            None => report.add(CLASSES, at, format!("`{id}` の分類 `{word}` は 番人・意味・体裁・方針 のどれでもない")),
+            Some(class) if class.explained() && note.is_empty() => report.add(CLASSES, at, format!("`{id}` は {word} なので、守る型か何の決まりかを書く")),
             Some(class) if !class.explained() && !note.is_empty() => report.add(CLASSES, at, format!("`{id}` は意味の規則なので三つ目の欄を空にする")),
             Some(_) => {}
         }
@@ -92,16 +92,16 @@ fn unknown_class(repo: &mut Repo) {
     repo.edit(CLASSES, |text| text.replace("file-size\t体裁\t", "file-size\t見た目\t"));
 }
 
-/// 自己試験: 型の規則の置き換え方を消す。
+/// 自己試験: 番人の規則の守る型を消す。
 fn unexplained(repo: &mut Repo) {
-    repo.edit(CLASSES, |text| text.lines().map(|line| if line.starts_with("owned-state\t") { "owned-state\t型\t\n".to_owned() } else { format!("{line}\n") }).collect());
+    repo.edit(CLASSES, |text| text.lines().map(|line| if line.starts_with("owned-state\t") { "owned-state\t番人\t\n".to_owned() } else { format!("{line}\n") }).collect());
 }
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "lint-classes",
     kind: crate::Kind::Ledger,
-    about: "sake-lint の全ての規則が docs/lint-classes.tsv に一度ずつ、型で書ける・意味の不変条件・体裁・方針のどれかと一緒に載り、型の規則は置き換え方を書く",
+    about: "sake-lint の全ての規則が docs/lint-classes.tsv に一度ずつ、型の番人・意味の不変条件・体裁・方針のどれかと一緒に載り、番人の規則は守る型を書く",
     check: lint_classes,
     breaks: &[dropped, unknown_class, unexplained],
 };

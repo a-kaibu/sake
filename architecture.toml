@@ -10,6 +10,8 @@
 # - io_paths: std の外でホストに触れる道筋 (crate の中の包み)。host_io のファイルだけが使う。
 # - real_time: 実時間 (Instant・SystemTime・sleep) を読んでよいファイル。
 # - thread_locals: thread_local! を持ってよいファイル。
+# - executable: true なら実行ファイル (src/main.rs・src/bin/・[[bin]]) を持ってよい。使う人へのコマンドは
+#   sake-cli の一つだけで、他は開発の道具 (sake-lint・sake-testkit)。省けば false。
 # - process_globals: プロセスで共有する可変な static (static mut、内部可変の型の static) を
 #   持ってよいファイル。並べて走る試験が互いに見るので、本当にプロセスに一つのもの (大域の
 #   アロケータなど) だけ。
@@ -49,6 +51,8 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+# 実行時は翻訳器 (sake-wasm・sake-ssa・sake-wasmi) に依存しない。翻訳の統括は前段が sake-jit で注入する
+# (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
 dependencies = ["flux-rs", "kome", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sha2"]
@@ -88,6 +92,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = ["src/main.rs"]
+executable = true
 
 [component.sake-jit]
 about = "翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する"
@@ -138,6 +143,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+executable = true
 
 [component.sake-rawread-ci]
 about = "Windows CI が使う rawread の実ホストの照合。製品の依存や引数を増やさない"
@@ -158,6 +164,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+executable = true
 
 [component.sake-census]
 about = "生成した命令を数える: 最適化の段の Wasm を種類ごとに (全てと筋で)、Guest SSA を本筋・フラグ・出口の仕事に分けて。生成命令数のゲートとプロファイラーが使う"
