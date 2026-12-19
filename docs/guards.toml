@@ -970,3 +970,174 @@ functions = [
     "crates/sake/src/win/user32/menu/insert.rs insert_menu_item_a",
     "crates/sake/src/win/user32/menu/insert.rs is_bar",
 ]
+
+[[guard]]
+replaces = "measured-indices:fontselect"
+keeps = "DC を作ったときのフォントは SYSTEM_FONT (guest/fontselect.golden の memory.first・screen.first)"
+tests = [
+    "sake::guests fontselect::any_working_host_matches_windows",
+    "sake::guests fontselect::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/gdi32/mod.rs Gdi::new_dc",
+]
+
+[[guard]]
+replaces = "measured-indices:delphiapp"
+keeps = "Delphi の TApplication の流れの実測: 枠より小さいウィンドウのクライアントは左・上に揃え、題名の欄のあるポップアップは WS_EX_WINDOWEDGE を足し、GetClassInfoA は WNDCLASSA の名前に問うたポインタを書き、システムメニューは実機の 7 項目、前のアイコンの無い WM_SETICON は最後のエラーを ERROR_INVALID_HANDLE にし、import した DLL は全て読み込んだものにする (guest/delphiapp.golden)"
+tests = [
+    "sake::guests delphiapp::any_working_host_matches_windows",
+    "sake::guests delphiapp::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/frame.rs Insets::client",
+    "crates/sake/src/win/user32/frame.rs placement",
+    "crates/sake/src/win/user32/api.rs get_class_info_a",
+    "crates/sake/src/win/user32/menu/system.rs get_system_menu",
+    "crates/sake/src/win/user32/defproc.rs icon_message",
+    "crates/sake/src/win/kernel32/dynamic.rs Windows::imported_table",
+]
+
+[[guard]]
+replaces = "measured-indices:casemap"
+keeps = "CharLowerA・CharLowerW は LCMapStringW の測った小文字の写しで引き、ASCII だけの写しにしない (guest/casemap.golden)"
+tests = [
+    "sake::guests casemap::any_working_host_matches_windows",
+    "sake::guests casemap::the_default_host_matches_windows",
+    "sake::guests charlower::any_working_host_matches_windows",
+    "sake::guests charlower::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/bytemap.rs lower_byte",
+]
+
+[[guard]]
+replaces = "measured-indices:japanese-oem"
+keeps = "日本語の設定の OemToCharA・CharToOemA は 932 の一バイトの文字を測った 932 の表で読んで戻す (そのまま写すと思い込まない)"
+tests = [
+    "sake win::user32::bytemap::tests::japanese_single_bytes_go_through_the_932_table",
+]
+functions = [
+    "crates/sake/src/win/user32/bytemap.rs japanese_unit",
+    "crates/sake/src/win/user32/bytemap.rs japanese_byte",
+]
+
+[[guard]]
+replaces = "measured-indices:suspended"
+keeps = "終わったスレッドの ResumeThread は 0 を返し最後のエラーを変えない (guest/suspended.golden の resume.exited)"
+tests = [
+    "sake::guests suspended::any_working_host_matches_windows",
+    "sake::guests suspended::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/priority.rs resume_thread",
+]
+
+[[guard]]
+replaces = "measured-indices:affinity"
+keeps = "新しいスレッドの CPU のマスクはプロセスのマスクから始まり、SetThreadAffinityMask は 0 とプロセスの外のマスクを拒む (guest/affinity.golden の pin.first・pin.zero・pin.outside)"
+tests = [
+    "sake::guests affinity::any_working_host_matches_windows",
+    "sake::guests affinity::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/affinity.rs set_thread_affinity_mask",
+]
+
+[[guard]]
+replaces = "measured-indices:krkrboot"
+keeps = "CompareStringA はプロセスで最初の呼び出しだけが最後のエラーを 0 にし、GlobalMemoryStatus は dwLength に関わらず 32 を書き、InterlockedExchange は前の値を返す (guest/krkrboot.golden)"
+tests = [
+    "sake::guests krkrboot::any_working_host_matches_windows",
+    "sake::guests krkrboot::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/compare.rs compare_string_a",
+    "crates/sake/src/win/kernel32/memstatus.rs global_memory_status",
+    "crates/sake/src/win/kernel32/interlocked.rs interlocked_exchange",
+]
+
+[[guard]]
+replaces = "measured-indices:krkrpaths"
+keeps = "GetFileVersionInfoSizeA は資源の長さの 2 倍 + 4 を返し、VerQueryValueA の文字の値の ANSI の写しは資源の長さ + 4 + 値の位置にある (guest/krkrpaths.golden)"
+tests = [
+    "sake::guests krkrpaths::any_working_host_matches_windows",
+    "sake::guests krkrpaths::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/version/fileversion.rs full_size",
+    "crates/sake/src/win/version/fileversion.rs ver_query_value_a",
+]
+
+[[guard]]
+replaces = "measured-indices:devbitmap"
+keeps = "白黒の装置のビットマップの SetPixel は 0x80 の灰色を白・0x7F を黒にし、灰色のブラシは市松の網かけ、32 ビットの PALETTEINDEX は標準のパレットの色 (guest/devbitmap.golden)"
+tests = [
+    "sake::guests devbitmap::any_working_host_matches_windows",
+    "sake::guests devbitmap::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/gdi32/device.rs rounded",
+    "crates/sake/src/win/gdi32/device.rs mono_brush",
+]
+
+[[guard]]
+replaces = "measured-indices:findfile"
+keeps = "閉じた検索のハンドルの FindClose は ERROR_NOACCESS、根でないディレクトリの検索は . と .. を先に返し、検索の順は NTFS の大文字の表の順 (guest/findfile.golden)"
+tests = [
+    "sake::guests findfile::any_working_host_matches_windows",
+    "sake::guests findfile::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/find.rs find_close",
+    "crates/sake/src/win/kernel32/find.rs matching",
+    "crates/sake/src/win/kernel32/path.rs ntfs_order",
+]
+
+[[guard]]
+replaces = "measured-indices:krkrmisc"
+keeps = "EnumWindows は新しく作ったウィンドウから呼ぶ (guest/krkrmisc.golden の enum.all)"
+tests = [
+    "sake::guests krkrmisc::any_working_host_matches_windows",
+    "sake::guests krkrmisc::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/enumerate.rs next",
+]
+
+[[guard]]
+replaces = "measured-indices:widefiles"
+keeps = "GetFileAttributes は根 (C:\\) の属性を返す (guest/widefiles.golden の attr.root)"
+tests = [
+    "sake::guests widefiles::any_working_host_matches_windows",
+    "sake::guests widefiles::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/folders.rs file_attributes",
+]
+
+[[guard]]
+replaces = "measured-indices:dostime"
+keeps = "FileTimeToDosDateTime は次の 2 秒の境目へ切り上げる (guest/dostime.golden の to.odd・to.before)"
+tests = [
+    "sake::guests dostime::any_working_host_matches_windows",
+    "sake::guests dostime::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/dostime.rs to_dos",
+]
+
+[[guard]]
+replaces = "measured-indices:rescursor"
+keeps = "資源のカーソルの組の一つだけの項目は書いた大きさに関わらず使い、FindResourceA は # に続く十進の数を番号として読み、LoadResource の NULL の HRSRC は ERROR_INVALID_PARAMETER (guest/rescursor.golden・guest/findres.golden)"
+tests = [
+    "sake::guests rescursor::any_working_host_matches_windows",
+    "sake::guests rescursor::the_default_host_matches_windows",
+    "sake::guests findres::any_working_host_matches_windows",
+    "sake::guests findres::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/rescursor.rs image_id",
+    "crates/sake/src/win/user32/rescursor.rs read_name",
+    "crates/sake/src/win/kernel32/findres.rs load_resource",
+]
