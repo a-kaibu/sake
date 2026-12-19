@@ -160,7 +160,7 @@ impl BlockLimit {
     ///
     /// # 契約
     /// - 拒む: 0 か 64 を越えるなら `None` @flux
-    /// - 後: 命令 `count` 個までの上限 @flux @test(every_block_limit_holds_in_every_tier)
+    /// - 後: 命令 `count` 個までの上限 @flux @test(a_block_limit_is_reached_at_its_count) @test(every_block_limit_holds_in_every_tier)
     #[flux_rs::sig(fn(count: usize) -> Option<BlockLimit[count]>)]
     #[must_use]
     pub const fn new(count: usize) -> Option<BlockLimit> {
@@ -170,7 +170,7 @@ impl BlockLimit {
     /// 命令の数の上限。
     ///
     /// # 契約
-    /// - 後: 上限の命令の数 (1 以上 64 以下) @flux @test(every_block_limit_holds_in_every_tier)
+    /// - 後: 上限の命令の数 (1 以上 64 以下) @flux @test(a_block_limit_is_reached_at_its_count) @test(every_block_limit_holds_in_every_tier)
     #[flux_rs::sig(fn(BlockLimit[@n]) -> usize[n])]
     #[must_use]
     pub const fn get(self) -> usize {
@@ -180,7 +180,7 @@ impl BlockLimit {
     /// 命令を `count` 個入れたブロックが上限に届いたか。
     ///
     /// # 契約
-    /// - 後: `count` が上限以上なら `true` @flux @test(every_block_limit_holds_in_every_tier)
+    /// - 後: `count` が上限以上なら `true` @flux @test(a_block_limit_is_reached_at_its_count) @test(every_block_limit_holds_in_every_tier)
     #[flux_rs::sig(fn(BlockLimit[@n], count: usize) -> bool[count >= n])]
     #[must_use]
     pub fn reached(self, count: usize) -> bool {

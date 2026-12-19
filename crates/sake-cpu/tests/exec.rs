@@ -5,7 +5,7 @@
 // 補助の関数も試験の一部として、試験に許した書き方 (unwrap・添字) を使う。
 #[cfg(test)]
 mod contract {
-use sake_cpu::exec::{Access, Bus, Cause, Exit, Gate, MemFault, decode_at, run, step, step_decoded};
+use sake_cpu::exec::{Access, BlockLimit, Bus, Cause, Exit, Gate, MemFault, decode_at, run, step, step_decoded};
 use sake_cpu::inst::Trap;
 use sake_cpu::alu::DivideError;
 use sake_cpu::{Cpu, Reg};
@@ -101,6 +101,19 @@ fn pop_into_memory_addressed_by_esp_uses_the_incremented_esp() {
     step(&mut cpu, &mut ram).unwrap();
     assert_eq!(cpu.reg(Reg::Esp), 0x1FFC);
     assert_eq!(ram.u32_at(0x1FFC), 0xAABB_CCDD);
+}
+
+/// ブロックの命令の数の上限は 1 から 64 までの数を持ち、その数の命令で届く。
+#[test]
+fn a_block_limit_is_reached_at_its_count() {
+    assert_eq!((BlockLimit::new(0), BlockLimit::new(65)), (None, None));
+    assert_eq!((BlockLimit::ONE.get(), BlockLimit::MAX.get()), (1, 64));
+    for count in 1..=64 {
+        let limit = BlockLimit::new(count).unwrap();
+        assert_eq!(limit.get(), count);
+        assert!(!limit.reached(count - 1), "{count} の上限が {} 命令で届いた", count - 1);
+        assert!(limit.reached(count) && limit.reached(count + 1), "{count} の上限が {count} 命令で届かない");
+    }
 }
 
 /// 解読してから実行する道 (区切りを調べる参照実行器) は、step と同じ結果で、命令を読み直さない。今の EIP で

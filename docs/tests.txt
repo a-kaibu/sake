@@ -121,6 +121,7 @@ sake-cpu::decode total::every_three_byte_start_decodes_without_panicking
 sake-cpu::divide property::the_largest_quotient_is_not_an_overflow
 sake-cpu::divide property::unsigned_division_is_exact_in_16_bits
 sake-cpu::divide property::unsigned_division_is_exact_in_32_bits
+sake-cpu::exec contract::a_block_limit_is_reached_at_its_count
 sake-cpu::exec contract::a_decoded_step_matches_the_plain_step
 sake-cpu::exec contract::a_faulting_call_does_not_push_the_return_address
 sake-cpu::exec contract::a_faulting_store_changes_nothing
