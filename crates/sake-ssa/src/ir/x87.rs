@@ -113,47 +113,6 @@ pub struct X87Step {
 }
 
 impl X87Step {
-    /// メモリの相手を読む命令か (読む値を `src` に受け取る)。
-    ///
-    /// # 契約
-    /// - 後: FLD・FILD・算術・比べる命令のメモリの相手と FLDCW なら真 @test(x87_blocks_match_the_reference)
-    #[must_use]
-    pub const fn reads(self) -> bool {
-        match self.op.0 {
-            X87::Load(src) | X87::Arith { src, op: _ } | X87::Compare { src, pops: _, unordered: _ } => !matches!(src, Operand::St(_)),
-            X87::LoadControl(_) => true,
-            X87::Constant(_)
-            | X87::Store { .. }
-            | X87::StorePopQuiet(_)
-            | X87::ArithTo { .. }
-            | X87::CompareFlags { .. }
-            | X87::Test
-            | X87::Examine
-            | X87::Unary(_)
-            | X87::Trig(_)
-            | X87::Math(_)
-            | X87::Scale
-            | X87::Extract
-            | X87::Remainder { .. }
-            | X87::Exchange(_)
-            | X87::Free { .. }
-            | X87::IncrementTop
-            | X87::DecrementTop
-            | X87::MoveIf { .. }
-            | X87::StoreStatus(_)
-            | X87::StoreControl(_)
-            | X87::StoreEnv(..)
-            | X87::LoadEnv(..)
-            | X87::Save(..)
-            | X87::Restore(..)
-            | X87::Init
-            | X87::ClearExceptions
-            | X87::Wait
-            | X87::Nop
-            | X87::Legacy => false,
-        }
-    }
-
     /// メモリへ書く命令か (この作用が `addr` へ書く。命令の最後の作用)。
     ///
     /// # 契約
