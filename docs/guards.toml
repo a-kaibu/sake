@@ -1087,6 +1087,7 @@ keeps = "閉じた検索のハンドルの FindClose は ERROR_NOACCESS、根で
 tests = [
     "sake::guests findfile::any_working_host_matches_windows",
     "sake::guests findfile::the_default_host_matches_windows",
+    "sake::path path::dos_wildcards_match_like_windows",
 ]
 functions = [
     "crates/sake/src/win/kernel32/find.rs find_close",
