@@ -88,28 +88,6 @@ fn job_body(workflow: &str, job: &str) -> String {
         .join("\n")
 }
 
-/// Guest SSA のブロックの実行。
-pub(crate) const EVAL_RS: &str = "crates/sake-ssa/src/eval.rs";
-
-/// ブロックの実行は、書き込みのたびにブロックの命令の範囲との重なりと、呼び出し側の書き換えの
-/// 問い (別名) を確かめ、書き換えたらその命令の後で止まる。`eval` は `eval_watched` を通る。
-pub fn ssa_rewrite(repo: &Repo, report: &mut Report) {
-    let text = repo.text(EVAL_RS).replace("\r\n", "\n");
-    for (needle, why) in [
-        ("    eval_watched(block, cpu, bus, |_| false)", "eval が eval_watched を通らない"),
-        ("changed = changed || overlaps(block, machine.value(addr)?, len) || rewritten(bus);", "書き込みのたびにブロックの命令の書き換えを確かめていない"),
-        ("        if changed {\n            return Ok(Ran { steps: done.saturating_add(1), cpu: now, fault: None, rewritten: true });", "書き換えた命令の後で止まっていない"),
-    ] {
-        if !text.contains(needle) {
-            report.add(EVAL_RS, 1, format!("{why} (自分を書き換えたブロックが古い命令を走らせる)"));
-        }
-    }
-    let performs = text.matches("perform(&machine, bus, &mut sse, &mut wide, effect)").count();
-    if performs != 1 {
-        report.add(EVAL_RS, 1, format!("作用を行う所が {performs} か所ある (eval_watched の一か所だけにする)"));
-    }
-}
-
 /// 命令の読み取り。
 pub(crate) const DECODE_RS: &str = "crates/sake-cpu/src/decode.rs";
 /// Guest SSA への持ち上げ。
@@ -133,14 +111,4 @@ pub fn ssa_atomic(repo: &Repo, report: &mut Report) {
             report.add(path, 1, format!("{why} (並列にしたときに不可分な読み書きが崩れる)"));
         }
     }
-}
-
-/// 書き込みのたびの呼び出し側の書き換えの問いを外す。
-pub(crate) fn unwatched_write(repo: &mut Repo) {
-    repo.edit(EVAL_RS, |text| text.replace(&[" || rewr", "itten(bus)"].concat(), ""));
-}
-
-/// 書き換えた命令の後で止まらない。
-pub(crate) fn no_stop_after_rewrite(repo: &mut Repo) {
-    repo.edit(EVAL_RS, |text| text.replace(&["        if chan", "ged {"].concat(), "        if false {"));
 }

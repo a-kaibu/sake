@@ -5,8 +5,6 @@
 # - 実装の行を文字列で切り出す道具 (accel::body・Report::keeps) を呼んでよいのは、ここにあるファイルだけ。
 # - Pin を型・API の変更・compile-fail の試験・構造の規則・試験の台帳 (docs/guards.toml) へ移したら、行を消す。
 addr16	crates/sake-lint/src/addr16.rs
-alias-safe-loads	crates/sake-lint/src/alias.rs
-all-listed	crates/sake-lint/src/listed.rs
 atom-refs	crates/sake-lint/src/atom_refs.rs
 backing-reclaims	crates/sake-lint/src/reclaim.rs
 bench-hosts	crates/sake-lint/src/evidence.rs
@@ -39,7 +37,6 @@ reused-hosts	crates/sake-lint/src/reuse.rs
 sections-rewait	crates/sake-lint/src/sections.rs
 session-tests	crates/sake-lint/src/session.rs
 ssa-atomic	crates/sake-lint/src/ssa.rs
-ssa-rewrite	crates/sake-lint/src/ssa.rs
 sse-state	crates/sake-lint/src/sse.rs
 sse-tier	crates/sake-lint/src/sse_tier.rs
 synth-chains	crates/sake-lint/src/evidence.rs

@@ -458,3 +458,27 @@ tests = [
     "sake::guests dibcaps::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_dibcaps_scenario_translated_matches_windows",
 ]
+
+[[guard]]
+replaces = "all-listed"
+keeps = "sake-ssa の Bin::ALL・Un::ALL・Wide::ALL・Unlifted::ALL はマクロ listed! が列挙の種類から作り、手で書いた一覧は sake-lint の ssa-listed (Structure) が拒む。SMT と評価の試験と持ち上げない命令の台帳はその一覧を回す"
+tests = [
+    "sake-ssa::ssa smt::smt_operations_mean_what_eval_computes",
+    "sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it",
+]
+
+[[guard]]
+replaces = "alias-safe-loads"
+keeps = "重複ロードの削減は書き込みを越えて前の読み出しを使わず (別名の頁は同じ実体を書く)、翻訳の検証のメモリの模型は仮想の頁から実体の頁への任意の対応を置き、読み出しはその対応を通す"
+tests = [
+    "sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load",
+    "sake-ssa::ssa alias::the_memory_model_finds_a_load_forwarded_across_an_aliased_store",
+]
+
+[[guard]]
+replaces = "ssa-rewrite"
+keeps = "Guest SSA のブロックの実行は、書き込みのたびに命令の範囲との重なりと呼び出し側の書き換えの問い (別名) を確かめ、書き換えたらその命令の後で止まる"
+tests = [
+    "sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write",
+    "sake-ssa::ssa rewrite::a_write_through_an_alias_is_seen_by_the_watch",
+]

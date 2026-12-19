@@ -28,6 +28,21 @@ extern crate flux_core;
 
 extern crate alloc;
 
+/// 列挙と、その全ての種類を書いた順に一度ずつ並べた `ALL` を一緒に作る。`ALL` は SMT と評価の試験、無作為な
+/// ブロックの生成、持ち上げない命令の台帳が回す一覧で、種類を足せば一覧にも並ぶので、一覧への足し忘れや
+/// 別の種類の二度書きは書けない。
+macro_rules! listed {
+    ($(#[$meta:meta])* pub enum $name:ident { $($(#[$doc:meta])* $variant:ident,)* }) => {
+        $(#[$meta])*
+        pub enum $name { $($(#[$doc])* $variant,)* }
+
+        impl $name {
+            /// 全ての種類 (列挙に書いた順、一度ずつ)。
+            pub const ALL: [$name; [$(stringify!($variant)),*].len()] = [$($name::$variant),*];
+        }
+    };
+}
+
 mod build;
 pub mod dedupe;
 pub mod demand;

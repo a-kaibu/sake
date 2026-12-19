@@ -50,5 +50,5 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Structure,
     about: "入れ子の Cargo.lock (checks/*・fuzz) はワークスペースの crate の依存をワークスペースの Cargo.lock と同じだけ持つ (--locked の検査が CI で初めて落ちない)",
     check: nested_locks,
-    breaks: &[|repo| repo.edit("checks/x86-oracle/Cargo.lock", |text| text.replacen("[[package]]\nname = \"sake-guestmem\"\nversion = \"0.1.0\"\ndependencies = [\n \"sake-cpu\",\n]\n\n", "", 1))],
+    breaks: &[|repo| repo.edit("checks/x86-oracle/Cargo.lock", |text| text.replacen("[[package]]\nname = \"sake-guestmem\"\nversion = \"0.1.0\"\ndependencies = [\n \"flux-rs\",\n \"sake-cpu\",\n]\n\n", "", 1))],
 };

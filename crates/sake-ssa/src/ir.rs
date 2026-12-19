@@ -39,6 +39,7 @@ pub enum Input {
     GsBase,
 }
 
+listed! {
 /// 32 ビットの二項演算。シフトの量は下位 5 ビット。比較は 0 か 1。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Bin {
@@ -71,11 +72,9 @@ pub enum Bin {
     /// 符号なしの 64 ビットの積の上位 32 ビット。
     MulHighU,
 }
+}
 
 impl Bin {
-    /// 全ての演算。
-    pub const ALL: [Bin; 14] = [Bin::Add, Bin::Sub, Bin::And, Bin::Or, Bin::Xor, Bin::Shl, Bin::Shr, Bin::Sar, Bin::Eq, Bin::Ult, Bin::Slt, Bin::Mul, Bin::MulHigh, Bin::MulHighU];
-
     /// 値。
     ///
     /// # 契約
@@ -113,6 +112,7 @@ impl Bin {
     }
 }
 
+listed! {
 /// 単項演算 (32 ビット)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Un {
@@ -121,11 +121,9 @@ pub enum Un {
     /// 上から続く 0 のビットの数 (0 なら 32)。
     Clz,
 }
+}
 
 impl Un {
-    /// 全ての演算。
-    pub const ALL: [Un; 2] = [Un::Ctz, Un::Clz];
-
     /// 値。
     ///
     /// # 契約
@@ -139,6 +137,7 @@ impl Un {
     }
 }
 
+listed! {
 /// 64 ビットを 32 ビットで割る演算 (`hi:lo` を `divisor` で割る。DIV・IDIV の 32 ビットの形)。割り算が
 /// #DE になる入力 ([`sake_cpu::alu::div`]・[`sake_cpu::alu::idiv`] の誤り) では商と余りは 0、溢れの判定は
 /// 0 で割るときは 0 (0 で割ることは `divisor == 0` で別に問う)。
@@ -157,11 +156,9 @@ pub enum Wide {
     /// 符号つきの商が 32 ビットに収まらなければ 1 (除数が 0 なら 0)。
     OverS,
 }
+}
 
 impl Wide {
-    /// 全ての演算。
-    pub const ALL: [Wide; 6] = [Wide::DivU, Wide::RemU, Wide::DivS, Wide::RemS, Wide::OverU, Wide::OverS];
-
     /// 値。
     ///
     /// # 契約

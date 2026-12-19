@@ -17,6 +17,7 @@ pub enum Support {
     Stops(Unlifted),
 }
 
+listed! {
 /// 持ち上げない命令の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Unlifted {
@@ -47,23 +48,6 @@ pub enum Unlifted {
     /// CPUID (CPU の機能の表は参照実行器が持つ)。
     Cpuid,
 }
-
-impl Unlifted {
-    /// 全ての種類 (台帳の行の順)。
-    pub const ALL: [Unlifted; 12] = [
-        Unlifted::Rotate,
-        Unlifted::DoubleShift,
-        Unlifted::Bit,
-        Unlifted::Xadd,
-        Unlifted::Cmpxchg,
-        Unlifted::PushPopAll,
-        Unlifted::PushPopFlags,
-        Unlifted::Str,
-        Unlifted::Trap,
-        Unlifted::X87,
-        Unlifted::Sse,
-        Unlifted::Cpuid,
-    ];
 }
 
 /// 命令 `op` の扱い。

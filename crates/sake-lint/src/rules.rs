@@ -199,12 +199,6 @@ pub const RULES: &[Rule] = &[
         breaks: &[|repo| repo.edit(lints::ORACLE_RS, |text| text.replace(&["pub unsafe", " fn run("].concat(), "pub fn run("))],
     },
     Rule {
-        id: "ssa-rewrite", kind: crate::Kind::Pin,
-        about: "Guest SSA のブロックの実行は、自分の命令を (別名からも) 書き換えたらその命令の後で止まる",
-        check: ssa::ssa_rewrite,
-        breaks: &[ssa::unwatched_write, ssa::no_stop_after_rewrite],
-    },
-    Rule {
         id: "ssa-ledger", kind: crate::Kind::Ledger,
         about: "Guest SSA が持ち上げない命令の種類は、どれも台帳 docs/ssa-ops.toml に理由・予定の段・確かめる試験と一緒に並ぶ",
         check: ssa_ops::ssa_ledger,
@@ -280,7 +274,6 @@ pub const RULES: &[Rule] = &[
     crate::tls::RULE,
     crate::license::RULE,
     crate::sections::RULE,
-    crate::alias::RULE,
     crate::reuse::RULE,
     crate::x87::RULE,
     crate::x87::OPCODE_RULE, crate::sse::RULE,

@@ -33,7 +33,6 @@ mod jit;
 mod ledger;
 mod lifetime;
 mod link;
-mod alias;
 mod reuse;
 mod divisions;
 mod sse_tier;
