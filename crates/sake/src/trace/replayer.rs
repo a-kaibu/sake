@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, FrameKey, IoKey, Polled, SoundKey};
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -112,7 +112,7 @@ impl Replayer {
     }
 }
 
-impl Storage for Replayer {
+impl Namespace for Replayer {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 次の記録が同じ道筋と開き方の `Open` でなければ `Failed` (食い違いを覚える)。記録した失敗はそのまま返す @test(a_changed_answer_is_found)
@@ -156,7 +156,9 @@ impl Storage for Replayer {
     fn close(&mut self, file: FileToken) {
         self.take(|| format!("close {file:?}"), |event| matches!(event, Event::Close { file: f } if *f == file));
     }
+}
 
+impl Transfers for Replayer {
     /// # 契約
     /// - 前: なし
     /// - 後: 次の記録が同じ要求・転送・時刻の `Submit` なら位置を進め、記録の要求の識別と受けた要求の ID の対応を (初めてなら) 覚える。違えば食い違いを覚えて何も覚えない @test(any_recorded_run_replays_the_same)

@@ -25,8 +25,15 @@ pub struct Env<'a> {
     backings: &'a mut Backings,
     /// メモリの内容を置く領域 (実行器が作り、実行統括が持つ)。互換層は直に読み書きしない。
     region: &'a mut dyn Region,
-    /// 記憶域と時計。
-    pub host: &'a mut dyn crate::host::Services,
+    /// ホストのその場で答える部分 (記憶域の名前空間と時計)。読み書きは kome の I/O 要求 ([`Env::send`]) を通し、
+    /// 転送は実行統括だけが始めるので、ここからは型の上で呼べない。
+    ///
+    /// ```compile_fail,E0599
+    /// fn bypass(env: &mut sake::win::Env<'_>, ticket: sake::host::Ticket, transfer: sake::host::Transfer, now: kome::Instant) {
+    ///     env.host.submit(ticket, transfer, now);
+    /// }
+    /// ```
+    pub host: &'a mut dyn crate::host::Immediate,
     /// まだホストへ出していない要求の中身。互換層は [`Env::send`] で足すだけ。
     outgoing: &'a mut BTreeMap<IoId, Outgoing>,
     /// まだホストへ渡していない出力 (音と画面)。
@@ -44,7 +51,7 @@ impl<'a> Env<'a> {
         kernel: &'a mut Kernel,
         backings: &'a mut Backings,
         region: &'a mut dyn Region,
-        host: &'a mut dyn crate::host::Services,
+        host: &'a mut dyn crate::host::Immediate,
         outgoing: &'a mut BTreeMap<IoId, Outgoing>,
         outputs: &'a mut Vec<crate::host::Output>,
     ) -> Env<'a> {

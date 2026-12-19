@@ -5,28 +5,28 @@
 
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
-use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Storage, StorageError, Stream, Ticket, Transfer, WallClock};
+use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock};
 
 /// ホストの境界の数。欄を足したら [`Crossings::rows`] にも並べる (分けて読むので、並べ忘れるとビルドが通らない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Crossings {
-    /// `Storage::open`
+    /// `Namespace::open`
     pub open: u64,
-    /// `Storage::change`
+    /// `Namespace::change`
     pub change: u64,
-    /// `Storage::list`
+    /// `Namespace::list`
     pub list: u64,
-    /// `Storage::close`
+    /// `Namespace::close`
     pub close: u64,
-    /// `Storage::submit`
+    /// `Transfers::submit`
     pub submit: u64,
-    /// `Storage::cancel`
+    /// `Transfers::cancel`
     pub cancel: u64,
-    /// `Storage::poll` (終端が無くても数える)
+    /// `Transfers::poll` (終端が無くても数える)
     pub poll: u64,
-    /// `Storage::next_ready`
+    /// `Transfers::next_ready`
     pub next_ready: u64,
-    /// `Storage::await_ready`
+    /// `Transfers::await_ready`
     pub await_ready: u64,
     /// `Clock::now`
     pub now: u64,
@@ -144,7 +144,7 @@ impl<H> Tally<H> {
     }
 }
 
-impl<H: Storage> Storage for Tally<H> {
+impl<H: Namespace> Namespace for Tally<H> {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         bump(&mut self.crossings.open);
         self.inner.open(path, how)
@@ -164,7 +164,9 @@ impl<H: Storage> Storage for Tally<H> {
         bump(&mut self.crossings.close);
         self.inner.close(file);
     }
+}
 
+impl<H: Transfers> Transfers for Tally<H> {
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
         bump(&mut self.crossings.submit);
         match &transfer {

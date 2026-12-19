@@ -255,7 +255,7 @@ fn split_filter(repo: &mut Repo) {
 
 /// 自己試験: 偽の記憶域の一覧で子の道筋を ..= の範囲で切る。
 fn inclusive_get(repo: &mut Repo) {
-    repo.edit("crates/sake-host-fake/src/lib.rs", |text| text.replacen(".get(..depth.saturating_add(1))", ".get(..=depth)", 1));
+    repo.edit("crates/sake-host-fake/src/namespace.rs", |text| text.replacen(".get(..depth.saturating_add(1))", ".get(..=depth)", 1));
 }
 
 /// 自己試験: 作業の領域の 4 語を配列の形で分ける。

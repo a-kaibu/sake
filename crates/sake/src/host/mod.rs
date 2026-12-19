@@ -102,7 +102,7 @@ pub enum Change {
     RemoveFile,
 }
 
-/// ディレクトリの中の一つ ([`Storage::list`])。
+/// ディレクトリの中の一つ ([`Namespace::list`])。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Listed {
     /// 名前 (記憶域に置かれた綴りのまま)。
@@ -327,8 +327,12 @@ pub struct Finished {
     pub data: Vec<u8>,
 }
 
-/// 記憶域。
-pub trait Storage {
+/// 記憶域の名前空間: 開く・閉じる・作る・消す・並べる。ホストはその場で答える。
+///
+/// 中身を運ぶ読み書き ([`Transfers`]) と違い、名前空間の操作はデータを運ばないので、ブラウザのホストでも
+/// 手元に持つファイルの一覧 (名前・種類・長さ) から同期で答えられる。互換層 ([`crate::win`]) はホストを
+/// [`Immediate`] (名前空間と時計) としてだけ借り、読み書きは kome の I/O 要求を通す ([`Transfers`] は実行統括だけが呼ぶ)。
+pub trait Namespace {
     /// ファイルを開く。
     ///
     /// # 契約
@@ -360,21 +364,25 @@ pub trait Storage {
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: ファイルを閉じる。未完了の要求が残っていてもよく、その終端は後で [`Storage::poll`] が返す
+    /// - 後: ファイルを閉じる。未完了の要求が残っていてもよく、その終端は後で [`Transfers::poll`] が返す
     /// - 変える: self
     fn close(&mut self, file: FileToken);
-    /// 要求を始める。結果は [`Storage::poll`] で返す。
+}
+
+/// 記憶域の読み書き: kome の I/O 要求の転送を始め、取り消し、終端を受け取る。実行統括 ([`crate::run`]) だけが呼ぶ。
+pub trait Transfers {
+    /// 要求を始める。結果は [`Transfers::poll`] で返す。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 要求を始める。終端は後で [`Storage::poll`] が一度だけ返す。書き込みはホストのファイルを変えうる
+    /// - 後: 要求を始める。終端は後で [`Transfers::poll`] が一度だけ返す。書き込みはホストのファイルを変えうる
     /// - 変える: self, 外のファイル
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant);
-    /// 取消を求める。取消の完了ではない。結果は [`Storage::poll`] で返す。
+    /// 取消を求める。取消の完了ではない。結果は [`Transfers::poll`] で返す。
     ///
     /// # 契約
     /// - 前: なし
-    /// - 後: 取消を求める。取消の完了ではなく、終端は後で [`Storage::poll`] が返す
+    /// - 後: 取消を求める。取消の完了ではなく、終端は後で [`Transfers::poll`] が返す
     /// - 変える: self
     fn cancel(&mut self, io: IoId, now: Instant);
     /// `now` までに終端した要求を一つ取り出す。
@@ -402,7 +410,12 @@ pub trait Storage {
     fn await_ready(&mut self, until: Option<Instant>);
 }
 
-/// 待っている要求がいつ終端するか ([`Storage::next_ready`])。
+/// 記憶域の全体 (名前空間と読み書き)。
+pub trait Storage: Namespace + Transfers {}
+
+impl<T: Namespace + Transfers + ?Sized> Storage for T {}
+
+/// 待っている要求がいつ終端するか ([`Transfers::next_ready`])。
 ///
 /// 終端の時刻の分からない要求 (実ホストの非同期の読み出し) を、要求が無いこととも、今終端することとも区別する。
 /// 前者と取り違えると実行は待つ出来事が無いとして止まり、後者と取り違えると時計を進めずに回り続ける。
@@ -411,7 +424,7 @@ pub trait Storage {
 pub enum Ready {
     /// 待っている要求が無い。
     Idle,
-    /// 待っている要求があるが、終端の時刻が分からない ([`Storage::await_ready`] で終端を待つ)。
+    /// 待っている要求があるが、終端の時刻が分からない ([`Transfers::await_ready`] で終端を待つ)。
     Pending,
     /// この時刻に要求が終端する (過ぎていれば既に終端している)。
     At(Instant),
@@ -635,6 +648,12 @@ pub trait Host: Storage + Clock + Console + Control + Speaker + Screen + Input {
 
 /// 互換層が一度の処理の中で使うホストの機能: 記憶域と時計 ([`crate::win::Env`] の `host`)。
 pub trait Services: Storage + Clock {}
+
+/// ホストがその場で答える部分 (記憶域の名前空間と時計)。互換層の [`crate::win::Env`] が借りるのはこれだけで、
+/// 読み書きの転送 ([`Transfers`]) は型の上で呼べない。
+pub trait Immediate: Namespace + Clock {}
+
+impl<T: Namespace + Clock + ?Sized> Immediate for T {}
 
 impl<T: Storage + Clock> Services for T {}
 

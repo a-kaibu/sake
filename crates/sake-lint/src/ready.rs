@@ -1,6 +1,6 @@
 //! 要求の終端の時刻の分からない状態を、要求が無いこととも今終端することとも混ぜない (レビュー ada52fb7 §5b)。
 //!
-//! `Storage::next_ready` は 3 状態 (`Ready::Idle` / `Ready::Pending` / `Ready::At`) を返す。`Pending` を `Idle` と
+//! `Transfers::next_ready` は 3 状態 (`Ready::Idle` / `Ready::Pending` / `Ready::At`) を返す。`Pending` を `Idle` と
 //! 同じに扱うと、実行は待つ出来事が無いとして止まり (Hung)、答えを捨てるか時刻 0 に読み替えると、時計を進めずに
 //! 回り続ける。ここでは:
 //! - `Ready` に `#[must_use]` が付いている (答えを捨てる文はコンパイラが警告する)。

@@ -1,4 +1,4 @@
-//! 実行時 (crates/sake/src) はホストの境界 (Storage・Clock・Console・Control・Speaker・Screen・Input) を
+//! 実行時 (crates/sake/src) はホストの境界 (Namespace・Transfers・Clock・Console・Control・Speaker・Screen・Input) を
 //! 定めるだけで、OS のホストも偽のホストも持たない (構造レビュー 86fb192 の段階 3-3)。
 //!
 //! OS のホストは sake-host-native、試験の偽のホストは sake-host-fake にある。実行時の中でホストを実装して
@@ -8,7 +8,7 @@
 use crate::{Repo, Report, Rule};
 
 /// ホストの境界の trait。
-const TRAITS: [&str; 9] = ["Storage", "Clock", "Console", "Control", "Speaker", "Screen", "Input", "Host", "Services"];
+const TRAITS: [&str; 12] = ["Storage", "Namespace", "Transfers", "Clock", "Console", "Control", "Speaker", "Screen", "Input", "Host", "Services", "Immediate"];
 /// 実行時の中でホストを実装してよいファイル。
 const ALLOWED: [&str; 5] = [
     "crates/sake/src/host/borrow.rs",
@@ -50,6 +50,7 @@ pub(crate) const RULE: Rule = Rule {
     breaks: &[
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
         |repo| repo.append("crates/sake/src/run.rs", "impl<'a> crate::host::Storage for Disk<'a> {\n}"),
+        |repo| repo.append("crates/sake/src/run/io.rs", "impl crate::host::Transfers for Disk {\n}"),
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),
     ],
 };

@@ -3,9 +3,9 @@
 
 use kome::{Instant, InstanceId, IoId};
 
-use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Screen, Sound, Speaker, Storage, StorageError, Stream, Ticket, Transfer};
+use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
-impl<T: Storage + ?Sized> Storage for &mut T {
+impl<T: Namespace + ?Sized> Namespace for &mut T {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         (**self).open(path, how)
     }
@@ -21,7 +21,9 @@ impl<T: Storage + ?Sized> Storage for &mut T {
     fn close(&mut self, file: FileToken) {
         (**self).close(file);
     }
+}
 
+impl<T: Transfers + ?Sized> Transfers for &mut T {
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
         (**self).submit(ticket, transfer, now);
     }

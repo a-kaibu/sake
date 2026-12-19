@@ -8,14 +8,14 @@ mod files {
 
     use kome::{Instant, IoId};
     use proptest::prelude::*;
-    use sake::host::{Change, FileToken, Finished, HostPath, Listed, OpenHow, Opened, Ready, Storage, StorageError, Ticket, Transfer};
+    use sake::host::{Change, FileToken, Finished, HostPath, Listed, OpenHow, Opened, Ready, Namespace, Transfers, StorageError, Ticket, Transfer};
     use sake::svc::files::{FileKey, Files, Share};
 
     /// 閉じたファイルを順に覚えるだけの記憶域。
     #[derive(Default)]
     struct Closes(Vec<FileToken>);
 
-    impl Storage for Closes {
+    impl Namespace for Closes {
         fn open(&mut self, _: &HostPath, _: OpenHow) -> Result<Opened, StorageError> {
             Err(StorageError::NotFound)
         }
@@ -28,6 +28,9 @@ mod files {
         fn close(&mut self, file: FileToken) {
             self.0.push(file);
         }
+    }
+
+    impl Transfers for Closes {
         fn submit(&mut self, _: Ticket, _: Transfer, _: Instant) {}
         fn cancel(&mut self, _: IoId, _: Instant) {}
         fn poll(&mut self, _: Instant) -> Option<Finished> {
@@ -37,6 +40,7 @@ mod files {
             Ready::Idle
         }
         fn await_ready(&mut self, _: Option<Instant>) {}
+    
     }
 
     #[derive(Clone, Debug)]

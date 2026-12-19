@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::host::{FileToken, HostPath, Storage};
+use crate::host::{FileToken, HostPath, Namespace};
 
 /// 開いているファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -205,7 +205,7 @@ impl Files {
     /// - 後: 表にあれば未完了の要求を一つ減らし、位置を進め、書き込みなら道筋の長さを位置まで伸ばす。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, storage
     /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
-    pub fn end(&mut self, key: FileKey, advance: u64, wrote: bool, storage: &mut dyn Storage) {
+    pub fn end(&mut self, key: FileKey, advance: u64, wrote: bool, storage: &mut dyn Namespace) {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
         file.advance(advance);
@@ -221,7 +221,7 @@ impl Files {
     /// - 前: なし
     /// - 後: ゲストが閉じた印を付け、未完了の要求が無ければ表から外してホストで閉じる。同じ道筋が他に無ければその長さを忘れる @test(open_files_follow_the_model)
     /// - 変える: self.lengths, self.open, storage
-    pub fn close(&mut self, key: FileKey, storage: &mut dyn Storage) {
+    pub fn close(&mut self, key: FileKey, storage: &mut dyn Namespace) {
         if let Some(file) = self.open.get_mut(&key) {
             file.held = false;
         }
@@ -235,7 +235,7 @@ impl Files {
     /// - 後: 鍵の順に全てのファイルをホストで閉じ、表を空にする (未完了の要求があっても) @test(open_files_follow_the_model)
     /// - 変える: self.open, storage
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
-    pub fn close_all(&mut self, storage: &mut dyn Storage) {
+    pub fn close_all(&mut self, storage: &mut dyn Namespace) {
         for file in std::mem::take(&mut self.open).into_values() {
             storage.close(file.token);
         }
@@ -265,7 +265,7 @@ impl Files {
     /// - 前: なし
     /// - 後: 閉じられて未完了の要求が無ければ表から外してホストで閉じ、同じ道筋が他に無ければ長さを忘れる。他は何もしない
     /// - 変える: self.lengths, self.open, storage
-    fn sweep(&mut self, key: FileKey, storage: &mut dyn Storage) {
+    fn sweep(&mut self, key: FileKey, storage: &mut dyn Namespace) {
         if self.open.get(&key).is_some_and(|file| !file.held && file.in_flight == 0)
             && let Some(file) = self.open.remove(&key)
         {

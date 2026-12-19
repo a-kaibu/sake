@@ -12,7 +12,7 @@ use kome::{Instant, InstanceId, IoId, IoOutcome};
 use super::recorder::ticket_key;
 use super::{Event, IoKey, Polled};
 use crate::guest::host_len;
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Pending, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// 縮め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,7 +196,7 @@ impl Scripted {
     }
 }
 
-impl Storage for Scripted {
+impl Namespace for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 記録に無い開き方なら `Failed` (食い違いを覚える)。記録した失敗はそのまま返す
@@ -253,7 +253,9 @@ impl Storage for Scripted {
     /// - 後: 何もしない (閉じることは再生の入力に関わらない) @test(any_recorded_run_replays_the_same)
     /// - 変える: なし
     fn close(&mut self, _file: FileToken) {}
+}
 
+impl Transfers for Scripted {
     /// # 契約
     /// - 前: なし
     /// - 後: 食い違いがまだ無く記録に答えがあれば、その終端を取り出す列の終わりへ足す。無ければ食い違いを覚える @test(any_recorded_run_replays_the_same)

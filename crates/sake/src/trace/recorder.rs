@@ -3,7 +3,7 @@
 use kome::{Instant, InstanceId, IoId};
 
 use super::{Event, FrameKey, IoKey, Polled, SoundKey, TicketKey};
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Storage, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 
 /// やり取りを記録するホスト。応答は包んだホストのものをそのまま返す。
 #[derive(Debug)]
@@ -41,7 +41,7 @@ pub(super) const fn ticket_key(ticket: Ticket) -> TicketKey {
     TicketKey { io: IoKey::of(ticket.io), part: ticket.part }
 }
 
-impl<H: Storage> Storage for Recorder<H> {
+impl<H: Namespace> Namespace for Recorder<H> {
     /// # 契約
     /// - 前: なし
     /// - 拒む: 包んだホストの失敗をそのまま返す
@@ -86,7 +86,9 @@ impl<H: Storage> Storage for Recorder<H> {
         self.host.close(file);
         self.events.push(Event::Close { file });
     }
+}
 
+impl<H: Transfers> Transfers for Recorder<H> {
     /// # 契約
     /// - 前: なし
     /// - 後: 要求を、包んだホストへ渡す前に `Submit` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
