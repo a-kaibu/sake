@@ -13,7 +13,7 @@ mod scenario;
 mod mmtimer {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake_testkit::{MMTIMER, MMTIMER_EXIT, MMTIMER_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {

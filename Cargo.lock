@@ -420,6 +420,7 @@ dependencies = [
  "sake-crt",
  "sake-guestmem",
  "sake-harness",
+ "sake-host-fake",
  "sake-jit",
  "sake-meter",
  "sake-testkit",
@@ -437,6 +438,7 @@ dependencies = [
  "sake",
  "sake-census",
  "sake-harness",
+ "sake-host-fake",
  "sake-jit",
  "sake-meter",
  "sake-prof",
@@ -505,6 +507,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-host-fake"
+version = "0.1.0"
+dependencies = [
+ "kome",
+ "sake",
+]
+
+[[package]]
 name = "sake-host-native"
 version = "0.1.0"
 dependencies = [
@@ -513,6 +523,7 @@ dependencies = [
  "proptest",
  "sake",
  "sake-harness",
+ "sake-host-fake",
  "sake-meter",
 ]
 

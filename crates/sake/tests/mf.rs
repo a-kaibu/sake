@@ -13,7 +13,7 @@ mod scenario;
 mod mf {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake_testkit as kit;
 
     /// (ゲスト、golden、終了コード)。立てる例外の順位の高い順。

@@ -15,7 +15,7 @@
 #   アロケータなど) だけ。
 #
 # 状態は値として引数で渡し、副作用は sake::host の trait (Storage・Clock・Console・Control・
-# Speaker・Screen・Input) で注入する。試験は偽のホスト (host::fake) を渡して並べて走らせる。
+# Speaker・Screen・Input) で注入する。試験は偽のホスト (sake-host-fake) を渡して並べて走らせる。
 #
 # 新しい crate は、ここへ足してから作る。
 
@@ -54,6 +54,16 @@ about = "Windows Personality、ローダ、実行統括、ホストの境界"
 dependencies = ["kome", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sha2"]
 unsafe = false
 host_io = ["build.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-host-fake]
+about = "制御できるホスト: 時刻は仮想で、完了の遅れ・部分結果・失敗・取消の扱い・重複通知を指定できる。試験と数のゲートが渡す"
+dependencies = ["kome", "sake"]
+unsafe = false
+host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
@@ -181,7 +191,7 @@ process_globals = ["src/alloc.rs"]
 
 [component.sake-bench]
 about = "性能を数で守るゲート (`sake bench` のコマンド): 試験のゲストを偽のホストで動かし、命令・確保・翻訳・参照実行器へ落ちた理由・ホストの境界・段の回数を docs/perf-counts.tsv と照らす"
-dependencies = ["kome", "sake", "sake-harness", "sake-jit", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi"]
+dependencies = ["kome", "sake", "sake-harness", "sake-host-fake", "sake-jit", "sake-meter", "sake-census", "sake-prof", "sake-ssa", "sake-testkit", "sake-wasm", "sake-wasmi"]
 unsafe = false
 host_io = ["src/command.rs"]
 io_paths = []

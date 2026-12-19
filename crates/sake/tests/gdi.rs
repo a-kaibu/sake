@@ -8,7 +8,7 @@
 mod gdi {
     use proptest::prelude::*;
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake::win::gdi32::surface::{Area, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};

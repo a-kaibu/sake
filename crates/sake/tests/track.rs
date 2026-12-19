@@ -13,7 +13,7 @@ mod scenario;
 mod track {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake_testkit::{TRACK, TRACK_EXIT, TRACK_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {

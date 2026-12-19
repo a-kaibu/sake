@@ -12,7 +12,7 @@ use kome::{Duration, Limits};
 use proptest::prelude::*;
 use sake::end::{Detail, End, Exception};
 use sake::host::StorageError;
-use sake::host::fake::{Behavior, CancelPolicy, FakeHost};
+use sake_host_fake::{Behavior, CancelPolicy, FakeHost};
 use sake::run::{Options, Outcome, run};
 use sake::win::error::STATUS_ACCESS_VIOLATION;
 use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};

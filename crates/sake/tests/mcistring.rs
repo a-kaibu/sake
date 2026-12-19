@@ -15,7 +15,7 @@ mod mcistring {
     use proptest::prelude::*;
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, WinmmCase};
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::synth::{Arg, Call, Dll, program};
     use sake_testkit::{MCISTRING, MCISTRING_EXIT, MCISTRING_GOLDEN};

@@ -1,4 +1,4 @@
-//! 制御できるホスト (`host::fake::FakeHost`) を、ファイルの表・出力・音・画面・入力・時計の模型と比べる。
+//! 制御できるホスト (sake-host-fake の `FakeHost`) を、ファイルの表・出力・音・画面・入力・時計の模型と比べる。
 //! 記憶域は ASCII の大文字と小文字を区別せずに探し、開き方の規則は実ホストと同じ。出力・音・画面は
 //! 受けた順に残り、入力は届く時刻の順 (同じ時刻なら足した順) に渡し、時計は命令の数と眠りで進む。
 
@@ -12,7 +12,7 @@ mod fake_host {
     use kome::{Duration, Instant, InstanceId};
     use proptest::prelude::*;
     use super::storage::creates;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Clock, Console, Ready, Control, Create, FileToken, Frame, HostPath, Input, InputEvent, OpenHow, Output, Screen, Sound, SoundFormat, SoundStream, Speaker, Storage, StorageError, Stream};
 
     /// 置く名前 (大文字と小文字を変えて使う)。`d/b` があるので `d` はディレクトリ。

@@ -13,7 +13,7 @@ mod scenario;
 mod heap {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake_testkit::{HEAP, HEAP_EXIT, HEAP_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {

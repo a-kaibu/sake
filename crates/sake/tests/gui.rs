@@ -20,7 +20,7 @@ mod gui {
     use proptest::prelude::*;
     use super::gui_events::event;
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Frame, Sound, SoundFormat};
     use sake::run::{Options, Reference, Speakers, run};
     use sake::trace::{self, text};

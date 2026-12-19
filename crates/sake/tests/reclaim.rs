@@ -9,7 +9,7 @@ use kome::{Budget, Duration, Limits};
 use proptest::prelude::*;
 use sake::end::End;
 use sake::host::{Sound, SoundStream, StorageError};
-use sake::host::fake::{Behavior, CancelPolicy, FakeHost};
+use sake_host_fake::{Behavior, CancelPolicy, FakeHost};
 use sake::run::{Options, Reference, run};
 use sake::session::{Advanced, Flow, Session, Slice, Started, Wait};
 use sake::trace::{self, Event};

@@ -5,7 +5,7 @@
 
 use proptest::prelude::*;
 use sake::end::End;
-use sake::host::fake::{Behavior, FakeHost};
+use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome, run};
 use sake_testkit::synth::{Arg, Call, Dll, Name, from_bytes, program};
 use sake::win::api::module;

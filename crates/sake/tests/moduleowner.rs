@@ -1,7 +1,7 @@
 //! Windows 実測のモジュール検索 (アドレスで引き、参照数を変えない)。実物の EXE と DLL を読み込む。
 
 use sake::end::End;
-use sake::host::fake::{Behavior, FakeHost};
+use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Arguments, Library, Options, Program, Reference, run_program};
 use sake_testkit::{CAPTURE_OWNER_IMAGE, MODULEOWNER, MODULEOWNER_GOLDEN};
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};

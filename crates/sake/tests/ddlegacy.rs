@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod ddlegacy {
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::{DDLEGACY, DDLEGACY_EXIT, DDLEGACY_GOLDEN};
 

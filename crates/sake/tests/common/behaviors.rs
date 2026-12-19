@@ -3,7 +3,7 @@
 use kome::Duration;
 use proptest::prelude::*;
 use sake::host::WallClock;
-use sake::host::fake::{Behavior, CancelPolicy, Timing};
+use sake_host_fake::{Behavior, CancelPolicy, Timing};
 
 /// どの遅れ・終端の時刻を前もって答えるか・転送の長さ・重複・実行の速さ・取り消しへの応じ方・壁時計 (1970 年から 2038 年 1 月 (32 ビットの
 /// time_t で表せる範囲)、UTC から -14 時間から +12 時間の地方時) でも、失敗しない振る舞い。

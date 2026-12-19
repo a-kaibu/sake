@@ -10,7 +10,7 @@ mod translate;
 mod translated_api {
     use super::translate::same;
     use sake::end::End;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake::run::{CodePage, Options};
     use sake_wasm::dispatch::Limits as CacheLimits;
 

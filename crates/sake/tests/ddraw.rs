@@ -8,7 +8,7 @@
 mod ddraw {
     use proptest::prelude::*;
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake::win::ddraw::blit::{Format, Plane, Rect, Transfer, copy, fill, has_high_bits, scale_index};
     use sake_testkit::{DDRAW, DDRAW_EXIT, DDRAW_GOLDEN};

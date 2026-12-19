@@ -6,7 +6,7 @@
 //! 返すだけで、実時間を読まない)。
 
 use sake::end::End;
-use sake::host::fake::{Behavior, FakeHost};
+use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Executor, Metered, Options, Outcome, Program, Reference, run_program};
 use sake_meter::event::Gauge;
 use sake_meter::experience::{Experience, Spread};

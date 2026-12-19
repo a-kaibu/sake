@@ -11,7 +11,7 @@ mod vmfail {
     use std::rc::Rc;
 
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::mem::Memory;
     use sake::run::{CodePage, Executor, Options, Reference, run_program};
     use sake_cpu::Cpu;

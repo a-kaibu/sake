@@ -14,7 +14,7 @@ mod scenario;
 mod printf {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake_testkit::{PRINTF, PRINTF_EXIT, PRINTF_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {

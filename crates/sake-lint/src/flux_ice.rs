@@ -20,9 +20,9 @@
 //!   「impossible case reached」で止まった (測った誤りの一つを選ぶ、ctype.rs)。for 文で書く。
 //! - 文字列を split で分けた繰り返しに閉包の filter を続ける
 //!   (`path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()`): 同じく projections.rs が
-//!   「impossible case reached」で止まった (偽の記憶域の道筋、host/fake.rs)。for 文で集める。
+//!   「impossible case reached」で止まった (偽の記憶域の道筋、sake-host-fake)。for 文で集める。
 //! - スライスの `get` に `..=` の範囲を渡す (`parts.get(..=depth)`): Flux が「associated refinement `in_bounds` is
-//!   missing from implementation」で止まった (偽の記憶域の一覧、host/fake.rs)。`..depth.saturating_add(1)` で渡す。
+//!   missing from implementation」で止まった (偽の記憶域の一覧、sake-host-fake)。`..depth.saturating_add(1)` で渡す。
 //! - 他の crate から FXSAVE の像を読み込む (`cpu.fx_restore(&image)`) 結果を `?`・`.ok()`・`.is_err()` で読む:
 //!   flux-middle の rty/expr.rs が「index out of bounds: the len is 0」で止まった (NtContinue の CONTEXT の
 //!   拡張の部分、seh/context.rs)。match で分ける。
@@ -175,7 +175,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
                 report.add(path, at.saturating_add(1), "スライスの get に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) で渡す)");
             }
             if line.contains(".split(") && line.contains(").filter(|") {
-                report.add(path, at.saturating_add(1), "文字列を split で分けた繰り返しに閉包の filter を続けると Flux が ICE で止まる (for 文で集める。道筋は host::fake の slashed)");
+                report.add(path, at.saturating_add(1), "文字列を split で分けた繰り返しに閉包の filter を続けると Flux が ICE で止まる (for 文で集める。道筋は sake-host-fake の slashed)");
             }
             if line.trim_start().starts_with("Some(") && line.contains(") if ") && line.contains("=> return win.fail(") {
                 report.add(path, at.saturating_add(1), "借りたオブジェクトの match の条件付きの腕から win.fail で抜けると Flux が止まる (uncaught panic。match の前の if で確かめる)");
@@ -250,12 +250,12 @@ fn filtered_flat_map(repo: &mut Repo) {
 
 /// 自己試験: 偽の記憶域のファイルの道筋を split と filter で分ける。
 fn split_filter(repo: &mut Repo) {
-    repo.edit("crates/sake/src/host/fake.rs", |text| text.replace("self.spell(&spelled_path(path));", "self.spell(&HostPath::new(path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()));"));
+    repo.edit("crates/sake-host-fake/src/lib.rs", |text| text.replace("self.spell(&spelled_path(path));", "self.spell(&HostPath::new(path.split('/').filter(|part| !part.is_empty()).map(str::to_owned).collect()));"));
 }
 
 /// 自己試験: 偽の記憶域の一覧で子の道筋を ..= の範囲で切る。
 fn inclusive_get(repo: &mut Repo) {
-    repo.edit("crates/sake/src/host/fake.rs", |text| text.replacen(".get(..depth.saturating_add(1))", ".get(..=depth)", 1));
+    repo.edit("crates/sake-host-fake/src/lib.rs", |text| text.replacen(".get(..depth.saturating_add(1))", ".get(..=depth)", 1));
 }
 
 /// 自己試験: 作業の領域の 4 語を配列の形で分ける。

@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod gdidraw {
     use sake::end::End;
-    use sake::host::fake::{Behavior, FakeHost};
+    use sake_host_fake::{Behavior, FakeHost};
     use sake::run::{Options, run};
     use sake_testkit::{GDIDRAW, GDIDRAW_EXIT, GDIDRAW_GOLDEN};
 

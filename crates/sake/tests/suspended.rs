@@ -13,7 +13,7 @@ mod scenario;
 mod suspended {
     use super::behaviors::behaviors;
     use proptest::prelude::*;
-    use sake::host::fake::Behavior;
+    use sake_host_fake::Behavior;
     use sake_testkit::{SUSPENDED, SUSPENDED_EXIT, SUSPENDED_GOLDEN};
 
     fn matches_windows(behavior: Behavior) -> Result<(), String> {
