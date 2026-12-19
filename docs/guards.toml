@@ -5,6 +5,9 @@
 # - replaces: 消した規則の名前 (今ある規則の名前は書けない)。
 # - keeps: 守る振る舞い。
 # - tests: 壊すと落ちる試験 (docs/tests.txt の名前)。
+# - functions: 守る振る舞いを実装する関数 (`ファイル 関数`、関数は cargo-mutants の名前の書き方)。週次の CI
+#   (scripts/ci/mutants.py guards) がその関数の全ての変異を当て、tests の binary が全て捕まえることを確かめる。
+#   生き残りは docs/mutants-missed.txt に載るものだけ許す。
 
 [[guard]]
 replaces = "caught-faults"
@@ -12,6 +15,10 @@ keeps = "例外を関数の中で捕まえる文字列の関数 (lstr*) は、�
 tests = [
     "sake::guests lstr::any_working_host_matches_windows",
     "sake::guests lstr::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/lstr.rs lstrcpy_a",
+    "crates/sake/src/win/kernel32/lstr.rs lstrlen_a",
 ]
 
 [[guard]]
@@ -21,6 +28,11 @@ tests = [
     "sake::guests curdir::any_working_host_matches_windows",
     "sake::guests curdir::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/kernel32/folders.rs set_current_directory_a",
+    "crates/sake/src/win/kernel32/path.rs resolve",
+    "crates/sake/src/win/kernel32/path.rs full_name",
+]
 
 [[guard]]
 replaces = "exe-name-ansi"
@@ -28,6 +40,10 @@ keeps = "実行ファイルの名前は ASCII でない文字も受け、GetModu
 tests = [
     "sake::guests exename::any_working_host_matches_windows",
     "sake::guests exename::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/process.rs get_module_file_name_a",
+    "crates/sake/src/win/kernel32/process.rs get_command_line_a",
 ]
 
 [[guard]]
@@ -39,6 +55,10 @@ tests = [
     "sake::guests heapcreate::any_working_host_matches_windows",
     "sake::guests heapcreate::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/kernel32/heap.rs check",
+    "crates/sake/src/win/kernel32/heap.rs get_process_heap",
+]
 
 [[guard]]
 replaces = "menu-remeasure"
@@ -49,6 +69,12 @@ tests = [
     "sake::guests setmenuerr::any_working_host_matches_windows",
     "sake::guests setmenuerr::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/menu/mod.rs Menus::unmeasured",
+    "crates/sake/src/win/user32/menu/state.rs set_menu_item_info_a",
+    "crates/sake/src/win/user32/menu/set.rs set_menu",
+    "crates/sake/src/win/user32/menu/set.rs draw_menu_bar",
+]
 
 [[guard]]
 replaces = "mutex-handles"
@@ -57,12 +83,19 @@ tests = [
     "sake::guests namedmutex::any_working_host_matches_windows",
     "sake::guests namedmutex::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/kernel32/objects.rs Objects::opened",
+    "crates/sake/src/win/kernel32/objects.rs Objects::closed",
+]
 
 [[guard]]
 replaces = "native-empty-root"
 keeps = "NativeHost::new は空の根 (名前だけの実行ファイルの親) を現在のディレクトリにする"
 tests = [
     "sake-host-native::native_host native_host::an_empty_root_is_the_current_directory",
+]
+functions = [
+    "crates/sake-host-native/src/lib.rs storage_root",
 ]
 
 [[guard]]
@@ -82,12 +115,19 @@ tests = [
     "sake::guests oncepopup::any_working_host_matches_windows",
     "sake::guests oncepopup::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/frame.rs MetricsOnce::first",
+    "crates/sake/src/win/user32/frame.rs metric_preparation",
+]
 
 [[guard]]
 replaces = "security-attributes"
 keeps = "SECURITY_ATTRIBUTES は win/security.rs の attributes で読んで記述子を拒んでから NULL と同じに扱う (CreateFileA・CreateFileW は確かめずに無視しない)"
 tests = [
     "sake::filesec filesec::a_security_descriptor_is_unsupported",
+]
+functions = [
+    "crates/sake/src/win/security.rs attributes",
 ]
 
 [[guard]]
@@ -97,6 +137,9 @@ tests = [
     "sake::guests windir::any_working_host_matches_windows",
     "sake::guests windir::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/kernel32/folders.rs system_directories",
+]
 
 [[guard]]
 replaces = "timecaps-range"
@@ -105,6 +148,9 @@ tests = [
     "sake::guests timecaps::any_working_host_matches_windows",
     "sake::guests timecaps::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/winmm/timer.rs time_get_dev_caps",
+]
 
 [[guard]]
 replaces = "wc-flags-read"
@@ -112,6 +158,9 @@ keeps = "WideCharToMultiByte のフラグは flags::read で読み、置き換�
 tests = [
     "sake::guests compcheck::any_working_host_matches_windows",
     "sake::guests compcheck::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/codepage/flags.rs WcFlags::best_fit",
 ]
 
 [[guard]]
@@ -122,6 +171,9 @@ tests = [
     "sake::guests translateaccel::the_default_host_matches_windows",
     "sake::translateaccel translateaccel::unmeasured_cases_stop",
 ]
+functions = [
+    "crates/sake/src/win/user32/accel.rs translate_accelerator_a",
+]
 
 [[guard]]
 replaces = "menu-grayed"
@@ -129,6 +181,9 @@ keeps = "灰色の項目は WM_COMMAND を送らず (Windows 実機)、測って
 tests = [
     "sake::guests translateaccel::the_default_host_matches_windows",
     "sake::translateaccel translateaccel::unmeasured_cases_stop",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/state.rs get_menu_state",
 ]
 
 [[guard]]
@@ -139,6 +194,9 @@ tests = [
     "sake::mcistring mcistring::device_type_names_are_unsupported",
     "sake::guests mcistring::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/winmm/mci.rs mci_send_string_a",
+]
 
 [[guard]]
 replaces = "accel-shared"
@@ -146,6 +204,10 @@ keeps = "資源のアクセラレータの表は (モジュール, 名前) ご�
 tests = [
     "sake::guests accel::any_working_host_matches_windows",
     "sake::guests accel::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/accel.rs load_accelerators_a",
+    "crates/sake/src/win/user32/accel.rs copy_accelerator_table_a",
 ]
 
 [[guard]]
@@ -157,6 +219,11 @@ tests = [
     "sake::guests track::any_working_host_matches_windows",
     "sake::guests track::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/input/capture.rs set_capture",
+    "crates/sake/src/win/user32/input/capture.rs release_capture",
+    "crates/sake/src/win/user32/input/mod.rs leave",
+]
 
 [[guard]]
 replaces = "ole-picture"
@@ -165,6 +232,9 @@ tests = [
     "sake::guests olepicture::any_working_host_matches_windows",
     "sake::guests olepicture::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/oleaut32/picture/mod.rs ole_load_picture",
+]
 
 [[guard]]
 replaces = "co-init-per-thread"
@@ -172,6 +242,10 @@ keeps = "COM の初期化の回数はスレッドごと: 初期化したスレ�
 tests = [
     "sake::guests coinit::any_working_host_matches_windows",
     "sake::guests coinit::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/ole32/coinit.rs co_initialize",
+    "crates/sake/src/win/ole32/coinit.rs co_uninitialize",
 ]
 
 [[guard]]
@@ -182,6 +256,10 @@ tests = [
     "sake::guests tickcount::the_default_host_matches_windows",
     "sake::tickcount64 native_clock_invariants_match_windows",
     "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap",
+]
+functions = [
+    "crates/sake/src/win/kernel32/clock.rs get_tick_count",
+    "crates/sake/src/win/kernel32/clock.rs get_tick_count64",
 ]
 
 [[guard]]
@@ -195,6 +273,11 @@ tests = [
     "sake::sjispath sjispath::shift_jis_names_decode_like_windows",
     "sake::sjispath sjispath::the_japanese_host_matches_japanese_windows",
 ]
+functions = [
+    "crates/sake/src/host/mod.rs fold_name",
+    "crates/sake/src/host/mod.rs HostPath::folded",
+    "crates/sake/src/win/kernel32/path.rs upper",
+]
 
 [[guard]]
 replaces = "api-args"
@@ -202,6 +285,9 @@ keeps = "関数の表の引数の数は処理の関数の引数の配列の長�
 tests = [
     "sake::guests createfont::any_working_host_matches_windows",
     "sake::guests createfont::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/ctx.rs args_of",
 ]
 
 [[guard]]
@@ -211,6 +297,9 @@ tests = [
     "sake::guests insertmenu::any_working_host_matches_windows",
     "sake::guests insertmenu::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/menu/insert.rs get_menu_string_a",
+]
 
 [[guard]]
 replaces = "measured-indices:wintext-preclear"
@@ -218,6 +307,9 @@ keeps = "GetWindowTextA はウィンドウを確かめる前に入れ物の先�
 tests = [
     "sake::guests wintext::any_working_host_matches_windows",
     "sake::guests wintext::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/wintext.rs get_window_text_a",
 ]
 
 [[guard]]
@@ -227,6 +319,9 @@ tests = [
     "sake::guests wintext::any_working_host_matches_windows",
     "sake::guests wintext::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/wintext.rs default_get_text",
+]
 
 [[guard]]
 replaces = "unwind-record"
@@ -234,6 +329,9 @@ keeps = "RtlUnwind は渡された記録のフラグへ巻き戻しの印を書�
 tests = [
     "sake::guests seh::any_working_host_matches_windows",
     "sake::guests seh::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/kernel32/seh/unwind.rs rtl_unwind",
 ]
 
 [[guard]]
@@ -243,12 +341,18 @@ tests = [
     "sake::tls tls::any_working_host_matches_windows",
     "sake::guests tls::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/threads.rs Windows::thread_tls",
+]
 
 [[guard]]
 replaces = "measured-indices:first-use-observed"
 keeps = "関数の入口は、呼ぶ前に表の行の FirstUse で一度だけの準備の観測を進める (測っていない user32 の関数の後の最初の準備を断る)"
 tests = [
     "sake::onceadjust onceadjust::only_measured_user32_calls_may_come_before_the_first_preparation",
+]
+functions = [
+    "crates/sake/src/win/user32/frame.rs MetricsOnce::saw",
 ]
 
 [[guard]]
@@ -258,6 +362,9 @@ tests = [
     "sake::guests mixer::any_working_host_matches_windows",
     "sake::guests mixer::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/winmm/mixer.rs mixer_set_control_details",
+]
 
 [[guard]]
 replaces = "mixer-measured:close-keeps-values"
@@ -265,6 +372,9 @@ keeps = "mixerClose はコントロールの値を消さない (値は装置の�
 tests = [
     "sake::guests mixer::any_working_host_matches_windows",
     "sake::guests mixer::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/winmm/mixer.rs mixer_close",
 ]
 
 [[guard]]
@@ -274,6 +384,9 @@ tests = [
     "sake::guests fontselect::any_working_host_matches_windows",
     "sake::guests fontselect::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/gdi32/api.rs select_object",
+]
 
 [[guard]]
 replaces = "measured-indices:stock-palette"
@@ -281,6 +394,9 @@ keeps = "SelectObject は標準のパレットを ERROR_INVALID_FUNCTION で断�
 tests = [
     "sake::guests fontselect::any_working_host_matches_windows",
     "sake::guests fontselect::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/gdi32/api.rs select_object",
 ]
 
 [[guard]]
@@ -290,6 +406,9 @@ tests = [
     "sake::guests devbitmap::any_working_host_matches_windows",
     "sake::guests devbitmap::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/gdi32/object.rs get_object_a",
+]
 
 [[guard]]
 replaces = "measured-indices:null-dc-attrs"
@@ -298,6 +417,9 @@ tests = [
     "sake::guests dcstate::any_working_host_matches_windows",
     "sake::guests dcstate::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/gdi32/attrs.rs set_bk_color",
+]
 
 [[guard]]
 replaces = "logical-fonts:delete-keeps-fonts"
@@ -305,6 +427,9 @@ keeps = "DeleteObject はフォントを表から除かず、消したもの (Ge
 tests = [
     "sake::guests fontselect::any_working_host_matches_windows",
     "sake::guests fontselect::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/gdi32/api.rs delete_object",
 ]
 
 [[guard]]
@@ -316,6 +441,9 @@ tests = [
     "sake::guests setmenu::any_working_host_matches_windows",
     "sake::guests setmenu::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/defproc.rs nc_calc_size",
+]
 
 [[guard]]
 replaces = "menu-draw:destroy-zero"
@@ -326,6 +454,9 @@ tests = [
     "sake::guests menuicon::any_working_host_matches_windows",
     "sake::guests menuicon::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/api.rs destroy_window",
+]
 
 [[guard]]
 replaces = "measured-indices:set-class-icon"
@@ -334,6 +465,9 @@ tests = [
     "sake::guests delphiapp::any_working_host_matches_windows",
     "sake::guests delphiapp::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_delphiapp_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/system.rs set_class_long_a",
 ]
 
 [[guard]]
@@ -344,6 +478,9 @@ tests = [
     "sake::guests wndthread::any_working_host_matches_windows",
     "sake::guests wndthread::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/enumerate.rs get_window_thread_process_id",
+]
 
 [[guard]]
 replaces = "atom-refs:destroy-release"
@@ -352,6 +489,9 @@ tests = [
     "sake::guests atoms::any_working_host_matches_windows",
     "sake::guests atoms::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_atoms_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/atoms.rs release_props",
 ]
 
 [[guard]]
@@ -362,6 +502,9 @@ tests = [
     "sake::guests rescursor::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/icons.rs load_cursor_a",
+]
 
 [[guard]]
 replaces = "shared-cursors:destroy-keeps"
@@ -370,6 +513,9 @@ tests = [
     "sake::guests rescursor::any_working_host_matches_windows",
     "sake::guests rescursor::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/cursor.rs destroy_cursor",
 ]
 
 [[guard]]
@@ -380,6 +526,9 @@ tests = [
     "sake::guests resicon::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/icons.rs destroy_icon",
+]
 
 [[guard]]
 replaces = "measured-indices:special-folder-no-token"
@@ -388,6 +537,9 @@ tests = [
     "sake::guests krkrpaths::any_working_host_matches_windows",
     "sake::guests krkrpaths::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/shell32/special.rs sh_get_special_folder_path_a",
+]
 
 [[guard]]
 replaces = "registry-codes"
@@ -395,6 +547,10 @@ keeps = "レジストリの関数は最後のエラーを変えず、エラー�
 tests = [
     "sake::guests registry::any_working_host_matches_windows",
     "sake::guests registry::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/advapi32/registry.rs reg_open_key_ex_a",
+    "crates/sake/src/win/advapi32/registry.rs reg_query_value_ex_a",
 ]
 
 [[guard]]
@@ -408,6 +564,10 @@ tests = [
     "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
     "sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/user32/cursor.rs Cursors::insert",
+    "crates/sake/src/win/user32/cursor.rs Cursors::insert_icon",
+]
 
 [[guard]]
 replaces = "logical-fonts"
@@ -420,6 +580,10 @@ tests = [
     "sake::translated_api translated_api::the_fonts_scenario_translated_matches_windows",
     "sake::translated_api translated_api::the_fontselect_scenario_translated_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/gdi32/object.rs get_object_a",
+    "crates/sake/src/win/gdi32/text/font.rs Font::logfont",
+]
 
 [[guard]]
 replaces = "write-copy"
@@ -428,6 +592,10 @@ tests = [
     "sake::guests imgwrite::any_working_host_matches_windows",
     "sake::guests imgwrite::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/mem.rs Backings::defer_copies",
+    "crates/sake/src/mem.rs Backings::wrote",
 ]
 
 [[guard]]
@@ -439,6 +607,11 @@ tests = [
     "sake::guests threadexit::the_default_host_matches_windows",
     "sake::dll dll::the_default_host_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/kernel32/vm.rs Windows::allocate",
+    "crates/sake/src/win/kernel32/vm.rs Windows::release",
+    "crates/sake/src/win/kernel32/vm.rs Windows::place_image",
+]
 
 [[guard]]
 replaces = "mixer-measured"
@@ -447,6 +620,9 @@ tests = [
     "sake::tables tables::the_mixer_table_refuses_names_windows_wrote_past_the_nul",
     "sake::guests mixer::any_working_host_matches_windows",
     "sake::guests mixer::the_default_host_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/winmm/mixer.rs mixer_get_control_details_a",
 ]
 
 [[guard]]
@@ -458,6 +634,9 @@ tests = [
     "sake::guests dibcaps::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_dibcaps_scenario_translated_matches_windows",
 ]
+functions = [
+    "crates/sake/src/win/gdi32/device.rs get_device_caps",
+]
 
 [[guard]]
 replaces = "all-listed"
@@ -465,6 +644,9 @@ keeps = "sake-ssa の Bin::ALL・Un::ALL・Wide::ALL・Unlifted::ALL はマク�
 tests = [
     "sake-ssa::ssa smt::smt_operations_mean_what_eval_computes",
     "sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it",
+]
+functions = [
+    "crates/sake-ssa/src/ir.rs Bin::apply",
 ]
 
 [[guard]]
@@ -474,6 +656,10 @@ tests = [
     "sake-ssa::ssa alias::a_store_through_an_alias_is_seen_by_the_next_load",
     "sake-ssa::ssa alias::the_memory_model_finds_a_load_forwarded_across_an_aliased_store",
 ]
+functions = [
+    "crates/sake-ssa/src/dedupe.rs dedupe_loads_changed",
+    "crates/sake-ssa/src/smt/outcome.rs outcome",
+]
 
 [[guard]]
 replaces = "ssa-rewrite"
@@ -481,4 +667,7 @@ keeps = "Guest SSA のブロックの実行は、書き込みのたびに命令�
 tests = [
     "sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write",
     "sake-ssa::ssa rewrite::a_write_through_an_alias_is_seen_by_the_watch",
+]
+functions = [
+    "crates/sake-ssa/src/eval.rs eval_watched",
 ]

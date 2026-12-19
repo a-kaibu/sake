@@ -68,6 +68,15 @@ fn find(dir: &Path, name: &str) -> Result<Option<PathBuf>, StorageError> {
     Ok(None)
 }
 
+/// 記憶域の根。`Path::parent` は名前だけの実行ファイルに空の道筋を返し、空の道筋のディレクトリは読めないので、
+/// 空の道筋は現在のディレクトリ `.` にする。
+///
+/// # 契約
+/// - 後: `root` が空なら `.`、そうでなければ `root` @test(an_empty_root_is_the_current_directory)
+fn storage_root(root: PathBuf) -> PathBuf {
+    if root.as_os_str().is_empty() { PathBuf::from(".") } else { root }
+}
+
 impl NativeHost {
     /// 作ってからの実時間。
     ///
@@ -83,9 +92,8 @@ impl NativeHost {
     /// - 後: `root` (空の道筋は現在のディレクトリ `.`。`Path::parent` は名前だけの実行ファイルに空の道筋を返し、空の道筋のディレクトリは読めない) を記憶域の根にし、開いたファイルも終端も無く、時刻の起点を今にしたホスト @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(an_empty_root_is_the_current_directory)
     #[must_use]
     pub fn new(root: PathBuf) -> NativeHost {
-        let root = if root.as_os_str().is_empty() { PathBuf::from(".") } else { root };
         NativeHost {
-            root,
+            root: storage_root(root),
             start: std::time::Instant::now(),
             open: BTreeMap::new(),
             next_token: 1,
