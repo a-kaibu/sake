@@ -75,6 +75,7 @@ mod block_limit;
 mod decode_once;
 mod miss_links;
 mod arch_doc;
+mod evict;
 mod pixel_masks;
 mod page_size;
 mod nested_locks;

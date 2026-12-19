@@ -12,6 +12,13 @@ const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
 /// ブロックを捨てる関数。
 const DROPPERS: [&str; 2] = ["fn remove(", "fn discard("];
 
+/// 行 `start` で始まる impl の中の関数の本体 (字下げ 4 の `}` の手前まで)。
+pub(crate) fn method_body<'a>(lines: &'a [&'a str], start: usize) -> &'a [&'a str] {
+    let body = lines.get(start..).unwrap_or_default();
+    let end = body.iter().position(|line| *line == "    }").unwrap_or(body.len());
+    body.get(..end).unwrap_or_default()
+}
+
 /// 捨てる関数は、置いていることを確かめてからつなぎを外す。
 fn miss_keeps_links(repo: &Repo, report: &mut Report) {
     let lines: Vec<&str> = repo.text(DISPATCH).lines().collect();
@@ -20,9 +27,7 @@ fn miss_keeps_links(repo: &Repo, report: &mut Report) {
             report.add(DISPATCH, 1, format!("{dropper} が無い (ブロックを捨てる関数の名前を変えたら、この規則も直す)"));
             continue;
         };
-        let body = lines.get(start..).unwrap_or_default();
-        let end = body.iter().position(|line| *line == "    }").unwrap_or(body.len());
-        let body = body.get(..end).unwrap_or_default();
+        let body = method_body(&lines, start);
         let checked = body.iter().position(|line| line.contains("self.blocks.contains_key("));
         let unlinks = body.iter().position(|line| line.contains("self.unlink();"));
         if let Some(unlink) = unlinks

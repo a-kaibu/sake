@@ -71,6 +71,8 @@ struct Entry<M> {
     called: bool,
     /// 頁の世代が翻訳したときと同じだと最後に確かめた時の、メモリの印。印が同じ間は確かめ直さない。
     checked: Option<Stamp>,
+    /// 追い出しの時計 ([`Translator::make_room`]) が前に通ってから、入口から呼んだか、つないだ。
+    used: bool,
 }
 
 /// ブロックの段。
@@ -204,6 +206,8 @@ pub struct Translator<E, M> {
     space: Option<Space>,
     /// この実行 ([`Translator::run`] の一度) の間につないだブロック。
     chain: Chain,
+    /// 追い出しの時計の針: 次に追い出すかを調べるブロックの先頭 (この番地以上で最初のブロック、無ければ最初のブロック)。
+    hand: u32,
     /// まだ翻訳していない入口ごとの、参照実行器で入った回数 ([`TargetProfile::translate_after`])。
     /// 上限 ([`Limits::blocks`]) を超えるときは空にする (置き場と同じく、残す入口を選ばない)。
     cold: BTreeMap<u32, u32>,
@@ -224,7 +228,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: 実行器 `engine` で、段の選び方 `profile` と上限 `limits` の、何も置いていない統括 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
         let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
-        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain::new(), cold: BTreeMap::new(), stats, heads: None, coverage: None, sync: crate::abi::Sync::Integer }
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain::new(), hand: 0, cold: BTreeMap::new(), stats, heads: None, coverage: None, sync: crate::abi::Sync::Integer }
     }
 
     /// 段の選び方と上限 (記録が実行器の識別として持つ)。
@@ -430,23 +434,71 @@ impl<E, M> Translator<E, M> {
         true
     }
 
-    /// `size` バイトの module を読み込めるように、上限に届くなら表を空にする (一つのブロックは
-    /// 上限に収まることを呼び出し側が確かめてある)。
+    /// `size` バイトの module を読み込めるように、上限に届くなら時計の順 (CLOCK) でブロックを追い出す。前に
+    /// 針が通ってから使った (入口から呼んだ・この実行でつないだ) ブロックは印を消して一周だけ残し、使っていない
+    /// ブロックから追い出す。追い出す順は置いたブロックの番地と使った印だけで決まる (実行ごとに同じ)。全て
+    /// 追い出したら、冷たい入口の数も忘れてコードの頁を外す (一つのブロックは上限に収まることを呼び出し側が
+    /// 確かめてある)。
     ///
     /// # 契約
-    /// - 後: ブロックの数か、実行器が持つバイト数に `size` を足したものが上限に届くなら、全て捨ててコードの頁を外し、空にした回数に数える
-    /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats
+    /// - 後: ブロックの数か、実行器が持つバイト数に `size` を足したものが上限に届くなら、つなぎを外し、届かなくなるまで針の位置から使っていないブロックを追い出して (使ったブロックは印を消して飛ばす) 追い出した回数に数える。置き場が空になったら冷たい入口の数を忘れてコードの頁を外す @test(a_full_cache_keeps_the_blocks_in_use) @test(any_cache_limits_run_the_same_as_the_reference)
+    /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.stats
     fn make_room<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, size: usize, meter: &mut R)
     where
         E: Engine<Module = M>,
     {
-        if self.blocks.len() >= self.limits.blocks || self.engine.held().saturating_add(size) > self.limits.bytes {
-            let open = meter.enter(Frame::Phase(Phase::Flush));
-            self.forget::<B>();
-            bus.release_code();
-            self.stats.flushes = self.stats.flushes.saturating_add(1);
-            meter.leave(open);
+        let Limits { blocks: most_blocks, bytes: most_bytes } = self.limits;
+        let full = |blocks: usize, held: usize| blocks >= most_blocks || held.saturating_add(size) > most_bytes;
+        if !full(self.blocks.len(), self.engine.held()) {
+            return;
         }
+        let open = meter.enter(Frame::Phase(Phase::Flush));
+        // この実行でつないだブロックは、入口から呼ばずに走っていても使っている。
+        for (start, entry) in &mut self.blocks {
+            if self.chain.running(*start).is_some() {
+                entry.used = true;
+            }
+        }
+        self.unlink();
+        while full(self.blocks.len(), self.engine.held()) && self.evict_one() {}
+        if self.blocks.is_empty() {
+            self.cold.clear();
+            bus.release_code();
+        }
+        self.stats.flushes = self.stats.flushes.saturating_add(1);
+        meter.leave(open);
+    }
+
+    /// 時計の針から、使った印の無い最初のブロックを追い出し、module を実行器へ返す (通り過ぎた使った印は消す)。
+    /// 針はその次へ進む。
+    ///
+    /// # 契約
+    /// - 拒む: 置き場が空なら `false`
+    /// - 後: 針の位置から番地の順に (最後の次は最初へ) 調べ、使った印のあるブロックは印を消して飛ばし、印の無い最初のブロックを置き場から外して module を返し `true`。全てに印があれば一周で全ての印が消え、針の位置のブロック。針はそのブロックの次の番地 @test(a_full_cache_keeps_the_blocks_in_use)
+    /// - 変える: self.blocks, self.bytes, self.chain, self.engine, self.hand
+    fn evict_one(&mut self) -> bool
+    where
+        E: Engine<Module = M>,
+    {
+        let rounds = self.blocks.len().saturating_add(1);
+        let mut chosen = None;
+        for _ in 0..rounds {
+            let hand = self.hand;
+            let Some(start) = self.blocks.range(hand..).next().or_else(|| self.blocks.iter().next()).map(|(start, _)| *start) else { return false };
+            self.hand = start.checked_add(1).unwrap_or(0);
+            let Some(entry) = self.blocks.get_mut(&start) else { return false };
+            if !core::mem::replace(&mut entry.used, false) {
+                chosen = Some(start);
+                break;
+            }
+        }
+        // 一周で全ての印を消すので、印の無いブロックが必ず見つかる。
+        let Some(start) = chosen else { return false };
+        self.unlink();
+        let Some(entry) = self.blocks.remove(&start) else { return false };
+        self.bytes = self.bytes.saturating_sub(entry.block.wasm.len());
+        self.engine.release(entry.module);
+        true
     }
 
     /// 読み込んだ module を置く。三頁以上を占めるブロックは置かず、module を返して `false`。
@@ -471,7 +523,7 @@ impl<E, M> Translator<E, M> {
         if self.blocks.contains_key(&block.start) {
             self.unlink();
         }
-        if let Some(old) = self.blocks.insert(block.start, Entry { block, module, watch, gate, tier, called: false, checked: None }) {
+        if let Some(old) = self.blocks.insert(block.start, Entry { block, module, watch, gate, tier, called: false, checked: None, used: false }) {
             self.bytes = self.bytes.saturating_sub(old.block.wasm.len());
             self.engine.release(old.module);
         }
@@ -483,8 +535,8 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: `eip` から段の選び方で翻訳して置き `true`。翻訳できない、上限より大きい、置けないなら `false`
-    /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats, self.sync
-    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats, self.sync — 上限で空にした置き場、翻訳した数、実行器の失敗の理由、初めて使う翻訳の頭
+    /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.heads, self.stats, self.sync
+    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.heads, self.stats, self.sync — 上限で空にした置き場、翻訳した数、実行器の失敗の理由、初めて使う翻訳の頭
     fn place<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Result<bool, Broken<E::Error>>
     where
         E: Engine<Module = M>,
@@ -520,8 +572,8 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: 上限に届くなら先に空にし、`block` を読み込んで置く。置けなければ `false`。`block` が XMM を触るなら、以後の呼び出しは XMM と MXCSR も写す
-    /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats, self.sync
-    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats, self.sync — 上限で空にした置き場と実行器の失敗の理由
+    /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.stats, self.sync
+    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.stats, self.sync — 上限で空にした置き場と実行器の失敗の理由
     fn load<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, block: Block, gate: Option<Gate>, tier: Tier, meter: &mut R) -> Result<bool, Broken<E::Error>>
     where
         E: Engine<Module = M>,
@@ -563,8 +615,8 @@ impl<E, M> Translator<E, M> {
     /// - 前: 先頭 `eip` のブロックの境界と世代は確かめてある @caller
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: baseline のブロックの走った回数を数え、tier_up に届いたら最適化の段で作り直す。最初の命令を持ち上げなければ一命令のブロックに分ける
-    /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats, self.sync
-    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats, self.sync — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
+    /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.heads, self.stats, self.sync
+    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.heads, self.stats, self.sync — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
     fn count<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Result<(), Broken<E::Error>>
     where
         E: Engine<Module = M>,
@@ -606,8 +658,8 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
     /// - 後: 先頭 `eip` の二命令以上の baseline のブロックを、最初の命令だけのブロックに作り直す (以後は数えない) @test(a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up)
-    /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats, self.sync
-    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats, self.sync — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
+    /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.heads, self.stats, self.sync
+    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.hand, self.heads, self.stats, self.sync — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
     fn split_unlifted<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Result<(), Broken<E::Error>>
     where
         E: Engine<Module = M>,
@@ -631,8 +683,8 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が失敗するか、生成したコードが約束に合わない (知らない理由・トラップ、失敗したアクセスの無い Fault、実行量を越えた実行) なら `Broken`
     /// - 後: sake_cpu::exec::run と同じ止まり方・命令の数・CPU の状態・メモリで、最大 `budget` 個の命令を実行する。別のメモリなら置き場を空にし、つなぎはこの実行の中だけ @test(every_run_matches_the_reference_from_cold_to_optimized) @test(any_cache_limits_run_the_same_as_the_reference) @test(random_programs_run_the_same_as_the_reference)
-    /// - 変える: bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.heads, self.space, self.stats, self.sync
-    /// - 失敗: 変えうる bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.heads, self.space, self.stats, self.sync — 失敗の前に実行した命令の分と置き場、初めて使う翻訳の頭。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
+    /// - 変える: bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.hand, self.heads, self.space, self.stats, self.sync
+    /// - 失敗: 変えうる bus, cpu, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.hand, self.heads, self.space, self.stats, self.sync — 失敗の前に実行した命令の分と置き場、初めて使う翻訳の頭。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
     pub fn run<B: Backing>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Result<Ran, Broken<E::Error>>
     where
         E: Engine<Module = M>,
@@ -645,8 +697,8 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: Translator::run と同じ
     /// - 後: Translator::run と同じ止まり方・命令の数・CPU の状態・メモリ。参照実行器・翻訳・持ち上げ・簡約・重複ロードの削減・生成・読み込み・初めての呼び出し・つなぎ・置き場を空にする間はその段の枠に入り、実行した命令は全て一度ずつ計測器に伝える @test(a_metered_run_matches_the_unmetered_run_and_reports_every_step)
-    /// - 変える: bus, cpu, meter, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.heads, self.space, self.stats, self.sync
-    /// - 失敗: 変えうる bus, cpu, meter, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.heads, self.space, self.stats, self.sync — Translator::run と同じ @test(a_failing_engine_stops_the_run_with_its_error)
+    /// - 変える: bus, cpu, meter, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.hand, self.heads, self.space, self.stats, self.sync
+    /// - 失敗: 変えうる bus, cpu, meter, self.blocks, self.bytes, self.chain, self.cold, self.coverage, self.engine, self.hand, self.heads, self.space, self.stats, self.sync — Translator::run と同じ @test(a_failing_engine_stops_the_run_with_its_error)
     pub fn run_metered<B: Backing, R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, Broken<E::Error>>
     where
         E: Engine<Module = M>,
@@ -688,6 +740,7 @@ impl<E, M> Translator<E, M> {
             self.link(bus, eip, meter)?;
             let Some(entry) = self.blocks.get_mut(&eip) else { continue };
             let first = !core::mem::replace(&mut entry.called, true);
+            entry.used = true;
             let (stage, tier) = match entry.tier {
                 Tier::Baseline(_) | Tier::Settled => (Stage::Baseline, sake_meter::Tier::Baseline),
                 Tier::Optimized => (Stage::Optimized, sake_meter::Tier::Optimized),

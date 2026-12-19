@@ -292,6 +292,7 @@ sake-wasm::compiler the_compiler_reports_why_it_has_no_block
 sake-wasm::compiler the_compiler_respects_gate_limit_and_wrapping_addresses
 sake-wasm::compiler the_default_compiler_enables_both_optional_passes
 sake-wasm::differential cache::a_failing_engine_stops_the_run_with_its_error
+sake-wasm::differential cache::a_full_cache_keeps_the_blocks_in_use
 sake-wasm::differential cache::a_new_gate_inside_a_translated_block_is_respected
 sake-wasm::differential cache::a_write_through_an_alias_rewrites_the_running_block
 sake-wasm::differential cache::another_memory_with_the_same_generations_is_translated_again

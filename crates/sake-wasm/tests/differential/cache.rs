@@ -126,3 +126,25 @@ fn a_failing_engine_stops_the_run_with_its_error() {
     assert!(got_ram == ram);
     assert_eq!(translator.blocks(), 0);
 }
+
+/// 置き場が上限に届いても、毎回使うブロック (入口から呼ぶか、つないで走る) は追い出さず、一度しか走らない
+/// ブロックから追い出す (上限で全てを捨てると、よく走るブロックを毎回訳し直す)。追い出す順は実行ごとに同じ。
+#[test]
+fn a_full_cache_keeps_the_blocks_in_use() {
+    const STUBS: u32 = 120;
+    let (ram, cpu, head, budget) = super::harness::stub_loop(STUBS);
+    let limits = Limits { blocks: 8, bytes: 64 << 20 };
+    let run = || {
+        let mut translator: super::harness::Jit = sake_wasm::dispatch::Translator::new(Wasmi::new().unwrap(), sake_wasm::TargetProfile { translate_after: 0, ..sake_wasm::TargetProfile::OPTIMIZING }, limits);
+        super::harness::same_for(&mut translator, &ram, cpu, None, budget);
+        let stats = translator.stats();
+        (stats.translated, stats.flushes, translator.blocks(), translator.block(head).is_some())
+    };
+    let (translated, flushes, blocks, kept) = run();
+    assert!(flushes > 0, "上限に届いていない");
+    assert!(blocks <= limits.blocks);
+    // 最初のブロックと、よく走る head は一度だけ訳し、新しい番地の jmp はそれぞれ一度だけ訳す。
+    assert_eq!(translated, u64::from(STUBS) + 2, "head を訳し直した (追い出した数 {flushes})");
+    assert!(kept, "よく走る head を追い出した");
+    assert_eq!(run(), (translated, flushes, blocks, kept), "追い出しが実行ごとに違う");
+}

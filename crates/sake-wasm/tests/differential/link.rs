@@ -226,18 +226,7 @@ impl sake_meter::Meter for Links {
 #[test]
 fn a_miss_at_a_new_address_keeps_the_links() {
     const STUBS: u32 = 200;
-    let head = CODE + 5;
-    let first = CODE + 0x100;
-    // mov esi, first-5; head: add esi, 5; jmp esi。esi が指す先は毎回新しい番地の jmp head。
-    let mut code = vec![0xBE];
-    code.extend((first - 5).to_le_bytes());
-    code.extend([0x83, 0xC6, 0x05, 0xFF, 0xE6]);
-    let (mut ram, cpu) = program(&code);
-    for index in 0..STUBS {
-        let at = first + index * 5;
-        put(&mut ram, at, &jmp(at, head));
-    }
-    let budget = 1 + u64::from(STUBS) * 3;
+    let (ram, cpu, _, budget) = super::harness::stub_loop(STUBS);
     let mut translator = super::harness::direct();
     let (mut expected_cpu, mut expected_ram) = (cpu, ram.clone());
     let expected = sake_cpu::exec::run(&mut expected_cpu, &mut expected_ram, None, budget);

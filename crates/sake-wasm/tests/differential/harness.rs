@@ -216,6 +216,24 @@ pub(super) fn program(code: &[u8]) -> (Ram, Cpu) {
     (ram, cpu)
 }
 
+/// 毎回新しい番地へ飛ぶループ: `mov esi, 飛び先-5; head: add esi, 5; jmp esi`。飛び先 (CODE+0x100 から 5 バイトごとに
+/// `stubs` 個) はどれも `jmp head`。メモリ、CPU、head の番地と、ループを一周ずつ回り切る実行量を返す。
+pub(super) fn stub_loop(stubs: u32) -> (Ram, Cpu, u32, u64) {
+    let head = CODE.checked_add(5).unwrap();
+    let first = CODE.checked_add(0x100).unwrap();
+    let mut code = vec![0xBE];
+    code.extend(first.checked_sub(5).unwrap().to_le_bytes());
+    code.extend([0x83, 0xC6, 0x05, 0xFF, 0xE6]);
+    let (mut ram, cpu) = program(&code);
+    for index in 0..stubs {
+        let at = first.checked_add(index.checked_mul(5).unwrap()).unwrap();
+        let mut stub = vec![0xE9];
+        stub.extend(head.wrapping_sub(at.wrapping_add(5)).to_le_bytes());
+        ram.store(at, &stub).unwrap();
+    }
+    (ram, cpu, head, u64::from(stubs).checked_mul(3).unwrap().checked_add(1).unwrap())
+}
+
 /// 参照実行器と統括で `ram` の上を `cpu` から (最大 100 命令) 実行し、終わり方・CPU・メモリが
 /// 同じであることを確かめる。終わり方と、実行した後の CPU を返す。
 pub(super) fn same(translator: &mut Jit, ram: &Ram, cpu: Cpu, gate: Option<Gate>) -> (Ran, Cpu) {
