@@ -24,14 +24,14 @@ use super::super::xmm::{HIGH_LANE, ScalarFact, half};
 use crate::abi::{self, Code};
 use crate::emit::at;
 
-/// MXCSR の精度の例外のフラグ (PE)。
-const PRECISION_FLAG: u32 = 0x20;
-/// 自ら計算する MXCSR の 5 から 15 ビット ([`FAST_MASK`] を掛けた値): 電源投入の値 (隠しが全て、丸めは最も近い値、
-/// FTZ・DAZ なし) に PE を足したもの。電源投入の値から作るので、手で書いた値がずれることは無い。
-pub(crate) const FAST_MXCSR: u32 = sake_cpu::sse::MXCSR_INIT | PRECISION_FLAG;
+/// 自ら計算する MXCSR の 5 から 15 ビット ([`FAST_MASK`] を掛けた値): 隠しが全て (0x1F80)、丸めは最も近い値、
+/// FTZ・DAZ なし、PE (0x20) が立つ。電源投入の値からずれればビルドが止まる (下の const の確かめ)。値を演算で
+/// 作らないのは、`|` と `^` が同じ値になり変異試験が見分けられないため。
+pub(crate) const FAST_MXCSR: u32 = 0x1FA0;
 /// MXCSR の 5 から 15 ビット (PE・DAZ・隠し・丸め・FTZ)。
 pub(crate) const FAST_MASK: u32 = 0xFFE0;
 const _: () = assert!(FAST_MXCSR & FAST_MASK == FAST_MXCSR, "比べるビットの中");
+const _: () = assert!(FAST_MXCSR & !0x20 == sake_cpu::sse::MXCSR_INIT, "電源投入の値に PE を足したもの");
 
 /// 大きさごとの Wasm の命令と定数。
 struct Kind {

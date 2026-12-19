@@ -1156,7 +1156,7 @@ functions = [
 
 [[guard]]
 replaces = "sse-tier"
-keeps = "最適化の段の SSE: MXCSR が既定 (電源投入の値に PE、FAST_MXCSR は MXCSR_INIT から作る) でなければ命令の前の状態で参照実行器へ抜け、命令の中は止まりうる作用を全て済ませてから書き (書いた後は XMM の欄の書き込みだけ、メモリへの書き込みは最後)、XMM を触るブロックに印を付けて読み込んだら XMM を写す。ブロックの run を一度だけ引くこと (Block が TypedFunc を持つ) は数のゲート (sake-bench) が守る"
+keeps = "最適化の段の SSE: MXCSR が既定 (電源投入の値に PE。FAST_MXCSR が MXCSR_INIT からずれれば const の確かめでビルドが止まる) でなければ命令の前の状態で参照実行器へ抜け、命令の中は止まりうる作用を全て済ませてから書き (書いた後は XMM の欄の書き込みだけ、メモリへの書き込みは最後)、XMM を触るブロックに印を付けて読み込んだら XMM を写す。ブロックの run を一度だけ引くこと (Block が TypedFunc を持つ) は数のゲート (sake-bench) が守る"
 tests = [
     "sake-wasm::differential tier::sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier",
     "sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same",
