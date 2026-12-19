@@ -95,6 +95,7 @@ sake-cli::cli the_command_applies_profiles_only_to_their_target
 sake-cli::cli the_command_clicks_a_waiting_guest_with_bench
 sake-cli::cli the_command_records_replays_and_minimizes_a_native_run
 sake-cli::cli the_command_runs_headless_like_windows
+sake-cli::link only_linux_x86_64_executables_are_linked_without_pie
 sake-cli::link the_executable_is_linked_without_pie
 sake-cli::prof prof::a_profiled_run_writes_a_profile_that_every_reader_reads
 sake-cli::prof prof::a_recorded_run_is_replayed_under_the_profiler

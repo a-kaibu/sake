@@ -18,9 +18,7 @@ menu-by-command	crates/sake-lint/src/menuitems.rs
 menu-draw	crates/sake-lint/src/menudraw.rs
 menu-measured	crates/sake-lint/src/menus.rs
 minimize-keeps	crates/sake-lint/src/replay.rs
-no-pie	crates/sake-lint/src/no_pie.rs
 packed-simd	crates/sake-lint/src/packed_simd.rs
-query-scan	crates/sake-lint/src/query_scan.rs
 ready-kept	crates/sake-lint/src/ready.rs
 session-tests	crates/sake-lint/src/session.rs
 ssa-atomic	crates/sake-lint/src/ssa.rs

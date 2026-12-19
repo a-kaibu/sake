@@ -2,7 +2,8 @@
 //! までの並びを全て集める `runs` (確定と確定の取り消しの戻しに使う) を使うと、大きな予約の中の
 //! 一ページを問うたびに確保の全てのマッピングを読んで集める (こたのレビュー ada52fb7 §3)。
 //!
-//! crates/sake/src/win/kernel32/vm.rs の `fn virtual_query` の本体で `.runs(` を使わない。
+//! crates/sake/src/win/kernel32/vm.rs の `fn virtual_query` の本体で `.runs(` を使わない。結果は同じで
+//! 手間だけが増えるので試験の答えでは見分けられず、関数の中で使ってはいけない呼び出しとして構造の規則にする。
 
 use crate::{Repo, Report, Rule};
 
@@ -40,7 +41,7 @@ pub(crate) const BREAKS: [fn(&mut Repo); 1] = [collect_all];
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "query-scan",
-    kind: crate::Kind::Pin,
+    kind: crate::Kind::Structure,
     about: "VirtualQuery は状態か権限が変わる所で止まり、確保の終わりまでの並びを集める runs を使わない",
     check: query_scan,
     breaks: &BREAKS,
