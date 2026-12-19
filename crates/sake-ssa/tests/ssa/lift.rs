@@ -1,9 +1,10 @@
 //! 持ち上げの差分試験。
 
+use sake_cpu::exec::BlockLimit;
 use sake_cpu::exec::Bus;
 use sake_ssa::eval::{Refused, eval};
 use sake_ssa::ir::{Block, Node, Stop, Value};
-use sake_ssa::lift::{LIMIT, lift};
+use sake_ssa::lift::lift;
 use sake_ssa::dedupe::{dedupe_loads, dedupe_loads_changed};
 use sake_ssa::simplify::simplify;
 
@@ -29,7 +30,7 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
     let mut seen = std::collections::BTreeSet::new();
     for seed in 0..5000u64 {
         let case = case(seed, 1usize.wrapping_add(usize::try_from(seed % 24).unwrap()));
-        let block = lift(&mut case.ram.clone(), CODE, None);
+        let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
         assert!(block.well_formed(), "種 {seed}: 約束が成り立たない");
         assert!(!block.steps.is_empty(), "種 {seed}: 一つも持ち上げなかった");
         instructions = instructions.wrapping_add(block.steps.len());
@@ -96,7 +97,7 @@ fn sse_blocks_match_the_reference() {
     let (mut steps, mut simd, mut faults) = (0usize, 0usize, 0usize);
     for seed in 0..3000u64 {
         let case = sse_case(seed, 1usize.wrapping_add(usize::try_from(seed % 12).unwrap()));
-        let block = lift(&mut case.ram.clone(), CODE, None);
+        let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
         assert!(block.well_formed(), "種 {seed}: 約束が成り立たない");
         steps = steps.wrapping_add(block.steps.len());
         compare(&block, &case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
@@ -114,17 +115,22 @@ fn sse_blocks_match_the_reference() {
     assert!(simd > 100 && faults > 100, "#XM {simd} 回、他の失敗 {faults} 回 (偏っている)");
 }
 
-/// 命令の数の上限でブロックが終わり、その次から続けられる。
+/// 命令の数の上限 (渡したもの) でブロックが終わり、その次から続けられる。
 #[test]
 fn a_long_run_stops_at_the_limit() {
     let mut ram = Ram::new(false);
     // NOP (0x90) を並べる。
     ram.bytes[..0x200].fill(0x90);
-    let block = lift(&mut ram, CODE, None);
-    assert_eq!((block.steps.len(), block.stop), (LIMIT, Stop::Limit));
+    for count in [1u8, 8, 16, 32, 64] {
+        let limit = BlockLimit::new(usize::from(count)).unwrap();
+        let block = lift(&mut ram, CODE, None, limit);
+        assert_eq!((block.steps.len(), block.stop), (usize::from(count), Stop::Limit), "上限 {count}");
+        let ran = eval(&block, &sake_cpu::Cpu::new(CODE), &mut ram).unwrap();
+        assert_eq!(ran.cpu.eip, CODE.checked_add(u32::from(count)).unwrap(), "上限 {count}");
+    }
+    assert_eq!((BlockLimit::new(0), BlockLimit::new(65)), (None, None));
+    let block = lift(&mut ram, CODE, None, BlockLimit::MAX);
     let mut cpu = sake_cpu::Cpu::new(CODE);
-    let ran = eval(&block, &cpu, &mut ram).unwrap();
-    assert_eq!(ran.cpu.eip, CODE.checked_add(u32::try_from(LIMIT).unwrap()).unwrap());
     cpu.eip = 0;
     assert_eq!(eval(&block, &cpu, &mut ram), Err(Refused::Elsewhere));
     cpu.eip = CODE;
@@ -140,7 +146,7 @@ fn a_block_stops_before_an_unreadable_instruction() {
     let at = usize::try_from(super::harness::DATA.checked_sub(CODE).unwrap()).unwrap();
     ram.bytes[at.checked_sub(2).unwrap()..at].fill(0x90);
     let start = super::harness::DATA.checked_sub(2).unwrap();
-    let block = lift(&mut ram, start, None);
+    let block = lift(&mut ram, start, None, BlockLimit::MAX);
     assert_eq!((block.steps.len(), block.stop), (2, Stop::Undecodable));
     let mut probe = [0u8; 1];
     assert!(ram.fetch(super::harness::DATA, &mut probe).is_err());
@@ -150,7 +156,7 @@ fn a_block_stops_before_an_unreadable_instruction() {
 #[test]
 fn malformed_blocks_are_refused() {
     let case = case(7, 8);
-    let block = lift(&mut case.ram.clone(), CODE, None);
+    let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
     assert!(block.well_formed());
     assert_eq!(block.checked_times(), block.times());
     let mut breaks: Vec<Block> = Vec::new();
@@ -210,7 +216,7 @@ fn deduplicated_loads_match_the_reference() {
     let (mut before, mut after) = (0usize, 0usize);
     for seed in 0..3000u64 {
         let case = stack_case(seed);
-        let block = simplify(&lift(&mut case.ram.clone(), CODE, None));
+        let block = simplify(&lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX));
         let deduped = simplify(&dedupe_loads(&block));
         assert!(deduped.well_formed(), "種 {seed}");
         before = before.wrapping_add(block.effects.len());
@@ -245,7 +251,7 @@ fn bit_scans_keep_the_destination_when_the_source_is_zero() {
             cpu.set_reg(Reg::Ecx, source);
             cpu.set_reg(Reg::Esi, DATA);
             ram.data_mut()[..4].copy_from_slice(&source.to_le_bytes());
-            let block = lift(&mut ram.clone(), CODE, None);
+            let block = lift(&mut ram.clone(), CODE, None, BlockLimit::MAX);
             assert_eq!(block.steps.len(), 1, "{bytes:02X?}");
             let case = super::harness::Case { ram, cpu };
             compare(&block, &case).unwrap_or_else(|error| panic!("{bytes:02X?} {source:#x}: {error}"));

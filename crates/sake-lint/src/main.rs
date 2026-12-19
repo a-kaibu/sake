@@ -1,5 +1,5 @@
 //! `cargo run -q -p sake-lint` で、リポジトリ全体を規則に照らして確かめる。
-//! `--list` で規則の一覧を出す。`break <規則> <番号>` で規則の壊し方を作業ツリーへ書く。
+//! `--list` で規則の一覧を出す。`architecture-doc` で docs/architecture.md の依存の表を architecture.toml から書き直す。`break <規則> <番号>` で規則の壊し方を作業ツリーへ書く。
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -25,6 +25,22 @@ fn main() -> ExitCode {
         let Ok(repo) = sake_lint::Repo::load(&root) else { return ExitCode::FAILURE };
         for row in sake_lint::flux_pending(&repo) {
             println!("{row}");
+        }
+        return ExitCode::SUCCESS;
+    }
+    // `architecture-doc`: docs/architecture.md の依存の表を architecture.toml から書き直す。
+    if let [_, command] = args.as_slice()
+        && command == "architecture-doc"
+    {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let Ok(repo) = sake_lint::Repo::load(&root) else { return ExitCode::FAILURE };
+        let Some(text) = sake_lint::architecture_doc(&repo) else {
+            eprintln!("docs/architecture.md に依存の表の印が無いか、architecture.toml を読めない");
+            return ExitCode::FAILURE;
+        };
+        if let Err(error) = std::fs::write(root.join("docs/architecture.md"), text) {
+            eprintln!("docs/architecture.md を書けない: {error}");
+            return ExitCode::FAILURE;
         }
         return ExitCode::SUCCESS;
     }

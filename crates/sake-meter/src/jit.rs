@@ -151,7 +151,7 @@ pub struct Stats {
     pub translated: u64,
     /// 世代が変わって捨てたブロックの数。
     pub invalidated: u64,
-    /// 上限に届いて表を空にした回数。
+    /// 上限に届いてブロックを追い出した回数 (追い出した数ではなく、空きを作った回数)。
     pub flushes: u64,
     /// 最適化の段で作り直したブロックの数。
     pub optimized: u64,

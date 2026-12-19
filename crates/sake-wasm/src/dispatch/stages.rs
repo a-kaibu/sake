@@ -2,7 +2,7 @@
 //! 翻訳、参照実行器での実行。どれも計測器の枠 ([`Phase`]) の中で行う。
 
 use sake_cpu::Cpu;
-use sake_cpu::exec::{Bus, Gate, Ran, completed, fetch_decode, step};
+use sake_cpu::exec::{BlockLimit, Bus, Decoded, Gate, Ran, completed, decode_at, step_decoded};
 use sake_meter::{Frame, Meter, Phase};
 
 use super::{Backing, Coverage, Fallback, Stats};
@@ -20,9 +20,9 @@ pub(super) struct Heads {
 
 impl Heads {
     /// # 契約
-    /// - 後: baseline のブロック (全ての演算の import) と最適化の段のブロック (メモリの import だけ) の module の頭
-    pub(super) fn new() -> Heads {
-        Heads { baseline: Head::new(Imports::All), optimized: Compiler::default() }
+    /// - 後: baseline のブロック (全ての演算の import) と、命令 `limit` 個までの最適化の段のブロック (メモリの import だけ) の module の頭 @test(every_block_limit_holds_in_every_tier)
+    pub(super) fn new(limit: BlockLimit) -> Heads {
+        Heads { baseline: Head::new(Imports::All), optimized: Compiler::default().with_limit(limit) }
     }
 }
 
@@ -47,7 +47,7 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
 /// - 変える: bus, meter, stats.deduped
 /// - 失敗: 変えうる bus, meter, stats.deduped — 実行した段までの読み出しと計測は残る
 pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, compiler: &Compiler, stats: &mut Stats, meter: &mut R) -> Result<Block, Error> {
-    let prepared = crate::tier::prepare_with(bus, eip, gate, compiler.passes, meter);
+    let prepared = crate::tier::prepare_with(bus, eip, gate, compiler.passes, compiler.limit, meter);
     if prepared.deduped {
         stats.deduped = stats.deduped.saturating_add(1);
     }
@@ -63,20 +63,21 @@ pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: O
 pub(super) fn interpret<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, why: Fallback, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     stats.fallbacks.add(why);
     let open = meter.enter(Frame::Fallback(why));
-    let stopped = interpret_one(cpu, bus, steps, stats, coverage, meter);
+    let decoded = decode_at(bus, cpu.eip);
+    let stopped = interpret_one(cpu, bus, decoded, steps, stats, coverage, meter);
     meter.leave(open);
     stopped
 }
 
-/// 参照実行器で一つ実行する (枠に入らない)。止まったなら、その結果。
+/// 参照実行器で、解読した命令 `decoded` を一つ実行する (枠に入らない。解読し直さない)。止まったなら、その結果。
 ///
 /// # 契約
 /// - 拒む: 参照実行器が止まらなければ `None`
-/// - 後: 参照実行器で一命令実行し、完了した命令を `steps` と参照実行器の数と計測器の今の枠に足す (記録を取るなら、完了した命令の番地を記録する)。止まったならその結果
+/// - 後: 参照実行器で一命令 (今の EIP で解読した `decoded`) 実行し、完了した命令を `steps` と参照実行器の数と計測器の今の枠に足す (記録を取るなら、完了した命令の番地を記録する)。止まったならその結果
 /// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps
-pub(super) fn interpret_one<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
+pub(super) fn interpret_one<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     let eip = cpu.eip;
-    let (done, stopped) = match step(cpu, bus) {
+    let (done, stopped) = match step_decoded(cpu, bus, decoded) {
         Ok(_) => (1, None),
         Err(exit) => (completed(exit), Some(exit)),
     };
@@ -96,7 +97,7 @@ pub(super) fn interpret_one<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut 
 pub(super) struct Bounds {
     pub(super) gate: Option<Gate>,
     pub(super) budget: u64,
-    pub(super) limit: u16,
+    pub(super) limit: BlockLimit,
     pub(super) why: Fallback,
 }
 
@@ -111,14 +112,16 @@ pub(super) fn interpret_block<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mu
     let Bounds { gate, budget, limit, why } = bounds;
     stats.fallbacks.add(why);
     let open = meter.enter(Frame::Fallback(why));
-    let mut done = 0u16;
+    let mut done = 0usize;
     let stopped = loop {
-        let ends = fetch_decode(bus, cpu.eip).is_ok_and(|inst| ends_block(inst.op));
-        if let Some(ran) = interpret_one(cpu, bus, steps, stats, coverage, meter) {
+        // 区切りを調べた解読をそのまま実行する (同じ命令を二度読んで解読しない)。
+        let decoded = decode_at(bus, cpu.eip);
+        let ends = decoded.inst().is_ok_and(|inst| ends_block(inst.op));
+        if let Some(ran) = interpret_one(cpu, bus, decoded, steps, stats, coverage, meter) {
             break Some(ran);
         }
         done = done.saturating_add(1);
-        if ends || done >= limit || *steps >= budget || gate.is_some_and(|gate| gate.contains(cpu.eip)) {
+        if ends || limit.reached(done) || *steps >= budget || gate.is_some_and(|gate| gate.contains(cpu.eip)) {
             break None;
         }
     };

@@ -112,7 +112,7 @@ pub struct Generated {
 /// - 後: 実行の統括と同じ道で作った Guest SSA と Wasm の数と一覧 @test(every_fixture_lifts_whole_and_has_a_distinct_name)
 pub fn generate(fixture: Fixture) -> Result<Generated, String> {
     let mut bus = Code { base: BASE, bytes: fixture.code };
-    let prepared = sake_wasm::tier::prepare(&mut bus, BASE, None, &mut Off);
+    let prepared = sake_wasm::tier::prepare(&mut bus, BASE, None, sake_wasm::TargetProfile::OPTIMIZING.block_limit, &mut Off);
     let block = prepared.block;
     if block.steps.len() != fixture.insts || block.stop != sake_ssa::ir::Stop::Branch {
         return Err(format!("{}: {} 命令を持ち上げて {:?} で止まった ({} 命令を分岐まで持ち上げるはず)", fixture.name, block.steps.len(), block.stop, fixture.insts));
