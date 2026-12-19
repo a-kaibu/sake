@@ -330,6 +330,11 @@ sake-wasm::differential fast::byte_and_word_accesses_take_the_fast_path_except_a
 sake-wasm::differential fast::fast_path_blocks_that_rewrite_their_code_run_the_same
 sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same
+sake-wasm::differential keep::a_host_write_to_a_linked_block_between_runs_runs_the_new_code
+sake-wasm::differential keep::a_memory_without_a_stamp_relinks_every_run
+sake-wasm::differential keep::a_new_gate_stops_blocks_linked_before_it
+sake-wasm::differential keep::a_remapped_linked_block_between_runs_runs_the_new_code
+sake-wasm::differential keep::links_survive_between_runs_until_what_they_rely_on_changes
 sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference
 sake-wasm::differential kinds::random_programs_run_the_same_as_the_reference
 sake-wasm::differential kinds::the_generator_reaches_every_kind_of_instruction

@@ -483,9 +483,9 @@ impl Wasmi {
         let running = self.word(RUNNING)?;
         let running = if running == code.span.start { code } else { chain.running(running).ok_or(Failure::State)? };
         self.state_read(SCRATCH, buffer)?;
-        let watched = bus.watched_writes();
+        let watched = bus.watch_epoch();
         let written = bus.store(access.addr, buffer);
-        if bus.watched_writes() != watched {
+        if bus.watch_epoch() != watched {
             self.clear()?;
             out.unlinked = true;
         }

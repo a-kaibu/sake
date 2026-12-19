@@ -78,7 +78,7 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	5982458
+instructions	5982565
 jit.calls	1
 jit.compiled	24522
 jit.deduped	0

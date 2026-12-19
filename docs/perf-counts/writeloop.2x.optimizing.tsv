@@ -37,7 +37,7 @@ calls [kome] relinquish	385
 calls [参照実行] 冷たい入口	34
 calls [段] Effectの処理	514
 calls [段] I/Oの終端	513
-calls [段] つなぎ	479
+calls [段] つなぎ	4
 calls [段] サービス	385
 calls [段] 入力	513
 calls [段] 出力	899
@@ -86,8 +86,8 @@ host.sound_bytes	0
 host.submit	128
 host.wall	0
 host.write_bytes	2048
-instructions	13666521
-jit.calls	479
+instructions	13165565
+jit.calls	361
 jit.compiled	2512
 jit.deduped	0
 jit.flushes	0

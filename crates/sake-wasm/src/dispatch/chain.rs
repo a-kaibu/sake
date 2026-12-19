@@ -1,4 +1,7 @@
-//! つないだブロックの覚え (実行のたびに空にする)。
+//! つないだブロックの覚えと、実行をまたいでつなぎを残してよいかの印 ([`Seal`])。
+
+use sake_cpu::exec::Gate;
+use sake_guestmem::backing::{Backing, Space};
 
 use crate::abi::Running;
 
@@ -9,8 +12,9 @@ const _: () = assert!(crate::abi::LINK_SLOTS == 256, "欄の表の長さはつ�
 /// つないだブロック: 先頭の EIP から、実行中のブロックの命令 ([`Running`])。実行器は、状態の記憶の
 /// [`crate::abi::RUNNING`] でここを引いて、つないだ先のブロックの書き込みを照らす。
 ///
-/// 実行のたびに空にするので、空にしても容量を手放さない並び (先頭の順の `Vec` と欄の表) で持つ。木の表は
-/// 空にするたびに節を解放し、次の実行で確保し直した (API を呼ぶたびに確保していた)。
+/// つなぎは実行の終わりに封じ ([`Chain::seal`])、次の実行の始まりに印が保たれていれば ([`Chain::resume`]) そのまま
+/// 残す (API の呼び出しや実行量の区切りでホストへ戻るたびに、つなぎ直さない)。外すたびに容量を手放さない並び
+/// (先頭の順の `Vec` と欄の表) で持つ。
 #[derive(Debug)]
 pub struct Chain {
     /// つないだことのあるブロック (先頭の順。欄を後のブロックに取られても残す。書き込みを照らすのに使う)。
@@ -19,6 +23,37 @@ pub struct Chain {
     slots: [Option<u32>; SLOTS],
     /// 埋めた欄 (空にするときに、この欄だけを空にする)。
     used: Vec<u32>,
+    /// 前の実行の終わりに封じた印 (実行の間と、まだ封じていなければ `None`)。
+    sealed: Option<Seal>,
+}
+
+/// 実行の終わりの、つなぎが頼るものの印。次の実行の始まりに同じなら、つないだブロックはどれも、入口で確かめる
+/// ([`super::Translator`] の `current`) のと同じく古くなっていない:
+///
+/// - 同じメモリ ([`Backing::space`]) と同じ境界 (ブロックは境界で区切って訳してあり、境界の中へは移らない)。
+/// - 見張りの世代 ([`Backing::watch_epoch`]) が同じ: つないだブロックの頁 (どれも見張っている) の内容は変わらず、
+///   見張りの集まりも同じ (次の実行の書き込みも見張りで捕まる)。
+/// - 対応の世代 ([`sake_guestmem::backing::Stamp::map`]) が同じか、変わっていてもつないだブロックの頁の世代が
+///   どれも翻訳したときのまま。
+///
+/// 印を持たないメモリ ([`Backing::stamp`] が `None`) では封じない (つなぎを残さない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Seal {
+    space: Space,
+    gate: Option<Gate>,
+    epoch: u64,
+    map: (u64, u64),
+}
+
+impl Seal {
+    /// `bus` の今の印 (境界 `gate`)。
+    ///
+    /// # 契約
+    /// - 拒む: `bus` が印を持たなければ `None`
+    /// - 後: `bus` の識別・見張りの世代・対応の世代と境界 `gate` @test(links_survive_between_runs_until_what_they_rely_on_changes)
+    fn of<B: Backing>(bus: &B, gate: Option<Gate>) -> Option<Seal> {
+        Some(Seal { space: bus.space(), gate, epoch: bus.watch_epoch(), map: bus.stamp()?.map })
+    }
 }
 
 impl Default for Chain {
@@ -33,7 +68,7 @@ impl Chain {
     /// # 契約
     /// - 後: どの欄も空で、つないだブロックも無い @test(chained_calls_returns_and_jumps_match_at_every_budget)
     pub(super) const fn new() -> Chain {
-        Chain { running: Vec::new(), slots: [None; SLOTS], used: Vec::new() }
+        Chain { running: Vec::new(), slots: [None; SLOTS], used: Vec::new(), sealed: None }
     }
 
     /// 先頭が `start` のつないだブロックの命令。つないでいなければ `None`。
@@ -83,6 +118,31 @@ impl Chain {
             }
             Err(at) => self.running.insert(at, (start, running)),
         }
+    }
+
+    /// 実行の終わりに、つなぎが頼るものの印を封じる (印を持たないメモリでは封じない)。
+    ///
+    /// # 契約
+    /// - 後: `bus` が印を持てば、その識別・見張りの世代・対応の世代と境界 `gate` を封じる。持たなければ封じない @test(links_survive_between_runs_until_what_they_rely_on_changes)
+    /// - 変える: self.sealed
+    pub(super) fn seal<B: Backing>(&mut self, bus: &B, gate: Option<Gate>) {
+        self.sealed = Seal::of(bus, gate);
+    }
+
+    /// 実行の始まりに、封じた印 (一度だけ使う) が保たれていて、つなぎを残してよいか。
+    ///
+    /// # 契約
+    /// - 拒む: 封じていない、メモリ・境界・見張りの世代が違う、`bus` が印を持たない、対応の世代が違ってつないだブロックのどれかの頁の世代が変わったなら `false`
+    /// - 後: 封じた印を外し、つないだブロックがどれも入口で確かめるのと同じく古くなっていなければ `true` @test(links_survive_between_runs_until_what_they_rely_on_changes) @test(a_host_write_to_a_linked_block_between_runs_runs_the_new_code) @test(a_remapped_linked_block_between_runs_runs_the_new_code) @test(a_gate_stops_chained_blocks)
+    /// - 変える: self.sealed
+    pub(super) fn resume<B: Backing>(&mut self, bus: &B, gate: Option<Gate>) -> bool {
+        let Some(sealed) = self.sealed.take() else { return false };
+        let Some(now) = Seal::of(bus, gate) else { return false };
+        if (now.space, now.gate, now.epoch) != (sealed.space, sealed.gate, sealed.epoch) {
+            return false;
+        }
+        // 対応が変わったら、つないだブロックの頁の世代を数え直す (どこかの対応が変わるたびに外さない)。
+        now.map == sealed.map || self.running.iter().all(|(_, running)| !running.watch.changed(bus))
     }
 
     /// 何もつないでいない (並びの容量は手放さない)。

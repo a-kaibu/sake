@@ -83,28 +83,30 @@ pub trait Backing: Bus {
     #[flux_rs::sig(fn(&Self) -> Option<Stamp>)]
     fn stamp(&self) -> Option<Stamp>;
     /// 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁への書き込みは (どの別名の
-    /// アドレスからでも) [`Backing::watched_writes`] を増やす。
+    /// アドレスからでも) [`Backing::watch_epoch`] を進める。まだ見張っていなかった頁を見張ったときも進める。
     ///
     /// # 契約
-    /// - 後: 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁へのどの別名からの書き込みも watched_writes を増やす @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
+    /// - 後: 頁 `page` に見えている実体の頁を見張る。以後、その実体の頁へのどの別名からの書き込みも watch_epoch を進める。新しく見張った頁があれば watch_epoch を進める @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     /// - 変える: self
     #[flux_rs::sig(fn(&mut Self, page: Page))]
     fn watch(&mut self, page: Page);
-    /// 見張りを全て外す。
+    /// 見張りを全て外す。見張っていた頁があれば [`Backing::watch_epoch`] を進める。
     ///
     /// # 契約
-    /// - 後: 見張りを全て外す @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
+    /// - 後: 見張りを全て外す。見張っていた頁があれば watch_epoch を進める @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     /// - 変える: self
     #[flux_rs::sig(fn(&mut Self))]
     fn unwatch(&mut self);
-    /// 見張った実体の頁への書き込みの数 (増えたかだけを比べる)。
+    /// 見張りの世代: 見張った実体の頁への書き込み・見張りの追加・見張りを外すこと・見張った実体の回収のたびに進む
+    /// (減らない)。二つの時点で同じ値なら、その間に見張った頁の内容は変わらず、見張りの集まりも同じ。
+    /// 統括は、実行の終わりと次の実行の始まりでこの値が同じなら、実行をまたいでつなぎを残す。
     ///
     /// # 契約
-    /// - 後: 見張った実体の頁への書き込みの数 (増えるだけ) @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites)
+    /// - 後: 見張りの世代 (見張った頁への書き込み・見張りの追加・外し・見張った実体の回収で進み、減らない) @test(a_chained_store_through_an_alias_unlinks_the_block_it_rewrites) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     ///
-    /// 篩型で絞らない: 数は増えたかだけを比べ、値そのものに意味は無い
+    /// 篩型で絞らない: 世代は進んだかだけを比べ、値そのものに意味は無い
     #[flux_rs::sig(fn(&Self) -> u64)]
-    fn watched_writes(&self) -> u64;
+    fn watch_epoch(&self) -> u64;
     /// 速い経路の表と領域。無ければ `None` (ブロックの全てのアクセスは遅い経路を通る)。
     ///
     /// # 契約

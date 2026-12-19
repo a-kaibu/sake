@@ -191,8 +191,8 @@ impl Backing for FastRam {
         self.ram.unwatch();
     }
 
-    fn watched_writes(&self) -> u64 {
-        self.ram.watched_writes()
+    fn watch_epoch(&self) -> u64 {
+        self.ram.watch_epoch()
     }
 
     fn fast(&self) -> Option<Fast<'_>> {

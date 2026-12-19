@@ -66,6 +66,7 @@ mod rounding;
 mod block_limit;
 mod decode_once;
 mod miss_links;
+mod kept_links;
 mod arch_doc;
 mod clippy_conf;
 mod lint_classes;

@@ -78,12 +78,17 @@ mod memory {
             let mut model: BTreeSet<(BackingId, u64)> = BTreeSet::new();
             for index in &watched {
                 let (page, seen) = pages[*index];
+                let before = memory.watch_epoch();
                 memory.watch(sake_guestmem::Page::numbered(page).unwrap());
-                model.insert(seen);
+                let added = model.insert(seen);
+                // 見張りの集まりが変われば世代が進み、同じ頁を見張り直しても進まない。
+                prop_assert_eq!(memory.watch_epoch() != before, added, "見張り {:#x}", page);
             }
             for (at, (index, offset, len)) in writes.into_iter().enumerate() {
                 if at == unwatch_at {
+                    let before = memory.watch_epoch();
                     memory.unwatch();
+                    prop_assert_eq!(memory.watch_epoch() != before, !model.is_empty(), "外す");
                     model.clear();
                 }
                 let (page, (backing, first)) = pages[index];
@@ -91,10 +96,10 @@ mod memory {
                 // 頁の終わりを越えた分は、0x10 なら 0x11 (同じ実体の次の頁)、ほかは何も無い所。
                 let crosses = u64::from(offset).wrapping_add(u64::try_from(len).unwrap()) > PAGE;
                 let reached: Vec<(BackingId, u64)> = if crosses { vec![(backing, first), (backing, first.wrapping_add(1))] } else { vec![(backing, first)] };
-                let before = memory.watched_writes();
+                let before = memory.watch_epoch();
                 let written = memory.write(Va::new(addr), &vec![0xA5; len]);
                 prop_assert_eq!(written.is_ok(), !crosses || page == 0x10, "{:#x} {}", addr, len);
-                let counted = memory.watched_writes() != before;
+                let counted = memory.watch_epoch() != before;
                 let expected = written.is_ok() && reached.iter().any(|seen| model.contains(seen));
                 prop_assert_eq!(counted, expected, "{:#x} {} 見張り {:?}", addr, len, model);
             }

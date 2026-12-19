@@ -8,7 +8,7 @@ use sake_cpu::exec::{Bus, Exit, Gate};
 use sake_cpu::inst::Trap;
 use sake_wasm::dispatch::Limits;
 
-use super::harness::{ALIAS, CODE, Ram, jit, program, same_for};
+use super::harness::{ALIAS, CODE, Links, Ram, jit, program, same_for};
 
 /// `at` にある `len` バイトの分岐 (最後の 4 バイトが相対の位置) から `to` への位置。
 fn rel32(at: u32, len: u32, to: u32) -> [u8; 4] {
@@ -184,42 +184,6 @@ fn only_the_chain_module_imports_the_link_table() {
     wasmparser::Validator::new().validate_all(&sake_wasm::chain::module()).unwrap();
 }
 
-/// 段 [`Phase::Link`] に入った回数を数える計測器。
-#[derive(Default)]
-struct Links(u64);
-
-impl sake_meter::Meter for Links {
-    fn enter(&mut self, frame: sake_meter::Frame) -> sake_meter::Open {
-        if frame == sake_meter::Frame::Phase(sake_meter::Phase::Link) {
-            self.0 = self.0.saturating_add(1);
-        }
-        sake_meter::Open::at(0)
-    }
-
-    fn leave(&mut self, _open: sake_meter::Open) {}
-
-    fn steps(&mut self, _steps: u64) {}
-
-    fn sampling(&self) -> Option<core::num::NonZeroU64> {
-        None
-    }
-
-    fn module(&mut self, _name: &str, _base: u32, _size: u32) {}
-
-    fn symbol(&mut self, _addr: u32, _name: &str) {}
-
-    fn event(&mut self, _at_ns: u64, _event: sake_meter::Event) {}
-
-    fn block(&mut self, _run: sake_meter::BlockRun) {}
-
-    fn wants_args(&mut self, _module: &str, _name: &str) -> bool {
-        false
-    }
-
-    fn missing(&mut self, _module: &str, _symbol: &str, _called: bool) {}
-
-    fn stat(&mut self, _key: &'static str, _value: u64) {}
-}
 
 /// 初めて入る番地で置き場に無い (翻訳していない) と分かっても、つないだブロックのつなぎは外さない
 /// (書き換えで古くなったブロックを捨てるときだけ外す)。一度の実行の中で、どのブロックも一度しかつながない。

@@ -55,6 +55,7 @@ jit-tier	意味
 kernel-names	番人	win/kernel32/objects.rs の一つの名前の表。規則は種類ごとの表を作ることを止める
 kome-pinned	意味	
 link-table-owner	意味	
+links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
 measured-tables	意味	
 menu-draw	意味	

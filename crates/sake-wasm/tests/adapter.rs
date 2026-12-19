@@ -83,7 +83,7 @@ use sake_guestmem::backing::Stamp;
 
         fn unwatch(&mut self) {}
 
-        fn watched_writes(&self) -> u64 {
+        fn watch_epoch(&self) -> u64 {
             0
         }
 

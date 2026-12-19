@@ -1,8 +1,8 @@
 //! つなぎの表 (ブロックが Next で抜けた先のブロックへ末尾呼び出しで移るための表) の持ち主の約束。
 //!
 //! 表を import するのはつなぎの module だけで、実行器はブロックの import に表を渡さない。ブロックの書き込みで
-//! つなぎを外すこと・module を返す前に外すこと・実行をまたいで残さないことは試験 (docs/guards.toml の
-//! jit-link) が確かめる。
+//! つなぎを外すこと・module を返す前に外すことは試験 (docs/guards.toml の jit-link) が確かめる。実行をまたいで
+//! つなぎを残すのは封じた印が保たれたときだけであることは規則 links-kept-sealed (下) が確かめる。
 
 use crate::{Repo, Report, Rule};
 

@@ -342,6 +342,7 @@ pub const RULES: &[Rule] = &[
     crate::block_limit::RULE,
     crate::decode_once::RULE,
     crate::miss_links::RULE,
+    crate::kept_links::RULE,
     crate::arch_doc::RULE,
     crate::lint_classes::RULE,
     crate::evict::RULE,

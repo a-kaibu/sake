@@ -1283,15 +1283,21 @@ functions = [
 
 [[guard]]
 replaces = "jit-link"
-keeps = "つないで移ったブロックの書き込みは、見張った頁 (つないだブロックの頁) に届いたらその場で全てのつなぎを外し (wasmi と V8 の実行器)、受け口は書き込みに RUNNING を渡し、実行の始まりにつなぎを外し、V8 の実行器を捨てたら表を空にする。表の持ち主は構造の規則 link-table-owner。次は同じ振る舞いになる壊し方として試験で区別できない: 書き込みを入口のブロックに照らす (走っているブロックの頁は見張っているので、書けばつなぎを外して止まる)、置き場から外す前と V8 の実行器が module を返す前のつなぎ外し (どちらか一方が残れば外れ、置き場から外すのは書き込みか境界の変更の後で、そのときつなぎは外れている)、段の記録を取る間のつなぎ (ブロックは実行の中で最初は必ず統括から入るので、記録の集合は変わらない)"
+keeps = "つないで移ったブロックの書き込みは、見張った頁 (つないだブロックの頁) に届いたらその場で全てのつなぎを外し (wasmi と V8 の実行器)、受け口は書き込みに RUNNING を渡し、実行の始まりには前の実行の終わりに封じた印 (メモリ・境界・見張りの世代・対応の世代) が保たれたときだけつなぎを残し (構造は規則 links-kept-sealed)、V8 の実行器を捨てたら表を空にする。表の持ち主は構造の規則 link-table-owner。次は同じ振る舞いになる壊し方として試験で区別できない: 書き込みを入口のブロックに照らす (走っているブロックの頁は見張っているので、書けばつなぎを外して止まる)、置き場から外す前と V8 の実行器が module を返す前のつなぎ外し (どちらか一方が残れば外れ、置き場から外すのは書き込みか境界の変更の後で、そのときつなぎは外れている)、段の記録を取る間のつなぎ (ブロックは実行の中で最初は必ず統括から入るので、記録の集合は変わらない)"
 tests = [
     "sake-wasm::differential link::a_chained_store_into_another_linked_block_unlinks_it",
     "sake-wasm::adapter adapter::memory_matches_ram",
     "sake-node::node node::a_store_into_a_linked_block_on_another_page_runs_its_new_instruction",
     "sake-node::node node::a_stopped_run_leaves_no_code_for_the_next_run",
+    "sake-wasm::differential keep::a_host_write_to_a_linked_block_between_runs_runs_the_new_code",
+    "sake-wasm::differential keep::a_memory_without_a_stamp_relinks_every_run",
+    "sake-wasm::differential keep::a_new_gate_stops_blocks_linked_before_it",
+    "sake-wasm::differential keep::a_remapped_linked_block_between_runs_runs_the_new_code",
+    "sake-wasm::differential keep::links_survive_between_runs_until_what_they_rely_on_changes",
 ]
 functions = [
     "crates/sake-wasm/src/adapter.rs store",
+    "crates/sake-wasm/src/dispatch/chain.rs Chain::resume",
 ]
 
 [[guard]]
