@@ -370,6 +370,20 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Windows の C: はネットワーク越しの遅いディスク、D: は VM 直結の速いディスク (作業領域と RUNNER_TEMP は D:)。
+      # ツールチェーン・cargo のキャッシュ・一時ファイルの既定は C: なので D: に移す。CARGO_HOME\bin に rustup が
+      # 無いので、rustup の自己更新は切る。
+      - name: Rust のキャッシュと一時ファイルを D: に置く
+        run: |
+          root=$(cygpath -w "$RUNNER_TEMP")
+          mkdir -p "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/rustup" "$RUNNER_TEMP/tmp"
+          {
+            echo "CARGO_HOME=$root\\cargo"
+            echo "RUSTUP_HOME=$root\\rustup"
+            echo "TMP=$root\\tmp"
+            echo "TEMP=$root\\tmp"
+          } >> "$GITHUB_ENV"
+          RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
