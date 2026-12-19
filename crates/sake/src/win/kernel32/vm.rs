@@ -3,7 +3,8 @@
 //! 利用者の範囲に置くもの (VirtualAlloc の領域、イメージ、スタック、ヒープ、環境の写しなど) は全て
 //! ここの [`Windows::allocate`] か `reserve_region` か [`Windows::record_image`] を通り、確保の先頭・
 //! 長さ・確保の時の権限・出どころを `allocations` に記録する。`VirtualQuery` はこの記録とマッピングから
-//! 答える (sake-lint の allocations が、他の所で利用者の範囲を取らないことを確かめる)。
+//! 答える。kome のマッピングを直に置く・外す `Env` の口は [`Recording`] を求め、それを作れるのはこの
+//! モジュールだけなので、他の所は記録せずに範囲を取れない (システムの範囲のページもここが取る)。
 //!
 //! 領域は `VirtualAlloc` が予約した範囲で、先頭は確保の粒度 (64 KiB) に、長さはページに揃う。
 //! 領域の中の各ページは、予約だけか、内容を持つ (確定した) かのどちらかである。どちらであるかは
@@ -13,7 +14,7 @@
 use crate::win::cases::Kernel32Case;
 use kome::{MapSource, PageSize, Prot, Resource};
 
-use crate::win::{Env, Windows, state};
+use crate::win::{Env, GATE_FIRST, GATE_LAST, SHARED_FIRST, SYSTEM_FIRST, SYSTEM_LAST, Windows, state};
 use crate::end::{End, Unsupported, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_down, align_up};
 use crate::win::USER_FIRST;
@@ -21,6 +22,35 @@ use crate::win::USER_LAST;
 use crate::win::error::WinError;
 use crate::copies::{Shown, copy_protect};
 use crate::load::Placed;
+use crate::pe::Image;
+use kome::{ProcessId, ProcessPhase};
+
+/// 範囲を記録する所 (このモジュール) の証。kome のマッピングを直に置く・外す `Env` の口 (`commit`・
+/// `reserve`・`map`・`unmap`) はこれを求める。欄が非公開なので、作れるのはこのモジュールだけ。
+pub(crate) struct Recording(());
+
+/// このモジュールが `Env` の口へ渡す証。
+const RECORDING: Recording = Recording(());
+
+/// 利用者が使えない範囲 (0 から利用者の範囲の前まで、sake の境界の入口、共有のページから上) を、内容の
+/// 無い予約で塞ぐ。
+///
+/// # 契約
+/// - 拒む: 資源が尽きるか kome の失敗なら `End`
+/// - 後: 三つの範囲を内容の無い予約にする @test(sake::guests vquery::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 塞ぐ途中で止まる (後片付けは実行統括がプロセスごと行う)
+pub(in crate::win) fn block_unusable(env: &mut Env<'_>, process: ProcessId) -> Result<(), End> {
+    let blocked = [
+        (0, u64::from(USER_FIRST)),
+        (GATE_FIRST, u64::from(GATE_LAST - GATE_FIRST) + 1),
+        (SHARED_FIRST, u64::from(SHARED_FIRST.wrapping_neg())),
+    ];
+    for (first, len) in blocked {
+        env.reserve(&RECORDING, process, Va::new(first), len)?.map_err(End::Limit)?;
+    }
+    Ok(())
+}
 
 /// MEM_COMMIT
 pub const MEM_COMMIT: u32 = 0x1000;
@@ -397,7 +427,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 確定の途中で止まる
     pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
-        if let Err(resource) = env.commit(self.core.process, base, len, Prot::READ_WRITE)? {
+        if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, Prot::READ_WRITE)? {
             return Ok(Err(resource));
         }
         self.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
@@ -416,6 +446,80 @@ impl Windows {
         self.unmap(env, base, allocation.len)
     }
 
+    /// プロセスとスレッドの環境のための一ページを確保する。
+    ///
+    /// # 契約
+    /// - 拒む: `system_block` の拒むもの
+    /// - 後: システムの範囲の読み書きできる一ページ。場所が無ければその資源
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 確保の途中で止まる
+    pub(in crate::win) fn system_page(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
+        self.system_block(env, PAGE)
+    }
+
+    /// システムの範囲に `len` バイト (ページの倍数) の読み書きできる領域を取る。
+    ///
+    /// # 契約
+    /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
+    /// - 後: システムの範囲の最も低い空きに `len` バイトの読み書きできる領域を置く。場所が無ければ `Mappings`
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 確保の途中で止まる
+    pub(in crate::win) fn system_block(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
+        let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_LAST - SYSTEM_FIRST) + 1).ok_or(state("環境の範囲"))?;
+        let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
+        let Some(addr) = env.kernel.find_free(self.core.process, u64::from(len), page, within)? else {
+            return Ok(Err(Resource::Mappings));
+        };
+        let addr = Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))?;
+        Ok(env.commit(&RECORDING, self.core.process, addr, len, Prot::READ_WRITE)?.map(|()| addr))
+    }
+
+    /// [`Windows::system_page`] で取ったシステムの範囲のページを外す。
+    ///
+    /// # 契約
+    /// - 拒む: システムの範囲の外なら内部の不変条件の違反 (利用者の範囲は記録とともに [`Windows::release`] で外す)。kome の失敗なら `End`
+    /// - 後: プロセスが生きていればそのページを外す @test(sake::guests threadexit::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 外す途中で止まる
+    pub(in crate::win) fn release_system_page(&self, env: &mut Env<'_>, base: Va) -> Result<(), End> {
+        if !(SYSTEM_FIRST..=SYSTEM_LAST).contains(&base.get()) {
+            return Err(state("システムの範囲の外のページを記録なしに外す"));
+        }
+        self.unmap(env, base, PAGE)
+    }
+
+    /// マッピングを外す。プロセスが終了処理に入っていれば、kome が既に外している。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: プロセスが生きていればマッピングを外す (終了処理に入っていれば kome が外している)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 外す途中で止まる
+    fn unmap(&self, env: &mut Env<'_>, base: Va, len: u32) -> Result<(), End> {
+        if env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive)
+            && let Some(range) = base.range(u64::from(len))
+        {
+            env.unmap(&RECORDING, self.core.process, range)?;
+        }
+        Ok(())
+    }
+
+    /// イメージを置き ([`crate::load::place`])、確保として記録する。
+    ///
+    /// # 契約
+    /// - 前: `image` は読んだ PE のイメージ @caller
+    /// - 拒む: `load::place` の拒むもの、長さ 0 のイメージなら `End`
+    /// - 後: イメージを置いて確保として記録し、置いた結果を返す @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 置く途中で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
+    pub(in crate::win) fn place_image(&mut self, env: &mut Env<'_>, image: Image) -> Result<Placed, End> {
+        let size = image.size();
+        let process = self.core.process;
+        let placed = crate::load::place(env, &RECORDING, process, image, |import| self.bind(import))?;
+        self.record_image(&placed, size)?;
+        Ok(placed)
+    }
+
     /// 置いたイメージを確保として記録する (確保の時の権限は PAGE_EXECUTE_WRITECOPY)。置くときに書き換えた
     /// 書き込めるページも覚える。
     ///
@@ -425,7 +529,7 @@ impl Windows {
     /// - 後: イメージを確保として記録し、書き換えたページを覚える @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 変える: self.kernel32, self.core
     /// - 失敗: 何も変えない
-    pub(in crate::win) fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
+    fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
         let len = align_up(len, PAGE).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
         self.kernel32.allocations.insert(placed.base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
         self.core.patched_pages.extend(placed.patched.iter().copied());
@@ -572,14 +676,14 @@ impl Windows {
                 Some(current) if current == prot => Ok(()),
                 Some(_) => or_limit(env.protect(self.core.process, range, prot))?.map(|_| ()),
                 None => {
-                    env.unmap(self.core.process, range)?;
-                    match env.commit(self.core.process, Va::new(run.first), run.len(), prot)? {
+                    env.unmap(&RECORDING, self.core.process, range)?;
+                    match env.commit(&RECORDING, self.core.process, Va::new(run.first), run.len(), prot)? {
                         Ok(()) => {
                             done.push(run);
                             Ok(())
                         }
                         Err(resource) => {
-                            env.reserve(self.core.process, Va::new(run.first), u64::from(run.len()))?.map_err(End::Limit)?;
+                            env.reserve(&RECORDING, self.core.process, Va::new(run.first), u64::from(run.len()))?.map_err(End::Limit)?;
                             Err(resource)
                         }
                     }
@@ -605,9 +709,9 @@ impl Windows {
     /// - 失敗: 変えうる env — 外した後で予約へ戻せずに止まる
     fn decommit_run(&self, env: &mut Env<'_>, run: Pages) -> Result<(), End> {
         let range = Va::new(run.first).range(u64::from(run.len())).ok_or(state("長さ 0 の並び"))?;
-        env.unmap(self.core.process, range)?;
+        env.unmap(&RECORDING, self.core.process, range)?;
         // 外した直後の同じ範囲なので、マッピングの数は増えない。
-        env.reserve(self.core.process, Va::new(run.first), u64::from(run.len()))?.map_err(End::Limit)
+        env.reserve(&RECORDING, self.core.process, Va::new(run.first), u64::from(run.len()))?.map_err(End::Limit)
     }
 
     /// `VirtualAlloc`。成功すれば領域の中のアドレスを、失敗すれば `Err(エラー)` を返す。
@@ -731,7 +835,7 @@ impl Windows {
             }
             (base, len)
         };
-        if env.reserve(self.core.process, Va::new(base), u64::from(len))?.is_err() {
+        if env.reserve(&RECORDING, self.core.process, Va::new(base), u64::from(len))?.is_err() {
             return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
         }
         self.kernel32.allocations.insert(base, Allocation { len, protect: page_protect.value(), origin: Origin::Virtual });

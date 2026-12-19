@@ -408,3 +408,34 @@ tests = [
     "sake::translated_api translated_api::the_rescursor_scenario_translated_matches_windows",
     "sake::translated_api translated_api::the_resicon_scenario_translated_matches_windows",
 ]
+
+[[guard]]
+replaces = "logical-fonts"
+keeps = "GetObjectA はフォントの大きさ 60 と 92 で名前を NUL まで書いて 60 を返し、DeleteObject はフォントを表から除かずに消したものにする (guest/fonts.golden・guest/fontselect.golden)。Font の欄は非公開で、作れるのは Font::from_logfont と標準の表の Font::stock_font だけ"
+tests = [
+    "sake::guests fonts::any_working_host_matches_windows",
+    "sake::guests fonts::the_default_host_matches_windows",
+    "sake::guests fontselect::any_working_host_matches_windows",
+    "sake::guests fontselect::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_fonts_scenario_translated_matches_windows",
+    "sake::translated_api translated_api::the_fontselect_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "write-copy"
+keeps = "イメージの書き込める節のページは書くまでの写しとして覚え (load.rs の defer_copies)、基準の経路の最初の書き込みで私有の PAGE_READWRITE にする (mem.rs の wrote)。VirtualQuery が答える (guest/imgwrite.golden)。kome の権限で書き込みを捕まえる作りに戻すと、書くまで全ての書き込みが遅い経路を通り、性能の数のゲート (docs/perf-counts/compute.*.tsv の命令数) が落とす"
+tests = [
+    "sake::guests imgwrite::any_working_host_matches_windows",
+    "sake::guests imgwrite::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_imgwrite_scenario_translated_matches_windows",
+]
+
+[[guard]]
+replaces = "allocations"
+keeps = "kome のマッピングを直に置く・外す Env の口は kernel32::vm::Recording を求め、作れるのは vm.rs だけ。利用者の範囲は Windows::allocate・release・place_image が記録とともに置き、システムの範囲のページは system_page・release_system_page (範囲の外は拒む) が扱う。VirtualQuery が空きと答えない (guest/vquery.golden)"
+tests = [
+    "sake::guests vquery::any_working_host_matches_windows",
+    "sake::guests vquery::the_default_host_matches_windows",
+    "sake::guests threadexit::the_default_host_matches_windows",
+    "sake::dll dll::the_default_host_matches_windows",
+]

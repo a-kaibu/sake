@@ -50,7 +50,7 @@ impl Windows {
         };
         let undo = |win: &mut Windows, env: &mut Env<'_>| -> Result<(), End> {
             win.release(env, stack_base)?;
-            win.unmap(env, teb, PAGE)
+            win.release_system_page(env, teb)
         };
         let spec = SignalSpec::new(SignalMode::Consume, 1);
         let io_done = match or_limit(env.kernel.create_object(self.core.process, spec))? {

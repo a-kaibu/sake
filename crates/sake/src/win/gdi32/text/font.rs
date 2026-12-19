@@ -52,14 +52,34 @@ pub const FACE_LEN: usize = 32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Font {
     /// 名前の前の 7 語 (高さ、幅、傾き 2 つ、太さ、4 つの印のバイト、4 つの精度と形のバイト)。
-    pub header: [u32; 7],
+    header: [u32; 7],
     /// 名前の 31 バイト (後ろを NUL で埋める。LOGFONTA の名前の欄の最後の NUL は含まない)。
-    pub face: [u8; FACE_LEN - 1],
+    face: [u8; FACE_LEN - 1],
     /// 対応づいたメモリのフォント (Gdi の memfonts の添字 + 1。無ければ 0)。作るときに名前が一致した登録があれば決まる。
-    pub memfont: u32,
+    memfont: u32,
 }
 
 impl Font {
+    /// 標準のオブジェクトの表 (build.rs が guest/stock.golden から作る `OUT_DIR/stock_table.rs`) のフォント。
+    /// 名前は build.rs が最初の NUL で切って後ろを 0 で埋める。
+    ///
+    /// # 契約
+    /// - 後: その 7 語と名前で、メモリのフォントに対応づかない @test(sake::guests stock::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win::gdi32) const fn stock_font(header: [u32; 7], face: [u8; FACE_LEN - 1]) -> Font {
+        Font { header, face, memfont: 0 }
+    }
+
+    /// 対応づいたメモリのフォントの Gdi の memfonts の添字。対応づいていなければ `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 作るときに名前が一致した登録が無ければ `None`
+    /// - 後: 作るときに名前が一致した登録の添字 @test(sake::guests gdifont::the_default_host_matches_windows)
+    #[must_use]
+    pub fn bound_memfont_slot(&self) -> Option<usize> {
+        usize::try_from(self.memfont.checked_sub(1)?).ok()
+    }
+
     /// メモリフォントの計測と描画に使う高さ。GetObjectA に返す元の値は変えない。
     ///
     /// # 契約

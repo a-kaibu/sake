@@ -41,7 +41,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{
     AddrWidth, ExitCode, IoId, IoOutcome, ObjectId, PageSize, ProcessId,
-    ProcessPhase, Prot, Resource, SignalMode, SignalSpec, Start, ThreadId, WaitOutcome,
+    ProcessPhase, Resource, SignalMode, SignalSpec, Start, ThreadId, WaitOutcome,
 };
 use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
@@ -49,7 +49,6 @@ use sake_cpu::{Cpu, Reg};
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
-use crate::load;
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::{FileKey, Files};
 use error::{
@@ -416,15 +415,7 @@ impl Windows {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
-        // 利用者が使えない範囲を、内容の無い予約で塞ぐ。
-        let blocked = [
-            (0, u64::from(USER_FIRST)),
-            (GATE_FIRST, u64::from(GATE_LAST - GATE_FIRST) + 1),
-            (SHARED_FIRST, u64::from(SHARED_FIRST.wrapping_neg())),
-        ];
-        for (first, len) in blocked {
-            env.reserve(process, Va::new(first), len)?.map_err(End::Limit)?;
-        }
+        kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
             core: Core {
@@ -479,9 +470,7 @@ impl Windows {
         for module in &needed {
             win.load_library(env, module, &mut Vec::new())?;
         }
-        let size = image.size();
-        let placed = load::place(env, process, image, |import| win.bind(import))?;
-        win.record_image(&placed, size)?;
+        let placed = win.place_image(env, image)?;
         let base = placed.base;
         win.core.image_base = base.get();
         if let Some(tls) = tls {
@@ -643,34 +632,6 @@ impl Windows {
         gate_at(self.core.gates.len().checked_sub(1)?)
     }
 
-    /// プロセスとスレッドの環境のための一ページを確保する。
-    ///
-    /// # 契約
-    /// - 拒む: `system_block` の拒むもの
-    /// - 後: システムの範囲の読み書きできる一ページ。場所が無ければその資源
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 確保の途中で止まる
-    fn system_page(&mut self, env: &mut Env<'_>) -> Result<Result<Va, Resource>, End> {
-        self.system_block(env, PAGE)
-    }
-
-    /// システムの範囲に `len` バイト (ページの倍数) の読み書きできる領域を取る。
-    ///
-    /// # 契約
-    /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
-    /// - 後: システムの範囲の最も低い空きに `len` バイトの読み書きできる領域を置く。場所が無ければ `Mappings`
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 確保の途中で止まる
-    fn system_block(&mut self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
-        let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_LAST - SYSTEM_FIRST) + 1).ok_or(state("環境の範囲"))?;
-        let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
-        let Some(addr) = env.kernel.find_free(self.core.process, u64::from(len), page, within)? else {
-            return Ok(Err(Resource::Mappings));
-        };
-        let addr = Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))?;
-        Ok(env.commit(self.core.process, addr, len, Prot::READ_WRITE)?.map(|()| addr))
-    }
-
     /// 通知のスレッドの入口のアドレス (境界の入口 2)。
     ///
     /// # 契約
@@ -722,22 +683,6 @@ impl Windows {
     /// - 後: 知らせの入口 (境界の入口 3) のアドレス
     fn attach_gate(&self) -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
-    }
-
-    /// マッピングを外す。プロセスが終了処理に入っていれば、kome が既に外している。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `End`
-    /// - 後: プロセスが生きていればマッピングを外す (終了処理に入っていれば kome が外している)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 外す途中で止まる
-    fn unmap(&self, env: &mut Env<'_>, base: Va, len: u32) -> Result<(), End> {
-        if env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive)
-            && let Some(range) = base.range(u64::from(len))
-        {
-            env.unmap(self.core.process, range)?;
-        }
-        Ok(())
     }
 
 }

@@ -88,7 +88,7 @@ impl<'a> Env<'a> {
     /// - 変える: self.backings, self.kernel, self.region
     /// - 失敗: 変えうる self.backings, self.kernel, self.region — 実体を作った後で置く途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 実体を作って覚え、置いてから実体の参照を放す (以後はマッピングだけが生かす) @test(cancelling_anywhere_returns_every_host_file)
-    pub fn commit(&mut self, process: ProcessId, base: Va, len: u32, prot: Prot) -> Result<Result<(), Resource>, End> {
+    pub(crate) fn commit(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, base: Va, len: u32, prot: Prot) -> Result<Result<(), Resource>, End> {
         let range = base.range(u64::from(len)).ok_or(End::Broken(Broken::State("長さ 0 の確保")))?;
         let backing = match or_limit(self.kernel.create_backing(process, u64::from(len)))? {
             Ok(backing) => backing,
@@ -112,7 +112,7 @@ impl<'a> Env<'a> {
     /// - 後: 空いている範囲を内容の無い予約にする。できなければその資源 @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
     /// - 失敗: 変えうる self.backings, self.kernel — 予約の途中で止まる @test(a_host_failure_and_a_hang_return_every_host_file)
-    pub fn reserve(&mut self, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
+    pub(crate) fn reserve(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, base: Va, len: u64) -> Result<Result<(), Resource>, End> {
         let range = base.range(len).ok_or(End::Broken(Broken::State("長さ 0 の予約")))?;
         Ok(or_limit(self.backings.map(self.kernel, process, range, MapSource::Reserved, Prot::NONE))?.map(|_| ()))
     }
@@ -123,7 +123,7 @@ impl<'a> Env<'a> {
     /// - 後: kome の `map` の後と同じで、速い経路の表へ知らせた @test(sake::guests image::the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
     /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
-    pub fn map(&mut self, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
+    pub(crate) fn map(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
         self.backings.map(self.kernel, process, range, source, prot)
     }
 
@@ -134,7 +134,7 @@ impl<'a> Env<'a> {
     /// - 後: kome の `unmap` の後と同じで、外したバイト数を返す @test(sake::headless the_default_host_matches_windows)
     /// - 変える: self.backings, self.kernel
     /// - 失敗: 何も変えない @test(sake::memory memory::accesses_are_whole_or_change_nothing)
-    pub fn unmap(&mut self, process: ProcessId, range: GuestRange) -> Result<u64, kome::Error> {
+    pub(crate) fn unmap(&mut self, _recording: &crate::win::kernel32::vm::Recording, process: ProcessId, range: GuestRange) -> Result<u64, kome::Error> {
         self.backings.unmap(self.kernel, process, range)
     }
 

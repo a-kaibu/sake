@@ -70,10 +70,7 @@ pub(super) fn memfont_of(gdi: &Gdi, dc: u32) -> Option<(&super::text::ttf::Ttf, 
     let super::Object::Font(logical, super::Life::Live) = object else {
         return None;
     };
-    if logical.memfont == 0 {
-        return None;
-    }
-    let index = usize::try_from(logical.memfont.checked_sub(1)?).ok()?;
+    let index = logical.bound_memfont_slot()?;
     let (_, ttf) = gdi.memfonts.get(index)?;
     Some((ttf, logical))
 }

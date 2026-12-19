@@ -80,8 +80,9 @@ pub struct Placed {
 /// - 変える: env
 /// - 失敗: 変えうる env — 実体を作ってから一部のページを写した後で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
 /// - 順序: 再配置、import の束ね、実体への写し、ページの写し、実体の手放しの順 @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-pub fn place(
+pub(crate) fn place(
     env: &mut Env<'_>,
+    recording: &crate::win::kernel32::vm::Recording,
     process: ProcessId,
     image: Image,
     mut bind: impl FnMut(&Import) -> Result<u32, End>,
@@ -132,7 +133,7 @@ pub fn place(
             Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },
             None => MapSource::Reserved,
         };
-        env.map(process, range, source, prot.unwrap_or(Prot::NONE))?;
+        env.map(recording, process, range, source, prot.unwrap_or(Prot::NONE))?;
         first = first.saturating_add(count);
     }
     env.defer_copies(process, backing, base, copies);

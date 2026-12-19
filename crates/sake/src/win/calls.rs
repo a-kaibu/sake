@@ -307,12 +307,12 @@ impl Windows {
                 env.kernel.release_object(self.core.process, queue.wake)?;
             }
             self.release(env, entry.stack)?;
-            self.unmap(env, entry.teb, PAGE)?;
+            self.release_system_page(env, entry.teb)?;
             if let Some((block, _)) = entry.tls {
                 self.release(env, block)?;
             }
             if let Some(expansion) = entry.expansion {
-                self.unmap(env, expansion, PAGE)?;
+                self.release_system_page(env, expansion)?;
             }
             env.kernel.release_object(self.core.process, entry.io_done)?;
         }
