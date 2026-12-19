@@ -2415,7 +2415,6 @@ crates/sake/src/win/user32/icons.rs	handle_of
 crates/sake/src/win/user32/icons.rs	load
 crates/sake/src/win/user32/icons.rs	load_cursor_a
 crates/sake/src/win/user32/icons.rs	load_icon_a
-crates/sake/src/win/user32/icons.rs	shared_handles
 crates/sake/src/win/user32/icons.rs	shared_icon
 crates/sake/src/win/user32/input/api.rs	get_async_key_state
 crates/sake/src/win/user32/input/api.rs	get_cursor_pos
