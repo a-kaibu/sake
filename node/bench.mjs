@@ -15,12 +15,25 @@
 // `--update` なら、記憶の予算・速度の比・前後の比較 (`--against` があれば) を確かめてから、測った値で
 // docs/bench.json の基準を書き直す (契約が破れていれば書き直さない。上限と比は変えない)。
 
+import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 import { Sake } from "./sake.mjs";
+
+// instantiateNanos は遅延コンパイルを起こす初回呼び出しも含む (sake.mjs)。
+const abNanos = (result, metric) =>
+  ({ run_ms: result.runNanos, load_ms: result.loadNanos, compile_ms: result.instantiateNanos })[metric];
+
+if (process.argv[2] === "--test-ab-timers") {
+  const observation = { runNanos: 80n, loadNanos: 50n, instantiateNanos: 20n, firstCallNanos: 7n };
+  assert.equal(abNanos(observation, "run_ms"), 80n);
+  assert.equal(abNanos(observation, "load_ms"), 50n);
+  assert.equal(abNanos(observation, "compile_ms"), 20n);
+  process.exit(0);
+}
 
 // `--probe <wasm> <dir> <exe> <translate>`: 一度だけ動かし、このプロセスの記憶を JSON で出す (記憶の予算の process)。
 if (process.argv[2] === "--probe") {
@@ -165,7 +178,7 @@ if (against !== undefined) {
       for (const side of order) {
         got[side] = side === "after" ? await once(Sake, wasm, scenario, slowdown) : await once(Before, beforeWasm, scenario, 1);
       }
-      const total = (result, metric) => ms({ run_ms: result.runNanos, load_ms: result.loadNanos, compile_ms: result.instantiateNanos + result.firstCallNanos }[metric]);
+      const total = (result, metric) => ms(abNanos(result, metric));
       for (const metric of bench.ab.metrics) {
         const before = total(got.before, metric);
         // どちらも 0 (参照実行器は翻訳しない) なら比は 1。
