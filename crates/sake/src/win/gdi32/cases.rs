@@ -178,6 +178,5 @@ cases! {
         WindowDc = "ウィンドウの DC",
         WindowDcReleasable = "ウィンドウの DC (ReleaseDC・EndPaint で返す)",
         ZeroHeightForm = "高さが 0 の形",
-        ZeroSize = "0 の大きさ",
     }
 }

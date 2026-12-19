@@ -338,8 +338,8 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
 }
 
 /// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、0 の大きさ、書けない出力先なら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他はフォントの名前 ("System") を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、書けない出力先なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE、大きさ 0 は ERROR_INVALID_PARAMETER で 0。他はフォントの名前 ("System") を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32)) -> Result<Reply, End> {
@@ -349,8 +349,9 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     default_font(ctx, API, dc)?;
+    // 実機は 0 の大きさを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの textface.size0)。
     if size == 0 {
-        return Err(unsupported(API, Gdi32Case::ZeroSize));
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let room = usize::try_from(size).unwrap_or_default().saturating_sub(1);
     let shown = room.min(FACE.len());

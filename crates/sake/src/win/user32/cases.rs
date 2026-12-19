@@ -90,7 +90,6 @@ cases! {
         ItemOverflowsRow = "一つで行に収まらない項目",
         KeyMatchingSwappedRow = "仮想キーと文字を取り違えた行と同じ値のキー",
         KeyToActiveWithoutFocus = "フォーカスの無い活性のウィンドウへのキー",
-        KindNot0To3 = "0 から 3 でない種類",
         LastErrorSetupIndex = "最後のエラーを変える番号の一度だけの準備",
         LayOutGrayTopItem = "灰色の最上段の項目を並べる",
         LoadFromFile = "LR_LOADFROMFILE",

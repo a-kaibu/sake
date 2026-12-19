@@ -127,14 +127,21 @@ fn us_layout(api: &'static str, hkl: u32) -> Result<(), End> {
 }
 
 /// # 契約
-/// - 拒む: 0 から 3 でない種類、米国の配列でない HKL は `Unsupported`
-/// - 後: 米国の配列の対応 (無ければ 0) @test(sake::guests keyboard::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn map_virtual_key_ex_a(_: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u32, u32)) -> Result<Reply, End> {
+/// - 拒む: 米国の配列でない HKL は `Unsupported`
+/// - 後: 米国の配列の対応 (無ければ 0)。種類 4 (MAPVK_VK_TO_VSC_EX) は 0 と同じく読み、それより大きい種類は 0 と ERROR_INVALID_PARAMETER @test(sake::guests keyboard::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn map_virtual_key_ex_a(ctx: &mut Ctx<'_, '_, User>, (code, kind, hkl): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "MapVirtualKeyExA";
     us_layout(API, hkl)?;
-    let mapping = Mapping::from_code(kind).ok_or(unsupported(API, User32Case::KindNot0To3))?;
+    // 実機は 4 (MAPVK_VK_TO_VSC_EX) を 0 と同じく読み、それより大きい種類は
+    // ERROR_INVALID_PARAMETER で 0 を返す (membad プローブの mvk.kind4/kindwild)。
+    if kind == 4 {
+        return Ok(Reply::Return(map(code, Mapping::VkToScan)));
+    }
+    let Some(mapping) = Mapping::from_code(kind) else {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    };
     Ok(Reply::Return(map(code, mapping)))
 }
 

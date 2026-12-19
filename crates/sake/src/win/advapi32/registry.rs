@@ -384,15 +384,14 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, id: KeyId, resul
 }
 
 /// # 契約
-/// - 拒む: 0 でない options、WOW64 の見え方を選ぶ access、空の名前で予め決まったキーを開く、[`resolve`]・[`walk`] の拒む名前なら `End`
+/// - 拒む: WOW64 の見え方を選ぶ access、空の名前で予め決まったキーを開く、[`resolve`]・[`walk`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを開いて `*result` にハンドルを書き 0。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
 fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, options, access, result): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegOpenKeyExA";
-    if options != 0 {
-        return Err(unsupported(API, Advapi32Case::NonzeroOptions));
-    }
+    // 実機は 0 でない options も受け付ける (membad プローブの regopt.one — ERROR_SUCCESS)。
+    let _ = options;
     if access & 0x300 != 0 {
         return Err(unsupported(API, Advapi32Case::Wow64KeyView));
     }

@@ -39,13 +39,12 @@ pub enum Sorting {
 /// 比べる長さの引数。
 ///
 /// # 契約
-/// - 拒む: -1 より小さい長さは `Unsupported`
-/// - 後: -1 は終わりの 0 まで、0 以上はその数 @test(the_krkrboot_scenario_translated_matches_windows)
-fn length(value: u32) -> Result<Length, End> {
+/// - 後: -1 は終わりの 0 まで、0 以上はその数。-1 より小さい長さも終わりの 0 まで @test(the_krkrboot_scenario_translated_matches_windows)
+fn length(value: u32) -> Length {
     match value.cast_signed() {
-        -1 => Ok(Length::Terminated),
-        count if count >= 0 => Ok(Length::Counted(value)),
-        _ => Err(unsupported("CompareStringA", Kernel32Case::LengthBelowMinus1)),
+        // 実機は -1 より小さい長さも終わりの 0 までとして読む (membad プローブの cmpstr.lenneg2)。
+        count if count >= 0 => Length::Counted(value),
+        _ => Length::Terminated,
     }
 }
 
@@ -57,7 +56,7 @@ fn length(value: u32) -> Result<Length, End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 fn text(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, len: u32) -> Result<Vec<u8>, End> {
-    let len = length(len)?;
+    let len = length(len);
     let mut bytes = read_bytes(ctx.process(), ctx.env(), at, len)?.ok_or(unsupported("CompareStringA", Kernel32Case::UnreadableString))?;
     if matches!(len, Length::Terminated) {
         bytes.pop();
@@ -66,8 +65,8 @@ fn text(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, len: u32) -> Result<Vec<u8>, E
 }
 
 /// # 契約
-/// - 拒む: LOCALE_USER_DEFAULT の他の地域、0・NORM_IGNORECASE の他の比べ方、-1 より小さい長さ、読めない文字列、違うバイトの列は `Unsupported`
-/// - 後: 同じバイトの列なら CSTR_EQUAL。プロセスで最初の呼び出しなら最後のエラーを 0 にする (guest/krkrboot.golden の compare.*) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 拒む: LOCALE_USER_DEFAULT の他の地域、読めない文字列、違うバイトの列は `Unsupported`
+/// - 後: 同じバイトの列なら CSTR_EQUAL。知らない旗は 0 と ERROR_INVALID_FLAGS。プロセスで最初の呼び出しなら最後のエラーを 0 にする (guest/krkrboot.golden の compare.*) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, first_len, second, second_len): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -75,8 +74,9 @@ fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, firs
     if locale != LOCALE_USER_DEFAULT {
         return Err(unsupported(API, Kernel32Case::OtherLocale));
     }
+    // 実機は知らない旗を ERROR_INVALID_FLAGS で 0 とする (membad プローブの cmpstr.flagswild)。
     if flags & !NORM_IGNORECASE != 0 {
-        return Err(unsupported(API, Kernel32Case::OtherCompareFlags));
+        return ctx.fail(WinError::INVALID_FLAGS, 0);
     }
     if text(ctx, first, first_len)? != text(ctx, second, second_len)? {
         return Err(unsupported(API, Kernel32Case::DifferentBytes));

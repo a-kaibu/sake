@@ -11,7 +11,6 @@ cases! {
         NonAsciiName = "ASCII でない名前",
         NonAsciiString = "ASCII でない文字列",
         NonAsciiStringValue = "ASCII でない文字列の値",
-        NonzeroOptions = "0 でない options",
         NonzeroReservedOrOptions = "0 でない reserved・options",
         OtherPredefinedKey = "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー",
         OtherValueType = "REG_SZ・REG_DWORD・REG_BINARY 以外の種類",
