@@ -13,8 +13,7 @@ agents-env	体裁	AGENTS.md の節の形
 api-ledger	意味	
 api-shadow	型	api を引数にした手続きの型 (Ctx) が名前を持てば規則は要らない
 architecture-doc	意味	
-atom-refs	意味	
-backing-reclaims	意味	
+backing-removes	意味	
 bench-gate	意味	
 bench-hosts	意味	
 block-limit	型	BlockLimit の型 (F01)。既定の上限を他で書かないことは規則が守る
@@ -78,7 +77,7 @@ neutral-region	型	Region と BlockRegion を別の型にした。参照実行�
 nls-table	意味	
 no-bulk-copies	型	Clone を実装しないことを static_assertions の assert_not_impl で書ける
 no-local-allow	方針	lint を黙らせない
-no-pie	意味	
+no-pie-bins	意味	
 no-skipped-tests	方針	試験を外さない
 node-contract	意味	
 node-guests	意味	
@@ -93,16 +92,14 @@ polyform-noncommercial	方針	ライセンス (こた 2026-12-05)
 private-records	型	Records の欄を private にした (残るのは欄を Windows へ戻さないこと。Records を別の crate へ出せば型だけで言える)
 proofs-listed	意味	
 query-scan	意味	
-ready-kept	型	Ready は #[must_use]。混ぜないことは match の網羅で守る
+ready-unignored	型	clippy の let_underscore_must_use を全体で deny にすれば規則は要らない
 replay-complete	意味	
 required-lints	方針	コンパイラと clippy の禁止を緩めない
-reused-hosts	意味	
 rewrites-proved	意味	
 rounding-division	型	floor_div・ceil_div。符号つきの / を禁じるのは clippy の integer_division で書ける
 run-layers	型	run と session を別の crate にすれば ARCH001 が守る
 run-lifetime	意味	
 runtime-alone	型	crate の依存 (ARCH001) と同じ。ARCH001 へ畳める
-sections-rewait	意味	
 session-surface	型	sake::session の公開の型だけを見せる。内部の型を pub(crate) にすれば規則は要らない
 session-tests	意味	
 ssa-atomic	意味	
@@ -111,11 +108,9 @@ ssa-listed	型	listed! のマクロが一覧を作る。手書きの一覧を禁
 ssa-validated	意味	
 sse-state	意味	
 sse-tier	意味	
-synth-chains	意味	
 test-budget	方針	試験の上限
 testfloat-covers	意味	
-tls-notified	意味	
-trace-outputs	意味	
+trace-executor	意味	
 translated-sees-all	意味	
 translator-cost	意味	
 trials-cross	意味	
