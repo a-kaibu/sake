@@ -1304,3 +1304,19 @@ tests = [
 functions = [
     "crates/sake-wasm/src/adapter.rs answer",
 ]
+
+[[guard]]
+replaces = "bench-hosts"
+keeps = "ネイティブと Node のホストは同じベンチの台本の駆動 (sake::host::bench::Driver) に画面の位置・標準出力を渡し、そのクリックを入力として返し、台本の終わり (BENCH-END) で止める。両方のホストでクリックを待つゲストを進める試験が守る (Node で駆動のクリックを返さないか止めないと、ゲストは入力を待ち続けて試験が終わらない)"
+tests = [
+    "sake-host-native::bench bench::the_bench_driver_clicks_through_a_wait_on_the_native_host",
+    "sake-host-native::bench bench::the_command_ends_a_bench_run_at_its_end_line",
+    "sake-cli::cli the_command_clicks_a_waiting_guest_with_bench",
+    "sake-node::node node::the_node_bench_driver_clicks_through_a_wait",
+]
+functions = [
+    "crates/sake-host-native/src/lib.rs NativeHost::frame",
+    "crates/sake-host-native/src/lib.rs NativeHost::input",
+    "crates/sake-host-native/src/lib.rs NativeHost::next_input",
+    "crates/sake-host-native/src/lib.rs NativeHost::halted",
+]

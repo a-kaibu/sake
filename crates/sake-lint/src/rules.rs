@@ -388,17 +388,6 @@ pub const RULES: &[Rule] = &[
     },
     evidence::PROOFS_RULE,
     Rule {
-        id: "bench-hosts", kind: crate::Kind::Pin,
-        about: "ネイティブと Node のホストが同じベンチの台本の駆動を入力の機器にし、台本の終わりで止め、両方で試す",
-        check: evidence::bench_hosts,
-        breaks: &[
-            |repo| repo.edit(evidence::BENCH_HOSTS[1], |text| text.replace("bench.input(now)", "None::<InputEvent>.or(None)")),
-            |repo| repo.edit(evidence::BENCH_HOSTS[0], |text| text.replace("bench.frame(&frame);", "")),
-            |repo| repo.edit(evidence::BENCH_HOSTS[1], |text| text.replace("self.bench.as_ref().is_some_and(sake::host::bench::Driver::ended)", "false")),
-            |repo| repo.edit("crates/sake-node/tests/node.rs", |text| text.replace("fn the_node_bench_driver_clicks_through_a_wait()", "fn other()")),
-        ],
-    },
-    Rule {
         id: "golden-on-windows", kind: crate::Kind::Ledger,
         about: "guest/ の .golden はどれも guest/guests.toml で golden = true で、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは先に入力を送ってから SetForegroundWindow を呼ぶ",
         check: evidence::golden_on_windows,

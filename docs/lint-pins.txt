@@ -4,6 +4,5 @@
 # - Kind::Pin の規則は全てここにあり、ここの規則は全て Kind::Pin。行を足して Pin を増やさない。
 # - 実装の行を文字列で切り出す道具 (accel::body・Report::keeps) を呼んでよいのは、ここにあるファイルだけ。
 # - Pin を型・API の変更・compile-fail の試験・構造の規則・試験の台帳 (docs/guards.toml) へ移したら、行を消す。
-bench-hosts	crates/sake-lint/src/evidence.rs
 menu-draw	crates/sake-lint/src/menudraw.rs
 v8-first-call	crates/sake-lint/src/first_call.rs

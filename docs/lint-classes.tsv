@@ -14,7 +14,6 @@ api-shadow	番人	処理の関数は名前を引数 api で受ける。規則は
 architecture-doc	意味	
 backing-removes	意味	
 bench-gate	意味	
-bench-hosts	意味	
 block-limit	番人	BlockLimit の型を全段へ渡す (F01)。規則は既定の上限を他で数で書くことを止める
 cache-evicts-unused	意味	
 clippy-disallowed	方針	型と関数の禁止を clippy の設定で当てる (旧 ARCH007・kome-observe を移した)
