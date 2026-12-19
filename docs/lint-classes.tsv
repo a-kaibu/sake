@@ -50,7 +50,6 @@ host-impls	番人	ホストの境界は trait。規則は実行時の中にホ�
 hot-path	意味	
 invariants-ledger	意味	
 ja-goldens	意味	
-jit-cache	意味	
 jit-hot-path	意味	
 jit-link	意味	
 jit-shadow	意味	

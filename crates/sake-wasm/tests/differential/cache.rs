@@ -22,6 +22,19 @@ fn another_memory_with_the_same_generations_is_translated_again() {
     assert_eq!(same(&mut translator, &second, cpu, None).1.reg(Reg::Eax), 0xFFFF_FFFF);
 }
 
+/// 印を持たないメモリ ([`sake_guestmem::backing::Backing::stamp`] が `None`) では、前の実行で確かめたブロックも
+/// 頁の世代を数え直す: 実行の間に書き換えた命令を実行する。
+#[test]
+fn a_memory_without_a_stamp_rechecks_every_block() {
+    let mut translator = jit(Limits::DEFAULT);
+    let (mut ram, cpu) = program(&[0x40, 0xF4]);
+    ram.space = 1;
+    ram.stampless = true;
+    assert_eq!(same(&mut translator, &ram, cpu, None).1.reg(Reg::Eax), 1);
+    ram.store(CODE, &[0x48]).unwrap();
+    assert_eq!(same(&mut translator, &ram, cpu, None).1.reg(Reg::Eax), 0xFFFF_FFFF);
+}
+
 /// 翻訳したブロックの途中に境界を置くと、統括は参照実行器と同じ所で止まる。
 #[test]
 fn a_new_gate_inside_a_translated_block_is_respected() {

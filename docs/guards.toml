@@ -1261,3 +1261,20 @@ tests = [
 functions = [
     "crates/sake/src/mem.rs Memory::release_code",
 ]
+
+[[guard]]
+replaces = "jit-cache"
+keeps = "翻訳の置き場から外した module は実行器へ返し (JavaScript は返された Instance の参照を消し、sake-node の試験が live_blocks = 0 を確かめる)、置き場はメモリ (Backing::space)・境界ごとに分かれ、頁の世代を確かめずに使うのはメモリの印 (Backing::stamp) が確かめた時と同じときだけ。実行ごとに分かれることは型が守る (Executor::begin だけが新しい実行の領域を返し、Jit::begin は置き場を捨ててから返す)"
+tests = [
+    "sake-wasm::differential cache::a_memory_without_a_stamp_rechecks_every_block",
+    "sake-wasm::differential cache::a_new_gate_inside_a_translated_block_is_respected",
+    "sake-wasm::differential cache::another_memory_with_the_same_generations_is_translated_again",
+    "sake-wasm::differential cache::retranslating_many_times_keeps_the_held_code_within_the_limit",
+    "sake-node::node node::repeated_translated_runs_return_every_module_to_javascript",
+]
+functions = [
+    "crates/sake-wasm/src/dispatch.rs Translator::current",
+    "crates/sake-wasm/src/dispatch.rs Translator::forget",
+    "crates/sake-wasm/src/dispatch.rs Translator::remove",
+    "crates/sake-wasm/src/dispatch.rs Translator::discard",
+]

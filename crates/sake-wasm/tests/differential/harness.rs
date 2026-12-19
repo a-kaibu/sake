@@ -28,6 +28,8 @@ pub(super) struct Ram {
     pub(super) mem: sake_harness::Ram,
     /// メモリの識別。
     pub(super) space: u64,
+    /// 真なら印を持たないメモリ ([`Backing::stamp`] が `None`。統括はいつも頁の世代を数え直す)。
+    pub(super) stampless: bool,
     watched: std::collections::BTreeSet<u32>,
     watched_writes: u64,
 }
@@ -66,9 +68,9 @@ impl Backing for Ram {
         Space(self.space, 0)
     }
 
-    /// 対応は変わらないので、印は書き込みの世代を進めた回数の和だけ。
+    /// 対応は変わらないので、印は書き込みの世代を進めた回数の和だけ (印を持たないメモリなら `None`)。
     fn stamp(&self) -> Option<Stamp> {
-        Some(Stamp { map: (self.space, 0), contents: self.mem.advanced() })
+        (!self.stampless).then(|| Stamp { map: (self.space, 0), contents: self.mem.advanced() })
     }
 
     fn watch(&mut self, page: sake_guestmem::Page) {
@@ -101,7 +103,7 @@ impl Backing for Ram {
 impl Ram {
     /// 全て 0 のメモリ。
     pub(super) fn new(code_writable: bool) -> Ram {
-        Ram { mem: sake_harness::Ram::new(code_writable), space: 0, watched: std::collections::BTreeSet::new(), watched_writes: 0 }
+        Ram { mem: sake_harness::Ram::new(code_writable), space: 0, stampless: false, watched: std::collections::BTreeSet::new(), watched_writes: 0 }
     }
 
     /// `addr` の頁の世代。

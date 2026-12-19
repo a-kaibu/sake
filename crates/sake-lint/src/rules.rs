@@ -211,12 +211,6 @@ pub const RULES: &[Rule] = &[
         breaks: &[dup::copied_function, dup::renamed_function, dup::copied_table],
     },
     Rule {
-        id: "jit-cache", kind: crate::Kind::Pin,
-        about: "翻訳の置き場から外した module は実行器へ返し、置き場はメモリ (Backing::space)・境界・実行ごとに分かれ、頁の世代を確かめずに使うのはメモリの印 (Backing::stamp) が確かめた時と同じときだけ",
-        check: jit::jit_cache,
-        breaks: &[jit::kept_module, jit::ignored_gate, jit::unknown_stamp_trusted, jit::one_space, jit::no_begin, jit::kept_instance],
-    },
-    Rule {
         id: "jit-tier", kind: crate::Kind::Structure,
         about: "最適化の段 (sake-wasm の tier.rs と tier/*.rs) は演算の import を呼ばずメモリの読み書きの import だけを使う",
         check: jit::jit_tier,

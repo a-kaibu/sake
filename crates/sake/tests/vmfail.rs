@@ -60,12 +60,8 @@ mod vmfail {
 
         type Region = Capped;
 
-        fn begin(&mut self) {
-            Reference.begin();
-        }
-
-        fn region(&mut self) -> Capped {
-            Capped { inner: Reference.region(), cap: self.cap, refused: Rc::clone(&self.refused) }
+        fn begin(&mut self) -> Capped {
+            Capped { inner: Reference.begin(), cap: self.cap, refused: Rc::clone(&self.refused) }
         }
 
         fn blocks(_: &Capped) -> Option<u32> {

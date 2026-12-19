@@ -5,7 +5,10 @@
 //! 届いたらその場で全てのつなぎを外す。どれかが欠けると、書き換えた命令の古い翻訳へ移る。
 
 use crate::{Repo, Report, Rule};
-use crate::jit::{DISPATCH, starts_fn};
+use crate::jit::starts_fn;
+
+/// 翻訳の置き場。
+const DISPATCH: &str = "crates/sake-wasm/src/dispatch.rs";
 
 const WASMI: &str = "crates/sake-wasmi/src/lib.rs";
 const NODE_ENGINE: &str = "crates/sake-node/src/engine.rs";
