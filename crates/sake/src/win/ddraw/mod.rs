@@ -393,3 +393,8 @@ impl crate::win::ctx::DllState for Ddraw {
         &win.ddraw
     }
 }
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Ddraw`] の [`crate::win::api::Dll::tables`])。win/ddraw/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+    &api::APIS,
+];

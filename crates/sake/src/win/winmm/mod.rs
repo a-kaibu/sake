@@ -120,3 +120,13 @@ impl DllState for Winmm {
         &win.winmm
     }
 }
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Winmm`] の [`crate::win::api::Dll::tables`])。win/winmm/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 6] = [
+    &api::APIS,
+    &errortext::APIS,
+    &joystick::APIS,
+    &mci::APIS,
+    &mixer::APIS,
+    &timer::APIS,
+];

@@ -18,3 +18,8 @@ impl crate::win::ctx::DllState for Version {
         &win.version
     }
 }
+
+/// この DLL の関数の表 ([`crate::win::api::Dll::Version`] の [`crate::win::api::Dll::tables`])。win/version/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+    &fileversion::APIS,
+];

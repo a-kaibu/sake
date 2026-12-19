@@ -310,7 +310,7 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
         return ctx.fail(WinError::MOD_NOT_FOUND, 0);
     };
     let target = match (crate::win::api::Dll::named(&stem).and_then(|dll| crate::win::api::find_symbol(dll, &symbol)), symbol) {
-        (Some((table, index)), _) => GateTarget::Api(table, index),
+        (Some(spec), _) => GateTarget::Api(spec),
         (None, Symbol::Name(text)) => GateTarget::Missing { module: format!("{stem}.dll"), symbol: text },
         (None, Symbol::Ordinal(_)) => return Err(unsupported(API, Kernel32Case::OrdinalNotInBuiltinTable)),
     };

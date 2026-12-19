@@ -95,7 +95,7 @@ impl Windows {
 /// - 前: なし
 /// - 後: どれかの表に `module` の関数があれば true @test(sake::guests modules::the_default_host_matches_windows)
 pub(in crate::win) fn served(module: &str) -> bool {
-    crate::win::api::Dll::named(module).is_some_and(|dll| crate::win::api::TABLES.iter().flat_map(|apis| apis.iter()).any(|spec| spec.module == dll))
+    crate::win::api::Dll::named(module).is_some_and(|dll| dll.tables().iter().any(|apis| !apis.is_empty()))
 }
 
 /// ".dll" を外した名前 (互換層の関数の表の DLL の名前)。

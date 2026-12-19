@@ -152,8 +152,8 @@ enum GateTarget {
     TimerService,
     /// DLL の初期化の関数と TLS の関数を呼んでから開始関数へ移る、スレッドの入口。
     Attach,
-    /// 実装している関数 ([`api::TABLES`] の表の番号と位置)。
-    Api(usize, usize),
+    /// 実装している関数 (その DLL の表 [`api::Dll::tables`] の行)。
+    Api(&'static api::Api),
     /// 実装している COM の方法 ([`ole32::com::INTERFACES`] の番号と仮想関数の表の位置)。
     Method(usize, usize),
     /// 実装していない関数。
@@ -624,7 +624,7 @@ impl Windows {
     /// - 失敗: 変えうる self.core — 新しい入口を足した後で範囲を超えると分かる
     fn host_gate(&mut self, import: &Import) -> Option<u32> {
         let target = match api::Dll::named(&import.module).and_then(|dll| api::find_symbol(dll, &import.symbol)) {
-            Some((table, index)) => GateTarget::Api(table, index),
+            Some(spec) => GateTarget::Api(spec),
             None => GateTarget::Missing {
                 module: import.module.clone(),
                 symbol: match &import.symbol {
