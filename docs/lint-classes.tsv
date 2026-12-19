@@ -63,9 +63,7 @@ kernel-names	型	Objects の一つの表。種類ごとの表を作らないこ�
 kome-pinned	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
 measured-indices	意味	
-menu-by-command	意味	
 menu-draw	意味	
-menu-measured	意味	
 meter-frames	意味	
 miss-keeps-links	意味	
 mutants-ledger	方針	変異試験

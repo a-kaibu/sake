@@ -912,3 +912,29 @@ tests = [
 functions = [
     "crates/sake/src/trace/mod.rs minimize",
 ]
+
+[[guard]]
+replaces = "menu-by-command"
+keeps = "メニューの項目を番号で探す (MF_BYCOMMAND) ときは、どの関数も Menus::find_command を通り、位置の順にサブメニューの中 (入れ子も) を先に探す (guest/menustate.golden)"
+tests = [
+    "sake::guests menustate::any_working_host_matches_windows",
+    "sake::guests menustate::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_menustate_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/mod.rs Menus::find_command",
+]
+
+[[guard]]
+replaces = "menu-measured"
+keeps = "メニューの行は guest/menu.golden から build.rs が作った表だけで並べ、表に無い文字のある名前は測っていない幅で並べずに拒む。ウィンドウを忘れるときはメニューも壊す (guest/menu.golden の .destroy)"
+tests = [
+    "sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused",
+    "sake::guests menu::any_working_host_matches_windows",
+    "sake::guests menu::the_default_host_matches_windows",
+    "sake::translated_api translated_api::the_menu_scenario_translated_matches_windows",
+]
+functions = [
+    "crates/sake/src/win/user32/menu/mod.rs text_width",
+    "crates/sake/src/win/user32/mod.rs User::forget",
+]
