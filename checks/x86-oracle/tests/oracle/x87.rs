@@ -224,11 +224,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     let what = format!("{bytes:02x?} {op:?} (オペランド {operand:02x?} 入力 {:02x?}、実 CPU {saved:02x?}、参照 {got:02x?})", image(&fpu));
     let word = |image: &[u8], at: usize| u16::from_le_bytes([image[at], image[at + 1]]);
     prop_assert_eq!(format!("{:#06x}", word(&got, 0)), format!("{:#06x}", word(&saved, 0)), "制御語 {}", what);
-    // 三角関数は実機の値が正しく丸めた値と最後のビットの一つ分ずれることがあり、C1 はその実機の値の
-    // 切り上げを示す。そこで三角関数だけ、C1 を比べず、レジスタは最後のビットの一つ分まで許す。
-    let trig = transcendental(op);
-    let c1 = if trig { 0x0200 } else { 0 };
-    prop_assert_eq!(format!("{:#06x}", word(&got, 4) & !c1), format!("{:#06x}", word(&saved, 4) & !c1), "状態語 {}", what);
+    prop_assert_eq!(format!("{:#06x}", comparable_status(op, word(&got, 4))), format!("{:#06x}", comparable_status(op, word(&saved, 4))), "状態語 {}", what);
     let tag_mask = same_registers(&got, &saved);
     prop_assert_eq!(format!("{:#06x}", word(&got, 8) & tag_mask), format!("{:#06x}", word(&saved, 8) & tag_mask), "タグ語 {}", what);
     prop_assert_eq!(&got[..4], &saved[..4], "環境 {}", what);
@@ -238,13 +234,7 @@ fn check(seed: u64, native: &mut Native, pick: fn(&mut Rng) -> (Vec<u8>, X87), u
     if !updates {
         prop_assert_eq!(&got[16..28], &saved[16..28], "FOP・FDP {}", what);
     }
-    if trig {
-        for (ours, theirs) in got[28..].chunks(10).zip(saved[28..].chunks(10)) {
-            prop_assert!(within_an_ulp(ours, theirs), "レジスタ {}", what);
-        }
-    } else {
-        prop_assert_eq!(&got[28..], &saved[28..], "レジスタ {}", what);
-    }
+    prop_assert!(register_images_agree(op, &got[28..], &saved[28..]), "レジスタ {}", what);
     for (reg, expected) in Reg::ALL.into_iter().zip(state.regs) {
         if reg != Reg::Esp {
             prop_assert_eq!(cpu.reg(reg), expected, "{:?} {}", reg, what);
@@ -297,6 +287,20 @@ fn same_registers(got: &[u8], saved: &[u8]) -> u16 {
         }
     }
     mask
+}
+
+/// 実機の最後のビットの一つ分の差が C1 に出ることがあるのは超越関数だけ。
+fn comparable_status(op: X87, status: u16) -> u16 {
+    if transcendental(op) { status & !0x0200 } else { status }
+}
+
+/// 超越関数以外のレジスタ像は全てのバイトを比べる。
+fn register_images_agree(op: X87, ours: &[u8], theirs: &[u8]) -> bool {
+    if !transcendental(op) {
+        return ours == theirs;
+    }
+    ours.len() == theirs.len() && ours.len().is_multiple_of(10)
+        && ours.as_chunks::<10>().0.iter().zip(theirs.as_chunks::<10>().0).all(|(a, b)| within_an_ulp(a, b))
 }
 
 /// 二つの 80 ビットの値 (10 バイト) が等しいか、同じ符号で隣り合う (正規化した数か非正規化数で最後のビットの一つ分)。
@@ -375,21 +379,57 @@ proptest! {
     }
 }
 
-/// 命令の選び方は、環境と状態の出し入れを 32 ビットの形と 0x66 つきの 16 ビットの形の両方で選ぶ。
+/// FPREM と FPREM1 は最後のビットも C1 も比べる。超越関数だけ一つ分の差を許す。
+#[test]
+fn remainder_comparisons_are_exact() {
+    use sake_cpu::f80::{Function, Math};
+
+    let one = F80 { significand: 1 << 63, sign_exponent: 0x3FFF };
+    let first = one.to_bytes();
+    let adjacent = F80 { significand: one.significand | 1, ..one }.to_bytes();
+    let farther = F80 { significand: one.significand | 2, ..one }.to_bytes();
+    for nearest in [false, true] {
+        let op = X87::Remainder { nearest };
+        assert!(register_images_agree(op, &first, &first));
+        assert!(!register_images_agree(op, &first, &adjacent), "{op:?}");
+        assert_ne!(comparable_status(op, 0), comparable_status(op, 0x0200), "{op:?}");
+    }
+    for op in [X87::Trig(Function::Sin), X87::Math(Math::Log2)] {
+        assert!(register_images_agree(op, &first, &adjacent), "{op:?}");
+        assert!(!register_images_agree(op, &first, &farther), "{op:?}");
+        assert_eq!(comparable_status(op, 0), comparable_status(op, 0x0200), "{op:?}");
+        assert_ne!(comparable_status(op, 0), comparable_status(op, 0x4000), "{op:?}");
+    }
+}
+
+/// 環境と状態の出し入れの各命令を、32 ビットと 0x66 付きの 16 ビットの両方で選ぶ。
 #[test]
 fn the_picks_cover_both_environment_layouts() {
-    let mut layouts = (false, false);
+    let mut layouts = [[false; 2]; 4];
     for seed in 0..20_000 {
         let mut rng = Rng(sake_harness::Rng::new(seed));
-        let (X87::StoreEnv(_, layout) | X87::LoadEnv(_, layout) | X87::Save(_, layout) | X87::Restore(_, layout)) = instruction(&mut rng).1 else {
-            continue;
+        let (bytes, op) = instruction(&mut rng);
+        let (form, opcode, extension, layout) = match op {
+            X87::StoreEnv(_, layout) => (0, 0xD9, 6, layout),
+            X87::LoadEnv(_, layout) => (1, 0xD9, 4, layout),
+            X87::Save(_, layout) => (2, 0xDD, 6, layout),
+            X87::Restore(_, layout) => (3, 0xDD, 4, layout),
+            _ => continue,
         };
-        match layout {
-            Layout::Bits16 => layouts.0 = true,
-            Layout::Bits32 => layouts.1 = true,
-        }
+        let unprefixed = bytes.strip_prefix(&[0x66]);
+        assert_eq!(unprefixed.is_some(), layout == Layout::Bits16, "{op:?}: {bytes:02x?}");
+        let [actual_opcode, modrm, ..] = unprefixed.unwrap_or(bytes.as_slice()) else {
+            panic!("{op:?}: {bytes:02x?}");
+        };
+        assert_eq!((*actual_opcode, (*modrm >> 3) & 7), (opcode, extension), "{op:?}: {bytes:02x?}");
+        assert_ne!(*modrm & 0xC0, 0xC0, "{op:?}: {bytes:02x?}");
+        let index = match layout {
+            Layout::Bits32 => 0,
+            Layout::Bits16 => 1,
+        };
+        layouts[form][index] = true;
     }
-    assert_eq!(layouts, (true, true));
+    assert_eq!(layouts, [[true; 2]; 4], "FNSTENV, FLDENV, FNSAVE, FRSTOR (32/16)");
 }
 
 /// 隠していない例外の試験は例外を隠さない場合も選び、隠す試験は全て隠す。
