@@ -1,5 +1,5 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-path.abi	30
+path.abi	32
 path.alu	144
 path.chain	1
 path.const	130
@@ -9,7 +9,7 @@ path.float	21
 path.guest	12
 path.helper	0
 path.local	142
-path.other	2
+path.other	0
 path.simd	0
 path.state	6
 path.total	520
@@ -17,7 +17,7 @@ ssa.effects	14
 ssa.exits	0
 ssa.flags	1
 ssa.main	10
-wasm.abi	235
+wasm.abi	237
 wasm.alu	444
 wasm.bytes	4141
 wasm.chain	3
@@ -28,7 +28,7 @@ wasm.float	24
 wasm.guest	12
 wasm.helper	4
 wasm.local	400
-wasm.other	2
+wasm.other	0
 wasm.simd	0
 wasm.state	46
 wasm.total	1936

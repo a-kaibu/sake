@@ -201,7 +201,7 @@ stop Branch, end 0x101b
 > I32And
 > I32Const { value: 4 }
 > I32Shl
-> F64Load { memarg: MemArg { align: 3, max_align: 3, offset: 272, target: Memory(0), ordering: None } }
+> F64Load m0+272
 > LocalSet { local_index: 102 }
 > LocalGet { local_index: 88 }
 > I32Const { value: 1 }
@@ -210,7 +210,7 @@ stop Branch, end 0x101b
 > I32And
 > I32Const { value: 4 }
 > I32Shl
-> F64Load { memarg: MemArg { align: 3, max_align: 3, offset: 272, target: Memory(0), ordering: None } }
+> F64Load m0+272
 > LocalSet { local_index: 103 }
 > Block { blockty: Empty }
 >   Loop { blockty: Empty }
