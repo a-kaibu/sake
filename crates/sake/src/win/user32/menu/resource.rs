@@ -110,7 +110,7 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
             Some(id) => Target::Command(id),
             None => Target::Popup(parse(reader, menus, depth.saturating_add(1))?),
         };
-        menu.items.push(Item { checked: flags & MF_CHECKED != 0, grayed: empty || flags & MF_GRAYED != 0, disabled: empty, target, text, measured: false });
+        menu.items.push(Item { checked: flags & MF_CHECKED != 0, grayed: empty || flags & MF_GRAYED != 0, disabled: empty, target, text, picture: false, measured: false });
         if flags & MF_END != 0 {
             break;
         }

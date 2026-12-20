@@ -188,3 +188,9 @@ waitable_cancel_reply	1	動いていたかの両方
 wait_alertable_without_apcs	1	全ての BOOL
 file_attribute_bits_of_files	1	一時ファイルかの両方
 create_file_replaces_attributes	1	前にあったかと全ての開き方
+user_measured_system_menu_style	1	u32 の全ての様式
+user_system_menu_items	5	u16 の全ての番号
+user_insert_menu_item_shape	1	u32 の全ての欄・種類・データ
+user_char_prev_offset	6	長さ 4 までの全てのバイトと二つの設定
+user_frame_request	1	u32 の全ての後ろの窓と旗
+load_touch_marks_writable_pages	3	2 ページのイメージの全ての位置・権限・写しの印

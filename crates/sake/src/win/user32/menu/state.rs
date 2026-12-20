@@ -48,6 +48,8 @@ pub(in crate::win::user32) const MF_GRAYED: u32 = 0x0001;
 pub(in crate::win::user32) const MF_DISABLED: u32 = 0x0002;
 /// 区切り (MF_SEPARATOR)。
 pub(in crate::win::user32) const MF_SEPARATOR: u32 = 0x0800;
+/// Windows の絵のついたシステムメニューの項目に GetMenuState が足すビット (guest/sysmenuthick.golden)。
+const SYSTEM_PICTURE: u32 = 0x2000_0000;
 /// サブメニューの項目 (MF_POPUP)。
 const MF_POPUP: u32 = 0x0010;
 /// GetMenuState がサブメニューの項目の数を置く位置。
@@ -105,12 +107,12 @@ fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u
 ///
 /// # 契約
 /// - 拒む: 255 を超える項目のサブメニューは `None`
-/// - 後: MF_GRAYED (1)・MF_DISABLED (2)・MF_CHECKED (8)・区切りの MF_SEPARATOR (0x800) の和に、サブメニューなら (項目の数 << 8) | MF_POPUP を足したもの @test(sake::guests menusep::the_default_host_matches_windows) @kani(menu_item_state_bits)
+/// - 後: MF_GRAYED (1)・MF_DISABLED (2)・MF_CHECKED (8)・区切りの MF_SEPARATOR (0x800)・Windows の絵のついたシステムメニューの項目の 0x20000000 の和に、サブメニューなら (項目の数 << 8) | MF_POPUP を足したもの @test(sake::guests menusep::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(menu_item_state_bits)
 ///
 /// 篩型で絞らない: 項目の数はどの値でも (255 と比べるだけ)
 #[flux_rs::spec(fn(&Item, Option<usize>) -> Option<u32>)]
 pub(in crate::win::user32) fn item_state(entry: &Item, count: Option<usize>) -> Option<u32> {
-    let marks = (if entry.grayed { MF_GRAYED } else { 0 }) | (if entry.disabled { MF_DISABLED } else { 0 }) | (if entry.checked { MF_CHECKED } else { 0 });
+    let marks = (if entry.grayed { MF_GRAYED } else { 0 }) | (if entry.disabled { MF_DISABLED } else { 0 }) | (if entry.checked { MF_CHECKED } else { 0 }) | (if entry.picture { SYSTEM_PICTURE } else { 0 });
     let kind = match (entry.target, count) {
         (Target::Separator(_), _) => MF_SEPARATOR,
         (Target::Popup(_), Some(count)) if count <= COUNT_LIMIT => u32::try_from(count).ok()? << COUNT_SHIFT | MF_POPUP,

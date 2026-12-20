@@ -126,6 +126,8 @@ pub enum Param {
         hwnd: Hwnd,
         /// 枠を変える前のクライアントの長方形 (画面の座標)。
         client: super::Rect,
+        /// 後ろの窓 (WINDOWPOS の hwndInsertAfter)。
+        after: u32,
         /// SWP_* の組。
         flags: u32,
     },
@@ -518,7 +520,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 dc = Some(handle);
                 Arg::Block(super::menu::draw_item_bytes(ctx, hwnd, position, handle)?)
             }
-            Param::Framed { hwnd, client, flags } => {
+            Param::Framed { hwnd, client, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let moved = (window.client.left, window.client.top) != (client.left, client.top);
                 let sized = window.client.size() != client.size();
@@ -527,7 +529,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                     (true, true) => flags,
                     (true, false) | (false, true) => return Err(unsupported(API, User32Case::ClientMoveOrSizeOnly)),
                 };
-                let value = WindowPos { hwnd, after: 0, rect: position(window.window), flags };
+                let value = WindowPos { hwnd, after, rect: position(window.window), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }

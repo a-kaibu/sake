@@ -288,6 +288,13 @@ verified = ["charlower.golden: next.plain, next.end, next.lead, next.lead_end", 
 
 [[api]]
 module = "user32"
+name = "CharPrevA"
+contract = "今が初め以前なら今。他は初めから文字ごとに進み (932 の先頭のバイトは次のバイトが終わりの 0 でも 2 バイト、他は 1 バイト。終わりの 0 でも止まらない)、次の文字の頭が今以上になる文字の頭を返す。最後のエラーは変えない。"
+unsupported = ["User32Case::UnmeasuredNull", "User32Case::LongCharPrevSpan", "User32Case::UnreadableWritableMemory"]
+verified = ["charprev.golden: case, before", "charprev.ja-golden: case, before"]
+
+[[api]]
+module = "user32"
 name = "CharToOemA"
 contract = "元の終わりの 0 まで (0 も) バイトごとに ANSI から OEM へ写して TRUE。同じ場所へも写せる。元か先か両方が NULL なら FALSE。最後のエラーは変えない。西欧の設定 (ANSI 1252・OEM 437) の表は guest/oemchar.golden から build.rs が作る。日本語の設定 (どちらも 932) はどのバイトもそのまま写す (日本語版 Windows 実機、guest/oemchar.ja-golden)。"
 unsupported = ["User32Case::UnreadableWritableMemory", "User32Case::DestInsideSourceTail", "User32Case::Cp932DoubleByteOrUnmapped"]
@@ -877,7 +884,7 @@ module = "user32"
 name = "DrawMenuBar"
 contract = "SetMenu と同じ枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU) を送って TRUE。計っていない最上段の項目があるか、プロセスで最初の枠の変化なら最後のエラーを 0 にし、他は変えない。メニューの無いウィンドウにも同じ列を送る。ウィンドウで最初の枠の変化 (SetMenu と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::VisibleWindow"]
-verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.golden: w1.draw, w1.top.draw", "killmenu.golden: draw, rect.item, draw.again, draw.nested, draw.top, draw.missing", "menuicon.golden: w1.first, w1.again, w2.first, w3.first, w3.again, w1.measure, w1.deleted, w5.fresh, w5.null, w5.back"]
+verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.golden: w1.draw, w1.top.draw", "killmenu.golden: draw, rect.item, draw.again, draw.nested, draw.top, draw.missing", "menuicon.golden: w1.first, w1.again, w2.first, w3.first, w3.again, w1.measure, w1.deleted, w5.fresh, w5.null, w5.back", "sysmenuthick.golden: drawmenubar, drawmenubar.again, second.drawmenubar"]
 
 [[api]]
 module = "gdi32"
@@ -1647,9 +1654,9 @@ verified = ["menu.golden: nscripter.item, bar.item, chars.item, wrap.cx", "killm
 [[api]]
 module = "user32"
 name = "GetMenuState"
-contract = "MF_BYCOMMAND は位置の順にサブメニューの中を先に探した番号の項目 (区切りも)、MF_BYPOSITION はその位置の項目。答えは MF_GRAYED (1)・MF_DISABLED (2)・MF_CHECKED (8)・区切りの MF_SEPARATOR (0x800) の和に、サブメニューの項目なら (項目の数 << 8) | MF_POPUP を足したもの。無い番号と範囲の外の位置は -1 で最後のエラーを変えない。メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。"
+contract = "MF_BYCOMMAND は位置の順にサブメニューの中を先に探した番号の項目 (区切りも)、MF_BYPOSITION はその位置の項目。答えは MF_GRAYED (1)・MF_DISABLED (2)・MF_CHECKED (8)・区切りの MF_SEPARATOR (0x800)・Windows の絵のついたシステムメニューの項目の 0x20000000 の和に、サブメニューの項目なら (項目の数 << 8) | MF_POPUP を足したもの。無い番号と範囲の外の位置は -1 で最後のエラーを変えない。メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。"
 unsupported = ["User32Case::OtherMenuFlags", "User32Case::IndexOver16Bits", "User32Case::NegativePosition", "User32Case::SubmenuOver255Items"]
-verified = ["menustate.golden: state.checked, state.plain, state.nested, state.top, state.missing, state.position.command, state.position.popup, state.position.nested_popup, state.position.out, state.bad", "menusep.golden: popup.at, changed.at, appended.at, appendtop.at, deleted.at"]
+verified = ["menustate.golden: state.checked, state.plain, state.nested, state.top, state.missing, state.position.command, state.position.popup, state.position.nested_popup, state.position.out, state.bad", "menusep.golden: popup.at, changed.at, appended.at, appendtop.at, deleted.at", "sysmenuthick.golden: item"]
 
 [[api]]
 module = "user32"
@@ -1993,9 +2000,9 @@ verified = ["uilang.ja-golden: user_ui"]
 [[api]]
 module = "user32"
 name = "GetSystemMenu"
-contract = "題名の欄・システムメニュー・最小化のボタンのあるポップアップのシステムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。"
+contract = "題名の欄・システムメニュー・最小化のボタンのあるポップアップと WS_OVERLAPPEDWINDOW の重なるウィンドウのシステムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。GetMenuState は区切りが 0x803、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE が 0x20000000、他が 0。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。"
 unsupported = ["User32Case::RevertSystemMenu", "User32Case::UnmeasuredMissingWindow", "User32Case::SystemMenuUnmeasuredStyle"]
-verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items"]
+verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuthick.golden: system, system.again, menu count"]
 
 [[api]]
 module = "user32"
@@ -4232,9 +4239,9 @@ verified = ["sysmisc.golden: locale.0x00000411.0x00000001, locale.0x00000400.0x0
 [[api]]
 module = "user32"
 name = "InsertMenuItemA"
-contract = "MIIM_ID | MIIM_TYPE (MFT_STRING) の項目を、番号なら位置の順にサブメニューの中を先に探したその項目の前に (無い番号なら渡したメニューの最後に)、位置ならその位置の前に (項目の数以上と -1 は最後に) 足して TRUE。名前は最初の NUL まで (cch は見ない)。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。"
-unsupported = ["User32Case::UnreadableMenuItemInfo", "User32Case::WrongSizeAndNotMenu", "User32Case::OtherMenuItemMask", "User32Case::OtherMenuType", "User32Case::IndexOver16Bits", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::InsertIntoMenuBar", "User32Case::DestroyedMenu"]
-verified = ["insertmenu.golden: window.insert, nscripter.0, nscripter.1, nscripter.2, cch.short, cch.zero, pos.0, pos.count, pos.far, pos.minus, missing, bad, size.48, size.40, size.0"]
+contract = "MIIM_ID | MIIM_TYPE (MFT_STRING。MIIM_DATA の 0 のデータも) の項目か、MIIM_TYPE (MFT_SEPARATOR) の灰色で選べない番号 0 の区切りを、番号なら位置の順にサブメニューの中を先に探したその項目の前に (無い番号なら渡したメニューの最後に)、位置ならその位置の前に (項目の数以上と -1 は最後に) 足して TRUE。名前は最初の NUL まで (cch は見ない)。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。"
+unsupported = ["User32Case::UnreadableMenuItemInfo", "User32Case::WrongSizeAndNotMenu", "User32Case::OtherMenuItemMask", "User32Case::OtherMenuType", "User32Case::NonzeroMenuItemData", "User32Case::IndexOver16Bits", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::InsertIntoMenuBar", "User32Case::DestroyedMenu"]
+verified = ["insertmenu.golden: window.insert, nscripter.0, nscripter.1, nscripter.2, cch.short, cch.zero, pos.0, pos.count, pos.far, pos.minus, missing, bad, size.48, size.40, size.0", "sysmenuthick.golden: insert.separator, insert.string"]
 
 [[api]]
 module = "kernel32"
@@ -5595,16 +5602,18 @@ verified = ["gdi.golden: window, origin.moved, origin.unmoved"]
 [[api]]
 module = "user32"
 name = "SetWindowPos"
-contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値)、WM_GETMINMAXINFO (答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。見せた後で WM_DWMNCRENDERINGCHANGED が届く。前面は SetForegroundWindow まで他のアプリのまま。"
+contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値)、WM_GETMINMAXINFO (答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。見せた後で WM_DWMNCRENDERINGCHANGED が届く。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (HWND_NOTOPMOST は SWP_NOZORDER も) を足したもの。HWND_TOP は初めに最後のエラーを 0 にする。ウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。"
 unsupported = [
     "User32Case::MissingWindow",
     "User32Case::OtherThreadsWindow",
+    "User32Case::VisibleWindow",
+    "User32Case::FirstFrameChangeInProcess",
     "User32Case::OtherZOrder",
     "User32Case::OtherSetWindowPosFlags",
     "User32Case::VisibleOrFrameless",
     "User32Case::ForegroundOrActiveElsewhere",
 ]
-verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown"]
+verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top"]
 
 [[api]]
 module = "user32"

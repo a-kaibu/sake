@@ -1854,6 +1854,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sysmenuthick"
+about = "太い枠の重なるウィンドウのシステムメニューに項目を足す (GetSystemMenu・InsertMenuItemA・DrawMenuBar・SetWindowPos・DeleteMenu)を確かめるゲスト (`guest/sysmenuthick.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "charprev"
+about = "前の文字へ戻る CharPrevA (1252 と 932 の先頭のバイト)を確かめるゲスト (`guest/charprev.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

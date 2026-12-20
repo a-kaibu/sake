@@ -825,6 +825,22 @@ pub const fn is_captioned_popup(style: u32) -> bool {
     style & WS_POPUP != 0 && style & !(WS_POPUP | WS_CLIPCHILDREN) == CAPTIONED_POPUP
 }
 
+/// 大きさを変える枠と最大化のボタンのある重なるウィンドウ (WS_OVERLAPPEDWINDOW と、CreateWindowExA が足す WS_CLIPSIBLINGS)。
+const OVERLAPPED_WINDOW: u32 = WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPSIBLINGS;
+
+/// システムメニューを Windows 実機で測った様式か: 題名の欄のあるポップアップ (guest/delphiapp.golden) と、WS_OVERLAPPEDWINDOW の
+/// 重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても。guest/sysmenuthick.golden)。どちらも項目は同じ 7 つ。
+///
+/// # 契約
+/// - 後: [`is_captioned_popup`] か、WS_POPUP が無く WS_CLIPCHILDREN の他が WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS なら真 @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+#[must_use]
+pub const fn has_measured_system_menu(style: u32) -> bool {
+    is_captioned_popup(style) || (style & WS_POPUP == 0 && style & !WS_CLIPCHILDREN == OVERLAPPED_WINDOW)
+}
+
 /// WM_GETMINMAXINFO の答え `info` (MINMAXINFO の 40 バイト) の追う大きさの範囲に収めた長方形 `rect`。
 ///
 /// # 契約

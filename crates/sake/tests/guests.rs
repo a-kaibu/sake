@@ -40,7 +40,7 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charupper", "exename", "loadstr", "mbcs", "nls", "oemchar", "uilang"];
+    let tested = ["charlower", "charprev", "charupper", "exename", "loadstr", "mbcs", "nls", "oemchar", "uilang"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
         assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
     }
@@ -50,6 +50,12 @@ fn every_japanese_golden_has_a_test() {
 #[test]
 fn charlower_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("charlower"), Ok(()));
+}
+
+/// `guest/charprev.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn charprev_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("charprev"), Ok(()));
 }
 
 /// `guest/charupper.c` は日本語版 Windows 実機 (932) と同じ。

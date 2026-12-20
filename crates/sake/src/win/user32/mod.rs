@@ -47,6 +47,7 @@ mod proofs;
 mod geometry_tests;
 pub(super) mod resource;
 pub(super) mod bytemap;
+pub(super) mod charprev;
 pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
@@ -811,11 +812,12 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 32] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
     &bytemap::APIS,
+    &charprev::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
     &family::APIS,

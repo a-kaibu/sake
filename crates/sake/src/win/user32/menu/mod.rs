@@ -113,6 +113,9 @@ pub struct Item {
     /// 項目だけに WM_UAHMEASUREMENUITEM を送る。SetMenuItemInfoA は項目を計っていないことにする (最上段の項目の印を
     /// 変えると、その一つを計り直す)。
     pub measured: bool,
+    /// Windows の絵 (HBMMENU_POPUP_*) のついたシステムメニューの項目か。Windows 実機 (guest/sysmenuthick.golden) の
+    /// GetMenuState は、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE の項目に 0x20000000 を足す。
+    pub picture: bool,
 }
 
 /// メニュー。

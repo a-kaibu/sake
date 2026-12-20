@@ -105,6 +105,7 @@ CharUpperA@4
 CharUpperBuffA@8
 CharUpperW@4
 CharNextA@4
+CharPrevA@8
 GetClassInfoA@12
 GetClassInfoExW@12
 SetClassLongA@12

@@ -193,5 +193,11 @@ proofs = [
     "sake:wait_alertable_without_apcs",
     "sake:file_attribute_bits_of_files",
     "sake:create_file_replaces_attributes",
+    "sake:user_measured_system_menu_style",
+    "sake:user_system_menu_items",
+    "sake:user_insert_menu_item_shape",
+    "sake:user_char_prev_offset",
+    "sake:user_frame_request",
+    "sake:load_touch_marks_writable_pages",
   ],
 ]

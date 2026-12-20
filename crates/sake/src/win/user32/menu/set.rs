@@ -70,19 +70,40 @@ fn framable(ctx: &Ctx<'_, '_, User>, api: &'static str, at: At, hwnd: u32) -> Re
     Ok(())
 }
 
+/// 枠を変える SetWindowPos の形: WM_WINDOWPOSCHANGING の旗と後ろの窓、WM_NCCALCSIZE の WINDOWPOS の旗、
+/// WM_WINDOWPOSCHANGED の旗 (クライアントの変わらないときの SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE の前)、最初に最後のエラーを
+/// 0 にするか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) struct Reframe {
+    /// WM_WINDOWPOSCHANGING の旗 (渡した旗)。
+    pub requested: u32,
+    /// WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED の WINDOWPOS の後ろの窓。
+    pub after: u32,
+    /// WM_NCCALCSIZE の WINDOWPOS の旗。
+    pub calc: u32,
+    /// WM_WINDOWPOSCHANGED の旗。
+    pub placed: u32,
+    /// 列の初めに最後のエラーを 0 にするか。
+    pub cleared: bool,
+}
+
+/// SetMenu・DrawMenuBar の枠を変える形 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED。
+/// guest/setmenu.golden)。
+const MENU_REFRAME: Reframe = Reframe { requested: SWP_FRAME, after: 0, calc: SWP_CALC, placed: SWP_FRAME | SWP_NOREDRAW, cleared: false };
+
 /// 枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU、
 /// ウィンドウで最初なら WM_GETICON) を始める。
 ///
 /// # 契約
 /// - 前: [`framable`] が通ったウィンドウ
 /// - 拒む: 列を処理できなければ `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を始める。プロセスで最初に枠を変えるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウで最初に枠を変えるなら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
+/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を `reframe` の旗と後ろの窓で始める (`reframe.cleared` なら初めに最後のエラーを 0 にする)。プロセスで最初に枠を変えるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウで最初に枠を変えるなら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先と枠を変えた印を覚えた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Reframe, u32) -> Result<Reply, End>)]
+fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let process_first = !core::mem::replace(&mut ctx.dll_mut().menus.framed_once, true);
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
@@ -90,11 +111,16 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<
     let (rect, client, menu) = (window.window, window.client, window.menu.is_some());
     ctx.dll_mut().placing.insert(hwnd, rect);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
-    let mut steps = vec![
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: 0, rect: [0; 4], flags: SWP_FRAME }), Check::Nothing),
-        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: 0, flags: SWP_CALC }, Check::Framed(hwnd)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, flags: SWP_FRAME | SWP_NOREDRAW }, Check::Nothing),
-    ];
+    let Reframe { requested, after, calc, placed, cleared } = reframe;
+    let mut steps = Vec::new();
+    if cleared {
+        steps.push(Step::Succeed);
+    }
+    steps.extend([
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after, rect: [0; 4], flags: requested }), Check::Nothing),
+        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after, flags: calc }, Check::Framed(hwnd)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, after, flags: placed }, Check::Nothing),
+    ]);
     if process_first {
         steps.push(Step::Succeed);
     }
@@ -105,6 +131,25 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<
         steps.extend([ICON_SMALL2, ICON_SMALL, ICON_BIG].map(|kind| Step::Send(Send::values(hwnd, WM_GETICON, kind, 0))));
     }
     seq::run(ctx, at.thread, steps, Done::Value(value))
+}
+
+/// 枠を変える SetWindowPos (SWP_FRAMECHANGED) の列を `reframe` の形で始める。
+///
+/// # 契約
+/// - 拒む: [`framable`] の拒むウィンドウ、プロセスでまだ枠を変えていない (最後のエラーを 0 にする所を測っていない) なら `End`
+/// - 後: 枠を変える列 ([`frame_changed`]) を `reframe` の形で始めて TRUE @test(sake::guests sysmenuthick::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, Reframe) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn reframe(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, reframe: Reframe) -> Result<Reply, End> {
+    let at = ctx.at();
+    framable(ctx, api, at, hwnd)?;
+    if !ctx.dll().menus.framed_once {
+        return Err(unsupported(api, User32Case::FirstFrameChangeInProcess));
+    }
+    frame_changed(ctx, Hwnd(hwnd), reframe, TRUE)
 }
 
 /// # 契約
@@ -127,7 +172,7 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Rep
     if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
         window.menu = (menu != 0).then(|| WindowMenu { handle: menu, items: Vec::new() });
     }
-    frame_changed(ctx, handle, TRUE)
+    frame_changed(ctx, handle, MENU_REFRAME, TRUE)
 }
 
 /// # 契約
@@ -142,5 +187,5 @@ fn draw_menu_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, 
     let at = ctx.at();
     const API: &str = "DrawMenuBar";
     framable(ctx, API, at, hwnd)?;
-    frame_changed(ctx, Hwnd(hwnd), TRUE)
+    frame_changed(ctx, Hwnd(hwnd), MENU_REFRAME, TRUE)
 }
