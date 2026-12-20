@@ -1522,6 +1522,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "formatmsg"
+about = "システムのメッセージ (FormatMessageA・FormatMessageW の文・長さ・入れ物の境・言語・ALLOCATE_BUFFER) のゲスト (`guest/formatmsg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sortkey"
 about = "並べ方の重み (LCMapStringA の LCMAP_SORTKEY) のゲスト (`guest/sortkey.c`)。"
 golden = true

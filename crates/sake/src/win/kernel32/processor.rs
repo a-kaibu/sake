@@ -174,26 +174,14 @@ const PROCESSOR_INTEL_PENTIUM: u32 = 586;
 /// 篩型で絞らない: CPUID の署名はビットの集まりで、u32 の全ての値をとる
 #[flux_rs::sig(fn(u32) -> (u16, u16))]
 const fn level_and_revision(signature: u32) -> (u16, u16) {
-    let base_family = (signature >> 8) & 0xF;
-    let extended = if base_family == 0xF { (signature >> 20) & 0xFF } else { 0 };
-    let family = base_family.saturating_add(extended);
-    let high_model = if base_family == 6 || base_family == 0xF { ((signature >> 16) & 0xF) << 4 } else { 0 };
-    let model = ((signature >> 4) & 0xF) | high_model;
-    let revision = (model << 8) | (signature & 0xF);
-    // 系列は 0xF + 0xFF まで、リビジョンは 0xFF << 8 | 0xF までで、どちらも 16 ビットに収まる。
-    (low_half(family), low_half(revision))
-}
-
-/// 16 ビットに収まる数の下半分。
-///
-/// # 契約
-/// - 後: `value` の下位 16 ビット
-///
-/// 篩型で絞らない: 呼び手が 16 ビットに収まる数だけを渡す
-#[flux_rs::sig(fn(u32) -> u16)]
-const fn low_half(value: u32) -> u16 {
-    let [low, high, _, _] = value.to_le_bytes();
-    u16::from_le_bytes([low, high])
+    // EAX の並び: ステッピング 0..4、モデル 4..8、系列 8..12、拡張のモデル 16..20、拡張の系列 20..28。
+    let [low, family_byte, high, top] = signature.to_le_bytes();
+    let base_family = family_byte & 0xF;
+    let extended = if base_family == 0xF { ((top & 0xF) << 4) | (high >> 4) } else { 0 };
+    let high_model = if base_family == 6 || base_family == 0xF { (high & 0xF) << 4 } else { 0 };
+    let model = (low >> 4) | high_model;
+    // 系列は 0xF + 0xFF まで、リビジョンは (モデル, ステッピング) の 2 バイトで、どちらも 16 ビットに収まる。
+    (u16::from_le_bytes([base_family, 0]).saturating_add(u16::from_le_bytes([extended, 0])), u16::from_le_bytes([low & 0xF, model]))
 }
 
 /// `GetSystemInfo`: 32 ビットのプロセスから見たシステムの情報を書く。

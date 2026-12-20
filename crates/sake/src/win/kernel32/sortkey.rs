@@ -10,9 +10,14 @@
 //! - 特別の重みは文字ごとに「FFFF からその前の主の重みを持つ文字の数を引いた 2 バイト (大きい方が先)、重みの 2 バイト」。
 //! - キーの順はバイトの列の辞書順 (CompareStringA・lstrcmpiA の答え)。
 //!
+//! - 日本語 (日本) の地域 (932 の設定) では 0x5C (円記号として並ぶ) の主の重みが 07 9A。他の ASCII の文字の重みと
+//!   キーの形は英語 (米国) と同じ (808 の日本語の環境で同じ guest/sortkey.c を測り、違ったのはこの一行だけ)。
+//!
 //! 0x00 と ASCII でないバイトは測っていない (扱わない使い方として止める)。
 
 use std::cmp::Ordering;
+
+use crate::run::CodePage;
 
 /// 一文字の並べ方の重み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +34,24 @@ pub(super) enum Weight {
 
 include!(concat!(env!("OUT_DIR"), "/sortkey_table.rs"));
 
+/// 日本語 (日本) の地域で英語 (米国) と違う重み (808 の日本語の環境の sortkey の測定)。
+const JAPANESE_WEIGHTS: [(u8, Weight); 1] = [(b'\\', Weight::Primary([0x07, 0x9A]))];
+
+/// 地域 (コードページの設定) での一文字の重み。
+///
+/// # 契約
+/// - 後: 932 の設定で日本語の表にある文字はその重み、他は英語 (米国) の表の重み (表の外は測っていない) @test(sake::guests sortkey::the_default_host_matches_windows) @test(the_japanese_yen_sorts_where_measured)
+///
+/// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる (表の外は測っていない)
+#[flux_rs::sig(fn(u8, CodePage) -> Weight)]
+fn weight(byte: u8, code_page: CodePage) -> Weight {
+    let japanese = match code_page {
+        CodePage::Japanese => JAPANESE_WEIGHTS.iter().find(|(measured, _)| *measured == byte).map(|(_, weight)| *weight),
+        CodePage::Western => None,
+    };
+    japanese.unwrap_or_else(|| SORT_WEIGHTS.get(usize::from(byte)).copied().unwrap_or(Weight::Unmeasured))
+}
+
 /// 大文字の印 (大文字と小文字の重み)。
 const UPPER: u8 = 0x12;
 /// 大文字でない文字の大文字と小文字の重み。
@@ -43,14 +66,14 @@ const SEPARATOR: u8 = 0x01;
 /// - 後: 主・区別・大文字と小文字・余り・特別の重みを 01 で区切り 00 で終えたキー (`ignore_case` なら大文字と小文字の重みは空) @test(sake::guests sortkey::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる (測っていない値は None)
-#[flux_rs::sig(fn(&[u8], bool) -> Option<Vec<u8>>)]
-pub(super) fn sort_key(text: &[u8], ignore_case: bool) -> Option<Vec<u8>> {
+#[flux_rs::sig(fn(&[u8], bool, CodePage) -> Option<Vec<u8>>)]
+pub(super) fn sort_key(text: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Vec<u8>> {
     let mut primary = Vec::new();
     let mut cases = Vec::new();
     let mut special = Vec::new();
     let mut counted: u16 = 0;
     for &byte in text {
-        match SORT_WEIGHTS.get(usize::from(byte)).copied().unwrap_or(Weight::Unmeasured) {
+        match weight(byte, code_page) {
             Weight::Unmeasured => return None,
             Weight::Primary(weight) => {
                 primary.extend_from_slice(&weight);
@@ -92,10 +115,25 @@ pub(super) fn sort_key(text: &[u8], ignore_case: bool) -> Option<Vec<u8>> {
 /// - 後: キーのバイトの列の辞書順 @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトは文字の値で、u8 の全ての値をとる
-#[flux_rs::sig(fn(&[u8], &[u8], bool) -> Option<Ordering>)]
-pub(super) fn compare_keys(first: &[u8], second: &[u8], ignore_case: bool) -> Option<Ordering> {
-    Some(sort_key(first, ignore_case)?.cmp(&sort_key(second, ignore_case)?))
+#[flux_rs::sig(fn(&[u8], &[u8], bool, CodePage) -> Option<Ordering>)]
+pub(super) fn compare_keys(first: &[u8], second: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Ordering> {
+    Some(sort_key(first, ignore_case, code_page)?.cmp(&sort_key(second, ignore_case, code_page)?))
 }
 
 #[cfg(kani)]
 mod proofs;
+
+#[cfg(test)]
+mod tests {
+    use super::sort_key;
+    use crate::run::CodePage;
+
+    /// 0x5C のキー: 英語 (米国) は 07 41、日本語 (日本) は 07 9A (guest/sortkey.golden と 808 の日本語の環境の測定)。
+    /// 他の文字は同じ表。
+    #[test]
+    fn the_japanese_yen_sorts_where_measured() {
+        assert_eq!(sort_key(b"\\", false, CodePage::Western), Some(vec![0x07, 0x41, 1, 1, 1, 1, 0]));
+        assert_eq!(sort_key(b"\\", false, CodePage::Japanese), Some(vec![0x07, 0x9A, 1, 1, 1, 1, 0]));
+        assert_eq!(sort_key(b"aB-", false, CodePage::Japanese), sort_key(b"aB-", false, CodePage::Western));
+    }
+}

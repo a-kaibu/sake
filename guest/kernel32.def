@@ -172,5 +172,6 @@ GetDriveTypeA@4
 lstrcmpiA@8
 SystemTimeToFileTime@8
 FormatMessageA@28
+FormatMessageW@28
 EnumSystemLocalesA@8
 LCMapStringA@24

@@ -155,7 +155,7 @@ fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, firs
     }
     let first = text(ctx, first, first_len)?;
     let second = text(ctx, second, second_len)?;
-    let order = if first == second { Ordering::Equal } else { compare_keys(&first, &second, flags & NORM_IGNORECASE != 0).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))? };
+    let order = if first == second { Ordering::Equal } else { compare_keys(&first, &second, flags & NORM_IGNORECASE != 0, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))? };
     first_compare(ctx)?;
     Ok(Reply::Return(cstr(order)))
 }
@@ -179,7 +179,7 @@ fn lstrcmpi_a(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32)) -> R
     let terminated = u32::MAX;
     let first = text_for(ctx, API, first, terminated)?;
     let second = text_for(ctx, API, second, terminated)?;
-    let order = if first == second { Ordering::Equal } else { compare_keys(&first, &second, true).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))? };
+    let order = if first == second { Ordering::Equal } else { compare_keys(&first, &second, true, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))? };
     first_compare(ctx)?;
     Ok(Reply::Return(signed(order)))
 }
@@ -204,7 +204,7 @@ fn lc_map_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, source, sour
         return Err(unsupported(API, Kernel32Case::OtherMapFlags));
     }
     let bytes = text_for(ctx, API, source, source_len)?;
-    let key = sort_key(&bytes, flags & NORM_IGNORECASE != 0).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))?;
+    let key = sort_key(&bytes, flags & NORM_IGNORECASE != 0, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))?;
     let length = u32::try_from(key.len()).map_err(|_| state("キーの長さ"))?;
     if target_len.cast_signed() <= 0 || length > target_len {
         return Err(unsupported(API, Kernel32Case::SortKeyTargetTooSmall));
