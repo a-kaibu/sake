@@ -820,3 +820,9 @@ apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]
 clauses = []
 kani = "ws2_startup_versions"
 domain = "WSAStartup の版の決め方"
+
+[[check]]
+apis = ["shell32!SHGetPathFromIDListA", "shell32!SHGetSpecialFolderLocation"]
+clauses = []
+kani = "shell_item_kinds"
+domain = "SHGetPathFromIDListA の項目の読み方"

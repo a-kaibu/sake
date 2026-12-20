@@ -4926,6 +4926,20 @@ unsupported = ["Ole32Case::NullOrUnwritableOut"]
 verified = ["shmalloc.golden: get.hr, get.nonnull, get.again_hr, get.again_same"]
 
 [[api]]
+module = "shell32"
+name = "SHGetPathFromIDListA"
+contract = "ITEMIDLIST の項目を順に道筋にして終わりの 0 と書き、最後のエラーを 0 にして TRUE。NULL の ITEMIDLIST は入れ物の先頭を 0 にして FALSE (最後のエラーは変えない)。"
+unsupported = ["Shell32Case::UnreadableItemList", "Shell32Case::ForeignItemList", "Shell32Case::UnwritableBuffer"]
+verified = ["shfolder.golden: personal.path, appdata.path, local_appdata.path, null_idl.path, null_idl.first"]
+
+[[api]]
+module = "shell32"
+name = "SHGetSpecialFolderLocation"
+contract = "CSIDL_PERSONAL は項目 1 つ、CSIDL_APPDATA・CSIDL_LOCAL_APPDATA は項目 6 つの ITEMIDLIST を IMalloc のブロックに置いて S_OK、最後のエラーを 0。知らない番号 0x7F は出力を NULL にして E_INVALIDARG、出力先 NULL は E_INVALIDARG (最後のエラーは変えない)。"
+unsupported = ["Shell32Case::UnwritableOut", "Shell32Case::UnmeasuredLocationFolder", "Shell32Case::HeapExhausted", "Shell32Case::UnwritableBuffer"]
+verified = ["shfolder.golden: personal.hr, personal.idl, appdata.hr, appdata.idl, local_appdata.hr, local_appdata.idl, unknown.hr, null_out.hr"]
+
+[[api]]
 module = "gdi32"
 name = "SaveDC"
 contract = "DC の状態を積んで深さ (1 始まり) を返す。NULL の DC は 0。"

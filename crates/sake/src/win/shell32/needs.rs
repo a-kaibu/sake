@@ -22,3 +22,20 @@ pub(super) fn the_malloc(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, End> {
     let (win, env) = ctx.whole();
     malloc::the_malloc(&mut Ctx::new(win, env, at))
 }
+
+/// プロセスのヒープから `size` バイトのブロックを取る (SHGetSpecialFolderLocation の ITEMIDLIST。IMalloc::Free で返せる
+/// ブロック、guest/shfolder.golden の did)。
+///
+/// # 契約
+/// - 拒む: 取れなければ `None` (ヒープは前のまま)
+/// - 後: 頼まれた大きさのブロックの先頭 @test(sake::guests shfolder::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (ヒープに頼むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, u32) -> Result<Option<u32>, End>)]
+pub(super) fn heap_block(ctx: &mut Ctx<'_, '_, Shell32>, size: u32) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::kernel32::heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
+}

@@ -64,6 +64,7 @@ proofs = [
     "sake:ole32_malloc_gate",
     "sake:registry_open_answers",
     "sake:user_popup_frame",
+    "sake:shell_item_kinds",
   ],
   [
     "sake:user_metric_wide_history_scope",

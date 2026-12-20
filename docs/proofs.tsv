@@ -133,3 +133,4 @@ registry_open_answers	1	u32 の全てのハンドルと全ての値の数
 gdi_font_file_flags	1	u32 の全ての旗と予約
 user_popup_frame	1	u32 の全ての様式
 ws2_startup_versions	1	u16 の全ての版
+shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方

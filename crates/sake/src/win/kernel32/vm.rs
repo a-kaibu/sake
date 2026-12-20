@@ -729,7 +729,7 @@ impl Windows {
         let end = allocation_base.checked_add(allocation.len).ok_or(state("確保の終わり"))?;
         let (state_of, size) = self.same_run(env, Pages { first: page, end })?;
         let next = page.wrapping_add(size);
-        if allocation.origin == Origin::Image && self.core.patched_pages.range(page..=next).next().is_some() {
+        if allocation.origin == Origin::Image && self.core.patched_pages.range(page..next).next().is_some() {
             // 置くときに書き換えた書き込めるページ (import の表、再配置) を Windows がどう答えるかは測っていない。
             return Err(unsupported(Kernel32Case::RelocatedWritablePage));
         }

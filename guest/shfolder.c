@@ -4,7 +4,8 @@
  * 返す。
  *
  * - <名前>.hr: SHGetSpecialFolderLocation の HRESULT・最後のエラー・ITEMIDLIST が NULL か。
- * - <名前>.idl: ITEMIDLIST の全体の大きさ (終わりの 0 の 2 バイトを含む)・項目の数・IMalloc::GetSize・DidAlloc。
+ * - <名前>.idl: 項目の数・IMalloc::GetSize が全体の大きさ (終わりの 0 の 2 バイトを含む) 以上か・DidAlloc。全体の
+ *   大きさは項目の中身が利用者の名前を含むので出さない。
  * - <名前>.path: SHGetPathFromIDListA の答え・最後のエラーと、道筋の形 (C:\Users\ で始まり、決まった名前で終わる。
  *   利用者の名前は機械ごとなので出さない)。
  *
@@ -106,9 +107,7 @@ static void location(const char *name, int folder, const char *suffix) {
     }
     total += 2;
     put(name);
-    put(".idl total=");
-    put_hex(total);
-    put(" items=");
+    put(".idl items=");
     put_hex(items);
     put(" get_size=");
     put_hex(malloc->vtbl->get_size(malloc, idl) >= total);
