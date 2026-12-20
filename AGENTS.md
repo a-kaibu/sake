@@ -89,6 +89,11 @@ islost_ds は DDERR_SURFACELOST と、規則無く再現不可能。sake は**�
 - 設計規則は `cargo run -q --locked -p sake-lint`、API 台帳は docs/apis.toml、CRT 台帳は docs/crt.toml
 - ゲストの登録: `crates/sake-testkit/src/lib.rs` に const 3 つ (実行ファイル・golden・終了コード)、
   `crates/sake/tests/<名前>.rs` にシナリオテスト、`scripts/ci/windows.sh` の guests 配列
+- smt の試験 (sake-ssa など) には z3 が要る — `winget install Microsoft.Z3` で入る
+  (5.1.0 で検証済み、WinGet の Links が PATH に入る)。無いと 22 件ほどが
+  `z3 が要る: program not found` で落ちる
+- sake-wasmi の rebuild の試験は Linux の /proc で測る設計なので Windows では何も確かめずに返る
+  (測定の仕組みが Linux だけ — 台で試験の名前が変わらないよう中で返している)
 
 ## DirectDraw の COM の同一性 (2025-12 測定 — ddver プローブで計測。実装は全 QI に同じオブジェクトを返す)
 

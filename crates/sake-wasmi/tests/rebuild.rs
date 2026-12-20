@@ -74,6 +74,12 @@ fn rebuild_peak(guest: u64) -> Outcome<u64> {
 /// (前の内容を別の `Vec` へ写していたときは 2.0 倍だった)。
 #[test]
 fn a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more() -> Outcome<()> {
+    // 測り方は Linux の /proc だけ — VmHWM を clear_refs で戻す仕組みで、Windows の
+    // working set の最大は戻せないので測れない。測れない台では何も確かめずに返る
+    // (試験の名前は全ての台で並ぶように、試験ごと外すのではなく中で返す)。
+    if !cfg!(target_os = "linux") {
+        return Ok(());
+    }
     for mib in [4u64, 16, 64] {
         let guest = mib << 20;
         let peak = rebuild_peak(guest)?;
