@@ -723,7 +723,7 @@ verified = ["gdirgn.golden: equal.self, equal.other, equal.after"]
 module = "gdi32"
 name = "ExcludeClipRect"
 contract = "切り抜き (無ければ面の全体) から、対角の順序をそろえた矩形を抜く。残りが空なら NULLREGION、他は COMPLEXREGION。NULL の DC は 0。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::ScreenDc"]
 verified = ["gdiclip.golden: bmp.exclude, null.exclude"]
 
 [[api]]
@@ -744,7 +744,7 @@ verified = ["threadexit.golden: exit_thread, exit_thread.code, exit_thread.after
 module = "gdi32"
 name = "ExtCreateRegion"
 contract = "RGNDATA のバイト列から領域を作る。0 や NULL、数の足りないデータなら 0。xform は単位行列だけ。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::NonAxisAlignedXform", "Gdi32Case::ScreenDc", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle"]
 verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform"]
 
 [[api]]
@@ -4049,7 +4049,7 @@ verified = ["oemchar.golden: oembuff.0, oembuff.3"]
 module = "gdi32"
 name = "OffsetClipRgn"
 contract = "切り抜きをずらして複雑さを返す。切り抜きが無ければ SIMPLEREGION、NULL の DC は 0。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::ScreenDc"]
 verified = ["gdiclip.golden: bmp.offset, offset, null.offset"]
 
 [[api]]
@@ -4268,7 +4268,7 @@ verified = ["gdirgn.golden: pt.in, pt.edge, pt.left, pt.out, empty.pt, null.pt"]
 module = "gdi32"
 name = "PtVisible"
 contract = "点が見えるか (切り抜きと面の範囲の重なりの中か)。左端・上端を含み右端・下端は含まない。NULL の DC は 0xffffffff。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::ScreenDc"]
 verified = ["gdiclip.golden: vis.in, bmp.vis.in, bmp.cvis.edge.l, bmp.cvis.excl.r, null.vis"]
 
 [[api]]
@@ -4309,7 +4309,7 @@ verified = ["gdirgn.golden: rin.in, rin.part, rin.out"]
 module = "gdi32"
 name = "RectVisible"
 contract = "対角の順序をそろえた矩形が少しでも見えるか。幅や高さが 0 でも辺が可視領域の内側を通れば 1。NULL の DC は 0xffffffff、NULL の RECT なら 0。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::ScreenDc"]
 verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis, rvis.null"]
 
 [[api]]

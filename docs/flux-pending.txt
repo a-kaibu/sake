@@ -1246,6 +1246,8 @@ crates/sake/src/win/gdi32/regions.rs	offset_rgn
 crates/sake/src/win/gdi32/regions.rs	ordered_box
 crates/sake/src/win/gdi32/regions.rs	pt_in_region
 crates/sake/src/win/gdi32/regions.rs	rect_in_region
+crates/sake/src/win/gdi32/regions.rs	round_half_up
+crates/sake/src/win/gdi32/regions.rs	transform_rect
 crates/sake/src/win/gdi32/regions/elliptic.rs	approximate_row
 crates/sake/src/win/gdi32/regions/elliptic.rs	hex_digit
 crates/sake/src/win/gdi32/regions/elliptic.rs	measured_byte

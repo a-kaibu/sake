@@ -63,7 +63,7 @@ cases! {
         NonDcGdiObject = "DC でない GDI のオブジェクト",
         NonDefaultFont = "既定でないフォント",
         NonGrayColorToMono = "白黒のビットマップへの灰色でない色",
-        NonIdentityXform = "単位行列でない xform",
+        NonAxisAlignedXform = "軸に平行でない xform",
         NonPaletteGdiObject = "パレットでない GDI のオブジェクト",
         NonPositiveSize = "正でない大きさ",
         NonSolidBrush = "単色でないブラシ",
