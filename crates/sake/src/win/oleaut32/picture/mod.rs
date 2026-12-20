@@ -188,26 +188,49 @@ fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<
 }
 
 /// # 契約
-/// - 拒む: 絵でない、NULL か書けない出力先なら `End`
-/// - 後: HIMETRIC の幅を書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 拒む: NULL か書けない出力先なら `End`
+/// - 後: HIMETRIC の幅を書いて S_OK。最後のエラーは変えない。絵でない this でも実機 (oleaut32) は
+///   オブジェクトの欄 (+8) を読んで返す (membad プローブの ipic.width_zeros は zeros の欄で成功する) —
+///   読めなければ access violation の答え @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Width";
-    let picture = picture(ctx, API, this)?;
-    com_out(ctx.process(), ctx.env(), API, out, &picture.himetric.0.to_le_bytes())?;
+    let width = match ctx.dll().pictures.counted_value(this) {
+        Some(picture) => picture.himetric.0,
+        None => {
+            let at = ctx.at();
+            match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(this.wrapping_add(8))).or_raise(at)? {
+                Ok(wild) => wild.cast_signed(),
+                Err(reply) => return Ok(reply),
+            }
+        }
+    };
+    com_out(ctx.process(), ctx.env(), API, out, &width.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 
 /// # 契約
-/// - 拒む: 絵でない、NULL か書けない出力先なら `End`
-/// - 後: HIMETRIC の高さを書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 拒む: NULL か書けない出力先なら `End`
+/// - 後: HIMETRIC の高さを書いて S_OK。最後のエラーは変えない。絵でない this でも実機 (oleaut32) は
+///   オブジェクトの欄 (+8) を読んで返す (membad プローブの ipic.width_zeros — 幅と高さの欄は
+///   オブジェクトの 8・12 の辺りにあると見えるが、zeros ではどの欄も 0 なので +8 の読みで再現する) —
+///   読めなければ access violation の答え @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_height(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Height";
-    let picture = picture(ctx, API, this)?;
-    com_out(ctx.process(), ctx.env(), API, out, &picture.himetric.1.to_le_bytes())?;
+    let height = match ctx.dll().pictures.counted_value(this) {
+        Some(picture) => picture.himetric.1,
+        None => {
+            let at = ctx.at();
+            match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(this.wrapping_add(8))).or_raise(at)? {
+                Ok(wild) => wild.cast_signed(),
+                Err(reply) => return Ok(reply),
+            }
+        }
+    };
+    com_out(ctx.process(), ctx.env(), API, out, &height.to_le_bytes())?;
     Ok(Reply::Return(S_OK))
 }
 

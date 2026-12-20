@@ -670,8 +670,9 @@ fn reg_flush_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
 }
 
 /// # 契約
-/// - 拒む: reserved・クラス・時刻の受け取り先、[`known_key`] の拒むキー、読めない・書けない引数なら `End`
-/// - 後: 子が無ければ ERROR_NO_MORE_ITEMS。名前が入らなければ (0 を含めて `*len` 以下に) ERROR_MORE_DATA で何も書かない。入れば名前と 0 を書き、`*len` に名前の長さを書いて 0 @test(sake::guests registry::the_default_host_matches_windows)
+/// - 拒む: reserved・クラス・時刻の受け取り先、[`known_key`] の拒むキー、読めない引数なら `End`
+/// - 後: 子が無ければ ERROR_NO_MORE_ITEMS。名前が入らなければ (0 を含めて `*len` 以下に) ERROR_MORE_DATA で何も書かない。入れば名前と 0 を書き、`*len` に名前の長さを書いて 0。
+///   名前の書けない受け取り先は access violation の答え (実機 — membad プローブの regenum.outnull/outro) @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn reg_enum_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, reserved, class, class_len, time): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -691,7 +692,11 @@ fn reg_enum_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, re
         return Ok(Reply::Return(MORE_DATA));
     }
     text.push(0);
-    put_bytes(ctx, API, name, &text)?;
+    // 実機は書けない受け取り先を access violation とする (membad プローブの regenum.outnull/outro —
+    // RegQueryValueExA の graceful な NOACCESS とは違う)。
+    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(name), &text).or_raise(ctx.at())? {
+        return Ok(reply);
+    }
     put(ctx, API, len, length)?;
     Ok(Reply::Return(SUCCESS))
 }

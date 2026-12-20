@@ -392,20 +392,33 @@ pub(in crate::win) fn resize_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, 
 /// ハンドルの指すヒープと、扱える旗か。
 ///
 /// # 契約
-/// - 拒む: プロセスのヒープでも作ったヒープでもない、HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗なら `End`
-/// - 後: ハンドルの指すヒープ @test(sake::guests heapcreate::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-fn check(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) -> Result<Which, End> {
+/// - 拒む: 読めるがプロセスのヒープでも作ったヒープでもないハンドル、HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY 以外の旗なら `End`
+/// - 後: ハンドルの指すヒープ @test(sake::guests heapcreate::the_default_host_matches_windows)。
+///   ヒープでないメモリは見出しの欄を指し子として辿り (実機はヒープを検証しない — membad プローブの
+///   heapalloc.wild/zero)、辿った先を読めなければ access violation の答え
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読む途中で止まる
+fn check(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) -> Result<Result<Which, Reply>, End> {
     if flags & !(HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY) != 0 {
         return Err(unsupported(api, Kernel32Case::OtherHeapFlags));
     }
     if heap == PROCESS_HEAP {
-        return Ok(Which::Process);
+        return Ok(Ok(Which::Process));
     }
     if ctx.dll().heaps.made.contains_key(&heap) {
-        return Ok(Which::Made(heap));
+        return Ok(Ok(Which::Made(heap)));
     }
-    Err(unsupported(api, Kernel32Case::NotProcessOrCreatedHeap))
+    // 再現は深さ 1 の連鎖: 欄を読み、その値の先を読む (zeros では先が 0 で潰れる)。
+    // 両方読める中身は仕組まれた縁で Unsupported に残す。
+    let at = ctx.at();
+    let field = match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(heap)).or_raise(at)? {
+        Ok(field) => field,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(field)).or_raise(at)? {
+        Ok(_) => Err(unsupported(api, Kernel32Case::NotProcessOrCreatedHeap)),
+        Err(reply) => Ok(Err(reply)),
+    }
 }
 
 /// # 契約
@@ -423,7 +436,10 @@ const fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域を足す途中で止まる
 fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (u32, u32, u32)) -> Result<Reply, End> {
-    let which = check(ctx, "HeapAlloc", heap, flags)?;
+    let which = match check(ctx, "HeapAlloc", heap, flags)? {
+        Ok(which) => which,
+        Err(reply) => return Ok(reply),
+    };
     match alloc_in(ctx, which, size, flags & HEAP_ZERO_MEMORY != 0)? {
         Some(start) => Ok(Reply::Return(start)),
         None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
@@ -438,7 +454,10 @@ fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (u32, u32, u
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
 fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "HeapReAlloc";
-    let which = check(ctx, API, heap, flags)?;
+    let which = match check(ctx, API, heap, flags)? {
+        Ok(which) => which,
+        Err(reply) => return Ok(reply),
+    };
     if size_in(ctx, which, block).is_none() {
         return Err(unsupported(API, Kernel32Case::NotThisHeapBlock));
     }
@@ -451,11 +470,14 @@ fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (u
 /// # 契約
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでない (NULL を含む) なら `End`
 /// - 後: ブロックに最後に頼まれた大きさ (容量ではない) を返す @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — メモリを読む途中で止まる
 fn heap_size(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "HeapSize";
-    let which = check(ctx, API, heap, flags)?;
+    let which = match check(ctx, API, heap, flags)? {
+        Ok(which) => which,
+        Err(reply) => return Ok(reply),
+    };
     let size = size_in(ctx, which, block).ok_or(unsupported(API, Kernel32Case::NotThisHeapBlock))?;
     Ok(Reply::Return(size))
 }
@@ -464,10 +486,13 @@ fn heap_size(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u
 /// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでないなら `End`
 /// - 後: NULL なら何もせず TRUE。他はブロックを解放して TRUE @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — メモリを読む途中で止まる
 fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "HeapFree";
-    let which = check(ctx, API, heap, flags)?;
+    let which = match check(ctx, API, heap, flags)? {
+        Ok(which) => which,
+        Err(reply) => return Ok(reply),
+    };
     if block == 0 {
         return Ok(Reply::Return(TRUE));
     }

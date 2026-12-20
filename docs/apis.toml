@@ -1836,7 +1836,7 @@ verified = ["globalmem.golden: moveable.unlock.first, moveable.unlock.last, move
 [[api]]
 module = "kernel32"
 name = "HeapAlloc"
-contract = "プロセスのヒープか HeapCreate で作ったヒープから、8 バイトの境の、少なくとも要求の大きさのブロックを返す (大きさ 0 も別のブロック。HEAP_ZERO_MEMORY なら中身は 0。最後のエラーは変えない)。確保できなければ (最大の大きさを決めたヒープで足りなければ) NULL と ERROR_NOT_ENOUGH_MEMORY。"
+contract = "プロセスのヒープか HeapCreate で作ったヒープから、8 バイトの境の、少なくとも要求の大きさのブロックを返す (大きさ 0 も別のブロック。HEAP_ZERO_MEMORY なら中身は 0。最後のエラーは変えない)。確保できなければ (最大の大きさを決めたヒープで足りなければ) NULL と ERROR_NOT_ENOUGH_MEMORY。 ヒープでないハンドルは見出しの欄を指し子として辿り、読めなければ access violation (membad プローブの heapalloc.wild/zero — 実機はヒープを検証しない)。"
 unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags"]
 verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.zero, empty, empty.distinct, huge, huge.error, many.alloc", "heapcreate.golden: alloc.nonzero, alloc.align, zero.nonzero, zero.zero, other.kept, fixed.over, fixed.inside"]
 
@@ -1857,21 +1857,21 @@ verified = ["heapcreate.golden: fixed.destroy, smallmax.destroy, destroy.other, 
 [[api]]
 module = "kernel32"
 name = "HeapFree"
-contract = "ブロックを解放して TRUE。NULL は何もせず TRUE (最後のエラーは変えない)。"
+contract = "ブロックを解放して TRUE。NULL は何もせず TRUE (最後のエラーは変えない)。ヒープでないハンドルは見出しの欄を指し子として辿り、読めなければ access violation (membad プローブの heapalloc.wild/zero — 実機はヒープを検証しない)。"
 unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags", "Kernel32Case::NotThisHeapBlock"]
 verified = ["heap.golden: free.null, free.null.error, free, free.error, many.free", "heapcreate.golden: free"]
 
 [[api]]
 module = "kernel32"
 name = "HeapReAlloc"
-contract = "ブロックを伸縮して先頭を返す。縮めればその場、伸ばせば後ろが空いていればその場で、他は新しいブロックへ前の中身を写す。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら前に頼まれた大きさから新しい大きさまでを 0 にする (内部の容量が変わらなくても)。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY (前のブロックは残る)。"
+contract = "ブロックを伸縮して先頭を返す。縮めればその場、伸ばせば後ろが空いていればその場で、他は新しいブロックへ前の中身を写す。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら前に頼まれた大きさから新しい大きさまでを 0 にする (内部の容量が変わらなくても)。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY (前のブロックは残る)。ヒープでないハンドルは見出しの欄を指し子として辿り、読めなければ access violation (membad プローブの heapalloc.wild/zero — 実機はヒープを検証しない)。"
 unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags", "Kernel32Case::NotThisHeapBlock"]
 verified = ["heap.golden: grown.kept, far, far.kept, far.align, shrunk.same, shrunk.kept, zeroed.grown, many.realloc, many.intact, regrow.first, regrow.zero, regrow.byte1, regrow.far.first, regrow.far.zero, wander.mismatch", "heapcreate.golden: grow.nonzero, grow.kept, grow.other"]
 
 [[api]]
 module = "kernel32"
 name = "HeapSize"
-contract = "ブロックに最後に頼まれた大きさを返す (8 バイトに揃えた内部の容量ではない)。"
+contract = "ブロックに最後に頼まれた大きさを返す (8 バイトに揃えた内部の容量ではない)。ヒープでないハンドルは見出しの欄を指し子として辿り、読めなければ access violation (membad プローブの heapalloc.wild/zero — 実機はヒープを検証しない)。"
 unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags", "Kernel32Case::NotThisHeapBlock"]
 verified = ["heap.golden: regrow.shrunk.size, regrow.size, regrow.far.size, wander.mismatch", "heapcreate.golden: alloc.size, grow.size"]
 
@@ -3582,7 +3582,6 @@ module = "oleaut32"
 name = "IPicture::get_Height"
 contract = "HIMETRIC の高さ (MulDiv(画素, 2540, 96)) を書いて S_OK。最後のエラーは変えない。"
 unsupported = [
-    "Oleaut32Case::NotPicture",
     "Ole32Case::NullOrUnwritableOut",
 ]
 verified = ["olepicture.golden: type.hr"]
@@ -3602,7 +3601,6 @@ module = "oleaut32"
 name = "IPicture::get_Width"
 contract = "HIMETRIC の幅 (MulDiv(画素, 2540, 96)) を書いて S_OK。最後のエラーは変えない。"
 unsupported = [
-    "Oleaut32Case::NotPicture",
     "Ole32Case::NullOrUnwritableOut",
 ]
 verified = ["olepicture.golden: type.hr"]
@@ -4352,7 +4350,7 @@ verified = ["registry.golden: delete.value, delete.value.missing"]
 [[api]]
 module = "advapi32"
 name = "RegEnumKeyExA"
-contract = "index 番目の子のキー (大文字にした名前の順) の名前と 0 を書き、*len に名前の長さを書いて 0。名前と 0 が *len に入らなければ ERROR_MORE_DATA で何も書かない。子が尽きたら ERROR_NO_MORE_ITEMS (259)。最後のエラーは変えない。"
+contract = "index 番目の子のキー (大文字にした名前の順) の名前と 0 を書き、*len に名前の長さを書いて 0。名前と 0 が *len に入らなければ ERROR_MORE_DATA で何も書かない。子が尽きたら ERROR_NO_MORE_ITEMS (259)。最後のエラーは変えない。名前の書けない受け取り先は access violation (membad プローブの regenum.outnull/outro — RegQueryValueExA の ERROR_NOACCESS とは違う)。"
 unsupported = ["Advapi32Case::ReservedClassOrTimeOut", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs"]
 verified = ["registry.golden: enum.small, enum.small.len, enum.exact, enum.exact.len, order"]
 
