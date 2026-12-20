@@ -516,7 +516,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let (cx, cy) = control::created_size(&plan.kind, cx, cy);
         let (cy, kind) = match plan.kind {
             Kind::ComboBox { items, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { items, dropped: cy }),
-            other @ (Kind::TextStatic | Kind::ImageStatic | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. }) => (cy, other),
+            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. }) => (cy, other),
         };
         let left = origin.0.saturating_add(x);
         let top = origin.1.saturating_add(y);

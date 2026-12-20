@@ -40,6 +40,18 @@ pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
     ctx.view().gdi32.is_screen(dc)
 }
 
+/// gdi32 のビットマップ `bitmap` の幅と高さ ([`crate::win::gdi32::Bitmap::size`])。
+///
+/// # 契約
+/// - 拒む: ビットマップでなければ `None`
+/// - 後: ビットマップの幅と高さ (画素) @test(sake::guests dialog::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(u32, u32)>)]
+pub(super) fn bitmap_size(ctx: &Ctx<'_, '_, User>, bitmap: Hgdi) -> Option<(u32, u32)> {
+    ctx.view().gdi32.bitmap(bitmap).map(crate::win::gdi32::Bitmap::size)
+}
+
 /// `dc` が CreateDCA の表示の装置の DC なら、その段階。
 ///
 /// # 契約

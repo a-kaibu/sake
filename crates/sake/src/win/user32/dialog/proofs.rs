@@ -84,7 +84,7 @@ fn user_dialog_font_case() {
     use crate::win::gdi32::text::system::SystemError;
     let system = match kani::any::<u8>() % 4 {
         0 => SystemError::NoFace,
-        1 => SystemError::NoStrike,
+        1 => SystemError::Unsized,
         2 => SystemError::Styled,
         _ => SystemError::MissingGlyph,
     };

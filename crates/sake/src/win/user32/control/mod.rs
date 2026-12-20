@@ -287,8 +287,11 @@ pub(super) fn send_dialog(ctx: &Ctx<'_, '_, User>, dialog: OwnDialog, message: u
 pub enum Kind {
     /// 文字の Static (SS_LEFT・SS_CENTER・SS_RIGHT)。
     TextStatic,
-    /// 像の Static (SS_BITMAP の像の無いもの)。
-    ImageStatic,
+    /// 像の Static (作るときは SS_BITMAP の像の無いもの)。
+    ImageStatic {
+        /// STM_SETIMAGE で替えたビットマップ (0 は無い)。
+        image: u32,
+    },
     /// 刻んだ線の Static (SS_ETCHEDHORZ・SS_ETCHEDVERT)。
     EtchedStatic {
         /// 縦の線 (SS_ETCHEDVERT) か。
@@ -342,7 +345,7 @@ impl Kind {
     /// - 後: 像・刻んだ線・枠の Static は偽、他は真 @test(sake::guests dialog::the_default_host_matches_windows)
     #[must_use]
     pub const fn takes_font(&self) -> bool {
-        !matches!(self, Self::ImageStatic | Self::EtchedStatic { .. } | Self::FrameStatic)
+        !matches!(self, Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic)
     }
 
     /// ダイアログの子として作ったときに残る最後のエラー (Windows 実機 guest/oncedialog.golden の子の種類ごとのダイアログ:
@@ -355,7 +358,7 @@ impl Kind {
     pub const fn created_error(&self) -> Option<crate::win::error::WinError> {
         match self {
             Self::Progress { .. } => Some(crate::win::error::WinError::INVALID_HANDLE),
-            Self::TextStatic | Self::ImageStatic | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } | Self::ComboBox { .. } => None,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } | Self::ComboBox { .. } => None,
         }
     }
 
@@ -377,7 +380,7 @@ impl Kind {
         const DLGC_STATIC: u32 = 0x0100;
         const DLGC_BUTTON: u32 = 0x2000;
         match self {
-            Self::TextStatic | Self::ImageStatic | Self::EtchedStatic { .. } | Self::FrameStatic => DLGC_STATIC,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic => DLGC_STATIC,
             Self::PushButton { default: true } => DLGC_BUTTON | DLGC_DEFPUSHBUTTON,
             Self::PushButton { default: false } => DLGC_BUTTON | DLGC_UNDEFPUSHBUTTON,
             Self::Edit { multiline: true, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS | DLGC_WANTALLKEYS,
@@ -436,7 +439,7 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
             let sunken = if body & SS_SUNKEN != 0 { WS_EX_STATICEDGE } else { 0 };
             let (kind, edge) = match body & SS_TYPEMASK {
                 SS_LEFT | SS_CENTER | SS_RIGHT => (Kind::TextStatic, sunken),
-                SS_BITMAP if blank => (Kind::ImageStatic, sunken),
+                SS_BITMAP if blank => (Kind::ImageStatic { image: 0 }, sunken),
                 SS_BITMAP => return Err(User32Case::ImageStaticWithResource),
                 SS_ETCHEDHORZ => (Kind::EtchedStatic { vertical: false }, WS_EX_STATICEDGE),
                 SS_ETCHEDVERT => (Kind::EtchedStatic { vertical: true }, WS_EX_STATICEDGE),
@@ -490,7 +493,7 @@ pub const fn created_size(kind: &Kind, cx: i32, cy: i32) -> (i32, i32) {
     match kind {
         Kind::EtchedStatic { vertical: false } => (cx.saturating_sub(ETCHED_THICKNESS), ETCHED_THICKNESS),
         Kind::EtchedStatic { vertical: true } => (ETCHED_THICKNESS, cy.saturating_sub(ETCHED_THICKNESS)),
-        Kind::TextStatic | Kind::ImageStatic | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } => (cx, cy),
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } => (cx, cy),
     }
 }
 
@@ -560,6 +563,14 @@ const WM_GETDLGCODE: u32 = 0x0087;
 const CB_ADDSTRING: u32 = 0x0143;
 /// CB_GETCOUNT。
 const CB_GETCOUNT: u32 = 0x0146;
+/// STM_SETIMAGE。
+const STM_SETIMAGE: u32 = 0x0172;
+/// STM_GETIMAGE。
+const STM_GETIMAGE: u32 = 0x0173;
+/// STM_SETIMAGE・STM_GETIMAGE の像の種類 IMAGE_BITMAP。
+const IMAGE_BITMAP: u32 = 0;
+/// SS_CENTERIMAGE。
+const SS_CENTERIMAGE: u32 = 0x0200;
 /// PBM_SETPOS。
 const PBM_SETPOS: u32 = 0x0402;
 /// PBM_GETPOS。
@@ -591,7 +602,7 @@ pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
 /// - 拒む: コントロールでないウィンドウ、測っていないメッセージ、NULL でない lParam の WM_GETDLGCODE、見えるコントロールの描き直し、
 ///   コンボボックスの外の Edit の WM_SETTEXT、長すぎる文字なら `End`
 /// - 後: 文字を替えて TRUE・文字を写して長さ・長さ・フォントを覚えて 0・覚えたフォント・ダイアログの符号・CB_ADDSTRING の位置と
-///   CB_GETCOUNT の数・PBM_SETPOS の前の位置と PBM_GETPOS の位置、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0
+///   CB_GETCOUNT の数・PBM_SETPOS の前の位置と PBM_GETPOS の位置・像の Static の STM_SETIMAGE の前の像と STM_GETIMAGE の像、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0
 ///   (コンボボックスの文字は中の Edit のもの) @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文字を読み書きする途中で止まる
@@ -616,7 +627,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
                 handle
             }
         }
-        Kind::TextStatic | Kind::ImageStatic | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. } => handle,
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. } => handle,
     };
     match message {
         WM_SETTEXT => {
@@ -667,6 +678,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
         CB_ADDSTRING | CB_GETCOUNT if matches!(kind, Kind::ComboBox { .. }) => combo_message(ctx, handle, message, lparam),
         PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => progress_message(ctx, handle, message, wparam),
+        STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => static_image(ctx, handle, message, wparam, lparam),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }
@@ -744,6 +756,56 @@ fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpara
         *pos = new;
     }
     Ok(Reply::Return(old.cast_unsigned()))
+}
+
+/// 像の Static のメッセージ (STM_SETIMAGE・STM_GETIMAGE の IMAGE_BITMAP)。
+///
+/// Windows 実機 (guest/dialog.golden の image): STM_SETIMAGE は前の像 (初めは 0) を返して最後のエラーを変えず、
+/// 左上を動かさずにウィンドウをビットマップの大きさにする (SS_REALSIZEIMAGE でも同じ)。様式は変えない。
+///
+/// # 契約
+/// - 拒む: 像の Static でなければ内部の不変条件の違反。IMAGE_BITMAP の他の種類、NULL・ビットマップでないハンドル、
+///   SS_CENTERIMAGE、ウィンドウとクライアントの長方形の違う (枠のある) Static は測っていないので `End`。見える Static の像を替えるなら `End`
+/// - 後: STM_SETIMAGE は像を替えて大きさをビットマップの幅と高さにし前の像、STM_GETIMAGE は今の像 @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
+fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
+    const API: &str = "ControlProc";
+    let Some(window) = ctx.dll().window(hwnd.0) else {
+        return Err(state("像の Static が無い"));
+    };
+    let Role::Control(Control { kind: Kind::ImageStatic { image: old }, .. }) = window.role else {
+        return Err(state("像の Static でない"));
+    };
+    if wparam != IMAGE_BITMAP {
+        return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
+    }
+    if message == STM_GETIMAGE {
+        return Ok(Reply::Return(old));
+    }
+    if lparam == 0 || window.style & SS_CENTERIMAGE != 0 || window.window != window.client {
+        return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
+    }
+    if super::family::shown(ctx.dll(), hwnd) {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
+    let Some((cx, cy)) = super::needs::bitmap_size(ctx, crate::win::gdi32::Hgdi(lparam)) else {
+        return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
+    };
+    let left = window.window.left;
+    let top = window.window.top;
+    let right = i32::try_from(cx).ok().and_then(|cx| left.checked_add(cx)).ok_or(state("像の Static の右端が 32 ビットを超えた"))?;
+    let bottom = i32::try_from(cy).ok().and_then(|cy| top.checked_add(cy)).ok_or(state("像の Static の下端が 32 ビットを超えた"))?;
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("像の Static が無い"))?;
+    window.window = super::Rect { left, top, right, bottom };
+    window.client = window.window;
+    if let Role::Control(Control { kind: Kind::ImageStatic { image }, .. }) = &mut window.role {
+        *image = lparam;
+    }
+    Ok(Reply::Return(old))
 }
 
 #[cfg(kani)]

@@ -1226,9 +1226,9 @@ verified = ["gditext.golden: abc.AB, abc.null"]
 [[api]]
 module = "gdi32"
 name = "GetCharWidth32A"
-contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は glyph 0 の幅、0xffff を越える番号は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ReversedRange", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter"]
-verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana, j16w.lead, j16w.invalid80, j16w.invalida0, j16w.fwA, j16w.kanji, j16w.over.fail, j16w.be, j16w.le, j16w.kana, j16w.ascii"]
+contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は glyph 0 の幅、0xffff を越える番号は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは 0x20-0x7E の各々の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ReversedRange", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ControlCharacter"]
+verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana, j16w.lead, j16w.invalid80, j16w.invalida0, j16w.fwA, j16w.kanji, j16w.over.fail, j16w.be, j16w.le, j16w.kana, j16w.ascii", "sysfont.golden: pn10.widths, pn13.widths, gn10.widths, uin20.widths"]
 
 [[api]]
 module = "user32"
@@ -1898,9 +1898,9 @@ verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.wid
 [[api]]
 module = "gdi32"
 name = "GetTextExtentPoint32A"
-contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter"]
-verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null", "gdifont.golden: j16cp.ascii.x, j16cp.jp.x, j16cp.kana.x, j16cp.lead.x, j16cp.badtrail.x, j16cp.mix.x, j16cp.kmix.x, lh8b.x, lh12b.x, lh16n.x, lh16b.x, lh20b.x, lh24b.x, lh32n.x, lh48b.x, ln16n.x, ln16b.x, ln32n.x, ln32b.x, lz16n.x, lz16b.x"]
+contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは各々の文字の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値の和と、空でなければ em の画素の数 (ASCII の印字できる文字だけ、文字の間隔は 0 だけ測った)。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide"]
+verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null", "gdifont.golden: j16cp.ascii.x, j16cp.jp.x, j16cp.kana.x, j16cp.lead.x, j16cp.badtrail.x, j16cp.mix.x, j16cp.kmix.x, lh8b.x, lh12b.x, lh16n.x, lh16b.x, lh20b.x, lh24b.x, lh32n.x, lh48b.x, ln16n.x, ln16b.x, ln32n.x, ln32b.x, lz16n.x, lz16b.x", "sysfont.golden: pn10.letters, pn12.letters, gn11.letters, uin24.letters"]
 
 [[api]]
 module = "gdi32"
@@ -1912,16 +1912,16 @@ verified = ["gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, 
 [[api]]
 module = "gdi32"
 name = "GetTextFaceA"
-contract = "フォントの名前 (既定は System、メモリのフォントの論理のフォントはその書体の名前) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ZeroSize", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
-verified = ["gditext.golden: face.len, face.short, face.null"]
+contract = "フォントの名前 (既定は System、メモリのフォントの論理のフォントはその書体の名前) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは英語の名前で選んだとき面の英語の名前 1 (MS PGothic・MS Gothic・MS UI Gothic)。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ZeroSize", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::NonAsciiCharacter"]
+verified = ["gditext.golden: face.len, face.short, face.null", "sysfont.golden: pn10.face, gn10.face, uin10.face"]
 
 [[api]]
 module = "gdi32"
 name = "GetTextMetricsA"
-contract = "TEXTMETRICA の 60 バイトを書く: 高さ 18・上がり 16・下がり 2・内の行間 0・外の行間 2・平均の幅 8・最大の幅 16・太さ 400、残りは 0 (残りは測っていない)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
-verified = ["gditext.golden: tm.default, tm.null", "gdifont0.golden: u16.h, u16.asc, u16.int, u256.h, u500.asc, u1000.desc, u1024.h, u2000.h, u2048.h, u4096.h, u4096.int, u16.ave, u256.max, u16.x, u256.y"]
+contract = "TEXTMETRICA の 60 バイトを書く: 高さ 18・上がり 16・下がり 2・内の行間 0・外の行間 2・平均の幅 8・最大の幅 16・太さ 400、残りは 0 (残りは測っていない)。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォント (msgothic.ttc の面) は tmHeight = em の画素の数、tmAscent・tmAveCharWidth・tmMaxCharWidth は usWinAscent・xAvgCharWidth・head の xMax - xMin を (値 × 大きさ + em / 2) / em にした値、tmDescent は残り、行間と overhang は 0、太さは usWeightClass、縦横比 96、文字は 0・0xFF・1・2、tmPitchAndFamily は等幅 0x36・可変 0x27、tmCharSet は頼んだ文字集合。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined"]
+verified = ["gditext.golden: tm.default, tm.null", "gdifont0.golden: u16.h, u16.asc, u16.int, u256.h, u500.asc, u1000.desc, u1024.h, u2000.h, u2048.h, u4096.h, u4096.int, u16.ave, u256.max, u16.x, u256.y", "sysfont.golden: pn10.tm, pn12.tm, pn24.tm, ph12.tm, gn10.tm, uin12.tm, uih16.tm, pn12sj.tm"]
 
 [[api]]
 module = "kernel32"
@@ -7630,7 +7630,7 @@ verified = ["dialog.golden: gettext, gettext.text, gettext.short, gettext.short.
 module = "user32"
 name = "SendDlgItemMessageA"
 contract = "番号の子へメッセージを送り、その答えを返す。無い子は 0 と ERROR_CONTROL_ID_NOT_FOUND。"
-unsupported = ["User32Case::UnmeasuredControlMessage", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage"]
+unsupported = ["User32Case::UnmeasuredControlMessage", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredStaticImage"]
 verified = ["dialog.golden: cb.add, cb.add2, cb.count, pb.set, pb.get, send.missing, send.missing.error"]
 
 [[api]]
@@ -7692,6 +7692,6 @@ verified = ["dialog.golden: enable.off, enable.off.again, enable.on"]
 [[api]]
 module = "sake"
 name = "ControlProc"
-contract = "sake が作るシステムのコントロール (Static・Button・Edit・ComboBox・msctls_progress32) の手続き。WM_SETTEXT (ComboBox と中の Edit) は文字を替えて TRUE、WM_GETTEXT・WM_GETTEXTLENGTH は文字 (ComboBox は中の Edit の文字)、WM_SETFONT は文字を描くコントロールだけがフォントを覚え、WM_GETFONT は覚えたフォント (像の Static・刻んだ線・枠は 0)、WM_GETDLGCODE は種類ごとの値 (Static 0x100、押しボタン 0x2020、既定の押しボタン 0x2010、複数行の Edit 0x8d、ComboBox の中の Edit 0x89、ComboBox 0x81、進み具合の棒 0)、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、CB_ADDSTRING は終わりに足した位置、CB_GETCOUNT は数、PBM_SETPOS は範囲に収めた位置に替えて前の位置、PBM_GETPOS は今の位置。"
-unsupported = ["User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage"]
-verified = ["dialog.golden: settext, gettext, gettext.text, cb.add, cb.add2, cb.count, pb.set, pb.get, enable.off, enable.on", "dialog.golden: (init の child の font・code の値)"]
+contract = "sake が作るシステムのコントロール (Static・Button・Edit・ComboBox・msctls_progress32) の手続き。WM_SETTEXT (ComboBox と中の Edit) は文字を替えて TRUE、WM_GETTEXT・WM_GETTEXTLENGTH は文字 (ComboBox は中の Edit の文字)、WM_SETFONT は文字を描くコントロールだけがフォントを覚え、WM_GETFONT は覚えたフォント (像の Static・刻んだ線・枠は 0)、WM_GETDLGCODE は種類ごとの値 (Static 0x100、押しボタン 0x2020、既定の押しボタン 0x2010、複数行の Edit 0x8d、ComboBox の中の Edit 0x89、ComboBox 0x81、進み具合の棒 0)、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、CB_ADDSTRING は終わりに足した位置、CB_GETCOUNT は数、PBM_SETPOS は範囲に収めた位置に替えて前の位置、PBM_GETPOS は今の位置、像の Static の STM_SETIMAGE (IMAGE_BITMAP) は前の像 (初めは 0) を返して最後のエラーを変えず左上を動かさずにビットマップの大きさにする (SS_REALSIZEIMAGE でも)、STM_GETIMAGE は今の像。"
+unsupported = ["User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage", "User32Case::UnmeasuredStaticImage"]
+verified = ["dialog.golden: settext, gettext, gettext.text, cb.add, cb.add2, cb.count, pb.set, pb.get, enable.off, enable.on", "dialog.golden: (init の child の font・code の値)", "dialog.golden: image.loaded, image"]

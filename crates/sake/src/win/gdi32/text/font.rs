@@ -141,6 +141,36 @@ impl Font {
     }
 
     /// # 契約
+    /// - 後: lfUnderline か lfStrikeOut が 0 以外なら真 @test(sake::guests sysfont::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win::gdi32) const fn is_decorated(&self) -> bool {
+        let bytes = self.header[5].to_le_bytes();
+        bytes[1] != 0 || bytes[2] != 0
+    }
+
+    /// # 契約
+    /// - 後: lfCharSet (Windows 実機 guest/sysfont.golden: システムのフォントの tmCharSet は頼んだ値) @test(sake::guests sysfont::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 欄を写すだけ
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u8)]
+    pub(in crate::win::gdi32) const fn charset(&self) -> u8 {
+        self.header[5].to_le_bytes()[3]
+    }
+
+    /// 名前 (lfFaceName の最初の NUL の前のバイト)。
+    ///
+    /// # 契約
+    /// - 後: 名前の最初の 0 の前のバイト @test(sake::guests sysfont::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (切るだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
+    pub(in crate::win::gdi32) fn name(&self) -> &[u8] {
+        self.face.split(|&byte| byte == 0).next().unwrap_or_default()
+    }
+
+    /// # 契約
     /// - 後: lfCharSet が SHIFTJIS_CHARSET (128) なら真 @test(sake::guests gdifont::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::gdi32) const fn is_shiftjis(&self) -> bool {
@@ -422,7 +452,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: 生きたフォントでなければ `NotFont`、メモリのフォントにも機械のフォントの面にも結びつかなければ `Unbound`、機械のフォントの寸法を引けなければ `System`、大きさか幅が決まらないか 32 ビットに収まらなければ `Unsized`
-    /// - 後: (英字の幅 / 26 + 1) / 2 と tmHeight (機械のフォントは埋め込みビットマップの送り幅の和と行の高さ) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
+    /// - 後: (英字の幅 / 26 + 1) / 2 と tmHeight (機械のフォントは輪郭の送り幅を大きさにした値の和と em の画素の数) @test(sake::guests dialog::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, Hgdi) -> Result<(i32, i32), BaseUnitsError>)]
@@ -436,11 +466,11 @@ impl Gdi {
                 (super::metrics::measure_memfont(ttf, logical, LETTERS, 0, false).map_err(|_| BaseUnitsError::Unsized)?.width, height)
             }
             Bound::System(face) => {
-                let (height, _, _) = super::system::line(&self.system, face, logical).map_err(BaseUnitsError::System)?;
+                let height = super::system::height(&self.system, face, logical).map_err(BaseUnitsError::System)?;
                 let mut width = 0i64;
                 for &letter in LETTERS {
-                    let metrics = super::system::glyph_metrics(&self.system, face, logical, u32::from(letter)).map_err(BaseUnitsError::System)?;
-                    width = width.saturating_add(i64::from(metrics.advance));
+                    let advance = super::system::advance(&self.system, face, logical, u32::from(letter)).map_err(BaseUnitsError::System)?;
+                    width = width.saturating_add(i64::from(advance));
                 }
                 (width, i64::from(height))
             }

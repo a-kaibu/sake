@@ -292,6 +292,7 @@ cases! {
         UnmeasuredControlExtendedStyle = "測っていないコントロールの拡張の様式",
         UnmeasuredControlMessage = "測っていないコントロールのメッセージ",
         UnmeasuredControlStyle = "測っていないコントロールの様式",
+        UnmeasuredStaticImage = "測っていない像の Static の STM_SETIMAGE・STM_GETIMAGE (ビットマップの他の種類・NULL・ビットマップでないハンドル・SS_CENTERIMAGE・枠のあるもの)",
         UnmeasuredDesktopLong = "デスクトップの GWL_STYLE・GWL_EXSTYLE の他の GetWindowLongA",
         UnmeasuredDialogStyle = "測っていないダイアログの様式",
         UnmeasuredExtendedStyleFrame = "測っていない拡張の様式の枠",

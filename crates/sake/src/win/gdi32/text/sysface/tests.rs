@@ -1,12 +1,12 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
-use super::{Bitmap, FontFile, GlyphMetrics};
+use super::{CharRange, FontFile, Panose};
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
 fn gothic() -> FontFile {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    FontFile::parse(bytes).unwrap()
+    FontFile::parse(&bytes).unwrap()
 }
 
 /// UTF-16 の綴り。
@@ -28,17 +28,6 @@ fn the_collection_faces_are_named_in_every_language() {
     );
 }
 
-#[test]
-fn the_gothic_strikes_cover_seven_to_twenty_two_pixels() {
-    let file = gothic();
-    for face in &file.faces {
-        let ppems: Vec<u8> = face.strikes.iter().map(|strike| strike.ppem).collect();
-        assert_eq!(ppems, (7..=22).collect::<Vec<u8>>());
-        let lines: Vec<(i8, i8)> = face.strikes.iter().map(|strike| (strike.ascender, strike.descender)).collect();
-        assert_eq!(&lines[3..9], [(8, -2), (9, -2), (10, -2), (11, -2), (12, -2), (12, -3)]);
-    }
-}
-
 /// 面 `face` の文字 `ch` のグリフの番号。
 fn glyph(file: &FontFile, face: usize, ch: char) -> u16 {
     let cp = u32::from(ch);
@@ -46,23 +35,24 @@ fn glyph(file: &FontFile, face: usize, ch: char) -> u16 {
 }
 
 #[test]
-fn the_pgothic_twelve_pixel_letters_are_read_from_the_strike() {
+fn the_pgothic_advances_follow_hmtx() {
     let file = gothic();
-    let strike = file.faces[2].strikes.iter().position(|strike| strike.ppem == 12).unwrap();
-    let a = file.bitmap(2, strike, glyph(&file, 2, 'A')).unwrap();
-    assert_eq!(a, Bitmap { metrics: GlyphMetrics { height: 9, width: 6, bearing_x: 1, bearing_y: 9, advance: 8 }, rows: vec![0x30, 0x30, 0x48, 0x48, 0x48, 0xfc, 0x84, 0x84, 0x84] });
-    let g = file.bitmap(2, strike, glyph(&file, 2, 'g')).unwrap();
-    assert_eq!(g.metrics, GlyphMetrics { height: 7, width: 5, bearing_x: 0, bearing_y: 6, advance: 6 });
-    // 52 の英字の送り幅の和 (大きさごと、ASCII の点の無い 7 から 9 を除く)。
-    let sums: Vec<(u8, u32)> = file.faces[2]
-        .strikes
-        .iter()
-        .enumerate()
-        .filter(|(_, strike)| strike.ppem >= 10)
-        .map(|(index, strike)| (strike.ppem, ('A'..='Z').chain('a'..='z').map(|ch| u32::from(file.bitmap(2, index, glyph(&file, 2, ch)).unwrap().metrics.advance)).sum()))
-        .collect();
-    assert_eq!(sums, [(10, 276), (11, 276), (12, 340), (13, 361), (14, 386), (15, 386), (16, 444), (17, 444), (18, 500), (19, 500), (20, 555), (21, 555), (22, 555)]);
-    // 7 から 9 の大きさは ASCII の点を持たない。
-    let small = file.faces[2].strikes.iter().position(|strike| strike.ppem == 7).unwrap();
-    assert_eq!(file.bitmap(2, small, glyph(&file, 2, 'A')), None);
+    let pgothic = &file.faces[2];
+    assert_eq!(pgothic.advances.len(), 22289);
+    assert_eq!(pgothic.advances[usize::from(glyph(&file, 2, 'A'))], 162);
+    assert_eq!(pgothic.advances[usize::from(glyph(&file, 2, 'g'))], 118);
+    let letters: u32 = ('A'..='Z').chain('a'..='z').map(|ch| u32::from(pgothic.advances[usize::from(glyph(&file, 2, ch))])).sum();
+    assert_eq!(letters, 7091);
+    // 寸法の欄 (三つの面で同じ、MS Gothic だけ等幅で平均の幅が広い)。
+    let fields: Vec<_> = file.faces.iter().map(|face| (face.upm, face.win_ascent, face.average_width, face.box_width, face.weight, face.panose, face.fixed_pitch, face.char_range)).collect();
+    assert_eq!(
+        fields,
+        [
+            (256, 220, 128, 505, 400, Panose { family: 2, serif: 11 }, true, CharRange { first: 0, last: 65518 }),
+            (256, 220, 107, 505, 400, Panose { family: 2, serif: 11 }, false, CharRange { first: 0, last: 65518 }),
+            (256, 220, 107, 505, 400, Panose { family: 2, serif: 11 }, false, CharRange { first: 0, last: 65518 }),
+        ]
+    );
+    let gothic_letters: u32 = ('A'..='Z').chain('a'..='z').map(|ch| u32::from(file.faces[0].advances[usize::from(glyph(&file, 0, ch))])).sum();
+    assert_eq!(gothic_letters, 6656);
 }

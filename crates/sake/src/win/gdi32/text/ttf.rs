@@ -130,23 +130,6 @@ impl Tables<'_> {
         }
         None
     }
-
-    /// タグの表のファイルの頭からの位置と長さ。
-    ///
-    /// # 契約
-    /// - 拒む: 指定したタグの表がなければ `None`
-    /// - 後: 一覧で最初にタグの合う表の位置と長さ @test(the_collection_faces_are_named_in_every_language)
-    ///
-    /// 篩型で絞らない: タグはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<(usize, usize)>)]
-    pub(super) fn span(&self, tag: [u8; 4]) -> Option<(usize, usize)> {
-        for &(key, offset, bytes) in &self.entries {
-            if key == tag {
-                return Some((offset, bytes.len()));
-            }
-        }
-        None
-    }
 }
 
 /// 表の一覧: (タグ、表のバイト列) の並び。

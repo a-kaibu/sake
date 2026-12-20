@@ -97,6 +97,24 @@ pub enum Bitmap {
     Device(Device),
 }
 
+impl Bitmap {
+    /// 幅と高さ (画素)。
+    ///
+    /// # 契約
+    /// - 後: 既定のビットマップは 1×1、DIB セクションは並びの幅と高さ、装置のビットマップは作った幅と高さ @test(sake::guests dialog::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさは作ったときに確かめた値を写すだけ
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> (u32, u32))]
+    pub const fn size(&self) -> (u32, u32) {
+        match self {
+            Self::Default => (1, 1),
+            Self::Dib(dib) => (dib.layout.width(), dib.layout.height()),
+            Self::Device(device) => (device.width, device.height),
+        }
+    }
+}
+
 /// 装置のビットマップの形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {

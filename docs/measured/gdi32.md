@@ -117,3 +117,17 @@ Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の
 
 - 無いファイルの名前 ("Inconsolata_gt.ttf"、Liar-soft のゲームが起動で呼ぶ) は、旗 FR_PRIVATE (0x10) でも 0 でも登録が 0 で最後のエラーは ERROR_FILE_NOT_FOUND (2)。外すのも 0 と 2。sake は実装済み (gdi32/text/fontfile.rs)。
 - あるファイル (guest/gdifont.c の小さい TrueType をファイルに書いたもの、cp932 のカバレッジあり) を FR_PRIVATE で登録すると 2 を返し、最後のエラーは SetLastError(1234) の後でも 2 になる。二度目も 2。外すと 1・1 (登録の数だけ)、三度目は 0。最後のエラーは外す各呼び出しの前に設定しなかったので、外すときに変えるかは分からない。sake はファイルの中身を関数の中で読めないので、あるファイルは `FileFontRegistration` で止める (この測定は golden から外した)。
+
+## 機械のフォント msgothic.ttc (guest/sysfont.golden、Windows 実機 808 と CI の Windows、2026-12-20)
+
+MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-16・-20・-24・12・16 で選んだ 31 組 (SHIFTJIS_CHARSET を含む) の全てで:
+
+- 正の高さも負の高さも em の画素の数 (三つの面は usWinAscent + usWinDescent = unitsPerEm = 256)。
+- 送り幅は hmtx の advanceWidth を (値 × 大きさ + 128) / 256 にした値 (埋め込みビットマップの送り幅ではない: -12 の 52 の英字の和はビットマップでは 340、Windows は 338)。GetCharWidth32A (0x20-0x7E) と GetTextExtentPoint32A は全て一致。
+- tmHeight = 大きさ、tmAscent = usWinAscent (220) を同じく丸めた値、tmDescent は残り、内と外の行間は 0。
+- tmAveCharWidth は xAvgCharWidth (PGothic・UI 107、Gothic 128)、tmMaxCharWidth は head の xMax - xMin (505) を同じく丸めた値。
+- tmWeight 400、overhang 0、縦横比 96・96。文字は First 0・Last 0xFF・Default 1・Break 2 (usFirstCharIndex 0、usLastCharIndex 65518)。
+- tmPitchAndFamily は可変の PGothic・UI 0x27、等幅 (post.isFixedPitch) の Gothic 0x36 (PANOSE 2・11)。tmCharSet は頼んだ文字集合 (0 と 0x80)。
+- GetTextFaceA は英語の名前 (MS PGothic 0xa・MS Gothic 9・MS UI Gothic 0xc)。
+- 太字 (-12、700) は全ての送り幅・平均・最大に +1、tmWeight 700 (sake は合成を断る)。ABC の幅 (例 PGothic -10 の 'f' は A 0・B 4・C -1) は 808 で一度測ったが golden には入れていない。
+

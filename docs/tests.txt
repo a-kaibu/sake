@@ -29,8 +29,7 @@ sake win::gdi32::state_tests::exhaustive_rop2_truth_table
 sake win::gdi32::state_tests::restore_checks_references_before_consuming_the_stack
 sake win::gdi32::state_tests::saved_states_restore_bitmap_owner
 sake win::gdi32::text::sysface::tests::the_collection_faces_are_named_in_every_language
-sake win::gdi32::text::sysface::tests::the_gothic_strikes_cover_seven_to_twenty_two_pixels
-sake win::gdi32::text::sysface::tests::the_pgothic_twelve_pixel_letters_are_read_from_the_strike
+sake win::gdi32::text::sysface::tests::the_pgothic_advances_follow_hmtx
 sake win::gdi32::text::system::tests::faces_are_found_by_every_spelling_of_their_name
 sake win::gdi32::text::system::tests::the_pgothic_dialog_font_has_measured_base_units
 sake win::gdi32::wide::tests::whole_pixel_translations_preserve_wide_outlines

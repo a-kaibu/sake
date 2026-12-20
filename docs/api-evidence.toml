@@ -945,6 +945,21 @@ clauses = []
 kani = "gdi_face_ascii"
 
 [[check]]
+apis = ["gdi32!GetCharWidth32A", "gdi32!GetTextExtentPoint32A", "gdi32!GetTextMetricsA"]
+clauses = []
+kani = "gdi_system_scaled"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA"]
+clauses = []
+kani = "gdi_system_pitch_and_family"
+
+[[check]]
+apis = ["gdi32!GetTextMetricsA"]
+clauses = []
+kani = "gdi_system_chars"
+
+[[check]]
 apis = ["gdi32!GetObjectA"]
 clauses = []
 kani = "gdi_deleted_font_object"

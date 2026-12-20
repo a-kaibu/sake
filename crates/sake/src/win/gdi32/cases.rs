@@ -153,6 +153,7 @@ cases! {
         TrueColorTo8BitPalette = "真の色から 8 ビット色表への変換",
         UnmeasuredCap = "測っていないキャップの値",
         UnmeasuredCharacter = "測っていない文字の番号",
+        UnmeasuredSystemFont = "測っていない形の機械のフォント (太字・斜体の合成、面と違う太さ・下線・打ち消し線・文字集合・PANOSE・文字の範囲、英語でない名前で選んだ面)",
         UnmeasuredCharsetAndName = "測っていない文字集合と名前の組",
         UnmeasuredGrayBrushToMono = "白黒のビットマップへの測っていない灰色のブラシ",
         UnmeasuredIndex = "測っていない番号",
