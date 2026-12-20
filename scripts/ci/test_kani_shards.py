@@ -2,7 +2,11 @@
 
 import copy
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -148,6 +152,86 @@ class ClockBatch(unittest.TestCase):
                     receipt["summary"]["failed"] = False
                 with self.assertRaises(ValueError):
                     kani_batch_receipt.verify(report, self.names)
+
+
+@unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("bash")
+                     and shutil.which("timeout"), "Kani driver test needs Linux and Bash")
+class BatchDriver(unittest.TestCase):
+    names = [
+        "win::gdi32::proofs::gdi_rop3_bit",
+        "win::gdi32::proofs::gdi_rect_membership",
+        "win::ole32::proofs::ole_release_count",
+        "win::user32::proofs::user_client_coordinates",
+        "win::user32::proofs::user_rect_byte_order",
+        "win::user32::proofs::user_monitor_overlap",
+        "win::user32::proofs::user_us_letters_and_space",
+        "win::dsound::proofs::dsound_playback_cursor",
+    ]
+
+    def run_driver(self, names, omit_result=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ci = root / "scripts" / "ci"
+            ci.mkdir(parents=True)
+            for filename in ("kani.sh", "kani_batch_receipt.py"):
+                shutil.copyfile(Path(__file__).with_name(filename), ci / filename)
+            ledger = root / "docs" / "proofs.tsv"
+            ledger.parent.mkdir()
+            ledger.write_text("".join(f"{n.rsplit('::', 1)[1]}\t1\tfixture\n" for n in names),
+                              encoding="utf-8")
+            for name in names:
+                module, func = name.rsplit("::", 1)
+                proof = root / "crates" / "sake" / "src" / (module.replace("::", "/") + ".rs")
+                proof.parent.mkdir(parents=True, exist_ok=True)
+                with proof.open("a", encoding="utf-8") as stream:
+                    stream.write(f"#[kani::proof]\nfn {func}() {{}}\n")
+
+            cargo = root / "cargo"
+            cargo.write_text("#!" + sys.executable + "\n" + """import json, os, sys
+args = sys.argv[1:]
+names = [args[i + 1] for i, arg in enumerate(args) if arg == "--harness"]
+with open(os.environ["SPY"], "a", encoding="utf-8") as log:
+    log.write(json.dumps(names) + "\\n")
+if "--export-json" not in args:
+    print("VERIFICATION:- SUCCESSFUL")
+    print("1 successfully verified harnesses, 0 failures")
+    sys.exit(0)
+count = len(names)
+if os.environ["OMIT"] == "yes":
+    names.pop()
+receipt = {"verification_results": {
+    "summary": {"total_harnesses": count, "executed": count, "successful": count,
+                "failed": 0, "status": "completed"},
+    "results": [{"harness_id": name, "status": "Success"} for name in names],
+}}
+with open(args[args.index("--export-json") + 1], "w", encoding="utf-8") as stream:
+    json.dump(receipt, stream)
+""", encoding="utf-8")
+            cargo.chmod(0o755)
+            spy = root / "calls"
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
+                       SPY=str(spy), OMIT="yes" if omit_result else "no")
+            result = subprocess.run(["bash", str(ci / "kani.sh")], env=env, cwd=root,
+                                    text=True, capture_output=True, timeout=20)
+            calls = [json.loads(line) for line in spy.read_text(encoding="utf-8").splitlines()]
+            return result, calls
+
+    def test_complete_cohort_has_one_exact_call(self):
+        result, calls = self.run_driver(self.names)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, [self.names])
+
+    def test_incomplete_cohort_runs_each_remaining_harness(self):
+        remaining = self.names[1:]
+        result, calls = self.run_driver(remaining)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual(calls, [[n.rsplit("::", 1)[1]] for n in remaining])
+
+    def test_incomplete_batch_receipt_is_a_failure_not_a_fallback(self):
+        result, calls = self.run_driver(self.names, omit_result=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid Kani receipt", result.stderr)
+        self.assertEqual(calls, [self.names])
 
 
 if __name__ == "__main__":
