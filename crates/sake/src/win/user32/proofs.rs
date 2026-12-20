@@ -190,7 +190,7 @@ fn user_popup_frame() {
 /// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字・CharNextA の進み) は、日本語版 Windows 実機の
 /// 規則と同じ。任意の先頭と次のバイト。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(16)]
 fn user_japanese_byte_maps() {
     super::bytemap::japanese_byte_maps_hold(kani::any(), kani::any());
 }

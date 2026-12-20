@@ -124,6 +124,7 @@ impl Exec<'_> {
             | Op::Sse(_)
             | Op::Mmx(_)
             | Op::Cpuid
+            | Op::Rdtsc
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }
@@ -253,7 +254,8 @@ impl Exec<'_> {
             | Op::X87(_)
             | Op::Sse(_)
             | Op::Mmx(_)
-            | Op::Cpuid => return None,
+            | Op::Cpuid
+            | Op::Rdtsc => return None,
         })
     }
 

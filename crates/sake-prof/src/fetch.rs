@@ -185,7 +185,7 @@ pub fn utf8_name(bytes: &[u8]) -> Option<String> {
 /// # 契約
 /// - 後: `#U` の後に 16 進の数字が 4 つ続く所があれば真 @test(names_become_utf8_from_cp932)
 fn mangled(name: &str) -> bool {
-    name.as_bytes().windows(6).any(|run| matches!(run, [b'#', b'U', hex @ ..] if hex.iter().all(u8::is_ascii_hexdigit)))
+    name.as_bytes().windows(6).any(|run| run.starts_with(b"#U") && run.get(2..).is_some_and(|hex| hex.iter().all(u8::is_ascii_hexdigit)))
 }
 
 /// `dir` の下 (深さを問わない) の UTF-8 でない名前を、CP932 として読んだ UTF-8 の名前に付け替える。

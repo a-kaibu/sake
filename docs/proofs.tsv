@@ -63,7 +63,7 @@ processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と
 processor_level_revision	1	level_and_revision の全 u32 の CPUID 署名。系列とモデル・ステッピングの組み立て。
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
-object_name_namespaces	10	dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
+object_name_namespaces	16	dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 default_locale_of_code_page	1	locale_of の両方のコードページの設定。
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
@@ -134,7 +134,7 @@ gdi_font_file_flags	1	u32 の全ての旗と予約
 user_popup_frame	1	u32 の全ての様式
 ws2_startup_versions	1	u16 の全ての版
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
-user_japanese_byte_maps	1	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
+user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
 user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI のバイト数 (1 か 2) と ASCII のそのままを検査。資源の塊の読み込みと切り詰めを除く
 kernel32_japanese_screen_names	20	画面の言語の表の任意の種類と、任意の地域 (英語・日本語)。日本語の設定の値が画面の言語の表を先に引き、0 で終わることを検査。表に無い種類 (英語の画面の表と同じ) は試験 japanese_screen_names_come_first が測った全ての種類で確かめ、ゲストへの書き込みと長さの扱いを除く
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
@@ -179,3 +179,4 @@ profile_names_match_ascii_case	4	二文字の ASCII の名前の全ての組
 profile_fit_rules	8	三バイトの ASCII の文字列と大きさ 0 から 6
 profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
 folders_wide_errors	1	全てのエラーの値と記憶域の失敗
+time_stamp_follows_the_clock	1	全ての二つの時刻

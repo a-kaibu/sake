@@ -91,7 +91,7 @@ pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, 
         Ok(_) => {}
         Err(Exit::Trap(trap)) => return Ok(Err(trap)),
         // 小さなメモリは失敗せず、x87 の命令は境界・実行量・扱わない命令で止まらない。
-        Err(Exit::Fault(_) | Exit::Budget | Exit::Gate(_) | Exit::Unsupported(_)) => return Err(()),
+        Err(Exit::Fault(_) | Exit::Budget | Exit::Gate(_) | Exit::Unsupported(_) | Exit::TimeStamp) => return Err(()),
     }
     let value = if matches!(step.op.get(), X87::CompareFlags { .. }) {
         cpu.flags.bits() & Flags::STATUS

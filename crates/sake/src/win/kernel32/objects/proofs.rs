@@ -5,7 +5,7 @@
 use super::{BACKSLASH, GLOBAL, LOCAL, dropped_prefix};
 
 #[kani::proof]
-#[kani::unwind(10)]
+#[kani::unwind(16)]
 fn object_name_namespaces() {
     let bytes: [u16; 9] = kani::any();
     let length: usize = kani::any();

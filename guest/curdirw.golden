@@ -14,10 +14,14 @@ mkdir.kana=0x00000001 error=0x000004d2
 set.kana=0x00000001 error=0x000004d2
 set.kana_back=0x00000001 error=0x000004d2
 now.kana_back same=0x00000001
+rmdir.kana=0x00000001 error=0x000004d2
+rmdir.kana_again=0x00000000 error=0x00000002
+rmdir.missing_parent=0x00000000 error=0x00000003
 fail.missing=0x00000000 error=0x00000002
 fail.path=0x00000000 error=0x00000003
 fail.file=0x00000000 error=0x0000010b
 fail.empty=0x00000000 error=0x0000007b
 fail.char=0x00000000 error=0x0000007b
 now.after_fail same=0x00000001
+rmdir.file=0x00000000 error=0x0000010b
 curdirw: exit

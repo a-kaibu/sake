@@ -439,7 +439,8 @@ fn lockable(op: &Op) -> bool {
         | Op::X87(_)
         | Op::Sse(_)
         | Op::Mmx(_)
-        | Op::Cpuid => false,
+        | Op::Cpuid
+        | Op::Rdtsc => false,
     }
 }
 
