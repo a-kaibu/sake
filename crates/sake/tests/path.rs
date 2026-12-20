@@ -105,13 +105,17 @@ mod path {
                 Ok(path) => {
                     for part in path.parts() {
                         prop_assert!(!part.is_empty() && part != "." && part != "..");
-                        prop_assert!(!part.contains(['\\', '/', ':']));
+                        prop_assert!(!part.contains(['\\', '/']));
+                        // コロンは NTFS のストリームとして通るが、退化した形 (一つで端につく・二つ以上) は拒む
+                        // (colonprobe プローブ — 実機は INVALID_NAME・PATH_NOT_FOUND)。
+                        let colons = part.bytes().filter(|byte| *byte == b':').count();
+                        prop_assert!(colons == 0 || (colons == 1 && !part.starts_with(':') && !part.ends_with(':')));
                         prop_assert!(!part.bytes().any(|byte| byte < 0x20 || b"<>\"|?*".contains(&byte)));
                         prop_assert!(!part.ends_with(['.', ' ']));
                     }
                 }
                 Err(PathError::Guest(error)) => {
-                    prop_assert!(error == WinError::INVALID_NAME || (error == WinError::PATH_NOT_FOUND && name.is_empty()));
+                    prop_assert!(error == WinError::INVALID_NAME || error == WinError::PATH_NOT_FOUND);
                 }
                 Err(PathError::Unsupported(_)) => {}
             }
@@ -129,6 +133,13 @@ mod path {
         // デバイスは create_file が横取りし、拡張子つき (com1.txt) は普通のファイル。
         for name in [&b"ff.txt:str"[..], &b"ab:c"[..], b"CON", b"com1.txt"] {
             assert!(resolve(name, CodePage::Western, &root()).is_ok(), "{name:?}");
+        }
+        // コロンの退化した形 (colonprobe プローブ): 一つで端なら INVALID_NAME、二つ以上なら PATH_NOT_FOUND。
+        for name in [&b":"[..], &b":a"[..], &b"ab:"[..]] {
+            assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Guest(WinError::INVALID_NAME))), "{name:?}");
+        }
+        for name in [&b"::"[..], &b"ab:c:d"[..]] {
+            assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Guest(WinError::PATH_NOT_FOUND))), "{name:?}");
         }
     }
 

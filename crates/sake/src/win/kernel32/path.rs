@@ -150,6 +150,15 @@ fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
                 }
                 // 実機は名前の中のコロン (NTFS のストリーム) を開ける (membad プローブの cf.stream) —
                 // ホストのファイルシステムへそのまま渡す。DOS のデバイスの名前は create_file が横取りする。
+                // ただしコロンが一つで基底か流れの名が空なら INVALID_NAME、二つ以上なら PATH_NOT_FOUND
+                // (colonprobe プローブ: `:a`・`ab:` は 0x7b、`::`・`a:b:c` は 3。`ffdir\::` などの例外は RTL の構文解析の豆)。
+                let colons = part.bytes().filter(|byte| *byte == b':').count();
+                if colons == 1 && (part.starts_with(':') || part.ends_with(':')) {
+                    return Err(PathError::Guest(WinError::INVALID_NAME));
+                }
+                if colons >= 2 {
+                    return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
+                }
                 parts.push(part.to_owned());
             }
         }
