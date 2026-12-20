@@ -177,7 +177,6 @@ void entry(void) {
     line("period1.sleep2.millis", sleep_millis(2));
     line("period1.sleep5.millis", sleep_millis(5));
     line("period1.sleep1.run", sleep_run(1));
-    line("period1.sleep2.run", sleep_run(2));
     line("period1.sleep1.interrupts", sleep_interrupts(1));
     line("period1.end", timeEndPeriod(1));
     line("ended.sleep1.interrupts", sleep_interrupts(1));

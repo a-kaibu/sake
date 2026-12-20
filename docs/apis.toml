@@ -488,9 +488,9 @@ verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い�
 [[api]]
 module = "sake"
 name = "SectionWait"
-contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の EnterCriticalSection だけが、LockCount の待つスレッドの数に自分を数えた後で呼ぶ。セクションの起こす合図が来ていれば受け取って戻り、来ていなければ来るまで待つ。値を返さない (ゲストが待つ数から抜けて入り直す)。初期化していないセクションは止める。"
-unsupported = ["Kernel32Case::UninitializedCriticalSection"]
-verified = ["critsec.golden: wait.blocked, contended.lock_count, contended.lock_semaphore, worker.entered, worker.recursion, worker.owner_ok, after.worker.lock_count, total"]
+contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の EnterCriticalSection だけが、LockCount の待つスレッドの数に自分を数えた後で、セクションと記録の置き場 (kernelbase.dll の静的な区画) を渡して呼ぶ。初めて待つセクションには置き場から記録 (RTL_CRITICAL_SECTION_DEBUG: Type 0、CriticalSection、EntryCount 0、ContentionCount 1、Flags 0) を取って記録をつなぐ列に加え、DebugInfo を向ける。記録があれば ContentionCount を一つ足す。SpinCount の回る回数を一つ減らす。それからセクションの起こす合図が来ていれば受け取って戻り、来ていなければ来るまで待つ。値を返さない (ゲストが待つ数から抜けて入り直す)。初期化していないセクション、互換層が置いた形でない DebugInfo・SpinCount、回る回数が 0 の SpinCount、記録 1024 個を使い切ったときは止める。"
+unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::ForeignSectionFields", "Kernel32Case::DynamicSpinCountAtZero", "Kernel32Case::ContendedSectionRecordsFull"]
+verified = ["critsec.golden: wait.blocked, contended.lock_count, contended.lock_semaphore, worker.entered, worker.recursion, worker.owner_ok, after.worker.lock_count, total", "csreinit.golden: (contended・contended2 の debug と spin_count の全ての行)"]
 
 [[api]]
 module = "sake"
@@ -563,7 +563,7 @@ verified = ["translateaccel.golden: defproc.command, defproc.initmenu, defproc.i
 [[api]]
 module = "kernel32"
 name = "DeleteCriticalSection"
-contract = "待つスレッドの無いセクションを削除し、構造の欄を全て 0 にする。呼んだスレッドが持っていても、他のスレッドが持っていても削除できる。値を返さない。"
+contract = "待つスレッドの無いセクションを削除し、スレッドが待ったときに置いた記録があれば記録をつなぐ列から外して置き場へ返し、構造の欄を全て 0 にする。呼んだスレッドが持っていても、他のスレッドが持っていても削除できる。値を返さない。"
 unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::DeleteWaitedCriticalSection"]
 verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.recursion_count, deleted.owning_thread, deleted.lock_semaphore, deleted.spin_count", "csreinit.golden: (deleted.elsewhere の全ての行)"]
 
@@ -3647,7 +3647,7 @@ verified = ["gdirect.golden: inflate, ir, null.inflate"]
 [[api]]
 module = "kernel32"
 name = "InitializeCriticalSection"
-contract = "構造を Windows 8 以降の形で初期化する: DebugInfo は記録なしの印 (-1)、LockCount は -1 (持ち主なし・待つスレッドなし)、RecursionCount・OwningThread・LockSemaphore は 0、SpinCount は既定の印と回数。初期化済みのセクションも (持ったままでも、合図を使った後でも) 同じ形に書き直す。値を返さない。構造へ書けなければアクセス違反。"
+contract = "構造を Windows 8 以降の形で初期化する: DebugInfo は記録なしの印 (-1)、LockCount は -1 (持ち主なし・待つスレッドなし)、RecursionCount・OwningThread・LockSemaphore は 0、SpinCount は既定の印と回数。初期化済みのセクションも (持ったままでも、合図を使った後でも) 同じ形に書き直し、スレッドが待ったときに置いた記録は置き場へ返さない (Windows と同じく DebugInfo を記録なしの印に戻すだけ)。値を返さない。構造へ書けなければアクセス違反。"
 unsupported = ["Kernel32Case::ReinitializeWaitedCriticalSection"]
 verified = ["critsec.golden: init.lock_count, init.recursion_count, init.owner_is_zero, init.lock_semaphore, init.debug_info, init.spin_count", "csreinit.golden: (reinit.held・reinit.enter・reinit.leave・reinit.contended の全ての行)"]
 

@@ -176,9 +176,20 @@ fn direct_vector(block: &Block, k: usize, src: [Value; 4]) -> Option<Vector> {
             return None;
         }
         match block.effects.get(at).copied()? {
-            Effect::XmmLoad { xmm: reg, lane: read } if read == lane && (xmm.is_none() || xmm == Some(reg)) => xmm = Some(reg),
-            Effect::LoadLane { of, lane: read } if read == lane && (wide.is_none() || wide == Some(of)) => wide = Some(of),
-            Effect::XmmLoad { .. } | Effect::LoadLane { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::XmmStore { .. } | Effect::Float(_) => return None,
+            // 条件は腕の中で判定する (同じ種類を条件の有無で二度分けると Flux が内部の誤りで止まる、docs/flux.md)。
+            Effect::XmmLoad { xmm: reg, lane: read } => {
+                if read != lane || (xmm.is_some() && xmm != Some(reg)) {
+                    return None;
+                }
+                xmm = Some(reg);
+            }
+            Effect::LoadLane { of, lane: read } => {
+                if read != lane || (wide.is_some() && wide != Some(of)) {
+                    return None;
+                }
+                wide = Some(of);
+            }
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::XmmStore { .. } | Effect::Float(_) => return None,
         }
     }
     match (xmm, wide) {

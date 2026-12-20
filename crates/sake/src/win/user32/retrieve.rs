@@ -248,14 +248,19 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
             let wheel = matches!(entry.kind, Kind::Wheel { .. });
             match (entry.kind, retrieve.removes()) {
                 (Kind::Wheel { .. }, true) => finish(ctx, thread, retrieve, serial, hit),
-                (Kind::Key { .. } | Kind::Mouse { .. } | Kind::Wheel { .. }, false) if hit.fate(wheel) == Fate::Discard => finish(ctx, thread, retrieve, serial, hit),
+                // 条件は腕の中で判定する (同じ種類を条件の有無で二度分けると Flux が内部の誤りで止まる、docs/flux.md)。
                 (Kind::Key { .. } | Kind::Mouse { .. } | Kind::Wheel { .. }, false) => {
+                    if hit.fate(wheel) == Fate::Discard {
+                        return finish(ctx, thread, retrieve, serial, hit);
+                    }
                     let message = double_click(ctx, thread, &entry, hit).unwrap_or(entry.message);
                     deliver(ctx, thread, retrieve, hit.message(message))
                 }
                 (Kind::Leave, _) => Err(state("当たりを確かめない WM_MOUSELEAVE の当たりの戻り")),
-                (Kind::Key { .. } | Kind::Mouse { .. }, true) if !hit.sets_cursor() => finish(ctx, thread, retrieve, serial, hit),
                 (Kind::Key { .. } | Kind::Mouse { .. }, true) => {
+                    if !hit.sets_cursor() {
+                        return finish(ctx, thread, retrieve, serial, hit);
+                    }
                     let hwnd = Hwnd(entry.message.hwnd);
                     let lparam = entry.message.message << 16 | (hit.code() & 0xFFFF);
                     call(ctx, hwnd, WM_SETCURSOR, hwnd.0, lparam, retrieve.at(Stage::Cursoring { serial, hit }))

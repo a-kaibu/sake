@@ -44,7 +44,8 @@ void WINAPI CrtUnsupported(const char *api, const char *what) {
  * 待つ間に、持っていた他のスレッドが抜けて一つを起こす (release_slowly と同じ書き換え: 持ち主のビットを戻し、
  * 起こしたスレッドが無い印を落とす)。待つスレッドは LockCount に数えてから呼ぶ。
  */
-void WINAPI SectionWait(CRITICAL_SECTION *section) {
+void WINAPI SectionWait(CRITICAL_SECTION *section, DWORD *records) {
+    __CPROVER_assert(records == section_records, "記録の置き場は kernelbase.dll の静的な区画");
     DWORD old = (DWORD)section->lock_count;
     __CPROVER_assert(((~old) >> 2) != 0, "待つスレッドは自分を数えてから待つ");
     __CPROVER_assert(section->lock_semaphore == CONTENDED, "待ったセクションの LockSemaphore は -1");
