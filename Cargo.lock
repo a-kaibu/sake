@@ -512,6 +512,7 @@ dependencies = [
 name = "sake-host-fake"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "kome",
  "sake",
 ]
@@ -520,6 +521,7 @@ dependencies = [
 name = "sake-host-native"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "jiff",
  "kome",
  "proptest",
@@ -567,6 +569,7 @@ dependencies = [
 name = "sake-node"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "kome",
  "sake",
  "sake-cpu",

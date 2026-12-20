@@ -3,7 +3,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 
-use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use super::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Screen, Sound, Speaker, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, SystemFonts};
 
 impl<T: Namespace + ?Sized> Namespace for &mut T {
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
@@ -100,3 +100,12 @@ impl<T: Input + ?Sized> Input for &mut T {
         (**self).next_input()
     }
 }
+
+impl<T: SystemFonts + ?Sized> SystemFonts for &mut T {
+    /// 篩型で絞らない: 名前は任意の文字列で、読む列はファイルの任意のバイト列
+    #[flux_rs::sig(fn(&mut Self, &str) -> Option<Vec<u8>>)]
+    fn system_font_file(&mut self, name: &str) -> Option<Vec<u8>> {
+        (**self).system_font_file(name)
+    }
+}
+

@@ -9,6 +9,7 @@ description = "制御できる sake のホスト: 時刻は仮想で、完了の
 
 # 依存は architecture.toml の表 (sake、kome) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
+flux-rs.workspace = true
 sake.workspace = true
 kome.workspace = true
 

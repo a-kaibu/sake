@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 
 use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
-use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, SystemFonts};
 
 use crate::imports;
 
@@ -232,4 +232,12 @@ fn parse_listing(bytes: &[u8]) -> Option<Vec<Listed>> {
         rest = after;
     }
     Some(listed)
+}
+
+impl SystemFonts for JsHost {
+    /// 篩型で絞らない: 名前は任意の文字列で、読む列はファイルの任意のバイト列
+    #[flux_rs::sig(fn(&mut Self, &str) -> Option<Vec<u8>>)]
+    fn system_font_file(&mut self, _name: &str) -> Option<Vec<u8>> {
+        None
+    }
 }

@@ -24,6 +24,21 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - ゲスト (i686 PE) のビルドには sake-testkit が要る: `cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest`
   (SAKE_LLVM_BIN 環境変数で LLVM を指定。clang は `C:\Users\kota\llvm-xz\clang+llvm-20.1.8-x86_64-pc-windows-msvc\bin` にもある)
 
+篩型 (Flux) のローカル検証も、Visual Studio が無いまま動く (2026-12 確立)。`cargo flux` は MSVC ツールチェーンで動くが、lld の偽 link.exe と CRT の偽 .lib でビルドが通る:
+
+1. `~/fluxlink/link.exe` — rust-lld.exe の写し (lld は argv[0] の名前で Windows の linker として振る舞う)。
+   元は `~/.rustup/toolchains/nightly-2026-11-23-x86_64-pc-windows-msvc/lib/rustlib/x86_64-pc-windows-msvc/bin/rust-lld.exe`
+2. `~/.flux/msvcrt-overlay/` — kernel32.lib などの偽 .lib (LLVM の import ライブラリ)
+3. 実行:
+
+```sh
+export PATH="$HOME/fluxlink:$HOME/.cargo/bin:$PATH"
+export LIB="C:\Users\kota\.flux\msvcrt-overlay"
+RUSTFLAGS="-L C:\Users\kota\.flux\sysroot\lib" cargo flux -p sake
+```
+
+`RUSTFLAGS` の `-L` は flux_core の解決に必須 (scripts/ci/flux.sh と同じ)。linker の旗を混ぜてはいけない — link.exe の偽物が PATH にあれば要らない。flux のツールチェーンは nightly-2026-11-23-x86_64-pc-windows-msvc (rust-toolchain.toml ではなく flux の sysrootが決める)。検証は CI と同じく crate ごと。
+
 ## 検証の流儀
 
 - `scripts/ci/windows.sh` が三者一致 (Windows 実機・sake 実ホスト・sake 偽ホスト) を確かめる本体

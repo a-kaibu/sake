@@ -176,16 +176,88 @@ impl Font {
 }
 
 
-/// 登録したメモリのフォントの添字 + 1: 名前 (ASCII の範囲で大文字と小文字を区別しない) が一致するもの。
+/// UTF-16 の並びの ASCII を小文字に畳む。
+///
+/// 篩型で絞らない: 単位は任意の UTF-16 の並び
+///
+/// # 契約
+/// - 後: ASCII の大文字だけ小文字にした並び (最初の NUL まで)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+#[flux_rs::sig(fn(&[u16]) -> Vec<u16>)]
+fn fold_units(units: &[u16]) -> Vec<u16> {
+    let folded: Vec<u16> = units.iter().map(|&u| if (0x41..=0x5A).contains(&u) { u + 0x20 } else { u }).collect();
+    let end = folded.iter().position(|&u| u == 0).unwrap_or(folded.len());
+    folded[..end].to_vec()
+}
+
+/// cp932 の名前 (最初の NUL まで) を UTF-16 にして ASCII を畳んだもの。
+///
+/// 篩型で絞らない: 名前は任意のバイト列
+///
+/// # 契約
+/// - 後: 変換できないバイトは置き換えた UTF-16 の並び (ASCII は小文字)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+#[flux_rs::sig(fn(&[u8]) -> Vec<u16>)]
+fn face_units(face: &[u8]) -> Vec<u16> {
+    let bytes: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().to_vec();
+    if bytes.is_empty() {
+        return Vec::new();
+    }
+    fold_units(&cp932::decode(&bytes, Invalid::Replace).unwrap_or_default())
+}
+
+/// 登録したメモリのフォントの添字 + 1: 名前 (cp932 を UTF-16 に読み、ASCII の範囲で大文字と小文字を区別しない) が一致するもの。
 ///
 /// # 契約
 /// - 後: 一致する登録があれば添字 + 1、無ければ 0 @test(sake::guests gdifont::the_default_host_matches_windows)
 fn match_memfont(ctx: &Ctx<'_, '_, Gdi>, face: &[u8]) -> u32 {
-    let want: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
+    let want = face_units(face);
+    if want.is_empty() {
+        return 0;
+    }
     for (index, (_, ttf)) in ctx.dll().memfonts.iter().enumerate() {
-        let have: Vec<u8> = ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
-        if !have.is_empty() && have == want {
+        if ttf.families.iter().any(|name| fold_units(name) == want) {
             return u32::try_from(index).unwrap_or(0).saturating_add(1);
+        }
+    }
+    0
+}
+
+/// システムのフォントの候補 (Windows に付属するフォントのファイルの名前)。
+const SYSTEM_FONT_FILES: [&str; 4] = ["msgothic.ttc", "msmincho.ttc", "meiryo.ttc", "meiryob.ttc"];
+
+/// システムのフォントを名前で探して載せ、登録の添字 + 1 を返す。
+///
+/// 篩型で絞らない: 名前は任意のバイト列で、返す添字は任意の範囲
+///
+/// # 契約
+/// - 後: 名前 (cp932) に一致するファミリ名を持つ面がシステムのフォントにあれば、memfonts に載せて添字 + 1。無ければ 0。ファイルのバイト列は gdi.system_font_files に覚える (無いファイルも覚えて再び読まない)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+#[flux_rs::sig(fn(&mut Ctx<Gdi>, &[u8]) -> u32)]
+fn load_system_font(ctx: &mut Ctx<'_, '_, Gdi>, face: &[u8]) -> u32 {
+    let want = face_units(face);
+    if want.is_empty() {
+        return 0;
+    }
+    for name in SYSTEM_FONT_FILES {
+        let (gdi, _, env) = ctx.parts();
+        if !gdi.system_font_files.contains_key(name) {
+            let bytes = env.host.system_font_file(name);
+            gdi.system_font_files.insert(name, bytes);
+        }
+        let gdi = ctx.dll_mut();
+        let Some(Some(bytes)) = gdi.system_font_files.get(name) else { continue };
+        let Some(faces) = super::ttf::face_families(bytes) else { continue };
+        for (index, names) in faces.iter().enumerate() {
+            if names.iter().any(|units| fold_units(units) == want) {
+                let Some(ttf) = super::ttf::parse_face(bytes, index) else { break };
+                let gdi = ctx.dll_mut();
+                gdi.memfonts.push((0, ttf));
+                return u32::try_from(gdi.memfonts.len()).unwrap_or(0);
+            }
         }
     }
     0
@@ -207,6 +279,9 @@ fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Res
     };
     let mut font = Font::from_logfont(&bytes);
     font.memfont = match_memfont(ctx, &font.face);
+    if font.memfont == 0 {
+        font.memfont = load_system_font(ctx, &font.face);
+    }
     let handle = ctx.dll_mut().insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -239,6 +314,9 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, (height, width, escapement, orienta
     }
     let mut font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face, memfont: 0 };
     font.memfont = match_memfont(ctx, &font.face);
+    if font.memfont == 0 {
+        font.memfont = load_system_font(ctx, &font.face);
+    }
     if ctx.core().code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, Gdi32Case::NameInvalidCp932));
     }

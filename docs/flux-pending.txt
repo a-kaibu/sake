@@ -1379,14 +1379,12 @@ crates/sake/src/win/gdi32/text/ttf.rs	Reader<'_>::u32
 crates/sake/src/win/gdi32/text/ttf.rs	Tables<'_>::get
 crates/sake/src/win/gdi32/text/ttf.rs	character_map
 crates/sake/src/win/gdi32/text/ttf.rs	cmap4
-crates/sake/src/win/gdi32/text/ttf.rs	family_name
 crates/sake/src/win/gdi32/text/ttf.rs	glyph_of
 crates/sake/src/win/gdi32/text/ttf.rs	glyph_offset
 crates/sake/src/win/gdi32/text/ttf.rs	horizontal_advances
 crates/sake/src/win/gdi32/text/ttf.rs	outlines
 crates/sake/src/win/gdi32/text/ttf.rs	parse
 crates/sake/src/win/gdi32/text/ttf.rs	simple_glyph
-crates/sake/src/win/gdi32/text/ttf.rs	tables
 crates/sake/src/win/gdi32/text/wire.rs	glyphmetrics_bytes
 crates/sake/src/win/gdi32/text/wire.rs	size_bytes
 crates/sake/src/win/gdi32/text/wire.rs	textmetrica_bytes

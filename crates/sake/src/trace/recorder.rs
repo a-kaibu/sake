@@ -3,7 +3,7 @@
 use kome::{Instant, InstanceId, IoId};
 
 use super::{Event, FrameKey, IoKey, Polled, SoundKey, TicketKey};
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, SystemFonts};
 
 /// やり取りを記録するホスト。応答は包んだホストのものをそのまま返す。
 #[derive(Debug)]
@@ -247,5 +247,13 @@ impl<H: Control> Control for Recorder<H> {
             self.events.push(Event::Halted);
         }
         halted
+    }
+}
+
+impl<H: SystemFonts> SystemFonts for Recorder<H> {
+    /// 篩型で絞らない: 名前は任意の文字列で、読む列はファイルの任意のバイト列
+    #[flux_rs::sig(fn(&mut Self, &str) -> Option<Vec<u8>>)]
+    fn system_font_file(&mut self, name: &str) -> Option<Vec<u8>> {
+        self.host.system_font_file(name)
     }
 }

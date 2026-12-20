@@ -28,20 +28,28 @@ pub static APIS: [Api; 2] = [
     api!(Gdi32, "ExtTextOutA", ext_text_out_a),
 ];
 
-/// 文字列のバイトを符号位置に (測ったのは ASCII)。
+/// 文字列のバイトを符号位置に (cp932。正しくない単位は U+30FB — 実機の cp932 変換に同じ)。
 ///
 /// # 契約
-/// - 拒む: ASCII (0x20 から 0x7E) でないバイトがあれば `None`
 /// - 後: 符号位置の列
-fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn cps_of(bytes: &[u8]) -> Vec<u32> {
+    use crate::win::kernel32::codepage::cp932::{self, Invalid};
+    use crate::win::gdi32::text::encoding;
     let mut out = Vec::new();
-    for &b in bytes {
-        if !(0x20..=0x7E).contains(&b) {
-            return None;
-        }
-        out.push(u32::from(b));
+    for unit in encoding::units(bytes) {
+        let raw: Vec<u8> = match unit.trail() {
+            Some(trail) => vec![unit.first(), trail],
+            None => vec![unit.first()],
+        };
+        let cp = match cp932::decode(&raw, Invalid::Fail) {
+            Ok(decoded) => u32::from(decoded.first().copied().unwrap_or(0)),
+            Err(_) => 0x30FB,
+        };
+        out.push(cp);
     }
-    Some(out)
+    out
 }
 
 /// 文字ごとのペンの進み: dx の列があればその値、無ければ幅に文字の間隔を足したもの。
@@ -198,7 +206,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 }
 
 /// # 契約
-/// - 拒む: メモリのフォントでないか、読めない文字列か ASCII 外なら End
+/// - 拒む: メモリのフォントでないか、読めない文字列なら End
 /// - 後: 描画する文字の番号の列
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
@@ -208,7 +216,7 @@ fn drawing_codes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u
     }
     let len = usize::try_from(len).unwrap_or_default();
     let bytes = if len == 0 { Vec::new() } else { abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)? };
-    cps_of(&bytes).ok_or(unsupported(api, Gdi32Case::NonAsciiChar))
+    Ok(cps_of(&bytes))
 }
 
 /// TextOutA が長さで決める道。

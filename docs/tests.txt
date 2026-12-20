@@ -464,6 +464,7 @@ sake::gdi gdi::rop3_matches_the_named_operations
 sake::gdi gdi::the_gdi_scenario_matches_windows
 sake::gdi gdi::the_nearest_color_is_nearest
 sake::gdi gdi::zero_text_requires_memory_dc_and_measured_stock_font
+sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows
 sake::guest guest::addresses_follow_wide_arithmetic
 sake::guest guest::alignment_picks_the_nearest_multiple
 sake::guest guest::lengths_convert_without_loss

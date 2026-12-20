@@ -13,7 +13,7 @@ use kome::{Instant, InstanceId, IoId};
 
 use super::recorder::ticket_key;
 use super::{Divergence, Event, FrameKey, IoKey, Polled, SoundKey};
-use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use crate::host::{Change, Clock, WallClock, Console, Control, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, SystemFonts};
 
 /// 記録を再生するホスト。
 #[derive(Debug)]
@@ -323,5 +323,13 @@ impl Control for Replayer {
             return true;
         }
         false
+    }
+}
+
+impl SystemFonts for Replayer {
+    /// 篩型で絞らない: 名前は任意の文字列で、読む列はファイルの任意のバイト列
+    #[flux_rs::sig(fn(&mut Self, &str) -> Option<Vec<u8>>)]
+    fn system_font_file(&mut self, _name: &str) -> Option<Vec<u8>> {
+        None
     }
 }

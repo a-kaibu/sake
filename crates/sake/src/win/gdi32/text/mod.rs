@@ -20,7 +20,7 @@ use super::api::dc_ref_of;
 use super::Hgdi;
 
 mod wire;
-mod encoding;
+pub(crate) mod encoding;
 mod metrics;
 
 pub(crate) use metrics::memfont_extra;

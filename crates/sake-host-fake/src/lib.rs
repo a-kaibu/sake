@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 
-use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
+use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, SystemFonts};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
 
@@ -124,6 +124,8 @@ pub struct Seen {
 #[derive(Debug)]
 pub struct FakeHost {
     behavior: Behavior,
+    /// システムのフォント (名前からバイト列へ)。
+    fonts: std::collections::BTreeMap<String, Vec<u8>>,
     now: Instant,
     /// 大文字と小文字の違いを除いた道筋から内容へ。
     files: BTreeMap<HostPath, Vec<u8>>,
@@ -161,6 +163,7 @@ impl FakeHost {
     pub fn new(behavior: Behavior) -> FakeHost {
         FakeHost {
             behavior,
+            fonts: std::collections::BTreeMap::new(),
             now: Instant::ZERO,
             files: BTreeMap::new(),
             directories: BTreeSet::new(),
@@ -187,7 +190,7 @@ impl FakeHost {
     /// - 後: 時刻・ファイル・ディレクトリ・開いたファイルの道筋・終端を通知していない転送の数・出力・要求と取消の数・音・画面・音の列・届けていない入力・命令の数の写し @test(the_fake_host_follows_the_model)
     #[must_use]
     pub fn seen(&self) -> Seen {
-        let FakeHost { behavior: _, now, files, directories, spelled: _, open, next_token: _, waiting, out, err, submitted, cancels, outputs, rings, inputs, runs: _, ran, idle_awaits: _ } = self;
+        let FakeHost { behavior: _, now, files, directories, spelled: _, open, next_token: _, waiting, out, err, submitted, cancels, outputs, rings, inputs, runs: _, ran, idle_awaits: _, fonts: _ } = self;
         Seen {
             now: *now,
             files: files.clone(),
@@ -213,6 +216,18 @@ impl FakeHost {
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
         self.spell(&spelled_path(path));
         self.files.insert(spelled_path(path).folded(), contents.to_vec());
+    }
+
+    /// システムのフォントを置く (試験用の備え)。
+    ///
+    /// # 契約
+    /// - 後: 名前 `name` のシステムのフォントのファイルの内容を `contents` にする @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
+    /// - 変える: self.fonts
+    ///
+    /// 篩型で絞らない: 名前は任意の文字列で、載せる列は任意のバイト列
+    #[flux_rs::sig(fn(&mut Self, &str, &[u8]))]
+    pub fn add_system_font(&mut self, name: &str, contents: &[u8]) {
+        self.fonts.insert(name.to_owned(), contents.to_vec());
     }
 
     /// 道筋 `path` の各々の段の綴りを、まだ覚えていなければ覚える。
@@ -653,5 +668,13 @@ impl Control for FakeHost {
     /// - 変える: なし
     fn halted(&mut self) -> bool {
         self.behavior.halt_after.is_some_and(|after| self.ran >= after)
+    }
+}
+
+impl SystemFonts for FakeHost {
+    /// 篩型で絞らない: 名前は任意の文字列で、読む列はファイルの任意のバイト列
+    #[flux_rs::sig(fn(&mut Self, &str) -> Option<Vec<u8>>)]
+    fn system_font_file(&mut self, name: &str) -> Option<Vec<u8>> {
+        self.fonts.get(name).cloned()
     }
 }

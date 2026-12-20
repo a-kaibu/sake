@@ -5,7 +5,7 @@
 
 use kome::{Instant, InstanceId, IoId};
 use sake::host::input::{Input, InputEvent};
-use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock};
+use sake::host::{Change, Clock, Console, Control, FileToken, Finished, Frame, HostPath, Listed, OpenHow, Opened, Ready, Sound, Speaker, Screen, Namespace, Transfers, StorageError, Stream, Ticket, Transfer, WallClock, SystemFonts};
 
 /// ホストの境界の数。欄を足したら [`Crossings::rows`] にも並べる (分けて読むので、並べ忘れるとビルドが通らない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -267,5 +267,11 @@ impl<H: Input> Input for Tally<H> {
     fn next_input(&mut self) -> Option<Instant> {
         bump(&mut self.crossings.next_input);
         self.inner.next_input()
+    }
+}
+
+impl<H: SystemFonts> SystemFonts for Tally<H> {
+    fn system_font_file(&mut self, name: &str) -> Option<Vec<u8>> {
+        self.inner.system_font_file(name)
     }
 }

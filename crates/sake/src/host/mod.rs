@@ -636,17 +636,34 @@ pub fn deliver<H: Speaker + Screen + ?Sized>(host: &mut H, output: Output) {
 }
 
 /// 実行に要るホストの機能の組。
-pub trait Host: Storage + Clock + Console + Control + Speaker + Screen + Input {}
+pub trait Host: Storage + Clock + Console + Control + Speaker + Screen + Input + SystemFonts {}
 
-/// 互換層が一度の処理の中で使うホストの機能: 記憶域と時計 ([`crate::win::Env`] の `host`)。
-pub trait Services: Storage + Clock {}
+/// システムのフォント (Windows に付属する C:\Windows\Fonts のフォント) の提供。
+///
+/// エミュレーションの外の実装が、ホストの機械にあるフォントのファイルを読む。
+pub trait SystemFonts {
+    /// システムのフォントのファイルを名前で読む (例: "msgothic.ttc")。
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: 読めればファイルのバイト列、無ければ `None`
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 名前は任意の文字列で、読む列はファイルの任意のバイト列
+    #[flux_rs::sig(fn(&mut Self, &str) -> Option<Vec<u8>>)]
+    fn system_font_file(&mut self, name: &str) -> Option<Vec<u8>>;
+}
 
-/// ホストがその場で答える部分 (記憶域の名前空間と時計)。互換層の [`crate::win::Env`] が借りるのはこれだけで、
+/// 互換層が一度の処理の中で使うホストの機能: 記憶域と時計とシステムのフォント ([`crate::win::Env`] の `host`)。
+pub trait Services: Storage + Clock + SystemFonts {}
+
+/// ホストがその場で答える部分 (記憶域の名前空間と時計とシステムのフォント)。互換層の [`crate::win::Env`] が借りるのはこれだけで、
 /// 読み書きの転送 ([`Transfers`]) は型の上で呼べない。
-pub trait Immediate: Namespace + Clock {}
+pub trait Immediate: Namespace + Clock + SystemFonts {}
 
-impl<T: Namespace + Clock + ?Sized> Immediate for T {}
+impl<T: Namespace + Clock + SystemFonts + ?Sized> Immediate for T {}
 
-impl<T: Storage + Clock> Services for T {}
+impl<T: Storage + Clock + SystemFonts> Services for T {}
 
-impl<T: Storage + Clock + Console + Control + Speaker + Screen + Input> Host for T {}
+impl<T: Storage + Clock + Console + Control + Speaker + Screen + Input + SystemFonts> Host for T {}
