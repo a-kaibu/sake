@@ -176,20 +176,21 @@ pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Ve
     Ok(())
 }
 
-/// loop の辺をペンで引く (閉じる辺も)。
+/// loop の辺をペンで引く (閉じる辺も)。破線は最初の頂点から位相 0 で始まり、線分の間だけ連続する。
 ///
 /// # 契約
 /// - 前: `verts` は装置の座標
-/// - 拒む: `draw_line` の拒むものは `End`
+/// - 拒む: `draw_styled_line` の拒むものは `End`
 /// - 後: 辺を引く @test(sake::guests gdipoly::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — `draw_line` に従う
-pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i64, i64)], color: u32) -> Result<(), End> {
+/// - 失敗: 変えうる ctx — `draw_styled_line` に従う
+pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i64, i64)], pen: &PenDraw) -> Result<(), End> {
     let n = verts.len();
+    let mut phase = 0u32;
     for i in 0..n {
         let next = if i.checked_add(1) == Some(n) { 0 } else { i.checked_add(1).unwrap_or(0) };
         let (Some(&from), Some(&to)) = (verts.get(i), verts.get(next)) else { continue };
-        draw_line(ctx, target, from, to, color)?;
+        phase = draw_styled_line(ctx, target, from, to, pen, phase)?;
     }
     Ok(())
 }
@@ -203,8 +204,8 @@ pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i
 ///
 /// # 契約
 /// - 前: `points` に POINT の並びが count だけゲストのメモリにある
-/// - 拒む: DC でない、読めない点、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、頂点が 2 つより少ないなら FALSE
+/// - 拒む: DC でない、読めない点、太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で塗り辺を引いて TRUE。破線の枠は最初の頂点から位相 0 で始まり線分の間だけ連続する。DC が NULL、頂点が 2 つより少ないなら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
@@ -218,14 +219,22 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     let target = draw_target(ctx, API, dc)?;
     // 頂点を読んで装置の座標にする。
     let verts = read_points(ctx, API, &target, points, count)?;
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc, false)?;
+    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
+    if pen.width > 1 {
+        return Err(unsupported(API, Gdi32Case::WidePen));
+    }
+    if pen.style & 0x0001_0000 != 0 {
+        return Err(unsupported(API, Gdi32Case::GeometricPen));
+    }
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(ctx, &target, std::slice::from_ref(&verts), winding, &pat, hollow)?;
-    if let Some(color) = frame {
-        draw_loop(ctx, &target, &verts, color)?;
+    if pen.style != 5 {
+        // 実機: 破線のペンの枠は最初の頂点から位相 0 で始まり、頂点の順に連続する
+        // (membad プローブの dashpoly2/dashpolyr)。
+        draw_loop(ctx, &target, &verts, &pen)?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -234,8 +243,8 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
 ///
 /// # 契約
 /// - 前: `points` に POINT の並びが合計の数だけ、`counts` に多角形ごとの頂点の数が `npoly` だけゲストのメモリにある
-/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 拒む: DC でない、読めない点か数、頂点が 2 つより少ない多角形、太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 測った規則で塗り辺を引いて TRUE。破線の枠は多角形ごとに位相 0 で始まり線分の間だけ連続する。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npoly): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -269,15 +278,21 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         loops.push(all.iter().skip(at).take(len).copied().collect());
         at = at.saturating_add(len);
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc, false)?;
+    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
+    if pen.width > 1 {
+        return Err(unsupported(API, Gdi32Case::WidePen));
+    }
+    if pen.style & 0x0001_0000 != 0 {
+        return Err(unsupported(API, Gdi32Case::GeometricPen));
+    }
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
     let hollow = matches!(brush, Brush::Hollow);
     scan_fill(ctx, &target, &loops, winding, &pat, hollow)?;
-    if let Some(color) = frame {
+    if pen.style != 5 {
         for verts in &loops {
-            draw_loop(ctx, &target, verts, color)?;
+            draw_loop(ctx, &target, verts, &pen)?;
         }
     }
     Ok(Reply::Return(TRUE))

@@ -353,34 +353,34 @@ pub(super) fn draw_insideframe_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
     Ok(())
 }
 
-/// 線の画素をペンの線の種類で書く。破線は位相を `target.dc` から読み、進んだ分を `dc` の属性へ書き戻す。
-/// 消灯の画素は、背景が OPAQUE なら背景の色で塗る (kikizake lines の style-* で実機から測った規則)。
+/// 線の画素をペンの線の種類で書く。消灯の画素は、背景が OPAQUE なら背景の色で塗る
+/// (kikizake lines の style-* で実機から測った規則)。実機は破線の位相を描画の呼び出しの外に
+/// 持ち越さない — 線分の間だけ連続する (membad プローブの dashcont)。
 ///
 /// # 契約
-/// - 前: `target` は用意済み
+/// - 前: `target` は用意済み、`start` は始点の位相
 /// - 拒む: `line_spots` か帯を読み書きできなければ `End`
-/// - 後: 画素を線の種類で書き、破線なら DC の位相を進める
+/// - 後: 画素を線の種類で書いて、終わりの位相 (始点 + 画素数) を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
-pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: u32, (x0, y0): (i64, i64), (x1, y1): (i64, i64), pen: &PenDraw) -> Result<(), End> {
+pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, (x0, y0): (i64, i64), (x1, y1): (i64, i64), pen: &PenDraw, start: u32) -> Result<u32, End> {
     let spots = line_spots((x0, y0), (x1, y1))?;
     let pattern = dash_pattern(pen.style);
     if pen.style == 5 {
         // PS_NULL: 何も描かない (位置は呼び出し側が動かす)。
-        return Ok(());
+        return Ok(start);
     }
     if pattern.is_empty() {
         // 実線 (PS_INSIDEFRAME は線では実線と同じ)。
         for (x, y) in spots {
             paint_pixel(ctx, target, x, y, pen.color)?;
         }
-        return Ok(());
+        return Ok(start);
     }
     let mode = target.dc.attributes.mode;
     let byte = |shift: u32| u8::try_from(target.dc.attributes.background.checked_shr(shift).unwrap_or(0) & 0xFF).unwrap_or(0);
     let back = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
     let back = to_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported("LineTo", Gdi32Case::DibEmptyColorTable))?;
-    let start = target.dc.attributes.dash;
     // ExtCreatePen で作ったペン (と PS_ALTERNATE) は消灯の画素に背景を塗らない。
     // 塗るのは CreatePen で作った破線の 1..=4 だけ (kikizake lines-32 の style-7/8 群で測定)。
     let gaps_have_background = pen.style != 8 && !pen.ext;
@@ -393,10 +393,7 @@ pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: 
         }
     }
     let steps = u32::try_from(spots.len()).unwrap_or(u32::MAX);
-    if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
-        current.attributes.dash = start.saturating_add(steps);
-    }
-    Ok(())
+    Ok(start.saturating_add(steps))
 }
 
 /// GDI の LineTo: 現在の位置から線を引いて位置を終点にする。
@@ -424,7 +421,7 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u3
     let (x1, y1) = target.dc.device(x.cast_signed(), y.cast_signed());
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &[(x0, y0), (x1, y1)], &pen)?;
     if !wide {
-        draw_styled_line(ctx, &target, dc, (x0, y0), (x1, y1), &pen)?;
+        draw_styled_line(ctx, &target, (x0, y0), (x1, y1), &pen, 0)?;
     }
     // 位置を終点に (装置の座標ではなく論理のまま)。
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) {
@@ -455,8 +452,9 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
     if !wide {
         let mut iter = spots.iter();
         let mut prev = *iter.next().ok_or(state("点の列"))?;
+        let mut phase = 0u32;
         for next in iter {
-            draw_styled_line(ctx, &target, dc, prev, *next, &pen)?;
+            phase = draw_styled_line(ctx, &target, prev, *next, &pen, phase)?;
             prev = *next;
         }
     }
@@ -488,8 +486,9 @@ pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &whole, &pen)?;
     if !wide {
         let mut prev = (sx, sy);
+        let mut phase = 0u32;
         for next in &spots {
-            draw_styled_line(ctx, &target, dc, prev, *next, &pen)?;
+            phase = draw_styled_line(ctx, &target, prev, *next, &pen, phase)?;
             prev = *next;
         }
     }

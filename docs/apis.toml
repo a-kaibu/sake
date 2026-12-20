@@ -4211,15 +4211,15 @@ verified = ["gdipoly.golden: bezto, bezto.pos, bezto.few"]
 [[api]]
 module = "gdi32"
 name = "PolyPolygon"
-contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::UnreadableCount", "Gdi32Case::PolygonUnderTwoVertices", "Gdi32Case::TooManyVertices", "Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+contract = "複数の多角形を1度に塗り辺を引く。破線のペンの枠は多角形ごとに最初の頂点から位相 0 で始まり、頂点の順に連続する。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::UnreadableCount", "Gdi32Case::PolygonUnderTwoVertices", "Gdi32Case::TooManyVertices", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
 verified = ["gditext.golden: pp, pp.null"]
 
 [[api]]
 module = "gdi32"
 name = "Polygon"
-contract = "多角形の中をブラシで塗り辺をペンで引く。走査線は整数の y で、辺の x は有理数の交点ではなく X11 型の整数の増分規則で進め、ALTERNATE は active edge を x 順に対にし、WINDING は向きの数が 0 でない区間にする。各区間は左端を含み右端を含まず塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+contract = "多角形の中をブラシで塗り辺をペンで引く。破線のペンの枠は最初の頂点から位相 0 で始まり、頂点の順に連続し、位相は描画の呼び出しをまたがない。走査線は整数の y で、辺の x は有理数の交点ではなく X11 型の整数の増分規則で進め、ALTERNATE は active edge を x 順に対にし、WINDING は向きの数が 0 でない区間にする。各区間は左端を含み右端を含まず塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
+unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
 [[api]]
