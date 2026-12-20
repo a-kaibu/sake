@@ -1,7 +1,8 @@
 /*
  * 閉じたハンドルの数値の再利用の順のゲスト (後に閉じた数値から使う)。イベントを 6 つ作り、2 番目・4 番目・3 番目の順に閉じてから
- * 3 つ作り直し、それぞれが元のどの数値か (無ければ new) を書く。続けて、作った数値の差 (4 の倍数か) を書く。
- * 行: r.<i>=<元の番号 0..5 か new>、d.<i>=<h[i+1]-h[i]>
+ * 3 つ作り直し、それぞれが元のどの数値か (無ければ new) を書く。作った数値どうしの間隔は書かない (Windows の
+ * 他の部品が間にハンドルを作ることがあり、CI の Windows では 4 でない間隔も出る)。
+ * 行: r.<i>=<元の番号 0..5 か new>
  */
 #include "out.h"
 
@@ -12,13 +13,6 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     for (i = 0; i < 6; i++) {
         h[i] = CreateEventA(NULL, FALSE, FALSE, NULL);
-    }
-    for (i = 0; i + 1 < 6; i++) {
-        put("d.");
-        put_hex(i);
-        put("=");
-        put_hex((DWORD)h[i + 1] - (DWORD)h[i]);
-        put("\r\n");
     }
     CloseHandle(h[1]);
     CloseHandle(h[3]);
