@@ -37,7 +37,7 @@ mod node {
     fn guests(name: &str) -> PathBuf {
         let dir = repository().join("target/node-test").join(name);
         std::fs::create_dir_all(&dir).unwrap();
-        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("folders.exe", sake_testkit::FOLDERS), ("findfile.exe", sake_testkit::FINDFILE), ("data.txt", HEADLESS_DATA)] {
+        for (file, bytes) in [("headless.exe", HEADLESS), ("exit_during_read.exe", EXIT_DURING_READ), ("window.exe", WINDOW), ("gdi.exe", GDI), ("input.exe", INPUT), ("gui.exe", GUI), ("audio.exe", sake_testkit::AUDIO), ("ddraw.exe", sake_testkit::DDRAW), ("compute.exe", sake_testkit::COMPUTE), ("clock.exe", sake_testkit::CLOCK), ("benchclick.exe", sake_testkit::BENCHCLICK), ("folders.exe", sake_testkit::FOLDERS), ("findfile.exe", sake_testkit::FINDFILE), ("setend.exe", sake_testkit::SETEND), ("data.txt", HEADLESS_DATA)] {
             std::fs::write(dir.join(file), bytes).unwrap();
         }
         dir
@@ -402,6 +402,16 @@ process.stdout.write(`${seen.size}
         let exit = i32::try_from(sake_testkit::CLOCK_EXIT).unwrap();
         assert_eq!(translated.code, Some(exit));
         assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::CLOCK_GOLDEN));
+    }
+
+    /// Node のホストの記憶域 (node:fs) でファイルの長さを変える (SetEndOfFile) 答えも Windows 実機と同じ。
+    #[test]
+    fn the_setend_scenario_on_node_matches_windows() {
+        let dir = guests("setend");
+        let translated = run(&dir, "setend.exe", false);
+        let exit = i32::try_from(sake_testkit::SETEND_EXIT).unwrap();
+        assert_eq!(translated.code, Some(exit));
+        assert_eq!(String::from_utf8_lossy(&translated.stdout), String::from_utf8_lossy(sake_testkit::SETEND_GOLDEN));
     }
 
     /// Node のホストの記憶域 (node:fs) でディレクトリを作る・消す、ファイルを消す答えも Windows 実機と同じ。

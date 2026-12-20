@@ -213,17 +213,20 @@ fn user_system_menu_items() {
     assert_eq!(item.picture, matches!(id, 0xF120 | 0xF020 | 0xF030 | 0xF060));
 }
 
-/// InsertMenuItemA の MENUITEMINFOA は、MIIM_ID | MIIM_TYPE (と 0 のデータの MIIM_DATA) の MFT_STRING を名前の項目、
-/// MIIM_TYPE の MFT_SEPARATOR を区切りにし、他の欄・種類・0 でないデータは拒む。任意の欄・種類・データ。
+/// InsertMenuItemA の MENUITEMINFOA は、MIIM_ID | MIIM_TYPE (と MIIM_DATA) の MFT_STRING を名前の項目 (データは MIIM_DATA
+/// のときだけ)、MIIM_TYPE の MFT_SEPARATOR を区切りにし、他の欄・種類は拒む。任意の欄・種類・データ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_insert_menu_item_shape() {
     use crate::win::user32::menu::insert::{Shape, info_shape};
     let (mask, kind, data): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let text = kind == 0 && (mask == 0x12 || (mask == 0x32 && data == 0));
+    let text = kind == 0 && (mask == 0x12 || mask == 0x32);
     let separator = mask == 0x10 && kind == 0x800;
     match info_shape(mask, kind, data) {
-        Ok(Shape::Text) => assert!(text),
+        Ok(Shape::Text { data: kept }) => {
+            assert!(text);
+            assert_eq!(kept, if mask == 0x32 { data } else { 0 });
+        }
         Ok(Shape::Separator) => assert!(separator),
         Err(_) => assert!(!text && !separator),
     }
@@ -316,4 +319,41 @@ fn user_letter_units() {
     let unit = u16::from(byte);
     assert_eq!(super::bytemap::Letter::Upper.apply(unit), u16::from(byte.to_ascii_uppercase()));
     assert_eq!(super::bytemap::Letter::Lower.apply(unit), u16::from(byte.to_ascii_lowercase()));
+}
+
+/// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの
+/// 無いウィンドウ) でだけ、まだ尋ねていないウィンドウが尋ねる。任意の番号・様式・ウィンドウの形。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_style_change_asks() {
+    let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
+    let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu, asked);
+    let measured = index == crate::win::user32::caption::GWL_EXSTYLE && captioned && !menu;
+    match answer {
+        Ok(true) => assert!(old != new && measured && !asked),
+        Ok(false) => assert!(old == new || (measured && asked)),
+        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && index != crate::win::user32::caption::GWL_EXSTYLE),
+        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(old != new && index == crate::win::user32::caption::GWL_EXSTYLE && (!captioned || menu)),
+        Err(_) => panic!("他の拒む形は無い"),
+    }
+}
+
+/// DragAcceptFiles の拡張様式は、WS_EX_ACCEPTFILES だけを求めた値にし、他のビットを変えない。任意の様式と指定。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_accept_files_style() {
+    let (old, accept): (u32, bool) = (kani::any(), kani::any());
+    let new = crate::win::user32::caption::accept_files_style(old, accept);
+    let bit = crate::win::user32::caption::WS_EX_ACCEPTFILES;
+    assert_eq!(new & !bit, old & !bit);
+    assert_eq!(new & bit != 0, accept);
+}
+
+/// GetDC・ReleaseDC で画面の DC を指すのは NULL とデスクトップのウィンドウだけ。任意のハンドル。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_screen_window() {
+    let hwnd: u32 = kani::any();
+    assert_eq!(crate::win::user32::paint::screen_window(hwnd), hwnd == 0 || hwnd == 0x0001_000C);
 }

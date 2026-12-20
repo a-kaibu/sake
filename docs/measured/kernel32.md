@@ -163,3 +163,8 @@
 - 自動のタイマは待ちが一つ成立すると合図を解く。手動のタイマは合図したまま。
 - WaitForSingleObjectEx は APC が無ければ警告可能でも WaitForSingleObject と同じ答え (NULL は WAIT_FAILED と ERROR_INVALID_HANDLE)。
 - 通知の時刻 (診断 waitgrid、QPC 10 MHz で 10 回ずつ。golden にはしない): timeBeginPeriod(1) の間、割り込みの直後からの 0.5 ミリ秒は約 1 ミリ秒、1.5 ミリ秒は約 2 ミリ秒、1 ミリ秒は 1 か 2 ミリ秒、10 ミリ秒は約 10 ミリ秒で解ける (Sleep(1) は 2 ミリ秒が多い)。期限以後 (同じ時刻を含む) の最初の割り込みで通知し、Sleep の「後の最初の割り込み」とは違う。timeEndPeriod の後は 15.625 ミリ秒の格子 (1 ミリ秒は約 14.6 ミリ秒、16 ミリ秒は約 30 ミリ秒)。
+
+## SetEndOfFile (guest/setend.golden、808、2026-12-20)
+
+- 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。
+- GENERIC_READ だけのハンドルは FALSE と ERROR_ACCESS_DENIED (長さも位置も変えない)。閉じたハンドルと無いハンドル (0x1234) は FALSE と ERROR_INVALID_HANDLE。

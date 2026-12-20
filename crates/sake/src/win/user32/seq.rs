@@ -232,6 +232,13 @@ pub enum Effect {
         /// 非活性の色で描くか。
         inactive: bool,
     },
+    /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
+    ExStyle {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 新しい拡張様式。
+        value: u32,
+    },
 }
 
 /// 列の段。

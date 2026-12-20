@@ -97,7 +97,7 @@ const MENU_REFRAME: Reframe = Reframe { requested: SWP_FRAME, after: 0, calc: SW
 /// # 契約
 /// - 前: [`framable`] が通ったウィンドウ
 /// - 拒む: 列を処理できなければ `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を `reframe` の旗と後ろの窓で始める (`reframe.cleared` なら初めに最後のエラーを 0 にする)。プロセスで最初に枠を変えるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウで最初に枠を変えるなら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows)
+/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を `reframe` の旗と後ろの窓で始める (`reframe.cleared` なら初めに最後のエラーを 0 にする)。プロセスで最初に枠を変えるか題名の欄のアイコンを尋ねるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウでまだアイコンを尋ねていない (`caption_icons_asked`) なら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先と枠を変えた印を覚えた後で列を始める途中で止まる
 ///
@@ -105,9 +105,9 @@ const MENU_REFRAME: Reframe = Reframe { requested: SWP_FRAME, after: 0, calc: SW
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Reframe, u32) -> Result<Reply, End>)]
 fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    let process_first = !core::mem::replace(&mut ctx.dll_mut().menus.framed_once, true);
+    let process_first = !core::mem::replace(&mut ctx.dll_mut().caption_icons_loaded, true);
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
-    let window_first = !core::mem::replace(&mut window.frame_changed, true);
+    let window_first = !core::mem::replace(&mut window.caption_icons_asked, true);
     let (rect, client, menu) = (window.window, window.client, window.menu.is_some());
     ctx.dll_mut().placing.insert(hwnd, rect);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
@@ -146,7 +146,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
 pub(in crate::win::user32) fn reframe(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, reframe: Reframe) -> Result<Reply, End> {
     let at = ctx.at();
     framable(ctx, api, at, hwnd)?;
-    if !ctx.dll().menus.framed_once {
+    if !ctx.dll().caption_icons_loaded {
         return Err(unsupported(api, User32Case::FirstFrameChangeInProcess));
     }
     frame_changed(ctx, Hwnd(hwnd), reframe, TRUE)

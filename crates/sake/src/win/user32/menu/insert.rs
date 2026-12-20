@@ -7,14 +7,14 @@
 //!   項目の数以上の位置 (-1 も) なら最後に足す。名前は最初の NUL まで (cch は見ない。短くても 0 でも名前の全て)。
 //!   TRUE を返し、最後のエラーは変えず、メニューのあるウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ
 //!   FALSE と ERROR_INVALID_PARAMETER、メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。
-//! - MIIM_ID | MIIM_TYPE | MIIM_DATA (項目のデータ 0) も同じ名前の項目を足す。MIIM_TYPE と MFT_SEPARATOR は灰色で選べない
+//! - MIIM_ID | MIIM_TYPE | MIIM_DATA も同じ名前の項目を足し、項目のデータを覚える。MIIM_TYPE と MFT_SEPARATOR は灰色で選べない
 //!   番号 0 の区切り (GetMenuState 0x803) を足す。システムメニューにも足せる (guest/sysmenuthick.golden、113f の体験版)。
 //! - GetMenuStringA は項目 (番号か位置、ポップアップの項目も) の名前を ANSI にして、入れ物の大きさ - 1 バイトまでと NUL を
 //!   書き、書いた名前のバイトの数を返す (大きさ 1 は NUL だけで 0)。大きさ 0 なら何も書かずに名前の長さを返す (入れ物が
 //!   NULL でも)。無い番号と範囲の外の位置は入れ物の初めに NUL を書いて 0 と ERROR_MENU_ITEM_NOT_FOUND。他は最後のエラーを
 //!   変えない。1252 の画面では、かな・漢字は `?` になり、CP932 のバイトから足した名前はそのバイトに戻る。
 //!
-//! 測っていない使い方 (他の欄と種類、0 でない項目のデータ、NULL の名前、メニューの行そのものへ差し込むこと、大きさの誤りとメニューでないハンドルの組、
+//! 測っていない使い方 (他の欄と種類、NULL の名前、メニューの行そのものへ差し込むこと、大きさの誤りとメニューでないハンドルの組、
 //! NULL の入れ物と 0 でない大きさ (実機は例外)、1252 の表に無い他の文字、932 で CP932 として正しくない名前など) は `Unsupported`。
 
 use crate::win::cases::User32Case;
@@ -106,8 +106,11 @@ pub(in crate::win::user32) fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool
 /// InsertMenuItemA の足す項目の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win::user32) enum Shape {
-    /// 名前と番号の項目 (MIIM_ID | MIIM_TYPE、MIIM_DATA もあれば項目のデータは 0)。
-    Text,
+    /// 名前と番号の項目 (MIIM_ID | MIIM_TYPE)。MIIM_DATA もあれば項目のデータ。
+    Text {
+        /// 項目のデータ (MIIM_DATA が無ければ 0)。
+        data: u32,
+    },
     /// 区切り (MIIM_TYPE と MFT_SEPARATOR。番号は 0)。
     Separator,
 }
@@ -115,16 +118,15 @@ pub(in crate::win::user32) enum Shape {
 /// MENUITEMINFOA の fMask `mask`・fType `kind`・dwItemData `data` の足す項目の形。
 ///
 /// # 契約
-/// - 拒む: MIIM_ID | MIIM_TYPE (と MIIM_DATA) の MFT_STRING、MIIM_TYPE の MFT_SEPARATOR の他は `Err` (測っていない欄か種類)。MIIM_DATA の 0 でないデータは `Err` (測っていない)
-/// - 後: 名前の項目か区切り (guest/insertmenu.golden・guest/sysmenuthick.golden) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_insert_menu_item_shape)
+/// - 拒む: MIIM_ID | MIIM_TYPE (と MIIM_DATA) の MFT_STRING、MIIM_TYPE の MFT_SEPARATOR の他は `Err` (測っていない欄か種類)
+/// - 後: 名前の項目 (MIIM_DATA があればそのデータ、無ければ 0) か区切り (guest/insertmenu.golden・guest/sysmenuthick.golden) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_insert_menu_item_shape)
 ///
 /// 篩型で絞らない: 欄と種類はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32, u32) -> Result<Shape, User32Case>)]
 pub(in crate::win::user32) const fn info_shape(mask: u32, kind: u32, data: u32) -> Result<Shape, User32Case> {
     match (mask, kind) {
-        (MIIM_ID_TYPE, MFT_STRING) => Ok(Shape::Text),
-        (MIIM_ID_TYPE_DATA, MFT_STRING) if data == 0 => Ok(Shape::Text),
-        (MIIM_ID_TYPE_DATA, MFT_STRING) => Err(User32Case::NonzeroMenuItemData),
+        (MIIM_ID_TYPE, MFT_STRING) => Ok(Shape::Text { data: 0 }),
+        (MIIM_ID_TYPE_DATA, MFT_STRING) => Ok(Shape::Text { data }),
         (MIIM_TYPE, MFT_SEPARATOR) => Ok(Shape::Separator),
         (MIIM_ID_TYPE | MIIM_ID_TYPE_DATA | MIIM_TYPE, _) => Err(User32Case::OtherMenuType),
         _ => Err(User32Case::OtherMenuItemMask),
@@ -133,7 +135,7 @@ pub(in crate::win::user32) const fn info_shape(mask: u32, kind: u32, data: u32) 
 
 /// # 契約
 /// - 拒む: 読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組、[`info_shape`] の拒む欄・種類・データ、16 ビットを超える番号、NULL・読めない・長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
-/// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後)、位置の前 (範囲の外なら最後) に、名前 (cch は見ない) と番号の項目か、灰色で選べない番号 0 の区切りを足して TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests insertmenu::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows)
+/// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後)、位置の前 (範囲の外なら最後) に、名前 (cch は見ない) と番号 (と MIIM_DATA のデータ) の項目か、灰色で選べない番号 0 の区切りを足して TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests insertmenu::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる。メニューは変えない
 ///
@@ -162,12 +164,12 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
         return Err(unsupported(API, User32Case::InsertIntoMenuBar));
     }
     let entry = match shape {
-        Shape::Text => {
+        Shape::Text { data } => {
             let id = u16::try_from(id).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
             let text = item_name(ctx, API, name)?;
-            Item { checked: false, grayed: false, disabled: false, target: Target::Command(id), text, picture: false, measured: false }
+            Item { checked: false, grayed: false, disabled: false, target: Target::Command(id), text, picture: false, data, measured: false }
         }
-        Shape::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(0), text: Vec::new(), picture: false, measured: false },
+        Shape::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(0), text: Vec::new(), picture: false, data: 0, measured: false },
     };
     ctx.dll_mut().menus.insert_item(owner, index, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
     Ok(Reply::Return(TRUE))
@@ -305,9 +307,9 @@ fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (u32, u32
     };
     let number = || u16::try_from(id).map_err(|_| unsupported(API, User32Case::IndexOver16Bits));
     let entry = match kind {
-        Appended::Text { grayed, checked } => Item { checked, grayed, disabled: false, target: Target::Command(number()?), text, picture: false, measured: false },
-        Appended::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(number()?), text, picture: false, measured: false },
-        Appended::Popup if ctx.dll().menus.get(id).is_some() => Item { checked: false, grayed: false, disabled: false, target: Target::Popup(id), text, picture: false, measured: false },
+        Appended::Text { grayed, checked } => Item { checked, grayed, disabled: false, target: Target::Command(number()?), text, picture: false, data: 0, measured: false },
+        Appended::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(number()?), text, picture: false, data: 0, measured: false },
+        Appended::Popup if ctx.dll().menus.get(id).is_some() => Item { checked: false, grayed: false, disabled: false, target: Target::Popup(id), text, picture: false, data: 0, measured: false },
         Appended::Popup => return Err(unsupported(API, User32Case::AppendedPopupNotMenu)),
         Appended::Unmeasured => return Err(unsupported(API, User32Case::OtherMenuType)),
     };

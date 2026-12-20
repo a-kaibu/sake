@@ -116,6 +116,8 @@ pub struct Item {
     /// Windows の絵 (HBMMENU_POPUP_*) のついたシステムメニューの項目か。Windows 実機 (guest/sysmenuthick.golden) の
     /// GetMenuState は、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE の項目に 0x20000000 を足す。
     pub picture: bool,
+    /// アプリケーションの項目のデータ (InsertMenuItemA の MIIM_DATA の dwItemData。他の作り方は 0)。
+    pub data: u32,
 }
 
 /// メニュー。
@@ -194,9 +196,6 @@ pub struct NotMenu;
 pub struct Menus {
     menus: BTreeMap<u32, Menu>,
     next: u32,
-    /// プロセスでウィンドウの枠を変えた (SetMenu・DrawMenuBar) か (Windows 実機: プロセスで最初に枠を変える SetMenu・
-    /// DrawMenuBar は最後のエラーを 0 にする。guest/setmenuerr.golden・killmenu.golden・menuicon.golden)。
-    pub framed_once: bool,
 }
 
 impl Menus {

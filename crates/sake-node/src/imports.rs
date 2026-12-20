@@ -11,6 +11,7 @@ unsafe extern "C" {
     fn host_close(token: u64);
     fn host_read(token: u64, offset: u64, len: u32, out: *mut u8) -> i64;
     fn host_write(token: u64, offset: u64, data: *const u8, len: u32) -> i64;
+    fn host_resize(token: u64, len: u64) -> i32;
     fn host_now() -> u64;
     fn host_sleep_until(nanos: u64);
     fn host_wall_utc() -> u64;
@@ -123,6 +124,21 @@ pub fn write(token: u64, offset: u64, data: &[u8]) -> i64 {
     let len = u32::try_from(data.len()).unwrap_or(u32::MAX);
     // SAFETY: JavaScript は `data` の高々 `len` バイトを読むだけである。
     unsafe { host_write(token, offset, data.as_ptr(), len) }
+}
+
+/// ファイルの長さを `len` にする (切り詰めるか 0 で伸ばす)。0 か失敗の番号 (`StorageError::code`)。
+///
+/// # 契約
+/// - 拒む: JavaScript が長さを変えられなければ `Err` (失敗の番号 StorageError::code)
+/// - 後: 番号 `token` のファイルの長さを `len` にした @test(the_setend_scenario_on_node_matches_windows)
+/// - 失敗: 何も変えない @test(the_setend_scenario_on_node_matches_windows)
+///
+/// 篩型で絞らない: 長さはどの値でも (ホストへ渡すだけ)
+#[flux_rs::spec(fn(u64, u64) -> Result<(), i32>)]
+pub fn resize(token: u64, len: u64) -> Result<(), i32> {
+    // SAFETY: 指し先を渡さない。
+    let status = unsafe { host_resize(token, len) };
+    if status == 0 { Ok(()) } else { Err(status) }
 }
 
 /// 始まってからの実時間 (ナノ秒)。

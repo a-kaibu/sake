@@ -19,7 +19,7 @@ fn menu_item_state_bits() {
     };
     let count: usize = kani::any();
     kani::assume(count <= 0x1FF);
-    let entry = Item { checked, grayed, disabled, target, text: Vec::new(), picture, measured: false };
+    let entry = Item { checked, grayed, disabled, target, text: Vec::new(), picture, data: 0, measured: false };
     let marks = u32::from(grayed) | u32::from(disabled) << 1 | u32::from(checked) << 3 | u32::from(picture) << 29;
     let got = item_state(&entry, matches!(target, Target::Popup(_)).then_some(count));
     match target {

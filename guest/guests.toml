@@ -1866,6 +1866,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "setend"
+about = "ファイルの終わりを今の位置にする SetEndOfFile (縮める・伸ばす・読むだけのハンドル)を確かめるゲスト (`guest/setend.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dragaccept"
+about = "ファイルを落とせるようにする DragAcceptFiles (拡張の様式とメッセージ)を確かめるゲスト (`guest/dragaccept.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "deskdc"
+about = "デスクトップのウィンドウの DC (GetDC(GetDesktopWindow())・GetDeviceCaps・ReleaseDC)を確かめるゲスト (`guest/deskdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

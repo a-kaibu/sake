@@ -292,6 +292,7 @@ sake-node::node node::the_gui_scenario_on_node_matches_windows
 sake-node::node node::the_input_scenario_on_node_matches_windows
 sake-node::node node::the_node_bench_driver_clicks_through_a_wait
 sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
+sake-node::node node::the_setend_scenario_on_node_matches_windows
 sake-node::node node::the_window_scenario_on_node_matches_windows
 sake-node::node node::two_copies_of_the_node_host_never_make_the_same_fresh_bytes
 sake-prof fetch::tests::names_become_utf8_from_cp932
@@ -767,6 +768,8 @@ sake::guests decommitread::any_working_host_matches_windows
 sake::guests decommitread::the_default_host_matches_windows
 sake::guests delphiapp::any_working_host_matches_windows
 sake::guests delphiapp::the_default_host_matches_windows
+sake::guests deskdc::any_working_host_matches_windows
+sake::guests deskdc::the_default_host_matches_windows
 sake::guests desktopwin::any_working_host_matches_windows
 sake::guests desktopwin::the_default_host_matches_windows
 sake::guests devbitmap::any_working_host_matches_windows
@@ -783,6 +786,8 @@ sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
+sake::guests dragaccept::any_working_host_matches_windows
+sake::guests dragaccept::the_default_host_matches_windows
 sake::guests dsound::any_working_host_matches_windows
 sake::guests dsound::the_default_host_matches_windows
 sake::guests dynamic::any_working_host_matches_windows
@@ -1148,6 +1153,8 @@ sake::guests semaphore::any_working_host_matches_windows
 sake::guests semaphore::the_default_host_matches_windows
 sake::guests semname::any_working_host_matches_windows
 sake::guests semname::the_default_host_matches_windows
+sake::guests setend::any_working_host_matches_windows
+sake::guests setend::the_default_host_matches_windows
 sake::guests setmenu::any_working_host_matches_windows
 sake::guests setmenu::the_default_host_matches_windows
 sake::guests setmenuerr::any_working_host_matches_windows

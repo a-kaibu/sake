@@ -39,3 +39,19 @@ pub(super) fn heap_block(ctx: &mut Ctx<'_, '_, Shell32>, size: u32) -> Result<Op
     let (win, env) = ctx.whole();
     crate::win::kernel32::heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)
 }
+
+/// user32 にウィンドウ `hwnd` の WS_EX_ACCEPTFILES を `accept` にさせる (DragAcceptFiles)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::user32::caption::accept_files`] の拒むもの
+/// - 後: ウィンドウが無ければ `None`。他は WM_STYLECHANGING・WM_STYLECHANGED を送る列を始める答え @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (user32 に渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, u32, bool) -> Result<Option<crate::win::Reply>, End>)]
+pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32, accept: bool) -> Result<Option<crate::win::Reply>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::user32::caption::accept_files(&mut Ctx::new(win, env, at), hwnd, accept)
+}

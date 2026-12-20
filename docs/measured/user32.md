@@ -62,3 +62,13 @@
 - 枠を変える SetWindowPos (0, 0, 0, 0): HWND_NOTOPMOST と 0x233 (SWP_NOOWNERZORDER つき) は WM_WINDOWPOSCHANGING (渡した旗)・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED を送り、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の旗は 0x1a3f (SWP_NOZORDER・SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE を足す)。最後のエラーは変えない。HWND_TOP と 0x33 は列の初めに最後のエラーを 0 にし、旗は 0x183b (SWP_NOZORDER は足さない)。どちらも WINDOWPOS の後ろの窓は渡した値 (-2・0) でも自分でもない別のウィンドウ。
 - ウィンドウで最初の枠の変化が SetWindowPos なら、その最後に WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) を送る (DrawMenuBar・SetMenu と同じ)。プロセスで最初の枠の変化だけが最後のエラーを 0 にする (2 つめのウィンドウでは 1234 のまま)。
 - ウィンドウを 1936x1119 で作ると、画面 (808 は 2560x1440、CI は 1024x768) によって WM_GETMINMAXINFO の追う大きさで縮むかが変わるので、golden は 640x480 のウィンドウで取る。
+
+## 題名の欄のアイコンを尋ねる一度 (guest/dragaccept.golden、808、2026-12-20)
+
+- 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
+- 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
+- DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
+
+## デスクトップのウィンドウの DC (guest/deskdc.golden、808、2026-12-20)
+
+- GetDC(GetDesktopWindow()) は画面の DC (GetDeviceCaps の PLANES 1、TECHNOLOGY DT_RASDISPLAY) を返す。ReleaseDC(デスクトップ, DC) は 1、同じ DC をもう一度返すと 0。ReleaseDC(NULL, デスクトップの DC) も 1。どれも最後のエラーを変えない。BITSPIXEL は画面の色の深さ (808 は 32)。

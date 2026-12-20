@@ -71,6 +71,7 @@ GetCurrentThreadId@0
 SetFilePointer@16
 GetFileSize@8
 GetFileSizeEx@8
+SetEndOfFile@4
 GetFileType@4
 TlsAlloc@0
 TlsFree@4

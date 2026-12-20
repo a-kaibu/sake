@@ -23,7 +23,7 @@ fn a_name_with_an_unmeasured_char_is_refused() {
 /// guest/killmenu.golden)。測っていない行 (計っていない項目がある、並べていない、非活性の色) は並べ直さずに拒む。
 #[test]
 fn only_a_measured_active_laid_out_bar_is_relaid() {
-    let item = |measured| Item { checked: false, grayed: false, disabled: false, target: Target::Command(1), text: Vec::new(), picture: false, measured };
+    let item = |measured| Item { checked: false, grayed: false, disabled: false, target: Target::Command(1), text: Vec::new(), picture: false, data: 0, measured };
     for laid_out in [false, true] {
         for inactive in [false, true] {
             for measured in [[false, false], [true, false], [false, true], [true, true]] {

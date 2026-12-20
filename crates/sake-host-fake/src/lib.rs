@@ -336,7 +336,7 @@ impl FakeHost {
     }
 
     /// # 契約
-    /// - 後: 失敗を指定していればその失敗。開いていないファイルなら Failed。読み出しは位置からの内容 (一度に `chunk` まで、終わりで短い)、書き込みは位置へ書き (一度に `chunk` まで、足りなければ 0 で伸ばす) その量
+    /// - 後: 失敗を指定していればその失敗。開いていないファイルなら Failed。読み出しは位置からの内容 (一度に `chunk` まで、終わりで短い)、書き込みは位置へ書き (一度に `chunk` まで、足りなければ 0 で伸ばす) その量、長さを変える要求は切り詰めるか 0 で伸ばして 0
     /// - 変える: self.files
     ///
     /// 篩型で絞らない: 整数を受け取らず、返すバイト列はどの長さでも (記録を辿るだけ)
@@ -373,6 +373,14 @@ impl FakeHost {
                     None => return failed,
                 }
                 (IoOutcome::Done { transferred: len64(data.len()) }, Vec::new())
+            }
+            Transfer::Resize { file, len } => {
+                let Some(contents) = self.open.get(file).and_then(|path| self.files.get_mut(path)) else {
+                    return failed;
+                };
+                let Ok(len) = usize::try_from(*len) else { return failed };
+                contents.resize(len, 0);
+                (IoOutcome::Done { transferred: 0 }, Vec::new())
             }
         }
     }

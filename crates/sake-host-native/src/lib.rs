@@ -164,7 +164,7 @@ impl NativeHost {
 
     /// # 契約
     /// - 拒む: 開いていない識別なら `NotFound`。位置を移せないか読み書きできなければその失敗
-    /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ
+    /// - 後: 読み出しなら位置から最大の長さまで読んだ内容とその長さ、書き込みなら位置へ全て書いた長さ、長さを変える要求なら長さを変えて 0
     /// - 変える: self.open, 外のファイル
     /// - 失敗: 変えうる self.open, 外のファイル — 位置を移した後か、書く途中で止まる
     ///
@@ -186,6 +186,10 @@ impl NativeHost {
                 file.seek(SeekFrom::Start(*offset))?;
                 file.write_all(data.bytes())?;
                 Ok((len64(data.bytes().len()), Vec::new()))
+            }
+            Transfer::Resize { file, len } => {
+                self.open.get_mut(file).ok_or_else(missing)?.set_len(*len)?;
+                Ok((0, Vec::new()))
             }
         }
     }

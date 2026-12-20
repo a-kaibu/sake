@@ -55,7 +55,7 @@ const MF_BYPOSITION: u32 = 0x0400;
 #[flux_rs::spec(fn(u16) -> Item)]
 pub(in crate::win::user32) fn system_item(id: u16) -> Item {
     let target = if id == 0 { Target::Separator(0) } else { Target::Command(id) };
-    Item { checked: false, grayed: id == 0, disabled: id == 0, target, text: Vec::new(), picture: PICTURED.contains(&id), measured: false }
+    Item { checked: false, grayed: id == 0, disabled: id == 0, target, text: Vec::new(), picture: PICTURED.contains(&id), data: 0, measured: false }
 }
 
 /// # 契約

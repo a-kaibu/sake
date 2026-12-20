@@ -48,6 +48,7 @@ mod geometry_tests;
 pub(super) mod resource;
 pub(super) mod bytemap;
 pub(super) mod charprev;
+pub(in crate::win) mod caption;
 pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
@@ -347,8 +348,9 @@ pub struct Window {
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
-    /// 題名の欄のアイコンを WM_GETICON で尋ねたか (Windows 実機 guest/ncactcap.golden: ウィンドウで最初の WM_NCACTIVATE の
-    /// 既定の処理だけが尋ねる)。
+    /// 題名の欄のアイコンを WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) で尋ねたか。Windows 実機 guest/dragaccept.golden:
+    /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
+    /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
     pub caption_icons_asked: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
@@ -358,9 +360,6 @@ pub struct Window {
     pub big_icon: u32,
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<u32>,
-    /// 枠を変えた (SetMenu・DrawMenuBar) ことがあるか (Windows 実機 guest/menuicon.golden: ウィンドウで最初に枠を変えると
-    /// 最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る)。
-    pub frame_changed: bool,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
@@ -467,7 +466,8 @@ impl Queue {
 /// user32 の状態。
 #[derive(Debug, Default)]
 pub struct User {
-    /// プロセスで題名の欄のアイコンを一度でも尋ねたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機 guest/ncactcap.golden)。
+    /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
+    /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
     pub caption_icons_loaded: bool,
     /// 登録したクラス。アトムから。
     pub classes: BTreeMap<u16, Class>,
