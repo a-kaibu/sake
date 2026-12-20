@@ -408,14 +408,14 @@ fn check(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u
     if ctx.dll().heaps.made.contains_key(&heap) {
         return Ok(Ok(Which::Made(heap)));
     }
-    // 再現は深さ 1 の連鎖: 欄を読み、その値の先を読む (zeros では先が 0 で潰れる)。
-    // 両方読める中身は仕組まれた縁で Unsupported に残す。
+    // 再現は深さ 1 の連鎖: 最初に読むのは +8 の欄 (wild は +8・zero は 8 で落ちる — membad プローブで測定)、
+    // 辿る先は +4 の欄 (zeros の先は 0 で、4 で落ちる)。両方読める中身は仕組まれた縁で Unsupported に残す。
     let at = ctx.at();
-    let field = match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(heap)).or_raise(at)? {
+    let field = match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(heap.wrapping_add(8))).or_raise(at)? {
         Ok(field) => field,
         Err(reply) => return Ok(Err(reply)),
     };
-    match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(field)).or_raise(at)? {
+    match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(field.wrapping_add(4))).or_raise(at)? {
         Ok(_) => Err(unsupported(api, Kernel32Case::NotProcessOrCreatedHeap)),
         Err(reply) => Ok(Err(reply)),
     }

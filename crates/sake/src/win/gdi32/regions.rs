@@ -367,6 +367,11 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32
         }
     }
     
+    // 実機は語を +8 (nCount) から読む (membad プローブの extrgn.wild/edge — wild なら +8、
+    // 縁またぎなら +8 の語の届く不通のバイトで落ちる)。先に触れて違反の場所を揃える。
+    if let Err(reply) = abi::read_value::<[u8; 4]>(ctx.core().process, ctx.env(), Va::new(data.wrapping_add(8))).or_raise(at)? {
+        return Ok(reply);
+    }
     let Ok(header) = abi::read_value::<[u8; 32]>(ctx.core().process, ctx.env(), Va::new(data)).or_raise(at)? else { return Err(unsupported(API, Gdi32Case::UnreadableData)) };
     let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
     let nrects = dword(&header, 2);
