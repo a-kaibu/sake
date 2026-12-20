@@ -1,0 +1,29 @@
+sysmisc: start
+info.error=0x000004d2
+info.architecture=0x00000000
+info.reserved=0x00000000
+info.page_size=0x00001000
+info.minimum=0x00010000
+info.maximum=0x7ffeffff
+info.processor_type=0x0000024a
+info.granularity=0x00010000
+info.active_mask_is_system_mask=0x00000001
+info.processors_are_mask_bits=0x00000001
+info.level_is_family=0x00000001
+info.revision_is_model_stepping=0x00000001
+heap.compat_lfh returned=0x00000001 error=0x000004d2
+heap.compat_standard returned=0x00000000 error=0x0000001f
+heap.compat_lookaside returned=0x00000000 error=0x0000001f
+heap.compat_three returned=0x00000000 error=0x0000001f
+heap.compat_short returned=0x00000000 error=0x0000007a
+heap.terminate returned=0x00000001 error=0x000004d2
+heap.terminate_heap returned=0x00000001 error=0x000004d2
+heap.terminate_info returned=0x00000001 error=0x000004d2
+heap.optimize_null returned=0x00000000 error=0x00000057
+heap.kind_two returned=0x00000001 error=0x000004d2
+heap.kind_big returned=0x00000001 error=0x000004d2
+disable.exe returned=0x00000001 error=0x000004d2
+disable.kernel32 returned=0x00000001 error=0x000004d2
+disable.null returned=0x00000000 error=0x0000007e
+disable.bogus returned=0x00000000 error=0x0000007e
+sysmisc: end

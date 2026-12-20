@@ -2,7 +2,7 @@
 
 use crate::win::abi::{self, Guest};
 use super::*;
-use crate::win::callback::{After, Arg, Callback, Then};
+use crate::win::callback::{After, Arg, Callback, FlsDone, Then};
 
 /// 32 ビットのスレッドを始めるときの x87 の制御語: 全ての例外を隠し、53 ビットの精度、最も近い値への丸め。
 const THREAD_CONTROL: u16 = 0x027F;
@@ -237,7 +237,24 @@ impl Windows {
         self.notify(env, thread, reason, next, after)
     }
 
-    /// スレッドを `code` で終える。知らせる関数があれば DLL_THREAD_DETACH で呼んでから終わる。
+    /// スレッドを `code` で終える。FLS の後始末の関数を番号の順に呼び、知らせる関数があれば DLL_THREAD_DETACH で
+    /// 呼んでから終わる (Windows 実機の順、guest/flsexit.golden)。
+    ///
+    /// # 契約
+    /// - 前: `thread` は動いているスレッド @caller
+    /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
+    /// - 後: スレッドの FLS の欄を外す。後始末があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::thread_detach`] @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — FLS の欄を外した後で止まる
+    pub(crate) fn end_thread(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+        let pending = self.kernel32.fls.thread_ends(thread);
+        match super::kernel32::fls::cleanups(pending, FlsDone::Thread(code)) {
+            Some(reply) => Ok(reply),
+            None => self.thread_detach(env, thread, code),
+        }
+    }
+
+    /// FLS の後始末の後: 知らせる関数があれば DLL_THREAD_DETACH で呼んでからスレッドを `code` で終える。
     ///
     /// # 契約
     /// - 前: `thread` は動いているスレッド @caller
@@ -245,7 +262,7 @@ impl Windows {
     /// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 知らせる関数の表を読んだ後で、スレッドを終えられずに止まる
-    pub(crate) fn end_thread(&self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+    pub(crate) fn thread_detach(&self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.notices(env, TlsReason::ThreadDetach)?.is_empty() {
             env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);
@@ -253,23 +270,42 @@ impl Windows {
         self.notify(env, thread, TlsReason::ThreadDetach, 0, After::Exit(code))
     }
 
-    /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、DLL の初期化の関数と TLS の関数を
-    /// DLL_PROCESS_DETACH で呼び、`code` で終わる。
+    /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、呼んだスレッドの FLS の後始末の関数を番号の順に
+    /// 呼び、DLL の初期化の関数と TLS の関数を DLL_PROCESS_DETACH で呼び、`code` で終わる (guest/flsexit.golden)。
     ///
     /// # 契約
     /// - 拒む: 知らせる関数を読めない、またはスレッドかプロセスを終えられなければ `End`
-    /// - 後: 知らせる関数が無ければ `code` で終える。あれば他のスレッドを終わらせてから、DLL_PROCESS_DETACH で知らせ始める
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 他のスレッドを終わらせた後で止まる
-    /// - 順序: 他のスレッドを終わらせてから知らせる
-    pub(crate) fn exit_process(&self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
-        if self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
+    /// - 後: 後始末も知らせる関数も無ければ `code` で終える。あれば他のスレッドを終わらせてから、後始末を呼び始めるか [`Windows::process_detach`]
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 他のスレッドを終わらせた後で止まる
+    /// - 順序: 他のスレッドを終わらせ、FLS の後始末を呼び、知らせる
+    pub(crate) fn exit_process(&mut self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+        let pending = self.kernel32.fls.thread_ends(thread);
+        if pending.is_empty() && self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);
         }
         let others: Vec<ThreadId> = self.core.threads.keys().copied().filter(|other| *other != thread).collect();
         for other in others {
             env.kernel.terminate_thread(other, ExitCode::new(u64::from(code)))?;
+        }
+        match super::kernel32::fls::cleanups(pending, FlsDone::Process(code)) {
+            Some(reply) => Ok(reply),
+            None => self.process_detach(env, thread, code),
+        }
+    }
+
+    /// 他のスレッドを終わらせ FLS の後始末を呼んだ後: 知らせる関数があれば DLL_PROCESS_DETACH で呼んでから `code` で終わる。
+    ///
+    /// # 契約
+    /// - 拒む: 知らせる関数を読めない、またはプロセスを終えられなければ `End`
+    /// - 後: 知らせる関数が無ければ `code` で終える。あれば DLL_PROCESS_DETACH で知らせ始める @test(sake::guests flsexit::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 終える途中で止まる
+    pub(crate) fn process_detach(&self, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
+        if self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
+            env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
+            return Ok(Reply::Ended);
         }
         self.notify(env, thread, TlsReason::ProcessDetach, 0, After::Exit(code))
     }

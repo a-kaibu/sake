@@ -439,6 +439,7 @@ sake::dll dll::exports_are_read_by_name_ordinal_and_forward
 sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
+sake::exports every_table_function_is_exported_by_windows
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model

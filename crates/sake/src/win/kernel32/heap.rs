@@ -1,5 +1,5 @@
 //! ヒープ (kernel32 の `GetProcessHeap`・`HeapAlloc`・`HeapReAlloc`・`HeapSize`・`HeapFree`・`HeapCreate`・
-//! `HeapDestroy`)。
+//! `HeapDestroy`・`HeapSetInformation`)。
 //!
 //! ブロックの覚えはホストに置き、ゲストのメモリには中身だけを置く。領域は 1 MiB ずつ (それより
 //! 大きい要求はその大きさで) 取り、ブロックは 8 バイトの境に揃える (Windows 実機の 32 ビットの
@@ -19,7 +19,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::end::End;
@@ -29,7 +29,8 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 /// ヒープの関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 8] = [
+    api!(Kernel32, "HeapSetInformation", heap_set_information),
     api!(Kernel32, "GetProcessHeap", get_process_heap),
     api!(Kernel32, "HeapAlloc", heap_alloc),
     api!(Kernel32, "HeapReAlloc", heap_re_alloc),
@@ -512,4 +513,51 @@ fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (u32,)) -> Result<Repl
         needs::release(ctx, Va::new(region))?;
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// HeapCompatibilityInformation・HeapEnableTerminationOnCorruption・HeapOptimizeResources。
+const HEAP_COMPATIBILITY: u32 = 0;
+const HEAP_TERMINATION: u32 = 1;
+const HEAP_OPTIMIZE: u32 = 3;
+/// 低断片化ヒープ (HeapCompatibilityInformation の値で受け付ける唯一のもの)。
+const LOW_FRAGMENTATION: u32 = 2;
+
+/// ヒープの情報を置く。Windows 実機で測った答え (guest/sysmisc.golden の heap.*):
+/// HeapCompatibilityInformation は長さが 4 未満なら ERROR_INSUFFICIENT_BUFFER、値が 2 (低断片化) なら TRUE、
+/// 他の値は ERROR_GEN_FAILURE。値の置き場が読めなければアクセス違反の例外。HeapEnableTerminationOnCorruption は
+/// ヒープと値に関わらず TRUE。HeapOptimizeResources は値の置き場が NULL なら (ヒープに関わらず) ERROR_INVALID_PARAMETER。
+/// 他の種類は TRUE。sake のヒープは低断片化の切り替えで確保の答えを変えない。
+///
+/// # 契約
+/// - 拒む: HeapEnableTerminationOnCorruption・HeapOptimizeResources 以外で [`check`] の拒むヒープ、HeapOptimizeResources の NULL でない値の置き場 (Windows で測っていない) は `End`
+/// - 後: 上の答え。成功は最後のエラーを変えない @test(sake::guests sysmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn heap_set_information(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, kind, info, length): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "HeapSetInformation";
+    match kind {
+        HEAP_TERMINATION => return Ok(Reply::Return(TRUE)),
+        HEAP_OPTIMIZE => {
+            if info != 0 {
+                return Err(unsupported(API, Kernel32Case::HeapOptimizeWithInformation));
+            }
+            return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+        }
+        _ => {}
+    }
+    check(ctx, API, heap, 0)?;
+    match kind {
+        HEAP_COMPATIBILITY => {
+            if length < 4 {
+                return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
+            }
+            let at = ctx.at();
+            let value = match abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(info)).or_raise(at)? {
+                Ok(value) => value,
+                Err(reply) => return Ok(reply),
+            };
+            if value == LOW_FRAGMENTATION { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::GEN_FAILURE, FALSE) }
+        }
+        _ => Ok(Reply::Return(TRUE)),
+    }
 }

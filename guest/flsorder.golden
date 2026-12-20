@@ -1,0 +1,23 @@
+flsorder: start
+plain.a=0x00000001
+plain.b=0x00000002
+plain.after_free_a=0x00000003
+plain.after_free_all=0x00000001
+valued.a=0x00000001
+valued.b=0x00000002
+valued.after_free_a=0x00000003
+valued.next=0x00000004
+valued.after_free_all=0x00000001
+late.a=0x00000001
+late.b=0x00000002
+late.after_set_freed=0x00000003
+late.next=0x00000004
+late.after_clear_freed=0x00000005
+late.after_free_all=0x00000001
+three.a=0x00000001
+three.b=0x00000002
+three.c=0x00000003
+three.after_free_b=0x00000004
+three.after_free_a=0x00000005
+three.next=0x00000006
+flsorder: end

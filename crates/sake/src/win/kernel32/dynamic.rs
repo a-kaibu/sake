@@ -1,4 +1,5 @@
-//! 後からの読み込み (kernel32 の `LoadLibraryA`・`LoadLibraryExA`・`FreeLibrary`・`GetProcAddress`)。
+//! 後からの読み込み (kernel32 の `LoadLibraryA`・`LoadLibraryExA`・`FreeLibrary`・`GetProcAddress`・
+//! `DisableThreadLibraryCalls`)。
 //!
 //! 互換層が関数の表で作る DLL (ddraw など) はゲストのメモリに像が無いので、一つずつ 0 で埋めた
 //! 一ページを置いて、その先頭をモジュールのハンドルにする。import に書かれたか、`LoadLibraryA` で
@@ -29,7 +30,8 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 /// 後からの読み込みの関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
+    api!(Kernel32, "DisableThreadLibraryCalls", disable_thread_library_calls),
     api!(Kernel32, "LoadLibraryA", load_library_a),
     api!(Kernel32, "LoadLibraryExA", load_library_ex_a),
     api!(Kernel32, "FreeLibrary", free_library),
@@ -306,4 +308,29 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
     };
     let addr = needs::gate_address(ctx, target).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
     Ok(Reply::Return(addr))
+}
+
+/// DLL のスレッドの初めと終わりの知らせを止める。
+///
+/// # 契約
+/// - 拒む: TLS の関数を持つ実行ファイル (その知らせが止まるかを Windows で測っていない) は `Unsupported`、最後のエラーを書けなければ `End`
+/// - 後: 読み込んだゲストの DLL は以後 DLL_THREAD_ATTACH・DLL_THREAD_DETACH を知らせずに TRUE。実行ファイルと読み込んだ表の DLL は TRUE。どれでもないハンドル (NULL を含む) は MOD_NOT_FOUND で FALSE。成功は最後のエラーを変えない @test(sake::guests sysmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn disable_thread_library_calls(ctx: &mut Ctx<'_, '_, Kernel32>, (module,): (u32,)) -> Result<Reply, End> {
+    if module != 0 && module == ctx.core().image_base {
+        if ctx.core().tls.is_some() {
+            return Err(unsupported("DisableThreadLibraryCalls", Kernel32Case::ExeWithTlsCallbacks));
+        }
+        return Ok(Reply::Return(TRUE));
+    }
+    if let Some(loaded) = ctx.parts().1.modules.iter_mut().find(|loaded| loaded.base == module) {
+        loaded.thread_calls = false;
+        return Ok(Reply::Return(TRUE));
+    }
+    let loaded_table = needs::table_named(ctx, module).is_some_and(|stem| ctx.dll().table_modules.get(&stem).is_some_and(|table| table.imported || table.loads != 0));
+    if module != 0 && loaded_table {
+        return Ok(Reply::Return(TRUE));
+    }
+    ctx.fail(WinError::MOD_NOT_FOUND, FALSE)
 }

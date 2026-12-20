@@ -41,6 +41,7 @@ pub(super) mod profile;
 pub(super) mod seek;
 pub(super) mod semaphore;
 pub(super) mod slots;
+pub(in crate::win) mod fls;
 pub mod sync;
 pub(super) mod thread;
 pub(super) mod threading;
@@ -78,6 +79,8 @@ pub struct Kernel32 {
     pub(in crate::win) table_modules: dynamic::TableModules,
     /// `TlsAlloc` の番号。
     pub(in crate::win) slots: slots::Slots,
+    /// `FlsAlloc` の番号とスレッドごとの値。
+    pub(in crate::win) fls: fls::Fls,
     /// 実行ファイルのパスとコマンド行。
     pub(in crate::win) process_text: process::Process,
     /// 環境変数。
@@ -115,6 +118,7 @@ impl Kernel32 {
             mutexes: mutex::Mutexes::default(),
             table_modules: dynamic::TableModules::new(),
             slots: slots::Slots::default(),
+            fls: fls::Fls::default(),
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
             console: console::Console::default(),
@@ -137,7 +141,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 42] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 43] = [
     &affinity::APIS,
     &atoms::APIS,
     &clock::APIS,
@@ -175,6 +179,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 42] = [
     &seh::unwind::APIS,
     &semaphore::APIS,
     &slots::APIS,
+    &fls::APIS,
     &sync::APIS,
     &thread::APIS,
     &threading::APIS,

@@ -113,6 +113,13 @@ pub enum Then {
         /// 呼び終えた後。
         after: After,
     },
+    /// FLS の後始末の関数を順に呼ぶ ([`crate::win::kernel32::fls`])。
+    Fls {
+        /// 残りの関数と値。
+        pending: Vec<(u32, u32)>,
+        /// 呼び終えた後。
+        done: FlsDone,
+    },
     /// DestroyWindow の続き。
     Destroy {
         /// 壊しているウィンドウ。
@@ -122,6 +129,17 @@ pub enum Then {
         /// 壊し終えたときの関数の結果 (DestroyWindow は TRUE、WM_CLOSE の既定の処理は 0)。
         done: u32,
     },
+}
+
+/// FLS の後始末を呼び終えた後。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlsDone {
+    /// 関数 (`FlsFree`) の結果としてこの値を返す。
+    Return(u32),
+    /// スレッドの終わりの続き (DLL_THREAD_DETACH を知らせてこの終了コードで終える)。
+    Thread(u32),
+    /// プロセスの終わりの続き (DLL_PROCESS_DETACH を知らせてこの終了コードで終える)。
+    Process(u32),
 }
 
 /// 知らせ終えた後。
