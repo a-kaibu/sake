@@ -110,6 +110,9 @@ static void class_info(const char *name) {
         put_value(" menu", (DWORD)info.menu_name);
         put_value(" riched32", (DWORD)(info.instance == riched));
         put_value(" riched20", (DWORD)(info.instance == GetModuleHandleA("riched20.dll")));
+        put_value(" instance", (DWORD)(info.instance == NULL));
+        put_value(" small_icon", (DWORD)info.small_icon);
+        put_value(" name", (DWORD)(info.class_name == name));
     }
     put("\r\n");
 }
