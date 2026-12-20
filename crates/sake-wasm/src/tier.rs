@@ -29,13 +29,16 @@ use crate::body::Body;
 use crate::compiler::Passes;
 use crate::head::Head;
 use crate::emit::at;
+use layout::Layout;
 
 pub(crate) use crate::ops::{bin, operands, widen};
 
 mod effect;
 mod entry;
 mod lazy;
+mod layout;
 mod round;
+mod x87;
 mod xmm;
 
 /// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64)、2 から周の入口の
@@ -117,6 +120,8 @@ struct Tier<'a> {
     vec_known: [Option<sake_cpu::ieee::Size>; 8],
     /// XMM ごとに、v128 の写しが半分の局所変数より新しいか (ビット xmm。vec_valid に含まれる)。
     vec_stale: u8,
+    /// x87 の翻訳の途中の状態 ([`x87`])。
+    x87: x87::State,
 }
 
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
@@ -368,6 +373,7 @@ impl Tier<'_> {
     /// - 変える: self
     fn exit(&mut self, step: Option<Step>, steps: u32, code: Code) {
         self.flush_halves();
+        self.x87_flush(step);
         if step.is_none() {
             for (index, offset) in REG_SLOTS {
                 if !self.kept(index) {
@@ -635,6 +641,9 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
         Some(Node::Select(_, a, b)) => !(other(a) && other(b)),
         Some(Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Wide(..)) | None => true,
     };
+    // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。
+    let x87_plan = x87::plan(block, loops);
+    let loops = x87_plan.loopable;
     // 読み書きが二つ以上か、読み書きのある周を繰り返しうるなら、表の先頭と領域の先頭を入口で一度だけ読む
     // (繰り返さない一つの読み書きなら読む回数は同じ)。
     let bases = if block.effects.len() >= 2 || (loops && !block.effects.is_empty()) {
@@ -646,15 +655,9 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
     let mut order: Vec<usize> = (0..block.nodes.len()).filter(|at| main.get(*at).copied().unwrap_or(false)).collect();
     order.sort_by_key(|at| times.get(*at).copied().unwrap_or(u32::MAX));
     let code = Body::with_capacity(block.nodes.len().saturating_mul(16));
-    let has_floats = block.effects.iter().any(|effect| matches!(effect, sake_ssa::ir::Effect::Float(_)));
-    let i32_locals = values.saturating_add(6).saturating_add(FIRST_VALUE.saturating_sub(ENTRY)).saturating_add(u32::from(has_floats));
-    let floats = ENTRY.saturating_add(i32_locals);
-    let fast_mxcsr = floats.saturating_sub(1);
-    let float_count = if has_floats { crate::emit::FLOAT_LOCALS.saturating_mul(2) } else { 0 };
-    let plan = xmm::plan(block, floats.saturating_add(float_count));
-    let halves = plan.count;
+    let Layout { has_floats, i32_locals, floats, fast_mxcsr, xmm: plan, x87: x87_locals, x87_wides, x87_reals } = Layout::new(block, values, &x87_plan);
     let mut tier =
-        Tier { block, compact_exits, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases, floats, fast_mxcsr, xmm: plan, xmm_dirty: 0, xmm_known: [None; xmm::HALVES], xmm_i32_origin: 0, mxcsr_checked: false, vec_valid: 0, vec_known: [None; 8], vec_stale: 0 };
+        Tier { block, compact_exits, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases, floats, fast_mxcsr, xmm: plan, xmm_dirty: 0, xmm_known: [None; xmm::HALVES], xmm_i32_origin: 0, mxcsr_checked: false, vec_valid: 0, vec_known: [None; 8], vec_stale: 0, x87: x87::State::new(x87_plan, x87_locals) };
     // 周を繰り返さないブロックでは、記憶のレジスタはどの抜け道でも入口の値なので、入口の値のままの欄は書かない。
     for ((index, _), value) in REG_SLOTS.into_iter().zip(last.after.regs) {
         let kept = !loops || tier.entry_value(index, value);
@@ -684,6 +687,9 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
     crate::fast::load_bases(&mut tier.code, bases);
     if has_floats {
         tier.load_fast_mxcsr();
+    }
+    if x87_plan.any {
+        tier.x87_entry();
     }
     // 周を繰り返すなら、どの抜け道でも前の周が書いた半分を書き戻す。
     if loops {
@@ -720,5 +726,5 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);
-    Some(crate::emit::wrap_with(head, &tier.code, i32_locals, has_floats, (halves, tier.xmm.vector_count)))
+    Some(crate::emit::wrap_with(head, &tier.code, i32_locals, has_floats, (tier.xmm.count, tier.xmm.vector_count), (x87_wides, x87_reals)))
 }

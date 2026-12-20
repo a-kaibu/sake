@@ -41,7 +41,7 @@ impl<E, M> Translator<E, M> {
     ///
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
-    /// - 後: 上限に届くなら先に空にし、`batch` を一つの module にまとめて一度だけ読み込み、それぞれのブロックを置く。先頭を置けなければ `false`。どれかが XMM を触るなら、以後の呼び出しは XMM と MXCSR も写す @test(warm_entries_are_loaded_in_one_module)
+    /// - 後: 上限に届くなら先に空にし、`batch` を一つの module にまとめて一度だけ読み込み、それぞれのブロックを置く。先頭を置けなければ `false`。どれかが XMM を触るなら、以後の呼び出しは XMM と MXCSR も写す。x87 を触るなら、以後の呼び出しは x87 の状態も写す @test(warm_entries_are_loaded_in_one_module)
     /// - 変える: bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.engine, self.hand, self.stats, self.sync
     /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.engine, self.hand, self.stats, self.sync — 上限で空にした置き場と実行器の失敗の理由
     pub(super) fn load<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, batch: impl IntoIterator<Item = (Block, Tier)>, gate: Option<Gate>, meter: &mut R) -> Result<bool, Broken<E::Error>>
@@ -52,8 +52,8 @@ impl<E, M> Translator<E, M> {
         let wasm: Vec<&[u8]> = batch.iter().map(|(block, _)| block.wasm.as_slice()).collect();
         let Some(packed) = crate::batch::Batch::of(&wasm) else { return Ok(false) };
         self.make_room(bus, packed.bytes().len(), meter);
-        if batch.iter().any(|(block, _)| block.simd) {
-            self.sync = crate::abi::Sync::Simd;
+        for (block, _) in &batch {
+            self.sync = self.sync.with(block.sync);
         }
         let open = meter.enter(Frame::Phase(Phase::Instantiate));
         let modules = self.engine.instantiate(&packed);

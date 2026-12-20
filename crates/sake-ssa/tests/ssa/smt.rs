@@ -37,11 +37,16 @@ fn simplify_is_equivalent_on_random_blocks() {
 /// SSE の命令の列のブロックで、簡約の前後は同値であり、重複ロードの削減の前後は同じ結果になる。
 #[test]
 fn simplify_and_dedupe_are_equivalent_on_sse_blocks() {
+    rewrites_hold(0..100, |seed| sse_case(seed.wrapping_add(50_000), 1usize.wrapping_add(usize::try_from(seed % 10).unwrap())).ram);
+}
+
+/// 種 `seeds` の命令の列 (`ram_of` の命令の領域) を持ち上げたブロックで、簡約の前後は同値であり、重複ロードの削減の
+/// 前後は同じ結果になる。
+pub(super) fn rewrites_hold(seeds: core::ops::Range<u64>, ram_of: impl Fn(u64) -> super::harness::Ram) {
     let mut simplified = Vec::new();
     let mut deduped = Vec::new();
-    for seed in 0..100u64 {
-        let case = sse_case(seed.wrapping_add(50_000), 1usize.wrapping_add(usize::try_from(seed % 10).unwrap()));
-        let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
+    for seed in seeds {
+        let block = lift(&mut ram_of(seed), CODE, None, BlockLimit::MAX);
         let simple = simplify(&block);
         deduped.push((format!("種 {seed}"), simple.clone(), dedupe_loads(&simple)));
         simplified.push((format!("種 {seed}"), block, simple));
@@ -140,7 +145,7 @@ fn wrong_sse_transformations_are_found(seeds: core::ops::Range<u64>) {
 
 /// 種 `seeds` ごとに `block_of` のブロックを作り、同じブロックどうしは同じ結果 (unsat)、`mutate` が `found` へ渡す
 /// 崩したブロックは違う結果 (sat) になることを z3 で確かめ、現れた崩し方を返す。
-fn wrong_transformations_are_found(seeds: core::ops::Range<u64>, block_of: impl Fn(u64) -> Block, mutate: impl Fn(&Block, &mut dyn FnMut(&'static str, Block))) -> std::collections::BTreeSet<&'static str> {
+pub(super) fn wrong_transformations_are_found(seeds: core::ops::Range<u64>, block_of: impl Fn(u64) -> Block, mutate: impl Fn(&Block, &mut dyn FnMut(&'static str, Block))) -> std::collections::BTreeSet<&'static str> {
     let mut queries = Vec::new();
     let mut expected = Vec::new();
     let mut kinds = std::collections::BTreeSet::new();

@@ -39,7 +39,6 @@ crates/sake-ssa/src/dedupe.rs	7
 crates/sake-ssa/src/eval.rs	1
 crates/sake-ssa/src/ir.rs	2
 crates/sake-ssa/src/lift.rs	2
-crates/sake-ssa/src/lift/sse.rs	1
 crates/sake-ssa/src/simplify.rs	4
 crates/sake-ssa/src/simplify/tests.rs	2
 crates/sake-ssa/src/smt.rs	1
