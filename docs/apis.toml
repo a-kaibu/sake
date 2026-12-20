@@ -7061,3 +7061,31 @@ unsupported = [
     "DsoundCase::NotSoundBuffer",
 ]
 verified = ["dsound.golden: setpos0-hr, setpos-outside, jump-setpos, jump-wait, back-setpos, back-wait2"]
+
+[[api]]
+module = "kernel32"
+name = "GetSystemDefaultLCID"
+contract = "システムの既定のロケール (sake は英語 (米国) 0x0409) を返す。最後のエラーは変えない。"
+unsupported = []
+verified = ["lcdump.golden: system_lcid, system_lcid.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetStartupInfoW"
+contract = "GetStartupInfoA と同じ欄 (cb 0x44、標準ハンドルの印 0x100 と標準ハンドル) を書き、lpDesktop と lpTitle は A 版の文字列を UTF-16 に広げた、A 版とは別の文字列を指す。最後のエラーは変えない。"
+unsupported = []
+verified = ["modules.golden: startupw.error, startupw.cb, startupw.desktop_widened, startupw.title_widened, startupw.desktop_apart, startupw.std_handles, startupw.output, startupw.layout"]
+
+[[api]]
+module = "kernel32"
+name = "InitializeCriticalSectionAndSpinCount"
+contract = "InitializeCriticalSection と同じ形に初めて TRUE を返す。SpinCount の欄は回数の下位 24 ビット、それが 0 なら既定の 0x020007D0 (上位 8 ビットの印は捨てる)。最後のエラーは変えない。"
+unsupported = []
+verified = ["spincount.golden: spin.0x00000000, spin.0x00000001, spin.0x00ffffff, spin.0x01000000, spin.0x02000fa0, spin.0x80000fa0, spin.0xffffffff"]
+
+[[api]]
+module = "kernel32"
+name = "IsProcessorFeaturePresent"
+contract = "sake-cpu の CPUID の表から機能の番号ごとに決まった規則で 0 か 1 を返す (9・12・23 は常に 1、DAZ の 11 は常に 0、他は CPUID の該当ビットと XSAVE/AVX の組み立て)。64 以上は 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["cpufeature.golden: pf.0x00000000, pf.0x00000002, pf.0x00000009, pf.0x0000000a, pf.0x0000000b, pf.0x0000000c, pf.0x00000016, pf.0x00000017, pf.0x0000003c, pf.0x00000040"]

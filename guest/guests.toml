@@ -1433,3 +1433,9 @@ name = "floatlib"
 about = "浮動小数点数の小さな関数 (msvcrt の floor・ceil・ldexp・frexp・_ftol・_CIpow・_adjust_fdiv) を確かめるゲスト (`guest/floatlib.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadbitmap"
+about = "資源のビットマップを読むゲスト (`guest/loadbitmap.c`、資源は `guest/loadbitmap.rc` と `guest/loadbitmap/`)。"
+golden = true
+codepage = 1252

@@ -128,3 +128,4 @@ DrawMenuBar@4
     IntersectRect@12
     SubtractRect@12
     EqualRect@8
+LoadBitmapA@8

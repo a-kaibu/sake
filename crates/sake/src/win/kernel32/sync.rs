@@ -15,12 +15,13 @@ use crate::win::{Pending, Reply, access_violation, state};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
 use kome::Resource;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, FromArg};
 use crate::win::kernel32::Kernel32;
 
 /// クリティカルセクションの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(Kernel32, "InitializeCriticalSection", initialize_critical_section),
+    api!(Kernel32, "InitializeCriticalSectionAndSpinCount", initialize_critical_section_and_spin_count),
     api!(Kernel32, "DeleteCriticalSection", delete_critical_section),
     api!(Kernel32, "EnterCriticalSection", enter_critical_section),
     api!(Kernel32, "TryEnterCriticalSection", try_enter_critical_section),
@@ -43,6 +44,31 @@ const NO_DEBUG_INFO: u32 = 0xFFFF_FFFF;
 const CONTENDED: u32 = 0xFFFF_FFFF;
 /// 回る回数の欄 (既定の初期化が置く、回る回数を動的に決める印と回数)。
 const DEFAULT_SPIN: u32 = 0x0200_07D0;
+
+/// クリティカルセクションの SpinCount の欄に置く値。引数から作るときは [`given_spin`] で決める。
+#[derive(Clone, Copy)]
+pub(super) struct Spin(u32);
+
+impl FromArg for Spin {
+    /// 篩型で絞らない: 渡す回数はゲストの値で、u32 の全ての値をとる
+    #[flux_rs::sig(fn(u32) -> Spin)]
+    fn from_arg(raw: u32) -> Self {
+        Spin(given_spin(raw))
+    }
+}
+/// 回る回数を渡す初期化が欄に残す、渡した回数のビット (上位の 8 ビットは印の場所で、渡した値からは落とす。
+/// 落とした後が 0 なら既定の初期化と同じ印と回数。guest/spincount.golden)。
+const SPIN_BITS: u32 = 0x00FF_FFFF;
+
+/// 回る回数を渡す初期化が SpinCount に置く値。
+///
+/// # 契約
+/// - 後: `spin` の下位 24 ビット。それが 0 なら既定の印と回数 (どちらも 0 でない) @test(sake::guests spincount::the_default_host_matches_windows)
+#[flux_rs::sig(fn(u32) -> u32{v: v != 0})]
+const fn given_spin(spin: u32) -> u32 {
+    let given = spin & SPIN_BITS;
+    if given == 0 { DEFAULT_SPIN } else { given }
+}
 
 /// LockCount の下位 2 ビット: 0 ビット目が 1 なら持ち主が無く、1 ビット目が 1 なら起こした
 /// スレッドが無い。残りのビットは待つスレッドの数の 1 の補数を 4 倍した値。
@@ -122,21 +148,42 @@ fn unknown(api: &'static str) -> End {
 /// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
 fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
+    Ok(initialize(ctx, "InitializeCriticalSection", Va::new(cs), Spin(DEFAULT_SPIN))?.unwrap_or(Reply::Return(0)))
+}
+
+/// # 契約
+/// - 拒む: 初期化済み、または起こす合図を作れなければ `End`
+/// - 後: InitializeCriticalSection と同じ欄で、SpinCount は渡した回数の下位 24 ビット (0 なら既定の印と回数)。TRUE を返し、最後のエラーは変えない。書けなければ access violation @test(sake::guests spincount::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
+/// - 順序: ゲストの欄を書いてから状態を作る
+fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin): (Va, Spin)) -> Result<Reply, End> {
+    Ok(initialize(ctx, "InitializeCriticalSectionAndSpinCount", cs, spin)?.unwrap_or(Reply::Return(TRUE)))
+}
+
+/// 欄を初期化して状態を作る (二つの初期化の共通)。
+///
+/// # 契約
+/// - 拒む: 初期化済み、または起こす合図を作れなければ `End`
+/// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount は `spin`)、起こす合図と状態を作って `None`。書けなければ access violation の答え
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
+/// - 順序: ゲストの欄を書いてから状態を作る
+fn initialize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: Va, Spin(spin): Spin) -> Result<Option<Reply>, End> {
     let process = ctx.process();
     let at = ctx.at();
-    const API: &str = "InitializeCriticalSection";
+    let cs = base.get();
     if ctx.dll().sections.contains_key(&cs) {
-        return Err(unsupported(API, Kernel32Case::ReinitializeCriticalSection));
+        return Err(unsupported(api, Kernel32Case::ReinitializeCriticalSection));
     }
     let mut image = [0u8; SECTION_LEN];
-    for (offset, value) in [(DEBUG_INFO, NO_DEBUG_INFO), (LOCK_COUNT, 0xFFFF_FFFF), (LOCK_SEMAPHORE, 0), (SPIN_COUNT, DEFAULT_SPIN)] {
+    for (offset, value) in [(DEBUG_INFO, NO_DEBUG_INFO), (LOCK_COUNT, 0xFFFF_FFFF), (LOCK_SEMAPHORE, 0), (SPIN_COUNT, spin)] {
         let start = usize::try_from(offset).map_err(|_| state("欄の位置"))?;
         let end = start.checked_add(4).ok_or(state("欄の位置"))?;
         image.get_mut(start..end).ok_or(state("欄の位置"))?.copy_from_slice(&value.to_le_bytes());
     }
-    let base = Va::new(cs);
     if let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), base, &image).or_fault()? {
-        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+        return Ok(Some(Reply::Raise(access_violation(at.eip, fault))));
     }
     let spec = SignalSpec::new(SignalMode::Consume, 1);
     let wake = match or_limit(ctx.env().kernel.create_object(process, spec))? {
@@ -144,7 +191,7 @@ fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -
         Err(resource) => return Err(End::Limit(resource)),
     };
     ctx.dll_mut().sections.insert(cs, Section { owner: None, recursion: 0, waiters: 0, woken: false, contended: false, wake });
-    Ok(Reply::Return(0))
+    Ok(None)
 }
 
 /// # 契約

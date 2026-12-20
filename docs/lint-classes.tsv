@@ -21,6 +21,7 @@ codepage-measured	意味
 com-vtables	意味	
 compat-titles	意味	
 contracts	方針	全ての関数に契約
+crt-extended	意味	
 crt-ledger	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める

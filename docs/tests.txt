@@ -488,6 +488,8 @@ sake::guests audio::any_working_host_matches_windows
 sake::guests audio::the_default_host_matches_windows
 sake::guests calendar::any_working_host_matches_windows
 sake::guests calendar::the_default_host_matches_windows
+sake::guests calinfo::any_working_host_matches_windows
+sake::guests calinfo::the_default_host_matches_windows
 sake::guests capture::any_working_host_matches_windows
 sake::guests capture::the_default_host_matches_windows
 sake::guests casemap::any_working_host_matches_windows
@@ -505,6 +507,8 @@ sake::guests compcheck::the_default_host_matches_windows
 sake::guests compute::any_working_host_matches_windows
 sake::guests compute::the_default_host_matches_windows
 sake::guests cp932::the_default_host_matches_windows
+sake::guests cpufeature::any_working_host_matches_windows
+sake::guests cpufeature::the_default_host_matches_windows
 sake::guests createerr::any_working_host_matches_windows
 sake::guests createerr::the_default_host_matches_windows
 sake::guests createfont::any_working_host_matches_windows
@@ -648,6 +652,8 @@ sake::guests findfile::any_working_host_matches_windows
 sake::guests findfile::the_default_host_matches_windows
 sake::guests findres::any_working_host_matches_windows
 sake::guests findres::the_default_host_matches_windows
+sake::guests floatlib::any_working_host_matches_windows
+sake::guests floatlib::the_default_host_matches_windows
 sake::guests folders::any_working_host_matches_windows
 sake::guests folders::the_default_host_matches_windows
 sake::guests fontenum::any_working_host_matches_windows
@@ -760,6 +766,8 @@ sake::guests krkrpaths::any_working_host_matches_windows
 sake::guests krkrpaths::the_default_host_matches_windows
 sake::guests lcdump::any_working_host_matches_windows
 sake::guests lcdump::the_default_host_matches_windows
+sake::guests loadbitmap::any_working_host_matches_windows
+sake::guests loadbitmap::the_default_host_matches_windows
 sake::guests loadex::any_working_host_matches_windows
 sake::guests loadex::the_default_host_matches_windows
 sake::guests loadstr::any_working_host_matches_windows
@@ -906,6 +914,8 @@ sake::guests spifirst::any_working_host_matches_windows
 sake::guests spifirst::the_default_host_matches_windows
 sake::guests spikrkr::any_working_host_matches_windows
 sake::guests spikrkr::the_default_host_matches_windows
+sake::guests spincount::any_working_host_matches_windows
+sake::guests spincount::the_default_host_matches_windows
 sake::guests sse::any_working_host_matches_windows
 sake::guests sse::the_default_host_matches_windows
 sake::guests stdio::any_working_host_matches_windows

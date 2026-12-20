@@ -17,7 +17,7 @@ mod execute;
 mod ops;
 pub(crate) mod x87;
 mod sse;
-mod cpuid;
+pub mod cpuid;
 
 /// メモリへのアクセスの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

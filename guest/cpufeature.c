@@ -7,11 +7,12 @@
  * 番号) は値そのものを書く。CPUID から決める規則:
  * - 2 CX8 (番号 1 の EDX 8)・3 MMX (EDX 23)・6 SSE (EDX 25)・8 TSC (EDX 4)・10 SSE2 (EDX 26)
  * - 7 3DNow! (番号 0x80000001 の EDX 31。拡張の最大の番号が足りなければ 0)・32 RDTSCP (同じ EDX 27)
- * - 11 DAZ (FXSAVE の MXCSR_MASK のビット 6。MXCSR_MASK が 0 なら 0xFFBF とみなす)
  * - 13 SSE3 (番号 1 の ECX 0)・14 CMPXCHG16B (ECX 13)・36 SSSE3 (ECX 9)・37 SSE4.1 (ECX 19)・38 SSE4.2 (ECX 20)・
  *   28 RDRAND (ECX 30)・17 XSAVE (ECX 26 と OSXSAVE の ECX 27)・39 AVX (OSXSAVE と ECX 28 と XCR0 の 6 のビット)
  * - 40 AVX2 (番号 7 の EBX 5 と AVX)・41 AVX512F (EBX 16 と OSXSAVE と XCR0 の 0xE6)・42 ERMS (EBX 9)・
- *   33 RDPID (番号 7 の ECX 22)。番号 7 は最大の番号が 7 以上のときだけ読む
+ *   33 RDPID (番号 7 の ECX 22)・22 RDWRFSGSBASE (番号 7 の EBX 0)・60 BMI2 (番号 7 の EBX 8)。番号 7 は最大の番号が
+ *   7 以上のときだけ読む
+ * 11 (DAZ) は CPU が DAZ を持っても (FXSAVE の MXCSR_MASK のビット 6) 実機は 0 を返したので、値そのものを書く。
  * 32 ビットのプロセスでは 15 (64 ビットの CMPXCHG128) は 0 とみなす。
  */
 #include "out.h"
@@ -33,14 +34,12 @@ static void cpuid(DWORD leaf, DWORD regs[4]) {
     regs[3] = d;
 }
 
-static unsigned char image[512] __attribute__((aligned(16)));
-
 /* CPUID から決めた答え (番号が CPU に結びつかなければ 2)。 */
 static DWORD derived[64];
 
 static void derive(void) {
     DWORD zero[4], one[4], seven[4] = {0, 0, 0, 0}, ext0[4], ext1[4] = {0, 0, 0, 0};
-    DWORD xcr0 = 0, mask, osxsave, avx;
+    DWORD xcr0 = 0, osxsave, avx;
     int i;
     for (i = 0; i < 64; i++) {
         derived[i] = 2;
@@ -59,11 +58,6 @@ static void derive(void) {
         DWORD high;
         __asm__ volatile("xgetbv" : "=a"(xcr0), "=d"(high) : "c"(0));
     }
-    __asm__ volatile("fxsave %0" : "=m"(image) : : "memory");
-    mask = *(DWORD *)(image + 28);
-    if (mask == 0) {
-        mask = 0xFFBFu;
-    }
     avx = osxsave && bit(one[2], 28) && (xcr0 & 6u) == 6u;
     derived[2] = bit(one[3], 8);
     derived[3] = bit(one[3], 23);
@@ -71,11 +65,11 @@ static void derive(void) {
     derived[7] = bit(ext1[3], 31);
     derived[8] = bit(one[3], 4);
     derived[10] = bit(one[3], 26);
-    derived[11] = bit(mask, 6);
     derived[13] = bit(one[2], 0);
     derived[14] = bit(one[2], 13);
     derived[15] = 0;
     derived[17] = bit(one[2], 26) && osxsave;
+    derived[22] = bit(seven[1], 0);
     derived[28] = bit(one[2], 30);
     derived[32] = bit(ext1[3], 27);
     derived[33] = bit(seven[2], 22);
@@ -86,6 +80,7 @@ static void derive(void) {
     derived[40] = avx && bit(seven[1], 5);
     derived[41] = osxsave && bit(seven[1], 16) && (xcr0 & 0xE6u) == 0xE6u;
     derived[42] = bit(seven[1], 9);
+    derived[60] = bit(seven[1], 8);
 }
 
 static void query(const char *name, DWORD feature) {

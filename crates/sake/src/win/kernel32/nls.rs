@@ -20,10 +20,11 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 地域の情報の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(Kernel32, "GetLocaleInfoA", get_locale_info_a),
     api!(Kernel32, "GetThreadLocale", default_lcid),
     api!(Kernel32, "GetUserDefaultLCID", default_lcid),
+    api!(Kernel32, "GetSystemDefaultLCID", default_lcid),
     api!(Kernel32, "GetSystemDefaultLangID", get_system_default_lang_id),
 ];
 
@@ -53,7 +54,8 @@ const fn default_locale(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
     }
 }
 
-/// `GetThreadLocale` と `GetUserDefaultLCID` (スレッドの地域は変えられないので利用者の既定と同じ)。
+/// `GetThreadLocale`・`GetUserDefaultLCID`・`GetSystemDefaultLCID` (スレッドの地域は変えられず、利用者とシステムの既定は
+/// 実行の設定の一つの地域なので、どれも同じ)。
 ///
 /// # 契約
 /// - 拒む: なし

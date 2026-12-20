@@ -1,5 +1,5 @@
 //! プロセスの名前とコマンド行と起動の情報 (kernel32 の `GetCommandLineA`・`GetModuleFileNameA`・
-//! `GetStartupInfoA`) と、プロセスの番号・終わり・エラーの表示の方法 (`GetCurrentProcessId`・
+//! `GetStartupInfoA`・`GetStartupInfoW`) と、プロセスの番号・終わり・エラーの表示の方法 (`GetCurrentProcessId`・
 //! `GetCurrentProcess`・`ExitProcess`・`SetErrorMode`)。
 //!
 //! 実行ファイルは記憶域の根に置いたことにする: パスは `C:\<名前>`、コマンド行は `"C:\<名前>"` に
@@ -26,10 +26,11 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 /// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
     api!(Kernel32, "GetCommandLineA", get_command_line_a),
     api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
     api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
+    api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
     api!(Kernel32, "SetHandleCount", set_handle_count),
     api!(Kernel32, "GetCurrentProcessId", get_current_process_id),
     api!(Kernel32, "GetCurrentProcess", get_current_process),
@@ -56,6 +57,9 @@ pub(in crate::win) struct Process {
     /// ゲストのメモリに置いたデスクトップの名前と題 (どちらも 0 で終わる)。
     desktop: u32,
     title: u32,
+    /// 同じ名前と題の UTF-16 (どちらも 0 の語で終わる。GetStartupInfoW が渡す、A 版とは別の場所)。
+    desktop_wide: u32,
+    title_wide: u32,
 }
 
 impl Windows {
@@ -81,6 +85,19 @@ impl Windows {
         let title_at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
         text.extend_from_slice(&exe_ansi);
         text.push(0);
+        // UTF-16 の名前と題は 2 バイトの境に揃えて続ける。
+        if text.len() % 2 != 0 {
+            text.push(0);
+        }
+        let wide_at = |text: &mut Vec<u8>, units: &mut dyn Iterator<Item = u16>| -> Result<u32, End> {
+            let at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
+            for unit in units.chain(core::iter::once(0)) {
+                text.extend_from_slice(&unit.to_le_bytes());
+            }
+            Ok(at)
+        };
+        let desktop_wide_at = wide_at(&mut text, &mut DESKTOP.iter().map(|&byte| u16::from(byte)))?;
+        let title_wide_at = wide_at(&mut text, &mut exe_path.encode_utf16())?;
         let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
             Ok(block) => block,
@@ -88,7 +105,7 @@ impl Windows {
         };
         abi::write_bytes(self.core.process, env, block, &text).or_fault()?.map_err(|_| state("コマンド行を書けない"))?;
         let at = |offset: u32| block.get().checked_add(offset).ok_or(state("コマンド行の位置"));
-        self.kernel32.process_text = Process { exe_path, exe_ansi, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)? };
+        self.kernel32.process_text = Process { exe_path, exe_ansi, command_line: block.get(), desktop: at(desktop_at)?, title: at(title_at)?, desktop_wide: at(desktop_wide_at)?, title_wide: at(title_wide_at)? };
         Ok(Ok(()))
     }
 
@@ -161,13 +178,37 @@ fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Result<Reply, End> {
+    let names = (Va::new(ctx.dll().process_text.desktop), Va::new(ctx.dll().process_text.title));
+    write_startup_info(ctx, Va::new(info), names)
+}
+
+/// 起動の情報を UTF-16 の名前で書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ例外
+/// - 後: GetStartupInfoA と同じ欄で、lpDesktop と lpTitle は同じ名前とパスの UTF-16 (A 版と別の場所) @test(sake::guests modules::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Reply, End> {
+    let names = (Va::new(ctx.dll().process_text.desktop_wide), Va::new(ctx.dll().process_text.title_wide));
+    write_startup_info(ctx, info, names)
+}
+
+/// STARTUPINFOA と STARTUPINFOW の共通の形 (名前の指し先だけが違う) を書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ例外
+/// - 後: cb は 68、lpDesktop と lpTitle は `names`、dwFlags は STARTF_USESTDHANDLES、標準のハンドルは `GetStdHandle` と同じ、他は 0
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title): (Va, Va)) -> Result<Reply, End> {
     let at = ctx.at();
     let [input, output, error] = ctx.dll().std_handles;
     let words: [u32; 17] = [
         STARTUP_INFO_LEN,
         0,
-        ctx.dll().process_text.desktop,
-        ctx.dll().process_text.title,
+        desktop.get(),
+        title.get(),
         0,
         0,
         0,
@@ -184,7 +225,7 @@ fn get_startup_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (u32,)) -> Resul
         error.0,
     ];
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(info), &bytes).or_raise(at)? {
+    if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), info, &bytes).or_raise(at)? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))

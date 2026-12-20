@@ -172,3 +172,30 @@ pub(crate) const RULE: Rule = Rule {
     check: crt_ledger,
     breaks: &[new_export, dropped_row, stale_line, not_built, unknown_stop],
 };
+
+/// C のランタイムの C のソースは `long double` を書かない。i686-pc-windows-msvc の clang では `long double` が
+/// double と同じ 64 ビットで、80 ビットの途中の値を持たせたつもりでも引数や戻り値で黙って double へ丸まる
+/// (ldexp と pow の非正規化数の切り捨てが効かなかった)。80 ビットの値は math.c の `extended_bits` に置く。
+fn crt_extended(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under(CRT_DIR, ".c") {
+        for (at, line) in text.lines().enumerate() {
+            if line.contains("long double") {
+                report.add(path, at.saturating_add(1), "long double はこの対象で 64 ビット (80 ビットの値は extended_bits に置く)");
+            }
+        }
+    }
+}
+
+/// 80 ビットのつもりで long double を書く。
+pub(crate) fn long_double(repo: &mut Repo) {
+    repo.edit("guest/crt/msvcrt/math.c", |text| text.replacen("    extended_bits wide;\n", "    long double wide;\n", 1));
+}
+
+/// 規則。
+pub(crate) const EXTENDED_RULE: Rule = Rule {
+    id: "crt-extended",
+    kind: crate::Kind::Structure,
+    about: "ゲストの C のランタイムは long double (この対象では 64 ビット) を書かず、x87 の 80 ビットの値は extended_bits に置く",
+    check: crt_extended,
+    breaks: &[long_double],
+};
