@@ -135,3 +135,4 @@ AppendMenuA@16
 LoadBitmapA@8
 wsprintfA
 FindWindowA@8
+GetDesktopWindow@0

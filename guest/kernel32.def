@@ -193,3 +193,6 @@ GetUserDefaultLocaleName@8
 IsValidCodePage@4
 IsValidLocale@8
 GetTempFileNameA@16
+OpenSemaphoreA@12
+CreateMutexW@12
+OpenMutexW@12

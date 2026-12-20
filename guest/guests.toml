@@ -1644,6 +1644,72 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "devshare"
+about = "デバイスの名前空間のデバッガを探す名前を FILE_SHARE_READ で開く (CreateFileA)を確かめるゲスト (`guest/devshare.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "tmpattr"
+about = "FILE_ATTRIBUTE_TEMPORARY で作るファイルの属性 (CreateFileA・GetFileAttributesA)を確かめるゲスト (`guest/tmpattr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "semname"
+about = "名前つきのセマフォ (CreateSemaphoreA・OpenSemaphoreA・ReleaseSemaphore)を確かめるゲスト (`guest/semname.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "mutexw"
+about = "名前つきのミューテックスの UTF-16 版 (CreateMutexW・OpenMutexW)を確かめるゲスト (`guest/mutexw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rootfind"
+about = "根のディレクトリの一覧の . と .. (FindFirstFileA・FindNextFileA)を確かめるゲスト (`guest/rootfind.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "apisetcom"
+about = "API の集まりの名前で COM の DLL を読む (LoadLibraryExW・GetProcAddress)を確かめるゲスト (`guest/apisetcom.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verw"
+about = "版の情報の大きさの UTF-16 版 (GetFileVersionInfoSizeW)を確かめるゲスト (`guest/verw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "desktopwin"
+about = "デスクトップのウィンドウ (GetDesktopWindow)を確かめるゲスト (`guest/desktopwin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "popmenu"
+about = "メニューつきのポップアップ (CreateWindowExA)を確かめるゲスト (`guest/popmenu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "classmenu"
+about = "クラスのメニューの資源の番号 (RegisterClassExA・CreateWindowExA)を確かめるゲスト (`guest/classmenu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "immctx"
+about = "IME の入力文脈を外す (ImmGetContext・ImmAssociateContext)を確かめるゲスト (`guest/immctx.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

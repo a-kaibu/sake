@@ -578,6 +578,8 @@ sake::guests affinity::any_working_host_matches_windows
 sake::guests affinity::the_default_host_matches_windows
 sake::guests amsgexit::any_working_host_matches_windows
 sake::guests amsgexit::the_default_host_matches_windows
+sake::guests apisetcom::any_working_host_matches_windows
+sake::guests apisetcom::the_default_host_matches_windows
 sake::guests atof::any_working_host_matches_windows
 sake::guests atof::the_default_host_matches_windows
 sake::guests atoms::any_working_host_matches_windows
@@ -602,6 +604,8 @@ sake::guests classexa::any_working_host_matches_windows
 sake::guests classexa::the_default_host_matches_windows
 sake::guests classexw::any_working_host_matches_windows
 sake::guests classexw::the_default_host_matches_windows
+sake::guests classmenu::any_working_host_matches_windows
+sake::guests classmenu::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows
@@ -739,12 +743,16 @@ sake::guests decommitread::any_working_host_matches_windows
 sake::guests decommitread::the_default_host_matches_windows
 sake::guests delphiapp::any_working_host_matches_windows
 sake::guests delphiapp::the_default_host_matches_windows
+sake::guests desktopwin::any_working_host_matches_windows
+sake::guests desktopwin::the_default_host_matches_windows
 sake::guests devbitmap::any_working_host_matches_windows
 sake::guests devbitmap::the_default_host_matches_windows
 sake::guests devcaps::any_working_host_matches_windows
 sake::guests devcaps::the_default_host_matches_windows
 sake::guests devopen::any_working_host_matches_windows
 sake::guests devopen::the_default_host_matches_windows
+sake::guests devshare::any_working_host_matches_windows
+sake::guests devshare::the_default_host_matches_windows
 sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
@@ -880,6 +888,8 @@ sake::guests image::any_working_host_matches_windows
 sake::guests image::the_default_host_matches_windows
 sake::guests imgwrite::any_working_host_matches_windows
 sake::guests imgwrite::the_default_host_matches_windows
+sake::guests immctx::any_working_host_matches_windows
+sake::guests immctx::the_default_host_matches_windows
 sake::guests input::any_working_host_matches_windows
 sake::guests input::the_default_host_matches_windows
 sake::guests insertmenu::any_working_host_matches_windows
@@ -976,6 +986,8 @@ sake::guests muldiv::any_working_host_matches_windows
 sake::guests muldiv::the_default_host_matches_windows
 sake::guests mutex::any_working_host_matches_windows
 sake::guests mutex::the_default_host_matches_windows
+sake::guests mutexw::any_working_host_matches_windows
+sake::guests mutexw::the_default_host_matches_windows
 sake::guests namecase::any_working_host_matches_windows
 sake::guests namecase::the_default_host_matches_windows
 sake::guests namedmutex::any_working_host_matches_windows
@@ -1026,6 +1038,8 @@ sake::guests pointer::any_working_host_matches_windows
 sake::guests pointer::the_default_host_matches_windows
 sake::guests popdefault::any_working_host_matches_windows
 sake::guests popdefault::the_default_host_matches_windows
+sake::guests popmenu::any_working_host_matches_windows
+sake::guests popmenu::the_default_host_matches_windows
 sake::guests popsized::any_working_host_matches_windows
 sake::guests popsized::the_default_host_matches_windows
 sake::guests printf::any_working_host_matches_windows
@@ -1044,6 +1058,8 @@ sake::guests rescursor::any_working_host_matches_windows
 sake::guests rescursor::the_default_host_matches_windows
 sake::guests resicon::any_working_host_matches_windows
 sake::guests resicon::the_default_host_matches_windows
+sake::guests rootfind::any_working_host_matches_windows
+sake::guests rootfind::the_default_host_matches_windows
 sake::guests screen::any_working_host_matches_windows
 sake::guests screen::the_default_host_matches_windows
 sake::guests sdlwindow::any_working_host_matches_windows
@@ -1072,6 +1088,8 @@ sake::guests sehunwindro::any_working_host_matches_windows
 sake::guests sehunwindro::the_default_host_matches_windows
 sake::guests semaphore::any_working_host_matches_windows
 sake::guests semaphore::the_default_host_matches_windows
+sake::guests semname::any_working_host_matches_windows
+sake::guests semname::the_default_host_matches_windows
 sake::guests setmenu::any_working_host_matches_windows
 sake::guests setmenu::the_default_host_matches_windows
 sake::guests setmenuerr::any_working_host_matches_windows
@@ -1124,6 +1142,8 @@ sake::guests timerorder::any_working_host_matches_windows
 sake::guests timerorder::the_default_host_matches_windows
 sake::guests tls::any_working_host_matches_windows
 sake::guests tls::the_default_host_matches_windows
+sake::guests tmpattr::any_working_host_matches_windows
+sake::guests tmpattr::the_default_host_matches_windows
 sake::guests tmpname::any_working_host_matches_windows
 sake::guests tmpname::the_default_host_matches_windows
 sake::guests track::any_working_host_matches_windows
@@ -1134,6 +1154,8 @@ sake::guests trialmisc::any_working_host_matches_windows
 sake::guests trialmisc::the_default_host_matches_windows
 sake::guests version::any_working_host_matches_windows
 sake::guests version::the_default_host_matches_windows
+sake::guests verw::any_working_host_matches_windows
+sake::guests verw::the_default_host_matches_windows
 sake::guests vmfail::any_working_host_matches_windows
 sake::guests vmfail::the_default_host_matches_windows
 sake::guests vprotimg::any_working_host_matches_windows
