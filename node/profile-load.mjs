@@ -71,11 +71,6 @@ async function worker(config) {
           finally { if (active !== null) active[key] += process.hrtime.bigint() - started; }
         };
       }
-      const call = imports.jit_call;
-      imports.jit_call = (...args) => {
-        if (active !== null) active.calls++;
-        return call(...args);
-      };
       return imports;
     }
   }
@@ -86,7 +81,7 @@ async function worker(config) {
   const runs = [];
   for (let run = 0; run < config.runs; run++) {
     output = [];
-    active = { compile: 0n, instance: 0n, load: 0n, link: 0n, modules: 0, wasmBytes: 0, calls: 0 };
+    active = { compile: 0n, instance: 0n, load: 0n, link: 0n, modules: 0, wasmBytes: 0 };
     const result = sake.run(image);
     const timings = active;
     active = null;
@@ -104,7 +99,8 @@ async function worker(config) {
       v8_sync_ms: ms(core), v8_sync_share: Number(core) / Number(result.runNanos),
       loader_share: Number(timings.load + timings.link) / Number(result.runNanos),
       modules: timings.modules, generated_wasm_bytes: timings.wasmBytes,
-      block_calls: timings.calls,
+      // ブロックの呼び出しは sake_node.wasm が数えて報告に書く (jit_call は Wasm から Wasm へ呼ぶので包めない)。
+      block_calls: result.counts.call,
       steps: Number(result.report.steps), translated: Number(result.report.translated),
       peak_engine_wasm_bytes: result.engineBytes, runtime_memory_bytes: result.memoryBytes,
     });
