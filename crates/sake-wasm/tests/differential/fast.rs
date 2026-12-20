@@ -175,6 +175,10 @@ impl Backing for FastRam {
         self.ram.generation(page)
     }
 
+    fn mapping(&self, page: sake_guestmem::Page) -> sake_guestmem::backing::MapId {
+        self.ram.mapping(page)
+    }
+
     fn space(&self) -> Space {
         self.ram.space()
     }
@@ -191,8 +195,8 @@ impl Backing for FastRam {
         self.ram.unwatch();
     }
 
-    fn watched_writes(&self) -> u64 {
-        self.ram.watched_writes()
+    fn watch_epoch(&self) -> u64 {
+        self.ram.watch_epoch()
     }
 
     fn fast(&self) -> Option<Fast<'_>> {

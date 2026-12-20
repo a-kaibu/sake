@@ -16,7 +16,17 @@
 //! EFLAGS を作る。式は sake-ssa の [`sake_ssa::lazy::materialize`] (持ち上げと同じ式) をそのまま Wasm にした
 //! もので、EFLAGS を読むブロックが入口で呼ぶ。
 //!
-//! import: 記憶 `env.state` (ブロックと同じ状態の記憶) と表 `env.links`。export: `chain` と `flags`。
+//! 三つ目の export `call(module, state, budget) -> code` は呼び口: ホストの Wasm (sake_node.wasm) がブロックを、
+//! 言語の境 (JavaScript) を越えずに呼ぶ ([`CALL_EXPORT`])。ホストの Wasm はブロックの `run` を直に呼べない
+//! (ブロックは別の Instance で、呼び先は実行の途中で増える)。JavaScript で受けて呼ぶと、ブロックに入るたびに
+//! Wasm → JavaScript → Wasm と境を越え、実行量 (i64) は BigInt に、状態の記憶は JavaScript の配列の写しになる。
+//! `call` は、ブロックの `run` を置いた表 `env.blocks` の欄 `module` が表の外か空なら [`MISSING`] を返し (何も写さない)、
+//! そうでなければホストの記憶 `env.guest` の `state` から [`abi::STATE_BYTES`] バイトを状態の記憶の 0 へ写し、欄の関数を
+//! `run(budget)` として呼び、状態の記憶を `state` へ写し戻して返る理由の番号を返す。
+//!
+//! import: 記憶 `env.state` (記憶 0、ブロックと同じ状態の記憶)、記憶 `env.guest` (記憶 1、ホストの記憶)、
+//! 表 `env.links` (表 0) と表 `env.blocks` (表 1、ホストが欄を足すたびに伸ばす)。export: `chain`・`flags`・`call`。
+//! 表を import するのはこの module だけ (lint link-table-owner)。
 
 use wasm_encoder::{
     BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction,
@@ -41,6 +51,33 @@ pub const FLAGS_PARAMS: [ValType; 4] = [ValType::I32; 4];
 pub const FLAGS_RESULTS: [ValType; 1] = [ValType::I32];
 /// `flags` の型の番号 (この module の中)。
 const FLAGS_TYPE: u32 = 2;
+
+/// 呼び口の export の名前。
+pub const CALL_EXPORT: &str = "call";
+/// `call` の型 (ブロックの番号, ホストの記憶の中の状態の記憶の位置, 実行量) -> 返る理由の番号 (欄が無ければ [`MISSING`])。
+pub const CALL_PARAMS: [ValType; 3] = [ValType::I32, ValType::I32, ValType::I64];
+/// `call` の結果の型。
+pub const CALL_RESULTS: [ValType; 1] = [ValType::I32];
+/// `call` が、欄が表の外か空のときに返す番号。
+pub const MISSING: i32 = -1;
+/// `call` の型の番号 (この module の中)。
+const CALL_TYPE: u32 = 3;
+/// `call` の引数: ブロックの番号 (i32)。
+const CALL_MODULE: u32 = 0;
+/// `call` の引数: ホストの記憶の中の状態の記憶の位置 (i32)。
+const CALL_STATE: u32 = 1;
+/// `call` の引数: 実行量 (i64)。
+const CALL_BUDGET: u32 = 2;
+/// `call` の局所変数: 返る理由の番号 (i32)。
+const CALL_CODE: u32 = 3;
+/// 状態の記憶 (記憶の番号)。
+const STATE_MEMORY: u32 = 0;
+/// ホストの記憶 (記憶の番号)。
+const GUEST_MEMORY: u32 = 1;
+/// つなぎの表 (表の番号)。
+const LINKS: u32 = 0;
+/// ブロックの `run` を置く表 (表の番号)。
+const BLOCKS: u32 = 1;
 
 /// `chain` の型の番号 (この module の中)。
 const CHAIN_TYPE: u32 = 0;
@@ -68,6 +105,74 @@ pub fn table_type() -> TableType {
     TableType { element_type: RefType::FUNCREF, table64: false, minimum: slots, maximum: Some(slots), shared: false }
 }
 
+/// ブロックの `run` を置く表の型 (ホストが作る表と、この module の import が同じ型であること)。
+///
+/// # 契約
+/// - 後: funcref の表 (初めの大きさ 0、上限なし。ホストが欄を足すたびに伸ばす) @test(the_caller_copies_the_state_around_the_block_it_calls)
+#[must_use]
+pub const fn blocks_table_type() -> TableType {
+    TableType { element_type: RefType::FUNCREF, table64: false, minimum: 0, maximum: None, shared: false }
+}
+
+/// `call` が欄の無いときに返す: [`MISSING`]。
+///
+/// # 契約
+/// - 後: MISSING を返す命令を書く
+/// - 変える: body
+fn missing(body: &mut Function) {
+    body.instruction(&Instruction::I32Const(MISSING));
+    body.instruction(&Instruction::Return);
+}
+
+/// 状態の記憶の [`abi::STATE_BYTES`] バイトを写す命令 (`to_block` ならホストの記憶から状態の記憶へ、でなければ逆)。
+///
+/// # 契約
+/// - 後: ホストの記憶の `state` と状態の記憶の 0 の間で STATE_LEN バイトを写す命令を書く
+/// - 変える: body
+fn copy_state(body: &mut Function, to_block: bool) {
+    if to_block {
+        body.instruction(&Instruction::I32Const(0));
+        body.instruction(&Instruction::LocalGet(CALL_STATE));
+    } else {
+        body.instruction(&Instruction::LocalGet(CALL_STATE));
+        body.instruction(&Instruction::I32Const(0));
+    }
+    body.instruction(&Instruction::I32Const(abi::STATE_BYTES.cast_signed()));
+    let (dst_mem, src_mem) = if to_block { (STATE_MEMORY, GUEST_MEMORY) } else { (GUEST_MEMORY, STATE_MEMORY) };
+    body.instruction(&Instruction::MemoryCopy { src_mem, dst_mem });
+}
+
+/// 呼び口 `call` の本体。
+///
+/// # 契約
+/// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶をホストの記憶の `state` から写し、欄の関数を `run(budget)` として呼び、状態の記憶を写し戻して返る理由の番号を返す本体 @test(the_caller_copies_the_state_around_the_block_it_calls) @test(the_caller_answers_missing_for_an_empty_or_outside_slot)
+fn call_body() -> Function {
+    let mut body = Function::new([(1, ValType::I32)]);
+    // 表の外なら呼ばない。
+    body.instruction(&Instruction::LocalGet(CALL_MODULE));
+    body.instruction(&Instruction::TableSize(BLOCKS));
+    body.instruction(&Instruction::I32GeU);
+    body.instruction(&Instruction::If(BlockType::Empty));
+    missing(&mut body);
+    body.instruction(&Instruction::End);
+    // 欄が空なら呼ばない。
+    body.instruction(&Instruction::LocalGet(CALL_MODULE));
+    body.instruction(&Instruction::TableGet(BLOCKS));
+    body.instruction(&Instruction::RefIsNull);
+    body.instruction(&Instruction::If(BlockType::Empty));
+    missing(&mut body);
+    body.instruction(&Instruction::End);
+    copy_state(&mut body, true);
+    body.instruction(&Instruction::LocalGet(CALL_BUDGET));
+    body.instruction(&Instruction::LocalGet(CALL_MODULE));
+    body.instruction(&Instruction::CallIndirect { type_index: RUN_TYPE, table_index: BLOCKS });
+    body.instruction(&Instruction::LocalSet(CALL_CODE));
+    copy_state(&mut body, false);
+    body.instruction(&Instruction::LocalGet(CALL_CODE));
+    body.instruction(&Instruction::End);
+    body
+}
+
 /// つながらないときに返す: Next。
 ///
 /// # 契約
@@ -81,22 +186,27 @@ fn give_up(body: &mut Function) {
 /// つなぎの module。
 ///
 /// # 契約
-/// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) の印が同じ EIP で、欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(chained_calls_returns_and_jumps_match_at_every_budget)
+/// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) の印が同じ EIP で、欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。`flags` は遅延したフラグから EFLAGS を作り、`call` は表 `env.blocks` のブロックを状態の記憶を写して呼ぶ。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(the_caller_copies_the_state_around_the_block_it_calls)
 #[must_use]
 pub fn module() -> Vec<u8> {
     let mut types = TypeSection::new();
     types.ty().function(PARAMS, RESULTS);
     types.ty().function([ValType::I64], [ValType::I32]);
     types.ty().function(FLAGS_PARAMS, FLAGS_RESULTS);
+    types.ty().function(CALL_PARAMS, CALL_RESULTS);
     let mut imports = ImportSection::new();
     imports.import("env", "state", EntityType::Memory(crate::emit::SHARED_MEMORY));
+    imports.import("env", "guest", EntityType::Memory(crate::emit::SHARED_MEMORY));
     imports.import("env", "links", EntityType::Table(table_type()));
+    imports.import("env", "blocks", EntityType::Table(blocks_table_type()));
     let mut functions = FunctionSection::new();
     functions.function(CHAIN_TYPE);
     functions.function(FLAGS_TYPE);
+    functions.function(CALL_TYPE);
     let mut exports = ExportSection::new();
     exports.export(EXPORT, ExportKind::Func, 0);
     exports.export(FLAGS_EXPORT, ExportKind::Func, 1);
+    exports.export(CALL_EXPORT, ExportKind::Func, 2);
     let mut body = Function::new([(1, ValType::I32)]);
     // 実行量が尽きていれば移らない。
     body.instruction(&Instruction::LocalGet(REMAINING));
@@ -121,18 +231,19 @@ pub fn module() -> Vec<u8> {
     body.instruction(&Instruction::End);
     // 欄が空なら移らない。
     body.instruction(&Instruction::LocalGet(SLOT));
-    body.instruction(&Instruction::TableGet(0));
+    body.instruction(&Instruction::TableGet(LINKS));
     body.instruction(&Instruction::RefIsNull);
     body.instruction(&Instruction::If(BlockType::Empty));
     give_up(&mut body);
     body.instruction(&Instruction::End);
     body.instruction(&Instruction::LocalGet(REMAINING));
     body.instruction(&Instruction::LocalGet(SLOT));
-    body.instruction(&Instruction::ReturnCallIndirect { type_index: RUN_TYPE, table_index: 0 });
+    body.instruction(&Instruction::ReturnCallIndirect { type_index: RUN_TYPE, table_index: LINKS });
     body.instruction(&Instruction::End);
     let mut code = CodeSection::new();
     code.function(&body);
     code.raw(FLAGS_BODY);
+    code.function(&call_body());
     let mut module = Module::new();
     module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
     module.finish()

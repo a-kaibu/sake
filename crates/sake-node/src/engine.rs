@@ -76,9 +76,9 @@ fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code
         let number = i32::from(done.is_err());
         (done, number)
     } else {
-        let watched = bus.watched_writes();
+        let watched = bus.watch_epoch();
         let done = bus.store(addr, data);
-        if bus.watched_writes() != watched {
+        if bus.watch_epoch() != watched {
             imports::unlink();
             UNLINKED.with(|cell| cell.set(true));
         }
