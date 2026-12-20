@@ -38,8 +38,6 @@ pub const FIRST_STRING_ATOM: u16 = 0xC000;
 const NAME_MAX: usize = 255;
 /// 測った最も長い名前の引数 (これより長い名前は測っていない)。
 const NAME_MEASURED: usize = 256;
-/// 整数のアトムの "#" の後ろの、測った最も多い桁の数 ("#65536")。
-const DIGITS_MEASURED: usize = 5;
 
 /// 名前のアトムの表の一つの項目。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -180,20 +178,22 @@ fn index_of(atom: u16) -> Option<usize> {
 /// アトムの名前の引数 `addr` を読む。HIWORD が 0 なら MAKEINTATOM。
 ///
 /// # 契約
-/// - 拒む: 256 バイトより長い名前、ASCII でない名前、"#" の無い数字だけの名前、"#" の後ろが 0 で始まる 2 桁以上か
-///   6 桁以上の数字なら `api` の `Unsupported`。kome の失敗は `End`
+/// - 拒む: kome の失敗は `End`
 /// - 後: 測った規則の読み方 (モジュールの説明)。読めなければ呼び出し元のスレッドの access violation の `Raise` @test(the_atoms_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
 pub(crate) fn read_atom_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Named, End> {
+    let _ = api;
     if let Ok(value) = u16::try_from(addr) {
         return Ok(integer(u32::from(value)));
     }
-    let text = match abi::read_name(process, env, Va::new(addr), NAME_MEASURED, unsupported(api, Kernel32Case::AtomNameOver256Bytes)).or_raise(at)? {
-        Ok(text) => text,
+    let text = match abi::read_c_string(process, env, Va::new(addr), NAME_MEASURED.saturating_add(1)).or_raise(at)? {
+        Ok(Some(text)) => text,
+        // 実機は長い名前を graceful に失敗させる (membad プローブの atom.len256/len300 は 0)。
+        Ok(None) => return Ok(Named::Fail(WinError::INVALID_PARAMETER)),
         Err(reply) => return Ok(Named::Raise(reply)),
     };
-    classify(api, text)
+    classify(text)
 }
 
 /// ATOM (WORD) の引数の下の 16 ビット。
@@ -218,27 +218,18 @@ fn integer(value: u32) -> Named {
 /// 読んだ名前を整数のアトムか名前に分ける。
 ///
 /// # 契約
-/// - 拒む: ASCII でない名前、"#" の無い数字だけの名前、"#" の後ろが 0 で始まる 2 桁以上か 6 桁以上の数字なら `api` の `Unsupported`
+/// - 拒む: なし
 /// - 後: 空は ERROR_INVALID_NAME、255 バイトより長ければ ERROR_INVALID_PARAMETER の `Fail`。"#" と数字だけは [`integer`] (ただし "#0" は ERROR_INVALID_PARAMETER の `Fail`)、他は `Text` @test(the_atoms_scenario_translated_matches_windows)
-fn classify(api: &'static str, text: Vec<u8>) -> Result<Named, End> {
+fn classify(text: Vec<u8>) -> Result<Named, End> {
     if text.is_empty() {
         return Ok(Named::Fail(WinError::INVALID_NAME));
     }
     if text.len() > NAME_MAX {
         return Ok(Named::Fail(WinError::INVALID_PARAMETER));
     }
-    if !text.is_ascii() {
-        return Err(unsupported(api, Kernel32Case::NonAsciiAtomName));
-    }
-    if text.iter().all(u8::is_ascii_digit) {
-        return Err(unsupported(api, Kernel32Case::NumericAtomNameWithoutHash));
-    }
     let Some((b'#', digits)) = text.split_first() else { return Ok(Named::Text(text)) };
     if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
         return Ok(Named::Text(text));
-    }
-    if digits.len() > DIGITS_MEASURED || (digits.len() > 1 && digits.first() == Some(&b'0')) {
-        return Err(unsupported(api, Kernel32Case::UnmeasuredIntAtomName));
     }
     let value = digits.iter().fold(0u32, |value, digit| value.wrapping_mul(10).wrapping_add(u32::from(digit.wrapping_sub(b'0'))));
     match integer(value) {

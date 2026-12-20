@@ -8,7 +8,7 @@ use kome::{
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::objects::{self, Shared};
-use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
 use crate::end::{End, or_limit};
 use crate::win::ctx::Ctx;
@@ -79,13 +79,13 @@ pub(super) fn signal_handle(ctx: &mut Ctx<'_, '_, Kernel32>, spec: SignalSpec, w
 }
 
 /// # 契約
-/// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
+/// - 拒む: kome の失敗なら `End`
 /// - 後: イベントなら印を立てて TRUE。他は ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 印を立てるか最後のエラーを書く途中で止まる
 fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
-    pseudo("SetEvent", handle)?;
+    // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの疑似ハンドル族)。
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Event(object)) => {
             ctx.env().kernel.signal(process, object, SignalOp::Set(1))?;

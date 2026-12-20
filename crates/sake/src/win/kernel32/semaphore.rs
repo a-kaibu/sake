@@ -8,7 +8,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec};
 
-use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::{Reply, access_violation};
@@ -45,7 +45,7 @@ fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maxim
 }
 
 /// # 契約
-/// - 拒む: 疑似ハンドルか、kome の失敗なら `End`
+/// - 拒む: kome の失敗なら `End`
 /// - 後: 数を `count` 増やし、前の数を書いて (NULL なら書かず) TRUE。正でない `count` は ERROR_INVALID_PARAMETER、最大の数を超えるなら数を変えずに ERROR_TOO_MANY_POSTS、セマフォでなければ ERROR_INVALID_HANDLE で FALSE。前の数を書けなければ access violation (数は増えたまま)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数を増やした後で前の数を書く途中で止まる
@@ -53,7 +53,7 @@ fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maxim
 fn release_semaphore(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, count, previous): (u32, u32, u32)) -> Result<Reply, End> {
     let process = ctx.process();
     let at = ctx.at();
-    pseudo("ReleaseSemaphore", handle)?;
+    // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの relmutex.pseudo)。
     let Some(Object::Semaphore(object)) = ctx.core().handles.get(Handle(handle)) else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };

@@ -338,19 +338,6 @@ pub(crate) const FALSE: u32 = 0;
 pub(super) const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
-/// 疑似ハンドルを通常のハンドルの代わりに渡された。
-///
-/// # 契約
-/// - 拒む: 現在のプロセスかスレッドの疑似ハンドルなら `End`
-/// - 後: 疑似ハンドルでない
-/// - 失敗: 何も変えない
-pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
-    if value == CURRENT_PROCESS || value == CURRENT_THREAD {
-        return Err(unsupported(api, CoreCase::PseudoHandle));
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

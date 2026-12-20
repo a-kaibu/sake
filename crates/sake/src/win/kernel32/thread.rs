@@ -6,7 +6,7 @@ use kome::Resource;
 use crate::win::error::{STILL_ACTIVE, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::{Reply, access_violation, state};
 use crate::end::End;
 use crate::guest::Va;
@@ -68,14 +68,14 @@ fn create_thread(
 pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 
 /// # 契約
-/// - 拒む: 疑似ハンドルなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
+/// - 拒む: スレッドのハンドルに記録が無ければ内部の不変条件の違反
 /// - 後: 終了コード (まだ動いていれば STILL_ACTIVE) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetExitCodeThread";
-    pseudo(API, handle)?;
+    // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの疑似ハンドル族)。
     let id = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Thread(id)) => id,
         Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),

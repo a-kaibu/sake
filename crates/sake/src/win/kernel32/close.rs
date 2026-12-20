@@ -1,7 +1,6 @@
 //! kernel32 の CloseHandle。ハンドルを表から消し、指すものを種類ごとに放す。
 
-use crate::win::cases::Kernel32Case;
-use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::objects::{Closed, Shared};
@@ -16,16 +15,21 @@ pub static APIS: [Api; 1] = [
 ];
 
 /// # 契約
-/// - 拒む: 疑似ハンドルか、放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
-/// - 後: ハンドルを消し、ファイルは閉じ、イベントとセマフォは放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。無いハンドルなら ERROR_INVALID_HANDLE で FALSE
+/// - 拒む: 放す途中の失敗なら `End`。スレッドのハンドルの数が合わなければ内部の不変条件の違反
+/// - 後: ハンドルを消し、ファイルは閉じ、イベントとセマフォは放し、ミューテックスは閉じ、スレッドはハンドルの数を減らして記録を片付けて TRUE。
+///   疑似ハンドルはエラーを変えずに TRUE。無いハンドルとレジストリのキーなら ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを消した後で放す途中で止まる
 /// - 順序: ハンドルを消してから指すものを放す
 fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
-    pseudo("CloseHandle", handle)?;
+    // 実機は疑似ハンドルをエラーを変えずに TRUE で閉じる (membad プローブの closeh.pseudo_*)。
+    if handle == crate::win::api::CURRENT_PROCESS || handle == crate::win::api::CURRENT_THREAD {
+        return Ok(Reply::Return(TRUE));
+    }
+    // 実機はレジストリのキーを ERROR_INVALID_HANDLE で FALSE とする (membad プローブの closeh.regkey)。
     if let Some(Object::Key(_)) = ctx.core().handles.get(Handle(handle)) {
-        return Err(unsupported("CloseHandle", Kernel32Case::RegistryKeyHandle));
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     match ctx.parts().1.handles.remove(Handle(handle)) {
         None => ctx.fail(WinError::INVALID_HANDLE, FALSE),

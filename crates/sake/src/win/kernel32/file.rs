@@ -8,7 +8,7 @@ use kome::{
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::{Direction, Outgoing, Pending, Reply, access_violation, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
@@ -71,7 +71,7 @@ fn write_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count, over
 /// `ReadFile` (`buffer_access` が書き込み) と `WriteFile` (読み出し)。
 ///
 /// # 契約
-/// - 拒む: OVERLAPPED、転送量の出力先が無い、疑似ハンドル、コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
+/// - 拒む: OVERLAPPED、転送量の出力先が無い、コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
 /// - 後: 転送量を 0 にしてから、無いハンドル・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは ERROR_NOACCESS で FALSE。長さ 0 なら TRUE。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送量を 0 にした後で拒むか、待機を登録した後で要求を出す途中で止まる
@@ -92,7 +92,7 @@ fn transfer(
     if count == 0 {
         return Err(unsupported(api, Kernel32Case::NoOverlappedNoCountOut));
     }
-    pseudo(api, handle)?;
+    // 実機は疑似ハンドルを表に無いハンドルと同じく ERROR_INVALID_HANDLE で失敗させる (membad プローブの疑似ハンドル族)。
     // 転送量は、要求を出す前に呼び出し元のスレッドの中で 0 にする。
     let count = Va::new(count);
     if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), count, 0).or_fault()? {

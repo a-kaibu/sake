@@ -2215,7 +2215,6 @@ crates/sake/src/win/advapi32/registry.rs	resolve
 crates/sake/src/win/advapi32/registry.rs	stored_of
 crates/sake/src/win/api.rs	Dll::tables
 crates/sake/src/win/api.rs	le_i32_at
-crates/sake/src/win/api.rs	pseudo
 crates/sake/src/win/api.rs	read_rect_16
 crates/sake/src/win/calls.rs	Windows::gate
 crates/sake/src/win/calls.rs	Windows::io_settled
