@@ -10,6 +10,7 @@ ARCH005-unsafe	意味
 ARCH006-test-isolation	意味	
 absent-dll	番人	無いことの証 AbsentDll (modules.rs の外で作れない) を通す。規則は読み込みの関数が ERROR_MOD_NOT_FOUND を直に返すことを止める
 agents-env	体裁	AGENTS.md の節の形
+apc-free	意味	
 api-ledger	意味	
 api-shadow	番人	処理の関数は名前を引数 api で受ける。規則は同じ名前を const API で書き直すことを止める
 architecture-doc	意味	

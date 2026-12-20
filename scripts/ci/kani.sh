@@ -126,6 +126,31 @@ register_batch ui-1 \
     win::user32::proofs::user_client_edges \
     win::user32::proofs::user_message_filter
 
+
+register_batch misc-0 \
+    win::ddraw::proofs::ddraw_fast_key \
+    win::kernel32::clock::proofs::performance_count_tracks_the_clock \
+    win::kernel32::clock::proofs::performance_frequency_is_one_second_of_ticks \
+    win::winmm::proofs::tick_words_round_trip \
+    win::winmm::proofs::tick_clock_phase_is_monotonic \
+    win::winmm::proofs::tick_clock_euclidean_order
+
+register_batch class-kernel-1 \
+    win::kernel32::library::proofs::address_module_reply_is_bounded_to_no_refcount \
+    win::kernel32::slots::proofs::tls_expansion_cells \
+    win::kernel32::sync::proofs::section_wait_and_wake \
+    win::kernel32::sync::proofs::section_init_and_delete \
+    win::user32::class::proofs::user_ordinary_wide_class_layout \
+    win::user32::class::proofs::user_ansi_class_gate \
+    win::user32::class::proofs::user_wide_class_descriptor_words \
+    win::user32::resource::proofs::user_load_string_w_count
+
+register_batch io-clock-1 \
+    win::crt::proofs::crt_setmbcp_unsupported_matches_the_pair \
+    win::division::proofs::division_brackets_the_quotient \
+    win::dsound::proofs::dsound_notification_distance \
+    win::kernel32::clock::proofs::performance_count_is_monotonic_and_never_zero
+
 run_batch() (
     local receipt name
     receipt=$(mktemp) || return 1

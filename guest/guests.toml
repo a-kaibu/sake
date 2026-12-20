@@ -1812,6 +1812,48 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "oncesetcursor"
+about = "SetCursor が一度だけの GetSystemMetrics の準備を済ませないか (SetCursor・AdjustWindowRectEx)を確かめるゲスト (`guest/oncesetcursor.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exbits"
+about = "枠の大きさを変えない拡張の様式 (AdjustWindowRectEx・CreateWindowExA)を確かめるゲスト (`guest/exbits.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "swapbutton"
+about = "SwapMouseButton(FALSE) の答えと一度だけの準備 (SwapMouseButton・AdjustWindowRect)を確かめるゲスト (`guest/swapbutton.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncecharupper"
+about = "CharUpperA が一度だけの GetSystemMetrics の準備を済ませないか (CharUpperA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharupper.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "findresw"
+about = "実行ファイルの資源を UTF-16 の名前で引く (FindResourceW)を確かめるゲスト (`guest/findresw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uilang"
+about = "画面の言語 (GetUserDefaultUILanguage・GetSystemDefaultUILanguage)を確かめるゲスト (`guest/uilang.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "waittimer"
+about = "待機可能タイマ (CreateWaitableTimerA・SetWaitableTimer・CancelWaitableTimer・WaitForSingleObjectEx)を確かめるゲスト (`guest/waittimer.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

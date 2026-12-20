@@ -134,7 +134,7 @@ fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply
             Ok(Reply::Return(TRUE))
         }
         Some(Object::Key(_)) => Err(unsupported("SetEvent", Kernel32Case::RegistryKeyHandle)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_)) | None => {
             ctx.fail(WinError::INVALID_HANDLE, FALSE)
         }
     }

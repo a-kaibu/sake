@@ -343,9 +343,8 @@ fn integer_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opco
             Sse::Shuffle { kind, order: cur.u8()?, dst: reg, src }
         }
         (Mandatory::Op, 0x71..=0x73) => {
-            // 即値まで読んでから、メモリの形を #UD とする (iced-x86 と同じく、即値の欠けた列は続きを求める)。
-            let count = cur.u8()?;
             let target = rm.reg()?;
+            let count = cur.u8()?;
             let (op, lane) = match (opcode, reg) {
                 (0x71, 2) => (Shift::Right, Lane::W),
                 (0x71, 4) => (Shift::Arithmetic, Lane::W),

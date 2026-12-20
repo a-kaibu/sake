@@ -156,3 +156,21 @@
 
 - A 版と同じ規則で、日本語の名前のディレクトリへも移れて消せる。SetCurrentDirectoryW の空の名前は ERROR_INVALID_NAME
   (A 版の名前の解決では PATH_NOT_FOUND になる形)。
+
+## FindResourceW (guest/findresw.golden、808、2026-12-20)
+
+- UTF-16 の名前と種類で、FindResourceA と全く同じ答えと最後のエラーを返す (名前・小文字・番号・"#10" の種類・"#7" の名前・文字列の種類と番号の名前・NULL のモジュール・無い名前 0x716・無い種類 0x715)。見つかれば最後のエラーは変えない。
+
+## 画面の言語 (guest/uilang.ja-golden、808 日本語版、2026-12-20)
+
+- GetUserDefaultUILanguage・GetSystemDefaultUILanguage・GetSystemDefaultLangID は三つとも 0x0411 を返し、最後のエラーを変えない。英語版の CI の値は guest/uilang.golden (CI の Windows で取る)。
+
+## 待機可能タイマ (guest/waittimer.c、808 で測定)
+
+- CreateWaitableTimerA (名前無し、手動も自動も) は止まって合図の無いタイマを作り、最後のエラーを 0 にする。
+- SetWaitableTimer は成功で最後のエラーを 0 にし、合図を解く (合図したタイマに 10 秒の期限を設定すると、0 ミリ秒の待ちは WAIT_TIMEOUT)。期限 0 (絶対の 1601 年) は過ぎた期限としてすぐ合図する。
+- CancelWaitableTimer は動いているタイマにも止まったタイマにも TRUE を返し、最後のエラーを変えない。合図した状態は解かない。
+- タイマでないハンドル (イベント)・NULL・閉じたハンドルへの SetWaitableTimer と CancelWaitableTimer は FALSE と ERROR_INVALID_HANDLE。
+- 自動のタイマは待ちが一つ成立すると合図を解く。手動のタイマは合図したまま。
+- WaitForSingleObjectEx は APC が無ければ警告可能でも WaitForSingleObject と同じ答え (NULL は WAIT_FAILED と ERROR_INVALID_HANDLE)。
+- 通知の時刻 (診断 waitgrid、QPC 10 MHz で 10 回ずつ。golden にはしない): timeBeginPeriod(1) の間、割り込みの直後からの 0.5 ミリ秒は約 1 ミリ秒、1.5 ミリ秒は約 2 ミリ秒、1 ミリ秒は 1 か 2 ミリ秒、10 ミリ秒は約 10 ミリ秒で解ける (Sleep(1) は 2 ミリ秒が多い)。期限以後 (同じ時刻を含む) の最初の割り込みで通知し、Sleep の「後の最初の割り込み」とは違う。timeEndPeriod の後は 15.625 ミリ秒の格子 (1 ミリ秒は約 14.6 ミリ秒、16 ミリ秒は約 30 ミリ秒)。

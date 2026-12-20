@@ -13,6 +13,9 @@
 //! 測った像は 32x32 の白黒 (BITMAPINFOHEADER、XOR と AND の面) の一つだけの組。カーソルの形は CreateCursor と同じ形
 //! (上から下への行、2 バイトの境) で覚える。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::User32Case;
 use crate::win::abi::{self, Guest};
 use super::cursor::{Cursor, Hcursor};
@@ -98,6 +101,67 @@ fn ascii_key(api: &'static str, text: &[u8], hash: Hash) -> Result<Key, End> {
         };
     }
     Ok(Key::Name(text.to_ascii_uppercase().iter().map(|byte| u16::from(*byte)).collect()))
+}
+
+/// 資源の UTF-16 の名前の最も長い語の数 (終わりの 0 を含めない)。A の名前と同じ 256 バイトの決まりに揃える。
+const WIDE_NAME_LIMIT: usize = 255;
+
+/// UTF-16 の資源の名前 (FindResourceW) の鍵 ([`key_of`] の UTF-16 の形)。
+///
+/// # 契約
+/// - 拒む: ASCII でない名前、255 語を超える名前、`Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
+/// - 後: HIWORD が 0 なら番号、他は [`ascii_key`] と同じ。読めなければ access violation の答え @test(sake::guests findresw::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
+pub(crate) fn wide_key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
+    let [low, high, 0, 0] = name.to_le_bytes() else {
+        return wide_text_key(process, env, at, api, name, hash);
+    };
+    Ok(Ok(Key::Id(u16::from_le_bytes([low, high]))))
+}
+
+/// [`wide_key_of`] の、HIWORD が 0 でない名前 (UTF-16 の文字列) の鍵。
+///
+/// # 契約
+/// - 拒む: [`wide_key_of`] の拒む文字列なら `End`
+/// - 後: [`ascii_key`] と同じ。読めなければ access violation の答え @test(sake::guests findresw::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
+fn wide_text_key(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
+    let mut text = Vec::new();
+    let mut addr = Va::new(name);
+    loop {
+        let mut unit = [0u8; 2];
+        if let Err(reply) = abi::read_into(process, env, addr, &mut unit).or_raise(at)? {
+            return Ok(Err(reply));
+        }
+        match u16::from_le_bytes(unit) {
+            0 => break,
+            _ if text.len() >= WIDE_NAME_LIMIT => return Err(unsupported(api, User32Case::NameOver256Bytes)),
+            unit => text.push(ascii_unit(unit).ok_or(unsupported(api, User32Case::NonAsciiResourceName))?),
+        }
+        addr = addr.wrapping_add(2);
+    }
+    ascii_key(api, &text, hash).map(Ok)
+}
+
+/// UTF-16 の名前の一語の ASCII のバイト。
+///
+/// # 契約
+/// - 拒む: 0x80 以上の語なら `None`
+/// - 後: 0x7F までの語はそのバイト @kani(resource_wide_ascii_units) @test(sake::guests findresw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (範囲を比べるだけ)
+#[flux_rs::spec(fn(u16) -> Option<u8>)]
+#[must_use]
+const fn ascii_unit(unit: u16) -> Option<u8> {
+    if unit < 0x80 { Some(unit.to_le_bytes()[0]) } else { None }
 }
 
 /// クラスのメニューの名前 (WNDCLASSA の lpszMenuName)。

@@ -34,9 +34,9 @@ verified = ["frame.golden: adjust.short"]
 [[api]]
 module = "user32"
 name = "AdjustWindowRectEx"
-contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
+contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE・WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW は変えない。"
 unsupported = ["User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "Kernel32Case::UnreadablePlace", "User32Case::UnwritablePlace", "User32Case::FirstSharedMetricsCall"]
-verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
+verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped", "exbits.golden: adjust.acceptfiles, adjust.controlparent, adjust.appwindow, adjust.all", "oncesetcursor.golden: adjustex", "oncecharupper.golden: adjustex"]
 
 [[api]]
 module = "gdi32"
@@ -638,6 +638,13 @@ unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::OtherCrea
 verified = ["suspended.golden: create.ok, create.id, create.error, before.counter, before.code, before.wait", "headless.golden: thread.ok, wait.thread, thread.code", "tls.golden: worker.counter, worker.seen_reason, worker.detach.reason, worker.detach.counter, thread.code", "dll.golden: log.0x00000003.worker, log.0x00000006.worker, log.0x00000009.worker, thread.code"]
 
 [[api]]
+module = "kernel32"
+name = "CreateWaitableTimerA"
+contract = "名前の無い手動か自動の待機可能タイマ (止まって合図の無い状態) を作ってハンドルを返し、最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::WaitableTimerName"]
+verified = ["waittimer.golden: create_manual, fresh_wait0, create_auto"]
+
+[[api]]
 module = "user32"
 name = "CreateWindowExA"
 contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。様式に WS_CLIPSIBLINGS を足し、題名の欄・システムメニュー・最小化のボタンのあるもの (最大化のボタン・大きさを変える枠を足してもよい) は拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は大きさを変える枠のあるものだけに送る。位置と大きさの四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。最後のエラーは、IDI_APPLICATION のクラスの重なるウィンドウなら最初のメッセージの前に ERROR_INVALID_HANDLE にし、続けてプロセスで最初の GetSystemMetrics の準備 (AdjustWindowRect(Ex) と共にする) がまだなら 0 にし、スレッドに他のウィンドウが無ければ WM_NCCREATE の後でも 0 にする。メニューを渡さずクラスに lpszMenuName があれば、クラスのモジュールのその資源のメニューを新しく作って持たせる。メニューはポップアップにも持たせられる (題名の欄の無いウィンドウの WM_NCCALCSIZE は WM_UAHMEASUREMENUITEM を送らない)。riched32 を読み込んだ後の RICHEDIT は、見えないダイアログの子として題 \"\" で作るときだけ扱い、WS_VSCROLL を外して WS_EX_CLIENTEDGE を足し、ダイアログの縁だけ内に入れ、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を送る。"
@@ -1082,6 +1089,13 @@ name = "FindResourceA"
 contract = "モジュール (NULL は実行ファイル) の資源を種類と名前 (番号、大文字と小文字を区別しない名前、または # に続く十進の番号) で引き、在れば葉 (IMAGE_RESOURCE_DATA_ENTRY) の番地を返して最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。"
 unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameHashNotDecimal", "User32Case::NameOver256Bytes", "Kernel32Case::ModuleWithoutResources", "Kernel32Case::NotImageHandle", "User32Case::MultilingualResource"]
 verified = ["findres.golden: find.name, find.lower, find.id, find.hash_type, find.hash_name, find.string_type, find.string_type_lower, find.null_module, find.missing_name, find.missing_id, find.missing_type, find.missing_string_type"]
+
+[[api]]
+module = "kernel32"
+name = "FindResourceW"
+contract = "FindResourceA と同じく、UTF-16 の名前と種類 (番号、大文字と小文字を区別しない ASCII の名前、または # に続く十進の番号) で引き、同じ答えと最後のエラーを返す。"
+unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameHashNotDecimal", "User32Case::NameOver256Bytes", "Kernel32Case::ModuleWithoutResources", "Kernel32Case::NotImageHandle", "User32Case::MultilingualResource"]
+verified = ["findresw.golden: find.name, find.lower, find.id, find.hash_type, find.hash_name, find.string_type, find.id_string_type, find.id_string_type_lower, find.null_module, find.missing_name, find.missing_id, find.missing_type, find.missing_string_type"]
 
 [[api]]
 module = "user32"
@@ -1979,6 +1993,20 @@ name = "GetSystemDefaultLangID"
 contract = "システムの既定の言語 (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
 unsupported = []
 verified = ["lcdump.golden: system, system.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetSystemDefaultUILanguage"
+contract = "システムの画面の言語。地域の言語と同じ (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
+unsupported = []
+verified = ["uilang.ja-golden: system_ui"]
+
+[[api]]
+module = "kernel32"
+name = "GetUserDefaultUILanguage"
+contract = "利用者の画面の言語。地域の言語と同じ (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
+unsupported = []
+verified = ["uilang.ja-golden: user_ui"]
 
 [[api]]
 module = "user32"
@@ -4200,6 +4228,13 @@ verified = ["sysmisc.golden: fileapis.ansi"]
 
 [[api]]
 module = "kernel32"
+name = "CancelWaitableTimer"
+contract = "待機可能タイマを止めて TRUE (合図した状態はそのまま、止まったタイマも TRUE)。最後のエラーは変えない。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
+verified = ["waittimer.golden: cancel_armed, cancel_again, cancel_wait0, cancel_signaled, signaled_after_cancel, cancel_event, cancel_null, cancel_closed"]
+
+[[api]]
+module = "kernel32"
 name = "IsValidCodePage"
 contract = "測ったコードページの番号の答え: 既定の名前 (0..3)・1200・1201・51932・65535・12345 は FALSE、37・437・850・874・932・936・949・950・1250..1258・1361・10000・20127・20932・28591・50220・54936・65000・65001 は TRUE。最後のエラーは変えない。"
 unsupported = ["Kernel32Case::UnmeasuredCodePage"]
@@ -5321,7 +5356,7 @@ module = "user32"
 name = "SetCursor"
 contract = "呼んだスレッドの今のカーソルを作ったカーソルか LoadCursorA の共有のカーソルに替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルが DestroyCursor された今のカーソルなら、それを消して NULL を返す。"
 unsupported = ["User32Case::UncreatedOrDyingCursor"]
-verified = ["cursor.golden: initial, set.big, set.small, set.null, set.small.again, set.null.again, destroy.after"]
+verified = ["cursor.golden: initial, set.big, set.small, set.null, set.small.again, set.null.again, destroy.after", "oncesetcursor.golden: setcursor.error, setcursor.again.error"]
 
 [[api]]
 module = "user32"
@@ -5543,6 +5578,13 @@ unsupported = []
 verified = ["modules.golden: filter.first, filter.second, filter.cleared, filter.empty", "seh.golden: filter.calls, filter.code, filter.info0", "sehbottom.golden: bottom.unwind", "sehunhandled.golden: filter.order, filter.code, filter.flags, handler.order", "sehsearch.golden: handler.order, handler.code, handler.flags", "sehsafe.golden: listed.code, listed.calls", "sehnoseh.golden: before"]
 
 [[api]]
+module = "kernel32"
+name = "SetWaitableTimer"
+contract = "待機可能タイマを期限 (100 ナノ秒単位、負は今からの相対、0 以上は 1601 年からの UTC の絶対で過ぎていれば今) 以後の最初の時計の割り込みに合わせ (前の設定は外す)、合図を解いて TRUE、最後のエラーを 0 にする。期限で手動のタイマは合図したまま、自動のタイマは待ちが一つ成立するまで合図する。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitableTimerPeriod", "Kernel32Case::WaitableTimerResume", "Kernel32Case::WaitableTimerRoutine"]
+verified = ["waittimer.golden: set_1ms, wait_infinite, wait_again, set_10s, reset_wait0, set_zero, zero_wait, set_half, auto_set_1ms, auto_wait0, auto_set_replace, auto_replaced, set_event, set_null, set_closed"]
+
+[[api]]
 module = "gdi32"
 name = "SetViewportOrgEx"
 contract = "ビューポートの原点を置いて TRUE。前の原点を POINT へ書く (NULL なら書かない)。装置 = 論理 - ウィンドウの原点 + ビューポートの原点。"
@@ -5654,6 +5696,13 @@ name = "SubtractRect"
 contract = "a から b を引く。a が空なら a のまま FALSE。残りが 2 つに分かれるときは a のまま。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE。"
 unsupported = ["User32Case::UnreadableRect", "User32Case::UnwritableRect"]
 verified = ["gdirect.golden: subtract.mid, subtract.edge, subtract.inside, subtract.apart, subtract.same, sbm, sbe, sbi, sba, sbs"]
+
+[[api]]
+module = "user32"
+name = "SwapMouseButton"
+contract = "FALSE なら前の状態 (sake のホストは左右を入れ替えないので 0) を返し、最後のエラーは変えない。プロセスで一度だけの GetSystemMetrics の準備は済ませない。"
+unsupported = ["User32Case::SwapButtons"]
+verified = ["swapbutton.golden: swap.first, swap.again, adjust.error"]
 
 [[api]]
 module = "user32"
@@ -5846,6 +5895,13 @@ name = "WaitForSingleObject"
 contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait"]
+
+[[api]]
+module = "kernel32"
+name = "WaitForSingleObjectEx"
+contract = "WaitForSingleObject と同じ待ち。sake には APC を積む API が無いので、警告可能な待ちも同じ答えになる (WAIT_IO_COMPLETION は無い)。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess"]
+verified = ["waittimer.golden: ex_alertable_10, ex_alertable_half, auto_ex_plain, ex_event_unset, ex_event_set, ex_null"]
 
 [[api]]
 module = "kernel32"

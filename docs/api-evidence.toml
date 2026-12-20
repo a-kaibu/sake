@@ -472,6 +472,12 @@ kani = "default_locale_of_code_page"
 domain = "GetSystemDefaultLCID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!GetUserDefaultUILanguage", "kernel32!GetSystemDefaultUILanguage"]
+clauses = []
+kani = "default_locale_of_code_page"
+domain = "画面の言語 (地域の言語と同じ、両方のコードページの設定)。Windows との照合は guest/uilang.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!SystemTimeToFileTime"]
 clauses = []
 kani = "system_time_fields"
@@ -1066,3 +1072,51 @@ apis = ["kernel32!SetCurrentDirectoryW", "kernel32!RemoveDirectoryW"]
 clauses = []
 kani = "folders_wide_errors"
 domain = "W 版のディレクトリの関数のエラー"
+
+[[check]]
+apis = ["user32!SwapMouseButton"]
+clauses = []
+kani = "user_swap_mouse_button"
+domain = "SwapMouseButton の答え"
+
+[[check]]
+apis = ["advapi32!RegOpenKeyExA", "advapi32!RegCreateKeyExA", "advapi32!RegDeleteKeyA"]
+clauses = []
+kani = "registry_name_segments"
+domain = "キーの名前の区切りの扱い"
+
+[[check]]
+apis = ["kernel32!FindResourceW"]
+clauses = []
+kani = "resource_wide_ascii_units"
+domain = "UTF-16 の資源の名前の一語"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer"]
+clauses = []
+kani = "waitable_due_nanos"
+domain = "100 ナノ秒単位の期限 (相対と絶対)"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer"]
+clauses = []
+kani = "waitable_expiry_on_the_grid"
+domain = "期限から時計の割り込みへの切り上げ"
+
+[[check]]
+apis = ["kernel32!CreateWaitableTimerA"]
+clauses = []
+kani = "waitable_signal_mode"
+domain = "手動か自動かの合図の種類"
+
+[[check]]
+apis = ["kernel32!CancelWaitableTimer"]
+clauses = []
+kani = "waitable_cancel_reply"
+domain = "CancelWaitableTimer の答え"
+
+[[check]]
+apis = ["kernel32!WaitForSingleObjectEx"]
+clauses = []
+kani = "wait_alertable_without_apcs"
+domain = "警告可能な待ちの割り込みの受け方"

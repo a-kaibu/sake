@@ -48,7 +48,7 @@ pub static APIS: [Api; 11] = [
     api!(User32, "CharLowerA", char_lower_a),
     api!(User32, "CharLowerBuffA", char_lower_buff_a),
     api!(User32, "CharLowerW", char_lower_w),
-    api!(User32, "CharUpperA", char_upper_a),
+    api!(User32, "CharUpperA", char_upper_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "CharUpperBuffA", char_upper_buff_a),
     api!(User32, "CharUpperW", char_upper_w),
     api!(User32, "CharNextA", char_next_a),

@@ -23,7 +23,7 @@ pub static APIS: [Api; 5] = [
     api!(User32, "CreateCursor", create_cursor),
     api!(User32, "DestroyCursor", destroy_cursor),
     api!(User32, "GetCursor", get_cursor),
-    api!(User32, "SetCursor", set_cursor),
+    api!(User32, "SetCursor", set_cursor, crate::win::api::FirstUse::CALLED),
     api!(User32, "PtInRect", pt_in_rect),
 ];
 

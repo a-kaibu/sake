@@ -273,6 +273,7 @@ cases! {
         StyleStructRewritten = "手続きが書き換えた STYLESTRUCT",
         SubmenuOver255Items = "255 を超える項目のサブメニュー",
         SubmenusTooDeep = "深すぎるサブメニューの入れ子",
+        SwapButtons = "マウスの左右のボタンを入れ替える SwapMouseButton(TRUE)",
         SysChar = "WM_SYSCHAR",
         SysKeyMessage = "WM_SYSKEYDOWN・WM_SYSKEYUP",
         SystemClass = "システムのウィンドウクラス",

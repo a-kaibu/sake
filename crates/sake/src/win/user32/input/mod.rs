@@ -10,6 +10,7 @@
 pub(in crate::win::user32) mod api;
 pub(crate) mod keyboard;
 pub mod keys;
+pub(crate) mod buttons;
 pub(crate) mod capture;
 pub(crate) mod track;
 

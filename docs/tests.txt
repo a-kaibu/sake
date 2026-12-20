@@ -211,6 +211,7 @@ sake-cpu::iced any_bytes_agree_with_iced
 sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced
 sake-cpu::iced every_two_byte_start_agrees_with_iced
 sake-cpu::iced every_x87_encoding_is_decoded_or_invalid
+sake-cpu::iced truncated_mmx_immediate_shift_rejects_memory_but_not_register
 sake-cpu::ieee approximations_stay_within_the_documented_error
 sake-cpu::ieee ieee_arithmetic_matches_the_host_when_rounding_to_nearest
 sake-cpu::ieee ieee_arithmetic_matches_the_reference_cases
@@ -799,6 +800,8 @@ sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows
 sake::guests envw::the_default_host_matches_windows
 sake::guests every_japanese_golden_has_a_test
+sake::guests exbits::any_working_host_matches_windows
+sake::guests exbits::the_default_host_matches_windows
 sake::guests exename::any_working_host_matches_windows
 sake::guests exename::the_default_host_matches_windows
 sake::guests exename_matches_japanese_windows
@@ -810,6 +813,8 @@ sake::guests findfile::any_working_host_matches_windows
 sake::guests findfile::the_default_host_matches_windows
 sake::guests findres::any_working_host_matches_windows
 sake::guests findres::the_default_host_matches_windows
+sake::guests findresw::any_working_host_matches_windows
+sake::guests findresw::the_default_host_matches_windows
 sake::guests findwin::any_working_host_matches_windows
 sake::guests findwin::the_default_host_matches_windows
 sake::guests floatlib::any_working_host_matches_windows
@@ -1046,6 +1051,8 @@ sake::guests onceadjust::any_working_host_matches_windows
 sake::guests onceadjust::the_default_host_matches_windows
 sake::guests onceadjustex::any_working_host_matches_windows
 sake::guests onceadjustex::the_default_host_matches_windows
+sake::guests oncecharupper::any_working_host_matches_windows
+sake::guests oncecharupper::the_default_host_matches_windows
 sake::guests onceclassex::any_working_host_matches_windows
 sake::guests onceclassex::the_default_host_matches_windows
 sake::guests oncedesk::any_working_host_matches_windows
@@ -1074,6 +1081,8 @@ sake::guests oncerect::any_working_host_matches_windows
 sake::guests oncerect::the_default_host_matches_windows
 sake::guests oncereg::any_working_host_matches_windows
 sake::guests oncereg::the_default_host_matches_windows
+sake::guests oncesetcursor::any_working_host_matches_windows
+sake::guests oncesetcursor::the_default_host_matches_windows
 sake::guests oncesetitem::any_working_host_matches_windows
 sake::guests oncesetitem::the_default_host_matches_windows
 sake::guests owndc::any_working_host_matches_windows
@@ -1188,6 +1197,8 @@ sake::guests stock::any_working_host_matches_windows
 sake::guests stock::the_default_host_matches_windows
 sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
+sake::guests swapbutton::any_working_host_matches_windows
+sake::guests swapbutton::the_default_host_matches_windows
 sake::guests sysfont::any_working_host_matches_windows
 sake::guests sysfont::the_default_host_matches_windows
 sake::guests sysmisc::any_working_host_matches_windows
@@ -1220,6 +1231,9 @@ sake::guests translateaccel::any_working_host_matches_windows
 sake::guests translateaccel::the_default_host_matches_windows
 sake::guests trialmisc::any_working_host_matches_windows
 sake::guests trialmisc::the_default_host_matches_windows
+sake::guests uilang::any_working_host_matches_windows
+sake::guests uilang::the_default_host_matches_windows
+sake::guests uilang_matches_japanese_windows
 sake::guests utf8conv::any_working_host_matches_windows
 sake::guests utf8conv::the_default_host_matches_windows
 sake::guests verinfow::any_working_host_matches_windows
@@ -1234,6 +1248,8 @@ sake::guests vprotimg::any_working_host_matches_windows
 sake::guests vprotimg::the_default_host_matches_windows
 sake::guests vquery::any_working_host_matches_windows
 sake::guests vquery::the_default_host_matches_windows
+sake::guests waittimer::any_working_host_matches_windows
+sake::guests waittimer::the_default_host_matches_windows
 sake::guests wavetext::any_working_host_matches_windows
 sake::guests wavetext::the_default_host_matches_windows
 sake::guests widefiles::any_working_host_matches_windows

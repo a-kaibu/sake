@@ -1,0 +1,24 @@
+// guest/findresw.c の資源: 名前 SAKEDATA と番号 7 の RT_RCDATA、文字列の種類 SAKETYPE の ITEM と番号 9 (体験版 47d8 は
+// 番号の名前と文字列の種類 TEXT で引く)。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+SAKEDATA RCDATA
+BEGIN
+    "sake-data"
+END
+
+7 RCDATA
+BEGIN
+    "seven!!"
+END
+
+ITEM SAKETYPE
+BEGIN
+    "typed"
+END
+
+9 SAKETYPE
+BEGIN
+    "nine"
+END

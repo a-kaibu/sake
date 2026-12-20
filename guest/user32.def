@@ -79,6 +79,7 @@ RegisterWindowMessageA@4
 SetPropA@12
 GetPropA@8
 RemovePropA@8
+SwapMouseButton@4
 SystemParametersInfoA@16
 EnumDisplayMonitors@16
 GetMonitorInfoA@8

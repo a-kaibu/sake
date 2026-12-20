@@ -40,7 +40,7 @@ fn matches_japanese_windows(name: &str) -> Result<(), String> {
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる。
 #[test]
 fn every_japanese_golden_has_a_test() {
-    let tested = ["charlower", "charupper", "exename", "loadstr", "mbcs", "nls", "oemchar"];
+    let tested = ["charlower", "charupper", "exename", "loadstr", "mbcs", "nls", "oemchar", "uilang"];
     for (name, _) in &sake_testkit::JAPANESE_GOLDENS {
         assert!(tested.contains(name), "{name} の ja-golden を比べる試験が無い");
     }
@@ -86,6 +86,12 @@ fn nls_matches_japanese_windows() {
 #[test]
 fn oemchar_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("oemchar"), Ok(()));
+}
+
+/// `guest/uilang.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn uilang_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("uilang"), Ok(()));
 }
 
 /// 振る舞いの性質試験がかつて落とした (縮めた) ホストの振る舞いと、そのときのゲスト (名前が `guest` で始まるゲスト)。

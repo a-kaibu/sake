@@ -90,9 +90,8 @@ fn plain(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Result<Mmx, D
         0x6F => Mmx::Move { way: Way::Load, mm: reg, other: src },
         0x70 => Mmx::Shuffle { order: cur.u8()?, dst: reg, src },
         0x71..=0x73 => {
-            // 即値まで読んでから、メモリの形を #UD とする (iced-x86 と同じく、即値の欠けた列は続きを求める)。
-            let count = cur.u8()?;
             let target = rm.reg()?;
+            let count = cur.u8()?;
             let (op, lane) = match (opcode, reg) {
                 (0x71, 2) => (Shift::Right, Lane::W),
                 (0x71, 4) => (Shift::Arithmetic, Lane::W),
