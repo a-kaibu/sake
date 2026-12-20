@@ -3,7 +3,9 @@
 //! - PR の run は、新しい push と閉じた (マージした) PR が実行中のものを取り消す: `pull_request` は `closed` も受け、
 //!   concurrency は PR のときだけ cancel-in-progress。closed の run は全てのジョブを動かさない (取り消すためだけの run)。
 //! - 取り消された run でジョブを始めない: ジョブの条件に `always()` を書かない (`!cancelled()` を使う)。
-//! - PR の差分の変異試験は、変異の数から shard の数を決める (固定の 8 個の shard が、変異の無い PR でも枠を塞いでいた)。
+//! - PR ごとの変異試験は一つのジョブ (差分の変異 30 件まで、`mutants.py pr`)。それを超える分と main に入った全ての
+//!   差分は夜間 (nightly.yml) が、変異の数から決めた shard で当てる (こた 2026-12-20「mutation は最低限にして
+//!   夜間バッチでもいい」。PR ごとの 8 個の shard が枠を塞いでいた)。
 //! - 変異試験の増分ビルドは scripts/ci/mutants.py が子のプロセスに渡す。Swatinem/rust-cache が GITHUB_ENV に書く
 //!   CARGO_INCREMENTAL=0 はジョブの env より勝つので、ワークフローの env で "1" を書いても効かない (変異ごとに sake を
 //!   一から作り直し、一件 260 秒かかっていた)。
@@ -12,7 +14,10 @@ use crate::{Repo, Report, Rule};
 
 const CI: &str = ".github/workflows/ci.yml";
 const WEEKLY: &str = ".github/workflows/weekly.yml";
+const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const MUTANTS_PY: &str = "scripts/ci/mutants.py";
+/// PR の CI に置かない、shard に分ける変異試験の段。
+const SHARDED: [&str; 2] = ["mutants.py diff", "mutants.py plan"];
 
 /// closed の run でジョブを動かさない条件。
 const OPEN: &str = "github.event.action != 'closed'";
@@ -20,8 +25,8 @@ const OPEN: &str = "github.event.action != 'closed'";
 const TYPES: &str = "    types: [opened, synchronize, reopened, closed]\n";
 /// PR だけ実行中の run を取り消す。
 const CANCEL: &str = "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n";
-/// 差分の変異の shard を変異の数から決める。
-const PLANNED: &str = "        shard: ${{ fromJSON(needs.mutants_plan.outputs.shards) }}\n";
+/// 夜間の差分の変異の shard を変異の数から決める。
+const PLANNED: &str = "        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n";
 /// 変異試験の子のプロセスに渡す増分ビルド。
 const INCREMENTAL: &str = "MUTANTS_ENV = {\"CARGO_INCREMENTAL\": \"1\"";
 
@@ -72,10 +77,15 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
             report.add(CI, *line, format!("ジョブ {name} が always() で取り消された run でも始まる (`!cancelled()` を使う)"));
         }
     }
-    if !ci.contains(PLANNED) {
-        report.add(CI, 1, "mutants diff の shard を mutants plan が変異の数から決めていない");
+    for step in SHARDED {
+        if let Some(at) = ci.lines().position(|row| row.contains(step)) {
+            report.add(CI, at.saturating_add(1), format!("PR の CI が shard に分けた変異試験 (`{step}`) を走らせる (PR は `mutants.py pr` の一つのジョブ、残りは夜間)"));
+        }
     }
-    for workflow in [CI, WEEKLY] {
+    if !repo.text(NIGHTLY).contains(PLANNED) {
+        report.add(NIGHTLY, 1, "夜間の mutants diff の shard を plan が変異の数から決めていない");
+    }
+    for workflow in [CI, WEEKLY, NIGHTLY] {
         for (at, row) in repo.text(workflow).lines().enumerate() {
             if row.trim() == "CARGO_INCREMENTAL: \"1\"" {
                 report.add(workflow, at.saturating_add(1), "ワークフローの env の CARGO_INCREMENTAL=1 は rust-cache の GITHUB_ENV に負けて効かない (scripts/ci/mutants.py が渡す)");
@@ -107,9 +117,14 @@ fn always_job(repo: &mut Repo) {
     repo.edit(CI, |text| text.replacen("!cancelled() &&", "always() &&", 1));
 }
 
-/// 自己試験: 差分の変異を固定の 8 個の shard に戻す。
+/// 自己試験: 夜間の差分の変異を固定の 8 個の shard に戻す。
 fn fixed_shards(repo: &mut Repo) {
-    repo.edit(CI, |text| text.replace(PLANNED, "        shard: [0, 1, 2, 3, 4, 5, 6, 7]\n"));
+    repo.edit(NIGHTLY, |text| text.replace(PLANNED, "        shard: [0, 1, 2, 3, 4, 5, 6, 7]\n"));
+}
+
+/// 自己試験: PR の CI に shard に分けた変異試験を戻す。
+fn sharded_pr(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replace("run: python3 scripts/ci/mutants.py pr \"$BASE\"", "run: python3 scripts/ci/mutants.py diff \"$BASE\" ${{ matrix.shard }} 8"));
 }
 
 /// 自己試験: 効かないジョブの env で増分ビルドを指定し、スクリプトからは外す。
@@ -126,7 +141,7 @@ fn script_incremental(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し、closed の run と取り消された run ではジョブを始めず、PR の差分の変異試験の shard は変異の数から決め、変異試験の増分ビルドは rust-cache に上書きされない形で渡す",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し、closed の run と取り消された run ではジョブを始めず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡す",
     check: ci_queue,
-    breaks: &[no_closed, no_cancel, open_job, always_job, fixed_shards, env_incremental, script_incremental],
+    breaks: &[no_closed, no_cancel, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental],
 };
