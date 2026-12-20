@@ -1770,6 +1770,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "charupper"
+about = "大文字への写しのゲスト (`guest/charupper.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

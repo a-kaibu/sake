@@ -5,11 +5,13 @@
  * - w.<名前>: UTF-16 の列を UTF-8 にする。size は大きさだけを尋ねた答え、out は 16 バイトの入れ物への答えと書いた
  *   バイト (0xCC で埋めてから)、strict は WC_ERR_INVALID_CHARS (0x80) の答え。各々の後の最後のエラー (前に 1234)。
  * - wflag.<旗>: "a" を旗 <旗> で変えた答えと最後のエラー。
+ * - wflag2.<旗>: 一つだけの上位の代用 (D800 x) を旗 <旗> で変えた答え・最後のエラー・書いたバイト。
  * - wdef.*: lpDefaultChar・lpUsedDefaultChar を渡した答えと最後のエラー (used の値は前に 7)。
  * - wshort.<n>: "aあ😀" を n バイトの入れ物へ変えた答え・最後のエラー・入れ物の中身。
  * - m.<名前>: UTF-8 のバイトの列を UTF-16 にする。size・out (16 単位、0xCCCC で埋めてから)・strict
  *   (MB_ERR_INVALID_CHARS 0x8)。
  * - mflag.<旗>: "a" を旗 <旗> で変えた答えと最後のエラー。
+ * - mflag2.<旗>: "é" と不正な C0 と x を旗 <旗> で変えた答え・最後のエラー・書いた単位。
  * - mshort.<n>: "aあ😀" を n 単位の入れ物へ変えた答え・最後のエラー・入れ物の中身。
  */
 #include "out.h"
@@ -151,6 +153,37 @@ void entry(void) {
         put("\r\n");
     }
 
+    for (i = 0; i < (int)(sizeof wide_flags / sizeof wide_flags[0]); i++) {
+        int k;
+        for (k = 0; k < 16; k++) {
+            buffer[k] = 0xCC;
+        }
+        SetLastError(MARK);
+        result = WideCharToMultiByte(UTF8, wide_flags[i], w_high, -1, (char *)buffer, 16, NULL, NULL);
+        put("wflag2.");
+        put_hex(wide_flags[i]);
+        put("=");
+        answer(result);
+        bytes(buffer, result > 0 ? result : 0);
+        put("\r\n");
+    }
+    used = 7;
+    SetLastError(MARK);
+    result = WideCharToMultiByte(UTF8, 0, w_high, -1, (char *)buffer, 16, "?", &used);
+    put("wdef.high=");
+    answer(result);
+    put(" used=");
+    put_hex((DWORD)used);
+    bytes(buffer, result > 0 ? result : 0);
+    put("\r\n");
+    used = 7;
+    SetLastError(MARK);
+    result = WideCharToMultiByte(UTF8, 0x80, w_high, -1, (char *)buffer, 16, NULL, &used);
+    put("wdef.high_strict=");
+    answer(result);
+    put(" used=");
+    put_hex((DWORD)used);
+    put("\r\n");
     SetLastError(MARK);
     result = WideCharToMultiByte(UTF8, 0, w_ascii, -1, (char *)buffer, 16, "?", NULL);
     put("wdef.default=");
@@ -211,6 +244,27 @@ void entry(void) {
     multi_case("max", "\xF4\x8F\xBF\xBF", -1);
     multi_case("efbfbf", "\xEF\xBF\xBF\xEF\xBF\xBE", -1);
     multi_case("nul", "a\0b", 3);
+    multi_case("cut4_mid3", "\xF0\x9F\x98x", -1);
+    multi_case("cut4_mid2", "\xF0\x9Fx", -1);
+    multi_case("e0_cut", "\xE0\xA0x", -1);
+    multi_case("d7ff", "\xED\x9F\xBF\xEE\x80\x80", -1);
+    multi_case("f0_ok", "\xF0\x90\x80\x80", -1);
+
+    for (i = 0; i < 4; i++) {
+        static const DWORD composite_flags[] = {0x1, 0x2, 0x4, 0x9};
+        int k;
+        for (k = 0; k < 16; k++) {
+            wbuffer[k] = 0xCCCC;
+        }
+        SetLastError(MARK);
+        result = MultiByteToWideChar(UTF8, composite_flags[i], "\xC3\xA9\xC0x", -1, wbuffer, 16);
+        put("mflag2.");
+        put_hex(composite_flags[i]);
+        put("=");
+        answer(result);
+        units(wbuffer, result > 0 ? result : 0);
+        put("\r\n");
+    }
 
     for (i = 0; i < (int)(sizeof multi_flags / sizeof multi_flags[0]); i++) {
         SetLastError(MARK);
