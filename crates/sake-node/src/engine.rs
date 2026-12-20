@@ -18,6 +18,7 @@ use sake_cpu::exec::MemFault;
 use std::collections::BTreeMap;
 
 use sake_wasm::abi::{self, Running, Stored};
+use sake_wasm::batch::Batch;
 use sake_wasm::dispatch::{Called, Chain, Engine};
 use sake_guestmem::backing::Backing;
 use sake_guestmem::region::{LinearRegion, RegionSource};
@@ -190,9 +191,14 @@ fn bases<B: Backing>(bus: &B) -> Result<abi::Bases, &'static str> {
 /// 使い直し、`WebAssembly.Instance` への参照を消す)。
 #[derive(Debug, Default)]
 pub struct JsEngine {
-    /// 読み込んだ module の番号から、その Wasm のバイト数へ。
-    sizes: BTreeMap<i32, usize>,
-    /// 返されていない module の Wasm のバイト数の合計。
+    /// 読み込んだ module (ブロックの関数) の番号から、それを読み込んだまとめた module の識別へ。
+    modules: BTreeMap<i32, u64>,
+    /// まとめた module の識別から、その Wasm のバイト数と、まだ返されていない関数の数へ。V8 は関数が一つでも
+    /// 残っていればまとめた module の全体を持つので、最後の関数が返されるまで全体を数える。
+    batches: BTreeMap<u64, (usize, usize)>,
+    /// 次のまとめた module の識別。
+    next_batch: u64,
+    /// 返されていない関数のある、まとめた module の Wasm のバイト数の合計。
     held: usize,
     /// つなぎの表に関数を置いた後、まだ外していない。表は JavaScript の Sake が実行をまたいで持つので、
     /// 外す責任はこの実行器にある (Translator のつなぎの記録は、次の実行の新しい Translator には無い)。
@@ -204,7 +210,7 @@ impl Drop for JsEngine {
     /// 同じ表から前の実行の翻訳へ移れない。レビュー ada52fb7 §1 P1)。
     fn drop(&mut self) {
         imports::unlink();
-        for module in core::mem::take(&mut self.sizes).into_keys() {
+        for module in core::mem::take(&mut self.modules).into_keys() {
             imports::release(module);
         }
     }
@@ -223,14 +229,20 @@ impl Engine for JsEngine {
     type Module = i32;
     type Error = &'static str;
 
-    fn instantiate(&mut self, wasm: &[u8]) -> Result<i32, &'static str> {
-        let module = imports::instantiate(wasm);
-        if module < 0 {
+    fn instantiate(&mut self, batch: &Batch) -> Result<Vec<i32>, &'static str> {
+        let mut modules = vec![-1; batch.count()];
+        if imports::instantiate(batch.bytes(), &mut modules) < 0 || modules.iter().any(|module| *module < 0) {
             return Err("V8 がブロックの module を読み込めなかった");
         }
-        self.sizes.insert(module, wasm.len());
-        self.held = self.held.saturating_add(wasm.len());
-        Ok(module)
+        let id = self.next_batch;
+        self.next_batch = self.next_batch.wrapping_add(1);
+        let bytes = batch.bytes().len();
+        self.batches.insert(id, (bytes, modules.len()));
+        self.held = self.held.saturating_add(bytes);
+        for module in &modules {
+            self.modules.insert(*module, id);
+        }
+        Ok(modules)
     }
 
     fn release(&mut self, module: i32) {
@@ -238,8 +250,15 @@ impl Engine for JsEngine {
         if self.linked {
             self.unlink();
         }
-        let bytes = self.sizes.remove(&module).unwrap_or(0);
-        self.held = self.held.saturating_sub(bytes);
+        if let Some(id) = self.modules.remove(&module)
+            && let Some((bytes, live)) = self.batches.get_mut(&id)
+        {
+            *live = live.saturating_sub(1);
+            if *live == 0 {
+                self.held = self.held.saturating_sub(*bytes);
+                self.batches.remove(&id);
+            }
+        }
         imports::release(module);
     }
 

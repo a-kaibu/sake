@@ -32,6 +32,7 @@ extern crate flux_core;
 
 pub mod abi;
 pub mod adapter;
+pub mod batch;
 pub mod chain;
 pub mod body;
 pub mod compiler;
