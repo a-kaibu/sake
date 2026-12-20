@@ -1,8 +1,8 @@
 /*
  * モーダルのダイアログ (user32 の DialogBoxParamA・EndDialog・ダイアログの項目の関数) を問うゲスト。WinRAR の自己解凍
  * 書庫 (体験版 206195984562) は STARTDLG を DialogBoxParamA で出し、WM_INITDIALOG で項目の文字・画像・コンボ
- * ボックスを整えてから利用者の押下を待つ。guest/dialog.rc の PROBEDLG は STARTDLG と同じ並び (書体だけ MS Shell
- * Dlg 8) で、次の三通りに出す:
+ * ボックスを整えてから利用者の押下を待つ。guest/dialog.rc の PROBEDLG は STARTDLG と同じ並び (書体だけ試験の書体
+ * SakeDlg Probe 8) で、次の三通りに出す:
  *
  * 1. init: WM_INITDIALOG の中で状態 (ダイアログと子の位置・様式・クラス・文字・WM_GETDLGCODE・フォーカス・
  *    既定の押しボタン・項目の関数の答え) を書き、その場で EndDialog(7)。
@@ -10,10 +10,12 @@
  * 3. shown: WM_INITDIALOG で 200 ミリ秒のタイマを置き、WM_TIMER で EndDialog(9) (ダイアログが表示されて描かれる)。
  *
  * ダイアログの手続きが受けたメッセージを全て順に書く。ハンドル (HWND・HDC・HFONT) とポインタは環境で変わるので、
- * ダイアログ・子 (項目の番号)・0・それ以外 (big) に置き換える。無い資源の名前の DialogBoxParamA も問う。
+ * ダイアログ・子 (項目の番号)・0・それ以外 (big) に、登録したメッセージの番号 (0xC000 から、環境で変わる) は registered に置き換える。書体は
+ * guest/sakedlg.h の試験の書体 (系の書体に頼らない)。無い資源の名前の DialogBoxParamA も問う。
  */
 #include "out.h"
 #include "user.h"
+#include "sakedlg.h"
 
 typedef void *HDC;
 typedef void *HFONT;
@@ -43,6 +45,7 @@ IMPORT HWND WINAPI GetFocus(void);
 IMPORT BOOL WINAPI SystemParametersInfoA(UINT action, UINT param, void *value, UINT ini);
 IMPORT int WINAPI GetObjectA(void *object, int size, void *out);
 IMPORT void WINAPI InitCommonControls(void);
+IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
 
 #define GW_HWNDNEXT 2u
 #define GW_CHILD 5u
@@ -79,6 +82,8 @@ static void word(DWORD value) {
     } else if (dialog != NULL && value > 0xFFFFu && IsWindow(hwnd) && GetParent(hwnd) == dialog) {
         put("c");
         put_hex((DWORD)GetDlgCtrlID(hwnd));
+    } else if (value >= 0xC000u && value <= 0xFFFFu) {
+        put("reg");
     } else if (value <= 0xFFFFu) {
         put_hex(value);
     } else {
@@ -255,7 +260,11 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     if (count < 300) {
         count++;
         put("msg ");
-        put_hex(msg);
+        if (msg >= 0xC000u && msg <= 0xFFFFu) {
+            put("registered");
+        } else {
+            put_hex(msg);
+        }
         put(" ");
         word(wparam);
         put(" ");
@@ -321,9 +330,12 @@ static void run(const char *name, int which) {
 
 void entry(void) {
     LRESULT got;
+    DWORD fonts = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dialog: start\r\n");
     InitCommonControls();
+    line("font.added", (DWORD)(AddFontMemResourceEx(SAKEDLG_FONT, sizeof SAKEDLG_FONT, NULL, &fonts) != NULL));
+    line("font.count", fonts);
     SetLastError(MARK);
     got = DialogBoxParamA(GetModuleHandleA(NULL), "NODIALOG", NULL, dialog_proc, 0);
     line("missing.result", (DWORD)got);
