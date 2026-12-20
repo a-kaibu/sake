@@ -341,6 +341,13 @@ unsupported = ["Gdi32Case::CompatibleWithMemoryDc", "Gdi32Case::NotDc"]
 verified = ["gdi.golden: dc.ok, select.old, brush.previous"]
 
 [[api]]
+module = "gdi32"
+name = "CreateDCA"
+contract = "装置の名前が DISPLAY (大文字と小文字を区別しない) なら画面と同じ能力の、GetDC(NULL) と別の DC を作って返す (GetObjectType は 3)。他の名前は NULL。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::NullDriverName", "Gdi32Case::DeviceOrPortOrDevmode", "Gdi32Case::UnreadableDriverName"]
+verified = ["createdc.golden: display.made, display.type, display.caps_same_as_screen, display.not_screen, lower.made, bad.made"]
+
+[[api]]
 module = "user32"
 name = "CreateCursor"
 contract = "AND と XOR の白黒の面 (行は 2 バイトの境) を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation。"
@@ -683,12 +690,13 @@ verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.rec
 [[api]]
 module = "gdi32"
 name = "DeleteDC"
-contract = "DC を消して TRUE。選んでいたビットマップは選ばれていない状態に戻る。"
+contract = "DC を消して TRUE。選んでいたビットマップは選ばれていない状態に戻る。CreateDCA の表示の装置の DC は、作ったままなら消して TRUE (消した後も GetObjectType は 3)、ReleaseDC の後なら残して FALSE。最後のエラーは変えない。"
 unsupported = [
     "Gdi32Case::NotDc",
     "Gdi32Case::WindowDcReleasable",
+    "Gdi32Case::DeletedDisplayDc",
 ]
-verified = ["gdi.golden: delete.dc, delete.dc.first, delete.dc.other"]
+verified = ["gdi.golden: delete.dc, delete.dc.first, delete.dc.other", "createdc.golden: display.delete, display.delete_again, lower.delete"]
 
 [[api]]
 module = "kernel32"
@@ -1620,9 +1628,9 @@ verified = ["gdi.golden: dib32, dib24, dib8, dib565.getobject", "screen.golden: 
 [[api]]
 module = "gdi32"
 name = "GetObjectType"
-contract = "ペン 1 (DC に選んだまま消したものも)、ブラシ 2、論理パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14 を返す。最後のエラーは変えない。NULL は 0 と ERROR_INVALID_HANDLE。"
+contract = "CreateDCA の表示の装置の DC 3 (消した後も)、ペン 1 (DC に選んだまま消したものも)、ブラシ 2、論理パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14 を返す。最後のエラーは変えない。NULL は 0 と ERROR_INVALID_HANDLE。"
 unsupported = ["Gdi32Case::NotGdiObjectNotNull", "Gdi32Case::ScreenAndWindowDc"]
-verified = ["stock.golden: type, type.selected, type.deleted, type.stock.after, type.null, type.dc"]
+verified = ["stock.golden: type, type.selected, type.deleted, type.stock.after, type.null, type.dc", "createdc.golden: display.type, display.type_after_release, display.type_after_delete, lower.type_after_delete"]
 
 [[api]]
 module = "gdi32"
@@ -3915,6 +3923,13 @@ unsupported = []
 verified = ["sysmisc.golden: fileapis.ansi"]
 
 [[api]]
+module = "kernel32"
+name = "IsValidCodePage"
+contract = "測ったコードページの番号の答え: 既定の名前 (0..3)・1200・1201・51932・65535・12345 は FALSE、37・437・850・874・932・936・949・950・1250..1258・1361・10000・20127・20932・28591・50220・54936・65000・65001 は TRUE。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::UnmeasuredCodePage"]
+verified = ["sysmisc.golden: codepage.0x00000000, codepage.0x000003a4, codepage.0x0000fde9, codepage.0x000004b0, codepage.0x0000ffff"]
+
+[[api]]
 module = "user32"
 name = "InsertMenuItemA"
 contract = "MIIM_ID | MIIM_TYPE (MFT_STRING) の項目を、番号なら位置の順にサブメニューの中を先に探したその項目の前に (無い番号なら渡したメニューの最後に)、位置ならその位置の前に (項目の数以上と -1 は最後に) 足して TRUE。名前は最初の NUL まで (cch は見ない)。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。"
@@ -4712,9 +4727,9 @@ verified = ["capture.golden: release, release.again, after.move.first, after.mov
 [[api]]
 module = "user32"
 name = "ReleaseDC"
-contract = "hWnd が NULL の画面の DC は消して 1 を返す。GetDC の DC を消して 1 を返す (ウィンドウの持つ DC は消さずに 1)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
-unsupported = ["User32Case::BeginPaintDc", "User32Case::OtherWindowDc", "User32Case::DcNotFromGetDc"]
-verified = ["screen.golden: release", "gui.golden: release, direct.release, apart.release", "owndc.golden: own.release, own.release.second, own.release.selected, plain.release.first, plain.release.second"]
+contract = "CreateDCA の表示の装置の DC (hWnd が NULL) は、作ったままなら残して 1、DeleteDC の後なら 0 と ERROR_DC_NOT_FOUND。hWnd が NULL の画面の DC は消して 1 を返す。GetDC の DC を消して 1 を返す (ウィンドウの持つ DC は消さずに 1)。前にホストへ見せてから面へ描いていれば、面をホストの Screen へ渡す。"
+unsupported = ["User32Case::BeginPaintDc", "User32Case::OtherWindowDc", "User32Case::DcNotFromGetDc", "User32Case::ReleasedDisplayDc"]
+verified = ["createdc.golden: display.release, lower.release_after_delete", "screen.golden: release", "gui.golden: release, direct.release, apart.release", "owndc.golden: own.release, own.release.second, own.release.selected, plain.release.first, plain.release.second"]
 
 [[api]]
 module = "kernel32"

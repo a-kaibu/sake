@@ -114,3 +114,6 @@ close_pseudo_handles	1	CloseHandle が何もしない疑似ハンドルは 0xFFF
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)
 locale_kind_flags	1	EnumSystemLocalesEx の地域の種類の旗は 0x11 と 0x21
 locale_info_requests	11	GetLocaleInfoEx の種類の問いは表の種類・数の組・誤りと測っていないものに分かれる
+gdi_display_transitions	1	表示の装置の DC の三つの段階の全て
+gdi_display_driver_name	9	7 バイトの全ての名前
+valid_code_page_table	40	u32 の全てのコードページの番号

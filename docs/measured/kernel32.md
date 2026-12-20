@@ -94,3 +94,20 @@
 - InitializeSListHead は頭の 8 バイトだけを 0 にする。8 の倍数でない番地も同じ。最後のエラーは変えない。
 - GetSystemInfo の wProcessorRevision: 拡張のモデルは元の系列 (拡張の系列を足す前) が 6 か 15 のときに足す
   (AMD の CPUID 0x00A10F11 は系列 0x19、リビジョン 0x1101)。
+
+## IsValidCodePage・条件変数・CloseHandle の疑似ハンドル (guest/sysmisc.golden)
+
+- IsValidCodePage: 既定の名前 (CP_ACP 0・CP_OEMCP 1・CP_MACCP 2・CP_THREAD_ACP 3)、1200・1201 (UTF-16)、51932、
+  65535、12345 は FALSE。37・437・850・874・932・936・949・950・1250..1258・1361・10000・20127・20932・28591・50220・
+  54936・65000・65001 は TRUE。最後のエラーはどれも変えない。
+- InitializeConditionVariable は 0 を書く。Wake(All)ConditionVariable は待つものが無ければ何もしない。
+- CloseHandle(GetCurrentProcess()・GetCurrentThread()) は TRUE で最後のエラーを変えない。AreFileApisANSI は TRUE。
+
+## 地域の名前の関数 (guest/localesex.golden・lcdump.golden)
+
+- EnumSystemLocalesEx(LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL): 913 の地域を列挙の順に、中立なら 0x11、特定なら 0x21 の
+  旗で呼ぶ。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
+- GetLocaleInfoEx: 名前は大文字と小文字を区別しない。NULL と !x-sys-default-locale は利用者の既定。大きさ 0 は要る
+  単位の数、足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、知らない種類は ERROR_INVALID_FLAGS。
+- GetUserDefaultLocaleName: 既定の地域の名前 (ja-JP・en-US) を書いて 6。足りない入れ物は大きさ - 1 単位と 0 を書いて
+  0 と ERROR_CANNOT_COPY (266)。大きさ 0 か NULL は何も書かずに 0 と 266。

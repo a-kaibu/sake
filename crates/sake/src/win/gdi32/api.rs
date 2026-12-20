@@ -114,14 +114,23 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す) なら `End`
-/// - 後: 選んでいたビットマップを放し、DC を消して TRUE
+/// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す)、消した表示の装置の DC (測っていない) なら `End`
+/// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+    match ctx.dll().display(Hgdi(dc)).map(super::display::delete_answer) {
+        Some(super::display::Delete::Unmeasured) => return Err(unsupported("DeleteDC", Gdi32Case::DeletedDisplayDc)),
+        Some(super::display::Delete::Refuse) => return Ok(Reply::Return(0)),
+        Some(super::display::Delete::Remove) => {
+            ctx.dll_mut().delete_display(Hgdi(dc));
+            return Ok(Reply::Return(TRUE));
+        }
+        None => {}
+    }
     dc_ref_of(ctx.dll(), "DeleteDC", dc)?.bitmap().ok_or(unsupported("DeleteDC", Gdi32Case::WindowDcReleasable))?;
     ctx.dll_mut().retire_dc(Hgdi(dc));
     Ok(Reply::Return(TRUE))

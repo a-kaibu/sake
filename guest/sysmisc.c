@@ -10,6 +10,7 @@
  * - DisableThreadLibraryCalls: 実行ファイル・kernel32・NULL・モジュールでない値。
  * - InitializeSListHead: 8 バイトに揃った頭と 4 バイトずれた頭 (前後のバイトと最後のエラー)。
  * - IsValidCodePage: よく使われるコードページと無いコードページ。
+ * - IsValidLocale: よく使われる地域と無い地域の LCID_INSTALLED (1)・LCID_SUPPORTED (2)・0・3 の答えと最後のエラー。
  * - InitializeConditionVariable: 揃った変数と 1 バイトずれた変数。待つものの無い変数の WakeConditionVariable・
  *   WakeAllConditionVariable。現在のプロセスとスレッドの疑似ハンドルの CloseHandle。AreFileApisANSI の既定の答え。
  */
@@ -40,6 +41,7 @@ IMPORT void WINAPI InitializeSListHead(void *head);
 IMPORT void WINAPI InitializeConditionVariable(void *variable);
 IMPORT BOOL WINAPI AreFileApisANSI(void);
 IMPORT BOOL WINAPI IsValidCodePage(DWORD page);
+IMPORT BOOL WINAPI IsValidLocale(DWORD locale, DWORD flags);
 IMPORT void WINAPI WakeConditionVariable(void *variable);
 IMPORT void WINAPI WakeAllConditionVariable(void *variable);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
@@ -270,6 +272,30 @@ static void code_pages(void) {
     }
 }
 
+/* IsValidLocale: よく使われる地域と無い地域の、旗ごとの答えと最後のエラー。 */
+static void locales(void) {
+    static const DWORD LCIDS[14] = {0x411, 0x409, 0x804, 0x412, 0x407, 0x400, 0x800, 0x7F, 0, 1, 0x11, 0x9999, 0x10411, 0x40411};
+    static const DWORD FLAGS[4] = {1, 2, 0, 3};
+    DWORD i;
+    DWORD f;
+    for (i = 0; i < 14; i++) {
+        for (f = 0; f < 4; f++) {
+            BOOL got;
+            SetLastError(0x1234u);
+            got = IsValidLocale(LCIDS[i], FLAGS[f]);
+            put("locale.");
+            put_hex(LCIDS[i]);
+            put(".");
+            put_hex(FLAGS[f]);
+            put("=");
+            put_hex((DWORD)got);
+            put(" error=");
+            put_hex(GetLastError());
+            put("\r\n");
+        }
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sysmisc: start\r\n");
@@ -282,6 +308,7 @@ void entry(void) {
     slist();
     condition_and_file_apis();
     code_pages();
+    locales();
     put("sysmisc: end\r\n");
     ExitProcess(42);
 }

@@ -16,6 +16,7 @@ use crate::guest::Va;
 use crate::host::{Frame, Output};
 use crate::win::api::{TRUE, unsupported};
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::display::Release;
 use crate::win::gdi32::surface::{Area, Region};
 use crate::win::{Env, Reply, access_violation, state};
 
@@ -128,7 +129,7 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 
 /// # 契約
 /// - 拒む: GetDC で得ていない、BeginPaint の、または別のウィンドウの DC なら `End`
-/// - 後: 画面の DC (hWnd が NULL) なら消して TRUE。他は DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
+/// - 後: CreateDCA の表示の装置の DC (hWnd が NULL) は、作ったままなら残して TRUE、消した後なら 0 と ERROR_DC_NOT_FOUND @test(sake::guests createdc::the_default_host_matches_windows)。画面の DC (hWnd が NULL) なら消して TRUE。他は DC を消し、描いた面をホストへ見せて TRUE。ウィンドウの持つ DC は消さない @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC の覚えを消した後で、DC そのものが無いと分かる
 ///
@@ -136,6 +137,16 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ReleaseDC";
+    if hwnd == 0 && let Some(display) = super::needs::display_dc(ctx, Hgdi(dc)) {
+        return match crate::win::gdi32::display::release_answer(display) {
+            Release::Keep => {
+                super::needs::release_display_dc(ctx, Hgdi(dc));
+                Ok(Reply::Return(TRUE))
+            }
+            Release::Fail(error) => ctx.fail(error, 0),
+            Release::Unmeasured => Err(unsupported(API, User32Case::ReleasedDisplayDc)),
+        };
+    }
     if hwnd == 0 && super::needs::is_screen_dc(ctx, Hgdi(dc)) {
         super::needs::discard_dc(ctx, Hgdi(dc));
         return Ok(Reply::Return(TRUE));

@@ -103,3 +103,12 @@ Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の
 - 32 ビットの BI_RGB の上の 8 ビットは装置のビットマップに残り GetBitmapBits で読める
 - RLE は biSizeImage バイトの符号を読み、書かれない画素は黒
 
+
+## CreateDCA の表示の装置 (guest/createdc.golden)
+
+- CreateDCA("DISPLAY" か "display", NULL, NULL, NULL) は画面と同じ能力の、GetDC(NULL) と別の DC。GetObjectType は
+  OBJ_DC (3)。知らない装置の名前 ("SAKEDRV") は NULL。どちらも最後のエラーは変えない。
+- ReleaseDC(NULL, その DC) は 1 を返すが DC は残る (GetObjectType は 3)。その後の DeleteDC は何度でも FALSE で、最後の
+  エラーは変えない。
+- ReleaseDC の前の DeleteDC は TRUE。消した後も GetObjectType は 3 を返し、ReleaseDC(NULL, ..) は 0 と
+  ERROR_DC_NOT_FOUND (1425)。

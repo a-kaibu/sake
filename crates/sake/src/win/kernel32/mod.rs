@@ -152,13 +152,14 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 46] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 47] = [
     &affinity::APIS,
     &atoms::APIS,
     &calendar::APIS,
     &clock::APIS,
     &close::APIS,
     &codepage::APIS,
+    &codepage::valid::APIS,
     &compare::APIS,
     &condition::APIS,
     &console::APIS,

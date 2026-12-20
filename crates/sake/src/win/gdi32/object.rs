@@ -37,6 +37,8 @@ const MEASURED_COLORSPACE: [u32; 2] = [0, 124];
 const OBJ_PEN: u32 = 1;
 const OBJ_BRUSH: u32 = 2;
 const OBJ_PAL: u32 = 5;
+/// OBJ_DC (CreateDCA の表示の装置の DC、guest/createdc.golden)。
+const OBJ_DC: u32 = 3;
 const OBJ_FONT: u32 = 6;
 const OBJ_BITMAP: u32 = 7;
 const OBJ_REGION: u32 = 8;
@@ -61,7 +63,7 @@ fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (u32,)) -> Result<Repl
 
 /// # 契約
 /// - 拒む: NULL 以外の GDI のオブジェクトでない値、画面とウィンドウの DC なら `End`
-/// - 後: ペン 1 (選んだまま消したものも)、ブラシ 2、パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14。NULL は 0 と ERROR_INVALID_HANDLE。最後のエラーは他では変えない @test(the_stock_scenario_translated_matches_windows)
+/// - 後: CreateDCA の表示の装置の DC (消した後も) 3、ペン 1 (選んだまま消したものも)、ブラシ 2、パレット 5、フォント 6、ビットマップ 7、メモリ DC 10、色空間 14。NULL は 0 と ERROR_INVALID_HANDLE。最後のエラーは他では変えない @test(the_stock_scenario_translated_matches_windows) @test(sake::guests createdc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -69,6 +71,9 @@ fn get_stock_object(ctx: &mut Ctx<'_, '_, Gdi>, (index,): (u32,)) -> Result<Repl
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn get_object_type(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Reply, End> {
     const API: &str = "GetObjectType";
+    if ctx.dll().display(Hgdi(object)).is_some() {
+        return Ok(Reply::Return(OBJ_DC));
+    }
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、種類を値にしてから分ける。
     let kind = ctx.dll().get(Hgdi(object)).map(kind_of);
     if object == 0 && kind.is_none() {

@@ -55,6 +55,7 @@ proofs = [
     "sake:condition_variable_init",
     "sake:default_locale_names",
     "sake:locale_info_requests",
+    "sake:gdi_display_driver_name",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -119,5 +120,7 @@ proofs = [
     "sake:module_path_written",
     "sake:close_pseudo_handles",
     "sake:locale_kind_flags",
+    "sake:gdi_display_transitions",
+    "sake:valid_code_page_table",
   ],
 ]

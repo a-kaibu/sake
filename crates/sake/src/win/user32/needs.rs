@@ -40,6 +40,25 @@ pub(super) fn is_screen_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
     ctx.view().gdi32.is_screen(dc)
 }
 
+/// `dc` が CreateDCA の表示の装置の DC なら、その段階。
+///
+/// # 契約
+/// - 拒む: CreateDCA で作った DC でなければ `None`
+/// - 後: gdi32 が覚えるその DC の段階 @test(sake::guests createdc::the_default_host_matches_windows)
+pub(super) fn display_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<crate::win::gdi32::display::Display> {
+    ctx.view().gdi32.display(dc)
+}
+
+/// CreateDCA の表示の装置の DC を ReleaseDC の後の段階にする (DC は残す)。
+///
+/// # 契約
+/// - 後: その DC の段階が `Released` @test(sake::guests createdc::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn release_display_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
+    let (win, _) = ctx.whole();
+    win.gdi32.release_display(dc);
+}
+
 /// DC を gdi32 から消す。
 ///
 /// # 契約

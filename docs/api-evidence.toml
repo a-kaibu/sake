@@ -707,3 +707,21 @@ apis = ["kernel32!GetLocaleInfoEx"]
 clauses = []
 kani = "locale_info_requests"
 domain = "GetLocaleInfoEx の種類の扱い。値と大きさは guest/localesex.c の縦断試験"
+
+[[check]]
+apis = ["gdi32!CreateDCA", "gdi32!DeleteDC", "user32!ReleaseDC", "gdi32!GetObjectType"]
+clauses = []
+kani = "gdi_display_transitions"
+domain = "CreateDCA の DC の段階 (作ったまま・ReleaseDC の後・DeleteDC の後) の全て"
+
+[[check]]
+apis = ["gdi32!CreateDCA"]
+clauses = []
+kani = "gdi_display_driver_name"
+domain = "装置の名前の 7 バイトの全て"
+
+[[check]]
+apis = ["kernel32!IsValidCodePage"]
+clauses = []
+kani = "valid_code_page_table"
+domain = "IsValidCodePage の全ての番号"

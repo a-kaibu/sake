@@ -8,6 +8,7 @@ pub mod cases;
 pub mod api;
 mod arc;
 mod dc;
+pub mod display;
 pub mod blend;
 pub(crate) mod attrs;
 pub mod device;
@@ -303,6 +304,8 @@ pub struct Gdi {
     pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::Walk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
+    /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
+    displays: BTreeMap<Hgdi, display::Display>,
     /// AddFontMemResourceEx で登録したフォント (ハンドルと読んだフォント)。同じフォントを重ねて登録できる (参照で数える)。
     pub(crate) memfonts: Vec<(u32, text::ttf::Ttf)>,
     /// メモリフォントのハンドルの次の値 (1 始まりで減らない)。
@@ -316,7 +319,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), memfonts: Vec::new(), next_memfont: 1 }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1 }
     }
 }
 
@@ -757,10 +760,11 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 12] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
+    &display::APIS,
     &object::APIS,
     &palette::APIS,
     &pen::APIS,

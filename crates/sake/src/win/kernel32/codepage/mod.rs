@@ -13,6 +13,7 @@
 
 pub mod cp932;
 mod flags;
+pub mod valid;
 
 use crate::win::cases::Kernel32Case;
 use kome::ProcessId;

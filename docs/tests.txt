@@ -901,6 +901,8 @@ sake::guests loadstrw::any_working_host_matches_windows
 sake::guests loadstrw::the_default_host_matches_windows
 sake::guests locale::any_working_host_matches_windows
 sake::guests locale::the_default_host_matches_windows
+sake::guests localedef::any_working_host_matches_windows
+sake::guests localedef::the_default_host_matches_windows
 sake::guests locales::any_working_host_matches_windows
 sake::guests locales::the_default_host_matches_windows
 sake::guests localesex::any_working_host_matches_windows
@@ -991,6 +993,8 @@ sake::guests perfcounter::any_working_host_matches_windows
 sake::guests perfcounter::the_default_host_matches_windows
 sake::guests pointer::any_working_host_matches_windows
 sake::guests pointer::the_default_host_matches_windows
+sake::guests popdefault::any_working_host_matches_windows
+sake::guests popdefault::the_default_host_matches_windows
 sake::guests printf::any_working_host_matches_windows
 sake::guests printf::the_default_host_matches_windows
 sake::guests process::any_working_host_matches_windows
@@ -1037,6 +1041,8 @@ sake::guests setmenu::any_working_host_matches_windows
 sake::guests setmenu::the_default_host_matches_windows
 sake::guests setmenuerr::any_working_host_matches_windows
 sake::guests setmenuerr::the_default_host_matches_windows
+sake::guests shmalloc::any_working_host_matches_windows
+sake::guests shmalloc::the_default_host_matches_windows
 sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows

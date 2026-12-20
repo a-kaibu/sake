@@ -36,8 +36,11 @@ static const WCHAR INVARIANT[] = {0};
 static const WCHAR BAD[] = {'x', 'x', '-', 'Z', 'Z', 0};
 static const WCHAR UPPER_EN[] = {'E', 'N', '-', 'u', 's', 0};
 
-static const WCHAR *const NAMES[6] = {EN_US, JA_JP, SYSTEM, INVARIANT, UPPER_EN, NULL};
-static const char *const LABELS[6] = {"en-US", "ja-JP", "system", "invariant", "EN-us", "null"};
+static const WCHAR JA[] = {'j', 'a', 0};
+static const WCHAR EN[] = {'e', 'n', 0};
+
+static const WCHAR *const NAMES[8] = {EN_US, JA_JP, SYSTEM, INVARIANT, UPPER_EN, NULL, JA, EN};
+static const char *const LABELS[8] = {"en-US", "ja-JP", "system", "invariant", "EN-us", "null", "ja", "en"};
 
 static void result(const char *name, DWORD value) {
     DWORD error = GetLastError();
@@ -117,7 +120,7 @@ void entry(void) {
     abc[2] = 0;
     abc[3] = 'C';
 
-    for (k = 0; k < 6; k++) {
+    for (k = 0; k < 8; k++) {
         scan(k, LCMAP_LOWERCASE, "lower");
         scan(k, LCMAP_UPPERCASE, "upper");
     }
