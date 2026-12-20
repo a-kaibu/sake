@@ -53,7 +53,7 @@ pub(crate) fn mentions(comment: &str, word: &str) -> bool {
     if !word.is_ascii() {
         return comment.contains(word);
     }
-    let lower = comment.to_lowercase();
+    let lower = comment.to_ascii_lowercase();
     lower.match_indices(word).any(|(at, _)| {
         let before = lower.get(..at).and_then(|head| head.chars().last());
         let after = lower.get(at.saturating_add(word.len())..).and_then(|tail| tail.chars().next());

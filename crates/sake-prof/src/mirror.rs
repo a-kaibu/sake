@@ -445,14 +445,14 @@ pub fn read_index(text: &str) -> Result<Vec<Entry>, String> {
 /// - 後: 当たる行 (索引の順)。空の語は何にも当たらない @test(entries_are_found_by_name_or_hash)
 #[must_use]
 pub fn find<'e>(entries: &'e [Entry], query: &str) -> Vec<&'e Entry> {
-    let query = query.trim().to_lowercase();
+    let query = query.trim().to_ascii_lowercase();
     if query.is_empty() {
         return Vec::new();
     }
     let hash = query.len() >= 8 && query.bytes().all(|byte| byte.is_ascii_hexdigit());
     entries
         .iter()
-        .filter(|entry| if hash { entry.sha256.starts_with(&query) } else { [&entry.title, &entry.maker, &entry.filename].iter().any(|text| text.to_lowercase().contains(&query)) })
+        .filter(|entry| if hash { entry.sha256.starts_with(&query) } else { [&entry.title, &entry.maker, &entry.filename].iter().any(|text| text.to_ascii_lowercase().contains(&query)) })
         .collect()
 }
 

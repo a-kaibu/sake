@@ -1,12 +1,14 @@
 //! メッセージの列の規則 (sake::win::user32::User::take) の性質試験。
 //!
 //! 無作為な投函・PostQuitMessage・タイマの設定と削除・時刻の進みの列の上で、取り出すたびに
-//! 次を確かめる。投函したメッセージは単純な模型 (FIFO の列と終了コード) と比べる。
+//! 単純な模型 (FIFO の列、終了コード、作った順のタイマの列) と比べる。模型の規則は Windows 実機で
+//! 測ったもの (guest/quitqueue.golden・guest/timerorder.golden):
 //!
 //! - 選び方に合う投函したメッセージがあれば、その最も古いものが出る (WM_QUIT やタイマより先)。
-//! - 無ければ、PostQuitMessage の後なら WM_QUIT が出る (選び方の範囲に関わらない)。
-//! - 無ければ、期限を過ぎた選び方に合うタイマの WM_TIMER が出る。取り出したら、そのタイマの
-//!   期限は今より後へ進む (何周期過ぎても一つだけ)。
+//! - 無ければ、PostQuitMessage の後で、列に投函が一つも残っていなければ WM_QUIT が出る (選び方の範囲に
+//!   関わらない。選び方に合わない投函が残れば出ない)。
+//! - 無ければ、期限を過ぎた選び方に合うタイマのうち、期限の後の時計の割り込みが最も早く、同じなら最も後に
+//!   作ったもの (置き直しても作った順は変わらない) の WM_TIMER が出る。取り出したら、そのタイマの期限は今より後の最も近い周期の倍数へ進む (何周期過ぎても一つだけ)。
 //! - 何も出ないとき、選び方に合うタイマの次の期限は今より後 (待ちが空回りしない)。
 
 #[cfg(test)]
@@ -15,7 +17,8 @@ mod messages {
 
     use kome::{AddrWidth, Instant, InstanceId, Kernel, Limits, PageSize, SignalMode, SignalSpec, Start, ThreadId};
     use proptest::prelude::*;
-    use sake::win::user32::{Filter, Hwnd, Message, Point, Queue, Target, User, WM_QUIT, WM_TIMER};
+    use sake::win::winmm::timer::interrupt_at_or_after;
+    use sake::win::user32::{Filter, Hwnd, Message, Point, Queue, Target, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
 
     const WINDOWS: [u32; 2] = [0x0001_0002, 0x0001_0004];
 
@@ -89,6 +92,15 @@ mod messages {
         }
     }
 
+    /// 模型のタイマ (作った順に並べる)。
+    #[derive(Clone, Copy, Debug)]
+    struct ModelTimer {
+        hwnd: u32,
+        id: u32,
+        period: u64,
+        due: u64,
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig { cases: 400, ..ProptestConfig::default() })]
 
@@ -99,6 +111,7 @@ mod messages {
             user.queues.insert(thread, Queue::new(wake));
             let mut posted: VecDeque<(u32, u32)> = VecDeque::new();
             let mut quit: Option<u32> = None;
+            let mut timers: Vec<ModelTimer> = Vec::new();
             let mut now = Instant::ZERO;
             for op in ops {
                 match op {
@@ -111,10 +124,21 @@ mod messages {
                         quit = Some(code);
                     }
                     Op::SetTimer { hwnd, id, millis } => {
-                        user.set_timer(thread, hwnd, id, millis, 0, now).unwrap();
+                        let id = user.set_timer(thread, hwnd, id, millis, 0, now).unwrap();
+                        let period = u64::from(millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM)).saturating_mul(1_000_000);
+                        let due = now.nanos().saturating_add(period);
+                        match timers.iter_mut().find(|timer| timer.hwnd == hwnd && timer.id == id) {
+                            Some(timer) => {
+                                timer.period = period;
+                                timer.due = due;
+                            }
+                            None => timers.push(ModelTimer { hwnd, id, period, due }),
+                        }
                     }
                     Op::Kill { hwnd, id } => {
-                        user.kill_timer(thread, hwnd, id);
+                        let had = timers.iter().any(|timer| timer.hwnd == hwnd && timer.id == id);
+                        prop_assert_eq!(user.kill_timer(thread, hwnd, id), had);
+                        timers.retain(|timer| !(timer.hwnd == hwnd && timer.id == id));
                     }
                     Op::Advance(nanos) => now = Instant::from_nanos(now.nanos().saturating_add(nanos)),
                     Op::Take { target, first, last, remove } => {
@@ -128,26 +152,36 @@ mod messages {
                             if remove {
                                 posted.remove(at);
                             }
-                        } else if let Some(code) = quit {
+                        } else if let (Some(code), true) = (quit, posted.is_empty()) {
                             let got = got.unwrap();
                             prop_assert_eq!((got.hwnd, got.message, got.wparam), (0, WM_QUIT, code));
                             if remove {
                                 quit = None;
                             }
-                        } else if let Some(got) = got {
-                            prop_assert_eq!(got.message, WM_TIMER);
-                            prop_assert!(filter.accepts(got.hwnd, WM_TIMER));
-                            let timer = user.timers.iter().find(|timer| timer.hwnd == got.hwnd && timer.id == got.wparam).unwrap();
+                        } else if let Some(timer) = timers
+                            .iter_mut()
+                            .rev()
+                            .filter(|timer| timer.due <= now.nanos() && filter.accepts(timer.hwnd, WM_TIMER))
+                            .min_by_key(|timer| interrupt_at_or_after(Instant::from_nanos(timer.due)))
+                        {
+                            let got = got.unwrap();
+                            prop_assert_eq!((got.hwnd, got.message, got.wparam), (timer.hwnd, WM_TIMER, timer.id));
                             if remove {
-                                prop_assert!(timer.due > now, "取り出したタイマの期限が進まない");
-                            } else {
-                                prop_assert!(timer.due <= now);
+                                let late = now.nanos().saturating_sub(timer.due);
+                                let periods = late.checked_div(timer.period).unwrap().saturating_add(1);
+                                timer.due = timer.due.saturating_add(periods.saturating_mul(timer.period));
+                            }
+                            let real = user.timers.iter().find(|real| real.hwnd == timer.hwnd && real.id == timer.id).unwrap();
+                            prop_assert_eq!(real.due.nanos(), timer.due);
+                            if remove {
+                                prop_assert!(timer.due > now.nanos(), "取り出したタイマの期限が進まない");
                             }
                         } else {
-                            let due = user.timers.iter().any(|timer| timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER));
-                            prop_assert!(!due, "期限を過ぎたタイマが出ない");
+                            prop_assert_eq!(got, None);
                             if let Some(next) = user.next_due(thread, filter) {
                                 prop_assert!(next > now, "待ちの期限が今より前");
+                                let want = timers.iter().filter(|timer| filter.accepts(timer.hwnd, WM_TIMER)).map(|timer| timer.due).min();
+                                prop_assert_eq!(Some(next.nanos()), want);
                             }
                         }
                     }

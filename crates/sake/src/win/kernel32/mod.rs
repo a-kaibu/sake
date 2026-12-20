@@ -8,7 +8,7 @@ pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;
 pub(super) mod console;
-pub(super) mod ctype;
+pub(crate) mod ctype;
 pub(super) mod dostime;
 pub(super) mod dynamic;
 pub(super) mod environ;

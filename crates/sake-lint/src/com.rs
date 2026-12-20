@@ -16,7 +16,7 @@ pub(crate) const DDRAW_H: &str = "guest/ddraw.h";
 
 /// 比べるための名前 (小文字、下線なし)。
 fn normal(name: &str) -> String {
-    name.chars().filter(|c| *c != '_').flat_map(char::to_lowercase).collect()
+    name.chars().filter(|c| *c != '_').map(|c| c.to_ascii_lowercase()).collect()
 }
 
 /// Rust の表: (静的な項目の名前、インターフェイスの名前、行の番号と方法の名前の列)。

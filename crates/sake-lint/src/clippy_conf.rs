@@ -14,7 +14,7 @@ pub(crate) const CLIPPY: &str = "clippy.toml";
 /// 禁じる型と理由の要点。
 const TYPES: [&str; 4] = ["std::collections::HashMap", "std::collections::HashSet", "std::hash::RandomState", "std::hash::DefaultHasher"];
 /// 禁じる関数。
-const METHODS: [&str; 1] = ["kome::Kernel::observe"];
+const METHODS: [&str; 5] = ["kome::Kernel::observe", "str::to_lowercase", "str::to_uppercase", "char::to_lowercase", "char::to_uppercase"];
 /// clippy を走らせる、ワークスペースの外の crate。
 const OUTSIDE: [&str; 3] = ["checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "fuzz/Cargo.toml"];
 
@@ -72,6 +72,11 @@ fn observe_allowed(repo: &mut Repo) {
     repo.edit(CLIPPY, |text| text.replace("\"kome::Kernel::observe\"", "\"kome::Kernel::signal_count\""));
 }
 
+/// 自己試験: Windows と違う Unicode の大文字・小文字の表の禁止が消える。
+fn unicode_case_allowed(repo: &mut Repo) {
+    repo.edit(CLIPPY, |text| text.lines().filter(|line| !line.contains("\"char::to_uppercase\"")).map(|line| format!("{line}\n")).collect());
+}
+
 /// 自己試験: fuzz に clippy を走らせない。
 fn fuzz_unchecked(repo: &mut Repo) {
     repo.edit(crate::rules::CI, |text| text.replace(" fuzz/Cargo.toml;", ";"));
@@ -81,7 +86,7 @@ fn fuzz_unchecked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "clippy-disallowed",
     kind: crate::Kind::Structure,
-    about: "型と関数の禁止 (順序の変わる入れ物・kome の保持を確かめない読み取り) は clippy.toml の disallowed-types・disallowed-methods が名前の解決で当て、CI が clippy を全ての Rust に -D warnings で走らせる",
+    about: "型と関数の禁止 (順序の変わる入れ物・kome の保持を確かめない読み取り・Windows と違う Unicode の大文字小文字の表) は clippy.toml の disallowed-types・disallowed-methods が名前の解決で当て、CI が clippy を全ての Rust に -D warnings で走らせる",
     check: clippy_disallowed,
-    breaks: &[hash_map_allowed, observe_allowed, fuzz_unchecked],
+    breaks: &[hash_map_allowed, observe_allowed, unicode_case_allowed, fuzz_unchecked],
 };

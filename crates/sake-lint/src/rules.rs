@@ -127,9 +127,9 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "node-contract", kind: crate::Kind::Ledger,
-        about: "Node のホストの Rust と JavaScript で、関数の名前、状態の記憶の位置、記憶域の失敗の番号が一致する",
+        about: "Node のホストの Rust と JavaScript で、関数の名前、状態の記憶の位置、記憶域の失敗の番号、名前の照合の表 (sake_fold_unit。JavaScript の大文字・小文字の表は使わない) が一致する",
         check: node::node_contract,
-        breaks: &[node::missing_import, node::missing_adapter_import, node::unpassed_exports, node::missing_export, node::state_size, node::storage_code],
+        breaks: &[node::missing_import, node::missing_adapter_import, node::unpassed_exports, node::missing_export, node::state_size, node::storage_code, node::js_case_table, node::js_fold_unused],
     },
     Rule {
         id: "bench-gate", kind: crate::Kind::Structure,

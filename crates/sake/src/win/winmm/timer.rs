@@ -104,6 +104,20 @@ pub(in crate::win) fn tick_count_millis(now: Instant) -> u64 {
     ticks.wrapping_mul(EIGHT_TICKS_MILLIS) / 8
 }
 
+/// `at` 以後で最初の時計の割り込みの番号 (GetTickCount と同じ格子)。Windows 実機のタイマは期限の後の割り込みで
+/// 出せる状態になり、同じ割り込みで出せる状態になったものは後に作ったものから出る (guest/timerorder.golden)。
+///
+/// 篩型で絞らない: 時刻は 64 ビットの全ての値をとり、番号はその切り上げ
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 位相を足した `at` を割り込みの間隔で切り上げた番号 @test(sake::guests timerorder::the_default_host_matches_windows)
+/// - 変える: なし
+#[flux_rs::sig(fn(Instant) -> u64)]
+pub fn interrupt_at_or_after(at: Instant) -> u64 {
+    at.nanos().saturating_add(TICK_PHASE_NANOS).div_ceil(TICK_NANOS)
+}
+
 /// TIMECAPS の大きさ (wPeriodMin・wPeriodMax)。
 const TIMECAPS_LEN: u32 = 8;
 

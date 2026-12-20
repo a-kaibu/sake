@@ -107,15 +107,23 @@ mod native_host {
         opens_existing(&mut host, &["Cargo.toml", "CARGO.toml"]);
     }
 
-    /// 名前の大文字と小文字は ASCII の外 (全角の英字、アクセントのある文字) も畳んで照合する (Windows の名前の
-    /// 照合と同じ。ASCII だけを畳むと、ゲストが小文字で書いた日本語版の名前を開けない)。
+    /// 名前の大文字と小文字は Windows 実機の大文字の表 (LCMAP_UPPERCASE と同じ) で畳んで照合する: ASCII の外
+    /// (全角の英字、アクセントのある文字) も畳み (ASCII だけを畳むと、ゲストが小文字で書いた日本語版の名前を
+    /// 開けない)、Unicode の畳み方では同じになる Kelvin 記号 (U+212A) と k、ẞ と ß は別の名前 (guest/namecase.golden)。
     #[test]
-    fn names_are_matched_with_unicode_case_folding() {
+    fn names_are_matched_with_the_measured_upper_table() {
         let dir = Scratch::new("native-fold").unwrap();
         std::fs::write(dir.join("ＤＡＴＡ.txt"), b"wide").unwrap();
         std::fs::write(dir.join("É.txt"), b"accent").unwrap();
+        std::fs::write(dir.join("k.txt"), b"k").unwrap();
+        std::fs::write(dir.join("ß.txt"), b"sharp").unwrap();
         let mut host = NativeHost::new(dir.path().to_path_buf());
-        opens_existing(&mut host, &["ｄａｔａ.TXT", "é.txt"]);
+        opens_existing(&mut host, &["ｄａｔａ.TXT", "é.txt", "K.txt"]);
+        let how = OpenHow { read: true, write: false, create: Create::Never, truncate: false };
+        for name in ["\u{212A}.txt", "\u{1E9E}.txt"] {
+            let opened = host.open(&HostPath::new(vec![name.to_owned()]), how);
+            assert!(opened.is_err(), "{name} は別の名前: {opened:?}");
+        }
     }
 
     /// 要求が無ければ、終端を待つ口は限りまで眠る (要求は受けた時点で終端するので、他に待つものは無い)。
