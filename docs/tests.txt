@@ -56,6 +56,7 @@ sake win::kernel32::vm::tests::every_protect_value_has_one_meaning
 sake win::kernel32::vm::tests::pages_cover_partial_pages_on_both_ends
 sake win::kernel32::vm::tests::spans_count_both_ends
 sake win::modules::tests::first_guest_image_contains_only_its_mapped_span
+sake win::modules::tests::system_dlls_are_the_measured_sorted_names
 sake win::ole32::coinit::tests::guids_are_version_4_and_differ
 sake win::ole32::com::tests::a_request_fits_only_up_to_the_end_of_the_area
 sake win::oleaut32::picture::jpeg::bits::tests::extend_matches_the_jpeg_rule

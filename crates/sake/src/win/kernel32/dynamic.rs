@@ -433,7 +433,7 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
     if served(&stem) || Windows::known_dll(&wanted) {
         return Err(unsupported(API, Kernel32Case::LoadExUnmeasuredModule));
     }
-    ctx.fail(WinError::MOD_NOT_FOUND, 0)
+    absent::unserved_or_missing(ctx, API, &wanted)
 }
 
 /// データファイルとして読み込む (無いファイルだけを扱う)。
@@ -522,7 +522,7 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result
     }
     let stem = module_stem(&wanted).to_owned();
     if !served(&stem) {
-        return ctx.fail(WinError::MOD_NOT_FOUND, 0);
+        return absent::unserved_or_missing(ctx, api, &wanted);
     }
     let fresh = count_load(ctx.dll_mut(), api, &stem, Some(named_path(&text)))?;
     let handle = needs::table_handle(ctx, &stem)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
@@ -745,6 +745,7 @@ mod paths;
 pub(in crate::win) use paths::{PathSource, TablePath, path_source};
 use paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
 use fullname::load_full_name;
+mod absent;
 mod fullname;
 
 #[cfg(kani)]

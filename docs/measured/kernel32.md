@@ -66,7 +66,18 @@
 - 初めて読み込むと GetModuleFileNameA は渡した綴りを返す (名前だけなら `C:\Windows\System32\<名前>`)。
 - 最後のエラー: version.dll は初めてでも変えない (名前だけで初めてなら 0 にする)。user32.dll を完全な名前で初めて読み込むと
   ERROR_SXS_KEY_NOT_FOUND (14007)。読み込み済みなら変えない。他の DLL の初めての読み込みは測っていない。
-- usp10.dll も読み込める (sake の表に無いので sake では見つからない)。
+- usp10.dll も読み込める。sake の表に無い DLL は、下の一覧にあれば Unsupported で止める (無いとは答えない)。
+
+## 実在する DLL の一覧 (crates/sake/src/win/system_dlls.txt)
+
+- 808 (Windows 11 26300) の C:\Windows\SysWOW64 と C:\Windows の `*.dll` を小文字にした 2364 個 (2026-12-20)。PowerShell が
+  名前を改行でつないだ ASCII の SHA-256 は `3303d6eb7b3083cbf8c99c8e36a10d00befb8de62fe5898f20e38594ddf0f873` (試験
+  `system_dlls_are_the_measured_sorted_names` が数と並びを確かめる。ファイルはバイト順に並べ直したもの)。
+- 32 ビットのプロセスの LoadLibraryA は名前だけならここを探すので、riched32.dll・riched20.dll・msftedit.dll・usp10.dll
+  などは Windows では読める。sake は互換層が作らない名前のうち、この一覧にあるものを `UnservedSystemDll` で止め、
+  無いものだけ NULL と ERROR_MOD_NOT_FOUND にする (`AbsentDll` の証を通す。規則 absent-dll)。
+- 体験版 2061 (WinRAR の自己解凍) は riched32.dll を読めれば使用許諾の欄を RichEdit に替え、読めなければ Edit のまま進む。
+  4907 は usp10.dll を読み込む。
 
 ## EnumSystemLocalesA と地域の表 (guest/locales.golden・locales.ja-golden)
 

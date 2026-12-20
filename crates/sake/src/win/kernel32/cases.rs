@@ -243,6 +243,7 @@ cases! {
         UnreadableSecurityAttributes = "記述子の欄を読めないセキュリティ属性",
         UnreadableString = "読めない文字列",
         UnreadableWritableMemory = "読めない・書けないメモリ",
+        UnservedSystemDll = "Windows 実機のシステムのディレクトリにあるが互換層が作らない DLL の読み込み",
         UnusablePatternChar = "型紙の使えない文字",
         UnwritableOut = "書けない出力先",
         UnwritablePlace = "書けない場所",
