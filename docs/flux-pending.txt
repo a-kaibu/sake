@@ -90,7 +90,7 @@ crates/sake/src/load.rs	patch
 crates/sake/src/load.rs	place
 crates/sake/src/load.rs	touch
 crates/sake/src/mem.rs	<Memory<'_> as Backing>::missed
-crates/sake/src/mem.rs	<Memory<'_> as Backing>::watched_writes
+crates/sake/src/mem.rs	<Memory<'_> as Backing>::watch_epoch
 crates/sake/src/mem.rs	<Memory<'_> as Bus>::fetch
 crates/sake/src/mem.rs	<Memory<'_> as Bus>::load
 crates/sake/src/mem.rs	<Memory<'_> as Bus>::store

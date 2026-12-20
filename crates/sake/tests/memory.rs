@@ -81,6 +81,7 @@ mod memory {
             watched in prop::collection::vec(0usize..4, 0..4),
             writes in prop::collection::vec(write(), 1..20),
             unwatch_at in 0usize..20,
+            reclaim in 0usize..4,
             in_wasmi in any::<bool>(),
         ) {
             let region: Box<dyn Region> = if in_wasmi {
@@ -95,12 +96,17 @@ mod memory {
             let mut model: BTreeSet<(BackingId, u64)> = BTreeSet::new();
             for index in &watched {
                 let (page, seen) = pages[*index];
+                let before = memory.watch_epoch();
                 memory.watch(sake_guestmem::Page::numbered(page).unwrap());
-                model.insert(seen);
+                let added = model.insert(seen);
+                // 見張りの集まりが変われば世代が進み、同じ頁を見張り直しても進まない。
+                prop_assert_eq!(memory.watch_epoch() != before, added, "見張り {:#x}", page);
             }
             for (at, (index, offset, len)) in writes.into_iter().enumerate() {
                 if at == unwatch_at {
+                    let before = memory.watch_epoch();
                     memory.unwatch();
+                    prop_assert_eq!(memory.watch_epoch() != before, !model.is_empty(), "外す");
                     model.clear();
                 }
                 let (page, (backing, first)) = pages[index];
@@ -108,13 +114,20 @@ mod memory {
                 // 頁の終わりを越えた分は、0x10 なら 0x11 (同じ実体の次の頁)、ほかは何も無い所。
                 let crosses = u64::from(offset).wrapping_add(u64::try_from(len).unwrap()) > PAGE;
                 let reached: Vec<(BackingId, u64)> = if crosses { vec![(backing, first), (backing, first.wrapping_add(1))] } else { vec![(backing, first)] };
-                let before = memory.watched_writes();
+                let before = memory.watch_epoch();
                 let written = memory.write(Va::new(addr), &vec![0xA5; len]);
                 prop_assert_eq!(written.is_ok(), !crosses || page == 0x10, "{:#x} {}", addr, len);
-                let counted = memory.watched_writes() != before;
+                let counted = memory.watch_epoch() != before;
                 let expected = written.is_ok() && reached.iter().any(|seen| model.contains(seen));
                 prop_assert_eq!(counted, expected, "{:#x} {} 見張り {:?}", addr, len, model);
             }
+            // 実体を回収すると、その実体の頁を見張っていたときだけ世代が進む。
+            let before = memory.watch_epoch();
+            let (_, (reclaimed, _)) = pages[reclaim];
+            prop_assert!(layout.backings.remove(reclaimed).is_ok(), "置いた実体を回収できない");
+            let memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
+            let held = model.iter().any(|(owner, _)| *owner == reclaimed);
+            prop_assert_eq!(memory.watch_epoch() != before, held, "回収 {:?} 見張り {:?}", reclaimed, model);
         }
     }
 
@@ -161,15 +174,21 @@ mod memory {
             let model = |seen: &[Option<(BackingId, u64, usize)>], writes: &std::collections::BTreeMap<(BackingId, u64), u32>, index: usize| {
                 seen[index].map(|(backing, at, prot)| (backing, at, prot, writes.get(&(backing, at)).copied().unwrap_or(0)))
             };
-            let generations = |layout: &mut Layout| -> (Option<sake_guestmem::backing::Stamp>, Vec<sake_guestmem::backing::Generation>) {
+            // 頁の対応と保護 (mapping) は、いつも頁の世代の map と同じ (統括は内容を数えずに対応だけを確かめる)。
+            let generations = |layout: &mut Layout| -> Result<(Option<sake_guestmem::backing::Stamp>, Vec<sake_guestmem::backing::Generation>), TestCaseError> {
                 let memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
-                (memory.stamp(), SEEN.iter().map(|page| memory.generation(sake_guestmem::Page::numbered(*page).unwrap())).collect())
+                let pages: Vec<sake_guestmem::Page> = SEEN.iter().map(|page| sake_guestmem::Page::numbered(*page).unwrap()).collect();
+                let generations: Vec<sake_guestmem::backing::Generation> = pages.iter().map(|page| memory.generation(*page)).collect();
+                let mappings: Vec<sake_guestmem::backing::MapId> = pages.iter().map(|page| memory.mapping(*page)).collect();
+                let maps: Vec<sake_guestmem::backing::MapId> = generations.iter().map(|generation| generation.map).collect();
+                prop_assert_eq!(mappings, maps, "頁の対応と保護が頁の世代の map と違う");
+                Ok((memory.stamp(), generations))
             };
             // 印が前のどれかと同じなら、全ての頁の世代もその時と同じ (統括は印が同じ間は世代を数え直さない)。
             let mut stamps: Vec<(sake_guestmem::backing::Stamp, Vec<sake_guestmem::backing::Generation>)> = Vec::new();
             for op in ops {
                 let before: Vec<_> = (0..5).map(|index| model(&seen, &writes, index)).collect();
-                let (stamp, old) = generations(&mut layout);
+                let (stamp, old) = generations(&mut layout)?;
                 let stamp = stamp.ok_or_else(|| TestCaseError::fail("kome が知っているプロセスのメモリに印が無い"))?;
                 if let Some((_, earlier)) = stamps.iter().find(|(seen, _)| *seen == stamp) {
                     prop_assert_eq!(earlier, &old, "印が同じなのに頁の世代が違う");
@@ -207,7 +226,7 @@ mod memory {
                         }
                     }
                 }
-                let (_, new) = generations(&mut layout);
+                let (_, new) = generations(&mut layout)?;
                 for index in 0..5 {
                     let now = model(&seen, &writes, index);
                     if now != before[index] {
