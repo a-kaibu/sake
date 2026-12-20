@@ -325,6 +325,11 @@ about = "ウィンドウの手続きが WM_NCHITTEST に HTCLIENT 以外を返�
 golden = true
 
 [[guest]]
+name = "heapcommit"
+about = "HeapCreate のヒープの区画の確定と予約の長さのゲスト (`guest/heapcommit.c`)。"
+golden = true
+
+[[guest]]
 name = "dll"
 about = "DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。"
 golden = true

@@ -813,6 +813,8 @@ sake::guests handlereuse::any_working_host_matches_windows
 sake::guests handlereuse::the_default_host_matches_windows
 sake::guests heap::any_working_host_matches_windows
 sake::guests heap::the_default_host_matches_windows
+sake::guests heapcommit::any_working_host_matches_windows
+sake::guests heapcommit::the_default_host_matches_windows
 sake::guests heapcreate::any_working_host_matches_windows
 sake::guests heapcreate::the_default_host_matches_windows
 sake::guests iconadjust::any_working_host_matches_windows
