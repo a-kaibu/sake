@@ -178,3 +178,5 @@ profile_fit_rules	8	三バイトの ASCII の文字列と大きさ 0 から 6
 profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
 folders_wide_errors	1	全てのエラーの値と記憶域の失敗
 time_stamp_follows_the_clock	1	全ての二つの時刻
+user_swap_mouse_button	1	FALSE だけを受ける全ての引数
+registry_name_segments	1	読み方と空かの全ての組

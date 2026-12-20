@@ -183,5 +183,7 @@ proofs = [
     "sake:profile_int_rules",
     "sake:folders_wide_errors",
     "sake:time_stamp_follows_the_clock",
+    "sake:user_swap_mouse_button",
+    "sake:registry_name_segments",
   ],
 ]

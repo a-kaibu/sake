@@ -1,1 +1,6 @@
 swapbutton: start
+swap.first=0x00000000 error=0x000004d2
+swap.again=0x00000000 error=0x000004d2
+adjust.error=0x00000000
+metric.swap=0x00000000
+swapbutton: end

@@ -34,9 +34,9 @@ verified = ["frame.golden: adjust.short"]
 [[api]]
 module = "user32"
 name = "AdjustWindowRectEx"
-contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
+contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE・WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW は変えない。"
 unsupported = ["User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "Kernel32Case::UnreadablePlace", "User32Case::UnwritablePlace", "User32Case::FirstSharedMetricsCall"]
-verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
+verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped", "exbits.golden: adjust.acceptfiles, adjust.controlparent, adjust.appwindow, adjust.all", "oncesetcursor.golden: adjustex", "oncecharupper.golden: adjustex"]
 
 [[api]]
 module = "gdi32"
@@ -5302,7 +5302,7 @@ module = "user32"
 name = "SetCursor"
 contract = "呼んだスレッドの今のカーソルを作ったカーソルか LoadCursorA の共有のカーソルに替え (NULL なら無くし)、前のカーソル (無ければ NULL) を返す。前のカーソルが DestroyCursor された今のカーソルなら、それを消して NULL を返す。"
 unsupported = ["User32Case::UncreatedOrDyingCursor"]
-verified = ["cursor.golden: initial, set.big, set.small, set.null, set.small.again, set.null.again, destroy.after"]
+verified = ["cursor.golden: initial, set.big, set.small, set.null, set.small.again, set.null.again, destroy.after", "oncesetcursor.golden: setcursor.error, setcursor.again.error"]
 
 [[api]]
 module = "user32"
@@ -5635,6 +5635,13 @@ name = "SubtractRect"
 contract = "a から b を引く。a が空なら a のまま FALSE。残りが 2 つに分かれるときは a のまま。全部引かれるなら 0 を書いて FALSE。NULL なら FALSE。"
 unsupported = ["User32Case::UnreadableRect", "User32Case::UnwritableRect"]
 verified = ["gdirect.golden: subtract.mid, subtract.edge, subtract.inside, subtract.apart, subtract.same, sbm, sbe, sbi, sba, sbs"]
+
+[[api]]
+module = "user32"
+name = "SwapMouseButton"
+contract = "FALSE なら前の状態 (sake のホストは左右を入れ替えないので 0) を返し、最後のエラーは変えない。プロセスで一度だけの GetSystemMetrics の準備は済ませない。"
+unsupported = ["User32Case::SwapButtons"]
+verified = ["swapbutton.golden: swap.first, swap.again, adjust.error"]
 
 [[api]]
 module = "user32"

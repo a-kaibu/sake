@@ -1,1 +1,16 @@
 exbits: start
+adjust.acceptfiles same=0x00000001 result=0x00000001 error=0x000004d2
+adjust.controlparent same=0x00000001 result=0x00000001 error=0x000004d2
+adjust.appwindow same=0x00000001 result=0x00000001 error=0x000004d2
+adjust.all same=0x00000001 result=0x00000001 error=0x000004d2
+class=0x00000001
+all.msg=0x00000024
+all.msg=0x00000081
+all.msg=0x00000083
+all.msg=0x00000001
+all.made=0x00000001 ex_style=0x00050110 style=0x04ca0000
+all.same_window=0x00000001 same_client=0x00000001
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+exbits: end

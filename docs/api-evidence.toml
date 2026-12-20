@@ -1056,3 +1056,15 @@ apis = ["kernel32!SetCurrentDirectoryW", "kernel32!RemoveDirectoryW"]
 clauses = []
 kani = "folders_wide_errors"
 domain = "W 版のディレクトリの関数のエラー"
+
+[[check]]
+apis = ["user32!SwapMouseButton"]
+clauses = []
+kani = "user_swap_mouse_button"
+domain = "SwapMouseButton の答え"
+
+[[check]]
+apis = ["advapi32!RegOpenKeyExA", "advapi32!RegCreateKeyExA", "advapi32!RegDeleteKeyA"]
+clauses = []
+kani = "registry_name_segments"
+domain = "キーの名前の区切りの扱い"

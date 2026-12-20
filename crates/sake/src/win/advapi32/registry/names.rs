@@ -28,13 +28,30 @@ pub(super) fn parts<'a>(api: &'static str, name: &'a str, spelling: Spelling) ->
     }
     let mut list = Vec::new();
     for part in name.split('\\') {
-        match (part.is_empty(), spelling) {
-            (false, _) => list.push(part),
-            (true, Spelling::Open) => {}
-            (true, Spelling::Strict) => return Err(unsupported(api, Advapi32Case::KeyNameEmptySegment)),
+        match segment(spelling, part.is_empty()) {
+            Some(true) => list.push(part),
+            Some(false) => {}
+            None => return Err(unsupported(api, Advapi32Case::KeyNameEmptySegment)),
         }
     }
     Ok(list)
+}
+
+/// 区切りの一つ (空なら `empty`) の扱い。
+///
+/// # 契約
+/// - 拒む: `Strict` の空の区切りなら `None`
+/// - 後: 空でなければ残す (`true`)、`Open` の空の区切りは飛ばす (`false`) @kani(registry_name_segments) @test(sake::guests regslash::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(Spelling, bool) -> Option<bool>)]
+#[must_use]
+pub(super) const fn segment(spelling: Spelling, empty: bool) -> Option<bool> {
+    match (empty, spelling) {
+        (false, _) => Some(true),
+        (true, Spelling::Open) => Some(false),
+        (true, Spelling::Strict) => None,
+    }
 }
 
 /// 子を探す。知らない子を通るかも確かめる。
