@@ -86,7 +86,7 @@ pub(super) fn interpret<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, w
 /// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps
 ///
 /// 篩型で絞らない: 整数はどの値でも (実行の制御を動かすだけ)
-#[flux_rs::spec(fn<B, R>(&mut Cpu, &mut B, &mut u64, &mut Stats, &mut Option<Coverage>, &mut R) -> Option<Ran>)]
+#[flux_rs::spec(fn<B, R>(&mut Cpu, &mut B, Decoded, &mut u64, &mut Stats, &mut Option<Coverage>, &mut R) -> Option<Ran>)]
 pub(super) fn interpret_one<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded, steps: &mut u64, stats: &mut Stats, coverage: &mut Option<Coverage>, meter: &mut R) -> Option<Ran> {
     let eip = cpu.eip;
     let (done, stopped) = match step_decoded(cpu, bus, decoded) {
