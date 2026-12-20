@@ -1,8 +1,10 @@
 //! 資源 (user32 の `LoadImageA`・`LoadStringA/W`)。
 //!
-//! 資源のディレクトリ (.rsrc) の無いモジュール (実行ファイルかゲストの DLL) から読もうとすると、
+//! 資源のディレクトリ (.rsrc) の無いモジュール (実行ファイルかゲストの DLL) に対し、LoadImageA は
 //! Windows と同じく名前を見ずに NULL と ERROR_RESOURCE_DATA_NOT_FOUND を返す (guest/image.golden)。
-//! 資源のディレクトリのあるモジュール、系の像 (hinst が NULL)、ファイルからの読み込みは止める。
+//! LoadStringA は表の種類が無ければ 0 と ERROR_RESOURCE_TYPE_NOT_FOUND を返す (membad プローブの
+//! nores.self/loadstr.control)。資源のディレクトリのあるモジュールの像、系の像 (hinst が NULL)、
+//! ファイルからの読み込みは止める。
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -125,8 +127,8 @@ impl StringApi {
 /// 文字列の資源を ANSI のバイトで読む。
 ///
 /// # 契約
-/// - 拒む: 実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか文字列の表の無いモジュール、複数の言語のある塊、壊れた塊、ANSI にできない文字、932 で ASCII でない文字列の切り詰め、負の長さ、長さ 0 で無い文字列、書けない受け取り先は `Unsupported`
-/// - 後: hinst が NULL なら実行ファイル。番号の文字列 (塊の言語が一つならその言語) を ANSI にして、長さ - 1 バイトまでと 0 を書き、書いたバイト数 (0 を除く) を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::guests loadstr::the_default_host_matches_windows)
+/// - 拒む: 実行ファイルとゲストの DLL でないハンドル、複数の言語のある塊、壊れた塊、ANSI にできない文字、932 で ASCII でない文字列の切り詰め、負の長さ、長さ 0 で無い文字列、書けない受け取り先は `Unsupported`
+/// - 後: hinst が NULL なら実行ファイル。番号の文字列 (塊の言語が一つならその言語) を ANSI にして、長さ - 1 バイトまでと 0 を書き、書いたバイト数 (0 を除く) を返す。長さ 0 は何も書かずに -1。資源のディレクトリか文字列の表が無ければ 0 と ERROR_RESOURCE_TYPE_NOT_FOUND、塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない @test(sake::guests loadstr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 文字列を書いた後で最後のエラーを書く途中で止まる
 fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -135,6 +137,19 @@ fn load_string_a(ctx: &mut Ctx<'_, '_, User>, (hinst, id, buffer, size): (u32, u
     let Ok(room) = u32::try_from(size) else {
         return Err(unsupported(API, User32Case::NegativeLength));
     };
+    // 実機は資源のディレクトリの無いモジュールでも (membad プローブの nores.self)、
+    // 資源があっても文字列の表が無ければ (loadstr.control — 版の情報だけの exe)、
+    // 0 を書いて 0 と ERROR_RESOURCE_TYPE_NOT_FOUND とする (種類の検査が先 — FindResourceA と同じ順序)。
+    let module = if hinst == 0 { ctx.core().image_base } else { hinst };
+    let Ok(resources) = ctx.core().resources_of(module) else {
+        return Err(unsupported(API, User32Case::NotImageHandle));
+    };
+    if resources.is_none_or(|resources| !resources.has_kind(&Key::Id(RT_STRING))) {
+        if room != 0 && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0]).or_fault()?.is_err() {
+            return Err(unsupported(API, User32Case::UnwritableReceiver));
+        }
+        return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
+    }
     let text = string_resource(StringApi::Ansi, ctx, hinst, id)?;
     if room == 0 {
         return match text {

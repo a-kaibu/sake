@@ -42,14 +42,13 @@ impl Windows {
     /// 名前のモジュールの基底。
     ///
     /// # 契約
-    /// - 拒む: パスを含む名前と、一度も読み込んでいない互換層が作る DLL の名前は `Unsupported`
+    /// - 拒む: 一度も読み込んでいない互換層が作る DLL の名前は `Unsupported`
     /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
     pub(in crate::win) fn module_named(&mut self, env: &mut Env<'_>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
-        if name.contains(['\\', '/']) {
-            return Err(unsupported(api, Kernel32Case::NameWithPath));
-        }
+        // 実機はパスを含む名前を引いて何も見付けない (membad プローブの gmh.path) — 区切りを含む名前は
+        // モジュールの名前に無いので、そのまま照合すれば決して一致しない。
         let wanted = compared(name);
         if let Some(loaded) = self.core.modules.iter().find(|loaded| loaded.name == wanted) {
             return Ok(Some(loaded.base));
@@ -105,8 +104,8 @@ pub(in crate::win) fn module_stem(name: &str) -> &str {
 /// NULL は実行ファイルの基底、名前はそのモジュールの基底。
 ///
 /// # 契約
-/// - 拒む: 名前が読めなければ例外。260 バイトを超える名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
-/// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 拒む: 名前が読めなければ例外。260 バイトを超える名前と互換層が作る DLL の名前は `Unsupported`
+/// - 後: 見つかれば基底。"\\" で始まる名前は NULL と ERROR_BAD_NETPATH、他に無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
 fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
@@ -126,6 +125,11 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
     if !text.is_ascii() {
         return Err(unsupported(API, Kernel32Case::NonAsciiName));
     }
+    // 実機は "\\" で始まる UNC の名前を ERROR_BAD_NETPATH で NULL とする (membad プローブの gmh.unc)。
+    // 区切りを含む他のパスは照合して見付けないだけ (gmh.path — ERROR_MOD_NOT_FOUND)。
+    if text.starts_with("\\\\") {
+        return ctx.fail(WinError::BAD_NETPATH, 0);
+    }
     let found = needs::module_named(ctx, API, &text)?;
     needs::module_reply(ctx, found)
 }
@@ -133,7 +137,7 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// `GetModuleHandleA` と同じく、名前を UTF-16 で受ける。
 ///
 /// # 契約
-/// - 拒む: 名前が読めなければ例外。260 文字を超える名前、ASCII でない名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
+/// - 拒む: 名前が読めなければ例外。260 文字を超える名前、ASCII でない名前、互換層が作る DLL の名前は `Unsupported`
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる

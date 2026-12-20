@@ -1375,15 +1375,15 @@ verified = ["process.golden: module.error, module.length_matches, module.ends_wi
 [[api]]
 module = "kernel32"
 name = "GetModuleHandleA"
-contract = "NULL は実行ファイルを置いた基底を返す。名前は大文字と小文字を区別せずに、実行ファイルと読み込んだ DLL のファイルの名前と比べ、拡張子の無い名前には .dll を足し、終わりの . は外して拡張子を足さない。見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL は、import に書かれたか LoadLibraryA で読み込まれたままならそのハンドル (0 で埋めた一ページ)、読み込んだ後に全て放されていれば NULL と ERROR_MOD_NOT_FOUND。"
-unsupported = ["Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll"]
+contract = "NULL は実行ファイルを置いた基底を返す。名前は大文字と小文字を区別せずに、実行ファイルと読み込んだ DLL のファイルの名前と比べ、拡張子の無い名前には .dll を足し、終わりの . は外して拡張子を足さない。見つかれば基底 (最後のエラーは変えない)、\\\\ で始まる名前は NULL と ERROR_BAD_NETPATH、他に無ければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL は、import に書かれたか LoadLibraryA で読み込まれたままならそのハンドル (0 で埋めた一ページ)、読み込んだ後に全て放されていれば NULL と ERROR_MOD_NOT_FOUND。"
+unsupported = ["Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll"]
 verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.exe_upper, module.exe_bare, module.exe_dot, module.missing, module.missing_bare, module.missing_dot", "dynamic.golden: ddraw.handle, ddraw.handle.once_freed, ddraw.handle.freed, kernel32.handle.after, msvcrt.handle.after"]
 
 [[api]]
 module = "kernel32"
 name = "GetModuleHandleW"
 contract = "GetModuleHandleA と同じく、名前を UTF-16 で受ける。NULL は実行ファイルの基底。"
-unsupported = ["Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll"]
+unsupported = ["Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::BuiltinDllName", "Kernel32Case::UnloadedBuiltinDll"]
 verified = ["modules.golden: module.null_wide, module.wide_exe, module.wide_upper, module.wide_missing"]
 
 [[api]]
@@ -3857,12 +3857,10 @@ verified = ["findres.golden: named.load, numbered.load, typed.load, load.null, l
 [[api]]
 module = "user32"
 name = "LoadStringA"
-contract = "hInstance が NULL なら実行ファイル。番号 / 16 + 1 の文字列の表の塊 (言語が一つならその言語、言語が合わなくても読む) の番号 % 16 番目の文字列を既定の ANSI コードページにし、長さ - 1 バイトまでと 0 を書いて、書いたバイト数を返す。長さ 0 は何も書かずに -1。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない。1252 は表のそのままの対応 (0xA0-0xFF と 0x80-0x9F の 27 文字)。"
+contract = "hInstance が NULL なら実行ファイル。番号 / 16 + 1 の文字列の表の塊 (言語が一つならその言語、言語が合わなくても読む) の番号 % 16 番目の文字列を既定の ANSI コードページにし、長さ - 1 バイトまでと 0 を書いて、書いたバイト数を返す。長さ 0 は何も書かずに -1。資源のディレクトリか文字列の表が無ければ 0 と ERROR_RESOURCE_TYPE_NOT_FOUND。塊の中の空きは 0 を書いて 0、塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND。他は最後のエラーを変えない。1252 は表のそのままの対応 (0xA0-0xFF と 0x80-0x9F の 27 文字)。"
 unsupported = [
     "User32Case::NegativeLength",
     "User32Case::NotImageHandle",
-    "User32Case::ModuleWithoutResources",
-    "User32Case::ModuleWithoutStringTable",
     "User32Case::BlockNumber",
     "User32Case::MultilingualStringTable",
     "User32Case::ZeroLengthMissingString",

@@ -37,6 +37,8 @@ impl WinError {
     pub const CALL_NOT_IMPLEMENTED: WinError = WinError(120);
     /// ERROR_INVALID_NAME
     pub const INVALID_NAME: WinError = WinError(123);
+    /// ERROR_BAD_NETPATH (網の道筋が見つからない)
+    pub const BAD_NETPATH: WinError = WinError(53);
     /// ERROR_MOD_NOT_FOUND
     pub const MOD_NOT_FOUND: WinError = WinError(126);
     /// ERROR_NEGATIVE_SEEK
