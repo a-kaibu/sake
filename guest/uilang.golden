@@ -1,1 +1,5 @@
 uilang: start
+user_ui=0x00000409 error=0x000004d2
+system_ui=0x00000409 error=0x000004d2
+system_lang=0x00000409 error=0x000004d2
+uilang: exit
