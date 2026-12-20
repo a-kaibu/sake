@@ -13,6 +13,7 @@
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod ci_queue;
 mod flux_sigs;
 mod arch;
 mod hot;
