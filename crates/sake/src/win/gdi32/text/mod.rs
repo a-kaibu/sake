@@ -8,6 +8,7 @@
 pub mod font;
 pub mod fontlist;
 pub(crate) mod draw;
+pub(crate) mod ebdt;
 pub(crate) mod truetype;
 pub mod ttf;
 

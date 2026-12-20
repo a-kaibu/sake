@@ -188,7 +188,7 @@ fn collect_pixels(gdi: &Gdi, api: &'static str, backend: Backend, dc_handle: u32
             let (lo, hi) = crate::win::gdi32::text::truetype::clip_rows(&z);
             for (at, &c) in cps.iter().enumerate() {
                 let pen = positions.get(at).copied().unwrap_or(0);
-                let px = crate::win::gdi32::text::truetype::glyph_pixels(ttf, logical, &z, c).ok_or(unsupported(api, Gdi32Case::GlyphNotScanConvertible))?;
+                let px = crate::win::gdi32::text::truetype::bitmap_pixels(ttf, logical, &z, c).or_else(|| crate::win::gdi32::text::truetype::glyph_pixels(ttf, logical, &z, c)).ok_or(unsupported(api, Gdi32Case::GlyphNotScanConvertible))?;
                 for (i, j) in px {
                     if (lo..hi).contains(&j) {
                         set.insert((pen.wrapping_add(i), oy.wrapping_add(ascent).wrapping_sub(j).wrapping_sub(1)));
