@@ -25,6 +25,19 @@ pub(super) struct Fetched {
 }
 
 impl Memory<'_> {
+    /// 参照実行器が覚えている、最後に命令を読んだ頁の番号 (アドレスを頁の大きさで割った数)。覚えていなければ `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 覚えている頁が無ければ `None`
+    /// - 後: 覚えている頁の番号 @test(accesses_are_whole_or_change_nothing)
+    ///
+    /// 篩型で絞らない: 頁の番号はどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Option<u64>)]
+    pub fn fetch_page(&self) -> Option<u64> {
+        self.backings.fetched.map(|fetched| fetched.page)
+    }
+
     /// 命令のバイトを `addr` から `out` の長さだけ読む。覚えた頁に収まり、対応と保護が変わっていなければ
     /// 領域から直に読み、そうでなければ基準の経路で確かめて読んでから、その頁を覚える。
     ///
@@ -93,7 +106,8 @@ impl Memory<'_> {
         let first = u64::from(addr) & !PAGE_LAST;
         let range = GuestRange::new(kome::GuestAddr::new(first), PAGE.bytes())?;
         let span = self.kernel.translate(self.process, range, Access::Execute).ok()?.ok()?;
-        if span.bytes() < PAGE.bytes() {
+        // translate は範囲より長い区間を返さず、短いのはマッピングの境界をまたぐとき。頁の全体が一つの区間のときだけ覚える。
+        if span.bytes() != PAGE.bytes() {
             return None;
         }
         let position = self.backings.position(span.backing(), span.offset().get(), usize::try_from(PAGE.bytes()).ok()?)?;

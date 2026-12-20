@@ -232,6 +232,9 @@ mod memory {
         prop_assert!(memory.broken().is_none());
         let expected: Vec<u8> = if allowed { (0..len).map(|step| bytes.byte(at.wrapping_add(u64::try_from(step).unwrap()))).collect() } else { vec![0xEE; len] };
         prop_assert_eq!(out, expected, "取り出せなければ書かない");
+        if allowed {
+            prop_assert_eq!(memory.fetch_page(), Some(at >> 12), "取り出した頁を覚える");
+        }
         Ok(())
     }
 
