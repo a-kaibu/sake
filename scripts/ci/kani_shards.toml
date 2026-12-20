@@ -63,6 +63,7 @@ proofs = [
     "sake:absent_device_names",
     "sake:ole32_malloc_gate",
     "sake:registry_open_answers",
+    "sake:user_popup_frame",
   ],
   [
     "sake:user_metric_wide_history_scope",

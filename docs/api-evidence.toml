@@ -808,3 +808,9 @@ apis = ["gdi32!AddFontResourceExA", "gdi32!RemoveFontResourceExA"]
 clauses = []
 kani = "gdi_font_file_flags"
 domain = "AddFontResourceExA・RemoveFontResourceExA の測った旗"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_popup_frame"
+domain = "CreateWindowExA のポップアップの様式"

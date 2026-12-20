@@ -714,15 +714,17 @@ pub struct Placement {
     pub ex_style: u32,
     /// 画面の座標のウィンドウの長方形 (WM_GETMINMAXINFO の前)。
     pub rect: Rect,
-    /// 重なるウィンドウか (WM_GETMINMAXINFO を送り、大きさを追う大きさの範囲に収める)。
+    /// 重なるウィンドウか (メニューを持て、IDI_APPLICATION のアイコンで最後のエラーを書き、作った後で大きさを知らせる)。
     pub overlapped: bool,
+    /// WM_GETMINMAXINFO を送り、大きさを追う大きさの範囲に収めるか (重なるウィンドウと、大きさを変える枠のポップアップ)。
+    pub min_max: bool,
 }
 
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ (枠の無いものと、題名の欄・システムメニュー・最小化のボタンのあるもの) と、題名の欄のある隠れた重なるウィンドウ以外の様式、拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
-/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、題名の欄があれば WS_EX_WINDOWEDGE を足す。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を決まった位置にする @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と、題名の欄のある隠れた重なるウィンドウ以外の様式、拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
+/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -750,16 +752,37 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
         // 実機で測った様式: 枠の無いポップアップと、題名の欄・システムメニュー・最小化のボタンのあるポップアップ (Delphi の
         // TApplication の WS_CLIPSIBLINGS 付きと、guest/popdefault.golden の WS_CLIPSIBLINGS 無し)。どちらも WS_CLIPSIBLINGS を
         // 足し (guest/popdefault.golden の style)、題名の欄があれば WS_EX_WINDOWEDGE を足す (guest/delphiapp.golden)。
-        let ex_style = match style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) {
-            0 => 0,
-            CAPTIONED_POPUP_BODY => WS_EX_WINDOWEDGE,
-            _ => return Err(unsupported(API, User32Case::OtherThanHiddenPopup)),
+        // 最大化のボタン・大きさを変える枠を足したもの (guest/popsized.golden の maximizable・thick) も同じく WS_EX_WINDOWEDGE を
+        // 足し、大きさを変える枠のあるものだけが WM_GETMINMAXINFO を受ける。
+        let (ex_style, min_max) = match popup_frame(style) {
+            Some(frame) => frame,
+            None => return Err(unsupported(API, User32Case::OtherThanHiddenPopup)),
         };
         let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(API, User32Case::PopupDefaultPosition))?;
-        (style | WS_CLIPSIBLINGS, ex_style, origin, size)
+        let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
+        return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max });
     };
     let rect = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
-    Ok(Placement { style, ex_style, rect, overlapped })
+    Ok(Placement { style, ex_style, rect, overlapped, min_max: true })
+}
+
+/// ポップアップの様式 `style` の拡張の様式と、WM_GETMINMAXINFO を送るか。
+///
+/// # 契約
+/// - 拒む: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、題名の欄・システムメニュー・最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外 (Windows で測っていない) なら `None`
+/// - 後: 枠の無いものは (0, 偽)。題名の欄のあるものは WS_EX_WINDOWEDGE と、大きさを変える枠があるときだけ真 (guest/popsized.golden の maximizable・captioned・thick・plain) @test(sake::guests popsized::the_default_host_matches_windows) @kani(user_popup_frame)
+///
+/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
+#[flux_rs::spec(fn(u32) -> Option<(u32, bool)>)]
+pub const fn popup_frame(style: u32) -> Option<(u32, bool)> {
+    let body = style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+    if body == 0 {
+        return Some((0, false));
+    }
+    if body & !(WS_MAXIMIZEBOX | WS_THICKFRAME) == CAPTIONED_POPUP_BODY {
+        return Some((WS_EX_WINDOWEDGE, body & WS_THICKFRAME != 0));
+    }
+    None
 }
 
 /// ポップアップの位置と大きさ `[x, y, cx, cy]` の、CW_USEDEFAULT を除いた左上と大きさ。
