@@ -6,6 +6,9 @@
 
 mod dibits;
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};

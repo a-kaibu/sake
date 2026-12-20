@@ -577,3 +577,15 @@ apis = ["user32!LoadBitmapA"]
 clauses = []
 kani = "packed_rle_rules"
 domain = "連長符号の展開 (画像の外を書かない・連続・終わり)"
+
+[[check]]
+apis = ["gdi32!GetPixel", "gdi32!SetPixel", "oleaut32!IPicture::Render", "user32!FillRect"]
+clauses = []
+kani = "gdi_device_pixels_spare"
+domain = "装置のビットマップへ描く前の判定: 上の 8 ビットを残したビットマップ (LoadBitmapA の 32 ビット BI_RGB) は KeptSpareBytes で断る"
+
+[[check]]
+apis = ["gdi32!GetBitmapBits"]
+clauses = []
+kani = "gdi_screen_bits_spare"
+domain = "GetBitmapBits の 32 ビットの並び (青・緑・赤・残した上の 8 ビット)"

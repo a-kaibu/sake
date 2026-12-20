@@ -15,6 +15,9 @@ mod region;
 mod scale_copy;
 mod shape;
 
+#[cfg(kani)]
+mod proofs;
+
 pub(super) use region::{fill_rgn, frame_rgn, invert_rgn, paint_rgn};
 pub(super) use blit::*;
 pub(super) use clip::*;
