@@ -47,7 +47,7 @@ mod guest {
             prop_assert_eq!(len32(host_len(len)), Some(len));
             prop_assert_eq!(Some(len64(big)), u64::try_from(big).ok());
             prop_assert_eq!(len32(big), u32::try_from(big).ok());
-            prop_assert_eq!(len32_saturating(big), match u32::try_from(big) { Ok(value) => value, Err(_) => u32::MAX });
+            prop_assert_eq!(u64::from(len32_saturating(big)), len64(big).min(u64::from(u32::MAX)));
         }
     }
 }

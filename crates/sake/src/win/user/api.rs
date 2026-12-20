@@ -136,7 +136,7 @@ pub(super) fn words<const N: usize>(win: &Windows, env: &mut Env<'_>, addr: u32)
 /// - 後: HIWORD が 0 ならアトム、他は NUL の前までの名前。読めなければ access violation の答え
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
+pub(super) fn name(win: &Windows, env: &mut Env<'_>, at: At, _api: &'static str, addr: u32) -> Result<Result<Result<Vec<u8>, u16>, Reply>, End> {
     if addr >> 16 == 0 {
         return Ok(Ok(Err(low_u16(addr))));
     }

@@ -30,7 +30,7 @@ impl Windows {
     /// - 失敗: 何も変えない
     fn kind_matches(&self, interface: usize, ddraw_kind: Option<&crate::win::ddraw::Kind>) -> bool {
         use crate::win::ddraw::Kind;
-        let interface_name = com::INTERFACES[interface].name;
+        let interface_name = com::INTERFACES.get(interface).map(|entry| entry.name).unwrap_or("");
         match ddraw_kind {
             Some(kind) => {
                 let device_family = matches!(kind, Kind::Device(_) | Kind::Legacy { .. } | Kind::LegacyVersioned { .. });
@@ -46,7 +46,7 @@ impl Windows {
             }
             None => {
                 // DirectSound のオブジェクト — DirectSound のインターフェイスだけ通す
-                com::INTERFACES[interface].module == "dsound"
+                com::INTERFACES.get(interface).is_some_and(|entry| entry.module == "dsound")
             }
         }
     }
@@ -143,22 +143,23 @@ impl Windows {
             && count > 0
             // ole32・oleaut32 の実装は検証しない — 実機はオブジェクトのメモリを直接読み、
             // 登録の無い this は access violation となる (membad プローブの istream.null/zeros)。
-            && !matches!(com::INTERFACES[interface].module, "ole32" | "oleaut32")
+            && !matches!(com::INTERFACES.get(interface).map(|entry| entry.module).unwrap_or(""), "ole32" | "oleaut32")
         {
             let this = args[0];
             // 照合は DLL ごとではなく COM の全域 — DirectSound のオブジェクトを
             // DirectDraw の方法に渡しても検証は通り、中身のゴミとして進む
             // (membad プローブの comkind.islost_ds は DDERR_SURFACELOST を返した)。
-            let _ = com::INTERFACES[interface].module;
+            let _ = com::INTERFACES.get(interface).map(|entry| entry.module);
             let ddraw_kind = self.ddraw.objects.get(&this).map(|object| &object.kind);
             let in_dsound = self.dsound.objects.contains_key(&this);
             // 種類の違うオブジェクトでも IsLost は実機が中身のゴミとして読み進め、GetDisplayMode は
             // 本体の欄を辿って潰れる (membad プローブの comkind.islost_dd/ds・getdm_surf) — 通す。
             // BltFast は this を確かめずに内部を読むので、登録の無い this も通して潰す
             // (comsurf.s07_null)。他の方法は測っていないので拒む。
-            let surface_interface = matches!(com::INTERFACES[interface].name, "IDirectDrawSurface7" | "IDirectDrawSurface");
+            let interface_name = com::INTERFACES.get(interface).map(|entry| entry.name).unwrap_or("");
+            let surface_interface = matches!(interface_name, "IDirectDrawSurface7" | "IDirectDrawSurface");
             let pass_garbage = (surface_interface && matches!(slot, 7 | 24))
-                || (com::INTERFACES[interface].name == "IDirectDraw7" && slot == 12);
+                || (interface_name == "IDirectDraw7" && slot == 12);
             let pass_unknown = surface_interface && slot == 7;
             let known = ddraw_kind.is_some() || in_dsound;
             if !known && !pass_unknown {

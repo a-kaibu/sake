@@ -5,6 +5,8 @@
 //! 組についてノイズ 65536 点で完全一致)。項目は (r5 << 10) | (g5 << 5) | b5 で引く。
 //! データは (個数, 値) の連なりで圧縮してある。
 
+use crate::guest::host_len;
+use sake_cpu::integer::low_u8;
 use super::surface::{Depth, Quad};
 
 
@@ -476,7 +478,7 @@ pub(crate) fn default_table(depth: Depth) -> Option<Vec<Quad>> {
         Depth::Indexed1 => &[0x000000, 0xFFFFFF],
         Depth::Indexed4 => &TABLE16,
         Depth::Indexed8 => &TABLE256,
-        _ => return None,
+        Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => return None,
     };
     let mut table = Vec::new();
     for &color in colors {
@@ -495,24 +497,28 @@ pub(crate) static INVERSE8: [u8; 32768] = expand(RLE);
 /// - 後: 32768 項目の逆引きの表
 const fn expand(rle: &[&[u8]]) -> [u8; 32768] {
     let mut out = [0u8; 32768];
-    let mut at = 0usize;
-    let mut block = 0usize;
-    while block < rle.len() {
-        let bytes = rle[block];
-        let mut i = 0usize;
-        while i < bytes.len() {
-            let count = bytes[i] as usize;
-            let value = bytes[i + 1];
-            let mut k = 0usize;
-            while k < count {
-                out[at] = value;
-                at += 1;
-                k += 1;
+    // 書き込みは先頭から順に進むだけなので、可変のスライスを分割して進めるカーソルで書ける
+    let mut cursor: &mut [u8] = &mut out;
+    let mut written = 0u64;
+    let mut blocks = rle;
+    while let [block, rest_blocks @ ..] = blocks {
+        let mut bytes = *block;
+        while let [count, value, rest @ ..] = bytes {
+            let mut n = *count;
+            while n != 0 {
+                // 個数の和は 32768 ちょうど (終端で検査) — 溢れる出番は無い
+                if let [cell, tail @ ..] = cursor {
+                    *cell = *value;
+                    cursor = tail;
+                }
+                written = written.wrapping_add(1);
+                n = n.wrapping_sub(1);
             }
-            i += 2;
+            bytes = rest;
         }
-        block += 1;
+        blocks = rest_blocks;
     }
+    assert!(written == 32768, "個数の和は 32768 でなければならない");
     out
 }
 
@@ -523,7 +529,7 @@ const fn expand(rle: &[&[u8]]) -> [u8; 32768] {
 /// - 後: 既定の 256 色の色表の番号
 #[must_use]
 pub(crate) fn inverse8(r5: u32, g5: u32, b5: u32) -> u32 {
-    u32::from(INVERSE8[((r5 & 31) << 10) as usize | ((g5 & 31) << 5) as usize | (b5 & 31) as usize])
+    u32::from(INVERSE8.get(host_len((r5 & 31) << 10) | host_len((g5 & 31) << 5) | host_len(b5 & 31)).copied().unwrap_or(0))
 }
 
 /// 3-3-2 の色表 (kikizake の runner の既定) への逆引きの表。SetDIBits で 8 ビットの DIB に
@@ -922,10 +928,10 @@ pub(crate) fn is_runner_palette(palette: &[super::surface::Quad]) -> bool {
     if palette.len() != 256 {
         return false;
     }
-    for (i, quad) in palette.iter().enumerate() {
-        let red = (((i >> 5) & 7) * 255 / 7) as u8;
-        let green = (((i >> 2) & 7) * 255 / 7) as u8;
-        let blue = ((i & 3) * 255 / 3) as u8;
+    for (i, quad) in (0u32..256).zip(palette.iter()) {
+        let red = low_u8(((i >> 5) & 7).wrapping_mul(255) / 7);
+        let green = low_u8(((i >> 2) & 7).wrapping_mul(255) / 7);
+        let blue = low_u8((i & 3).wrapping_mul(255) / 3);
         if quad.red != red || quad.green != green || quad.blue != blue {
             return false;
         }
@@ -940,7 +946,7 @@ pub(crate) fn is_runner_palette(palette: &[super::surface::Quad]) -> bool {
 /// - 後: 3-3-2 の色表の番号
 #[must_use]
 pub(crate) fn inverse8_332(r5: u32, g5: u32, b5: u32) -> u32 {
-    u32::from(INVERSE8_332[((r5 & 31) << 10) as usize | ((g5 & 31) << 5) as usize | (b5 & 31) as usize])
+    u32::from(INVERSE8_332.get(host_len((r5 & 31) << 10) | host_len((g5 & 31) << 5) | host_len(b5 & 31)).copied().unwrap_or(0))
 }
 
 

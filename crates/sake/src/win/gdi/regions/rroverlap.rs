@@ -2,9 +2,14 @@
 //! kikizake lines-32 の roundrect 群のジオメトリを guest/gditrrx で測定。
 //! 測っていない組は caller 側で近似に倒す。
 
-/// 重なり領域の測定。(幅, 高さ, 角幅, 角高) の組ごとに、枠は (行, ビットマスク)、
-/// 塗りは (行, 左, 右) で右は排他。
-pub(crate) static OVERLAP_MEASURED: [((i64, i64, i64, i64), &[(u8, u64)], &[(u8, u8, u8)]); 37] = [
+/// 重なり領域のキー — (幅, 高さ, 角幅, 角高)。
+pub(crate) type OverlapKey = (i64, i64, i64, i64);
+
+/// 重なり領域の測定の項目 — キーごとに、枠は (行, ビットマスク)、塗りは (行, 左, 右) で右は排他。
+pub(crate) type OverlapEntry = (OverlapKey, &'static [(u8, u64)], &'static [(u8, u8, u8)]);
+
+/// 重なり領域の測定。
+pub(crate) static OVERLAP_MEASURED: [OverlapEntry; 37] = [
     ((1, 6, 5, 16), &[(0, 0x1), (1, 0x1), (2, 0x1), (3, 0x1), (4, 0x1), (5, 0x1)], &[]),
     ((1, 9, 2, 7), &[(0, 0x1), (1, 0x1), (2, 0x1), (3, 0x1), (4, 0x1), (5, 0x1), (6, 0x1), (7, 0x1), (8, 0x1)], &[]),
     ((1, 17, 19, 8), &[(0, 0x1), (1, 0x1), (2, 0x1), (3, 0x1), (4, 0x1), (5, 0x1), (6, 0x1), (7, 0x1), (8, 0x1), (9, 0x1), (10, 0x1), (11, 0x1), (12, 0x1), (13, 0x1), (14, 0x1), (15, 0x1), (16, 0x1)], &[]),
@@ -52,6 +57,6 @@ pub(crate) static OVERLAP_MEASURED: [((i64, i64, i64, i64), &[(u8, u64)], &[(u8,
 /// - 後: 組があればキーと枠の行の列と塗りの span の列
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(crate) fn overlap_measured(width: i64, height: i64, cw: i64, ch: i64) -> Option<&'static ((i64, i64, i64, i64), &'static [(u8, u64)], &'static [(u8, u8, u8)])> {
+pub(crate) fn overlap_measured(width: i64, height: i64, cw: i64, ch: i64) -> Option<&'static OverlapEntry> {
     OVERLAP_MEASURED.iter().find(|((w, h, cwi, chi), _, _)| *w == width && *h == height && *cwi == cw && *chi == ch)
 }

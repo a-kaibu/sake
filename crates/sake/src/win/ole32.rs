@@ -17,7 +17,6 @@ use super::api::{Api, At, api, unsupported};
 use super::error::WinError;
 use super::{Env, Reply, Windows};
 use crate::end::End;
-use crate::guest::Va;
 
 /// COM の初期化の関数。
 pub static APIS: [Api; 3] = [

@@ -90,7 +90,7 @@ fn set_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name, data]: 
         Key::Raise(reply) => return Ok(reply),
     };
     if !win.user.windows.contains_key(&Hwnd(hwnd)) {
-        return Ok(win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0)?);
+        return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);
     }
     let window = win.user.windows.get_mut(&Hwnd(hwnd)).ok_or(crate::win::state("ウィンドウが無い"))?;
     match window.props.iter_mut().find(|prop| prop.atom == atom) {
@@ -140,7 +140,7 @@ fn get_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name]: [u32; 
 fn remove_prop_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, name]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "RemovePropA";
     if win.user.window(hwnd).is_none() {
-        return Ok(win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0)?);
+        return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);
     }
     let (atom, by_name) = match key(win, env, at, API, name)? {
         Key::Atom(atom) => (atom, false),
@@ -219,7 +219,7 @@ fn register_name(api: &'static str, win: &mut Windows, env: &mut Env<'_>, at: At
     }
     // 実機は長い名前を ERROR_MORE_DATA で 0 とし、ASCII 外の名前も通す (membad プローブの regmsg.*)。
     if text.len() > MESSAGE_NAME_MAX {
-        return Ok(win.fail(env, at.thread, WinError::MORE_DATA, 0)?);
+        return win.fail(env, at.thread, WinError::MORE_DATA, 0);
     }
     let key = class_key(&text);
     if let Some(&atom) = win.user.messages.get(&key) {

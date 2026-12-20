@@ -519,6 +519,7 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "sake",
+ "sake-cpu",
  "sake-harness",
  "sake-meter",
  "sake-testkit",

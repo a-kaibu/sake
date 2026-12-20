@@ -2,7 +2,7 @@
 //! 楕円と円弧はベジェに展開する (kikizake path: 制御点は k = 4/3·tan(π/8) の四分円モデルで実機と一致)。
 //! 座標は論理の小数のまま世界変換と写像を掛け、半は上で一度だけ丸める (xform と同じ規則)。
 
-use sake_cpu::integer::saturating_i32_from_i64;
+use sake_cpu::integer::{f32_from_f64, f32_from_i32, f64_from_i64, low_i32, saturating_i32_from_i64, trunc_i32_from_f64, trunc_i64_from_f64};
 
 use super::path::{PT_BEZIERTO, PT_CLOSEFIGURE, PT_LINETO, PT_MOVETO};
 use super::Hgdi;
@@ -53,8 +53,8 @@ pub(super) fn transform(win: &Windows, dc: u32, x: f64, y: f64) -> (f64, f64) {
         // 記録はこのあと半は上で整数の装置画素に丸まる (transform_input の sat_i32 —
         // 同プローブ: 62.5 画素は 63 に、-62.5 は -62 に — 半は +inf 側)
         if window_ext != 0 && viewport_ext != window_ext {
-            let v32 = shifted as f32 * viewport_ext as f32 / window_ext as f32;
-            return f64::from(v32 + viewport as f32);
+            let v32 = f32_from_f64(shifted) * f32_from_i32(viewport_ext) / f32_from_i32(window_ext);
+            return f64::from(v32 + f32_from_i32(viewport));
         }
         scaled + f64::from(viewport)
     };
@@ -85,7 +85,7 @@ pub(super) fn untransform(win: &Windows, dc: u32, x: f64, y: f64) -> (f64, f64) 
         if viewport_ext == window_ext && viewport == window {
             return value;
         }
-        let fixed = f64::from((value * 16.0) as f32);
+        let fixed = f64::from(f32_from_f64(value * 16.0));
         let scaled = fixed * f64::from(window_ext) / f64::from(viewport_ext) / 16.0;
         scaled - f64::from(viewport) * f64::from(window_ext) / f64::from(viewport_ext) + f64::from(window)
     };
@@ -280,10 +280,10 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
     let dradius = radius * sx_scale;
     // win32kfull の AngleArc の構築 (kikizake のモデル) — 28.4 固定小数点で、表の三角と
     // 往復の回転。範囲外なら None で何も記録しない
-    let ix = dcx as i32;
-    let iy = dcy as i32;
-    let iradius = u32::try_from(dradius as i64).ok()?;
-    let built = super::arc::anglearc_beziers(ix, iy, iradius, start_deg as f32, sweep_deg as f32);
+    let ix = trunc_i32_from_f64(dcx);
+    let iy = trunc_i32_from_f64(dcy);
+    let iradius = u32::try_from(trunc_i64_from_f64(dradius)).ok()?;
+    let built = super::arc::anglearc_beziers(ix, iy, iradius, f32_from_f64(start_deg), f32_from_f64(sweep_deg));
     let empty = win.gdi.dc_ref(Hgdi(dc)).is_none_or(|state| state.path.as_ref().is_none_or(|path| path.points.is_empty()));
     if empty {
         // 今の位置は論理の整数 — 入力の点として装置に変換する
@@ -293,7 +293,7 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
     }
     let (start, beziers) = built?;
     // 28.4 の点は 16 で割ると f64 に正確に乗る (2^-4 の倍数)
-    let fx = |p: (i64, i64)| (p.0 as f64 / 16.0, p.1 as f64 / 16.0);
+    let fx = |p: (i64, i64)| (f64_from_i64(p.0) / 16.0, f64_from_i64(p.1) / 16.0);
     let (sx, sy) = fx(start);
     line_to_point(win, dc, sx, sy);
     let mut last = start;
@@ -305,7 +305,7 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
         }
     }
     // 位置は最後の点の床 (28.4 の算術シフト — kikizake path anglearc 系列)
-    Some(((last.0 >> 4) as i32, (last.1 >> 4) as i32))
+    Some((low_i32(last.0 >> 4), low_i32(last.1 >> 4)))
 }
 
 /// ベジェの列を記録する (装置の座標 — 生成した点は 1/16 の格子に揃える)。最後の点の種類を選べる。
@@ -317,7 +317,7 @@ pub(super) fn record_angle_arc(win: &mut Windows, dc: u32, cx: f64, cy: f64, rad
 fn push_beziers(win: &mut Windows, dc: u32, segs: &[(f64, f64)], close: bool) {
     let n = segs.len();
     for (i, &(x, y)) in segs.iter().enumerate() {
-        let kind = if close && i + 1 == n { PT_BEZIERTO | PT_CLOSEFIGURE } else { PT_BEZIERTO };
+        let kind = if close && i.wrapping_add(1) == n { PT_BEZIERTO | PT_CLOSEFIGURE } else { PT_BEZIERTO };
         push(win, dc, ceil16(x), ceil16(y), kind);
     }
 }
@@ -340,7 +340,7 @@ fn ccw(win: &Windows, dc: u32) -> bool {
 /// - 後: floor(v·0x729d7775/2^32) の符号つきの値
 fn magic(v: i64) -> i64 {
     // 入力は 32 ビットの POINTFIX の値 — 符号を広げてから 64 ビットで掛けると溢れない
-    (i64::from(v as i32) * 0x729d7775) >> 32
+    i64::from(low_i32(v)).wrapping_mul(0x729d7775) >> 32
 }
 
 /// 32 ビットの POINTFIX の値に丸める — win32k は 32 ビットの整数で回し、巨大な箱は回り込む。
@@ -351,7 +351,7 @@ fn magic(v: i64) -> i64 {
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn wrap32(v: i64) -> i64 {
-    i64::from(v as i32)
+    i64::from(low_i32(v))
 }
 
 /// 装置の整数の画素の値を 28.4 固定小数点にする。
@@ -362,7 +362,7 @@ fn wrap32(v: i64) -> i64 {
 fn fix16(v: f64) -> i64 {
     // win32k は cvttsd2si で整数にする — 範囲外は 0x80000000 (integer indefinite)。
     // 28.4 への倍は 32 ビットで回り込む
-    let i = if v >= -2147483648.0 && v < 2147483648.0 { v as i32 } else { i32::MIN };
+    let i = if (-2147483648.0..2147483648.0).contains(&v) { trunc_i32_from_f64(v) } else { i32::MIN };
     i64::from(i.wrapping_mul(16))
 }
 
@@ -388,7 +388,7 @@ pub(super) fn record_ellipse(win: &mut Windows, dc: u32, left: i32, top: i32, ri
     }
     // win32k の構築は 32 ビットの折り返し算術 — 幅が 2^31 に触れる箱は図を持たない
     // (kikizake path ellipsebig/edge/wrap — kikizake のモデルそのまま)
-    let (il, it, ir, ib) = (dl as i32, dt as i32, dr as i32, db as i32);
+    let (il, it, ir, ib) = (trunc_i32_from_f64(dl), trunc_i32_from_f64(dt), trunc_i32_from_f64(dr), trunc_i32_from_f64(db));
     let cw = !ccw(win, dc);
     let Some(chain) = super::arc::ellipse_points_model(il, it, ir, ib, cw) else {
         return;
@@ -398,7 +398,7 @@ pub(super) fn record_ellipse(win: &mut Windows, dc: u32, left: i32, top: i32, ri
     for (i, (x, y)) in chain.iter().enumerate() {
         let kind = if i == 0 {
             PT_MOVETO
-        } else if i + 1 == n {
+        } else if i.wrapping_add(1) == n {
             PT_BEZIERTO | PT_CLOSEFIGURE
         } else {
             PT_BEZIERTO
@@ -454,7 +454,8 @@ pub(super) fn record_rectangle(win: &mut Windows, dc: u32, left: i32, top: i32, 
 /// - 拒む: 失敗しない
 /// - 後: 角をベジェ・辺を線として一周分足す (最後は閉じる印つき)
 /// - 変える: win
-pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32, right: i32, bottom: i32, width: i32, height: i32) {
+pub(super) fn record_round_rect(win: &mut Windows, dc: u32, box_: (i32, i32, i32, i32), width: i32, height: i32) {
+    let (left, top, right, bottom) = box_;
     use super::arc::{RoundRectSeg, roundrect_controls_dir};
     let counterclockwise = ccw(win, dc);
     // 箱の入力の点は整数の装置に丸める — 角の構築は win32k の整数規則 (arc.rs) をそのまま使う
@@ -462,12 +463,12 @@ pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32,
     let as_i64 = |v: f64| super::xform::round_half_up(v - 0.5);
     let (il, it, ir, ib) = (as_i64(dl), as_i64(dt), as_i64(dr), as_i64(db));
     // 幅か高さがちょうど 0 の箱は何も記録しない (arcpath-85・curve-158 — ±1 や逆転は構築する)
-    if ir - il == 0 || ib - it == 0 {
+    if ir.wrapping_sub(il) == 0 || ib.wrapping_sub(it) == 0 {
         return;
     }
     let (start, segments) = roundrect_controls_dir(il, it, ir, ib, (width, height), !counterclockwise);
     // 28.4 固定小数点を連続の装置の座標に戻す (16 で割るだけ — 値は正確)
-    let px = |p: (i64, i64)| (p.0 as f64 / 16.0, p.1 as f64 / 16.0);
+    let px = |p: (i64, i64)| (f64_from_i64(p.0) / 16.0, f64_from_i64(p.1) / 16.0);
     // 区間の列を点の列にほぐす: (点, 種類) — ベジェは 3 点ずつ
     let mut chain: Vec<((i64, i64), u8)> = Vec::new();
     let mut junctions: Vec<(i64, i64)> = vec![start];
@@ -490,7 +491,7 @@ pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32,
         push(win, dc, sx, sy, PT_MOVETO);
         let n = chain.len();
         for (i, &(p, kind)) in chain.iter().enumerate() {
-            let kind = if i + 1 == n { kind | PT_CLOSEFIGURE } else { kind };
+            let kind = if i.wrapping_add(1) == n { kind | PT_CLOSEFIGURE } else { kind };
             let (x, y) = px(p);
             push(win, dc, x, y, kind);
         }
@@ -504,7 +505,7 @@ pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32,
         let mut out: Vec<((i64, i64), u8)> = Vec::new();
         for (i, segment) in segments.iter().enumerate().rev() {
             // この区間の始まりは 1 つ前の区間の終わり (最初の区間なら輪郭の始点)
-            let begin = if i == 0 { start } else { ends[i] };
+            let begin = if i == 0 { start } else { ends.get(i).copied().unwrap_or(start) };
             match segment {
                 RoundRectSeg::Bezier(q) => {
                     out.push((q[1], PT_BEZIERTO));
@@ -520,7 +521,7 @@ pub(super) fn record_round_rect(win: &mut Windows, dc: u32, left: i32, top: i32,
         push(win, dc, sx, sy, PT_MOVETO);
         let n = out.len();
         for (i, &(p, kind)) in out.iter().enumerate() {
-            let kind = if i + 1 == n { kind | PT_CLOSEFIGURE } else { kind };
+            let kind = if i.wrapping_add(1) == n { kind | PT_CLOSEFIGURE } else { kind };
             let (x, y) = px(p);
             push(win, dc, x, y, kind);
         }
@@ -579,10 +580,7 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
     let (arc_start, arc_end) = if counterclockwise { ((dsx, dsy), (dex, dey)) } else { ((dex, dey), (dsx, dsy)) };
     let geometry = super::arc::arc_geometry_dir(
         "Arc",
-        as_i64(dl),
-        as_i64(dt),
-        as_i64(dr),
-        as_i64(db),
+        (as_i64(dl), as_i64(dt), as_i64(dr), as_i64(db)),
         (as_i64(arc_start.0), as_i64(arc_start.1)),
         (as_i64(arc_end.0), as_i64(arc_end.1)),
         !counterclockwise,
@@ -591,7 +589,7 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
         Ok(g) => g,
         Err(_) => return,
     };
-    let px = |p: (i64, i64)| (p.0 as f64 / 16.0, p.1 as f64 / 16.0);
+    let px = |p: (i64, i64)| (f64_from_i64(p.0) / 16.0, f64_from_i64(p.1) / 16.0);
     // 制御点の列をベジェの区間にほぐす (3n+1 点)。時計回りは逆順に制御点を入れ替える
     let controls = &geometry.controls;
     if controls.len() < 2 {
@@ -601,29 +599,29 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
     if counterclockwise {
         for seg in controls.windows(4).step_by(3) {
             if seg.len() == 4 {
-                chain.push((seg[1], PT_BEZIERTO));
-                chain.push((seg[2], PT_BEZIERTO));
-                chain.push((seg[3], PT_BEZIERTO));
+                chain.push((seg.get(1).copied().unwrap_or((0, 0)), PT_BEZIERTO));
+                chain.push((seg.get(2).copied().unwrap_or((0, 0)), PT_BEZIERTO));
+                chain.push((seg.get(3).copied().unwrap_or((0, 0)), PT_BEZIERTO));
             }
         }
     } else {
         // 逆順 — 終点から始点へ。各区間の制御点 2 つを入れ替える
         let n = controls.len();
-        let mut end = n - 1;
+        let mut end = n.wrapping_sub(1);
         while end >= 3 {
-            let c1 = controls[end - 2];
-            let c2 = controls[end - 1];
+            let c1 = controls.get(end.wrapping_sub(2)).copied().unwrap_or((0, 0));
+            let c2 = controls.get(end.wrapping_sub(1)).copied().unwrap_or((0, 0));
             chain.push((c2, PT_BEZIERTO));
             chain.push((c1, PT_BEZIERTO));
-            chain.push((controls[end - 3], PT_BEZIERTO));
-            end -= 3;
+            chain.push((controls.get(end.wrapping_sub(3)).copied().unwrap_or((0, 0)), PT_BEZIERTO));
+            end = end.wrapping_sub(3);
         }
     }
     if chain.is_empty() {
         return;
     }
     // 弧の始点 — 反時計回りは最初の制御点・時計回りは最後の制御点
-    let start_pt = if counterclockwise { controls[0] } else { controls[controls.len() - 1] };
+    let start_pt = if counterclockwise { controls.first().copied().unwrap_or((0, 0)) } else { controls.last().copied().unwrap_or((0, 0)) };
     let (sx0, sy0) = px(start_pt);
     // Arc では今の位置から線で繋ぐ — パスが空なら moveto。
     // ArcTo (種類 3) は必ず現在位置で始めて弧の始点まで線を引く (kikizake path arcpath-3:
@@ -652,13 +650,12 @@ pub(super) fn record_arc_shape(win: &mut Windows, dc: u32, shape: &ArcShape) {
         push(win, dc, ccx, ccy, PT_LINETO | PT_CLOSEFIGURE);
     } else if kind == 1 {
         // chord (種類 1) — 始点へ閉じる (close フラグだけ)
-        if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) {
-            if let Some(path) = state.path.as_mut() {
-                if !path.points.is_empty() {
-                    let last = path.points.len() - 1;
-                    path.points[last].2 |= PT_CLOSEFIGURE;
-                }
-            }
+        if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc))
+            && let Some(path) = state.path.as_mut()
+            && !path.points.is_empty()
+            && let Some(last) = path.points.last_mut()
+        {
+            last.2 |= PT_CLOSEFIGURE;
         }
     }
 }
@@ -680,10 +677,9 @@ fn read_guest_points(win: &mut Windows, env: &mut Env<'_>, points: u32, count: u
         return Ok(Vec::new());
     };
     let mut out = Vec::new();
-    for i in 0..n {
-        let x = i32::from_le_bytes([buf[i * 8], buf[i * 8 + 1], buf[i * 8 + 2], buf[i * 8 + 3]]);
-        let y = i32::from_le_bytes([buf[i * 8 + 4], buf[i * 8 + 5], buf[i * 8 + 6], buf[i * 8 + 7]]);
-        out.push((x, y));
+    for chunk in buf.as_chunks::<8>().0 {
+        let [x0, x1, x2, x3, y0, y1, y2, y3] = *chunk;
+        out.push((i32::from_le_bytes([x0, x1, x2, x3]), i32::from_le_bytes([y0, y1, y2, y3])));
     }
     Ok(out)
 }
@@ -697,21 +693,18 @@ fn read_guest_points(win: &mut Windows, env: &mut Env<'_>, points: u32, count: u
 /// - 失敗: 変えうる env — 読む途中で止まる
 pub(super) fn record_polyline(win: &mut Windows, env: &mut Env<'_>, dc: u32, points: u32, count: u32, close: bool) -> Result<(), End> {
     let pts = read_guest_points(win, env, points, count)?;
-    let mut added = 0usize;
     for (i, (x, y)) in pts.iter().enumerate() {
         let (tx, ty) = transform_input(win, dc, *x, *y);
         // 最初の点は常に moveto — Polyline/Polygon の呼び出しごとに新しい図を始める (random-1)
         let kind = if i == 0 { PT_MOVETO } else { PT_LINETO };
         push(win, dc, tx, ty, kind);
-        added += 1;
     }
-    if close && added > 0 {
-        if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) {
-            if let Some(path) = state.path.as_mut() {
-                let last = path.points.len() - 1;
-                path.points[last].2 |= PT_CLOSEFIGURE;
-            }
-        }
+    if close && !pts.is_empty()
+        && let Some(state) = win.gdi.dc_state_mut(Hgdi(dc))
+        && let Some(path) = state.path.as_mut()
+        && let Some(last) = path.points.last_mut()
+    {
+        last.2 |= PT_CLOSEFIGURE;
     }
     Ok(())
 }

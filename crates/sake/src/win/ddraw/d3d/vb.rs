@@ -324,7 +324,7 @@ pub(in crate::win::ddraw) fn process_vertices_strided(win: &mut Windows, env: &m
     if count == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    let (bytes, build_fvf) = match super::strided::read_strided_vertices(win, env, at, API, data, count, fvf, true)? {
+    let (bytes, build_fvf) = match super::strided::read_strided_vertices(win, env, at, API, super::strided::StridedSource { data, count, fvf, read_normal: true })? {
         Ok(pair) => pair,
         Err(reply) => return Ok(reply),
     };

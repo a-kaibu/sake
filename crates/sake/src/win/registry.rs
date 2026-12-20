@@ -262,7 +262,7 @@ impl Registry {
 /// - 後: 名前 (NULL なら空)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
-fn read_name(win: &mut Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'static str, addr: u32) -> Result<Result<String, crate::win::Reply>, End> {
+fn read_name(win: &mut Windows, env: &mut Env<'_>, at: crate::win::api::At, _api: &'static str, addr: u32) -> Result<Result<String, crate::win::Reply>, End> {
     if addr == 0 {
         return Ok(Ok(String::new()));
     }
@@ -310,7 +310,7 @@ fn put(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, value: u3
 /// - 後: `addr` から `bytes` を書く
 /// - 変える: env
 /// - 失敗: 変えうる env — 書く途中で止まる
-fn put_bytes(win: &Windows, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<Result<(), u32>, End> {
+fn put_bytes(win: &Windows, env: &mut Env<'_>, _api: &'static str, addr: u32, bytes: &[u8]) -> Result<Result<(), u32>, End> {
     // 実機は書けない受け取り先を graceful に ERROR_NOACCESS とする (membad プローブの regout 系)。
     Ok(match env.mem(win.process, |mem| mem.write(Va::new(addr), bytes))? {
         Ok(()) => Ok(()),
@@ -341,7 +341,7 @@ fn read_arg(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'st
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: キーの番号。開いていないハンドルとキーでないハンドルと消したキーは `None`
-fn resolve(win: &Windows, api: &'static str, handle: u32) -> Result<Option<KeyId>, End> {
+fn resolve(win: &Windows, _api: &'static str, handle: u32) -> Result<Option<KeyId>, End> {
     match handle {
         HKEY_CLASSES_ROOT => return Ok(Some(CLASSES_ROOT)),
         HKEY_CURRENT_USER => return Ok(Some(USER_ROOT)),
@@ -380,7 +380,7 @@ fn parts<'a>(api: &'static str, name: &'a str) -> Result<Vec<&'a str>, End> {
 /// - 前: なし
 /// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`] の) キーの並べていない子なら `End`
 /// - 後: 大文字と小文字を区別せずに一致する子。無ければ `None`
-fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &str) -> Result<Option<KeyId>, End> {
+fn child(registry: &Registry, _api: &'static str, parent: KeyId, name: &str) -> Result<Option<KeyId>, End> {
     let node = registry.node(parent).ok_or(state("レジストリのキー"))?;
     match (node.children.get(&folded(name)), node.known) {
         (Some(id), _) => Ok(Some(*id)),
@@ -471,7 +471,7 @@ fn known_node_mut<'a>(win: &'a mut Windows, api: &'static str, key: u32) -> Resu
 /// - 後: キーを指す新しいハンドルを `*result` に書く (NULL なら書かない)
 /// - 変える: env, win.handles
 /// - 失敗: 変えうる win.handles — ハンドルを作った後で書けずに止まる
-fn hand_out(win: &mut Windows, env: &mut Env<'_>, api: &'static str, id: KeyId, access: u32, result: u32, at: crate::win::api::At) -> Result<Result<(), Reply>, End> {
+fn hand_out(win: &mut Windows, env: &mut Env<'_>, _api: &'static str, id: KeyId, access: u32, result: u32, at: crate::win::api::At) -> Result<Result<(), Reply>, End> {
     // 実機は NULL の出力先を ERROR_INVALID_PARAMETER とする (membad プローブの regout.null は 0x57)。
     if result == 0 {
         return Ok(Err(Reply::Return(INVALID_PARAMETER)));
@@ -758,7 +758,7 @@ fn reg_set_value_ex_a(win: &mut Windows, env: &mut Env<'_>, at: At, [key, name, 
     // NULL の入力は写さずに権利の検査へ進む (membad プローブの regsv.innull は例外でなく ERROR_ACCESS_DENIED)。
     if data != 0 {
         // 実機は範囲の終わりから検査する — 始めが読めない範囲の例外は終わりの番地を報告する (membad プローブの regsv.inwild は 2)。
-        if size != 0 && let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(data + size - 1), &mut [0u8]))? {
+        if size != 0 && let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(data.wrapping_add(size).wrapping_sub(1)), &mut [0u8]))? {
             return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault)));
         }
         if let Err(fault) = env.mem(win.process, |mem| mem.read(Va::new(data), &mut bytes))? {

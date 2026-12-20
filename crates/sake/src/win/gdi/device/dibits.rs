@@ -1,6 +1,7 @@
 //! DIB セクションとゲストのバッファの間で走査線を写す。
 //! 走査線の番号は下から、メモリの行は高さの符号に従う。部分転送のバッファは写す行だけを詰める。
 
+use sake_cpu::integer::{low_u16, low_u32, u64_from_usize};
 use super::{BI_BITFIELDS, DEFAULT_ENTRIES, DIB_RGB_COLORS, HEADER_LEN, header_word, read_guest, write_guest};
 use crate::end::End;
 use crate::guest::host_len;
@@ -94,7 +95,7 @@ fn write_info(win: &Windows, env: &mut Env<'_>, info: u32, header: &[u8], layout
         // 色をパレットの項目に対応させない (membad プローブの getpal — 色表の色をパレットの
         // 別の項目の色に逆転させても 0・1・2・3 と並ぶ)。
         for i in 0..palette.len() {
-            data.extend((i as u16).to_le_bytes());
+            data.extend(low_u16(low_u32(u64_from_usize(i))).to_le_bytes());
         }
     } else {
         data.extend(palette.iter().flat_map(|q| q.bytes()));
@@ -106,6 +107,14 @@ fn write_info(win: &Windows, env: &mut Env<'_>, info: u32, header: &[u8], layout
     Ok(())
 }
 
+/// BITMAPINFO の解釈の入力 — 方向と見出しの番地・色表の使い方・DC。
+struct BufferInput {
+    direction: Direction,
+    info: u32,
+    usage: u32,
+    dc: u32,
+}
+
 /// BITMAPINFOHEADER と後続のマスク・色表を解釈する。GetDIBits はマスクと色表を返す側。
 ///
 /// # 契約
@@ -114,7 +123,8 @@ fn write_info(win: &Windows, env: &mut Env<'_>, info: u32, header: &[u8], layout
 /// - 後: バッファの行の並びと色表。16 ビットの BI_BITFIELDS で読むときは元の 565 を保ち、他は 555
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを借りる。見出しを書く途中で止まる
-fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'static str, dib: &Dib, direction: Direction, info: u32, usage: u32, dc: u32) -> Result<Result<(Layout, Vec<Quad>), Reply>, End> {
+fn buffer(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, api: &'static str, dib: &Dib, input: BufferInput) -> Result<Result<(Layout, Vec<Quad>), Reply>, End> {
+    let BufferInput { direction, info, usage, dc } = input;
     // 実機は読めない BITMAPINFO を access violation とする (membad プローブの setdib.info_null/info_wild/info_edge)。
     let header = match crate::win::api::read_vec(win, env, at, info, HEADER_LEN)? {
         Ok(bytes) => bytes,
@@ -247,7 +257,7 @@ impl Plane<'_> {
 /// - 順序: GetDIBits は見出しに続く色表またはマスクを書いてから画素を写す
 pub(super) fn copy(win: &Windows, env: &mut Env<'_>, at: crate::win::api::At, dib: &Dib, direction: Direction, [start, lines, bits, info, usage]: [u32; 5], dc: u32) -> Result<Reply, End> {
     let api = match direction { Direction::Read => "GetDIBits", Direction::Write => "SetDIBits" };
-    let (layout, colors) = match buffer(win, env, at, api, dib, direction, info, usage, dc)? {
+    let (layout, colors) = match buffer(win, env, at, api, dib, BufferInput { direction, info, usage, dc })? {
         Ok(pair) => pair,
         Err(reply) => return Ok(reply),
     };

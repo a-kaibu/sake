@@ -146,7 +146,7 @@ pub(super) fn get_display_mode(win: &mut Windows, env: &mut Env<'_>, at: At, [th
     const API: &str = "IDirectDraw7::GetDisplayMode";
     // 実機: 本体でないオブジェクトを渡すと、本体の内部の欄を指し子として辿って access violation
     // (membad プローブの comkind.getdm_surf)。欄を読んでその先を読む連鎖を真似る。
-    if win.ddraw.objects.get(&this).is_some() && device(win, API, this).is_err() {
+    if win.ddraw.objects.contains_key(&this) && device(win, API, this).is_err() {
         return chain_crash(win, env, at, API, this.wrapping_add(4));
     }
     device(win, API, this)?;
@@ -284,7 +284,7 @@ const MODES: &[(u32, u32, u32)] = &[
 /// - 失敗: 何も変えない
 fn call_mode(next: usize, target: u32, ctx: u32, modes: &[u32]) -> Result<Reply, End> {
     let entry = modes.get(next.wrapping_mul(4)..next.wrapping_mul(4).wrapping_add(4)).ok_or(crate::win::state("列挙のモードの番号"))?;
-    let (width, height, bpp, refresh) = (entry[0], entry[1], entry[2], entry[3]);
+    let [width, height, bpp, refresh] = *entry.first_chunk::<4>().ok_or(crate::win::state("列挙のモードの並び"))?;
     // 記述は GetDisplayMode と同じ配置 (ddcaps.golden で測定) — 大きさ・flags・縦横と画素の形式。
     let mut desc = [0u8; 0x7c];
     desc[0..4].copy_from_slice(&0x7cu32.to_le_bytes());
@@ -326,13 +326,13 @@ pub(super) fn enum_display_modes(win: &mut Windows, env: &mut Env<'_>, at: At, [
             Ok(bytes) => bytes,
             Err(reply) => return Ok(reply),
         };
-        if u32::from_le_bytes(bytes[0..4].try_into().map_err(|_| crate::win::state("読み込みの大きさ"))?) != 0x7c {
+        if bytes.get(0..4).and_then(|s| <[u8; 4]>::try_from(s).ok()).map(u32::from_le_bytes).unwrap_or(0) != 0x7c {
             return Ok(Reply::Return(E_INVALIDARG));
         }
-        mask = u32::from_le_bytes(bytes[4..8].try_into().map_err(|_| crate::win::state("読み込みの大きさ"))?);
-        want[0] = u32::from_le_bytes(bytes[12..16].try_into().map_err(|_| crate::win::state("読み込みの大きさ"))?);
-        want[1] = u32::from_le_bytes(bytes[8..12].try_into().map_err(|_| crate::win::state("読み込みの大きさ"))?);
-        want[2] = u32::from_le_bytes(bytes[0x54..0x58].try_into().map_err(|_| crate::win::state("読み込みの大きさ"))?);
+        mask = bytes.get(4..8).and_then(|s| <[u8; 4]>::try_from(s).ok()).map(u32::from_le_bytes).unwrap_or(0);
+        want[0] = bytes.get(12..16).and_then(|s| <[u8; 4]>::try_from(s).ok()).map(u32::from_le_bytes).unwrap_or(0);
+        want[1] = bytes.get(8..12).and_then(|s| <[u8; 4]>::try_from(s).ok()).map(u32::from_le_bytes).unwrap_or(0);
+        want[2] = bytes.get(84..88).and_then(|s| <[u8; 4]>::try_from(s).ok()).map(u32::from_le_bytes).unwrap_or(0);
     }
     // 実機: 旗 1 (DDEDM_REFRESHRATES) はモードごとにリフレッシュ率の数だけ繰り返す
     // (ddenum プローブの edm-f1r — このマシンでは 60・100・75 の 3 つ)。旗 2 は列挙に効かない。
@@ -631,7 +631,7 @@ pub(super) fn duplicate_surface(win: &mut Windows, env: &mut Env<'_>, at: At, [t
     }
     // 実機: 登録の無い転送元は面の内部の欄を指し子として辿って access violation (membad プローブの
     // d3devict.dd7 — EvictManagedTextures として呼ばれても vtable の 7 番はこのメソッド)。連鎖を真似る。
-    if win.ddraw.objects.get(&surf).is_none() {
+    if !win.ddraw.objects.contains_key(&surf) {
         match crate::win::api::read_bytes::<4>(win, env, at, surf.wrapping_add(4))? {
             Ok(bytes) => {
                 let next = u32::from_le_bytes(bytes);

@@ -34,7 +34,6 @@ fragment	crates/sake/src/win/gdi/draw.rs#gradient_fill crates/sake/src/win/gdi/d
 fragment	crates/sake/src/win/gdi/xform.rs#modify_world_transform crates/sake/src/win/gdi/xform.rs#set_world_transform	世界の変換を読んで据える形は同じでも、掛け方の分岐があるかないかで本文が違う
 fragment	crates/sake/src/win/gdi/xform.rs#scale_extent crates/sake/src/win/gdi/xform.rs#set_extent	伸幅を据える形と比でスケールする形 — 検査と計算が違う別の操作
 fragment	crates/sake/src/win/gdi/xform.rs#offset_origin crates/sake/src/win/gdi/xform.rs#set_extent	前の値を書いてから原点をずらす形と伸幅を据える形 — ずらすは検査が無く、据えるはモードと 0 の検査がある。共通にすると分岐が増えて読めない。意図した写し
-fragment	crates/sake/src/win/gdi/pathrec.rs#read_guest_points crates/sake/src/win/gdi/xform.rs#convert_points	点の列を読む骨格は並行するが、片方はパスの記録のために集め、片方は座標変換してゲストに書き戻す。行き先が違うので共通にすると分岐が増える。意図した写し
 fragment	crates/sake/src/win/gdi/pathrec.rs#transform crates/sake/src/win/gdi/pathrec.rs#untransform	写像のパイプラインは同じ規則だが、片方は論理から装置へ、片方は装置から論理への逆向き。方向が違うので共通にすると分岐が増えて読めない。意図した写し
 fragment	crates/sake/src/win/gdi/path.rs#close_figure crates/sake/src/win/gdi/path.rs#end_path crates/sake/src/win/gdi/path.rs#flatten_path	パスの状態を確かめてから変える API の骨格が並行するだけで、確かめる条件と変える中身は各々別 (閉じる印・記録を閉じる・ベジェの展開)。意図した写し
 fragment	crates/sake/src/win/gdi/draw.rs#line_to crates/sake/src/win/gdi/draw.rs#line_to	記録の経路と描画の経路で位置の読み方と終点への更新が同じ形に並行する。片方は点の記録、片方は画素の走査で中身は別。意図した写し

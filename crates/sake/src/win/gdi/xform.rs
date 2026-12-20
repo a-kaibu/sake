@@ -42,10 +42,10 @@ fn round_div(num: i64, den: i64) -> Option<i64> {
     let negative = (num < 0) != (den < 0);
     let mag = num.unsigned_abs();
     let denmag = den.unsigned_abs();
-    let q = mag.saturating_add(denmag / 2) / denmag;
+    let q = mag.saturating_add(denmag / 2).checked_div(denmag).unwrap_or(0);
     let max = i64::MAX.cast_unsigned();
     let q = q.min(max).cast_signed();
-    Some(if negative { -q } else { q })
+    Some(if negative { q.wrapping_neg() } else { q })
 }
 
 /// # 契約
@@ -148,7 +148,6 @@ fn set_extent(win: &mut Windows, env: &mut Env<'_>, at: At, which: Ext, [dc, x, 
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     };
     let (mode, previous) = {
-        let current = current;
         match which {
             Ext::Window => (current.mapping.mode, current.mapping.window_ext),
             Ext::Viewport => (current.mapping.mode, current.mapping.viewport_ext),
@@ -197,10 +196,10 @@ fn set_extent(win: &mut Windows, env: &mut Env<'_>, at: At, which: Ext, [dc, x, 
                 };
                 if cross_x > cross_y {
                     let mag = fit(wx, vy, wy);
-                    slot.mapping.viewport_ext.0 = if vx < 0 { -mag } else { mag };
+                    slot.mapping.viewport_ext.0 = if vx < 0 { mag.wrapping_neg() } else { mag };
                 } else if cross_y > cross_x {
                     let mag = fit(wy, vx, wx);
-                    slot.mapping.viewport_ext.1 = if vy < 0 { -mag } else { mag };
+                    slot.mapping.viewport_ext.1 = if vy < 0 { mag.wrapping_neg() } else { mag };
                 }
             }
         }
@@ -348,7 +347,6 @@ fn scale_extent(win: &mut Windows, env: &mut Env<'_>, at: At, which: Ext, [dc, x
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     };
     let (mode, previous) = {
-        let current = current;
         match which {
             Ext::Window => (current.mapping.mode, current.mapping.window_ext),
             Ext::Viewport => (current.mapping.mode, current.mapping.viewport_ext),
@@ -371,19 +369,18 @@ fn scale_extent(win: &mut Windows, env: &mut Env<'_>, at: At, which: Ext, [dc, x
     }
     // ビューポートでは前の値を書いてから検査する (gdixform.golden: scale.zeroresult.old が 41 1 —
     // 零の結果でも旧値が出る)。ウィンドウでは検査してから書く (scaleprobe: win 3/4 1/4 では旧値が出ない)。
-    if matches!(which, Ext::Viewport) {
-        if let Err(reply) = write_old(win, env)? {
+    if matches!(which, Ext::Viewport)
+        && let Err(reply) = write_old(win, env)? {
             return Ok(reply);
         }
-    }
     // ウィンドウでは失敗では書かない (kikizake xform scale-1: scalewin 0 0 5 0 は ext 0 -1 -1)。
     if xd == 0 || yd == 0 {
         return Ok(Reply::Return(0));
     }
     // 除算は零への切り捨て (scaleprobe: 65/3 = 21・1.5 = 1・-1.5 = -1)。
     let scale = |value: i32, num: i32, den: i32| -> Option<i32> {
-        let product = i64::from(value) * i64::from(num);
-        i32::try_from(product / i64::from(den)).ok()
+        let product = i64::from(value).wrapping_mul(i64::from(num));
+        i32::try_from(product.checked_div(i64::from(den))?).ok()
     };
     let (Some(nx), Some(ny)) = (scale(previous.0, xn, xd), scale(previous.1, yn, yd)) else {
         return Ok(Reply::Return(0));
@@ -392,11 +389,10 @@ fn scale_extent(win: &mut Windows, env: &mut Env<'_>, at: At, which: Ext, [dc, x
     if nx == 0 || ny == 0 {
         return Ok(Reply::Return(0));
     }
-    if matches!(which, Ext::Window) {
-        if let Err(reply) = write_old(win, env)? {
+    if matches!(which, Ext::Window)
+        && let Err(reply) = write_old(win, env)? {
             return Ok(reply);
         }
-    }
     let slot = win.gdi.dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     match which {
         Ext::Window => slot.mapping.window_ext = (nx, ny),
@@ -437,7 +433,8 @@ fn read_xform(win: &Windows, env: &mut Env<'_>, addr: u32) -> Result<Option<Xfor
     let Some(bytes) = read_guest(win, env, addr, 24)? else {
         return Ok(None);
     };
-    let read = |i: usize| u32::from_le_bytes([bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2], bytes[i * 4 + 3]]);
+    let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|chunk| u32::from_le_bytes(*chunk)).collect();
+    let read = |i: usize| words.get(i).copied().unwrap_or(0);
     Ok(Some(Xform { m11: read(0), m12: read(1), m21: read(2), m22: read(3), dx: read(4), dy: read(5) }))
 }
 
@@ -610,13 +607,14 @@ fn convert_points(win: &mut Windows, env: &mut Env<'_>, at: At, _api: &'static s
     if count > 1_000_000 || points == 0 {
         return Ok(Reply::Return(0));
     }
-    let Some(buf) = read_guest(win, env, points, count * 8)? else {
+    let Some(buf) = read_guest(win, env, points, count.wrapping_mul(8))? else {
         return Ok(Reply::Return(0));
     };
-    let mut out = Vec::with_capacity(count * 8);
-    for i in 0..count {
-        let x = i32::from_le_bytes([buf[i * 8], buf[i * 8 + 1], buf[i * 8 + 2], buf[i * 8 + 3]]);
-        let y = i32::from_le_bytes([buf[i * 8 + 4], buf[i * 8 + 5], buf[i * 8 + 6], buf[i * 8 + 7]]);
+    let mut out = Vec::with_capacity(count.wrapping_mul(8));
+    for chunk in buf.as_chunks::<8>().0 {
+        let [x0, x1, x2, x3, y0, y1, y2, y3] = *chunk;
+        let x = i32::from_le_bytes([x0, x1, x2, x3]);
+        let y = i32::from_le_bytes([y0, y1, y2, y3]);
         let (rx, ry) = if forward {
             state_copy.device(x, y)
         } else {
@@ -710,13 +708,13 @@ pub fn round_half_up(v: f64) -> i64 {
     }
     // 値 = 毛髪x2^(exp-1075)、毛髪 = 2^52 + frac (正規)。
     let mantissa = i128::from((1u64 << 52) | frac);
-    let power = exp - 1075;
+    let power = exp.wrapping_sub(1075);
     // 大きすぎれば飽和 (2^63 なら符号の桁まで毛髪が届く)。
     if power >= 11 {
         return if sign == 0 { i64::MAX } else { i64::MIN };
     }
     let magnitude = if power >= 0 {
-        mantissa << power.cast_unsigned()
+        mantissa.wrapping_shl(low_u32(power.cast_unsigned()))
     } else {
         // 右へ落とす — 二の補数の負への床は、毛髪の絶対値を落としてから負にすると天井になる。
         // 床が要るので、負なら落ちる分があれば 1 多く引く。
@@ -724,14 +722,14 @@ pub fn round_half_up(v: f64) -> i64 {
         if drop >= 64 {
             return if sign == 0 { 0 } else { -1 };
         }
-        let dropped = mantissa & ((1i128 << drop) - 1);
-        let mut mag = mantissa >> drop;
+        let dropped = mantissa & (1i128.wrapping_shl(drop).wrapping_sub(1));
+        let mut mag = mantissa.wrapping_shr(drop);
         if sign != 0 && dropped != 0 {
-            mag += 1;
+            mag = mag.wrapping_add(1);
         }
         mag
     };
-    let signed = if sign == 0 { magnitude } else { -magnitude };
+    let signed = if sign == 0 { magnitude } else { magnitude.wrapping_neg() };
     saturating_i64_from_i128(signed)
 }
 
@@ -750,20 +748,20 @@ pub fn int_f32(v: i32) -> f32 {
     if mag == 0 {
         return 0.0;
     }
-    let top = 31 - mag.leading_zeros();
-    let mut exp = 127 + top;
+    let top = 31u32.wrapping_sub(mag.leading_zeros());
+    let mut exp = 127u32.wrapping_add(top);
     let significand = if top <= 23 {
-        mag << (23 - top)
+        mag.wrapping_shl(23u32.wrapping_sub(top))
     } else {
-        let shift = top - 23;
-        let half = 1u32 << (shift - 1);
-        let mut kept = mag >> shift;
-        let dropped = mag & ((1u32 << shift) - 1);
+        let shift = top.wrapping_sub(23);
+        let half = 1u32.wrapping_shl(shift.wrapping_sub(1));
+        let mut kept = mag.wrapping_shr(shift);
+        let dropped = mag & 1u32.wrapping_shl(shift).wrapping_sub(1);
         if dropped > half || (dropped == half && kept & 1 == 1) {
-            kept += 1;
+            kept = kept.wrapping_add(1);
             if kept == 1 << 24 {
                 kept >>= 1;
-                exp += 1;
+                exp = exp.wrapping_add(1);
             }
         }
         kept

@@ -82,7 +82,8 @@ pub(crate) fn translate_indices(win: &Windows, dc: u32, bytes: &[u8]) -> Option<
         .0
         .iter()
         .map(|index| {
-            let entry = entries[(u32::from(u16::from_le_bytes(*index)) as usize) % entries.len()];
+            let at = crate::guest::host_len(u32::from(u16::from_le_bytes(*index))).checked_rem(entries.len()).unwrap_or(0);
+            let entry = entries.get(at).copied().unwrap_or(0);
             let [red, green, blue, _flags] = entry.to_le_bytes();
             super::surface::Quad { blue, green, red, reserved: 0 }
         })

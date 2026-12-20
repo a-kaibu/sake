@@ -175,7 +175,6 @@ fn insert_menu_item_a(win: &mut Windows, env: &mut Env<'_>, at: At, [menu, item,
     if kind != MFT_STRING {
         return Err(unsupported(API, "MFT_STRING の他の種類"));
     }
-    let id = id;
     // 実機は NULL の名前でも空の項目を入れて成功する (membad プローブの insmenu.nullname は 1)。
     let bytes = if name == 0 {
         Vec::new()

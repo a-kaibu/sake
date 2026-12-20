@@ -1,6 +1,6 @@
 //! kernel32 の CloseHandle。ハンドルを表から消し、指すものを種類ごとに放す。
 
-use super::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
+use super::api::{Api, At, FALSE, TRUE, api};
 use super::error::WinError;
 use super::handles::{Handle, Object};
 use super::{Env, Reply, Windows, state};

@@ -330,6 +330,189 @@ pub const fn saturating_i64_from_i128(value: i128) -> i64 {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 浮動小数点が絡む変換。Rust で浮動小数点の変換を行う方法は `as` だけだが、
+// `as` は曇りなく書けないのでビット列から組み立てる。動作は言語の定義と同じ:
+// 整数への変換はゼロ側への切り捨てで飽和し、f64 から f32 への絞りは最近接
+// (半は偶数側) に丸め、整数から浮動小数点への変換も最近接に丸める。
+
+/// 64 ビットの浮動小数点をゼロ側へ切り捨てて 32 ビットの整数にする (範囲外は飽和)。
+/// x86 の cvttsd2si とは違い、正の範囲外は i32::MAX になる (indefinite ではない)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value` の整数部。範囲外なら最も近い端、NaN なら 0 @test(float_conversions_are_defined)
+#[must_use]
+pub fn trunc_i32_from_f64(value: f64) -> i32 {
+    // 64 ビットの切り捨ては全ての範囲で正確か飽和なので、そこからの飽和の絞りは
+    // 直接の変換と同じ答えになる (32 ビットの範囲内では正確、外では両方とも端に張り付く)
+    saturating_i32_from_i64(trunc_i64_from_f64(value))
+}
+
+/// 64 ビットの浮動小数点をゼロ側へ切り捨てて 64 ビットの整数にする (範囲外は飽和)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value` の整数部。範囲外なら最も近い端、NaN なら 0 @test(float_conversions_are_defined)
+#[must_use]
+pub fn trunc_i64_from_f64(value: f64) -> i64 {
+    if value.is_nan() {
+        return 0;
+    }
+    let bits = value.to_bits();
+    let negative = bits & 0x8000_0000_0000_0000 != 0;
+    let exponent = bits.wrapping_shr(52) & 0x7ff;
+    if exponent < 1023 {
+        return 0;
+    }
+    let power = low_u32(exponent.wrapping_sub(1023));
+    if power > 63 {
+        return if negative { i64::MIN } else { i64::MAX };
+    }
+    let mantissa = (bits & 0x000f_ffff_ffff_ffff) | 0x0010_0000_0000_0000;
+    // power は 63 以下 — 53 ビットの仮数を最大 11 左にずらしても 64 ビットに収まる
+    let magnitude = if power <= 52 {
+        mantissa.wrapping_shr(52u32.wrapping_sub(power))
+    } else {
+        mantissa.wrapping_shl(power.wrapping_sub(52))
+    };
+    if magnitude >= 0x8000_0000_0000_0000 {
+        return if negative { i64::MIN } else { i64::MAX };
+    }
+    let small = magnitude.cast_signed();
+    if negative { small.wrapping_neg() } else { small }
+}
+
+/// 64 ビットの浮動小数点を 32 ビットの浮動小数点へ絞る (最近接・半は偶数側)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value` に最も近い f32。絶対値が大きすぎれば無限大 @test(float_conversions_are_defined)
+#[must_use]
+pub fn f32_from_f64(value: f64) -> f32 {
+    let bits = value.to_bits();
+    let sign = if bits & 0x8000_0000_0000_0000 != 0 { 0x8000_0000u32 } else { 0 };
+    let exponent = bits.wrapping_shr(52) & 0x7ff;
+    let fraction = bits & 0x000f_ffff_ffff_ffff;
+    if exponent == 0x7ff {
+        if fraction == 0 {
+            return f32::from_bits(sign | 0x7f80_0000);
+        }
+        // NaN — 静かなビットを立て、仮数の上位を写す (0 にならないように)
+        let payload = low_u32(fraction.wrapping_shr(29)) & 0x003f_ffff;
+        return f32::from_bits(sign | 0x7fc0_0000 | payload);
+    }
+    if exponent == 0 {
+        // f64 の非正規は f32 の最小の非正規の半分よりずっと小さい — ±0 に丸まる
+        return f32::from_bits(sign);
+    }
+    // 整数部の指数 (倍精度のバイアスつき) — 単精度のバイアスでは exponent - 896
+    if exponent >= 1151 {
+        return f32::from_bits(sign | 0x7f80_0000);
+    }
+    let significand = fraction | 0x0010_0000_0000_0000;
+    if exponent >= 897 {
+        // 正規の出力 — 仮数を 29 ビット落として最近接に丸める
+        let mut kept = significand.wrapping_shr(29);
+        let dropped = significand & 0x1fff_ffff;
+        let half = 0x1000_0000u64;
+        if dropped > half || (dropped == half && kept & 1 == 1) {
+            kept = kept.wrapping_add(1);
+        }
+        let mut out_exponent = low_u32(exponent.wrapping_sub(896));
+        if kept == 0x0100_0000 {
+            kept = 0x0080_0000;
+            out_exponent = out_exponent.wrapping_add(1);
+            if out_exponent == 255 {
+                return f32::from_bits(sign | 0x7f80_0000);
+            }
+        }
+        return f32::from_bits(sign | out_exponent.wrapping_shl(23) | (low_u32(kept) & 0x007f_ffff));
+    }
+    // 非正規の出力 — 2^-150 以下は 0 (半は偶数側で 0) に丸まる
+    if exponent < 874 {
+        return f32::from_bits(sign);
+    }
+    // シフトは 926 - exponent で 30 から 52 — 落ちるビットは全て u64 に残る
+    let shift = low_u32(926u64.wrapping_sub(exponent));
+    let mut kept = significand.wrapping_shr(shift);
+    let dropped = significand & 1u64.wrapping_shl(shift).wrapping_sub(1);
+    let half = 1u64.wrapping_shl(shift.wrapping_sub(1));
+    if dropped > half || (dropped == half && kept & 1 == 1) {
+        kept = kept.wrapping_add(1);
+    }
+    // 丸めで 2^23 に達すれば最小の正規のビット列になる (指数 0 の並びと一致する)
+    f32::from_bits(sign | low_u32(kept))
+}
+
+/// 64 ビットの整数を倍精度の浮動小数点にする (最近接 — 2^53 より大きいと丸まる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value` に最も近い f64 @test(float_conversions_are_defined)
+#[must_use]
+pub fn f64_from_i64(value: i64) -> f64 {
+    if value == 0 {
+        return 0.0;
+    }
+    let negative = value < 0;
+    let magnitude = value.unsigned_abs();
+    let top = 63u32.wrapping_sub(magnitude.leading_zeros());
+    let mut exponent_field = 1023u64.wrapping_add(u64::from(top));
+    let mut kept = if top <= 52 {
+        magnitude.wrapping_shl(52u32.wrapping_sub(top))
+    } else {
+        let shift = top.wrapping_sub(52);
+        let mut k = magnitude.wrapping_shr(shift);
+        let dropped = magnitude & 1u64.wrapping_shl(shift).wrapping_sub(1);
+        let half = 1u64.wrapping_shl(shift.wrapping_sub(1));
+        if dropped > half || (dropped == half && k & 1 == 1) {
+            k = k.wrapping_add(1);
+        }
+        k
+    };
+    if kept == 0x0020_0000_0000_0000 {
+        kept = 0x0010_0000_0000_0000;
+        exponent_field = exponent_field.wrapping_add(1);
+    }
+    let sign = if negative { 0x8000_0000_0000_0000u64 } else { 0 };
+    f64::from_bits(sign | exponent_field.wrapping_shl(52) | (kept & 0x000f_ffff_ffff_ffff))
+}
+
+/// 32 ビットの整数を単精度の浮動小数点にする (最近接 — 2^24 より大きいと丸まる)。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: `value` に最も近い f32 @test(float_conversions_are_defined)
+#[must_use]
+pub fn f32_from_i32(value: i32) -> f32 {
+    if value == 0 {
+        return 0.0;
+    }
+    let negative = value < 0;
+    let magnitude = value.unsigned_abs();
+    let top = 31u32.wrapping_sub(magnitude.leading_zeros());
+    let mut exponent_field = 127u32.wrapping_add(top);
+    let mut kept = if top <= 23 {
+        magnitude.wrapping_shl(23u32.wrapping_sub(top))
+    } else {
+        let shift = top.wrapping_sub(23);
+        let mut k = magnitude.wrapping_shr(shift);
+        let dropped = magnitude & 1u32.wrapping_shl(shift).wrapping_sub(1);
+        let half = 1u32.wrapping_shl(shift.wrapping_sub(1));
+        if dropped > half || (dropped == half && k & 1 == 1) {
+            k = k.wrapping_add(1);
+        }
+        k
+    };
+    if kept == 0x0100_0000 {
+        kept = 0x0080_0000;
+        exponent_field = exponent_field.wrapping_add(1);
+    }
+    let sign = if negative { 0x8000_0000u32 } else { 0 };
+    f32::from_bits(sign | exponent_field.wrapping_shl(23) | (kept & 0x007f_ffff))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -382,5 +565,63 @@ mod tests {
         assert_eq!(saturating_i64_from_u64(u64::MAX), i64::MAX);
         assert_eq!(saturating_i64_from_i128(i128::MIN), i64::MIN);
         assert_eq!(saturating_i64_from_i128(i128::MAX), i64::MAX);
+    }
+
+    #[test]
+    fn float_conversions_are_defined() {
+        assert_eq!(trunc_i32_from_f64(3.7), 3);
+        assert_eq!(trunc_i32_from_f64(-3.7), -3);
+        assert_eq!(trunc_i32_from_f64(3e9), i32::MAX);
+        assert_eq!(trunc_i32_from_f64(-3e9), i32::MIN);
+        assert_eq!(trunc_i32_from_f64(f64::NAN), 0);
+        assert_eq!(trunc_i64_from_f64(3.7), 3);
+        assert_eq!(trunc_i64_from_f64(1e19), i64::MAX);
+        assert_eq!(f32_from_f64(1.5), 1.5);
+        assert_eq!(f32_from_f64(1e300), f32::INFINITY);
+        assert_eq!(f64_from_i64(0), 0.0);
+        assert_eq!(f64_from_i64(4_000_000_000), 4e9);
+        assert_eq!(f32_from_i32(16_777_216), 16_777_216.0);
+        // 縁: 整数への切り捨て
+        assert_eq!(trunc_i32_from_f64(0.999), 0);
+        assert_eq!(trunc_i32_from_f64(-0.999), 0);
+        assert_eq!(trunc_i32_from_f64(2_147_483_647.0), i32::MAX);
+        assert_eq!(trunc_i32_from_f64(2_147_483_648.0), i32::MAX);
+        assert_eq!(trunc_i32_from_f64(-2_147_483_648.0), i32::MIN);
+        assert_eq!(trunc_i32_from_f64(-2_147_483_649.0), i32::MIN);
+        assert_eq!(trunc_i32_from_f64(f64::INFINITY), i32::MAX);
+        assert_eq!(trunc_i32_from_f64(f64::NEG_INFINITY), i32::MIN);
+        assert_eq!(trunc_i64_from_f64(-9_223_372_036_854_775_808.0), i64::MIN);
+        assert_eq!(trunc_i64_from_f64(9_223_372_036_854_775_808.0), i64::MAX, "2^63 は正で飽和");
+        assert_eq!(trunc_i64_from_f64(4_611_686_018_427_387_904.0), 4_611_686_018_427_387_904, "2^62 は正確");
+        assert_eq!(trunc_i64_from_f64(f64::NAN), 0);
+        // 縁: f32 への絞り — 丸め・非正規・桁上がり
+        assert_eq!(f32_from_f64(0.0), 0.0);
+        assert_eq!(f32_from_f64(-0.0), -0.0);
+        assert_eq!(f32_from_f64(-1.5), -1.5);
+        // 半の偶数側: 1+2^-24 は 1.0 と 1+2^-23 の丁度半分 — 偶数の 1.0 に丸まる。
+        // 半分より少し大きい 1+1.5×2^-24 は 1+2^-23 に丸まる。
+        assert_eq!(f32_from_f64(1.0 + 2f64.powi(-24)), 1.0, "半は偶数側の 1.0");
+        assert_eq!(f32_from_f64(1.0 + 1.5 * 2f64.powi(-24)), f32::from_bits(0x3f80_0001), "半より大きい");
+        assert_eq!(f32_from_f64(1.0), 1.0);
+        // 最小の正規の f32 より小さいものは非正規に — 2^-130 は 2^-130 に最も近い非正規
+        assert_eq!(f32_from_f64(2f64.powi(-130)), f32::from_bits(0x0008_0000), "2^-130 は M=2^19 の非正規");
+        // 最小の非正規の半分は偶数側の 0 に、少し大きければ最小の非正規に
+        assert_eq!(f32_from_f64(2f64.powi(-150)), f32::from_bits(0), "半は偶数の 0");
+        assert_eq!(f32_from_f64(3.0 * 2f64.powi(-150)), f32::from_bits(2), "量子の 2 個分");
+        // 丸めの桁上がりで正規の最小になる
+        assert_eq!(f32_from_f64((2.0 - 2f64.powi(-24)) * 2f64.powi(-127)), f32::from_bits(0x0080_0000), "非正規から正規への桁上がり");
+        // 大きい側の桁上がりは無限大に
+        assert_eq!(f32_from_f64((2.0 - 2f64.powi(-24)) * 2f64.powi(127)), f32::INFINITY, "正規の天井の丸め");
+        assert_eq!(f32_from_f64(f64::NEG_INFINITY), f32::NEG_INFINITY);
+        assert!(f32_from_f64(f64::NAN).is_nan());
+        // 縁: 整数から浮動小数点 — 最近接の丸め
+        assert_eq!(f64_from_i64(1), 1.0);
+        assert_eq!(f64_from_i64(-1), -1.0);
+        assert_eq!(f64_from_i64(i64::MAX), 9_223_372_036_854_775_808.0, "2^63 に丸まる");
+        assert_eq!(f64_from_i64(i64::MIN), -9_223_372_036_854_775_808.0);
+        assert_eq!(f64_from_i64((1i64 << 53) + 1), f64::from_bits(0x4340_0000_0000_0000), "半は偶数側の 2^53");
+        assert_eq!(f32_from_i32((1 << 24) + 1), f32::from_bits(0x4b80_0000), "半は偶数側の 2^24");
+        assert_eq!(f32_from_i32(-16_777_216), -16_777_216.0);
+        assert_eq!(f32_from_i32(i32::MAX), 2_147_483_648.0, "2^31 に丸まる");
     }
 }

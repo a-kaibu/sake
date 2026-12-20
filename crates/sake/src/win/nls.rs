@@ -12,7 +12,6 @@ use super::error::WinError;
 use super::nls_table::{Entry, TABLE};
 use super::{Env, Reply, Windows};
 use crate::end::End;
-use crate::guest::Va;
 use crate::run::CodePage;
 
 /// 地域の情報の関数。

@@ -190,10 +190,19 @@ fn raster_cp(cp: u32) -> Option<u32> {
     if cp < 0x80 {
         Some(cp)
     } else if (0xff61..=0xff9f).contains(&cp) {
-        Some(cp - 0xff61 + 0xa1)
+        Some(cp.wrapping_sub(0xff61).wrapping_add(0xa1))
     } else {
         None
     }
+}
+
+/// 文字の並びの入力量 — 符号位置の列・文字ごとの進み・原点と ascent。
+struct PixelInput<'a> {
+    cps: &'a [u32],
+    adv: &'a [i64],
+    ox: i64,
+    oy: i64,
+    ascent: i64,
 }
 
 /// 文字の画素の並びを集める: ペンは文字ごとの進みで進め、灯す画素を装置の座標で返す。
@@ -204,8 +213,9 @@ fn raster_cp(cp: u32) -> Option<u32> {
 /// - 後: 灯す画素の集まり ((x, y) は ox,oy を原点とする装置の座標)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn collect_pixels(win: &Windows, api: &'static str, backend: Backend, dc_handle: u32, cps: &[u32], adv: &[i64], ox: i64, oy: i64, ascent: i64) -> Result<std::collections::BTreeSet<(i64, i64)>, End> {
+fn collect_pixels(win: &Windows, api: &'static str, backend: Backend, dc_handle: u32, input: PixelInput<'_>) -> Result<std::collections::BTreeSet<(i64, i64)>, End> {
     let mut set = std::collections::BTreeSet::new();
+    let PixelInput { cps, adv, ox, oy, ascent } = input;
     if cps.is_empty() {
         return Ok(set);
     }
@@ -364,7 +374,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
     } else {
         super::surface::to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(state("色表が空の DIB"))?
     };
-    let set = collect_pixels(win, api, backend, dc_handle, cps, &adv, ox, oy, ascent)?;
+    let set = collect_pixels(win, api, backend, dc_handle, PixelInput { cps, adv: &adv, ox, oy, ascent })?;
 
     // クリップの矩形ごとに、灯す画素だけ書く。
     for part in clip.areas() {
@@ -397,7 +407,7 @@ fn draw_text(win: &mut Windows, env: &mut Env<'_>, api: &'static str, dc_handle:
 /// - 後: 描画する文字の番号の列
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる
-fn drawing_codes(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, dc: u32, text: u32, len: u32) -> Result<Result<Vec<u32>, Reply>, End> {
+fn drawing_codes(win: &Windows, env: &mut Env<'_>, at: At, _api: &'static str, dc: u32, text: u32, len: u32) -> Result<Result<Vec<u32>, Reply>, End> {
     // 実機は DC でないハンドル (ブラシ・領域・ゴミのどれでも) を ERROR_INVALID_HANDLE で FALSE とする (membad プローブの textout.brush_dc/garbage_dc)。
     if win.gdi.dc_ref(Hgdi(dc)).is_none() {
         return Ok(Err(win.fail(env, at.thread, WinError::INVALID_HANDLE, 0)?));

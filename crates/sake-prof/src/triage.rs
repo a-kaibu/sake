@@ -9,6 +9,7 @@
 use core::fmt::Write as _;
 use std::collections::BTreeMap;
 
+use sake_cpu::integer::saturating_u64_from_u128;
 use sake_meter::event::{Gauge, Mark};
 use sake_meter::experience::{Experience, Spread};
 use sake_meter::jit::BlockExit;
@@ -16,14 +17,6 @@ use sake_meter::profile::Profile;
 
 use crate::report::{Weight, flat, total};
 use crate::summary::modules;
-
-/// 128 ビットの大きさを `u64` の範囲へ飽和させる。
-fn saturating_u64_from_u128(value: u128) -> u64 {
-    match u64::try_from(value) {
-        Ok(value) => value,
-        Err(_) => u64::MAX,
-    }
-}
 
 /// JSON の値。
 #[derive(Clone, Debug, PartialEq, Eq)]

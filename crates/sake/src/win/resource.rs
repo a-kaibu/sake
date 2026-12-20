@@ -107,11 +107,10 @@ fn load_string_a(win: &mut Windows, env: &mut Env<'_>, at: At, [hinst, id, buffe
     // (種類の検査が先 — FindResourceA と同じ順序)。
     let missing = resources.is_none_or(|resources| resources.all().all(|(kind, _, _)| *kind != Key::Id(RT_STRING)));
     if missing {
-        if room != 0 {
-            if let Err(reply) = crate::win::api::write_guest(win, env, at, buffer, &[0])? {
+        if room != 0
+            && let Err(reply) = crate::win::api::write_guest(win, env, at, buffer, &[0])? {
                 return Ok(reply);
             }
-        }
         return win.fail(env, at.thread, WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }
     let Some(resources) = resources else { return Err(state("文字列の表の有無")) };

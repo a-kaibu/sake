@@ -66,8 +66,8 @@ pub(crate) fn gdi_alpha_blend(win: &mut Windows, env: &mut Env<'_>, at: At, args
     }
     // 転送元の矩形が転送元の面から出れば FALSE。
     if sx.cast_signed() < 0 || sy.cast_signed() < 0
-        || i64::from(sx.cast_signed()) + i64::from(swidth.cast_signed()) > i64::from(source.layout.width())
-        || i64::from(sy.cast_signed()) + i64::from(sheight.cast_signed()) > i64::from(source.layout.height())
+        || i64::from(sx.cast_signed()).wrapping_add(i64::from(swidth.cast_signed())) > i64::from(source.layout.width())
+        || i64::from(sy.cast_signed()).wrapping_add(i64::from(sheight.cast_signed())) > i64::from(source.layout.height())
     {
         return Ok(Reply::Return(FALSE));
     }
@@ -279,8 +279,8 @@ pub(crate) fn gdi_transparent_blt(win: &mut Windows, env: &mut Env<'_>, at: At, 
     let target = dib_for_blend(win, API, dc_ref_of(win, API, dc)?)?;
     let source = dib_for_blend(win, API, dc_ref_of(win, API, source_dc)?)?;
     if sx.cast_signed() < 0 || sy.cast_signed() < 0
-        || i64::from(sx.cast_signed()) + i64::from(swidth.cast_signed()) > i64::from(source.layout.width())
-        || i64::from(sy.cast_signed()) + i64::from(sheight.cast_signed()) > i64::from(source.layout.height())
+        || i64::from(sx.cast_signed()).wrapping_add(i64::from(swidth.cast_signed())) > i64::from(source.layout.width())
+        || i64::from(sy.cast_signed()).wrapping_add(i64::from(sheight.cast_signed())) > i64::from(source.layout.height())
     {
         return Ok(Reply::Return(FALSE));
     }

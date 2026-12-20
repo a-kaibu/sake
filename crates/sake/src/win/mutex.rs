@@ -13,8 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Deadline, Interruptible, ObjectId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
-use super::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
-use super::path::MAX_PATH_CHARS;
+use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use super::error::{WAIT_ABANDONED, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
 use super::handles::{Handle, Object};
 use super::sync::caller;

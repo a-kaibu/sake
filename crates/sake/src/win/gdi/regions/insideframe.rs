@@ -4,8 +4,10 @@
 //! 掃引。枠は太い線の線分として引かれるので端の走査で角が欠ける — 帯のモデルでは合わない。
 //! 測ったジオメトリは値そのまま使う。ビット 0 は行の x=0。
 
-/// (右端, 下端) から行の列へ。左上は (2,2) 固定。
-pub(crate) static INSIDEFRAME_MEASURED: [((i64, i64), &[(i64, u32)]); 49] = [
+/// キーは (右端, 下端) — 左上は (2,2) 固定。行は (y, ビットマスク) の並び。
+pub(crate) type InsideFrameEntry = ((i64, i64), &'static [(i64, u32)]);
+
+pub(crate) static INSIDEFRAME_MEASURED: [InsideFrameEntry; 49] = [
     ((1, 1), &[(1, 0x2)]),
     ((1, 3), &[(2, 0x2)]),
     ((1, 4), &[(2, 0x2), (3, 0x2)]),

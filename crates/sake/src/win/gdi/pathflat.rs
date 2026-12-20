@@ -37,7 +37,7 @@ impl Hfd {
     /// - 拒む: 失敗しない
     /// - 後: max(|e3|, |2·e2-e3|)
     fn parent_error_div4(&self) -> i32 {
-        self.e3.abs().max((2 * self.e2 - self.e3).abs())
+        self.e3.abs().max(self.e2.wrapping_mul(2).wrapping_sub(self.e3).abs())
     }
     /// 出力の値 — 15.17 の位置を丸めて整数に。
     /// # 契約
@@ -45,7 +45,7 @@ impl Hfd {
     /// - 拒む: 失敗しない
     /// - 後: (e0 + ROUND) >> SHIFT
     fn value(&self) -> i32 {
-        (self.e0 + ROUND) >> SHIFT
+        (self.e0.wrapping_add(ROUND)) >> SHIFT
     }
     /// 28.4 の 4 つの制御点のひとつの座標で初期化。
     /// # 契約
@@ -55,9 +55,9 @@ impl Hfd {
     /// - 変える: self
     fn init(&mut self, p1: i32, p2: i32, p3: i32, p4: i32) -> bool {
         self.e0 = p1 << INIT_SHIFT;
-        self.e1 = (p4 - p1) << INIT_SHIFT;
-        self.e2 = 6 * (p2 - p3 - p3 + p4);
-        self.e3 = 6 * (p1 - p2 - p2 + p3);
+        self.e1 = p4.wrapping_sub(p1) << INIT_SHIFT;
+        self.e2 = 6i32.wrapping_mul(p2.wrapping_sub(p3).wrapping_sub(p3).wrapping_add(p4));
+        self.e3 = 6i32.wrapping_mul(p1.wrapping_sub(p2).wrapping_sub(p2).wrapping_add(p3));
         self.e2 <<= INIT_SHIFT;
         self.e3 <<= INIT_SHIFT;
         true
@@ -69,8 +69,8 @@ impl Hfd {
     /// - 後: e1・e2 を半分の段の値に更新する
     /// - 変える: self
     fn lazy_halve(&mut self, cshift: i32) {
-        self.e2 = (self.e2 + self.e3) >> 1;
-        self.e1 = (self.e1 - (self.e2 >> cshift)) >> 1;
+        self.e2 = self.e2.wrapping_add(self.e3) >> 1;
+        self.e1 = self.e1.wrapping_sub(self.e2.wrapping_shr(cshift.cast_unsigned())) >> 1;
     }
     /// 定常状態への変換 — 初期の 18.14 から 15.17 の差分の桁に移す。
     /// # 契約
@@ -81,13 +81,13 @@ impl Hfd {
     fn steady_state(&mut self, cshift: i32) {
         self.e0 <<= ADD_SHIFT;
         self.e1 <<= ADD_SHIFT;
-        let lshift = cshift - ADD_SHIFT;
+        let lshift = cshift.wrapping_sub(ADD_SHIFT);
         if lshift < 0 {
-            self.e2 <<= -lshift;
-            self.e3 <<= -lshift;
+            self.e2 = self.e2.wrapping_shl(lshift.wrapping_neg().cast_unsigned());
+            self.e3 = self.e3.wrapping_shl(lshift.wrapping_neg().cast_unsigned());
         } else {
-            self.e2 >>= lshift;
-            self.e3 >>= lshift;
+            self.e2 = self.e2.wrapping_shr(lshift.cast_unsigned());
+            self.e3 = self.e3.wrapping_shr(lshift.cast_unsigned());
         }
     }
     /// 歩幅を半分に — 誤差が大きいときの差分の更新。
@@ -97,8 +97,8 @@ impl Hfd {
     /// - 後: 半分の歩幅の差分に更新する
     /// - 変える: self
     fn halve_step(&mut self) {
-        self.e2 = (self.e2 + self.e3) >> 3;
-        self.e1 = (self.e1 - self.e2) >> 1;
+        self.e2 = self.e2.wrapping_add(self.e3) >> 3;
+        self.e1 = self.e1.wrapping_sub(self.e2) >> 1;
         self.e3 >>= 2;
     }
     /// 歩幅を倍に — 誤差が十分小さいときの差分の更新。
@@ -108,9 +108,9 @@ impl Hfd {
     /// - 後: 倍の歩幅の差分に更新する
     /// - 変える: self
     fn double_step(&mut self) {
-        self.e1 += self.e1 + self.e2;
+        self.e1 = self.e1.wrapping_add(self.e1.wrapping_add(self.e2));
         self.e3 <<= 2;
-        self.e2 = (self.e2 << 3) - self.e3;
+        self.e2 = (self.e2 << 3).wrapping_sub(self.e3);
     }
     /// 一歩進める — 位置と差分を次の値に。
     /// # 契約
@@ -119,10 +119,10 @@ impl Hfd {
     /// - 後: e0..e3 を一歩先に進める
     /// - 変える: self
     fn take_step(&mut self) {
-        self.e0 += self.e1;
+        self.e0 = self.e0.wrapping_add(self.e1);
         let t = self.e2;
-        self.e1 += t;
-        self.e2 += t - self.e3;
+        self.e1 = self.e1.wrapping_add(t);
+        self.e2 = self.e2.wrapping_add(t.wrapping_sub(self.e3));
         self.e3 = t;
     }
 }
@@ -145,10 +145,10 @@ pub(crate) fn hfd32_flatten(p: [(f64, f64); 4]) -> Option<Vec<(f64, f64)>> {
     let left = fx.iter().map(|q| q.0).min().unwrap_or(0);
     let top = fx.iter().map(|q| q.1).min().unwrap_or(0);
     let a: [(i32, i32); 4] = [
-        (fx[0].0 - left, fx[0].1 - top),
-        (fx[1].0 - left, fx[1].1 - top),
-        (fx[2].0 - left, fx[2].1 - top),
-        (fx[3].0 - left, fx[3].1 - top),
+        (fx[0].0.wrapping_sub(left), fx[0].1.wrapping_sub(top)),
+        (fx[1].0.wrapping_sub(left), fx[1].1.wrapping_sub(top)),
+        (fx[2].0.wrapping_sub(left), fx[2].1.wrapping_sub(top)),
+        (fx[3].0.wrapping_sub(left), fx[3].1.wrapping_sub(top)),
     ];
     let mut fxor = 0i32;
     for q in a {
@@ -166,11 +166,11 @@ pub(crate) fn hfd32_flatten(p: [(f64, f64); 4]) -> Option<Vec<(f64, f64)>> {
     let mut cshift = 0i32;
     let mut csteps: i32 = 1;
     loop {
-        let ltest = TEST_INITIAL.wrapping_shl(cshift as u32);
+        let ltest = TEST_INITIAL.wrapping_shl(cshift.cast_unsigned());
         if x.error() <= ltest && y.error() <= ltest {
             break;
         }
-        cshift += 2;
+        cshift = cshift.wrapping_add(2);
         x.lazy_halve(cshift);
         y.lazy_halve(cshift);
         csteps <<= 1;
@@ -182,10 +182,10 @@ pub(crate) fn hfd32_flatten(p: [(f64, f64); 4]) -> Option<Vec<(f64, f64)>> {
     y.steady_state(cshift);
     x.take_step();
     y.take_step();
-    csteps -= 1;
+    csteps = csteps.wrapping_sub(1);
     let mut out = Vec::new();
     loop {
-        out.push(((x.value() + left) as f64 / 16.0, (y.value() + top) as f64 / 16.0));
+        out.push((f64::from(x.value().wrapping_add(left)) / 16.0, f64::from(y.value().wrapping_add(top)) / 16.0));
         if csteps == 0 {
             return Some(out);
         }
@@ -202,7 +202,7 @@ pub(crate) fn hfd32_flatten(p: [(f64, f64); 4]) -> Option<Vec<(f64, f64)>> {
             y.double_step();
             csteps >>= 1;
         }
-        csteps -= 1;
+        csteps = csteps.wrapping_sub(1);
         x.take_step();
         y.take_step();
         if out.len() > 4096 {

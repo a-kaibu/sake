@@ -8,6 +8,14 @@ use crate::win::api::unsupported;
 use crate::win::{Env, Reply, Windows, state};
 use crate::win::api::At;
 
+/// strided の頂点の入力 — 構造の番地・頂点の数・FVF・法線を読むか。
+pub(super) struct StridedSource {
+    pub(super) data: u32,
+    pub(super) count: u32,
+    pub(super) fvf: u32,
+    pub(super) read_normal: bool,
+}
+
 /// strided の頂点を読んで平らにする。返り値は (バイト列, 位置を XYZ に直した FVF)。
 ///
 /// 構造は position・normal・diffuse・specular・texture[8] の {指し先, ストライド} の対の並び
@@ -21,7 +29,8 @@ use crate::win::api::At;
 /// - 後: count 個の頂点を FVF の平らな並びにしたバイト列
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 読む途中で止まる
-pub(super) fn read_strided_vertices(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, data: u32, count: u32, fvf: u32, read_normal: bool) -> Result<Result<(Vec<u8>, u32), Reply>, End> {
+pub(super) fn read_strided_vertices(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, source: StridedSource) -> Result<Result<(Vec<u8>, u32), Reply>, End> {
+    let StridedSource { data, count, fvf, read_normal } = source;
     let desc = match read_in(win, env, at, api, data, 96)? {
         Ok(desc) => desc,
         Err(reply) => return Ok(Err(reply)),

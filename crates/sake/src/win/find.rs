@@ -26,7 +26,6 @@ use super::folders::{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY, read_name
 use super::path::{PathError, encode_text, matches, ntfs_order, search};
 use super::{Env, Reply, Windows};
 use crate::end::End;
-use crate::guest::Va;
 use crate::host::{ListedKind, StorageError};
 
 /// ファイルの検索の関数。

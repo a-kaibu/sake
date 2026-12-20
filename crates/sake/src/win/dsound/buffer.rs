@@ -153,16 +153,14 @@ pub(super) fn get_current_position(win: &mut Windows, env: &mut Env<'_>, _: At, 
     } else {
         pos
     };
-    if play != 0 {
-        if !dwrite(win, env, API, play, &pos.to_le_bytes())? {
+    if play != 0
+        && !dwrite(win, env, API, play, &pos.to_le_bytes())? {
             return Ok(Reply::Return(E_INVALIDARG));
         }
-    }
-    if write != 0 {
-        if !dwrite(win, env, API, write, &write_pos.to_le_bytes())? {
+    if write != 0
+        && !dwrite(win, env, API, write, &write_pos.to_le_bytes())? {
             return Ok(Reply::Return(E_INVALIDARG));
         }
-    }
     Ok(Reply::Return(DS_OK))
 }
 
@@ -188,11 +186,10 @@ pub(super) fn get_format(win: &mut Windows, env: &mut Env<'_>, _: At, [this, wfx
     if !dwrite(win, env, API, wfx, &format)? {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if written != 0 {
-        if !dwrite(win, env, API, written, &18u32.to_le_bytes())? {
+    if written != 0
+        && !dwrite(win, env, API, written, &18u32.to_le_bytes())? {
             return Ok(Reply::Return(E_INVALIDARG));
         }
-    }
     Ok(Reply::Return(DS_OK))
 }
 

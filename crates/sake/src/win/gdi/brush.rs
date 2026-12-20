@@ -1,8 +1,9 @@
 //! ブラシを作る関数: CreateSolidBrush・CreateHatchBrush・CreateDIBPatternBrushPt。
 
+use sake_cpu::integer::low_u16;
 use kome::Resource;
 
-use super::api::{BI_BITFIELDS, BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_word, read_guest};
+use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_word, read_guest};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
 use super::{Brush, Life, Object};
 use crate::end::End;
@@ -42,8 +43,8 @@ pub(super) fn create_hatch_brush(win: &mut Windows, _: &mut Env<'_>, _: At, [sty
 /// - 後: 見た目の行・列の画素の 4 バイト目。読めない位置なら 0
 fn pattern_alpha(bits: &[u8], layout: Layout, index: usize) -> u8 {
     let width = crate::guest::host_len(layout.width());
-    let row = index / width;
-    let column = index % width;
+    let row = index.checked_div(width).unwrap_or(0);
+    let column = index.checked_rem(width).unwrap_or(0);
     let height = crate::guest::host_len(layout.height());
     let memory_row = if layout.top_down() { row } else { height.saturating_sub(1).saturating_sub(row) };
     let stride = crate::guest::host_len(layout.stride());
@@ -59,8 +60,8 @@ fn pattern_alpha(bits: &[u8], layout: Layout, index: usize) -> u8 {
 /// - 後: 見た目の行・列の画素の生の値
 fn pattern_raw(bits: &[u8], layout: Layout, index: usize) -> Option<u32> {
     let width = usize::try_from(layout.width()).ok()?;
-    let row = index / width;
-    let column = u32::try_from(index % width).ok()?;
+    let row = index.checked_div(width)?;
+    let column = u32::try_from(index.checked_rem(width)?).ok()?;
     let height = usize::try_from(layout.height()).ok()?;
     let memory_row = if layout.top_down() { row } else { height.checked_sub(1)?.checked_sub(row)? };
     let stride = usize::try_from(layout.stride()).ok()?;
@@ -103,7 +104,7 @@ pub(super) fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, 
     // 幅と高さは 16 ビットで圧縮は無く、色表の項目は 3 バイト。
     let core = header_word(&header, 0) == 12;
     let (planes, bits, compression, width, height) = if core {
-        (header_word(&header, 8) & 0xffff, (header_word(&header, 10) & 0xffff) as u16, BI_RGB, header_word(&header, 4) & 0xffff, header_word(&header, 6) & 0xffff)
+        (header_word(&header, 8) & 0xffff, low_u16(header_word(&header, 10) & 0xffff), BI_RGB, header_word(&header, 4) & 0xffff, header_word(&header, 6) & 0xffff)
     } else {
         let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
         (u32::from(u16::from_le_bytes([planes_low, planes_high])), u16::from_le_bytes([bits_low, bits_high]), header_word(&header, 16), header_word(&header, 4), header_word(&header, 8))
@@ -165,7 +166,7 @@ pub(super) fn create_dib_pattern_brush_pt(win: &mut Windows, env: &mut Env<'_>, 
         let mut indexed = Vec::with_capacity(count);
         for index in 0..count {
             let pixel = pattern_raw(&bits, layout, index).ok_or(state("画素の並び"))?;
-            indexed.push(table.get(pixel as usize).copied().unwrap_or(0));
+            indexed.push(table.get(crate::guest::host_len(pixel)).copied().unwrap_or(0));
         }
         Brush::DibPalette { width: layout.width(), height: layout.height(), indices: indexed.into() }
     } else {

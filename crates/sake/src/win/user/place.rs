@@ -99,7 +99,15 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
         step(handle, WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
         step(handle, WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
     ];
-    arrange(win, env, at, hwnd, origin, [x, y, cx, cy], flags, middle)
+    arrange(win, env, at, hwnd, Arrangement { origin, dims: [x, y, cx, cy], flags, middle })
+}
+
+/// 配置の指定 — 移す先の原点と大きさ、フラグ、骨格の間に挟む段。
+struct Arrangement {
+    origin: Rect,
+    dims: [u32; 4],
+    flags: u32,
+    middle: Vec<Step>,
 }
 
 /// 置く列の骨格 — 大きさの計算 (WM_WINDOWPOSCHANGING・WM_GETMINMAXINFO・WM_NCCALCSIZE) と
@@ -111,7 +119,8 @@ fn set_window_pos(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, after, x,
 /// - 後: 移す先の長方形 (今の左上と `cx`・`cy`) を覚え、骨格の間に `middle` を挟んだ列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 移す先を覚えるか列を始める途中で止まる
-fn arrange(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, origin: Rect, dims: [u32; 4], flags: u32, middle: Vec<Step>) -> Result<Reply, End> {
+fn arrange(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, spec: Arrangement) -> Result<Reply, End> {
+    let Arrangement { origin, dims, flags, middle } = spec;
     let [x, y, cx, cy] = dims;
     let handle = Hwnd(hwnd);
     let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.cast_signed()), bottom: origin.top.saturating_add(cy.cast_signed()) };
@@ -165,7 +174,7 @@ fn step(handle: Hwnd, message: u32, wparam: Param, lparam: Param, check: Check) 
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 移す先を覚えるか列を始める途中で止まる
 fn resize_hidden(win: &mut Windows, env: &mut Env<'_>, at: At, hwnd: u32, origin: Rect, dims: [u32; 4], flags: u32) -> Result<Reply, End> {
-    arrange(win, env, at, hwnd, origin, dims, flags, Vec::new())
+    arrange(win, env, at, hwnd, Arrangement { origin, dims, flags, middle: Vec::new() })
 }
 
 /// # 契約

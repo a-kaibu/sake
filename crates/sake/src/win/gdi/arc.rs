@@ -460,11 +460,11 @@ impl ArcBox {
         let bp = (ll, tt);
         let c = (ll, bb);
         let d = (rr, bb);
-        let raw_w = (a.0 - bp.0, a.1 - bp.1);
-        let raw_h = (bp.0 - c.0, bp.1 - c.1);
-        let w = ((raw_w.0 + 1) >> 1, (raw_w.1 + 1) >> 1);
-        let h = ((raw_h.0 + 1) >> 1, (raw_h.1 + 1) >> 1);
-        let center = (c.0 + w.0 + h.0, c.1 + w.1 + h.1);
+        let raw_w = (a.0.wrapping_sub(bp.0), a.1.wrapping_sub(bp.1));
+        let raw_h = (bp.0.wrapping_sub(c.0), bp.1.wrapping_sub(c.1));
+        let w = (raw_w.0.wrapping_add(1) >> 1, raw_w.1.wrapping_add(1) >> 1);
+        let h = (raw_h.0.wrapping_add(1) >> 1, raw_h.1.wrapping_add(1) >> 1);
+        let center = (c.0.wrapping_add(w.0).wrapping_add(h.0), c.1.wrapping_add(w.1).wrapping_add(h.1));
         Self { a, b: bp, c, d, w, h, center }
     }
 
@@ -720,8 +720,8 @@ pub(super) struct ArcGeometry {
 /// - 後: 反時計回り (角度の増える向き) の弧の制御点と折れ線と中心
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, start: (i64, i64), end: (i64, i64)) -> Result<ArcGeometry, End> {
-    arc_geometry_dir(api, l, t, r, b, start, end, false)
+pub(super) fn arc_geometry(api: &'static str, box_: (i64, i64, i64, i64), start: (i64, i64), end: (i64, i64)) -> Result<ArcGeometry, End> {
+    arc_geometry_dir(api, box_, start, end, false)
 }
 
 /// 方向つきの弧の構築 — `cw` は鉛直の magic の符号を反転するだけで、径の点の解釈と象限の
@@ -733,7 +733,8 @@ pub(super) fn arc_geometry(api: &'static str, l: i64, t: i64, r: i64, b: i64, st
 /// - 後: 弧の制御点と折れ線と中心
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn arc_geometry_dir(api: &'static str, l: i64, t: i64, r: i64, b: i64, start: (i64, i64), end: (i64, i64), cw: bool) -> Result<ArcGeometry, End> {
+pub(super) fn arc_geometry_dir(api: &'static str, box_: (i64, i64, i64, i64), start: (i64, i64), end: (i64, i64), cw: bool) -> Result<ArcGeometry, End> {
+    let (l, t, r, b) = box_;
     let arcbox = ArcBox::new(l, t, r, b);
     let (a0, q0) = radial_angle(l, t, r, b, start);
     let (a1, q1) = radial_angle(l, t, r, b, end);
@@ -780,6 +781,9 @@ pub(super) fn arc_geometry_dir(api: &'static str, l: i64, t: i64, r: i64, b: i64
     Ok(ArcGeometry { controls, flattened, center: arcbox.center })
 }
 
+/// AngleArc の構築の結果 — 弧の始点 (28.4) とベジェの区画の列 (各 3 点・28.4)。
+pub(super) type AngleArcShape = ((i64, i64), Vec<[(i64, i64); 3]>);
+
 /// AngleArc の円の箱 (28.4) と掃引の構造 — kikizake のモデル (win32kfull の AngleArc) に忠実な
 /// 構築。負の掃引は角度を反転し箱を上下に鏡写しして反時計回りに組み立て、最初の部分弧のあと
 /// 残りの回転は終点から始点への一周と始点から終点への一周の往復で重ねる (往復の折り返しで
@@ -794,7 +798,7 @@ pub(super) fn arc_geometry_dir(api: &'static str, l: i64, t: i64, r: i64, b: i64
 /// - 後: 弧の始点 (28.4) とベジェの区画の列 (各 3 点・28.4)。構築できなければ None
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn anglearc_beziers(x: i32, y: i32, radius: u32, start: f32, sweep: f32) -> Option<((i64, i64), Vec<[(i64, i64); 3]>)> {
+pub(super) fn anglearc_beziers(x: i32, y: i32, radius: u32, start: f32, sweep: f32) -> Option<AngleArcShape> {
     let rad = i32::try_from(radius).ok()?;
     let (l, t, r, b) = (x.checked_sub(rad)?, y.checked_sub(rad)?, x.checked_add(rad)?, y.checked_add(rad)?);
     // 28.4 へ — win32k の 28 ビットの座標の検査つき
@@ -826,7 +830,7 @@ pub(super) fn anglearc_beziers(x: i32, y: i32, radius: u32, start: f32, sweep: f
         let (a, q) = v_arctan(ev.0, ev.1);
         en = a;
         eq = q;
-        n = (eq.index() + 4 - sq.index()) & 3;
+        n = eq.index().wrapping_add(4).wrapping_sub(sq.index()) & 3;
         if n == 0 && st > en {
             n = 3;
         }
@@ -837,7 +841,7 @@ pub(super) fn anglearc_beziers(x: i32, y: i32, radius: u32, start: f32, sweep: f
     let mut beziers = Vec::new();
     append_model_partial(&arcbox, &mut beziers, from, to, multi != 0);
     for _ in 0..revs {
-        append_model_partial(&arcbox, &mut beziers, to, from, 3 - multi != 0);
+        append_model_partial(&arcbox, &mut beziers, to, from, 3i32.wrapping_sub(multi) != 0);
         append_model_partial(&arcbox, &mut beziers, from, to, multi != 0);
     }
     Some((arcbox.xform(sv), beziers))

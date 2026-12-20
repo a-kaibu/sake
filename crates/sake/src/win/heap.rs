@@ -406,7 +406,7 @@ pub(super) fn resize_bytes(win: &mut Windows, env: &mut Env<'_>, start: u32, siz
 /// - 後: ハンドルの指すヒープ。読めないハンドルは access violation の答え @test(sake::heapcreate heapcreate::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために書き換えられる形で借りる。ゲストの状態は変えない
-fn check(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, heap: u32, flags: u32) -> Result<Result<Which, Reply>, End> {
+fn check(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, heap: u32, _flags: u32) -> Result<Result<Which, Reply>, End> {
     // 実機は他の旗 (HEAP_GENERATE_EXCEPTIONS など) も受け付けて確保する (membad プローブの heapflags.other)。
     // 例外を起こす流儀の違いは失敗の経路にだけ出る — 測っていないので受け付けておく。
     if heap == PROCESS_HEAP {

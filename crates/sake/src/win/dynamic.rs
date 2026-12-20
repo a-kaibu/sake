@@ -129,7 +129,7 @@ impl Windows {
 /// - 後: 名前の文字列、読めなければアクセス違反の返事 @test(sake::dynamic dynamic::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — メモリを読む途中で止まる
-fn read_name(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Result<String, Reply>, End> {
+fn read_name(win: &Windows, env: &mut Env<'_>, at: At, _api: &'static str, addr: u32) -> Result<Result<String, Reply>, End> {
     // 実機は長い名前でも照合して失敗するだけ (membad プローブの gmh.longname) — 読む限界は実用上届かない大きさに。
     let bytes = match env.mem(win.process, |mem| mem.read_c_string(Va::new(addr), 32768))? {
         Ok(Some(bytes)) => bytes,

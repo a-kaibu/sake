@@ -8,7 +8,7 @@
 
 use super::api::{Api, At, TRUE, api, unsupported};
 use super::error::WinError;
-use super::codepage::{Length, read_units};
+use super::codepage::Length;
 use super::{Env, Reply, Windows};
 use crate::end::End;
 use crate::guest::Va;

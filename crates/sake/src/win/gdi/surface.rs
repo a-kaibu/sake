@@ -274,7 +274,7 @@ pub fn to_raw(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
 pub fn to_raw_nearest(color: Rgb, depth: Depth, palette: &[Quad]) -> Option<u32> {
     match depth {
         Depth::Indexed1 => color.nearest(palette),
-        _ => to_raw(color, depth, palette),
+        Depth::Indexed4 | Depth::Indexed8 | Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32 => to_raw(color, depth, palette),
     }
 }
 

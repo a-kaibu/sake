@@ -191,7 +191,7 @@ fn match_memfont(win: &Windows, face: &[u8]) -> u32 {
 fn fold_units(units: &[u16]) -> Vec<u16> {
     let folded: Vec<u16> = units.iter().map(|&u| if u < 0x80 { u16::from(low_u8(u32::from(u)).to_ascii_lowercase()) } else { u }).collect();
     let end = folded.iter().position(|&u| u == 0).unwrap_or(folded.len());
-    folded[..end].to_vec()
+    folded.get(..end).unwrap_or(&[]).to_vec()
 }
 
 /// cp932 の名前 (最初の NUL まで) を UTF-16 にして ASCII を畳んだもの。

@@ -69,7 +69,7 @@ pub(super) fn object(bitmap: &Device) -> [u32; 6] {
         Format::Mono => (1, mono_stride(bitmap.width)),
         // 実機 (membad プローブの cbmpfmt): 色の装置の形式も行は 16 ビット揃え —
         // 8 画素で 4 ビットなら 4・8 ビットなら 8・16 ビットなら 16・24 ビットなら 24 バイト。
-        Format::Device { bits } => (u32::from(bits), bitmap.width.saturating_mul(u32::from(bits)).saturating_add(15) / 16 * 2),
+        Format::Device { bits } => (u32::from(bits), (bitmap.width.saturating_mul(u32::from(bits)).saturating_add(15) / 16).saturating_mul(2)),
     };
     [0, bitmap.width, bitmap.height, row, bits << 16 | 1, 0]
 }
@@ -106,7 +106,7 @@ fn create_bitmap(win: &mut Windows, env: &mut Env<'_>, _: At, [width, height, pl
     let format = match (planes, bits) {
         (1, 1) => Format::Mono,
         (1, 32) => Format::Screen,
-        (1, 4 | 8 | 16 | 24) => Format::Device { bits: bits as u16 },
+        (1, 4 | 8 | 16 | 24) => Format::Device { bits: low_u16(bits) },
         _ => return Err(unsupported(API, "測っていない planes・ビット数")),
     };
     let count = width.saturating_mul(height);
@@ -170,7 +170,7 @@ pub(super) fn rounded(format: Format, value: u32) -> Rgb {
         Format::Mono => {
             // 実機: 赤・緑・青の平均の明るさが 0x80 以上なら白、他は黒 — 灰色でなくてもよい
             // (membad プローブの pal.mgreen/myellow/mgray7f/mgray80 — 緑だけは黒、黄は白)。
-            let brightness = (u32::from(color.red) + u32::from(color.green) + u32::from(color.blue)) / 3;
+            let brightness = u32::from(color.red).wrapping_add(u32::from(color.green)).wrapping_add(u32::from(color.blue)) / 3;
             if brightness >= u32::from(MONO_WHITE) { WHITE } else { BLACK }
         }
         // 色の装置の形式は画面互換の DC に選べないので、画素を書く経路からは来ない。
@@ -189,13 +189,13 @@ pub(super) fn rounded(format: Format, value: u32) -> Rgb {
 /// - 前: なし
 /// - 後: 行ごとの 8x8 の白と黒 @test(sake::devbitmap devbitmap::the_default_host_matches_windows)
 pub(super) fn mono_brush(color: Rgb) -> [Rgb; 64] {
-    let lum = (77 * u32::from(color.red) + 151 * u32::from(color.green) + 28 * u32::from(color.blue)) / 256;
+    let lum = 77u32.wrapping_mul(u32::from(color.red)).wrapping_add(151u32.wrapping_mul(u32::from(color.green))).wrapping_add(28u32.wrapping_mul(u32::from(color.blue))) / 256;
     let mut cells = [BLACK; 64];
-    for y in 0..8usize {
-        for x in 0..8usize {
-            if lum >= 4 * u32::from(BAYER[y][x]) + 3 {
-                cells[y * 8 + x] = WHITE;
-            }
+    for (at, slot) in cells.iter_mut().enumerate() {
+        let (y, x) = (at / 8, at % 8);
+        let threshold = BAYER.get(y).and_then(|row| row.get(x)).copied().unwrap_or(0);
+        if lum >= 4u32.wrapping_mul(u32::from(threshold)).wrapping_add(3) {
+            *slot = WHITE;
         }
     }
     cells
@@ -266,7 +266,7 @@ fn get_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, bitmap, start,
     let count = header_word(&header, 12) >> 16;
     // 実機が書く内容 (membad プローブの getdibq.mono_content/scr_content):
     // 白黒はビット数 1・BI_RGB・画素の長さは行の詰め物込み・色表の数 2。画面の形式は 32 ビットの BI_BITFIELDS。
-    let mono_stride = |width: u32, height: u32| width.saturating_add(31) / 32 * 4 * height;
+    let mono_stride = |width: u32, height: u32| (width.saturating_add(31) / 32).saturating_mul(4).saturating_mul(height);
     let (at, words) = match (count, header_word(&header, 16), format) {
         (0, _, Format::Mono) => (info, vec![40, width, height, 1 << 16 | 1, BI_RGB, mono_stride(width, height), 0, 0, 2, 0]),
         (0, _, Format::Screen) => {

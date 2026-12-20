@@ -4,7 +4,7 @@
 //! 読み、書き換えて書き戻す (ゲストが直に書いた内容も、そのまま次の描画が見る)。ウィンドウの DC の
 //! 画素は、ウィンドウのクライアントの面 (32 ビット、上から下への行) にある。
 
-use sake_cpu::integer::{low_u8, low_u16, low_u32, saturating_i32_from_i64, saturating_i32_from_i128, saturating_i64_from_i128, saturating_i64_from_u64};
+use sake_cpu::integer::{f64_from_i64, low_i32, low_u8, low_u16, low_u32, saturating_i32_from_i64, saturating_i32_from_i128, saturating_i64_from_i128, saturating_i64_from_u64, saturating_usize_from_i128, trunc_i64_from_f64, u64_from_usize};
 
 use super::api::{dc_ref_of, read_guest, write_guest};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, to_raw_nearest, uses_pattern, uses_source};
@@ -143,7 +143,7 @@ fn clipped(dc: &DcState, bounds: Area) -> Region {
 /// - 後: DC の面の範囲 (装置の座標)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn surface_bounds(win: &Windows, api: &'static str, current: &DcState) -> Result<Area, End> {
+fn surface_bounds(win: &Windows, _api: &'static str, current: &DcState) -> Result<Area, End> {
     let bounds = match current.surface {
         Surface::Bitmap(bitmap) => match win.gdi.bitmap(bitmap) {
             Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
@@ -199,10 +199,10 @@ fn area(dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Area {
     // 負の幅か高さは矩形を正規化するだけで反転はしない (bbprobe6 — 転送元も同じ分だけずれる)。
     let (mut left, mut top) = dc.device(x.cast_signed(), y.cast_signed());
     if width < 0 {
-        left += i64::from(width);
+        left = left.wrapping_add(i64::from(width));
     }
     if height < 0 {
-        top += i64::from(height);
+        top = top.wrapping_add(i64::from(height));
     }
     Area::at(left, top, i64::from(width).abs(), i64::from(height).abs())
 }
@@ -243,8 +243,8 @@ impl Pattern {
                 // 実機 (pbprobe): ビットマップの大きさのままのタイルで、原点の分だけ引く。
                 // 負の位置でも位相は正の剰余 — 符号つきで引いてから正に取る (2^32 は幅で割り切れないので、
                 // 折り返したままの剰余は負の位相でずれる)。
-                let x = (x.cast_signed() - origin[0]).rem_euclid((*width).cast_signed()).cast_unsigned();
-                let y = (y.cast_signed() - origin[1]).rem_euclid((*height).cast_signed()).cast_unsigned();
+                let x = low_u32(i64::from(x.cast_signed()).wrapping_sub(i64::from(origin[0])).rem_euclid(i64::from((*width).cast_signed())).cast_unsigned());
+                let y = low_u32(i64::from(y.cast_signed()).wrapping_sub(i64::from(origin[1])).rem_euclid(i64::from((*height).cast_signed())).cast_unsigned());
                 let index = host_len(y).wrapping_mul(host_len(*width)).wrapping_add(host_len(x));
                 cells.get(index).copied().unwrap_or(0)
             }
@@ -285,7 +285,7 @@ pub(super) fn pattern(win: &Windows, api: &'static str, brush: Brush, pixels: &P
                 // 実機 (membad プローブの hm 系列): 白黒でも網かけは描ける — 前景と背景は
                 // 赤・緑・青の平均の明るさが 0x80 以上なら白、他は黒 (`rounded` と同じ規則)。
                 // 赤・緑・青の線は全部黒 (hm.horz_red/diag_blue/cross_green)。
-                let snap = |c: Rgb| if (u32::from(c.red) + u32::from(c.green) + u32::from(c.blue)) / 3 >= 0x80 { device::WHITE } else { device::BLACK };
+                let snap = |c: Rgb| if (u32::from(c.red).wrapping_add(u32::from(c.green)).wrapping_add(u32::from(c.blue))) / 3 >= 0x80 { device::WHITE } else { device::BLACK };
                 return Ok(Pattern::Hatch { fore: raw(snap(color))?, back: raw(snap(back))?, style, origin: attributes.brush_origin });
             }
             Ok(Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin })
@@ -294,13 +294,13 @@ pub(super) fn pattern(win: &Windows, api: &'static str, brush: Brush, pixels: &P
             // 実機: 番号の形式のブラシの色は塗るときに描く先の DC のパレットで解決される —
             // 番号は項目数で割った剰余 (membad プローブの cdibpaldc — カスタムのパレットの色になる)。
             // 標準のパレットなら既定の 20 項目 (cdibpal.d* — 1 は赤み・9 は空色)。
-            let entries = win.gdi.palette(palette).filter(|entries| !entries.is_empty()).map_or_else(|| super::palette::default_entries().into(), |entries| entries.to_vec());
+            let entries = win.gdi.palette(palette).filter(|entries| !entries.is_empty()).map_or_else(super::palette::default_entries, |entries| entries.to_vec());
             let cells: Vec<Rgb> = indices.iter().map(|index| {
-                let entry = entries[usize::from(*index) % entries.len()];
+                let entry = entries.get(usize::from(*index).checked_rem(entries.len()).unwrap_or(0)).copied().unwrap_or(0);
                 let [red, green, blue, _flags] = entry.to_le_bytes();
                 Rgb { red, green, blue }
             }).collect();
-            return pattern(win, api, Brush::Dib { width, height, cells: cells.into(), alpha: Vec::new().into() }, pixels, attributes, palette);
+            pattern(win, api, Brush::Dib { width, height, cells: cells.into(), alpha: Vec::new().into() }, pixels, attributes, palette)
         }
         Brush::Dib { width, height, cells, alpha } => {
             // ビットマップのブラシの変換は画素の転送と同じ規則 (bbprobe10 — 逆引きの表に一致)。
@@ -312,7 +312,7 @@ pub(super) fn pattern(win: &Windows, api: &'static str, brush: Brush, pixels: &P
                 // ない。0x80 の境界の精確さと係数は未測定で BT.601 の近似)。
                 let mut converted = Vec::with_capacity(cells.len());
                 for color in cells.iter() {
-                    let luma = 299u32 * u32::from(color.red) + 587u32 * u32::from(color.green) + 114u32 * u32::from(color.blue);
+                    let luma = 299u32.wrapping_mul(u32::from(color.red)).wrapping_add(587u32.wrapping_mul(u32::from(color.green))).wrapping_add(114u32.wrapping_mul(u32::from(color.blue)));
                     let snapped = if luma >= 0x80 * 1000 { device::WHITE } else { device::BLACK };
                     converted.push(raw(snapped)?);
                 }
@@ -327,10 +327,8 @@ pub(super) fn pattern(win: &Windows, api: &'static str, brush: Brush, pixels: &P
                     to_raw_nearest(*color, depth, pixels.palette()).ok_or(state("色表が空の DIB"))?
                 };
                 // 32 ビットどうしなら 4 バイト目も残る (bbprobe12)。
-                if depth == Depth::Rgb32 {
-                    if let Some(byte) = alpha.get(index) {
-                        value |= u32::from(*byte) << 24;
-                    }
+                if depth == Depth::Rgb32 && let Some(byte) = alpha.get(index) {
+                    value |= u32::from(*byte) << 24;
                 }
                 raw.push(value);
             }
@@ -561,7 +559,7 @@ pub(super) fn pat_blt(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, x, y, w
 /// - 拒む: 色表が空の転送先なら `End`
 /// - 後: 同じ形式 (8 ビットは同じ色表) なら生の値のまま、違えば色を通して転送先の形式の値 (8 ビットは最も近い色の番号)
 /// - 失敗: 何も変えない
-fn convert(api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u32, End> {
+fn convert(_api: &'static str, raw: u32, from: &Pixels, to: &Pixels) -> Result<u32, End> {
     let (source, dest) = (from.layout().depth(), to.layout().depth());
     // 色表つきの同じ深度どうしでも、色表が違えば色を通して写し直す (kikizake gdi の random-77 —
     // 1 ビットどうしで片方だけ既定の色表だと写像が変わる)。
@@ -611,10 +609,10 @@ fn blit_input(win: &Windows, api: &'static str, args: [u32; 8], use_source: bool
     }
     let (mut sx, mut sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
     if width.cast_signed() < 0 {
-        sx += i64::from(width.cast_signed());
+        sx = sx.wrapping_add(i64::from(width.cast_signed()));
     }
     if height.cast_signed() < 0 {
-        sy += i64::from(height.cast_signed());
+        sy = sy.wrapping_add(i64::from(height.cast_signed()));
     }
     let shift = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
     let pat = if use_pattern { pattern(win, api, brush.clone(), &target.pixels, &target.dc.attributes, target.dc.palette)? } else { Pattern::Solid(0) };
@@ -1008,7 +1006,8 @@ pub(super) fn plg_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
 /// - 後: 面の形式の画素。色表が空なら `None`
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn gradient_quantize(x: u32, y: u32, r: u32, g: u32, b: u32, a: u32, depth: Depth, palette: &[super::surface::Quad]) -> Option<u32> {
+fn gradient_quantize(x: u32, y: u32, rgba: (u32, u32, u32, u32), depth: Depth, palette: &[super::surface::Quad]) -> Option<u32> {
+    let (r, g, b, a) = rgba;
     const BAYER: [[u32; 4]; 4] = [
         [16, 8, 14, 6],
         [4, 12, 2, 10],
@@ -1019,7 +1018,7 @@ fn gradient_quantize(x: u32, y: u32, r: u32, g: u32, b: u32, a: u32, depth: Dept
         let rank = BAYER.get(host_len(y % 4)).and_then(|row| row.get(host_len(x % 4))).copied().unwrap_or(0);
         let wide = matches!(depth, Depth::Rgb565);
         let dither = |v: u32, quantum: u32, cap: u32| -> u32 {
-            let bias = (16u32.checked_sub(rank).unwrap_or(0)).checked_mul(quantum / 16).unwrap_or(0);
+            let bias = 16u32.saturating_sub(rank).checked_mul(quantum / 16).unwrap_or(0);
             v.checked_add(bias).unwrap_or(v).checked_div(quantum).unwrap_or(cap).min(cap)
         };
         let r5 = dither(r, 2048, 31);
@@ -1044,7 +1043,8 @@ fn gradient_quantize(x: u32, y: u32, r: u32, g: u32, b: u32, a: u32, depth: Dept
 /// - 後: 三角形の内側の画素を補間した色で塗る。縮退した三角形は何もしない
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-fn gradient_triangle(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, verts: &[(i64, i64, u32, u32, u32, u32)], i0: u32, i1: u32, i2: u32) -> Result<(), End> {
+fn gradient_triangle(win: &mut Windows, env: &mut Env<'_>, _api: &'static str, target: &Target, verts: &[(i64, i64, u32, u32, u32, u32)], indices: (u32, u32, u32)) -> Result<(), End> {
+    let (i0, i1, i2) = indices;
     let last = verts.len().saturating_sub(1);
     let vertex = |index: u32| -> (i64, i64, u32, u32, u32, u32) {
         usize::try_from(index).ok().map(|i| i.min(last)).and_then(|i| verts.get(i).copied()).unwrap_or_default()
@@ -1097,7 +1097,7 @@ fn gradient_triangle(win: &mut Windows, env: &mut Env<'_>, api: &'static str, ta
                 // 辺 a→b が右や下へ向かうなら含めない。y が同じなら右へ向かう辺だけ含める。
                 let dx = xb.wrapping_sub(xa);
                 let dy = yb.wrapping_sub(ya);
-                if dy > 0 || (dy == 0 && dx < 0) { true } else { false }
+                dy > 0 || (dy == 0 && dx < 0)
             };
             if edge_excluded(w0n, x1, y1, x2, y2) || edge_excluded(w1n, x2, y2, x0, y0) || edge_excluded(w2n, x0, y0, x1, y1) {
                 return Ok(_old);
@@ -1113,7 +1113,7 @@ fn gradient_triangle(win: &mut Windows, env: &mut Env<'_>, api: &'static str, ta
             let a = channel(a0, a1, a2)?;
             let depth = target.pixels.layout().depth();
             let (dx, dy) = (low_u32(x.cast_unsigned()), low_u32(y.cast_unsigned()));
-            let raw = gradient_quantize(dx, dy, r, g, b, a, depth, target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
+            let raw = gradient_quantize(dx, dy, (r, g, b, a), depth, target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
             Ok(raw)
         })?;
     }
@@ -1181,7 +1181,7 @@ pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, at: At, args: 
             return Ok(Reply::Return(FALSE));
         }
         if tri {
-            gradient_triangle(win, env, API, &target, &verts, upper, lower, third)?;
+            gradient_triangle(win, env, API, &target, &verts, (upper, lower, third))?;
             continue;
         }
         let last = count.saturating_sub(1);
@@ -1223,7 +1223,7 @@ pub(super) fn gradient_fill(win: &mut Windows, env: &mut Env<'_>, at: At, args: 
                 let b = channel(ub, lb)?;
                 let a = channel(ua, la)?;
                 let depth = target.pixels.layout().depth();
-                let raw = gradient_quantize(x, y, r, g, b, a, depth, target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
+                let raw = gradient_quantize(x, y, (r, g, b, a), depth, target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
                 Ok(raw)
             })?;
         }
@@ -1282,10 +1282,10 @@ pub(super) fn stretch_blt(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u
         if clipped_end <= clipped_start {
             return None;
         }
-        Some((clipped_start, clipped_end - clipped_start))
+        Some((clipped_start, clipped_end.wrapping_sub(clipped_start)))
     };
     // 両方向の大きさの差が 1 以内か (1 対 1 の写像の条件 — axis_map を参照)。
-    let near = (sw.checked_abs().unwrap_or(0) - dw).abs() <= 1 && (sh.checked_abs().unwrap_or(0) - dh).abs() <= 1;
+    let near = sw.checked_abs().unwrap_or(0).wrapping_sub(dw).abs() <= 1 && sh.checked_abs().unwrap_or(0).wrapping_sub(dh).abs() <= 1;
     let (xmap, ymap, pixels, wide) = if let (Some((x0, xw)), Some((y0, yh))) = (read_area(sx, sw, bounds.right), read_area(sy, sh, bounds.bottom)) {
         let xmap = axis_map(sx, sw, dw, bounds.right, x0, mode, near);
         let ymap = axis_map(sy, sh, dh, bounds.bottom, y0, mode, near);
@@ -1382,9 +1382,9 @@ pub(super) fn stretch_di_bits(win: &mut Windows, env: &mut Env<'_>, at: At, args
         return Ok(Reply::Return(success));
     }
     // 写像の表を作る。転送元はメモリの DIB — 位置は矩形の始めからの索引で、限界は DIB の幅と高さ。
-    let near = (sw - dw).abs() <= 1 && (sh - dh).abs() <= 1;
-    let xmap = axis_map(0, sw, dw, i64::from(src_width) - i64::from(xs.cast_signed()), 0, mode, near);
-    let ymap = axis_map(0, sh, dh, i64::from(image_height) - i64::from(ys.cast_signed()), 0, mode, near);
+    let near = sw.wrapping_sub(dw).abs() <= 1 && sh.wrapping_sub(dh).abs() <= 1;
+    let xmap = axis_map(0, sw, dw, i64::from(src_width).wrapping_sub(i64::from(xs.cast_signed())), 0, mode, near);
+    let ymap = axis_map(0, sh, dh, i64::from(image_height).wrapping_sub(i64::from(ys.cast_signed())), 0, mode, near);
     let job = ScaledBlit { target: &target, area, pat: &pat, pixels: &pixels, wide: sw, xmap: &xmap, ymap: &ymap, mode, code };
     paint_scaled(win, env, &job)?;
     Ok(Reply::Return(success))
@@ -1417,7 +1417,7 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, at: At
         Ok(memdib) => memdib,
         Err(reply) => return Ok(reply),
     };
-    let src_width = memdib.width;
+    let _src_width = memdib.width;
     // 戻り値: min(start+行数, ys+高さ) - start (0 未満なら 0)。
     let end = start.saturating_add(lines).min(ys.cast_signed().checked_add(height.cast_signed()).and_then(|v| u32::try_from(v).ok()).unwrap_or(0));
     let result = end.saturating_sub(start);
@@ -1452,14 +1452,6 @@ pub(super) fn set_di_bits_to_device(win: &mut Windows, env: &mut Env<'_>, at: At
     Ok(Reply::Return(result))
 }
 
-/// DIB の見出しを読んで検査する (32 ビットの BI_RGB の BITMAPINFOHEADER)。
-///
-/// # 契約
-/// - 前: なし
-/// - 拒む: 読めない、BITMAPINFOHEADER 以外、32 ビットの BI_RGB 以外、DIB_PAL_COLORS なら `End`
-/// - 後: (幅, 高さ) を返す
-/// - 変える: env
-/// - 失敗: 変えうる env — 見出しを読むために借りる
 /// メモリの DIB の見出しの解析: 大きさと形式と色表。
 ///
 /// # 契約
@@ -1479,6 +1471,8 @@ struct MemDib {
     stride: u32,
 }
 
+/// DIB の見出しを読んで検査する。
+///
 /// # 契約
 /// - 前: なし
 /// - 拒む: BI_RGB でも BI_BITFIELDS でもない圧縮・16 ビット以外の BI_BITFIELDS は `End`。読めない見出しは access violation の答え
@@ -1547,7 +1541,7 @@ fn read_dib_header(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, 
     }
     // 行は 4 バイトに揃える。
     let bits_row = u64::from(width).saturating_mul(u64::from(depth.bits()));
-    let stride = u32::try_from(bits_row.saturating_add(31) / 32 * 4).map_err(|_| state("行の長さ"))?;
+    let stride = u32::try_from((bits_row.saturating_add(31) / 32).wrapping_mul(4)).map_err(|_| state("行の長さ"))?;
     Ok(Ok(MemDib { width, height, depth, palette, stride }))
 }
 
@@ -1568,20 +1562,20 @@ fn dib_pixel(row: &[u8], depth: super::surface::Depth, palette: &[super::surface
     let widen = |value: u32, bits: u32| -> u32 {
         if bits == 5 {
             let v = value & 0x1f;
-            u32::from((v << 3 | v >> 2) as u8)
+            u32::from(low_u8(v << 3 | v >> 2))
         } else {
             let v = value & 0x3f;
-            u32::from((v << 2 | v >> 4) as u8)
+            u32::from(low_u8(v << 2 | v >> 4))
         }
     };
     match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => {
             let bits = u32::from(depth.bits());
-            let per_byte = 8 / bits;
+            let per_byte = 8u32.wrapping_div(bits);
             let byte = row.get(xx.checked_div(host_len(per_byte)).unwrap_or(0)).copied().unwrap_or(0);
             let slot = low_u32(len64(xx.checked_rem(host_len(per_byte)).unwrap_or(0)));
-            let mask = (1u32 << bits) - 1;
-            let index = (u32::from(byte) >> (8 - bits * (slot + 1))) & mask;
+            let mask = (1u32 << bits).wrapping_sub(1);
+            let index = (u32::from(byte) >> 8u32.wrapping_sub(bits.wrapping_mul(slot.wrapping_add(1)))) & mask;
             let quad = palette.get(host_len(index));
             match quad {
                 Some(quad) => u32::from(quad.red) << 16 | u32::from(quad.green) << 8 | u32::from(quad.blue),
@@ -1589,24 +1583,24 @@ fn dib_pixel(row: &[u8], depth: super::surface::Depth, palette: &[super::surface
             }
         }
         Depth::Rgb555 | Depth::Rgb565 => {
-            let at = xx.checked_mul(2).unwrap_or(usize::MAX);
+            let at = xx.saturating_mul(2);
             let bytes: [u8; 2] = row.get(at..at.saturating_add(2)).and_then(|part| part.try_into().ok()).unwrap_or([0, 0]);
             let value = u32::from(u16::from_le_bytes(bytes));
             let (rbits, gbits, bbits) = if depth == Depth::Rgb565 { (5, 6, 5) } else { (5, 5, 5) };
             let blue = value & 0x1f;
-            let green = (value >> 5) & ((1 << gbits) - 1);
-            let red = (value >> (5 + gbits)) & ((1 << rbits) - 1);
+            let green = (value >> 5) & (1u32.wrapping_shl(gbits).wrapping_sub(1));
+            let red = (value >> 5u32.wrapping_add(gbits)) & (1u32.wrapping_shl(rbits).wrapping_sub(1));
             widen(red, rbits) << 16 | widen(green, gbits) << 8 | widen(blue, bbits)
         }
         Depth::Rgb24 => {
-            let at = xx.checked_mul(3).unwrap_or(usize::MAX);
+            let at = xx.saturating_mul(3);
             let blue = row.get(at).copied().unwrap_or(0);
             let green = row.get(at.saturating_add(1)).copied().unwrap_or(0);
             let red = row.get(at.saturating_add(2)).copied().unwrap_or(0);
             u32::from(red) << 16 | u32::from(green) << 8 | u32::from(blue)
         }
         Depth::Rgb32 => {
-            let at = xx.checked_mul(4).unwrap_or(usize::MAX);
+            let at = xx.saturating_mul(4);
             let bytes: [u8; 4] = row.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).unwrap_or([0, 0, 0, 0]);
             u32::from_le_bytes(bytes)
         }
@@ -1653,11 +1647,11 @@ fn axis_map(src_start: i64, src_size: i64, dst_size: i64, limit: i64, read_start
     let span = |at: i64, src: i64, dst: i64| -> (i64, i64) {
         if dst >= src {
             let index = center(at, src, dst);
-            return (index, index + 1);
+            return (index, index.wrapping_add(1));
         }
         let lo = at.checked_mul(src).and_then(|v| v.checked_div(dst)).unwrap_or(0);
         let hi = at.checked_add(1).and_then(|v| v.checked_mul(src)).and_then(|v| v.checked_div(dst)).unwrap_or(0);
-        (lo, hi.max(lo + 1))
+        (lo, hi.max(lo.wrapping_add(1)))
     };
     let single = |at: i64, src: i64, dst: i64| -> i64 {
         if mode == 4 {
@@ -1665,11 +1659,11 @@ fn axis_map(src_start: i64, src_size: i64, dst_size: i64, limit: i64, read_start
             if dst <= 1 {
                 return 0;
             }
-            return at.checked_mul(src - 1).and_then(|v| v.checked_div(dst - 1)).unwrap_or(0);
+            return at.checked_mul(src.wrapping_sub(1)).and_then(|v| v.checked_div(dst.wrapping_sub(1))).unwrap_or(0);
         }
         // COLORONCOLOR — 両方向の差が 1 以内なら 1 対 1 に対応する (stprobe7 で測った)。
-        if near && (src - dst).abs() == 1 {
-            return at.min(src - 1);
+        if near && src.wrapping_sub(dst).abs() == 1 {
+            return at.min(src.wrapping_sub(1));
         }
         center(at, src, dst)
     };
@@ -1681,14 +1675,14 @@ fn axis_map(src_start: i64, src_size: i64, dst_size: i64, limit: i64, read_start
         while idx < hi {
             let pos = pos_of(idx);
             if pos >= 0 && pos < limit {
-                let buf = pos - read_start;
+                let buf = pos.wrapping_sub(read_start);
                 first = first.or(Some(buf));
                 last = Some(buf);
             }
-            idx += 1;
+            idx = idx.wrapping_add(1);
         }
         if let (Some(lo), Some(hi)) = (first, last) {
-            Some((lo, hi + 1))
+            Some((lo, hi.wrapping_add(1)))
         } else {
             None
         }
@@ -1698,8 +1692,8 @@ fn axis_map(src_start: i64, src_size: i64, dst_size: i64, limit: i64, read_start
         // 正の大きさ: 元の枠で写像し、範囲外に写る位置は写さない。
         for (i, entry) in out.iter_mut().enumerate() {
             let at = saturating_i64_from_u64(len64(i));
-            let (lo, hi) = if folding { span(at, src_size, dst_size) } else { let idx = single(at, src_size, dst_size); (idx, idx + 1) };
-            *entry = convert(lo, hi, &|idx| src_start + idx);
+            let (lo, hi) = if folding { span(at, src_size, dst_size) } else { let idx = single(at, src_size, dst_size); (idx, idx.wrapping_add(1)) };
+            *entry = convert(lo, hi, &|idx| src_start.wrapping_add(idx));
         }
     } else {
         // 負の大きさ: 正規化・切り詰め・転送先の調整・反転 (stprobe2/3 の 12 ケースと一致)。
@@ -1707,18 +1701,18 @@ fn axis_map(src_start: i64, src_size: i64, dst_size: i64, limit: i64, read_start
         let left = src_start.checked_add(src_size).and_then(|v| v.checked_add(1)).unwrap_or(0);
         let clipped_start = left.max(0);
         let clipped_end = left.checked_add(size).unwrap_or(0).min(limit);
-        let clipped_size = clipped_end - clipped_start;
+        let clipped_size = clipped_end.wrapping_sub(clipped_start);
         if clipped_size > 0 {
-            let shift0 = (clipped_start - left).checked_mul(dst_size).and_then(|v| v.checked_div(size)).unwrap_or(0);
-            let shift1 = (clipped_end - left).checked_mul(dst_size).and_then(|v| v.checked_div(size)).unwrap_or(0);
-            let width = shift1 - shift0;
+            let shift0 = clipped_start.wrapping_sub(left).checked_mul(dst_size).and_then(|v| v.checked_div(size)).unwrap_or(0);
+            let shift1 = clipped_end.wrapping_sub(left).checked_mul(dst_size).and_then(|v| v.checked_div(size)).unwrap_or(0);
+            let width = shift1.wrapping_sub(shift0);
             for j in 0..width.max(0) {
-                let di = shift0 + j;
+                let di = shift0.wrapping_add(j);
                 if di < 0 || di >= dst_size {
                     continue;
                 }
-                let (lo, hi) = if folding { span(j, clipped_size, width) } else { let idx = single(j, clipped_size, width); (idx, idx + 1) };
-                let entry = convert(lo, hi, &|idx| clipped_end - 1 - idx);
+                let (lo, hi) = if folding { span(j, clipped_size, width) } else { let idx = single(j, clipped_size, width); (idx, idx.wrapping_add(1)) };
+                let entry = convert(lo, hi, &|idx| clipped_end.wrapping_sub(1).wrapping_sub(idx));
                 if let Some(slot) = usize::try_from(di).ok().and_then(|d| out.get_mut(d)) {
                     *slot = entry;
                 }
@@ -2122,7 +2116,8 @@ fn pen_width_of(win: &Windows, pen: Hgdi) -> u32 {
 /// - 後: 枠の画素のうち破線の灯くものをペンの色で書く
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-fn draw_dashed_frame(win: &mut Windows, env: &mut Env<'_>, target: &Target, l: i64, t: i64, r: i64, b: i64, pattern: &[u32], color: u32) -> Result<(), End> {
+fn draw_dashed_frame(win: &mut Windows, env: &mut Env<'_>, target: &Target, box_: (i64, i64, i64, i64), pattern: &[u32], color: u32) -> Result<(), End> {
+    let (l, t, r, b) = box_;
     let w = r.saturating_sub(l);
     let h = b.saturating_sub(t);
     let total = w.saturating_mul(2).saturating_add(h.saturating_mul(2)).saturating_sub(4);
@@ -2217,11 +2212,8 @@ pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
     if super::path::is_recording(win, dc) {
         // パスの記録 — 点が無ければ今の位置からの線の先頭 (MOVETO) を足す
         let empty = win.gdi.dc_ref(Hgdi(dc)).is_some_and(|state| state.path.as_ref().is_some_and(|path| path.points.is_empty()));
-        if empty {
-            let (px, py) = {
-                let state = win.gdi.dc_ref(Hgdi(dc)).unwrap();
-                (state.attributes.position[0], state.attributes.position[1])
-            };
+        if empty && let Some(state) = win.gdi.dc_ref(Hgdi(dc)) {
+            let (px, py) = (state.attributes.position[0], state.attributes.position[1]);
             super::path::record_point(win, dc, px, py, super::path::PT_MOVETO);
         }
         super::path::record_point(win, dc, x.cast_signed(), y.cast_signed(), super::path::PT_LINETO);
@@ -2236,13 +2228,11 @@ pub(super) fn line_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
     // 太いペンの退化した線 — 実機は端の形の点を描く。その走査は測っていないが、
     // 測定表の経路 (polyline の太いペン) では点を表に含めてあるので、ここでは
     // 何も引かず位置だけ動かす (表に頼らない太いペンの線はこれまで通り拒む)。
-    if let Some(pen0) = win.gdi.pen(target.dc.pen) {
-        if pen0.width > 1 && (x0, y0) == (x1, y1) {
-            if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
-                current.attributes.position = [x.cast_signed(), y.cast_signed()];
-            }
-            return Ok(Reply::Return(TRUE));
+    if let Some(pen0) = win.gdi.pen(target.dc.pen) && pen0.width > 1 && (x0, y0) == (x1, y1) {
+        if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+            current.attributes.position = [x.cast_signed(), y.cast_signed()];
         }
+        return Ok(Reply::Return(TRUE));
     }
     let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
     draw_styled_line(win, env, &target, (x0, y0), (x1, y1), &pen, 0)?;
@@ -2289,24 +2279,22 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32
     // PS_INSIDEFRAME の太いペン — 枠は矩形の内側に太さの分だけ食い込む帯で、
     // 帯の内側の残りをブラシで塗る (kikizake lines の rect-inside を実機で測定:
     // 太さ 3 の 1x1 の箱は枠だけの 1 画素になる)。帯の端の走査の細部は測っていない。
-    if let Some(pen0) = win.gdi.pen(target.dc.pen) {
-        if pen0.style == 6 && pen0.width > 1 {
+    if let Some(pen0) = win.gdi.pen(target.dc.pen)
+        && pen0.style == 6 && pen0.width > 1 {
             let byte = |shift: u32| low_u8(pen0.color.wrapping_shr(shift));
             let rgb = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
             let raw = to_raw(rgb, target.pixels.layout().depth(), target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
             // 実機で測ったジオメトリなら表の形そのまま (regions/insideframe.rs)。
             // 枠は太い線分として引かれるので端の走査で角が欠け、帯のモデルでは合わない。
-            if l == 2 && t == 2 && pen0.width == 3 {
-                if let Some(rows) = crate::win::gdi::regions::insideframe::insideframe_measured(r, b) {
-                    for &(y, mask) in rows {
-                        for bit in 0..32i64 {
-                            if mask & (1u32 << bit) != 0 {
-                                paint_pixel(win, env, &target, bit, y, raw)?;
-                            }
+            if l == 2 && t == 2 && pen0.width == 3 && let Some(rows) = crate::win::gdi::regions::insideframe::insideframe_measured(r, b) {
+                for &(y, mask) in rows {
+                    for bit in 0..32i64 {
+                        if mask & (1u32 << bit) != 0 {
+                            paint_pixel(win, env, &target, bit, y, raw)?;
                         }
                     }
-                    return Ok(Reply::Return(TRUE));
                 }
+                return Ok(Reply::Return(TRUE));
             }
             let wide = i64::from(pen0.width);
             let brush = selected_brush(win, &target.dc)?;
@@ -2316,23 +2304,20 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32
             }
             for y in t..b {
                 for x in l..r {
-                    if x - l < wide || r - 1 - x < wide || y - t < wide || b - 1 - y < wide {
+                    if x.wrapping_sub(l) < wide || r.wrapping_sub(1).wrapping_sub(x) < wide || y.wrapping_sub(t) < wide || b.wrapping_sub(1).wrapping_sub(y) < wide {
                         paint_pixel(win, env, &target, x, y, raw)?;
                     }
                 }
             }
             return Ok(Reply::Return(TRUE));
         }
-    }
     let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
     // 実機: 破線のペンの枠は右上の角から位相 0 で始まり、反時計回りに (上辺を左へ・左辺を下へ・
     // 下辺を右へ・右辺を上へ) 進む連続した破線 — 画素ごとに位相が 1 進み、角は一度だけ数える
     // (membad プローブの dashrect/dashpos: 位相は幅にだけ依存し位置と高さに無関係。
     // 上辺の左端の位相は (幅-1) — w38 で 14on/6off・w39 で 15on・w37 で 13on)。
     let dash = dash_pattern(pen.style);
-    let frame = if pen.style == 5 {
-        None
-    } else if !dash.is_empty() && pen_width_of(win, target.dc.pen) <= 1 {
+    let frame = if pen.style == 5 || (!dash.is_empty() && pen_width_of(win, target.dc.pen) <= 1) {
         None
     } else if pen.style != 0 && pen.style != 6 {
         return Err(unsupported(API, "破線のペンの枠"));
@@ -2350,7 +2335,7 @@ pub(super) fn rectangle(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32
         fill_shape(win, env, API, &target, area, brush)?;
     }
     if dashed {
-        draw_dashed_frame(win, env, &target, l, t, r, b, dash, pen.color)?;
+        draw_dashed_frame(win, env, &target, (l, t, r, b), dash, pen.color)?;
     } else if let Some(color) = frame {
         // 枠は角を結ぶ閉じた折れ線: (l,t)→(r-1,t)→(r-1,b-1)→(l,b-1)→(l,t)。
         // 線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯る (kikizake lines の実機)。
@@ -2574,7 +2559,8 @@ fn arc_points(left: i64, top: i64, right: i64, bottom: i64, start: (i64, i64), e
 /// - 後: 測った形で塗り枠を引く
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-fn arc_measured_paint(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, frame_rows: &[(u8, u32)], fill_rows: &[(u8, u32)], frame: u32, brush: Brush) -> Result<(), End> {
+fn arc_measured_paint(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, rows: (crate::win::gdi::regions::arcmeasured::Rows, crate::win::gdi::regions::arcmeasured::Rows), frame: u32, brush: Brush) -> Result<(), End> {
+    let (frame_rows, fill_rows) = rows;
     if !matches!(brush, Brush::Hollow) {
         let pat = pattern(win, api, brush.clone(), &target.pixels, &target.dc.attributes, target.dc.palette)?;
         let mode = target.dc.attributes.rop2;
@@ -2630,15 +2616,14 @@ fn draw_arc_shape(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static st
     let clockwise = target.dc.attributes.arc_direction == 2;
     // 実機で測ったジオメトリなら表の形そのまま (target/kz/arcmeas)。既定の向きと
     // R2_COPYPEN のときだけ — 測定はその条件で取った。
-    if !clockwise && target.dc.attributes.rop2 == 13 {
-        if let Some((frame_rows, fill_rows)) = crate::win::gdi::regions::arcmeasured::arc_measured(i64::from(kind), l, t, r, b, xs, ys, xe, ye) {
+    if !clockwise && target.dc.attributes.rop2 == 13
+        && let Some((frame_rows, fill_rows)) = crate::win::gdi::regions::arcmeasured::arc_measured((i64::from(kind), l, t, r, b, xs, ys, xe, ye)) {
             // 実機: 弧はペンの破線の種類を無視して実線で描く (membad プローブの dasharc — 破線と実線で画素の数が同じ)。
             let color = pen_draw(win, api, &target.pixels, &target.dc)?.color;
             let brush = selected_brush(win, &target.dc)?;
-            arc_measured_paint(win, env, api, &target, frame_rows, fill_rows, color, brush)?;
+            arc_measured_paint(win, env, api, &target, (frame_rows, fill_rows), color, brush)?;
             return Ok(Reply::Return(TRUE));
         }
-    }
     let points = arc_points(l, t, r, b, (xs, ys), (xe, ye), clockwise);
     // 偶数幅の楕円では中心が画素の境界にあり、実機の扇の左の半径は
     // 境界の左側の画素列へ向かう (guest/gdiarc.golden)。
@@ -2896,12 +2881,12 @@ pub(super) fn arc_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 9
     let pos = target0.dc.attributes.position;
     let (px, py) = target0.dc.device(pos[0], pos[1]);
     // 実機で測ったジオメトリなら表の形そのまま (target/kz/arcmeas — 現在位置 (0,0) のときだけ)。
-    if !clockwise && target0.dc.attributes.rop2 == 13 && (px, py) == (0, 0) {
-        if let Some((frame_rows, fill_rows)) = crate::win::gdi::regions::arcmeasured::arc_measured(3, l, t, r, b, xs, ys, xe, ye) {
+    if !clockwise && target0.dc.attributes.rop2 == 13 && (px, py) == (0, 0)
+        && let Some((frame_rows, fill_rows)) = crate::win::gdi::regions::arcmeasured::arc_measured((3, l, t, r, b, xs, ys, xe, ye)) {
             let color = pen_draw(win, API, &target0.pixels, &target0.dc)?.color;
-            arc_measured_paint(win, env, API, &target0, frame_rows, fill_rows, color, Brush::Hollow)?;
+            arc_measured_paint(win, env, API, &target0, (frame_rows, fill_rows), color, Brush::Hollow)?;
             // 位置も実機で測った値そのまま (target/kz/build-arcpos.sh)。
-            if let Some((endx, endy)) = crate::win::gdi::regions::arcmeasured::arcto_pos_measured(l, t, r, b, xs, ys, xe, ye) {
+            if let Some((endx, endy)) = crate::win::gdi::regions::arcmeasured::arcto_pos_measured((l, t, r, b, xs, ys, xe, ye)) {
                 let logical = [
                     saturating_i32_from_i64(endx).saturating_add(target0.dc.window.0).saturating_sub(target0.dc.viewport.0),
                     saturating_i32_from_i64(endy).saturating_add(target0.dc.window.1).saturating_sub(target0.dc.viewport.1),
@@ -2912,7 +2897,6 @@ pub(super) fn arc_to(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 9
             }
             return Ok(Reply::Return(TRUE));
         }
-    }
     if !points.is_empty() {
         let color = pen_draw(win, API, &target0.pixels, &target0.dc)?.color;
         if let Some(start) = &start {
@@ -2994,11 +2978,10 @@ pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     let sweep = f64::from(f32::from_bits(sweep_bits));
     if super::path::is_recording(win, dc) {
         // 位置は構築した最後の点 (28.4) の床 — モデルの規則 (kikizake path anglearc 系列)
-        if let Some((ex, ey)) = super::pathrec::record_angle_arc(win, dc, cx, cy, r, start, sweep) {
-            if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
+        if let Some((ex, ey)) = super::pathrec::record_angle_arc(win, dc, cx, cy, r, start, sweep)
+            && let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
                 current.attributes.position = [ex, ey];
             }
-        }
         return Ok(Reply::Return(TRUE));
     }
     let target = target(win, API, dc)?;
@@ -3010,7 +2993,7 @@ pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     let (sx, sy) = (cx + r * ct0, cy - r * st0);
     let round = |v: f64| saturating_i32_from_i64(super::xform::round_half_up(v));
     let (dsx, dsy) = target.dc.device(round(sx), round(sy));
-    for (lx, ly) in arc_line_spots((px, py), (i64::from(dsx), i64::from(dsy)))? {
+    for (lx, ly) in arc_line_spots((px, py), (dsx, dsy))? {
         paint_pixel(win, env, &target, lx, ly, color)?;
     }
     // 円の箱 — [l,r) 規約で中心が cx 半径が r になる箱
@@ -3018,16 +3001,16 @@ pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
     let (l, t) = target.dc.device(x.cast_signed().saturating_sub(ri), y.cast_signed().saturating_sub(ri));
     let (rb, bb) = target.dc.device(x.cast_signed().saturating_add(ri).saturating_add(1), y.cast_signed().saturating_add(ri).saturating_add(1));
     let clockwise = sweep < 0.0;
-    let ex_pt = (i64::from(dsx), i64::from(dsy));
+    let ex_pt = (dsx, dsy);
     // 描画の近似は浮動小数点の終点 — 量子化してから床 (記録とは別の近似)
     let (es, ec) = super::pathrec::qtrig(start + sweep);
-    let q16 = |v: f64| super::xform::round_half_up(v * 16.0) as f64 / 16.0;
+    let q16 = |v: f64| f64_from_i64(super::xform::round_half_up(v * 16.0)) / 16.0;
     let end_x = q16(cx + r * ec);
     let end_y = q16(cy - r * es);
     let floor_i32 = |v: f64| -> i32 { saturating_i32_from_i64(super::xform::round_half_up(v - 0.5)) };
     let logical_end = [floor_i32(end_x), floor_i32(end_y)];
     let ee = target.dc.device(floor_i32(end_x), floor_i32(end_y));
-    for (ax, ay) in arc_points(l, t, rb, bb, ex_pt, (i64::from(ee.0), i64::from(ee.1)), clockwise) {
+    for (ax, ay) in arc_points(l, t, rb, bb, ex_pt, (ee.0, ee.1), clockwise) {
         paint_pixel(win, env, &target, ax, ay, color)?;
     }
     if let Some(current) = win.gdi.dc_state_mut(Hgdi(dc)) {
@@ -3048,8 +3031,8 @@ pub(super) fn angle_arc(win: &mut Windows, env: &mut Env<'_>, _: At, args: [u32;
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn ellipse_fixed_axis(lo: i64, hi: i64) -> Option<(i64, i64)> {
-    let a = (lo as i32).wrapping_mul(16);
-    let b = (hi as i32).wrapping_mul(16);
+    let a = low_i32(lo).wrapping_mul(16);
+    let b = low_i32(hi).wrapping_mul(16);
     let w = b.wrapping_sub(a);
     let (start, end) = match w {
         0 | i32::MIN => return None,
@@ -3169,15 +3152,15 @@ pub(super) fn ellipse(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 
             // 巨大な楕円は周に比例する走査が破産する (kikizake path ellipse-outside-7 は
             // 幅 2^27 級の箱) — 行ごとの端点の近似で、表面に届く行だけを辿る。
             let bounds = target.pixels.layout().bounds();
-            let (rx2, ry2) = ((rx as f64) * (rx as f64), (ry as f64) * (ry as f64));
-            for y in bounds.top - 1..bounds.bottom + 1 {
-                let dy = (y - cy) as f64;
+            let (rx2, ry2) = (f64_from_i64(rx) * f64_from_i64(rx), f64_from_i64(ry) * f64_from_i64(ry));
+            for y in bounds.top.wrapping_sub(1)..bounds.bottom.wrapping_add(1) {
+                let dy = f64_from_i64(y.wrapping_sub(cy));
                 let q = 1.0 - dy * dy / ry2;
                 if q < 0.0 {
                     continue;
                 }
-                let dx = (rx2 * q).sqrt() as i64;
-                for x in [cx - dx, cx + dx] {
+                let dx = trunc_i64_from_f64((rx2 * q).sqrt());
+                for x in [cx.wrapping_sub(dx), cx.wrapping_add(dx)] {
                     paint_pixel(win, env, &target, x, y, color)?;
                 }
             }
@@ -3213,7 +3196,7 @@ pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u3
         return Ok(reply);
     }
     if super::path::is_recording(win, dc) {
-        super::pathrec::record_round_rect(win, dc, left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed(), corner_w.cast_signed(), corner_h.cast_signed());
+        super::pathrec::record_round_rect(win, dc, (left.cast_signed(), top.cast_signed(), right.cast_signed(), bottom.cast_signed()), corner_w.cast_signed(), corner_h.cast_signed());
         return Ok(Reply::Return(TRUE));
     }
     if corner_w == 0 || corner_h == 0 {
@@ -3244,7 +3227,7 @@ pub(super) fn round_rect(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u3
         return round_rect_overlap_measured(win, env, API, &target, (l, t), (frame_rows, fill_spans), fb);
     }
     if let Some((rows, ch_rows)) = measured.filter(|_| cw <= width && ch <= height) {
-        let bx = CornerRect { l, t, width, height, cw, ch: ch_rows as i64 };
+        let bx = CornerRect { l, t, width, height, cw, ch: saturating_i64_from_u64(u64_from_usize(ch_rows)) };
         return round_rect_measured(win, env, API, &target, bx, rows, fb);
     }
     let bx = CornerRect { l, t, width, height, cw, ch };
@@ -3289,24 +3272,24 @@ fn round_rect_measured(win: &mut Windows, env: &mut Env<'_>, api: &'static str, 
     use crate::win::gdi::regions::roundrect::row;
     let CornerRect { l, t, width, height, cw, ch } = bx;
     let FrameBrush { frame, brush } = fb;
-    let chs = ch as usize;
-    let mut spans: std::collections::BTreeMap<i64, Vec<i64>> = std::collections::BTreeMap::new();
+    let chs = saturating_usize_from_i128(i128::from(ch));
+    let spans: std::collections::BTreeMap<i64, Vec<i64>> = std::collections::BTreeMap::new();
     let mut pens: std::collections::BTreeMap<i64, Vec<i64>> = std::collections::BTreeMap::new();
-    let mut push = |map: &mut std::collections::BTreeMap<i64, Vec<i64>>, y: i64, x: i64| {
+    let push = |map: &mut std::collections::BTreeMap<i64, Vec<i64>>, y: i64, x: i64| {
         map.entry(y).or_default().push(x);
     };
     let right_base = width.checked_sub(cw).ok_or(state("角の矩形"))?;
-    for section in 0..2 {
+    for section in 0usize..2 {
         for i in 0..chs {
-            let index = rows[section * chs + i];
+            let index = rows.get(section.wrapping_mul(chs).wrapping_add(i)).copied().unwrap_or(0);
             let (lx, lw, rx, rw) = row(index);
-            let y_rel = if section == 0 { i as i64 } else { height.checked_sub(ch).ok_or(state("角の行"))?.checked_add(i as i64).ok_or(state("角の行"))? };
+            let y_rel = if section == 0 { saturating_i64_from_u64(u64_from_usize(i)) } else { height.checked_sub(ch).ok_or(state("角の行"))?.checked_add(saturating_i64_from_u64(u64_from_usize(i))).ok_or(state("角の行"))? };
             let y = t.checked_add(y_rel).ok_or(state("角の行"))?;
-            for x in u64::from(lx)..u64::from(lx) + u64::from(lw) {
-                push(&mut pens, y, l.checked_add(x as i64).ok_or(state("角の画素"))?);
+            for x in u64::from(lx)..u64::from(lx).wrapping_add(u64::from(lw)) {
+                push(&mut pens, y, l.checked_add(saturating_i64_from_u64(x)).ok_or(state("角の画素"))?);
             }
-            for x in u64::from(rx)..u64::from(rx) + u64::from(rw) {
-                push(&mut pens, y, l.checked_add(right_base).ok_or(state("角の画素"))?.checked_add(x as i64).ok_or(state("角の画素"))?);
+            for x in u64::from(rx)..u64::from(rx).wrapping_add(u64::from(rw)) {
+                push(&mut pens, y, l.checked_add(right_base).ok_or(state("角の画素"))?.checked_add(saturating_i64_from_u64(x)).ok_or(state("角の画素"))?);
             }
         }
     }
@@ -3343,6 +3326,9 @@ fn round_rect_measured(win: &mut Windows, env: &mut Env<'_>, api: &'static str, 
     Ok(Reply::Return(TRUE))
 }
 
+/// RoundRect の重なり領域の走査行 — 枠は (行, ビットマスク)、塗りは (行, 左, 右)。
+type OverlapRows = (&'static [(u8, u64)], &'static [(u8, u8, u8)]);
+
 /// 重なり領域の測った形で描く — 行ごとの塗りの span を先に、枠のビットマスクを後に。
 ///
 /// # 契約
@@ -3351,7 +3337,7 @@ fn round_rect_measured(win: &mut Windows, env: &mut Env<'_>, api: &'static str, 
 /// - 後: 塗りを span で、枠をビットで書いて TRUE
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win
-fn round_rect_overlap_measured(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, at: (i64, i64), rows: (&[(u8, u64)], &[(u8, u8, u8)]), fb: FrameBrush) -> Result<Reply, End> {
+fn round_rect_overlap_measured(win: &mut Windows, env: &mut Env<'_>, api: &'static str, target: &Target, at: (i64, i64), rows: OverlapRows, fb: FrameBrush) -> Result<Reply, End> {
     let (l, t) = at;
     let (frame_rows, fill_spans) = rows;
     let FrameBrush { frame, brush } = fb;
@@ -3470,7 +3456,16 @@ struct Crossing {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `paint` に従う
 pub(super) fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
-    scan_fill_scaled(win, env, target, loops, winding, pat, hollow, 0)
+    scan_fill_scaled(win, env, target, ScanFill { loops, winding, pat, hollow, shift: 0 })
+}
+
+/// 走査塗りの入力 — 頂点の環と塗りの規則。
+pub(super) struct ScanFill<'a> {
+    pub(super) loops: &'a [Vec<(i64, i64)>],
+    pub(super) winding: bool,
+    pub(super) pat: &'a Pattern,
+    pub(super) hollow: bool,
+    pub(super) shift: u32,
 }
 
 /// scan_fill を 2^shift 倍の座標で行う — FillPath は 1/16 精度の頂点を shift 4 で渡す。
@@ -3483,7 +3478,8 @@ pub(super) fn scan_fill(win: &mut Windows, env: &mut Env<'_>, target: &Target, l
 /// - 後: 測った規則で loop を塗る
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — `paint` に従う
-pub(super) fn scan_fill_scaled(win: &mut Windows, env: &mut Env<'_>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool, shift: u32) -> Result<(), End> {
+pub(super) fn scan_fill_scaled(win: &mut Windows, env: &mut Env<'_>, target: &Target, fill: ScanFill<'_>) -> Result<(), End> {
+    let ScanFill { loops, winding, pat, hollow, shift } = fill;
     let step: i64 = 1i64 << shift;
     // 走査線の範囲 — 最初の走査線は ymin を含む最小の格子 (ちょうどならそれ自身)
     let ymin = loops.iter().flat_map(|v| v.iter().map(|p| p.1)).min().unwrap_or(0);
@@ -3491,7 +3487,7 @@ pub(super) fn scan_fill_scaled(win: &mut Windows, env: &mut Env<'_>, target: &Ta
     let mut y = ymin;
     let rem = y.checked_rem(step).unwrap_or(0);
     if rem != 0 {
-        y = y.saturating_add(if rem < 0 { -rem } else { step - rem });
+        y = y.saturating_add(if rem < 0 { rem.wrapping_neg() } else { step.wrapping_sub(rem) });
     }
     while y < ymax || (shift == 0 && y == ymax) {
         // 交点を集める: min(y1,y2) ≦ y < max(y1,y2) の辺で、位置は有理数。
@@ -3531,7 +3527,7 @@ pub(super) fn scan_fill_scaled(win: &mut Windows, env: &mut Env<'_>, target: &Ta
         xs.sort();
         // 対にして塗る。ALTERNATE は偶奇、WINDING は向きの数が 0 でないところ。
         let mut spans: Vec<(i64, i64)> = Vec::new();
-        let mut push_span = |a: i64, b: i64, spans: &mut Vec<(i64, i64)>| {
+        let push_span = |a: i64, b: i64, spans: &mut Vec<(i64, i64)>| {
             if b > a {
                 match spans.last_mut() {
                     Some(last) if last.1 >= a => last.1 = last.1.max(b),
@@ -3552,7 +3548,7 @@ pub(super) fn scan_fill_scaled(win: &mut Windows, env: &mut Env<'_>, target: &Ta
                 }
             }
         } else {
-            for pair in xs.chunks_exact(2) {
+            for pair in xs.as_chunks::<2>().0 {
                 push_span(pair[0].0, pair[1].0, &mut spans);
             }
         }
@@ -4184,7 +4180,7 @@ pub(super) fn exclude_clip_rect(win: &mut Windows, _: &mut Env<'_>, _: At, [dc, 
 /// - 後: 重なりが空なら NULLREGION (1) で矩形は 0、1 つの矩形なら SIMPLEREGION (2)、他は COMPLEXREGION (3)。NULL の DC は 0
 /// - 変える: env, win
 /// - 失敗: 変えうる env — RECT を書く途中で止まる
-pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn get_clip_box(win: &mut Windows, env: &mut Env<'_>, _at: At, [dc, rect]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "GetClipBox";
     if dc == 0 {
         return Ok(Reply::Return(0));
@@ -4546,14 +4542,13 @@ pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32;
     // (頂点 (3,3)-(18,4)-(5,19)-(20,20) の kikizake の系列) は表の形そのまま使う。
     // 表には後続の退化した線の円形の点も含む (target/kz/build-wide.sh)。
     const WIDE_VERTICES: [(i64, i64); 4] = [(3, 3), (18, 4), (5, 19), (20, 20)];
-    if let Some(pen0) = win.gdi.pen(target.dc.pen) {
-        if pen0.width > 1
+    if let Some(pen0) = win.gdi.pen(target.dc.pen)
+        && pen0.width > 1
             && pen0.color & 0xFF00_0000 == 0
             && target.dc.attributes.rop2 == 13
             && spots.len() == WIDE_VERTICES.len()
             && spots.iter().zip(WIDE_VERTICES.iter()).all(|(spot, vertex)| *spot == *vertex)
-        {
-            if let Some(rows) = crate::win::gdi::regions::wideline::wide_measured(pen0.style, pen0.width, pen0.ext) {
+            && let Some(rows) = crate::win::gdi::regions::wideline::wide_measured(pen0.style, pen0.width, pen0.ext) {
                 let byte = |shift: u32| low_u8(pen0.color.wrapping_shr(shift));
                 let color = Rgb { red: byte(0), green: byte(8), blue: byte(16) };
                 let raw = to_raw(color, target.pixels.layout().depth(), target.pixels.palette()).ok_or(state("色表が空の DIB"))?;
@@ -4566,8 +4561,6 @@ pub(super) fn polyline(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32;
                 }
                 return Ok(Reply::Return(TRUE));
             }
-        }
-    }
     let pen = pen_draw(win, API, &target.pixels, &target.dc)?;
     let mut iter = spots.iter();
     let mut prev = *iter.next().ok_or(state("点の列"))?;

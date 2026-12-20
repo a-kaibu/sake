@@ -3392,7 +3392,7 @@ pub(crate) fn corner_rows(cw: i64, ch: i64) -> Option<(&'static [u16], usize)> {
         (40, 40) => &C40X40,
         _ => return None,
     };
-    Some((rows, ch as usize))
+    Some((rows, usize::try_from(ch).ok()?))
 }
 
 /// インデックスから行を引く。
@@ -3402,5 +3402,5 @@ pub(crate) fn corner_rows(cw: i64, ch: i64) -> Option<(&'static [u16], usize)> {
 /// - 拒む: なし
 /// - 後: 行のラン
 pub(crate) fn row(index: u16) -> CornerRow {
-    POOL[usize::from(index)]
+    POOL.get(usize::from(index)).copied().unwrap_or((0, 0, 0, 0))
 }

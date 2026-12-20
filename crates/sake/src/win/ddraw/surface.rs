@@ -108,7 +108,7 @@ pub(super) fn is_lost(win: &mut Windows, _: &mut Env<'_>, _: At, [this]: [u32; 1
 /// - 後: 何もせず DD_OK
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn restore(win: &mut Windows, _: &mut Env<'_>, at: At, [this]: [u32; 1]) -> Result<Reply, End> {
+pub(super) fn restore(win: &mut Windows, _: &mut Env<'_>, _at: At, [this]: [u32; 1]) -> Result<Reply, End> {
     surface(win, "IDirectDrawSurface7::Restore", this)?;
     Ok(Reply::Return(DD_OK))
 }
@@ -166,7 +166,8 @@ pub(super) enum LockResult {
 /// - 後: 重なりや開いている DC があれば Error、ロックできれば記述を返し Lock の印を残す
 /// - 変える: env, win
 /// - 失敗: 変えうる env — 矩形を読むために借りる。Lock の印は失敗では残さない
-pub(super) fn lock_core(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, this: u32, rect: u32, flags: u32, event: u32) -> Result<LockResult, End> {
+pub(super) fn lock_core(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, this: u32, request: (u32, u32, u32)) -> Result<LockResult, End> {
+    let (rect, flags, event) = request;
     let current = surface(win, api, this)?;
     let pixels = pixels_of(current, api)?;
     if event != 0 || flags & !(DDLOCK_WAIT | DDLOCK_READONLY | DDLOCK_WRITEONLY) != 0 {
@@ -227,7 +228,7 @@ pub(super) fn lock(win: &mut Windows, env: &mut Env<'_>, at: At, [this, rect, de
     if size != DESC_LEN && size != 0x6c {
         return Err(unsupported(API, "DDSURFACEDESC2・DDSURFACEDESC でない大きさ"));
     }
-    match lock_core(win, env, at, API, this, rect, flags, event)? {
+    match lock_core(win, env, at, API, this, (rect, flags, event))? {
         LockResult::Error(hr) => Ok(Reply::Return(hr)),
         LockResult::Raise(reply) => Ok(reply),
         LockResult::Locked(bytes) => {
@@ -384,17 +385,16 @@ pub(super) fn get_palette(win: &mut Windows, env: &mut Env<'_>, _: At, [this, ou
 /// - 後: クリッパを付け (参照を一つ増やし) て DD_OK。NULL なら外す。外れた前のクリッパの参照は一つ減る
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 参照を増やした後に前の参照を減らすところで失敗しうる
-pub(super) fn set_clipper(win: &mut Windows, env: &mut Env<'_>, at: At, [this, clipper]: [u32; 2]) -> Result<Reply, End> {
+pub(super) fn set_clipper(win: &mut Windows, env: &mut Env<'_>, _at: At, [this, clipper]: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetClipper";
     surface(win, API, this)?;
     // 実機: オフスクリーン面にも付けられる。NULL は外し、付け直しもできる (ddclip.golden)。
     // 種類の違うオブジェクト (DirectDraw 本体など) でも受け付けて DD_OK (membad プローブの comarg.setclipper_dd) —
     // 付けた後で使うときの挙動は測っていない。
-    if clipper != 0 {
-        if win.ddraw.objects.get(&clipper).is_none() {
+    if clipper != 0
+        && !win.ddraw.objects.contains_key(&clipper) {
             return Err(unsupported(API, "登録されていないクリッパ"));
         }
-    }
     let previous = surface(win, API, this)?.clipper;
     if clipper != 0 {
         retain(win, API, clipper)?;
@@ -679,7 +679,7 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, at: At, [this, x, y
     const API: &str = "IDirectDrawSurface7::BltFast";
     // 実機: 面でない this は確かめずに内部の欄を読もうとして access violation (membad プローブの
     // comsurf.s07_null — NULL の this でも潰れる)。読み出しそのものを真似れば読めない番地は自然に同じ例外になる。
-    if win.ddraw.objects.get(&this).is_none() || !matches!(win.ddraw.objects.get(&this).map(|object| &object.kind), Some(Kind::Surface(_))) {
+    if !win.ddraw.objects.contains_key(&this) || !matches!(win.ddraw.objects.get(&this).map(|object| &object.kind), Some(Kind::Surface(_))) {
         return chain_crash(win, env, at, API, this.wrapping_add(4));
     }
     if flags & !(DDBLTFAST_WAIT | DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) != 0 {
@@ -703,12 +703,12 @@ pub(super) fn blt_fast(win: &mut Windows, env: &mut Env<'_>, at: At, [this, x, y
     }
     // 実機: 面でないオブジェクトの転送元は、面の内部の欄を指し子として辿って access violation
     // (membad プローブの comarg.bltfast_dd)。欄を読んでその先を読む連鎖を真似る — 中身が違うので辿った先で潰れる。
-    if win.ddraw.objects.get(&source).is_some()
+    if win.ddraw.objects.contains_key(&source)
         && !matches!(win.ddraw.objects.get(&source).map(|object| &object.kind), Some(Kind::Surface(_)))
     {
         match read_in(win, env, at, API, source.wrapping_add(4), 4)? {
             Ok(field) => {
-                let next = u32::from_le_bytes([field[0], field[1], field[2], field[3]]);
+                let next = u32::from_le_bytes(*field.first_chunk::<4>().ok_or(crate::win::state("面の内部の欄の読み出し"))?);
                 match read_in(win, env, at, API, next, 4)? {
                     Ok(_) => return Err(unsupported(API, "種類の違う DirectDraw のオブジェクト")),
                     Err(reply) => return Ok(reply),
@@ -1110,7 +1110,7 @@ pub(super) fn add_attached_surface(win: &mut Windows, _: &mut Env<'_>, _: At, [t
     if attached == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if win.ddraw.objects.get(&attached).is_none() {
+    if !win.ddraw.objects.contains_key(&attached) {
         return Ok(Reply::Return(0x8876_000a));
     }
     // 実機: 登録されていて面でない引数は 0x8876000a (membad プローブの comarg.attach_dd)。
@@ -1182,11 +1182,11 @@ pub(super) fn get_attached_surface(win: &mut Windows, env: &mut Env<'_>, at: At,
 /// - 順序: 連鎖とレベルを確かめてから画素の記憶を回す
 pub(super) fn flip(win: &mut Windows, _: &mut Env<'_>, _: At, [this, target, flags]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Flip";
-    use super::api::{E_INVALIDARG, DDERR_NOEXCLUSIVEMODE, DDERR_NOTFLIPPABLE, DDFLIP_EVEN, DDFLIP_INTERVAL2, DDFLIP_NOVSYNC, DDFLIP_ODD, DDFLIP_WAIT};
+    use super::api::{DDERR_NOEXCLUSIVEMODE, DDERR_NOTFLIPPABLE, DDFLIP_EVEN, DDFLIP_INTERVAL2, DDFLIP_NOVSYNC, DDFLIP_ODD, DDFLIP_WAIT};
     // 実機は登録の無い面の引数を E_INVALIDARG で graceful に失敗させる (membad プローブの
     // comarg.flip_zeros は 0x80070057)。0 は連鎖の先頭へめくる指定なので対象外。検査は旗や
     // 連鎖の検査より先 — flip_zeros ではめくれる面でも E_INVALIDARG が返る。
-    if target != 0 && win.ddraw.objects.get(&target).is_none() {
+    if target != 0 && !win.ddraw.objects.contains_key(&target) {
         // 実機 (membad プローブの comarg.flip_zeros): 0 でない登録の無い対象は 0x88760246。
         return Ok(Reply::Return(0x8876_0246));
     }
@@ -1305,7 +1305,7 @@ pub(super) fn get_dc(win: &mut Windows, env: &mut Env<'_>, _: At, [this, out]: [
     let dib = Dib { bits: Va::new(pixels), mapped: plane.bytes(), layout, palette: colors };
     let bitmap = win.gdi.insert(GdiObject::Bitmap(GdiBitmap::Dib(dib), None)).ok_or(End::Limit(Resource::Objects))?;
     let state = win.gdi.new_dc(GdiSurface::Bitmap(bitmap), None);
-    let Some(dc) = win.gdi.insert(GdiObject::Dc(state)) else {
+    let Some(dc) = win.gdi.insert(GdiObject::Dc(Box::new(state))) else {
         win.gdi.remove(bitmap);
         return Err(End::Limit(Resource::Objects));
     };

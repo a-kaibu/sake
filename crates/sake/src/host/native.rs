@@ -519,6 +519,17 @@ impl ProgramFiles {
     }
 }
 
+impl SystemFonts for NativeHost {
+    fn system_font_file(&mut self, name: &str) -> Option<Vec<u8>> {
+        // 名前は互換層が決める固定の一覧だけ — 区切りを含むものは開かない。
+        if name.bytes().any(|b| b == b'/' || b == 0x5c || b == 0) || name.len() > 64 {
+            return None;
+        }
+        let root = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from("C:\\Windows"), PathBuf::from);
+        fs::read(root.join("Fonts").join(name)).ok()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use sake_harness::Scratch;
@@ -565,13 +576,3 @@ mod tests {
     }
 }
 
-impl SystemFonts for NativeHost {
-    fn system_font_file(&mut self, name: &str) -> Option<Vec<u8>> {
-        // 名前は互換層が決める固定の一覧だけ — 区切りを含むものは開かない。
-        if name.bytes().any(|b| b == b'/' || b == 0x5c || b == 0) || name.len() > 64 {
-            return None;
-        }
-        let root = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from("C:\\Windows"), PathBuf::from);
-        fs::read(root.join("Fonts").join(name)).ok()
-    }
-}

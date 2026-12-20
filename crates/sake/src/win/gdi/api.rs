@@ -1,15 +1,16 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
+use sake_cpu::integer::low_u16;
 use kome::Resource;
 
 use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
-use super::brush::{create_dib_pattern_brush_pt, create_hatch_brush, create_solid_brush, solid_brush};
+use super::brush::{create_dib_pattern_brush_pt, create_hatch_brush, create_solid_brush};
 use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, arc, arc_to, chord, pie, angle_arc, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::path::{abort_path, begin_path, close_figure, end_path, fill_path, flatten_path, get_miter_limit, get_path, path_to_region, select_clip_path, set_miter_limit, stroke_and_fill_path, stroke_path, widen_path};
-use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
+use super::surface::{Depth, Layout, Quad};
 use super::xform::{combine_transform, dp_to_lp, get_graphics_mode, get_map_mode, get_viewport_ext_ex, get_viewport_org_ex, get_window_ext_ex, get_window_org_ex, get_world_transform, lp_to_dp, modify_world_transform, offset_viewport_org_ex, offset_window_org_ex, scale_viewport_ext_ex, scale_window_ext_ex, set_graphics_mode, set_map_mode, set_viewport_ext_ex, set_window_ext_ex, set_world_transform};
-use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Life, Object, Surface};
+use super::{Bitmap, DcState, Dib, Format, Hgdi, Life, Object, Surface};
 use crate::end::End;
 use crate::win::error::WinError;
 use crate::guest::{PAGE, Va, align_up, host_len};
@@ -167,7 +168,7 @@ fn create_compatible_dc(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32; 1
         return Err(unsupported("CreateCompatibleDC", "メモリ DC と互換の DC"));
     }
     let state = win.gdi.new_dc(Surface::Bitmap(win.gdi.default_bitmap()), None);
-    let handle = win.gdi.insert(Object::Dc(state)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = win.gdi.insert(Object::Dc(Box::new(state))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -220,7 +221,7 @@ fn create_dib_section(win: &mut Windows, env: &mut Env<'_>, at: At, [dc, info, u
     }
     // 実機: BITMAPCOREHEADER (12) も読む (membad プローブの cdibsect.core) — 幅と高さは 16 ビットで圧縮は無い。
     let (planes, bits, compression) = if core {
-        (header_word(&header, 8) & 0xffff, (header_word(&header, 10) & 0xffff) as u16, BI_RGB)
+        (header_word(&header, 8) & 0xffff, low_u16(header_word(&header, 10) & 0xffff), BI_RGB)
     } else {
         let [planes_low, planes_high, bits_low, bits_high] = header_word(&header, 12).to_le_bytes();
         (u32::from(u16::from_le_bytes([planes_low, planes_high])), u16::from_le_bytes([bits_low, bits_high]), header_word(&header, 16))

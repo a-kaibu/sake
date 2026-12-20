@@ -50,7 +50,7 @@ pub(super) fn row_pixel_put(row: &mut [u8], x: u32, depth: super::surface::Depth
     let size = depth.bytes();
     let Ok(at) = usize::try_from(x.wrapping_mul(low_u32(crate::guest::len64(size)))) else { return };
     let word = (raw & depth.mask()).to_le_bytes();
-    if let Some(part) = row.get_mut(at..at.wrapping_add(size)) {
-        part.copy_from_slice(&word[..size]);
+    if let (Some(part), Some(bytes)) = (row.get_mut(at..at.wrapping_add(size)), word.get(..size)) {
+        part.copy_from_slice(bytes);
     }
 }

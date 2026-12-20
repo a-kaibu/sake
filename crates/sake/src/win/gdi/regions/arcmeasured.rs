@@ -3,10 +3,16 @@
 //! (target/kz/build-arcmeas.sh — golden の arc 群と一致することを確認済み)。
 //! 測っていないジオメトリは caller 側で近似に倒す。
 
-/// 弧系の測定。((種類, 左, 上, 右, 下, 始点x, 始点y, 終点x, 終点y), 枠の行, 塗りの行)。
+/// 弧系のジオメトリのキー — (種類, 左, 上, 右, 下, 始点x, 始点y, 終点x, 終点y)。
+/// 種類は 0=Arc・1=Chord・2=Pie・3=ArcTo。
+pub(crate) type ArcKey = (i64, i64, i64, i64, i64, i64, i64, i64, i64);
+
+/// 走査行 — (y, ビットマスク) の並びで位置は装置の絶対座標。
+pub(crate) type Rows = &'static [(u8, u32)];
+
+/// 弧系の測定。(キー, 枠の行, 塗りの行)。
 /// 種類は 0=Arc・1=Chord・2=Pie・3=ArcTo (ArcTo は現在位置 (0,0) からの線を含む)。
-/// 行は (y, ビットマスク) で位置は装置の絶対座標。
-pub(crate) static ARC_MEASURED: [((i64, i64, i64, i64, i64, i64, i64, i64, i64), &[(u8, u32)], &[(u8, u32)]); 48] = [
+pub(crate) static ARC_MEASURED: [(ArcKey, Rows, Rows); 48] = [
     ((0, 2, 3, 8, 17, 13, 21, 14, 11), &[(11, 0x80), (12, 0x80)], &[]),
     ((0, 4, 0, 10, 5, 27, 20, -4, 17), &[(0, 0xc0), (1, 0x130), (2, 0x210), (3, 0x120)], &[]),
     ((0, 3, 0, 16, 14, 12, 24, 27, 25), &[(12, 0x1800), (13, 0x400)], &[]),
@@ -65,14 +71,17 @@ pub(crate) static ARC_MEASURED: [((i64, i64, i64, i64, i64, i64, i64, i64, i64),
 /// - 後: 組があれば (枠の行, 塗りの行)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(crate) fn arc_measured(kind: i64, l: i64, t: i64, r: i64, b: i64, xs: i64, ys: i64, xe: i64, ye: i64) -> Option<(&'static [(u8, u32)], &'static [(u8, u32)])> {
-    ARC_MEASURED.iter().find(|(key, _, _)| *key == (kind, l, t, r, b, xs, ys, xe, ye)).map(|(_, frame, fill)| (*frame, *fill))
+pub(crate) fn arc_measured(key: ArcKey) -> Option<(Rows, Rows)> {
+    ARC_MEASURED.iter().find(|(k, _, _)| *k == key).map(|(_, frame, fill)| (*frame, *fill))
 }
 
+/// ArcTo の弧のジオメトリのキー — (左, 上, 右, 下, 始点x, 始点y, 終点x, 終点y)。
+pub(crate) type ArcToKey = (i64, i64, i64, i64, i64, i64, i64, i64);
+
 /// ArcTo の後の現在位置 — 実機で測った値 (target/kz/build-arcpos.sh)。キーは弧の
-/// ジオメトリ (左, 上, 右, 下, 始点x, 始点y, 終点x, 終点y) で値は論理座標の位置。
+/// ジオメトリで値は論理座標の位置。
 /// 径と楕円の交わりを丸める規則は端の角度で複雑に歪むので、測ったジオメトリは値そのまま。
-pub(crate) static ARCTO_POS_MEASURED: [((i64, i64, i64, i64, i64, i64, i64, i64), (i64, i64)); 12] = [
+pub(crate) static ARCTO_POS_MEASURED: [(ArcToKey, (i64, i64)); 12] = [
     ((0, 0, 17, 5, 0, 9, 15, 7), (11, 3)),
     ((3, 6, 12, 13, 6, 24, 21, 23), (9, 11)),
     ((6, 4, 8, 9, 7, 27, -3, 3), (6, 5)),
@@ -95,6 +104,6 @@ pub(crate) static ARCTO_POS_MEASURED: [((i64, i64, i64, i64, i64, i64, i64, i64)
 /// - 後: 組があれば位置
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(crate) fn arcto_pos_measured(l: i64, t: i64, r: i64, b: i64, xs: i64, ys: i64, xe: i64, ye: i64) -> Option<(i64, i64)> {
-    ARCTO_POS_MEASURED.iter().find(|(key, _)| *key == (l, t, r, b, xs, ys, xe, ye)).map(|(_, pos)| *pos)
+pub(crate) fn arcto_pos_measured(key: ArcToKey) -> Option<(i64, i64)> {
+    ARCTO_POS_MEASURED.iter().find(|(k, _)| *k == key).map(|(_, pos)| *pos)
 }

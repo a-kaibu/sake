@@ -358,7 +358,7 @@ impl DcState {
             let total = scaled + xform::int_f32(viewport);
             // 最近接で半は常に上へ (floor(v + 0.5) — kikizake xform worldorg-0: 12.5 は 13 で -6.5 は -6、
             // aniso-3 の -22.5 は -22)。
-            return xform::round_half_up(f64::from(total));
+            xform::round_half_up(f64::from(total))
         };
         (
             axis(xf, self.window.0, self.mapping.viewport_ext.0, self.mapping.window_ext.0, self.viewport.0),
@@ -390,7 +390,7 @@ impl Clone for Dc {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Object {
     /// メモリ DC。
-    Dc(Dc),
+    Dc(Box<Dc>),
     /// ビットマップ。選ばれている DC があればその DC。
     Bitmap(Bitmap, Option<Hgdi>),
     /// ブラシ。
@@ -638,7 +638,7 @@ impl Gdi {
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn window_dc(&mut self, hwnd: Hwnd, system: Region) -> Option<Hgdi> {
         let dc = self.new_dc(Surface::Window(hwnd), Some(system));
-        self.insert(Object::Dc(dc))
+        self.insert(Object::Dc(Box::new(dc)))
     }
 
     /// 画面の DC を作る (GetDC(NULL))。原点は 0、ブラシは白。番号が尽きたら `None`。
@@ -651,7 +651,7 @@ impl Gdi {
     /// - 失敗: 何も変えない @test(the_screen_scenario_translated_matches_windows)
     pub fn screen_dc(&mut self) -> Option<Hgdi> {
         let dc = self.new_dc(Surface::Screen, None);
-        self.insert(Object::Dc(dc))
+        self.insert(Object::Dc(Box::new(dc)))
     }
 
     /// 作ったときの DC: 原点 0、clip 無し、白のブラシ、既定のパレット、黒のペン、作ったときの属性。
@@ -695,7 +695,13 @@ impl Gdi {
     /// - 後: ウィンドウ `hwnd` の DC を全て消す (他は残す) @test(the_gui_scenario_matches_windows)
     /// - 変える: self.objects
     pub fn forget_window(&mut self, hwnd: Hwnd) {
-        self.objects.retain(|_, object| !matches!(object, Object::Dc(Dc { state: DcState { surface: Surface::Window(owner), .. }, .. }) if *owner == hwnd));
+        self.objects.retain(|_, object| {
+            if let Object::Dc(dc) = object {
+                !matches!(&dc.state.surface, Surface::Window(owner) if *owner == hwnd)
+            } else {
+                true
+            }
+        })
     }
 
     /// 登録してハンドルを返す。番号が尽きたら `None`。

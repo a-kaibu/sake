@@ -531,7 +531,7 @@ fn get_menu_item_rect(win: &mut Windows, env: &mut Env<'_>, at: At, [hwnd, menu,
     const API: &str = "GetMenuItemRect";
     // 実機は無いウィンドウを ERROR_INVALID_WINDOW_HANDLE で 0 とする (membad プローブのメニュー族)。
     let Some(window) = win.user.window(hwnd) else {
-        return Ok(win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0)?);
+        return win.fail(env, at.thread, WinError::INVALID_WINDOW_HANDLE, 0);
     };
     let Some(placed) = window.menu.as_ref().filter(|placed| placed.handle == menu) else {
         return Err(unsupported(API, "ウィンドウのメニューの行でないメニュー"));
@@ -856,7 +856,7 @@ pub(super) fn draw_item_bytes(win: &Windows, hwnd: Hwnd, position: u32, dc: Hgdi
     let mut words = [0u32; DRAW_ITEM_WORDS];
     words[0] = ODT_MENU;
     words[2] = match item.target {
-        Target::Command(id) => u32::from(id),
+        Target::Command(id) => id,
         Target::Popup(sub) => sub,
     };
     words[3] = ODA_DRAWENTIRE;

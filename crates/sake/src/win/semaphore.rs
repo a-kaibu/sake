@@ -6,7 +6,7 @@
 
 use kome::{SignalMode, SignalOp, SignalSpec};
 
-use super::api::{Api, At, FALSE, TRUE, api, pseudo, unsupported};
+use super::api::{Api, At, FALSE, TRUE, api, unsupported};
 use sake_cpu::integer::saturating_u32_from_u64;
 
 use super::error::WinError;

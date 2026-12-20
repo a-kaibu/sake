@@ -238,7 +238,7 @@ fn draw_strided_xyz(win: &mut Windows, env: &mut Env<'_>, args: StridedDrawArgs)
     if count == 0 {
         return Ok(Reply::Return(DD_OK));
     }
-    let (bytes, build_fvf) = match super::strided::read_strided_vertices(win, env, at, api, data, count, fvf, lighting)? {
+    let (bytes, build_fvf) = match super::strided::read_strided_vertices(win, env, at, api, super::strided::StridedSource { data, count, fvf, read_normal: lighting })? {
         Ok(pair) => pair,
         Err(reply) => return Ok(reply),
     };

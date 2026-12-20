@@ -77,7 +77,7 @@ include!(concat!(env!("OUT_DIR"), "/pages_table.rs"));
 /// - 前: なし
 /// - 拒む: なし
 /// - 後: 932、測った他のコードページの CPINFO、無いと測った番号のどれか @test(sake::cp932 cp932::the_default_host_matches_windows)
-fn page(api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
+fn page(_api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
     let code_page = if ANSI_PAGES.contains(&code_page) { acp } else { code_page };
     if code_page == CP932 {
         return Ok(Page::Cp932);
@@ -364,11 +364,10 @@ fn wide_char_to_multi_byte(
     }
     let Filled { bytes, short, used } = encode_into(&units, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
-    if capacity.is_some() {
-        if let Err(reply) = crate::win::api::write_guest(win, env, at, text, &bytes)? {
+    if capacity.is_some()
+        && let Err(reply) = crate::win::api::write_guest(win, env, at, text, &bytes)? {
             return Ok(reply);
         }
-    }
     if used_default != 0 {
         let flag = if used { TRUE } else { FALSE };
         if let Err(reply) = crate::win::api::write_guest(win, env, at, used_default, &flag.to_le_bytes())? {
@@ -447,7 +446,7 @@ pub(super) fn read_units_raising(win: &Windows, env: &mut Env<'_>, at: At, addr:
             return Ok(Ok(units));
         }
     };
-    Ok(Ok(bytes.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect()))
+    Ok(Ok(bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect()))
 }
 
 /// 単位の列をゲストへ書く。書けなければ access violation の答え。

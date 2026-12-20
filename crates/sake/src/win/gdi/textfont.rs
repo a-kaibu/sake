@@ -472,7 +472,7 @@ pub fn bitmap_pixels(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<V
     }
     // 割り切れる大きさだけ: num * upm / den が整数の ppem。
     let scaled = z.num.checked_mul(z.upm)?;
-    if scaled % z.den != 0 {
+    if scaled.checked_rem(z.den)? != 0 {
         return None;
     }
     let ppem = u8::try_from(scaled.checked_div(z.den)?).ok()?;
@@ -532,7 +532,7 @@ fn glyph_outline_strike(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Optio
         return None;
     }
     let product = z.num.checked_mul(z.upm)?;
-    if product % z.den != 0 {
+    if product.checked_rem(z.den)? != 0 {
         return None;
     }
     let ppem = u8::try_from(product.checked_div(z.den)?).ok()?;
@@ -566,7 +566,7 @@ fn glyph_outline_strike(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Optio
     }
     let (c0, c1, r0, r1) = if c0 > c1 {
         // 全部消えている: 打ち込みの寸法のまま。
-        (0i64, i64::from(glyph.width) - 1, 0i64, i64::from(glyph.height) - 1)
+        (0i64, i64::from(glyph.width).wrapping_sub(1), 0i64, i64::from(glyph.height).wrapping_sub(1))
     } else {
         (c0, c1, r0, r1)
     };

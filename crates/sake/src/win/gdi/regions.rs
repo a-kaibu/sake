@@ -7,7 +7,7 @@
 use sake_cpu::integer::{saturating_i32_from_i64, saturating_usize_from_i128};
 
 use crate::end::End;
-use crate::win::api::{Api, At, api, read_bytes, read_rect_16, unsupported, write_guest};
+use crate::win::api::{Api, At, api, read_bytes, read_rect_16, write_guest};
 use crate::win::gdi::surface::{Area, Region};
 use crate::win::gdi::{Hgdi, Object};
 use crate::win::{Env, Reply, Windows, WinError};
@@ -107,9 +107,9 @@ fn create_elliptic_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b]: 
     if width == 0 || height == 0 {
         let mut areas: Vec<Area> = Vec::new();
         let degenerate = match (width, height) {
-            (0, 0) => Some(Area { left: left - 1, top: top - 1, right: left, bottom: top }),
-            (0, h) if h >= 2 => Some(Area { left: left - 1, top, right: left, bottom: top + h - 1 }),
-            (w, 0) if w >= 2 => Some(Area { left, top: top - 1, right: left + w - 1, bottom: top }),
+            (0, 0) => Some(Area { left: left.wrapping_sub(1), top: top.wrapping_sub(1), right: left, bottom: top }),
+            (0, h) if h >= 2 => Some(Area { left: left.wrapping_sub(1), top, right: left, bottom: top.wrapping_add(h).wrapping_sub(1) }),
+            (w, 0) if w >= 2 => Some(Area { left, top: top.wrapping_sub(1), right: left.wrapping_add(w).wrapping_sub(1), bottom: top }),
             _ => None,
         };
         if let Some(area) = degenerate {
@@ -200,7 +200,7 @@ fn create_round_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b,
     // 角が 1 以下ならただの矩形 (右と下は 1 内側 — rgprobe3 の c0,0 と c1,1)。
     let (cw, ch) = (i64::from(cw.cast_signed()).abs(), i64::from(ch.cast_signed()).abs());
     if cw <= 1 || ch <= 1 || width <= 1 || height <= 1 {
-        let plain = Area { left: area.left, top: area.top, right: area.right - 1, bottom: area.bottom - 1 };
+        let plain = Area { left: area.left, top: area.top, right: area.right.wrapping_sub(1), bottom: area.bottom.wrapping_sub(1) };
         let handle = insert_region(win, "CreateRoundRectRgn", Region::rect(plain));
         return Ok(Reply::Return(handle));
     }
@@ -214,7 +214,7 @@ fn create_round_rect_rgn(win: &mut Windows, _: &mut Env<'_>, _: At, [l, t, r, b,
     // 角は箱を超えない大きさに縮む (rgprobe11)。走査は roundinsets の表、無ければ楕円で近似。
     let corner_w = cw.min(width);
     let corner_h = ch.min(height);
-    let rows = (height - 1).max(0);
+    let rows = height.wrapping_sub(1).max(0);
     let mut insets: Vec<i64> = Vec::with_capacity(saturating_usize_from_i128(i128::from(rows)));
     let ell_rows: Vec<(i64, i64, i64)> = if roundinsets::corner_insets(corner_w, corner_h).is_none() {
         elliptic::rows(corner_w.saturating_add(2), corner_h.saturating_add(2))
@@ -573,7 +573,7 @@ fn transform_rect(m: [f32; 6], left: i32, top: i32, right: i32, bottom: i32) -> 
     }
     // 斜め: 浮動小数点の角を 1/16 の精度にして四角形を走査する。半画素ずらすのは
     // 走査が整数の格子で交差を求めるので、画素の真ん中 (y+0.5) での交差に読み替えるため。
-    let scaled: Vec<(i64, i64)> = floats.iter().map(|c| (super::xform::round_half_up(c.0 * 16.0) - 8, super::xform::round_half_up(c.1 * 16.0) - 8)).collect();
+    let scaled: Vec<(i64, i64)> = floats.iter().map(|c| (super::xform::round_half_up(c.0 * 16.0).wrapping_sub(8), super::xform::round_half_up(c.1 * 16.0).wrapping_sub(8))).collect();
     scanline::polygon_rows_scaled(&scaled, false, 4)
 }
 

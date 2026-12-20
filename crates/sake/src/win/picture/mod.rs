@@ -18,6 +18,7 @@
 
 pub mod jpeg;
 
+use sake_cpu::integer::{low_u32};
 use std::collections::BTreeMap;
 
 use super::api::{Api, At, api, unsupported};
@@ -324,7 +325,7 @@ fn stream_checked(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static st
     // 実機 (ole32) は登録の無い this でも流れの中の欄を指し子として辿り、辿った先を読めなければ
     // access violation となる (membad プローブの istream.null/zeros — zeros では先が 0 で潰れる)。
     // 再現は深さ 1 の連鎖: 欄を読み、その値の先を読む。両方読める中身は仕組まれた縁で Unsupported に残す。
-    if win.pictures.objects.get(&this).is_none() {
+    if !win.pictures.objects.contains_key(&this) {
         let field = match crate::win::api::read_bytes::<4>(win, env, at, this.wrapping_add(4))? {
             Ok(bytes) => u32::from_le_bytes(bytes),
             Err(reply) => return Ok(Err(reply)),
@@ -381,12 +382,11 @@ fn stream_read(win: &mut Windows, env: &mut Env<'_>, at: At, [this, buf, count, 
     if let Err(reply) = crate::win::api::write_guest(win, env, at, buf, &bytes)? {
         return Ok(reply);
     }
-    if got_out != 0 {
-        if let Err(reply) = crate::win::api::write_guest(win, env, at, got_out, &(len as u32).to_le_bytes())? {
+    if got_out != 0
+        && let Err(reply) = crate::win::api::write_guest(win, env, at, got_out, &low_u32(reading).to_le_bytes())? {
             return Ok(reply);
         }
-    }
-    stream_position(win, API, this)?.1.clone_from(&(position + reading));
+    stream_position(win, API, this)?.1.clone_from(&position.wrapping_add(reading));
     Ok(Reply::Return(S_OK))
 }
 
@@ -415,7 +415,7 @@ fn picture(win: &Windows, api: &'static str, this: u32) -> Result<Picture, End> 
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 fn picture_memory_checked(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, this: u32) -> Result<Result<Option<u32>, Reply>, End> {
     let _ = api;
-    if win.pictures.objects.get(&this).is_none() {
+    if !win.pictures.objects.contains_key(&this) {
         // 実機 (oleaut32) は欄を読んで返す — 幅と高さの欄はオブジェクトの 8・12 の辺りにあると見える。
         // zeros ではどの欄も 0 なので大きさ 0 で成功する。読めなければ access violation を伝播する。
         match crate::win::api::read_bytes::<4>(win, env, at, this.wrapping_add(8))? {
@@ -516,7 +516,7 @@ fn get_width(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2]
     };
     let width = match memory {
         None => picture(win, API, this)?.himetric.0,
-        Some(wild) => wild as i32,
+        Some(wild) => wild.cast_signed(),
     };
     match put(win, env, at, API, out, &width.to_le_bytes(), 0x8000_4003)? {
         Ok(()) => {}
@@ -539,7 +539,7 @@ fn get_height(win: &mut Windows, env: &mut Env<'_>, at: At, [this, out]: [u32; 2
     };
     let height = match memory {
         None => picture(win, API, this)?.himetric.1,
-        Some(wild) => wild as i32,
+        Some(wild) => wild.cast_signed(),
     };
     match put(win, env, at, API, out, &height.to_le_bytes(), 0x8000_4003)? {
         Ok(()) => {}

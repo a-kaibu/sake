@@ -142,7 +142,7 @@ pub(super) fn read_in(win: &Windows, env: &mut Env<'_>, at: At, api: &'static st
 pub(super) fn chain_crash(win: &Windows, env: &mut Env<'_>, at: At, api: &'static str, addr: u32) -> Result<Reply, End> {
     match read_in(win, env, at, api, addr, 4)? {
         Ok(field) => {
-            let next = u32::from_le_bytes([field[0], field[1], field[2], field[3]]);
+            let next = u32::from_le_bytes(field.as_slice().try_into().unwrap_or_default());
             match read_in(win, env, at, api, next, 4)? {
                 Ok(_) => Err(unsupported(api, "種類の違う DirectDraw のオブジェクト")),
                 Err(reply) => Ok(reply),
@@ -324,9 +324,9 @@ pub(super) fn adopt(win: &mut Windows, api: &'static str, this: u32) -> Result<(
     }
     // 上で検査したので失敗しない書き込み
     if let Some(object) = win.ddraw.objects.get_mut(&this) {
-        object.refs += 1;
+        object.refs = object.refs.wrapping_add(1);
         if let Kind::Device(device) = &mut object.kind {
-            device.children += 1;
+            device.children = device.children.wrapping_add(1);
         }
     }
     Ok(())

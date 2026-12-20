@@ -20,7 +20,7 @@
 //! 文字の無いバイトは `Unsupported`。
 
 use super::cp932::{self, Encoded, Invalid};
-use super::{Length, read_units, western, western_unit};
+use super::{Length, western, western_unit};
 use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;

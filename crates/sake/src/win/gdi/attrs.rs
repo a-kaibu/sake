@@ -104,7 +104,7 @@ fn point_of(attributes: &mut Attributes, which: Point) -> &mut [i32; 2] {
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性を `value` にして前の値。最後のエラーは変えない @test(sake::dcstate dcstate::the_default_host_matches_windows)
 /// - 変える: env, win.gdi
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn set_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [dc, value]: [u32; 2], which: Value, fail: u32) -> Result<Reply, End> {
+fn set_value(win: &mut Windows, env: &mut Env<'_>, at: At, _api: &'static str, [dc, value]: [u32; 2], which: Value, fail: u32) -> Result<Reply, End> {
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
     }
@@ -137,7 +137,7 @@ fn set_bk_color(win: &mut Windows, env: &mut Env<'_>, at: At, args: [u32; 2]) ->
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性の値。最後のエラーは変えない
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn get_value(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [dc]: [u32; 1], which: Value, fail: u32) -> Result<Reply, End> {
+fn get_value(win: &mut Windows, env: &mut Env<'_>, at: At, _api: &'static str, [dc]: [u32; 1], which: Value, fail: u32) -> Result<Reply, End> {
     if dc == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, fail);
     }
@@ -320,7 +320,7 @@ fn get_point(win: &mut Windows, env: &mut Env<'_>, at: At, api: &'static str, [d
     let Some(state_ref) = win.gdi.dc_ref(Hgdi(dc)) else {
         return win.fail(env, at.thread, WinError::INVALID_PARAMETER, 0);
     };
-    let mut attributes = state_ref.attributes.clone();
+    let mut attributes = state_ref.attributes;
     if out == 0 {
         return Err(unsupported(api, "NULL の出力先"));
     }

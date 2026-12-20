@@ -311,7 +311,7 @@ pub(super) fn lock1(win: &mut Windows, env: &mut Env<'_>, at: At, [this, rect, d
     if len_desc != DESC1_LEN {
         return Err(unsupported(API, "DDSURFACEDESC でない大きさ"));
     }
-    match super::surface::lock_core(win, env, at, API, this, rect, flags, event)? {
+    match super::surface::lock_core(win, env, at, API, this, (rect, flags, event))? {
         super::surface::LockResult::Error(hr) => Ok(Reply::Return(hr)),
         super::surface::LockResult::Raise(reply) => Ok(reply),
         super::surface::LockResult::Locked(bytes) => {

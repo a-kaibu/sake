@@ -99,7 +99,7 @@ pub(super) fn is_recording(win: &Windows, dc: u32) -> bool {
 /// - 前: なし
 /// - 拒む: 失敗しない
 /// - 後: 閉じたパス (記録の途中でないもの) があればそれ、無ければ None
-fn closed_path<'a>(win: &'a Windows, dc: u32) -> Option<&'a PathData> {
+fn closed_path(win: &Windows, dc: u32) -> Option<&PathData> {
     win.gdi.dc_ref(Hgdi(dc))?.path.as_ref().filter(|path| !path.recording)
 }
 
@@ -174,10 +174,12 @@ pub(super) fn close_figure(win: &mut Windows, _: &mut Env<'_>, _: At, [dc]: [u32
     if path.points.is_empty() {
         return Ok(Reply::Return(TRUE));
     }
-    let last = path.points.len() - 1;
-    let (_, _, kind) = path.points[last];
-    if kind & (PT_LINETO | PT_BEZIERTO) != 0 {
-        path.points[last].2 |= PT_CLOSEFIGURE;
+    let last = path.points.len().wrapping_sub(1);
+    let (_, _, kind) = path.points.get(last).copied().unwrap_or((0.0, 0.0, 0));
+    if kind & (PT_LINETO | PT_BEZIERTO) != 0
+        && let Some(point) = path.points.get_mut(last)
+    {
+        point.2 |= PT_CLOSEFIGURE;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -201,7 +203,7 @@ pub(super) fn get_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc, points,
     if want < have {
         return Ok(Reply::Return(fail));
     }
-    let mut pts = Vec::with_capacity(have * 8);
+    let mut pts = Vec::with_capacity(have.wrapping_mul(8));
     let mut tys = Vec::with_capacity(have);
     // 連続の装置の座標を逆変換して論理に戻し、半は上で一度だけ丸める
     // (kikizake path ellipsebig: 16 対 1 の写像で記録した点は 16 倍のスケールで出る)
@@ -255,23 +257,23 @@ fn flatten_points(points: &[(f64, f64, u8)]) -> Vec<(f64, f64, u8)> {
     let mut out: Vec<(f64, f64, u8)> = Vec::new();
     let mut i = 0usize;
     while i < points.len() {
-        let (x, y, kind) = points[i];
+        let (x, y, kind) = points.get(i).copied().unwrap_or((0.0, 0.0, 0));
         if kind & 6 == PT_BEZIERTO {
             // 3 つ一組 — 始点は前の点
-            if i + 2 < points.len() + 1 && i + 2 < points.len() && i % 1 == 0 {
-                let (p1x, p1y, _) = points[i];
-                let (p2x, p2y, _) = points[i + 1];
-                let (p3x, p3y, k3) = points[i + 2];
+            if i.wrapping_add(2) < points.len().wrapping_add(1) && i.wrapping_add(2) < points.len() && i.is_multiple_of(1) {
+                let (p1x, p1y, _) = points.get(i).copied().unwrap_or((0.0, 0.0, 0));
+                let (p2x, p2y, _) = points.get(i.wrapping_add(1)).copied().unwrap_or((0.0, 0.0, 0));
+                let (p3x, p3y, k3) = points.get(i.wrapping_add(2)).copied().unwrap_or((0.0, 0.0, 0));
                 // 始点は out の最後 (または前の点)
                 let (p0x, p0y) = out.last().copied().map(|(x, y, _)| (x, y)).unwrap_or((x, y));
                 let close = k3 & PT_CLOSEFIGURE;
                 flatten_bezier((p0x, p0y), (p1x, p1y), (p2x, p2y), (p3x, p3y), close, &mut out, 0);
-                i += 3;
+                i = i.wrapping_add(3);
                 continue;
             }
         }
         out.push((x, y, kind));
-        i += 1;
+        i = i.wrapping_add(1);
     }
     out
 }
@@ -286,7 +288,7 @@ fn flatten_bezier(p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), p3: (f64, f64)
     if let Some(pts) = hfd32_flatten([p0, p1, p2, p3]) {
         let n = pts.len();
         for (i, (x, y)) in pts.into_iter().enumerate() {
-            let c = if i + 1 == n { close } else { 0 };
+            let c = if i.wrapping_add(1) == n { close } else { 0 };
             out.push((x, y, PT_LINETO | c));
         }
         return;
@@ -312,8 +314,8 @@ fn flatten_bezier_f(p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), p3: (f64, f6
     let m012 = mid(m01, m12);
     let m123 = mid(m12, m23);
     let m0123 = mid(m012, m123);
-    flatten_bezier_f(p0, m01, m012, m0123, 0, out, depth + 1);
-    flatten_bezier_f(m0123, m123, m23, p3, close, out, depth + 1);
+    flatten_bezier_f(p0, m01, m012, m0123, 0, out, depth.wrapping_add(1));
+    flatten_bezier_f(m0123, m123, m23, p3, close, out, depth.wrapping_add(1));
 }
 
 /// 制御点の列の二次差分 — 曲率の代理。
@@ -358,7 +360,7 @@ fn figures_of(points: &[(f64, f64, u8)]) -> Vec<Vec<(i64, i64)>> {
         if kind & 6 == PT_MOVETO || figures.is_empty() {
             figures.push(Vec::new());
         }
-        figures.last_mut().unwrap().push((round(x), round(y)));
+        if let Some(figure) = figures.last_mut() { figure.push((round(x), round(y))); }
     }
     figures
 }
@@ -376,7 +378,7 @@ fn figures_scaled(points: &[(f64, f64, u8)]) -> Vec<Vec<(i64, i64)>> {
         if kind & 6 == PT_MOVETO || figures.is_empty() {
             figures.push(Vec::new());
         }
-        figures.last_mut().unwrap().push((scale(x), scale(y)));
+        if let Some(figure) = figures.last_mut() { figure.push((scale(x), scale(y))); }
     }
     figures
 }
@@ -388,23 +390,23 @@ fn figures_scaled(points: &[(f64, f64, u8)]) -> Vec<Vec<(i64, i64)>> {
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — 描く途中で止まる
 pub(super) fn stroke_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
-    if closed_path(win, dc).is_none() {
-        return Ok(Reply::Return(FALSE));
-    }
     // 固定小数点のまま引く — 実機の StrokePath は主軸を整数の画素で進めて従軸を線形補間し
     // 半は上で丸める (draw-4-strokepath: 楕円の輪郭 20 画素で厳密一致)。整数に丸めてから引くと
     // 曲線の画素がずれる
-    let figures = figures_scaled(&closed_path(win, dc).unwrap().points);
+    let figures = match closed_path(win, dc) {
+        Some(path) => figures_scaled(&path.points),
+        None => return Ok(Reply::Return(FALSE)),
+    };
     let closed_flags = close_flags(win, dc);
     let target = super::draw::target(win, "StrokePath", dc)?;
     let color = super::draw::pen_color(win, "StrokePath", &target.pixels, &target.dc)?;
     for (figure, closed) in figures.iter().zip(closed_flags.iter().chain(std::iter::repeat(&false))) {
         for i in 0..figure.len().saturating_sub(1) {
-            stroke_segment_fixed(win, env, &target, figure[i], figure[i + 1], color)?;
+            stroke_segment_fixed(win, env, &target, figure.get(i).copied().unwrap_or((0, 0)), figure.get(i.wrapping_add(1)).copied().unwrap_or((0, 0)), color)?;
         }
         if *closed && figure.len() >= 2 {
-            let last = figure[figure.len() - 1];
-            let first = figure[0];
+            let last = figure.get(figure.len().wrapping_sub(1)).copied().unwrap_or((0, 0));
+            let first = figure.first().copied().unwrap_or((0, 0));
             if last != first {
                 stroke_segment_fixed(win, env, &target, last, first, color)?;
             }
@@ -419,8 +421,8 @@ pub(super) fn stroke_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc]: [u3
 /// - 前: `b > 0`
 /// - 後: a/b の床
 fn floor_div_fixed(a: i128, b: i128) -> i128 {
-    let q = a / b;
-    if a % b != 0 && (a < 0) != (b < 0) { q - 1 } else { q }
+    let q = a.checked_div(b).unwrap_or(0);
+    if a.checked_rem(b).unwrap_or(0) != 0 && (a < 0) != (b < 0) { q.wrapping_sub(1) } else { q }
 }
 
 /// 28.4 固定小数点の線分を画素にする — 主軸を整数の画素で進め、従軸は厳密な有理数の
@@ -437,33 +439,33 @@ fn stroke_segment_fixed(win: &mut Windows, env: &mut Env<'_>, target: &super::dr
     // 格子交差量子化 (GDI.LINE.GIQ — kikizake のモデル): 画素は線分がその菱形
     // (開いた |dx|+|y| < 1/2 に右と下の角を足したもの) を横切れば灯り、線分が菱形の
     // 中で終わるなら灯らない。ちょうど対角に沿う線は下の辺の規則
-    let (dx, dy) = (i128::from(p1.0 - p0.0), i128::from(p1.1 - p0.1));
+    let (dx, dy) = (i128::from(p1.0.wrapping_sub(p0.0)), i128::from(p1.1.wrapping_sub(p0.1)));
     if dx == 0 && dy == 0 {
         return Ok(());
     }
     let px = |v: i64| v.div_euclid(16);
-    let (x0, x1) = (px(p0.0.min(p1.0)) - 1, px(p0.0.max(p1.0)) + 2);
-    let (y0, y1) = (px(p0.1.min(p1.1)) - 1, px(p0.1.max(p1.1)) + 2);
+    let (x0, x1) = (px(p0.0.min(p1.0)).wrapping_sub(1), px(p0.0.max(p1.0)).wrapping_add(2));
+    let (y0, y1) = (px(p0.1.min(p1.1)).wrapping_sub(1), px(p0.1.max(p1.1)).wrapping_add(2));
     let (ax, ay) = (i128::from(p0.0), i128::from(p0.1));
     let end = (i128::from(p1.0), i128::from(p1.1));
-    let diagonal = dx.abs() == dy.abs() && (p0.0 + if dx == dy { -p0.1 } else { p0.1 }).rem_euclid(16) == 8;
+    let diagonal = dx.abs() == dy.abs() && p0.0.wrapping_add(if dx == dy { p0.1.wrapping_neg() } else { p0.1 }).rem_euclid(16) == 8;
     // 角 (x, y) が線分の上 — 共線で両端の間
     let on = |x: i128, y: i128| -> bool {
-        let (ux, uy) = (x - ax, y - ay);
-        dx * uy - dy * ux == 0 && (0..=dx * dx + dy * dy).contains(&(ux * dx + uy * dy))
+        let (ux, uy) = (x.wrapping_sub(ax), y.wrapping_sub(ay));
+        dx.wrapping_mul(uy).wrapping_sub(dy.wrapping_mul(ux)) == 0 && (0..=dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy))).contains(&ux.wrapping_mul(dx).wrapping_add(uy.wrapping_mul(dy)))
     };
-    let inside = |p: (i128, i128), c: (i128, i128)| -> bool { (p.0 - c.0).abs() + (p.1 - c.1).abs() < 8 || p == (c.0 + 8, c.1) || p == (c.0, c.1 + 8) };
+    let inside = |p: (i128, i128), c: (i128, i128)| -> bool { p.0.wrapping_sub(c.0).abs().wrapping_add(p.1.wrapping_sub(c.1).abs()) < 8 || p == (c.0.wrapping_add(8), c.1) || p == (c.0, c.1.wrapping_add(8)) };
     // 線分から c への最小の L1 距離は端か x/y が c を横切るところ — t = n/d で比較
     let crosses = |c: (i128, i128)| -> bool {
-        let (ox, oy) = (ax - c.0, ay - c.1);
+        let (ox, oy) = (ax.wrapping_sub(c.0), ay.wrapping_sub(c.1));
         let mut ts: Vec<(i128, i128)> = vec![(0, 1), (1, 1)];
         if dx != 0 {
-            ts.push(if dx > 0 { (-ox, dx) } else { (ox, -dx) });
+            ts.push(if dx > 0 { (ox.wrapping_neg(), dx) } else { (ox, dx.wrapping_neg()) });
         }
         if dy != 0 {
-            ts.push(if dy > 0 { (-oy, dy) } else { (oy, -dy) });
+            ts.push(if dy > 0 { (oy.wrapping_neg(), dy) } else { (oy, dy.wrapping_neg()) });
         }
-        ts.iter().any(|&(n, d)| (0..=d).contains(&n) && (ox * d + n * dx).abs() + (oy * d + n * dy).abs() < 8 * d) || on(c.0 + 8, c.1) || on(c.0, c.1 + 8)
+        ts.iter().any(|&(n, d)| (0..=d).contains(&n) && ox.wrapping_mul(d).wrapping_add(n.wrapping_mul(dx)).abs().wrapping_add(oy.wrapping_mul(d).wrapping_add(n.wrapping_mul(dy)).abs()) < 8i128.wrapping_mul(d)) || on(c.0.wrapping_add(8), c.1) || on(c.0, c.1.wrapping_add(8))
     };
     if diagonal {
         // 対角はどの開いた菱形にも触れない — 下の辺 (x-y なら左下・x+y なら右下) に
@@ -471,9 +473,9 @@ fn stroke_segment_fixed(win: &mut Windows, env: &mut Env<'_>, target: &super::dr
         let (lo, hi) = (p0.0.min(p1.0), p0.0.max(p1.0));
         for y in y0..=y1 {
             for x in x0..=x1 {
-                let (cx, cy) = (i64::from(x) * 16, i64::from(y) * 16);
-                let (ex0, ex1) = if dx == dy { (cx - 8, cx) } else { (cx, cx + 8) };
-                let on_line = dx * i128::from(cy - p0.1) == dy * i128::from(if dx == dy { cx - 8 } else { cx + 8 } - p0.0);
+                let (cx, cy) = (x.wrapping_mul(16), y.wrapping_mul(16));
+                let (ex0, ex1) = if dx == dy { (cx.wrapping_sub(8), cx) } else { (cx, cx.wrapping_add(8)) };
+                let on_line = dx.wrapping_mul(i128::from(cy.wrapping_sub(p0.1))) == dy.wrapping_mul(i128::from((if dx == dy { cx.wrapping_sub(8) } else { cx.wrapping_add(8) }).wrapping_sub(p0.0)));
                 if on_line && lo.max(ex0) <= hi.min(ex1) && !(ex0..=ex1).contains(&p1.0) {
                     paint_stroke_pixel(win, env, target, x, y, color)?;
                 }
@@ -483,7 +485,7 @@ fn stroke_segment_fixed(win: &mut Windows, env: &mut Env<'_>, target: &super::dr
     }
     for y in y0..=y1 {
         for x in x0..=x1 {
-            let c = (i128::from(x) * 16, i128::from(y) * 16);
+            let c = (i128::from(x).wrapping_mul(16), i128::from(y).wrapping_mul(16));
             if crosses(c) && !inside(end, c) {
                 paint_stroke_pixel(win, env, target, x, y, color)?;
             }
@@ -497,8 +499,8 @@ fn stroke_segment_fixed(win: &mut Windows, env: &mut Env<'_>, target: &super::dr
 /// - 前: `b != 0`
 /// - 後: a/b の切り上げ
 fn ceil_div_general(a: i128, b: i128) -> i128 {
-    let q = a / b;
-    if a % b != 0 && (a < 0) == (b < 0) { q + 1 } else { q }
+    let q = a.checked_div(b).unwrap_or(0);
+    if a.checked_rem(b).unwrap_or(0) != 0 && (a < 0) == (b < 0) { q.wrapping_add(1) } else { q }
 }
 
 /// 輪郭の 1 画素をペンで塗る — クリップで切って色を書く。
@@ -558,12 +560,12 @@ fn discard_path(win: &mut Windows, dc: u32) {
 /// - 失敗: 変えうる env, win — 描く途中で止まる
 pub(super) fn fill_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     const API: &str = "FillPath";
-    if closed_path(win, dc).is_none() {
-        return Ok(Reply::Return(FALSE));
-    }
     // 固定小数点 (1/16) のまま走査する — 実機の FillPath は領域と同じ走査規則
     // (draw-4-fillpath: 楕円の行の区間が RGNDATA と一致)。整数に丸めると左端がずれる
-    let figures = figures_scaled(&closed_path(win, dc).unwrap().points);
+    let figures = match closed_path(win, dc) {
+        Some(path) => figures_scaled(&path.points),
+        None => return Ok(Reply::Return(FALSE)),
+    };
     let winding = win.gdi.dc_ref(Hgdi(dc)).is_some_and(|state| state.attributes.polyfill == 2);
     let target = super::draw::target(win, API, dc)?;
     let brush = super::draw::selected_brush(win, &target.dc)?;
@@ -576,7 +578,7 @@ pub(super) fn fill_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc]: [u32;
             let intloops: Vec<Vec<(i64, i64)>> = loops.iter().map(|f| f.iter().map(|v| (v.0 / 16, v.1 / 16)).collect()).collect();
             super::draw::scan_fill_integer(win, env, &target, &intloops, winding, &pat, hollow)?;
         } else {
-            super::draw::scan_fill_scaled(win, env, &target, &loops, winding, &pat, hollow, 4)?;
+            super::draw::scan_fill_scaled(win, env, &target, super::draw::ScanFill { loops: &loops, winding, pat: &pat, hollow, shift: 4 })?;
         }
     }
     discard_path(win, dc);
@@ -591,19 +593,21 @@ pub(super) fn fill_path(win: &mut Windows, env: &mut Env<'_>, _: At, [dc]: [u32;
 /// - 失敗: 変えうる env, win — 描く途中で止まる
 pub(super) fn stroke_and_fill_path(win: &mut Windows, env: &mut Env<'_>, at: At, [dc]: [u32; 1]) -> Result<Reply, End> {
     // 塗りと輪郭の両方 — パスは一度だけ消費するので内側で個別には捨てない
-    if closed_path(win, dc).is_none() {
-        return Ok(Reply::Return(FALSE));
-    }
-    let mut points = closed_path(win, dc).unwrap().points.clone();
+    let mut points = match closed_path(win, dc) {
+        Some(path) => path.points.clone(),
+        None => return Ok(Reply::Return(FALSE)),
+    };
     fill_path(win, env, at, [dc])?;
     // 塗りでパスは消えた — 輪郭は取っておいた点で引く。
     // StrokeAndFillPath の輪郭は全ての図を閉じる (draw-0-strokefill: 閉じ印の無い三角形でも
     // 閉じる辺が出る — StrokePath 単独では出ない)。図の終わり (次が moveto か終端) に印を足す
     let n = points.len();
     for i in 0..n {
-        let figure_end = if i + 1 == n { true } else { points[i + 1].2 & 6 == PT_MOVETO };
-        if figure_end {
-            points[i].2 |= PT_CLOSEFIGURE;
+        let figure_end = if i.wrapping_add(1) == n { true } else { points.get(i.wrapping_add(1)).is_some_and(|p| p.2 & 6 == PT_MOVETO) };
+        if figure_end
+            && let Some(p) = points.get_mut(i)
+        {
+            p.2 |= PT_CLOSEFIGURE;
         }
     }
     if let Some(state) = win.gdi.dc_state_mut(Hgdi(dc)) {
@@ -722,13 +726,13 @@ fn fast_fill_figures(figures: &[Vec<(i64, i64)>]) -> bool {
     }
     // y の増減の符号の列 (水平は除く)
     let d: Vec<bool> = (0..n).filter_map(|i| {
-        let (a, b) = (ys[i], ys[(i + 1) % n]);
+        let (a, b) = (ys.get(i).copied().unwrap_or(0), ys.get(i.wrapping_add(1).checked_rem(n).unwrap_or(0)).copied().unwrap_or(0));
         (a != b).then_some(b > a)
     }).collect();
     if d.is_empty() {
         return true;
     }
-    let turns = (0..d.len()).filter(|&i| d[i] != d[(i + 1) % d.len()]).count();
+    let turns = (0..d.len()).filter(|&i| d.get(i).copied().unwrap_or(false) != d.get(i.wrapping_add(1).checked_rem(d.len()).unwrap_or(0)).copied().unwrap_or(false)).count();
     turns <= 2
 }
 
@@ -772,7 +776,7 @@ fn region_of_path(win: &Windows, dc: u32) -> Option<super::surface::Region> {
         // 下端は頂点の最大の切り上げまで緩むことがある — ただし速い充填の図形
         // (1 図形で 40 点以下・y の向きの転回が 2 回まで) では緩まない
         // (kikizake path loose-41・curve-76/80 と rgn のモデル — GDI.RGN.LOOSE)
-        let bottom = ymax.div_euclid(16) + i64::from(ymax.rem_euclid(16) != 0);
+        let bottom = ymax.div_euclid(16).wrapping_add(i64::from(ymax.rem_euclid(16) != 0));
         if !fast_fill_figures(&figures) {
             region = region.with_extended_bottom(bottom);
         }

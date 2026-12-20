@@ -249,10 +249,16 @@ fn destroy_icon(win: &mut Windows, env: &mut Env<'_>, at: At, [icon]: [u32; 1]) 
 }
 
 /// 始めの今のカーソルは共有のハンドルと重ならない。
-const _: () = {
-    let mut i = 0;
-    while i < SHARED.len() {
-        assert!(SHARED[i].2 != ARROW.0);
-        i += 1;
+const _: () = assert!(arrows_free(&SHARED));
+
+/// 共有のハンドルの並びに始めのカーソルが無いか — 分割のパターンで辿るので索引は要らない。
+///
+/// # 契約
+/// - 前: なし
+/// - 後: 並びのどの項の値も始めのカーソル (ARROW) でないなら真
+const fn arrows_free(entries: &[(Kind, u32, u32)]) -> bool {
+    match entries {
+        [] => true,
+        [first, rest @ ..] => first.2 != ARROW.0 && arrows_free(rest),
     }
-};
+}

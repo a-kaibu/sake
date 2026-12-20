@@ -446,7 +446,7 @@ pub(crate) fn polygon_rows_scaled(verts: &[(i64, i64)], winding: bool, shift: u3
     let mut y = ymin;
     let rem = y.checked_rem(step).unwrap_or(0);
     if rem != 0 {
-        y = y.saturating_add(if rem < 0 { -rem } else { step - rem });
+        y = y.saturating_add(if rem < 0 { rem.wrapping_neg() } else { step.wrapping_sub(rem) });
     }
     while y < ymax {
         active.retain(|edge| edge.bottom > y);
@@ -471,13 +471,13 @@ pub(crate) fn polygon_rows_scaled(verts: &[(i64, i64)], winding: bool, shift: u3
             .map(|edge| {
                 let crossing = edge.crossing(y);
                 let pixel = clamp64(ceil_div_scaled(crossing.num, crossing.den.saturating_mul(scale128)));
-                (pixel, i64::from(edge.updown))
+                (pixel, edge.updown)
             })
             .collect();
         xs.sort();
         let ydev = y.checked_div(step).unwrap_or(0);
         let mut spans_dev: Vec<(i64, i64)> = Vec::new();
-        let mut push_span = |a: i64, b: i64, spans_dev: &mut Vec<(i64, i64)>| {
+        let push_span = |a: i64, b: i64, spans_dev: &mut Vec<(i64, i64)>| {
             if b > a {
                 match spans_dev.last_mut() {
                     Some(last) if last.1 >= a => last.1 = last.1.max(b),
@@ -498,7 +498,7 @@ pub(crate) fn polygon_rows_scaled(verts: &[(i64, i64)], winding: bool, shift: u3
                 }
             }
         } else {
-            for pair in xs.chunks_exact(2) {
+            for pair in xs.as_chunks::<2>().0 {
                 push_span(pair[0].0, pair[1].0, &mut spans_dev);
             }
         }
@@ -614,8 +614,8 @@ pub(crate) fn polygon_rows_integer(figures: &[Vec<(i64, i64)>], winding: bool) -
     for figure in figures.iter().filter(|f| f.len() >= 2) {
         let n = figure.len();
         for i in 0..n {
-            let prev = figure[(i + n - 1) % n];
-            let cur = figure[i];
+            let prev = figure.get(i.wrapping_add(n).wrapping_sub(1).checked_rem(n).unwrap_or(0)).copied().unwrap_or((0, 0));
+            let cur = figure.get(i).copied().unwrap_or((0, 0));
             if prev.1 == cur.1 {
                 continue;
             }
@@ -702,9 +702,9 @@ pub(crate) fn polygon_rows_integer(figures: &[Vec<(i64, i64)>], winding: bool) -
         let mut i = 1usize;
         while i < active.len() {
             let mut j = i;
-            while j > 0 && active[j - 1].x > active[j].x {
-                active.swap(j - 1, j);
-                j -= 1;
+            while j > 0 && active.get(j.wrapping_sub(1)).map(|e| e.x).unwrap_or(0) > active.get(j).map(|e| e.x).unwrap_or(0) {
+                active.swap(j.wrapping_sub(1), j);
+                j = j.wrapping_sub(1);
             }
             i = i.saturating_add(1);
         }

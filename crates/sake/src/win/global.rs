@@ -344,7 +344,7 @@ const MOVEABLE_HANDLE_BIT: u32 = 0x4;
 /// - 後: NULL なら NULL。固定のブロックはその指し先。動かせるブロックは鍵を一つ足して (上限 255 で止まる) 中身の指し先、捨てたブロックは ERROR_DISCARDED で NULL @test(sake::globalmem globalmem::the_default_host_matches_windows)
 /// - 変える: env, win.globals
 /// - 失敗: 変えうる env, win.globals — 項目を書く途中で止まる
-fn lock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) -> Result<Reply, End> {
+fn lock(win: &mut Windows, env: &mut Env<'_>, at: At, _family: Family, handle: u32) -> Result<Reply, End> {
     if handle == 0 {
         return Ok(Reply::Return(0));
     }
@@ -416,7 +416,7 @@ fn unlock(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: 
 /// - 後: NULL は ERROR_INVALID_HANDLE で NULL。動かせるブロックの中身の指し先ならその手、手か固定のブロックならそのもの @test(sake::globalmem globalmem::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn handle_of(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, pointer: u32) -> Result<Reply, End> {
+fn handle_of(win: &mut Windows, env: &mut Env<'_>, at: At, _family: Family, pointer: u32) -> Result<Reply, End> {
     if pointer == 0 {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
     }
@@ -439,7 +439,7 @@ fn handle_of(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, point
 /// - 後: 固定のブロックはヒープの頼まれた大きさ、動かせるブロックは頼まれた大きさ (捨てたなら 0)。ブロックでない手は ERROR_INVALID_HANDLE で 0 @test(sake::globalmem globalmem::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn size(win: &Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) -> Result<Reply, End> {
+fn size(win: &Windows, env: &mut Env<'_>, at: At, _family: Family, handle: u32) -> Result<Reply, End> {
     // 実機はブロックでない手を ERROR_INVALID_HANDLE で 0 とする (membad プローブの gsize.brush)。
     let Some(found) = target(win, handle) else {
         return win.fail(env, at.thread, WinError::INVALID_HANDLE, 0);
@@ -476,7 +476,7 @@ fn flags(win: &Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) 
 /// - 後: NULL は何もせず NULL。固定のブロックは解放、動かせるブロックは鍵があっても中身と項目を解放して NULL。ブロックでない手は ERROR_INVALID_HANDLE @test(sake::globalmem globalmem::the_default_host_matches_windows)
 /// - 変える: env, win.heaps, win.globals
 /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
-fn free(win: &mut Windows, env: &mut Env<'_>, at: At, family: Family, handle: u32) -> Result<Reply, End> {
+fn free(win: &mut Windows, env: &mut Env<'_>, at: At, _family: Family, handle: u32) -> Result<Reply, End> {
     if handle == 0 {
         return Ok(Reply::Return(0));
     }

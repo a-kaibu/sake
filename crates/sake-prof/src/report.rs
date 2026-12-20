@@ -6,6 +6,8 @@
 use core::fmt::Write as _;
 use std::collections::{BTreeMap, BTreeSet};
 
+use sake_cpu::integer::saturating_u64_from_u128;
+
 use sake_meter::profile::{Profile, Row};
 
 /// 数える値。
@@ -248,10 +250,7 @@ pub fn diff(base: &Profile, new: &Profile, weight: Weight, limit: usize) -> Stri
 /// - 後: 正なら `+`、負なら `-` を付けた、絶対値の読める形 @test(diff_shows_what_moved_between_two_profiles)
 #[must_use]
 pub fn signed(weight: Weight, value: i128) -> String {
-    let magnitude = match u64::try_from(value.unsigned_abs()) {
-        Ok(magnitude) => magnitude,
-        Err(_) => u64::MAX,
-    };
+    let magnitude = saturating_u64_from_u128(value.unsigned_abs());
     let sign = if value < 0 { "-" } else { "+" };
     format!("{sign}{}", weight.show(magnitude))
 }

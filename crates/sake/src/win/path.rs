@@ -115,7 +115,7 @@ pub fn resolve(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<H
 fn check_length(path: HostPath) -> Result<HostPath, PathError> {
     // C:\a\b の長さ: 3 (C:\) + 部分の長さの和 + 区切り (部分 - 1)。根だけなら 3。
     let inner: usize = path.parts().iter().map(|part| part.chars().count()).sum();
-    let total = if path.parts().is_empty() { 3 } else { 3 + inner + path.parts().len() - 1 };
+    let total = if path.parts().is_empty() { 3 } else { 3usize.wrapping_add(inner).wrapping_add(path.parts().len()).wrapping_sub(1) };
     if total == 259 {
         return Err(PathError::Guest(WinError::INVALID_NAME));
     }
@@ -163,7 +163,7 @@ fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
         }
         if text.chars().nth(2) == Some('?') && text.chars().nth(3).is_some_and(separator) {
             let inner = &text[4..];
-            if inner.len() >= 3 && inner.as_bytes()[1] == b':' && separator(inner.chars().nth(2).unwrap_or(' ')) {
+            if inner.len() >= 3 && inner.as_bytes().get(1) == Some(&b':') && separator(inner.chars().nth(2).unwrap_or(' ')) {
                 return resolve_text(inner, current);
             }
             return Err(PathError::Guest(WinError::FILE_NOT_FOUND));

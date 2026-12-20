@@ -455,7 +455,7 @@ pub(super) fn release(win: &mut Windows, env: &mut Env<'_>, _: At, [this]: [u32;
 /// - 後: NULL の窓かレベル 1-4 の外なら E_INVALIDARG。1-4 は覚えて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: win
 /// - 失敗: 何も変えない
-pub(super) fn set_cooperative_level(win: &mut Windows, env: &mut Env<'_>, at: At, [this, hwnd, level]: [u32; 3]) -> Result<Reply, End> {
+pub(super) fn set_cooperative_level(win: &mut Windows, env: &mut Env<'_>, _at: At, [this, hwnd, level]: [u32; 3]) -> Result<Reply, End> {
     const API: &str = "IDirectSound::SetCooperativeLevel";
     let _ = env;
     if hwnd == 0 {
@@ -689,7 +689,7 @@ pub(super) fn duplicate_sound_buffer(win: &mut Windows, env: &mut Env<'_>, _: At
         return Ok(Reply::Return(E_INVALIDARG));
     }
     // 実機は登録の無いバッファの引数を E_INVALIDARG で graceful に失敗させる (COM の引数の規則)。
-    if win.dsound.objects.get(&buf).is_none() {
+    if !win.dsound.objects.contains_key(&buf) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let target = resolve_buffer(win, API, buf)?;

@@ -58,8 +58,8 @@ impl BitmapGlyph {
         if x >= self.width || y >= self.height {
             return false;
         }
-        let index = usize::from(y) * usize::from(self.width) + usize::from(x);
-        self.bits.get(index / 8).is_some_and(|byte| byte >> (7 - index % 8) & 1 == 1)
+        let index = usize::from(y).wrapping_mul(usize::from(self.width)).wrapping_add(usize::from(x));
+        self.bits.get(index / 8).is_some_and(|byte| byte >> 7usize.wrapping_sub(index % 8) & 1 == 1)
     }
 }
 
@@ -84,8 +84,8 @@ pub fn parse(eblc: &[u8], ebdt: &[u8]) -> Option<Bitmaps> {
         let subs = usize::try_from(r.u32(at.checked_add(8)?)?).ok()?;
         let first = r.u16(at.checked_add(40)?)?;
         let last = r.u16(at.checked_add(42)?)?;
-        let ppem = u8::try_from(eblc.get(at.checked_add(44)?).copied()?).ok()?;
-        let depth = u8::try_from(eblc.get(at.checked_add(46)?).copied()?).ok()?;
+        let ppem = eblc.get(at.checked_add(44)?).copied()?;
+        let depth = eblc.get(at.checked_add(46)?).copied()?;
         if depth != 1 {
             continue;
         }
@@ -173,16 +173,16 @@ fn normalize_bits(bytes: &[u8], width: u8, height: u8, aligned: bool) -> Option<
             let bit = if aligned {
                 let row_bytes = usize::from(width).checked_add(7)? / 8;
                 let byte = *bytes.get(y.checked_mul(row_bytes)?.checked_add(x / 8)?)?;
-                byte >> (7 - x % 8) & 1
+                byte >> 7usize.wrapping_sub(x % 8) & 1
             } else {
                 let index = y.checked_mul(usize::from(width))?.checked_add(x)?;
                 let byte = *bytes.get(index / 8)?;
-                byte >> (7 - index % 8) & 1
+                byte >> 7usize.wrapping_sub(index % 8) & 1
             };
             if bit == 1 {
-                let index = y * usize::from(width) + x;
+                let index = y.wrapping_mul(usize::from(width)).wrapping_add(x);
                 let slot = out.get_mut(index / 8)?;
-                *slot |= 1u8 << (7 - index % 8);
+                *slot |= 1u8 << 7usize.wrapping_sub(index % 8);
             }
         }
     }
