@@ -654,6 +654,8 @@ sake::guests findres::any_working_host_matches_windows
 sake::guests findres::the_default_host_matches_windows
 sake::guests floatlib::any_working_host_matches_windows
 sake::guests floatlib::the_default_host_matches_windows
+sake::guests fls::any_working_host_matches_windows
+sake::guests fls::the_default_host_matches_windows
 sake::guests folders::any_working_host_matches_windows
 sake::guests folders::the_default_host_matches_windows
 sake::guests fontenum::any_working_host_matches_windows
@@ -770,6 +772,8 @@ sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
 sake::guests loadex::any_working_host_matches_windows
 sake::guests loadex::the_default_host_matches_windows
+sake::guests loadexw::any_working_host_matches_windows
+sake::guests loadexw::the_default_host_matches_windows
 sake::guests loadstr::any_working_host_matches_windows
 sake::guests loadstr::the_default_host_matches_windows
 sake::guests loadstrw::any_working_host_matches_windows
@@ -924,6 +928,8 @@ sake::guests stock::any_working_host_matches_windows
 sake::guests stock::the_default_host_matches_windows
 sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
+sake::guests sysmisc::any_working_host_matches_windows
+sake::guests sysmisc::the_default_host_matches_windows
 sake::guests tangent::any_working_host_matches_windows
 sake::guests tangent::the_default_host_matches_windows
 sake::guests threadexit::any_working_host_matches_windows

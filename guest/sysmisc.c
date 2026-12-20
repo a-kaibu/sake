@@ -1,0 +1,143 @@
+/*
+ * 起動で呼ばれる小さな kernel32 の関数の縦断シナリオ (GetSystemInfo・HeapSetInformation・
+ * DisableThreadLibraryCalls)。
+ *
+ * - GetSystemInfo: 全ての欄。CPU に依る欄は CPUID と、プロセッサーの数とマスクは GetProcessAffinityMask の
+ *   システムのマスクと比べた結果を書く。
+ * - HeapSetInformation: プロセスのヒープと NULL に、種類 0 (互換の情報: 0・1・2・3)・1 (壊れたら終える)・
+ *   3 (資源の最適化)・他の種類と、長さ・NULL の組み合わせ。
+ * - DisableThreadLibraryCalls: 実行ファイル・kernel32・NULL・モジュールでない値。
+ */
+#include "out.h"
+
+typedef struct {
+    unsigned short architecture;
+    unsigned short reserved;
+    DWORD page_size;
+    DWORD minimum;
+    DWORD maximum;
+    DWORD active_mask;
+    DWORD processors;
+    DWORD processor_type;
+    DWORD granularity;
+    unsigned short level;
+    unsigned short revision;
+} SYSTEM_INFO;
+
+IMPORT void WINAPI GetSystemInfo(SYSTEM_INFO *info);
+IMPORT BOOL WINAPI GetProcessAffinityMask(HANDLE process, DWORD *mask, DWORD *system);
+IMPORT HANDLE WINAPI GetCurrentProcess(void);
+IMPORT HANDLE WINAPI GetProcessHeap(void);
+IMPORT BOOL WINAPI HeapSetInformation(HANDLE heap, DWORD kind, void *info, DWORD length);
+IMPORT BOOL WINAPI DisableThreadLibraryCalls(HANDLE module);
+IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
+
+#define MARK 1234u
+
+static void cpuid(DWORD leaf, DWORD out4[4]) {
+    __asm__ volatile("cpuid" : "=a"(out4[0]), "=b"(out4[1]), "=c"(out4[2]), "=d"(out4[3]) : "a"(leaf), "c"(0));
+}
+
+static DWORD bits_set(DWORD mask) {
+    DWORD count = 0;
+    while (mask != 0) {
+        count += mask & 1u;
+        mask >>= 1;
+    }
+    return count;
+}
+
+static void system_info(void) {
+    SYSTEM_INFO info;
+    DWORD regs[4], family, model, stepping, process_mask = 0, system_mask = 0, i;
+    unsigned char *raw = (unsigned char *)&info;
+    for (i = 0; i < sizeof info; i++) {
+        raw[i] = 0xCD;
+    }
+    SetLastError(MARK);
+    GetSystemInfo(&info);
+    line("info.error", GetLastError());
+    line("info.architecture", info.architecture);
+    line("info.reserved", info.reserved);
+    line("info.page_size", info.page_size);
+    line("info.minimum", info.minimum);
+    line("info.maximum", info.maximum);
+    line("info.processor_type", info.processor_type);
+    line("info.granularity", info.granularity);
+    GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask);
+    line("info.active_mask_is_system_mask", info.active_mask == system_mask);
+    line("info.processors_are_mask_bits", info.processors == bits_set(info.active_mask));
+    cpuid(1, regs);
+    family = (regs[0] >> 8) & 0xFu;
+    model = (regs[0] >> 4) & 0xFu;
+    stepping = regs[0] & 0xFu;
+    if (family == 0xFu) {
+        family += (regs[0] >> 20) & 0xFFu;
+    }
+    if (family == 6u || family == 0xFu) {
+        model |= ((regs[0] >> 16) & 0xFu) << 4;
+    }
+    line("info.level_is_family", info.level == family);
+    line("info.revision_is_model_stepping", info.revision == ((model << 8) | stepping));
+}
+
+static void heap_set(const char *name, HANDLE heap, DWORD kind, void *info, DWORD length) {
+    BOOL got;
+    SetLastError(MARK);
+    got = HeapSetInformation(heap, kind, info, length);
+    put(name);
+    put(" returned=");
+    put_hex((DWORD)got);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+}
+
+static void heap_information(void) {
+    HANDLE heap = GetProcessHeap();
+    DWORD value;
+    value = 2;
+    heap_set("heap.compat_lfh", heap, 0, &value, sizeof value);
+    value = 0;
+    heap_set("heap.compat_standard", heap, 0, &value, sizeof value);
+    value = 1;
+    heap_set("heap.compat_lookaside", heap, 0, &value, sizeof value);
+    value = 3;
+    heap_set("heap.compat_three", heap, 0, &value, sizeof value);
+    value = 2;
+    heap_set("heap.compat_short", heap, 0, &value, 2);
+    heap_set("heap.compat_null", heap, 0, NULL, 4);
+    heap_set("heap.compat_null_heap", NULL, 0, &value, sizeof value);
+    heap_set("heap.terminate", NULL, 1, NULL, 0);
+    heap_set("heap.terminate_heap", heap, 1, NULL, 0);
+    value = 1;
+    heap_set("heap.terminate_info", NULL, 1, &value, sizeof value);
+    heap_set("heap.optimize_null", NULL, 3, NULL, 0);
+    heap_set("heap.kind_two", heap, 2, &value, sizeof value);
+    heap_set("heap.kind_big", heap, 0x100, &value, sizeof value);
+}
+
+static void disable(const char *name, HANDLE module) {
+    BOOL got;
+    SetLastError(MARK);
+    got = DisableThreadLibraryCalls(module);
+    put(name);
+    put(" returned=");
+    put_hex((DWORD)got);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("sysmisc: start\r\n");
+    system_info();
+    heap_information();
+    disable("disable.exe", GetModuleHandleA(NULL));
+    disable("disable.kernel32", GetModuleHandleA("kernel32.dll"));
+    disable("disable.null", NULL);
+    disable("disable.bogus", (HANDLE)0x12340000u);
+    put("sysmisc: end\r\n");
+    ExitProcess(42);
+}

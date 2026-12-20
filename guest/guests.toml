@@ -1439,3 +1439,21 @@ name = "loadbitmap"
 about = "資源のビットマップを読むゲスト (`guest/loadbitmap.c`、資源は `guest/loadbitmap.rc` と `guest/loadbitmap/`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadexw"
+about = "API セットの名前などを旗つきで読み込む (LoadLibraryExW) ことを確かめるゲスト (`guest/loadexw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sysmisc"
+about = "起動で呼ばれる小さな kernel32 の関数 (GetSystemInfo・HeapSetInformation・DisableThreadLibraryCalls) を確かめるゲスト (`guest/sysmisc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fls"
+about = "ファイバーごとの記憶域 (FlsAlloc・FlsGetValue・FlsSetValue・FlsFree) を確かめるゲスト (`guest/fls.c`)。"
+golden = true
+codepage = 1252

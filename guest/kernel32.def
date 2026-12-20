@@ -13,6 +13,7 @@ VirtualAlloc@16
 lstrcpyA@8
 lstrcpynA@12
 lstrlenA@4
+lstrcatA@8
 GetThreadLocale@0
 GetUserDefaultLCID@0
 GetSystemDefaultLangID@0
@@ -157,3 +158,11 @@ IsProcessorFeaturePresent@4
 InitializeCriticalSectionAndSpinCount@8
 GetSystemDefaultLCID@0
 EnumCalendarInfoA@16
+LoadLibraryExW@12
+GetSystemInfo@4
+HeapSetInformation@16
+DisableThreadLibraryCalls@4
+FlsAlloc@4
+FlsGetValue@4
+FlsSetValue@8
+FlsFree@4
