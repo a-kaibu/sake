@@ -2222,6 +2222,7 @@ crates/sake/src/win/api.rs	le_i32_at
 crates/sake/src/win/api.rs	read_rect_16
 crates/sake/src/win/calls.rs	Windows::gate
 crates/sake/src/win/calls.rs	Windows::io_settled
+crates/sake/src/win/calls.rs	Windows::kind_matches
 crates/sake/src/win/calls.rs	Windows::resume
 crates/sake/src/win/calls.rs	Windows::resume64
 crates/sake/src/win/calls.rs	completed_read_prefix

@@ -31,6 +31,39 @@ pub(super) const fn return_words_64(value: u64) -> (u32, u32) {
 }
 
 impl Windows {
+    /// オブジェクトの種類がインターフェイスに合うか。
+    ///
+    /// 種類の違うオブジェクト — 実機は検証を通して中身のゴミを読む (成功したり access violation
+    /// したり規則無く、再現は不可能)。sake は決定的に E_INVALIDARG とする — ゲームは種類を
+    /// 違えないので実害は無い (membad プローブの comkind 系)。
+    ///
+    /// # 契約
+    /// - 後: インターフェイスに対応する種類なら TRUE
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    fn kind_matches(&self, interface: usize, ddraw_kind: Option<&ddraw::Kind>) -> bool {
+        use crate::win::ddraw::Kind;
+        let interface_name = ole32::com::INTERFACES[interface].name;
+        match ddraw_kind {
+            Some(kind) => {
+                let device_family = matches!(kind, Kind::Device(_) | Kind::Legacy { .. } | Kind::LegacyVersioned { .. });
+                match interface_name {
+                    "IDirectDrawSurface7" | "IDirectDrawSurface" => matches!(kind, Kind::Surface(_)),
+                    "IDirectDrawPalette" => matches!(kind, Kind::Palette(_)),
+                    "IDirectDrawClipper" => matches!(kind, Kind::Clipper(_)),
+                    "IDirect3DDevice7" => matches!(kind, Kind::Device7(_)),
+                    "IDirect3DVertexBuffer7" => matches!(kind, Kind::VertexBuffer7(_)),
+                    "IDirect3D7" => matches!(kind, Kind::D3d7 { .. }),
+                    _ => device_family,
+                }
+            }
+            None => {
+                // DirectSound のオブジェクト — DirectSound のインターフェイスだけ通す
+                matches!(ole32::com::INTERFACES[interface].module, api::Dll::Dsound)
+            }
+        }
+    }
+
     /// 音のサービスのスレッドを一件進める。
     ///
     /// # 契約
@@ -64,6 +97,7 @@ impl Windows {
             // どの入口でもないアドレスへ飛んだ。そこに命令は無い。
             return self.raise(env, thread, violation(addr, addr, Touch::Execute));
         };
+        let com_method = if let GateTarget::Method(interface, slot) = target { Some((interface, slot)) } else { None };
         let spec = match target {
             GateTarget::ThreadReturn => {
                 // 開始関数から戻った。最初のスレッド (実行ファイルの入口) なら、Windows と同じく
@@ -119,6 +153,41 @@ impl Windows {
         let words = words.map(u32::from_le_bytes);
         let ret = words.first().copied().ok_or(state("戻り先"))?;
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
+        // COM の方法 (IUnknown の三件を除く) は this をオブジェクトの表と照合する —
+        // 登録の無いポインタは読み書きに関わらず E_INVALIDARG (membad プローブの
+        // comwild/comsurf/comsig 系。シグネチャの合った計測で Compact・CreatePalette・
+        // IsLost・AddAttachedSurface・GetDisplayMode・GetCaps の全てが一致)。
+        // IUnknown の三件は実装の内側で検証するので除く。
+        if let Some((interface, slot)) = com_method
+            && slot > 2
+            && count > 0
+            // ole32・oleaut32 の実装は検証しない — 実機はオブジェクトのメモリを直接読み、
+            // 登録の無い this は access violation となる (membad プローブの istream.null/zeros)。
+            && !matches!(ole32::com::INTERFACES[interface].module, api::Dll::Ole32 | api::Dll::Oleaut32)
+        {
+            let this = words.get(1).copied().unwrap_or(0);
+            // 照合は DLL ごとではなく COM の全域 — DirectSound のオブジェクトを
+            // DirectDraw の方法に渡しても検証は通り、中身のゴミとして進む
+            // (membad プローブの comkind.islost_ds は DDERR_SURFACELOST を返した)。
+            let ddraw_kind = self.ddraw.objects.get(&this).map(|object| &object.kind);
+            let in_dsound = self.dsound.objects.contains_key(&this);
+            // 種類の違うオブジェクトでも IsLost は実機が中身のゴミとして読み進め、GetDisplayMode は
+            // 本体の欄を辿って潰れる (membad プローブの comkind.islost_dd/ds・getdm_surf) — 通す。
+            // BltFast は this を確かめずに内部を読むので、登録の無い this も通して潰す
+            // (comsurf.s07_null)。他の方法は測っていないので拒む。
+            let surface_interface = matches!(ole32::com::INTERFACES[interface].name, "IDirectDrawSurface7" | "IDirectDrawSurface");
+            let pass_garbage = (surface_interface && matches!(slot, 7 | 24))
+                || (ole32::com::INTERFACES[interface].name == "IDirectDraw7" && slot == 12);
+            let pass_unknown = surface_interface && slot == 7;
+            let known = ddraw_kind.is_some() || in_dsound;
+            const E_INVALIDARG: u32 = 0x8007_0057;
+            if !known && !pass_unknown {
+                return self.reply(env, thread, frame, Reply::Return(E_INVALIDARG));
+            }
+            if !pass_garbage && !self.kind_matches(interface, ddraw_kind) {
+                return self.reply(env, thread, frame, Reply::Return(E_INVALIDARG));
+            }
+        }
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
         self.user32.metrics.saw(spec.first_use);
         let reply = (spec.call.0)(self, env, &call)?;
