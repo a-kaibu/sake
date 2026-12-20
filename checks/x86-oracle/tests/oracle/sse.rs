@@ -17,17 +17,9 @@ use sake_cpu::fpu::Fpu;
 use sake_cpu::inst::sse::Sse as Op;
 use sake_cpu::inst::{Op as Any, Trap};
 use sake_cpu::sse::Sse;
-use sake_cpu::{Flags, Reg};
-use x86_oracle::{Native, PAGE, State};
+use x86_oracle::{Native, PAGE};
 
-use super::{CODE, IMAGE, Rng, around_image, reference, scratch_memory, state_regs};
-
-/// 試験を動かす CPU が Intel のものか (CPUID の葉 0 の作り手の名前が GenuineIntel)。
-fn intel() -> bool {
-    // CPUID は x86-64 の全ての CPU にある (標準は __cpuid を安全な関数にした)。
-    let leaf = std::arch::x86_64::__cpuid(0);
-    [leaf.ebx, leaf.edx, leaf.ecx] == [u32::from_le_bytes(*b"Genu"), u32::from_le_bytes(*b"ineI"), u32::from_le_bytes(*b"ntel")]
-}
+use super::{CODE, IMAGE, Rng, all, compare_rest, intel, keeps_harness_registers, reference, run_between_fx, scratch_memory, simd_operand, simd_regs};
 
 /// 近似の命令 (RCP・RSQRT) か。
 fn approximate(op: &Any) -> bool {
@@ -142,14 +134,7 @@ fn instruction(rng: &mut Rng) -> Vec<u8> {
         }
         bytes.push(0x0F);
         bytes.push(rng.byte());
-        let reg = rng.below(8) as u8;
-        if rng.chance() {
-            bytes.push(0x43 | (reg << 3));
-            let disp = if rng.chance() { (rng.below(16).cast_signed() - 8) * 16 } else { rng.below(240).cast_signed() - 120 };
-            bytes.push(disp as u8);
-        } else {
-            bytes.push(0xC0 | (reg << 3) | rng.below(8) as u8);
-        }
+        simd_operand(rng, &mut bytes);
         bytes.push(rng.byte());
         match decode(&bytes, CODE) {
             Ok(inst) => {
@@ -158,13 +143,11 @@ fn instruction(rng: &mut Rng) -> Vec<u8> {
                     if matches!(op, Op::SaveAll(_) | Op::RestoreAll(_)) {
                         continue;
                     }
-                    // 命令の後の FXSAVE は EBX を使うので、EBX と ESP を書く命令は除く。
                     let written = match op {
                         Op::MoveMask { dst, .. } | Op::ExtractWord { dst, .. } | Op::ConvertToInt { dst, .. } | Op::MoveFromXmm { dst: sake_cpu::inst::Place::Reg(dst), .. } => Some(dst.reg),
                         _ => None,
                     };
-                    // ESP は実 CPU の側では試験の仕組みのスタックを指すので、読み書きする命令も除く。
-                    if matches!(written, Some(Reg::Ebx | Reg::Esp)) || format!("{op:?}").contains("Esp") {
+                    if !keeps_harness_registers(written, &format!("{op:?}")) {
                         continue;
                     }
                     bytes.truncate(usize::from(inst.len));
@@ -181,10 +164,7 @@ fn instruction(rng: &mut Rng) -> Vec<u8> {
 fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
     let mut rng = Rng(sake_harness::Rng::new(seed));
     let bytes = instruction(&mut rng);
-    let scratch_at = native.scratch_addr();
-    let ebx = scratch_at + (PAGE as u32) / 2;
-    let (mut regs, flags) = state_regs(&mut rng, ebx);
-    regs[7] = scratch_at + 3072 + rng.below(512);
+    let (regs, flags, scratch_at) = simd_regs(&mut rng, native);
 
     let mut sse = Sse::INIT;
     for i in 0..8 {
@@ -222,13 +202,9 @@ fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
         Err(exit) => return Err(format!("{bytes:02x?} {op:?}: {exit:?}")),
     };
 
-    // 実 CPU: FXRSTOR [ebx + IMAGE]、命令、FXSAVE [ebx + IMAGE]。
-    let program = around_image(&[0x0F, 0xAE, 0x8B], &bytes, &[0x0F, 0xAE, 0x83]);
-    native.scratch().copy_from_slice(&memory);
-    let mut state = State { regs, flags: u64::from(flags | 2) };
     // SAFETY: 命令は SSE・SSE2 の命令一つで、メモリのオペランドは EBX ± 128 か EDI (scratch のページの中) だけ。
-    // 揃っていない番地と予約のビット (#GP) の命令は上で除いた。#XM は命令を飛ばして FXSAVE から続ける。分岐もしない。
-    let native_trapped = unsafe { native.run_catching(&program, 7 + bytes.len(), &mut state) };
+    // 揃っていない番地と予約のビット (#GP) の命令は上で除いた。分岐もしない。
+    let (native_trapped, state) = unsafe { run_between_fx(native, &memory, &bytes, regs, flags) };
     if trapped != native_trapped {
         return Err(format!("#XM 参照 {trapped}、実 CPU {native_trapped} {bytes:02x?} {op:?} (MXCSR {mxcsr:#x})"));
     }
@@ -248,43 +224,18 @@ fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
             return Err(format!("XMM{i} 参照 {:#034x}、実 CPU {:#034x} 前 {:#034x} {what}", u128::from_le_bytes(got[at..at + 16].try_into().unwrap()), u128::from_le_bytes(saved[at..at + 16].try_into().unwrap()), sse.reg(i as u8)));
         }
     }
-    for (reg, expected) in Reg::ALL.into_iter().zip(state.regs) {
-        if reg != Reg::Esp && cpu.reg(reg) != expected {
-            return Err(format!("{reg:?} 参照 {:#x}、実 CPU {expected:#x} {what}", cpu.reg(reg)));
-        }
-    }
-    if cpu.flags.bits() & Flags::STATUS != state.flags as u32 & Flags::STATUS {
-        return Err(format!("フラグ 参照 {:#x}、実 CPU {:#x} {what}", cpu.flags.bits() & Flags::STATUS, state.flags as u32 & Flags::STATUS));
-    }
-    let mut expected_memory = native.scratch().to_vec();
-    expected_memory[image_at..image_at + FX_BYTES].copy_from_slice(&memory[image_at..image_at + FX_BYTES]);
-    if model.scratch != expected_memory {
-        let at = model.scratch.iter().zip(&expected_memory).position(|(a, b)| a != b).unwrap_or(0);
-        return Err(format!("メモリ +{at:#x} 参照 {:02x?}、実 CPU {:02x?} {what}", &model.scratch[at..(at + 16).min(PAGE)], &expected_memory[at..(at + 16).min(PAGE)]));
-    }
-    Ok(())
-}
-
-fn all(unmask: bool) {
-    let mut native = Native::new();
-    let mut failures = Vec::new();
-    for seed in 0..CASES {
-        if let Err(failure) = check(seed, &mut native, unmask) {
-            failures.push(failure);
-        }
-    }
-    assert!(failures.is_empty(), "{} 件違う\n{}", failures.len(), failures.iter().take(16).cloned().collect::<Vec<_>>().join("\n"));
+    compare_rest(&cpu, &model, &state, native.scratch(), &memory, image_at, &what)
 }
 
 #[test]
 fn sse_instructions_match_the_cpu() {
-    all(false);
+    all(check, CASES, false);
 }
 
 /// 隠していない例外 (#XM) では、XMM・汎用レジスタ・メモリは命令の前のままで、MXCSR のフラグだけが立つ。
 #[test]
 fn sse_unmasked_exceptions_match_the_cpu() {
-    all(true);
+    all(check, CASES, true);
 }
 
 /// 近似の命令は Intel でない CPU の上でだけ誤差の範囲で比べ、Intel の CPU と近似でない命令は全てのビットを比べる。

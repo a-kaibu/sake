@@ -444,7 +444,7 @@ impl MmxState<'_> {
     ///
     /// # 契約
     /// - 後: R(`i` の下位 3 ビット) が仮数 `value`・符号と指数が 0xFFFF @test(mmx_registers_overlap_the_x87_registers)
-    /// - 変える: self.fpu.regs
+    /// - 変える: self.fpu
     ///
     /// 篩型で絞らない: MM レジスタの値は生のビットの並びで、番号は下位 3 ビットだけを使うので全ての値を受け付ける
     #[flux_rs::spec(fn(&mut Self, RegBits, u64))]
@@ -473,7 +473,7 @@ impl Fpu {
     ///
     /// # 契約
     /// - 後: TOP が 0 で全てのレジスタが空きでない。MM レジスタを書ける印を返す @test(mmx_registers_overlap_the_x87_registers) @test(mmx_instructions_enter_the_mmx_state)
-    /// - 変える: self.top, self.empty
+    /// - 変える: self
     pub const fn enter_mmx(&mut self) -> MmxState<'_> {
         self.top = 0;
         self.empty = 0;

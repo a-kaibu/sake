@@ -342,18 +342,21 @@ fn unpack(width: Lane, span: Span, base: u32, a: u128, b: u128) -> u128 {
     value
 }
 
-/// 一つの値の欄を符号付きで飽和させ、狭い欄の `offset` から詰める。
+/// 二つの値の欄を符号付きで飽和させ、狭い欄に詰める (PACKSS*/PACKUSWB)。
 ///
 /// # 契約
-/// - 後: `value` の欄 `offset..` を、幅 `span` のレジスタの `source` の欄を `min..=max` に飽和させた値で置き換えた値
+/// - 後: 幅 `span` のレジスタの `a` の欄、続けて `b` の欄を `min..=max` に飽和させ、欄幅 `narrow` で下から並べた値
 ///
 /// 篩型で絞らない: 欄の詰め込みはビット演算で、値は篩型に載らない
-#[flux_rs::spec(fn(u128, Lane, Span, Lane, u32, u128, i64, i64) -> u128)]
-fn pack_half(value: u128, width: Lane, span: Span, narrow: Lane, offset: u32, source: u128, min: i64, max: i64) -> u128 {
-    let mut packed = value;
-    for index in 0..lanes_in(width, span) {
-        let x = signed(width, lane(source, width, index)).clamp(min, max);
-        packed = with_lane(packed, narrow, offset.wrapping_add(index), unsigned(narrow, x));
+#[flux_rs::spec(fn(Lane, Span, Lane, u128, u128, i64, i64) -> u128)]
+fn pack(width: Lane, span: Span, narrow: Lane, a: u128, b: u128, min: i64, max: i64) -> u128 {
+    let count = lanes_in(width, span);
+    let mut packed = 0u128;
+    for index in 0..count {
+        let low = signed(width, lane(a, width, index)).clamp(min, max);
+        let high = signed(width, lane(b, width, index)).clamp(min, max);
+        packed = with_lane(packed, narrow, index, unsigned(narrow, low));
+        packed = with_lane(packed, narrow, count.wrapping_add(index), unsigned(narrow, high));
     }
     packed
 }
@@ -387,13 +390,9 @@ pub(super) fn mix(op: Mix, span: Span, a: u128, b: u128) -> u128 {
         Mix::PackSigned(width) => {
             let narrow = narrower(width);
             let (min, max) = range(narrow);
-            let low = pack_half(0, width, span, narrow, 0, a, min, max);
-            pack_half(low, width, span, narrow, lanes_in(width, span), b, min, max)
+            pack(width, span, narrow, a, b, min, max)
         }
-        Mix::PackUnsigned => {
-            let low = pack_half(0, Lane::W, span, Lane::B, 0, a, 0, 0xFF);
-            pack_half(low, Lane::W, span, Lane::B, lanes_in(Lane::W, span), b, 0, 0xFF)
-        }
+        Mix::PackUnsigned => pack(Lane::W, span, Lane::B, a, b, 0, 0xFF),
         Mix::MulWide => {
             let mut value = 0u128;
             for index in 0..lanes_in(Lane::Q, span) {
@@ -430,7 +429,7 @@ pub(super) fn mix(op: Mix, span: Span, a: u128, b: u128) -> u128 {
 pub(super) const fn narrow_to(span: Span, value: u128) -> u128 {
     match span {
         Span::Xmm => value,
-        Span::Mm => value & (u64::MAX as u128),
+        Span::Mm => value & 0xFFFF_FFFF_FFFF_FFFF,
     }
 }
 

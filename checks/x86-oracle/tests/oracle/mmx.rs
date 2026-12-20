@@ -18,10 +18,9 @@ use sake_cpu::fpu::Fpu;
 use sake_cpu::inst::mmx::Mmx;
 use sake_cpu::inst::{Op, Place, Trap};
 use sake_cpu::sse::Sse;
-use sake_cpu::{Flags, Reg};
 use x86_oracle::{Native, PAGE, State};
 
-use super::{CODE, IMAGE, Rng, around_image, reference, scratch_memory, state_regs};
+use super::{CODE, IMAGE, Rng, all, around_image, compare_rest, intel, keeps_harness_registers, reference, run_between_fx, scratch_memory, simd_operand, simd_regs};
 
 /// 試す命令の数。
 const CASES: u64 = 100_000;
@@ -85,24 +84,15 @@ fn instruction(rng: &mut Rng) -> (Vec<u8>, Mmx) {
         };
         bytes.push(0x0F);
         bytes.push(opcode);
-        let reg = rng.below(8) as u8;
-        if rng.chance() {
-            bytes.push(0x43 | (reg << 3));
-            let disp = if rng.chance() { (rng.below(16).cast_signed() - 8) * 16 } else { rng.below(240).cast_signed() - 120 };
-            bytes.push(disp as u8);
-        } else {
-            bytes.push(0xC0 | (reg << 3) | rng.below(8) as u8);
-        }
+        simd_operand(rng, &mut bytes);
         bytes.push(rng.byte());
         let Ok(inst) = decode(&bytes, CODE) else { continue };
         let Op::Mmx(op) = inst.op else { continue };
-        // 命令の後の FXSAVE は EBX を使うので、EBX を書く命令は除く。ESP は実 CPU の側では試験の仕組みのスタックを
-        // 指すので、読み書きする命令も除く。
         let written = match op {
             Mmx::MoveFromMm { dst: Place::Reg(dst), .. } | Mmx::MoveMask { dst, .. } | Mmx::ExtractWord { dst, .. } => Some(dst.reg),
             _ => None,
         };
-        if matches!(written, Some(Reg::Ebx | Reg::Esp)) || format!("{op:?}").contains("Esp") {
+        if !keeps_harness_registers(written, &format!("{op:?}")) {
             continue;
         }
         bytes.truncate(usize::from(inst.len));
@@ -113,10 +103,7 @@ fn instruction(rng: &mut Rng) -> (Vec<u8>, Mmx) {
 fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
     let mut rng = Rng(sake_harness::Rng::new(seed));
     let (bytes, op) = instruction(&mut rng);
-    let scratch_at = native.scratch_addr();
-    let ebx = scratch_at + (PAGE as u32) / 2;
-    let (mut regs, flags) = state_regs(&mut rng, ebx);
-    regs[7] = scratch_at + 3072 + rng.below(512);
+    let (regs, flags, scratch_at) = simd_regs(&mut rng, native);
 
     let mut fpu = Fpu::INIT;
     // x87 の例外の隠しは全て (`unmask` なら無作為)。立てておく例外のフラグは無作為 (隠していないものが立てば #MF が待つ)。
@@ -167,13 +154,9 @@ fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
         Err(exit) => return Err(format!("{bytes:02x?} {op:?}: {exit:?}")),
     };
 
-    // 実 CPU: FXRSTOR [ebx + IMAGE]、命令、FXSAVE [ebx + IMAGE]。
-    let program = around_image(&[0x0F, 0xAE, 0x8B], &bytes, &[0x0F, 0xAE, 0x83]);
-    native.scratch().copy_from_slice(&memory);
-    let mut state = State { regs, flags: u64::from(flags | 2) };
     // SAFETY: 命令は MMX の命令一つで、メモリのオペランドは EBX ± 128 か EDI (scratch のページの中) だけ。揃っていない番地 (#GP)
-    // の命令は上で除いた。#MF・#XM は命令を飛ばして FXSAVE (待たない命令) から続ける。分岐もしない。
-    let native_trapped = unsafe { native.run_catching(&program, 7 + bytes.len(), &mut state) };
+    // の命令は上で除いた。分岐もしない。
+    let (native_trapped, state) = unsafe { run_between_fx(native, &memory, &bytes, regs, flags) };
     let what = format!("{bytes:02x?} {op:?} (FCW {:#x} FSW {:#x} MXCSR {:#x})", fpu.control(), fpu.status(), sse.mxcsr());
     if trapped != native_trapped {
         return Err(format!("例外 参照 {trapped}、実 CPU {native_trapped} {what}"));
@@ -185,43 +168,18 @@ fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
         let start = at & !15;
         return Err(format!("像 +{at:#x} 参照 {:02x?}、実 CPU {:02x?} 前 {:02x?} {what}", &got[start..start + 16], &saved[start..start + 16], &image[start..start + 16]));
     }
-    for (reg, expected) in Reg::ALL.into_iter().zip(state.regs) {
-        if reg != Reg::Esp && cpu.reg(reg) != expected {
-            return Err(format!("{reg:?} 参照 {:#x}、実 CPU {expected:#x} {what}", cpu.reg(reg)));
-        }
-    }
-    if cpu.flags.bits() & Flags::STATUS != state.flags as u32 & Flags::STATUS {
-        return Err(format!("フラグ 参照 {:#x}、実 CPU {:#x} {what}", cpu.flags.bits() & Flags::STATUS, state.flags as u32 & Flags::STATUS));
-    }
-    let mut expected_memory = native.scratch().to_vec();
-    expected_memory[image_at..image_at + FX_BYTES].copy_from_slice(&memory[image_at..image_at + FX_BYTES]);
-    if model.scratch != expected_memory {
-        let at = model.scratch.iter().zip(&expected_memory).position(|(a, b)| a != b).unwrap_or(0);
-        return Err(format!("メモリ +{at:#x} 参照 {:02x?}、実 CPU {:02x?} {what}", &model.scratch[at..(at + 16).min(PAGE)], &expected_memory[at..(at + 16).min(PAGE)]));
-    }
-    Ok(())
-}
-
-fn all(unmask: bool) {
-    let mut native = Native::new();
-    let mut failures = Vec::new();
-    for seed in 0..CASES {
-        if let Err(failure) = check(seed, &mut native, unmask) {
-            failures.push(failure);
-        }
-    }
-    assert!(failures.is_empty(), "{} 件違う\n{}", failures.len(), failures.iter().take(16).cloned().collect::<Vec<_>>().join("\n"));
+    compare_rest(&cpu, &model, &state, native.scratch(), &memory, image_at, &what)
 }
 
 #[test]
 fn mmx_instructions_match_the_cpu() {
-    all(false);
+    all(check, CASES, false);
 }
 
 /// 待っている隠していない x87 の例外では MMX の命令は始まらず (#MF)、変換の隠していない例外 (#XM) では MXCSR のフラグだけが立つ。
 #[test]
 fn mmx_unmasked_exceptions_match_the_cpu() {
-    all(true);
+    all(check, CASES, true);
 }
 
 /// 接頭辞 (無し・66・F3・F2)・MMX に関わる番号・ModRM (reg の欄の全てと、レジスタの形の r/m 0・7、メモリの形 `[ebx + disp8]`) の組で、参照実行器の解読が `Invalid` (#UD) になることと、実 CPU が
@@ -259,14 +217,10 @@ fn mmx_encodings_raise_invalid_opcode_like_the_real_cpu() {
     assert!(mismatches.is_empty(), "#UD が実機と違う ({} 件): {:?}", mismatches.len(), &mismatches[..mismatches.len().min(40)]);
 }
 
-/// 試験を動かす CPU が Intel のものか。
-fn intel() -> bool {
-    let leaf = std::arch::x86_64::__cpuid(0);
-    [leaf.ebx, leaf.edx, leaf.ecx] == [u32::from_le_bytes(*b"Genu"), u32::from_le_bytes(*b"ineI"), u32::from_le_bytes(*b"ntel")]
+thread_local! {
+    /// 子のプロセスの SIGSEGV の受け手が、信号の枠の x87・SSE の像 (FXSAVE の形) を書く共有のページ (子は fork の後の一つのスレッド)。
+    static FAULT_IMAGE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
-
-/// 子のプロセスの SIGSEGV の受け手が、信号の枠の x87・SSE の像 (FXSAVE の形) を書く共有のページ。
-static FAULT_IMAGE: std::sync::atomic::AtomicPtr<u8> = std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
 
 /// SIGSEGV を受けたら、信号の枠の FXSAVE の像を共有のページへ写して終わる。
 extern "C" fn save_fault_image(_: libc::c_int, _: *mut libc::siginfo_t, context: *mut libc::c_void) {
@@ -275,7 +229,7 @@ extern "C" fn save_fault_image(_: libc::c_int, _: *mut libc::siginfo_t, context:
     // 写す先は親が fork の前に作った共有の一ページ。
     unsafe {
         let from = (*context).uc_mcontext.fpregs.cast::<u8>();
-        std::ptr::copy_nonoverlapping(from, FAULT_IMAGE.load(std::sync::atomic::Ordering::Relaxed), FX_BYTES);
+        std::ptr::copy_nonoverlapping(from, FAULT_IMAGE.get() as *mut u8, FX_BYTES);
         libc::_exit(0);
     }
 }
@@ -295,7 +249,7 @@ fn native_fault_image(native: &mut Native, bytes: &[u8], image: &[u8; FX_BYTES])
         let child = libc::fork();
         assert!(child >= 0, "fork できない");
         if child == 0 {
-            FAULT_IMAGE.store(shared, std::sync::atomic::Ordering::Relaxed);
+            FAULT_IMAGE.set(shared as usize);
             let mut action: libc::sigaction = std::mem::zeroed();
             action.sa_sigaction = save_fault_image as *const () as usize;
             action.sa_flags = libc::SA_SIGINFO;

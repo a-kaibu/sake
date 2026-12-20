@@ -237,7 +237,11 @@ impl Lanewise {
     /// MMX の形に無いことは使い手が調べる)。
     ///
     /// # 契約
+    /// - 拒む: なし
     /// - 後: 0x60 から 0x6D、0x74 から 0x76、0xD1 から 0xD5、0xD8 から 0xEF (0xE6・0xE7 を除く)、0xF1 から 0xF6、0xF8 から 0xFE なら `Some`、他は `None` @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: 番号は全てのバイトを受け付け (欄ごとの演算でなければ `None`)、戻り値は命令の意味
+    #[flux_rs::spec(fn(u8) -> Option<Lanewise>)]
     pub(super) const fn of(opcode: u8) -> Option<Lanewise> {
         use Lanewise::{Bits as B, Int as I, Mix as M, Shift as S};
         Some(match opcode {

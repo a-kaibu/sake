@@ -11,20 +11,10 @@ use crate::inst::Trap;
 use crate::state::{RegBits, Width};
 
 use super::arith::first;
+use crate::f80::low;
 use super::lanes::{Span, bits, int, lane, lanewise, mix, move_mask, narrow_to, shift, shuffle, with_lane};
 use super::moves::masked;
 use crate::exec::{Bus, Ctx, Done, Exit, Store, StoreFault, address_of};
-
-/// 128 ビットの値の下の 64 ビット。
-///
-/// # 契約
-/// - 後: `value` の下位 64 ビット
-///
-/// 篩型で絞らない: 値は生のビットの並び
-#[flux_rs::spec(fn(u128) -> u64)]
-fn low(value: u128) -> u64 {
-    u64::try_from(narrow_to(Span::Mm, value)).unwrap_or(0)
-}
 
 /// MMX の命令のメモリへの書き込み `store` (書けなかったときに x87 の状態に残る変化 `fault`)。
 ///
@@ -116,7 +106,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Ok(self.write_mm(mm, u64::from(value)))
             }
             Mmx::MoveFromMm { dst, mm } => {
-                let value = u32::try_from(self.old.fpu.mm(mm) & 0xFFFF_FFFF).unwrap_or(0);
+                let value = crate::alu::low32(self.old.fpu.mm(mm));
                 Ok(stored(self.write(Width::W32, dst, value), StoreFault::Top))
             }
             Mmx::Move { way: Way::Load, mm, other } => {
@@ -160,7 +150,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Mmx::ExtractWord { dst, src, index } => {
                 let value = lane(u128::from(self.old.fpu.mm(src)), Lane::W, u32::from(index & 3));
-                self.next.set_part(dst, u32::try_from(value).unwrap_or(0));
+                self.next.set_part(dst, crate::alu::low32(value));
                 Ok(Done::NOTHING)
             }
             Mmx::InsertWord { dst, src, index } => {

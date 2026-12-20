@@ -488,4 +488,37 @@ fn mmx_waits_raise_the_pending_float_error() {
         }
     }
 }
+
+/// MMX の命令の fault の後の x87 の状態 (Intel の実機で測った規則。checks/x86-oracle の mmx_faults_keep_the_measured_transition):
+/// 読む命令は命令の前のまま、MOVD m32, mm・MOVQ m64, mm・MOVNTQ は TOP だけを 0 にし、MASKMOVQ は MMX の状態へ移る。
+/// 汎用レジスタ・メモリはどれも変えない。
+#[test]
+fn mmx_store_faults_keep_the_measured_transition() {
+    use sake_cpu::f80::F80;
+    // (命令, 後の x87 の状態): MOVQ mm1, [edi]・MOVQ [edi], mm1・MOVD [edi], mm2・MOVNTQ [edi], mm3・MASKMOVQ mm1, mm6 (R6 の全てのバイトを選ぶ)。
+    let cases: [(&[u8], u8); 5] = [(&[0x0F, 0x6F, 0x0F], 0), (&[0x0F, 0x7F, 0x0F], 1), (&[0x0F, 0x7E, 0x17], 1), (&[0x0F, 0xE7, 0x1F], 1), (&[0x0F, 0xF7, 0xCE], 2)];
+    for (code, after) in cases {
+        let mut ram = Ram::new(code);
+        let mut cpu = fresh();
+        // 読む命令は読めない番地、書く命令は読み出しだけの番地。
+        cpu.set_reg(Reg::Edi, if after == 0 { END } else { READ_ONLY });
+        cpu.fpu.push(F80::ONE);
+        cpu.fpu.push(F80 { significand: u64::MAX, sign_exponent: 0xFFFF });
+        let before = cpu;
+        let stores = ram.stores;
+        assert!(matches!(step(&mut cpu, &mut ram), Err(Exit::Fault(_))), "{code:02x?}");
+        assert_eq!((cpu.regs, ram.stores), (before.regs, stores), "{code:02x?}");
+        let mut expected = before.fpu;
+        match after {
+            0 => {}
+            1 => {
+                expected.set_status(expected.status() & !0x3800);
+            }
+            _ => {
+                let _ = expected.enter_mmx();
+            }
+        }
+        assert_eq!(cpu.fpu, expected, "{code:02x?}");
+    }
+}
 }
