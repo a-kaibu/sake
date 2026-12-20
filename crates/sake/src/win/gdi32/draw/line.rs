@@ -10,9 +10,9 @@ use crate::win::gdi32::Gdi;
 /// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
 ///
 /// # 契約
-/// - 拒む: 破線 (1 から 4 と 8) か太いペンか幾何のペン、色表が空の 8 ビット以下の DIB なら `End`
-/// - 後: 枠の色 (PS_NULL なら `None`、PS_INSIDEFRAME は実線の色)
-pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState) -> Result<Option<u32>, End> {
+/// - 拒む: `dash_is_solid` でなければ破線 (1 から 4 と 8)、太いペンか幾何のペン、色表が空の 8 ビット以下の DIB なら `End`
+/// - 後: 枠の色 (PS_NULL なら `None`、PS_INSIDEFRAME は実線の色)。`dash_is_solid` なら破線も実線の色
+pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, dc: &DcState, dash_is_solid: bool) -> Result<Option<u32>, End> {
     let pen = pen_draw(ctx, api, pixels, dc)?;
     if pen.style == 5 {
         return Ok(None);
@@ -23,7 +23,7 @@ pub(super) fn pen_frame(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixe
     if pen.style & 0x0001_0000 != 0 {
         return Err(unsupported(api, Gdi32Case::GeometricPen));
     }
-    if pen.style != 0 && pen.style != 6 {
+    if !dash_is_solid && pen.style != 0 && pen.style != 6 {
         return Err(unsupported(api, Gdi32Case::DashedPenFrame));
     }
     Ok(Some(pen.color))

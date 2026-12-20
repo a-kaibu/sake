@@ -218,7 +218,7 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     let target = draw_target(ctx, API, dc)?;
     // 頂点を読んで装置の座標にする。
     let verts = read_points(ctx, API, &target, points, count)?;
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc, false)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
@@ -269,7 +269,7 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         loops.push(all.iter().skip(at).take(len).copied().collect());
         at = at.saturating_add(len);
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc, false)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let winding = target.dc.attributes.polyfill == 2;
     let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;

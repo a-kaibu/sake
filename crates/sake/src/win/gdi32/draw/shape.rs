@@ -32,7 +32,7 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
         draw_insideframe_rectangle(ctx, API, &target, Area { left: l, top: t, right: r, bottom: b }, &pen, width)?;
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc, false)?;
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(ctx, &target.dc)?;
@@ -55,8 +55,8 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
 
 /// Arc・Chord・Pie の共通の描画。kind は 0 が弧だけ、1 が弦、2 が中心への扇。
 /// # 契約
-/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
-/// - 後: 弧・弦・扇を描いて TRUE。NULL の DC なら FALSE @test(sake::guests gdiarc::the_default_host_matches_windows)
+/// - 拒む: DC でない、太いペン、帯を読み書きできなければ `End`
+/// - 後: 破線のペンは実線として、弧・弦・扇を描いて TRUE。NULL の DC なら FALSE @test(sake::guests gdiarc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 9], kind: u32) -> Result<Reply, End> {
@@ -72,7 +72,7 @@ pub(super) fn draw_arc_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, args
     if r <= l || b <= t {
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, api, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, api, &target.pixels, &target.dc, true)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let (arc_start, arc_end) = if target.dc.attributes.arc_direction == 2 { ((xe, ye), (xs, ys)) } else { ((xs, ys), (xe, ye)) };
     let mut geometry = arc::arc_geometry(api, l, t, r, b, arc_start, arc_end)?;
@@ -115,8 +115,8 @@ pub(in crate::win::gdi32) fn arc(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, rig
 /// 通常の LineTo と反対側へ丸める。位置は終点の交わりを切り捨てた整数 (guest/gdiarc.golden)。
 ///
 /// # 契約
-/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
-/// - 後: 線と弧を引いて位置を終点にして TRUE。NULL の DC なら FALSE
+/// - 拒む: DC でない、太いペン、帯を読み書きできなければ `End`
+/// - 後: 破線のペンは実線として、線と弧を引いて位置を終点にして TRUE。NULL の DC なら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -137,7 +137,7 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
     if target0.dc.attributes.arc_direction == 2 {
         geometry.flattened.reverse();
     }
-    if let Some(color) = pen_frame(ctx, API, &target0.pixels, &target0.dc)? {
+    if let Some(color) = pen_frame(ctx, API, &target0.pixels, &target0.dc, true)? {
         let pos = target0.dc.attributes.position;
         let (px, py) = target0.dc.device(pos[0], pos[1]);
         let mut line = vec![(px.saturating_mul(16), py.saturating_mul(16))];
@@ -160,8 +160,8 @@ pub(in crate::win::gdi32) fn arc_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, 
 /// GDI の Chord: 楕円の弧と弦で囲んだ中を塗り、輪郭をペンで引く。
 ///
 /// # 契約
-/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
-/// - 後: 測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
+/// - 拒む: DC でない、太いペン、帯を読み書きできなければ `End`
+/// - 後: 破線のペンは実線として、測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::gdi32) fn chord(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -171,8 +171,8 @@ pub(in crate::win::gdi32) fn chord(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, r
 /// GDI の Pie: 楕円の弧と中心への線で囲んだ中を塗り、輪郭をペンで引く。
 ///
 /// # 契約
-/// - 拒む: DC でない、実線でないか太いペン、帯を読み書きできなければ `End`
-/// - 後: 測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
+/// - 拒む: DC でない、太いペン、帯を読み書きできなければ `End`
+/// - 後: 破線のペンは実線として、測った規則で塗って輪郭を引き TRUE。NULL の DC なら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::gdi32) fn pie(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom, sx, sy, ex, ey): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -498,7 +498,7 @@ pub(in crate::win::gdi32) fn ellipse(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top,
     if width <= 0 || height <= 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc, false)?;
     let brush = selected_brush(ctx, &target.dc)?;
     if frame.is_none() {
         if matches!(brush, Brush::Hollow) {
@@ -546,7 +546,7 @@ pub(in crate::win::gdi32) fn round_rect(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, t
     if r <= l || b <= t {
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc)?;
+    let frame = pen_frame(ctx, API, &target.pixels, &target.dc, false)?;
     let brush = selected_brush(ctx, &target.dc)?;
     let line = arc::roundrect_geometry(API, l, t, r, b, (corner_w.cast_signed(), corner_h.cast_signed()))?;
     let mut outline = line;

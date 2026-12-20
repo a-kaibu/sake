@@ -34,29 +34,29 @@ verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.
 [[api]]
 module = "gdi32"
 name = "Arc"
-contract = "楕円の弧をペンで引く。径の方向は win32k と同じ単精度の逆正接表で象限へ分け、円の 3 次ベジェを 28.4 固定小数点へ写して hybrid forward differencing で平坦化し、grid intersect quantization の化粧線でなぞる。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+contract = "楕円の弧をペンで引く。径の方向は win32k と同じ単精度の逆正接表で象限へ分け、円の 3 次ベジェを 28.4 固定小数点へ写して hybrid forward differencing で平坦化し、grid intersect quantization の化粧線でなぞる。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。破線のペンは実線として引く。"
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiarc.golden: arc, arc.small, null.arc"]
 
 [[api]]
 module = "gdi32"
 name = "ArcTo"
-contract = "楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で走査する。接続線も弧の固定小数点の始点へ grid intersect quantization で引き、最後の位置は弧の終点を画素へ丸めたもの。同じ始点と終点なら楕円全体を描く。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+contract = "楕円の弧をペンで引き、現在の位置から弧の始点へ線を引いて、位置を弧の終点にする。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で走査する。接続線も弧の固定小数点の始点へ grid intersect quantization で引き、最後の位置は弧の終点を画素へ丸めたもの。同じ始点と終点なら楕円全体を描く。DC が NULL なら FALSE。破線のペンは実線として引く。"
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3, arcto.k3.pos, arcto.sweep.0x00000000, arcto.sweep.0x00000001, arcto.sweep.0x00000002, arcto.sweep.0x00000003, arcto.sweep.0x00000004, arcto.sweep.0x00000005, arcto.sweep.0x00000006, arcto.sweep.0x00000007, arcto.same, arcto.same.pos, arcto.corner, arcto.corner.pos, null.arcto"]
 
 [[api]]
 module = "gdi32"
 name = "Chord"
-contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。破線のペンは実線として引く。"
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiarc.golden: chord, null.chord"]
 
 [[api]]
 module = "gdi32"
 name = "Pie"
-contract = "楕円の弧と中心への半径で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+contract = "楕円の弧と中心への半径で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。破線のペンは実線として引く。"
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiarc.golden: pie, null.pie"]
 
 [[api]]
