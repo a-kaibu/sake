@@ -43,24 +43,41 @@ impl Windows {
     /// - 失敗: 何も変えない
     fn kind_matches(&self, interface: usize, ddraw_kind: Option<&ddraw::Kind>) -> bool {
         use crate::win::ddraw::Kind;
-        let interface_name = ole32::com::INTERFACES[interface].name;
-        match ddraw_kind {
-            Some(kind) => {
-                let device_family = matches!(kind, Kind::Device(_) | Kind::Legacy { .. } | Kind::LegacyVersioned { .. });
-                match interface_name {
-                    "IDirectDrawSurface7" | "IDirectDrawSurface" => matches!(kind, Kind::Surface(_)),
-                    "IDirectDrawPalette" => matches!(kind, Kind::Palette(_)),
-                    "IDirectDrawClipper" => matches!(kind, Kind::Clipper(_)),
-                    "IDirect3DDevice7" => matches!(kind, Kind::Device7(_)),
-                    "IDirect3DVertexBuffer7" => matches!(kind, Kind::VertexBuffer7(_)),
-                    "IDirect3D7" => matches!(kind, Kind::D3d7 { .. }),
-                    _ => device_family,
-                }
-            }
-            None => {
-                // DirectSound のオブジェクト — DirectSound のインターフェイスだけ通す
-                matches!(ole32::com::INTERFACES[interface].module, api::Dll::Dsound)
-            }
+        /// DirectDraw のオブジェクトの族 — 種類の判別を一度にまとめる (docs/flux.md)。
+        enum Family {
+            Surface,
+            Palette,
+            Clipper,
+            Device7,
+            VertexBuffer7,
+            D3d7,
+            Device,
+        }
+        let Some(iface) = ole32::com::INTERFACES.get(interface) else {
+            return false;
+        };
+        let interface_name = iface.name;
+        let Some(kind) = ddraw_kind else {
+            // DirectSound のオブジェクト — DirectSound のインターフェイスだけ通す
+            return matches!(iface.module, api::Dll::Dsound);
+        };
+        let family = match kind {
+            Kind::Surface(_) => Family::Surface,
+            Kind::Palette(_) => Family::Palette,
+            Kind::Clipper(_) => Family::Clipper,
+            Kind::Device7(_) => Family::Device7,
+            Kind::VertexBuffer7(_) => Family::VertexBuffer7,
+            Kind::D3d7 { .. } => Family::D3d7,
+            Kind::Device(_) | Kind::Legacy { .. } | Kind::LegacyVersioned { .. } => Family::Device,
+        };
+        match interface_name {
+            "IDirectDrawSurface7" | "IDirectDrawSurface" => matches!(family, Family::Surface),
+            "IDirectDrawPalette" => matches!(family, Family::Palette),
+            "IDirectDrawClipper" => matches!(family, Family::Clipper),
+            "IDirect3DDevice7" => matches!(family, Family::Device7),
+            "IDirect3DVertexBuffer7" => matches!(family, Family::VertexBuffer7),
+            "IDirect3D7" => matches!(family, Family::D3d7),
+            _ => matches!(family, Family::Device),
         }
     }
 
@@ -161,9 +178,10 @@ impl Windows {
         if let Some((interface, slot)) = com_method
             && slot > 2
             && count > 0
+            && let Some(iface) = ole32::com::INTERFACES.get(interface)
             // ole32・oleaut32 の実装は検証しない — 実機はオブジェクトのメモリを直接読み、
             // 登録の無い this は access violation となる (membad プローブの istream.null/zeros)。
-            && !matches!(ole32::com::INTERFACES[interface].module, api::Dll::Ole32 | api::Dll::Oleaut32)
+            && !matches!(iface.module, api::Dll::Ole32 | api::Dll::Oleaut32)
         {
             let this = words.get(1).copied().unwrap_or(0);
             // 照合は DLL ごとではなく COM の全域 — DirectSound のオブジェクトを
@@ -175,9 +193,9 @@ impl Windows {
             // 本体の欄を辿って潰れる (membad プローブの comkind.islost_dd/ds・getdm_surf) — 通す。
             // BltFast は this を確かめずに内部を読むので、登録の無い this も通して潰す
             // (comsurf.s07_null)。他の方法は測っていないので拒む。
-            let surface_interface = matches!(ole32::com::INTERFACES[interface].name, "IDirectDrawSurface7" | "IDirectDrawSurface");
+            let surface_interface = matches!(iface.name, "IDirectDrawSurface7" | "IDirectDrawSurface");
             let pass_garbage = (surface_interface && matches!(slot, 7 | 24))
-                || (ole32::com::INTERFACES[interface].name == "IDirectDraw7" && slot == 12);
+                || (iface.name == "IDirectDraw7" && slot == 12);
             let pass_unknown = surface_interface && slot == 7;
             let known = ddraw_kind.is_some() || in_dsound;
             const E_INVALIDARG: u32 = 0x8007_0057;

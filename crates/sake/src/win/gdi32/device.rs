@@ -197,10 +197,10 @@ pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<R
 pub(super) fn mono_brush(color: Rgb) -> [Rgb; 64] {
     let lum = (77 * u32::from(color.red) + 151 * u32::from(color.green) + 28 * u32::from(color.blue)) / 256;
     let mut cells = [BLACK; 64];
-    for (y, row) in BAYER.iter().enumerate() {
-        for (x, threshold) in row.iter().enumerate() {
+    for (crow, row) in cells.chunks_exact_mut(8).zip(BAYER.iter()) {
+        for (cell, threshold) in crow.iter_mut().zip(row.iter()) {
             if lum >= 4 * u32::from(*threshold) + 3 {
-                cells[y * 8 + x] = WHITE;
+                *cell = WHITE;
             }
         }
     }
