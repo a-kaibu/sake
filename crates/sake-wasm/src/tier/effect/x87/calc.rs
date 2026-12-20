@@ -18,6 +18,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 浮動小数点数は 0 か正規化数でなければ `before` で Interpret で抜け、64 ビットの整数は ±2^53 の外なら抜け、値を新しい局所変数へ置いてその局所変数を返す命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Operand, [Value; 2], Option<Step>, u32) -> u32)]
     pub(super) fn x87_memory(&mut self, operand: Operand, src: [Value; 2], before: Option<Step>, step: u32) -> u32 {
         let l = self.x87.locals;
         let (word, wide) = (l.tmp[1], l.wide[0]);
@@ -110,6 +113,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: local = 0 の i32 を積む命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     pub(super) fn x87_is_zero(&mut self, local: u32) {
         self.op(Instruction::LocalGet(local));
         self.op(Instruction::F64Const(0.0.into()));
@@ -121,6 +127,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 条件が成り立たなければ `before` で Interpret で抜ける命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, ZeroFrom, Option<Step>, u32) -> ())]
     fn x87_guard(&mut self, r: u32, zero: ZeroFrom, before: Option<Step>, step: u32) {
         self.op(Instruction::LocalGet(r));
         self.op(Instruction::I64ReinterpretF64);
@@ -154,6 +163,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: arith_ok を確かめ、f64 で計算し、番人 (足し算・引き算は 0 なら正確、掛け算はどちらかが 0、割り算は割られる数が 0 のときだけ 0 が正確) が外れれば抜ける命令を足す。C1 は遅延した演算 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self, next.c1
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Arith, u32, u32, &mut Track, Option<Step>, u32) -> u32)]
     pub(super) fn x87_arith(&mut self, op: Arith, a: u32, b: u32, next: &mut Track, before: Option<Step>, step: u32) -> u32 {
         self.x87_mode(Mode::Arith, before, step);
         let (lazy, first, second) = ordered(op, a, b);
@@ -178,6 +190,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: FCHS・FABS は符号を変え (C1 = 0)、FSQRT は arith_ok を確かめて番人 (0 は正確) で、FRNDINT は pe を確かめて RC で丸める (C1 は遅延) 命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self, next.c1
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Unary, u32, &mut Track, Option<Step>, u32) -> u32)]
     pub(super) fn x87_unary(&mut self, unary: Unary, a: u32, next: &mut Track, before: Option<Step>, step: u32) -> u32 {
         let value = self.x87_fresh();
         match unary {
@@ -209,6 +224,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: a compare b の i32 を積む命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Option<u32>, Instruction) -> ())]
     pub(super) fn x87_compare(&mut self, a: u32, b: Option<u32>, compare: Instruction<'static>) {
         self.op(Instruction::LocalGet(a));
         match b {
@@ -223,6 +241,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: sw の C3・C2・C0 を、小さいなら C0、等しいなら C3、大きいなら 0 にする命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Option<u32>) -> ())]
     pub(super) fn x87_condition(&mut self, a: u32, b: Option<u32>) {
         let sw = self.x87.locals.sw;
         self.op(Instruction::LocalGet(sw));
@@ -271,6 +292,9 @@ impl Tier<'_> {
     /// - 拒む: `old` の C1 が遅延した演算なら、必ず `before` で Interpret で抜けて後の x87 の命令を作らずに偽
     /// - 後: 周の入口の C1 が遅延していれば抜ける命令と、sw (C1 = 0 と分かっていれば C1 を落とす) に (TOP + off) mod 8 を 11 ずらして足した値を積む命令を足して真 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, &Track, Option<Step>, u32) -> bool)]
     pub(super) fn x87_status_word(&mut self, old: &Track, before: Option<Step>, step: u32) -> bool {
         let l = self.x87.locals;
         match old.c1 {
@@ -306,6 +330,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 新しい制御語 (値 & 0x1F3F | 0x40) が PM を隠し、sw の例外が新しい制御語で全て隠れていれば cw を変えて arith_ok・single_ok を作り直し (周の中の確かめをやり直す)、でなければ `before` で Interpret で抜ける命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, [Value; 2], Option<Step>, u32) -> ())]
     pub(super) fn x87_load_control(&mut self, src: [Value; 2], before: Option<Step>, step: u32) {
         let l = self.x87.locals;
         let word = l.tmp[1];

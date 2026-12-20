@@ -28,6 +28,9 @@ impl Ring {
     /// # 契約
     /// - 後: 容量 `capacity` バイト、無音のバイト `silence` の空の列 (数えた量は 0) @test(the_ring_is_a_bounded_queue)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 容量はどの値でも (確保するだけ)
+    #[flux_rs::spec(fn(usize, u8) -> Ring)]
     pub fn new(capacity: usize, silence: u8) -> Ring {
         Ring { bytes: vec![0; capacity].into_boxed_slice(), read: 0, len: 0, silence, underrun: 0, dropped: 0 }
     }
@@ -37,6 +40,9 @@ impl Ring {
     /// # 契約
     /// - 後: 容量 @test(the_ring_is_a_bounded_queue)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 容量はどの値でも (欄を返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub fn capacity(&self) -> usize {
         self.bytes.len()
     }
@@ -46,6 +52,9 @@ impl Ring {
     /// # 契約
     /// - 後: 入っているバイト数 (容量以下) @test(the_ring_is_a_bounded_queue)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 長さは容量以下だが欄の不変条件は型に出せない (new から push・pull の変形を辿るので絞らない)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub const fn len(&self) -> usize {
         self.len
     }
@@ -64,6 +73,9 @@ impl Ring {
     /// # 契約
     /// - 後: 無音で埋めたバイト数の合計 @test(the_ring_is_a_bounded_queue)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn underrun(&self) -> u64 {
         self.underrun
     }
@@ -73,6 +85,9 @@ impl Ring {
     /// # 契約
     /// - 後: 溢れて捨てたバイト数の合計 @test(the_ring_is_a_bounded_queue)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub const fn dropped(&self) -> u64 {
         self.dropped
     }
@@ -82,6 +97,9 @@ impl Ring {
     /// # 契約
     /// - 後: 空きに収まる分だけ末尾へ積み、残りは捨てて数え、積んだバイト数を返す @test(the_ring_is_a_bounded_queue)
     /// - 変える: self.bytes, self.dropped, self.len
+    ///
+    /// 積んだバイト数は `data` の長さ以下 (空きがなければもっと少ない)
+    #[flux_rs::spec(fn(&mut Self, data: &[u8][@n]) -> usize{v: v <= n})]
     pub fn push(&mut self, data: &[u8]) -> usize {
         let room = self.capacity().saturating_sub(self.len);
         let taken = data.len().min(room);
@@ -102,6 +120,9 @@ impl Ring {
     /// # 契約
     /// - 後: 先頭から `out` を埋め、足りない分は無音にして数える。確保しない @test(pulling_does_not_allocate)
     /// - 変える: out, self.len, self.read, self.underrun
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut [u8]))]
     pub fn pull(&mut self, out: &mut [u8]) {
         let capacity = self.capacity();
         let mut missing = 0usize;

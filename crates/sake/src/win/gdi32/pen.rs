@@ -56,6 +56,9 @@ impl Pen {
     /// - 拒む: 測っていない線の種類 (0 から 9 と PS_GEOMETRIC の印の他) なら `None`
     /// - 後: 線の種類 7 から 9 と PS_GEOMETRIC の印は PS_SOLID、太さは絶対値、PS_NULL の色は 0 のペン @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32, i32, u32) -> Option<Pen>)]
     pub const fn made(style: u32, width: i32, color: u32) -> Option<Self> {
         let kind = style & !PS_GEOMETRIC;
         if kind > MEASURED_STYLE {
@@ -71,6 +74,9 @@ impl Pen {
     /// # 契約
     /// - 後: LOGPEN の 16 バイト @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+    #[flux_rs::spec(fn(Self) -> [u8; 16])]
     pub fn logpen(self) -> [u8; 16] {
         let mut bytes = [0u8; 16];
         for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color]) {
@@ -86,6 +92,9 @@ impl Pen {
     /// # 契約
     /// - 後: EXTLOGPEN の最初の 24 バイト @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+    #[flux_rs::spec(fn(Self) -> [u8; 24])]
     pub fn extlogpen(self) -> [u8; 24] {
         let mut bytes = [0u8; 24];
         for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color, 0, 0]) {
@@ -102,6 +111,9 @@ impl Pen {
 /// - 後: 測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, i32, u32) -> Result<Reply, End>)]
 fn make(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, style: u32, width: i32, color: u32) -> Result<Reply, End> {
     let pen = Pen::made(style, width, color).ok_or(unsupported(api, Gdi32Case::UnmeasuredLineStyle))?;
     insert_pen(ctx, pen)
@@ -124,6 +136,9 @@ fn insert_pen(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen) -> Result<Reply, End> {
 /// - 後: 測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, color): (u32, u32, u32)) -> Result<Reply, End> {
     make(ctx, "CreatePen", style, width.cast_signed(), color)
 }
@@ -133,6 +148,9 @@ fn create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, color): (u32, u32, u32)
 /// - 後: 読めない LOGPEN は access violation。他は線の種類・太さの x・色から測った規則のペンを作り、ハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     let bytes = match abi::read_value::<[u8; 16]>(ctx.core().process, ctx.env(), Va::new(logical)).or_raise(at)? {
@@ -153,6 +171,9 @@ fn create_pen_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (u32,)) -> Result
 /// - 後: 化粧で種類や太さの合わないものは NULL と ERROR_INVALID_PARAMETER。他はペンを作ってハンドルを返す (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count, user_style): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "ExtCreatePen";
@@ -185,6 +206,9 @@ fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count,
 /// - 後: 出力先が NULL なら 16。大きさが 16 より小さければ何も書かずに 0。他は LOGPEN の 16 バイトを書いて 16 (最後のエラーは変えない) @test(the_stock_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Pen, u32, u32) -> Result<Reply, End>)]
 pub(super) fn pen_object(ctx: &mut Ctx<'_, '_, Gdi>, pen: Pen, size: u32, out: u32) -> Result<Reply, End> {
     if pen.ext {
         // ExtCreatePen のペン (PS_NULL 以外): EXTLOGPEN。16 バイト (LOGPEN) では 0、24 バイトなら書いて 24。

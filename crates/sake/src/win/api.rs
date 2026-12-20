@@ -100,6 +100,9 @@ impl Dll {
     /// # 契約
     /// - 後: その DLL の表の全て @test(every_api_is_found_where_the_tables_put_it)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない (決まった表を返すだけ)
+    #[flux_rs::spec(fn(Self) -> &[&[Api]])]
     pub fn tables(self) -> &'static [&'static [Api]] {
         match self {
             Dll::Advapi32 => &super::advapi32::TABLES,
@@ -286,6 +289,9 @@ pub(crate) fn unsupported(api: &'static str, case: impl Into<Case>) -> End {
 /// - 後: `index * 4` からの 4 バイトの i32。4 バイト無ければ 0 @test(sake::guests gdirect::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない @test(sake::guests gdirect::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (届かなければ 0 — パニックしない)
+#[flux_rs::spec(fn(&[u8], usize) -> i32)]
 pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
     let at = index.saturating_mul(4);
     bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes)
@@ -299,6 +305,9 @@ pub(crate) fn le_i32_at(bytes: &[u8], index: usize) -> i32 {
 /// - 後: [左, 上, 右, 下]。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests gdirect::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(ProcessId, &mut Env, At, u32) -> Result<Result<[i32; 4], Reply>, End>)]
 pub(crate) fn read_rect_16(process: ProcessId, env: &mut Env<'_>, at: At, addr: u32) -> Result<Result<[i32; 4], Reply>, End> {
     let bytes = match abi::read_value::<[u8; 16]>(process, env, Va::new(addr)).or_raise(at)? {
         Ok(bytes) => bytes,
@@ -319,6 +328,9 @@ pub(super) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 /// - 拒む: 現在のプロセスかスレッドの疑似ハンドルなら `End`
 /// - 後: 疑似ハンドルでない
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(&str, u32) -> Result<(), End>)]
 pub(super) fn pseudo(api: &'static str, value: u32) -> Result<(), End> {
     if value == CURRENT_PROCESS || value == CURRENT_THREAD {
         return Err(unsupported(api, CoreCase::PseudoHandle));

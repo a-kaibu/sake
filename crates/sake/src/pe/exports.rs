@@ -47,6 +47,9 @@ impl Exports {
     /// - 拒む: 序数が基底より小さい、表の外、または項目が空なら `None`
     /// - 後: 序数 `ordinal` の export @test(exports_are_read_by_name_ordinal_and_forward)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<&Export>)]
     pub fn by_ordinal(&self, ordinal: u32) -> Option<&Export> {
         let index = ordinal.checked_sub(self.base)?;
         self.entries.get(host_len(index))?.as_ref()
@@ -59,6 +62,9 @@ impl Exports {
 /// - 拒む: 欄や表がイメージの外、数があふれる、名前の数が関数の数より多い、指し先がイメージの外、または名前の序数が表の外なら `Malformed(Export)`
 /// - 後: 基底、関数の表 (0 は空、ディレクトリの中は転送、その他はコード)、名前と表の位置の組
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], u32, u32, &[&str]) -> Result<Exports, PeError>)]
 pub(super) fn exports(contents: &[u8], rva: u32, len: u32, static_names: &'static [&'static str]) -> Result<Exports, PeError> {
     let bad = PeError::Malformed(Defect::Export);
     let end = rva.checked_add(len).ok_or(bad)?;
@@ -102,6 +108,9 @@ pub(super) fn exports(contents: &[u8], rva: u32, len: u32, static_names: &'stati
 /// - 拒む: 名前に点が無い、または点の両側のどちらかが空なら `Malformed(Export)`
 /// - 後: 転送先の名前 `MODULE.Name`
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], u32) -> Result<String, PeError>)]
 fn forward(contents: &[u8], rva: u32) -> Result<String, PeError> {
     let text = name_at(contents, rva)?;
     match text.rsplit_once('.') {

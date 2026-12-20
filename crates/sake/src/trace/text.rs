@@ -82,6 +82,9 @@ pub fn write(trace: &Trace) -> String {
 
 /// # 契約
 /// - 後: 空なら `-`、そうでなければバイトごとに小文字 2 桁の 16 進を並べた語
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> String)]
 fn hex(bytes: &[u8]) -> String {
     if bytes.is_empty() {
         return "-".to_owned();
@@ -285,6 +288,9 @@ impl<'a> Words<'a> {
     /// - 後: 次の語を数として読んで返す
     /// - 変える: self.words
     /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<u64, ReplayError>)]
     fn u64(&mut self) -> Result<u64, ReplayError> {
         let word = self.word()?;
         word.parse().map_err(|_| self.bad("数でない"))
@@ -295,6 +301,9 @@ impl<'a> Words<'a> {
     /// - 後: 次の語を数として読んで返す
     /// - 変える: self.words
     /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<u32, ReplayError>)]
     fn u32(&mut self) -> Result<u32, ReplayError> {
         let word = self.word()?;
         word.parse().map_err(|_| self.bad("32 ビットの数でない"))
@@ -305,6 +314,9 @@ impl<'a> Words<'a> {
     /// - 後: 次の語を数として読んで返す
     /// - 変える: self.words
     /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<i32, ReplayError>)]
     fn i32(&mut self) -> Result<i32, ReplayError> {
         let word = self.word()?;
         word.parse().map_err(|_| self.bad("32 ビットの符号つきの数でない"))
@@ -426,6 +438,9 @@ impl<'a> Words<'a> {
     /// - 後: `-` なら空、そうでなければ 2 桁ずつ読んだバイト列
     /// - 変える: self.words
     /// - 失敗: 変えうる self.words — 読めない語も読み進めたまま
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<Vec<u8>, ReplayError>)]
     fn hex(&mut self) -> Result<Vec<u8>, ReplayError> {
         let word = self.word()?;
         unhex(word).ok_or_else(|| self.bad("16 進のバイト列でない"))
@@ -523,6 +538,9 @@ impl<'a> Words<'a> {
 /// # 契約
 /// - 拒む: 空、奇数の長さ、16 進でない文字なら `None`
 /// - 後: `-` なら空、そうでなければ 2 桁ずつ読んだバイト列 (`hex` の逆)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&str) -> Option<Vec<u8>>)]
 fn unhex(word: &str) -> Option<Vec<u8>> {
     if word == "-" {
         return Some(Vec::new());
@@ -542,6 +560,9 @@ fn unhex(word: &str) -> Option<Vec<u8>> {
 /// - 拒む: 知らない種類、形の違う中身、余分な語は `line` 行目の `Format` @test(the_text_format_is_refused_line_by_line)
 /// - 後: `line` の書いた行を読んだやり取り @test(any_text_is_read_or_refused)
 /// - 失敗: 何も変えない @test(the_text_format_is_refused_line_by_line)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, usize) -> Result<Event, ReplayError>)]
 pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
     let mut words = Words { words: text.split(' '), line };
     let event = match words.word()? {
@@ -653,7 +674,10 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
 /// - 後: 次の行の番号 (1 から) と `key` と空白を除いた残りを返し、一行読み進める
 /// - 変える: lines
 /// - 失敗: 変えうる lines — 合わない行も読み進めたまま
-fn field<'a>(lines: &mut impl Iterator<Item = (usize, &'a str)>, key: &str) -> Result<(usize, &'a str), ReplayError> {
+///
+/// 篩型で絞らない: 整数はどの値でも (行を読み進めるだけ)
+#[flux_rs::spec(fn<I>(&mut I, &str) -> Result<(usize, &str), ReplayError>)]
+fn field<'a, I: Iterator<Item = (usize, &'a str)>>(lines: &mut I, key: &str) -> Result<(usize, &'a str), ReplayError> {
     let (at, text) = lines.next().ok_or(ReplayError::Format { line: 0, reason: "記録が途中で終わっている" })?;
     let line = at.saturating_add(1);
     let rest = text.strip_prefix(key).and_then(|rest| rest.strip_prefix(' '));

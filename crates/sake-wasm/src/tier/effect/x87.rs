@@ -74,6 +74,9 @@ const _: () = assert!(CF_ZF == sake_cpu::Flags::CF | sake_cpu::Flags::ZF);
 
 /// # 契約
 /// - 後: 演算 `op` (a が ST(0) か行き先) の遅延した C1 の演算と、施す順の二つの局所変数 (逆の形は入れ替える) @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+///
+/// 篩型で絞らない: 局所変数の番号はどの値でも (並べ替えて返すだけ)
+#[flux_rs::spec(fn(Arith, u32, u32) -> (LazyC1, u32, u32))]
 const fn ordered(op: Arith, a: u32, b: u32) -> (LazyC1, u32, u32) {
     match op {
         Arith::Add => (LazyC1::Add, a, b),
@@ -91,6 +94,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 次の新しい f64 の局所変数 (見通しが数えた数の中)
     /// - 変える: self.x87
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self) -> u32)]
     const fn x87_fresh(&mut self) -> u32 {
         let local = self.x87.next_value;
         self.x87.next_value = local.saturating_add(1);
@@ -102,6 +108,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: (cw >> 10) & 3 を新しい i32 の局所変数へ置く命令を足し、その局所変数
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self) -> u32)]
     fn x87_rc(&mut self) -> u32 {
         let local = self.x87.next_rc;
         self.x87.next_rc = local.saturating_add(1);
@@ -118,6 +127,9 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 周の中で書いた値の局所変数、書いていなければ欄の home
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&Self, &Track, u8) -> u32)]
     fn x87_st(&self, track: &Track, i: u8) -> u32 {
         let slot = track.slot(i);
         let home = self.x87.locals.home.get(slot).copied().unwrap_or(u32::MAX);
@@ -129,6 +141,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 初めてなら条件の局所変数が 0 のとき `before` で Interpret で抜ける命令を足す
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Mode, Option<Step>, u32) -> ())]
     fn x87_mode(&mut self, mode: Mode, before: Option<Step>, step: u32) {
         let l = self.x87.locals;
         let (checked, local) = match mode {
@@ -151,6 +166,9 @@ impl Tier<'_> {
     /// - 前: 読む値 (x.src) と書く番地は計算してある @caller
     /// - 後: 速い経路の条件が成り立てば f64 で計算して翻訳の途中の状態を命令の後にし (メモリへ書く命令は書き、FCOMI の形と FNSTSW AX は値を作用の値にする)、成り立たなければ `before` で Interpret で抜ける。スタックの誤りなら必ず抜け、後の x87 の命令を作らない @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, X87Step, Option<Step>, u32, Step) -> ())]
     pub(in crate::tier) fn x87(&mut self, k: u32, x: X87Step, before: Option<Step>, step: u32, after: Step) {
         if self.x87.track.dead {
             return;
@@ -316,6 +334,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 速い経路の表で引いて書き、外れたら受け渡しの領域から import で書く命令を足す。失敗したら `before` で Fault、命令を書き換えたら `after` (x87 は next) で Next で抜ける。翻訳の途中の状態を next にする
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Value, Bytes, Option<Step>, u32, Step, Track) -> ())]
     fn x87_store(&mut self, addr: Value, bytes: Bytes, before: Option<Step>, step: u32, after: Step, next: Track) {
         let (access, len) = match bytes {
             Bytes::Word(width, value) => (crate::fast::Access::Store(width, value), width.bytes()),
@@ -347,6 +368,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: m64 は値のビット (C1 = 0)。m32 は single_ok を確かめ、単精度へ丸めた値が最小の正規化数より大きい正規化数か 0 からの 0 でなければ抜け、C1 は単精度への丸め。整数は pe を確かめて RC (FISTTP は 0 への切り捨て) で丸め、範囲の外なら抜け、C1 は整数への変換。書く値を返す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     /// - 変える: self, next.c1
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Operand, bool, u32, &mut Track, Option<Step>, u32) -> Bytes)]
     fn x87_stored(&mut self, dst: Operand, truncate: bool, value: u32, next: &mut Track, before: Option<Step>, step: u32) -> Bytes {
         let l = self.x87.locals;
         let (word, wide) = (l.tmp[1], l.wide[0]);
@@ -424,6 +448,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: RC 0 は最も近い偶数、1 は下、2 は上、3 は 0 へ向けて丸めた値を real へ置く命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Second, u32) -> ())]
     fn x87_rounded(&mut self, value: u32, rc: Second, real: u32) {
         self.op(Instruction::LocalGet(value));
         self.op(match rc {

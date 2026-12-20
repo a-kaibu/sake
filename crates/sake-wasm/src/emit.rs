@@ -52,6 +52,9 @@ const FIRST_TEMP: u32 = 14;
 ///
 /// # 契約
 /// - 後: 状態の記憶 (記憶 0) の `offset` への、揃え `align` の順序の指定の無い読み書きの即値
+///
+/// 篩型で絞らない: 位置はどの値でも (即値へ写すだけ)
+#[flux_rs::spec(fn(u32, u32) -> MemArg)]
 pub(crate) fn at(offset: u32, align: u32) -> MemArg {
     MemArg { offset: u64::from(offset), align, target: wasm_encoder::MemArgTarget::Memory(0), ordering: None }
 }
@@ -118,6 +121,9 @@ impl Emit {
     /// # 契約
     /// - 後: 定数 `value` を積む命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn konst(&mut self, value: u32) {
         self.op(Instruction::I32Const(value.cast_signed()));
     }
@@ -176,6 +182,9 @@ impl Emit {
     /// # 契約
     /// - 後: 理由 `code` と定数の EIP `eip` で `$exit` へ抜ける命令を足す
     /// - 変える: self.code, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Code, u32) -> ())]
     fn exit(&mut self, code: Code, eip: u32) {
         let local = self.temp();
         self.konst(eip);
@@ -188,6 +197,9 @@ impl Emit {
     /// # 契約
     /// - 後: スタックの上の i32 が 0 でなければ `code` と `eip` で抜ける命令を足す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Code, u32) -> ())]
     fn exit_if(&mut self, code: Code, eip: u32) {
         self.open_if();
         self.exit(code, eip);
@@ -384,6 +396,9 @@ impl Emit {
     /// # 契約
     /// - 後: 定数の `mask` と `value` で EFLAGS の影を書く命令を足す
     /// - 変える: self.code, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32) -> ())]
     fn apply_const(&mut self, mask: u32, value: u32) {
         let (m, v) = (self.temp(), self.temp());
         self.konst(mask);
@@ -398,6 +413,9 @@ impl Emit {
     /// # 契約
     /// - 後: 命令の前の EFLAGS の `bit` が立っているか (0 か 1) を積む命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: ビットはどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn old_flag(&mut self, bit: u32) {
         self.old_flags();
         self.konst(bit);
@@ -478,6 +496,9 @@ impl Emit {
     /// # 契約
     /// - 後: 速い経路で、外れたら import で `addr` から幅 `width` を読む命令を足し、値の局所変数を返す。失敗したら Fault と `eip` で抜ける
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Width, Local, u32) -> Local)]
     fn load(&mut self, width: Width, addr: Local, eip: u32) -> Local {
         self.fast(fast::Access::Load(width), addr);
         self.get(addr);
@@ -510,6 +531,9 @@ impl Emit {
     /// # 契約
     /// - 後: 速い経路で、外れたら block_transfer で `value` の下位 `width` を `addr` へ書く命令を足す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Width, Local, Local, u32) -> ())]
     fn store(&mut self, width: Width, addr: Local, value: Local, eip: u32) {
         self.fast(fast::Access::Store(width, value.0), addr);
         self.konst(0);
@@ -530,6 +554,9 @@ impl Emit {
     /// # 契約
     /// - 後: `len` バイトを受け渡しの領域と `addr` の間で import `import` で読み書きする命令を足す。失敗したら Fault で抜け、書き込みが実行中のブロックの命令を変えたら覚える (次の命令の初めで抜ける)
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Import, Local, u32, u32) -> ())]
     fn block_transfer(&mut self, import: Import, addr: Local, len: u32, eip: u32) {
         self.get(addr);
         self.konst(len);
@@ -572,6 +599,9 @@ impl Emit {
     /// # 契約
     /// - 後: 前の命令が実行中のブロックの命令を書き換えていたら Next と `eip` で抜ける命令を足す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn rewritten(&mut self, eip: u32) {
         self.op(Instruction::LocalGet(WROTE));
         self.exit_if(Code::Next, eip);
@@ -584,6 +614,9 @@ impl Emit {
     /// # 契約
     /// - 後: 命令の初め: 影と局所変数を空にし、前の命令がブロックを書き換えていれば Next で、実行量が尽きていれば Budget で抜ける命令を足す
     /// - 変える: self.code, self.depth, self.max_temp, self.next_temp, self.shadow
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn begin(&mut self, eip: u32) {
         self.shadow = Shadow::default();
         self.next_temp = FIRST_TEMP;
@@ -676,6 +709,9 @@ impl TargetProfile {
 ///
 /// # 契約
 /// - 後: 命令の列 `insts` の baseline の module: TF が立っていれば何もせず Interpret、命令ごとに参照実行器と同じ意味、終わりで Next とつなぎ。状態の記憶とレジスタ・EFLAGS を読み書きし、実行した命令の数を足す @test(every_kind_of_instruction_runs_the_same_as_the_reference)
+///
+/// 篩型で絞らない: 番地はどの値でも (module のバイト列を作るだけ)
+#[flux_rs::spec(fn(&Head, &[(u32, Inst)], u32) -> Vec<u8>)]
 pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
     let mut emit = Emit::new();
     let start = insts.first().map_or(end, |(eip, _)| *eip);
@@ -731,6 +767,9 @@ pub(crate) fn module(head: &Head, insts: &[(u32, Inst)], end: u32) -> Vec<u8> {
 /// # 契約
 /// - 後: 状態の記憶の RUNNING にブロックの先頭 `start` を書く命令を足す
 /// - 変える: body.bytes, body.depth
+///
+/// 篩型で絞らない: 番地はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Body, u32) -> ())]
 pub(crate) fn enter(body: &mut Body, start: u32) {
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Const(start.cast_signed()));
@@ -767,6 +806,9 @@ pub(crate) fn store_trap(body: &mut Body, trap: sake_cpu::inst::Trap) {
 /// # 契約
 /// - 後: 状態の記憶の `counter` の欄 (BASELINE_STEPS か OPTIMIZED_STEPS) に、`used` が積む命令の数を足す命令を足す @test(a_loop_mixing_tiers_counts_each_block_in_its_own_tier)
 /// - 変える: body.bytes, body.depth
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Body, Counter, &[Instruction]) -> ())]
 pub(crate) fn add_steps(body: &mut Body, counter: Counter, used: &[Instruction<'static>]) {
     let offset = match counter {
         Counter::Baseline => abi::BASELINE_STEPS,
@@ -788,6 +830,9 @@ pub(crate) fn add_steps(body: &mut Body, counter: Counter, used: &[Instruction<'
 /// # 契約
 /// - 後: 残りの実行量と局所変数 `eip` の次の EIP で、`env.chain` の関数 `function` を末尾呼び出しする命令を足す
 /// - 変える: body.bytes, body.depth
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Body, u32, &[Instruction], u32) -> ())]
 pub(crate) fn chain(body: &mut Body, eip: u32, used: &[Instruction<'static>], function: u32) {
     body.push(Instruction::LocalGet(0));
     body.extend(used.iter().cloned());

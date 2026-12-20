@@ -33,6 +33,9 @@ use crate::ir::{Arith, Block, Effect, Float, Input, Node, Value};
 ///
 /// # 契約
 /// - 後: 作用の形 (スカラーの演算・整数からの変換・整数への変換)、演算、大きさ、切り捨てかを区別する 8 ビットの番号 @test(outcome_finds_a_wrong_transformation_in_shard_0)
+///
+/// 篩型で絞らない: 8 ビットに収まることはビットごとの積和の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
+#[flux_rs::spec(fn(Float) -> u32)]
 pub(super) fn float_code(float: Float) -> u32 {
     let size = |size: sake_cpu::ieee::Size| match size {
         sake_cpu::ieee::Size::Single => 0,
@@ -63,6 +66,9 @@ const FLOAT_FUNCTIONS: [(&str, &str); 4] = [("fok", "Bool"), ("flo", "(_ BitVec 
 ///
 /// # 契約
 /// - 後: `#b` に続く 5 ビットの (`xmm` mod 8) × 4 + (`lane` mod 4)
+///
+/// 篩型で絞らない: 番号と欄はどの値でも (下位のビットだけを読む)
+#[flux_rs::spec(fn(u8, u8) -> String)]
 fn xmm_index(xmm: u8, lane: u8) -> String {
     alloc::format!("#b{:05b}", (u32::from(xmm & 7) << 2) | u32::from(lane & 3))
 }
@@ -71,6 +77,9 @@ fn xmm_index(xmm: u8, lane: u8) -> String {
 ///
 /// # 契約
 /// - 後: 作用 `effect` (値の名前の頭 `p`) が成功する条件の式
+///
+/// 篩型で絞らない: 作用の番号はどの値でも (式の文字列に埋めるだけ)
+#[flux_rs::spec(fn(char, usize, Effect) -> String)]
 fn succeeds(p: char, k: usize, effect: Effect) -> String {
     let (kind, addr, bits) = match effect {
         Effect::Load { width, addr } => ('r', addr, width.bits()),
@@ -95,6 +104,9 @@ fn succeeds(p: char, k: usize, effect: Effect) -> String {
 ///
 /// # 契約
 /// - 後: 作用 `effect` の種類と幅の番号 (読み出し 0・書き込み 4 に、幅 8・16・32 で 1・2・3 を足す。広い読み出しは 32、広い書き込みは 64 にバイト数を足す。例外は 8 に例外の種類と値の組を 16 ビット左へずらして足す。浮動小数点の作用は 16 に種類の番号を 16 ビット左へずらして足す。x87 の待つ確かめは 128、x87 の命令の計算は 256。欄と XMM の欄の作用は失敗しないので 0)
+///
+/// 篩型で絞らない: 種類の番号は形ごとの定数の組み立てで、範囲は文書の約束
+#[flux_rs::spec(fn(Effect) -> u32)]
 fn access_code(effect: Effect) -> u32 {
     let width = |width: Width| match width {
         Width::W8 => 1,
@@ -138,6 +150,9 @@ const X87_FUNCTIONS: [(&str, &str); 6] = [("xok", "Bool"), ("xst", "(_ BitVec 32
 ///
 /// # 契約
 /// - 後: 例外 `trap` の 16 ビットに収まる番号 (違う例外は違う番号)
+///
+/// 篩型で絞らない: 番号は例外ごとの定数の組み立てで、16 ビットに収まる約束は文書と試験 (ビットの広がりは widen の連鎖が要る)
+#[flux_rs::spec(fn(Trap) -> u32)]
 fn trap_number(trap: Trap) -> u32 {
     match trap {
         Trap::DivideError(DivideError::ByZero) => 1,
@@ -202,6 +217,9 @@ impl Pending<'_> {
     /// - 後: 時刻 `time` までに使える値の定義を予定の順に `cursor` から `out` へ書き、`cursor` を書いた数だけ進める
     /// - 変える: cursor, out
     /// - 失敗: 変えうる cursor, out — 途中まで書いた問い。outcome は失敗のとき問いを捨てる
+    ///
+    /// 篩型で絞らない: 時と位置はどの値でも (時までの値を順に書くだけ)
+    #[flux_rs::spec(fn(&Self, &mut String, u32, &mut usize) -> core::fmt::Result)]
     fn emit_until(&self, out: &mut String, time: u32, cursor: &mut usize) -> core::fmt::Result {
         let p = self.p;
         for &at in self.order.get(*cursor..).unwrap_or(&[]) {
@@ -341,6 +359,9 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
 /// - 後: 成否・結果の下位と上位の欄・後の MXCSR の定義 (パックは上位の組の結果も) を `out` の末尾へ書く @test(outcome_finds_a_wrong_sse_transformation_in_shard_0)
 /// - 変える: out
 /// - 失敗: 変えうる out — 途中まで書いた問い。outcome は失敗のとき問いを捨てる
+///
+/// 篩型で絞らない: 番号はどの値でも (SMT の文を書くだけ)
+#[flux_rs::spec(fn(&mut String, char, usize, (&str, &str), Float) -> core::fmt::Result)]
 fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str), float: Float) -> core::fmt::Result {
     let v = |value: Value| alloc::format!("{p}{}", value.0);
     // 未解釈の関数の入力: (種類の番号、一つ目の下位二つの欄、二つ目の二つの値、MXCSR)。

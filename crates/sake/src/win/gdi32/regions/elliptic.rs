@@ -19,6 +19,9 @@ pub(crate) type Row = (i64, i64);
 /// - 後: 0 から f の値。十六進でなければ 0
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u8) -> u8)]
 const fn hex_digit(byte: u8) -> u8 {
     match byte {
         b'0'..=b'9' => byte.wrapping_sub(b'0'),
@@ -33,6 +36,9 @@ const fn hex_digit(byte: u8) -> u8 {
 /// - 後: `index` のバイト。表の外なら 0xff
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(usize) -> u8)]
 fn measured_byte(index: usize) -> u8 {
     let Some(at) = index.checked_mul(2) else { return 0xff };
     let bytes = MEASURED.as_bytes();
@@ -48,6 +54,9 @@ fn measured_byte(index: usize) -> u8 {
 /// - 後: `row` の区間。空なら `None`
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i64, i64, i64) -> Option<Row>)]
 fn measured_row(width: i64, height: i64, row: i64) -> Option<Row> {
     if row < 0 || row >= height.saturating_sub(1) {
         return None;
@@ -73,6 +82,9 @@ fn measured_row(width: i64, height: i64, row: i64) -> Option<Row> {
 /// - 後: 行の区間。空なら `None`
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(i64, i64, i64) -> Option<Row>)]
 fn approximate_row(width: i64, height: i64, row: i64) -> Option<Row> {
     let a = i128::from(width.saturating_sub(1));
     let b = i128::from(height.saturating_sub(1));
@@ -114,6 +126,9 @@ fn approximate_row(width: i64, height: i64, row: i64) -> Option<Row> {
 /// - 後: 行ごとの `(y, 左端, 右端)`。1 から 40 の幅と高さは Windows 実機で測った区間、他は近似。幅か高さが 1 以下なら空
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(i64, i64) -> Vec<(i64, i64, i64)>)]
 pub(crate) fn rows(width: i64, height: i64) -> Vec<(i64, i64, i64)> {
     if width <= 1 || height <= 1 {
         return Vec::new();

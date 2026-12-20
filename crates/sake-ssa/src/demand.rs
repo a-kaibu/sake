@@ -64,6 +64,9 @@ pub fn writes_prior(block: &Block, lazy: Lazy) -> bool {
 /// # 契約
 /// - 後: 値 `value` の定義が `Input::Flags`、または `Input::Flags` と定数 `c` (`c | defines` が全てのビット) の And なら真 @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
+///
+/// 篩型で絞らない: 決めるビットはどの並びでも (外のビットとの比較は全ての値で意味を持つ)
+#[flux_rs::spec(fn(&Block, Value, u32) -> bool)]
 pub fn is_entry_outside(block: &Block, value: Value, defines: u32) -> bool {
     let masked = |x: Value, c: Value| is_entry_flags(block, x) && matches!(block.node(c), Some(Node::Const(k)) if k | defines == u32::MAX);
     match block.node(value) {
@@ -78,21 +81,34 @@ pub fn is_entry_outside(block: &Block, value: Value, defines: u32) -> bool {
 ///
 /// # 契約
 /// - 後: レジスタ 8 つと EIP は全てのビット。EFLAGS は Unchanged なら無し、Lazy なら a と b の全てと (writes_prior なら) prior の演算が決めないビット、Value なら全て @test(demanded_bits_cover_every_observed_bit)
-pub fn state_uses(block: &Block, step: &Step) -> impl Iterator<Item = (Value, u32)> {
-    let regs = step.after.regs.into_iter().chain([step.after.eip]).map(|value| (value, ALL));
-    let flags: [Option<(Value, u32)>; 3] = match flags_write(block, step) {
+///
+/// 戻り値は固定の長さの配列 (レジスタ 8 つ・EIP・EFLAGS の 3 つの欄) で、使わない欄は `None`。呼び出し側は
+/// `into_iter().flatten()` で読む (最適化の段は命令ごとに呼ぶので、ヒープに割り当てない)。
+///
+/// 篩型で絞らない: 値はグラフのノードの番号で、ビットの需要は演算ごとの規則で決まる見積もり
+#[flux_rs::spec(fn(&Block, &Step) -> [Option<(Value, u32)>; _])]
+#[must_use]
+pub fn state_uses(block: &Block, step: &Step) -> [Option<(Value, u32)>; STATE_USES] {
+    let [r0, r1, r2, r3, r4, r5, r6, r7] = step.after.regs;
+    let [f0, f1, f2] = match flags_write(block, step) {
         FlagsWrite::Unchanged => [None; 3],
         FlagsWrite::Lazy(lazy) => [Some((lazy.a, ALL)), Some((lazy.b, ALL)), writes_prior(block, lazy).then_some((lazy.prior, !lazy.op.defines()))],
         FlagsWrite::Value(value) => [Some((value, ALL)), None, None],
     };
-    regs.chain(flags.into_iter().flatten())
+    [Some((r0, ALL)), Some((r1, ALL)), Some((r2, ALL)), Some((r3, ALL)), Some((r4, ALL)), Some((r5, ALL)), Some((r6, ALL)), Some((r7, ALL)), Some((step.after.eip, ALL)), f0, f1, f2]
 }
+
+/// [`state_uses`] の欄の数 (レジスタ 8 つ・EIP・EFLAGS の 3 つ)。
+pub const STATE_USES: usize = 12;
 
 /// 最上位の要るビットから下の全てのビット (足し算・引き算・掛け算の結果の下位のビットは、引数の同じ桁から
 /// 下だけで決まる)。
 ///
 /// # 契約
 /// - 後: `bits` の最上位の 1 のビットから下を全て 1 にした値 (0 なら 0)
+///
+/// 篩型で絞らない: ビットの並びはどの値でも (最上位から下へ広げる写像は全ての値で定義できる)
+#[flux_rs::spec(fn(u32) -> u32)]
 const fn below(bits: u32) -> u32 {
     if bits == 0 { 0 } else { u32::MAX >> bits.leading_zeros() }
 }
@@ -103,7 +119,10 @@ const fn below(bits: u32) -> u32 {
 /// # 契約
 /// - 後: 値ごとの要るビット (値の数と同じ長さ)。根の要るビットを、演算ごとの規則 (定数とのビットごとの積・定数のシフトは桁を移し、和・差・積は最上位から下、割り算と他は全て) で使う値へ広げた和 @test(demanded_bits_cover_every_observed_bit)
 #[must_use]
-pub fn demand(block: &Block, roots: impl Iterator<Item = (Value, u32)>) -> Vec<u32> {
+///
+/// 篩型で絞らない: ビットの需要は演算ごとの規則で広げる上からの見積もりで、一つの値の篩型には書けない
+#[flux_rs::spec(fn<R>(&Block, R) -> Vec<u32>)]
+pub fn demand<R: Iterator<Item = (Value, u32)>>(block: &Block, roots: R) -> Vec<u32> {
     let mut need = alloc::vec![0u32; block.nodes.len()];
     let add = |need: &mut Vec<u32>, value: Value, bits: u32| {
         if let Some(slot) = need.get_mut(value.index()) {

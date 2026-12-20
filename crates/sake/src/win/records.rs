@@ -47,6 +47,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 後: 記録も取りやめたスレッドも無く、次に渡す ID は `first`
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(u32) -> Records<T, O>)]
     pub(super) const fn new(first: u32) -> Records<T, O> {
         Records { by_id: BTreeMap::new(), next_id: first, discarded: BTreeSet::new() }
     }
@@ -56,6 +59,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 後: 前に渡した ID の 4 後の ID を返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.next_id
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self) -> u32)]
     pub(super) const fn mint(&mut self) -> u32 {
         let id = self.next_id;
         self.next_id = id.wrapping_add(4);
@@ -68,6 +74,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 前: `id` は [`Records::mint`] が渡した ID @caller
     /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, T, O))]
     pub(super) fn open(&mut self, id: u32, thread: T, exit: O) {
         self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0 });
     }
@@ -95,6 +104,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 記録があってスレッドが動いていればそのスレッド、そうでなければ `None`
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<T>)]
     pub(super) fn thread(&self, id: u32) -> Option<T> {
         self.by_id.get(&id).and_then(|record| record.thread)
     }
@@ -104,6 +116,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `None`
     /// - 後: 記録があれば終了の資源、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<O>)]
     pub(super) fn exit(&self, id: u32) -> Option<O> {
         self.by_id.get(&id).map(|record| record.exit)
     }
@@ -113,6 +128,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// # 契約
     /// - 拒む: 記録が無ければ `NotRecorded`
     /// - 後: 終わったときの終了コード (動いていれば `None`) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<Option<u32>, NotRecorded>)]
     pub(super) fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
         self.by_id.get(&id).map(|record| record.code).ok_or(NotRecorded)
     }
@@ -124,6 +142,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 後: ハンドルの数を 1 増やす @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<()>)]
     pub(super) fn open_handle(&mut self, id: u32) -> Option<()> {
         let record = self.by_id.get_mut(&id)?;
         record.handles = record.handles.saturating_add(1);
@@ -137,6 +158,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 後: ハンドルの数を 1 減らし、スレッドが終わっていてハンドルが無くなれば記録を消して終了の資源を `Ok(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<Option<O>, NotRecorded>)]
     pub(super) fn close(&mut self, id: u32) -> Result<Option<O>, NotRecorded> {
         let record = self.by_id.get_mut(&id).ok_or(NotRecorded)?;
         record.handles = record.handles.checked_sub(1).ok_or(NotRecorded)?;
@@ -150,6 +174,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 後: 終了コードを覚え、ハンドルが無ければ記録を消して終了の資源を `Ok(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Option<O>, NotRecorded>)]
     pub(super) fn finish(&mut self, id: u32, code: u32) -> Result<Option<O>, NotRecorded> {
         let record = self.by_id.get_mut(&id).filter(|record| record.thread.is_some()).ok_or(NotRecorded)?;
         (record.thread, record.code) = (None, Some(code));
@@ -162,6 +189,9 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 拒む: まだ動いているかハンドルが残っていれば `None` (記録を残す)
     /// - 後: 終わっていてハンドルも無ければ記録を消して終了の資源を返す
     /// - 変える: self.by_id
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<O>)]
     fn sweep(&mut self, id: u32) -> Option<O> {
         if self.by_id.get(&id).is_some_and(Record::finished) { self.by_id.remove(&id).map(|record| record.exit) } else { None }
     }

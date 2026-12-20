@@ -25,6 +25,9 @@ pub static APIS: [Api; 2] = [
 /// - 後: 同じ名前のイベントがあれば新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS。同じ名前の mutex があれば ERROR_INVALID_HANDLE で 0 @test(sake::guests namedmutex::the_default_host_matches_windows)。無ければ手動か自動の、初めの状態のイベントを作ってハンドルを返す (最後のエラーは 0)。kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES で 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — イベントを作った後でハンドルが尽きれば放してから止まる。最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn create_event_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, initial, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let process = ctx.process();
     const API: &str = "CreateEventA";
@@ -83,6 +86,9 @@ pub(super) fn signal_handle(ctx: &mut Ctx<'_, '_, Kernel32>, spec: SignalSpec, w
 /// - 後: イベントなら印を立てて TRUE。他は ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 印を立てるか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn set_event(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
     pseudo("SetEvent", handle)?;

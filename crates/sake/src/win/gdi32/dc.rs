@@ -15,6 +15,9 @@ impl Dc {
 /// - 拒む: 0 と範囲外の深さは None
 /// - 後: 正なら 1 始まり、負なら末尾から数えた保存位置 @test(saved_states_restore_bitmap_owner)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(usize, i32) -> Option<usize>)]
 pub(super) fn restore_index(depth: usize, level: i32) -> Option<usize> {
     let n = usize::try_from(level.unsigned_abs()).ok()?;
     if n == 0 || n > depth {
@@ -40,6 +43,9 @@ impl Gdi {
     /// - 拒む: DC でなければ `None` で何も変えない
     /// - 後: DC なら状態を積んで深さを返す @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: self.objects
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, Hgdi) -> Option<u32>)]
     pub fn save_dc(&mut self, handle: Hgdi) -> Option<u32> {
         let dc = self.dc_object_mut(handle)?;
         dc.saved.push(dc.state.clone());
@@ -55,6 +61,9 @@ impl Gdi {
     /// - 拒む: DC でなければ `None`、戻す先が無ければ `Some(false)` で何も変えない
     /// - 後: 戻せれば状態を戻して `Some(true)` @test(sake::guests gditext::the_default_host_matches_windows) @test(saved_states_restore_bitmap_owner)
     /// - 変える: self.objects
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, Hgdi, i32) -> Option<bool>)]
     pub fn restore_dc(&mut self, handle: Hgdi, level: i32) -> Option<bool> {
         let Some(Object::Dc(dc)) = self.objects.get(&handle) else { return None };
         let Some(index) = restore_index(dc.saved.len(), level) else { return Some(false) };

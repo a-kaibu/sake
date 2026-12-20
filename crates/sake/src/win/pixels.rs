@@ -34,6 +34,9 @@ impl Masks {
     /// # 契約
     /// - 後: 赤・緑・青の順のマスク @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self) -> [u32; 3])]
     pub const fn words(self) -> [u32; 3] {
         [self.red, self.green, self.blue]
     }
@@ -43,6 +46,9 @@ impl Masks {
     /// # 契約
     /// - 後: 赤・緑・青のマスクをリトルエンディアンで並べた 12 バイト @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self) -> [u8; 12])]
     pub const fn bitfields(self) -> [u8; 12] {
         let [r0, r1, r2, r3] = self.red.to_le_bytes();
         let [g0, g1, g2, g3] = self.green.to_le_bytes();
@@ -55,6 +61,9 @@ impl Masks {
     /// # 契約
     /// - 後: 各マスクを下の 0 の数だけ右へずらした値 @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self) -> [u32; 3])]
     pub const fn limits(self) -> [u32; 3] {
         [self.red >> self.red.trailing_zeros(), self.green >> self.green.trailing_zeros(), self.blue >> self.blue.trailing_zeros()]
     }
@@ -64,6 +73,9 @@ impl Masks {
     /// # 契約
     /// - 後: 各値をマスクの位置へずらしてマスクで切った値の論理和 @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self, u32, u32, u32) -> u32)]
     pub const fn join(self, red: u32, green: u32, blue: u32) -> u32 {
         ((red << self.red.trailing_zeros()) & self.red) | ((green << self.green.trailing_zeros()) & self.green) | ((blue << self.blue.trailing_zeros()) & self.blue)
     }
@@ -73,6 +85,9 @@ impl Masks {
     /// # 契約
     /// - 後: 各チャンネルの上の (マスクの幅) ビットをマスクの位置へ置いた値の論理和 @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self, u32, u32, u32) -> u32)]
     pub const fn pack(self, red: u32, green: u32, blue: u32) -> u32 {
         place_channel(self.red, red) | place_channel(self.green, green) | place_channel(self.blue, blue)
     }
@@ -82,6 +97,9 @@ impl Masks {
     /// # 契約
     /// - 後: 各マスクのビットを上へ寄せ、下の桁を `widen` で埋めた 8 ビット @test(masks_pack_and_unpack_each_channel)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+    #[flux_rs::spec(fn(Self, u32, Widen) -> [u8; 3])]
     pub const fn unpack(self, raw: u32, widen: Widen) -> [u8; 3] {
         [widen_field(self.red, raw, widen), widen_field(self.green, raw, widen), widen_field(self.blue, raw, widen)]
     }
@@ -91,6 +109,9 @@ impl Masks {
 ///
 /// # 契約
 /// - 後: `(channel >> (8 - 幅)) << 下の 0 の数`
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn place_channel(mask: u32, channel: u32) -> u32 {
     let drop = 8u32.saturating_sub(mask.count_ones());
     (channel >> drop) << mask.trailing_zeros()
@@ -100,6 +121,9 @@ const fn place_channel(mask: u32, channel: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: マスクのビットを 8 ビットの上へ寄せ、下の桁を `widen` で埋めた値
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32, u32, Widen) -> u8)]
 const fn widen_field(mask: u32, raw: u32, widen: Widen) -> u8 {
     let width = mask.count_ones();
     if width == 0 {
@@ -122,6 +146,9 @@ const fn widen_field(mask: u32, raw: u32, widen: Widen) -> u8 {
 /// - 拒む: `len` が 1 から 4 でないか、バイト列が足りなければ `None` @test(pixels_read_and_write_their_bytes)
 /// - 後: `at` からの `len` バイトのリトルエンディアンの値 @test(pixels_read_and_write_their_bytes)
 #[must_use]
+///
+/// 篩型で絞らない: 位置と長さはどの値でも (届かなければ None — パニックしない)
+#[flux_rs::spec(fn(&[u8], usize, usize) -> Option<u32>)]
 pub fn read_le(bytes: &[u8], at: usize, len: usize) -> Option<u32> {
     if !(1..=4).contains(&len) {
         return None;
@@ -138,6 +165,9 @@ pub fn read_le(bytes: &[u8], at: usize, len: usize) -> Option<u32> {
 /// - 拒む: `len` が 1 から 4 でないか、バイト列が足りなければ `None` (何も書かない) @test(pixels_read_and_write_their_bytes)
 /// - 後: `at` からの `len` バイトだけに、値の下の `len` バイトを書く @test(pixels_read_and_write_their_bytes)
 /// - 変える: bytes
+///
+/// 篩型で絞らない: 位置と長さはどの値でも (届かなければ None — パニックしない)
+#[flux_rs::spec(fn(&mut [u8], usize, usize, u32) -> Option<()>)]
 pub fn write_le(bytes: &mut [u8], at: usize, len: usize, raw: u32) -> Option<()> {
     if !(1..=4).contains(&len) {
         return None;

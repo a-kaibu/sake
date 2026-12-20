@@ -116,6 +116,9 @@ pub(crate) enum Next {
 /// # 契約
 /// - 後: 参照の実行器で、終わるまで実行した結果 (終わり方・命令の数・時刻・ゲストの最大の量) @test(sake::headless the_default_host_matches_windows)
 /// - 変える: host
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn<H>(&mut H, &[u8], Options) -> Outcome)]
 pub fn run<H: Host>(host: &mut H, exe: &[u8], options: Options) -> Outcome {
     run_with(host, &mut Reference, exe, options)
 }
@@ -145,6 +148,9 @@ pub fn run_program<H: Host, X: Executor>(host: &mut H, executor: &mut X, program
 /// # 契約
 /// - 後: `executor` で、終わるまで実行した結果 @test(sake::headless the_default_host_matches_windows)
 /// - 変える: executor, host
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn<H, X>(&mut H, &mut X, &[u8], Options) -> Outcome)]
 pub fn run_with<H: Host, X: Executor>(host: &mut H, executor: &mut X, exe: &[u8], options: Options) -> Outcome {
     run_program(host, executor, Program::exe(exe), options)
 }
@@ -170,6 +176,9 @@ fn early<H: Host>(mut host: H, end: End) -> Stopped<H> {
 ///
 /// # 契約
 /// - 後: 待つ例外のうち上の順で最初のものの STATUS_FLOAT_* (無効な演算で SF なら STATUS_FLOAT_STACK_CHECK、非正規化数の相手は STATUS_FLOAT_INVALID_OPERATION)。待つ例外が無ければ不正確と同じ @test(sake::guests x87::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(FloatPending) -> u32)]
 const fn float_status(pending: FloatPending) -> u32 {
     let unmasked = pending.unmasked;
     if unmasked.contains(Exceptions::INVALID) && pending.stack_fault {
@@ -199,6 +208,9 @@ const fn float_status(pending: FloatPending) -> u32 {
 ///
 /// # 契約
 /// - 後: `unmasked` に無効な演算・非正規化数の相手・0 での割り算があれば STATUS_FLOAT_MULTIPLE_TRAPS、無ければ STATUS_FLOAT_MULTIPLE_FAULTS @test(sake::guests sse::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(Exceptions) -> u32)]
 const fn simd_status(unmasked: Exceptions) -> u32 {
     let before = Exceptions::INVALID.with(Exceptions::DENORMAL).with(Exceptions::ZERO_DIVIDE);
     if unmasked.bits() & before.bits() == 0 { STATUS_FLOAT_MULTIPLE_FAULTS } else { STATUS_FLOAT_MULTIPLE_TRAPS }
@@ -209,6 +221,9 @@ const fn simd_status(unmasked: Exceptions) -> u32 {
 /// # 契約
 /// - 拒む: 割り込みと長すぎる命令は `Unsupported`
 /// - 後: 実行器の停止の Windows の例外 (0 除算、桁あふれ、不正な命令、特権命令、ブレークポイント、単一ステップ、x87 の例外、SSE の例外は `mxcsr` を載せて、#GP はアドレス 0xFFFFFFFF の読みのアクセス違反)。ブレークポイントのアドレスは命令の後から 1 を引いた所 (Windows の KiTrap03、guest/seh.golden の break) @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sse::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, Trap, u32) -> Result<Exception, End>)]
 fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
     let plain = |code| Ok(Exception { code, eip, detail: Detail::Plain });
     match trap {
@@ -351,6 +366,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     ///
     /// # 契約
     /// - 後: 取り出されるのを待つ出力の数
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
     pub(crate) fn held(&self) -> usize {
         self.held.len()
     }
@@ -368,6 +386,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     ///
     /// # 契約
     /// - 後: 積んだ入力の数と、最後の入力の時刻
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> (usize, Option<Instant>))]
     pub(crate) fn queued_inputs(&self) -> (usize, Option<Instant>) {
         (self.inputs.len(), self.inputs.back().map(|(at, _)| *at))
     }
@@ -376,6 +397,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     ///
     /// # 契約
     /// - 後: 実行した命令の数、仮想時刻、ホストへ出している要求の数
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self) -> (u64, Instant, usize))]
     pub(crate) fn progress(&self) -> (u64, Instant, usize) {
         (self.steps, self.kernel.now(), self.in_flight.len())
     }
@@ -588,6 +612,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 実行した後で処理の途中で止まる
     /// - 順序: 実行し、CPU を保存してから実行権を返し、時刻を進めてから互換層で処理する
+    ///
+    /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit) -> Result<u64, End>)]
     fn slice(&mut self, win: &mut Windows, permit: RunPermit) -> Result<u64, End> {
         let thread = permit.thread();
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;

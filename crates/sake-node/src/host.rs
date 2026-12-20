@@ -21,6 +21,9 @@ pub struct JsHost {
 pub struct JsClock;
 
 impl sake_meter::recorder::Clock for JsClock {
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (ホストの時計を写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
         imports::now()
     }
@@ -30,6 +33,9 @@ impl sake_meter::recorder::Clock for JsClock {
 ///
 /// # 契約
 /// - 後: 開き方 `how` の JavaScript の番号 (1 読む、2 書く、4 切り詰める、8 無ければ作る、16 新しく作る)
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(OpenHow) -> u32)]
 const fn how_bits(how: OpenHow) -> u32 {
     let create = match how.create {
         Create::Never => 0,
@@ -43,6 +49,9 @@ const fn how_bits(how: OpenHow) -> u32 {
 ///
 /// # 契約
 /// - 後: JavaScript の失敗の番号 `code` の StorageError。知らない番号は Failed
+///
+/// 篩型で絞らない: 符号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(i64) -> StorageError)]
 fn storage_error(code: i64) -> StorageError {
     u32::try_from(code).ok().and_then(|code| StorageError::from_code(HostError::new(code))).unwrap_or(StorageError::Failed)
 }
@@ -60,6 +69,9 @@ impl JsHost {
     /// # 契約
     /// - 拒む: JavaScript が失敗の番号を返すか、長さが usize に収まらなければ `Err`
     /// - 後: 読み出しなら (読んだバイト数, 読んだバイト)、書き込みなら (書いたバイト数, 空)
+    ///
+    /// 篩型で絞らない: 転送の大きさはどの値でも (ホストへ渡すだけ)
+    #[flux_rs::spec(fn(&Transfer) -> Result<(u64, Vec<u8>), StorageError>)]
     fn transfer(transfer: &Transfer) -> Result<(u64, Vec<u8>), StorageError> {
         match transfer {
             Transfer::Read { file, offset, len } => {
@@ -153,6 +165,9 @@ impl Clock for JsHost {
         imports::sleep_until(at.nanos());
     }
 
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (受け流すだけ)
+    #[flux_rs::spec(fn(&mut Self, u64) -> ())]
     fn ran(&mut self, _steps: u64) {}
 }
 
@@ -184,6 +199,9 @@ impl Input for JsHost {
 }
 
 impl Console for JsHost {
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError> {
         if matches!(stream, Stream::Out)
             && let Some(bench) = self.bench.as_mut()
@@ -213,6 +231,9 @@ impl Control for JsHost {
 /// # 契約
 /// - 拒む: 途中で切れた並び、UTF-8 でない名前、知らない種類は `None`
 /// - 後: 並びの順の名前と種類 @test(the_findfile_scenario_on_node_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Vec<Listed>>)]
 fn parse_listing(bytes: &[u8]) -> Option<Vec<Listed>> {
     let mut listed = Vec::new();
     let mut rest = bytes;

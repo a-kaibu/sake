@@ -46,6 +46,9 @@ impl Windows {
     /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, &str, &str) -> Result<Option<u32>, End>)]
     pub(in crate::win) fn module_named(&mut self, env: &mut Env<'_>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
         if name.contains(['\\', '/']) {
             return Err(unsupported(api, Kernel32Case::NameWithPath));
@@ -78,6 +81,9 @@ impl Windows {
     /// - 後: 見つかれば基底 (最後のエラーは変えない)、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 最後のエラーを書く途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, At, Option<u32>) -> Result<Reply, End>)]
     pub(in crate::win) fn module_reply(&self, env: &mut Env<'_>, at: At, found: Option<u32>) -> Result<Reply, End> {
         match found {
             Some(base) => Ok(Reply::Return(base)),
@@ -109,6 +115,9 @@ pub(in crate::win) fn module_stem(name: &str) -> &str {
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetModuleHandleA";
@@ -137,6 +146,9 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetModuleHandleW";
@@ -172,6 +184,9 @@ fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// # 契約
 /// - 拒む: 旗が 6 でない、またはアドレスが 0 なら None
 /// - 後: 像の基底 (エラーなし)、像の外は 0 と ERROR_MOD_NOT_FOUND @test(address_reply_only_claims_the_observed_contract)
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(u32, u32, Option<u32>) -> Option<(u32, Option<WinError>)>)]
 const fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Option<(u32, Option<WinError>)> {
     if flags != 6 || address == 0 {
         return None;
@@ -189,6 +204,9 @@ const fn address_module_reply(flags: u32, address: u32, base: Option<u32>) -> Op
 /// - 後: 像の中ならモジュールの基底を書き 1、最後のエラーは変えない。像の外なら NULL を書き 0 と ERROR_MOD_NOT_FOUND。参照数は変えない @test(sake::moduleowner measured_owner_results_match_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を全部確かめてから書く。最後のエラーを書けないときは出力先を書いた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_module_handle_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, address, output): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetModuleHandleExW";

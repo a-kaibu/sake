@@ -29,6 +29,9 @@ impl ScanEdge {
     /// - 前: `top.1 < bottom.1`。`down` は多角形の頂点の順でこの辺が下へ進むなら真
     /// - 後: 上端の走査線の x を持つ辺
     /// - 変える: なし
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn((i64, i64), (i64, i64), bool) -> ScanEdge)]
     fn new(top: (i64, i64), bottom: (i64, i64), down: bool) -> ScanEdge {
         let dy = bottom.1.saturating_sub(top.1);
         let dx = bottom.0.saturating_sub(top.0);
@@ -77,6 +80,9 @@ pub(super) fn insert_scan_edge(active: &mut Vec<ScanEdge>, edge: ScanEdge) {
 /// # 契約
 /// - 後: x 順の重ならない区間
 /// - 変える: spans
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut Vec<(i64, i64)>))]
 pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
     spans.retain(|&(l, r)| l < r);
     spans.sort_unstable();
@@ -99,6 +105,9 @@ pub(super) fn normalize_spans(spans: &mut Vec<(i64, i64)>) {
 /// - 後: 測った規則で loop を塗る @test(sake::guests gdipoly::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `paint` に従う
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[Vec<(i64, i64)>], bool, &Pattern, bool) -> Result<(), End>)]
 pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Vec<(i64, i64)>], winding: bool, pat: &Pattern, hollow: bool) -> Result<(), End> {
     let mut buckets: std::collections::BTreeMap<i64, Vec<ScanEdge>> = std::collections::BTreeMap::new();
     let mut ymax = i64::MIN;
@@ -184,6 +193,9 @@ pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Ve
 /// - 後: 辺を引く @test(sake::guests gdipoly::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `draw_line` に従う
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &[(i64, i64)], u32) -> Result<(), End>)]
 pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i64, i64)], color: u32) -> Result<(), End> {
     let n = verts.len();
     for i in 0..n {
@@ -207,6 +219,9 @@ pub(super) fn draw_loop(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, verts: &[(i
 /// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、頂点が 2 つより少ないなら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "Polygon";
     if dc == 0 {
@@ -238,6 +253,9 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
 /// - 後: 測った規則で塗り辺を引いて TRUE。DC が NULL、`npoly` が 1 より少なければ FALSE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npoly): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "PolyPolygon";
     if dc == 0 {

@@ -31,6 +31,9 @@ impl Handlers {
     /// # 契約
     /// - 後: 印が無ければ真、NO_SEH なら偽、表があれば表に載るときだけ真 @test(safe_handlers_follow_the_image_marks)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub fn allow(&self, rva: u32) -> bool {
         match self {
             Self::Any => true,
@@ -47,6 +50,9 @@ impl Handlers {
 /// - 拒む: 表を指すが表がイメージの外なら `Malformed(LoadConfig)`
 /// - 後: NO_SEH なら `Never`、設定が表の欄まで届き表が 0 でなければ表の RVA を小さい順に並べた `Listed`、他は `Any` @test(safe_handlers_follow_the_image_marks)
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], u32, u16, Option<(u32, u32)>) -> Result<Handlers, PeError>)]
 pub(super) fn handlers(contents: &[u8], base: u32, characteristics: u16, config: Option<(u32, u32)>) -> Result<Handlers, PeError> {
     if characteristics & NO_SEH == NO_SEH {
         return Ok(Handlers::Never);

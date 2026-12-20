@@ -55,6 +55,9 @@ const QUESTION_RANGES: [(u16, u16); 2] = [(0x3040, 0x30FF), (0x4E00, 0x9FFF)];
 /// # 契約
 /// - 拒む: 932 で CP932 として正しくない名前は `None`
 /// - 後: 1252 はバイトごとの表の文字、932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ文字 @test(sake::guests insertmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u16>>)]
 fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     match code_page {
         CodePage::Western => Some(bytes.iter().map(|&byte| western_unit(byte)).collect()),
@@ -67,6 +70,9 @@ fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
 /// # 契約
 /// - 拒む: 1252 の表に無く [`QUESTION_RANGES`] にも無い文字、932 で最も近い文字にもできない文字は `None`
 /// - 後: 1252 は表の文字、かな・漢字は `?`。932 は WideCharToMultiByte(932, 0) と同じバイト @test(sake::guests insertmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u16], CodePage) -> Option<Vec<u8>>)]
 fn narrow(text: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     match code_page {
         CodePage::Western => text
@@ -81,6 +87,9 @@ fn narrow(text: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 後: どれかのウィンドウのメニューのハンドルなら `true` @test(sake::guests insertmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<User>, u32) -> bool)]
 fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
     ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
 }
@@ -90,6 +99,9 @@ fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
 /// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後)、位置の前 (範囲の外なら最後) に、名前 (cch は見ない) と番号の項目を足して TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests insertmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる。メニューは変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     const API: &str = "InsertMenuItemA";
@@ -133,6 +145,9 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
 /// - 後: 大きさ 0 なら何も書かずに名前の ANSI のバイトの数。他は大きさ - 1 バイトまでの名前と NUL を書いて書いたバイトの数 (最後のエラーは変えない)。無い番号と範囲の外の位置は入れ物の初めに NUL を書いて 0 と ERROR_MENU_ITEM_NOT_FOUND。書けなければ access violation @test(sake::guests insertmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "GetMenuStringA";

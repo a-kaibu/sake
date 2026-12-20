@@ -27,6 +27,9 @@ pub struct UnsignedMagic {
 /// - 拒む: `divisor` が 2 の冪か 3 より小さければ `None`
 /// - 後: 全ての 32 ビットの `n` で、[`UnsignedMagic`] の式が `n / divisor` になる掛ける数 (33 ビット要らなければ足し戻さない形) @test(constant_divisions_become_multiplications)
 #[must_use]
+///
+/// 篩型で絞らない: 除数はどの値でも (2 の冪か小さい値は拒み、他は掛ける数を作る)
+#[flux_rs::spec(fn(u32) -> Option<UnsignedMagic>)]
 pub fn unsigned_magic(divisor: u32) -> Option<UnsignedMagic> {
     if divisor < 3 || divisor.is_power_of_two() {
         return None;
@@ -60,6 +63,9 @@ pub fn unsigned_magic(divisor: u32) -> Option<UnsignedMagic> {
 /// - 拒む: `divisor` の絶対値が 2 の冪か 3 より小さければ `None`
 /// - 後: 全ての 32 ビットの符号つきの `n` で、上の式が `n / divisor` になる掛ける数とずらす量 (Hacker's Delight 10-1) @test(constant_divisions_become_multiplications)
 #[must_use]
+///
+/// 篩型で絞らない: 除数はどの値でも (絶対値が 2 の冪か小さい値は拒み、他は掛ける数を作る)
+#[flux_rs::spec(fn(i32) -> Option<(u32, u32)>)]
 pub fn signed_magic(divisor: i32) -> Option<(u32, u32)> {
     let ad = divisor.unsigned_abs();
     if ad < 3 || ad.is_power_of_two() {
@@ -146,6 +152,9 @@ impl Table {
     /// - 拒む: 掛ける数が作れなければ `None` ([`unsigned_magic`] は 2 の冪でない 3 以上の値で必ず作る)
     /// - 後: `n / d` と同じ値: 2 の冪なら右シフト、他は掛ける数との上位の積とシフト @test(constant_divisions_become_multiplications)
     /// - 変える: self.nodes, self.seen
+    ///
+    /// 篩型で絞らない: 除数が 0 でない約束は呼ぶ側の文書 (0 なら割り算の節が残るだけで誤りではない)
+    #[flux_rs::spec(fn(&mut Self, Value, u32) -> Option<Value>)]
     fn unsigned_quotient(&mut self, n: Value, d: u32) -> Option<Value> {
         if d.is_power_of_two() {
             let shift = self.add(Node::Const(d.trailing_zeros()));
@@ -172,6 +181,9 @@ impl Table {
     /// - 拒む: 掛ける数が作れなければ `None` ([`signed_magic`] は絶対値が 2 の冪でない 3 以上の値で必ず作る)
     /// - 後: `n / d` (0 の方向へ丸める) と同じ値: 絶対値が 2 の冪なら負の数を偏らせてから算術シフトし、他は掛ける数との符号つきの上位の積・補正・算術シフト・負なら 1 を足す。除数が負で絶対値が 2 の冪なら符号を反す @test(constant_divisions_become_multiplications)
     /// - 変える: self.nodes, self.seen
+    ///
+    /// 篩型で絞らない: 除数が 0 でも -1 でもない約束は呼ぶ側の文書 (0 や -1 なら割り算の節が残るだけで誤りではない)
+    #[flux_rs::spec(fn(&mut Self, Value, i32) -> Option<Value>)]
     fn signed_quotient(&mut self, n: Value, d: i32) -> Option<Value> {
         let ad = d.unsigned_abs();
         if ad.is_power_of_two() {

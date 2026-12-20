@@ -66,6 +66,9 @@ pub(crate) enum Hash {
 /// - 後: HIWORD が 0 なら番号、`Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前。読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Name, End>)]
 fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Name, End> {
     let text = match super::api::guest_name(process, env, at, api, name)? {
         Ok(Ok(text)) => text,
@@ -91,6 +94,9 @@ fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, n
 /// - 後: 名前か番号の鍵、読めなければ access violation の答え @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32, Hash) -> Result<Result<Key, Reply>, End>)]
 pub(crate) fn key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32, hash: Hash) -> Result<Result<Key, Reply>, End> {
     Ok(match read_name(process, env, at, api, name, hash)? {
         Name::Key(key) => Ok(key),
@@ -105,6 +111,9 @@ pub(crate) fn key_of(process: ProcessId, env: &mut Env<'_>, at: At, api: &'stati
 /// - 後: [`key_of`] と同じ @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Key, Reply>, End>)]
 fn name_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<Key, Reply>, End> {
     let at = ctx.at();
     key_of(ctx.process(), ctx.env(), at, api, name, Hash::Refuse)
@@ -115,6 +124,9 @@ fn name_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result
 /// # 契約
 /// - 拒む: 空、十進の数字でない文字、16 ビットを超える数なら `None`
 /// - 後: 十進の数の番号 @test(sake::guests findres::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<u16>)]
 fn hashed_id(digits: &[u8]) -> Option<u16> {
     if digits.is_empty() {
         return None;
@@ -134,6 +146,9 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
 /// # 契約
 /// - 拒む: 資源のディレクトリの無いモジュールか、複数の言語なら `End`
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Core, &str, u32, u16, &Key) -> Result<Option<Data>, End>)]
 pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Data>, End> {
     let Ok(Some(resources)) = core.resources_of(module) else {
         return Err(unsupported(api, User32Case::ModuleWithoutResources));
@@ -146,6 +161,9 @@ pub(super) fn single(core: &Core, api: &'static str, module: u32, kind: u16, nam
 /// # 契約
 /// - 拒む: 複数の言語なら `End`
 /// - 後: 一つの言語の在りか、無ければ `None` @test(the_rescursor_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&str, &[Data]) -> Result<Option<Data>, End>)]
 pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Option<Data>, End> {
     match languages {
         [] => Ok(None),
@@ -161,6 +179,9 @@ pub(crate) fn one_language(api: &'static str, languages: &[Data]) -> Result<Opti
 /// - 後: (モジュール、名前) か、名前を読めなかったときの access violation の答え @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, [u32; 2]) -> Result<Result<(u32, Key), Reply>, End>)]
 pub(super) fn resource_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, [module, name]: [u32; 2]) -> Result<Result<(u32, Key), Reply>, End> {
     let module = if module == 0 { ctx.core().image_base } else { module };
     Ok(name_key(ctx, api, name)?.map(|key| (module, key)))
@@ -176,6 +197,9 @@ const TABLE_LIMIT: u32 = 0x1_0000;
 /// - 後: 在れば内容のバイト、無ければ `None` @test(sake::guests accel::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Core, &mut Env, &str, u32, u16, &Key) -> Result<Option<Vec<u8>>, End>)]
 pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, module: u32, kind: u16, name: &Key) -> Result<Option<Vec<u8>>, End> {
     let Some(data) = single(core, api, module, kind, name)? else {
         return Ok(None);
@@ -197,6 +221,9 @@ pub(super) fn table_bytes(core: &Core, env: &mut Env<'_>, api: &'static str, mod
 /// - 後: 内容のバイト @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Core, &mut Env, u32, Data) -> Result<Vec<u8>, End>)]
 fn bytes_of(core: &Core, env: &mut Env<'_>, module: u32, data: Data) -> Result<Vec<u8>, End> {
     const API: &str = "LoadCursorA";
     if data.size > IMAGE_LIMIT {
@@ -211,12 +238,18 @@ fn bytes_of(core: &Core, env: &mut Env<'_>, module: u32, data: Data) -> Result<V
 
 /// # 契約
 /// - 後: `bytes` の `at` からの little endian の 16 ビット (外なら 0)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], usize) -> u16)]
 fn word(bytes: &[u8], at: usize) -> u16 {
     bytes.get(at..at.saturating_add(2)).and_then(|pair| pair.try_into().ok()).map_or(0, u16::from_le_bytes)
 }
 
 /// # 契約
 /// - 後: `bytes` の `at` からの little endian の 32 ビット (外なら 0)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], usize) -> u32)]
 fn dword(bytes: &[u8], at: usize) -> u32 {
     bytes.get(at..at.saturating_add(4)).and_then(|quad| quad.try_into().ok()).map_or(0, u32::from_le_bytes)
 }
@@ -226,6 +259,9 @@ fn dword(bytes: &[u8], at: usize) -> u32 {
 /// # 契約
 /// - 拒む: カーソルの組でない見出し、一つでない像の数なら `End`
 /// - 後: 項目に書いた大きさに関わらず、像の番号 @test(the_rescursor_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Result<u16, End>)]
 fn image_id(group: &[u8]) -> Result<u16, End> {
     const API: &str = "LoadCursorA";
     if group.len() < GROUP_HEADER.saturating_add(GROUP_ENTRY) || word(group, 0) != 0 || word(group, 2) != 2 {
@@ -243,6 +279,9 @@ fn image_id(group: &[u8]) -> Result<u16, End> {
 /// # 契約
 /// - 拒む: 32x32 の白黒の圧縮の無い DIB でなければ `End`
 /// - 後: 熱点、大きさ、上から下への行の AND と XOR の面 @test(the_rescursor_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8]) -> Result<Cursor, End>)]
 fn shape(image: &[u8]) -> Result<Cursor, End> {
     const API: &str = "LoadCursorA";
     let info = 4usize;
@@ -281,6 +320,9 @@ fn shape(image: &[u8]) -> Result<Cursor, End> {
 /// - 後: 在る組は最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドルを返す。無い組は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND @test(the_rescursor_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前と内容を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn load(ctx: &mut Ctx<'_, '_, User>, module: u32, name: u32) -> Result<Reply, End> {
     const API: &str = "LoadCursorA";
     let key = match name_key(ctx, API, name)? {
@@ -329,6 +371,9 @@ pub fn is_loaded(user: &User, handle: Hcursor) -> bool {
 /// - 後: 在るアイコンの組は最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドルを返す (番号と名前は別の組なら別のハンドル)。無い組 (像の番号も) とアイコンの組の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND @test(the_rescursor_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn load_icon(ctx: &mut Ctx<'_, '_, User>, module: u32, name: u32) -> Result<Reply, End> {
     const API: &str = "LoadIconA";
     let key = match name_key(ctx, API, name)? {

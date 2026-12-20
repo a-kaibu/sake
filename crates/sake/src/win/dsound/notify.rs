@@ -19,6 +19,9 @@ const STOP: u32 = 0xffff_ffff;
 /// - 拒む: Notify でなければ `End`
 /// - 後: 通知対象のバッファのオブジェクトの番地
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Dsound>, u32) -> Result<u32, End>)]
 fn notify_buffer(ctx: &Ctx<'_, '_, Dsound>, this: u32) -> Result<u32, End> {
     match dobject(ctx, API, this)? {
         Kind::Notify { buffer } => Ok(*buffer),
@@ -37,6 +40,9 @@ fn notify_buffer(ctx: &Ctx<'_, '_, Dsound>, this: u32) -> Result<u32, End> {
 /// - 後: IID_IDirectSoundNotify は本体、IID_IUnknown は facade、他は NULL と E_NOINTERFACE @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照や facade を作るか書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn query_interface_notify(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
     let wanted = dread(ctx, API, iid, 16)?;
     if matches!(dobject(ctx, API, this)?, Kind::Notify { .. }) {
@@ -88,6 +94,9 @@ fn reset_tracking(buffer: &mut super::Buffer, now: kome::Instant) {
 /// - 後: count 0 は通知を消す。positions NULL、範囲外か重複する位置、NULL/不正なイベントは E_INVALIDARG。正しければ通知を覚える @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むか、覚えた後で合図する途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, count, positions): (u32, u32, u32)) -> Result<Reply, End> {
     let target = notify_buffer(ctx, this)?;
     let now = ctx.now();
@@ -142,6 +151,9 @@ pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, c
 /// - 後: 前回の位置から今の位置までに越えた位置のイベントを合図する。自然な終了では STOP を合図しない
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図の途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(), End>)]
 pub(crate) fn scan(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
     scan_mode(ctx, target, false, None)
 }
@@ -154,6 +166,9 @@ pub(crate) fn scan(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End
 /// - 後: scan と同じで、STOP の通知も合図する
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図の途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(), End>)]
 pub(crate) fn scan_stop(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
     scan_mode(ctx, target, true, None)
 }
@@ -164,6 +179,9 @@ pub(crate) fn scan_stop(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<()
 /// - 後: 再生位置を先へ移すと越えた通知を合図する。戻すときは周回と数えない @test(exhaustive_notification_ranges)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図の途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn scan_seek(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, from: u32, to: u32) -> Result<(), End> {
     scan_mode(ctx, target, false, Some((from, to)))
 }
@@ -174,6 +192,9 @@ pub(super) fn scan_seek(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, from: u32, t
 /// - 前: offset は停止通知以外の有効な位置、from は終端以下 @caller
 /// - 拒む: 周回せず既に通過した位置なら None
 /// - 後: 同じ位置は一周後。全長と位置を先に足さず 32 ビットに収める @test(exhaustive_notification_ranges)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u32, u32, bool) -> Option<u32>)]
 pub(super) const fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Option<u32> {
     let start = if looping && from == size { 0 } else { from };
     if offset > start {
@@ -189,6 +210,9 @@ pub(super) const fn distance(size: u32, from: u32, offset: u32, looping: bool) -
 ///
 /// # 契約
 /// - 後: (走査の起点、更新後の累計、前進距離)。後ろへ戻すときの前進距離は 0 @test(exhaustive_notification_ranges)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32, u64, u64, Option<(u32, u32)>) -> (u32, u64, u64))]
 pub(super) fn travel(cursor: u32, total: u64, advanced: u64, seek: Option<(u32, u32)>) -> (u32, u64, u64) {
     match seek {
         Some((from, to)) => (from, u64::from(to), u64::from(to.saturating_sub(from))),
@@ -201,6 +225,9 @@ pub(super) fn travel(cursor: u32, total: u64, advanced: u64, seek: Option<(u32, 
 /// # 契約
 /// - 前: 再生の起点を変える前に走査する
 /// - 後: 同じ起点から計算した累計の差。前回停止中か再生の起点がなければ 0
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&super::Buffer, kome::Instant) -> u64)]
 fn since_scan(buffer: &super::Buffer, now: kome::Instant) -> u64 {
     if !buffer.notify_was_playing {
         return 0;
@@ -217,6 +244,9 @@ fn since_scan(buffer: &super::Buffer, now: kome::Instant) -> u64 {
 /// - 後: 越えた通知を合図する。`stop_fires` なら STOP も合図する
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図の途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, bool, Option<(u32, u32)>) -> Result<(), End>)]
 fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek: Option<(u32, u32)>) -> Result<(), End> {
     let now = ctx.now();
     let mut fire = Vec::new();
@@ -266,6 +296,9 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
 /// - 後: 通知のスレッドがあれば起こす印を立てる。無ければ何もしない
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図の途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(), End>)]
 pub(crate) fn poke_service(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
     let existing = {
         let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
@@ -286,6 +319,9 @@ const RETRIES: usize = 8;
 /// - 後: 通知のスレッドがあり、起こす印が立つ
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 資源かスレッドを作る途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<(), End>)]
 pub(super) fn wake_service(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), End> {
     let existing = {
         let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
@@ -310,6 +346,9 @@ pub(super) fn wake_service(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result
 /// - 前: `bytes_per_second` は 0 でない
 /// - 拒む: 失敗しない
 /// - 後: `bytes` を `bytes_per_second` で鳴らすナノ秒
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u64, u64) -> u64)]
 fn nanos_for(bytes: u64, bytes_per_second: u64) -> u64 {
     let nanos = u128::from(bytes).saturating_mul(1_000_000_000).div_ceil(u128::from(bytes_per_second));
     u64::try_from(nanos).unwrap_or(u64::MAX)

@@ -147,6 +147,9 @@ fn missing(body: &mut Function) {
 /// # 契約
 /// - 後: 欄が表の外か空なら MISSING を返し、そうでなければ何もしない命令を書く
 /// - 変える: body
+///
+/// 篩型で絞らない: 局所変数の番号はどの値でも (命令に書くだけ)
+#[flux_rs::spec(fn(&mut Function, u32) -> ())]
 fn refuse_missing(body: &mut Function, module: u32) {
     // 表の外なら呼ばない。
     body.instruction(&Instruction::LocalGet(module));
@@ -169,6 +172,9 @@ fn refuse_missing(body: &mut Function, module: u32) {
 /// # 契約
 /// - 後: 状態の記憶の `offset` の語を `value` にする命令を書く
 /// - 変える: body
+///
+/// 篩型で絞らない: 欄と語はどの値でも (命令に書くだけ)
+#[flux_rs::spec(fn(&mut Function, u32, u32) -> ())]
 fn store_state_word(body: &mut Function, offset: u32, value: u32) {
     body.instruction(&Instruction::I32Const(0));
     body.instruction(&Instruction::I32Const(value.cast_signed()));
@@ -244,6 +250,9 @@ fn give_up(body: &mut Function) {
 /// # 契約
 /// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) の印が同じ EIP で、欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。`flags` は遅延したフラグから EFLAGS を作り、`call` は表 `env.blocks` のブロックを状態の記憶を写して呼び、`warm` は TF だけを立ててブロックを一度呼ぶ (初回呼び出し)。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(the_caller_copies_the_state_around_the_block_it_calls)
 #[must_use]
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
+#[flux_rs::spec(fn() -> Vec<u8>)]
 pub fn module() -> Vec<u8> {
     let mut types = TypeSection::new();
     types.ty().function(PARAMS, RESULTS);
@@ -317,6 +326,9 @@ pub fn module() -> Vec<u8> {
 /// - 前: 局所変数 `flags` は記憶の EFLAGS の欄の値 @caller
 /// - 後: 遅延していれば、局所変数 `flags` と記憶の EFLAGS の欄を作った EFLAGS にし、LAZY_OP を 0 にする命令を足す @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: body.bytes, body.depth
+///
+/// 篩型で絞らない: 局所変数と関数の番号の確かさは呼ぶ側の責任 (前の契約は caller)
+#[flux_rs::spec(fn(&mut crate::body::Body, u32, u32) -> ())]
 pub(crate) fn materialize(body: &mut crate::body::Body, flags: u32, function: u32) {
     body.push(Instruction::I32Const(0));
     body.push(Instruction::I32Load(crate::emit::at(abi::LAZY_OP, 2)));

@@ -24,6 +24,9 @@ const FAILED: i32 = -1;
 /// # 契約
 /// - 後: 測った規則の `a * b / c` (0 から遠い側へ丸め)。c が 0 か、絶対値が 0x7FFFFFFF を超えれば -1 @test(the_muldiv_scenario_translated_matches_windows) @test(sake::muldiv muldiv::rounds_half_away_from_zero_without_int_min)
 #[must_use]
+///
+/// 篩型で絞らない: 整数はどの値でも (積と商を計算するだけ — 商の範囲は入力に依存する)
+#[flux_rs::spec(fn(i32, i32, i32) -> i32)]
 pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
     let divisor = u64::from(c.unsigned_abs());
     let half = u64::from((c.unsigned_abs().cast_signed() >> 1).cast_unsigned());
@@ -42,6 +45,9 @@ pub fn mul_div(a: i32, b: i32, c: i32) -> i32 {
 /// - 後: [`mul_div`] の値 (最後のエラーは変えない) @test(the_muldiv_scenario_translated_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn mul_div_api(_: &mut Ctx<'_, '_, Kernel32>, (a, b, c): (u32, u32, u32)) -> Result<Reply, End> {
     Ok(Reply::Return(mul_div(a.cast_signed(), b.cast_signed(), c.cast_signed()).cast_unsigned()))
 }

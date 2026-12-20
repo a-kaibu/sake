@@ -226,6 +226,7 @@ dependencies = [
 name = "sake-host-fake"
 version = "0.1.0"
 dependencies = [
+ "flux-rs",
  "kome",
  "sake",
 ]
@@ -233,6 +234,9 @@ dependencies = [
 [[package]]
 name = "sake-meter"
 version = "0.1.0"
+dependencies = [
+ "flux-rs",
+]
 
 [[package]]
 name = "sake-testkit"

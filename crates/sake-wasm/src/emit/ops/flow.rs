@@ -12,6 +12,9 @@ use crate::emit::{Emit, Local};
 /// # 契約
 /// - 後: PUSH の作用を書く: ESP を 4 減らした所へ `src` の値を書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, Value) -> ())]
 pub(super) fn push(e: &mut Emit, eip: u32, src: Value) {
     let value = e.value(Width::W32, src, eip);
     e.push(value, eip);
@@ -21,6 +24,9 @@ pub(super) fn push(e: &mut Emit, eip: u32, src: Value) {
 /// # 契約
 /// - 後: POP の作用を書く: 積んだ値を下ろして `dst` へ書く。メモリの宛先のアドレスは ESP を進めた後の値で計算する @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, Place) -> ())]
 pub(super) fn pop(e: &mut Emit, eip: u32, dst: Place) {
     let value = e.pop(eip);
     match dst {
@@ -37,6 +43,9 @@ pub(super) fn pop(e: &mut Emit, eip: u32, dst: Place) {
 /// # 契約
 /// - 後: PUSHAD の作用を書く: 命令の前の 8 つのレジスタを PUSHAD の順に積む (一つの書き込み) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32) -> ())]
 pub(super) fn pushad(e: &mut Emit, eip: u32) {
     e.old_reg(Reg::Esp);
     e.konst(32);
@@ -55,6 +64,9 @@ pub(super) fn pushad(e: &mut Emit, eip: u32) {
 /// # 契約
 /// - 後: POPAD の作用を書く: 8 つのレジスタを下ろす (ESP の値は捨てる) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32) -> ())]
 pub(super) fn popad(e: &mut Emit, eip: u32) {
     e.old_reg(Reg::Esp);
     let esp = e.keep();
@@ -77,6 +89,9 @@ pub(super) fn popad(e: &mut Emit, eip: u32) {
 /// # 契約
 /// - 後: PUSHFD の作用を書く: pushed の import の値を積む @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32) -> ())]
 pub(super) fn pushfd(e: &mut Emit, eip: u32) {
     e.old_flags();
     e.call(Import::Pushed);
@@ -88,6 +103,9 @@ pub(super) fn pushfd(e: &mut Emit, eip: u32) {
 /// # 契約
 /// - 後: POPFD の作用を書く: 下ろした値を popped の import で EFLAGS にし、TF が変わりうるのでブロックを終えて次の命令 `next` で Next で抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, u32) -> ())]
 pub(super) fn popfd(e: &mut Emit, eip: u32, next: u32) {
     let value = e.pop(eip);
     let flags = e.shadow_flags();
@@ -179,6 +197,9 @@ pub(super) fn sign_split(e: &mut Emit, narrow: bool) {
 /// # 契約
 /// - 後: XLAT の作用を書く: EBX + AL の番地のバイトを AL へ読む @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, Seg, AddrSize) -> ())]
 pub(super) fn xlat(e: &mut Emit, eip: u32, seg: Seg, addr: AddrSize) {
     e.segment(seg);
     e.old_reg(Reg::Ebx);
@@ -195,6 +216,9 @@ pub(super) fn xlat(e: &mut Emit, eip: u32, seg: Seg, addr: AddrSize) {
 /// # 契約
 /// - 後: CALL の作用を書く: 戻り先 `next` を積み、行き先で Next で抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, u32, Target) -> ())]
 pub(super) fn call(e: &mut Emit, eip: u32, next: u32, target: Target) {
     let target = target_of(e, target, eip);
     e.konst(next);
@@ -207,6 +231,9 @@ pub(super) fn call(e: &mut Emit, eip: u32, next: u32, target: Target) {
 /// # 契約
 /// - 後: JMP の作用を書く: 行き先で Next で抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, Target) -> ())]
 pub(super) fn jmp(e: &mut Emit, eip: u32, target: Target) {
     let target = target_of(e, target, eip);
     e.commit();
@@ -216,6 +243,9 @@ pub(super) fn jmp(e: &mut Emit, eip: u32, target: Target) {
 /// # 契約
 /// - 後: Jcc の作用を書く: 条件が成り立てば `target`、でなければ `next` で抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, Cond, u32) -> ())]
 pub(super) fn jcc(e: &mut Emit, next: u32, cond: Cond, target: u32) {
     let taken = e.cond(cond);
     e.konst(target);
@@ -226,6 +256,9 @@ pub(super) fn jcc(e: &mut Emit, next: u32, cond: Cond, target: u32) {
 /// # 契約
 /// - 後: RET の作用を書く: 戻り先を下ろし、ESP をさらに `pop` 進めて、戻り先で抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, u16) -> ())]
 pub(super) fn ret(e: &mut Emit, eip: u32, pop: u16) {
     let back = e.pop(eip);
     e.next_reg(Reg::Esp);
@@ -240,6 +273,9 @@ pub(super) fn ret(e: &mut Emit, eip: u32, pop: u16) {
 /// # 契約
 /// - 後: LEAVE の作用を書く: ESP を EBP にし、EBP を下ろす @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32) -> ())]
 pub(super) fn leave(e: &mut Emit, eip: u32) {
     e.old_reg(Reg::Ebp);
     let ebp = e.keep();
@@ -252,6 +288,9 @@ pub(super) fn leave(e: &mut Emit, eip: u32) {
 /// # 契約
 /// - 後: トラップの命令の作用を書く: トラップ `trap` を書き、Trap で抜ける。#DE・#UD・#GP・長すぎる命令・#MF・#XM は EIP を命令の先頭のまま、INT3・INTO・INT n・単一ステップは命令を完了して EIP を `next` にする @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, u32, Trap) -> ())]
 pub(super) fn trap(e: &mut Emit, eip: u32, next: u32, trap: Trap) {
     match trap {
     Trap::DivideError(_)
@@ -275,6 +314,9 @@ pub(super) fn trap(e: &mut Emit, eip: u32, next: u32, trap: Trap) {
 /// # 契約
 /// - 後: INTO の作用を書く: OF が立っていれば #OF のトラップで `next` を EIP として抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32) -> ())]
 pub(super) fn into_overflow(e: &mut Emit, next: u32) {
     e.commit();
     e.old_flag(Flags::OF);
@@ -288,6 +330,9 @@ pub(super) fn into_overflow(e: &mut Emit, next: u32) {
 /// # 契約
 /// - 後: 分岐の行き先 `target` の局所変数 (間接なら命令の前の状態から読む) @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, Target, u32) -> Local)]
 fn target_of(e: &mut Emit, target: Target, eip: u32) -> Local {
     match target {
         Target::Direct(addr) => {
@@ -301,6 +346,9 @@ fn target_of(e: &mut Emit, target: Target, eip: u32) -> Local {
 /// # 契約
 /// - 後: LOOP・LOOPE・LOOPNE・JECXZ の作用を書く: JECXZ 以外は ECX を減らし、成り立てば `target`、でなければ `next` で抜ける @test(every_kind_of_instruction_runs_the_same_as_the_reference)
 /// - 変える: e.code, e.depth, e.max_temp, e.next_temp, e.shadow
+///
+/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+#[flux_rs::spec(fn(&mut Emit, u32, LoopKind, u32, AddrSize) -> ())]
 pub(super) fn looping(e: &mut Emit, next: u32, kind: LoopKind, target: u32, addr: AddrSize) {
     let taken = match kind {
         LoopKind::Jecxz => {

@@ -180,6 +180,9 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 持ち上げる命令なら、(待つ命令がメモリを読むなら待つ確かめと) 読み出しの作用、計算 (書く命令は書く番地つき) の作用を足し、値を返す命令なら EFLAGS の STATUS のビットか AX へ入れて真。持ち上げない命令なら何も足さずに偽 @test(x87_blocks_match_the_reference)
     /// - 変える: self.b, self.next
+    ///
+    /// 篩型で絞らない: 番地と長さはどの値でも (命令を持ち上げるだけ)
+    #[flux_rs::spec(fn(&mut Self, X87, u32, u8) -> bool)]
     pub(super) fn x87(&mut self, op: X87, at: u32, len: u8) -> bool {
         let Some(lifted) = Lifted::new(op) else {
             return false;
