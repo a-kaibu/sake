@@ -1806,6 +1806,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "classnomenu"
+about = "資源の無いクラスのメニュー (RegisterClassA の lpszMenuName・CreateWindowExA)を確かめるゲスト (`guest/classnomenu.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

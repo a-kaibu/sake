@@ -650,7 +650,9 @@ unsupported = [
     "User32Case::ExtendedStyle",
     "User32Case::ParentOrOwner",
     "User32Case::NotMenuMenuHandle",
-    "User32Case::MissingClassMenu",
+    "User32Case::MissingClassMenuWithWindows",
+    "User32Case::NonAsciiMenuName",
+    "User32Case::ModuleWithoutResources",
     "User32Case::ExtendedMenuResource",
     "User32Case::OtherWindowMenu",
     "User32Case::DefaultSize",
@@ -660,7 +662,7 @@ unsupported = [
     "User32Case::CreateRefused",
     "User32Case::NameOver256Bytes",
 ]
-verified = ["popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made"]
+verified = ["popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "classnomenu.golden: ascii.made, sjis.made, number.made", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made"]
 
 [[api]]
 module = "sake"
@@ -4979,7 +4981,7 @@ unsupported = [
     "User32Case::NameOver256Bytes",
     "User32Case::NameOfRegisteredMessage",
 ]
-verified = ["window.golden: class.atom, class.again, class.again.error", "classexw.golden: cross_a_register"]
+verified = ["window.golden: class.atom, class.again, class.again.error", "classexw.golden: cross_a_register", "classnomenu.golden: register.ascii, register.sjis, register.number"]
 
 [[api]]
 module = "user32"

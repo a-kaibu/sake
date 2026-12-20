@@ -259,8 +259,8 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主、メニューでないハンドル・他のウィンドウのメニュー、モジュールに無いか [`super::menu::resource::load_resource_menu`] の拒むクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があればそのメニューを新しく作って持たせ、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
+/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
@@ -304,8 +304,14 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
     let entry_error = entry_error(ctx, API, icon, placement.overlapped)?;
     // メニューを渡さなければ、クラスのモジュールのクラスのメニューを読んで持つ (重なるウィンドウもポップアップも。
     // Windows 実機 guest/classmenu.golden)。
+    // モジュールに無いクラスのメニューはメニューの無いウィンドウにする (Windows 実機 guest/classnomenu.golden)。その後の最後のエラーは、
+    // スレッドの最初のウィンドウの WM_NCCREATE の後の 0 で測った。他のウィンドウのあるスレッドは測っていない。
     let menu = match class_menu {
-        Some((module, key)) => super::menu::resource::load_resource_menu(ctx, API, module, &key)?.ok_or(unsupported(API, User32Case::MissingClassMenu))?,
+        Some((module, name)) => match super::menu::resource::load_class_menu(ctx, API, module, &name)? {
+            Some(handle) => handle,
+            None if ctx.dll().windows.values().any(|window| window.thread == at.thread) => return Err(unsupported(API, User32Case::MissingClassMenuWithWindows)),
+            None => 0,
+        },
         None => menu,
     };
     let Some(class) = atom.and_then(|atom| ctx.dll_mut().classes.get_mut(&atom)) else {

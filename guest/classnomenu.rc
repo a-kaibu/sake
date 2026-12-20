@@ -1,0 +1,6 @@
+// guest/classnomenu.c の資源: メニュー (RT_MENU) の無い資源のディレクトリ (体験版 0b71 と同じく、他の種類だけを持つ)。
+LANGUAGE 0, 0
+STRINGTABLE
+BEGIN
+    1, "classnomenu"
+END

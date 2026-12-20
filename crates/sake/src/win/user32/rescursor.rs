@@ -78,13 +78,55 @@ fn read_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, n
     if !text.is_ascii() {
         return Err(unsupported(api, User32Case::NonAsciiResourceName));
     }
+    ascii_key(api, &text, hash).map(Name::Key)
+}
+
+/// ASCII の資源の名前 `text` の鍵。
+///
+/// # 契約
+/// - 前: `text` は ASCII
+/// - 拒む: `Hash::Refuse` で "#" で始まる名前、`Hash::Number` で "#" に 16 ビットに収まる十進の数が続かない名前なら `End`
+/// - 後: `Hash::Number` で "#" と十進の数ならその番号、他は大文字にした UTF-16 の名前 @test(sake::guests findres::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&str, &[u8], Hash) -> Result<Key, End>)]
+fn ascii_key(api: &'static str, text: &[u8], hash: Hash) -> Result<Key, End> {
     if let Some(digits) = text.strip_prefix(b"#") {
         return match hash {
             Hash::Refuse => Err(unsupported(api, User32Case::ResourceNameWithHash)),
-            Hash::Number => hashed_id(digits).map(|id| Name::Key(Key::Id(id))).ok_or(unsupported(api, User32Case::ResourceNameHashNotDecimal)),
+            Hash::Number => hashed_id(digits).map(Key::Id).ok_or(unsupported(api, User32Case::ResourceNameHashNotDecimal)),
         };
     }
-    Ok(Name::Key(Key::Name(text.to_ascii_uppercase().iter().map(|byte| u16::from(*byte)).collect())))
+    Ok(Key::Name(text.to_ascii_uppercase().iter().map(|byte| u16::from(*byte)).collect()))
+}
+
+/// クラスのメニューの名前 (WNDCLASSA の lpszMenuName)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MenuName {
+    /// 番号か ASCII の名前の資源の鍵。
+    Key(Key),
+    /// ASCII でない名前のバイト (体験版 0b71 は Shift_JIS の題名を書く)。名前つきのメニューの資源の無いモジュールでは、
+    /// どの綴りとも一致しない (Windows 実機 guest/classnomenu.golden の sjis)。
+    NonAscii(Vec<u8>),
+}
+
+/// クラスのメニューの名前を読む。
+///
+/// # 契約
+/// - 拒む: 256 バイトを超える名前、"#" で始まる ASCII の名前なら `End`
+/// - 後: HIWORD が 0 なら番号の鍵、ASCII の名前は大文字にした名前の鍵、他は名前のバイト。読めなければ access violation の答え @test(sake::guests classmenu::the_default_host_matches_windows) @test(sake::guests classnomenu::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(ProcessId, &mut Env, At, &str, u32) -> Result<Result<MenuName, Reply>, End>)]
+pub(crate) fn menu_name(process: ProcessId, env: &mut Env<'_>, at: At, api: &'static str, name: u32) -> Result<Result<MenuName, Reply>, End> {
+    Ok(Ok(match super::api::guest_name(process, env, at, api, name)? {
+        Ok(Ok(text)) if text.is_ascii() => MenuName::Key(ascii_key(api, &text, Hash::Refuse)?),
+        Ok(Ok(text)) => MenuName::NonAscii(text),
+        Ok(Err(id)) => MenuName::Key(Key::Id(id)),
+        Err(reply) => return Ok(Err(reply)),
+    }))
 }
 
 /// [`read_name`] の名前か、読めなかったときの access violation の答え。

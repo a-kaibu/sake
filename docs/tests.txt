@@ -625,6 +625,8 @@ sake::guests classexw::any_working_host_matches_windows
 sake::guests classexw::the_default_host_matches_windows
 sake::guests classmenu::any_working_host_matches_windows
 sake::guests classmenu::the_default_host_matches_windows
+sake::guests classnomenu::any_working_host_matches_windows
+sake::guests classnomenu::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows

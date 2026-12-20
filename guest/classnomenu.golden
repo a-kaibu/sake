@@ -1,0 +1,29 @@
+classnomenu: start
+register.ascii=0x00000001
+ascii.msg=0x00000024
+ascii.msg=0x00000081
+ascii.msg=0x00000083
+ascii.msg=0x00000001
+ascii.made=0x00000001 menu=0x00000000 error=0x00000000
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+register.sjis=0x00000001
+sjis.msg=0x00000024
+sjis.msg=0x00000081
+sjis.msg=0x00000083
+sjis.msg=0x00000001
+sjis.made=0x00000001 menu=0x00000000 error=0x00000000
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+register.number=0x00000001
+number.msg=0x00000024
+number.msg=0x00000081
+number.msg=0x00000083
+number.msg=0x00000001
+number.made=0x00000001 menu=0x00000000 error=0x00000000
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+classnomenu: exit

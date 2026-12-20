@@ -8,7 +8,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
-use crate::win::user32::rescursor::{resource_key, table_bytes};
+use crate::win::user32::rescursor::{MenuName, resource_key, table_bytes};
 use crate::win::Reply;
 
 /// メニューの資源の種類 (RT_MENU)。
@@ -160,4 +160,31 @@ pub(in crate::win::user32) fn load_resource_menu(ctx: &mut Ctx<'_, '_, User>, ap
         return Err(unsupported(api, User32Case::ExtendedMenuResource));
     }
     parse(&mut reader, &mut ctx.dll_mut().menus, 0).map(Some)
+}
+
+/// クラス (モジュール `module`) のメニューの名前 `name` のメニューを作る (CreateWindowExA)。
+///
+/// # 契約
+/// - 拒む: [`load_resource_menu`] の拒むもの、資源のディレクトリの無いモジュール、名前つきのメニューの資源のあるモジュールの ASCII でない名前 (綴りの比べ方を測っていない) なら `End`
+/// - 後: 鍵の名前は [`load_resource_menu`] と同じ。ASCII でない名前は、名前つきのメニューの資源が無いのでどれとも一致せず `None` @test(sake::guests classmenu::the_default_host_matches_windows) @test(sake::guests classnomenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`load_resource_menu`] の失敗
+///
+/// 篩型で絞らない: モジュールの番地はどの値でも (資源の表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, &MenuName) -> Result<Option<u32>, End>)]
+pub(in crate::win::user32) fn load_class_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, module: u32, name: &MenuName) -> Result<Option<u32>, End> {
+    match name {
+        MenuName::Key(key) => load_resource_menu(ctx, api, module, key),
+        MenuName::NonAscii(_) => {
+            let Ok(Some(resources)) = ctx.core().resources_of(module) else {
+                return Err(unsupported(api, User32Case::ModuleWithoutResources));
+            };
+            for (kind, entry) in resources.all().map(|(pair, _)| pair) {
+                if *kind == Key::Id(RT_MENU) && matches!(entry, Key::Name(_)) {
+                    return Err(unsupported(api, User32Case::NonAsciiMenuName));
+                }
+            }
+            Ok(None)
+        }
+    }
 }
