@@ -5,22 +5,22 @@
 # sha256: 目録の SHA-256 の頭 / codepage: ゲストの既定の ANSI コードページ / steps: 命令の上限 / engine・year: エンジンと年 /
 # exe: 展開した中の実行ファイル / cross: yes なら参照実行器と翻訳した実行を比べる / about: ブランドと作品
 # sha256	codepage	steps	engine	year	exe	layer	cross	about
-46663181b48b	932	600000000	NScripter	2006	凌辱家庭教師体験版/凌辱家庭教師_体験版.exe	-	yes	スタジオセピア 凌○家庭教師 ～汚された制服～
-9ecfad46086a	932	600000000	吉里吉里2	2016	apt073_tr/inkan_tr.exe	-	no	アパタイト 夫に言えない義父との姦淫 ～嫌なのに忘れられなくなりそう～
-0e23a666d63d	932	600000000	不明	2007	虐襲弐 Web用体験版～棗編～/gyaku2_trial.exe	-	no	ANIM 虐襲弐 〜巫女ノ祭壇〜
-2037b2b61478	932	600000000	Softpal	2011	LittleBitch_trial/LittleBitch_tri.exe	-	no	エレクトリップ りとる†びっち ～Little Bitch Girls in Hog Farm～
-113f61cb6437	932	600000000	YU-RIS	2014	体験版/むかしグラビアアイドルだった団地妻~体験版~.exe	-	no	VENUS むかしグラビアアイドルだった団地妻
-e155150175a6	932	600000000	NeXAS	2009	curefull_trial/CureFull.exe	-	no	戯画 キュアフル
-c02c0c8304e9	932	600000000	RealLive	2014	trial.exe	-	no	MAGI 俺と妹の校内プレイ ～妹は誰にも渡さない～
-f5b89e4da9a9	932	600000000	Crowd	2008	息子の友達に犯されて 体験版/musuko_trial.exe	-	no	ANIM 息子の友達に犯されて Web
-206195984562	932	600000000	Interheart	2013	itazura_trial2.exe	-	no	INTERHEART いたずら ～僕だけの絶対領域～
-4907994dedc9	932	600000000	FVP	2008	ItazuraR-Trial/ItazuraR.exe	-	no	INTERHEART いたずら極 ～リアル～
-4025deebff58	932	600000000	LiLiM	2007	web用体験版/sfa11.exe	-	no	LiLiM 看護戦隊ナースレンジャー
-a3fd534e80e6	932	600000000	Yuka	2008	FairlyLife WEB体験版02 H_Only/FairlyLife.exe	-	no	HOOKSOFT FairlyLife
-0b719b12ff7d	932	600000000	ShiinaRio	2011	『種憑け村』序章体験版・導ノ儀/TANE_T.exe	-	no	Guilty/GuiltyN/Guilty eX 種憑け村〜白濁神、念仏講ノ儀〜
-9e382d9ab7a4	932	600000000	Bishop	2011	uk_trial/demo.exe	-	no	BISHOP 裏教師〜背徳の淫悦授業〜
-47d84c6ec2da	932	600000000	BGI	2019	190412_kudan_trial/kudan_trial/BGI.exe	-	no	SukeraSparo クダンノフォークロア
-35b26b12792d	932	600000000	Unity	2017	VBB_ADVTrial/VBB.exe	-	no	DualTail(DualMage) VenusBlood -BRAVE-
-2199ecb690a9	932	600000000	AnimeGameSystem	2020	hktrial/ags.exe	-	no	キャラメルBOX いちご味 はじカノ ～君がいる部屋～
-7766d75d7a10	932	600000000	Liar-soft	2022	南国プリズン体験版/南国プリズン体験版.exe	-	no	evoLL 南国プリズン ～漂流した無人島が子作りしないと出られない島だった件～
-b502b06fe9f1	932	600000000	QLIE	2007	かみぱに！体験版/ApplicationData/kamipani_trial.exe	-	no	Clochette かみぱに！
+46663181b48b	932	600000000	NScripter	2006	凌辱家庭教師体験版/凌辱家庭教師_体験版.exe	sha256:938f6d92270b50e9969f7e7f6a6f29ba0b0b61faa75c5fcf94e36b3bc9d3ed8d	yes	スタジオセピア 凌○家庭教師 ～汚された制服～
+9ecfad46086a	932	600000000	吉里吉里2	2016	apt073_tr/inkan_tr.exe	sha256:9612dd3407ef1e9f8c6f80f33360e0e55fdbbc9ed2ad103a0f5233eba2635d87	no	アパタイト 夫に言えない義父との姦淫 ～嫌なのに忘れられなくなりそう～
+0e23a666d63d	932	600000000	不明	2007	虐襲弐 Web用体験版～棗編～/gyaku2_trial.exe	sha256:851442fced7475f38bd0cd4846a40241135da14e37a5a43954cafff65a7e9872	no	ANIM 虐襲弐 〜巫女ノ祭壇〜
+2037b2b61478	932	600000000	Softpal	2011	LittleBitch_trial/LittleBitch_tri.exe	sha256:ccd3e60d206eb7d7d35134a3a6157b50503d83182a03d17e4fb695f4e737947a	no	エレクトリップ りとる†びっち ～Little Bitch Girls in Hog Farm～
+113f61cb6437	932	600000000	YU-RIS	2014	体験版/むかしグラビアアイドルだった団地妻~体験版~.exe	sha256:71cf24887cbcc954ebf62cd0300c70cad3effb0a3c53e18b889441d860871d0c	no	VENUS むかしグラビアアイドルだった団地妻
+e155150175a6	932	600000000	NeXAS	2009	curefull_trial/CureFull.exe	sha256:68a6f88bca8f8c30f2c459665ba21c5e4d5e0c7e8aaf6165f67ed819839d6e25	no	戯画 キュアフル
+c02c0c8304e9	932	600000000	RealLive	2014	trial.exe	sha256:669bbe9cff68db7fa44054e76db45491d68380641f7fca2341b52994ad17e167	no	MAGI 俺と妹の校内プレイ ～妹は誰にも渡さない～
+f5b89e4da9a9	932	600000000	Crowd	2008	息子の友達に犯されて 体験版/musuko_trial.exe	sha256:7eb78dab70600414fe2782b247c179cad4b2ef8cdce5e58ca1d2eeb793726fed	no	ANIM 息子の友達に犯されて Web
+206195984562	932	600000000	Interheart	2013	itazura_trial2.exe	sha256:e56c3dd33316f2a6ae62f2fb443a14ce5520d0b58bd5e69dc2bb60983717b9f7	no	INTERHEART いたずら ～僕だけの絶対領域～
+4907994dedc9	932	600000000	FVP	2008	ItazuraR-Trial/ItazuraR.exe	sha256:c37bdc6cf5e32968fbab44ac96032d006f0d89671dcce796d8f4894f70e3c2da	no	INTERHEART いたずら極 ～リアル～
+4025deebff58	932	600000000	LiLiM	2007	web用体験版/sfa11.exe	sha256:24674269ee9c60371e2d9c56f4ee7bb65fa8eba77e1e2791c56bd1f261cfcb68	no	LiLiM 看護戦隊ナースレンジャー
+a3fd534e80e6	932	600000000	Yuka	2008	FairlyLife WEB体験版02 H_Only/FairlyLife.exe	sha256:b333d3486f4dee94dda7453b42f4775519304d7c55545d17a67c308749b26530	no	HOOKSOFT FairlyLife
+0b719b12ff7d	932	600000000	ShiinaRio	2011	『種憑け村』序章体験版・導ノ儀/TANE_T.exe	sha256:f3b992e8d18bd98e4c6649492ad38461394c3da99baa854ee89b807b05c7c950	no	Guilty/GuiltyN/Guilty eX 種憑け村〜白濁神、念仏講ノ儀〜
+9e382d9ab7a4	932	600000000	Bishop	2011	uk_trial/demo.exe	sha256:a46f5660d74f636065e9e81331dea705595d6d8c0fecc3f14be0eb47eab043cb	no	BISHOP 裏教師〜背徳の淫悦授業〜
+47d84c6ec2da	932	600000000	BGI	2019	190412_kudan_trial/kudan_trial/BGI.exe	sha256:b68da573f839fd1f8a3023d77234cd0fa8ae0cdf35d4bb4ca990788d6baa3ff8	no	SukeraSparo クダンノフォークロア
+35b26b12792d	932	600000000	Unity	2017	VBB_ADVTrial/VBB.exe	sha256:3f2832157c6bf6fa99549498f030215997351298613b7aed6890516afd26a16b	no	DualTail(DualMage) VenusBlood -BRAVE-
+2199ecb690a9	932	600000000	AnimeGameSystem	2020	hktrial/ags.exe	sha256:9ae3c700f917d91677ba549b07c8c848733e836bd913fa3991d2896c0c577595	no	キャラメルBOX いちご味 はじカノ ～君がいる部屋～
+7766d75d7a10	932	600000000	Liar-soft	2022	南国プリズン体験版/南国プリズン体験版.exe	sha256:45ce7f48df42ac3ee595d7d90272c8970df7abc3e65f1b9c500983bd37f86821	no	evoLL 南国プリズン ～漂流した無人島が子作りしないと出られない島だった件～
+b502b06fe9f1	932	600000000	QLIE	2007	かみぱに！体験版/ApplicationData/kamipani_trial.exe	sha256:f709b1e7d841cbd1bad8abd00b0d9b900ed96c77734a596980825a9cda9acf5b	no	Clochette かみぱに！
