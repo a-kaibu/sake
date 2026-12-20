@@ -4,7 +4,7 @@
  * GetModuleHandleA("shlwapi.dll") を問う。KnownDLLs と usp10・msls31・comctl32・uxtheme・riched20・msftedit の有無を、読み込みの答えと
  * 最後のエラーと共に書く (msvcrt は sake では C のランタイムのゲストの DLL で後から読み込めないので問わない)。Windows 実機 (808) では、
  * 体験版と同じコモンコントロール版 6 の manifest を付けても同じ出力だった (manifest つきは要求する特権の無い manifest として
- * 昇格を求められるので、ここでは付けない)。import する関数は呼ばず、番地が在るかだけを書く。
+ * 昇格を求められるので、ここでは付けない)。import する関数は呼ばず、番地を volatile の変数に書いて import を残す。
  */
 #include "out.h"
 
@@ -25,6 +25,9 @@ IMPORT void WINAPI CoUninitialize(void);
 
 #define MARK 1234u
 
+/* import を残すための番地 (書くだけで呼ばない。比べると C の翻訳器が真に畳んで import を消す)。 */
+static void *volatile keep[6];
+
 static void put_value(const char *name, DWORD value) {
     put(name);
     put("=");
@@ -44,9 +47,12 @@ void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("richctl: start\r\n");
-    put_value("imports", (DWORD)((DWORD)&RegCloseKey != 0 && (DWORD)&CommDlgExtendedError != 0 && (DWORD)&GetStockObject != 0 &&
-                                 (DWORD)&SHGetSpecialFolderPathA != 0 && (DWORD)&GetSystemMetrics != 0 && (DWORD)&CoUninitialize != 0));
-    put("\r\n");
+    keep[0] = (void *)&RegCloseKey;
+    keep[1] = (void *)&CommDlgExtendedError;
+    keep[2] = (void *)&GetStockObject;
+    keep[3] = (void *)&SHGetSpecialFolderPathA;
+    keep[4] = (void *)&GetSystemMetrics;
+    keep[5] = (void *)&CoUninitialize;
     init.size = sizeof init;
     init.classes = 0xff;
     put_value("init", (DWORD)InitCommonControlsEx(&init));
