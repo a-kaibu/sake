@@ -93,5 +93,6 @@ proofs = [
     "guest-crt:kernelbase_critsec_try_enter",
     "guest-crt:kernelbase_critsec_leave",
     "sake:message_placement_rules",
+    "sake:module_lookup_decisions",
   ],
 ]

@@ -24,6 +24,7 @@ use crate::win::api::CURRENT_PROCESS;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use crate::win::kernel32::dynamic::{PathSource, TablePath, path_source};
 
 /// プロセスの名前とコマンド行の関数。
 pub static APIS: [Api; 9] = [
@@ -152,10 +153,14 @@ fn get_command_line_a(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, 
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
-    let Some(path) = needs::module_path(ctx, module) else {
-        return ctx.fail(WinError::MOD_NOT_FOUND, 0);
+    let image = needs::module_path(ctx, module).map(<[u8]>::to_vec);
+    let table = needs::table_path(ctx, module);
+    let mut text = match (path_source(image.is_some(), table), image, table) {
+        (PathSource::Image, Some(path), _) => path,
+        (PathSource::Table, _, TablePath::Known(path)) => path.as_bytes().to_vec(),
+        (PathSource::Unmeasured, _, _) => return Err(unsupported("GetModuleFileNameA", Kernel32Case::ImportedTablePathUnmeasured)),
+        (PathSource::Missing | PathSource::Image | PathSource::Table, _, _) => return ctx.fail(WinError::MOD_NOT_FOUND, 0),
     };
-    let mut text = path.to_vec();
     let length = u32::try_from(text.len()).map_err(|_| state("パスの長さ"))?;
     let fits = length < size;
     if !fits {

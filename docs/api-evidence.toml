@@ -547,3 +547,9 @@ apis = ["kernel32!FormatMessageA"]
 clauses = []
 kani = "message_cut_rules"
 domain = "A 版で切る所が一バイトの文字の始まりか"
+
+[[check]]
+apis = ["kernel32!GetModuleFileNameA", "kernel32!GetModuleHandleA", "kernel32!GetModuleHandleW"]
+clauses = []
+kani = "module_lookup_decisions"
+domain = "GetModuleFileNameA のパスの出どころと、GetModuleHandle の読み込んでいない DLL の答え"

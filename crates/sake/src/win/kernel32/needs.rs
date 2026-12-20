@@ -14,6 +14,7 @@ use crate::win::kernel32::vm::BasicInfo;
 use crate::win::{GateTarget, Reply, Start, TlsReason};
 
 use super::Kernel32;
+use super::dynamic::TablePath;
 
 /// 消えたスレッドの記録の終了の資源 (`last`) を、プロセスが生きていれば手放す。
 ///
@@ -278,6 +279,20 @@ pub(super) fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
 #[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> Option<&[u8]>)]
 pub(super) fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Option<&'a [u8]> {
     ctx.view().module_path(module)
+}
+
+/// ハンドル `module` の読み込んだ表の DLL の、Windows が覚えているパス ([`Windows::table_path`])。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: [`Windows::table_path`] と同じ
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> TablePath)]
+pub(super) fn table_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> TablePath<'a> {
+    ctx.view().table_path(module)
 }
 
 /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、DLL の初期化の関数と TLS の関数を

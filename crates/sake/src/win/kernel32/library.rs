@@ -42,8 +42,8 @@ impl Windows {
     /// 名前のモジュールの基底。
     ///
     /// # 契約
-    /// - 拒む: パスを含む名前と、一度も読み込んでいない互換層が作る DLL の名前は `Unsupported`
-    /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ `None` @test(sake::guests modules::the_default_host_matches_windows)
+    /// - 拒む: パスを含む名前と、読み込んだ表の DLL が測った組 ([`Kernel32::only_measured_loads`]) でないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前は `Unsupported`
+    /// - 後: 実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ (読み込んでいない表の DLL も) `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
     ///
@@ -66,10 +66,17 @@ impl Windows {
             if self.kernel32.table_modules.contains_key(&stem) {
                 return self.table_handle(env, &stem);
             }
-            return Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll));
+            // 読み込んでいない DLL は、読み込んだ表の DLL が測った組だけなら無い (guest/loadexw.golden の start.user32.dll など)。
+            return match unloaded(self.kernel32.only_measured_loads()) {
+                Unloaded::Absent => Ok(None),
+                Unloaded::Refused => Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll)),
+            };
         }
         if !self.beside_exe(&wanted) && Self::known_dll(&wanted) {
-            return Err(unsupported(api, Kernel32Case::BuiltinDllName));
+            return match unloaded(self.kernel32.only_measured_loads()) {
+                Unloaded::Absent => Ok(None),
+                Unloaded::Refused => Err(unsupported(api, Kernel32Case::BuiltinDllName)),
+            };
         }
         Ok(None)
     }
@@ -90,6 +97,24 @@ impl Windows {
             None => self.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0),
         }
     }
+}
+
+/// 読み込んでいない互換層の DLL・KnownDLLs の名前の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Unloaded {
+    /// 無い (NULL と ERROR_MOD_NOT_FOUND)。
+    Absent,
+    /// 他の DLL が一緒に読み込んだかを測っていないので扱わない。
+    Refused,
+}
+
+/// 読み込んでいない互換層の DLL・KnownDLLs の名前を GetModuleHandle で引いた答え。
+///
+/// # 契約
+/// - 後: 読み込んだ表の DLL が測った組だけなら無い、他は扱わない @kani(module_lookup_decisions)
+#[flux_rs::spec(fn(bool) -> Unloaded)]
+pub(in crate::win) const fn unloaded(only_measured: bool) -> Unloaded {
+    if only_measured { Unloaded::Absent } else { Unloaded::Refused }
 }
 
 /// 互換層の関数の表に、名前 `module` の DLL の関数があるか。

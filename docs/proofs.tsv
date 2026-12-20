@@ -88,3 +88,4 @@ message_request_rules	1	全ての u32 の旗
 message_language_rules	1	全ての u32 の言語の指定と二つのコードページ
 message_placement_rules	1	全ての u32 の長さと大きさ
 message_cut_rules	6	4 バイトの全ての列と 0..=4 の切る所
+module_lookup_decisions	1	全ての真偽と三つのパスの種類

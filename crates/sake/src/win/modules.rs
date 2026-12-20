@@ -68,6 +68,9 @@ pub(super) struct Library {
 /// sake の C のランタイムを置いたことにする所 (Windows の 32 ビットのシステムの DLL と同じ)。
 const SYSTEM_DIR: &str = "C:\\Windows\\System32\\";
 
+/// Windows が覚えている kernelbase.dll のパス (大文字の綴り、guest/loadexw.golden の start.kernelbase.dll)。
+pub(in crate::win) const KERNELBASE_PATH: &str = r"C:\Windows\System32\KERNELBASE.dll";
+
 /// sake の C のランタイムの DLL の中身。KnownDLLs と同じく、実行ファイルと同じ所の同じ名前の
 /// DLL より先に使う。
 ///
@@ -94,7 +97,8 @@ pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
         .map(|library| (file_name(library.name), Library { path: format!("C:\\{}", library.name), bytes: Cow::Owned(library.bytes.to_vec()) }))
         .collect();
     for (name, bytes) in sake_crt::RUNTIMES {
-        libraries.insert(name.to_owned(), Library { path: format!("{SYSTEM_DIR}{name}"), bytes: Cow::Borrowed(bytes) });
+        let path = if name == "kernelbase.dll" { KERNELBASE_PATH.to_owned() } else { format!("{SYSTEM_DIR}{name}") };
+        libraries.insert(name.to_owned(), Library { path, bytes: Cow::Borrowed(bytes) });
     }
     libraries
 }

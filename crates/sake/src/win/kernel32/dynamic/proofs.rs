@@ -5,6 +5,8 @@
 
 use super::{After, HandleKind, LOAD_LIBRARY_SEARCH_SYSTEM32, Lookup, Route, ThreadCalls, lookup, search_system32, thread_calls_answer};
 use crate::win::error::WinError;
+use super::{PathSource, TablePath, path_source};
+use crate::win::kernel32::library::{Unloaded, unloaded};
 
 fn any_after() -> After {
     if kani::any() { After::Keep } else { After::Set(WinError(kani::any())) }
@@ -52,4 +54,25 @@ fn thread_calls_decision() {
         ThreadCalls::StopGuest => assert!(!kind.exe && kind.guest),
         ThreadCalls::NotFound => assert!(!kind.exe && !kind.guest && (kind.null || !kind.loaded_table)),
     }
+}
+
+/// GetModuleFileNameA はゲストのイメージのパスを先に使い、表の DLL のパスは測ったものだけを書く。GetModuleHandle は読み込んで
+/// いない DLL を、読み込んだ表の DLL が測った組のときだけ無いと答える。
+#[kani::proof]
+fn module_lookup_decisions() {
+    let image: bool = kani::any();
+    let table = match kani::any::<u8>() % 3 {
+        0 => TablePath::Known("C:"),
+        1 => TablePath::Unmeasured,
+        _ => TablePath::NotTable,
+    };
+    let source = path_source(image, table);
+    match source {
+        PathSource::Image => assert!(image),
+        PathSource::Table => assert!(!image && matches!(table, TablePath::Known(_))),
+        PathSource::Unmeasured => assert!(!image && table == TablePath::Unmeasured),
+        PathSource::Missing => assert!(!image && table == TablePath::NotTable),
+    }
+    let only: bool = kani::any();
+    assert_eq!(unloaded(only) == Unloaded::Absent, only);
 }
