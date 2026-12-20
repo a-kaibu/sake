@@ -192,3 +192,4 @@ GetLocaleInfoW@16
 GetUserDefaultLocaleName@8
 IsValidCodePage@4
 IsValidLocale@8
+GetTempFileNameA@16

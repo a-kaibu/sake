@@ -736,6 +736,8 @@ sake::guests devbitmap::any_working_host_matches_windows
 sake::guests devbitmap::the_default_host_matches_windows
 sake::guests devcaps::any_working_host_matches_windows
 sake::guests devcaps::the_default_host_matches_windows
+sake::guests devopen::any_working_host_matches_windows
+sake::guests devopen::the_default_host_matches_windows
 sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
@@ -959,6 +961,8 @@ sake::guests monitors::any_working_host_matches_windows
 sake::guests monitors::the_default_host_matches_windows
 sake::guests msgtime::any_working_host_matches_windows
 sake::guests msgtime::the_default_host_matches_windows
+sake::guests msgunassigned::any_working_host_matches_windows
+sake::guests msgunassigned::the_default_host_matches_windows
 sake::guests muldiv::any_working_host_matches_windows
 sake::guests muldiv::the_default_host_matches_windows
 sake::guests mutex::any_working_host_matches_windows
@@ -993,6 +997,8 @@ sake::guests oncemetrics::any_working_host_matches_windows
 sake::guests oncemetrics::the_default_host_matches_windows
 sake::guests oncemisc::any_working_host_matches_windows
 sake::guests oncemisc::the_default_host_matches_windows
+sake::guests oncemouse::any_working_host_matches_windows
+sake::guests oncemouse::the_default_host_matches_windows
 sake::guests oncepeek::any_working_host_matches_windows
 sake::guests oncepeek::the_default_host_matches_windows
 sake::guests oncepopup::any_working_host_matches_windows
@@ -1023,6 +1029,8 @@ sake::guests quitqueue::any_working_host_matches_windows
 sake::guests quitqueue::the_default_host_matches_windows
 sake::guests registry::any_working_host_matches_windows
 sake::guests registry::the_default_host_matches_windows
+sake::guests regopen::any_working_host_matches_windows
+sake::guests regopen::the_default_host_matches_windows
 sake::guests rescursor::any_working_host_matches_windows
 sake::guests rescursor::the_default_host_matches_windows
 sake::guests resicon::any_working_host_matches_windows
@@ -1107,6 +1115,8 @@ sake::guests timerorder::any_working_host_matches_windows
 sake::guests timerorder::the_default_host_matches_windows
 sake::guests tls::any_working_host_matches_windows
 sake::guests tls::the_default_host_matches_windows
+sake::guests tmpname::any_working_host_matches_windows
+sake::guests tmpname::the_default_host_matches_windows
 sake::guests track::any_working_host_matches_windows
 sake::guests track::the_default_host_matches_windows
 sake::guests translateaccel::any_working_host_matches_windows

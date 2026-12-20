@@ -1602,6 +1602,36 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "devopen"
+about = "デバイスの名前空間 (\\\\.\\) の CreateFileA を確かめるゲスト (`guest/devopen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "msgunassigned"
+about = "システムのメッセージに無い番号の FormatMessageA・FormatMessageW を確かめるゲスト (`guest/msgunassigned.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncemouse"
+about = "プロセスで最初の GetSystemMetrics(SM_MOUSEPRESENT) を確かめるゲスト (`guest/oncemouse.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "regopen"
+about = "RegOpenKeyA と HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Direct3D を確かめるゲスト (`guest/regopen.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "tmpname"
+about = "一時ファイルの名前 (GetTempFileNameA) を確かめるゲスト (`guest/tmpname.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

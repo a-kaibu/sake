@@ -9,3 +9,5 @@ RegFlushKey@4
 RegEnumKeyExA@32
 RegDeleteKeyA@8
 RegDeleteValueA@8
+RegOpenKeyA@12
+RegEnumValueA@32
