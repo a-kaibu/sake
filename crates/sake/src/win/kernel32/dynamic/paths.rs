@@ -258,17 +258,33 @@ pub(super) fn system32_shaped(bytes: &[u8]) -> bool {
 mod tests {
     use super::{CLASS_DLLS, matching_set};
 
+    /// 組を測ったゲストの golden。
+    const GOLDENS: [(&str, &str); 2] = [
+        ("richedit", include_str!("../../../../../../guest/richedit.golden")),
+        ("richctl", include_str!("../../../../../../guest/richctl.golden")),
+    ];
+
     /// クラスだけの DLL の測った組は、そのゲストの golden の known の行 (と読み込みの行) と同じ: 1 の名前は数える DLL か組の他の DLL、
     /// 0 の名前は組の読み込まれていなかった DLL で、どちらにも同じ名前は無い。
     #[test]
     fn class_dll_sets_match_their_goldens() {
         for class in &CLASS_DLLS {
             for set in class.sets {
-                let path = format!("{}/../../guest/{}.golden", env!("CARGO_MANIFEST_DIR"), set.guest);
-                let golden = std::fs::read_to_string(&path).unwrap_or_default();
+                let path = set.guest;
+                let golden = GOLDENS.iter().find(|(guest, _)| *guest == set.guest).map(|(_, text)| *text).unwrap_or_default();
                 // known の行と、読み込みの行の riched20・msftedit (guest/richedit.golden)。
-                let fields = golden.lines().filter(|line| line.starts_with("known ") || line.starts_with("load.riched32=")).flat_map(|line| line.split(' '))
-                    .filter(|field| field.contains('=') && !["load.riched32", "error", "same"].iter().any(|key| field.starts_with(&format!("{key}="))));
+                let mut fields: Vec<&str> = Vec::new();
+                for line in golden.lines() {
+                    if !line.starts_with("known ") && !line.starts_with("load.riched32=") {
+                        continue;
+                    }
+                    for field in line.split(' ') {
+                        let key = field.split_once('=').map(|(key, _)| key);
+                        if key.is_some_and(|key| !["load.riched32", "error", "same"].contains(&key)) {
+                            fields.push(field);
+                        }
+                    }
+                }
                 let mut present: Vec<&str> = Vec::new();
                 let mut absent: Vec<&str> = Vec::new();
                 for field in fields {

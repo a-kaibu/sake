@@ -154,3 +154,4 @@ MapWindowPoints@16
 IsWindowEnabled@4
 EnableWindow@8
 GetDlgCtrlID@4
+FindWindowExA@16
