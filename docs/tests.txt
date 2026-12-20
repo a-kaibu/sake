@@ -1115,6 +1115,8 @@ sake::guests shmalloc::any_working_host_matches_windows
 sake::guests shmalloc::the_default_host_matches_windows
 sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
+sake::guests showpopcap::any_working_host_matches_windows
+sake::guests showpopcap::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows
 sake::guests signal::the_default_host_matches_windows
 sake::guests sleepgrid::any_working_host_matches_windows

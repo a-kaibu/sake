@@ -1728,6 +1728,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "showpopcap"
+about = "題名の行のあるメニューの無いポップアップを見せる関数 (ShowWindow・UpdateWindow)を確かめるゲスト (`guest/showpopcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true
