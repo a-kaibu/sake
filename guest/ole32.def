@@ -6,3 +6,5 @@ StringFromGUID2@12
 CoCreateGuid@4
 CreateStreamOnHGlobal@12
 CoGetMalloc@8
+OleInitialize@4
+OleUninitialize@0

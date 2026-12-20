@@ -1996,3 +1996,8 @@ codepage = 1252
 name = "sortkeyja"
 about = "体験版 206195984562 の注釈の行の日本語の文字の並べ方のキーと、命令の名前との lstrcmpiA を日本語版 Windows で測るゲスト (`guest/sortkeyja.c`)。"
 codepage = 1252
+
+[[guest]]
+name = "oleinit"
+about = "OLE の初期化 (OleInitialize・OleUninitialize) と見えない窓を問うゲスト (`guest/oleinit.c`、体験版 206195984562 の使用許諾の表示の前)。"
+codepage = 1252
