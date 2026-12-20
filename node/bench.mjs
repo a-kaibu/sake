@@ -71,7 +71,7 @@ if (process.argv[2] === "--test-ab") {
 // `--probe <wasm> <dir> <exe> <translate>`: 一度だけ動かし、このプロセスの記憶を JSON で出す (記憶の予算の process)。
 if (process.argv[2] === "--probe") {
   const [wasm, dir, exe, translate] = process.argv.slice(3);
-  const sake = new Sake(dir, { quiet: true, freshBlocks: true });
+  const sake = new Sake(dir, { quiet: true });
   await sake.load(wasm);
   const result = sake.run(fs.readFileSync(path.join(dir, exe)), { translate: translate === "1" });
   if (!result.report.end.startsWith("Exited")) throw new Error(`${exe}: ${result.report.end}`);
@@ -104,7 +104,8 @@ const bench = JSON.parse(fs.readFileSync(benchPath, "utf8"));
 const budget = JSON.parse(fs.readFileSync(budgetPath, "utf8"));
 
 const COUNTS = ["steps", "translated", "invalidated", "blocks", "wasm_bytes", "engine_bytes", "peak_guest_bytes", "memory_calls", "helper_calls", "block_calls", "modules"];
-const TIMES = ["load_ms", "run_ms", "instantiate_ms", "first_call_ms"];
+// 基準に書き、基準に無ければ落とす値: 数と、測った全ての時間 (名前が `_ms` で終わる値。測る時間を足せば基準にも入る)。
+const recorded = (values) => [...COUNTS, ...Object.keys(values).filter((key) => key.endsWith("_ms"))];
 
 const ms = (nanos) => Number(nanos) / 1e6;
 const busy = (millis) => {
@@ -112,8 +113,9 @@ const busy = (millis) => {
   while (process.hrtime.bigint() < until);
 };
 
-// 読み込みを含めて一度動かす。Sake は毎回作り直す。ブロックは毎回違うバイト列にして (freshBlocks)、V8 が前の回の
-// 機械語を使い回さない、新しいゲームで初めて訳したときの条件で測る。
+// 読み込みを含めて一度動かす。Sake は毎回作り直す。ブロックは毎回違うバイト列で (sake.mjs はいつもそうする)、V8 が
+// 前の回の機械語を使い回さない、新しいゲームで初めて訳したときの条件で測る。前後の比較の変更前の sake.mjs が、まだ
+// 選べた版 (既定は使い回す) でも同じ条件にするため freshBlocks を渡す (今の sake.mjs は受けずに捨てる)。
 // `cpuMicros` は実行 (と遅らせた分) のこのプロセスの CPU 時間。
 async function once(SakeClass, wasmPath, scenario, factor) {
   const sake = new SakeClass(dir, { quiet: true, freshBlocks: true });
@@ -134,6 +136,8 @@ async function once(SakeClass, wasmPath, scenario, factor) {
 // `--ab <wasm> <dir> <変更前のリポジトリ> <シナリオ> <組の数>`: 前後の比較の組を測り、組ごとの比を JSON で出す。
 // 親が `--single-threaded` の子プロセスとして動かす。
 if (process.argv[2] === "--ab") {
+  // 背景のスレッドのある Node で測ると、背景のコンパイル・GC の終わる時機で比が揺れ、変えていない PR が落ちる。
+  if (!process.execArgv.includes("--single-threaded")) throw new Error("--ab は node --single-threaded の子プロセスとして動かす");
   const [, , , abWasm, , against, name, pairs] = process.argv;
   const { Sake: Before } = await import(pathToFileURL(path.join(against, "node/sake.mjs")).href);
   const beforeWasm = path.join(against, "target/wasm32-unknown-unknown/release/sake_node.wasm");
@@ -249,7 +253,7 @@ if (update) {
     process.exit(1);
   }
   for (const [name, values] of Object.entries(measured)) {
-    bench.scenarios[name].baseline = Object.fromEntries([...COUNTS, ...TIMES].map((key) => [key, values[key]]));
+    bench.scenarios[name].baseline = Object.fromEntries(recorded(values).map((key) => [key, values[key]]));
   }
   fs.writeFileSync(benchPath, `${JSON.stringify(bench, null, 2)}\n`);
   process.stdout.write(`基準を書き直した: ${benchPath}\n`);
@@ -259,7 +263,7 @@ if (update) {
 const failures = [...contracts];
 for (const [name, values] of Object.entries(measured)) {
   const baseline = bench.scenarios[name].baseline;
-  for (const key of [...COUNTS, ...TIMES]) {
+  for (const key of recorded(values)) {
     if (typeof baseline[key] !== "number") failures.push(`${name}.${key}: 基準が無い。node node/bench.mjs --update で書く`);
   }
   for (const key of COUNTS) {

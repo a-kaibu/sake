@@ -40,7 +40,7 @@ $P diff game.sakeprof after.sakeprof                # 数の違いと枠ごと�
 $P flame game.sakeprof -o game.html                 # フレームグラフ
 
 cargo build -p sake-node --target wasm32-unknown-unknown --release
-node node/prof.mjs target/wasm32-unknown-unknown/release/sake_node.wasm game.exe <記憶域の根> -o v8.sakeprof --fresh-blocks --args 'kernel32!*'
+node node/prof.mjs target/wasm32-unknown-unknown/release/sake_node.wasm game.exe <記憶域の根> -o v8.sakeprof --args 'kernel32!*'
 $P report v8.sakeprof
 ```
 
@@ -55,8 +55,8 @@ $P report v8.sakeprof
 - `replay` は sake の記録を再生しながら計測する。記録は実行器を照らすので、記録したときと同じ `--engine` で。
   記録と違う実行になれば終了コード 3。
 - `--by` は `time` (既定)・`steps`・`bytes`・`allocs`・`calls`。`--kind` は `段`・`API`・`kome`・`ゲスト`・`入口`・`参照実行`。
-- 新しいゲームの読み込みの費用を V8 で測るときは `--fresh-blocks` を付ける (docs/measurements.md
-  「V8 の初回呼び出しと同じバイト列の使い回し」)。
+- V8 ではブロックの module のバイト列をいつも違えるので、同じゲストを繰り返しても新しいゲームの読み込みの費用で測る
+  (docs/measurements.md「V8 の初回呼び出しと同じバイト列の使い回し」)。
 
 ## triage の JSON
 
