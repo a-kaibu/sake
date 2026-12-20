@@ -65,6 +65,7 @@ mod oracle_tests;
 mod rounding;
 mod block_limit;
 mod decode_once;
+mod apc_free;
 mod miss_links;
 mod kept_links;
 mod test_targets;

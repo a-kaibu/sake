@@ -1080,3 +1080,33 @@ apis = ["kernel32!FindResourceW"]
 clauses = []
 kani = "resource_wide_ascii_units"
 domain = "UTF-16 の資源の名前の一語"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer"]
+clauses = []
+kani = "waitable_due_nanos"
+domain = "100 ナノ秒単位の期限 (相対と絶対)"
+
+[[check]]
+apis = ["kernel32!SetWaitableTimer"]
+clauses = []
+kani = "waitable_expiry_on_the_grid"
+domain = "期限から時計の割り込みへの切り上げ"
+
+[[check]]
+apis = ["kernel32!CreateWaitableTimerA"]
+clauses = []
+kani = "waitable_signal_mode"
+domain = "手動か自動かの合図の種類"
+
+[[check]]
+apis = ["kernel32!CancelWaitableTimer"]
+clauses = []
+kani = "waitable_cancel_reply"
+domain = "CancelWaitableTimer の答え"
+
+[[check]]
+apis = ["kernel32!WaitForSingleObjectEx"]
+clauses = []
+kani = "wait_alertable_without_apcs"
+domain = "警告可能な待ちの割り込みの受け方"

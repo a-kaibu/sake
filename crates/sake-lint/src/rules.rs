@@ -358,6 +358,7 @@ pub const RULES: &[Rule] = &[
     crate::rounding::RULE,
     crate::block_limit::RULE,
     crate::decode_once::RULE,
+    crate::apc_free::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,
     crate::test_targets::RULE,

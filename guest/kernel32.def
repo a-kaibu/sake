@@ -42,6 +42,10 @@ LocalFree@4
 CreateEventA@16
 SetEvent@4
 WaitForSingleObject@8
+WaitForSingleObjectEx@12
+CreateWaitableTimerA@12
+SetWaitableTimer@24
+CancelWaitableTimer@4
 CreateThread@24
 GetExitCodeThread@8
 ExitThread@4

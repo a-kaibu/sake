@@ -186,5 +186,10 @@ proofs = [
     "sake:user_swap_mouse_button",
     "sake:registry_name_segments",
     "sake:resource_wide_ascii_units",
+    "sake:waitable_due_nanos",
+    "sake:waitable_expiry_on_the_grid",
+    "sake:waitable_signal_mode",
+    "sake:waitable_cancel_reply",
+    "sake:wait_alertable_without_apcs",
   ],
 ]
