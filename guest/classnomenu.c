@@ -1,7 +1,7 @@
 /*
  * 資源の無いクラスのメニューの縦断シナリオ (user32 の RegisterClassA・CreateWindowExA)。体験版 0b71 は
  * WNDCLASSA の lpszMenuName に Shift_JIS の題名の文字列を書くが、実行ファイルにメニューの資源 (RT_MENU) は無い。
- * この実行ファイルにも資源は無い。
+ * この実行ファイルも資源の表 (guest/classnomenu.rc) に文字列だけを持ち、メニューの資源は無い。
  *
  * - register.<名前>: 登録の答えが 0 でないか。
  * - <名前>.msg: 作る間に手続きが受けたメッセージの番号の順。
