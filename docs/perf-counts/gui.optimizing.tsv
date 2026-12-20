@@ -1,14 +1,14 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	11450118
+alloc_bytes	11545954
 alloc_bytes [API]	4457974
 alloc_bytes [入口] 呼び出しの復帰	10896
 alloc_bytes [入口] 音の通知	128
 alloc_bytes [段] Effectの処理	16920
-alloc_bytes [段] つなぎ	112
+alloc_bytes [段] つなぎ	1008
 alloc_bytes [段] サービス	24864
 alloc_bytes [段] 出力	24064
-alloc_bytes [段] 初回呼び出し	596802
-alloc_bytes [段] 実行	692600
+alloc_bytes [段] 初回呼び出し	615378
+alloc_bytes [段] 実行	747896
 alloc_bytes [段] 待ち	544
 alloc_bytes [段] 持ち上げ(SSA)	1149376
 alloc_bytes [段] 生成(最適化の段)	778590
@@ -17,16 +17,16 @@ alloc_bytes [段] 翻訳(baseline)	5136
 alloc_bytes [段] 読み込み(instantiate)	504870
 alloc_bytes [段] 起動	1353244
 alloc_bytes [段] 重複ロードの削減	16703
-allocs	14047
+allocs	14093
 allocs [API]	1755
 allocs [入口] 呼び出しの復帰	116
 allocs [入口] 音の通知	2
 allocs [段] Effectの処理	17
-allocs [段] つなぎ	3
+allocs [段] つなぎ	6
 allocs [段] サービス	8
 allocs [段] 出力	18
-allocs [段] 初回呼び出し	184
-allocs [段] 実行	850
+allocs [段] 初回呼び出し	191
+allocs [段] 実行	858
 allocs [段] 待ち	1
 allocs [段] 持ち上げ(SSA)	1282
 allocs [段] 生成(最適化の段)	2588
@@ -47,7 +47,7 @@ calls [入口] 音の通知	1
 calls [参照実行] 冷たい入口	1222
 calls [段] Effectの処理	1485
 calls [段] I/Oの終端	1484
-calls [段] つなぎ	3724
+calls [段] つなぎ	123
 calls [段] サービス	1471
 calls [段] 入力	1484
 calls [段] 出力	2969
@@ -115,8 +115,8 @@ host.sound_bytes	400
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	140084142
-jit.calls	3740
+instructions	132731891
+jit.calls	1440
 jit.compiled	72412
 jit.deduped	0
 jit.flushes	0
