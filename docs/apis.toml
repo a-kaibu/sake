@@ -1681,6 +1681,20 @@ verified = ["tickcount64_native.golden: monotonic, low_word, last_error, advance
 
 [[api]]
 module = "kernel32"
+name = "QueryPerformanceCounter"
+contract = "起動からの時計 (GetTickCount と同じ 1 ミリ秒の位相を足した kome の時刻) を 100 ナノ秒で数えた値を 64 ビットで書いて TRUE (0 にならず減らない。揃っていない番地にも書く)。書けなければ (NULL を含む) 書き込みのアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["perfcounter.golden: counter.ret, counter.error, counter.nonzero, reads.decreases, sleep.in_range, sleep.near_tick, odd.ret, odd.guards, odd.written, null.counter"]
+
+[[api]]
+module = "kernel32"
+name = "QueryPerformanceFrequency"
+contract = "周波数 10000000 (Windows 10 以降の実機) を 64 ビットで書いて TRUE (揃っていない番地にも書く)。書けなければ (NULL を含む) 書き込みのアクセス違反の例外。最後のエラーは変えない。"
+unsupported = []
+verified = ["perfcounter.golden: frequency.ret, frequency.error, frequency.low, frequency.high, odd.frequency.ret, odd.frequency.same, null.frequency"]
+
+[[api]]
+module = "kernel32"
 name = "GetTimeZoneInformation"
 contract = "Bias へホストの地方時のずれ (UTC - 地方時、分) を書き、名前・日付・StandardBias・DaylightBias は 0、TIME_ZONE_ID_UNKNOWN を返す (夏時間の規則は持たない)。成功は最後のエラーを 0 にする。"
 unsupported = []

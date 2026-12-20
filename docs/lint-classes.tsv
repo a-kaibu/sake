@@ -102,6 +102,7 @@ trace-executor	意味
 translated-sees-all	意味	
 translator-cost	意味	
 trials-cross	意味	
+trials-store	方針	体験版は GitHub Packages の固定した層だけから取り、継続ベンチの基準を体験版ごとに持つ (こた 2026-12-20)
 typed-ledgers	番人	台帳は crate::doc の型で読む。規則は文字列の処理で読むことを止める
 unsafe-entry	番人	oracle の入口は unsafe fn。規則は # Safety の無い入口を止める
 unsafe-outside-workspace	意味	

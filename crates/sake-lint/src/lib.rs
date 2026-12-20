@@ -39,6 +39,7 @@ mod no_pie;
 mod packed_simd;
 mod nodeguests;
 mod trials;
+mod trials_store;
 mod rewrites;
 mod deadlines;
 mod listed;
