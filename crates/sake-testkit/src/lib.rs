@@ -48,6 +48,8 @@ pub struct Guest {
     pub exit: u32,
     /// sake (実ホスト) を動かす ANSI コードページ (無ければ sake の既定)。
     pub codepage: Option<u16>,
+    /// CI の Windows のジョブで sake (実ホスト) も動かして golden と比べるか (false は実機で測った表だけのゲスト)。
+    pub sake: bool,
 }
 
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));

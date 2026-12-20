@@ -17,12 +17,14 @@ const FILES: [(&str, &[u8]); 4] = [
 ];
 
 /// CI の Windows 実機で比べるゲスト (golden のあるもの、一覧の順) を一行ずつ書く: 名前、実行ファイルの名前、
-/// 終了コード、sake (実ホスト) の ANSI コードページ (無ければ `-`)、標準エラーを比べるか (`stderr` か `-`)。
+/// 終了コード、sake (実ホスト) の ANSI コードページ (無ければ `-`)、標準エラーを比べるか (`stderr` か `-`)、
+/// sake (実ホスト) も動かして比べるか (`sake` か、実機で測った表だけのゲストは `-`)。
 fn list() {
     for guest in sake_testkit::GUESTS.iter().filter(|guest| guest.golden.is_some()) {
         let codepage = guest.codepage.map_or_else(|| String::from("-"), |page| page.to_string());
         let stderr = if guest.stderr.is_some() { "stderr" } else { "-" };
-        println!("{}\t{}\t{}\t{codepage}\t{stderr}", guest.name, guest.file, guest.exit);
+        let sake = if guest.sake { "sake" } else { "-" };
+        println!("{}\t{}\t{}\t{codepage}\t{stderr}\t{sake}", guest.name, guest.file, guest.exit);
     }
 }
 

@@ -19,9 +19,10 @@ cargo run -q --locked -p sake-testkit --bin sake-guest -- "$out"
 # 動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。順は意味を持つ (前のゲストの
 # 入力が後のゲストの前面の判定に効く)。
 guests=()
-declare -A files=() exits=() options=()
-while IFS=$'\t' read -r name file exit codepage _stderr; do
+declare -A files=() exits=() options=() on_sake=()
+while IFS=$'\t' read -r name file exit codepage _stderr sake; do
     guests+=("$name")
+    on_sake[$name]="$sake"
     files[$name]="$file"
     exits[$name]="$exit"
     if [ "$codepage" != - ]; then options[$name]="--codepage $codepage"; fi
@@ -103,6 +104,8 @@ for name in "${guests[@]}"; do
         if ! python -B scripts/ci/rawread_replay.py "$(exe_of "$name")" --host target/release/examples/rawread-host.exe; then failed=1; fi
         continue
     fi
+    # 実機で測った表だけのゲスト (guest/guests.toml の measured_only) は sake が同じ出力を作らない。
+    if [ "${on_sake[$name]}" != sake ]; then continue; fi
     set +e
     # shellcheck disable=SC2086
     timeout 120 target/release/sake run "$(exe_of "$name")" ${options[$name]:-} > "target/sake-$name.txt" 2> "target/sake-$name.err"

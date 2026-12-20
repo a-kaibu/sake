@@ -79,6 +79,12 @@ static void system_info(void) {
     }
     line("info.level_is_family", info.level == family);
     line("info.revision_is_model_stepping", info.revision == ((model << 8) | stepping));
+    if (info.revision != ((model << 8) | stepping)) {
+        /* 合わない CPU では、その CPUID と Windows の値を書いて規則を測れるようにする (golden には無い行)。 */
+        line("info.revision.cpuid1_eax", regs[0]);
+        line("info.revision.windows", info.revision);
+        line("info.level.windows", info.level);
+    }
 }
 
 static void heap_set(const char *name, HANDLE heap, DWORD kind, void *info, DWORD length) {

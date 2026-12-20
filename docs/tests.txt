@@ -881,6 +881,8 @@ sake::guests krkrpaths::any_working_host_matches_windows
 sake::guests krkrpaths::the_default_host_matches_windows
 sake::guests lcdump::any_working_host_matches_windows
 sake::guests lcdump::the_default_host_matches_windows
+sake::guests lcmapex::any_working_host_matches_windows
+sake::guests lcmapex::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
 sake::guests loadex::any_working_host_matches_windows

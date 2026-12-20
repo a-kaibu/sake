@@ -16,6 +16,8 @@
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
 # - own: golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
+# - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
+#   own のゲストだけが持てる。
 # - behaviors: false なら guests.rs は偽のホストの様々な振る舞いの性質試験を作らない (一度の実行が重いゲスト)。
 
 [[guest]]
@@ -1503,6 +1505,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "lcmapex"
+about = "地域の名前で問う大文字・小文字の写し (LCMapStringEx) を確かめるゲスト (`guest/lcmapex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true
@@ -1567,6 +1575,7 @@ name = "exports"
 about = "Windows の DLL が export する名前を全て書くゲスト (`guest/exports.c`)。GetProcAddress の在る名前の表。"
 golden = true
 own = true
+measured_only = true
 codepage = 1252
 
 [[guest]]
