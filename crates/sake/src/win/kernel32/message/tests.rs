@@ -1,7 +1,7 @@
 //! 日本語版 Windows (808、ACP 932) で測った FormatMessageA・FormatMessageW の答えとの照合。
 //! 値は guest/formatmsg.c を 808 で動かした出力 (SHA-256 b7c0cf2d355733bac5822d086076b807928a029c07253e1c50fa5b37d878b48d) から写した。
 
-use super::{Ending, Found, Language, Laid, Placed, Width, ended, find, laid, language_of, request_of};
+use super::{Chosen, Ending, Found, Language, Laid, Placed, Width, ended, find, laid, language_of, request_of};
 use crate::run::CodePage;
 
 /// 番号、A 版の長さ (バイト)、W 版の文 (CRLF まで)。
@@ -52,10 +52,10 @@ fn units(bytes: &[u8]) -> Vec<u16> {
 
 #[test]
 fn the_japanese_texts_match_japanese_windows() {
-    assert_eq!(language_of(0, CodePage::Japanese), Some(Language::Japanese));
-    assert_eq!(language_of(0x400, CodePage::Japanese), Some(Language::Japanese));
-    assert_eq!(language_of(0x411, CodePage::Japanese), Some(Language::Japanese));
-    assert_eq!(language_of(0x409, CodePage::Japanese), Some(Language::English));
+    assert_eq!(language_of(0, CodePage::Japanese), Some(Chosen::Text(Language::Japanese)));
+    assert_eq!(language_of(0x400, CodePage::Japanese), Some(Chosen::Text(Language::Japanese)));
+    assert_eq!(language_of(0x411, CodePage::Japanese), Some(Chosen::Text(Language::Japanese)));
+    assert_eq!(language_of(0x409, CodePage::Japanese), Some(Chosen::Text(Language::English)));
     assert!(request_of(0x3200).is_some() && request_of(0x1200).is_some() && request_of(0x3300).is_some());
     for (id, narrow, wide) in MEASURED {
         let text = japanese(id);

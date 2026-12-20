@@ -11,6 +11,11 @@
 - 無い番号 (0xFFFF) は ERROR_MR_MID_NOT_FOUND (0x13d) で 0、入れ物は変えない
 - 幅 0xFF (MAX_WIDTH_MASK) は終わりの CRLF を空白一つにする (長さは 1 減る)
 - ALLOCATE_BUFFER は同じ文を LocalAlloc のブロックに置いて指し先を書く。LocalFree で NULL が返る
+- 英語版 Windows に資源の無い言語 (0x411・0x412・0x804) を渡すと、その言語をプロセスで初めて引いたときは ERROR_MUI_FILE_NOT_FOUND (0x3afc)、二度目からは ERROR_MUI_FILE_NOT_LOADED (0x3b01) で 0。A 版・W 版を問わず、言語ごとに数える (formatlang.golden)
+
+## IsProcessorFeaturePresent (cpufeature.golden)
+
+- 21 (VIRT_FIRMWARE_ENABLED) は実行機で 0 と 1 に分かれ、CPUID の VMX のビットとも揃わない。sake は 808 と同じ 0
 
 ## ソートキー (sortkey.golden、日本語版は 808 の出力)
 

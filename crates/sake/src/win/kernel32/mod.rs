@@ -82,6 +82,8 @@ pub struct Kernel32 {
     pub(in crate::win) slots: slots::Slots,
     /// `FlsAlloc` の番号とスレッドごとの値。
     pub(in crate::win) fls: fls::Fls,
+    /// FormatMessage が一度引いた、Windows に資源の無い言語。
+    pub(in crate::win) missing_languages: message::MissingLanguages,
     /// 実行ファイルのパスとコマンド行。
     pub(in crate::win) process_text: process::Process,
     /// 環境変数。
@@ -120,6 +122,7 @@ impl Kernel32 {
             table_modules: dynamic::resident_modules(),
             slots: slots::Slots::default(),
             fls: fls::Fls::default(),
+            missing_languages: message::MissingLanguages::default(),
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
             console: console::Console::default(),

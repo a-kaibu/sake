@@ -1,7 +1,7 @@
 //! システムのメッセージの旗・言語・置く分の決め方の、全ての値についての性質。文の表と Windows 実機との照合は
 //! guest/formatmsg.c の縦断試験と message/tests.rs。
 
-use super::{Ending, Language, Placed, cut_on_single, language_of, narrow_placed, request_of, wide_placed};
+use super::{Chosen, Ending, Language, Placed, cut_on_single, language_of, narrow_placed, request_of, wide_placed};
 use crate::run::CodePage;
 
 /// 頼みは FROM_SYSTEM と IGNORE_INSERTS がある旗だけで、幅は 0 か 0xFF。
@@ -28,9 +28,10 @@ fn message_language_rules() {
     let code_page = if japanese { CodePage::Japanese } else { CodePage::Western };
     let default = requested == 0 || requested == 0x400;
     match language_of(requested, code_page) {
-        Some(Language::Japanese) => assert!(japanese && (default || requested == 0x411)),
-        Some(Language::English) => assert!(requested == 0x409 || (!japanese && default)),
-        None => assert!(!default && requested != 0x409 && !(japanese && requested == 0x411)),
+        Some(Chosen::Text(Language::Japanese)) => assert!(japanese && (default || requested == 0x411)),
+        Some(Chosen::Text(Language::English)) => assert!(requested == 0x409 || (!japanese && default)),
+        Some(Chosen::Missing) => assert!(!japanese && (requested == 0x411 || requested == 0x412 || requested == 0x804)),
+        None => assert!(!default && requested != 0x409 && !(japanese && requested == 0x411) && !(!japanese && (requested == 0x411 || requested == 0x412 || requested == 0x804))),
     }
 }
 

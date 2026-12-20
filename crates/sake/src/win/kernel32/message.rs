@@ -14,6 +14,9 @@
 //! - 成功は最後のエラーを変えない。無い番号は ERROR_MR_MID_NOT_FOUND で、入れ物を変えない。
 //! - FORMAT_MESSAGE_MAX_WIDTH_MASK (0xFF) は終わりの CRLF を空白一つにする。
 //! - FORMAT_MESSAGE_ALLOCATE_BUFFER は文と同じ長さの入れ物を LocalAlloc で作り、その指し先を書く (LocalFree で返せる)。
+//! - 英語版 Windows に資源の無い言語 (日本語 0x411・韓国語 0x412・中国語 (簡体字) 0x804) を渡すと、プロセスで初めて引いた
+//!   言語は ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (A 版・W 版を問わず、
+//!   guest/formatlang.golden)。入れ物は変えない。
 
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
@@ -27,6 +30,7 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use std::collections::BTreeSet;
 
 /// システムのメッセージの関数。
 pub static APIS: [Api; 2] = [
@@ -53,6 +57,14 @@ const NEUTRAL_DEFAULT: u32 = 0x0400;
 const EN_US: u32 = 0x0409;
 /// 日本語 (日本)。
 const JA_JP: u32 = 0x0411;
+
+/// 韓国語 (韓国)。英語版 Windows (1252 の設定) で資源が無いと測った (guest/formatlang.golden)。
+const KO_KR: u32 = 0x0412;
+/// 中国語 (簡体字、中国)。英語版 Windows で資源が無いと測った。
+const ZH_CN: u32 = 0x0804;
+
+/// FormatMessage が一度引いた、資源の無い言語。
+pub(in crate::win) type MissingLanguages = BTreeSet<u32>;
 
 /// Windows 実機で、システムのメッセージに無いと測った番号 (guest/formatmsg.golden の unknown)。
 const ABSENT: [u32; 1] = [0xFFFF];
@@ -134,18 +146,28 @@ const fn request_of(flags: u32) -> Option<Request> {
     Some(Request { allocate: flags & ALLOCATE_BUFFER != 0, ending })
 }
 
+/// 言語の指定を引いた結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Chosen {
+    /// その言語の文。
+    Text(Language),
+    /// Windows にその言語の資源が無い。
+    Missing,
+}
+
 /// 言語の指定の言語。
 ///
 /// # 契約
-/// - 拒む: 0・0x400・0x409 と、932 の設定の 0x411 の他は `None` (Windows で測っていない)
-/// - 後: 0 と 0x400 は設定の言語 (932 なら日本語、1252 なら英語)、0x409 は英語、932 の設定の 0x411 は日本語 @kani(message_language_rules)
+/// - 拒む: 0・0x400・0x409、932 の設定の 0x411、1252 の設定の 0x411・0x412・0x804 の他は `None` (Windows で測っていない)
+/// - 後: 0 と 0x400 は設定の言語 (932 なら日本語、1252 なら英語)、0x409 は英語、932 の設定の 0x411 は日本語、1252 の設定の 0x411・0x412・0x804 は資源が無い @kani(message_language_rules)
 ///
 /// 篩型で絞らない: 言語の指定はゲストが渡すどの値でも (比べるだけ)
-#[flux_rs::sig(fn(u32, CodePage) -> Option<Language>)]
-const fn language_of(requested: u32, code_page: CodePage) -> Option<Language> {
+#[flux_rs::sig(fn(u32, CodePage) -> Option<Chosen>)]
+const fn language_of(requested: u32, code_page: CodePage) -> Option<Chosen> {
     match (requested, code_page) {
-        (0 | NEUTRAL_DEFAULT | JA_JP, CodePage::Japanese) => Some(Language::Japanese),
-        (0 | NEUTRAL_DEFAULT, CodePage::Western) | (EN_US, _) => Some(Language::English),
+        (0 | NEUTRAL_DEFAULT | JA_JP, CodePage::Japanese) => Some(Chosen::Text(Language::Japanese)),
+        (0 | NEUTRAL_DEFAULT, CodePage::Western) | (EN_US, _) => Some(Chosen::Text(Language::English)),
+        (JA_JP | KO_KR | ZH_CN, CodePage::Western) => Some(Chosen::Missing),
         _ => None,
     }
 }
@@ -346,8 +368,8 @@ fn laid(api: &'static str, width: Width, text: &str, code_page: CodePage, size: 
 /// 二つの版の共通。
 ///
 /// # 契約
-/// - 拒む: [`request_of`]・[`language_of`] の拒む指定、文を測っていない番号、[`laid`] の拒む文、入れ物へ書けなければ `End`
-/// - 後: 無いと測った番号は ERROR_MR_MID_NOT_FOUND で 0 (入れ物は変えない)。ALLOCATE_BUFFER なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えない)、他は ERROR_INSUFFICIENT_BUFFER で 0
+/// - 拒む: [`request_of`]・[`language_of`] の拒む指定、文を測っていない番号 (資源の無い言語では無いと測った番号も)、[`laid`] の拒む文、入れ物へ書けなければ `End`
+/// - 後: 資源の無い言語は、プロセスで初めてなら ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (入れ物は変えない)。無いと測った番号は ERROR_MR_MID_NOT_FOUND で 0 (入れ物は変えない)。ALLOCATE_BUFFER なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えない)、他は ERROR_INSUFFICIENT_BUFFER で 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後か入れ物の途中で書けずに止まる
 ///
@@ -360,7 +382,20 @@ fn message(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, flags: u32, id: u32, l
     };
     let code_page = ctx.core().code_page;
     let request = request_of(flags).ok_or(unsupported(api, Kernel32Case::MessageFlagsUnmeasured))?;
-    let language = language_of(language, code_page).ok_or(unsupported(api, Kernel32Case::MessageLanguageUnmeasured))?;
+    let requested = language;
+    let language = match language_of(requested, code_page).ok_or(unsupported(api, Kernel32Case::MessageLanguageUnmeasured))? {
+        Chosen::Text(language) => language,
+        // 資源の無い言語は、文を測った番号でだけ測った。
+        Chosen::Missing => {
+            return match find(id, Language::English) {
+                Found::Text(_) => {
+                    let first = ctx.dll_mut().missing_languages.insert(requested);
+                    ctx.fail(if first { WinError::MUI_FILE_NOT_FOUND } else { WinError::MUI_FILE_NOT_LOADED }, 0)
+                }
+                Found::Absent | Found::Unmeasured => Err(unsupported(api, Kernel32Case::MessageLanguageUnmeasured)),
+            };
+        }
+    };
     let text = match find(id, language) {
         Found::Text(text) => ended(text, request.ending),
         Found::Absent => return ctx.fail(WinError::MR_MID_NOT_FOUND, 0),
