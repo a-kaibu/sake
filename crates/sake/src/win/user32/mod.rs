@@ -577,14 +577,18 @@ impl User {
     pub fn take_timer(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
         // 閉包で選ぶ繰り返し (`filter`・`min_by_key`) は Flux が扱えないので、`for` で最初のものの位置を探す。
-        let mut first: Option<(usize, (u64, Reverse<u64>))> = None;
+        // 作った順は一つずつ違うので鍵も一つずつ違い、最も小さい鍵のタイマは一つに決まる。
+        let mut first: Option<((u64, Reverse<u64>), usize)> = None;
         for (at, timer) in self.timers.iter().enumerate() {
-            let key = (interrupt_at_or_after(timer.due), Reverse(timer.order));
-            if timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER) && first.is_none_or(|(_, best)| key < best) {
-                first = Some((at, key));
+            if timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER) {
+                let candidate = ((interrupt_at_or_after(timer.due), Reverse(timer.order)), at);
+                first = Some(match first {
+                    Some(best) => best.min(candidate),
+                    None => candidate,
+                });
             }
         }
-        let due = self.timers.get_mut(first?.0)?;
+        let due = self.timers.get_mut(first?.1)?;
         let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: millis(now), pt };
         if remove {
             due.restart(now);
