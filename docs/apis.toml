@@ -580,10 +580,9 @@ verified = ["delphiapp.golden: delete.maximize, delete.size, delete.move, delete
 [[api]]
 module = "gdi32"
 name = "DeleteObject"
-contract = "保存中の選択も使用中として扱う。ビットマップ (画素のメモリも外す)・ブラシ・論理パレット・ペン・作ったフォントを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE・BLACK_PEN を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。フォントは選んでいてもいなくても表に残り (GetObjectType は 6、選べない)、もう一度消すと FALSE。DC に選んであるペンは TRUE を返すがペンのまま残り (GetObjectType は 1、選ぶのをやめた後も)、もう一度消すと FALSE。"
+contract = "保存中の選択も使用中として扱う。ビットマップ (画素のメモリも外す)・ブラシ・論理パレット・ペン・作ったフォントを消して TRUE。標準のオブジェクト (DEFAULT_PALETTE・BLACK_PEN を含む) は消えずに TRUE。無いハンドル (消したもの) は FALSE で最後のエラーは変えない。フォントは選んでいてもいなくても表に残り (GetObjectType は 6、選べない)、もう一度消すと FALSE。DC に選んであるペンは TRUE を返すがペンのまま残り (GetObjectType は 1、選ぶのをやめた後も)、もう一度消すと FALSE。DC に選んであるビットマップは TRUE でゾンビになる — GetObjectType は 7 のまま残り、その DC に選び直せるが、選択を外すと選び直せなくなり、もう一度消すと FALSE。"
 unsupported = [
     "Gdi32Case::DcHandle",
-    "Gdi32Case::BitmapSelectedInDc",
     "Gdi32Case::BrushSelectedInDc",
     "Gdi32Case::PaletteSelectedInDc",
     "Gdi32Case::NonStandardColorSpace",
@@ -4536,7 +4535,7 @@ verified = ["gdi.golden: clip.reset, clip.reset.again, dib32.unclipped", "gdirgn
 [[api]]
 module = "gdi32"
 name = "SelectObject"
-contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである (保存中を含む) 装置のビットマップと消したフォントは選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。"
+contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである (保存中を含む) 装置のビットマップと消したフォントは選ばずに NULL。選択を外されたゾンビのビットマップ (選んだまま消され、その後外されたもの) も選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。"
 unsupported = [
     "Gdi32Case::NotDc",
     "Gdi32Case::BitmapSelectedInOtherDc",
@@ -5442,7 +5441,7 @@ verified = ["audio.golden: write, write.unprepared, write.again"]
 [[api]]
 module = "gdi32"
 name = "TextOutA"
-contract = "文字列を描いて TRUE: メモリのフォントならグリフのアウトラインの走査変換の画素を、既定の System (標準の SYSTEM_FONT が選ばれているとき) ならホストの jvgasys.fon の打ち込みを 1 対 1 で置いた画素を、文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。System の字は ASCII と半角カナ。不透明なら文字の範囲を先に背景の色で塗る。白黒のビットマップへはペンの丸めと同じ規則で白か黒に寄せる。NULL の DC は ERROR_INVALID_HANDLE で FALSE。長さ 0 は、メモリのフォントを選んだ DC か、ビットマップを選んだメモリ DC で SYSTEM_FONT・DEFAULT_GUI_FONT を選んだときだけ、文字列も画素も読まずに TRUE (位置・フォント・最後のエラーを変えない)。それ以外のフォントは長さ 0 でも DrawNonMemoryFont で止める。TA_UPDATECP が無ければ位置は進まない。最後のエラーは変えない。"
+contract = "文字列を描いて TRUE: メモリのフォントならグリフのアウトラインの走査変換の画素を、既定の System (標準の SYSTEM_FONT が選ばれているとき) ならホストの jvgasys.fon の打ち込みを 1 対 1 で置いた画素を、文字の色で、揃え (TA_RIGHT・TA_CENTER は幅を、TA_BOTTOM・TA_BASELINE は高さ・上がりを引く) とクリップで。System の字は ASCII と半角カナ。不透明なら文字の範囲を先に背景の色で塗る。白黒のビットマップへはペンの丸めと同じ規則で白か黒に寄せる。NULL の DC は ERROR_INVALID_HANDLE で FALSE。長さ 0 は、メモリのフォントを選んだ DC か、ビットマップを選んだメモリ DC で SYSTEM_FONT・DEFAULT_GUI_FONT を選んだときだけ、文字列も画素も読まずに TRUE (位置・フォント・最後のエラーを変えない)。それ以外のフォントは長さ 0 でも DrawNonMemoryFont で止める。TA_UPDATECP が無ければ位置は進まない。描いたとき成功すると最後のエラーを 0 にする。"
 unsupported = ["Gdi32Case::DrawNonMemoryFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::GlyphNotInSystemFont", "Gdi32Case::NoSystemRasterFont", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::PaletteTextColor", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide"]
 verified = ["gdidraw.golden: t.basic, t.opaque, t.base, t.bottom, t.center, t.right, t.neg, t.normal, t.extra, x.nulltext, x.len0, x.nulldc", "gdifont0.golden: u16.font, u256.font, u4096.font", "gditextzero.golden: system.text.ret, system.text.error, system.text.changed_pixels, system.text.same_position, system.text.same_font, gui.text.ret, gui.text.error, gui.text.changed_pixels, gui.text.same_position, gui.text.same_font, deleted.text.ret, deleted.text.error, deleted.text.changed_pixels, deleted.text.same_position, deleted.text.same_font, system.null.ret, system.null.error, deleted.select_null, deleted.select_error"]
 

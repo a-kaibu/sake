@@ -301,6 +301,8 @@ pub struct Gdi {
     pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::Walk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
+    /// DC に選んだまま消されたビットマップのハンドル (GetObjectType は 7 のまま残り、その DC には選び直せる)。
+    dead_bitmaps: BTreeSet<Hgdi>,
     /// AddFontMemResourceEx で登録したフォント (ハンドルと読んだフォント)。同じフォントを重ねて登録できる (参照で数える)。
     pub(crate) memfonts: Vec<(u32, text::ttf::Ttf)>,
     /// システムのフォントのファイルのバイト列 (名前から。無いファイルは `None` で覚えて再び読まない)。
@@ -318,7 +320,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), memfonts: Vec::new(), system_font_files: std::collections::BTreeMap::new(), system_raster: None, next_memfont: 1 }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), dead_bitmaps: BTreeSet::new(), memfonts: Vec::new(), system_font_files: std::collections::BTreeMap::new(), system_raster: None, next_memfont: 1 }
     }
 }
 
@@ -371,6 +373,24 @@ impl Gdi {
     #[must_use]
     pub fn is_dead_dc(&self, handle: Hgdi) -> bool {
         self.dead_dcs.contains(&handle)
+    }
+
+    /// 選んだまま消されるビットマップとして印をつける。
+    ///
+    /// # 契約
+    /// - 後: `handle` を消されたビットマップに加える @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
+    /// - 変える: self.dead_bitmaps
+    pub fn retire_bitmap(&mut self, handle: Hgdi) {
+        self.dead_bitmaps.insert(handle);
+    }
+
+    /// 選んだまま消されたビットマップか。
+    ///
+    /// # 契約
+    /// - 後: `retire_bitmap` で印をつけたビットマップなら `true` @test(sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows)
+    #[must_use]
+    pub fn is_dead_bitmap(&self, handle: Hgdi) -> bool {
+        self.dead_bitmaps.contains(&handle)
     }
 
     /// DC が作られたときに選ばれているペン。

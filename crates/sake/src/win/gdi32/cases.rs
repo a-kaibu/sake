@@ -5,7 +5,6 @@ cases! {
     Gdi32Case, Gdi32 {
         BitmapBrushToMono = "白黒のビットマップへのビットマップのブラシ",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
-        BitmapSelectedInDc = "DC に選んであるビットマップ",
         BitmapSelectedInOtherDc = "別の DC に選んであるビットマップ",
         BitmapSmallerThan8x8 = "8x8 より小さいビットマップ",
         BltOutsideSourceBitmap = "転送元のビットマップの外を含む転送",
