@@ -84,6 +84,27 @@ fn is_device(part: &str) -> bool {
 /// ANSI 版の関数が受け取る名前の長さの上限 (終わりの 0 を含めない)。
 pub const MAX_PATH_CHARS: usize = 259;
 
+/// Windows 実機で無いと測ったデバイスの名前 (SoftICE のドライバー、guest/devopen.golden)。ASCII の大文字で書く。
+const ABSENT_DEVICES: [&[u8]; 5] = [b"SICE", b"NTICE", b"SIWVID", b"SIWDEBUG", b"ICEEXT"];
+
+/// 名前 `name` がデバイスの名前空間 (`\\.\`、区切りは `\` か `/`) の、Windows 実機で無いと測ったデバイスか。
+///
+/// # 契約
+/// - 後: 区切り二つと `.` と区切りの後が [`ABSENT_DEVICES`] のどれか (ASCII の大文字と小文字を区別しない) なら真 @test(sake::guests devopen::the_default_host_matches_windows) @kani(absent_device_names)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::sig(fn(&[u8]) -> bool)]
+#[must_use]
+pub fn absent_device(name: &[u8]) -> bool {
+    let separator = |byte: u8| byte == b'\\' || byte == b'/';
+    match name {
+        [first, second, b'.', third, rest @ ..] if separator(*first) && separator(*second) && separator(*third) => {
+            ABSENT_DEVICES.iter().any(|device| device.eq_ignore_ascii_case(rest))
+        }
+        _ => false,
+    }
+}
+
 /// Win32 のファイル名を解釈する。
 ///
 /// # 契約

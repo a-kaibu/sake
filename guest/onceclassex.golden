@@ -1,1 +1,6 @@
 onceclassex: start
+register=0x00000001 error=0x000004d2
+info=0x00000001 error=0x000004d2
+screen=0x00000001 error=0x00000000
+adjust=0x00000001 error=0x000004d2
+onceclassex: exit

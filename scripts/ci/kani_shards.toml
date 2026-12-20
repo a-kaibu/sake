@@ -60,6 +60,9 @@ proofs = [
     "sake:locale_id_names",
     "sake:user_popup_default_placement",
     "sake:locale_default_lookup",
+    "sake:absent_device_names",
+    "sake:ole32_malloc_gate",
+    "sake:registry_open_answers",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -130,5 +133,7 @@ proofs = [
     "sake:create_file_hint_flags",
     "sake:user_ansi_class_ex_words",
     "sake:valid_locale_table",
+    "sake:temp_name_shape",
+    "sake:version_full_size",
   ],
 ]

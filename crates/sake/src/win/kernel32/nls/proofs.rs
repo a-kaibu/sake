@@ -14,6 +14,7 @@ fn default_locale_of_code_page() {
 /// EnumSystemLocalesA は 0・LCID_INSTALLED・LCID_SUPPORTED で表の地域、LCID_ALTERNATE_SORTS で並べ方の違う地域を渡し、
 /// 3 と 8 を断り、他の全ての旗は測っていない。
 #[kani::proof]
+#[kani::unwind(6)]
 fn locale_listing_flags() {
     use super::{Listing, listing};
     let flags: u32 = kani::any();
@@ -29,6 +30,7 @@ fn locale_listing_flags() {
 /// 表の地域の LOCALE_ILANGUAGE は番号の下の 16 ビットの 4 桁の小文字の 16 進。任意の番号で、各桁はその 4 ビットの
 /// 0-9a-f。
 #[kani::proof]
+#[kani::unwind(6)]
 fn installed_region_values() {
     let lcid: u32 = kani::any();
     let digits = super::hex4(lcid);

@@ -5,6 +5,7 @@ use super::{Appended, appended};
 /// MF_SEPARATOR だけは区切り、MF_POPUP だけはサブメニュー、MF_GRAYED と MF_CHECKED だけは名前の項目 (印は旗のとおり)、
 /// 他の全ての旗は測っていない。
 #[kani::proof]
+#[kani::unwind(4)]
 fn append_menu_kinds() {
     let flags: u32 = kani::any();
     let expected = match flags {

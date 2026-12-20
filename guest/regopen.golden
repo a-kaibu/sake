@@ -1,1 +1,16 @@
 regopen: start
+open.software=0x00000000 error=0x000004d2 out=other close=0x00000000
+open.microsoft=0x00000000 error=0x000004d2 out=other close=0x00000000
+open.missing=0x00000002 error=0x000004d2 out=null
+open.null_name=0x00000000 error=0x000004d2 out=same close=0x00000000
+open.empty_name=0x00000000 error=0x000004d2 out=same close=0x00000000
+open.user_null=0x00000000 error=0x000004d2 out=same close=0x00000000
+open.bad_handle=0x00000006 error=0x000004d2 out=null
+open.d3d=0x00000000 error=0x000004d2 out=other
+d3d.key=Drivers
+d3d.key=DX6TextureEnumInclusionList
+d3d.key=MostRecentApplication
+d3d.keys_end=0x00000103
+d3d.values_end=0x00000103
+d3d.close=0x00000000
+regopen: exit

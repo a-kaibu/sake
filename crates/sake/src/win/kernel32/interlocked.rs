@@ -99,7 +99,7 @@ const SLIST_HEADER: usize = 8;
 ///
 /// # 契約
 /// - 後: 次の項目・深さ・数が全て 0 の 8 バイト (guest/sysmisc.golden の slist.*) @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(slist_empty_header)
-#[flux_rs::sig(fn() -> [u8; SLIST_HEADER])]
+#[flux_rs::sig(fn() -> [u8; _])]
 const fn empty_slist_header() -> [u8; SLIST_HEADER] {
     let next = 0u32.to_le_bytes();
     let [depth_low, depth_high] = 0u16.to_le_bytes();

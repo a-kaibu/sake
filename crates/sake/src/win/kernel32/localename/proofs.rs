@@ -40,6 +40,7 @@ fn locale_info_requests() {
 /// 既定の地域の表の行の答え: 行が無ければ測っていない。LOCALE_RETURN_NUMBER の有無で数か文字列を選び、無ければ
 /// ERROR_INVALID_FLAGS。
 #[kani::proof]
+#[kani::unwind(1)]
 fn locale_default_lookup() {
     let present: bool = kani::any();
     let number: bool = kani::any();
@@ -57,6 +58,7 @@ fn locale_default_lookup() {
 
 /// GetLocaleInfoW が扱う地域の番号は 0x411・0x409・既定の二つだけ。
 #[kani::proof]
+#[kani::unwind(6)]
 fn locale_id_names() {
     let locale: u32 = kani::any();
     let japanese: bool = kani::any();

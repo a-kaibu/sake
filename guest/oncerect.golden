@@ -1,1 +1,9 @@
 oncerect: start
+set_rect=0x00000001 error=0x000004d2
+rect.right=0x00000280 error=0x000004d2
+set_rect.null=0x00000000 error=0x000004d2
+find.missing=0x00000000 error=0x000004d2
+find.missing_title=0x00000000 error=0x000004d2
+screen=0x00000001 error=0x00000000
+adjust=0x00000001 error=0x000004d2
+oncerect: exit

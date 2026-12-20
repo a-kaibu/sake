@@ -60,6 +60,7 @@ link-table-owner	意味
 links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
 measured-tables	意味	
+merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルを置かない
 meter-frames	意味	
 miss-keeps-links	意味	
 mutants-ledger	方針	変異試験

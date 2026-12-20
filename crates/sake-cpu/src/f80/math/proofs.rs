@@ -25,6 +25,7 @@ fn any_log(_x: F80) -> Wide {
 /// FYL2X・FYL2XP1・F2XM1 が任意の 80 ビットの値と方向で止まらない (級数と log の値は任意に置き換える。値は
 /// 実機と libm の比較)。
 #[kani::proof]
+#[kani::unwind(1)]
 #[kani::stub(super::expm1, any_series)]
 #[kani::stub(super::log2, any_log)]
 #[kani::stub(super::log2_plus_one, any_log)]

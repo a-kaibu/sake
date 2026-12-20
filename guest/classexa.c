@@ -91,7 +91,7 @@ void entry(void) {
     try_register("reg.52", 52, "SakeClassExA52", NULL, instance);
     SetLastError(MARK);
     got = GetClassInfoA(instance, "SakeClassExA", &info);
-    result("info.got", (DWORD)got);
+    result("info.got", (DWORD)(got != 0));
     put_value("info.proc_same", (DWORD)info.proc == (DWORD)proc);
     put_value("info.style", info.style);
     put_value("info.class_extra", (DWORD)info.class_extra);

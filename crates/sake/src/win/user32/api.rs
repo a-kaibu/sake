@@ -22,9 +22,9 @@ use kome::{ProcessId, ThreadId};
 /// 実装している user32 の関数。
 pub static APIS: [Api; 40] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::CALLED),
-    api!(User32, "RegisterClassExA", register_class_ex_a),
+    api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
-    api!(User32, "GetClassInfoA", get_class_info_a),
+    api!(User32, "GetClassInfoA", get_class_info_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "CreateWindowExA", create_window_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "DestroyWindow", destroy_window),
     api!(User32, "IsWindow", is_window),

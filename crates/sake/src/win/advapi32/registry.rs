@@ -18,6 +18,11 @@
 //!
 //! 関数の値はエラーの番号 (0 が成功) で、最後のエラーは変えない。
 
+mod answers;
+#[cfg(kani)]
+mod proofs;
+
+use answers::{empty_name_handle, value_listing};
 use crate::win::cases::Advapi32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
@@ -31,7 +36,9 @@ use crate::end::End;
 use crate::guest::Va;
 
 /// レジストリの関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 11] = [
+    api!(Advapi32, "RegEnumValueA", reg_enum_value_a),
+    api!(Advapi32, "RegOpenKeyA", reg_open_key_a),
     api!(Advapi32, "RegOpenKeyExA", reg_open_key_ex_a),
     api!(Advapi32, "RegCreateKeyExA", reg_create_key_ex_a),
     api!(Advapi32, "RegCloseKey", reg_close_key),
@@ -74,6 +81,9 @@ const NO_MORE_ITEMS: u32 = 259;
 const USER_VENDORS: [&str; 9] = ["appdatalow", "ChangeTracker", "Classes", "Google", "Microsoft", "Mozilla", "Policies", "RegisteredApplications", "Wow6432Node"];
 /// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software (32 ビットのプロセスから見たもの) の下のキー。
 const MACHINE_VENDORS: [&str; 14] = ["Classes", "Clients", "dotnet", "Google", "Intel", "LLVM", "Microsoft", "NuGet", "ODBC", "Policies", "Python", "RegisteredApplications", "SNIA", "Xamarin"];
+
+/// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D (32 ビットのプロセスから見たもの) の子のキー。
+const DIRECT3D_KEYS: [&str; 3] = ["Drivers", "DX6TextureEnumInclusionList", "MostRecentApplication"];
 
 /// キーの番号 (ハンドルから引く。消したキーの番号は二度と使わない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -147,7 +157,14 @@ impl Default for Registry {
             registry.nodes.insert(root, Node { name: name.to_owned(), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new() });
             let software = registry.add(root, "Software", Known::Names);
             for vendor in vendors {
-                registry.add(software, vendor, Known::Partial);
+                let id = registry.add(software, vendor, Known::Partial);
+                if root == MACHINE_ROOT && *vendor == "Microsoft" {
+                    // HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D は値が無く、子のキーは三つ (guest/regopen.golden の d3d.*)。
+                    let direct3d = registry.add(id, "Direct3D", Known::All);
+                    for child in DIRECT3D_KEYS {
+                        registry.add(direct3d, child, Known::Partial);
+                    }
+                }
             }
         }
         registry
@@ -410,6 +427,26 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, id: KeyId, resul
     put(ctx, api, result, handle.0)
 }
 
+/// 名前の先のキーを開いて `*result` にハンドルを書く (RegOpenKeyA と RegOpenKeyExA の共通の後半)。
+///
+/// # 契約
+/// - 拒む: [`walk`] の拒む名前、ハンドルの表が尽きた、書けない受け取り先なら `End`
+/// - 後: キーがあれば新しいハンドルを `*result` に書いて 0、無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND @test(sake::guests regopen::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, KeyId, &str, u32) -> Result<Reply, End>)]
+fn open_named(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, from: KeyId, name: &str, result: u32) -> Result<Reply, End> {
+    if let Some(id) = walk(&ctx.dll().registry, api, from, name)? {
+        hand_out(ctx, api, id, result)?;
+        Ok(Reply::Return(SUCCESS))
+    } else {
+        put(ctx, api, result, 0)?;
+        Ok(Reply::Return(FILE_NOT_FOUND))
+    }
+}
+
 /// # 契約
 /// - 拒む: 0 でない options、WOW64 の見え方を選ぶ access、空の名前で予め決まったキーを開く、[`resolve`]・[`walk`] の拒む名前なら `End`
 /// - 後: 名前の先のキーを開いて `*result` にハンドルを書き 0。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
@@ -434,13 +471,32 @@ fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, options, acces
         put(ctx, API, result, 0)?;
         return Ok(Reply::Return(INVALID_HANDLE));
     };
-    if let Some(id) = walk(&ctx.dll().registry, API, from, &name)? {
-        hand_out(ctx, API, id, result)?;
-        Ok(Reply::Return(SUCCESS))
-    } else {
+    open_named(ctx, API, from, &name, result)
+}
+
+/// `RegOpenKeyA(キー, 名前, 受け取り先)`。
+///
+/// # 契約
+/// - 拒む: 予め決まったキーでないキーの空の名前 (Windows で測っていない)、[`resolve`]・[`walk`] の拒む名前なら `End`
+/// - 後: 空か NULL の名前なら予め決まったキーのハンドルをそのまま `*result` に書いて 0 (guest/regopen.golden の open.null_name・open.empty_name・open.user_null)。他は名前の先のキーを開いて `*result` にハンドルを書き 0。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは `*result` を NULL にして ERROR_INVALID_HANDLE (open.missing・open.bad_handle) @test(sake::guests regopen::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn reg_open_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, result): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "RegOpenKeyA";
+    let name = read_name(ctx, API, name)?;
+    let Some(from) = resolve(ctx, API, key)? else {
         put(ctx, API, result, 0)?;
-        Ok(Reply::Return(FILE_NOT_FOUND))
+        return Ok(Reply::Return(INVALID_HANDLE));
+    };
+    if name.is_empty() {
+        let Some(same) = empty_name_handle(key) else { return Err(unsupported(API, Advapi32Case::OpenedKeyEmptyName)) };
+        put(ctx, API, result, same)?;
+        return Ok(Reply::Return(SUCCESS));
     }
+    open_named(ctx, API, from, &name, result)
 }
 
 /// 名前の並びの先のキーを、無ければ途中も作ってたどる。
@@ -723,6 +779,24 @@ fn reg_enum_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, re
     put_bytes(ctx, API, name, &text)?;
     put(ctx, API, len, length)?;
     Ok(Reply::Return(SUCCESS))
+}
+
+/// # 契約
+/// - 拒む: reserved、[`known_key`] の拒むキー、値のあるキー (値の並びを Windows で測っていない) なら `End`
+/// - 後: 値の無いキーは ERROR_NO_MORE_ITEMS で何も書かない (guest/regopen.golden の d3d.values_end)。キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests regopen::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn reg_enum_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, _index, _name, _len, reserved, _kind, _data, _size): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "RegEnumValueA";
+    if reserved != 0 {
+        return Err(unsupported(API, Advapi32Case::Reserved));
+    }
+    let Some(id) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
+    let values = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.values.len();
+    value_listing(values).map(Reply::Return).ok_or(unsupported(API, Advapi32Case::UnmeasuredValueOrder))
 }
 
 /// # 契約

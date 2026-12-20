@@ -1143,6 +1143,8 @@ sake::guests wintext::any_working_host_matches_windows
 sake::guests wintext::the_default_host_matches_windows
 sake::guests wndthread::any_working_host_matches_windows
 sake::guests wndthread::the_default_host_matches_windows
+sake::guests wsastart::any_working_host_matches_windows
+sake::guests wsastart::the_default_host_matches_windows
 sake::guests x87::any_working_host_matches_windows
 sake::guests x87::the_default_host_matches_windows
 sake::guests x87wrap::any_working_host_matches_windows

@@ -6,6 +6,7 @@ use crate::run::CodePage;
 
 /// 頼みは FROM_SYSTEM と IGNORE_INSERTS がある旗だけで、幅は 0 か 0xFF。
 #[kani::proof]
+#[kani::unwind(1)]
 fn message_request_rules() {
     let flags: u32 = kani::any();
     match request_of(flags) {
@@ -22,6 +23,7 @@ fn message_request_rules() {
 
 /// 英語は 0x409 か西欧の設定の既定、日本語は日本語の設定の既定か 0x411。
 #[kani::proof]
+#[kani::unwind(1)]
 fn message_language_rules() {
     let requested: u32 = kani::any();
     let japanese: bool = kani::any();
@@ -37,6 +39,7 @@ fn message_language_rules() {
 
 /// 全てを置くのは終わりの 0 まで入るときだけで、切るときは大きさ - 1 要素。A 版は W 版の長さに足りなければ何も置かない。
 #[kani::proof]
+#[kani::unwind(1)]
 fn message_placement_rules() {
     let len: u32 = kani::any();
     let size: u32 = kani::any();

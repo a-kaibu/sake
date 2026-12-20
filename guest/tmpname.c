@@ -106,7 +106,7 @@ static unsigned int fresh(const char *label, LPCSTR path, LPCSTR prefix, int kee
     after = GetTickCount() & 0xFFFFu;
     put(label);
     put(".ret_in_ticks=");
-    put_hex(before <= after ? ret >= before && ret <= after + 8 : ret >= before || ret <= after + 8);
+    put_hex(ret != 0 && (before <= after ? ret >= before && ret <= after + 8 : ret >= before || ret <= after + 8));
     put(" error=");
     put_hex(GetLastError());
     put("\r\n");

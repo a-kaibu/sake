@@ -14,6 +14,7 @@ fn gdi_rop3_bit() {
 
 /// kikizake GDI.ROP2.TRUTH と GDI.ROP2.ZERO。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdi_rop2_bit() {
     let mode: u32 = kani::any();
     kani::assume(mode <= 16);
@@ -38,6 +39,7 @@ fn gdi_rect_membership() {
 
 /// 有効な深さの必要十分条件を、符号つきの広い整数で照合する。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdi_restore_index() {
     let depth: usize = kani::any();
     let level: i32 = kani::any();
@@ -53,6 +55,7 @@ fn gdi_restore_index() {
 
 /// CreateBitmap・SetBitmapBits の白黒の行の幅: 偶数バイトで、幅のビットを収める最小の 16 ビットの倍数。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdi_mono_stride() {
     let width: u32 = kani::any();
     kani::assume(width <= u32::MAX - 15);
@@ -65,6 +68,7 @@ fn gdi_mono_stride() {
 
 /// TextOutA の長さの道: 負の長さ・既定のフォントの長さ 0・それ以外を、全ての u32 の長さで分ける。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdi_text_length() {
     use super::text::draw::{TextLength, text_length};
     let len: u32 = kani::any();

@@ -7,6 +7,7 @@ use crate::win::error::WinError;
 
 /// 誤りの順 (種類 → 呼び戻し・地域 → 暦) と、暦・コードページの選び方。
 #[kani::proof]
+#[kani::unwind(4)]
 fn calendar_request_rules() {
     let proc: u32 = kani::any();
     let locale: u32 = kani::any();
@@ -57,6 +58,7 @@ fn calendar_request_rules() {
 
 /// 1252 は ASCII をそのまま、CJK 統合漢字を `?` にし、他の文字を断る。どの文字列も 0 で終わる。
 #[kani::proof]
+#[kani::unwind(3)]
 fn calendar_text_encoding() {
     let c: char = kani::any();
     match western_byte(c) {
@@ -68,10 +70,14 @@ fn calendar_text_encoding() {
 
 /// 1252 の ASCII 一文字の文字列はそのバイトと 0。
 #[kani::proof]
+#[kani::unwind(3)]
 fn calendar_text_ascii() {
     let ascii: u8 = kani::any();
     kani::assume(ascii.is_ascii() && ascii != 0);
-    let text = [ascii];
-    let Ok(text) = core::str::from_utf8(&text) else { return };
-    assert_eq!(encoded(text, CodePage::Western), Some(vec![ascii, 0]));
+    let mut buffer = [0u8; 4];
+    let text = char::from(ascii).encode_utf8(&mut buffer);
+    let Some(out) = encoded(text, CodePage::Western) else { panic!("ASCII の文字は 1252 で表せる") };
+    assert_eq!(out.len(), 2);
+    assert_eq!(out[0], ascii);
+    assert_eq!(out[1], 0);
 }

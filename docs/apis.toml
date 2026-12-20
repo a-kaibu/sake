@@ -103,6 +103,13 @@ verified = ["windir.golden: sys.full, sys.full.length_matches, sys.full.text, sy
 
 [[api]]
 module = "kernel32"
+name = "GetTempFileNameA"
+contract = "名前はディレクトリ (区切りで終わらなければ \\ を足す)・接頭辞の先頭の 3 文字・番号の 16 進の大文字 (0 を詰めない)・.tmp。0 でない番号は下位 16 ビットの名前を書いてその番号を返し、ファイルは作らず最後のエラーは変えない。番号 0 は GetTickCount の下位 16 ビットから、ファイルの無い最初の番号でファイルを作って閉じ、名前を書いてその番号を返し最後のエラーは 0 (0 は失敗の答えなので番号に使わない)。無いディレクトリは 0 と ERROR_DIRECTORY で名前を書かない。"
+unsupported = ["Kernel32Case::NonAsciiTempPrefix", "Kernel32Case::UnmeasuredTempDirectoryName", "Kernel32Case::TempDirectoryIsFile", "Kernel32Case::EveryTempNameTaken", "Kernel32Case::TempNumberLowZero", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["tmpname.golden: unique.ret, unique.name, unique.file, prefix3.ret, prefix3.name, prefix_upper.name, missing_dir.ret, missing_dir.name, fresh.ret_in_ticks, fresh.name_hex, fresh2.next, fresh_missing.ret_in_ticks, windows.ret_in_ticks, windows.file"]
+
+[[api]]
+module = "kernel32"
 name = "GetTempPathA"
 contract = "環境変数 TMP、無ければ TEMP、無ければ USERPROFILE の値の完全な名前 (区切りを \\ にし、名前の書いたドライブの文字を保つ)、どれも無ければ C:\\Windows に、区切りで終わらなければ \\ を足した名前を書く。存在しないディレクトリでもそのまま。入れ物の決まりは GetWindowsDirectoryA と同じ (足りなければ終わりの 0 を含む長さを返して何も書かない)。最後のエラーは変えない。"
 unsupported = ["Kernel32Case::TempPathEmptyValue", "Kernel32Case::TempPathInvalidName", "Kernel32Case::NullBufferNonzeroSize", "Kernel32Case::RootFullName", "Kernel32Case::NameNonAsciiIn1252", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::Non1252AsciiChar", "Kernel32Case::CharOutsideBmp", "Kernel32Case::CharNotIn932"]
@@ -1038,14 +1045,14 @@ module = "kernel32"
 name = "FormatMessageA"
 contract = "FORMAT_MESSAGE_FROM_SYSTEM と IGNORE_INSERTS で、Windows 実機で測った番号の文 (終わりは CRLF、幅 0xFF なら空白) を返す。言語の指定 0・0x400 は設定のコードページの言語 (932 は日本語、1252 は英語)、0x409 は英語、932 の設定の 0x411 は日本語。文は既定の ANSI コードページのバイト。長さは終わりの 0 を数えない。大きさが W 版の長さ以下なら何も書かず、バイトの長さ + 1 に足りなければ大きさ - 1 バイトまでと 0 を書く (どちらも ERROR_INSUFFICIENT_BUFFER で 0)。ALLOCATE_BUFFER は LocalAlloc のブロックに文を置いて指し先を書く。無い番号は ERROR_MR_MID_NOT_FOUND で 0。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::MessageCutInsideChar", "Kernel32Case::MessageFlagsUnmeasured", "Kernel32Case::MessageLanguageUnmeasured", "Kernel32Case::MessageIdUnmeasured", "Kernel32Case::MessageBufferUnwritable", "Kernel32Case::CharNotIn932", "Kernel32Case::ConversionOver4GiB"]
-verified = ["formatmsg.ja-golden: a, a.exact, a.plus1, a.minus1, a.small, lang.neutral_default.a, lang.en_us.a, lang.ja_jp.a, plain_flags.a, unknown.a, zero_size.a, max_width.a, alloc.a, alloc.a.free", "trialmisc.golden: message.success, message.success.text, message.not_found, message.not_found.text, message.path_not_found, message.path_not_found.text, message.denied, message.denied.text, message.handle, message.handle.text, message.memory, message.memory.text, message.parameter, message.parameter.text, message.mod_not_found, message.mod_not_found.text, message.proc_not_found, message.proc_not_found.text, message.window_handle, message.window_handle.text, message.plain_flags, message.plain_flags.text, message.unknown, message.unknown.text, message.small, message.small.text"]
+verified = ["formatmsg.ja-golden: a, a.exact, a.plus1, a.minus1, a.small, lang.neutral_default.a, lang.en_us.a, lang.ja_jp.a, plain_flags.a, unknown.a, zero_size.a, max_width.a, alloc.a, alloc.a.free", "trialmisc.golden: message.success, message.success.text, message.not_found, message.not_found.text, message.path_not_found, message.path_not_found.text, message.denied, message.denied.text, message.handle, message.handle.text, message.memory, message.memory.text, message.parameter, message.parameter.text, message.mod_not_found, message.mod_not_found.text, message.proc_not_found, message.proc_not_found.text, message.window_handle, message.window_handle.text, message.plain_flags, message.plain_flags.text, message.unknown, message.unknown.text, message.small, message.small.text", "msgunassigned.golden: id4c783afb.a"]
 
 [[api]]
 module = "kernel32"
 name = "FormatMessageW"
 contract = "FORMAT_MESSAGE_FROM_SYSTEM と IGNORE_INSERTS で、Windows 実機で測った番号の文 (終わりは CRLF、幅 0xFF なら空白) を返す。言語の指定 0・0x400 は設定のコードページの言語 (932 は日本語、1252 は英語)、0x409 は英語、932 の設定の 0x411 は日本語。文は UTF-16。長さは終わりの 0 を数えない単位の数。長さ + 1 単位に足りなければ大きさ - 1 単位までと 0 を書いて ERROR_INSUFFICIENT_BUFFER で 0 (大きさ 0 は何も書かない)。ALLOCATE_BUFFER は LocalAlloc のブロックに文を置いて指し先を書く。無い番号は ERROR_MR_MID_NOT_FOUND で 0。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::MessageFlagsUnmeasured", "Kernel32Case::MessageLanguageUnmeasured", "Kernel32Case::MessageIdUnmeasured", "Kernel32Case::MessageBufferUnwritable", "Kernel32Case::CharNotIn932", "Kernel32Case::ConversionOver4GiB"]
-verified = ["formatmsg.ja-golden: w, w.exact, w.plus1, w.minus1, w.small, lang.neutral_default.w, lang.en_us.w, lang.ja_jp.w, plain_flags.w, unknown.w, zero_size.w, max_width.w, alloc.w, alloc.w.free"]
+verified = ["formatmsg.ja-golden: w, w.exact, w.plus1, w.minus1, w.small, lang.neutral_default.w, lang.en_us.w, lang.ja_jp.w, plain_flags.w, unknown.w, zero_size.w, max_width.w, alloc.w, alloc.w.free", "msgunassigned.golden: id4c783afb.w"]
 
 [[api]]
 module = "kernel32"
@@ -1423,9 +1430,9 @@ verified = ["krkrpaths.golden: info, info.error, small, small.error"]
 [[api]]
 module = "version"
 name = "GetFileVersionInfoSizeA"
-contract = "実行ファイル自身 (名前の大文字と小文字は区別しない) なら VERSIONINFO の資源の長さの 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。無いファイルはハンドルの出力に 0 を書いて 0 と ERROR_FILE_NOT_FOUND。"
+contract = "実行ファイル自身 (名前の大文字と小文字は区別しない) なら VERSIONINFO の資源の長さの 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。無いファイルはハンドルの出力に 0 を書いて 0 と ERROR_FILE_NOT_FOUND。ハンドルの出力が NULL なら書かずに同じ答え。"
 unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::UnwritableHandleOut"]
-verified = ["krkrpaths.golden: size, missing.size"]
+verified = ["krkrpaths.golden: size, missing.size, null_handle.size, null_handle.missing"]
 
 [[api]]
 module = "user32"
@@ -4504,9 +4511,9 @@ verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
 [[api]]
 module = "kernel32"
 name = "OpenMutexA"
-contract = "名前の mutex の新しいハンドルを返し、最後のエラーは変えない。開く権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE) と継承する印はハンドルの使い方を変えない。権利 0 は NULL と ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE。Local\\ の名前は印の無い名前と同じ、Global\\ の名前は別の名前。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithUnopenable", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
-verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release", "trialmisc.golden: mutex.local, mutex.plain, mutex.global, mutex.global_absent, mutex.local_absent"]
+contract = "名前の mutex の新しいハンドルを返し、最後のエラーは変えない。開く権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE) と継承する印はハンドルの使い方を変えない。在る mutex に権利 0 は NULL と ERROR_ACCESS_DENIED、無い名前は (権利 0 でも継承する印でも) ERROR_FILE_NOT_FOUND、NULL の名前は (継承する印でも) ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE。Local\\ の名前は印の無い名前と同じ、Global\\ の名前は別の名前。"
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithEmptyOrEvent", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
+verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release, open.missing_inherit, open.missing_none, open.missing_sync_inherit, open.null_inherit", "trialmisc.golden: mutex.local, mutex.plain, mutex.global, mutex.global_absent, mutex.local_absent"]
 
 [[api]]
 module = "kernel32"
@@ -4730,6 +4737,20 @@ name = "RegFlushKey"
 contract = "キーなら 0 (sake のレジストリはプロセスの中だけにある)。キーでないハンドルは ERROR_INVALID_HANDLE。最後のエラーは変えない。"
 unsupported = ["Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle"]
 verified = ["registry.golden: flush"]
+
+[[api]]
+module = "advapi32"
+name = "RegOpenKeyA"
+contract = "RegOpenKeyExA と同じく名前の先のキーを開いて *result にハンドルを書き 0、無ければ *result を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは *result を NULL にして ERROR_INVALID_HANDLE。空か NULL の名前は予め決まったキーのハンドルをそのまま書いて 0。HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Direct3D は値が無く、子のキーは Drivers・DX6TextureEnumInclusionList・MostRecentApplication。最後のエラーは変えない。"
+unsupported = ["Advapi32Case::OpenedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
+verified = ["regopen.golden: open.software, open.microsoft, open.missing, open.null_name, open.empty_name, open.user_null, open.bad_handle, open.d3d"]
+
+[[api]]
+module = "advapi32"
+name = "RegEnumValueA"
+contract = "値の無いキーは何も書かずに ERROR_NO_MORE_ITEMS、キーでないハンドルは ERROR_INVALID_HANDLE。最後のエラーは変えない。"
+unsupported = ["Advapi32Case::Reserved", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::UnmeasuredValueOrder"]
+verified = ["regopen.golden: d3d.values_end"]
 
 [[api]]
 module = "advapi32"

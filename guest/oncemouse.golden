@@ -1,1 +1,5 @@
 oncemouse: start
+mouse=0x00000001 error=0x00000000
+mouse.again=0x00000001 error=0x000004d2
+screen=0x00000001 error=0x000004d2
+oncemouse: exit

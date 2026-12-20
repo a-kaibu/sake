@@ -142,8 +142,8 @@ const ACCESS: [u32; 3] = [0x001F_0001, 0x0010_0000, 0x0010_0001];
 /// 名前つきの mutex を開く。
 ///
 /// # 契約
-/// - 拒む: 測っていない権利 (ACCESS と 0 の他)、0 と 1 の他の継承の印、`read_name` の拒む名前、権利 0 か継承する印と開けない名前の組、権利 0 と継承する印の組は止める
-/// - 後: 名前の mutex があれば新しいハンドル (最後のエラーは変えない)。イベントの名前は ERROR_INVALID_HANDLE、権利 0 なら ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE で NULL @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 拒む: 測っていない権利 (ACCESS と 0 の他)、0 と 1 の他の継承の印、`read_name` の拒む名前、権利 0 か継承する印と空の名前・イベントの名前の組、権利 0 と継承する印の組は止める
+/// - 後: 名前の mutex があれば新しいハンドル (最後のエラーは変えない)。イベントの名前は ERROR_INVALID_HANDLE、権利 0 なら ERROR_ACCESS_DENIED、無い名前は (権利 0 でも継承する印でも) ERROR_FILE_NOT_FOUND、NULL の名前は (継承する印でも) ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE で NULL @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -171,8 +171,10 @@ fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (u32, 
             Some(Shared::Mutex(key)) => return Ok(Reply::Return(another_handle(ctx, key)?.0)),
         },
     };
-    if !usual && error != WinError::ACCESS_DENIED {
-        return Err(unsupported(API, Kernel32Case::ZeroRightsOrInheritWithUnopenable));
+    // 権利 0 か継承する印でも、無い名前と NULL の名前は同じ誤り (guest/namedmutex.golden の open.missing_*・open.null_inherit)。
+    let measured = matches!(error, WinError::ACCESS_DENIED | WinError::FILE_NOT_FOUND | WinError::INVALID_PARAMETER);
+    if !usual && !measured {
+        return Err(unsupported(API, Kernel32Case::ZeroRightsOrInheritWithEmptyOrEvent));
     }
     ctx.fail(error, 0)
 }

@@ -772,3 +772,33 @@ apis = ["kernel32!GetLocaleInfoEx"]
 clauses = []
 kani = "locale_default_lookup"
 domain = "GetLocaleInfoEx の既定の地域の表の答え"
+
+[[check]]
+apis = ["kernel32!CreateFileA"]
+clauses = []
+kani = "absent_device_names"
+domain = "CreateFileA の消えたデバイスの名前"
+
+[[check]]
+apis = ["kernel32!GetTempFileNameA"]
+clauses = []
+kani = "temp_name_shape"
+domain = "GetTempFileNameA の名前の形"
+
+[[check]]
+apis = ["ole32!CoGetMalloc", "ole32!IMalloc::AddRef", "ole32!IMalloc::Release", "ole32!IMalloc::Alloc", "ole32!IMalloc::Realloc", "ole32!IMalloc::Free", "ole32!IMalloc::GetSize", "ole32!IMalloc::HeapMinimize", "shell32!SHGetMalloc"]
+clauses = []
+kani = "ole32_malloc_gate"
+domain = "IMalloc の関数が受ける番地と CoGetMalloc の文脈"
+
+[[check]]
+apis = ["version!GetFileVersionInfoSizeA"]
+clauses = []
+kani = "version_full_size"
+domain = "GetFileVersionInfoSizeA の大きさ"
+
+[[check]]
+apis = ["advapi32!RegOpenKeyA", "advapi32!RegEnumValueA"]
+clauses = []
+kani = "registry_open_answers"
+domain = "RegOpenKeyA の空の名前と RegEnumValueA の値の無いキー"

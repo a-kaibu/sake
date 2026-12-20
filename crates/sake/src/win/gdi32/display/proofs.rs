@@ -6,6 +6,7 @@ use crate::win::error::WinError;
 /// guest/createdc.golden の段階の移り変わり: 作ったままの DC だけを ReleaseDC が残し DeleteDC が消す。ReleaseDC の後の
 /// DeleteDC は断り、消した後の ReleaseDC は ERROR_DC_NOT_FOUND。
 #[kani::proof]
+#[kani::unwind(1)]
 fn gdi_display_transitions() {
     let display: Display = match kani::any::<u8>() % 3 {
         0 => Display::Live,

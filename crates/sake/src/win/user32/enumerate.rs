@@ -38,7 +38,7 @@ mod proofs;
 /// 最上位のウィンドウの列挙の関数。
 pub static APIS: [Api; 3] = [
     api!(User32, "EnumWindows", enum_windows),
-    api!(User32, "FindWindowA", find_window_a),
+    api!(User32, "FindWindowA", find_window_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetWindowThreadProcessId", get_window_thread_process_id),
 ];
 
