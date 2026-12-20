@@ -384,13 +384,22 @@ fn write_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Out { buf
         return Err(unsupported(api, Kernel32Case::NullBufferNonzeroSize));
     }
     let length = u32::try_from(name.len()).map_err(|_| state("ディレクトリの名前の長さ"))?;
-    if length >= size {
-        return Ok(Reply::Return(length.saturating_add(1)));
-    }
-    if let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), Va::new(buffer), name).or_raise(at)? {
+    let (writes, returned) = directory_answer(length, size);
+    if writes && let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), Va::new(buffer), name).or_raise(at)? {
         return Ok(reply);
     }
-    Ok(Reply::Return(length))
+    Ok(Reply::Return(returned))
+}
+
+/// 長さ `length` の名前を大きさ `size` の入れ物へ書くか、返す値。
+///
+/// # 契約
+/// - 後: 名前と終わりの 0 が収まれば (書く, 名前の長さ)、収まらなければ (書かない, 終わりの 0 を含めた長さ) @test(sake::guests windir::the_default_host_matches_windows) @kani(directory_name_answer)
+///
+/// 篩型で絞らない: 長さと大きさはゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(u32, u32) -> (bool, u32))]
+const fn directory_answer(length: u32, size: u32) -> (bool, u32) {
+    if length >= size { (false, length.saturating_add(1)) } else { (true, length) }
 }
 
 /// 現在のディレクトリの名前を読む。
@@ -445,20 +454,13 @@ fn get_drive_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (root,): (Va,)) -> Result<R
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let separator = |byte: &u8| *byte == b'\\' || *byte == b'/';
     let text = text.strip_prefix(b"\\\\?\\").map_or(text.clone(), <[u8]>::to_vec);
-    let drive = match (text.first(), text.get(1)) {
-        (Some(letter), Some(b':')) if letter.is_ascii_alphabetic() => Some(*letter),
-        _ => None,
-    };
-    let tail = text.get(2..).unwrap_or_default();
-    match (text.as_slice(), drive) {
-        ([], _) => Ok(Reply::Return(DRIVE_NO_ROOT_DIR)),
-        ([only], None) if separator(only) => Ok(Reply::Return(DRIVE_FIXED)),
-        (_, Some(letter)) if tail.is_empty() || (tail.len() == 1 && tail.first().is_some_and(separator)) => {
-            Ok(Reply::Return(if letter.eq_ignore_ascii_case(&b'C') { DRIVE_FIXED } else { DRIVE_NO_ROOT_DIR }))
-        }
-        (_, Some(letter)) if letter.eq_ignore_ascii_case(&b'C') && tail.first().is_some_and(separator) => {
+    match drive_root(&text) {
+        Root::Empty | Root::OtherDrive => Ok(Reply::Return(DRIVE_NO_ROOT_DIR)),
+        Root::Fixed => Ok(Reply::Return(DRIVE_FIXED)),
+        Root::Unmeasured => Err(unsupported(API, Kernel32Case::DriveTypeUnmeasuredPath)),
+        Root::UnderC => {
+            let separator = |byte: &u8| *byte == b'\\' || *byte == b'/';
             let path = match resolve(&text, ctx.core().code_page, &ctx.dll().current_dir) {
                 Ok(path) => path,
                 Err(PathError::Guest(_) | PathError::Unsupported(_)) => return Err(unsupported(API, Kernel32Case::DriveTypeUnmeasuredPath)),
@@ -474,9 +476,51 @@ fn get_drive_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (root,): (Va,)) -> Result<R
                 Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
             }
         }
-        _ => Err(unsupported(API, Kernel32Case::DriveTypeUnmeasuredPath)),
     }
 }
+
+/// GetDriveTypeA の名前 (`\\?\` を外したもの) の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Root {
+    /// 空の名前 (DRIVE_NO_ROOT_DIR)。
+    Empty,
+    /// `\`・`C:`・`C:\`・`C:/` (DRIVE_FIXED)。
+    Fixed,
+    /// C: でないドライブの根 (DRIVE_NO_ROOT_DIR)。
+    OtherDrive,
+    /// C: の根の下のパス (在るディレクトリかを調べる)。
+    UnderC,
+    /// Windows で測っていない形。
+    Unmeasured,
+}
+
+/// 名前の形を決める。
+///
+/// # 契約
+/// - 後: 空は `Empty`、区切り一つは `Fixed`、ドライブの根は C: なら `Fixed` で他は `OtherDrive`、C: と区切りで始まる長い名前は `UnderC`、他は `Unmeasured` @test(sake::guests trialmisc::the_default_host_matches_windows) @kani(drive_root_forms)
+///
+/// 篩型で絞らない: 名前はゲストのバイトで、u8 の全ての値をとる
+#[flux_rs::sig(fn(&[u8]) -> Root)]
+fn drive_root(text: &[u8]) -> Root {
+    let separator = |byte: &u8| *byte == b'\\' || *byte == b'/';
+    let drive = match (text.first(), text.get(1)) {
+        (Some(letter), Some(b':')) if letter.is_ascii_alphabetic() => Some(*letter),
+        _ => None,
+    };
+    let tail = text.get(2..).unwrap_or_default();
+    match (text, drive) {
+        ([], _) => Root::Empty,
+        ([only], None) if separator(only) => Root::Fixed,
+        (_, Some(letter)) if tail.is_empty() || (tail.len() == 1 && tail.first().is_some_and(separator)) => {
+            if letter.eq_ignore_ascii_case(&b'C') { Root::Fixed } else { Root::OtherDrive }
+        }
+        (_, Some(letter)) if letter.eq_ignore_ascii_case(&b'C') && tail.first().is_some_and(separator) => Root::UnderC,
+        _ => Root::Unmeasured,
+    }
+}
+
+#[cfg(kani)]
+mod proofs;
 
 /// システムのディレクトリの名前を読む。
 ///

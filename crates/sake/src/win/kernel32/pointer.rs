@@ -62,3 +62,6 @@ const fn encode_pointer(_ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (Va,)) -> 
 const fn decode_pointer(_ctx: &mut Ctx<'_, '_, Kernel32>, (encoded,): (Va,)) -> Result<Reply, End> {
     Ok(Reply::Return(decode(encoded.get())))
 }
+
+#[cfg(kani)]
+mod proofs;

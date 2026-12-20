@@ -67,7 +67,7 @@ impl Capacity {
     ///
     /// # 契約
     /// - 拒む: 揃えると 32 ビットを超えれば `None`
-    /// - 後: `size` 以上の最も小さい 8 の倍数 (0 なら 8) @test(the_heap_scenario_translated_matches_windows)
+    /// - 後: `size` 以上の最も小さい 8 の倍数 (0 なら 8) @test(the_heap_scenario_translated_matches_windows) @kani(heap_block_rules)
     fn of(size: Requested) -> Option<Capacity> {
         align_up(size.0.max(1), ALIGN).map(Capacity)
     }
@@ -401,7 +401,7 @@ pub(in crate::win) fn resize_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32, 
 /// - 後: ハンドルの指すヒープ @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 fn check(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) -> Result<Which, End> {
-    if flags & !(HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY) != 0 {
+    if !accepted_flags(flags) {
         return Err(unsupported(api, Kernel32Case::OtherHeapFlags));
     }
     if heap == PROCESS_HEAP {
@@ -411,6 +411,17 @@ fn check(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, heap: u32, flags: u32) 
         return Ok(Which::Made(heap));
     }
     Err(unsupported(api, Kernel32Case::NotProcessOrCreatedHeap))
+}
+
+/// ブロックの操作で扱う旗か (HEAP_NO_SERIALIZE と HEAP_ZERO_MEMORY だけ)。
+///
+/// # 契約
+/// - 後: 他のビットが 0 なら真 @kani(heap_block_rules)
+///
+/// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(u32) -> bool)]
+const fn accepted_flags(flags: u32) -> bool {
+    flags & !(HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY) == 0
 }
 
 /// # 契約
@@ -587,29 +598,81 @@ const LOW_FRAGMENTATION: u32 = 2;
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn heap_set_information(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, kind, info, InfoLength(length)): (Va, HeapClass, Va, InfoLength)) -> Result<Reply, End> {
     const API: &str = "HeapSetInformation";
-    match kind {
-        HeapClass::Termination => return Ok(Reply::Return(TRUE)),
-        HeapClass::Optimize => {
-            if info.get() != 0 {
-                return Err(unsupported(API, Kernel32Case::HeapOptimizeWithInformation));
-            }
-            return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-        }
-        HeapClass::Compatibility | HeapClass::Other => {}
-    }
+    let after = match information_step(kind, info.get(), length) {
+        Step::Done(answer) => return Ok(Reply::Return(answer)),
+        Step::Fail(error) => return ctx.fail(error, FALSE),
+        Step::Unmeasured => return Err(unsupported(API, Kernel32Case::HeapOptimizeWithInformation)),
+        Step::Heap(after) => after,
+    };
     check(ctx, API, heap.get(), 0)?;
-    match kind {
-        HeapClass::Compatibility => {
-            if length < 4 {
-                return ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE);
-            }
+    match after {
+        AfterHeap::Done => Ok(Reply::Return(TRUE)),
+        AfterHeap::TooShort => ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE),
+        AfterHeap::ReadValue => {
             let at = ctx.at();
             let value = match abi::read_value::<u32>(ctx.process(), ctx.env(), info).or_raise(at)? {
                 Ok(value) => value,
                 Err(reply) => return Ok(reply),
             };
-            if value == LOW_FRAGMENTATION { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::GEN_FAILURE, FALSE) }
+            match compatibility_answer(value) {
+                None => Ok(Reply::Return(TRUE)),
+                Some(error) => ctx.fail(error, FALSE),
+            }
         }
-        HeapClass::Termination | HeapClass::Optimize | HeapClass::Other => Ok(Reply::Return(TRUE)),
     }
 }
+
+/// HeapSetInformation の最初の決め方 (ヒープを確かめる前)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    /// ヒープに関わらずこの BOOL を返す。
+    Done(u32),
+    /// ヒープに関わらずこのエラーで FALSE。
+    Fail(WinError),
+    /// Windows で測っていない使い方。
+    Unmeasured,
+    /// ヒープを確かめてから続ける。
+    Heap(AfterHeap),
+}
+
+/// ヒープを確かめた後の続き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AfterHeap {
+    /// TRUE を返す。
+    Done,
+    /// 置き場が 4 バイトより短い (ERROR_INSUFFICIENT_BUFFER)。
+    TooShort,
+    /// 置き場の値を読んで [`compatibility_answer`] で決める。
+    ReadValue,
+}
+
+/// 種類・値の置き場・長さからの最初の決め方 (上の測った答え)。
+///
+/// # 契約
+/// - 後: HeapEnableTerminationOnCorruption は TRUE、HeapOptimizeResources は置き場が NULL なら INVALID_PARAMETER で他は測っていない、HeapCompatibilityInformation はヒープの後に長さ 4 未満なら短い・他は値を読む、他の種類はヒープの後に TRUE @kani(heap_set_information_steps)
+///
+/// 篩型で絞らない: 置き場の番地と長さはゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(HeapClass, u32, u32) -> Step)]
+const fn information_step(kind: HeapClass, info: u32, length: u32) -> Step {
+    match kind {
+        HeapClass::Termination => Step::Done(TRUE),
+        HeapClass::Optimize => if info == 0 { Step::Fail(WinError::INVALID_PARAMETER) } else { Step::Unmeasured },
+        HeapClass::Compatibility => Step::Heap(if length < 4 { AfterHeap::TooShort } else { AfterHeap::ReadValue }),
+        HeapClass::Other => Step::Heap(AfterHeap::Done),
+    }
+}
+
+/// HeapCompatibilityInformation の値の答え。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 2 (低断片化) なら `None` (TRUE)、他は ERROR_GEN_FAILURE @kani(heap_set_information_steps)
+///
+/// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(u32) -> Option<WinError>)]
+const fn compatibility_answer(value: u32) -> Option<WinError> {
+    if value == LOW_FRAGMENTATION { None } else { Some(WinError::GEN_FAILURE) }
+}
+
+#[cfg(kani)]
+mod proofs;

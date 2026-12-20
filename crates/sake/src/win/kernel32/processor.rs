@@ -129,7 +129,7 @@ impl FromArg for Feature {
 /// 番号の答え。
 ///
 /// # 契約
-/// - 後: 番号の決め方に従った答え (64 以上は偽) @test(sake::guests cpufeature::the_default_host_matches_windows)
+/// - 後: 番号の決め方に従った答え (64 以上は偽) @test(sake::guests cpufeature::the_default_host_matches_windows) @kani(processor_feature_rules)
 fn present(Feature(feature): Feature) -> bool {
     let Some(rule) = usize::try_from(feature).ok().and_then(|index| RULES.get(index).copied()) else {
         return false;
@@ -169,7 +169,7 @@ const PROCESSOR_INTEL_PENTIUM: u32 = 586;
 /// (表示のモデル << 8 | ステッピング)。系列 6 と 15 はモデルに拡張のモデルを足し、15 は系列に拡張の系列を足す。
 ///
 /// # 契約
-/// - 後: (系列, モデル << 8 | ステッピング) を 16 ビットに収めた組 @test(sake::guests sysmisc::the_default_host_matches_windows)
+/// - 後: (系列, モデル << 8 | ステッピング) を 16 ビットに収めた組 @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(processor_level_revision)
 ///
 /// 篩型で絞らない: CPUID の署名はビットの集まりで、u32 の全ての値をとる
 #[flux_rs::sig(fn(u32) -> (u16, u16))]
@@ -215,3 +215,6 @@ fn get_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<Re
     bytes.extend_from_slice(&revision.to_le_bytes());
     super::process::write_record(ctx, info, &bytes)
 }
+
+#[cfg(kani)]
+mod proofs;

@@ -170,7 +170,7 @@ fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
 ///
 /// # 契約
 /// - 拒む: 位置が 32 ビットに収まらなければ `End`
-/// - 後: 足す前の長さ (足した列の位置) @test(sake::guests modules::the_default_host_matches_windows)
+/// - 後: 足す前の長さ (足した列の位置) @test(sake::guests modules::the_default_host_matches_windows) @kani(wide_append_layout)
 /// - 変える: text
 /// - 失敗: 何も変えない
 ///
@@ -218,11 +218,23 @@ fn get_startup_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title): (Va, Va)) -> Result<Reply, End> {
     let [input, output, error] = ctx.dll().std_handles;
+    let bytes = startup_record((desktop.get(), title.get()), [input.0, output.0, error.0]);
+    write_record(ctx, info, &bytes)
+}
+
+/// STARTUPINFO の 68 バイト。
+///
+/// # 契約
+/// - 後: cb は 68、lpDesktop と lpTitle は `names`、dwFlags は STARTF_USESTDHANDLES、末尾の 3 語は `handles`、他は 0 @kani(startup_record_layout)
+///
+/// 篩型で絞らない: 名前の番地とハンドルはゲストに見せる値で、u32 の全ての値をとる
+#[flux_rs::sig(fn((u32, u32), [u32; 3]) -> [u8; 68])]
+fn startup_record((desktop, title): (u32, u32), [input, output, error]: [u32; 3]) -> [u8; 68] {
     let words: [u32; 17] = [
         STARTUP_INFO_LEN,
         0,
-        desktop.get(),
-        title.get(),
+        desktop,
+        title,
         0,
         0,
         0,
@@ -234,12 +246,15 @@ fn write_startup_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, (desktop, title
         // wShowWindow と cbReserved2 (どちらも 0)、lpReserved2。
         0,
         0,
-        input.0,
-        output.0,
-        error.0,
+        input,
+        output,
+        error,
     ];
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    write_record(ctx, info, &bytes)
+    let mut bytes = [0; 68];
+    for (chunk, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(words) {
+        chunk.copy_from_slice(&word.to_le_bytes());
+    }
+    bytes
 }
 
 /// 返り値の無い API が受け取った構造体 `bytes` をゲストの `info` に書いて 0 を返す。
@@ -266,7 +281,21 @@ pub(super) fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u
 /// - 変える: なし
 /// - 失敗: 何も変えない
 const fn is_debugger_present(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(0))
+    Ok(Reply::Return(debugger_presence(DEBUGGER_ATTACHED)))
+}
+
+/// sake のプロセスにデバッガが付いているか (sake はデバッガを付ける仕組みを持たない)。
+const DEBUGGER_ATTACHED: bool = false;
+
+/// IsDebuggerPresent の返す BOOL。
+///
+/// # 契約
+/// - 後: 付いていれば TRUE (1)、いなければ FALSE (0) @kani(debugger_presence_bool)
+///
+/// 篩型で絞らない: BOOL は 0 か 1 で、型で絞る利点が無い
+#[flux_rs::sig(fn(bool) -> u32)]
+const fn debugger_presence(attached: bool) -> u32 {
+    if attached { 1 } else { 0 }
 }
 
 /// `SetHandleCount`: Win32 ではハンドルの数に上限が無く、渡した数をそのまま返す (guest/process.golden の handles)。
@@ -318,3 +347,6 @@ fn set_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode,): (u32,)) -> Result<Re
     ctx.dll_mut().error_mode = mode;
     Ok(Reply::Return(before))
 }
+
+#[cfg(kani)]
+mod proofs;
