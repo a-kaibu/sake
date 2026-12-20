@@ -5,6 +5,8 @@
 //! - 行ごとに継続ベンチの基準 docs/trial-bench/<sha>.tsv がある。基準だけ残った体験版も無い。
 //! - CI が動かす scripts/ci/trials.sh は外から取らない (`prof fetch` も目録の URL も書かない)。取るのは
 //!   scripts/ci/trial_store.py の `pull` だけ。
+//! - 置き場へ置く scripts/ci/trials-store.sh は sake の出力を `| head` で途中で閉じない (書く側が失敗し、
+//!   pipefail で仕事が落ちる。PR #108 の最初の trials-store)。
 //! - 継続ベンチは仮想の時計で動かす (`--virtual-clock`。実時間に頼ると数が揺れて基準と照らせない)。
 //!
 //! 意味は scripts/ci/test_trial_store.py (層の固め方・ダイジェストの照らし方) と
@@ -21,6 +23,10 @@ const BENCH: &str = "docs/trial-bench/";
 const SCRIPT: &str = "scripts/ci/trials.sh";
 /// 置き場から取る手順。
 const PULL: &str = "scripts/ci/trial_store.py pull";
+/// 置き場へ置く台本。
+const STORE: &str = "scripts/ci/trials-store.sh";
+/// 出力を途中で閉じる管 (書く側が失敗して止まる)。
+const CUT: &str = "| head";
 /// 仮想の時計。
 const CLOCK: &str = "--virtual-clock";
 /// 外から取る手掛かり。
@@ -66,6 +72,11 @@ pub fn trials_store(repo: &Repo, report: &mut Report) {
         }
         if let Some(needle) = OUTSIDE.iter().find(|needle| line.contains(*needle)) {
             report.add(SCRIPT, line_no, format!("CI が外から体験版を取っている ({needle})。置き場の層を {PULL} で取る"));
+        }
+    }
+    for (line_no, line) in (1..).zip(repo.text(STORE).lines()) {
+        if !line.trim_start().starts_with('#') && line.contains(CUT) {
+            report.add(STORE, line_no, "出力を | head で途中で閉じている (書く側が失敗する)。全て読んでから 1 行目を取る");
         }
     }
     for (needle, why) in [(PULL, "置き場の層を取っていない"), (CLOCK, "継続ベンチを仮想の時計で動かしていない (数が揺れる)")] {
@@ -136,11 +147,16 @@ pub(crate) fn real_clock(repo: &mut Repo) {
     repo.edit(SCRIPT, |text| text.replace(CLOCK, ""));
 }
 
+/// 自己試験: 置き場へ置く台本で出力を途中で閉じる。
+pub(crate) fn cut_pipe(repo: &mut Repo) {
+    repo.edit(STORE, |text| text.replacen("--cache \"$cache\")\"", "--cache \"$cache\" | head -n 1)\"", 1));
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "trials-store",
     kind: crate::Kind::Ledger,
     about: "docs/trials.tsv の体験版は GitHub Packages に置いた層のダイジェストで固定し、行ごとに docs/trial-bench/<sha>.tsv の基準がある。CI の trials.sh は外から取らず、継続ベンチを仮想の時計で動かす",
     check: trials_store,
-    breaks: &[unpinned, short_row, no_baseline, stale_baseline, fetches, real_clock],
+    breaks: &[unpinned, short_row, no_baseline, stale_baseline, fetches, real_clock, cut_pipe],
 };
