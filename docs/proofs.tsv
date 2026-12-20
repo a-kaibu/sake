@@ -173,3 +173,7 @@ codepage_western_round_trip	28	1 バイト
 codepage_utf8_decode_is_measured	5	4 バイトまでの任意の列
 codepage_utf8_encode_is_measured	5	任意の 2 単位
 user_letter_units	16	任意の ASCII の単位
+profile_names_match_ascii_case	4	二文字の ASCII の名前の全ての組
+profile_fit_rules	8	三バイトの ASCII の文字列と大きさ 0 から 6
+profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
+folders_wide_errors	1	全てのエラーの値と記憶域の失敗

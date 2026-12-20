@@ -2,7 +2,9 @@
 //! (`drive_root`) の全ての入力についての性質。ゲストのメモリの読み書きと Windows 実機との照合は guest/windir.c・
 //! guest/trialmisc.c の縦断試験。
 
-use super::{Root, directory_answer, drive_root};
+use super::{Change, Root, directory_answer, drive_root, guest_error, wide_directory_error};
+use crate::host::StorageError;
+use crate::win::error::WinError;
 
 #[kani::proof]
 #[kani::unwind(1)]
@@ -61,4 +63,41 @@ fn directory_security_fields() {
     }
     let bytes: [u8; 4] = kani::any();
     assert_eq!(super::plain_descriptor(bytes), bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0);
+}
+
+/// SetCurrentDirectoryW は空の名前 (`resolve_wide` の PATH_NOT_FOUND) だけを ERROR_INVALID_NAME にし、他の名前の誤りは
+/// そのまま返す。RemoveDirectoryW は A 版と同じく、無ければ FILE_NOT_FOUND、途中が無ければ PATH_NOT_FOUND、空でなければ
+/// DIR_NOT_EMPTY、ファイルなら DIRECTORY、拒まれれば ACCESS_DENIED で、起きない失敗は止める (guest/curdirw.golden)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn folders_wide_errors() {
+    let code: u32 = kani::any();
+    let mapped = wide_directory_error(WinError(code));
+    if code == WinError::PATH_NOT_FOUND.0 {
+        assert_eq!(mapped, WinError::INVALID_NAME);
+    } else {
+        assert_eq!(mapped, WinError(code));
+    }
+    let all = [
+        StorageError::NotFound,
+        StorageError::PathNotFound,
+        StorageError::AccessDenied,
+        StorageError::IsDirectory,
+        StorageError::AlreadyExists,
+        StorageError::NotEmpty,
+        StorageError::NotDirectory,
+        StorageError::Failed,
+    ];
+    let index: usize = kani::any();
+    kani::assume(index < all.len());
+    let error = all[index];
+    let expected = match error {
+        StorageError::NotFound => Some(WinError::FILE_NOT_FOUND),
+        StorageError::PathNotFound => Some(WinError::PATH_NOT_FOUND),
+        StorageError::AccessDenied => Some(WinError::ACCESS_DENIED),
+        StorageError::NotEmpty => Some(WinError::DIR_NOT_EMPTY),
+        StorageError::NotDirectory => Some(WinError::DIRECTORY),
+        StorageError::IsDirectory | StorageError::AlreadyExists | StorageError::Failed => None,
+    };
+    assert_eq!(guest_error(Change::RemoveDirectory, error), expected);
 }

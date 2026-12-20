@@ -736,12 +736,21 @@ fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> 
 fn set_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
     let path = match read_path_in(ctx, "SetCurrentDirectoryW", name, Chars::Wide)? {
         Named::Path(path) => path,
-        // `resolve_wide` の PATH_NOT_FOUND は空の名前だけ。
-        Named::Fail(WinError::PATH_NOT_FOUND) => return ctx.fail(WinError::INVALID_NAME, FALSE),
-        Named::Fail(error) => return ctx.fail(error, FALSE),
+        Named::Fail(error) => return ctx.fail(wide_directory_error(error), FALSE),
         Named::Raise(reply) => return Ok(reply),
     };
     move_to(ctx, path)
+}
+
+/// SetCurrentDirectoryW が名前の誤り `error` (`resolve_wide` の拒んだもの) で返すエラー。
+///
+/// # 契約
+/// - 後: `resolve_wide` の PATH_NOT_FOUND (空の名前だけ) は ERROR_INVALID_NAME、他はそのまま (guest/curdirw.golden の empty) @kani(folders_wide_errors) @test(sake::guests curdirw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: エラーはどの値でも (写すだけ)
+#[flux_rs::spec(fn(WinError) -> WinError)]
+const fn wide_directory_error(error: WinError) -> WinError {
+    if error.0 == WinError::PATH_NOT_FOUND.0 { WinError::INVALID_NAME } else { error }
 }
 
 /// 現在のディレクトリを `path` へ移る。

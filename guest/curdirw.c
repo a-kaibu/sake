@@ -4,6 +4,7 @@
  *
  * 始めの現在のディレクトリは実機と sake で違うので、名前そのものは書かず、始めの名前から作った期待の名前と同じかを書く。
  *
+ * - rmdir.*: RemoveDirectoryW の答えと最後のエラー (前に 1234)。
  * - set.*: SetCurrentDirectoryW の答えと最後のエラー (前に 1234)。now.*: GetCurrentDirectoryA の名前が期待と同じか。
  *   下のディレクトリ (相対・区切りで終わる・大文字の綴り・日本語の名前)・".."・始めの完全な名前・"\"。
  * - fail.*: 無いディレクトリ、途中が無い、ファイル、空の名前、使えない文字。失敗で現在のディレクトリが変わらないか。
@@ -50,6 +51,18 @@ static const WCHAR *widen(const char *text) {
     }
     wide[i] = 0;
     return wide;
+}
+
+static void rmdir_w(const char *name, const WCHAR *path) {
+    BOOL done;
+    SetLastError(MARK);
+    done = RemoveDirectoryW(path);
+    put(name);
+    put("=");
+    put_hex((DWORD)done);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
 }
 
 static void change(const char *name, const WCHAR *path) {
@@ -115,7 +128,9 @@ void entry(void) {
     change("set.kana", kana);
     change("set.kana_back", widen(".."));
     check("now.kana_back", start);
-    RemoveDirectoryW(kana);
+    rmdir_w("rmdir.kana", kana);
+    rmdir_w("rmdir.kana_again", kana);
+    rmdir_w("rmdir.missing_parent", widen("cdw.none\\deeper"));
 
     file = CreateFileA("cdw.file", GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x80u, NULL);
     if (file != INVALID_HANDLE_VALUE) {
@@ -127,6 +142,7 @@ void entry(void) {
     change("fail.empty", widen(""));
     change("fail.char", widen("a<b"));
     check("now.after_fail", start);
+    rmdir_w("rmdir.file", widen("cdw.file"));
     DeleteFileA("cdw.file");
     RemoveDirectoryA("cdw.sub");
     put("curdirw: exit\r\n");

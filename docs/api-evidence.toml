@@ -1032,3 +1032,27 @@ apis = ["user32!CharUpperW", "user32!CharLowerW"]
 clauses = []
 kani = "user_letter_units"
 domain = "CharLowerW・CharUpperW の一つの単位"
+
+[[check]]
+apis = ["kernel32!GetPrivateProfileStringA", "kernel32!GetPrivateProfileIntA"]
+clauses = []
+kani = "profile_names_match_ascii_case"
+domain = "初期化ファイルの節と鍵の名前"
+
+[[check]]
+apis = ["kernel32!GetPrivateProfileStringA"]
+clauses = []
+kani = "profile_fit_rules"
+domain = "初期化ファイルの答えの入れ物"
+
+[[check]]
+apis = ["kernel32!GetPrivateProfileIntA"]
+clauses = []
+kani = "profile_int_rules"
+domain = "GetPrivateProfileIntA の値の文字列"
+
+[[check]]
+apis = ["kernel32!SetCurrentDirectoryW", "kernel32!RemoveDirectoryW"]
+clauses = []
+kani = "folders_wide_errors"
+domain = "W 版のディレクトリの関数のエラー"
