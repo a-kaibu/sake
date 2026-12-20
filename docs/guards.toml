@@ -70,7 +70,7 @@ tests = [
     "sake::guests setmenuerr::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/menu/mod.rs Menus::unmeasured",
+    "crates/sake/src/win/user32/menu/menus.rs Menus::unmeasured",
     "crates/sake/src/win/user32/menu/state.rs set_menu_item_info_a",
     "crates/sake/src/win/user32/menu/set.rs set_menu",
     "crates/sake/src/win/user32/menu/set.rs draw_menu_bar",
@@ -922,7 +922,7 @@ tests = [
     "sake::translated_api translated_api::the_menustate_scenario_translated_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/menu/mod.rs Menus::find_command",
+    "crates/sake/src/win/user32/menu/menus.rs Menus::find_command",
 ]
 
 [[guard]]

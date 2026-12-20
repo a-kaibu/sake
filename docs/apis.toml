@@ -359,6 +359,20 @@ unsupported = [
 verified = ["gdihatch.golden: hatch, style6, stylem1, logbrush"]
 
 [[api]]
+module = "user32"
+name = "CreateMenu"
+contract = "空のメニューを作ってハンドルを返す。最後のエラーは変えない。"
+unsupported = []
+verified = ["insertmenu.golden: createmenu.ok"]
+
+[[api]]
+module = "user32"
+name = "CreatePopupMenu"
+contract = "空のポップアップのメニューを作ってハンドルを返す (中身は CreateMenu と同じく空のメニュー)。最後のエラーは変えない。"
+unsupported = []
+verified = ["insertmenu.golden: createpopup.ok"]
+
+[[api]]
 module = "kernel32"
 name = "CreateMutexA"
 contract = "NULL と空の名前は名前の無い mutex。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
@@ -1341,9 +1355,9 @@ verified = ["menu.golden: nscripter.item, bar.item, chars.item, wrap.cx"]
 [[api]]
 module = "user32"
 name = "GetMenuState"
-contract = "MF_BYCOMMAND は位置の順にサブメニューの中を先に探した番号の項目、MF_BYPOSITION はその位置の項目。番号の項目は印 (MF_CHECKED か 0)、サブメニューの項目は (項目の数 << 8) | MF_POPUP。無い番号と範囲の外の位置は -1 で最後のエラーを変えない。メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。"
-unsupported = ["User32Case::OtherMenuFlags", "User32Case::IndexOver16Bits", "User32Case::NegativePosition", "User32Case::SubmenuItemWithMark", "User32Case::SubmenuOver255Items", "User32Case::GrayItem"]
-verified = ["menustate.golden: state.checked, state.plain, state.nested, state.top, state.missing, state.position.command, state.position.popup, state.position.nested_popup, state.position.out, state.bad"]
+contract = "MF_BYCOMMAND は位置の順にサブメニューの中を先に探した番号の項目、MF_BYPOSITION はその位置の項目。番号の項目は印 (MF_CHECKED か 0)、灰色の項目は 3 を足し、区切りは 0x800 を足す。サブメニューの項目は (項目の数 << 8) | MF_POPUP。無い番号と範囲の外の位置は -1 で最後のエラーを変えない。メニューでないハンドルは -1 と ERROR_INVALID_MENU_HANDLE。"
+unsupported = ["User32Case::OtherMenuFlags", "User32Case::IndexOver16Bits", "User32Case::NegativePosition", "User32Case::SubmenuItemWithMark", "User32Case::SubmenuOver255Items"]
+verified = ["menustate.golden: state.checked, state.plain, state.nested, state.top, state.missing, state.position.command, state.position.popup, state.position.nested_popup, state.position.out, state.bad", "insertmenu.golden: im.items"]
 
 [[api]]
 module = "user32"
@@ -3623,6 +3637,13 @@ name = "InitializeCriticalSection"
 contract = "構造を Windows 8 以降の形で初期化する: DebugInfo は記録なしの印 (-1)、LockCount は -1 (持ち主なし・待つスレッドなし)、RecursionCount・OwningThread・LockSemaphore は 0、SpinCount は既定の印と回数。値を返さない。構造へ書けなければアクセス違反。"
 unsupported = ["Kernel32Case::ReinitializeCriticalSection"]
 verified = ["critsec.golden: init.lock_count, init.recursion_count, init.owner_is_zero, init.lock_semaphore, init.debug_info, init.spin_count"]
+
+[[api]]
+module = "user32"
+name = "InsertMenuA"
+contract = "古い形の差し込み。番号なら位置の順にサブメニューの中を先に探したその項目の前に (無い番号なら渡したメニューの最後に)、位置ならその位置の前に (範囲の外なら最後に) 項目を足して TRUE。名前は最初の NUL まで。NULL の名前は灰色の区切りの項目 (0x803)。最後のエラーは変えない。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
+unsupported = ["User32Case::OtherMenuFlags", "User32Case::IndexOver16Bits", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::InsertIntoMenuBar", "User32Case::DestroyedMenu"]
+verified = ["insertmenu.golden: im.plain, im.second, im.nullname, im.checked, im.badmenu, im.items"]
 
 [[api]]
 module = "user32"

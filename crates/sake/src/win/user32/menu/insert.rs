@@ -30,7 +30,8 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// 項目を差し込む・名前を読む関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
+    api!(User32, "InsertMenuA", insert_menu_a),
     api!(User32, "InsertMenuItemA", insert_menu_item_a),
     api!(User32, "GetMenuStringA", get_menu_string_a),
 ];
@@ -85,6 +86,68 @@ fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
     ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
 }
 
+/// 差し込む位置を決めて項目を足す (InsertMenuA と InsertMenuItemA の共通の末尾)。
+///
+/// # 契約
+/// - 拒む: 位置でないときの 16 ビットを超える番号、メニューの行そのものへの差し込みは `End`
+/// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後) か位置の前 (範囲の外なら最後) に項目を足して TRUE
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn insert_entry(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: u32, item: u32, by_position: bool, entry: Item) -> Result<Reply, End> {
+    let (owner, index) = if !by_position {
+        let wanted = u16::try_from(item).map_err(|_| unsupported(api, User32Case::IndexOver16Bits))?;
+        ctx.dll().menus.find_command(menu, wanted).ok().flatten().unwrap_or((menu, usize::MAX))
+    } else {
+        (menu, item as usize)
+    };
+    if is_bar(ctx, owner) {
+        return Err(unsupported(api, User32Case::InsertIntoMenuBar));
+    }
+    ctx.dll_mut().menus.insert_item(owner, index, entry).ok_or(unsupported(api, User32Case::DestroyedMenu))?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// user32 の InsertMenuA: 項目を差し込む (古い形)。
+///
+/// # 契約
+/// - 拒む: MF_GRAYED・MF_POPUP・MF_CHECKED・MF_SEPARATOR・MF_BYPOSITION の他の旗、16 ビットを超える番号、メニューでないハンドル、読めないか長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
+/// - 後: 番号の項目の前 (無い番号なら最後) か位置の前 (範囲の外なら最後) に項目を足して TRUE (最後のエラーは変えない)。NULL の名前は灰色の区切りの項目 (insertmenu.golden の im.items)。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読む途中で止まる。メニューは変えない
+fn insert_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, id, name): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "InsertMenuA";
+    const MF_GRAYED: u32 = 0x1;
+    const MF_POPUP: u32 = 0x10;
+    const MF_CHECKED: u32 = 0x8;
+    const MF_SEPARATOR: u32 = 0x800;
+    if ctx.dll().menus.get(menu).is_none() {
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
+    }
+    let known = MF_GRAYED | MF_POPUP | MF_CHECKED | MF_SEPARATOR | MF_BYPOSITION;
+    if flags & !known != 0 {
+        return Err(unsupported(API, User32Case::OtherMenuFlags));
+    }
+    let target = if flags & MF_POPUP != 0 {
+        Target::Popup(id)
+    } else {
+        Target::Command(u16::try_from(id).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?)
+    };
+    // 実機は NULL の名前でも空の項目を入れて成功する (membad プローブの insmenu.nullname は 1)。
+    let bytes = if name == 0 || flags & MF_SEPARATOR != 0 {
+        Vec::new()
+    } else {
+        match abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_LIMIT).or_fault()? {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) | Err(_) => return Err(unsupported(API, User32Case::UnreadableOrLongName)),
+        }
+    };
+    let text = wide(&bytes, ctx.core().code_page).ok_or(unsupported(API, User32Case::NameInvalidCp932In932))?;
+    // 実機は NULL の名前の項目を灰色の区切りにする (insertmenu.golden の im.items — 状態は 0x803)。
+    let separator = flags & MF_SEPARATOR != 0 || name == 0;
+    let entry = Item { checked: flags & MF_CHECKED != 0, separator, grayed: flags & MF_GRAYED != 0 || separator, target, text, measured: false };
+    insert_entry(ctx, API, menu, item, flags & MF_BYPOSITION != 0, entry)
+}
+
 /// # 契約
 /// - 拒む: 読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組、MIIM_ID | MIIM_TYPE の他の欄、MFT_STRING の他の種類、16 ビットを超える番号、NULL・読めない・長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
 /// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後)、位置の前 (範囲の外なら最後) に、名前 (cch は見ない) と番号の項目を足して TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests insertmenu::the_default_host_matches_windows)
@@ -114,18 +177,8 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
     }
     let Ok(Some(bytes)) = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_LIMIT).or_fault()? else { return Err(unsupported(API, User32Case::UnreadableOrLongName)) };
     let text = wide(&bytes, ctx.core().code_page).ok_or(unsupported(API, User32Case::NameInvalidCp932In932))?;
-    let (owner, index) = if by_position == FALSE {
-        let wanted = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
-        ctx.dll().menus.find_command(menu, wanted).ok().flatten().unwrap_or((menu, usize::MAX))
-    } else {
-        (menu, usize::try_from(item).unwrap_or(usize::MAX))
-    };
-    if is_bar(ctx, owner) {
-        return Err(unsupported(API, User32Case::InsertIntoMenuBar));
-    }
-    let entry = Item { checked: false, grayed: false, target: Target::Command(id), text, measured: false };
-    ctx.dll_mut().menus.insert_item(owner, index, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
-    Ok(Reply::Return(TRUE))
+    let entry = Item { checked: false, separator: false, grayed: false, target: Target::Command(id), text, measured: false };
+    insert_entry(ctx, API, menu, item, by_position != FALSE, entry)
 }
 
 /// # 契約

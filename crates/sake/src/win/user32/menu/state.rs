@@ -82,10 +82,14 @@ fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u
     let Some(entry) = found.and_then(|(owner, index)| menus.get(owner).and_then(|owner| owner.items.get(index))) else {
         return Ok(Reply::Return(MISSING));
     };
+    // 実機は灰色の項目を MF_GRAYED | MF_DISABLED (3)、区切りを 0x800 足しで返す (insertmenu.golden の im.items)。
+    let mut mark = if entry.checked { MF_CHECKED } else { 0 };
     if entry.grayed {
-        return Err(unsupported(API, User32Case::GrayItem));
+        mark |= 0x3;
     }
-    let mark = if entry.checked { MF_CHECKED } else { 0 };
+    if entry.separator {
+        mark |= 0x800;
+    }
     match entry.target {
         Target::Command(_) => Ok(Reply::Return(mark)),
         Target::Popup(_) if entry.checked => Err(unsupported(API, User32Case::SubmenuItemWithMark)),

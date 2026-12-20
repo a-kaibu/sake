@@ -61,7 +61,7 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
     if let Some(menu) = window.system_menu {
         return Ok(Reply::Return(menu));
     }
-    let items = SYSTEM_ITEMS.iter().map(|&id| Item { checked: false, grayed: false, target: Target::Command(id), text: Vec::new(), measured: false }).collect();
+    let items = SYSTEM_ITEMS.iter().map(|&id| Item { checked: false, separator: false, grayed: false, target: Target::Command(id), text: Vec::new(), measured: false }).collect();
     let menu = ctx.dll_mut().menus.insert(Menu { items, bar: Bar::default() }).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.system_menu = Some(menu);
