@@ -116,7 +116,7 @@ fn values(block: &sake_ssa::ir::Block, regs: [u32; 8], flags: u32, loads: &[u32]
             Node::Input(Input::Flags) => flags,
             Node::Input(Input::FsBase) => 0x1234,
             Node::Input(Input::GsBase) => 0x5678,
-            Node::Load(k) => loads[usize::try_from(k).unwrap()],
+            Node::Load(k) => loads[k.index()],
             Node::Bin(op, a, b) => op.apply(get(a), get(b)),
             Node::Un(op, a) => op.apply(get(a)),
             Node::Select(c, a, b) => {

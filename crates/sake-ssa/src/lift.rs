@@ -152,14 +152,14 @@ impl Lifter {
     /// 一つの命令を足す。持ち上げない命令なら、何も足さずに `false`。
     ///
     /// # 契約
-    /// - 後: 命令 `op` (`len` バイト、次の命令は `next`) を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令なら作った値と作用を全て戻して `false`
+    /// - 後: 命令 `op` (`len` バイト、次の命令は `next`) を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令か、値か作用の番号が 32 ビットに収まらなくなったなら、作った値と作用を全て戻して `false`
     /// - 変える: self.b, self.now, self.steps, self.lazy
     ///
     /// 篩型で絞らない: 長さと次の番地はどの値でも (32 ビットで巡回する)
     #[flux_rs::spec(fn(&mut Self, Op, Atomicity, u8, u32) -> bool)]
     fn instruction(&mut self, op: Op, atomicity: Atomicity, len: u8, next: u32) -> bool {
         let (nodes, effects) = (self.b.nodes.len(), self.b.effects.len());
-        let first = u32::try_from(effects).unwrap_or(u32::MAX);
+        let Ok(first) = u32::try_from(effects) else { return false };
         let at = next.wrapping_sub(u32::from(len));
         let mut exec = Exec { b: &mut self.b, old: self.now, next: self.now, fs: self.fs, gs: self.gs, store: None, prior_lazy: self.lazy, lazy: None, at, len };
         let eip = match support(op) {
@@ -167,9 +167,10 @@ impl Lifter {
             Support::Body => exec.body(op).then(|| exec.b.c(next)),
             Support::Stops(_) => None,
         };
-        let Some(eip) = eip else {
+        let (Some(eip), false) = (eip, exec.b.full) else {
             self.b.nodes.truncate(nodes);
             self.b.effects.truncate(effects);
+            self.b.full = false;
             return false;
         };
         let after = exec.next;
@@ -177,7 +178,11 @@ impl Lifter {
         if let Some(store) = exec.store {
             self.b.effects.push(store);
         }
-        let end = u32::try_from(self.b.effects.len()).unwrap_or(u32::MAX);
+        let Ok(end) = u32::try_from(self.b.effects.len()) else {
+            self.b.nodes.truncate(nodes);
+            self.b.effects.truncate(effects);
+            return false;
+        };
         // EFLAGS を変えない命令は前の遅延した形を引き継ぐ。変えた命令は、最後に入れた値が遅延した形のときだけ
         // その形を持つ (他の式で入れ直したら持たない)。
         self.lazy = if after.flags == self.now.flags { self.lazy } else { written.filter(|(_, flags)| *flags == after.flags).map(|(lazy, _)| lazy) };

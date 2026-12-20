@@ -3,7 +3,7 @@
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::exec::Bus;
 use sake_ssa::eval::{Refused, eval};
-use sake_ssa::ir::{Block, Node, Stop, Value};
+use sake_ssa::ir::{Block, EffectId, Node, Stop, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::dedupe::{dedupe_loads, dedupe_loads_changed};
 use sake_ssa::simplify::simplify;
@@ -216,31 +216,31 @@ fn malformed_blocks_are_refused() {
     breaks.push(dangling);
     // 作用の無い読み出しの値。
     let mut orphan = block;
-    orphan.nodes.push(Node::Load(u32::MAX));
+    orphan.nodes.push(Node::Load(EffectId(u32::MAX)));
     breaks.push(orphan);
     // 読み出しの番地が、その読み出しの値を使う。
     let own = Effect::Load { width: Width::W32, addr: Value(1) };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(0)], vec![own]));
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(0))], vec![own]));
     // 命令の書き込みの後に読み出しがある (命令の途中でメモリが変わる)。
     let store = Effect::Store { width: Width::W8, addr: Value(0), value: Value(0) };
     let load = Effect::Load { width: Width::W8, addr: Value(0) };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(1)], vec![store, load]));
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![store, load]));
     // 前に広い読み出しの無い欄の読み出し。
-    let lane = Effect::LoadLane { of: 0, lane: 0 };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(1)], vec![load, lane]));
+    let lane = Effect::LoadLane { of: EffectId(0), lane: 0 };
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![load, lane]));
     // 広い読み出しの欄の数の外の欄。
     let wide = Effect::LoadWide { addr: Value(0), span: Span::Eight };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(1)], vec![wide, Effect::LoadLane { of: 0, lane: 2 }]));
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![wide, Effect::LoadLane { of: EffectId(0), lane: 2 }]));
     // XMM を書いた後に止まりうる作用 (命令が途中で止まると XMM の書き込みが残る)。
     let xmm = Effect::XmmStore { xmm: 1, lane: 0, value: Value(0) };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(1)], vec![xmm, load]));
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![xmm, load]));
     // メモリへの書き込みの後の XMM の書き込み (書き込みが実行中の命令を変えると、最適化の段はその場で抜ける)。
     breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax))], vec![store, xmm]));
     // 浮動小数点の作用 (XMM へ書く) の後の浮動小数点の作用。
     let float = Effect::Float(Float::FromInt { size: Size::Double, dst: 0, value: Value(0) });
     breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax))], vec![float, float]));
     // 値を返さない作用 (書き込み) の値を読む。
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(0)], vec![store]));
+    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(0))], vec![store]));
     for (at, broken) in breaks.iter().enumerate() {
         assert_eq!(broken.checked_times(), None, "時の表を返した: {at}");
         assert!(!broken.well_formed(), "{at} 番目の崩し方を受け入れた");

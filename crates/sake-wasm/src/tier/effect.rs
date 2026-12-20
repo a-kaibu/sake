@@ -6,7 +6,7 @@ mod guard;
 mod packed;
 mod x87;
 
-use sake_ssa::ir::{Effect, Node, Step, Value};
+use sake_ssa::ir::{Effect, EffectId, Node, Step, Value};
 use wasm_encoder::Instruction;
 
 use super::{FIRST_VALUE, Tier, local};
@@ -132,7 +132,7 @@ impl Tier<'_> {
     /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     pub(in crate::tier) fn yielded(&mut self, k: u32) {
-        if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(k)) {
+        if let Some(at_node) = self.block.nodes.iter().position(|node| *node == Node::Load(EffectId(k))) {
             self.op(Instruction::LocalSet(FIRST_VALUE.saturating_add(u32::try_from(at_node).unwrap_or(u32::MAX))));
             if let Some(slot) = self.done.get_mut(at_node) {
                 *slot = true;
