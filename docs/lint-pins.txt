@@ -1,7 +1,0 @@
-# 凍結した Pin の規則 (実装の特定の行を文字列で固定する規則)。sake-lint の pins-frozen が照合する。
-#
-# 一行は「規則の名前<TAB>検査を書いたファイル」。名前の順に並べる。
-# - Kind::Pin の規則は全てここにあり、ここの規則は全て Kind::Pin。行を足して Pin を増やさない。
-# - 実装の行を文字列で切り出す道具 (accel::body・Report::keeps) を呼んでよいのは、ここにあるファイルだけ。
-# - Pin を型・API の変更・compile-fail の試験・構造の規則・試験の台帳 (docs/guards.toml) へ移したら、行を消す。
-v8-first-call	crates/sake-lint/src/first_call.rs

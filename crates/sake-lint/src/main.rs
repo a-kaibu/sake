@@ -59,7 +59,7 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    // `break <規則> <番号>`: 規則の壊し方を作業ツリーへ書く (Pin を試験へ移す前に、試験が落ちることを確かめる)。
+    // `break <規則> <番号>`: 規則の壊し方を作業ツリーへ書く (規則を試験へ移す前に、試験が落ちることを確かめる)。
     if let [_, command, id, index] = args.as_slice()
         && command == "break"
     {
