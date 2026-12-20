@@ -129,7 +129,7 @@ pub const RULES: &[Rule] = &[
         id: "node-contract", kind: crate::Kind::Ledger,
         about: "Node のホストの Rust と JavaScript で、関数の名前、状態の記憶の位置、記憶域の失敗の番号、名前の照合の表 (sake_fold_unit。JavaScript の大文字・小文字の表は使わない) が一致する",
         check: node::node_contract,
-        breaks: &[node::missing_import, node::missing_adapter_import, node::unpassed_exports, node::missing_export, node::state_size, node::storage_code, node::js_case_table, node::js_fold_unused],
+        breaks: &[node::missing_import, node::javascript_call, node::missing_adapter_import, node::unpassed_exports, node::missing_export, node::state_size, node::storage_code, node::js_case_table, node::js_fold_unused],
     },
     Rule {
         id: "bench-gate", kind: crate::Kind::Structure,
@@ -233,7 +233,7 @@ pub const RULES: &[Rule] = &[
     crate::hot::RULE,
     crate::testfloat::RULE,
     weekly::RULE,
-    crate::pins::FROZEN_RULE, crate::pins::GUARDS_RULE, crate::mutants::RULE,
+    crate::pins::FROZEN_RULE, crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE,
     Rule {
         id: "required-lints", kind: crate::Kind::Structure,
         about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",
@@ -348,6 +348,8 @@ pub const RULES: &[Rule] = &[
     crate::block_limit::RULE,
     crate::decode_once::RULE,
     crate::miss_links::RULE,
+    crate::kept_links::RULE,
+    crate::test_targets::RULE,
     crate::arch_doc::RULE,
     crate::lint_classes::RULE,
     crate::fallbacks::RULE,

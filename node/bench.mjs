@@ -103,7 +103,7 @@ const slowdown = Number(process.env.SAKE_BENCH_SLOWDOWN ?? 1);
 const bench = JSON.parse(fs.readFileSync(benchPath, "utf8"));
 const budget = JSON.parse(fs.readFileSync(budgetPath, "utf8"));
 
-const COUNTS = ["steps", "translated", "invalidated", "blocks", "wasm_bytes", "engine_bytes", "peak_guest_bytes", "memory_calls", "helper_calls", "block_calls"];
+const COUNTS = ["steps", "translated", "invalidated", "blocks", "wasm_bytes", "engine_bytes", "peak_guest_bytes", "memory_calls", "helper_calls", "block_calls", "modules"];
 const TIMES = ["load_ms", "run_ms", "instantiate_ms", "first_call_ms"];
 
 const ms = (nanos) => Number(nanos) / 1e6;
@@ -182,6 +182,8 @@ for (const [name, scenario] of Object.entries(bench.scenarios)) {
     memory_calls: last.counts.memory,
     helper_calls: last.counts.helper,
     block_calls: last.counts.call,
+    // V8 に読み込ませた module の数 (まとめた module は一つ。ブロックごとに読み込むと増える)。
+    modules: last.moduleCount,
     sake_memory_bytes: most((result) => result.memoryBytes),
     process_rss_bytes: memory.rss,
     v8_heap_bytes: memory.heap,

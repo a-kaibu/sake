@@ -13,6 +13,7 @@
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod ci_queue;
 mod flux_sigs;
 mod arch;
 mod hot;
@@ -65,6 +66,8 @@ mod rounding;
 mod block_limit;
 mod decode_once;
 mod miss_links;
+mod kept_links;
+mod test_targets;
 mod arch_doc;
 mod clippy_conf;
 mod fallbacks;

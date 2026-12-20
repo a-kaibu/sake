@@ -1,0 +1,119 @@
+name: nightly
+
+# 夜間の変異試験 (こた 2026-12-20「mutation は最低限にして 夜間バッチでもいい」): 前回成功した夜間の run から main に
+# 入った差分の行の変異を全て当てる (PR は 30 件までしか当てない、ci.yml の mutants)。成功した run の commit を
+# 次の起点にするので、失敗した夜は直るまで同じ差分を当て続ける。失敗は Issue にする。
+on:
+  schedule:
+    # 毎日 18:00 UTC (03:00 JST)。週次 (日曜 18:00 UTC) と重ならないよう日曜は除く。
+    - cron: "0 18 * * 1-6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+
+jobs:
+  plan:
+    name: mutants plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      base: ${{ steps.base.outputs.base }}
+      count: ${{ steps.plan.outputs.count }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: base
+        name: 前回成功した夜間の run の commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?status=success&branch=main&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          # 初回 (成功した run が無い) は一日前の main から。
+          if [ -z "$base" ]; then
+            base=$(git rev-list -1 --before='25 hours ago' HEAD)
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "差分の起点 $base"
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
+      - run: scripts/ci/cargo-mutants.sh
+      - id: plan
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: python3 -B scripts/ci/mutants.py plan "$BASE" >> "$GITHUB_OUTPUT"
+
+  mutants_diff:
+    # 差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
+    # (scripts/ci/mutants.py diff)。shard の数は plan が変異の数から決める。
+    name: mutants diff ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: mutants-diff
+          cache-on-failure: true
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-27.1.0-${{ runner.os }}-${{ runner.arch }}
+      - name: 変異試験の道具
+        run: |
+          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+          command -v z3 || sudo apt-get install -y --no-install-recommends z3
+          scripts/ci/nextest.sh
+          scripts/ci/cargo-mutants.sh
+      - name: 差分の変異
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+          COUNT: ${{ needs.plan.outputs.count }}
+        run: python3 scripts/ci/mutants.py diff "$BASE" ${{ matrix.shard }} "$COUNT"
+
+  report:
+    name: report
+    needs: [plan, mutants_diff]
+    if: failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Issue にする
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.plan.outputs.base }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="夜間の変異試験が失敗 ($(date -u +%Y-%m-%d))"
+          body="${BASE:-?}..${GITHUB_SHA} の差分の変異試験 (${RUN_URL}) が失敗した。各 shard のログの「生き残り」と「台帳にあるのに捕まった」の行を直す (試験を足すか、docs/mutants-missed.txt から消す)。成功するまで次の夜も同じ差分を当てる。"
+          gh label create nightly --repo "$GITHUB_REPOSITORY" --color 5319e7 --description "夜間の検査の結果" --force
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --label nightly

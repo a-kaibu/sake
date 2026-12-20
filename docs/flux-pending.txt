@@ -68,7 +68,6 @@ crates/sake-wasm/src/fast.rs	base
 crates/sake-wasm/src/fast.rs	guest
 crates/sake-wasm/src/fast.rs	open
 crates/sake-wasmi/src/lib.rs	<Wasmi as Engine>::held
-crates/sake-wasmi/src/lib.rs	<Wasmi as Engine>::instantiate
 crates/sake-wasmi/src/lib.rs	<Wasmi as Engine>::link
 crates/sake-wasmi/src/lib.rs	<WasmiRegion as BlockRegion>::base
 crates/sake-wasmi/src/lib.rs	<WasmiRegion as Region>::read
@@ -91,7 +90,7 @@ crates/sake/src/load.rs	patch
 crates/sake/src/load.rs	place
 crates/sake/src/load.rs	touch
 crates/sake/src/mem.rs	<Memory<'_> as Backing>::missed
-crates/sake/src/mem.rs	<Memory<'_> as Backing>::watched_writes
+crates/sake/src/mem.rs	<Memory<'_> as Backing>::watch_epoch
 crates/sake/src/mem.rs	<Memory<'_> as Bus>::fetch
 crates/sake/src/mem.rs	<Memory<'_> as Bus>::load
 crates/sake/src/mem.rs	<Memory<'_> as Bus>::store
@@ -1825,7 +1824,6 @@ crates/sake-wasm/src/chain.rs	materialize
 crates/sake-wasm/src/chain.rs	module
 crates/sake-wasm/src/compiler.rs	Compiler::compile
 crates/sake-wasm/src/dispatch.rs	Engine::held
-crates/sake-wasm/src/dispatch.rs	Engine::instantiate
 crates/sake-wasm/src/dispatch.rs	Engine::link
 crates/sake-wasm/src/dispatch.rs	Translator<E,M>::block
 crates/sake-wasm/src/dispatch.rs	Translator<E,M>::blocks
