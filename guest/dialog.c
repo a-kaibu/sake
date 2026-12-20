@@ -53,6 +53,7 @@ IMPORT BOOL WINAPI DeleteDC(HDC dc);
 IMPORT BOOL WINAPI DeleteObject(void *object);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
+IMPORT void *WINAPI LoadBitmapA(HINSTANCE instance, LPCSTR name);
 
 #define GW_HWNDNEXT 2u
 #define GW_CHILD 5u
@@ -68,6 +69,8 @@ IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *re
 #define DM_GETDEFID 0x0400u
 #define CB_GETCOUNT 0x0146u
 #define CB_ADDSTRING 0x0143u
+#define STM_SETIMAGE 0x0172u
+#define STM_GETIMAGE 0x0173u
 #define PBM_SETPOS 0x0402u
 #define PBM_GETPOS 0x0408u
 #define SPI_GETWORKAREA 0x0030u
@@ -302,6 +305,53 @@ static void dump(HWND hwnd, WPARAM wparam, LPARAM lparam) {
     line("owner", (DWORD)(GetWindow(hwnd, 4) != NULL));
 }
 
+/* 像の Static (EDGEDLG の 212: SS_BITMAP、214: SS_BITMAP | SS_REALSIZEIMAGE) に資源のビットマップ (13x7) を STM_SETIMAGE で
+ * 渡す: 前の像・最後のエラー・STM_GETIMAGE・作った後の長方形とクライアントの大きさ・同じ像を二度渡した答え。 */
+static void images(HWND hwnd) {
+    static const int ids[2] = {212, 214};
+    void *bitmap = LoadBitmapA(GetModuleHandleA(NULL), (LPCSTR)1);
+    int i;
+    line("image.loaded", (DWORD)(bitmap != NULL));
+    for (i = 0; i < 2; i++) {
+        HWND child = GetDlgItem(hwnd, ids[i]);
+        LRESULT got;
+        RECT r;
+        RECT c;
+        put("image id=");
+        put_hex((DWORD)ids[i]);
+        SetLastError(MARK);
+        got = SendDlgItemMessageA(hwnd, ids[i], STM_SETIMAGE, 0, (LPARAM)bitmap);
+        put(" old=");
+        word((DWORD)got);
+        put(" error=");
+        put_hex(GetLastError());
+        got = SendDlgItemMessageA(hwnd, ids[i], STM_GETIMAGE, 0, 0);
+        put(" get=");
+        put_hex((DWORD)(got == (LRESULT)bitmap));
+        GetWindowRect(child, &r);
+        MapWindowPoints(NULL, hwnd, (POINT *)&r, 2);
+        GetClientRect(child, &c);
+        put(" rect=");
+        put_hex((DWORD)r.left);
+        put(",");
+        put_hex((DWORD)r.top);
+        put(",");
+        put_hex((DWORD)r.right);
+        put(",");
+        put_hex((DWORD)r.bottom);
+        put(" client=");
+        put_hex((DWORD)c.right);
+        put(",");
+        put_hex((DWORD)c.bottom);
+        got = SendDlgItemMessageA(hwnd, ids[i], STM_SETIMAGE, 0, (LPARAM)bitmap);
+        put(" again=");
+        put_hex((DWORD)(got == (LRESULT)bitmap));
+        put(" style=");
+        put_hex((DWORD)GetWindowLongA(child, GWL_STYLE));
+        put("\r\n");
+    }
+}
+
 /* 枠の様式の子 (EDGEDLG): 番号・様式・拡張の様式・ダイアログの中の長方形・クライアントの大きさ。 */
 static void dump_edges(HWND hwnd) {
     HWND child = GetWindow(hwnd, GW_CHILD);
@@ -363,6 +413,7 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     }
     if (msg == WM_INITDIALOG && edges) {
         dump_edges(hwnd);
+        images(hwnd);
         EndDialog(hwnd, 5);
         return TRUE;
     }

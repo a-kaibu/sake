@@ -345,6 +345,19 @@ impl Kind {
         !matches!(self, Self::ImageStatic | Self::EtchedStatic { .. } | Self::FrameStatic)
     }
 
+    /// ダイアログの子として作ったときに残る最後のエラー (Windows 実機 guest/oncedialog.golden の子の種類ごとのダイアログ:
+    /// 進み具合の棒 (comctl32) だけが ERROR_INVALID_HANDLE を残し、他は変えない)。
+    ///
+    /// # 契約
+    /// - 後: 進み具合の棒は ERROR_INVALID_HANDLE、他は `None` @test(sake::guests oncedialog::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn created_error(&self) -> Option<crate::win::error::WinError> {
+        match self {
+            Self::Progress { .. } => Some(crate::win::error::WinError::INVALID_HANDLE),
+            Self::TextStatic | Self::ImageStatic | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } | Self::ComboBox { .. } => None,
+        }
+    }
+
     /// WM_GETDLGCODE の答え (lParam が NULL のとき)。
     ///
     /// # 契約

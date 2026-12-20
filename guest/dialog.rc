@@ -3,6 +3,8 @@
 #pragma code_page(65001)
 
 LANGUAGE 0, 0
+1 BITMAP "loadbitmap/four.bmp"
+
 PROBEDLG DIALOG 27, 47, 347, 224
 STYLE 0x90ca08c0
 CAPTION "Sake dialog probe"

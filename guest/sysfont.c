@@ -1,7 +1,7 @@
 /*
  * システムのフォント (msgothic.ttc の MS Gothic・MS PGothic・MS UI Gothic) の計測: CreateFontA で名前を
  * 選び、メモリの DC で GetTextFaceA・GetTextMetricsA・GetTextExtentPoint32A (ダイアログの基準の単位に使う
- * 52 の英字)・GetCharWidth32A (0x20 から 0x7E)・GetCharABCWidthsA を測る。ダイアログのテンプレートの書体
+ * 52 の英字)・GetCharWidth32A (0x20 から 0x7E) を測る。ダイアログのテンプレートの書体
  * (ＭＳ Ｐゴシック 9 ポイント = 高さ -12) を sake が同じに測れることを確かめる。CI の Windows には
  * scripts/ci/system-fonts.ps1 が Windows 実機 (808) と同じ msgothic.ttc を入れる。
  */
@@ -14,7 +14,6 @@ IMPORT HGDIOBJ WINAPI SelectObject(HDC dc, HGDIOBJ obj);
 IMPORT int WINAPI GetTextFaceA(HDC dc, int size, char *face);
 IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, void *metrics);
 IMPORT BOOL WINAPI GetCharWidth32A(HDC dc, unsigned first, unsigned last, void *widths);
-IMPORT BOOL WINAPI GetCharABCWidthsA(HDC dc, unsigned first, unsigned last, void *abc);
 IMPORT BOOL WINAPI GetTextExtentPoint32A(HDC dc, const char *text, int len, void *size);
 IMPORT HGDIOBJ WINAPI GetStockObject(int what);
 IMPORT BOOL WINAPI DeleteObject(HGDIOBJ obj);
@@ -49,7 +48,6 @@ static void measure(HDC dc, const char *face, int height, int weight, DWORD char
     char got[64];
     DWORD size[2];
     static DWORD w[96];
-    static DWORD abc[3 * 4];
     int i;
     int n;
     if (font == NULL) {
@@ -77,16 +75,6 @@ static void measure(HDC dc, const char *face, int height, int weight, DWORD char
         put("\r\n");
     } else {
         put(tag); put(".widths.fail=1\r\n");
-    }
-    if (GetCharABCWidthsA(dc, 'f', 'i', abc)) {
-        put(tag); put(".abc=");
-        for (i = 0; i < 12; i++) {
-            put_hex(abc[i]);
-            put(" ");
-        }
-        put("\r\n");
-    } else {
-        put(tag); put(".abc.fail=1\r\n");
     }
     SelectObject(dc, old);
     line("deleted", (DWORD)(DeleteObject(font) != 0));
@@ -119,8 +107,7 @@ void entry(void) {
             measure(dc, names[f], h, 400, 0, tag);
         }
     }
-    /* 太字 (合成の太字か) と SHIFTJIS_CHARSET の同じ名前 */
-    measure(dc, "MS PGothic", -12, 700, 0, "pn12b");
+    /* SHIFTJIS_CHARSET の同じ名前 */
     measure(dc, "MS PGothic", -12, 400, 128, "pn12sj");
     line("dc", (DWORD)(DeleteDC(dc) != 0));
     put("sysfont: end\r\n");

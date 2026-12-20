@@ -482,6 +482,10 @@ fn create(ctx: &mut Ctx<'_, '_, User>, instance: u32, template: &Template, dlgpr
     put_word(&mut entry.extra, DWLP_DLGPROC, dlgproc);
     ctx.dll_mut().dialogs.insert(hwnd, template.clone());
     let own = control::own_dialog(ctx, hwnd)?.ok_or(state("作ったダイアログの手続きが DefDlgProcA でない"))?;
+    // ダイアログを作ると、プロセスで最初の GetSystemMetrics と SM_CXSIZE の準備が済み (後の GetSystemMetrics は最後のエラーを
+    // 変えない)、WM_SETFONT の前に最後のエラーが 0 になる (準備の済んだ後のダイアログでも。Windows 実機 guest/oncedialog.golden)。
+    ctx.dll_mut().metrics.done(true);
+    ctx.set_last_error(WinError::SUCCESS)?;
     control::send_dialog(ctx, own, control::WM_SETFONT, handle.0, 0, Then::Dialog { hwnd, step: DialogStep::Font })
 }
 
@@ -522,6 +526,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         if kind == (Kind::PushButton { default: true }) {
             modal_mut(ctx.dll_mut(), hwnd)?.def_id = item.id;
         }
+        let created_error = kind.created_error();
         let combo = matches!(kind, Kind::ComboBox { .. });
         let control_font = if kind.takes_font() { font } else { 0 };
         let (own_text, edit_text) = if combo { (Vec::new(), text) } else { (text, Vec::new()) };
@@ -544,6 +549,9 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
                 role: Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: true }, font }),
             };
             insert(ctx, instance, shape)?;
+        }
+        if let Some(error) = created_error {
+            ctx.set_last_error(error)?;
         }
     }
     Ok(())
