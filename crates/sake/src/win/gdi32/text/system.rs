@@ -133,11 +133,8 @@ const SHIFTJIS_CHARSET: u8 = 0x80;
 /// 篩型で絞らない: 値はどの値でも (掛けて割るだけ、溢れは `None`)
 #[flux_rs::spec(fn(u32, u32, u16) -> Option<i32>)]
 pub(super) fn scaled(units: u32, ppem: u32, upm: u16) -> Option<i32> {
-    let upm = u64::from(upm);
-    if upm == 0 {
-        return None;
-    }
-    let value = u64::from(units).checked_mul(u64::from(ppem))?.checked_add(upm.checked_div(2)?)?.checked_div(upm)?;
+    let upm = u32::from(upm);
+    let value = units.checked_mul(ppem)?.checked_add(upm.checked_div(2)?)?.checked_div(upm)?;
     i32::try_from(value).ok()
 }
 

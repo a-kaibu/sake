@@ -152,9 +152,9 @@ user_family_sibling_step	4	三つの子の並びの全ての位置。次と前�
 user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差だけ折り返して動くこと。ゲストのメモリの読み書きを除く
 gdi_face_ascii	5	任意の 3 字の UTF-16 の族の名前。NUL の前の ASCII の字が 1 バイトずつになり、ASCII でない字があれば拒むこと。メモリのフォントの探索とゲストへの書き込みを除く
 gdi_system_ppem	1	任意の高さと行の形。負の高さはその大きさ、正の高さは行 = em の面でだけその大きさ、0 は断ること。面の表の探索を除く
-gdi_system_scaled	1	任意の 16 ビットの値・大きさ・em の単位。(値 × 大きさ + em / 2) / em の切り捨てで、0 の em は断ること。面の表の探索を除く
+gdi_system_scaled	1	任意の 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。(値 × 大きさ + em / 2) / em の切り捨てで、0 の em は断ること。面の表の探索を除く
 gdi_system_pitch_and_family	1	任意の PANOSE の二つのバイトと等幅の印。(2, 11) だけが測った答え (等幅 0x36・可変 0x27) を持ち、他は断ること
-gdi_system_chars	1	任意の usFirstCharIndex と usLastCharIndex。最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・1・2 で、他は断ること
+gdi_system_chars	5	任意の usFirstCharIndex と usLastCharIndex。最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・1・2 で、他は断ること
 user_dialog_font_case	1	基準の単位を決められない全ての理由 (機械のフォントの理由も全て)。結びつかない・機械のフォントの寸法・他の扱わない使い方。ダイアログを作る流れを除く
 gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフォントの GetObjectA の答え (0 か拒む)。オブジェクトの表の探索を除く
 user_family_long_words	1	任意の親の番号と子の番号の子、親の無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く

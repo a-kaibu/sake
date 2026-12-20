@@ -18,22 +18,26 @@ fn gdi_system_ppem() {
     }
 }
 
-/// 任意の値と大きさと em の単位で、[`super::scaled`] が (値 × 大きさ + em / 2) / em の切り捨てで、0 の em は断ること。
+/// 任意の 16 ビットの値と 8 ビットの大きさで、TrueType の em の単位 (0・256・1000・1024・2048) の各々について
+/// [`super::scaled`] が (値 × 大きさ + em / 2) / em の切り捨てで、0 の em は断ること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_system_scaled() {
+    const UNITS_PER_EM: [u16; 5] = [0, 256, 1000, 1024, 2048];
     let units: u16 = kani::any();
-    let ppem: u16 = kani::any();
-    let upm: u16 = kani::any();
+    let ppem: u8 = kani::any();
+    let which: usize = kani::any();
+    kani::assume(which < UNITS_PER_EM.len());
+    let upm = UNITS_PER_EM[which];
     let got = super::scaled(u32::from(units), u32::from(ppem), upm);
     if upm == 0 {
         assert_eq!(got, None);
     } else {
-        let value = got.unwrap();
-        let upm = i64::from(upm);
-        let exact = i64::from(units) * i64::from(ppem) + upm / 2;
-        assert!(i64::from(value) * upm <= exact);
-        assert!(exact < (i64::from(value) + 1) * upm);
+        let value = u64::from(got.unwrap().unsigned_abs());
+        let upm = u64::from(upm);
+        let exact = u64::from(units) * u64::from(ppem) + upm / 2;
+        assert!(value * upm <= exact);
+        assert!(exact < (value + 1) * upm);
     }
 }
 
@@ -53,7 +57,7 @@ fn gdi_system_pitch_and_family() {
 
 /// 任意の文字の範囲で、最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・1・2 を答えること。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(5)]
 fn gdi_system_chars() {
     let range = super::CharRange { first: kani::any(), last: kani::any() };
     let got = super::chars(range);
