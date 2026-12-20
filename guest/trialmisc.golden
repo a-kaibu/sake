@@ -77,4 +77,41 @@ printf.null count=0x00000002 text=[[]]
 printf.long count=0x0000000d text=[-5|7|-3|65535]
 printf.unknown count=0x00000005 text=[[q][]]
 printf.empty count=0x00000000 text=[]
+message.success=0x00000027 error=0x000004d2
+message.success.text=[The operation completed successfully.
+]
+message.not_found=0x0000002c error=0x000004d2
+message.not_found.text=[The system cannot find the file specified.
+]
+message.path_not_found=0x0000002c error=0x000004d2
+message.path_not_found.text=[The system cannot find the path specified.
+]
+message.denied=0x00000013 error=0x000004d2
+message.denied.text=[Access is denied.
+]
+message.handle=0x00000018 error=0x000004d2
+message.handle.text=[The handle is invalid.
+]
+message.memory=0x00000044 error=0x000004d2
+message.memory.text=[Not enough memory resources are available to process this command.
+]
+message.parameter=0x0000001d error=0x000004d2
+message.parameter.text=[The parameter is incorrect.
+]
+message.mod_not_found=0x0000002a error=0x000004d2
+message.mod_not_found.text=[The specified module could not be found.
+]
+message.proc_not_found=0x0000002d error=0x000004d2
+message.proc_not_found.text=[The specified procedure could not be found.
+]
+message.window_handle=0x00000018 error=0x000004d2
+message.window_handle.text=[Invalid window handle.
+]
+message.plain_flags=0x0000002c error=0x000004d2
+message.plain_flags.text=[The system cannot find the file specified.
+]
+message.unknown=0x00000000 error=0x0000013d
+message.unknown.text=[untouched]
+message.small=0x00000000 error=0x0000007a
+message.small.text=[untouched]
 trialmisc: end

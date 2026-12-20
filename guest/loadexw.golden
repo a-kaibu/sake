@@ -1,4 +1,13 @@
 loadexw: start
+start kernel32.dll path=C:\Windows\System32\KERNEL32.DLL
+start kernelbase.dll path=C:\Windows\System32\KERNELBASE.dll
+start ntdll.dll path=C:\Windows\SYSTEM32\ntdll.dll
+start user32.dll absent
+start advapi32.dll absent
+start kernel.appcore.dll absent
+start combase.dll absent
+start gdi32.dll absent
+start msvcrt.dll absent
 kernel32 flags=0x800 loaded error=0x000004d2 is=kernel32.dll file=kernel32.dll FlsAlloc=found InitializeCriticalSectionEx=found LCMapStringEx=found CompareStringEx=found GetCurrentPackageId=found AppPolicyGetProcessTerminationMethod=found AppPolicyGetThreadInitializationType=found RoInitialize=missing:0x0000007f SystemFunction036=missing:0x0000007f MessageBoxA=missing:0x0000007f freed=0x00000001
 kernel32 flags=0 loaded error=0x000004d2 is=kernel32.dll file=kernel32.dll FlsAlloc=found InitializeCriticalSectionEx=found LCMapStringEx=found CompareStringEx=found GetCurrentPackageId=found AppPolicyGetProcessTerminationMethod=found AppPolicyGetThreadInitializationType=found RoInitialize=missing:0x0000007f SystemFunction036=missing:0x0000007f MessageBoxA=missing:0x0000007f freed=0x00000001
 kernel32.dll flags=0x800 loaded error=0x000004d2 is=kernel32.dll file=kernel32.dll FlsAlloc=found InitializeCriticalSectionEx=found LCMapStringEx=found CompareStringEx=found GetCurrentPackageId=found AppPolicyGetProcessTerminationMethod=found AppPolicyGetThreadInitializationType=found RoInitialize=missing:0x0000007f SystemFunction036=missing:0x0000007f MessageBoxA=missing:0x0000007f freed=0x00000001
@@ -53,4 +62,13 @@ ext-ms-win-ntuser-windowstation-l1-1-0 flags=0x800 loaded error=0x000004d2 is=us
 ext-ms-win-ntuser-windowstation-l1-1-0 flags=0 loaded error=0x000004d2 is=user32.dll file=user32.dll FlsAlloc=missing:0x0000007f InitializeCriticalSectionEx=missing:0x0000007f LCMapStringEx=missing:0x0000007f CompareStringEx=missing:0x0000007f GetCurrentPackageId=missing:0x0000007f AppPolicyGetProcessTerminationMethod=missing:0x0000007f AppPolicyGetThreadInitializationType=missing:0x0000007f RoInitialize=missing:0x0000007f SystemFunction036=missing:0x0000007f MessageBoxA=found freed=0x00000001
 nosuch-sake-module flags=0x800 null error=0x0000007e
 nosuch-sake-module flags=0 null error=0x0000007e
+end kernel32.dll path=C:\Windows\System32\KERNEL32.DLL
+end kernelbase.dll path=C:\Windows\System32\KERNELBASE.dll
+end ntdll.dll path=C:\Windows\SYSTEM32\ntdll.dll
+end user32.dll path=C:\Windows\System32\user32.DLL
+end advapi32.dll absent
+end kernel.appcore.dll absent
+end combase.dll absent
+end gdi32.dll path=C:\Windows\System32\GDI32.dll
+end msvcrt.dll absent
 loadexw: end

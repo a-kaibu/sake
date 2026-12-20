@@ -86,6 +86,9 @@ static void put_file(HANDLE module) {
     char path[260];
     DWORD length, start = 0, i;
     length = GetModuleFileNameA(module, path, sizeof path);
+    path[length < sizeof path ? length : sizeof path - 1] = 0;
+    put(" path=");
+    put(path);
     for (i = 0; i < length; i++) {
         if (path[i] == '\\') {
             start = i + 1;

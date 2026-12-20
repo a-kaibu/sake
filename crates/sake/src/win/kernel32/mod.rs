@@ -7,6 +7,7 @@ pub mod atoms;
 pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;
+mod sortkey;
 pub(super) mod console;
 pub(super) mod ctype;
 pub(super) mod dostime;
@@ -102,7 +103,7 @@ impl Kernel32 {
     ///
     /// # 契約
     /// - 拒む: なし
-    /// - 後: どの表も空で、標準のハンドルは 0、並べ方は未準備
+    /// - 後: 表の DLL は初めから読み込まれている ntdll・kernel32・kernelbase だけで、他の表は空で、標準のハンドルは 0、並べ方は未準備
     /// - 変える: なし
     /// - 失敗: 何も変えない
     pub(in crate::win) fn new() -> Self {
@@ -116,7 +117,7 @@ impl Kernel32 {
             sections: BTreeMap::new(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
-            table_modules: dynamic::TableModules::new(),
+            table_modules: dynamic::resident_modules(),
             slots: slots::Slots::default(),
             fls: fls::Fls::default(),
             process_text: process::Process::default(),

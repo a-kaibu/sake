@@ -130,6 +130,37 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
     needs::module_reply(ctx, found)
 }
 
+/// UTF-16 の 0 で終わる名前を ASCII の文字列として読む (モジュールの名前)。
+///
+/// # 契約
+/// - 拒む: 260 文字を超える名前と ASCII でない名前は `api` の `Unsupported`
+/// - 後: 名前の文字列、読めなければアクセス違反の例外の答え @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va) -> Result<Result<String, Reply>, End> {
+    let at = ctx.at();
+    let mut text = String::new();
+    let mut addr = name;
+    loop {
+        if text.len() > MAX_NAME {
+            return Err(unsupported(api, Kernel32Case::NameOver260Chars));
+        }
+        let mut unit = [0u8; 2];
+        if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), addr, &mut unit).or_fault()? {
+            return Ok(Err(Reply::Raise(access_violation(at.eip, fault))));
+        }
+        let unit = u16::from_le_bytes(unit);
+        if unit == 0 {
+            return Ok(Ok(text));
+        }
+        match u8::try_from(unit).ok().filter(u8::is_ascii) {
+            Some(byte) => text.push(char::from(byte)),
+            None => return Err(unsupported(api, Kernel32Case::NonAsciiName)),
+        }
+        addr = addr.wrapping_add(2);
+    }
+}
+
 /// `GetModuleHandleA` と同じく、名前を UTF-16 で受ける。
 ///
 /// # 契約
@@ -138,31 +169,14 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Resu
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
 fn get_module_handle_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
-    let at = ctx.at();
     const API: &str = "GetModuleHandleW";
     if name == 0 {
         return Ok(Reply::Return(ctx.core().image_base));
     }
-    let mut text = String::new();
-    let mut addr = Va::new(name);
-    loop {
-        if text.len() > MAX_NAME {
-            return Err(unsupported(API, Kernel32Case::NameOver260Chars));
-        }
-        let mut unit = [0u8; 2];
-        if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), addr, &mut unit).or_fault()? {
-            return Ok(Reply::Raise(access_violation(at.eip, fault)));
-        }
-        let unit = u16::from_le_bytes(unit);
-        if unit == 0 {
-            break;
-        }
-        match u8::try_from(unit).ok().filter(u8::is_ascii) {
-            Some(byte) => text.push(char::from(byte)),
-            None => return Err(unsupported(API, Kernel32Case::NonAsciiName)),
-        }
-        addr = addr.wrapping_add(2);
-    }
+    let text = match read_wide_name(ctx, API, Va::new(name))? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
+    };
     let found = needs::module_named(ctx, API, &text)?;
     needs::module_reply(ctx, found)
 }

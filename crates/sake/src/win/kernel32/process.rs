@@ -90,16 +90,10 @@ impl Windows {
         if text.len() % 2 != 0 {
             text.push(0);
         }
-        let wide_at = |text: &mut Vec<u8>, units: &mut dyn Iterator<Item = u16>| -> Result<u32, End> {
-            let at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
-            for unit in units {
-                text.extend_from_slice(&unit.to_le_bytes());
-            }
-            text.extend_from_slice(&[0, 0]);
-            Ok(at)
-        };
-        let desktop_wide_at = wide_at(&mut text, &mut DESKTOP.iter().map(|&byte| u16::from(byte)))?;
-        let title_wide_at = wide_at(&mut text, &mut exe_path.encode_utf16())?;
+        let desktop_wide: Vec<u16> = DESKTOP.iter().map(|&byte| u16::from(byte)).collect();
+        let title_wide: Vec<u16> = exe_path.encode_utf16().collect();
+        let desktop_wide_at = append_wide(&mut text, &desktop_wide)?;
+        let title_wide_at = append_wide(&mut text, &title_wide)?;
         let len = u32::try_from(text.len()).ok().and_then(|len| align_up(len, PAGE)).ok_or(state("コマンド行の長さ"))?;
         let block = match self.system_block(env, len)? {
             Ok(block) => block,
@@ -170,6 +164,25 @@ fn get_module_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, buffer, size
         return Ok(Reply::Return(length));
     }
     ctx.fail(WinError::INSUFFICIENT_BUFFER, size)
+}
+
+/// UTF-16 の列を終わりの 0 と共にバイトの列の後ろへ足し、足した位置を返す。
+///
+/// # 契約
+/// - 拒む: 位置が 32 ビットに収まらなければ `End`
+/// - 後: 足す前の長さ (足した列の位置) @test(sake::guests modules::the_default_host_matches_windows)
+/// - 変える: text
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: UTF-16 の単位は文字の値で、u16 の全ての値をとる
+#[flux_rs::sig(fn(&mut Vec<u8>, &[u16]) -> Result<u32, End>)]
+fn append_wide(text: &mut Vec<u8>, units: &[u16]) -> Result<u32, End> {
+    let at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
+    for unit in units {
+        text.extend_from_slice(&unit.to_le_bytes());
+    }
+    text.extend_from_slice(&[0, 0]);
+    Ok(at)
 }
 
 /// 起動の情報を書く。

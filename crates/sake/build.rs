@@ -11,6 +11,8 @@
 //! (build/cp932.rs)。golden も識別のハッシュに含める。GetSystemMetrics の表 (`OUT_DIR/metrics_table.rs`) と GetDeviceCaps の表
 //! (`OUT_DIR/devcaps_table.rs`) と標準のパレット (`OUT_DIR/palette_table.rs`) と標準のオブジェクト (`OUT_DIR/stock_table.rs`) とシステムのアイコンとカーソル (`OUT_DIR/icons_table.rs`) も、Windows 実機の出力 guest/metrics.golden・guest/devcaps.golden (と guest/dibcaps.golden)・guest/palette.golden・guest/stock.golden・guest/icons.golden から作る (build/indexed.rs)。SystemParametersInfoA の表 (`OUT_DIR/spi_table.rs`) は guest/spi.golden・guest/spifirst.golden から作る (build/spi.rs)。
 //! 文字の種類と大文字・小文字の写しの表 (`OUT_DIR/ctype_table.rs`) も guest/ctype.golden と guest/casemap.golden から作る (build/ctype.rs)。
+//! Windows の DLL の export の名前の表 (`OUT_DIR/exports_table.rs`) も guest/exports.golden から作る (build/exports.rs)。
+//! ASCII の文字の並べ方の重みの表 (`OUT_DIR/sortkey_table.rs`) も guest/sortkey.golden から作る (build/sortkey.rs)。
 //! OEM と ANSI のバイトの写しの表 (`OUT_DIR/oem_table.rs`) も guest/oemchar.golden から作る (build/oem.rs)。
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
@@ -21,6 +23,8 @@
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
 
+#[path = "build/exports.rs"]
+mod exports;
 #[path = "build/fontlist.rs"]
 mod fontlist;
 #[path = "build/literal.rs"]
@@ -37,6 +41,8 @@ mod menu;
 mod mixer;
 #[path = "build/oem.rs"]
 mod oem;
+#[path = "build/sortkey.rs"]
+mod sortkey;
 #[path = "build/spi.rs"]
 mod spi;
 
@@ -84,6 +90,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let casemap = guest.join("casemap.golden");
     let table = ctype::generate(&fs::read_to_string(&ctype)?, &fs::read_to_string(&casemap)?).map_err(|error| format!("{}: {error}", ctype.display()))?;
     fs::write(out.join("ctype_table.rs"), literal::readable(&table))?;
+    let exports_golden = guest.join("exports.golden");
+    let table = exports::generate(&fs::read_to_string(&exports_golden)?).map_err(|error| format!("{}: {error}", exports_golden.display()))?;
+    fs::write(out.join("exports_table.rs"), literal::readable(&table))?;
+    let sortkey_golden = guest.join("sortkey.golden");
+    let table = sortkey::generate(&fs::read_to_string(&sortkey_golden)?).map_err(|error| format!("{}: {error}", sortkey_golden.display()))?;
+    fs::write(out.join("sortkey_table.rs"), literal::readable(&table))?;
     let oemchar = guest.join("oemchar.golden");
     let table = oem::generate(&fs::read_to_string(&oemchar)?).map_err(|error| format!("{}: {error}", oemchar.display()))?;
     fs::write(out.join("oem_table.rs"), literal::readable(&table))?;
@@ -102,7 +114,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mixer_golden = guest.join("mixer.golden");
     let table = mixer::generate(&fs::read_to_string(&mixer_golden)?).map_err(|error| format!("{}: {error}", mixer_golden.display()))?;
     fs::write(out.join("mixer_table.rs"), literal::readable(&table))?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), menu_golden.clone(), menu_rc.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden.clone(), metrics.clone(), first.clone(), devcaps.clone(), dibcaps, palette.clone(), stock.clone(), icons.clone(), ctype.clone(), casemap.clone(), oemchar.clone(), exports_golden.clone(), sortkey_golden.clone(), menu_golden.clone(), menu_rc.clone(), mixer_golden.clone(), dcstate, fontenum, fontenum_932, parameters.clone(), spifirst.clone(), guest.join("kernel32.def"), guest.join("sake.def")];
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();
@@ -147,6 +159,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed={}", ctype.display());
     println!("cargo:rerun-if-changed={}", casemap.display());
     println!("cargo:rerun-if-changed={}", oemchar.display());
+    println!("cargo:rerun-if-changed={}", exports_golden.display());
+    println!("cargo:rerun-if-changed={}", sortkey_golden.display());
     println!("cargo:rerun-if-changed={}", menu_golden.display());
     println!("cargo:rerun-if-changed={}", menu_rc.display());
     println!("cargo:rerun-if-changed={}", mixer_golden.display());
