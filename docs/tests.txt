@@ -164,7 +164,9 @@ sake-cpu::exec contract::a_decoded_step_matches_the_plain_step
 sake-cpu::exec contract::a_faulting_call_does_not_push_the_return_address
 sake-cpu::exec contract::a_faulting_store_changes_nothing
 sake-cpu::exec contract::a_gate_stops_before_running_anything_there
+sake-cpu::exec contract::a_shift_count_uses_the_low_five_bits_of_ecx
 sake-cpu::exec contract::an_instruction_longer_than_fifteen_bytes_is_refused
+sake-cpu::exec contract::an_unmasked_x87_exception_records_the_eleven_bit_opcode
 sake-cpu::exec contract::cpuid_reports_only_the_implemented_features
 sake-cpu::exec contract::division_errors_say_why_and_leave_the_state
 sake-cpu::exec contract::fetching_past_the_end_of_memory_faults_as_execute
