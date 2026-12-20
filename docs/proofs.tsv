@@ -140,3 +140,4 @@ kernel32_japanese_screen_names	20	画面の言語の表の任意の種類と、�
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え
+imm_association_changes	1	ImmAssociateContext の付け替えと既定の入力文脈の番号

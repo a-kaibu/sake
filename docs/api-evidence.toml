@@ -454,10 +454,10 @@ kani = "heap_set_information_steps"
 domain = "HeapSetInformation の種類・置き場・長さ・値からの答えの決め方 (全 u32)。ヒープのハンドルの確かめ、値の読み込みのアクセス違反は guest/sysmisc.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!OpenMutexA"]
+apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA"]
 clauses = []
 kani = "object_name_namespaces"
-domain = "イベントと mutex の名前の名前空間の扱い (長さ 0..9 の全バイト列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c の縦断試験。"
+domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/semname.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!InitializeCriticalSectionAndSpinCount"]
@@ -864,3 +864,9 @@ apis = ["user32!GetDesktopWindow", "user32!GetWindowLongA"]
 clauses = []
 kani = "user_desktop_longs"
 domain = "GetDesktopWindow のデスクトップの様式とハンドル"
+
+[[check]]
+apis = ["imm32!ImmAssociateContext", "imm32!ImmGetContext", "imm32!ImmReleaseContext"]
+clauses = []
+kani = "imm_association_changes"
+domain = "ImmAssociateContext の付け替え"

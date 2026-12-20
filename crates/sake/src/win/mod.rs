@@ -24,6 +24,7 @@ mod exports;
 pub mod pixels;
 mod mpr;
 mod ws2_32;
+mod imm32;
 pub mod shell32;
 pub mod version;
 pub mod comctl32;
@@ -308,6 +309,8 @@ pub struct Windows {
     mpr: mpr::Mpr,
     /// ws2_32 の状態 (始めた数)。
     ws2_32: ws2_32::Ws2_32,
+    /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
+    imm32: imm32::Imm32,
     /// shell32 の状態 (無い)。
     shell32: shell32::Shell32,
     /// version の状態 (無い)。
@@ -478,6 +481,7 @@ impl Windows {
             advapi32: advapi32::Advapi32::default(),
             mpr: mpr::Mpr,
             ws2_32: ws2_32::Ws2_32::default(),
+            imm32: imm32::Imm32::default(),
             shell32: shell32::Shell32,
             version: version::Version,
             comctl32: comctl32::Comctl32::default(),

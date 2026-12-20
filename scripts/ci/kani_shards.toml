@@ -67,6 +67,7 @@ proofs = [
     "sake:shell_item_kinds",
     "sake:directory_security_fields",
     "sake:user_desktop_longs",
+    "sake:imm_association_changes",
   ],
   [
     "sake:user_metric_wide_history_scope",
