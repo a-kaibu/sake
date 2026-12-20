@@ -120,6 +120,8 @@ pub(crate) enum Signed {
     Bare,
     /// 注釈に寿命 (`'static` など) を書いた。Flux の注釈の文法は寿命を読めず、構文の誤りで crate 全体を確かめられなくなる。
     Lifetime,
+    /// 関数が `a::B` と道で書いた型を、注釈が最後の名前 `B` だけで書いた (`B` が使われていなければ Flux は E0999 「cannot find type」で止まる)。
+    Unqualified,
     /// 注釈がある。
     Yes,
     /// 注釈の引数の数 (前) が関数の引数の数 (後) と違う (組の引数は組の型一つで書く)。Flux は E0999 で止まる。
@@ -132,6 +134,9 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
         let written = attr.meta.require_list().map_or_default(|list| list.tokens.to_string());
         if written.contains('\'') {
             return Signed::Lifetime;
+        }
+        if unqualified(sig, &written) {
+            return Signed::Unqualified;
         }
     }
     let types = quote::ToTokens::to_token_stream(sig).to_string();
@@ -153,6 +158,46 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
     }
     let refines = aliased || written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
     if integer && !refines && !explains_bare(attrs) { Signed::Bare } else { Signed::Yes }
+}
+
+/// 関数の型の道 (`kome :: Instant` を `kome::Instant` に詰めたもの) を集める。
+#[derive(Default)]
+struct TypePaths(BTreeSet<String>);
+
+impl<'ast> Visit<'ast> for TypePaths {
+    fn visit_path(&mut self, node: &'ast syn::Path) {
+        let spelled = node.segments.iter().map(|segment| segment.ident.to_string()).collect::<Vec<_>>().join("::");
+        self.0.insert(spelled);
+        syn::visit::visit_path(self, node);
+    }
+}
+
+/// 関数が二つ以上の名前の道 (`kome::Instant`) でしか書かない型を、注釈が道の前を落として最後の名前だけで書いたか。
+fn unqualified(sig: &syn::Signature, written: &str) -> bool {
+    let mut paths = TypePaths::default();
+    paths.visit_signature(sig);
+    let compact = written.replace(' ', "");
+    let mut words = Vec::new();
+    let mut start = None;
+    for (at, c) in compact.char_indices().chain([(compact.len(), ' ')]) {
+        let part = c.is_ascii_alphanumeric() || c == '_';
+        match (part, start) {
+            (true, None) => start = Some(at),
+            (false, Some(from)) => {
+                let after_path = compact.get(..from).is_some_and(|before| before.ends_with("::"));
+                let followed_by_path = compact.get(at..).is_some_and(|rest| rest.starts_with("::"));
+                if !after_path && !followed_by_path {
+                    words.push(compact.get(from..at).unwrap_or_default().to_owned());
+                }
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    words.iter().any(|word| {
+        let tail = format!("::{word}");
+        !paths.0.contains(word) && paths.0.iter().any(|path| path.ends_with(&tail))
+    })
 }
 
 /// 注釈の中身 (`fn(a, (b, c)) -> d` か `fn[n: int](..)` の字句の列) の、最初の深さ 0 の括弧の中の引数の数。
@@ -419,6 +464,10 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
                 report.add(path, *line, format!("`{name}` の篩型の注釈が整数を何も絞らない (値の範囲・関係を {{v: ..}} や requires で書くか、どの値もありうるなら文書に「{BARE_REASON} 理由」の行を書く)"));
                 continue;
             }
+            Signed::Unqualified => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈が、関数が道 (`kome::Instant` など) で書いた型を最後の名前だけで書いた (Flux は E0999 「cannot find type」で止まる。関数と同じ道で書く)"));
+                continue;
+            }
             Signed::Lifetime => {
                 report.add(path, *line, format!("`{name}` の篩型の注釈に寿命 ('static など) がある (Flux は読めず構文の誤りになる。`&[u8]` のように寿命を書かない)"));
                 continue;
@@ -487,8 +536,13 @@ fn tuple_spread(repo: &mut Repo) {
     repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn(u32, u32, u32) -> u32)]\npub const fn added_with_spread_pair(a: u32, (b, _c): (u32, u32)) -> u32 {\n    a ^ b\n}\n");
 }
 
+/// 自己試験: 関数が道で書いた型を、注釈が最後の名前だけで書く。
+fn unqualified_type(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn(Duration) -> u64)]\npub const fn added_with_unqualified_type(a: core::time::Duration) -> u64 {\n    a.as_secs()\n}\n");
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 8] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread];
+pub(crate) const BREAKS: [fn(&mut Repo); 9] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread, unqualified_type];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
@@ -524,11 +578,17 @@ fn bare(a: u8) -> u8 { a }
 fn explained(a: u8) -> u8 { a }
 #[flux_rs::sig(fn(RegBits) -> u8)]
 fn aliased(index: RegBits) -> u8 { index }
+/// 篩型で絞らない: 時刻のまま。
+#[flux_rs::spec(fn(Instant) -> u64)]
+fn short(now: kome::Instant) -> u64 { 0 }
+/// 篩型で絞らない: 時刻のまま。
+#[flux_rs::spec(fn(kome::Instant) -> u64)]
+fn spelled(now: kome::Instant) -> u64 { 0 }
 ").unwrap();
         let mut functions = Functions::default();
         functions.aliases.insert("RegBits".to_owned());
         functions.visit_file(&file);
         let names: Vec<(&str, Signed)> = functions.found.iter().map(|(name, _, signed)| (name.as_str(), *signed)).collect();
-        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes)]);
+        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes), ("short", Signed::Unqualified), ("spelled", Signed::Yes)]);
     }
 }
