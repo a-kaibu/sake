@@ -33,7 +33,8 @@ fn mismatch(bytes: &[u8], eip: u32) -> Option<String> {
         Err(DecodeError::Invalid) => {
             let opcode = bytes.iter().find(|byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x64 | 0x65 | 0x66 | 0x67 | 0xF0 | 0xF2 | 0xF3));
             let x87 = opcode.is_some_and(|byte| (0xD8..=0xDF).contains(byte));
-            error == DecoderError::InvalidInstruction || (x87 && error == DecoderError::NoMoreBytes)
+            error == DecoderError::InvalidInstruction
+                || (error == DecoderError::NoMoreBytes && (x87 || rejects_completed_mmx_memory_shift(bytes, eip)))
         }
         // 続きを求める答えは途中の答えで、続きを足した列の答えを他の場合が確かめる。ここでは、
         // iced-x86 がその列から一つの命令を読み切らないことだけを確かめる (定義されていないと
@@ -42,6 +43,34 @@ fn mismatch(bytes: &[u8], eip: u32) -> Option<String> {
         Err(DecodeError::Unsupported) => true,
     };
     (!agrees).then(|| format!("{bytes:02x?}: sake-cpu {ours:?}, iced-x86 {error:?} {:?} (長さ {})", theirs.code(), theirs.len()))
+}
+
+/// MMX の即値シフト (0F 71..73) にメモリ宛先はない。iced-x86 は即値まで
+/// 求めることがあるので、短い列では補った形も明示的に拒否することを確かめる。
+fn rejects_completed_mmx_memory_shift(bytes: &[u8], eip: u32) -> bool {
+    if bytes.len() >= 15 || !matches!(bytes, [0x0F, 0x71..=0x73, modrm, ..] if modrm & 0xC0 != 0xC0) {
+        return false;
+    }
+    let mut completed = [0; 15];
+    completed[..bytes.len()].copy_from_slice(bytes);
+    let mut decoder = Decoder::with_ip(32, &completed, u64::from(eip), DecoderOptions::NONE);
+    let _ = decoder.decode();
+    decoder.last_error() == DecoderError::InvalidInstruction && matches!(decode(&completed, eip), Err(DecodeError::Invalid))
+}
+
+#[test]
+fn truncated_mmx_immediate_shift_rejects_memory_but_not_register() {
+    let no_immediate = [0x0F, 0x71, 0x10];
+    let complete_memory = [0x0F, 0x71, 0x10, 0];
+    let complete_register = [0x0F, 0x71, 0xD0, 0];
+    assert!(matches!(decode(&no_immediate, 0), Err(DecodeError::Invalid)));
+    assert!(rejects_completed_mmx_memory_shift(&no_immediate, 0));
+    assert!(mismatch(&no_immediate, 0).is_none());
+    assert!(matches!(decode(&complete_memory, 0), Err(DecodeError::Invalid)));
+    assert!(mismatch(&complete_memory, 0).is_none());
+    assert!(!rejects_completed_mmx_memory_shift(&complete_register[..3], 0));
+    assert!(decode(&complete_register, 0).is_ok());
+    assert!(mismatch(&complete_register, 0).is_none());
 }
 
 /// 食い違いを、食い違い方 (バイト列を除いた部分) ごとに一つずつ見せる。
