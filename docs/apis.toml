@@ -1032,8 +1032,8 @@ verified = ["findfile.golden: close, close.error, list.close, list.close.again, 
 module = "kernel32"
 name = "FindFirstFileA"
 contract = "名前の最後の部分を DOS の型紙 (`*.*` は `*`、`?` は DOS_QM、`?`・`*` の前の `.` は DOS_DOT、`.` の前の `*` は DOS_STAR) で、根でないディレクトリは `.`・`..` を先に、後は NTFS の名前の順 (大文字にして比べる) で探す。見つかれば WIN32_FIND_DATAA (ファイルは FILE_ATTRIBUTE_ARCHIVE、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、時刻は三つとも今、長さ、0 の予約、置かれた綴りの名前、空の 8.3 の名前) を書いて検索のハンドルを返し、最後のエラーは変えない。合うものが無ければ ERROR_FILE_NOT_FOUND、無いディレクトリと空の名前は ERROR_PATH_NOT_FOUND、区切りで終わる名前は ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE、何も書かない。"
-unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameNonAsciiIn1252", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::PatternMatchesRootDots", "Kernel32Case::NameNotAnsi", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
-verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry, five.entry, dotted.entry, none"]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameNonAsciiIn1252", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::NameNotAnsi", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
+verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry, five.entry, dotted.entry, none", "rootfind.golden: dot_star.dots, star.dots, drive_star.dots, slash_star.dots, windows_star.dots"]
 
 [[api]]
 module = "kernel32"
@@ -4894,7 +4894,7 @@ module = "user32"
 name = "RegisterWindowMessageA"
 contract = "0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返す (最後のエラーは変えない)。空の名前は最後のエラーを変えずに 0。番号はクラスのアトムと同じ user32 の表から取る。"
 unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
-verified = ["atoms.golden: message.high, message.error, message.is_global, message.again, message.empty"]
+verified = ["atoms.golden: message.high, message.error, message.is_global, message.again, message.empty", "oncereg.golden: register"]
 
 [[api]]
 module = "user32"
@@ -5488,7 +5488,7 @@ module = "user32"
 name = "SystemParametersInfoA"
 contract = "読む操作だけ。単純な操作 (0x01 から 0x2012 の測った 71 個と無い操作 0x7FFF) の答え・最後のエラー・書く値と、NONCLIENTMETRICSA (cbSize 344 と 340、uiParam は見ない。cbSize 0・100 と NULL は何も書かず最後のエラーを変えずに FALSE)、ICONTITLELOGFONT (uiParam 0 と 60)、ICONMETRICSA・MINIMIZEDMETRICS・ANIMATIONINFO の中身は guest/spi.golden から build.rs が作る表の通り。プロセスで最初の呼び出し (前に呼んだ user32 の関数が吉里吉里2 と同じ前置き GetKeyboardType・LoadStringA・GetSystemMetrics・GetDC・ReleaseDC・LoadIconA だけのとき) と最初の SPI_GETNONCLIENTMETRICS (前に呼んだ user32 の関数がそれらと LoadCursorA・GetKeyboardLayout・EnumDisplayMonitors だけのとき) は最後のエラーを 0 にする。SPI_GETWHEELSCROLLLINES は uiParam 4 も同じ、NULL は ERROR_NOACCESS、fWinIni 3 は同じ値を書いて最後のエラーを変えずに FALSE。"
 unsupported = ["User32Case::UnreadableStructOut", "User32Case::UnmeasuredStructParam", "User32Case::UnmeasuredMetricsSize", "User32Case::UnmeasuredStructCall", "User32Case::UnmeasuredAction", "User32Case::UnmeasuredUiParam", "User32Case::UnmeasuredNullOut", "User32Case::UnmeasuredWinIni", "User32Case::NonzeroWinIniOnFailure", "User32Case::FirstCallUnmeasuredAction", "User32Case::FirstCallAfterUnmeasured", "User32Case::FirstNonClientMetricsAfterUnmeasured", "User32Case::UnwritableOut"]
-verified = ["spi.golden: first.0x00000068, get.0x00000001, get.0x00000012, get.0x00000030, get.0x0000005c, get.0x00000068, get.0x00000078, get.0x00002012, null.0x00000068, param.0x00000068, nonclient.344.0x00000029, nonclient.340.0x00000029, nonclient.344.again.0x00000029, nonclient.param100.0x00000029, nonclient.size100.0x00000029, nonclient.param0.0x00000029, nonclient.size0.0x00000029, nonclient.null.0x00000029, iconfont.60.0x0000001f, iconfont.0.0x0000001f, iconmetrics.0x0000002d, minimized.0x0000002b, animation.0x00000048, flags.0x00000068, unknown.0x00007fff", "spikrkr.golden: first.0x68, iconfont.60, nonclient.param0.340, nonclient.again"]
+verified = ["spi.golden: first.0x00000068, get.0x00000001, get.0x00000012, get.0x00000030, get.0x0000005c, get.0x00000068, get.0x00000078, get.0x00002012, null.0x00000068, param.0x00000068, nonclient.344.0x00000029, nonclient.340.0x00000029, nonclient.344.again.0x00000029, nonclient.param100.0x00000029, nonclient.size100.0x00000029, nonclient.param0.0x00000029, nonclient.size0.0x00000029, nonclient.null.0x00000029, iconfont.60.0x0000001f, iconfont.0.0x0000001f, iconmetrics.0x0000002d, minimized.0x0000002b, animation.0x00000048, flags.0x00000068, unknown.0x00007fff", "spikrkr.golden: first.0x68, iconfont.60, nonclient.param0.340, nonclient.again", "spiwork.golden: spi, spi.error"]
 
 [[api]]
 module = "kernel32"

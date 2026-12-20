@@ -119,8 +119,8 @@ fn write_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, out: u32, fou
 /// 探すディレクトリの中で型紙に合うもの (根でなければ `.`・`..` を先に、後は NTFS の名前の順)。
 ///
 /// # 契約
-/// - 拒む: 名前の誤りは `Fail`。根のディレクトリの `.`・`..` に合う型紙、ファイルの中を探す道筋、ANSI にできない名前は `Unsupported`。記憶域の他の失敗は `End::Host`
-/// - 後: 合うものの並び (空もある)。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::guests findfile::the_default_host_matches_windows)
+/// - 拒む: 名前の誤りは `Fail`。ファイルの中を探す道筋、ANSI にできない名前は `Unsupported`。記憶域の他の失敗は `End::Host`
+/// - 後: 合うものの並び (空もある。根のディレクトリには `.`・`..` が無い @test(sake::guests rootfind::the_default_host_matches_windows))。無いディレクトリは ERROR_PATH_NOT_FOUND の `Err(Ok(..))` @test(sake::guests findfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中か記憶域で止まる
 ///
@@ -146,10 +146,9 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
     };
     listed.sort_by_cached_key(|entry| ntfs_order(&entry.name));
     let dots = [".", ".."].map(|dot| (dot.to_owned(), ListedKind::Directory));
+    // 根のディレクトリには `.` と `..` が無い (Windows 実機 guest/rootfind.golden: `.\*.*`・`*.*`・`C:\*.*`・`\*.*`
+    // のどれも、C:\Windows\*.* と違って一つも返さない)。
     let root = wanted.dir.parts().is_empty();
-    if root && dots.iter().any(|(dot, _)| matches(&wanted.pattern, dot)) {
-        return Err(unsupported(API, Kernel32Case::PatternMatchesRootDots));
-    }
     let mut found = Vec::new();
     let mut all = Vec::with_capacity(listed.len().saturating_add(2));
     if !root {
