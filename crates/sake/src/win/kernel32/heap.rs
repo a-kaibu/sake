@@ -429,13 +429,11 @@ const fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply
 /// - 失敗: 変えうる ctx — 領域を足す途中で止まる
 fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (u32, u32, u32)) -> Result<Reply, End> {
     let which = check(ctx, "HeapAlloc", heap, flags)?;
-    match alloc_in(ctx, which, size, flags & HEAP_ZERO_MEMORY != 0)? {
-        Some(start) => Ok(Reply::Return(start)),
-        None => {
-            refuse_raising(ctx, "HeapAlloc", which)?;
-            ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0)
-        }
+    if let Some(start) = alloc_in(ctx, which, size, flags & HEAP_ZERO_MEMORY != 0)? {
+        return Ok(Reply::Return(start));
     }
+    refuse_raising(ctx, "HeapAlloc", which)?;
+    ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0)
 }
 
 /// # 契約
@@ -450,13 +448,11 @@ fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (u
     if size_in(ctx, which, block).is_none() {
         return Err(unsupported(API, Kernel32Case::NotThisHeapBlock));
     }
-    match resize_in(ctx, which, block, size, flags & HEAP_ZERO_MEMORY != 0, true)? {
-        Some(target) => Ok(Reply::Return(target)),
-        None => {
-            refuse_raising(ctx, API, which)?;
-            ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0)
-        }
+    if let Some(target) = resize_in(ctx, which, block, size, flags & HEAP_ZERO_MEMORY != 0, true)? {
+        return Ok(Reply::Return(target));
     }
+    refuse_raising(ctx, API, which)?;
+    ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0)
 }
 
 /// # 契約

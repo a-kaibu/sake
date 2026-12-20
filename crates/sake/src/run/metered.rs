@@ -183,8 +183,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
                 Err(error) => return (Err(error), broken, fault),
             };
             total = total.saturating_add(ran.steps);
-            if let Some(last) = &mut self.observed.last_sample {
-                last.since = last.since.saturating_add(ran.steps);
+            if let Some(last) = self.observed.last_sample.take() {
+                self.observed.last_sample = Some(super::observe::LastSample { since: last.since.saturating_add(ran.steps), ..last });
             }
             let more = broken.is_none() && matches!(ran.exit, Exit::Budget) && ran.steps >= chunk && total < budget;
             if !more {

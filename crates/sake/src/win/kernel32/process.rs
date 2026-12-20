@@ -26,8 +26,9 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 /// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 10] = [
     api!(Kernel32, "GetCommandLineA", get_command_line_a),
+    api!(Kernel32, "IsDebuggerPresent", is_debugger_present),
     api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
     api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
     api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
@@ -91,9 +92,10 @@ impl Windows {
         }
         let wide_at = |text: &mut Vec<u8>, units: &mut dyn Iterator<Item = u16>| -> Result<u32, End> {
             let at = u32::try_from(text.len()).map_err(|_| state("コマンド行の長さ"))?;
-            for unit in units.chain(core::iter::once(0)) {
+            for unit in units {
                 text.extend_from_slice(&unit.to_le_bytes());
             }
+            text.extend_from_slice(&[0, 0]);
             Ok(at)
         };
         let desktop_wide_at = wide_at(&mut text, &mut DESKTOP.iter().map(|&byte| u16::from(byte)))?;
@@ -240,6 +242,17 @@ pub(super) fn write_record(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, bytes: &[u
     if let Err(reply) = abi::write_bytes(ctx.process(), ctx.env(), info, bytes).or_raise(at)? {
         return Ok(reply);
     }
+    Ok(Reply::Return(0))
+}
+
+/// `IsDebuggerPresent`: sake のプロセスにはデバッガが付かない。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: FALSE (最後のエラーは変えない) @test(sake::guests trialmisc::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+const fn is_debugger_present(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(0))
 }
 

@@ -38,6 +38,14 @@
 //!   `forcing.flat_map(|e| e.operands()).chain(..)`、または一つの行で `.filter(|..| ..).flat_map(|..| ..)`):
 //!   flux-infer の projections.rs が「impossible case reached」で止まった (最適化の段の局所変数に置く値、tier.rs)。
 //!   for 文と if で書く。
+//! - 閉包の filter の行のすぐ次の行に閉包の filter_map を続ける (`.filter(|loaded| ..)` と次の行の
+//!   `.filter_map(|loaded| loaded.entry.map(..))`): flux-infer の projections.rs が「impossible case reached」で
+//!   止まった (DLL の入口の通知、modules.rs)。for 文と if で集める。
+//! - trait object の繰り返しに `iter::once` を chain で続ける (`units.chain(core::iter::once(0))`): flux-infer の
+//!   infer.rs が篩の有無の違う二つの `Item` の型の比較で止まった (UTF-16 の名前を置く、process.rs)。
+//!   繰り返しの後に終わりの値を別に書く。
+//! - 二段の欄の `Option` を `if let Some(x) = &mut self.a.b` で借りて書く: Flux が「error jumping to join point」で
+//!   止まった (標本の後の命令の数、run/metered.rs)。`take()` で取り出して置き直す。
 
 mod guards;
 
@@ -135,6 +143,33 @@ fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
     found
 }
 
+/// 閉包の filter の行のすぐ次の行が閉包の filter_map の行である位置。
+///
+/// # 契約
+/// - 後: filter_map の行の位置 (0 から) の並び
+fn filter_then_filter_map(lines: &[&str]) -> Vec<usize> {
+    let mut found = Vec::new();
+    for (at, pair) in lines.windows(2).enumerate() {
+        let (Some(first), Some(second)) = (pair.first(), pair.get(1)) else { continue };
+        if first.trim_start().starts_with(".filter(|") && second.trim_start().starts_with(".filter_map(|") {
+            found.push(at.saturating_add(1));
+        }
+    }
+    found
+}
+
+/// 二段の欄の `Option` を可変で借りる `if let` の行 (`if let Some(last) = &mut self.observed.last_sample {`)。
+///
+/// # 契約
+/// - 後: 字下げの後に「if let Some(名前) = &mut self.」で始まり、その後に `.` を一つ以上含み「 {」で終わる行か
+fn nested_field_borrow(line: &str) -> bool {
+    let body = line.trim_start();
+    let Some(rest) = body.strip_prefix("if let Some(") else { return false };
+    let Some((name, path)) = rest.split_once(") = &mut self.") else { return false };
+    let Some(path) = path.strip_suffix(" {") else { return false };
+    !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_') && path.contains('.') && path.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'.')
+}
+
 /// 製品のクレートに、Flux が止まる書き方が無い。
 pub fn flux_ice(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", ".rs") {
@@ -148,7 +183,16 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         for at in filtered_flat_maps(&lines) {
             report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
         }
+        for at in filter_then_filter_map(&lines) {
+            report.add(path, at.saturating_add(1), "閉包の filter の次の行に閉包の filter_map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
+        }
         for (at, line) in lines.iter().enumerate() {
+            if line.split_once(".chain(").is_some_and(|(_, rest)| rest.trim_start_matches("core::").trim_start_matches("std::").starts_with("iter::once(")) {
+                report.add(path, at.saturating_add(1), "繰り返しに iter::once を chain で続けると Flux が ICE で止まる (篩の違う Item の比較。終わりの値は繰り返しの後に別に書く)");
+            }
+            if nested_field_borrow(line) {
+                report.add(path, at.saturating_add(1), "二段の欄の Option を `if let Some(x) = &mut self.a.b` で借りると Flux が止まる (error jumping to join point。take() で取り出して置き直す)");
+            }
             if nested_tuple_loop(&lines, at) {
                 report.add(path, at.saturating_add(1), "match の腕で、組を並べた配列を回す for 文に for 文を入れ子にすると Flux が ICE で止まる (内側を関数に分けて二度呼ぶ)");
             }
@@ -296,8 +340,29 @@ fn nested_tuples(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: DLL の入口の通知を、filter と次の行の filter_map で集める。
+fn filter_lines(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/modules.rs", |text| {
+        format!("{text}\nfn broken(rows: &[Option<u32>]) -> Vec<u32> {{\n    rows.iter()\n        {}row| row.is_some())\n        {}row| *row)\n        .collect()\n}}\n", ".filter(|", ".filter_map(|")
+    });
+}
+
+/// 自己試験: UTF-16 の名前の後に終わりの 0 を chain で続ける。
+fn chained_once(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/process.rs", |text| {
+        format!("{text}\nfn broken(units: &mut dyn Iterator<Item = u16>) -> usize {{ units{}0)).count() }}\n", ".chain(core::iter::once(")
+    });
+}
+
+/// 自己試験: 標本の後の命令の数を、二段の欄の借りで足す。
+fn borrowed_nested(repo: &mut Repo) {
+    repo.edit("crates/sake/src/run/metered.rs", |text| {
+        text.replacen("            if let Some(last) = self.observed.last_sample.take() {", &["            if let Some(last) = &mut self", ".observed.last_sample {"].concat(), 1)
+    });
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 18] = [lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, guards::field, guards::variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 21] = [filter_lines, chained_once, borrowed_nested, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, guards::field, guards::variants];
 
 /// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
 fn lifetime_in_sig(repo: &mut Repo) {
@@ -313,7 +378,7 @@ fn rest_binding(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、篩型の注釈の参照に寿命を書く) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、篩型の注釈の参照に寿命を書く、filter の次の行に filter_map を続ける、繰り返しに iter::once を chain で続ける、二段の欄の Option を &mut で借りる) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

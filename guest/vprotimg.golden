@@ -1,0 +1,41 @@
+vprotimg: start
+text.before.query ret=0x0000001c base=0x00001000 size=0x00001000 state=0x00001000 protect=0x00000020 allocation_protect=0x00000080
+text.rwx returned=0x00000001 error=0x000004d2 old=0x00000020
+text.rwx.query ret=0x0000001c base=0x00001000 size=0x00001000 state=0x00001000 protect=0x00000080 allocation_protect=0x00000080
+text.exec_writecopy returned=0x00000001 error=0x000004d2 old=0x00000080
+text.exec_writecopy.query ret=0x0000001c base=0x00001000 size=0x00001000 state=0x00001000 protect=0x00000080 allocation_protect=0x00000080
+text.back returned=0x00000001 error=0x000004d2 old=0x00000080
+text.back.query ret=0x0000001c base=0x00001000 size=0x00001000 state=0x00001000 protect=0x00000020 allocation_protect=0x00000080
+header.before.query ret=0x0000001c base=0x00000000 size=0x00001000 state=0x00001000 protect=0x00000002 allocation_protect=0x00000080
+header.rw returned=0x00000001 error=0x000004d2 old=0x00000002
+header.rw.query ret=0x0000001c base=0x00000000 size=0x00001000 state=0x00001000 protect=0x00000008 allocation_protect=0x00000080
+header.back returned=0x00000001 error=0x000004d2 old=0x00000008
+header.back.query ret=0x0000001c base=0x00000000 size=0x00001000 state=0x00001000 protect=0x00000002 allocation_protect=0x00000080
+data.before.query ret=0x0000001c base=0x00003000 size=0x00004000 state=0x00001000 protect=0x00000008 allocation_protect=0x00000080
+data.rw returned=0x00000001 error=0x000004d2 old=0x00000008
+data.rw.query ret=0x0000001c base=0x00003000 size=0x00004000 state=0x00001000 protect=0x00000008 allocation_protect=0x00000080
+data.ro returned=0x00000001 error=0x000004d2 old=0x00000008
+data.ro.query ret=0x0000001c base=0x00003000 size=0x00001000 state=0x00001000 protect=0x00000002 allocation_protect=0x00000080
+data.writecopy returned=0x00000001 error=0x000004d2 old=0x00000002
+data.writecopy.query ret=0x0000001c base=0x00003000 size=0x00004000 state=0x00001000 protect=0x00000008 allocation_protect=0x00000080
+data.written.query ret=0x0000001c base=0x00003000 size=0x00001000 state=0x00001000 protect=0x00000004 allocation_protect=0x00000080
+data.after_write returned=0x00000001 error=0x000004d2 old=0x00000004
+data.after_write.query ret=0x0000001c base=0x00003000 size=0x00001000 state=0x00001000 protect=0x00000004 allocation_protect=0x00000080
+data.two_pages returned=0x00000001 error=0x000004d2 old=0x00000008
+data.two_pages.query ret=0x0000001c base=0x00004000 size=0x00002000 state=0x00001000 protect=0x00000080 allocation_protect=0x00000080
+data.two_pages_next.query ret=0x0000001c base=0x00006000 size=0x00001000 state=0x00001000 protect=0x00000008 allocation_protect=0x00000080
+span.text_to_header returned=0x00000001 error=0x000004d2 old=0x00000002
+span.header.query ret=0x0000001c base=0x00000000 size=0x00002000 state=0x00001000 protect=0x00000080 allocation_protect=0x00000080
+span.text.query ret=0x0000001c base=0x00001000 size=0x00001000 state=0x00001000 protect=0x00000080 allocation_protect=0x00000080
+span.restore_header returned=0x00000001 error=0x000004d2 old=0x00000080
+span.restore_text returned=0x00000001 error=0x000004d2 old=0x00000080
+bad.zero_size returned=0x00000000 error=0x00000057 old=0x00000000
+bad.flags returned=0x00000000 error=0x00000057 old=0x00000000
+bad.beyond returned=0x00000000 error=0x000001e7 old=0x00000001
+bad.null_old returned=0x00000000 error=0x000003e6
+bad.null_old_zero_size returned=0x00000000 error=0x000003e6
+bad.null_old_flags returned=0x00000000 error=0x000003e6
+bad.null_old_beyond returned=0x00000000 error=0x000003e6
+bad.null_old_change returned=0x00000000 error=0x000003e6
+bad.null_old_change.query ret=0x0000001c base=0x00005000 size=0x00001000 state=0x00001000 protect=0x00000080 allocation_protect=0x00000080
+vprotimg: end

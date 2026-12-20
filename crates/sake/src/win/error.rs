@@ -59,6 +59,8 @@ impl WinError {
     pub const OPERATION_ABORTED: WinError = WinError(995);
     /// ERROR_NOACCESS
     pub const NOACCESS: WinError = WinError(998);
+    /// ERROR_NOT_A_REPARSE_POINT
+    pub const NOT_A_REPARSE_POINT: WinError = WinError(4390);
     /// ERROR_INVALID_FLAGS
     pub const INVALID_FLAGS: WinError = WinError(1004);
     /// ERROR_NO_UNICODE_TRANSLATION

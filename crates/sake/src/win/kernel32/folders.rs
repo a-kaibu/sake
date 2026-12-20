@@ -20,7 +20,7 @@ use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 11] = [
+pub static APIS: [Api; 12] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
@@ -32,6 +32,7 @@ pub static APIS: [Api; 11] = [
     api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
     api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
     api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
+    api!(Kernel32, "GetDriveTypeA", get_drive_type_a),
 ];
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
@@ -417,6 +418,64 @@ fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
     write_system_name(ctx, "GetWindowsDirectoryA", &[WINDOWS], Out { buffer, size })
+}
+
+/// DRIVE_NO_ROOT_DIR (根でない、または無いドライブ)。
+const DRIVE_NO_ROOT_DIR: u32 = 1;
+/// DRIVE_FIXED (sake の C: は固定のドライブ)。
+const DRIVE_FIXED: u32 = 3;
+
+/// ドライブの種類を答える。sake の機械のドライブは C: だけで、固定のドライブ。Windows 実機で測った答え
+/// (guest/trialmisc.golden の drive.*): NULL・`\`・`C:`・`C:\`・`C:/`・`\\?\C:\` は DRIVE_FIXED、空の名前と
+/// 無いドライブの根は DRIVE_NO_ROOT_DIR。区切りで終わる在るディレクトリは DRIVE_FIXED で最後のエラーを
+/// ERROR_NOT_A_REPARSE_POINT にし、区切りで終わらない在るディレクトリは DRIVE_NO_ROOT_DIR。
+///
+/// # 契約
+/// - 拒む: 名前が読めなければ例外。無いドライブの根でないパス、在るディレクトリでも根でもないパス、他の形 (相対・UNC) は `Unsupported`
+/// - 後: 上の答え。ERROR_NOT_A_REPARSE_POINT の他は最後のエラーを変えない @test(sake::guests trialmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
+fn get_drive_type_a(ctx: &mut Ctx<'_, '_, Kernel32>, (root,): (Va,)) -> Result<Reply, End> {
+    const API: &str = "GetDriveTypeA";
+    let at = ctx.at();
+    if root.get() == 0 {
+        return Ok(Reply::Return(DRIVE_FIXED));
+    }
+    let text = match read_name(ctx.process(), ctx.env(), at, API, root.get())? {
+        Ok(text) => text,
+        Err(reply) => return Ok(reply),
+    };
+    let separator = |byte: &u8| *byte == b'\\' || *byte == b'/';
+    let text = text.strip_prefix(b"\\\\?\\").map_or(text.clone(), <[u8]>::to_vec);
+    let drive = match (text.first(), text.get(1)) {
+        (Some(letter), Some(b':')) if letter.is_ascii_alphabetic() => Some(*letter),
+        _ => None,
+    };
+    let tail = text.get(2..).unwrap_or_default();
+    match (text.as_slice(), drive) {
+        ([], _) => Ok(Reply::Return(DRIVE_NO_ROOT_DIR)),
+        ([only], None) if separator(only) => Ok(Reply::Return(DRIVE_FIXED)),
+        (_, Some(letter)) if tail.is_empty() || (tail.len() == 1 && tail.first().is_some_and(separator)) => {
+            Ok(Reply::Return(if letter.eq_ignore_ascii_case(&b'C') { DRIVE_FIXED } else { DRIVE_NO_ROOT_DIR }))
+        }
+        (_, Some(letter)) if letter.eq_ignore_ascii_case(&b'C') && tail.first().is_some_and(separator) => {
+            let path = match resolve(&text, ctx.core().code_page, &ctx.dll().current_dir) {
+                Ok(path) => path,
+                Err(PathError::Guest(_) | PathError::Unsupported(_)) => return Err(unsupported(API, Kernel32Case::DriveTypeUnmeasuredPath)),
+            };
+            match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
+                Err(StorageError::IsDirectory) if text.last().is_some_and(separator) => ctx.fail(WinError::NOT_A_REPARSE_POINT, DRIVE_FIXED),
+                Err(StorageError::IsDirectory) => Ok(Reply::Return(DRIVE_NO_ROOT_DIR)),
+                Ok(opened) => {
+                    ctx.env().host.close(opened.file);
+                    Err(unsupported(API, Kernel32Case::DriveTypeUnmeasuredPath))
+                }
+                Err(StorageError::NotFound | StorageError::PathNotFound) => Err(unsupported(API, Kernel32Case::DriveTypeUnmeasuredPath)),
+                Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
+            }
+        }
+        _ => Err(unsupported(API, Kernel32Case::DriveTypeUnmeasuredPath)),
+    }
 }
 
 /// システムのディレクトリの名前を読む。

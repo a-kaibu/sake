@@ -292,13 +292,14 @@ impl Windows {
             TlsReason::ThreadAttach | TlsReason::ThreadDetach => 0,
         };
         let thread = matches!(reason, TlsReason::ThreadAttach | TlsReason::ThreadDetach);
-        let dlls: Vec<(u32, u32, u32)> = self
-            .core
-            .modules
-            .iter()
-            .filter(|loaded| !thread || loaded.thread_calls)
-            .filter_map(|loaded| loaded.entry.map(|entry| (entry, loaded.base, reserved)))
-            .collect();
+        let mut dlls: Vec<(u32, u32, u32)> = Vec::new();
+        for loaded in &self.core.modules {
+            if let Some(entry) = loaded.entry
+                && (!thread || loaded.thread_calls)
+            {
+                dlls.push((entry, loaded.base, reserved));
+            }
+        }
         let tls: Vec<(u32, u32, u32)> = match self.core.tls {
             Some(dir) => self.tls_callbacks(env, dir)?.into_iter().map(|callback| (callback, self.core.image_base, 0)).collect(),
             None => Vec::new(),

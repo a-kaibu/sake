@@ -190,6 +190,7 @@ cases! {
         PopupDefaultPosition = "ポップアップの CW_USEDEFAULT の位置",
         PopupWithMenu = "メニューつきのポップアップ",
         PositionOutOfRange = "範囲の外の位置",
+        PrintfUnmeasuredFormat = "wsprintfA の測っていない書式",
         PropertyAtomZero = "MAKEINTATOM(0) のプロパティ",
         QueueStatusFilter = "PM_QS_* の指定",
         RemovePropOtherNameForm = "付けたときと違う形の名前で外すプロパティ",

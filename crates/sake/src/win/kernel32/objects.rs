@@ -63,8 +63,8 @@ impl Name {
 /// `api` の名前の引数 `name` を読む。
 ///
 /// # 契約
-/// - 拒む: 読めない名前、MAX_PATH を超える名前、バックスラッシュを含む名前 (名前空間) は `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: NULL・空・名前 @test(sake::guests namedmutex::the_default_host_matches_windows)
+/// - 拒む: 読めない名前、MAX_PATH を超える名前、[`namespaced`] の拒む名前は `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: NULL・空・名前 (名前空間の印は [`namespaced`] の鍵にする) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
 pub(in crate::win) fn read_name(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, name: u32) -> Result<Name, End> {
@@ -72,10 +72,36 @@ pub(in crate::win) fn read_name(process: kome::ProcessId, env: &mut Env<'_>, api
         return Ok(Name::Null);
     }
     let text = abi::read_name(process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, Kernel32Case::NameOverMaxPath)).or_unsupported(api, Kernel32Case::UnreadableName)?;
-    if text.contains(&b'\\') {
+    Ok(if text.is_empty() { Name::Empty } else { Name::Text(ObjectName(namespaced(api, text)?)) })
+}
+
+/// セッションの名前空間の印 (名前の無い印と同じ所)。
+const LOCAL: &[u8] = b"Local\\";
+///全体の名前空間の印。
+const GLOBAL: &[u8] = b"Global\\";
+
+/// 名前の表の鍵。`Local\` の名前は印の無い名前と同じオブジェクトを指し、`Global\` の名前は別の (全体の)
+/// 名前空間のオブジェクトを指す (guest/trialmisc.golden の mutex.*)。全体の名前は印を付けたまま鍵にする
+/// (印の無い名前はバックスラッシュを含まないので重ならない)。
+///
+/// # 契約
+/// - 拒む: `Local\`・`Global\` 以外のバックスラッシュ (他の名前空間)、印の後のバックスラッシュは `api` の `Unsupported`
+/// - 後: `Local\` を外した名前か、`Global\` の付いた名前か、バックスラッシュの無い名前 @test(sake::guests trialmisc::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はゲストのバイトで、u8 の全ての値をとる
+#[flux_rs::sig(fn(&str, Vec<u8>) -> Result<Vec<u8>, End>)]
+fn namespaced(api: &'static str, text: Vec<u8>) -> Result<Vec<u8>, End> {
+    let (key, rest) = if let Some(rest) = text.strip_prefix(LOCAL) {
+        (rest.to_vec(), rest)
+    } else if let Some(rest) = text.strip_prefix(GLOBAL) {
+        (text.clone(), rest)
+    } else {
+        (text.clone(), text.as_slice())
+    };
+    if rest.contains(&b'\\') {
         return Err(unsupported(api, Kernel32Case::NameWithBackslash));
     }
-    Ok(if text.is_empty() { Name::Empty } else { Name::Text(ObjectName(text)) })
+    Ok(key)
 }
 
 /// 一つのオブジェクトの名前とハンドルの数。

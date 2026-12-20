@@ -89,6 +89,13 @@ verified = ["fls.golden: set.first, set.freed, set.outside, thread.cleanup, exit
 
 [[api]]
 module = "kernel32"
+name = "GetDriveTypeA"
+contract = "NULL・\\・C: の根 (C:\\、c:\\、C:、C:/、\\\\?\\C:\\) は DRIVE_FIXED (3)、空の名前と C: 以外のドライブの根は DRIVE_NO_ROOT_DIR (1)。在るディレクトリは区切りで終われば 3 (最後のエラーを ERROR_NOT_A_REPARSE_POINT にする)、終わらなければ 1。"
+unsupported = ["Kernel32Case::DriveTypeUnmeasuredPath"]
+verified = ["trialmisc.golden: drive.root, drive.lower, drive.no_slash, drive.forward, drive.dir, drive.dir_no_slash, drive.null, drive.empty, drive.backslash, drive.absent, drive.absent_lower, drive.absent_no_slash, drive.device"]
+
+[[api]]
+module = "kernel32"
 name = "GetSystemDirectoryA"
 contract = "C:\\Windows\\system32 を GetWindowsDirectoryA と同じ入れ物の決まりで書く。足りなければ終わりの 0 を含む長さを返して何も書かない。最後のエラーは変えない。"
 unsupported = []
@@ -121,6 +128,13 @@ name = "InitCommonControlsEx"
 contract = "大きさが 8 でないか、ビット 14 から 30 のどれかがあれば FALSE。そうでなければ TRUE で、ビット 0 から 7 の種類を二度目に登録すると最後のエラーを ERROR_CLASS_ALREADY_EXISTS にする。"
 unsupported = ["Comctl32Case::RepeatedLaterClasses"]
 verified = ["commctl.golden: ex.ok, ex.all, ex.unknown_bits, ex.zero_kinds, ex.small, ex.big, ex.bit00, ex.bit07, ex.bit08, ex.bit13, ex.bit14, ex.bit30, ex.bit31, ex.win95, ex.standard"]
+
+[[api]]
+module = "kernel32"
+name = "IsDebuggerPresent"
+contract = "デバッガは無いので 0 を返す。最後のエラーは変えない。"
+unsupported = []
+verified = ["trialmisc.golden: debugger"]
 
 [[api]]
 module = "gdi32"
@@ -433,9 +447,9 @@ verified = ["gdihatch.golden: hatch, style6, stylem1, logbrush"]
 [[api]]
 module = "kernel32"
 name = "CreateMutexA"
-contract = "NULL と空の名前は名前の無い mutex。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
+contract = "NULL と空の名前は名前の無い mutex。Local\\ の名前は印の無い名前と同じ、Global\\ の名前は別の名前。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
-verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again"]
+verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again", "trialmisc.golden: mutex.create_local"]
 
 [[api]]
 module = "gdi32"
@@ -4239,9 +4253,9 @@ verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
 [[api]]
 module = "kernel32"
 name = "OpenMutexA"
-contract = "名前の mutex の新しいハンドルを返し、最後のエラーは変えない。開く権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE) と継承する印はハンドルの使い方を変えない。権利 0 は NULL と ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE。"
+contract = "名前の mutex の新しいハンドルを返し、最後のエラーは変えない。開く権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE) と継承する印はハンドルの使い方を変えない。権利 0 は NULL と ERROR_ACCESS_DENIED、無い名前は ERROR_FILE_NOT_FOUND、NULL の名前は ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE。Local\\ の名前は印の無い名前と同じ、Global\\ の名前は別の名前。"
 unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithUnopenable", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
-verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release"]
+verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release", "trialmisc.golden: mutex.local, mutex.plain, mutex.global, mutex.global_absent, mutex.local_absent"]
 
 [[api]]
 module = "kernel32"
@@ -5105,6 +5119,13 @@ name = "SystemParametersInfoA"
 contract = "読む操作だけ。単純な操作 (0x01 から 0x2012 の測った 71 個と無い操作 0x7FFF) の答え・最後のエラー・書く値と、NONCLIENTMETRICSA (cbSize 344 と 340、uiParam は見ない。cbSize 0・100 と NULL は何も書かず最後のエラーを変えずに FALSE)、ICONTITLELOGFONT (uiParam 0 と 60)、ICONMETRICSA・MINIMIZEDMETRICS・ANIMATIONINFO の中身は guest/spi.golden から build.rs が作る表の通り。プロセスで最初の呼び出し (前に呼んだ user32 の関数が吉里吉里2 と同じ前置き GetKeyboardType・LoadStringA・GetSystemMetrics・GetDC・ReleaseDC・LoadIconA だけのとき) と最初の SPI_GETNONCLIENTMETRICS (前に呼んだ user32 の関数がそれらと LoadCursorA・GetKeyboardLayout・EnumDisplayMonitors だけのとき) は最後のエラーを 0 にする。SPI_GETWHEELSCROLLLINES は uiParam 4 も同じ、NULL は ERROR_NOACCESS、fWinIni 3 は同じ値を書いて最後のエラーを変えずに FALSE。"
 unsupported = ["User32Case::UnreadableStructOut", "User32Case::UnmeasuredStructParam", "User32Case::UnmeasuredMetricsSize", "User32Case::UnmeasuredStructCall", "User32Case::UnmeasuredAction", "User32Case::UnmeasuredUiParam", "User32Case::UnmeasuredNullOut", "User32Case::UnmeasuredWinIni", "User32Case::NonzeroWinIniOnFailure", "User32Case::FirstCallUnmeasuredAction", "User32Case::FirstCallAfterUnmeasured", "User32Case::FirstNonClientMetricsAfterUnmeasured", "User32Case::UnwritableOut"]
 verified = ["spi.golden: first.0x00000068, get.0x00000001, get.0x00000012, get.0x00000030, get.0x0000005c, get.0x00000068, get.0x00000078, get.0x00002012, null.0x00000068, param.0x00000068, nonclient.344.0x00000029, nonclient.340.0x00000029, nonclient.344.again.0x00000029, nonclient.param100.0x00000029, nonclient.size100.0x00000029, nonclient.param0.0x00000029, nonclient.size0.0x00000029, nonclient.null.0x00000029, iconfont.60.0x0000001f, iconfont.0.0x0000001f, iconmetrics.0x0000002d, minimized.0x0000002b, animation.0x00000048, flags.0x00000068, unknown.0x00007fff", "spikrkr.golden: first.0x68, iconfont.60, nonclient.param0.340, nonclient.again"]
+
+[[api]]
+module = "kernel32"
+name = "SystemTimeToFileTime"
+contract = "SYSTEMTIME (1601 から 30827 年、月 1-12、その月の日、時 0-23、分 0-59、秒 0-59、ミリ秒 0-999、曜日は見ない) を 1601 年からの 100ns の数にして書く。範囲の外は FALSE と ERROR_INVALID_PARAMETER で何も書かない。"
+unsupported = []
+verified = ["trialmisc.golden: time.plain, time.plain.high, time.full, time.full.high, time.epoch, time.epoch.high, time.leap, time.leap.high, time.not_leap, time.not_leap.high, time.month_zero, time.month_zero.high, time.month_13, time.month_13.high, time.day_zero, time.day_zero.high, time.day_32, time.day_32.high, time.hour_24, time.hour_24.high, time.minute_60, time.minute_60.high, time.second_60, time.second_60.high, time.ms_1000, time.ms_1000.high, time.year_1600, time.year_1600.high, time.year_30827, time.year_30827.high, time.year_30828, time.year_30828.high"]
 
 [[api]]
 module = "kernel32"
@@ -7166,3 +7187,10 @@ name = "IsProcessorFeaturePresent"
 contract = "sake-cpu の CPUID の表から機能の番号ごとに決まった規則で 0 か 1 を返す (9・12・23 は常に 1、DAZ の 11 は常に 0、他は CPUID の該当ビットと XSAVE/AVX の組み立て)。64 以上は 0。最後のエラーは変えない。"
 unsupported = []
 verified = ["cpufeature.golden: pf.0x00000000, pf.0x00000002, pf.0x00000009, pf.0x0000000a, pf.0x0000000b, pf.0x0000000c, pf.0x00000016, pf.0x00000017, pf.0x0000003c, pf.0x00000040"]
+
+[[api]]
+module = "user32"
+name = "wsprintfA"
+contract = "%d %i %u %x %X %s %c %% を幅・-・0・#・精度 (文字列)・l・h で書き、% の後の書式でない文字はその文字だけを書く。NULL の %s は何も書かない。書いた文字の数を返し、終わりの 0 を書く。最後のエラーは変えない。"
+unsupported = ["User32Case::PrintfUnmeasuredFormat"]
+verified = ["trialmisc.golden: printf.int, printf.width, printf.hex, printf.text, printf.null, printf.long, printf.unknown, printf.empty"]

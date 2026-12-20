@@ -1,0 +1,80 @@
+trialmisc: start
+debugger=0x00000000 error=0x000004d2
+drive.root=0x00000003 error=0x000004d2
+drive.lower=0x00000003 error=0x000004d2
+drive.no_slash=0x00000003 error=0x000004d2
+drive.forward=0x00000003 error=0x000004d2
+drive.dir=0x00000003 error=0x00001126
+drive.dir_no_slash=0x00000001 error=0x000004d2
+drive.null=0x00000003 error=0x000004d2
+drive.empty=0x00000001 error=0x000004d2
+drive.backslash=0x00000003 error=0x000004d2
+drive.absent=0x00000001 error=0x000004d2
+drive.absent_lower=0x00000001 error=0x000004d2
+drive.absent_no_slash=0x00000001 error=0x000004d2
+drive.device=0x00000003 error=0x000004d2
+cmpi.same_case=0x00000000 error=0x00000000
+cmpi.less=0xffffffff error=0x000004d2
+cmpi.greater=0x00000001 error=0x000004d2
+cmpi.letters=0xffffffff error=0x000004d2
+cmpi.empty=0x00000000 error=0x000004d2
+cmpi.prefix=0x00000001 error=0x000004d2
+cmpi.prefix_rev=0xffffffff error=0x000004d2
+cmpi.longer=0x00000001 error=0x000004d2
+cmpi.underscore=0xffffffff error=0x000004d2
+cmpi.hyphen=0x00000001 error=0x000004d2
+cmpi.hyphen_rev=0xffffffff error=0x000004d2
+cmpi.digit=0xffffffff error=0x000004d2
+cmpi.space=0xffffffff error=0x000004d2
+cmpi.bracket=0xffffffff error=0x000004d2
+cmpi.dot_ext=0x00000000 error=0x000004d2
+cmpi.null_left=0xffffffff error=0x00000057
+cmpi.null_right=0x00000001 error=0x00000057
+cmpi.null_both=0x00000000 error=0x00000057
+time.plain=0x00000001 error=0x000004d2
+time.plain.high=0x01dc7ab1 low=0x92810000
+time.full=0x00000001 error=0x000004d2
+time.full.high=0x01dd90de low=0x38bc58f0
+time.epoch=0x00000001 error=0x000004d2
+time.epoch.high=0x00000000 low=0x00000000
+time.leap=0x00000001 error=0x000004d2
+time.leap.high=0x01da6b06 low=0xd21de000
+time.not_leap=0x00000000 error=0x00000057
+time.not_leap.high=0xcccccccc low=0xcccccccc
+time.month_zero=0x00000000 error=0x00000057
+time.month_zero.high=0xcccccccc low=0xcccccccc
+time.month_13=0x00000000 error=0x00000057
+time.month_13.high=0xcccccccc low=0xcccccccc
+time.day_zero=0x00000000 error=0x00000057
+time.day_zero.high=0xcccccccc low=0xcccccccc
+time.day_32=0x00000000 error=0x00000057
+time.day_32.high=0xcccccccc low=0xcccccccc
+time.hour_24=0x00000000 error=0x00000057
+time.hour_24.high=0xcccccccc low=0xcccccccc
+time.minute_60=0x00000000 error=0x00000057
+time.minute_60.high=0xcccccccc low=0xcccccccc
+time.second_60=0x00000000 error=0x00000057
+time.second_60.high=0xcccccccc low=0xcccccccc
+time.ms_1000=0x00000000 error=0x00000057
+time.ms_1000.high=0xcccccccc low=0xcccccccc
+time.year_1600=0x00000000 error=0x00000057
+time.year_1600.high=0xcccccccc low=0xcccccccc
+time.year_30827=0x00000001 error=0x000004d2
+time.year_30827.high=0x7fff35f4 low=0xf06c58f0
+time.year_30828=0x00000000 error=0x00000057
+time.year_30828.high=0xcccccccc low=0xcccccccc
+mutex.create_local=0x00000001 error=0x00000000
+mutex.local=0x00000001 error=0x000004d2
+mutex.plain=0x00000001 error=0x000004d2
+mutex.global=0x00000000 error=0x00000002
+mutex.global_absent=0x00000000 error=0x00000002
+mutex.local_absent=0x00000000 error=0x00000002
+printf.int count=0x00000011 text=[-12|34|4294967295]
+printf.width count=0x0000001d text=[[   42][42   ][00042][+d][ d]]
+printf.hex count=0x00000025 text=[beef|BEEF|00000ABC|0x1f|0X1F|ffffffff]
+printf.text count=0x0000001b text=[hello|hel|   abc|abc   |Z|%]
+printf.null count=0x00000002 text=[[]]
+printf.long count=0x0000000d text=[-5|7|-3|65535]
+printf.unknown count=0x00000005 text=[[q][]]
+printf.empty count=0x00000000 text=[]
+trialmisc: end

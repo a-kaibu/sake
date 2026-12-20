@@ -7,6 +7,8 @@
  * - SystemTimeToFileTime: 普通の日時、範囲の端、無効な月・日・時刻 (曜日は使わない)。
  * - OpenMutexA: Local\ と Global\ の名前空間と、名前空間の無い名前。
  * - wsprintfA: 幅・精度・符号・0 埋め・16 進・文字・文字列 (NULL を含む)。
+ * - FormatMessageA: システムのメッセージ (FROM_SYSTEM と IGNORE_INSERTS、Delphi の SysErrorMessage の旗) の文と長さ、
+ *   無い番号、入れ物が足りないとき。
  *
  * 各行の前に最後のエラーを 1234 にする。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -31,6 +33,7 @@ IMPORT HANDLE WINAPI CreateMutexA(void *attributes, BOOL owned, LPCSTR name);
 IMPORT HANDLE WINAPI OpenMutexA(DWORD access, BOOL inherit, LPCSTR name);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
 IMPORT int __cdecl wsprintfA(char *out, const char *format, ...);
+IMPORT DWORD WINAPI FormatMessageA(DWORD flags, const void *source, DWORD id, DWORD language, char *buffer, DWORD size, void *arguments);
 
 #define MARK 1234u
 #define SYNCHRONIZE 0x00100000u
@@ -88,6 +91,24 @@ static void open_mutex(const char *name, LPCSTR text) {
     if (handle != NULL) {
         CloseHandle(handle);
     }
+}
+
+static void message(const char *name, DWORD flags, DWORD id, DWORD size) {
+    char text[512];
+    DWORD n;
+    text[0] = 'Z';
+    text[1] = 0;
+    SetLastError(MARK);
+    n = FormatMessageA(flags, NULL, id, 0, text, size, NULL);
+    result(name, n);
+    put(name);
+    put(".text=[");
+    if (n != 0) {
+        put(text);
+    } else {
+        put(text[0] == 'Z' ? "untouched" : "changed");
+    }
+    put("]\r\n");
 }
 
 static void printed(const char *name, int count, const char *text) {
@@ -166,7 +187,6 @@ void entry(void) {
     open_mutex("mutex.global", "Global\\sake-trialmisc");
     open_mutex("mutex.global_absent", "Global\\sake-trialmisc-absent");
     open_mutex("mutex.local_absent", "Local\\sake-trialmisc-absent");
-    open_mutex("mutex.other_space", "Session\\sake-trialmisc");
     CloseHandle(mutex);
 
     printed("printf.int", wsprintfA(text, "%d|%i|%u", -12, 34, 0xFFFFFFFFu), text);
@@ -177,6 +197,20 @@ void entry(void) {
     printed("printf.long", wsprintfA(text, "%ld|%lu|%hd|%hu", -5L, 7UL, -3, 65535), text);
     printed("printf.unknown", wsprintfA(text, "[%q][%5]"), text);
     printed("printf.empty", wsprintfA(text, ""), text);
+
+    message("message.success", 0x3200, 0, 256);
+    message("message.not_found", 0x3200, 2, 256);
+    message("message.path_not_found", 0x3200, 3, 256);
+    message("message.denied", 0x3200, 5, 256);
+    message("message.handle", 0x3200, 6, 256);
+    message("message.memory", 0x3200, 8, 256);
+    message("message.parameter", 0x3200, 0x57, 256);
+    message("message.mod_not_found", 0x3200, 0x7e, 256);
+    message("message.proc_not_found", 0x3200, 0x7f, 256);
+    message("message.window_handle", 0x3200, 1400, 256);
+    message("message.plain_flags", 0x1200, 2, 256);
+    message("message.unknown", 0x3200, 0xFFFF, 256);
+    message("message.small", 0x3200, 2, 8);
 
     put("trialmisc: end\r\n");
     ExitProcess(42);

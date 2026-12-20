@@ -1494,3 +1494,9 @@ name = "trialmisc"
 about = "体験版が起動で呼ぶ小さな関数 (GetDriveTypeA・lstrcmpiA・SystemTimeToFileTime・OpenMutexA・wsprintfA など) のゲスト (`guest/trialmisc.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "sortkey"
+about = "並べ方の重み (LCMapStringA の LCMAP_SORTKEY) のゲスト (`guest/sortkey.c`)。"
+golden = true
+codepage = 1252
