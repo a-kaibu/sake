@@ -103,7 +103,7 @@ pub fn menu_grayed(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: GetMenuState が灰色を見ない。
 pub(crate) fn state_ignores_gray(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user/menustate.rs", |text| text.replacen("    if entry.grayed {\n        return Err(unsupported(API, \"灰色の項目\"));\n    }\n    let mark", "    let mark", 1));
+    repo.edit("crates/sake/src/win/user/menustate.rs", |text| text.replacen("    if entry.grayed {\n        return Err(unsupported(API, \"灰色の項目\"));\n    }\n    entry.checked", "    entry.checked", 1));
 }
 
 /// 自己試験: 描くときに灰色を見ない。

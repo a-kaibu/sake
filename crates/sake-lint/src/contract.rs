@@ -178,7 +178,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 貸すだけの関数の呼び出しは、それ自身では書かない (読むだけなら「変える」に書くと古い)。
     |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: env\n/// - 失敗: 変えうる env — 書く途中で止まる\npub(super) fn get_hwnd(", "/// - 変える: env, win.ddraw\n/// - 失敗: 変えうる env — 書く途中で止まる\npub(super) fn get_hwnd(", 1)),
     // 貸す関数の結果を束ねた変数を通して書いてから、失敗で抜ける。
-    |repo| repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replacen("    let device = device_mut(win, api, this)?;\n    device.children = device.children.checked_add(1)", "    let device = device_mut(win, api, this)?;\n    device.children = 0;\n    device.children = device.children.checked_add(1)", 1)),
+    |repo| repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replacen("        let device = device(win, api, this)?;\n        device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;", "        let device = device_mut(win, api, this)?;\n        device.children = 0;\n        device.children.checked_add(1).ok_or(End::Limit(Resource::Objects))?;", 1)),
     // `Option::get_or_insert` は、貸す関数の外では空きを埋める書き込みである。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("の「無い」の fault を返す\n    /// - 変える: self.broken\n", "の「無い」の fault を返す\n    /// - 変える: なし\n", 1)),
     // 共有の参照の欄 (`kernel: &'a Kernel`) の上のメソッドは書かない (「変える」に挙げると古い)。
@@ -190,7 +190,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 初めて使うときに `get_or_insert_with` で作る欄も、「変える」に要る。
     |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("self.engine, self.heads, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.heads, self.stats, self.sync — 上限で空にした置き場", "self.engine, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.engine, self.stats, self.sync — 上限で空にした置き場", 1)),
     // 範囲の外の trait の object (`meter: &mut dyn Meter`) の上のメソッドは、その引数を変えうる。
-    |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps\npub(super) fn interpret_one<", "/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, stats.interpreted, steps\npub(super) fn interpret_one<", 1)),
+    |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("/// - 変える: bus, coverage, cpu, meter, stats.interpreted, steps\npub(super) fn interpret_one<", "/// - 変える: bus, coverage, cpu, stats.interpreted, steps\npub(super) fn interpret_one<", 1)),
     // 文書を消す。
         |repo| repo.remove(CONTRACTS_MD),
 ];

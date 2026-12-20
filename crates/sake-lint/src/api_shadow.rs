@@ -39,7 +39,7 @@ pub fn api_shadow(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: `LoadLibraryA` と共通の手続きが自分の名前を宣言する。
 fn shadow_in_load(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/dynamic.rs", |text| text.replacen("-> Result<Reply, End> {\n    if name == 0 {", &format!("-> Result<Reply, End> {{\n    {SHADOW}: &str = \"LoadLibraryA\";\n    let _ = API;\n    if name == 0 {{"), 1));
+    repo.edit("crates/sake/src/win/dynamic.rs", |text| text.replacen("api: &'static str, name: u32) -> Result<Reply, End> {\n", &format!("api: &'static str, name: u32) -> Result<Reply, End> {{\n    {SHADOW}: &str = \"LoadLibraryA\";\n    let _ = API;\n"), 1));
 }
 
 /// 自己試験の壊し方。

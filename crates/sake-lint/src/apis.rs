@@ -121,7 +121,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(APIS_TOML, |text| text.replacen("args = 2", "args = 3", 1)),
         |repo| repo.edit(API_RS, |text| text.replacen("\"OVERLAPPED の指定\"", "\"未知の OVERLAPPED\"", 1)),
         |repo| repo.edit(crate::rules::VM_RS, |text| text.replacen("\"PAGE_EXECUTE\"", "\"PAGE_EXECUTE (実行だけ)\"", 1)),
-        |repo| repo.edit(crate::rules::USER_MSG_RS, |text| text.replacen("\"別のスレッドのウィンドウへの送信\"", "\"別のスレッドへの送信\"", 1)),
+        |repo| repo.edit(crate::rules::USER_MSG_RS, |text| text.replacen("\"別のスレッドのウィンドウへのメッセージ\"", "\"別のスレッドへのメッセージ\"", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [", "unsupported = [\"もう止めない使い方\", ", 1)),
         |repo| repo.edit(crate::rules::DDRAW_VTABLES_RS, |text| text.replacen("\"IDirectDrawSurface7::Lock\", lock, 5", "\"IDirectDrawSurface7::Lock\", lock, 4", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("contract = \"", "contract = \" \"\n# ", 1)),

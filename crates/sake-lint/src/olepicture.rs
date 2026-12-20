@@ -52,7 +52,7 @@ pub(crate) fn top_down(repo: &mut Repo) {
 
 /// 自己試験: OleLoadPicture が最後のエラーを変えない。
 pub(crate) fn load_keeps_error(repo: &mut Repo) {
-    repo.edit(PICTURE, |text| text.replacen(&format!("    put(win, env, API, out, &addr.to_le_bytes())?;\n    {ZERO}\n"), "    put(win, env, API, out, &addr.to_le_bytes())?;\n", 1));
+    repo.edit(PICTURE, |text| text.replacen(&format!("    match put(win, env, at, API, out, &addr.to_le_bytes(), 0x8000_4003)? {{\n        Ok(()) => {{}}\n        Err(reply) => return Ok(reply),\n    }}\n    {ZERO}\n"), "    match put(win, env, at, API, out, &addr.to_le_bytes(), 0x8000_4003)? {\n        Ok(()) => {}\n        Err(reply) => return Ok(reply),\n    }\n", 1));
 }
 
 /// 自己試験: Render が最後のエラーを 0 にする。

@@ -47,12 +47,12 @@ pub(crate) fn reads_cch(repo: &mut Repo) {
 
 /// 自己試験: 無い番号で失敗する。
 pub(crate) fn missing_fails(repo: &mut Repo) {
-    repo.edit(INSERT, |text| text.replacen(APPEND, ".flatten().ok_or(unsupported(API, \"無い番号\"))?", 1));
+    repo.edit(INSERT, |text| text.replacen("    let (owner, index) = if by_position == FALSE {\n        win.user.menus.find_command(menu, item).flatten().unwrap_or((menu, usize::MAX))", "    let (owner, index) = if by_position == FALSE {\n        win.user.menus.find_command(menu, item).flatten().ok_or(unsupported(API, \"無い番号\"))?", 1));
 }
 
 /// 自己試験: メニューの行を拒まない。
 pub(crate) fn bar_allowed(repo: &mut Repo) {
-    repo.edit(INSERT, |text| text.replacen(BAR, "if false {", 1));
+    repo.edit(INSERT, |text| text.replacen("    let (owner, index) = if by_position == FALSE {\n        win.user.menus.find_command(menu, item).flatten().unwrap_or((menu, usize::MAX))\n    } else {\n        (menu, crate::guest::host_len(item))\n    };\n    if is_bar(win, owner) {", "    let (owner, index) = if by_position == FALSE {\n        win.user.menus.find_command(menu, item).flatten().unwrap_or((menu, usize::MAX))\n    } else {\n        (menu, crate::guest::host_len(item))\n    };\n    if false {", 1));
 }
 
 /// 自己試験: 無い項目で NUL を書かない。

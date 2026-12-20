@@ -123,12 +123,12 @@ pub fn heap_handles_checked(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: HeapAlloc がハンドルを見分けずにプロセスのヒープへ確保する。
 pub(crate) fn alloc_without_check(repo: &mut Repo) {
-    repo.edit(HEAP, |text| text.replacen("    let which = check(win, \"HeapAlloc\", heap, flags)?;\n", "    let which = Which::Process;\n", 1));
+    repo.edit(HEAP, |text| text.replacen("    let which = match check(win, env, at, \"HeapAlloc\", heap, flags)? {\n        Ok(which) => which,\n        Err(reply) => return Ok(reply),\n    };\n", "    let which = Which::Process;\n", 1));
 }
 
 /// 自己試験: HeapSize がプロセスのヒープのハンドルを直に比べる。
 pub(crate) fn size_compares_process(repo: &mut Repo) {
-    repo.edit(HEAP, |text| text.replacen("    let which = check(win, API, heap, flags)?;\n    let size = ", "    let which = check(win, API, heap, flags)?;\n    if heap == PROCESS_HEAP {\n        return Ok(Reply::Return(0));\n    }\n    let size = ", 1));
+    repo.edit(HEAP, |text| text.replacen("    let which = match check(win, env, at, API, heap, flags)? {\n        Ok(which) => which,\n        Err(reply) => return Ok(reply),\n    };\n    let size = ", "    let which = match check(win, env, at, API, heap, flags)? {\n        Ok(which) => which,\n        Err(reply) => return Ok(reply),\n    };\n    if heap == PROCESS_HEAP {\n        return Ok(Reply::Return(0));\n    }\n    let size = ", 1));
 }
 
 /// 規則。
