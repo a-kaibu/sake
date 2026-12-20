@@ -231,9 +231,14 @@ mod memory {
         prop_assert_eq!(fetched.is_ok(), allowed);
         prop_assert!(memory.broken().is_none());
         let expected: Vec<u8> = if allowed { (0..len).map(|step| bytes.byte(at.wrapping_add(u64::try_from(step).unwrap()))).collect() } else { vec![0xEE; len] };
-        prop_assert_eq!(out, expected, "取り出せなければ書かない");
+        prop_assert_eq!(&out, &expected, "取り出せなければ書かない");
         if allowed {
             prop_assert_eq!(memory.fetch_page(), Some(at >> 12), "取り出した頁を覚える");
+            let walks = memory.fetch_walks();
+            let mut again = vec![0xEEu8; len];
+            let refetched = sake_cpu::exec::Bus::fetch(&mut memory, u32::try_from(at).unwrap(), &mut again);
+            prop_assert_eq!((refetched.is_ok(), &again), (true, &out), "覚えた頁から読んでも同じ");
+            prop_assert_eq!(memory.fetch_walks() == walks, at.wrapping_add(u64::try_from(len).unwrap()).wrapping_sub(1) >> 12 == at >> 12, "一つの頁に収まる取り出しだけが、覚えた頁から読む");
         }
         Ok(())
     }

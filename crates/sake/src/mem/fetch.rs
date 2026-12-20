@@ -38,6 +38,18 @@ impl Memory<'_> {
         self.backings.fetched.map(|fetched| fetched.page)
     }
 
+    /// 命令の取り出しが覚えた頁を使えず、基準の経路をたどった回数。
+    ///
+    /// # 契約
+    /// - 後: 基準の経路をたどった取り出しの数 @test(accesses_are_whole_or_change_nothing)
+    ///
+    /// 篩型で絞らない: 回数はどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u64)]
+    pub const fn fetch_walks(&self) -> u64 {
+        self.backings.fetch_walks
+    }
+
     /// 命令のバイトを `addr` から `out` の長さだけ読む。覚えた頁に収まり、対応と保護が変わっていなければ
     /// 領域から直に読み、そうでなければ基準の経路で確かめて読んでから、その頁を覚える。
     ///
@@ -45,7 +57,7 @@ impl Memory<'_> {
     /// - 拒む: 範囲のどこかが見えないか実行を許さなければ fault (`out` は書かない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: `out` の長さだけ命令のバイトを読んだ (覚えた頁でも基準の経路と同じ値) @test(accesses_are_whole_or_change_nothing)
     /// - 変える: out, self.backings, self.broken, self.fault, self.region
-    /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。`out` は書かない @test(accesses_are_whole_or_change_nothing)
+    /// - 失敗: 変えうる self.backings, self.broken, self.fault — たどった回数と、理由か障害を覚える。`out` は書かない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから読む
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
@@ -54,6 +66,7 @@ impl Memory<'_> {
         if self.fetch_remembered(addr, out) {
             return Ok(());
         }
+        self.backings.fetch_walks = self.backings.fetch_walks.wrapping_add(1);
         self.walk(addr, out.len(), exec::Access::Execute, Transfer::Probe)?;
         self.walk(addr, out.len(), exec::Access::Execute, Transfer::Load(&mut *out))?;
         self.remember_fetch(addr);

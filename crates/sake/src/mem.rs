@@ -53,6 +53,8 @@ pub struct Backings {
     peak: u64,
     /// 参照実行器が最後に命令を読んだ頁 (命令の取り出しの速い道、[`fetch`])。
     fetched: Option<fetch::Fetched>,
+    /// 命令の取り出しが覚えた頁を使えず、基準の経路をたどった回数。
+    fetch_walks: u64,
 }
 
 use sake_guestmem::{PAGE_BITS, Page};
@@ -105,7 +107,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None, fetch_walks: 0 })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
