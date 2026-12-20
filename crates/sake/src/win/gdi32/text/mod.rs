@@ -368,8 +368,8 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
 }
 
 /// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、0 の大きさ、書けない出力先なら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他はフォントの名前 ("System") を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 拒む: NULL でも DC でもないハンドル、既定でもメモリのフォントでもないフォント、ASCII でないメモリのフォントの名前、0 の大きさ、書けない出力先なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他はフォントの名前 (既定のフォントは "System"、メモリのフォントはその族の名前) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -377,18 +377,29 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTextFaceA";
-    const FACE: &[u8] = b"System";
+    const SYSTEM: &[u8] = b"System";
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    default_font(ctx, API, dc)?;
+    // メモリのフォントは、登録したフォントの族の名前 (Windows 実機 guest/dialog.golden の probe.face)。
+    let face = match memfont_of(ctx.dll(), dc) {
+        Some((ttf, _)) => {
+            let family: Option<Vec<u8>> = ttf.family.iter().take_while(|&&unit| unit != 0).map(|&unit| u8::try_from(unit).ok().filter(u8::is_ascii)).collect();
+            family.ok_or(unsupported(API, Gdi32Case::NonAsciiCharacter))?
+        }
+        None => {
+            default_font(ctx, API, dc)?;
+            SYSTEM.to_vec()
+        }
+    };
+    let face = face.as_slice();
     if size == 0 {
         return Err(unsupported(API, Gdi32Case::ZeroSize));
     }
     let room = usize::try_from(size).unwrap_or_default().saturating_sub(1);
-    let shown = room.min(FACE.len());
+    let shown = room.min(face.len());
     let mut bytes = Vec::with_capacity(shown.saturating_add(1));
-    bytes.extend_from_slice(FACE.get(..shown).unwrap_or(&[]));
+    bytes.extend_from_slice(face.get(..shown).unwrap_or(&[]));
     bytes.push(0);
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(API, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(u32::try_from(shown).unwrap_or_default()))

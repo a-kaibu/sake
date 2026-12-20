@@ -26,7 +26,7 @@ use crate::win::kernel32::codepage::cp932::{self, Invalid};
 use crate::win::Reply;
 use kome::Resource;
 use crate::win::ctx::Ctx;
-use crate::win::gdi32::Gdi;
+use crate::win::gdi32::{Gdi, Hgdi};
 
 /// 論理フォントを作る関数。
 pub static APIS: [Api; 4] = [
@@ -203,10 +203,10 @@ impl Font {
 /// - 後: 一致する登録があれば添字 + 1、無ければ 0 @test(sake::guests gdifont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, &[u8]) -> u32)]
-fn match_memfont(ctx: &Ctx<'_, '_, Gdi>, face: &[u8]) -> u32 {
+#[flux_rs::spec(fn(&Gdi, &[u8]) -> u32)]
+fn match_memfont(gdi: &Gdi, face: &[u8]) -> u32 {
     let want: Vec<u8> = face.split(|&b| b == 0).next().unwrap_or_default().iter().map(u8::to_ascii_lowercase).collect();
-    for (index, (_, ttf)) in ctx.dll().memfonts.iter().enumerate() {
+    for (index, (_, ttf)) in gdi.memfonts.iter().enumerate() {
         let have: Vec<u8> = ttf.family.iter().map(|&u| u8::try_from(u).unwrap_or(0).to_ascii_lowercase()).take_while(|&b| b != 0).collect();
         if !have.is_empty() && have == want {
             return u32::try_from(index).unwrap_or(0).saturating_add(1);
@@ -233,7 +233,7 @@ fn create_font_indirect_a(ctx: &mut Ctx<'_, '_, Gdi>, (logfont,): (u32,)) -> Res
         Err(reply) => return Ok(reply),
     };
     let mut font = Font::from_logfont(&bytes);
-    font.memfont = match_memfont(ctx, &font.face);
+    font.memfont = match_memfont(ctx.dll(), &font.face);
     let handle = ctx.dll_mut().insert(Object::Font(font, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -268,7 +268,7 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, (height, width, escapement, orienta
         }
     }
     let mut font = Font { header: [height, width, escapement, orientation, weight, marks, shape], face, memfont: 0 };
-    font.memfont = match_memfont(ctx, &font.face);
+    font.memfont = match_memfont(ctx.dll(), &font.face);
     if ctx.core().code_page == CodePage::Japanese && cp932::decode(font.face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, Gdi32Case::NameInvalidCp932));
     }
@@ -361,4 +361,59 @@ fn remove_font_mem_resource_ex(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (u32,)) ->
         return Ok(Reply::Return(TRUE));
     }
     Ok(Reply::Return(FALSE))
+}
+
+/// ダイアログの基準の単位を決める英字 (GetTextExtentPoint の幅を 26 で割って半分上に丸める)。
+const LETTERS: &[u8; 52] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+/// 書体の基準の単位を決められない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BaseUnitsError {
+    /// 生きたフォントのハンドルでない。
+    NotFont,
+    /// メモリのフォント (AddFontMemResourceEx) に結びつかない書体 (系の書体はまだ読めない)。
+    NotMemoryFont,
+    /// 大きさか幅が決まらない。
+    Unsized,
+}
+
+impl Gdi {
+    /// ダイアログのテンプレートの書体 (DS_SETFONT) のフォントを作る: CreateFontA (高さ `height`、太さ `weight`、
+    /// 他の欄は 0、名前 `face`) と同じ。Windows 実機 (guest/dialog.golden の font.*) の LOGFONTA は高さと太さと名前の他が 0。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトが尽きれば `None`
+    /// - 後: 高さ `height`・太さ `weight`・名前 `face` (31 バイトまで) の新しいフォントのハンドル。同じ名前のメモリのフォントがあればそれに結ぶ @test(sake::guests dialog::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 高さと太さはどの値でも (LOGFONTA の欄に写すだけ)
+    #[flux_rs::spec(fn(&mut Self, i32, u32, &[u8]) -> Option<Hgdi>)]
+    pub(in crate::win) fn dialog_font(&mut self, height: i32, weight: u32, face: &[u8]) -> Option<Hgdi> {
+        let mut kept = [0u8; FACE_LEN - 1];
+        for (slot, &byte) in kept.iter_mut().zip(face) {
+            *slot = byte;
+        }
+        let mut font = Font { header: [height.cast_unsigned(), 0, 0, 0, weight, 0, 0], face: kept, memfont: 0 };
+        font.memfont = match_memfont(self, &font.face);
+        self.insert(Object::Font(font, Life::Live))
+    }
+
+    /// フォント `font` の基準の単位 (平均の幅, 高さ): 幅は 52 の英字の幅を 26 で割って 1 を足し 2 で割った数、高さは
+    /// tmHeight (Windows 実機 guest/dialog.golden: 英字の幅 303・tmHeight 12 の書体で 6 と 12)。
+    ///
+    /// # 契約
+    /// - 拒む: 生きたフォントでなければ `NotFont`、メモリのフォントに結びつかなければ `NotMemoryFont`、大きさか幅が決まらなければ `Unsized`
+    /// - 後: (英字の幅 / 26 + 1) / 2 と tmHeight @test(sake::guests dialog::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Result<(i64, i64), BaseUnitsError>)]
+    pub(in crate::win) fn base_units(&self, font: Hgdi) -> Result<(i64, i64), BaseUnitsError> {
+        let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
+        let index = logical.bound_memfont_slot().ok_or(BaseUnitsError::NotMemoryFont)?;
+        let (_, ttf) = self.memfonts.get(index).ok_or(BaseUnitsError::NotMemoryFont)?;
+        let height = super::truetype::metrics(ttf, logical).and_then(|metrics| metrics.first().copied()).ok_or(BaseUnitsError::Unsized)?;
+        let width = super::metrics::measure_memfont(ttf, logical, LETTERS, 0, false).map_err(|_| BaseUnitsError::Unsized)?.width;
+        Ok((width.div_euclid(26).saturating_add(1).div_euclid(2), height))
+    }
 }

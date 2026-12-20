@@ -19,3 +19,25 @@ BEGIN
     CONTROL "Install", 1, "Button", 0x50010001, 211, 207, 60, 14
     CONTROL "Cancel", 2, "Button", 0x50010000, 278, 207, 60, 14
 END
+
+// 枠の様式の子: 刻んだ線と枠 (SS_ETCHEDHORZ・SS_ETCHEDVERT・SS_ETCHEDFRAME)、SS_SUNKEN、WS_BORDER の静的・編集・ボタン・
+// 進み具合の棒の長方形と様式の変わり方を問う。
+EDGEDLG DIALOG 0, 0, 360, 200
+STYLE 0x90ca08c0
+CAPTION "Sake edge probe"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 201, "Static", 0x50000010, 0, 10, 349, 1
+    CONTROL "", 202, "Static", 0x50000010, 3, 20, 100, 5
+    CONTROL "", 203, "Static", 0x50000010, 3, 30, 101, 8
+    CONTROL "", 204, "Static", 0x50000011, 120, 10, 1, 50
+    CONTROL "", 205, "Static", 0x50000011, 130, 10, 5, 50
+    CONTROL "", 206, "Static", 0x50000012, 140, 10, 50, 30
+    CONTROL "text", 207, "Static", 0x50001000, 200, 10, 50, 10
+    CONTROL "text", 208, "Static", 0x50800000, 200, 30, 50, 10
+    CONTROL "", 209, "Edit", 0x50810080, 200, 50, 50, 12
+    CONTROL "push", 210, "Button", 0x50810000, 200, 70, 50, 14
+    CONTROL "", 211, "msctls_progress32", 0x50000000, 200, 90, 50, 10
+    CONTROL "", 212, "Static", 0x5000000e, 3, 50, 1, 1
+    CONTROL "", 213, "Static", 0x50000008, 3, 60, 40, 20
+END

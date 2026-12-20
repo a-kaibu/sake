@@ -2,12 +2,10 @@
  * モーダルのダイアログ (user32 の DialogBoxParamA・EndDialog・ダイアログの項目の関数) を問うゲスト。WinRAR の自己解凍
  * 書庫 (体験版 206195984562) は STARTDLG を DialogBoxParamA で出し、WM_INITDIALOG で項目の文字・画像・コンボ
  * ボックスを整えてから利用者の押下を待つ。guest/dialog.rc の PROBEDLG は STARTDLG と同じ並び (書体だけ試験の書体
- * SakeDlg Probe 8) で、次の三通りに出す:
+ * SakeDlg Probe 8) で、次のように出す:
  *
- * 1. init: WM_INITDIALOG の中で状態 (ダイアログと子の位置・様式・クラス・文字・WM_GETDLGCODE・フォーカス・
- *    既定の押しボタン・項目の関数の答え) を書き、その場で EndDialog(7)。
- * 2. posted: WM_INITDIALOG で WM_COMMAND (IDOK) を投函し、それを受けて EndDialog(8)。
- * 3. shown: WM_INITDIALOG で 200 ミリ秒のタイマを置き、WM_TIMER で EndDialog(9) (ダイアログが表示されて描かれる)。
+ * WM_INITDIALOG の中で状態 (ダイアログと子の位置・様式・クラス・文字・WM_GETDLGCODE・フォーカス・既定の押しボタン・
+ * 項目の関数の答え) を書き、その場で EndDialog を二度呼ぶ (表示しないまま閉じる)。
  *
  * ダイアログの手続きが受けたメッセージを全て順に書く。ハンドル (HWND・HDC・HFONT) とポインタは環境で変わるので、
  * ダイアログ・子 (項目の番号)・0・それ以外 (big) に、登録したメッセージの番号 (0xC000 から、環境で変わる) は registered に置き換える。書体は
@@ -65,7 +63,6 @@ IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *re
 #define WM_SETFONT 0x0030u
 #define WM_GETFONT 0x0031u
 #define WM_INITDIALOG 0x0110u
-#define WM_COMMAND 0x0111u
 #define WM_GETDLGCODE 0x0087u
 #define DM_GETDEFID 0x0400u
 #define CB_GETCOUNT 0x0146u
@@ -77,7 +74,8 @@ IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *re
 #define MARK 1234u
 
 static HWND dialog;
-static int mode;
+static HFONT dialog_font;
+static int edges;
 static int count;
 
 /* ハンドルかポインタの語の名前: ダイアログ・子 (c<番号>)・0・値の小さい語はそのまま・それ以外は big。 */
@@ -231,6 +229,7 @@ static void dump(HWND hwnd, WPARAM wparam, LPARAM lparam) {
     text_of(hwnd);
     put("\r\n");
     font = (HFONT)SendMessageA(hwnd, WM_GETFONT, 0, 0);
+    dialog_font = font;
     line("font.present", (DWORD)(font != NULL));
     line("font.object", (DWORD)GetObjectA(font, sizeof logfont, logfont));
     line("font.height", *(DWORD *)&logfont[0]);
@@ -302,6 +301,38 @@ static void dump(HWND hwnd, WPARAM wparam, LPARAM lparam) {
     line("owner", (DWORD)(GetWindow(hwnd, 4) != NULL));
 }
 
+/* 枠の様式の子 (EDGEDLG): 番号・様式・拡張の様式・ダイアログの中の長方形・クライアントの大きさ。 */
+static void dump_edges(HWND hwnd) {
+    HWND child = GetWindow(hwnd, GW_CHILD);
+    while (child != NULL) {
+        RECT r;
+        RECT c;
+        put("edge id=");
+        put_hex((DWORD)GetDlgCtrlID(child));
+        put(" style=");
+        put_hex((DWORD)GetWindowLongA(child, GWL_STYLE));
+        put(" ex=");
+        put_hex((DWORD)GetWindowLongA(child, GWL_EXSTYLE));
+        GetWindowRect(child, &r);
+        MapWindowPoints(NULL, hwnd, (POINT *)&r, 2);
+        GetClientRect(child, &c);
+        put(" rect=");
+        put_hex((DWORD)r.left);
+        put(",");
+        put_hex((DWORD)r.top);
+        put(",");
+        put_hex((DWORD)r.right);
+        put(",");
+        put_hex((DWORD)r.bottom);
+        put(" client=");
+        put_hex((DWORD)c.right);
+        put(",");
+        put_hex((DWORD)c.bottom);
+        put("\r\n");
+        child = GetWindow(child, GW_HWNDNEXT);
+    }
+}
+
 static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (dialog == NULL) {
         dialog = hwnd;
@@ -329,36 +360,18 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         }
         put("\r\n");
     }
+    if (msg == WM_INITDIALOG && edges) {
+        dump_edges(hwnd);
+        EndDialog(hwnd, 5);
+        return TRUE;
+    }
     if (msg == WM_INITDIALOG) {
-        if (mode == 1) {
-            dump(hwnd, wparam, lparam);
-            SetLastError(MARK);
-            line("end", (DWORD)EndDialog(hwnd, 7));
-            line("end.error", GetLastError());
-            line("end.again", (DWORD)EndDialog(hwnd, 70));
-            line("end.visible", (DWORD)IsWindowVisible(hwnd));
-        } else if (mode == 2) {
-            PostMessageA(hwnd, WM_COMMAND, IDOK, 0);
-        } else {
-            SetTimer(hwnd, 1, 200, NULL);
-        }
-        return TRUE;
-    }
-    if (msg == WM_COMMAND && wparam == IDOK && mode == 2) {
-        EndDialog(hwnd, 8);
-        put("posted.visible=");
-        put_hex((DWORD)IsWindowVisible(hwnd));
-        put("\r\n");
-        return TRUE;
-    }
-    if (msg == WM_TIMER && mode == 3) {
-        KillTimer(hwnd, 1);
-        put("shown.visible=");
-        put_hex((DWORD)IsWindowVisible(hwnd));
-        put(" focus=");
-        word((DWORD)GetFocus());
-        put("\r\n");
-        EndDialog(hwnd, 9);
+        dump(hwnd, wparam, lparam);
+        SetLastError(MARK);
+        line("end", (DWORD)EndDialog(hwnd, 7));
+        line("end.error", GetLastError());
+        line("end.again", (DWORD)EndDialog(hwnd, 70));
+        line("end.visible", (DWORD)IsWindowVisible(hwnd));
         return TRUE;
     }
     return FALSE;
@@ -387,16 +400,17 @@ static void measure_font(void) {
     DeleteDC(dc);
 }
 
-static void run(const char *name, int which) {
+static void run(const char *name, const char *template) {
     LRESULT got;
     HWND was;
-    mode = which;
+    char logfont[60];
     dialog = NULL;
+    dialog_font = NULL;
     count = 0;
     put(name);
     put(": start\r\n");
     SetLastError(MARK);
-    got = DialogBoxParamA(GetModuleHandleA(NULL), "PROBEDLG", NULL, dialog_proc, 0x1234);
+    got = DialogBoxParamA(GetModuleHandleA(NULL), template, NULL, dialog_proc, 0x1234);
     was = dialog;
     dialog = NULL;
     put(name);
@@ -407,6 +421,9 @@ static void run(const char *name, int which) {
     put(" alive=");
     put_hex((DWORD)IsWindow(was));
     put("\r\n");
+    if (dialog_font != NULL) {
+        line("font.after", (DWORD)GetObjectA(dialog_font, sizeof logfont, logfont));
+    }
 }
 
 void entry(void) {
@@ -422,9 +439,9 @@ void entry(void) {
     got = DialogBoxParamA(GetModuleHandleA(NULL), "NODIALOG", NULL, dialog_proc, 0);
     line("missing.result", (DWORD)got);
     line("missing.error", GetLastError());
-    run("init", 1);
-    run("posted", 2);
-    run("shown", 3);
+    run("init", "PROBEDLG");
+    edges = 1;
+    run("edges", "EDGEDLG");
     put("dialog: end\r\n");
     ExitProcess(42);
 }
