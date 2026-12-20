@@ -8,6 +8,8 @@
  * 作る間と、ShowWindow と UpdateWindow の間と、その後に取り出すメッセージ (PeekMessageA で PM_REMOVE、無くなるまで、
  * 多くて 40) を入れ子の深さをつけて全て書く。書き方は guest/showframed.c と同じ (WM_NCCALCSIZE は wParam と最初の
  * 長方形 (既定の処理の前と後)、WINDOWPOS は位置と大きさと旗と後ろの窓の印、DC・スレッドの番号は数値を書かない)。
+ * WM_NCCREATE と WM_CREATE の lParam (CREATESTRUCT の番地) は書かない。アクセシビリティの道具など他のプロセスが送る
+ * WM_GETOBJECT は書かない (届く時は Windows の都合で決まる)。
  * 後にウィンドウとクライアントの長方形 (それぞれの後の最後のエラーも) を書き、壊す。
  */
 #include "out.h"
@@ -41,6 +43,8 @@ IMPORT HANDLE WINAPI ImmAssociateContext(HWND hwnd, HANDLE context);
 #define WM_PAINT 0x000Fu
 #define WM_ACTIVATEAPP 0x001Cu
 #define WM_SETCURSOR 0x0020u
+#define WM_GETOBJECT 0x003Du
+#define WM_NCCREATE 0x0081u
 #define SW_SHOWDEFAULT 10
 #define BLACK_BRUSH 4
 
@@ -76,7 +80,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     LRESULT result;
     RECT before;
     DWORD entered;
-    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0)) {
+    if (msg >= 0xC000u || (msg == 0x007Fu && lparam != 0) || msg == WM_GETOBJECT) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     entered = GetLastError();
@@ -111,6 +115,8 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     }
     case WM_ACTIVATEAPP:
         break;
+    case WM_NCCREATE:
+    case WM_CREATE:
     case WM_ERASEBKGND:
     case WM_PAINT:
     case 0x0094u:

@@ -5,7 +5,7 @@
  *
  * - size: GetFileVersionInfoSizeW の大きさ。info: 大きさの入れ物 (0xCC で埋める) への GetFileVersionInfoW の答えと最後の
  *   エラー (前に 1234 にする)、資源の長さ len (先頭の語)、len の位置の 4 バイト、GetFileVersionInfoA の入れ物と全て同じか。
- * - small: len - 1 の入れ物の答えと最後のエラー、入れ物の先頭の 4 バイト (触ったか)。
+ * 資源より小さい入れ物は書かない (Windows 実機の len - 1 の入れ物は成功して木を縮める。docs/measured/version.md)。
  * - 引く道筋ごと: 答え、最後のエラー、値の位置 (入れ物の先頭から)、長さ、値の先頭の 4 バイト。文字の値は UTF-16 の
  *   文字を ASCII にして書く。無い道筋は長さの出力 (前に 0x5A5A5A5A)。
  * - after_query: 引いた後の入れ物が GetFileVersionInfoA の入れ物と同じか (VerQueryValueW が写しを書くか)。
@@ -27,7 +27,6 @@ IMPORT BOOL WINAPI VerQueryValueW(const void *block, const WCHAR *sub, void **va
 
 static unsigned char wide_block[SIZE];
 static unsigned char ansi_block[SIZE];
-static unsigned char small_block[SIZE];
 
 static const WCHAR ROOT[] = {'\\',0};
 static const WCHAR TRANSLATION[] = {'\\','V','a','r','F','i','l','e','I','n','f','o','\\','T','r','a','n','s','l','a','t','i','o','n',0};
@@ -103,7 +102,6 @@ void entry(void) {
     for (i = 0; i < SIZE; i++) {
         wide_block[i] = 0xCC;
         ansi_block[i] = 0xCC;
-        small_block[i] = 0xCC;
     }
     GetFileVersionInfoA(path, 0, size, ansi_block);
     SetLastError(MARK);
@@ -119,15 +117,6 @@ void entry(void) {
     put_hex(word_at(wide_block + len));
     put(" same_as_a=");
     put_hex(same(wide_block, ansi_block, SIZE));
-    put("\r\n");
-    SetLastError(MARK);
-    ok = GetFileVersionInfoW(wide, 0, len - 1, small_block);
-    put("small.ok=");
-    put_hex((DWORD)ok);
-    put(" error=");
-    put_hex(GetLastError());
-    put(" head=");
-    put_hex(word_at(small_block));
     put("\r\n");
     query("root", ROOT, 0);
     query("translation", TRANSLATION, 0);

@@ -1,1 +1,20 @@
 ncactcap: start
+hidden_empty.off.call
+  msg=0x0000007f wparam=0x00000002
+  msg=0x0000007f wparam=0x00000000
+  msg=0x0000007f wparam=0x00000001
+hidden_empty.off=0x00000001 error=0x00000000
+hidden_empty.on.call
+hidden_empty.on=0x00000001 error=0x000004d2
+hidden_sized.off.call
+  msg=0x0000007f wparam=0x00000002
+  msg=0x0000007f wparam=0x00000000
+  msg=0x0000007f wparam=0x00000001
+hidden_sized.off=0x00000001 error=0x000004d2
+hidden_sized.on.call
+hidden_sized.on=0x00000001 error=0x000004d2
+shown_empty.on.call
+shown_empty.on=0x00000001 error=0x000004d2
+shown_empty.off.call
+shown_empty.off=0x00000001 error=0x000004d2
+ncactcap: exit

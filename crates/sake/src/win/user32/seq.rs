@@ -238,6 +238,8 @@ pub enum Step {
     Effect(Effect),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
     Succeed,
+    /// そのスレッドの最後のエラーをこの値にする (Windows 実機で列の途中で失敗の値になるところ)。
+    Error(crate::win::error::WinError),
 }
 
 /// 送り終えたときの続き。
@@ -409,6 +411,10 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;
                 Vec::new()
             }
+            Step::Error(error) => {
+                ctx.set_last_error(error)?;
+                Vec::new()
+            }
         };
         let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
         for step in expanded.into_iter().rev() {
@@ -555,7 +561,7 @@ pub const fn position(rect: super::Rect) -> [i32; 4] {
 ///
 /// # 契約
 /// - 拒む: 別のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段
+/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
@@ -568,7 +574,12 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
         Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
         None => {
             queue.focus = Some(hwnd);
-            Ok(vec![Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)), Step::Send(Send::values(hwnd, WM_SETFOCUS, 0, 0))])
+            let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
+            let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, 0, 0));
+            if super::needs::ime_detached(ctx, hwnd) {
+                return Ok(vec![context, Step::Error(crate::win::error::WinError::INVALID_HANDLE), set_focus, Step::Succeed]);
+            }
+            Ok(vec![context, set_focus])
         }
     }
 }

@@ -806,7 +806,7 @@ kani = "ole32_malloc_gate"
 domain = "IMalloc の関数が受ける番地と CoGetMalloc の文脈"
 
 [[check]]
-apis = ["version!GetFileVersionInfoSizeA", "version!GetFileVersionInfoSizeW"]
+apis = ["version!GetFileVersionInfoSizeA", "version!GetFileVersionInfoSizeW", "version!GetFileVersionInfoW"]
 clauses = []
 kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
@@ -870,3 +870,15 @@ apis = ["imm32!ImmAssociateContext", "imm32!ImmGetContext", "imm32!ImmReleaseCon
 clauses = []
 kani = "imm_association_changes"
 domain = "ImmAssociateContext の付け替え"
+
+[[check]]
+apis = ["version!GetFileVersionInfoA", "version!GetFileVersionInfoW", "version!VerQueryValueW"]
+clauses = []
+kani = "version_wide_answers"
+domain = "GetFileVersionInfoA・W の小さい入れ物と VerQueryValueW の道筋"
+
+[[check]]
+apis = ["user32!ShowWindow"]
+clauses = []
+kani = "user_framed_show"
+domain = "ShowWindow の枠つきのウィンドウの形"

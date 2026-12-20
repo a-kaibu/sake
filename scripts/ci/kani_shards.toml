@@ -68,6 +68,7 @@ proofs = [
     "sake:directory_security_fields",
     "sake:user_desktop_longs",
     "sake:imm_association_changes",
+    "sake:version_wide_answers",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -146,5 +147,6 @@ proofs = [
     "sake:version_full_size",
     "sake:gdi_font_file_flags",
     "sake:ws2_startup_versions",
+    "sake:user_framed_show",
   ],
 ]

@@ -176,3 +176,14 @@ pub(super) fn packed_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32
     let (win, env) = ctx.whole();
     crate::win::gdi32::device::insert_packed(&mut Ctx::new(win, env, at), width, height, pixels)
 }
+
+/// ウィンドウ `hwnd` の IME の入力文脈を imm32 の ImmAssociateContext で外したか。
+///
+/// # 契約
+/// - 後: 外して付け直していなければ真 @test(sake::guests showpopcap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> bool)]
+pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
+    ctx.view().imm32.detached(hwnd)
+}
