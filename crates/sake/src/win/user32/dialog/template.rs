@@ -183,9 +183,9 @@ impl Reader<'_> {
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, TemplateError>)]
     fn dword(&mut self) -> Result<u32, TemplateError> {
         let end = self.at.checked_add(4).ok_or(TemplateError::Truncated { at: self.at })?;
-        let Some(&[b0, b1, b2, b3]) = self.bytes.get(self.at..end) else { return Err(TemplateError::Truncated { at: self.at }) };
+        let Some(quad) = self.bytes.get(self.at..end).and_then(|bytes| <[u8; 4]>::try_from(bytes).ok()) else { return Err(TemplateError::Truncated { at: self.at }) };
         self.at = end;
-        Ok(u32::from_le_bytes([b0, b1, b2, b3]))
+        Ok(u32::from_le_bytes(quad))
     }
 
     /// 符号付きの 16 ビットの語を読んで進む。
@@ -272,8 +272,8 @@ impl Reader<'_> {
     #[flux_rs::spec(fn(&Self) -> Result<u16, TemplateError>)]
     fn peek(&self) -> Result<u16, TemplateError> {
         let end = self.at.checked_add(2).ok_or(TemplateError::Truncated { at: self.at })?;
-        let Some(&[low, high]) = self.bytes.get(self.at..end) else { return Err(TemplateError::Truncated { at: self.at }) };
-        Ok(u16::from_le_bytes([low, high]))
+        let Some(pair) = self.bytes.get(self.at..end).and_then(|bytes| <[u8; 2]>::try_from(bytes).ok()) else { return Err(TemplateError::Truncated { at: self.at }) };
+        Ok(u16::from_le_bytes(pair))
     }
 
     /// 位置を 4 バイトの境へ進める (テンプレートの初めから数える)。

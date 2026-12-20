@@ -58,6 +58,13 @@
 //! - 列挙の腕を可変で借りて中身へ書く (`if let Time::Virtual(now) = &mut self.time { *now = .. }`): flux-refineck の
 //!   place_ty.rs が「cannot unfold in `NoUnfold` mode」で止まった (仮想の時計、sake-host-native)。値で取り出して
 //!   腕ごと入れ直す (`if let Time::Virtual(now) = self.time { self.time = Time::Virtual(..) }`)。
+//! - 借りたスライスを `Option` の中の配列の型紙で分ける (`let Some(&[low, high]) = self.bytes.get(a..b) else { .. }`):
+//!   flux-refineck の type_env.rs が「unexpected type with free vars」で止まった (ダイアログのテンプレートの語、
+//!   user32/dialog/template.rs)。`<[u8; 2]>::try_from(..)` で配列にしてから読む。
+//! - 参照の参照の型紙の閉包を take_while に渡す (`.take_while(|&&unit| unit != 0).map(..).collect()`): flux-infer の
+//!   projections.rs が「impossible case reached」で止まった (書体の名前の ASCII、gdi32/text/mod.rs)。for 文と break で書く。
+//! - map_or_default の閉包の中で繰り返しを集める (`get(&k).map_or_default(|w| w.children.iter().rev().copied().collect())`):
+//!   flux-infer の projections.rs が止まった (子孫をたどる、user32/family.rs)。if let で取り出して extend で足す。
 
 mod guards;
 
@@ -116,8 +123,10 @@ fn borrowed_in_loop(lines: &[&str]) -> Vec<usize> {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 2] = [
+const PATTERNS: [(&str, &str); 4] = [
     (".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)"),
+    (".take_while(|&&", "参照の参照の型紙の閉包を take_while に渡すと Flux が ICE で止まる (impossible case reached。for 文と break で書く)"),
+    ("let Some(&[", "借りたスライスを Option の中の配列の型紙で分けると Flux が ICE で止まる (unexpected type with free vars。<[u8; N]>::try_from で配列にしてから読む)"),
     ("dyn Iterator<Item = (", "組を並べる trait object の繰り返しを渡すと Flux が ICE で止まる (具体的な型のまま渡す)"),
 ];
 
@@ -283,6 +292,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             }
             if guarded_copy(line) {
                 report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
+            }
+            if line.contains(".map_or_default(|") && line.contains(".collect()") {
+                report.add(path, at.saturating_add(1), "map_or_default の閉包の中で繰り返しを集めると Flux が ICE で止まる (impossible case reached。if let で取り出して extend で足す)");
             }
             if sliced_array(line) {
                 report.add(path, at.saturating_add(1), "借りたスライスを配列の形で分けると Flux が ICE で止まる (get(i) で読む)");
@@ -459,7 +471,22 @@ fn impl_in_spec(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 29] = [rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
+/// 自己試験: ダイアログのテンプレートの語を、Option の中の配列の型紙で読む。
+fn optional_array(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user32/dialog/template.rs", |text| format!("{text}\nfn broken(bytes: &[u8]) -> Option<u16> {{\n    {}low, high]) = bytes.get(0..2) else {{ return None }};\n    Some(u16::from_le_bytes([low, high]))\n}}\n", "let Some(&["));
+}
+
+/// 自己試験: 書体の名前の ASCII を、参照の参照の型紙の take_while で読む。
+fn take_while_double_ref(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/gdi32/text/mod.rs", |text| format!("{text}\nfn broken(units: &[u16]) -> usize {{ units.iter(){}unit| unit != 0).count() }}\n", ".take_while(|&&"));
+}
+
+/// 自己試験: 子孫をたどる並びを、map_or_default の閉包の中で集める。
+fn collected_default(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user32/family.rs", |text| format!("{text}\nfn broken(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {{ user.windows.get(&hwnd){}window| window.children.iter().copied().collect()) }}\n", ".map_or_default(|"));
+}
+
+pub(crate) const BREAKS: [fn(&mut Repo); 32] = [optional_array, take_while_double_ref, collected_default, rest_arm, named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {

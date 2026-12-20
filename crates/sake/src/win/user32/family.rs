@@ -184,7 +184,10 @@ pub(super) fn clipped_name(name: &[u8], room: usize) -> Vec<u8> {
 #[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
 pub(super) fn descendants(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
     let mut found = Vec::new();
-    let mut pending: Vec<Hwnd> = user.windows.get(&hwnd).map_or_default(|window| window.children.iter().rev().copied().collect());
+    let mut pending: Vec<Hwnd> = Vec::new();
+    if let Some(window) = user.windows.get(&hwnd) {
+        pending.extend(window.children.iter().rev().copied());
+    }
     while let Some(next) = pending.pop() {
         found.push(next);
         if let Some(window) = user.windows.get(&next) {

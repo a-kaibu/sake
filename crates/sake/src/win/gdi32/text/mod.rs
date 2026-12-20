@@ -378,7 +378,14 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
 #[must_use]
 #[flux_rs::spec(fn(&[u16]) -> Option<Vec<u8>>)]
 pub fn ascii_face(family: &[u16]) -> Option<Vec<u8>> {
-    family.iter().take_while(|&&unit| unit != 0).map(|&unit| u8::try_from(unit).ok().filter(u8::is_ascii)).collect()
+    let mut bytes = Vec::new();
+    for &unit in family {
+        if unit == 0 {
+            break;
+        }
+        bytes.push(u8::try_from(unit).ok().filter(u8::is_ascii)?);
+    }
+    Some(bytes)
 }
 
 /// # 契約
