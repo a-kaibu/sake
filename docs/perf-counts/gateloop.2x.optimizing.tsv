@@ -24,7 +24,7 @@ allocs [段] 簡約	27
 allocs [段] 読み込み(instantiate)	405
 allocs [段] 起動	236
 calls [API]	257
-calls [kome] advance	258
+calls [kome] advance	1
 calls [kome] grant	257
 calls [kome] poll_effect	270
 calls [kome] relinquish	257
@@ -69,7 +69,7 @@ host.input	257
 host.list	0
 host.next_input	0
 host.next_ready	0
-host.now	259
+host.now	2
 host.open	0
 host.poll	257
 host.ran	257
@@ -80,7 +80,7 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	6516805
+instructions	6504946
 jit.calls	359
 jit.compiled	719
 jit.deduped	0

@@ -38,7 +38,7 @@ allocs [段] 読み込み(instantiate)	15930
 allocs [段] 起動	392
 allocs [段] 重複ロードの削減	109
 calls [API]	1402
-calls [kome] advance	1485
+calls [kome] advance	14
 calls [kome] complete	1093
 calls [kome] grant	1484
 calls [kome] poll_effect	3707
@@ -106,7 +106,7 @@ host.input	1484
 host.list	0
 host.next_input	13
 host.next_ready	13
-host.now	1486
+host.now	15
 host.open	0
 host.poll	1484
 host.ran	1471
@@ -117,7 +117,7 @@ host.sound_bytes	400
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	132211386
+instructions	132137858
 jit.calls	3685
 jit.compiled	71889
 jit.deduped	0

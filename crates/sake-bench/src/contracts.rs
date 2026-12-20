@@ -252,7 +252,7 @@ pub fn nudge(table: &mut Table, scenario: &str, name: &str, delta: i64) {
 }
 
 /// 全ての契約。
-pub const CONTRACTS: [Contract; 9] = [
+pub const CONTRACTS: [Contract; 10] = [
     Contract {
         rule: "no-leak",
         case: "api-loops",
@@ -296,6 +296,17 @@ pub const CONTRACTS: [Contract; 9] = [
         scenarios: &["gateloop.1x.optimizing", "gateloop.2x.optimizing", "apiloop.1x.optimizing", "apiloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing"],
         check: |table| API_CALL_INSTRUCTIONS.iter().map(|&(once, twice, limit)| Check { name: format!("{once}: 一回の呼び出しのホストの命令"), observed: per_call(table, once, twice), expect: Expect::AtMost(limit) }).collect(),
         breaks: &[|table| nudge(table, "gateloop.2x.optimizing", crate::table::INSTRUCTIONS, 1_100_000), |table| nudge(table, "apiloop.2x.optimizing", crate::table::INSTRUCTIONS, 400_000), |table| nudge(table, "sectionloop.2x.optimizing", crate::table::INSTRUCTIONS, 800_000)],
+    },
+    Contract {
+        rule: "api-cost",
+        case: "clock-reads",
+        about: "API を呼ぶたびにホストの時計を読まない (V8 では読むたびに JS と Wasm を行き来する): 互換層を通る API を 128 回呼ぶ差で、時計を読む数の差は一回まで (実行した命令の数で CLOCK_STEPS ごとに読む)",
+        scenarios: &["gateloop.1x.optimizing", "gateloop.2x.optimizing"],
+        check: |table| {
+            let reads = value(table, "gateloop.2x.optimizing", "host.now").saturating_sub(value(table, "gateloop.1x.optimizing", "host.now"));
+            vec![Check { name: "host.now (128 回の呼び出しの差)".to_owned(), observed: reads, expect: Expect::AtMost(1) }]
+        },
+        breaks: &[|table| nudge(table, "gateloop.2x.optimizing", "host.now", 128)],
     },
     Contract {
         rule: "retranslate-only-when-needed",
