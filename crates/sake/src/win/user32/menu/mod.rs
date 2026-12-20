@@ -100,6 +100,9 @@ pub enum Target {
     Command(u16),
     /// サブメニューのハンドル。
     Popup(u32),
+    /// 区切り (MF_SEPARATOR) と番号。Windows 実機 (guest/menusep.golden) は名前の空の資源の項目と AppendMenuA の
+    /// MF_SEPARATOR を区切りにし、番号で探すとき (MF_BYCOMMAND) は WM_COMMAND の項目と同じく番号で見つける。
+    Separator(u16),
 }
 
 /// メニューの項目。
@@ -110,6 +113,8 @@ pub struct Item {
     /// 灰色の (選べない、MF_GRAYED) 項目か。Windows 実機 (guest/translateaccel.golden) の TranslateAcceleratorA は、
     /// ポップアップの中の灰色の項目には WM_COMMAND を送らない。
     pub grayed: bool,
+    /// 選べない (MF_DISABLED) 項目か。Windows 実機 (guest/menusep.golden) は区切りを灰色で選べない項目にする。
+    pub disabled: bool,
     /// 行き先。
     pub target: Target,
     /// 名前 (UTF-16)。
@@ -261,8 +266,8 @@ impl Menus {
             let Some(item) = self.menus.get(&at).and_then(|menu| menu.items.get(index)) else { continue };
             pending.push((at, index.saturating_add(1)));
             match item.target {
-                Target::Command(found) if found == id => return Ok(Some((at, index))),
-                Target::Command(_) => {}
+                Target::Command(found) | Target::Separator(found) if found == id => return Ok(Some((at, index))),
+                Target::Command(_) | Target::Separator(_) => {}
                 Target::Popup(sub) => pending.push((sub, 0)),
             }
         }
@@ -449,8 +454,8 @@ fn broken() -> End {
 /// 資源の一つの段 (と入れ子のサブメニュー) を読み、メニューを作る。
 ///
 /// # 契約
-/// - 拒む: 壊れた資源、測っていない項目の印 (MF_GRAYED・MF_CHECKED・MF_POPUP・MF_END の他)、名前の空の項目 (区切り)、項目の無い段、[`DEPTH_LIMIT`] より深い入れ子、ハンドルが尽きれば `End`
-/// - 後: 段の項目 (サブメニューは先に作ったハンドル) のメニューのハンドル @test(sake::guests menu::the_default_host_matches_windows)
+/// - 拒む: 壊れた資源、測っていない項目の印 (MF_GRAYED・MF_CHECKED・MF_POPUP・MF_END の他)、印のある名前の空の項目、項目の無い段、[`DEPTH_LIMIT`] より深い入れ子、ハンドルが尽きれば `End`
+/// - 後: 段の項目 (サブメニューは先に作ったハンドル) のメニューのハンドル。名前の空の項目は灰色で選べない項目にし、サブメニューでなければ区切りにする @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
 /// - 変える: menus, reader.at
 /// - 失敗: 変えうる menus, reader.at — 入れ子のサブメニューを作った後で止まる
 ///
@@ -469,14 +474,17 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
         }
         let id = if flags & MF_POPUP == 0 { Some(reader.word()?) } else { None };
         let text = reader.text()?;
-        if text.is_empty() {
-            return Err(unsupported(API, User32Case::EmptyNameItem));
+        // 名前の空の項目は灰色で選べない項目になり、サブメニューでなければ区切りになる (guest/menusep.golden)。
+        let empty = text.is_empty();
+        if empty && flags & (MF_GRAYED | MF_CHECKED) != 0 {
+            return Err(unsupported(API, User32Case::EmptyNameItemWithMark));
         }
         let target = match id {
+            Some(id) if empty => Target::Separator(id),
             Some(id) => Target::Command(id),
             None => Target::Popup(parse(reader, menus, depth.saturating_add(1))?),
         };
-        menu.items.push(Item { checked: flags & MF_CHECKED != 0, grayed: flags & MF_GRAYED != 0, target, text, measured: false });
+        menu.items.push(Item { checked: flags & MF_CHECKED != 0, grayed: empty || flags & MF_GRAYED != 0, disabled: empty, target, text, measured: false });
         if flags & MF_END != 0 {
             break;
         }
@@ -539,7 +547,7 @@ fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Re
     match ctx.dll().menus.target(menu, position) {
         Err(NotMenu) => ctx.fail(WinError::INVALID_MENU_HANDLE, 0),
         Ok(Some(Target::Popup(sub))) => Ok(Reply::Return(sub)),
-        Ok(Some(Target::Command(_)) | None) => Ok(Reply::Return(0)),
+        Ok(Some(Target::Command(_) | Target::Separator(_)) | None) => Ok(Reply::Return(0)),
     }
 }
 
@@ -557,7 +565,7 @@ fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -
     }
     match ctx.dll().menus.target(menu, position) {
         Err(NotMenu) => ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX),
-        Ok(Some(Target::Command(id))) => Ok(Reply::Return(u32::from(id))),
+        Ok(Some(Target::Command(id) | Target::Separator(id))) => Ok(Reply::Return(u32::from(id))),
         Ok(Some(Target::Popup(_))) => Ok(Reply::Return(u32::MAX)),
         Ok(None) => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
     }
@@ -738,7 +746,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let bounds = seq::window_bounds(ctx, hwnd)?;
     let dc = super::needs::window_dc(ctx, hwnd, Region::rect(bounds))?;
     let menu = ctx.dll_mut().menus.get_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
-    if menu.items.iter().any(|item| item.grayed) {
+    if menu.items.iter().any(|item| item.grayed || item.disabled || matches!(item.target, Target::Separator(_))) {
         return Err(unsupported(LAYOUT, User32Case::LayOutGrayTopItem));
     }
     let mut steps = vec![Step::Send(Send {
@@ -752,7 +760,7 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let flags = menu.bar.flags();
     for (position, (item, &(text, _))) in menu.items.iter().zip(&widths).enumerate().filter(|(_, (item, _))| !item.measured) {
         let item = match item.target {
-            Target::Command(id) => u32::from(id),
+            Target::Command(id) | Target::Separator(id) => u32::from(id),
             Target::Popup(sub) => sub,
         };
         let position = u32::try_from(position).map_err(|_| unsupported(LAYOUT, User32Case::TooManyItems))?;
@@ -808,7 +816,7 @@ pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) ->
     if menu.items.iter().any(|item| item.checked) {
         return Err(unsupported(DRAW, User32Case::DrawTopItemWithMark));
     }
-    if menu.items.iter().any(|item| item.grayed) {
+    if menu.items.iter().any(|item| item.grayed || item.disabled || matches!(item.target, Target::Separator(_))) {
         return Err(unsupported(DRAW, User32Case::DrawGrayTopItem));
     }
     let send = |message, lparam, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check });
@@ -858,7 +866,7 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
     let mut words = [0u32; DRAW_ITEM_WORDS];
     words[0] = ODT_MENU;
     words[2] = match item.target {
-        Target::Command(id) => u32::from(id),
+        Target::Command(id) | Target::Separator(id) => u32::from(id),
         Target::Popup(sub) => sub,
     };
     words[3] = ODA_DRAWENTIRE;

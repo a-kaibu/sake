@@ -647,3 +647,15 @@ apis = ["kernel32!GetLocaleInfoA"]
 clauses = []
 kani = "installed_region_values"
 domain = "GetLocaleInfoA の表の地域の LOCALE_ILANGUAGE"
+
+[[check]]
+apis = ["user32!AppendMenuA"]
+clauses = []
+kani = "append_menu_kinds"
+domain = "AppendMenuA の旗の扱い"
+
+[[check]]
+apis = ["user32!GetMenuState", "user32!CheckMenuItem", "user32!EnableMenuItem", "user32!LoadMenuA", "user32!DeleteMenu"]
+clauses = []
+kani = "menu_item_state_bits"
+domain = "GetMenuState・CheckMenuItem・EnableMenuItem の項目の状態"

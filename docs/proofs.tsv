@@ -104,3 +104,5 @@ calendar_text_ascii	3	1252 の ASCII 一文字の文字列
 full_name_fresh_errors	10	full_name_fresh: version・user32 と 7 バイトまでの任意の名前
 locale_listing_flags	6	listing: 全ての u32 の旗
 installed_region_values	6	hex4: 全ての u32 の番号
+append_menu_kinds	4	appended: 全ての u32 の旗
+menu_item_state_bits	4	item_state: 全ての印・種類・番号と 0x1FF までの項目の数

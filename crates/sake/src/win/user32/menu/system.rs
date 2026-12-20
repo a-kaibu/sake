@@ -64,7 +64,7 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
     if let Some(menu) = window.system_menu {
         return Ok(Reply::Return(menu));
     }
-    let items = SYSTEM_ITEMS.iter().map(|&id| Item { checked: false, grayed: false, target: Target::Command(id), text: Vec::new(), measured: false }).collect();
+    let items = SYSTEM_ITEMS.iter().map(|&id| Item { checked: false, grayed: false, disabled: false, target: Target::Command(id), text: Vec::new(), measured: false }).collect();
     let menu = ctx.dll_mut().menus.insert(Menu { items, bar: Bar::default() }).ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {
         window.system_menu = Some(menu);
@@ -73,8 +73,8 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (u32, u32)) -> R
 }
 
 /// # 契約
-/// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、MF_BYCOMMAND の区切りの ID・16 ビットを超える ID・無いメニューは `Unsupported`
-/// - 後: 何も送らない。MF_BYCOMMAND は ID の最初の項目を消して TRUE、無ければ FALSE。MF_BYPOSITION は範囲の内の位置の項目を消して (ポップアップならサブメニューも入れ子まで壊して) TRUE、範囲の外 (負も) なら FALSE。どちらも最後のエラーは変えない。MF_BYPOSITION のメニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。最上段の項目を消したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
+/// - 拒む: MF_BYCOMMAND と MF_BYPOSITION の他の旗、MF_BYCOMMAND の 16 ビットを超える ID・無いメニューは `Unsupported`
+/// - 後: 何も送らない。MF_BYCOMMAND は ID の最初の項目 (区切りも。guest/menusep.golden の delete.id0) を消して TRUE、無ければ FALSE。MF_BYPOSITION は範囲の内の位置の項目を消して (ポップアップならサブメニューも入れ子まで壊して) TRUE、範囲の外 (負も) なら FALSE。どちらも最後のエラーは変えない。MF_BYPOSITION のメニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。最上段の項目を消したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — MF_BYPOSITION のメニューでないハンドルの最後のエラーを書く途中で止まる。メニューは変えない
 ///
@@ -84,9 +84,6 @@ fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)
     const API: &str = "DeleteMenu";
     let deleted = match flags {
         MF_BYCOMMAND => {
-            if item == 0 {
-                return Err(unsupported(API, User32Case::SeparatorId));
-            }
             let id = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IdOver16Bits))?;
             if ctx.dll().menus.get(menu).is_none() {
                 return Err(unsupported(API, User32Case::UnmeasuredMissingMenu));

@@ -50,6 +50,7 @@ proofs = [
     "sake:system32_file_names",
     "sake:full_name_fresh_errors",
     "sake:installed_region_values",
+    "sake:menu_item_state_bits",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -109,5 +110,6 @@ proofs = [
     "sake:critical_section_ex_rules",
     "sake:calendar_text_ascii",
     "sake:locale_listing_flags",
+    "sake:append_menu_kinds",
   ],
 ]

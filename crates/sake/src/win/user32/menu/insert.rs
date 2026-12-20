@@ -30,8 +30,9 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// 項目を差し込む・名前を読む関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!(User32, "InsertMenuItemA", insert_menu_item_a),
+    api!(User32, "AppendMenuA", append_menu_a),
     api!(User32, "GetMenuStringA", get_menu_string_a),
 ];
 
@@ -90,7 +91,7 @@ fn narrow(text: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, u32) -> bool)]
-fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
+pub(in crate::win::user32) fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
     ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
 }
 
@@ -121,11 +122,7 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
         return Err(unsupported(API, User32Case::OtherMenuType));
     }
     let id = u16::try_from(id).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
-    if name == 0 {
-        return Err(unsupported(API, User32Case::NullName));
-    }
-    let Ok(Some(bytes)) = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_LIMIT).or_fault()? else { return Err(unsupported(API, User32Case::UnreadableOrLongName)) };
-    let text = wide(&bytes, ctx.core().code_page).ok_or(unsupported(API, User32Case::NameInvalidCp932In932))?;
+    let text = item_name(ctx, API, name)?;
     let (owner, index) = if by_position == FALSE {
         let wanted = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
         ctx.dll().menus.find_command(menu, wanted).ok().flatten().unwrap_or((menu, usize::MAX))
@@ -135,7 +132,7 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
     if is_bar(ctx, owner) {
         return Err(unsupported(API, User32Case::InsertIntoMenuBar));
     }
-    let entry = Item { checked: false, grayed: false, target: Target::Command(id), text, measured: false };
+    let entry = Item { checked: false, grayed: false, disabled: false, target: Target::Command(id), text, measured: false };
     ctx.dll_mut().menus.insert_item(owner, index, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
     Ok(Reply::Return(TRUE))
 }
@@ -188,3 +185,99 @@ fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags)
     }
     Ok(Reply::Return(u32::try_from(shown.len()).map_err(|_| unsupported(API, User32Case::NameTooLong))?))
 }
+
+/// 項目の名前 (ゲストの ANSI の 0 で終わる文字列) を UTF-16 にする。
+///
+/// # 契約
+/// - 拒む: NULL・読めない・長すぎる名前、932 で CP932 として正しくない名前、kome の失敗なら `End`
+/// - 後: 既定の ANSI コードページで読んだ名前 @test(sake::guests insertmenu::the_default_host_matches_windows) @test(sake::guests menusep::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Vec<u16>, End>)]
+fn item_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Vec<u16>, End> {
+    if name == 0 {
+        return Err(unsupported(api, User32Case::NullName));
+    }
+    let Ok(Some(bytes)) = abi::read_c_string(ctx.core().process, ctx.env(), Va::new(name), NAME_LIMIT).or_fault()? else { return Err(unsupported(api, User32Case::UnreadableOrLongName)) };
+    wide(&bytes, ctx.core().code_page).ok_or(unsupported(api, User32Case::NameInvalidCp932In932))
+}
+
+/// AppendMenuA の旗: 名前の項目の印 (MF_GRAYED・MF_CHECKED)、区切り (MF_SEPARATOR)、サブメニュー (MF_POPUP)。
+const APPEND_MARKS: u32 = 0x0001 | 0x0008;
+const APPEND_SEPARATOR: u32 = 0x0800;
+const APPEND_POPUP: u32 = 0x0010;
+
+/// AppendMenuA が足す項目の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Appended {
+    /// 名前と番号の項目 (印は旗のとおり)。
+    Text { grayed: bool, checked: bool },
+    /// 灰色で選べない区切り。
+    Separator,
+    /// サブメニュー (番号の欄がハンドル)。
+    Popup,
+    /// 測っていない旗。
+    Unmeasured,
+}
+
+/// AppendMenuA の旗 `flags` が足す項目。Windows 実機 (guest/menusep.golden) は MF_STRING (0) と MF_GRAYED | MF_CHECKED の
+/// 名前の項目、MF_SEPARATOR の区切り (灰色で選べない項目になる)、MF_POPUP のサブメニューを足す。
+///
+/// # 契約
+/// - 後: MF_GRAYED と MF_CHECKED だけなら名前の項目、MF_SEPARATOR だけなら区切り、MF_POPUP だけならサブメニュー、他は測っていない @kani(append_menu_kinds)
+///
+/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
+#[flux_rs::sig(fn(u32) -> Appended)]
+const fn appended(flags: u32) -> Appended {
+    match flags {
+        APPEND_SEPARATOR => Appended::Separator,
+        APPEND_POPUP => Appended::Popup,
+        marks if marks & !APPEND_MARKS == 0 => Appended::Text { grayed: marks & 0x0001 != 0, checked: marks & 0x0008 != 0 },
+        _ => Appended::Unmeasured,
+    }
+}
+
+/// # 契約
+/// - 拒む: 測っていない旗、16 ビットを超える番号、メニューでないサブメニュー、NULL・空・読めない・長すぎる名前、932 で CP932 として正しくない名前、ウィンドウのメニューの行へ足すこと、kome の失敗なら `End`
+/// - 後: [`appended`] の項目 (名前と番号、灰色で選べない区切りと番号、サブメニュー) をメニューの最後に足して TRUE (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menusep::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる。メニューは変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "AppendMenuA";
+    if ctx.dll().menus.get(menu).is_none() {
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
+    }
+    if is_bar(ctx, menu) {
+        return Err(unsupported(API, User32Case::InsertIntoMenuBar));
+    }
+    let kind = appended(flags);
+    let text = match kind {
+        Appended::Separator => Vec::new(),
+        Appended::Unmeasured => return Err(unsupported(API, User32Case::OtherMenuType)),
+        Appended::Text { .. } | Appended::Popup => {
+            let text = item_name(ctx, API, name)?;
+            if text.is_empty() {
+                return Err(unsupported(API, User32Case::EmptyAppendedName));
+            }
+            text
+        }
+    };
+    let number = || u16::try_from(id).map_err(|_| unsupported(API, User32Case::IndexOver16Bits));
+    let entry = match kind {
+        Appended::Text { grayed, checked } => Item { checked, grayed, disabled: false, target: Target::Command(number()?), text, measured: false },
+        Appended::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(number()?), text, measured: false },
+        Appended::Popup if ctx.dll().menus.get(id).is_some() => Item { checked: false, grayed: false, disabled: false, target: Target::Popup(id), text, measured: false },
+        Appended::Popup => return Err(unsupported(API, User32Case::AppendedPopupNotMenu)),
+        Appended::Unmeasured => return Err(unsupported(API, User32Case::OtherMenuType)),
+    };
+    ctx.dll_mut().menus.insert_item(menu, usize::MAX, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
+    Ok(Reply::Return(TRUE))
+}
+
+#[cfg(kani)]
+mod proofs;
