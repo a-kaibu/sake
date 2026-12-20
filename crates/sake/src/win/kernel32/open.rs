@@ -39,6 +39,8 @@ const CREATE_ALWAYS: u32 = 2;
 const OPEN_EXISTING: u32 = 3;
 /// 無いデバイスを開いて測った権利 (読み書き・読むだけ・0)。
 const DEVICE_ACCESS: [u32; 3] = [GENERIC_READ | GENERIC_WRITE, GENERIC_READ, 0];
+/// 無いデバイスを開いて測った共有 (読み書き・読み込みだけ)。
+const DEVICE_SHARES: [u32; 2] = [FILE_SHARE_READ | FILE_SHARE_WRITE, FILE_SHARE_READ];
 const OPEN_ALWAYS: u32 = 4;
 const TRUNCATE_EXISTING: u32 = 5;
 
@@ -101,7 +103,7 @@ const fn plain_attributes(flags: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、FILE_ATTRIBUTE_NORMAL と読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS) 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、`read_path_in` の拒む名前なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
-/// - 後: SECURITY_ATTRIBUTES は NULL と同じに扱う (guest/filesec.golden)。A 版で、共有の読み書きと OPEN_EXISTING で読み書き・読むだけ・権利 0 で開く、無いと測ったデバイス (`\\\\.\\SICE` など) は INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND @test(sake::guests devopen::the_default_host_matches_windows)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す @test(sake::guests widefiles::the_default_host_matches_windows)
+/// - 後: SECURITY_ATTRIBUTES は NULL と同じに扱う (guest/filesec.golden)。A 版で、共有の読み書きか読み込みだけと OPEN_EXISTING で読み書き・読むだけ・権利 0 で開く、無いと測ったデバイス (`\\\\.\\SICE` など) は INVALID_HANDLE_VALUE と ERROR_FILE_NOT_FOUND @test(sake::guests devopen::the_default_host_matches_windows) @test(sake::guests devshare::the_default_host_matches_windows)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、共有の衝突を確かめてから記憶域で開き、表に登録してからハンドルを作る
@@ -118,9 +120,9 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     if !plain_attributes(flags) {
         return Err(unsupported(api, Kernel32Case::OtherFileAttributes));
     }
-    // 無いデバイスは、権利 0 でも開き方を確かめる前に ERROR_FILE_NOT_FOUND (guest/devopen.golden)。測ったのは A 版の
-    // 読み書き・読むだけ・権利 0 を、共有の読み書きと OPEN_EXISTING で開くとき。
-    if chars == Chars::Ansi && how == OPEN_EXISTING && share == FILE_SHARE_READ | FILE_SHARE_WRITE && DEVICE_ACCESS.contains(&access) {
+    // 無いデバイスは、権利 0 でも開き方を確かめる前に ERROR_FILE_NOT_FOUND (guest/devopen.golden・guest/devshare.golden)。
+    // 測ったのは A 版の読み書き・読むだけ・権利 0 を、共有の読み書きか読み込みだけと OPEN_EXISTING で開くとき。
+    if chars == Chars::Ansi && how == OPEN_EXISTING && DEVICE_SHARES.contains(&share) && DEVICE_ACCESS.contains(&access) {
         let at = ctx.at();
         match read_name(ctx.process(), ctx.env(), at, api, name)? {
             Ok(bytes) if absent_device(&bytes) => return ctx.fail(WinError::FILE_NOT_FOUND, INVALID_HANDLE_VALUE),

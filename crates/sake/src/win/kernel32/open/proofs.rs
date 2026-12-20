@@ -24,11 +24,15 @@ fn absent_device_names() {
     kani::assume(len <= 9);
     let name = &bytes[..len];
     if absent_device(name) {
-        assert!(len >= 8);
+        assert!(len >= 7);
         assert!(matches!(bytes[0], b'\\' | b'/') && matches!(bytes[1], b'\\' | b'/') && bytes[2] == b'.' && matches!(bytes[3], b'\\' | b'/'));
         let upper = |at: usize| bytes[at].to_ascii_uppercase();
-        assert!((len == 8 && upper(4) == b'S' && upper(5) == b'I' && upper(6) == b'C' && upper(7) == b'E') || (len == 9 && upper(4) == b'N' && upper(5) == b'T'));
+        assert!(
+            (len == 7 && upper(4) == b'T' && upper(5) == b'R' && upper(6) == b'W')
+                || (len == 8 && upper(4) == b'S' && upper(5) == b'I' && upper(6) == b'C' && upper(7) == b'E')
+                || (len == 9 && upper(4) == b'N' && upper(5) == b'T')
+        );
     }
-    assert!(absent_device(b"\\\\.\\SICE") && absent_device(b"//./sice") && absent_device(b"\\\\.\\NTICE"));
+    assert!(absent_device(b"\\\\.\\SICE") && absent_device(b"//./sice") && absent_device(b"\\\\.\\NTICE") && absent_device(b"\\\\.\\trw"));
     assert!(!absent_device(b"\\\\.\\SIC") && !absent_device(b"\\\\?\\SICE") && !absent_device(b"C:\\SICE"));
 }

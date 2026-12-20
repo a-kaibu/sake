@@ -462,7 +462,7 @@ unsupported = [
     "Kernel32Case::NameEndsWithDotOrSpace",
     "Kernel32Case::DosDeviceName",
 ]
-verified = ["headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create", "sysmisc.golden: hint.0x08000000.opened, hint.0x08000000.read, hint.0x10000000.opened, hint.0x08000080.opened"]
+verified = ["devshare.golden: SICE.invalid, NTICE.invalid, DBXSTAND.invalid, EXSTAND.invalid, TRW.invalid, FILEVXD.invalid, FILEMON.invalid, REGVXD.invalid, REGMON.invalid", "headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create", "sysmisc.golden: hint.0x08000000.opened, hint.0x08000000.read, hint.0x10000000.opened, hint.0x08000080.opened"]
 
 [[api]]
 module = "kernel32"
@@ -1440,6 +1440,13 @@ name = "GetFileVersionInfoSizeA"
 contract = "実行ファイル自身 (名前の大文字と小文字は区別しない) なら VERSIONINFO の資源の長さの 2 倍 + 4 を返し、ハンドルの出力に 0 を書いて最後のエラーを 0 にする。無いファイルはハンドルの出力に 0 を書いて 0 と ERROR_FILE_NOT_FOUND。ハンドルの出力が NULL なら書かずに同じ答え。"
 unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::UnwritableHandleOut"]
 verified = ["krkrpaths.golden: size, missing.size, null_handle.size, null_handle.missing"]
+
+[[api]]
+module = "version"
+name = "GetFileVersionInfoSizeW"
+contract = "GetFileVersionInfoSizeA と同じ答え (名前は UTF-16)。"
+unsupported = ["VersionCase::InvalidName", "VersionCase::NotExecutable", "VersionCase::UnopenableFile", "VersionCase::ExecutableWithoutResources", "VersionCase::NotOneLanguage", "VersionCase::VersionInfoTooLarge", "VersionCase::UnreadableVersionInfo", "VersionCase::VersionSizeMismatch", "VersionCase::UnwritableHandleOut"]
+verified = ["verw.golden: own.size, own_null.size, missing.size"]
 
 [[api]]
 module = "user32"

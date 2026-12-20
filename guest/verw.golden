@@ -1,2 +1,5 @@
 verw: start
+own.size=0x00000274 handle=0x00000000 error=0x00000000
+own_null.size=0x00000274 handle=0x00000000 error=0x00000000
+missing.size=0x00000000 handle=0x00000000 error=0x00000002
 verw: exit

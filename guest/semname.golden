@@ -1,2 +1,12 @@
 semname: start
+first=0x00000000 error=0x00000000
+again=0x00000000 error=0x000000b7
+open=0x00000000 error=0x000004d2
+open_missing=0x00000001 error=0x00000002
+release_first=0x00000001 previous=0x00000000 error=0x000004d2
+release_again=0x00000000 previous=0x00005a5a error=0x0000012a
+release_opened=0x00000000 previous=0x00005a5a error=0x0000012a
+mutex_name=0x00000001 error=0x00000006
+reborn=0x00000000 error=0x00000000
+release_reborn=0x00000001 previous=0x00000000 error=0x000004d2
 semname: exit

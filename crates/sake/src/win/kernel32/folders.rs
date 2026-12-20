@@ -256,15 +256,39 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
 /// 篩型で絞らない: ゲストの番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
 fn directory_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
-    if security == 0 {
-        return Ok(());
-    }
+    let Some(field) = descriptor_field(security) else { return Ok(()) };
     let mut descriptor = [0; 4];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(security.wrapping_add(4)), &mut descriptor).or_unsupported(api, Kernel32Case::UnreadableSecurityAttributes)?;
-    if descriptor != [0; 4] {
+    abi::read_into(ctx.process(), ctx.env(), Va::new(field), &mut descriptor).or_unsupported(api, Kernel32Case::UnreadableSecurityAttributes)?;
+    if !plain_descriptor(descriptor) {
         return Err(unsupported(api, Kernel32Case::SecurityDescriptorGiven));
     }
     Ok(())
+}
+
+/// セキュリティ属性 `security` の記述子の欄 (lpSecurityDescriptor、先頭から 4 バイト目) の番地。
+///
+/// # 契約
+/// - 拒む: NULL の属性なら `None`
+/// - 後: 属性の番地 + 4 (2^32 で回る) @kani(directory_security_fields)
+///
+/// 篩型で絞らない: 番地はどの値でも (足すだけ)
+#[flux_rs::sig(fn(u32) -> Option<u32>)]
+const fn descriptor_field(security: u32) -> Option<u32> {
+    match security {
+        0 => None,
+        given => Some(given.wrapping_add(4)),
+    }
+}
+
+/// 記述子の欄のバイト `descriptor` が NULL の記述子か。
+///
+/// # 契約
+/// - 後: 4 バイトが全て 0 のときだけ真 @kani(directory_security_fields)
+///
+/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
+#[flux_rs::sig(fn([u8; 4]) -> bool)]
+const fn plain_descriptor(descriptor: [u8; 4]) -> bool {
+    u32::from_le_bytes(descriptor) == 0
 }
 
 /// # 契約

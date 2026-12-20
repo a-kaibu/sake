@@ -1,2 +1,13 @@
 rootfind: start
+cd_root=0x00000001
+dot_star.found=0x00000000 error=0x000004d2
+dot_star.dots=0x00000000,0x00000000 first_dot=0x00000000
+star.found=0x00000000 error=0x000004d2
+star.dots=0x00000000,0x00000000 first_dot=0x00000000
+drive_star.found=0x00000000 error=0x000004d2
+drive_star.dots=0x00000000,0x00000000 first_dot=0x00000000
+slash_star.found=0x00000000 error=0x000004d2
+slash_star.dots=0x00000000,0x00000000 first_dot=0x00000000
+windows_star.found=0x00000000 error=0x000004d2
+windows_star.dots=0x00000001,0x00000001 first_dot=0x00000001
 rootfind: exit

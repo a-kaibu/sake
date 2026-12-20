@@ -23,6 +23,10 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
         |repo| repo.edit("guest/crt/proofs/kernelbase.c", |text| text.replacen("void kernelbase_last_error(void) {", "void kernelbase_last_error(int broken) {", 1)),
         |repo| repo.edit("crates/sake/src/win/kernel32/calendar/proofs.rs", |text| text.replacen("#[kani::proof]\n#[kani::unwind(3)]\nfn calendar_text_ascii", "#[kani::proof]\nfn calendar_text_ascii", 1)),
         |repo| repo.edit("crates/sake/src/win/kernel32/calendar/proofs.rs", |text| text.replacen("#[kani::unwind(3)]\nfn calendar_text_ascii", "#[kani::unwind(2)]\nfn calendar_text_ascii", 1)),
+        |repo| repo.edit(PROOFS_TSV, |text| {
+            let row = text.lines().find(|line| line.starts_with("calendar_text_ascii\t")).unwrap_or("").replacen("\t3\t", "\t1\t", 1);
+            format!("{text}{row}\n")
+        }),
         |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).flat_map(|line| [line, "
 "]).collect()),
     ],
@@ -77,7 +81,13 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
             (columns.next().unwrap_or(""), columns.next().unwrap_or(""))
         })
         .collect();
-    let listed: BTreeSet<String> = rows.iter().map(|(name, _)| (*name).to_owned()).collect();
+    let mut listed: BTreeSet<String> = BTreeSet::new();
+    // 同じ証明の二つの行 (マージで両方の行を残したもの) は、どちらの展開の上限が正しいか決まらない。
+    for (name, _) in &rows {
+        if !listed.insert((*name).to_owned()) {
+            report.add(PROOFS_TSV, 1, format!("証明 {name} の行が二つある"));
+        }
+    }
     for (path, at, name, unwind) in &unwinds {
         let Some((_, bound)) = rows.iter().find(|(listed, _)| listed == name) else { continue };
         match unwind {

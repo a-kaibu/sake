@@ -84,13 +84,14 @@ fn is_device(part: &str) -> bool {
 /// ANSI 版の関数が受け取る名前の長さの上限 (終わりの 0 を含めない)。
 pub const MAX_PATH_CHARS: usize = 259;
 
-/// Windows 実機で無いと測ったデバイスの名前 (SoftICE のドライバー、guest/devopen.golden)。ASCII の大文字で書く。
-const ABSENT_DEVICES: [&[u8]; 5] = [b"SICE", b"NTICE", b"SIWVID", b"SIWDEBUG", b"ICEEXT"];
+/// Windows 実機で無いと測ったデバイスの名前 (SoftICE などのデバッガと監視の道具のドライバー、guest/devopen.golden・
+/// guest/devshare.golden)。ASCII の大文字で書く。
+const ABSENT_DEVICES: [&[u8]; 12] = [b"SICE", b"NTICE", b"SIWVID", b"SIWDEBUG", b"ICEEXT", b"DBXSTAND", b"EXSTAND", b"TRW", b"FILEVXD", b"FILEMON", b"REGVXD", b"REGMON"];
 
 /// 名前 `name` がデバイスの名前空間 (`\\.\`、区切りは `\` か `/`) の、Windows 実機で無いと測ったデバイスか。
 ///
 /// # 契約
-/// - 後: 区切り二つと `.` と区切りの後が [`ABSENT_DEVICES`] のどれか (ASCII の大文字と小文字を区別しない) なら真 @test(sake::guests devopen::the_default_host_matches_windows) @kani(absent_device_names)
+/// - 後: 区切り二つと `.` と区切りの後が [`ABSENT_DEVICES`] のどれか (ASCII の大文字と小文字を区別しない) なら真 @test(sake::guests devopen::the_default_host_matches_windows) @test(sake::guests devshare::the_default_host_matches_windows) @kani(absent_device_names)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 #[flux_rs::sig(fn(&[u8]) -> bool)]

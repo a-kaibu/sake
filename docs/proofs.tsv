@@ -134,9 +134,8 @@ gdi_font_file_flags	1	u32 の全ての旗と予約
 user_popup_frame	1	u32 の全ての様式
 ws2_startup_versions	1	u16 の全ての版
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
-section_init_and_delete	1	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の initial_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
-section_wait_and_wake	1	SectionWait・SectionWake の数と結果、待つ前の SpinCount と記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended_spin・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
 user_japanese_byte_maps	1	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA の一つの文字の小文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
 user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI のバイト数 (1 か 2) と ASCII のそのままを検査。資源の塊の読み込みと切り詰めを除く
 kernel32_japanese_screen_names	20	画面の言語の表の任意の種類と、任意の地域 (英語・日本語)。日本語の設定の値が画面の言語の表を先に引き、0 で終わることを検査。表に無い種類 (英語の画面の表と同じ) は試験 japanese_screen_names_come_first が測った全ての種類で確かめ、ゲストへの書き込みと長さの扱いを除く
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
+directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト

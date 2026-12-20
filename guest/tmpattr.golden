@@ -1,2 +1,17 @@
 tmpattr: start
+temporary.create=0x00000000 error=0x00000000
+temporary.open_attrs=0x00000120 error=0x000004d2
+temporary.closed_attrs=0x00000120 error=0x000004d2
+temporary.again=0x00000000 error=0x000000b7
+temporary.delete=0x00000001 error=0x000004d2
+temporary_normal.create=0x00000000 error=0x00000000
+temporary_normal.open_attrs=0x00000120 error=0x000004d2
+temporary_normal.closed_attrs=0x00000120 error=0x000004d2
+temporary_normal.again=0x00000000 error=0x000000b7
+temporary_normal.delete=0x00000001 error=0x000004d2
+temporary_archive.create=0x00000000 error=0x00000000
+temporary_archive.open_attrs=0x00000120 error=0x000004d2
+temporary_archive.closed_attrs=0x00000120 error=0x000004d2
+temporary_archive.again=0x00000000 error=0x000000b7
+temporary_archive.delete=0x00000001 error=0x000004d2
 tmpattr: exit
