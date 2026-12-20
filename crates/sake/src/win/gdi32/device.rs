@@ -116,7 +116,7 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data)
         return Err(unsupported(API, Gdi32Case::TooManyPixels));
     }
     let pixels = vec![BLACK; crate::guest::host_len(count)];
-    let mut device = Device { width, height, format: Format::Mono, pixels };
+    let mut device = Device { width, height, format: Format::Mono, pixels, spare: None };
     if data != 0 {
         let total = mono_stride(width).saturating_mul(height);
         let mut bytes = Vec::new();
@@ -154,7 +154,7 @@ fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, cx, cy): (u32, u32,
         return Err(unsupported(API, Gdi32Case::TooManyPixels));
     }
     let pixels = vec![BLACK; crate::guest::host_len(count)];
-    insert_device(ctx, Device { width: cx, height: cy, format, pixels })
+    insert_device(ctx, Device { width: cx, height: cy, format, pixels, spare: None })
 }
 
 /// SetPixel の色 `value` を、形式 `format` の装置のビットマップの画素の色にする。
@@ -362,11 +362,46 @@ fn mono_bits(device: &Device) -> Vec<u8> {
     bytes
 }
 
+/// 32 ビットの装置のビットマップのビット列 (上の行から、一画素 4 バイトの青・緑・赤・上の 8 ビット)。
+///
+/// # 契約
+/// - 後: 画素ごとに青・緑・赤と残した上の 8 ビット (無ければ 0) の 4 バイト @test(sake::guests loadbitmap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず、画素を並べるだけ
+#[flux_rs::spec(fn(&Device) -> Vec<u8>)]
+fn screen_bits(device: &Device) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(device.pixels.len().saturating_mul(4));
+    for (index, color) in device.pixels.iter().enumerate() {
+        let kept = device.spare.as_ref().and_then(|spare| spare.get(index)).copied().unwrap_or(0);
+        bytes.extend_from_slice(&[color.blue, color.green, color.red, kept]);
+    }
+    bytes
+}
+
+/// 詰めた DIB から読んだ画素 `pixels` の、32 ビットの装置のビットマップを作る (LoadBitmapA)。
+///
+/// # 契約
+/// - 拒む: 画素の数が幅 × 高さでなければ `End` (内部の不変条件の違反)、オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 画面と同じ 32 ビットのビットマップのハンドル @test(sake::guests loadbitmap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 大きさは `packed::header_of` が作ったもの (16M 画素以下)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32, super::packed::Pixels) -> Result<u32, End>)]
+pub(in crate::win) fn insert_packed(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32, pixels: super::packed::Pixels) -> Result<u32, End> {
+    if u64::try_from(pixels.colors.len()).ok() != Some(u64::from(width).saturating_mul(u64::from(height))) {
+        return Err(state("詰めた DIB の画素の数"));
+    }
+    let device = Device { width, height, format: Format::Screen, pixels: pixels.colors, spare: pixels.spare };
+    let handle = ctx.dll_mut().insert(Object::Bitmap(Bitmap::Device(device), None)).ok_or(End::Limit(Resource::Objects))?;
+    Ok(handle.0)
+}
+
 /// GetBitmapBits: ビットマップのビット列を読む。
 ///
 /// # 契約
-/// - 拒む: 白黒でないビットマップ、書けない出力先なら `End`
-/// - 後: 写したバイト数 (ビットマップのバイト数と `count` の小さい方。負の `count` は全部)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows)
+/// - 拒む: 書けない出力先なら `End`
+/// - 後: 写したバイト数 (ビットマップのバイト数と `count` の小さい方。負の `count` は全部)。白黒は行を 16 ビットへ揃えたビット、32 ビットは上の行から一画素 4 バイトの青・緑・赤・上の 8 ビット (LoadBitmapA が残したもの、他は 0)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows) @test(sake::guests loadbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 ///
@@ -377,10 +412,10 @@ fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (u32, u32,
     let Some(Bitmap::Device(device)) = ctx.dll().bitmap(Hgdi(bitmap)) else {
         return Ok(Reply::Return(0));
     };
-    if device.format != Format::Mono {
-        return Err(unsupported(API, Gdi32Case::NotMonochromeBitmap));
-    }
-    let bytes = mono_bits(device);
+    let bytes = match device.format {
+        Format::Mono => mono_bits(device),
+        Format::Screen => screen_bits(device),
+    };
     let total = bytes.len();
     let want = if count.cast_signed() < 0 { total } else { usize::try_from(count).unwrap_or(usize::MAX).min(total) };
     if bits != 0 && want > 0 && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(bits), bytes.get(..want).unwrap_or(&[])).or_none()?.is_none() {

@@ -10,7 +10,7 @@
  * - 13 SSE3 (番号 1 の ECX 0)・14 CMPXCHG16B (ECX 13)・36 SSSE3 (ECX 9)・37 SSE4.1 (ECX 19)・38 SSE4.2 (ECX 20)・
  *   28 RDRAND (ECX 30)・17 XSAVE (ECX 26 と OSXSAVE の ECX 27)・39 AVX (OSXSAVE と ECX 28 と XCR0 の 6 のビット)
  * - 40 AVX2 (番号 7 の EBX 5 と AVX)・41 AVX512F (EBX 16 と OSXSAVE と XCR0 の 0xE6)・42 ERMS (EBX 9)・
- *   33 RDPID (番号 7 の ECX 22)・22 RDWRFSGSBASE (番号 7 の EBX 0)・60 BMI2 (番号 7 の EBX 8)。番号 7 は最大の番号が
+ *   33 RDPID (番号 7 の ECX 22)・22 RDWRFSGSBASE (番号 7 の EBX 0)・60 BMI2 (番号 7 の EBX 8)・61 MOVDIR64B (番号 7 の ECX 28、CI の実行機で 0 と 1 に分かれた)。番号 7 は最大の番号が
  *   7 以上のときだけ読む
  * 21 (VIRT_FIRMWARE_ENABLED) は実行機で 0 と 1 に分かれ (CI の実行機の機種で違い、808 は 0)、CPUID の VMX のビットとも
  * 揃わなかった (OS とファームウェアの設定で決まる) ので、値を書かない。
@@ -83,6 +83,7 @@ static void derive(void) {
     derived[41] = osxsave && bit(seven[1], 16) && (xcr0 & 0xE6u) == 0xE6u;
     derived[42] = bit(seven[1], 9);
     derived[60] = bit(seven[1], 8);
+    derived[61] = bit(seven[2], 28);
 }
 
 static void query(const char *name, DWORD feature) {

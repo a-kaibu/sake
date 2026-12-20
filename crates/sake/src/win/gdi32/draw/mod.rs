@@ -103,7 +103,7 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
     let current = dc_ref_of(ctx.dll(), api, handle)?;
     let pixels = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
-            Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
+            Some(Bitmap::Device(device)) => device_pixels(api, bitmap, device)?,
             _ => Pixels::Guest(ctx.dll().dib_of(current).ok_or(unsupported(api, Gdi32Case::DrawDefaultMonoBitmap))?.clone()),
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::DrawToScreenDc)),
@@ -116,9 +116,12 @@ pub(super) fn draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32
 /// 装置のビットマップの画素の置き場所 (32 ビットの上から下への行)。
 ///
 /// # 契約
-/// - 拒む: 並びを作れない大きさなら `End` (内部の不変条件の違反)
+/// - 拒む: 上の 8 ビットを残したビットマップは `Unsupported`、並びを作れない大きさなら `End` (内部の不変条件の違反)
 /// - 後: ビットマップのハンドル、32 ビットの上から下への並び、形式 @test(sake::guests devbitmap::the_default_host_matches_windows)
-fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
+fn device_pixels(api: &'static str, bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
+    if device.spare.is_some() {
+        return Err(unsupported(api, Gdi32Case::KeptSpareBytes));
+    }
     let height = device.height.cast_signed().checked_neg().ok_or(state("装置のビットマップの高さ"))?;
     let layout = Layout::new(device.width.cast_signed(), height, Depth::Rgb32).ok_or(state("装置のビットマップの並び"))?;
     Ok(Pixels::Device { bitmap, layout, format: device.format })

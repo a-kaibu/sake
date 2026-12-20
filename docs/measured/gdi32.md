@@ -94,3 +94,12 @@ Ellipse の枠とペンつきの塗りは表ではなく、パスの Ellipse の
   COLORREF を反転した色が入る。probe は target/kz/rop4probe-real.txt と rop4shapes-real.txt。
 - Polygon の領域の走査は有理数の交点を毎行求めるのではなく、X11 型の整数 Bresenham の
   active edge table。kikizake の GDI.RGN.POLYSCAN の規則どおり。sake 側も同じ整数走査にした。
+
+## 資源のビットマップ LoadBitmapA (loadbitmap.golden、英語版 Windows)
+
+- 中身の詰めた DIB を画面と同じ 32 ビットの装置のビットマップにする。上から下の DIB は NULL (最後のエラーは変えない)
+- 色表は biClrUsed (0 なら 2^ビット数) の項目 (CORE は 2^ビット数)。画素は色表の後から読み、資源の外のメモリも読む
+- 5・6 ビットのチャンネルは上のビットを繰り返し、10 ビットの BI_BITFIELDS は上の 8 ビット
+- 32 ビットの BI_RGB の上の 8 ビットは装置のビットマップに残り GetBitmapBits で読める
+- RLE は biSizeImage バイトの符号を読み、書かれない画素は黒
+

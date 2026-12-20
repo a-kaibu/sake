@@ -141,3 +141,19 @@ pub(super) fn erase_background(ctx: &mut Ctx<'_, '_, User>, dc: u32, brush: u32,
     let (win, env) = ctx.whole();
     crate::win::gdi32::erase_background(&mut Ctx::new(win, env, at), dc, brush, width, height)
 }
+
+/// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る (LoadBitmapA)。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::device::insert_packed`] の拒むもの
+/// - 後: 新しいビットマップのハンドル @test(sake::guests loadbitmap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
+///
+/// 篩型で絞らない: 大きさは `packed::header_of` が作ったもの (16M 画素以下)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, crate::win::gdi32::packed::Pixels) -> Result<u32, End>)]
+pub(super) fn packed_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, pixels: crate::win::gdi32::packed::Pixels) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::device::insert_packed(&mut Ctx::new(win, env, at), width, height, pixels)
+}

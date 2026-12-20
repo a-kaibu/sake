@@ -79,6 +79,7 @@ const RULES: [Rule; 64] = {
     rules[41] = Rule::Avx512;
     rules[42] = Rule::Bit(Register::StructuredEbx, 9);
     rules[60] = Rule::Bit(Register::StructuredEbx, 8);
+    rules[61] = Rule::Bit(Register::StructuredEcx, 28);
     rules
 };
 

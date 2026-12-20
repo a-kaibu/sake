@@ -4,8 +4,9 @@
  * 最後のエラーが 0 になった。Delphi の SysUtils は CAL_SERASTRING を先に問うので、元号の名前を先に問うた順を書く。
  *
  * 日本語 (日本) の地域で、グレゴリオ暦の元号の名前、和暦の暦の番号、和暦の元号の名前 (二度)、和暦の元号の始まりの年、
- * 全ての暦の元号の名前の順に問い、呼び戻しに渡った文字列の数、関数の値、最後のエラーを書く。呼び戻しは最後のエラーを
- * 5678 にするので、0 にするのが呼び戻しの前か後かも分かる。
+ * 全ての暦の元号の名前の順に問い、呼び戻しに渡った文字列の数、関数の値、最後のエラーを書く。続けて、呼び戻しが最後の
+ * エラーを 5678 にする形で和暦の元号の名前と全ての暦の元号の始まりの年を問う (英語版 Windows の CI で、呼び戻しの後に
+ * 最後のエラーを書き換えないことを測った)。
  */
 #include "out.h"
 
@@ -16,11 +17,14 @@ IMPORT BOOL WINAPI EnumCalendarInfoA(CalendarProc proc, DWORD locale, DWORD cale
 #define CALLBACK_MARK 5678u
 
 static DWORD calls;
+static BOOL mark_in_callback;
 
 static BOOL WINAPI collect(char *text) {
     (void)text;
     calls++;
-    SetLastError(CALLBACK_MARK);
+    if (mark_in_callback) {
+        SetLastError(CALLBACK_MARK);
+    }
     return TRUE;
 }
 
@@ -49,12 +53,16 @@ static void query(DWORD calendar, DWORD type) {
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("calera: start\r\n");
+    mark_in_callback = FALSE;
     query(1u, 4u);
     query(3u, 1u);
     query(3u, 4u);
     query(3u, 4u);
     query(3u, 3u);
     query(0xFFFFFFFFu, 4u);
+    mark_in_callback = TRUE;
+    query(3u, 4u);
+    query(0xFFFFFFFFu, 3u);
     put("calera: end\r\n");
     ExitProcess(42);
 }

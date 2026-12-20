@@ -178,6 +178,7 @@ contract = "転送元の DC の論理の点からの矩形を、三項の ROP �
 unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
+    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::NegativeWidthOrHeight",
     "Gdi32Case::RopWithSourceNullDc",
@@ -803,6 +804,13 @@ verified = ["fontenum.golden: default, shiftjis, ansi, arial, arial.ansi, system
 
 [[api]]
 module = "user32"
+name = "LoadBitmapA"
+contract = "RT_BITMAP の番号か名前 (大文字と小文字を区別しない) の詰めた DIB (BITMAPINFOHEADER か BITMAPCOREHEADER の 1・4・8 ビットの色表、RLE8・RLE4、16 ビットの 5-5-5 と BI_BITFIELDS、24、32 の BI_RGB と BI_BITFIELDS) を画面と同じ 32 ビットの装置のビットマップにして返し、最後のエラーは変えない。色表は biClrUsed (0 なら 2^ビット数) の項目で、画素は色表の後から読む。5・6 ビットのチャンネルは上のビットを繰り返し、10 ビットは上の 8 ビット。32 ビットの BI_RGB の上の 8 ビットは残す。RLE の書かれない画素は黒。上から下の DIB は NULL で最後のエラーは変えない。無い名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。"
+unsupported = ["User32Case::NullInstanceSystemImage", "User32Case::NotImageHandle", "User32Case::ModuleWithoutResources", "User32Case::ModuleWithoutBitmaps", "User32Case::MultilingualResource", "User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::UnreadableBitmapResource", "User32Case::BitmapIndexOutsideColors", "Gdi32Case::PackedHeaderShort", "Gdi32Case::PackedHeaderSize", "Gdi32Case::PackedPlanes", "Gdi32Case::PackedSize", "Gdi32Case::PackedMasks", "Gdi32Case::PackedFormat", "Gdi32Case::PackedColorsUsed", "Gdi32Case::PackedRleSize"]
+verified = ["loadbitmap.golden: mono, four, eight, eightused, rgb555, rgb565, rgb24, rgb32, bitfields32, topdown, core8, rle8, rle4, named, named_lower, missing_id, missing_name"]
+
+[[api]]
+module = "user32"
 name = "EnumWindows"
 contract = "このプロセスのウィンドウ (sake にプロセスの外のウィンドウは無い) を新しく作った順 (Z 順) に、呼び返しへ (ウィンドウ、データ) で渡す。呼び返しが 0 を返せば止めて FALSE、全て呼べば TRUE。壊したウィンドウは来ない。最後のエラーは変えない。"
 unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::WindowDestroyedInCallback"]
@@ -828,6 +836,13 @@ name = "ExcludeClipRect"
 contract = "切り抜き (無ければ面の全体) から、対角の順序をそろえた矩形を抜く。残りが空なら NULLREGION、他は COMPLEXREGION。NULL の DC は 0。"
 unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
 verified = ["gdiclip.golden: bmp.exclude, null.exclude"]
+
+[[api]]
+module = "kernel32"
+name = "EnumCalendarInfoA"
+contract = "英語 (米国) と日本語 (日本) の暦 (英語は 1・2、日本語は 1・3・2、ENUM_ALL_CALENDARS はこの順) の種類 1 から 0x37 の文字列を、Windows 実機で測った表から一つずつ呼び戻しへ渡し TRUE (呼び戻しが 0 を返せば残りの暦も含めて止めて TRUE)。既定の地域 (0・0x400・0x800) は設定のコードページの地域。文字列は地域のコードページ (英語 1252、日本語 932)、CAL_USE_CP_ACP・CAL_RETURN_NUMBER は既定のコードページ。他の種類は ERROR_INVALID_FLAGS (暦の誤りより先)、NULL の呼び戻し・予約のビットのある地域・地域に無い暦は ERROR_INVALID_PARAMETER で 0。和暦の元号をプロセスで初めて読む問い合わせは最後のエラーを 0 にする。他の成功は最後のエラーを変えない。"
+unsupported = ["Kernel32Case::CalendarFlagUnmeasured", "Kernel32Case::CalendarErrorOrderUnmeasured", "Kernel32Case::CalendarLocaleUnmeasured"]
+verified = ["calinfo.golden: enum, flag, stop, null, bad"]
 
 [[api]]
 module = "kernel32"
@@ -885,6 +900,7 @@ contract = "選んでいないブラシで論理の矩形を PATCOPY で塗っ�
 unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
+    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::SystemColorBrush",
     "Gdi32Case::NotBrush",
@@ -1103,9 +1119,9 @@ verified = ["capture.golden: initial, set.first, set.second, release"]
 [[api]]
 module = "gdi32"
 name = "GetBitmapBits"
-contract = "ビットマップのビット列 (白黒は行を 16 ビットに揃え MSB 先で 1 が白) を読む。写すのはビットマップのバイト数と count の小さい方で、負の count は全部。NULL やビットマップでなければ 0。最後のエラーは変えない"
-unsupported = ["Gdi32Case::NotMonochromeBitmap", "Gdi32Case::UnwritableOut"]
-verified = ["devbitmap.golden: bb.get8, bb.bits, bb.get32, bb.bits32, bb.get3, bb.get0, bb.getneg, bb.narrow, bb.narrowbits, bb.null"]
+contract = "ビットマップのビット列 (白黒は行を 16 ビットに揃え MSB 先で 1 が白、32 ビットは上の行から一画素 4 バイトの青・緑・赤と LoadBitmapA が残した上の 8 ビット) を読む。写すのはビットマップのバイト数と count の小さい方で、負の count は全部。NULL やビットマップでなければ 0。最後のエラーは変えない"
+unsupported = ["Gdi32Case::UnwritableOut"]
+verified = ["devbitmap.golden: bb.get8, bb.bits, bb.get32, bb.bits32, bb.get3, bb.get0, bb.getneg, bb.narrow, bb.narrowbits, bb.null", "loadbitmap.golden: copied, row"]
 
 [[api]]
 module = "gdi32"
@@ -1566,6 +1582,7 @@ contract = "点の色。32 ビットの上の 8 ビットと 16 ビットの上�
 unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
+    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::PixelOutsideColorTable",
 ]
@@ -3709,6 +3726,7 @@ unsupported = [
     "Gdi32Case::NotDc",
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
+    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NegativeWidthOrHeight",
     "Gdi32Case::BltOutsideSourceBitmap",
 ]
@@ -4299,6 +4317,7 @@ contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の
 unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
+    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::RopWithSource",
     "Gdi32Case::NegativeWidthOrHeight",
@@ -4914,6 +4933,7 @@ contract = "点を色にして、書いた画素の色 (形式で表せる色へ
 unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
+    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::PaletteColor",
     "Gdi32Case::DibEmptyColorTable",

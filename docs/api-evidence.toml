@@ -553,3 +553,27 @@ apis = ["kernel32!GetModuleFileNameA", "kernel32!GetModuleHandleA", "kernel32!Ge
 clauses = []
 kani = "module_lookup_decisions"
 domain = "GetModuleFileNameA のパスの出どころと、GetModuleHandle の読み込んでいない DLL の答え"
+
+[[check]]
+apis = ["kernel32!EnumCalendarInfoA"]
+clauses = []
+kani = "calendar_request_rules"
+domain = "呼び戻し・地域・暦・種類の誤りの順と、暦・コードページの選び方"
+
+[[check]]
+apis = ["kernel32!EnumCalendarInfoA"]
+clauses = []
+kani = "calendar_text_encoding"
+domain = "1252 の文字の変え方 (ASCII・CJK 統合漢字の ?)"
+
+[[check]]
+apis = ["user32!LoadBitmapA"]
+clauses = []
+kani = "packed_header_rules"
+domain = "詰めた DIB の見出しの大きさ・planes・形式・色表と画素の位置"
+
+[[check]]
+apis = ["user32!LoadBitmapA"]
+clauses = []
+kani = "packed_rle_rules"
+domain = "連長符号の展開 (画像の外を書かない・連続・終わり)"

@@ -16,7 +16,17 @@
 ## IsProcessorFeaturePresent (cpufeature.golden)
 
 - 21 (VIRT_FIRMWARE_ENABLED) は実行機で 0 と 1 に分かれ、CPUID の VMX のビットとも揃わない。sake は 808 と同じ 0
+- 61 (MOVDIR64B) は CI の実行機で 0 と 1 に分かれた: CPUID の番号 7 の ECX 28
 
 ## ソートキー (sortkey.golden、日本語版は 808 の出力)
 
 - 日本語版 (932) は 0x5C (円記号) の第一の重みだけが英語版と違う: 07 9A (英語版 07 41)
+
+## 暦の情報の列挙 EnumCalendarInfoA (calinfo.golden・calera.golden、英語版 Windows)
+
+- 地域の暦: 英語 (米国) 1・2、日本語 (日本) 1・3・2 (ENUM_ALL_CALENDARS の順)。地域に無い暦は ERROR_INVALID_PARAMETER
+- 種類 1..=0x37 の外 (0・0x38..0x3F・0x1000) は ERROR_INVALID_FLAGS で、暦の誤りより先
+- 文字列は地域の ANSI コードページ。CAL_USE_CP_ACP と CAL_RETURN_NUMBER は既定の ANSI コードページ (英語版では漢字が `?`)
+- 呼び戻しが 0 を返すと残りの暦も止まり TRUE。呼び戻しの後に最後のエラーを書き換えない
+- 和暦の元号をプロセスで初めて読む問い合わせは最後のエラーを 0 にする (呼び戻しの前)
+

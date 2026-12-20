@@ -4,6 +4,7 @@ pub mod cases;
 mod needs;
 pub(super) mod affinity;
 pub mod atoms;
+pub(super) mod calendar;
 pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;
@@ -84,6 +85,8 @@ pub struct Kernel32 {
     pub(in crate::win) fls: fls::Fls,
     /// FormatMessage が一度引いた、Windows に資源の無い言語。
     pub(in crate::win) missing_languages: message::MissingLanguages,
+    /// EnumCalendarInfoA が和暦の元号を読んだ (初めて読む問い合わせは最後のエラーを 0 にする)。
+    pub(in crate::win) eras_read: bool,
     /// 実行ファイルのパスとコマンド行。
     pub(in crate::win) process_text: process::Process,
     /// 環境変数。
@@ -123,6 +126,7 @@ impl Kernel32 {
             slots: slots::Slots::default(),
             fls: fls::Fls::default(),
             missing_languages: message::MissingLanguages::default(),
+            eras_read: false,
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
             console: console::Console::default(),
@@ -145,9 +149,10 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 43] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 44] = [
     &affinity::APIS,
     &atoms::APIS,
+    &calendar::APIS,
     &clock::APIS,
     &close::APIS,
     &codepage::APIS,

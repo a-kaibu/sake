@@ -14,6 +14,7 @@ pub mod device;
 mod draw;
 pub(crate) use draw::erase_background;
 pub mod object;
+pub(in crate::win) mod packed;
 pub mod palette;
 pub mod pen;
 pub mod regions;
@@ -115,6 +116,9 @@ pub struct Device {
     pub format: Format,
     /// 画素の色 (幅 × 高さ、上の行から)。
     pub pixels: Vec<surface::Rgb>,
+    /// 32 ビットの BI_RGB の資源から読んだ画素の上の 8 ビット (LoadBitmapA。`None` は全て 0)。残したビットマップへの
+    /// 描画は上の 8 ビットの扱いを測っていないので断る。
+    pub spare: Option<Vec<u8>>,
 }
 
 /// DC が描く先。
