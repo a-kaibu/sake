@@ -1168,7 +1168,7 @@ functions = [
     "crates/sake-wasm/src/tier/effect/float.rs Tier::require_fast_mxcsr",
     "crates/sake-ssa/src/ir.rs Block::effects_and_states_ok",
     "crates/sake-wasm/src/compiler.rs Compiler::emit",
-    "crates/sake-wasm/src/dispatch.rs Translator::load",
+    "crates/sake-wasm/src/dispatch/load.rs Translator::load",
 ]
 
 [[guard]]
