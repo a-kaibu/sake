@@ -5,5 +5,7 @@ detach_again.null=0x00000001 same=0x00000000 error=0x000004d2
 get_detached.null=0x00000001 same=0x00000000 error=0x000004d2
 attach.null=0x00000001 same=0x00000000 error=0x00000000
 get_attached.null=0x00000000 same=0x00000001 error=0x000004d2
+release.null=0x00000001 same=0x00000000 error=0x000004d2
+release_again.null=0x00000001 same=0x00000000 error=0x000004d2
 null_window.null=0x00000001 same=0x00000000 error=0x000004d2
 immctx: exit

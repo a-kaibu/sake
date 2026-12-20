@@ -70,11 +70,13 @@ pub enum Dll {
     Winmm,
     /// Windows ソケット。
     Ws2_32,
+    /// IME の入力文脈。
+    Imm32,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 15] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 16] = [Dll::Advapi32, Dll::Comctl32, Dll::Ddraw, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shell32, Dll::User32, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -98,6 +100,7 @@ impl Dll {
             Dll::Version => "version",
             Dll::Winmm => "winmm",
             Dll::Ws2_32 => "ws2_32",
+            Dll::Imm32 => "imm32",
         }
     }
 
@@ -126,6 +129,7 @@ impl Dll {
             Dll::Version => &super::version::TABLES,
             Dll::Winmm => &super::winmm::TABLES,
             Dll::Ws2_32 => &super::ws2_32::TABLES,
+            Dll::Imm32 => &super::imm32::TABLES,
         }
     }
 

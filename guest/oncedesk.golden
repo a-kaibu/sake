@@ -1,1 +1,7 @@
 oncedesk: start
+wsprintf=0x00000006 error=0x000004d2
+desktop=0x00000001 error=0x000004d2
+window_rect=0x00000001 error=0x000004d2
+screen=0x00000001 error=0x00000000
+adjust=0x00000001 error=0x000004d2
+oncedesk: exit

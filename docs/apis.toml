@@ -137,6 +137,27 @@ unsupported = ["Kernel32Case::HeapOptimizeWithInformation"]
 verified = ["sysmisc.golden: heap.compat_lfh, heap.compat_standard, heap.compat_lookaside, heap.compat_three, heap.compat_short, heap.terminate, heap.terminate_heap, heap.terminate_info, heap.optimize_null, heap.kind_two, heap.kind_big"]
 
 [[api]]
+module = "imm32"
+name = "ImmAssociateContext"
+contract = "自分のスレッドのウィンドウに NULL かスレッドの既定の入力文脈を付け、前の入力文脈を返す。付ける入力文脈が前と違うときだけ最後のエラーを 0 にし、同じなら変えない。ImmAssociateContext(NULL, NULL) は NULL で最後のエラーを変えない。"
+unsupported = ["Imm32Case::UnmeasuredNullWindow", "Imm32Case::MissingWindow", "Imm32Case::OtherThreadsWindow", "Imm32Case::ContextsRunOut", "Imm32Case::UnknownContext"]
+verified = ["immctx.golden: detach.null, detach_again.null, attach.null, null_window.null"]
+
+[[api]]
+module = "imm32"
+name = "ImmGetContext"
+contract = "自分のスレッドのウィンドウに今付いている入力文脈 (始めはスレッドの既定の入力文脈で NULL でない、外したなら NULL) を返し、最後のエラーは変えない。"
+unsupported = ["Imm32Case::MissingWindow", "Imm32Case::OtherThreadsWindow", "Imm32Case::ContextsRunOut"]
+verified = ["immctx.golden: get.null, get_detached.null, get_attached.null"]
+
+[[api]]
+module = "imm32"
+name = "ImmReleaseContext"
+contract = "自分のスレッドのウィンドウとスレッドの既定の入力文脈なら (何度でも) TRUE を返し、最後のエラーは変えない。"
+unsupported = ["Imm32Case::MissingWindow", "Imm32Case::OtherThreadsWindow", "Imm32Case::ContextsRunOut", "Imm32Case::UnknownContext"]
+verified = ["immctx.golden: release.null, release_again.null"]
+
+[[api]]
 module = "comctl32"
 name = "InitCommonControls"
 contract = "何も変えずに戻る (コントロールの登録は Windows と同じく変わらない)。最後のエラーは変えない。"
@@ -1327,7 +1348,7 @@ module = "user32"
 name = "GetDesktopWindow"
 contract = "全てのプロセスに同じデスクトップのハンドル (0x0001000C) を返し、最後のエラーは変えない。デスクトップは IsWindow が真、GetWindowRect・GetClientRect が画面の全体、様式 0x96000000、拡張の様式 0。"
 unsupported = []
-verified = ["desktopwin.golden: once, handle, window, client, style"]
+verified = ["desktopwin.golden: once, handle, window, client, style", "oncedesk.golden: desktop"]
 
 [[api]]
 module = "user32"
@@ -2011,7 +2032,7 @@ module = "user32"
 name = "GetWindowRect"
 contract = "画面の座標のウィンドウの長方形を書いて TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["User32Case::UnwritablePlace"]
-verified = ["frame.golden: sdl, placed, rect.gone"]
+verified = ["frame.golden: sdl, placed, rect.gone", "oncedesk.golden: window_rect"]
 
 [[api]]
 module = "user32"
@@ -7546,7 +7567,7 @@ module = "user32"
 name = "wsprintfA"
 contract = "%d %i %u %x %X %s %c %% を幅・-・0・#・精度 (文字列)・l・h で書き、% の後の書式でない文字はその文字だけを書く。NULL の %s は何も書かない。書いた文字の数を返し、終わりの 0 を書く。最後のエラーは変えない。"
 unsupported = ["User32Case::PrintfUnmeasuredFormat"]
-verified = ["trialmisc.golden: printf.int, printf.width, printf.hex, printf.text, printf.null, printf.long, printf.unknown, printf.empty"]
+verified = ["trialmisc.golden: printf.int, printf.width, printf.hex, printf.text, printf.null, printf.long, printf.unknown, printf.empty", "oncedesk.golden: wsprintf"]
 
 [[api]]
 module = "user32"

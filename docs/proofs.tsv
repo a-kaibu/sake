@@ -160,3 +160,4 @@ user_dialog_end_value	1	任意のダイアログの状態と二つの EndDialog 
 user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウと任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
 user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え
+imm_association_changes	1	ImmAssociateContext の付け替えと既定の入力文脈の番号
