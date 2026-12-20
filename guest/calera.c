@@ -4,7 +4,8 @@
  * 最後のエラーが 0 になった。Delphi の SysUtils は CAL_SERASTRING を先に問うので、元号の名前を先に問うた順を書く。
  *
  * 日本語 (日本) の地域で、グレゴリオ暦の元号の名前、和暦の暦の番号、和暦の元号の名前 (二度)、和暦の元号の始まりの年、
- * 全ての暦の元号の名前の順に問い、呼び戻しに渡った文字列の数、関数の値、最後のエラーを書く。
+ * 全ての暦の元号の名前の順に問い、呼び戻しに渡った文字列の数、関数の値、最後のエラーを書く。呼び戻しは最後のエラーを
+ * 5678 にするので、0 にするのが呼び戻しの前か後かも分かる。
  */
 #include "out.h"
 
@@ -12,12 +13,14 @@ typedef BOOL(WINAPI *CalendarProc)(char *text);
 IMPORT BOOL WINAPI EnumCalendarInfoA(CalendarProc proc, DWORD locale, DWORD calendar, DWORD type);
 
 #define MARK 1234u
+#define CALLBACK_MARK 5678u
 
 static DWORD calls;
 
 static BOOL WINAPI collect(char *text) {
     (void)text;
     calls++;
+    SetLastError(CALLBACK_MARK);
     return TRUE;
 }
 
