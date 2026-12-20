@@ -212,6 +212,8 @@ pub const RULES: &[Rule] = &[
     },
     crate::link::RULE,
     crate::deadlines::RULE,
+    crate::quiet::RULE,
+    crate::teb_offsets::RULE,
     crate::listed::RULE,
     crate::outputs::RULE,
     crate::owned::RULE,

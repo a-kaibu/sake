@@ -41,6 +41,8 @@ mod trials;
 mod trials_store;
 mod rewrites;
 mod deadlines;
+mod quiet;
+mod teb_offsets;
 mod listed;
 mod outputs;
 mod owned;

@@ -1,6 +1,6 @@
 /*
  * sake の kernelbase.dll: Windows (Vista 以降) の ntdll・kernelbase がユーザーモードだけで済ませる kernel32 の
- * 関数を、ゲストの中で動く C で作る。互換層の境界を出ないので、呼び出しはゲストのコードと同じ速さで済む。
+ * 関数と、user32 の PeekMessageA の「列が空」の答えを、ゲストの中で動く C で作る。互換層の境界を出ないので、呼び出しはゲストのコードと同じ速さで済む。
  * 互換層 (モジュール sake) を呼ぶのは、クリティカルセクションで待つ・起こすときと、TLS の追加の欄を取るとき
  * だけ。kernel32 の同じ名前の関数は、互換層がここの export に結びつける (crates/sake/src/win/userland.rs)。
  *
@@ -18,6 +18,8 @@ typedef int BOOL;
 typedef long LONG;
 typedef void *HANDLE;
 typedef void *LPVOID;
+typedef unsigned int UINT;
+typedef void *HWND;
 
 #define WINAPI __stdcall
 #define IMPORT __declspec(dllimport)
@@ -47,6 +49,7 @@ IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 IMPORT void WINAPI SectionWait(CRITICAL_SECTION *section);
 IMPORT void WINAPI SectionWake(CRITICAL_SECTION *section);
 IMPORT BOOL WINAPI TlsExpand(DWORD index, LPVOID value);
+IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, UINT flags);
 
 /* スレッド環境 (TEB) の欄の位置。 */
 #define TEB_PROCESS_ID 0x20u
@@ -54,6 +57,14 @@ IMPORT BOOL WINAPI TlsExpand(DWORD index, LPVOID value);
 #define TEB_LAST_ERROR 0x34u
 #define TEB_TLS_SLOTS 0xE10u
 #define TEB_TLS_EXPANSION 0xF94u
+/*
+ * user32 の予約の欄 (User32Reserved) の最初の語: 0 でなければ、互換層がこのスレッドで TEB_PEEK_WINDOW の
+ * ウィンドウの選び方 (番号の範囲なし) の PeekMessageA が空だと確かめた後で、まだ互換層へ入っていない
+ * (互換層へ入る口とタイマーの期限が 0 に戻す。crates/sake/src/win/user32/peek.rs)。
+ */
+#define TEB_PEEK_EMPTY 0xACu
+/* User32Reserved の二つ目の語: 空と確かめた PeekMessageA の hwnd (0 は全て、0xFFFFFFFF はスレッドへのものだけ)。 */
+#define TEB_PEEK_WINDOW 0xB0u
 
 /* TLS の番号: スレッド環境に直接置く 64 個と、追加の欄の 1024 個。 */
 #define TLS_DIRECT 64u
@@ -66,6 +77,10 @@ IMPORT BOOL WINAPI TlsExpand(DWORD index, LPVOID value);
  */
 #define STATUS_SUCCESS 0
 #define ERROR_INVALID_PARAMETER 87u
+
+/* PeekMessageA の扱う旗 (他の旗は互換層が扱わない旗として止める)。 */
+#define PM_REMOVE 1u
+#define PM_NOYIELD 2u
 
 /* LockCount のビット。 */
 #define UNLOCKED 1
@@ -262,4 +277,21 @@ BOOL WINAPI TlsSetValue(DWORD index, LPVOID value) {
     }
     set_teb(TEB_LAST_ERROR, ERROR_INVALID_PARAMETER);
     return FALSE;
+}
+
+/*
+ * 互換層が同じ hwnd の選び方 (番号の範囲なし) を空と確かめた後で互換層へ入っていなければ、その hwnd とどの
+ * 番号の範囲でも取り出せるものは無い (送られたメッセージ・投函・入力・描き直し・タイマーのどれも、互換層へ
+ * 入る口を通るかタイマーの期限が来るまで増えず、ウィンドウも互換層へ入らずには壊れない)。そのときだけ境界を
+ * 出ずに 0 を返す (互換層の空の答えと同じく、MSG にも最後のエラーにも触れない)。他の hwnd は、ハンドルが
+ * 正しいかを互換層が確かめる。
+ */
+BOOL WINAPI PeekMessageA(void *msg, HWND hwnd, UINT first, UINT last, UINT flags) {
+    /* 三つの条件 (空と確かめた hwnd、扱う旗だけ、印がある) を一つの分岐にする (翻訳したコードではブロックの数が出入りの数になる)。 */
+    DWORD slow = ((DWORD)hwnd ^ teb(TEB_PEEK_WINDOW)) | (flags & ~(PM_REMOVE | PM_NOYIELD)) | (DWORD)(teb(TEB_PEEK_EMPTY) == 0);
+    ONE_BRANCH(slow);
+    if (__builtin_expect(slow == 0, 1)) {
+        return FALSE;
+    }
+    return PeekMessageHost(msg, hwnd, first, last, flags);
 }

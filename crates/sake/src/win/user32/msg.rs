@@ -21,7 +21,7 @@ use crate::win::{Env, Reply, access_violation, state};
 /// HWND_BROADCAST。
 const HWND_BROADCAST: u32 = 0xFFFF;
 /// GetMessageA・PeekMessageA の hwnd の -1 (スレッドへのメッセージだけ)。
-const THREAD_ONLY: u32 = 0xFFFF_FFFF;
+pub(super) const THREAD_ONLY: u32 = 0xFFFF_FFFF;
 /// PM_REMOVE・PM_NOYIELD。
 const PM_REMOVE: u32 = 0x0001;
 const PM_NOYIELD: u32 = 0x0002;
@@ -202,7 +202,7 @@ pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (u32,)) ->
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn peek_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(in crate::win) fn peek_message(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     if flags & !(PM_REMOVE | PM_NOYIELD) != 0 {
         return Err(unsupported("PeekMessageA", User32Case::QueueStatusFilter));
