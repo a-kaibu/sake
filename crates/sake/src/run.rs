@@ -291,7 +291,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         runtime.leave(open);
         match started {
             Ok(win) => Ok((runtime, win)),
-            Err(end) => Err(runtime.abandon(end)),
+            Err(end) => {
+                runtime.note_bare_stop(&end);
+                Err(runtime.abandon(end))
+            }
         }
     }
 

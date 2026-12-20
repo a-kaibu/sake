@@ -23,9 +23,9 @@ const STEP: &str = "run: scripts/ci/trials.sh";
 /// 比べる段。
 const ENGINES: &str = "for engine in baseline optimizing; do";
 /// 参照実行器で記録する選択肢。
-const RECORD: &str = "--engine reference --codepage \"$codepage\" --steps \"$steps\" --record \"$record\"";
+const RECORD: &str = "--engine reference --codepage \"$codepage\" --steps \"$steps\" --virtual-clock --no-guest --record \"$record\"";
 /// 別の実行器での再生。
-const CROSS: &str = "--engine \"$engine\" --cross";
+const CROSS: &str = "--engine \"$engine\" --no-guest --cross";
 /// cross_replay の形の確かめ。
 const SHAPE: &str = "shape(trace, executor, program, options, Executors::Other)?;";
 

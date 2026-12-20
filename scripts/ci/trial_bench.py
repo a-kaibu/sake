@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""実ゲームの体験版の継続ベンチ: `sake prof summary` の数を docs/trial-bench/<SHA-256 の頭>.tsv と照らす。
+
+体験版は仮想の時計 (`sake prof run --virtual-clock`) で動かすので、同じビルドからは同じ数になる。届いた命令の数・
+終わり方 (止まった API)・画面の数・翻訳と参照実行の数・資源の最大は全て照らし、違えば落ちる (増えても減っても。
+互換が進んだら `--update` で基準を書き直し、差分を PR に残す)。実時間 (time.*・*_wall*) は照らさず、表に出すだけ。
+
+  trial_bench.py check <docs/trials.tsv> <基準のディレクトリ> <出力のディレクトリ> [--update]
+      出力のディレクトリの <sha>.summary (summary の出力) と <sha>.seconds (実時間) を読み、基準と照らす。
+      GITHUB_STEP_SUMMARY があれば、体験版ごとの表 (エンジン・年・終わり方・命令・画面・秒) をそこへ書く。
+"""
+
+import os
+import sys
+
+def timed(key):
+    """照らさない数 (実時間は機械で変わる)。"""
+    return key.startswith("time.") or "_wall" in key
+
+
+def parse_summary(text):
+    """`名前 値` の行を辞書にする (値は空白を含みうる: end の行)。"""
+    values = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        key, _, value = line.partition(" ")
+        values[key] = value
+    return values
+
+
+def gated(values):
+    return {key: value for key, value in values.items() if not timed(key)}
+
+
+def read_table(path):
+    table = {}
+    with open(path, encoding="utf-8") as file:
+        for line in file:
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            key, _, value = line.partition("\t")
+            table[key] = value
+    return table
+
+
+def write_table(path, values):
+    with open(path, "w", encoding="utf-8") as file:
+        file.write("# 数\t値 (scripts/ci/trial_bench.py check --update が書く。仮想の時計で動かした sake prof summary)\n")
+        for key in sorted(values):
+            file.write(f"{key}\t{values[key]}\n")
+
+
+def compare(expected, got):
+    """違いの説明の一覧 (同じなら空)。"""
+    problems = []
+    for key in sorted(set(expected) | set(got)):
+        if key not in got:
+            problems.append(f"{key}: 基準 {expected[key]}、測った数に無い")
+        elif key not in expected:
+            problems.append(f"{key}: 基準に無い (測った数 {got[key]})")
+        elif expected[key] != got[key]:
+            problems.append(f"{key}: 基準 {expected[key]} → {got[key]}")
+    return problems
+
+
+def read_trials(path):
+    """docs/trials.tsv の行 (sha・codepage・steps・engine・year・exe・layer・cross・about)。"""
+    rows = []
+    with open(path, encoding="utf-8") as file:
+        for line in file:
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            fields = line.split("\t")
+            if len(fields) != 9:
+                raise ValueError(f"{path}: 欄が 9 つでない行: {line}")
+            sha, codepage, steps, engine, year, exe, layer, cross, about = fields
+            rows.append({"sha": sha, "codepage": codepage, "steps": steps, "engine": engine, "year": year, "exe": exe, "layer": layer, "cross": cross, "about": about})
+    return rows
+
+
+def check(trials, baselines, outputs, update):
+    failed = False
+    lines = ["| 体験版 | エンジン | 年 | 終わり方 | 命令 | 画面 | 秒 |", "| --- | --- | --- | --- | --- | --- | --- |"]
+    for trial in trials:
+        sha = trial["sha"]
+        summary_path = os.path.join(outputs, f"{sha}.summary")
+        if not os.path.exists(summary_path):
+            print(f"FAIL      {sha}: 測った数が無い ({summary_path})", file=sys.stderr)
+            failed = True
+            continue
+        with open(summary_path, encoding="utf-8") as file:
+            values = parse_summary(file.read())
+        seconds_path = os.path.join(outputs, f"{sha}.seconds")
+        seconds = open(seconds_path, encoding="utf-8").read().strip() if os.path.exists(seconds_path) else "?"
+        lines.append(f"| {sha} {trial['about']} | {trial['engine']} | {trial['year']} | {values.get('end', '?')} | {values.get('steps.total', '?')} | {values.get('frames', '?')} | {seconds} |")
+        baseline = os.path.join(baselines, f"{sha}.tsv")
+        got = gated(values)
+        if update:
+            write_table(baseline, got)
+            print(f"updated   {baseline}")
+            continue
+        if not os.path.exists(baseline):
+            print(f"FAIL      {sha}: 基準 {baseline} が無い (trial_bench.py check --update で作る)", file=sys.stderr)
+            failed = True
+            continue
+        problems = compare(read_table(baseline), got)
+        if problems:
+            failed = True
+            print(f"FAIL      {sha} {trial['engine']} の数が基準と違う (互換や速さが変わったなら --update で書き直す):", file=sys.stderr)
+            for problem in problems:
+                print(f"            {problem}", file=sys.stderr)
+        else:
+            print(f"ok        {sha} {trial['engine']} {values.get('end', '?')} ({values.get('steps.total', '?')} 命令、{seconds} 秒)")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as file:
+            file.write("## 体験版の継続ベンチ\n\n" + "\n".join(lines) + "\n")
+    return 1 if failed else 0
+
+
+def main(argv):
+    update = "--update" in argv
+    args = [arg for arg in argv if arg != "--update"]
+    if len(args) != 4 or args[0] != "check":
+        print(__doc__, file=sys.stderr)
+        return 2
+    return check(read_trials(args[1]), args[2], args[3], update)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

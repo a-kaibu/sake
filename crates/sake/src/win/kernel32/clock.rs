@@ -1,5 +1,6 @@
 //! 壁時計と時刻の変換 (kernel32 の `GetSystemTimeAsFileTime`・`GetTimeZoneInformation`・
-//! `FileTimeToLocalFileTime`・`FileTimeToSystemTime`・`GetSystemTime`・`GetLocalTime`)。
+//! `FileTimeToLocalFileTime`・`FileTimeToSystemTime`・`GetSystemTime`・`GetLocalTime`) と、起動からの時計
+//! (`GetTickCount`・`GetTickCount64`・`QueryPerformanceFrequency`・`QueryPerformanceCounter`)。
 //!
 //! 壁時計はホストが読む ([`crate::host::Clock::wall`])。地方時はホストが渡す UTC からのずれ一つで決め、
 //! 夏時間の規則は持たない (`GetTimeZoneInformation` は TIME_ZONE_ID_UNKNOWN と、ずれだけの情報を返す)。
@@ -11,12 +12,13 @@ use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::error::WinError;
 use crate::win::Reply;
 use crate::end::End;
-use crate::win::winmm::timer::tick_count_millis;
+use crate::win::winmm::timer::{TICK_PHASE_NANOS, tick_count_millis};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use kome::Instant;
 
 /// 時計の関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 10] = [
     api!(Kernel32, "GetSystemTimeAsFileTime", get_system_time_as_file_time),
     api!(Kernel32, "GetSystemTime", get_system_time),
     api!(Kernel32, "GetLocalTime", get_local_time),
@@ -25,6 +27,8 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "FileTimeToSystemTime", file_time_to_system_time),
     api!(Kernel32, "GetTickCount", get_tick_count),
     api!(Kernel32, "GetTickCount64", get_tick_count64),
+    api!(Kernel32, "QueryPerformanceFrequency", query_performance_frequency),
+    api!(Kernel32, "QueryPerformanceCounter", query_performance_counter),
 ];
 
 /// FILETIME の 1 秒。
@@ -303,3 +307,50 @@ const fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply
 const fn get_tick_count64(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return64(tick_count_millis(ctx.now())))
 }
+
+/// 高分解能の時計の周波数 (1 秒の数)。Windows 10 以降の実機は 10 MHz (guest/perfcounter.golden の frequency)。
+const PERFORMANCE_FREQUENCY: u64 = 10_000_000;
+/// 高分解能の時計の 1 刻みのナノ秒。
+const PERFORMANCE_TICK_NANOS: u64 = 1_000_000_000 / PERFORMANCE_FREQUENCY;
+
+/// 高分解能の時計の値: GetTickCount と同じ位相を足した kome の時刻を 100 ナノ秒で数える (起動からの時計で、
+/// GetTickCount の増え方と 32 ミリ秒より離れない。guest/perfcounter.golden の sleep.near_tick)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: (kome の時刻 + 1 ミリ秒) / 100 ナノ秒 (0 にならず、時刻とともに減らない) @test(sake::guests perfcounter::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる (足し算は端で止まる)
+#[flux_rs::sig(fn(Instant) -> u64)]
+const fn performance_count(now: Instant) -> u64 {
+    now.nanos().saturating_add(TICK_PHASE_NANOS) / PERFORMANCE_TICK_NANOS
+}
+
+/// 高分解能の時計の周波数を書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ (NULL を含む) アクセス違反の返事
+/// - 後: `out` へ 10000000 を 64 ビットで書いて TRUE (揃っていない番地にも書く)。書けなければアクセス違反。最後のエラーは変えない @test(sake::guests perfcounter::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn query_performance_frequency(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), out, &PERFORMANCE_FREQUENCY.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+/// 高分解能の時計の今の値を書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ (NULL を含む) アクセス違反の返事
+/// - 後: `out` へ [`performance_count`] を 64 ビットで書いて TRUE (揃っていない番地にも書く)。書けなければアクセス違反。最後のエラーは変えない @test(sake::guests perfcounter::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn query_performance_counter(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
+    let at = ctx.at();
+    let count = performance_count(ctx.now());
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), out, &count.to_le_bytes()).or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
+}
+
+#[cfg(kani)]
+mod proofs;

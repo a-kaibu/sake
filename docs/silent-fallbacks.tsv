@@ -24,7 +24,7 @@ crates/sake-guestmem/src/region.rs	1
 crates/sake-harness/src/lib.rs	17
 crates/sake-host-fake/src/lib.rs	2
 crates/sake-host-fake/src/namespace.rs	1
-crates/sake-host-native/src/lib.rs	4
+crates/sake-host-native/src/lib.rs	3
 crates/sake-meter/src/experience.rs	3
 crates/sake-node/src/engine.rs	1
 crates/sake-node/src/imports.rs	3

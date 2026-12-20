@@ -77,7 +77,7 @@ impl Default for Behavior {
 
 impl Behavior {
     /// 既定の時刻 0 の壁時計: 2026 年 1 月 1 日 0 時 (UTC)、日本の標準時。
-    pub const WALL: WallClock = WallClock { utc: WallClock::EPOCH_1970 + 1_767_225_600 * 10_000_000, bias: -540 };
+    pub const WALL: WallClock = WallClock::FIXED;
 }
 
 #[derive(Debug)]
