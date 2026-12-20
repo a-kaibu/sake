@@ -51,6 +51,8 @@ impl WinError {
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
+    /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
+    pub const CANNOT_COPY: WinError = WinError(266);
     /// ERROR_DIRECTORY
     pub const DIRECTORY: WinError = WinError(267);
     /// ERROR_NOT_OWNER

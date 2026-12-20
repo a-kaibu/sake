@@ -695,3 +695,15 @@ apis = ["kernel32!GetUserDefaultLocaleName"]
 clauses = []
 kani = "default_locale_names"
 domain = "GetUserDefaultLocaleName の名前。書くことと誤りは guest/lcdump.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!EnumSystemLocalesEx"]
+clauses = []
+kani = "locale_kind_flags"
+domain = "EnumSystemLocalesEx の呼び戻しの旗。地域の表と順は guest/localesex.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!GetLocaleInfoEx"]
+clauses = []
+kani = "locale_info_requests"
+domain = "GetLocaleInfoEx の種類の扱い。値と大きさは guest/localesex.c の縦断試験"

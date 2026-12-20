@@ -112,3 +112,5 @@ module_path_written	5	GetModuleFileNameA・W が書くパスの切り詰めと�
 condition_variable_init	1	InitializeConditionVariable の値は待つものの無い 0
 close_pseudo_handles	1	CloseHandle が何もしない疑似ハンドルは 0xFFFFFFFF と 0xFFFFFFFE だけ
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)
+locale_kind_flags	1	EnumSystemLocalesEx の地域の種類の旗は 0x11 と 0x21
+locale_info_requests	11	GetLocaleInfoEx の種類の問いは表の種類・数の組・誤りと測っていないものに分かれる

@@ -54,6 +54,7 @@ proofs = [
     "sake:slist_empty_header",
     "sake:condition_variable_init",
     "sake:default_locale_names",
+    "sake:locale_info_requests",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -117,5 +118,6 @@ proofs = [
     "sake:lcmapex_measured_names",
     "sake:module_path_written",
     "sake:close_pseudo_handles",
+    "sake:locale_kind_flags",
   ],
 ]

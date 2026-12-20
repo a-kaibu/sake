@@ -1,7 +1,7 @@
 /*
  * 起動で呼ばれる小さな kernel32 の関数の縦断シナリオ (GetSystemInfo・HeapSetInformation・
  * DisableThreadLibraryCalls・InitializeSListHead・
- * InitializeConditionVariable・AreFileApisANSI)。
+ * InitializeConditionVariable・AreFileApisANSI・IsValidCodePage)。
  *
  * - GetSystemInfo: 全ての欄。CPU に依る欄は CPUID と、プロセッサーの数とマスクは GetProcessAffinityMask の
  *   システムのマスクと比べた結果を書く。
@@ -9,6 +9,7 @@
  *   3 (資源の最適化)・他の種類と、長さ・NULL の組み合わせ。
  * - DisableThreadLibraryCalls: 実行ファイル・kernel32・NULL・モジュールでない値。
  * - InitializeSListHead: 8 バイトに揃った頭と 4 バイトずれた頭 (前後のバイトと最後のエラー)。
+ * - IsValidCodePage: よく使われるコードページと無いコードページ。
  * - InitializeConditionVariable: 揃った変数と 1 バイトずれた変数。待つものの無い変数の WakeConditionVariable・
  *   WakeAllConditionVariable。現在のプロセスとスレッドの疑似ハンドルの CloseHandle。AreFileApisANSI の既定の答え。
  */
@@ -38,6 +39,7 @@ IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
 IMPORT void WINAPI InitializeSListHead(void *head);
 IMPORT void WINAPI InitializeConditionVariable(void *variable);
 IMPORT BOOL WINAPI AreFileApisANSI(void);
+IMPORT BOOL WINAPI IsValidCodePage(DWORD page);
 IMPORT void WINAPI WakeConditionVariable(void *variable);
 IMPORT void WINAPI WakeAllConditionVariable(void *variable);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
@@ -248,6 +250,26 @@ static void condition_and_file_apis(void) {
     put("\r\n");
 }
 
+/* IsValidCodePage: よく使われるコードページと、無いコードページの答えと最後のエラー。 */
+static void code_pages(void) {
+    static const DWORD PAGES[] = {0, 1, 2, 3, 37, 437, 850, 874, 932, 936, 949, 950, 1200, 1201, 1250, 1251, 1252,
+                                 1253, 1254, 1255, 1256, 1257, 1258, 1361, 10000, 20127, 20932, 28591, 50220, 51932,
+                                 54936, 65000, 65001, 65535, 12345};
+    DWORD i;
+    for (i = 0; i < sizeof(PAGES) / sizeof(PAGES[0]); i++) {
+        BOOL got;
+        SetLastError(0x1234u);
+        got = IsValidCodePage(PAGES[i]);
+        put("codepage.");
+        put_hex(PAGES[i]);
+        put("=");
+        put_hex((DWORD)got);
+        put(" error=");
+        put_hex(GetLastError());
+        put("\r\n");
+    }
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sysmisc: start\r\n");
@@ -259,6 +281,7 @@ void entry(void) {
     disable("disable.bogus", (HANDLE)0x12340000u);
     slist();
     condition_and_file_apis();
+    code_pages();
     put("sysmisc: end\r\n");
     ExitProcess(42);
 }

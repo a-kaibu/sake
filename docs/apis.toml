@@ -1916,9 +1916,23 @@ verified = ["lcdump.golden: user, user.error"]
 [[api]]
 module = "kernel32"
 name = "GetUserDefaultLocaleName"
-contract = "利用者の既定の地域の名前 (932 は ja-JP、1252 は en-US)。大きさ (単位) に終わりの 0 まで収まれば書いて 0 を含む単位の数を返し、最後のエラーは変えない。収まらなければ (0 と NULL も) 何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。"
-unsupported = []
+contract = "利用者の既定の地域の名前 (932 は ja-JP、1252 は en-US)。大きさ (単位) に終わりの 0 まで収まれば書いて 0 を含む単位の数を返し、最後のエラーは変えない。収まらなければ大きさ - 1 単位と 0 を書いて (0 と NULL なら何も書かずに) 0 と ERROR_CANNOT_COPY。"
+unsupported = ["Kernel32Case::NegativeLocaleNameSize"]
 verified = ["lcdump.golden: user_name, user_name.exact, user_name.short, user_name.zero, user_name.null_zero"]
+
+[[api]]
+module = "kernel32"
+name = "EnumSystemLocalesEx"
+contract = "LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL で、実機の 913 の地域を表の順に (名前, 旗, lParam) で呼び戻す。国の無い地域の旗は 0x11、国のある地域と不変の地域 (空の名前) は 0x21。呼び戻しが FALSE なら止めて TRUE。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::UnmeasuredLocaleFlags", "Kernel32Case::ReservedLocaleArgument"]
+verified = ["localesex.golden: loc.aa, loc.ja-JP, loc.zu-ZA, all, stop, stop.calls, null"]
+
+[[api]]
+module = "kernel32"
+name = "GetLocaleInfoEx"
+contract = "表の地域の名前 (大文字と小文字を区別しない) の英語の言語と国の名前・略した名前・ANSI と OEM のコードページ・名前・ISO の名前。NULL と !x-sys-default-locale は既定の地域。大きさ 0 は要る単位の数、足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、LOCALE_RETURN_NUMBER の ANSI のコードページは 2 単位の数。知らない種類 (0x9999) は 0 と ERROR_INVALID_FLAGS。成功は最後のエラーを変えない。"
+unsupported = ["Kernel32Case::UnmeasuredLocaleName", "Kernel32Case::UnmeasuredLocaleInfoType", "Kernel32Case::NegativeLocaleNameSize", "Kernel32Case::NullBufferAnySize", "Kernel32Case::NonAsciiName", "Kernel32Case::NameOver260Chars"]
+verified = ["localesex.golden: loc.ja-JP, info.size, info.short, info.number, info.number_short, info.number_size, info.mixed_case, info.null_name, info.system_name, info.unknown_type"]
 
 [[api]]
 module = "kernel32"

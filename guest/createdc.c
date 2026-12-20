@@ -4,7 +4,7 @@
  *
  * - display.*: CreateDCA("DISPLAY") の DC が NULL でないか、GetObjectType、GetDeviceCaps の値が GetDC(NULL) の
  *   画面の DC と同じか、ReleaseDC(NULL) と DeleteDC (二度目も) の答えと最後のエラー。
- * - lower: 小文字の "display" で作れるか。
+ * - lower: 小文字の "display" で作れるか、ReleaseDC を呼ばずに DeleteDC で消せるか、その後の ReleaseDC。
  * - bad: 知らない名前 "SAKEDRV" の答えと最後のエラー。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -63,7 +63,11 @@ void entry(void) {
     SetLastError(MARK);
     other = CreateDCA("display", NULL, NULL, NULL);
     result("lower.made", other != NULL);
-    DeleteDC(other);
+    SetLastError(MARK);
+    result("lower.delete", (DWORD)DeleteDC(other));
+    line("lower.type_after_delete", GetObjectType(other));
+    SetLastError(MARK);
+    result("lower.release_after_delete", (DWORD)ReleaseDC(NULL, other));
     SetLastError(MARK);
     result("bad.made", CreateDCA("SAKEDRV", NULL, NULL, NULL) != NULL);
     put("createdc: exit\r\n");
