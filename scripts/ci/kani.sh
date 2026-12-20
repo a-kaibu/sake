@@ -78,11 +78,65 @@ run_cbmc() {
 # 一つの証明の時間の上限 (秒)。超えた証明は失敗にし、どれが遅いかを出す。全ての証明が
 # CI の各証明ジョブの時間 (ci.yml の kani_shards の timeout-minutes) に収まるように保つ。
 limit=300
+# The three fast clock proofs share a compile. Keep their original serial
+# path when the shard assignment does not contain the complete group.
+clock_names=(
+    tick_clock_scale_is_exact
+    tick_clock_rounding_error_is_bounded
+    tick_clock_grid_boundaries
+)
+clock_batch=1
+for name in "${clock_names[@]}"; do
+    if ! printf '%s\n' "${checks[@]}" | grep -Fxq "sake:$name"; then
+        clock_batch=0
+    fi
+done
+clock_done=0
+
+run_clock_batch() (
+    local receipt
+    receipt=$(mktemp) || return 1
+    trap 'rm -f -- "$receipt"' EXIT
+    local -a names=() filters=()
+    local name
+    for name in "${clock_names[@]}"; do
+        names+=("win::winmm::proofs::$name")
+        filters+=(--harness "win::winmm::proofs::$name")
+    done
+    # The batch also has the original outer wall cap (not just CBMC's cap).
+    timeout "$limit" cargo kani -p sake -Z stubbing -Z unstable-options --jobs 1 \
+        --harness-timeout "$limit" --exact --export-json "$receipt" "${filters[@]}" || return "$?"
+    python3 -I scripts/ci/kani_batch_receipt.py "$receipt" "${names[@]}"
+)
+
 for check in "${checks[@]}"; do
     package=${check%%:*}
     harness=${check#*:}
     started=$SECONDS
     status=0
+    if [ "$clock_batch" -eq 1 ] && [ "$package" = sake ]; then
+        for name in "${clock_names[@]}"; do
+            if [ "$name" = "$harness" ]; then
+                if [ "$clock_done" -eq 0 ]; then
+                    if ! out="$(run_clock_batch 2>&1)"; then
+                        echo 'FAILED    grouped clock proofs' >&2
+                        printf '%s\n' "$out" | tail -60 >&2
+                        exit 1
+                    fi
+                    clock_done=1
+                    echo "clock batch ($((SECONDS - started)) 秒)"
+                fi
+                bounds="$(awk -F'\t' -v name="$harness" '$1 == name { print "展開の上限 " $2 "、範囲: " $3 }' docs/proofs.tsv)"
+                if [ -z "$bounds" ]; then
+                    echo "FAILED    $harness: docs/proofs.tsv に検証条件と範囲が無い" >&2
+                    exit 1
+                fi
+                echo "ok        $harness (clock batch、$bounds)"
+                passed+=("$check")
+                continue 2
+            fi
+        done
+    fi
     if [ "$package" = guest-crt ]; then
         out="$(run_cbmc "$harness" 2>&1)" || status=$?
     else
