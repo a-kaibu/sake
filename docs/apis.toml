@@ -1681,6 +1681,20 @@ verified = ["tickcount64_native.golden: monotonic, low_word, last_error, advance
 
 [[api]]
 module = "kernel32"
+name = "EncodePointer"
+contract = "(指し先 ^ cookie) を cookie の下位 5 ビットだけ右へ回した値を返す (cookie は sake の決まった値。実機はプロセスごとの乱数)。DecodePointer の逆。最後のエラーは変えない。"
+unsupported = []
+verified = ["pointer.golden: encode.error, round_trip, stable, shape.rotation_found, shape.xor_rotate, shape.rotation_is_cookie_low5"]
+
+[[api]]
+module = "kernel32"
+name = "DecodePointer"
+contract = "隠した値を cookie の下位 5 ビットだけ左へ回して cookie と排他的論理和をとった値を返す (EncodePointer の逆)。最後のエラーは変えない。"
+unsupported = []
+verified = ["pointer.golden: decode.error, round_trip"]
+
+[[api]]
+module = "kernel32"
 name = "QueryPerformanceCounter"
 contract = "起動からの時計 (GetTickCount と同じ 1 ミリ秒の位相を足した kome の時刻) を 100 ナノ秒で数えた値を 64 ビットで書いて TRUE (0 にならず減らない。揃っていない番地にも書く)。書けなければ (NULL を含む) 書き込みのアクセス違反の例外。最後のエラーは変えない。"
 unsupported = []

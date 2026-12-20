@@ -1,6 +1,6 @@
 /*
  * 地域の情報の表の縦断シナリオ (kernel32 の GetThreadLocale・GetUserDefaultLCID・
- * GetSystemDefaultLangID と、GetLocaleInfoA の種類ごとの値):
+ * GetSystemDefaultLangID・GetSystemDefaultLCID と、GetLocaleInfoA の種類ごとの値):
  *
  * - スレッド・利用者・システムの既定の地域。
  * - 英語 (米国) と日本語 (日本) の、種類 0x0001-0x007F と 0x1001-0x101F の値 (A 版は地域の ANSI
@@ -15,6 +15,7 @@ IMPORT int WINAPI GetLocaleInfoA(DWORD locale, DWORD type, char *data, int len);
 IMPORT DWORD WINAPI GetThreadLocale(void);
 IMPORT DWORD WINAPI GetUserDefaultLCID(void);
 IMPORT unsigned short WINAPI GetSystemDefaultLangID(void);
+IMPORT DWORD WINAPI GetSystemDefaultLCID(void);
 
 #define MARK 1234u
 
@@ -79,6 +80,10 @@ void entry(void) {
     value = GetSystemDefaultLangID();
     line("system", value);
     line("system.error", GetLastError());
+    SetLastError(MARK);
+    value = GetSystemDefaultLCID();
+    line("system_lcid", value);
+    line("system_lcid.error", GetLastError());
     table("en", 0x0409);
     table("ja", 0x0411);
     put("lcdump: exit\r\n");

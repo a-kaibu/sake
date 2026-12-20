@@ -20,4 +20,12 @@ startup.desktop=0x00000001
 startup.title=0x00000001
 startup.std_handles=0x00000100
 startup.output=0x00000001
+startupw.error=0x000004d2
+startupw.cb=0x00000044
+startupw.desktop_widened=0x00000001
+startupw.title_widened=0x00000001
+startupw.desktop_apart=0x00000001
+startupw.std_handles=0x00000100
+startupw.output=0x00000001
+startupw.layout=0x00000001
 modules: done

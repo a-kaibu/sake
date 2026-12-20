@@ -33,6 +33,7 @@ pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
 pub mod path;
+pub(super) mod pointer;
 pub(super) mod priority;
 pub(super) mod process;
 pub(super) mod profile;
@@ -135,7 +136,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 40] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 41] = [
     &affinity::APIS,
     &atoms::APIS,
     &clock::APIS,
@@ -165,6 +166,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 40] = [
     &mutex::APIS,
     &nls::APIS,
     &open::APIS,
+    &pointer::APIS,
     &priority::APIS,
     &process::APIS,
     &seek::APIS,

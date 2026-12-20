@@ -130,6 +130,8 @@ GetTickCount@0
 GetTickCount64@0
 QueryPerformanceFrequency@4
 QueryPerformanceCounter@4
+EncodePointer@4
+DecodePointer@4
 GlobalMemoryStatus@4
 InterlockedIncrement@4
 InterlockedDecrement@4
@@ -150,3 +152,8 @@ LoadResource@8
 LockResource@4
 SizeofResource@8
 FreeResource@4
+GetStartupInfoW@4
+IsProcessorFeaturePresent@4
+InitializeCriticalSectionAndSpinCount@8
+GetSystemDefaultLCID@0
+EnumCalendarInfoA@16

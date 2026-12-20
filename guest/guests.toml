@@ -966,6 +966,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "pointer"
+about = "指し先を隠す関数 (EncodePointer・DecodePointer) を確かめるゲスト (`guest/pointer.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "perfcounter"
 about = "高分解能の時計 (QueryPerformanceFrequency・QueryPerformanceCounter) を確かめるゲスト (`guest/perfcounter.c`)。"
 golden = true
@@ -1403,3 +1409,27 @@ about = "LoadStringW の戻り方と GetSystemMetrics の準備を測った i686
 [[guest]]
 name = "tickcount64"
 about = "仮想時計に 32 ビットの境をまたがせるゲスト (Windows 実機の golden は持たない)。"
+
+[[guest]]
+name = "cpufeature"
+about = "処理器の機能の問い合わせ (IsProcessorFeaturePresent) が CPUID と合うかを確かめるゲスト (`guest/cpufeature.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spincount"
+about = "回る回数を渡すクリティカルセクションの初期化 (InitializeCriticalSectionAndSpinCount) を確かめるゲスト (`guest/spincount.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "calinfo"
+about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "floatlib"
+about = "浮動小数点数の小さな関数 (msvcrt の floor・ceil・ldexp・frexp・_ftol・_CIpow・_adjust_fdiv) を確かめるゲスト (`guest/floatlib.c`)。"
+golden = true
+codepage = 1252

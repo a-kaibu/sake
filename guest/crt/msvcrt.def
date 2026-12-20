@@ -111,3 +111,10 @@ strtok
 strtod
 sprintf
 vsprintf
+floor
+ceil
+ldexp
+frexp
+_ftol
+_CIpow
+_adjust_fdiv DATA
