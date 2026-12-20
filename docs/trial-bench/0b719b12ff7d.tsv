@@ -7,9 +7,9 @@ frame_gap.max	0
 frame_gap.p50	0
 frame_gap.p95	0
 frames	0
-growth.backings	2
+growth.backings	3
 growth.compiled	8931
-growth.guest_bytes	1052672
+growth.guest_bytes	12288
 growth.handles	0
 growth.interpreted	2507
 growth.invalidated	0
@@ -28,9 +28,9 @@ meta.dropped	0
 meta.unbalanced	0
 missing.called	1
 missing.count	100
-peak.backings	8
+peak.backings	9
 peak.compiled	8931
-peak.guest_bytes	12468224
+peak.guest_bytes	11427840
 peak.handles	3
 peak.interpreted	2507
 peak.invalidated	0
@@ -58,6 +58,6 @@ stat.jit.invalidated	0
 stat.jit.optimized	24
 stat.jit.optimized_steps	8931
 stat.jit.translated	24
-stat.run.peak_guest_bytes	12529664
+stat.run.peak_guest_bytes	11489280
 stat.run.steps	11438
 steps.total	11438

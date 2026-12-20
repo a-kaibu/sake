@@ -2,9 +2,9 @@ sleepgrid: start
 sleep0.yields=0x00000001
 sleep0.interrupts=0x00000000
 sleep1.interrupts=0x00000001
-sleep15.interrupts=0x00000001
+sleep14.interrupts=0x00000001
 sleep16.interrupts=0x00000002
-sleep31.interrupts=0x00000002
+sleep30.interrupts=0x00000002
 sleep32.interrupts=0x00000003
 sleep1.run=0x00000010
 wait1.interrupts=0x00000001

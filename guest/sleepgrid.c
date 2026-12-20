@@ -9,7 +9,8 @@
  *   ミリ秒 (四捨五入) を書く。
  * - timeBeginPeriod(1) の間は 1 ミリ秒の格子で解ける (高分解能の時計で測ったミリ秒の四捨五入を書く)。
  *
- * 実機は実行ごとに揺れるので、どれも 5 回測った中央の値を書く。
+ * 実機は実行ごとに揺れるので、どれも 5 回測った中央の値を書く。待ち始めは割り込みの直後でも少し遅れるので、
+ * 格子の境目 (15.625 ミリ秒の倍数) の直前 1 ミリ秒以内の長さは測らない (実ホストでは遅れが境目を越える)。
  * 行: <場合>=<値>。
  */
 #include "out.h"
@@ -159,9 +160,9 @@ void entry(void) {
 
     line("sleep0.interrupts", sleep_interrupts(0));
     line("sleep1.interrupts", sleep_interrupts(1));
-    line("sleep15.interrupts", sleep_interrupts(15));
+    line("sleep14.interrupts", sleep_interrupts(14));
     line("sleep16.interrupts", sleep_interrupts(16));
-    line("sleep31.interrupts", sleep_interrupts(31));
+    line("sleep30.interrupts", sleep_interrupts(30));
     line("sleep32.interrupts", sleep_interrupts(32));
     line("sleep1.run", sleep_run(1));
     event = CreateEventA(NULL, TRUE, FALSE, NULL);

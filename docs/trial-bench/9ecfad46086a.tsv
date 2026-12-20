@@ -7,9 +7,9 @@ frame_gap.max	0
 frame_gap.p50	0
 frame_gap.p95	0
 frames	0
-growth.backings	35
+growth.backings	36
 growth.compiled	27597371
-growth.guest_bytes	4009984
+growth.guest_bytes	4046848
 growth.handles	5
 growth.interpreted	4235707
 growth.invalidated	0
@@ -28,9 +28,9 @@ meta.dropped	0
 meta.unbalanced	0
 missing.called	1
 missing.count	238
-peak.backings	42
+peak.backings	43
 peak.compiled	27597371
-peak.guest_bytes	9506816
+peak.guest_bytes	9543680
 peak.handles	8
 peak.interpreted	4235707
 peak.invalidated	0
