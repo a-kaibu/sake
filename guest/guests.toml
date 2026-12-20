@@ -1776,6 +1776,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "curdirw"
+about = "現在のディレクトリを W 版で移るゲスト (`guest/curdirw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "profile"
+about = "初期化ファイルを読むゲスト (`guest/profile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

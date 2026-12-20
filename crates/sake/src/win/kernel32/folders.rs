@@ -20,16 +20,18 @@ use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 13] = [
+pub static APIS: [Api; 15] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
+    api!(Kernel32, "RemoveDirectoryW", remove_directory_w),
     api!(Kernel32, "DeleteFileA", delete_file_a),
     api!(Kernel32, "GetFileAttributesA", get_file_attributes_a),
     api!(Kernel32, "GetFileAttributesW", get_file_attributes_w),
     api!(Kernel32, "GetFullPathNameA", get_full_path_name_a),
     api!(Kernel32, "GetCurrentDirectoryA", get_current_directory_a),
     api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
+    api!(Kernel32, "SetCurrentDirectoryW", set_current_directory_w),
     api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
     api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
     api!(Kernel32, "GetTempPathA", get_temp_path_a),
@@ -335,6 +337,18 @@ fn create_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, security): (u32, u
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn remove_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
     change(ctx, "RemoveDirectoryA", name, Chars::Ansi, Change::RemoveDirectory)
+}
+
+/// # 契約
+/// - 拒む: `change` の拒むもの
+/// - 後: RemoveDirectoryA と同じ (名前は UTF-16) @test(sake::guests curdirw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `change` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn remove_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
+    change(ctx, "RemoveDirectoryW", name, Chars::Wide, Change::RemoveDirectory)
 }
 
 /// # 契約
@@ -680,11 +694,11 @@ fn write_system_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, parts: 
     write_directory(ctx, api, out, &name)
 }
 
-/// 現在のディレクトリを移る。
+/// 現在のディレクトリを移る (A 版)。
 ///
 /// # 契約
-/// - 拒む: `read_name` と `resolve` の拒む名前、文字にすると空になる名前、無い・途中が無い・ディレクトリである以外の記憶域の失敗なら `End`
-/// - 後: ディレクトリ (根を含む) なら現在のディレクトリをその道筋 (名前の綴りのまま) にして TRUE、最後のエラーは変えない。ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE (現在のディレクトリは変えない、guest/curdir.golden の set.*・fail.*) @test(sake::guests curdir::the_default_host_matches_windows)
+/// - 拒む: `read_name` と `resolve` の拒む名前、文字にすると空になる名前と、`move_to` の拒むもの
+/// - 後: 空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE。他は `move_to` (guest/curdir.golden の set.*・fail.*) @test(sake::guests curdir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -706,6 +720,41 @@ fn set_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> 
         Err(PathError::Guest(error)) => return ctx.fail(error, FALSE),
         Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
     };
+    move_to(ctx, path)
+}
+
+/// 現在のディレクトリを移る (W 版)。A 版は名前を UTF-16 にしてからこれと同じに読む (`resolve_wide`)。
+///
+/// # 契約
+/// - 拒む: `read_path_in` の拒む名前と、`move_to` の拒むもの
+/// - 後: 空の名前は ERROR_INVALID_NAME、使えない文字は ERROR_INVALID_NAME で FALSE、読めない名前は access violation。他は `move_to` (guest/curdirw.golden) @test(sake::guests curdirw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn set_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Result<Reply, End> {
+    let path = match read_path_in(ctx, "SetCurrentDirectoryW", name, Chars::Wide)? {
+        Named::Path(path) => path,
+        // `resolve_wide` の PATH_NOT_FOUND は空の名前だけ。
+        Named::Fail(WinError::PATH_NOT_FOUND) => return ctx.fail(WinError::INVALID_NAME, FALSE),
+        Named::Fail(error) => return ctx.fail(error, FALSE),
+        Named::Raise(reply) => return Ok(reply),
+    };
+    move_to(ctx, path)
+}
+
+/// 現在のディレクトリを `path` へ移る。
+///
+/// # 契約
+/// - 拒む: 無い・途中が無い・ディレクトリである以外の記憶域の失敗なら `End`
+/// - 後: ディレクトリ (根を含む) なら現在のディレクトリをその道筋 (名前の綴りのまま) にして TRUE、最後のエラーは変えない。ファイルなら ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で FALSE (現在のディレクトリは変えない) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests curdirw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 道筋はどの名前でも (記憶域に問うだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, HostPath) -> Result<Reply, End>)]
+fn move_to(ctx: &mut Ctx<'_, '_, Kernel32>, path: HostPath) -> Result<Reply, End> {
     if !path.parts().is_empty() {
         match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
             Err(StorageError::IsDirectory) => {}

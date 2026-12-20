@@ -8,6 +8,7 @@ CloseHandle@4
 CreateDirectoryA@8
 CreateDirectoryW@8
 RemoveDirectoryA@4
+RemoveDirectoryW@4
 DeleteFileA@4
 VirtualAlloc@16
 lstrcpyA@8
@@ -128,7 +129,10 @@ GlobalFindAtomA@4
 GlobalGetAtomNameA@12
 GlobalDeleteAtom@4
 GetCurrentDirectoryA@8
+GetPrivateProfileStringA@24
+GetPrivateProfileIntA@16
 SetCurrentDirectoryA@4
+SetCurrentDirectoryW@4
 GetWindowsDirectoryA@8
 ResumeThread@4
 OpenProcess@12

@@ -645,6 +645,8 @@ sake::guests ctype::any_working_host_matches_windows
 sake::guests ctype::the_default_host_matches_windows
 sake::guests curdir::any_working_host_matches_windows
 sake::guests curdir::the_default_host_matches_windows
+sake::guests curdirw::any_working_host_matches_windows
+sake::guests curdirw::the_default_host_matches_windows
 sake::guests cursor::any_working_host_matches_windows
 sake::guests cursor::the_default_host_matches_windows
 sake::guests d3d7atest::any_working_host_matches_windows
@@ -1068,6 +1070,8 @@ sake::guests process::any_working_host_matches_windows
 sake::guests process::the_default_host_matches_windows
 sake::guests procid::any_working_host_matches_windows
 sake::guests procid::the_default_host_matches_windows
+sake::guests profile::any_working_host_matches_windows
+sake::guests profile::the_default_host_matches_windows
 sake::guests quitqueue::any_working_host_matches_windows
 sake::guests quitqueue::the_default_host_matches_windows
 sake::guests registry::any_working_host_matches_windows
