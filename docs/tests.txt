@@ -605,6 +605,7 @@ sake::guests charlower::the_default_host_matches_windows
 sake::guests charlower_matches_japanese_windows
 sake::guests charupper::any_working_host_matches_windows
 sake::guests charupper::the_default_host_matches_windows
+sake::guests charupper_matches_japanese_windows
 sake::guests classexa::any_working_host_matches_windows
 sake::guests classexa::the_default_host_matches_windows
 sake::guests classexw::any_working_host_matches_windows
