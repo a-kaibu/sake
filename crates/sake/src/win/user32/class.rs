@@ -46,8 +46,8 @@ pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) -> Re
 }
 
 /// # 契約
-/// - 拒む: cbSize が 48 でない (Windows で測っていない) なら `End`。他は [`register_ansi`] と同じ。読めなければ access violation
-/// - 後: WNDCLASSEXA の WNDCLASSA の欄と小さいアイコンで [`register_ansi`] と同じ @test(sake::guests classexa::the_default_host_matches_windows)
+/// - 拒む: [`register_ansi`] と同じ。読めなければ access violation
+/// - 後: cbSize が 48 でなければ (guest/classexa.golden の reg.44・reg.0・reg.52) ERROR_INVALID_PARAMETER で 0。48 なら WNDCLASSEXA の WNDCLASSA の欄と小さいアイコンで [`register_ansi`] と同じ @test(sake::guests classexa::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WNDCLASSEXA と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
 ///
@@ -60,7 +60,7 @@ pub(super) fn register_class_ex_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) ->
         Err(reply) => return Ok(reply),
     };
     let Some((ansi, small)) = ansi_fields_of_ex(fields) else {
-        return Err(unsupported(API, User32Case::UnmeasuredClassExSize));
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     };
     register_ansi(ctx, API, ansi, small)
 }

@@ -127,3 +127,5 @@ GdiTransparentBlt@44
     TextOutA@20
     ExtTextOutA@32
 CreateDCA@16
+AddFontResourceExA@12
+RemoveFontResourceExA@12

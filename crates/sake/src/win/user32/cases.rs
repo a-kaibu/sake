@@ -248,7 +248,6 @@ cases! {
         UnicodeWithVirtualKey = "仮想キーか拡張キーを伴う KEYEVENTF_UNICODE",
         UnmeasuredAction = "測っていない操作",
         UnmeasuredCharWidth = "幅を測っていない文字",
-        UnmeasuredClassExSize = "RegisterClassExA の 48 でない cbSize",
         UnmeasuredClassIcon = "測っていないクラスのアイコン",
         UnmeasuredExtendedStyleFrame = "測っていない拡張の様式の枠",
         UnmeasuredIndex = "測っていない番号",

@@ -109,5 +109,11 @@
   旗で呼ぶ。NULL の呼び戻しは ERROR_INVALID_PARAMETER。
 - GetLocaleInfoEx: 名前は大文字と小文字を区別しない。NULL と !x-sys-default-locale は利用者の既定。大きさ 0 は要る
   単位の数、足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、知らない種類は ERROR_INVALID_FLAGS。
+- GetLocaleInfoEx の中立の名前 "ja"・"en" (guest/localedef.golden の def.ja.*・def.en.*): ja-JP・en-US と違うのは六つの種類
+  だけ: LOCALE_SLANGUAGE (2)・LOCALE_SLOCALIZEDDISPLAYNAME (0x72)・LOCALE_SNATIVEDISPLAYNAME (0x73) は国の名前を付けない
+  ("Japanese"・"日本語")、LOCALE_SNAME (0x5c) は "ja"・"en"、LOCALE_SPARENT (0x6d) は空、LOCALE_INEUTRAL (0x71) は 1。
+- GetLocaleInfoW (guest/localedef.golden の wsame.*・wshort.*): 0x411・0x409・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・
+  0 は、その名前 (0 と既定の二つは既定の地域) の GetLocaleInfoEx と全ての種類で同じ答え。足りない入れ物は何も書かずに
+  0 と ERROR_INSUFFICIENT_BUFFER。
 - GetUserDefaultLocaleName: 既定の地域の名前 (ja-JP・en-US) を書いて 6。足りない入れ物は大きさ - 1 単位と 0 を書いて
   0 と ERROR_CANNOT_COPY (266)。大きさ 0 か NULL は何も書かずに 0 と 266。

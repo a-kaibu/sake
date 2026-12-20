@@ -1547,6 +1547,36 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "fontfile"
+about = "ファイルのフォントの登録 (AddFontResourceExA・RemoveFontResourceExA の無いファイルと TrueType のファイル)を確かめるゲスト (`guest/fontfile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncerect"
+about = "SetRect・FindWindowA の後のプロセスで最初の GetSystemMetrics の準備を確かめるゲスト (`guest/oncerect.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "popsized"
+about = "位置と大きさを渡したポップアップ (CreateWindowExA) を確かめるゲスト (`guest/popsized.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shfolder"
+about = "特別なフォルダーの ITEMIDLIST (SHGetSpecialFolderLocation・SHGetPathFromIDListA) を確かめるゲスト (`guest/shfolder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "onceclassex"
+about = "RegisterClassExA・GetClassInfoA の後のプロセスで最初の GetSystemMetrics の準備を確かめるゲスト (`guest/onceclassex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

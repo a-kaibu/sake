@@ -1940,14 +1940,14 @@ module = "kernel32"
 name = "GetLocaleInfoEx"
 contract = "表の地域の名前 (大文字と小文字を区別しない) の英語の言語と国の名前・略した名前・ANSI と OEM のコードページ・名前・ISO の名前。NULL と !x-sys-default-locale は既定の地域。大きさ 0 は要る単位の数、足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、LOCALE_RETURN_NUMBER の ANSI のコードページは 2 単位の数。知らない種類 (0x9999) は 0 と ERROR_INVALID_FLAGS。既定の地域 ja-JP・en-US は種類 0x1..0x7F・0x1000..0x1014 の全てを実機の表で答える (文字列と LOCALE_RETURN_NUMBER の数、無い組は ERROR_INVALID_FLAGS)。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::UnmeasuredLocaleName", "Kernel32Case::UnmeasuredLocaleInfoType", "Kernel32Case::NegativeLocaleNameSize", "Kernel32Case::NullBufferAnySize", "Kernel32Case::NonAsciiName", "Kernel32Case::NameOver260Chars"]
-verified = ["localesex.golden: loc.ja-JP, info.size, info.short, info.number, info.number_short, info.number_size, info.mixed_case, info.null_name, info.system_name, info.unknown_type", "localedef.golden: def.ja-JP.00000015, num.ja-JP.00000019, def.en-US.0000005f, num.en-US.00001009"]
+verified = ["localesex.golden: loc.ja-JP, info.size, info.short, info.number, info.number_short, info.number_size, info.mixed_case, info.null_name, info.system_name, info.unknown_type", "localedef.golden: def.ja-JP.00000015, num.ja-JP.00000019, def.en-US.0000005f, num.en-US.00001009, def.ja.00000015, def.en.00000002"]
 
 [[api]]
 module = "kernel32"
 name = "GetLocaleInfoW"
-contract = "地域の番号の名前 (0x411 は ja-JP、0x409 は en-US、LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT は既定の地域) の GetLocaleInfoEx と同じ答え。足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。"
+contract = "地域の番号の名前 (0x411 は ja-JP、0x409 は en-US、LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・0 は既定の地域) の GetLocaleInfoEx と同じ答え。足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。"
 unsupported = ["Kernel32Case::UnmeasuredLocaleId", "Kernel32Case::UnmeasuredLocaleInfoType", "Kernel32Case::NegativeLocaleNameSize", "Kernel32Case::NullBufferAnySize"]
-verified = ["localedef.golden: wsame.0411, wsame.0409, wsame.0400, wshort.0411, wshort.0409"]
+verified = ["localedef.golden: wsame.0411, wsame.0409, wsame.0400, wsame.0800, wsame.0000, wshort.0411, wshort.0409"]
 
 [[api]]
 module = "kernel32"
@@ -4770,9 +4770,9 @@ verified = ["window.golden: class.atom, class.again, class.again.error", "classe
 [[api]]
 module = "user32"
 name = "RegisterClassExA"
-contract = "cbSize 48 の WNDCLASSEXA を RegisterClassA と同じく登録してアトムを返す (同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS)。hIconSm はクラスに覚える。"
-unsupported = ["User32Case::UnmeasuredClassExSize", "User32Case::OtherClassStyle", "User32Case::ClassExtraBytes", "User32Case::WindowExtraOver1024", "User32Case::MenuName", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage"]
-verified = ["classexa.golden: reg.48, reg.48_no_small, reg.again"]
+contract = "cbSize 48 の WNDCLASSEXA を RegisterClassA と同じく登録してアトムを返す (同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS)。hIconSm はクラスに覚える。48 でない cbSize (44・0・52 を測った) は登録せず 0 と ERROR_INVALID_PARAMETER。"
+unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraBytes", "User32Case::WindowExtraOver1024", "User32Case::MenuName", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage"]
+verified = ["classexa.golden: reg.48, reg.48_no_small, reg.again, reg.44, reg.0, reg.52"]
 
 [[api]]
 module = "user32"

@@ -2,3 +2,5 @@ LIBRARY shell32.dll
 EXPORTS
 SHGetSpecialFolderPathA@16
 SHGetMalloc@4
+SHGetSpecialFolderLocation@12
+SHGetPathFromIDListA@8

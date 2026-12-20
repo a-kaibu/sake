@@ -62,7 +62,8 @@ fn locale_id_names() {
     let japanese: bool = kani::any();
     let code_page = if japanese { crate::run::CodePage::Japanese } else { crate::run::CodePage::Western };
     let name = super::lcid_name(locale, code_page);
-    assert!(name.is_some() == matches!(locale, 0x411 | 0x409 | 0x400 | 0x800));
+    assert!(name.is_some() == matches!(locale, 0 | 0x411 | 0x409 | 0x400 | 0x800));
     assert!(matches!(super::lcid_name(0x411, code_page), Some("ja-JP")));
     assert!(matches!(super::lcid_name(0x800, crate::run::CodePage::Western), Some("en-US")));
+    assert!(matches!(super::lcid_name(0, crate::run::CodePage::Japanese), Some("ja-JP")));
 }

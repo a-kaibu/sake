@@ -281,7 +281,7 @@ fn get_locale_info_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, lctype, data, size
 /// wsame.*・wshort.*)。
 ///
 /// # 契約
-/// - 拒む: 0x411・0x409・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT でない地域 (Windows で測っていない) と、GetLocaleInfoEx の拒むものは `Unsupported`。書けなければアクセス違反の返事
+/// - 拒む: 0x411・0x409・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・0 でない地域 (Windows で測っていない) と、GetLocaleInfoEx の拒むものは `Unsupported`。書けなければアクセス違反の返事
 /// - 後: 日本語 (日本) は ja-JP、英語 (米国) は en-US、既定は既定の地域の名前の GetLocaleInfoEx と同じ答え @test(sake::guests localedef::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -299,8 +299,8 @@ fn get_locale_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, lctype, data, siz
 /// GetLocaleInfoW の地域の番号の、GetLocaleInfoEx の名前 (既定の二つはコードページの設定 `code_page` の既定の地域)。
 ///
 /// # 契約
-/// - 拒む: 0x411・0x409・0x400・0x800 でなければ `None`
-/// - 後: 0x411 は ja-JP、0x409 は en-US、LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT は既定の地域の名前 @test(sake::guests localedef::the_default_host_matches_windows) @kani(locale_id_names)
+/// - 拒む: 0x411・0x409・0x400・0x800・0 でなければ `None`
+/// - 後: 0x411 は ja-JP、0x409 は en-US、LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・0 は既定の地域の名前 (guest/localedef.golden の wsame.0000) @test(sake::guests localedef::the_default_host_matches_windows) @kani(locale_id_names)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
 #[flux_rs::sig(fn(u32, CodePage) -> Option<&str>)]
@@ -308,7 +308,7 @@ const fn lcid_name(locale: u32, code_page: CodePage) -> Option<&'static str> {
     match locale {
         0x411 => Some("ja-JP"),
         0x409 => Some("en-US"),
-        0x400 | 0x800 => Some(default_locale_name(code_page)),
+        0 | 0x400 | 0x800 => Some(default_locale_name(code_page)),
         _ => None,
     }
 }
