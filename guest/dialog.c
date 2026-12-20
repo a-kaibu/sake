@@ -45,6 +45,14 @@ IMPORT HWND WINAPI GetFocus(void);
 IMPORT BOOL WINAPI SystemParametersInfoA(UINT action, UINT param, void *value, UINT ini);
 IMPORT int WINAPI GetObjectA(void *object, int size, void *out);
 IMPORT void WINAPI InitCommonControls(void);
+IMPORT void *WINAPI CreateFontA(int h, int w, int esc, int orient, int weight, DWORD italic, DWORD underline, DWORD strike, DWORD charset, DWORD outprec, DWORD clipprec, DWORD quality, DWORD pitch, const char *face);
+IMPORT HDC WINAPI CreateCompatibleDC(HDC dc);
+IMPORT void *WINAPI SelectObject(HDC dc, void *object);
+IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, void *metrics);
+IMPORT BOOL WINAPI GetTextExtentPoint32A(HDC dc, const char *text, int len, POINT *size);
+IMPORT int WINAPI GetTextFaceA(HDC dc, int max, char *face);
+IMPORT BOOL WINAPI DeleteDC(HDC dc);
+IMPORT BOOL WINAPI DeleteObject(void *object);
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
 
 #define GW_HWNDNEXT 2u
@@ -306,6 +314,29 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     return FALSE;
 }
 
+/* 試験の書体を -11 (8 ポイント) で選んだときの名前・高さ・平均の幅と、52 の英字の幅 (ダイアログの基準の単位の元)。 */
+static void measure_font(void) {
+    char metrics[56];
+    char face[64];
+    POINT size;
+    HDC dc = CreateCompatibleDC(NULL);
+    void *font = CreateFontA(-11, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, "SakeDlg Probe");
+    void *old = SelectObject(dc, font);
+    GetTextFaceA(dc, sizeof face, face);
+    put("probe.face=");
+    put(face);
+    put("\r\n");
+    GetTextMetricsA(dc, metrics);
+    line("probe.height", *(DWORD *)&metrics[0]);
+    line("probe.ascent", *(DWORD *)&metrics[4]);
+    line("probe.average", *(DWORD *)&metrics[20]);
+    GetTextExtentPoint32A(dc, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 52, &size);
+    line("probe.letters", (DWORD)size.x);
+    SelectObject(dc, old);
+    DeleteObject(font);
+    DeleteDC(dc);
+}
+
 static void run(const char *name, int which) {
     LRESULT got;
     HWND was;
@@ -336,6 +367,7 @@ void entry(void) {
     InitCommonControls();
     line("font.added", (DWORD)(AddFontMemResourceEx(SAKEDLG_FONT, sizeof SAKEDLG_FONT, NULL, &fonts) != NULL));
     line("font.count", fonts);
+    measure_font();
     SetLastError(MARK);
     got = DialogBoxParamA(GetModuleHandleA(NULL), "NODIALOG", NULL, dialog_proc, 0);
     line("missing.result", (DWORD)got);

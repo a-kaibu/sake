@@ -46,6 +46,7 @@ mod proofs;
 mod geometry_tests;
 pub(super) mod resource;
 pub(super) mod bytemap;
+pub(crate) mod dialog;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
