@@ -1177,6 +1177,8 @@ sake::guests translateaccel::any_working_host_matches_windows
 sake::guests translateaccel::the_default_host_matches_windows
 sake::guests trialmisc::any_working_host_matches_windows
 sake::guests trialmisc::the_default_host_matches_windows
+sake::guests utf8conv::any_working_host_matches_windows
+sake::guests utf8conv::the_default_host_matches_windows
 sake::guests verinfow::any_working_host_matches_windows
 sake::guests verinfow::the_default_host_matches_windows
 sake::guests version::any_working_host_matches_windows
