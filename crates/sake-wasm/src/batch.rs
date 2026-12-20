@@ -21,7 +21,7 @@ const MAGIC: [u8; 8] = *b"\0asm\x01\0\0\0";
 const FUNC_EXPORT: u8 = 0;
 
 /// まとめた module と、その関数の数 (篩型の不変条件で 1 以上)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 #[flux_rs::refined_by(n: int)]
 #[flux_rs::invariant(1 <= n)]
 pub struct Batch {
