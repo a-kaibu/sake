@@ -214,8 +214,20 @@ pub(super) fn api_gate(ctx: &mut Ctx<'_, '_, User>, dll: crate::win::api::Dll, n
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<User>) -> bool)]
 pub(super) fn comctl32_loaded(ctx: &mut Ctx<'_, '_, User>) -> bool {
+    table_loaded(ctx, "comctl32")
+}
+
+/// 表の DLL `stem` を import したか読み込んだままか ([`crate::win::Windows::table_loaded`])。
+///
+/// # 契約
+/// - 後: [`crate::win::Windows::table_loaded`] と同じ @test(sake::guests richedit::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Ctx<User>, &str) -> bool)]
+pub(super) fn table_loaded(ctx: &mut Ctx<'_, '_, User>, stem: &str) -> bool {
     let (win, _) = ctx.whole();
-    win.table_loaded("comctl32")
+    win.table_loaded(stem)
 }
 
 /// ダイアログのテンプレートの書体のフォントを gdi32 に作る ([`crate::win::gdi32::Gdi::dialog_font`])。

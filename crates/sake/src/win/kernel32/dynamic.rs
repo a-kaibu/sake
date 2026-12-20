@@ -73,6 +73,8 @@ pub(in crate::win) struct TableModule {
     /// Windows が覚えている DLL のパス (GetModuleFileNameA が書くもの)。読み込むたびに、その読み込み方で決まる。
     /// import に書かれた DLL は測っていないので `None`。
     path: Option<String>,
+    /// クラスだけの DLL ([`CLASS_DLLS`]) を初めて読み込んだときに使った測った組の番号。
+    measured_set: Option<usize>,
 }
 
 /// 表の DLL: ".dll" を外した小文字の名前から状態へ。
@@ -84,7 +86,7 @@ pub(in crate::win) type TableModules = BTreeMap<String, TableModule>;
 /// # 契約
 /// - 後: [`RESIDENT`] の DLL を import に書かれたものとして持つ表 @test(sake::guests loadexw::the_default_host_matches_windows)
 pub(in crate::win) fn resident_modules() -> TableModules {
-    RESIDENT.iter().map(|&(stem, path)| (stem.to_owned(), TableModule { base: None, imported: true, loads: 0, path: Some(path.to_owned()) })).collect()
+    RESIDENT.iter().map(|&(stem, path)| (stem.to_owned(), TableModule { base: None, imported: true, loads: 0, path: Some(path.to_owned()), measured_set: None })).collect()
 }
 
 impl Windows {
@@ -187,11 +189,13 @@ fn load_state(modules: &TableModules, stem: &str) -> (bool, u32) {
 }
 
 /// 表の DLL `stem` を読み込んだ数を一つ増やす。読み込んでいなかったなら、Windows が覚えるパスを `path` にし、[`KEPT`] の DLL
-/// なら放さないものにして一緒に読み込む DLL も読み込む。
+/// なら放さないものにして一緒に読み込む DLL も読み込み、[`CLASS_DLLS`] の DLL なら合う測った組でその後に読み込まれていた DLL の数も
+/// 一つずつ増やす (そのパスは測っていない)。
 ///
 /// # 契約
-/// - 拒む: 数があふれるか、読み込んでいなかったのにパスが `None` (測っていない読み込み方) なら `End` で何も変えない
-/// - 後: 読み込んだ数を一つ増やし、読み込んでいなかったかを返す @test(sake::guests loadexw::the_default_host_matches_windows)
+/// - 拒む: 数があふれるか、読み込んでいなかったのにパスが `None` (測っていない読み込み方) か、読み込む前の測っていない DLL の集まりに
+///   合う測った組の無いクラスだけの DLL なら `End` で何も変えない
+/// - 後: 読み込んだ数を一つ増やし、読み込んでいなかったかを返す @test(sake::guests loadexw::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests richctl::the_default_host_matches_windows)
 /// - 変える: kernel32
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Kernel32, &str, &str, Option<String>) -> Result<bool, End>)]
@@ -201,12 +205,29 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
     if fresh && path.is_none() {
         return Err(unsupported(api, Kernel32Case::ApisetHostPathUnmeasured));
     }
+    // クラスだけの DLL を初めて読み込むなら、読み込む前の測っていない DLL の集まりと同じ import の組を使い、その組で
+    // 読み込まれていた DLL の数を一つずつ増やす。
+    let mut companions = Vec::new();
+    let mut measured_set = None;
+    if fresh && let Some(class) = CLASS_DLLS.iter().find(|class| class.name == stem) {
+        let index = paths::matching_set(class, &kernel32.unmeasured_loads()).ok_or(unsupported(api, Kernel32Case::ClassDllUnmeasuredImports))?;
+        let set = class.sets.get(index).ok_or(state("測った組が無い"))?;
+        for &companion in class.loads.iter().chain(set.extra) {
+            let (_, companion_loads) = load_state(&kernel32.table_modules, companion);
+            companions.push((companion, companion_loads.checked_add(1).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?));
+        }
+        measured_set = Some(index);
+    }
+    for (companion, companion_loads) in companions {
+        kernel32.table_modules.entry(companion.to_owned()).or_default().loads = companion_loads;
+    }
     let module = kernel32.table_modules.entry(stem.to_owned()).or_default();
     module.loads = loads;
     if !fresh {
         return Ok(false);
     }
     module.path = path;
+    module.measured_set = measured_set;
     if let Some(&(_, companion, companion_path)) = KEPT.iter().find(|(kept, _, _)| *kept == stem) {
         module.imported = true;
         let other = kernel32.table_modules.entry(companion.to_owned()).or_default();
@@ -244,7 +265,7 @@ fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> R
 ///
 /// # 契約
 /// - 拒む: NULL とパスを含む名前 (`C:\Windows\system32\` の下の表に無い DLL を除く)、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
-/// - 後: `C:\Windows\system32\` の下の表に無い DLL は NULL と ERROR_MOD_NOT_FOUND。読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 後: `C:\Windows\system32\` の下の表に無い DLL は NULL と ERROR_MOD_NOT_FOUND。読み込んだゲストの DLL と実行ファイルはその基底、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -499,7 +520,7 @@ fn guest_module(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) ->
 ///
 /// # 契約
 /// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
+/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -521,7 +542,7 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result
         return Ok(Reply::Return(base));
     }
     let stem = module_stem(&wanted).to_owned();
-    if !served(&stem) {
+    if !served(&stem) && !loaded_companion(&ctx.dll().table_modules, &stem) {
         return absent::unserved_or_missing(ctx, api, &wanted);
     }
     let fresh = count_load(ctx.dll_mut(), api, &stem, Some(named_path(&text)))?;
@@ -550,12 +571,47 @@ fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
     let Some(stem) = needs::table_named(ctx, handle) else {
         return ctx.fail(WinError::MOD_NOT_FOUND, FALSE);
     };
+    if class_dll_release_unmeasured(&ctx.dll().table_modules, &stem) {
+        return Err(unsupported("FreeLibrary", Kernel32Case::ClassDllRelease));
+    }
     let module = ctx.dll_mut().table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;
     if module.loads == 0 && !module.imported {
         return ctx.fail(WinError::MOD_NOT_FOUND, FALSE);
     }
     module.loads = module.loads.saturating_sub(1);
     Ok(Reply::Return(TRUE))
+}
+
+/// 表の DLL `stem` が、読み込んだクラスだけの DLL ([`CLASS_DLLS`]) が数えた DLL か (riched32 の後の riched20 は読み込んで
+/// あるので、名前で読み込むと読み込んだ数を増やして同じハンドルを返す)。
+///
+/// # 契約
+/// - 後: 読み込んだクラスだけの DLL が数えうる DLL ([`ClassDll::loads`] と組の `extra`) で、読み込んであれば真 @test(class_dll_release_is_refused_only_where_unmeasured)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&TableModules, &str) -> bool)]
+fn loaded_companion(modules: &TableModules, stem: &str) -> bool {
+    let loaded = |name: &str| modules.get(name).is_some_and(|module| module.imported || module.loads != 0);
+    CLASS_DLLS.iter().any(|class| (class.loads.contains(&stem) || class.sets.iter().any(|set| set.extra.contains(&stem))) && loaded(class.name) && loaded(stem))
+}
+
+/// 表の DLL `stem` を一つ放すと、測っていない [`CLASS_DLLS`] の手放し (クラスだけの DLL を全て放すか、それが一緒に
+/// 読み込んだ DLL を放す) になるか。
+///
+/// # 契約
+/// - 後: import に無いクラスだけの DLL の最後の読み込みか、読み込んだクラスだけの DLL が数えうる DLL ([`ClassDll::loads`] と組の `extra`) で import に無いものなら真 @test(class_dll_release_is_refused_only_where_unmeasured)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&TableModules, &str) -> bool)]
+fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
+    CLASS_DLLS.iter().any(|&ClassDll { name: dll, loads: companions, sets, .. }| {
+        let loaded = modules.get(dll).is_some_and(|module| module.imported || module.loads != 0);
+        let last = modules.get(dll).is_some_and(|module| !module.imported && module.loads == 1);
+        let counted = companions.contains(&stem) || sets.iter().any(|set| set.extra.contains(&stem));
+        // 実行ファイルが import する DLL は放しても読み込んだまま (GetModuleHandleA で見え続ける) なので測った通り。
+        let imported = modules.get(stem).is_some_and(|module| module.imported);
+        (dll == stem && last) || (counted && loaded && !imported)
+    })
 }
 
 /// 関数のアドレスを返す。
@@ -744,6 +800,7 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
 mod paths;
 pub(in crate::win) use paths::{PathSource, TablePath, path_source};
 use paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
+pub(in crate::win) use paths::{CLASS_DLLS, ClassDll};
 use fullname::load_full_name;
 mod absent;
 mod fullname;
@@ -771,6 +828,34 @@ mod tests {
         assert_eq!(super::paths::system32_file(r"C:\Windows\system32\"), None);
         assert_eq!(super::paths::system32_file(r"D:\Windows\system32\usp10.dll"), None);
         assert_eq!(super::paths::system32_file("usp10.dll"), None);
+    }
+
+    /// riched32 の最後の読み込みと、riched32 が読み込まれている間の riched20 を放すのは測っていない。riched32 を二つ
+    /// 読み込んだ一つ目、読み込んでいない DLL、実行ファイルが import する DLL、他の DLL は放せる。
+    #[test]
+    fn class_dll_release_is_refused_only_where_unmeasured() {
+        let module = |loads| super::TableModule { base: None, imported: false, loads, path: None, measured_set: None };
+        let mut modules = super::TableModules::new();
+        modules.insert("riched32".to_owned(), module(1));
+        modules.insert("riched20".to_owned(), module(1));
+        modules.insert("winmm".to_owned(), module(1));
+        assert!(super::class_dll_release_unmeasured(&modules, "riched32"));
+        assert!(super::class_dll_release_unmeasured(&modules, "riched20"));
+        assert!(!super::class_dll_release_unmeasured(&modules, "winmm"));
+        assert!(super::loaded_companion(&modules, "riched20"));
+        assert!(!super::loaded_companion(&modules, "riched32"));
+        // 実行ファイルが import する comctl32 は riched32 の後でも放せる (体験版 2061 の FreeLibrary)。
+        modules.insert("comctl32".to_owned(), super::TableModule { imported: true, ..module(2) });
+        assert!(!super::class_dll_release_unmeasured(&modules, "comctl32"));
+        modules.insert("comctl32".to_owned(), module(1));
+        assert!(super::class_dll_release_unmeasured(&modules, "comctl32"));
+        modules.insert("riched32".to_owned(), module(2));
+        assert!(!super::class_dll_release_unmeasured(&modules, "riched32"));
+        assert!(super::class_dll_release_unmeasured(&modules, "riched20"));
+        modules.insert("riched32".to_owned(), module(0));
+        assert!(!super::class_dll_release_unmeasured(&modules, "riched32"));
+        assert!(!super::class_dll_release_unmeasured(&modules, "riched20"));
+        assert!(!super::loaded_companion(&modules, "riched20"));
     }
 
     #[test]

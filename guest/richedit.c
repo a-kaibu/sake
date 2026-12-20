@@ -117,11 +117,12 @@ static void class_info(const char *name) {
     put("\r\n");
 }
 
-/* riched32 を読み込んだ後に一緒に読み込まれている KnownDLLs (体験版は GetModuleHandleA("shlwapi.dll") を問う)。 */
+/* riched32 を読み込んだ後に一緒に読み込まれている KnownDLLs (体験版は GetModuleHandleA("shlwapi.dll") を問う)。msvcrt は sake では
+ * C のランタイムのゲストの DLL で後から読み込めないので問わない (Windows 実機では読み込まれている)。 */
 static void known_modules(void) {
     static const char *const names[] = {
         "advapi32.dll", "clbcatq.dll", "combase.dll", "comdlg32.dll", "coml2.dll", "difxapi.dll", "gdi32.dll", "gdi32full.dll",
-        "gdiplus.dll", "imagehlp.dll", "imm32.dll", "kernel32.dll", "kernelbase.dll", "msctf.dll", "msvcp_win.dll", "msvcrt.dll",
+        "gdiplus.dll", "imagehlp.dll", "imm32.dll", "kernel32.dll", "kernelbase.dll", "msctf.dll", "msvcp_win.dll",
         "normaliz.dll", "nsi.dll", "ntdll.dll", "ole32.dll", "oleaut32.dll", "psapi.dll", "rpcrt4.dll", "sechost.dll",
         "setupapi.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "ucrtbase.dll", "user32.dll", "win32u.dll", "wldap32.dll",
         "ws2_32.dll", "wow64.dll", "usp10.dll", "msls31.dll", "comctl32.dll", "uxtheme.dll",

@@ -5,6 +5,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_ansi};
+use super::richedit::get_class_info_ex_a;
 use super::defproc::def_window_proc_a;
 use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
@@ -21,7 +22,7 @@ use kome::{ProcessId, ThreadId};
 use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 40] = [
+pub static APIS: [Api; 41] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -61,6 +62,7 @@ pub static APIS: [Api; 40] = [
     api!(User32, "InvalidateRect", invalidate_rect),
     api!(User32, "UpdateWindow", update_window),
     api!(User32, "RegisterClassExW", register_class_ex_w),
+    api!(User32, "GetClassInfoExA", get_class_info_ex_a),
     api!(User32, "GetClassInfoExW", get_class_info_ex_w),
 ];
 
@@ -196,7 +198,7 @@ fn unregister_class_a(ctx: &mut Ctx<'_, '_, User>, (class_name, instance): (u32,
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、NULL のモジュール (システムのクラスを問う)、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
+/// - 拒む: W で登録したクラス、NULL のモジュール (システムのクラスを問う)、ゲストのクラスに無い今在る RichEdit のクラスの名前、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
 /// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
@@ -210,7 +212,14 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
         return Err(unsupported(API, User32Case::NullModuleSystemClass));
     }
     let found = match name(ctx, API, class_name)? {
-        Ok(Ok(text)) => ctx.dll().find_class(&class_key(&text), instance),
+        Ok(Ok(text)) => {
+            let key = class_key(&text);
+            let found = ctx.dll().find_class(&key, instance);
+            if found.is_none() && super::richedit::present(ctx, &key).is_some() {
+                return Err(unsupported(API, User32Case::GlobalClassLookup));
+            }
+            found
+        }
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
@@ -259,7 +268,7 @@ fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、親・持ち主 (ダイアログの子の RichEdit は [`super::richedit::create_child`] が作る)、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
 /// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
@@ -271,10 +280,22 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
     let at = ctx.at();
     const API: &str = "CreateWindowExA";
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, menu, instance, _param] = args;
-    let placement = super::frame::placement(style, ex_style, [x, y, cx, cy])?;
     if parent != 0 {
-        return Err(unsupported(API, User32Case::ParentOrOwner));
+        // ダイアログの子に作る RichEdit (riched32 を読み込んだ後の、ゲストのクラスに無い RichEdit の名前)。
+        let rich = match name(ctx, API, class_name)? {
+            Ok(Ok(text)) => {
+                let key = class_key(&text);
+                if ctx.dll().find_class(&key, instance).is_some() { None } else { super::richedit::present(ctx, &key) }
+            }
+            Ok(Err(_)) => None,
+            Err(reply) => return Ok(reply),
+        };
+        return match rich {
+            Some(class) => super::richedit::create_child(ctx, args, class),
+            None => Err(unsupported(API, User32Case::ParentOrOwner)),
+        };
     }
+    let placement = super::frame::placement(style, ex_style, [x, y, cx, cy])?;
     if menu != 0 {
         if ctx.dll().menus.get(menu).is_none() {
             return Err(unsupported(API, User32Case::NotMenuMenuHandle));
@@ -289,7 +310,11 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
             if SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Err(unsupported(API, User32Case::SystemClass));
             }
-            ctx.dll().find_class(&key, instance)
+            let found = ctx.dll().find_class(&key, instance);
+            if found.is_none() && super::richedit::present(ctx, &key).is_some() {
+                return Err(unsupported(API, User32Case::GlobalClassLookup));
+            }
+            found
         }
         Ok(Err(atom)) if atom < super::FIRST_ATOM => return Err(unsupported(API, User32Case::SystemClass)),
         Ok(Err(atom)) => ctx.dll().classes.get(&atom).map(|class| class.atom),

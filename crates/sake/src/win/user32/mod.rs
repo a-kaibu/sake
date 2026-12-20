@@ -51,6 +51,7 @@ pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
+mod richedit;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};

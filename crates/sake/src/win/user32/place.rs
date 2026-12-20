@@ -48,8 +48,8 @@ const WM_STYLECHANGED: u32 = 0x007D;
 const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
-/// - 後: 移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE。見せた後の WM_DWMNCRENDERINGCHANGED をスレッドへ積む @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 拒む: 呼んだスレッドのウィンドウでない、(見えない親の同じ親のコントロール同士の重ね順の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
+/// - 後: 見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE。見せた後の WM_DWMNCRENDERINGCHANGED をスレッドへ積む @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えるか WM_DWMNCRENDERINGCHANGED を積んだ後で列を始める途中で止まる
 /// - 順序: 移す先を覚え、WM_DWMNCRENDERINGCHANGED を積んでから列を始める
@@ -59,10 +59,19 @@ const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetWindowPos";
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.thread != at.thread {
+    let thread = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
+    if thread != at.thread {
         return Err(unsupported(API, User32Case::OtherThreadsWindow));
     }
+    // 見えないダイアログの中のコントロールの重ね順だけを替える (Windows 実機 guest/richedit.golden の order)。
+    if flags == super::control::order::REORDER_FLAGS
+        && let (Some(control), Some(sibling)) = (super::control::own_control(ctx, Hwnd(hwnd))?, super::control::own_control(ctx, Hwnd(after))?)
+        && let Some(parent) = super::control::order::reorderable(ctx.dll(), control, sibling)
+    {
+        super::control::order::reorder(ctx, parent, control, sibling)?;
+        return Ok(Reply::Return(TRUE));
+    }
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if after != HWND_NOTOPMOST {
         return Err(unsupported(API, User32Case::OtherZOrder));
     }

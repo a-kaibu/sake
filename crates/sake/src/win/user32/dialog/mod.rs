@@ -288,15 +288,23 @@ fn first_tab_stop(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
 }
 
 /// ホストが作るウィンドウの形。
-struct Shape {
-    class: SystemClass,
-    style: u32,
-    ex_style: u32,
-    window: Rect,
-    client: Rect,
-    text: Vec<u8>,
-    family: Family,
-    role: Role,
+pub(super) struct Shape {
+    /// クラス。
+    pub(super) class: SystemClass,
+    /// 様式。
+    pub(super) style: u32,
+    /// 拡張の様式。
+    pub(super) ex_style: u32,
+    /// ウィンドウの長方形 (画面の座標)。
+    pub(super) window: Rect,
+    /// クライアントの長方形 (画面の座標)。
+    pub(super) client: Rect,
+    /// 文字。
+    pub(super) text: Vec<u8>,
+    /// 親と番号。
+    pub(super) family: Family,
+    /// 役割。
+    pub(super) role: Role,
 }
 
 /// ホストの手続きのウィンドウを作って登録する (作成のメッセージは送らない)。子なら親の子の並びの終わりに足す。
@@ -309,7 +317,7 @@ struct Shape {
 ///
 /// 篩型で絞らない: インスタンスはどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, Shape) -> Result<Hwnd, End>)]
-fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -> Result<Hwnd, End> {
+pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -> Result<Hwnd, End> {
     let (atom, proc_addr) = control::ensure_class(ctx, shape.class)?;
     let thread = ctx.at().thread;
     let hwnd = ctx.dll_mut().take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
@@ -361,7 +369,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -> Result<Hw
 /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32) -> i32)]
-const fn child_edge(style: u32, ex_style: u32) -> i32 {
+pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
     let border: i32 = if style & control::WS_BORDER != 0 { 1 } else { 0 };
     let static_edge = if ex_style & control::WS_EX_STATICEDGE != 0 { 1 } else { 0 };
     let client_edge = if ex_style & control::WS_EX_CLIENTEDGE != 0 { 2 } else { 0 };
@@ -376,7 +384,7 @@ const fn child_edge(style: u32, ex_style: u32) -> i32 {
 /// 篩型で絞らない: 幅はどの値でも (飽和で計算する)
 #[must_use]
 #[flux_rs::spec(fn(Rect, i32) -> Rect)]
-fn inset(rect: Rect, edge: i32) -> Rect {
+pub(super) fn inset(rect: Rect, edge: i32) -> Rect {
     let left = rect.left.saturating_add(edge);
     let top = rect.top.saturating_add(edge);
     Rect { left, top, right: rect.right.saturating_sub(edge).max(left), bottom: rect.bottom.saturating_sub(edge).max(top) }
@@ -516,7 +524,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let (cx, cy) = control::created_size(&plan.kind, cx, cy);
         let (cy, kind) = match plan.kind {
             Kind::ComboBox { items, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { items, dropped: cy }),
-            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. }) => (cy, other),
+            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
         };
         let left = origin.0.saturating_add(x);
         let top = origin.1.saturating_add(y);
@@ -693,7 +701,7 @@ pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
 /// # 契約
 /// - 拒む: 既定の押しボタンの無い DM_GETDEFID、UIS_INITIALIZE (0) でない WM_CHANGEUISTATE、DefWindowProcA の拒むものなら `End`
 /// - 後: WM_SETFONT と WM_INITDIALOG は 0、WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID、
-///   WM_CHANGEUISTATE (UIS_INITIALIZE、0) は何も送らず 0、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
+///   WM_CHANGEUISTATE (UIS_INITIALIZE、0) は何も送らず 0、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
 ///   (Windows 実機 guest/dialog.golden の font.after)。他は DefWindowProcA @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DefWindowProcA の失敗
@@ -711,6 +719,7 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
             id => Ok(Reply::Return(DC_HASDEFID << 16 | (id & 0xFFFF))),
         },
         WM_CHANGEUISTATE if wparam == UIS_INITIALIZE && lparam == 0 => Ok(Reply::Return(0)),
+        super::richedit::WM_PARENTNOTIFY => Ok(Reply::Return(0)),
         WM_CHANGEUISTATE => Err(unsupported(API, User32Case::UnmeasuredUiState)),
         WM_NCDESTROY => {
             super::needs::delete_font(ctx, crate::win::gdi32::Hgdi(modal.font));

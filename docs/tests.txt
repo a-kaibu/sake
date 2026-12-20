@@ -1105,6 +1105,8 @@ sake::guests rescursor::any_working_host_matches_windows
 sake::guests rescursor::the_default_host_matches_windows
 sake::guests resicon::any_working_host_matches_windows
 sake::guests resicon::the_default_host_matches_windows
+sake::guests richctl::any_working_host_matches_windows
+sake::guests richctl::the_default_host_matches_windows
 sake::guests richedit::any_working_host_matches_windows
 sake::guests richedit::the_default_host_matches_windows
 sake::guests rootfind::any_working_host_matches_windows
