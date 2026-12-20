@@ -282,7 +282,7 @@ pub struct Class {
     pub cursor: u32,
     /// クラスのメニューの資源の名前 (lpszMenuName。番号か大文字にした名前)。メニューを渡さずに作るウィンドウは、
     /// クラスのモジュールのこの資源のメニューを持つ (guest/classmenu.golden)。
-    pub menu_name: Option<crate::pe::Key>,
+    pub menu_name: Option<rescursor::MenuName>,
     /// このクラスの生きているウィンドウの数。
     pub windows: u32,
 }
