@@ -7,6 +7,7 @@ use crate::win::user32::menu::{Item, Target};
 /// 印は MF_GRAYED (1)・MF_DISABLED (2)・MF_CHECKED (8) の和、区切りは MF_SEPARATOR (0x800) を足し、サブメニューは
 /// 255 までの項目の数を 8 ビット左へずらして MF_POPUP (0x10) を足す。256 以上の項目は答えない。
 #[kani::proof]
+#[kani::unwind(4)]
 fn menu_item_state_bits() {
     let (grayed, disabled, checked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
     let kind: u8 = kani::any();

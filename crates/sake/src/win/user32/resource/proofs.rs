@@ -4,6 +4,7 @@ use super::{NonZeroU32, wide_count};
 
 /// 16 ビットの RT_STRING の長さと、全ての正の i32 容量で、最大の入る接頭辞と終端の余地。
 #[kani::proof]
+#[kani::unwind(1)]
 fn user_load_string_w_count() {
     let len: u16 = kani::any();
     let capacity: i32 = kani::any();

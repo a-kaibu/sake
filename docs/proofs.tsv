@@ -11,7 +11,7 @@ f80_add_never_panics	1	全ての 80 ビットの値の組、全ての精度と�
 f80_mul_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
 f80_div_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向。128 ビットの割り算は任意の (商、余り) に置き換える (値は TestFloat の比較)
 f80_sqrt_never_panics	1	全ての 80 ビットの値、全ての精度と丸めの方向。整数の平方根は任意の値に置き換える (値は TestFloat の比較と isqrt_is_the_floor_root)
-f80_conversions_never_panic	1	全ての 80 ビットの値と方向での整数への丸め・比較・単精度と倍精度への丸め・全ての幅の整数への丸め、全ての f32・f64・i64 から
+f80_conversions_never_panic	4	全ての 80 ビットの値と方向での整数への丸め・比較・単精度と倍精度への丸め・全ての幅の整数への丸め、全ての f32・f64・i64 から
 fpu_words_round_trip	9	全ての制御語・状態語・タグ語、積む値は全ての 80 ビットの値 (積む前の中身は FNINIT の 0)
 gdi_rop3_bit	10	GDI.ROP3.TRUTH: rop3 の全 256 番号、任意の 32 ビット P,S,D と各出力ビット。転送処理を除く
 gdi_rop2_bit	1	GDI.ROP2.TRUTH / ZERO: rop2 のモード 0..16、任意の 32 ビット P,D と各出力ビット。描画処理を除く
@@ -51,8 +51,8 @@ crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二�
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 comctl_init_decision	1	InitCommonControlsEx の決め方 decide の全 u32 の大きさ・種類・登録済みの種類。拒否・未測定・登録後の集合と 0x582 を残すかを確かめる。ゲストのメモリの読み書きを除く。
-sort_key_shape_and_case	2	sort_key の長さ 1 の全バイトと IGNORECASE の有無。測った ASCII の重みの形 (主・大小・特殊の欄と終端) を確かめる。測っていないバイトは None。
-sort_order_follows_primary_weights	3	測った ASCII 2 文字の全組の sort_key をバイトで比べた順が主の重みの順に従う。
+sort_key_shape_and_case	12	sort_key の長さ 1 の全バイトと IGNORECASE の有無。測った ASCII の重みの形 (主・大小・特殊の欄と終端) を確かめる。測っていないバイトは None。
+sort_order_follows_primary_weights	12	測った ASCII 2 文字の全組の sort_key をバイトで比べた順が主の重みの順に従う。
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 drive_root_forms	5	drive_root の長さ 0..4 の全バイト列。空・根・他のドライブ・C: の下・未測定の分け方。
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
@@ -84,8 +84,8 @@ kernelbase_critsec_try_enter	4	kernelbase.c の TryEnterCriticalSection (CBMC)�
 kernelbase_peek_message	8	kernelbase.c の PeekMessageA (CBMC)。任意の hwnd・番号の範囲・旗・印・最後のエラー・MSG と PeekMessageHost の任意の答え。互換層の PeekMessageHost の中身 (Rust 側、ゲスト peekquiet と user_message_filter) と fs の読み書きを除く
 kernelbase_critsec_leave	4	kernelbase.c の LeaveCriticalSection (CBMC)。一貫した任意の RTL_CRITICAL_SECTION と任意の呼ぶスレッド (持っていないスレッドを含む)。並行に動く他のスレッドと fs の読み書きを除く
 tls_expansion_cells	1	TLS の番号の置き場 (slots.rs の cell、TlsExpand が受け付ける番号)。任意の u32 の番号と TEB の番地。ゲストのメモリへの書き込みと頁の確保を除く
-section_init_and_delete	1	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
-section_wait_and_wake	1	SectionWait・SectionWake の数と結果、待つ前の SpinCount と記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended_spin・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
+section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
+section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つ前の SpinCount と記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended_spin・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
 message_request_rules	1	全ての u32 の旗
 message_language_rules	1	全ての u32 の言語の指定と二つのコードページ
 message_placement_rules	1	全ての u32 の長さと大きさ
@@ -120,8 +120,13 @@ gdi_display_driver_name	9	7 バイトの全ての名前
 valid_code_page_table	40	u32 の全てのコードページの番号
 ole32_malloc_answers	1	全ての番地とブロックかどうか
 create_file_hint_flags	1	u32 の全ての旗
-locale_id_names	1	u32 の全ての地域の番号
+locale_id_names	6	u32 の全ての地域の番号
 user_ansi_class_ex_words	1	全ての 12 語
 user_popup_default_placement	5	全ての位置と大きさの 4 語
 valid_locale_table	16	u32 の全ての地域の番号と旗
 locale_default_lookup	1	表の行の有無と全ての欄と旗
+absent_device_names	10	9 バイトまでの全てのバイト列の名前
+temp_name_shape	8	u16 の全ての番号と区切りの有無
+ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
+version_full_size	1	u16 の全ての資源の長さと u32 の全ての値
+registry_open_answers	1	u32 の全てのハンドルと全ての値の数

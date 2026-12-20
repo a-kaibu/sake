@@ -124,7 +124,7 @@ pub(in crate::win) fn the_malloc(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, En
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (u32, u32)) -> Result<Reply, End>)]
 fn co_get_malloc(ctx: &mut Ctx<'_, '_, Ole32>, (context, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "CoGetMalloc";
-    if context != MEMCTX_TASK {
+    if !task_context(context) {
         return Err(unsupported(API, Ole32Case::OtherMemoryContext));
     }
     let malloc = the_malloc(ctx)?;
@@ -143,7 +143,29 @@ fn co_get_malloc(ctx: &mut Ctx<'_, '_, Ole32>, (context, out): (u32, u32)) -> Re
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&Ole32, &str, u32) -> Result<(), End>)]
 fn check_malloc(ole32: &Ole32, api: &'static str, this: u32) -> Result<(), End> {
-    if ole32.malloc == Some(this) { Ok(()) } else { Err(unsupported(api, Ole32Case::NotMalloc)) }
+    if is_malloc(ole32.malloc, this) { Ok(()) } else { Err(unsupported(api, Ole32Case::NotMalloc)) }
+}
+
+/// `this` が覚えた IMalloc `malloc` か (CoGetMalloc・SHGetMalloc が書いた番地だけを IMalloc の全ての関数が受ける)。
+///
+/// # 契約
+/// - 後: IMalloc を作っていて、その番地が `this` なら真 @kani(ole32_malloc_gate)
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(Option<u32>, u32) -> bool)]
+const fn is_malloc(malloc: Option<u32>, this: u32) -> bool {
+    matches!(malloc, Some(malloc) if malloc == this)
+}
+
+/// CoGetMalloc の文脈 `context` が Windows で測った MEMCTX_TASK か。
+///
+/// # 契約
+/// - 後: `context` が 1 なら真 @kani(ole32_malloc_gate)
+///
+/// 篩型で絞らない: 文脈はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+const fn task_context(context: u32) -> bool {
+    context == MEMCTX_TASK
 }
 
 /// AddRef。

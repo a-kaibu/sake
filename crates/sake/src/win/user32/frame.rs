@@ -163,6 +163,8 @@ const SM_CXSCREEN: i32 = 0;
 /// 題名と幅の要求番号。生成表の SM_CYCAPTION は番号ではなく実測した高さ。
 const CAPTION_INDEX: i32 = 4;
 const SM_CXSIZE: i32 = 0x1E;
+/// マウスがあるか (プロセスで最初の呼び出しの準備を済ませる、guest/oncemouse.golden)。
+const SM_MOUSEPRESENT: i32 = 19;
 
 /// 番号が、一度だけの準備 ([`ONCE_TRIGGERS`]) を共にするか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -459,8 +461,8 @@ fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<R
 fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool, bool), End> {
     const API: &str = "GetSystemMetrics";
     let called = match once.called {
-        // 0・SM_CXSIZE・SM_MIDEASTENABLED は従来の実測。題名は空の前置きか W だけで測った。
-        History::Pending | History::SharedPending if matches!(index, SM_CXSCREEN | SM_CXSIZE | 0x4A) => true,
+        // 0・SM_CXSIZE・SM_MIDEASTENABLED は従来の実測、SM_MOUSEPRESENT は guest/oncemouse.golden。題名は空の前置きか W だけで測った。
+        History::Pending | History::SharedPending if matches!(index, SM_CXSCREEN | SM_CXSIZE | SM_MOUSEPRESENT | 0x4A) => true,
         History::Pending | History::WidePending if index == CAPTION_INDEX => true,
         History::Pending | History::SharedPending => return Err(unsupported(API, User32Case::FirstCallUnmeasuredIndex)),
         History::WidePending | History::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),

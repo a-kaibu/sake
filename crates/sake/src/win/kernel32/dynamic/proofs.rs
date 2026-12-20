@@ -59,6 +59,7 @@ fn thread_calls_decision() {
 /// GetModuleFileNameA はゲストのイメージのパスを先に使い、表の DLL のパスは測ったものだけを書く。GetModuleHandle は読み込んで
 /// いない DLL を、読み込んだ表の DLL が測った組のときだけ無いと答える。
 #[kani::proof]
+#[kani::unwind(1)]
 fn module_lookup_decisions() {
     let image: bool = kani::any();
     let table = match kani::any::<u8>() % 3 {

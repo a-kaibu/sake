@@ -68,7 +68,7 @@ void entry(void) {
     SetLastError(MARK);
     put_value("register", (DWORD)(RegisterClassExA(&wc) != 0));
     SetLastError(MARK);
-    put_value("info", (DWORD)GetClassInfoA(instance, CLASS_NAME, &info));
+    put_value("info", (DWORD)(GetClassInfoA(instance, CLASS_NAME, &info) != 0));
     SetLastError(MARK);
     put_value("screen", (DWORD)(GetSystemMetrics(0) > 0));
     rect.left = 0;

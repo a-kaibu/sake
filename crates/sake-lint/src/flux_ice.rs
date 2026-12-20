@@ -131,6 +131,18 @@ fn dyn_fn_parameter(line: &str) -> bool {
     body.starts_with("fn ") && (body.contains("&dyn Fn(") || body.contains("&dyn FnMut("))
 }
 
+/// 配列の長さに定数の名前を書いた型 (`[u8; SLIST_HEADER]`) を含む行。
+///
+/// # 契約
+/// - 後: 「; 」の後が大文字で始まり、大文字・数字・`_` だけの 2 文字以上が続いて「]」で閉じる所があるか (一文字の `N` などは
+///   総称の定数の引数で、Flux はそのまま読む)
+fn named_array_length(line: &str) -> bool {
+    line.split("; ").skip(1).any(|rest| {
+        let Some((length, _)) = rest.split_once(']') else { return false };
+        length.len() >= 2 && length.bytes().next().is_some_and(|byte| byte.is_ascii_uppercase()) && length.bytes().all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+    })
+}
+
 /// 変数へ入れ直す、`?` で抜ける呼び出しへの match の行 (`    at = match f(..)? {`)。
 ///
 /// # 契約
@@ -299,6 +311,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if !path.starts_with("crates/sake-cpu/") && line.contains("fx_restore(") && [")?", ".ok()", ".is_err()", ".is_ok()", ".is_none()", ".is_some()"].iter().any(|read| line.contains(read)) {
                 report.add(path, at.saturating_add(1), "他の crate から FXSAVE の像を読み込む結果を ? や .ok()・.is_err() で読むと Flux が ICE で止まる (match で分ける)");
             }
+            if (line.contains("flux_rs::spec") || line.contains("flux_rs::sig")) && named_array_length(line) {
+                report.add(path, at.saturating_add(1), "注釈の配列の長さに定数の名前 (`[u8; LEN]`) を書くと Flux が止まる (`constant` not supported in this position。`[u8; _]` と書く)");
+            }
             if (line.contains("flux_rs::spec") || line.contains("flux_rs::sig")) && line.contains("impl ") {
                 report.add(path, at.saturating_add(1), "注釈の中に impl Trait を書くと Flux の desugar が ICE で止まる (総称の引数 `<F: Fn(..) -> ..>` にして注釈には F と書く)");
             }
@@ -428,6 +443,11 @@ fn dyn_integers(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 空の SLIST_HEADER の注釈の配列の長さに定数の名前を書く。
+fn named_length(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/interlocked.rs", |text| text.replacen("#[flux_rs::sig(fn() -> [u8; _])]", "#[flux_rs::sig(fn() -> [u8; SLIST_HEADER])]", 1));
+}
+
 /// 自己試験: 欄ごとの演算の注釈に impl Trait を書く。
 fn impl_in_spec(repo: &mut Repo) {
     repo.edit("crates/sake-cpu/src/exec/sse/lanes.rs", |text| {
@@ -436,7 +456,7 @@ fn impl_in_spec(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 27] = [filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 28] = [named_length, filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants, guards::braced_variants];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
 fn filter_then_all_tuple(repo: &mut Repo) {
@@ -493,7 +513,7 @@ fn variant_write(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

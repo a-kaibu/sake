@@ -9,6 +9,7 @@ use kome::WaitOutcome;
 /// 待つスレッドの数は LockCount の上位 30 ビットの 1 の補数で、下の 2 ビット (持ち主・起こしたスレッドの印) に
 /// よらない。起こす合図を待った結果は、合図のときだけ戻る (woken は合図で 0 を返し、他は止める)。
 #[kani::proof]
+#[kani::unwind(33)]
 fn section_wait_and_wake() {
     let count: u32 = kani::any();
     kani::assume(count < 1 << 30);
@@ -41,6 +42,7 @@ fn section_wait_and_wake() {
 /// 初期化 (し直しも) が書く構造の欄は Windows 8 以降の形。初期化し直しと削除は、待つスレッドが待ったまま終わった
 /// スレッドの他に無いときだけ前の合図を手放す (LockCount の下 2 ビットによらない)。
 #[kani::proof]
+#[kani::unwind(33)]
 fn section_init_and_delete() {
     let image = section_image(DEFAULT_SPIN);
     let field = |at: usize| u32::from_le_bytes([image[at], image[at + 1], image[at + 2], image[at + 3]]);
@@ -74,6 +76,7 @@ fn given_spin_bits() {
 /// 下の 24 ビットは答えを変えない。書く SpinCount の下の 24 ビットは渡した回数 (0 か DYNAMIC_SPIN なら 2000)、
 /// 上の 8 ビットは旗の NO_DEBUG_INFO と RESOURCE_TYPE に、既定の回数のときの DYNAMIC_SPIN の印を足したもの。
 #[kani::proof]
+#[kani::unwind(1)]
 fn critical_section_ex_rules() {
     let spin: u32 = kani::any();
     let flags: u32 = kani::any();

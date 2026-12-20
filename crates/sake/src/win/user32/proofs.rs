@@ -11,6 +11,7 @@ fn displacement(a: i32, b: i32) -> i64 {
 
 /// 任意の原点と点。32 ビットの両端でも相互に逆で、各軸の変位が原点に等しい。
 #[kani::proof]
+#[kani::unwind(1)]
 fn user_client_coordinates() {
     let [left, top, right, bottom, x, y]: [i32; 6] = kani::any();
     let client = Rect { left, top, right, bottom };
@@ -24,6 +25,7 @@ fn user_client_coordinates() {
 
 /// 各軸の非負の長さと左上からの距離。逆転した軸の長さは 0 で、点を含まない。
 #[kani::proof]
+#[kani::unwind(1)]
 fn user_rect_geometry() {
     let [left, top, right, bottom, x, y]: [i32; 6] = kani::any();
     let rect = Rect { left, top, right, bottom };
@@ -38,6 +40,7 @@ fn user_rect_geometry() {
 
 /// 枠を付けた四辺の変位。様式から幅を選ぶ処理は別の全数試験で確かめる。
 #[kani::proof]
+#[kani::unwind(1)]
 fn user_window_edges() {
     let [left, top, right, bottom, border, upper]: [i32; 6] = kani::any();
     let window = Insets { border, top: upper }.window(Rect { left, top, right, bottom });
@@ -62,6 +65,7 @@ fn user_rect_byte_order() {
 
 /// 32 ビットで回る各軸の変位。右・下は共通、左・上だけが反対方向。
 #[kani::proof]
+#[kani::unwind(1)]
 fn user_rect_displacements() {
     let rect: [i32; 4] = kani::any();
     let [dx, dy]: [i32; 2] = kani::any();
@@ -77,6 +81,7 @@ fn user_rect_displacements() {
 
 /// 窓を縮めてから逆転を取り除く。逆に枠を広げた窓なら元の矩形を左上に揃えたものに戻る。
 #[kani::proof]
+#[kani::unwind(1)]
 fn user_client_edges() {
     let [left, top, right, bottom, border, upper]: [i32; 6] = kani::any();
     let rect = Rect { left, top, right, bottom };
@@ -90,6 +95,7 @@ fn user_client_edges() {
 
 /// 四辺を独立に画面の端に丸める。空を左上の点に読み替えるのは検索だけ。
 #[kani::proof]
+#[kani::unwind(1)]
 fn user_monitor_overlap() {
     let [left, top, right, bottom]: [i32; 4] = kani::any();
     let rect = Rect { left, top, right, bottom };
@@ -105,6 +111,7 @@ fn user_monitor_overlap() {
 /// 実機の PeekMessageA で確認した番号の規則。閉区間への射影が元の番号と一致するかを
 /// 調べ、両端の順で内側と外側を選ぶ。上限なしなら最大番号までとする。
 #[kani::proof]
+#[kani::unwind(1)]
 fn user_message_filter() {
     let [first, last, number, hwnd, window]: [u32; 5] = kani::any();
     let upper = if last == 0 { u32::MAX } else { last };

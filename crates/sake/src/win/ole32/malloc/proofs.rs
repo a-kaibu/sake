@@ -1,9 +1,10 @@
-//! IMalloc::DidAlloc の答え (`did_of`・`did_word`) の性質。割り当てと Windows 実機との照合は guest/shmalloc.c。
+//! IMalloc::DidAlloc の答え (`did_of`・`did_word`) と、IMalloc の関数が受ける番地 (`is_malloc`)・CoGetMalloc の文脈 (`task_context`) の性質。割り当てと Windows 実機との照合は guest/shmalloc.c。
 
-use super::{Did, did_of, did_word};
+use super::{Did, did_of, did_word, is_malloc, task_context};
 
 /// NULL はブロックかどうかに関わらず -1、他はブロックなら 1、でなければ 0。
 #[kani::proof]
+#[kani::unwind(1)]
 fn ole32_malloc_answers() {
     let block: u32 = kani::any();
     let ours: bool = kani::any();
@@ -16,4 +17,16 @@ fn ole32_malloc_answers() {
     } else {
         assert_eq!((did, word), (Did::Other, 0));
     }
+}
+
+/// IMalloc の関数は覚えた IMalloc の番地だけを受け、作る前はどの番地も受けない。CoGetMalloc は MEMCTX_TASK (1) だけを受ける。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ole32_malloc_gate() {
+    let this: u32 = kani::any();
+    let made: u32 = kani::any();
+    assert!(!is_malloc(None, this));
+    assert_eq!(is_malloc(Some(made), this), made == this);
+    let context: u32 = kani::any();
+    assert_eq!(task_context(context), context == 1);
 }

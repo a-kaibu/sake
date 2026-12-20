@@ -1,1 +1,51 @@
 popsized: start
+maximizable.msg=0x00000081
+maximizable.msg=0x00000083
+maximizable.msg=0x00000001
+maximizable.msg=0x00000005
+maximizable.msg=0x00000003
+maximizable.made=0x00000001
+maximizable.window=0x00000000,0x00000000,0x00000320,0x00000258
+maximizable.client=0x00000000,0x00000000,0x00000310,0x00000231
+maximizable.style=0x86cb0000 ex_style=0x00000100
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+captioned.msg=0x00000081
+captioned.msg=0x00000083
+captioned.msg=0x00000001
+captioned.msg=0x00000005
+captioned.msg=0x00000003
+captioned.made=0x00000001
+captioned.window=0x00000000,0x00000000,0x00000320,0x00000258
+captioned.client=0x00000000,0x00000000,0x00000310,0x00000231
+captioned.style=0x86ca0000 ex_style=0x00000100
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+thick.msg=0x00000024
+thick.msg=0x00000081
+thick.msg=0x00000083
+thick.msg=0x00000001
+thick.msg=0x00000005
+thick.msg=0x00000003
+thick.made=0x00000001
+thick.window=0x00000000,0x00000000,0x00000280,0x000001e0
+thick.client=0x00000000,0x00000000,0x00000270,0x000001b9
+thick.style=0x86ce0000 ex_style=0x00000100
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+plain.msg=0x00000081
+plain.msg=0x00000083
+plain.msg=0x00000001
+plain.msg=0x00000005
+plain.msg=0x00000003
+plain.made=0x00000001
+plain.window=0x00000000,0x00000000,0x00000280,0x000001e0
+plain.client=0x00000000,0x00000000,0x00000280,0x000001e0
+plain.style=0x84000000 ex_style=0x00000000
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+popsized: exit

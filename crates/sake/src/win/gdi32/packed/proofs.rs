@@ -5,6 +5,7 @@ use super::{Coding, Header, expand_rle, header_of};
 
 /// 見出しの大きさ 40 と 12 だけを読み、読めるなら planes 1・正の大きさで、画素は色表の後に置く。
 #[kani::proof]
+#[kani::unwind(1)]
 fn packed_header_rules() {
     let head: [u8; 52] = kani::any();
     let size = u32::from_le_bytes([head[0], head[1], head[2], head[3]]);

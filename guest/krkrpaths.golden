@@ -100,4 +100,6 @@ personal=0x00000001 error=0x000003f0 users=0x00000001 suffix=0x00000001
 appdata=0x00000001 error=0x000003f0 users=0x00000001 suffix=0x00000001
 unc.windows=0x000008ca error=0x000008ca size=0x00000100
 unc.missing=0x000008ca error=0x000008ca size=0x00000100
+null_handle.size=0x00000274 error=0x00000000
+null_handle.missing=0x00000000 error=0x00000002
 krkrpaths: exit

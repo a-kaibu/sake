@@ -66,8 +66,8 @@ const ZH_CN: u32 = 0x0804;
 /// FormatMessage が一度引いた、資源の無い言語。
 pub(in crate::win) type MissingLanguages = BTreeSet<u32>;
 
-/// Windows 実機で、システムのメッセージに無いと測った番号 (guest/formatmsg.golden の unknown)。
-const ABSENT: [u32; 1] = [0xFFFF];
+/// Windows 実機で、システムのメッセージに無いと測った番号 (guest/formatmsg.golden の unknown、guest/msgunassigned.golden)。
+const ABSENT: [u32; 2] = [0xFFFF, 0x4C78_3AFB];
 
 /// 表の一つの文 (終わりの CRLF を含めない)。
 struct Message {

@@ -4,6 +4,7 @@ use super::{cursor, notify};
 
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
 #[kani::proof]
+#[kani::unwind(1)]
 fn dsound_playback_cursor() {
     let total: u64 = kani::any();
     let end: u32 = kani::any();
@@ -23,6 +24,7 @@ fn dsound_playback_cursor() {
 
 /// 正の距離を進んだ先は同じ周か直後の周の通知位置。距離が一周以下なので解は一意。
 #[kani::proof]
+#[kani::unwind(1)]
 fn dsound_notification_distance() {
     let [size, from, note, to]: [u32; 4] = kani::any();
     kani::assume(from < size && note < size && to < size);

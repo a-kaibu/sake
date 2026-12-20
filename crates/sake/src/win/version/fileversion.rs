@@ -11,6 +11,9 @@
 //!   (終わりの 0 を含む文字数) を返す。成功は最後のエラーを 0、無い名前は FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND で
 //!   長さの出力に 0 を書き、値の出力は触らない。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::VersionCase;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -106,7 +109,7 @@ fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32) -> Resul
 /// 資源の長さ `len` の版の情報の入れ物の大きさ (写しと印と ANSI の写しの場所)。
 ///
 /// # 契約
-/// - 後: `len` の 2 倍 + 4 (len が 65535 以下ならあふれない) @test(sake::guests krkrpaths::the_default_host_matches_windows)
+/// - 後: `len` の 2 倍 + 4 (len が 65535 以下ならあふれない) @test(sake::guests krkrpaths::the_default_host_matches_windows) @kani(version_full_size)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> u32)]
@@ -115,8 +118,8 @@ const fn full_size(len: u32) -> u32 {
 }
 
 /// # 契約
-/// - 拒む: `target` の拒むファイル、書けないハンドルの出力は `Unsupported`
-/// - 後: ハンドルの出力に 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows)
+/// - 拒む: `target` の拒むファイル、NULL でない書けないハンドルの出力は `Unsupported`
+/// - 後: ハンドルの出力が NULL でなければ 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを書いた後で最後のエラーを書く途中で止まる
 ///
@@ -128,7 +131,8 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
     if let Target::Raise(reply) = found {
         return Ok(reply);
     }
-    if abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), 0).or_fault()?.is_err() {
+    // NULL のハンドルの出力は書かずに同じ答え (guest/krkrpaths.golden の null_handle.*)。
+    if handle != 0 && abi::write_u32(ctx.process(), ctx.env(), Va::new(handle), 0).or_fault()?.is_err() {
         return Err(unsupported(API, VersionCase::UnwritableHandleOut));
     }
     match found {

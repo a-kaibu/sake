@@ -1,1 +1,11 @@
 fontfile: start
+missing.private=0x00000000 error=0x00000002
+missing.public=0x00000000 error=0x00000002
+missing.remove=0x00000000 error=0x00000002
+file.add=0x00000002 error=0x00000002
+file.add_again=0x00000002 error=0x00000002
+file.remove=0x00000001 error=0x00000002
+file.remove_second=0x00000001 error=0x00000002
+file.remove_third=0x00000000 error=0x00000002
+file.delete=0x00000001 error=0x000004d2
+fontfile: exit

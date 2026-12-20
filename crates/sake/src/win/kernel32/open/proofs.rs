@@ -1,5 +1,5 @@
-//! CreateFile の扱う属性と旗 (`plain_attributes`) の性質。開いた答えと Windows 実機との照合は guest/sysmisc.c の
-//! hint.* と guest/widefiles.c の縦断試験。
+//! CreateFile の扱う属性と旗 (`plain_attributes`) と、無いと測ったデバイスの名前 (`absent_device`) の性質。開いた答えと Windows 実機との照合は guest/sysmisc.c の
+//! hint.*・guest/devopen.c・guest/widefiles.c の縦断試験。
 
 use super::plain_attributes;
 
@@ -11,4 +11,24 @@ fn create_file_hint_flags() {
     assert_eq!(plain_attributes(flags), flags & !(0x80 | 0x0800_0000 | 0x1000_0000) == 0);
     assert!(plain_attributes(0) && plain_attributes(0x80) && plain_attributes(0x0800_0000));
     assert!(!plain_attributes(0x4000_0000) && !plain_attributes(0x2));
+}
+
+/// 無いと測ったデバイスは、区切り二つと `.` と区切りの後の名前で決まる (区切りは `\` か `/`、大文字と小文字は区別しない)。
+/// 9 バイトまでの全ての名前。
+#[kani::proof]
+#[kani::unwind(10)]
+fn absent_device_names() {
+    use crate::win::kernel32::path::absent_device;
+    let bytes: [u8; 9] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= 9);
+    let name = &bytes[..len];
+    if absent_device(name) {
+        assert!(len >= 8);
+        assert!(matches!(bytes[0], b'\\' | b'/') && matches!(bytes[1], b'\\' | b'/') && bytes[2] == b'.' && matches!(bytes[3], b'\\' | b'/'));
+        let upper = |at: usize| bytes[at].to_ascii_uppercase();
+        assert!((len == 8 && upper(4) == b'S' && upper(5) == b'I' && upper(6) == b'C' && upper(7) == b'E') || (len == 9 && upper(4) == b'N' && upper(5) == b'T'));
+    }
+    assert!(absent_device(b"\\\\.\\SICE") && absent_device(b"//./sice") && absent_device(b"\\\\.\\NTICE"));
+    assert!(!absent_device(b"\\\\.\\SIC") && !absent_device(b"\\\\?\\SICE") && !absent_device(b"C:\\SICE"));
 }

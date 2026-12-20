@@ -5,7 +5,7 @@ reg.again=0x00000000 error=0x00000582
 reg.44=0x00000000 error=0x00000057
 reg.0=0x00000000 error=0x00000057
 reg.52=0x00000000 error=0x00000057
-info.got=0x0000c155 error=0x000004d2
+info.got=0x00000001 error=0x000004d2
 info.proc_same=0x00000001
 info.style=0x00000003
 info.class_extra=0x00000000

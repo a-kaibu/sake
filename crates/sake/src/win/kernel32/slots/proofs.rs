@@ -6,6 +6,7 @@ use crate::guest::Va;
 /// TlsExpand (sake の口) が受け付ける番号は追加の欄の番号だけで、その位置は一つの頁 (1024 個) に収まる。
 /// 直接の欄はスレッド環境の 0xE10 からの 64 語。
 #[kani::proof]
+#[kani::unwind(1)]
 fn tls_expansion_cells() {
     let teb: u32 = kani::any();
     let index: u32 = kani::any();

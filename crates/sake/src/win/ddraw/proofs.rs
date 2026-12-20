@@ -2,6 +2,7 @@
 
 /// WAIT の有無、転送元・宛先の全指定、転送元のキーの有無と値。記録と同じ数値で照合する。
 #[kani::proof]
+#[kani::unwind(1)]
 fn ddraw_fast_key() {
     let flags = kani::any::<u32>() & 0x13;
     let key: Option<u32> = kani::any();
