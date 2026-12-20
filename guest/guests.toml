@@ -1734,6 +1734,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncactcap"
+about = "題名の欄のあるウィンドウの WM_NCACTIVATE の既定の処理 (DefWindowProcA)を確かめるゲスト (`guest/ncactcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

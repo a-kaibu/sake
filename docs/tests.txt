@@ -1001,6 +1001,8 @@ sake::guests namecase::any_working_host_matches_windows
 sake::guests namecase::the_default_host_matches_windows
 sake::guests namedmutex::any_working_host_matches_windows
 sake::guests namedmutex::the_default_host_matches_windows
+sake::guests ncactcap::any_working_host_matches_windows
+sake::guests ncactcap::the_default_host_matches_windows
 sake::guests nchit::any_working_host_matches_windows
 sake::guests nchit::the_default_host_matches_windows
 sake::guests nls::any_working_host_matches_windows
