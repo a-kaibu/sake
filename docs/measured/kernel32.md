@@ -145,3 +145,7 @@
 
 - A 版と同じ規則で、日本語の名前のディレクトリへも移れて消せる。SetCurrentDirectoryW の空の名前は ERROR_INVALID_NAME
   (A 版の名前の解決では PATH_NOT_FOUND になる形)。
+
+## FindResourceW (guest/findresw.golden、808、2026-12-20)
+
+- UTF-16 の名前と種類で、FindResourceA と全く同じ答えと最後のエラーを返す (名前・小文字・番号・"#10" の種類・"#7" の名前・文字列の種類と番号の名前・NULL のモジュール・無い名前 0x716・無い種類 0x715)。見つかれば最後のエラーは変えない。

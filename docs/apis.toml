@@ -1073,6 +1073,13 @@ unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameHash
 verified = ["findres.golden: find.name, find.lower, find.id, find.hash_type, find.hash_name, find.string_type, find.string_type_lower, find.null_module, find.missing_name, find.missing_id, find.missing_type, find.missing_string_type"]
 
 [[api]]
+module = "kernel32"
+name = "FindResourceW"
+contract = "FindResourceA と同じく、UTF-16 の名前と種類 (番号、大文字と小文字を区別しない ASCII の名前、または # に続く十進の番号) で引き、同じ答えと最後のエラーを返す。"
+unsupported = ["User32Case::NonAsciiResourceName", "User32Case::ResourceNameHashNotDecimal", "User32Case::NameOver256Bytes", "Kernel32Case::ModuleWithoutResources", "Kernel32Case::NotImageHandle", "User32Case::MultilingualResource"]
+verified = ["findresw.golden: find.name, find.lower, find.id, find.hash_type, find.hash_name, find.string_type, find.id_string_type, find.id_string_type_lower, find.null_module, find.missing_name, find.missing_id, find.missing_type, find.missing_string_type"]
+
+[[api]]
 module = "user32"
 name = "FrameRect"
 contract = "論理の矩形の枠を幅 1 画素で渡したブラシで塗る (右と下の端は含まない)。左右・上下が逆なら FALSE で何も描かない。"

@@ -185,5 +185,6 @@ proofs = [
     "sake:time_stamp_follows_the_clock",
     "sake:user_swap_mouse_button",
     "sake:registry_name_segments",
+    "sake:resource_wide_ascii_units",
   ],
 ]

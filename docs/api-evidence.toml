@@ -1068,3 +1068,9 @@ apis = ["advapi32!RegOpenKeyExA", "advapi32!RegCreateKeyExA", "advapi32!RegDelet
 clauses = []
 kani = "registry_name_segments"
 domain = "キーの名前の区切りの扱い"
+
+[[check]]
+apis = ["kernel32!FindResourceW"]
+clauses = []
+kani = "resource_wide_ascii_units"
+domain = "UTF-16 の資源の名前の一語"

@@ -1,1 +1,15 @@
 findresw: start
+find.name=0x000040e0 error=0x000004d2 same_as_a=0x00000001
+find.lower=0x000040e0 error=0x000004d2 same_as_a=0x00000001
+find.id=0x000040f0 error=0x000004d2 same_as_a=0x00000001
+find.hash_type=0x000040e0 error=0x000004d2 same_as_a=0x00000001
+find.hash_name=0x000040f0 error=0x000004d2 same_as_a=0x00000001
+find.string_type=0x000040c0 error=0x000004d2 same_as_a=0x00000001
+find.id_string_type=0x000040d0 error=0x000004d2 same_as_a=0x00000001
+find.id_string_type_lower=0x000040d0 error=0x000004d2 same_as_a=0x00000001
+find.null_module=0x000040d0 error=0x000004d2 same_as_a=0x00000001
+find.missing_name=0x00000000 error=0x00000716 same_as_a=0x00000001
+find.missing_id=0x00000000 error=0x00000716 same_as_a=0x00000001
+find.missing_type=0x00000000 error=0x00000715 same_as_a=0x00000001
+find.missing_string_type=0x00000000 error=0x00000715 same_as_a=0x00000001
+findresw: exit

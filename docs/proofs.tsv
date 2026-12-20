@@ -180,3 +180,4 @@ folders_wide_errors	1	全てのエラーの値と記憶域の失敗
 time_stamp_follows_the_clock	1	全ての二つの時刻
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数
 registry_name_segments	1	読み方と空かの全ての組
+resource_wide_ascii_units	1	全ての UTF-16 の語
