@@ -52,10 +52,13 @@ fn rejects_completed_mmx_memory_shift(bytes: &[u8], eip: u32) -> bool {
         return false;
     }
     let mut completed = [0; 15];
-    completed[..bytes.len()].copy_from_slice(bytes);
+    let Some(prefix) = completed.get_mut(..bytes.len()) else { return false };
+    prefix.copy_from_slice(bytes);
     let mut decoder = Decoder::with_ip(32, &completed, u64::from(eip), DecoderOptions::NONE);
-    let _ = decoder.decode();
-    decoder.last_error() == DecoderError::InvalidInstruction && matches!(decode(&completed, eip), Err(DecodeError::Invalid))
+    let decoded = decoder.decode();
+    decoded.code() == iced_x86::Code::INVALID
+        && decoder.last_error() == DecoderError::InvalidInstruction
+        && matches!(decode(&completed, eip), Err(DecodeError::Invalid))
 }
 
 #[test]
