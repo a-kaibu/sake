@@ -1,7 +1,7 @@
 /*
  * guest/crt/kernelbase.c の関数の証明 (CBMC。scripts/ci/kani.sh が Kani に同梱の cbmc で一つずつ動かし、
  * docs/proofs.tsv が展開の上限と範囲を持つ)。ビルドする DLL と同じ本体を取り込み、スレッド環境 (TEB) と
- * 互換層の口 (SectionWait・SectionWake・TlsExpand・CrtUnsupported) だけをここで置く。
+ * 互換層の口 (SectionWait・SectionWake・TlsExpand・PeekMessageHost・CrtUnsupported) だけをここで置く。
  *
  * 証明の印: `/\* cbmc::proof *\/` の次の行が `void 名前(void) {`。
  */
@@ -64,6 +64,25 @@ BOOL WINAPI TlsExpand(DWORD index, LPVOID value) {
     expand_index = index;
     expand_value = value;
     return expand_result;
+}
+
+/* PeekMessageHost を呼んだ回数、引数、答え。 */
+static int peek_calls;
+static void *peek_msg;
+static HWND peek_hwnd;
+static UINT peek_first;
+static UINT peek_last;
+static UINT peek_flags;
+static BOOL peek_result;
+
+BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, UINT flags) {
+    peek_calls++;
+    peek_msg = msg;
+    peek_hwnd = hwnd;
+    peek_first = first;
+    peek_last = last;
+    peek_flags = flags;
+    return peek_result;
 }
 
 /* 一貫した RTL_CRITICAL_SECTION: 持ち主が無ければ回数 0、あれば 0 でない持ち主と 1 以上の回数。待つ数は 2^20 未満。 */
@@ -241,4 +260,38 @@ void kernelbase_critsec_leave(void) {
         __CPROVER_assert(wake_calls == (wake ? 1 : 0), "待つスレッドがあり、起こしたスレッドが無いときだけ一つ起こす");
         __CPROVER_assert((DWORD)section.lock_count == ((old | UNLOCKED) & ~(wake ? (DWORD)NONE_WOKEN : 0u)), "持ち主のビットを戻し、起こしたら起こしたスレッドの印を落とす");
     }
+}
+
+/* cbmc::proof */
+void kernelbase_peek_message(void) {
+    DWORD message[7];
+    DWORD i;
+    DWORD hwnd = nondet_dword();
+    UINT first = nondet_dword();
+    UINT last = nondet_dword();
+    UINT flags = nondet_dword();
+    DWORD quiet = nondet_dword();
+    DWORD last_error = nondet_dword();
+    BOOL result;
+    for (i = 0; i < 7u; i++) {
+        message[i] = nondet_dword();
+    }
+    DWORD before[7];
+    for (i = 0; i < 7u; i++) {
+        before[i] = message[i];
+    }
+    peek_result = nondet_int();
+    thread_env[TEB_PEEK_EMPTY / 4u] = quiet;
+    thread_env[TEB_LAST_ERROR / 4u] = last_error;
+    result = PeekMessageA(message, (HWND)hwnd, first, last, flags);
+    if (hwnd == 0 && (flags & ~(PM_REMOVE | PM_NOYIELD)) == 0 && quiet != 0) {
+        __CPROVER_assert(result == FALSE && peek_calls == 0, "印があり、選び方の無い扱う旗の呼び出しは互換層へ入らずに FALSE");
+        for (i = 0; i < 7u; i++) {
+            __CPROVER_assert(message[i] == before[i], "MSG に触れない");
+        }
+    } else {
+        __CPROVER_assert(peek_calls == 1 && result == peek_result, "他は互換層を一度呼んでその値を返す");
+        __CPROVER_assert(peek_msg == message && peek_hwnd == (HWND)hwnd && peek_first == first && peek_last == last && peek_flags == flags, "同じ引数で呼ぶ");
+    }
+    __CPROVER_assert(thread_env[TEB_LAST_ERROR / 4u] == last_error && thread_env[TEB_PEEK_EMPTY / 4u] == quiet, "最後のエラーと印は変えない");
 }

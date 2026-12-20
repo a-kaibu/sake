@@ -639,7 +639,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 実行権の予算 (命令の上限まで) だけ命令を実行し、CPU の状態を保存し、実行権を返して、サービス中なら入口・例外を互換層で処理する。実行した数を返す
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 実行した後で処理の途中で止まる
-    /// - 順序: 実行し、CPU を保存してから実行権を返し、(CLOCK_STEPS 命令ごとに) 時刻を進めてから互換層で処理する
+    /// - 順序: 期限を過ぎた「列が空」の印を消してから実行し、CPU を保存してから実行権を返し、(CLOCK_STEPS 命令ごとに) 時刻を進めてから互換層で処理する
     ///
     /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit) -> Result<u64, End>)]
@@ -647,6 +647,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let thread = permit.thread();
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
+        // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。
+        win.clock_reached(&mut self.env())?;
         let (ran, broken, fault) = self.execute(win, &permit, &mut cpu, budget);
         let ran = ran.map_err(|broken| End::Broken(Broken::Executor(broken)))?;
         if let Some(broken) = broken {

@@ -727,3 +727,9 @@ module = "kernelbase"
 name = "TlsSetValue"
 contract = "呼んだスレッドの番号の値を書き、TRUE を返す。番号 64 からは、そのスレッドで初めて書くときに 1024 個の欄を取り (取れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY)、スレッド環境の TlsExpansionSlots から指す。1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
 verified = ["slots.golden: set.ok, get.set, thread.own, thread.mine, set.out_of_range, set.out_of_range.error, high.set, high.get, high.thread.own, high.thread.mine"]
+
+[[function]]
+module = "kernelbase"
+name = "PeekMessageA"
+contract = "user32 の PeekMessageA。hwnd が NULL で旗が PM_REMOVE・PM_NOYIELD だけで、スレッド環境の「列が空」の印 (TEB+0xAC、互換層が列を空と確かめた後で互換層へ入る口もタイマーの期限も通っていない) が立っていれば、MSG にも最後のエラーにも触れずに FALSE。他は互換層の sake!PeekMessageHost を同じ引数で呼び、その値を返す。"
+verified = ["peekquiet.golden: self.empty, self.got, filter.empty, filter.range.got, filter.window.got, thread.empty, thread.got, timer.empty, timer.got", "window.golden: peek.empty, timer.none"]

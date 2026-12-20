@@ -484,6 +484,7 @@ pub fn move_cursor(user: &mut User, process: ProcessId, env: &mut Env<'_>, x: i3
 /// - 変える: env, win
 /// - 失敗: 変えうる env, win — [`inject_event`] の失敗 @test(the_input_scenario_matches_windows)
 pub fn inject(win: &mut crate::win::Windows, env: &mut Env<'_>, event: InputEvent) -> Result<(), End> {
+    win.quiet_ended(env)?;
     inject_event(&mut win.user32, win.core.process, env, event)
 }
 

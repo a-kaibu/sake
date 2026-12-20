@@ -64,5 +64,6 @@ proofs = [
     "guest-crt:kernelbase_critsec_enter",
     "guest-crt:kernelbase_critsec_try_enter",
     "guest-crt:kernelbase_critsec_leave",
+    "guest-crt:kernelbase_peek_message",
   ],
 ]
