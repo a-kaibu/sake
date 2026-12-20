@@ -216,4 +216,24 @@ mod native_host {
             }
         }
     }
+
+    /// 仮想の時計は命令と眠りでだけ進み (実時間で待たない)、壁時計は決まった時刻に仮想の時刻を足したもの。
+    #[test]
+    fn the_virtual_clock_moves_only_with_steps_and_sleeps() {
+        let dir = fresh();
+        let mut host = NativeHost::new(dir.path().to_path_buf()).with_virtual_clock();
+        assert_eq!(host.now(), kome::Instant::ZERO);
+        assert_eq!(host.wall(), sake::host::WallClock::FIXED);
+        host.ran(1_500);
+        assert_eq!(host.now().nanos(), 1_500 * sake_host_native::VIRTUAL_STEP.nanos());
+        let started = std::time::Instant::now();
+        host.sleep_until(kome::Instant::from_nanos(10_000_000_000));
+        assert!(started.elapsed() < std::time::Duration::from_secs(1), "仮想の時計の眠りは実時間で待たない");
+        assert_eq!(host.now().nanos(), 10_000_000_000);
+        // 過去への眠りは時刻を戻さない。
+        host.sleep_until(kome::Instant::from_nanos(5));
+        assert_eq!(host.now().nanos(), 10_000_000_000);
+        assert_eq!(host.wall().utc, sake::host::WallClock::FIXED.utc + 100_000_000);
+        assert_eq!(host.wall().bias, -540);
+    }
 }

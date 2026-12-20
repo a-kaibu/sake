@@ -294,7 +294,16 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
 /// - 後: 最初の引数が `prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
 /// - 変える: 外のファイル
 fn main() -> ExitCode {
-    let mut args = std::env::args().skip(1).peekable();
+    // `std::env::args` は UTF-8 でない引数 (CP932 の名前の実行ファイルなど) で panic する
+    // (clippy.toml の disallowed-methods)。読めない引数は使い方の誤りにする。
+    let args = match std::env::args_os().skip(1).map(std::ffi::OsString::into_string).collect::<Result<Vec<String>, _>>() {
+        Ok(args) => args,
+        Err(arg) => {
+            eprintln!("sake: 引数 {} が UTF-8 でない (名前を UTF-8 にする)", arg.display());
+            return ExitCode::from(USAGE);
+        }
+    };
+    let mut args = args.into_iter().peekable();
     match args.peek().map(String::as_str) {
         Some(sake_prof::command::COMMAND) => return sake_prof::command::main(args.skip(1)),
         Some(sake_bench::command::COMMAND) => return sake_bench::command::main(args.skip(1)),

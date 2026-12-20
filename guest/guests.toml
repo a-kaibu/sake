@@ -992,6 +992,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "perfcounter"
+about = "高分解能の時計 (QueryPerformanceFrequency・QueryPerformanceCounter) を確かめるゲスト (`guest/perfcounter.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "tickcount64_native"
 about = "Windows 実機で採取する安定した API の性質 (起動時刻と 32 ビットの境を仮定しない)。"
 golden = true

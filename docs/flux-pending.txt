@@ -2493,15 +2493,15 @@ crates/sake/src/win/user32/menu/mod.rs	draw_item_bytes
 crates/sake/src/win/user32/menu/mod.rs	draw_menu_bytes
 crates/sake/src/win/user32/menu/mod.rs	get_menu_item_count
 crates/sake/src/win/user32/menu/mod.rs	get_menu_item_id
-crates/sake/src/win/user32/menu/mod.rs	get_menu_item_rect
 crates/sake/src/win/user32/menu/mod.rs	get_sub_menu
-crates/sake/src/win/user32/menu/mod.rs	layout
 crates/sake/src/win/user32/menu/mod.rs	load_menu_a
 crates/sake/src/win/user32/menu/mod.rs	measure_item
 crates/sake/src/win/user32/menu/mod.rs	measured
 crates/sake/src/win/user32/menu/mod.rs	parse
 crates/sake/src/win/user32/menu/mod.rs	text_width
 crates/sake/src/win/user32/menu/mod.rs	widths
+crates/sake/src/win/user32/menu/rect.rs	get_menu_item_rect
+crates/sake/src/win/user32/menu/rect.rs	layout
 crates/sake/src/win/user32/menu/set.rs	draw_menu_bar
 crates/sake/src/win/user32/menu/set.rs	framable
 crates/sake/src/win/user32/menu/set.rs	frame_changed

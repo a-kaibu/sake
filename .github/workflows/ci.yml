@@ -227,11 +227,16 @@ jobs:
         run: scripts/ci/bench.sh
 
   trials:
-    # 実ゲームの体験版 (docs/trials.tsv) で、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。
+    # 実ゲームの体験版 (docs/trials.tsv) の継続ベンチ (仮想の時計で動かした数を docs/trial-bench と照らす) と
+    # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
+    # GitHub Packages からだけ取る (scripts/ci/trials.sh)。
     name: trials
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
@@ -243,7 +248,21 @@ jobs:
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: trials
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: scripts/ci/trials.sh
+      - name: 体験版のプロファイルと数
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trials
+          path: |
+            target/trials-out/*.sakeprof
+            target/trials-out/*.summary
+            target/trials-out/*.triage.json
+            target/trials-out/*.seconds
+            target/trials-out/*.log
+          if-no-files-found: warn
 
   oracle:
     # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べる。

@@ -287,3 +287,24 @@ domain = "i386 の b/t/w/c の個別プロセスを、参照実行器・両方�
 apis = ["ole32!IStream::Release", "oleaut32!IPicture::Release"]
 clauses = []
 kani = "ole_release_count"
+
+[[check]]
+apis = ["kernel32!QueryPerformanceCounter"]
+clauses = []
+kani = "performance_count_is_monotonic_and_never_zero"
+
+[[check]]
+apis = ["kernel32!QueryPerformanceCounter"]
+clauses = []
+kani = "performance_count_tracks_the_clock"
+
+[[check]]
+apis = ["kernel32!QueryPerformanceCounter", "kernel32!QueryPerformanceFrequency"]
+clauses = []
+test = "sake::guests perfcounter::the_default_host_matches_windows"
+domain = "同じ i686 ゲストを Windows 実機と sake の実ホスト・偽ホストで実行。戻り値、最後のエラー、周波数、1000 回で減らないこと、Sleep(100) の前後の増え方と GetTickCount との差、揃っていない番地への書き込み、NULL での書き込みのアクセス違反を比較。実機の値の絶対値は含まない。"
+
+[[check]]
+apis = ["kernel32!QueryPerformanceFrequency"]
+clauses = []
+kani = "performance_frequency_is_one_second_of_ticks"
