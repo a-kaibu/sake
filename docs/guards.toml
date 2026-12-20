@@ -593,7 +593,7 @@ functions = [
 
 [[guard]]
 replaces = "write-copy"
-keeps = "イメージの書き込める節のページは書くまでの写しとして覚え (load.rs の defer_copies)、基準の経路の最初の書き込みで私有の PAGE_READWRITE にする (mem.rs の wrote)。VirtualQuery が答える (guest/imgwrite.golden)。kome の権限で書き込みを捕まえる作りに戻すと、書くまで全ての書き込みが遅い経路を通り、性能の数のゲート (docs/perf-counts/compute.*.tsv の命令数) が落とす"
+keeps = "イメージの書き込める節のページは書くまでの写しとして覚え (load.rs の defer_copies)、基準の経路の最初の書き込みで私有の PAGE_READWRITE にする (mem.rs の wrote)。VirtualQuery が答える (guest/imgwrite.golden)。kome の権限で書き込みを捕まえる作りに戻すと、書くまで全ての書き込みが遅い経路を通り、性能の数のゲート (compute.* の命令数) が落とす"
 tests = [
     "sake::guests imgwrite::any_working_host_matches_windows",
     "sake::guests imgwrite::the_default_host_matches_windows",

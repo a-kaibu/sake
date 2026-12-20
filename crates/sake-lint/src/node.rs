@@ -255,6 +255,31 @@ pub fn bench_gate(repo: &Repo, report: &mut Report) {
     if !repo.text(BENCH_SH).contains("target/release/sake bench") {
         report.add(BENCH_SH, 1, "CI の性能のゲートが数のゲートと性能契約 (sake-bench) を走らせていない");
     }
+    // 数の表はリポジトリに置かず、変更前の作業木で同じ機械が測った数と照らす (PR ごとに書き直す表が衝突の元だった)。
+    for (path, _) in repo.under(COUNTS_DIRS[0], "").chain(repo.under(COUNTS_DIRS[1], "")) {
+        report.add(path, 1, "数のゲートの表をリポジトリに置いている。表は CI が変更前の作業木で測る (scripts/ci/bench.sh)");
+    }
+    let sh = repo.text(BENCH_SH);
+    if !sh.contains(BEFORE_COUNTS) || !sh.contains(AGAINST_BEFORE) {
+        report.add(BENCH_SH, 1, "数のゲートが変更前の作業木で測った表と照らしていない (--update --table \"$before_counts\" と --table \"$before_counts\")");
+    }
+}
+
+/// リポジトリに置かない数の表 (以前の置き場所)。
+const COUNTS_DIRS: [&str; 2] = ["docs/perf-counts/", "docs/codegen/"];
+/// 変更前の作業木で数の表を作る行。
+const BEFORE_COUNTS: &str = "(cd \"$before\" && target/release/sake bench --update --table \"$before_counts\")";
+/// 変更後の数を変更前の表と照らす引数。
+const AGAINST_BEFORE: &str = "gate=(--table \"$before_counts\")";
+
+/// 自己試験: 数の表をリポジトリに置く。
+pub(crate) fn committed_counts(repo: &mut Repo) {
+    repo.edit("docs/perf-counts/headless.optimizing.tsv", |_| "allocs\t1\n".to_owned());
+}
+
+/// 自己試験: 数のゲートが変更前の表でなく、決まった表と照らす。
+pub(crate) fn counts_not_from_before(repo: &mut Repo) {
+    repo.edit(BENCH_SH, |text| text.replace(AGAINST_BEFORE, "gate=(--table docs/perf-counts)"));
 }
 
 /// CI の性能のゲートのスクリプト。

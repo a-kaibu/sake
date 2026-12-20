@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use crate::scenarios::{SCENARIOS, add_plain, add_profile, find, plain_run, recorded_run};
-use crate::table::{INSTRUCTIONS, Table, compare, read, write};
+use crate::table::{Comparison, INSTRUCTIONS, Increase, Table, compare, read, write};
 use crate::tally::Crossings;
 
 /// 表の行 (シナリオ、数の名前、値)。
@@ -30,41 +30,52 @@ fn a_table_round_trips_and_refuses_bad_rows() {
 }
 
 #[test]
-fn the_gate_refuses_every_kind_of_change() {
-    let recorded = table(&[("s", "steps", 100), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1000)]);
-    let cases: [(Rows<'_>, &str); 6] = [
+fn the_gate_refuses_increases_and_reports_the_rest() {
+    let before = table(&[("s", "steps", 100), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1000)]);
+    let refused: [(Rows<'_>, &str); 3] = [
         (&[("s", "steps", 101), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1000)], "増えた"),
-        (&[("s", "steps", 99), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1000)], "減った"),
         (&[("s", "steps", 100), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1051)], "上限"),
-        (&[("s", "steps", 100), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1000), ("s", "host.now", 1)], "記録に無い"),
-        (&[("s", "steps", 100), ("s", INSTRUCTIONS, 1000)], "測らなかった"),
         (&[("s", "steps", 100), ("s", "allocs", 6), ("s", INSTRUCTIONS, 1000)], "増えた"),
     ];
-    for (measured, reason) in cases {
-        let failures = compare(&recorded, &table(measured), None);
-        assert!(failures.iter().any(|failure| failure.contains(reason)), "{reason}: {failures:?}");
+    for (measured, reason) in refused {
+        let out = compare(&before, &table(measured), None, Increase::Refused);
+        assert!(out.failures.iter().any(|failure| failure.contains(reason)), "{reason}: {out:?}");
+        // 増加を認めれば落とさず、報告に残す。
+        let allowed = compare(&before, &table(measured), None, Increase::Allowed);
+        assert!(allowed.failures.is_empty() && allowed.notes.iter().any(|note| note.contains(reason) && note.contains("認めた")), "{reason}: {allowed:?}");
     }
-    // 命令の数は上限の中なら揺れても通る (CPU ごとの C ライブラリの違い)。
-    assert!(compare(&recorded, &table(&[("s", "steps", 100), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1050)]), None).is_empty());
-    assert!(compare(&recorded, &table(&[("s", "steps", 100), ("s", "allocs", 5), ("s", INSTRUCTIONS, 900)]), None).is_empty());
-    // 一つのシナリオだけを照らすときは、他のシナリオの記録を測らなかったとは言わない。
+    let reported: [(Rows<'_>, &str); 3] = [
+        (&[("s", "steps", 99), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1000)], "減った"),
+        (&[("s", "steps", 100), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1000), ("s", "host.now", 1)], "新しい数"),
+        (&[("s", "steps", 100), ("s", INSTRUCTIONS, 1000)], "測らなくなった"),
+    ];
+    for (measured, reason) in reported {
+        let out = compare(&before, &table(measured), None, Increase::Refused);
+        assert!(out.failures.is_empty() && out.notes.iter().any(|note| note.contains(reason)), "{reason}: {out:?}");
+    }
+    // 命令の数は上限の中なら揺れても落ちない (CPU ごとの C ライブラリの違い)。
+    assert!(compare(&before, &table(&[("s", "steps", 100), ("s", "allocs", 5), ("s", INSTRUCTIONS, 1050)]), None, Increase::Refused).failures.is_empty());
+    // 一つのシナリオだけを照らすときは、他のシナリオを測らなくなったとは言わない。
     let two = table(&[("s", "steps", 1), ("t", "steps", 2)]);
-    assert!(compare(&two, &table(&[("s", "steps", 1)]), Some("s")).is_empty());
-    assert!(!compare(&two, &table(&[("s", "steps", 1)]), None).is_empty());
+    assert_eq!(compare(&two, &table(&[("s", "steps", 1)]), Some("s"), Increase::Refused), Comparison::default());
+    assert!(!compare(&two, &table(&[("s", "steps", 1)]), None, Increase::Refused).notes.is_empty());
 }
 
 proptest! {
-    /// 同じ数なら必ず通り、どれか一つの数 (命令の数でない) を変えれば必ず落ちる。
+    /// 同じ数なら何も言わず、どれか一つの数 (命令の数でない) を増やせば必ず一つだけ落ち、減らせば落ちずに一つだけ報告する。
     #[test]
-    fn the_gate_passes_only_identical_counts(values in proptest::collection::vec(0u64..1000, 1..20), at in any::<prop::sample::Index>(), delta in 1u64..10, up in any::<bool>()) {
-        let rows: Vec<(String, String, u64)> = values.iter().enumerate().map(|(index, value)| ("s".to_owned(), format!("n{index}"), *value)).collect();
-        let recorded: Table = rows.iter().map(|(s, n, v)| ((s.clone(), n.clone()), *v)).collect();
-        prop_assert!(compare(&recorded, &recorded, None).is_empty());
-        let mut changed = recorded.clone();
+    fn the_gate_fails_exactly_on_increases(values in proptest::collection::vec(1u64..1000, 1..20), at in any::<prop::sample::Index>(), delta in 1u64..10, up in any::<bool>()) {
+        let before: Table = values.iter().enumerate().map(|(index, value)| (("s".to_owned(), format!("n{index}")), *value)).collect();
+        prop_assert_eq!(compare(&before, &before, None, Increase::Refused), Comparison::default());
+        let mut changed = before.clone();
         let key = changed.keys().nth(at.index(changed.len())).cloned().unwrap();
         let value = changed.get_mut(&key).unwrap();
-        *value = if up { value.saturating_add(delta) } else { value.checked_sub(delta).unwrap_or(value.saturating_add(delta)) };
-        prop_assert_eq!(compare(&recorded, &changed, None).len(), 1);
+        *value = if up { value.saturating_add(delta) } else { value.saturating_sub(delta.min(*value)) };
+        let grew = up;
+        let shrank = !up && changed != before;
+        let out = compare(&before, &changed, None, Increase::Refused);
+        prop_assert_eq!(out.failures.len(), usize::from(grew));
+        prop_assert_eq!(out.notes.len(), usize::from(shrank));
     }
 }
 
@@ -173,15 +184,33 @@ fn a_tallied_host_runs_the_same_as_the_bare_host() {
     assert!(c.submit > 0 && c.poll >= c.submit && c.console > 0 && c.console_bytes > 0 && c.begin == 1, "{c:?}");
 }
 
-/// 記録した数 (docs/perf-counts/)。
-fn recorded() -> Table {
-    crate::command::recorded()
+/// 全ての契約を守る表: 契約の使う全てのシナリオに、契約が見る全ての数を同じ値で置き、ファイルを書く繰り返しだけは
+/// 一回ごとに 16 バイトずつ書いた形にする。実際に測った数が契約を守ることは `sake bench` (CI の bench) が確かめる。
+fn clean() -> Table {
+    use crate::contracts::{CONTRACTS, phase_calls};
+    use sake_meter::Phase;
+    let names: Vec<String> = ["steps", "allocs", "alloc_bytes", "jit.calls", "jit.deduped", "host.now", "host.write_bytes", "jit.translated", "jit.invalidated", "jit.flushes", "jit.optimized", "jit.interpreted", "fallback.cold", "fallback.unplaced", "fallback.inside", "fallback.short", "experience.peak.handles", "experience.peak.objects", "experience.peak.timers", "experience.peak.ios", "experience.peak.backings", "experience.peak.guest_bytes"]
+        .iter()
+        .map(|name| (*name).to_owned())
+        .chain([Phase::Lift, Phase::Simplify, Phase::Dedupe].map(phase_calls))
+        .collect();
+    let mut out = Table::new();
+    for contract in CONTRACTS {
+        for scenario in contract.scenarios {
+            for name in &names {
+                let value = if name == "jit.deduped" { 0 } else { 100 };
+                out.insert(((*scenario).to_owned(), name.clone()), value);
+            }
+        }
+    }
+    crate::contracts::nudge(&mut out, "writeloop.2x.optimizing", "host.write_bytes", i64::from(crate::synth::CALLS).saturating_mul(16));
+    out
 }
 
 #[test]
-fn the_recorded_counts_keep_every_contract() {
-    let verdicts = crate::contracts::evaluate(&recorded());
-    assert_eq!(verdicts.len(), crate::contracts::CONTRACTS.len(), "記録に無いシナリオを使う契約がある");
+fn a_clean_table_keeps_every_contract() {
+    let verdicts = crate::contracts::evaluate(&clean());
+    assert_eq!(verdicts.len(), crate::contracts::CONTRACTS.len(), "表に無いシナリオを使う契約がある");
     for verdict in verdicts {
         assert!(verdict.holds(), "{}", verdict.json());
     }
@@ -189,7 +218,7 @@ fn the_recorded_counts_keep_every_contract() {
 
 #[test]
 fn every_contract_detects_each_of_its_breakages() {
-    let clean = recorded();
+    let clean = clean();
     for contract in crate::contracts::CONTRACTS {
         assert!(!contract.breaks.is_empty(), "{}/{}: 壊し方が無い", contract.rule, contract.case);
         for (at, breakage) in contract.breaks.iter().enumerate() {
@@ -213,7 +242,7 @@ fn every_contract_names_measured_scenarios() {
 
 #[test]
 fn a_broken_contract_reports_one_json_line() {
-    let mut broken = recorded();
+    let mut broken = clean();
     crate::contracts::nudge(&mut broken, "apiloop.2x.optimizing", "allocs", 128);
     let verdicts = crate::contracts::evaluate(&broken);
     let verdict = verdicts.iter().find(|verdict| !verdict.holds()).unwrap();

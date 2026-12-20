@@ -133,7 +133,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "bench-gate", kind: crate::Kind::Structure,
-        about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が測る内訳 (プロセスの RSS・V8 のヒープ・線形メモリ・実行器・guest・JIT) の全てに上限を持ち (中にある内訳は合計で二度数えない)、記憶は繰り返した回の最大と比べ、時間は変更前と同じ機械で交互に測った比で確かめ、--update は契約を確かめてから基準を書き直す",
+        about: "CI が性能のゲート (Node のゲートと sake-bench の数のゲート・性能契約) を走らせ、記憶の予算が測る内訳 (プロセスの RSS・V8 のヒープ・線形メモリ・実行器・guest・JIT) の全てに上限を持ち (中にある内訳は合計で二度数えない)、記憶は繰り返した回の最大と比べ、時間は変更前と同じ機械で交互に測った比で確かめ、数の表はリポジトリに置かず変更前の作業木で測った数と照らし、--update は契約を確かめてから基準を書き直す",
         check: node::bench_gate,
         breaks: &[
             node::no_bench_job,
@@ -145,6 +145,8 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(node::BENCH, |text| text.replace(&["\"speed", "ups\": ["].concat(), "\"ratios\": [")),
             node::absolute_time_gate,
             node::no_counts_gate,
+            node::committed_counts,
+            node::counts_not_from_before,
         ],
     },
     Rule { id: "private-records", kind: crate::Kind::Structure, about: crate::records::ABOUT, check: crate::records::private_records, breaks: &[crate::records::public_field, crate::records::id_in_windows, crate::records::record_outside] },
