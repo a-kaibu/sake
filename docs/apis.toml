@@ -1648,9 +1648,9 @@ verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello,
 [[api]]
 module = "gdi32"
 name = "GetGlyphOutlineA"
-contract = "GGO_BITMAP では、黒い箱 (上がりと下がりの範囲の行) の寸法と原点 (x0, 範囲の最後の行+1) と進みを GLYPHMETRICS に、上から下で DWORD に揃えた行のビットマップをバッファに書き、必要なバイト数を返す。最後のエラーは変えない。"
+contract = "GGO_BITMAP では、黒い箱の寸法と原点と進みを GLYPHMETRICS に、上から下で DWORD に揃えた行のビットマップをバッファに書き、必要なバイト数を返す。埋め込みのビットマップの打ち込みの大きさでは、黒い箱は灯った画素の外接の矩形 (全部消えていれば打ち込みの寸法)、原点は (bearing_x + 左の列、bearing_y - 上の行)。SHIFTJIS_CHARSET では ch は cp932 の番号 (単バイトの半角カナも)。それ以外は上がりと下がりの範囲の行で、原点は (x0, 範囲の最後の行+1)。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::OtherGlyphFormat", "Gdi32Case::NotMemoryFont", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnwritableGlyphMetrics", "Gdi32Case::UnwritableBitmap"]
-verified = ["gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, a16.bits, a16b.need, a16b.bits"]
+verified = ["gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, a16.bits, a16b.need, a16b.bits", "gdifontsys.golden: ggo.hira.need, ggo.hira.bx, ggo.hira.by, ggo.hira.ox, ggo.hira.oy, ggo.capa.need, ggo.capa.bx, ggo.capa.oy, ggo.hkata.need, ggo.hkata.bx, ggo.hkata.oy, ggo.xtu.need, ggo.xtu.bx, ggo.xtu.by, ggo.xtu.ox, ggo.xtu.oy"]
 
 [[api]]
 module = "gdi32"

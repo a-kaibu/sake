@@ -16,6 +16,7 @@ IMPORT BOOL WINAPI TextOutA(HDC dc, int x, int y, const char *s, int len);
 IMPORT COLORREF WINAPI SetTextColor(HDC dc, COLORREF color);
 IMPORT int WINAPI SetBkMode(HDC dc, int mode);
 IMPORT UINT WINAPI SetTextAlign(HDC dc, UINT align);
+IMPORT DWORD WINAPI GetGlyphOutlineA(HDC dc, UINT ch, UINT format, void *gm, DWORD size, void *buf, const void *mat);
 IMPORT BOOL WINAPI GetCharWidth32A(HDC dc, unsigned first, unsigned last, void *widths);
 IMPORT BOOL WINAPI DeleteObject(HGDIOBJ obj);
 IMPORT BOOL WINAPI DeleteDC(HDC dc);
@@ -198,6 +199,60 @@ void entry(void) {
         }
         DeleteObject(bm);
         DeleteDC(md);
+    }
+    {
+        /* GetGlyphOutlineA: 打ち込みの大きさの黒い箱と原点。mat は単位行列 (fixed 2.16 と 1) */
+        unsigned char mat[16];
+        unsigned char gm[20];
+        for (i = 0; i < 16; i++) {
+            mat[i] = 0;
+        }
+        mat[2] = 1;
+        mat[14] = 1;
+        {
+            DWORD need;
+            for (i = 0; i < 20; i++) {
+                gm[i] = 0;
+            }
+            need = GetGlyphOutlineA(dc, 0x82a0u, 1, gm, 0, NULL, mat);
+            line("ggo.hira.need", need);
+            line("ggo.hira.bx", (DWORD)(gm[0] | (gm[1] << 8)));
+            line("ggo.hira.by", (DWORD)(gm[4] | (gm[5] << 8)));
+            line("ggo.hira.ox", (DWORD)(gm[8] | (gm[9] << 8)));
+            line("ggo.hira.oy", (DWORD)(gm[12] | (gm[13] << 8)));
+        }
+        {
+            DWORD need;
+            for (i = 0; i < 20; i++) {
+                gm[i] = 0;
+            }
+            need = GetGlyphOutlineA(dc, 'A', 1, gm, 0, NULL, mat);
+            line("ggo.capa.need", need);
+            line("ggo.capa.bx", (DWORD)(gm[0] | (gm[1] << 8)));
+            line("ggo.capa.oy", (DWORD)(gm[12] | (gm[13] << 8)));
+        }
+        {
+            DWORD need;
+            for (i = 0; i < 20; i++) {
+                gm[i] = 0;
+            }
+            need = GetGlyphOutlineA(dc, 0xb1u, 1, gm, 0, NULL, mat);
+            line("ggo.hkata.need", need);
+            line("ggo.hkata.bx", (DWORD)(gm[0] | (gm[1] << 8)));
+            line("ggo.hkata.oy", (DWORD)(gm[12] | (gm[13] << 8)));
+        }
+        {
+            DWORD need;
+            for (i = 0; i < 20; i++) {
+                gm[i] = 0;
+            }
+            need = GetGlyphOutlineA(dc, 0x82c1u, 1, gm, 0, NULL, mat);
+            line("ggo.xtu.need", need);
+            line("ggo.xtu.bx", (DWORD)(gm[0] | (gm[1] << 8)));
+            line("ggo.xtu.by", (DWORD)(gm[4] | (gm[5] << 8)));
+            line("ggo.xtu.ox", (DWORD)(gm[8] | (gm[9] << 8)));
+            line("ggo.xtu.oy", (DWORD)(gm[12] | (gm[13] << 8)));
+        }
     }
     DeleteObject(font);
     DeleteDC(dc);

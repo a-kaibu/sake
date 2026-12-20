@@ -97,4 +97,20 @@ d.pos:
 ................................................................
 ................................................................
 ................................................................
+ggo.hira.need=0x00000038
+ggo.hira.bx=0x0000000d
+ggo.hira.by=0x0000000e
+ggo.hira.ox=0x00000001
+ggo.hira.oy=0x0000000e
+ggo.capa.need=0x00000034
+ggo.capa.bx=0x00000007
+ggo.capa.oy=0x0000000d
+ggo.hkata.need=0x00000030
+ggo.hkata.bx=0x00000007
+ggo.hkata.oy=0x0000000c
+ggo.xtu.need=0x0000001c
+ggo.xtu.bx=0x0000000a
+ggo.xtu.by=0x00000007
+ggo.xtu.ox=0x00000003
+ggo.xtu.oy=0x00000008
 gdifontsys: exit
