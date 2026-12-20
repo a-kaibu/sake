@@ -69,7 +69,7 @@ bench_one() {
   local path start end
   path="$(fresh "$sha" bench "$exe")"
   start="$(date +%s.%N)"
-  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$root/$out/$sha.sakeprof" --engine optimizing --codepage "$codepage" --steps "$steps" --virtual-clock --every 1000000 > "$root/$out/$sha.log" 2>&1) || true
+  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$root/$out/$sha.sakeprof" --engine optimizing --codepage "$codepage" --fonts "$root/target/fonts" --steps "$steps" --virtual-clock --every 1000000 > "$root/$out/$sha.log" 2>&1) || true
   end="$(date +%s.%N)"
   awk -v a="$start" -v b="$end" 'BEGIN { printf "%.1f\n", b - a }' > "$out/$sha.seconds"
   "$sake" prof summary "$out/$sha.sakeprof" > "$out/$sha.summary"
@@ -94,10 +94,10 @@ cross_one() {
   local path record verdict=ok
   path="$(fresh "$sha" record "$exe")"
   record="$root/$out/$sha.trace"
-  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$record.reference.sakeprof" --engine reference --codepage "$codepage" --steps "$cross" --virtual-clock --no-guest --record "$record" >/dev/null) || true
+  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$record.reference.sakeprof" --fonts "$root/target/fonts" --engine reference --codepage "$codepage" --steps "$cross" --virtual-clock --no-guest --record "$record" >/dev/null) || true
   for engine in baseline optimizing; do
     path="$(fresh "$sha" "$engine" "$exe")"
-    if (cd "$(dirname "$path")" && "$sake" prof replay "$path" "$record" -o "$record.$engine.sakeprof" --engine "$engine" --no-guest --cross > "$root/$out/$sha.$engine.cross.log" 2>&1); then
+    if (cd "$(dirname "$path")" && "$sake" prof replay "$path" "$record" -o "$record.$engine.sakeprof" --fonts "$root/target/fonts" --engine "$engine" --no-guest --cross > "$root/$out/$sha.$engine.cross.log" 2>&1); then
       echo "ok        $sha $engine は参照実行器と同じ (頭 $cross 命令)"
     else
       echo "FAIL      $sha $engine が参照実行器と違う ($out/$sha.$engine.cross.log)" >&2

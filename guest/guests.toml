@@ -1241,6 +1241,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "oncedialog"
+about = "最初の GetSystemMetrics と SM_CXSIZE の準備をモーダルのダイアログの道筋が済ませるかを確かめるゲスト (`guest/oncedialog.c`、資源は `guest/oncedialog.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "onceinput"
 about = "SM_CXSIZE の準備 (onceinput)を確かめるゲスト (`guest/onceinput.c`)。"
 golden = true

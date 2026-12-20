@@ -1,5 +1,5 @@
 //! sake のコマンド: OS の機能を使うホストの上で、縦断シナリオが Windows 実機と同じ結果になり、実行を
-//! 記録・再生・縮小し、`--bench` でクリックを待つゲストを進め、`--compat` で互換設定を対象にだけ当てる。
+//! 記録・再生・縮小し (`--fonts` の機械のフォントも実行するものの一部)、`--bench` でクリックを待つゲストを進め、`--compat` で互換設定を対象にだけ当てる。
 //! 標準出力はプロセスの標準出力へ書くので、`sake` コマンドとして動かして確かめる。
 
 use std::process::Command;
@@ -29,13 +29,18 @@ fn sake(args: &[&std::ffi::OsStr]) -> std::io::Result<std::process::Output> {
     Command::new(env!("CARGO_BIN_EXE_sake")).args(args).output()
 }
 
+/// ディレクトリ `dir` に headless のゲストとそのデータを置き、実行ファイルと記録のパスを返す。
+fn headless_in(dir: &std::path::Path) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf)> {
+    let exe = dir.join("headless.exe");
+    std::fs::write(&exe, HEADLESS)?;
+    std::fs::write(dir.join("data.txt"), HEADLESS_DATA)?;
+    Ok((exe, dir.join("run.trace")))
+}
+
 #[test]
 fn the_command_records_replays_and_minimizes_a_native_run() {
     let dir = sake_harness::Scratch::new("trace").unwrap();
-    let exe = dir.join("headless.exe");
-    std::fs::write(&exe, HEADLESS).unwrap();
-    std::fs::write(dir.join("data.txt"), HEADLESS_DATA).unwrap();
-    let recorded = dir.join("run.trace");
+    let (exe, recorded) = headless_in(&dir.join(".")).unwrap();
     let small = dir.join("small.trace");
     let output = sake(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
@@ -59,6 +64,30 @@ fn the_command_records_replays_and_minimizes_a_native_run() {
     let refused = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
     drop(dir);
     assert_eq!(refused.status.code(), Some(1), "{}", String::from_utf8_lossy(&refused.stderr));
+}
+
+/// `--fonts` の機械のフォントは実行するものの一部: 記録はそれを添えた実行で、再生にも同じフォントが要る。
+#[test]
+fn machine_fonts_are_part_of_the_recorded_program() {
+    let dir = sake_harness::Scratch::new("fonts").unwrap();
+    let fonts = dir.join("fonts");
+    std::fs::create_dir_all(&fonts).unwrap();
+    for (name, bytes) in sake_testkit::machine_fonts().unwrap() {
+        std::fs::write(fonts.join(name), bytes).unwrap();
+    }
+    let (exe, recorded) = headless_in(&dir.join(".")).unwrap();
+    let output = sake(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()]).unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
+    assert_eq!(output.status.code(), Some(i32::try_from(HEADLESS_EXIT).unwrap()), "{}", String::from_utf8_lossy(&output.stderr));
+    let with_fonts = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()]).unwrap();
+    assert_eq!(with_fonts.status.code(), Some(0), "{}", String::from_utf8_lossy(&with_fonts.stderr));
+    // フォントを添えない再生は、記録と違う実行するもの。
+    let without = sake(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()]).unwrap();
+    assert_eq!(without.status.code(), Some(1), "{}", String::from_utf8_lossy(&without.stderr));
+    // フォントのファイルの無いディレクトリと、値の無い --fonts は使い方の誤り。
+    let empty = sake(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref(), dir.join("none").as_os_str()]).unwrap();
+    assert_eq!(empty.status.code(), Some(2));
+    assert_eq!(sake(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref()]).unwrap().status.code(), Some(2));
 }
 
 #[test]

@@ -21,7 +21,7 @@ BEGIN
 END
 
 // 枠の様式の子: 刻んだ線と枠 (SS_ETCHEDHORZ・SS_ETCHEDVERT・SS_ETCHEDFRAME)、SS_SUNKEN、WS_BORDER の静的・編集・ボタン・
-// 進み具合の棒の長方形と様式の変わり方を問う。
+// 進み具合の棒の長方形と様式の変わり方を問う。214 は STARTDLG の像の Static と同じ SS_BITMAP | SS_REALSIZEIMAGE。
 EDGEDLG DIALOG 0, 0, 360, 200
 STYLE 0x90ca08c0
 CAPTION "Sake edge probe"
@@ -40,4 +40,5 @@ BEGIN
     CONTROL "", 211, "msctls_progress32", 0x50000000, 200, 90, 50, 10
     CONTROL "", 212, "Static", 0x5000000e, 3, 50, 1, 1
     CONTROL "", 213, "Static", 0x50000008, 3, 60, 40, 20
+    CONTROL "", 214, "Static", 0x5000080e, 50, 90, 20, 20
 END

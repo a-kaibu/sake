@@ -1031,6 +1031,8 @@ sake::guests onceclassex::any_working_host_matches_windows
 sake::guests onceclassex::the_default_host_matches_windows
 sake::guests oncedesk::any_working_host_matches_windows
 sake::guests oncedesk::the_default_host_matches_windows
+sake::guests oncedialog::any_working_host_matches_windows
+sake::guests oncedialog::the_default_host_matches_windows
 sake::guests oncedraw::any_working_host_matches_windows
 sake::guests oncedraw::the_default_host_matches_windows
 sake::guests onceinfo::any_working_host_matches_windows

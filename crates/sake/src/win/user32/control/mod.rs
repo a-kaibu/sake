@@ -71,6 +71,8 @@ const SS_ETCHEDFRAME: u32 = 0x12;
 const SS_SUNKEN: u32 = 0x1000;
 /// 測った Static の旗 (SS_NOPREFIX・SS_NOTIFY・SS_CENTERIMAGE・SS_SUNKEN)。
 const STATIC_FLAGS: u32 = 0x0380 | SS_SUNKEN;
+/// SS_REALSIZEIMAGE (測ったのは像の Static だけ、guest/dialog.golden の edge 0xd6)。
+const SS_REALSIZEIMAGE: u32 = 0x0800;
 /// 刻んだ線の太さ (WS_EX_STATICEDGE の二つ分)。
 pub(super) const ETCHED_THICKNESS: i32 = 2;
 /// BS_TYPEMASK。
@@ -413,7 +415,8 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
     };
     match &class {
         ItemClass::Static => {
-            if upper & !COMMON != 0 || body & !(SS_TYPEMASK | STATIC_FLAGS) != 0 {
+            let image_flags = if body & SS_TYPEMASK == SS_BITMAP { SS_REALSIZEIMAGE } else { 0 };
+            if upper & !COMMON != 0 || body & !(SS_TYPEMASK | STATIC_FLAGS | image_flags) != 0 {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
             let sunken = if body & SS_SUNKEN != 0 { WS_EX_STATICEDGE } else { 0 };
