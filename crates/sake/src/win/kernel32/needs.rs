@@ -92,6 +92,20 @@ pub(super) fn find_export(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol:
     ctx.whole().0.find_export(module, symbol)
 }
 
+/// kernel32 の `symbol` がゲストの中で動く関数なら、kernelbase.dll のその export のアドレス。
+///
+/// 篩型で絞らない: アドレスは kernelbase.dll を置いた所によって決まる。
+///
+/// # 契約
+/// - 拒む: ゲストの中で動く関数でなければ `Ok(None)`。kernelbase.dll の export が無ければ `End`
+/// - 後: kernelbase.dll の同じ名前の export のアドレス @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — export を引けないと分かった所で止まる
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, &Symbol) -> Result<Option<u32>, End>)]
+pub(super) fn guest_entry(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
+    ctx.whole().0.guest_entry(module, symbol)
+}
+
 /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
 ///
 /// # 契約
@@ -126,18 +140,6 @@ pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, origin: Origin
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.release(env, base)
-}
-
-/// スレッドの最後のエラーコードを読む。
-///
-/// # 契約
-/// - 拒む: スレッドの状態が無い、またはスレッド環境を読めなければ `End`
-/// - 後: スレッドの最後のエラーコード
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(super) fn last_error(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<u32, End> {
-    let (win, env) = ctx.whole();
-    win.last_error(env, thread)
 }
 
 /// 名前のモジュールの基底。
@@ -272,18 +274,6 @@ pub(super) fn slot_area(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result
 pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
     let (win, env) = ctx.whole();
     win.write_slot(env, thread, index, value)
-}
-
-/// スレッド `thread` の番号 `index` の値を読む。追加の欄がまだ無ければ 0。
-///
-/// # 契約
-/// - 拒む: スレッドの状態が無い、番号が範囲の外、または読めなければ `End`
-/// - 後: スレッド `thread` の番号 `index` の値。追加の欄がまだ無ければ 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-pub(super) fn read_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32) -> Result<u32, End> {
-    let (win, env) = ctx.whole();
-    win.read_slot(env, thread, index)
 }
 
 /// スレッドを作り、`start(parameter)` から実行できる状態にする。スレッド ID を返す。実行ファイルに

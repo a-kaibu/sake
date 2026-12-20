@@ -10,8 +10,11 @@ extern crate flux_core;
 /// msvcrt.dll (`guest/crt/msvcrt.c`)。
 pub const MSVCRT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/msvcrt.dll"));
 
+/// kernelbase.dll (`guest/crt/kernelbase.c`): ユーザーモードだけで済む kernel32 の関数。
+pub const KERNELBASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kernelbase.dll"));
+
 /// 読み込める DLL (ファイルの名前は小文字、拡張子つき)。
-pub const RUNTIMES: [(&str, &[u8]); 1] = [("msvcrt.dll", MSVCRT)];
+pub const RUNTIMES: [(&str, &[u8]); 2] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE)];
 
 /// 組み込み DLL と共有できる export 名。実際に PE の export にある名前だけをローダが借りる。
 pub const STATIC_EXPORT_NAMES: [(&str, &[&str]); 1] = [("msvcrt.dll", &["_read"])];

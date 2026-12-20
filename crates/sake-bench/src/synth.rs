@@ -214,7 +214,17 @@ pub const PACKED_BODY: [u8; 28] = [
     0x75, 0xE4, // jnz L
 ];
 
-/// 状態を読むだけの API (GetLastError と GetCurrentThreadId) を `TIMES` 回呼ぶ実行ファイル。
+/// 互換層を通る API (GetVersion と GetACP、翻訳したコードを出て互換層が答える) を `TIMES` 回呼ぶ実行ファイル。
+///
+/// # 契約
+/// - 後: 二つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn gate_loop<const TIMES: u32>() -> Vec<u8> {
+    program_repeated(&[call("GetVersion", &[]), call("GetACP", &[])], &[], times::<TIMES>())
+}
+
+/// 状態を読むだけの API (GetLastError と GetCurrentThreadId、ゲストの中の kernelbase.dll が答える) を `TIMES` 回呼ぶ
+/// 実行ファイル。
 ///
 /// # 契約
 /// - 後: 二つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)

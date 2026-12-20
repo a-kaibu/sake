@@ -21,7 +21,6 @@ pub(super) mod folders;
 pub(super) mod global;
 pub(super) mod heap;
 pub(super) mod interlocked;
-pub(super) mod lasterror;
 pub(super) mod library;
 pub(super) mod lstr;
 pub(super) mod memory;
@@ -38,7 +37,7 @@ pub(super) mod process;
 pub(super) mod profile;
 pub(super) mod seek;
 pub(super) mod semaphore;
-pub(super) mod slots;
+pub(in crate::win) mod slots;
 pub mod sync;
 pub(super) mod thread;
 pub(super) mod threading;
@@ -135,7 +134,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 40] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
     &affinity::APIS,
     &atoms::APIS,
     &clock::APIS,
@@ -156,7 +155,6 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 40] = [
     &global::APIS,
     &heap::APIS,
     &interlocked::APIS,
-    &lasterror::APIS,
     &library::APIS,
     &lstr::APIS,
     &memory::APIS,

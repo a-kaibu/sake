@@ -1,6 +1,6 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	11272838
-alloc_bytes [API]	4459510
+alloc_bytes	11296985
+alloc_bytes [API]	4463078
 alloc_bytes [入口] 呼び出しの復帰	10896
 alloc_bytes [入口] 音の通知	128
 alloc_bytes [参照実行] 冷たい入口	256
@@ -16,10 +16,10 @@ alloc_bytes [段] 生成(最適化の段)	658381
 alloc_bytes [段] 簡約	799405
 alloc_bytes [段] 翻訳(baseline)	2562
 alloc_bytes [段] 読み込み(instantiate)	1198140
-alloc_bytes [段] 起動	1416764
+alloc_bytes [段] 起動	1437343
 alloc_bytes [段] 重複ロードの削減	11415
-allocs	23417
-allocs [API]	1757
+allocs	23480
+allocs [API]	1761
 allocs [入口] 呼び出しの復帰	116
 allocs [入口] 音の通知	2
 allocs [参照実行] 冷たい入口	1
@@ -35,13 +35,13 @@ allocs [段] 生成(最適化の段)	2276
 allocs [段] 簡約	1017
 allocs [段] 翻訳(baseline)	15
 allocs [段] 読み込み(instantiate)	15930
-allocs [段] 起動	333
+allocs [段] 起動	392
 allocs [段] 重複ロードの削減	109
 calls [API]	1402
 calls [kome] advance	1485
 calls [kome] complete	1093
 calls [kome] grant	1484
-calls [kome] poll_effect	3706
+calls [kome] poll_effect	3707
 calls [kome] publish_io	1093
 calls [kome] relinquish	1471
 calls [入口] 呼び出しの復帰	68
@@ -77,9 +77,9 @@ experience.growth.objects	5
 experience.growth.sound_starved	1
 experience.growth.threads	1
 experience.growth.translated	117
-experience.peak.backings	8
+experience.peak.backings	9
 experience.peak.compiled	62858
-experience.peak.guest_bytes	1232896
+experience.peak.guest_bytes	1249280
 experience.peak.handles	4
 experience.peak.interpreted	8273
 experience.peak.objects	8
@@ -117,7 +117,7 @@ host.sound_bytes	400
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	131613923
+instructions	132194371
 jit.calls	3685
 jit.compiled	71889
 jit.deduped	0
@@ -128,5 +128,5 @@ jit.optimized	117
 jit.optimized_steps	71506
 jit.translated	118
 jit.wasm_bytes	133547
-peak_guest_bytes	1232896
+peak_guest_bytes	1249280
 steps	80319

@@ -1,7 +1,7 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	4564051
-alloc_bytes [API]	35345
-alloc_bytes [参照実行] 冷たい入口	1920
+alloc_bytes	4585910
+alloc_bytes [API]	35217
+alloc_bytes [参照実行] 冷たい入口	256
 alloc_bytes [段] Effectの処理	16404
 alloc_bytes [段] つなぎ	48
 alloc_bytes [段] サービス	9440
@@ -11,11 +11,11 @@ alloc_bytes [段] 持ち上げ(SSA)	597200
 alloc_bytes [段] 生成(最適化の段)	309351
 alloc_bytes [段] 簡約	450757
 alloc_bytes [段] 読み込み(instantiate)	471613
-alloc_bytes [段] 起動	1412960
+alloc_bytes [段] 起動	1436611
 alloc_bytes [段] 重複ロードの削減	3803
-allocs	10281
-allocs [API]	1233
-allocs [参照実行] 冷たい入口	5
+allocs	10332
+allocs [API]	1228
+allocs [参照実行] 冷たい入口	1
 allocs [段] Effectの処理	12
 allocs [段] つなぎ	2
 allocs [段] サービス	5
@@ -25,13 +25,13 @@ allocs [段] 持ち上げ(SSA)	483
 allocs [段] 生成(最適化の段)	1001
 allocs [段] 簡約	423
 allocs [段] 読み込み(instantiate)	6268
-allocs [段] 起動	256
+allocs [段] 起動	316
 allocs [段] 重複ロードの削減	34
 calls [API]	1087
 calls [kome] advance	1088
 calls [kome] complete	937
 calls [kome] grant	1087
-calls [kome] poll_effect	2982
+calls [kome] poll_effect	2983
 calls [kome] publish_io	937
 calls [kome] relinquish	1087
 calls [参照実行] 冷たい入口	901
@@ -51,8 +51,8 @@ calls [段] 読み込み(instantiate)	47
 calls [段] 起動	1
 calls [段] 重複ロードの削減	47
 exit	42
-experience.peak.backings	5
-experience.peak.guest_bytes	1085440
+experience.peak.backings	6
+experience.peak.guest_bytes	1101824
 experience.peak.handles	3
 experience.peak.objects	3
 experience.peak.threads	1
@@ -86,7 +86,7 @@ host.sound_bytes	0
 host.submit	0
 host.wall	0
 host.write_bytes	0
-instructions	64209503
+instructions	64502627
 jit.calls	2603
 jit.compiled	50187
 jit.deduped	0
@@ -97,5 +97,5 @@ jit.optimized	47
 jit.optimized_steps	50187
 jit.translated	47
 jit.wasm_bytes	53645
-peak_guest_bytes	1097728
+peak_guest_bytes	1114112
 steps	56997

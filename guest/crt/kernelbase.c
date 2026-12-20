@@ -1,0 +1,246 @@
+/*
+ * sake の kernelbase.dll: Windows (Vista 以降) の ntdll・kernelbase がユーザーモードだけで済ませる kernel32 の
+ * 関数を、ゲストの中で動く C で作る。互換層の境界を出ないので、呼び出しはゲストのコードと同じ速さで済む。
+ * 互換層 (モジュール sake) を呼ぶのは、クリティカルセクションで待つ・起こすときと、TLS の追加の欄を取るとき
+ * だけ。kernel32 の同じ名前の関数は、互換層がここの export に結びつける (crates/sake/src/win/userland.rs)。
+ *
+ * どの関数も Windows 実機と同じ結果になることを、guest/critsec.golden・slots.golden などの行で確かめる
+ * (docs/crt.toml の台帳が、関数ごとに確かめた行を持つ)。
+ *
+ * クリティカルセクションの LockCount は Windows と同じ形: 0 ビット目が 1 なら持ち主が無く、1 ビット目が 1 なら
+ * 起こしたスレッドが無く、残りのビットは待つスレッドの数の 1 の補数を 4 倍した値。一度でもスレッドが待った
+ * セクションは LockSemaphore を -1 にしておく。抜けるときに待つスレッドがあり、起こしたスレッドが無ければ
+ * 一つを起こし、起きたスレッドは待つ数から抜けて入り直す (起こしたスレッドへ所有を渡さない)。
+ */
+
+typedef unsigned int DWORD;
+typedef int BOOL;
+typedef long LONG;
+typedef void *HANDLE;
+typedef void *LPVOID;
+
+#define WINAPI __stdcall
+#define IMPORT __declspec(dllimport)
+#define TRUE 1
+#define FALSE 0
+
+typedef struct {
+    DWORD debug_info;
+    volatile LONG lock_count;
+    DWORD recursion_count;
+    DWORD owning_thread;
+    DWORD lock_semaphore;
+    DWORD spin_count;
+} CRITICAL_SECTION;
+
+/* 互換層の口 (guest/sake.def)。 */
+IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
+IMPORT void WINAPI SectionWait(CRITICAL_SECTION *section);
+IMPORT void WINAPI SectionWake(CRITICAL_SECTION *section);
+IMPORT BOOL WINAPI TlsExpand(DWORD index, LPVOID value);
+
+/* スレッド環境 (TEB) の欄の位置。 */
+#define TEB_PROCESS_ID 0x20u
+#define TEB_THREAD_ID 0x24u
+#define TEB_LAST_ERROR 0x34u
+#define TEB_TLS_SLOTS 0xE10u
+#define TEB_TLS_EXPANSION 0xF94u
+
+/* TLS の番号: スレッド環境に直接置く 64 個と、追加の欄の 1024 個。 */
+#define TLS_DIRECT 64u
+#define TLS_ALL 1088u
+
+#define ERROR_SUCCESS 0u
+/*
+ * EnterCriticalSection・LeaveCriticalSection は値を返さないと書かれるが、Windows では ntdll の
+ * RtlEnterCriticalSection・RtlLeaveCriticalSection へ転送され、EAX に STATUS_SUCCESS (0) が残る。
+ */
+#define STATUS_SUCCESS 0
+#define ERROR_INVALID_PARAMETER 87u
+
+/* LockCount のビット。 */
+#define UNLOCKED 1
+#define NONE_WOKEN 2
+#define WAITER 4
+/* 一度でもスレッドが待ったセクションの LockSemaphore。 */
+#define CONTENDED 0xFFFFFFFFu
+
+/* スレッド環境の `offset` の 4 バイト。 */
+static DWORD teb(DWORD offset) {
+    DWORD value;
+    __asm__ volatile("movl %%fs:(%1), %0" : "=r"(value) : "r"(offset) : "memory");
+    return value;
+}
+
+/* スレッド環境の `offset` の 4 バイトを `value` にする。 */
+static void set_teb(DWORD offset, DWORD value) {
+    __asm__ volatile("movl %1, %%fs:(%0)" : : "r"(offset), "r"(value) : "memory");
+}
+
+/* LockCount が `expected` なら `desired` にする (LOCK CMPXCHG)。変えたか。 */
+static BOOL swap_lock(CRITICAL_SECTION *section, LONG expected, LONG desired) {
+    return __sync_bool_compare_and_swap(&section->lock_count, expected, desired) ? TRUE : FALSE;
+}
+
+/* 持ち主が無ければ入る (持ち主と回数を書く)、自分が持ち主なら回数を足す。入れたか。 */
+static BOOL enter_if_free(CRITICAL_SECTION *section, DWORD me) {
+    for (;;) {
+        LONG old = section->lock_count;
+        if (old & UNLOCKED) {
+            if (swap_lock(section, old, old & ~UNLOCKED)) {
+                section->owning_thread = me;
+                section->recursion_count = 1;
+                return TRUE;
+            }
+            continue;
+        }
+        if (section->owning_thread == me) {
+            section->recursion_count++;
+            return TRUE;
+        }
+        return FALSE;
+    }
+}
+
+/* 入れなかったときの続き: 入れるまで、待つスレッドに数えて待つ。 */
+static void __attribute__((noinline)) enter_slowly(CRITICAL_SECTION *section, DWORD me) {
+    for (;;) {
+        LONG old;
+        if (enter_if_free(section, me)) {
+            return;
+        }
+        old = section->lock_count;
+        if (old & UNLOCKED) {
+            continue;
+        }
+        /* 待つスレッドに数えてから待つ (数える前に抜けたスレッドは、この数を見て起こす)。 */
+        if (!swap_lock(section, old, old - WAITER)) {
+            continue;
+        }
+        section->lock_semaphore = CONTENDED;
+        SectionWait(section);
+        /* 起こされた: 待つ数から抜け、起こしたスレッドの印 (起こした側が 0 にした 1 ビット目) を戻す。 */
+        __sync_fetch_and_add(&section->lock_count, WAITER + NONE_WOKEN);
+    }
+}
+
+/*
+ * 速い道は分岐を一つにする (翻訳したコードではブロックの数が出入りの数になる): LockCount の 0 ビット目が
+ * 1 だったときだけ一致する値 (old | UNLOCKED) と比べて 0 ビット目を落とす。合わなければ遅い道。
+ */
+LONG WINAPI EnterCriticalSection(CRITICAL_SECTION *section) {
+    DWORD me = teb(TEB_THREAD_ID);
+    LONG old = section->lock_count;
+    if (__builtin_expect(swap_lock(section, old | UNLOCKED, old & ~UNLOCKED), 1)) {
+        section->owning_thread = me;
+        section->recursion_count = 1;
+        return STATUS_SUCCESS;
+    }
+    enter_slowly(section, me);
+    return STATUS_SUCCESS;
+}
+
+BOOL WINAPI TryEnterCriticalSection(CRITICAL_SECTION *section) {
+    return enter_if_free(section, teb(TEB_THREAD_ID));
+}
+
+/* 持ち主と回数を外した後の続き: 待つスレッドがあり、起こしたスレッドが無ければ一つ起こす。 */
+static void __attribute__((noinline)) release_slowly(CRITICAL_SECTION *section) {
+    for (;;) {
+        LONG old = section->lock_count;
+        DWORD waiters = (~(DWORD)old) >> 2;
+        BOOL wake = waiters != 0 && (old & NONE_WOKEN) ? TRUE : FALSE;
+        LONG next = (old | UNLOCKED) & ~(wake ? NONE_WOKEN : 0);
+        if (swap_lock(section, old, next)) {
+            if (wake) {
+                SectionWake(section);
+            }
+            return;
+        }
+    }
+}
+
+/* 入り直した分を抜けるか、持っていないスレッドが抜ける。 */
+static void __attribute__((noinline)) leave_slowly(CRITICAL_SECTION *section, DWORD me) {
+    if (section->owning_thread != me) {
+        CrtUnsupported("LeaveCriticalSection", "持っていないスレッドが抜ける");
+        return;
+    }
+    if (--section->recursion_count != 0) {
+        return;
+    }
+    section->owning_thread = 0;
+    release_slowly(section);
+}
+
+/*
+ * 速い道: 自分が一度だけ入っているなら、持ち主と回数を外し、待つスレッドの無い LockCount (-2) を -1 にする。
+ * 待つスレッドがあれば (比べた値が合わなければ) 起こすかを決める続きへ。
+ */
+LONG WINAPI LeaveCriticalSection(CRITICAL_SECTION *section) {
+    DWORD me = teb(TEB_THREAD_ID);
+    DWORD other = (section->owning_thread ^ me) | (section->recursion_count ^ 1u);
+    /* 二つの比べを一つの分岐にしておく (コンパイラが分岐二つに分けない)。 */
+    __asm__("" : "+r"(other));
+    if (__builtin_expect(other != 0, 0)) {
+        leave_slowly(section, me);
+        return STATUS_SUCCESS;
+    }
+    section->recursion_count = 0;
+    section->owning_thread = 0;
+    if (__builtin_expect(!swap_lock(section, ~UNLOCKED, ~0), 0)) {
+        release_slowly(section);
+    }
+    return STATUS_SUCCESS;
+}
+
+DWORD WINAPI GetLastError(void) {
+    return teb(TEB_LAST_ERROR);
+}
+
+void WINAPI SetLastError(DWORD code) {
+    set_teb(TEB_LAST_ERROR, code);
+}
+
+DWORD WINAPI GetCurrentThreadId(void) {
+    return teb(TEB_THREAD_ID);
+}
+
+DWORD WINAPI GetCurrentProcessId(void) {
+    return teb(TEB_PROCESS_ID);
+}
+
+LPVOID WINAPI TlsGetValue(DWORD index) {
+    DWORD value;
+    if (index < TLS_DIRECT) {
+        value = teb(TEB_TLS_SLOTS + index * 4u);
+    } else if (index < TLS_ALL) {
+        const DWORD *expansion = (const DWORD *)teb(TEB_TLS_EXPANSION);
+        /* まだ書いていないスレッドには追加の欄が無く、値は 0。 */
+        value = expansion ? expansion[index - TLS_DIRECT] : 0;
+    } else {
+        set_teb(TEB_LAST_ERROR, ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+    /* 成功でも最後のエラーを 0 にする (0 の値と失敗を見分けるため)。 */
+    set_teb(TEB_LAST_ERROR, ERROR_SUCCESS);
+    return (LPVOID)value;
+}
+
+BOOL WINAPI TlsSetValue(DWORD index, LPVOID value) {
+    if (index < TLS_DIRECT) {
+        set_teb(TEB_TLS_SLOTS + index * 4u, (DWORD)value);
+        return TRUE;
+    }
+    if (index < TLS_ALL) {
+        DWORD *expansion = (DWORD *)teb(TEB_TLS_EXPANSION);
+        if (expansion) {
+            expansion[index - TLS_DIRECT] = (DWORD)value;
+            return TRUE;
+        }
+        /* このスレッドで初めて追加の番号へ書く: 欄を取るのは互換層 (取れなければ FALSE と最後のエラー)。 */
+        return TlsExpand(index, value);
+    }
+    set_teb(TEB_LAST_ERROR, ERROR_INVALID_PARAMETER);
+    return FALSE;
+}

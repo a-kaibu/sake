@@ -80,15 +80,28 @@ pub fn import_library(def: &Path, lib: &Path) -> Result<(), String> {
     run(Command::new(tool("llvm-dlltool")).args(["-m", "i386", "-k", "-d"]).arg(def).arg("-l").arg(lib))
 }
 
-/// 入口 `DllMain`、export を `def` で決める DLL `dll` と、その import ライブラリ `implib` を作る。
+/// DLL の初期化の関数。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DllEntry {
+    /// `DllMain` を置き、読み込みと各スレッドの始まり・終わりで呼ばせる。
+    DllMain,
+    /// 初期化の関数を置かない (入口の RVA が 0 で、読み込み側は何も呼ばない)。
+    Absent,
+}
+
+/// 初期化の関数 `entry`、export を `def` で決める DLL `dll` と、その import ライブラリ `implib` を作る。
 /// `extra` はコマンド行にそのまま足す (基底、転送の export など)。
 ///
 /// # Errors
 ///
 /// lld-link が失敗した。
-pub fn link_dll(objects: &[PathBuf], libs: &[PathBuf], def: &Path, dll: &Path, implib: &Path, extra: &[&str]) -> Result<(), String> {
+pub fn link_dll(objects: &[PathBuf], libs: &[PathBuf], def: &Path, dll: &Path, implib: &Path, entry: DllEntry, extra: &[&str]) -> Result<(), String> {
+    let entry = match entry {
+        DllEntry::DllMain => "/entry:DllMain",
+        DllEntry::Absent => "/noentry",
+    };
     run(Command::new(tool("lld-link"))
-        .args(["/nologo", "/machine:x86", "/dll", "/entry:DllMain", "/nodefaultlib", "/dynamicbase", "/Brepro"])
+        .args(["/nologo", "/machine:x86", "/dll", entry, "/nodefaultlib", "/dynamicbase", "/Brepro"])
         .arg(format!("/def:{}", def.display()))
         .arg(format!("/out:{}", dll.display()))
         .arg(format!("/implib:{}", implib.display()))

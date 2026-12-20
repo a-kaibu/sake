@@ -1,40 +1,40 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	8701255
-alloc_bytes [API]	5549682
+alloc_bytes	8872506
+alloc_bytes [API]	5602498
 alloc_bytes [段] Effectの処理	7801
 alloc_bytes [段] I/Oの終端	582
 alloc_bytes [段] サービス	8896
-alloc_bytes [段] 実行	2992
+alloc_bytes [段] 実行	2528
 alloc_bytes [段] 待ち	544
-alloc_bytes [段] 起動	2333900
-allocs	547
-allocs [API]	237
+alloc_bytes [段] 起動	2452799
+allocs	610
+allocs [API]	241
 allocs [段] Effectの処理	16
 allocs [段] I/Oの終端	4
 allocs [段] サービス	4
-allocs [段] 実行	6
+allocs [段] 実行	5
 allocs [段] 待ち	1
-allocs [段] 起動	226
-calls [API]	186
-calls [kome] advance	198
+allocs [段] 起動	286
+calls [API]	182
+calls [kome] advance	194
 calls [kome] complete	160
-calls [kome] grant	197
-calls [kome] poll_effect	542
+calls [kome] grant	193
+calls [kome] poll_effect	539
 calls [kome] publish_io	160
-calls [kome] relinquish	196
+calls [kome] relinquish	192
 calls [入口] スレッドの復帰	1
-calls [段] Effectの処理	203
-calls [段] I/Oの終端	202
-calls [段] サービス	187
-calls [段] 入力	202
-calls [段] 出力	400
-calls [段] 実行	196
+calls [段] Effectの処理	199
+calls [段] I/Oの終端	198
+calls [段] サービス	183
+calls [段] 入力	198
+calls [段] 出力	392
+calls [段] 実行	192
 calls [段] 待ち	1
 calls [段] 後始末	1
 calls [段] 起動	1
 exit	42
-experience.peak.backings	5
-experience.peak.guest_bytes	1081344
+experience.peak.backings	6
+experience.peak.guest_bytes	1097728
 experience.peak.handles	3
 experience.peak.objects	3
 experience.peak.threads	1
@@ -48,15 +48,15 @@ host.console_bytes	1018
 host.finished_bytes	38
 host.frame	0
 host.frame_bytes	0
-host.halted	197
-host.input	202
+host.halted	193
+host.input	198
 host.list	0
 host.next_input	1
 host.next_ready	1
-host.now	206
+host.now	202
 host.open	4
-host.poll	209
-host.ran	196
+host.poll	205
+host.ran	192
 host.read_bytes	8698
 host.sleep	1
 host.sound	0
@@ -64,6 +64,6 @@ host.sound_bytes	0
 host.submit	7
 host.wall	0
 host.write_bytes	20
-instructions	1328481067
-peak_guest_bytes	2199552
-steps	992726
+instructions	1354458738
+peak_guest_bytes	2215936
+steps	992740

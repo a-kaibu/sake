@@ -419,7 +419,7 @@ sake::cp932 cp932::decoding_agrees_with_whatwg_except_for_the_replacement
 sake::cp932 cp932::encoding_agrees_with_whatwg_except_for_the_known_points
 sake::cp932 cp932::every_strict_encoding_decodes_back
 sake::critsec critsec::a_single_thread_matches_the_model
-sake::critsec critsec::an_uninitialized_section_is_unsupported
+sake::critsec critsec::an_uninitialized_section_is_unsupported_or_busy
 sake::critsec critsec::any_working_host_matches_windows
 sake::ddraw ddraw::fills_change_only_the_rectangle
 sake::ddraw ddraw::high_bits_are_found_only_in_the_rectangle

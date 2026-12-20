@@ -1,52 +1,52 @@
 # 数	値 (sake bench --update が書く。docs/perf.md)
-alloc_bytes	9427143
-alloc_bytes [API]	2367090
+alloc_bytes	9527261
+alloc_bytes [API]	2370754
 alloc_bytes [段] Effectの処理	4217
 alloc_bytes [段] I/Oの終端	582
 alloc_bytes [段] つなぎ	48
-alloc_bytes [段] サービス	1728
-alloc_bytes [段] 初回呼び出し	600675
-alloc_bytes [段] 実行	68570
-alloc_bytes [段] 待ち	7712
-alloc_bytes [段] 翻訳(baseline)	933830
-alloc_bytes [段] 読み込み(instantiate)	3080167
-alloc_bytes [段] 起動	1412300
-allocs	40303
-allocs [API]	235
+alloc_bytes [段] サービス	8896
+alloc_bytes [段] 初回呼び出し	607627
+alloc_bytes [段] 実行	71626
+alloc_bytes [段] 待ち	544
+alloc_bytes [段] 翻訳(baseline)	946606
+alloc_bytes [段] 読み込み(instantiate)	3134050
+alloc_bytes [段] 起動	1432895
+allocs	41096
+allocs [API]	239
 allocs [段] Effectの処理	15
 allocs [段] I/Oの終端	4
 allocs [段] つなぎ	2
-allocs [段] サービス	3
-allocs [段] 初回呼び出し	184
-allocs [段] 実行	261
-allocs [段] 待ち	2
-allocs [段] 翻訳(baseline)	2407
-allocs [段] 読み込み(instantiate)	36729
-allocs [段] 起動	223
-calls [API]	186
-calls [kome] advance	198
+allocs [段] サービス	4
+allocs [段] 初回呼び出し	185
+allocs [段] 実行	265
+allocs [段] 待ち	1
+allocs [段] 翻訳(baseline)	2447
+allocs [段] 読み込み(instantiate)	37415
+allocs [段] 起動	282
+calls [API]	182
+calls [kome] advance	194
 calls [kome] complete	160
-calls [kome] grant	197
-calls [kome] poll_effect	542
+calls [kome] grant	193
+calls [kome] poll_effect	539
 calls [kome] publish_io	160
-calls [kome] relinquish	196
+calls [kome] relinquish	192
 calls [入口] スレッドの復帰	1
-calls [段] Effectの処理	203
-calls [段] I/Oの終端	202
-calls [段] つなぎ	502
-calls [段] サービス	187
-calls [段] 入力	202
-calls [段] 出力	400
-calls [段] 初回呼び出し	107
-calls [段] 実行	196
+calls [段] Effectの処理	199
+calls [段] I/Oの終端	198
+calls [段] つなぎ	506
+calls [段] サービス	183
+calls [段] 入力	198
+calls [段] 出力	392
+calls [段] 初回呼び出し	109
+calls [段] 実行	192
 calls [段] 待ち	1
 calls [段] 後始末	1
-calls [段] 翻訳(baseline)	107
-calls [段] 読み込み(instantiate)	107
+calls [段] 翻訳(baseline)	109
+calls [段] 読み込み(instantiate)	109
 calls [段] 起動	1
 exit	42
-experience.peak.backings	5
-experience.peak.guest_bytes	1081344
+experience.peak.backings	6
+experience.peak.guest_bytes	1097728
 experience.peak.handles	3
 experience.peak.objects	3
 experience.peak.threads	1
@@ -64,15 +64,15 @@ host.console_bytes	1018
 host.finished_bytes	38
 host.frame	0
 host.frame_bytes	0
-host.halted	197
-host.input	202
+host.halted	193
+host.input	198
 host.list	0
 host.next_input	1
 host.next_ready	1
-host.now	206
+host.now	202
 host.open	4
-host.poll	209
-host.ran	196
+host.poll	205
+host.ran	192
 host.read_bytes	8698
 host.sleep	1
 host.sound	0
@@ -80,16 +80,16 @@ host.sound_bytes	0
 host.submit	7
 host.wall	0
 host.write_bytes	20
-instructions	729858574
-jit.calls	502
-jit.compiled	992726
+instructions	731061821
+jit.calls	506
+jit.compiled	992740
 jit.deduped	0
 jit.flushes	0
 jit.interpreted	0
 jit.invalidated	0
 jit.optimized	0
 jit.optimized_steps	0
-jit.translated	107
-jit.wasm_bytes	178086
-peak_guest_bytes	2199552
-steps	992726
+jit.translated	109
+jit.wasm_bytes	180763
+peak_guest_bytes	2215936
+steps	992740

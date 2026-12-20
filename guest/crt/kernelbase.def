@@ -1,0 +1,11 @@
+LIBRARY kernelbase.dll
+EXPORTS
+EnterCriticalSection
+TryEnterCriticalSection
+LeaveCriticalSection
+GetLastError
+SetLastError
+GetCurrentThreadId
+GetCurrentProcessId
+TlsGetValue
+TlsSetValue

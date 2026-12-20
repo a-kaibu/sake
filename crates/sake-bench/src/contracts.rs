@@ -212,18 +212,21 @@ const TRANSLATION: [&str; 9] = ["jit.translated", "jit.invalidated", "jit.flushe
 const RESOURCES: [&str; 6] = ["experience.peak.handles", "experience.peak.objects", "experience.peak.timers", "experience.peak.ios", "experience.peak.backings", "experience.peak.guest_bytes"];
 
 /// 繰り返しの組 (一回と二回)。
-const LOOPS: [(&str, &str); 4] = [
+const LOOPS: [(&str, &str); 5] = [
     ("apiloop.1x.optimizing", "apiloop.2x.optimizing"),
+    ("gateloop.1x.optimizing", "gateloop.2x.optimizing"),
     ("sectionloop.1x.optimizing", "sectionloop.2x.optimizing"),
     ("allocloop.1x.optimizing", "allocloop.2x.optimizing"),
     ("writeloop.1x.optimizing", "writeloop.2x.optimizing"),
 ];
 
-/// API の一回の呼び出しにかけてよいホストの CPU の命令の数の上限 (翻訳したコードから出て、答えを書き、
-/// 戻るまで)。状態を読むだけの API と、競合しないクリティカルセクションの出入り。
-pub const API_CALL_INSTRUCTIONS: [(&str, &str, i128); 2] = [
-    ("apiloop.1x.optimizing", "apiloop.2x.optimizing", 8_000),
-    ("sectionloop.1x.optimizing", "sectionloop.2x.optimizing", 8_600),
+/// API の一回の呼び出しにかけてよいホストの CPU の命令の数の上限。互換層を通る API (翻訳したコードから出て、
+/// 答えを書き、戻るまで) と、ゲストの中の kernelbase.dll が答える API (状態を読むだけの API と、競合しない
+/// クリティカルセクションの出入り。翻訳したコードの中で済む)。
+pub const API_CALL_INSTRUCTIONS: [(&str, &str, i128); 3] = [
+    ("gateloop.1x.optimizing", "gateloop.2x.optimizing", 8_000),
+    ("apiloop.1x.optimizing", "apiloop.2x.optimizing", 3_000),
+    ("sectionloop.1x.optimizing", "sectionloop.2x.optimizing", 6_000),
 ];
 
 /// 繰り返しの一回の中の API の呼び出しの数 (どちらの繰り返しも二つ)。
@@ -254,7 +257,7 @@ pub const CONTRACTS: [Contract; 9] = [
         rule: "no-leak",
         case: "api-loops",
         about: "API の繰り返し (状態を読む・クリティカルセクションに入って出る・頁の確保と解放・ファイルを作って書いて閉じる) を倍にしても、ハンドル・オブジェクト・タイマ・入出力・実体・ゲストのメモリの量の最大は増えない",
-        scenarios: &["apiloop.1x.optimizing", "apiloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing", "allocloop.1x.optimizing", "allocloop.2x.optimizing", "writeloop.1x.optimizing", "writeloop.2x.optimizing"],
+        scenarios: &["apiloop.1x.optimizing", "apiloop.2x.optimizing", "gateloop.1x.optimizing", "gateloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing", "allocloop.1x.optimizing", "allocloop.2x.optimizing", "writeloop.1x.optimizing", "writeloop.2x.optimizing"],
         check: |table| LOOPS.iter().flat_map(|(once, twice)| unchanged(table, once, twice, &RESOURCES).into_iter().map(move |check| Check { name: format!("{once}: {}", check.name), ..check })).collect(),
         breaks: &[|table| nudge(table, "writeloop.2x.optimizing", "experience.peak.handles", 64), |table| nudge(table, "allocloop.2x.optimizing", "experience.peak.guest_bytes", 4096)],
     },
@@ -289,10 +292,10 @@ pub const CONTRACTS: [Contract; 9] = [
     Contract {
         rule: "api-cost",
         case: "api-calls",
-        about: "状態を読むだけの API と競合しないクリティカルセクションの出入りは、一回の呼び出しをホストの命令の上限 (API_CALL_INSTRUCTIONS) 以内で済ませる",
-        scenarios: &["apiloop.1x.optimizing", "apiloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing"],
+        about: "互換層を通る API、状態を読むだけの API、競合しないクリティカルセクションの出入りは、一回の呼び出しをホストの命令の上限 (API_CALL_INSTRUCTIONS) 以内で済ませる",
+        scenarios: &["gateloop.1x.optimizing", "gateloop.2x.optimizing", "apiloop.1x.optimizing", "apiloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing"],
         check: |table| API_CALL_INSTRUCTIONS.iter().map(|&(once, twice, limit)| Check { name: format!("{once}: 一回の呼び出しのホストの命令"), observed: per_call(table, once, twice), expect: Expect::AtMost(limit) }).collect(),
-        breaks: &[|table| nudge(table, "apiloop.2x.optimizing", crate::table::INSTRUCTIONS, 1_100_000), |table| nudge(table, "sectionloop.2x.optimizing", crate::table::INSTRUCTIONS, 1_200_000)],
+        breaks: &[|table| nudge(table, "gateloop.2x.optimizing", crate::table::INSTRUCTIONS, 1_100_000), |table| nudge(table, "apiloop.2x.optimizing", crate::table::INSTRUCTIONS, 400_000), |table| nudge(table, "sectionloop.2x.optimizing", crate::table::INSTRUCTIONS, 800_000)],
     },
     Contract {
         rule: "retranslate-only-when-needed",
