@@ -190,12 +190,20 @@ pub(super) fn case(seed: u64, count: usize, rewrite: bool) -> Case {
 /// 特別な浮動小数点の値・MXCSR の隠しと丸め・揃っていない番地・頁とメモリの終わりを跨ぐアクセスを含む。最後は
 /// 先頭へ戻る分岐 (同じ命令を何周もして、最適化の段の周の繰り返しを通る)。
 pub(super) fn sse_case(seed: u64, count: usize) -> Case {
+    looping_case(seed, count, sake_harness::sse_program, sake_harness::sse_entry)
+}
+
+/// 種 `seed` の、`count` 個の x87 の命令の列 (先頭へ戻って何周もする) の場合 ([`sake_harness::x87_program`]・[`sake_harness::x87_entry`])。
+pub(super) fn x87_case(seed: u64, count: usize) -> Case {
+    looping_case(seed, count, sake_harness::x87_program, sake_harness::x87_entry)
+}
+
+/// 種 `seed` で `program` の `count` 個の命令の列に先頭へ戻る分岐を足し、`entry` の入口の状態にした場合。
+fn looping_case(seed: u64, count: usize, program: fn(&mut Rng, usize) -> Vec<u8>, entry: fn(&mut Rng, &mut sake_harness::Ram, &[u8]) -> sake_cpu::Cpu) -> Case {
     let mut rng = Rng::new(seed);
     let mut ram = Ram::new(false);
-    let mut code = sake_harness::sse_program(&mut rng, count);
-    let back = i8::try_from(code.len().checked_add(2).unwrap()).map_or(0xFE, |len| len.wrapping_neg().to_le_bytes()[0]);
-    code.extend([0xEB, back]);
-    let cpu = sake_harness::sse_entry(&mut rng, &mut ram, &code);
+    let code = sake_harness::looping(program(&mut rng, count));
+    let cpu = entry(&mut rng, &mut ram, &code);
     let first = sake_cpu::decode::decode(&code, CODE).map(|inst| inst.op).unwrap();
     Case { ram, cpu, gate: None, budget: rng.below(200).checked_add(1).unwrap(), first }
 }

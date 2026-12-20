@@ -74,6 +74,12 @@ pub const FIXTURES: &[Fixture] = &[
         insts: 8,
     },
     Fixture { name: "sse-packed", about: "movaps xmm0, xmm3; divps xmm0, xmm2; mulps xmm0, xmm2; addps xmm0, xmm2; addps xmm1, xmm0; movups [esp-32], xmm1; movups xmm1, [esp-32]; dec ecx; jnz 先頭: SSE のパックの浮動小数点のループ", code: &crate::synth::PACKED_BODY, insts: 9 },
+    Fixture {
+        name: "x87-loop",
+        about: "mov [esp-8], ecx; fild dword [esp-8]; fmul st0, st0; fdiv st0, st2; faddp st1, st0; fst qword [esp-16]; fld qword [esp-16]; fstp st0; dec ecx; jnz 先頭: x87 の浮動小数点のループ",
+        code: &[0x89, 0x4C, 0x24, 0xF8, 0xDB, 0x44, 0x24, 0xF8, 0xD8, 0xC8, 0xD8, 0xF2, 0xDE, 0xC1, 0xDD, 0x54, 0x24, 0xF0, 0xDD, 0x44, 0x24, 0xF0, 0xDD, 0xD8, 0x49, 0x75, 0xE5],
+        insts: 10,
+    },
     Fixture { name: "sse-move", about: "movaps xmm0, [esi]; xorps xmm1, xmm1; movdqu [edi], xmm0; movd eax, xmm2; jmp: 128 ビットの読み書きとビットの演算", code: &[0x0F, 0x28, 0x06, 0x0F, 0x57, 0xC9, 0xF3, 0x0F, 0x7F, 0x07, 0x66, 0x0F, 0x7E, 0xD0, 0xEB, 0x10], insts: 5 },
 ];
 

@@ -40,6 +40,7 @@ crates/sake-wasm/src/abi.rs	Import::index
 crates/sake-wasm/src/abi.rs	Span::overlaps
 crates/sake-wasm/src/abi.rs	Stored::number
 crates/sake-wasm/src/abi.rs	Stored::of
+crates/sake-wasm/src/abi.rs	Sync::of
 crates/sake-wasm/src/abi.rs	Watch::new
 crates/sake-wasm/src/abi.rs	cond_code
 crates/sake-wasm/src/abi.rs	cond_from
@@ -52,6 +53,7 @@ crates/sake-wasm/src/abi.rs	encode_simd
 crates/sake-wasm/src/abi.rs	fills
 crates/sake-wasm/src/abi.rs	flags
 crates/sake-wasm/src/abi.rs	link_slot
+crates/sake-wasm/src/abi.rs	long_at
 crates/sake-wasm/src/abi.rs	muldiv_code
 crates/sake-wasm/src/abi.rs	muldiv_from
 crates/sake-wasm/src/abi.rs	shift_code
@@ -60,6 +62,7 @@ crates/sake-wasm/src/abi.rs	trap_code
 crates/sake-wasm/src/abi.rs	trap_from
 crates/sake-wasm/src/abi.rs	width_code
 crates/sake-wasm/src/abi.rs	width_from
+crates/sake-wasm/src/abi.rs	word_at
 crates/sake-wasm/src/abi.rs	xmm_lane
 crates/sake-wasm/src/fast.rs	Access::bytes
 crates/sake-wasm/src/fast.rs	Access::tag
@@ -1708,6 +1711,7 @@ crates/sake-ssa/src/build.rs	Builder::bit
 crates/sake-ssa/src/build.rs	Builder::bit_field
 crates/sake-ssa/src/build.rs	Builder::c
 crates/sake-ssa/src/build.rs	Builder::compose
+crates/sake-ssa/src/build.rs	Builder::effect
 crates/sake-ssa/src/build.rs	Builder::flag
 crates/sake-ssa/src/build.rs	Builder::flag_clear
 crates/sake-ssa/src/build.rs	Builder::place
@@ -1724,6 +1728,10 @@ crates/sake-ssa/src/eval.rs	bytes
 crates/sake-ssa/src/eval.rs	overlaps
 crates/sake-ssa/src/eval.rs	perform
 crates/sake-ssa/src/eval.rs	quad
+crates/sake-ssa/src/eval/x87.rs	<Operand<'_,B> as Bus>::fetch
+crates/sake-ssa/src/eval/x87.rs	<Operand<'_,B> as Bus>::load
+crates/sake-ssa/src/eval/x87.rs	<Operand<'_,B> as Bus>::store
+crates/sake-ssa/src/eval/x87.rs	compute
 crates/sake-ssa/src/ir.rs	Bin::apply
 crates/sake-ssa/src/ir.rs	Block::checked_times
 crates/sake-ssa/src/ir.rs	Block::effects_and_states_ok
@@ -1740,6 +1748,9 @@ crates/sake-ssa/src/ir.rs	bit
 crates/sake-ssa/src/ir/sse.rs	Chunk::lanes
 crates/sake-ssa/src/ir/sse.rs	Span::bytes
 crates/sake-ssa/src/ir/sse.rs	Span::lanes
+crates/sake-ssa/src/ir/x87.rs	X87Step::stored_bits
+crates/sake-ssa/src/ir/x87.rs	X87Step::values
+crates/sake-ssa/src/ir/x87.rs	st
 crates/sake-ssa/src/lift.rs	Exec<'_>::status
 crates/sake-ssa/src/lift.rs	Lifter::instruction
 crates/sake-ssa/src/lift.rs	lift
@@ -1752,6 +1763,7 @@ crates/sake-ssa/src/lift/sse.rs	Exec<'_>::scalar_operand
 crates/sake-ssa/src/lift/sse.rs	Exec<'_>::xmm_load
 crates/sake-ssa/src/lift/sse.rs	Exec<'_>::xmm_write
 crates/sake-ssa/src/lift/sse.rs	lanes_of
+crates/sake-ssa/src/lift/x87.rs	Exec<'_>::x87
 crates/sake-ssa/src/simplify.rs	<Mix as Hasher>::finish
 crates/sake-ssa/src/simplify.rs	<Mix as Hasher>::write
 crates/sake-ssa/src/simplify.rs	<Mix as Hasher>::write_isize
@@ -1783,9 +1795,13 @@ crates/sake-ssa/src/smt/integer.rs	wide
 crates/sake-ssa/src/smt/outcome.rs	Pending<'_>::emit_until
 crates/sake-ssa/src/smt/outcome.rs	access_code
 crates/sake-ssa/src/smt/outcome.rs	float_code
+crates/sake-ssa/src/smt/outcome.rs	float_definitions
 crates/sake-ssa/src/smt/outcome.rs	succeeds
 crates/sake-ssa/src/smt/outcome.rs	trap_number
 crates/sake-ssa/src/smt/outcome.rs	xmm_index
+crates/sake-wasm/src/abi/x87.rs	decode_x87
+crates/sake-wasm/src/abi/x87.rs	encode_x87
+crates/sake-wasm/src/abi/x87.rs	x87_at
 crates/sake-wasm/src/adapter.rs	answer
 crates/sake-wasm/src/adapter.rs	arith_function
 crates/sake-wasm/src/adapter.rs	f
@@ -1929,6 +1945,7 @@ crates/sake-wasm/src/tier.rs	prepare_with
 crates/sake-wasm/src/tier.rs	reach
 crates/sake-wasm/src/tier/effect.rs	Tier<'_>::block_transfer
 crates/sake-wasm/src/tier/effect.rs	Tier<'_>::effect
+crates/sake-wasm/src/tier/effect.rs	Tier<'_>::transfer_with
 crates/sake-wasm/src/tier/effect.rs	Tier<'_>::yielded
 crates/sake-wasm/src/tier/effect/float.rs	Tier<'_>::convert_int
 crates/sake-wasm/src/tier/effect/float.rs	Tier<'_>::direct
@@ -1951,9 +1968,43 @@ crates/sake-wasm/src/tier/effect/packed.rs	Tier<'_>::packed
 crates/sake-wasm/src/tier/effect/packed.rs	Tier<'_>::vector_of
 crates/sake-wasm/src/tier/effect/packed.rs	splat32
 crates/sake-wasm/src/tier/effect/packed.rs	splat64
+crates/sake-wasm/src/tier/effect/x87.rs	Tier<'_>::x87
+crates/sake-wasm/src/tier/effect/x87.rs	Tier<'_>::x87_fresh
+crates/sake-wasm/src/tier/effect/x87.rs	Tier<'_>::x87_mode
+crates/sake-wasm/src/tier/effect/x87.rs	Tier<'_>::x87_rc
+crates/sake-wasm/src/tier/effect/x87.rs	Tier<'_>::x87_rounded
+crates/sake-wasm/src/tier/effect/x87.rs	Tier<'_>::x87_st
+crates/sake-wasm/src/tier/effect/x87.rs	Tier<'_>::x87_store
+crates/sake-wasm/src/tier/effect/x87.rs	Tier<'_>::x87_stored
+crates/sake-wasm/src/tier/effect/x87.rs	ordered
+crates/sake-wasm/src/tier/effect/x87/calc.rs	Tier<'_>::x87_arith
+crates/sake-wasm/src/tier/effect/x87/calc.rs	Tier<'_>::x87_compare
+crates/sake-wasm/src/tier/effect/x87/calc.rs	Tier<'_>::x87_condition
+crates/sake-wasm/src/tier/effect/x87/calc.rs	Tier<'_>::x87_guard
+crates/sake-wasm/src/tier/effect/x87/calc.rs	Tier<'_>::x87_is_zero
+crates/sake-wasm/src/tier/effect/x87/calc.rs	Tier<'_>::x87_load_control
+crates/sake-wasm/src/tier/effect/x87/calc.rs	Tier<'_>::x87_memory
+crates/sake-wasm/src/tier/effect/x87/calc.rs	Tier<'_>::x87_status_word
+crates/sake-wasm/src/tier/effect/x87/calc.rs	Tier<'_>::x87_unary
 crates/sake-wasm/src/tier/entry.rs	Tier<'_>::entry_reads
+crates/sake-wasm/src/tier/layout.rs	Layout::new
 crates/sake-wasm/src/tier/lazy.rs	Tier<'_>::materialize_entry
 crates/sake-wasm/src/tier/round.rs	Tier<'_>::again
+crates/sake-wasm/src/tier/x87.rs	Track::read
+crates/sake-wasm/src/tier/x87.rs	Track::set
+crates/sake-wasm/src/tier/x87.rs	Track::slot
+crates/sake-wasm/src/tier/x87.rs	bit
+crates/sake-wasm/src/tier/x87.rs	fresh
+crates/sake-wasm/src/tier/x87.rs	memory
+crates/sake-wasm/src/tier/x87/flush.rs	Locals::new
+crates/sake-wasm/src/tier/x87/flush.rs	Locals::reals
+crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_enter
+crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_load_slot
+crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_nonzero
+crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_reg_at
+crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_rotated
+crates/sake-wasm/src/tier/x87/flush.rs	Tier<'_>::x87_store_slot
+crates/sake-wasm/src/tier/x87/flush.rs	state
 crates/sake-wasm/src/tier/xmm.rs	Tier<'_>::half_local
 crates/sake-wasm/src/tier/xmm.rs	Tier<'_>::halves_used
 crates/sake-wasm/src/tier/xmm.rs	Tier<'_>::merge_lane

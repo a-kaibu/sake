@@ -68,7 +68,7 @@ mod compat {
             (document(&target, &[&format!("{FULL}reason = \"again\"\n")]), "同じキーが二つある"),
             (document(&target, &[&FULL.replace("reason = \"r\"", "reason = \"  \"")]), "空の値"),
             (document(&target, &[FULL, FULL]), "同じ設定の回避策が二つある"),
-            (document(&format!("title = \"t\"\nsha256 = \"{}\"", SHA.to_uppercase()), &[]), "sha256 が小文字の 16 進 64 桁でない"),
+            (document(&format!("title = \"t\"\nsha256 = \"{}\"", SHA.to_ascii_uppercase()), &[]), "sha256 が小文字の 16 進 64 桁でない"),
             (document("title = \"t\"", &[]), "[target] に title と sha256 が要る"),
             (format!("[[workaround]]\n{FULL}"), "[target] より前の回避策"),
         ];

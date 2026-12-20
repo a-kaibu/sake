@@ -222,7 +222,7 @@ pub struct Translator<E, M> {
     heads: Option<Heads>,
     /// どの命令をどの段が実行したかの記録 (取らなければ `None`)。
     coverage: Option<Coverage>,
-    /// 呼び出しの前後に写す状態の範囲。XMM を触るブロックを一度でも読み込んだら [`crate::abi::Sync::Simd`] のまま
+    /// 呼び出しの前後に写す状態の範囲。ブロックの要る範囲 ([`crate::abi::Sync::of`]) を一度でも読み込んだら、その部分を写したまま
     /// (つないだブロックから一度の呼び出しの中で移るので、ブロックごとには選べない)。
     sync: crate::abi::Sync,
 }
@@ -234,7 +234,7 @@ impl<E, M> Translator<E, M> {
     /// - 後: 実行器 `engine` で、段の選び方 `profile` と上限 `limits` の、何も置いていない統括 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
         let stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
-        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain::new(), hand: 0, cold: BTreeMap::new(), warm: BTreeSet::new(), stats, heads: None, coverage: None, sync: crate::abi::Sync::Integer }
+        Translator { engine, profile, limits, blocks: BTreeMap::new(), bytes: 0, space: None, chain: Chain::new(), hand: 0, cold: BTreeMap::new(), warm: BTreeSet::new(), stats, heads: None, coverage: None, sync: crate::abi::Sync::INTEGER }
     }
 
     /// 段の選び方と上限 (記録が実行器の識別として持つ)。

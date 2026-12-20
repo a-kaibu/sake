@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const STATE_LEN = 272;
+const STATE_LEN = 440;
 const SCRATCH = 64;
 const RUNNING = 96;
 const LINK_SLOTS = 4096;
@@ -51,8 +51,8 @@ function storageError(error) {
   return KNOWN_ERRORS[error?.code] ?? FAILED;
 }
 
-// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前。
-function find(dir, name) {
+// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前。`fold` は名前を畳む関数 (Sake#fold)。
+function find(dir, name, fold) {
   const exact = path.join(dir, name);
   try {
     fs.lstatSync(exact);
@@ -60,20 +60,11 @@ function find(dir, name) {
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
-  const wanted = foldName(name);
+  const wanted = fold(name);
   for (const entry of fs.readdirSync(dir)) {
-    if (foldName(entry) === wanted) return path.join(dir, entry);
+    if (fold(entry) === wanted) return path.join(dir, entry);
   }
   return null;
-}
-
-// 名前の大文字と小文字の違いを除いた形 (crates/sake/src/host/mod.rs の fold_name と同じ): 各々の文字を、
-// 小文字が一文字ならその小文字にする。
-function foldName(name) {
-  return Array.from(name, (c) => {
-    const lower = c.toLowerCase();
-    return Array.from(lower).length === 1 ? lower : c;
-  }).join("");
 }
 
 // ブロックの module のバイト列を違える通し番号。プロセスの全ての Sake で一つ (Sake ごとに数え直すと、作り直した Sake が前の
@@ -173,6 +164,14 @@ export class Sake {
     const instantiated = process.hrtime.bigint();
     this.exports = instance.exports;
     this.memory = instance.exports.memory;
+    // 名前の大文字と小文字の違いを除いた形 (crates/sake/src/host/mod.rs の fold_name と同じ): UTF-16 の各単位を
+    // Windows 実機の大文字の表 (sake_fold_unit) で写す。
+    const foldUnit = instance.exports.sake_fold_unit;
+    this.fold = (name) => {
+      let folded = "";
+      for (let at = 0; at < name.length; at++) folded += String.fromCharCode(foldUnit(name.charCodeAt(at)));
+      return folded;
+    };
     this.blockImports = this.makeBlockImports();
     const ready = process.hrtime.bigint();
     this.loadNanos = ready - started;
@@ -362,11 +361,11 @@ export class Sake {
       if (last === undefined || last === "") return IS_DIRECTORY;
       let dir = this.root;
       for (const part of parts) {
-        const found = find(dir, part);
+        const found = find(dir, part, this.fold);
         if (found === null || !fs.statSync(found).isDirectory()) return PATH_NOT_FOUND;
         dir = found;
       }
-      const found = find(dir, last);
+      const found = find(dir, last, this.fold);
       const existed = found !== null;
       const target = found ?? path.join(dir, last);
       if (existed && fs.statSync(target).isDirectory()) return IS_DIRECTORY;
@@ -398,11 +397,11 @@ export class Sake {
       if (last === undefined || last === "") return ACCESS_DENIED;
       let dir = this.root;
       for (const part of parts) {
-        const found = find(dir, part);
+        const found = find(dir, part, this.fold);
         if (found === null || !fs.statSync(found).isDirectory()) return PATH_NOT_FOUND;
         dir = found;
       }
-      const found = find(dir, last);
+      const found = find(dir, last, this.fold);
       if (change === 0) {
         if (found !== null) return ALREADY_EXISTS;
         fs.mkdirSync(path.join(dir, last));
@@ -429,7 +428,7 @@ export class Sake {
     try {
       let dir = this.root;
       for (const [at, part] of parts.entries()) {
-        const found = find(dir, part);
+        const found = find(dir, part, this.fold);
         if (found === null) return -BigInt(at === parts.length - 1 ? NOT_FOUND : PATH_NOT_FOUND);
         if (!fs.statSync(found).isDirectory()) return -BigInt(at === parts.length - 1 ? NOT_DIRECTORY : PATH_NOT_FOUND);
         dir = found;
