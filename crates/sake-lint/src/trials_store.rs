@@ -7,6 +7,10 @@
 //!   scripts/ci/trial_store.py の `pull` だけ。
 //! - 置き場へ置く scripts/ci/trials-store.sh は sake の出力を `| head` で途中で閉じない (書く側が失敗し、
 //!   pipefail で仕事が落ちる。PR #108 の最初の trials-store)。
+//! - trials.sh は体験版のディレクトリ (`$dir`) の中へ書かない (ゲストがファイルの一覧で見て実行が変わり、手元と
+//!   CI で数が違った。PR #108 の .layer)。
+//! - 継続ベンチは取った体験版のまっさらな写しで動かす (`fresh`。ゲームは自分のディレクトリへセーブなどを書くので、
+//!   前の実行の書いたものが残ると数が変わる)。
 //! - 継続ベンチは仮想の時計で動かす (`--virtual-clock`。実時間に頼ると数が揺れて基準と照らせない)。
 //!
 //! 意味は scripts/ci/test_trial_store.py (層の固め方・ダイジェストの照らし方) と
@@ -23,6 +27,10 @@ const BENCH: &str = "docs/trial-bench/";
 const SCRIPT: &str = "scripts/ci/trials.sh";
 /// 置き場から取る手順。
 const PULL: &str = "scripts/ci/trial_store.py pull";
+/// 継続ベンチをまっさらな写しで動かす行。
+const FRESH: &str = "path=\"$(fresh \"$sha\" bench \"$exe\")\"";
+/// 体験版のディレクトリの中へ書く印。
+const INTO_GAME: &str = "> \"$dir/";
 /// 置き場へ置く台本。
 const STORE: &str = "scripts/ci/trials-store.sh";
 /// 出力を途中で閉じる管 (書く側が失敗して止まる)。
@@ -70,6 +78,9 @@ pub fn trials_store(repo: &Repo, report: &mut Report) {
         if line.trim_start().starts_with('#') {
             continue;
         }
+        if line.contains(INTO_GAME) {
+            report.add(SCRIPT, line_no, "体験版のディレクトリの中へ書いている (ゲストが見て実行が変わる)。ディレクトリの外に置く");
+        }
         if let Some(needle) = OUTSIDE.iter().find(|needle| line.contains(*needle)) {
             report.add(SCRIPT, line_no, format!("CI が外から体験版を取っている ({needle})。置き場の層を {PULL} で取る"));
         }
@@ -79,7 +90,7 @@ pub fn trials_store(repo: &Repo, report: &mut Report) {
             report.add(STORE, line_no, "出力を | head で途中で閉じている (書く側が失敗する)。全て読んでから 1 行目を取る");
         }
     }
-    for (needle, why) in [(PULL, "置き場の層を取っていない"), (CLOCK, "継続ベンチを仮想の時計で動かしていない (数が揺れる)")] {
+    for (needle, why) in [(PULL, "置き場の層を取っていない"), (CLOCK, "継続ベンチを仮想の時計で動かしていない (数が揺れる)"), (FRESH, "継続ベンチをまっさらな写しで動かしていない (前の実行が書いたものが残る)")] {
         if !script.contains(needle) {
             report.add(SCRIPT, 1, why);
         }
@@ -147,6 +158,16 @@ pub(crate) fn real_clock(repo: &mut Repo) {
     repo.edit(SCRIPT, |text| text.replace(CLOCK, ""));
 }
 
+/// 自己試験: 取った体験版をそのまま動かす。
+pub(crate) fn in_place(repo: &mut Repo) {
+    repo.edit(SCRIPT, |text| text.replacen(FRESH, "path=\"$games/$sha/$exe\"", 1));
+}
+
+/// 自己試験: 取ったダイジェストの印を体験版のディレクトリの中に書く。
+pub(crate) fn marker_inside(repo: &mut Repo) {
+    repo.edit(SCRIPT, |text| text.replacen("> \"$dir.layer\"", "> \"$dir/.layer\"", 1));
+}
+
 /// 自己試験: 置き場へ置く台本で出力を途中で閉じる。
 pub(crate) fn cut_pipe(repo: &mut Repo) {
     repo.edit(STORE, |text| text.replacen("--cache \"$cache\")\"", "--cache \"$cache\" | head -n 1)\"", 1));
@@ -158,5 +179,5 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Ledger,
     about: "docs/trials.tsv の体験版は GitHub Packages に置いた層のダイジェストで固定し、行ごとに docs/trial-bench/<sha>.tsv の基準がある。CI の trials.sh は外から取らず、継続ベンチを仮想の時計で動かす",
     check: trials_store,
-    breaks: &[unpinned, short_row, no_baseline, stale_baseline, fetches, real_clock, cut_pipe],
+    breaks: &[unpinned, short_row, no_baseline, stale_baseline, fetches, real_clock, cut_pipe, marker_inside, in_place],
 };
