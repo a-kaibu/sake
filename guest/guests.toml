@@ -1746,6 +1746,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "spiwork"
+about = "プロセスで最初の user32 の関数としての SystemParametersInfoA(SPI_GETWORKAREA) の準備を確かめるゲスト (`guest/spiwork.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

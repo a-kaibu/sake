@@ -1135,6 +1135,8 @@ sake::guests spikrkr::any_working_host_matches_windows
 sake::guests spikrkr::the_default_host_matches_windows
 sake::guests spincount::any_working_host_matches_windows
 sake::guests spincount::the_default_host_matches_windows
+sake::guests spiwork::any_working_host_matches_windows
+sake::guests spiwork::the_default_host_matches_windows
 sake::guests sse::any_working_host_matches_windows
 sake::guests sse::the_default_host_matches_windows
 sake::guests stdio::any_working_host_matches_windows
