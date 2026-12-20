@@ -167,6 +167,7 @@ sake-host-native::native_host native_host::each_open_gets_its_own_token_and_each
 sake-host-native::native_host native_host::listings_agree_between_the_native_and_fake_hosts
 sake-host-native::native_host native_host::names_are_matched_with_unicode_case_folding
 sake-host-native::native_host native_host::opening_follows_the_create_rules
+sake-host-native::native_host native_host::the_virtual_clock_moves_only_with_steps_and_sleeps
 sake-jit::begin begin::a_new_run_begins_without_the_blocks_of_the_last_run
 sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
@@ -230,6 +231,7 @@ sake-node::node node::the_node_bench_driver_clicks_through_a_wait
 sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_window_scenario_on_node_matches_windows
 sake-node::node node::two_copies_of_the_node_host_never_make_the_same_fresh_bytes
+sake-prof fetch::tests::names_become_utf8_from_cp932
 sake-prof tests::any_profile_keeps_its_total_in_the_table
 sake-prof tests::diff_shows_what_moved_between_two_profiles
 sake-prof tests::folded_stacks_keep_every_nonzero_row
