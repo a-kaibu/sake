@@ -41,6 +41,9 @@
 //! - `loop` の中で、欄を可変で借りて分ける (`if let Some(last) = &mut self.observed.last_sample { .. }`): flux-refineck が
 //!   「error jumping to join point」で止まった (プロファイラの標本の間隔、run/metered.rs)。`take()` で取り出して
 //!   書き換え、入れ直す。
+//! - 列挙の腕を可変で借りて中身へ書く (`if let Time::Virtual(now) = &mut self.time { *now = .. }`): flux-refineck の
+//!   place_ty.rs が「cannot unfold in `NoUnfold` mode」で止まった (仮想の時計、sake-host-native)。値で取り出して
+//!   腕ごと入れ直す (`if let Time::Virtual(now) = self.time { self.time = Time::Virtual(..) }`)。
 
 mod guards;
 
@@ -55,6 +58,25 @@ fn guarded_copy(line: &str) -> bool {
     let Some(rest) = body.strip_prefix("Some(") else { return false };
     let Some((name, rest)) = rest.split_once(") if ") else { return false };
     !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_') && rest.ends_with(&format!("=> *{name},"))
+}
+
+/// 欄の列挙の腕を可変で借りた名前 (`if let 型::腕(名前) = &mut self.欄 {`) へ、続く 3 行のうちに `*名前 =` で書く行の番号。
+///
+/// # 契約
+/// - 後: 「if let 」で始まり「(名前) = &mut self.」を含む行の後 3 行に「*名前 = 」で始まる行があれば、その借りる行の番号 (0 始まり)
+fn written_through_variant(lines: &[&str]) -> Vec<usize> {
+    let mut found = Vec::new();
+    for (at, line) in lines.iter().enumerate() {
+        let body = line.trim_start();
+        let Some(rest) = body.strip_prefix("if let ") else { continue };
+        let Some((pattern, _)) = rest.split_once(") = &mut self.") else { continue };
+        let Some((_, name)) = pattern.rsplit_once('(') else { continue };
+        let write = format!("*{name} = ");
+        if lines.iter().skip(at.saturating_add(1)).take(3).any(|next| next.trim_start().starts_with(&write)) {
+            found.push(at);
+        }
+    }
+    found
 }
 
 /// `loop {` の後 (同じ関数の中) で、欄を可変で借りて分ける行 (`if let Some(x) = &mut self.欄 {`) の番号。
@@ -172,6 +194,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         let lines: Vec<&str> = text.lines().collect();
         for at in filtered_flat_maps(&lines) {
             report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
+        }
+        for at in written_through_variant(&lines) {
+            report.add(path, at.saturating_add(1), "列挙の腕を可変で借りて中身へ書くと Flux が ICE で止まる (cannot unfold in NoUnfold mode。値で取り出して腕ごと入れ直す)");
         }
         for at in borrowed_in_loop(&lines) {
             report.add(path, at.saturating_add(1), "loop の中で欄を可変で借りて分けると Flux が ICE で止まる (error jumping to join point。take() で取り出して入れ直す)");
@@ -325,7 +350,7 @@ fn nested_tuples(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 19] = [borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, guards::field, guards::variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 20] = [variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, guards::field, guards::variants];
 
 /// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
 fn lifetime_in_sig(repo: &mut Repo) {
@@ -343,6 +368,17 @@ fn borrowed_loop(repo: &mut Repo) {
         text.replacen(
             "if let Some(mut last) = self.observed.last_sample.take() {\n                last.since = last.since.saturating_add(ran.steps);\n                self.observed.last_sample = Some(last);\n",
             &["if let Some(last) = ", "&mut self.observed.last_sample {\n                last.since = last.since.saturating_add(ran.steps);\n"].concat(),
+            1,
+        )
+    });
+}
+
+/// 自己試験: 仮想の時計を、列挙の腕を可変で借りて進める (PR #108 の flux の失敗)。
+fn variant_write(repo: &mut Repo) {
+    repo.edit("crates/sake-host-native/src/lib.rs", |text| {
+        text.replacen(
+            "if let Time::Virtual(now) = self.time {\n            self.time = Time::Virtual(now.max(at));\n",
+            &["if let Time::Virtual(now) = ", "&mut self.time {\n            *now = (*now).max(at);\n"].concat(),
             1,
         )
     });
