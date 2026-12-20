@@ -336,6 +336,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -> Result<Hw
         surface: Vec::new(),
         drawn: false,
         size_pending: false,
+        caption_icons_asked: false,
         props: Vec::new(),
         menu: None,
         big_icon: 0,

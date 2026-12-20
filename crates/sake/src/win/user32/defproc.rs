@@ -183,10 +183,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             }
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
         }
-        WM_IME_SETCONTEXT => {
-            let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };
-            seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_IME_NOTIFY, notify, 0))], Done::Value(0))
-        }
+        WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
         // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
         WM_ERASEBKGND => {
             let background = ctx.dll().classes.get(&atom).map_or(0, |class| class.background);
@@ -246,26 +243,64 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
     }
 }
 
-/// WM_NCACTIVATE の既定の処理: メニューの行のある見えるウィンドウは、wParam が 0 なら非活性の色で、他は活性の色で
-/// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。他は何もせず TRUE。
+/// WM_IME_SETCONTEXT の既定の処理: WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0
+/// (Windows 実機 guest/input.golden)。ImmAssociateContext で入力文脈を外したウィンドウには送らずに 0
+/// (guest/showpopcap.golden)。
 ///
 /// # 契約
-/// - 拒む: メニューの行のある隠れたウィンドウ、[`super::menu::draw_steps`] の拒むものなら `End`
-/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
+/// - 拒む: 列を始められなければ `End`
+/// - 後: 上の答え @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests input::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く列を始める途中で止まる
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
+    let at = ctx.at();
+    if super::needs::ime_detached(ctx, handle) {
+        return Ok(Reply::Return(0));
+    }
+    let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };
+    seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, WM_IME_NOTIFY, notify, 0))], Done::Value(0))
+}
+
+/// WM_NCACTIVATE の既定の処理: メニューの行のある見えるウィンドウは、wParam が 0 なら非活性の色で、他は活性の色で
+/// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。メニューの行の無い
+/// 題名の欄のあるウィンドウは、見えるかどうかによらず、ウィンドウで最初の WM_NCACTIVATE だけが WM_GETICON を
+/// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE、二度目からは何も送らずに TRUE (guest/ncactcap.golden・
+/// showpopcap.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。他は何もせず TRUE。
+///
+/// # 契約
+/// - 拒む: メニューの行のある隠れたウィンドウ、[`super::menu::draw_steps`] の拒むもの、題名の欄のあるウィンドウで最初の wParam が 0 でない WM_NCACTIVATE (Windows で測っていない) なら `End`
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    match ctx.dll().window(handle.0).map(|window| (window.menu.is_some(), window.visible)) {
-        Some((true, true)) => {
+    let captioned = |style: u32| style & super::frame::WS_CAPTION == super::frame::WS_CAPTION;
+    match ctx.dll().window(handle.0).map(|window| (window.menu.is_some(), captioned(window.style), window.visible, window.caption_icons_asked)) {
+        Some((true, _, true, _)) => {
             let steps = super::menu::draw_steps(ctx, handle, wparam == 0)?;
             seq::run(ctx, at.thread, steps, Done::Value(TRUE))
         }
-        Some((true, false)) => Err(unsupported(API, User32Case::NcActivateHiddenWithMenu)),
-        Some((false, _)) | None => Ok(Reply::Return(TRUE)),
+        Some((true, _, false, _)) => Err(unsupported(API, User32Case::NcActivateHiddenWithMenu)),
+        Some((false, true, _, false)) => {
+            if wparam != 0 {
+                return Err(unsupported(API, User32Case::FirstNcActivateActive));
+            }
+            let user = ctx.dll_mut();
+            let first_in_process = !core::mem::replace(&mut user.caption_icons_loaded, true);
+            if let Some(window) = user.windows.get_mut(&handle) {
+                window.caption_icons_asked = true;
+            }
+            let mut steps = if first_in_process { vec![Step::Succeed] } else { Vec::new() };
+            steps.extend([ICON_SMALL2, ICON_SMALL, ICON_BIG].into_iter().map(|kind| Step::Send(Send::values(handle, WM_GETICON, kind, 0))));
+            seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+        }
+        Some((false, _, _, _)) | None => Ok(Reply::Return(TRUE)),
     }
 }
 

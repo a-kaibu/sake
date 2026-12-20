@@ -117,3 +117,9 @@
   0 と ERROR_INSUFFICIENT_BUFFER。
 - GetUserDefaultLocaleName: 既定の地域の名前 (ja-JP・en-US) を書いて 6。足りない入れ物は大きさ - 1 単位と 0 を書いて
   0 と ERROR_CANNOT_COPY (266)。大きさ 0 か NULL は何も書かずに 0 と 266。
+
+## CreateDirectoryA・W のセキュリティ記述子と根 (secdir.golden、2026-12-20)
+
+- SECURITY_ATTRIBUTES の nLength (0・4・12・100) と bInheritHandle は答えを変えない。lpSecurityDescriptor が NULL か全て 0 の記述子なら作る。
+- 途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND (3)、在る名前は ERROR_ALREADY_EXISTS (183)。
+- 根 (`C:`・`C:\`) を作る答えは環境で分かれる: 利用者の実機 808 (日本語版、昇格無し) は ERROR_ALREADY_EXISTS (183)、CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED (5)。sake はゲームを動かす 808 に合わせ、golden には載せない。

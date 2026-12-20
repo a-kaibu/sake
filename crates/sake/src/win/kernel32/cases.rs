@@ -152,7 +152,6 @@ cases! {
         PartlyOverlappingBuffers = "一部だけ重なる入れ物",
         PathWithoutName = "名前の無い道筋 (根か現在のディレクトリ)",
         PatternEndsWithDotOrSpace = "点または空白で終わる型紙",
-        PatternMatchesRootDots = "根のディレクトリの . と .. に合う型紙",
         ReadConsoleOutput = "コンソールの出力からの読み出し",
         RegistryKeyHandle = "レジストリのキーのハンドル",
         RelocatedWritablePage = "置くときに書き換えたイメージの書き込めるページ",

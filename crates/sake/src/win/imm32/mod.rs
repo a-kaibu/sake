@@ -21,6 +21,21 @@ pub struct Imm32 {
     pub(in crate::win) made: u32,
 }
 
+impl Imm32 {
+    /// ウィンドウ `hwnd` の入力文脈を ImmAssociateContext(ウィンドウ, NULL) で外したか (user32 の WM_IME_SETCONTEXT の
+    /// 既定の処理は、外したウィンドウには WM_IME_NOTIFY を送らない。Windows 実機 guest/showpopcap.golden)。
+    ///
+    /// # 契約
+    /// - 後: 外して付け直していなければ真 @test(sake::guests showpopcap::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, Hwnd) -> bool)]
+    #[must_use]
+    pub(in crate::win) fn detached(&self, hwnd: Hwnd) -> bool {
+        self.associations.get(&hwnd) == Some(&0)
+    }
+}
+
 impl crate::win::ctx::DllState for Imm32 {
     fn split(win: &mut crate::win::Windows) -> (&mut Self, &mut crate::win::Core) {
         (&mut win.imm32, &mut win.core)

@@ -1013,6 +1013,8 @@ sake::guests namecase::any_working_host_matches_windows
 sake::guests namecase::the_default_host_matches_windows
 sake::guests namedmutex::any_working_host_matches_windows
 sake::guests namedmutex::the_default_host_matches_windows
+sake::guests ncactcap::any_working_host_matches_windows
+sake::guests ncactcap::the_default_host_matches_windows
 sake::guests nchit::any_working_host_matches_windows
 sake::guests nchit::the_default_host_matches_windows
 sake::guests nls::any_working_host_matches_windows
@@ -1053,6 +1055,8 @@ sake::guests oncepopup::any_working_host_matches_windows
 sake::guests oncepopup::the_default_host_matches_windows
 sake::guests oncerect::any_working_host_matches_windows
 sake::guests oncerect::the_default_host_matches_windows
+sake::guests oncereg::any_working_host_matches_windows
+sake::guests oncereg::the_default_host_matches_windows
 sake::guests oncesetitem::any_working_host_matches_windows
 sake::guests oncesetitem::the_default_host_matches_windows
 sake::guests owndc::any_working_host_matches_windows
@@ -1129,6 +1133,8 @@ sake::guests shmalloc::any_working_host_matches_windows
 sake::guests shmalloc::the_default_host_matches_windows
 sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
+sake::guests showpopcap::any_working_host_matches_windows
+sake::guests showpopcap::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows
 sake::guests signal::the_default_host_matches_windows
 sake::guests sleepgrid::any_working_host_matches_windows
@@ -1145,6 +1151,8 @@ sake::guests spikrkr::any_working_host_matches_windows
 sake::guests spikrkr::the_default_host_matches_windows
 sake::guests spincount::any_working_host_matches_windows
 sake::guests spincount::the_default_host_matches_windows
+sake::guests spiwork::any_working_host_matches_windows
+sake::guests spiwork::the_default_host_matches_windows
 sake::guests sse::any_working_host_matches_windows
 sake::guests sse::the_default_host_matches_windows
 sake::guests stdio::any_working_host_matches_windows
@@ -1181,6 +1189,8 @@ sake::guests translateaccel::any_working_host_matches_windows
 sake::guests translateaccel::the_default_host_matches_windows
 sake::guests trialmisc::any_working_host_matches_windows
 sake::guests trialmisc::the_default_host_matches_windows
+sake::guests verinfow::any_working_host_matches_windows
+sake::guests verinfow::the_default_host_matches_windows
 sake::guests version::any_working_host_matches_windows
 sake::guests version::the_default_host_matches_windows
 sake::guests verw::any_working_host_matches_windows

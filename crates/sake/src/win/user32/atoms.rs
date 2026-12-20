@@ -26,7 +26,7 @@ pub static APIS: [Api; 5] = [
     api!(User32, "SetPropA", set_prop_a),
     api!(User32, "GetPropA", get_prop_a),
     api!(User32, "RemovePropA", remove_prop_a),
-    api!(User32, "RegisterWindowMessageA", register_window_message_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "RegisterWindowMessageA", register_window_message_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClipboardFormatA", register_clipboard_format_a),
 ];
 

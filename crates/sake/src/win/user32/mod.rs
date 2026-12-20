@@ -343,6 +343,9 @@ pub struct Window {
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
+    /// 題名の欄のアイコンを WM_GETICON で尋ねたか (Windows 実機 guest/ncactcap.golden: ウィンドウで最初の WM_NCACTIVATE の
+    /// 既定の処理だけが尋ねる)。
+    pub caption_icons_asked: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<atoms::Prop>,
     /// 作成に渡したメニューと、並べた最上段の項目。
@@ -460,6 +463,8 @@ impl Queue {
 /// user32 の状態。
 #[derive(Debug, Default)]
 pub struct User {
+    /// プロセスで題名の欄のアイコンを一度でも尋ねたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機 guest/ncactcap.golden)。
+    pub caption_icons_loaded: bool,
     /// 登録したクラス。アトムから。
     pub classes: BTreeMap<u16, Class>,
     /// RegisterWindowMessageA の名前 ([`class_key`] の形) から番号へ。

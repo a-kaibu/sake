@@ -1,0 +1,10 @@
+verinfow: start
+size=0x00000274
+info.ok=0x00000001 error=0x00000000 len=0x00000138 tail=0x58324546 same_as_a=0x00000001
+root.ok=0x00000001 error=0x00000000 len=0x00000034 at=0x00000028 head=0xfeef04bd
+translation.ok=0x00000001 error=0x00000000 len=0x00000004 at=0x00000134 head=0x04b00411
+file_version.ok=0x00000001 error=0x00000000 len=0x00000008 at=0x000000b8 head=0x002e0031 text=1.2.3.4
+product_lower.ok=0x00000001 error=0x00000000 len=0x00000005 at=0x000000e8 head=0x00610073 text=sake
+missing.ok=0x00000000 error=0x00000715 len=0x00000000
+after_query.same_as_a=0x00000001
+verinfow: exit

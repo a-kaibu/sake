@@ -163,3 +163,5 @@ user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無�
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
 user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え
 imm_association_changes	1	ImmAssociateContext の付け替えと既定の入力文脈の番号
+version_wide_answers	1	u32 の全ての大きさと u16 の全ての文字
+user_framed_show	1	三つの真偽の全ての組

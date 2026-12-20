@@ -221,8 +221,9 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
         Named::Raise(reply) => return Ok(reply),
     };
     if path.parts().is_empty() {
-        // 根 (`C:\`、根が今のディレクトリなら `C:`) を作るのは、在るディレクトリと同じ ERROR_ALREADY_EXISTS
-        // (guest/secdir.golden の drive・root)。根を消すのは測っていない。
+        // 根 (`C:\`、根が今のディレクトリなら `C:`) を作るのは、ゲームを動かす利用者の実機 (808、管理者の昇格無し) では
+        // 在るディレクトリと同じ ERROR_ALREADY_EXISTS。CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED を返し、
+        // 環境で分かれるので縦断試験の golden には載せない (docs/measured/kernel32.md)。根を消すのは測っていない。
         if matches!(change, Change::CreateDirectory) {
             return ctx.fail(WinError::ALREADY_EXISTS, FALSE);
         }

@@ -48,8 +48,6 @@ void entry(void) {
     unmake("len12.inherit.rm", "secdir_d");
     make("len100", "secdir_e", 100, FALSE);
     unmake("len100.rm", "secdir_e");
-    make("drive", "C:", 4, FALSE);
-    make("root", "C:\\", 4, FALSE);
     make("missing_parent", "secdir_none\\sub", 4, FALSE);
     put("secdir: exit\r\n");
     ExitProcess(42);

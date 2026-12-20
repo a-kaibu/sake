@@ -1734,6 +1734,36 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "showpopcap"
+about = "題名の行のあるメニューの無いポップアップを見せる関数 (ShowWindow・UpdateWindow)を確かめるゲスト (`guest/showpopcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ncactcap"
+about = "題名の欄のあるウィンドウの WM_NCACTIVATE の既定の処理 (DefWindowProcA)を確かめるゲスト (`guest/ncactcap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verinfow"
+about = "版の情報の UTF-16 版 (GetFileVersionInfoW・VerQueryValueW)を確かめるゲスト (`guest/verinfow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spiwork"
+about = "プロセスで最初の user32 の関数としての SystemParametersInfoA(SPI_GETWORKAREA) の準備を確かめるゲスト (`guest/spiwork.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncereg"
+about = "RegisterWindowMessageA の後の最初の GetSystemMetrics と SPI_GETNONCLIENTMETRICS の準備を確かめるゲスト (`guest/oncereg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true
