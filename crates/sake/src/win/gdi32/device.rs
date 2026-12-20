@@ -174,10 +174,10 @@ pub(super) fn rounded(api: &'static str, format: Format, value: u32) -> Result<R
             Ok(Rgb { red, green, blue })
         }
         (Format::Mono, COLORREF) => {
-            if red != green || green != blue {
-                return Err(unsupported(api, Gdi32Case::NonGrayColorToMono));
-            }
-            Ok(if red >= MONO_WHITE { WHITE } else { BLACK })
+            // 実機: 赤・緑・青の平均の明るさが 0x80 以上なら白、他は黒 — 灰色でなくてもよい
+            // (membad プローブの pal.mgreen/myellow/mgray7f/mgray80 — 緑だけは黒、黄は白)。
+            let brightness = (u32::from(red) + u32::from(green) + u32::from(blue)) / 3;
+            Ok(if brightness >= u32::from(MONO_WHITE) { WHITE } else { BLACK })
         }
         (Format::Screen | Format::Mono, _) => Err(unsupported(api, Gdi32Case::OtherColorForm)),
         // 色の装置の形式は画面互換の DC に選べないので、画素を書く経路からは来ない。

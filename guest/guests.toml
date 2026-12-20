@@ -275,6 +275,12 @@ about = "高さ 0 のフォントのゲスト (`guest/gdifont0.c`)。"
 golden = true
 
 [[guest]]
+name = "gdisysdraw"
+about = "既定の System フォントのテキスト描画のゲスト (`guest/gdisysdraw.c`)。"
+golden = true
+own = true
+
+[[guest]]
 name = "gdifontsys"
 about = "システムのフォントの計測のゲスト (`guest/gdifontsys.c`)。"
 golden = true

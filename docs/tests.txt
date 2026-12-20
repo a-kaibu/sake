@@ -443,6 +443,7 @@ sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::open_files_follow_the_model
 sake::filesec filesec::a_security_descriptor_is_unsupported
+sake::fonparse fonparse::parses_the_system_font
 sake::gate a_built_program_calls_functions_in_order
 sake::gate a_built_program_passes_a_handle_from_one_call_to_the_next
 sake::gate a_built_program_passes_addresses_in_its_data
@@ -465,6 +466,7 @@ sake::gdi gdi::the_gdi_scenario_matches_windows
 sake::gdi gdi::the_nearest_color_is_nearest
 sake::gdi gdi::zero_text_requires_memory_dc_and_measured_stock_font
 sake::gdifontsys gdifontsys::the_gdifontsys_scenario_matches_windows
+sake::gdisysdraw gdisysdraw::the_gdisysdraw_scenario_matches_windows
 sake::guest guest::addresses_follow_wide_arithmetic
 sake::guest guest::alignment_picks_the_nearest_multiple
 sake::guest guest::lengths_convert_without_loss
