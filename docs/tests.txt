@@ -1038,6 +1038,8 @@ sake::guests onceadjust::any_working_host_matches_windows
 sake::guests onceadjust::the_default_host_matches_windows
 sake::guests onceadjustex::any_working_host_matches_windows
 sake::guests onceadjustex::the_default_host_matches_windows
+sake::guests oncecharupper::any_working_host_matches_windows
+sake::guests oncecharupper::the_default_host_matches_windows
 sake::guests onceclassex::any_working_host_matches_windows
 sake::guests onceclassex::the_default_host_matches_windows
 sake::guests oncedesk::any_working_host_matches_windows
@@ -1178,6 +1180,8 @@ sake::guests stock::any_working_host_matches_windows
 sake::guests stock::the_default_host_matches_windows
 sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
+sake::guests swapbutton::any_working_host_matches_windows
+sake::guests swapbutton::the_default_host_matches_windows
 sake::guests sysfont::any_working_host_matches_windows
 sake::guests sysfont::the_default_host_matches_windows
 sake::guests sysmisc::any_working_host_matches_windows

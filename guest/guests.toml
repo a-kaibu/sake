@@ -1824,6 +1824,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "swapbutton"
+about = "SwapMouseButton(FALSE) の答えと一度だけの準備 (SwapMouseButton・AdjustWindowRect)を確かめるゲスト (`guest/swapbutton.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "oncecharupper"
+about = "CharUpperA が一度だけの GetSystemMetrics の準備を済ませないか (CharUpperA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharupper.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true
