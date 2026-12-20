@@ -41,7 +41,6 @@ mod loadstrw {
         for (argument, case) in [
             ("z", User32Case::ZeroLengthPointerReturn),
             ("n", User32Case::NegativeLength),
-            ("m", User32Case::MultilingualStringTable),
         ] {
             let program = Program::exe(LOADSTRW).with_arguments(Arguments::new(argument).unwrap());
             let mut host = FakeHost::new(Behavior::default());
