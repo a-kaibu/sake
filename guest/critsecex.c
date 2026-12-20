@@ -3,16 +3,9 @@
  * Visual C++ 2012 以降の C のランタイムの起動が kernelbase.dll から読み込んで呼ぶ。
  *
  * 回る回数と旗の組ごとに、戻り値・最後のエラー・初期化した構造の欄 (DebugInfo・LockCount・RecursionCount・
- * OwningThread・LockSemaphore・SpinCount) を書く。DebugInfo が 0 と 0xFFFFFFFF のどちらでもないときは
- * 指す先の Type と CriticalSection の欄 (構造へ戻る指し) を書く。続けて入る・抜けるで欄がどう変わるかを書く。
+ * OwningThread・LockSemaphore・SpinCount) を書く。続けて入る・抜けるで欄がどう変わるかを書く。
  */
 #include "out.h"
-
-typedef struct {
-    unsigned short type;
-    unsigned short creator_back_trace_index;
-    void *critical_section;
-} DEBUG_INFO;
 
 typedef struct {
     DWORD debug_info;
@@ -38,15 +31,7 @@ static const DWORD flags_list[] = {
 
 static void fields(CRITICAL_SECTION *section) {
     put(" debug_info=");
-    if (section->debug_info == 0u || section->debug_info == 0xFFFFFFFFu) {
-        put_hex(section->debug_info);
-    } else {
-        DEBUG_INFO *info = (DEBUG_INFO *)section->debug_info;
-        put("pointer type=");
-        put_hex(info->type);
-        put(" points_back=");
-        put_hex((DWORD)(info->critical_section == (void *)section));
-    }
+    put_hex(section->debug_info);
     put(" lock_count=");
     put_hex(section->lock_count);
     put(" recursion_count=");
