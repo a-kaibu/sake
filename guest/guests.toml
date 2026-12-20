@@ -1932,3 +1932,9 @@ name = "richedit"
 about = "RichEdit 1.0 (riched32.dll) の読み込み・クラス・体験版 206195984562 と同じ手順の作成と WM_SETFONT・EM_EXLIMITTEXT を測るゲスト (`guest/richedit.c`、資源は `guest/richedit.rc`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "richctl"
+about = "コモンコントロール版 6 の manifest つきで comctl32 を import したプロセスが riched32.dll を読み込んだ後の、読み込まれている DLL を書くゲスト (`guest/richctl.c`、資源は `guest/richctl.rc`)。"
+golden = false
+codepage = 1252
