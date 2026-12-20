@@ -61,12 +61,13 @@ fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
     }
 }
 
-/// 拡張子を除いた名前が、DOS のデバイスの名前か。
+/// 名前が、DOS のデバイスの名前か。
 ///
 /// # 契約
-/// - 後: 拡張子と後ろの空白を除いた名前が DOS のデバイスの名前 (CON、PRN、AUX、NUL、CONIN$、CONOUT$、COM1-9、LPT1-9。大文字小文字を区別しない) か
+/// - 後: 後ろの空白を除いた名前が DOS のデバイスの名前 (CON、PRN、AUX、NUL、CONIN$、CONOUT$、COM1-9、LPT1-9。大文字小文字を区別しない) か — 拡張子のある名前は含まない (実機は nul.txt・lpt9.txt を普通のファイルとして作る。devprobe プローブ)
 fn is_device(part: &str) -> bool {
-    let stem = part.split('.').next().unwrap_or(part).trim_end_matches(' ');
+    // 実機は拡張子つきの名前をデバイスに行かせず普通のファイルにするので、拡張子を剥がさず正確な裸の名前だけを見る。
+    let stem = part.trim_end_matches(' ');
     const FIXED: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
     if FIXED.iter().any(|name| stem.eq_ignore_ascii_case(name)) {
         return true;

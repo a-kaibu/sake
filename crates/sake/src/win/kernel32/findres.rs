@@ -13,6 +13,7 @@ use crate::end::End;
 use crate::pe::Data;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::needs;
 
 /// 資源を引いて読む関数。
 pub static APIS: [Api; 5] = [
@@ -25,7 +26,7 @@ pub static APIS: [Api; 5] = [
 
 /// # 契約
 /// - 拒む: `read_name` の拒む名前か種類、資源のディレクトリの無いモジュール、知らないモジュール、複数の言語の資源なら `Unsupported`
-/// - 後: 在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。名前を読めなければアクセス違反 @test(sake::guests findres::the_default_host_matches_windows)
+/// - 後: 在れば葉の番地を返し、最後のエラーは変えない。種類が無ければ ERROR_RESOURCE_TYPE_NOT_FOUND、名前が無ければ ERROR_RESOURCE_NAME_NOT_FOUND で NULL。互換層の kernel32 のハンドルは空の資源のディレクトリを持つものとする (membad プローブの frn.mod_k32)。名前を読めなければアクセス違反 @test(sake::guests findres::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, u32, u32)) -> Result<Reply, End> {
@@ -40,9 +41,16 @@ fn find_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (module, name, kind): (u32, 
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
+    // 実機の kernel32 は資源のディレクトリを持つ (中身は測っていないので空に置く) —
+    // 無い種類は DATA ではなく TYPE_NOT_FOUND になる (membad プローブの frn.mod_k32 は 0x715)。
+    let empty;
     let resources = match ctx.core().resources_of(module) {
         Ok(Some(resources)) => resources,
         Ok(None) => return Err(unsupported(API, Kernel32Case::ModuleWithoutResources)),
+        Err(_) if needs::table_named(ctx, module).as_deref() == Some("kernel32") => {
+            empty = crate::pe::Resources::default();
+            &empty
+        }
         Err(_) => return Err(unsupported(API, Kernel32Case::NotImageHandle)),
     };
     if !resources.has_kind(&kind) {
