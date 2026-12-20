@@ -6,7 +6,7 @@ use proptest::prelude::*;
 
 use sake_cpu::Reg;
 
-use super::harness::{ALIAS, DATA, Jit, case, compare_case, direct, eager, program, same_for, sse_case};
+use super::harness::{ALIAS, DATA, Jit, case, compare_case, direct, eager, program, same_for, sse_case, x87_case};
 
 
 /// 同じ場合を二度走らせる (二度目は最適化の段のブロックを使う)。
@@ -55,6 +55,25 @@ fn sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
         total.optimized_steps = total.optimized_steps.wrapping_add(stats.optimized_steps);
     }
     assert!(total.optimized > 500, "最適化の段へ上げたブロックが {} 個", total.optimized);
+    assert!(total.optimized_steps > 20_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
+}
+
+/// x87 の命令の列 (特別な値・制御語の精度と丸めと隠し・スタックの誤り・揃っていない番地・頁を跨ぐアクセスを含み、
+/// 先頭へ戻って何周もする) を最適化の段で走らせても、参照実行器と止まり方・命令の数・x87 の状態 (レジスタ・TOP・空き・
+/// 状態語・C1・FIP・制御語)・メモリまで等しい。速い経路 (Wasm の f64) と参照実行器へ抜ける道の両方を通る。
+#[test]
+fn x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
+    let mut total = sake_meter::jit::Stats::default();
+    for seed in 0..3000u64 {
+        let mut translator = eager();
+        let count = 1usize.wrapping_add(usize::try_from(seed % 12).unwrap());
+        compare_case(seed, x87_case(seed, count), &mut translator).unwrap();
+        compare_case(seed, x87_case(seed, count), &mut translator).unwrap();
+        let stats = translator.stats();
+        total.optimized = total.optimized.wrapping_add(stats.optimized);
+        total.optimized_steps = total.optimized_steps.wrapping_add(stats.optimized_steps);
+    }
+    assert!(total.optimized > 1000, "最適化の段へ上げたブロックが {} 個", total.optimized);
     assert!(total.optimized_steps > 20_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
 }
 
@@ -311,7 +330,7 @@ fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
     // 作り直すブロックは置く前に捨てる: 置き場が二つでも、作り直したブロックが古いブロックの分の場所を
     // とって追い出し合わず、最適化したブロックが走り続ける (3 回の 444 命令のうち 400 より多く)。
     let tight = sake_wasm::dispatch::Limits { blocks: 2, ..sake_wasm::dispatch::Limits::DEFAULT };
-    let mut translator: Jit = sake_wasm::dispatch::Translator::new(super::harness::Wasmi::new().unwrap(), sake_wasm::TargetProfile { block_limit: BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0 }, tight);
+    let mut translator: Jit = sake_wasm::dispatch::Translator::new(super::harness::Wasmi::new().unwrap(), sake_wasm::TargetProfile { block_limit: BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0, batch_after: 0 }, tight);
     thrice(&mut translator);
     assert!(translator.stats().optimized_steps > 400, "作り直しで最適化したブロックを追い出した: {:?}", translator.stats());
 }

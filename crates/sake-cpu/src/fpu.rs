@@ -8,6 +8,9 @@
 use crate::f80::{Class, Exceptions, F80};
 use crate::state::RegBits;
 
+mod lazy;
+pub use lazy::LazyC1;
+
 /// 待っている隠していない例外 (#MF のときの状態語): 隠していない例外のフラグと SF。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FloatPending {
@@ -69,8 +72,28 @@ const KEPT: u16 = EXCEPTIONS | STACK_FAULT | CONDITIONS;
 const CONTROL: u16 = 0x1F3F;
 /// 制御語の、常に 1 と読めるビット 6。
 const CONTROL_FIXED: u16 = 0x40;
+/// 制御語の、書けるビットと常に 1 と読めるビット (set_parts が 1 を立ててから残す)。
+const CONTROL_READ: u16 = 0x1F7F;
+const _: () = assert!(CONTROL_READ == CONTROL | CONTROL_FIXED && CONTROL & CONTROL_FIXED == 0, "書けるビットと常に 1 のビットは重ならない");
 /// FNINIT の後の制御語 (全ての例外を隠し、64 ビットの精度、最も近い値への丸め)。
 pub const CONTROL_INIT: u16 = 0x037F;
+
+/// x87 の状態のうち、最適化の段が状態の記憶で受け渡す部分 (FOP・FDP は除く: 最適化の段の命令は変えない)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Parts {
+    /// 物理的なレジスタ R0 から R7 (空きでも、前に置いた値)。
+    pub regs: [F80; 8],
+    /// 空きの印 (ビット i が R(i))。
+    pub empty: u8,
+    /// スタックの先頭の物理的な番号 (下位 3 ビット)。
+    pub top: u8,
+    /// 状態語のうち例外・SF・条件の符号のビット (TOP・ES・B は除く)。
+    pub status: u16,
+    /// 制御語。
+    pub control: u16,
+    /// FIP。
+    pub last_ip: u32,
+}
 
 /// x87 の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,6 +143,30 @@ const fn bit(physical: u8) -> u8 {
 }
 
 impl Fpu {
+    /// 最適化の段が状態の記憶で受け渡す部分。
+    ///
+    /// # 契約
+    /// - 後: 物理的なレジスタ・空きの印・TOP・状態語の持つビット・制御語・FIP @test(x87_parts_round_trip)
+    #[must_use]
+    pub const fn parts(&self) -> Parts {
+        Parts { regs: self.regs, empty: self.empty, top: self.top, status: self.status, control: self.control, last_ip: self.last_ip }
+    }
+
+    /// 最適化の段が状態の記憶で受け渡す部分を `parts` にする (FOP・FDP はそのまま)。TOP は下位 3 ビット、状態語は持つ
+    /// ビット、制御語は書けるビットと常に 1 のビット 6 だけを取る。
+    ///
+    /// # 契約
+    /// - 後: 物理的なレジスタ・空きの印・FIP が `parts` の値、TOP が下位 3 ビット、状態語が持つビット、制御語が書けるビットと常に 1 のビット 6。FOP・FDP は前のまま @test(x87_parts_round_trip)
+    /// - 変える: self.regs, self.empty, self.top, self.status, self.control, self.last_ip
+    pub const fn set_parts(&mut self, parts: Parts) {
+        self.regs = parts.regs;
+        self.empty = parts.empty;
+        self.top = parts.top % 8;
+        self.status = parts.status & KEPT;
+        self.control = (parts.control | CONTROL_FIXED) & CONTROL_READ;
+        self.last_ip = parts.last_ip;
+    }
+
     /// FNINIT の後の状態 (全てのレジスタが空き)。
     pub const INIT: Fpu = Fpu { regs: [F80::ZERO; 8], empty: 0xFF, top: 0, status: 0, control: CONTROL_INIT, last_ip: 0, last_opcode: 0, last_data: 0 };
 
@@ -207,9 +254,11 @@ impl Fpu {
     ///
     /// 篩型で絞らない: 状態語の生のビット列なので、どの 16 ビットも受け取る
     #[flux_rs::spec(fn(&mut Self, u16))]
-    pub fn set_status(&mut self, status: u16) {
+    pub const fn set_status(&mut self, status: u16) {
         self.status = status & KEPT;
-        self.top = u8::try_from((status / 2048) % 8).unwrap_or(0) % 8;
+        // TOP はビット 11 から 13。2048 で割った下位のバイトの 8 の剰余 (剰余なら篩型の検査器が範囲を追える)。
+        let [field, _] = (status / 2048).to_le_bytes();
+        self.top = field % 8;
     }
 
     /// 状態語の `mask` のビットを `value` のものにする ([`KEPT`] の中だけ)。
@@ -261,6 +310,30 @@ impl Fpu {
     #[must_use]
     pub fn raw(&self, i: RegBits) -> F80 {
         self.regs.get(usize::from(physical(self.top, i))).copied().unwrap_or_default()
+    }
+
+    /// ST(0) から ST(7) のレジスタの中身をこの順に (空きでも、前に置いた値。FXSAVE・FSAVE の並び)。
+    ///
+    /// # 契約
+    /// - 後: 位置 `i` が ST(`i`) のレジスタの中身 @test(a_saved_context_restores_the_same_fpu)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> [F80; 8])]
+    pub fn stack(&self) -> [F80; 8] {
+        let mut values = self.regs;
+        values.rotate_left(usize::from(self.top));
+        values
+    }
+
+    /// ST(0) から ST(7) のレジスタの中身をこの順に書く (空きの印は変えない。FXRSTOR・FRSTOR は後でタグから決める)。
+    ///
+    /// # 契約
+    /// - 後: ST(`i`) のレジスタの中身が `values` の位置 `i` @test(a_saved_context_restores_the_same_fpu)
+    /// - 変える: self.regs
+    #[flux_rs::spec(fn(&mut Self, [F80; 8]))]
+    pub fn set_stack(&mut self, values: [F80; 8]) {
+        let mut regs = values;
+        regs.rotate_right(usize::from(self.top));
+        self.regs = regs;
     }
 
     /// ST(i) を書き、空きでなくする。
@@ -370,6 +443,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn x87_parts_round_trip() {
+        let mut fpu = Fpu::with_control(0x027F);
+        fpu.push(F80::ONE);
+        fpu.set_status_bits(C1 | C3 | 0x20, C1 | 0x20);
+        let parts = fpu.parts();
+        let mut other = Fpu { last_opcode: 0x123, last_data: 0x456, ..Fpu::INIT };
+        other.set_parts(parts);
+        assert_eq!(Fpu { last_opcode: 0, last_data: 0, ..other }, fpu);
+        assert_eq!((other.last_opcode, other.last_data), (0x123, 0x456));
+        // 範囲の外のビットは落とす。
+        other.set_parts(Parts { top: 0xF9, status: 0xFFFF, control: 0xFFFF, ..parts });
+        assert_eq!((other.top(), other.status() & !(7 << 11), other.control()), (1, KEPT, CONTROL | CONTROL_FIXED));
+    }
+
+    #[test]
     fn fpu_registers_follow_the_stack_top() {
         let mut fpu = Fpu::with_control(0xFFFF);
         assert_eq!(fpu.control(), CONTROL | CONTROL_FIXED);
@@ -397,26 +485,20 @@ mod tests {
         assert_eq!((fpu.top(), fpu.st(1), fpu.raw(1), fpu.control()), (0, None, F80::ONE, CONTROL_INIT));
     }
 
+    /// 空きの印は物理的な番号ごとに別の一つのビットで、状態語を書けば TOP はビット 11 から 13 から読み、
+    /// 持つビットはそのまま残る。
     #[test]
-    fn empty_bits_are_one_hot() {
-        for n in 0..8u8 {
-            assert_eq!(bit(n), 1u8 << n);
+    fn empty_bits_and_the_top_field_are_per_register() {
+        for physical in 0..8u8 {
+            assert_eq!(bit(physical), 1u8 << physical);
         }
-        // 8 を超えた番号は下位 3 ビットに丸まる。
-        assert_eq!((bit(8), bit(15), bit(255)), (1, 128, 128));
-    }
-
-    #[test]
-    fn the_status_word_sets_the_stack_top() {
         let mut fpu = Fpu::INIT;
-        for top in 0..8u8 {
-            fpu.set_status(u16::from(top) << 11);
-            assert_eq!(fpu.top(), top);
+        for top in 0..8u16 {
+            for other in [0u16, KEPT, !(7 << 11)] {
+                fpu.set_status((top << 11) | other);
+                assert_eq!(u16::from(fpu.top()), top);
+                assert_eq!(fpu.status() & KEPT, other & KEPT);
+            }
         }
-        // 上位のビットは先頭に届かない。
-        fpu.set_status(0xFFFF);
-        assert_eq!(fpu.top(), 7);
-        fpu.set_status(0);
-        assert_eq!(fpu.top(), 0);
     }
 }

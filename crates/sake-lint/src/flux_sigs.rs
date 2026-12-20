@@ -144,10 +144,8 @@ fn aliases(files: &[(&str, &str)]) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     for (_, text) in files {
         let mut rest = *text;
-        while let Some(at) = rest.find("alias(type") {
-            rest = &rest[at..];
-            rest = &rest["alias(type".len()..];
-            rest = rest.trim_start();
+        while let Some((_, after)) = rest.split_once("alias(type") {
+            rest = after.trim_start();
             let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
             if !name.is_empty() {
                 names.insert(name);
@@ -388,14 +386,19 @@ fn stale_row(repo: &mut Repo) {
     repo.append(PENDING, "zzz/none.rs\tnone\n");
 }
 
-/// 自己試験: 台帳ごと消す。台帳は空なので消せる行はもう無く、ファイルごと消すのが残った抜け道。
+/// 自己試験: 台帳の一行を消す (注釈を書かずに)。
 fn dropped_row(repo: &mut Repo) {
-    repo.remove(PENDING);
+    repo.edit(PENDING, |text| {
+        let mut lines = text.lines().filter(|line| !line.starts_with('#') && !line.is_empty());
+        let first = lines.next().map_or_default(str::to_owned);
+        text.replacen(&format!("{first}\n"), "", 1)
+    });
 }
 
-/// 自己試験: CPU の状態の行を残りの節へ書く (台帳は空なので、節の外に置けば並びの検査が拾う)。
+/// 自己試験: 注釈の無い CPU の状態の関数を足し、その行を残りの節に書く。
 fn misplaced_row(repo: &mut Repo) {
-    repo.append(PENDING, "crates/sake-cpu/src/none.rs\tnone\n");
+    repo.append("crates/sake-cpu/src/fpu.rs", "\n/// 足した関数。\npub const fn added_in_the_wrong_section(a: u32) -> u32 {\n    a\n}\n");
+    repo.append(PENDING, "crates/sake-cpu/src/fpu.rs\tadded_in_the_wrong_section\n");
 }
 
 /// 自己試験: 節に書いたファイルが無くなる (台帳の行も一緒に消す)。

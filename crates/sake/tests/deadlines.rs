@@ -34,7 +34,7 @@ mod deadlines {
     /// 期限を一件ずつ処理しても、主のスレッドがイベントを立てる前に、過ぎた期限を全て処理し終える。
     #[test]
     fn every_batch_size_times_out_the_wait_before_the_event_is_set() {
-        // 一つの命令に 1 マイクロ秒: 主のスレッドの計算 (数万命令) は、二つの期限を越える。
+        // 一つの命令に 1 マイクロ秒: 主のスレッドの計算 (時計を読む間隔 65536 命令より多い十数万命令) は、二つの期限を越える。
         let behavior = Behavior { step_cost: Duration::from_nanos(1000), ..Behavior::default() };
         let whole = ran(DEADLINES, behavior, Limits::DEFAULT.advance_batch().get());
         assert_eq!(whole.0.end, End::Exited { code: 0, exception: None });

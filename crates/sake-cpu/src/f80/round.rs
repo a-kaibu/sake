@@ -260,4 +260,25 @@ mod tests {
         assert_eq!(up.value.significand, 0x4000_0000_0000_0001);
         assert!(up.up);
     }
+
+    /// 小ささは丸めた後で判定する: 指数 0 で丸めると最小の正規化数に届くなら下位桁あふれにしない。指数が 0 より
+    /// 下なら、丸めで繰り上がっても小さすぎる。どの精度でも、届かない値は小さすぎる。
+    #[test]
+    fn tininess_is_decided_after_rounding_at_every_precision() {
+        let underflow = |exponent: i32, significand: u64, extra: u64, precision: Precision| {
+            let rounded = pack(false, exponent, significand, extra, precision, Rounding::Nearest);
+            assert!(rounded.raised.contains(Exceptions::PRECISION), "{exponent} {significand:#x} {extra:#x} {precision:?}");
+            rounded.raised.contains(Exceptions::UNDERFLOW)
+        };
+        for precision in [Precision::Double, Precision::Single] {
+            assert!(!underflow(0, u64::MAX, 0, precision), "{precision:?} 繰り上がって最小の正規化数");
+            assert!(underflow(-1, u64::MAX, 0, precision), "{precision:?} 指数が 0 より下");
+            assert!(underflow(0, 0x8000_0000_0000_0001, 0, precision), "{precision:?} 届かない");
+        }
+        // 64 ビットの精度では、余りの最上位が 1 (切り上げる) で仮数が全て 1 のときだけ届く。
+        assert!(!underflow(0, u64::MAX, INTEGER | 1, Precision::Extended));
+        assert!(underflow(-1, u64::MAX, INTEGER | 1, Precision::Extended));
+        assert!(underflow(0, u64::MAX - 1, INTEGER | 1, Precision::Extended));
+        assert!(underflow(0, u64::MAX, 1, Precision::Extended), "切り上げない余り");
+    }
 }

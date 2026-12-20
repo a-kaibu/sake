@@ -15,6 +15,7 @@ use crate::end::End;
 use crate::guest::Va;
 
 pub mod cases;
+mod userland;
 #[cfg(kani)]
 mod proofs;
 
@@ -30,7 +31,11 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 32] = [
+static CASES: [Case; 33] = [
+    Case {
+        api: "LeaveCriticalSection",
+        case: CrtCase::LeaveByNonOwner,
+    },
     Case {
         api: "__getmainargs",
         case: CrtCase::WildcardExpansion,
@@ -217,8 +222,9 @@ impl crate::win::ctx::DllState for Crt {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Sake`] の [`crate::win::api::Dll::tables`])。win/crt/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &APIS,
+    &userland::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Crt {}

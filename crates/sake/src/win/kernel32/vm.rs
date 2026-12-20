@@ -25,13 +25,23 @@ use crate::load::Placed;
 use crate::pe::Image;
 use kome::{ProcessId, ProcessPhase};
 
-/// ゲートの範囲の大きさ (rustc の定数の評価が桁あふれを確かめる — 関数の中の式だと Flux が定数の関係を追えない。
-/// `u64::from` は定数の中では呼べないので u32 で数え、使う所で広げる)。
-const GATE_SPAN: u32 = GATE_LAST - GATE_FIRST + 1;
+/// 両端を含む範囲 `first..=last` のバイト数 (`u64::from` は定数の中では呼べないので u32 で数え、使う所で広げる)。
+/// 前提の下では回り込まないので、回り込む演算は厳密な引き算と足し算に一致する。
+///
+/// # 契約
+/// - 前: `first <= last` で、`last - first` は `u32::MAX` より小さい @flux
+/// - 後: `last - first + 1` @test(spans_count_both_ends)
+#[flux_rs::spec(fn(first: u32, last: u32{first <= last && last - first < 4294967295}) -> u32)]
+const fn span(first: u32, last: u32) -> u32 {
+    last.wrapping_sub(first).wrapping_add(1)
+}
+
+/// ゲートの範囲の大きさ。
+const GATE_SPAN: u32 = span(GATE_FIRST, GATE_LAST);
 /// 利用者の範囲の大きさ。
-const USER_SPAN: u32 = USER_LAST - USER_FIRST + 1;
+const USER_SPAN: u32 = span(USER_FIRST, USER_LAST);
 /// システムの範囲の大きさ。
-const SYSTEM_SPAN: u32 = SYSTEM_LAST - SYSTEM_FIRST + 1;
+const SYSTEM_SPAN: u32 = span(SYSTEM_FIRST, SYSTEM_LAST);
 
 /// 範囲を記録する所 (このモジュール) の証。kome のマッピングを直に置く・外す `Env` の口 (`commit`・
 /// `reserve`・`map`・`unmap`) はこれを求める。欄が非公開なので、作れるのはこのモジュールだけ。
@@ -226,8 +236,10 @@ pub enum Origin {
     Image,
     /// スレッドのスタック。
     Stack,
-    /// ヒープの区画。
+    /// プロセスのヒープと、伸びるヒープが後から足した区画 (Windows と形が違う)。
     Heap,
+    /// `HeapCreate` のヒープの初めの区画 (予約して、確定は初めの大きさから使う分だけ伸ばす。Windows と同じ形)。
+    CreatedHeap,
     /// `GetEnvironmentStringsA` の写し。
     Environment,
     /// スレッドの TLS の区画。
@@ -251,7 +263,7 @@ impl Origin {
     /// - 後: VirtualAlloc、音のバッファとスタックは MEM_PRIVATE、イメージは MEM_IMAGE @test(sake::guests vquery::the_default_host_matches_windows)
     const fn query_type(self) -> Shape {
         match self {
-            Origin::Virtual | Origin::SoundBuffer | Origin::Stack => Shape::Same(MEM_PRIVATE),
+            Origin::Virtual | Origin::SoundBuffer | Origin::Stack | Origin::CreatedHeap => Shape::Same(MEM_PRIVATE),
             Origin::Image => Shape::Same(MEM_IMAGE),
             Origin::Heap => Shape::Unsupported(Kernel32Case::AddressInHeap),
             Origin::Environment => Shape::Unsupported(Kernel32Case::AddressInEnvironmentCopy),
@@ -404,9 +416,9 @@ impl Windows {
     /// # 契約
     /// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
     ///
-/// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
-#[flux_rs::spec(fn(&Self) -> u32)]
-pub(in crate::win) fn allocated_bytes(&self) -> u32 {
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(in crate::win) fn allocated_bytes(&self) -> u32 {
         self.kernel32.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
     }
 
@@ -435,7 +447,7 @@ pub(in crate::win) fn allocated_bytes(&self) -> u32 {
         match self.allocation_of(addr) {
             None => Ok(None),
             Some((base, Allocation { len, protect: _, origin: Origin::Virtual })) => Ok(Some((base, len))),
-            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. })) => {
+            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. })) => {
                 Err(End::Unsupported(Unsupported::Api { api, case: Kernel32Case::AddressInForeignAllocation.into() }))
             }
         }
@@ -467,15 +479,61 @@ pub(in crate::win) fn allocated_bytes(&self) -> u32 {
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env — 確定の途中で止まる
     ///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Self, &mut Env, u32, Origin) -> Result<Result<Va, Resource>, End>)]
-pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, Origin) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
         if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, Prot::READ_WRITE)? {
             return Ok(Err(resource));
         }
         self.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
         Ok(Ok(base))
+    }
+
+    /// 利用者の範囲に `len` バイト (ページの倍数) を予約し、先頭の `commit` バイト (ページの倍数、`len` 以下) を
+    /// 読み書きできるように確定して、`origin` として記録する。
+    ///
+    /// # 契約
+    /// - 前: `len` と `commit` はページの倍数で、`commit` は `len` 以下 @caller
+    /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
+    /// - 後: 利用者の範囲の最も低い空きを予約し、先頭の `commit` バイトを確定し、記録してその先頭を返す @test(sake::guests heapcommit::the_default_host_matches_windows)
+    /// - 変える: env, self.kernel32
+    /// - 失敗: 変えうる env, self.kernel32 — 予約した後で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, Origin) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn reserve_committing(&mut self, env: &mut Env<'_>, len: u32, commit: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+        let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
+        if let Err(resource) = env.reserve(&RECORDING, self.core.process, base, u64::from(len))? {
+            return Ok(Err(resource));
+        }
+        self.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
+        if commit == 0 {
+            return Ok(Ok(base));
+        }
+        match self.commit_pages(env, Pages { first: base.get(), end: base.get().wrapping_add(commit) }, Prot::READ_WRITE)? {
+            Ok(()) => Ok(Ok(base)),
+            Err(resource) => {
+                self.release(env, base)?;
+                Ok(Err(resource))
+            }
+        }
+    }
+
+    /// [`Windows::reserve_committing`] で予約した中の `[first, first + len)` (ページの倍数) を読み書きできるように確定する。
+    ///
+    /// # 契約
+    /// - 前: 範囲は予約した確保の中の、まだ確定していないページ @caller
+    /// - 拒む: 並びを読めない、または戻せなければ `End`。資源が足りなければ `Ok(Err(資源))` (確定しない)
+    /// - 後: 範囲を確定して読み書きできるようにする @test(sake::guests heapcommit::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 確定したページを戻す途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, u32, u32) -> Result<Result<(), Resource>, End>)]
+    pub(in crate::win) fn commit_reserved(&self, env: &mut Env<'_>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
+        let end = first.checked_add(len).ok_or(state("確定の範囲の終わり"))?;
+        self.commit_pages(env, Pages { first, end }, Prot::READ_WRITE)
     }
 
     /// [`Windows::allocate`] で取った確保を外し、記録を消す。
@@ -509,9 +567,9 @@ pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: O
     /// - 変える: env
     /// - 失敗: 変えうる env — 確保の途中で止まる
     ///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&Self, &mut Env, u32) -> Result<Result<Va, Resource>, End>)]
-pub(in crate::win) fn system_block(&self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, u32) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn system_block(&self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
         let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_SPAN)).ok_or(state("環境の範囲"))?;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let Some(addr) = env.kernel.find_free(self.core.process, u64::from(len), page, within)? else {
@@ -942,7 +1000,7 @@ pub(in crate::win) fn system_block(&self, env: &mut Env<'_>, len: u32) -> Result
                         self.release(env, Va::new(addr))?;
                         Ok(Ok(()))
                     }
-                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. }) => {
+                    Some(Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. }) => {
                         Err(End::Unsupported(Unsupported::Api { api: API_FREE, case: Kernel32Case::FreeForeignAllocation.into() }))
                     }
                 }
@@ -1014,13 +1072,15 @@ mod tests {
         assert!(matches!(alloc_kind(MEM_RESERVE | MEM_TOP_DOWN), Kind::Unsupported(_)));
     }
 
+    /// 両端を含むので、一点の範囲は 1 バイト、ゲートの範囲は 64 KiB、利用者の範囲は 2 GiB から下の 64 KiB と
+    /// ゲートから上の 1 MiB を引いた大きさ、システムの範囲は 256 KiB。
     #[test]
-    fn the_span_constants_count_their_ranges() {
+    fn spans_count_both_ends() {
+        assert_eq!(span(5, 5), 1);
+        assert_eq!(span(0, u32::MAX - 1), u32::MAX);
         assert_eq!(GATE_SPAN, 0x1_0000);
         assert_eq!(USER_SPAN, 0x7FEF_0000);
         assert_eq!(SYSTEM_SPAN, 0x4_0000);
-        // 範囲は重ならずに並ぶ。
-        assert!(USER_FIRST + USER_SPAN - 1 == USER_LAST && GATE_FIRST + GATE_SPAN - 1 == GATE_LAST && SYSTEM_FIRST + SYSTEM_SPAN - 1 == SYSTEM_LAST);
     }
 
     #[test]

@@ -22,6 +22,20 @@ for file in crates/*/src/**/proofs.rs; do
         checks+=("$package:$harness")
     done
 done
+# ゲストの C (guest/crt/proofs/*.c) の証明: `/* cbmc::proof */` の次の行の `void 名前(void) {`。Kani に同梱の
+# cbmc が、ビルドする DLL と同じ C の本体を確かめる。
+declare -A c_files=()
+for file in guest/crt/proofs/*.c; do
+    mapfile -t harnesses < <(grep -A1 '^/\* cbmc::proof \*/$' "$file" | sed -n 's/^void \([a-z0-9_]*\)(void) {$/\1/p')
+    if [ "${#harnesses[@]}" -eq 0 ] || [ "$(grep -c '^/\* cbmc::proof \*/$' "$file")" -ne "${#harnesses[@]}" ]; then
+        echo "$file: cbmc::proof の数と、見つけた証明の数が合わない" >&2
+        exit 1
+    fi
+    for harness in "${harnesses[@]}"; do
+        checks+=("guest-crt:$harness")
+        c_files[$harness]=$file
+    done
+done
 if [ "${#checks[@]}" -eq 0 ]; then
     echo "証明が一つも見つからない" >&2
     exit 1
@@ -44,20 +58,95 @@ if [ "$#" -ne 0 ]; then
 fi
 passed=()
 
+# ゲストの C の証明 `$1` を、docs/proofs.tsv の展開の上限まで展開しきったと確かめて動かす (32 ビットの x86)。
+run_cbmc() {
+    local cbmc unwind
+    cbmc="$(ls "${KANI_HOME:-$HOME/.kani}"/kani-*/bin/cbmc 2>/dev/null | head -n 1)"
+    if [ -z "$cbmc" ]; then
+        echo "Kani に同梱の cbmc が無い (cargo kani setup)"
+        return 1
+    fi
+    unwind="$(awk -F'\t' -v name="$1" '$1 == name { print $2 }' docs/proofs.tsv)"
+    if [ -z "$unwind" ]; then
+        echo "docs/proofs.tsv に展開の上限が無い"
+        return 1
+    fi
+    timeout "$limit" "$cbmc" "${c_files[$1]}" --i386-linux --function "$1" --unwind "$unwind" --unwinding-assertions \
+        --bounds-check --pointer-check --signed-overflow-check --pointer-overflow-check --div-by-zero-check
+}
+
 # 一つの証明の時間の上限 (秒)。超えた証明は失敗にし、どれが遅いかを出す。全ての証明が
 # CI の各証明ジョブの時間 (ci.yml の kani_shards の timeout-minutes) に収まるように保つ。
 limit=300
+# The three fast clock proofs share a compile. Keep their original serial
+# path when the shard assignment does not contain the complete group.
+clock_names=(
+    tick_clock_scale_is_exact
+    tick_clock_rounding_error_is_bounded
+    tick_clock_grid_boundaries
+)
+clock_batch=1
+for name in "${clock_names[@]}"; do
+    if ! printf '%s\n' "${checks[@]}" | grep -Fxq "sake:$name"; then
+        clock_batch=0
+    fi
+done
+clock_done=0
+
+run_clock_batch() (
+    local receipt
+    receipt=$(mktemp) || return 1
+    trap 'rm -f -- "$receipt"' EXIT
+    local -a names=() filters=()
+    local name
+    for name in "${clock_names[@]}"; do
+        names+=("win::winmm::proofs::$name")
+        filters+=(--harness "win::winmm::proofs::$name")
+    done
+    # The batch also has the original outer wall cap (not just CBMC's cap).
+    timeout "$limit" cargo kani -p sake -Z stubbing -Z unstable-options --jobs 1 \
+        --harness-timeout "$limit" --exact --export-json "$receipt" "${filters[@]}" || return "$?"
+    python3 -I scripts/ci/kani_batch_receipt.py "$receipt" "${names[@]}"
+)
+
 for check in "${checks[@]}"; do
     package=${check%%:*}
     harness=${check#*:}
     started=$SECONDS
     status=0
-    out="$(timeout "$limit" cargo kani -p "$package" -Z stubbing --harness "$harness" 2>&1)" || status=$?
+    if [ "$clock_batch" -eq 1 ] && [ "$package" = sake ]; then
+        for name in "${clock_names[@]}"; do
+            if [ "$name" = "$harness" ]; then
+                if [ "$clock_done" -eq 0 ]; then
+                    if ! out="$(run_clock_batch 2>&1)"; then
+                        echo 'FAILED    grouped clock proofs' >&2
+                        printf '%s\n' "$out" | tail -60 >&2
+                        exit 1
+                    fi
+                    clock_done=1
+                    echo "clock batch ($((SECONDS - started)) 秒)"
+                fi
+                bounds="$(awk -F'\t' -v name="$harness" '$1 == name { print "展開の上限 " $2 "、範囲: " $3 }' docs/proofs.tsv)"
+                if [ -z "$bounds" ]; then
+                    echo "FAILED    $harness: docs/proofs.tsv に検証条件と範囲が無い" >&2
+                    exit 1
+                fi
+                echo "ok        $harness (clock batch、$bounds)"
+                passed+=("$check")
+                continue 2
+            fi
+        done
+    fi
+    if [ "$package" = guest-crt ]; then
+        out="$(run_cbmc "$harness" 2>&1)" || status=$?
+    else
+        out="$(timeout "$limit" cargo kani -p "$package" -Z stubbing --harness "$harness" 2>&1)" || status=$?
+    fi
     if [ "$status" -eq 124 ]; then
         echo "FAILED    $harness: ${limit} 秒で終わらない (証明を分けるか、範囲を狭めて docs/proofs.tsv に書く)" >&2
         exit 1
     fi
-    if [ "$status" -eq 0 ] && grep -q '^VERIFICATION:- SUCCESSFUL' <<< "$out" && grep -q '1 successfully verified harnesses, 0 failures' <<< "$out"; then
+    if [ "$status" -eq 0 ] && { { grep -q '^VERIFICATION:- SUCCESSFUL' <<< "$out" && grep -q '1 successfully verified harnesses, 0 failures' <<< "$out"; } || { [ "$package" = guest-crt ] && grep -q '^VERIFICATION SUCCESSFUL$' <<< "$out"; }; }; then
         bounds="$(awk -F'\t' -v name="$harness" '$1 == name { print "展開の上限 " $2 "、範囲: " $3 }' docs/proofs.tsv)"
         if [ -z "$bounds" ]; then
             echo "FAILED    $harness: docs/proofs.tsv に検証条件と範囲が無い" >&2

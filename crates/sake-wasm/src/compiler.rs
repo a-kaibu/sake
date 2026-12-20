@@ -136,7 +136,6 @@ impl Compiler {
         let wasm = tier::module_with_exits(&self.head, ir, self.compact_exits);
         meter.leave(open);
         let wasm = wasm.ok_or(Error::Unemitted)?;
-        let simd = ir.effects.iter().any(|effect| effect.touches_xmm());
-        Ok(Block { start: ir.start, end: ir.end, insts: ir.steps.len(), bytes: ir.end.wrapping_sub(ir.start), wasm, simd })
+        Ok(Block { start: ir.start, end: ir.end, insts: ir.steps.len(), bytes: ir.end.wrapping_sub(ir.start), wasm, sync: crate::abi::Sync::of(&ir.effects) })
     }
 }

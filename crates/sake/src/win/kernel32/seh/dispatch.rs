@@ -84,9 +84,10 @@ impl Windows {
     /// # 契約
     /// - 拒む: 共有の利用者データの例外、スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 例外のアドレスを EIP にした CONTEXT と記録を置いて連なりへ配る。どれも処理せず未処理の例外の関数も無ければ、例外を覚えてプロセスを例外の番号で終える @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn raise(&mut self, env: &mut Env<'_>, thread: ThreadId, exception: Exception) -> Result<(), End> {
+        self.quiet_ended(env)?;
         if let Detail::Access(touched) = exception.detail
             && (SHARED_FIRST..=SHARED_LAST).contains(&touched.addr)
         {
@@ -128,7 +129,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読めない理由を覚える
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<u32, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<u32, End>)]
     pub(super) fn exception_list(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         abi::read_value::<u32>(self.core.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST)).or_fault()?.map_err(|_| state("スレッド環境を読めない"))
@@ -143,7 +144,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(super) fn set_exception_list(&self, env: &mut Env<'_>, thread: ThreadId, head: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_EXCEPTION_LIST), head).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
@@ -158,7 +159,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読めない理由を覚える
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(u32, u32), End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<(u32, u32), End>)]
     pub(super) fn stack_limits(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let read = abi::read_value::<[u8; 8]>(self.core.process, env, Va::new(teb.wrapping_add(TEB_STACK_BASE).get())).or_fault()?.map_err(|_| state("スレッド環境を読めない"))?;
@@ -176,7 +177,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, (u32, u32)) -> Result<Option<[u32; 3]>, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, u32, (u32, u32)) -> Result<Option<[u32; 3]>, End>)]
     pub(super) fn registration(&self, env: &mut Env<'_>, reg: u32, limits: (u32, u32)) -> Result<Option<[u32; 3]>, End> {
         let (limit, base) = limits;
         if !on_stack(reg, limit, base) {
@@ -204,7 +205,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, (u32, u32)) -> Result<bool, End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, u32, (u32, u32)) -> Result<bool, End>)]
     pub(super) fn valid_handler(&self, env: &mut Env<'_>, handler: u32, limits: (u32, u32)) -> Result<bool, End> {
         let (limit, base) = limits;
         if (limit..base).contains(&handler) {
@@ -230,7 +231,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, &Block, u32) -> Result<(), End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, u32, &Block, u32) -> Result<(), End>)]
     pub(super) fn save_block(&self, env: &mut Env<'_>, at: u32, block: &Block, flags: u32) -> Result<(), End> {
         let pieces: [(u32, &[u8]); 2] = [(block.record.wrapping_add(4), &flags.to_le_bytes()), (at, &block.bytes(at))];
         abi::write_pieces(self.core.process, env, &pieces).or_fault()?.map_err(|_| state("配送の状態へ書けない"))
@@ -331,7 +332,7 @@ impl Windows {
     /// - 失敗: 変えうる env — 書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, &mut Block, Nested, u32) -> Result<(), End>)]
+    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32, &mut Block, Nested, u32) -> Result<(), End>)]
     pub(super) fn push_nested(&self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: &mut Block, nested: Nested, establisher: u32) -> Result<(), End> {
         let head = self.exception_list(env, thread)?;
         block.frame = [head, Self::nested_gate(nested), establisher];
@@ -422,8 +423,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 配送の状態が無ければアクセス違反を上げる。例外のハンドラの答えなら RtlDispatchException の扱い、未処理の例外の関数の答えなら底の扱い ([`Windows::filter_returned`])、巻き戻しのハンドラの答えなら巻き戻しを続ける @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
@@ -469,8 +470,8 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
     /// - 後: 引数の記録のフラグと登録の三つ目の語から答えを決め、配送の文脈を書き、EAX を答えにして戻り先へ戻る。引数を読めなければアクセス違反 @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Nested) -> Result<(), End>)]

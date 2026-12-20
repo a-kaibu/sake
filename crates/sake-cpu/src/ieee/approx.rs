@@ -63,7 +63,9 @@ pub fn reciprocal_root(bits: u32) -> u32 {
         _ => {
             // 入力 2^E × 1.m (E = field - 127) の平方根の逆数は 2^(-floor(E / 2)) × (表の値、指数 126)。表は E の偶奇で選ぶ。
             let unbiased = i32::try_from(field).unwrap_or(0).wrapping_sub(127);
-            let (table, half) = if unbiased & 1 == 0 { (&ROOT_EVEN, unbiased / 2) } else { (&ROOT_ODD, unbiased.wrapping_sub(1) / 2) };
+            // floor(E / 2) は div_euclid (負の奇数も下へ丸める)。
+            let table = if unbiased & 1 == 0 { &ROOT_EVEN } else { &ROOT_ODD };
+            let half = unbiased.div_euclid(2);
             let result = u32::try_from(126i32.wrapping_sub(half)).unwrap_or(0);
             let entry = table.get(usize::try_from(mantissa >> 13).unwrap_or(0)).copied().unwrap_or(0);
             (result << 23) | (u32::from(entry) << 11)

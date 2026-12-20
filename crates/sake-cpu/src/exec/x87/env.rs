@@ -216,3 +216,29 @@ impl<B: Bus> Ctx<'_, B> {
         Ok(Done::NOTHING)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::f80::F80;
+
+    /// 16 ビットの形の像は環境の 14 バイトと ST(0) から ST(7) の 80 バイト (94 バイト) で、その後ろは 0 のまま。
+    /// 読み戻せば同じ値のレジスタになる (32 ビットの形も)。
+    #[test]
+    fn images_hold_exactly_eight_registers_after_the_environment() {
+        let mut fpu = Fpu::INIT;
+        for i in 0..8u8 {
+            fpu.set_st(i, F80::from_bytes([i.wrapping_add(1); 10]));
+        }
+        for (layout, len) in [(Layout::Bits16, 94usize), (Layout::Bits32, 108)] {
+            let (bytes, written) = image(&fpu, layout);
+            assert_eq!(written, len);
+            assert!(bytes.get(len..).is_some_and(|rest| rest.iter().all(|byte| *byte == 0)), "{layout:?}");
+            let mut back = Fpu::INIT;
+            load_image(&mut back, &bytes, layout);
+            for i in 0..8u8 {
+                assert_eq!(back.raw(i), fpu.raw(i), "{layout:?} ST({i})");
+            }
+        }
+    }
+}

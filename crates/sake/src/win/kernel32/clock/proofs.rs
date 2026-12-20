@@ -1,0 +1,41 @@
+//! 高分解能の時計 (QueryPerformanceFrequency・QueryPerformanceCounter) の整数の性質。ゲストのメモリへの
+//! 書き込みと Windows 実機との照合は guest/perfcounter.c の縦断試験。
+//!
+//! 値は c(n) = sat(n + 1 ms) / 100。正の数での整数除算と飽和する足し算は単調なので c は単調で、
+//! n = 0 でも 1 ms / 100 ns = 10000 以上 (0 にならない)。周波数 × 1 刻みのナノ秒 = 1 秒なので、c の増え方を
+//! 周波数で割った秒は kome の時刻の秒と 100 ns の切り捨ての差しか違わない。
+
+use super::{PERFORMANCE_FREQUENCY, PERFORMANCE_TICK_NANOS, performance_count};
+use kome::Instant;
+
+#[kani::proof]
+#[kani::unwind(1)]
+fn performance_count_is_monotonic_and_never_zero() {
+    let earlier: u64 = kani::any();
+    let later: u64 = kani::any();
+    kani::assume(earlier <= later);
+    let before = performance_count(Instant::from_nanos(earlier));
+    let after = performance_count(Instant::from_nanos(later));
+    assert!(before <= after);
+    assert!(before >= 10_000);
+}
+
+#[kani::proof]
+#[kani::unwind(1)]
+fn performance_count_tracks_the_clock() {
+    let nanos: u64 = kani::any();
+    kani::assume(nanos <= u64::MAX - 1_000_000);
+    let count = performance_count(Instant::from_nanos(nanos));
+    // count * 100 は n + 1 ms を 100 ns に切り捨てた値。
+    let scaled = u128::from(count) * u128::from(PERFORMANCE_TICK_NANOS);
+    let shifted = u128::from(nanos) + 1_000_000;
+    assert!(scaled <= shifted);
+    assert!(shifted - scaled < u128::from(PERFORMANCE_TICK_NANOS));
+}
+
+#[kani::proof]
+#[kani::unwind(1)]
+fn performance_frequency_is_one_second_of_ticks() {
+    assert_eq!(PERFORMANCE_FREQUENCY * PERFORMANCE_TICK_NANOS, 1_000_000_000);
+    assert_eq!(u64::from_le_bytes(PERFORMANCE_FREQUENCY.to_le_bytes()), 10_000_000);
+}

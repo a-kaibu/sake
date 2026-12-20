@@ -95,7 +95,8 @@ pub(super) fn measure_system(bytes: &[u8], cumulative: bool) -> Option<SystemMea
     let mut width = 0u32;
     let mut chars = 0u32;
     let mut cumulative_by_byte = Vec::new();
-    for unit in encoding::units(bytes) {
+    let mut units = encoding::units(bytes);
+    while let Some(unit) = units.read() {
         let w = unit_width(unit)?;
         width = width.wrapping_add(w);
         chars = chars.wrapping_add(1);
@@ -379,7 +380,8 @@ fn linked_invalid_width(logical: &crate::win::gdi32::text::font::Font) -> i64 {
 pub(super) fn measure_memfont(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &crate::win::gdi32::text::font::Font, bytes: &[u8], extra: i64, cumulative: bool) -> Result<MemfontMeasure, MemfontError> {
     let mut width = 0i64;
     let mut cumulative_by_byte = if cumulative { Vec::with_capacity(bytes.len()) } else { Vec::new() };
-    for unit in encoding::units(bytes) {
+    let mut units = encoding::units(bytes);
+    while let Some(unit) = units.read() {
         let base = match memfont_unit_code(ttf, logical, unit)? {
             Some(cp) => crate::win::gdi32::text::truetype::width(ttf, logical, cp).ok_or(MemfontError::Unsized)?,
             None => linked_invalid_width(logical),

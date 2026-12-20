@@ -20,13 +20,19 @@
 //! 末尾呼び出しする (どこまで進んでも、返るのは最後のブロックの理由と、足した命令の数)。
 
 use sake_cpu::alu::{Cond, DivideError, Shift};
-use sake_cpu::inst::{MulDiv, Trap};
+use sake_cpu::inst::MulDiv;
 use sake_cpu::Width;
 
 use sake_guestmem::backing::Backing;
-use sake_guestmem::backing::Generation;
+use sake_guestmem::backing::{Generation, MapId};
 use sake_guestmem::Page;
 use sake_guestmem::tlb::{TLB_NEVER, TLB_WORDS};
+
+mod trap;
+mod x87;
+
+pub use trap::{DIVIDE_KIND, trap_code, trap_from};
+pub use x87::{decode_x87, encode_x87, exact_f64};
 
 /// 汎用レジスタ 8 つ (`Reg::ALL` の順、4 バイトずつ)。
 pub const REGS: u32 = 0;
@@ -90,11 +96,41 @@ pub const MXCSR: u32 = LAZY_B + 4;
 /// XMM0 (16 バイトごとに XMM0 から XMM7、欄はリトルエンディアン)。最適化の段のブロックはここを直に読み書きする。
 pub const XMM: u32 = MXCSR + 12;
 const _: () = assert!(XMM.is_multiple_of(16), "XMM は 16 バイトの境");
+/// x87 の状態 ([`X87_LEN`] バイト)。初めに物理的なレジスタ R0 から R7 (16 バイトごとに、仮数 8 バイトと符号・指数 2 バイト。
+/// [`X87_F64`] のビットが立つレジスタは初めの 8 バイトが倍精度のビット)、その後に [`X87_TOP`] から [`X87_F64`] の欄。x87 の命令を行う最適化の段のブロックがここを直に読み書きする。
+pub const X87: u32 = XMM + 8 * 16;
+/// TOP (下位 3 ビット)。
+pub const X87_TOP: u32 = X87 + 8 * 16;
+/// 空きの印 (ビット i が R(i))。
+pub const X87_EMPTY: u32 = X87_TOP + 4;
+/// 状態語の持つビット (例外・SF・条件の符号。TOP・ES・B は除く。C1 は [`X87_C1`] が 0 のときだけ意味がある)。
+pub const X87_STATUS: u32 = X87_EMPTY + 4;
+/// 制御語。
+pub const X87_CONTROL: u32 = X87_STATUS + 4;
+/// FIP。
+pub const X87_IP: u32 = X87_CONTROL + 4;
+/// 遅延した C1 の演算の番号 ([`sake_cpu::fpu::LazyC1::code`])。
+///
+/// 0 なら C1 は [`X87_STATUS`] のビット。0 でなければ、C1 は
+/// 演算を [`X87_C1_A`]・[`X87_C1_B`] (倍精度のビット) に施した参照実行器の丸めが切り上げたか ([`sake_cpu::fpu::LazyC1::up`])。
+/// 最適化の段のブロックは C1 を作らずに演算と値を置き、ホストが [`decode_x87`] で作る。
+pub const X87_C1: u32 = X87_IP + 4;
+/// 遅延した C1 の一つ目の値 (8 バイト)。
+pub const X87_C1_A: u32 = X87_C1 + 4;
+/// 遅延した C1 の二つ目の値 (8 バイト)。
+pub const X87_C1_B: u32 = X87_C1_A + 8;
+const _: () = assert!(X87_C1_A.is_multiple_of(8), "倍精度の値は 8 バイトの境");
+/// 倍精度で持つ物理的なレジスタの印 (ビット i が R(i))。
+///
+/// ビットが立つレジスタは、16 バイトの初めの 8 バイトが値を正確に表す倍精度のビットで、符号・指数の 2 バイトは意味を持たない。
+/// 最適化の段のブロックは値を倍精度で持つので、入口と抜け道で 80 ビットの形と行き来せずに倍精度のまま読み書きする。
+/// ホストは [`encode_x87`] で倍精度に正確に収まる値 (0 か倍精度の正規化数) を倍精度で置き、[`decode_x87`] で 80 ビットに戻す。
+pub const X87_F64: u32 = X87_C1_B + 8;
 /// 状態の記憶の大きさ。
-pub const STATE_BYTES: u32 = XMM + 8 * 16;
+pub const STATE_BYTES: u32 = X87_F64 + 4;
 /// 状態の記憶の大きさ (ホストの配列の長さ)。
-pub const STATE_LEN: usize = 272;
-const _: () = assert!(STATE_BYTES == 272, "STATE_LEN と同じにする");
+pub const STATE_LEN: usize = 444;
+const _: () = assert!(STATE_BYTES == 444, "STATE_LEN と同じにする");
 
 /// 一度の `run` の呼び出しの指定: 実行してよい命令の数と、呼び出しの前後に写す状態の記憶の範囲。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,24 +141,55 @@ pub struct Run {
     pub sync: Sync,
 }
 
-/// 状態の記憶のどこまでを呼び出しの前後に写すか。XMM と MXCSR を読み書きするブロックを置いたことが無ければ、
-/// 呼び出しの間に XMM も MXCSR も変わらないので写さない (SSE を使わないプログラムの呼び出しの費用を増やさない)。
+/// 状態の記憶のどこまでを呼び出しの前後に写すか。整数の部分 ([`INTEGER_LEN`] バイト: [`encode`]・[`decode`]) は常に写す。
+/// XMM と MXCSR を読み書きするブロックを置いたことが無ければ、呼び出しの間に XMM も MXCSR も変わらないので写さない。x87 も同じ
+/// (SSE や x87 を使わないプログラムの呼び出しの費用を増やさない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sync {
-    /// [`INTEGER_LEN`] バイト (整数のレジスタ・EFLAGS・数など) だけ ([`encode`]・[`decode`])。
-    Integer,
-    /// それに加えて MXCSR と XMM の [`SIMD_LEN`] バイト ([`encode_simd`]・[`decode_simd`])。
-    Simd,
+pub struct Sync {
+    /// MXCSR と XMM の [`SIMD_LEN`] バイトも写す ([`encode_simd`]・[`decode_simd`])。
+    pub simd: bool,
+    /// x87 の [`X87_LEN`] バイトも写す ([`encode_x87`]・[`decode_x87`])。
+    pub x87: bool,
+}
+
+impl Sync {
+    /// 整数の部分だけ。
+    pub const INTEGER: Sync = Sync { simd: false, x87: false };
+
+    /// 作用 `effects` のブロックが要る範囲。
+    ///
+    /// # 契約
+    /// - 後: XMM か MXCSR に触れる作用があれば simd、x87 の作用があれば x87 @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (作用を数えるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&[sake_ssa::ir::Effect]) -> Sync)]
+    pub fn of(effects: &[sake_ssa::ir::Effect]) -> Sync {
+        Sync { simd: effects.iter().any(|effect| effect.touches_xmm()), x87: effects.iter().any(|effect| effect.touches_x87()) }
+    }
+
+    /// 二つの範囲を合わせたもの。
+    ///
+    /// # 契約
+    /// - 後: どちらかが写す部分を写す範囲 @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
+    #[must_use]
+    pub const fn with(self, other: Sync) -> Sync {
+        Sync { simd: self.simd || other.simd, x87: self.x87 || other.x87 }
+    }
 }
 
 /// 整数の部分 (MXCSR の手前まで) のバイト数。
 pub const INTEGER_LEN: usize = 132;
 const _: () = assert!(MXCSR == 132, "INTEGER_LEN と同じにする");
-/// MXCSR から終わりまでの SIMD の部分のバイト数。
-pub const SIMD_LEN: usize = STATE_LEN - INTEGER_LEN;
+/// MXCSR から x87 の手前までの SIMD の部分のバイト数。
+pub const SIMD_LEN: usize = 140;
+const _: () = assert!(X87 == MXCSR + 140, "SIMD_LEN と同じにする");
 /// SIMD の部分の中の XMM0 から XMM7 の範囲 (128 バイト)。
 const XMM_RANGE: core::ops::Range<usize> = 12..SIMD_LEN;
-const _: () = assert!(XMM == MXCSR + 12 && STATE_BYTES == XMM + 128, "XMM_RANGE と同じにする");
+const _: () = assert!(XMM == MXCSR + 12 && X87 == XMM + 128, "XMM_RANGE と同じにする");
+/// x87 の部分のバイト数。
+pub const X87_LEN: usize = STATE_LEN - INTEGER_LEN - SIMD_LEN;
+const _: () = assert!(X87_LEN == 172 && STATE_BYTES == X87 + 172, "x87 は状態の記憶の終わりまで");
 
 /// XMM レジスタ `xmm` の 32 ビットの欄 `lane` の状態の記憶の位置。
 ///
@@ -141,10 +208,11 @@ pub fn xmm_lane(xmm: u8, lane: u8) -> u32 {
 /// ブロックは抜ける EIP の欄 ([`link_slot`]) に
 /// 関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
 /// 同じ欄に落ちる二つのブロックは、後からつないだ方が欄を持つ (もう一方へは移らずホストへ返る)。
-/// V8 は表を import する Instance ごとに表の大きさの分の仕事をするので、欄は多くしすぎない
-/// (ブロックが表を import していたとき、4096 欄ではブロックの読み込みの時間が 4〜9 倍になった。
-/// 今は表を import するのはつなぎの module だけ。docs/measurements.md)。
-pub const LINK_SLOTS: u32 = 256;
+/// V8 は表を import する Instance ごとに表の大きさの分の仕事をする (ブロックが表を import していたとき、4096 欄では
+/// ブロックの読み込みの時間が 4〜9 倍になった)。今は表を import するのはつなぎの module 一つだけなので、欄を多くしても
+/// 読み込みは重くならない。256 欄では実ゲームの数百のブロックが欄を取り合い、入るたびにつなぎ直していた
+/// (docs/measurements.md「つなぎを実行をまたいで残す」)。
+pub const LINK_SLOTS: u32 = 4096;
 const _: () = assert!(LINK_SLOTS.is_power_of_two(), "欄の番号はハッシュの上のビット");
 /// つなぎの表の欄ごとの印 (欄に置いたブロックの先頭の EIP、4 バイトずつ) の位置。状態の記憶の中。
 pub const LINK_TAGS: u32 = 1024;
@@ -307,6 +375,14 @@ impl Watch {
     /// - 後: 占める頁 (一つ目、あれば二つ目) @test(a_write_through_an_alias_rewrites_the_running_block)
     pub fn pages(&self) -> impl Iterator<Item = Page> {
         core::iter::once(self.first.0).chain(self.second.map(|(page, _)| page))
+    }
+
+    /// 占める頁と、翻訳したときのその頁の対応と保護 ([`Generation::map`])。
+    ///
+    /// # 契約
+    /// - 後: 占める頁 (一つ目、あれば二つ目) と、翻訳したときのその頁の対応と保護 @test(a_remapped_linked_block_between_runs_runs_the_new_code)
+    pub fn mappings(&self) -> impl Iterator<Item = (Page, MapId)> {
+        core::iter::once(self.first).chain(self.second).map(|(page, generation)| (page, generation.map))
     }
 
     /// どれかの頁の世代が変わったか。
@@ -673,62 +749,6 @@ pub const fn divide_from(code: i32) -> Option<Result<(), DivideError>> {
     }
 }
 
-/// 割り算の誤りのトラップの種類。値は [`divide_code`] の番号。
-pub const DIVIDE_KIND: i32 = 0;
-
-/// トラップの種類と付随の値。
-///
-/// # 契約
-/// - 後: トラップの (種類, 付随の値)。割り算の誤りは (DIVIDE_KIND, divide_code)、割り込みは (6, 番号)、#MF は (8, 待つ例外の 7 ビット)、#XM は (9, 起きた例外の 6 ビット)、#GP は (10, 0) @test(every_trap_round_trips_through_its_code)
-#[must_use]
-///
-/// 篩型で絞らない: 組のそれぞれの収まりは組の篩型には書けない
-#[flux_rs::spec(fn(Trap) -> (i32, i32))]
-pub fn trap_code(trap: Trap) -> (i32, i32) {
-    match trap {
-        Trap::DivideError(error) => (DIVIDE_KIND, divide_code(Err(error))),
-        Trap::InvalidOpcode => (1, 0),
-        Trap::Privileged => (2, 0),
-        Trap::TooLong => (3, 0),
-        Trap::Breakpoint => (4, 0),
-        Trap::Overflow => (5, 0),
-        Trap::Interrupt(vector) => (6, i32::from(vector)),
-        Trap::SingleStep => (7, 0),
-        Trap::FloatError(pending) => (8, i32::from(pending.bits())),
-        Trap::SimdError(raised) => (9, i32::from(raised.bits())),
-        Trap::Protection => (10, 0),
-    }
-}
-
-/// トラップの種類と付随の値から戻す。
-///
-/// # 契約
-/// - 拒む: 知らない種類、割り算の成功の値、8 ビットに収まらない割り込みの番号なら `None`
-/// - 後: 種類 `kind` と値 `value` のトラップ (trap_code の逆) @test(every_trap_round_trips_through_its_code)
-#[must_use]
-///
-/// 篩型で絞らない: 種類と値はどの値でも (知らない組は拒む)
-#[flux_rs::spec(fn(i32, i32) -> Option<Trap>)]
-pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
-    Some(match kind {
-        DIVIDE_KIND => match divide_from(value)? {
-            Ok(()) => return None,
-            Err(error) => Trap::DivideError(error),
-        },
-        1 => Trap::InvalidOpcode,
-        2 => Trap::Privileged,
-        3 => Trap::TooLong,
-        4 => Trap::Breakpoint,
-        5 => Trap::Overflow,
-        6 => Trap::Interrupt(u8::try_from(value).ok()?),
-        7 => Trap::SingleStep,
-        8 => Trap::FloatError(sake_cpu::fpu::FloatPending::from_bits(u8::try_from(value).ok()?)),
-        9 => Trap::SimdError(sake_cpu::f80::Exceptions::from_bits(u16::try_from(value).ok()?)),
-        10 => Trap::Protection,
-        _ => return None,
-    })
-}
-
 /// 状態の記憶の整数の部分の初めの内容 (`cpu` と速い経路の番地 `bases` を書き、命令の数とトラップを 0 にする)。
 ///
 /// # 契約
@@ -779,6 +799,30 @@ pub fn encode_simd(cpu: &sake_cpu::Cpu) -> [u8; SIMD_LEN] {
     bytes
 }
 
+/// `bytes` の `at` からの 4 バイトの値 (リトルエンディアン)。
+///
+/// # 契約
+/// - 拒む: `bytes` に収まらなければ `None`
+/// - 後: `at` からの 4 バイトの値 @test(x87_state_round_trips_through_the_state_memory)
+///
+/// 篩型で絞らない: 位置はどの値でも (はみ出せば None)
+#[flux_rs::spec(fn(&[u8], usize) -> Option<u32>)]
+fn word_at(bytes: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(bytes.get(at..at.checked_add(4)?)?.try_into().ok()?))
+}
+
+/// `bytes` の `at` からの 8 バイトの値 (リトルエンディアン)。
+///
+/// # 契約
+/// - 拒む: `bytes` に収まらなければ `None`
+/// - 後: `at` からの 8 バイトの値 @test(x87_state_round_trips_through_the_state_memory)
+///
+/// 篩型で絞らない: 位置はどの値でも (はみ出せば None)
+#[flux_rs::spec(fn(&[u8], usize) -> Option<u64>)]
+fn long_at(bytes: &[u8], at: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(bytes.get(at..at.checked_add(8)?)?.try_into().ok()?))
+}
+
 /// 状態の記憶の EFLAGS の欄 `flags` と遅延したフラグ (`op`・`a`・`b`) が表す EFLAGS。
 ///
 /// # 契約
@@ -817,16 +861,13 @@ pub struct Returned {
 /// 篩型で絞らない: 記憶はどの長さでも (短ければ拒む)
 #[flux_rs::spec(fn(&[u8], &mut sake_cpu::Cpu) -> Option<Returned>)]
 pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
-    let word = |offset: u32| -> Option<u32> {
-        let start = usize::try_from(offset).ok()?;
-        Some(u32::from_le_bytes(bytes.get(start..start.checked_add(4)?)?.try_into().ok()?))
-    };
+    let word = |offset: u32| word_at(bytes, usize::try_from(offset).ok()?);
     for (index, reg) in (0u32..).zip(sake_cpu::Reg::ALL) {
         cpu.set_reg(reg, word(REGS.saturating_add(index.saturating_mul(4)))?);
     }
     cpu.eip = word(EIP)?;
     cpu.flags = sake_cpu::Flags::from_bits(flags(word(FLAGS)?, word(LAZY_OP)?, word(LAZY_A)?, word(LAZY_B)?)?);
-    let long = |offset: u32| -> Option<u64> { Some(u64::from(word(offset)?) | (u64::from(word(offset.saturating_add(4))?) << 32)) };
+    let long = |offset: u32| long_at(bytes, usize::try_from(offset).ok()?);
     let (baseline_steps, optimized_steps) = (long(BASELINE_STEPS)?, long(OPTIMIZED_STEPS)?);
     let steps = baseline_steps.checked_add(optimized_steps)?;
     Some(Returned { steps, optimized_steps, trap: (word(TRAP_KIND)?.cast_signed(), word(TRAP_VALUE)?.cast_signed()) })

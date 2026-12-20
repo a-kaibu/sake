@@ -186,24 +186,42 @@ impl HostPath {
 
 /// 名前の大文字と小文字の違いを除いた形。
 ///
-/// Windows (NTFS) は名前を大文字の表で照合し、ASCII だけでなく
-/// 全角の英字・ギリシャ文字・キリル文字・ローマ数字も同じ名前と見なす (日本語版 Windows 実機、
-/// guest/sjispath.ja-golden)。照合の組が同じになればよいので、表示を ASCII の小文字に保つため小文字へ畳む。
-/// 一文字の小文字にならない文字 (İ など) はそのまま。
+/// Windows (NTFS) は名前の UTF-16 の単位を一つずつ大文字の表で写して照合する。表は LCMAP_UPPERCASE と同じ (guest/casemap.golden から作った写し)。Unicode の大文字・小文字の
+/// 決まりとは違う: ケルビン記号と k、Ω 記号と ω、ẞ と ß、ǅ と Ǆ、補助面の文字は Windows では別の名前
+/// (guest/namecase.golden)。全角の英字・ギリシャ文字・キリル文字・ローマ数字は同じ名前 (guest/sjispath.ja-golden)。
 ///
 /// # 契約
-/// - 後: 各々の文字を、小文字が一文字ならその小文字にした名前 (冪等)。ASCII の名前は ASCII の小文字の名前 @test(folding_ignores_case_like_windows)
+/// - 後: 各々の文字を `fold_char` で写した名前 (冪等) @test(folding_follows_the_measured_upper_table) @test(sake::guests namecase::the_default_host_matches_windows)
 #[must_use]
 pub fn fold_name(name: &str) -> String {
-    name.chars()
-        .map(|c| {
-            let mut lower = c.to_lowercase();
-            match (lower.next(), lower.next()) {
-                (Some(one), None) => one,
-                (Some(_), Some(_)) | (None, _) => c,
-            }
-        })
-        .collect()
+    name.chars().map(fold_char).collect()
+}
+
+/// 一文字を名前の照合の大文字の表で写す。基本多言語面の文字は一単位なので表で写し、補助面の文字 (サロゲートの対)
+/// はそのまま (表はサロゲートを写さず、サロゲートへも写さない: 試験 the_upper_table_keeps_surrogates_apart)。
+///
+/// # 契約
+/// - 後: 基本多言語面の文字は測った大文字の表で写した文字、補助面の文字はそのまま @test(folding_follows_the_measured_upper_table)
+#[must_use]
+pub fn fold_char(c: char) -> char {
+    let mut units = [0u16; 2];
+    match c.encode_utf16(&mut units) {
+        [unit] => char::from_u32(u32::from(fold_unit(*unit))).unwrap_or(c),
+        _ => c,
+    }
+}
+
+/// UTF-16 の単位一つを名前の照合の大文字の表で写す (`fold_name` の一単位。Node のホストが JavaScript の名前を
+/// 同じ表で畳むのに使う)。
+///
+/// 篩型で絞らない: 単位も写しも 16 ビットの全ての値をとる
+///
+/// # 契約
+/// - 後: 測った大文字の表で写した単位 @test(folding_follows_the_measured_upper_table)
+#[must_use]
+#[flux_rs::sig(fn(u16) -> u16)]
+pub fn fold_unit(unit: u16) -> u16 {
+    crate::win::kernel32::ctype::upper(unit)
 }
 
 /// 記憶域への非同期の要求。
@@ -463,6 +481,8 @@ pub struct WallClock {
 impl WallClock {
     /// 1970 年 1 月 1 日 0 時 (UTC) の FILETIME。
     pub const EPOCH_1970: u64 = 116_444_736_000_000_000;
+    /// 決まった壁時計 (偽のホストと仮想の時計の実ホストの時刻 0): 2026 年 1 月 1 日 0 時 (UTC)、日本の標準時。
+    pub const FIXED: WallClock = WallClock { utc: WallClock::EPOCH_1970 + 1_767_225_600 * 10_000_000, bias: -540 };
 }
 
 /// 単調時刻と壁時計。

@@ -673,3 +673,63 @@ module = "msvcrt"
 name = "_ismbblead"
 contract = "今の多バイトのコードページで下位の 8 ビットが先行バイトなら 1、他は 0。"
 verified = ["mbcs.golden: start.lead.81, lead.81, lead.181, lead.41, leads"]
+
+[[function]]
+module = "kernelbase"
+name = "EnterCriticalSection"
+contract = "持ち主が無ければ入り (RecursionCount 1、OwningThread は呼んだスレッドの ID)、自分が持ち主なら RecursionCount を一つ増やす。他のスレッドが持つ間は待ち、LockCount は待つスレッドの数を表す (一つなら -6)。一度でも待ったセクションは、以後 LockSemaphore が -1。抜けたスレッドに起こされたら入り直す。値を返さない。"
+verified = ["critsec.golden: enter.lock_count, enter.owner_is_me, enter.again.recursion_count, wait.blocked, contended.lock_count, contended.lock_semaphore, after.counters.lock_semaphore, worker.entered.before, worker.entered, worker.recursion, worker.owner_ok, total"]
+
+[[function]]
+module = "kernelbase"
+name = "TryEnterCriticalSection"
+contract = "持ち主が無いか自分が持ち主なら、EnterCriticalSection と同じく入って TRUE。他のスレッドが持つなら待たずに FALSE。"
+verified = ["critsec.golden: try.own, try.own.fields.recursion_count, worker.tried, try.free"]
+
+[[function]]
+module = "kernelbase"
+name = "LeaveCriticalSection"
+contract = "RecursionCount を一つ減らし、0 になれば持ち主を外し (LockCount の持ち主のビットを戻す)、待つスレッドがあれば一つを起こす。値を返さない。 持っていないスレッドが抜けるのは扱わない (CrtUnsupported)。"
+verified = ["critsec.golden: leave.two.recursion_count, leave.all.lock_count, leave.all.owner_is_zero, after.worker.lock_count, after.counters.lock_count"]
+
+[[function]]
+module = "kernelbase"
+name = "GetLastError"
+contract = "スレッド環境の最後のエラーコード (TEB+0x34) を返す。"
+verified = ["headless.golden: open.missing.error, close.again.error"]
+
+[[function]]
+module = "kernelbase"
+name = "SetLastError"
+contract = "スレッド環境の最後のエラーコードを書く。"
+verified = ["headless.golden: open.missing.error"]
+
+[[function]]
+module = "kernelbase"
+name = "GetCurrentThreadId"
+contract = "呼んだスレッドの ID。"
+verified = ["audio.golden: (function.call の main で、通知の手続きのスレッドと比べる)"]
+
+[[function]]
+module = "kernelbase"
+name = "GetCurrentProcessId"
+contract = "ゲストに見せるプロセス ID (0 でない 4 の倍数で、いつも同じ。スレッドの ID と違う。最後のエラーは変えない)。"
+verified = ["procid.golden: id.nonzero, id.align, id.again, id.thread"]
+
+[[function]]
+module = "kernelbase"
+name = "TlsGetValue"
+contract = "呼んだスレッドの番号の値を返し、最後のエラーを 0 にする (番号 64 からの値は、そのスレッドがまだ書いていなければ 0)。1088 以上の番号は 0 と ERROR_INVALID_PARAMETER。"
+verified = ["slots.golden: get.fresh, get.fresh.error, get.set, get.set.error, thread.fresh, thread.error, thread.mine, get.out_of_range, get.out_of_range.error, high.fresh, high.fresh.error, high.thread.fresh, high.thread.error"]
+
+[[function]]
+module = "kernelbase"
+name = "TlsSetValue"
+contract = "呼んだスレッドの番号の値を書き、TRUE を返す。番号 64 からは、そのスレッドで初めて書くときに 1024 個の欄を取り (取れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY)、スレッド環境の TlsExpansionSlots から指す。1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
+verified = ["slots.golden: set.ok, get.set, thread.own, thread.mine, set.out_of_range, set.out_of_range.error, high.set, high.get, high.thread.own, high.thread.mine"]
+
+[[function]]
+module = "kernelbase"
+name = "PeekMessageA"
+contract = "user32 の PeekMessageA。hwnd がスレッド環境に覚えた hwnd (TEB+0xB0) と同じで旗が PM_REMOVE・PM_NOYIELD だけで、スレッド環境の「列が空」の印 (TEB+0xAC、互換層がその hwnd の番号の範囲の無い選び方を空と確かめた後で互換層へ入る口もタイマーの期限も通っていない) が立っていれば (番号の範囲に関わらず)、MSG にも最後のエラーにも触れずに FALSE。他は互換層の sake!PeekMessageHost を同じ引数で呼び、その値を返す。"
+verified = ["peekquiet.golden: self.empty, self.got, filter.empty, filter.range.got, filter.window.got, thread.empty, thread.got, timer.empty, timer.got, window.empty, window.other.empty, window.other.got, window.other.again.got, window.thread.empty, window.thread.got, window.timer.empty, window.timer.got", "window.golden: peek.empty, timer.none"]

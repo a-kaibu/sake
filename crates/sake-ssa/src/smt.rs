@@ -11,7 +11,7 @@ use core::fmt::Write;
 
 use sake_cpu::{Reg, Width};
 
-use crate::ir::{Bin, Block, Effect, Input, Node, Un, Value, Wide};
+use crate::ir::{Bin, Block, Effect, EffectId, Input, Node, Un, Value, Wide};
 
 mod integer;
 mod outcome;
@@ -107,7 +107,7 @@ const fn bits(width: Width) -> u32 {
 ///
 /// 篩型で絞らない: 読み出しの番号はどの値でも (式の文字列に埋めるだけ)
 #[flux_rs::spec(fn<L>(char, Node, L) -> String)]
-fn expr<L: Fn(u32) -> String>(prefix: char, node: Node, load: L) -> String {
+fn expr<L: Fn(EffectId) -> String>(prefix: char, node: Node, load: L) -> String {
     match node {
         Node::Const(k) => alloc::format!("#x{k:08x}"),
         Node::Input(input) => String::from(input_name(input)),
@@ -157,9 +157,10 @@ fn wide_expr(op: Wide, hi: &str, lo: &str, divisor: &str) -> String {
 /// - 後: ブロック `block` の `k` 番目の作用の読み出しの値 `lk` を 32 ビットに 0 で広げた式 (作用が無ければ 32 ビットとして)
 ///
 /// 篩型で絞らない: 読み出しの番号はどの値でも (式の文字列に埋めるだけ)
-#[flux_rs::spec(fn(&Block, u32) -> String)]
-fn load_name(block: &Block, k: u32) -> String {
-    let width = block.effects.get(usize::try_from(k).unwrap_or(usize::MAX)).and_then(|effect| effect.access()).map_or(Width::W32, |(_, width)| width);
+#[flux_rs::spec(fn(&Block, EffectId) -> String)]
+fn load_name(block: &Block, effect: EffectId) -> String {
+    let k = effect.0;
+    let width = block.effects.get(effect.index()).and_then(|effect| effect.access()).map_or(Width::W32, |(_, width)| width);
     match width {
         Width::W32 => alloc::format!("l{k}"),
         Width::W8 | Width::W16 => alloc::format!("((_ zero_extend {}) l{k})", 32u32.saturating_sub(bits(width))),
@@ -221,7 +222,9 @@ pub fn equivalence(a: &Block, b: &Block) -> Result<String, Shape> {
         (Effect::Trap { trap: a, .. }, Effect::Trap { trap: b, .. }) => a == b,
         (Effect::XmmLoad { xmm: a, lane: i }, Effect::XmmLoad { xmm: b, lane: j }) | (Effect::XmmStore { xmm: a, lane: i, .. }, Effect::XmmStore { xmm: b, lane: j, .. }) => (a, i) == (b, j),
         (Effect::Float(a), Effect::Float(b)) => outcome::float_code(a) == outcome::float_code(b),
-        (Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_), _) => false,
+        (Effect::X87Wait, Effect::X87Wait) => true,
+        (Effect::X87(a), Effect::X87(b)) => (a.op, a.at, a.len) == (b.op, b.at, b.len),
+        (Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_), _) => false,
     };
     if a.effects.len() != b.effects.len() || !a.effects.iter().zip(&b.effects).all(|(x, y)| same_kind(x, y)) {
         return Err(Shape::Effects);

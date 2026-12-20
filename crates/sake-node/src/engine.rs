@@ -18,6 +18,7 @@ use sake_cpu::exec::MemFault;
 use std::collections::BTreeMap;
 
 use sake_wasm::abi::{self, Running, Stored};
+use sake_wasm::batch::Batch;
 use sake_wasm::dispatch::{Called, Chain, Engine};
 use sake_guestmem::backing::Backing;
 use sake_guestmem::region::{LinearRegion, RegionSource};
@@ -78,9 +79,9 @@ fn access<B: Backing>(bus: *mut (), load: bool, addr: u32, data: &mut [u8], code
         let number = i32::from(done.is_err());
         (done, number)
     } else {
-        let watched = bus.watched_writes();
+        let watched = bus.watch_epoch();
         let done = bus.store(addr, data);
-        if bus.watched_writes() != watched {
+        if bus.watch_epoch() != watched {
             imports::unlink();
             UNLINKED.with(|cell| cell.set(true));
         }
@@ -205,9 +206,14 @@ fn bases<B: Backing>(bus: &B) -> Result<abi::Bases, &'static str> {
 /// 使い直し、`WebAssembly.Instance` への参照を消す)。
 #[derive(Debug, Default)]
 pub struct JsEngine {
-    /// 読み込んだ module の番号から、その Wasm のバイト数へ。
-    sizes: BTreeMap<i32, usize>,
-    /// 返されていない module の Wasm のバイト数の合計。
+    /// 読み込んだ module (ブロックの関数) の番号から、それを読み込んだまとめた module の識別へ。
+    modules: BTreeMap<i32, u64>,
+    /// まとめた module の識別から、その Wasm のバイト数と、まだ返されていない関数の数へ。V8 は関数が一つでも
+    /// 残っていればまとめた module の全体を持つので、最後の関数が返されるまで全体を数える。
+    batches: BTreeMap<u64, (usize, usize)>,
+    /// 次のまとめた module の識別。
+    next_batch: u64,
+    /// 返されていない関数のある、まとめた module の Wasm のバイト数の合計。
     held: usize,
     /// つなぎの表に関数を置いた後、まだ外していない。表は JavaScript の Sake が実行をまたいで持つので、
     /// 外す責任はこの実行器にある (Translator のつなぎの記録は、次の実行の新しい Translator には無い)。
@@ -219,7 +225,7 @@ impl Drop for JsEngine {
     /// 同じ表から前の実行の翻訳へ移れない。レビュー ada52fb7 §1 P1)。
     fn drop(&mut self) {
         imports::unlink();
-        for module in core::mem::take(&mut self.sizes).into_keys() {
+        for module in core::mem::take(&mut self.modules).into_keys() {
             imports::release(module);
         }
     }
@@ -240,15 +246,21 @@ impl Engine for JsEngine {
 
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-    #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<i32, &str>)]
-    fn instantiate(&mut self, wasm: &[u8]) -> Result<i32, &'static str> {
-        let module = imports::instantiate(wasm);
-        if module < 0 {
+    #[flux_rs::spec(fn(&mut Self, &Batch) -> Result<Vec<i32>, &str>)]
+    fn instantiate(&mut self, batch: &Batch) -> Result<Vec<i32>, &'static str> {
+        let mut modules = vec![-1; batch.count()];
+        if imports::instantiate(batch.bytes(), &mut modules) < 0 || modules.iter().any(|module| *module < 0) {
             return Err("V8 がブロックの module を読み込めなかった");
         }
-        self.sizes.insert(module, wasm.len());
-        self.held = self.held.saturating_add(wasm.len());
-        Ok(module)
+        let id = self.next_batch;
+        self.next_batch = self.next_batch.wrapping_add(1);
+        let bytes = batch.bytes().len();
+        self.batches.insert(id, (bytes, modules.len()));
+        self.held = self.held.saturating_add(bytes);
+        for module in &modules {
+            self.modules.insert(*module, id);
+        }
+        Ok(modules)
     }
 
     ///
@@ -259,8 +271,15 @@ impl Engine for JsEngine {
         if self.linked {
             self.unlink();
         }
-        let bytes = self.sizes.remove(&module).unwrap_or(0);
-        self.held = self.held.saturating_sub(bytes);
+        if let Some(id) = self.modules.remove(&module)
+            && let Some((bytes, live)) = self.batches.get_mut(&id)
+        {
+            *live = live.saturating_sub(1);
+            if *live == 0 {
+                self.held = self.held.saturating_sub(*bytes);
+                self.batches.remove(&id);
+            }
+        }
         imports::release(module);
     }
 
@@ -292,10 +311,14 @@ impl Engine for JsEngine {
     #[flux_rs::spec(fn<B>(&mut Self, &i32, &mut Cpu, &mut B, abi::Run, Running, &Chain) -> Result<Called, &str>)]
     fn call<B: Backing>(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, run: abi::Run, code: Running, chain: &Chain) -> Result<Called, &'static str> {
         let mut state = imports::State([0; abi::STATE_LEN]);
-        let (integer, simd) = state.0.split_at_mut(abi::INTEGER_LEN);
+        let (integer, rest) = state.0.split_at_mut(abi::INTEGER_LEN);
+        let (simd, x87) = rest.split_at_mut(abi::SIMD_LEN);
         integer.copy_from_slice(&abi::encode(cpu, bases(bus)?));
-        if run.sync == abi::Sync::Simd {
+        if run.sync.simd {
             simd.copy_from_slice(&abi::encode_simd(cpu));
+        }
+        if run.sync.x87 {
+            x87.copy_from_slice(&abi::encode_x87(cpu));
         }
         FAULT.with(|cell| cell.set(None));
         UNLINKED.with(|cell| cell.set(false));
@@ -306,10 +329,14 @@ impl Engine for JsEngine {
         if number < 0 {
             return Err("V8 でブロックの実行が失敗した");
         }
-        let (integer, simd) = state.0.split_at(abi::INTEGER_LEN);
+        let (integer, rest) = state.0.split_at(abi::INTEGER_LEN);
+        let (simd, x87) = rest.split_at(abi::SIMD_LEN);
         let returned = abi::decode(integer, cpu).ok_or("ブロックの状態の記憶が読めない")?;
-        if run.sync == abi::Sync::Simd {
+        if run.sync.simd {
             abi::decode_simd(simd, cpu).ok_or("ブロックの状態の記憶が読めない")?;
+        }
+        if run.sync.x87 {
+            abi::decode_x87(x87, cpu).ok_or("ブロックの状態の記憶が読めない")?;
         }
         Ok(Called { code: number, steps: returned.steps, optimized_steps: returned.optimized_steps, trap: returned.trap, fault: FAULT.with(Cell::get), unlinked: UNLINKED.with(Cell::get) })
     }

@@ -81,53 +81,25 @@ pub fn is_entry_outside(block: &Block, value: Value, defines: u32) -> bool {
 ///
 /// # 契約
 /// - 後: レジスタ 8 つと EIP は全てのビット。EFLAGS は Unchanged なら無し、Lazy なら a と b の全てと (writes_prior なら) prior の演算が決めないビット、Value なら全て @test(demanded_bits_cover_every_observed_bit)
+///
+/// 戻り値は固定の長さの配列 (レジスタ 8 つ・EIP・EFLAGS の 3 つの欄) で、使わない欄は `None`。呼び出し側は
+/// `into_iter().flatten()` で読む (最適化の段は命令ごとに呼ぶので、ヒープに割り当てない)。
+///
+/// 篩型で絞らない: 値はグラフのノードの番号で、ビットの需要は演算ごとの規則で決まる見積もり
+#[flux_rs::spec(fn(&Block, &Step) -> [Option<(Value, u32)>; _])]
 #[must_use]
-pub fn state_uses(block: &Block, step: &Step) -> StateUses {
-    let mut items = [None; SLOTS];
-    let mut len = 0usize;
-    for value in step.after.regs.into_iter().chain([step.after.eip]) {
-        if let Some(slot) = items.get_mut(len) {
-            *slot = Some((value, ALL));
-        }
-        len = len.wrapping_add(1);
-    }
-    let flags: [Option<(Value, u32)>; 3] = match flags_write(block, step) {
+pub fn state_uses(block: &Block, step: &Step) -> [Option<(Value, u32)>; STATE_USES] {
+    let [r0, r1, r2, r3, r4, r5, r6, r7] = step.after.regs;
+    let [f0, f1, f2] = match flags_write(block, step) {
         FlagsWrite::Unchanged => [None; 3],
         FlagsWrite::Lazy(lazy) => [Some((lazy.a, ALL)), Some((lazy.b, ALL)), writes_prior(block, lazy).then_some((lazy.prior, !lazy.op.defines()))],
         FlagsWrite::Value(value) => [Some((value, ALL)), None, None],
     };
-    for entry in flags.into_iter().flatten() {
-        if let Some(slot) = items.get_mut(len) {
-            *slot = Some(entry);
-        }
-        len = len.wrapping_add(1);
-    }
-    StateUses { items, at: 0 }
+    [Some((r0, ALL)), Some((r1, ALL)), Some((r2, ALL)), Some((r3, ALL)), Some((r4, ALL)), Some((r5, ALL)), Some((r6, ALL)), Some((r7, ALL)), Some((step.after.eip, ALL)), f0, f1, f2]
 }
 
-/// 要る値の列の入れ物の大きさ (レジスタ 8・EIP・フラグの 3 個まで)。
-const SLOTS: usize = 12;
-
-/// 状態を書くのに要る値の列。確保しない: 大きさに上限があるので配列に持つ (翻訳は命令ごとに読む。
-/// Vec だと命令ごとの確保が最適化の段の生成で倍になる — scripts/ci/bench.sh の alloc_bytes)。
-/// 中身は前から隙間なく詰めてあり、最初の `None` が列の終わり。
-pub struct StateUses {
-    items: [Option<(Value, u32)>; SLOTS],
-    at: usize,
-}
-
-impl Iterator for StateUses {
-    type Item = (Value, u32);
-
-    ///
-    /// 篩型で絞らない: 値はグラフのノードの番号で、ビットの需要は演算ごとの規則で決まる見積もり
-    #[flux_rs::spec(fn(&mut Self) -> Option<(Value, u32)>)]
-    fn next(&mut self) -> Option<(Value, u32)> {
-        let item = self.items.get(self.at).copied().flatten()?;
-        self.at = self.at.wrapping_add(1);
-        Some(item)
-    }
-}
+/// [`state_uses`] の欄の数 (レジスタ 8 つ・EIP・EFLAGS の 3 つ)。
+pub const STATE_USES: usize = 12;
 
 /// 最上位の要るビットから下の全てのビット (足し算・引き算・掛け算の結果の下位のビットは、引数の同じ桁から
 /// 下だけで決まる)。

@@ -286,7 +286,76 @@ pub enum X87 {
     Legacy,
 }
 
+impl Operand {
+    /// メモリの相手を番地 `addr` そのもの ([`MemRef::absolute`]) にした相手 (ST(i) はそのまま)。
+    ///
+    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+    ///
+    /// # 契約
+    /// - 後: メモリの相手なら同じ形で番地が `addr` の相手、ST(i) ならそのまま @test(x87_blocks_match_the_reference)
+    #[must_use]
+    #[flux_rs::sig(fn(Operand, u32) -> Operand)]
+    pub const fn at_address(self, addr: u32) -> Operand {
+        let mem = MemRef::absolute(addr);
+        match self {
+            Operand::St(i) => Operand::St(i),
+            Operand::Real(_, real) => Operand::Real(mem, real),
+            Operand::Int(_, integer) => Operand::Int(mem, integer),
+            Operand::Bcd(_) => Operand::Bcd(mem),
+        }
+    }
+}
+
 impl X87 {
+    /// メモリの相手を番地 `addr` そのもの ([`MemRef::absolute`]) にした命令。Guest SSA は番地を値として持ち、ブロックの
+    /// 実行 (sake-ssa の eval) はこの命令を参照実行器で行う。
+    ///
+    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+    ///
+    /// # 契約
+    /// - 後: メモリの相手の番地だけを `addr` にした同じ命令 (メモリの相手が無ければそのまま) @test(x87_blocks_match_the_reference)
+    #[must_use]
+    #[flux_rs::sig(fn(X87, u32) -> X87)]
+    pub const fn at_address(self, addr: u32) -> X87 {
+        let mem = MemRef::absolute(addr);
+        match self {
+            X87::Load(src) => X87::Load(src.at_address(addr)),
+            X87::Store { dst, pop, truncate } => X87::Store { dst: dst.at_address(addr), pop, truncate },
+            X87::Arith { op, src } => X87::Arith { op, src: src.at_address(addr) },
+            X87::Compare { src, pops, unordered } => X87::Compare { src: src.at_address(addr), pops, unordered },
+            X87::StoreStatus(StatusTo::Mem(_)) => X87::StoreStatus(StatusTo::Mem(mem)),
+            X87::StoreControl(_) => X87::StoreControl(mem),
+            X87::LoadControl(_) => X87::LoadControl(mem),
+            X87::StoreEnv(_, layout) => X87::StoreEnv(mem, layout),
+            X87::LoadEnv(_, layout) => X87::LoadEnv(mem, layout),
+            X87::Save(_, layout) => X87::Save(mem, layout),
+            X87::Restore(_, layout) => X87::Restore(mem, layout),
+            X87::StoreStatus(StatusTo::Ax)
+            | X87::Constant(_)
+            | X87::StorePopQuiet(_)
+            | X87::ArithTo { .. }
+            | X87::CompareFlags { .. }
+            | X87::Test
+            | X87::Examine
+            | X87::Unary(_)
+            | X87::Trig(_)
+            | X87::Math(_)
+            | X87::Scale
+            | X87::Extract
+            | X87::Remainder { .. }
+            | X87::Exchange(_)
+            | X87::Free { .. }
+            | X87::IncrementTop
+            | X87::DecrementTop
+            | X87::MoveIf { .. }
+            | X87::Init
+            | X87::ClearExceptions
+            | X87::Wait
+            | X87::Nop
+            | X87::Legacy => self,
+        }
+    }
+
     /// 待つ命令か (始める前に、隠していない例外が待っていれば #MF を起こす)。FN* の制御の命令は待たない。
     ///
     /// # 契約

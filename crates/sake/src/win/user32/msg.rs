@@ -9,7 +9,7 @@ use kome::{ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId};
 use super::api::{WM_CLOSE, WM_NULL, WM_USER, send, window_or_fail};
 use super::input::{WM_KEYDOWN, WM_KEYUP};
 use super::retrieve::{How, Retrieve, retrieve_with};
-use super::{Filter, Hwnd, Message, Queue, Target, WM_QUIT, WM_TIMER, millis};
+use super::{Filter, Hwnd, Message, Queue, Target, TickCount, WM_QUIT, WM_TIMER};
 use crate::end::{End, or_limit};
 
 use crate::guest::Va;
@@ -21,7 +21,7 @@ use crate::win::{Env, Reply, access_violation, state};
 /// HWND_BROADCAST。
 const HWND_BROADCAST: u32 = 0xFFFF;
 /// GetMessageA・PeekMessageA の hwnd の -1 (スレッドへのメッセージだけ)。
-const THREAD_ONLY: u32 = 0xFFFF_FFFF;
+pub(super) const THREAD_ONLY: u32 = 0xFFFF_FFFF;
 /// PM_REMOVE・PM_NOYIELD。
 const PM_REMOVE: u32 = 0x0001;
 const PM_NOYIELD: u32 = 0x0002;
@@ -169,7 +169,7 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam
             Err(reply) => return Ok(reply),
         }
     };
-    let time = millis(ctx.now());
+    let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;
     let (user, core, env) = ctx.parts();
     post(user, core.process, env, owner, Message { hwnd, message, wparam, lparam, time, pt })?;
@@ -202,7 +202,7 @@ pub(super) fn post_quit_message(ctx: &mut Ctx<'_, '_, User>, (code,): (u32,)) ->
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn peek_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(in crate::win) fn peek_message(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     if flags & !(PM_REMOVE | PM_NOYIELD) != 0 {
         return Err(unsupported("PeekMessageA", User32Case::QueueStatusFilter));
@@ -276,7 +276,7 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) ->
         if !registered {
             return Err(unsupported(API, User32Case::TimerWithoutProc));
         }
-        let now = millis(ctx.now());
+        let now = TickCount::at(ctx.now()).get();
         let args = [hwnd, WM_TIMER, wparam, now].map(Arg::Value).to_vec();
         // 手続きの EAX をそのまま返す (TIMERPROC は値を返さない型だが、Windows 実機はそうする)。
         return Ok(Reply::Call(Callback { target: lparam, args, then: Then::Result }));

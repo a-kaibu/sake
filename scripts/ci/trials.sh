@@ -1,15 +1,29 @@
 #!/usr/bin/env bash
-# 実ゲームの体験版で、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じことを確かめる。
+# 実ゲームの体験版 (docs/trials.tsv) の継続ベンチとプロファイル、実行器どうしの比較。
 #
-# docs/trials.tsv の体験版ごとに: sake prof fetch で目録から取り (SHA-256 を確かめて展開)、参照実行器で
-# sake の記録を作り、その記録を sake prof replay --cross で baseline と最適化の段で再生する。再生は
-# ホストとのやり取りの全て・画面と音の要約・終わり方・命令の数が記録と同じでなければ失敗する。
-# 体験版が途中で扱わない API に当たって止まっても、そこまでの実行が同じなら成り立つ。
+# 体験版は外 (VN Mirror Archive) から取らない。固定した体験版を GitHub Packages (ghcr.io/<owner>/sake-trials) から
+# docs/trials.tsv の層のダイジェストで取り (中身で照らす)、target/trials/<sha>/ に展開する (置き場へ置くのは
+# .github/workflows/trials-store.yml)。体験版ごとに:
+#
+# 1. 継続ベンチ: 最適化の段・仮想の時計で動かして記録 (.sakeprof) を書き、summary の数を docs/trial-bench/<sha>.tsv
+#    と照らす (scripts/ci/trial_bench.py)。記録・triage の JSON・数は target/trials-out/ に置き、CI が成果物にする。
+# 2. 全ての体験版で、参照実行器で cross 欄の命令数までの記録を作り、baseline と最適化の段で再生してホストとの
+#    やり取り・画面と音の要約・終わり方・命令の数が全て同じことを確かめる (trace::cross_replay)。
+#
+# TRIAL_BENCH_UPDATE=1 なら基準を書き直す。TRIALS_ONLY=<sha> なら一つだけ。
 set -euo pipefail
 
-cache="${SAKE_MIRROR_CACHE:-target/trials}"
-work="target/trials-work"
-mkdir -p "$cache" "$work"
+cd "$(dirname "$0")/../.."
+repo="${SAKE_TRIALS_REPOSITORY:-$(printf '%s' "${GITHUB_REPOSITORY_OWNER:-a-kaibu}" | tr '[:upper:]' '[:lower:]')/sake-trials}"
+games="${SAKE_TRIALS_DIR:-target/trials}"
+out="target/trials-out"
+# 実行ごとの写し。ゲームは自分のディレクトリへ書く (セーブ・Windows\Temp) ので、取った体験版はそのまま残し、
+# 毎回まっさらな写しで動かす (前の実行が書いたものがあると実行が変わり、数が手元と CI で違う)。
+runs="target/trials-run"
+mkdir -p "$games" "$out" "$runs"
+
+python3 -B scripts/ci/test_trial_store.py
+python3 -B scripts/ci/test_trial_bench.py
 cargo build --release --locked -p sake-cli
 sake="$(pwd)/target/release/sake"
 
@@ -17,28 +31,85 @@ sake="$(pwd)/target/release/sake"
 python3 -B scripts/ci/test_sokoban.py
 python3 -B scripts/ci/sokoban.py
 
-fail=0
-while IFS=$'\t' read -r sha codepage steps about; do
+# 体験版を置き場から取る (取ったダイジェストを体験版のディレクトリの外の <sha>.layer に残し、同じなら取り直さない。
+# ディレクトリの中に置くとゲストがファイルの一覧で見て、実行が変わる)。
+while IFS=$'\t' read -r sha codepage steps engine year exe layer cross about; do
   case "$sha" in '#'* | '') continue ;; esac
-  echo "== $sha $about"
-  listing="$("$sake" prof fetch "$sha" --cache "$cache")"
-  dir="$(printf '%s\n' "$listing" | head -n 1)"
-  exes="$(printf '%s\n' "$listing" | tail -n +2 | awk '{ $1 = ""; sub(/^ /, ""); print }')"
-  if [ "$(printf '%s\n' "$exes" | grep -c .)" != 1 ]; then
-    echo "実行ファイルが一つでない: $exes" >&2
-    fail=1
+  [ -n "${TRIALS_ONLY:-}" ] && [ "$sha" != "$TRIALS_ONLY" ] && continue
+  dir="$games/$sha"
+  if [ "$layer" = - ]; then
+    # まだ置き場に置いていない行 (trials-store が置いてダイジェストを出す)。手元で展開したものだけで動かす。
+    [ -d "$dir" ] || { echo "FAIL      $sha の層がまだ無い (trials-store のダイジェストを docs/trials.tsv に書く)" >&2; exit 1; }
     continue
   fi
-  exe="$(cd "$(dirname "$exes")" && pwd)/$(basename "$exes")"
-  record="$(pwd)/$work/$sha.trace"
-  (cd "$(dirname "$exe")" && "$sake" prof run "$exe" -o "$(dirname "$record")/$sha.reference.sakeprof" --engine reference --codepage "$codepage" --steps "$steps" --record "$record") || true
+  if [ "$(cat "$dir.layer" 2>/dev/null)" != "$layer" ]; then
+    rm -rf "$dir"
+    python3 -B scripts/ci/trial_store.py pull "$repo" "$layer" "$dir"
+    printf '%s' "$layer" > "$dir.layer"
+  fi
+done < docs/trials.tsv
+
+# 体験版 $1 のまっさらな写しを $runs/$1.$2 に作り、実行ファイル $3 の絶対パスを出す。
+fresh() {
+  local sha="$1" kind="$2" exe="$3" work
+  work="$runs/$sha.$kind"
+  rm -rf "$work"
+  mkdir -p "$work"
+  cp -a "$games/$sha/." "$work/"
+  printf '%s\n' "$(cd "$(dirname "$work/$exe")" && pwd)/$(basename "$exe")"
+}
+export -f fresh
+
+# 継続ベンチ: 体験版ごとに一つの処理 (CPU の数だけ並べる)。
+bench_one() {
+  local sha="$1" codepage="$2" steps="$3" exe="$4"
+  local path start end
+  path="$(fresh "$sha" bench "$exe")"
+  start="$(date +%s.%N)"
+  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$root/$out/$sha.sakeprof" --engine optimizing --codepage "$codepage" --steps "$steps" --virtual-clock --every 1000000 > "$root/$out/$sha.log" 2>&1) || true
+  end="$(date +%s.%N)"
+  awk -v a="$start" -v b="$end" 'BEGIN { printf "%.1f\n", b - a }' > "$out/$sha.seconds"
+  "$sake" prof summary "$out/$sha.sakeprof" > "$out/$sha.summary"
+  "$sake" prof triage "$out/$sha.sakeprof" > "$out/$sha.triage.json"
+}
+export -f bench_one
+root="$(pwd)"
+export sake games out root runs
+awk -F'\t' '!/^#/ && NF { print $1 "\t" $2 "\t" $3 "\t" $6 }' docs/trials.tsv \
+  | { if [ -n "${TRIALS_ONLY:-}" ]; then grep "^$TRIALS_ONLY"; else cat; fi; } \
+  | xargs -d '\n' -n 1 -P "$(nproc)" bash -c 'IFS=$'"'"'\t'"'"' read -r sha codepage steps exe <<< "$1"; bench_one "$sha" "$codepage" "$steps" "$exe"' _
+
+fail=0
+update=()
+[ -n "${TRIAL_BENCH_UPDATE:-}" ] && update=(--update)
+python3 -B scripts/ci/trial_bench.py check docs/trials.tsv docs/trial-bench "$out" "${update[@]}" || fail=1
+
+# 実行器どうしの比較 (全ての体験版。cross 欄の命令数までの頭)。体験版が途中で扱わない API に当たって止まっても、
+# そこまでの実行が同じなら成り立つ。体験版ごとに一つの処理 (CPU の数だけ並べる) で、結果は $out/<sha>.cross に置く。
+cross_one() {
+  local sha="$1" codepage="$2" cross="$3" exe="$4"
+  local path record verdict=ok
+  path="$(fresh "$sha" record "$exe")"
+  record="$root/$out/$sha.trace"
+  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$record.reference.sakeprof" --engine reference --codepage "$codepage" --steps "$cross" --virtual-clock --no-guest --record "$record" >/dev/null) || true
   for engine in baseline optimizing; do
-    if (cd "$(dirname "$exe")" && "$sake" prof replay "$exe" "$record" -o "$(dirname "$record")/$sha.$engine.sakeprof" --engine "$engine" --cross); then
-      echo "ok        $sha $engine は参照実行器と同じ"
+    path="$(fresh "$sha" "$engine" "$exe")"
+    if (cd "$(dirname "$path")" && "$sake" prof replay "$path" "$record" -o "$record.$engine.sakeprof" --engine "$engine" --no-guest --cross > "$root/$out/$sha.$engine.cross.log" 2>&1); then
+      echo "ok        $sha $engine は参照実行器と同じ (頭 $cross 命令)"
     else
-      echo "FAIL      $sha $engine が参照実行器と違う" >&2
-      fail=1
+      echo "FAIL      $sha $engine が参照実行器と違う ($out/$sha.$engine.cross.log)" >&2
+      verdict=FAIL
     fi
   done
-done < docs/trials.tsv
+  echo "$verdict" > "$root/$out/$sha.cross"
+  rm -rf "$runs/$sha.record" "$runs/$sha.baseline" "$runs/$sha.optimizing"
+}
+export -f cross_one
+rows="$(python3 -B scripts/ci/trial_bench.py cross docs/trials.tsv "${TRIALS_ONLY:-}")"
+rm -f "$out"/*.cross
+printf '%s\n' "$rows" \
+  | xargs -d '\n' -n 1 -P "$(nproc)" bash -c 'IFS=$'"'"'\t'"'"' read -r sha codepage cross exe <<< "$1"; cross_one "$sha" "$codepage" "$cross" "$exe"' _ || true
+while IFS=$'\t' read -r sha _ _ _; do
+  [ "$(cat "$out/$sha.cross" 2>/dev/null)" = ok ] || { echo "FAIL      $sha を参照実行器と比べ終えていない" >&2; fail=1; }
+done <<< "$rows"
 exit "$fail"

@@ -129,8 +129,12 @@ impl Sse {
     /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
     #[flux_rs::spec(fn(&mut Self, value: u32[@v]) -> Result<(), ReservedMxcsr>[#ok]
         ensures ok == (v < 65536))]
-    pub fn set_mxcsr(&mut self, value: u32) -> Result<(), ReservedMxcsr> {
-        self.mxcsr = u16::try_from(value).map_err(|_| ReservedMxcsr(value))?;
+    pub const fn set_mxcsr(&mut self, value: u32) -> Result<(), ReservedMxcsr> {
+        // ビット 16 以上が立つことは、値が 65536 以上であることと同じ (比較なら篩型の検査器が追える)。
+        if value >= 65_536 {
+            return Err(ReservedMxcsr(value));
+        }
+        self.mxcsr = crate::u32_to_u16(value);
         Ok(())
     }
 
@@ -323,5 +327,23 @@ impl Sse {
         let (result, raised) = ieee::to_int(size, bits & lane_mask(size), self.mode(), truncate);
         self.settle(&[Ieee::exact(0, raised)])?;
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Sse;
+
+    /// XMM の番号ごとに書いた値を、その番号でだけ読める (他の番号は変わらない)。
+    #[test]
+    fn each_xmm_register_holds_its_own_value() {
+        let mut sse = Sse::INIT;
+        for i in 0u8..8 {
+            sse.set_xmm(i % 8, u128::from(i) << 100 | 0x1234_5678);
+        }
+        for i in 0u8..8 {
+            assert_eq!(sse.reg(i % 8), u128::from(i) << 100 | 0x1234_5678, "XMM{i}");
+            assert_eq!(sse.xmm[usize::from(i)], u128::from(i) << 100 | 0x1234_5678);
+        }
     }
 }

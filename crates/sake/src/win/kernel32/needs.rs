@@ -104,6 +104,20 @@ pub(super) fn find_export(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol:
     ctx.whole().0.find_export(module, symbol)
 }
 
+/// kernel32 の `symbol` がゲストの中で動く関数なら、kernelbase.dll のその export のアドレス。
+///
+/// 篩型で絞らない: アドレスは kernelbase.dll を置いた所によって決まる。
+///
+/// # 契約
+/// - 拒む: ゲストの中で動く関数でなければ `Ok(None)`。kernelbase.dll の export が無ければ `End`
+/// - 後: kernelbase.dll の同じ名前の export のアドレス @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — export を引けないと分かった所で止まる
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, &Symbol) -> Result<Option<u32>, End>)]
+pub(super) fn guest_entry(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
+    ctx.whole().0.guest_entry(module, symbol)
+}
+
 /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
 ///
 /// # 契約
@@ -134,6 +148,54 @@ pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, origin: Origin
     win.allocate(env, len, origin)
 }
 
+/// [`crate::win::Windows::system_block`]: システムの範囲に `len` バイトの読み書きできる領域を取る。
+///
+/// # 契約
+/// - 前: `len` はページの倍数 @caller
+/// - 拒む: kome の失敗なら `End`。場所が無ければ `Ok(Err(資源))`
+/// - 後: システムの範囲の最も低い空きに置いた領域の先頭 @test(sake::guests csreinit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確保の途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<Va, Resource>, End>)]
+pub(super) fn system_block(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32) -> Result<Result<Va, Resource>, End> {
+    let (win, env) = ctx.whole();
+    win.system_block(env, len)
+}
+
+/// [`crate::win::Windows::reserve_committing`]: `len` バイトを予約し、先頭の `commit` バイトを確定する。
+///
+/// # 契約
+/// - 前: `len` と `commit` はページの倍数で、`commit` は `len` 以下 @caller
+/// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))`
+/// - 後: 予約して先頭を確定した確保の先頭 @test(sake::guests heapcommit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 予約した後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, Origin) -> Result<Result<Va, Resource>, End>)]
+pub(super) fn reserve_committing(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, commit: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+    let (win, env) = ctx.whole();
+    win.reserve_committing(env, len, commit, origin)
+}
+
+/// [`crate::win::Windows::commit_reserved`]: 予約した中の `[first, first + len)` を確定する。
+///
+/// # 契約
+/// - 前: 範囲は予約した確保の中の、まだ確定していないページ @caller
+/// - 拒む: kome の失敗なら `End`。資源が足りなければ `Ok(Err(資源))`
+/// - 後: 範囲を確定して読み書きできるようにする @test(sake::guests heapcommit::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確定したページを戻す途中で止まる
+///
+/// 篩型で絞らない: 番地と長さはどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<Result<(), Resource>, End>)]
+pub(super) fn commit_reserved(ctx: &mut Ctx<'_, '_, Kernel32>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
+    let (win, env) = ctx.whole();
+    win.commit_reserved(env, first, len)
+}
+
 /// [`crate::win::Windows::allocate`] で取った確保を外し、記録を消す。
 ///
 /// # 契約
@@ -144,21 +206,6 @@ pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, origin: Origin
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.release(env, base)
-}
-
-/// スレッドの最後のエラーコードを読む。
-///
-/// # 契約
-/// - 拒む: スレッドの状態が無い、またはスレッド環境を読めなければ `End`
-/// - 後: スレッドの最後のエラーコード
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 整数を受け取らず、返す語はどの値でも (欄を返すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId) -> Result<u32, End>)]
-pub(super) fn last_error(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<u32, End> {
-    let (win, env) = ctx.whole();
-    win.last_error(env, thread)
 }
 
 /// 名前のモジュールの基底。
@@ -323,21 +370,6 @@ pub(super) fn slot_area(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result
 pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
     let (win, env) = ctx.whole();
     win.write_slot(env, thread, index, value)
-}
-
-/// スレッド `thread` の番号 `index` の値を読む。追加の欄がまだ無ければ 0。
-///
-/// # 契約
-/// - 拒む: スレッドの状態が無い、番号が範囲の外、または読めなければ `End`
-/// - 後: スレッド `thread` の番号 `index` の値。追加の欄がまだ無ければ 0
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 添字はどの値でも (読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32) -> Result<u32, End>)]
-pub(super) fn read_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32) -> Result<u32, End> {
-    let (win, env) = ctx.whole();
-    win.read_slot(env, thread, index)
 }
 
 /// スレッドを作り、`start(parameter)` から実行できる状態にする。スレッド ID を返す。実行ファイルに

@@ -60,12 +60,11 @@ impl crate::win::Core {
     /// モジュールのハンドル `hinst` (実行ファイルかゲストの DLL の基底) の資源のディレクトリ。
     ///
     /// # 契約
-    ///
     /// - 拒む: 実行ファイルとゲストの DLL のどちらの基底でもなければ `NotModule`
     /// - 後: そのモジュールの資源のディレクトリ (無ければ `None`) @test(sake::guests image::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Option<&crate::pe::Resources>>)]
+    #[flux_rs::spec(fn(&Self, u32) -> Result<Option<&crate::pe::Resources>, NotModule>)]
     pub(in crate::win) fn resources_of(&self, hinst: u32) -> Result<Option<&crate::pe::Resources>, NotModule> {
         if hinst == self.image_base {
             return Ok(self.image_resources.0.as_ref());

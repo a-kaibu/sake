@@ -326,16 +326,12 @@ fn globs(pattern: &str) -> Vec<Glob> {
     out
 }
 
-/// 一文字を大文字にした形 (NTFS の大文字の表の照合)。
+/// 一文字を大文字にした形 (NTFS の大文字の表の照合。`crate::host::fold_name` と同じ表)。
 ///
 /// # 契約
-/// - 後: 大文字が一文字ならその大文字、他はそのまま @test(dos_wildcards_match_like_windows)
+/// - 後: 基本多言語面の文字は測った大文字の表で写した文字、補助面の文字はそのまま @test(dos_wildcards_match_like_windows) @test(sake::guests namecase::the_default_host_matches_windows)
 fn upper(c: char) -> char {
-    let mut upper = c.to_uppercase();
-    match (upper.next(), upper.next()) {
-        (Some(one), None) => one,
-        (Some(_), Some(_)) | (None, _) => c,
-    }
+    crate::host::fold_char(c)
 }
 
 /// NT の型紙 `globs` が名前 `name` に合うか。
@@ -382,12 +378,11 @@ pub fn matches(pattern: &str, name: &str) -> bool {
 /// NTFS の名前の順の鍵 (大文字にした UTF-16 の並び)。
 ///
 /// # 契約
-/// - 後: 各々の文字を大文字にした UTF-16 の単位の並び @test(dos_wildcards_match_like_windows)
+/// - 後: 各々の UTF-16 の単位を測った大文字の表で写した並び @test(dos_wildcards_match_like_windows)
 #[must_use]
 ///
 /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 #[flux_rs::spec(fn(&str) -> Vec<u16>)]
 pub fn ntfs_order(name: &str) -> Vec<u16> {
-    let upper: String = name.chars().map(upper).collect();
-    upper.encode_utf16().collect()
+    name.encode_utf16().map(crate::host::fold_unit).collect()
 }

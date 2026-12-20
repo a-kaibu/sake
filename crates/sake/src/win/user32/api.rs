@@ -8,7 +8,7 @@ use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_w, r
 use super::defproc::def_window_proc_a;
 use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
-use super::msg::{dispatch_message_a, get_message_a, kill_timer, peek_message_a, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
+use super::msg::{dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, set_timer, set_window_text_a};
 use super::{Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
@@ -20,7 +20,7 @@ use crate::win::{Env, Reply, Windows, state};
 use kome::{ProcessId, ThreadId};
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 40] = [
+pub static APIS: [Api; 39] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
     api!(User32, "GetClassInfoA", get_class_info_a),
@@ -33,7 +33,6 @@ pub static APIS: [Api; 40] = [
     api!(User32, "SendMessageA", send_message_a),
     api!(User32, "SetWindowTextA", set_window_text_a),
     api!(User32, "PostMessageA", post_message_a),
-    api!(User32, "PeekMessageA", peek_message_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetMessageA", get_message_a),
     api!(User32, "DispatchMessageA", dispatch_message_a),
     api!(User32, "PostQuitMessage", post_quit_message),
@@ -559,7 +558,7 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn destroy_hidden(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
     send(ctx, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done })
 }

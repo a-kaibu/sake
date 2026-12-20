@@ -1,13 +1,13 @@
-//! Flux が match の合流で止まった二つの形。判定は一つの match の中で完結する。
+//! Flux が match の合流で止まった三つの形。判定は一つの match の中で完結する。
 
 use syn::visit::Visit;
-use syn::{Arm, Expr, ExprMatch, Ident, Pat};
+use syn::{Arm, Expr, ExprMatch, Ident, Pat, Path};
 
 use crate::Report;
 
 pub(super) fn check(path: &str, text: &str, report: &mut Report) {
     // 条件付きの組の腕がない大半のファイルでは構文木をたどらない。
-    if !text.split(')').skip(1).any(|tail| tail.trim_start().starts_with("if")) {
+    if !text.split([')', '}']).skip(1).any(|tail| tail.trim_start().starts_with("if ")) {
         return;
     }
     if let Ok(file) = report.parsed(text) {
@@ -28,6 +28,9 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         }
         if repeated_guard(node) {
             self.report.add(self.path, line, "複数の列挙子を同じ条件の有無で二度ずつ分けると Flux が合流で止まる (各腕の中で if を使う)");
+        }
+        if repeated_braced_guard(node) {
+            self.report.add(self.path, line, "欄の名前で分ける列挙子 (`E::V { .. }`) を条件付きの腕と、他の列挙子と `|` でまとめた条件なしの腕で二度分けると Flux が合流で止まる (一度だけ分けて腕の中で if を使う)");
         }
         syn::visit::visit_expr_match(self, node);
     }
@@ -85,6 +88,62 @@ fn repeated_guard(node: &ExprMatch) -> bool {
     false
 }
 
+/// 腕の型紙の中の、欄の名前で分ける列挙子 (`E::V { .. }`) の道 (組と `|` の中も)。
+fn braced(pat: &Pat, found: &mut Vec<String>) {
+    match pat {
+        Pat::Struct(pat) => found.push(path_text(&pat.path)),
+        Pat::Or(or) => or.cases.iter().for_each(|case| braced(case, found)),
+        Pat::Tuple(tuple) => tuple.elems.iter().for_each(|elem| braced(elem, found)),
+        Pat::Paren(paren) => braced(&paren.pat, found),
+        Pat::Reference(reference) => braced(&reference.pat, found),
+        Pat::Ident(ident) => {
+            if let Some((_, sub)) = &ident.subpat {
+                braced(sub, found);
+            }
+        }
+        // 欄の名前で分けない型紙 (syn の Pat は列挙子が増えうるので、残りも何もしない)。
+        Pat::Const(_) | Pat::Lit(_) | Pat::Macro(_) | Pat::Path(_) | Pat::Range(_) | Pat::Rest(_) | Pat::Slice(_) | Pat::TupleStruct(_) | Pat::Type(_) | Pat::Verbatim(_) | Pat::Wild(_) | _ => {}
+    }
+}
+
+fn path_text(path: &Path) -> String {
+    path.segments.iter().map(|segment| segment.ident.to_string()).collect::<Vec<_>>().join("::")
+}
+
+// Effect::XmmLoad { xmm, lane } if lane == want => .., Effect::XmmLoad { .. } => ..
+// (Kind::Key { .. } | Kind::Mouse { .. }, true) if !hit.sets_cursor() => .., (Kind::Key { .. } | Kind::Mouse { .. }, true) => ..
+fn repeated_braced_guard(node: &ExprMatch) -> bool {
+    let mut arms = node.arms.iter();
+    while let Some(arm) = arms.next() {
+        if arm.guard.is_none() {
+            continue;
+        }
+        let mut guarded = Vec::new();
+        braced(&arm.pat, &mut guarded);
+        let repeated = arms.as_slice().iter().filter(|other| other.guard.is_none()).any(|other| {
+            let mut plain = Vec::new();
+            braced(&other.pat, &mut plain);
+            plain.sort();
+            plain.dedup();
+            // 合流で止まるのは、欄の型の違う複数の列挙子を `|` でまとめた腕 (一つの列挙子だけなら Flux は通す)。
+            plain.len() > 1 && guarded.iter().any(|path| plain.contains(path))
+        });
+        if repeated {
+            return true;
+        }
+    }
+    false
+}
+
+const BRACED: &str = "
+fn sample(effect: Effect, lane: u8) -> Option<u8> {
+    match effect {
+        Effect::XmmLoad { xmm, lane: read } if read == lane => Some(xmm),
+        Effect::XmmLoad { .. } | Effect::Store { .. } => None,
+    }
+}
+";
+
 const FIELD: &str = "
 fn sample(b: &Buffer) -> u64 {
     match b.playing {
@@ -114,9 +173,13 @@ pub(super) fn variants(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/gdi32/draw/mod.rs", VARIANTS);
 }
 
+pub(super) fn braced_variants(repo: &mut crate::Repo) {
+    repo.append("crates/sake-wasm/src/tier/xmm.rs", BRACED);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{FIELD, VARIANTS, check};
+    use super::{BRACED, FIELD, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -135,5 +198,11 @@ mod tests {
         assert_eq!(count("fn ok() { match b { B::A(..) if mono => (), B::A(x) => a(x) } match b { B::B(..) if mono => (), B::B(x) => b(x) } }"), 0);
         assert_eq!(count("fn ok() { match b { B::A(x) => if mono { a(x) }, B::B(y) => if mono { b(y) } } }"), 0);
         assert_eq!(count("fn ok() { /* match b.x { Some(x) if b.y => b.f(x), _ => 0 } */ }"), 0);
+        assert_eq!(count(BRACED), 1);
+        assert_eq!(count(&BRACED.replace("Effect::XmmLoad { .. } | ", "")), 0);
+        assert_eq!(count("fn bad() { match (k, r) { (K::A { .. } | K::B { .. }, true) if f() => 1, (K::A { .. } | K::B { .. }, true) => 2 } }"), 1);
+        assert_eq!(count("fn ok() { match e { E::A { x } => if x { 1 } else { 2 }, E::B { .. } => 3 } }"), 0);
+        assert_eq!(count("fn ok() { match e { E::A { x } if x => 1, E::A { .. } | E::B => 2 } }"), 0);
+        assert_eq!(count("fn ok() { match e { E::A { x: 0 } => 1, E::A { x } if f(x) => 2, E::A { x } => 3 } }"), 0);
     }
 }

@@ -4,7 +4,7 @@
 //! 熱い経路の関数は台帳 docs/hot-paths.toml に並ぶ (ファイルと関数の名前、なぜ熱いか)。関数の名前を
 //! 省けば、そのファイルの全ての関数。構文木で見るので、コメントや文字列の中の語は数えない。ここで見るのは
 //! 書いた形で分かるもの (確保するマクロ・メソッド・関数、`dyn` の型) で、書いた形で分からない確保
-//! (`BTreeMap::insert` など) は数のゲート (sake-bench、docs/perf-counts/ の確保の数) が見る。
+//! (`BTreeMap::insert` など) は数のゲート (sake-bench、変更前と比べた確保の数) が見る。
 
 use serde::Deserialize;
 use syn::spanned::Spanned;

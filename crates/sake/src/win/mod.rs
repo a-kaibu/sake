@@ -34,6 +34,7 @@ mod records;
 mod security;
 mod threads;
 pub mod user32;
+mod userland;
 pub mod winmm;
 
 use abi::Guest;
@@ -345,6 +346,8 @@ pub struct Core {
     pub(in crate::win) libraries: modules::Libraries,
     /// 読み込んだ DLL (初期化の順)。
     pub(in crate::win) modules: Vec<modules::Module>,
+    /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
+    pub(in crate::win) periods: winmm::timer::Periods,
 }
 
 /// # 契約
@@ -455,6 +458,7 @@ impl Windows {
                 tls: None,
                 libraries,
                 modules: Vec::new(),
+                periods: winmm::timer::Periods::default(),
             },
             user32: user32::User::default(),
             gdi32: gdi32::Gdi::default(),
@@ -476,6 +480,8 @@ impl Windows {
         win.core.image_handlers = core::mem::take(&mut image.handlers);
         win.core.image_size = image.size();
         win.core.image_exports = core::mem::take(&mut image.exports);
+        // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
+        win.load_library(env, userland::USERLAND, &mut Vec::new())?;
         let mut needed: Vec<String> = Vec::new();
         for import in &image.imports {
             if win.beside_exe(&import.module) && !needed.contains(&import.module) {
@@ -604,6 +610,9 @@ impl Windows {
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
     #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
     fn bind(&mut self, import: &Import) -> Result<u32, End> {
+        if let Some(addr) = self.guest_entry(&import.module, &import.symbol)? {
+            return Ok(addr);
+        }
         if self.beside_exe(&import.module) {
             return self.export(&import.module, &import.symbol);
         }
@@ -671,7 +680,7 @@ impl Windows {
     /// - 後: 通知のスレッドの入口 (境界の入口 2) のアドレス
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self) -> u32)]
+    #[flux_rs::spec(fn() -> u32)]
     const fn wave_service_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
     }
@@ -682,7 +691,7 @@ impl Windows {
     /// - 後: 境界の入口 4 のアドレス
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self) -> u32)]
+    #[flux_rs::spec(fn() -> u32)]
     const fn exception_return_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
     }
@@ -693,7 +702,7 @@ impl Windows {
     /// - 後: 例外の入れ子なら入口 5、巻き戻しの入れ子なら入口 6 のアドレス
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, kernel32::seh::Nested) -> u32)]
+    #[flux_rs::spec(fn(kernel32::seh::Nested) -> u32)]
     const fn nested_gate(nested: kernel32::seh::Nested) -> u32 {
         let index = match nested {
             kernel32::seh::Nested::Exception => 5,
@@ -708,7 +717,7 @@ impl Windows {
     /// - 後: 境界の入口 7 のアドレス
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self) -> u32)]
+    #[flux_rs::spec(fn() -> u32)]
     const fn bottom_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
     }
@@ -720,7 +729,7 @@ impl Windows {
     /// - 後: 入口 5 なら例外、入口 6 なら巻き戻しの入れ子。他は `None`
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<kernel32::seh::Nested>)]
+    #[flux_rs::spec(fn(u32) -> Option<kernel32::seh::Nested>)]
     fn nested_of(addr: u32) -> Option<kernel32::seh::Nested> {
         [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| Self::nested_gate(*nested) == addr)
     }
@@ -731,7 +740,7 @@ impl Windows {
     /// - 後: 知らせの入口 (境界の入口 3) のアドレス
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self) -> u32)]
+    #[flux_rs::spec(fn() -> u32)]
     const fn attach_gate() -> u32 {
         GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
     }

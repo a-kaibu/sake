@@ -108,6 +108,10 @@ pub fn flux_scope(repo: &Repo, report: &mut Report) {
     if !flux.contains(FLUX_BREAK) || flux.contains("& 31") {
         report.add(FLUX_SH, 1, format!("検査器の効き目を、実際に桁あふれする変更 (`{FLUX_BREAK}`) で確かめていない"));
     }
+    // 全ての crate を一度の cargo flux で検査する (crate ごとに呼ぶと features の組が変わり、共通の依存を何度も検査し直す)。
+    if !flux.contains("cargo flux \"${packages[@]}\"") || flux.contains("cargo flux -p \"$") {
+        report.add(FLUX_SH, 1, "cargo flux を crate ごとに呼んでいる (全ての crate を一度に `cargo flux \"${packages[@]}\"` で検査する)");
+    }
     let alu = repo.text(ALU_RS).replace("\r\n", "\n");
     if !alu.contains("    let count = count % 32;\n    if count == 0 {\n        return (a, Update::NONE);") {
         report.add(ALU_RS, 1, "flux.sh が壊す shift の回数 0 の扱いが無い (壊す変更を合わせる)");
@@ -235,7 +239,7 @@ fn scenario_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
 /// 試験の時間の予算: 一つの試験の上限、全体の予算、走る試験の一覧。
 pub fn test_budget(repo: &Repo, report: &mut Report) {
     let nextest = repo.text(NEXTEST);
-    for profile in ["[profile.default]", "[profile.ci]"] {
+    for profile in ["[profile.default]", "[profile.ci]", "[profile.mutants]"] {
         let section = nextest.split(profile).nth(1).map_or("", |rest| rest.split("\n[").next().unwrap_or(""));
         if !section.contains("terminate-after") {
             report.add(NEXTEST, 1, format!("{profile} に一つの試験の上限 (slow-timeout の terminate-after) が無い"));
@@ -316,6 +320,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.append("scripts/ci/test.sh", "(( SECONDS > 90 )) && exit 1\n"),
         |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/bench.sh", "run: echo bench")),
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("[profile.ci]\n", "[profile.ci]\ntest-threads = 8\n", 1)),
+        |repo| repo.edit(".config/nextest.toml", |text| text.replacen("[profile.mutants]\nslow-timeout = { period = \"10s\", terminate-after = 3 }", "[profile.mutants]\nslow-timeout = \"10s\"", 1)),
         |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("cargo nextest run --workspace --locked --profile ci", "cargo test --workspace")),
         |repo| repo.edit(TESTS_TXT, |_| String::new()),
         |repo| repo.edit("crates/sake/tests/reclaim.rs", |text| text.replace(&["fn a_reused_host", "_does_not_give_an_old_completion_to_a_new_run("].concat(), "fn renamed(")),
@@ -333,6 +338,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
 /// 自己試験の壊し方。
 pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
         |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/flux.sh", "run: echo flux")),
+        |repo| repo.edit(FLUX_SH, |text| text.replace("RUSTFLAGS=\"-L $lib\" cargo flux \"${packages[@]}\"", "for name in \"${crates[@]}\"; do RUSTFLAGS=\"-L $lib\" cargo flux -p \"$name\"; done")),
         |repo| repo.edit(FLUX_SH, |text| text.replace(&["s/^    if count == 0 {$/    if count == 3", "2 {/"].concat(), "s/    let count = count % 32;/    let count = count \\& 31;/")),
         |repo| repo.edit(CPU_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),
         |repo| repo.edit(SAKE_MANIFEST, |text| text.replace("[package.metadata.flux]\nenabled = true", "[package.metadata.flux]\nenabled = false")),

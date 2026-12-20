@@ -16,5 +16,13 @@ disallowed-types = [
 ]
 disallowed-methods = [
     # kome の保持を確かめない読み取りは kome の試験とモデル比較の口 (自前レビュー kome 282563c §S2)。
+    # UTF-8 でない引数で panic する (展開した CP932 の名前の実行ファイルで sake が落ちた)。
+    { path = "std::env::args", reason = "UTF-8 でない引数で panic する。std::env::args_os を読み、into_string の失敗を誤りにする" },
     { path = "kome::Kernel::observe", reason = "保持を確かめない読み取り。保持するプロセスを渡す読み取り (signal_count(process, ..) など) を使う" },
+    # Unicode の大文字・小文字の表は Windows 実機の表と違う (Kelvin 記号と k、ẞ と ß など。guest/namecase.golden)。
+    # Windows の名前・文字列の写しは測った表 (sake::host::fold_name、kernel32 ctype) を、ASCII だけの写しは to_ascii_* を使う。
+    { path = "str::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_name・kernel32 ctype) か to_ascii_lowercase を使う" },
+    { path = "str::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_name・kernel32 ctype) か to_ascii_uppercase を使う" },
+    { path = "char::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_char・kernel32 ctype) か to_ascii_lowercase を使う" },
+    { path = "char::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_char・kernel32 ctype) か to_ascii_uppercase を使う" },
 ]

@@ -76,6 +76,20 @@ pub struct MemRef {
     pub addr: AddrSize,
 }
 
+impl MemRef {
+    /// 番地 `addr` そのもの (平らなセグメント、基底・指標なし、32 ビットの番地) を指す相手。
+    ///
+    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+    ///
+    /// # 契約
+    /// - 後: どのレジスタの値でも、セグメントの基底を足した後の番地が `addr` になる相手 @test(x87_blocks_match_the_reference)
+    #[must_use]
+    #[flux_rs::sig(fn(u32) -> MemRef)]
+    pub const fn absolute(addr: u32) -> MemRef {
+        MemRef { seg: Seg::Flat, base: None, index: None, disp: addr, addr: AddrSize::A32 }
+    }
+}
+
 /// 読み書きできる場所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
@@ -685,4 +699,22 @@ pub struct Inst {
     pub op: Op,
     /// 不可分か (逐次の実行では意味は変わらない。並べて動かすときに要る)。
     pub atomicity: Atomicity,
+}
+
+impl Inst {
+    /// 長さ `len` バイトの命令 `op` (解読し直さずに命令を組み立てる側が使う)。
+    ///
+    /// # 契約
+    /// - 拒む: `len` が 1 から [`crate::decode::MAX_LEN`] でなければ `None`
+    /// - 後: 長さ `len`、命令 `op`、不可分さ `atomicity` の命令 @test(sake-cpu::decode an_instruction_is_built_only_with_a_decodable_length)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (1 から 15 でなければ拒む)
+    #[must_use]
+    #[flux_rs::spec(fn(u8, Op, Atomicity) -> Option<Inst>)]
+    pub const fn new(len: u8, op: Op, atomicity: Atomicity) -> Option<Inst> {
+        if len == 0 || len > crate::decode::MAX_LEN {
+            return None;
+        }
+        Some(Inst { len, op, atomicity })
+    }
 }

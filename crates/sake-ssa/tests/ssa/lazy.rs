@@ -116,7 +116,7 @@ fn values(block: &sake_ssa::ir::Block, regs: [u32; 8], flags: u32, loads: &[u32]
             Node::Input(Input::Flags) => flags,
             Node::Input(Input::FsBase) => 0x1234,
             Node::Input(Input::GsBase) => 0x5678,
-            Node::Load(k) => loads[usize::try_from(k).unwrap()],
+            Node::Load(k) => loads[k.index()],
             Node::Bin(op, a, b) => op.apply(get(a), get(b)),
             Node::Un(op, a) => op.apply(get(a)),
             Node::Select(c, a, b) => {
@@ -140,8 +140,12 @@ fn demanded_bits_cover_every_observed_bit() {
     for seed in 0..4000u64 {
         let (_, block) = simplified(seed);
         let effects = block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, ALL));
-        let roots: Vec<(sake_ssa::ir::Value, u32)> = effects.chain(block.steps.iter().flat_map(|step| state_uses(&block, step))).collect();
+        let roots: Vec<(sake_ssa::ir::Value, u32)> = effects.chain(block.steps.iter().flat_map(|step| state_uses(&block, step).into_iter().flatten())).collect();
         for step in &block.steps {
+            // 状態の根は、八つのレジスタと EIP の全てのビット (EFLAGS の根は書き方で決まる)。
+            let uses = state_uses(&block, step);
+            let regs_and_eip: Vec<Option<(sake_ssa::ir::Value, u32)>> = step.after.regs.iter().chain([&step.after.eip]).map(|value| Some((*value, ALL))).collect();
+            assert_eq!(uses[..9], regs_and_eip[..], "種 {seed}");
             writes[match flags_write(&block, step) {
                 FlagsWrite::Unchanged => 0,
                 FlagsWrite::Lazy(_) => 1,

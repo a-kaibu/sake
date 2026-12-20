@@ -305,6 +305,31 @@ about = "クリティカルセクションの縦断シナリオのゲスト (`gu
 golden = true
 
 [[guest]]
+name = "msgtime"
+about = "MSG の time と TIMERPROC の dwTime が GetTickCount の時計であることのゲスト (`guest/msgtime.c`)。"
+golden = true
+
+[[guest]]
+name = "csreinit"
+about = "クリティカルセクションの初期化し直しと、他のスレッドが持つセクションの削除のゲスト (`guest/csreinit.c`)。"
+golden = true
+
+[[guest]]
+name = "sleepgrid"
+about = "待ちの期限が時計の割り込みの格子で解けることと Sleep(0) が譲ることのゲスト (`guest/sleepgrid.c`)。"
+golden = true
+
+[[guest]]
+name = "nchit"
+about = "ウィンドウの手続きが WM_NCHITTEST に HTCLIENT 以外を返したときのマウスの入力のゲスト (`guest/nchit.c`)。"
+golden = true
+
+[[guest]]
+name = "heapcommit"
+about = "HeapCreate のヒープの区画の確定と予約の長さのゲスト (`guest/heapcommit.c`)。"
+golden = true
+
+[[guest]]
 name = "dll"
 about = "DLL の縦断シナリオのゲスト (`guest/dll.c`)。同じ所に [`DLLBASE`] と [`DLLMOD`] を置く。"
 golden = true
@@ -846,6 +871,38 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "namecase"
+about = "NTFS の名前の照合 (大文字と小文字) を確かめるゲスト (`guest/namecase.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "quitqueue"
+about = "WM_QUIT を取り出す条件 (列に残る投函・タイマ・選び方) を確かめるゲスト (`guest/quitqueue.c`)。"
+golden = true
+
+[[guest]]
+name = "timerorder"
+about = "タイマの WM_TIMER が出る順 (割り込みの格子と作った順) を確かめるゲスト (`guest/timerorder.c`)。"
+golden = true
+
+[[guest]]
+name = "peekquiet"
+about = "空の列を見た PeekMessageA の後で、同じスレッドの投函・他のスレッドの投函・タイマーの期限のどれでも次の PeekMessageA が取り出すことを確かめるゲスト (`guest/peekquiet.c`)。タイマーを待つ間は API を呼ばずに回すので、命令ごとに時刻の進むホストで動かす (`crates/sake/tests/peekquiet.rs`)。"
+golden = true
+own = true
+
+[[guest]]
+name = "fileshare"
+about = "CreateFileA の共有の衝突の全ての組 (アクセス 3 通り × 共有 8 通りの二つのハンドル) を確かめるゲスト (`guest/fileshare.c`)。"
+golden = true
+
+[[guest]]
+name = "handlereuse"
+about = "閉じたハンドルの数値の再利用の順 (後に閉じたものから) と数値の間隔を確かめるゲスト (`guest/handlereuse.c`)。"
+golden = true
+
+[[guest]]
 name = "namedmutex"
 about = "名前つきの mutex (OpenMutexA・名前つきの CreateMutexA) を確かめるゲスト (`guest/namedmutex.c`)。"
 golden = true
@@ -964,6 +1021,13 @@ name = "tickcount"
 about = "GetTickCount の進み方を確かめるゲスト (`guest/tickcount.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "perfcounter"
+about = "高分解能の時計 (QueryPerformanceFrequency・QueryPerformanceCounter) を確かめるゲスト (`guest/perfcounter.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
 
 [[guest]]
 name = "tickcount64_native"

@@ -454,66 +454,54 @@ fn relative(cur: &Cursor<'_>, eip: u32, offset: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::inst::{AddrSize, Seg};
 
-    fn plain() -> Prefixes {
-        Prefixes { narrow: false, lock: false, rep: Rep::None, seg: Seg::Flat, addr: AddrSize::A32 }
-    }
+    /// 番号の順のレジスタ (ModRM・SIB の 3 ビットの欄の値)。
+    const REGS: [Reg; 8] = [Reg::Eax, Reg::Ecx, Reg::Edx, Reg::Ebx, Reg::Esp, Reg::Ebp, Reg::Esi, Reg::Edi];
 
+    /// 32 ビットの番地の ModRM・SIB の欄は、ビットの位置 (ModRM は mod 7-6・reg 5-3・r/m 2-0、SIB は
+    /// scale 7-6・index 5-3・base 2-0) から読む。全ての ModRM と代表の SIB で、変位の読み方も確かめる。
     #[test]
-    fn modrm_byte_splits_into_mode_reg_rm() {
-        // 0xFA = 11 111 010: mode 3 (レジスタ直接)・reg 7・rm 2。
-        let mut cur = Cursor { bytes: &[0xFA], at: 0 };
-        let Ok((reg, rm)) = modrm(&mut cur, &plain()) else { panic!("解読できる") };
-        assert_eq!(reg, 7);
-        assert!(matches!(rm, Rm::Reg(2)));
-        // 0x04 = 00 000 100: mode 0・reg 0・rm 4 (SIB が続く)。
-        let mut cur = Cursor { bytes: &[0x04, 0x24], at: 0 };
-        let Ok((reg, _)) = modrm(&mut cur, &plain()) else { panic!("解読できる") };
-        assert_eq!(reg, 0);
-        // 0x4D = 01 001 101: mode 1・reg 1・rm 5 — 8 ビットの変位が続く。
-        let mut cur = Cursor { bytes: &[0x4D, 0x00], at: 0 };
-        let Ok((reg, _)) = modrm(&mut cur, &plain()) else { panic!("解読できる") };
-        assert_eq!(reg, 1);
-        // 全ての reg・rm の組合せで mode 3 は reg・rm をそのまま返す。
-        for r in 0..8u8 {
-            for m in 0..8u8 {
-                let byte = 0xC0 | (r << 3) | m;
-                let mut cur = Cursor { bytes: &[byte], at: 0 };
-                let Ok((reg, rm)) = modrm(&mut cur, &plain()) else { panic!("解読できる") };
-                assert_eq!((reg, matches!(rm, Rm::Reg(x) if x == m)), (r, true), "{byte:#x}");
+    fn modrm_and_sib_fields_come_from_their_bit_positions() {
+        let prefixes = Prefixes { narrow: false, lock: false, rep: Rep::None, seg: Seg::Flat, addr: AddrSize::A32 };
+        for byte in 0..=u8::MAX {
+            for sib in [0x00u8, 0x24, 0x4C, 0x65, 0x9D, 0xA5, 0xE3, 0xFF] {
+                let bytes = [byte, sib, 0x88, 0x56, 0x34, 0x12, 0x9A, 0xBC];
+                let mut cur = Cursor { bytes: &bytes, at: 0 };
+                let (reg, rm) = modrm(&mut cur, &prefixes).unwrap();
+                let (mode, field, low) = (byte >> 6, (byte >> 3) & 7, byte & 7);
+                assert_eq!(reg, field, "{byte:#x}");
+                match rm {
+                    Rm::Reg(number) => assert_eq!((mode, number), (3, low), "{byte:#x}"),
+                    Rm::Mem(mem) => {
+                        let (base, index, at) = if low == 4 {
+                            let (scale, index, base) = (sib >> 6, (sib >> 3) & 7, sib & 7);
+                            let base = if base == 5 && mode == 0 { None } else { Some(REGS[usize::from(base)]) };
+                            (base, (index != 4).then(|| (REGS[usize::from(index)], scale)), 2)
+                        } else if low == 5 && mode == 0 {
+                            (None, None, 1)
+                        } else {
+                            (Some(REGS[usize::from(low)]), None, 1)
+                        };
+                        let word = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+                        let disp = match mode {
+                            0 if base.is_none() => word,
+                            0 => 0,
+                            1 => i32::from(i8::from_le_bytes([bytes[at]])).cast_unsigned(),
+                            _ => word,
+                        };
+                        assert_eq!((mem.base, mem.index, mem.disp, mem.addr), (base, index, disp, AddrSize::A32), "{byte:#x} {sib:#x}");
+                    }
+                }
             }
         }
     }
 
+    /// 8 ビットの即値は符号を拡張してから幅に切る。
     #[test]
-    fn sib_byte_splits_into_scale_index_base() {
-        // modrm が rm 4・mode 0 のとき SIB が続く。0xA4 = 10 100 100: scale 2・index 4 (無し)・base 4。
-        let mut cur = Cursor { bytes: &[0x04, 0xA4], at: 0 };
-        let Ok((_, rm)) = modrm(&mut cur, &plain()) else { panic!("解読できる") };
-        let Rm::Mem(mem) = rm else { panic!("メモリの相手") };
-        // base 4 は ESP、index 4 は無しと決まっている。
-        let _ = mem;
-        // 全ての SIB で解読が進むことだけここで確かめる (形は mem の試験が確かめる)。
-        for sib in [0x00u8, 0x24, 0xA4, 0xFF] {
-            let mut cur = Cursor { bytes: &[0x04, sib, 0, 0, 0, 0], at: 0 };
-            assert!(modrm(&mut cur, &plain()).is_ok(), "{sib:#x}");
-        }
-    }
-
-    #[test]
-    fn imm8_as_widens_the_sign_by_the_width() {
-        // 0x80 は負: 8 ビットでは 0x80、16 では 0xFF80、32 では 0xFFFF_FF80。
-        let mut cur = Cursor { bytes: &[0x80], at: 0 };
-        assert_eq!(cur.imm8_as(Width::W8), Ok(0x80));
-        let mut cur = Cursor { bytes: &[0x80], at: 0 };
-        assert_eq!(cur.imm8_as(Width::W16), Ok(0xFF80));
-        let mut cur = Cursor { bytes: &[0x80], at: 0 };
-        assert_eq!(cur.imm8_as(Width::W32), Ok(0xFFFF_FF80));
-        // 0x7F は正: どの幅でも 0x7F。
-        for width in [Width::W8, Width::W16, Width::W32] {
-            let mut cur = Cursor { bytes: &[0x7F], at: 0 };
-            assert_eq!(cur.imm8_as(width), Ok(0x7F), "{width:?}");
+    fn eight_bit_immediates_are_sign_extended_then_cut_to_the_width() {
+        for (byte, want) in [(0x80u8, [0x80u32, 0xFF80, 0xFFFF_FF80]), (0x7F, [0x7F, 0x7F, 0x7F]), (0xFF, [0xFF, 0xFFFF, 0xFFFF_FFFF])] {
+            let got = [Width::W8, Width::W16, Width::W32].map(|width| Cursor { bytes: &[byte], at: 0 }.imm8_as(width).unwrap());
+            assert_eq!(got, want, "{byte:#x}");
         }
     }
 }

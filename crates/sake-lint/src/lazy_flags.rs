@@ -15,13 +15,14 @@ use syn::visit::Visit;
 use crate::{Repo, Report, Rule};
 
 /// EFLAGS の欄を名指してよい関数 (ファイル, 関数, 欄へ書くか)。
-const OWNERS: [(&str, &str, bool); 8] = [
+const OWNERS: [(&str, &str, bool); 9] = [
     ("crates/sake-wasm/src/abi.rs", "encode", true),
     ("crates/sake-wasm/src/abi.rs", "decode", false),
     ("crates/sake-wasm/src/tier.rs", "input_offset", false),
     ("crates/sake-wasm/src/tier/lazy.rs", "store_flags", true),
     ("crates/sake-wasm/src/tier/lazy.rs", "store_loop_flags", true),
     ("crates/sake-wasm/src/chain.rs", "materialize", true),
+    ("crates/sake-wasm/src/chain.rs", "warm_body", true),
     ("crates/sake-wasm/src/emit.rs", "module", true),
     ("crates/sake-wasm/src/abi.rs", "flags", false),
 ];
@@ -89,7 +90,7 @@ pub fn flags_slot_owners(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 抜けるときにレジスタと一緒に EFLAGS の欄を直に書く (遅延したフラグの欄を残す)。
 pub(crate) fn flags_stored_beside_registers(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/tier.rs", |text| text.replacen("        self.store_flags(&step);", "        self.store_word(abi::FLAGS, step.after.flags);", 1));
+    repo.edit("crates/sake-wasm/src/tier/store.rs", |text| text.replacen("        self.store_flags(&step);", "        self.store_word(abi::FLAGS, step.after.flags);", 1));
 }
 
 /// 自己試験: baseline の入口で作った EFLAGS を書くのに LAZY_OP を 0 にしない (読むのも隣の欄の名で書く)。

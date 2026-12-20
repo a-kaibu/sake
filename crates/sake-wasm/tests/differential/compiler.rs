@@ -30,12 +30,14 @@ fn byte_input_matches_the_lift_from_memory() {
 #[test]
 fn the_compiler_and_both_runtime_paths_emit_the_same_block() {
     let compiler = Compiler::default();
-    for (bytes, simd) in [
-        (&[0x01, 0xC8, 0xEB, 0][..], false), // add eax,ecx; jmp +0
-        (&[0x0F, 0x58, 0xC1, 0xEB, 0], true), // addps xmm0,xmm1; jmp +0
+    for (bytes, sync) in [
+        (&[0x01, 0xC8, 0xEB, 0][..], Sync::INTEGER), // add eax,ecx; jmp +0
+        (&[0x0F, 0x58, 0xC1, 0xEB, 0], Sync { simd: true, x87: false }), // addps xmm0,xmm1; jmp +0
+        (&[0xD9, 0xD0, 0xEB, 0], Sync { simd: false, x87: true }), // fnop; jmp +0
     ] {
         let compiled = compiler.compile(CODE, bytes, None).unwrap();
-        assert_eq!(compiled.block.simd, simd);
+        assert_eq!(compiled.block.sync, sync);
+        assert_eq!(Sync::INTEGER.with(sync).with(Sync::INTEGER), sync);
         let (ram, mut cpu) = program(bytes);
         cpu.set_reg(Reg::Eax, u32::MAX);
         cpu.set_reg(Reg::Ecx, 1);
@@ -66,14 +68,14 @@ fn every_compiler_pass_selection_matches_the_reference() {
     for bits in 0..8 {
         let passes = Passes { simplify: bits & 1 != 0, dedupe_loads: bits & 2 != 0 };
         let block = Compiler::new(passes).with_compact_exits(bits & 4 != 0).compile(CODE, &bytes, None).unwrap().block;
-        let module = engine.instantiate(&block.wasm).unwrap();
+        let module = engine.instantiate(&sake_wasm::batch::Batch::of(&[&block.wasm]).unwrap()).unwrap().pop().unwrap();
         let code = Running { span: Span { start: CODE, bytes: block.bytes }, watch };
         for base in [DATA, 0] {
             cpu.set_reg(Reg::Ebp, base);
             let (mut expected, mut memory) = (cpu, ram.clone());
             let reference = run(&mut expected, &mut memory, None, 7);
             let (mut got, mut actual) = (cpu, ram.clone());
-            let request = Run { budget: 7, sync: Sync::Integer };
+            let request = Run { budget: 7, sync: Sync::INTEGER };
             let called = engine.call(&module, &mut got, &mut actual, request, code, &Chain::default()).unwrap();
             assert_eq!((called.steps, called.optimized_steps), (reference.steps, reference.steps));
             assert_eq!(got, expected, "{passes:?}");
@@ -220,7 +222,7 @@ fn sub_predicates_keep_flags_and_fault_boundaries() {
             let b = Compiler::default().with_compact_exits(compact).compile(CODE, bytes, None).unwrap().block;
             assert_eq!(b.bytes, u32::try_from(bytes.len()).unwrap(), "{bytes:02x?}");
             wasmparser::Validator::new().validate_all(&b.wasm).unwrap();
-            let engine_module = engine.instantiate(&b.wasm).unwrap();
+            let engine_module = engine.instantiate(&sake_wasm::batch::Batch::of(&[&b.wasm]).unwrap()).unwrap().pop().unwrap();
             let scope = Running { span: Span { start: CODE, bytes: b.bytes }, watch };
             let budget = u64::try_from(b.insts).unwrap();
             for addr in [0, DATA] {
@@ -234,7 +236,7 @@ fn sub_predicates_keep_flags_and_fault_boundaries() {
                     let mut reference_memory = ram.clone();
                     let mut reference_cpu = cpu;
                     let reference = run(&mut reference_cpu, &mut reference_memory, None, budget);
-                    let request = Run { budget, sync: Sync::Integer };
+                    let request = Run { budget, sync: Sync::INTEGER };
                     let actual = engine.call(&engine_module, &mut state, &mut mem, request, scope, &Chain::default()).unwrap();
                     let (code, fault) = match reference.exit {
                         Exit::Budget => (Code::Next, None),

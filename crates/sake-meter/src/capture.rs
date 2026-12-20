@@ -40,7 +40,7 @@ impl Capture {
         for pattern in patterns.split(',') {
             let pattern = pattern.trim();
             if !pattern.is_empty() {
-                kept.push(pattern.to_lowercase());
+                kept.push(pattern.to_ascii_lowercase());
             }
         }
         Capture { patterns: kept, limit, taken: BTreeMap::new() }
@@ -55,7 +55,7 @@ impl Capture {
         if self.patterns.is_empty() || self.limit == 0 {
             return false;
         }
-        let full = format!("{module}!{name}").to_lowercase();
+        let full = format!("{module}!{name}").to_ascii_lowercase();
         if !self.patterns.iter().any(|pattern| matches(pattern, &full)) {
             return false;
         }

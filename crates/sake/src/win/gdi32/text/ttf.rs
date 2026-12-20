@@ -120,7 +120,7 @@ impl Tables<'_> {
     /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::guests gdifont::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, &[u8; 4]) -> Option<Reader>)]
+    #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<Reader>)]
     fn get(&self, tag: [u8; 4]) -> Option<Reader<'_>> {
         for &(key, bytes) in &self.entries {
             if key == tag {

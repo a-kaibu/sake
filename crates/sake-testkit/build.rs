@@ -12,7 +12,7 @@ mod literal;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use sake_guestbuild::{compile, import_library, link_dll, link_exe};
+use sake_guestbuild::{compile, import_library, link_dll, link_exe, DllEntry};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -100,7 +100,7 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
     let mut out = String::from("// guest/guests.toml から sake-testkit の build.rs が作る。手で直さない。\n\n");
     let mut table = String::new();
     for entry in list {
-        let upper = entry.name.to_uppercase();
+        let upper = entry.name.to_ascii_uppercase();
         let name = &entry.name;
         let file = entry.file.clone().unwrap_or_else(|| format!("{name}.exe"));
         writeln!(out, "/// {}", entry.about)?;
@@ -181,7 +181,7 @@ fn build() -> Result<(), String> {
         let lib = out.join(format!("{name}.lib"));
         let mut extra = vec![DLL_BASE];
         extra.extend(FORWARDS.iter().filter(|(dll, _)| *dll == name).map(|(_, export)| *export));
-        link_dll(&[obj], &libs, &guest.join(format!("{name}.def")), &dll, &lib, &extra)?;
+        link_dll(&[obj], &libs, &guest.join(format!("{name}.def")), &dll, &lib, DllEntry::DllMain, &extra)?;
         libs.push(lib);
     }
     let list = read_list(&guest)?;

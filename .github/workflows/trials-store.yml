@@ -1,0 +1,47 @@
+name: trials-store
+
+# 固定した体験版 (docs/trials.tsv) を GitHub Packages (ghcr.io/<owner>/sake-trials) に置く (scripts/ci/trials-store.sh)。
+# CI の trials は外 (VN Mirror Archive) を読まず、ここで置いた層を docs/trials.tsv のダイジェストで取る。
+on:
+  push:
+    paths:
+      - docs/trials.tsv
+      - scripts/ci/trials-store.sh
+      - scripts/ci/trial_store.py
+      - .github/workflows/trials-store.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+
+jobs:
+  store:
+    name: store
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: 展開の道具 (LZH・RAR・7z) と LLVM の道具
+        run: |
+          command -v 7z || (sudo apt-get update && sudo apt-get install -y --no-install-recommends p7zip-full)
+          test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: trials
+          cache-on-failure: true
+          save-if: false
+      - name: store
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/ci/trials-store.sh

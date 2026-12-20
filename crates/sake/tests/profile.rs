@@ -65,6 +65,28 @@ mod profile {
         profile.rows.iter().flat_map(|row| row.stack.iter().cloned()).collect()
     }
 
+    /// 枠の名前で終わる行の入った回数の和。
+    fn entered(profile: &Profile, name: &str) -> u64 {
+        profile.rows.iter().filter(|row| row.stack.last().map(String::as_str) == Some(name)).map(|row| row.calls).sum()
+    }
+
+    /// 標本は実行の区切り (API の出入り) ごとではなく、同じスレッドが間隔の命令を実行するたびに取る。
+    /// 間隔が実行の全体より長ければ、標本はスレッドが変わるときだけで、実行の区切りよりずっと少ない。
+    #[test]
+    fn sampling_keeps_its_interval_across_short_runs() {
+        let long = profiled(Program::exe(WINDOW), Reference, Reference, NonZeroU64::new(u64::MAX));
+        let runs = entered(&long, "[段] 実行");
+        let samples = entered(&long, "[段] 標本");
+        assert!(runs > 20, "区切りの多い実行で試す: {runs}");
+        assert!(samples >= 1 && samples * 10 < runs, "間隔より短い実行の区切りごとに標本を取った: 標本 {samples}、区切り {runs}");
+        // 間隔ごとに取る: 標本の数は命令の数を間隔で割った数と区切り (スレッドの切り替え) の数で抑えられる。
+        let interval = 5_000u64;
+        let short = profiled(Program::exe(WINDOW), Reference, Reference, NonZeroU64::new(interval));
+        let steps = short.total_steps();
+        let samples = entered(&short, "[段] 標本");
+        assert!(samples > steps / interval / 2, "間隔ごとに標本を取っていない: {samples} ({steps} 命令)");
+    }
+
     #[test]
     fn a_profiled_run_matches_the_plain_run_and_names_its_frames() {
         let sampling = NonZeroU64::new(1000);
@@ -181,6 +203,17 @@ mod profile {
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("dll"))));
         assert_eq!(Profile::read(&profile.write()).unwrap(), profile);
+    }
+
+    /// 起動 (DLL を結ぶ) で止まっても、記録の終わり方はその理由 (「記録に無い」にしない)。
+    #[test]
+    fn a_start_failure_is_the_end_of_the_profile() {
+        // dllbase.dll の名前で別の DLL を置くと、実行ファイルの import が結べずに起動で止まる。
+        let libraries = [Library { name: "dllbase.dll", bytes: DLLMOD }, Library { name: "dllmod.dll", bytes: DLLMOD }];
+        let (outcome, profile) = captured(Program::exe(DLL).with_libraries(&libraries), Capture::none(), &mut FakeHost::new(Behavior::default()));
+        assert_eq!(outcome.steps, 0, "{:?}", outcome.end);
+        let stops: Vec<&String> = profile.timeline.iter().filter_map(|timed| if let Mark::Stop { reason, .. } = &timed.mark { Some(reason) } else { None }).collect();
+        assert_eq!(stops, vec![&format!("{:?}", outcome.end)]);
     }
 
     #[test]

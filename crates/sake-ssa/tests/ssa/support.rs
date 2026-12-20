@@ -20,10 +20,6 @@ fn example(kind: Unlifted) -> &'static [u8] {
         Unlifted::DoubleShift => &[0x0F, 0xA4, 0xC8, 0x01],
         // BT EAX, ECX
         Unlifted::Bit => &[0x0F, 0xA3, 0xC8],
-        // XADD EAX, ECX
-        Unlifted::Xadd => &[0x0F, 0xC1, 0xC8],
-        // CMPXCHG EAX, ECX
-        Unlifted::Cmpxchg => &[0x0F, 0xB1, 0xC8],
         // PUSHAD
         Unlifted::PushPopAll => &[0x60],
         // PUSHFD
@@ -32,8 +28,8 @@ fn example(kind: Unlifted) -> &'static [u8] {
         Unlifted::Str => &[0xAC],
         // INT3
         Unlifted::Trap => &[0xCC],
-        // FLD1
-        Unlifted::X87 => &[0xD9, 0xE8],
+        // FLDPI
+        Unlifted::X87 => &[0xD9, 0xEB],
         // RCPPS XMM0, XMM1
         Unlifted::Sse => &[0x0F, 0x53, 0xC1],
         // CPUID

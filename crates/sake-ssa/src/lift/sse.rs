@@ -253,8 +253,7 @@ impl Exec<'_> {
     fn mem_lanes(&mut self, mem: MemRef, span: Span, aligned: bool) -> alloc::vec::Vec<Value> {
         let addr = self.address(self.old, mem);
         self.misaligned(addr, aligned);
-        let at = u32::try_from(self.b.effects.len()).unwrap_or(u32::MAX);
-        self.b.effects.push(Effect::LoadWide { addr, span });
+        let at = self.b.effect(Effect::LoadWide { addr, span });
         (0..span.lanes()).map(|lane| self.b.yielding(Effect::LoadLane { of: at, lane })).collect()
     }
 

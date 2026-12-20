@@ -16,7 +16,7 @@ unsafe extern "C" {
     fn host_wall_utc() -> u64;
     fn host_wall_bias() -> i32;
     fn host_console(stream: u32, data: *const u8, len: usize) -> i32;
-    fn jit_instantiate(wasm: *const u8, len: usize) -> i32;
+    fn jit_instantiate(wasm: *const u8, len: usize, out: *mut i32, count: usize) -> i32;
     fn jit_call(module: i32, state: *mut u8, budget: u64) -> i32;
     fn jit_release(module: i32);
     fn jit_link(module: i32, slot: u32, start: u32) -> i32;
@@ -173,16 +173,17 @@ pub fn console(stream: u32, data: &[u8]) -> i32 {
     unsafe { host_console(stream, data.as_ptr(), data.len()) }
 }
 
-/// ブロックの module を読み込む。番号 (0 以上)、または読み込めなければ負。
+/// まとめたブロックの module を読み込み、関数ごとの番号 (0 以上) を `out` に書く。読み込めなければ負。
 ///
 /// # 契約
-/// - 後: ブロックの module `wasm` を読み込んだ番号 (0 以上)、読み込めなければ負 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+/// - 後: まとめた module `wasm` を一度だけ読み込み、その関数の順の番号 (0 以上) を `out` の全てに書いて 0、読み込めなければ負 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+/// - 変える: out
 ///
-/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
-#[flux_rs::spec(fn(&[u8]) -> i32)]
-pub fn instantiate(wasm: &[u8]) -> i32 {
-    // SAFETY: JavaScript は `wasm` の `wasm.len()` バイトを読むだけである。
-    unsafe { jit_instantiate(wasm.as_ptr(), wasm.len()) }
+/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡し、番号を受け取るだけ)
+#[flux_rs::spec(fn(&[u8], &mut [i32]) -> i32)]
+pub fn instantiate(wasm: &[u8], out: &mut [i32]) -> i32 {
+    // SAFETY: JavaScript は `wasm` の `wasm.len()` バイトを読み、`out` の `out.len()` 個の番号を書くだけである。
+    unsafe { jit_instantiate(wasm.as_ptr(), wasm.len(), out.as_mut_ptr(), out.len()) }
 }
 
 /// ブロックの module を返す。JavaScript は `WebAssembly.Instance` への参照を消し、番号を次の

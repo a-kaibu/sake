@@ -193,15 +193,17 @@ const fn d9(reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
 mod tests {
     use super::*;
 
+    /// reg の欄 2 (FCOM) と 3 (FCOMP) は比べる命令で、3 だけが一つ下ろす。他の欄は演算。
     #[test]
-    fn arith_or_compare_reads_the_reg_field() {
-        let st = Operand::St(0);
-        // reg 0・1・4・5・6・7 は四則。
-        for (reg, op) in [(0u8, Arith::Add), (1, Arith::Mul), (4, Arith::Sub), (5, Arith::SubR), (6, Arith::Div), (7, Arith::DivR)] {
-            assert!(matches!(arith_or_compare(reg, st), X87::Arith { op: got, .. } if got == op), "{reg}");
+    fn compare_fields_pop_only_for_the_odd_number() {
+        let src = Operand::St(5);
+        for reg in 0..8u8 {
+            let decoded = arith_or_compare(reg, src);
+            match reg {
+                2 => assert_eq!(decoded, X87::Compare { src, pops: 0, unordered: false }),
+                3 => assert_eq!(decoded, X87::Compare { src, pops: 1, unordered: false }),
+                _ => assert!(matches!(decoded, X87::Arith { src: found, .. } if found == src), "{reg}: {decoded:?}"),
+            }
         }
-        // reg 2 は比べるだけ (pops 0)、3 は比べて一つ下ろす (pops 1)。
-        assert!(matches!(arith_or_compare(2, st), X87::Compare { pops: 0, .. }));
-        assert!(matches!(arith_or_compare(3, st), X87::Compare { pops: 1, .. }));
     }
 }

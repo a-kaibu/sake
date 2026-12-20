@@ -5,25 +5,35 @@
 // (crates/sake/src/host/native.rs と同じ振る舞い)。要求は受けた時点で終わる。
 //
 // 翻訳したブロックは V8 が `WebAssembly.Instance` にする。ブロックのメモリと演算の import は
-// 受け口の module を通して sake_node.wasm の関数を直に呼ぶ。状態の記憶 (abi.rs の STATE_LEN バイト) はブロックごとの
-// 記憶へ、呼ぶ前に写し、返った後に写し戻す。つなぎの表 (abi.rs の LINK_SLOTS 欄の funcref の表) と
+// 受け口の module を通して sake_node.wasm の関数を直に呼ぶ。sake_node.wasm はブロックを、つなぎの module の呼び口
+// (chain.rs の call) で JavaScript を通らずに呼ぶ: 呼び口が状態の記憶 (abi.rs の STATE_LEN バイト) をブロックの記憶へ
+// 写してから表 blocks の run を呼び、返った後に写し戻す。つなぎの表 (abi.rs の LINK_SLOTS 欄の funcref の表) と
 // 欄の印 (状態の記憶の LINK_TAGS から) は jit_link が置き、jit_unlink が全て空にする。
 
 import fs from "node:fs";
 import path from "node:path";
 
-const STATE_LEN = 272;
+const STATE_LEN = 444;
 const SCRATCH = 64;
 const RUNNING = 96;
-const LINK_SLOTS = 256;
+const LINK_SLOTS = 4096;
 const LINK_TAGS = 1024;
 const SCRATCH_LEN = 32;
-const STATE_WORDS = STATE_LEN / 4;
-// 状態の記憶の EFLAGS の位置 (abi.rs の FLAGS)、その TF (sake_cpu::Flags::TF)、ブロックが返す Interpret の番号
-// (abi.rs の Code::Interpret.number())。
-const FLAGS = 36;
-const TF = 1 << 8;
-const INTERPRET = 4;
+// 中継ぎの module: import は表 env.callers (funcref、1 欄)、export は jit_call(module i32, state i32, budget i64) -> i32
+// = callers[0](module, state, budget) (call_indirect)。sake_node.wasm の import jit_call と同じ型。
+const TRAMPOLINE = new Uint8Array([
+  0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+  // 型: (i32 i32 i64) -> i32
+  0x01, 0x08, 0x01, 0x60, 0x03, 0x7f, 0x7f, 0x7e, 0x01, 0x7f,
+  // import: env.callers 表 funcref、最小 1
+  0x02, 0x11, 0x01, 0x03, 0x65, 0x6e, 0x76, 0x07, 0x63, 0x61, 0x6c, 0x6c, 0x65, 0x72, 0x73, 0x01, 0x70, 0x00, 0x01,
+  // 関数: 型 0
+  0x03, 0x02, 0x01, 0x00,
+  // export: jit_call = 関数 0
+  0x07, 0x0c, 0x01, 0x08, 0x6a, 0x69, 0x74, 0x5f, 0x63, 0x61, 0x6c, 0x6c, 0x00, 0x00,
+  // 本体: local.get 0, 1, 2; i32.const 0; call_indirect 型 0 表 0
+  0x0a, 0x0f, 0x01, 0x0d, 0x00, 0x20, 0x00, 0x20, 0x01, 0x20, 0x02, 0x41, 0x00, 0x11, 0x00, 0x00, 0x0b,
+]);
 
 // StorageError::code と同じ番号。
 const NOT_FOUND = 1;
@@ -41,8 +51,8 @@ function storageError(error) {
   return KNOWN_ERRORS[error?.code] ?? FAILED;
 }
 
-// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前。
-function find(dir, name) {
+// `dir` の中で、大文字と小文字の違いを除いて `name` に一致する名前。`fold` は名前を畳む関数 (Sake#fold)。
+function find(dir, name, fold) {
   const exact = path.join(dir, name);
   try {
     fs.lstatSync(exact);
@@ -50,23 +60,14 @@ function find(dir, name) {
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
-  const wanted = foldName(name);
+  const wanted = fold(name);
   for (const entry of fs.readdirSync(dir)) {
-    if (foldName(entry) === wanted) return path.join(dir, entry);
+    if (fold(entry) === wanted) return path.join(dir, entry);
   }
   return null;
 }
 
-// 名前の大文字と小文字の違いを除いた形 (crates/sake/src/host/mod.rs の fold_name と同じ): 各々の文字を、
-// 小文字が一文字ならその小文字にする。
-function foldName(name) {
-  return Array.from(name, (c) => {
-    const lower = c.toLowerCase();
-    return Array.from(lower).length === 1 ? lower : c;
-  }).join("");
-}
-
-// freshBlocks の通し番号。プロセスの全ての Sake で一つ (Sake ごとに数え直すと、作り直した Sake が前の
+// ブロックの module のバイト列を違える通し番号。プロセスの全ての Sake で一つ (Sake ごとに数え直すと、作り直した Sake が前の
 // Sake と同じバイト列を読み込み、V8 が機械語を使い回す)。この module の写しが一つのプロセスに幾つあっても
 // (node/bench.mjs の前後の比較は変更前のリポジトリの sake.mjs も読み込む) 同じ数を数えるよう、globalThis の
 // Symbol.for の欄に置く。写しごとの変数に置くと、変更前の Sake が変更後の Sake の訳したバイト列と同じものを
@@ -78,26 +79,24 @@ const freshSerial = globalThis[FRESH_SERIAL];
 export class Sake {
   // `quiet` なら出力を捨てる。`profile` ならブロックの compile・Instance・リンクも別々に測る。
   // 頻繁なリンクへの時計の追加は、計測を頼まれたときだけにする。
-  // `freshBlocks` なら、ブロックの module の末尾に通し番号の custom section を足して、バイト列を毎回違える。
+  // ブロックの module には、いつも末尾に通し番号の custom section を足して、バイト列を毎回違える (fresh)。
   // V8 は同じプロセスの中で同じバイト列の module の機械語を使い回す (二度目からは Module の Liftoff の
   // コンパイルも初回呼び出しの遅延コンパイルも起きず、背景で最適化した機械語がすぐ走る)。同じゲストを
-  // 繰り返し測ると、新しいゲームで初めて訳したブロックより軽く見えるので、性能のゲートはこれで測る
-  // (docs/measurements.md「V8 の初回呼び出しと同じバイト列の使い回し」)。
-  constructor(root, { quiet = false, profile = false, freshBlocks = false } = {}) {
+  // 繰り返し動かしても、新しいゲームで初めて訳したブロックと同じ費用で測る (性能のゲート・計測・試験で選べない。
+  // docs/measurements.md「V8 の初回呼び出しと同じバイト列の使い回し」)。
+  constructor(root, { quiet = false, profile = false } = {}) {
     this.root = root;
     this.quiet = quiet;
     this.profile = profile;
-    this.freshBlocks = freshBlocks;
-    // 初回呼び出しの前の状態の記憶 (呼んだ後に書き戻す)。
-    this.savedState = new Int32Array(STATE_WORDS);
     this.start = process.hrtime.bigint();
     this.files = new Map();
     this.nextToken = 1n;
     this.blocks = [];
     // 返されて空いた blocks の番号。
     this.freeBlocks = [];
-    // blocks の各 module の Wasm のバイト数と、その合計 (返されていないもの) と、実行の中の最大。
-    this.blockBytes = [];
+    // blocks の各関数を読み込んだまとめた module ({ bytes: Wasm のバイト数, live: 返されていない関数の数 }) と、
+    // 返されていない関数のあるまとめた module のバイト数の合計と、実行の中の最大。
+    this.blockBatches = [];
     this.liveBytes = 0;
     this.peakBytes = 0;
     this.sleeper = new Int32Array(new SharedArrayBuffer(4));
@@ -105,6 +104,12 @@ export class Sake {
     this.stateWords = new Int32Array(this.stateMemory.buffer, 0, STATE_LEN / 4);
     this.tags = new Int32Array(this.stateMemory.buffer, LINK_TAGS, LINK_SLOTS);
     this.links = new WebAssembly.Table({ element: "anyfunc", initial: LINK_SLOTS, maximum: LINK_SLOTS });
+    // ブロックの run を番号の欄に置く表 (つなぎの module の呼び口が引く。jit_instantiate が伸ばす)。
+    this.blockTable = new WebAssembly.Table({ element: "anyfunc", initial: 0 });
+    // sake_node.wasm の import jit_call は中継ぎの module (TRAMPOLINE) の export。中継ぎは表 callers の欄 0 を
+    // 呼ぶ。sake_node.wasm を作るより後にしか作れないつなぎの module の呼び口を、load がそこに置く。
+    this.callers = new WebAssembly.Table({ element: "anyfunc", initial: 1, maximum: 1 });
+    this.trampoline = new WebAssembly.Instance(new WebAssembly.Module(TRAMPOLINE), { env: { callers: this.callers } });
     // 関数を置いた欄 (jit_unlink が空にする)。
     this.linked = [];
     this.resetRunMetrics();
@@ -121,11 +126,9 @@ export class Sake {
     // instantiateNanos のうち、初回呼び出し (V8 の遅延コンパイル) の時間と回数。
     this.firstCallNanos = 0n;
     this.firstCalls = 0;
-    // ブロックの呼び出しの数 (メモリと演算の呼び出しは sake_node.wasm が数えて報告に書く)。
-    this.counts = { call: 0 };
   }
 
-  // freshBlocks のときの、通し番号の custom section (名前 `sake.fresh:<番号>`、中身なし) を足した module の写し。
+  // 通し番号の custom section (名前 `sake.fresh:<番号>`、中身なし) を足した module の写し。
   // 名前は 11 文字と 16 桁以下の番号なので、節の長さ (名前の長さの 1 バイトと名前) は LEB128 の 1 バイトに収まる。
   // 区切りの `:` は、写しごとに数えていた頃の名前 (`sake.fresh.<番号>`) と重ならないためのもの (前後の比較の
   // 変更前がその頃の sake.mjs でも、両方の番号が同じ名前にならない)。
@@ -161,6 +164,14 @@ export class Sake {
     const instantiated = process.hrtime.bigint();
     this.exports = instance.exports;
     this.memory = instance.exports.memory;
+    // 名前の大文字と小文字の違いを除いた形 (crates/sake/src/host/mod.rs の fold_name と同じ): UTF-16 の各単位を
+    // Windows 実機の大文字の表 (sake_fold_unit) で写す。
+    const foldUnit = instance.exports.sake_fold_unit;
+    this.fold = (name) => {
+      let folded = "";
+      for (let at = 0; at < name.length; at++) folded += String.fromCharCode(foldUnit(name.charCodeAt(at)));
+      return folded;
+    };
     this.blockImports = this.makeBlockImports();
     const ready = process.hrtime.bigint();
     this.loadNanos = ready - started;
@@ -194,20 +205,24 @@ export class Sake {
     // つなぎの表を import するのはつなぎの module (crates/sake-wasm/src/chain.rs) だけ。ブロックはその
     // chain を import する (表を import する Instance が多いと、V8 の Instance と Table.set が重くなる)。
     const chainLen = exports.sake_jit_chain();
-    const chain = new WebAssembly.Instance(new WebAssembly.Module(this.bytes(exports.sake_output(), chainLen)), { env: { state, links: this.links } });
+    const chain = new WebAssembly.Instance(new WebAssembly.Module(this.bytes(exports.sake_output(), chainLen)), { env: { state, guest: this.memory, links: this.links, blocks: this.blockTable } });
+    this.callers.set(0, chain.exports.call);
+    this.warmBlock = chain.exports.warm;
     // 速い経路 (crates/sake-wasm/src/fast.rs): ブロックは sake_node.wasm の記憶を env.guest として import し、
     // その中の表と領域を直に読み書きする。
     return { env: { state, guest: this.memory, chain: chain.exports.chain, flags: chain.exports.flags, ...adapter.exports } };
   }
 
-  // 状態の記憶を 4 バイトずつ写す (Rust の側の State は 4 バイトの境にある)。
-  copyState(statePtr, toBlock) {
-    if (this.heapWords?.buffer !== this.memory.buffer) this.heapWords = new Int32Array(this.memory.buffer);
-    const heap = this.heapWords;
-    const words = this.stateWords;
-    const base = statePtr >>> 2;
-    if (toBlock) for (let at = 0; at < STATE_WORDS; at++) words[at] = heap[base + at];
-    else for (let at = 0; at < STATE_WORDS; at++) heap[base + at] = words[at];
+  // ブロックの番号 `index` を返す: 表から外し、まとめた module の最後の関数なら全体のバイト数を引き、番号を使い直す。
+  release(index) {
+    if (this.blocks[index] === undefined) return;
+    this.blocks[index] = undefined;
+    const batch = this.blockBatches[index];
+    this.blockBatches[index] = undefined;
+    this.blockTable.set(index, null);
+    batch.live--;
+    if (batch.live === 0) this.liveBytes -= batch.bytes;
+    this.freeBlocks.push(index);
   }
 
   imports() {
@@ -263,55 +278,64 @@ export class Sake {
           return 1;
         }
       },
-      jit_instantiate: (ptr, len) => {
+      jit_instantiate: (ptr, len, out, count) => {
         const started = process.hrtime.bigint();
         try {
+          // まとめた module (crates/sake-wasm/src/batch.rs) を一度だけ読み込み、関数 (ブロック) ごとに番号を返す。
           // Module は同期でバイト列を取り込む。戻るまで Rust は進まないので、手前での複製は不要
-          // (freshBlocks なら custom section を足した写しを渡す)。
+          // (custom section を足した写しを渡す)。
           const bytes = this.bytes(ptr, len);
-          const module = new WebAssembly.Module(this.freshBlocks ? this.fresh(bytes) : bytes);
+          const module = new WebAssembly.Module(this.fresh(bytes));
           const compiled = this.profile ? process.hrtime.bigint() : started;
           if (this.profile) this.blockCompileNanos += compiled - started;
           const instance = new WebAssembly.Instance(module, this.blockImports);
           const instanced = process.hrtime.bigint();
           if (this.profile) this.blockInstanceNanos += instanced - compiled;
           this.moduleCount++;
-          // 初回呼び出し: V8 は関数を初めて呼ぶときにコンパイルする (Module・Instance の時間には出ない)。
-          // TF を立てた状態で一度呼ぶと、ブロックは入口で何もせずに Interpret で返る (emit.rs と tier.rs の
-          // 入口)。その遅延コンパイルをここで起こして読み込みの時間に数え、最初の jit_call やつなぎの
-          // 呼び出しの中に紛れさせない。状態の記憶は呼ぶ前のものに書き戻す。
-          this.savedState.set(this.stateWords);
-          this.stateWords[FLAGS / 4] |= TF;
-          const code = instance.exports.run(1n);
-          this.stateWords.set(this.savedState);
-          this.firstCallNanos += process.hrtime.bigint() - instanced;
-          this.firstCalls++;
-          if (code !== INTERPRET) return -1;
-          // 返された番号を使い直す (返された Instance への参照は jit_release が消してある)。
-          const index = this.freeBlocks.length > 0 ? this.freeBlocks.pop() : this.blocks.length;
-          this.blocks[index] = instance;
-          this.blockBytes[index] = len;
+          // export の順はまとめた関数の順 (batch.rs の export_name)。
+          const runs = Object.values(instance.exports);
+          if (runs.length !== count) return -1;
+          // まとめた module は、関数が一つでも残っていれば V8 が全体を持つ。最後の関数が返されるまで全体を数える。
+          const batch = { bytes: len, live: runs.length };
           this.liveBytes += len;
           this.peakBytes = Math.max(this.peakBytes, this.liveBytes);
-          return index;
+          const indices = new Int32Array(this.memory.buffer, out, count);
+          runs.forEach((run, at) => {
+            // 返された番号を使い直す (返された関数への参照は jit_release が消してある)。
+            const index = this.freeBlocks.length > 0 ? this.freeBlocks.pop() : this.blocks.length;
+            this.blocks[index] = run;
+            if (index >= this.blockTable.length) this.blockTable.grow(index + 1 - this.blockTable.length);
+            this.blockTable.set(index, run);
+            this.blockBatches[index] = batch;
+            indices[at] = index;
+          });
+          // 初回呼び出し: V8 は関数を初めて呼ぶときにコンパイルする (Module・Instance の時間には出ない)。つなぎの
+          // module の warm (crates/sake-wasm/src/chain.rs) が TF だけを立てて一度呼び、ブロックは入口で何もせずに
+          // Interpret で返る。その遅延コンパイルをここで起こして読み込みの時間に数え、最初の呼び出しやつなぎの
+          // 呼び出しの中に紛れさせない。数えるのは warm が Interpret で返ったと答えた関数だけ。答えなかった関数が
+          // あれば (ブロックが命令を実行した)、置いた関数を全て返して失敗にする。
+          const warming = process.hrtime.bigint();
+          let warmed = 0;
+          for (const index of indices) if (this.warmBlock(index) === 1) warmed++;
+          this.firstCallNanos += process.hrtime.bigint() - warming;
+          this.firstCalls += warmed;
+          if (warmed !== count) {
+            for (const index of indices) this.release(index);
+            return -1;
+          }
+          return 0;
         } catch {
           return -1;
         } finally {
           this.instantiateNanos += process.hrtime.bigint() - started;
         }
       },
-      jit_release: (index) => {
-        if (this.blocks[index] === undefined) return;
-        this.blocks[index] = undefined;
-        this.liveBytes -= this.blockBytes[index];
-        this.blockBytes[index] = 0;
-        this.freeBlocks.push(index);
-      },
+      jit_release: (index) => this.release(index),
       jit_link: (index, slot, start) => {
         const block = this.blocks[index];
         if (block === undefined || slot >= LINK_SLOTS) return -1;
         const started = this.profile ? process.hrtime.bigint() : 0n;
-        this.links.set(slot, block.exports.run);
+        this.links.set(slot, block);
         this.tags[slot] = start;
         this.linked.push(slot);
         this.linkWrites++;
@@ -325,21 +349,8 @@ export class Sake {
         this.linked = [];
         if (this.profile) this.linkNanos += process.hrtime.bigint() - started;
       },
-      jit_call: (index, statePtr, budget) => {
-        const block = this.blocks[index];
-        if (block === undefined || statePtr % 4 !== 0) return -1;
-        this.counts.call++;
-        this.copyState(statePtr, true);
-        let code;
-        try {
-          code = block.exports.run(budget);
-        } catch {
-          // 受け口が約束に合わない答えで trap した。
-          return -1;
-        }
-        this.copyState(statePtr, false);
-        return code;
-      },
+      // 中継ぎの module の export (Wasm から Wasm へ呼ぶ。JavaScript を通らない)。
+      jit_call: this.trampoline.exports.jit_call,
     };
   }
 
@@ -350,11 +361,11 @@ export class Sake {
       if (last === undefined || last === "") return IS_DIRECTORY;
       let dir = this.root;
       for (const part of parts) {
-        const found = find(dir, part);
+        const found = find(dir, part, this.fold);
         if (found === null || !fs.statSync(found).isDirectory()) return PATH_NOT_FOUND;
         dir = found;
       }
-      const found = find(dir, last);
+      const found = find(dir, last, this.fold);
       const existed = found !== null;
       const target = found ?? path.join(dir, last);
       if (existed && fs.statSync(target).isDirectory()) return IS_DIRECTORY;
@@ -386,11 +397,11 @@ export class Sake {
       if (last === undefined || last === "") return ACCESS_DENIED;
       let dir = this.root;
       for (const part of parts) {
-        const found = find(dir, part);
+        const found = find(dir, part, this.fold);
         if (found === null || !fs.statSync(found).isDirectory()) return PATH_NOT_FOUND;
         dir = found;
       }
-      const found = find(dir, last);
+      const found = find(dir, last, this.fold);
       if (change === 0) {
         if (found !== null) return ALREADY_EXISTS;
         fs.mkdirSync(path.join(dir, last));
@@ -417,7 +428,7 @@ export class Sake {
     try {
       let dir = this.root;
       for (const [at, part] of parts.entries()) {
-        const found = find(dir, part);
+        const found = find(dir, part, this.fold);
         if (found === null) return -BigInt(at === parts.length - 1 ? NOT_FOUND : PATH_NOT_FOUND);
         if (!fs.statSync(found).isDirectory()) return -BigInt(at === parts.length - 1 ? NOT_DIRECTORY : PATH_NOT_FOUND);
         dir = found;
@@ -482,7 +493,7 @@ export class Sake {
     }
     return {
       code: code >>> 0, report, record: profile,
-      counts: { memory: Number(report.memory_calls ?? 0), helper: Number(report.helper_calls ?? 0), ...this.counts },
+      counts: { memory: Number(report.memory_calls ?? 0), helper: Number(report.helper_calls ?? 0), call: Number(report.block_calls ?? 0) },
       runNanos, engineBytes: this.peakBytes, memoryBytes: this.memory.buffer.byteLength,
       loadNanos: this.loadNanos, loadReadNanos: this.loadReadNanos, loadCompileNanos: this.loadCompileNanos,
       loadInstanceNanos: this.loadInstanceNanos, loadAdaptersNanos: this.loadAdaptersNanos,

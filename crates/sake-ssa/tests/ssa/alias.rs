@@ -7,7 +7,7 @@ use sake_cpu::{Cpu, Reg};
 use sake_harness::Alias;
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::eval::eval;
-use sake_ssa::ir::{Bin, Block, Effect, Node, Value};
+use sake_ssa::ir::{Bin, Block, Effect, EffectId, Node, Value};
 use sake_ssa::lift::lift;
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::outcome;
@@ -41,12 +41,12 @@ fn loads(block: &Block) -> usize {
 /// 作用 `later` の読み出しを、作用 `earlier` の読み出しの値で置き換えたブロック (store を越えた削減)。
 fn forwarded(block: &Block, earlier: u32, later: u32) -> Block {
     let mut out = block.clone();
-    let value = |k: u32| Value(u32::try_from(block.nodes.iter().position(|node| *node == Node::Load(k)).unwrap()).unwrap());
+    let value = |k: u32| Value(u32::try_from(block.nodes.iter().position(|node| *node == Node::Load(EffectId(k))).unwrap()).unwrap());
     let first = value(earlier);
     for node in &mut out.nodes {
         match *node {
-            Node::Load(k) if k == later => *node = Node::Bin(Bin::Or, first, first),
-            Node::Load(k) if k > later => *node = Node::Load(k.wrapping_sub(1)),
+            Node::Load(EffectId(k)) if k == later => *node = Node::Bin(Bin::Or, first, first),
+            Node::Load(EffectId(k)) if k > later => *node = Node::Load(EffectId(k.wrapping_sub(1))),
             Node::Const(_) | Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => {}
         }
     }
@@ -94,4 +94,28 @@ fn the_memory_model_finds_a_load_forwarded_across_an_aliased_store() {
     assert_eq!(loads(&kept), 1);
     let answers = z3(&[outcome(&block, &across).unwrap(), outcome(&plain, &kept).unwrap()]);
     assert_eq!(answers, ["sat", "unsat"]);
+}
+
+/// x87 の命令の書き込み (FSTP) も、前の読み出しの値を変える: `mov eax, [DATA + 0x10]`、`fld1`、
+/// `fstp dword [DATA + 0x10]`、`mov edx, [DATA + 0x10]` の二度目の読み出しは 1.0 のビットを返し、重複ロードの
+/// 削減は書き込みを越えて読み出しを除かない。
+#[test]
+fn an_x87_store_is_seen_by_the_next_load() {
+    let mut ram = Ram::new(true);
+    let [d0, d1, d2, d3] = DATA.wrapping_add(0x10).to_le_bytes();
+    let code = [0xA1, d0, d1, d2, d3, 0xD9, 0xE8, 0xD9, 0x1D, d0, d1, d2, d3, 0x8B, 0x15, d0, d1, d2, d3, 0xF4];
+    ram.store(CODE, &code).unwrap();
+    ram.store(DATA.wrapping_add(0x10), &1u32.to_le_bytes()).unwrap();
+    let cpu = Cpu::new(CODE);
+    let mut reference = cpu;
+    let mut memory = ram.clone();
+    for _ in 0..4 {
+        step(&mut reference, &mut memory).unwrap();
+    }
+    assert_eq!((reference.reg(Reg::Eax), reference.reg(Reg::Edx)), (1, 1.0f32.to_bits()));
+    let block = simplify(&lift(&mut ram.clone(), CODE, None, BlockLimit::MAX));
+    let deduped = simplify(&dedupe_loads(&block));
+    assert_eq!(loads(&deduped), 2, "x87 の書き込みを越えて読み出しを除いた");
+    let got = eval(&deduped, &cpu, &mut ram).unwrap().cpu;
+    assert_eq!((got.reg(Reg::Eax), got.reg(Reg::Edx)), (1, 1.0f32.to_bits()));
 }

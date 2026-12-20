@@ -6,7 +6,7 @@
 //! 確かめる)。精度の制御は効かない (実機も効かない)。
 
 use super::wide::Wide;
-use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding, denormal_operands, nan_operands};
+use super::{Class, Exceptions, F80, Precision, Rounded, Rounding, denormal_operands, nan_operands};
 
 /// ln 2。
 const LN2: Wide = Wide { negative: false, exponent: -1, mantissa: 0xB172_17F7_D1CF_79AB_C9E3_B398_03F2_F6AF };
@@ -20,8 +20,6 @@ const SQRT3: Wide = Wide { negative: false, exponent: 0, mantissa: 0xDDB3_D742_C
 const SQRT2_SIGNIFICAND: u64 = 0xB504_F333_F9DE_6484;
 /// 2 - √3 = tan(π/12) (これより大きい atan の引数は π/6 を使って簡約する)。
 const TAN_PI_12: Wide = Wide { negative: false, exponent: -2, mantissa: 0x8930_A2F4_F66A_B189_B517_A51F_0E8F_88ED };
-/// 級数を打ち切る項の大きさ (最初の項からの指数の差)。
-const NEGLIGIBLE: i32 = 140;
 
 /// F2XM1・FYL2X・FYL2XP1・FPATAN の命令。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,7 +46,7 @@ fn series<F: Fn(u64) -> u64>(first: Wide, ratio: Wide, divisor: F) -> Wide {
     let (mut sum, mut power) = (Wide::ZERO, first);
     for k in 0..200u64 {
         let term = power.div_small(divisor(k));
-        if term.is_zero() || term.exponent < first.exponent.wrapping_sub(NEGLIGIBLE) {
+        if term.negligible(first.exponent) {
             break;
         }
         sum = sum.add(term);
@@ -86,13 +84,24 @@ fn ln_of_ratio(numerator: Wide, denominator: Wide) -> Wide {
 /// - 前: `x` は正の 0 でない有限の値 @caller
 /// - 後: log2 x @test(math_matches_the_host_libm_within_an_ulp)
 fn log2(x: F80) -> Wide {
-    let (exponent, significand) = x.unpack();
-    let (mut e, mut m) = (exponent - BIAS, Wide::new(false, 0, u128::from(significand) << 64));
-    if significand > SQRT2_SIGNIFICAND {
-        e += 1;
-        m = Wide { exponent: m.exponent.wrapping_sub(1), ..m };
-    }
+    let (e, m) = split_sqrt2(Wide::from_f80(x));
     Wide::from_fixed(i128::from(e), 0).add(ln_near_one(m).mul(LOG2E))
+}
+
+/// 正の値 `w` を `m × 2^e` (√½ ≤ m < √2) に分ける (ln m の級数が速く収まる範囲)。
+///
+/// # 契約
+/// - 前: `w` は正の 0 でない値 @caller
+/// - 後: `m × 2^e` が `w` と等しく、m の仮数の上位 64 ビットが √2 × 2^63 の整数部以下なら m は [1, 2)、超えれば [½, 1) @test(split_values_land_between_the_square_roots_of_a_half_and_two)
+///
+/// 篩型で絞らない: 指数は値のビットの並びで、添字・長さには使わない
+#[flux_rs::spec(fn(Wide) -> (i32, Wide))]
+fn split_sqrt2(w: Wide) -> (i32, Wide) {
+    if w.mantissa >> 64 > u128::from(SQRT2_SIGNIFICAND) {
+        (w.exponent.wrapping_add(1), Wide { exponent: -1, ..w })
+    } else {
+        (w.exponent, Wide { exponent: 0, ..w })
+    }
 }
 
 /// -1 より大きい 0 でない有限の値 `x` の log2 (x + 1)。|x| < 1/4 なら x / (2 + x) の級数、他は x + 1 の log2。
@@ -107,9 +116,7 @@ fn log2_plus_one(x: F80) -> Wide {
         return ln_of_ratio(u, sum.add(Wide::ONE)).mul(LOG2E);
     }
     // |x| ≥ 1/4 なら x + 1 は 128 ビットの仮数に厳密に収まる。
-    let significand = u64::try_from(sum.mantissa >> 64).unwrap_or(0);
-    let m = Wide { exponent: 0, ..sum };
-    let (m, e) = if significand > SQRT2_SIGNIFICAND { (Wide { exponent: -1, ..m }, sum.exponent.wrapping_add(1)) } else { (m, sum.exponent) };
+    let (e, m) = split_sqrt2(sum);
     Wide::from_fixed(i128::from(e), 0).add(ln_near_one(m).mul(LOG2E))
 }
 
@@ -132,7 +139,7 @@ enum Log {
 fn expm1(t: Wide) -> Wide {
     let (mut sum, mut term) = (Wide::ZERO, t);
     for k in 1..200u64 {
-        if term.is_zero() || term.exponent < t.exponent.wrapping_sub(NEGLIGIBLE) {
+        if term.negligible(t.exponent) {
             break;
         }
         sum = sum.add(term);
@@ -291,8 +298,20 @@ mod tests {
     use super::super::testing::{apart, f64_of, of};
     use proptest::prelude::*;
 
-
-
+    /// 分けた値 m は指数だけを変えた同じ仮数で、m × 2^e は元の値。仮数の上位 64 ビットが √2 × 2^63 の整数部
+    /// 以下なら [1, 2)、超えれば [½, 1) (境目の両側と端を確かめる)。
+    #[test]
+    fn split_values_land_between_the_square_roots_of_a_half_and_two() {
+        let at_root = u128::from(SQRT2_SIGNIFICAND) << 64;
+        let cases = [(1u128 << 127, 0), (at_root, 0), (at_root | u128::from(u64::MAX), 0), (at_root + (1 << 64), -1), (u128::MAX, -1)];
+        for exponent in [-1000i32, -1, 0, 1, 1000] {
+            for (mantissa, want) in cases {
+                let (e, m) = split_sqrt2(Wide { negative: false, exponent, mantissa });
+                assert_eq!((m.negative, m.exponent, m.mantissa), (false, want, mantissa), "{exponent} {mantissa:#x}");
+                assert_eq!(e + m.exponent, exponent);
+            }
+        }
+    }
 
     #[test]
     fn constants_are_the_rounded_values() {
@@ -302,6 +321,10 @@ mod tests {
         assert_eq!(PI.round(false, Precision::Extended, Rounding::Nearest).value.significand, 0xC90F_DAA2_2168_C235);
         let three = SQRT3.mul(SQRT3);
         assert!(three.add(Wide::from_fixed(-3, 0)).exponent < -120);
+        // tan(π/12) = 2 - √3。
+        let two = Wide::from_fixed(2, 0);
+        assert!(TAN_PI_12.add(SQRT3).add(two.neg()).exponent < -120);
+        assert_eq!(TAN_PI_12.exponent, -2);
     }
 
     #[test]

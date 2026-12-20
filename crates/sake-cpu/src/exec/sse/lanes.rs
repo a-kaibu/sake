@@ -32,6 +32,20 @@ pub(super) const fn count(width: Lane) -> u32 {
     }
 }
 
+/// 128 ビットの半分の中の幅 `width` の欄の数 ([`count`] の半分)。
+///
+/// # 契約
+/// - 後: 8・4・2・1 @test(unpacks_interleave_the_low_or_high_halves)
+#[flux_rs::spec(fn(Lane[@w]) -> u32[if w == Lane::B { 8 } else if w == Lane::W { 4 } else if w == Lane::D { 2 } else { 1 }])]
+const fn half_count(width: Lane) -> u32 {
+    match width {
+        Lane::B => 8,
+        Lane::W => 4,
+        Lane::D => 2,
+        Lane::Q => 1,
+    }
+}
+
 /// 幅 `width` の符号付きの値の範囲。
 ///
 /// # 契約
@@ -301,7 +315,7 @@ fn word_product(a: u128, b: u128, at: u32) -> i64 {
 #[flux_rs::spec(fn(Lane, u32, u128, u128) -> u128)]
 fn unpack(width: Lane, base: u32, a: u128, b: u128) -> u128 {
     let mut value = 0u128;
-    for index in 0..count(width) / 2 {
+    for index in 0..half_count(width) {
         value = with_lane(value, width, index.wrapping_mul(2), lane(a, width, base.wrapping_add(index)));
         value = with_lane(value, width, index.wrapping_mul(2).wrapping_add(1), lane(b, width, base.wrapping_add(index)));
     }
@@ -349,7 +363,7 @@ fn byte_distance(a: u128, b: u128, first: u32) -> u64 {
 pub(super) fn mix(op: Mix, a: u128, b: u128) -> u128 {
     match op {
         Mix::UnpackLow(width) => unpack(width, 0, a, b),
-        Mix::UnpackHigh(width) => unpack(width, count(width) / 2, a, b),
+        Mix::UnpackHigh(width) => unpack(width, half_count(width), a, b),
         Mix::PackSigned(width) => {
             let narrow = narrower(width);
             let (min, max) = range(narrow);
@@ -421,90 +435,4 @@ pub(super) fn shuffle(kind: Shuffle, order: u8, a: u128, b: u128) -> u128 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// 欄 `width` の並びが `expected` と言う (先頭から `expected` の数だけ)。
-    fn expect_lanes(value: u128, width: Lane, expected: &[u64]) {
-        for (index, want) in expected.iter().enumerate() {
-            assert_eq!(lane(value, width, u32::try_from(index).unwrap_or(0)), *want, "lane {index}");
-        }
-    }
-
-    /// 欄 `index` が `first + index` の値 (権の区別が付く値)。
-    fn stepped(first: u8) -> u128 {
-        let mut value = 0u128;
-        for index in 0..16u32 {
-            value |= u128::from(first.wrapping_add(u8::try_from(index).unwrap_or(0))) << index.wrapping_mul(8);
-        }
-        value
-    }
-
-    #[test]
-    fn unpack_interleaves_the_lanes() {
-        let a = stepped(0);
-        let b = stepped(0x40);
-        // 下: a・b の低い半分を交互に。
-        expect_lanes(unpack(Lane::B, 0, a, b), Lane::B, &[0, 0x40, 1, 0x41, 2, 0x42, 3, 0x43, 4, 0x44, 5, 0x45, 6, 0x46, 7, 0x47]);
-        // 上 (base 8): 高い半分を交互に。
-        expect_lanes(unpack(Lane::B, 8, a, b), Lane::B, &[8, 0x48, 9, 0x49, 10, 0x4A, 11, 0x4B, 12, 0x4C, 13, 0x4D, 14, 0x4E, 15, 0x4F]);
-        // 32 ビットの欄でも同じ規則。
-        expect_lanes(unpack(Lane::D, 0, a, b), Lane::D, &[0x0302_0100, 0x4342_4140, 0x0706_0504, 0x4746_4544]);
-    }
-
-    #[test]
-    fn pack_half_saturates_and_packs() {
-        // 幅 W の欄を符号付きで B に飽和させる: 範囲の外は両端に寄る。
-        let mut source = 0u128;
-        let values = [0x0000u64, 0x007F, 0x0080, 0xFF80, 0x00FF, 0xFF00, 0x0001, 0xFFFF];
-        for (index, x) in values.into_iter().enumerate() {
-            source = with_lane(source, Lane::W, u32::try_from(index).unwrap_or(0), x);
-        }
-        // 0→0, 0x7F→0x7F, 0x80→0x7F (飽和), -0x80→-0x80, 0xFF→0x7F (飽和), -0x100→-0x80 (飽和), 1→1, -1→-1
-        expect_lanes(pack_half(0, Lane::W, Lane::B, 0, source, -0x80, 0x7F), Lane::B, &[0, 0x7F, 0x7F, 0x80, 0x7F, 0x80, 1, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0]);
-    }
-
-    #[test]
-    fn byte_distance_sums_the_absolute_differences() {
-        let a = stepped(0);
-        let b = stepped(3);
-        // 全部で 3 ずつ違うので 8 個で 24。
-        assert_eq!(byte_distance(a, b, 0), 24);
-        assert_eq!(byte_distance(0, 0, 0), 0);
-        // 絶対値: 逆でも同じ。
-        assert_eq!(byte_distance(b, a, 0), 24);
-    }
-
-    #[test]
-    fn mix_computes_each_operation() {
-        let a = stepped(0);
-        let b = stepped(0x40);
-        assert_eq!(mix(Mix::UnpackLow(Lane::B), a, b), unpack(Lane::B, 0, a, b));
-        assert_eq!(mix(Mix::UnpackHigh(Lane::B), a, b), unpack(Lane::B, 8, a, b));
-        // SumAbsDiff: 低い 8 バイトの和は欄 0 に、高い 8 バイトの和は欄 1 に (Q の欄)。
-        expect_lanes(mix(Mix::SumAbsDiff, a, a), Lane::Q, &[0, 0]);
-        expect_lanes(mix(Mix::SumAbsDiff, a, b), Lane::Q, &[512, 512]);
-        // MulWide: 偶数の D の欄どうしの積が Q に並ぶ。
-        expect_lanes(mix(Mix::MulWide, with_lane(0, Lane::D, 0, 3), with_lane(0, Lane::D, 0, 7)), Lane::Q, &[21, 0]);
-    }
-
-    #[test]
-    fn shuffle_picks_the_lanes_the_order_says() {
-        let a = stepped(0);
-        let b = stepped(0x40);
-        // Doubles: 即値の下位ビットが a の Q を、次が b の Q を選ぶ。
-        expect_lanes(shuffle(Shuffle::Doubles, 0, a, b), Lane::Q, &[lane(a, Lane::Q, 0), lane(b, Lane::Q, 0)]);
-        expect_lanes(shuffle(Shuffle::Doubles, 3, a, b), Lane::Q, &[lane(a, Lane::Q, 1), lane(b, Lane::Q, 1)]);
-        expect_lanes(shuffle(Shuffle::Doubles, 2, a, b), Lane::Q, &[lane(a, Lane::Q, 0), lane(b, Lane::Q, 1)]);
-        // Singles: 2 ビットずつが D の欄を選び、低い 2 つは a から、高い 2 つは b から。
-        expect_lanes(shuffle(Shuffle::Singles, 0b11_10_01_00, a, b), Lane::D, &[lane(a, Lane::D, 0), lane(a, Lane::D, 1), lane(b, Lane::D, 2), lane(b, Lane::D, 3)]);
-        // Dwords: 全て b から選ぶ。
-        expect_lanes(shuffle(Shuffle::Dwords, 0b00_11_10_01, a, b), Lane::D, &[lane(b, Lane::D, 1), lane(b, Lane::D, 2), lane(b, Lane::D, 3), lane(b, Lane::D, 0)]);
-        // LowWords は低い半分だけ並べ替えて高い半分はそのまま、HighWords は逆。
-        let low = shuffle(Shuffle::LowWords, 0b11_10_01_00, a, b);
-        expect_lanes(low, Lane::W, &[lane(b, Lane::W, 0), lane(b, Lane::W, 1), lane(b, Lane::W, 2), lane(b, Lane::W, 3), lane(b, Lane::W, 4), lane(b, Lane::W, 5), lane(b, Lane::W, 6), lane(b, Lane::W, 7)]);
-        let high = shuffle(Shuffle::HighWords, 0b11_10_01_00, a, b);
-        expect_lanes(high, Lane::W, &[lane(b, Lane::W, 0), lane(b, Lane::W, 1), lane(b, Lane::W, 2), lane(b, Lane::W, 3), lane(b, Lane::W, 4), lane(b, Lane::W, 5), lane(b, Lane::W, 6), lane(b, Lane::W, 7)]);
-        assert_eq!(lane(high, Lane::W, 4), lane(b, Lane::W, 4));
-    }
-}
+mod tests;

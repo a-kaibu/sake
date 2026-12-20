@@ -5,7 +5,11 @@ use std::path::Path;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().collect();
+    // `std::env::args` は UTF-8 でない引数で panic する (clippy.toml の disallowed-methods)。
+    let Ok(args) = std::env::args_os().map(std::ffi::OsString::into_string).collect::<Result<Vec<String>, _>>() else {
+        eprintln!("sake-lint: 引数が UTF-8 でない");
+        return ExitCode::FAILURE;
+    };
     // `facts <ファイル>`: 契約を書くための下調べ (本体が書き込みうる場所、失敗で抜ける位置)。
     if let [_, command, path] = args.as_slice()
         && command == "facts"
@@ -55,7 +59,7 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    // `break <規則> <番号>`: 規則の壊し方を作業ツリーへ書く (Pin を試験へ移す前に、試験が落ちることを確かめる)。
+    // `break <規則> <番号>`: 規則の壊し方を作業ツリーへ書く (規則を試験へ移す前に、試験が落ちることを確かめる)。
     if let [_, command, id, index] = args.as_slice()
         && command == "break"
     {
@@ -79,7 +83,7 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    if std::env::args().any(|arg| arg == "--list") {
+    if args.iter().any(|arg| arg == "--list") {
         for rule in sake_lint::RULES {
             println!("{:<22} {}", rule.id, rule.about);
         }

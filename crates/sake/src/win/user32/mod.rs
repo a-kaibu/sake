@@ -19,6 +19,7 @@ pub mod frame;
 pub mod input;
 mod layout;
 pub mod msg;
+pub(crate) mod peek;
 pub mod rects;
 pub mod paint;
 pub(crate) mod place;
@@ -27,6 +28,7 @@ pub(crate) mod cursor;
 pub(crate) mod icons;
 pub(crate) mod rescursor;
 pub(crate) mod accel;
+pub(crate) mod hit;
 pub(crate) mod menu;
 pub(crate) mod spi;
 pub(crate) mod monitors;
@@ -43,10 +45,13 @@ mod geometry_tests;
 pub(super) mod resource;
 pub(super) mod bytemap;
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroU64;
 
 use kome::{Instant, ObjectId, ThreadId};
+
+use crate::win::winmm::timer::interrupt_at_or_after;
 
 /// WM_QUIT。
 pub const WM_QUIT: u32 = 0x0012;
@@ -67,17 +72,50 @@ const FIRST_THREAD_TIMER: u32 = 0x7FFF;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Hwnd(pub u32);
 
-/// 時刻をミリ秒 (32 ビットで回る) にする。MSG の time と TIMERPROC の引数。
+/// MSG の time と TIMERPROC の dwTime (GetTickCount の時計のミリ秒の下位 32 ビット)。
 ///
-/// # 契約
-/// - 後: 時刻のミリ秒 (切り捨て) の下位 32 ビット @test(milliseconds_wrap_at_32_bits)
-#[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Instant) -> u32)]
-pub const fn millis(now: Instant) -> u32 {
-    let [b0, b1, b2, b3, ..] = (now.nanos() / 1_000_000).to_le_bytes();
-    u32::from_le_bytes([b0, b1, b2, b3])
+/// 時計の割り込みの格子で 15 か 16 ずつ進む。Windows のメッセージの時刻は GetTickCount の値で、取り出した直後の
+/// GetTickCount より先にならない (guest/msgtime.golden)。timeGetTime の 1 ミリ秒の時計とは型で分ける。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TickCount(u32);
+
+impl TickCount {
+    /// 時刻 `now` の GetTickCount の値。
+    ///
+    /// # 契約
+    /// - 後: 時刻 `now` の GetTickCount の値 (32 ビットで回る) @test(sake::guests msgtime::the_default_host_matches_windows) @test(tick_counts_never_run_ahead_and_step_with_the_clock)
+    ///
+    /// 篩型で絞らない: 時刻はどの値でも (時計の格子へ切り捨てるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Instant) -> TickCount)]
+    pub const fn at(now: Instant) -> TickCount {
+        let [b0, b1, b2, b3, ..] = crate::win::winmm::timer::tick_count_millis(now).to_le_bytes();
+        TickCount(u32::from_le_bytes([b0, b1, b2, b3]))
+    }
+
+    /// ゲストが渡した MSG の time の語 (DispatchMessage などに渡された構造の値)。
+    ///
+    /// # 契約
+    /// - 後: 語 `word` をそのまま持つ時刻 @test(messages_round_trip_their_bytes)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストが書く)
+    #[must_use]
+    #[flux_rs::spec(fn(u32) -> TickCount)]
+    pub const fn from_guest(word: u32) -> TickCount {
+        TickCount(word)
+    }
+
+    /// ミリ秒の語。
+    ///
+    /// # 契約
+    /// - 後: 持つミリ秒の語 @test(messages_round_trip_their_bytes)
+    ///
+    /// 篩型で絞らない: 語はどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(TickCount) -> u32)]
+    pub const fn get(self) -> u32 {
+        self.0
+    }
 }
 
 
@@ -95,8 +133,8 @@ pub struct Message {
     pub wparam: u32,
     /// 引数。
     pub lparam: u32,
-    /// 投函した時刻 (ミリ秒)。
-    pub time: u32,
+    /// 投函した時刻 (GetTickCount の値)。
+    pub time: TickCount,
     /// 投函したときのカーソルの位置 (画面の座標)。
     pub pt: Point,
 }
@@ -115,7 +153,7 @@ impl Message {
     #[flux_rs::spec(fn(Self) -> [u8; _])]
     pub fn to_bytes(self) -> [u8; Message::LEN] {
         let mut out = [0u8; Message::LEN];
-        let words = [self.hwnd, self.message, self.wparam, self.lparam, self.time, self.pt.x.cast_unsigned(), self.pt.y.cast_unsigned()];
+        let words = [self.hwnd, self.message, self.wparam, self.lparam, self.time.get(), self.pt.x.cast_unsigned(), self.pt.y.cast_unsigned()];
         for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
             slot.copy_from_slice(&value.to_le_bytes());
         }
@@ -136,7 +174,7 @@ impl Message {
             *word = u32::from_le_bytes(*chunk);
         }
         let [hwnd, message, wparam, lparam, time, x, y] = words;
-        Message { hwnd, message, wparam, lparam, time, pt: Point { x: x.cast_signed(), y: y.cast_signed() } }
+        Message { hwnd, message, wparam, lparam, time: TickCount::from_guest(time), pt: Point { x: x.cast_signed(), y: y.cast_signed() } }
     }
 }
 
@@ -335,7 +373,8 @@ pub struct Timer {
     pub due: Instant,
     /// TIMERPROC (0 なら無し)。
     pub proc_addr: u32,
-    /// 作った順 (期限が同じなら先に作ったものから)。
+    /// 作った順。同じ時計の割り込みで出せる状態になったタイマは後に作ったものから出る (置き直しても変わらない。
+    /// Windows 実機の guest/timerorder.golden)。
     pub order: u64,
 }
 
@@ -433,6 +472,8 @@ pub struct User {
     pub menus: menu::Menus,
     /// スレッドごとの、途中の EnumWindows (入れ子の順)。
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
+    /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
+    quiet: peek::Quiet,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,
@@ -512,7 +553,7 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: スレッドのタイマの番号が尽きれば `None`
-    /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは置き換え、他は新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(taking_follows_the_windows_order)
+    /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは作った順を保って周期・期限・TIMERPROC を置き換え、他は新しい作った順の番号で新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(taking_follows_the_windows_order)
     /// - 変える: self.next_order, self.next_thread_timer, self.timers
     /// - 失敗: 変えうる self.next_order — 作った順の番号を取った後で尽きる @test(taking_follows_the_windows_order)
     ///
@@ -522,13 +563,14 @@ impl User {
         let millis = millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM);
         let period = NonZeroU64::new(u64::from(millis).saturating_mul(1_000_000))?;
         let due = Instant::from_nanos(now.nanos().saturating_add(period.get()));
-        let order = self.next_order;
-        self.next_order = order.saturating_add(1);
         let existing = self.timers.iter_mut().find(|timer| timer.thread == thread && timer.hwnd == hwnd && timer.id == id && (hwnd != 0 || id != 0));
         if let Some(timer) = existing {
-            *timer = Timer { thread, hwnd, id, period, due, proc_addr, order };
+            // 置き直したタイマは列の位置 (作った順) を保つ (Windows 実機の msgq2 の t3)。
+            *timer = Timer { period, due, proc_addr, ..*timer };
             return Some(id);
         }
+        let order = self.next_order;
+        self.next_order = order.saturating_add(1);
         let id = if hwnd == 0 {
             let fresh = if self.next_thread_timer == 0 { FIRST_THREAD_TIMER } else { self.next_thread_timer };
             self.next_thread_timer = fresh.checked_sub(1).filter(|next| *next > 0)?;
@@ -574,8 +616,8 @@ impl User {
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
     ///
     /// # 契約
-    /// - 拒む: 列が無いか、合う投函も WM_QUIT も無ければ `None` で何も変えない
-    /// - 後: 選び方に合う最も古い投函、無ければ WM_QUIT (選び方に関わらない)。`remove` なら取り出す @test(taking_follows_the_windows_order)
+    /// - 拒む: 列が無いか、合う投函が無く、投函が残るか WM_QUIT が無ければ `None` で何も変えない
+    /// - 後: 選び方に合う最も古い投函、無ければ列に投函が一つも無いときだけ WM_QUIT (選び方に関わらない)。`remove` なら取り出す @test(taking_follows_the_windows_order) @test(sake::guests quitqueue::the_default_host_matches_windows)
     /// - 変える: self.queues
     pub fn take_posted(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
@@ -586,32 +628,41 @@ impl User {
             }
             return queue.posted.get(at).copied();
         }
+        // WM_QUIT は列に投函が一つも残っていないときだけ出る (選び方に合わない投函が残っても出ない。
+        // Windows 実機の guest/quitqueue.golden)。
+        if !queue.posted.is_empty() {
+            return None;
+        }
         let code = queue.quit?;
         if remove {
             queue.quit = None;
         }
-        Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: millis(now), pt })
+        Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: TickCount::at(now), pt })
     }
 
-    /// `thread` の期限を過ぎたタイマのうち、最も早く (同じなら先に作った) `filter` に合うものの
-    /// WM_TIMER。`remove` なら次の期限へ進める。
+    /// `thread` の期限を過ぎた `filter` に合うタイマのうち、期限の後の時計の割り込みが最も早く、同じなら最も後に
+    /// 作ったものの WM_TIMER (Windows 実機の guest/timerorder.golden)。`remove` なら次の期限へ進める。
     ///
     /// # 契約
     /// - 拒む: 期限を過ぎた合うタイマが無ければ `None` で何も変えない
-    /// - 後: 期限を過ぎた合うタイマのうち最も早い (同じなら先に作った) ものの WM_TIMER。`remove` なら期限を進める @test(taking_follows_the_windows_order)
+    /// - 後: 期限を過ぎた合うタイマのうち、期限の後の割り込みが最も早く、同じなら最も後に作ったものの WM_TIMER。`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)
     /// - 変える: self.timers
     pub fn take_timer(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
-        // 閉包で選ぶ繰り返し (`filter`・`min_by_key`) は Flux が扱えないので、`for` で最も早いものの位置を探す。
-        let mut earliest: Option<(usize, (Instant, u64))> = None;
+        // 閉包で選ぶ繰り返し (`filter`・`min_by_key`) は Flux が扱えないので、`for` で最初のものの位置を探す。
+        // 作った順は一つずつ違うので鍵も一つずつ違い、最も小さい鍵のタイマは一つに決まる。
+        let mut first: Option<((u64, Reverse<u64>), usize)> = None;
         for (at, timer) in self.timers.iter().enumerate() {
-            let key = (timer.due, timer.order);
-            if timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER) && earliest.is_none_or(|(_, best)| key < best) {
-                earliest = Some((at, key));
+            if timer.thread == thread && timer.due <= now && filter.accepts(timer.hwnd, WM_TIMER) {
+                let candidate = ((interrupt_at_or_after(timer.due), Reverse(timer.order)), at);
+                first = Some(match first {
+                    Some(best) => best.min(candidate),
+                    None => candidate,
+                });
             }
         }
-        let due = self.timers.get_mut(earliest?.0)?;
-        let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: millis(now), pt };
+        let due = self.timers.get_mut(first?.1)?;
+        let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: TickCount::at(now), pt };
         if remove {
             due.restart(now);
         }
@@ -701,7 +752,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 24] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 25] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
@@ -716,6 +767,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 24] = [
     &input::track::APIS,
     &menu::APIS,
     &menu::insert::APIS,
+    &menu::rect::APIS,
     &menu::set::APIS,
     &menu::state::APIS,
     &menu::system::APIS,

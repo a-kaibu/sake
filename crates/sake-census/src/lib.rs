@@ -229,8 +229,13 @@ const fn float(op: &Operator<'_>) -> bool {
             | Operator::F64Ge
             | Operator::F64Nearest
             | Operator::F64Trunc
+            | Operator::F64Floor
+            | Operator::F64Ceil
+            | Operator::F64Neg
             | Operator::F32ConvertI32S
             | Operator::F64ConvertI32S
+            | Operator::F64ConvertI64S
+            | Operator::I64TruncF64S
             | Operator::F64PromoteF32
             | Operator::F32DemoteF64
             | Operator::I32TruncF32S
@@ -294,6 +299,7 @@ const fn alu(op: &Operator<'_>) -> bool {
             | Operator::I64Ne
             | Operator::I64Eqz
             | Operator::I64LtU
+            | Operator::I64LtS
             | Operator::I64GtU
             | Operator::I64LeU
             | Operator::I64GeU
@@ -313,7 +319,7 @@ const fn alu(op: &Operator<'_>) -> bool {
 /// # 契約
 /// - 後: 最適化の段が作る読み書きの命令なら (記憶の番号, 即値の位置)、他は None
 const fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
-    let (Operator::I32Load { memarg } | Operator::I32Load8U { memarg } | Operator::I32Load8S { memarg } | Operator::I32Load16U { memarg } | Operator::I32Load16S { memarg } | Operator::I64Load { memarg } | Operator::I32Store { memarg } | Operator::I32Store8 { memarg } | Operator::I32Store16 { memarg } | Operator::I64Store { memarg } | Operator::V128Load { memarg }) = op else {
+    let (Operator::I32Load { memarg } | Operator::I32Load8U { memarg } | Operator::I32Load8S { memarg } | Operator::I32Load16U { memarg } | Operator::I32Load16S { memarg } | Operator::I64Load { memarg } | Operator::F64Load { memarg } | Operator::I32Store { memarg } | Operator::I32Store8 { memarg } | Operator::I32Store16 { memarg } | Operator::I64Store { memarg } | Operator::F64Store { memarg } | Operator::V128Load { memarg }) = op else {
         return None;
     };
     match memarg.target {
@@ -525,9 +531,9 @@ const fn computed(node: Node) -> bool {
 pub fn ssa_census(block: &Block) -> SsaCensus {
     let last = block.steps.last();
     let effects = || block.effects.iter().flat_map(|effect| effect.operands());
-    let main = reach(block, effects().chain(last.into_iter().flat_map(|step| state_uses(block, step).map(|(value, _)| value))));
+    let main = reach(block, effects().chain(last.into_iter().flat_map(|step| state_uses(block, step).into_iter().flatten().map(|(value, _)| value))));
     let others = reach(block, effects().chain(last.into_iter().flat_map(|step| step.after.regs.into_iter().chain([step.after.eip]))));
-    let exits = reach(block, block.steps.iter().flat_map(|step| state_uses(block, step).map(|(value, _)| value)));
+    let exits = reach(block, block.steps.iter().flat_map(|step| state_uses(block, step).into_iter().flatten().map(|(value, _)| value)));
     let mut census = SsaCensus { effects: u64::try_from(block.effects.len()).unwrap_or(u64::MAX), ..SsaCensus::default() };
     for (at, node) in block.nodes.iter().enumerate() {
         let main = main.get(at).copied().unwrap_or(false);
@@ -556,7 +562,7 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
             Effect::Store { width, addr, value } => format!("effect {k}: store {width:?} [v{}] = v{}\n", addr.0, value.0),
             Effect::Trap { when, trap } => format!("effect {k}: trap {trap:?} if v{}\n", when.0),
             Effect::LoadWide { addr, span } => format!("effect {k}: load {} bytes [v{}]\n", span.bytes(), addr.0),
-            Effect::LoadLane { of, lane } => format!("effect {k}: lane {lane} of effect {of}\n"),
+            Effect::LoadLane { of, lane } => format!("effect {k}: lane {lane} of effect {}\n", of.0),
             Effect::StoreWide { addr, chunk } => {
                 let lanes: Vec<String> = chunk.lanes().iter().map(|lane| format!("v{}", lane.0)).collect();
                 format!("effect {k}: store {} bytes [v{}] = {}\n", chunk.span().bytes(), addr.0, lanes.join(" "))
@@ -564,6 +570,11 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
             Effect::XmmLoad { xmm, lane } => format!("effect {k}: xmm{xmm}.{lane}\n"),
             Effect::XmmStore { xmm, lane, value } => format!("effect {k}: xmm{xmm}.{lane} = v{}\n", value.0),
             Effect::Float(float) => format!("effect {k}: {float:?}\n"),
+            Effect::X87Wait => format!("effect {k}: x87 wait\n"),
+            Effect::X87(step) => {
+                let [low, high] = step.src;
+                format!("effect {k}: x87 {:?} src v{} v{} at v{} flags v{}\n", step.op, low.0, high.0, step.addr.0, step.flags.0)
+            }
         };
         census.listing.push_str(&text);
     }
@@ -589,7 +600,7 @@ fn node_text(node: Node) -> String {
             Input::FsBase => "in fs".to_owned(),
             Input::GsBase => "in gs".to_owned(),
         },
-        Node::Load(effect) => format!("load#{effect}"),
+        Node::Load(effect) => format!("load#{}", effect.0),
         Node::Bin(op, a, b) => format!("{op:?} v{} v{}", a.0, b.0),
         Node::Un(op, a) => format!("{op:?} v{}", a.0),
         Node::Select(c, a, b) => format!("select v{} ? v{} : v{}", c.0, a.0, b.0),

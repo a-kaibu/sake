@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapChange, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SoftTlb, SpaceObserver};
+use kome::{Access, BackingId, CodePages, GuestRange, Kernel, LinearLayout, MapGen, MapSource, MemFaultKind, PageSize, ProcessId, Prot, SpaceObserver};
 use sake_cpu::exec::{self, Bus, Cause, MemFault};
 
 use sake_guestmem::backing::Generation;
@@ -19,8 +19,13 @@ use sake_guestmem::region::{Region, RegionFull};
 use crate::copies::Copies;
 use crate::guest::{Va, len64};
 
+mod fetch;
+mod untouched;
 mod table;
-use table::Table;
+mod through;
+use through::wanted;
+mod tlbs;
+use tlbs::Tlbs;
 
 /// 実体の内容と、実体の頁ごとの書き込みの世代 (翻訳したコードの書き換えの検出に使う)。
 pub struct Backings {
@@ -39,7 +44,7 @@ pub struct Backings {
     /// 見張っている (実体、頁の番号)。順に並べ、重ねない。翻訳の統括は実行のたびに見張りを外して付け直すので、
     /// 外しても容量を手放さない `Vec` に置く (木の集まりは外すたびに節を解放し、API を呼ぶたびに確保した)。
     watched: Vec<(BackingId, u64)>,
-    watched_writes: u64,
+    watch_epoch: u64,
     /// イメージの書き込める節の、最初の書き込みまでの写しのページ。
     copies: Copies,
     /// `writes` を変えた回数 (メモリの印の内容の世代)。
@@ -47,6 +52,12 @@ pub struct Backings {
     /// 確保してあるバイト数の合計と、その最大。
     total: u64,
     peak: u64,
+    /// 参照実行器が最後に命令を読んだ頁 (命令の取り出しの速い道、[`fetch`])。
+    fetched: Option<fetch::Fetched>,
+    /// 命令の取り出しが覚えた頁を使えず、基準の経路をたどった回数。
+    fetch_walks: u64,
+    /// 領域の中の、どの実体も置いたことの無い後ろの部分 (置くときに 0 で埋め直さない)。
+    untouched: untouched::Untouched,
 }
 
 use sake_guestmem::{PAGE_BITS, Page};
@@ -99,7 +110,7 @@ impl Backings {
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
         let code = kernel.code_pages(PAGE)?;
-        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watched_writes: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0 })
+        Ok(Backings { ledger: BTreeMap::new(), layout, tlbs: Tlbs(BTreeMap::new()), code, writes: BTreeMap::new(), watched: Vec::new(), watch_epoch: 0, copies: Copies::default(), writes_changed: 0, total: 0, peak: 0, fetched: None, fetch_walks: 0, untouched: untouched::Untouched::default() })
     }
 
     /// 0 で埋めた `len` バイトの内容を、`backing` のものとして領域 `region` に置く。台帳に項目があれば
@@ -111,7 +122,7 @@ impl Backings {
     /// # 契約
     /// - 拒む: 台帳にある実体なら `OutOfHostMemory` (何も変えない)。置く場所が無い、領域を伸ばせないか 0 で埋められなければ `OutOfHostMemory` (台帳の項目は置けなかったものとして残る) @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
     /// - 後: `len` バイトの 0 の内容を `backing` のものとして置き、台帳で置いてあるものにし、合計と最大を数える @test(backings_count_what_they_hold)
-    /// - 変える: region, self.layout, self.ledger, self.peak, self.total
+    /// - 変える: region, self.layout, self.ledger, self.peak, self.total, self.untouched
     /// - 失敗: 変えうる region, self.ledger — 台帳には置けなかった項目が残り、回収を待つ。置き場所を戻した後も、伸ばした領域と 0 で埋めた途中は残る (置いていない場所なので見えない) @test(an_unplaced_backing_waits_for_its_reclaim)
     /// - 順序: 台帳の項目を作ってから置き、置けたら切り替える (置けなかった後始末は確保しない) @test(an_unplaced_backing_waits_for_its_reclaim)
     ///
@@ -136,15 +147,15 @@ impl Backings {
     /// `backing` の `len` バイトの位置を決め、領域を伸ばして 0 で埋める。置けたかを返す。
     ///
     /// # 契約
-    /// - 後: 置く場所があり、領域を伸ばして 0 で埋められれば位置を決めて真。どれかができなければ位置を戻して偽 @test(an_unplaced_backing_waits_for_its_reclaim)
-    /// - 変える: region, self.layout
+    /// - 後: 置く場所があり、領域を伸ばして 0 で埋められれば位置を決めて真 (0 で埋め直すのは前に実体を置いたことのある部分だけ)。どれかができなければ位置を戻して偽 @test(an_unplaced_backing_waits_for_its_reclaim) @test(placing_zeroes_only_what_a_backing_touched_before)
+    /// - 変える: region, self.layout, self.untouched
     ///
     /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut R, BackingId, u64) -> bool)]
     fn place<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, len: u64) -> bool {
         let Ok(at) = self.layout.place(backing, len) else { return false };
         let at = at.get();
-        // 前に置いてあった実体の内容が残っているので消す。
+        // 前に置いてあった実体の内容が残っているので消す (誰も置いたことの無い後ろは伸ばしたときの 0 のまま)。
         // `Result::is_err` を trait object の呼び出しの結果に使うと Flux が止まるので、`match` で見る。
         // trait object のメソッドを閉包の中で呼ぶ (`.map(|end| region.reserve(end))`) と Flux が止まるので、先に取り出す。
         let Some(end) = at.checked_add(len) else {
@@ -152,7 +163,10 @@ impl Backings {
             return false;
         };
         let placed = match region.reserve(end) {
-            Ok(()) => region.zero(at, len),
+            Ok(()) => match self.untouched.claim(at, end) {
+                Some((touched, touched_len)) => region.zero(touched, touched_len),
+                None => true,
+            },
             Err(RegionFull) => false,
         };
         if !placed {
@@ -170,8 +184,8 @@ impl Backings {
     ///
     /// # 契約
     /// - 拒む: 台帳に無い実体なら `UnknownBacking` (何も変えない) @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
-    /// - 後: 台帳から項目を消す。置いてあった実体なら翻訳したコードの頁・書き込みの数・見張りを忘れ、位置を外して合計から引き `Freed`。置けなかった実体なら `Unplaced` @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
-    /// - 変える: self.code, self.layout, self.ledger, self.total, self.watched, self.writes, self.writes_changed
+    /// - 後: 台帳から項目を消す。置いてあった実体なら翻訳したコードの頁・書き込みの数・見張りを忘れ (見張っていた頁があれば見張りの世代を進め)、位置を外して合計から引き `Freed`。置けなかった実体なら `Unplaced` @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
+    /// - 変える: self.code, self.layout, self.ledger, self.total, self.watch_epoch, self.watched, self.writes, self.writes_changed
     /// - 失敗: 何も変えない @test(an_unplaced_backing_waits_for_its_reclaim)
     pub fn remove(&mut self, backing: BackingId) -> Result<Reclaimed, UnknownBacking> {
         let Some(content) = self.ledger.get(&backing).copied() else { return Err(UnknownBacking) };
@@ -182,7 +196,11 @@ impl Backings {
                 self.code.forget(backing);
                 self.writes.retain(|(owner, _), _| *owner != backing);
                 self.writes_changed = self.writes_changed.wrapping_add(1);
+                let watched = self.watched.len();
                 self.watched.retain(|(owner, _)| *owner != backing);
+                if self.watched.len() != watched {
+                    self.watch_epoch = self.watch_epoch.saturating_add(1);
+                }
                 if let Some((_, len)) = self.layout.locate(backing) {
                     self.layout.release(backing);
                     self.total = self.total.saturating_sub(len);
@@ -291,7 +309,7 @@ impl Backings {
     ///
     /// # 契約
     /// - 後: 実体の中なら `data` を書いて頁の書き込みを数え真、外へ出るか領域へ書けなければ何もせず偽
-    /// - 変える: region, self.watched_writes, self.writes, self.writes_changed
+    /// - 変える: region, self.watch_epoch, self.writes, self.writes_changed
     /// - 順序: 書いてから数える
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
@@ -321,7 +339,7 @@ impl Backings {
     ///
     /// # 契約
     /// - 後: 置いてある実体で長さが同じなら全体を `contents` にして数え真、そうでなければ何もせず偽 @test(backings_count_what_they_hold)
-    /// - 変える: region, self.watched_writes, self.writes, self.writes_changed
+    /// - 変える: region, self.watch_epoch, self.writes, self.writes_changed
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut R, BackingId, &[u8]) -> bool)]
@@ -333,7 +351,7 @@ impl Backings {
     ///
     /// # 契約
     /// - 後: 0 バイトなら何もしない。そうでなければ範囲にかかる実体の頁ごとに書き込みの数を一つ増やし、見張っている頁なら見張りの数も増やす
-    /// - 変える: self.watched_writes, self.writes, self.writes_changed
+    /// - 変える: self.watch_epoch, self.writes, self.writes_changed
     ///
     /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     #[flux_rs::spec(fn(&mut Self, BackingId, u64, u64))]
@@ -347,7 +365,7 @@ impl Backings {
             *count = count.saturating_add(1);
             self.writes_changed = self.writes_changed.wrapping_add(1);
             if self.watched.binary_search(&(backing, page)).is_ok() {
-                self.watched_writes = self.watched_writes.saturating_add(1);
+                self.watch_epoch = self.watch_epoch.saturating_add(1);
             }
         }
     }
@@ -410,51 +428,6 @@ impl Backings {
     }
 }
 
-/// 全てのプロセスの速い経路の表。対応の変更は、変わったプロセスの表だけが受け取る。
-struct Tlbs(BTreeMap<ProcessId, Table>);
-
-
-impl Tlbs {
-    /// `process` の表を、無ければ作って足す。作れなければ (ホストのメモリが足りない) 偽で、そのプロセスの
-    /// ブロックのアクセスは全て遅い経路を通り、翻訳したコードは置かない ([`Memory::protect_code`])。
-    ///
-    /// # 契約
-    /// - 後: 表があるか作って足せば真。無くて、ホストのメモリが足りずに作れなければ何も足さずに偽
-    /// - 変える: self
-    fn make(&mut self, process: ProcessId) -> bool {
-        if self.0.contains_key(&process) {
-            return true;
-        }
-        let Some(table) = usize::try_from(sake_guestmem::tlb::TLB_SLOTS).ok().and_then(|slots| SoftTlb::new(process, PAGE, slots).ok()) else { return false };
-        self.0.insert(process, Table::new(table));
-        true
-    }
-
-    /// `process` の表を貸す ([`Tlbs::make`] で作ってから)。
-    ///
-    /// # 契約
-    /// - 拒む: 表が無ければ `None`
-    /// - 後: `process` の表を書き換えられる形で返す (自らは変えない)
-    /// - 変える: self
-    fn table(&mut self, process: ProcessId) -> Option<&mut Table> {
-        self.0.get_mut(&process)
-    }
-}
-
-impl SpaceObserver for Tlbs {
-    fn changed(&mut self, process: ProcessId, generation: MapGen, change: MapChange) {
-        if let Some(table) = self.0.get_mut(&process) {
-            table.changed(process, generation, change);
-        }
-    }
-
-    fn cleared(&mut self, process: ProcessId) {
-        if let Some(table) = self.0.get_mut(&process) {
-            table.cleared(process);
-        }
-    }
-}
-
 /// メモリの経路そのものの障害。ゲストのアクセスの失敗 ([`MemFault`]) とは別である。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MemoryBroken {
@@ -462,6 +435,8 @@ pub enum MemoryBroken {
     Kernel(kome::Error),
     /// kome が指した実体の内容が無い、または短い。
     MissingContents(BackingId),
+    /// 速い経路の表が当てた線形領域の位置を、領域が読み書きできない。
+    TableOutsideRegion,
 }
 
 /// `process` の頁 `page` に見えている実体の部分を (実体、実体の中の位置、バイト数) で順に `each` へ渡す
@@ -644,11 +619,7 @@ impl<'a> Memory<'a> {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, usize, exec::Access, Transfer) -> Result<(), MemFault>)]
     fn walk(&mut self, addr: u32, len: usize, access: exec::Access, mut transfer: Transfer<'_>) -> Result<(), MemFault> {
-        let wanted = match access {
-            exec::Access::Read => Access::Read,
-            exec::Access::Write => Access::Write,
-            exec::Access::Execute => Access::Execute,
-        };
+        let wanted = wanted(access);
         let mut done = 0usize;
         while done < len {
             let rest = len.saturating_sub(done);
@@ -702,6 +673,10 @@ impl<'a> Memory<'a> {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va, usize, exec::Access) -> Result<(), MemFault>)]
     pub fn probe(&mut self, addr: Va, len: usize, access: exec::Access) -> Result<(), MemFault> {
+        let wanted = wanted(access);
+        if self.through_table(addr.get(), len, wanted, &mut Transfer::Probe) {
+            return Ok(());
+        }
         self.walk(addr.get(), len, access, Transfer::Probe)
     }
 
@@ -717,8 +692,13 @@ impl<'a> Memory<'a> {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va, &mut [u8]) -> Result<(), MemFault>)]
     pub fn read(&mut self, addr: Va, out: &mut [u8]) -> Result<(), MemFault> {
+        if self.through_table(addr.get(), out.len(), Access::Read, &mut Transfer::Load(&mut *out)) {
+            return Ok(());
+        }
         self.walk(addr.get(), out.len(), exec::Access::Read, Transfer::Probe)?;
-        self.walk(addr.get(), out.len(), exec::Access::Read, Transfer::Load(out))
+        self.walk(addr.get(), out.len(), exec::Access::Read, Transfer::Load(out))?;
+        self.remember(addr.get(), out.len(), false);
+        Ok(())
     }
 
     /// `addr` から `data` を書く。
@@ -733,8 +713,13 @@ impl<'a> Memory<'a> {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va, &[u8]) -> Result<(), MemFault>)]
     pub fn write(&mut self, addr: Va, data: &[u8]) -> Result<(), MemFault> {
+        if self.through_table(addr.get(), data.len(), Access::Write, &mut Transfer::Store(data)) {
+            return Ok(());
+        }
         self.walk(addr.get(), data.len(), exec::Access::Write, Transfer::Probe)?;
-        self.walk(addr.get(), data.len(), exec::Access::Write, Transfer::Store(data))
+        self.walk(addr.get(), data.len(), exec::Access::Write, Transfer::Store(data))?;
+        self.remember(addr.get(), data.len(), true);
+        Ok(())
     }
 
     /// 32 ビットの値を読む。
@@ -818,8 +803,7 @@ impl Bus for Memory<'_> {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
     fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        self.walk(addr, out.len(), exec::Access::Execute, Transfer::Probe)?;
-        self.walk(addr, out.len(), exec::Access::Execute, Transfer::Load(out))
+        self.fetch_code(addr, out)
     }
 
     /// # 契約
@@ -835,6 +819,9 @@ impl Bus for Memory<'_> {
     }
 }
 
+/// kome がこのプロセスを知らないときの頁の対応と保護 (どの世代とも違う値。次のアクセスが障害として止まる)。
+const UNKNOWN_MAP: MapId = MapId::Space(u64::MAX);
+
 impl sake_guestmem::backing::Backing for Memory<'_> {
     /// 対応と保護は、頁の全体が一つのマッピングの実体の区間なら、その実体・位置・権限 ([`MapId::Page`])、
     /// でなければ kome のアドレス空間の世代。内容の世代はその頁に見えている実体の頁の書き込みの数の和
@@ -844,10 +831,12 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
     /// # 契約
     /// - 後: 対応と保護の世代 (頁の全体が一つの実体の区間ならその実体・位置・権限、でなければアドレス空間の世代) と、頁に見えている実体の頁の書き込みの数の和。kome がこのプロセスを知らなければ、どの世代とも違う値 @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     fn generation(&self, page: Page) -> Generation {
+        let unknown = Generation { map: UNKNOWN_MAP, contents: u64::MAX };
+        let map = self.mapping(page);
+        if map == UNKNOWN_MAP {
+            return unknown;
+        }
         let page = page.number();
-        let unknown = Generation { map: MapId::Space(u64::MAX), contents: u64::MAX };
-        let Ok(space) = self.kernel.map_generation(self.process) else { return unknown };
-        let map = self.page_mapping(page).unwrap_or(MapId::Space(space.get()));
         let mut contents = 0u64;
         let walked = self.pieces(page, |backing, offset, len| {
             contents = contents.saturating_add(self.backings.written(backing, offset, len));
@@ -856,6 +845,16 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
             return unknown;
         }
         Generation { map, contents }
+    }
+
+    /// 頁の全体が一つのマッピングの実体の区間なら、その実体・位置・権限 ([`MapId::Page`])、でなければ kome の
+    /// アドレス空間の世代。kome がこのプロセスを知らないなら、どの世代とも違う値。
+    ///
+    /// # 契約
+    /// - 後: 頁の全体が一つの実体の区間ならその実体・位置・権限、でなければアドレス空間の世代。kome がこのプロセスを知らなければ、どの世代とも違う値 (`generation` の `map` と同じ) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
+    fn mapping(&self, page: Page) -> MapId {
+        let Ok(space) = self.kernel.map_generation(self.process) else { return UNKNOWN_MAP };
+        self.page_mapping(page.number()).unwrap_or(MapId::Space(space.get()))
     }
 
     /// 印は、kome の実行インスタンスとこのプロセスのアドレス空間の世代 (頁の対応と保護を決める) と、書き込みの
@@ -873,18 +872,19 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
     /// (その頁の世代は [`Self::generation`] がどれとも違う値で返し、ブロックは入口で捨てられる)。
     ///
     /// # 契約
-    /// - 後: 頁に見えている実体の頁を見張る (kome がこのプロセスを知らなければ何もしない) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
+    /// - 後: 頁に見えている実体の頁を見張り、新しく見張った頁があれば見張りの世代を進める (kome がこのプロセスを知らなければ何もしない。そのとき印も `None` なので、統括はつなぎを残さない) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     /// - 変える: self.backings
     fn watch(&mut self, page: Page) {
         let page = page.number();
         // 見えている部分を一度別の列へ集めずに、見つけたその場で見張りに足す (ブロックの呼び出しごとに確保しない)。
         let Memory { kernel, process, backings, .. } = self;
-        let watched = &mut backings.watched;
+        let Backings { watched, watch_epoch, .. } = &mut **backings;
         pieces_of(kernel, *process, page, |backing, offset, len| {
             let last = offset.saturating_add(len.saturating_sub(1)) >> PAGE_BITS;
             for at in (offset >> PAGE_BITS)..=last {
                 if let Err(slot) = watched.binary_search(&(backing, at)) {
                     watched.insert(slot, (backing, at));
+                    *watch_epoch = watch_epoch.saturating_add(1);
                 }
             }
         })
@@ -892,19 +892,22 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
     }
 
     /// # 契約
-    /// - 後: 全ての見張りを外す @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
+    /// - 後: 全ての見張りを外し、見張っていた頁があれば見張りの世代を進める @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     /// - 変える: self.backings
     fn unwatch(&mut self) {
-        self.backings.watched.clear();
+        if !self.backings.watched.is_empty() {
+            self.backings.watched.clear();
+            self.backings.watch_epoch = self.backings.watch_epoch.saturating_add(1);
+        }
     }
 
     /// # 契約
-    /// - 後: 見張っている頁への書き込みの数 @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
+    /// - 後: 見張りの世代 (見張った頁への書き込み・見張りの追加・外し・見張った実体の回収で進む) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
     ///
     /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     #[flux_rs::spec(fn(&Self) -> u64)]
-    fn watched_writes(&self) -> u64 {
-        self.backings.watched_writes
+    fn watch_epoch(&self) -> u64 {
+        self.backings.watch_epoch
     }
 
     /// # 契約
@@ -923,12 +926,7 @@ impl sake_guestmem::backing::Backing for Memory<'_> {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, u32, bool))]
     fn missed(&mut self, addr: u32, write: bool) {
-        let access = if write { Access::Write } else { Access::Read };
-        let Backings { tlbs, layout, code, .. } = &mut *self.backings;
-        if tlbs.make(self.process) && let Some(tlb) = tlbs.table(self.process) {
-            // 載せられない (遅い経路のままの) 頁も、アクセスそのものは遅い経路で済んでいる。
-            tlb.fill(self.kernel, layout, code, kome::GuestAddr::new(u64::from(addr)), access).ok();
-        }
+        self.fill_table(u64::from(addr), if write { Access::Write } else { Access::Read });
     }
 
     /// # 契約

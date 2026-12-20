@@ -126,12 +126,11 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// `id` の終了コード (まだ動いていれば `Ok(None)`)。
     ///
     /// # 契約
-    ///
     /// - 拒む: 記録が無ければ `NotRecorded`
     /// - 後: 終わったときの終了コード (動いていれば `None`) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Option<u32>>)]
+    #[flux_rs::spec(fn(&Self, u32) -> Result<Option<u32>, NotRecorded>)]
     pub(super) fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
         self.by_id.get(&id).map(|record| record.code).ok_or(NotRecorded)
     }
@@ -161,7 +160,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Option<Option<O>>)]
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<Option<O>, NotRecorded>)]
     pub(super) fn close(&mut self, id: u32) -> Result<Option<O>, NotRecorded> {
         let record = self.by_id.get_mut(&id).ok_or(NotRecorded)?;
         record.handles = record.handles.checked_sub(1).ok_or(NotRecorded)?;
@@ -177,7 +176,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Option<Option<O>>)]
+    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Option<O>, NotRecorded>)]
     pub(super) fn finish(&mut self, id: u32, code: u32) -> Result<Option<O>, NotRecorded> {
         let record = self.by_id.get_mut(&id).filter(|record| record.thread.is_some()).ok_or(NotRecorded)?;
         (record.thread, record.code) = (None, Some(code));

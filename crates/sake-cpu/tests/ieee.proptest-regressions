@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc f2f2af58f0f0a86048099cffa1dfdf0e57d8ee2dc2600fb7e47f2f32fa917c71 # shrinks to bits = 34816
+cc 0634c654397fe20a9ccb0d8b0dc2501a1f007e359bcfc2657abef7f3338f9b0d # shrinks to a = 7806707700625130, b = 0, c = 0, d = 0
