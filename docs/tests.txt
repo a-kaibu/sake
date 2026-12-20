@@ -312,6 +312,7 @@ sake-wasm::differential batch::a_batch_holds_at_most_batch_most_blocks
 sake-wasm::differential batch::a_batch_runs_each_block_like_its_own_module
 sake-wasm::differential batch::blocks_with_other_heads_do_not_batch
 sake-wasm::differential batch::every_part_of_the_head_must_match_to_batch
+sake-wasm::differential batch::modules_with_extra_bytes_or_other_exports_do_not_batch
 sake-wasm::differential batch::one_block_batches_to_its_own_module
 sake-wasm::differential batch::random_programs_run_the_same_when_batched
 sake-wasm::differential batch::warm_entries_are_loaded_in_one_module

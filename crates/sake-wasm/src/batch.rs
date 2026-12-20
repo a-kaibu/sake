@@ -124,7 +124,7 @@ impl<'a> Parts<'a> {
     /// ブロックの module `module` を分ける。
     ///
     /// # 契約
-    /// - 拒む: 型・import・関数一つ・export 一つ (関数)・code 一つの section をこの順に持つ module でなければ `None`
+    /// - 拒む: 型・import・関数一つ・export 一つ (関数)・code 一つの section をこの順に持つ module でなければ `None` @test(modules_with_extra_bytes_or_other_exports_do_not_batch)
     /// - 後: 型と import の section の中身、関数の型の番号、export した関数の番号、code section の関数 @test(one_block_batches_to_its_own_module)
     #[flux_rs::sig(fn(module: &[u8]) -> Option<Parts>)]
     fn of(module: &'a [u8]) -> Option<Parts<'a>> {
