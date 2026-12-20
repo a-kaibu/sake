@@ -5,7 +5,7 @@
 //! 番号) と、指し先 (上位ビットが立てば次の段のディレクトリ、そうでなければ葉) の 8 バイト。位置は
 //! ディレクトリの先頭からのバイト数。三段目の項目は葉、それより上は次の段のディレクトリでなければならない。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, btree_map};
 
 use super::{Defect, PeError, u16_at, u32_at};
 use crate::guest::host_len;
@@ -45,6 +45,9 @@ impl Resources {
     /// - 拒む: その資源が無ければ空
     /// - 後: ディレクトリに並んだ順の言語ごとの在りか @test(every_guest_image_reads_the_same_as_object)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Self, &Key, &Key) -> &[Data])]
     pub fn languages(&self, kind: &Key, name: &Key) -> &[Data] {
         self.entries.get(&(kind.clone(), name.clone())).map_or(&[], Vec::as_slice)
     }
@@ -62,8 +65,11 @@ impl Resources {
     ///
     /// # 契約
     /// - 後: (種類、名前) の順の全ての資源 @test(every_guest_image_reads_the_same_as_object)
-    pub fn all(&self) -> impl Iterator<Item = (&Key, &Key, &[Data])> {
-        self.entries.iter().map(|((kind, name), data)| (kind, name, data.as_slice()))
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Self) -> btree_map::Iter<(Key, Key), Vec<Data>>)]
+    pub fn all(&self) -> btree_map::Iter<'_, (Key, Key), Vec<Data>> {
+        self.entries.iter()
     }
 }
 
@@ -85,6 +91,9 @@ const HIGH: u32 = 0x8000_0000;
 /// - 拒む: 欄や項目、名前の文字列がディレクトリの外、段の形が三段でない、葉がイメージの外を指すなら `Malformed(Resource)`
 /// - 後: (種類、名前) ごとの言語の在りか @test(every_guest_image_reads_the_same_as_object)
 /// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], u32, u32) -> Result<Resources, PeError>)]
 pub fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
     let end = rva.checked_add(len).ok_or(bad)?;
@@ -126,6 +135,9 @@ pub fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeErr
 /// - 拒む: 段の見出し・項目・名前の文字列がディレクトリの外なら `Malformed(Resource)`
 /// - 後: 名前の項目と番号の項目を並んだ順に
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], u32) -> Result<Vec<Entry>, PeError>)]
 fn level(dir: &[u8], at: u32) -> Result<Vec<Entry>, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
     let at = host_len(at);
@@ -149,6 +161,9 @@ fn level(dir: &[u8], at: u32) -> Result<Vec<Entry>, PeError> {
 /// - 拒む: 長さか文字がディレクトリの外なら `Malformed(Resource)`
 /// - 後: 書かれたままの UTF-16
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u8], u32) -> Result<Vec<u16>, PeError>)]
 fn string(dir: &[u8], at: u32) -> Result<Vec<u16>, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
     let at = host_len(at);

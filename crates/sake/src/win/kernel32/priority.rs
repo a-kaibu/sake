@@ -41,6 +41,9 @@ const fn get_current_thread(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Rep
 /// - 後: 疑似ハンドルかスレッドのハンドルで、決まった優先度なら TRUE (進め方は変えない)。他の優先度は ERROR_INVALID_PARAMETER、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (u32, u32)) -> Result<Reply, End> {
     let thread = handle == CURRENT_THREAD || matches!(ctx.core().handles.get(Handle(handle)), Some(Object::Thread(_)));
     if !thread {
@@ -57,6 +60,9 @@ fn set_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, priority): (u32
 /// - 後: 0 なら直ぐに戻る。INFINITE なら戻らない。他は今から `millis` ミリ秒後の期限まで呼んだスレッドを止める (戻る値は無い)。待ちを始められなければ直ぐに戻る
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始める途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn sleep(ctx: &mut Ctx<'_, '_, Kernel32>, (millis,): (u32,)) -> Result<Reply, End> {
     let deadline = crate::win::kernel32::wait::deadline_after(ctx.env(), millis);
     let thread = ctx.thread();
@@ -83,6 +89,9 @@ pub(in crate::win) enum Aimed {
 /// - 拒む: 現在のプロセスの疑似ハンドルかレジストリのキーのハンドルなら `Unsupported`
 /// - 後: 現在のスレッドの疑似ハンドルは呼んだスレッド、スレッドのハンドルは記録のスレッド (終わっていれば `Exited`)、他は `NotThread`
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Aimed, End>)]
 pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Aimed, End> {
     if handle == CURRENT_THREAD {
         return Ok(Aimed::Live(ctx.thread()));
@@ -104,6 +113,9 @@ pub(in crate::win) fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, hand
 /// - 後: 前の停止の数を返して一つ減らす。止まっていないスレッド (自分の疑似ハンドル・終わったスレッドを含む) は 0 で最後のエラーを変えない。スレッドでないハンドルは ERROR_INVALID_HANDLE で 0xFFFFFFFF (guest/suspended.golden) @test(the_suspended_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn resume_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     let _at = ctx.at();
     match aimed(ctx, "ResumeThread", handle)? {

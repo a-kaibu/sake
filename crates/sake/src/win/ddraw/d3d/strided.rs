@@ -22,6 +22,9 @@ use crate::win::state;
 /// - 後: count 個の頂点を FVF の平らな並びにしたバイト列
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32, u32, bool) -> Result<(Vec<u8>, u32), End>)]
 pub(super) fn read_strided_vertices(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, data: u32, count: u32, fvf: u32, read_normal: bool) -> Result<(Vec<u8>, u32), End> {
     let desc = read_in(ctx, api, data, 96)?;
     let pair = |index: usize| {

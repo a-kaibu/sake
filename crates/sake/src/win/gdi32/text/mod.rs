@@ -49,6 +49,9 @@ const SYSTEM_FONT: u32 = 13;
 /// - 後: `dc` が 0 なら FALSE の答え (最後のエラーは ERROR_INVALID_HANDLE)、他は `None` @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<Option<Reply>, End>)]
 fn refuse_null_dc(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32) -> Result<Option<Reply>, End> {
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0).map(Some);
@@ -61,6 +64,9 @@ fn refuse_null_dc(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32) -> Result<Option<Reply>, 
 /// # 契約
 /// - 拒む: なし
 /// - 後: メモリのフォントに対応づいていれば参照、なければ (NULL の DC も) `None` @test(sake::guests gdifont::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Gdi, u32) -> Option<(&super::text::ttf::Ttf, &super::text::font::Font)>)]
 pub(super) fn memfont_of(gdi: &Gdi, dc: u32) -> Option<(&super::text::ttf::Ttf, &super::text::font::Font)> {
     if dc == 0 {
         return None;
@@ -83,6 +89,9 @@ pub(super) fn memfont_of(gdi: &Gdi, dc: u32) -> Option<(&super::text::ttf::Ttf, 
 /// - 後: なし
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32) -> Result<(), End>)]
 fn default_font(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<(), End> {
     let state = dc_ref_of(ctx.dll(), api, dc)?;
     let stock = ctx.dll().stock(SYSTEM_FONT).ok_or(crate::win::state("標準の SYSTEM_FONT"))?;
@@ -114,6 +123,9 @@ fn memfont_error(api: &'static str, error: metrics::MemfontError) -> End {
 /// - 後: `out` に `bytes` を書いて TRUE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, &[u8]) -> Result<Reply, End>)]
 fn written_true(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, bytes: &[u8]) -> Result<Reply, End> {
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), bytes).or_unsupported(api, Gdi32Case::UnwritableOut)?;
     Ok(Reply::Return(1))
@@ -124,6 +136,9 @@ fn written_true(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, bytes: 
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は TEXTMETRICA の 53 バイトを書いて TRUE: 11 個の LONG と 9 個の BYTE。構造体の末尾の padding (3 バイト) は書かない。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTextMetricsA";
     if let Some((ttf, logical)) = memfont_of(ctx.dll(), dc) {
@@ -146,6 +161,9 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
 /// - 後: NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTextExtentPoint32A";
     if dc == 0 {
@@ -196,6 +214,9 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
 /// - 後: 範囲の文字の数 (両端を含む)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, &str, u32, u32, u32) -> Result<u32, End>)]
 fn width_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, first: u32, last: u32) -> Result<u32, End> {
     default_font(ctx, api, dc)?;
     if last < first {
@@ -215,6 +236,9 @@ fn width_range(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, first: u32, l
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は `first` から `last` までの幅を DWORD の列に書いて TRUE (1 バイトはそのバイトの幅、cp932 の対は 16)。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetCharWidth32A";
     if let Some((ttf, logical)) = memfont_of(ctx.dll(), dc) {
@@ -252,6 +276,9 @@ fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, 
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は `first` から `last` までの ABC (前の隙間 0・幅・後の隙間 0) を ABC の列に書いて TRUE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_char_abc_widths_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetCharABCWidthsA";
     if let Some((ttf, logical)) = memfont_of(ctx.dll(), dc) {
@@ -285,6 +312,9 @@ fn get_char_abc_widths_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u3
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。fit が NULL でなければ最大の幅に収まるバイト数を `fit` に、各バイトまでの累積の幅 (2 バイト文字は両バイトに同じ値) を収まる分だけ `partial` に。fit が NULL なら最大の幅は無視する。文字列全体の幅と高さを `size` に書いて TRUE。fit と partial は NULL でもよい。size が NULL なら FALSE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwidth, fit, partial, size): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTextExtentExPointA";
     if dc == 0 {
@@ -342,6 +372,9 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で 0。他はフォントの名前 ("System") を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetTextFaceA";
     const FACE: &[u8] = b"System";
@@ -368,6 +401,9 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
 /// - 後: 必要なバイト数を返す。バッファが足りればビットマップを、gm が NULL でなければ GLYPHMETRICS を書く @test(sake::guests gdifont::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, buf, _mat): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetGlyphOutlineA";
     if format != 1 {

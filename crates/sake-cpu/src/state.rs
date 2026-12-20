@@ -1,6 +1,7 @@
 //! CPU の状態: レジスタ、フラグ、オペランドの幅。
 
 /// オペランドの幅。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Width {
     /// 8 ビット。
@@ -31,6 +32,7 @@ impl Width {
     /// # 契約
     /// - 後: 幅のバイト数 (1・2・4) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
+    #[flux_rs::spec(fn(Self[@w]) -> u32[if w == Width::W8 { 1 } else if w == Width::W16 { 2 } else { 4 }])]
     pub const fn bytes(self) -> u32 {
         match self {
             Width::W8 => 1,
@@ -44,6 +46,7 @@ impl Width {
     /// # 契約
     /// - 後: 幅の下位のビットが全て 1 のマスク @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
+    #[flux_rs::spec(fn(Self[@w]) -> u32[if w == Width::W8 { 255 } else if w == Width::W16 { 65535 } else { 4294967295 }])]
     pub const fn mask(self) -> u32 {
         match self {
             Width::W8 => 0xFF,
@@ -57,6 +60,7 @@ impl Width {
     /// # 契約
     /// - 後: 幅の最上位のビットだけが 1 のマスク @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
+    #[flux_rs::spec(fn(Self[@w]) -> u32[if w == Width::W8 { 128 } else if w == Width::W16 { 32768 } else { 2147483648 }])]
     pub const fn sign(self) -> u32 {
         match self {
             Width::W8 => 0x80,
@@ -70,13 +74,35 @@ impl Width {
     /// # 契約
     /// - 後: `value` の下位をこの幅の符号つき整数として 32 ビットへ広げた値 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
+    #[flux_rs::spec(fn(Self[@w], value: u32[@x]) -> u32[
+        if w == Width::W8 {
+            if x % 256 < 128 { x % 256 } else { x % 256 + 4294967040 }
+        } else if w == Width::W16 {
+            if x % 65536 < 32768 { x % 65536 } else { x % 65536 + 4294901760 }
+        } else { x }
+    ])]
     pub const fn sign_extend(self, value: u32) -> u32 {
-        let value = value & self.mask();
-        if value & self.sign() == 0 { value } else { value | !self.mask() }
+        match self {
+            Width::W8 => {
+                let base = value % 256;
+                if base < 128 { base } else { base + 0xFFFF_FF00 }
+            }
+            Width::W16 => {
+                let base = value % 65_536;
+                if base < 32_768 { base } else { base + 0xFFFF_0000 }
+            }
+            Width::W32 => value,
+        }
     }
 }
 
+/// 命令の中の 3 ビットのレジスタ番号 (0 から 7)。ModRM の reg・r/m と SIB の欄はこの幅で、
+/// 汎用レジスタと XMM レジスタの両方に使う。
+#[flux_rs::alias(type RegBits = u8{v: v < 8})]
+pub type RegBits = u8;
+
 /// 32 ビットの汎用レジスタ。命令の中の 3 ビットの番号の順。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Reg {
     /// EAX
@@ -106,8 +132,12 @@ impl Reg {
     /// # 契約
     /// - 後: 番号の下位 3 ビットのレジスタ ([`Reg::ALL`] の中の位置) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
+    #[flux_rs::spec(fn(bits: u8[@b]) -> Reg[
+        if b % 8 == 0 { Reg::Eax } else if b % 8 == 1 { Reg::Ecx } else if b % 8 == 2 { Reg::Edx } else if b % 8 == 3 { Reg::Ebx }
+        else if b % 8 == 4 { Reg::Esp } else if b % 8 == 5 { Reg::Ebp } else if b % 8 == 6 { Reg::Esi } else { Reg::Edi }
+    ])]
     pub const fn from_bits(bits: u8) -> Reg {
-        match bits & 7 {
+        match bits % 8 {
             0 => Reg::Eax,
             1 => Reg::Ecx,
             2 => Reg::Edx,
@@ -124,6 +154,7 @@ impl Reg {
     /// # 契約
     /// - 後: [`Reg::ALL`] の中の位置。`from_bits` の逆 @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32{v: v < 8})]
     pub const fn number(self) -> u32 {
         match self {
             Reg::Eax => 0,
@@ -139,6 +170,7 @@ impl Reg {
 }
 
 /// レジスタのうち、オペランドとして使う部分。
+#[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
     /// 下位 8 ビット (AL など)。
@@ -152,11 +184,14 @@ pub enum Part {
 }
 
 /// オペランドとしてのレジスタ。
+#[flux_rs::refined_by(reg: Reg, part: Part)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RegRef {
     /// レジスタ。
+    #[flux_rs::field(Reg[reg])]
     pub reg: Reg,
     /// 使う部分。
+    #[flux_rs::field(Part[part])]
     pub part: Part,
 }
 
@@ -168,7 +203,10 @@ impl RegRef {
     ///
     /// # 契約
     /// - 後: 幅 `width` と番号 `bits` のオペランド。8 ビットでは 0 から 3 が下位 8 ビット、4 から 7 が EAX から EBX のビット 8 から 15 @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位のビットを読む
     #[must_use]
+    #[flux_rs::spec(fn(Width, u8) -> RegRef)]
     pub const fn from_bits(width: Width, bits: u8) -> RegRef {
         match width {
             Width::W8 if bits & 4 == 0 => RegRef { reg: Reg::from_bits(bits), part: Part::Low8 },
@@ -264,7 +302,10 @@ impl Flags {
     ///
     /// # 契約
     /// - 後: `bits` に常に 1 のビット 1 を立てたフラグ @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: 生のフラグのビット列なので、どの 32 ビットも受け取る
     #[must_use]
+    #[flux_rs::spec(fn(u32) -> Flags)]
     pub const fn from_bits(bits: u32) -> Flags {
         Flags(bits | Flags::FIXED)
     }
@@ -273,7 +314,10 @@ impl Flags {
     ///
     /// # 契約
     /// - 後: フラグの数値 @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: フラグはビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bits(self) -> u32 {
         self.0
     }
@@ -282,7 +326,10 @@ impl Flags {
     ///
     /// # 契約
     /// - 後: `mask` のビットのどれかが立っていれば `true` @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: 問い合わせるビットの組合せは任意
     #[must_use]
+    #[flux_rs::spec(fn(Self, u32) -> bool)]
     pub const fn any(self, mask: u32) -> bool {
         self.0 & mask != 0
     }
@@ -291,7 +338,10 @@ impl Flags {
     ///
     /// # 契約
     /// - 後: `mask` のビットを `value` の同じビットで置き換え、他は同じフラグ @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: ビットの組合せと値は任意
     #[must_use]
+    #[flux_rs::spec(fn(Self, u32, u32) -> Flags)]
     pub const fn with(self, mask: u32, value: u32) -> Flags {
         Flags((self.0 & !mask) | (value & mask))
     }
@@ -300,7 +350,10 @@ impl Flags {
     ///
     /// # 契約
     /// - 後: POPFD が変えられるビット (状態、TF、DF、AC、ID) を `value` のものにし、他は保ったフラグ @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: スタックから戻すビット列は任意
     #[must_use]
+    #[flux_rs::spec(fn(Self, u32) -> Flags)]
     pub const fn popped(self, value: u32) -> Flags {
         self.with(Flags::POPF, value)
     }
@@ -309,7 +362,10 @@ impl Flags {
     ///
     /// # 契約
     /// - 後: PUSHFD が積む値 (RF と VM を落とした数値) @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: フラグはビットごとに独立で、数値としての範囲に意味は無い
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn pushed(self) -> u32 {
         self.0 & !Flags::HIDDEN
     }
@@ -334,7 +390,10 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態、SSE が電源投入の後の状態 @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: どの 32 ビットの番地からでも始めうる
     #[must_use]
+    #[flux_rs::spec(fn(u32) -> Cpu)]
     pub const fn new(eip: u32) -> Cpu {
         Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT }
     }
@@ -348,6 +407,9 @@ impl Cpu {
     /// - 後: x87 と SSE の状態が像のもの @test(a_saved_context_restores_the_same_fpu)
     /// - 変える: self.fpu, self.sse
     /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
+    ///
+    /// 篩型で絞らない: FXSAVE の像のバイト列は任意 (予約ビットは ReservedMxcsr として拒む)
+    #[flux_rs::spec(fn(&mut Self, &[u8; _]) -> Result<(), crate::sse::ReservedMxcsr>)]
     pub fn fx_restore(&mut self, bytes: &[u8; crate::context::FX_BYTES]) -> Result<(), crate::sse::ReservedMxcsr> {
         crate::context::fx_restore(&mut self.fpu, &mut self.sse, bytes)
     }
@@ -393,7 +455,10 @@ impl Regs {
     ///
     /// # 契約
     /// - 後: 汎用レジスタとセグメントの基底が 0、EIP が `eip`、フラグが初期値 @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: どの 32 ビットの番地からでも始めうる
     #[must_use]
+    #[flux_rs::spec(fn(u32) -> Regs)]
     pub const fn new(eip: u32) -> Regs {
         Regs {
             eax: 0,
@@ -415,7 +480,10 @@ impl Regs {
     ///
     /// # 契約
     /// - 後: `reg` の全体の値 @test(registers_parts_and_flags_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: レジスタの値はどの 32 ビットもありうる
     #[must_use]
+    #[flux_rs::spec(fn(&Self, Reg) -> u32)]
     pub const fn reg(&self, reg: Reg) -> u32 {
         match reg {
             Reg::Eax => self.eax,
@@ -434,6 +502,9 @@ impl Regs {
     /// # 契約
     /// - 後: `reg` の全体が `value` で、他のレジスタは同じ @test(registers_parts_and_flags_read_back_what_was_written)
     /// - 変える: self.eax, self.ecx, self.edx, self.ebx, self.esp, self.ebp, self.esi, self.edi
+    ///
+    /// 篩型で絞らない: レジスタへはどの 32 ビットも書きうる
+    #[flux_rs::spec(fn(&mut Self, Reg, u32))]
     pub const fn set_reg(&mut self, reg: Reg, value: u32) {
         match reg {
             Reg::Eax => self.eax = value,
@@ -452,12 +523,15 @@ impl Regs {
     /// # 契約
     /// - 後: `at` の部分の値 (上位は 0) @test(registers_parts_and_flags_read_back_what_was_written)
     #[must_use]
+    #[flux_rs::spec(fn(&Self, RegRef[@reg, @part]) -> u32{v:
+        if part == Part::Low8 || part == Part::High8 { v < 256 } else if part == Part::Low16 { v < 65536 } else { true }
+    })]
     pub const fn part(&self, at: RegRef) -> u32 {
         let value = self.reg(at.reg);
         match at.part {
-            Part::Low8 => value & 0xFF,
-            Part::High8 => (value >> 8) & 0xFF,
-            Part::Low16 => value & 0xFFFF,
+            Part::Low8 => value % 256,
+            Part::High8 => (value / 256) % 256,
+            Part::Low16 => value % 65_536,
             Part::Full => value,
         }
     }
@@ -467,6 +541,9 @@ impl Regs {
     /// # 契約
     /// - 後: `at` の部分が `value` の下位で、同じレジスタの他の部分と他のレジスタは同じ @test(registers_parts_and_flags_read_back_what_was_written)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの 32 ビットも受け取り、書く部分に入る下位だけを使う
+    #[flux_rs::spec(fn(&mut Self, RegRef, u32))]
     pub const fn set_part(&mut self, at: RegRef, value: u32) {
         let old = self.reg(at.reg);
         let new = match at.part {
@@ -482,6 +559,30 @@ impl Regs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 符号の拡張と部分の読み出しは、全ての 8 ビットと代表の 16 ビットの値と、上位のどのビットでも、符号つき
+    /// の整数の変換・ビットのずらしと同じ。
+    #[test]
+    fn sign_extension_and_parts_match_integer_conversions() {
+        for high in [0u32, 0x1234_5600, 0xFFFF_FF00] {
+            for byte in 0..=u8::MAX {
+                let value = high | u32::from(byte);
+                assert_eq!(Width::W8.sign_extend(value), i32::from(i8::from_le_bytes([byte])).cast_unsigned(), "{value:#x}");
+            }
+        }
+        for word in (0..=u16::MAX).step_by(97).chain([0x7FFF, 0x8000, 0xFFFF]) {
+            for high in [0u32, 0xABCD_0000] {
+                let value = high | u32::from(word);
+                assert_eq!(Width::W16.sign_extend(value), i32::from(i16::from_le_bytes(word.to_le_bytes())).cast_unsigned(), "{value:#x}");
+            }
+        }
+        let mut cpu = Cpu::new(0);
+        for value in [0x1234_5678u32, 0xFFFF_FFFF, 0x8081_8283, 0, 0x00FF_00FF] {
+            cpu.set_reg(Reg::Ecx, value);
+            let part = |part| cpu.regs.part(RegRef { reg: Reg::Ecx, part });
+            assert_eq!([part(Part::Low8), part(Part::High8), part(Part::Low16), part(Part::Full)], [value & 0xFF, (value >> 8) & 0xFF, value & 0xFFFF, value], "{value:#x}");
+        }
+    }
 
     #[test]
     fn registers_parts_and_flags_read_back_what_was_written() {

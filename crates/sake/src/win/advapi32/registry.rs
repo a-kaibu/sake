@@ -213,6 +213,9 @@ impl Registry {
 /// - 後: 名前 (NULL なら空)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<String, End>)]
 fn read_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> Result<String, End> {
     if addr == 0 {
         return Ok(String::new());
@@ -231,6 +234,9 @@ fn read_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> R
 /// - 後: `addr` が 0 でなければそこに `value` を書く
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページの境をまたぐ受け取り先は書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32, u32) -> Result<(), End>)]
 fn put(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, value: u32) -> Result<(), End> {
     if addr == 0 {
         return Ok(());
@@ -245,6 +251,9 @@ fn put(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, value: u32
 /// - 後: `addr` から `bytes` を書く
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32, &[u8]) -> Result<(), End>)]
 fn put_bytes(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnwritableReceiver))
 }
@@ -256,6 +265,9 @@ fn put_bytes(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32, byte
 /// - 後: `addr` の値
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<u32, End>)]
 fn read_arg(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> Result<u32, End> {
     abi::read_value::<u32>(ctx.process(), ctx.env(), Va::new(addr)).or_fault()?.map_err(|_| unsupported(api, Advapi32Case::UnreadableArgs))
 }
@@ -265,6 +277,9 @@ fn read_arg(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> Re
 /// # 契約
 /// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー、消したキーのハンドルなら `End`
 /// - 後: キーの番号。開いていないハンドルとキーでないハンドルは `None`
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
 fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Result<Option<KeyId>, End> {
     match handle {
         HKEY_CURRENT_USER => return Ok(Some(USER_ROOT)),
@@ -330,6 +345,9 @@ fn walk(registry: &Registry, api: &'static str, from: KeyId, name: &str) -> Resu
 /// # 契約
 /// - 拒む: [`resolve`] の拒むハンドル、中身を全て知らない (Windows の持つ) キーなら `End`
 /// - 後: キーの番号。キーでないハンドルは `None`
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Advapi32>, &str, u32) -> Result<Option<KeyId>, End>)]
 fn known_key(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<KeyId>, End> {
     let Some(id) = resolve(ctx, api, key)? else { return Ok(None) };
     match ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.known {
@@ -344,6 +362,9 @@ impl Node {
     /// # 契約
     /// - 拒む: 一致する値が無ければ `None`
     /// - 後: 一致する値の添字
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, &str) -> Option<usize>)]
     fn value_index(&self, name: &str) -> Option<usize> {
         let wanted = folded(name);
         self.values.iter().position(|value| folded(&value.name) == wanted)
@@ -366,6 +387,9 @@ impl Node {
 /// - 後: キーを書き換えられる形で返す (自らは変えない)。キーでないハンドルは `None`
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, u32) -> Result<Option<&mut Node>, End>)]
 fn known_node_mut<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Result<Option<&'a mut Node>, End> {
     let Some(id) = known_key(ctx, api, key)? else { return Ok(None) };
     ctx.dll_mut().registry.node_mut(id).map(Some).ok_or(state("レジストリのキー"))
@@ -378,6 +402,9 @@ fn known_node_mut<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>, api: &'static str, key
 /// - 後: キーを指す新しいハンドルを `*result` に書く (NULL なら書かない)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, KeyId, u32) -> Result<(), End>)]
 fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, id: KeyId, result: u32) -> Result<(), End> {
     let handle = ctx.parts().1.handles.insert(Object::Key(id)).ok_or(End::Limit(kome::Resource::Objects))?;
     put(ctx, api, result, handle.0)
@@ -388,6 +415,9 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, id: KeyId, resul
 /// - 後: 名前の先のキーを開いて `*result` にハンドルを書き 0。無ければ `*result` を NULL にして ERROR_FILE_NOT_FOUND、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, options, access, result): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegOpenKeyExA";
     if options != 0 {
@@ -443,6 +473,9 @@ fn create_path(registry: &mut Registry, api: &'static str, from: KeyId, name: &s
 /// - 後: 名前の先のキーを (無ければ途中も) 作って開き、`*result` にハンドル、`*disposition` に REG_CREATED_NEW_KEY か REG_OPENED_EXISTING_KEY を書いて 0 @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, class, options, access, security, result, disposition): (u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegCreateKeyExA";
     if reserved != 0 || options != 0 {
@@ -476,6 +509,9 @@ fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, cl
 /// - 後: 予め決まったキーは何もせず 0。開いたキーのハンドルは閉じて 0。他は ERROR_INVALID_HANDLE (最後のエラーは変えない) @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
 fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Reply, End> {
     const API: &str = "RegCloseKey";
     match key {
@@ -497,6 +533,9 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
 /// # 契約
 /// - 拒む: ASCII でない文字があれば `End`
 /// - 後: 各単位を 1 バイトにした列 (終わりが 0 でなければ 0 を足す)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&str, &[u16]) -> Result<Vec<u8>, End>)]
 fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
     let mut bytes = Vec::with_capacity(units.len().saturating_add(1));
     for unit in units {
@@ -513,6 +552,9 @@ fn ansi_of(api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `End` (値は 32 ビットの長さで書いたので内部の不変条件の違反)
 /// - 後: 長さ
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(usize) -> Result<u32, End>)]
 fn len32(len: usize) -> Result<u32, End> {
     u32::try_from(len).map_err(|_| state("値の長さ"))
 }
@@ -550,6 +592,9 @@ fn answer_of(api: &'static str, data: &Data) -> Result<Answer, End> {
 /// - 後: 無い値は `*type` を 0 にして ERROR_FILE_NOT_FOUND。ある値は `*type` を書き、受け取り先が NULL なら `*size` に大きさを書いて 0。大きさが足りなければ `*size` に大きさを書いて ERROR_MORE_DATA。足りれば中身 (REG_SZ は ANSI、入れ物が 0 で終わらせた UTF-16 以上ならその後ろに UTF-16 の残り) を書き `*size` に大きさを書いて 0 @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kind, data, size): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegQueryValueExA";
     if reserved != 0 {
@@ -593,6 +638,9 @@ fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, k
 /// # 契約
 /// - 拒む: REG_SZ・REG_DWORD・REG_BINARY 以外の種類、4 バイトでない REG_DWORD、ASCII でない文字列なら `End`
 /// - 後: 持つ形の中身 (REG_SZ は各バイトを UTF-16 の単位にする)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&str, u32, Vec<u8>) -> Result<Data, End>)]
 fn stored_of(api: &'static str, kind: u32, bytes: Vec<u8>) -> Result<Data, End> {
     match kind {
         REG_SZ if bytes.is_ascii() => Ok(Data::Text(bytes.iter().map(|byte| u16::from(*byte)).collect())),
@@ -608,6 +656,9 @@ fn stored_of(api: &'static str, kind: u32, bytes: Vec<u8>) -> Result<Data, End> 
 /// - 後: 値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は `size` バイトを UTF-16 にして持つ @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kind, data, size): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegSetValueExA";
     if reserved != 0 {
@@ -634,6 +685,9 @@ fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kin
 /// - 後: キーなら 0 (sake のレジストリはプロセスの中だけにある)、キーでないハンドルは ERROR_INVALID_HANDLE @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
 fn reg_flush_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Reply, End> {
     match resolve(ctx, "RegFlushKey", key)? {
         Some(_) => Ok(Reply::Return(SUCCESS)),
@@ -646,6 +700,9 @@ fn reg_flush_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
 /// - 後: 子が無ければ ERROR_NO_MORE_ITEMS。名前が入らなければ (0 を含めて `*len` 以下に) ERROR_MORE_DATA で何も書かない。入れば名前と 0 を書き、`*len` に名前の長さを書いて 0 @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn reg_enum_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, reserved, class, class_len, time): (u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegEnumKeyExA";
     if reserved != 0 || class != 0 || class_len != 0 || time != 0 {
@@ -673,6 +730,9 @@ fn reg_enum_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, re
 /// - 後: 名前の先のキーが無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED。他は消して 0 (開いたハンドルは消したキーを指したまま) @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32)) -> Result<Reply, End>)]
 fn reg_delete_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegDeleteKeyA";
     let name = read_name(ctx, API, name)?;
@@ -698,6 +758,9 @@ fn reg_delete_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) ->
 /// - 後: 値が無ければ ERROR_FILE_NOT_FOUND、あれば消して 0 @test(sake::guests registry::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32, u32)) -> Result<Reply, End>)]
 fn reg_delete_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegDeleteValueA";
     let name = read_name(ctx, API, name)?;

@@ -37,6 +37,9 @@ pub struct Moves {
 /// # 契約
 /// - 拒む: メモリの相手なら `None`
 /// - 後: 相手 `operand` が ST(i) なら i
+///
+/// 篩型で絞らない: 欄の番号は相手の値をそのまま返すだけ
+#[flux_rs::spec(fn(Operand) -> Option<u8>)]
 const fn st(operand: Operand) -> Option<u8> {
     match operand {
         Operand::St(i) => Some(i),
@@ -146,7 +149,10 @@ impl X87Step {
     /// # 契約
     /// - 拒む: 書かない命令なら `None`
     /// - 後: FST・FIST の 32・64 ビットの浮動小数点数と 32・64 ビットの整数は 32・64、FIST の 16 ビットの整数と FNSTSW・FNSTCW のメモリの形は 16 @test(an_x87_store_writes_only_its_own_bytes)
+    ///
+    /// 篩型で絞らない: ビット数は形ごとの定数
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> Option<u32>)]
     pub const fn stored_bits(self) -> Option<u32> {
         match self.op.0 {
             X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(_, Integer::I32), .. } => Some(32),
@@ -202,7 +208,10 @@ impl X87Step {
     ///
     /// # 契約
     /// - 後: src の二つ、offset、addr、flags @test(simplify_is_equivalent_on_random_blocks)
+    ///
+    /// 篩型で絞らない: 値の番号はどの値でも (入れ物の中身を並べるだけ)
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> [Value; 5])]
     pub const fn values(self) -> [Value; 5] {
         let [low, high] = self.src;
         [low, high, self.offset, self.addr, self.flags]

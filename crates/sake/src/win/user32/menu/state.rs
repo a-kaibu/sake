@@ -60,6 +60,9 @@ const INFO_HEAD: usize = 4;
 /// - 後: 番号の項目は印 (MF_CHECKED か 0)、位置で読むサブメニューの項目は (項目の数 << 8) | MF_POPUP、無い番号と範囲の外の位置は -1 (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menustate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetMenuState";
     let menus = &ctx.dll().menus;
@@ -105,6 +108,9 @@ fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u
 /// - 後: 番号 (MF_BYCOMMAND) か位置の項目の印を fState の MFS_CHECKED にし、計っていないことにして TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、無い番号は ERROR_MENU_ITEM_NOT_FOUND、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE (印は変えない) @test(sake::guests menustate::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — MENUITEMINFOA を読むか、最後のエラーを書く途中で止まる。印は変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     const API: &str = "SetMenuItemInfoA";
@@ -152,6 +158,9 @@ fn set_menu_item_info_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, i
 /// - 後: 44 と 48 なら `None`。他は ERROR_INVALID_PARAMETER と FALSE の答え @test(sake::guests menustate::the_default_host_matches_windows) @test(sake::guests insertmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32) -> Result<Option<Reply>, End>)]
 pub(in crate::win::user32) fn refuse_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: u32, size: u32) -> Result<Option<Reply>, End> {
     if INFO_SIZES.contains(&size) {
         return Ok(None);

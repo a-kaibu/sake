@@ -27,6 +27,9 @@ const EXTRA_LIMIT: u32 = 1024;
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WNDCLASSA と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
 /// - 順序: 名前を確かめてからアトムを取り、クラスを登録する
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "RegisterClassA";
@@ -72,6 +75,9 @@ struct WideInput {
 /// - 前: proc_image は手続きが属する配置済み PE の基底。exe は実行ファイルの基底
 /// - 拒む: 実行ファイルに属さない手続き・所有者、名前のアトム、測っていない欄なら None
 /// - 後: 実測した 2 種のレイアウトだけを、渡された所有者・手続き・名前のまま返す @test(wide_registration_keeps_one_owner_procedure_and_encoding)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn([u32; 12], u32, Option<u32>) -> Option<WideInput>)]
 fn wide_input(fields: [u32; 12], exe: u32, proc_image: Option<u32>) -> Option<WideInput> {
     let [size @ (44 | WNDCLASSEXW_LEN), 0, proc_addr, 0, 0, instance, 0, 0, 0, 0, name, 0] = fields else {
         return None;
@@ -87,6 +93,9 @@ impl WideInput {
     /// - 前: key は wide_key で得た名前
     /// - 拒む: 44 なら ERROR_INVALID_PARAMETER
     /// - 後: 48 なら名前・所有者・手続きが一致する未登録の W クラス @test(wide_registration_keeps_one_owner_procedure_and_encoding)
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(Self, Vec<u8>) -> Result<Class, WinError>)]
     fn into_class(self, key: Vec<u8>) -> Result<Class, WinError> {
         if self.short {
             return Err(WinError::INVALID_PARAMETER);
@@ -104,6 +113,9 @@ impl WideInput {
 /// - 後: UTF-16 の ASCII 部分を A と同じ大文字のキーにする @test(sake::classexw measured_registration_rows_match_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。クラスの表は変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn wide_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let at = ctx.at();
     let mut text = Vec::new();
@@ -135,6 +147,9 @@ fn wide_key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入力の読み取りか最後のエラーの書き込み。アトムや登録済みのクラスは変えない
 /// - 順序: 12 語と名前を読み、短い宣言を除いてから登録する
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "RegisterClassExW";
@@ -159,6 +174,9 @@ pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (u32,)) ->
 /// # 契約
 /// - 前: class は同じ実行ファイルが登録した、通常の W のクラス。name は照会した名前のポインタ
 /// - 後: i386 の WNDCLASSEXW の 12 語。元の W の手続きと所有者、照会した名前を返し、クラス追加・メニュー・小アイコンは 0 @test(sake::classexw measured_registration_rows_match_windows)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Class, u32) -> [u32; 12])]
 const fn wide_info(class: &Class, name: u32) -> [u32; 12] {
     [
         WNDCLASSEXW_LEN, class.style, class.proc_addr, 0, class.window_extra, class.instance,
@@ -172,6 +190,9 @@ const fn wide_info(class: &Class, name: u32) -> [u32; 12] {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前・出力先を確かめる。最後のエラーとクラスの表は変えない
 /// - 順序: 所有者・名前・文字種・出力先のサイズを確かめてからまとめて書く
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     const API: &str = "GetClassInfoExW";
@@ -207,6 +228,9 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
 /// - 後: 同じモジュール・名前のクラスがあれば None。他は新しいアトムを付けて登録し、その番号を返す @test(wide_registration_keeps_one_owner_procedure_and_encoding)
 /// - 変える: user
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut User, &str, Class) -> Result<Option<u16>, End>)]
 fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Option<u16>, End> {
     if user.messages.contains_key(&class.key) {
         return Err(unsupported(api, User32Case::NameOfRegisteredMessage));

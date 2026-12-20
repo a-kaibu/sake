@@ -154,6 +154,9 @@ impl Bar {
     /// # 契約
     /// - 後: [`BAR_BASE`] に、並べていれば [`BAR_LAID_OUT`]、非活性で描いていれば [`BAR_INACTIVE`] を足したもの @test(sake::guests menuicon::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn flags(self) -> u32 {
         BAR_BASE | if self.laid_out { BAR_LAID_OUT } else { 0 } | if self.inactive { BAR_INACTIVE } else { 0 }
     }
@@ -206,6 +209,9 @@ impl Menus {
     /// - 拒む: ハンドルが尽きれば `None` で何も変えない
     /// - 後: FIRST_MENU から STEP ずつの、前に返していないハンドル @test(sake::guests menu::the_default_host_matches_windows)
     /// - 変える: self.menus, self.next
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, Menu) -> Option<u32>)]
     pub(super) fn insert(&mut self, menu: Menu) -> Option<u32> {
         let handle = if self.next == 0 { FIRST_MENU } else { self.next };
         self.next = handle.checked_add(STEP)?;
@@ -219,6 +225,9 @@ impl Menus {
     /// - 拒む: メニューでないハンドルは `None`
     /// - 後: 生きているメニューなら、その項目 @test(sake::guests menu::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<&Menu>)]
     pub fn get(&self, handle: u32) -> Option<&Menu> {
         self.menus.get(&handle)
     }
@@ -228,6 +237,9 @@ impl Menus {
     /// # 契約
     /// - 拒む: メニューでないハンドルは `NotMenu`
     /// - 後: 範囲の中の位置の項目の行き先か、範囲の外 (負の位置も) の `None` @test(sake::guests menu::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32, u32) -> Result<Option<Target>, NotMenu>)]
     pub fn target(&self, handle: u32, position: u32) -> Result<Option<Target>, NotMenu> {
         let menu = self.menus.get(&handle).ok_or(NotMenu)?;
         Ok(usize::try_from(position.cast_signed()).ok().and_then(|index| menu.items.get(index)).map(|item| item.target))
@@ -239,6 +251,9 @@ impl Menus {
     /// # 契約
     /// - 拒む: メニューでないハンドルは `NotMenu`
     /// - 後: 見つかれば項目を持つメニューのハンドルと位置、無ければ `None` @test(sake::guests menustate::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32, u16) -> Result<Option<(u32, usize)>, NotMenu>)]
     pub fn find_command(&self, handle: u32, id: u16) -> Result<Option<(u32, usize)>, NotMenu> {
         self.menus.get(&handle).ok_or(NotMenu)?;
         let mut pending = vec![(handle, 0usize)];
@@ -260,6 +275,9 @@ impl Menus {
     /// - 拒む: メニューでないハンドルは `None`
     /// - 後: 計っていない最上段の項目があれば `Some(true)` @test(sake::guests setmenuerr::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<bool>)]
     pub fn unmeasured(&self, handle: u32) -> Option<bool> {
         Some(self.menus.get(&handle)?.items.iter().any(|item| !item.measured))
     }
@@ -270,6 +288,9 @@ impl Menus {
     /// - 拒む: メニューでないハンドルは `None`
     /// - 後: 生きているメニュー @test(sake::guests setmenu::the_default_host_matches_windows)
     /// - 変える: self.menus
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Menu>)]
     pub fn get_mut(&mut self, handle: u32) -> Option<&mut Menu> {
         self.menus.get_mut(&handle)
     }
@@ -280,6 +301,9 @@ impl Menus {
     /// - 拒む: メニューでないハンドルと範囲の外の位置は `None`
     /// - 後: その項目 @test(sake::guests menustate::the_default_host_matches_windows)
     /// - 変える: self.menus
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, usize) -> Option<&mut Item>)]
     pub fn item_mut(&mut self, handle: u32, index: usize) -> Option<&mut Item> {
         self.menus.get_mut(&handle)?.items.get_mut(index)
     }
@@ -290,6 +314,9 @@ impl Menus {
     /// - 拒む: メニューでないハンドルは `None` で何も変えない
     /// - 後: 位置が項目の数より小さければその前に、他は最後に項目を足して `Some(())` @test(sake::guests insertmenu::the_default_host_matches_windows)
     /// - 変える: self.menus
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, usize, Item) -> Option<()>)]
     pub fn insert_item(&mut self, handle: u32, index: usize, item: Item) -> Option<()> {
         let menu = self.menus.get_mut(&handle)?;
         let at = index.min(menu.items.len());
@@ -303,6 +330,9 @@ impl Menus {
     /// - 拒む: メニューでないハンドルは `None`
     /// - 後: その番号の項目があれば最初のものを消して `Some(true)`、無ければ何も変えずに `Some(false)` @test(the_delphiapp_scenario_translated_matches_windows)
     /// - 変える: self.menus
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u16) -> Option<bool>)]
     pub fn delete_command(&mut self, handle: u32, id: u16) -> Option<bool> {
         let Some((owner, at)) = self.find_command(handle, id).ok()? else {
             return Some(false);
@@ -318,6 +348,9 @@ impl Menus {
     /// - 拒む: メニューでないハンドルは `None`
     /// - 後: 範囲の内の位置なら項目を消し (サブメニューも壊して) `Some(true)`、範囲の外なら何も変えずに `Some(false)` @test(sake::guests killmenu::the_default_host_matches_windows)
     /// - 変える: self.menus
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, usize) -> Option<bool>)]
     pub fn delete_position(&mut self, handle: u32, index: usize) -> Option<bool> {
         let menu = self.menus.get_mut(&handle)?;
         if index >= menu.items.len() {
@@ -335,6 +368,9 @@ impl Menus {
     /// # 契約
     /// - 後: `handle` と、そこから辿れるサブメニューを全て忘れる。無いハンドルは何もしない @test(sake::guests menu::the_default_host_matches_windows)
     /// - 変える: self.menus
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32))]
     pub fn destroy(&mut self, handle: u32) {
         let mut pending = vec![handle];
         while let Some(handle) = pending.pop() {
@@ -371,6 +407,9 @@ impl Reader<'_> {
     /// - 後: 次の 16 ビット (little endian) @test(sake::guests menu::the_default_host_matches_windows)
     /// - 変える: self.at
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<u16, End>)]
     fn word(&mut self) -> Result<u16, End> {
         let end = self.at.checked_add(2).ok_or(broken())?;
         let [low, high] = *self.bytes.get(self.at..end).and_then(|pair| <&[u8; 2]>::try_from(pair).ok()).ok_or(broken())?;
@@ -385,6 +424,9 @@ impl Reader<'_> {
     /// - 後: 終わりの 0 を除いた名前 @test(sake::guests menu::the_default_host_matches_windows)
     /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 名前の途中で止まる
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<Vec<u16>, End>)]
     fn text(&mut self) -> Result<Vec<u16>, End> {
         let mut text = Vec::new();
         loop {
@@ -411,6 +453,9 @@ fn broken() -> End {
 /// - 後: 段の項目 (サブメニューは先に作ったハンドル) のメニューのハンドル @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: menus, reader.at
 /// - 失敗: 変えうる menus, reader.at — 入れ子のサブメニューを作った後で止まる
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut Reader, &mut Menus, usize) -> Result<u32, End>)]
 fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32, End> {
     const API: &str = "LoadMenuA";
     if depth > DEPTH_LIMIT {
@@ -446,6 +491,9 @@ fn parse(reader: &mut Reader<'_>, menus: &mut Menus, depth: usize) -> Result<u32
 /// - 後: モジュールが NULL なら実行ファイル。在るメニューは新しいメニュー (サブメニューも新しく作る) のハンドルを返し、最後のエラーは変えない。無いメニューは NULL と ERROR_RESOURCE_NAME_NOT_FOUND @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前と内容を読むか、サブメニューを作るか、最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 2]) -> Result<Reply, End>)]
 fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End> {
     const API: &str = "LoadMenuA";
     let (module, key) = match resource_key(ctx, API, args)? {
@@ -469,6 +517,9 @@ fn load_menu_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -> Result<Reply, End
 /// - 後: メニューなら項目の数 (最後のエラーは変えない)。他は ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<Reply, End> {
     let Some(found) = ctx.dll().menus.get(menu) else {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX);
@@ -481,6 +532,9 @@ fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<R
 /// - 後: その位置の項目がサブメニューならそのハンドル。サブメニューでない項目と範囲の外 (負も) は NULL (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で NULL @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
     match ctx.dll().menus.target(menu, position) {
         Err(NotMenu) => ctx.fail(WinError::INVALID_MENU_HANDLE, 0),
@@ -494,6 +548,9 @@ fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Re
 /// - 後: その位置の項目の番号。サブメニューの項目は -1 (最後のエラーは変えない)。範囲の外は ERROR_INVALID_PARAMETER で -1。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
     if ctx.dll().menus.get(menu).is_some() && position.cast_signed() < 0 {
         return Err(unsupported("GetMenuItemID", User32Case::NegativePosition));
@@ -511,6 +568,9 @@ fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -
 /// # 契約
 /// - 拒む: 表に無い文字 (幅を測っていない文字) があれば `End`
 /// - 後: 文字ごとの幅の和 @test(sake::guests menu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&[u16]) -> Result<i32, End>)]
 pub fn text_width(text: &[u16]) -> Result<i32, End> {
     let mut width: i32 = 0;
     for unit in text {
@@ -528,6 +588,9 @@ pub fn text_width(text: &[u16]) -> Result<i32, End> {
 /// # 契約
 /// - 拒む: メニューでない、項目が無い、[`text_width`] の拒む名前なら `End`
 /// - 後: 位置の順の各項目の (文字の幅の和、項目の幅) @test(sake::guests menu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<User>, u32) -> Result<Vec<(i32, i32)>, End>)]
 pub(super) fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i32)>, End> {
     let menu = ctx.dll().menus.get(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     if menu.items.is_empty() {
@@ -576,6 +639,9 @@ impl Measure {
     /// # 契約
     /// - 後: UAHMENU は {メニュー, DC, 旗}。UAHMEASUREMENUITEM は 23 語 (0: ODT_MENU、2: 項目、4: 高さ 16、6: メニュー、7: DC、8: 旗、9: 位置、他は 0) と、既定の処理の後 (3: 項目の幅、4: ITEM_HEIGHT、12・13: 文字の幅と TEXT_HEIGHT) @test(sake::guests menu::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+    #[flux_rs::spec(fn(Self) -> (Vec<u8>, Option<Vec<u8>>))]
     pub fn bytes(self) -> (Vec<u8>, Option<Vec<u8>>) {
         let flat = |words: &[u32]| words.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>();
         match self {
@@ -602,6 +668,9 @@ impl Measure {
 /// # 契約
 /// - 後: 3 に項目の幅 (`text` + ITEM_PAD)、4 に ITEM_HEIGHT、12 に `text`、13 に TEXT_HEIGHT @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: words
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut [u32; _], i32))]
 const fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
     words[3] = text.saturating_add(ITEM_PAD).cast_unsigned();
     words[4] = ITEM_HEIGHT.cast_unsigned();
@@ -617,6 +686,9 @@ const fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 ///   WM_UAHMEASUREMENUITEM に入るときに 0) 0。読み書きできなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書いた後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Reply, End>)]
 pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "DefWindowProcA";
@@ -657,6 +729,9 @@ pub struct Placing {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 /// - 順序: WM_UAHINITMENU → 位置の順の WM_UAHMEASUREMENUITEM → 並べて長方形を書く
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, Rect) -> Result<Reply, End>)]
 pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lparam: u32, rect: Rect) -> Result<Reply, End> {
     let at = ctx.at();
     let widths = widths(ctx, handle)?;
@@ -755,6 +830,9 @@ pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) ->
 /// # 契約
 /// - 拒む: ウィンドウかメニューの行が無ければ `End`
 /// - 後: ウィンドウのメニューと `dc` と今の旗の 3 語 @test(sake::guests showframed::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd, Hgdi) -> Result<Vec<u8>, End>)]
 pub(super) fn draw_menu_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
     Ok([placed.handle, dc.0, menu.bar.flags()].iter().flat_map(|word| word.to_le_bytes()).collect())
@@ -768,6 +846,9 @@ pub(super) fn draw_menu_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> 
 /// # 契約
 /// - 拒む: ウィンドウかメニューの行が無い、範囲の外の位置、[`text_width`] の拒む名前なら `End`
 /// - 後: 上の 29 語 @test(sake::guests showframed::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32, Hgdi) -> Result<Vec<u8>, End>)]
 pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32, dc: Hgdi) -> Result<Vec<u8>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
     let index = usize::try_from(position).map_err(|_| unsupported(DRAW, User32Case::DrawItemOutOfRange))?;

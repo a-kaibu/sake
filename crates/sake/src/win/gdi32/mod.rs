@@ -227,6 +227,9 @@ impl DcState {
     /// # 契約
     /// - 後: 装置の座標 = 論理 - ウィンドウの原点 + ビューポートの原点 (あふれは飽和) @test(the_gdi_scenario_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, i32, i32) -> (i64, i64))]
     pub fn device(&self, x: i32, y: i32) -> (i64, i64) {
         let axis = |value: i32, window: i32, viewport: i32| i64::from(value).saturating_sub(i64::from(window)).saturating_add(i64::from(viewport));
         (axis(x, self.window.0, self.viewport.0), axis(y, self.window.1, self.viewport.1))
@@ -317,6 +320,9 @@ impl Default for Gdi {
 ///
 /// # 契約
 /// - 後: 標準のオブジェクトの番号 `index` のハンドル
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> Hgdi)]
 const fn stock(index: u32) -> Hgdi {
     Hgdi(STOCK_BASE.wrapping_add(index.wrapping_add(1).wrapping_mul(4)))
 }
@@ -328,6 +334,9 @@ impl Gdi {
     /// - 拒む: 測った標準のオブジェクトの番号でなければ `None`
     /// - 後: GetStockObject の番号のハンドル @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Hgdi>)]
     pub fn stock(&self, index: u32) -> Option<Hgdi> {
         (index <= LAST_STOCK && self.objects.contains_key(&stock(index))).then_some(stock(index))
     }
@@ -337,6 +346,9 @@ impl Gdi {
     /// # 契約
     /// - 後: guest/stock.golden で NULL だった番号 (-1・9・0x7FFFFFFF) か @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub fn absent_stock(&self, index: u32) -> bool {
         ABSENT_STOCK.contains(&index)
     }
@@ -408,6 +420,9 @@ impl Gdi {
     /// - 拒む: 論理パレットでなければ `None`
     /// - 後: `handle` が論理パレットならその項目 @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<&[u32]>)]
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {
             Some(Object::Palette(entries)) => Some(entries),

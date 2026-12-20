@@ -38,6 +38,9 @@ const TRUNCATE_EXISTING: u32 = 5;
 /// # 契約
 /// - 拒む: CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING 以外なら `None` @test(every_disposition_has_one_meaning)
 /// - 後: 記憶域の作り方と切り詰めるか @test(every_disposition_has_one_meaning)
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(u32) -> Option<(Create, bool)>)]
 const fn disposition(value: u32) -> Option<(Create, bool)> {
     match value {
         CREATE_NEW => Some((Create::New, false)),
@@ -54,6 +57,9 @@ const fn disposition(value: u32) -> Option<(Create, bool)> {
 /// - 後: `create_file` の答え (名前は既定の ANSI コードページ)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `create_file` の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 7]) -> Result<Reply, End>)]
 fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Reply, End> {
     create_file(ctx, "CreateFileA", Chars::Ansi, args)
 }
@@ -63,6 +69,9 @@ fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
 /// - 後: CreateFileA と同じ @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — CreateFileA と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [u32; 7]) -> Result<Reply, End>)]
 fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Reply, End> {
     create_file(ctx, "CreateFileW", Chars::Wide, args)
 }
@@ -75,6 +84,9 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
 /// - 順序: 名前を読み、共有の衝突を確かめてから記憶域で開き、表に登録してからハンドルを作る
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, [u32; 7]) -> Result<Reply, End>)]
 fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, [name, access, share, security, how, flags, template]: [u32; 7]) -> Result<Reply, End> {
     if security != 0 {
         crate::win::security::attributes(ctx.process(), ctx.env(), api, security)?;

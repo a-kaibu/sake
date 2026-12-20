@@ -23,6 +23,20 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
   llvm-mingw の clang を使うこと
 - ゲスト (i686 PE) のビルドには sake-testkit が要る: `cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest`
   (SAKE_LLVM_BIN 環境変数で LLVM を指定。clang は `C:\Users\kota\llvm-xz\clang+llvm-20.1.8-x86_64-pc-windows-msvc\bin` にもある)
+- sake-ssa の smt の試験は外部の z3 が要る (`z3 -in` を対話で使う)。`~/z3/bin/z3.exe` (5.5.0) に置いてあり、
+  PATH に `$HOME/z3/bin` を足せば全て通る。無ければ z3 を使う 22 件だけが "program not found" で失敗する
+- `cargo flux` は `RUSTFLAGS='-L C:\Users\kota\.flux\sysroot\lib'` が要る。crate の中で
+  `cargo flux check --only-check='def:モジュール::関数名'` なら一つだけ確かめられる (数秒)。
+- sake-wasm より先 (wasmi・wasm-encoder・crate 自体の build script がある) は build script の
+  リンクが要る。link.exe は無いので rust-lld を直接使う: RUSTFLAGS に
+  `-L C:\Users\kota\.flux\msvcrt-overlay -C linker=<rust-lld.exe の場所> -C linker-flavor=lld-link` を足す
+  (rust-lld は `~/.rustup/toolchains/nightly-2026-11-23-x86_64-pc-windows-msvc/lib/rustlib/x86_64-pc-windows-msvc/bin/`)。
+  overlay には gnullvm の self-contained から写した system DLL の import lib (kernel32.lib など) と
+  libucrtbase.a→libucrt.lib・libvcruntime140.a→libvcruntime.lib・msvcrt.lib の複写→libcmt.lib がある
+- sake-cpu の `f80::math::tests::math_matches_the_host_libm_within_an_ulp` はホストの libm と比べるので
+  環境に敏感: gnullvm では種によっては 2 ulp を超えて落ちる (HEAD でも同じ種で落ちることを確認済み。
+  proptest-regressions に種を足さないこと。正規は MSVC の CI)。落ちたら
+  `-- --skip math_matches_the_host_libm_within_an_ulp` で残りを走らせる。
 
 ## 検証の流儀
 

@@ -24,6 +24,9 @@ pub static APIS: [Api; 4] = [
 /// - 後: 確保か予約した場所。できなければ最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保の途中か、最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, protect): (u32, u32, u32, u32)) -> Result<Reply, End> {
     match needs::virtual_alloc(ctx, addr, size, kind, protect)? {
         Ok(base) => Ok(Reply::Return(base)),
@@ -36,6 +39,9 @@ fn virtual_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind, protect): (
 /// - 後: 解放して TRUE。できなければ最後のエラーを付けて FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 解放の途中か、最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (u32, u32, u32)) -> Result<Reply, End> {
     match needs::virtual_free(ctx, addr, size, kind)? {
         Ok(()) => Ok(Reply::Return(TRUE)),
@@ -48,6 +54,9 @@ fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): (u32, u32, 
 /// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、NULL でない書けない受け取り先なら NOACCESS を付けて 0。そうでなければ答えを (NULL なら書かずに) 28 (最後のエラーは変えない) @test(sake::guests vquery::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u32, u32)) -> Result<Reply, End> {
     if length < crate::win::kernel32::vm::BasicInfo::LEN {
         return ctx.fail(WinError::BAD_LENGTH, 0);
@@ -68,6 +77,9 @@ fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (u32, u3
 /// - 後: 権限を変えて受け取り先に前の権限を書き TRUE。できなければ最後のエラーを付けて FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     match needs::virtual_protect(ctx, addr, size, protect)? {

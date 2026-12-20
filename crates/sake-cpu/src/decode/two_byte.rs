@@ -12,6 +12,8 @@ use super::{Cursor, DecodeError, Prefixes, modrm, relative};
 /// - 後: 0x0F で始まる 2 バイトの番号の命令の意味。分岐先は `eip` と命令の終わりから決める
 /// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, eip: u32) -> Result<Op, DecodeError>[#ok]
+    ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> Result<Op, DecodeError> {
     let wide = prefixes.wide();
     let opcode = cur.u8()?;

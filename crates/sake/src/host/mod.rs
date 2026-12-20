@@ -155,6 +155,9 @@ impl HostPath {
     /// # 契約
     /// - 後: 区切った名前の列そのままの道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない (部品を持つだけ)
+    #[flux_rs::spec(fn(Vec<String>) -> HostPath)]
     pub const fn new(parts: Vec<String>) -> HostPath {
         HostPath(parts)
     }
@@ -164,6 +167,9 @@ impl HostPath {
     /// # 契約
     /// - 後: 作ったときの名前の列 @test(folding_ignores_case_like_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[String])]
     pub fn parts(&self) -> &[String] {
         &self.0
     }
@@ -260,6 +266,9 @@ impl Payload {
     /// # 契約
     /// - 後: `bytes` の全体を内容とする (写しは作らない) @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(Vec<u8>) -> Payload)]
     pub fn new(bytes: Vec<u8>) -> Payload {
         Payload { whole: bytes.into(), start: 0 }
     }
@@ -269,6 +278,9 @@ impl Payload {
     /// # 契約
     /// - 後: 始まりから終わりまでの内容 @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[u8])]
     pub fn bytes(&self) -> &[u8] {
         self.whole.get(self.start..).unwrap_or(&[])
     }
@@ -278,6 +290,9 @@ impl Payload {
     /// # 契約
     /// - 拒む: `done` が長さを超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
     /// - 後: 始まりを `done` 進めた内容。バッファは写さない @test(a_partly_completed_write_copies_its_data_once)
+    ///
+    /// 篩型で絞らない: 済んだ数はどの値でも (残りを返すだけ)
+    #[flux_rs::spec(fn(&Self, usize) -> Option<Payload>)]
     fn skip(&self, done: usize) -> Option<Payload> {
         let start = self.start.checked_add(done).filter(|start| *start <= self.whole.len())?;
         Some(Payload { whole: std::rc::Rc::clone(&self.whole), start })
@@ -300,6 +315,9 @@ impl Transfer {
     /// - 拒む: `done` が長さを超えるか、位置が u64 を超えれば `None` @test(a_continuation_starts_where_the_moved_bytes_end)
     /// - 後: 位置を `done` 進め、長さ (書き込みなら内容の先頭) を `done` 減らした続き。`after(a)` の `after(b)` は `after(a + b)` @test(a_continuation_starts_where_the_moved_bytes_end)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 済んだ量はどの値でも (残りを返すだけ)
+    #[flux_rs::spec(fn(&Self, u64) -> Option<Transfer>)]
     pub fn after(&self, done: u64) -> Option<Transfer> {
         match self {
             Transfer::Read { file, offset, len } => Some(Transfer::Read {
@@ -492,6 +510,9 @@ pub trait Clock {
     /// # 契約
     /// - 後: ゲストの命令を `steps` 個実行したことを受け取る
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 歩数はどの値でも (記録するだけ)
+    #[flux_rs::spec(fn(&mut Self, u64))]
     fn ran(&mut self, steps: u64);
 }
 
@@ -513,6 +534,9 @@ pub trait Console {
     /// - 後: `bytes` を全て流れへ書いた
     /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで書いたか、記録係や台本が失敗の答えを記録し消費する
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<(), StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<(), StorageError>;
 }
 

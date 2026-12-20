@@ -8,6 +8,9 @@ use crate::head::Head;
 ///
 /// # 契約
 /// - 後: 頭 `head` の後に、関数 `run` (局所変数は i64 を一つと i32 を `i32_locals` 個、本体 `body`) の code section を足した module @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
+///
+/// 篩型で絞らない: 個数はどの値でも (module のバイト列を作るだけ)
+#[flux_rs::spec(fn(&Head, &Body, u32) -> Vec<u8>)]
 pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
     wrap_with(head, body, i32_locals, false, (0, 0), (0, 0))
 }
@@ -18,6 +21,9 @@ pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: wrap と同じ module。`floats` なら i32 の局所変数の後に f64 と f32 を FLOAT_LOCALS 個ずつ、その後に i64 を halves 個、v128 を vectors 個、i64 を wides 個、f64 を reals 個宣言する @test(optimized_blocks_run_the_same_as_the_reference)
+///
+/// 篩型で絞らない: 個数はどの値でも (module のバイト列を作るだけ)
+#[flux_rs::spec(fn(&Head, &Body, u32, bool, (u32, u32), (u32, u32)) -> Vec<u8>)]
 pub(crate) fn wrap_with(head: &Head, body: &Body, i32_locals: u32, floats: bool, (halves, vectors): (u32, u32), (wides, reals): (u32, u32)) -> Vec<u8> {
     let code = body.bytes();
     let code_len = u64::try_from(code.len()).unwrap_or(u64::MAX);

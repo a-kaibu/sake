@@ -9,6 +9,7 @@ description = "sake のコマンド: 実行ファイルを OS の機能を使う
 
 # 依存は architecture.toml の表 (sake、sake-host-native、プロファイラーの sake-prof、数のゲートの sake-bench) だけ。sake-lint の ARCH001-dependencies が照合する。
 [dependencies]
+flux-rs.workspace = true
 sake.workspace = true
 sake-host-native.workspace = true
 sake-prof.workspace = true
@@ -29,3 +30,4 @@ workspace = true
 
 [package.metadata.flux]
 enabled = true
+check-overflow = "strict"

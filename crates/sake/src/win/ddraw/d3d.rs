@@ -42,6 +42,9 @@ pub(super) const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0064;
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`
 /// - 後: 装置の状態への参照
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&Device7State, End>)]
 pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Device7State, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
@@ -57,6 +60,9 @@ pub(super) fn device7<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Res
 /// - 後: 装置の状態への可変の参照
 /// - 変える: ddraw
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device7State, End>)]
 pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32) -> Result<&'a mut Device7State, End> {
     match ddraw.objects.get_mut(&this).map(|object| &mut object.kind) {
         Some(Kind::Device7(state)) => Ok(state),
@@ -72,6 +78,9 @@ pub(super) fn device7_mut<'a>(ddraw: &'a mut Ddraw, api: &'static str, this: u32
 /// - 後: DirectDraw の装置の番号
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 pub(super) fn d3d7_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
         Some(Kind::D3d7 { device }) => Ok(*device),
@@ -89,6 +98,9 @@ pub(super) fn d3d7_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32
 /// - 後: その FVF の頂点の大きさ
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
 pub(super) fn fvf_stride(fvf: u32) -> u32 {
     let position: u32 = match fvf & 0x0e {
         0x02 => 12,
@@ -112,6 +124,9 @@ pub(super) fn fvf_stride(fvf: u32) -> u32 {
 /// - 拒む: Direct3D の頂点バッファでなければ `End`
 /// - 後: そのバッファの状態
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&super::VertexBuffer7, End>)]
 fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a super::VertexBuffer7, End> {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::VertexBuffer7(state)) => Ok(state),
@@ -128,6 +143,9 @@ fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&
 /// - 後: a × b の 16 個のビット
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&[u32; 16], &[u32; 16]) -> [u32; 16])]
 pub(super) fn mat_mul(a: &[u32; 16], b: &[u32; 16]) -> [u32; 16] {
     let mut collected = Vec::with_capacity(16);
     for row in a.as_chunks::<4>().0 {

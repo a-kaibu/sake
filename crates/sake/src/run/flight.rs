@@ -22,6 +22,9 @@ pub(super) struct InFlight {
 impl InFlight {
     /// # 契約
     /// - 後: 転送全体のバイト数 (読みは求めた長さ、書きはデータの長さ)
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u64)]
     pub(super) fn total(&self) -> u64 {
         match &self.transfer {
             Transfer::Read { len, .. } => u64::from(*len),

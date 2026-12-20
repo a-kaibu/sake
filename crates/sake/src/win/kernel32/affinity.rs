@@ -38,6 +38,9 @@ const QUERY_INFORMATION: u32 = 0x400;
 /// - 後: 自分のプロセスの ID なら (継承の指定に関わらず) 権利を覚えたハンドルを返し、最後のエラーを変えない。他の ID (0 を含む) は ERROR_INVALID_PARAMETER で NULL (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OpenProcess";
     if access & !ALL_ACCESS != 0 {
@@ -58,6 +61,9 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u
 /// - 後: 現在のプロセスの疑似ハンドルか開いたプロセスのハンドルなら、プロセスとシステムのマスク (ともに [`PROCESSORS`]) を書いて TRUE で最後のエラーを変えない。他のハンドル (スレッドの疑似ハンドル・閉じたハンドルを含む) は ERROR_INVALID_HANDLE で FALSE、出力先は書かない (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一つ目のマスクを書いた後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_out, system_out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetProcessAffinityMask";
     if handle != CURRENT_PROCESS {
@@ -81,6 +87,9 @@ fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_o
 /// - 後: 動いているスレッド (止まっているもの・自分の疑似ハンドルを含む) に [`PROCESSORS`] の中の 0 でないマスクなら、前のマスク (始めは [`PROCESSORS`]) を返して覚え、最後のエラーを変えない。0 か外のビットを含むマスクは ERROR_INVALID_PARAMETER で 0 (マスクは変えない)。スレッドでないハンドルは ERROR_INVALID_HANDLE で 0 (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
     const API: &str = "SetThreadAffinityMask";

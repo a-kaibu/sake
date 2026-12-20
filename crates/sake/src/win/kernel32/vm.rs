@@ -25,6 +25,24 @@ use crate::load::Placed;
 use crate::pe::Image;
 use kome::{ProcessId, ProcessPhase};
 
+/// 両端を含む範囲 `first..=last` のバイト数 (`u64::from` は定数の中では呼べないので u32 で数え、使う所で広げる)。
+/// 前提の下では回り込まないので、回り込む演算は厳密な引き算と足し算に一致する。
+///
+/// # 契約
+/// - 前: `first <= last` で、`last - first` は `u32::MAX` より小さい @flux
+/// - 後: `last - first + 1` @test(spans_count_both_ends)
+#[flux_rs::spec(fn(first: u32, last: u32{first <= last && last - first < 4294967295}) -> u32)]
+const fn span(first: u32, last: u32) -> u32 {
+    last.wrapping_sub(first).wrapping_add(1)
+}
+
+/// ゲートの範囲の大きさ。
+const GATE_SPAN: u32 = span(GATE_FIRST, GATE_LAST);
+/// 利用者の範囲の大きさ。
+const USER_SPAN: u32 = span(USER_FIRST, USER_LAST);
+/// システムの範囲の大きさ。
+const SYSTEM_SPAN: u32 = span(SYSTEM_FIRST, SYSTEM_LAST);
+
 /// 範囲を記録する所 (このモジュール) の証。kome のマッピングを直に置く・外す `Env` の口 (`commit`・
 /// `reserve`・`map`・`unmap`) はこれを求める。欄が非公開なので、作れるのはこのモジュールだけ。
 pub(crate) struct Recording(());
@@ -43,7 +61,7 @@ const RECORDING: Recording = Recording(());
 pub(in crate::win) fn block_unusable(env: &mut Env<'_>, process: ProcessId) -> Result<(), End> {
     let blocked = [
         (0, u64::from(USER_FIRST)),
-        (GATE_FIRST, u64::from(GATE_LAST - GATE_FIRST) + 1),
+        (GATE_FIRST, u64::from(GATE_SPAN)),
         (SHARED_FIRST, u64::from(SHARED_FIRST.wrapping_neg())),
     ];
     for (first, len) in blocked {
@@ -122,6 +140,9 @@ impl PageProtect {
     /// # 契約
     /// - 後: `PAGE_*` の値 ([`protect`] の逆) @test(every_protect_value_has_one_meaning)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn value(self) -> u32 {
         match self {
             PageProtect::NoAccess => 0x01,
@@ -174,6 +195,9 @@ pub enum Protect {
 /// # 契約
 /// - 後: `PAGE_*` の値の解釈 (扱う五つは権限、修飾と書き込み時の写しと実行だけは扱わない、他は無効) @test(any_calls_keep_the_runtime_whole)
 #[must_use]
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32) -> Protect)]
 pub const fn protect(value: u32) -> Protect {
     // 修飾 (PAGE_GUARD、PAGE_NOCACHE、PAGE_WRITECOMBINE) は扱わない。
     if value & 0x700 != 0 {
@@ -297,6 +321,9 @@ impl BasicInfo {
     /// # 契約
     /// - 後: 七つの 32 ビットの欄をこの順にリトルエンディアンで並べた 28 バイト @test(sake::guests vquery::the_default_host_matches_windows)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+    #[flux_rs::spec(fn(Self) -> [u8; 28])]
     pub fn bytes(self) -> [u8; 28] {
         let fields = [self.base, self.allocation, self.allocation_protect, self.size, self.state, self.protect, self.kind];
         let mut out = [0u8; 28];
@@ -323,6 +350,9 @@ pub enum Kind {
 /// # 契約
 /// - 後: `MEM_*` の値の解釈 (予約、確定、両方は扱う、特別な指定は扱わない、他は無効) @test(any_calls_keep_the_runtime_whole)
 #[must_use]
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32) -> Kind)]
 pub const fn alloc_kind(value: u32) -> Kind {
     let special = MEM_RESET | MEM_RESET_UNDO | MEM_TOP_DOWN | MEM_WRITE_WATCH | MEM_PHYSICAL | MEM_LARGE_PAGES;
     if value & special != 0 && value & !(special | MEM_COMMIT | MEM_RESERVE) == 0 {
@@ -350,6 +380,9 @@ impl Pages {
     /// # 契約
     /// - 拒む: アドレス空間を越えるなら `None`
     /// - 後: `addr` から `size` バイトにかかるページ
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(u32, u32) -> Option<Pages>)]
     fn covering(addr: u32, size: u32) -> Option<Pages> {
         let first = align_down(addr, PAGE);
         let end = align_up(addr.checked_add(size)?, PAGE)?;
@@ -358,12 +391,18 @@ impl Pages {
 
     /// # 契約
     /// - 後: ページの並びのバイト数
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
     const fn len(self) -> u32 {
         self.end.wrapping_sub(self.first)
     }
 
     /// # 契約
     /// - 後: ページの並びが `base` から `len` バイトの中にあるか
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(Self, u32, u32) -> bool)]
     fn within(self, base: u32, len: u32) -> bool {
         base <= self.first && base.checked_add(len).is_some_and(|end| self.end <= end)
     }
@@ -374,6 +413,9 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 記録した確保の長さの和 (32 ビットを超えれば u32::MAX) @test(the_krkrboot_scenario_translated_matches_windows)
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     pub(in crate::win) fn allocated_bytes(&self) -> u32 {
         self.kernel32.allocations.values().fold(0u32, |sum, allocation| sum.saturating_add(allocation.len))
     }
@@ -383,6 +425,9 @@ impl Windows {
     /// # 契約
     /// - 拒む: どの確保にも入らなければ `None`
     /// - 後: `addr` を含む確保の先頭と確保
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<(u32, Allocation)>)]
     fn allocation_of(&self, addr: u32) -> Option<(u32, Allocation)> {
         let (&base, &allocation) = self.kernel32.allocations.range(..=addr).next_back()?;
         (addr.wrapping_sub(base) < allocation.len).then_some((base, allocation))
@@ -393,6 +438,9 @@ impl Windows {
     /// # 契約
     /// - 拒む: VirtualAlloc の領域でない確保の中なら `End`
     /// - 後: `addr` を含む VirtualAlloc の領域の先頭と長さ。どの確保にも入らなければ `None`
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<Option<(u32, u32)>, End>)]
     fn region_of(&self, api: &'static str, addr: u32) -> Result<Option<(u32, u32)>, End> {
         match self.allocation_of(addr) {
             None => Ok(None),
@@ -409,8 +457,11 @@ impl Windows {
     /// - 拒む: アドレスが 32 ビットを超えれば内部の不変条件の違反。kome の失敗なら `End`
     /// - 後: 利用者の範囲で `len` バイトが入る、確保の粒度に揃った最も低い空き。無ければ `None`
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &Env, u32) -> Result<Option<Va>, End>)]
     fn find_user(&self, env: &Env<'_>, len: u32) -> Result<Option<Va>, End> {
-        let within = Va::new(USER_FIRST).range(u64::from(USER_LAST - USER_FIRST) + 1).ok_or(state("利用者の範囲"))?;
+        let within = Va::new(USER_FIRST).range(u64::from(USER_SPAN)).ok_or(state("利用者の範囲"))?;
         let granule = PageSize::new(u64::from(GRANULE)).ok_or(state("確保の粒度"))?;
         let found = env.kernel.find_free(self.core.process, u64::from(len), granule, within)?;
         found.map(|addr| Va::from_kome(addr).ok_or(state("32 ビットに収まらないアドレス"))).transpose()
@@ -425,6 +476,9 @@ impl Windows {
     /// - 後: 利用者の範囲の最も低い空きに読み書きできる確保を置き、記録してその先頭を返す @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env — 確定の途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, Origin) -> Result<Result<Va, Resource>, End>)]
     pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
         if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, Prot::READ_WRITE)? {
@@ -464,8 +518,11 @@ impl Windows {
     /// - 後: システムの範囲の最も低い空きに `len` バイトの読み書きできる領域を置く。場所が無ければ `Mappings`
     /// - 変える: env
     /// - 失敗: 変えうる env — 確保の途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, u32) -> Result<Result<Va, Resource>, End>)]
     pub(in crate::win) fn system_block(&self, env: &mut Env<'_>, len: u32) -> Result<Result<Va, Resource>, End> {
-        let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_LAST - SYSTEM_FIRST) + 1).ok_or(state("環境の範囲"))?;
+        let within = Va::new(SYSTEM_FIRST).range(u64::from(SYSTEM_SPAN)).ok_or(state("環境の範囲"))?;
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let Some(addr) = env.kernel.find_free(self.core.process, u64::from(len), page, within)? else {
             return Ok(Err(Resource::Mappings));
@@ -495,6 +552,9 @@ impl Windows {
     /// - 後: プロセスが生きていればマッピングを外す (終了処理に入っていれば kome が外している)
     /// - 変える: env
     /// - 失敗: 変えうる env — 外す途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &mut Env, Va, u32) -> Result<(), End>)]
     fn unmap(&self, env: &mut Env<'_>, base: Va, len: u32) -> Result<(), End> {
         if env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive)
             && let Some(range) = base.range(u64::from(len))
@@ -529,6 +589,9 @@ impl Windows {
     /// - 後: イメージを確保として記録し、書き換えたページを覚える @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 変える: self.kernel32, self.core
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &Placed, u32) -> Result<(), End>)]
     fn record_image(&mut self, placed: &Placed, len: u32) -> Result<(), End> {
         let len = align_up(len, PAGE).filter(|len| *len != 0).ok_or(state("長さ 0 のイメージ"))?;
         self.kernel32.allocations.insert(placed.base.get(), Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::Image });
@@ -544,6 +607,9 @@ impl Windows {
     /// - 後: 0x7FFF_1000 から 0xFFFE_FFFF は WOW64 の上の半分の予約 (確保の先頭 0x7FFF_0000)。利用者の範囲の外の他は INVALID_PARAMETER。確保の中なら、そのページからの状態 (確定・予約) と
     ///   権限が同じ並び。どの確保にも無ければ、次のマッピングまでの空き (MEM_FREE、PAGE_NOACCESS) @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::guests vquery::any_working_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &Env, u32) -> Result<Result<BasicInfo, WinError>, End>)]
     pub fn virtual_query(&self, env: &Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
         let unsupported = |case: Kernel32Case| End::Unsupported(Unsupported::Api { api: API_QUERY, case: case.into() });
         let page = align_down(addr, PAGE);
@@ -596,6 +662,9 @@ impl Windows {
     /// - 拒む: 先頭か並びの中に穴がある、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 先頭のページの状態 (確定ならその見え方) と、同じ状態と見え方が続くバイト数 @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &Env, Pages) -> Result<(Option<Shown>, u32), End>)]
     fn same_run(&self, env: &Env<'_>, pages: Pages) -> Result<(Option<Shown>, u32), End> {
         let (head, mut at) = self.mapping_run(env, pages.first, pages.end)?;
         while at < pages.end {
@@ -615,6 +684,9 @@ impl Windows {
     /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 確定していればその見え方 (予約だけなら `None`) と、マッピングの終わり・写しかどうかの変わり目・`end` の最も小さいもの @test(sake::guests imgwrite::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &Env, u32, u32) -> Result<(Option<Shown>, u32), End>)]
     fn mapping_run(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<Shown>, u32), End> {
         match self.mapping_span(env, at, end)? {
             (None, until) => Ok((None, until)),
@@ -631,6 +703,9 @@ impl Windows {
     /// - 拒む: `at` にマッピングが無い、またはマッピングが 32 ビットに収まらなければ `End`
     /// - 後: 確定していればその kome の権限 (予約だけなら `None`) と、マッピングの終わりと `end` の小さい方
     /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &Env, u32, u32) -> Result<(Option<Prot>, u32), End>)]
     fn mapping_span(&self, env: &Env<'_>, at: u32, end: u32) -> Result<(Option<Prot>, u32), End> {
         let mapping = env.kernel.mapping_at(self.core.process, Va::new(at).kome())?.ok_or(state("領域の中に穴がある"))?;
         let last = u32::try_from(mapping.range().last().get()).map_err(|_| state("32 ビットに収まらないマッピング"))?;
@@ -721,6 +796,9 @@ impl Windows {
     /// - 後: 無効な種類・権限・大きさは INVALID_PARAMETER。新しい領域なら予約して (求めれば確定して) その先頭。予約した領域の中の確定ならそのページを確定してその先頭。範囲が違えば INVALID_ADDRESS、資源が足りなければ NOT_ENOUGH_MEMORY @test(sake::headless the_default_host_matches_windows)
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env, self.kernel32 — 予約した後や確定を戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
     pub fn virtual_alloc(
         &mut self,
         env: &mut Env<'_>,
@@ -769,6 +847,9 @@ impl Windows {
     /// - 後: 無効な権限か大きさ 0 は INVALID_PARAMETER。範囲の全てのページが VirtualAlloc の領域の中で確定していれば権限を変えて前の権限。違えば INVALID_ADDRESS @test(sake::guests vquery::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
     pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: u32, size: u32, protect_value: u32) -> Result<Result<u32, WinError>, End> {
         const API: &str = "VirtualProtect";
         let page_protect = match protect(protect_value) {
@@ -809,6 +890,9 @@ impl Windows {
     /// - 後: アドレスが 0 なら空きに、そうでなければ粒度の境から予約して覚え、`commit` なら全体を確定する。空きが無い・資源が足りなければ NOT_ENOUGH_MEMORY (予約も戻す)、重なれば INVALID_ADDRESS
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env, self.kernel32 — 予約した後で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, PageProtect, bool) -> Result<Result<u32, WinError>, End>)]
     fn reserve_region(&mut self, env: &mut Env<'_>, addr: u32, size: u32, page_protect: PageProtect, commit: bool) -> Result<Result<u32, WinError>, End> {
         let (base, len) = if addr == 0 {
             let Some(len) = align_up(size, PAGE) else { return Ok(Err(WinError::NOT_ENOUGH_MEMORY)) };
@@ -853,6 +937,9 @@ impl Windows {
     /// - 後: MEM_RELEASE は領域の先頭で長さ 0 なら領域を全て外す。MEM_DECOMMIT は領域の中の確定したページを予約へ戻す。違えば INVALID_PARAMETER か INVALID_ADDRESS @test(sake::headless the_default_host_matches_windows)
     /// - 変える: env, self.kernel32
     /// - 失敗: 変えうる env, self.kernel32 — 覚えを消した後や戻す途中で止まる @test(any_calls_keep_the_runtime_whole)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, u32, u32, u32) -> Result<Result<(), WinError>, End>)]
     pub fn virtual_free(&mut self, env: &mut Env<'_>, addr: u32, size: u32, kind: u32) -> Result<Result<(), WinError>, End> {
         match kind {
             MEM_RELEASE => {
@@ -903,6 +990,9 @@ impl Windows {
 /// # 契約
 /// - 前: `page < end` @caller
 /// - 後: MEM_FREE、PAGE_NOACCESS、確保の無い答え
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(u32, u32) -> BasicInfo)]
 const fn free(page: u32, end: u32) -> BasicInfo {
     BasicInfo { base: page, allocation: 0, allocation_protect: 0, size: end.wrapping_sub(page), state: MEM_FREE, protect: PageProtect::NoAccess.value(), kind: 0 }
 }
@@ -932,6 +1022,17 @@ mod tests {
         assert_eq!(alloc_kind(0), Kind::Invalid);
         assert_eq!(alloc_kind(MEM_RELEASE), Kind::Invalid);
         assert!(matches!(alloc_kind(MEM_RESERVE | MEM_TOP_DOWN), Kind::Unsupported(_)));
+    }
+
+    /// 両端を含むので、一点の範囲は 1 バイト、ゲートの範囲は 64 KiB、利用者の範囲は 2 GiB から下の 64 KiB と
+    /// ゲートから上の 1 MiB を引いた大きさ、システムの範囲は 256 KiB。
+    #[test]
+    fn spans_count_both_ends() {
+        assert_eq!(span(5, 5), 1);
+        assert_eq!(span(0, u32::MAX - 1), u32::MAX);
+        assert_eq!(GATE_SPAN, 0x1_0000);
+        assert_eq!(USER_SPAN, 0x7FEF_0000);
+        assert_eq!(SYSTEM_SPAN, 0x4_0000);
     }
 
     #[test]

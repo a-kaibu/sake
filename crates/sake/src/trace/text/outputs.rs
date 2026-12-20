@@ -35,6 +35,9 @@ impl Words<'_> {
     /// - 後: 次の語を SHA-256 として読んで返す
     /// - 変える: self.words
     /// - 失敗: 変えうる self.words — 読めない語も読み進めたまま
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返すバイトはどの値でも (読み出すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<[u8; 32], ReplayError>)]
     fn digest(&mut self) -> Result<[u8; 32], ReplayError> {
         let bytes = self.hex()?;
         <[u8; 32]>::try_from(bytes).map_err(|_| self.bad("SHA-256 の形でない"))
@@ -45,6 +48,9 @@ impl Words<'_> {
     /// - 後: 次の語を数として読んで返す
     /// - 変える: self.words
     /// - 失敗: 変えうる self.words — 数でない語も読み進めたまま
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<u16, ReplayError>)]
     fn u16(&mut self) -> Result<u16, ReplayError> {
         let word = self.word()?;
         word.parse().map_err(|_| self.bad("16 ビットの数でない"))

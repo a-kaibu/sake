@@ -47,6 +47,9 @@ enum Target {
 /// # 契約
 /// - 拒む: ファイルを指すハンドルの登録が無ければ `state` の失敗。コンソールのハンドルと、読み書きの途中のファイルは `Unsupported`
 /// - 後: ファイルなら `Target::File`、イベント・スレッド・mutex・無効なハンドルなら `Target::Fail(ERROR_INVALID_HANDLE)` @test(sake::guests seek::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Target, End>)]
 fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Target, End> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::File(key)) => {
@@ -66,6 +69,9 @@ fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
 ///
 /// # 契約
 /// - 後: `high` を上の 32 ビット、`low` を下の 32 ビットにした値 @test(sake::guests seek::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u32, u32) -> u64)]
 fn join(low: u32, high: u32) -> u64 {
     u64::from(high) << 32 | u64::from(low)
 }
@@ -74,6 +80,9 @@ fn join(low: u32, high: u32) -> u64 {
 ///
 /// # 契約
 /// - 後: 下と上の 32 ビット。`join(split(v)) == v` @test(sake::guests seek::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
+#[flux_rs::spec(fn(u64) -> (u32, u32))]
 fn split(value: u64) -> (u32, u32) {
     let low = u32::try_from(value & 0xFFFF_FFFF).unwrap_or(u32::MAX);
     let high = u32::try_from(value >> 32).unwrap_or(u32::MAX);
@@ -87,6 +96,9 @@ fn split(value: u64) -> (u32, u32) {
 /// - 後: 新しい位置が 0 以上で (上の半分の指し先が無ければ 4 GiB 未満で) あれば位置を動かし、下の半分を返す (最後のエラーは、下の半分が INVALID_SET_FILE_POINTER と同じ値のときだけ 0 にし、他は変えない)。そうでなければ位置を動かさず INVALID_SET_FILE_POINTER と最後のエラー @test(sake::guests seek::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 位置を動かした後で、上の半分か最後のエラーをゲストのメモリへ書けずに例外か止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high_at, method): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetFilePointer";
@@ -141,6 +153,9 @@ fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high_at, meth
 /// # 契約
 /// - 拒む: [`target`] の拒むもの
 /// - 後: ファイルの、全てのハンドルで共有する長さ。ファイルでないハンドルは `Err(ERROR_INVALID_HANDLE)` @test(sake::guests seek::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Result<u64, WinError>, End>)]
 fn length(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<u64, WinError>, End> {
     match target(ctx, api, handle)? {
         Target::File(key) => Ok(Ok(ctx.core().files.length(key).ok_or(state("ファイルの長さが無い"))?)),
@@ -155,6 +170,9 @@ fn length(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
 /// - 後: 長さの下の半分を返し、指し先があれば上の半分を書く (最後のエラーは変えない)。ファイルでなければ INVALID_FILE_SIZE と ERROR_INVALID_HANDLE @test(sake::guests seek::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 上の半分を書きかけて止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_file_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, high_at): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     let len = match length(ctx, "GetFileSize", handle)? {
@@ -178,6 +196,9 @@ fn get_file_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, high_at): (u32, u32))
 /// - 後: 長さを書いて TRUE を返す (最後のエラーは変えない)。ファイルでなければ FALSE と ERROR_INVALID_HANDLE @test(sake::guests seek::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 長さを書きかけて止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn get_file_size_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, size_at): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     let len = match length(ctx, "GetFileSizeEx", handle)? {
@@ -197,6 +218,9 @@ fn get_file_size_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, size_at): (u32, u3
 /// - 後: ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE、他のハンドル (イベント・スレッド・無効なハンドル) は FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE @test(sake::guests seek::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーをゲストのメモリへ書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_file_type(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::File(_)) => Ok(Reply::Return(FILE_TYPE_DISK)),

@@ -12,6 +12,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: self.kept は決めてある @caller
     /// - 後: 欄ごとに、入口の値を使う命令を作りうるか: 値・作用・EIP・EFLAGS・遅延した形が使う、kept でない欄、kept でも別の欄か入口と違う値として書く @test(only_the_registers_a_block_uses_are_read_at_entry)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない (読む欄の表を返すだけ)
+    #[flux_rs::spec(fn(&Self) -> [bool; 8])]
     pub(super) fn entry_reads(&self) -> [bool; 8] {
         let mut read = [false; 8];
         let mut mark = |value: Value| {

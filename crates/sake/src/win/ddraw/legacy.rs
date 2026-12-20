@@ -37,6 +37,9 @@ const IID_V7: [u8; 16] = super::api::guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x
 /// - 後: 本体の番地
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 fn legacy_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Legacy { device } | Kind::LegacyVersioned { device, .. }) => Ok(*device),
@@ -52,6 +55,9 @@ fn legacy_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Resu
 /// - 後: 本体の番地
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<(u32, u8), End>)]
 fn versioned_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<(u32, u8), End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
         Some(Kind::LegacyVersioned { device, version }) => Ok((*device, *version)),
@@ -66,6 +72,9 @@ fn versioned_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> R
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 本体かインターフェイスを作った後で書けずに止まる
 /// - 順序: 本体を作ってからインターフェイスを作り、番地を書く
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, outer): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreate";
     if driver != 0 {
@@ -92,6 +101,9 @@ pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, out
 ///   IDirectDraw7 なら本体を返して DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn query_interface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw::QueryInterface";
     let device = legacy_device(ctx, API, this)?;
@@ -150,6 +162,9 @@ delegate!(enum_display_modes_legacy, super::query::enum_display_modes, "IDirectD
 /// - 後: 幅・高さ・深さの3引数で v7 の規則 (refresh・flags は 0) @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない @test(sake::guests ddlegacy::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width, height, bpp): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw::SetDisplayMode";
     let device = legacy_device(ctx, API, this)?;
@@ -161,6 +176,9 @@ pub(super) fn set_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width
 /// - 後: 表示モードを小さい記述 (0x6c) に書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw::GetDisplayMode";
     let device_addr = legacy_device(ctx, API, this)?;
@@ -194,6 +212,9 @@ pub(super) fn get_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out):
 ///   v7 と同じ規則で面を作る — 面は古い vtable を持つ @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw::CreateSurface";
     let device_addr = legacy_device(ctx, API, this)?;
@@ -219,6 +240,9 @@ pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, o
 /// - 後: 面の参照
 /// - 変える: なし
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<&super::Surface, End>)]
 fn surface1<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a super::Surface, End> {
     super::api::surface(ddraw, api, this)
 }
@@ -228,6 +252,9 @@ fn surface1<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a su
 /// - 後: 出力先が NULL か IDirectDrawSurface7 の IID なら E_INVALIDARG (実機の癖) @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn query_interface_surface1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface::QueryInterface";
     surface1(ctx.dll(), API, this)?;
@@ -250,6 +277,9 @@ pub(super) fn query_interface_surface1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid,
 /// - 後: 面の記述を小さい形 (0x6c) で書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_surface_desc1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface::GetSurfaceDesc";
     let current = surface1(ctx.dll(), API, this)?;
@@ -266,6 +296,9 @@ pub(super) fn get_surface_desc1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32,
 /// - 後: 実機の検証の規則は v7 と同じ。記述は小さい形 (0x6c) で返す @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるか書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn lock1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, event): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface::Lock";
     surface1(ctx.dll(), API, this)?;
@@ -291,6 +324,9 @@ pub(super) fn lock1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, even
 ///   他は v7 と同じ @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn blt1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags, fx): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface::Blt";
     surface1(ctx.dll(), API, this)?;
@@ -308,6 +344,9 @@ pub(super) fn blt1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flag
 ///   他の版なら新しいインターフェイスを作り、未知なら E_NOINTERFACE @test(sake::guests ddver::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn query_interface_versioned(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw4::QueryInterface";
     let (device, version) = versioned_device(ctx, API, this)?;
@@ -355,6 +394,9 @@ pub(super) fn query_interface_versioned(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid
 /// - 後: v4 は記述の大きさが 0x7c でなければ E_INVALIDARG (ddver.golden — 0x6c/0x68/4 は失敗)。v7 と同じ規則で面を作る
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_surface4(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw4::CreateSurface";
     let (device, _) = versioned_device(ctx, API, this)?;
@@ -373,6 +415,9 @@ pub(super) fn create_surface4(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
 /// - 後: v2 は記述の大きさが 0x6c でなければ E_INVALIDARG (ddver.golden — 0x7c は失敗)。v1 と同じく小さい記述を広げて作る
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_surface2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw2::CreateSurface";
     let (device, _) = versioned_device(ctx, API, this)?;

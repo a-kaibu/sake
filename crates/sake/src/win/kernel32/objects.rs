@@ -67,6 +67,9 @@ impl Name {
 /// - 後: NULL・空・名前 @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(kome::ProcessId, &mut Env, &str, u32) -> Result<Name, End>)]
 pub(in crate::win) fn read_name(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, name: u32) -> Result<Name, End> {
     if name == 0 {
         return Ok(Name::Null);

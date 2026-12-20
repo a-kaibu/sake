@@ -61,6 +61,9 @@ impl Locals {
     ///
     /// # 契約
     /// - 後: i32 を int から I32_LOCALS + rcs 個、i64 を wide から I64_LOCALS 個、f64 を real から homes の欄の home、新しい値の順に Locals::reals 個
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (飽和の足し算で並べるだけ)
+    #[flux_rs::spec(fn(u32, u32, u32, u8) -> Locals)]
     pub(in crate::tier) fn new(int: u32, wide: u32, real: u32, homes: u8) -> Locals {
         let i = |n: u32| int.saturating_add(n);
         let w = |n: u32| wide.saturating_add(n);
@@ -97,6 +100,9 @@ impl Locals {
     ///
     /// # 契約
     /// - 後: homes の欄の数 + values
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (飽和の足し算)
+    #[flux_rs::spec(fn(u32, u8) -> u32)]
     pub(in crate::tier) const fn reals(values: u32, homes: u8) -> u32 {
         values.saturating_add(homes.count_ones())
     }
@@ -143,6 +149,9 @@ struct Doubles(u8);
 
 /// # 契約
 /// - 後: 状態の記憶の `offset` への揃え `align` の即値
+///
+/// 篩型で絞らない: 位置と揃えはどの値でも (Wasm の命令の引数を作るだけ)
+#[flux_rs::spec(fn(u32, u32) -> wasm_encoder::MemArg)]
 fn state(offset: u32, align: u32) -> wasm_encoder::MemArg {
     at(offset, align)
 }
@@ -153,6 +162,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 位置を積む命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
     fn x87_reg_at(&mut self, slot: u32) {
         self.op(Instruction::LocalGet(self.x87.locals.top));
         self.konst(slot);
@@ -168,6 +180,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 物理的な並びのビット (下位 8 ビット) を積む命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u8) -> ())]
     fn x87_rotated(&mut self, mask: u8) {
         self.konst(u32::from(mask).saturating_mul(257));
         self.op(Instruction::LocalGet(self.x87.locals.top));
@@ -285,6 +300,9 @@ impl Tier<'_> {
     /// - 前: 欄が倍精度で置いてあるかを ok が確かめる (置いてなければ値は使わずに抜ける) @caller
     /// - 後: 物理的なレジスタの初めの 8 バイトを f64 として home へ置く命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32) -> ())]
     fn x87_load_slot(&mut self, slot: u32, home: u32) {
         self.x87_reg_at(slot);
         self.op(Instruction::F64Load(state(abi::X87, 3)));
@@ -298,6 +316,9 @@ impl Tier<'_> {
     /// - 前: value は 0 か倍精度の正規化数 @caller
     /// - 後: 物理的なレジスタの初めの 8 バイトへ value のビットを書く命令を足し、doubles に slot を足して返す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u32, Doubles) -> Doubles)]
     fn x87_store_slot(&mut self, slot: u32, value: u32, doubles: Doubles) -> Doubles {
         self.x87_reg_at(slot);
         self.op(Instruction::LocalGet(value));
@@ -310,6 +331,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: doubles が空でなければ [`abi::X87_F64`] に doubles を物理的な並びへ回したビットを足す命令を足す
     /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 欄の印はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Doubles) -> ())]
     fn x87_mark_doubles(&mut self, doubles: Doubles) {
         let Doubles(mask) = doubles;
         if mask == 0 {
@@ -547,6 +571,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: 周の中で最初なら ok が 0 のとき `before` で Interpret で抜ける命令を足す。二つ目からは何も足さない
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Option<Step>, u32) -> ())]
     pub(in crate::tier) fn x87_enter(&mut self, before: Option<Step>, step: u32) {
         if self.x87.checked {
             return;
