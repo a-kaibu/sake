@@ -103,6 +103,18 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
         Named::Fail(error) => return ctx.fail(error, INVALID_HANDLE_VALUE),
         Named::Raise(reply) => return Ok(reply),
     };
+    // 実機は最後の部分が DOS のデバイスの名前ならデバイスを開く (membad プローブの cf.nul/con/com1) —
+    // 読めば終端・書けば捨てる。ディレクトリの中身とは無関係に開ける。拡張子のある名前
+    // (nul.txt・lpt9.txt) はデバイスに行かず普通のファイル (devprobe プローブ)。
+    if let Some(last) = path.parts().last()
+        && super::path::is_device(last)
+    {
+        let Some(handle) = ctx.parts().1.handles.insert(Object::Device) else {
+            return Err(End::Limit(Resource::HostMemory));
+        };
+        ctx.set_last_error(WinError::SUCCESS)?;
+        return Ok(Reply::Return(handle.0));
+    }
     let folded = path.folded();
     let share = Share { read: share & FILE_SHARE_READ != 0, write: share & FILE_SHARE_WRITE != 0, delete: share & FILE_SHARE_DELETE != 0 };
     if ctx.core().files.conflicts(&folded, read, write, share) {

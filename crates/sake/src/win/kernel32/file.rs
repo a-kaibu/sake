@@ -107,6 +107,14 @@ fn transfer(
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),
         Object::ConsoleInput => return Err(unsupported(api, Kernel32Case::ConsoleInput)),
         Object::Key(_) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        // 実機のデバイス (NUL など): 読めば終端 (0 バイトで TRUE)、書けば捨てる (len を返して TRUE。バッファは読まない)。
+        Object::Device => {
+            let written = if reading { 0 } else { len };
+            if let Err(fault) = abi::write_u32(ctx.process(), ctx.env(), count, written).or_fault()? {
+                return Ok(Reply::Raise(access_violation(at.eip, fault)));
+            }
+            return Ok(Reply::Return(TRUE));
+        }
         Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
     };
     let file_state = match file {

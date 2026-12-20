@@ -65,7 +65,7 @@ fn decode(name: &[u8], code_page: CodePage) -> Result<String, PathError> {
 ///
 /// # 契約
 /// - 後: 後ろの空白を除いた名前が DOS のデバイスの名前 (CON、PRN、AUX、NUL、CONIN$、CONOUT$、COM1-9、LPT1-9。大文字小文字を区別しない) か — 拡張子のある名前は含まない (実機は nul.txt・lpt9.txt を普通のファイルとして作る。devprobe プローブ)
-fn is_device(part: &str) -> bool {
+pub(crate) fn is_device(part: &str) -> bool {
     // 実機は拡張子つきの名前をデバイスに行かせず普通のファイルにするので、拡張子を剥がさず正確な裸の名前だけを見る。
     let stem = part.trim_end_matches(' ');
     const FIXED: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
@@ -145,15 +145,11 @@ fn resolve_text(text: &str, current: &HostPath) -> Result<HostPath, PathError> {
                 if part.chars().any(forbidden) {
                     return Err(PathError::Guest(WinError::INVALID_NAME));
                 }
-                if part.contains(':') {
-                    return Err(PathError::Unsupported(Kernel32Case::ColonInName));
-                }
                 if part.ends_with(['.', ' ']) {
                     return Err(PathError::Unsupported(Kernel32Case::NameEndsWithDotOrSpace));
                 }
-                if is_device(part) {
-                    return Err(PathError::Unsupported(Kernel32Case::DosDeviceName));
-                }
+                // 実機は名前の中のコロン (NTFS のストリーム) を開ける (membad プローブの cf.stream) —
+                // ホストのファイルシステムへそのまま渡す。DOS のデバイスの名前は create_file が横取りする。
                 parts.push(part.to_owned());
             }
         }

@@ -287,7 +287,7 @@ verified = ["folders.golden: mkdir.new, mkdir.again, mkdir.other_case, mkdir.inn
 module = "kernel32"
 name = "CreateDirectoryW"
 contract = "CreateDirectoryA と同じ (名前は UTF-16)。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::PathWithoutName"]
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::PathWithoutName"]
 verified = ["widefiles.golden: mkdir.new, mkdir.again, mkdir.over_file, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, attr.inner"]
 
 [[api]]
@@ -307,7 +307,7 @@ verified = ["headless.golden: event.ok, wait.event, wait.event.again", "dsound.g
 [[api]]
 module = "kernel32"
 name = "CreateFileA"
-contract = "C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。拡張子のあるデバイスの名前 (nul.txt・lpt9.txt) はデバイスでなく普通のファイル。"
+contract = "C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。名前の中のコロンは NTFS のストリームとして記憶域へ渡す。最後の部分が裸の DOS のデバイスの名前 (NUL・CON・COM1-9・LPT1-9 など) ならデバイスを開く: 読めば終端 (0 バイトで TRUE)、書けば捨てる、GetFileType は FILE_TYPE_CHAR。拡張子のあるデバイスの名前 (nul.txt・lpt9.txt) はデバイスでなく普通のファイル。"
 unsupported = [
     "CoreCase::UnreadableSecurityAttributes",
     "CoreCase::SecurityDescriptorGiven",
@@ -324,9 +324,7 @@ unsupported = [
     "Kernel32Case::SurrogateIn932Table",
     "Kernel32Case::UncOrDeviceNamespace",
     "Kernel32Case::DriveOtherThanC",
-    "Kernel32Case::ColonInName",
     "Kernel32Case::NameEndsWithDotOrSpace",
-    "Kernel32Case::DosDeviceName",
 ]
 verified = ["headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create"]
 
@@ -334,7 +332,7 @@ verified = ["headless.golden: open.missing.invalid, open.missing.error, open.ok,
 module = "kernel32"
 name = "CreateFileW"
 contract = "CreateFileA と同じ (名前は UTF-16)。"
-unsupported = ["CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne", "Kernel32Case::TemplateFile", "Kernel32Case::OtherFileAttributes", "Kernel32Case::OtherAccess", "Kernel32Case::OtherShareMode", "Kernel32Case::TruncateWithoutWrite", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
+unsupported = ["CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne", "Kernel32Case::TemplateFile", "Kernel32Case::OtherFileAttributes", "Kernel32Case::OtherAccess", "Kernel32Case::OtherShareMode", "Kernel32Case::TruncateWithoutWrite", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::NameEndsWithDotOrSpace"]
 verified = ["widefiles.golden: open.existing, open.full, open.missing, open.new_existing, open.always_new, open.always_again, open.missing_dir"]
 
 [[api]]
@@ -803,7 +801,7 @@ verified = ["findfile.golden: close, close.error, list.close, list.close.again, 
 module = "kernel32"
 name = "FindFirstFileA"
 contract = "名前の最後の部分を DOS の型紙 (`*.*` は `*`、`?` は DOS_QM、`?`・`*` の前の `.` は DOS_DOT、`.` の前の `*` は DOS_STAR) で、根でないディレクトリは `.`・`..` を先に、後は NTFS の名前の順 (大文字にして比べる) で探す。見つかれば WIN32_FIND_DATAA (ファイルは FILE_ATTRIBUTE_ARCHIVE、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、時刻は三つとも今、長さ、0 の予約、置かれた綴りの名前、空の 8.3 の名前) を書いて検索のハンドルを返し、最後のエラーは変えない。合うものが無ければ ERROR_FILE_NOT_FOUND、無いディレクトリと空の名前は ERROR_PATH_NOT_FOUND、区切りで終わる名前は ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE、何も書かない。"
-unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameNonAsciiIn1252", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::PatternMatchesRootDots", "Kernel32Case::NameNotAnsi", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameNonAsciiIn1252", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::PatternMatchesRootDots", "Kernel32Case::NameNotAnsi", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
 verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_dir, trailing, empty_pattern, all.entry, txt.entry, five.entry, dotted.entry, none"]
 
 [[api]]
@@ -1192,7 +1190,7 @@ verified = ["widefiles.golden: attr.root_a", "sjispath.ja-golden: attr.soft, att
 module = "kernel32"
 name = "GetFileAttributesW"
 contract = "GetFileAttributesA と同じ (名前は UTF-16): ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES。"
-unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnpairedSurrogate", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::NameEndsWithDotOrSpace"]
 verified = ["widefiles.golden: attr.file, attr.case, attr.full, attr.dir, attr.missing, attr.missing_dir, attr.empty, attr.invalid, attr.root"]
 
 [[api]]
@@ -3834,9 +3832,7 @@ unsupported = [
     "Kernel32Case::SurrogateIn932Table",
     "Kernel32Case::UncOrDeviceNamespace",
     "Kernel32Case::DriveOtherThanC",
-    "Kernel32Case::ColonInName",
     "Kernel32Case::NameEndsWithDotOrSpace",
-    "Kernel32Case::DosDeviceName",
 ]
 verified = ["loadex.golden: data.missing, data.missing_short, data.missing_dir, plain.missing, plain.kernel32"]
 
@@ -4335,22 +4331,22 @@ verified = ["registry.golden: close.again, close, close.closed"]
 [[api]]
 module = "advapi32"
 name = "RegCreateKeyExA"
-contract = "名前の先のキーを (無ければ途中も) 作って開き、*result にハンドル、*disposition に REG_CREATED_NEW_KEY (1) か REG_OPENED_EXISTING_KEY (2) を書いて 0。同じキーを開くたびに別のハンドル。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::NonzeroReservedOrOptions", "Advapi32Case::ClassName", "Advapi32Case::SecurityAttributes", "Advapi32Case::Wow64KeyView", "Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
+contract = "名前の先のキーを (無ければ途中も) 作って開き、*result にハンドル、*disposition に REG_CREATED_NEW_KEY (1) か REG_OPENED_EXISTING_KEY (2) を書いて 0。同じキーを開くたびに別のハンドル。最後のエラーは変えない。255 バイトを超える名前は ERROR_INVALID_PARAMETER (87)。"
+unsupported = ["Advapi32Case::NonzeroReservedOrOptions", "Advapi32Case::ClassName", "Advapi32Case::SecurityAttributes", "Advapi32Case::Wow64KeyView", "Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
 verified = ["registry.golden: create, create.disposition, create.again, create.again.disposition, create.again.distinct, order"]
 
 [[api]]
 module = "advapi32"
 name = "RegDeleteKeyA"
-contract = "名前の先のキーを消して 0。無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED (5)。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::WindowsKeyValuesAndOrder"]
+contract = "名前の先のキーを消して 0。無ければ ERROR_FILE_NOT_FOUND、子があれば ERROR_ACCESS_DENIED (5)。最後のエラーは変えない。255 バイトを超える名前は ERROR_INVALID_PARAMETER (87)。"
+unsupported = ["Advapi32Case::EmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::WindowsKeyValuesAndOrder"]
 verified = ["registry.golden: delete.parent, delete.inner, delete.outer, delete.gone"]
 
 [[api]]
 module = "advapi32"
 name = "RegDeleteValueA"
-contract = "値を消して 0。無ければ ERROR_FILE_NOT_FOUND。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder"]
+contract = "値を消して 0。無ければ ERROR_FILE_NOT_FOUND。最後のエラーは変えない。255 バイトを超える名前は ERROR_INVALID_PARAMETER (87)。"
+unsupported = ["Advapi32Case::UnreadableName", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder"]
 verified = ["registry.golden: delete.value, delete.value.missing"]
 
 [[api]]
@@ -4370,22 +4366,22 @@ verified = ["registry.golden: flush"]
 [[api]]
 module = "advapi32"
 name = "RegOpenKeyExA"
-contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。HKEY_CURRENT_USER\\Environment は在る。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::Wow64KeyView", "Advapi32Case::PredefinedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
+contract = "名前 (`\\` で区切る、大文字と小文字を区別しない) の先のキーを開いて *result にハンドルを書き 0。無ければ *result を NULL にして ERROR_FILE_NOT_FOUND (2)、キーでないハンドルは ERROR_INVALID_HANDLE。sake のレジストリは毎回まっさらな利用者の Windows で、Software の下には CI の実機で見えた会社のキーだけがあり、Borland などは無い。HKEY_CURRENT_USER\\Environment は在る。最後のエラーは変えない。255 バイトを超える名前は ERROR_INVALID_PARAMETER (87)。"
+unsupported = ["Advapi32Case::Wow64KeyView", "Advapi32Case::PredefinedKeyEmptyName", "Advapi32Case::UnreadableName", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::KeyNameEmptySegment", "Advapi32Case::UnmeasuredWindowsSubkey", "Advapi32Case::UnwritableReceiver"]
 verified = ["registry.golden: absent.user, absent.user.key, absent.machine, absent.vendor, open.created, order"]
 
 [[api]]
 module = "advapi32"
 name = "RegQueryValueExA"
-contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (*size は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::Reserved", "Advapi32Case::SizelessOut", "Advapi32Case::NonAsciiStringValue", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs"]
+contract = "無い値は *type を 0 にして ERROR_FILE_NOT_FOUND (*size は変えない)。ある値は *type を書き、受け取り先が NULL なら *size に大きさを書いて 0。大きさが足りなければ *size に大きさを書いて ERROR_MORE_DATA (234)、中身は書かない。REG_SZ の大きさは ANSI に 0 を足した長さ (0 で終わらない値にも 0 を足す)。入れ物が 0 で終わらせた UTF-16 以上ならそこへ UTF-16 を書いてから同じ場所へ ANSI を書く (後ろに UTF-16 の残りが見える)。値の名前は大文字と小文字を区別しない。最後のエラーは変えない。255 バイトを超える名前は ERROR_INVALID_PARAMETER (87)。"
+unsupported = ["Advapi32Case::Reserved", "Advapi32Case::SizelessOut", "Advapi32Case::NonAsciiStringValue", "Advapi32Case::UnreadableName", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnwritableReceiver", "Advapi32Case::UnreadableArgs"]
 verified = ["registry.golden: query.sz, query.sz_open, query.dword, query.binary, query.size_only, query.size_only_open, query.small, query.exact, query.between, query.wide, query.open_exact, query.open_wide, query.dword_small, query.missing, query.default, query.case, query.deleted, open.created.value"]
 
 [[api]]
 module = "advapi32"
 name = "RegSetValueExA"
-contract = "値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は size バイトを UTF-16 にして持つ (0 で終わらなくてもそのまま)。最後のエラーは変えない。"
-unsupported = ["Advapi32Case::Reserved", "Advapi32Case::NonAsciiString", "Advapi32Case::RegDwordNotFourBytes", "Advapi32Case::OtherValueType", "Advapi32Case::UnreadableName", "Advapi32Case::NameOver255Bytes", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnreadableArgs"]
+contract = "値を (同じ名前があれば置き換えて) 書いて 0。REG_SZ は size バイトを UTF-16 にして持つ (0 で終わらなくてもそのまま)。最後のエラーは変えない。255 バイトを超える名前は ERROR_INVALID_PARAMETER (87)。"
+unsupported = ["Advapi32Case::Reserved", "Advapi32Case::NonAsciiString", "Advapi32Case::RegDwordNotFourBytes", "Advapi32Case::OtherValueType", "Advapi32Case::UnreadableName", "Advapi32Case::NonAsciiName", "Advapi32Case::OtherPredefinedKey", "Advapi32Case::DeletedKeyHandle", "Advapi32Case::WindowsKeyValuesAndOrder", "Advapi32Case::UnreadableArgs"]
 verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
 
 [[api]]
@@ -4644,9 +4640,7 @@ unsupported = [
     "Kernel32Case::SurrogateIn932Table",
     "Kernel32Case::UncOrDeviceNamespace",
     "Kernel32Case::DriveOtherThanC",
-    "Kernel32Case::ColonInName",
     "Kernel32Case::NameEndsWithDotOrSpace",
-    "Kernel32Case::DosDeviceName",
 ]
 verified = ["curdir.golden: set.dot, set.dot.now, set.full, set.full.now, set.drive, set.drive.now, set.sub, set.sub.now, sub.drive, sub.drive.now, sub.create, sub.fullpath, sub.fullpath.same, sub.fullpath.part, sub.up, sub.up.now, up.attr, up.attr.here, set.trailing, set.trailing.now, set.drive_sub, set.drive_sub.now, set.upper, set.upper.length, set.root, root.back, root.back.now, fail.missing, fail.path, fail.file, fail.empty, fail.bad, fail.now"]
 

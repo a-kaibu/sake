@@ -25,6 +25,7 @@ use std::collections::BTreeMap;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::handles::{Handle, Object};
 use crate::win::{Reply, state};
+use crate::win::error::WinError;
 use crate::win::ctx::Ctx;
 use crate::win::advapi32::Advapi32;
 use crate::end::End;
@@ -212,19 +213,34 @@ impl Registry {
 /// ゲストの 0 で終わる名前 (NULL は空)。
 ///
 /// # 契約
-/// - 拒む: 読めない、255 バイトを超える、ASCII でない名前なら `End`
-/// - 後: 名前 (NULL なら空)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-fn read_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> Result<String, End> {
+/// - 拒む: 読めない、ASCII でない名前なら `End`
+/// - 後: 名前 (NULL なら空)。255 バイトを超える名前は `None` — 実機は graceful に ERROR_INVALID_PARAMETER で
+///   失敗させる (membad プローブの regkey.len300 は 0x57。len255 は受け付けて照合する) ので、呼び出し側が返す
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態は変えない
+fn read_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, addr: u32) -> Result<Option<String>, End> {
     if addr == 0 {
-        return Ok(String::new());
+        return Ok(Some(String::new()));
     }
-    let bytes = abi::read_name(ctx.process(), ctx.env(), Va::new(addr), MAX_NAME, unsupported(api, Advapi32Case::NameOver255Bytes)).or_unsupported(api, Advapi32Case::UnreadableName)?;
+    let Some(bytes) = abi::read_c_string(ctx.process(), ctx.env(), Va::new(addr), MAX_NAME.saturating_add(1)).or_unsupported(api, Advapi32Case::UnreadableName)? else {
+        return Ok(None);
+    };
     match String::from_utf8(bytes) {
-        Ok(text) if text.is_ascii() => Ok(text),
+        Ok(text) if text.is_ascii() => Ok(Some(text)),
         Ok(_) | Err(_) => Err(unsupported(api, Advapi32Case::NonAsciiName)),
     }
+}
+
+/// 255 バイトを超える名前への答え: レジストリの関数は答え自体がエラーの番号なので、実機の 0x57 を返す
+/// (membad プローブの regkey.len300)。最後のエラーはレジストリの関数が変えない (guest/registry.golden)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 答えは ERROR_INVALID_PARAMETER。最後のエラーは変えない
+/// - 変える: なし
+/// - 失敗: 何も変えない
+fn name_too_long() -> Result<Reply, End> {
+    Ok(Reply::Return(WinError::INVALID_PARAMETER.0))
 }
 
 /// ゲストへ 32 ビットの値を書く (NULL なら書かない)。
@@ -278,7 +294,7 @@ fn resolve(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, handle: u32) -> Resul
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Key(id)) if ctx.dll().registry.node(id).is_some() => Ok(Some(id)),
         Some(Object::Key(_)) => Err(unsupported(api, Advapi32Case::DeletedKeyHandle)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Device | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(None),
     }
 }
 
@@ -398,7 +414,9 @@ fn reg_open_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, options, acces
     if access & 0x300 != 0 {
         return Err(unsupported(API, Advapi32Case::Wow64KeyView));
     }
-    let name = read_name(ctx, API, name)?;
+    let Some(name) = read_name(ctx, API, name)? else {
+        return name_too_long();
+    };
     if name.is_empty() && key >= PREDEFINED_FIRST {
         return Err(unsupported(API, Advapi32Case::PredefinedKeyEmptyName));
     }
@@ -450,7 +468,9 @@ fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, cl
     if reserved != 0 || options != 0 {
         return Err(unsupported(API, Advapi32Case::NonzeroReservedOrOptions));
     }
-    let class_name = read_name(ctx, API, class)?;
+    let Some(class_name) = read_name(ctx, API, class)? else {
+        return name_too_long();
+    };
     if !class_name.is_empty() {
         return Err(unsupported(API, Advapi32Case::ClassName));
     }
@@ -460,7 +480,9 @@ fn reg_create_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, cl
     if access & 0x300 != 0 {
         return Err(unsupported(API, Advapi32Case::Wow64KeyView));
     }
-    let name = read_name(ctx, API, name)?;
+    let Some(name) = read_name(ctx, API, name)? else {
+        return name_too_long();
+    };
     if name.is_empty() {
         return Err(unsupported(API, Advapi32Case::EmptyName));
     }
@@ -490,7 +512,7 @@ fn reg_close_key(ctx: &mut Ctx<'_, '_, Advapi32>, (key,): (u32,)) -> Result<Repl
             ctx.parts().1.handles.remove(Handle(key));
             Ok(Reply::Return(SUCCESS))
         }
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Device | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_)) | None => Ok(Reply::Return(INVALID_HANDLE)),
     }
 }
 
@@ -560,7 +582,9 @@ fn reg_query_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, k
     if data != 0 && size == 0 {
         return Err(unsupported(API, Advapi32Case::SizelessOut));
     }
-    let name = read_name(ctx, API, name)?;
+    let Some(name) = read_name(ctx, API, name)? else {
+        return name_too_long();
+    };
     let Some(id) = known_key(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
     let Some(value) = node.named(&name) else {
@@ -615,7 +639,9 @@ fn reg_set_value_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name, reserved, kin
     if reserved != 0 {
         return Err(unsupported(API, Advapi32Case::Reserved));
     }
-    let name = read_name(ctx, API, name)?;
+    let Some(name) = read_name(ctx, API, name)? else {
+        return name_too_long();
+    };
     let mut bytes = vec![0u8; usize::try_from(size).map_err(|_| state("値の長さ"))?];
     abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_fault()?.map_err(|_| unsupported(API, Advapi32Case::UnreadableArgs))?;
     let stored = stored_of(API, kind, bytes)?;
@@ -677,7 +703,9 @@ fn reg_enum_key_ex_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, index, name, len, re
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
 fn reg_delete_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegDeleteKeyA";
-    let name = read_name(ctx, API, name)?;
+    let Some(name) = read_name(ctx, API, name)? else {
+        return name_too_long();
+    };
     if name.is_empty() {
         return Err(unsupported(API, Advapi32Case::EmptyName));
     }
@@ -702,7 +730,9 @@ fn reg_delete_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) ->
 /// - 失敗: 変えうる ctx — 読むために書き換えられる形で借りる。ゲストの状態とレジストリは変えない
 fn reg_delete_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "RegDeleteValueA";
-    let name = read_name(ctx, API, name)?;
+    let Some(name) = read_name(ctx, API, name)? else {
+        return name_too_long();
+    };
     let Some(node) = known_node_mut(ctx, API, key)? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     let Some(index) = node.value_index(&name) else {
         return Ok(Reply::Return(FILE_NOT_FOUND));

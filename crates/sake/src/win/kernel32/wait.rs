@@ -44,7 +44,7 @@ fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (u3
         Some(Object::Event(object) | Object::Semaphore(object)) => object,
         Some(Object::Thread(id)) => ctx.core().records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?,
         Some(Object::Mutex(key)) => return crate::win::kernel32::mutex::wait(ctx, key, deadline),
-        Some(Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
+        Some(Object::File(_) | Object::Device | Object::ConsoleInput | Object::ConsoleOutput(_)) => {
             return Err(unsupported(API, Kernel32Case::WaitFileOrConsole));
         }
         Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
