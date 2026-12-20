@@ -4,6 +4,8 @@
  *
  * 回る回数と旗の組ごとに、戻り値・最後のエラー・初期化した構造の欄 (DebugInfo・LockCount・RecursionCount・
  * OwningThread・LockSemaphore・SpinCount) を書く。続けて入る・抜けるで欄がどう変わるかを書く。
+ * RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO (0x10000000) だけの旗は DebugInfo に ntdll の中の番地 (実行ごとに違う) を置くので、
+ * NO_DEBUG_INFO との組 (不正な引数) だけを書く。
  */
 #include "out.h"
 
@@ -27,7 +29,7 @@ IMPORT void WINAPI LeaveCriticalSection(CRITICAL_SECTION *cs);
 
 static const DWORD spins[] = {0u, 1u, 4000u, 0x00FFFFFFu, 0x01000000u, 0x80000FA0u, 0xFFFFFFFFu};
 static const DWORD flags_list[] = {
-    0u, 0x01000000u, 0x02000000u, 0x04000000u, 0x08000000u, 0x10000000u, 0x03000000u, 0x11000000u,
+    0u, 0x01000000u, 0x02000000u, 0x04000000u, 0x08000000u, 0x03000000u, 0x0A000000u, 0x0C000000u, 0x11000000u,
     0x00000001u, 0x00FFFFFFu, 0x20000000u, 0x40000000u, 0x80000000u,
 };
 

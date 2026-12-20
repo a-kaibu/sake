@@ -76,3 +76,28 @@ fn module_lookup_decisions() {
     let only: bool = kani::any();
     assert_eq!(unloaded(only) == Unloaded::Absent, only);
 }
+
+/// `C:\Windows\system32\` (区切りと大文字と小文字はどれでも) に区切りの無い 2 バイトの名前を足した形だけが真、名前に区切りが
+/// あるか前の部分の一文字が違えば偽。
+#[kani::proof]
+#[kani::unwind(24)]
+fn system32_file_names() {
+    let mut text = *b"C:\\Windows\\system32\\ab";
+    let name: [u8; 2] = kani::any();
+    text[20..].copy_from_slice(&name);
+    if kani::any() {
+        text[2] = b'/';
+        text[1] = b':';
+        text[3] = b'w';
+    }
+    let position: usize = kani::any();
+    kani::assume(position < 20);
+    let spoil: bool = kani::any();
+    let original = text[position];
+    if spoil {
+        text[position] = b'#';
+    }
+    let separated = name.iter().any(|byte| matches!(byte, b'\\' | b'/'));
+    let spoiled = spoil && original != b'#';
+    assert_eq!(super::paths::system32_shaped(&text), !(separated || spoiled));
+}

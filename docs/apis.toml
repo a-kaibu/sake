@@ -3979,7 +3979,7 @@ verified = ["keyboard.golden: load.us, load.activate"]
 module = "kernel32"
 name = "LoadLibraryA"
 contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0 にする)、どれでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない。"
-unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadCountOverflow"]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::ServedDllByFullName", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadCountOverflow"]
 verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load"]
 
 [[api]]
@@ -3993,6 +3993,7 @@ unsupported = [
     "Kernel32Case::NameOver260Bytes",
     "Kernel32Case::NonAsciiName",
     "Kernel32Case::NameWithPath",
+    "Kernel32Case::ServedDllByFullName",
     "Kernel32Case::LoadBesideExeLater",
     "Kernel32Case::LoadCountOverflow",
     "Kernel32Case::NameOverMaxPath",
@@ -4557,7 +4558,7 @@ verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
 [[api]]
 module = "user32"
 name = "RegisterClassA"
-contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC。"
+contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW (バイトの境に揃える様式はウィンドウの長方形を変えない)。"
 unsupported = [
     "User32Case::OtherClassStyle",
     "User32Case::ClassExtraBytes",
@@ -7207,6 +7208,13 @@ name = "InitializeCriticalSectionAndSpinCount"
 contract = "InitializeCriticalSection と同じ形に初めて TRUE を返す。SpinCount の欄は回数の下位 24 ビット、それが 0 なら既定の 0x020007D0 (上位 8 ビットの印は捨てる)。最後のエラーは変えない。"
 unsupported = []
 verified = ["spincount.golden: spin.0x00000000, spin.0x00000001, spin.0x00ffffff, spin.0x01000000, spin.0x02000fa0, spin.0x80000fa0, spin.0xffffffff"]
+
+[[api]]
+module = "kernel32"
+name = "InitializeCriticalSectionEx"
+contract = "回る回数の上の 8 ビットか旗のビット 29-31 が立つか、NO_DEBUG_INFO と FORCE_DEBUG_INFO の組なら構造に書かずに FALSE と ERROR_INVALID_PARAMETER。STATIC_INIT なら構造に書かずに TRUE。他は InitializeCriticalSection と同じ欄を書いて TRUE で、SpinCount は DYNAMIC_SPIN か回る回数 0 なら 0x020007D0、そうでなければ回る回数に、旗の NO_DEBUG_INFO と RESOURCE_TYPE のビットを足したもの。旗の下の 24 ビットは使わない。最後のエラーは失敗のときだけ変える。"
+unsupported = ["Kernel32Case::ForcedDebugInfo", "Kernel32Case::ReinitializeCriticalSection"]
+verified = ["critsecex.golden: spin.0x00000000.flags.0x00000000, spin.0x01000000.flags.0x00000000, spin.0x00000000.flags.0x01000000, spin.0x00000fa0.flags.0x02000000, spin.0x00000000.flags.0x04000000, spin.0x00000fa0.flags.0x08000000, spin.0x00000000.flags.0x11000000, spin.0x00000fa0.flags.0x00ffffff, spin.0x00000000.flags.0x20000000"]
 
 [[api]]
 module = "kernel32"

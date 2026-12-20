@@ -160,7 +160,7 @@ cases! {
         OtherClassForm = "登録済みの通常の W クラスでない照会",
         OtherClassIndex = "GCL_HICON の他の番号",
         OtherClassQuery = "実行ファイルの明示か文字列のクラス名でない照会",
-        OtherClassStyle = "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC 以外の様式",
+        OtherClassStyle = "CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW 以外の様式",
         OtherGetIcon = "ICON_SMALL・ICON_BIG・ICON_SMALL2 の他の WM_GETICON",
         OtherImageType = "IMAGE_BITMAP・IMAGE_ICON・IMAGE_CURSOR 以外の種類",
         OtherInputType = "INPUT_HARDWARE と知らない種類の INPUT",

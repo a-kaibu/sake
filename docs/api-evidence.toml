@@ -605,3 +605,21 @@ apis = ["kernel32!FlushInstructionCache"]
 clauses = []
 kani = "flush_instruction_cache_true"
 domain = "FlushInstructionCache の答え (どの引数でも TRUE)"
+
+[[check]]
+apis = ["kernel32!InitializeCriticalSectionEx"]
+clauses = []
+kani = "critical_section_ex_rules"
+domain = "InitializeCriticalSectionEx の回る回数と旗の決め方"
+
+[[check]]
+apis = ["kernel32!LoadLibraryA", "kernel32!LoadLibraryExA"]
+clauses = []
+kani = "system32_file_names"
+domain = "LoadLibraryA の完全な名前の system32 の判定"
+
+[[check]]
+apis = ["kernel32!EnumCalendarInfoA"]
+clauses = []
+kani = "calendar_text_ascii"
+domain = "1252 の暦の文字列の終わりの 0"

@@ -108,3 +108,35 @@ pub(in crate::win) const fn path_source(image: bool, table: TablePath<'_>) -> Pa
         (false, TablePath::NotTable) => PathSource::Missing,
     }
 }
+
+/// `C:\Windows\system32\` の長さ。
+const SYSTEM32_PREFIX: usize = 20;
+
+/// `C:\Windows\system32\<名前>` の形 (区切りは `\` か `/`、大文字と小文字を区別しない) の名前の、最後の部分。
+///
+/// # 契約
+/// - 拒む: その形でなければ `None`
+/// - 後: [`system32_shaped`] が真なら前の 20 バイトを除いた残り @test(system32_names_split_like_the_trial)
+///
+/// 篩型で絞らない: 名前はどの長さでも (分けるだけ)
+#[flux_rs::sig(fn(&str) -> Option<&str>)]
+pub(super) fn system32_file(text: &str) -> Option<&str> {
+    if system32_shaped(text.as_bytes()) { text.get(SYSTEM32_PREFIX..) } else { None }
+}
+
+/// 名前のバイトが `C:\Windows\system32\<区切りの無い空でない名前>` の形か。
+///
+/// # 契約
+/// - 後: 区切りで分けた部分が `C:`・`Windows`・`system32` (大文字と小文字を区別しない) と空でない一つの名前なら真 @test(system32_names_split_like_the_trial) @kani(system32_file_names)
+///
+/// 篩型で絞らない: 名前はどの長さでも (形を見るだけ)
+#[flux_rs::sig(fn(&[u8]) -> bool)]
+pub(super) fn system32_shaped(bytes: &[u8]) -> bool {
+    const PREFIX: &[u8; SYSTEM32_PREFIX] = b"c:\\windows\\system32\\";
+    let (Some(head), Some(file)) = (bytes.get(..SYSTEM32_PREFIX), bytes.get(SYSTEM32_PREFIX..)) else { return false };
+    let fixed = head.iter().zip(PREFIX).all(|(got, wanted)| match wanted {
+        b'\\' => matches!(got, b'\\' | b'/'),
+        _ => got.eq_ignore_ascii_case(wanted),
+    });
+    fixed && !file.is_empty() && !file.iter().any(|byte| matches!(byte, b'\\' | b'/'))
+}

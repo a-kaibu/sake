@@ -232,8 +232,8 @@ fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> R
 /// DLL を読み込み、そのハンドルを返す。
 ///
 /// # 契約
-/// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 拒む: NULL とパスを含む名前 (`C:\Windows\system32\` の下の表に無い DLL を除く)、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
+/// - 後: `C:\Windows\system32\` の下の表に無い DLL は NULL と ERROR_MOD_NOT_FOUND。読み込んだゲストの DLL と実行ファイルはその基底、表の DLL は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -503,7 +503,15 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result
         Err(reply) => return Ok(reply),
     };
     if text.contains(['\\', '/']) {
-        return Err(unsupported(api, Kernel32Case::NameWithPath));
+        // システムのディレクトリの DLL を完全な名前で読み込む体験版がある (C:\Windows\system32\usp10.dll)。sake の
+        // システムのディレクトリには表の DLL しか無いので、表に無い DLL は名前だけのときと同じく見つからない。
+        let Some(file) = system32_file(&text) else {
+            return Err(unsupported(api, Kernel32Case::NameWithPath));
+        };
+        if served(module_stem(&compared(file))) {
+            return Err(unsupported(api, Kernel32Case::ServedDllByFullName));
+        }
+        return ctx.fail(WinError::MOD_NOT_FOUND, 0);
     }
     let wanted = compared(&text);
     if let Some(base) = guest_module(ctx, api, &wanted)? {
@@ -732,7 +740,7 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
 
 mod paths;
 pub(in crate::win) use paths::{PathSource, TablePath, path_source};
-use paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
+use paths::{APISET_PATHS, KEPT, RESIDENT, named_path, system32_file};
 
 #[cfg(kani)]
 mod proofs;
@@ -746,6 +754,19 @@ mod tests {
     /// ERROR_FILE_NOT_FOUND) と user32 (LOAD_LIBRARY_SEARCH_SYSTEM32 だけ ERROR_SXS_KEY_NOT_FOUND) だけ (guest/loadexw.golden)。
     /// 名前で読み込むと、Windows は渡した綴りのまま System32 の下のパスを覚え、拡張子が無ければ ".DLL" を足す
     /// (guest/loadexw.golden の user32 → user32.DLL)。
+    /// 体験版の `C:\Windows\system32\usp10.dll` は名前だけを取り出し、他の形 (別のディレクトリ、深い道、空の名前、
+    /// 別のドライブ) は取り出さない。
+    #[test]
+    fn system32_names_split_like_the_trial() {
+        assert_eq!(super::system32_file(r"C:\Windows\system32\usp10.dll"), Some("usp10.dll"));
+        assert_eq!(super::system32_file("c:/WINDOWS/System32/usp10.dll"), Some("usp10.dll"));
+        assert_eq!(super::system32_file(r"C:\Windows\usp10.dll"), None);
+        assert_eq!(super::system32_file(r"C:\Windows\system32\sub\usp10.dll"), None);
+        assert_eq!(super::system32_file(r"C:\Windows\system32\"), None);
+        assert_eq!(super::system32_file(r"D:\Windows\system32\usp10.dll"), None);
+        assert_eq!(super::system32_file("usp10.dll"), None);
+    }
+
     #[test]
     fn the_loaded_paths_keep_the_measured_spelling() {
         assert_eq!(super::named_path("user32"), r"C:\Windows\System32\user32.DLL");

@@ -64,6 +64,11 @@ fn calendar_text_encoding() {
         Some(byte) => assert!(byte == b'?' && ('\u{4E00}'..='\u{9FFF}').contains(&c)),
         None => assert!(!c.is_ascii() && !('\u{4E00}'..='\u{9FFF}').contains(&c)),
     }
+}
+
+/// 1252 の ASCII 一文字の文字列はそのバイトと 0。
+#[kani::proof]
+fn calendar_text_ascii() {
     let ascii: u8 = kani::any();
     kani::assume(ascii.is_ascii() && ascii != 0);
     let text = [ascii];

@@ -33,6 +33,7 @@ sake win::gdi32::wide::tests::width5_square_miter_has_the_measured_outer_points
 sake win::gdi32::wide::tests::zero_length_round_pen_is_pulled_in_on_a_pixel
 sake win::kernel32::affinity::tests::processors_are_the_measured_mask
 sake win::kernel32::dostime::tests::the_round_trip_lands_on_the_next_even_second
+sake win::kernel32::dynamic::tests::system32_names_split_like_the_trial
 sake win::kernel32::dynamic::tests::the_loaded_paths_keep_the_measured_spelling
 sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_errors
 sake win::kernel32::library::tests::address_reply_only_claims_the_observed_contract
@@ -886,12 +887,16 @@ sake::guests loadex::any_working_host_matches_windows
 sake::guests loadex::the_default_host_matches_windows
 sake::guests loadexw::any_working_host_matches_windows
 sake::guests loadexw::the_default_host_matches_windows
+sake::guests loadfull::any_working_host_matches_windows
+sake::guests loadfull::the_default_host_matches_windows
 sake::guests loadstr::any_working_host_matches_windows
 sake::guests loadstr::the_default_host_matches_windows
 sake::guests loadstrw::any_working_host_matches_windows
 sake::guests loadstrw::the_default_host_matches_windows
 sake::guests locale::any_working_host_matches_windows
 sake::guests locale::the_default_host_matches_windows
+sake::guests locales::any_working_host_matches_windows
+sake::guests locales::the_default_host_matches_windows
 sake::guests locks::any_working_host_matches_windows
 sake::guests locks::the_default_host_matches_windows
 sake::guests lstr::any_working_host_matches_windows

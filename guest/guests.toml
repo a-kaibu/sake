@@ -1485,6 +1485,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "locales"
+about = "地域の列挙 (EnumSystemLocalesA) と列挙した地域の GetLocaleInfoA を確かめるゲスト (`guest/locales.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadfull"
+about = "システムのディレクトリの DLL を完全な名前で読み込む (LoadLibraryA) を確かめるゲスト (`guest/loadfull.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true

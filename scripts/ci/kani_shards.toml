@@ -47,6 +47,7 @@ proofs = [
     "sake:gdi_screen_bits_spare",
     "sake:findwin_title_fold",
     "sake:flush_instruction_cache_true",
+    "sake:system32_file_names",
   ],
   [
     "sake:user_metric_wide_history_scope",
@@ -103,5 +104,7 @@ proofs = [
     "sake:calendar_text_encoding",
     "sake:packed_rle_rules",
     "guest-crt:kernelbase_peek_message",
+    "sake:critical_section_ex_rules",
+    "sake:calendar_text_ascii",
   ],
 ]

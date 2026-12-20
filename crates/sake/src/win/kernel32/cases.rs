@@ -117,6 +117,8 @@ cases! {
         NullBuffer = "NULL の入れ物",
         NullBufferAnySize = "大きさを問わない 0 の入れ物",
         NullBufferNonzeroSize = "NULL の入れ物と 0 でない大きさ",
+        ForcedDebugInfo = "InitializeCriticalSectionEx の RTL_CRITICAL_SECTION_FLAG_FORCE_DEBUG_INFO",
+        ServedDllByFullName = "完全な名前で読み込む表の DLL",
         TempPathEmptyValue = "GetTempPathA が読む空の環境変数",
         TempPathInvalidName = "GetTempPathA が読む、完全な名前にできない環境変数",
         NullName = "NULL の名前",

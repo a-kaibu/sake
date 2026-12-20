@@ -11,7 +11,8 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, WaitMode, WaitOutcome, WaitStart};
 
-use crate::win::api::{Api, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::error::WinError;
 use crate::win::{Pending, Reply, access_violation, state};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
@@ -19,9 +20,10 @@ use crate::win::ctx::{Ctx, FromArg};
 use crate::win::kernel32::Kernel32;
 
 /// クリティカルセクションの関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "InitializeCriticalSection", initialize_critical_section),
     api!(Kernel32, "InitializeCriticalSectionAndSpinCount", initialize_critical_section_and_spin_count),
+    api!(Kernel32, "InitializeCriticalSectionEx", initialize_critical_section_ex),
     api!(Kernel32, "DeleteCriticalSection", delete_critical_section),
 ];
 
@@ -62,6 +64,51 @@ const SPIN_BITS: u32 = 0x00FF_FFFF;
 const fn given_spin(spin: u32) -> u32 {
     let given = spin & SPIN_BITS;
     if given == 0 { DEFAULT_SPIN } else { given }
+}
+
+/// InitializeCriticalSectionEx の旗 (CRITICAL_SECTION_NO_DEBUG_INFO と RTL_CRITICAL_SECTION_FLAG_*)。
+const NO_DEBUG_INFO_FLAG: u32 = 0x0100_0000;
+const DYNAMIC_SPIN: u32 = 0x0200_0000;
+const STATIC_INIT: u32 = 0x0400_0000;
+const RESOURCE_TYPE: u32 = 0x0800_0000;
+const FORCE_DEBUG_INFO: u32 = 0x1000_0000;
+/// 断る旗のビットと、断る回数のビット (guest/critsecex.golden)。
+const REFUSED_FLAGS: u32 = 0xE000_0000;
+const REFUSED_SPIN: u32 = 0xFF00_0000;
+
+/// InitializeCriticalSectionEx の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ExInit {
+    /// FALSE と ERROR_INVALID_PARAMETER (構造に書かない)。
+    Invalid,
+    /// 構造に書かずに TRUE。
+    Static,
+    /// DebugInfo に ntdll の記録を置く (測っていない置き場所)。
+    ForcedDebugInfo,
+    /// この SpinCount で他の欄を InitializeCriticalSection と同じく書いて TRUE。
+    Fields(u32),
+}
+
+/// 回る回数 `spin` と旗 `flags` の InitializeCriticalSectionEx の答え。
+///
+/// # 契約
+/// - 後: 回る回数の上の 8 ビットか旗のビット 29-31 が立つか、NO_DEBUG_INFO と FORCE_DEBUG_INFO の組なら `Invalid`。他で STATIC_INIT なら `Static`、FORCE_DEBUG_INFO なら `ForcedDebugInfo`。他は DYNAMIC_SPIN か回る回数 0 なら既定の印と回数、そうでなければ回る回数に、NO_DEBUG_INFO と RESOURCE_TYPE の旗のビットを足した `Fields`。旗の下の 24 ビットは使わない (guest/critsecex.golden) @test(sake::guests critsecex::the_default_host_matches_windows) @kani(critical_section_ex_rules)
+///
+/// 篩型で絞らない: 回る回数と旗はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(u32, u32) -> ExInit)]
+const fn ex_request(spin: u32, flags: u32) -> ExInit {
+    let both_debug = NO_DEBUG_INFO_FLAG | FORCE_DEBUG_INFO;
+    if spin & REFUSED_SPIN != 0 || flags & REFUSED_FLAGS != 0 || flags & both_debug == both_debug {
+        return ExInit::Invalid;
+    }
+    if flags & STATIC_INIT != 0 {
+        return ExInit::Static;
+    }
+    if flags & FORCE_DEBUG_INFO != 0 {
+        return ExInit::ForcedDebugInfo;
+    }
+    let count = if flags & DYNAMIC_SPIN != 0 || spin == 0 { DEFAULT_SPIN } else { spin };
+    ExInit::Fields(count | (flags & (NO_DEBUG_INFO_FLAG | RESOURCE_TYPE)))
 }
 
 /// 一つのクリティカルセクションの、互換層が持つ部分。
@@ -126,6 +173,25 @@ fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -
 /// - 順序: ゲストの欄を書いてから状態を作る
 fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin): (Va, Spin)) -> Result<Reply, End> {
     Ok(initialize(ctx, "InitializeCriticalSectionAndSpinCount", cs, spin)?.unwrap_or(Reply::Return(TRUE)))
+}
+
+/// # 契約
+/// - 拒む: FORCE_DEBUG_INFO の旗は `Unsupported`。他は InitializeCriticalSectionAndSpinCount の拒むもの
+/// - 後: `ex_request` が `Invalid` なら構造に書かずに FALSE と ERROR_INVALID_PARAMETER、`Static` なら構造に書かずに TRUE、`Fields` なら InitializeCriticalSection と同じ欄でその SpinCount を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests critsecex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
+/// - 順序: ゲストの欄を書いてから状態を作る
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, u32, u32)) -> Result<Reply, End>)]
+fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, flags): (Va, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "InitializeCriticalSectionEx";
+    match ex_request(spin, flags) {
+        ExInit::Invalid => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
+        ExInit::Static => Ok(Reply::Return(TRUE)),
+        ExInit::ForcedDebugInfo => Err(unsupported(API, Kernel32Case::ForcedDebugInfo)),
+        ExInit::Fields(count) => Ok(initialize(ctx, API, cs, Spin(count))?.unwrap_or(Reply::Return(TRUE))),
+    }
 }
 
 /// 欄を初期化して状態を作る (二つの初期化の共通)。

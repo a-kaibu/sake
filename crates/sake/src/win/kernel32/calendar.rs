@@ -232,7 +232,7 @@ fn reads_eras(query: &Query) -> bool {
 ///
 /// # 契約
 /// - 拒む: 932 に無い文字、1252 で ASCII でも CJK 統合漢字でもない文字は `None`
-/// - 後: 932 は WideCharToMultiByte(932) と同じバイト、1252 は ASCII のままで CJK 統合漢字 (U+4E00..=U+9FFF) は `?` (英語版 Windows で測った和暦の文字列) @kani(calendar_text_encoding)
+/// - 後: 932 は WideCharToMultiByte(932) と同じバイト、1252 は ASCII のままで CJK 統合漢字 (U+4E00..=U+9FFF) は `?` (英語版 Windows で測った和暦の文字列) @kani(calendar_text_ascii)
 ///
 /// 篩型で絞らない: 文字列はどの長さでも (一文字ずつ変えるだけ)
 #[flux_rs::spec(fn(&str, CodePage) -> Option<Vec<u8>>)]
