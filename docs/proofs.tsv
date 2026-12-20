@@ -117,3 +117,10 @@ locale_info_requests	11	GetLocaleInfoEx の種類の問いは表の種類・数�
 gdi_display_transitions	1	表示の装置の DC の三つの段階の全て
 gdi_display_driver_name	9	7 バイトの全ての名前
 valid_code_page_table	40	u32 の全てのコードページの番号
+ole32_malloc_answers	1	全ての番地とブロックかどうか
+create_file_hint_flags	1	u32 の全ての旗
+locale_id_names	1	u32 の全ての地域の番号
+user_ansi_class_ex_words	1	全ての 12 語
+user_popup_default_placement	5	全ての位置と大きさの 4 語
+valid_locale_table	16	u32 の全ての地域の番号と旗
+locale_default_lookup	1	表の行の有無と全ての欄と旗

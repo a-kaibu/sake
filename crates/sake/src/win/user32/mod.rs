@@ -231,6 +231,8 @@ pub struct Class {
     pub window_extra: u32,
     /// クラスのアイコン (hIcon)。
     pub icon: u32,
+    /// RegisterClassExA で渡した小さいアイコン (hIconSm)。WNDCLASSA の登録と W の登録では 0。
+    pub icon_small: u32,
     /// SetClassLongA (GCL_HICON) でアイコンを替えたか (実機の GetClassInfoA はその後に別のハンドルを書く)。
     pub icon_replaced: bool,
     /// 背景のブラシ。

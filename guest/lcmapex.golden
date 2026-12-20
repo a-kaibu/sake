@@ -11,6 +11,10 @@ ex.EN-us.lower=0x00000000
 ex.EN-us.upper=0x00000000
 ex.null.lower=0x00000000
 ex.null.upper=0x00000000
+ex.ja.lower=0x00000000
+ex.ja.upper=0x00000000
+ex.en.lower=0x00000000
+ex.en.upper=0x00000000
 call.size=0x00000002 error=0x000004d2
 call.size_minus1=0x00000003 error=0x000004d2
 call.minus1=0x00000003 error=0x000004d2

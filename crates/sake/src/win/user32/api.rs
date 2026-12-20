@@ -4,7 +4,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
-use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_w, require_ansi};
+use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, register_class_ex_w, require_ansi};
 use super::defproc::def_window_proc_a;
 use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
@@ -20,8 +20,9 @@ use crate::win::{Env, Reply, Windows, state};
 use kome::{ProcessId, ThreadId};
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 39] = [
+pub static APIS: [Api; 40] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "RegisterClassExA", register_class_ex_a),
     api!(User32, "UnregisterClassA", unregister_class_a),
     api!(User32, "GetClassInfoA", get_class_info_a),
     api!(User32, "CreateWindowExA", create_window_ex_a, crate::win::api::FirstUse::CALLED),

@@ -698,7 +698,9 @@ const CW_USEDEFAULT: u32 = 0x8000_0000;
 const DEFAULT_POSITION: (i32, i32) = (26, 26);
 /// 重なるウィンドウの作れる様式 (題名の欄・システムメニュー・最小化のボタン・描画だけに効く様式)。
 /// 題名の欄・システムメニュー・最小化のボタンのあるポップアップの、WS_POPUP と WS_CLIPCHILDREN の他の様式。
-const CAPTIONED_POPUP: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPSIBLINGS;
+const CAPTIONED_POPUP: u32 = CAPTIONED_POPUP_BODY | WS_CLIPSIBLINGS;
+/// 題名の欄・システムメニュー・最小化のボタン (ポップアップの WS_CLIPSIBLINGS を除いた様式)。
+const CAPTIONED_POPUP_BODY: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
 /// CreateWindowExA が決める様式と長方形。
@@ -717,8 +719,8 @@ pub struct Placement {
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ (枠の無いものと、WS_CLIPSIBLINGS と題名の欄・システムメニュー・最小化のボタンのあるもの) と、題名の欄のある隠れた重なるウィンドウ以外の様式、拡張の様式、ポップアップの CW_USEDEFAULT、位置の片方だけか大きさの CW_USEDEFAULT は `End`
-/// - 後: ポップアップは様式も長方形もそのままで、題名の欄があれば WS_EX_WINDOWEDGE を足す。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を決まった位置にする @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 隠れたポップアップ (枠の無いものと、題名の欄・システムメニュー・最小化のボタンのあるもの) と、題名の欄のある隠れた重なるウィンドウ以外の様式、拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
+/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、題名の欄があれば WS_EX_WINDOWEDGE を足す。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を決まった位置にする @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -728,11 +730,11 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
     if ex_style != 0 {
         return Err(unsupported(API, User32Case::ExtendedStyle));
     }
-    if [cx, cy].contains(&CW_USEDEFAULT) {
-        return Err(unsupported(API, User32Case::DefaultSize));
-    }
     let overlapped = style & WS_POPUP == 0;
-    let (style, ex_style, (left, top)) = if overlapped {
+    let (style, ex_style, (left, top), (cx, cy)) = if overlapped {
+        if [cx, cy].contains(&CW_USEDEFAULT) {
+            return Err(unsupported(API, User32Case::DefaultSize));
+        }
         if style & !OVERLAPPED_STYLES != 0 || style & WS_CAPTION != WS_CAPTION {
             return Err(unsupported(API, User32Case::OtherOverlappedStyle));
         }
@@ -741,22 +743,41 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
             (false, false) => (x.cast_signed(), y.cast_signed()),
             (true, false) | (false, true) => return Err(unsupported(API, User32Case::DefaultOnlyOneCoordinate)),
         };
-        (style | WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE, origin)
+        (style | WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE, origin, (cx, cy))
     } else {
-        // 実機で測った二つ: 枠の無いポップアップと、Delphi の TApplication の題名の欄・システムメニュー・最小化のボタンの
-        // あるポップアップ (WS_CLIPSIBLINGS 付き。様式はそのままで WS_EX_WINDOWEDGE を足す、guest/delphiapp.golden)。
-        let ex_style = match style & !(WS_POPUP | WS_CLIPCHILDREN) {
-            0 | WS_CLIPSIBLINGS => 0,
-            CAPTIONED_POPUP => WS_EX_WINDOWEDGE,
+        // 実機で測った様式: 枠の無いポップアップと、題名の欄・システムメニュー・最小化のボタンのあるポップアップ (Delphi の
+        // TApplication の WS_CLIPSIBLINGS 付きと、guest/popdefault.golden の WS_CLIPSIBLINGS 無し)。どちらも WS_CLIPSIBLINGS を
+        // 足し (guest/popdefault.golden の style)、題名の欄があれば WS_EX_WINDOWEDGE を足す (guest/delphiapp.golden)。
+        let ex_style = match style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) {
+            0 => 0,
+            CAPTIONED_POPUP_BODY => WS_EX_WINDOWEDGE,
             _ => return Err(unsupported(API, User32Case::OtherThanHiddenPopup)),
         };
-        if [x, y].contains(&CW_USEDEFAULT) {
-            return Err(unsupported(API, User32Case::PopupDefaultPosition));
-        }
-        (style, ex_style, (x.cast_signed(), y.cast_signed()))
+        let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(API, User32Case::PopupDefaultPosition))?;
+        (style | WS_CLIPSIBLINGS, ex_style, origin, size)
     };
     let rect = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
     Ok(Placement { style, ex_style, rect, overlapped })
+}
+
+/// ポップアップの位置と大きさ `[x, y, cx, cy]` の、CW_USEDEFAULT を除いた左上と大きさ。
+///
+/// # 契約
+/// - 拒む: CW_USEDEFAULT が四つの全てでも、どれでもないのでもなければ (Windows で測っていない) `None`
+/// - 後: 四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 (guest/popdefault.golden の window)。どれでもなければ渡した値 @test(sake::guests popdefault::the_default_host_matches_windows) @kani(user_popup_default_placement)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn([u32; 4]) -> Option<((i32, i32), (u32, u32))>)]
+#[must_use]
+pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
+    let defaults = given.iter().filter(|value| **value == CW_USEDEFAULT).count();
+    let [x, y, cx, cy] = given;
+    match defaults {
+        0 => Some(((x.cast_signed(), y.cast_signed()), (cx, cy))),
+        4 => Some(((0, 0), (0, 0))),
+        _ => None,
+    }
 }
 
 /// 題名の欄・システムメニュー・最小化のボタンのあるポップアップ (実機で測った Delphi の TApplication の様式) か。

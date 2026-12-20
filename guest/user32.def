@@ -1,6 +1,7 @@
 LIBRARY user32.dll
 EXPORTS
 RegisterClassA@4
+RegisterClassExA@4
 RegisterClassExW@4
 UnregisterClassA@8
 CreateWindowExA@48

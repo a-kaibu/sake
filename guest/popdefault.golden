@@ -1,1 +1,26 @@
 popdefault: start
+captioned.msg=0x00000081
+captioned.msg=0x00000083
+captioned.msg=0x00000001
+captioned.msg=0x00000005
+captioned.msg=0x00000003
+captioned.made=0x00000001
+captioned.window=0x00000000,0x00000000,0x00000000,0x00000000
+captioned.client=0x00000000,0x00000000,0x00000000,0x00000000
+captioned.style=0x86ca0000 ex_style=0x00000100
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+plain.msg=0x00000081
+plain.msg=0x00000083
+plain.msg=0x00000001
+plain.msg=0x00000005
+plain.msg=0x00000003
+plain.made=0x00000001
+plain.window=0x00000000,0x00000000,0x00000000,0x00000000
+plain.client=0x00000000,0x00000000,0x00000000,0x00000000
+plain.style=0x84000000 ex_style=0x00000000
+destroy.msg=0x00000090
+destroy.msg=0x00000002
+destroy.msg=0x00000082
+popdefault: exit

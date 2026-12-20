@@ -1,4 +1,4 @@
-//! 地域の名前の関数 (kernel32 の `GetUserDefaultLocaleName`・`EnumSystemLocalesEx`・`GetLocaleInfoEx`)。
+//! 地域の名前の関数 (kernel32 の `GetUserDefaultLocaleName`・`EnumSystemLocalesEx`・`GetLocaleInfoEx`・`GetLocaleInfoW`)。
 //!
 //! 利用者の既定の地域は実行の設定の一つの地域 (932 は日本語 (日本)、1252 は英語 (米国)) で、その名前は ja-JP か en-US。
 //! Windows 実機で測った規則 (guest/lcdump.golden の user_name.*): 収まれば終わりの 0 を含む単位の数を返し、最後のエラーは
@@ -13,6 +13,9 @@
 //! を返し、足りない入れ物は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。LOCALE_RETURN_NUMBER の
 //! LOCALE_IDEFAULTANSICODEPAGE は 32 ビットの値を 2 単位で書いて 2。知らない種類 (0x9999) は 0 と ERROR_INVALID_FLAGS。
 //! 成功は最後のエラーを変えない。
+//!
+//! 既定の地域 (ja-JP・en-US) は、種類 0x1..0x7F・0x1000..0x1014 の全てを guest/localedef.golden の表で答える (文字列と
+//! LOCALE_RETURN_NUMBER の数。無い組は ERROR_INVALID_FLAGS)。
 
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -28,14 +31,15 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 地域の名前の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "GetUserDefaultLocaleName", get_user_default_locale_name),
     api!(Kernel32, "EnumSystemLocalesEx", enum_system_locales_ex),
     api!(Kernel32, "GetLocaleInfoEx", get_locale_info_ex),
+    api!(Kernel32, "GetLocaleInfoW", get_locale_info_w),
 ];
 
 mod table;
-use table::{Kind, NAMED};
+use table::{DEFAULTS, Kind, NAMED};
 
 /// 表の値の GetLocaleInfoEx の種類 (LOCALE_SENGLISHLANGUAGENAME・LOCALE_SENGLISHCOUNTRYNAME・LOCALE_SABBREVLANGNAME・
 /// LOCALE_SABBREVCTRYNAME・LOCALE_IDEFAULTANSICODEPAGE・LOCALE_IDEFAULTCODEPAGE・LOCALE_SNAME・LOCALE_SISO639LANGNAME・
@@ -177,6 +181,62 @@ fn request_of(lctype: u32) -> Request {
     }
 }
 
+/// LOCALE_RETURN_NUMBER の 32 ビットの数を書く 2 単位 (小さい端から)。
+///
+/// # 契約
+/// - 後: 下位 16 ビット、上位 16 ビットの順の 2 単位 @test(sake::guests localedef::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数はどの値でも (並べるだけ)
+#[flux_rs::sig(fn(u32) -> Vec<u16>)]
+fn number_units(value: u32) -> Vec<u16> {
+    let [a, b, c, d] = value.to_le_bytes();
+    vec![u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d])]
+}
+
+/// 既定の地域の表 (guest/localedef.golden) の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Defaulted {
+    /// 文字列の値。
+    Text(&'static str),
+    /// LOCALE_RETURN_NUMBER の数。
+    Number(u32),
+    /// 実機で ERROR_INVALID_FLAGS と測った組。
+    Bad,
+    /// 測っていない地域か種類か旗。
+    Unmeasured,
+}
+
+/// 地域 `name` と種類 `lctype` の、既定の地域の表の答え。
+///
+/// # 契約
+/// - 後: 表の地域 (ja-JP・en-US) と、LOCALE_RETURN_NUMBER の他の旗の無い表の種類なら、その値か数 (無ければ `Bad`)。他は `Unmeasured` @test(sake::guests localedef::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類はどの値でも (表と比べて分けるだけ)
+#[flux_rs::sig(fn(&str, u32) -> Defaulted)]
+fn defaulted(name: &str, lctype: u32) -> Defaulted {
+    let number = lctype & RETURN_NUMBER != 0;
+    let base = lctype & !RETURN_NUMBER;
+    answer_of(DEFAULTS.iter().find(|entry| entry.lctype == base && entry.name == name), number)
+}
+
+/// 表の行 `entry` (無ければ `None`) と LOCALE_RETURN_NUMBER の有無 `number` の答え。
+///
+/// # 契約
+/// - 後: 行が無ければ `Unmeasured`。数を問えば行の数 (無ければ `Bad`)、文字列を問えば行の文字列 (無ければ `Bad`) @test(sake::guests localedef::the_default_host_matches_windows) @kani(locale_default_lookup)
+///
+/// 篩型で絞らない: 行はどの値でも (欄を選ぶだけ)
+#[flux_rs::sig(fn(Option<&table::Defaulted>, bool) -> Defaulted)]
+const fn answer_of(entry: Option<&table::Defaulted>, number: bool) -> Defaulted {
+    let Some(entry) = entry else {
+        return Defaulted::Unmeasured;
+    };
+    match (number, entry.text, entry.number) {
+        (false, Some(text), _) => Defaulted::Text(text),
+        (true, _, Some(value)) => Defaulted::Number(value),
+        (false, None, _) | (true, _, None) => Defaulted::Bad,
+    }
+}
+
 /// GetLocaleInfoEx の名前 `name` (`None` は NULL) の表の地域。
 ///
 /// # 契約
@@ -214,21 +274,75 @@ fn get_locale_info_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, lctype, data, size
         }
     };
     let named = named_locale(text.as_deref(), ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocaleName))?;
+    locale_answer(ctx, API, named, (lctype, data, size))
+}
+
+/// `GetLocaleInfoW(LCID, 種類, 入れ物, 大きさ)`: 地域の番号の名前の GetLocaleInfoEx と同じ答え (guest/localedef.golden の
+/// wsame.*・wshort.*)。
+///
+/// # 契約
+/// - 拒む: 0x411・0x409・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT でない地域 (Windows で測っていない) と、GetLocaleInfoEx の拒むものは `Unsupported`。書けなければアクセス違反の返事
+/// - 後: 日本語 (日本) は ja-JP、英語 (米国) は en-US、既定は既定の地域の名前の GetLocaleInfoEx と同じ答え @test(sake::guests localedef::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn get_locale_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, lctype, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "GetLocaleInfoW";
+    let code_page = ctx.core().code_page;
+    let name = lcid_name(locale, code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocaleId))?;
+    let named = named_locale(Some(name), code_page).ok_or(crate::win::state("表に無い既定の地域"))?;
+    locale_answer(ctx, API, named, (lctype, data, size))
+}
+
+/// GetLocaleInfoW の地域の番号の、GetLocaleInfoEx の名前 (既定の二つはコードページの設定 `code_page` の既定の地域)。
+///
+/// # 契約
+/// - 拒む: 0x411・0x409・0x400・0x800 でなければ `None`
+/// - 後: 0x411 は ja-JP、0x409 は en-US、LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT は既定の地域の名前 @test(sake::guests localedef::the_default_host_matches_windows) @kani(locale_id_names)
+///
+/// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
+#[flux_rs::sig(fn(u32, CodePage) -> Option<&str>)]
+const fn lcid_name(locale: u32, code_page: CodePage) -> Option<&'static str> {
+    match locale {
+        0x411 => Some("ja-JP"),
+        0x409 => Some("en-US"),
+        0x400 | 0x800 => Some(default_locale_name(code_page)),
+        _ => None,
+    }
+}
+
+/// 地域 `named` の種類 `lctype` の値を、入れ物 `data` (大きさ `size` 単位) へ GetLocaleInfoEx の約束で書く。
+///
+/// # 契約
+/// - 拒む: 測っていない種類、負の大きさ、大きさ 0 で NULL でない入れ物は `Unsupported`。書けなければアクセス違反の返事
+/// - 後: 大きさ 0 なら要る単位の数。収まれば値を書いてその数。足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、誤った種類は 0 と ERROR_INVALID_FLAGS。成功は最後のエラーを変えない @test(sake::guests localesex::the_default_host_matches_windows) @test(sake::guests localedef::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの番地と長さはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &table::Named, (u32, u32, u32)) -> Result<Reply, End>)]
+fn locale_answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, named: &table::Named, (lctype, data, size): (u32, u32, u32)) -> Result<Reply, End> {
     let units: Vec<u16> = match request_of(lctype) {
         Request::Bad => return ctx.fail(WinError::INVALID_FLAGS, 0),
-        Request::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleInfoType)),
+        Request::Unmeasured => match defaulted(named.name, lctype) {
+            Defaulted::Text(text) => text.encode_utf16().chain(core::iter::once(0)).collect(),
+            Defaulted::Number(value) => number_units(value),
+            Defaulted::Bad => return ctx.fail(WinError::INVALID_FLAGS, 0),
+            Defaulted::Unmeasured => return Err(unsupported(api, Kernel32Case::UnmeasuredLocaleInfoType)),
+        },
         Request::Text(index) => named.values.get(index).ok_or(crate::win::state("表の値の番号"))?.encode_utf16().chain(core::iter::once(0)).collect(),
         Request::Number(index) => {
             let value: u32 = named.values.get(index).ok_or(crate::win::state("表の値の番号"))?.parse().map_err(|_| crate::win::state("表の数の値"))?;
-            let [a, b, c, d] = value.to_le_bytes();
-            vec![u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d])]
+            number_units(value)
         }
     };
     let count = u32::try_from(units.len()).map_err(|_| crate::win::state("値の長さ"))?;
-    let Ok(room) = usize::try_from(size.cast_signed()) else { return Err(unsupported(API, Kernel32Case::NegativeLocaleNameSize)) };
+    let Ok(room) = usize::try_from(size.cast_signed()) else { return Err(unsupported(api, Kernel32Case::NegativeLocaleNameSize)) };
     if room == 0 {
         if data != 0 {
-            return Err(unsupported(API, Kernel32Case::NullBufferAnySize));
+            return Err(unsupported(api, Kernel32Case::NullBufferAnySize));
         }
         return Ok(Reply::Return(count));
     }

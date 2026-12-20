@@ -10,6 +10,8 @@
  * - DisableThreadLibraryCalls: 実行ファイル・kernel32・NULL・モジュールでない値。
  * - InitializeSListHead: 8 バイトに揃った頭と 4 バイトずれた頭 (前後のバイトと最後のエラー)。
  * - IsValidCodePage: よく使われるコードページと無いコードページ。
+ * - hint.*: 作った 2 バイトのファイル ("MZ") を FILE_FLAG_SEQUENTIAL_SCAN (0x08000000)・FILE_FLAG_RANDOM_ACCESS (0x10000000)・
+ *   FILE_ATTRIBUTE_NORMAL と順に読む印を足した旗で開いた答え、最後のエラー、読んだ先頭の 2 バイト。
  * - IsValidLocale: よく使われる地域と無い地域の LCID_INSTALLED (1)・LCID_SUPPORTED (2)・0・3 の答えと最後のエラー。
  * - InitializeConditionVariable: 揃った変数と 1 バイトずれた変数。待つものの無い変数の WakeConditionVariable・
  *   WakeAllConditionVariable。現在のプロセスとスレッドの疑似ハンドルの CloseHandle。AreFileApisANSI の既定の答え。
@@ -296,6 +298,44 @@ static void locales(void) {
     }
 }
 
+/* 読み方の手掛かりの旗 (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS) で、作ったファイルを開く。 */
+static void hint_flags(void) {
+    static const DWORD FLAGS[3] = {0x08000000u, 0x10000000u, 0x08000080u};
+    static const char NAME[] = "sysmisc_hint.bin";
+    HANDLE made;
+    DWORD written = 0;
+    DWORD i;
+    made = CreateFileA(NAME, 0x40000000u, 0, NULL, 2, 0x80, NULL);
+    WriteFile(made, "MZ", 2, &written, NULL);
+    CloseHandle(made);
+    for (i = 0; i < 3; i++) {
+        HANDLE file;
+        unsigned char head[2] = {0, 0};
+        DWORD read = 0;
+        SetLastError(0x1234u);
+        file = CreateFileA(NAME, 0x80000000u, 3, NULL, 3, FLAGS[i], NULL);
+        put("hint.");
+        put_hex(FLAGS[i]);
+        put(".opened=");
+        put_hex(file != (HANDLE)0xFFFFFFFFu);
+        put(" error=");
+        put_hex(GetLastError());
+        put("\r\n");
+        if (file != (HANDLE)0xFFFFFFFFu) {
+            ReadFile(file, head, 2, &read, NULL);
+            put("hint.");
+            put_hex(FLAGS[i]);
+            put(".read=");
+            put_hex(read);
+            put(" head=");
+            put_hex((DWORD)head[0] | ((DWORD)head[1] << 8));
+            put("\r\n");
+            CloseHandle(file);
+        }
+    }
+    DeleteFileA(NAME);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sysmisc: start\r\n");
@@ -309,6 +349,7 @@ void entry(void) {
     condition_and_file_apis();
     code_pages();
     locales();
+    hint_flags();
     put("sysmisc: end\r\n");
     ExitProcess(42);
 }

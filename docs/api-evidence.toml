@@ -725,3 +725,45 @@ apis = ["kernel32!IsValidCodePage"]
 clauses = []
 kani = "valid_code_page_table"
 domain = "IsValidCodePage の全ての番号"
+
+[[check]]
+apis = ["ole32!IMalloc::DidAlloc"]
+clauses = []
+kani = "ole32_malloc_answers"
+domain = "DidAlloc の全ての番地"
+
+[[check]]
+apis = ["kernel32!CreateFileA", "kernel32!CreateFileW"]
+clauses = []
+kani = "create_file_hint_flags"
+domain = "CreateFile の全ての属性と旗"
+
+[[check]]
+apis = ["kernel32!GetLocaleInfoW"]
+clauses = []
+kani = "locale_id_names"
+domain = "GetLocaleInfoW の全ての地域の番号"
+
+[[check]]
+apis = ["user32!RegisterClassExA"]
+clauses = []
+kani = "user_ansi_class_ex_words"
+domain = "WNDCLASSEXA の全ての 12 語"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_popup_default_placement"
+domain = "ポップアップの全ての位置と大きさ"
+
+[[check]]
+apis = ["kernel32!IsValidLocale"]
+clauses = []
+kani = "valid_locale_table"
+domain = "IsValidLocale の全ての番号と旗"
+
+[[check]]
+apis = ["kernel32!GetLocaleInfoEx"]
+clauses = []
+kani = "locale_default_lookup"
+domain = "GetLocaleInfoEx の既定の地域の表の答え"

@@ -1,6 +1,9 @@
 //! ファイルを開く (kernel32 の `CreateFileA`・`CreateFileW`)。開いたファイルは [`crate::svc::files::Files`] の表と
 //! ハンドルに登録する (読み書きは [`crate::win::api`] の ReadFile・WriteFile)。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::Kernel32Case;
 use kome::Resource;
 
@@ -27,6 +30,9 @@ const FILE_SHARE_READ: u32 = 0x1;
 const FILE_SHARE_WRITE: u32 = 0x2;
 const FILE_SHARE_DELETE: u32 = 0x4;
 const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
+/// FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS: 読み方の手掛かりで、開き方と読み書きの答えを変えない
+/// (guest/sysmisc.golden の hint.*)。
+const ACCESS_HINTS: u32 = 0x0800_0000 | 0x1000_0000;
 const CREATE_NEW: u32 = 1;
 const CREATE_ALWAYS: u32 = 2;
 const OPEN_EXISTING: u32 = 3;
@@ -76,10 +82,22 @@ fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: [u32; 7]) -> Result<Repl
     create_file(ctx, "CreateFileW", Chars::Wide, args)
 }
 
+/// CreateFile の属性と旗 `flags` が、扱う FILE_ATTRIBUTE_NORMAL (か 0) と読み方の手掛かりだけか。
+///
+/// # 契約
+/// - 後: FILE_ATTRIBUTE_NORMAL・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS の他のビットが無ければ真 @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(create_file_hint_flags)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+const fn plain_attributes(flags: u32) -> bool {
+    flags & !(FILE_ATTRIBUTE_NORMAL | ACCESS_HINTS) == 0
+}
+
 /// A 版か W 版の CreateFile。
 ///
 /// # 契約
-/// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、FILE_ATTRIBUTE_NORMAL 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、`read_path_in` の拒む名前なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
+/// - 拒む: `security::attributes` が拒む SECURITY_ATTRIBUTES、テンプレート、FILE_ATTRIBUTE_NORMAL と読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS) 以外、GENERIC_READ・GENERIC_WRITE 以外、FILE_SHARE_* 以外、GENERIC_WRITE の無い TRUNCATE_EXISTING、`read_path_in` の拒む名前なら `End`。記憶域の失敗は `Host`、ハンドルが尽きれば `Limit`
 /// - 後: SECURITY_ATTRIBUTES は NULL と同じに扱う (guest/filesec.golden)。不正な開き方・道筋・共有の衝突・開けない記憶域の答えは Windows と同じ最後のエラーで INVALID_HANDLE_VALUE。名前を読めなければ access violation。他はファイルを開いて表とハンドルに登録し、前からあれば ERROR_ALREADY_EXISTS (CREATE_ALWAYS・OPEN_ALWAYS)、他は 0 を最後のエラーにしてハンドルを返す @test(sake::guests widefiles::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域で開いた後でハンドルが尽きれば閉じてから止まる。最後のエラーを書く途中で止まる
@@ -94,7 +112,7 @@ fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     if template != 0 {
         return Err(unsupported(api, Kernel32Case::TemplateFile));
     }
-    if flags != 0 && flags != FILE_ATTRIBUTE_NORMAL {
+    if !plain_attributes(flags) {
         return Err(unsupported(api, Kernel32Case::OtherFileAttributes));
     }
     if access == 0 || access & !(GENERIC_READ | GENERIC_WRITE) != 0 {

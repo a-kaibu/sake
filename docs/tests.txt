@@ -591,6 +591,8 @@ sake::guests casemap::any_working_host_matches_windows
 sake::guests casemap::the_default_host_matches_windows
 sake::guests charlower::any_working_host_matches_windows
 sake::guests charlower::the_default_host_matches_windows
+sake::guests classexa::any_working_host_matches_windows
+sake::guests classexa::the_default_host_matches_windows
 sake::guests classexw::any_working_host_matches_windows
 sake::guests classexw::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows

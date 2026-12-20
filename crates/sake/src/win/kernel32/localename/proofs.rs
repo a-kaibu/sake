@@ -36,3 +36,33 @@ fn locale_info_requests() {
         super::Request::Unmeasured => assert!(!super::TYPES.contains(&lctype) && lctype != 0x9999),
     }
 }
+
+/// 既定の地域の表の行の答え: 行が無ければ測っていない。LOCALE_RETURN_NUMBER の有無で数か文字列を選び、無ければ
+/// ERROR_INVALID_FLAGS。
+#[kani::proof]
+fn locale_default_lookup() {
+    let present: bool = kani::any();
+    let number: bool = kani::any();
+    let has_text: bool = kani::any();
+    let value: Option<u32> = kani::any();
+    let entry = super::table::Defaulted { name: "ja-JP", lctype: kani::any(), text: if has_text { Some("x") } else { None }, number: value };
+    let answer = super::answer_of(if present { Some(&entry) } else { None }, number);
+    match (present, number, has_text, value) {
+        (false, ..) => assert!(matches!(answer, super::Defaulted::Unmeasured)),
+        (true, true, _, Some(value)) => assert!(matches!(answer, super::Defaulted::Number(got) if got == value)),
+        (true, false, true, _) => assert!(matches!(answer, super::Defaulted::Text(_))),
+        (true, true, _, None) | (true, false, false, _) => assert!(matches!(answer, super::Defaulted::Bad)),
+    }
+}
+
+/// GetLocaleInfoW が扱う地域の番号は 0x411・0x409・既定の二つだけ。
+#[kani::proof]
+fn locale_id_names() {
+    let locale: u32 = kani::any();
+    let japanese: bool = kani::any();
+    let code_page = if japanese { crate::run::CodePage::Japanese } else { crate::run::CodePage::Western };
+    let name = super::lcid_name(locale, code_page);
+    assert!(name.is_some() == matches!(locale, 0x411 | 0x409 | 0x400 | 0x800));
+    assert!(matches!(super::lcid_name(0x411, code_page), Some("ja-JP")));
+    assert!(matches!(super::lcid_name(0x800, crate::run::CodePage::Western), Some("en-US")));
+}

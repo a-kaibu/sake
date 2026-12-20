@@ -141,3 +141,23 @@ fn user_us_letters_and_space() {
     };
     assert_eq!(keys::us_char(Vk(code), &keys::Keys::from_bytes(bytes)), expected);
 }
+
+/// ポップアップの CW_USEDEFAULT は四つの全てなら原点と大きさ 0、どれでもなければ渡した値、他は測っていない (`None`)。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_popup_default_placement() {
+    let given: [u32; 4] = kani::any();
+    let defaults = given.iter().filter(|value| **value == 0x8000_0000).count();
+    let [x, y, cx, cy] = given;
+    match super::frame::popup_default(given) {
+        Some(((left, top), size)) => {
+            if defaults == 4 {
+                assert_eq!(((left, top), size), ((0, 0), (0, 0)));
+            } else {
+                assert_eq!(defaults, 0);
+                assert_eq!(((left, top), size), ((x.cast_signed(), y.cast_signed()), (cx, cy)));
+            }
+        }
+        None => assert!(defaults != 0 && defaults != 4),
+    }
+}

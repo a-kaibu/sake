@@ -43,7 +43,7 @@ const BAD_FLAGS: [u32; 2] = [0, 0x8000_0000];
 const LOCALES: [u32; 5] = [0, 0x400, 0x409, 0x411, 0x800];
 /// LCMapStringEx で測った地域の名前 (ASCII の大文字と小文字を区別しない。guest/lcmapex.golden の ex.EN-us)。
 /// どれも写しは 0x411 と同じで、知らない形の名前 (xx-ZZ) も誤りにならない (call.bad_name)。
-const LOCALE_NAMES: [&str; 5] = ["en-US", "ja-JP", "!x-sys-default-locale", "", "xx-ZZ"];
+const LOCALE_NAMES: [&str; 7] = ["en-US", "ja-JP", "!x-sys-default-locale", "", "xx-ZZ", "ja", "en"];
 /// 測った並べ方のハンドル (0 の他は 1 が ERROR_INVALID_PARAMETER)。
 const BAD_SORT_HANDLE: u32 = 1;
 /// 実機で ERROR_INVALID_PARAMETER と測ったロケール。
