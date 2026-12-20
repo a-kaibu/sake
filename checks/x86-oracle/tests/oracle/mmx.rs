@@ -26,6 +26,25 @@ use super::{CODE, IMAGE, Rng, all, around_image, compare_rest, intel, keeps_harn
 const CASES: u64 = 100_000;
 /// XMM7 の欄の終わり (32 ビットのコードの FXSAVE が書くところ)。
 const COMPARED: usize = 288;
+/// FXSAVE の像の MXCSR_MASK (CPU が持つ MXCSR のビットの印。AMD は MM のビットの 17 も立てる)。sake の値は CPU に依らず、
+/// guest/sse.c の golden が確かめる。
+const MXCSR_MASK: std::ops::Range<usize> = 0x1C..0x20;
+/// FXSAVE の像の x87 の最後の命令の記録 (FOP・FIP・FCS と FDP・FDS)。AMD の FXSAVE は待つ例外が無い (FSW の ES が 0)
+/// とき、ここを 0 で書く。
+const POINTERS: [std::ops::Range<usize>; 2] = [0x06..0x0E, 0x10..0x16];
+
+/// 実 CPU の像と比べる参照の像: CPU が決める MXCSR_MASK は実 CPU の値に、AMD で ES が 0 なら x87 の最後の命令の記録は
+/// 0 にする (FXSAVE の書き方の違いで、命令の働きではない)。
+fn comparable(got: &[u8], saved: &[u8]) -> Vec<u8> {
+    let mut got = got.to_vec();
+    got[MXCSR_MASK].copy_from_slice(&saved[MXCSR_MASK]);
+    if !intel() && saved[2] & 0x80 == 0 {
+        for range in POINTERS {
+            got[range].fill(0);
+        }
+    }
+    got
+}
 
 /// 欄ごとに境界の値 (0・全て 1・符号の境・小さな値) を混ぜた 64 ビットの値。
 fn lanes_value(rng: &mut Rng) -> u64 {
@@ -163,7 +182,7 @@ fn check(seed: u64, native: &mut Native, unmask: bool) -> Result<(), String> {
     }
 
     let saved = &native.scratch()[image_at..image_at + COMPARED];
-    let got = fx_saved(&cpu.fpu, &cpu.sse);
+    let got = comparable(&fx_saved(&cpu.fpu, &cpu.sse)[..COMPARED], saved);
     if let Some(at) = (0..COMPARED).find(|&at| got[at] != saved[at]) {
         let start = at & !15;
         return Err(format!("像 +{at:#x} 参照 {:02x?}、実 CPU {:02x?} 前 {:02x?} {what}", &got[start..start + 16], &saved[start..start + 16], &image[start..start + 16]));
