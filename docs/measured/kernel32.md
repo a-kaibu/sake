@@ -123,3 +123,25 @@
 - SECURITY_ATTRIBUTES の nLength (0・4・12・100) と bInheritHandle は答えを変えない。lpSecurityDescriptor が NULL か全て 0 の記述子なら作る。
 - 途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND (3)、在る名前は ERROR_ALREADY_EXISTS (183)。
 - 根 (`C:`・`C:\`) を作る答えは環境で分かれる: 利用者の実機 808 (日本語版、昇格無し) は ERROR_ALREADY_EXISTS (183)、CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED (5)。sake はゲームを動かす 808 に合わせ、golden には載せない。
+
+## 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、guest/profile.golden、808)
+
+- 区切り (`\`・`/`) もドライブも無いファイルの名前は Windows のディレクトリから探す (現在のディレクトリに在っても既定の値で
+  ERROR_FILE_NOT_FOUND)。`.\名前` と完全な名前は現在のディレクトリから読む。
+- `;` で始まる行は注釈、`=` の無い行は鍵でない (一覧にも出ない)。節の名前・鍵・値・引数の節と鍵の名前は前後の空白と
+  タブを除く。値が同じ引用符 (`"`・`'`) で囲まれていれば外し、対にならない `"` は残す。値は最初の `=` の後の全て。
+  最後の行は CR LF が無くてもよい。
+- 節と鍵の名前は ASCII の大文字と小文字を区別しない。同じ名前の節 (Main と main) は最初だけを読み (後の節の鍵は無い)、
+  同じ鍵は最初が勝つ。鍵の一覧は重なる鍵も、節の一覧は重なる節も全て出す。
+- 見つけた値は最後のエラーを 0 にする (空の値も)。既定の値はファイルが在っても ERROR_FILE_NOT_FOUND で、後ろの空白を除き、
+  NULL なら空。
+- 入らない値: `大きさ - 1` 文字と 0、`大きさ - 1` を返して ERROR_MORE_DATA (既定の値なら ERROR_FILE_NOT_FOUND)。
+- 一覧 (鍵か節が NULL): 名前を 0 で終えて並べ最後に 0。入れば 0 を含めた並びの長さ (最後の 0 を除く) で最後のエラーは 0。
+  入らなければ `大きさ - 2` バイト (名前の途中でも切る) と 0 を二つで `大きさ - 2`、ERROR_MORE_DATA。
+- GetPrivateProfileIntA: 符号、`0x` の 16 進、10 進を数字でない文字まで (`42abc` は 42、`abc` は 0)、4294967295 は
+  0xFFFFFFFF、`-17` は 2 の補数。空や空白だけの値は既定の値で最後のエラーは 0、無ければ既定の値で ERROR_FILE_NOT_FOUND。
+
+## W 版のディレクトリ (SetCurrentDirectoryW・RemoveDirectoryW、guest/curdirw.golden、808)
+
+- A 版と同じ規則で、日本語の名前のディレクトリへも移れて消せる。SetCurrentDirectoryW の空の名前は ERROR_INVALID_NAME
+  (A 版の名前の解決では PATH_NOT_FOUND になる形)。

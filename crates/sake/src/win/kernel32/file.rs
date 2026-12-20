@@ -2,7 +2,7 @@
 
 use crate::win::cases::Kernel32Case;
 use kome::{
-    Deadline, Interruptible, IoLinks, WaitMode, WaitStart,
+    Deadline, Interruptible, IoId, IoLinks, WaitMode, WaitStart,
 };
 
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
@@ -13,6 +13,7 @@ use crate::win::{Direction, Outgoing, Pending, Reply, access_violation, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
 use crate::host::Transfer;
+use crate::svc::files::FileKey;
 use sake_cpu::exec::Access;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
@@ -95,8 +96,6 @@ fn transfer(
     buffer_access: Access,
 ) -> Result<Reply, End> {
     let at = ctx.at();
-    let thread = ctx.thread();
-    let process = ctx.process();
     let reading = buffer_access == Access::Write;
     if overlapped != 0 {
         return Err(unsupported(api, Kernel32Case::OverlappedGiven));
@@ -162,24 +161,40 @@ fn transfer(
         (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),
     };
-    let io_done = ctx.core().threads.get(&ctx.thread()).ok_or(state("スレッドの状態が無い"))?.io_done;
-    let Ok(io) = or_limit(ctx.env().kernel.prepare_io(process, IoLinks::NONE.with_notify(io_done)))? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };
+    let file = file_state.map(|(key, _, _)| key);
+    let Some(io) = issue(ctx, outgoing, file)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };
+    Ok(Reply::Block(Pending::Transfer { io, direction, file, count, error: None, fault: None, settled: false }))
+}
+
+/// 同期の読み書き `outgoing` を出し、呼び出し元のスレッドをその終端の待ちにする (ReadFile・WriteFile と初期化ファイルの読み込み)。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無い、終端の通知が要求の前に届いている、または kome の失敗なら `End`
+/// - 後: kome の要求か待機を作れなければ何も出さずに `None`。そうでなければ待機を登録してから要求を出し、ファイル `file` を転送中にし、要求をスレッドの待ちに結んで `Some` @test(short_transfers_are_continued_until_the_request_is_whole)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 要求を作った後で待機か発行の途中で止まる
+/// - 順序: 待機を登録してから要求を出す @test(short_transfers_are_continued_until_the_request_is_whole)
+///
+/// 篩型で絞らない: 要求はどの値でも (kome へ渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Outgoing, Option<FileKey>) -> Result<Option<IoId>, End>)]
+pub(in crate::win) fn issue(ctx: &mut Ctx<'_, '_, Kernel32>, outgoing: Outgoing, file: Option<FileKey>) -> Result<Option<IoId>, End> {
+    let (process, thread) = (ctx.process(), ctx.thread());
+    let io_done = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.io_done;
+    let Ok(io) = or_limit(ctx.env().kernel.prepare_io(process, IoLinks::NONE.with_notify(io_done)))? else { return Ok(None) };
     // 待機を先に登録する。登録できなければ、要求はまだ出していないので取り下げられる。
     match or_limit(ctx.env().kernel.wait(thread, &[io_done], WaitMode::Any, Deadline::Never, Interruptible::No))? {
         Ok(WaitStart::Blocked) => {}
         Ok(WaitStart::Done(_)) => return Err(state("終端の通知が要求の前に届いている")),
         Err(_) => {
             ctx.env().kernel.release_io(io)?;
-            return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE);
+            return Ok(None);
         }
     }
     ctx.env().send(io, outgoing);
     ctx.env().kernel.issue_io(io)?;
-    let file = file_state.map(|(key, _, _)| key);
     if let Some(key) = file {
         ctx.parts().1.files.begin(key);
     }
-    let thread = ctx.thread();
     ctx.parts().1.transfers.insert(io, thread);
-    Ok(Reply::Block(Pending::Transfer { io, direction, file, count, error: None, fault: None, settled: false }))
+    Ok(Some(io))
 }

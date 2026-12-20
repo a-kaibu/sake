@@ -1754,6 +1754,105 @@ verified = ["gdiget.golden: polyfill.def, polyfill.get"]
 
 [[api]]
 module = "kernel32"
+name = "GetPrivateProfileIntA"
+contract = "GetPrivateProfileStringA と同じく値を探し、符号・0x の 16 進・10 進の数字を数字でない文字まで読む (数字で始まらなければ 0、負は 2 の補数)。在れば最後のエラーは 0 で、空の値は既定の値。無ければ既定の値で ERROR_FILE_NOT_FOUND。"
+unsupported = [
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::NameEmptyAsText",
+    "Kernel32Case::NameUnreadableIn932",
+    "Kernel32Case::SurrogateIn932Table",
+    "Kernel32Case::UncOrDeviceNamespace",
+    "Kernel32Case::DriveOtherThanC",
+    "Kernel32Case::ColonInName",
+    "Kernel32Case::NameEndsWithDotOrSpace",
+    "Kernel32Case::DosDeviceName",
+    "Kernel32Case::ProfileArgumentTooLong",
+    "Kernel32Case::ProfileArgumentUnreadable",
+    "Kernel32Case::ProfileEmptyName",
+    "Kernel32Case::ProfileDriveRelativeName",
+    "Kernel32Case::ProfileInvalidFileName",
+    "Kernel32Case::ProfileFileUnopenable",
+    "Kernel32Case::ProfileFileShared",
+    "Kernel32Case::ProfileFileTooLarge",
+    "Kernel32Case::ProfileNoSystemResources",
+    "Kernel32Case::ProfileReadFailed",
+    "Kernel32Case::ProfileFileChanged",
+    "Kernel32Case::ProfileUnicodeFile",
+    "Kernel32Case::ProfileFileUnreadable",
+    "Kernel32Case::ProfileNulInFile",
+    "Kernel32Case::ProfileBareLineFeed",
+    "Kernel32Case::ProfileBareCarriageReturn",
+    "Kernel32Case::ProfileIndentedComment",
+    "Kernel32Case::ProfileSectionUnclosed",
+    "Kernel32Case::ProfileSectionNameUnmeasured",
+    "Kernel32Case::ProfileIndentedSection",
+    "Kernel32Case::ProfileLineBeforeSection",
+    "Kernel32Case::ProfileEmptyKey",
+    "Kernel32Case::ProfileNonAsciiCase",
+    "Kernel32Case::CharNotIn1252",
+    "Kernel32Case::ProfileNullName",
+    "Kernel32Case::ProfileQuotedNumber",
+    "Kernel32Case::ProfileSignedHex",
+    "Kernel32Case::ProfileIntBaseUnmeasured",
+    "Kernel32Case::ProfileIntOverflow",
+    "Kernel32Case::ProfileHexWithoutDigits",
+    "Kernel32Case::ProfileSignWithoutDigits",
+]
+verified = ["profile.golden: i.width, i.number, i.negative, i.hex, i.big, i.plus, i.empty, i.blank, i.text, i.missing, i.missing_neg"]
+
+[[api]]
+module = "kernel32"
+name = "GetPrivateProfileStringA"
+contract = "区切りもドライブも無いファイルの名前は Windows のディレクトリ、他は現在のディレクトリから読む。CR LF の行の初期化ファイルの節 (最初の同じ名前の節) の鍵 (最初の同じ鍵) の値を、前後の空白とタブと囲む同じ引用符を除いて書き、長さを返して最後のエラーは 0。節と鍵の名前は ASCII の大文字と小文字を区別せず、引数も前後の空白を除く。無ければ後ろの空白を除いた既定の値 (NULL は空) で ERROR_FILE_NOT_FOUND。入らなければ 大きさ - 1 文字と 0 で 大きさ - 1 (値は ERROR_MORE_DATA)。鍵が NULL なら節の鍵、節が NULL なら全ての節の名前を 0 で区切って並べて最後に 0 を足し、入らなければ 大きさ - 2 バイトと 0 二つで ERROR_MORE_DATA。"
+unsupported = [
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::NameEmptyAsText",
+    "Kernel32Case::NameUnreadableIn932",
+    "Kernel32Case::SurrogateIn932Table",
+    "Kernel32Case::UncOrDeviceNamespace",
+    "Kernel32Case::DriveOtherThanC",
+    "Kernel32Case::ColonInName",
+    "Kernel32Case::NameEndsWithDotOrSpace",
+    "Kernel32Case::DosDeviceName",
+    "Kernel32Case::ProfileArgumentTooLong",
+    "Kernel32Case::ProfileArgumentUnreadable",
+    "Kernel32Case::ProfileEmptyName",
+    "Kernel32Case::ProfileDriveRelativeName",
+    "Kernel32Case::ProfileInvalidFileName",
+    "Kernel32Case::ProfileFileUnopenable",
+    "Kernel32Case::ProfileFileShared",
+    "Kernel32Case::ProfileFileTooLarge",
+    "Kernel32Case::ProfileNoSystemResources",
+    "Kernel32Case::ProfileReadFailed",
+    "Kernel32Case::ProfileFileChanged",
+    "Kernel32Case::ProfileUnicodeFile",
+    "Kernel32Case::ProfileFileUnreadable",
+    "Kernel32Case::ProfileNulInFile",
+    "Kernel32Case::ProfileBareLineFeed",
+    "Kernel32Case::ProfileBareCarriageReturn",
+    "Kernel32Case::ProfileIndentedComment",
+    "Kernel32Case::ProfileSectionUnclosed",
+    "Kernel32Case::ProfileSectionNameUnmeasured",
+    "Kernel32Case::ProfileIndentedSection",
+    "Kernel32Case::ProfileLineBeforeSection",
+    "Kernel32Case::ProfileEmptyKey",
+    "Kernel32Case::ProfileNonAsciiCase",
+    "Kernel32Case::CharNotIn1252",
+    "Kernel32Case::ProfileNullBuffer",
+    "Kernel32Case::ProfileZeroSize",
+    "Kernel32Case::ProfileBufferUnwritable",
+    "Kernel32Case::ProfileDefaultBlankUnmeasured",
+    "Kernel32Case::ProfileTruncatedNonAscii",
+    "Kernel32Case::ProfileEmptyList",
+    "Kernel32Case::ProfileListBufferUnder2",
+    "Kernel32Case::ProfileSectionsOfMissingFile",
+]
+verified = ["profile.golden: s.width, s.width_case, s.dotslash, s.bare_name, s.spaced, s.tabbed, s.quoted, s.half, s.single, s.empty, s.noequals, s.hidden, s.hidden_plain, s.dup, s.blank, s.eq, s.second_section, s.padded, s.padded_raw, s.last, s.key_spaces, s.missing, s.missing_trail, s.missing_null, s.missing_section, s.missing_file, s.short, s.short1, s.short_default, s.keys, s.keys_short, s.keys_last, s.keys_missing, s.sections, s.sections_short, s.sections_key"]
+
+[[api]]
+module = "kernel32"
 name = "GetProcAddress"
 contract = "実行ファイル (NULL のハンドルも) とゲストの DLL は export の表を名前か序数 (上位 16 ビットが 0) で引き、転送は転送先を引く。無ければ NULL と ERROR_PROC_NOT_FOUND。読み込んだ表の DLL (kernelbase・kernel.appcore・combase を含む) は、Windows の DLL が export する名前 (exports.golden) なら表の関数 (kernelbase は kernel32 の表) か呼ばれたら止まる入口、export しない名前は NULL と ERROR_PROC_NOT_FOUND。読み込んでいないハンドルは NULL と ERROR_MOD_NOT_FOUND。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::OrdinalNotInBuiltinTable", "Kernel32Case::ExportsUnmeasured"]
@@ -4956,6 +5055,24 @@ unsupported = [
 verified = ["folders.golden: rmdir.not_empty, rmdir.file, rmdir.missing, rmdir.missing_parent, rmdir.inner, rmdir.other_case, rmdir.again, rmdir.crt"]
 
 [[api]]
+module = "kernel32"
+name = "RemoveDirectoryW"
+contract = "RemoveDirectoryA と同じ (名前は UTF-16 で読み、日本語の名前も消せる)。"
+unsupported = [
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::UnpairedSurrogate",
+    "Kernel32Case::UncOrDeviceNamespace",
+    "Kernel32Case::DriveOtherThanC",
+    "Kernel32Case::ColonInName",
+    "Kernel32Case::NameEndsWithDotOrSpace",
+    "Kernel32Case::DosDeviceName",
+    "Kernel32Case::PathWithoutName",
+    "Kernel32Case::DeleteCurrentDirectory",
+]
+verified = ["curdirw.golden: rmdir.kana, rmdir.kana_again, rmdir.missing_parent, rmdir.file"]
+
+[[api]]
 module = "user32"
 name = "RemovePropA"
 contract = "プロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外すと、在ったときだけグローバルのアトムの参照の数を一つ減らす。アトムで外しても参照の数は変えない。"
@@ -5161,6 +5278,22 @@ unsupported = [
     "Kernel32Case::DosDeviceName",
 ]
 verified = ["curdir.golden: set.dot, set.dot.now, set.full, set.full.now, set.drive, set.drive.now, set.sub, set.sub.now, sub.drive, sub.drive.now, sub.create, sub.fullpath, sub.fullpath.same, sub.fullpath.part, sub.up, sub.up.now, up.attr, up.attr.here, set.trailing, set.trailing.now, set.drive_sub, set.drive_sub.now, set.upper, set.upper.length, set.root, root.back, root.back.now, fail.missing, fail.path, fail.file, fail.empty, fail.bad, fail.now"]
+
+[[api]]
+module = "kernel32"
+name = "SetCurrentDirectoryW"
+contract = "SetCurrentDirectoryA と同じく移る (名前は UTF-16 で読み、日本語の名前のディレクトリへも移る)。空の名前と使えない文字は ERROR_INVALID_NAME、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、ファイルなら ERROR_DIRECTORY で FALSE。成功は最後のエラーを変えない。"
+unsupported = [
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::UnpairedSurrogate",
+    "Kernel32Case::UncOrDeviceNamespace",
+    "Kernel32Case::DriveOtherThanC",
+    "Kernel32Case::ColonInName",
+    "Kernel32Case::NameEndsWithDotOrSpace",
+    "Kernel32Case::DosDeviceName",
+]
+verified = ["curdirw.golden: set.sub, now.sub, set.up, now.up, set.slash, now.slash, set.full, now.full, set.upper, now.upper, set.back, set.kana, set.kana_back, now.kana_back, fail.missing, fail.path, fail.file, fail.empty, fail.char, now.after_fail"]
 
 [[api]]
 module = "user32"

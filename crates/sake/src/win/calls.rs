@@ -226,6 +226,16 @@ impl Windows {
                     None => self.resume(env, thread, frame, 1),
                 }
             }
+            Pending::Profile { io, file: _, answer } => {
+                let Some(answer) = answer else { return Err(state("答えの決まっていない初期化ファイルの待機が解けた")) };
+                if !matches!(outcome, WaitOutcome::Signaled { .. }) {
+                    return Err(state("初期化ファイルの読み込みの待機が合図の他で解けた"));
+                }
+                env.kernel.release_io(io)?;
+                self.core.transfers.remove(&io);
+                self.set_last_error(env, thread, answer.error)?;
+                self.resume(env, thread, frame, answer.value)
+            }
         }
     }
 
@@ -248,6 +258,12 @@ impl Windows {
         // 待ちの欄を借りたまま枝を進めると Flux が止まるので、待ちを写してから書き、最後に一度だけ借りて置き直す。
         let entry = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?;
         let (eip, pending) = (entry.cpu.eip, entry.pending);
+        if let Some((Pending::Profile { io: waited, file, answer: None }, frame)) = pending {
+            let answer = super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), waited, file, outcome, data)?;
+            let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
+            entry.pending = Some((Pending::Profile { io: waited, file, answer: Some(answer) }, frame));
+            return Ok(());
+        }
         let Some((Pending::Transfer { io: waited, direction, file, count, error: _, fault: kept, settled: _ }, frame)) = pending else {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
         };
@@ -311,6 +327,15 @@ impl Windows {
                 && !settled
             {
                 self.core.files.end(key, 0, false, env.host);
+            }
+        }
+        if let Some((Pending::Profile { io, file, answer }, _)) = entry.pending {
+            // 初期化ファイルを読んだまま終わった。要求は kome が取消を求める。ファイルは互換層が開いたものなので閉じる。
+            self.core.transfers.remove(&io);
+            self.kernel32.profile_reads.remove(&io);
+            if answer.is_none() {
+                self.core.files.end(file, 0, false, env.host);
+                self.core.files.close(file, env.host);
             }
         }
         if let Some((Pending::Section { cs }, _)) = entry.pending {
@@ -396,6 +421,7 @@ impl Windows {
         self.core.records.clear();
         self.kernel32.allocations.clear();
         self.core.transfers.clear();
+        self.kernel32.profile_reads.clear();
         self.kernel32.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }
     }

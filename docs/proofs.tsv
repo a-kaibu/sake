@@ -175,3 +175,7 @@ codepage_utf8_encode_is_measured	5	任意の 2 単位
 user_letter_units	16	任意の ASCII の単位
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
 user_child_window_menu	1	任意の様式とメニューの正しさ。WS_POPUP の無い WS_CHILD だけが ERROR_CHILD_WINDOW_MENU か ERROR_INVALID_MENU_HANDLE を持つこと。ウィンドウの表の探索を除く
+profile_names_match_ascii_case	4	二文字の ASCII の名前の全ての組
+profile_fit_rules	8	三バイトの ASCII の文字列と大きさ 0 から 6
+profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
+folders_wide_errors	1	全てのエラーの値と記憶域の失敗

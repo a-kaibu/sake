@@ -238,6 +238,15 @@ pub enum Pending {
         /// 終端したか。
         settled: bool,
     },
+    /// 初期化ファイルの読み込み (GetPrivateProfileStringA・GetPrivateProfileIntA)。終端したら問い合わせに答える。
+    Profile {
+        /// kome の要求。
+        io: IoId,
+        /// 読んでいるファイル (答えたら閉じる)。
+        file: FileKey,
+        /// 終端したときに決まった答え。
+        answer: Option<kernel32::inifile::Answered>,
+    },
 }
 
 /// 生きているスレッドの状態。
