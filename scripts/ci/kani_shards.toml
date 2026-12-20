@@ -135,5 +135,6 @@ proofs = [
     "sake:valid_locale_table",
     "sake:temp_name_shape",
     "sake:version_full_size",
+    "sake:gdi_font_file_flags",
   ],
 ]

@@ -802,3 +802,9 @@ apis = ["advapi32!RegOpenKeyA", "advapi32!RegEnumValueA"]
 clauses = []
 kani = "registry_open_answers"
 domain = "RegOpenKeyA の空の名前と RegEnumValueA の値の無いキー"
+
+[[check]]
+apis = ["gdi32!AddFontResourceExA", "gdi32!RemoveFontResourceExA"]
+clauses = []
+kani = "gdi_font_file_flags"
+domain = "AddFontResourceExA・RemoveFontResourceExA の測った旗"

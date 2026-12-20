@@ -130,3 +130,4 @@ temp_name_shape	8	u16 の全ての番号と区切りの有無
 ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
 version_full_size	1	u16 の全ての資源の長さと u32 の全ての値
 registry_open_answers	1	u32 の全てのハンドルと全ての値の数
+gdi_font_file_flags	1	u32 の全ての旗と予約

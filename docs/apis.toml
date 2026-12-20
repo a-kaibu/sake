@@ -18,6 +18,13 @@ unsupported = ["Gdi32Case::UnreadableFontBytes", "Gdi32Case::UnreadableTrueTypeF
 verified = ["gdifont.golden: mf.zero, mf.null, mf.ok, mf.count, mf.again, mf.count2, rm, gone.font, gone.h"]
 
 [[api]]
+module = "gdi32"
+name = "AddFontResourceExA"
+contract = "ファイルのフォントの登録: 旗 0 か FR_PRIVATE で無いファイルの名前なら 0 と ERROR_FILE_NOT_FOUND。あるファイルはフォントの数を返すが、sake は中身を関数の中で読めないので扱わない。"
+unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Gdi32Case::FileFontRegistration", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["fontfile.golden: missing.private, missing.public"]
+
+[[api]]
 module = "user32"
 name = "AdjustWindowRect"
 contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"
@@ -4875,6 +4882,13 @@ name = "RemoveFontMemResourceEx"
 contract = "登録したフォントを外す: 登録のあるハンドルなら外して TRUE (重ねた登録はその数だけ外すまで残る)、無ければ FALSE。最後のエラーは変えない。"
 unsupported = []
 verified = ["gdifont.golden: rm, gone"]
+
+[[api]]
+module = "gdi32"
+name = "RemoveFontResourceExA"
+contract = "ファイルのフォントを外す: 旗 0 か FR_PRIVATE で無いファイルの名前なら 0 と ERROR_FILE_NOT_FOUND。あるファイルは扱わない (登録を扱わないので)。"
+unsupported = ["Gdi32Case::UnmeasuredFontFileFlags", "Gdi32Case::UnmeasuredFontFileName", "Gdi32Case::FileFontRegistration", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["fontfile.golden: missing.remove"]
 
 [[api]]
 module = "gdi32"
