@@ -677,7 +677,9 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
         FlagsWrite::Lazy(lazy) => need & lazy.op.defines() != 0,
         FlagsWrite::Unchanged | FlagsWrite::Value(_) => false,
     };
-    let mut last_roots: Vec<Value> = state_uses(block, &last).into_iter().flatten().map(|(value, _)| value).collect();
+    // 状態の根は多くて STATE_USES 個、それに一周の EFLAGS を足しても一度の確保で足りる。
+    let mut last_roots: Vec<Value> = Vec::with_capacity(sake_ssa::demand::STATE_USES + 1);
+    last_roots.extend(state_uses(block, &last).into_iter().flatten().map(|(value, _)| value));
     if loop_full {
         last_roots.push(last.after.flags);
         need = at_entry(demand(block, effects().chain(exits()).chain([(last.after.flags, sake_ssa::demand::ALL)])));
