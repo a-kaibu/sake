@@ -142,8 +142,8 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
 }
 
 /// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字 (0x00-0x1F・0x7F)、書けない出力先なら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLEで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、読めない文字列、制御文字 (0x00-0x1F・0x7F)、書けない出力先なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE、負の長さは ERROR_INVALID_PARAMETERで FALSE。他は文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表。文字の間隔が 0 でなければ文字ごとに間隔を足す) と高さ (空でなければ 18、空なら 0) を SIZE に書いて TRUE。長さは `len` の文字まで。正の長さでは最後のエラーを 0 にし、長さ 0 では変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -151,8 +151,14 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
+    // 実機は負の長さを ERROR_INVALID_PARAMETER で 0 とする (membad プローブの tep.neglen)。
     if len & 0x8000_0000 != 0 {
-        return Err(unsupported(API, Gdi32Case::NegativeLength));
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    }
+    // 実機は正の長さでは (成功でも出力の検証に落ちても) 最後のエラーを 0 にするが、
+    // 長さ 0 の仕事の無い道ではエラーを変えない (membad プローブの tep.control/len0/out_null/out_ro)。
+    if len != 0 {
+        ctx.set_last_error(WinError::SUCCESS)?;
     }
     let (gdi, core, env) = ctx.parts();
     if let Some((ttf, logical)) = memfont_of(gdi, dc) {

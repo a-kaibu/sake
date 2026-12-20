@@ -353,13 +353,16 @@ pub(in crate::win::user32) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point
 }
 
 /// # 契約
-/// - 拒む: 256 以上の仮想キーなら `End`
-/// - 後: 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0。256 以上の仮想キーは ERROR_INVALID_PARAMETER で 0
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
-    let vk = u8::try_from(vk).map_err(|_| unsupported("GetKeyState", User32Case::VirtualKeyAbove255))?;
+    // 実機は範囲外の仮想キーに ERROR_INVALID_PARAMETER で 0 を返す (membad プローブの vk.256/vk.1000/vk.neg1)。
+    let Ok(vk) = u8::try_from(vk) else {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    };
     let value = ctx.dll().queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk)));
     Ok(Reply::Return(value))
 }

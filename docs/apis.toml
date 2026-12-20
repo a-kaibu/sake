@@ -21,14 +21,14 @@ verified = ["gdifont.golden: mf.zero, mf.null, mf.ok, mf.count, mf.again, mf.cou
 module = "user32"
 name = "AdjustWindowRect"
 contract = "拡張の様式を 0 にした AdjustWindowRectEx と同じ。"
-unsupported = ["User32Case::UnmeasuredStyleFrame", "Kernel32Case::UnreadablePlace", "User32Case::UnwritablePlace", "User32Case::FirstSharedMetricsCall"]
+unsupported = ["User32Case::UnmeasuredStyleFrame", "User32Case::FirstSharedMetricsCall"]
 verified = ["frame.golden: adjust.short"]
 
 [[api]]
 module = "user32"
 name = "AdjustWindowRectEx"
-contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
-unsupported = ["User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "Kernel32Case::UnreadablePlace", "User32Case::UnwritablePlace", "User32Case::FirstSharedMetricsCall"]
+contract = "長方形を様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備 (CreateWindowExA・AdjustWindowRect と共にする) がまだなら 0 にし、他は変えない。96 DPI の枠幅は題名付き 8、太い枠のみ 7、WS_BORDER 単体 1、WS_DLGFRAME 単体 3、後二つと太い枠の併用 8、他は 0。枠が全てゼロなら長方形に触れず TRUE。座標は 32 ビットで回る。上には題名の欄なら SM_CYCAPTION、メニューなら SM_CYMENU を足し、WS_EX_CLIENTEDGE は四辺に SM_CXEDGE を足す。WS_EX_WINDOWEDGE は変えない。"
+unsupported = ["User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "User32Case::FirstSharedMetricsCall"]
 verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.sdl.clientedge, adjust.overlappedwindow, adjust.popup, adjust.popup.caption, adjust.overlapped"]
 
 [[api]]
@@ -1263,8 +1263,8 @@ verified = ["curdir.golden: sub.fullpath, sub.fullpath.same, sub.fullpath.part",
 [[api]]
 module = "user32"
 name = "GetKeyState"
-contract = "呼んだスレッドが取り出したキーとボタンのメッセージまでの状態。押していれば 0xFF80 (SHORT の負の値、EAX は符号拡張)、押すたびに反転する切り替えを 1 として足す。Shift・Ctrl・Alt は左右のどちらかを押していれば押している。"
-unsupported = ["User32Case::VirtualKeyAbove255"]
+contract = "呼んだスレッドが取り出したキーとボタンのメッセージまでの状態。押していれば 0xFF80 (SHORT の負の値、EAX は符号拡張)、押すたびに反転する切り替えを 1 として足す。Shift・Ctrl・Alt は左右のどちらかを押していれば押している。256 以上の仮想キーは ERROR_INVALID_PARAMETER で 0。"
+unsupported = []
 verified = ["input.golden: (shift・a・lbutton の全ての値)"]
 
 [[api]]
@@ -1628,8 +1628,8 @@ verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.wid
 [[api]]
 module = "gdi32"
 name = "GetTextExtentPoint32A"
-contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter"]
+contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE、負の長さは ERROR_INVALID_PARAMETER で 0。正の長さでは最後のエラーを 0 にし、長さ 0 では変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter"]
 verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null", "gdifont.golden: j16cp.ascii.x, j16cp.jp.x, j16cp.kana.x, j16cp.lead.x, j16cp.badtrail.x, j16cp.mix.x, j16cp.kmix.x, lh8b.x, lh12b.x, lh16n.x, lh16b.x, lh20b.x, lh24b.x, lh32n.x, lh48b.x, ln16n.x, ln16b.x, ln32n.x, ln32b.x, lz16n.x, lz16b.x"]
 
 [[api]]
@@ -1803,8 +1803,8 @@ verified = ["globalmem.golden: moveable.handle_of_pointer, fixed.handle, null.ha
 [[api]]
 module = "kernel32"
 name = "GlobalLock"
-contract = "NULL は NULL。固定のブロックはその指し先、動かせるブロックは鍵を一つ足して (255 で止まる) 中身の指し先。捨てたブロックは ERROR_DISCARDED で NULL。"
-unsupported = ["Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::NotGlobalBlock"]
+contract = "NULL は NULL。第 2 ビットの立たない手は検証なしでそのまま返す。ビットの立つ載っていない手は ERROR_INVALID_HANDLE で NULL。動かせるブロックは鍵を一つ足して (255 で止まる) 中身の指し先。捨てたブロックは ERROR_DISCARDED で NULL。"
+unsupported = []
 verified = ["globalmem.golden: moveable.lock, moveable.lock_is_entry, moveable.locked_entry, moveable.lock_again, moveable.discarded_lock, moveable.many_entry, fixed.lock, null.lock"]
 
 [[api]]
@@ -1831,8 +1831,8 @@ verified = ["globalmem.golden: moveable.size, moveable.grow.size, moveable.disca
 [[api]]
 module = "kernel32"
 name = "GlobalUnlock"
-contract = "固定のブロックは TRUE。動かせるブロックは鍵が無ければ ERROR_NOT_LOCKED で FALSE、鍵を外して残れば TRUE、残らなければ最後のエラーを 0 にして FALSE。"
-unsupported = ["Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::NotGlobalBlock"]
+contract = "第 2 ビットの立たない手は検証なしで TRUE。ビットの立つ載っていない手は ERROR_INVALID_HANDLE としながら TRUE。動かせるブロックは鍵が無ければ ERROR_NOT_LOCKED で FALSE、鍵を外して残れば TRUE、残らなければ最後のエラーを 0 にして FALSE。"
+unsupported = []
 verified = ["globalmem.golden: moveable.unlock.first, moveable.unlock.last, moveable.unlock.extra, moveable.many_unlocks, moveable.many_error, fixed.unlock"]
 
 [[api]]
@@ -3766,7 +3766,7 @@ verified = ["critsec.golden: leave.two.recursion_count, leave.all.lock_count, le
 [[api]]
 module = "gdi32"
 name = "LineTo"
-contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進め、従う方向の有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2))。DC が NULL なら FALSE。太いペンでは Polyline と同じ widened outline を塗る。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。CreatePen の破線の消灯は OPAQUE なら背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE の消灯は塗らない。TRANSPARENT なら消灯を描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ (kikizake lines の実機の規則)。"
+contract = "現在の位置から線を引いて位置を終点にする。終点の画素は含まない。浅い線は主な方向に 1 ずつ進め、従う方向の有理数の位置を絶対の座標で真ん中ちょうどを下に丸める (ceil(v−1/2))。DC が NULL なら ERROR_INVALID_HANDLE で FALSE。太いペンでは Polyline と同じ widened outline を塗る。破線 (PS_DASH 1 は 18・6、PS_DOT 2 は 3・3、PS_DASHDOT 3 は 9・6・3・6、PS_DASHDOTDOT 4 は 9・3・3・3・3・3、PS_ALTERNATE 8 は 1・1 の点灯・消灯) は位相が線をまたいで続き、MoveToEx で 0 に戻る。CreatePen の破線の消灯は OPAQUE なら背景の色で塗り、ExtCreatePen のペンと PS_ALTERNATE の消灯は塗らない。TRANSPARENT なら消灯を描かない。PS_NULL は何も描かず、PS_INSIDEFRAME は実線と同じ (kikizake lines の実機の規則)。"
 unsupported = ["Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiline.golden: horz, t0x000000020x00000001, dgap.n, dgap.e, agap.e, pos, null.dc"]
 
@@ -3927,7 +3927,7 @@ verified = ["globalmem.golden: local.fixed.handle, local.moveable.handle"]
 module = "kernel32"
 name = "LocalLock"
 contract = "GlobalLock と同じ。"
-unsupported = ["Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::NotGlobalBlock"]
+unsupported = []
 verified = ["globalmem.golden: local.fixed.lock, local.moveable.lock"]
 
 [[api]]
@@ -3947,8 +3947,8 @@ verified = ["globalmem.golden: local.fixed.size, local.moveable.size"]
 [[api]]
 module = "kernel32"
 name = "LocalUnlock"
-contract = "固定のブロックは ERROR_NOT_LOCKED で FALSE。動かせるブロックは GlobalUnlock と同じ。"
-unsupported = ["Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::NotGlobalBlock"]
+contract = "第 2 ビットの立たない手は検証なしで ERROR_NOT_LOCKED で FALSE。ビットの立つ載っていない手は ERROR_INVALID_HANDLE としながら FALSE。動かせるブロックは GlobalUnlock と同じ。"
+unsupported = []
 verified = ["globalmem.golden: local.fixed.unlock, fixed.local_unlock, local.moveable.unlock, local.discardable.unlock"]
 
 [[api]]

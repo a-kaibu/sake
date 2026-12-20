@@ -4,6 +4,7 @@ use crate::win::division::ceil_div;
 use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 
 /// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
@@ -402,17 +403,19 @@ pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: 
 /// 実機で測った規則 (guest/gdiline.golden):
 /// - 終点の画素は含まない。水平・垂直・斜めとも。位置は終点に移る。
 /// - 浅い線は主な方向に 1 ずつ進め、従う方向は絶対の座標で真ん中ちょうどを下に丸める。
-/// - DC が NULL なら FALSE。
+/// - DC が NULL なら ERROR_INVALID_HANDLE で FALSE。
 ///
 /// # 契約
 /// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 測った規則で線を引き位置を終点にして TRUE。DC が NULL なら FALSE
+/// - 後: 測った規則で線を引き位置を終点にして TRUE。DC が NULL なら ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "LineTo";
+    // 実機は NULL の DC も DC でないハンドルと同じく ERROR_INVALID_HANDLE で FALSE とする
+    // (membad プローブの lineto.null/brush/rgn)。
     if dc == 0 {
-        return Ok(Reply::Return(FALSE));
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;

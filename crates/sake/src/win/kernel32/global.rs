@@ -59,6 +59,11 @@ const MAX_LOCKS: u8 = 0xFF;
 const ERROR_DISCARDED: WinError = WinError(157);
 /// ERROR_NOT_LOCKED
 const ERROR_NOT_LOCKED: WinError = WinError(158);
+/// 動かせる経路の印。実機は手の第 2 ビットで固定と動かせるを分ける: ビットの立たない手は
+/// 検証なしでそのまま指し先として返り、ビットの立つ手は動かせるブロックの表を引く
+/// (glocksweep プローブで測定 — 1,2,3,8-11,16-… は成功し 4-7,12-15,20-… は ERROR_INVALID_HANDLE)。
+/// 動かせるブロックの項目は 8 揃えのヒープのブロックの +4 なので、手には必ずこのビットが立つ。
+const MOVEABLE_HANDLE_BIT: u32 = 0x4;
 
 /// どちらの組の関数か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -322,18 +327,26 @@ fn re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32, bytes:
 /// `GlobalLock`・`LocalLock`。
 ///
 /// # 契約
-/// - 拒む: NULL でなく [`target`] の拒む手なら `End`
-/// - 後: NULL なら NULL。固定のブロックはその指し先。動かせるブロックは鍵を一つ足して (上限 255 で止まる) 中身の指し先、捨てたブロックは ERROR_DISCARDED で NULL @test(sake::guests globalmem::the_default_host_matches_windows)
+/// - 拒む: kome の失敗なら `End`
+/// - 後: NULL なら NULL。第 2 ビットの立たない手は検証なしでそのまま返す。ビットの立つ載っていない手は ERROR_INVALID_HANDLE で NULL。動かせるブロックは鍵を一つ足して (上限 255 で止まる) 中身の指し先、捨てたブロックは ERROR_DISCARDED で NULL @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 項目を書く途中で止まる
-fn lock(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
+fn lock(ctx: &mut Ctx<'_, '_, Kernel32>, _family: Family, handle: u32) -> Result<Reply, End> {
     if handle == 0 {
         return Ok(Reply::Return(0));
     }
-    match target(ctx, family.name("GlobalLock", "LocalLock"), handle)? {
-        Target::Fixed => Ok(Reply::Return(handle)),
-        Target::Moveable(Moveable { data: None, .. }) => ctx.fail(ERROR_DISCARDED, 0),
-        Target::Moveable(block @ Moveable { data: Some(data), .. }) => {
+    // 実機は第 2 ビットの立たない手を検証なしで固定のブロックとしてそのまま返す
+    // (membad プローブの glock.wild — 手 1 が 1 のまま返る)。ビットの立つ手は動かせる
+    // ブロックの表を引き、載っていなければ ERROR_INVALID_HANDLE で NULL (glock.brush)。
+    if handle & MOVEABLE_HANDLE_BIT == 0 {
+        return Ok(Reply::Return(handle));
+    }
+    let Some(block) = ctx.dll().globals.moveable.get(&handle).copied() else {
+        return ctx.fail(WinError::INVALID_HANDLE, 0);
+    };
+    match block {
+        Moveable { data: None, .. } => ctx.fail(ERROR_DISCARDED, 0),
+        block @ Moveable { data: Some(data), .. } => {
             let locks = if block.locks == MAX_LOCKS { MAX_LOCKS } else { block.locks.saturating_add(1) };
             store(ctx, handle, Moveable { locks, ..block })?;
             Ok(Reply::Return(data))
@@ -344,18 +357,31 @@ fn lock(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
 /// `GlobalUnlock`・`LocalUnlock`。
 ///
 /// # 契約
-/// - 拒む: [`target`] の拒む手 (NULL を含む) なら `End`
-/// - 後: 固定のブロックは Global なら TRUE、Local なら ERROR_NOT_LOCKED で FALSE。動かせるブロックは、鍵が無ければ ERROR_NOT_LOCKED で FALSE、鍵を一つ外して残れば TRUE、残らなければ最後のエラーを 0 にして FALSE @test(sake::guests globalmem::the_default_host_matches_windows)
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 第 2 ビットの立たない手は検証なしで固定のブロックとして扱い、Global なら TRUE、Local なら ERROR_NOT_LOCKED で FALSE。ビットの立つ載っていない手は ERROR_INVALID_HANDLE としながら Global なら TRUE、Local なら FALSE。動かせるブロックは、鍵が無ければ ERROR_NOT_LOCKED で FALSE、鍵を一つ外して残れば TRUE、残らなければ最後のエラーを 0 にして FALSE @test(sake::guests globalmem::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 項目か最後のエラーを書く途中で止まる
 fn unlock(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
-    match target(ctx, family.name("GlobalUnlock", "LocalUnlock"), handle)? {
-        Target::Fixed => match family {
+    // 実機は第 2 ビットの立たない手を検証なしで固定のブロックとして扱う (glocksweep・gnull
+    // プローブで測定): Global は最後のエラーを変えずに TRUE、Local は ERROR_NOT_LOCKED で FALSE。
+    // ビットの立つ載っていない手は ERROR_INVALID_HANDLE としながら Global なら TRUE、
+    // Local なら FALSE を返す (membad プローブの gunlock.brush)。
+    if handle & MOVEABLE_HANDLE_BIT == 0 {
+        return match family {
             Family::Global => Ok(Reply::Return(TRUE)),
             Family::Local => ctx.fail(ERROR_NOT_LOCKED, FALSE),
-        },
-        Target::Moveable(Moveable { locks: 0, .. }) => ctx.fail(ERROR_NOT_LOCKED, FALSE),
-        Target::Moveable(block) => {
+        };
+    }
+    let Some(block) = ctx.dll().globals.moveable.get(&handle).copied() else {
+        let value = match family {
+            Family::Global => TRUE,
+            Family::Local => FALSE,
+        };
+        return ctx.fail(WinError::INVALID_HANDLE, value);
+    };
+    match block {
+        Moveable { locks: 0, .. } => ctx.fail(ERROR_NOT_LOCKED, FALSE),
+        block => {
             let locks = block.locks.saturating_sub(1);
             store(ctx, handle, Moveable { locks, ..block })?;
             if locks == 0 { ctx.fail(WinError::SUCCESS, FALSE) } else { Ok(Reply::Return(TRUE)) }

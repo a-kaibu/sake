@@ -462,17 +462,36 @@ fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 読み書きできれば広げた長方形を書いて TRUE。できなければ access violation
+/// - 後: 枠の幅が全てゼロなら矩形に触れず TRUE。他は読み書きできれば広げた長方形を書いて TRUE。できなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn grow(ctx: &mut Ctx<'_, '_, User>, addr: u32, insets: Insets) -> Result<Reply, End> {
+    // 実機は枠の幅が全てゼロ (様式 0・WS_POPUP・WS_CHILD でメニュー無しなど) なら矩形を読みも
+    // 書きもせず TRUE を返す — NULL でも縁またぎでもアクセス不可でも違反にならない (membad
+    // プローブの awr.null/freed/edge と awrprobe5/6 の読み取り専用の測定)。
+    if insets.border == 0 && insets.top == 0 {
+        return Ok(Reply::Return(TRUE));
+    }
+    // 枠のある様式では矩形をその場で逐語に読み直して書き戻す — 最初に触るのは +4 (top) で、
+    // 読めなくても書けなくても同じ番地で violation になる (membad プローブの awr.ones は
+    // mem=手+4、awr.readonly も mem=矩形+4 で ip が一致する)。残りの語の順は測っていない。
     let at = ctx.at();
-    let [left, top, right, bottom] = match abi::read_value::<[u32; 4]>(ctx.core().process, ctx.env(), Va::new(addr)).or_fault()? {
-        Ok(fields) => fields.map(u32::cast_signed),
-        Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
-    };
-    let at = ctx.at();
-    write_rect(ctx, at, addr, insets.window(Rect { left, top, right, bottom }), TRUE)
+    for order in [1u32, 0, 2, 3] {
+        let at_word = addr.wrapping_add(4u32.wrapping_mul(order));
+        let value = match abi::read_value::<u32>(ctx.core().process, ctx.env(), Va::new(at_word)).or_fault()? {
+            Ok(value) => value.cast_signed(),
+            Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
+        };
+        let grown = match order {
+            1 => value.wrapping_sub(insets.top),
+            0 => value.wrapping_sub(insets.border),
+            _ => value.wrapping_add(insets.border),
+        };
+        if let Err(fault) = abi::write_u32(ctx.core().process, ctx.env(), Va::new(at_word), grown.cast_unsigned()).or_fault()? {
+            return Ok(Reply::Raise(access_violation(at.eip, fault)));
+        }
+    }
+    Ok(Reply::Return(TRUE))
 }
 
 /// `addr` へ長方形 `rect` を書き、`value` を返す。書けなければ `at` の呼び出しの例外。
