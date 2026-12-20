@@ -24,15 +24,14 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// # 契約
-/// - 拒む: セキュリティ属性か名前の指定なら `End`。ハンドルが尽きれば `Limit`
+/// - 拒む: 名前の指定なら `End`。ハンドルが尽きれば `Limit`
 /// - 後: 最大の数が正で、始めの数が 0 から最大の数までなら、その数のセマフォのハンドルを返す (最後のエラーは 0)。他は ERROR_INVALID_PARAMETER で NULL。合図を作れなければ ERROR_NO_SYSTEM_RESOURCES で NULL
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を作った後でハンドルが尽きれば合図を放してから止まる
 fn create_semaphore_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, initial, maximum, name): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "CreateSemaphoreA";
-    if security != 0 {
-        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
-    }
+    // 実機はセキュリティ属性を受け付けて作る (membad プローブの secattr.valid)。属性は無視する。
+    let _ = security;
     if name != 0 {
         return Err(unsupported(API, Kernel32Case::NamedSemaphore));
     }

@@ -44,7 +44,6 @@ cases! {
         GeometricPen = "幾何のペン",
         GlyphNotScanConvertible = "走査変換できないグリフ",
         GlyphWithoutOutline = "アウトラインの無いグリフ",
-        HandlesExhausted = "ハンドルの番号が尽きた",
         HatchBrushToMono = "白黒のビットマップへの網かけのブラシ",
         IndexOutsideMeasured = "測った範囲の外の番号",
         MaskBlt = "マスクを使う転送",

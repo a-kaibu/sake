@@ -90,16 +90,15 @@ fn another_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Hand
 /// mutex を作る。
 ///
 /// # 契約
-/// - 拒む: セキュリティ属性の指定と `read_name` の拒む名前は止める
+/// - 拒む: `read_name` の拒む名前は止める
 /// - 後: 同じ名前の mutex があればその mutex の新しいハンドルで最後のエラーは ERROR_ALREADY_EXISTS (`owned` は見ない)。同じ名前のイベントがあれば ERROR_INVALID_HANDLE で 0。無ければ持ち主の無い mutex か、`owned` なら呼び出したスレッドが一度持つ mutex のハンドルで最後のエラーは 0。NULL と空の名前は名前の無い mutex @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests namedmutex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を作れなければ ERROR_NO_SYSTEM_RESOURCES と 0
 fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (u32, u32, u32)) -> Result<Reply, End> {
     let process = ctx.process();
     const API: &str = "CreateMutexA";
-    if security != 0 {
-        return Err(unsupported(API, Kernel32Case::SecurityAttributesGiven));
-    }
+    // 実機はセキュリティ属性を受け付けて作る (membad プローブの secattr.valid)。属性は無視する。
+    let _ = security;
     let name = objects::read_name(ctx.process(), ctx.env(), API, name)?.given();
     match name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
         Some(Shared::Mutex(key)) => {

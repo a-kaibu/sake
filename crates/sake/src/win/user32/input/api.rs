@@ -368,12 +368,15 @@ pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): 
 }
 
 /// # 契約
-/// - 拒む: 256 以上の仮想キーなら `End`
-/// - 後: 今のキーの状態と、前に尋ねてから押されたかの印。その印は消す
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 今のキーの状態と、前に尋ねてから押されたかの印。その印は消す。256 以上の仮想キーは ERROR_INVALID_PARAMETER で 0 (実機測定 — GetKeyState と同じ)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(in crate::win::user32) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
-    let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", User32Case::VirtualKeyAbove255))?;
+    // 実機は範囲外の仮想キーに ERROR_INVALID_PARAMETER で 0 を返す (このマシンで測定 — GetKeyState と同じ規則)。
+    let Ok(vk) = u8::try_from(vk) else {
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    };
     Ok(Reply::Return(ctx.dll_mut().desktop.keys.async_state(Vk(vk))))
 }
 

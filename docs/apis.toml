@@ -170,7 +170,7 @@ verified = ["coinit.golden: uninit.before, uninit.first, uninit.second, uninit.a
 module = "gdi32"
 name = "CombineRgn"
 contract = "2 つの領域をモードで組み合わせる。領域は走査線の分解で正規の形 (帯ごとに x の区間を演算し、同じ区間の続く帯は縦に繋げる)。結果の複雑さを返す。COPY は第二の入力を見ない。必要なハンドルが NULL か知らないモードなら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: or, and, xor, diff, copy, bad.mode, null.dst, null.a, data.or, data.and, data.xor, data.diff, data.copy"]
 
 [[api]]
@@ -362,7 +362,7 @@ verified = ["gdihatch.golden: hatch, style6, stylem1, logbrush"]
 module = "kernel32"
 name = "CreateMutexA"
 contract = "NULL と空の名前は名前の無い mutex。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
+unsupported = ["Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
 verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again"]
 
 [[api]]
@@ -397,28 +397,28 @@ verified = ["stock.golden: extstyle.0x00000000, extstyle.0x00000005, extstyle.0x
 module = "gdi32"
 name = "CreatePolygonRgn"
 contract = "多角形の領域を作る。整数の走査線で辺との交差を対にし、整数の x で両端を含まない (描画の Polygon の画素の中心の規則とは違う)。NULL や頂数が 2 より小さいか知らない形なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint"]
 verified = ["gdirgn2.golden: polygon, data.tri, null.poly"]
 
 [[api]]
 module = "gdi32"
 name = "CreateRectRgn"
 contract = "対角の二点を並べ直して矩形の領域を作る。幅か高さが 0 なら空の領域 (ハンドルはできる)。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: createrect, empty.w0"]
 
 [[api]]
 module = "gdi32"
 name = "CreateRectRgnIndirect"
 contract = "RECT の対角の二点を並べ直して矩形の領域を作る。読めない RECT は access violation (+0xc から読む)。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: createrect"]
 
 [[api]]
 module = "kernel32"
 name = "CreateSemaphoreA"
 contract = "最大の数が正で、始めの数が 0 から最大の数までなら、その数のセマフォのハンドルを返す (最後のエラーは 0)。他は NULL と ERROR_INVALID_PARAMETER。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NamedSemaphore"]
+unsupported = ["Kernel32Case::NamedSemaphore"]
 verified = ["semaphore.golden: create, create.error, create.zero_max, create.over, create.negative, create.empty"]
 
 [[api]]
@@ -698,14 +698,14 @@ verified = ["gdirect.golden: equal.yes, equal.no"]
 module = "gdi32"
 name = "EqualRgn"
 contract = "2 つの領域が同じ点を持てば 1。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: equal.self, equal.other, equal.after"]
 
 [[api]]
 module = "gdi32"
 name = "ExcludeClipRect"
 contract = "切り抜き (無ければ面の全体) から、対角の順序をそろえた矩形を抜く。残りが空なら NULLREGION、他は COMPLEXREGION。NULL の DC は 0。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc"]
 verified = ["gdiclip.golden: bmp.exclude, null.exclude"]
 
 [[api]]
@@ -726,14 +726,14 @@ verified = ["threadexit.golden: exit_thread, exit_thread.code, exit_thread.after
 module = "gdi32"
 name = "ExtCreateRegion"
 contract = "RGNDATA のバイト列から領域を作る。0 や NULL、数の足りないデータなら 0。xform は単位行列だけ。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle"]
 verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform"]
 
 [[api]]
 module = "gdi32"
 name = "ExtSelectClipRgn"
 contract = "clip と領域を組み合わせ、面との重なりの複雑さを返す。clip の無い OR・XOR・DIFF は面全体と組み合わせる。領域が NULL なら COPY だけ clip を外す。他のモードでの NULL と不明なモードは 0 で変更なし。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: extselect.or, ext:"]
 
 [[api]]
@@ -787,7 +787,7 @@ verified = ["gdidraw.golden: e.plain, e.opaque, e.clipped, e.both, e.dx, x.extnu
 module = "gdi32"
 name = "FillRgn"
 contract = "領域をブラシで PATCOPY する (clip の内側)。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: fillrgn, f:, null.fillrgn, null.rgn.fill"]
 
 [[api]]
@@ -829,7 +829,7 @@ verified = ["gdiframe.golden: frame, frame.inv, fp"]
 module = "gdi32"
 name = "FrameRgn"
 contract = "領域の縁をブラシで塗る。縁は領域の画素で、左右 w・上下 h 以内の近傍に領域の外があるもの。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint"]
 verified = ["gdirgn2.golden: framergn, fr:, null.frame"]
 
 [[api]]
@@ -916,14 +916,14 @@ verified = ["acp.golden: acp, acp.max"]
 module = "gdi32"
 name = "GetArcDirection"
 contract = "円弧の向き (1 か 2。既定は反時計回りの 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: ad.default, ad.now, ad.nownow"]
 
 [[api]]
 module = "user32"
 name = "GetAsyncKeyState"
-contract = "入力が届いた時点の状態。押していれば 0x8000 (EAX は符号拡張)、前の問い合わせから押されたなら 1 を足し、問い合わせでそれを消す。"
-unsupported = ["User32Case::VirtualKeyAbove255"]
+contract = "入力が届いた時点の状態。押していれば 0x8000 (EAX は符号拡張)、前の問い合わせから押されたなら 1 を足し、問い合わせでそれを消す。 256 以上の仮想キーは ERROR_INVALID_PARAMETER で 0。"
+unsupported = []
 verified = ["input.golden: async.shift"]
 
 [[api]]
@@ -976,14 +976,14 @@ verified = ["devbitmap.golden: bb.get8, bb.bits, bb.get32, bb.bits32, bb.get3, b
 module = "gdi32"
 name = "GetCharABCWidthsA"
 contract = "first から last までの ABC (前の隙間 0・幅・後の隙間 0) を ABC の列に書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ReversedRange", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::GlyphWithoutOutline"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ReversedRange", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::GlyphWithoutOutline"]
 verified = ["gditext.golden: abc.AB, abc.null"]
 
 [[api]]
 module = "gdi32"
 name = "GetCharWidth32A"
 contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は glyph 0 の幅、0xffff を越える番号は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ReversedRange", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ReversedRange", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::NonAsciiCharacter"]
 verified = ["gditext.golden: cw.ABC, cw.kana, cw.dbl, cw.null", "gdifont.golden: a16w.be.fail, a16w.le.fail, a16w.kana, j16w.lead, j16w.invalid80, j16w.invalida0, j16w.fwA, j16w.kanji, j16w.over.fail, j16w.be, j16w.le, j16w.kana, j16w.ascii"]
 
 [[api]]
@@ -1033,7 +1033,7 @@ verified = ["gdiget.golden: clipbox, clipbox.cut, clipbox.null, cb, cc"]
 module = "gdi32"
 name = "GetClipRgn"
 contract = "clip を領域に写して 1。clip が無ければ 0。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: getclip, gc"]
 
 [[api]]
@@ -1054,7 +1054,7 @@ verified = ["curdir.golden: get.full, get.query, get.short, get.short.untouched,
 module = "gdi32"
 name = "GetCurrentObject"
 contract = "選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::DcWithoutBitmap", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::DcWithoutBitmap", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: gco.pen, gco.brush, gco.font, gco.bitmap, gco.pal4, gco.pal5, gco.region, gco.null, gco.bad"]
 
 [[api]]
@@ -1498,14 +1498,14 @@ verified = ["gdiget.golden: rop2.def, rop2.get, rop2.null"]
 module = "gdi32"
 name = "GetRegionData"
 contract = "RGNDATAHEADER と矩形の並びを書く。nRgnSize は矩形の並びだけの大きさ。0 か NULL なら必要な大きさ。NULL の領域なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: data.rect, got, hdr, null.data"]
 
 [[api]]
 module = "gdi32"
 name = "GetRgnBox"
 contract = "囲む矩形を書いて複雑さを返す。空なら 0 を書いて NULLREGION。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: box, rb, empty.box, eb, null.box"]
 
 [[api]]
@@ -1599,14 +1599,14 @@ verified = ["clock.golden: wall.error, wall.forward, time.between"]
 module = "gdi32"
 name = "GetTextAlign"
 contract = "文字の揃えを返す (既定は 0)。NULL の DC は ERROR_INVALID_HANDLE で 0xffffffff。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: align.default, align.now, align.now2, align.ucp, align.nullget"]
 
 [[api]]
 module = "gdi32"
 name = "GetTextCharacterExtra"
 contract = "文字の間隔 (既定は 0)。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: tce.default, tce.now, tce.nullget"]
 
 [[api]]
@@ -1620,14 +1620,14 @@ verified = ["gdiget.golden: textcolor.def, textcolor.set"]
 module = "gdi32"
 name = "GetTextExtentExPointA"
 contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでは ASCII に加え、SHIFTJIS_CHARSET の cp932 も測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (1 から 256 は実測表、太字は +1) にする。累積幅はバイトの番号ごとで、2 バイト文字の両方のバイトに同じ値を書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::NonAsciiCharacter"]
 verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit, j16x.cp9.fit, j16x.cp13.fit, j16x.cp18.fit, j16x.cp27.fit, j16x.cp99.fit"]
 
 [[api]]
 module = "gdi32"
 name = "GetTextExtentPoint32A"
 contract = "文字列の幅 (ASCII の幅の表の和。cp932 の lead byte と続くバイトの対は一律 16、0x80-0xFF の単バイトは測った表) と高さ (空でなければ 18、空なら 0) を SIZE に書く。メモリフォントでは cmap の advance を使い、SHIFTJIS_CHARSET の cp932 の対や半角カナも測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (正負の高さ 1 から 256 は実測表、高さ 0 は -18、太字は +1) にする。長さは len の文字まで。NULL の DC は ERROR_INVALID_HANDLE、負の長さは ERROR_INVALID_PARAMETER で 0。正の長さでは最後のエラーを 0 にし、長さ 0 では変えない。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::NonAsciiCharacter"]
 verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello, ext.num, ext.all, ext.empty, ext.len, ext.null", "gdifont.golden: j16cp.ascii.x, j16cp.jp.x, j16cp.kana.x, j16cp.lead.x, j16cp.badtrail.x, j16cp.mix.x, j16cp.kmix.x, lh8b.x, lh12b.x, lh16n.x, lh16b.x, lh20b.x, lh24b.x, lh32n.x, lh48b.x, ln16n.x, ln16b.x, ln32n.x, ln32b.x, lz16n.x, lz16b.x"]
 
 [[api]]
@@ -1641,14 +1641,14 @@ verified = ["gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, 
 module = "gdi32"
 name = "GetTextFaceA"
 contract = "フォントの名前 (既定は System) を大きさ -1 までの長さで NUL 終わりで書いて、書いた長さ (NUL は数えない) を返す。NULL の DC は ERROR_INVALID_HANDLE、大きさ 0 は ERROR_INVALID_PARAMETER で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: face.len, face.short, face.null"]
 
 [[api]]
 module = "gdi32"
 name = "GetTextMetricsA"
 contract = "TEXTMETRICA の 60 バイトを書く: 高さ 18・上がり 16・下がり 2・内の行間 0・外の行間 2・平均の幅 8・最大の幅 16・太さ 400、残りは 0 (残りは測っていない)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: tm.default, tm.null", "gdifont0.golden: u16.h, u16.asc, u16.int, u256.h, u500.asc, u1000.desc, u1024.h, u2000.h, u2048.h, u4096.h, u4096.int, u16.ave, u256.max, u16.x, u256.y"]
 
 [[api]]
@@ -3690,7 +3690,7 @@ verified = ["gdiframe.golden: invert, i0, i1, i2, invert.inv, ip, null.inv"]
 module = "gdi32"
 name = "InvertRgn"
 contract = "領域の画素を反転する。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint"]
 verified = ["gdirgn2.golden: invertrgn, i:, null.invert"]
 
 [[api]]
@@ -4037,7 +4037,7 @@ verified = ["oemchar.golden: oembuff.0, oembuff.3"]
 module = "gdi32"
 name = "OffsetClipRgn"
 contract = "切り抜きをずらして複雑さを返す。切り抜きが無ければ SIMPLEREGION、NULL の DC は 0。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc"]
 verified = ["gdiclip.golden: bmp.offset, offset, null.offset"]
 
 [[api]]
@@ -4051,7 +4051,7 @@ verified = ["gdirect.golden: offset, or"]
 module = "gdi32"
 name = "OffsetRgn"
 contract = "領域をずらして複雑さを返す。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: offset, ob, null.offset"]
 
 [[api]]
@@ -4141,7 +4141,7 @@ verified = ["affinity.golden: open.self, open.self.error, open.zero, open.missin
 module = "gdi32"
 name = "PaintRgn"
 contract = "領域を DC の選んであるブラシで PATCOPY する。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint"]
 verified = ["gdirgn2.golden: paintrgn, p:, null.paint, null.rgn.paint"]
 
 [[api]]
@@ -4202,7 +4202,7 @@ verified = ["gdipoly.golden: bezto, bezto.pos, bezto.few"]
 module = "gdi32"
 name = "PolyPolygon"
 contract = "複数の多角形を1度に塗り辺を引く。破線のペンの枠は多角形ごとに最初の頂点から位相 0 で始まり、頂点の順に連続する。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::UnreadableCount", "Gdi32Case::PolygonUnderTwoVertices", "Gdi32Case::TooManyVertices", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::UnreadableCount", "Gdi32Case::PolygonUnderTwoVertices", "Gdi32Case::TooManyVertices", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: pp, pp.null"]
 
 [[api]]
@@ -4223,7 +4223,7 @@ verified = ["gdiframe.golden: polyline, pos, null.poly, one"]
 module = "gdi32"
 name = "PolylineTo"
 contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。太いペンでは Polyline と同じ widened outline を開始位置を含む全体の折れ線に使う。点が 1 つも無ければ FALSE。NULL の DC は FALSE。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null"]
 
 [[api]]
@@ -4251,14 +4251,14 @@ verified = ["cursor.golden: pt.inside, pt.left_top, pt.right, pt.bottom, pt.left
 module = "gdi32"
 name = "PtInRegion"
 contract = "点が領域に入るか (左と上は含み右と下は含まない)。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: pt.in, pt.edge, pt.left, pt.out, empty.pt, null.pt"]
 
 [[api]]
 module = "gdi32"
 name = "PtVisible"
 contract = "点が見えるか (切り抜きと面の範囲の重なりの中か)。左端・上端を含み右端・下端は含まない。NULL の DC は 0xffffffff。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc"]
 verified = ["gdiclip.golden: vis.in, bmp.vis.in, bmp.cvis.edge.l, bmp.cvis.excl.r, null.vis"]
 
 [[api]]
@@ -4292,14 +4292,14 @@ verified = ["palette.golden: realize, realize.default"]
 module = "gdi32"
 name = "RectInRegion"
 contract = "対角の順序をそろえた矩形が領域と重なれば 1。幅や高さが 0 でも辺が領域の内側を通れば 1。NULL なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::HandlesExhausted", "Gdi32Case::RegionGetObject"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadableRect", "Gdi32Case::UnwritableRect", "Gdi32Case::UnwritableOut", "Gdi32Case::SizeTooSmall", "Gdi32Case::RegionGetObject"]
 verified = ["gdirgn.golden: rin.in, rin.part, rin.out"]
 
 [[api]]
 module = "gdi32"
 name = "RectVisible"
 contract = "対角の順序をそろえた矩形が少しでも見えるか。幅や高さが 0 でも辺が可視領域の内側を通れば 1。NULL の DC は 0xffffffff、NULL の RECT なら 0。"
-unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc"]
 verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis, rvis.null"]
 
 [[api]]
@@ -4577,7 +4577,7 @@ verified = ["window.golden: send.result, proc.inner.result, send.destroyed"]
 module = "gdi32"
 name = "SetArcDirection"
 contract = "円弧の向きを 1 (反時計回り) か 2 (時計回り) に替えて前の向きを返す。他の値は 0 で変えない。NULL の DC は 0 と ERROR_INVALID_HANDLE。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: ad.prev, ad.bad, ad.null"]
 
 [[api]]
@@ -4755,7 +4755,7 @@ verified = ["menustate.golden: set.check, set.again, set.clear, set.clear_plain,
 module = "gdi32"
 name = "SetPaletteEntries"
 contract = "パレットの項目を始めの位置から書き換え、パレットの終わりまでに収まった数を返す (終わりを超える分は書かない)。パレットでないハンドルは 0 と ERROR_INVALID_HANDLE。"
-unsupported = ["Gdi32Case::NonPaletteGdiObject", "Gdi32Case::UnreadableItem", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NonPaletteGdiObject", "Gdi32Case::UnreadableItem"]
 verified = ["gditext.golden: spe, gpe, spe.over, spe.null"]
 
 [[api]]
@@ -4821,14 +4821,14 @@ verified = ["gdistr.golden: shrink42"]
 module = "gdi32"
 name = "SetTextAlign"
 contract = "文字の揃えを (確かめずに) 替えて前の揃えを返す。NULL の DC は ERROR_INVALID_HANDLE で 0xffffffff。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: align.prev, align.prev2, align.null"]
 
 [[api]]
 module = "gdi32"
 name = "SetTextCharacterExtra"
 contract = "文字の間隔を (負も確かめずに) 替えて前の間隔を返す。幅の計算では文字ごとに間隔を足す。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: tce.prev, tce.neg, tce.back, tce.null, ext.spacing, ext.negsp"]
 
 [[api]]
