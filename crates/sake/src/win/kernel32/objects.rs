@@ -15,8 +15,11 @@ use crate::win::abi::{self, Guest};
 
 use crate::win::api::unsupported;
 use crate::win::kernel32::mutex::MutexKey;
+use crate::win::ctx::Ctx;
+use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::codepage::wide;
 use crate::win::kernel32::path::MAX_PATH_CHARS;
-use crate::win::{Env, state};
+use crate::win::state;
 use crate::end::End;
 use crate::guest::Va;
 
@@ -27,11 +30,15 @@ pub(in crate::win) enum Shared {
     Event(kome::ObjectId),
     /// mutex。
     Mutex(MutexKey),
+    /// セマフォ (kome の合図)。
+    Semaphore(kome::ObjectId),
 }
 
-/// 名前空間の名前 (終わりの 0 を含めない、空でない)。バイトはこのモジュールの外から読めない。
+/// 名前空間の名前 (UTF-16 の単位、終わりの 0 を含めない、空でない)。A 版の名前は既定の ANSI コードページで
+/// UTF-16 にしてから鍵にするので、A 版と W 版の同じ名前は同じオブジェクトを指す (guest/mutexw.golden の ansi)。
+/// 単位はこのモジュールの外から読めない。
 #[derive(Debug)]
-pub(in crate::win) struct ObjectName(Vec<u8>);
+pub(in crate::win) struct ObjectName(Vec<u16>);
 
 /// 名前の引数。
 #[derive(Debug)]
@@ -60,28 +67,75 @@ impl Name {
     }
 }
 
-/// `api` の名前の引数 `name` を読む。
+/// `api` の ANSI の名前の引数 `name` を読み、既定の ANSI コードページで UTF-16 にする。
 ///
 /// # 契約
-/// - 拒む: 読めない名前、MAX_PATH を超える名前、[`namespaced`] の拒む名前は `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: NULL・空・名前 (名前空間の印は [`namespaced`] の鍵にする) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
+/// - 拒む: 読めない名前、MAX_PATH を超える名前、既定の ANSI コードページで UTF-16 にできない名前、[`namespaced`] の拒む名前は `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: NULL・空・名前 (名前空間の印は [`namespaced`] の鍵にする) @test(sake::guests namedmutex::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests mutexw::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(kome::ProcessId, &mut Env, &str, u32) -> Result<Name, End>)]
-pub(in crate::win) fn read_name(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, name: u32) -> Result<Name, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Name, End>)]
+pub(in crate::win) fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Name, End> {
     if name == 0 {
         return Ok(Name::Null);
     }
-    let text = abi::read_name(process, env, Va::new(name), MAX_PATH_CHARS, unsupported(api, Kernel32Case::NameOverMaxPath)).or_unsupported(api, Kernel32Case::UnreadableName)?;
-    Ok(if text.is_empty() { Name::Empty } else { Name::Text(ObjectName(namespaced(api, text)?)) })
+    let code_page = ctx.core().code_page;
+    let text = abi::read_name(ctx.process(), ctx.env(), Va::new(name), MAX_PATH_CHARS, unsupported(api, Kernel32Case::NameOverMaxPath)).or_unsupported(api, Kernel32Case::UnreadableName)?;
+    let units = wide(&text, code_page).ok_or(unsupported(api, Kernel32Case::UndecodableObjectName))?;
+    named(api, units)
 }
 
-/// セッションの名前空間の印 (名前の無い印と同じ所)。
-const LOCAL: &[u8] = b"Local\\";
-///全体の名前空間の印。
-const GLOBAL: &[u8] = b"Global\\";
+/// `api` の UTF-16 の名前の引数 `name` を読む。
+///
+/// # 契約
+/// - 拒む: 読めない名前、MAX_PATH を超える名前、[`namespaced`] の拒む名前は `api` の `Unsupported`。kome の失敗は `End`
+/// - 後: NULL・空・名前 (名前空間の印は [`namespaced`] の鍵にする) @test(sake::guests mutexw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Name, End>)]
+pub(in crate::win) fn read_name_wide(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Name, End> {
+    if name == 0 {
+        return Ok(Name::Null);
+    }
+    let mut units = Vec::new();
+    loop {
+        let offset = u32::try_from(units.len().saturating_mul(2)).map_err(|_| unsupported(api, Kernel32Case::NameOverMaxPath))?;
+        let mut pair = [0u8; 2];
+        abi::read_into(ctx.process(), ctx.env(), Va::new(name.wrapping_add(offset)), &mut pair).or_unsupported(api, Kernel32Case::UnreadableName)?;
+        let unit = u16::from_le_bytes(pair);
+        if unit == 0 {
+            break;
+        }
+        if units.len() >= MAX_PATH_CHARS {
+            return Err(unsupported(api, Kernel32Case::NameOverMaxPath));
+        }
+        units.push(unit);
+    }
+    named(api, units)
+}
+
+/// UTF-16 の名前 `units` の引数の種類。
+///
+/// # 契約
+/// - 拒む: [`namespaced`] の拒む名前は `api` の `Unsupported`
+/// - 後: 空なら `Empty`、他は [`namespaced`] の鍵の `Text` @test(sake::guests namedmutex::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
+#[flux_rs::sig(fn(&str, Vec<u16>) -> Result<Name, End>)]
+fn named(api: &'static str, units: Vec<u16>) -> Result<Name, End> {
+    Ok(if units.is_empty() { Name::Empty } else { Name::Text(ObjectName(namespaced(api, units)?)) })
+}
+
+/// セッションの名前空間の印 (名前の無い印と同じ所、UTF-16 の単位)。
+const LOCAL: &[u16] = &[0x4C, 0x6F, 0x63, 0x61, 0x6C, 0x5C];
+/// 全体の名前空間の印 (UTF-16 の単位)。
+const GLOBAL: &[u16] = &[0x47, 0x6C, 0x6F, 0x62, 0x61, 0x6C, 0x5C];
+/// バックスラッシュの UTF-16 の単位。
+const BACKSLASH: u16 = 0x5C;
 
 /// 名前の表の鍵。`Local\` の名前は印の無い名前と同じオブジェクトを指し、`Global\` の名前は別の (全体の)
 /// 名前空間のオブジェクトを指す (guest/trialmisc.golden の mutex.*)。全体の名前は印を付けたまま鍵にする
@@ -89,25 +143,25 @@ const GLOBAL: &[u8] = b"Global\\";
 ///
 /// # 契約
 /// - 拒む: [`dropped_prefix`] が None なら `api` の `Unsupported`
-/// - 後: 名前から [`dropped_prefix`] のバイトを外した鍵 @test(sake::guests trialmisc::the_default_host_matches_windows)
+/// - 後: 名前から [`dropped_prefix`] の単位を外した鍵 @test(sake::guests trialmisc::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 名前はゲストのバイトで、u8 の全ての値をとる
-#[flux_rs::sig(fn(&str, Vec<u8>) -> Result<Vec<u8>, End>)]
-fn namespaced(api: &'static str, mut text: Vec<u8>) -> Result<Vec<u8>, End> {
+/// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
+#[flux_rs::sig(fn(&str, Vec<u16>) -> Result<Vec<u16>, End>)]
+fn namespaced(api: &'static str, mut text: Vec<u16>) -> Result<Vec<u16>, End> {
     let Some(dropped) = dropped_prefix(&text) else { return Err(unsupported(api, Kernel32Case::NameWithBackslash)) };
     text.drain(..dropped);
     Ok(text)
 }
 
-/// 名前の鍵にするとき先頭から外すバイトの数。
+/// 名前の鍵にするとき先頭から外す単位の数。
 ///
 /// # 契約
 /// - 拒む: `Local\`・`Global\` 以外のバックスラッシュ (他の名前空間)、印の後のバックスラッシュは None
 /// - 後: `Local\` で始まれば 6、他 (`Global\` で始まるか、バックスラッシュの無い名前) は 0 @kani(object_name_namespaces)
 ///
-/// 篩型で絞らない: 名前はゲストのバイトで、u8 の全ての値をとる
-#[flux_rs::sig(fn(&[u8]) -> Option<usize>)]
-fn dropped_prefix(text: &[u8]) -> Option<usize> {
+/// 篩型で絞らない: 名前はゲストの単位で、u16 の全ての値をとる
+#[flux_rs::sig(fn(&[u16]) -> Option<usize>)]
+fn dropped_prefix(text: &[u16]) -> Option<usize> {
     let (dropped, rest) = if let Some(rest) = text.strip_prefix(LOCAL) {
         (LOCAL.len(), rest)
     } else if let Some(rest) = text.strip_prefix(GLOBAL) {
@@ -115,14 +169,14 @@ fn dropped_prefix(text: &[u8]) -> Option<usize> {
     } else {
         (0, text)
     };
-    if rest.contains(&b'\\') { None } else { Some(dropped) }
+    if rest.contains(&BACKSLASH) { None } else { Some(dropped) }
 }
 
 /// 一つのオブジェクトの名前とハンドルの数。
 #[derive(Debug)]
 struct Entry {
     /// 名前 (名前の無いオブジェクトは None)。
-    name: Option<Vec<u8>>,
+    name: Option<Vec<u16>>,
     /// 開いているハンドルの数。
     handles: u32,
 }
@@ -143,7 +197,7 @@ pub(in crate::win) struct Objects {
     /// オブジェクトから名前とハンドルの数へ。
     entries: BTreeMap<Shared, Entry>,
     /// 名前からオブジェクトへ。
-    names: BTreeMap<Vec<u8>, Shared>,
+    names: BTreeMap<Vec<u16>, Shared>,
 }
 
 impl Objects {

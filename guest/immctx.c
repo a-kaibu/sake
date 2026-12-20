@@ -6,6 +6,7 @@
  * - detach: ImmAssociateContext(ウィンドウ, NULL) の答えが NULL か、get の文脈と同じか、最後のエラー。
  * - detach_again: もう一度外す答え。get_detached: 外した後の ImmGetContext。
  * - attach: 前の文脈を付け直す答え。get_attached: 付け直した後の ImmGetContext が前の文脈か。
+ * - release・release_again: ImmReleaseContext の答え (.null の欄に書く) と最後のエラー。
  * - null_window: ImmAssociateContext(NULL, NULL) の答えと最後のエラー。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -72,8 +73,10 @@ void entry(void) {
     SetLastError(MARK);
     answer = ImmGetContext(hwnd);
     row("get_attached", answer == NULL, answer == context);
-    ImmReleaseContext(hwnd, answer);
-    ImmReleaseContext(hwnd, context);
+    SetLastError(MARK);
+    row("release", (DWORD)ImmReleaseContext(hwnd, answer), 0);
+    SetLastError(MARK);
+    row("release_again", (DWORD)ImmReleaseContext(hwnd, context), 0);
     SetLastError(MARK);
     answer = ImmAssociateContext(NULL, NULL);
     row("null_window", answer == NULL, 0);

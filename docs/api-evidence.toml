@@ -958,3 +958,9 @@ kani = "user_family_shown_step"
 apis = ["user32!GetWindowLongA", "user32!SetWindowLongA"]
 clauses = []
 kani = "user_control_extra_bytes"
+
+[[check]]
+apis = ["user32!GetDesktopWindow", "user32!GetWindowLongA"]
+clauses = []
+kani = "user_desktop_longs"
+domain = "GetDesktopWindow のデスクトップの様式とハンドル"

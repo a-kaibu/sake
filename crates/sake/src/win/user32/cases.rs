@@ -288,6 +288,7 @@ cases! {
         UnmeasuredControlExtendedStyle = "測っていないコントロールの拡張の様式",
         UnmeasuredControlMessage = "測っていないコントロールのメッセージ",
         UnmeasuredControlStyle = "測っていないコントロールの様式",
+        UnmeasuredDesktopLong = "デスクトップの GWL_STYLE・GWL_EXSTYLE の他の GetWindowLongA",
         UnmeasuredDialogStyle = "測っていないダイアログの様式",
         UnmeasuredExtendedStyleFrame = "測っていない拡張の様式の枠",
         UnmeasuredIndex = "測っていない番号",

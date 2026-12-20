@@ -24,6 +24,7 @@ pub mod rects;
 pub mod paint;
 pub(crate) mod place;
 pub(crate) mod display;
+pub(super) mod desktop;
 pub(crate) mod cursor;
 pub(crate) mod icons;
 pub(crate) mod rescursor;
@@ -283,30 +284,7 @@ pub struct Class {
     pub windows: u32,
 }
 
-/// ウィンドウの家族の中の位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Family {
-    /// 親の無いウィンドウ (持ち主も無い)。
-    Top,
-    /// 子のウィンドウ (WS_CHILD)。
-    Child {
-        /// 親。
-        parent: Hwnd,
-        /// 子の番号 (GWL_ID)。
-        id: u32,
-    },
-}
-
-/// ウィンドウの手続きの持ち主。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Role {
-    /// ゲストが登録したクラスのウィンドウ。
-    Guest,
-    /// システムのコントロール (手続きはホストの [`control`])。
-    Control(control::Control),
-    /// ダイアログ (クラス #32770、手続きはホストの DefDlgProcA)。
-    Dialog(dialog::Modal),
-}
+pub use family::{Family, Role};
 
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -523,6 +501,30 @@ pub struct User {
     next_order: u64,
 }
 
+/// 次に作るウィンドウのハンドルの覚え `next` (0 は始め) から、渡すハンドルと次の覚え。
+///
+/// # 契約
+/// - 拒む: 32 ビットを超えれば `None`
+/// - 後: 0x0001_0002 から 2 ずつで、デスクトップ ([`desktop::DESKTOP`]) は飛ばす。次の覚えは渡すハンドルより大きい @kani(user_desktop_longs)
+///
+/// 篩型で絞らない: 覚えはどの値でも (足すだけ)
+#[flux_rs::sig(fn(u32) -> Option<(u32, u32)>)]
+pub(in crate::win) const fn next_window_handle(next: u32) -> Option<(u32, u32)> {
+    let hwnd = if next == 0 { FIRST_HWND } else { next };
+    let hwnd = if hwnd == desktop::DESKTOP {
+        match hwnd.checked_add(2) {
+            Some(skipped) => skipped,
+            None => return None,
+        }
+    } else {
+        hwnd
+    };
+    match hwnd.checked_add(2) {
+        Some(after) => Some((hwnd, after)),
+        None => None,
+    }
+}
+
 /// クラスの名前を比べるための形 (ASCII の大文字)。
 ///
 /// # 契約
@@ -569,12 +571,12 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 32 ビットを超えれば尽きて `None`
-    /// - 後: 0x0001_0002 から 2 ずつの、前に返していないハンドル @test(atoms_and_handles_are_fresh_until_they_run_out)
+    /// - 後: 0x0001_0002 から 2 ずつの、前に返していない、デスクトップ ([`desktop::DESKTOP`]) でないハンドル @test(atoms_and_handles_are_fresh_until_they_run_out) @kani(user_desktop_longs)
     /// - 変える: self.next_hwnd
     /// - 失敗: 何も変えない @test(atoms_and_handles_are_fresh_until_they_run_out)
     pub fn take_hwnd(&mut self) -> Option<Hwnd> {
-        let hwnd = if self.next_hwnd == 0 { FIRST_HWND } else { self.next_hwnd };
-        self.next_hwnd = hwnd.checked_add(2)?;
+        let (hwnd, next) = next_window_handle(self.next_hwnd)?;
+        self.next_hwnd = next;
         Some(Hwnd(hwnd))
     }
 
@@ -801,7 +803,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 30] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 31] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
@@ -810,6 +812,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 30] = [
     &dialog::items::APIS,
     &family::APIS,
     &cursor::APIS,
+    &desktop::APIS,
     &display::APIS,
     &enumerate::APIS,
     &frame::APIS,

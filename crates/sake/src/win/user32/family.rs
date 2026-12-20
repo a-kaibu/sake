@@ -15,7 +15,32 @@ use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::seq::{Done, Send, Step};
-use super::{ClassEncoding, Family, Hwnd, Role};
+use super::{ClassEncoding, Hwnd};
+
+/// ウィンドウの家族の中の位置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Family {
+    /// 親の無いウィンドウ (持ち主も無い)。
+    Top,
+    /// 子のウィンドウ (WS_CHILD)。
+    Child {
+        /// 親。
+        parent: Hwnd,
+        /// 子の番号 (GWL_ID)。
+        id: u32,
+    },
+}
+
+/// ウィンドウの手続きの持ち主。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Role {
+    /// ゲストが登録したクラスのウィンドウ。
+    Guest,
+    /// システムのコントロール (手続きはホストの [`super::control`])。
+    Control(super::control::Control),
+    /// ダイアログ (クラス #32770、手続きはホストの DefDlgProcA)。
+    Dialog(super::dialog::Modal),
+}
 
 /// 家族の関数。
 pub static APIS: [Api; 6] = [

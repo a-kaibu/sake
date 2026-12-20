@@ -86,6 +86,7 @@ proofs = [
     "sake:user_dialog_end_value",
     "sake:user_family_shown_step",
     "sake:user_control_extra_bytes",
+    "sake:user_desktop_longs",
   ],
   [
     "sake:user_metric_wide_history_scope",

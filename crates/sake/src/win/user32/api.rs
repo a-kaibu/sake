@@ -18,6 +18,7 @@ use crate::win::callback::{Arg, Callback, CreateStep, Then};
 use crate::win::error::WinError;
 use crate::win::{Env, Reply, Windows, state};
 use kome::{ProcessId, ThreadId};
+use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
 pub static APIS: [Api; 40] = [
@@ -504,13 +505,13 @@ fn destroy_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply,
 
 /// # 契約
 /// - 拒む: なし
-/// - 後: ウィンドウがあれば 1、無ければ 0
+/// - 後: ウィンドウかデスクトップなら 1、無ければ 0 @test(sake::guests desktopwin::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn is_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(u32::from(ctx.dll().window(hwnd).is_some())))
+    Ok(Reply::Return(u32::from(hwnd == desktop::DESKTOP || ctx.dll().window(hwnd).is_some())))
 }
 
 /// GetWindowLongA・SetWindowLongA の番号 `index` が、システムのコントロール (`control`) の追加のバイト (測っていない
@@ -528,8 +529,8 @@ pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
 }
 
 /// # 契約
-/// - 拒む: 最後のエラーを書けないか、コントロールの追加のバイトなら `End`
-/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。無いウィンドウか範囲の外なら最後のエラーを付けて 0 @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: 最後のエラーを書けないか、コントロールの追加のバイトなら `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
+/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。デスクトップは [`desktop::desktop_long`] @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -537,6 +538,9 @@ pub(super) const fn control_extra_bytes(index: u32, control: bool) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
     let _at = ctx.at();
+    if hwnd == desktop::DESKTOP {
+        return desktop::desktop_long(index).map(Reply::Return).ok_or(unsupported("GetWindowLongA", User32Case::UnmeasuredDesktopLong));
+    }
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),

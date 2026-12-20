@@ -63,7 +63,7 @@ processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と
 processor_level_revision	1	level_and_revision の全 u32 の CPUID 署名。系列とモデル・ステッピングの組み立て。
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
-object_name_namespaces	10	dropped_prefix の長さ 0..9 の全バイト列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
+object_name_namespaces	10	dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 default_locale_of_code_page	1	locale_of の両方のコードページの設定。
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
@@ -159,3 +159,4 @@ user_dialog_item_lookup	4	三つの子の任意の家族の位置 (親の無い�
 user_dialog_end_value	1	任意のダイアログの状態と二つの EndDialog の値。最後の値を覚え他の欄を変えないこと、系の基準の単位の横 8・縦 16。メッセージの送り方を除く
 user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウと任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
+user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え

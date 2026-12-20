@@ -14,6 +14,7 @@ use super::{Point, Rect, Window};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, At, FirstUse, Measured, TRUE, api, unsupported};
+use crate::win::user32::desktop;
 use crate::win::error::WinError;
 use crate::win::{Reply, access_violation};
 
@@ -563,13 +564,17 @@ fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style,
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば選んだ長方形を書いて TRUE。書けなければ access violation
+/// - 後: デスクトップは画面の全体を書いて TRUE (guest/desktopwin.golden)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば選んだ長方形を書いて TRUE。書けなければ access violation @test(sake::guests desktopwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーか長方形を書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, fn(&Window) -> Rect) -> Result<Reply, End>)]
 fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
+    if hwnd == desktop::DESKTOP {
+        let at = ctx.at();
+        return write_rect(ctx, at, rect, desktop::desktop_rect(), TRUE);
+    }
     let window = match window_or_fail(ctx, hwnd, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),

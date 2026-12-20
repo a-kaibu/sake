@@ -408,14 +408,14 @@ verified = ["gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows, dib1.ok
 [[api]]
 module = "kernel32"
 name = "CreateDirectoryA"
-contract = "C:\\ を記憶域の根とする ASCII の名前のディレクトリを作って TRUE を返す (成功は最後のエラーを変えない)。既にあれば (ファイルでも、大文字と小文字だけ違っても) ERROR_ALREADY_EXISTS、途中のディレクトリが無いかファイルなら ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で FALSE。名前を読めなければアクセス違反の例外。記述子の無いセキュリティ属性は長さと継ぐ旗に依らず NULL と同じ。"
+contract = "C:\\ を記憶域の根とする ASCII の名前のディレクトリを作って TRUE を返す (成功は最後のエラーを変えない)。既にあれば (ファイルでも、大文字と小文字だけ違っても) ERROR_ALREADY_EXISTS、途中のディレクトリが無いかファイルなら ERROR_PATH_NOT_FOUND、空の名前は ERROR_PATH_NOT_FOUND、使えない文字は ERROR_INVALID_NAME で FALSE。名前を読めなければアクセス違反の例外。記述子の無いセキュリティ属性は長さと継ぐ旗に依らず NULL と同じ。根 (C:\\、根が今のディレクトリなら C:) は ERROR_ALREADY_EXISTS で FALSE。"
 unsupported = [
     "Kernel32Case::UnreadableSecurityAttributes", "Kernel32Case::SecurityDescriptorGiven",
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
 ]
-verified = ["folders.golden: mkdir.new, mkdir.again, mkdir.other_case, mkdir.inner, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, mkdir.over_file, mkdir.under_file"]
+verified = ["secdir.golden: len4, len4.again, len0, len12, len12.inherit, len100, drive, root, missing_parent", "folders.golden: mkdir.new, mkdir.again, mkdir.other_case, mkdir.inner, mkdir.missing_parent, mkdir.empty, mkdir.bad_name, mkdir.over_file, mkdir.under_file"]
 
 [[api]]
 module = "kernel32"
@@ -498,8 +498,16 @@ verified = ["gdihatch.golden: hatch, style6, stylem1, logbrush"]
 module = "kernel32"
 name = "CreateMutexA"
 contract = "NULL と空の名前は名前の無い mutex。Local\\ の名前は印の無い名前と同じ、Global\\ の名前は別の名前。同じ名前 (大文字と小文字を区別する) の mutex があればその新しいハンドルを返し、最後のエラーを ERROR_ALREADY_EXISTS にする (owned は見ない)。無ければ作り、owned なら呼び出したスレッドが一度持つ。作ったら最後のエラーを 0 にする。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。最後のハンドルを閉じると名前も消える。"
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again", "trialmisc.golden: mutex.create_local", "semname.golden: mutex_name"]
+
+
+[[api]]
+module = "kernel32"
+name = "CreateMutexW"
+contract = "CreateMutexA と同じ (名前は UTF-16)。A 版の同じ名前とは同じ mutex。"
 unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
-verified = ["mutex.golden: create.made, create.owned, contend.blocked", "namedmutex.golden: create.first, create.again, create.again.same, create.again.release, create.empty, create.empty.again, close.first, open.one_left, open.all_closed, owned.create, owned.release.again", "trialmisc.golden: mutex.create_local"]
+verified = ["mutexw.golden: first, again, ansi, owned, null_name"]
 
 [[api]]
 module = "gdi32"
@@ -553,9 +561,9 @@ verified = ["gdirgn.golden: createrect"]
 [[api]]
 module = "kernel32"
 name = "CreateSemaphoreA"
-contract = "最大の数が正で、始めの数が 0 から最大の数までなら、その数のセマフォのハンドルを返す (最後のエラーは 0)。他は NULL と ERROR_INVALID_PARAMETER。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
-unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NamedSemaphore"]
-verified = ["semaphore.golden: create, create.error, create.zero_max, create.over, create.negative, create.empty"]
+contract = "最大の数が正で、始めの数が 0 から最大の数までなら: 同じ名前のセマフォがあればその新しいハンドルを返して最後のエラーは ERROR_ALREADY_EXISTS (数は見ない)、同じ名前のイベントか mutex があれば NULL と ERROR_INVALID_HANDLE、無ければその数のセマフォのハンドルを返す (最後のエラーは 0、NULL と空の名前は名前の無いセマフォ)。名前はイベント・mutex と同じ名前空間で、最後のハンドルを閉じると消える。他は NULL と ERROR_INVALID_PARAMETER。資源の不足は NULL と ERROR_NO_SYSTEM_RESOURCES。"
+unsupported = ["Kernel32Case::SecurityAttributesGiven", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+verified = ["semaphore.golden: create, create.error, create.zero_max, create.over, create.negative, create.empty", "semname.golden: first, again, release_first, release_again, release_opened, reborn, release_reborn"]
 
 [[api]]
 module = "gdi32"
@@ -1316,6 +1324,13 @@ verified = ["input.golden: cursor.get, cursor.x, cursor.y"]
 
 [[api]]
 module = "user32"
+name = "GetDesktopWindow"
+contract = "全てのプロセスに同じデスクトップのハンドル (0x0001000C) を返し、最後のエラーは変えない。デスクトップは IsWindow が真、GetWindowRect・GetClientRect が画面の全体、様式 0x96000000、拡張の様式 0。"
+unsupported = []
+verified = ["desktopwin.golden: once, handle, window, client, style"]
+
+[[api]]
+module = "user32"
 name = "GetDC"
 contract = "hWnd が NULL なら画面 (1024x768、32 ビット) の DC を返す (描くことは扱わない)。呼んだスレッドのウィンドウのクライアントへ描く DC を返す (原点 0、白のブラシ、描ける範囲はクライアントの全体。外の GetPixel は CLR_INVALID)。画素はウィンドウの面 (32 ビット) にあり、BeginPaint の DC と同じ面へ描く。CS_OWNDC のクラスのウィンドウは、いつもウィンドウの持つ一つの DC を返す (選んだものと原点は残る)。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow"]
@@ -1987,8 +2002,8 @@ verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzer
 [[api]]
 module = "user32"
 name = "GetWindowLongA"
-contract = "GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT (最上位は 0、子は親)・GWL_ID (最上位は 0、子は番号)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["User32Case::ControlExtraBytes"]
+contract = "GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT (最上位は 0、子は親)・GWL_ID (最上位は 0、子は番号)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。デスクトップは測った様式と拡張の様式。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::ControlExtraBytes", "User32Case::UnmeasuredDesktopLong"]
 verified = ["window.golden: userdata, userdata.new"]
 
 [[api]]
@@ -4526,8 +4541,23 @@ verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
 module = "kernel32"
 name = "OpenMutexA"
 contract = "名前の mutex の新しいハンドルを返し、最後のエラーは変えない。開く権利 (MUTEX_ALL_ACCESS・SYNCHRONIZE・SYNCHRONIZE|MUTEX_MODIFY_STATE) と継承する印はハンドルの使い方を変えない。在る mutex に権利 0 は NULL と ERROR_ACCESS_DENIED、無い名前は (権利 0 でも継承する印でも) ERROR_FILE_NOT_FOUND、NULL の名前は (継承する印でも) ERROR_INVALID_PARAMETER、空の名前は ERROR_INVALID_HANDLE。Local\\ の名前は印の無い名前と同じ、Global\\ の名前は別の名前。"
-unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithEmptyOrEvent", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithEmptyOrEvent", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
 verified = ["namedmutex.golden: open.missing, open.existing, open.existing.same, open.wait.first, open.release.opened, open.release.again, open.case, open.sync, sync.wait, sync.release, sync.release.first, open.modify, modify.wait, modify.release, open.none, open.inherit, inherit.wait, inherit.release, open.null, open.empty, owned.open, owned.release, open.missing_inherit, open.missing_none, open.missing_sync_inherit, open.null_inherit", "trialmisc.golden: mutex.local, mutex.plain, mutex.global, mutex.global_absent, mutex.local_absent"]
+
+
+[[api]]
+module = "kernel32"
+name = "OpenMutexW"
+contract = "OpenMutexA と同じ (名前は UTF-16)。"
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritFlagNotZeroOrOne", "Kernel32Case::ZeroRightsAndInherit", "Kernel32Case::ZeroRightsOrInheritWithEmptyOrEvent", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::NameWithBackslash"]
+verified = ["mutexw.golden: open, open_missing"]
+
+[[api]]
+module = "kernel32"
+name = "OpenSemaphoreA"
+contract = "SEMAPHORE_ALL_ACCESS で、名前のセマフォの新しいハンドルを返し、最後のエラーは変えない。無い名前は NULL と ERROR_FILE_NOT_FOUND。"
+unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::UnmeasuredOpenName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
+verified = ["semname.golden: open, open_missing"]
 
 [[api]]
 module = "kernel32"
