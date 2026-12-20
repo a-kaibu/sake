@@ -27,7 +27,6 @@ pub static APIS: [Api; 2] = [
 /// `RTL_CRITICAL_SECTION` の欄の位置。
 const DEBUG_INFO: u32 = 0;
 const LOCK_COUNT: u32 = 4;
-const OWNING_THREAD: u32 = 12;
 const LOCK_SEMAPHORE: u32 = 16;
 const SPIN_COUNT: u32 = 20;
 /// 構造の大きさ。
@@ -58,6 +57,32 @@ const fn waiters(lock_count: u32) -> u32 {
     (!lock_count) / 4
 }
 
+/// 前の合図を手放してよいか: 欄 LockCount の待つスレッドが、待ったまま終わったスレッド `abandoned` の他に無い
+/// (初期化し直しと削除が使う。待つスレッドがあれば、Windows ではそのスレッドは誰にも起こされずに待ち続ける)。
+///
+/// # 契約
+/// - 後: 待つスレッドの数が `abandoned` 以下なら真
+///
+/// 篩型で絞らない: どの LockCount の値と数でも呼べる (比べるだけ)
+#[flux_rs::sig(fn(u32, u32) -> bool)]
+const fn unwaited(lock_count: u32, abandoned: u32) -> bool {
+    waiters(lock_count) <= abandoned
+}
+
+/// 初期化した構造の 24 バイト (DebugInfo は記録なしの印、LockCount は -1、RecursionCount・OwningThread・LockSemaphore は 0、
+/// SpinCount は既定の印と回数)。
+///
+/// # 契約
+/// - 後: 初期化した構造の 24 バイト (欄は小さい端から)
+#[flux_rs::sig(fn() -> [u8; 24])]
+const fn initial_image() -> [u8; SECTION_LEN] {
+    const _: () = assert!(DEBUG_INFO == 0 && LOCK_COUNT == 4 && LOCK_SEMAPHORE == 16 && SPIN_COUNT == 20 && SECTION_LEN == 24);
+    let [d0, d1, d2, d3] = NO_DEBUG_INFO.to_le_bytes();
+    let [l0, l1, l2, l3] = u32::MAX.to_le_bytes();
+    let [s0, s1, s2, s3] = DEFAULT_SPIN.to_le_bytes();
+    [d0, d1, d2, d3, l0, l1, l2, l3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, s0, s1, s2, s3]
+}
+
 /// 呼んだスレッドの Windows のスレッド ID。
 ///
 /// # 契約
@@ -80,30 +105,34 @@ fn unknown(api: &'static str) -> End {
 }
 
 /// # 契約
-/// - 拒む: 初期化済み、または起こす合図を作れなければ `End`
-/// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount)、起こす合図と状態を作って 0。書けなければ access violation
+/// - 拒む: 初期化済みで (待ったまま終わったスレッドの他に) 待つスレッドがある、または起こす合図を作れなければ `End`
+/// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount)、起こす合図と状態を作って 0。初期化済みのセクションなら (持ったままでも) 前の合図を手放して作り直す (Windows も欄を書き直すだけ) @test(sake::guests csreinit::the_default_host_matches_windows)。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 欄を書いた後で合図を作れずに止まる
-/// - 順序: ゲストの欄を書いてから状態を作る
+/// - 順序: ゲストの欄を書いてから前の合図を手放し、状態を作る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Result<Reply, End> {
     let process = ctx.process();
     let at = ctx.at();
-    const API: &str = "InitializeCriticalSection";
-    if ctx.dll().sections.contains_key(&cs) {
-        return Err(unsupported(API, Kernel32Case::ReinitializeCriticalSection));
-    }
-    let mut image = [0u8; SECTION_LEN];
-    for (offset, value) in [(DEBUG_INFO, NO_DEBUG_INFO), (LOCK_COUNT, 0xFFFF_FFFF), (LOCK_SEMAPHORE, 0), (SPIN_COUNT, DEFAULT_SPIN)] {
-        let start = usize::try_from(offset).map_err(|_| state("欄の位置"))?;
-        let end = start.checked_add(4).ok_or(state("欄の位置"))?;
-        image.get_mut(start..end).ok_or(state("欄の位置"))?.copy_from_slice(&value.to_le_bytes());
+    if let Some(abandoned) = ctx.dll().sections.get(&cs).map(|section| section.abandoned) {
+        // 前の合図を待つスレッドがあれば、Windows ではそのスレッドは誰にも起こされずに待ち続ける。
+        let mut count = [0u8; 4];
+        if let Err(fault) = abi::read_into(process, ctx.env(), Va::new(cs).wrapping_add(LOCK_COUNT), &mut count).or_fault()? {
+            return Ok(Reply::Raise(access_violation(at.eip, fault)));
+        }
+        if !unwaited(u32::from_le_bytes(count), abandoned) {
+            return Err(unsupported("InitializeCriticalSection", Kernel32Case::ReinitializeWaitedCriticalSection));
+        }
     }
     let base = Va::new(cs);
-    if let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), base, &image).or_fault()? {
+    if let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), base, &initial_image()).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    }
+    // 初期化し直し: 前の合図は欄からもう指されないので手放す。
+    if let Some(old) = ctx.dll_mut().sections.remove(&cs) {
+        ctx.env().kernel.release_object(process, old.wake)?;
     }
     let spec = SignalSpec::new(SignalMode::Consume, 1);
     let wake = match or_limit(ctx.env().kernel.create_object(process, spec))? {
@@ -115,8 +144,8 @@ fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -
 }
 
 /// # 契約
-/// - 拒む: 初期化していない、(待ったまま終わったスレッドの他に) 待つスレッドがある、他のスレッドが持つ、欄を読めない、または合図を手放せなければ `End`
-/// - 後: 状態と起こす合図を手放し、ゲストの欄を 0 にして 0。書けなければ access violation
+/// - 拒む: 初期化していない、(待ったまま終わったスレッドの他に) 待つスレッドがある、欄を読めない、または合図を手放せなければ `End`
+/// - 後: 状態と起こす合図を手放し、ゲストの欄を 0 にして 0 (他のスレッドが持っていても。Windows は持ち主を確かめない) @test(sake::guests csreinit::the_default_host_matches_windows)。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を消した後で合図を手放せずに止まる
 /// - 順序: ゲストの欄 (待つスレッドの数と持ち主) を確かめてから状態を消す
@@ -128,18 +157,13 @@ fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (u32,)) -> Re
     let at = ctx.at();
     const API: &str = "DeleteCriticalSection";
     let (wake, abandoned) = ctx.dll().sections.get(&cs).map(|section| (section.wake, section.abandoned)).ok_or(unknown(API))?;
-    let mut fields = [0u8; 12];
+    let mut fields = [0u8; 4];
     if let Err(fault) = abi::read_into(process, ctx.env(), Va::new(cs).wrapping_add(LOCK_COUNT), &mut fields).or_fault()? {
         return Ok(Reply::Raise(access_violation(at.eip, fault)));
     }
-    let [lock_count, _, owner] = [0usize, 4, 8].map(|start| fields.get(start..start.saturating_add(4)).and_then(|bytes| bytes.try_into().ok()).map_or(0, u32::from_le_bytes));
-    const _: () = assert!(OWNING_THREAD == LOCK_COUNT + 8);
     // 待ったまま終わったスレッドは、LockCount に数が残っても待っていない。
-    if waiters(lock_count) > abandoned {
+    if !unwaited(u32::from_le_bytes(fields), abandoned) {
         return Err(unsupported(API, Kernel32Case::DeleteWaitedCriticalSection));
-    }
-    if owner != 0 && owner != caller(ctx, ctx.thread())? {
-        return Err(unsupported(API, Kernel32Case::DeleteCriticalSectionOwnedElsewhere));
     }
     ctx.dll_mut().sections.remove(&cs);
     ctx.env().kernel.release_object(process, wake)?;

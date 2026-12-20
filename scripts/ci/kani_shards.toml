@@ -56,6 +56,7 @@ proofs = [
     "sake:tick_clock_rounding_error_is_bounded",
     "sake:tick_clock_grid_boundaries",
     "sake:tls_expansion_cells",
+    "sake:section_init_and_delete",
     "sake:section_wait_and_wake",
     "guest-crt:kernelbase_last_error",
     "guest-crt:kernelbase_thread_ids",

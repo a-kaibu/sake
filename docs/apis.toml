@@ -563,9 +563,9 @@ verified = ["translateaccel.golden: defproc.command, defproc.initmenu, defproc.i
 [[api]]
 module = "kernel32"
 name = "DeleteCriticalSection"
-contract = "待つスレッドの無いセクションを削除し、構造の欄を書き換える。呼んだスレッドが持っていても削除できる。値を返さない。"
-unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::DeleteWaitedCriticalSection", "Kernel32Case::DeleteCriticalSectionOwnedElsewhere"]
-verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.recursion_count, deleted.owning_thread, deleted.lock_semaphore, deleted.spin_count"]
+contract = "待つスレッドの無いセクションを削除し、構造の欄を全て 0 にする。呼んだスレッドが持っていても、他のスレッドが持っていても削除できる。値を返さない。"
+unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::DeleteWaitedCriticalSection"]
+verified = ["critsec.golden: deleted.debug_info, deleted.lock_count, deleted.recursion_count, deleted.owning_thread, deleted.lock_semaphore, deleted.spin_count", "csreinit.golden: (deleted.elsewhere の全ての行)"]
 
 [[api]]
 module = "gdi32"
@@ -3647,9 +3647,9 @@ verified = ["gdirect.golden: inflate, ir, null.inflate"]
 [[api]]
 module = "kernel32"
 name = "InitializeCriticalSection"
-contract = "構造を Windows 8 以降の形で初期化する: DebugInfo は記録なしの印 (-1)、LockCount は -1 (持ち主なし・待つスレッドなし)、RecursionCount・OwningThread・LockSemaphore は 0、SpinCount は既定の印と回数。値を返さない。構造へ書けなければアクセス違反。"
-unsupported = ["Kernel32Case::ReinitializeCriticalSection"]
-verified = ["critsec.golden: init.lock_count, init.recursion_count, init.owner_is_zero, init.lock_semaphore, init.debug_info, init.spin_count"]
+contract = "構造を Windows 8 以降の形で初期化する: DebugInfo は記録なしの印 (-1)、LockCount は -1 (持ち主なし・待つスレッドなし)、RecursionCount・OwningThread・LockSemaphore は 0、SpinCount は既定の印と回数。初期化済みのセクションも (持ったままでも、合図を使った後でも) 同じ形に書き直す。値を返さない。構造へ書けなければアクセス違反。"
+unsupported = ["Kernel32Case::ReinitializeWaitedCriticalSection"]
+verified = ["critsec.golden: init.lock_count, init.recursion_count, init.owner_is_zero, init.lock_semaphore, init.debug_info, init.spin_count", "csreinit.golden: (reinit.held・reinit.enter・reinit.leave・reinit.contended の全ての行)"]
 
 [[api]]
 module = "user32"

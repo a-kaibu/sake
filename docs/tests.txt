@@ -598,6 +598,8 @@ sake::guests crt::any_working_host_matches_windows
 sake::guests crt::the_default_host_matches_windows
 sake::guests crtstart::any_working_host_matches_windows
 sake::guests crtstart::the_default_host_matches_windows
+sake::guests csreinit::any_working_host_matches_windows
+sake::guests csreinit::the_default_host_matches_windows
 sake::guests ctype::any_working_host_matches_windows
 sake::guests ctype::the_default_host_matches_windows
 sake::guests curdir::any_working_host_matches_windows
