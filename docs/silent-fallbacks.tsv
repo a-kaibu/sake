@@ -12,12 +12,11 @@ crates/sake-cpu/src/exec/x87/env.rs	1
 crates/sake-cpu/src/f80.rs	1
 crates/sake-cpu/src/f80/bcd.rs	2
 crates/sake-cpu/src/f80/convert.rs	13
-crates/sake-cpu/src/f80/math.rs	1
 crates/sake-cpu/src/f80/round.rs	6
 crates/sake-cpu/src/f80/scale.rs	8
-crates/sake-cpu/src/f80/trig.rs	4
+crates/sake-cpu/src/f80/trig.rs	1
 crates/sake-cpu/src/f80/wide.rs	1
-crates/sake-cpu/src/fpu.rs	2
+crates/sake-cpu/src/fpu.rs	1
 crates/sake-cpu/src/ieee.rs	14
 crates/sake-cpu/src/ieee/approx.rs	4
 crates/sake-cpu/src/sse.rs	4

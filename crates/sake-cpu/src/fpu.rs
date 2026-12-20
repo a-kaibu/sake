@@ -207,7 +207,7 @@ impl Fpu {
     ///
     /// 篩型で絞らない: 状態語の生のビット列なので、どの 16 ビットも受け取る
     #[flux_rs::spec(fn(&mut Self, u16))]
-    pub fn set_status(&mut self, status: u16) {
+    pub const fn set_status(&mut self, status: u16) {
         self.status = status & KEPT;
         // TOP はビット 11 から 13。2048 で割った下位のバイトの 8 の剰余 (剰余なら篩型の検査器が範囲を追える)。
         let [field, _] = (status / 2048).to_le_bytes();
@@ -263,6 +263,30 @@ impl Fpu {
     #[must_use]
     pub fn raw(&self, i: RegBits) -> F80 {
         self.regs.get(usize::from(physical(self.top, i))).copied().unwrap_or_default()
+    }
+
+    /// ST(0) から ST(7) のレジスタの中身をこの順に (空きでも、前に置いた値。FXSAVE・FSAVE の並び)。
+    ///
+    /// # 契約
+    /// - 後: 位置 `i` が ST(`i`) のレジスタの中身 @test(a_saved_context_restores_the_same_fpu)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> [F80; 8])]
+    pub fn stack(&self) -> [F80; 8] {
+        let mut values = self.regs;
+        values.rotate_left(usize::from(self.top));
+        values
+    }
+
+    /// ST(0) から ST(7) のレジスタの中身をこの順に書く (空きの印は変えない。FXRSTOR・FRSTOR は後でタグから決める)。
+    ///
+    /// # 契約
+    /// - 後: ST(`i`) のレジスタの中身が `values` の位置 `i` @test(a_saved_context_restores_the_same_fpu)
+    /// - 変える: self.regs
+    #[flux_rs::spec(fn(&mut Self, [F80; 8]))]
+    pub fn set_stack(&mut self, values: [F80; 8]) {
+        let mut regs = values;
+        regs.rotate_right(usize::from(self.top));
+        self.regs = regs;
     }
 
     /// ST(i) を書き、空きでなくする。
@@ -408,7 +432,7 @@ mod tests {
         }
         let mut fpu = Fpu::INIT;
         for top in 0..8u16 {
-            for other in [0u16, KEPT, 0xFFFF & !(7 << 11)] {
+            for other in [0u16, KEPT, !(7 << 11)] {
                 fpu.set_status((top << 11) | other);
                 assert_eq!(u16::from(fpu.top()), top);
                 assert_eq!(fpu.status() & KEPT, other & KEPT);

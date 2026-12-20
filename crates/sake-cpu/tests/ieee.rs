@@ -149,6 +149,15 @@ fn approximations_stay_within_the_documented_error() {
             assert!((root * x.sqrt() - 1.0).abs() <= bound, "RSQRT {bits:#x}: {root}");
         }
     }
+    // 指数は結果の指数だけを決める (偶数・奇数、正・負の指数の両方で同じ誤差の範囲)。
+    for field in [1u32, 2, 3, 100, 125, 126, 129, 130, 200, 253, 254] {
+        for mantissa in [0u32, 1, 0x40_0000, 0x7F_FFFF, 0x12_3456] {
+            let bits = field << 23 | mantissa;
+            let x = f64::from(f32::from_bits(bits));
+            let root = f64::from(f32::from_bits(ieee::reciprocal_root(bits)));
+            assert!((root * x.sqrt() - 1.0).abs() <= bound, "RSQRT {bits:#x}: {root}");
+        }
+    }
 }
 
 proptest! {

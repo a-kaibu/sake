@@ -560,6 +560,30 @@ impl Regs {
 mod tests {
     use super::*;
 
+    /// 符号の拡張と部分の読み出しは、全ての 8 ビットと代表の 16 ビットの値と、上位のどのビットでも、符号つき
+    /// の整数の変換・ビットのずらしと同じ。
+    #[test]
+    fn sign_extension_and_parts_match_integer_conversions() {
+        for high in [0u32, 0x1234_5600, 0xFFFF_FF00] {
+            for byte in 0..=u8::MAX {
+                let value = high | u32::from(byte);
+                assert_eq!(Width::W8.sign_extend(value), i32::from(i8::from_le_bytes([byte])).cast_unsigned(), "{value:#x}");
+            }
+        }
+        for word in (0..=u16::MAX).step_by(97).chain([0x7FFF, 0x8000, 0xFFFF]) {
+            for high in [0u32, 0xABCD_0000] {
+                let value = high | u32::from(word);
+                assert_eq!(Width::W16.sign_extend(value), i32::from(i16::from_le_bytes(word.to_le_bytes())).cast_unsigned(), "{value:#x}");
+            }
+        }
+        let mut cpu = Cpu::new(0);
+        for value in [0x1234_5678u32, 0xFFFF_FFFF, 0x8081_8283, 0, 0x00FF_00FF] {
+            cpu.set_reg(Reg::Ecx, value);
+            let part = |part| cpu.regs.part(RegRef { reg: Reg::Ecx, part });
+            assert_eq!([part(Part::Low8), part(Part::High8), part(Part::Low16), part(Part::Full)], [value & 0xFF, (value >> 8) & 0xFF, value & 0xFFFF, value], "{value:#x}");
+        }
+    }
+
     #[test]
     fn registers_parts_and_flags_read_back_what_was_written() {
         let widths = [Width::W8, Width::W16, Width::W32];

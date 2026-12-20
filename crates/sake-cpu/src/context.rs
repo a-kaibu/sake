@@ -82,6 +82,33 @@ fn take<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
     bytes.get(at..at.saturating_add(N)).and_then(|slice| <[u8; N]>::try_from(slice).ok()).unwrap_or([0; N])
 }
 
+/// 欄 `slot` の先頭から `value` のバイトを書く (欄より長い分は書かない)。
+///
+/// # 契約
+/// - 後: `slot` の先頭から、`slot` と `value` の短い方の長さだけ `value` のバイトを写した
+/// - 変える: slot
+///
+/// 篩型で絞らない: 短い方の長さだけ写すので、どの長さの組でも受け付ける
+#[flux_rs::spec(fn(&mut [u8], &[u8]))]
+fn fill(slot: &mut [u8], value: &[u8]) {
+    for (byte, from) in slot.iter_mut().zip(value) {
+        *byte = *from;
+    }
+}
+
+/// 欄 `slot` の先頭の `N` バイト (欄が短ければ残りは 0)。
+///
+/// # 契約
+/// - 後: `slot` の先頭の `N` バイト (足りない分は 0)
+///
+/// 篩型で絞らない: 欄はどの長さでも読む (足りない分を 0 にするので長さの前提は無い)
+#[flux_rs::spec(fn(&[u8]) -> [u8; N])]
+fn leading<const N: usize>(slot: &[u8]) -> [u8; N] {
+    let mut out = [0u8; N];
+    fill(&mut out, slot);
+    out
+}
+
 /// FXSAVE の形の像。
 ///
 /// # 契約
@@ -107,15 +134,16 @@ pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
     put(&mut out, FX_DATA, &fpu.last_data.to_le_bytes());
     put(&mut out, FX_MXCSR, &sse.mxcsr().to_le_bytes());
     put(&mut out, FX_MXCSR_MASK, &MXCSR_MASK.to_le_bytes());
-    let mut i = 0u8;
-    while i < 8 {
-        put(&mut out, FX_REGS + crate::u8_to_usize(i) * FX_REG, &fpu.raw(i).to_bytes());
-        i += 1;
+    // ST(0) から ST(7) の欄 (16 バイトずつ、下位 10 バイトに値) と XMM0 から XMM7 の欄 (16 バイトずつ)。
+    if let Some(area) = out.get_mut(FX_REGS..FX_XMM) {
+        for (slot, value) in area.as_chunks_mut::<FX_REG>().0.iter_mut().zip(fpu.stack()) {
+            fill(slot, &value.to_bytes());
+        }
     }
-    let mut i = 0u8;
-    while i < 8 {
-        put(&mut out, FX_XMM + crate::u8_to_usize(i) * FX_REG, &sse.reg(i).to_le_bytes());
-        i += 1;
+    if let Some(area) = out.get_mut(FX_XMM..FX_WRITTEN) {
+        for (slot, value) in area.as_chunks_mut::<FX_REG>().0.iter_mut().zip(sse.xmm) {
+            fill(slot, &value.to_le_bytes());
+        }
     }
     out
 }
@@ -133,10 +161,10 @@ pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
 pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Result<(), crate::sse::ReservedMxcsr> {
     let mut restored = *sse;
     restored.set_mxcsr(u32::from_le_bytes(take(bytes, FX_MXCSR)))?;
-    let mut i = 0u8;
-    while i < 8 {
-        restored.set_xmm(i, u128::from_le_bytes(take(bytes, FX_XMM + crate::u8_to_usize(i) * FX_REG)));
-        i += 1;
+    if let Some(area) = bytes.get(FX_XMM..FX_WRITTEN) {
+        for (value, slot) in restored.xmm.iter_mut().zip(area.as_chunks::<FX_REG>().0) {
+            *value = u128::from_le_bytes(*slot);
+        }
     }
     *sse = restored;
     fpu.set_control(u16::from_le_bytes(take(bytes, FX_CONTROL)));
@@ -144,11 +172,12 @@ pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Resul
     fpu.last_opcode = u16::from_le_bytes(take(bytes, FX_OPCODE)) & 0x7FF;
     fpu.last_ip = u32::from_le_bytes(take(bytes, FX_IP));
     fpu.last_data = u32::from_le_bytes(take(bytes, FX_DATA));
-    let mut i = 0u8;
-    while i < 8 {
-        let value: [u8; 10] = take(bytes, FX_REGS + crate::u8_to_usize(i) * FX_REG);
-        fpu.set_st(i, crate::f80::F80::from_bytes(value));
-        i += 1;
+    if let Some(area) = bytes.get(FX_REGS..FX_XMM) {
+        let mut stack = fpu.stack();
+        for (value, slot) in stack.iter_mut().zip(area.as_chunks::<FX_REG>().0) {
+            *value = crate::f80::F80::from_bytes(leading(slot));
+        }
+        fpu.set_stack(stack);
     }
     let [abridged] = take::<1>(bytes, FX_TAGS);
     let mut tags = 0u16;

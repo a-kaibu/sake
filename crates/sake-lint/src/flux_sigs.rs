@@ -395,12 +395,10 @@ fn dropped_row(repo: &mut Repo) {
     });
 }
 
-/// 自己試験: CPU の状態の行を残りの節へ移す。
+/// 自己試験: 注釈の無い CPU の状態の関数を足し、その行を残りの節に書く。
 fn misplaced_row(repo: &mut Repo) {
-    repo.edit(PENDING, |text| {
-        let Some(row) = text.lines().find(|line| line.starts_with("crates/sake-cpu/")).map(str::to_owned) else { return text.to_owned() };
-        format!("{}{row}\n", text.replacen(&format!("{row}\n"), "", 1))
-    });
+    repo.append("crates/sake-cpu/src/fpu.rs", "\n/// 足した関数。\npub const fn added_in_the_wrong_section(a: u32) -> u32 {\n    a\n}\n");
+    repo.append(PENDING, "crates/sake-cpu/src/fpu.rs\tadded_in_the_wrong_section\n");
 }
 
 /// 自己試験: 節に書いたファイルが無くなる (台帳の行も一緒に消す)。

@@ -87,7 +87,8 @@ impl Units<'_> {
     /// 関数で読む)。
     ///
     /// # 契約
-    /// - 後: 残りが無ければ `None`。lead byte なら直後のバイトと組にし (範囲外の値でも消費する)、末尾の lead byte は単独で返す @test(sake::guests gditext::the_default_host_matches_windows)
+    /// - 拒む: 残りが無ければ `None`
+    /// - 後: lead byte なら直後のバイトと組にし (範囲外の値でも消費する)、末尾の lead byte は単独で返す @test(sake::guests gditext::the_default_host_matches_windows)
     /// - 変える: self.bytes
     pub fn read(&mut self) -> Option<Unit> {
         let first = *self.bytes.next()?;

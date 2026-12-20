@@ -517,8 +517,11 @@ impl<B: Bus> Ctx<'_, B> {
     fn count(&self, count: Count) -> u32 {
         match count {
             Count::Imm(imm) => crate::u8_to_u32(imm),
-            // `& 0xFF` は `% 256` と同じ (剰余なら篩型の検査器が範囲を追える)。
-            Count::Cl => self.old.reg(Reg::Ecx) % 256,
+            Count::Cl => {
+                // CL は ECX の最下位のバイト。
+                let [cl, ..] = self.old.reg(Reg::Ecx).to_le_bytes();
+                crate::u8_to_u32(cl)
+            }
         }
     }
 

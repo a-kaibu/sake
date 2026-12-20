@@ -142,7 +142,7 @@ const _: () = assert!(usize::BITS >= u32::BITS, "usize が 32 ビットより狭
 pub(crate) fn u32_to_usize(value: u32) -> usize {
     // usize は 32 ビット以上 (下の確かめ) なので、上下 16 ビットずつ広げて組めば値は変わらない。
     let [b0, b1, b2, b3] = value.to_le_bytes();
-    (usize::from(u16::from_le_bytes([b2, b3])) << 16) | usize::from(u16::from_le_bytes([b0, b1]))
+    (usize::from(u16::from_le_bytes([b2, b3])) << 16) + usize::from(u16::from_le_bytes([b0, b1]))
 }
 
 #[cfg(test)]

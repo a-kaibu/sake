@@ -534,7 +534,7 @@ pub fn sqrt(size: Size, a: u64, mode: Mode) -> Ieee {
             // 値の平方根 = root × 2^((exponent - 63 - k) / 2) = (root / 2^127) × 2^((exponent - 63 - k) / 2 + 127)
             let half = ((crate::i32_to_i64(exponent) - 63 - crate::i32_to_i64(crate::count_to_i32(k))) / 2).wrapping_add(127);
             // 根の下に不正確のビットを足す (根を 64 ビット上げたので下位の 64 ビットは空き)。
-            let sig = (root << 64) + u128::from(inexact);
+            let sig = (root << 64).wrapping_add(u128::from(inexact));
             finish(format, mode, false, i32::try_from(half.wrapping_sub(64)).unwrap_or(0), sig)
         }
     };

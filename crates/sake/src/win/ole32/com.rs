@@ -106,7 +106,7 @@ pub struct Com {
 ///
 /// # 契約
 /// - 拒む: 収まらなければ (区画が無い・次の位置が表せない・終わりを超える) `None`
-/// - 後: 今の領域の先頭から `len` バイトが終わりを超えずに収まるなら、先頭・次の位置・終わり
+/// - 後: 今の領域の先頭から `len` バイトが終わりを超えずに収まるなら、先頭・次の位置・終わり @test(a_request_fits_only_up_to_the_end_of_the_area)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(Option<(u32, u32)>, u32) -> Option<(u32, u32, u32)>)]
@@ -349,3 +349,18 @@ pub(in crate::win) fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: 
     Ok(())
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::fits_in;
+
+    /// 収まるのは、区画があり、次の位置に足しても表せて、終わりを超えないときだけ (ちょうど終わりまでは収まる)。
+    #[test]
+    fn a_request_fits_only_up_to_the_end_of_the_area() {
+        assert_eq!(fits_in(None, 16), None);
+        assert_eq!(fits_in(Some((0x100, 0x200)), 0x100), Some((0x100, 0x200, 0x200)));
+        assert_eq!(fits_in(Some((0x100, 0x200)), 0x10), Some((0x100, 0x110, 0x200)));
+        assert_eq!(fits_in(Some((0x100, 0x200)), 0x101), None);
+        assert_eq!(fits_in(Some((u32::MAX - 1, u32::MAX)), 16), None);
+    }
+}

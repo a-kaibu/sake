@@ -760,6 +760,18 @@ mod tests {
         }
     }
 
+    /// 非正規化数は仮数を左へ寄せ、寄せた分だけ指数を 1 より小さくする (擬似非正規化数は寄せずに指数 1)。
+    #[test]
+    fn denormals_unpack_to_a_normalized_significand() {
+        for bit in 0..64u32 {
+            let value = F80 { significand: 1u64 << bit, sign_exponent: 0 };
+            let shift = i32::try_from(63 - bit).unwrap();
+            assert_eq!(value.unpack(), (1 - shift, 1u64 << 63), "ビット {bit}");
+        }
+        assert_eq!(F80 { significand: 0x0000_1234_5678_9ABC, sign_exponent: 0x8000 }.unpack(), (-18, 0x1234_5678_9ABC << 19));
+        assert_eq!(F80 { significand: 1 << 63, sign_exponent: 0x4000 }.unpack(), (0x4000, 1 << 63));
+    }
+
     proptest! {
         #[test]
         fn isqrt_is_the_floor_root(n in any::<u128>()) {

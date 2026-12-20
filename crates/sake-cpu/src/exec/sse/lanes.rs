@@ -419,3 +419,6 @@ pub(super) fn shuffle(kind: Shuffle, order: u8, a: u128, b: u128) -> u128 {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

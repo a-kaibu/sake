@@ -44,9 +44,9 @@ fn reduce(x: F80) -> (u8, Wide) {
     let r = scaled % PI_66;
     // r ÷ 2^64 は [0, π)。π/2 の倍数で最も近いもの (0・1・2 倍) は (4r + π) ÷ 2π を切り捨てた数で、
     // π の近似 PI_66 は奇数なので丁度の半分は無い。残りを 2^65 倍の固定小数点の [-π/4, π/4] で持つ。
-    // 2r と最も近い倍数の積はどちらも 2^69 より小さいので、符号つきへの変換は値を変えない。
+    // 2r と最も近い倍数の積はどちらも 2^69 より小さいので、符号つきへの変換は値を変えず、引き算も回り込まない。
     let nearest = (4 * r + PI_66) / (2 * PI_66);
-    let t = (2 * r).cast_signed() - (nearest * PI_66).cast_signed();
+    let t = (2 * r).cast_signed().wrapping_sub((nearest * PI_66).cast_signed());
     let [quadrant, ..] = (k.wrapping_mul(2).wrapping_add(nearest) % 4).to_le_bytes();
     (quadrant, Wide::from_fixed(t, 65))
 }
@@ -163,8 +163,6 @@ mod tests {
     use super::super::testing::{apart, of};
     use proptest::prelude::*;
 
-
-
     /// 128 ビットの仮数の値を f64 へ (64 ビットの仮数へ丸めてから)。
     fn wide_f64(w: Wide) -> f64 {
         super::super::testing::f64_of(w.round(false, super::super::Precision::Extended, Rounding::Nearest))
@@ -191,6 +189,17 @@ mod tests {
         assert_eq!(of(9.3e18).trig(Function::Sin, Rounding::Nearest), Trig::OutOfRange);
         let Trig::Values(nan, _) = F80::INDEFINITE.trig(Function::Cos, Rounding::Nearest) else { panic!("範囲の外") };
         assert_eq!(nan, Rounded::exact(F80::INDEFINITE));
+    }
+
+    /// ちょうど 2^-68 は級数で求める (小さい側の決まりは 2^-68 より小さい値だけ)。0 の方向へ丸めると、sin は x より
+    /// 小さく、cos は 1 より小さい。
+    #[test]
+    fn the_smallest_series_argument_is_two_to_the_minus_68() {
+        let x = of(f64::from_bits(0x3BB0_0000_0000_0000));
+        let Trig::Values(sin, cos) = x.trig(Function::SinCos, Rounding::Zero) else { panic!("範囲の外") };
+        assert_eq!(sin.value.exponent(), x.exponent() - 1);
+        assert_eq!(sin.value.significand, u64::MAX);
+        assert_eq!(cos.value.significand, u64::MAX);
     }
 
     proptest! {

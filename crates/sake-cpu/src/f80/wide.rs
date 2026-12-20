@@ -60,7 +60,7 @@ impl Wide {
     /// 篩型で絞らない: 固定小数点からの変換はビット演算で、値は篩型に載らない
     #[flux_rs::spec(fn(i128, i32) -> Wide)]
     pub const fn from_fixed(value: i128, scale: i32) -> Wide {
-        Wide::new(value < 0, 127i32.wrapping_sub(scale), value.unsigned_abs())
+        Wide::new(value.is_negative(), 127i32.wrapping_sub(scale), value.unsigned_abs())
     }
 
     /// 0 か。
@@ -120,7 +120,8 @@ impl Wide {
         if top >> 127 != 0 {
             Wide { negative, exponent, mantissa: top }
         } else {
-            Wide { negative, exponent: exponent.wrapping_sub(1), mantissa: (top << 1) | (bottom >> 127) }
+            // top を一つ左へずらすと最下位のビットが空くので、bottom の最上位のビットを足す (空いたビットへ足すので回り込まない)。
+            Wide { negative, exponent: exponent.wrapping_sub(1), mantissa: (top << 1).wrapping_add(bottom >> 127) }
         }
     }
 
@@ -223,6 +224,46 @@ mod tests {
     fn close(a: Wide, b: Wide, bits: i32) -> bool {
         let difference = a.add(b.neg());
         difference.is_zero() || difference.exponent <= b.exponent - bits
+    }
+
+    /// 二つの 64 ビットの桁に分けた筆算で求めた、128 ビットどうしの厳密な積 (上位、下位)。
+    fn exact_product(a: u128, b: u128) -> (u128, u128) {
+        let digits = |x: u128| [x & u128::from(u64::MAX), x >> 64];
+        let (a, b) = (digits(a), digits(b));
+        let mut out = [0u128; 4];
+        for (i, &x) in a.iter().enumerate() {
+            let mut carry = 0u128;
+            for (j, &y) in b.iter().enumerate() {
+                let sum = x * y + out[i + j] + carry;
+                out[i + j] = sum & u128::from(u64::MAX);
+                carry = sum >> 64;
+            }
+            out[i + 2] += carry;
+        }
+        (out[2] | (out[3] << 64), out[0] | (out[1] << 64))
+    }
+
+    proptest! {
+        /// 積は厳密な 256 ビットの積の上位 128 ビットを (最上位が立つよう一つずらして) 切り捨てたもの。
+        #[test]
+        fn products_truncate_the_exact_double_width_product(a in (1u128 << 127)..=u128::MAX, b in (1u128 << 127)..=u128::MAX, ea in -50i32..50, eb in -50i32..50, sa: bool, sb: bool) {
+            let (high, low) = exact_product(a, b);
+            let want = if high >> 127 == 0 { ((high << 1) | (low >> 127), ea + eb) } else { (high, ea + eb + 1) };
+            let got = Wide { negative: sa, exponent: ea, mantissa: a }.mul(Wide { negative: sb, exponent: eb, mantissa: b });
+            prop_assert_eq!((got.mantissa, got.exponent, got.negative), (want.0, want.1, sa != sb));
+        }
+    }
+
+    /// 丸めでは、下位 64 ビットの外の不正確 (`inexact`) も半分より大きいかの判定に入る: 下位が半分と最下位の
+    /// ビットなら、不正確が立っても半分より大きいまま (偶数への丸めにしない)。
+    #[test]
+    fn inexact_bits_join_the_low_half_when_rounding() {
+        let w = Wide { negative: false, exponent: 0, mantissa: (0x8000_0000_0000_0002u128 << 64) | 0x8000_0000_0000_0001 };
+        let rounded = w.round(true, Precision::Extended, Rounding::Nearest);
+        assert_eq!(rounded.value.significand, 0x8000_0000_0000_0003, "半分より大きいので切り上げる");
+        let half = Wide { mantissa: (0x8000_0000_0000_0002u128 << 64) | 0x8000_0000_0000_0000, ..w };
+        assert_eq!(half.round(false, Precision::Extended, Rounding::Nearest).value.significand, 0x8000_0000_0000_0002, "丁度の半分は偶数へ");
+        assert_eq!(half.round(true, Precision::Extended, Rounding::Nearest).value.significand, 0x8000_0000_0000_0003, "外の不正確で半分より大きい");
     }
 
     /// 無視できる項は 0 (指数によらない) か、基準より 2^-140 倍より小さいもの (境目の指数の両側を確かめる)。

@@ -25,13 +25,23 @@ use crate::load::Placed;
 use crate::pe::Image;
 use kome::{ProcessId, ProcessPhase};
 
-/// ゲートの範囲の大きさ (rustc の定数の評価が桁あふれを確かめる — 関数の中の式だと Flux が定数の関係を追えない。
-/// `u64::from` は定数の中では呼べないので u32 で数え、使う所で広げる)。
-const GATE_SPAN: u32 = GATE_LAST - GATE_FIRST + 1;
+/// 両端を含む範囲 `first..=last` のバイト数 (`u64::from` は定数の中では呼べないので u32 で数え、使う所で広げる)。
+/// 前提の下では回り込まないので、回り込む演算は厳密な引き算と足し算に一致する。
+///
+/// # 契約
+/// - 前: `first <= last` で、`last - first` は `u32::MAX` より小さい @flux
+/// - 後: `last - first + 1` @test(spans_count_both_ends)
+#[flux_rs::spec(fn(first: u32, last: u32{first <= last && last - first < 4294967295}) -> u32)]
+const fn span(first: u32, last: u32) -> u32 {
+    last.wrapping_sub(first).wrapping_add(1)
+}
+
+/// ゲートの範囲の大きさ。
+const GATE_SPAN: u32 = span(GATE_FIRST, GATE_LAST);
 /// 利用者の範囲の大きさ。
-const USER_SPAN: u32 = USER_LAST - USER_FIRST + 1;
+const USER_SPAN: u32 = span(USER_FIRST, USER_LAST);
 /// システムの範囲の大きさ。
-const SYSTEM_SPAN: u32 = SYSTEM_LAST - SYSTEM_FIRST + 1;
+const SYSTEM_SPAN: u32 = span(SYSTEM_FIRST, SYSTEM_LAST);
 
 /// 範囲を記録する所 (このモジュール) の証。kome のマッピングを直に置く・外す `Env` の口 (`commit`・
 /// `reserve`・`map`・`unmap`) はこれを求める。欄が非公開なので、作れるのはこのモジュールだけ。
@@ -1012,6 +1022,17 @@ mod tests {
         assert_eq!(alloc_kind(0), Kind::Invalid);
         assert_eq!(alloc_kind(MEM_RELEASE), Kind::Invalid);
         assert!(matches!(alloc_kind(MEM_RESERVE | MEM_TOP_DOWN), Kind::Unsupported(_)));
+    }
+
+    /// 両端を含むので、一点の範囲は 1 バイト、ゲートの範囲は 64 KiB、利用者の範囲は 2 GiB から下の 64 KiB と
+    /// ゲートから上の 1 MiB を引いた大きさ、システムの範囲は 256 KiB。
+    #[test]
+    fn spans_count_both_ends() {
+        assert_eq!(span(5, 5), 1);
+        assert_eq!(span(0, u32::MAX - 1), u32::MAX);
+        assert_eq!(GATE_SPAN, 0x1_0000);
+        assert_eq!(USER_SPAN, 0x7FEF_0000);
+        assert_eq!(SYSTEM_SPAN, 0x4_0000);
     }
 
     #[test]

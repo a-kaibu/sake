@@ -188,3 +188,22 @@ const fn d9(reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
         _ => return Err(DecodeError::Invalid),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// reg の欄 2 (FCOM) と 3 (FCOMP) は比べる命令で、3 だけが一つ下ろす。他の欄は演算。
+    #[test]
+    fn compare_fields_pop_only_for_the_odd_number() {
+        let src = Operand::St(5);
+        for reg in 0..8u8 {
+            let decoded = arith_or_compare(reg, src);
+            match reg {
+                2 => assert_eq!(decoded, X87::Compare { src, pops: 0, unordered: false }),
+                3 => assert_eq!(decoded, X87::Compare { src, pops: 1, unordered: false }),
+                _ => assert!(matches!(decoded, X87::Arith { src: found, .. } if found == src), "{reg}: {decoded:?}"),
+            }
+        }
+    }
+}
