@@ -7,49 +7,20 @@
 //! 頁の対応・保護の変更では変わらない。無作為な対応・保護・書き込みの列を模型と比べる。
 
 #[cfg(test)]
+#[path = "common/memory_layout.rs"]
+mod memory_layout;
+
+#[cfg(test)]
 mod memory {
+    use super::memory_layout::{Layout, PAGE, kernel, layout, protect_all};
     use std::collections::BTreeSet;
 
-    use kome::{AddrWidth, BackingId, BackingOffset, GuestAddr, GuestRange, InstanceId, Kernel, Limits, MapSource, PageSize, ProcessId, Prot};
+    use kome::{BackingId, BackingOffset, GuestAddr, GuestRange, MapSource, Prot};
     use proptest::prelude::*;
     use sake::guest::Va;
     use sake::mem::{Backings, Memory, OutOfHostMemory, Reclaimed, UnknownBacking};
     use sake_guestmem::backing::Backing;
     use sake_guestmem::region::{Region, RegionFull, RegionSource, VecRegion};
-
-    const PAGE: u64 = 1 << sake_guestmem::PAGE_BITS;
-
-    /// ゲストの頁 (アドレスを 12 ビットずらした番号) と、そこに見える (実体、実体の中の頁)。
-    /// 0x10・0x11 は実体 b の頁 0・1、0x20 は b の頁 1 の別名、0x30 は別の実体 c の頁 0。
-    struct Layout {
-        kernel: Kernel,
-        process: ProcessId,
-        backings: Backings,
-        region: Box<dyn Region>,
-        pages: [(u32, (BackingId, u64)); 4],
-    }
-
-    /// 既定の上限の kome と、32 ビットのプロセス一つ。
-    fn kernel() -> (Kernel, ProcessId) {
-        let mut kernel = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap().0;
-        let (process, _) = kernel.create_process(AddrWidth::Bits32, PageSize::new(PAGE).unwrap()).unwrap();
-        (kernel, process)
-    }
-
-    fn layout(mut region: Box<dyn Region>) -> Layout {
-        let (mut kernel, process) = kernel();
-        let mut backings = Backings::new(&mut kernel, 1 << 32).unwrap();
-        let b = kernel.create_backing(process, 2 * PAGE).unwrap();
-        let c = kernel.create_backing(process, PAGE).unwrap();
-        backings.insert(&mut *region, b, 2 * PAGE).unwrap();
-        backings.insert(&mut *region, c, PAGE).unwrap();
-        for (at, len, backing, offset) in [(0x10000, 2 * PAGE, b, 0), (0x20000, PAGE, b, PAGE), (0x30000, PAGE, c, 0)] {
-            let range = GuestRange::new(GuestAddr::new(at), len).unwrap();
-            let source = MapSource::Backing { backing, offset: BackingOffset::new(offset) };
-            kernel.map(process, range, source, Prot::READ_WRITE).unwrap();
-        }
-        Layout { kernel, process, backings, region, pages: [(0x10, (b, 0)), (0x11, (b, 1)), (0x20, (b, 1)), (0x30, (c, 0))] }
-    }
 
     /// 一つの書き込み: どのゲストの頁の、どこから、何バイト (頁 0x10 から 0x11 へ跨ぐこともある)。
     fn write() -> impl Strategy<Value = (usize, u32, usize)> {
@@ -74,6 +45,7 @@ mod memory {
                 Box::new(VecRegion::default())
             };
             let mut layout = layout(region);
+            protect_all(&mut layout);
             let pages = layout.pages;
             let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
             let mut model: BTreeSet<(BackingId, u64)> = BTreeSet::new();
@@ -149,6 +121,7 @@ mod memory {
         #[test]
         fn a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ(ops in prop::collection::vec(op(), 1..30)) {
             let mut layout = layout(Box::new(VecRegion::default()));
+            protect_all(&mut layout);
             let (b, c) = (layout.pages[0].1.0, layout.pages[3].1.0);
             // 模型: ゲストの頁ごとの (実体、実体の中の頁、権限)、実体の頁ごとの書き込みの数。
             let mut seen: Vec<Option<(BackingId, u64, usize)>> = vec![Some((b, 0, 1)), Some((b, 1, 1)), Some((b, 1, 1)), Some((c, 0, 1)), None];

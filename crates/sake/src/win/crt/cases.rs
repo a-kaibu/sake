@@ -9,6 +9,7 @@ cases! {
         CtrlZTextFile = "^Z で終わるファイルを読み書きの文字の形で開くこと",
         DaylightSavingZone = "夏時間の規則のある時間帯",
         JmpBufWithUnwind = "後始末の関数を持つ jmp_buf (C++ の巻き戻し)",
+        LeaveByNonOwner = "持っていないスレッドが抜ける",
         LockOutOfRange = "範囲の外の錠の番号",
         LongjmpAcrossSeh = "SEH の枠をまたぐ longjmp",
         MbCpOemOrLocale = "_MB_CP_OEM・_MB_CP_LOCALE",

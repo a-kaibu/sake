@@ -26,14 +26,13 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 /// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 10] = [
+pub static APIS: [Api; 9] = [
     api!(Kernel32, "GetCommandLineA", get_command_line_a),
     api!(Kernel32, "IsDebuggerPresent", is_debugger_present),
     api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
     api!(Kernel32, "GetStartupInfoA", get_startup_info_a),
     api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
     api!(Kernel32, "SetHandleCount", set_handle_count),
-    api!(Kernel32, "GetCurrentProcessId", get_current_process_id),
     api!(Kernel32, "GetCurrentProcess", get_current_process),
     api!(Kernel32, "ExitProcess", exit_process),
     api!(Kernel32, "SetErrorMode", set_error_mode),
@@ -322,14 +321,6 @@ const fn debugger_presence(attached: bool) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 const fn set_handle_count(_: &mut Ctx<'_, '_, Kernel32>, (count,): (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(count))
-}
-
-/// # 契約
-/// - 拒む: なし
-/// - 後: ゲストに見せるプロセス ID (0 でない 4 の倍数で、スレッドの ID と違う。最後のエラーは変えない) @test(sake::guests procid::the_default_host_matches_windows)
-/// - 変える: なし
-const fn get_current_process_id(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(crate::win::PROCESS_ID))
 }
 
 /// # 契約

@@ -63,7 +63,6 @@ cases! {
         IntAtomSmallerThanName = "名前より小さい大きさの整数のアトム",
         InvalidName = "誤りのある名前",
         KindNotNumeric = "数で返せない種類",
-        LeaveByNonOwner = "持っていないスレッドが抜ける",
         LengthBelowMinus1 = "-1 より小さい長さ",
         LoadBesideExeLater = "実行ファイルと同じ所の DLL を後から読み込む",
         LoadCountOverflow = "2^32 回重ねて読み込む",

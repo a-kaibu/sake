@@ -296,6 +296,9 @@ impl Windows {
             }
             return self.export(module, &symbol);
         }
+        if let Some(addr) = self.guest_entry(module, &symbol)? {
+            return Ok(addr);
+        }
         let import = Import { module: module.to_owned(), symbol, slot: 0 };
         self.host_gate(&import).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }

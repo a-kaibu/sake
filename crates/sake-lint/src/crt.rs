@@ -161,7 +161,7 @@ pub(crate) fn unknown_stop(repo: &mut Repo) {
 
 /// DLL をビルドの並びから外す。
 pub(crate) fn not_built(repo: &mut Repo) {
-    repo.edit(BUILD_RS, |text| text.replacen("[\"msvcrt\"]", "[]", 1));
+    repo.edit(BUILD_RS, |text| text.replacen("(\"msvcrt\", \"/base:0x77000000\"", "(\"msvcrt_gone\", \"/base:0x77000000\"", 1));
 }
 
 /// 規則。

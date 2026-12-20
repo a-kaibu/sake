@@ -36,6 +36,7 @@ mod records;
 mod security;
 mod threads;
 pub mod user32;
+mod userland;
 pub mod winmm;
 
 use abi::Guest;
@@ -481,6 +482,8 @@ impl Windows {
         win.core.image_handlers = core::mem::take(&mut image.handlers);
         win.core.image_size = image.size();
         win.core.image_exports = core::mem::take(&mut image.exports);
+        // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
+        win.load_library(env, userland::USERLAND, &mut Vec::new())?;
         let mut needed: Vec<String> = Vec::new();
         for import in &image.imports {
             if win.beside_exe(&import.module) && !needed.contains(&import.module) {
@@ -609,6 +612,9 @@ impl Windows {
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
     #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
     fn bind(&mut self, import: &Import) -> Result<u32, End> {
+        if let Some(addr) = self.guest_entry(&import.module, &import.symbol)? {
+            return Ok(addr);
+        }
         if self.beside_exe(&import.module) {
             return self.export(&import.module, &import.symbol);
         }

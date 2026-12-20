@@ -70,6 +70,7 @@ sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused
 sake win::user32::menu::tests::only_a_measured_active_laid_out_bar_is_relaid
 sake win::user32::resource::tests::checked_entries_distinguish_empty_from_truncated
 sake win::user32::resource::tests::wide_store_checks_the_written_range_before_mutating
+sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake-bench codegen::tests::every_fixture_lifts_whole_and_has_a_distinct_name
 sake-bench codegen::tests::listings_are_deterministic
@@ -501,7 +502,7 @@ sake::cp932 cp932::decoding_agrees_with_whatwg_except_for_the_replacement
 sake::cp932 cp932::encoding_agrees_with_whatwg_except_for_the_known_points
 sake::cp932 cp932::every_strict_encoding_decodes_back
 sake::critsec critsec::a_single_thread_matches_the_model
-sake::critsec critsec::an_uninitialized_section_is_unsupported
+sake::critsec critsec::an_uninitialized_section_is_unsupported_or_busy
 sake::critsec critsec::any_working_host_matches_windows
 sake::ddraw ddraw::fills_change_only_the_rectangle
 sake::ddraw ddraw::high_bits_are_found_only_in_the_rectangle

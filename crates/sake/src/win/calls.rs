@@ -187,9 +187,8 @@ impl Windows {
                 let value = super::kernel32::mutex::woken(&mut ctx::Ctx::new(self, env, at), thread, key, outcome)?;
                 self.resume(env, thread, frame, value)
             }
-            Pending::Section { cs } => {
-                let at = api::At { thread, eip: frame.ret };
-                let reply = super::kernel32::sync::woken(&mut ctx::Ctx::new(self, env, at), cs, outcome)?;
+            Pending::Section { .. } => {
+                let reply = super::kernel32::sync::woken(outcome)?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Wave => {

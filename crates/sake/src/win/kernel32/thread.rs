@@ -15,24 +15,10 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 /// 関数の表。
-pub static APIS: [Api; 3] = [
-    api!(Kernel32, "GetCurrentThreadId", get_current_thread_id),
+pub static APIS: [Api; 2] = [
     api!(Kernel32, "CreateThread", create_thread),
     api!(Kernel32, "GetExitCodeThread", get_exit_code_thread),
 ];
-
-/// # 契約
-/// - 拒む: スレッドの状態が無ければ内部の不変条件の違反
-/// - 後: 呼んだスレッドの番号
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — スレッドの状態が無いと分かった所で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-fn get_current_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    let id = ctx.core().threads.get(&ctx.thread()).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
-    Ok(Reply::Return(id))
-}
 
 /// # 契約
 /// - 拒む: セキュリティ属性か CREATE_SUSPENDED の他の作成のフラグなら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反

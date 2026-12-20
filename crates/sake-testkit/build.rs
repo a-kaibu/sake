@@ -12,7 +12,7 @@ mod literal;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use sake_guestbuild::{compile, import_library, link_dll, link_exe};
+use sake_guestbuild::{compile, import_library, link_dll, link_exe, DllEntry};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -181,7 +181,7 @@ fn build() -> Result<(), String> {
         let lib = out.join(format!("{name}.lib"));
         let mut extra = vec![DLL_BASE];
         extra.extend(FORWARDS.iter().filter(|(dll, _)| *dll == name).map(|(_, export)| *export));
-        link_dll(&[obj], &libs, &guest.join(format!("{name}.def")), &dll, &lib, &extra)?;
+        link_dll(&[obj], &libs, &guest.join(format!("{name}.def")), &dll, &lib, DllEntry::DllMain, &extra)?;
         libs.push(lib);
     }
     let list = read_list(&guest)?;

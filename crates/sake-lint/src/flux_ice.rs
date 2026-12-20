@@ -44,6 +44,10 @@
 //! - 整数を並べる trait object の繰り返し (`&mut dyn Iterator<Item = u16>`) を回す: flux-infer の infer.rs が篩の有無の
 //!   違う二つの `Item` の型の比較で止まった (UTF-16 の名前を置く、process.rs。chain を外しても止まった)。
 //!   集めたスライス (`&[u16]`) を渡す。
+//! - 組の形の引数の閉包の filter の後に、組の参照の形の閉包の all を続ける
+//!   (`pieces.iter().filter(|(_, _, bytes)| *bytes != 0).all(|&(position, from, bytes)| ..)`): flux-infer の
+//!   projections.rs が「impossible case reached」で止まった (互換層のメモリアクセスを速い経路の表で済ませる、
+//!   mem/through.rs)。for 文と名前のある関数で書く。
 //! - 関数の引数に閉包の trait object を取って呼ぶ (`fn float_definitions(.., v: &dyn Fn(Value) -> String)` の中の `v(low)`):
 //!   flux-infer の infer.rs が閉包の引数と結果の篩の有無の違う二つの型の比較 (assertion `left == right`) で止まった
 //!   (SSE の未解釈の関数の値、smt/outcome.rs)。閉包は呼ばれる関数の中で作る。
@@ -285,6 +289,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if line.contains("= |") && line.contains(".iter().filter(|(") {
                 report.add(path, at.saturating_add(1), "閉包の中で、組の形の閉包の filter で繰り返しを選ぶと Flux が ICE で止まる (impossible case reached。名前のある関数の for 文で集める)");
             }
+            if line.contains(".filter(|(") && line.contains(".all(|&(") {
+                report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の all を続けると Flux が ICE で止まる (for 文と名前のある関数で書く)");
+            }
             if line.contains(".filter(|(") && line.contains(".map(|&(") {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
             }
@@ -428,7 +435,14 @@ fn impl_in_spec(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 24] = [filter_lines, dyn_integers, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 25] = [filter_lines, dyn_integers, filter_then_all, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants];
+
+/// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
+fn filter_then_all(repo: &mut Repo) {
+    repo.edit("crates/sake/src/mem/through.rs", |text| {
+        format!("{text}\nfn broken(pieces: &[(u64, usize, usize)]) -> bool {{ pieces.iter(){}_, _, bytes)| *bytes != 0){}position, _, _)| position != 0) }}\n", ".filter(|(", ".all(|&(")
+    });
+}
 
 /// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
 fn lifetime_in_sig(repo: &mut Repo) {
@@ -471,7 +485,7 @@ fn variant_write(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す) を書かない",
     check: flux_ice,
     breaks: &BREAKS,
 };

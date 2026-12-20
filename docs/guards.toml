@@ -826,8 +826,8 @@ tests = [
 functions = [
     "crates/sake/src/win/calls.rs Windows::thread_exited",
     "crates/sake/src/win/kernel32/sync.rs abandon",
-    "crates/sake/src/win/kernel32/sync.rs enter",
-    "crates/sake/src/win/kernel32/sync.rs leave_critical_section",
+    "crates/sake/src/win/kernel32/sync.rs section_wait",
+    "crates/sake/src/win/kernel32/sync.rs section_wake",
     "crates/sake/src/win/kernel32/sync.rs woken",
 ]
 

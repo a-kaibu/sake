@@ -1,3 +1,6 @@
 LIBRARY sake.dll
 EXPORTS
 CrtUnsupported@8
+SectionWait@4
+SectionWake@4
+TlsExpand@8

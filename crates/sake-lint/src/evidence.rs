@@ -14,11 +14,13 @@ pub(crate) const PROOFS_TSV: &str = "docs/proofs.tsv";
 pub(crate) const PROOFS_RULE: Rule = Rule {
     id: "proofs-listed",
     kind: crate::Kind::Ledger,
-    about: "Kani の証明と docs/proofs.tsv (検証条件と範囲) が一致する",
+    about: "Kani の証明とゲストの C の証明 (CBMC) が docs/proofs.tsv (検証条件と範囲) と一致する",
     check: proofs_listed,
     breaks: &[
         |repo| repo.append("crates/sake/src/win/gdi32/proofs.rs", "#[kani::proof]\nfn unlisted_gdi_proof() {}"),
         |repo| repo.append(PROOFS_RS, "#[kani::proof]\nfn another() {}"),
+        |repo| repo.append("guest/crt/proofs/kernelbase.c", "/* cbmc::proof */\nvoid unlisted_c_proof(void) {\n}\n"),
+        |repo| repo.edit("guest/crt/proofs/kernelbase.c", |text| text.replacen("void kernelbase_last_error(void) {", "void kernelbase_last_error(int broken) {", 1)),
         |repo| repo.edit(PROOFS_TSV, |text| text.lines().skip(1).flat_map(|line| [line, "
 "]).collect()),
     ],
@@ -36,6 +38,22 @@ pub(crate) fn proofs_listed(repo: &Repo, report: &mut Report) {
                 let name = rest.split('(').next().unwrap_or("");
                 if !proofs.insert(name.to_owned()) {
                     report.add(path, 1, format!("証明の名前が重複している: {name}"));
+                }
+                marked = false;
+            }
+        }
+    }
+    // ゲストの C の証明 (CBMC、scripts/ci/kani.sh が動かす): `/* cbmc::proof */` の次の行の `void 名前(void) {`。
+    for (path, text) in repo.under("guest/crt/proofs/", ".c") {
+        let mut marked = false;
+        for line in text.lines() {
+            if line == "/* cbmc::proof */" {
+                marked = true;
+            } else if marked {
+                match line.strip_prefix("void ").and_then(|rest| rest.strip_suffix("(void) {")) {
+                    Some(name) if proofs.insert(name.to_owned()) => {}
+                    Some(name) => report.add(path, 1, format!("証明の名前が重複している: {name}")),
+                    None => report.add(path, 1, "cbmc::proof の次の行が `void 名前(void) {` でない"),
                 }
                 marked = false;
             }

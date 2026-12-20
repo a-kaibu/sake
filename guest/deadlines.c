@@ -7,12 +7,15 @@
  * イベントを立てる。イベントを立てた時点で待ちの期限は過ぎているので、待ちの結果は WAIT_TIMEOUT
  * でなければならない。sake は、kome が期限を何件ずつ処理するか (Limits::advance_batch) によらず
  * 同じ結果・命令の数・時刻を出す (レビュー ada52fb7 §1 P1)。
+ *
+ * sake は API を呼ぶたびには時計を読まず、65536 命令 (crates/sake/src/run.rs の CLOCK_STEPS) ごとに読む。
+ * 計算はその数を越える量にして、イベントを立てる前に時計を読み、過ぎた期限を処理させる。
  */
 #include "out.h"
 
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 
-#define ROUNDS 12000u
+#define ROUNDS 40000u
 
 static HANDLE event;
 static HANDLE ready;
