@@ -66,6 +66,7 @@ proofs = [
     "sake:user_popup_frame",
     "sake:shell_item_kinds",
     "sake:directory_security_fields",
+    "sake:user_desktop_longs",
   ],
   [
     "sake:user_metric_wide_history_scope",

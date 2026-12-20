@@ -858,3 +858,9 @@ apis = ["kernel32!CreateDirectoryA", "kernel32!CreateDirectoryW"]
 clauses = []
 kani = "directory_security_fields"
 domain = "CreateDirectory のセキュリティ属性の記述子の欄"
+
+[[check]]
+apis = ["user32!GetDesktopWindow", "user32!GetWindowLongA"]
+clauses = []
+kani = "user_desktop_longs"
+domain = "GetDesktopWindow のデスクトップの様式とハンドル"

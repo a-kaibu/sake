@@ -248,6 +248,7 @@ cases! {
         UnmeasuredAction = "測っていない操作",
         UnmeasuredCharWidth = "幅を測っていない文字",
         UnmeasuredClassIcon = "測っていないクラスのアイコン",
+        UnmeasuredDesktopLong = "デスクトップの GWL_STYLE・GWL_EXSTYLE の他の GetWindowLongA",
         UnmeasuredExtendedStyleFrame = "測っていない拡張の様式の枠",
         UnmeasuredIndex = "測っていない番号",
         UnmeasuredItemMark = "測っていないメニューの項目の印",
