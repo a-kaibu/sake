@@ -134,6 +134,16 @@ register_batch misc-0 \
     win::winmm::proofs::tick_clock_phase_is_monotonic \
     win::winmm::proofs::tick_clock_euclidean_order
 
+register_batch class-kernel-1 \
+    win::kernel32::library::proofs::address_module_reply_is_bounded_to_no_refcount \
+    win::kernel32::slots::proofs::tls_expansion_cells \
+    win::kernel32::sync::proofs::section_wait_and_wake \
+    win::kernel32::sync::proofs::section_init_and_delete \
+    win::user32::class::proofs::user_ordinary_wide_class_layout \
+    win::user32::class::proofs::user_ansi_class_gate \
+    win::user32::class::proofs::user_wide_class_descriptor_words \
+    win::user32::resource::proofs::user_load_string_w_count
+
 run_batch() (
     local receipt name
     receipt=$(mktemp) || return 1
