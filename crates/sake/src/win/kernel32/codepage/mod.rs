@@ -41,7 +41,7 @@ pub static APIS: [Api; 6] = [
 const CP932: u32 = 932;
 /// 既定の ANSI コードページの名前 (CP_ACP・CP_THREAD_ACP)。
 const ANSI_PAGES: [u32; 2] = [0, 3];
-/// 扱わない既定のコードページの名前 (CP_OEMCP・CP_MACCP)。
+/// 既定の OEM・MAC のコードページの名前 (CP_OEMCP・CP_MACCP)。日本語の Windows では 932 に読み替わる。
 const OTHER_PAGES: [u32; 2] = [1, 2];
 
 /// `MB_PRECOMPOSED`。
@@ -74,23 +74,24 @@ pub(crate) struct PageInfo {
 
 include!(concat!(env!("OUT_DIR"), "/pages_table.rs"));
 
-/// `code_page` を引く (CP_ACP と CP_THREAD_ACP は `acp`)。CP_OEMCP・CP_MACCP と、測っていない番号は扱わない。
+/// `code_page` を引く (CP_ACP と CP_THREAD_ACP は `acp`)。
 ///
 /// # 契約
-/// - 拒む: CP_OEMCP・CP_MACCP と、実機で測っていない番号は `Unsupported`
+/// - 拒む: なし
 /// - 後: 932、測った他のコードページの CPINFO、無いと測った番号のどれか @test(sake::guests cp932::the_default_host_matches_windows)
 fn page(api: &'static str, code_page: u32, acp: u32) -> Result<Page, End> {
-    let code_page = if ANSI_PAGES.contains(&code_page) { acp } else { code_page };
+    let _ = api;
+    // 実機は CP_OEMCP・CP_MACCP を受け付ける (membad プローブの mbt.oemcp/maccp) —
+    // 日本語の Windows では OEM のページは 932 と同じなので既定のページに読み替える
+    // (1252 の設定での OEM のページは未測定)。
+    let code_page = if ANSI_PAGES.contains(&code_page) || OTHER_PAGES.contains(&code_page) { acp } else { code_page };
     if code_page == CP932 {
         return Ok(Page::Cp932);
     }
-    if OTHER_PAGES.contains(&code_page) {
-        return Err(unsupported(api, Kernel32Case::OemOrMacCodePage));
-    }
     match PAGES.iter().find(|(number, _)| *number == code_page) {
         Some((_, Some(info))) => Ok(Page::Measured(info)),
-        Some((_, None)) => Ok(Page::Missing),
-        None => Err(unsupported(api, Kernel32Case::UnmeasuredCodePage)),
+        // 実機は知らないページを graceful に失敗させる (membad プローブの mbt.cp1000 は 0)。
+        _ => Ok(Page::Missing),
     }
 }
 

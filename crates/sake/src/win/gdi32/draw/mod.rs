@@ -526,37 +526,43 @@ fn read_rect_normalized(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32
     Ok([left, top, right, bottom])
 }
 
-/// 点の列の `index` 番目を論理の座標のまま読む。
+/// 点の列の `index` 番目を論理の座標のまま読む。読めなければ `None` — 実機は読み取りを SEH で守り、
+/// Polyline・PolylineTo・Polygon は graceful に FALSE、CreatePolygonRgn は 0 を返す (このマシンで測定)。
 ///
 /// # 契約
 /// - 前: `points` に `index` 番目の点がある
-/// - 拒む: 読めない点なら `End`
-/// - 後: その点の論理の座標
+/// - 拒む: kome の失敗なら `End`
+/// - 後: その点の論理の座標。読めなければ `None`
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
-fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, points: u32, index: u32) -> Result<[i32; 2], End> {
+fn read_logical_point(ctx: &mut Ctx<'_, '_, Gdi>, points: u32, index: u32) -> Result<Option<[i32; 2]>, End> {
     let addr = points.checked_add(index.checked_mul(8).ok_or(state("点の場所"))?).ok_or(state("点の場所"))?;
-    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_unsupported(api, Gdi32Case::UnreadablePoint)?;
+    let bytes = match abi::read_vec(ctx.core().process, ctx.env(), Va::new(addr), 8).or_fault()? {
+        Ok(bytes) => bytes,
+        Err(_) => return Ok(None),
+    };
     let xb: [u8; 4] = bytes.get(0..4).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
     let yb: [u8; 4] = bytes.get(4..8).and_then(|b| b.try_into().ok()).ok_or(state("点の並び"))?;
-    Ok([i32::from_le_bytes(xb), i32::from_le_bytes(yb)])
+    Ok(Some([i32::from_le_bytes(xb), i32::from_le_bytes(yb)]))
 }
 
-/// 点の列 (x・y の対が count 個) を読んで装置の座標にする。
+/// 点の列 (x・y の対が count 個) を読んで装置の座標にする。読めない点があれば `None`。
 ///
 /// # 契約
 /// - 前: `target` は選ばれた DC
-/// - 拒む: 読めない点は `End`
-/// - 後: 装置の座標の点の並び
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 装置の座標の点の並び。読めない点があれば `None`
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
-fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, points: u32, count: u32) -> Result<Vec<(i64, i64)>, End> {
+fn read_points(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, points: u32, count: u32) -> Result<Option<Vec<(i64, i64)>>, End> {
     let mut spots = Vec::new();
     for i in 0..count {
-        let logical = read_logical_point(ctx, api, points, i)?;
+        let Some(logical) = read_logical_point(ctx, points, i)? else {
+            return Ok(None);
+        };
         spots.push(target.dc.device(logical[0], logical[1]));
     }
-    Ok(spots)
+    Ok(Some(spots))
 }
 
 

@@ -295,8 +295,8 @@ fn get_char_abc_widths_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u3
 }
 
 /// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、負の長さ、読めない文字列、制御文字、書けない出力先なら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。fit が NULL でなければ最大の幅に収まるバイト数を `fit` に、各バイトまでの累積の幅 (2 バイト文字は両バイトに同じ値) を収まる分だけ `partial` に。fit が NULL なら最大の幅は無視する。文字列全体の幅と高さを `size` に書いて TRUE。fit と partial は NULL でもよい。size が NULL なら FALSE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 拒む: NULL でも DC でもないハンドル、既定でないフォント、読めない文字列、制御文字、書けない出力先なら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE、負の長さは ERROR_INVALID_PARAMETER で FALSE。fit が NULL でなければ最大の幅に収まるバイト数を `fit` に、各バイトまでの累積の幅 (2 バイト文字は両バイトに同じ値) を収まる分だけ `partial` に。fit が NULL なら最大の幅は無視する。文字列全体の幅と高さを `size` に書いて TRUE。fit と partial は NULL でもよい。size が NULL なら FALSE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwidth, fit, partial, size): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -310,8 +310,9 @@ fn get_text_extent_ex_point_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, maxwid
     if size == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
+    // 実機は負の長さを ERROR_INVALID_PARAMETER で 0 とする (このマシンで測定 — GetTextExtentPoint32A と同じ規則)。
     if len & 0x8000_0000 != 0 {
-        return Err(unsupported(API, Gdi32Case::NegativeLength));
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let len = usize::try_from(len).unwrap_or_default();
     let bytes = if len == 0 { Vec::new() } else {

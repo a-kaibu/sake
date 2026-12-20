@@ -310,13 +310,11 @@ fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (u32, u32)) -> Result<Re
 }
 
 /// # 契約
-/// - 拒む: 読めない点なら `End`
-/// - 後: 多角形の領域を作ってハンドルを返す (尽きれば 0)。整数の x で両端を含まない走査。NULL や頂数が 2 より小さいか知らない形なら 0
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 多角形の領域を作ってハンドルを返す (尽きれば 0)。読めない点は 0。整数の x で両端を含まない走査。NULL や頂数が 2 より小さいか知らない形なら 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "CreatePolygonRgn";
     if points == 0 || count < 2 {
         return Ok(Reply::Return(0));
     }
@@ -328,7 +326,8 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u
     let mut verts = Vec::new();
     for i in 0..count {
         let addr = points.wrapping_add(i.wrapping_mul(8));
-        let Ok(bytes) = abi::read_value::<[u8; 8]>(ctx.core().process, ctx.env(), Va::new(addr)).or_raise(at)? else { return Err(unsupported(API, Gdi32Case::UnreadablePoint)) };
+        // 実機は読めない点を SEH に守られて graceful に 0 とする (このマシンで測定 — 最後のエラーは変わらない)。
+        let Some(bytes) = abi::read_value::<[u8; 8]>(ctx.core().process, ctx.env(), Va::new(addr)).or_none()? else { return Ok(Reply::Return(0)) };
         verts.push((i64::from(crate::win::api::le_i32_at(&bytes, 0)), i64::from(crate::win::api::le_i32_at(&bytes, 1))));
     }
     let region = Region::of_sorted(polygon_rows(&verts, winding));

@@ -397,7 +397,7 @@ verified = ["stock.golden: extstyle.0x00000000, extstyle.0x00000005, extstyle.0x
 module = "gdi32"
 name = "CreatePolygonRgn"
 contract = "多角形の領域を作る。整数の走査線で辺との交差を対にし、整数の x で両端を含まない (描画の Polygon の画素の中心の規則とは違う)。NULL や頂数が 2 より小さいか知らない形なら 0。"
-unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush", "Gdi32Case::UnreadablePoint"]
+unsupported = ["Gdi32Case::NotRegion", "Gdi32Case::NotBrush"]
 verified = ["gdirgn2.golden: polygon, data.tri, null.poly"]
 
 [[api]]
@@ -952,8 +952,6 @@ module = "kernel32"
 name = "GetCPInfo"
 contract = "CP_ACP・CP_THREAD_ACP は GetACP のコードページ。932 と、実機で測った他のコードページ (437・850・936・949・950・1252・20932・65001) は、実機と同じ MaxCharSize・DefaultChar・LeadByte を書いて TRUE (構造の詰め物の 2 バイトは書かない)。実機に無いと測った番号 (42・12345) は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = [
-    "Kernel32Case::OemOrMacCodePage",
-    "Kernel32Case::UnmeasuredCodePage",
     "Kernel32Case::UnreadableWritableMemory",
 ]
 verified = ["cp932.golden: cpinfo, api.page.002a, api.page.01b5, api.page.03a8, api.page.04e4, api.page.3039, api.page.fde9, api.cpinfo.bad_code_page", "acp.golden: cpinfo.acp, cpinfo.acp.same, cpinfo.thread_acp, cpinfo.thread_acp.same"]
@@ -1620,7 +1618,7 @@ verified = ["gdiget.golden: textcolor.def, textcolor.set"]
 module = "gdi32"
 name = "GetTextExtentExPointA"
 contract = "最大の幅に収まる文字の数 (2 バイト文字は 1 文字) を fit に、各文字までの累積の幅を収まる分だけ partial に、文字列全体の幅と高さを size に書く。fit と partial は NULL でもよい。size が NULL なら 0。メモリフォントでは ASCII に加え、SHIFTJIS_CHARSET の cp932 も測る。不正な cp932 の単位は置き換え文字になり、幅は埋め込んだフォントではなく font linking 側の高さごとの hinted な幅 (1 から 256 は実測表、太字は +1) にする。累積幅はバイトの番号ごとで、2 バイト文字の両方のバイトに同じ値を書く。NULL の DC は ERROR_INVALID_HANDLE で 0。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::NonAsciiCharacter"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::NonAsciiCharacter"]
 verified = ["gditext.golden: ex.40, ex.40fit, ex.40sz, ex.40szh, ex.wide, ex.widefit, ex.zero, ex.zerofit, ex.nullfit, ex.nullpart, ex.nullsize, ex.nulldc", "gdifont.golden: a16x.9.fit, a16x.18.fit, a16x.27.fit, a16x.99.fit, j16x.cp9.fit, j16x.cp13.fit, j16x.cp18.fit, j16x.cp27.fit, j16x.cp99.fit"]
 
 [[api]]
@@ -3705,8 +3703,6 @@ module = "kernel32"
 name = "IsDBCSLeadByteEx"
 contract = "コードページ 932 の先頭のバイト (81..9F・E0..FC) なら TRUE、他は FALSE。測った他のコードページは CPINFO の LeadByte の範囲。CP_ACP・CP_THREAD_ACP は GetACP のコードページ。引数の上位のバイトは読まない。実機に無いと測ったコードページは FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = [
-    "Kernel32Case::OemOrMacCodePage",
-    "Kernel32Case::UnmeasuredCodePage",
 ]
 verified = ["cp932.golden: lead.00, lead.40, lead.80, lead.c0, api.lead.bad_code_page", "acp.golden: lead.acp.81, lead.acp.41"]
 
@@ -4007,8 +4003,6 @@ module = "kernel32"
 name = "MultiByteToWideChar"
 contract = "コードページ 932 だけを変換する。表 (1 バイト、先頭のバイト 81..9F・E0..FC と続きのバイトの全ての組) と変換できない列の扱いは Windows 実機の出力 guest/cp932.golden から作る: フラグ無しでは変換できない 1 バイト A0・FD・FE・FF は U+F8F0..U+F8F3、変換できない組は U+30FB (続きのバイトが 00 なら先頭のバイトだけを U+30FB にして 00 から読み直す)、先頭のバイトだけで終わる列は U+30FB。MB_ERR_INVALID_CHARS では変換できない列で 0 と ERROR_NO_UNICODE_TRANSLATION (それまでの文字は書いてある)。MB_PRECOMPOSED・MB_USEGLYPHCHARS は 932 の列を変えず、MB_COMPOSITE は実機の表の通りに濁点・半濁点などを分ける (列の最後の文字が入れ物の境目にかかれば入る方だけを書いて成功)。長さ -1 は終わりの 0 まで (0 を含めて数える)。出力の長さ 0 は要る数を返す。足りない入れ物は書ける分を書いて 0 と ERROR_INSUFFICIENT_BUFFER (入れ物が埋まって列が残れば、次の文字が変換できなくても先に足りない)。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。実機で測った誤ったフラグ (0x10・0x20・0x40・0x80・0x100・0x80000000) は 0 と ERROR_INVALID_FLAGS。成功では最後のエラーを変えない。"
 unsupported = [
-    "Kernel32Case::OemOrMacCodePage",
-    "Kernel32Case::UnmeasuredCodePage",
     "Kernel32Case::ConversionOtherThan932",
     "Kernel32Case::UnmeasuredFlagOnWindows",
     "Kernel32Case::InputLengthBelowMinus1",
@@ -4209,21 +4203,21 @@ verified = ["gditext.golden: pp, pp.null"]
 module = "gdi32"
 name = "Polygon"
 contract = "多角形の中をブラシで塗り辺をペンで引く。破線のペンの枠は最初の頂点から位相 0 で始まり、頂点の順に連続し、位相は描画の呼び出しをまたがない。走査線は整数の y で、辺の x は有理数の交点ではなく X11 型の整数の増分規則で進め、ALTERNATE は active edge を x 順に対にし、WINDING は向きの数が 0 でない区間にする。各区間は左端を含み右端を含まず塗る。辺は線の規則で引き閉じる辺も引く。頂点が 2 つより少ない、DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdipoly.golden: tri, alt, wind, frac, null.dc, one, zero"]
 
 [[api]]
 module = "gdi32"
 name = "Polyline"
 contract = "点の列をペンで結ぶ。細いペンでは各セグメントは始点を含み終点を含まないので継ぎ目は描かれるが最後の終点は描かれない。太いペンでは 28.4 固定小数点の Hobby pen でキャップとジョインを組み立て、widened outline を WINDING で塗る。現在の位置は動かない。点が 2 つより少ない、DC が NULL なら FALSE。"
-unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+unsupported = ["Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiframe.golden: polyline, pos, null.poly, one"]
 
 [[api]]
 module = "gdi32"
 name = "PolylineTo"
 contract = "今の位置から点の列までペンで結び、位置は最後の点に移る。太いペンでは Polyline と同じ widened outline を開始位置を含む全体の折れ線に使う。点が 1 つも無ければ FALSE。NULL の DC は FALSE。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc"]
 verified = ["gditext.golden: plt, plt.pos, plt.posy, plt.null"]
 
 [[api]]
@@ -5154,8 +5148,6 @@ module = "kernel32"
 name = "WideCharToMultiByte"
 contract = "コードページ 932 だけを変換する。UTF-16 を一単位ずつ (サロゲートの組も一つずつ) 実機の表で変換し、表に無い文字は既定の文字 (lpDefaultChar の最初のバイト、NULL なら '?') にする。フラグ無しと WC_DEFAULTCHAR は似た文字に置き換え (例 U+00E9 → 'e')、WC_NO_BEST_FIT_CHARS は置き換えない。lpUsedDefaultChar には、書いた (大きさを問うなら数えた) 文字に既定の文字があったかを書く (足りずに書かなかった文字は数えない)。長さ -1 は終わりの 0 まで。出力の長さ 0 は要るバイト数を返す。足りない入れ物は入る文字まで書いて (2 バイトの文字を分けない) 0 と ERROR_INSUFFICIENT_BUFFER。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。WC_COMPOSITECHECK (0x200・0x220 の WC_SEPCHARS 付き・0x600 の WC_NO_BEST_FIT_CHARS 付き) は、前に文字のある結合する記号 (CT_CTYPE3 が C3_NONSPACING で C3_ALPHA でない単位) の無い列ではフラグ無しと同じ (合成済みの文字 U+00E9 なども同じ)。実機で測った誤ったフラグ (0x8・0x10・0x20・0x40・0x80・0x100・0x480・0x800・0x2A0・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
 unsupported = [
-    "Kernel32Case::OemOrMacCodePage",
-    "Kernel32Case::UnmeasuredCodePage",
     "Kernel32Case::ConversionOtherThan932",
     "Kernel32Case::UnmeasuredFlagOnWindows",
     "Kernel32Case::InputLengthBelowMinus1",

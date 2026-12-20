@@ -433,8 +433,8 @@ pub(in crate::win::gdi32) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (u3
 /// gdi32 の Polyline: 点の列をペンで結ぶ。各セグメントは終点を含まず、現在の位置は動かない (実機で測った規則)。
 ///
 /// # 契約
-/// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
-/// - 後: 点が 2 つ未満なら FALSE。そうでなければ隣り合う点をペンで結んで TRUE
+/// - 拒む: DC でない、`target` か `draw_line` の拒むものは `End`
+/// - 後: 点が 2 つ未満なら FALSE。読めない点の列は FALSE (最後のエラーは変わらない)。そうでなければ隣り合う点をペンで結んで TRUE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`draw_line` に従う
 pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
@@ -447,7 +447,10 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
     }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
-    let spots = read_points(ctx, API, &target, points, count)?;
+    // 実機は読めない点の列を SEH に守られて graceful に FALSE とする (最後のエラーは変わらない)。
+    let Some(spots) = read_points(ctx, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &spots, &pen)?;
     if !wide {
         let mut iter = spots.iter();
@@ -464,8 +467,8 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
 /// GDI の PolylineTo: 今の位置から点の列までペンで結び、位置は最後の点に移る。
 ///
 /// # 契約
-/// - 拒む: DC でない、読めない点の列、`target` か `draw_line` の拒むものは `End`
-/// - 後: 点が 1 つも無ければ FALSE。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 拒む: DC でない、`target` か `draw_line` の拒むものは `End`
+/// - 後: 点が 1 つも無ければ FALSE。読めない点の列は FALSE (最後のエラーは変わらない)。そうでなければ今の位置から隣り合う点をペンで結び、位置を最後の点 (論理の座標) にして TRUE @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点の列を読むために借りるか、`draw_line` に従う
 pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (u32, u32, u32)) -> Result<Reply, End> {
@@ -478,7 +481,10 @@ pub(in crate::win::gdi32) fn polyline_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
     }
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
-    let spots = read_points(ctx, API, &target, points, count)?;
+    // 実機は読めない点の列を SEH に守られて graceful に FALSE とする (最後のエラーは変わらない)。
+    let Some(spots) = read_points(ctx, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     let start = target.dc.attributes.position;
     let (sx, sy) = target.dc.device(start[0], start[1]);
     let mut whole = vec![(sx, sy)];

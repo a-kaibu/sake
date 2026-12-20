@@ -218,7 +218,10 @@ pub(in crate::win::gdi32) fn polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, co
     }
     let target = draw_target(ctx, API, dc)?;
     // 頂点を読んで装置の座標にする。
-    let verts = read_points(ctx, API, &target, points, count)?;
+    // 実機は読めない点の列を SEH に守られて graceful に FALSE とする (最後のエラーは変わらない)。
+    let Some(verts) = read_points(ctx, &target, points, count)? else {
+        return Ok(Reply::Return(FALSE));
+    };
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
     if pen.width > 1 {
         return Err(unsupported(API, Gdi32Case::WidePen));
@@ -269,7 +272,7 @@ pub(in crate::win::gdi32) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point
         total = total.checked_add(n).ok_or(unsupported(API, Gdi32Case::TooManyVertices))?;
         ns.push(n);
     }
-    let all = read_points(ctx, API, &target, points, total)?;
+    let all = read_points(ctx, &target, points, total)?.ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     // loop に分ける。
     let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
     let mut at = 0usize;

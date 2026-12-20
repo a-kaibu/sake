@@ -324,7 +324,7 @@ pub(in crate::win::gdi32) fn poly_bezier(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc)?;
-    let spots = read_points(ctx, API, &target, points, count)?;
+    let spots = read_points(ctx, &target, points, count)?.ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     draw_bezier(ctx, API, &target, &spots, false)?;
     Ok(Reply::Return(TRUE))
 }
@@ -346,7 +346,7 @@ pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poi
         return Ok(Reply::Return(FALSE));
     }
     let target = draw_target(ctx, API, dc)?;
-    let spots = read_points(ctx, API, &target, points, count)?;
+    let spots = read_points(ctx, &target, points, count)?.ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     draw_bezier(ctx, API, &target, &spots, true)?;
     // 位置は最後に使った点の論理の座標 (3 の倍数に満たない端数は使わない)。
     let used = count.checked_div(3).unwrap_or(0).saturating_mul(3);
@@ -359,12 +359,16 @@ pub(in crate::win::gdi32) fn poly_bezier_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, poi
 ///
 /// # 契約
 /// - 前: `points` に `index` 番目の点がある
-/// - 拒む: 読めない点なら `End`
-/// - 後: 位置はその点の論理の座標 @test(sake::guests gditext::the_default_host_matches_windows)
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 位置はその点の論理の座標。読めなければ変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 点を読むために借りる
 pub(super) fn set_position_to_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, points: u32, index: u32) -> Result<(), End> {
-    let logical = read_logical_point(ctx, api, points, index)?;
+    let _ = api;
+    // 読めなければ位置は変えない (列は既に読んでいるので実用上は読める)。
+    let Some(logical) = read_logical_point(ctx, points, index)? else {
+        return Ok(());
+    };
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
     current.attributes.position = logical;
     Ok(())
