@@ -67,6 +67,7 @@ mod block_limit;
 mod decode_once;
 mod miss_links;
 mod kept_links;
+mod test_targets;
 mod arch_doc;
 mod clippy_conf;
 mod fallbacks;
