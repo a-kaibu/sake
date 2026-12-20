@@ -4316,8 +4316,8 @@ verified = ["gdiclip.golden: bmp.rvis.in, bmp.rvis.part, bmp.rvis.out, null.rvis
 [[api]]
 module = "gdi32"
 name = "Rectangle"
-contract = "枠をペンで中をブラシで塗る。左右・上下が逆なら正規化し、幅か高さが 0 なら何も描かず TRUE。中は枠の内側の [left+1,right−1)×[top+1,bottom−1) で、枠は角を結ぶ閉じた折れ線。DC が NULL なら FALSE。PS_NULL なら枠を引かず、中は左と上の縁までの [left,right−1)×[top,bottom−1) に広がる。PS_INSIDEFRAME の太さ 1 は実線と同じ。太い PS_INSIDEFRAME では中を太さだけ入った矩形に塗り、枠は外側から太さだけ入った直角の帯にする。幅か高さがちょうどペンの太さなら、潰れた中心線に沿う平らな端の太い線になり、両方ともちょうどなら中心の丸いペンの点になる (実機の掃引で測定)。"
-unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+contract = "枠をペンで中をブラシで塗る。左右・上下が逆なら正規化し、幅か高さが 0 なら何も描かず TRUE。中は枠の内側の [left+1,right−1)×[top+1,bottom−1) で、枠は角を結ぶ閉じた折れ線。DC が NULL なら FALSE。細い破線のペンの枠は右上の角から位相 0 で始まり、反時計回りに進む連続した破線で、角の画素は一度だけ数える。PS_NULL なら枠を引かず、中は左と上の縁までの [left,right−1)×[top,bottom−1) に広がる。PS_INSIDEFRAME の太さ 1 は実線と同じ。太い PS_INSIDEFRAME では中を太さだけ入った矩形に塗り、枠は外側から太さだけ入った直角の帯にする。幅か高さがちょうどペンの太さなら、潰れた中心線に沿う平らな端の太い線になり、両方ともちょうどなら中心の丸いペンの点になる (実機の掃引で測定)。"
+unsupported = ["Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiline.golden: rect, rect.inv, rect.nullpen"]
 
 [[api]]

@@ -179,17 +179,18 @@ pub(super) const fn dash_pattern(style: u32) -> &'static [u32] {
 /// - 前: `pattern` は点灯・消灯の画素数の交互の並び (点灯から始まる)、空でない
 /// - 拒む: なし
 /// - 後: 位相の画素が点灯の帯にあれば真
-pub(super) fn dash_lit(pattern: &[u32], phase: u32) -> bool {
-    let period: u32 = pattern.iter().sum();
+pub(super) fn dash_lit(pattern: &[u32], phase: i64) -> bool {
+    let period: i64 = pattern.iter().map(|run| i64::from(*run)).sum();
     if period == 0 {
         return true;
     }
     let mut rest = phase.checked_rem(period).unwrap_or(0);
     for (index, run) in pattern.iter().enumerate() {
-        if rest < *run {
+        let run = i64::from(*run);
+        if rest < run {
             return index % 2 == 0;
         }
-        rest = rest.saturating_sub(*run);
+        rest = rest.saturating_sub(run);
     }
     true
 }
@@ -385,7 +386,7 @@ pub(super) fn draw_styled_line(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, dc: 
     let gaps_have_background = pen.style != 8 && !pen.ext;
     for (index, (x, y)) in spots.iter().enumerate() {
         let phase = start.saturating_add(u32::try_from(index).unwrap_or(u32::MAX));
-        if dash_lit(pattern, phase) {
+        if dash_lit(pattern, i64::from(phase)) {
             paint_pixel(ctx, target, *x, *y, pen.color)?;
         } else if mode == 2 && gaps_have_background {
             paint_pixel(ctx, target, *x, *y, back)?;

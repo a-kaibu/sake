@@ -9,8 +9,8 @@ use crate::win::gdi32::Gdi;
 /// 実機で測った規則 (guest/gdiline.golden): 逆転は正規化し、中は右と下の縁だけを除く。
 ///
 /// # 契約
-/// - 拒む: DC でない、実線でないか太いペン、色表が空の DIB、帯を読み書きできなければ `End`
-/// - 後: 枠をペンの色・中をブラシで塗って TRUE。DC が NULL なら FALSE
+/// - 拒む: DC でない、太いペン、色表が空の DIB、帯を読み書きできなければ `End`
+/// - 後: 枠をペンの色・中をブラシで塗って TRUE。細い破線の枠は右上から反時計回りの連続した破線。DC が NULL なら FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, top, right, bottom): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -32,16 +32,45 @@ pub(in crate::win::gdi32) fn rectangle(ctx: &mut Ctx<'_, '_, Gdi>, (dc, left, to
         draw_insideframe_rectangle(ctx, API, &target, Area { left: l, top: t, right: r, bottom: b }, &pen, width)?;
         return Ok(Reply::Return(TRUE));
     }
-    let frame = pen_frame(ctx, API, &target.pixels, &target.dc, false)?;
+    // 実機: 細い破線のペンの枠は右上の角から位相 0 で始まり、反時計回りに進む連続した破線
+    // (membad プローブの dashrect/dashpos)。角の画素は一度だけ数える。
+    if pen.width > 1 {
+        return Err(unsupported(API, Gdi32Case::WidePen));
+    }
+    if pen.style & 0x0001_0000 != 0 {
+        return Err(unsupported(API, Gdi32Case::GeometricPen));
+    }
+    let dash = dash_pattern(pen.style);
+    let dashed = !dash.is_empty();
+    let frame = if pen.style == 5 || dashed { None } else { Some(pen.color) };
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(ctx, &target.dc)?;
-    let inset = i64::from(frame.is_some());
+    let inset = i64::from(frame.is_some() || dashed);
     let area = Area { left: l.saturating_add(inset), top: t.saturating_add(inset), right: r.saturating_sub(1), bottom: b.saturating_sub(1) };
     if !matches!(brush, Brush::Hollow) {
         fill_shape(ctx, API, &target, area, brush)?;
     }
-    if let Some(color) = frame {
+    if dashed {
+        let w = r.saturating_sub(l);
+        let h = b.saturating_sub(t);
+        let total = w.saturating_mul(2).saturating_add(h.saturating_mul(2)).saturating_sub(4);
+        for d in 0..total {
+            if !dash_lit(dash, d) {
+                continue;
+            }
+            let (x, y) = if d < w {
+                (r.saturating_sub(1).saturating_sub(d), t)
+            } else if d < w.saturating_add(h).saturating_sub(1) {
+                (l, t.saturating_add(d).saturating_sub(w).saturating_add(1))
+            } else if d < w.saturating_mul(2).saturating_add(h).saturating_sub(2) {
+                (l.saturating_add(d).saturating_sub(w).saturating_sub(h).saturating_add(2), b.saturating_sub(1))
+            } else {
+                (r.saturating_sub(1), b.saturating_sub(2).saturating_sub(d.saturating_sub(w.saturating_mul(2).saturating_add(h).saturating_sub(2))))
+            };
+            paint_pixel(ctx, &target, x, y, pen.color)?;
+        }
+    } else if let Some(color) = frame {
         // 枠は角を結ぶ閉じた折れ線: (l,t)→(r-1,t)→(r-1,b-1)→(l,b-1)→(l,t)。
         // 線の規則 (終点を含まない) で、角は辺の始点として一度ずつ灯る (kikizake lines の実機)。
         let right_edge = r.saturating_sub(1);
