@@ -1041,6 +1041,8 @@ sake::guests oncepopup::any_working_host_matches_windows
 sake::guests oncepopup::the_default_host_matches_windows
 sake::guests oncerect::any_working_host_matches_windows
 sake::guests oncerect::the_default_host_matches_windows
+sake::guests oncereg::any_working_host_matches_windows
+sake::guests oncereg::the_default_host_matches_windows
 sake::guests oncesetitem::any_working_host_matches_windows
 sake::guests oncesetitem::the_default_host_matches_windows
 sake::guests owndc::any_working_host_matches_windows

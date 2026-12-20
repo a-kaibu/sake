@@ -1752,6 +1752,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "oncereg"
+about = "RegisterWindowMessageA の後の最初の GetSystemMetrics と SPI_GETNONCLIENTMETRICS の準備を確かめるゲスト (`guest/oncereg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "calinfo"
 about = "暦の情報の列挙 (EnumCalendarInfoA) を確かめるゲスト (`guest/calinfo.c`)。"
 golden = true
