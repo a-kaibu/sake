@@ -76,6 +76,7 @@ sake-bench codegen::tests::the_ssa_census_tells_flag_work_from_the_rest
 sake-bench codegen::tests::x87_blocks_use_only_counted_operators
 sake-bench command::tests::a_table_directory_round_trips
 sake-bench tests::a_broken_contract_reports_one_json_line
+sake-bench tests::a_clean_table_keeps_every_contract
 sake-bench tests::a_table_round_trips_and_refuses_bad_rows
 sake-bench tests::a_tallied_host_runs_the_same_as_the_bare_host
 sake-bench tests::every_contract_detects_each_of_its_breakages
@@ -83,9 +84,8 @@ sake-bench tests::every_contract_names_measured_scenarios
 sake-bench tests::every_crossing_has_its_own_row
 sake-bench tests::every_scenario_has_a_distinct_name
 sake-bench tests::the_counts_of_a_scenario_are_the_same_every_time
-sake-bench tests::the_gate_passes_only_identical_counts
-sake-bench tests::the_gate_refuses_every_kind_of_change
-sake-bench tests::the_recorded_counts_keep_every_contract
+sake-bench tests::the_gate_fails_exactly_on_increases
+sake-bench tests::the_gate_refuses_increases_and_reports_the_rest
 sake-bench tests::the_scenarios_of_shard_0_exit
 sake-bench tests::the_scenarios_of_shard_1_exit
 sake-bench tests::the_scenarios_of_shard_2_exit

@@ -1,7 +1,7 @@
-//! 性能契約: 測った数 (docs/perf-counts/ と同じ表) の間で、いつも成り立つべき関係。
+//! 性能契約: 測った数 (数のゲートと同じ表) の間で、いつも成り立つべき関係。
 //!
-//! 数のゲート ([`crate::table::compare`]) は記録した数からの変化を見つけるが、`--update` で記録し直せば
-//! 退行も通る。契約は記録し直しても変わらない約束を書く: 「翻訳し終えた繰り返しは一回ごとに確保しない」
+//! 数のゲート ([`crate::table::compare`]) は変更前より増えた数を見つけるが、ラベル perf-increase で増えるのを
+//! 認めれば退行も通る。契約は認めても変わらない約束を書く: 「翻訳し終えた繰り返しは一回ごとに確保しない」
 //! 「アドレス空間の対応が変わっても、コードの頁が変わらなければ訳し直さない」「大きな書き込みを少しずつ
 //! 終えても、内容を一度しか写さない」「簡約は持ち上げごとに一度、読み出しを除いたときだけもう一度」。
 //!
@@ -368,7 +368,7 @@ pub const CONTRACTS: [Contract; 10] = [
 /// 測った表 `table` で、使うシナリオを全て測った契約を確かめる。
 ///
 /// # 契約
-/// - 後: 使うシナリオの行が全て表にある契約ごとの結果 (CONTRACTS の順) @test(sake-bench tests::the_recorded_counts_keep_every_contract)
+/// - 後: 使うシナリオの行が全て表にある契約ごとの結果 (CONTRACTS の順) @test(sake-bench tests::a_clean_table_keeps_every_contract)
 #[must_use]
 pub fn evaluate(table: &Table) -> Vec<Verdict> {
     CONTRACTS

@@ -5,21 +5,28 @@
 
 ```text
 cargo build --release --locked -p sake-cli
-target/release/sake bench                       # 測って docs/perf-counts/ と照らし、性能契約を確かめる
-target/release/sake bench --update              # 測った数で表を書き直す (契約が破れていれば書き直さない)
+target/release/sake bench                       # 測って性能契約を確かめる
+target/release/sake bench --update --table <dir>   # 測った数で表 <dir> を書く (契約が破れていれば書かない)
+target/release/sake bench --table <dir>         # 表 <dir> (変更前を測った数) と照らす。増えた数があれば落ちる
 target/release/sake bench --no-instructions --only <シナリオ>   # Cachegrind なしで一つだけ
 target/release/sake bench --contracts out.jsonl # 全ての契約の診断を JSON の行で書く
 ```
 
 CI の bench (scripts/ci/bench.sh) が動かし、表をわざと壊した写しで落ちることも確かめる。
 
-## 数のゲート (docs/perf-counts/)
+## 数のゲート (変更前と数え比べる)
 
-表はシナリオごとに一つのファイル (docs/perf-counts/<シナリオ>.tsv、一行が `数の名前<TAB>値`) で、一つのシナリオを
-書き直す変更は他のシナリオの記録と競合しない。シナリオ (crates/sake-bench/src/scenarios.rs) ごとに、ホストの CPU の命令の数 (Cachegrind、1.05 倍まで)、
+表はリポジトリに置かない。PR ごとに書き直す表が、並んだ PR の間の衝突の元だった。CI の bench は変更前
+(main との分かれ目、main への push なら一つ前) を別の作業木に出し、その木の `sake bench --update --table` で
+同じ機械が測った表を作って、変更後を `--table` で照らす。増えた数があれば落ち、減った数・新しい数・
+測らなくなった数・生成物の一覧の違いは CI の要約 (`--summary`) に書く。増えるのを認める PR にはラベル
+`perf-increase` を付けてジョブを再実行する (増えた数も要約に書くだけになる)。main への push は合流済みなので
+増えた数も報告だけ。
+
+表はシナリオごとに一つのファイル (`<dir>/<シナリオ>.tsv`、一行が `数の名前<TAB>値`)。シナリオ (crates/sake-bench/src/scenarios.rs) ごとに、ホストの CPU の命令の数 (Cachegrind、1.05 倍まで)、
 確保の回数とバイト数、ホストとの境界の回数と運んだバイト、翻訳の内訳 (訳した・捨てた・置き場を空にした・
 最適化した・重複ロードを除いた)、参照実行器へ落ちた理由ごとの回数、段・kome の操作・API・入口ごとの
-回数と確保を記録する。命令の数の他は一致しなければ落ちる (減っても落ちるので、良くなったら `--update`)。
+回数と確保を記録する。命令の数の他は一つでも増えれば落ちる。
 
 ### 2026-12-12 の基準更新
 
@@ -89,8 +96,8 @@ setcc・cmov、シフト、IMUL、BSF、つなぎ、レジスタへの分岐、S
 | `wasm.<種類>` / `path.<種類>` | Wasm の関数の全ての命令 / 抜け道を通らない筋 (出口の if に入らず、速い経路が当たり、周を繰り返さずに最後の出口で抜ける一回) の命令。種類は state (レジスタ・EIP・EFLAGS の欄の読み書き)・abi (状態の記憶の他の欄)・guest (速い経路の表とゲストのメモリ)・helper (import の呼び出し)・chain (つなぎ)・local・const・control・alu・other (作らないはずの命令、試験が 0 を確かめる) |
 | `wasm.total` / `path.total` / `wasm.bytes` | 合計と関数の本体のバイト数 |
 
-生成物そのもの (SSA の一覧と、筋に `>` を付けた Wasm の一覧) は docs/codegen/<名前>.txt に記録し、
-一文字でも違えば落ちる。`--update` が書き直すので、変更の前後は `git diff docs/codegen` で読める。
+生成物そのもの (SSA の一覧と、筋に `>` を付けた Wasm の一覧) は表と一緒に `<dir>/codegen/<名前>.txt` に書き、
+変更前と違えば最初に違う行を要約に書く。前後を読むなら、二つの木で `--update --table` した一覧を diff する。
 一つだけ測るなら `sake bench --no-instructions --only codegen.<名前>`。数えるのは静的な生成物で、
 実行したホストの命令の数はシナリオの `instructions` (wasmi を Cachegrind で) と、固定した環境での V8 の
 測り方 (docs/measurements.md) で見る。
