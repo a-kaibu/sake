@@ -1728,3 +1728,9 @@ name = "sortkey"
 about = "並べ方の重み (LCMapStringA の LCMAP_SORTKEY) のゲスト (`guest/sortkey.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dialog"
+about = "モーダルのダイアログ (DialogBoxParamA・EndDialog・項目の関数) とダイアログの手続きが受けるメッセージの順を問うゲスト (`guest/dialog.c`)。"
+golden = true
+codepage = 1252

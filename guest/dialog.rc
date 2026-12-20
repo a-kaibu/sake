@@ -1,0 +1,21 @@
+// guest/dialog.c の資源: WinRAR の自己解凍書庫 (体験版 206195984562) の STARTDLG と同じ並びのダイアログ。
+// 書体だけ CI の英語版 Windows にある MS Shell Dlg 8 にする (STARTDLG は ＭＳ Ｐゴシック 9)。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+PROBEDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake dialog probe"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    CONTROL "", 100, "Static", 0x5000000e, 6, 9, 61, 186
+    CONTROL "Destination &folder", -1, "Static", 0x50020000, 75, 147, 84, 8
+    CONTROL "", 101, "ComboBox", 0x50210042, 75, 157, 196, 24
+    CONTROL "B&rowse...", 102, "Button", 0x50010000, 278, 156, 60, 14
+    CONTROL "line one", 103, "Edit", 0x50010844, 75, 9, 264, 131
+    CONTROL "Progress", -1, "Static", 0x50020000, 75, 175, 84, 8
+    CONTROL "", 104, "msctls_progress32", 0x50800001, 75, 185, 264, 10
+    CONTROL "", -1, "Static", 0x50000010, 0, 201, 349, 1
+    CONTROL "Install", 1, "Button", 0x50010001, 211, 207, 60, 14
+    CONTROL "Cancel", 2, "Button", 0x50010000, 278, 207, 60, 14
+END

@@ -135,3 +135,17 @@ AppendMenuA@16
 LoadBitmapA@8
 wsprintfA
 FindWindowA@8
+DialogBoxParamA@20
+EndDialog@8
+GetDlgItem@8
+SetDlgItemTextA@12
+GetDlgItemTextA@16
+SendDlgItemMessageA@20
+MapDialogRect@8
+GetDialogBaseUnits@0
+GetClassNameA@12
+GetWindow@8
+MapWindowPoints@16
+IsWindowEnabled@4
+EnableWindow@8
+GetDlgCtrlID@4
