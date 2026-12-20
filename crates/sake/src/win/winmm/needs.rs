@@ -5,7 +5,7 @@ use kome::{ObjectId, ThreadId};
 
 use crate::end::End;
 use crate::win::ctx::Ctx;
-use crate::win::user32::{Hwnd, Message, millis};
+use crate::win::user32::{Hwnd, Message, TickCount};
 use crate::win::GateTarget;
 
 use super::Winmm;
@@ -61,7 +61,7 @@ pub(super) fn window_exists(ctx: &Ctx<'_, '_, Winmm>, hwnd: Hwnd) -> bool {
 pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<(), End> {
     let (win, env) = ctx.whole();
     let Some(owner) = win.user32.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
-    let time = millis(env.kernel.now());
+    let time = TickCount::at(env.kernel.now());
     let pt = win.user32.desktop.cursor;
     crate::win::user32::msg::post(&mut win.user32, win.core.process, env, owner, Message { hwnd: hwnd.0, message, wparam, lparam, time, pt })
 }

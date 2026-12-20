@@ -897,6 +897,8 @@ sake::guests modules::any_working_host_matches_windows
 sake::guests modules::the_default_host_matches_windows
 sake::guests monitors::any_working_host_matches_windows
 sake::guests monitors::the_default_host_matches_windows
+sake::guests msgtime::any_working_host_matches_windows
+sake::guests msgtime::the_default_host_matches_windows
 sake::guests muldiv::any_working_host_matches_windows
 sake::guests muldiv::the_default_host_matches_windows
 sake::guests mutex::any_working_host_matches_windows
@@ -1329,8 +1331,8 @@ sake::translated_api translated_api::the_wndthread_scenario_translated_matches_w
 sake::user_values user_values::atoms_and_handles_are_fresh_until_they_run_out
 sake::user_values user_values::class_names_compare_in_ascii_upper_case
 sake::user_values user_values::messages_round_trip_their_bytes
-sake::user_values user_values::milliseconds_wrap_at_32_bits
 sake::user_values user_values::rectangles_round_trip_and_never_have_a_negative_size
+sake::user_values user_values::tick_counts_never_run_ahead_and_step_with_the_clock
 sake::vmfail vmfail::a_fragmented_layout_refuses_and_the_guest_continues
 sake::vmfail vmfail::a_refused_allocation_reaches_the_guest
 sake::vmfail vmfail::the_default_host_matches_windows

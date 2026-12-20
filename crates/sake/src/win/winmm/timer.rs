@@ -17,7 +17,6 @@ use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
-use crate::win::user32::millis;
 use crate::win::ctx::Ctx;
 use crate::win::api::At;
 use crate::win::{Env, GateTarget, Pending, Reply, Windows, state};
@@ -80,7 +79,8 @@ pub struct Timers {
 /// - 後: kome の時刻のミリ秒 (32 ビットで回る。最後のエラーは変えない) @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: なし
 const fn time_get_time(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(millis(ctx.now())))
+    let [b0, b1, b2, b3, ..] = (ctx.now().nanos() / 1_000_000).to_le_bytes();
+    Ok(Reply::Return(u32::from_le_bytes([b0, b1, b2, b3])))
 }
 
 /// GetTickCount が進む間隔 (時計の割り込み、15.625 ミリ秒) のナノ秒。Windows 実機の GetTickCount は

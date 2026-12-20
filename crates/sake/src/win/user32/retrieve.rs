@@ -16,7 +16,7 @@ use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 use super::input::{Kind, Queued, point_lparam};
 use super::input::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Done};
-use super::{Filter, Hwnd, Message, WM_QUIT, millis};
+use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::host::{Button, Vk};
@@ -199,7 +199,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 /// - 後: そのスレッドの描き直しの要る見えるウィンドウの WM_PAINT (取り除かない)
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
     let (hwnd, _) = ctx.dll().windows.iter().find(|(hwnd, window)| window.thread == thread && window.visible && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT))?;
-    Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: millis(now), pt: ctx.dll().desktop.cursor })
+    Some(Message { hwnd: hwnd.0, message: WM_PAINT, wparam: 0, lparam: 0, time: TickCount::at(now), pt: ctx.dll().desktop.cursor })
 }
 
 /// 入力のメッセージ。マウスとホイールは当たりを確かめてから。
@@ -271,7 +271,7 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued) -> Op
     let style = ctx.dll().classes.get(&window.atom).map_or(0, |class| class.style);
     let click = ctx.dll().queues.get(&thread)?.click?;
     let near = |a: i32, b: i32| a.saturating_sub(DOUBLE_CLICK_HALF) <= b && b < a.saturating_add(DOUBLE_CLICK_HALF);
-    let quick = entry.message.time.wrapping_sub(click.time) <= DOUBLE_CLICK_TIME;
+    let quick = entry.message.time.get().wrapping_sub(click.time.get()) <= DOUBLE_CLICK_TIME;
     let same = click.button == button && click.hwnd.0 == entry.message.hwnd && near(click.pt.x, entry.message.pt.x) && near(click.pt.y, entry.message.pt.y);
     (style & CS_DBLCLKS != 0 && quick && same).then_some(Message { message: entry.message.message.wrapping_add(2), ..entry.message })
 }
