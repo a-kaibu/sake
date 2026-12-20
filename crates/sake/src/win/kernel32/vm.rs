@@ -730,7 +730,8 @@ impl Windows {
         let (state_of, size) = self.same_run(env, Pages { first: page, end })?;
         let next = page.wrapping_add(size);
         if allocation.origin == Origin::Image && self.core.patched_pages.range(page..next).next().is_some() {
-            // 置くときに書き換えた書き込めるページ (import の表、再配置) を Windows がどう答えるかは測っていない。
+            // 置くときに再配置で書き換えた書き込めるページを Windows がどう答えるかは測っていない (import の表へ書いた
+            // ページは書いたページと同じ PAGE_READWRITE。guest/imgiat.golden)。
             return Err(unsupported(Kernel32Case::RelocatedWritablePage));
         }
         let (mem_state, protect) = match state_of {

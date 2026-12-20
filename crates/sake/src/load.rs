@@ -71,7 +71,8 @@ fn patch<F: FnOnce(u32) -> u32>(contents: &mut [u8], at: u32, f: F) -> Result<()
 pub struct Placed {
     /// 選んだ基底。
     pub base: Va,
-    /// 書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭 (昇順)。
+    /// 書き込める節のうち、置くときに再配置で書き換えたページの先頭 (昇順)。import の表へ書いたページは含まない
+    /// (Windows は私有の PAGE_READWRITE と答える。guest/imgiat.golden)。
     pub patched: Vec<u32>,
 }
 
@@ -102,7 +103,7 @@ pub(crate) fn place<F: FnMut(&Import) -> Result<u32, End>>(
     let delta = base.wrapping_sub(image.preferred_base);
     // 置いたページは全て書くまでの写し (Windows は後から VirtualProtect で書ける権限にしたページも、書くまで
     // 写しと見せる。guest/vprotimg.golden の text.rwx・header.rw)。置くときに書き換えたページは写しから外し、
-    // そのうち書き込める節のページを覚える。
+    // 再配置で書き換えた書き込める節のページを覚える。
     let mut copies = vec![0u64; pages.len().div_ceil(64)];
     for (index, prot) in pages.iter().enumerate() {
         if prot.is_some() && let Some(bits) = copies.get_mut(index / 64) {
@@ -116,10 +117,13 @@ pub(crate) fn place<F: FnMut(&Import) -> Result<u32, End>>(
             touch(&mut copies, &mut patched, (base, &pages), at);
         }
     }
+    // import の表へ書いたページも写しから外す。Windows はそのページを私有の PAGE_READWRITE と答える (guest/imgiat.golden)
+    // ので、VirtualQuery が断る `patched` (再配置で書き換えたページ) には足さない。
+    let mut bound = Vec::new();
     for import in &imports {
         let target = bind(import)?;
         patch(&mut contents, import.slot, |_| target)?;
-        touch(&mut copies, &mut patched, (base, &pages), import.slot);
+        touch(&mut copies, &mut bound, (base, &pages), import.slot);
     }
 
     let backing = env.kernel.create_backing(process, u64::from(size))?;

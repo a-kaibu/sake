@@ -101,3 +101,11 @@ fn folders_wide_errors() {
     };
     assert_eq!(guest_error(Change::RemoveDirectory, error), expected);
 }
+
+/// ファイルの属性はいつも ARCHIVE (0x20) で、FILE_ATTRIBUTE_TEMPORARY で作ったものだけが 0x100 も持つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn file_attribute_bits_of_files() {
+    let temporary: bool = kani::any();
+    assert_eq!(super::file_attribute_bits(temporary), if temporary { 0x120 } else { 0x20 });
+}

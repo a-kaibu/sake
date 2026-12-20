@@ -4,7 +4,7 @@
 //! - 名前の最後の部分は型紙 (`*`・`?` を NT の型紙にした DOS の決まり。[`crate::win::kernel32::path::matches`])。根でない
 //!   ディレクトリは `.`・`..` が先、その後は NTFS の名前の順 (大文字にして比べる)。名前は置かれた綴りのまま。
 //! - 見つかれば WIN32_FIND_DATAA を書いて検索のハンドルを返し、最後のエラーは変えない。属性はファイルが
-//!   FILE_ATTRIBUTE_ARCHIVE、ディレクトリ (`.`・`..` も) が FILE_ATTRIBUTE_DIRECTORY (sake の記憶域は属性を持たない。
+//!   FILE_ATTRIBUTE_ARCHIVE (FILE_ATTRIBUTE_TEMPORARY で作ったものはそれも)、ディレクトリ (`.`・`..` も) が FILE_ATTRIBUTE_DIRECTORY (sake の記憶域は属性を持たない。
 //!   GetFileAttributesA と同じ)。8.3 の別名は空 (CI の実機は 8.3 の名前を作らない)。dwReserved0 は実機が決まった値を
 //!   書かないので 0。三つの時刻は、sake の記憶域が時刻を持たないので今の時刻 (実機で作ったばかりのファイルの時刻は
 //!   今から 1 分の内で、作った時刻が書いた時刻と触った時刻より後でない)。
@@ -17,6 +17,19 @@
 //! FindNextFileA、検索のハンドルでない値) は `Unsupported`。
 
 
+/// ディレクトリ `dir` の中の名前 `entry` の、畳んだ道筋 (開いているファイルの表と属性の鍵)。
+///
+/// # 契約
+/// - 後: `dir` の部分に `entry` を足して畳んだ道筋 @test(sake::guests tmpattr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの長さでも (足して畳むだけ)
+#[flux_rs::spec(fn(&HostPath, &str) -> HostPath)]
+fn entry_path(dir: &HostPath, entry: &str) -> HostPath {
+    let mut parts = dir.parts().to_vec();
+    parts.push(entry.to_owned());
+    HostPath::new(parts).folded()
+}
+
 #[cfg(kani)]
 mod proofs;
 use crate::win::cases::Kernel32Case;
@@ -25,12 +38,12 @@ use std::collections::{BTreeMap, VecDeque};
 
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
-use crate::win::kernel32::folders::{FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY, read_name};
+use crate::win::kernel32::folders::{FILE_ATTRIBUTE_DIRECTORY, file_attribute_bits, read_name};
 use crate::win::kernel32::path::{PathError, encode_text, matches, ntfs_order, search};
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
-use crate::host::{ListedKind, StorageError};
+use crate::host::{HostPath, ListedKind, StorageError};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
@@ -173,7 +186,7 @@ fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Result<Vec<Fou
         }
         let name = encode_text(&entry, ctx.core().code_page).map_err(|_| unsupported(API, Kernel32Case::NameNotAnsi))?;
         let (attributes, len) = match kind {
-            ListedKind::File { len } => (FILE_ATTRIBUTE_ARCHIVE, len),
+            ListedKind::File { len } => (file_attribute_bits(ctx.core().files.temporary(&entry_path(&wanted.dir, &entry))), len),
             ListedKind::Directory => (FILE_ATTRIBUTE_DIRECTORY, 0),
         };
         found.push(Found { name, attributes, len });

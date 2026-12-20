@@ -8,8 +8,8 @@ use super::plain_attributes;
 #[kani::unwind(1)]
 fn create_file_hint_flags() {
     let flags: u32 = kani::any();
-    assert_eq!(plain_attributes(flags), flags & !(0x80 | 0x0800_0000 | 0x1000_0000) == 0);
-    assert!(plain_attributes(0) && plain_attributes(0x80) && plain_attributes(0x0800_0000));
+    assert_eq!(plain_attributes(flags), flags & !(0x80 | 0x20 | 0x100 | 0x0800_0000 | 0x1000_0000) == 0);
+    assert!(plain_attributes(0) && plain_attributes(0x80) && plain_attributes(0x0800_0000) && plain_attributes(0x120) && plain_attributes(0x180));
     assert!(!plain_attributes(0x4000_0000) && !plain_attributes(0x2));
 }
 
@@ -35,4 +35,13 @@ fn absent_device_names() {
     }
     assert!(absent_device(b"\\\\.\\SICE") && absent_device(b"//./sice") && absent_device(b"\\\\.\\NTICE") && absent_device(b"\\\\.\\trw"));
     assert!(!absent_device(b"\\\\.\\SIC") && !absent_device(b"\\\\?\\SICE") && !absent_device(b"C:\\SICE"));
+}
+
+/// 前に無かったファイルと、CREATE_ALWAYS (2) で開いたファイルだけが、渡した属性を持つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn create_file_replaces_attributes() {
+    let existed: bool = kani::any();
+    let how: u32 = kani::any();
+    assert_eq!(super::replaces_attributes(existed, how), !existed || how == 2);
 }

@@ -1162,3 +1162,15 @@ apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "reorder_index"
 domain = "SetWindowPos の重ね順の入れ直しの位置"
+
+[[check]]
+apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA"]
+clauses = []
+kani = "file_attribute_bits_of_files"
+domain = "ファイルの属性のビット"
+
+[[check]]
+apis = ["kernel32!CreateFileA", "kernel32!CreateFileW"]
+clauses = []
+kani = "create_file_replaces_attributes"
+domain = "作ったファイルの属性"

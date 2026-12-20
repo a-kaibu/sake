@@ -3,13 +3,18 @@
 //! ハンドルの作り方、export の表そのものと Windows 実機との照合は guest/loadexw.c・guest/exports.c・
 //! guest/dynamic.c・guest/sysmisc.c の縦断試験。
 
-use super::{After, HandleKind, LOAD_LIBRARY_SEARCH_SYSTEM32, Lookup, Route, ThreadCalls, lookup, search_system32, thread_calls_answer};
+use super::routes::{After, LOAD_LIBRARY_SEARCH_SYSTEM32, Route, search_system32};
+use super::{HandleKind, Lookup, ThreadCalls, lookup, thread_calls_answer};
 use crate::win::error::WinError;
 use super::{PathSource, TablePath, path_source};
 use crate::win::kernel32::library::{Unloaded, unloaded};
 
 fn any_after() -> After {
-    if kani::any() { After::Keep } else { After::Set(WinError(kani::any())) }
+    match kani::any::<u8>() % 3 {
+        0 => After::Keep,
+        1 => After::Set(WinError(kani::any())),
+        _ => After::Unmeasured,
+    }
 }
 
 #[kani::proof]

@@ -200,5 +200,7 @@ proofs = [
     "sake:waitable_signal_mode",
     "sake:waitable_cancel_reply",
     "sake:wait_alertable_without_apcs",
+    "sake:file_attribute_bits_of_files",
+    "sake:create_file_replaces_attributes",
   ],
 ]

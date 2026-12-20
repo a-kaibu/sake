@@ -74,6 +74,18 @@ pub(in crate::win) const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 /// ファイルの属性。sake の記憶域は属性を持たないので、どのファイルも Windows で新しく作ったファイルと同じ
 /// 属性 (アーカイブ) にする。
 pub(in crate::win) const FILE_ATTRIBUTE_ARCHIVE: u32 = 0x20;
+
+/// ファイルの属性: いつも FILE_ATTRIBUTE_ARCHIVE で、FILE_ATTRIBUTE_TEMPORARY で作ったファイルはそれも持つ
+/// (guest/tmpattr.golden: TEMPORARY・TEMPORARY | NORMAL・TEMPORARY | ARCHIVE のどれで作っても 0x120)。
+///
+/// # 契約
+/// - 後: `temporary` なら 0x120、他は 0x20 @test(sake::guests tmpattr::the_default_host_matches_windows) @kani(file_attribute_bits_of_files)
+///
+/// 篩型で絞らない: 真偽はどちらでも
+#[flux_rs::sig(fn(bool) -> u32)]
+pub(in crate::win) const fn file_attribute_bits(temporary: bool) -> u32 {
+    if temporary { FILE_ATTRIBUTE_ARCHIVE | crate::win::kernel32::open::FILE_ATTRIBUTE_TEMPORARY } else { FILE_ATTRIBUTE_ARCHIVE }
+}
 /// 根 (C:\) の属性: 隠し・システム・ディレクトリ (guest/widefiles.golden の attr.root・attr.root_a)。
 const ROOT_ATTRIBUTES: u32 = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_DIRECTORY;
 /// FILE_ATTRIBUTE_HIDDEN。
@@ -244,7 +256,12 @@ fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: 
         }
     }
     match ctx.env().host.change(&path, change) {
-        Ok(()) => Ok(Reply::Return(TRUE)),
+        Ok(()) => {
+            if matches!(change, Change::RemoveFile) {
+                ctx.parts().1.files.set_temporary(path.folded(), false);
+            }
+            Ok(Reply::Return(TRUE))
+        }
         Err(error) => match guest_error(change, error) {
             Some(guest) => ctx.fail(guest, FALSE),
             None => Err(End::Host(error)),
@@ -393,7 +410,7 @@ fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (u32,)) -> Re
 ///
 /// # 契約
 /// - 拒む: `read_path_in` の拒むもの、無い・途中が無い以外の記憶域の失敗なら `End`
-/// - 後: 根は隠し・システム・ディレクトリ、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラー @test(the_japanese_host_matches_japanese_windows) @test(sake::guests widefiles::the_default_host_matches_windows)
+/// - 後: 根は隠し・システム・ディレクトリ、ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは [`file_attribute_bits`] で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラー @test(the_japanese_host_matches_japanese_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -411,7 +428,7 @@ fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32
     match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
         Ok(opened) => {
             ctx.env().host.close(opened.file);
-            Ok(Reply::Return(FILE_ATTRIBUTE_ARCHIVE))
+            Ok(Reply::Return(file_attribute_bits(ctx.core().files.temporary(&path.folded()))))
         }
         Err(StorageError::IsDirectory) => Ok(Reply::Return(FILE_ATTRIBUTE_DIRECTORY)),
         Err(StorageError::NotFound) => ctx.fail(WinError::FILE_NOT_FOUND, INVALID_FILE_ATTRIBUTES),

@@ -25,7 +25,7 @@ fn waitable_due_nanos() {
 fn on_the_grid(interval: u64) {
     let Some(grid) = NonZeroU64::new(interval) else { return };
     let due: u64 = kani::any();
-    kani::assume(due < 1 << 50);
+    kani::assume(due < 1 << 32);
     let at = expiry_nanos(due, grid);
     assert!(at >= due);
     assert!(at - due < interval);

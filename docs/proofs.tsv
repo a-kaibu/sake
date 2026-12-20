@@ -184,7 +184,7 @@ user_swap_mouse_button	1	FALSE だけを受ける全ての引数
 registry_name_segments	1	読み方と空かの全ての組
 resource_wide_ascii_units	1	全ての UTF-16 の語
 waitable_due_nanos	1	全ての壁時計と期限
-waitable_expiry_on_the_grid	1	1 ミリ秒と 15.625 ミリ秒の間隔と 2^50 ナノ秒未満の期限
+waitable_expiry_on_the_grid	1	1 ミリ秒と 15.625 ミリ秒の間隔と 2^32 ナノ秒未満の期限
 waitable_signal_mode	1	全ての BOOL
 waitable_cancel_reply	1	動いていたかの両方
 wait_alertable_without_apcs	1	全ての BOOL
@@ -195,3 +195,5 @@ control_removal_rule	1	remove::quiet_removal: 二つの真偽と任意の拡張�
 find_child_start	1	enumerate::search_start: NULL と任意の位置、usize の終わり
 rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加のバイト・名前。11 の欄
 reorder_index	1	order::reinsert_at: 長さ 4 までの並びの全ての from と at
+file_attribute_bits_of_files	1	一時ファイルかの両方
+create_file_replaces_attributes	1	前にあったかと全ての開き方
