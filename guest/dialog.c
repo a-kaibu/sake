@@ -121,6 +121,41 @@ static void rect_line(const char *name, RECT r) {
     put("\r\n");
 }
 
+/* 子の中の子 (コンボボックスの編集の欄など): クラス・番号・様式・子の中の位置・文字。 */
+static void dump_inner(HWND parent) {
+    HWND inner = GetWindow(parent, GW_CHILD);
+    while (inner != NULL) {
+        char name[64];
+        RECT r;
+        GetClassNameA(inner, name, sizeof name);
+        put(" inner id=");
+        put_hex((DWORD)GetDlgCtrlID(inner));
+        put(" class=");
+        put(name);
+        put(" style=");
+        put_hex((DWORD)GetWindowLongA(inner, GWL_STYLE));
+        put(" ex=");
+        put_hex((DWORD)GetWindowLongA(inner, GWL_EXSTYLE));
+        GetWindowRect(inner, &r);
+        MapWindowPoints(NULL, parent, (POINT *)&r, 2);
+        put(" rect=");
+        put_hex((DWORD)r.left);
+        put(",");
+        put_hex((DWORD)r.top);
+        put(",");
+        put_hex((DWORD)r.right);
+        put(",");
+        put_hex((DWORD)r.bottom);
+        put(" parent=");
+        put_hex((DWORD)(GetParent(inner) == parent));
+        put(" code=");
+        put_hex((DWORD)SendMessageA(inner, WM_GETDLGCODE, 0, 0));
+        text_of(inner);
+        put("\r\n");
+        inner = GetWindow(inner, GW_HWNDNEXT);
+    }
+}
+
 static void dump_children(HWND hwnd) {
     HWND child = GetWindow(hwnd, GW_CHILD);
     while (child != NULL) {
@@ -152,10 +187,11 @@ static void dump_children(HWND hwnd) {
         put_hex((DWORD)IsWindowEnabled(child));
         put(" code=");
         put_hex((DWORD)SendMessageA(child, WM_GETDLGCODE, 0, 0));
-        put(" samefont=");
-        put_hex((DWORD)(font == (HFONT)SendMessageA(hwnd, WM_GETFONT, 0, 0)));
+        put(" font=");
+        put(font == NULL ? "0" : font == (HFONT)SendMessageA(hwnd, WM_GETFONT, 0, 0) ? "dlg" : "other");
         text_of(child);
         put("\r\n");
+        dump_inner(child);
         child = GetWindow(child, GW_HWNDNEXT);
     }
 }
@@ -259,6 +295,11 @@ static void dump(HWND hwnd, WPARAM wparam, LPARAM lparam) {
     line("enable.off.again", (DWORD)EnableWindow(GetDlgItem(hwnd, 102), FALSE));
     line("enable.on", (DWORD)EnableWindow(GetDlgItem(hwnd, 102), TRUE));
     line("user", (DWORD)GetWindowLongA(hwnd, DWL_USER));
+    SetLastError(MARK);
+    line("settext.missing", (DWORD)SetDlgItemTextA(hwnd, 999, "x"));
+    line("settext.missing.error", GetLastError());
+    line("ctrlid.dlg", (DWORD)GetDlgCtrlID(hwnd));
+    line("owner", (DWORD)(GetWindow(hwnd, 4) != NULL));
 }
 
 static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -277,6 +318,15 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         word(wparam);
         put(" ");
         word((DWORD)lparam);
+        if (msg == 0x46u || msg == 0x47u) {
+            const DWORD *pos = (const DWORD *)lparam;
+            put(" pos.hwnd=");
+            word(pos[0]);
+            put(" after=");
+            word(pos[1]);
+            put(" flags=");
+            put_hex(pos[6]);
+        }
         put("\r\n");
     }
     if (msg == WM_INITDIALOG) {
