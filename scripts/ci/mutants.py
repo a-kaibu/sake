@@ -2,8 +2,10 @@
 
 - guards SHARD COUNT: docs/guards.toml の約束ごとに、守る関数 (functions) の全ての変異を当て、約束の試験の
   binary (tests の名前の binary の部分) が全て捕まえることを確かめる (週次)。
-- plan BASE: BASE からの差分の行の変異の数から、diff の shard の数を決めて GitHub Actions の出力の形で書く (PR ごと)。
-- diff BASE SHARD COUNT: BASE からの差分の行の変異だけを当てる (PR ごと)。
+- pr BASE: PR ごとの最小の変異試験。BASE からの差分の行の変異が PR_LIMIT 件以下なら一つのジョブで全て当て、超えれば
+  夜間 (nightly.yml) に回す (こた 2026-12-20: PR ごとの変異試験は最低限、残りは夜間バッチ)。
+- plan BASE: BASE からの差分の行の変異の数から、diff の shard の数を決めて GitHub Actions の出力の形で書く (夜間)。
+- diff BASE SHARD COUNT: BASE からの差分の行の変異だけを当てる (夜間の一つの shard)。
 - rotate SHARD COUNT: ワークスペースの全ての変異を ROTATION 個に分け、週ごとに COUNT 個ずつ回して当てる (週次)。
 
 生き残った変異は、台帳に載るものだけを許す (台帳は減る一方: 新しい生き残りは失敗、台帳にあるのに捕まった
@@ -29,15 +31,17 @@ TESTS = ROOT / "docs/tests.txt"
 # 週次の回転で全ての変異を分ける数。COUNT 個ずつ回すので ROTATION / COUNT 週で一周する。
 ROTATION = 128
 OUT = ROOT / "mutants.out"
-# PR の差分の変異を一つの shard に何件まで載せるか。増分ビルド (変異ごとに約 20 秒) と変異用の nextest の表
+# PR ごとに一つのジョブで当てる差分の変異の上限。超える PR の変異は夜間に回す (PR の CI の枠を一つより多く使わない)。
+PR_LIMIT = 30
+# 差分の変異を一つの shard に何件まで載せるか。増分ビルド (変異ごとに約 20 秒) と変異用の nextest の表
 # (一つ落ちれば止める) で一件は 1 分前後なので、30 件で 30〜45 分。
 DIFF_PER_SHARD = 30
-# PR の差分の変異の shard の上限。ランナーの同時実行の枠 (20) を一つの PR で埋めない。
-DIFF_MAX_SHARDS = 8
-# 一つの shard に載せてよい件数の上限 (ci.yml の mutants diff の timeout-minutes に収まる数)。これを超える PR は
-# 何時間もランナーを占めた末に時間切れで落ちるだけなので、走らせる前に落として PR を分けさせる。
+# 夜間の差分の変異の shard の上限。
+DIFF_MAX_SHARDS = 16
+# 一つの shard に載せてよい件数の上限 (nightly.yml の mutants diff の timeout-minutes に収まる数)。これを超える
+# 差分は何時間もランナーを占めた末に時間切れで落ちるだけなので、走らせる前に落とす。
 DIFF_SHARD_CAP = 80
-# baseline を省いた (同じ run の test のジョブが変異の無い木の試験を確かめる) ときの、一つの変異の試験の上限 (秒)。
+# baseline を省いた (PR は同じ run の test のジョブが、夜間は main の CI が変異の無い木の試験を確かめる) ときの、一つの変異の試験の上限 (秒)。
 # 一つの試験は .config/nextest.toml の mutants の表が 30 秒で止める。
 DIFF_TEST_TIMEOUT = 480
 # 変異試験の cargo と nextest の環境。Swatinem/rust-cache は CARGO_INCREMENTAL=0 を GITHUB_ENV に書き、ジョブの env の
@@ -142,6 +146,8 @@ NAME_CASES = [
 def check():
     """台帳の形、守る関数の書き方が cargo-mutants の名前に当たること、全ての guard の関数が対象にできることを確かめる。"""
     ledger()
+    for found, want in PR_CASES:
+        require(pr_runs(found) == want, f"差分の変異 {found} 件を PR で当てるかが {want} でない")
     for found, want in SHARD_CASES:
         require(diff_shards(found) == want, f"差分の変異 {found} 件の shard の数が {want} でない")
     for spec, name, want in NAME_CASES:
@@ -194,19 +200,42 @@ def diff_shards(found):
 
 
 # 変異の数と、決まる shard の数 (None は上限を超えて落とす)。
-SHARD_CASES = [(0, 0), (1, 1), (30, 1), (31, 2), (240, 8), (241, 8), (640, 8), (641, None)]
+SHARD_CASES = [(0, 0), (1, 1), (30, 1), (31, 2), (480, 16), (481, 16), (1280, 16), (1281, None)]
+
+
+def listed(patch):
+    """差分の行の変異の数 (cargo mutants --list)。差分が無ければ 0。"""
+    if patch is None:
+        return 0
+    names = subprocess.run(["cargo", "mutants", "--list", "--in-diff", str(patch)], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    return sum(1 for line in names.splitlines() if line.strip())
+
+
+def pr_runs(found):
+    """PR のジョブで差分の変異を当てるか (PR_LIMIT 件以下)。超える分は夜間が当てる。"""
+    return 0 < found <= PR_LIMIT
+
+
+# 変異の数と、PR のジョブで当てるか。
+PR_CASES = [(0, False), (1, True), (30, True), (31, False)]
+
+
+def run_pr(base):
+    """PR ごとの最小の変異試験: 差分の変異が PR_LIMIT 件以下なら一つのジョブで全て当てる。"""
+    patch = diff_patch(base)
+    found = listed(patch)
+    if not pr_runs(found):
+        print(f"差分の変異 {found} 件。PR では当てない ({PR_LIMIT} 件を超える分は夜間の nightly.yml が main で当てる)")
+        return True
+    return run_diff(base, 0, 1)
 
 
 def run_plan(base):
     """diff の shard の数を GitHub Actions の出力 (count と shards) の形で標準出力に書く。"""
-    patch = diff_patch(base)
-    found = 0
-    if patch is not None:
-        listed = subprocess.run(["cargo", "mutants", "--list", "--in-diff", str(patch)], cwd=ROOT, check=True, capture_output=True, text=True).stdout
-        found = sum(1 for line in listed.splitlines() if line.strip())
+    found = listed(diff_patch(base))
     count = diff_shards(found)
     if count is None:
-        print(f"差分の変異 {found} 件は PR ごとの上限 {DIFF_MAX_SHARDS * DIFF_SHARD_CAP} 件を超える。PR を分ける", file=sys.stderr)
+        print(f"差分の変異 {found} 件は上限 {DIFF_MAX_SHARDS * DIFF_SHARD_CAP} 件を超える", file=sys.stderr)
         return False
     print(f"count={count}")
     print(f"shards={json.dumps(list(range(count)))}")
@@ -219,7 +248,7 @@ def run_diff(base, shard, count):
     if patch is None:
         print("製品のコードの差分が無い")
         return True
-    # 変異の無い木の試験は同じ run の test のジョブが確かめるので、ここでは省く (shard ごとに一度の全ビルドと試験)。
+    # 変異の無い木の試験は PR では同じ run の test のジョブが、夜間は main の CI が確かめるので、ここでは省く。
     args = ["--in-diff", str(patch), "--shard", f"{shard}/{count}", "--baseline", "skip", "--timeout", str(DIFF_TEST_TIMEOUT)]
     missed, caught = mutants(args, OUT / f"diff-{shard}")
     print(f"差分の変異 {sum(missed.values()) + sum(caught.values())} 件")
@@ -248,7 +277,7 @@ def run_rotate(shard, count):
 
 
 def main(argv):
-    usage = "使い方: mutants.py guards SHARD COUNT | plan BASE | diff BASE SHARD COUNT | rotate SHARD COUNT | ledger | check"
+    usage = "使い方: mutants.py guards SHARD COUNT | pr BASE | plan BASE | diff BASE SHARD COUNT | rotate SHARD COUNT | ledger | check"
     require(len(argv) >= 1, usage)
     if argv[0] == "ledger" and len(argv) == 1:
         ledger()
@@ -258,7 +287,9 @@ def main(argv):
         check()
         print("台帳と守る関数の書き方は正しい")
         return
-    if argv[0] == "plan" and len(argv) == 2:
+    if argv[0] == "pr" and len(argv) == 2:
+        ok = run_pr(argv[1])
+    elif argv[0] == "plan" and len(argv) == 2:
         ok = run_plan(argv[1])
     elif argv[0] == "diff" and len(argv) == 4:
         ok = run_diff(argv[1], int(argv[2]), int(argv[3]))

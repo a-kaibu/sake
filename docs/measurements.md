@@ -455,6 +455,36 @@ V8 (Node 22、node/bench.mjs を前と後で交互に 6 回、run_ms の最小):
   `the_flags_function_matches_lazy_apply_for_every_op` が捕まえた)。
 
 
+## ブロックをまとめて読み込む (2026-12-19)
+
+新しいゲームを初めて動かすときの V8 の読み込みは、ブロックごとの `WebAssembly.Module`・`Instance` の固定費
+(機械語の置き場・飛び先の表・import の結び付け) が半分ほどを占めていた。compute の 45 個のブロックの module を
+取り出して V8 (Node 22、`--single-threaded`) に読ませると、Module + Instance は 45 個別々で 1.7 ms、一つにまとめると
+0.29 ms (初回呼び出しの遅延コンパイルはどちらも 1.4 ms ほどで変わらない)。4 個ずつで 4 割、16 個ずつでほぼ分け合いきる。
+
+そこで `Engine::instantiate` はまとめた module ([`sake_wasm::batch::Batch`]、同じ頭のブロックの関数を並べたもの) だけを
+受け、関数ごとの module を返す。翻訳の統括は、入口が translate_after (8) 回に届いて翻訳するとき、参照実行器で
+batch_after (`WARM_RUNS` = 6) 回以上入った冷たい入口も最適化の段で翻訳し、`BATCH_MOST` (16) 個まで一つの module に
+まとめる。Node の実行器は、まとめた module の関数が全て返されるまで全体のバイト数を持つ (held・engine_bytes)。
+
+batch_after は 4・6・7 を比べた: 4 は compute で翻訳が 45 → 55 (使わないブロックまで訳し Wasm が 1.5 倍)、6 と 7 は
+47。6 を選んだ。
+
+結果 (`--fresh-blocks --single-threaded`):
+
+| 対象 | module の数 | 読み込み (instantiate_ms) |
+| --- | --- | --- |
+| headless | 16 → 7 | 3.4 → 2.0 |
+| compute | 45 → 21 | 5.8 → 4.3 |
+| NScripter 体験版 (46663181b48b、2,000 万命令) | 418 → 110 | 49 → 26、プロセスの CPU 時間 5.1〜5.4 s → 4.6〜4.9 s |
+| 同 (1 億命令) | 1,351 → 217 | 129 → 70 |
+
+翻訳する数は少し増える (体験版で 418 → 463、数のゲートの window で 82 → 96)。性能のゲートの数に `modules` を足し、
+ブロックごとの読み込みに戻ると増えて落ちる (scripts/ci/bench.sh が、基準を一つ減らした写しを拒むことも確かめる)。
+
+この体験版では、読み込みは CPU 時間の 1% ほどになった。重いのはブロックの出入り (jit_call と、実行ごとにつなぎを
+外して置き直す `WebAssembly.Table.set` が 12%) の方。
+
 ## つなぎを実行をまたいで残す (2026-12-19)
 
 API の呼び出し (境界) や実行量の区切りで `Translator::run` から戻るたびに、つなぎ (`env.links`) と見張りを外し、

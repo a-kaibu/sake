@@ -21,10 +21,10 @@ const STATE_RS: &str = "crates/sake-cpu/src/state.rs";
 /// 守る約束 (行の断片) と、外したときに起きる誤り。
 const KEEPS: [(&str, &str, &str); 8] = [
     (SAKE_MJS, "\nglobalThis[FRESH_SERIAL] ??= { next: 0 };\nconst freshSerial = globalThis[FRESH_SERIAL];\n", "freshBlocks の通し番号をプロセスで一つにしない (作り直した Sake や前後の比較の変更前の sake.mjs が同じバイト列を読み込み、V8 が機械語を使い回す)"),
-    (SAKE_MJS, "          this.stateWords[FLAGS / 4] |= TF;\n          const code = instance.exports.run(1n);\n", "読み込んだブロックを TF を立てて一度呼ばない (V8 の遅延コンパイルが読み込みに数えられず、最初の実行に紛れる)"),
+    (SAKE_MJS, "          this.stateWords[FLAGS / 4] |= TF;\n          const codes = runs.map((run) => run(1n));\n", "読み込んだブロック (まとめた module の全ての関数) を TF を立てて一度呼ばない (V8 の遅延コンパイルが読み込みに数えられず、最初の実行に紛れる)"),
     (SAKE_MJS, "          this.savedState.set(this.stateWords);\n", "初回呼び出しの前の状態の記憶を残さない"),
     (SAKE_MJS, "          this.stateWords.set(this.savedState);\n", "初回呼び出しの後に状態の記憶を書き戻さない"),
-    (SAKE_MJS, "          if (code !== INTERPRET) return -1;\n", "初回呼び出しが Interpret で返らなかった (ブロックが命令を実行した) のに読み込みを続ける"),
+    (SAKE_MJS, "          if (codes.some((code) => code !== INTERPRET)) return -1;\n", "初回呼び出しが Interpret で返らなかった (ブロックが命令を実行した) のに読み込みを続ける"),
     (BENCH_MJS, "new Sake(dir, { quiet: true, freshBlocks: true })", "性能のゲートが同じバイト列のブロックを繰り返し読み込み、V8 が使い回した機械語で測る"),
     (BENCH_MJS, "\"instantiate_ms\", \"first_call_ms\"]", "性能のゲートが初回呼び出しの時間を基準と比べない"),
     (BENCH_MJS, "execFileSync(process.execPath, [\"--single-threaded\", new URL(import.meta.url).pathname, \"--ab\"", "前後の比較を V8 の背景のスレッドのある同じプロセスで測る (背景のコンパイル・GC の終わる時機で比が揺れ、変えていない PR が落ちる)"),
@@ -63,8 +63,8 @@ pub fn v8_first_call(repo: &Repo, report: &mut Report) {
         report.add(SAKE_MJS, 1, format!("`const INTERPRET = ` ({given:?}) が {ABI_RS} の Code::Interpret の番号 ({interpret:?}) と違う"));
     }
     // 初回呼び出しは、番号を返す (ブロックを置く) 前に済ませる。
-    let call = script.find("const code = instance.exports.run(1n);");
-    let placed = script.find("this.blocks[index] = instance;");
+    let call = script.find("const codes = runs.map((run) => run(1n));");
+    let placed = script.find("this.blocks[index] = run;");
     if call.zip(placed).is_none_or(|(call, placed)| call > placed) {
         report.add(SAKE_MJS, 1, "jit_instantiate が、初回呼び出しを済ませる前にブロックを置く (遅延コンパイルが最初の実行に紛れる)");
     }
@@ -85,7 +85,7 @@ fn per_sake_serial(repo: &mut Repo) {
 
 /// 自己試験: 初回呼び出しをしない。
 fn no_call(repo: &mut Repo) {
-    repo.edit(SAKE_MJS, |text| text.replace(&["          const code = instance.exports.", "run(1n);\n"].concat(), "          const code = INTERPRET;\n"));
+    repo.edit(SAKE_MJS, |text| text.replace(&["          const codes = runs.map((run) => ", "run(1n));\n"].concat(), "          const codes = runs.map(() => INTERPRET);\n"));
 }
 
 /// 自己試験: 状態の記憶を書き戻さない。
@@ -95,7 +95,7 @@ fn no_restore(repo: &mut Repo) {
 
 /// 自己試験: Interpret でなくても読み込みを続ける。
 fn keeps_wrong_code(repo: &mut Repo) {
-    repo.edit(SAKE_MJS, |text| text.replace(&["if (code !== INTER", "PRET) return -1;"].concat(), "if (code < 0) return -1;"));
+    repo.edit(SAKE_MJS, |text| text.replace(&["if (codes.some((code) => code !== INTER", "PRET)) return -1;"].concat(), "if (codes.some((code) => code < 0)) return -1;"));
 }
 
 /// 自己試験: ゲートが同じバイト列で測る。
