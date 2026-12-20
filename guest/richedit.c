@@ -117,6 +117,26 @@ static void class_info(const char *name) {
     put("\r\n");
 }
 
+/* riched32 を読み込んだ後に一緒に読み込まれている KnownDLLs (体験版は GetModuleHandleA("shlwapi.dll") を問う)。 */
+static void known_modules(void) {
+    static const char *const names[] = {
+        "advapi32.dll", "clbcatq.dll", "combase.dll", "comdlg32.dll", "coml2.dll", "difxapi.dll", "gdi32.dll", "gdi32full.dll",
+        "gdiplus.dll", "imagehlp.dll", "imm32.dll", "kernel32.dll", "kernelbase.dll", "msctf.dll", "msvcp_win.dll", "msvcrt.dll",
+        "normaliz.dll", "nsi.dll", "ntdll.dll", "ole32.dll", "oleaut32.dll", "psapi.dll", "rpcrt4.dll", "sechost.dll",
+        "setupapi.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "ucrtbase.dll", "user32.dll", "win32u.dll", "wldap32.dll",
+        "ws2_32.dll", "wow64.dll", "usp10.dll", "msls31.dll", "comctl32.dll", "uxtheme.dll",
+    };
+    DWORD i;
+    put("known");
+    for (i = 0; i < sizeof names / sizeof names[0]; i++) {
+        put(" ");
+        put(names[i]);
+        put("=");
+        put_hex((DWORD)(GetModuleHandleA(names[i]) != NULL));
+    }
+    put("\r\n");
+}
+
 static void rect_line(const char *name, HWND window, HWND parent) {
     RECT r;
     RECT c;
@@ -221,6 +241,7 @@ void entry(void) {
     put_value(" riched20", (DWORD)(GetModuleHandleA("riched20.dll") != NULL));
     put_value(" msftedit", (DWORD)(GetModuleHandleA("msftedit.dll") != NULL));
     put("\r\n");
+    known_modules();
     class_info("RichEdit");
     class_info("RICHEDIT");
     class_info("RichEdit20A");
