@@ -204,6 +204,7 @@ mod memory {
         ReadWord(usize, u32),
         Text(usize, u32, usize),
         Probe(usize, u32, usize, usize),
+        Fetch(usize, u32, usize),
     }
 
     fn access() -> impl Strategy<Value = Access> {
@@ -215,11 +216,33 @@ mod memory {
             1 => (at.clone(), any::<u32>()).prop_map(|((page, offset), value)| Access::WriteWord(page, offset, value)),
             1 => at.clone().prop_map(|(page, offset)| Access::ReadWord(page, offset)),
             2 => (at.clone(), 0usize..12).prop_map(|((page, offset), limit)| Access::Text(page, offset, limit)),
-            1 => (at, 0usize..10, 0usize..3).prop_map(|((page, offset), len, kind)| Access::Probe(page, offset, len, kind)),
+            1 => (at.clone(), 0usize..10, 0usize..3).prop_map(|((page, offset), len, kind)| Access::Probe(page, offset, len, kind)),
+            3 => (at, 1usize..16).prop_map(|((page, offset), len)| Access::Fetch(page, offset, len)),
         ]
     }
 
     /// 模型: ゲストの頁ごとの (実体、実体の中の頁、権限の選び方) と、実体ごとの内容。
+    /// 命令の取り出しは覚えた頁から読んでも、対応・保護・内容の変化の後で基準の経路と同じ。
+    fn check_fetch(layout: &mut Layout, bytes: &Bytes, at: u64, len: usize) -> Result<(), TestCaseError> {
+        let mut out = vec![0xEEu8; len];
+        let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
+        let fetched = sake_cpu::exec::Bus::fetch(&mut memory, u32::try_from(at).unwrap(), &mut out);
+        let allowed = bytes.reaches(at, len, |prot| prot >= 2);
+        prop_assert_eq!(fetched.is_ok(), allowed);
+        prop_assert!(memory.broken().is_none());
+        let expected: Vec<u8> = if allowed { (0..len).map(|step| bytes.byte(at.wrapping_add(u64::try_from(step).unwrap()))).collect() } else { vec![0xEE; len] };
+        prop_assert_eq!(&out, &expected, "取り出せなければ書かない");
+        if allowed {
+            prop_assert_eq!(memory.fetch_page(), Some(at >> 12), "取り出した頁を覚える");
+            let walks = memory.fetch_walks();
+            let mut again = vec![0xEEu8; len];
+            let refetched = sake_cpu::exec::Bus::fetch(&mut memory, u32::try_from(at).unwrap(), &mut again);
+            prop_assert_eq!((refetched.is_ok(), &again), (true, &out), "覚えた頁から読んでも同じ");
+            prop_assert_eq!(memory.fetch_walks() == walks, at.wrapping_add(u64::try_from(len).unwrap()).wrapping_sub(1) >> 12 == at >> 12, "一つの頁に収まる取り出しだけが、覚えた頁から読む");
+        }
+        Ok(())
+    }
+
     struct Bytes {
         seen: Vec<Option<(BackingId, u64, usize)>>,
         contents: std::collections::BTreeMap<BackingId, Vec<u8>>,
@@ -253,8 +276,12 @@ mod memory {
         fn accesses_are_whole_or_change_nothing(accesses in prop::collection::vec(access(), 1..40)) {
             let mut layout = layout(Box::new(VecRegion::default()));
             let (b, c) = (layout.pages[0].1.0, layout.pages[3].1.0);
+            // 初めは読み書き実行のどれもできる頁にする (命令の取り出しが覚えた頁を使い、その後の対応・保護の変化を通る)。
+            for page in &SEEN[..4] {
+                layout.backings.protect(&mut layout.kernel, layout.process, one_page(*page), PROTS[3]).unwrap();
+            }
             let mut bytes = Bytes {
-                seen: vec![Some((b, 0, 1)), Some((b, 1, 1)), Some((b, 1, 1)), Some((c, 0, 1)), None],
+                seen: vec![Some((b, 0, 3)), Some((b, 1, 3)), Some((b, 1, 3)), Some((c, 0, 3)), None],
                 contents: [(b, vec![0; 2 * 0x1000]), (c, vec![0; 0x1000])].into_iter().collect(),
             };
             for access in accesses {
@@ -354,6 +381,7 @@ mod memory {
                         let mut memory = Memory::new(&layout.kernel, layout.process, &mut layout.backings, &mut *layout.region);
                         prop_assert_eq!(memory.probe(Va::new(u32::try_from(at).unwrap()), len, wanted).is_ok(), bytes.reaches(at, len, allowed));
                     }
+                    Access::Fetch(page, offset, len) => check_fetch(&mut layout, &bytes, addr(page, offset), len)?,
                 }
             }
             layout.backings.exited(layout.process);
