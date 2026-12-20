@@ -953,6 +953,8 @@ sake::guests track::any_working_host_matches_windows
 sake::guests track::the_default_host_matches_windows
 sake::guests translateaccel::any_working_host_matches_windows
 sake::guests translateaccel::the_default_host_matches_windows
+sake::guests trialmisc::any_working_host_matches_windows
+sake::guests trialmisc::the_default_host_matches_windows
 sake::guests version::any_working_host_matches_windows
 sake::guests version::the_default_host_matches_windows
 sake::guests vmfail::any_working_host_matches_windows

@@ -16,11 +16,11 @@ use crate::end::End;
 use kome::ProcessId;
 use crate::guest::Va;
 use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 10] = [
+pub static APIS: [Api; 11] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
@@ -31,23 +31,27 @@ pub static APIS: [Api; 10] = [
     api!(Kernel32, "GetCurrentDirectoryA", get_current_directory_a),
     api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
     api!(Kernel32, "GetWindowsDirectoryA", get_windows_directory_a),
+    api!(Kernel32, "GetSystemDirectoryA", get_system_directory_a),
 ];
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
 const WINDOWS: &str = "Windows";
 /// Windows のディレクトリの下の一時のディレクトリの名前。
 const TEMP: &str = "Temp";
+/// Windows のディレクトリの下のシステムのディレクトリの名前 (32 ビットのプロセスの `GetSystemDirectoryA` も
+/// `C:\Windows\system32` を返す。guest/windir.golden の sys.*)。
+const SYSTEM: &str = "system32";
 
 /// 起動のときに C: にあるディレクトリ (記憶域の根からの部分): Windows のディレクトリと、その下の一時の
-/// ディレクトリ (Windows 実機には常にある。guest/windir.golden の attr.*)。NScripter は Windows の
+/// ディレクトリとシステムのディレクトリ (Windows 実機には常にある。guest/windir.golden の attr.*)。NScripter は Windows の
 /// ディレクトリに "\\temp\\" を足した所に一時のディレクトリを作り、作れるまで待ち続ける。
-const SYSTEM_DIRS: [&[&str]; 2] = [&[WINDOWS], &[WINDOWS, TEMP]];
+const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS], &[WINDOWS, TEMP], &[WINDOWS, SYSTEM]];
 
 /// Windows のディレクトリと一時のディレクトリを、無ければ記憶域に作る。
 ///
 /// # 契約
 /// - 拒む: 既にある以外の記憶域の失敗なら `End`
-/// - 後: 記憶域に `C:\\Windows` と `C:\\Windows\\Temp` がある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
+/// - 後: 記憶域に `C:\\Windows` と `C:\\Windows\\Temp` と `C:\\Windows\\system32` がある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
 /// - 変える: env
 /// - 失敗: 変えうる env — 途中まで作って止まる
 pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
@@ -412,12 +416,35 @@ fn get_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_windows_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, size): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "GetWindowsDirectoryA";
-    let name = current_name(&HostPath::new(vec![WINDOWS.to_owned()]), ctx.core().code_page).map_err(|error| match error {
-        PathError::Unsupported(case) => unsupported(API, case),
-        PathError::Guest(_) => state("Windows のディレクトリの名前の誤り"),
+    write_system_name(ctx, "GetWindowsDirectoryA", &[WINDOWS], Out { buffer, size })
+}
+
+/// システムのディレクトリの名前を読む。
+///
+/// # 契約
+/// - 拒む: `write_directory` の拒むものなら `Unsupported`
+/// - 後: `write_directory` で `C:\\Windows\\system32` を書く @test(sake::guests windir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_system_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, Capacity(size)): (Va, Capacity)) -> Result<Reply, End> {
+    write_system_name(ctx, "GetSystemDirectoryA", &[WINDOWS, SYSTEM], Out { buffer: buffer.get(), size })
+}
+
+/// C: の根からの部分 `parts` のシステムのディレクトリの名前を書く。
+///
+/// # 契約
+/// - 拒む: `write_directory` の拒むものなら `Unsupported`
+/// - 後: `write_directory` で `C:\\` に `parts` を区切りで繋いだ名前を書く
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, &[&str], Out) -> Result<Reply, End>)]
+fn write_system_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, parts: &[&str], out: Out) -> Result<Reply, End> {
+    let path = HostPath::new(parts.iter().map(|part| (*part).to_owned()).collect());
+    let name = current_name(&path, ctx.core().code_page).map_err(|error| match error {
+        PathError::Unsupported(case) => unsupported(api, case),
+        PathError::Guest(_) => state("システムのディレクトリの名前の誤り"),
     })?;
-    write_directory(ctx, API, Out { buffer, size }, &name)
+    write_directory(ctx, api, out, &name)
 }
 
 /// 現在のディレクトリを移る。

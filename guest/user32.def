@@ -129,3 +129,4 @@ DrawMenuBar@4
     SubtractRect@12
     EqualRect@8
 LoadBitmapA@8
+wsprintfA

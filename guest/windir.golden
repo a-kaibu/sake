@@ -12,4 +12,12 @@ exact.text=C:\Windows
 attr.windir=0x00000010 error=0x000004d2
 attr.temp=0x00000010 error=0x000004d2
 attr.temp.slash=0x00000010 error=0x000004d2
+sys.full=0x00000013 error=0x000004d2
+sys.full.length_matches=0x00000001
+sys.full.text=C:\Windows\system32
+sys.query=0x00000014 error=0x000004d2
+sys.short=0x00000014 error=0x000004d2
+sys.short.untouched=0x00000001
+sys.exact=0x00000013 error=0x000004d2
+sys.attr=0x00000010 error=0x000004d2
 windir: exit

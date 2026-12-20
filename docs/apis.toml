@@ -89,6 +89,13 @@ verified = ["fls.golden: set.first, set.freed, set.outside, thread.cleanup, exit
 
 [[api]]
 module = "kernel32"
+name = "GetSystemDirectoryA"
+contract = "C:\\Windows\\system32 を GetWindowsDirectoryA と同じ入れ物の決まりで書く。足りなければ終わりの 0 を含む長さを返して何も書かない。最後のエラーは変えない。"
+unsupported = []
+verified = ["windir.golden: sys.full, sys.full.length_matches, sys.full.text, sys.query, sys.short, sys.short.untouched, sys.exact, sys.attr"]
+
+[[api]]
+module = "kernel32"
 name = "GetSystemInfo"
 contract = "x86 のシステムの情報 (頁 0x1000、範囲 0x10000 から 0x7FFEFFFF、確保の単位 0x10000、型 586、系列とリビジョンは CPUID から) を書く。書けなければアクセス違反の例外。最後のエラーは変えない。"
 unsupported = []
@@ -1935,7 +1942,7 @@ verified = ["globalmem.golden: moveable.unlock.first, moveable.unlock.last, move
 module = "kernel32"
 name = "HeapAlloc"
 contract = "プロセスのヒープか HeapCreate で作ったヒープから、8 バイトの境の、少なくとも要求の大きさのブロックを返す (大きさ 0 も別のブロック。HEAP_ZERO_MEMORY なら中身は 0。最後のエラーは変えない)。確保できなければ (最大の大きさを決めたヒープで足りなければ) NULL と ERROR_NOT_ENOUGH_MEMORY。"
-unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags"]
+unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags", "Kernel32Case::HeapFailureException"]
 verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.zero, empty, empty.distinct, huge, huge.error, many.alloc", "heapcreate.golden: alloc.nonzero, alloc.align, zero.nonzero, zero.zero, other.kept, fixed.over, fixed.inside"]
 
 [[api]]
@@ -1963,7 +1970,7 @@ verified = ["heap.golden: free.null, free.null.error, free, free.error, many.fre
 module = "kernel32"
 name = "HeapReAlloc"
 contract = "ブロックを伸縮して先頭を返す。縮めればその場、伸ばせば後ろが空いていればその場で、他は新しいブロックへ前の中身を写す。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら前に頼まれた大きさから新しい大きさまでを 0 にする (内部の容量が変わらなくても)。確保できなければ NULL と ERROR_NOT_ENOUGH_MEMORY (前のブロックは残る)。"
-unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags", "Kernel32Case::NotThisHeapBlock"]
+unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags", "Kernel32Case::NotThisHeapBlock", "Kernel32Case::HeapFailureException"]
 verified = ["heap.golden: grown.kept, far, far.kept, far.align, shrunk.same, shrunk.kept, zeroed.grown, many.realloc, many.intact, regrow.first, regrow.zero, regrow.byte1, regrow.far.first, regrow.far.zero, wander.mismatch", "heapcreate.golden: grow.nonzero, grow.kept, grow.other"]
 
 [[api]]

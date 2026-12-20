@@ -52,6 +52,7 @@ cases! {
         FlsIndexZero = "FLS の番号 0",
         FlsReuseAfterTop = "FLS の番号が上限に着いた後の、放した小さい番号の再利用",
         FreeForeignAllocation = "VirtualAlloc で取っていない確保の解放",
+        HeapFailureException = "HEAP_GENERATE_EXCEPTIONS のヒープの確保の失敗 (例外の記録を Windows で測っていない)",
         HeapOptimizeWithInformation = "値の置き場のある HeapOptimizeResources",
         InheritFlagNotZeroOrOne = "0 と 1 の他の継承の印",
         InputLengthBelowMinus1 = "-1 より小さい入力の長さ",

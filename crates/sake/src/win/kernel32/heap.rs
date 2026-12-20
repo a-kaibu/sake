@@ -44,6 +44,8 @@ pub static APIS: [Api; 8] = [
 const PROCESS_HEAP: u32 = 0x0001_0000;
 /// HEAP_NO_SERIALIZE・HEAP_ZERO_MEMORY。
 const HEAP_NO_SERIALIZE: u32 = 0x0000_0001;
+/// 確保の失敗を例外で知らせる。
+const HEAP_GENERATE_EXCEPTIONS: u32 = 0x0000_0004;
 const HEAP_ZERO_MEMORY: u32 = 0x0000_0008;
 /// ブロックの揃え。
 const ALIGN: u32 = 8;
@@ -104,6 +106,8 @@ struct Made {
     regions: Vec<u32>,
     /// 伸びるか (最大の大きさが 0)。
     growable: bool,
+    /// HEAP_GENERATE_EXCEPTIONS で作ったか (確保の失敗を NULL でなく例外で知らせる)。
+    raises: bool,
 }
 
 /// プロセスのヒープと、`HeapCreate` で作ったヒープ (ハンドル、初めの区画の先頭からヒープへ)。
@@ -427,7 +431,10 @@ fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (u32, u32, u
     let which = check(ctx, "HeapAlloc", heap, flags)?;
     match alloc_in(ctx, which, size, flags & HEAP_ZERO_MEMORY != 0)? {
         Some(start) => Ok(Reply::Return(start)),
-        None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
+        None => {
+            refuse_raising(ctx, "HeapAlloc", which)?;
+            ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0)
+        }
     }
 }
 
@@ -445,7 +452,10 @@ fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (u
     }
     match resize_in(ctx, which, block, size, flags & HEAP_ZERO_MEMORY != 0, true)? {
         Some(target) => Ok(Reply::Return(target)),
-        None => ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0),
+        None => {
+            refuse_raising(ctx, API, which)?;
+            ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0)
+        }
     }
 }
 
@@ -479,14 +489,27 @@ fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (u32, u32, u
     Ok(Reply::Return(TRUE))
 }
 
+/// 確保に失敗したヒープが HEAP_GENERATE_EXCEPTIONS で作ったものなら、その例外 (記録の中身を Windows で
+/// 測っていない) を扱わない使い方として止める。
+///
 /// # 契約
-/// - 拒む: HEAP_NO_SERIALIZE 以外の選択、1 ページ以下の伸びないヒープ、区画を取れなければ `End`
-/// - 後: 64 KiB の境の区画を取り、その先頭をハンドルにして返す (最後のエラーは変えない)。先頭のページはブロックに使わない。最大の大きさが 0 なら初めの大きさと 1 MiB の大きい方の区画で伸びるヒープ、他は初めの大きさと最大の大きい方の区画だけの伸びないヒープ @test(sake::guests heapcreate::the_default_host_matches_windows)
+/// - 拒む: HEAP_GENERATE_EXCEPTIONS で作ったヒープなら `Unsupported`
+/// - 後: 他のヒープなら何もしない
+fn refuse_raising(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, which: Which) -> Result<(), End> {
+    match which {
+        Which::Made(handle) if ctx.dll().heaps.made.get(&handle).is_some_and(|made| made.raises) => Err(unsupported(api, Kernel32Case::HeapFailureException)),
+        Which::Made(_) | Which::Process => Ok(()),
+    }
+}
+
+/// # 契約
+/// - 拒む: HEAP_NO_SERIALIZE・HEAP_GENERATE_EXCEPTIONS 以外の選択、1 ページ以下の伸びないヒープ、区画を取れなければ `End`
+/// - 後: 64 KiB の境の区画を取り、その先頭をハンドルにして返す (最後のエラーは変えない)。HEAP_GENERATE_EXCEPTIONS は覚えるだけで、確保が成功する間の答えを変えない (guest/heapcreate.golden の raises)。先頭のページはブロックに使わない。最大の大きさが 0 なら初めの大きさと 1 MiB の大きい方の区画で伸びるヒープ、他は初めの大きさと最大の大きい方の区画だけの伸びないヒープ @test(sake::guests heapcreate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を確定する途中で止まる
 fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "HeapCreate";
-    if options & !HEAP_NO_SERIALIZE != 0 {
+    if options & !(HEAP_NO_SERIALIZE | HEAP_GENERATE_EXCEPTIONS) != 0 {
         return Err(unsupported(API, Kernel32Case::OtherHeapOption));
     }
     let growable = maximum == 0;
@@ -498,7 +521,7 @@ fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (u3
     let base = needs::allocate(ctx, len, crate::win::kernel32::vm::Origin::Heap)?.map_err(|_| unsupported(API, Kernel32Case::SlotsExhausted))?;
     let mut heap = Heap::default();
     heap.release(base.get().saturating_add(HEADER), len.saturating_sub(HEADER));
-    ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable });
+    ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable, raises: options & HEAP_GENERATE_EXCEPTIONS != 0 });
     Ok(Reply::Return(base.get()))
 }
 
