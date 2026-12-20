@@ -47,7 +47,8 @@
 //! - 組の形の引数の閉包の filter の後に、組の参照の形の閉包の all を続ける
 //!   (`pieces.iter().filter(|(_, _, bytes)| *bytes != 0).all(|&(position, from, bytes)| ..)`): flux-infer の
 //!   projections.rs が「impossible case reached」で止まった (互換層のメモリアクセスを速い経路の表で済ませる、
-//!   mem/through.rs)。for 文と名前のある関数で書く。
+//!   mem/through.rs)。組の参照でない形の閉包の all (`.filter(|(stem, module)| ..).all(|(stem, _)| ..)`) も同じく止まった
+//!   (読み込んだ DLL が測った組だけか、kernel32/dynamic/paths.rs)。for 文と名前のある関数で書く。
 //! - 関数の引数に閉包の trait object を取って呼ぶ (`fn float_definitions(.., v: &dyn Fn(Value) -> String)` の中の `v(low)`):
 //!   flux-infer の infer.rs が閉包の引数と結果の篩の有無の違う二つの型の比較 (assertion `left == right`) で止まった
 //!   (SSE の未解釈の関数の値、smt/outcome.rs)。閉包は呼ばれる関数の中で作る。
@@ -289,8 +290,8 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             if line.contains("= |") && line.contains(".iter().filter(|(") {
                 report.add(path, at.saturating_add(1), "閉包の中で、組の形の閉包の filter で繰り返しを選ぶと Flux が ICE で止まる (impossible case reached。名前のある関数の for 文で集める)");
             }
-            if line.contains(".filter(|(") && line.contains(".all(|&(") {
-                report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の all を続けると Flux が ICE で止まる (for 文と名前のある関数で書く)");
+            if line.contains(".filter(|(") && (line.contains(".all(|&(") || line.contains(".all(|(")) {
+                report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の all を続けると Flux が ICE で止まる (for 文と名前のある関数で書く)");
             }
             if line.contains(".filter(|(") && line.contains(".map(|&(") {
                 report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組の参照の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
@@ -435,9 +436,16 @@ fn impl_in_spec(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 25] = [filter_lines, dyn_integers, filter_then_all, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants];
+pub(crate) const BREAKS: [fn(&mut Repo); 26] = [filter_lines, dyn_integers, filter_then_all, filter_then_all_tuple, dyn_fn_argument, variant_write, borrowed_loop, lifetime_in_sig, guarded_fail, closure_tuple_filter, take_while_tuple, reassigned, dyn_tuples, guarded, filter_then_map, split_filter, inclusive_get, inclusive_get_between, sliced, nested_tuples, restore_read, rest_binding, filtered_flat_map, impl_in_spec, guards::field, guards::variants];
 
 /// 自己試験: 速い経路の表で引いた頁の部分を、filter と all の続きで写す (PR #104 の flux の失敗)。
+fn filter_then_all_tuple(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/kernel32/dynamic/paths.rs", |text| {
+        format!("{text}\nfn broken(modules: &[(String, u32)]) -> bool {{ modules.iter(){}_, loads)| *loads != 0){}stem, _)| stem.is_empty()) }}\n", ".filter(|(", ".all(|(")
+    });
+}
+
+/// 自己試験: 互換層のメモリアクセスの断片を、組の形の filter と組の参照の形の all で確かめる。
 fn filter_then_all(repo: &mut Repo) {
     repo.edit("crates/sake/src/mem/through.rs", |text| {
         format!("{text}\nfn broken(pieces: &[(u64, usize, usize)]) -> bool {{ pieces.iter(){}_, _, bytes)| *bytes != 0){}position, _, _)| position != 0) }}\n", ".filter(|(", ".all(|&(")

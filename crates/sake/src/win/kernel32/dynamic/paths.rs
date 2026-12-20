@@ -30,10 +30,33 @@ impl Kernel32 {
     pub(in crate::win) fn only_measured_loads(&self) -> bool {
         // sake の DLL (sake の C のランタイムが呼ぶ口) は Windows に無いので数えない。
         let sake = crate::win::api::Dll::Sake.name();
-        self.table_modules.iter().filter(|(stem, module)| (module.imported || module.loads != 0) && stem.as_str() != sake).all(|(stem, _)| {
-            RESIDENT.iter().any(|(resident, _)| resident == stem) || KEPT.iter().any(|(kept, companion, _)| kept == stem || companion == stem)
-        })
+        for (stem, module) in &self.table_modules {
+            let loaded = module.imported || module.loads != 0;
+            if loaded && stem.as_str() != sake && !measured_stem(stem) {
+                return false;
+            }
+        }
+        true
     }
+
+}
+
+/// DLL の名前 `stem` が、一緒に読み込まれる DLL を測った組 ([`RESIDENT`] と [`KEPT`]) のものか。
+///
+/// # 契約
+/// - 後: [`RESIDENT`] の DLL か、[`KEPT`] の DLL か一緒に読み込む DLL なら真 @test(sake::guests loadexw::the_default_host_matches_windows)
+fn measured_stem(stem: &str) -> bool {
+    for (resident, _) in RESIDENT {
+        if resident == stem {
+            return true;
+        }
+    }
+    for (kept, companion, _) in KEPT {
+        if kept == stem || companion == stem {
+            return true;
+        }
+    }
+    false
 }
 
 /// 名前で読み込んだ DLL の、Windows が覚えているパス。

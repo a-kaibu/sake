@@ -13,7 +13,8 @@ checks=()
 for file in crates/*/src/**/proofs.rs; do
     package=${file#crates/}
     package=${package%%/*}
-    mapfile -t harnesses < <(grep -A3 '^#\[kani::proof\]' "$file" | sed -n 's/^fn \([a-z0-9_]*\)().*/\1/p')
+    # 証明の属性の後の最初の `fn 名前()` (間に他の属性がいくつ続いてもよい)。
+    mapfile -t harnesses < <(awk '/^#\[kani::proof\]/ { want = 1; next } want && /^fn [a-z0-9_]*\(\)/ { name = $2; sub(/\(.*/, "", name); print name; want = 0 }' "$file")
     if [ "${#harnesses[@]}" -eq 0 ] || [ "$(grep -c '^#\[kani::proof\]' "$file")" -ne "${#harnesses[@]}" ]; then
         echo "$file: #[kani::proof] の数と、見つけた証明の数が合わない" >&2
         exit 1

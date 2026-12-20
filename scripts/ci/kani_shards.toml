@@ -43,6 +43,8 @@ proofs = [
     "sake:message_request_rules",
     "sake:message_language_rules",
     "sake:message_cut_rules",
+    "sake:calendar_request_rules",
+    "sake:packed_header_rules",
   ],
   [
     "sake:file_read_completion_selects_only_reported_prefix",
@@ -94,5 +96,7 @@ proofs = [
     "guest-crt:kernelbase_critsec_leave",
     "sake:message_placement_rules",
     "sake:module_lookup_decisions",
+    "sake:calendar_text_encoding",
+    "sake:packed_rle_rules",
   ],
 ]
