@@ -120,6 +120,8 @@ pub(crate) enum Signed {
     Bare,
     /// 注釈がある。
     Yes,
+    /// 注釈の引数の数 (前) が関数の引数の数 (後) と違う (組の引数は組の型一つで書く)。Flux は E0999 で止まる。
+    Arity(usize, usize),
 }
 
 /// 関数の注釈の状態を読む。
@@ -135,8 +137,54 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
     // 篩型の別名 (`#[flux_rs::alias(type RegBits = u8{v: v < 8})]` の `RegBits`) を引数や戻り値に書けば、
     // その値は別名の範囲に絞られる — 中身の `{..}` をここに写さなくても絞っている。
     let aliased = written.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| aliases.contains(word));
+    let real = sig.inputs.len();
+    if let Some(count) = written_arity(&written)
+        && count != real
+    {
+        return Signed::Arity(count, real);
+    }
     let refines = aliased || written.contains('{') || written.contains('[') || written.contains("requires") || written.contains("ensures");
     if integer && !refines && !explains_bare(attrs) { Signed::Bare } else { Signed::Yes }
+}
+
+/// 注釈の中身 (`fn(a, (b, c)) -> d` か `fn[n: int](..)` の字句の列) の、最初の深さ 0 の括弧の中の引数の数。
+/// 括弧・角括弧・波括弧・山括弧 (`->` の `>` は除く) の中の `,` は数えない。括弧が無ければ `None`。
+fn written_arity(written: &str) -> Option<usize> {
+    let (_, after) = written.split_once("fn")?;
+    let mut depth = 0usize;
+    let mut chars = after.chars().peekable();
+    let mut started = false;
+    let mut count = 0usize;
+    let mut filled = false;
+    let mut previous = ' ';
+    while let Some(c) = chars.next() {
+        let arrow = c == '>' && previous == '-';
+        previous = c;
+        match c {
+            '(' | '[' | '{' | '<' => {
+                if started && depth == 1 {
+                    filled = true;
+                }
+                if c == '(' && depth == 0 {
+                    started = true;
+                }
+                depth = depth.saturating_add(1);
+            }
+            ')' | ']' | '}' | '>' if !arrow => {
+                depth = depth.saturating_sub(1);
+                if started && depth == 0 {
+                    return Some(count.saturating_add(usize::from(filled)));
+                }
+            }
+            ',' if started && depth == 1 => {
+                count = count.saturating_add(usize::from(filled));
+                filled = false;
+            }
+            _ if started && depth == 1 && !c.is_whitespace() => filled = true,
+            _ => {}
+        }
+    }
+    None
 }
 
 /// 範囲のファイルで定義される篩型の別名の名前 (`#[flux_rs::alias(type RegBits = ..)]` の `RegBits`)。
@@ -356,6 +404,10 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
     for (path, name, line, signed) in &all {
         match signed {
             Signed::Yes | Signed::Exempt => continue,
+            Signed::Arity(written, real) => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈の引数が {written} 個で、関数の引数は {real} 個 (組の引数は `(u32, u32)` の組一つで書く。Flux は E0999 で止まる)"));
+                continue;
+            }
             Signed::Bare => {
                 report.add(path, *line, format!("`{name}` の篩型の注釈が整数を何も絞らない (値の範囲・関係を {{v: ..}} や requires で書くか、どの値もありうるなら文書に「{BARE_REASON} 理由」の行を書く)"));
                 continue;
@@ -414,8 +466,13 @@ fn bare_signature(repo: &mut Repo) {
     repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n#[flux_rs::sig(fn(u32) -> u32)]\npub const fn added_with_bare_signature(a: u32) -> u32 {\n    a\n}\n");
 }
 
+/// 自己試験: 組の引数を開いて書いた注釈 (fileversion.rs の query_value で Flux が E0999 で止まった形)。
+fn tuple_spread(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn(u32, u32, u32) -> u32)]\npub const fn added_with_spread_pair(a: u32, (b, _c): (u32, u32)) -> u32 {\n    a ^ b\n}\n");
+}
+
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 6] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path];
+pub(crate) const BREAKS: [fn(&mut Repo); 7] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, tuple_spread];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {

@@ -193,15 +193,14 @@ fn narrow_block(ctx: &Ctx<'_, '_, Kernel32>) -> Vec<u8> {
 /// ANSI の並びを既定の ANSI コードページから UTF-16 (リトルエンディアンのバイト) にする。
 ///
 /// # 契約
-/// - 拒む: 1252 で ASCII でないバイトは `Unsupported`
-/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字 (0 も一文字) の UTF-16 のバイト、1252 は ASCII のまま広げたバイト @test(sake::guests envw::the_default_host_matches_windows)
+/// - 拒む: 932 の置き換える変換が失敗すれば `End`
+/// - 後: 932 は MultiByteToWideChar(932, 0) と同じ文字 (0 も一文字) の UTF-16 のバイト、1252 は MultiByteToWideChar(1252, 0) と同じ表の文字のバイト @test(sake::guests envw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], crate::run::CodePage) -> Result<Vec<u8>, End>)]
 fn widen(block: &[u8], code_page: crate::run::CodePage) -> Result<Vec<u8>, End> {
     let units: Vec<u16> = match code_page {
-        crate::run::CodePage::Western if block.is_ascii() => block.iter().map(|byte| u16::from(*byte)).collect(),
-        crate::run::CodePage::Western => return Err(unsupported("GetEnvironmentStringsW", Kernel32Case::EnvironmentNonAsciiIn1252)),
+        crate::run::CodePage::Western => block.iter().map(|byte| crate::win::kernel32::codepage::western_unit(*byte)).collect(),
         crate::run::CodePage::Japanese => crate::win::kernel32::codepage::cp932::decode(block, crate::win::kernel32::codepage::cp932::Invalid::Replace).map_err(|_| state("932 の置き換える変換が失敗した"))?,
     };
     Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect())

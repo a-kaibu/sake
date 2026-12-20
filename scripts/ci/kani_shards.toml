@@ -148,5 +148,7 @@ proofs = [
     "sake:gdi_font_file_flags",
     "sake:ws2_startup_versions",
     "sake:user_framed_show",
+    "sake:find_dot_entries",
+    "sake:codepage_western_round_trip",
   ],
 ]

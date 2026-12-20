@@ -97,7 +97,7 @@ packed_header_rules	1	52 バイトの全ての見出し
 packed_rle_rules	10	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
 gdi_device_pixels_spare	10	draw::device_pixels: 幅と高さ 1..=4、上の 8 ビットの有無、形式、ハンドル (全 u32)
 gdi_screen_bits_spare	10	device::screen_bits: 2 画素の任意の色と上の 8 ビット、残したかどうか
-findwin_title_fold	16	enumerate::folded_title: 1252 の任意の 2 バイトの題の二つ
+findwin_title_fold	28	enumerate::folded_title: 1252 の任意の 2 バイトの題の二つ
 flush_instruction_cache_true	1	memory::flush_answer: 任意のプロセスのハンドル・番地・長さ
 critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
@@ -143,3 +143,5 @@ user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の�
 imm_association_changes	1	ImmAssociateContext の付け替えと既定の入力文脈の番号
 version_wide_answers	1	u32 の全ての大きさと u16 の全ての文字
 user_framed_show	1	三つの真偽の全ての組
+find_dot_entries	1	二つの真偽
+codepage_western_round_trip	28	1 バイト

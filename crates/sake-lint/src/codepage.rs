@@ -6,6 +6,8 @@
 //! - build.rs は guest/cp932.golden から表を作り、golden をビルドの識別のハッシュに含める。
 //! - 製品のコードは、表の名前 (`SINGLE`・`ENCODE`・`COMPOSITE`・`PAGES`・`CP932_INFO`) の static を
 //!   自分で定めない。encoding_rs を製品の依存にしない (試験だけが使う)。
+//! - 1252 (`CodePage::Western`) のバイトと文字は codepage/mod.rs の表 (`western`・`western_unit`) で変え、ASCII
+//!   だけを通す変換を所々に書かない (根の一覧に `naïve_é.exe` があるだけで FindFirstFileA が止まった)。
 
 use crate::{Repo, Report, Rule};
 
@@ -43,6 +45,9 @@ pub(crate) fn codepage_measured(repo: &Repo, report: &mut Report) {
             if TABLES.iter().any(|name| code.starts_with(&format!("static {name}:"))) {
                 report.add(path, at.saturating_add(1), "コードページの表を手で書いている: 表は guest/cp932.golden から build.rs が作る");
             }
+            if path != CODEPAGE_RS && code.contains("CodePage::Western") && code.contains("is_ascii") && !code.starts_with("//") {
+                report.add(path, at.saturating_add(1), "1252 を ASCII だけで変えている: codepage の表 (`western`・`western_unit`) を使う");
+            }
             if code.contains("encoding_rs") && !code.starts_with("//") {
                 report.add(path, at.saturating_add(1), "製品のコードが encoding_rs を使っている: 変換は Windows 実機の表で行う");
             }
@@ -59,13 +64,14 @@ pub(crate) fn codepage_measured(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "codepage-measured",
     kind: crate::Kind::Structure,
-    about: "コードページの変換の表は Windows 実機の出力 (guest/cp932.golden) から build.rs が作り、製品のコードに手で書かず、encoding_rs を製品で使わない",
+    about: "コードページの変換の表は Windows 実機の出力 (guest/cp932.golden) から build.rs が作り、製品のコードに手で書かず、encoding_rs を製品で使わない。1252 は codepage の表で変え、ASCII だけを通さない",
     check: codepage_measured,
     breaks: &[
         |repo| repo.edit(CP932_RS, |text| text.replace("include!(concat!(env!(\"OUT_DIR\"), \"/cp932_table.rs\"));", "")),
         |repo| repo.edit(BUILD_RS, |text| text.replace("golden.clone()", "golden")),
         |repo| repo.append(CODEPAGE_RS, "static PAGES: [(u32, Option<PageInfo>); 0] = [];"),
         |repo| repo.append(CP932_RS, "fn whatwg(bytes: &[u8]) -> bool { encoding_rs::SHIFT_JIS.decode_without_bom_handling(bytes).1 }"),
+        |repo| repo.append("crates/sake/src/win/kernel32/path.rs", "fn plain(name: &[u8], code_page: CodePage) -> bool { matches!(code_page, CodePage::Western if name.is_ascii()) }"),
         |repo| repo.edit(SAKE_TOML, |text| text.replace("sha2.workspace = true\nsake-meter", "sha2.workspace = true\nencoding_rs.workspace = true\nsake-meter")),
     ],
 };
