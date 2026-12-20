@@ -158,7 +158,7 @@ fn warm_entries_are_loaded_in_one_module() {
     let (mut got_cpu, mut got_ram) = (cpu, ram.clone());
     let got = translator.run(&mut got_cpu, &mut got_ram, None, 1000).unwrap();
     assert_eq!((got, got_cpu), (expected, expected_cpu));
-    assert!(got_ram == expected_ram);
+    assert_eq!(got_ram, expected_ram);
     let stats = translator.stats();
     let engine = &translator.engine().1;
     assert_eq!((stats.translated, engine.functions, engine.loads), (2, 2, 1), "{stats:?}");
@@ -182,7 +182,7 @@ fn random_programs_run_the_same_when_batched() {
             let (mut got_cpu, mut got_ram) = (case.cpu, case.ram);
             let got = translator.run(&mut got_cpu, &mut got_ram, case.gate, case.budget).unwrap();
             assert_eq!((got, got_cpu), (expected, cpu), "種 {seed}");
-            assert!(got_ram == ram, "種 {seed}");
+            assert_eq!(got_ram, ram, "種 {seed}");
         }
         loads = loads.wrapping_add(translator.engine().1.loads);
         functions = functions.wrapping_add(translator.engine().1.functions);

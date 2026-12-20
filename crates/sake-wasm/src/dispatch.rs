@@ -578,10 +578,12 @@ impl<E, M> Translator<E, M> {
         if tier == Tier::Optimized {
             self.add_warm(bus, gate, &mut batch, meter);
         }
-        let count = u64::try_from(batch.len()).unwrap_or(u64::MAX);
-        let optimized = u64::try_from(batch.iter().filter(|(_, tier)| *tier == Tier::Optimized).count()).unwrap_or(u64::MAX);
-        self.stats.translated = self.stats.translated.saturating_add(count);
-        self.stats.optimized = self.stats.optimized.saturating_add(optimized);
+        for (_, tier) in &batch {
+            self.stats.translated = self.stats.translated.saturating_add(1);
+            if *tier == Tier::Optimized {
+                self.stats.optimized = self.stats.optimized.saturating_add(1);
+            }
+        }
         self.load(bus, batch, gate, meter)
     }
 
